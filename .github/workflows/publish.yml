@@ -170,6 +170,9 @@ jobs:
       # "true" once the project's own macOS signing certificate is a secret (RELEASING.md,
       # "macOS signing"; scripts/release/macos-sign.sh). Without it the Mac app stays ad-hoc signed.
       MACOS_SIGNING: ${{ secrets.MACOS_SIGNING_P12_BASE64 != '' }}
+      # "true" once the Azure Artifact Signing secrets are set (RELEASING.md, "Windows signing";
+      # scripts/release/azure-sign.ps1). Without them Windows files ship unsigned as before.
+      WINDOWS_SIGNING: ${{ secrets.AZURE_SIGNING_ACCOUNT != '' }}
     strategy:
       fail-fast: false
       matrix:
@@ -328,6 +331,41 @@ jobs:
           # Still runs once signed (not on the x64 leg, cross-built on Apple silicon).
           "$root/ps4upload-unrar" --version || [ "$RUST_TARGET" = x86_64-apple-darwin ]
 
+      # Windows signing (Azure Artifact Signing), only when the secrets exist; otherwise the
+      # Windows files ship unsigned as before. The engine and RAR helper exes are signed here
+      # because the app carries them; the app exe and the installer are signed by Tauri's
+      # signCommand in "Build the desktop app".
+      - name: Sign the engine (Windows, when signing is set up)
+        if: runner.os == 'Windows' && env.WINDOWS_SIGNING == 'true'
+        shell: pwsh
+        env:
+          RUST_TARGET: ${{ matrix.rust_target }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_SIGNING_ENDPOINT: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+          AZURE_SIGNING_ACCOUNT: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
+          AZURE_SIGNING_PROFILE: ${{ secrets.AZURE_SIGNING_PROFILE }}
+        run: |
+          $root = "engine/target/$env:RUST_TARGET/release"
+          foreach ($name in 'ps4upload-engine', 'ps4upload-unrar') {
+            ./scripts/release/azure-sign.ps1 "$root/$name.exe"
+            # The app bundles the copies in binaries/: put the signed ones there.
+            Copy-Item -LiteralPath "$root/$name.exe" -Destination "client/src-tauri/binaries/$name-$env:RUST_TARGET.exe" -Force
+          }
+
+      - name: Say what is not signed
+        if: >-
+          (runner.os == 'Windows' && env.WINDOWS_SIGNING != 'true') ||
+          (runner.os == 'macOS' && env.MACOS_SIGNING != 'true')
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            echo "::notice::no Azure signing secrets (AZURE_*): the Windows files are not signed (RELEASING.md, \"Windows signing\")"
+          else
+            echo "::notice::no MACOS_SIGNING_P12_BASE64 secret: the Mac app is ad-hoc signed (RELEASING.md, \"macOS signing\")"
+          fi
+
       # Tauri downloads these itself with no checksum (the AppImage plugin from a moving
       # "continuous" release, which broke the x64 bundle once). Pinned URLs and SHA-256s, put in
       # its cache first, so the build runs only these files.
@@ -365,10 +403,22 @@ jobs:
           # it) when createUpdaterArtifacts is on. Empty when the secret is missing.
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          # Windows signing (azure-sign.ps1, through signCommand below). Empty without the secrets.
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_SIGNING_ENDPOINT: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+          AZURE_SIGNING_ACCOUNT: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
+          AZURE_SIGNING_PROFILE: ${{ secrets.AZURE_SIGNING_PROFILE }}
         run: |
           set -euo pipefail
           build=(npx tauri build --ci --target "$RUST_TARGET" --bundles "$BUNDLES"
                  --config src-tauri/tauri.release.conf.json)
+          # With Windows signing set up, Tauri signs the app exe and the installer it makes.
+          if [ "$PLATFORM" = windows ] && [ "$WINDOWS_SIGNING" = true ]; then
+            script="$(cygpath -w "$GITHUB_WORKSPACE/scripts/release/azure-sign.ps1")"
+            build+=(--config "$(node -e 'console.log(JSON.stringify({bundle:{windows:{signCommand:{cmd:"pwsh",args:["-NoProfile","-File",process.argv[1],"%1"]}}}}))' "$script")")
+          fi
           # Updater files (signed installers, the Mac .app.tar.gz) only with the key: Tauri fails
           # the build when asked for them without one.
           if [ "$UPDATER_SIGNING" = true ]; then
