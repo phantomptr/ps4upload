@@ -54,4 +54,5 @@ fi
 
 echo
 echo "export PS4_PAYLOAD_SDK=$dest"
-[ -n "$llvm_config" ] && echo "export LLVM_CONFIG=$llvm_config"
+# A bare `[ ] && echo` as the last line would end the script with 1 when there is no LLVM shim (Linux).
+if [ -n "$llvm_config" ]; then echo "export LLVM_CONFIG=$llvm_config"; fi
