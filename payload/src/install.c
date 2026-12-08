@@ -31,6 +31,9 @@
 int sceKernelLoadStartModule(const char *path, size_t argc, const void *argv, uint32_t flags, void *opt, int *res);
 int sceKernelDlsym(int handle, const char *symbol, void **addr);
 int sceAppInstUtilInitialize(void);
+int sceAppInstUtilAppUnInstall(const char *title_id);
+int sceAppInstUtilAppUnInstallPat(const char *title_id);
+int sceAppInstUtilAppExists(const char *title_id, int *exists);
 int sceUserServiceInitialize(void *params);
 int sceUserServiceGetForegroundUser(int32_t *user_id);
 
@@ -77,6 +80,7 @@ typedef struct bgft_progress {
 } bgft_progress_t;
 
 #define BGFT_OPT_FORCE_UPDATE 0x8
+#define BGFT_OPT_DISABLE_CDN_QUERY_PARAM 0x10000
 #define BGFT_HEAP (1u << 20)
 
 static struct {
@@ -85,9 +89,11 @@ static struct {
     char why[96];
     int (*init)(bgft_init_params_t *);
     int (*register_local)(bgft_download_param_ex_t *, int *);
+    int (*register_url)(bgft_download_param_t *, int *);     /* may be NULL: stream installs off */
+    int (*register_patch)(bgft_download_param_ex_t *, int *); /* may be NULL: patches by URL off */
     int (*start)(int);
     int (*progress)(int, bgft_progress_t *);
-} B = { PTHREAD_MUTEX_INITIALIZER, 0, "", NULL, NULL, NULL, NULL };
+} B = { PTHREAD_MUTEX_INITIALIZER, 0, "", NULL, NULL, NULL, NULL, NULL, NULL };
 
 static int reply(uint8_t *out, size_t cap, size_t *out_len, const char *fmt, ...) __attribute__((format(printf, 4, 5)));
 static int reply(uint8_t *out, size_t cap, size_t *out_len, const char *fmt, ...) {
@@ -129,6 +135,10 @@ static int bgft_ready(void) {
     }
     B.init = (int (*)(bgft_init_params_t *))sym(h, "sceBgftServiceIntInit");
     B.register_local = (int (*)(bgft_download_param_ex_t *, int *))sym(h, "sceBgftServiceIntDownloadRegisterTaskByStorageEx");
+    B.register_url = (int (*)(bgft_download_param_t *, int *))sym(h, "sceBgftServiceIntDownloadRegisterTask");
+    B.register_patch = (int (*)(bgft_download_param_ex_t *, int *))sym(h, "sceBgftServiceIntDebugDownloadRegisterPkg");
+    start_tracef("SONY bgft url register %s, patch register %s", B.register_url ? "found" : "MISSING",
+                 B.register_patch ? "found" : "MISSING");
     B.start = (int (*)(int))sym(h, "sceBgftServiceDownloadStartTask");
     B.progress = (int (*)(int, bgft_progress_t *))sym(h, "sceBgftServiceDownloadGetProgress");
     if (!B.init || !B.register_local || !B.start || !B.progress) {
@@ -224,6 +234,59 @@ static int start_local(const char *body, size_t len, uint8_t *out, size_t cap, s
                  info.is_patch ? "true" : "false");
 }
 
+/* {"op":"start_url","url":"http://<computer>:19124/pkg-host/<token>/<content id>.pkg",
+ *  "content_id","type":"PS4GD","size":"<bytes>","patch":"0"|"1"}: the engine read the header
+ * on the computer and serves the file; the PS4's installer downloads and installs it. */
+static int start_url(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len) {
+    char url[512], cid[40], type[8], size_s[24], patch_s[4];
+    bgft_download_param_ex_t p;
+    int32_t user = -1;
+    int task = -1, rc, patch;
+    if (apps_json_str(body, len, "url", url, sizeof url) != 0 || strncmp(url, "http://", 7) != 0 ||
+        apps_json_str(body, len, "content_id", cid, sizeof cid) != 0 || strlen(cid) != 36 ||
+        apps_json_str(body, len, "type", type, sizeof type) != 0 ||
+        apps_json_str(body, len, "size", size_s, sizeof size_s) != 0)
+        return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"bad_request\"}");
+    if (strcmp(type, "PS4GD") && strcmp(type, "PS4AC") && strcmp(type, "PS4AL") && strcmp(type, "PS4DP"))
+        return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"unsupported_type\"}");
+    patch = apps_json_str(body, len, "patch", patch_s, sizeof patch_s) == 0 && patch_s[0] == '1';
+    pthread_mutex_lock(&B.mu);
+    if (bgft_ready() != 1 || !(patch ? (void *)B.register_patch : (void *)B.register_url)) {
+        pthread_mutex_unlock(&B.mu);
+        return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"unavailable\",\"why\":\"%s\"}",
+                     B.state == 1 ? "the installer cannot take this from the network" : B.why);
+    }
+    (void)sceUserServiceInitialize(NULL);
+    if (sceUserServiceGetForegroundUser(&user) != 0) user = -1;
+    memset(&p, 0, sizeof p);
+    p.param.user_id = user > 0 ? user : 0;
+    p.param.entitlement_type = 5;
+    p.param.id = cid;
+    p.param.content_url = url;
+    p.param.content_name = cid;
+    p.param.icon_path = "";
+    p.param.playgo_scenario_id = "0";
+    p.param.option = BGFT_OPT_DISABLE_CDN_QUERY_PARAM;
+    p.param.package_type = type;
+    p.param.package_sub_type = "";
+    p.param.package_size = strtoul(size_s, NULL, 10);
+    start_tracef("SONY bgft register url %s (%s, %s bytes, patch %d) begin", url, type, size_s, patch);
+    rc = patch ? B.register_patch(&p, &task) : B.register_url(&p.param, &task);
+    start_tracef("SONY bgft register url end rc=0x%x task=%d", (unsigned)rc, task);
+    if (rc == 0) {
+        start_tracef("SONY bgft start task %d begin", task);
+        rc = B.start(task);
+        start_tracef("SONY bgft start task %d end rc=0x%x", task, (unsigned)rc);
+    }
+    pthread_mutex_unlock(&B.mu);
+    fprintf(stderr, "[install] stream %s (%s): rc=0x%x task=%d\n", cid, type, (unsigned)rc, task);
+    if (rc != 0)
+        return reply(out, cap, out_len,
+                     "{\"ok\":false,\"err\":\"refused\",\"code\":\"0x%08x\",\"already_installed\":%s,\"content_id\":\"%s\"}",
+                     (unsigned)rc, ((unsigned)rc == 0x80990088u || (unsigned)rc == 0x80990015u) ? "true" : "false", cid);
+    return reply(out, cap, out_len, "{\"ok\":true,\"task\":%d,\"content_id\":\"%s\"}", task, cid);
+}
+
 static int status(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len) {
     char num[16];
     bgft_progress_t pr;
@@ -248,6 +311,32 @@ static int status(const char *body, size_t len, uint8_t *out, size_t cap, size_t
                  pr.local_copy_percent);
 }
 
+/* {"op":"uninstall","title_id":"CUSA12345","what":"game"|"patch"}: the game (with its patch and
+ * add-ons, as the home screen's Delete does) or only its patch. */
+static int uninstall(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len) {
+    char tid[16], what[8];
+    int rc, exists = 0, patch;
+    if (apps_json_str(body, len, "title_id", tid, sizeof tid) != 0 || !apps_title_id_ok(tid))
+        return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"bad_request\"}");
+    patch = apps_json_str(body, len, "what", what, sizeof what) == 0 && strcmp(what, "patch") == 0;
+    pthread_mutex_lock(&B.mu);
+    if (bgft_ready() != 1) { /* AppInstUtil is initialized there */
+        pthread_mutex_unlock(&B.mu);
+        return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"unavailable\",\"why\":\"%s\"}", B.why);
+    }
+    if (sceAppInstUtilAppExists(tid, &exists) == 0 && !exists) {
+        pthread_mutex_unlock(&B.mu);
+        return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"not_installed\"}");
+    }
+    start_tracef("SONY uninstall %s %s begin", patch ? "patch of" : "game", tid);
+    rc = patch ? sceAppInstUtilAppUnInstallPat(tid) : sceAppInstUtilAppUnInstall(tid);
+    start_tracef("SONY uninstall %s end rc=0x%x", tid, (unsigned)rc);
+    pthread_mutex_unlock(&B.mu);
+    fprintf(stderr, "[install] uninstall %s %s: rc=0x%x\n", patch ? "patch" : "game", tid, (unsigned)rc);
+    if (rc != 0) return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"refused\",\"code\":\"0x%08x\"}", (unsigned)rc);
+    return reply(out, cap, out_len, "{\"ok\":true,\"title_id\":\"%s\"}", tid);
+}
+
 int install_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len) {
     char op[16];
     if (apps_json_str(body, len, "op", op, sizeof op) != 0)
@@ -261,6 +350,8 @@ int install_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t *
                      ok ? "" : B.why);
     }
     if (strcmp(op, "start") == 0) return start_local(body, len, out, cap, out_len);
+    if (strcmp(op, "start_url") == 0) return start_url(body, len, out, cap, out_len);
+    if (strcmp(op, "uninstall") == 0) return uninstall(body, len, out, cap, out_len);
     if (strcmp(op, "status") == 0) return status(body, len, out, cap, out_len);
     return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"bad_request\"}");
 }

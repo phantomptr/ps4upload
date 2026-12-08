@@ -12,6 +12,7 @@ pub mod api;
 pub mod bugreport;
 pub mod games;
 pub mod logs;
+pub mod pkg_host;
 pub mod transfers;
 
 use std::net::SocketAddr;
@@ -63,6 +64,8 @@ pub struct AppState {
     pub report_dir: Option<PathBuf>,
     /// Each console's parsed games list, while its app.db is unchanged.
     pub games: Arc<games::GamesCache>,
+    /// Stream & install's package server (its own listener on the network, started on first use).
+    pub pkg_host: Arc<pkg_host::PkgHost>,
 }
 
 impl AppState {
@@ -102,6 +105,7 @@ impl AppState {
             data_dir,
             report_dir: None,
             games: Arc::default(),
+            pkg_host: Arc::default(),
         }
     }
 }
@@ -204,6 +208,8 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/power", post(api::power))
         .route("/api/ps4/install", post(api::install_start))
         .route("/api/ps4/install/probe", get(api::install_probe))
+        .route("/api/ps4/install/stream", post(pkg_host::install_stream))
+        .route("/api/ps4/uninstall", post(api::uninstall))
         .route("/api/ps4/install/status", get(api::install_status))
         .route(
             "/api/ps4/log-level",

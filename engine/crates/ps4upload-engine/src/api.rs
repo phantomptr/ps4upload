@@ -549,6 +549,16 @@ async fn log_level_call(st: &AppState, addr: Option<String>, body: Vec<u8>) -> R
 /// A helper method that takes and answers a small JSON object (MgmtText): the body in, the
 /// helper's JSON out. `{ok:false, err:"bad_request"}` is a 400; `{ok:false, err:"refused",
 /// code}` (the PS4 said no) a 409 with the code; an older helper (unknown method) a 501.
+/// [`text_call`] for the other modules (pkg_host's stream install).
+pub(crate) async fn text_call_pub(
+    st: &AppState,
+    addr: Option<String>,
+    method: u16,
+    body: Value,
+) -> Response {
+    text_call(st, addr, method, body).await
+}
+
 async fn text_call(st: &AppState, addr: Option<String>, method: u16, body: Value) -> Response {
     let (c, addr) = match client_and_addr(st, addr) {
         Ok(v) => v,
@@ -579,6 +589,11 @@ async fn text_call(st: &AppState, addr: Option<String>, method: u16, body: Value
             StatusCode::BAD_REQUEST,
             "bad_request",
             "the helper did not take that request",
+        ),
+        "not_installed" => api_err(
+            StatusCode::NOT_FOUND,
+            "not_found",
+            "that title is not installed",
         ),
         "refused" => {
             let mut r = api_err(
@@ -719,6 +734,41 @@ pub async fn install_start(State(st): State<AppState>, Json(b): Json<InstallBody
         b.addr,
         gen::METHOD_PKG_INSTALL,
         json!({ "op": "start", "path": path }),
+    )
+    .await
+}
+
+#[derive(Deserialize)]
+pub struct UninstallBody {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+    title_id: Option<String>,
+    /// "game" (default: the game with its patch and add-ons) or "patch" (only the patch).
+    what: Option<String>,
+}
+
+/// `POST /api/ps4/uninstall {addr, title_id, what?}` → `{ok:true, title_id}`; 409 `refused`
+/// with the PS4's code; not installed: 404 `not_found`.
+pub async fn uninstall(State(st): State<AppState>, Json(b): Json<UninstallBody>) -> Response {
+    let tid = b.title_id.unwrap_or_default();
+    if !crate::games::title_id_ok(&tid) {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "title_id is like CUSA12345",
+        );
+    }
+    let what = if b.what.as_deref() == Some("patch") {
+        "patch"
+    } else {
+        "game"
+    };
+    ps4upload_core::clog!(Info, "install", "uninstall {what} {tid}");
+    text_call(
+        &st,
+        b.addr,
+        gen::METHOD_PKG_INSTALL,
+        json!({ "op": "uninstall", "title_id": tid, "what": what }),
     )
     .await
 }
