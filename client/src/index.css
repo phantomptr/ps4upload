@@ -109,6 +109,8 @@
 
 html {
   background-color: var(--atmosphere-base);
+  /* Settings › Size (state/settings.ts): rem-based sizes follow the root, so this scales them. */
+  font-size: calc(100% * var(--ui-scale, 1));
 }
 
 body {
@@ -123,7 +125,7 @@ body {
   color: var(--color-text);
   font-family: var(--font-sans);
   /* Base size for the whole app: every Tailwind class is rem-based. */
-  font-size: 18px;
+  font-size: calc(18px * var(--ui-scale, 1));
   /* Android WebView's text autosizing would inflate some blocks; keep sizes as set. */
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
@@ -134,7 +136,7 @@ body {
 
 /* Arabic and Persian read best a little larger. */
 :root:is(:lang(ar), :lang(fa)) #root {
-  font-size: 19px;
+  font-size: calc(19px * var(--ui-scale, 1));
 }
 
 .app-page {

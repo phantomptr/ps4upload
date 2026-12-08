@@ -11,8 +11,11 @@ import { useSettings } from "./settings";
 export interface Toast {
   id: number;
   tone: "good" | "bad";
-  kind: ActivityKind;
+  /** The job it is about; none for a plain message (`text`). */
+  kind?: ActivityKind;
   label: string;
+  /** A message of its own instead of "<job> finished" (rest mode after the jobs, say). */
+  text?: string;
   /** What went wrong, for a failed job. */
   error?: string;
   errorKey?: string;
@@ -66,6 +69,12 @@ export const useToasts = create<ToastsState>((set, get) => ({
   },
   dismiss: (id) => set({ toasts: get().toasts.filter((t) => t.id !== id) }),
 }));
+
+/** A plain message, shown whatever the job-message setting says (it answers something the person
+ *  asked for). */
+export function pushNotice(tone: Toast["tone"], text: string): void {
+  useToasts.getState().push({ tone, label: "", text });
+}
 
 onActivityFinished((entry) => {
   const t = toastFor(entry, useSettings.getState().toasts);

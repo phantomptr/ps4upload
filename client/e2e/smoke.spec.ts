@@ -141,6 +141,33 @@ test("adding a PS4 on Connection", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("Settings: two tabs, the sidebar arranged, the size and rest mode kept", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await mockEngine(page);
+  await openScreen(page, "/settings", "Settings");
+  await expect(page.getByRole("tab", { name: "This app" })).toHaveAttribute("aria-selected", "true");
+
+  // Hide Cheats and pin Logs: the sidebar follows.
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await page.getByLabel("Show Cheats in the sidebar").uncheck();
+  await expect(nav.getByRole("link", { name: "Cheats", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Pin Logs to the top" }).click();
+  await expect(nav.getByRole("link").nth(1)).toHaveText("Logs");
+  await page.getByRole("button", { name: "Reset the sidebar" }).click();
+  await expect(nav.getByRole("link", { name: "Cheats", exact: true })).toBeVisible();
+
+  // A bigger size grows the root font.
+  await page.getByTestId("ui-scale").selectOption("1.25");
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe("20px");
+
+  await page.getByRole("tab", { name: "This PS4" }).click();
+  await page.getByTestId("rest-after-jobs").check();
+  const saved = await page.evaluate(() => window.localStorage.getItem("ps4upload.settings.v1"));
+  expect(JSON.parse(saved ?? "{}")).toMatchObject({ restAfterJobs: true, uiScale: 1.25 });
+  expect(errors).toEqual([]);
+});
+
 test("a failure is shown in plain words, with its code on a details line", async ({ page }) => {
   const { errors, allow } = watchErrors(page);
   // The browser logs the made-up 502 as a failed resource: that is the point of this test.

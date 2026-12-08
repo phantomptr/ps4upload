@@ -3222,6 +3222,7 @@ dependencies = [
 name = "ps4upload-desktop"
 version = "0.0.2"
 dependencies = [
+ "libc",
  "ps4upload-core",
  "ps4upload-engine",
  "serde",

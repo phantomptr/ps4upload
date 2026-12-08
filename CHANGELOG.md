@@ -23,6 +23,13 @@ What's new in PS4Upload, written for humans.
   read back in full before it gets its name, and a file already there is never replaced. Only
   fake packages can be read, and the package is not compressed, so it can be bigger than the one
   it came from. Not tried on a PS4 yet.
+- **More settings.** Settings has two tabs, This app and This PS4. New: make everything in the app
+  bigger or smaller, pin the screens you use most to the top of the sidebar and hide the ones you
+  don't need, keep the app running in the tray (the menu bar on a Mac) when its window is closed,
+  save your settings and saved PS4s to a file and restore them, and turn off the "Updated to"
+  note Home shows after an update. On This PS4 you can have the app put the PS4 in rest mode once
+  its uploads and installs have finished. Rest mode after the jobs and the tray are not tested on
+  a PS4 or on every system yet.
 - **Home.** Once a PS4 is added the app opens on Home: the PS4's name, model and firmware, whether
   the helper runs (with Send or Update right there), free space on each drive, temperatures,
   whether a game is open, what is running now, your last few Activity entries, and one-click ways

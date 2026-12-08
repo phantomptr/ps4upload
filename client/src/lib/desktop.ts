@@ -173,6 +173,30 @@ export async function downloadToPath(
   }
 }
 
+/** Save a small text file (a settings backup): the save dialog in the desktop app, a browser
+ *  download otherwise. Returns where it went (the browser does not say: ""), or null when the
+ *  dialog was closed. */
+export async function saveTextFile(defaultName: string, title: string, text: string): Promise<string | null> {
+  if (!isDesktopApp()) {
+    const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = defaultName;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return "";
+  }
+  const path = await save({ defaultPath: defaultName, title });
+  if (!path) return null;
+  const file = await openFile(path, { write: true, create: true, truncate: true });
+  try {
+    await file.write(new TextEncoder().encode(text));
+  } finally {
+    await file.close();
+  }
+  return path;
+}
+
 /** Show the file in the computer's file manager. */
 export async function showInFolder(path: string): Promise<void> {
   await revealItemInDir(path);

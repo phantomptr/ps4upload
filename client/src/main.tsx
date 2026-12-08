@@ -8,6 +8,8 @@ import "./lib/appLog";
 import "./state/settings";
 // Package builds still running from before a reload are followed in Activity again.
 import "./state/packageBuilds";
+// Rest mode after the uploads and installs finish, when Settings asks for it.
+import "./state/restAfterJobs";
 import "./index.css";
 
 // A hash router: the desktop app loads index.html from its own files and a phone's WebView

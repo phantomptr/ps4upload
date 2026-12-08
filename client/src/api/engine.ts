@@ -1149,6 +1149,18 @@ export async function getRunningApp(
   return { running: json.running === true, appId: num(json.app_id) };
 }
 
+/** Rest mode, a reboot or power off. A reboot or power off ends the jailbreak. */
+export type PowerOp = "rest" | "reboot" | "off";
+
+export async function powerControl(addr: string, op: PowerOp, opts?: RequestOptions): Promise<void> {
+  await request("/api/ps4/power", {
+    method: "POST",
+    json: { addr, op },
+    timeoutMs: 20000,
+    ...opts,
+  });
+}
+
 /** The engine or the helper can't do this yet: a route the engine doesn't know (404 with no
  *  reason), 501, or the helper's `unsupported`. */
 export function needsNewerHelper(err: unknown): boolean {

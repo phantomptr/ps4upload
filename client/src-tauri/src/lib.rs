@@ -1,6 +1,7 @@
 //! PS4Upload's app shell: one window, and on desktop the engine sidecar started with the app and
 //! stopped when it exits. The page talks to the engine over HTTP (127.0.0.1:19123); its only
-//! Tauri commands of our own turn a file picked on a phone into a real path (`picked_files.rs`).
+//! Tauri commands of our own turn a file picked on a phone into a real path (`picked_files.rs`)
+//! and keep the app running in the tray when asked (`tray.rs`).
 //! Three plugins: file dialogs (pick what to upload, where to save a
 //! download), file writes (only to a path the user picked in the save dialog: the dialog adds it to
 //! the fs scope) and "Show in folder".
@@ -15,6 +16,30 @@ mod engine;
 mod engine_mobile;
 mod engine_probe;
 mod picked_files;
+// Keep running in the background: minimize or close to the tray (desktop only).
+#[cfg(desktop)]
+mod tray;
+#[cfg(mobile)]
+mod tray {
+    /// No tray on a phone.
+    #[derive(serde::Serialize)]
+    pub struct TrayStatus {
+        available: bool,
+        active: bool,
+    }
+
+    #[tauri::command]
+    pub fn tray_configure(
+        _minimize: bool,
+        _close: bool,
+        _labels: std::collections::HashMap<String, String>,
+    ) -> TrayStatus {
+        TrayStatus {
+            available: false,
+            active: false,
+        }
+    }
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -25,8 +50,13 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             picked_files::picked_stage,
             picked_files::picked_cancel,
-            picked_files::picked_release
+            picked_files::picked_release,
+            tray::tray_configure
         ])
+        .on_window_event(|_window, _event| {
+            #[cfg(desktop)]
+            tray::on_window_event(_window, _event);
+        })
         .setup(|_app| {
             // Start the engine in the background; the page polls /api/version and shows its state,
             // so a failure here is logged and the window stays usable.
@@ -70,6 +100,12 @@ pub fn run() {
         #[cfg(mobile)]
         if let tauri::RunEvent::Resumed = &event {
             tauri::async_runtime::spawn(engine_mobile::check_listener(_handle.clone()));
+        }
+        // macOS: the Dock icon clicked or the app opened again while the window is in the menu
+        // bar brings it back.
+        #[cfg(target_os = "macos")]
+        if let tauri::RunEvent::Reopen { .. } = &event {
+            tray::show_main(_handle);
         }
         if let tauri::RunEvent::Exit = event {
             #[cfg(desktop)]
