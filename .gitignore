@@ -106,6 +106,8 @@ coverage/
 test_games/
 fixtures_out/
 *.rar
+# The RAR tests' tiny fixtures (testdata/rar/README.md) are part of the source.
+!engine/crates/ps4upload-ava1/testdata/rar/*.rar
 *.zip
 *.7z
 *.tar

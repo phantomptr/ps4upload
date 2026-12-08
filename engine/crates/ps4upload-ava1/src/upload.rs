@@ -579,6 +579,11 @@ mod tests {
         }
         let node = TestNode::start().await;
         let rar = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("testdata/rar/crypted.rar");
+        assert!(
+            rar.is_file(),
+            "missing test fixture {} (is it committed?)",
+            rar.display()
+        );
         let send = |pw: &'static str| {
             let (client, console, rar) = (node.client.clone(), node.console(), rar.clone());
             async move {

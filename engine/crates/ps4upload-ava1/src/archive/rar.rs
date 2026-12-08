@@ -319,9 +319,17 @@ mod tests {
     use super::*;
 
     fn fixture(name: &str) -> PathBuf {
-        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        let p = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("testdata/rar")
-            .join(name)
+            .join(name);
+        // UnRAR answers a missing file with "Could not open archive", which reads like a RAR
+        // problem: say what it is.
+        assert!(
+            p.is_file(),
+            "missing test fixture {} (is it committed?)",
+            p.display()
+        );
+        p
     }
 
     /// The helper program is built by `cargo build -p ps4upload-unrar` (CI and `make

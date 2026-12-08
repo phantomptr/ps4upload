@@ -82,6 +82,12 @@ function tomlSectionVersion(raw, section, desired) {
   return null;
 }
 
+// Third-party crates vendored under third_party/ and redirected to with `[patch.crates-io]`. They
+// have no `source =` line in a lockfile (a local path), which would make them look like our own
+// crates and "sync" them to our version (unrar 0.5.8 -> 0.0.2), which Cargo then undoes. They keep
+// their own version (their vendored Cargo.toml). The same list as ps5upload's update-version.js.
+const VENDORED_THIRD_PARTY = new Set(["unrar", "sevenz-rust2"]);
+
 /** Local crates in a Cargo.lock: {stale, patched}. */
 function lockLocalCrates(raw, desired) {
   let stale = 0;
@@ -89,6 +95,8 @@ function lockLocalCrates(raw, desired) {
   const blocks = raw.split(/(?=^\[\[package\]\]$)/m).map((block) => {
     if (!block.startsWith("[[package]]")) return block;
     if (/^source = /m.test(block)) return block;
+    const name = block.match(/^name = "([^"]+)"/m);
+    if (name && VENDORED_THIRD_PARTY.has(name[1])) return block;
     locals++;
     const m = block.match(/^version = "([^"]+)"/m);
     if (!m || m[1] === desired) return block;

@@ -93,3 +93,11 @@ test("lock: counts stale local crates", () => {
   assert.equal(lockLocalCrates(lock("0.0.1"), "0.0.2").stale, 1);
   assert.equal(lockLocalCrates(lock("0.0.2"), "0.0.2").stale, 0);
 });
+
+test("lock: vendored third-party crates keep their own version", () => {
+  const vendored = (name, v) => `[[package]]\nname = "${name}"\nversion = "${v}"\n`;
+  const raw = lock("0.0.2") + "\n" + vendored("unrar", "0.5.8") + "\n" + vendored("sevenz-rust2", "0.23.0");
+  const r = lockLocalCrates(raw, "0.0.2");
+  assert.equal(r.stale, 0);
+  assert.equal(r.patched, raw);
+});
