@@ -746,7 +746,7 @@ export async function cancelJob(
 // ---------------------------------------------------------------- Transfers (computer → PS4)
 
 export type TransferState =
-  "queued" | "running" | "done" | "failed" | "cancelled";
+  "queued" | "running" | "paused" | "done" | "failed" | "cancelled";
 
 export interface Transfer {
   id: string;
@@ -762,6 +762,14 @@ export interface Transfer {
   error?: string;
   /** Why it failed, as the engine's token (`no_room`, `helper_not_running`, `source`...). */
   reason?: string;
+  /** Who paused it, while it is paused: the person, or an upload sent now (it goes on by
+   *  itself then). */
+  pausedBy?: "user" | "send_now";
+  /** Sent now: it goes ahead of the others. */
+  sendNow?: boolean;
+  /** Running, and nothing moved for a while (`stalledS` seconds). */
+  stalled?: boolean;
+  stalledS?: number;
   /** An archive extracted into `dest` on the way (`src` is the archive); unset for a plain file
    *  or folder upload. */
   archive?: ArchiveFormat;
@@ -776,6 +784,7 @@ function archiveFormat(v: unknown): ArchiveFormat | undefined {
 const TRANSFER_STATES: readonly string[] = [
   "queued",
   "running",
+  "paused",
   "done",
   "failed",
   "cancelled",
@@ -803,6 +812,10 @@ export function parseTransfer(v: unknown): Transfer | null {
     error: str(o, "error"),
     reason: str(o, "reason"),
     archive: archiveFormat(o.archive),
+    pausedBy: o.paused_by === "user" || o.paused_by === "send_now" ? o.paused_by : undefined,
+    sendNow: o.send_now === true,
+    stalled: o.stalled === true,
+    stalledS: num(o.stalled_s),
   };
 }
 
@@ -2850,4 +2863,50 @@ export async function payloadUpdates(opts?: RequestOptions): Promise<{ checkedAt
 
 export async function checkPayloadUpdates(opts?: RequestOptions): Promise<{ checkedAt: number | null; updates: PayloadUpdate[] }> {
   return parseUpdates(await request("/api/payloads/updates/check", { method: "POST", timeoutMs: 120000, ...opts }));
+}
+
+// ---------------------------------------------------------------- Upload controls
+
+/** Pause an upload: a waiting one is skipped, a running one stops and keeps what reached the PS4. */
+export async function pauseTransfer(id: string, opts?: RequestOptions): Promise<void> {
+  await request(`/api/transfers/${q(id)}/pause`, { method: "POST", ...opts });
+}
+
+/** A paused upload goes back in line and picks up from what the PS4 holds. */
+export async function resumeTransfer(id: string, opts?: RequestOptions): Promise<void> {
+  await request(`/api/transfers/${q(id)}/resume`, { method: "POST", ...opts });
+}
+
+/** Run a waiting or paused upload next; the one running pauses for it and goes on afterwards. */
+export async function sendTransferNow(id: string, opts?: RequestOptions): Promise<void> {
+  await request(`/api/transfers/${q(id)}/send-now`, { method: "POST", ...opts });
+}
+
+export interface TransferSettings {
+  /** MB/s for each upload; null for no limit. */
+  bandwidthCapMbps: number | null;
+}
+
+function parseTransferSettings(v: unknown): TransferSettings {
+  const o = obj(v);
+  const n = o.bandwidth_cap_mbps;
+  return { bandwidthCapMbps: typeof n === "number" && n > 0 ? n : null };
+}
+
+export async function getTransferSettings(opts?: RequestOptions): Promise<TransferSettings> {
+  return parseTransferSettings(await request("/api/transfers/settings", opts));
+}
+
+/** The speed limit (MB/s, null or 0 for none): uploads that start or resume from now on use it. */
+export async function setTransferSettings(
+  bandwidthCapMbps: number | null,
+  opts?: RequestOptions,
+): Promise<TransferSettings> {
+  return parseTransferSettings(
+    await request("/api/transfers/settings", {
+      method: "POST",
+      json: { bandwidth_cap_mbps: bandwidthCapMbps ?? 0 },
+      ...opts,
+    }),
+  );
 }

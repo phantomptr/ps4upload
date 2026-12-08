@@ -214,7 +214,8 @@ export function transfersOutcome(
     }
     bytes += t.bytesDone;
     totalBytes += t.bytesTotal;
-    if (t.state === "queued" || t.state === "running") running = true;
+    // A paused upload has not ended: it goes on when resumed.
+    if (t.state === "queued" || t.state === "running" || t.state === "paused") running = true;
     else if (t.state === "failed") {
       failed = true;
       error ??= t.error;

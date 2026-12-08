@@ -1408,6 +1408,27 @@ const vi: Translations = {
   sources_allow_rename: "Cho phép đổi tên",
   sources_allow_rename_hint: "Cho phép \"Đổi tên tệp\" trong Thư viện đặt tên dễ đọc cho các tệp gói ở đây. Không có gì khác trên máy chủ bị thay đổi, và không tệp nào bị thay thế.",
   rename_state_not_allowed: "Đổi tên đang tắt cho nguồn mạng này, nên tệp giữ nguyên tên. Hãy bật \"Cho phép đổi tên\" cho nguồn này trong Nguồn mạng.",
+  // Upload controls
+  transfer_paused: "Đã tạm dừng",
+  transfer_pause: "Tạm dừng",
+  transfer_resume: "Tiếp tục",
+  transfer_send_now: "Gửi ngay",
+  transfer_pause_hint: "Dừng tạm thời. Phần đã lên PS4 vẫn giữ, và Tiếp tục sẽ đi tiếp từ đó.",
+  transfer_resume_hint: "Đưa lại vào hàng chờ. Tiếp tục từ phần đã có trên PS4.",
+  transfer_send_now_hint: "Gửi cái này kế tiếp. Lượt tải đang chạy sẽ tạm dừng và tự tiếp tục sau đó.",
+  transfer_cancel_hint: "Dừng lượt tải này. Thử lại sẽ tiếp tục từ phần đã có trên PS4.",
+  transfer_stalled: "Không có tiến triển trong {time}. Có thể PS4 đang ở chế độ nghỉ hoặc mạng bị rớt. Vẫn đang thử tiếp; bạn có thể tạm dừng.",
+  transfer_paused_hint: "Đã tạm dừng. Tiếp tục sẽ đi tiếp từ phần đã có trên PS4.",
+  transfer_paused_send_now: "Tạm dừng để nhường lượt tải được gửi ngay. Sau đó tự tiếp tục.",
+  transfer_send_now_next: "Kế tiếp là cái này.",
+  speed_limit_title: "Giới hạn tốc độ tải lên",
+  speed_limit_label: "MB/s (để trống: không giới hạn)",
+  speed_limit_none: "Không giới hạn",
+  speed_limit_save: "Đặt giới hạn",
+  speed_limit_now: "Tải lên giữ ở {mbps} MB/s.",
+  speed_limit_off: "Tải lên nhanh nhất có thể.",
+  speed_limit_hint: "Các lượt tải bắt đầu hoặc tiếp tục sau khi thay đổi sẽ dùng giới hạn mới. Mọi ứng dụng dùng engine này đều dùng chung.",
+  speed_limit_bad: "Nhập một số MB/s, hoặc để trống nếu không giới hạn.",
 };
 
 export default vi;

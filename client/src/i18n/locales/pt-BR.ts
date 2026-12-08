@@ -1408,6 +1408,27 @@ const ptBR: Translations = {
   sources_allow_rename: "Permitir renomear",
   sources_allow_rename_hint: "Deixa o \"Renomear arquivos\" da Biblioteca dar nomes legíveis aos arquivos de pacotes daqui. Nada mais no servidor é alterado, e nenhum arquivo é substituído.",
   rename_state_not_allowed: "Renomear está desligado para esta fonte de rede, então ela mantém o nome. Ative \"Permitir renomear\" para ela em Fontes de rede.",
+  // Upload controls
+  transfer_paused: "Pausado",
+  transfer_pause: "Pausar",
+  transfer_resume: "Retomar",
+  transfer_send_now: "Enviar agora",
+  transfer_pause_hint: "Parar por enquanto. O que já chegou ao PS4 fica, e Retomar continua dali.",
+  transfer_resume_hint: "Colocar de volta na fila. Continua do que já está no PS4.",
+  transfer_send_now_hint: "Enviar este em seguida. O envio em andamento pausa e continua sozinho depois.",
+  transfer_cancel_hint: "Parar este envio. Tentar de novo continua do que já está no PS4.",
+  transfer_stalled: "Nada avançou em {time}. O PS4 pode estar em modo de repouso ou a rede caiu. Ele continua tentando; você pode pausar.",
+  transfer_paused_hint: "Pausado. Retomar continua do que já está no PS4.",
+  transfer_paused_send_now: "Pausado por um envio mandado agora. Continua sozinho depois.",
+  transfer_send_now_next: "É o próximo.",
+  speed_limit_title: "Limite de velocidade de envio",
+  speed_limit_label: "MB/s (vazio: sem limite)",
+  speed_limit_none: "Sem limite",
+  speed_limit_save: "Definir limite",
+  speed_limit_now: "Os envios ficam em {mbps} MB/s.",
+  speed_limit_off: "Os envios vão o mais rápido possível.",
+  speed_limit_hint: "Envios que começam ou são retomados depois da mudança usam o novo limite. Todos os apps que usam este motor o compartilham.",
+  speed_limit_bad: "Digite um número de MB/s, ou deixe vazio para sem limite.",
 };
 
 export default ptBR;

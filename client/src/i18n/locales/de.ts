@@ -1408,6 +1408,27 @@ const de: Translations = {
   sources_allow_rename: "Umbenennen erlauben",
   sources_allow_rename_hint: "Lässt „Dateien umbenennen“ in der Bibliothek den Paketdateien hier lesbare Namen geben. Sonst wird auf dem Server nie etwas geändert, und keine Datei wird ersetzt.",
   rename_state_not_allowed: "Umbenennen ist für diese Netzwerkquelle aus, daher bleibt der Name. Schalte „Umbenennen erlauben“ für sie unter Netzwerkquellen ein.",
+  // Upload controls
+  transfer_paused: "Pausiert",
+  transfer_pause: "Pausieren",
+  transfer_resume: "Fortsetzen",
+  transfer_send_now: "Jetzt senden",
+  transfer_pause_hint: "Vorerst anhalten. Was schon auf der PS4 ist, bleibt, und Fortsetzen macht dort weiter.",
+  transfer_resume_hint: "Wieder einreihen. Es macht mit dem weiter, was schon auf der PS4 ist.",
+  transfer_send_now_hint: "Diesen als Nächstes senden. Der laufende Upload pausiert und macht danach von selbst weiter.",
+  transfer_cancel_hint: "Diesen Upload beenden. Erneut versuchen macht mit dem weiter, was schon auf der PS4 ist.",
+  transfer_stalled: "Seit {time} geht nichts voran. Die PS4 ist vielleicht im Ruhemodus oder das Netzwerk ist weg. Es versucht es weiter; du kannst es pausieren.",
+  transfer_paused_hint: "Pausiert. Fortsetzen macht mit dem weiter, was schon auf der PS4 ist.",
+  transfer_paused_send_now: "Pausiert für einen Upload, der jetzt gesendet wird. Danach macht er von selbst weiter.",
+  transfer_send_now_next: "Kommt als Nächstes.",
+  speed_limit_title: "Upload-Geschwindigkeitslimit",
+  speed_limit_label: "MB/s (leer: kein Limit)",
+  speed_limit_none: "Kein Limit",
+  speed_limit_save: "Limit setzen",
+  speed_limit_now: "Uploads halten sich an {mbps} MB/s.",
+  speed_limit_off: "Uploads laufen so schnell sie können.",
+  speed_limit_hint: "Uploads, die nach einer Änderung starten oder fortgesetzt werden, nutzen das neue Limit. Alle Apps, die diese Engine nutzen, teilen es.",
+  speed_limit_bad: "Gib eine Zahl in MB/s ein oder lass das Feld leer für kein Limit.",
 };
 
 export default de;

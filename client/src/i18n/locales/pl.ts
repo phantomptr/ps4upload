@@ -1408,6 +1408,27 @@ const pl: Translations = {
   sources_allow_rename: "Zezwalaj na zmianę nazw",
   sources_allow_rename_hint: "Pozwala funkcji „Zmień nazwy plików” w Bibliotece nadawać tutejszym plikom pakietów czytelne nazwy. Nic innego na serwerze nigdy się nie zmienia i żaden plik nie zostaje zastąpiony.",
   rename_state_not_allowed: "Zmiana nazw jest wyłączona dla tego źródła sieciowego, więc zachowuje swoją nazwę. Włącz dla niego „Zezwalaj na zmianę nazw” w Źródłach sieciowych.",
+  // Upload controls
+  transfer_paused: "Wstrzymano",
+  transfer_pause: "Wstrzymaj",
+  transfer_resume: "Wznów",
+  transfer_send_now: "Wyślij teraz",
+  transfer_pause_hint: "Zatrzymaj na razie. To, co dotarło na PS4, zostaje, a Wznów kontynuuje od tego miejsca.",
+  transfer_resume_hint: "Wróć do kolejki. Kontynuuje od tego, co już jest na PS4.",
+  transfer_send_now_hint: "Wyślij ten jako następny. Trwający przesył wstrzyma się i potem sam wznowi.",
+  transfer_cancel_hint: "Zatrzymaj ten przesył. Ponów kontynuuje od tego, co już jest na PS4.",
+  transfer_stalled: "Nic się nie rusza od {time}. PS4 może być w trybie spoczynku albo sieć się rozłączyła. Próbuje dalej; możesz go wstrzymać.",
+  transfer_paused_hint: "Wstrzymano. Wznów kontynuuje od tego, co już jest na PS4.",
+  transfer_paused_send_now: "Wstrzymano dla przesyłu wysłanego teraz. Potem sam wznowi.",
+  transfer_send_now_next: "Idzie następny.",
+  speed_limit_title: "Limit prędkości przesyłania",
+  speed_limit_label: "MB/s (puste: bez limitu)",
+  speed_limit_none: "Bez limitu",
+  speed_limit_save: "Ustaw limit",
+  speed_limit_now: "Przesyły trzymają się {mbps} MB/s.",
+  speed_limit_off: "Przesyły idą tak szybko, jak się da.",
+  speed_limit_hint: "Przesyły rozpoczęte lub wznowione po zmianie używają nowego limitu. Wszystkie aplikacje korzystające z tego silnika go współdzielą.",
+  speed_limit_bad: "Wpisz liczbę MB/s albo zostaw puste, aby nie było limitu.",
 };
 
 export default pl;

@@ -1408,6 +1408,27 @@ const ja: Translations = {
   sources_allow_rename: "名前の変更を許可",
   sources_allow_rename_hint: "ライブラリの「ファイル名を変更」で、ここにあるパッケージファイルにわかりやすい名前を付けられるようにします。サーバー上のほかのものが変更されることはなく、ファイルが置き換えられることもありません。",
   rename_state_not_allowed: "このネットワークソースでは名前の変更がオフのため、名前は変わりません。ネットワークソースでこのソースの「名前の変更を許可」をオンにしてください。",
+  // Upload controls
+  transfer_paused: "一時停止中",
+  transfer_pause: "一時停止",
+  transfer_resume: "再開",
+  transfer_send_now: "今すぐ送る",
+  transfer_pause_hint: "いったん止めます。PS4 に届いた分は残り、再開するとそこから続きます。",
+  transfer_resume_hint: "列に戻します。PS4 にすでにある分の続きから送ります。",
+  transfer_send_now_hint: "これを次に送ります。今の送信は一時停止し、あとで自動的に続きます。",
+  transfer_cancel_hint: "この送信をやめます。再試行すると PS4 にある分の続きから送ります。",
+  transfer_stalled: "{time} のあいだ進んでいません。PS4 がレストモードか、ネットワークが切れたのかもしれません。試し続けます。一時停止もできます。",
+  transfer_paused_hint: "一時停止中です。再開すると PS4 にある分の続きから送ります。",
+  transfer_paused_send_now: "今すぐ送る送信のために一時停止中です。そのあと自動的に続きます。",
+  transfer_send_now_next: "次に送ります。",
+  speed_limit_title: "送信速度の上限",
+  speed_limit_label: "MB/s（空欄で上限なし）",
+  speed_limit_none: "上限なし",
+  speed_limit_save: "上限を設定",
+  speed_limit_now: "送信は {mbps} MB/s までに抑えます。",
+  speed_limit_off: "送信はできるだけ速く行います。",
+  speed_limit_hint: "変更後に始まる、または再開する送信に新しい上限が使われます。このエンジンを使うすべてのアプリで共通です。",
+  speed_limit_bad: "MB/s の数値を入力するか、上限なしにするなら空欄にしてください。",
 };
 
 export default ja;

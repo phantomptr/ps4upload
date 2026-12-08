@@ -1411,6 +1411,27 @@ const en: Translations = {
   sources_allow_rename: "Allow renaming",
   sources_allow_rename_hint: "Lets Library's Rename give package files here readable names. Nothing else on the server is ever changed, and no file is replaced.",
   rename_state_not_allowed: "Renaming is off for this network source, so it keeps its name. Turn on Allow renaming for it in Network sources.",
+  // Upload controls
+  transfer_paused: "Paused",
+  transfer_pause: "Pause",
+  transfer_resume: "Resume",
+  transfer_send_now: "Send now",
+  transfer_pause_hint: "Stop for now. What reached the PS4 stays, and Resume goes on from there.",
+  transfer_resume_hint: "Put it back in line. It goes on from what is already on the PS4.",
+  transfer_send_now_hint: "Send this one next. The upload running now pauses and goes on by itself afterwards.",
+  transfer_cancel_hint: "Stop this upload. Retry goes on from what is already on the PS4.",
+  transfer_stalled: "Nothing has moved for {time}. The PS4 may be in rest mode or the network may have dropped. It keeps trying; you can pause it.",
+  transfer_paused_hint: "Paused. Resume goes on from what is already on the PS4.",
+  transfer_paused_send_now: "Paused for an upload sent now. It goes on by itself afterwards.",
+  transfer_send_now_next: "Goes next.",
+  speed_limit_title: "Upload speed limit",
+  speed_limit_label: "MB/s (empty for no limit)",
+  speed_limit_none: "No limit",
+  speed_limit_save: "Set limit",
+  speed_limit_now: "Uploads keep to {mbps} MB/s.",
+  speed_limit_off: "Uploads go as fast as they can.",
+  speed_limit_hint: "Uploads that start or resume after a change use the new limit. Every app using this engine shares it.",
+  speed_limit_bad: "Type a number of MB/s, or leave it empty for no limit.",
 };
 
 export default en;

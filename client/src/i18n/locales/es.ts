@@ -1408,6 +1408,27 @@ const es: Translations = {
   sources_allow_rename: "Permitir renombrar",
   sources_allow_rename_hint: "Permite que «Renombrar archivos» de la Biblioteca dé nombres legibles a los archivos de paquetes de aquí. Nunca se cambia nada más en el servidor y no se reemplaza ningún archivo.",
   rename_state_not_allowed: "Renombrar está desactivado para esta fuente de red, así que conserva su nombre. Activa «Permitir renombrar» para ella en Fuentes de red.",
+  // Upload controls
+  transfer_paused: "En pausa",
+  transfer_pause: "Pausar",
+  transfer_resume: "Reanudar",
+  transfer_send_now: "Enviar ahora",
+  transfer_pause_hint: "Detener por ahora. Lo que ya llegó a la PS4 se queda, y Reanudar sigue desde ahí.",
+  transfer_resume_hint: "Volver a ponerla en la fila. Sigue desde lo que ya está en la PS4.",
+  transfer_send_now_hint: "Enviar esta la siguiente. La subida en curso se pausa y sigue sola después.",
+  transfer_cancel_hint: "Detener esta subida. Reintentar sigue desde lo que ya está en la PS4.",
+  transfer_stalled: "No avanza nada desde hace {time}. Puede que la PS4 esté en modo de reposo o que se haya caído la red. Sigue intentándolo; puedes pausarla.",
+  transfer_paused_hint: "En pausa. Reanudar sigue desde lo que ya está en la PS4.",
+  transfer_paused_send_now: "En pausa por una subida enviada ahora. Sigue sola después.",
+  transfer_send_now_next: "Va la siguiente.",
+  speed_limit_title: "Límite de velocidad de subida",
+  speed_limit_label: "MB/s (vacío: sin límite)",
+  speed_limit_none: "Sin límite",
+  speed_limit_save: "Fijar límite",
+  speed_limit_now: "Las subidas se mantienen en {mbps} MB/s.",
+  speed_limit_off: "Las subidas van lo más rápido posible.",
+  speed_limit_hint: "Las subidas que empiezan o se reanudan después de un cambio usan el nuevo límite. Todas las apps que usan este motor lo comparten.",
+  speed_limit_bad: "Escribe un número de MB/s, o déjalo vacío para no tener límite.",
 };
 
 export default es;

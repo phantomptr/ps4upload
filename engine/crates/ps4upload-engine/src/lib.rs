@@ -40,6 +40,7 @@ pub mod saves;
 pub mod scan_jobs;
 pub mod search;
 pub mod sources;
+pub mod transfer_controls;
 pub mod transfers;
 pub mod update;
 pub mod walk;
@@ -151,7 +152,11 @@ impl AppState {
             discover: None,
             lifecycle: Arc::new(Lifecycle::default()),
             helper_elf: helper_elf_path(),
-            transfers: Arc::default(),
+            transfers: Arc::new(match &data_dir {
+                Some(d) => transfers::Transfers::default()
+                    .with_settings_file(d.join(transfers::SETTINGS_FILE)),
+                None => transfers::Transfers::default(),
+            }),
             experimental,
             data_dir,
             report_dir: None,
@@ -395,6 +400,20 @@ pub fn router(state: AppState) -> Router {
         .route("/api/cheats/repos/search", get(cheat_repos::search))
         .route("/api/ps4/cheats/available", get(cheat_repos::available))
         .route("/api/ps4/cheats/download", post(cheat_repos::download))
+        // Upload controls: pause, resume, send now, the speed limit.
+        .route("/api/transfers/{id}/pause", post(transfer_controls::pause))
+        .route(
+            "/api/transfers/{id}/resume",
+            post(transfer_controls::resume),
+        )
+        .route(
+            "/api/transfers/{id}/send-now",
+            post(transfer_controls::send_now),
+        )
+        .route(
+            "/api/transfers/settings",
+            get(transfer_controls::settings_get).post(transfer_controls::settings_set),
+        )
         .with_state(state);
     // Network sources (sources/): saved servers to browse and install from.
     let api = api

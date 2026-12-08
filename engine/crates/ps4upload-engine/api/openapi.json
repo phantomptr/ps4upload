@@ -792,6 +792,13 @@
               "null"
             ]
           },
+          "job_id": {
+            "description": "An earlier transfer's `job_id` (32 hex digits): this one resumes it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "src": {
             "type": [
               "string",
@@ -1314,25 +1321,16 @@
         },
         "type": "object"
       },
-      "Settings": {
-        "description": "What the Collection keeps between runs.",
+      "SettingsBody": {
         "properties": {
-          "folders": {
-            "description": "Folders on this computer to look for packages in (and their subfolders).",
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "online_covers": {
-            "description": "Look up a cover online for a title that has none here.",
-            "type": "boolean"
+          "bandwidth_cap_mbps": {
+            "description": "MB/s; null or 0 for no limit.",
+            "type": [
+              "number",
+              "null"
+            ]
           }
         },
-        "required": [
-          "folders",
-          "online_covers"
-        ],
         "type": "object"
       },
       "SettingsReq": {
@@ -1640,6 +1638,27 @@
         },
         "type": "object"
       },
+      "engine.collection.Settings": {
+        "description": "What the Collection keeps between runs.",
+        "properties": {
+          "folders": {
+            "description": "Folders on this computer to look for packages in (and their subfolders).",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "online_covers": {
+            "description": "Look up a cover online for a title that has none here.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "folders",
+          "online_covers"
+        ],
+        "type": "object"
+      },
       "engine.payload_catalog.AddBody": {
         "properties": {
           "asset_hint": {
@@ -1710,6 +1729,22 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "engine.transfers.Settings": {
+        "description": "The settings every upload uses.",
+        "properties": {
+          "bandwidth_cap_mbps": {
+            "description": "MB/s (1 MB = 1,048,576 bytes) for each upload; none or 0: no limit.",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "bandwidth_cap_mbps"
+        ],
         "type": "object"
       }
     }
@@ -2342,7 +2377,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Settings"
+                  "$ref": "#/components/schemas/engine.collection.Settings"
                 }
               }
             },
@@ -2383,7 +2418,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Settings"
+                  "$ref": "#/components/schemas/engine.collection.Settings"
                 }
               }
             },
@@ -9003,13 +9038,14 @@
     },
     "/api/transfers": {
       "get": {
-        "description": "`GET /api/transfers`",
+        "description": "`GET /api/transfers` → `{transfers, bandwidth_cap_mbps}`: every transfer, and the speed limit\nuploads use (null: none).",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
                   "properties": {
+                    "bandwidth_cap_mbps": {},
                     "transfers": {}
                   },
                   "type": "object"
@@ -9037,7 +9073,7 @@
         }
       },
       "post": {
-        "description": "`POST /api/transfers {addr, src, dest}`: queues an upload of a file or folder on this\ncomputer into the PS4 folder `dest`.",
+        "description": "`POST /api/transfers {addr, src, dest, job_id?}`: queues an upload of a file or folder on this\ncomputer into the PS4 folder `dest`. With an earlier transfer's `job_id` it resumes that one.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -9054,7 +9090,9 @@
               "application/json": {
                 "schema": {
                   "properties": {
-                    "id": {}
+                    "id": {
+                      "type": "string"
+                    }
                   },
                   "type": "object"
                 }
@@ -9241,6 +9279,86 @@
         }
       }
     },
+    "/api/transfers/settings": {
+      "get": {
+        "description": "`GET /api/transfers/settings` → `{bandwidth_cap_mbps}`: the speed limit for each upload, in\nMB/s (null: none).",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The upload speed limit",
+        "tags": [
+          "transfers"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      },
+      "post": {
+        "description": "`POST /api/transfers/settings {bandwidth_cap_mbps}` → the settings now. Uploads that start or\nresume from now on use the limit; one running now keeps its own until it is paused and\nresumed.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/engine.transfers.Settings"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Set the upload speed limit",
+        "tags": [
+          "transfers"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "struct"
+        }
+      }
+    },
     "/api/transfers/{id}/cancel": {
       "post": {
         "description": "`POST /api/transfers/{id}/cancel`",
@@ -9297,6 +9415,118 @@
         }
       }
     },
+    "/api/transfers/{id}/pause": {
+      "post": {
+        "description": "`POST /api/transfers/{id}/pause` — a waiting upload is skipped until resumed; a running one\nstops, keeps what reached the PS4 and says `paused` a moment later. A finished one: 409\n`busy`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Pause an upload",
+        "tags": [
+          "transfers"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/transfers/{id}/resume": {
+      "post": {
+        "description": "`POST /api/transfers/{id}/resume` — a paused upload waits for its turn again and picks up\nfrom what the PS4 already holds.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Resume a paused upload",
+        "tags": [
+          "transfers"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/transfers/{id}/retry": {
       "post": {
         "description": "`POST /api/transfers/{id}/retry`: the same job again, so it resumes.",
@@ -9344,6 +9574,62 @@
           }
         },
         "summary": "Start a failed or cancelled upload again, resuming",
+        "tags": [
+          "transfers"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/transfers/{id}/send-now": {
+      "post": {
+        "description": "`POST /api/transfers/{id}/send-now` — a waiting or paused upload runs next. The one running on\nthat PS4 pauses for it and goes on by itself once the uploads sent now have ended.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Run an upload next, ahead of the others",
         "tags": [
           "transfers"
         ],

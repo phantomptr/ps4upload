@@ -482,12 +482,17 @@ helper's `stderr.log`.
 
 | Route | Answer |
 |---|---|
-| `POST /api/transfers` `{"addr","src":"<local file or folder>","dest":"<PS4 folder>"}` | `{"id"}` |
 | `POST /api/transfers/archive` `{"addr","archive":"<local .zip, .7z or .rar>","dest":"<PS4 folder>","password"?}` | `{"id"}`; it does not fit: 507 `no_room` |
 | `POST /api/transfers/archive/check` `{"addr","archive","dest","password"?}` | `{"format":"zip"\|"7z"\|"rar","files","bytes","free_bytes":n\|null,"fits":bool\|null}` (reads headers only; changes nothing) |
-| `GET /api/transfers` | `{"transfers":[{"id","addr","src","dest","state":"queued"\|"running"\|"done"\|"failed"\|"cancelled","bytes_done","bytes_total","files_done","files_total","speed_bps","error","reason","placed","archive":"zip"\|"7z"\|"rar"\|null}]}` |
+| `POST /api/transfers` `{"addr","src":"<local file or folder>","dest":"<PS4 folder>","job_id"?}` | `{"id"}`; an earlier transfer's `job_id` resumes it |
+| `GET /api/transfers` | `{"transfers":[{"id","addr","src","dest","state":"queued"\|"running"\|"paused"\|"done"\|"failed"\|"cancelled","bytes_done","bytes_total","files_done","files_total","speed_bps","error","reason","paused_by":"user"\|"send_now"\|null,"send_now","stalled","stalled_s","job_id","placed","archive":"zip"\|"7z"\|"rar"\|null}],"bandwidth_cap_mbps"}` |
 | `POST /api/transfers/{id}/cancel` | `{"ok":true}` |
 | `POST /api/transfers/{id}/retry` | `{"ok":true}` (resumes from what is already on the PS4) |
+| `POST /api/transfers/{id}/pause` | `{"ok":true}`; a finished one: 409 `busy` |
+| `POST /api/transfers/{id}/resume` | `{"ok":true}`; only a paused one (else 409 `busy`) |
+| `POST /api/transfers/{id}/send-now` | `{"ok":true}`; a finished one: 409 `busy` |
+| `GET /api/transfers/settings` | `{"bandwidth_cap_mbps":n\|null}` |
+| `POST /api/transfers/settings` `{"bandwidth_cap_mbps":n\|0\|null}` | the settings now; out of range: 400 `bad_request` |
 
 Uploads go through AVA1's own upload jobs (resume, read-back check), never `fs.write`.
 
@@ -507,6 +512,20 @@ logged. Reasons (on both routes, and as a failed transfer's `reason`): `archive_
 `archive_password_wrong`, `archive_part_missing` (the message names the part), and
 `archive_rar_missing` (501: `.rar` is read by the separate `ps4upload-unrar` program next to the
 engine, which the desktop app and the Docker image carry and phones do not).
+
+Each PS4 runs one upload at a time. The next one to start is the earliest sent with **send now**
+that waits, else the first one added that waits.
+
+- **Pause** stops a running upload the way cancel does (what reached the PS4 stays) and keeps it
+  `paused` with `paused_by: "user"`; a waiting one is skipped. **Resume** puts it back in line and
+  picks up from what the PS4 holds.
+- **Send now** runs a waiting or paused upload next. The one running pauses for it
+  (`paused_by: "send_now"`) and goes on by itself once every upload sent now has ended. An upload
+  the person paused is never resumed for them.
+- **Speed limit** (`bandwidth_cap_mbps`, MB/s of 1,048,576 bytes): each upload that starts or
+  resumes from then on keeps to it. Kept in `transfer-settings.json` in the data folder.
+- **Stalled**: a running upload whose bytes have not moved for 60 s has `stalled: true` and
+  `stalled_s`. It keeps trying; pause, cancel or let it go on.
 
 ## Jobs on the PS4
 
@@ -561,6 +580,7 @@ assistant connected to it can do whatever you can on your PS4.
 | PS4s | `consoles_discover`, `consoles_status`, `consoles_pair` |
 | Files on the PS4 | `files_list`, `files_stat`, `files_free_space`, `files_volumes`, `files_mkdir`, `files_rename`, `files_delete`, `files_download` |
 | Uploads | `upload_file`, `upload_dir`, `upload_archive`, `upload_archive_check`, `transfers_list`, `transfers_wait`, `transfers_cancel`, `transfers_retry` |
+| Uploads | `upload_file`, `upload_dir`, `transfers_list`, `transfers_wait`, `transfers_cancel`, `transfers_retry`, `transfers_pause`, `transfers_resume`, `transfers_send_now`, `transfers_speed_limit` |
 | Jobs on the PS4 | `jobs_list`, `jobs_wait`, `jobs_cancel` |
 | Installs and games | `install_preflight`, `install_pkg`, `install_status`, `install_wait`, `library_scan`, `library_package`, `library_rename`, `games_list`, `games_running`, `games_uninstall`, `games_launch`, `games_stop` (experimental) |
 | Making packages | `pkg_inspect`, `pkg_build`, `pkg_build_status`, `pkg_builds_list`, `pkg_build_cancel` |

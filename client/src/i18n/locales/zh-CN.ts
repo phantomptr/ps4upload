@@ -1408,6 +1408,27 @@ const zhCN: Translations = {
   sources_allow_rename: "允许重命名",
   sources_allow_rename_hint: "让游戏库的“重命名文件”为这里的软件包文件起易读的名字。服务器上的其他内容绝不会被改动，也不会替换任何文件。",
   rename_state_not_allowed: "这个网络来源已关闭重命名，因此保持原名。请在网络来源中为它打开“允许重命名”。",
+  // Upload controls
+  transfer_paused: "已暂停",
+  transfer_pause: "暂停",
+  transfer_resume: "继续",
+  transfer_send_now: "立即发送",
+  transfer_pause_hint: "先停下来。已传到 PS4 的部分会保留，继续时从那里接着传。",
+  transfer_resume_hint: "重新排队。从 PS4 上已有的部分接着传。",
+  transfer_send_now_hint: "下一个就传这个。正在进行的上传会暂停，之后自动继续。",
+  transfer_cancel_hint: "停止这个上传。重试会从 PS4 上已有的部分接着传。",
+  transfer_stalled: "已经 {time} 没有进展。PS4 可能处于待机模式，或网络断了。它会继续尝试；你可以暂停它。",
+  transfer_paused_hint: "已暂停。继续时从 PS4 上已有的部分接着传。",
+  transfer_paused_send_now: "为立即发送的上传暂停。之后会自动继续。",
+  transfer_send_now_next: "下一个就是它。",
+  speed_limit_title: "上传限速",
+  speed_limit_label: "MB/s（留空表示不限速）",
+  speed_limit_none: "不限速",
+  speed_limit_save: "设定限速",
+  speed_limit_now: "上传速度不超过 {mbps} MB/s。",
+  speed_limit_off: "上传会尽可能快。",
+  speed_limit_hint: "更改后开始或继续的上传会用新的限速。使用这个引擎的所有应用共用这个设置。",
+  speed_limit_bad: "请输入以 MB/s 为单位的数字，或留空表示不限速。",
 };
 
 export default zhCN;

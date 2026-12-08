@@ -1408,6 +1408,27 @@ const id: Translations = {
   sources_allow_rename: "Izinkan ganti nama",
   sources_allow_rename_hint: "Membiarkan \"Ganti nama file\" di Pustaka memberi nama yang mudah dibaca untuk file paket di sini. Tidak ada hal lain di server yang pernah diubah, dan tidak ada file yang ditimpa.",
   rename_state_not_allowed: "Ganti nama dimatikan untuk sumber jaringan ini, jadi namanya tetap. Nyalakan \"Izinkan ganti nama\" untuknya di Sumber jaringan.",
+  // Upload controls
+  transfer_paused: "Dijeda",
+  transfer_pause: "Jeda",
+  transfer_resume: "Lanjutkan",
+  transfer_send_now: "Kirim sekarang",
+  transfer_pause_hint: "Hentikan dulu. Yang sudah sampai di PS4 tetap ada, dan Lanjutkan meneruskan dari situ.",
+  transfer_resume_hint: "Masukkan lagi ke antrean. Diteruskan dari yang sudah ada di PS4.",
+  transfer_send_now_hint: "Kirim yang ini berikutnya. Unggahan yang berjalan sekarang dijeda dan lanjut sendiri sesudahnya.",
+  transfer_cancel_hint: "Hentikan unggahan ini. Coba lagi meneruskan dari yang sudah ada di PS4.",
+  transfer_stalled: "Tidak ada kemajuan selama {time}. Mungkin PS4 dalam mode istirahat atau jaringan terputus. Ini terus mencoba; Anda bisa menjedanya.",
+  transfer_paused_hint: "Dijeda. Lanjutkan meneruskan dari yang sudah ada di PS4.",
+  transfer_paused_send_now: "Dijeda untuk unggahan yang dikirim sekarang. Lanjut sendiri sesudahnya.",
+  transfer_send_now_next: "Berikutnya.",
+  speed_limit_title: "Batas kecepatan unggah",
+  speed_limit_label: "MB/s (kosong: tanpa batas)",
+  speed_limit_none: "Tanpa batas",
+  speed_limit_save: "Atur batas",
+  speed_limit_now: "Unggahan dibatasi {mbps} MB/s.",
+  speed_limit_off: "Unggahan berjalan secepat mungkin.",
+  speed_limit_hint: "Unggahan yang dimulai atau dilanjutkan setelah perubahan memakai batas baru. Semua aplikasi yang memakai mesin ini berbagi batas ini.",
+  speed_limit_bad: "Ketik angka dalam MB/s, atau biarkan kosong untuk tanpa batas.",
 };
 
 export default id;

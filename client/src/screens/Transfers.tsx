@@ -1,29 +1,57 @@
+import type { ReactNode } from "react";
 import { Link } from "react-router";
 import clsx from "clsx";
-import { Loader2, RotateCcw, X } from "lucide-react";
+import { ChevronsUp, Loader2, Pause, Play, RotateCcw, X } from "lucide-react";
 import type { Transfer } from "../api/engine";
 import { Button } from "../components/Button";
 import { Card, PageHeader, StatusDot } from "../components/Card";
 import { ProgressBar } from "../components/ProgressBar";
+import { SpeedLimitCard } from "../components/SpeedLimitCard";
 import { formatBytes, formatDuration, formatSpeed, percent, secondsLeft } from "../lib/format";
 import { explainReason, plainText } from "../lib/errorText";
 import { localBaseName } from "../lib/ps4Path";
 import { useConsolesStore } from "../state/consoles";
 import { useTr } from "../state/lang";
 import { followTransfers, isFollowed, useActivity } from "../state/activity";
-import { isActive, orderTransfers, transfersSummary, useTransfers } from "../state/transfers";
+import { orderTransfers, transfersSummary, useTransfers } from "../state/transfers";
+import { pressesFor, type TransferPress } from "../lib/transferControls";
 
 const STATE_KEY: Record<Transfer["state"], string> = {
   queued: "transfer_queued",
   running: "transfer_running",
+  paused: "transfer_paused",
   done: "transfer_done",
   failed: "transfer_failed",
   cancelled: "transfer_cancelled",
 };
 
+const PRESS_LABEL: Record<TransferPress, string> = {
+  pause: "transfer_pause",
+  resume: "transfer_resume",
+  send_now: "transfer_send_now",
+  cancel: "cancel",
+  retry: "retry",
+};
+
+const PRESS_HINT: Record<TransferPress, string> = {
+  pause: "transfer_pause_hint",
+  resume: "transfer_resume_hint",
+  send_now: "transfer_send_now_hint",
+  cancel: "transfer_cancel_hint",
+  retry: "retry_resumes",
+};
+
+const PRESS_ICON: Record<TransferPress, ReactNode> = {
+  pause: <Pause className="h-4 w-4" aria-hidden />,
+  resume: <Play className="h-4 w-4" aria-hidden />,
+  send_now: <ChevronsUp className="h-4 w-4" aria-hidden />,
+  cancel: <X className="h-4 w-4" aria-hidden />,
+  retry: <RotateCcw className="h-4 w-4" aria-hidden />,
+};
+
 export default function Transfers() {
   const tr = useTr();
-  const { state, cancel, retry } = useTransfers();
+  const { state, cancel, retry, pause, resume, sendNow } = useTransfers();
   const consoles = useConsolesStore((s) => s.consoles);
   const items = orderTransfers(state.items);
   const sum = transfersSummary(state.items);
@@ -71,6 +99,8 @@ export default function Transfers() {
         </Card>
       )}
 
+      <SpeedLimitCard />
+
       {items.length > 0 && (
         <p className="text-sm text-[var(--color-muted)]">
           {sum.active > 0
@@ -86,7 +116,17 @@ export default function Transfers() {
           const pct = percent(t.bytesDone, t.bytesTotal);
           const left = t.state === "running" ? secondsLeft(t.bytesDone, t.bytesTotal, t.speedBps) : null;
           const tone =
-            t.state === "done" ? "good" : t.state === "failed" ? "bad" : t.state === "cancelled" ? "idle" : "warn";
+            t.state === "done"
+              ? "good"
+              : t.state === "failed"
+                ? "bad"
+                : t.state === "cancelled" || t.state === "paused"
+                  ? "idle"
+                  : "warn";
+          const run = (p: TransferPress) => {
+            if (p === "retry") void retryAndFollow(t);
+            else void { cancel, pause, resume, send_now: sendNow }[p](t.id);
+          };
           return (
             <li key={t.id} className="surface-panel flex flex-col gap-2 p-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
@@ -101,27 +141,23 @@ export default function Transfers() {
                     </span>
                   </p>
                 </div>
-                <div className="flex items-center gap-1">
-                  {isActive(t) && (
-                    <Button variant="ghost" onClick={() => void cancel(t.id)} disabled={!!pending}>
-                      {pending === "cancel" ? (
+                <div className="flex flex-wrap items-center gap-1">
+                  {pressesFor(t, state.items).map((p) => (
+                    <Button
+                      key={p}
+                      variant="ghost"
+                      onClick={() => run(p)}
+                      disabled={!!pending}
+                      title={tr(PRESS_HINT[p])}
+                    >
+                      {pending === p ? (
                         <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
                       ) : (
-                        <X className="h-4 w-4" aria-hidden />
+                        PRESS_ICON[p]
                       )}
-                      {tr("cancel")}
+                      {tr(PRESS_LABEL[p])}
                     </Button>
-                  )}
-                  {(t.state === "failed" || t.state === "cancelled") && (
-                    <Button variant="ghost" onClick={() => void retryAndFollow(t)} disabled={!!pending}>
-                      {pending === "retry" ? (
-                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-                      ) : (
-                        <RotateCcw className="h-4 w-4" aria-hidden />
-                      )}
-                      {tr("retry")}
-                    </Button>
-                  )}
+                  ))}
                 </div>
               </div>
 
@@ -144,6 +180,19 @@ export default function Transfers() {
                 {left !== null && <span>{tr("time_left", { time: formatDuration(left) })}</span>}
               </div>
 
+              {t.state === "running" && t.stalled && (
+                <p role="status" className="text-sm text-[var(--color-warn)]">
+                  {tr("transfer_stalled", { time: formatDuration(t.stalledS ?? 0) })}
+                </p>
+              )}
+              {t.state === "paused" && (
+                <p className="text-xs text-[var(--color-muted)]">
+                  {tr(t.pausedBy === "send_now" ? "transfer_paused_send_now" : "transfer_paused_hint")}
+                </p>
+              )}
+              {t.sendNow && t.state === "queued" && (
+                <p className="text-xs text-[var(--color-muted)]">{tr("transfer_send_now_next")}</p>
+              )}
               {t.state === "failed" && t.error && (
                 <p className={clsx("error-text text-sm text-[var(--color-bad)]")}>
                   {plainText(tr, explainReason(t.reason, t.error))}

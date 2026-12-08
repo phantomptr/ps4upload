@@ -1673,3 +1673,180 @@ mod storage;
 mod collection;
 
 mod fpkg;
+/// The state of one transfer from the list.
+async fn transfer_state(a: SocketAddr, id: &str) -> serde_json::Value {
+    let (_, v) = req(a, "GET", "/api/transfers", b"").await;
+    v["transfers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["id"] == id)
+        .cloned()
+        .unwrap()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn uploads_pause_resume_and_one_can_go_first() {
+    let node = TestNode::start().await;
+    let mut st = state(Some(node.client.clone()));
+    // Paced, so there is time to act on one while it runs.
+    st.transfers = Arc::new(transfers::Transfers::new(ps4upload_ava1::Tuning {
+        bandwidth_cap: Some(4 << 20),
+        backoff: Some(Duration::from_millis(20)),
+    }));
+    let a = start(st).await;
+    let big = data(6 << 20);
+    let big_file = node.local_file("big.bin", &big);
+    let one = node.local_file("one.bin", b"one");
+    // Large enough that the big one is seen paused while this one runs.
+    let second = data(3 << 20);
+    let two = node.local_file("two.bin", &second);
+    let add =
+        |src: &std::path::Path| body(json!({"addr": "127.0.0.1", "src": src, "dest": "/data"}));
+    let id_of = |v: serde_json::Value| v["id"].as_str().unwrap().to_string();
+    let (_, v) = req(a, "POST", "/api/transfers", &add(&big_file)).await;
+    let big_id = id_of(v);
+    let (_, v) = req(a, "POST", "/api/transfers", &add(&one)).await;
+    let one_id = id_of(v);
+    let (_, v) = req(a, "POST", "/api/transfers", &add(&two)).await;
+    let two_id = id_of(v);
+    wait_for(a, &big_id, |t| {
+        t["state"] == "running" && t["bytes_done"].as_u64().unwrap() >= 1 << 20
+    })
+    .await;
+
+    // The person pauses a waiting one: it is skipped.
+    let (code, _) = req(a, "POST", &format!("/api/transfers/{one_id}/pause"), b"").await;
+    assert_eq!(code, 200);
+    let t = transfer_state(a, &one_id).await;
+    assert_eq!(
+        (t["state"].as_str(), t["paused_by"].as_str()),
+        (Some("paused"), Some("user"))
+    );
+
+    // The last one goes first: the big one pauses for it, then goes on by itself.
+    let (code, _) = req(a, "POST", &format!("/api/transfers/{two_id}/send-now"), b"").await;
+    assert_eq!(code, 200);
+    let t = wait_for(a, &big_id, |t| t["state"] == "paused").await;
+    assert_eq!(t["paused_by"], "send_now", "{t}");
+    wait_for(a, &two_id, |t| t["state"] == "done").await;
+    let t = wait_for(a, &big_id, |t| t["state"] == "done").await;
+    assert_eq!(t["bytes_done"].as_u64(), Some(big.len() as u64));
+    assert_eq!(node.file("/data/big.bin"), Some(big));
+    assert_eq!(node.file("/data/two.bin"), Some(second));
+
+    // The one the person paused was never resumed for them.
+    let t = transfer_state(a, &one_id).await;
+    assert_eq!(t["state"], "paused", "{t}");
+    assert!(node.file("/data/one.bin").is_none());
+    let (code, _) = req(a, "POST", &format!("/api/transfers/{one_id}/resume"), b"").await;
+    assert_eq!(code, 200);
+    wait_for(a, &one_id, |t| t["state"] == "done").await;
+
+    // A finished one cannot pause, resume or go first.
+    for press in ["pause", "resume", "send-now"] {
+        let (code, v) = req(a, "POST", &format!("/api/transfers/{one_id}/{press}"), b"").await;
+        assert_eq!((code, v["reason"].as_str()), (409, Some("busy")), "{press}");
+    }
+    let (code, _) = req(a, "POST", "/api/transfers/t999/pause", b"").await;
+    assert_eq!(code, 404);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_paused_upload_resumes_where_it_stopped_and_a_new_one_can_take_its_job() {
+    crate::logs::init(None);
+    let node = TestNode::start().await;
+    let mut st = state(Some(node.client.clone()));
+    st.transfers = Arc::new(transfers::Transfers::new(ps4upload_ava1::Tuning {
+        bandwidth_cap: Some(4 << 20),
+        backoff: Some(Duration::from_millis(20)),
+    }));
+    let a = start(st).await;
+    let big = data(6 << 20);
+    let file = node.local_file("resume.bin", &big);
+    let (_, v) = req(
+        a,
+        "POST",
+        "/api/transfers",
+        &body(json!({"addr": "127.0.0.1", "src": file, "dest": "/data"})),
+    )
+    .await;
+    let id = v["id"].as_str().unwrap().to_string();
+    wait_for(a, &id, |t| {
+        t["state"] == "running" && t["bytes_done"].as_u64().unwrap() >= 1 << 20
+    })
+    .await;
+    req(a, "POST", &format!("/api/transfers/{id}/pause"), b"").await;
+    let t = wait_for(a, &id, |t| t["state"] == "paused").await;
+    let job = t["job_id"].as_str().unwrap().to_string();
+    assert_eq!(job.len(), 32);
+    // A new transfer with the same job (an engine that restarted, say) resumes it.
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/transfers",
+        &body(json!({"addr": "127.0.0.1", "src": file, "dest": "/data", "job_id": job})),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    let again = v["id"].as_str().unwrap().to_string();
+    wait_for(a, &again, |t| t["state"] == "done").await;
+    assert_eq!(node.file("/data/resume.bin"), Some(big.clone()));
+    let line = crate::logs::recent(crate::logs::RING_MAX)
+        .into_iter()
+        .rev()
+        .find(|l| l.message.starts_with(&format!("{again} done")))
+        .unwrap()
+        .message;
+    let sent: u64 = line
+        .split('(')
+        .nth(1)
+        .unwrap()
+        .split(' ')
+        .next()
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert!(sent < big.len() as u64, "{line}");
+    let (code, _) = req(
+        a,
+        "POST",
+        "/api/transfers",
+        &body(json!({"addr": "127.0.0.1", "src": file, "dest": "/data", "job_id": "xyz"})),
+    )
+    .await;
+    assert_eq!(code, 400);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_upload_speed_limit_is_a_setting() {
+    let a = start(state(None)).await;
+    let (code, v) = req(a, "GET", "/api/transfers/settings", b"").await;
+    assert_eq!(code, 200);
+    assert!(v["bandwidth_cap_mbps"].is_null(), "{v}");
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/transfers/settings",
+        &body(json!({"bandwidth_cap_mbps": 2.5})),
+    )
+    .await;
+    assert_eq!((code, v["bandwidth_cap_mbps"].as_f64()), (200, Some(2.5)));
+    let (_, v) = req(a, "GET", "/api/transfers", b"").await;
+    assert_eq!(v["bandwidth_cap_mbps"].as_f64(), Some(2.5));
+    for bad in [
+        json!({"bandwidth_cap_mbps": -1}),
+        json!({"bandwidth_cap_mbps": 1e9}),
+    ] {
+        let (code, v) = req(a, "POST", "/api/transfers/settings", &body(bad)).await;
+        assert_eq!((code, v["reason"].as_str()), (400, Some("bad_request")));
+    }
+    let (_, v) = req(
+        a,
+        "POST",
+        "/api/transfers/settings",
+        &body(json!({"bandwidth_cap_mbps": 0})),
+    )
+    .await;
+    assert!(v["bandwidth_cap_mbps"].is_null());
+}

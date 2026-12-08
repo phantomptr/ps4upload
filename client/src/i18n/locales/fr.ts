@@ -1408,6 +1408,27 @@ const fr: Translations = {
   sources_allow_rename: "Autoriser le renommage",
   sources_allow_rename_hint: "Permet à « Renommer les fichiers » de la Bibliothèque de donner des noms lisibles aux fichiers de paquets d’ici. Rien d’autre n’est jamais modifié sur le serveur, et aucun fichier n’est remplacé.",
   rename_state_not_allowed: "Le renommage est désactivé pour cette source réseau, elle garde donc son nom. Activez « Autoriser le renommage » pour elle dans Sources réseau.",
+  // Upload controls
+  transfer_paused: "En pause",
+  transfer_pause: "Pause",
+  transfer_resume: "Reprendre",
+  transfer_send_now: "Envoyer maintenant",
+  transfer_pause_hint: "Arrêter pour l'instant. Ce qui est déjà sur la PS4 reste, et Reprendre continue à partir de là.",
+  transfer_resume_hint: "Le remettre dans la file. Il continue à partir de ce qui est déjà sur la PS4.",
+  transfer_send_now_hint: "Envoyer celui-ci en premier. L'envoi en cours se met en pause et reprend tout seul ensuite.",
+  transfer_cancel_hint: "Arrêter cet envoi. Réessayer continue à partir de ce qui est déjà sur la PS4.",
+  transfer_stalled: "Rien n'avance depuis {time}. La PS4 est peut-être en mode repos ou le réseau a coupé. Il continue d'essayer ; vous pouvez le mettre en pause.",
+  transfer_paused_hint: "En pause. Reprendre continue à partir de ce qui est déjà sur la PS4.",
+  transfer_paused_send_now: "En pause pour un envoi lancé maintenant. Il reprend tout seul ensuite.",
+  transfer_send_now_next: "Passe en premier.",
+  speed_limit_title: "Limite de vitesse d'envoi",
+  speed_limit_label: "Mo/s (vide : aucune limite)",
+  speed_limit_none: "Aucune limite",
+  speed_limit_save: "Appliquer",
+  speed_limit_now: "Les envois restent à {mbps} Mo/s.",
+  speed_limit_off: "Les envois vont aussi vite que possible.",
+  speed_limit_hint: "Les envois qui démarrent ou reprennent après un changement utilisent la nouvelle limite. Toutes les apps qui utilisent ce moteur la partagent.",
+  speed_limit_bad: "Saisissez un nombre de Mo/s, ou laissez vide pour aucune limite.",
 };
 
 export default fr;

@@ -427,3 +427,42 @@ test("Collection groups a game, opens its page and finds its extra copy", async 
   expect(asked).toContain("/api/collection/games/CUSA33878");
   expect(errors).toEqual([]);
 });
+
+test("Transfers: pause, resume, send now, a stalled upload and the speed limit", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const posted: string[] = [];
+  const base = { addr: TEST_PS4.addr, dest: "/data", files_done: 0, files_total: 1, error: null, reason: null };
+  const asked = await mockEngine(page, (path, req) => {
+    if (req.method() === "POST") posted.push(path);
+    if (path === "/api/transfers")
+      return {
+        body: {
+          transfers: [
+            { ...base, id: "t1", src: "/pc/big.pkg", state: "running", bytes_done: 1048576, bytes_total: 4194304, speed_bps: 0, stalled: true, stalled_s: 75 },
+            { ...base, id: "t2", src: "/pc/next.pkg", state: "queued", bytes_done: 0, bytes_total: 0, speed_bps: 0 },
+            { ...base, id: "t3", src: "/pc/later.pkg", state: "paused", paused_by: "user", bytes_done: 0, bytes_total: 0, speed_bps: 0 },
+          ],
+          bandwidth_cap_mbps: null,
+        },
+      };
+    if (path === "/api/transfers/settings")
+      return { body: { bandwidth_cap_mbps: req.method() === "POST" ? 5 : null } };
+    if (/^\/api\/transfers\/t\d\/(pause|resume|send-now)$/.test(path)) return { body: { ok: true } };
+    return undefined;
+  });
+  await openScreen(page, "/transfers", "Transfers");
+  await expect(page.getByText("Nothing has moved for 1:15", { exact: false })).toBeVisible();
+  await expect(page.getByText("Paused. Resume goes on from what is already on the PS4.")).toBeVisible();
+  await page.getByRole("button", { name: "Send now" }).first().click();
+  await page.getByRole("button", { name: "Resume" }).click();
+  await page.getByRole("button", { name: "Pause" }).first().click();
+  await expect.poll(() => posted).toContain("/api/transfers/t2/send-now");
+  expect(posted).toContain("/api/transfers/t3/resume");
+  expect(posted).toContain("/api/transfers/t1/pause");
+  await page.getByLabel("MB/s (empty for no limit)").fill("5");
+  await page.getByRole("button", { name: "Set limit" }).click();
+  await expect(page.getByText("Uploads keep to 5 MB/s.", { exact: false })).toBeVisible();
+  expect(asked).toContain("/api/transfers/settings");
+  expect(errors).toEqual([]);
+});

@@ -1408,6 +1408,27 @@ const ar: Translations = {
   sources_allow_rename: "السماح بإعادة التسمية",
   sources_allow_rename_hint: "يتيح لزر «إعادة تسمية الملفات» في المكتبة إعطاء ملفات الحزم هنا أسماء واضحة. لا يتغير أي شيء آخر على الخادم أبدًا، ولا يُستبدل أي ملف.",
   rename_state_not_allowed: "إعادة التسمية متوقفة لمصدر الشبكة هذا، لذا يحتفظ باسمه. فعّل «السماح بإعادة التسمية» له في مصادر الشبكة.",
+  // Upload controls
+  transfer_paused: "متوقف مؤقتًا",
+  transfer_pause: "إيقاف مؤقت",
+  transfer_resume: "استئناف",
+  transfer_send_now: "أرسل الآن",
+  transfer_pause_hint: "توقف الآن. ما وصل إلى PS4 يبقى، والاستئناف يكمل من هناك.",
+  transfer_resume_hint: "أعده إلى الدور. يكمل مما هو موجود بالفعل على PS4.",
+  transfer_send_now_hint: "أرسل هذا بعد قليل. الرفع الجاري الآن يتوقف مؤقتًا ثم يكمل وحده بعد ذلك.",
+  transfer_cancel_hint: "أوقف هذا الرفع. إعادة المحاولة تكمل مما هو موجود على PS4.",
+  transfer_stalled: "لم يتقدم شيء منذ {time}. ربما PS4 في وضع الراحة أو انقطعت الشبكة. يستمر في المحاولة؛ يمكنك إيقافه مؤقتًا.",
+  transfer_paused_hint: "متوقف مؤقتًا. الاستئناف يكمل مما هو موجود على PS4.",
+  transfer_paused_send_now: "متوقف مؤقتًا من أجل رفع أُرسل الآن. يكمل وحده بعد ذلك.",
+  transfer_send_now_next: "التالي في الدور.",
+  speed_limit_title: "حد سرعة الرفع",
+  speed_limit_label: "MB/s (فارغ = بلا حد)",
+  speed_limit_none: "بلا حد",
+  speed_limit_save: "تعيين الحد",
+  speed_limit_now: "تلتزم عمليات الرفع بـ {mbps} MB/s.",
+  speed_limit_off: "تجري عمليات الرفع بأقصى سرعة ممكنة.",
+  speed_limit_hint: "عمليات الرفع التي تبدأ أو تُستأنف بعد التغيير تستخدم الحد الجديد. كل تطبيق يستخدم هذا المحرك يتشاركه.",
+  speed_limit_bad: "اكتب رقمًا بوحدة MB/s، أو اتركه فارغًا بلا حد.",
 };
 
 export default ar;

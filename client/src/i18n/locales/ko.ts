@@ -1408,6 +1408,27 @@ const ko: Translations = {
   sources_allow_rename: "이름 바꾸기 허용",
   sources_allow_rename_hint: "라이브러리의 '파일 이름 바꾸기'로 이곳의 패키지 파일에 알아보기 쉬운 이름을 붙일 수 있게 합니다. 서버의 다른 것은 절대 바뀌지 않으며, 어떤 파일도 덮어쓰지 않습니다.",
   rename_state_not_allowed: "이 네트워크 소스는 이름 바꾸기가 꺼져 있어 이름을 그대로 둡니다. 네트워크 소스에서 이 소스의 '이름 바꾸기 허용'을 켜세요.",
+  // Upload controls
+  transfer_paused: "일시 중지됨",
+  transfer_pause: "일시 중지",
+  transfer_resume: "다시 시작",
+  transfer_send_now: "지금 보내기",
+  transfer_pause_hint: "잠시 멈춥니다. PS4에 도착한 부분은 남고, 다시 시작하면 그 지점부터 이어집니다.",
+  transfer_resume_hint: "다시 대기열에 넣습니다. PS4에 이미 있는 부분부터 이어집니다.",
+  transfer_send_now_hint: "이것을 다음에 보냅니다. 지금 진행 중인 업로드는 멈췄다가 나중에 저절로 이어집니다.",
+  transfer_cancel_hint: "이 업로드를 멈춥니다. 다시 시도하면 PS4에 있는 부분부터 이어집니다.",
+  transfer_stalled: "{time} 동안 진행이 없습니다. PS4가 휴식 모드이거나 네트워크가 끊겼을 수 있습니다. 계속 시도하며, 일시 중지할 수도 있습니다.",
+  transfer_paused_hint: "일시 중지됨. 다시 시작하면 PS4에 있는 부분부터 이어집니다.",
+  transfer_paused_send_now: "지금 보내는 업로드 때문에 일시 중지됨. 나중에 저절로 이어집니다.",
+  transfer_send_now_next: "다음 차례입니다.",
+  speed_limit_title: "업로드 속도 제한",
+  speed_limit_label: "MB/s (비우면 제한 없음)",
+  speed_limit_none: "제한 없음",
+  speed_limit_save: "제한 설정",
+  speed_limit_now: "업로드는 {mbps} MB/s를 넘지 않습니다.",
+  speed_limit_off: "업로드는 가능한 한 빠르게 진행됩니다.",
+  speed_limit_hint: "변경 후 시작되거나 다시 시작되는 업로드에 새 제한이 적용됩니다. 이 엔진을 쓰는 모든 앱이 같이 사용합니다.",
+  speed_limit_bad: "MB/s 숫자를 입력하거나, 제한 없이 하려면 비워 두세요.",
 };
 
 export default ko;

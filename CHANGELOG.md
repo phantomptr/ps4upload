@@ -93,6 +93,11 @@ What's new in PS4Upload, written for humans.
   on it like one on this computer, and any file or folder on it can be sent to the PS4 (copied
   here first, then uploaded). Passwords are stored encrypted on this computer and never shown or
   logged. Not tried on a PS4 yet.
+- **Upload controls.** On Transfers, pause an upload and resume it later from where it stopped,
+  or press Send now to run a waiting upload next: the one running pauses for it and goes on by
+  itself afterwards. Set a speed limit for uploads (MB/s) so the rest of your network stays
+  usable. An upload that stops moving for a minute says so, with what to check. Not tried on a
+  PS4 yet.
 - **Home.** Once a PS4 is added the app opens on Home: the PS4's name, model and firmware, whether
   the helper runs (with Send or Update right there), free space on each drive, temperatures,
   whether a game is open, what is running now, your last few Activity entries, and one-click ways

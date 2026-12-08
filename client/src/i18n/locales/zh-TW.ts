@@ -1408,6 +1408,27 @@ const zhTW: Translations = {
   sources_allow_rename: "允許重新命名",
   sources_allow_rename_hint: "讓遊戲庫的「重新命名檔案」為這裡的套件檔案取易讀的名稱。伺服器上的其他內容絕不會被變更，也不會取代任何檔案。",
   rename_state_not_allowed: "這個網路來源已關閉重新命名，因此保留原名。請在網路來源中為它開啟「允許重新命名」。",
+  // Upload controls
+  transfer_paused: "已暫停",
+  transfer_pause: "暫停",
+  transfer_resume: "繼續",
+  transfer_send_now: "立即傳送",
+  transfer_pause_hint: "先停下來。已傳到 PS4 的部分會保留，繼續時從那裡接著傳。",
+  transfer_resume_hint: "重新排隊。從 PS4 上已有的部分接著傳。",
+  transfer_send_now_hint: "下一個就傳這個。正在進行的上傳會暫停，之後自動繼續。",
+  transfer_cancel_hint: "停止這個上傳。重試會從 PS4 上已有的部分接著傳。",
+  transfer_stalled: "已經 {time} 沒有進展。PS4 可能處於待命模式，或網路斷了。它會繼續嘗試；你可以暫停它。",
+  transfer_paused_hint: "已暫停。繼續時從 PS4 上已有的部分接著傳。",
+  transfer_paused_send_now: "為立即傳送的上傳暫停。之後會自動繼續。",
+  transfer_send_now_next: "下一個就是它。",
+  speed_limit_title: "上傳限速",
+  speed_limit_label: "MB/s（留空表示不限速）",
+  speed_limit_none: "不限速",
+  speed_limit_save: "設定限速",
+  speed_limit_now: "上傳速度不超過 {mbps} MB/s。",
+  speed_limit_off: "上傳會盡可能快。",
+  speed_limit_hint: "變更後開始或繼續的上傳會用新的限速。使用這個引擎的所有應用程式共用這個設定。",
+  speed_limit_bad: "請輸入以 MB/s 為單位的數字，或留空表示不限速。",
 };
 
 export default zhTW;

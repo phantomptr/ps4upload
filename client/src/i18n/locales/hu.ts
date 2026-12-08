@@ -1408,6 +1408,27 @@ const hu: Translations = {
   sources_allow_rename: "Átnevezés engedélyezése",
   sources_allow_rename_hint: "A Könyvtár „Fájlok átnevezése” funkciója olvasható neveket adhat az itteni csomagfájloknak. A szerveren semmi más nem változik soha, és egyetlen fájlt sem ír felül.",
   rename_state_not_allowed: "Ennél a hálózati forrásnál ki van kapcsolva az átnevezés, ezért megtartja a nevét. Kapcsold be hozzá az „Átnevezés engedélyezése” lehetőséget a Hálózati források között.",
+  // Upload controls
+  transfer_paused: "Szüneteltetve",
+  transfer_pause: "Szünet",
+  transfer_resume: "Folytatás",
+  transfer_send_now: "Küldés most",
+  transfer_pause_hint: "Megállítás egyelőre. Ami már a PS4-en van, ott marad, és a Folytatás onnan megy tovább.",
+  transfer_resume_hint: "Visszateszi a sorba. Onnan folytatja, ami már a PS4-en van.",
+  transfer_send_now_hint: "Ez menjen következőnek. A most futó feltöltés szünetel, utána magától folytatódik.",
+  transfer_cancel_hint: "A feltöltés leállítása. Az Újra onnan folytatja, ami már a PS4-en van.",
+  transfer_stalled: "{time} óta nem halad semmi. Lehet, hogy a PS4 pihenő módban van, vagy megszakadt a hálózat. Tovább próbálkozik; szüneteltetheted.",
+  transfer_paused_hint: "Szünetel. A Folytatás onnan megy tovább, ami már a PS4-en van.",
+  transfer_paused_send_now: "Szünetel egy most küldött feltöltés miatt. Utána magától folytatódik.",
+  transfer_send_now_next: "Ez következik.",
+  speed_limit_title: "Feltöltési sebességkorlát",
+  speed_limit_label: "MB/s (üresen: nincs korlát)",
+  speed_limit_none: "Nincs korlát",
+  speed_limit_save: "Korlát beállítása",
+  speed_limit_now: "A feltöltések legfeljebb {mbps} MB/s-mal mennek.",
+  speed_limit_off: "A feltöltések a lehető leggyorsabban mennek.",
+  speed_limit_hint: "A módosítás után induló vagy folytatódó feltöltések az új korlátot használják. Minden alkalmazás, amely ezt a motort használja, ugyanezt kapja.",
+  speed_limit_bad: "Írj be egy számot MB/s-ban, vagy hagyd üresen, ha nem kell korlát.",
 };
 
 export default hu;

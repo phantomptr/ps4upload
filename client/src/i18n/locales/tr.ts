@@ -1408,6 +1408,27 @@ const tr: Translations = {
   sources_allow_rename: "Yeniden adlandırmaya izin ver",
   sources_allow_rename_hint: "Kütüphane'deki \"Dosyaları yeniden adlandır\" özelliğinin buradaki paket dosyalarına okunabilir adlar vermesine izin verir. Sunucuda başka hiçbir şey asla değişmez ve hiçbir dosyanın yerine yazılmaz.",
   rename_state_not_allowed: "Bu ağ kaynağında yeniden adlandırma kapalı, bu yüzden adı değişmiyor. Ağ kaynakları'nda bu kaynak için \"Yeniden adlandırmaya izin ver\" seçeneğini açın.",
+  // Upload controls
+  transfer_paused: "Duraklatıldı",
+  transfer_pause: "Duraklat",
+  transfer_resume: "Sürdür",
+  transfer_send_now: "Şimdi gönder",
+  transfer_pause_hint: "Şimdilik durdur. PS4'e ulaşan kısım kalır ve Sürdür oradan devam eder.",
+  transfer_resume_hint: "Yeniden sıraya koy. PS4'te zaten olandan devam eder.",
+  transfer_send_now_hint: "Bunu sıradaki yap. Şu anki yükleme duraklar ve sonra kendiliğinden devam eder.",
+  transfer_cancel_hint: "Bu yüklemeyi durdur. Yeniden dene PS4'te olandan devam eder.",
+  transfer_stalled: "{time} süredir ilerleme yok. PS4 dinlenme modunda olabilir ya da ağ kopmuş olabilir. Denemeye devam ediyor; duraklatabilirsin.",
+  transfer_paused_hint: "Duraklatıldı. Sürdür PS4'te olandan devam eder.",
+  transfer_paused_send_now: "Şimdi gönderilen bir yükleme için duraklatıldı. Sonra kendiliğinden devam eder.",
+  transfer_send_now_next: "Sıradaki bu.",
+  speed_limit_title: "Yükleme hızı sınırı",
+  speed_limit_label: "MB/s (boş: sınır yok)",
+  speed_limit_none: "Sınır yok",
+  speed_limit_save: "Sınırı ayarla",
+  speed_limit_now: "Yüklemeler {mbps} MB/s ile sınırlı.",
+  speed_limit_off: "Yüklemeler olabildiğince hızlı gider.",
+  speed_limit_hint: "Değişiklikten sonra başlayan ya da sürdürülen yüklemeler yeni sınırı kullanır. Bu motoru kullanan tüm uygulamalar bunu paylaşır.",
+  speed_limit_bad: "MB/s olarak bir sayı yaz ya da sınır olmasın diye boş bırak.",
 };
 
 export default tr;

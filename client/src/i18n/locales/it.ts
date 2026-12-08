@@ -1408,6 +1408,27 @@ const it: Translations = {
   sources_allow_rename: "Consenti rinomina",
   sources_allow_rename_hint: "Permette a «Rinomina file» della Libreria di dare nomi leggibili ai file dei pacchetti qui. Nient'altro sul server viene mai cambiato e nessun file viene sostituito.",
   rename_state_not_allowed: "La rinomina è disattivata per questa sorgente di rete, quindi mantiene il suo nome. Attiva «Consenti rinomina» per questa sorgente in Sorgenti di rete.",
+  // Upload controls
+  transfer_paused: "In pausa",
+  transfer_pause: "Pausa",
+  transfer_resume: "Riprendi",
+  transfer_send_now: "Invia ora",
+  transfer_pause_hint: "Ferma per ora. Ciò che è già sulla PS4 resta, e Riprendi continua da lì.",
+  transfer_resume_hint: "Rimettilo in coda. Continua da ciò che è già sulla PS4.",
+  transfer_send_now_hint: "Invia questo per primo. Il caricamento in corso si mette in pausa e poi riprende da solo.",
+  transfer_cancel_hint: "Ferma questo caricamento. Riprova continua da ciò che è già sulla PS4.",
+  transfer_stalled: "Nessun progresso da {time}. Forse la PS4 è in modalità riposo o la rete è caduta. Continua a provare; puoi metterlo in pausa.",
+  transfer_paused_hint: "In pausa. Riprendi continua da ciò che è già sulla PS4.",
+  transfer_paused_send_now: "In pausa per un caricamento inviato ora. Poi riprende da solo.",
+  transfer_send_now_next: "È il prossimo.",
+  speed_limit_title: "Limite di velocità di caricamento",
+  speed_limit_label: "MB/s (vuoto: nessun limite)",
+  speed_limit_none: "Nessun limite",
+  speed_limit_save: "Imposta limite",
+  speed_limit_now: "I caricamenti restano a {mbps} MB/s.",
+  speed_limit_off: "I caricamenti vanno più veloci che possono.",
+  speed_limit_hint: "I caricamenti che iniziano o riprendono dopo una modifica usano il nuovo limite. Tutte le app che usano questo motore lo condividono.",
+  speed_limit_bad: "Scrivi un numero di MB/s, o lascia vuoto per nessun limite.",
 };
 
 export default it;

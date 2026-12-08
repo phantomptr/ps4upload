@@ -176,8 +176,13 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("POST", "/api/transfers"),
     ("POST", "/api/transfers/archive"),
     ("POST", "/api/transfers/archive/check"),
+    ("GET", "/api/transfers/settings"),
+    ("POST", "/api/transfers/settings"),
     ("POST", "/api/transfers/{id}/cancel"),
+    ("POST", "/api/transfers/{id}/pause"),
+    ("POST", "/api/transfers/{id}/resume"),
     ("POST", "/api/transfers/{id}/retry"),
+    ("POST", "/api/transfers/{id}/send-now"),
     ("GET", "/api/update/check"),
     ("GET", "/api/version"),
 ];
