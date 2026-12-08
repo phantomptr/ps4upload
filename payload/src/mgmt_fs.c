@@ -15,6 +15,7 @@
 
 #include "ava1_app_gen.h"
 #include "ava1_wire.h"
+#include "fs_commit.h"
 #include "path_policy.h"
 
 #define FS_PATH_MAX 1024u
@@ -469,17 +470,12 @@ int mgmt_fs_write(const uint8_t *req, uint32_t n, uint8_t *out, size_t cap, size
     }
     (void)fchmod(fd, mode);
     close(fd);
-    if ((f & AVA1_FSW_CREATE) && lstat(path, &st) == 0) {
-        unlink(tmp);
-        return mgmt_error(out, cap, out_len, AVA1_ERR_EXISTS, "exists");
-    }
-    if (lstat(path, &st) == 0 && S_ISDIR(st.st_mode)) {
-        unlink(tmp);
-        return mgmt_error(out, cap, out_len, AVA1_ERR_PATH, "is_dir");
-    }
-    if (rename(tmp, path) != 0) {
+    /* No check of <path> by name before the rename: FSW_CREATE reserves it with O_EXCL, and a
+     * folder there makes the rename itself fail (fs_commit.c). */
+    if (fs_commit_tmp(tmp, path, (f & AVA1_FSW_CREATE) != 0) != 0) {
         int e = errno;
-        unlink(tmp);
+        if (e == EEXIST && (f & AVA1_FSW_CREATE)) return mgmt_error(out, cap, out_len, AVA1_ERR_EXISTS, "exists");
+        if (e == EISDIR) return mgmt_error(out, cap, out_len, AVA1_ERR_PATH, "is_dir");
         return errno_error(out, cap, out_len, "rename_failed", e);
     }
     *out_len = 0;
