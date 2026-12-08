@@ -9,6 +9,7 @@ import { BackupSettings } from "../components/settings/BackupSettings";
 import { ExperimentalSettings } from "../components/settings/ExperimentalSettings";
 import { MinionSettings } from "../components/settings/MinionSettings";
 import { SidebarSettings } from "../components/settings/SidebarSettings";
+import { TvModeSettings } from "../components/settings/TvModeSettings";
 import { TraySettings } from "../components/settings/TraySettings";
 import { SchedulesCard } from "../components/SchedulesCard";
 import { STORAGE_ITEMS } from "../layout/navItems";
@@ -160,6 +161,8 @@ function AppSettings() {
       <AccessibilitySettings />
 
       <SidebarSettings />
+
+      <TvModeSettings />
 
       <Card title={tr("notifications_title")}>
         <div className="flex flex-col gap-3">

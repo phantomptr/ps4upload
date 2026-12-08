@@ -17,6 +17,7 @@ import "./state/systemNotify";
 import { startInstallQueue } from "./state/installQueue";
 import { startEngineTimersWatch } from "./state/engineTimers";
 import { startMinionActivityWatch } from "./state/minionActivity";
+import { installTvNav } from "./lib/tvNav";
 import "./index.css";
 
 // The install list is the engine's queue: read it while the app runs.
@@ -25,6 +26,8 @@ startInstallQueue();
 startEngineTimersWatch();
 // What was done from Minion (the PS4 browser pages) goes into Activity too.
 startMinionActivityWatch();
+// Arrow keys and a TV remote move focus on a TV, and in TV mode on any device.
+installTvNav();
 
 // A hash router: the desktop app loads index.html from its own files and a phone's WebView
 // may not serve other paths, so the screen lives after the "#".

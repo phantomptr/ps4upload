@@ -35,6 +35,11 @@ What's new in PS4Upload, written for humans.
   checked before anything is written, a name that would land outside the folder refuses the
   whole archive, and each file is checked as it is written. Only .zip (not .7z or .rar, and not
   password-protected ones). Not tried on a PS4 yet.
+- **TV mode.** A simple screen for a TV, a remote or a controller: your PS4 as one big card with
+  a big Remote Play button, then Install, Games, Files and Settings. The arrow keys (or a remote's
+  D-pad) move between buttons with a thick focus ring, Enter presses, Esc goes back. Turn it on in
+  Settings › This app › TV mode; "Full app" is one button away, and a bar there brings you back.
+  Not tried on a TV yet.
 - **Collection: every game you have, in one place.** A new screen shows each PS4 game from your
   folders on this computer, your network sources (Network sources › Add folder to Collection) and
   your PS4 as one card, with its updates and add-ons together, its picture (from the package or the

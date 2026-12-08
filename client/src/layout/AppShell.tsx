@@ -12,6 +12,7 @@ import { HELP_ITEMS, NAV_ITEMS, PHONE_NAV_ITEMS } from "./navItems";
 import { arrangeNav } from "./navPrefs";
 import { useSettings } from "../state/settings";
 import { useTrayApply } from "../components/settings/TraySettings";
+import { TvHomeButton, TvModeReturnBar, useTvFrame } from "./TvModeFrame";
 
 /** Desktop: a sidebar beside the page, with Thanks & Support and the version (About) at its foot. Phone (narrower than md): the page with a floating
  *  bottom bar holding the same screens but Bug Report (reached from Settings there). */
@@ -23,6 +24,22 @@ export default function AppShell() {
   const pinnedNav = useSettings((s) => s.pinnedNav);
   const sidebarItems = arrangeNav(NAV_ITEMS, hiddenNav, pinnedNav);
   const phoneItems = arrangeNav(PHONE_NAV_ITEMS, hiddenNav, []);
+  // TV mode on its own screens: only the screen, no sidebar or tab bar (layout/TvModeFrame).
+  const tvFrame = useTvFrame();
+  if (tvFrame) {
+    return (
+      <div className="flex h-full flex-col" data-tv-frame>
+        <main className="min-w-0 flex-1 overflow-y-auto safe-top">
+          <div className="px-4 pt-4 sm:px-10">
+            <TvHomeButton />
+          </div>
+          <Outlet />
+        </main>
+        <Toaster />
+        <LiveAnnouncer />
+      </div>
+    );
+  }
   return (
     <div className={anyRunning ? "has-run-pill flex h-full" : "flex h-full"}>
       <aside className="shell-sidebar hidden w-60 shrink-0 flex-col md:flex">
@@ -80,6 +97,7 @@ export default function AppShell() {
         className="min-w-0 flex-1 overflow-y-auto safe-top"
         style={{ paddingBottom: "var(--float-bottom)" }}
       >
+        <TvModeReturnBar />
         <div className="anim-screen">
           <Outlet />
         </div>

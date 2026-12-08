@@ -1,0 +1,48 @@
+// TV mode in a real browser, against the made-up engine (fixtures/engine.ts): the big Remote Play
+// button, the arrows between buttons, Esc back to TV home, and the full app one press away. No
+// engine runs and no console is contacted.
+import { expect, test } from "@playwright/test";
+import { TEST_PS4, mockEngine, seedConsole, watchErrors } from "./fixtures/engine";
+
+test("TV mode opens on a big Remote Play button, the arrows move between buttons and Esc goes back", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await page.addInitScript(() => window.localStorage.setItem("ps4upload.tv_mode.v1", "on"));
+  await mockEngine(page, (path) =>
+    path === "/api/ps4/rp/status" ? { body: { registered: true, nickname: "PS4-123", session: "idle" } } : undefined,
+  );
+  await page.goto("/");
+  await expect(page.getByTestId("tv-home")).toBeVisible();
+  await expect(page.getByTestId("tv-console-name")).toHaveText(TEST_PS4.name);
+  const play = page.getByTestId("tv-play");
+  await expect(play).toHaveText("Remote Play");
+  await expect(play).toBeFocused();
+  // No sidebar in TV mode.
+  await expect(page.getByRole("link", { name: "Hardware", exact: true })).toHaveCount(0);
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByTestId("tv-go-install")).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(play).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { level: 1, name: "Remote Play", exact: true })).toBeVisible();
+  await expect(page.getByTestId("tv-back-home")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("tv-home")).toBeVisible();
+  // Full app: the sidebar again, with a bar back to TV mode.
+  await page.getByTestId("tv-full-app").click();
+  await expect(page.getByRole("heading", { level: 1, name: "Home", exact: true })).toBeVisible();
+  await page.getByTestId("tv-return").click();
+  await expect(page.getByTestId("tv-home")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("Settings turns TV mode on", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await mockEngine(page);
+  await page.goto("/#/settings");
+  await page.getByTestId("settings-tv-mode").check();
+  await expect(page.getByTestId("tv-home")).toBeVisible();
+  expect(await page.evaluate(() => window.localStorage.getItem("ps4upload.tv_mode.v1"))).toBe("on");
+  expect(errors).toEqual([]);
+});

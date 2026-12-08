@@ -227,6 +227,20 @@ body {
   outline-offset: 1px;
 }
 
+/* A TV (lib/tvNav): the remote moves focus, so the focused control is the only cursor there is.
+ * A thicker ring, read from across the room, on any focus. */
+:root[data-tv="1"] :where(a, button, input, select, textarea, summary, [role="button"], [role="tab"], [tabindex]):focus {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 3px;
+}
+
+/* TV mode's own screens (layout/TvModeFrame) on any device: the arrows move focus there, so the
+ * same ring, thicker. The Remote Play picture keeps its own (it is the game, not a control). */
+:root[data-tv-mode="1"] :where(a, button, input, select, textarea, summary, [role="button"], [role="tab"], [tabindex]:not([data-own-arrows])):focus {
+  outline: 4px solid var(--color-accent);
+  outline-offset: 4px;
+}
+
 * {
   scrollbar-width: thin;
   scrollbar-color: var(--color-border-strong) transparent;

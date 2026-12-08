@@ -32,7 +32,9 @@ import Sources from "./screens/Sources";
 import Thanks from "./screens/Thanks";
 import Transfers from "./screens/Transfers";
 import Users from "./screens/Users";
+import TvHome from "./screens/Tv";
 import { useConsolesStore } from "./state/consoles";
+import { useTvMode } from "./state/tvMode";
 
 export default function App() {
   return (
@@ -71,14 +73,18 @@ export default function App() {
         <Route path="/thanks" element={<Thanks />} />
         <Route path="/first-run" element={<FirstRun />} />
         <Route path="/sources" element={<Sources />} />
+        <Route path="/tv" element={<TvHome />} />
         <Route path="*" element={<StartScreen />} />
       </Route>
     </Routes>
   );
 }
 
-/** Where the app opens: Home once a PS4 is added, the setup steps until then. */
+/** Where the app opens: TV mode's home when it is on, else Home once a PS4 is added, the setup
+ *  steps until then. */
 function StartScreen() {
   const any = useConsolesStore((s) => s.consoles.length > 0);
+  const tv = useTvMode();
+  if (tv) return <Navigate to="/tv" replace />;
   return <Navigate to={any ? "/home" : "/first-run"} replace />;
 }
