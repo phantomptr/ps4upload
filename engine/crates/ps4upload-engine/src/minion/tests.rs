@@ -45,7 +45,8 @@ fn answer(method: &Method, path: &str) -> Response {
     match (method.as_str(), path) {
         ("GET", "/api/ps4/status") => j(json!({ "version": "0.0.2", "firmware": "9.00" })),
         ("GET", "/api/ps4/volumes") => j(json!({ "volumes": [
-            { "path": "/data", "total": 1_000_000_000u64, "free": 250_000_000u64 } ] })),
+            { "path": "/data", "total": 1_000_000_000u64, "free": 250_000_000u64 },
+            { "path": "/mnt/usb0", "total": 64_000_000_000u64, "free": 32_000_000_000u64 } ] })),
         ("GET", "/api/ps4/temps") => j(json!({ "cpu": 54, "soc": 53 })),
         ("GET", "/api/transfers") => j(json!({ "transfers": [
             { "id": "7", "addr": PS4, "src": "/x/upload.bin", "dest": "/data/pkg", "state": "running",
@@ -105,7 +106,7 @@ fn answer(method: &Method, path: &str) -> Response {
         }
         ("GET", "/api/queue") => j(json!({ "items": [
             { "id": "q1", "kind": "install", "label": "Alpha", "status": "running", "phase": "installing",
-              "job": "task7", "progress": { "transferred": 3_200_000_000u64, "length": 4_971_429_888u64 } },
+              "job": "7", "progress": { "transferred": 3_200_000_000u64, "length": 4_971_429_888u64 } },
             { "id": "q2", "kind": "install", "label": "Beta Update", "status": "queued", "position": 0 },
             { "id": "q3", "kind": "install", "label": "Gamma", "status": "queued", "position": 1 },
             { "id": "q4", "kind": "upload", "label": "big.bin", "status": "paused", "position": 2 },
@@ -130,6 +131,12 @@ fn answer(method: &Method, path: &str) -> Response {
         ("GET", "/api/collection/games/CUSA00001/cover") => {
             ([(header::CONTENT_TYPE, "image/jpeg")], b"\xff\xd8".to_vec()).into_response()
         }
+        ("GET", "/api/ps4/fan") => {
+            j(json!({ "saved": 70, "ps4": 70, "min": 60, "max": 79, "default": 79 }))
+        }
+        ("POST", "/api/ps4/fan") | ("POST", "/api/ps4/fan/default") => j(json!({ "ok": true })),
+        ("POST", "/api/ps4/usb/eject") => j(json!({ "ok": true })),
+        ("POST", "/api/ps4/install/cancel") => j(json!({ "ok": true, "unregistered": true })),
         ("GET", "/api/ps4/games/icon") => {
             ([(header::CONTENT_TYPE, "image/png")], b"\x89PNG".to_vec()).into_response()
         }
@@ -1047,4 +1054,60 @@ async fn minion_preview() {
     axum::serve(l, t.app.into_make_service_with_connect_info::<SocketAddr>())
         .await
         .unwrap();
+}
+
+#[tokio::test]
+async fn power_page_has_the_fan_and_usb_eject_each_asking_first() {
+    let t = on();
+    let p = get(&t, "/minion/power").await;
+    for want in [
+        "Fan",
+        "Saved for this PS4: 70 °C.",
+        "<option value=\"70\" selected>",
+        "<option value=\"60\"",
+        "<option value=\"79\"",
+        "Back to the PS4&#39;s own (79 °C)",
+        "/minion/power/eject?mount=%2Fmnt%2Fusb0",
+    ] {
+        assert!(p.text.contains(want), "{want} missing");
+    }
+    assert!(!p.text.contains("<option value=\"80\""));
+    let ask = get(&t, "/minion/power/fan?c=65").await;
+    assert!(ask.text.contains("Speed up the fan at 65 °C?"));
+    assert!(calls(&t, "POST /api/ps4/fan").is_empty());
+    let done = post(&t, "/minion/power/fan", "c=65").await;
+    assert!(done.text.contains("The fan now speeds up at 65 °C."));
+    assert!(calls(&t, "POST /api/ps4/fan ")[0].contains("\"celsius\":65"));
+    // Outside 60 to 79: nothing is sent.
+    post(&t, "/minion/power/fan", "c=50").await;
+    assert_eq!(calls(&t, "POST /api/ps4/fan ").len(), 1);
+    post(&t, "/minion/power/fan", "reset=1").await;
+    assert_eq!(calls(&t, "POST /api/ps4/fan/default").len(), 1);
+
+    let ask = get(&t, "/minion/power/eject?mount=%2Fmnt%2Fusb0").await;
+    assert!(ask.text.contains("Eject /mnt/usb0?"));
+    assert!(calls(&t, "POST /api/ps4/usb/eject").is_empty());
+    let done = post(&t, "/minion/power/eject", "mount=%2Fmnt%2Fusb0").await;
+    assert!(done.text.contains("/mnt/usb0 can be pulled out now."));
+    post(&t, "/minion/power/eject", "mount=%2Fdata").await;
+    assert_eq!(calls(&t, "POST /api/ps4/usb/eject").len(), 1);
+    assert_eq!(t.m.events_after(0)[0].kind, "eject");
+}
+
+#[tokio::test]
+async fn an_accepted_install_can_be_stopped_after_asking() {
+    let t = on();
+    let q = get(&t, "/minion/queue").await;
+    assert!(q.text.contains("/minion/queue/stop?id=q1"));
+    assert!(q.text.contains("Stop install"));
+    let ask = get(&t, "/minion/queue/stop?id=q1").await;
+    assert!(ask.text.contains("Stop installing Alpha?"));
+    // A waiting item is not an install the PS4 accepted.
+    let not = get(&t, "/minion/queue/stop?id=q2").await;
+    assert_eq!(not.status, StatusCode::SEE_OTHER);
+    assert!(calls(&t, "POST /api/ps4/install/cancel").is_empty());
+    let done = post(&t, "/minion/queue/stop", "id=q1").await;
+    assert!(done.text.contains("Stopped: this install was cancelled."));
+    assert!(calls(&t, "POST /api/ps4/install/cancel")[0].contains("\"task\":7"));
+    assert_eq!(t.m.events_after(0)[0].kind, "install_cancel");
 }

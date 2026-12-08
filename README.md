@@ -101,7 +101,8 @@ runs PS4Upload serves it; the PS4 only needs its browser.
   it is missing (the game first, then its update and add-ons).
 - **Games** (with uninstall), **Cheats** from your cheat repositories, **Payloads** you
   downloaded (with the app's warnings), **Saves** (back up now, put a backup back), **Power**
-  (rest mode, restart), and the page's **Language**.
+  (rest mode, restart, the fan threshold with the app's warning, eject a USB drive), and the
+  page's **Language**. An install the PS4 has accepted can be stopped from the queue.
 
 Turn it on in the app: **Settings › Minion: let a PS4 browser open this page** (off by default),
 with your PS4 selected on Connection. Settings then shows the address to type on the PS4, such as

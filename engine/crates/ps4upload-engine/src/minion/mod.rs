@@ -86,7 +86,7 @@ pub struct Event {
     pub id: u64,
     pub at_ms: u64,
     /// The app's Activity kind: `uninstall`, `payload`, `payload_download`, `cheat_download`,
-    /// `save_backup`, `save_restore`, `helper`.
+    /// `save_backup`, `save_restore`, `helper`, `install_cancel`, `eject`.
     pub kind: &'static str,
     /// What it was about: a game, a file, a payload.
     pub label: String,

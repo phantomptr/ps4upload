@@ -5,7 +5,7 @@
 // { "<locale>": { "<key>": "<text>" } }, locales and keys sorted.
 //
 // The keys: every `minion_*` key except the app's own `minion_settings_*`, plus the few app
-// strings Minion shows word for word (REUSED: the payload warnings). The file is committed, so
+// strings Minion shows word for word (REUSED: the payload, fan, eject and stop-install words). The file is committed, so
 // the engine builds without Node; CI runs --check, which fails when it is stale.
 //
 //   node scripts/build-minion-strings.mjs           write the file
@@ -30,6 +30,31 @@ export const REUSED = [
   "payloads_warn_one",
   "payloads_warn_title",
   "payloads_warn_trust",
+  // Stop install, the fan and USB eject: the same words and warnings as the app's.
+  "fan_apply",
+  "fan_confirm_title",
+  "fan_none_saved",
+  "fan_ps4_says",
+  "fan_reapply_hint",
+  "fan_reset",
+  "fan_reset_done",
+  "fan_saved",
+  "fan_slider",
+  "fan_title",
+  "fan_unsupported",
+  "fan_untested",
+  "fan_warning",
+  "fan_applied",
+  "install_cancel",
+  "install_cancel_confirm",
+  "install_cancel_still_listed",
+  "install_cancel_title",
+  "install_cancel_unknown",
+  "install_cancelled",
+  "usb_eject_confirm",
+  "usb_eject_name",
+  "usb_eject_title",
+  "usb_ejected",
 ];
 
 /** Whether Minion's pages use `key`. */

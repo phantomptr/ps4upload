@@ -67,6 +67,9 @@ pub(super) fn routes(root: &str) -> Router<Ctx> {
         .route(&p("/power"), get(power))
         .route(&p("/power/confirm"), get(power_ask))
         .route(&p("/power/do"), post(power_do))
+        .route(&p("/power/fan"), get(fan_ask).post(fan_set))
+        .route(&p("/power/eject"), get(eject_ask).post(eject))
+        .route(&p("/queue/stop"), get(stop_ask).post(stop_install))
         .route(&p("/language"), get(language).post(language_set))
 }
 
@@ -517,6 +520,12 @@ fn queue_actions(i: &Value) -> Vec<RowAction> {
             out.push(("/queue/act", op("remove"), "minion_queue_remove", "alt"));
         }
         "running" if upload => out.push(("/queue/act", op("pause"), "minion_queue_pause", "alt")),
+        "running" if stoppable(i) => out.push((
+            "/queue/stop",
+            vec![("id", id.clone())],
+            "install_cancel",
+            "bad",
+        )),
         "running" => {}
         "paused" => {
             out.push(("/queue/act", op("resume"), "minion_queue_resume", ""));
@@ -563,7 +572,10 @@ async fn activity(pg: &Pg, console: &str) -> (Vec<Activity>, String, bool) {
     for i in &items {
         let status = s(i, "status");
         sig.push_str(&format!("q{}{}{};", s(i, "id"), status, s(i, "phase")));
-        jobs.push(s(i, "job"));
+        // An upload's job is its transfer (listed once, here); an install's is a PS4 task.
+        if matches!(s(i, "kind").as_str(), "upload" | "archive") {
+            jobs.push(s(i, "job"));
+        }
         let (text, pct, progress) = queue_text(pg, i);
         let label = s(i, "label");
         out.push(Activity {
@@ -639,9 +651,9 @@ fn activity_row(pg: &Pg, a: &Activity, buttons: bool) -> String {
         let token = pg.token();
         for (path, fields, label, class) in &a.actions {
             let f: Vec<(&str, &str)> = fields.iter().map(|(k, v)| (*k, v.as_str())).collect();
-            if *path == "/queue/reinstall" {
+            if *path == "/queue/reinstall" || *path == "/queue/stop" {
                 row.push_str(&link_button(
-                    &pg.href(&format!("/queue/reinstall?id={}", enc(&fields[0].1))),
+                    &pg.href(&format!("{path}?id={}", enc(&fields[0].1))),
                     &strings::tr(pg.lang, label),
                     class,
                 ));
@@ -2621,8 +2633,13 @@ async fn power(
     h: HeaderMap,
 ) -> Response {
     let pg = pg!(ctx, peer, h);
-    let _ = need_console!(pg, Nav::Power);
-    let b = format!(
+    let c = need_console!(pg, Nav::Power);
+    let a = enc(&c);
+    let (fan, vols) = tokio::join!(
+        pg.get(format!("/api/ps4/fan?addr={a}")),
+        pg.get(format!("/api/ps4/volumes?addr={a}")),
+    );
+    let mut b = format!(
         "<p>{}</p>{}{}",
         pg.t("minion_power_intro"),
         link_button(
@@ -2636,8 +2653,314 @@ async fn power(
             "bad"
         ),
     );
+    // The fan: the temperature at which it speeds up, 60 to 79 °C (as the app's Hardware).
+    if let Ok(f) = fan {
+        let (min, max) = (n(&f, "min").max(60), n(&f, "max").clamp(60, 79));
+        let default = n(&f, "default").clamp(min, max);
+        let saved = f.get("saved").and_then(Value::as_u64);
+        let now = saved.unwrap_or(default);
+        b.push_str(&format!(
+            "<h2>{}</h2><div class=\"card\"><p>{}</p>",
+            pg.t("fan_title"),
+            pg.t("fan_warning")
+        ));
+        b.push_str(&format!(
+            "<p>{}</p>",
+            match saved {
+                Some(s) => pg.tf("fan_saved", &[("c", &s.to_string())]),
+                None => pg.tf("fan_none_saved", &[("c", &default.to_string())]),
+            }
+        ));
+        if let Some(p) = f.get("ps4").and_then(Value::as_u64) {
+            b.push_str(&format!(
+                "<p class=\"muted\">{}</p>",
+                pg.tf("fan_ps4_says", &[("c", &p.to_string())])
+            ));
+        }
+        let mut opts = String::new();
+        for t in min..=max {
+            opts.push_str(&format!(
+                "<option value=\"{t}\"{}>{}</option>",
+                if t == now { " selected" } else { "" },
+                pg.tf("fan_slider", &[("c", &t.to_string())])
+            ));
+        }
+        b.push_str(&format!(
+            "<form class=\"block\" method=\"get\" action=\"{}\"><select name=\"c\">{opts}</select><button type=\"submit\">{}</button></form>",
+            esc(&pg.action("/power/fan")),
+            pg.t("fan_apply"),
+        ));
+        if saved.is_some() {
+            b.push_str(&post_button(
+                &pg.action("/power/fan"),
+                &pg.token(),
+                &[("reset", "1")],
+                &strings::trf(pg.lang, "fan_reset", &[("c", &default.to_string())]),
+                "alt",
+            ));
+        }
+        b.push_str(&format!(
+            "<p class=\"muted\">{} {}</p></div>",
+            pg.t("fan_reapply_hint"),
+            pg.t("fan_untested")
+        ));
+    }
+    // USB drives, to pull out safely.
+    if let Ok(v) = vols {
+        let usb: Vec<String> = arr(&v["volumes"])
+            .iter()
+            .map(|d| s(d, "path"))
+            .filter(|p| usb_mount_ok(p))
+            .collect();
+        if !usb.is_empty() {
+            b.push_str("<h2>USB</h2><div class=\"card\">");
+            for p in &usb {
+                b.push_str(&link_button(
+                    &pg.href(&format!("/power/eject?mount={}", enc(p))),
+                    &strings::trf(pg.lang, "usb_eject_name", &[("name", p)]),
+                    "alt",
+                ));
+            }
+            b.push_str("</div>");
+        }
+    }
     let title = strings::tr(pg.lang, "minion_nav_power");
     pg.page(Nav::Power, &title, &b)
+}
+
+/// `/mnt/usb0` to `/mnt/usb7`: what the eject route takes.
+fn usb_mount_ok(p: &str) -> bool {
+    p.strip_prefix("/mnt/usb")
+        .is_some_and(|d| d.len() == 1 && (b'0'..=b'7').contains(&d.as_bytes()[0]))
+}
+
+/// The fan setting asked for: 60 to 79 °C.
+fn fan_c(raw: &str) -> Option<u64> {
+    raw.trim()
+        .parse::<u64>()
+        .ok()
+        .filter(|c| (60..=79).contains(c))
+}
+
+/// "Speed up the fan at N °C?": asks first, as the app does.
+async fn fan_ask(
+    State(ctx): State<Ctx>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    h: HeaderMap,
+    Query(q): Q,
+) -> Response {
+    let pg = pg!(ctx, peer, h);
+    let _ = need_console!(pg, Nav::Power);
+    let Some(c) = fan_c(field(&q, "c")) else {
+        return pg.redirect("/power");
+    };
+    let cs = c.to_string();
+    let b = format!(
+        "{}{}{}{}",
+        note("warn", &pg.t("fan_warning")),
+        note("", &pg.t("fan_untested")),
+        post_button(
+            &pg.action("/power/fan"),
+            &pg.token(),
+            &[("c", &cs)],
+            &strings::tr(pg.lang, "minion_yes"),
+            "bad"
+        ),
+        link_button(
+            &pg.href("/power"),
+            &strings::tr(pg.lang, "minion_no"),
+            "alt"
+        ),
+    );
+    pg.page(
+        Nav::Power,
+        &strings::trf(pg.lang, "fan_confirm_title", &[("c", &cs)]),
+        &b,
+    )
+}
+
+async fn fan_set(
+    State(ctx): State<Ctx>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    h: HeaderMap,
+    Form(f): F,
+) -> Response {
+    let pg = pg!(ctx, peer, h);
+    checked!(pg, f);
+    let c = need_console!(pg, Nav::Power);
+    if field(&f, "reset") == "1" {
+        return match pg.post("/api/ps4/fan/default", json!({ "addr": c })).await {
+            Ok(_) => pg.result(Nav::Power, "ok", &pg.t("fan_reset_done"), "/power"),
+            Err(e) => pg.failed(Nav::Power, &e, "/power"),
+        };
+    }
+    let Some(t) = fan_c(field(&f, "c")) else {
+        return pg.redirect("/power");
+    };
+    match pg
+        .post("/api/ps4/fan", json!({ "addr": c, "celsius": t }))
+        .await
+    {
+        Ok(_) => pg.result(
+            Nav::Power,
+            "ok",
+            &pg.tf("fan_applied", &[("c", &t.to_string())]),
+            "/power",
+        ),
+        Err(e) if e.reason == "unsupported" => {
+            pg.result(Nav::Power, "warn", &pg.t("fan_unsupported"), "/power")
+        }
+        Err(e) => pg.failed(Nav::Power, &e, "/power"),
+    }
+}
+
+async fn eject_ask(
+    State(ctx): State<Ctx>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    h: HeaderMap,
+    Query(q): Q,
+) -> Response {
+    let pg = pg!(ctx, peer, h);
+    let _ = need_console!(pg, Nav::Power);
+    let m = field(&q, "mount").to_string();
+    if !usb_mount_ok(&m) {
+        return pg.redirect("/power");
+    }
+    let b = format!(
+        "{}{}{}",
+        note("warn", &pg.t("usb_eject_confirm")),
+        post_button(
+            &pg.action("/power/eject"),
+            &pg.token(),
+            &[("mount", &m)],
+            &strings::tr(pg.lang, "minion_yes"),
+            "bad"
+        ),
+        link_button(
+            &pg.href("/power"),
+            &strings::tr(pg.lang, "minion_no"),
+            "alt"
+        ),
+    );
+    pg.page(
+        Nav::Power,
+        &strings::trf(pg.lang, "usb_eject_title", &[("name", &m)]),
+        &b,
+    )
+}
+
+async fn eject(
+    State(ctx): State<Ctx>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    h: HeaderMap,
+    Form(f): F,
+) -> Response {
+    let pg = pg!(ctx, peer, h);
+    checked!(pg, f);
+    let c = need_console!(pg, Nav::Power);
+    let m = field(&f, "mount").to_string();
+    if !usb_mount_ok(&m) {
+        return pg.redirect("/power");
+    }
+    let r = pg
+        .post("/api/ps4/usb/eject", json!({ "addr": c, "mount_point": m }))
+        .await;
+    match noted(&pg, "eject", &m, &c, r) {
+        Ok(_) => pg.result(
+            Nav::Power,
+            "ok",
+            &pg.tf("usb_ejected", &[("name", &m)]),
+            "/power",
+        ),
+        Err(e) => pg.failed(Nav::Power, &e, "/power"),
+    }
+}
+
+/// "Stop install" for a queued install the PS4 accepted: asks first.
+async fn stop_ask(
+    State(ctx): State<Ctx>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    h: HeaderMap,
+    Query(q): Q,
+) -> Response {
+    let pg = pg!(ctx, peer, h);
+    let c = need_console!(pg, Nav::Queue);
+    let id = field(&q, "id").to_string();
+    let Some(item) = queue_item(&pg, &c, &id).await.filter(stoppable) else {
+        return pg.redirect("/queue");
+    };
+    let name = s(&item, "label");
+    let b = format!(
+        "{}{}{}",
+        note("warn", &pg.t("install_cancel_confirm")),
+        post_button(
+            &pg.action("/queue/stop"),
+            &pg.token(),
+            &[("id", &id)],
+            &strings::tr(pg.lang, "minion_yes"),
+            "bad"
+        ),
+        link_button(
+            &pg.href("/queue"),
+            &strings::tr(pg.lang, "minion_no"),
+            "alt"
+        ),
+    );
+    pg.page(
+        Nav::Queue,
+        &strings::trf(pg.lang, "install_cancel_title", &[("name", &name)]),
+        &b,
+    )
+}
+
+/// An install the PS4 accepted and is running: it has a task number on the PS4.
+fn stoppable(i: &Value) -> bool {
+    s(i, "kind") == "install"
+        && s(i, "status") == "running"
+        && s(i, "phase") == "installing"
+        && s(i, "job").parse::<u32>().is_ok()
+}
+
+async fn stop_install(
+    State(ctx): State<Ctx>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    h: HeaderMap,
+    Form(f): F,
+) -> Response {
+    let pg = pg!(ctx, peer, h);
+    checked!(pg, f);
+    let c = need_console!(pg, Nav::Queue);
+    let Some(item) = queue_item(&pg, &c, field(&f, "id")).await.filter(stoppable) else {
+        return pg.redirect("/queue");
+    };
+    let task: u32 = s(&item, "job").parse().unwrap_or(0);
+    let r = pg
+        .post(
+            "/api/ps4/install/cancel",
+            json!({ "addr": c, "task": task }),
+        )
+        .await;
+    match noted(&pg, "install_cancel", &s(&item, "label"), &c, r) {
+        Ok(v) => {
+            let key = if v
+                .get("unregistered")
+                .and_then(Value::as_bool)
+                .unwrap_or(false)
+            {
+                "install_cancelled"
+            } else {
+                "install_cancel_still_listed"
+            };
+            pg.result(Nav::Queue, "ok", &pg.t(key), "/queue")
+        }
+        Err(e) if e.reason == "not_found" => pg.result(
+            Nav::Queue,
+            "warn",
+            &pg.t("install_cancel_unknown"),
+            "/queue",
+        ),
+        Err(e) => pg.failed(Nav::Queue, &e, "/queue"),
+    }
 }
 
 fn power_op(raw: &str) -> Option<&'static str> {

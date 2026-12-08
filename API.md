@@ -723,15 +723,17 @@ Minion is a set of plain pages, made for the controller, that the engine serves 
 Internet Browser at `http://<engine host>:19123/minion` (below `PS4UPLOAD_BASE_URL` when set). They
 show the PS4, install packages (network sources, Library and Collection folders, packages made
 here, a link) with the install checks onto the engine's queue (`/api/queue`, the same one the app
-shows, with its pause, resume, move and remove), show the Collection with each game's next step
+shows, with its pause, resume, move and remove, and Stop install for an install the PS4 accepted:
+`POST /api/ps4/install/cancel`), show the Collection with each game's next step
 to install, list and uninstall games, add cheats from the repositories, send
-downloaded payloads, back up and put back saves, and rest or restart the PS4. They call the routes
+downloaded payloads, back up and put back saves, rest or restart the PS4, set the fan threshold (60 to 79 °C,
+`/api/ps4/fan`) and eject a USB drive (`/api/ps4/usb/eject`). They call the routes
 above in-process; they are HTML, not part of the API, and not in the OpenAPI document.
 
 | Route | Answer |
 |---|---|
 | `GET /api/settings/minion` | `{"enabled":bool,"console":"192.168.1.50","allow":[],"lang":"de","library":["/pkgs"],"url":"http://192.168.1.10:19123/minion"\|null}`: the owner's switch, kept in `minion.json` in the data folder; `url` is what to type on the PS4 |
-| `GET /api/minion/activity?after=<id>` | `{"events":[{"id","at_ms","kind","label","addr","ok","error"?}]}`: what was done from the pages since event `after` (uninstall, payload, payload_download, cheat_download, save_backup, save_restore, helper), oldest first, the last 100 in memory: the app writes them to Activity. Installs and uploads are queue items and are not repeated here |
+| `GET /api/minion/activity?after=<id>` | `{"events":[{"id","at_ms","kind","label","addr","ok","error"?}]}`: what was done from the pages since event `after` (uninstall, payload, payload_download, cheat_download, save_backup, save_restore, helper, install_cancel, eject), oldest first, the last 100 in memory: the app writes them to Activity. Installs and uploads are queue items and are not repeated here |
 | `PUT /api/settings/minion` `{"enabled"?,"console"?,"allow"?,"lang"?,"library"?}` | the same, after the change; what is left out stays. On without a PS4: 400 `bad_request`. The MCP server refuses this route: an agent cannot let a device in |
 
 - **Off by default.** Who may open the pages: this computer, `PS4UPLOAD_ALLOW_IP`, and, with
@@ -743,7 +745,7 @@ above in-process; they are HTML, not part of the API, and not in the OpenAPI doc
   for the pages and nothing else.
 - **Changes.** Every change is a POST form carrying the session's token (from a cookie the pages
   set); without it nothing is done (403). Uninstall, putting saves back, sending a payload and
-  power ask first on a page of their own, and so does "Uninstall and install again" for a queued
+  power, the fan, ejecting a USB drive and stopping an install ask first on a page of their own, and so does "Uninstall and install again" for a queued
   install the PS4 already had. A page can only name packages on saved sources, in the Library or
   Collection folders, made by this engine or at an http(s) link (Collection's Install next uses
   only the collection's own list); backups in the engine's backup

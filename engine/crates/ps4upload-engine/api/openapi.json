@@ -619,7 +619,7 @@
             "type": "integer"
           },
           "kind": {
-            "description": "The app's Activity kind: `uninstall`, `payload`, `payload_download`, `cheat_download`,\n`save_backup`, `save_restore`, `helper`.",
+            "description": "The app's Activity kind: `uninstall`, `payload`, `payload_download`, `cheat_download`,\n`save_backup`, `save_restore`, `helper`, `install_cancel`, `eject`.",
             "type": "string"
           },
           "label": {
