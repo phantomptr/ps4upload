@@ -15,6 +15,7 @@
 #include "ava1_glue.h"
 #include "accounts.h"
 #include "np_signin.h"
+#include "users_manage.h"
 #include "apps.h"
 #include "heap.h"
 #include "install.h"
@@ -249,6 +250,12 @@ static int rpc(uint16_t method, const uint8_t *body, uint32_t body_len, uint8_t 
         return text_rc(np_backup_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
     case AVA1_METHOD_PROFILE_NP_RESTORE:
         return text_rc(np_restore_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
+    case AVA1_METHOD_PROFILE_SET_LOCAL_USERNAME:
+        return text_rc(um_rename_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
+    case AVA1_METHOD_USER_DELETE:
+        return text_rc(um_delete_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
+    case AVA1_METHOD_PROFILE_APPLY_AVATAR:
+        return text_rc(um_avatar_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
     case AVA1_METHOD_LOG_SYSLOG: return sys_log_syslog_rpc((const char *)body, body_len, out, cap, out_len);
     case AVA1_METHOD_LOG_KLOG: return sys_log_klog_rpc((const char *)body, body_len, out, cap, out_len);
     case AVA1_METHOD_TIME_GET: return sys_time_get_rpc(out, cap, out_len);
