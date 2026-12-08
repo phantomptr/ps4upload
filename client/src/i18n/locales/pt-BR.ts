@@ -557,6 +557,15 @@ const ptBR: Translations = {
   notifications_toasts_hint: "Envios, downloads, instalações e envios do assistente ou de payloads. A mensagem aparece só dentro do app.",
   toast_job_done: "{what}: concluído",
   toast_job_failed: "{what}: falhou",
+  theme_title: "Aparência",
+  theme_hint: "Tema",
+  theme_system: "Igual a este aparelho",
+  theme_dark: "Escuro",
+  theme_light: "Claro",
+  start_folder_title: "Pasta inicial no PS4",
+  start_folder_hint: "Arquivos abre nesta pasta, então os envios vão para ela, a menos que você abra outra. Deixe vazio para abrir a última pasta aberta.",
+  start_folder_bad: "Digite um caminho completo no PS4 que comece com /, por exemplo /data/pkg.",
+  start_folder_saved: "Arquivos abre em {folder}.",
 };
 
 export default ptBR;

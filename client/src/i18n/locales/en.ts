@@ -559,6 +559,15 @@ const en: Translations = {
   notifications_toasts_hint: "Uploads, downloads, installs and helper or payload sends. The message shows inside the app only.",
   toast_job_done: "{what} finished",
   toast_job_failed: "{what} failed",
+  theme_title: "Appearance",
+  theme_hint: "Theme",
+  theme_system: "Same as this device",
+  theme_dark: "Dark",
+  theme_light: "Light",
+  start_folder_title: "Start folder on the PS4",
+  start_folder_hint: "Files opens in this folder, so uploads go there unless you open another one. Leave it empty to open the folder you had open last time.",
+  start_folder_bad: "Type a full path on the PS4 that starts with /, for example /data/pkg.",
+  start_folder_saved: "Files opens in {folder}.",
 };
 
 export default en;

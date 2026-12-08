@@ -557,6 +557,15 @@ const tr: Translations = {
   notifications_toasts_hint: "Yüklemeler, indirmeler, kurulumlar ve yardımcı ya da payload gönderimleri. Mesaj yalnızca uygulamanın içinde görünür.",
   toast_job_done: "{what} bitti",
   toast_job_failed: "{what} başarısız oldu",
+  theme_title: "Görünüm",
+  theme_hint: "Tema",
+  theme_system: "Bu cihazla aynı",
+  theme_dark: "Koyu",
+  theme_light: "Açık",
+  start_folder_title: "PS4'te başlangıç klasörü",
+  start_folder_hint: "Dosyalar bu klasörde açılır, bu yüzden başka bir klasör açmadıkça yüklemeler oraya gider. Son açık klasörü açmak için boş bırak.",
+  start_folder_bad: "PS4'te / ile başlayan tam bir yol yaz, örneğin /data/pkg.",
+  start_folder_saved: "Dosyalar {folder} içinde açılır.",
 };
 
 export default tr;

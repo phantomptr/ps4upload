@@ -27,6 +27,9 @@ What's new in PS4Upload, written for humans.
   downloads. Not tested on a PS4 yet.
 - **Messages when a job ends.** A short message in the app when an upload, download, install or
   helper or payload send finishes or fails, with a link to Activity. Turn them off in Settings.
+- **Light theme and a start folder.** Settings has a theme (dark, light, or the same as your
+  device) and a start folder on the PS4: Files opens there, so uploads go there unless you open
+  another folder.
 
 ## 0.0.2
 

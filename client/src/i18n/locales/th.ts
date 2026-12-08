@@ -557,6 +557,15 @@ const th: Translations = {
   notifications_toasts_hint: "การอัปโหลด ดาวน์โหลด ติดตั้ง และการส่งตัวช่วยหรือเพย์โหลด ข้อความจะแสดงภายในแอปเท่านั้น",
   toast_job_done: "{what} เสร็จแล้ว",
   toast_job_failed: "{what} ล้มเหลว",
+  theme_title: "รูปลักษณ์",
+  theme_hint: "ธีม",
+  theme_system: "ตามอุปกรณ์นี้",
+  theme_dark: "มืด",
+  theme_light: "สว่าง",
+  start_folder_title: "โฟลเดอร์เริ่มต้นบน PS4",
+  start_folder_hint: "ไฟล์จะเปิดที่โฟลเดอร์นี้ การอัปโหลดจึงไปที่นี่ เว้นแต่คุณจะเปิดโฟลเดอร์อื่น เว้นว่างไว้เพื่อเปิดโฟลเดอร์ที่เปิดไว้ครั้งล่าสุด",
+  start_folder_bad: "พิมพ์พาธเต็มบน PS4 ที่ขึ้นต้นด้วย / เช่น /data/pkg",
+  start_folder_saved: "ไฟล์จะเปิดที่ {folder}",
 };
 
 export default th;

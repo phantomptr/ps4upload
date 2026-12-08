@@ -557,6 +557,15 @@ const fr: Translations = {
   notifications_toasts_hint: "Envois, téléchargements, installations et envois de l'assistant ou de payloads. Le message s'affiche seulement dans l'app.",
   toast_job_done: "{what} : terminé",
   toast_job_failed: "{what} : échec",
+  theme_title: "Apparence",
+  theme_hint: "Thème",
+  theme_system: "Comme cet appareil",
+  theme_dark: "Sombre",
+  theme_light: "Clair",
+  start_folder_title: "Dossier de départ sur la PS4",
+  start_folder_hint: "Fichiers s'ouvre dans ce dossier, donc les envois y vont sauf si vous en ouvrez un autre. Laissez vide pour ouvrir le dernier dossier ouvert.",
+  start_folder_bad: "Tapez un chemin complet sur la PS4 qui commence par /, par exemple /data/pkg.",
+  start_folder_saved: "Fichiers s'ouvre dans {folder}.",
 };
 
 export default fr;

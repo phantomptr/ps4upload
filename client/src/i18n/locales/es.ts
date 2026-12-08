@@ -557,6 +557,15 @@ const es: Translations = {
   notifications_toasts_hint: "Subidas, descargas, instalaciones y envíos del asistente o de payloads. El mensaje solo aparece dentro de la app.",
   toast_job_done: "{what}: terminado",
   toast_job_failed: "{what}: falló",
+  theme_title: "Apariencia",
+  theme_hint: "Tema",
+  theme_system: "Igual que este dispositivo",
+  theme_dark: "Oscuro",
+  theme_light: "Claro",
+  start_folder_title: "Carpeta inicial en la PS4",
+  start_folder_hint: "Archivos se abre en esta carpeta, así que las subidas van ahí salvo que abras otra. Déjalo vacío para abrir la carpeta que tenías abierta la última vez.",
+  start_folder_bad: "Escribe una ruta completa de la PS4 que empiece por /, por ejemplo /data/pkg.",
+  start_folder_saved: "Archivos se abre en {folder}.",
 };
 
 export default es;

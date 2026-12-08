@@ -557,6 +557,15 @@ const ru: Translations = {
   notifications_toasts_hint: "Загрузки, скачивания, установки и отправка помощника или payload. Сообщение показывается только в приложении.",
   toast_job_done: "{what}: готово",
   toast_job_failed: "{what}: ошибка",
+  theme_title: "Оформление",
+  theme_hint: "Тема",
+  theme_system: "Как на этом устройстве",
+  theme_dark: "Тёмная",
+  theme_light: "Светлая",
+  start_folder_title: "Начальная папка на PS4",
+  start_folder_hint: "«Файлы» открываются в этой папке, поэтому загрузки идут туда, если не открыть другую. Оставьте пустым, чтобы открывать папку, открытую в прошлый раз.",
+  start_folder_bad: "Введите полный путь на PS4, начинающийся с /, например /data/pkg.",
+  start_folder_saved: "«Файлы» открываются в {folder}.",
 };
 
 export default ru;

@@ -53,6 +53,7 @@ import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { errorWords, followTransfers, setStopper, useActivity } from "../state/activity";
 import { useInstallQueue } from "../state/installQueue";
 import { useLangStore, useTr } from "../state/lang";
+import { useSettings } from "../state/settings";
 import { useSelectedConsole } from "../state/selectedConsole";
 
 const PAGE = 200;
@@ -112,7 +113,10 @@ function Browser({ addr }: { addr: string }) {
   const tr = useTr();
   const lang = useLangStore((s) => s.lang);
   const desktop = isDesktopApp();
-  const [path, setPathState] = useState(() => normalize(safeGetItem(pathKey(addr)) ?? "/"));
+  // The start folder from Settings when one is set, else the folder open last time.
+  const [path, setPathState] = useState(() =>
+    normalize(useSettings.getState().startFolder || (safeGetItem(pathKey(addr)) ?? "/")),
+  );
   const [listing, setListing] = useState<Listing>({ state: "loading" });
   const [space, setSpace] = useState<FreeSpace | null>(null);
   const [ask, setAsk] = useState<Ask | null>(null);

@@ -557,6 +557,15 @@ const fa: Translations = {
   notifications_toasts_hint: "آپلودها، دانلودها، نصب‌ها و ارسال دستیار یا پی‌لود. پیام فقط داخل برنامه نشان داده می‌شود.",
   toast_job_done: "{what}: انجام شد",
   toast_job_failed: "{what}: ناموفق",
+  theme_title: "ظاهر",
+  theme_hint: "پوسته",
+  theme_system: "مانند این دستگاه",
+  theme_dark: "تیره",
+  theme_light: "روشن",
+  start_folder_title: "پوشه شروع روی PS4",
+  start_folder_hint: "فایل‌ها در این پوشه باز می‌شود، پس آپلودها به آنجا می‌روند مگر اینکه پوشه دیگری باز کنید. خالی بگذارید تا پوشه‌ای که دفعه قبل باز بود باز شود.",
+  start_folder_bad: "یک مسیر کامل روی PS4 بنویسید که با / شروع شود، مثلاً /data/pkg.",
+  start_folder_saved: "فایل‌ها در {folder} باز می‌شود.",
 };
 
 export default fa;

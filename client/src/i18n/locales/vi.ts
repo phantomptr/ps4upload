@@ -557,6 +557,15 @@ const vi: Translations = {
   notifications_toasts_hint: "Tải lên, tải xuống, cài đặt và gửi trình hỗ trợ hoặc payload. Thông báo chỉ hiện trong ứng dụng.",
   toast_job_done: "{what} xong",
   toast_job_failed: "{what} thất bại",
+  theme_title: "Giao diện",
+  theme_hint: "Chủ đề",
+  theme_system: "Giống thiết bị này",
+  theme_dark: "Tối",
+  theme_light: "Sáng",
+  start_folder_title: "Thư mục bắt đầu trên PS4",
+  start_folder_hint: "Tệp mở ở thư mục này, nên các lần tải lên sẽ vào đây trừ khi bạn mở thư mục khác. Để trống để mở thư mục bạn đã mở lần trước.",
+  start_folder_bad: "Nhập đường dẫn đầy đủ trên PS4 bắt đầu bằng /, ví dụ /data/pkg.",
+  start_folder_saved: "Tệp mở ở {folder}.",
 };
 
 export default vi;

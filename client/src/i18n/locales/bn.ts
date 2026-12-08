@@ -557,6 +557,15 @@ const bn: Translations = {
   notifications_toasts_hint: "আপলোড, ডাউনলোড, ইনস্টল আর হেল্পার বা পেলোড পাঠানো। বার্তাটি শুধু অ্যাপের ভেতরে দেখায়।",
   toast_job_done: "{what} শেষ হয়েছে",
   toast_job_failed: "{what} ব্যর্থ হয়েছে",
+  theme_title: "চেহারা",
+  theme_hint: "থিম",
+  theme_system: "এই ডিভাইসের মতো",
+  theme_dark: "গাঢ়",
+  theme_light: "হালকা",
+  start_folder_title: "PS4-এ শুরুর ফোল্ডার",
+  start_folder_hint: "ফাইল এই ফোল্ডারে খোলে, তাই অন্য ফোল্ডার না খুললে আপলোড সেখানেই যায়। গতবার খোলা ফোল্ডার খুলতে খালি রাখুন।",
+  start_folder_bad: "PS4-এ / দিয়ে শুরু হওয়া পুরো পাথ লিখুন, যেমন /data/pkg।",
+  start_folder_saved: "ফাইল {folder}-এ খোলে।",
 };
 
 export default bn;

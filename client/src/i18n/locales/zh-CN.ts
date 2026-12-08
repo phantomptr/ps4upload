@@ -557,6 +557,15 @@ const zhCN: Translations = {
   notifications_toasts_hint: "上传、下载、安装以及发送助手或 Payload。消息只在应用内显示。",
   toast_job_done: "{what}已完成",
   toast_job_failed: "{what}失败",
+  theme_title: "外观",
+  theme_hint: "主题",
+  theme_system: "跟随此设备",
+  theme_dark: "深色",
+  theme_light: "浅色",
+  start_folder_title: "PS4 上的起始文件夹",
+  start_folder_hint: "文件会在这个文件夹打开，所以除非你打开别的文件夹，上传都会放到这里。留空则打开上次打开的文件夹。",
+  start_folder_bad: "请输入以 / 开头的 PS4 完整路径，例如 /data/pkg。",
+  start_folder_saved: "文件会在 {folder} 打开。",
 };
 
 export default zhCN;

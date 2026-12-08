@@ -557,6 +557,15 @@ const pl: Translations = {
   notifications_toasts_hint: "Wysyłanie, pobieranie, instalacje oraz wysyłanie pomocnika lub payloadów. Komunikat pojawia się tylko w aplikacji.",
   toast_job_done: "{what}: gotowe",
   toast_job_failed: "{what}: nie udało się",
+  theme_title: "Wygląd",
+  theme_hint: "Motyw",
+  theme_system: "Jak na tym urządzeniu",
+  theme_dark: "Ciemny",
+  theme_light: "Jasny",
+  start_folder_title: "Folder startowy na PS4",
+  start_folder_hint: "Pliki otwierają się w tym folderze, więc wysyłane pliki trafiają tam, chyba że otworzysz inny. Zostaw puste, aby otwierać ostatnio otwarty folder.",
+  start_folder_bad: "Wpisz pełną ścieżkę na PS4 zaczynającą się od /, na przykład /data/pkg.",
+  start_folder_saved: "Pliki otwierają się w {folder}.",
 };
 
 export default pl;

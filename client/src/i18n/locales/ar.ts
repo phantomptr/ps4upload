@@ -557,6 +557,15 @@ const ar: Translations = {
   notifications_toasts_hint: "الرفع والتنزيل والتثبيت وإرسال المساعد أو الحمولات. تظهر الرسالة داخل التطبيق فقط.",
   toast_job_done: "{what}: تم",
   toast_job_failed: "{what}: فشل",
+  theme_title: "المظهر",
+  theme_hint: "السمة",
+  theme_system: "مثل هذا الجهاز",
+  theme_dark: "داكن",
+  theme_light: "فاتح",
+  start_folder_title: "مجلد البداية على PS4",
+  start_folder_hint: "تُفتح الملفات في هذا المجلد، فيذهب الرفع إليه ما لم تفتح مجلدًا آخر. اتركه فارغًا لفتح المجلد الذي كان مفتوحًا آخر مرة.",
+  start_folder_bad: "اكتب مسارًا كاملًا على PS4 يبدأ بـ /، مثل /data/pkg.",
+  start_folder_saved: "تُفتح الملفات في {folder}.",
 };
 
 export default ar;

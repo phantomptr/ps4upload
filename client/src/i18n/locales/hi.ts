@@ -557,6 +557,15 @@ const hi: Translations = {
   notifications_toasts_hint: "अपलोड, डाउनलोड, इंस्टॉल और हेल्पर या पेलोड भेजना। संदेश सिर्फ़ ऐप के अंदर दिखता है।",
   toast_job_done: "{what} पूरा हुआ",
   toast_job_failed: "{what} विफल रहा",
+  theme_title: "रूप",
+  theme_hint: "थीम",
+  theme_system: "इस डिवाइस जैसा",
+  theme_dark: "गहरा",
+  theme_light: "हल्का",
+  start_folder_title: "PS4 पर शुरुआती फ़ोल्डर",
+  start_folder_hint: "फ़ाइलें इसी फ़ोल्डर में खुलती हैं, इसलिए जब तक आप कोई दूसरा न खोलें, अपलोड वहीं जाते हैं। पिछली बार खुला फ़ोल्डर खोलने के लिए खाली छोड़ें।",
+  start_folder_bad: "PS4 पर / से शुरू होने वाला पूरा पाथ लिखें, जैसे /data/pkg।",
+  start_folder_saved: "फ़ाइलें {folder} में खुलती हैं।",
 };
 
 export default hi;

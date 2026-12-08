@@ -557,6 +557,15 @@ const ja: Translations = {
   notifications_toasts_hint: "アップロード、ダウンロード、インストール、ヘルパーやペイロードの送信。メッセージはアプリ内にだけ表示されます。",
   toast_job_done: "{what}が完了しました",
   toast_job_failed: "{what}に失敗しました",
+  theme_title: "外観",
+  theme_hint: "テーマ",
+  theme_system: "この端末に合わせる",
+  theme_dark: "ダーク",
+  theme_light: "ライト",
+  start_folder_title: "PS4 の開始フォルダー",
+  start_folder_hint: "ファイルはこのフォルダーで開くので、別のフォルダーを開かない限りアップロードはここに入ります。空にすると前回開いていたフォルダーが開きます。",
+  start_folder_bad: "/ で始まる PS4 上の完全なパスを入力してください（例：/data/pkg）。",
+  start_folder_saved: "ファイルは {folder} で開きます。",
 };
 
 export default ja;

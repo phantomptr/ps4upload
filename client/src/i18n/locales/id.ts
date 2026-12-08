@@ -557,6 +557,15 @@ const id: Translations = {
   notifications_toasts_hint: "Unggahan, unduhan, instalasi, dan pengiriman helper atau payload. Pesan hanya muncul di dalam aplikasi.",
   toast_job_done: "{what} selesai",
   toast_job_failed: "{what} gagal",
+  theme_title: "Tampilan",
+  theme_hint: "Tema",
+  theme_system: "Sama dengan perangkat ini",
+  theme_dark: "Gelap",
+  theme_light: "Terang",
+  start_folder_title: "Folder awal di PS4",
+  start_folder_hint: "File terbuka di folder ini, jadi unggahan masuk ke sana kecuali Anda membuka folder lain. Biarkan kosong untuk membuka folder yang terakhir dibuka.",
+  start_folder_bad: "Ketik path lengkap di PS4 yang diawali /, misalnya /data/pkg.",
+  start_folder_saved: "File terbuka di {folder}.",
 };
 
 export default id;

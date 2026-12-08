@@ -557,6 +557,15 @@ const de: Translations = {
   notifications_toasts_hint: "Uploads, Downloads, Installationen und das Senden von Helfer oder Payloads. Die Meldung erscheint nur in der App.",
   toast_job_done: "{what} abgeschlossen",
   toast_job_failed: "{what} fehlgeschlagen",
+  theme_title: "Darstellung",
+  theme_hint: "Design",
+  theme_system: "Wie dieses Gerät",
+  theme_dark: "Dunkel",
+  theme_light: "Hell",
+  start_folder_title: "Startordner auf der PS4",
+  start_folder_hint: "Dateien öffnet sich in diesem Ordner, also gehen Uploads dorthin, solange du keinen anderen öffnest. Leer lassen, um den zuletzt geöffneten Ordner zu öffnen.",
+  start_folder_bad: "Gib einen vollständigen Pfad auf der PS4 ein, der mit / beginnt, zum Beispiel /data/pkg.",
+  start_folder_saved: "Dateien öffnet sich in {folder}.",
 };
 
 export default de;

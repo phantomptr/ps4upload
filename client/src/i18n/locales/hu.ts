@@ -557,6 +557,15 @@ const hu: Translations = {
   notifications_toasts_hint: "Feltöltések, letöltések, telepítések és a segéd vagy payloadok küldése. Az üzenet csak az alkalmazásban jelenik meg.",
   toast_job_done: "{what}: kész",
   toast_job_failed: "{what}: sikertelen",
+  theme_title: "Megjelenés",
+  theme_hint: "Téma",
+  theme_system: "Mint ez az eszköz",
+  theme_dark: "Sötét",
+  theme_light: "Világos",
+  start_folder_title: "Kezdőmappa a PS4-en",
+  start_folder_hint: "A Fájlok ebben a mappában nyílik meg, így a feltöltések ide kerülnek, hacsak nem nyitsz meg másikat. Hagyd üresen, hogy a legutóbb megnyitott mappa nyíljon meg.",
+  start_folder_bad: "Adj meg egy teljes, /-rel kezdődő elérési utat a PS4-en, például /data/pkg.",
+  start_folder_saved: "A Fájlok itt nyílik meg: {folder}.",
 };
 
 export default hu;

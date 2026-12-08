@@ -557,6 +557,15 @@ const zhTW: Translations = {
   notifications_toasts_hint: "上傳、下載、安裝以及傳送小幫手或 Payload。訊息只在應用程式內顯示。",
   toast_job_done: "{what}已完成",
   toast_job_failed: "{what}失敗",
+  theme_title: "外觀",
+  theme_hint: "主題",
+  theme_system: "跟隨這台裝置",
+  theme_dark: "深色",
+  theme_light: "淺色",
+  start_folder_title: "PS4 上的起始資料夾",
+  start_folder_hint: "檔案會在這個資料夾開啟，所以除非你開啟別的資料夾，上傳都會放到這裡。留空則開啟上次開啟的資料夾。",
+  start_folder_bad: "請輸入以 / 開頭的 PS4 完整路徑，例如 /data/pkg。",
+  start_folder_saved: "檔案會在 {folder} 開啟。",
 };
 
 export default zhTW;

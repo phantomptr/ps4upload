@@ -557,6 +557,15 @@ const ko: Translations = {
   notifications_toasts_hint: "업로드, 다운로드, 설치, 헬퍼나 페이로드 전송. 메시지는 앱 안에서만 표시됩니다.",
   toast_job_done: "{what} 완료",
   toast_job_failed: "{what} 실패",
+  theme_title: "모양",
+  theme_hint: "테마",
+  theme_system: "이 기기와 같게",
+  theme_dark: "어둡게",
+  theme_light: "밝게",
+  start_folder_title: "PS4 시작 폴더",
+  start_folder_hint: "파일이 이 폴더에서 열리므로, 다른 폴더를 열지 않으면 업로드가 여기로 갑니다. 비워 두면 지난번에 열었던 폴더가 열립니다.",
+  start_folder_bad: "/로 시작하는 PS4의 전체 경로를 입력하세요. 예: /data/pkg",
+  start_folder_saved: "파일이 {folder}에서 열립니다.",
 };
 
 export default ko;
