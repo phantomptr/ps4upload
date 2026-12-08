@@ -4,16 +4,13 @@
  * one lock, as in PS5Upload's helper (concurrent user-service/launcher calls took its host
  * process down).
  *
- * Launch is in-process through sceSystemServiceLaunchApp, the route PS5Upload measured as safe
- * (its ptrace-into-the-system-UI route restarted the UI). The launch context is the 32-byte,
- * unpacked layout with the foreground user; success is a non-negative return (the new app id),
- * negative is the launcher's refusal. Stop closes the running game: the big app's id, then
- * sceSystemServiceKillApp. Every Sony call is bracketed in startup.log (fsynced), so a call the
- * PS4 never returns from is named there.
- *
- * PS4 Pro 9.00, 2026-12-08 (elfldr): launch returned an app id and the game ran, but ShellUI
- * wrote a core dump 10 s later; the stop's KillApp did not return (the helper died). Both are
- * under investigation: the app hides Launch/Stop until they are understood. */
+ * Launch and close use the PS4 launcher as PS4 payload launchers do: sceLncUtilInitialize once,
+ * sceLncUtilLaunchApp(title, NULL, 24-byte parameter with the foreground user) -> app id 0x6000xxxx,
+ * sceLncUtilKillApp(app id) then a wait of up to 5 s for the game to be gone. One game at a time.
+ * The first version (2026-12-08) used sceSystemServiceLaunchApp with a 32-byte PS5-style
+ * parameter: the game started, ShellUI wrote core dumps, the close never returned and the PS4
+ * went down. The likely cause is that call treating the helper as an app asking for a launch.
+ * This route is NOT tried on a PS4 yet: the app keeps Launch/Close hidden. */
 #include "apps.h"
 
 #include <errno.h>
@@ -33,9 +30,7 @@
 
 int sceUserServiceInitialize(void *params);
 int sceUserServiceGetForegroundUser(int32_t *user_id);
-int sceSystemServiceLaunchApp(const char *title_id, const char **argv, void *param);
 int sceSystemServiceGetAppIdOfBigApp(void);
-int sceSystemServiceKillApp(int app_id, int how, int reason, int core_dump);
 int sceSystemServiceRequestReboot(void);
 int sceSystemServiceRequestPowerOff(void);
 int sceSystemStateMgrEnterStandby(void);
@@ -44,13 +39,49 @@ int sceKernelGetSocSensorTemperature(int sensor, int *celsius);
 
 static pthread_mutex_t g_sony = PTHREAD_MUTEX_INITIALIZER;
 
-typedef struct launch_ctx {
-    uint32_t structsize;
-    uint32_t user_id;
-    uint32_t app_opt;
-    uint64_t crash_report;
-    uint32_t check_flag;
-} launch_ctx_t;
+/* The PS4 launcher's parameter: 24 bytes, a 64-bit check flag at 0x10 (as PS4 payload
+ * launchers use it). 0.0.1's first try used a 32-byte PS5-style layout with
+ * sceSystemServiceLaunchApp, and ShellUI crashed after the game started (2026-12-08). */
+typedef struct lnc_param {
+    uint32_t size;          /* 24 */
+    int32_t user_id;        /* the foreground user */
+    uint32_t app_attr;      /* 0 */
+    uint32_t crash_report;  /* 0 */
+    uint64_t check_flag;    /* 2: skip the system update check */
+} lnc_param_t;
+_Static_assert(sizeof(lnc_param_t) == 24, "the PS4 launcher's parameter is 24 bytes");
+
+typedef struct app_info {
+    uint32_t app_id;
+    uint64_t unknown1;
+    char title_id[14];
+    char unknown2[0x3c];
+} app_info_t;
+
+int sceLncUtilInitialize(void);
+int sceLncUtilLaunchApp(const char *title_id, const char **argv, lnc_param_t *param);
+int sceLncUtilKillApp(uint32_t app_id);
+int sceLncUtilGetAppId(const char *title_id);
+int sceKernelGetAppInfo(pid_t pid, app_info_t *info);
+
+/* A game's app id: 0x6000xxxx. */
+static int is_app_id(int id) { return id > 0 && ((uint32_t)id & ~0xFFFFFFu) == 0x60000000u; }
+
+/* Under g_sony. Once: the launcher library, and what identity this process carries (logged). */
+static void lnc_ready(void) {
+    static int done;
+    app_info_t ai;
+    int rc;
+    if (done) return;
+    done = 1;
+    memset(&ai, 0, sizeof ai);
+    rc = sceKernelGetAppInfo(getpid(), &ai);
+    ai.title_id[sizeof ai.title_id - 1] = 0;
+    start_tracef("SONY own app info rc=0x%x app_id=0x%x title=%s", (unsigned)rc, ai.app_id, ai.title_id);
+    start_trace("SONY lnc init begin");
+    rc = sceLncUtilInitialize();
+    start_tracef("SONY lnc init end rc=0x%x", (unsigned)rc);
+}
 
 static int reply(uint8_t *out, size_t cap, size_t *out_len, const char *fmt, ...) __attribute__((format(printf, 4, 5)));
 static int reply(uint8_t *out, size_t cap, size_t *out_len, const char *fmt, ...) {
@@ -79,26 +110,28 @@ static int foreground_user(void) {
 
 int apps_launch(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len) {
     char tid[16];
-    launch_ctx_t ctx;
-    const char *argv[1] = { NULL };
-    int user, rc;
+    lnc_param_t p;
+    int user, rc, big;
     if (apps_json_str(body, len, "title_id", tid, sizeof tid) != 0 || !apps_title_id_ok(tid))
         return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"bad_request\"}");
     pthread_mutex_lock(&g_sony);
-    user = foreground_user();
-    memset(&ctx, 0, sizeof ctx);
-    if (user > 0) {
-        ctx.structsize = (uint32_t)sizeof ctx;
-        ctx.user_id = (uint32_t)user;
-        ctx.check_flag = 2; /* skip the system update check */
+    lnc_ready();
+    big = sceSystemServiceGetAppIdOfBigApp();
+    if (is_app_id(big)) { /* one game at a time: close the running one first */
+        pthread_mutex_unlock(&g_sony);
+        return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"game_running\",\"app_id\":%d}", big);
     }
-    start_tracef("SONY launch %s begin (user %d)", tid, user);
-    rc = sceSystemServiceLaunchApp(tid, argv, user > 0 ? &ctx : NULL);
-    start_tracef("SONY launch %s end rc=0x%x", tid, (unsigned)rc);
-    usleep(100 * 1000);
+    user = foreground_user();
+    memset(&p, 0, sizeof p);
+    p.size = (uint32_t)sizeof p;
+    p.user_id = user > 0 ? user : -1;
+    p.check_flag = 2;
+    start_tracef("SONY lnc launch %s begin (user %d)", tid, user);
+    rc = sceLncUtilLaunchApp(tid, NULL, &p);
+    start_tracef("SONY lnc launch %s end rc=0x%x", tid, (unsigned)rc);
     pthread_mutex_unlock(&g_sony);
     fprintf(stderr, "[games] launch %s: rc=0x%x (user %d)\n", tid, (unsigned)rc, user);
-    if (rc >= 0) return reply(out, cap, out_len, "{\"ok\":true,\"app_id\":%d}", rc);
+    if (is_app_id(rc)) return reply(out, cap, out_len, "{\"ok\":true,\"app_id\":%d}", rc);
     return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"refused\",\"code\":\"0x%08x\",\"no_user\":%s}",
                  (unsigned)rc, user > 0 ? "false" : "true");
 }
@@ -113,19 +146,30 @@ int apps_lifecycle(const char *body, size_t len, uint8_t *out, size_t cap, size_
     pthread_mutex_unlock(&g_sony);
     if (strcmp(op, "stop") == 0) start_tracef("SONY big app id 0x%x", (unsigned)app);
     if (strcmp(op, "running") == 0)
-        return reply(out, cap, out_len, "{\"ok\":true,\"running\":%s,\"app_id\":%d}", app > 0 ? "true" : "false",
-                     app > 0 ? app : 0);
+        return reply(out, cap, out_len, "{\"ok\":true,\"running\":%s,\"app_id\":%d}", is_app_id(app) ? "true" : "false",
+                     is_app_id(app) ? app : 0);
     if (strcmp(op, "stop") != 0) return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"bad_request\"}");
-    if (app <= 0) return reply(out, cap, out_len, "{\"ok\":true,\"stopped\":false}");
+    if (!is_app_id(app)) return reply(out, cap, out_len, "{\"ok\":true,\"stopped\":false}");
     pthread_mutex_lock(&g_sony);
-    start_tracef("SONY kill app 0x%x begin", (unsigned)app);
-    rc = sceSystemServiceKillApp(app, -1, 0, 0);
-    start_tracef("SONY kill app 0x%x end rc=0x%x", (unsigned)app, (unsigned)rc);
-    usleep(100 * 1000);
+    lnc_ready();
+    start_tracef("SONY lnc kill app 0x%x begin", (unsigned)app);
+    rc = sceLncUtilKillApp((uint32_t)app);
+    start_tracef("SONY lnc kill app 0x%x end rc=0x%x", (unsigned)app, (unsigned)rc);
     pthread_mutex_unlock(&g_sony);
     fprintf(stderr, "[games] stop app 0x%x: rc=0x%x\n", (unsigned)app, (unsigned)rc);
-    if (rc == 0) return reply(out, cap, out_len, "{\"ok\":true,\"stopped\":true}");
-    return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"refused\",\"code\":\"0x%08x\"}", (unsigned)rc);
+    if (rc != 0) return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"refused\",\"code\":\"0x%08x\"}", (unsigned)rc);
+    /* The close finishes in the background: wait up to 5 s for the game to be gone. */
+    {
+        int i2, gone = 0;
+        for (i2 = 0; i2 < 50 && !gone; i2++) {
+            usleep(100 * 1000);
+            pthread_mutex_lock(&g_sony);
+            gone = !is_app_id(sceSystemServiceGetAppIdOfBigApp());
+            pthread_mutex_unlock(&g_sony);
+        }
+        start_tracef("SONY lnc kill app 0x%x: %s", (unsigned)app, gone ? "gone" : "still there after 5 s");
+        return reply(out, cap, out_len, "{\"ok\":true,\"stopped\":%s}", gone ? "true" : "false");
+    }
 }
 
 /* Mounts a user cares about: the internal drive, USB drives, extended storage. */
