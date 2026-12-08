@@ -3,7 +3,8 @@
 #
 #   scripts/docker-smoke.sh <image> [--webui]
 #
-# SMOKE_BASE_PATH=/ps4 runs it under that URL prefix (PS4UPLOAD_BASE_URL). SMOKE_PORT picks the
+# SMOKE_BASE_PATH=/ps4 runs it under that URL prefix (PS4UPLOAD_BASE_URL). SMOKE_EXPECT_HELPER=1
+# fails an image without the helper built in. SMOKE_PORT picks the
 # host port (19323). Needs docker and curl; touches no console.
 set -euo pipefail
 
@@ -51,6 +52,13 @@ wait_up
 curl -fsS -m 5 "$base/api/version" | grep -q '"name":"ps4upload-engine"' \
   || fail "GET $prefix/api/version did not answer"
 echo "ok: the engine answers through the published port"
+
+# A release image must carry the helper (SMOKE_EXPECT_HELPER=1 in docker-engine.yml's release build).
+if [ "${SMOKE_EXPECT_HELPER:-0}" = 1 ]; then
+  curl -fsS -m 5 "$base/api/version" | grep -q '"helper_bundled":true' \
+    || fail "the helper is not built into this engine"
+  echo "ok: the helper is built in"
+fi
 
 # A page on another site is refused even from an allowed computer.
 code="$(curl -sS -m 5 -o /dev/null -w '%{http_code}' -X POST -H 'Origin: https://evil.example' \

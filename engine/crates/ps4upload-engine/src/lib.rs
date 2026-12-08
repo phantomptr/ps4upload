@@ -349,7 +349,12 @@ pub fn app(state: AppState, cfg: &net::NetConfig) -> Router {
 
 /// `GET /api/version`
 async fn version() -> Json<serde_json::Value> {
-    Json(json!({ "name": "ps4upload-engine", "version": VERSION }))
+    Json(json!({
+        "name": "ps4upload-engine",
+        "version": VERSION,
+        // The helper is built into this engine (build.rs); the Docker release checks it.
+        "helper_bundled": bundled_helper().is_some(),
+    }))
 }
 
 #[derive(Deserialize)]

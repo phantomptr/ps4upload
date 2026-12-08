@@ -13,7 +13,7 @@ web UI image also serves the app at `/` (README, "Docker / web UI"). JSON in and
 
 | Route | Answer |
 |---|---|
-| `GET /api/version` | `{"name":"ps4upload-engine","version":"0.0.1"}` |
+| `GET /api/version` | `{"name":"ps4upload-engine","version":"0.0.1","helper_bundled":true}` (`helper_bundled`: the helper is built into this engine) |
 | `GET /api/logs/recent?limit=200` | `{"lines":[{"ts":ms,"level":"info","source":"payload","message":"..."}]}` |
 | `GET /api/update/check[?refresh=1]` | `{"ok":true,"current":"0.0.1","latest":"0.0.2"\|null,"newer":bool,"url":"https://github.com/phantomptr/ps4upload/releases/tag/v0.0.2","prerelease":bool,"published_at","checked_at":unix_s}`; GitHub not answering: 502 `unreachable` |
 

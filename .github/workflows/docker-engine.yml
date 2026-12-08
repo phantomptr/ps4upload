@@ -272,6 +272,7 @@ jobs:
       - name: Smoke-test the image
         env:
           SMOKE_FLAG: ${{ matrix.variant.smoke }}
+          SMOKE_EXPECT_HELPER: "1"
         run: scripts/docker-smoke.sh ps4upload-smoke:local ${SMOKE_FLAG:+"$SMOKE_FLAG"}
 
       - name: Build and push by digest
