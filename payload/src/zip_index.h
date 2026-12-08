@@ -48,4 +48,9 @@ int zip_name_ok(const char *name);
 /* Why an entry cannot be extracted (NULL when it can): "encrypted", "method", "name". */
 const char *zip_entry_refusal(const zip_entry_t *e);
 
+/* "<dest>/<name>" into out, a folder's trailing '/' dropped: 0, or -1 when the name fails
+ * zip_name_ok or the result does not fit. Every path the extract writes is made here, in both
+ * passes, so a zip that changes between the check and the write is checked again. */
+int zip_entry_path(const char *dest, const char *name, char *out, size_t cap);
+
 #endif

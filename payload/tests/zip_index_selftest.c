@@ -101,6 +101,18 @@ int main(void) {
     CHECK(!zip_name_ok("") && !zip_name_ok("/etc/passwd") && !zip_name_ok("../x") && !zip_name_ok("a/../../x"));
     CHECK(!zip_name_ok("a/./b") && !zip_name_ok("a//b") && !zip_name_ok("a\\b") && !zip_name_ok("C:x"));
     CHECK(!zip_name_ok("..") && !zip_name_ok("a/..") && !zip_name_ok("a\nb") && !zip_name_ok("./a"));
+
+    {
+        char out[32];
+        CHECK(zip_entry_path("/data/x", "a/b.txt", out, sizeof out) == 0 && strcmp(out, "/data/x/a/b.txt") == 0);
+        CHECK(zip_entry_path("/data/x", "dir/", out, sizeof out) == 0 && strcmp(out, "/data/x/dir") == 0);
+        CHECK(zip_entry_path("/data/x", "../../etc/x", out, sizeof out) == -1);
+        CHECK(zip_entry_path("/data/x", "a/../../b", out, sizeof out) == -1);
+        CHECK(zip_entry_path("/data/x", "/abs", out, sizeof out) == -1);
+        CHECK(zip_entry_path("/data/x", "a//b", out, sizeof out) == -1);
+        CHECK(zip_entry_path("/data/x", "", out, sizeof out) == -1);
+        CHECK(zip_entry_path("/data/x", "a-name-that-is-far-too-long.bin", out, sizeof out) == -1);
+    }
     if (failures) {
         fprintf(stderr, "%d failure(s)\n", failures);
         return 1;

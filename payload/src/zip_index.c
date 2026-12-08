@@ -1,6 +1,7 @@
 /* See zip_index.h (APPNOTE.TXT sections 4.3.7, 4.3.12, 4.3.14-16, 4.5.3). */
 #include "zip_index.h"
 
+#include <stdio.h>
 #include <string.h>
 
 static uint16_t u16(const uint8_t *p) { return (uint16_t)(p[0] | (p[1] << 8)); }
@@ -154,4 +155,15 @@ const char *zip_entry_refusal(const zip_entry_t *e) {
     if (e->method != 0 && e->method != 8) return "method";
     if (e->method == 0 && e->csize != e->usize) return "method";
     return NULL;
+}
+
+int zip_entry_path(const char *dest, const char *name, char *out, size_t cap) {
+    int w;
+    size_t n;
+    if (!zip_name_ok(name)) return -1;
+    w = snprintf(out, cap, "%s/%s", dest, name);
+    if (w < 0 || (size_t)w >= cap) return -1;
+    n = (size_t)w;
+    while (n > 1 && out[n - 1] == '/') out[--n] = 0;
+    return 0;
 }
