@@ -43,6 +43,7 @@ import {
   scanLibrary,
   getPackageDetails,
   renamePackages,
+  preflightInstall,
   packageIconUrl,
   sendHelper,
   statPath,
@@ -1148,6 +1149,51 @@ describe("package library", () => {
     });
     expect(r.items[1].why).toBe("too short");
     expect(r.items[2].state).toBe("failed");
+  });
+
+  it("preflightInstall sends the PS4 and the packages and reads each check", async () => {
+    const { calls, fetchImpl } = answering(
+      200,
+      JSON.stringify({
+        firmware: "9.00",
+        free: 1000,
+        need: 3000,
+        ok: false,
+        items: [
+          {
+            path: "/p/a.pkg",
+            file: "a.pkg",
+            package: { path: "/p/a.pkg", kind: "update", system_ver: "11.00", content_type: "PS4GD" },
+            ok: false,
+            checks: [
+              { check: "package", state: "ok" },
+              { check: "space", state: "warn", need: 3000, need_total: 3000, free: 1000 },
+              { check: "firmware", state: "odd", required: "11.00" },
+            ],
+          },
+          { path: "/p/b.pkg", package: null, why: "too short", ok: false, checks: [{ state: "warn" }] },
+          { file: "no path" },
+        ],
+      }),
+    );
+    const p = await preflightInstall("10.0.0.2", ["/p/a.pkg", "/p/b.pkg"], { fetchImpl });
+    expect(calls[0].url).toBe(`${ENGINE_URL}/api/ps4/install/preflight`);
+    expect(calls[0].body).toEqual({ addr: "10.0.0.2", paths: ["/p/a.pkg", "/p/b.pkg"] });
+    expect(p.firmware).toBe("9.00");
+    expect(p.free).toBe(1000);
+    expect(p.ok).toBe(false);
+    expect(p.items).toHaveLength(2);
+    expect(p.items[0].pkg?.kind).toBe("update");
+    expect(p.items[0].checks[1]).toEqual({
+      check: "space",
+      state: "warn",
+      facts: { need: 3000, need_total: 3000, free: 1000 },
+    });
+    expect(p.items[0].checks[2].state).toBe("unknown");
+    expect(p.items[1].pkg).toBeNull();
+    expect(p.items[1].why).toBe("too short");
+    expect(p.items[1].checks).toEqual([]);
+    expect(p.items[1].file).toBe("b.pkg");
   });
 
   it("scanLibrary passes on the engine's refusal", async () => {

@@ -26,6 +26,7 @@ pub mod path_policy;
 pub mod payloads;
 pub mod pkg_host;
 pub mod pkg_rename;
+pub mod preflight;
 pub mod saves;
 pub mod scan_jobs;
 pub mod search;
@@ -258,6 +259,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/install", post(api::install_start))
         .route("/api/ps4/install/probe", get(api::install_probe))
         .route("/api/ps4/install/stream", post(pkg_host::install_stream))
+        .route("/api/ps4/install/preflight", post(preflight::preflight))
         .route("/api/ps4/uninstall", post(api::uninstall))
         .route("/api/library/scan", get(library::scan))
         .route("/api/library/package", get(library::package))

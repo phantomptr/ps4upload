@@ -80,6 +80,11 @@ What's new in PS4Upload, written for humans.
   one of a few patterns or type your own, check the preview, untick any you want to keep, then
   rename. Only the file name changes; a file already there is never replaced, and packages in the
   install list keep their names until they're installed.
+- **Checks before installing.** Packages you add in Install or Library are first checked against
+  the PS4: enough free space for the whole list, firmware new enough, not already installed in
+  this or a newer version, and the game there for an update or add-on. When something isn't
+  right you see what and can add them all anyway, only the ones without problems, or none. Not
+  tested on a PS4 yet.
 
 ## 0.0.2
 

@@ -100,6 +100,7 @@
   "POST /api/ps4/fs/mkdir": { "summary": "Make a folder on the PS4, with missing parents" },
   "POST /api/ps4/fs/rename": { "summary": "Rename or move within one PS4 drive" },
   "POST /api/ps4/install": { "summary": "Install a package already on the PS4" },
+  "POST /api/ps4/install/preflight": { "summary": "Check packages on this computer against the PS4 before installing them: space, firmware, already installed, the game for an update or add-on" },
   "POST /api/ps4/install/stream": { "summary": "Install a package from this computer (the PS4 downloads it as it installs)" },
   "POST /api/ps4/jobs/{id}/cancel": { "summary": "Stop a job on the PS4" },
   "POST /api/ps4/log-level": { "summary": "Set the helper's log levels" },

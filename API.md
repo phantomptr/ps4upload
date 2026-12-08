@@ -151,12 +151,21 @@ has the name: never replaced), `duplicate` (another package in the list gets tha
 
 | Route | Answer |
 |---|---|
+| `POST /api/ps4/install/preflight` `{"addr","paths":["<.pkg on this computer>",…]}` | `{"firmware","free","need","ok","items":[{"path","file","package","why"?,"ok","checks":[{"check","state",…}]}]}`: checks before installing, nothing changes |
 | `GET /api/ps4/install/probe?addr=` | `{"ok":true,"available":bool,"why"}`: the PS4's background installer can be used |
 | `POST /api/ps4/install` `{"addr","path":"/data/pkg/x.pkg"}` | `{"ok":true,"task":n,"content_id","title_id","type":"PS4GD"\|"PS4AC"\|"PS4AL"\|"PS4DP","size","patch"}`; the PS4 says no: 409 `refused`, `x-ps4-code` (0x80990088: already installed) |
 | `GET /api/ps4/install/status?addr=&task=` | `{"ok":true,"task","transferred","length","error":"0x00000000","rest_sec","preparing","local_copy"}`: done when `transferred` = `length` |
 
 | `POST /api/ps4/install/stream` `{"addr","src":"<.pkg on this computer>"}` | **Stream & install**: `{"ok":true,"task","content_id","title_id","type","size","patch","url"}`; follow it with `install/status` |
 | `POST /api/ps4/uninstall` `{"addr","title_id","what"?: "game"\|"patch"}` | `{"ok":true,"title_id"}`; not installed: 404 `not_found` |
+
+`install/preflight` reads the PS4's status (firmware), the free space of its internal storage
+(`/user`, what the installer can use) and its games list once, then checks each package in the
+order given: `package` (it can be read and the installer takes its type), `space` (`need`,
+`need_total` with the packages before it, `free`), `firmware` (`required` from SYSTEM_VER,
+`firmware`), `installed` (this version or a newer one is there: `on_ps4`, `installed_version`)
+and, for an update or add-on, `base_game`. `state` is `ok`, `warn` or `unknown` (that part of the
+PS4 could not be read). The app shows what is not `ok` and lets the person go ahead anyway.
 
 Stream & install: the engine reads the package's header on the computer and serves the file on
 the network from a second listener (port **19124**, started on the first stream install; the API
@@ -325,7 +334,7 @@ assistant connected to it can do whatever you can on your PS4.
 | Files on the PS4 | `files_list`, `files_stat`, `files_free_space`, `files_volumes`, `files_mkdir`, `files_rename`, `files_delete`, `files_download` |
 | Uploads | `upload_file`, `upload_dir`, `transfers_list`, `transfers_wait`, `transfers_cancel`, `transfers_retry` |
 | Jobs on the PS4 | `jobs_list`, `jobs_wait`, `jobs_cancel` |
-| Installs and games | `install_pkg`, `install_status`, `install_wait`, `library_scan`, `library_package`, `library_rename`, `games_list`, `games_running`, `games_uninstall` |
+| Installs and games | `install_preflight`, `install_pkg`, `install_status`, `install_wait`, `library_scan`, `library_package`, `library_rename`, `games_list`, `games_running`, `games_uninstall` |
 | Saves and cheats | `saves_list`, `saves_backup`, `saves_restore`, `cheats_list`, `cheats_add` |
 | Storage | `disk_usage_start`, `disk_usage_status`, `disk_usage_cancel`, `cleanup_scan`, `cleanup_scan_status`, `cleanup_cancel`, `cleanup_apply` |
 | Payloads | `payloads_send`, `payloads_send_helper`, `payloads_stop_helper` |

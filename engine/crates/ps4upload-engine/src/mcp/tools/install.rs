@@ -1,5 +1,6 @@
-//! Package installs: `install_pkg`, `install_status`, `install_wait`, `games_uninstall`, and the
-//! package library on the engine's computer (`library_scan`, `library_package`, `library_rename`).
+//! Package installs: `install_preflight`, `install_pkg`, `install_status`, `install_wait`,
+//! `games_uninstall`, and the package library on the engine's computer (`library_scan`,
+//! `library_package`, `library_rename`).
 
 use std::time::Duration;
 
@@ -40,6 +41,37 @@ pub(super) fn tools() -> Vec<ToolDef> {
                 &["console"],
             ),
             run: |ctx, args| Box::pin(install(ctx, args)),
+        },
+        ToolDef {
+            name: "install_preflight",
+            title: "Check before an install",
+            description: "Before installing .pkg files from the engine's computer: for each, in \
+                          order, whether it can be read and installed (`package`), fits the \
+                          PS4's internal storage after the ones before it (`space`), suits its \
+                          firmware (`firmware`), is not there already in this or a newer version \
+                          (`installed`) and, for an update or add-on, has its game installed \
+                          (`base_game`). Each `state` is ok, warn or unknown (the PS4 could not be \
+                          read: never take that as ok). Tell the user what is not ok and ask \
+                          before install_pkg. Reads only.",
+            kind: Kind::Read,
+            schema: object(
+                json!({
+                    "console": console(),
+                    "paths": {
+                        "type": "array",
+                        "items": { "type": "string" },
+                        "minItems": 1,
+                        "description": "The .pkg files on the engine's computer, full paths, in \
+                                        the order they would install.",
+                    },
+                }),
+                &["console", "paths"],
+            ),
+            run: route!(
+                method: "POST",
+                path: "/api/ps4/install/preflight",
+                done: "The checks.",
+            ),
         },
         ToolDef {
             name: "install_status",

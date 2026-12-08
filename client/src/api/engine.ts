@@ -1838,6 +1838,84 @@ export async function getPackageDetails(
   return { ...p, ps4: json.ps4 === true, installedVersion: str(json, "installed_version") ?? "" };
 }
 
+/** One check of one package before an install. */
+export interface PreflightCheck {
+  /** package, space, firmware, installed, base_game. */
+  check: string;
+  state: "ok" | "warn" | "unknown";
+  /** The facts behind it: need, need_total, free, required, firmware, on_ps4, installed_version. */
+  facts: Record<string, unknown>;
+}
+
+export interface PreflightItem {
+  path: string;
+  file: string;
+  /** The package, or null when it couldn't be read (`why` says why). */
+  pkg: LibraryPackage | null;
+  why: string;
+  checks: PreflightCheck[];
+  /** Every check is ok. */
+  ok: boolean;
+}
+
+export interface Preflight {
+  firmware?: string;
+  /** Bytes the PS4's installer can use on its internal storage; null when it couldn't be read. */
+  free: number | null;
+  /** All the packages together, in bytes. */
+  need: number;
+  ok: boolean;
+  items: PreflightItem[];
+}
+
+/** Checks packages on this computer against the PS4 before installing them. Reads only. */
+export async function preflightInstall(
+  addr: string,
+  paths: string[],
+  opts?: RequestOptions,
+): Promise<Preflight> {
+  const json = obj(
+    await request("/api/ps4/install/preflight", {
+      method: "POST",
+      json: { addr, paths },
+      timeoutMs: 60000,
+      ...opts,
+    }),
+  );
+  const items: PreflightItem[] = [];
+  for (const v of Array.isArray(json.items) ? json.items : []) {
+    const o = obj(v);
+    const path = str(o, "path");
+    if (!path) continue;
+    const checks: PreflightCheck[] = [];
+    for (const c of Array.isArray(o.checks) ? o.checks : []) {
+      const co = obj(c);
+      const check = str(co, "check");
+      if (!check) continue;
+      const facts: Record<string, unknown> = { ...co };
+      delete facts.check;
+      delete facts.state;
+      const state = co.state === "ok" || co.state === "warn" ? co.state : "unknown";
+      checks.push({ check, state, facts });
+    }
+    items.push({
+      path,
+      file: str(o, "file") ?? path.split(/[\\/]/).pop() ?? path,
+      pkg: o.package ? parsePackage(o.package) : null,
+      why: str(o, "why") ?? "",
+      checks,
+      ok: o.ok === true,
+    });
+  }
+  return {
+    firmware: str(json, "firmware"),
+    free: typeof json.free === "number" ? json.free : null,
+    need: num(json.need),
+    ok: json.ok === true && items.length > 0,
+    items,
+  };
+}
+
 export type RenameState =
   | "rename"
   | "renamed"

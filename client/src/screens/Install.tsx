@@ -7,6 +7,7 @@ import { Button } from "../components/Button";
 import { Card, PageHeader, StatusDot } from "../components/Card";
 import { Dialog } from "../components/Dialog";
 import { PackageDetailsDialog } from "../components/PackageDetailsDialog";
+import { PreflightDialog } from "../components/PreflightDialog";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { ProgressBar } from "../components/ProgressBar";
 import { isDesktopApp, pickPackages } from "../lib/desktop";
@@ -81,17 +82,19 @@ function InstallView({ addr }: { addr: string }) {
   const [confirm, setConfirm] = useState<InstallItem | null>(null);
   /** The package on this computer whose details are open. */
   const [details, setDetails] = useState<string | null>(null);
+  /** Packages from this computer waiting for their checks before they go on the list. */
+  const [pending, setPending] = useState<string[] | null>(null);
 
   /** Packages from this computer: the .pkg files go on the list, anything else is skipped. */
   const addLocal = useCallback(
     (paths: string[]) => {
       const pkgs = paths.filter(isPackagePath);
       const skipped = paths.length - pkgs.length;
-      add(addr, "computer", pkgs);
+      if (pkgs.length > 0) setPending((prev) => [...(prev ?? []), ...pkgs]);
       if (skipped > 0) setNotice({ tone: "bad", text: tr("install_skipped_not_pkg", { count: skipped }) });
       else if (pkgs.length > 0) setNotice(null);
     },
-    [add, addr, tr],
+    [tr],
   );
 
   // Files dropped on the window (desktop app).
@@ -213,6 +216,16 @@ function InstallView({ addr }: { addr: string }) {
       )}
 
       {details && <PackageDetailsDialog path={details} addr={addr} onClose={() => setDetails(null)} />}
+
+      {pending && (
+        <PreflightDialog
+          key={pending.join("\n")}
+          addr={addr}
+          paths={pending}
+          onAdd={(paths) => add(addr, "computer", paths)}
+          onClose={() => setPending(null)}
+        />
+      )}
 
       {confirm && (
         <ReinstallDialog

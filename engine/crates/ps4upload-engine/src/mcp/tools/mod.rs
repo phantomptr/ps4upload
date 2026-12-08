@@ -637,6 +637,7 @@ mod tests {
             "jobs_wait",
             "jobs_cancel",
             "install_pkg",
+            "install_preflight",
             "install_status",
             "install_wait",
             "games_list",

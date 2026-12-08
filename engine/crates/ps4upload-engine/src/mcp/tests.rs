@@ -64,6 +64,7 @@ fn answer(method: &str, path: &str, query: &str) -> Response {
         ("POST", "/api/payload/send") => json(json!({"ok": true, "bytes": 1, "status": "running"})),
         ("POST", "/api/ps4/power") => json(json!({"ok": true})),
         ("POST", "/api/library/rename") => json(json!({"apply": false, "renamed": 0, "items": []})),
+        ("POST", "/api/ps4/install/preflight") => json(json!({"ok": true, "items": []})),
         ("GET", "/api/ps4/fs/download") => (
             [(header::CONTENT_TYPE, "application/octet-stream")],
             Bytes::from_static(b"hello from the PS4"),
@@ -325,6 +326,22 @@ async fn an_install_from_this_computer_streams_and_is_followed() {
         .await;
     assert_eq!(result["isError"], true);
     assert_eq!(s.asked().len(), before);
+}
+
+#[tokio::test]
+async fn a_preflight_sends_the_ps4_and_the_packages() {
+    let s = server();
+    let result = s
+        .tool(
+            "install_preflight",
+            json!({"console": "10.0.0.5", "paths": ["/pkgs/a.pkg", "/pkgs/b.pkg"]}),
+        )
+        .await;
+    assert!(result.get("isError").is_none(), "{result}");
+    let asked = s.asked();
+    assert_eq!(asked[0].path, "/api/ps4/install/preflight");
+    assert_eq!(asked[0].body["addr"], "10.0.0.5");
+    assert_eq!(asked[0].body["paths"][1], "/pkgs/b.pkg");
 }
 
 #[tokio::test]

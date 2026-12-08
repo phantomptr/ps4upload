@@ -7,6 +7,7 @@ import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
 import { Dialog } from "../components/Dialog";
 import { PackageDetailsDialog, PackageIcon } from "../components/PackageDetailsDialog";
+import { PreflightDialog } from "../components/PreflightDialog";
 import { RenameDialog } from "../components/RenameDialog";
 import { ConsoleLine } from "../components/NeedConsole";
 import { logAction } from "../lib/appLog";
@@ -89,6 +90,8 @@ function LibraryView({ addr }: { addr?: string }) {
   const [ask, setAsk] = useState<BulkAsk | null>(null);
   /** The package whose details are open. */
   const [details, setDetails] = useState<string | null>(null);
+  /** Packages waiting for their checks before they go on the install list. */
+  const [pending, setPending] = useState<string[] | null>(null);
   /** The packages the rename dialog works on, and how many were left out (in the install list). */
   const [renaming, setRenaming] = useState<{ paths: string[]; held: number } | null>(null);
   const items = useInstallQueue((s) => s.items);
@@ -153,9 +156,15 @@ function LibraryView({ addr }: { addr?: string }) {
     if (!addr) return;
     const fresh = paths.filter((p) => !active.has(p));
     if (fresh.length === 0) return;
-    add(addr, "computer", fresh);
-    logAction(`library: ${fresh.length} package(s) to the install list`);
-    setAdded(fresh.length);
+    // Checked against the PS4 first (space, firmware, what it has); added once that's done.
+    setPending(fresh);
+  };
+
+  const addChecked = (paths: string[]) => {
+    if (!addr || paths.length === 0) return;
+    add(addr, "computer", paths);
+    logAction(`library: ${paths.length} package(s) to the install list`);
+    setAdded(paths.length);
   };
 
   /** Rename the packages the search and filter show, except the ones the install list still
@@ -387,6 +396,16 @@ function LibraryView({ addr }: { addr?: string }) {
       )}
 
       {details && <PackageDetailsDialog path={details} addr={addr} onClose={() => setDetails(null)} />}
+
+      {pending && addr && (
+        <PreflightDialog
+          key={pending.join("\n")}
+          addr={addr}
+          paths={pending}
+          onAdd={addChecked}
+          onClose={() => setPending(null)}
+        />
+      )}
 
       {renaming && (
         <RenameDialog
