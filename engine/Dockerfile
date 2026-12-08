@@ -36,6 +36,8 @@ FROM rust:1.100.1-alpine3.24@sha256:18f976945a72e7862f00f6aa3b3c96e4abb0db4316db
 RUN apk add --no-cache musl-dev gcc make
 
 WORKDIR /build
+# The MCP server serves API.md to agents (src/mcp/resources.rs).
+COPY API.md ./
 COPY engine engine
 WORKDIR /build/engine
 # --locked: the lockfile must already match Cargo.toml.

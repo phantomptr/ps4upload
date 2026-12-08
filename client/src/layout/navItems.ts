@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Activity, ArrowUpDown, Bug, Cable, CircleHelp, Cpu, FolderTree, Gamepad2, HardDriveDownload, Library, PackagePlus, ScrollText, Settings, Sparkles, Wand2 } from "lucide-react";
+import { Activity, ArrowUpDown, Bug, Cable, CircleHelp, Cpu, FolderTree, Gamepad2, HardDriveDownload, Library, PackagePlus, Plug, ScrollText, Settings, Sparkles, Wand2 } from "lucide-react";
 
 export interface NavItem {
   to: string;
@@ -25,6 +25,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: "/logs", key: "nav_logs", icon: ScrollText, desktopOnly: true },
   { to: "/bug-report", key: "nav_bug_report", icon: Bug, desktopOnly: true },
   { to: "/settings", key: "nav_settings", icon: Settings },
+  { to: "/mcp-api", key: "nav_mcp_api", icon: Plug, desktopOnly: true },
 ];
 
 export const PHONE_NAV_ITEMS: NavItem[] = NAV_ITEMS.filter((i) => !i.desktopOnly);

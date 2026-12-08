@@ -13,6 +13,7 @@ import Cheats from "./screens/Cheats";
 import Files from "./screens/Files";
 import FAQ from "./screens/FAQ";
 import Logs from "./screens/Logs";
+import McpApi from "./screens/McpApi";
 import Payloads from "./screens/Payloads";
 import Settings from "./screens/Settings";
 import Thanks from "./screens/Thanks";
@@ -36,6 +37,7 @@ export default function App() {
         <Route path="/logs" element={<Logs />} />
         <Route path="/bug-report" element={<BugReport />} />
         <Route path="/settings" element={<Settings />} />
+        <Route path="/mcp-api" element={<McpApi />} />
         <Route path="/about" element={<About />} />
         <Route path="/faq" element={<FAQ />} />
         <Route path="/changelog" element={<Changelog />} />

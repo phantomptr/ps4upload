@@ -38,6 +38,13 @@ What's new in PS4Upload, written for humans.
 - **Files from the phone's file picker** now work in the phone apps for uploads, .pkg installs,
   cheats and payloads. The app copies each picked file into itself first (so the phone needs that
   much free space) and removes the copy when the job is over. Not tested on a phone with a PS4 yet.
+- **Use PS4Upload from an AI assistant.** The engine has an MCP server built in
+  (`http://127.0.0.1:19123/mcp`), so Claude, Cursor, Codex, Gemini CLI and other MCP clients can
+  list and move files, upload, install packages, back up saves and more on your PS4. Tools that
+  can lose something are marked so the assistant asks you first, and a switch lets assistants only
+  look. **MCP & API** in the sidebar has the setup commands, the tool list and every route of the
+  engine's API, which is now also described at `/api/openapi.json`. See "Use with an AI assistant
+  (MCP)" in the README. Not tested with an assistant on a PS4 yet.
 
 ## 0.0.2
 

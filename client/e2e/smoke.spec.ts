@@ -18,6 +18,7 @@ const SIDEBAR = [
   "Logs",
   "Bug Report",
   "Settings",
+  "MCP & API",
   "FAQ",
   "What's new",
 ];

@@ -1,0 +1,38 @@
+//! GoldHEN cheats and patches: `cheats_list`, `cheats_add`.
+
+use serde_json::json;
+
+use super::route::{route, text};
+use super::{console, object, Kind, ToolDef};
+
+pub(super) fn tools() -> Vec<ToolDef> {
+    vec![
+        ToolDef {
+            name: "cheats_list",
+            title: "List cheats and patches",
+            description: "The installed games on a PS4 that have a GoldHEN cheat or patch file, \
+                          and whether each cheat file is for the installed version. GoldHEN's \
+                          in-game menu turns them on.",
+            kind: Kind::Read,
+            schema: object(json!({ "console": console() }), &["console"]),
+            run: route!(path: "/api/ps4/cheats", done: "The cheats on the PS4."),
+        },
+        ToolDef {
+            name: "cheats_add",
+            title: "Add a cheat file",
+            description: "Uploads a GoldHEN cheat file (.json, .shn or .mc4, named \
+                          <TITLE>_<VERSION>.<ext>) from the engine's computer to where GoldHEN \
+                          reads it. A name GoldHEN would not read is refused (`bad_name`). \
+                          Answers with the upload's `id`: transfers_wait follows it.",
+            kind: Kind::Write { idempotent: false },
+            schema: object(
+                json!({
+                    "console": console(),
+                    "src": text("The cheat file on the engine's computer: its full path."),
+                }),
+                &["console", "src"],
+            ),
+            run: route!(method: "POST", path: "/api/ps4/cheats/add", done: "Cheat file queued: transfers_wait follows it."),
+        },
+    ]
+}

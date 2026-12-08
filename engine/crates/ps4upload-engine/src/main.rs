@@ -1,9 +1,11 @@
-use ps4upload_engine::{net, port_from_env, send_payload_cli, AppState, USAGE};
+use ps4upload_engine::{net, port_from_env, run_mcp_bridge, send_payload_cli, AppState, USAGE};
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         Some("send-payload") => std::process::exit(send_payload_cli(&args[1..])),
+        // Bridges an MCP client's stdio to the running engine, and runs no engine of its own.
+        Some("mcp") => std::process::exit(run_mcp_bridge(args[1..].to_vec())),
         Some("--healthcheck") => {
             let (cfg, _) = net::NetConfig::from_env();
             std::process::exit(net::healthcheck(port_from_env(), &cfg.base))

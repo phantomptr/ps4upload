@@ -32,14 +32,20 @@ export function defaultAnswer(path: string): Answer {
       return { body: { games: [] } };
     case "/api/update/check":
       return { body: { current: VERSION, latest: VERSION, newer: false } };
+    case "/api/mcp/access":
+      return { body: { read_only: false, setting: false, locked: false } };
+    case "/api/openapi.json":
+      return { body: { openapi: "3.1.0", paths: { "/api/version": { get: { summary: "Engine version" } } } } };
+    case "/mcp":
+      return { body: { jsonrpc: "2.0", id: 1, result: { tools: [] } } };
     default:
       return { body: {} };
   }
 }
 
 /**
- * Answer every `/api/` call: `answer` first (return undefined to fall back to the healthy
- * defaults). Returns the paths asked, in order.
+ * Answer every `/api/` call and the MCP endpoint (`/mcp`): `answer` first (return undefined to
+ * fall back to the healthy defaults). Returns the paths asked, in order.
  */
 export async function mockEngine(
   page: Page,
@@ -47,7 +53,7 @@ export async function mockEngine(
 ): Promise<string[]> {
   const asked: string[] = [];
   await page.route(
-    (url) => url.pathname.startsWith("/api/"),
+    (url) => url.pathname.startsWith("/api/") || url.pathname === "/mcp",
     async (route) => {
       const req = route.request();
       const path = new URL(req.url()).pathname;

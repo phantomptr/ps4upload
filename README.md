@@ -104,6 +104,45 @@ docker run -d --name ps4upload --network host --restart unless-stopped \
 
 Not tested with a PS4 yet.
 
+## Use with an AI assistant (MCP)
+
+The engine has an MCP server built in, so Claude, Cursor, Codex, Gemini CLI and other MCP clients
+can use your PS4 for you: list and move files, upload, install packages, back up saves, check
+temperatures. It runs whenever the app is open, at:
+
+```
+http://127.0.0.1:19123/mcp
+```
+
+**MCP & API** in the app's sidebar has the commands below ready to copy, a list of every tool,
+and a switch to let assistants only look.
+
+- **Claude Code:** `claude mcp add --scope user --transport http ps4upload http://127.0.0.1:19123/mcp`,
+  then `claude mcp list` should say Connected.
+- **Codex:** `codex mcp add ps4upload --url http://127.0.0.1:19123/mcp`
+- **OpenCode:** `opencode mcp add ps4upload --url http://127.0.0.1:19123/mcp`
+- **Gemini CLI:** `gemini mcp add --scope user --transport http ps4upload http://127.0.0.1:19123/mcp`
+- **Cursor:** in `~/.cursor/mcp.json`: `{ "mcpServers": { "ps4upload": { "url": "http://127.0.0.1:19123/mcp" } } }`
+- **Claude Desktop** starts a program instead: in its config (Settings → Developer → Edit Config),
+  `{ "mcpServers": { "ps4upload": { "command": "<engine path>", "args": ["mcp"] } } }`, where
+  `<engine path>` is `ps4upload-engine` next to the PS4Upload program (on a Mac,
+  `/Applications/PS4Upload.app/Contents/MacOS/ps4upload-engine`). Its custom connectors run from
+  the cloud and can't reach your computer, so use this.
+
+If the engine isn't on port 19123, use its port instead. Keep these in mind:
+
+- **It answers only this computer** (and the computers in `PS4UPLOAD_ALLOW_IP` on a Docker
+  engine), and **has no password**: an assistant connected to it can do whatever you can,
+  including deleting files on your PS4.
+- **Tools that can lose something** (deleting, uploading over files, uninstalling, restoring saves,
+  power, sending a payload, and the general `api_request`) are marked so your assistant asks you
+  first. Keep them on "ask".
+- Pass your PS4's address when you ask for something, or let the assistant find it on the network.
+- Paths for files to send are on the computer the engine runs on; every other path is on the PS4.
+
+The full list of tools and routes is in [API.md](API.md#ai-assistants-mcp). Tested with a stand-in
+engine only: not tested with an assistant on a PS4 yet.
+
 ## Help and news
 
 PS4Upload has its own channels on the [UndefinedLab Discord](https://discord.gg/fzK3xddtrM):
