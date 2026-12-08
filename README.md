@@ -21,6 +21,27 @@ The PS4 sibling of [PS5Upload](https://github.com/phantomptr/ps5upload), built t
 - The PS4 ELF loader (elfldr) on port 9021, for example started by GoldHEN after the jailbreak.
   GoldHEN's own loader on port 9090 also works.
 
+## On a phone (Android, iPhone)
+
+The phone app is the same app as on a computer, laid out for a small screen, and it does its work
+on the phone itself: no computer needed. Your phone and your PS4 must be on the same network.
+
+> Not tested on a phone with a PS4 yet. The phone apps are built with every release, but nobody
+> has tried them against a real PS4.
+
+| Phone | File | How to install |
+|---|---|---|
+| Android | `PS4Upload-<ver>-android.apk` (older 32-bit phones: `-android-armv7.apk`) | Allow "install unknown apps" for your browser or file manager, then open the `.apk`. On Android 17, allow local network access when asked, or the app can't reach the PS4. |
+| iPhone | `PS4Upload-<ver>-ios-unsigned.ipa` | iOS 15 or later. Sideload it with AltStore or SideStore and your Apple ID (a free one works; the app must be refreshed every 7 days). Turn on Developer Mode and allow **Local Network** when the app asks. |
+
+Both are on the [Releases](https://github.com/phantomptr/ps4upload/releases) page. A release may
+come without a phone file when that build failed; take the one from the release before it.
+
+On iPhone, AltStore and SideStore can also keep the app up to date: in **Sources**, press **+** and
+add `https://github.com/phantomptr/ps4upload/releases/latest/download/altstore.json`.
+
+If the app doesn't find your PS4 by itself, type the PS4's address on the Connection screen.
+
 ## Building
 
 ```bash
@@ -30,7 +51,12 @@ make payload                      # payload/ps4upload.elf
 make engine                       # engine/target/debug/ps4upload-engine
 make client                       # the app's web UI; make run-client for the desktop dev app
 make test                         # engine + client checks
+make android-init                 # the Android project (needs the Android SDK, an NDK, JDK 17)
+make ios-init                     # the Xcode project (needs Xcode)
 ```
+
+The APK and the IPA themselves are built by GitHub Actions (`publish.yml`, and `ios.yml` by hand);
+RELEASING.md has the details, including the signing key the Android build needs.
 
 ## Docker / web UI
 

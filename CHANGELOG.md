@@ -17,6 +17,9 @@ What's new in PS4Upload, written for humans.
   web UI) and `ghcr.io/phantomptr/ps4upload-engine` (the engine alone), and a ready
   `engine/compose.yaml`. Only the computers you list may use it. See "Docker / web UI" in the
   README. Not tested with a PS4 yet.
+- **Android and iPhone apps.** Each release can carry an Android app (`.apk`) and an iPhone app
+  (`.ipa`, sideloaded with AltStore or SideStore). They do their work on the phone itself, no
+  computer needed. Not tested on a phone with a PS4 yet.
 
 ## 0.0.2
 
