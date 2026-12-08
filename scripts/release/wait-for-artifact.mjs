@@ -116,11 +116,12 @@ if (process.argv[1]?.endsWith("wait-for-artifact.mjs")) {
     try {
       const list = await get(`${api}/artifacts?name=${encodeURIComponent(artifact)}`);
       artifactListed = (list.artifacts || []).some((a) => a.name === artifact && !a.expired);
-      if (!artifactListed) {
-        // filter=latest: on a re-run, the producing job of this attempt (or the one carried over).
-        const jobs = await get(`${api}/jobs?filter=latest&per_page=100`);
-        job = (jobs.jobs || []).find((j) => j.name === producer) ?? null;
-      }
+      // Always: a listed artifact is only ready once its job has succeeded (decide()), so the job
+      // is needed in both cases. (#25 skipped this while the artifact was listed, and every job
+      // then waited 45 minutes: publish run 48129894874.)
+      // filter=latest: on a re-run, the producing job of this attempt (or the one carried over).
+      const jobs = await get(`${api}/jobs?filter=latest&per_page=100`);
+      job = (jobs.jobs || []).find((j) => j.name === producer) ?? null;
     } catch (err) {
       // A transient API error is not a verdict: the last known state stands until the limit.
       console.log(`(retrying: ${err.message})`);
