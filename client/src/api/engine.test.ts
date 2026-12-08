@@ -42,6 +42,7 @@ import {
   retryTransfer,
   scanLibrary,
   getPackageDetails,
+  renamePackages,
   packageIconUrl,
   sendHelper,
   statPath,
@@ -1110,6 +1111,43 @@ describe("package library", () => {
     expect(d.path).toBe("C:\\pkgs\\g.pkg");
     expect(d.file).toBe("g.pkg");
     expect(d.ps4).toBe(false);
+  });
+
+  it("renamePackages sends the paths, pattern and apply and reads each item", async () => {
+    const { calls, fetchImpl } = answering(
+      200,
+      JSON.stringify({
+        pattern: "{title_id}",
+        apply: false,
+        renamed: 0,
+        items: [
+          { path: "/p/a.pkg", from: "a.pkg", to: "CUSA00001.pkg", new_path: "/p/CUSA00001.pkg", state: "rename" },
+          { path: "/p/b.pkg", from: "b.pkg", to: "", new_path: "", state: "unreadable", why: "too short" },
+          { path: "/p/c.pkg", state: "something new" },
+          { from: "no path" },
+        ],
+      }),
+    );
+    const r = await renamePackages(["/p/a.pkg", "/p/b.pkg"], "{title_id}", false, { fetchImpl });
+    expect(calls[0].url).toBe(`${ENGINE_URL}/api/library/rename`);
+    expect(calls[0].method).toBe("POST");
+    expect(calls[0].body).toEqual({
+      paths: ["/p/a.pkg", "/p/b.pkg"],
+      pattern: "{title_id}",
+      apply: false,
+    });
+    expect(r.apply).toBe(false);
+    expect(r.items).toHaveLength(3);
+    expect(r.items[0]).toEqual({
+      path: "/p/a.pkg",
+      from: "a.pkg",
+      to: "CUSA00001.pkg",
+      newPath: "/p/CUSA00001.pkg",
+      state: "rename",
+      why: "",
+    });
+    expect(r.items[1].why).toBe("too short");
+    expect(r.items[2].state).toBe("failed");
   });
 
   it("scanLibrary passes on the engine's refusal", async () => {

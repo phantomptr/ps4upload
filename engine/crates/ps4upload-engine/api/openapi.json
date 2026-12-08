@@ -511,31 +511,39 @@
         },
         "type": "object"
       },
-      "RenameBody": {
+      "RenameItem": {
+        "description": "One package's rename.",
         "properties": {
-          "addr": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "x-aliases": [
-              "host",
-              "console"
-            ]
-          },
           "from": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "description": "Its file name now.",
+            "type": "string"
+          },
+          "new_path": {
+            "description": "Its path after the rename (\"\" when it could not be read).",
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "state": {
+            "description": "`rename` (it will be renamed), `same` (it already has this name), `exists` (another file\nhas that name), `duplicate` (another package here would get the same name), `in_use` (the\nPS4 is installing from it), `unreadable`; after `apply`: `renamed` or `failed`.",
+            "type": "string"
           },
           "to": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "description": "Its new file name (\"\" when it could not be read).",
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
           }
         },
+        "required": [
+          "path",
+          "from",
+          "to",
+          "new_path",
+          "state"
+        ],
         "type": "object"
       },
       "Request": {
@@ -802,6 +810,62 @@
           "name",
           "bytes"
         ],
+        "type": "object"
+      },
+      "engine.api.RenameBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "from": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "engine.pkg_rename.RenameBody": {
+        "properties": {
+          "apply": {
+            "description": "false (the default): only say what would happen. true: rename.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "paths": {
+            "description": "The .pkg files on this computer: full paths.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "pattern": {
+            "description": "The new names' pattern; [`DEFAULT_PATTERN`] when left out.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       }
     }
@@ -1098,6 +1162,71 @@
             "required": false
           },
           "response_schema": "binary"
+        }
+      }
+    },
+    "/api/library/rename": {
+      "post": {
+        "description": "`POST /api/library/rename {paths:[<.pkg on this computer>], pattern?, apply?}` →\n`{pattern, apply, renamed, items:[{path, from, to, new_path, state, why?}]}`: gives packages\nreadable file names made from `pattern` (`{title}`, `{title_id}`, `{content_id}`,\n`{version}`, `{pkg_version}`, `{kind}`; default `{title} [{title_id}] [v{version}] [{kind}]`).\nWithout `apply: true` nothing changes: the answer is the preview. A file already there is never\nreplaced (`exists`), two packages never get one name (`duplicate`), and a package the PS4 is\ninstalling from this computer keeps its name (`in_use`). Only the name changes, in the same\nfolder.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.pkg_rename.RenameBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "apply": {},
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/RenameItem"
+                      },
+                      "type": "array"
+                    },
+                    "pattern": {},
+                    "renamed": {
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Give packages on this computer readable file names (a preview unless apply is true; never replaces a file)",
+        "tags": [
+          "library"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
         }
       }
     },
@@ -2934,7 +3063,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RenameBody"
+                "$ref": "#/components/schemas/engine.api.RenameBody"
               }
             }
           },

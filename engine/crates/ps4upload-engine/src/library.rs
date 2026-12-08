@@ -713,6 +713,10 @@ mod tests {
         if p.has_icon {
             println!("icon: {} bytes", read_icon(&p).unwrap().len());
         }
+        println!(
+            "new name: {}",
+            crate::pkg_rename::file_name(crate::pkg_rename::DEFAULT_PATTERN, &p)
+        );
     }
 
     #[test]

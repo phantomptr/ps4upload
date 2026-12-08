@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import clsx from "clsx";
-import { FolderPlus, Info, Loader2, RefreshCw, Search, X } from "lucide-react";
+import { FolderPlus, Info, Loader2, PencilLine, RefreshCw, Search, X } from "lucide-react";
 import { gameIconUrl, listGames, scanLibrary, type Game, type LibraryPackage, type LibraryScan } from "../api/engine";
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
 import { Dialog } from "../components/Dialog";
 import { PackageDetailsDialog, PackageIcon } from "../components/PackageDetailsDialog";
+import { RenameDialog } from "../components/RenameDialog";
 import { ConsoleLine } from "../components/NeedConsole";
 import { logAction } from "../lib/appLog";
 import { isDesktopApp, pickFolder } from "../lib/desktop";
@@ -88,6 +89,8 @@ function LibraryView({ addr }: { addr?: string }) {
   const [ask, setAsk] = useState<BulkAsk | null>(null);
   /** The package whose details are open. */
   const [details, setDetails] = useState<string | null>(null);
+  /** The packages the rename dialog works on, and how many were left out (in the install list). */
+  const [renaming, setRenaming] = useState<{ paths: string[]; held: number } | null>(null);
   const items = useInstallQueue((s) => s.items);
   const add = useInstallQueue((s) => s.add);
   const gamesChanged = useInstallQueue((s) => s.gamesChanged);
@@ -153,6 +156,17 @@ function LibraryView({ addr }: { addr?: string }) {
     add(addr, "computer", fresh);
     logAction(`library: ${fresh.length} package(s) to the install list`);
     setAdded(fresh.length);
+  };
+
+  /** Rename the packages the search and filter show, except the ones the install list still
+   *  needs under their name (for any PS4). */
+  const askRename = () => {
+    const listed = new Set(
+      items.filter((i) => i.source === "computer" && (i.state === "waiting" || isBusy(i))).map((i) => i.path),
+    );
+    const all = shown.flatMap((g) => g.packages.map((p) => p.path));
+    const paths = all.filter((p) => !listed.has(p));
+    setRenaming({ paths, held: all.length - paths.length });
   };
 
   const askBulk = (which: "newer" | "missing") => {
@@ -309,6 +323,12 @@ function LibraryView({ addr }: { addr?: string }) {
                         <option value="newer">{tr("library_filter_newer")}</option>
                       </select>
                     )}
+                    {shown.length > 0 && (
+                      <Button onClick={askRename} title={tr("rename_button_hint")}>
+                        <PencilLine className="h-4 w-4" aria-hidden />
+                        {tr("rename_button")}
+                      </Button>
+                    )}
                   </div>
                   {compared && (newerCount > 0 || missingCount > 0) && (
                     <div className="flex flex-wrap gap-2">
@@ -367,6 +387,15 @@ function LibraryView({ addr }: { addr?: string }) {
       )}
 
       {details && <PackageDetailsDialog path={details} addr={addr} onClose={() => setDetails(null)} />}
+
+      {renaming && (
+        <RenameDialog
+          paths={renaming.paths}
+          held={renaming.held}
+          onClose={() => setRenaming(null)}
+          onRenamed={() => void run()}
+        />
+      )}
 
       {ask && (
         <Dialog title={tr("library_confirm_title")} onClose={() => setAsk(null)}>

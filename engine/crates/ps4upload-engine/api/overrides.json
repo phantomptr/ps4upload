@@ -86,6 +86,7 @@
   "GET /api/version": { "summary": "The engine's version" },
   "GET /mcp": { "summary": "No server-initiated stream here: always 405" },
   "POST /api/bugreport": { "summary": "Make a bug report zip" },
+  "POST /api/library/rename": { "summary": "Give packages on this computer readable file names (a preview unless apply is true; never replaces a file)" },
   "POST /api/payload/send": { "summary": "Send an ELF, or the helper built into the engine, to the PS4's loader" },
   "POST /api/ps4/apps/launch": { "summary": "Launch a title (not safe yet)" },
   "POST /api/ps4/apps/stop": { "summary": "Close the running title (not safe yet)" },

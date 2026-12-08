@@ -113,6 +113,15 @@ impl PkgHost {
         token
     }
 
+    /// `path` was registered or read by the PS4 within `within`: an install may be using it.
+    pub fn served_within(&self, path: &Path, within: Duration) -> bool {
+        self.entries
+            .lock()
+            .unwrap()
+            .values()
+            .any(|v| v.path == path && v.last.elapsed() < within)
+    }
+
     fn lookup(&self, token: &str) -> Option<(PathBuf, u64)> {
         let mut e = self.entries.lock().unwrap();
         let v = e.get_mut(token)?;

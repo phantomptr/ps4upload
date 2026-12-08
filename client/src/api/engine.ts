@@ -1838,6 +1838,82 @@ export async function getPackageDetails(
   return { ...p, ps4: json.ps4 === true, installedVersion: str(json, "installed_version") ?? "" };
 }
 
+export type RenameState =
+  | "rename"
+  | "renamed"
+  | "same"
+  | "exists"
+  | "duplicate"
+  | "in_use"
+  | "unreadable"
+  | "failed";
+
+const RENAME_STATES: readonly RenameState[] = [
+  "rename",
+  "renamed",
+  "same",
+  "exists",
+  "duplicate",
+  "in_use",
+  "unreadable",
+  "failed",
+];
+
+/** One package's new file name, and what happened or would happen. */
+export interface RenameItem {
+  path: string;
+  from: string;
+  to: string;
+  newPath: string;
+  state: RenameState;
+  why: string;
+}
+
+export interface RenameResult {
+  pattern: string;
+  apply: boolean;
+  renamed: number;
+  items: RenameItem[];
+}
+
+/** Readable file names for packages on this computer, from `pattern`. Without `apply` nothing
+ *  changes: the answer is a preview. The engine never replaces a file that is already there. */
+export async function renamePackages(
+  paths: string[],
+  pattern: string,
+  apply: boolean,
+  opts?: RequestOptions,
+): Promise<RenameResult> {
+  const json = obj(
+    await request("/api/library/rename", {
+      method: "POST",
+      json: { paths, pattern, apply },
+      timeoutMs: 180000,
+      ...opts,
+    }),
+  );
+  const items: RenameItem[] = [];
+  for (const v of Array.isArray(json.items) ? json.items : []) {
+    const o = obj(v);
+    const path = str(o, "path");
+    if (!path) continue;
+    items.push({
+      path,
+      from: str(o, "from") ?? "",
+      to: str(o, "to") ?? "",
+      newPath: str(o, "new_path") ?? "",
+      state: RENAME_STATES.find((s) => s === o.state) ?? "failed",
+      why: str(o, "why") ?? "",
+    });
+  }
+  return {
+    pattern: str(json, "pattern") ?? pattern,
+    apply: json.apply === true,
+    renamed: num(json.renamed),
+    items,
+  };
+}
+
 /** The icon inside a package on this computer (PNG); the engine answers 404 when it has none. */
 export function packageIconUrl(path: string, baseUrl = ENGINE_URL): string {
   return `${baseUrl}/api/library/package/icon?path=${q(path)}`;

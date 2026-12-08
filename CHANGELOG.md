@@ -75,6 +75,11 @@ What's new in PS4Upload, written for humans.
   and the firmware it needs. It warns when your PS4's firmware is older than that, and when an
   update or add-on's game isn't installed on the PS4. Library also shows a game's icon from its
   package. Not tested on a PS4 yet.
+- **Rename package files.** Rename files in Library gives the packages shown readable file names
+  made from what each package says, like `Resident Evil 2 [CUSA33878] [v01.00] [Game].pkg`. Pick
+  one of a few patterns or type your own, check the preview, untick any you want to keep, then
+  rename. Only the file name changes; a file already there is never replaced, and packages in the
+  install list keep their names until they're installed.
 
 ## 0.0.2
 

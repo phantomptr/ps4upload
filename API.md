@@ -127,6 +127,7 @@ An older helper answers these with 501 `unsupported`.
 | `GET /api/library/scan?dir=<folder>[&addr=<PS4>]` | `{"dir","packages":[{"path","file","size","content_id","title_id","title","kind":"game"\|"update"\|"addon"\|"other","version","category","app_ver","pkg_ver","system_ver","content_type","has_icon","on_ps4"?}],"unreadable":[{"path","why"}],"truncated","ps4"}` |
 | `GET /api/library/package?path=<.pkg>[&addr=<PS4>]` | One package, the same fields, with `"ps4"` and, with a PS4, `"on_ps4"` and `"installed_version"` (its game's version there, `""` when it is not installed); not a package: 400 `not_a_package` |
 | `GET /api/library/package/icon?path=<.pkg>` | The package's icon0.png; 404 `not_found` when it carries none that can be read |
+| `POST /api/library/rename` `{"paths":["<.pkg>",…],"pattern"?,"apply"?}` | `{"pattern","apply","renamed","items":[{"path","from","to","new_path","state","why"?}]}`; a bad pattern: 400 `bad_request` |
 
 Finds the .pkg files in the folder and its subfolders (up to 5000), reads each one's header and
 param.sfo (two small reads, fine on a network share; kept while the file is unchanged). With a
@@ -136,6 +137,15 @@ version), `older_or_same`, or `needs_game` (an update or add-on whose game is no
 the PS4 system software the package needs, from SYSTEM_VER (`"5.05"`; `""` when it does not
 say); `content_type` is the installer's type (`PS4GD`, `PS4AC`, `PS4AL`, `PS4DP`, `""` for
 another). Install one with `POST /api/ps4/install/stream`.
+
+`library/rename` gives package files readable names from a pattern of `{title}`, `{title_id}`,
+`{content_id}`, `{version}`, `{pkg_version}` and `{kind}` (Game, Update, Add-on, Other); the
+default `{title} [{title_id}] [v{version}] [{kind}]` names a game `Resident Evil 2 [CUSA33878]
+[v01.00] [Game].pkg`. Without `"apply": true` it is a preview and changes nothing. Each item's
+`state`: `rename` (would be renamed), `renamed`, `same` (already named so), `exists` (another file
+has the name: never replaced), `duplicate` (another package in the list gets that name),
+`in_use` (the PS4 read it in the last 2 minutes: an install may be running), `unreadable`,
+`failed`. Only the name changes, in the file's own folder.
 
 ## Installing packages
 
@@ -315,7 +325,7 @@ assistant connected to it can do whatever you can on your PS4.
 | Files on the PS4 | `files_list`, `files_stat`, `files_free_space`, `files_volumes`, `files_mkdir`, `files_rename`, `files_delete`, `files_download` |
 | Uploads | `upload_file`, `upload_dir`, `transfers_list`, `transfers_wait`, `transfers_cancel`, `transfers_retry` |
 | Jobs on the PS4 | `jobs_list`, `jobs_wait`, `jobs_cancel` |
-| Installs and games | `install_pkg`, `install_status`, `install_wait`, `library_scan`, `library_package`, `games_list`, `games_running`, `games_uninstall` |
+| Installs and games | `install_pkg`, `install_status`, `install_wait`, `library_scan`, `library_package`, `library_rename`, `games_list`, `games_running`, `games_uninstall` |
 | Saves and cheats | `saves_list`, `saves_backup`, `saves_restore`, `cheats_list`, `cheats_add` |
 | Storage | `disk_usage_start`, `disk_usage_status`, `disk_usage_cancel`, `cleanup_scan`, `cleanup_scan_status`, `cleanup_cancel`, `cleanup_apply` |
 | Payloads | `payloads_send`, `payloads_send_helper`, `payloads_stop_helper` |

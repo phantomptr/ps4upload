@@ -1,12 +1,12 @@
 //! Package installs: `install_pkg`, `install_status`, `install_wait`, `games_uninstall`, and the
-//! package library on the engine's computer (`library_scan`, `library_package`).
+//! package library on the engine's computer (`library_scan`, `library_package`, `library_rename`).
 
 use std::time::Duration;
 
 use serde_json::{json, Value};
 use tokio::time::Instant;
 
-use super::route::{route, text};
+use super::route::{flag, route, text};
 use super::transfers::{timeout_argument, DEFAULT_WAIT_S, MAX_WAIT_S};
 use super::{console, object, Args, Kind, ToolCtx, ToolDef, ToolOutput, ToolResult};
 
@@ -127,6 +127,36 @@ pub(super) fn tools() -> Vec<ToolDef> {
                 &["path"],
             ),
             run: route!(path: "/api/library/package", done: "The package's details."),
+        },
+        ToolDef {
+            name: "library_rename",
+            title: "Rename package files",
+            description: "Gives .pkg files on the engine's computer readable file names made \
+                          from what each package says about itself, like `Resident Evil 2 \
+                          [CUSA33878] [v01.00] [Game].pkg`. Only the file's name changes, in its \
+                          own folder. Without `apply: true` it only answers what would happen \
+                          (a preview): show it to the user first. A file already there is never \
+                          replaced (`exists`), two packages never get one name (`duplicate`), \
+                          and a package the PS4 is installing from keeps its name (`in_use`).",
+            kind: Kind::Write { idempotent: true },
+            schema: object(
+                json!({
+                    "paths": {
+                        "type": "array",
+                        "items": { "type": "string" },
+                        "minItems": 1,
+                        "description": "The .pkg files on the engine's computer: full paths.",
+                    },
+                    "pattern": text(
+                        "The new names: {title}, {title_id}, {content_id}, {version}, \
+                         {pkg_version} and {kind} in any text. Default: {title} [{title_id}] \
+                         [v{version}] [{kind}].",
+                    ),
+                    "apply": flag("true: rename. Left out or false: only the preview."),
+                }),
+                &["paths"],
+            ),
+            run: route!(method: "POST", path: "/api/library/rename", done: "The renames."),
         },
     ]
 }
