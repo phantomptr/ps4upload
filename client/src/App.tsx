@@ -5,6 +5,7 @@ import Connection from "./screens/Connection";
 import BugReport from "./screens/BugReport";
 import Games from "./screens/Games";
 import Install from "./screens/Install";
+import Saves from "./screens/Saves";
 import Files from "./screens/Files";
 import Logs from "./screens/Logs";
 import Settings from "./screens/Settings";
@@ -20,6 +21,7 @@ export default function App() {
         <Route path="/upload" element={<Navigate to="/transfers" replace />} />
         <Route path="/install" element={<Install />} />
         <Route path="/games" element={<Games />} />
+        <Route path="/saves" element={<Saves />} />
         <Route path="/logs" element={<Logs />} />
         <Route path="/bug-report" element={<BugReport />} />
         <Route path="/settings" element={<Settings />} />

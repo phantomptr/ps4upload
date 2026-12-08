@@ -36,6 +36,13 @@ export async function pickFolder(title: string): Promise<string[]> {
   return asList(await open({ multiple: true, directory: true, title }));
 }
 
+/** One folder on this computer to save into, starting at `defaultPath`; null when the dialog was
+ *  closed. */
+export async function pickSaveFolder(title: string, defaultPath?: string): Promise<string | null> {
+  const picked = await open({ multiple: false, directory: true, title, defaultPath });
+  return typeof picked === "string" ? picked : null;
+}
+
 /** Where to save a download; null when the dialog was closed. */
 export async function pickSavePath(defaultName: string, title: string): Promise<string | null> {
   return save({ defaultPath: defaultName, title });

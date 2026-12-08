@@ -22,3 +22,8 @@ firmware are not tested yet.
 - **Logs and bug reports.** A Logs screen with the app's and the PS4 helper's logs. A bug report
   includes the PS4's logs, read over FTP when the helper does not answer.
 - **About.** Versions, links and what's new.
+- **Saves and temperatures.** A Saves screen lists the games with save data and backs up one game
+  or all of them to a folder on your computer, copied as they are (they go back to the same PS4
+  and user; restoring comes later). Connection and About show the PS4's CPU and SoC temperatures.
+  Reading saves, backing them up and reading temperatures were tested on a PS4 Pro; the new
+  screens are not tried on a PS4 yet.

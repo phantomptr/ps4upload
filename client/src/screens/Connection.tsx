@@ -24,6 +24,7 @@ import { formatBytes } from "../lib/format";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { compareVersions } from "../lib/version";
 import { useEngineVersion } from "../lib/useEngineVersion";
+import { tempsText, useTemps } from "../lib/useTemps";
 import { useConsolesStore, type SavedConsole } from "../state/consoles";
 import { useTr } from "../state/lang";
 
@@ -341,11 +342,13 @@ function ConsoleCard({
     !!engineVersion &&
     (compareVersions(helperVersion, engineVersion) ?? 0) < 0;
   const modelKey = status.state === "done" ? modelNameKey(status.status.model) : undefined;
+  const temps = useTemps(c.addr, helperUp && !needsPairing);
   const details =
     status.state === "done"
       ? [
           modelKey ? tr(modelKey) : status.status.model,
           status.status.firmware ? tr("firmware_version", { version: status.status.firmware }) : "",
+          helperUp ? tempsText(tr, temps) : "",
         ]
           .filter(Boolean)
           .join(" · ")

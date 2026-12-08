@@ -1045,3 +1045,95 @@ export async function uninstall(
     ...opts,
   });
 }
+
+// ---------------------------------------------------------------- Save data
+
+export interface SaveEntry {
+  name: string;
+  size: number;
+  /** false: the save's image or its key is missing. */
+  complete: boolean;
+}
+
+/** One game's saves for one PS4 user. */
+export interface SaveTitle {
+  user: string;
+  titleId: string;
+  size: number;
+  saves: SaveEntry[];
+}
+
+/** Every game that has saves on the PS4, for each user. */
+export async function listSaves(
+  addr: string,
+  opts?: RequestOptions,
+): Promise<SaveTitle[]> {
+  const json = obj(
+    await request(`/api/ps4/saves?addr=${q(addr)}`, { timeoutMs: 30000, ...opts }),
+  );
+  const list = Array.isArray(json.titles) ? json.titles : [];
+  const out: SaveTitle[] = [];
+  for (const item of list) {
+    const o = obj(item);
+    const titleId = str(o, "title_id");
+    if (!titleId) continue;
+    const saves: SaveEntry[] = [];
+    for (const s of Array.isArray(o.saves) ? o.saves : []) {
+      const so = obj(s);
+      const name = str(so, "name");
+      if (name) saves.push({ name, size: num(so.size), complete: so.complete !== false });
+    }
+    out.push({ user: str(o, "user") ?? "", titleId, size: num(o.size), saves });
+  }
+  return out;
+}
+
+export interface SaveBackup {
+  titleId: string;
+  /** The folder on this computer the saves were copied into. */
+  folder: string;
+  files: number;
+  bytes: number;
+}
+
+/** Copy every save of a game to this computer: into `dest`, or the engine's own data folder when
+ *  it is left out. A game with no saves: 404 `not_found`. */
+export async function backupSaves(
+  addr: string,
+  titleId: string,
+  dest?: string,
+  opts?: RequestOptions,
+): Promise<SaveBackup> {
+  const json = obj(
+    await request("/api/ps4/saves/backup", {
+      method: "POST",
+      json: dest ? { addr, title_id: titleId, dest } : { addr, title_id: titleId },
+      timeoutMs: 600000,
+      ...opts,
+    }),
+  );
+  return {
+    titleId: str(json, "title_id") ?? titleId,
+    folder: str(json, "folder") ?? "",
+    files: num(json.files),
+    bytes: num(json.bytes),
+  };
+}
+
+// ---------------------------------------------------------------- Temperatures
+
+/** Celsius; null when the PS4 does not say. */
+export interface Temps {
+  cpu: number | null;
+  soc: number | null;
+}
+
+function temp(v: unknown): number | null {
+  return typeof v === "number" && Number.isFinite(v) ? Math.round(v) : null;
+}
+
+/** The PS4's CPU and SoC temperatures. An older helper: 501 `unsupported` (`needsNewerHelper`). */
+export async function getTemps(addr: string, opts?: RequestOptions): Promise<Temps> {
+  const json = obj(await request(`/api/ps4/temps?addr=${q(addr)}`, opts));
+  return { cpu: temp(json.cpu), soc: temp(json.soc) };
+}

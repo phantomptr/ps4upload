@@ -6,6 +6,7 @@ import { Card, PageHeader } from "../components/Card";
 import { parseChangelog, type Inline } from "../lib/changelog";
 import { openExternal } from "../lib/desktop";
 import { useEngineVersion } from "../lib/useEngineVersion";
+import { tempsText, useTemps } from "../lib/useTemps";
 import { useConsolesStore } from "../state/consoles";
 import { useTr } from "../state/lang";
 
@@ -45,6 +46,7 @@ export default function About() {
 
   const up = helper.state === "done" && helper.status.helperUp ? helper.status : null;
   const modelKey = modelNameKey(up?.model);
+  const temps = tempsText(tr, useTemps(addr, !!up && up.paired !== false));
   const helperText =
     helper.state === "none"
       ? tr("no_consoles")
@@ -111,6 +113,12 @@ export default function About() {
             <>
               <dt className="text-[var(--color-muted)]">{tr("console_model")}</dt>
               <dd className="text-start">{modelKey ? tr(modelKey) : up.model}</dd>
+            </>
+          )}
+          {up && temps && (
+            <>
+              <dt className="text-[var(--color-muted)]">{tr("temperatures")}</dt>
+              <dd className="text-start">{temps}</dd>
             </>
           )}
         </dl>

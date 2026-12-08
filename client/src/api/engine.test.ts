@@ -17,6 +17,9 @@ import {
   getHelperLog,
   getVolumes,
   getRecentLogs,
+  getTemps,
+  backupSaves,
+  listSaves,
   installFromConsole,
   installStatus,
   launchApp,
@@ -791,5 +794,89 @@ describe("console card", () => {
     ]);
     expect(sum.internal?.path).toBe("/data");
     expect(sum.usb).toEqual([]);
+  });
+});
+
+describe("save data", () => {
+  it("listSaves reads each game's saves for each user", async () => {
+    const { calls, fetchImpl } = answering(
+      200,
+      JSON.stringify({
+        titles: [
+          {
+            user: "10c8cf6e",
+            title_id: "CUSA07211",
+            size: 3000,
+            saves: [
+              { name: "SAVE0", size: 2000, complete: true },
+              { name: "SAVE1", size: 1000, complete: false },
+              { size: 5 },
+            ],
+          },
+          { user: "10c8cf6e", size: 1 },
+          { title_id: "APOL00004" },
+        ],
+      }),
+    );
+    const list = await listSaves("192.168.1.50", { fetchImpl });
+    expect(calls[0].url).toBe(`${ENGINE_URL}/api/ps4/saves?addr=192.168.1.50`);
+    expect(list).toEqual([
+      {
+        user: "10c8cf6e",
+        titleId: "CUSA07211",
+        size: 3000,
+        saves: [
+          { name: "SAVE0", size: 2000, complete: true },
+          { name: "SAVE1", size: 1000, complete: false },
+        ],
+      },
+      { user: "", titleId: "APOL00004", size: 0, saves: [] },
+    ]);
+  });
+
+  it("listSaves: no list is no saves", async () => {
+    const { fetchImpl } = answering(200, "{}");
+    await expect(listSaves("10.0.0.2", { fetchImpl })).resolves.toEqual([]);
+  });
+
+  it("backupSaves posts the game and the folder, and reads where it went", async () => {
+    const { calls, fetchImpl } = answering(
+      200,
+      '{"ok":true,"title_id":"CUSA07211","folder":"/home/me/saves/CUSA07211/20261208-101500","files":4,"bytes":3000}',
+    );
+    const b = await backupSaves("10.0.0.2", "CUSA07211", "/home/me/saves", { fetchImpl });
+    expect(calls[0]).toEqual({
+      url: `${ENGINE_URL}/api/ps4/saves/backup`,
+      method: "POST",
+      body: { addr: "10.0.0.2", title_id: "CUSA07211", dest: "/home/me/saves" },
+    });
+    expect(b).toEqual({
+      titleId: "CUSA07211",
+      folder: "/home/me/saves/CUSA07211/20261208-101500",
+      files: 4,
+      bytes: 3000,
+    });
+  });
+
+  it("backupSaves leaves dest out for the engine's own folder; no saves is not_found", async () => {
+    const { calls, fetchImpl } = answering(404, '{"error":"no saves","reason":"not_found"}');
+    const err = await failure(backupSaves("10.0.0.2", "CUSA00001", undefined, { fetchImpl }));
+    expect(calls[0].body).toEqual({ addr: "10.0.0.2", title_id: "CUSA00001" });
+    expect(err.status).toBe(404);
+    expect(err.reason).toBe("not_found");
+  });
+});
+
+describe("temperatures", () => {
+  it("getTemps reads CPU and SoC; unknown is null", async () => {
+    const { calls, fetchImpl } = answering(200, '{"ok":true,"cpu":54,"soc":null}');
+    await expect(getTemps("192.168.1.50", { fetchImpl })).resolves.toEqual({ cpu: 54, soc: null });
+    expect(calls[0].url).toBe(`${ENGINE_URL}/api/ps4/temps?addr=192.168.1.50`);
+  });
+
+  it("an older helper's unsupported needs a newer helper", async () => {
+    const { fetchImpl } = answering(501, '{"error":"not supported","reason":"unsupported"}');
+    const err = await failure(getTemps("10.0.0.2", { fetchImpl }));
+    expect(needsNewerHelper(err)).toBe(true);
   });
 });
