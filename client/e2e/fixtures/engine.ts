@@ -25,7 +25,16 @@ export function defaultAnswer(path: string): Answer {
         body: { ok: true, firmware: "9.00", model: "CUH-7215B", version: VERSION, paired: true },
       };
     case "/api/ps4/volumes":
-      return { body: { volumes: [] } };
+      return {
+        body: {
+          ok: true,
+          volumes: [{ path: "/user", fs: "ufs", total: 862e9, free: 412e9, writable: true }],
+        },
+      };
+    case "/api/ps4/temps":
+      return { body: { ok: true, cpu: 54, soc: 53 } };
+    case "/api/ps4/apps/running":
+      return { body: { ok: true, running: false, app_id: 0 } };
     case "/api/transfers":
       return { body: { transfers: [] } };
     case "/api/ps4/games":
@@ -38,6 +47,26 @@ export function defaultAnswer(path: string): Answer {
       return { body: { openapi: "3.1.0", paths: { "/api/version": { get: { summary: "Engine version" } } } } };
     case "/mcp":
       return { body: { jsonrpc: "2.0", id: 1, result: { tools: [] } } };
+    case "/api/ps4/fs/stat":
+      return { body: { name: "GoldHEN", kind: "dir", size: 0, mtime: 0 } };
+    case "/api/ps4/search":
+      return { body: { id: "s1" } };
+    case "/api/ps4/search/s1":
+      return {
+        body: {
+          id: "s1",
+          state: "done",
+          hits: [{ path: "/data/pkg/Game One.pkg", name: "Game One.pkg", kind: "file", size: 5e9, mtime: 0 }],
+          scanned: 40,
+          folders: 6,
+          unreadable: 0,
+          current: "",
+          stopped_by: null,
+          elapsed_ms: 900,
+        },
+      };
+    case "/api/ps4/search/s1/cancel":
+      return { body: { ok: true } };
     default:
       return { body: {} };
   }

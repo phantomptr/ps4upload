@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Activity, ArrowUpDown, Bug, Cable, CircleHelp, Cpu, FolderTree, Gamepad2, HardDriveDownload, Library, PackagePlus, Plug, ScrollText, Settings, Sparkles, Wand2 } from "lucide-react";
+import { Activity, ArrowUpDown, Bug, Cable, CircleHelp, Cpu, FolderTree, Gamepad2, HardDriveDownload, House, Library, Search, Thermometer, PackagePlus, Plug, ScrollText, Settings, Sparkles, Wand2 } from "lucide-react";
 
 export interface NavItem {
   to: string;
@@ -12,8 +12,11 @@ export interface NavItem {
 
 /** Every screen the sidebar (desktop) reaches; the bottom bar (phone) has all but desktopOnly. */
 export const NAV_ITEMS: NavItem[] = [
-  { to: "/connection", key: "nav_connection", icon: Cable },
+  { to: "/home", key: "nav_home", icon: House },
+  // On a phone, Home's console card and every "Open Connection" link reach it.
+  { to: "/connection", key: "nav_connection", icon: Cable, desktopOnly: true },
   { to: "/files", key: "nav_files", icon: FolderTree },
+  { to: "/search", key: "nav_search", icon: Search, desktopOnly: true },
   { to: "/transfers", key: "nav_transfers", icon: ArrowUpDown },
   { to: "/activity", key: "nav_activity", icon: Activity, desktopOnly: true },
   { to: "/library", key: "nav_library", icon: Library, desktopOnly: true },
@@ -22,6 +25,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: "/saves", key: "nav_saves", icon: HardDriveDownload, desktopOnly: true },
   { to: "/cheats", key: "nav_cheats", icon: Wand2, desktopOnly: true },
   { to: "/payloads", key: "nav_payloads", icon: Cpu, desktopOnly: true },
+  { to: "/hardware", key: "nav_hardware", icon: Thermometer, desktopOnly: true },
   { to: "/logs", key: "nav_logs", icon: ScrollText, desktopOnly: true },
   { to: "/bug-report", key: "nav_bug_report", icon: Bug, desktopOnly: true },
   { to: "/settings", key: "nav_settings", icon: Settings },

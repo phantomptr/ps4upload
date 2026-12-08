@@ -22,6 +22,7 @@ mod openapi;
 pub mod payloads;
 pub mod pkg_host;
 pub mod saves;
+pub mod search;
 pub mod transfers;
 pub mod update;
 #[cfg(feature = "webui")]
@@ -250,6 +251,9 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/uninstall", post(api::uninstall))
         .route("/api/library/scan", get(library::scan))
         .route("/api/ps4/payloads/send", post(payloads::send))
+        .route("/api/ps4/search", post(search::start))
+        .route("/api/ps4/search/{id}", get(search::status))
+        .route("/api/ps4/search/{id}/cancel", post(search::cancel))
         .route("/api/ps4/saves", get(saves::list))
         .route("/api/ps4/cheats", get(cheats::list))
         .route("/api/ps4/cheats/add", post(cheats::add))

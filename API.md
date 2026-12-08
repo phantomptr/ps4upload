@@ -76,6 +76,25 @@ on a PS4 yet with payloads other than the helper.
 | `POST /api/ps4/fs/delete` `{"addr","path"}` | `{"job":"<id>"}` (a job, see Jobs) |
 | `GET /api/ps4/fs/download?addr=&path=` | the file's bytes (`application/octet-stream`, `Content-Disposition`) |
 
+## Search on the PS4
+
+| Route | Answer |
+|---|---|
+| `POST /api/ps4/search` `{"addr","path":"/data","pattern":"*.pkg","kind"?:"any"\|"file"\|"dir","max_results"?,"max_depth"?,"max_seconds"?}` | `{"id"}` |
+| `GET /api/ps4/search/{id}` | `{"id","addr","path","pattern","state":"running"\|"done"\|"cancelled"\|"failed","hits":[{"path","name","kind","size","mtime"}],"scanned","folders","unreadable","current","stopped_by":null\|"results"\|"depth"\|"time"\|"scanned","error","reason","elapsed_ms"}` |
+| `POST /api/ps4/search/{id}/cancel` | `{"ok":true}` |
+
+Finds files and folders by name under `path`. A `pattern` with `*` or `?` matches the whole name;
+other text matches any part of it; letters match in any case. The engine walks the folders with
+the helper's `fs.list`, so it needs nothing new on the PS4. The starting folder is listed before
+the answer (a wrong folder is a 404 `not_found` there and then); after that the search runs on
+its own. It stops at `max_results` (500, at most 2000), `max_depth` folders down (10, at most 24),
+`max_seconds` (60, at most 300) or 200,000 names looked at, and says which in `stopped_by`. The
+PS4's system folders (`/dev`, `/proc`, `/system`, `/system_data`, `/system_ex`, `/preinst`,
+`/update`, `/mnt/sandbox`, ...) and the helper's `/data/ps4upload` are not walked; links are not
+followed. A folder the PS4 will not list is counted in `unreadable` and skipped. The engine keeps
+the last 16 searches. Not tested on a PS4 yet.
+
 ## Games on the PS4
 
 | Route | Answer |

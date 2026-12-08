@@ -231,6 +231,59 @@ async fn status_list_and_shutdown_reach_the_helper() {
     assert_eq!(node.shutdowns.load(std::sync::atomic::Ordering::SeqCst), 1);
 }
 
+/// A search walks the PS4's folders with fs.list as a job: started, followed, stopped.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_search_finds_names_under_a_folder() {
+    let node = TestNode::start().await;
+    node.put("/data/pkg/Game One.pkg", b"1".to_vec());
+    node.put("/data/pkg/sub/game-two.PKG", b"22".to_vec());
+    node.put("/data/pkg/sub/notes.txt", b"n".to_vec());
+    node.put("/data/ps4upload/helper.pkg", b"h".to_vec());
+    let a = start(state(Some(node.client.clone()))).await;
+
+    let body = json!({"addr": "127.0.0.1", "path": "/data", "pattern": "*.pkg"}).to_string();
+    let (code, v) = req(a, "POST", "/api/ps4/search", body.as_bytes()).await;
+    assert_eq!(code, 200, "{v}");
+    let id = v["id"].as_str().unwrap().to_string();
+    let mut v = serde_json::Value::Null;
+    for _ in 0..200 {
+        let (code, got) = req(a, "GET", &format!("/api/ps4/search/{id}"), b"").await;
+        assert_eq!(code, 200, "{got}");
+        v = got;
+        if v["state"] != "running" {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert_eq!(v["state"], "done", "{v}");
+    let mut found: Vec<&str> = v["hits"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|h| h["path"].as_str().unwrap())
+        .collect();
+    found.sort();
+    // The helper's own folder is not walked.
+    assert_eq!(
+        found,
+        ["/data/pkg/Game One.pkg", "/data/pkg/sub/game-two.PKG"]
+    );
+    assert_eq!(v["stopped_by"], serde_json::Value::Null);
+    let (code, v) = req(a, "POST", &format!("/api/ps4/search/{id}/cancel"), b"").await;
+    assert_eq!(code, 200, "{v}");
+
+    // A folder that is not there is the answer at once; so is a search for nothing.
+    let body = json!({"addr": "127.0.0.1", "path": "/data/none", "pattern": "x"}).to_string();
+    let (code, v) = req(a, "POST", "/api/ps4/search", body.as_bytes()).await;
+    assert_eq!(code, 404, "{v}");
+    let body = json!({"addr": "127.0.0.1", "path": "/data", "pattern": "**"}).to_string();
+    let (code, v) = req(a, "POST", "/api/ps4/search", body.as_bytes()).await;
+    assert_eq!(code, 400, "{v}");
+    let (code, v) = req(a, "GET", "/api/ps4/search/nope", b"").await;
+    assert_eq!(code, 404);
+    assert_eq!(v["reason"], "not_found");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn errors_are_json_with_a_reason() {
     let node = TestNode::start().await;

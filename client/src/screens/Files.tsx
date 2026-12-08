@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import clsx from "clsx";
 import {
   ArrowUp,
@@ -116,9 +116,16 @@ function Browser({ addr }: { addr: string }) {
   const desktop = isDesktopApp();
   // A phone's file window picks files only, not folders.
   const phone = isPhoneApp();
-  // The start folder from Settings when one is set, else the folder open last time.
+  // A folder asked for in the link (Search's "Open in Files"), else the start folder from
+  // Settings when one is set, else the folder open last time.
+  const [params] = useSearchParams();
+  const asked = params.get("path");
   const [path, setPathState] = useState(() =>
-    normalize(useSettings.getState().startFolder || (safeGetItem(pathKey(addr)) ?? "/")),
+    normalize(
+      (asked?.startsWith("/") ? asked : "") ||
+        useSettings.getState().startFolder ||
+        (safeGetItem(pathKey(addr)) ?? "/"),
+    ),
   );
   const [listing, setListing] = useState<Listing>({ state: "loading" });
   const [space, setSpace] = useState<FreeSpace | null>(null);
