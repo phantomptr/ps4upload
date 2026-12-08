@@ -3321,3 +3321,94 @@ export async function removeSchedule(id: string, opts?: RequestOptions): Promise
 export async function runSchedule(id: string, opts?: RequestOptions): Promise<void> {
   await request(`/api/schedules/${q(id)}/run`, { method: "POST", ...opts });
 }
+
+// ---------------------------------------------------------------- Network check and speed test
+
+export type NetLinkKind = "wired" | "wifi" | "vpn" | "virtual" | "unknown";
+
+export interface NetDoctor {
+  host: {
+    iface?: string;
+    kind: NetLinkKind;
+    /** A cable's speed in Mb/s, when the system says. */
+    linkMbps?: number;
+    mtu?: number;
+    /** Why the link could not be read: mobile, container, no_route, unreadable. */
+    skip?: string;
+    detail?: string;
+  };
+  inContainer: boolean;
+  /** How long a connection to the PS4's helper took to open (the middle of a few), ms. */
+  replyMs?: number;
+  replySamples: number;
+}
+
+export function parseNetDoctor(v: unknown): NetDoctor {
+  const o = obj(v);
+  const h = obj(o.host);
+  const kinds: readonly string[] = ["wired", "wifi", "vpn", "virtual", "unknown"];
+  return {
+    host: {
+      iface: str(h, "iface"),
+      kind: typeof h.kind === "string" && kinds.includes(h.kind) ? (h.kind as NetLinkKind) : "unknown",
+      linkMbps: typeof h.link_mbps === "number" ? h.link_mbps : undefined,
+      mtu: typeof h.mtu === "number" ? h.mtu : undefined,
+      skip: str(h, "skip"),
+      detail: str(h, "detail"),
+    },
+    inContainer: o.in_container === true,
+    replyMs: typeof o.reply_ms === "number" ? o.reply_ms : undefined,
+    replySamples: num(o.reply_samples),
+  };
+}
+
+/** This computer's link toward the PS4 and how fast the PS4 answers (nothing is sent to it). */
+export async function getNetDoctor(addr: string, opts?: RequestOptions): Promise<NetDoctor> {
+  return parseNetDoctor(await request(`/api/net/doctor?addr=${q(addr)}`, { timeoutMs: 30000, ...opts }));
+}
+
+export interface SpeedTest {
+  id: string;
+  state: "running" | "done" | "failed" | "cancelled";
+  phase: "preparing" | "upload" | "download" | "cleanup" | "done";
+  bytes: number;
+  moved: number;
+  upBps?: number;
+  downBps?: number;
+  error?: string;
+  reason?: string;
+  cleaned?: boolean;
+}
+
+export function parseSpeedTest(v: unknown): SpeedTest {
+  const o = obj(v);
+  const states: readonly string[] = ["running", "done", "failed", "cancelled"];
+  const phases: readonly string[] = ["preparing", "upload", "download", "cleanup", "done"];
+  return {
+    id: str(o, "id") ?? "",
+    state: (typeof o.state === "string" && states.includes(o.state) ? o.state : "running") as SpeedTest["state"],
+    phase: (typeof o.phase === "string" && phases.includes(o.phase) ? o.phase : "preparing") as SpeedTest["phase"],
+    bytes: num(o.bytes),
+    moved: num(o.moved),
+    upBps: typeof o.up_bps === "number" ? o.up_bps : undefined,
+    downBps: typeof o.down_bps === "number" ? o.down_bps : undefined,
+    error: str(o, "error"),
+    reason: str(o, "reason"),
+    cleaned: typeof o.cleaned === "boolean" ? o.cleaned : undefined,
+  };
+}
+
+/** Measures the speed to and from the PS4 with a test file in /data/ps4upload (removed after). */
+export async function startSpeedTest(addr: string, sizeMib: number, opts?: RequestOptions): Promise<SpeedTest> {
+  return parseSpeedTest(
+    await request("/api/net/speed-test", { method: "POST", json: { addr, size_mib: sizeMib }, ...opts }),
+  );
+}
+
+export async function speedTestStatus(id: string, opts?: RequestOptions): Promise<SpeedTest> {
+  return parseSpeedTest(await request(`/api/net/speed-test/${q(id)}`, opts));
+}
+
+export async function cancelSpeedTest(id: string, opts?: RequestOptions): Promise<SpeedTest> {
+  return parseSpeedTest(await request(`/api/net/speed-test/${q(id)}/cancel`, { method: "POST", ...opts }));
+}

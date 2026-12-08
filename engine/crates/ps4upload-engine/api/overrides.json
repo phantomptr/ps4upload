@@ -8,6 +8,7 @@
   "/api/library": "library",
   "/api/logs": "engine",
   "/api/mcp": "mcp",
+  "/api/net": "network",
   "/api/openapi.json": "engine",
   "/api/payload": "payloads",
   "/api/payloads": "payloads",
@@ -72,6 +73,8 @@
   "GET /api/library/scan": { "summary": "Find the packages in a folder on this computer" },
   "GET /api/logs/recent": { "summary": "The engine's latest log lines" },
   "GET /api/mcp/access": { "summary": "Whether AI assistants may change things or only look" },
+  "GET /api/net/doctor": { "summary": "This computer's link toward the PS4, and how fast the PS4 answers" },
+  "GET /api/net/speed-test/{id}": { "summary": "How a speed test stands" },
   "GET /api/openapi.json": {
    "summary": "This API, described in OpenAPI 3.1",
    "responses": { "200": { "description": "This document.", "content": { "application/json": { "schema": { "type": "object" } } } } }
@@ -136,6 +139,8 @@
   "POST /api/fpkg/builds/{id}/cancel": { "summary": "Stop a package build; its unfinished file is removed" },
   "POST /api/fpkg/inspect": { "summary": "What a game folder or package is, and whether a PS4 package can be made of it" },
   "POST /api/library/rename": { "summary": "Give packages on this computer readable file names (a preview unless apply is true; never replaces a file)" },
+  "POST /api/net/speed-test": { "summary": "Measure the speed to and from a PS4 with a test file" },
+  "POST /api/net/speed-test/{id}/cancel": { "summary": "Stop a speed test (its files are removed)" },
   "POST /api/payload/send": { "summary": "Send an ELF, or the helper built into the engine, to the PS4's loader" },
   "POST /api/payloads/sources": {"summary": "Add a payload source: a catalog entry or a GitHub/Gitea repository"},
   "POST /api/payloads/sources/{id}/download": {"summary": "Download a release's payload file to this computer (it becomes current)"},
@@ -221,6 +226,7 @@
   "library": "Package files on this computer.",
   "logs": "The helper's logs and log levels.",
   "mcp": "The MCP endpoint, and whether agents can change things.",
+  "network": "The network check and the speed test to a PS4.",
   "packages": "Making PS4 packages on this computer: a game, or a game with its update merged in.",
   "payloads": "The helper and other payloads, sent to the PS4's loader.",
   "power": "Rest mode, reboot, power off.",

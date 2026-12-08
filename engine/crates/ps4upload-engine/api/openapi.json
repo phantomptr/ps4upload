@@ -1433,6 +1433,29 @@
         ],
         "type": "object"
       },
+      "SpeedBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "size_mib": {
+            "description": "MiB to send and read back: 8 to 1024 (default 128).",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "StartBody": {
         "properties": {
           "addr": {
@@ -1661,6 +1684,80 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "TestView": {
+        "properties": {
+          "addr": {
+            "type": "string"
+          },
+          "bytes": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "cleaned": {
+            "description": "Whether the files were removed from the PS4 at the end.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "down_bps": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "moved": {
+            "description": "Bytes moved in the phase running now.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "phase": {
+            "description": "`preparing`, `upload`, `download`, `cleanup`, `done`.",
+            "type": "string"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "description": "`running`, `done`, `failed` or `cancelled`.",
+            "type": "string"
+          },
+          "up_bps": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "addr",
+          "state",
+          "phase",
+          "bytes",
+          "moved",
+          "up_bps",
+          "down_bps",
+          "error",
+          "reason",
+          "cleaned"
+        ],
         "type": "object"
       },
       "TitleSaves": {
@@ -3667,6 +3764,217 @@
         "summary": "Let AI assistants change things, or only look",
         "tags": [
           "mcp"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/net/doctor": {
+      "get": {
+        "description": "`GET /api/net/doctor?addr=` → `{host:{iface, kind: wired|wifi|vpn|virtual|unknown, link_mbps,\nmtu, skip, detail}, in_container, reply_ms, reply_samples}`: this computer's link toward the\nPS4 and how long a connection to the PS4's helper takes to open. Nothing is sent to the PS4.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "This computer's link toward the PS4, and how fast the PS4 answers",
+        "tags": [
+          "network"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/net/speed-test": {
+      "post": {
+        "description": "`POST /api/net/speed-test {addr, size_mib?}` → 202 with the test (`GET\n/api/net/speed-test/{id}` follows it). Refused with 409 `busy` while an upload, a queue item\nor another speed test runs on that PS4.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpeedBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestView"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Measure the speed to and from a PS4 with a test file",
+        "tags": [
+          "network"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "struct"
+        }
+      }
+    },
+    "/api/net/speed-test/{id}": {
+      "get": {
+        "description": "`GET /api/net/speed-test/{id}` → `{id, addr, state: running|done|failed|cancelled, phase:\npreparing|upload|download|cleanup|done, bytes, moved, up_bps, down_bps, error, reason,\ncleaned}`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "How a speed test stands",
+        "tags": [
+          "network"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/net/speed-test/{id}/cancel": {
+      "post": {
+        "description": "`POST /api/net/speed-test/{id}/cancel` → the test; it stops and removes its files.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Stop a speed test (its files are removed)",
+        "tags": [
+          "network"
         ],
         "x-ps4upload": {
           "access": "loopback",
@@ -11220,6 +11528,10 @@
     {
       "description": "The MCP endpoint, and whether agents can change things.",
       "name": "mcp"
+    },
+    {
+      "description": "The network check and the speed test to a PS4.",
+      "name": "network"
     },
     {
       "description": "Making PS4 packages on this computer: a game, or a game with its update merged in.",

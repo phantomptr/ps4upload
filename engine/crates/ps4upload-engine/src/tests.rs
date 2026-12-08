@@ -46,6 +46,7 @@ fn state(client: Option<Arc<Client>>) -> AppState {
         queue: Arc::new(queue::Queue::quick()),
         saves_auto: Arc::new(saves_auto::AutoBackup::quick(None)),
         schedules: Arc::new(schedules::Schedules::quick()),
+        speed_tests: Arc::default(),
     }
 }
 
@@ -2512,4 +2513,122 @@ async fn a_run_that_came_due_while_the_engine_was_off_is_missed_not_run_late() {
     )
     .await;
     assert!(v["missed_ms"].is_null());
+}
+
+async fn speed_wait(a: SocketAddr, id: &str) -> serde_json::Value {
+    for _ in 0..600 {
+        let (code, v) = req(a, "GET", &format!("/api/net/speed-test/{id}"), b"").await;
+        assert_eq!(code, 200, "{v}");
+        if v["state"] != "running" {
+            return v;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    panic!("speed test {id} never ended");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_speed_test_measures_both_ways_and_leaves_nothing_behind() {
+    let node = TestNode::start().await;
+    let mut st = state(Some(node.client.clone()));
+    let data = node.scratch().join("engine-data");
+    st.data_dir = Some(data.clone());
+    let a = start(st).await;
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/net/speed-test",
+        &body(json!({"addr": "127.0.0.1", "size_mib": 8})),
+    )
+    .await;
+    assert_eq!(code, 202, "{v}");
+    assert_eq!(v["bytes"], 8 << 20);
+    let id = v["id"].as_str().unwrap().to_string();
+    let v = speed_wait(a, &id).await;
+    assert_eq!(v["state"], "done", "{v}");
+    assert!(v["up_bps"].as_u64().unwrap() > 0, "{v}");
+    assert!(v["down_bps"].as_u64().unwrap() > 0, "{v}");
+    assert_eq!(v["cleaned"], true);
+    // Nothing left on either side.
+    assert!(node
+        .file("/data/ps4upload/speedtest/ps4upload-speedtest.bin")
+        .is_none());
+    assert!(!node.local_path("/data/ps4upload/speedtest").exists());
+    let left = std::fs::read_dir(data.join("speedtest"))
+        .map(|d| d.count())
+        .unwrap_or(0);
+    assert_eq!(left, 0);
+
+    // Guards.
+    let (code, _) = req(
+        a,
+        "POST",
+        "/api/net/speed-test",
+        &body(json!({"addr": "127.0.0.1", "size_mib": 5000})),
+    )
+    .await;
+    assert_eq!(code, 400);
+    let (code, _) = req(a, "GET", "/api/net/speed-test/none", b"").await;
+    assert_eq!(code, 404);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_speed_test_waits_for_nothing_else_on_the_ps4_and_can_be_stopped() {
+    let node = TestNode::start().await;
+    let mut st = state(Some(node.client.clone()));
+    // A slow upload keeps the PS4 busy.
+    st.transfers = Arc::new(transfers::Transfers::new(ps4upload_ava1::Tuning {
+        bandwidth_cap: Some(2 << 20),
+        backoff: Some(Duration::from_millis(20)),
+    }));
+    st.data_dir = Some(node.scratch().join("engine-data"));
+    let a = start(st).await;
+    let file = node.local_file("busy.bin", &data(6 << 20));
+    let (_, v) = req(
+        a,
+        "POST",
+        "/api/transfers",
+        &body(json!({"addr": "127.0.0.1", "src": file, "dest": "/data"})),
+    )
+    .await;
+    let t = v["id"].as_str().unwrap().to_string();
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/net/speed-test",
+        &body(json!({"addr": "127.0.0.1", "size_mib": 8})),
+    )
+    .await;
+    assert_eq!((code, v["reason"].as_str()), (409, Some("busy")));
+    req(a, "POST", &format!("/api/transfers/{t}/cancel"), b"").await;
+    wait_for(a, &t, |t| t["state"] == "cancelled").await;
+
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/net/speed-test",
+        &body(json!({"addr": "127.0.0.1", "size_mib": 64})),
+    )
+    .await;
+    assert_eq!(code, 202, "{v}");
+    let id = v["id"].as_str().unwrap().to_string();
+    let (code, _) = req(a, "POST", &format!("/api/net/speed-test/{id}/cancel"), b"").await;
+    assert_eq!(code, 200);
+    let v = speed_wait(a, &id).await;
+    assert_eq!(v["state"], "cancelled", "{v}");
+    assert_eq!(v["cleaned"], true);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_network_check_reads_this_computers_link_and_the_reply_time() {
+    let node = TestNode::start().await;
+    let a = start(state(Some(node.client.clone()))).await;
+    let (code, v) = req(a, "GET", "/api/net/doctor?addr=127.0.0.1", b"").await;
+    assert_eq!(code, 200, "{v}");
+    assert!(v["host"]["kind"].is_string(), "{v}");
+    assert!(v["in_container"].is_boolean());
+    // Nothing answers on the helper's port of this computer in a test: no reply time, no guess.
+    assert!(v["reply_samples"].is_number());
+    let (code, _) = req(a, "GET", "/api/net/doctor", b"").await;
+    assert_eq!(code, 400);
 }

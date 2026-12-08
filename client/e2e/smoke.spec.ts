@@ -619,3 +619,31 @@ test("Settings: a scheduled task is added, shown with its last run, and run by h
   expect(typeof posted.find((p) => p.path === "/api/schedules")?.body.tz_offset_min).toBe("number");
   expect(errors).toEqual([]);
 });
+
+test("Hardware: the network check and a speed test give plain advice", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  let looks = 0;
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/net/doctor")
+      return { body: { host: { iface: "en1", kind: "wifi", mtu: 1500 }, in_container: false, reply_ms: 3, reply_samples: 5 } };
+    if (path === "/api/net/speed-test" && req.method() === "POST")
+      return { status: 202, body: { id: "n1", state: "running", phase: "upload", bytes: 33554432, moved: 0 } };
+    if (path === "/api/net/speed-test/n1") {
+      looks += 1;
+      return looks < 2
+        ? { body: { id: "n1", state: "running", phase: "download", bytes: 33554432, moved: 1048576 } }
+        : { body: { id: "n1", state: "done", phase: "done", bytes: 33554432, moved: 0, up_bps: 3145728, down_bps: 6291456, cleaned: true } };
+    }
+    if (path === "/api/transfers/settings") return { body: { bandwidth_cap_mbps: null } };
+    return undefined;
+  });
+  await openScreen(page, "/hardware", "Hardware");
+  await page.getByRole("button", { name: "Check the connection" }).click();
+  await expect(page.getByText("This computer reaches the PS4 over Wi-Fi.", { exact: false })).toBeVisible();
+  await page.getByLabel("Test size").selectOption("32");
+  await page.getByRole("button", { name: "Run a speed test" }).click();
+  await expect(page.getByText("To the PS4: 3.00 MiB/s", { exact: false })).toBeVisible();
+  await expect(page.getByText("slow for a home network", { exact: false })).toBeVisible();
+  expect(errors).toEqual([]);
+});

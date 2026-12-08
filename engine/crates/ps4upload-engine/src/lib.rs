@@ -27,6 +27,7 @@ pub mod link;
 pub mod logs;
 mod mcp;
 pub mod net;
+pub mod net_doctor;
 mod openapi;
 pub mod path_policy;
 pub mod payload_catalog;
@@ -121,6 +122,8 @@ pub struct AppState {
     pub saves_auto: Arc<saves_auto::AutoBackup>,
     /// Scheduled tasks (kept in the data folder).
     pub schedules: Arc<schedules::Schedules>,
+    /// Speed tests to a PS4, running or just ended.
+    pub speed_tests: Arc<net_doctor::SpeedTests>,
 }
 
 impl AppState {
@@ -185,6 +188,7 @@ impl AppState {
             schedules: Arc::new(schedules::Schedules::from_data_dir(
                 data_dir_for_queue.as_deref(),
             )),
+            speed_tests: Arc::default(),
         }
     }
 }
@@ -440,6 +444,14 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/api/ps4/saves/auto/run", post(saves_auto::run_now))
         .route("/api/ps4/saves/backups", get(saves_auto::backups))
+        // The network check and the speed test.
+        .route("/api/net/doctor", get(net_doctor::doctor))
+        .route("/api/net/speed-test", post(net_doctor::speed_start))
+        .route("/api/net/speed-test/{id}", get(net_doctor::speed_status))
+        .route(
+            "/api/net/speed-test/{id}/cancel",
+            post(net_doctor::speed_cancel),
+        )
         // Scheduled tasks.
         .route("/api/schedules", get(schedules::list).post(schedules::add))
         .route("/api/schedules/{id}", post(schedules::update))

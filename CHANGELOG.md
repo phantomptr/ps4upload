@@ -93,6 +93,11 @@ What's new in PS4Upload, written for humans.
   on it like one on this computer, and any file or folder on it can be sent to the PS4 (copied
   here first, then uploaded). Passwords are stored encrypted on this computer and never shown or
   logged. Not tried on a PS4 yet.
+- **Network check and speed test.** On Hardware, find out why uploads are slow: the app looks at
+  how this computer reaches the PS4 (cable, Wi-Fi, a VPN; a cable's speed) and how fast the PS4
+  answers, then measures the real speed both ways with a test file (it goes in /data/ps4upload on
+  the PS4 and is removed afterwards). It ends with plain advice, like using a cable or turning a
+  VPN off. Not tried on a PS4 yet.
 - **Scheduled tasks.** In Settings, have the engine do something at a time of day: back up a
   PS4's changed saves, look for leftovers to clean up (nothing is deleted), put a PS4 in rest
   mode (only when nothing is uploading or installing), or remind you of something. Every day,

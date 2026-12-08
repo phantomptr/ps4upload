@@ -145,6 +145,24 @@ Apps built into the firmware and home-screen folders are left out. Icons are kep
 
 An older helper answers these with 501 `unsupported`.
 
+## Network check and speed test
+
+| Route | Answer |
+|---|---|
+| `GET /api/net/doctor?addr=` | `{"host":{"iface","kind":"wired"\|"wifi"\|"vpn"\|"virtual"\|"unknown","link_mbps","mtu","skip","detail"},"in_container","reply_ms","reply_samples"}` |
+| `POST /api/net/speed-test` `{"addr","size_mib"?: 128}` | 202 with the test; `size_mib` 8 to 1024; an upload, a queue item or another test running on that PS4: 409 `busy` |
+| `GET /api/net/speed-test/{id}` | `{"id","addr","state":"running"\|"done"\|"failed"\|"cancelled","phase":"preparing"\|"upload"\|"download"\|"cleanup"\|"done","bytes","moved","up_bps","down_bps","error","reason","cleaned"}` |
+| `POST /api/net/speed-test/{id}/cancel` | the test; it stops and removes its files |
+
+The check reads this computer's link toward the PS4 (cable, Wi-Fi, a VPN or a virtual adapter; a
+cable's speed and the MTU) and times how long a connection to the helper's port takes to open.
+What it cannot read has a `skip` code (`mobile`, `container`, `no_route`, `unreadable`) instead of
+a guess. The PS4's own link is not read. The app turns the facts and the speed test into advice.
+
+The speed test uses the same upload and download as the app: a file of random bytes is written in
+the data folder, uploaded into `/data/ps4upload/speedtest` on the PS4, read back, then removed from
+both (`cleaned` says whether the PS4's copy went). It ignores the upload speed limit.
+
 ## Remote Play
 
 **Not tried on a PS4 yet.** Play the PS4 from the computer: pair once with the PIN from the PS4's
