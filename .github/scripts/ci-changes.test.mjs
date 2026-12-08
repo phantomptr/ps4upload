@@ -31,6 +31,11 @@ test("client: client and desktop (the desktop app embeds the web build)", () => 
   assert.deepEqual(on(["client/src/App.tsx", "client/src/i18n/locales/de.ts"]), ["client", "desktop"]);
 });
 
+test("the browser suite and its config run the client lane (client-e2e runs in it)", () => {
+  assert.deepEqual(on(["client/e2e/smoke.spec.ts", "client/playwright.config.ts"]), ["client", "desktop"]);
+  assert.equal(JOB_LANES["client-e2e"], "client");
+});
+
 test("the Tauri shell: desktop only", () => {
   assert.deepEqual(on(["client/src-tauri/src/lib.rs", "client/src-tauri/tauri.conf.json"]), ["desktop"]);
 });

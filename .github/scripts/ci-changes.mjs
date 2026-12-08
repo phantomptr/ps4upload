@@ -16,7 +16,7 @@
 export const LANES = {
   payload: "payload (PS4 helper): SDK build, preflight, host tests",
   engine: "engine: fmt, clippy, tests",
-  client: "client: typecheck, lint, tests, web build",
+  client: "client: typecheck, lint, tests, web build; the browser smoke test (client-e2e)",
   desktop: "desktop: the Tauri app's cargo check (it embeds the web UI)",
   docs: "docs: the client test that reads CHANGELOG.md (only when the client lane is off)",
 };

@@ -1,0 +1,109 @@
+// The app's screens in a real browser, against a made-up engine (fixtures/engine.ts): each one
+// renders, shows its title and logs no error. No engine runs and no console is contacted.
+import { expect, test, type Page } from "@playwright/test";
+import { TEST_PS4, mockEngine, openScreen, seedConsole, watchErrors } from "./fixtures/engine";
+
+/** The sidebar's screens, by their link and title. */
+const SIDEBAR = [
+  "Connection",
+  "Files",
+  "Transfers",
+  "Library",
+  "Install",
+  "Games",
+  "Saves",
+  "Cheats",
+  "Payloads",
+  "Logs",
+  "Bug Report",
+  "Settings",
+  "FAQ",
+  "What's new",
+];
+
+async function clickThrough(page: Page): Promise<void> {
+  const nav = page.getByRole("navigation", { name: "Main" });
+  for (const name of SIDEBAR) {
+    await nav.getByRole("link", { name, exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1, name, exact: true })).toBeVisible();
+  }
+  // About is the version line under the sidebar; Thanks is linked from About.
+  await page.getByTitle("About", { exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "About", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Thanks, and more ways to support" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Thank you", exact: true })).toBeVisible();
+}
+
+test("every screen renders with no PS4 added yet", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await mockEngine(page);
+  await openScreen(page, "/connection", "Connection");
+  await clickThrough(page);
+  expect(errors).toEqual([]);
+});
+
+test("every screen renders with a PS4 whose helper answers", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const asked = await mockEngine(page);
+  await openScreen(page, "/connection", "Connection");
+  await expect(page.getByText("Helper running", { exact: false }).first()).toBeVisible();
+  await clickThrough(page);
+  expect(errors).toEqual([]);
+  // The screens asked the made-up engine, and only it.
+  expect(asked).toContain("/api/ps4/status");
+  expect(asked).toContain("/api/transfers");
+});
+
+test("adding a PS4 on Connection", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await mockEngine(page);
+  await openScreen(page, "/connection", "Connection");
+
+  // A typo is caught before anything is saved.
+  await page.getByLabel("PS4 IP address").fill("192.0.2");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.locator("#add-console-error")).toHaveText(
+    "That doesn't look like an IP address. It looks like 192.168.1.50.",
+  );
+
+  await page.getByLabel("PS4 IP address").fill(TEST_PS4.addr);
+  await page.getByLabel("Name (optional)").fill(TEST_PS4.name);
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByText(TEST_PS4.name).first()).toBeVisible();
+  await expect(page.getByText("Helper running", { exact: false }).first()).toBeVisible();
+
+  // It is kept for the next start.
+  const saved = await page.evaluate(() => window.localStorage.getItem("ps4upload.consoles.v1"));
+  expect(JSON.parse(saved ?? "{}")).toMatchObject({ consoles: [{ addr: TEST_PS4.addr }], selected: TEST_PS4.addr });
+  expect(errors).toEqual([]);
+});
+
+test("a failure is shown in plain words, with its code on a details line", async ({ page }) => {
+  const { errors, allow } = watchErrors(page);
+  // The browser logs the made-up 502 as a failed resource: that is the point of this test.
+  allow(/Failed to load resource: the server responded with a status of 502/);
+  await seedConsole(page);
+  await mockEngine(page, (path) =>
+    path === "/api/ps4/games"
+      ? {
+          status: 502,
+          body: {
+            error: "The PS4Upload helper is not running on this PS4 (nothing answers on port 9130).",
+            reason: "helper_not_running",
+          },
+        }
+      : undefined,
+  );
+  await openScreen(page, "/games", "Games");
+  const alert = page.getByRole("alert").filter({ hasText: "The helper isn't running" });
+  await expect(alert).toContainText("The helper isn't running on this PS4. Send it from the Connection screen.");
+  await expect(alert).toContainText("Details: helper_not_running");
+  // The sentence and the details are two lines.
+  const text = await alert.innerText();
+  expect(text.split("\n").length).toBeGreaterThanOrEqual(2);
+  // What to do next is one click away.
+  await page.getByRole("link", { name: "Open Connection" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Connection", exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});

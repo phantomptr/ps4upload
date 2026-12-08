@@ -16,6 +16,10 @@ make payload          # the helper builds (needs the PS4 Payload SDK: make insta
 - **Engine** (`engine/`): `cargo test --workspace`. Tests that need a helper use a fake one in
   the test itself; none needs a PS4.
 - **Client** (`client/`): `npm test` (Vitest), `npm run typecheck`, `npm run lint`.
+- **Browser smoke test** (`client/e2e/`, Playwright): `npm run build:vite && npm run test:e2e`
+  serves the built web UI with a made-up engine (every `/api/` call is answered in the browser;
+  no engine, no PS4) and opens every screen. CI installs the browser; locally it needs
+  `npx playwright install chromium` once. Leave it to CI unless you changed it.
 - **Strings:** `node scripts/i18n-coverage.mjs`. en.ts is the source; every locale must have every
   key, translated, with the same `{placeholders}`. A string that is right as it is in a language
   (German "Name (optional)") goes in `scripts/i18n-same-as-english.json`.
@@ -39,6 +43,7 @@ were skipped on purpose. A new job must be added to the gate's `needs` and to `J
 | payload | `payload/` | builds the helper with the PS4 Payload SDK; version baked in; preflight; host tests |
 | engine | `engine/` | `cargo fmt --check`, clippy with `-D warnings`, `cargo test` |
 | client | `client/` | typecheck, lint, tests, web build |
+| client-e2e | `client/` | the browser smoke test (`client/e2e/`) against the built web UI |
 | desktop | `client/` | the Tauri npm/crate versions match; `cargo check` of the Tauri app on Linux |
 | docs | `CHANGELOG.md` alone | the test that reads it, and the web build that bundles it |
 | i18n | every change | `scripts/i18n-coverage.mjs` |
