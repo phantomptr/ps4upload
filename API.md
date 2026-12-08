@@ -68,7 +68,16 @@ An older helper answers these with 501 `unsupported`.
 | `POST /api/ps4/install` `{"addr","path":"/data/pkg/x.pkg"}` | `{"ok":true,"task":n,"content_id","title_id","type":"PS4GD"\|"PS4AC"\|"PS4AL"\|"PS4DP","size","patch"}`; the PS4 says no: 409 `refused`, `x-ps4-code` (0x80990088: already installed) |
 | `GET /api/ps4/install/status?addr=&task=` | `{"ok":true,"task","transferred","length","error":"0x00000000","rest_sec","preparing","local_copy"}`: done when `transferred` = `length` |
 
-The package must already be on the PS4 (upload it first). The PS4's own installer copies and
+| `POST /api/ps4/install/stream` `{"addr","src":"<.pkg on this computer>"}` | **Stream & install**: `{"ok":true,"task","content_id","title_id","type","size","patch","url"}`; follow it with `install/status` |
+| `POST /api/ps4/uninstall` `{"addr","title_id","what"?: "game"\|"patch"}` | `{"ok":true,"title_id"}`; not installed: 404 `not_found` |
+
+Stream & install: the engine reads the package's header on the computer and serves the file on
+the network from a second listener (port **19124**, started on the first stream install; the API
+itself stays on loopback). It answers only `/pkg-host/<random token>/<name>.pkg` for files
+registered this way, with Range; the PS4's installer downloads from it. Checked on a PS4 Pro
+(9.00): a 4.97 GB game from a network share installed in 81 s.
+
+`POST /api/ps4/install` takes a package already on the PS4 (upload it first). The PS4's own installer copies and
 installs it; the helper only starts the task and reads its progress. Checked on a PS4 Pro (9.00):
 a 5 GB game installed in about 40 s; an installed package answers 0x80990088.
 

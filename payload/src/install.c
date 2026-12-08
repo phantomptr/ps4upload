@@ -4,6 +4,8 @@
  *   {"op":"probe"}                    -> {ok, available, why}
  *   {"op":"start","path":"/data/x.pkg"} -> {ok:true, task, content_id, title_id, type, size, patch}
  *                                       | {ok:false, err:"refused", code, already_installed}
+ *   {"op":"start_url","url","content_id","type","size","patch"} -> the same as start (Stream & install)
+ *   {"op":"uninstall","title_id","what":"game"|"patch"} -> {ok:true, title_id} | {ok:false, err}
  *   {"op":"status","task":n}          -> {ok:true, task, transferred, length, error, rest_sec, preparing}
  *
  * libSceBgft is not linked: it is loaded at run time (/system/common/lib, else /system/priv/lib)
