@@ -407,7 +407,7 @@ int np_restore_json(const np_env_t *env, const char *body, size_t len, char *out
     unsigned slot = 0, row_slot = 0;
     uint32_t uid = 0, file_uid = 0;
     int written = 0, failed = 0, skipped = 0, header = 0, seen = 0, r;
-    char path[200], done[208];
+    char path[200], done[216]; /* path + ".restored" */
     char *line;
     uint8_t *bin;
     FILE *f;

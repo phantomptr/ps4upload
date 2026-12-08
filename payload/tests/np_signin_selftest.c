@@ -144,7 +144,7 @@ static void pretend_signin(uint32_t uid) {
 }
 
 int main(void) {
-    char p[400], buf[256];
+    char p[400], buf[416]; /* p + ".restored" fits */
     const uint32_t uid2 = 0x10000002u;
     snprintf(root, sizeof root, "/tmp/ps4upload-np-selftest-%d", (int)getpid());
     snprintf(sys_home, sizeof sys_home, "%s/sys", root);
