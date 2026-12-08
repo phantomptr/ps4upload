@@ -1,0 +1,22 @@
+[package]
+name = "ps4upload-fpkg"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+# PS4 fake packages: read, merge, write. Vendored from PS5Upload's ps5upload-fpkg (see
+# src/lib.rs), with its dependencies at its versions, less what only the PS5 parts used.
+# Pure Rust: nothing here builds C.
+[dependencies]
+# Thread priority for "use less of this computer" (workshop.rs): system calls, no C to build.
+libc = "0.2"
+aes = "0.9"
+# zlib: a PFSC container's blocks.
+flate2 = "1"
+hmac = "0.13"
+sha2 = "0.11"
+sha3 = "0.12"
+# Big-integer modular exponentiation for the package and licence signatures (pure Rust).
+num-bigint = "0.5"
+serde.workspace = true
+thiserror.workspace = true

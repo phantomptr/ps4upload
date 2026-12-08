@@ -1,0 +1,296 @@
+//! Making PS4 packages: small made-up game and update folders, built in the test; no game's data.
+
+use ps4upload_fpkg::ps4_pkg_write::{param_sfo, SfoField};
+
+use super::*;
+
+const CONTENT_ID: &str = "UP9999-TEST00042_00-PS4UPLOADTESTGAM";
+
+/// A game (`gd`) or update (`gp`) folder: param.sfo, an icon and a few files.
+fn game_folder(dir: &std::path::Path, category: &str, app_ver: &str, files: &[(&str, Vec<u8>)]) {
+    let sfo = param_sfo(&[
+        ("APP_TYPE", SfoField::Number(1)),
+        ("APP_VER", SfoField::Text(app_ver, 8)),
+        ("ATTRIBUTE", SfoField::Number(0)),
+        ("CATEGORY", SfoField::Text(category, 4)),
+        ("CONTENT_ID", SfoField::Text(CONTENT_ID, 48)),
+        ("DOWNLOAD_DATA_SIZE", SfoField::Number(0)),
+        ("SYSTEM_VER", SfoField::Number(0x0505_0000)),
+        ("TITLE", SfoField::Text("Package Test", 128)),
+        ("TITLE_ID", SfoField::Text("TEST00042", 12)),
+        ("VERSION", SfoField::Text("01.00", 8)),
+    ])
+    .unwrap();
+    std::fs::create_dir_all(dir.join("sce_sys")).unwrap();
+    std::fs::write(dir.join("sce_sys/param.sfo"), sfo).unwrap();
+    std::fs::write(dir.join("sce_sys/icon0.png"), b"\x89PNG\r\n\x1a\nicon").unwrap();
+    for (name, bytes) in files {
+        let p = dir.join(name);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, bytes).unwrap();
+    }
+}
+
+async fn wait_build(a: SocketAddr, id: &str) -> serde_json::Value {
+    for _ in 0..1200 {
+        let (code, v) = req(a, "GET", &format!("/api/fpkg/builds/{id}"), b"").await;
+        assert_eq!(code, 200, "{v}");
+        if v["state"] != "running" {
+            return v;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    panic!("build {id} never ended");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_game_and_its_update_become_one_package() {
+    let dir = TempDir::new("fpkg");
+    let (game, update, out) = (dir.0.join("game"), dir.0.join("update"), dir.0.join("out"));
+    game_folder(
+        &game,
+        "gd",
+        "01.00",
+        &[
+            ("eboot.bin", data(200_000)),
+            ("data/level1.bin", data(70_000)),
+            ("data/level2.bin", b"old level 2".to_vec()),
+        ],
+    );
+    game_folder(
+        &update,
+        "gp",
+        "01.05",
+        &[
+            ("data/level2.bin", b"new level 2".to_vec()),
+            ("data/level3.bin", b"added by the update".to_vec()),
+        ],
+    );
+    let a = start(state(None)).await;
+    let src = |p: &std::path::Path| p.to_string_lossy().into_owned();
+
+    // The game alone: it can be made into a package, next to itself by default.
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/fpkg/inspect",
+        &body(json!({ "source": src(&game) })),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(
+        (v["kind"].as_str(), v["can_build"].as_bool()),
+        (Some("game"), Some(true)),
+        "{v}"
+    );
+    assert_eq!(v["title_id"], "TEST00042");
+    assert_eq!(v["files"], 5);
+    assert_eq!(v["output_dir"], src(&dir.0));
+    assert_eq!(v["name"], format!("{CONTENT_ID}-A0100-V0100"));
+    assert!(
+        v["estimate"].as_u64().unwrap() > v["bytes"].as_u64().unwrap(),
+        "{v}"
+    );
+
+    // The update alone is no game: it says to choose its game.
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/fpkg/inspect",
+        &body(json!({ "source": src(&update) })),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(
+        (v["kind"].as_str(), v["can_build"].as_bool()),
+        (Some("patch"), Some(false)),
+        "{v}"
+    );
+    assert_eq!(v["why_code"], "needs_game");
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/fpkg/build",
+        &body(json!({ "source": src(&update), "output_dir": src(&out) })),
+    )
+    .await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (400, Some("needs_game")),
+        "{v}"
+    );
+    assert!(!out.exists(), "a refused build wrote nothing");
+
+    // Together: the game at the update's version.
+    let pair = json!({ "source": src(&game), "update": src(&update), "output_dir": src(&out) });
+    let (code, v) = req(a, "POST", "/api/fpkg/inspect", &body(pair.clone())).await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["merge"]["update_version"], "01.05", "{v}");
+    assert_eq!(
+        (
+            v["merge"]["replaced"].as_u64(),
+            v["merge"]["added"].as_u64()
+        ),
+        (Some(3), Some(1)),
+        "{v}"
+    );
+    assert_eq!(v["version"], "01.05");
+    assert_eq!(v["room"], true);
+    let (code, v) = req(a, "POST", "/api/fpkg/build", &body(pair.clone())).await;
+    assert_eq!(code, 202, "{v}");
+    let id = v["id"].as_str().unwrap().to_string();
+    let done = wait_build(a, &id).await;
+    assert_eq!(done["state"], "done", "{done}");
+    assert_eq!(done["progress"], 1.0);
+    let output = std::path::PathBuf::from(done["output"].as_str().unwrap());
+    assert_eq!(output, out.join(format!("{CONTENT_ID}-A0105-V0100.pkg")));
+    assert_eq!(
+        std::fs::metadata(&output).unwrap().len(),
+        done["size"].as_u64().unwrap()
+    );
+    assert!(!out
+        .join(format!("{CONTENT_ID}-A0105-V0100.pkg.partial"))
+        .exists());
+
+    // The library reads it as a game at 01.05, and the package's files are the merged ones.
+    let p = library::read_package(&output).unwrap();
+    assert_eq!(
+        (p.kind.as_str(), p.version.as_str(), p.title_id.as_str()),
+        ("game", "01.05", "TEST00042")
+    );
+    let mut tree = ps4upload_fpkg::source::open(&output).unwrap();
+    assert_eq!(tree.read("data/level2.bin").unwrap(), b"new level 2");
+    assert_eq!(
+        tree.read("data/level3.bin").unwrap(),
+        b"added by the update"
+    );
+    assert_eq!(tree.read("data/level1.bin").unwrap(), data(70_000));
+
+    // Made again: the package there is never replaced, unless a second name is asked for.
+    let (code, v) = req(a, "POST", "/api/fpkg/build", &body(pair.clone())).await;
+    assert_eq!((code, v["reason"].as_str()), (409, Some("exists")), "{v}");
+    let mut both = pair.clone();
+    both["keep_both"] = true.into();
+    both["gentle"] = true.into();
+    let (code, v) = req(a, "POST", "/api/fpkg/build", &body(both)).await;
+    assert_eq!(code, 202, "{v}");
+    let again = wait_build(a, v["id"].as_str().unwrap()).await;
+    assert_eq!(again["state"], "done", "{again}");
+    assert!(
+        again["output"]
+            .as_str()
+            .unwrap()
+            .ends_with("-V0100 (2).pkg"),
+        "{again}"
+    );
+
+    let (code, v) = req(a, "GET", "/api/fpkg/builds", b"").await;
+    assert_eq!(code, 200);
+    assert_eq!(v["builds"].as_array().unwrap().len(), 2, "{v}");
+    let (code, v) = req(a, "GET", "/api/fpkg/builds/nope", b"").await;
+    assert_eq!((code, v["reason"].as_str()), (404, Some("not_found")));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn sources_that_are_not_games_are_refused_in_words() {
+    let dir = TempDir::new("fpkg-bad");
+    let a = start(state(None)).await;
+    let path = |p: &std::path::Path| p.to_string_lossy().into_owned();
+    for (source, code, reason) in [
+        (String::new(), 400, "bad_request"),
+        ("relative/game".to_string(), 400, "bad_request"),
+        (path(&dir.0.join("missing")), 404, "not_found"),
+        (path(&dir.0), 400, "not_a_game"),
+        (
+            dir.file("x.pkg", b"not a package at all"),
+            400,
+            "not_a_package",
+        ),
+        (dir.file("x.txt", b"text"), 400, "bad_request"),
+    ] {
+        let (c, v) = req(
+            a,
+            "POST",
+            "/api/fpkg/inspect",
+            &body(json!({ "source": source })),
+        )
+        .await;
+        assert_eq!(
+            (c, v["reason"].as_str()),
+            (code, Some(reason)),
+            "{source}: {v}"
+        );
+    }
+    // An update to merge that is a game is not an update.
+    let (game, other) = (dir.0.join("g"), dir.0.join("h"));
+    game_folder(&game, "gd", "01.00", &[("eboot.bin", data(10))]);
+    game_folder(&other, "gd", "01.00", &[("eboot.bin", data(10))]);
+    let (c, v) = req(
+        a,
+        "POST",
+        "/api/fpkg/inspect",
+        &body(json!({ "source": path(&game), "update": path(&other) })),
+    )
+    .await;
+    assert_eq!(
+        (c, v["reason"].as_str()),
+        (400, Some("not_an_update")),
+        "{v}"
+    );
+    // A name that is a path.
+    let (c, v) = req(
+        a,
+        "POST",
+        "/api/fpkg/build",
+        &body(json!({ "source": path(&game), "name": "../escape" })),
+    )
+    .await;
+    assert_eq!((c, v["reason"].as_str()), (400, Some("bad_request")), "{v}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_stopped_build_leaves_nothing_behind() {
+    let dir = TempDir::new("fpkg-stop");
+    let game = dir.0.join("game");
+    // Big enough that the build is still writing when it is stopped.
+    game_folder(&game, "gd", "01.00", &[("eboot.bin", data(64 << 20))]);
+    let a = start(state(None)).await;
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/fpkg/build",
+        &body(json!({ "source": game.to_string_lossy(), "gentle": true })),
+    )
+    .await;
+    assert_eq!(code, 202, "{v}");
+    let id = v["id"].as_str().unwrap().to_string();
+    // One build at a time.
+    let (code, busy) = req(
+        a,
+        "POST",
+        "/api/fpkg/build",
+        &body(json!({ "source": game.to_string_lossy(), "keep_both": true })),
+    )
+    .await;
+    if code == 409 {
+        assert_eq!(
+            (busy["reason"].as_str(), busy["id"].as_str()),
+            (Some("busy"), Some(id.as_str()))
+        );
+    }
+    let (code, _) = req(a, "POST", &format!("/api/fpkg/builds/{id}/cancel"), b"").await;
+    assert_eq!(code, 200);
+    let end = wait_build(a, &id).await;
+    // A fast machine may have finished first; otherwise it stopped and cleaned up.
+    if end["state"] == "cancelled" {
+        let left: Vec<_> = std::fs::read_dir(&dir.0)
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|n| n.ends_with(".pkg") || n.ends_with(".partial"))
+            .collect();
+        assert!(left.is_empty(), "{left:?}");
+    } else {
+        assert_eq!(end["state"], "done", "{end}");
+    }
+}

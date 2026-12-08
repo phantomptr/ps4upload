@@ -14,6 +14,7 @@ mod files;
 mod games;
 mod install;
 mod jobs;
+mod packages;
 mod payloads;
 mod power;
 pub(crate) mod route;
@@ -84,6 +85,7 @@ fn all() -> &'static [ToolDef] {
             transfers::tools(),
             jobs::tools(),
             install::tools(),
+            packages::tools(),
             games::tools(),
             saves::tools(),
             storage::tools(),
@@ -648,6 +650,11 @@ mod tests {
             "library_scan",
             "library_package",
             "library_rename",
+            "pkg_inspect",
+            "pkg_build",
+            "pkg_build_status",
+            "pkg_builds_list",
+            "pkg_build_cancel",
             "saves_list",
             "saves_backup",
             "saves_restore",
@@ -698,6 +705,8 @@ mod tests {
             "cleanup_scan",
             "cleanup_scan_status",
             "upload_archive_check",
+            "pkg_inspect",
+            "pkg_build_status",
         ] {
             assert_eq!(hints(read), (true, false), "{read}");
         }
@@ -726,6 +735,8 @@ mod tests {
             "cheats_add",
             "disk_usage_cancel",
             "cleanup_cancel",
+            "pkg_build",
+            "pkg_build_cancel",
         ] {
             assert_eq!(hints(write), (false, false), "{write}");
         }

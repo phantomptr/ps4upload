@@ -180,6 +180,26 @@
         },
         "type": "object"
       },
+      "BuildBody": {
+        "allOf": [
+          {
+            "properties": {
+              "gentle": {
+                "description": "Use less of this computer: about half the cores, at low priority.",
+                "type": "boolean"
+              },
+              "keep_both": {
+                "description": "When a file of the package's name is in the output folder, name it ` (2)` (and so on)\ninstead of refusing with 409 `exists`.",
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          {
+            "$ref": "#/components/schemas/InspectBody"
+          }
+        ]
+      },
       "Check": {
         "allOf": [
           {
@@ -338,6 +358,44 @@
           "location",
           "add_ons"
         ],
+        "type": "object"
+      },
+      "InspectBody": {
+        "description": "What a request asks to make: the source, the update to merge in, the output.",
+        "properties": {
+          "name": {
+            "description": "The package's file name without `.pkg`; `<CONTENT_ID>-A<APP_VER>-V<VERSION>` by default.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "output_dir": {
+            "description": "Where the package goes; the source's own folder by default.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "description": "The game: a folder (with sce_sys/param.sfo) or a PS4 fake package, on this computer.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "update": {
+            "description": "A PS4 update (a package or folder) to merge into the game: the package is the game at\nthe update's version.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "whole_game": {
+            "description": "The source is a whole game whose param.sfo says update (dumped with its update\ninstalled): it becomes a package of the game at that version.",
+            "type": "boolean"
+          }
+        },
         "type": "object"
       },
       "InstallBody": {
@@ -1187,6 +1245,270 @@
         "x-ps4upload": {
           "access": "loopback",
           "response_schema": "literal"
+        }
+      }
+    },
+    "/api/fpkg/build": {
+      "post": {
+        "description": "`POST /api/fpkg/build`: checks the request as `inspect` does, then makes the package in the\nbackground: 202 with the build's status. Refused before anything is written: what `inspect`\nrefuses (400), a package that can't be made of the source (400 with its `why_code` as the\nreason), too little room where it goes (507 `no_space`), a file of its name already there\n(409 `exists`, unless `keep_both`) and another build running (409 `busy`, with its `id`).",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuildBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The handler builds this answer in a way the generator cannot read."
+          },
+          "202": {
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "507": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not enough space"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Make a PS4 package of a game folder or package, optionally with its update merged in (a background build)",
+        "tags": [
+          "packages"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "none"
+        }
+      }
+    },
+    "/api/fpkg/builds": {
+      "get": {
+        "description": "`GET /api/fpkg/builds`: every build this engine knows of, newest first.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "builds": {
+                      "items": {
+                        "x-rust-type": "_"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The package builds this engine knows of, newest first",
+        "tags": [
+          "packages"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/fpkg/builds/{id}": {
+      "get": {
+        "description": "`GET /api/fpkg/builds/{id}`",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "How a package build stands",
+        "tags": [
+          "packages"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/fpkg/builds/{id}/cancel": {
+      "post": {
+        "description": "`POST /api/fpkg/builds/{id}/cancel`: the build stops at its next block and removes its\npartial file; a finished build is left as it is.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Stop a package build; its unfinished file is removed",
+        "tags": [
+          "packages"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/fpkg/inspect": {
+      "post": {
+        "description": "`POST /api/fpkg/inspect`: what the source is and what a build would make of it; nothing is\nwritten. Not a PS4 game or package: 400 with a reason (`not_a_game`, `not_a_package`,\n`licence`, `not_an_update`, `delta_update`, `not_a_pair`, `unreadable`).",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InspectBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "What a game folder or package is, and whether a PS4 package can be made of it",
+        "tags": [
+          "packages"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
         }
       }
     },
@@ -6674,6 +6996,10 @@
     {
       "description": "The MCP endpoint, and whether agents can change things.",
       "name": "mcp"
+    },
+    {
+      "description": "Making PS4 packages on this computer: a game, or a game with its update merged in.",
+      "name": "packages"
     },
     {
       "description": "The helper and other payloads, sent to the PS4's loader.",

@@ -39,10 +39,13 @@ describe("loadEntries", () => {
     const raw = JSON.stringify([
       entry("1", { outcome: "running", endedAt: null }),
       entry("2", { outcome: "running", endedAt: null, transfers: ["t1"] }),
+      entry("3", { kind: "make_package", outcome: "running", endedAt: null, build: "pkg-1" }),
     ]);
-    const [a, b] = loadEntries(raw, 99);
+    const [a, b, c] = loadEntries(raw, 99);
     expect(a).toMatchObject({ outcome: "stopped", endedAt: 99, errorKey: "activity_ended_app_closed" });
     expect(b).toMatchObject({ outcome: "running", endedAt: null });
+    // A package build goes on in the engine: it is followed again.
+    expect(c).toMatchObject({ outcome: "running", build: "pkg-1" });
   });
 
   it("keeps at most MAX_ENTRIES", () => {
@@ -66,6 +69,7 @@ describe("matches", () => {
   it("groups kinds and filters by result", () => {
     expect(matches(entry("1", { kind: "install_file" }), "install", "all")).toBe(true);
     expect(matches(entry("1", { kind: "payload" }), "send", "all")).toBe(true);
+    expect(matches(entry("1", { kind: "make_package" }), "packages", "all")).toBe(true);
     expect(matches(entry("1", { kind: "helper" }), "upload", "all")).toBe(false);
     // An archive extracted on the way is an upload.
     expect(matches(entry("1", { kind: "extract" }), "upload", "all")).toBe(true);

@@ -220,6 +220,10 @@ PS4Upload builds on these open-source projects (their licence texts are in [LICE
   archives
 * The [PS4 Payload SDK](https://github.com/ps4-payload-dev/sdk) — the toolchain the PS4 helper is
   built with
+* [Alembic](https://github.com/fthdgn-gh/Alembic) (fthdgn-gh, GPL-3.0-or-later) and
+  [LibOrbisPkg](https://github.com/maxton/LibOrbisPkg) (maxton, LGPL-3.0) — how a PS4 fake package
+  is read and written, which `engine/crates/ps4upload-fpkg` follows (by way of PS5Upload's package
+  code, the same author's)
 
 ## Thanks
 

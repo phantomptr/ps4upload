@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Activity, ArrowUpDown, BrushCleaning, Bug, Cable, ChartPie, CircleHelp, Cpu, FolderTree, Gamepad2, HardDriveDownload, House, Images, Library, MonitorPlay, PackagePlus, Plug, ScrollText, Search, Settings, Sparkles, Thermometer, Wand2 } from "lucide-react";
+import { Activity, ArrowUpDown, BrushCleaning, Bug, Cable, ChartPie, CircleHelp, Cpu, FolderTree, Gamepad2, HardDriveDownload, House, Images, Library, MonitorPlay, PackageCheck, PackagePlus, Plug, ScrollText, Search, Settings, Sparkles, Thermometer, Wand2 } from "lucide-react";
 
 export interface NavItem {
   to: string;
@@ -22,6 +22,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: "/transfers", key: "nav_transfers", icon: ArrowUpDown },
   { to: "/activity", key: "nav_activity", icon: Activity, desktopOnly: true },
   { to: "/library", key: "nav_library", icon: Library, desktopOnly: true },
+  { to: "/make-package", key: "nav_make_package", icon: PackageCheck, desktopOnly: true },
   { to: "/install", key: "nav_install", icon: PackagePlus },
   { to: "/games", key: "nav_games", icon: Gamepad2 },
   { to: "/play", key: "nav_remote_play", icon: MonitorPlay, desktopOnly: true },

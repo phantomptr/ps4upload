@@ -2072,3 +2072,195 @@ export async function renamePackages(
 export function packageIconUrl(path: string, baseUrl = ENGINE_URL): string {
   return `${baseUrl}/api/library/package/icon?path=${q(path)}`;
 }
+
+// ---------------------------------------------------------------- Making PS4 packages
+
+/** What a package build is asked to make. */
+export interface PackageRequest {
+  /** The game: a folder with sce_sys/param.sfo, or a PS4 package, on the engine's computer. */
+  source: string;
+  /** A PS4 update to merge into the game. */
+  update?: string;
+  /** The source is a whole game whose param.sfo says update (dumped with its update installed). */
+  wholeGame?: boolean;
+  /** Where the package goes (the source's folder when left out). */
+  outputDir?: string;
+  /** The file name without .pkg (the engine's default when left out). */
+  name?: string;
+}
+
+export type PackageKind = "game" | "patch" | "addon" | "other";
+
+/** What the update does to the game. */
+export interface PackageMerge {
+  titleId: string;
+  title?: string;
+  gameVersion: string;
+  updateVersion: string;
+  replaced: number;
+  added: number;
+}
+
+/** What a source is, and what a build would make of it. */
+export interface PackageInspection {
+  source: string;
+  update?: string;
+  wholeGame: boolean;
+  kind: PackageKind;
+  title?: string;
+  titleId?: string;
+  contentId?: string;
+  version?: string;
+  /** The source is a package (not a folder). */
+  package: boolean;
+  merge?: PackageMerge;
+  files: number;
+  bytes: number;
+  estimate: number;
+  canBuild: boolean;
+  why?: string;
+  whyCode?: string;
+  outputDir: string;
+  name: string;
+  output: string;
+  outputExists: boolean;
+  /** Free bytes where it goes (undefined when the system doesn't say). */
+  free?: number;
+  needed: number;
+  room: boolean;
+}
+
+function packageBody(r: PackageRequest): Record<string, unknown> {
+  return {
+    source: r.source,
+    ...(r.update ? { update: r.update } : {}),
+    ...(r.wholeGame ? { whole_game: true } : {}),
+    ...(r.outputDir ? { output_dir: r.outputDir } : {}),
+    ...(r.name ? { name: r.name } : {}),
+  };
+}
+
+const PACKAGE_KINDS: readonly PackageKind[] = ["game", "patch", "addon", "other"];
+
+export function parseInspection(v: unknown): PackageInspection {
+  const o = obj(v);
+  const m = o.merge && typeof o.merge === "object" ? obj(o.merge) : null;
+  return {
+    source: str(o, "source") ?? "",
+    update: str(o, "update"),
+    wholeGame: o.whole_game === true,
+    kind: PACKAGE_KINDS.find((k) => k === o.kind) ?? "other",
+    title: str(o, "title"),
+    titleId: str(o, "title_id"),
+    contentId: str(o, "content_id"),
+    version: str(o, "version"),
+    package: o.package === true,
+    merge: m
+      ? {
+          titleId: str(m, "title_id") ?? "",
+          title: str(m, "title"),
+          gameVersion: str(m, "game_version") ?? "",
+          updateVersion: str(m, "update_version") ?? "",
+          replaced: num(m.replaced),
+          added: num(m.added),
+        }
+      : undefined,
+    files: num(o.files),
+    bytes: num(o.bytes),
+    estimate: num(o.estimate),
+    canBuild: o.can_build === true,
+    why: str(o, "why"),
+    whyCode: str(o, "why_code"),
+    outputDir: str(o, "output_dir") ?? "",
+    name: str(o, "name") ?? "",
+    output: str(o, "output") ?? "",
+    outputExists: o.output_exists === true,
+    free: typeof o.free === "number" ? o.free : undefined,
+    needed: num(o.needed),
+    room: o.room !== false,
+  };
+}
+
+/** What `r` would make; nothing is written. A source that isn't a PS4 game or package: an
+ *  EngineError with its reason (not_a_game, not_a_package, not_an_update, ...). */
+export async function inspectPackage(r: PackageRequest, opts?: RequestOptions): Promise<PackageInspection> {
+  return parseInspection(
+    await request("/api/fpkg/inspect", { method: "POST", json: packageBody(r), timeoutMs: 120000, ...opts }),
+  );
+}
+
+export type BuildState = "running" | "done" | "failed" | "cancelled";
+export type BuildStage = "write" | "hash" | "verify";
+
+/** A package build as the engine reports it. */
+export interface PackageBuild {
+  id: string;
+  state: BuildState;
+  stage: BuildStage;
+  /** 0 to 1 over writing, hashing and reading back. */
+  progress: number;
+  /** The game's files' bytes. */
+  bytes: number;
+  source: string;
+  update?: string;
+  output: string;
+  title?: string;
+  contentId?: string;
+  version?: string;
+  startedMs: number;
+  elapsedMs: number;
+  /** The finished package's size. */
+  size?: number;
+  error?: string;
+}
+
+export function parseBuild(v: unknown): PackageBuild {
+  const o = obj(v);
+  const s = o.state;
+  const st = o.stage;
+  return {
+    id: str(o, "id") ?? "",
+    state: s === "done" || s === "failed" || s === "cancelled" ? s : "running",
+    stage: st === "hash" || st === "verify" ? st : "write",
+    progress: Math.min(1, Math.max(0, num(o.progress))),
+    bytes: num(o.bytes),
+    source: str(o, "source") ?? "",
+    update: str(o, "update"),
+    output: str(o, "output") ?? "",
+    title: str(o, "title"),
+    contentId: str(o, "content_id"),
+    version: str(o, "version"),
+    startedMs: num(o.started_ms),
+    elapsedMs: num(o.elapsed_ms),
+    size: typeof o.size === "number" ? o.size : undefined,
+    error: str(o, "error"),
+  };
+}
+
+/** Starts making the package in the background. Refused before anything is written: too little
+ *  room (reason no_space), a file of that name (exists), another build (busy), or a source no
+ *  package can be made of (its why_code). */
+export async function startPackageBuild(
+  r: PackageRequest & { keepBoth?: boolean; gentle?: boolean },
+  opts?: RequestOptions,
+): Promise<PackageBuild> {
+  const json = {
+    ...packageBody(r),
+    ...(r.keepBoth ? { keep_both: true } : {}),
+    ...(r.gentle ? { gentle: true } : {}),
+  };
+  return parseBuild(await request("/api/fpkg/build", { method: "POST", json, timeoutMs: 120000, ...opts }));
+}
+
+export async function packageBuildStatus(id: string, opts?: RequestOptions): Promise<PackageBuild> {
+  return parseBuild(await request(`/api/fpkg/builds/${q(id)}`, opts));
+}
+
+export async function listPackageBuilds(opts?: RequestOptions): Promise<PackageBuild[]> {
+  const o = obj(await request("/api/fpkg/builds", opts));
+  return (Array.isArray(o.builds) ? o.builds : []).map(parseBuild).filter((b) => b.id);
+}
+
+export async function cancelPackageBuild(id: string, opts?: RequestOptions): Promise<PackageBuild> {
+  return parseBuild(await request(`/api/fpkg/builds/${q(id)}/cancel`, { method: "POST", ...opts }));
+}
