@@ -24,6 +24,7 @@
 #include "elevate.h"
 #include "life_port.h"
 #include "notify.h"
+#include "proc_self.h"
 #include "start_trace.h"
 #include "takeover.h"
 
@@ -71,6 +72,11 @@ int main(void) {
 
     (void)mkdir(PS4UPLOAD_ROOT, 0777);
     start_trace("START " PS4UPLOAD_HELPER_VERSION);
+    {
+        char name[32];
+        proc_self_name(name, sizeof name);
+        start_tracef("PROC name=%s ppid=%d uid=%d", name, (int)getppid(), (int)getuid());
+    }
 
     bad = elevate_self();
     /* /data may only be writable after elevation: try again, and log where it lands now. */

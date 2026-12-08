@@ -4,7 +4,7 @@
 
 #include <stddef.h>
 
-/* Root ids, every Sce capability, out of the jail (prison0, the real root folder). 0 when every
+/* Root ids, out of the jail (prison0, the real root folder). 0 when every
  * step took, else a bitmask of the steps that failed (each is also in the startup log). The authid
  * is left as the loader gave it (see elevate.c). */
 int elevate_self(void);

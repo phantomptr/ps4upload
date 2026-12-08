@@ -34,7 +34,7 @@ BLAKE3_S := blake3_sse2_x86-64_unix.S blake3_sse41_x86-64_unix.S \
             blake3_avx2_x86-64_unix.S blake3_avx512_x86-64_unix.S
 
 SRCS := src/main.c src/start_trace.c src/notify.c src/life_port.c src/takeover.c \
-        src/elevate.c src/path_policy.c src/mgmt_fs.c src/fs_delete.c src/ava1_glue.c
+        src/elevate.c src/proc_self.c src/path_policy.c src/mgmt_fs.c src/fs_delete.c src/ava1_glue.c
 
 INCLUDES := -Isrc -Igen -I$(AVA1) -I$(AVA1)/gen -I$(BLAKE3_DIR) -I$(MONO_DIR)
 CFLAGS := -Wall -Wextra -Werror -g $(INCLUDES) -DPS4UPLOAD_VERSION='"$(VERSION)"'
