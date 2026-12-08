@@ -47,6 +47,8 @@ export function defaultAnswer(path: string): Answer {
       return { body: { openapi: "3.1.0", paths: { "/api/version": { get: { summary: "Engine version" } } } } };
     case "/mcp":
       return { body: { jsonrpc: "2.0", id: 1, result: { tools: [] } } };
+    case "/api/ps4/fs/stat":
+      return { body: { name: "GoldHEN", kind: "dir", size: 0, mtime: 0 } };
     case "/api/ps4/search":
       return { body: { id: "s1" } };
     case "/api/ps4/search/s1":

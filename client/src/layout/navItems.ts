@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Activity, ArrowUpDown, Bug, Cable, CircleHelp, Cpu, FolderTree, Gamepad2, HardDriveDownload, House, Library, Search, PackagePlus, Plug, ScrollText, Settings, Sparkles, Wand2 } from "lucide-react";
+import { Activity, ArrowUpDown, Bug, Cable, CircleHelp, Cpu, FolderTree, Gamepad2, HardDriveDownload, House, Library, Search, Thermometer, PackagePlus, Plug, ScrollText, Settings, Sparkles, Wand2 } from "lucide-react";
 
 export interface NavItem {
   to: string;
@@ -25,6 +25,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: "/saves", key: "nav_saves", icon: HardDriveDownload, desktopOnly: true },
   { to: "/cheats", key: "nav_cheats", icon: Wand2, desktopOnly: true },
   { to: "/payloads", key: "nav_payloads", icon: Cpu, desktopOnly: true },
+  { to: "/hardware", key: "nav_hardware", icon: Thermometer, desktopOnly: true },
   { to: "/logs", key: "nav_logs", icon: ScrollText, desktopOnly: true },
   { to: "/bug-report", key: "nav_bug_report", icon: Bug, desktopOnly: true },
   { to: "/settings", key: "nav_settings", icon: Settings },

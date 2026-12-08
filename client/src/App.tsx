@@ -7,6 +7,7 @@ import BugReport from "./screens/BugReport";
 import Changelog from "./screens/Changelog";
 import Games from "./screens/Games";
 import Home from "./screens/Home";
+import Hardware from "./screens/Hardware";
 import Install from "./screens/Install";
 import Library from "./screens/Library";
 import Saves from "./screens/Saves";
@@ -39,6 +40,7 @@ export default function App() {
         <Route path="/saves" element={<Saves />} />
         <Route path="/cheats" element={<Cheats />} />
         <Route path="/payloads" element={<Payloads />} />
+        <Route path="/hardware" element={<Hardware />} />
         <Route path="/logs" element={<Logs />} />
         <Route path="/bug-report" element={<BugReport />} />
         <Route path="/settings" element={<Settings />} />

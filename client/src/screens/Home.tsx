@@ -12,6 +12,7 @@ import {
   RefreshCw,
   Search as SearchIcon,
   Send,
+  Thermometer,
   type LucideIcon,
 } from "lucide-react";
 import { EngineError, getRunningApp, modelNameKey, needsNewerHelper, sendHelper, type RunningApp } from "../api/engine";
@@ -232,6 +233,7 @@ const ACTIONS: { to: string; key: string; icon: LucideIcon }[] = [
   { to: "/saves", key: "home_action_saves", icon: HardDriveDownload },
   { to: "/payloads", key: "home_action_payloads", icon: Cpu },
   { to: "/search", key: "nav_search", icon: SearchIcon },
+  { to: "/hardware", key: "nav_hardware", icon: Thermometer },
 ];
 
 function QuickActions() {

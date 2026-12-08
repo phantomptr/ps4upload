@@ -17,6 +17,7 @@ const SIDEBAR = [
   "Saves",
   "Cheats",
   "Payloads",
+  "Hardware",
   "Logs",
   "Bug Report",
   "Settings",
@@ -91,6 +92,22 @@ test("a search on the PS4 finds a file and opens its folder in Files", async ({ 
   await page.getByRole("button", { name: "Open Game One.pkg in Files" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Files", exact: true })).toBeVisible();
   await expect(page).toHaveURL(/files\?path=%2Fdata%2Fpkg$/);
+  expect(errors).toEqual([]);
+});
+
+test("Hardware shows the temperatures, the drives and a health check", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const asked = await mockEngine(page);
+  await openScreen(page, "/hardware", "Hardware");
+  await expect(page.getByText("54 °C", { exact: true })).toBeVisible();
+  await expect(page.getByText("Internal storage")).toBeVisible();
+  await expect(page.getByText("The helper is running and answers.")).toBeVisible();
+  await expect(page.getByText("GoldHEN's folder is there (/data/GoldHEN).")).toBeVisible();
+  // No loader port saved yet: the fix links to Payloads.
+  await expect(page.getByText("None saved: payloads go to port 9021, the ELF loader's.")).toBeVisible();
+  expect(asked).toContain("/api/ps4/temps");
+  expect(asked).toContain("/api/ps4/fs/stat");
   expect(errors).toEqual([]);
 });
 
