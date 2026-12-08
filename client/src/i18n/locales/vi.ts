@@ -1671,6 +1671,18 @@ const vi: Translations = {
   activity_kind_install_cancel: "Đã dừng cài",
   activity_kind_eject: "Đã đẩy ổ USB ra",
   install_cancel_unknown: "Trình hỗ trợ không còn biết lần cài này (nó đã khởi động lại). Hãy hủy trên PS4 trong Notifications › Downloads.",
+  // The registry, read only
+  reg_title: "Tìm một cài đặt trong registry",
+  reg_hint: "Để tìm khóa registry nào chứa một cài đặt của PS4: đọc cài đặt, đổi một cài đặt trên PS4, rồi xem những gì đã đổi. Chỉ đọc: không có gì trên PS4 bị thay đổi. Mật khẩu, ID tài khoản và khóa chỉ hiện dưới dạng một mã ngắn.",
+  reg_snapshot: "Đọc cài đặt",
+  reg_diff: "Những gì đã đổi",
+  reg_reading: "Đang đọc cài đặt của PS4… việc này có thể mất một hai phút.",
+  reg_taken: "Đã đọc {n} khóa. Giờ hãy đổi một cài đặt trên PS4, rồi chọn Những gì đã đổi.",
+  reg_no_changes: "Không có gì thay đổi kể từ lần đọc trước.",
+  reg_change_added: "mới",
+  reg_change_removed: "đã mất",
+  reg_change_changed: "đã đổi",
+  reg_unsupported: "Trình hỗ trợ này không đọc được registry. Hãy gửi trình hỗ trợ mới nhất từ Trang chủ.",
 };
 
 export default vi;

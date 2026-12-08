@@ -3588,3 +3588,48 @@ export async function cancelInstall(addr: string, task: string, opts?: RequestOp
 export async function ejectUsb(addr: string, mountPoint: string, opts?: RequestOptions): Promise<void> {
   await request("/api/ps4/usb/eject", { method: "POST", json: { addr, mount_point: mountPoint }, ...opts });
 }
+
+// ---------------------------------------------------------------- The registry (read only)
+
+export interface RegistrySnapshot {
+  name: string;
+  keys: number;
+  complete: boolean;
+}
+
+/** Reads the user in front's settings and the system settings and keeps them in the engine as
+ *  `name` (read only on the PS4; it takes a while). */
+export async function registrySnapshot(addr: string, name: string, opts?: RequestOptions): Promise<RegistrySnapshot> {
+  const json = obj(
+    await request("/api/ps4/registry/snapshot", { method: "POST", json: { addr, name }, timeoutMs: 240_000, ...opts }),
+  );
+  return { name: str(json, "name") ?? name, keys: num(json.keys), complete: json.complete !== false };
+}
+
+export interface RegistryChange {
+  keyHex: string;
+  change: "added" | "removed" | "changed";
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown> | null;
+}
+
+/** What changed since snapshot `name` (the PS4 read again the same way); `update` keeps the new
+ *  read as `name`. */
+export async function registryDiff(addr: string, name: string, update = false, opts?: RequestOptions): Promise<RegistryChange[]> {
+  const json = obj(
+    await request("/api/ps4/registry/diff", { method: "POST", json: { addr, name, update }, timeoutMs: 240_000, ...opts }),
+  );
+  const list = Array.isArray(json.changes) ? json.changes : [];
+  const out: RegistryChange[] = [];
+  for (const c of list) {
+    const o = obj(c);
+    const change = o.change === "added" || o.change === "removed" ? o.change : "changed";
+    out.push({
+      keyHex: str(o, "key_hex") ?? "",
+      change,
+      before: o.before && typeof o.before === "object" ? (o.before as Record<string, unknown>) : null,
+      after: o.after && typeof o.after === "object" ? (o.after as Record<string, unknown>) : null,
+    });
+  }
+  return out;
+}

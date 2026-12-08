@@ -1671,6 +1671,18 @@ const hi: Translations = {
   activity_kind_install_cancel: "इंस्टॉल रोका गया",
   activity_kind_eject: "USB ड्राइव निकाली गई",
   install_cancel_unknown: "हेल्पर अब इस इंस्टॉल को नहीं पहचानता (वह फिर से शुरू हुआ था)। PS4 पर Notifications › Downloads में जाकर इसे रद्द करें।",
+  // The registry, read only
+  reg_title: "रजिस्ट्री में कोई सेटिंग ढूँढें",
+  reg_hint: "यह जानने के लिए कि PS4 की कोई सेटिंग किस रजिस्ट्री की में है: सेटिंग्स पढ़ें, PS4 पर एक सेटिंग बदलें, फिर देखें कि क्या बदला। सिर्फ़ पढ़ता है: PS4 पर कुछ नहीं बदला जाता। पासवर्ड, अकाउंट ID और कीज़ सिर्फ़ एक छोटे कोड के रूप में दिखती हैं।",
+  reg_snapshot: "सेटिंग्स पढ़ें",
+  reg_diff: "क्या बदला",
+  reg_reading: "PS4 की सेटिंग्स पढ़ी जा रही हैं… इसमें एक-दो मिनट लग सकते हैं।",
+  reg_taken: "{n} कीज़ पढ़ी गईं। अब PS4 पर कोई सेटिंग बदलें, फिर «क्या बदला» चुनें।",
+  reg_no_changes: "पिछली बार पढ़ने के बाद से कुछ नहीं बदला।",
+  reg_change_added: "नई",
+  reg_change_removed: "हटी",
+  reg_change_changed: "बदली",
+  reg_unsupported: "यह हेल्पर रजिस्ट्री नहीं पढ़ सकता। होम से नया हेल्पर भेजें।",
 };
 
 export default hi;

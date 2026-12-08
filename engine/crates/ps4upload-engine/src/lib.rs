@@ -39,6 +39,7 @@ pub mod pkg_host;
 pub mod pkg_rename;
 pub mod preflight;
 pub mod queue;
+pub mod registry;
 pub mod rp;
 pub mod rp_ws;
 pub mod saves;
@@ -326,6 +327,13 @@ pub fn router(state: AppState) -> Router {
             post(console_tools::install_cancel),
         )
         .route("/api/ps4/usb/eject", post(console_tools::usb_eject))
+        .route("/api/ps4/registry/read", post(registry::read_route))
+        .route("/api/ps4/registry/snapshot", post(registry::snapshot_route))
+        .route("/api/ps4/registry/diff", post(registry::diff_route))
+        .route(
+            "/api/ps4/registry/snapshots",
+            get(registry::snapshots_route),
+        )
         .route("/api/ps4/notif/list", get(messages::list))
         .route("/api/ps4/notif/clear", post(messages::clear))
         .route("/api/ps4/rp/readiness", get(api::rp_readiness))

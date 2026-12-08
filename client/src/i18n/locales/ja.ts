@@ -1671,6 +1671,18 @@ const ja: Translations = {
   activity_kind_install_cancel: "インストール中止",
   activity_kind_eject: "USB ドライブを取り外し",
   install_cancel_unknown: "ヘルパーがこのインストールを把握していません（再起動されたため）。PS4 の お知らせ › ダウンロード でキャンセルしてください。",
+  // The registry, read only
+  reg_title: "レジストリで設定を探す",
+  reg_hint: "PS4 の設定がどのレジストリキーに入っているかを調べるには、設定を読み取り、PS4 で設定を 1 つ変えてから、何が変わったかを見てください。読み取りのみで、PS4 では何も変更しません。パスワード、アカウント ID、キーは短いコードでのみ表示されます。",
+  reg_snapshot: "設定を読み取る",
+  reg_diff: "変わった項目",
+  reg_reading: "PS4 の設定を読み取っています… 1〜2 分かかることがあります。",
+  reg_taken: "{n} 個のキーを読み取りました。PS4 で設定を変えてから、「変わった項目」を選んでください。",
+  reg_no_changes: "前回の読み取りから何も変わっていません。",
+  reg_change_added: "新規",
+  reg_change_removed: "削除",
+  reg_change_changed: "変更",
+  reg_unsupported: "このヘルパーはレジストリを読み取れません。ホームから最新のヘルパーを送ってください。",
 };
 
 export default ja;

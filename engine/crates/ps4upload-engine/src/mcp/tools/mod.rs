@@ -21,6 +21,7 @@ mod payloads;
 mod power;
 mod processes;
 mod queue;
+mod registry;
 pub(crate) mod route;
 mod saves;
 mod sources;
@@ -102,6 +103,7 @@ fn all() -> &'static [ToolDef] {
             queue::tools(),
             processes::tools(),
             messages::tools(),
+            registry::tools(),
             api::tools(),
         ]
         .into_iter()
@@ -711,6 +713,10 @@ mod tests {
             "files_write",
             "install_cancel_on_console",
             "files_eject",
+            "registry_read",
+            "registry_snapshot",
+            "registry_snapshots",
+            "registry_diff",
             "logs_helper",
             "logs_level_get",
             "logs_level_set",
@@ -742,6 +748,9 @@ mod tests {
             "processes_list",
             "net_ports",
             "notifications_list",
+            "registry_read",
+            "registry_snapshots",
+            "registry_diff",
             "disk_usage_start",
             "disk_usage_status",
             "cleanup_scan",

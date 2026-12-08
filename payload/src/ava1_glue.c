@@ -18,6 +18,7 @@
 #include "install.h"
 #include "plog.h"
 #include "proc_list.h"
+#include "reg_scan.h"
 #include "usb_eject.h"
 #include "rp_account.h"
 
@@ -180,6 +181,17 @@ static int log_level(const uint8_t *body, uint32_t body_len, uint8_t *out, size_
     return AVA1_STATUS_OK;
 }
 
+/* reg.read (208): read-only registry reads (reg_scan.h); the answer is always JSON. */
+static int reg_read(const uint8_t *body, uint32_t body_len, uint8_t *out, size_t cap, size_t *out_len) {
+    int n;
+    if (body_len > REG_SCAN_REQ_MAX) return mgmt_error(out, cap, out_len, AVA1_ERR_PROTOCOL, "bad_request");
+    n = reg_scan_json(reg_scan_console_ops(), (const char *)body, body_len, (char *)out,
+                      cap < REG_SCAN_OUT_MAX ? cap : REG_SCAN_OUT_MAX);
+    if (n <= 0) return mgmt_error(out, cap, out_len, AVA1_ERR_INTERNAL, "internal");
+    *out_len = (size_t)n;
+    return AVA1_STATUS_OK;
+}
+
 /* An apps.c handler's -1 (the reply did not fit) as an AVA1 error. */
 static int text_rc(int rc, uint8_t *out, size_t cap, size_t *out_len) {
     return rc == 0 ? AVA1_STATUS_OK : mgmt_error(out, cap, out_len, AVA1_ERR_INTERNAL, "internal");
@@ -222,6 +234,7 @@ static int rpc(uint16_t method, const uint8_t *body, uint32_t body_len, uint8_t 
     case AVA1_METHOD_NOTIF_CLEAR: return text_rc(notify_clear_rpc(out, cap, out_len), out, cap, out_len);
     case AVA1_METHOD_INSTALL_CANCEL:
         return text_rc(install_cancel_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
+    case AVA1_METHOD_REG_READ: return reg_read(body, body_len, out, cap, out_len);
     case AVA1_METHOD_USB_EJECT: return text_rc(usb_eject_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
     default: return mgmt_error(out, cap, out_len, AVA1_ERR_UNKNOWN_METHOD, "unsupported");
     }

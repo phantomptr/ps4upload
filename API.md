@@ -181,6 +181,17 @@ both (`cleaned` says whether the PS4's copy went). It ignores the upload speed l
 
 Not tried on a PS4 yet. An older helper answers these with 501 `unsupported`.
 
+## The PS4's registry (read only)
+
+| Route | Answer |
+|---|---|
+| `POST /api/ps4/registry/read` `{"addr","keys"?:["0x07800100",…],"ranges"?:[{"start","count","step"?,"kind"?:"int"\|"str"\|"bin"\|"auto","size"?}],"misses"?}` | `{"entries":[{"key","key_hex","type":"int"\|"str"\|"bin","value"\|"size"+"hex"\|"redacted":true+"hash"}],"found","probed","elapsed_ms","complete","miss"?}`. Read only: nothing is ever written. Passwords, account ids, sign-in ids, Remote Play and network keys come back only as a short hash (the helper redacts them) |
+| `POST /api/ps4/registry/snapshot` `{"addr","name"?,"slots"?:[1],"global"?}` | `{"name","slots","global","keys","probed","elapsed_ms","complete","taken_unix_ms"}`: the users' whole settings blocks (default: the user in front; nobody: 409 `no_user`) and, with `global` (default), the system and accessibility settings, kept in the engine's memory (the last 16). Takes a while |
+| `POST /api/ps4/registry/diff` `{"addr","name"?,"against"?,"update"?}` | `{"name","before_unix_ms","after_unix_ms","keys_before","keys_after","count","changes":[{"key","key_hex","change":"added"\|"removed"\|"changed","before","after"}]}`; no such snapshot: 404 `not_found` |
+| `GET /api/ps4/registry/snapshots[?addr=]` | `{"snapshots":[{"addr","name",…}]}`, oldest first |
+
+Not tried on a PS4 yet.
+
 ## Messages on the PS4's screen
 
 | Route | Answer |
@@ -720,6 +731,7 @@ assistant connected to it can do whatever you can on your PS4.
 | Messages on the PS4 | `notifications_send`, `notifications_list`, `notifications_clear` |
 | Copy, move and small files | `files_copy`, `files_move`, `files_chmod`, `files_write` (a copy or a move to another drive is a job: `jobs_wait`, `jobs_cancel`), `files_eject` |
 | Stopping an install | `install_cancel_on_console` |
+| The registry (read only) | `registry_read`, `registry_snapshot`, `registry_snapshots`, `registry_diff` |
 | Anything else | `api_catalog` (find a route), `api_describe` (one route from the OpenAPI document), `api_request` (call it) |
 
 Resources: `ps4upload://catalog` (every route), `ps4upload://openapi` (the document above),

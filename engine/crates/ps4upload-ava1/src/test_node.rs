@@ -46,6 +46,8 @@ struct NodeState {
     /// What `toast.send` showed, numbered from 1 (`notif.list`); `cleared` of them are gone.
     toasts: Vec<String>,
     cleared: usize,
+    /// `reg.read`s answered (the stand-in's 0x07800200 value changes with each).
+    reg_reads: u64,
 }
 
 /// The stand-in PS4's processes: (pid, name, kind, protected).
@@ -254,6 +256,39 @@ fn handle_text(method: u16, body: &[u8], state: &Mutex<NodeState>) -> Option<Rpc
             st.cleared = st.toasts.len();
             text(json!({ "ok": true, "removed": removed }))
         }
+        gen::METHOD_REG_READ => {
+            // A user block of two keys, the name changing with each read; a 2-page answer for
+            // the first call (next = 1), like a helper that ran out of time.
+            let q = b["q"].as_str().unwrap_or("");
+            if q.is_empty() {
+                return Some(text(json!({ "ok": false, "err": "bad_request" })));
+            }
+            let skip = b["skip"].as_i64().unwrap_or(0);
+            let mut st = state.lock().unwrap();
+            st.reg_reads += 1;
+            let mut entries = Vec::new();
+            if q.contains(":0x7800000") || q.contains(":0x7800200") {
+                if skip == 0 {
+                    entries.push(json!({ "key": 0x0780_0200u32, "type": "str", "value": format!("Player{}", st.reg_reads) }));
+                } else {
+                    entries.push(
+                        json!({ "key": 0x0780_0100u32, "type": "int", "value": 268_435_456 }),
+                    );
+                    entries.push(json!({ "key": 0x0780_0400u32, "type": "bin", "redacted": true, "size": 8, "hash": "0badf00d" }));
+                }
+            }
+            let next = if skip == 0 && q.contains(":0x7800000") {
+                1
+            } else {
+                -1
+            };
+            text(
+                json!({ "ok": true, "probed": 4096, "found": entries.len(), "next": next, "elapsed_ms": 5, "entries": entries }),
+            )
+        }
+        gen::METHOD_RP_READINESS => text(
+            json!({ "ok": true, "foreground": 268_435_456, "slot": 1, "account_id": "", "slots": [{ "slot": 1, "user_id": 268_435_456 }] }),
+        ),
         gen::METHOD_INSTALL_CANCEL => match b["task"].as_i64() {
             Some(7) => text(json!({ "ok": true, "task": 7, "unregistered": true })),
             Some(_) => text(json!({ "ok": false, "err": "no_task" })),

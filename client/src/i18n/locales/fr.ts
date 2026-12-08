@@ -1671,6 +1671,18 @@ const fr: Translations = {
   activity_kind_install_cancel: "Installation arrêtée",
   activity_kind_eject: "Clé USB éjectée",
   install_cancel_unknown: "L'assistant ne connaît plus cette installation (il a redémarré). Annulez-la sur la PS4 dans Notifications › Téléchargements.",
+  // The registry, read only
+  reg_title: "Trouver un réglage dans le registre",
+  reg_hint: "Pour savoir quelle clé du registre contient un réglage de la PS4 : lisez les réglages, modifiez un réglage sur la PS4, puis regardez ce qui a changé. Lecture seule : rien n'est modifié sur la PS4. Les mots de passe, les identifiants de compte et les clés n'apparaissent que sous forme de code court.",
+  reg_snapshot: "Lire les réglages",
+  reg_diff: "Ce qui a changé",
+  reg_reading: "Lecture des réglages de la PS4… cela peut prendre une ou deux minutes.",
+  reg_taken: "{n} clés lues. Modifiez maintenant un réglage sur la PS4, puis choisissez Ce qui a changé.",
+  reg_no_changes: "Rien n'a changé depuis la dernière lecture.",
+  reg_change_added: "nouvelle",
+  reg_change_removed: "disparue",
+  reg_change_changed: "modifiée",
+  reg_unsupported: "Cet assistant ne peut pas lire le registre. Envoyez le dernier assistant depuis Accueil.",
 };
 
 export default fr;

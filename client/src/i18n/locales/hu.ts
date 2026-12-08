@@ -1671,6 +1671,18 @@ const hu: Translations = {
   activity_kind_install_cancel: "Telepítés leállítva",
   activity_kind_eject: "USB-meghajtó kiadva",
   install_cancel_unknown: "A segéd már nem tud erről a telepítésről (újraindult). Szakítsd meg a PS4-en az Értesítések › Letöltések alatt.",
+  // The registry, read only
+  reg_title: "Beállítás keresése a registryben",
+  reg_hint: "Annak kiderítésére, hogy melyik registrykulcs tárol egy PS4-beállítást: olvasd be a beállításokat, módosíts egy beállítást a PS4-en, majd nézd meg, mi változott. Csak olvas: a PS4-en semmi sem változik. A jelszavak, fiókazonosítók és kulcsok csak rövid kódként jelennek meg.",
+  reg_snapshot: "Beállítások beolvasása",
+  reg_diff: "Mi változott",
+  reg_reading: "A PS4 beállításainak beolvasása… ez egy-két percig is eltarthat.",
+  reg_taken: "{n} kulcs beolvasva. Most módosíts egy beállítást a PS4-en, majd válaszd a Mi változott gombot.",
+  reg_no_changes: "Az utolsó beolvasás óta semmi sem változott.",
+  reg_change_added: "új",
+  reg_change_removed: "eltűnt",
+  reg_change_changed: "változott",
+  reg_unsupported: "Ez a segéd nem tudja olvasni a registryt. Küldd el a legújabb segédet a Kezdőlapról.",
 };
 
 export default hu;

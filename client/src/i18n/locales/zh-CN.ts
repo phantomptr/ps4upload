@@ -1671,6 +1671,18 @@ const zhCN: Translations = {
   activity_kind_install_cancel: "已停止安装",
   activity_kind_eject: "已弹出 USB 驱动器",
   install_cancel_unknown: "助手已不知道这次安装（它已重新启动）。请在 PS4 的“通知 › 下载”中取消。",
+  // The registry, read only
+  reg_title: "在注册表中查找设置",
+  reg_hint: "用来找出 PS4 的某项设置保存在哪个注册表键中：先读取设置，在 PS4 上更改一项设置，然后查看有什么变化。只读：不会更改 PS4 上的任何内容。密码、账户 ID 和密钥只显示为一个简短代码。",
+  reg_snapshot: "读取设置",
+  reg_diff: "有什么变化",
+  reg_reading: "正在读取 PS4 的设置… 可能需要一两分钟。",
+  reg_taken: "已读取 {n} 个键。现在在 PS4 上更改一项设置，然后选择“有什么变化”。",
+  reg_no_changes: "自上次读取以来没有任何变化。",
+  reg_change_added: "新增",
+  reg_change_removed: "消失",
+  reg_change_changed: "已更改",
+  reg_unsupported: "这个助手无法读取注册表。请在主页发送最新的助手。",
 };
 
 export default zhCN;

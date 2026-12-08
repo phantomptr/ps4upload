@@ -1676,6 +1676,18 @@ const en: Translations = {
   activity_kind_eject: "USB drive ejected",
   // Stop an install, eject a USB drive
   install_cancel_unknown: "The helper doesn't know this install any more (it was restarted). Cancel it on the PS4 under Notifications › Downloads.",
+  // The registry, read only
+  reg_title: "Find a setting in the registry",
+  reg_hint: "For finding which registry key holds a PS4 setting: read the settings, change one setting on the PS4, then see what changed. Only reads: nothing on the PS4 is changed. Passwords, account IDs and keys show only as a short code.",
+  reg_snapshot: "Read the settings",
+  reg_diff: "What changed",
+  reg_reading: "Reading the PS4's settings… this can take a minute or two.",
+  reg_taken: "{n} keys read. Now change a setting on the PS4, then choose What changed.",
+  reg_no_changes: "Nothing changed since the last read.",
+  reg_change_added: "new",
+  reg_change_removed: "gone",
+  reg_change_changed: "changed",
+  reg_unsupported: "This helper can't read the registry. Send the newest helper from Home.",
 };
 
 export default en;

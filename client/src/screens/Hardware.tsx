@@ -7,6 +7,7 @@ import { Card, PageHeader } from "../components/Card";
 import { Dialog } from "../components/Dialog";
 import { DriveSpace } from "../components/DriveSpace";
 import { NetworkCard } from "../components/NetworkCard";
+import { RegistryCompare } from "../components/RegistryCompare";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { LOW_SPACE_BYTES, driveRows } from "../lib/drives";
 import { logAction } from "../lib/appLog";
@@ -152,6 +153,8 @@ function HardwareView({ ps4 }: { ps4: SavedConsole }) {
       </Card>
 
       <NetworkCard addr={ps4.addr} ready={reads} />
+
+      {reads && <RegistryCompare addr={ps4.addr} />}
     </div>
   );
 }

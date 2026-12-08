@@ -1671,6 +1671,18 @@ const id: Translations = {
   activity_kind_install_cancel: "Instalasi dihentikan",
   activity_kind_eject: "Drive USB dikeluarkan",
   install_cancel_unknown: "Helper tidak lagi mengenali instalasi ini (helper dimulai ulang). Batalkan di PS4 lewat Notifikasi › Unduhan.",
+  // The registry, read only
+  reg_title: "Cari pengaturan di registri",
+  reg_hint: "Untuk mencari kunci registri mana yang menyimpan suatu pengaturan PS4: baca pengaturannya, ubah satu pengaturan di PS4, lalu lihat apa yang berubah. Hanya membaca: tidak ada yang diubah di PS4. Kata sandi, ID akun, dan kunci hanya tampil sebagai kode pendek.",
+  reg_snapshot: "Baca pengaturan",
+  reg_diff: "Apa yang berubah",
+  reg_reading: "Membaca pengaturan PS4… ini bisa memakan waktu satu atau dua menit.",
+  reg_taken: "{n} kunci terbaca. Sekarang ubah satu pengaturan di PS4, lalu pilih Apa yang berubah.",
+  reg_no_changes: "Tidak ada yang berubah sejak pembacaan terakhir.",
+  reg_change_added: "baru",
+  reg_change_removed: "hilang",
+  reg_change_changed: "berubah",
+  reg_unsupported: "Helper ini tidak bisa membaca registri. Kirim helper terbaru dari Beranda.",
 };
 
 export default id;

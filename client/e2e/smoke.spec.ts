@@ -219,6 +219,20 @@ test("Hardware ejects a USB drive after asking", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("Hardware finds which registry key a setting changed, read only", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const asked = await mockEngine(page);
+  await openScreen(page, "/hardware", "Hardware");
+  await page.getByRole("button", { name: "Read the settings" }).click();
+  await expect(page.getByText("812 keys read", { exact: false })).toBeVisible();
+  await page.getByRole("button", { name: "What changed" }).click();
+  await expect(page.getByText("0x02010000")).toBeVisible();
+  await expect(page.getByText("1 → 2")).toBeVisible();
+  expect(asked).toContain("/api/ps4/registry/diff");
+  expect(errors).toEqual([]);
+});
+
 test("adding a PS4 on Connection", async ({ page }) => {
   const { errors } = watchErrors(page);
   await mockEngine(page);

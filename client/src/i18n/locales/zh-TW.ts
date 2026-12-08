@@ -1671,6 +1671,18 @@ const zhTW: Translations = {
   activity_kind_install_cancel: "已停止安裝",
   activity_kind_eject: "已退出 USB 磁碟機",
   install_cancel_unknown: "小幫手已不知道這次安裝（它已重新啟動）。請在 PS4 的「通知 › 下載」中取消。",
+  // The registry, read only
+  reg_title: "在登錄檔中尋找設定",
+  reg_hint: "用來找出 PS4 的某項設定存放在哪個登錄檔機碼中：先讀取設定，在 PS4 上變更一項設定，然後查看有什麼變化。只會讀取：不會變更 PS4 上的任何內容。密碼、帳戶 ID 和金鑰只會顯示為一個簡短代碼。",
+  reg_snapshot: "讀取設定",
+  reg_diff: "有什麼變化",
+  reg_reading: "正在讀取 PS4 的設定… 可能需要一兩分鐘。",
+  reg_taken: "已讀取 {n} 個機碼。現在在 PS4 上變更一項設定，然後選擇「有什麼變化」。",
+  reg_no_changes: "自上次讀取以來沒有任何變化。",
+  reg_change_added: "新增",
+  reg_change_removed: "消失",
+  reg_change_changed: "已變更",
+  reg_unsupported: "這個小幫手無法讀取登錄檔。請在首頁傳送最新的小幫手。",
 };
 
 export default zhTW;

@@ -34,6 +34,10 @@ What's new in PS4Upload, written for humans.
   message is enough, so you are not told twice. Settings › This app › Notifications turns it off;
   your computer or phone may ask once to allow notifications. On a phone the app has to be still
   running in the background for it to show.
+- **Find a setting in the registry.** Hardware can read the PS4's settings from its registry, and
+  after you change one setting on the PS4, show which keys changed. It only reads: nothing on the
+  PS4 is changed, and passwords, account IDs and keys show only as a short code. The same reads,
+  snapshots and comparisons are in the API and for AI assistants. Not tried on a PS4 yet.
 - **Stop an install, eject a USB drive.** An install the PS4 has accepted has Stop install on the
   Install screen: the PS4 stops it and takes it off its download list (what it installed so far
   is not kept). Hardware has Eject on each USB drive, so you can pull it out safely; a drive the

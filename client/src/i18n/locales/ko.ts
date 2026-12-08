@@ -1671,6 +1671,18 @@ const ko: Translations = {
   activity_kind_install_cancel: "설치 중지됨",
   activity_kind_eject: "USB 드라이브 꺼냄",
   install_cancel_unknown: "헬퍼가 이 설치를 더 이상 알지 못합니다(다시 시작됨). PS4의 알림 › 다운로드에서 취소하세요.",
+  // The registry, read only
+  reg_title: "레지스트리에서 설정 찾기",
+  reg_hint: "PS4 설정이 어느 레지스트리 키에 있는지 찾으려면: 설정을 읽고, PS4에서 설정 하나를 바꾼 다음, 무엇이 바뀌었는지 확인하세요. 읽기만 합니다: PS4에서는 아무것도 바뀌지 않습니다. 비밀번호, 계정 ID, 키는 짧은 코드로만 표시됩니다.",
+  reg_snapshot: "설정 읽기",
+  reg_diff: "바뀐 항목",
+  reg_reading: "PS4 설정을 읽는 중… 1~2분 걸릴 수 있습니다.",
+  reg_taken: "키 {n}개를 읽었습니다. 이제 PS4에서 설정을 바꾼 다음 바뀐 항목을 선택하세요.",
+  reg_no_changes: "마지막으로 읽은 뒤 바뀐 것이 없습니다.",
+  reg_change_added: "새로 생김",
+  reg_change_removed: "사라짐",
+  reg_change_changed: "바뀜",
+  reg_unsupported: "이 헬퍼는 레지스트리를 읽을 수 없습니다. 홈에서 최신 헬퍼를 보내세요.",
 };
 
 export default ko;

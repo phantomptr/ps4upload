@@ -1671,6 +1671,18 @@ const es: Translations = {
   activity_kind_install_cancel: "Instalación detenida",
   activity_kind_eject: "Unidad USB expulsada",
   install_cancel_unknown: "El asistente ya no conoce esta instalación (se reinició). Cancélala en la PS4 en Notificaciones › Descargas.",
+  // The registry, read only
+  reg_title: "Buscar un ajuste en el registro",
+  reg_hint: "Para saber qué clave del registro guarda un ajuste de la PS4: lee los ajustes, cambia un ajuste en la PS4 y luego mira qué cambió. Solo lectura: no se cambia nada en la PS4. Las contraseñas, los ID de cuenta y las claves solo aparecen como un código corto.",
+  reg_snapshot: "Leer los ajustes",
+  reg_diff: "Qué cambió",
+  reg_reading: "Leyendo los ajustes de la PS4… puede tardar uno o dos minutos.",
+  reg_taken: "{n} claves leídas. Ahora cambia un ajuste en la PS4 y luego elige Qué cambió.",
+  reg_no_changes: "No ha cambiado nada desde la última lectura.",
+  reg_change_added: "nueva",
+  reg_change_removed: "ya no está",
+  reg_change_changed: "cambiada",
+  reg_unsupported: "Este asistente no puede leer el registro. Envía el asistente más reciente desde Inicio.",
 };
 
 export default es;

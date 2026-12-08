@@ -1671,6 +1671,18 @@ const tr: Translations = {
   activity_kind_install_cancel: "Yükleme durduruldu",
   activity_kind_eject: "USB sürücü çıkarıldı",
   install_cancel_unknown: "Yardımcı bu yüklemeyi artık tanımıyor (yeniden başlatıldı). PS4'te Bildirimler › İndirmeler altından iptal et.",
+  // The registry, read only
+  reg_title: "Kayıt defterinde bir ayar bul",
+  reg_hint: "Bir PS4 ayarının hangi kayıt defteri anahtarında tutulduğunu bulmak için: ayarları oku, PS4'te bir ayarı değiştir, sonra neyin değiştiğine bak. Yalnızca okur: PS4'te hiçbir şey değiştirilmez. Parolalar, hesap kimlikleri ve anahtarlar yalnızca kısa bir kod olarak görünür.",
+  reg_snapshot: "Ayarları oku",
+  reg_diff: "Ne değişti",
+  reg_reading: "PS4'ün ayarları okunuyor… bu bir iki dakika sürebilir.",
+  reg_taken: "{n} anahtar okundu. Şimdi PS4'te bir ayarı değiştir, sonra Ne değişti'yi seç.",
+  reg_no_changes: "Son okumadan bu yana hiçbir şey değişmedi.",
+  reg_change_added: "yeni",
+  reg_change_removed: "silindi",
+  reg_change_changed: "değişti",
+  reg_unsupported: "Bu yardımcı kayıt defterini okuyamıyor. En yeni yardımcıyı Ana sayfa'dan gönder.",
 };
 
 export default tr;

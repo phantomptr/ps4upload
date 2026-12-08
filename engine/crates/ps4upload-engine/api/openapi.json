@@ -483,6 +483,38 @@
         },
         "type": "object"
       },
+      "DiffReq": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "against": {
+            "description": "Diff against this other snapshot instead of reading the PS4 now.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "update": {
+            "description": "Keep the new read as `name`, so the next diff starts from here.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "DiskUsageBody": {
         "properties": {
           "addr": {
@@ -1151,6 +1183,63 @@
         ],
         "type": "string"
       },
+      "RangeReq": {
+        "properties": {
+          "count": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "kind": {
+            "description": "int, str, bin or auto (default).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "size": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "start": {},
+          "step": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start"
+        ],
+        "type": "object"
+      },
+      "ReadReq": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "keys": {
+            "items": {},
+            "type": "array"
+          },
+          "misses": {
+            "description": "Also say what the PS4 answered for keys that do not exist.",
+            "type": "boolean"
+          },
+          "ranges": {
+            "items": {
+              "$ref": "#/components/schemas/RangeReq"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "RegistBody": {
         "properties": {
           "account_id": {
@@ -1543,6 +1632,45 @@
           "name",
           "comment"
         ],
+        "type": "object"
+      },
+      "SnapshotReq": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "global": {
+            "description": "Also the system and accessibility settings (default true).",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "slots": {
+            "description": "User slots 1-16; default: the signed-in user in front (the helper's Remote Play check\nfinds its slot).",
+            "items": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "SpeedBody": {
@@ -8410,6 +8538,324 @@
         }
       }
     },
+    "/api/ps4/registry/diff": {
+      "post": {
+        "description": "`POST /api/ps4/registry/diff {addr, name?, against?, update?}` → `{name, before_unix_ms,\nafter_unix_ms, keys_before, keys_after, count, changes:[{key, key_hex, change: \"added\"|\n\"removed\"|\"changed\", before, after}]}`: the PS4 read again the same way (or another kept\nsnapshot) against `name`. No such snapshot: 404 `not_found`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiffReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "after_unix_ms": {},
+                    "before_unix_ms": {},
+                    "changes": {
+                      "items": {},
+                      "type": "array"
+                    },
+                    "count": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "keys_after": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "keys_before": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "What changed in the PS4's registry since a snapshot",
+        "tags": [
+          "registry"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/registry/read": {
+      "post": {
+        "description": "`POST /api/ps4/registry/read {addr, keys?:[\"0x07800100\", ...], ranges?:[{start, count, step?,\nkind?: \"int\"|\"str\"|\"bin\"|\"auto\", size?}], misses?}` → `{entries:[{key, key_hex, type, value |\nsize+hex | redacted+hash}], probed, found, elapsed_ms, complete, miss?}`. Read only.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "complete": {},
+                    "elapsed_ms": {},
+                    "entries": {},
+                    "found": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "miss": {},
+                    "probed": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Read registry keys on the PS4 (read only; secrets as a hash)",
+        "tags": [
+          "registry"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/registry/snapshot": {
+      "post": {
+        "description": "`POST /api/ps4/registry/snapshot {addr, name?, slots?:[1], global?}` → `{name, slots, global,\nkeys, probed, elapsed_ms, complete, taken_unix_ms}`: reads the users' whole blocks (and the\nsystem settings) and keeps it in the engine's memory as `name` (the last 16 are kept). It takes\na while: tens of thousands of keys. Nobody signed in and no slots named: 409 `no_user`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SnapshotReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "code": {},
+                        "error": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not implemented"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Keep a snapshot of the PS4's user and system settings keys",
+        "tags": [
+          "registry"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/registry/snapshots": {
+      "get": {
+        "description": "`GET /api/ps4/registry/snapshots?addr=` → `{snapshots:[{addr, name, slots, global, keys,\nprobed, elapsed_ms, complete, taken_unix_ms}]}`, oldest first (all PS4s without `addr`).",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "snapshots": {
+                      "items": {},
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The registry snapshots the engine keeps",
+        "tags": [
+          "registry"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/ps4/rp/forget": {
       "delete": {
         "description": "`DELETE /api/ps4/rp/forget?addr=` → `{ok, forgotten}`.",
@@ -12608,6 +13054,10 @@
     {
       "description": "The engine's own queue of uploads and installs, per PS4, kept over a restart.",
       "name": "queue"
+    },
+    {
+      "description": "The PS4's registry, read only: keys, snapshots and what changed.",
+      "name": "registry"
     },
     {
       "description": "Remote Play: pairing, waking, and playing the PS4 in the app.",

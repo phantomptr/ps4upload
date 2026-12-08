@@ -66,6 +66,18 @@ export function defaultAnswer(path: string): Answer {
       return { body: { ok: true } };
     case "/api/ps4/install/cancel":
       return { body: { ok: true, task: 7, unregistered: true } };
+    case "/api/ps4/registry/snapshot":
+      return { body: { name: "app", slots: [1], global: true, keys: 812, probed: 196608, elapsed_ms: 9000, complete: true, taken_unix_ms: 1765000000000 } };
+    case "/api/ps4/registry/diff":
+      return {
+        body: {
+          name: "app",
+          count: 1,
+          changes: [
+            { key: 33620224, key_hex: "0x02010000", change: "changed", before: { type: "int", value: 1 }, after: { type: "int", value: 2 } },
+          ],
+        },
+      };
     case "/api/ps4/net/ports":
       return { body: { ports: [{ port: 9021, proto: "tcp" }, { port: 9130, proto: "tcp" }], complete: true, elapsed_ms: 4000 } };
     case "/api/ps4/apps/running":

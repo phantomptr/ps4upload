@@ -325,3 +325,61 @@ async fn an_install_is_stopped_and_a_usb_drive_ejected() {
     .await;
     assert_eq!(code, 400);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_registry_is_read_snapshotted_and_diffed() {
+    let node = TestNode::start().await;
+    let a = start(state(Some(node.client.clone()))).await;
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/registry/read",
+        br#"{"addr":"127.0.0.1","keys":["0x07800200"]}"#,
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["entries"][0]["key_hex"], "0x07800200", "{v}");
+    let (code, _) = req(
+        a,
+        "POST",
+        "/api/ps4/registry/read",
+        br#"{"addr":"127.0.0.1"}"#,
+    )
+    .await;
+    assert_eq!(code, 400);
+
+    // The user in front's block: both pages of the first call are gathered.
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/registry/snapshot",
+        br#"{"addr":"127.0.0.1","name":"before","global":false}"#,
+    )
+    .await;
+    assert_eq!((code, v["keys"].as_u64()), (200, Some(3)), "{v}");
+    assert_eq!(v["slots"], json!([1]));
+    let (_, v) = req(a, "GET", "/api/ps4/registry/snapshots?addr=127.0.0.1", b"").await;
+    assert_eq!(v["snapshots"][0]["name"], "before", "{v}");
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/registry/diff",
+        br#"{"addr":"127.0.0.1","name":"before"}"#,
+    )
+    .await;
+    assert_eq!((code, v["count"].as_u64()), (200, Some(1)), "{v}");
+    assert_eq!(v["changes"][0]["key_hex"], "0x07800200", "{v}");
+    assert_eq!(v["changes"][0]["change"], "changed", "{v}");
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/registry/diff",
+        br#"{"addr":"127.0.0.1","name":"nothing"}"#,
+    )
+    .await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (404, Some("not_found")),
+        "{v}"
+    );
+}

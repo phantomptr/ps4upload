@@ -1671,6 +1671,18 @@ const pl: Translations = {
   activity_kind_install_cancel: "Instalacja zatrzymana",
   activity_kind_eject: "Dysk USB odłączony",
   install_cancel_unknown: "Pomocnik nie zna już tej instalacji (został uruchomiony ponownie). Anuluj ją na PS4 w Powiadomienia › Pobierane.",
+  // The registry, read only
+  reg_title: "Znajdź ustawienie w rejestrze",
+  reg_hint: "Aby sprawdzić, który klucz rejestru przechowuje ustawienie PS4: odczytaj ustawienia, zmień jedno ustawienie na PS4, a potem zobacz, co się zmieniło. Tylko odczyt: na PS4 nic nie jest zmieniane. Hasła, identyfikatory kont i klucze są pokazywane tylko jako krótki kod.",
+  reg_snapshot: "Odczytaj ustawienia",
+  reg_diff: "Co się zmieniło",
+  reg_reading: "Odczytywanie ustawień PS4… może to potrwać minutę lub dwie.",
+  reg_taken: "Odczytane klucze: {n}. Teraz zmień ustawienie na PS4, a potem wybierz Co się zmieniło.",
+  reg_no_changes: "Nic się nie zmieniło od ostatniego odczytu.",
+  reg_change_added: "nowy",
+  reg_change_removed: "usunięty",
+  reg_change_changed: "zmieniony",
+  reg_unsupported: "Ten pomocnik nie umie odczytać rejestru. Wyślij najnowszego pomocnika z ekranu Start.",
 };
 
 export default pl;
