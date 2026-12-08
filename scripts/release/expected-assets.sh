@@ -42,6 +42,10 @@ PS4Upload-$v-linux-x64.AppImage
 PS4Upload-$v-linux-arm64.AppImage
 PS4Upload-$v-linux-x64.deb
 PS4Upload-$v-linux-arm64.deb
+PS4Upload-$v-linux-x64.rpm
+PS4Upload-$v-linux-arm64.rpm
+PS4Upload-$v-linux-x64.zip
+PS4Upload-$v-linux-arm64.zip
 ps4upload-engine-$v-macos-arm64
 ps4upload-engine-$v-macos-x64
 ps4upload-engine-$v-linux-x64

@@ -55,6 +55,7 @@ run_part tauri-versions node scripts/check-tauri-versions.mjs
 run_part i18n node scripts/i18n-coverage.mjs
 run_part script-tests node --test scripts/*.test.mjs scripts/release/*.test.mjs .github/scripts/*.test.mjs
 run_part shellcheck shellcheck_all
+run_part linux-launcher sh scripts/release/linux-launcher-selftest.sh
 run_part security bash scripts/security-scan.sh
 if (( full )); then
   run_part test make test

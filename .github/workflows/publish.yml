@@ -179,12 +179,12 @@ jobs:
             platform: linux
             arch: x64
             rust_target: x86_64-unknown-linux-gnu
-            bundles: appimage,deb
+            bundles: appimage,deb,rpm
           - os: ubuntu-24.04-arm
             platform: linux
             arch: arm64
             rust_target: aarch64-unknown-linux-gnu
-            bundles: appimage,deb
+            bundles: appimage,deb,rpm
           - os: windows-2022
             platform: windows
             arch: x64
@@ -336,9 +336,23 @@ jobs:
               cp -v "engine/target/$RUST_TARGET/release/ps4upload-unrar" "$out/ps4upload-unrar"
               ;;
             linux)
-              cp -v "$(one '*.AppImage')" "$out/PS4Upload.AppImage"
+              app="$(one '*.AppImage')"
+              # The portable zip: the AppImage, the launcher that starts it without FUSE and with
+              # the white-screen fixes (scripts/release/linux-launcher.sh), and the licence.
+              stage="$RUNNER_TEMP/zip"
+              mkdir -p "$stage"
+              cp -v "$app" "$stage/PS4Upload.AppImage"
+              chmod +x "$stage/PS4Upload.AppImage"
+              cp -v scripts/release/linux-launcher.sh "$stage/PS4Upload.sh"
+              chmod +x "$stage/PS4Upload.sh"
+              cp -v LICENSE "$stage/LICENSE"
+              (cd "$stage" && zip -9 "$out/PS4Upload.zip" PS4Upload.AppImage PS4Upload.sh LICENSE)
+              rm -rf "$stage"
+              # The bare AppImage too, for AppImage managers.
+              cp -v "$app" "$out/PS4Upload.AppImage"
               chmod +x "$out/PS4Upload.AppImage"
               cp -v "$(one '*.deb')" "$out/PS4Upload.deb"
+              cp -v "$(one '*.rpm')" "$out/PS4Upload.rpm"
               cp -v "engine/target/$RUST_TARGET/release/ps4upload-engine" "$out/ps4upload-engine"
               cp -v "engine/target/$RUST_TARGET/release/ps4upload-unrar" "$out/ps4upload-unrar"
               ;;
@@ -760,7 +774,7 @@ jobs:
           |---|---|
           | Windows | `PS4Upload-@V@-win-x64-setup.exe` (no install: `PS4Upload-@V@-win-x64.zip`) |
           | Mac | `PS4Upload-@V@-mac-arm64.dmg` (Apple silicon) or `PS4Upload-@V@-mac-x64.dmg` (Intel) |
-          | Linux | `PS4Upload-@V@-linux-x64.AppImage` or `.deb` (Debian, Ubuntu); ARM: the `linux-arm64` files |
+          | Linux | `PS4Upload-@V@-linux-x64.AppImage`, `.deb` (Debian, Ubuntu) or `.rpm` (Fedora, Bazzite); to run without installing: `PS4Upload-@V@-linux-x64.zip`; ARM: the `linux-arm64` files |
           | Android | `PS4Upload-@V@-android.apk` (older 32-bit phones: `PS4Upload-@V@-android-armv7.apk`) |
           | iPhone | `PS4Upload-@V@-ios-unsigned.ipa`, sideloaded with AltStore or SideStore (see the README) |
           | The PS4 helper on its own | `ps4upload-@V@.elf` (the app sends it for you) |
@@ -789,6 +803,8 @@ jobs:
           for arch in x64 arm64; do
             cp -v "$a/ps4upload-linux-$arch/PS4Upload.AppImage" "release/PS4Upload-$V-linux-$arch.AppImage"
             cp -v "$a/ps4upload-linux-$arch/PS4Upload.deb" "release/PS4Upload-$V-linux-$arch.deb"
+            cp -v "$a/ps4upload-linux-$arch/PS4Upload.rpm" "release/PS4Upload-$V-linux-$arch.rpm"
+            cp -v "$a/ps4upload-linux-$arch/PS4Upload.zip" "release/PS4Upload-$V-linux-$arch.zip"
             cp -v "$a/ps4upload-linux-$arch/ps4upload-engine" "release/ps4upload-engine-$V-linux-$arch"
             cp -v "$a/ps4upload-linux-$arch/ps4upload-unrar" "release/ps4upload-unrar-$V-linux-$arch"
           done

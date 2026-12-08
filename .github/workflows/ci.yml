@@ -313,6 +313,8 @@ jobs:
         run: |
           shellcheck scripts/release/*.sh
           shellcheck -S warning scripts/*.sh
+      - name: The Linux launcher starts the app (shipped in the Linux zip)
+        run: sh scripts/release/linux-launcher-selftest.sh
 
   # Dependencies with known vulnerabilities (cargo audit, npm audit), crate licenses and sources
   # (cargo deny, deny.toml), unpinned workflow actions, and secrets anywhere in the history

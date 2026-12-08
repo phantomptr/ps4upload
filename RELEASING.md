@@ -71,7 +71,8 @@ The list is `scripts/release/expected-assets.sh`; `publish.yml` and `verify-rele
 | `PS4Upload-X.Y.Z-mac-arm64.dmg`, `-mac-x64.dmg` | Mac app (Apple silicon, Intel), ad-hoc signed |
 | `PS4Upload-X.Y.Z-win-x64-setup.exe` | Windows installer (installs WebView2 when missing) |
 | `PS4Upload-X.Y.Z-win-x64.zip` | Windows, no install: the app, its engine, the RAR helper and the PS4 helper side by side |
-| `PS4Upload-X.Y.Z-linux-{x64,arm64}.AppImage`, `.deb` | Linux |
+| `PS4Upload-X.Y.Z-linux-{x64,arm64}.AppImage`, `.deb`, `.rpm` | Linux |
+| `PS4Upload-X.Y.Z-linux-{x64,arm64}.zip` | Linux, no install: the AppImage, `PS4Upload.sh` (starts it without FUSE and with the white-screen fixes, `scripts/release/linux-launcher.sh`) and `LICENSE` |
 | `ps4upload-engine-X.Y.Z-<system>` | the engine on its own (macos-arm64/x64, linux-x64/arm64, windows-x64) |
 | `ps4upload-unrar-X.Y.Z-<system>` | the engine's RAR helper, for the same systems: kept next to the engine as `ps4upload-unrar[.exe]` |
 | `ps4upload-X.Y.Z.elf` | the PS4 helper on its own |
