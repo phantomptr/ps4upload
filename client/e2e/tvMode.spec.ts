@@ -41,7 +41,11 @@ test("Settings turns TV mode on", async ({ page }) => {
   await seedConsole(page);
   await mockEngine(page);
   await page.goto("/#/settings");
-  await page.getByTestId("settings-tv-mode").check();
+  const toggle = page.getByTestId("settings-tv-mode");
+  await expect(toggle).not.toBeChecked();
+  // A click, not check(): turning it on goes straight to TV home, so the switch is gone before
+  // check() could see it checked (it then waits for it until the test times out).
+  await toggle.click();
   await expect(page.getByTestId("tv-home")).toBeVisible();
   expect(await page.evaluate(() => window.localStorage.getItem("ps4upload.tv_mode.v1"))).toBe("on");
   expect(errors).toEqual([]);
