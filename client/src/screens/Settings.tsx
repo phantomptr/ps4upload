@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { Bug, Heart, Info } from "lucide-react";
+import { Bug, CircleHelp, Heart, Info } from "lucide-react";
 import { Card, PageHeader } from "../components/Card";
 import { useEngineVersion } from "../lib/useEngineVersion";
 import { LANGUAGES, useLangStore, useTr } from "../state/lang";
@@ -78,6 +78,13 @@ export default function Settings() {
         >
           <Heart className="h-4 w-4" aria-hidden />
           {tr("thanks_nav")}
+        </Link>
+        <Link
+          to="/faq"
+          className="mt-2 flex w-fit items-center gap-2 text-sm font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline"
+        >
+          <CircleHelp className="h-4 w-4" aria-hidden />
+          {tr("nav_faq")}
         </Link>
       </Card>
     </div>

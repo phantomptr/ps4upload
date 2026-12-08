@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { ArrowUpDown, Bug, Cable, Cpu, FolderTree, Gamepad2, HardDriveDownload, Library, PackagePlus, ScrollText, Settings, Wand2 } from "lucide-react";
+import { ArrowUpDown, Bug, Cable, CircleHelp, Cpu, FolderTree, Gamepad2, HardDriveDownload, Library, PackagePlus, ScrollText, Settings, Wand2 } from "lucide-react";
 
 export interface NavItem {
   to: string;
@@ -27,3 +27,6 @@ export const NAV_ITEMS: NavItem[] = [
 ];
 
 export const PHONE_NAV_ITEMS: NavItem[] = NAV_ITEMS.filter((i) => !i.desktopOnly);
+
+/** Help, under the sidebar's screens (desktop); Settings links to them on a phone. */
+export const HELP_ITEMS: NavItem[] = [{ to: "/faq", key: "nav_faq", icon: CircleHelp }];

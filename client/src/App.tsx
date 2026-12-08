@@ -9,6 +9,7 @@ import Library from "./screens/Library";
 import Saves from "./screens/Saves";
 import Cheats from "./screens/Cheats";
 import Files from "./screens/Files";
+import FAQ from "./screens/FAQ";
 import Logs from "./screens/Logs";
 import Payloads from "./screens/Payloads";
 import Settings from "./screens/Settings";
@@ -33,6 +34,7 @@ export default function App() {
         <Route path="/bug-report" element={<BugReport />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/about" element={<About />} />
+        <Route path="/faq" element={<FAQ />} />
         <Route path="/thanks" element={<Thanks />} />
         <Route path="*" element={<Navigate to="/connection" replace />} />
       </Route>
