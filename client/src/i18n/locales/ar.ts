@@ -213,7 +213,7 @@ const ar: Translations = {
   about: "حول",
   app_version: "إصدار التطبيق",
   engine_version: "إصدار المحرك",
-  early_version_note: "إصدار مبكر. لم يُجرَّب على جهاز PS4 بعد.",
+  early_version_note: "إصدار مبكر. جُرِّب فقط على PS4 Pro بإصدار النظام 9.00.",
   open_about: "المزيد عن هذا التطبيق",
   about_intro: "الإصدارات والروابط والجديد.",
   about_versions: "الإصدارات",

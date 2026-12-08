@@ -213,7 +213,7 @@ const hi: Translations = {
   about: "परिचय",
   app_version: "ऐप संस्करण",
   engine_version: "इंजन संस्करण",
-  early_version_note: "शुरुआती संस्करण। अभी PS4 पर परखा नहीं गया है।",
+  early_version_note: "शुरुआती संस्करण। केवल फ़र्मवेयर 9.00 वाले PS4 Pro पर परखा गया है।",
   open_about: "इस ऐप के बारे में और जानें",
   about_intro: "संस्करण, लिंक और नया क्या है।",
   about_versions: "संस्करण",

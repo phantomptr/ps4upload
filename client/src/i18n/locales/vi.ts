@@ -213,7 +213,7 @@ const vi: Translations = {
   about: "Giới thiệu",
   app_version: "Phiên bản ứng dụng",
   engine_version: "Phiên bản bộ máy",
-  early_version_note: "Phiên bản sớm. Chưa được thử trên PS4.",
+  early_version_note: "Phiên bản sớm. Mới chỉ thử trên PS4 Pro với firmware 9.00.",
   open_about: "Thêm về ứng dụng này",
   about_intro: "Phiên bản, liên kết và điểm mới.",
   about_versions: "Phiên bản",

@@ -213,7 +213,7 @@ const id: Translations = {
   about: "Tentang",
   app_version: "Versi aplikasi",
   engine_version: "Versi mesin",
-  early_version_note: "Versi awal. Belum dicoba di PS4.",
+  early_version_note: "Versi awal. Baru dicoba di PS4 Pro dengan firmware 9.00.",
   open_about: "Selengkapnya tentang aplikasi ini",
   about_intro: "Versi, tautan, dan yang baru.",
   about_versions: "Versi",

@@ -213,7 +213,7 @@ const hu: Translations = {
   about: "Névjegy",
   app_version: "Az alkalmazás verziója",
   engine_version: "A motor verziója",
-  early_version_note: "Korai verzió. PS4-en még nincs kipróbálva.",
+  early_version_note: "Korai verzió. Csak egy 9.00-s firmware-ű PS4 Prón kipróbálva.",
   open_about: "Bővebben az alkalmazásról",
   about_intro: "Verziók, hivatkozások és újdonságok.",
   about_versions: "Verziók",

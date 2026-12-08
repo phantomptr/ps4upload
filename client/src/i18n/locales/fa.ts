@@ -213,7 +213,7 @@ const fa: Translations = {
   about: "درباره",
   app_version: "نسخه برنامه",
   engine_version: "نسخه موتور",
-  early_version_note: "نسخه اولیه. هنوز روی PS4 آزمایش نشده است.",
+  early_version_note: "نسخه اولیه. فقط روی یک PS4 Pro با فریمور 9.00 آزمایش شده است.",
   open_about: "اطلاعات بیشتر درباره این برنامه",
   about_intro: "نسخه‌ها، پیوندها و تازه‌ها.",
   about_versions: "نسخه‌ها",

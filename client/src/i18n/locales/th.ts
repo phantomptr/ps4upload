@@ -213,7 +213,7 @@ const th: Translations = {
   about: "เกี่ยวกับ",
   app_version: "เวอร์ชันแอป",
   engine_version: "เวอร์ชันเอนจิน",
-  early_version_note: "เวอร์ชันแรกเริ่ม ยังไม่ได้ทดสอบบน PS4",
+  early_version_note: "เวอร์ชันแรกเริ่ม ทดสอบแล้วเฉพาะบน PS4 Pro เฟิร์มแวร์ 9.00",
   open_about: "ข้อมูลเพิ่มเติมเกี่ยวกับแอปนี้",
   about_intro: "เวอร์ชัน ลิงก์ และสิ่งใหม่",
   about_versions: "เวอร์ชัน",

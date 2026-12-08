@@ -213,7 +213,7 @@ const bn: Translations = {
   about: "সম্পর্কে",
   app_version: "অ্যাপের সংস্করণ",
   engine_version: "ইঞ্জিনের সংস্করণ",
-  early_version_note: "প্রাথমিক সংস্করণ। এখনও PS4-এ পরীক্ষা করা হয়নি।",
+  early_version_note: "প্রাথমিক সংস্করণ। শুধু ফার্মওয়্যার 9.00-এর একটি PS4 Pro-তে পরীক্ষা করা হয়েছে।",
   open_about: "এই অ্যাপ সম্পর্কে আরও",
   about_intro: "সংস্করণ, লিঙ্ক এবং নতুন কী।",
   about_versions: "সংস্করণ",

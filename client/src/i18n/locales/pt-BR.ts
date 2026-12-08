@@ -213,7 +213,7 @@ const ptBR: Translations = {
   about: "Sobre",
   app_version: "Versão do app",
   engine_version: "Versão do motor",
-  early_version_note: "Versão inicial. Ainda não testada em um PS4.",
+  early_version_note: "Versão inicial. Testada apenas em um PS4 Pro com firmware 9.00.",
   open_about: "Mais sobre este app",
   about_intro: "Versões, links e novidades.",
   about_versions: "Versões",

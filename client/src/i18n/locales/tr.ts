@@ -213,7 +213,7 @@ const tr: Translations = {
   about: "Hakkında",
   app_version: "Uygulama sürümü",
   engine_version: "Motor sürümü",
-  early_version_note: "Erken sürüm. Henüz bir PS4'te denenmedi.",
+  early_version_note: "Erken sürüm. Yalnızca 9.00 sistem yazılımlı bir PS4 Pro'da denendi.",
   open_about: "Bu uygulama hakkında daha fazlası",
   about_intro: "Sürümler, bağlantılar ve yenilikler.",
   about_versions: "Sürümler",

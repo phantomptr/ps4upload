@@ -6,10 +6,19 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
-- **First development build.** The repository, the PS4 helper, the engine and the app shell.
-- **Install screen.** Pick or drop .pkg files and the PS4 installs them one after another,
-  straight from your computer. A .pkg already on the PS4 can be installed from Files. Games can
-  uninstall a game (save data stays). Not tested on a PS4 yet from the app.
-- **About screen, getting-started steps and storage.** About shows the app, engine and helper
-  versions, links and what's new; Connection walks you through the first steps and shows each
-  PS4's model, firmware and free space (internal and USB drives). Not tested on a PS4 yet.
+Tested on a PS4 Pro with firmware 9.00 (GoldHEN, the ELF loader on port 9021). Other models and
+firmware are not tested yet.
+
+- **Uploads to the PS4.** Files and folders, with resume after a stop and a check that every byte
+  arrived (about 35–40 MB/s on a wired PS4 Pro).
+- **Files.** Browse the PS4, make, rename and delete folders, download files.
+- **Install.** Pick or drop .pkg files: the PS4 downloads each one straight from your computer
+  and installs it (a 5 GB game took about a minute and a half), one after another. A .pkg already
+  on the PS4 can be installed from Files. "Already installed" offers to uninstall and install again.
+- **Games.** Everything installed, with icons, versions, sizes and add-ons; uninstall a game (save
+  data stays). Starting games from the app is not available yet.
+- **Connection.** Finds PS4s on your network, sends the helper and updates it, and shows each
+  PS4's model, firmware and free space (internal and USB drives). First steps for a new user.
+- **Logs and bug reports.** A Logs screen with the app's and the PS4 helper's logs. A bug report
+  includes the PS4's logs, read over FTP when the helper does not answer.
+- **About.** Versions, links and what's new.

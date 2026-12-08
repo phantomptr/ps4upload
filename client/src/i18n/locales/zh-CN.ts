@@ -213,7 +213,7 @@ const zhCN: Translations = {
   about: "关于",
   app_version: "应用版本",
   engine_version: "引擎版本",
-  early_version_note: "早期版本，尚未在 PS4 上测试。",
+  early_version_note: "早期版本，仅在固件 9.00 的 PS4 Pro 上测试过。",
   open_about: "关于本应用的更多信息",
   about_intro: "版本、链接和新功能。",
   about_versions: "版本",

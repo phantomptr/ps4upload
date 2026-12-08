@@ -213,7 +213,7 @@ const ko: Translations = {
   about: "정보",
   app_version: "앱 버전",
   engine_version: "엔진 버전",
-  early_version_note: "초기 버전입니다. 아직 PS4에서 테스트하지 않았습니다.",
+  early_version_note: "초기 버전입니다. 펌웨어 9.00의 PS4 Pro에서만 테스트했습니다.",
   open_about: "이 앱에 대해 더 보기",
   about_intro: "버전, 링크, 새로운 기능.",
   about_versions: "버전",

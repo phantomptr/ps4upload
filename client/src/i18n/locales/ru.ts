@@ -213,7 +213,7 @@ const ru: Translations = {
   about: "О приложении",
   app_version: "Версия приложения",
   engine_version: "Версия движка",
-  early_version_note: "Ранняя версия. Ещё не проверена на PS4.",
+  early_version_note: "Ранняя версия. Проверена только на PS4 Pro с прошивкой 9.00.",
   open_about: "Подробнее о приложении",
   about_intro: "Версии, ссылки и что нового.",
   about_versions: "Версии",

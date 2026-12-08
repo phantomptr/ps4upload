@@ -213,7 +213,7 @@ const it: Translations = {
   about: "Informazioni",
   app_version: "Versione dell'app",
   engine_version: "Versione del motore",
-  early_version_note: "Versione iniziale. Non ancora provata su una PS4.",
+  early_version_note: "Versione iniziale. Provata solo su una PS4 Pro con firmware 9.00.",
   open_about: "Altre informazioni sull'app",
   about_intro: "Versioni, link e novità.",
   about_versions: "Versioni",

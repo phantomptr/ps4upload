@@ -213,7 +213,7 @@ const zhTW: Translations = {
   about: "關於",
   app_version: "應用程式版本",
   engine_version: "引擎版本",
-  early_version_note: "早期版本，尚未在 PS4 上測試。",
+  early_version_note: "早期版本，僅在韌體 9.00 的 PS4 Pro 上測試過。",
   open_about: "關於本應用程式的更多資訊",
   about_intro: "版本、連結和新功能。",
   about_versions: "版本",

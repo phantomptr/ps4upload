@@ -214,7 +214,7 @@ const en: Translations = {
   about: "About",
   app_version: "App version",
   engine_version: "Engine version",
-  early_version_note: "Early version. Not tested on a PS4 yet.",
+  early_version_note: "Early version. Tested on a PS4 Pro with firmware 9.00 only.",
   open_about: "More about this app",
   about_intro: "Versions, links and what's new.",
   about_versions: "Versions",

@@ -213,7 +213,7 @@ const ja: Translations = {
   about: "このアプリについて",
   app_version: "アプリのバージョン",
   engine_version: "エンジンのバージョン",
-  early_version_note: "初期バージョンです。まだ PS4 では試していません。",
+  early_version_note: "初期バージョンです。ファームウェア 9.00 の PS4 Pro でのみ試しています。",
   open_about: "このアプリの詳細",
   about_intro: "バージョン、リンク、新機能。",
   about_versions: "バージョン",
