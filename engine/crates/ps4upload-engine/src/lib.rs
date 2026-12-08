@@ -10,6 +10,7 @@
 
 pub mod api;
 pub mod bugreport;
+pub mod ftp_fetch;
 pub mod games;
 pub mod logs;
 pub mod pkg_host;
