@@ -104,8 +104,9 @@ has() { printf '%s\n' "$CHANGED" | grep -qE "$1"; }
 check version-sync node scripts/update-version.js --check
 check changelog node scripts/release/changelog-release.mjs "$V" --previous "$LAST" --check
 check i18n node scripts/i18n-coverage.mjs
-if has '^scripts/'; then
-  check scripts-tests bash -c 'node --test scripts/*.test.mjs scripts/release/*.test.mjs'
+check tauri-versions node scripts/check-tauri-versions.mjs
+if has '^(scripts|\.github)/'; then
+  check scripts-tests bash -c 'node --test scripts/*.test.mjs scripts/release/*.test.mjs .github/scripts/*.test.mjs'
 fi
 if has '\.rs$'; then
   check engine-fmt bash -c "cd engine && cargo fmt --all --check"

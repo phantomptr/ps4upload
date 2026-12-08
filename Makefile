@@ -39,7 +39,7 @@ help:
 	@echo "  make test            engine fmt/clippy/tests + client typecheck/lint/tests"
 	@echo "  make fmt / lint      format / lint everything"
 	@echo "  make clean"
-	@echo "  make release-check   version sync, i18n coverage, release scripts' tests (RELEASING.md)"
+	@echo "  make release-check   quick pre-release checks, one summary (FULL=1: with the tests; RELEASING.md)"
 	@echo "  make security        known-vulnerable dependencies, licenses, pinned actions, secrets"
 	@echo "  make sync-version [V=x.y.z]   sync every version file to VERSION (or set it first)"
 	@echo "  make dist            a desktop bundle for this computer (heavy)"
@@ -147,12 +147,11 @@ ava1-app-gen:
 sync-version:
 	node scripts/update-version.js $(V)
 
-# The checks a release PR must pass before release-tag will take it (seconds, no builds).
-release-check: test-scripts
-	node scripts/update-version.js --check
-	node scripts/i18n-coverage.mjs
-	node scripts/check-tauri-versions.mjs
-	@if command -v shellcheck >/dev/null; then shellcheck scripts/release/*.sh; else echo "shellcheck not installed: skipped"; fi
+# The quick checks a release PR must pass (scripts/release/release-check.sh: version sync, Tauri
+# versions, i18n, the scripts' tests, shellcheck, the security scan). FULL=1 adds the engine,
+# client and payload host tests (heavy).
+release-check:
+	scripts/release/release-check.sh $(if $(FULL),--full,)
 
 test-scripts:
 	node --test scripts/*.test.mjs scripts/release/*.test.mjs .github/scripts/*.test.mjs

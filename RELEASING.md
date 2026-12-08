@@ -28,17 +28,24 @@ scripts/release/verify-release.sh v0.0.1 --promote
 
 1. **Notes.** In the PR, write what changed under `## Unreleased` at the top of `CHANGELOG.md`, in
    plain user words. Say what was not tested ("Not tested on a PS4 yet").
-2. **Checks.** `make release-check`: version files match `VERSION`, every locale translates every
-   English string, the release scripts' tests pass.
-3. **Merge** the PR once `PR gate` passed: `scripts/release/merge-when-green.sh <pr>`.
+2. **Checks.** `make release-check` (`scripts/release/release-check.sh`): version files match
+   `VERSION`, the Tauri npm packages match the Rust crates, every locale translates every English
+   string, the scripts' tests, shellcheck and the security scan, with one summary at the end.
+   Seconds to a minute, no builds; `make release-check FULL=1` adds the engine, client and payload
+   host tests (heavy: leave those to CI on a hot machine).
+3. **Merge** the PR once `PR gate` passed: `scripts/release/merge-when-green.sh <pr>`. It merges
+   only on a passing gate. When the gate failed only because of a runner or an apt mirror
+   (`gate-failures.mjs` says `infra`), it re-runs the failed jobs once and waits again.
 4. **Tag.** `gh workflow run release-tag.yml --ref main -f version=0.0.1`. It refuses a version
    that is not newer than the last one or already tagged, a CHANGELOG that is not ready, and a
    main commit whose `ci` run did not pass. Then it writes the version into every file, renames
    `## Unreleased` to `## 0.0.1`, commits that on top of main, tags the commit, pushes only the
    tag and dispatches `publish.yml`. `-f prerelease=false` makes it the latest release at once.
+   A `ci` run that failed gets 5 minutes before release-tag gives up, so an automatic re-run of a
+   runner failure can start.
 5. **Publish** (about 30 minutes) builds the helper ELF, the engine for five systems, the desktop
    apps with the engine and the helper inside, and creates the release with every file plus
-   `SHA256SUMS`. Its last job runs `verify-release.sh`.
+   `SHA256SUMS`. Its last job runs `verify-release.sh --deep`. See "What publish checks" below.
 6. **Promote** after a PS4 test: `scripts/release/verify-release.sh v0.0.1 --promote`.
 
 ### What a release carries
@@ -61,6 +68,27 @@ program) and the helper is a resource (`ps4upload.elf`). Both are added by
 ...`), so `tauri dev` and CI's `cargo check` do not need them. The sidecar file must be named
 `client/src-tauri/binaries/ps4upload-engine-<target triple>[.exe]`; `publish.yml` and `make dist`
 put it there.
+
+### What publish checks
+
+- **Before building:** the tag matches `VERSION`, and the release was not already promoted.
+- **Faster start:** the desktop builds do their setup while the helper builds, and wait for the
+  helper ELF only when they need it (`wait-for-artifact.mjs`; if the helper build failed, they
+  stop at once).
+- **Virus scan:** the `virus-scan` job scans each build's files with ClamAV, with that day's
+  signatures, as they are uploaded (`scan-artifacts.mjs`, `clamscan-parallel.sh`).
+  `create-release` scans anything it did not cover before publishing. A hit stops the release.
+- **Every file:** the release folder must match `expected-assets.sh` exactly, none empty.
+- **Provenance:** each file gets a signed record that this workflow built it from this tag.
+  Anyone can check a download: `gh attestation verify <file> -R phantomptr/ps4upload`.
+- **Latest:** a release published as full (`prerelease=false`) never moves "latest" back to an
+  older version.
+- **After publishing:** `verify-release.sh --deep` checks every file is on the release,
+  `SHA256SUMS` names them all, and the helper ELF matches its checksum and its provenance.
+- **Retries:** apt goes through main's `scripts/ci-apt.sh` (a fix on main reaches an existing
+  tag), and Tauri bundling is tried three times. A failed run asks `rerun-failed.yml` to re-run
+  its failed jobs once it has finished, up to twice; a real error fails three times and stays
+  failed for a person to read. A dry run is never re-run.
 
 ## After a release
 
@@ -87,9 +115,14 @@ publish failed on a Tauri package mismatch; `scripts/check-tauri-versions.mjs` n
 
 - **release-tag says ci did not pass:** fix it or re-run a flake (`gh run rerun <id> --failed`),
   then dispatch again. Nothing was tagged. `-f force=true` skips the wait (emergencies only).
-- **publish failed after the tag:** re-run its failed jobs (`gh run rerun <id> --failed`), or
-  dispatch it again for the same tag: `gh workflow run publish.yml --ref v0.0.1 -f tag=v0.0.1`.
-  It refuses to rebuild a release that was already promoted.
+- **publish failed after the tag:** it re-runs its failed jobs by itself, up to twice
+  (`rerun-failed.yml`). If it is still red, read why: `node scripts/release/gate-failures.mjs
+  <run id>` sorts each failure into runner trouble or a real error. Then re-run its failed jobs
+  (`gh run rerun <id> --failed`), or dispatch it again for the same tag:
+  `gh workflow run publish.yml --ref v0.0.1 -f tag=v0.0.1`. It refuses to rebuild a release that
+  was already promoted.
+- **virus-scan or the release scan found something:** do not publish. Download the build
+  artifact from the run, scan it yourself, and find out which file and why before anything else.
 - **Wrong notes or a broken build shipped:** a tag cannot be moved or deleted (the tag ruleset).
   Fix it on main and cut the next version.
 
