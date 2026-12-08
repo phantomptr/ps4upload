@@ -3,11 +3,18 @@
 # Check a published GitHub release, and optionally promote it.
 #
 #   scripts/release/verify-release.sh vX.Y.Z            # check only
+#   scripts/release/verify-release.sh vX.Y.Z --deep     # also SHA256SUMS and the provenance record
 #   scripts/release/verify-release.sh vX.Y.Z --promote  # check, then make it the latest release
 #
 # Checks that the release exists, is not a draft, and carries every file in
 # scripts/release/expected-assets.sh, none of them empty. Files on the release that the list does
-# not name are printed and left alone. publish.yml's verify job runs this after every release.
+# not name are printed and left alone. publish.yml's verify job runs this with --deep after every
+# release.
+#
+# --deep downloads SHA256SUMS and the helper ELF (both small): SHA256SUMS must name every
+# expected file, the ELF must match its line, and `gh attestation verify` must find the signed
+# build provenance publish.yml recorded for it (a gh too old for that command is reported, not
+# failed).
 #
 # --promote runs `gh release edit vX.Y.Z --prerelease=false --latest` once every check passes, and
 # refuses a version older than the current latest release (that would move everyone back).
@@ -15,13 +22,15 @@
 
 set -euo pipefail
 
-usage() { echo "usage: $0 vX.Y.Z [--promote]" >&2; exit 2; }
+usage() { echo "usage: $0 vX.Y.Z [--deep | --promote]" >&2; exit 2; }
 tag="${1:-}"
 [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || usage
 promote=0
+deep=0
 case "${2:-}" in
   "") ;;
   --promote) promote=1 ;;
+  --deep) deep=1 ;;
   *) usage ;;
 esac
 [ "$#" -le 2 ] || usage
@@ -65,6 +74,40 @@ extra="$(cut -f1 <<<"$assets" | grep -vxF -f <(printf '%s\n' "$expected") || tru
 if [[ -n "$extra" ]]; then
   echo "note  not in expected-assets.sh (left alone):"
   while IFS= read -r x; do echo "        $x"; done <<<"$extra"
+fi
+
+if (( deep )) && (( ! fail )); then
+  work="$(mktemp -d)"
+  elf="ps4upload-$version.elf"
+  if ! gh release download "$tag" --dir "$work" --pattern SHA256SUMS --pattern "$elf" >/dev/null 2>&1; then
+    echo "FAIL  could not download SHA256SUMS and $elf"; fail=1
+  else
+    while IFS= read -r name; do
+      [[ -n "$name" && "$name" != SHA256SUMS ]] || continue
+      if ! awk '{ sub(/^\*/, "", $2); print $2 }' "$work/SHA256SUMS" | grep -qxF "$name"; then
+        echo "FAIL  SHA256SUMS does not list $name"; fail=1
+      fi
+    done <<<"$expected"
+    want="$(awk -v n="$elf" '{ f = $2; sub(/^\*/, "", f) } f == n { print $1 }' "$work/SHA256SUMS")"
+    if command -v sha256sum >/dev/null; then
+      got="$(sha256sum "$work/$elf" | cut -d' ' -f1)"
+    else
+      got="$(shasum -a 256 "$work/$elf" | cut -d' ' -f1)"
+    fi
+    if [[ -z "$want" || "$got" != "$want" ]]; then
+      echo "FAIL  $elf does not match SHA256SUMS"; fail=1
+    else
+      echo "ok    SHA256SUMS names every file; $elf matches it"
+    fi
+    if ! gh attestation --help >/dev/null 2>&1; then
+      echo "note  this gh has no 'attestation' command: provenance not checked"
+    elif gh attestation verify "$work/$elf" --repo "$(gh repo view --json nameWithOwner --jq .nameWithOwner)" >/dev/null 2>&1; then
+      echo "ok    $elf has this repository's build provenance"
+    else
+      echo "FAIL  no valid build provenance for $elf (gh attestation verify)"; fail=1
+    fi
+  fi
+  rm -rf "$work"
 fi
 
 total="$(grep -c . <<<"$assets" || true)"
