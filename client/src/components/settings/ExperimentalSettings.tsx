@@ -10,6 +10,7 @@ import { useTr } from "../../state/lang";
 export function ExperimentalSettings() {
   const tr = useTr();
   const launchGames = useExperimental((s) => s.launchGames);
+  const deleteUsers = useExperimental((s) => s.deleteUsers);
   const error = useExperimental((s) => s.error);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -38,6 +39,20 @@ export function ExperimentalSettings() {
         label={tr("experimental_launch")}
         hint={tr("experimental_launch_hint")}
         testId="experimental-launch"
+      />
+      <Toggle
+        checked={deleteUsers === true}
+        disabled={deleteUsers === null || busy}
+        onChange={(on) => {
+          setBusy(true);
+          void useExperimental
+            .getState()
+            .setDeleteUsers(on)
+            .finally(() => setBusy(false));
+        }}
+        label={tr("experimental_delete_users")}
+        hint={tr("experimental_delete_users_hint")}
+        testId="experimental-delete-users"
       />
       {error != null && (
         <p role="alert" className="mt-2 text-sm text-[var(--color-bad)]">

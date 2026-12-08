@@ -50,6 +50,11 @@ export type ActivityKind =
   /** The offline PlayStation Network sign-in sent, or undone (Users). */
   | "np_signin"
   | "np_restore"
+  /** A user renamed, given a picture (or the old one put back), or deleted on the PS4 (Users). */
+  | "user_rename"
+  | "user_picture"
+  | "user_picture_restore"
+  | "user_delete"
   /** A copy of the PS4 on this computer before a reset (Users). */
   | "console_backup"
   /** An install stopped on the PS4 (Install), a USB drive ejected (Hardware). */
@@ -82,6 +87,10 @@ export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   "account_restore",
   "np_signin",
   "np_restore",
+  "user_rename",
+  "user_picture",
+  "user_picture_restore",
+  "user_delete",
   "console_backup",
   "install_cancel",
   "eject",
@@ -174,6 +183,10 @@ const KIND_GROUP: Record<ActivityKind, Exclude<KindFilter, "all">> = {
   account_restore: "console",
   np_signin: "console",
   np_restore: "console",
+  user_rename: "console",
+  user_picture: "console",
+  user_picture_restore: "console",
+  user_delete: "console",
   console_backup: "saves",
   install_cancel: "install",
   eject: "console",
