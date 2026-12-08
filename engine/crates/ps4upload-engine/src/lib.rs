@@ -117,6 +117,10 @@ impl AppState {
     pub fn from_env() -> AppState {
         let data_dir = ps4upload_core::state_dir::state_dir();
         logs::init(data_dir.as_deref());
+        // Copies from network sources left by an earlier run (sources/fetch.rs).
+        if let Some(root) = sources::fetch::staging_root() {
+            sources::fetch::sweep_staging(&root, Duration::from_secs(24 * 3600));
+        }
         let client = match data_dir.clone() {
             Some(dir) => match Client::open(&dir.join("ava")) {
                 Ok(c) => Some(Arc::new(c)),

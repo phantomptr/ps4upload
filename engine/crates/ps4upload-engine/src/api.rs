@@ -444,8 +444,20 @@ pub async fn transfer_add(State(st): State<AppState>, Json(b): Json<NewTransfer>
             format!("{} does not exist", src.display()),
         );
     }
+    // A copy fetched from a network source goes once its upload is over (sources/fetch.rs).
+    let staged = crate::sources::fetch::staging_root()
+        .and_then(|root| crate::sources::fetch::staging_dir_of(&root, &src));
     match st.transfers.add(c, addr, src, dest) {
-        Ok(id) => Json(json!({ "id": id })).into_response(),
+        Ok(id) => {
+            if let Some(dir) = staged {
+                crate::sources::fetch::release_after_transfer(
+                    st.transfers.clone(),
+                    id.clone(),
+                    dir,
+                );
+            }
+            Json(json!({ "id": id })).into_response()
+        }
         Err(e) => api_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", e.to_string()),
     }
 }

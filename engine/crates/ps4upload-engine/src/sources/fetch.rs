@@ -6,6 +6,11 @@
 //! to `dest_dir` when given, else to a folder of the engine's own (`<data>/staging/sources/<id>`).
 //! A file is written as `<name>.part` and renamed once whole, so a cut-off copy is never taken
 //! for a finished one.
+//!
+//! The engine's own copies are temporary: one whose upload is done or cancelled is removed
+//! ([`release_after_transfer`], started by `POST /api/transfers`), a failed upload keeps it for a
+//! retry, a fetch that failed or was stopped removes what it wrote, and at engine start
+//! [`sweep_staging`] removes any left from more than a day before.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -79,14 +84,123 @@ fn view_of(j: &Job) -> View {
     v
 }
 
+/// The folder of the engine's own copies: `<data>/staging/sources` (in tests, one temp folder).
+pub fn staging_root() -> Option<PathBuf> {
+    #[cfg(test)]
+    {
+        static ROOT: OnceLock<PathBuf> = OnceLock::new();
+        Some(ROOT.get_or_init(|| super::test_dir("staging")).clone())
+    }
+    #[cfg(not(test))]
+    {
+        ps4upload_core::state_dir::state_dir().map(|d| d.join("staging").join("sources"))
+    }
+}
+
 /// Where a fetch with no `dest_dir` goes.
 fn staging(id: &str) -> Result<PathBuf, String> {
-    #[cfg(test)]
-    let base = Some(super::test_dir("staging"));
-    #[cfg(not(test))]
-    let base = ps4upload_core::state_dir::state_dir().map(|d| d.join("staging").join("sources"));
-    base.map(|b| b.join(id))
+    staging_root()
+        .map(|b| b.join(id))
         .ok_or_else(|| "no data folder to copy into; give dest_dir".to_string())
+}
+
+/// The fetch folder (`<staging root>/<fetch id>`) holding `src`, when `src` is one of the
+/// engine's own copies.
+pub fn staging_dir_of(root: &Path, src: &Path) -> Option<PathBuf> {
+    let rest = src.strip_prefix(root).ok()?;
+    let first = rest.components().next()?;
+    let id = first.as_os_str().to_str()?;
+    (id.starts_with('f') && rest.components().count() >= 2).then(|| root.join(id))
+}
+
+/// An upload in this state no longer needs its copy: done, cancelled, or gone from the queue.
+/// A failed one can be retried, so its copy stays.
+pub fn releases(state: Option<crate::transfers::State>) -> bool {
+    use crate::transfers::State as T;
+    matches!(state, None | Some(T::Done) | Some(T::Cancelled))
+}
+
+/// Uploads still reading each fetch folder.
+fn holds() -> &'static Mutex<HashMap<PathBuf, usize>> {
+    static H: OnceLock<Mutex<HashMap<PathBuf, usize>>> = OnceLock::new();
+    H.get_or_init(Default::default)
+}
+
+/// How often a held copy's upload is looked at.
+const HOLD_POLL: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// Removes the fetch folder `dir` once the upload `transfer` is done or cancelled (and no other
+/// upload reads it). A failed upload keeps it: a retry needs it.
+pub fn release_after_transfer(
+    transfers: Arc<crate::transfers::Transfers>,
+    transfer: String,
+    dir: PathBuf,
+) {
+    *holds()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .entry(dir.clone())
+        .or_insert(0) += 1;
+    tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(HOLD_POLL).await;
+            if releases(transfers.get(&transfer).map(|v| v.state)) {
+                break;
+            }
+        }
+        let last = {
+            let mut h = holds().lock().unwrap_or_else(|e| e.into_inner());
+            let n = h.get_mut(&dir).map(|n| {
+                *n -= 1;
+                *n
+            });
+            if n == Some(0) {
+                h.remove(&dir);
+            }
+            n == Some(0)
+        };
+        if last {
+            let _ = tokio::fs::remove_dir_all(&dir).await;
+            ps4upload_core::clog!(Info, "sources", "copy {} removed", dir.display());
+        }
+    });
+}
+
+/// Removes the fetch folders in `root` last changed more than `older_than` ago (left by an
+/// engine that stopped before their uploads ended). Returns how many went.
+pub fn sweep_staging(root: &Path, older_than: std::time::Duration) -> usize {
+    let Ok(rd) = std::fs::read_dir(root) else {
+        return 0;
+    };
+    let mut n = 0;
+    for e in rd.flatten() {
+        let old = e
+            .metadata()
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.elapsed().ok())
+            .is_some_and(|age| age > older_than);
+        if old {
+            let p = e.path();
+            let gone = if p.is_dir() {
+                std::fs::remove_dir_all(&p)
+            } else {
+                std::fs::remove_file(&p)
+            };
+            if gone.is_ok() {
+                n += 1;
+            }
+        }
+    }
+    if n > 0 {
+        ps4upload_core::clog!(
+            Info,
+            "sources",
+            "removed {n} old copies from {}",
+            root.display()
+        );
+    }
+    n
 }
 
 #[derive(Deserialize)]
@@ -195,8 +309,15 @@ pub async fn start(Json(b): Json<FetchBody>) -> Response {
     let base = src.trim_end_matches('/').to_string();
     let is_dir = entry.is_dir;
     let job = Arc::clone(&j);
+    // Our own folder is removed whole when the copy does not finish; a folder the caller gave is
+    // left as it is (only the cut-off file goes).
+    let own = b.dest_dir.as_deref().is_none_or(|d| d.trim().is_empty());
+    let own_dir = dest.clone();
     tokio::spawn(async move {
         let r = copy_all(&job, &files, &base, is_dir, &local_path).await;
+        if r.is_err() && own {
+            let _ = tokio::fs::remove_dir_all(&own_dir).await;
+        }
         let mut v = job.view.lock().unwrap_or_else(|e| e.into_inner());
         match r {
             Ok(()) => v.state = State::Done,
@@ -347,6 +468,60 @@ mod tests {
             tokio::time::sleep(std::time::Duration::from_millis(10)).await;
         }
         panic!("the fetch did not end");
+    }
+
+    #[test]
+    fn only_our_own_copies_are_released_and_only_when_their_upload_is_over() {
+        use crate::transfers::State as T;
+        let root = Path::new("/data/staging/sources");
+        assert_eq!(
+            staging_dir_of(root, Path::new("/data/staging/sources/f0a1b2/game.pkg")),
+            Some(root.join("f0a1b2"))
+        );
+        assert_eq!(
+            staging_dir_of(root, Path::new("/data/staging/sources/f0a1b2/dir/x/y.bin")),
+            Some(root.join("f0a1b2"))
+        );
+        // The fetch folder itself, someone else's folder, a file elsewhere: never.
+        assert_eq!(
+            staging_dir_of(root, Path::new("/data/staging/sources/f0a1b2")),
+            None
+        );
+        assert_eq!(
+            staging_dir_of(root, Path::new("/data/staging/sources/mine/x.pkg")),
+            None
+        );
+        assert_eq!(staging_dir_of(root, Path::new("/Users/me/x.pkg")), None);
+        assert!(releases(Some(T::Done)));
+        assert!(releases(Some(T::Cancelled)));
+        assert!(releases(None));
+        assert!(!releases(Some(T::Failed)));
+        assert!(!releases(Some(T::Running)));
+        assert!(!releases(Some(T::Queued)));
+    }
+
+    #[test]
+    fn the_sweep_removes_only_copies_older_than_a_day() {
+        let root = crate::sources::test_dir("sweep");
+        let old = root.join("fold");
+        let new = root.join("fnew");
+        std::fs::create_dir_all(old.join("sub")).unwrap();
+        std::fs::create_dir_all(&new).unwrap();
+        std::fs::write(old.join("sub/a.pkg"), b"x").unwrap();
+        std::fs::write(new.join("b.pkg"), b"x").unwrap();
+        std::fs::write(root.join("stray.part"), b"x").unwrap();
+        let two_days = std::time::SystemTime::now() - std::time::Duration::from_secs(48 * 3600);
+        for p in [&old, &root.join("stray.part")] {
+            std::fs::File::open(p)
+                .unwrap()
+                .set_modified(two_days)
+                .unwrap();
+        }
+        let day = std::time::Duration::from_secs(24 * 3600);
+        assert_eq!(sweep_staging(&root, day), 2);
+        assert!(!old.exists() && !root.join("stray.part").exists());
+        assert!(new.join("b.pkg").exists());
+        assert_eq!(sweep_staging(&root.join("missing"), day), 0);
     }
 
     #[tokio::test]

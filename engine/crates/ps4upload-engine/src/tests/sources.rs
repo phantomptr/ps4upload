@@ -122,3 +122,55 @@ async fn a_source_form_needs_a_name_and_a_server() {
         "{v}"
     );
 }
+
+/// A copy fetched for an upload goes once the upload is done.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_fetched_copy_is_removed_once_its_upload_is_done() {
+    crate::sources::pool::testing::install_global(&[("/cleanup-test/one.bin", b"some bytes")]);
+    let node = TestNode::start().await;
+    let a = start(state(Some(node.client.clone()))).await;
+    let (_, v) = req(
+        a,
+        "POST",
+        "/api/sources",
+        &body(json!({ "source": {"name": "NAS", "protocol": "smb", "host": "10.0.0.9", "share": "g"} })),
+    )
+    .await;
+    let id = v["id"].as_str().unwrap().to_string();
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/sources/fetch",
+        &body(json!({ "path": format!("remote://{id}/cleanup-test/one.bin") })),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    let fetch = v["id"].as_str().unwrap().to_string();
+    let local = std::path::PathBuf::from(v["local_path"].as_str().unwrap());
+    for _ in 0..200 {
+        let (_, f) = req(a, "GET", &format!("/api/sources/fetch/{fetch}"), b"").await;
+        if f["state"] == "done" {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert!(local.is_file());
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/transfers",
+        &body(json!({ "addr": "127.0.0.1", "src": local, "dest": "/data/up" })),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    let t = v["id"].as_str().unwrap().to_string();
+    wait_for(a, &t, |t| t["state"] == "done").await;
+    assert_eq!(node.file("/data/up/one.bin").unwrap(), b"some bytes");
+    for _ in 0..100 {
+        if !local.parent().unwrap().exists() {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    panic!("the copy {} was not removed", local.display());
+}

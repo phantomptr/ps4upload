@@ -375,7 +375,10 @@ on a source is named `remote://<source id>/<path>` everywhere the API takes a pa
 `POST /api/ps4/install/preflight` and `POST /api/ps4/install/stream`. Stream & install then reads
 the package from the source as the PS4 asks for it (nothing is copied to this computer), serving
 it on the package server like a local file. To upload a file or folder from a source to the PS4,
-fetch it first and queue the copy (`local_path`) with `POST /api/transfers`.
+fetch it first and queue the copy (`local_path`) with `POST /api/transfers`. A copy in the engine's own folder (no
+`dest_dir`: `<data>/staging/sources/<fetch id>`) is removed once its upload is done or cancelled
+(a failed upload keeps it for a retry), when the fetch fails or is stopped, and, left from an
+earlier run, at engine start when it is more than a day old.
 
 Passwords and SSH keys are stored in the data folder's `sources.json`, each encrypted (AES-256-GCM)
 with a key made for this install (`sources.key`, readable by this user only); the API, the logs and
