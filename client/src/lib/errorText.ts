@@ -40,6 +40,18 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
   bad_request: "err_bad_request",
   internal: "err_internal",
   cancelled: "err_cancelled",
+  // Remote Play pairing and sessions (the engine's rp.rs).
+  wrong_pin: "rp_err_wrong_pin",
+  not_answering: "rp_err_not_answering",
+  no_account: "rp_err_no_account",
+  not_registered: "rp_err_not_registered",
+};
+
+/** Remote Play's own words for reasons other screens word more generally: there, "busy" is a
+ *  stream already running and "refused" is the PS4 turning the pairing down. */
+const RP_REASON_KEYS: Readonly<Record<string, string>> = {
+  busy: "rp_err_busy",
+  refused: "rp_err_refused",
 };
 
 /** AVA1 status codes (the `ava1` crate's `gen::ERR_*`) the helper refuses with. ERR_IO (12) is
@@ -241,6 +253,19 @@ export function failedWith(tr: Tr, key: string, raw: string | undefined, params?
   return `${words}\n${tr("err_details", { details: why.details })}`;
 }
 
+/** A Remote Play failure in words (the Play screen). */
+export function explainRemotePlayError(err: unknown): PlainError {
+  const p = explainError(err);
+  const own =
+    err instanceof EngineError && err.kind === "http" && err.reason ? RP_REASON_KEYS[err.reason] : undefined;
+  return own ? { key: own, details: p.details } : p;
+}
+
+/** A Remote Play failure as text, with its details line. */
+export function remotePlayErrorText(tr: Tr, err: unknown): string {
+  return plainText(tr, explainRemotePlayError(err));
+}
+
 /** The engine said the helper isn't running or this PS4 isn't paired: Connection fixes both. */
 export function needsConnection(err: unknown): boolean {
   return err instanceof EngineError && (err.reason === "helper_not_running" || err.reason === "not_paired");
@@ -253,6 +278,7 @@ export const ALL_ERROR_KEYS: readonly string[] = [
     ...Object.values(AVA1_KEYS),
     ...Object.values(ERRNO_KEYS),
     ...Object.values(INSTALL_KEYS),
+    ...Object.values(RP_REASON_KEYS),
     "err_engine_unreachable",
     "err_timeout",
     "err_bad_response",

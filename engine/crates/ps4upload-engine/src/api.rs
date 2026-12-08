@@ -580,31 +580,43 @@ pub(crate) async fn text_call_pub(
 }
 
 async fn text_call(st: &AppState, addr: Option<String>, method: u16, body: Value) -> Response {
-    let (c, addr) = match client_and_addr(st, addr) {
-        Ok(v) => v,
-        Err(r) => return *r,
-    };
+    match text_call_value(st, addr, method, body).await {
+        Ok(v) => Json(v).into_response(),
+        Err(r) => *r,
+    }
+}
+
+/// [`text_call`], with the helper's `{ok:true, ...}` answer as a value for the caller to use.
+pub(crate) async fn text_call_value(
+    st: &AppState,
+    addr: Option<String>,
+    method: u16,
+    body: Value,
+) -> Result<Value, Box<Response>> {
+    let (c, addr) = client_and_addr(st, addr)?;
     let body = serde_json::to_vec(&body).unwrap_or_default();
     let reply = match c
         .call(&addr, method, &body, ps4upload_ava1::CALL_TIMEOUT)
         .await
     {
         Ok(r) => r,
-        Err(e) => return ava1_err(&e),
+        Err(e) => return Err(Box::new(ava1_err(&e))),
     };
     let Ok(v) = serde_json::from_slice::<Value>(&reply) else {
-        return api_err(
+        return Err(Box::new(api_err(
             StatusCode::BAD_GATEWAY,
             "unsupported",
             "the helper's answer was not readable",
-        );
+        )));
     };
     if v.get("ok") == Some(&Value::Bool(true)) {
-        return Json(v).into_response();
+        return Ok(v);
     }
+    // The helper's `{ok:false, err, code}` as an HTTP error. Kept inline: the API description
+    // generator follows calls two deep from a handler, and these are the routes' error answers.
     let err = v.get("err").and_then(Value::as_str).unwrap_or("");
     let code = v.get("code").and_then(Value::as_str).unwrap_or("");
-    match err {
+    let refusal = match err {
         "bad_request" => api_err(
             StatusCode::BAD_REQUEST,
             "bad_request",
@@ -645,7 +657,8 @@ async fn text_call(st: &AppState, addr: Option<String>, method: u16, body: Value
             "unsupported",
             format!("the helper said: {err}"),
         ),
-    }
+    };
+    Err(Box::new(refusal))
 }
 
 #[derive(Deserialize)]
@@ -702,6 +715,12 @@ pub async fn app_running(State(st): State<AppState>, Query(q): Query<PathQuery>)
         json!({ "op": "running" }),
     )
     .await
+}
+
+/// `GET /api/ps4/rp/readiness?addr=` → `{ok, foreground, slot, account_id, slots:[{slot, user_id}]}`:
+/// the PSN account id (base64) Remote Play registration needs, read from the PS4's registry.
+pub async fn rp_readiness(State(st): State<AppState>, Query(q): Query<PathQuery>) -> Response {
+    text_call(&st, q.addr, gen::METHOD_RP_READINESS, json!({})).await
 }
 
 /// `GET /api/ps4/temps?addr=` → `{ok:true, cpu, soc}` (Celsius; null when the PS4 does not say).

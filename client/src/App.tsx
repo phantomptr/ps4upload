@@ -10,6 +10,7 @@ import Home from "./screens/Home";
 import Hardware from "./screens/Hardware";
 import Install from "./screens/Install";
 import Library from "./screens/Library";
+import RemotePlay from "./screens/RemotePlay";
 import Saves from "./screens/Saves";
 import Search from "./screens/Search";
 import Captures from "./screens/Captures";
@@ -40,6 +41,7 @@ export default function App() {
         <Route path="/library" element={<Library />} />
         <Route path="/install" element={<Install />} />
         <Route path="/games" element={<Games />} />
+        <Route path="/play" element={<RemotePlay />} />
         <Route path="/saves" element={<Saves />} />
         <Route path="/captures" element={<Captures />} />
         <Route path="/disk-usage" element={<DiskUsage />} />

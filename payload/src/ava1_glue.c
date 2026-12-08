@@ -16,6 +16,7 @@
 #include "heap.h"
 #include "install.h"
 #include "plog.h"
+#include "rp_account.h"
 
 #include <errno.h>
 #include <pthread.h>
@@ -205,6 +206,7 @@ static int rpc(uint16_t method, const uint8_t *body, uint32_t body_len, uint8_t 
         return text_rc(apps_lifecycle((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
     case AVA1_METHOD_PKG_INSTALL: return text_rc(install_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
     case AVA1_METHOD_HW_TEMPS: return text_rc(apps_temps(out, cap, out_len), out, cap, out_len);
+    case AVA1_METHOD_RP_READINESS: return text_rc(rp_readiness(out, cap, out_len), out, cap, out_len);
     case AVA1_METHOD_FS_VOLUMES: return text_rc(apps_volumes(out, cap, out_len), out, cap, out_len);
     case AVA1_METHOD_POWER_CONTROL: return text_rc(apps_power((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
     default: return mgmt_error(out, cap, out_len, AVA1_ERR_UNKNOWN_METHOD, "unsupported");

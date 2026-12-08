@@ -2,7 +2,8 @@
 name = "ps4upload-engine"
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+# GPL-3.0-or-later; src/rp_ws.rs is AGPL-3.0-only (see ../ps4upload-rp/README.md).
+license = "GPL-3.0-or-later AND AGPL-3.0-only"
 
 [lib]
 name = "ps4upload_engine"
@@ -21,9 +22,11 @@ webui = ["dep:rust-embed", "dep:mime_guess"]
 [dependencies]
 anyhow.workspace = true
 ava1.workspace = true
-axum.workspace = true
+# "ws": Remote Play's picture, sound and pad over one WebSocket (rp_ws.rs).
+axum = { workspace = true, features = ["ws"] }
 ps4upload-ava1 = { path = "../ps4upload-ava1" }
 ps4upload-core = { path = "../ps4upload-core" }
+ps4upload-rp = { path = "../ps4upload-rp" }
 serde.workspace = true
 tower-http.workspace = true
 serde_json.workspace = true

@@ -16,6 +16,7 @@ confidence-threshold = 0.9
 unused-allowed-license = "allow"
 allow = [
   "GPL-3.0-or-later",          # our own crates
+  "AGPL-3.0-only",             # our Remote Play code (ported AGPL code; owner's choice, LICENSES/)
   "LGPL-2.1-or-later",         # offered by r-efi (alongside MIT/Apache)
   "MPL-2.0",                   # attohttpc (igd-next), cssparser/selectors (Tauri), option-ext
   "Apache-2.0",

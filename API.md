@@ -120,6 +120,44 @@ Apps built into the firmware and home-screen folders are left out. Icons are kep
 
 An older helper answers these with 501 `unsupported`.
 
+## Remote Play
+
+**Not tried on a PS4 yet.** Play the PS4 from the computer: pair once with the PIN from the PS4's
+Settings › Remote Play Connection Settings › Add Device, then start a session and attach to it
+over the WebSocket. One session per PS4. The pairing is kept in `<data dir>/rp/<console MAC>.json`
+(file mode 0600); the PIN, the keys and the account id are never logged (log category
+`remoteplay`).
+
+| Route | Answer |
+|---|---|
+| `GET /api/ps4/rp/readiness?addr=` | `{"ok":true,"foreground":n,"slot":n,"account_id":"<base64>","slots":[{"slot","user_id"}]}`: the signed-in user's PSN account id from the PS4's registry (needs the helper) |
+| `POST /api/ps4/rp/regist` `{"addr","pin","account_id"?}` | `{"ok":true,"nickname","mac"}`. Without `account_id` the engine reads it through readiness (helper down: 502 `helper_not_running`). PIN not 8 digits: 400 `bad_request`; wrong or expired PIN: 403 `wrong_pin`; no answer to the pairing search (Add Device screen not open, or Remote Play off): 504 `not_answering`; no PSN account signed in: 409 `no_account`; other refusals: 502 `refused` |
+| `GET /api/ps4/rp/status?addr=` | `{"registered":bool,"nickname"?,"mac"?,"session":"idle"\|"starting"\|"streaming"\|"ending","error"?}` (`error`: why the last session ended, when it was not our stop) |
+| `POST /api/ps4/rp/forget` `{"addr"}`, `DELETE /api/ps4/rp/forget?addr=` | `{"ok":true,"forgotten":bool}` (a running session is stopped first) |
+| `POST /api/ps4/rp/wake` `{"addr"}` | `{"ok":true}`: a wake message (DDP on UDP 987) with the stored pairing; not paired: 409 `not_registered` |
+| `POST /api/ps4/rp/start` `{"addr","height":720\|1080,"fps":30\|60}` | `{"ok":true,"session":"starting","width","height","fps"}` (defaults 720 and 30; 1080 needs a PS4 Pro). Not paired: 409 `not_registered`; a session already running: 409 `busy`. A PS4 in rest mode is woken first. Failures later (the PS4 refused, its one Remote Play slot is still held) show in `status.error` and on the WebSocket |
+| `POST /api/ps4/rp/stop` `{"addr"}` | `{"ok":true,"stopped":bool}` (false: nothing was running) |
+| `GET /api/ps4/rp/ws?addr=` | WebSocket to the running session (below). A browser page only from the app's own origins (403 `not_allowed` otherwise) |
+
+The WebSocket, engine → app:
+
+- Binary records `[u8 kind][u8 flags][u64 BE µs][payload]` (a 10-byte header; the time is the
+  engine's, from the session's start): kind 0 = the H.264 parameter sets (Annex-B SPS/PPS),
+  1 = one H.264 access unit (Annex-B; flags bit 0 = keyframe), 3 = the 14-byte audio header
+  (channels, bits, rate u32 BE, frame size u32 BE), 4 = one Opus packet. A page that attaches gets
+  the stage, the two headers and then a keyframe.
+- Text JSON: `{"stage":"starting"|"waking"|"streaming"|"ending"|"idle","error"?}` (after `idle`
+  the socket closes), `{"rumble":[strong,weak]}` (0-255), `{"light":[r,g,b]}`, `{"stats":{...}}`
+  once a second, `{"pong":t}`.
+
+App → engine: text `{"pad":{"buttons","l2","r2","lx","ly","rx","ry","touch":[x,y]|null}}`,
+`{"keyframe":true}`, `{"stop":true}`, `{"ping":t}`; or the pad as 20 binary bytes: `'P'`,
+buttons u32 LE, l2, r2 (0-255), lx, ly, rx, ry (i16 LE, down and right positive), touching (0/1),
+touch x, y (u16 LE, 0-1919 × 0-941). Buttons are the DualShock 4 bits: ✕ 1, ○ 2, □ 4, △ 8,
+left 16, right 32, up 64, down 128, L1 256, R1 512, L3 1024, R3 2048, OPTIONS 4096, SHARE 8192,
+touch pad click 16384, PS 32768. A page that leaves only detaches (the pad is let go); the session
+runs until stopped.
+
 ## Package library (this computer)
 
 | Route | Answer |
@@ -345,7 +383,9 @@ Resources: `ps4upload://catalog` (every route), `ps4upload://openapi` (the docum
 `ps4upload://docs/api` (this page) and `ps4upload://consoles/{addr}/status`. Prompts:
 `install_game`, `diagnose_connection`, `back_up_saves`. A `src`, `dest_file` or `dir` is a path on
 the computer the engine runs on; every other path is on the PS4. Launching and closing a game have
-no tool of their own, as neither is safe on a PS4 yet.
+no tool of their own, as neither is safe on a PS4 yet. Remote Play has no tool of its own either:
+its routes (`/api/ps4/rp/*`) are reached through `api_request`, so pairing, waking, starting and
+stopping a session ask you first, and the picture and controller WebSocket is for the app only.
 
 **Tools that can lose something.** They are marked `destructiveHint: true`, so an assistant that
 follows the annotations asks you first; keep them on "ask" in your assistant:

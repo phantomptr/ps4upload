@@ -39,6 +39,8 @@ export function defaultAnswer(path: string): Answer {
       return { body: { transfers: [] } };
     case "/api/ps4/games":
       return { body: { games: [] } };
+    case "/api/ps4/rp/status":
+      return { body: { registered: false, session: "idle" } };
     case "/api/ps4/disk-usage":
       return {
         body: {

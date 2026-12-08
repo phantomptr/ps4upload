@@ -1,3 +1,6 @@
 {
-  "de": ["console_name_optional"]
+  "*": ["rp_q_1080_60"],
+  "de": ["console_name_optional", "nav_remote_play"],
+  "fr": ["nav_remote_play"],
+  "id": ["nav_remote_play"]
 }

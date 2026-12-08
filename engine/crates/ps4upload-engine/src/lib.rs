@@ -27,6 +27,8 @@ pub mod payloads;
 pub mod pkg_host;
 pub mod pkg_rename;
 pub mod preflight;
+pub mod rp;
+pub mod rp_ws;
 pub mod saves;
 pub mod scan_jobs;
 pub mod search;
@@ -89,6 +91,8 @@ pub struct AppState {
     pub pkg_host: Arc<pkg_host::PkgHost>,
     /// The package library's parsed headers, per file.
     pub library: Arc<library::LibraryCache>,
+    /// Remote Play sessions, one per PS4.
+    pub rp: Arc<rp::RpState>,
     /// The consoles a payload is being sent to now (one send at a time per console).
     pub sending: Arc<payloads::Sending>,
     /// The update check (GitHub's releases list, and its last answer).
@@ -136,6 +140,7 @@ impl AppState {
             games: Arc::default(),
             pkg_host: Arc::default(),
             library: Arc::default(),
+            rp: Arc::default(),
             sending: Arc::default(),
             updates: Arc::default(),
             scans: Arc::default(),
@@ -255,6 +260,17 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/apps/running", get(api::app_running))
         .route("/api/ps4/volumes", get(api::volumes))
         .route("/api/ps4/temps", get(api::temps))
+        .route("/api/ps4/rp/readiness", get(api::rp_readiness))
+        .route("/api/ps4/rp/regist", post(rp::regist))
+        .route("/api/ps4/rp/status", get(rp::status))
+        .route(
+            "/api/ps4/rp/forget",
+            post(rp::forget).delete(rp::forget_delete),
+        )
+        .route("/api/ps4/rp/wake", post(rp::wake))
+        .route("/api/ps4/rp/start", post(rp::start))
+        .route("/api/ps4/rp/stop", post(rp::stop))
+        .route("/api/ps4/rp/ws", get(rp_ws::ws))
         .route("/api/ps4/power", post(api::power))
         .route("/api/ps4/install", post(api::install_start))
         .route("/api/ps4/install/probe", get(api::install_probe))

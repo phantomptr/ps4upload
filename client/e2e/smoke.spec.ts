@@ -14,6 +14,7 @@ const SIDEBAR = [
   "Library",
   "Install",
   "Games",
+  "Remote Play",
   "Saves",
   "Screenshots & clips",
   "Disk usage",
@@ -61,6 +62,7 @@ test("every screen renders with a PS4 whose helper answers", async ({ page }) =>
   // The screens asked the made-up engine, and only it.
   expect(asked).toContain("/api/ps4/status");
   expect(asked).toContain("/api/transfers");
+  expect(asked).toContain("/api/ps4/rp/status");
 });
 
 test("the app opens on Home once a PS4 is added, and on Connection before", async ({ page }) => {

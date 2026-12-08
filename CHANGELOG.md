@@ -70,6 +70,10 @@ What's new in PS4Upload, written for humans.
   look. **MCP & API** in the sidebar has the setup commands, the tool list and every route of the
   engine's API, which is now also described at `/api/openapi.json`. See "Use with an AI assistant
   (MCP)" in the README. Not tested with an assistant on a PS4 yet.
+- **Remote Play (in progress).** A Remote Play screen: pair once with the number from the PS4's
+  Add Device screen, then play the PS4 in the app with its picture and sound, using a controller
+  connected to the computer or the keyboard, in a window or full screen (720p, or 1080p on a PS4
+  Pro). Wake a PS4 in rest mode from the app. Not tried on a PS4 yet.
 - **Package details.** Details on a package in Library or Install shows what it is before you
   install it: its icon, title, Title ID, content ID, version, type (game, update, add-on), size
   and the firmware it needs. It warns when your PS4's firmware is older than that, and when an

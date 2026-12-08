@@ -36,6 +36,7 @@ fn state(client: Option<Arc<Client>>) -> AppState {
         games: Arc::default(),
         pkg_host: Arc::default(),
         library: Arc::default(),
+        rp: Arc::default(),
         sending: Arc::default(),
         // The update check goes nowhere unless a test points it at a stand-in.
         updates: Arc::new(update::Updates::new("http://127.0.0.1:9/releases")),
@@ -1334,4 +1335,128 @@ async fn the_helper_logs_end_through_the_api() {
     );
 }
 
+/// Remote Play routes that need no console: pairing without a helper, a start without a pairing,
+/// the stored pairing's status and forget, and the checks on what is sent.
+#[tokio::test(flavor = "multi_thread")]
+async fn remote_play_routes_without_a_console() {
+    let node = TestNode::start().await;
+    let data = node.scratch().join("rp-data");
+    std::fs::create_dir_all(&data).unwrap();
+    let client = Client::open(&node.scratch().join("rp-ava"))
+        .unwrap()
+        .with_port(closed_port());
+    let mut st = state(Some(Arc::new(client)));
+    st.data_dir = Some(data.clone());
+    let a = start(st).await;
+
+    // No account id given and no helper to read it from.
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/rp/regist",
+        br#"{"addr":"127.0.0.1","pin":"1234 5678"}"#,
+    )
+    .await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (502, Some("helper_not_running")),
+        "{v}"
+    );
+    // A PIN that is not 8 digits is refused before anything is asked of the PS4.
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/rp/regist",
+        br#"{"addr":"127.0.0.1","pin":"123"}"#,
+    )
+    .await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (400, Some("bad_request")),
+        "{v}"
+    );
+    let (code, _) = req(a, "POST", "/api/ps4/rp/regist", br#"{"pin":"12345678"}"#).await;
+    assert_eq!(code, 400);
+
+    // Not paired yet.
+    let (code, v) = req(a, "GET", "/api/ps4/rp/status?addr=127.0.0.1", b"").await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["registered"], false);
+    assert_eq!(v["session"], "idle");
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/rp/start",
+        br#"{"addr":"127.0.0.1","height":720,"fps":30}"#,
+    )
+    .await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (409, Some("not_registered")),
+        "{v}"
+    );
+    let (code, v) = req(a, "POST", "/api/ps4/rp/wake", br#"{"addr":"127.0.0.1"}"#).await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (409, Some("not_registered")),
+        "{v}"
+    );
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/rp/start",
+        br#"{"addr":"127.0.0.1","height":480}"#,
+    )
+    .await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (400, Some("bad_request")),
+        "{v}"
+    );
+    let (code, v) = req(a, "POST", "/api/ps4/rp/stop", br#"{"addr":"127.0.0.1"}"#).await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["stopped"], false);
+
+    // A stored pairing shows in the status (without its keys) and goes with forget.
+    let creds = ps4upload_rp::Credentials {
+        regist_key: "00112233445566778899aabbccddeeff".into(),
+        rp_key: "ffeeddccbbaa99887766554433221100".into(),
+        mac: "AABBCCDDEEFF".into(),
+        nickname: "PS4-123".into(),
+    };
+    rp::save(&data, "127.0.0.1", &creds).unwrap();
+    let (code, v) = req(a, "GET", "/api/ps4/rp/status?addr=127.0.0.1", b"").await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["registered"], true);
+    assert_eq!(v["nickname"], "PS4-123");
+    assert!(v.get("regist_key").is_none() && v.get("rp_key").is_none());
+    let (code, v) = req(a, "DELETE", "/api/ps4/rp/forget?addr=127.0.0.1", b"").await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["forgotten"], true);
+    let (code, v) = req(a, "POST", "/api/ps4/rp/forget", br#"{"addr":"127.0.0.1"}"#).await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["forgotten"], false);
+
+    // Without a data folder there is nowhere to keep a pairing.
+    let b = start(state(None)).await;
+    let (code, _) = req(b, "POST", "/api/ps4/rp/start", br#"{"addr":"127.0.0.1"}"#).await;
+    assert_eq!(code, 503);
+}
+
+/// A page from another site may not open the Remote Play WebSocket.
+#[tokio::test(flavor = "multi_thread")]
+async fn remote_play_ws_refuses_other_sites() {
+    let a = start(state(None)).await;
+    let mut s = tokio::net::TcpStream::connect(a).await.unwrap();
+    let head = format!(
+        "GET /api/ps4/rp/ws?addr=127.0.0.1 HTTP/1.1\r\nHost: {a}\r\nConnection: Upgrade\r\n\
+         Upgrade: websocket\r\nSec-WebSocket-Version: 13\r\n\
+         Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nOrigin: https://example.com\r\n\r\n"
+    );
+    s.write_all(head.as_bytes()).await.unwrap();
+    let mut out = vec![0u8; 512];
+    let n = s.read(&mut out).await.unwrap();
+    let text = String::from_utf8_lossy(&out[..n]);
+    assert!(text.starts_with("HTTP/1.1 403"), "{text}");
+}
 mod storage;

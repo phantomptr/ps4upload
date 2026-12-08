@@ -1,0 +1,122 @@
+import { describe, expect, it } from "vitest";
+import { explainError, explainRemotePlayError } from "../lib/errorText";
+import { ENGINE_URL, EngineError } from "./engine";
+import {
+  remotePlayWsUrl,
+  rpForget,
+  rpRegister,
+  rpStart,
+  rpStatus,
+  rpStop,
+  rpWake,
+} from "./remotePlay";
+
+/** A fetch that records what it was asked and answers `status` with `body`. */
+function answering(status: number, body: string) {
+  const calls: { url: string; method?: string; body?: unknown }[] = [];
+  const fetchImpl = async (url: string, init?: RequestInit) => {
+    calls.push({
+      url,
+      method: init?.method,
+      body: typeof init?.body === "string" ? JSON.parse(init.body) : undefined,
+    });
+    return new Response(body, { status });
+  };
+  return { calls, fetchImpl };
+}
+
+async function failure(p: Promise<unknown>): Promise<EngineError> {
+  const err = await p.then(
+    () => undefined,
+    (e: unknown) => e,
+  );
+  expect(err).toBeInstanceOf(EngineError);
+  return err as EngineError;
+}
+
+describe("remote play API", () => {
+  it("reads the status", async () => {
+    const { calls, fetchImpl } = answering(200, '{"registered":true,"nickname":"PS4-123","session":"streaming"}');
+    await expect(rpStatus("192.168.1.50", { fetchImpl })).resolves.toEqual({
+      registered: true,
+      nickname: "PS4-123",
+      session: "streaming",
+      error: null,
+    });
+    expect(calls[0].url).toBe(`${ENGINE_URL}/api/ps4/rp/status?addr=192.168.1.50`);
+  });
+
+  it("an unknown session word is idle", async () => {
+    const { fetchImpl } = answering(200, '{"registered":false,"session":"odd","error":"gone"}');
+    const s = await rpStatus("ps4", { fetchImpl });
+    expect(s).toEqual({ registered: false, nickname: null, session: "idle", error: "gone" });
+  });
+
+  it("pairs with the PIN", async () => {
+    const { calls, fetchImpl } = answering(200, '{"ok":true,"nickname":"PS4-123","mac":"aabbccddeeff"}');
+    await expect(rpRegister("192.168.1.50", "1234 5678", { fetchImpl })).resolves.toEqual({
+      nickname: "PS4-123",
+      mac: "aabbccddeeff",
+    });
+    expect(calls[0]).toEqual({
+      url: `${ENGINE_URL}/api/ps4/rp/regist`,
+      method: "POST",
+      body: { addr: "192.168.1.50", pin: "1234 5678" },
+    });
+  });
+
+  it("a wrong PIN has its own words", async () => {
+    const { fetchImpl } = answering(403, '{"error":"The PIN was wrong","reason":"wrong_pin"}');
+    const err = await failure(rpRegister("ps4", "11111111", { fetchImpl }));
+    expect(err.reason).toBe("wrong_pin");
+    expect(explainRemotePlayError(err).key).toBe("rp_err_wrong_pin");
+  });
+
+  it("maps the other refusals", () => {
+    const e = (reason: string) => new EngineError("http", "x", 409, reason);
+    expect(explainRemotePlayError(e("not_answering")).key).toBe("rp_err_not_answering");
+    expect(explainRemotePlayError(e("no_account")).key).toBe("rp_err_no_account");
+    expect(explainRemotePlayError(e("not_registered")).key).toBe("rp_err_not_registered");
+    expect(explainRemotePlayError(e("busy")).key).toBe("rp_err_busy");
+    expect(explainRemotePlayError(e("refused")).key).toBe("rp_err_refused");
+    expect(explainRemotePlayError(e("refused")).details).toContain("refused");
+    // Other screens keep their general words for these two.
+    expect(explainError(e("busy")).key).toBe("err_busy");
+    expect(explainError(e("refused")).key).toBe("err_refused");
+    expect(explainRemotePlayError(e("helper_not_running")).key).toBe("err_helper_not_running");
+    expect(explainRemotePlayError(new Error("x")).key).toBe("err_request_failed");
+  });
+
+  it("starts, stops, wakes and forgets", async () => {
+    const start = answering(200, '{"ok":true,"session":"starting","width":1920,"height":1080,"fps":60}');
+    await expect(rpStart("ps4", { height: 1080, fps: 60 }, { fetchImpl: start.fetchImpl })).resolves.toEqual({
+      width: 1920,
+      height: 1080,
+      fps: 60,
+    });
+    expect(start.calls[0].body).toEqual({ addr: "ps4", height: 1080, fps: 60 });
+
+    const stop = answering(200, '{"ok":true,"stopped":true}');
+    await expect(rpStop("ps4", { fetchImpl: stop.fetchImpl })).resolves.toBe(true);
+    expect(stop.calls[0].url).toBe(`${ENGINE_URL}/api/ps4/rp/stop`);
+
+    const wake = answering(200, '{"ok":true}');
+    await rpWake("ps4", { fetchImpl: wake.fetchImpl });
+    expect(wake.calls[0]).toMatchObject({ method: "POST", body: { addr: "ps4" } });
+
+    const forget = answering(200, '{"ok":true,"forgotten":false}');
+    await expect(rpForget("ps4", { fetchImpl: forget.fetchImpl })).resolves.toBe(false);
+  });
+
+  it("a start without a pairing says so", async () => {
+    const { fetchImpl } = answering(409, '{"error":"not paired","reason":"not_registered"}');
+    const err = await failure(rpStart("ps4", { height: 720, fps: 30 }, { fetchImpl }));
+    expect(err.status).toBe(409);
+    expect(explainRemotePlayError(err).key).toBe("rp_err_not_registered");
+  });
+
+  it("the WebSocket address follows the engine's", () => {
+    expect(remotePlayWsUrl("192.168.1.50")).toBe("ws://127.0.0.1:19123/api/ps4/rp/ws?addr=192.168.1.50");
+    expect(remotePlayWsUrl("a b", "https://x:1")).toBe("wss://x:1/api/ps4/rp/ws?addr=a%20b");
+  });
+});
