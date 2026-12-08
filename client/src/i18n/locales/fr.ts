@@ -1184,6 +1184,15 @@ const fr: Translations = {
   firstrun_go_upload: "Envoyer des fichiers",
   firstrun_link: "Configurer étape par étape",
   firstrun_link_hint: "Configuration guidée : GoldHEN, le port du chargeur, l'ajout de la PS4, l'envoi de l'assistant et la vérification qu'il répond.",
+  // Experimental: launch and close games
+  experimental_title: "Expérimental",
+  experimental_hint: "Des fonctions encore à l'essai. Elles peuvent mal tourner sur la PS4 : elles restent donc désactivées tant que vous ne les activez pas ici. Les assistants IA qui utilisent le serveur MCP ne peuvent pas les activer.",
+  experimental_launch: "Lancer et fermer des jeux (peut faire planter la PS4 ; il faudra la redémarrer à la main)",
+  experimental_launch_hint: "Affiche Lancer et Fermer dans Jeux et permet aux outils games_launch et games_stop de fonctionner. Un lancement a déjà fait planter l'écran d'accueil de la PS4 ; ce n'est pas testé sur une PS4 depuis.",
+  games_launch_confirm: "Lancer {name} sur la PS4 ?",
+  games_launch_yes: "Lancer quand même",
+  games_experimental_warning: "C'est expérimental et cela peut faire planter la PS4. Si c'est le cas, redémarrez la PS4 avec son bouton d'alimentation et refaites le jailbreak.",
+  err_experimental_off: "Le lancement et la fermeture des jeux sont désactivés. Cela peut faire planter la PS4 ; activez-le dans Réglages › Expérimental si vous l'acceptez.",
 };
 
 export default fr;

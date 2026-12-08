@@ -1184,6 +1184,15 @@ const de: Translations = {
   firstrun_go_upload: "Dateien hochladen",
   firstrun_link: "Schritt für Schritt einrichten",
   firstrun_link_hint: "Geführte Einrichtung: GoldHEN, Loader-Port, PS4 hinzufügen, Helfer senden und prüfen, ob er antwortet.",
+  // Experimental: launch and close games
+  experimental_title: "Experimentell",
+  experimental_hint: "Funktionen, die noch erprobt werden. Sie können auf der PS4 schiefgehen und sind daher aus, bis du sie hier einschaltest. KI-Assistenten, die den MCP-Server nutzen, können sie nicht einschalten.",
+  experimental_launch: "Spiele starten und schließen (kann die PS4 abstürzen lassen; du musst sie dann von Hand neu starten)",
+  experimental_launch_hint: "Zeigt Starten und Schließen unter Spiele an und lässt die Werkzeuge games_launch und games_stop arbeiten. Ein Start hat einmal den Startbildschirm der PS4 abstürzen lassen; seitdem ist es nicht auf einer PS4 getestet.",
+  games_launch_confirm: "{name} auf der PS4 starten?",
+  games_launch_yes: "Trotzdem starten",
+  games_experimental_warning: "Das ist experimentell und kann die PS4 abstürzen lassen. Falls das passiert, starte die PS4 mit ihrem Netzschalter neu und führe den Jailbreak erneut aus.",
+  err_experimental_off: "Spiele starten und schließen ist ausgeschaltet. Es kann die PS4 abstürzen lassen; schalte es unter Einstellungen › Experimentell ein, wenn du das in Kauf nimmst.",
 };
 
 export default de;

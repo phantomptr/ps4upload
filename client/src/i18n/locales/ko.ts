@@ -1184,6 +1184,15 @@ const ko: Translations = {
   firstrun_go_upload: "파일 업로드",
   firstrun_link: "단계별로 설정",
   firstrun_link_hint: "안내에 따른 설정: GoldHEN, 로더 포트, PS4 추가, 헬퍼 보내기, 응답 확인.",
+  // Experimental: launch and close games
+  experimental_title: "실험 기능",
+  experimental_hint: "아직 시험 중인 기능입니다. PS4에서 문제가 생길 수 있어 여기에서 켜기 전까지는 꺼져 있습니다. MCP 서버를 사용하는 AI 어시스턴트는 이 기능을 켤 수 없습니다.",
+  experimental_launch: "게임 실행 및 닫기 (PS4가 멈출 수 있으며, 직접 다시 시작해야 합니다)",
+  experimental_launch_hint: "게임 화면에 실행과 닫기를 표시하고 games_launch 및 games_stop 도구가 작동하도록 합니다. 실행 중 PS4 홈 화면이 멈춘 적이 있으며, 그 이후로 PS4에서 테스트되지 않았습니다.",
+  games_launch_confirm: "PS4에서 {name}을(를) 실행할까요?",
+  games_launch_yes: "그래도 실행",
+  games_experimental_warning: "실험 기능이며 PS4가 멈출 수 있습니다. 그런 경우 전원 버튼으로 PS4를 다시 시작한 뒤 탈옥을 다시 실행하세요.",
+  err_experimental_off: "게임 실행 및 닫기가 꺼져 있습니다. PS4가 멈출 수 있으니, 이를 감수한다면 설정 › 실험 기능에서 켜세요.",
 };
 
 export default ko;

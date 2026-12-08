@@ -1184,6 +1184,15 @@ const zhTW: Translations = {
   firstrun_go_upload: "上傳檔案",
   firstrun_link: "逐步設定",
   firstrun_link_hint: "引導式設定：GoldHEN、載入器連接埠、新增 PS4、傳送小幫手並檢查它是否回應。",
+  // Experimental: launch and close games
+  experimental_title: "實驗性功能",
+  experimental_hint: "仍在試驗中的功能。它們可能在 PS4 上出問題，所以預設關閉，直到你在這裡開啟。使用 MCP 伺服器的 AI 助理無法開啟它們。",
+  experimental_launch: "啟動和關閉遊戲（可能導致 PS4 當機，需要你手動重新啟動）",
+  experimental_launch_hint: "在遊戲頁面顯示「啟動」和「關閉」，並允許 games_launch 和 games_stop 工具運作。曾有一次啟動導致 PS4 主畫面當機，此後未在 PS4 上測試過。",
+  games_launch_confirm: "要在 PS4 上啟動 {name} 嗎？",
+  games_launch_yes: "仍要啟動",
+  games_experimental_warning: "這是實驗性功能，可能導致 PS4 當機。如果發生，請用電源鍵重新啟動 PS4，然後重新越獄。",
+  err_experimental_off: "啟動和關閉遊戲已關閉。它可能導致 PS4 當機；如果你接受，請在 設定 › 實驗性功能 中開啟。",
 };
 
 export default zhTW;

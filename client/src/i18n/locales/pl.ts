@@ -1184,6 +1184,15 @@ const pl: Translations = {
   firstrun_go_upload: "Wyślij pliki",
   firstrun_link: "Konfiguracja krok po kroku",
   firstrun_link_hint: "Konfiguracja z przewodnikiem: GoldHEN, port loadera, dodanie PS4, wysłanie pomocnika i sprawdzenie, czy odpowiada.",
+  // Experimental: launch and close games
+  experimental_title: "Eksperymentalne",
+  experimental_hint: "Funkcje wciąż w fazie prób. Mogą zawieść na PS4, więc są wyłączone, dopóki ich tu nie włączysz. Asystenci AI korzystający z serwera MCP nie mogą ich włączyć.",
+  experimental_launch: "Uruchamianie i zamykanie gier (może zawiesić PS4; trzeba ją wtedy uruchomić ponownie ręcznie)",
+  experimental_launch_hint: "Pokazuje Uruchom i Zamknij w Grach oraz pozwala działać narzędziom games_launch i games_stop. Uruchomienie gry raz zawiesiło ekran główny PS4; od tego czasu nie było testowane na PS4.",
+  games_launch_confirm: "Uruchomić {name} na PS4?",
+  games_launch_yes: "Uruchom mimo to",
+  games_experimental_warning: "To funkcja eksperymentalna i może zawiesić PS4. Jeśli tak się stanie, uruchom PS4 ponownie przyciskiem zasilania i zrób jailbreak jeszcze raz.",
+  err_experimental_off: "Uruchamianie i zamykanie gier jest wyłączone. Może zawiesić PS4; jeśli to akceptujesz, włącz je w Ustawienia › Eksperymentalne.",
 };
 
 export default pl;

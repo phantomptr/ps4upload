@@ -1184,6 +1184,15 @@ const zhCN: Translations = {
   firstrun_go_upload: "上传文件",
   firstrun_link: "分步设置",
   firstrun_link_hint: "引导式设置：GoldHEN、加载器端口、添加 PS4、发送助手并检查它是否响应。",
+  // Experimental: launch and close games
+  experimental_title: "实验性功能",
+  experimental_hint: "仍在试验中的功能。它们可能在 PS4 上出问题，所以默认关闭，直到你在这里打开。使用 MCP 服务器的 AI 助手无法打开它们。",
+  experimental_launch: "启动和关闭游戏（可能导致 PS4 崩溃，需要你手动重启）",
+  experimental_launch_hint: "在游戏页面显示“启动”和“关闭”，并允许 games_launch 和 games_stop 工具运行。曾有一次启动导致 PS4 主屏幕崩溃，此后未在 PS4 上测试过。",
+  games_launch_confirm: "在 PS4 上启动 {name}？",
+  games_launch_yes: "仍然启动",
+  games_experimental_warning: "这是实验性功能，可能导致 PS4 崩溃。如果发生，请用电源键重启 PS4，然后重新越狱。",
+  err_experimental_off: "启动和关闭游戏已关闭。它可能导致 PS4 崩溃；如果你接受，请在 设置 › 实验性功能 中打开。",
 };
 
 export default zhCN;

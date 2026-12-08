@@ -1184,6 +1184,15 @@ const ja: Translations = {
   firstrun_go_upload: "ファイルをアップロード",
   firstrun_link: "ステップごとにセットアップ",
   firstrun_link_hint: "ガイド付きセットアップ: GoldHEN、ローダーのポート、PS4 の追加、ヘルパーの送信、応答の確認。",
+  // Experimental: launch and close games
+  experimental_title: "試験的",
+  experimental_hint: "まだ試している段階の機能です。PS4 で問題が起きることがあるため、ここでオンにするまではオフのままです。MCP サーバーを使う AI アシスタントはオンにできません。",
+  experimental_launch: "ゲームの起動と終了（PS4 がクラッシュすることがあります。その場合は手動で再起動が必要です）",
+  experimental_launch_hint: "ゲーム画面に起動と終了を表示し、games_launch と games_stop ツールを使えるようにします。以前、起動時に PS4 のホーム画面がクラッシュしたことがあり、それ以降 PS4 ではテストしていません。",
+  games_launch_confirm: "PS4 で {name} を起動しますか？",
+  games_launch_yes: "それでも起動",
+  games_experimental_warning: "これは試験的な機能で、PS4 がクラッシュすることがあります。その場合は電源ボタンで PS4 を再起動し、もう一度脱獄してください。",
+  err_experimental_off: "ゲームの起動と終了はオフになっています。PS4 がクラッシュすることがあります。それでもよければ、設定 › 試験的 でオンにしてください。",
 };
 
 export default ja;

@@ -42,6 +42,11 @@ What's new in PS4Upload, written for humans.
   own), add the PS4, send the helper once and wait until it answers. Connection links to it any
   time. Sending the helper now uses the loader port saved for that PS4 (on Payloads or in the
   setup) everywhere in the app. Not tested on a PS4 yet.
+- **Experimental: launch and close games.** Settings › Experimental has a switch, off by default,
+  that shows Launch and Close on Games, each asking first. A launch once crashed the PS4's home
+  screen, and then the PS4 has to be restarted by hand: turn it on only if you accept that. The
+  AI assistant tools `games_launch` and `games_stop` work only while it is on, and an assistant
+  can't turn it on. Not tested on a PS4 since that crash.
 - **Home.** Once a PS4 is added the app opens on Home: the PS4's name, model and firmware, whether
   the helper runs (with Send or Update right there), free space on each drive, temperatures,
   whether a game is open, what is running now, your last few Activity entries, and one-click ways

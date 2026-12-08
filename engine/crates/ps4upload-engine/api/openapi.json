@@ -304,6 +304,30 @@
         ],
         "type": "object"
       },
+      "ExperimentalChange": {
+        "additionalProperties": false,
+        "properties": {
+          "launch_games": {
+            "description": "Launching and closing games: `true` turns it on.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "launch_games"
+        ],
+        "type": "object"
+      },
+      "ExperimentalState": {
+        "properties": {
+          "launch_games": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "launch_games"
+        ],
+        "type": "object"
+      },
       "Game": {
         "properties": {
           "add_ons": {
@@ -2134,7 +2158,7 @@
     },
     "/api/ps4/apps/launch": {
       "post": {
-        "description": "`POST /api/ps4/apps/launch {addr, title_id}` → `{ok:true, app_id}`.",
+        "description": "`POST /api/ps4/apps/launch {addr, title_id}` → `{ok:true, app_id}`; 403 `experimental_off`\nunless Settings › Experimental turned it on.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2160,7 +2184,7 @@
           },
           "403": {
             "$ref": "#/components/responses/Error",
-            "description": "Refused by the engine's address, Origin or Host guards."
+            "description": "Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/Error",
@@ -2201,7 +2225,7 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "Launch a title (not safe yet)",
+        "summary": "Launch a title (experimental, off unless turned on; not safe yet)",
         "tags": [
           "games"
         ],
@@ -2328,7 +2352,7 @@
     },
     "/api/ps4/apps/stop": {
       "post": {
-        "description": "`POST /api/ps4/apps/stop {addr}` → `{ok:true, stopped}` (false: nothing was running).",
+        "description": "`POST /api/ps4/apps/stop {addr}` → `{ok:true, stopped}` (false: nothing was running); 403\n`experimental_off` unless Settings › Experimental turned it on.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2354,7 +2378,7 @@
           },
           "403": {
             "$ref": "#/components/responses/Error",
-            "description": "Refused by the engine's address, Origin or Host guards."
+            "description": "Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/Error",
@@ -2395,7 +2419,7 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "Close the running title (not safe yet)",
+        "summary": "Close the running title (experimental, off unless turned on; not safe yet)",
         "tags": [
           "games"
         ],
@@ -6377,6 +6401,82 @@
         }
       }
     },
+    "/api/settings/experimental": {
+      "get": {
+        "description": "`GET /api/settings/experimental`: the switches.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExperimentalState"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The owner's experimental switches (launching games)",
+        "tags": [
+          "settings"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "struct"
+        }
+      },
+      "put": {
+        "description": "`PUT /api/settings/experimental` `{launch_games}`: the app's switch.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExperimentalChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Turn experimental features on or off (the owner's; agents cannot)",
+        "tags": [
+          "settings"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      }
+    },
     "/api/transfers": {
       "get": {
         "description": "`GET /api/transfers`",
@@ -7016,6 +7116,9 @@
     {
       "description": "Save data and its backups.",
       "name": "saves"
+    },
+    {
+      "name": "settings"
     },
     {
       "description": "What takes space on the PS4, and leftovers to clean up.",

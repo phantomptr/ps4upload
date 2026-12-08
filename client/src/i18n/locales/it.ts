@@ -1184,6 +1184,15 @@ const it: Translations = {
   firstrun_go_upload: "Carica file",
   firstrun_link: "Configura passo per passo",
   firstrun_link_hint: "Configurazione guidata: GoldHEN, la porta del caricatore, l'aggiunta della PS4, l'invio dell'assistente e la verifica che risponda.",
+  // Experimental: launch and close games
+  experimental_title: "Sperimentale",
+  experimental_hint: "Funzioni ancora in prova. Possono dare problemi sulla PS4, quindi restano disattivate finché non le attivi qui. Gli assistenti IA che usano il server MCP non possono attivarle.",
+  experimental_launch: "Avvia e chiudi i giochi (può mandare in crash la PS4; dovrai riavviarla a mano)",
+  experimental_launch_hint: "Mostra Avvia e Chiudi in Giochi e consente agli strumenti games_launch e games_stop di funzionare. Un avvio una volta ha mandato in crash la schermata Home della PS4; da allora non è stato testato su una PS4.",
+  games_launch_confirm: "Avviare {name} sulla PS4?",
+  games_launch_yes: "Avvia comunque",
+  games_experimental_warning: "Questa funzione è sperimentale e può mandare in crash la PS4. Se succede, riavvia la PS4 con il tasto di accensione ed esegui di nuovo il jailbreak.",
+  err_experimental_off: "L'avvio e la chiusura dei giochi sono disattivati. Possono mandare in crash la PS4; attivali in Impostazioni › Sperimentale se lo accetti.",
 };
 
 export default it;

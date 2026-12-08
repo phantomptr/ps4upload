@@ -210,6 +210,52 @@ test("the setup steps add a PS4, send the helper to the picked port and see it a
   expect(errors).toEqual([]);
 });
 
+test("Launch and Close stay hidden until Settings › Experimental turns them on, then ask first", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  let launchGames = false;
+  const launched: string[] = [];
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/settings/experimental") {
+      if (req.method() === "PUT") launchGames = (req.postDataJSON() as { launch_games: boolean }).launch_games;
+      return { body: { launch_games: launchGames } };
+    }
+    if (path === "/api/ps4/games") {
+      return { body: { games: [{ title_id: "CUSA00001", name: "Test Game", kind: "game", size: 1e9 }] } };
+    }
+    if (path === "/api/ps4/apps/launch") {
+      launched.push(String((req.postDataJSON() as { title_id: string }).title_id));
+      return { body: { ok: true, app_id: 1 } };
+    }
+    return undefined;
+  });
+  await openScreen(page, "/games", "Games");
+  await page.getByRole("button", { name: "Test Game" }).click();
+  await expect(page.getByRole("dialog", { name: "Test Game" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Launch", exact: true })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  await openScreen(page, "/settings", "Settings");
+  const toggle = page.getByTestId("experimental-launch");
+  await expect(toggle).toBeEnabled();
+  // Checked once the engine said yes.
+  await toggle.click();
+  await expect(toggle).toBeChecked();
+  expect(launchGames).toBe(true);
+
+  await openScreen(page, "/games", "Games");
+  await page.getByRole("button", { name: "Test Game" }).click();
+  await page.getByRole("button", { name: "Launch", exact: true }).click();
+  const confirm = page.getByRole("alertdialog");
+  await expect(confirm).toContainText("Start Test Game on the PS4?");
+  await expect(confirm).toContainText("can crash the PS4");
+  expect(launched).toEqual([]);
+  await page.getByRole("button", { name: "Launch anyway" }).click();
+  await expect(page.getByText("Started on the PS4.")).toBeVisible();
+  expect(launched).toEqual(["CUSA00001"]);
+  expect(errors).toEqual([]);
+});
+
 test("Accessibility settings reach the whole app and are kept", async ({ page }) => {
   const { errors } = watchErrors(page);
   await mockEngine(page);

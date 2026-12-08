@@ -1184,6 +1184,15 @@ const vi: Translations = {
   firstrun_go_upload: "Tải tệp lên",
   firstrun_link: "Thiết lập từng bước",
   firstrun_link_hint: "Thiết lập có hướng dẫn: GoldHEN, cổng trình nạp, thêm PS4, gửi trình hỗ trợ và kiểm tra xem nó có phản hồi không.",
+  // Experimental: launch and close games
+  experimental_title: "Thử nghiệm",
+  experimental_hint: "Các tính năng vẫn đang được thử. Chúng có thể gây lỗi trên PS4, nên sẽ tắt cho đến khi bạn bật ở đây. Trợ lý AI dùng máy chủ MCP không thể bật chúng.",
+  experimental_launch: "Khởi động và đóng trò chơi (có thể làm PS4 bị treo; bạn sẽ phải khởi động lại máy bằng tay)",
+  experimental_launch_hint: "Hiện nút Khởi động và Đóng trong Trò chơi, và cho phép công cụ games_launch và games_stop hoạt động. Từng có lần khởi động làm treo màn hình chính của PS4; từ đó đến nay chưa được thử lại trên PS4.",
+  games_launch_confirm: "Khởi động {name} trên PS4?",
+  games_launch_yes: "Vẫn khởi động",
+  games_experimental_warning: "Đây là tính năng thử nghiệm và có thể làm PS4 bị treo. Nếu xảy ra, hãy khởi động lại PS4 bằng nút nguồn và chạy jailbreak lại.",
+  err_experimental_off: "Tính năng khởi động và đóng trò chơi đang tắt. Nó có thể làm PS4 bị treo; hãy bật trong Cài đặt › Thử nghiệm nếu bạn chấp nhận điều đó.",
 };
 
 export default vi;

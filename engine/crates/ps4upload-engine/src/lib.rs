@@ -16,6 +16,7 @@ pub mod captures;
 pub mod cheats;
 pub mod cleanup;
 pub mod disk_usage;
+pub mod experimental;
 pub mod fpkg;
 pub mod ftp_fetch;
 pub mod games;
@@ -103,6 +104,8 @@ pub struct AppState {
     pub scans: Arc<scan_jobs::Scans>,
     /// Packages being made on this computer, and the last ones made.
     pub fpkg: Arc<fpkg::Builds>,
+    /// The experimental switches the owner turns on in the app (launching games).
+    pub experimental: Arc<experimental::Experimental>,
 }
 
 impl AppState {
@@ -133,12 +136,14 @@ impl AppState {
                 None
             }
         };
+        let experimental = Arc::new(experimental::Experimental::load(data_dir.as_deref()));
         AppState {
             client,
             discover: None,
             lifecycle: Arc::new(Lifecycle::default()),
             helper_elf: helper_elf_path(),
             transfers: Arc::default(),
+            experimental,
             data_dir,
             report_dir: None,
             games: Arc::default(),
@@ -235,6 +240,7 @@ pub(crate) fn no_client() -> Response {
 /// The routes: the API, and the MCP server (`mcp` module), which calls this same API in-process.
 pub fn router(state: AppState) -> Router {
     let data_dir = state.data_dir.clone();
+    let experimental = state.experimental.clone();
     let api = Router::new()
         .route("/api/version", get(version))
         .route("/api/openapi.json", get(openapi::serve))
@@ -336,7 +342,11 @@ pub fn router(state: AppState) -> Router {
     // The MCP server holds a clone of the API as it stands here, without /mcp itself: its tools
     // call the same routes a script does.
     let mcp_state = mcp::McpState::new(api.clone(), data_dir.as_deref());
-    api.merge(mcp::router(mcp_state)).layer(cors())
+    // The owner's experimental switches, beside /mcp and outside what the MCP server calls: an
+    // agent cannot turn them on (experimental.rs).
+    api.merge(mcp::router(mcp_state))
+        .merge(experimental::router(experimental))
+        .layer(cors())
 }
 
 /// `ps4upload-engine mcp [--url ...]`: bridges an MCP client's stdio to the running engine's
@@ -365,7 +375,8 @@ fn cors() -> tower_http::cors::CorsLayer {
                 .filter_map(|o| HeaderValue::from_str(o).ok())
                 .collect::<Vec<_>>(),
         )
-        // PUT: the app's switch for what agents may do (`/api/mcp/access`); DELETE: `/mcp`.
+        // PUT: the app's switches for what agents may do (`/api/mcp/access`) and experimental
+        // features (`/api/settings/experimental`); DELETE: `/mcp`.
         .allow_methods([Method::GET, Method::POST, Method::PUT, Method::DELETE])
         .allow_headers([header::CONTENT_TYPE])
         // The app reads the PS4's refusal code from it (also in the JSON body).

@@ -1184,6 +1184,15 @@ const es: Translations = {
   firstrun_go_upload: "Subir archivos",
   firstrun_link: "Configurar paso a paso",
   firstrun_link_hint: "Configuración guiada: GoldHEN, el puerto del cargador, añadir la PS4, enviar el asistente y comprobar que responde.",
+  // Experimental: launch and close games
+  experimental_title: "Experimental",
+  experimental_hint: "Funciones que aún se están probando. Pueden fallar en la PS4, así que están desactivadas hasta que las actives aquí. Los asistentes de IA que usan el servidor MCP no pueden activarlas.",
+  experimental_launch: "Iniciar y cerrar juegos (puede bloquear la PS4; tendrás que reiniciarla a mano)",
+  experimental_launch_hint: "Muestra Iniciar y Cerrar en Juegos y permite que funcionen las herramientas games_launch y games_stop. Un inicio bloqueó una vez la pantalla de inicio de la PS4; desde entonces no se ha probado en una PS4.",
+  games_launch_confirm: "¿Iniciar {name} en la PS4?",
+  games_launch_yes: "Iniciar de todos modos",
+  games_experimental_warning: "Esto es experimental y puede bloquear la PS4. Si pasa, reinicia la PS4 con su botón de encendido y vuelve a hacer el jailbreak.",
+  err_experimental_off: "Iniciar y cerrar juegos está desactivado. Puede bloquear la PS4; actívalo en Ajustes › Experimental si lo aceptas.",
 };
 
 export default es;

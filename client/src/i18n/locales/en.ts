@@ -1187,6 +1187,15 @@ const en: Translations = {
   firstrun_go_upload: "Upload files",
   firstrun_link: "Set up step by step",
   firstrun_link_hint: "Guided setup: GoldHEN, the loader port, adding the PS4, sending the helper and checking that it answers.",
+  // Experimental: launch and close games
+  experimental_title: "Experimental",
+  experimental_hint: "Features still being tried. They can go wrong on the PS4, so they are off until you turn them on here. AI assistants using the MCP server can't turn them on.",
+  experimental_launch: "Launch and close games (can crash the PS4; you'll need to restart it by hand)",
+  experimental_launch_hint: "Shows Launch and Close on Games, and lets the games_launch and games_stop tools work. A launch once crashed the PS4's home screen; it is not tested on a PS4 since.",
+  games_launch_confirm: "Start {name} on the PS4?",
+  games_launch_yes: "Launch anyway",
+  games_experimental_warning: "This is experimental and can crash the PS4. If it does, restart the PS4 with its power button and run the jailbreak again.",
+  err_experimental_off: "Launching and closing games is turned off. It can crash the PS4; turn it on in Settings › Experimental if you accept that.",
 };
 
 export default en;

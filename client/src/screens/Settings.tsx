@@ -6,6 +6,7 @@ import { Card, PageHeader } from "../components/Card";
 import { Toggle } from "../components/Toggle";
 import { AccessibilitySettings } from "../components/settings/AccessibilitySettings";
 import { BackupSettings } from "../components/settings/BackupSettings";
+import { ExperimentalSettings } from "../components/settings/ExperimentalSettings";
 import { SidebarSettings } from "../components/settings/SidebarSettings";
 import { TraySettings } from "../components/settings/TraySettings";
 import { STORAGE_ITEMS } from "../layout/navItems";
@@ -174,6 +175,8 @@ function AppSettings() {
       <TraySettings />
 
       <BackupSettings />
+
+      <ExperimentalSettings />
 
       <Card title={tr("nav_activity")}>
         <p className="text-sm text-[var(--color-muted)]">{tr("activity_settings_hint")}</p>

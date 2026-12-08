@@ -107,6 +107,8 @@ export function defaultAnswer(path: string): Answer {
       };
     case "/api/update/check":
       return { body: { current: VERSION, latest: VERSION, newer: false } };
+    case "/api/settings/experimental":
+      return { body: { launch_games: false } };
     case "/api/mcp/access":
       return { body: { read_only: false, setting: false, locked: false } };
     case "/api/openapi.json":

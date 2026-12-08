@@ -1184,6 +1184,15 @@ const tr: Translations = {
   firstrun_go_upload: "Dosya gönder",
   firstrun_link: "Adım adım kur",
   firstrun_link_hint: "Rehberli kurulum: GoldHEN, yükleyici bağlantı noktası, PS4'ü ekleme, yardımcıyı gönderme ve yanıt verdiğini kontrol etme.",
+  // Experimental: launch and close games
+  experimental_title: "Deneysel",
+  experimental_hint: "Hâlâ denenen özellikler. PS4'te sorun çıkarabilirler, bu yüzden sen burada açana kadar kapalı kalırlar. MCP sunucusunu kullanan yapay zekâ asistanları bunları açamaz.",
+  experimental_launch: "Oyunları başlat ve kapat (PS4 çökebilir; elle yeniden başlatman gerekir)",
+  experimental_launch_hint: "Oyunlar ekranında Başlat ve Kapat'ı gösterir, games_launch ve games_stop araçlarının çalışmasına izin verir. Bir başlatma bir kez PS4'ün ana ekranını çökertti; o zamandan beri PS4'te test edilmedi.",
+  games_launch_confirm: "{name} PS4'te başlatılsın mı?",
+  games_launch_yes: "Yine de başlat",
+  games_experimental_warning: "Bu deneyseldir ve PS4'ü çökertebilir. Böyle olursa PS4'ü güç düğmesiyle yeniden başlat ve jailbreak'i tekrar çalıştır.",
+  err_experimental_off: "Oyunları başlatma ve kapatma kapalı. PS4'ü çökertebilir; bunu kabul ediyorsan Ayarlar › Deneysel bölümünden aç.",
 };
 
 export default tr;

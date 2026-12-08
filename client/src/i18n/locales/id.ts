@@ -1184,6 +1184,15 @@ const id: Translations = {
   firstrun_go_upload: "Unggah file",
   firstrun_link: "Siapkan langkah demi langkah",
   firstrun_link_hint: "Penyiapan terpandu: GoldHEN, port pemuat, menambahkan PS4, mengirim helper, dan memeriksa bahwa helper merespons.",
+  // Experimental: launch and close games
+  experimental_title: "Eksperimental",
+  experimental_hint: "Fitur yang masih diuji coba. Fitur ini bisa bermasalah di PS4, jadi tetap mati sampai kamu menyalakannya di sini. Asisten AI yang memakai server MCP tidak bisa menyalakannya.",
+  experimental_launch: "Jalankan dan tutup game (bisa membuat PS4 crash; kamu harus menyalakan ulang secara manual)",
+  experimental_launch_hint: "Menampilkan Jalankan dan Tutup di Game, dan membuat alat games_launch dan games_stop bisa bekerja. Menjalankan game pernah membuat layar beranda PS4 crash; sejak itu belum diuji di PS4.",
+  games_launch_confirm: "Jalankan {name} di PS4?",
+  games_launch_yes: "Tetap jalankan",
+  games_experimental_warning: "Ini eksperimental dan bisa membuat PS4 crash. Jika terjadi, nyalakan ulang PS4 dengan tombol power-nya lalu jalankan jailbreak lagi.",
+  err_experimental_off: "Menjalankan dan menutup game dimatikan. Ini bisa membuat PS4 crash; nyalakan di Pengaturan › Eksperimental jika kamu menerima risikonya.",
 };
 
 export default id;

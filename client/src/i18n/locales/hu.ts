@@ -1184,6 +1184,15 @@ const hu: Translations = {
   firstrun_go_upload: "Fájlok feltöltése",
   firstrun_link: "Beállítás lépésről lépésre",
   firstrun_link_hint: "Vezetett beállítás: GoldHEN, a betöltő portja, a PS4 hozzáadása, a segéd elküldése és annak ellenőrzése, hogy válaszol-e.",
+  // Experimental: launch and close games
+  experimental_title: "Kísérleti",
+  experimental_hint: "Még kipróbálás alatt álló funkciók. A PS4-en hibát okozhatnak, ezért ki vannak kapcsolva, amíg itt be nem kapcsolod őket. Az MCP-szervert használó MI-asszisztensek nem tudják bekapcsolni őket.",
+  experimental_launch: "Játékok indítása és bezárása (lefagyaszthatja a PS4-et; ilyenkor kézzel kell újraindítanod)",
+  experimental_launch_hint: "Megjeleníti az Indítás és Bezárás gombot a Játékok oldalon, és lehetővé teszi a games_launch és games_stop eszközök működését. Egy indítás egyszer összeomlasztotta a PS4 kezdőképernyőjét; azóta nincs PS4-en tesztelve.",
+  games_launch_confirm: "Elindítod a(z) {name} játékot a PS4-en?",
+  games_launch_yes: "Indítás mégis",
+  games_experimental_warning: "Ez kísérleti funkció, és lefagyaszthatja a PS4-et. Ha ez történik, indítsd újra a PS4-et a bekapcsológombjával, és futtasd újra a jailbreaket.",
+  err_experimental_off: "A játékok indítása és bezárása ki van kapcsolva. Lefagyaszthatja a PS4-et; ha ezt vállalod, kapcsold be a Beállítások › Kísérleti részben.",
 };
 
 export default hu;

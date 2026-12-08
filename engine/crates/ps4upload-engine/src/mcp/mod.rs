@@ -105,6 +105,13 @@ impl McpState {
                  in the app under MCP & API › Connect an agent."
             ));
         }
+        // Nor the owner's experimental switches (launching games can crash the PS4).
+        if catalog_routes::reaches_experimental(path) {
+            return Err(format!(
+                "{label} is refused: experimental features are the owner's to turn on, in the app \
+                 under Settings › Experimental."
+            ));
+        }
         let mut builder = Request::builder()
             .method(method)
             .uri(with_query(path, query))
