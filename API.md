@@ -1,0 +1,66 @@
+# PS4Upload engine API (v0.1 contract)
+
+The engine serves this on `http://127.0.0.1:19123` (`PS4UPLOAD_ENGINE_PORT`). No auth; loopback
+only. JSON in and out unless noted. Errors: HTTP 4xx/5xx with `{"error": "<plain message>",
+"reason": "<token>"}`. `reason` tokens the app acts on: `helper_not_running`, `not_paired`,
+`unsupported` (HTTP 501: the helper doesn't have it), `busy`, `bad_request`, `not_found`,
+`unreachable`. `addr` is the PS4's IP or host name.
+
+## Engine
+
+| Route | Answer |
+|---|---|
+| `GET /api/version` | `{"name":"ps4upload-engine","version":"0.1.0"}` |
+| `GET /api/logs/recent?limit=200` | `{"lines":[{"ts":ms,"level":"info","source":"payload","message":"..."}]}` |
+
+## Consoles and helper
+
+| Route | Answer |
+|---|---|
+| `GET /api/consoles/discover?timeout_ms=` | `{"consoles":[{"addr","name","firmware","status":"on"\|"standby"}]}` |
+| `GET /api/ps4/status?addr=` | `{"ok":true,"version","firmware","platform":"ps4","caps":{...},"paired":true}`; helper down: 502 `helper_not_running` |
+| `POST /api/payload/send?host=&port=9090` | body = ELF, or empty for the bundled helper. `{"ok":true,"bytes":n}` |
+| `POST /api/ps4/shutdown?addr=` | `{"ok":true}` (stops the helper, not the console) |
+| `POST /api/ps4/pair` `{"addr","code"}` | `{"ok":true}`: pairs with a helper this engine didn't send (code shown on the TV) |
+
+## Files on the PS4
+
+| Route | Answer |
+|---|---|
+| `GET /api/ps4/fs/list?addr=&path=&offset=&limit=` | `{"path","entries":[{"name","kind":"file"\|"dir"\|"link","size","mtime"}],"more":bool}` |
+| `GET /api/ps4/fs/stat?addr=&path=` | `{"name","kind","size","mtime"}` |
+| `GET /api/ps4/fs/freespace?addr=&path=` | `{"free":bytes,"total":bytes}` |
+| `POST /api/ps4/fs/mkdir` `{"addr","path"}` | `{"ok":true}` |
+| `POST /api/ps4/fs/rename` `{"addr","from","to"}` | `{"ok":true}` |
+| `POST /api/ps4/fs/delete` `{"addr","path"}` | `{"job":"<id>"}` (a job, see Jobs) |
+| `GET /api/ps4/fs/download?addr=&path=` | the file's bytes (`application/octet-stream`, `Content-Disposition`) |
+
+## Transfers (computer → PS4, resumable)
+
+| Route | Answer |
+|---|---|
+| `POST /api/transfers` `{"addr","src":"<local file or folder>","dest":"<PS4 folder>"}` | `{"id"}` |
+| `GET /api/transfers` | `{"transfers":[{"id","addr","src","dest","state":"queued"\|"running"\|"done"\|"failed"\|"cancelled","bytes_done","bytes_total","files_done","files_total","speed_bps","error"}]}` |
+| `POST /api/transfers/{id}/cancel` | `{"ok":true}` |
+| `POST /api/transfers/{id}/retry` | `{"ok":true}` (resumes from what is already on the PS4) |
+
+Uploads go through AVA1's own upload jobs (resume, read-back check), never `fs.write`.
+
+## Jobs on the PS4
+
+| Route | Answer |
+|---|---|
+| `GET /api/ps4/jobs?addr=` | `{"jobs":[{"id","kind","state","done","total","error"}]}` |
+| `POST /api/ps4/jobs/{id}/cancel?addr=` | `{"ok":true}` |
+
+## Bug report
+
+| Route | Answer |
+|---|---|
+| `POST /api/bugreport` `{"addr"?: "...", "what_happened"?: "...", "app_log"?: [..lines..]}` | `{"path":"<zip path>","name":"ps4upload-report-YYYYMMDD-HHMMSS.zip","bytes":n}` |
+
+The zip holds `report.json` (app/engine versions, OS, console status, firmware), `report.md`
+(readable summary), `logs/engine.log`, `logs/app.jsonl`, and from the PS4 when reachable
+`console/startup.log`, `console/startup.log.old`, `console/stderr.log`. Addresses and user names
+are masked (`<ip-1>`), never keys. Written to the user's Downloads folder (desktop) or the app's
+data folder (phone), returned as `path`.

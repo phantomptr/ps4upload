@@ -13,8 +13,7 @@ The PS4 sibling of [PS5Upload](https://github.com/phantomptr/ps5upload), built t
   (port 19123, so it can run next to PS5Upload's engine on the same computer).
 - **client/**: the desktop and phone app (Tauri 2, React, Vite).
 
-> Early development. Nothing here is released yet; see [docs/DESIGN.md](docs/DESIGN.md) for the
-> plan and what works on a PS4 versus a PS5.
+> Early development. Nothing here is released yet. The engine's API is described in [API.md](API.md).
 
 ## What you need on the PS4
 
