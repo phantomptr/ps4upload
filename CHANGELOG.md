@@ -13,6 +13,11 @@ What's new in PS4Upload, written for humans.
   start says how many were left out. Links inside a tar are left out too. Retry now continues
   from what the PS4 already has for every kind of archive: a `.rar` starts again at the first
   file the PS4 is missing. Not tried on a PS4 yet.
+- **Mac updates keep your folder access.** Mac releases can now be signed with PS4Upload's own
+  certificate, the same one every time, so after an update macOS no longer asks again for the
+  folders you allowed (it asks once more after the first update signed this way). macOS still
+  shows its first-open warning, as before. Windows releases can be signed too when that is set up.
+  Not tried on a signed release yet.
 - **Collection: every game you have, in one place.** A new screen shows each PS4 game from your
   folders on this computer, your network sources (Network sources › Add folder to Collection) and
   your PS4 as one card, with its updates and add-ons together, its picture (from the package or the

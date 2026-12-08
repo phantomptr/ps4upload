@@ -53,7 +53,8 @@ computer.
 
 ## macOS says the app "cannot be opened" or "is damaged"
 
-PS4Upload is not signed with a paid Apple certificate, so macOS warns about it the first time.
+PS4Upload is not signed with a paid Apple certificate or checked by Apple, so macOS warns about it
+the first time.
 
 - **macOS 15 and newer:** open the app once, close the warning, then go to **System Settings >
   Privacy & Security**, scroll down and press **Open Anyway** next to PS4Upload.
@@ -68,8 +69,8 @@ xattr -dr com.apple.quarantine /Applications/PS4Upload.app
 
 ## Windows says "Windows protected your PC"
 
-That is SmartScreen: the app is not signed with a paid certificate. Press **More info**, then
-**Run anyway**. Some antivirus programs also warn about new unsigned apps; you can check your
+That is SmartScreen: it warns about apps it does not know yet, such as ones not signed with a
+paid certificate. Press **More info**, then **Run anyway**. Some antivirus programs also warn about new unsigned apps; you can check your
 download against `SHA256SUMS` on the releases page.
 
 ## Linux: the AppImage does not start
