@@ -4,7 +4,7 @@ What's new in PS4Upload, written for humans.
 
 ---
 
-## Unreleased
+## 0.0.2
 
 Tested on a PS4 Pro with firmware 9.00 (GoldHEN, the ELF loader on port 9021). Other models and
 firmware are not tested yet.

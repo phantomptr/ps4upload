@@ -958,7 +958,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-ava1"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "ava1",
  "ps4upload-core",
@@ -968,7 +968,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-core"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "anyhow",
  "if-addrs",
@@ -978,7 +978,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-engine"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "anyhow",
  "ava1",
