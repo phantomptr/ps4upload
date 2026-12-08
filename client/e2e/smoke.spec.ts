@@ -73,7 +73,7 @@ test("the app opens on Home once a PS4 is added, and on Connection before", asyn
   await expect(page.getByText("Helper running", { exact: false }).first()).toBeVisible();
   await expect(page.getByText("CPU 54 °C", { exact: false })).toBeVisible();
   await expect(page.getByText("No game is open on the PS4")).toBeVisible();
-  await expect(page.getByText("Internal storage")).toBeVisible();
+  await expect(page.getByText("Internal storage").first()).toBeVisible();
   await page.getByRole("link", { name: "Install", exact: true }).last().click();
   await expect(page.getByRole("heading", { level: 1, name: "Install", exact: true })).toBeVisible();
   expect(errors).toEqual([]);
@@ -101,7 +101,7 @@ test("Hardware shows the temperatures, the drives and a health check", async ({ 
   const asked = await mockEngine(page);
   await openScreen(page, "/hardware", "Hardware");
   await expect(page.getByText("54 °C", { exact: true })).toBeVisible();
-  await expect(page.getByText("Internal storage")).toBeVisible();
+  await expect(page.getByText("Internal storage").first()).toBeVisible();
   await expect(page.getByText("The helper is running and answers.")).toBeVisible();
   await expect(page.getByText("GoldHEN's folder is there (/data/GoldHEN).")).toBeVisible();
   // No loader port saved yet: the fix links to Payloads.
