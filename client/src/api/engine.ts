@@ -2913,7 +2913,7 @@ export async function setTransferSettings(
 
 // ---------------------------------------------------------------- The engine's queue
 
-export type QueueKind = "upload" | "install";
+export type QueueKind = "upload" | "archive" | "install";
 export type QueueStatus = "queued" | "running" | "paused" | "done" | "failed" | "cancelled" | "interrupted";
 
 const QUEUE_STATUSES: readonly string[] = ["queued", "running", "paused", "done", "failed", "cancelled", "interrupted"];
@@ -2965,7 +2965,7 @@ export function parseQueueItem(v: unknown): QueueItem | null {
   const o = obj(v);
   const id = str(o, "id");
   if (!id) return null;
-  const kind = o.kind === "upload" || o.kind === "install" ? o.kind : null;
+  const kind = o.kind === "upload" || o.kind === "archive" || o.kind === "install" ? o.kind : null;
   if (!kind) return null;
   const status = typeof o.status === "string" && QUEUE_STATUSES.includes(o.status) ? o.status : "queued";
   return {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { QueueItem } from "../api/engine";
-import { queueRows } from "./queue";
+import { queueRows, uploadsToFollow } from "./queue";
 
 const item = (id: string, status: QueueItem["status"], extra: Partial<QueueItem> = {}): QueueItem => ({
   id,
@@ -14,6 +14,20 @@ const item = (id: string, status: QueueItem["status"], extra: Partial<QueueItem>
   info: {},
   progress: {},
   ...extra,
+});
+
+describe("uploadsToFollow", () => {
+  it("running uploads and archives with a transfer nobody follows yet", () => {
+    const items = [
+      item("u", "running", { job: "t1" }),
+      item("a", "running", { kind: "archive", job: "t2" }),
+      item("f", "running", { job: "t3" }),
+      item("w", "queued"),
+      item("n", "running"),
+      item("i", "running", { kind: "install", job: "7" }),
+    ];
+    expect(uploadsToFollow(items, (t) => t === "t3").map((i) => i.id)).toEqual(["u", "a"]);
+  });
 });
 
 describe("queueRows", () => {

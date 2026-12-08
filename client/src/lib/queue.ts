@@ -4,6 +4,15 @@
  */
 import type { QueueItem } from "../api/engine";
 
+/** The engine's uploads and archives the queue runs now whose transfer no Activity entry follows
+ *  yet: each gets one, so it ends with a message (and a system notification) like an upload
+ *  started here. */
+export function uploadsToFollow(items: QueueItem[], followed: (transferId: string) => boolean): QueueItem[] {
+  return items.filter(
+    (i) => (i.kind === "upload" || i.kind === "archive") && i.status === "running" && !!i.job && !followed(i.job),
+  );
+}
+
 export interface QueueRow {
   item: QueueItem;
   /** The first waiting item of its PS4: the one a wait reason is about. */

@@ -115,8 +115,9 @@ What's new in PS4Upload, written for humans.
   link or a network source and archive uploads (for an AI assistant) queue the same way, and
   "rest mode after the jobs finish" waits for the queue to be empty. Transfers shows
   what waits on each PS4, with Move up, Pause, Resume and Remove; the queue waits while the
-  PS4's helper is not answering instead of failing everything. AI assistants get `queue_*`
-  tools for it. Not tried on a PS4 yet.
+  PS4's helper is not answering instead of failing everything. What the queue runs shows in
+  Activity with the same messages and system notifications as a job started in the app. AI
+  assistants get `queue_*` tools for it. Not tried on a PS4 yet.
 - **Upload controls.** On Transfers, pause an upload and resume it later from where it stopped,
   or press Send now to run a waiting upload next: the one running pauses for it and goes on by
   itself afterwards. Set a speed limit for uploads (MB/s) so the rest of your network stays

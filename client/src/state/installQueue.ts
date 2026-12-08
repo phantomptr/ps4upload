@@ -17,7 +17,8 @@ import {
 import { logAction } from "../lib/appLog";
 import { watchInstallCopies } from "../lib/pickedFiles";
 import { explainError, type PlainError } from "../lib/errorText";
-import { useActivity } from "./activity";
+import { followTransfers, isFollowed, useActivity } from "./activity";
+import { uploadsToFollow } from "../lib/queue";
 import { tr } from "./lang";
 import { fromQueueItem, isPackageLink, type InstallItem, type InstallProblem, type InstallSource } from "../lib/install";
 
@@ -156,6 +157,15 @@ async function poll(): Promise<void> {
       const before = useInstallQueue.getState().items;
       useInstallQueue.setState({ items, queue: list.items, queueConsoles: list.consoles });
       follow(before, items);
+      // The queue's uploads and archives end in Activity too, with the same message and system
+      // notification as an upload started from this app.
+      for (const u of uploadsToFollow(list.items, isFollowed)) {
+        const dest = typeof u.request.dest === "string" ? u.request.dest : undefined;
+        const act = useActivity
+          .getState()
+          .start(u.kind === "archive" ? "extract" : "upload", u.label, { addr: u.addr, detail: dest });
+        followTransfers(act, [u.job as string]);
+      }
     } catch {
       // The last list stays until the engine answers again.
     } finally {
