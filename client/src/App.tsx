@@ -11,6 +11,7 @@ import Hardware from "./screens/Hardware";
 import Install from "./screens/Install";
 import Library from "./screens/Library";
 import RemotePlay from "./screens/RemotePlay";
+import MakePackage from "./screens/MakePackage";
 import Saves from "./screens/Saves";
 import Search from "./screens/Search";
 import Captures from "./screens/Captures";
@@ -39,6 +40,7 @@ export default function App() {
         <Route path="/activity" element={<Activity />} />
         <Route path="/upload" element={<Navigate to="/transfers" replace />} />
         <Route path="/library" element={<Library />} />
+        <Route path="/make-package" element={<MakePackage />} />
         <Route path="/install" element={<Install />} />
         <Route path="/games" element={<Games />} />
         <Route path="/play" element={<RemotePlay />} />

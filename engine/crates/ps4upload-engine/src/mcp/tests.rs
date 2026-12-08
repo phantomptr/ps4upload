@@ -65,6 +65,10 @@ fn answer(method: &str, path: &str, query: &str) -> Response {
         ("POST", "/api/ps4/power") => json(json!({"ok": true})),
         ("POST", "/api/library/rename") => json(json!({"apply": false, "renamed": 0, "items": []})),
         ("POST", "/api/ps4/install/preflight") => json(json!({"ok": true, "items": []})),
+        ("POST", "/api/fpkg/build") => json(json!({"id": "pkg-1", "state": "running"})),
+        ("GET", p) if p.starts_with("/api/fpkg/builds/") => {
+            json(json!({"id": "pkg-1", "state": "done", "progress": 1.0}))
+        }
         ("GET", "/api/ps4/fs/download") => (
             [(header::CONTENT_TYPE, "application/octet-stream")],
             Bytes::from_static(b"hello from the PS4"),
@@ -359,6 +363,26 @@ async fn a_rename_is_a_preview_unless_applied() {
     assert_eq!(asked[0].body["paths"][0], "/pkgs/a.pkg");
     assert_eq!(asked[0].body["pattern"], "{title_id}");
     assert!(asked[0].body.get("apply").is_none());
+}
+
+#[tokio::test]
+async fn a_package_build_sends_its_choices_and_is_followed_by_id() {
+    let s = server();
+    let result = s
+        .tool(
+            "pkg_build",
+            json!({"source": "/games/game", "update": "/pkgs/u.pkg", "keep_both": true}),
+        )
+        .await;
+    assert!(result.get("isError").is_none(), "{result}");
+    let result = s.tool("pkg_build_status", json!({"id": "pkg-1/x"})).await;
+    assert!(result.get("isError").is_none(), "{result}");
+    let asked = s.asked();
+    assert_eq!(asked[0].path, "/api/fpkg/build");
+    assert_eq!(asked[0].body["source"], "/games/game");
+    assert_eq!(asked[0].body["update"], "/pkgs/u.pkg");
+    assert_eq!(asked[0].body["keep_both"], true);
+    assert_eq!(asked[1].path, "/api/fpkg/builds/pkg-1%2Fx");
 }
 
 #[tokio::test]

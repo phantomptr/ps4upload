@@ -1,7 +1,7 @@
 /**
  * Activity: a history of what the app did for the person (uploads, downloads, installs, sends,
- * uninstalls, save backups and restores, deletes), kept in this browser's storage so it outlasts
- * a restart.
+ * uninstalls, save backups and restores, deletes, packages made), kept in this browser's storage
+ * so it outlasts a restart.
  * Everything here is pure (lib/activity.test.ts); the store that writes it is state/activity.ts.
  */
 import type { Transfer } from "../api/engine";
@@ -24,7 +24,9 @@ export type ActivityKind =
   | "save_backup"
   | "save_restore"
   /** Files deleted on the PS4 (captures, cleanup). */
-  | "delete";
+  | "delete"
+  /** A PS4 package made on this computer. */
+  | "make_package";
 
 export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   "upload",
@@ -38,6 +40,7 @@ export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   "save_backup",
   "save_restore",
   "delete",
+  "make_package",
 ];
 
 export type ActivityOutcome = "running" | "done" | "failed" | "stopped";
@@ -64,10 +67,21 @@ export interface ActivityEntry {
   /** The engine uploads this entry follows (uploads, save restores). They outlive a reload of
    *  the page, so a running entry with these is followed again instead of called stopped. */
   transfers?: string[];
+  /** The engine's package build this entry follows (it outlives a reload of the page too). */
+  build?: string;
 }
 
 /** The kind filter on the Activity screen: a few kinds share one choice. */
-export type KindFilter = "all" | "upload" | "download" | "install" | "send" | "uninstall" | "saves" | "delete";
+export type KindFilter =
+  | "all"
+  | "upload"
+  | "download"
+  | "install"
+  | "send"
+  | "uninstall"
+  | "saves"
+  | "delete"
+  | "packages";
 
 export const KIND_FILTERS: readonly KindFilter[] = [
   "all",
@@ -78,6 +92,7 @@ export const KIND_FILTERS: readonly KindFilter[] = [
   "uninstall",
   "saves",
   "delete",
+  "packages",
 ];
 
 const KIND_GROUP: Record<ActivityKind, Exclude<KindFilter, "all">> = {
@@ -92,6 +107,7 @@ const KIND_GROUP: Record<ActivityKind, Exclude<KindFilter, "all">> = {
   save_backup: "saves",
   save_restore: "saves",
   delete: "delete",
+  make_package: "packages",
 };
 
 export type OutcomeFilter = "all" | "done" | "failed" | "stopped";
@@ -110,8 +126,8 @@ const isOutcome = (v: unknown): v is ActivityOutcome =>
   v === "running" || v === "done" || v === "failed" || v === "stopped";
 
 /** The stored history as read back: bad entries dropped, newest first, at most MAX_ENTRIES.
- *  A running entry that follows engine uploads stays running (it is followed again); any other
- *  running entry ended when the app closed. */
+ *  A running entry that follows engine uploads or a package build stays running (it is followed
+ *  again); any other running entry ended when the app closed. */
 export function loadEntries(raw: string | null, now: number): ActivityEntry[] {
   if (!raw) return [];
   let parsed: unknown;
@@ -132,7 +148,8 @@ export function loadEntries(raw: string | null, now: number): ActivityEntry[] {
       label: typeof e.label === "string" ? e.label : "",
       endedAt: typeof e.endedAt === "number" ? e.endedAt : null,
     };
-    if (entry.outcome === "running" && !(entry.transfers && entry.transfers.length > 0)) {
+    const followed = (entry.transfers && entry.transfers.length > 0) || typeof entry.build === "string";
+    if (entry.outcome === "running" && !followed) {
       entry.outcome = "stopped";
       entry.endedAt = now;
       entry.errorKey = "activity_ended_app_closed";

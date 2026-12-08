@@ -18,6 +18,7 @@ const PROJECTS: { name: string; by?: string; key: string }[] = [
   { name: "AVA1", by: "PhantomPtr", key: "thanks_credit_ava1" },
   { name: "PS4 Payload SDK", by: "ps4-payload-dev", key: "thanks_credit_sdk" },
   { name: "GoldHEN", by: "SiSTRo", key: "thanks_credit_goldhen" },
+  { name: "Alembic, LibOrbisPkg", by: "fthdgn-gh, maxton", key: "thanks_credit_pkg" },
   { name: "Tauri, React, React Router, Zustand, Lucide, Vite, Tailwind CSS", key: "thanks_credit_app" },
   { name: "Rust, Tokio, axum, serde", key: "thanks_credit_engine" },
 ];

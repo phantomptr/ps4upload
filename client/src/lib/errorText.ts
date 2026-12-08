@@ -5,6 +5,7 @@
  * report. lib/errorText.test.ts covers the mapping.
  */
 import { EngineError } from "../api/engine";
+import { PACKAGE_REASON_KEYS } from "./packageBuild";
 
 export type Params = Record<string, string | number>;
 
@@ -54,6 +55,8 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
   archive_password_wrong: "err_archive_password_wrong",
   archive_part_missing: "err_archive_part_missing",
   archive_rar_missing: "err_archive_rar_missing",
+  // Making a package on this computer (lib/packageBuild.ts).
+  ...PACKAGE_REASON_KEYS,
 };
 
 /** Remote Play's own words for reasons other screens word more generally: there, "busy" is a

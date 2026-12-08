@@ -12,6 +12,7 @@ const SIDEBAR = [
   "Transfers",
   "Activity",
   "Library",
+  "Make package",
   "Install",
   "Games",
   "Remote Play",

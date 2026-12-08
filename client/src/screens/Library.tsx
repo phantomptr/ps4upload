@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import clsx from "clsx";
-import { FolderPlus, Info, Loader2, PencilLine, RefreshCw, Search, X } from "lucide-react";
+import { FolderPlus, Info, Loader2, PackageCheck, PencilLine, RefreshCw, Search, X } from "lucide-react";
 import { gameIconUrl, listGames, scanLibrary, type Game, type LibraryPackage, type LibraryScan } from "../api/engine";
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
@@ -16,6 +16,7 @@ import { errorText, withDetails } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
 import { initials } from "../lib/games";
 import { isBusy } from "../lib/install";
+import { packageLinkFor } from "../lib/packageBuild";
 import {
   bulkTargets,
   filterGroups,
@@ -519,6 +520,7 @@ function GroupRow({
             queued={active.has(p.path)}
             onInstall={() => onInstall(p)}
             onDetails={() => onDetails(p)}
+            makeLink={packageLinkFor(p, group.packages)}
           />
         ))}
       </ul>
@@ -533,6 +535,7 @@ function PackageRow({
   queued,
   onInstall,
   onDetails,
+  makeLink,
 }: {
   pkg: LibraryPackage;
   installedVersion: string;
@@ -540,8 +543,11 @@ function PackageRow({
   queued: boolean;
   onInstall: () => void;
   onDetails: () => void;
+  /** Make package with this package filled in (a game, or an update with its game). */
+  makeLink: string | null;
 }) {
   const tr = useTr();
+  const navigate = useNavigate();
   const badge = libraryBadge(pkg, installedVersion);
   const offer = installOffer(pkg);
   const facts = [
@@ -581,6 +587,17 @@ function PackageRow({
             <Info className="h-4 w-4" aria-hidden />
             {tr("pkg_details")}
           </Button>
+          {makeLink && (
+            <Button
+              variant="ghost"
+              onClick={() => void navigate(makeLink)}
+              title={tr(pkg.kind === "update" ? "mkpkg_library_update_hint" : "mkpkg_library_game_hint")}
+              aria-label={tr("mkpkg_library_name", { name: pkg.file })}
+            >
+              <PackageCheck className="h-4 w-4" aria-hidden />
+              {tr("nav_make_package")}
+            </Button>
+          )}
           {canInstall &&
             offer !== "no" &&
             (queued ? (

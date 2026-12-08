@@ -41,6 +41,8 @@ export function defaultAnswer(path: string): Answer {
       return { body: { games: [] } };
     case "/api/ps4/rp/status":
       return { body: { registered: false, session: "idle" } };
+    case "/api/fpkg/builds":
+      return { body: { builds: [] } };
     case "/api/ps4/disk-usage":
       return {
         body: {

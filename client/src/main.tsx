@@ -6,6 +6,8 @@ import App from "./App";
 import "./lib/appLog";
 // Sets the theme before the first paint.
 import "./state/settings";
+// Package builds still running from before a reload are followed in Activity again.
+import "./state/packageBuilds";
 import "./index.css";
 
 // A hash router: the desktop app loads index.html from its own files and a phone's WebView

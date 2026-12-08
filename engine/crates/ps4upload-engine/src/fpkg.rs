@@ -873,7 +873,15 @@ pub async fn build(State(st): State<AppState>, Json(b): Json<BuildBody>) -> Resp
     let tree = c.tree;
     std::thread::spawn(move || {
         ps4upload_fpkg::workshop::set_gentle(gentle);
-        let outcome = ps4upload_fpkg::workshop::on_job_thread(move || make(&run, tree, file));
+        // A panic in the writer still ends the build (as failed), so the next one can start.
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
+            ps4upload_fpkg::workshop::on_job_thread(move || make(&run, tree, file))
+        }))
+        .unwrap_or_else(|_| {
+            Err(ps4upload_fpkg::Error::Format(
+                "the package writer stopped on an internal error".into(),
+            ))
+        });
         finish(&job, outcome);
     });
     (
