@@ -273,3 +273,4 @@ CLAUDE.md
 # Built helper copies the desktop build bundles
 client/src-tauri/binaries/
 client/src-tauri/resources/
+payload/hello.elf

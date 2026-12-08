@@ -13,8 +13,9 @@ export PS4_PAYLOAD_SDK LLVM_CONFIG
 
 PS4_HOST ?=
 PS4_PORT ?= 9090
+PS4_FTP_PORT ?= 2121
 
-.PHONY: all help setup install-sdk payload send-payload engine engine-release client run-client \
+.PHONY: all help setup install-sdk payload preflight send-payload hello send-hello ps4-log engine engine-release client run-client \
         test test-engine test-client fmt lint clean
 
 all: payload engine client
@@ -24,7 +25,10 @@ help:
 	@echo "  make install-sdk     PS4 Payload SDK (+ macOS LLVM folder with ld.lld)"
 	@echo "  make setup           npm ci for the client; fetch the engine's crates"
 	@echo "  make payload         payload/ps4upload.elf (SDK: $(or $(PS4_PAYLOAD_SDK),not found))"
+	@echo "  make preflight       check the helper's libraries and imports against the SDK"
 	@echo "  make send-payload PS4_HOST=<ip>   send the helper to the PS4's loader ($(PS4_PORT))"
+	@echo "  make send-hello PS4_HOST=<ip>     send the tiny test payload instead (loader check)"
+	@echo "  make ps4-log PS4_HOST=<ip>        read the helper's startup log over FTP (port $(PS4_FTP_PORT))"
 	@echo "  make engine          engine debug build;  make engine-release for release"
 	@echo "  make client          the app's web UI;    make run-client for the desktop dev app"
 	@echo "  make test            engine fmt/clippy/tests + client typecheck/lint/tests"
@@ -47,10 +51,30 @@ payload:
 	@test -n "$(PS4_PAYLOAD_SDK)" || { echo "PS4 Payload SDK not found: run make install-sdk"; exit 1; }
 	$(MAKE) -C payload
 
-send-payload: payload
+preflight: payload
+	scripts/ps4-preflight.sh payload/ps4upload.elf
+
+send-payload: preflight
 	@test -n "$(PS4_HOST)" || { echo "usage: make send-payload PS4_HOST=<ps4 ip>"; exit 1; }
 	@echo "One helper send per session; wait for status + 2 min before another."
 	cd engine && cargo run -q -p ps4upload-engine -- send-payload --host $(PS4_HOST) --port $(PS4_PORT) ../payload/ps4upload.elf
+
+hello:
+	@test -n "$(PS4_PAYLOAD_SDK)" || { echo "PS4 Payload SDK not found: run make install-sdk"; exit 1; }
+	$(MAKE) -C payload hello
+	scripts/ps4-preflight.sh payload/hello.elf
+
+send-hello: hello
+	@test -n "$(PS4_HOST)" || { echo "usage: make send-hello PS4_HOST=<ps4 ip>"; exit 1; }
+	cd engine && cargo run -q -p ps4upload-engine -- send-payload --host $(PS4_HOST) --port $(PS4_PORT) ../payload/hello.elf
+
+# Read-only: the helper's startup logs and hello.txt, from the console's FTP server.
+ps4-log:
+	@test -n "$(PS4_HOST)" || { echo "usage: make ps4-log PS4_HOST=<ps4 ip>"; exit 1; }
+	@for f in ps4upload/startup.log.old ps4upload/startup.log ps4upload_startup.log ps4upload/hello.txt; do \
+	  echo "== /data/$$f"; \
+	  curl -s --max-time 8 "ftp://$(PS4_HOST):$(PS4_FTP_PORT)/data/$$f" || echo "(not there or FTP did not answer)"; \
+	done
 
 engine:
 	cd engine && cargo build -p ps4upload-engine

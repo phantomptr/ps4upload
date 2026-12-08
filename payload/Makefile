@@ -1,4 +1,4 @@
-# The PS4 helper: payload/ps4upload.elf, an ELF for the loader on 9021 (PS4 Payload SDK).
+# The PS4 helper: payload/ps4upload.elf, an ELF for an ELF loader that links system libraries (9021) (PS4 Payload SDK).
 # PS4_PAYLOAD_SDK and LLVM_CONFIG come from the root Makefile (`make payload`); run by hand with
 #   PS4_PAYLOAD_SDK=/opt/ps4-payload-sdk make -C payload
 
@@ -55,7 +55,7 @@ OBJS := $(patsubst src/%.c,build/%.o,$(SRCS))
 
 HEADERS := $(wildcard src/*.h) $(wildcard gen/*.h) $(wildcard $(AVA1)/*.h) $(wildcard $(AVA1)/gen/*.h)
 
-.PHONY: all clean host-test
+.PHONY: all clean host-test hello
 
 all: $(ELF)
 
@@ -95,6 +95,12 @@ $(MONO_OBJ): $(MONO_DIR)/monocypher.c $(MONO_DIR)/monocypher.h Makefile
 	@mkdir -p $(dir $@)
 	$(CC) $(THIRD_CFLAGS) -c -o $@ $<
 
+# hello.elf: the smallest payload built the same way, to tell loader problems from helper ones.
+HELLO := hello.elf
+hello: $(HELLO)
+$(HELLO): hello/hello.c src/notify.c src/notify.h src/config.h Makefile
+	$(CC) $(CFLAGS) -o $@ hello/hello.c src/notify.c
+
 # The helper's path rules, built and run on this computer.
 HOST_CC ?= cc
 host-test:
@@ -103,4 +109,4 @@ host-test:
 	./build/host/path_policy_test
 
 clean:
-	rm -rf build $(ELF)
+	rm -rf build $(ELF) $(HELLO)
