@@ -128,6 +128,7 @@ const fr: Translations = {
   retry_resumes: "Réessayer reprend à partir de ce qui est déjà sur la PS4.",
   // Games
   games_intro: "Les jeux et applications installés sur votre PS4. Choisissez-en un pour voir ses détails ou le lancer.",
+  games_intro_view: "Les jeux et applications installés sur votre PS4. Choisissez-en un pour voir ses détails.",
   games_list: "Installés",
   games_count: "{shown} sur {total}",
   games_search: "Rechercher par nom ou ID de titre",

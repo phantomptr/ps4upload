@@ -128,6 +128,7 @@ const zhTW: Translations = {
   retry_resumes: "重試會從 PS4 上已有的部分繼續。",
   // Games
   games_intro: "你的 PS4 上安裝的遊戲和應用程式。選擇一個即可查看詳細資料或啟動。",
+  games_intro_view: "你的 PS4 上安裝的遊戲和應用程式。選擇一個即可查看詳細資料。",
   games_list: "已安裝",
   games_count: "{shown} / {total}",
   games_search: "依名稱或標題 ID 搜尋",

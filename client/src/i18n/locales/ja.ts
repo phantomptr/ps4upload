@@ -128,6 +128,7 @@ const ja: Translations = {
   retry_resumes: "再試行すると、PS4 にすでにある分の続きから再開します。",
   // Games
   games_intro: "PS4 にインストールされているゲームとアプリです。選ぶと詳細の表示や起動ができます。",
+  games_intro_view: "PS4 にインストールされているゲームとアプリです。選ぶと詳細を表示できます。",
   games_list: "インストール済み",
   games_count: "{shown} / {total}",
   games_search: "名前またはタイトル ID で検索",

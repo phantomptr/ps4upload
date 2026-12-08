@@ -128,6 +128,7 @@ const vi: Translations = {
   retry_resumes: "Thử lại sẽ tiếp tục từ phần đã có trên PS4.",
   // Games
   games_intro: "Các trò chơi và ứng dụng đã cài trên PS4 của bạn. Chọn một mục để xem chi tiết hoặc khởi động.",
+  games_intro_view: "Các trò chơi và ứng dụng đã cài trên PS4 của bạn. Chọn một mục để xem chi tiết.",
   games_list: "Đã cài",
   games_count: "{shown} / {total}",
   games_search: "Tìm theo tên hoặc mã trò chơi",

@@ -128,6 +128,7 @@ const hi: Translations = {
   retry_resumes: "फिर से कोशिश करने पर वहीं से आगे चलता है जो PS4 पर पहले से है।",
   // Games
   games_intro: "आपके PS4 पर इंस्टॉल गेम और ऐप। विवरण देखने या चलाने के लिए किसी एक को चुनें।",
+  games_intro_view: "आपके PS4 पर इंस्टॉल गेम और ऐप। विवरण देखने के लिए किसी एक को चुनें।",
   games_list: "इंस्टॉल किए गए",
   games_count: "{total} में से {shown}",
   games_search: "नाम या टाइटल ID से खोजें",

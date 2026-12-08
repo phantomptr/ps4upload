@@ -128,6 +128,7 @@ const pl: Translations = {
   retry_resumes: "Ponowienie wznawia od tego, co już jest na PS4.",
   // Games
   games_intro: "Gry i aplikacje zainstalowane na Twojej PS4. Wybierz jedną, aby zobaczyć szczegóły lub ją uruchomić.",
+  games_intro_view: "Gry i aplikacje zainstalowane na Twojej PS4. Wybierz jedną, aby zobaczyć szczegóły.",
   games_list: "Zainstalowane",
   games_count: "{shown} z {total}",
   games_search: "Szukaj po nazwie lub ID tytułu",

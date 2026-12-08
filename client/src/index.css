@@ -127,6 +127,13 @@ body {
   box-shadow: var(--edge-highlight), var(--shadow-1);
 }
 
+/* Floating layers (dialogs): nearly opaque, so what is behind them never reads through. */
+.surface-float {
+  background: var(--color-float);
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+}
+
 @media (min-width: 768px) {
   .shell-sidebar {
     background: var(--color-canvas);

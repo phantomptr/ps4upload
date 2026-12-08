@@ -128,6 +128,7 @@ const ko: Translations = {
   retry_resumes: "다시 시도하면 PS4에 이미 있는 부분부터 이어서 진행합니다.",
   // Games
   games_intro: "PS4에 설치된 게임과 앱입니다. 하나를 골라 자세한 정보를 보거나 실행하세요.",
+  games_intro_view: "PS4에 설치된 게임과 앱입니다. 하나를 골라 자세한 정보를 확인하세요.",
   games_list: "설치됨",
   games_count: "{shown} / {total}",
   games_search: "이름 또는 타이틀 ID로 검색",

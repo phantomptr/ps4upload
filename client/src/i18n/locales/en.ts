@@ -128,6 +128,7 @@ const en: Translations = {
   retry_resumes: "Retry continues from what is already on the PS4.",
   // Games
   games_intro: "The games and apps installed on your PS4. Choose one to see its details or start it.",
+  games_intro_view: "The games and apps installed on your PS4. Choose one to see its details.",
   games_list: "Installed",
   games_count: "{shown} of {total}",
   games_search: "Search by name or title ID",

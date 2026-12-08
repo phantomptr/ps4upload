@@ -128,6 +128,7 @@ const tr: Translations = {
   retry_resumes: "Yeniden deneme, PS4'te zaten olanın devamından sürer.",
   // Games
   games_intro: "PS4'üne yüklü oyunlar ve uygulamalar. Ayrıntılarını görmek veya başlatmak için birini seç.",
+  games_intro_view: "PS4'üne yüklü oyunlar ve uygulamalar. Ayrıntılarını görmek için birini seç.",
   games_list: "Yüklü",
   games_count: "{shown} / {total}",
   games_search: "Ada veya oyun kimliğine göre ara",

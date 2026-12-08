@@ -128,6 +128,7 @@ const id: Translations = {
   retry_resumes: "Coba lagi akan melanjutkan dari yang sudah ada di PS4.",
   // Games
   games_intro: "Game dan aplikasi yang terpasang di PS4 kamu. Pilih salah satu untuk melihat detailnya atau menjalankannya.",
+  games_intro_view: "Game dan aplikasi yang terpasang di PS4 kamu. Pilih salah satu untuk melihat detailnya.",
   games_list: "Terpasang",
   games_count: "{shown} dari {total}",
   games_search: "Cari berdasarkan nama atau ID judul",

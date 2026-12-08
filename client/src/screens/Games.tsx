@@ -2,7 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import clsx from "clsx";
 import { Loader2, Play, RefreshCw, Search, Square } from "lucide-react";
-import { gameIconUrl, launchApp, listGames, needsNewerHelper, stopApp, type Game } from "../api/engine";
+import {
+  gameIconUrl,
+  launchApp,
+  listGames,
+  needsNewerHelper,
+  stopApp,
+  type Game,
+} from "../api/engine";
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
 import { Dialog } from "../components/Dialog";
@@ -40,7 +47,10 @@ export default function Games() {
   const ps4 = useSelectedConsole();
   return (
     <div className="app-page flex flex-col gap-4">
-      <PageHeader title={tr("nav_games")} description={tr("games_intro")} />
+      <PageHeader
+        title={tr("nav_games")}
+        description={tr(SHOW_LAUNCH ? "games_intro" : "games_intro_view")}
+      />
       {ps4 ? (
         <>
           <ConsoleLine name={ps4.name} addr={ps4.addr} />
@@ -74,7 +84,12 @@ function GamesView({ addr }: { addr: string }) {
         const games = await listGames(addr, refresh);
         if (seq.current === mine) setList({ state: "ok", games });
       } catch (e) {
-        if (seq.current === mine) setList({ state: "error", text: errorText(tr, e), connection: needsConnection(e) });
+        if (seq.current === mine)
+          setList({
+            state: "error",
+            text: errorText(tr, e),
+            connection: needsConnection(e),
+          });
       } finally {
         if (seq.current === mine) setBusy(false);
       }
@@ -87,7 +102,10 @@ function GamesView({ addr }: { addr: string }) {
   }, [load]);
 
   const games = useMemo(() => (list.state === "ok" ? list.games : []), [list]);
-  const shown = useMemo(() => sortGames(filterGames(games, query, kind), sort, lang), [games, query, kind, sort, lang]);
+  const shown = useMemo(
+    () => sortGames(filterGames(games, query, kind), sort, lang),
+    [games, query, kind, sort, lang],
+  );
 
   const markUnavailable = useCallback((a: Action) => {
     setUnavailable((prev) => new Set(prev).add(a));
@@ -95,10 +113,18 @@ function GamesView({ addr }: { addr: string }) {
 
   return (
     <Card
-      title={list.state === "ok" ? tr("games_count", { shown: shown.length, total: games.length }) : tr("games_list")}
+      title={
+        list.state === "ok"
+          ? tr("games_count", { shown: shown.length, total: games.length })
+          : tr("games_list")
+      }
       actions={
         <Button onClick={() => void load(true)} disabled={busy}>
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <RefreshCw className="h-4 w-4" aria-hidden />}
+          {busy ? (
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+          ) : (
+            <RefreshCw className="h-4 w-4" aria-hidden />
+          )}
           {tr("refresh")}
         </Button>
       }
@@ -165,7 +191,9 @@ function GamesView({ addr }: { addr: string }) {
         <p className="text-sm text-[var(--color-muted)]">{tr("games_empty")}</p>
       )}
       {list.state === "ok" && games.length > 0 && shown.length === 0 && (
-        <p className="text-sm text-[var(--color-muted)]">{tr("games_no_match")}</p>
+        <p className="text-sm text-[var(--color-muted)]">
+          {tr("games_no_match")}
+        </p>
       )}
       {shown.length > 0 && (
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-3">
@@ -176,8 +204,15 @@ function GamesView({ addr }: { addr: string }) {
                 onClick={() => setOpen(g)}
                 className="flex w-full flex-col gap-2 rounded-[var(--radius-control)] p-2 text-start transition-colors hover:bg-[var(--color-surface-2)] focus-visible:bg-[var(--color-surface-2)]"
               >
-                <GameIcon addr={addr} game={g} className="aspect-square w-full" />
-                <span className="line-clamp-2 text-sm font-medium leading-snug" title={g.name}>
+                <GameIcon
+                  addr={addr}
+                  game={g}
+                  className="aspect-square w-full"
+                />
+                <span
+                  className="line-clamp-2 text-sm font-medium leading-snug"
+                  title={g.name}
+                >
                   {g.name}
                 </span>
                 <span className="text-xs text-[var(--color-muted)]" dir="ltr">
@@ -204,7 +239,15 @@ function GamesView({ addr }: { addr: string }) {
 }
 
 /** The title's icon, or its initials when it has none (or it can't be loaded). */
-function GameIcon({ addr, game, className }: { addr: string; game: Game; className?: string }) {
+function GameIcon({
+  addr,
+  game,
+  className,
+}: {
+  addr: string;
+  game: Game;
+  className?: string;
+}) {
   const [failed, setFailed] = useState(false);
   const box = clsx(
     "overflow-hidden rounded-[var(--radius-control)] bg-[var(--color-surface-3)]",
@@ -213,7 +256,10 @@ function GameIcon({ addr, game, className }: { addr: string; game: Game; classNa
   if (failed) {
     return (
       <span
-        className={clsx(box, "flex items-center justify-center text-2xl font-semibold text-[var(--color-muted)]")}
+        className={clsx(
+          box,
+          "flex items-center justify-center text-2xl font-semibold text-[var(--color-muted)]",
+        )}
         aria-hidden
       >
         {initials(game.name)}
@@ -260,17 +306,28 @@ function GameDetails({
 
   const run = async (action: Action) => {
     setS({ state: "working", action });
-    logAction(action === "launch" ? `games: launch ${game.titleId}` : "games: close the running game");
+    logAction(
+      action === "launch"
+        ? `games: launch ${game.titleId}`
+        : "games: close the running game",
+    );
     try {
       if (action === "launch") await launchApp(addr, game.titleId);
       else await stopApp(addr);
-      setS({ state: "done", text: tr(action === "launch" ? "games_launched" : "games_stopped") });
+      setS({
+        state: "done",
+        text: tr(action === "launch" ? "games_launched" : "games_stopped"),
+      });
     } catch (e) {
       if (needsNewerHelper(e)) {
         onUnavailable(action);
         setS({ state: "idle" });
       } else {
-        setS({ state: "error", text: errorText(tr, e), connection: needsConnection(e) });
+        setS({
+          state: "error",
+          text: errorText(tr, e),
+          connection: needsConnection(e),
+        });
       }
     }
   };
@@ -280,9 +337,22 @@ function GameDetails({
     [tr("games_content_id"), game.contentId || "—", true],
     [tr("games_version"), game.version || "—", true],
     [tr("games_size"), formatBytes(game.size), true],
-    [tr("games_installed"), game.installedAt ? formatInstalled(game.installedAt, locale) : "—"],
-    [tr("games_location"), tr(game.location === "extended" ? "games_location_extended" : "games_location_internal")],
-    [tr("games_kind"), tr(game.kind === "app" ? "games_kind_app" : "games_kind_game")],
+    [
+      tr("games_installed"),
+      game.installedAt ? formatInstalled(game.installedAt, locale) : "—",
+    ],
+    [
+      tr("games_location"),
+      tr(
+        game.location === "extended"
+          ? "games_location_extended"
+          : "games_location_internal",
+      ),
+    ],
+    [
+      tr("games_kind"),
+      tr(game.kind === "app" ? "games_kind_app" : "games_kind_game"),
+    ],
   ];
 
   return (
@@ -294,7 +364,13 @@ function GameDetails({
             {rows.map(([label, value, ltr]) => (
               <div key={label} className="contents">
                 <dt className="text-[var(--color-muted)]">{label}</dt>
-                <dd className={clsx("min-w-0 break-all", ltr && "font-mono text-xs leading-5")} dir={ltr ? "ltr" : undefined}>
+                <dd
+                  className={clsx(
+                    "min-w-0 break-all",
+                    ltr && "font-mono text-xs leading-5",
+                  )}
+                  dir={ltr ? "ltr" : undefined}
+                >
                   {value}
                 </dd>
               </div>
@@ -305,14 +381,19 @@ function GameDetails({
         <section>
           <h3 className="mb-1 text-sm font-semibold">{tr("games_add_ons")}</h3>
           {game.addOns.length === 0 ? (
-            <p className="text-sm text-[var(--color-muted)]">{tr("games_no_add_ons")}</p>
+            <p className="text-sm text-[var(--color-muted)]">
+              {tr("games_no_add_ons")}
+            </p>
           ) : (
             <ul className="flex flex-col gap-1 text-sm">
               {game.addOns.map((a) => (
                 <li key={a.contentId || a.title}>
                   <span>{a.title || a.contentId}</span>
                   {a.title && a.contentId && (
-                    <span className="block font-mono text-xs text-[var(--color-muted)]" dir="ltr">
+                    <span
+                      className="block font-mono text-xs text-[var(--color-muted)]"
+                      dir="ltr"
+                    >
                       {a.contentId}
                     </span>
                   )}
@@ -326,7 +407,9 @@ function GameDetails({
           <div className="flex flex-col gap-3 rounded-[var(--radius-field)] border border-[var(--color-border)] p-3">
             <p className="text-sm">{tr("games_stop_confirm")}</p>
             <div className="flex flex-wrap justify-end gap-2">
-              <Button onClick={() => setS({ state: "idle" })}>{tr("cancel")}</Button>
+              <Button onClick={() => setS({ state: "idle" })}>
+                {tr("cancel")}
+              </Button>
               <Button variant="danger" onClick={() => void run("stop")}>
                 {tr("games_stop_yes")}
               </Button>
@@ -361,7 +444,9 @@ function GameDetails({
               </Button>
             </div>
             {unavailable.size > 0 && (
-              <p className="text-sm text-[var(--color-muted)]">{tr("games_needs_newer_helper")}</p>
+              <p className="text-sm text-[var(--color-muted)]">
+                {tr("games_needs_newer_helper")}
+              </p>
             )}
           </div>
         )}

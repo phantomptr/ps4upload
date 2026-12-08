@@ -128,6 +128,7 @@ const hu: Translations = {
   retry_resumes: "Az Újra onnan folytatja, ami már a PS4-en van.",
   // Games
   games_intro: "A PS4-edre telepített játékok és alkalmazások. Válassz egyet a részletekhez vagy az indításhoz.",
+  games_intro_view: "A PS4-edre telepített játékok és alkalmazások. Válassz egyet a részletekhez.",
   games_list: "Telepítve",
   games_count: "{shown} / {total}",
   games_search: "Keresés név vagy címazonosító alapján",
