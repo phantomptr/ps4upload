@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from "react-router";
 import AppShell from "./layout/AppShell";
+import About from "./screens/About";
 import Connection from "./screens/Connection";
 import BugReport from "./screens/BugReport";
 import Games from "./screens/Games";
@@ -22,6 +23,7 @@ export default function App() {
         <Route path="/logs" element={<Logs />} />
         <Route path="/bug-report" element={<BugReport />} />
         <Route path="/settings" element={<Settings />} />
+        <Route path="/about" element={<About />} />
         <Route path="*" element={<Navigate to="/connection" replace />} />
       </Route>
     </Routes>

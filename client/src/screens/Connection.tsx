@@ -1,21 +1,27 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import clsx from "clsx";
-import { KeyRound, Loader2, Plus, RefreshCw, Search, Send, Trash2 } from "lucide-react";
+import { HardDrive, KeyRound, Loader2, Plus, RefreshCw, Search, Send, Trash2, Usb, X } from "lucide-react";
 import {
   discoverConsoles,
   EngineError,
   engineErrorKey,
   getConsoleStatus,
+  getVolumes,
+  modelNameKey,
   pairConsole,
   sendHelper,
+  storageSummary,
   type ConsoleStatus,
   type FoundConsole,
+  type Volume,
 } from "../api/engine";
 import { Button } from "../components/Button";
 import { Card, PageHeader, StatusDot } from "../components/Card";
 import { logAction } from "../lib/appLog";
 import { checkConsoleAddress } from "../lib/consoleAddress";
 import { errorText } from "../lib/errorText";
+import { formatBytes } from "../lib/format";
+import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { compareVersions } from "../lib/version";
 import { useEngineVersion } from "../lib/useEngineVersion";
 import { useConsolesStore, type SavedConsole } from "../state/consoles";
@@ -54,6 +60,8 @@ export default function Connection() {
         )}
       </Card>
 
+      {consoles.length === 0 && <FirstRunGuide />}
+
       <AddConsole onAdd={add} />
 
       <FindConsoles onAdd={add} saved={consoles} />
@@ -73,6 +81,53 @@ export default function Connection() {
         )}
       </section>
     </div>
+  );
+}
+
+const GUIDE_DISMISSED_KEY = "ps4upload.firstRunGuideDismissed.v1";
+
+/** Four steps for someone who has not added a PS4 yet. Hidden once one is added, or dismissed. */
+function FirstRunGuide() {
+  const tr = useTr();
+  const [dismissed, setDismissed] = useState(() => safeGetItem(GUIDE_DISMISSED_KEY) === "1");
+  if (dismissed) return null;
+  const steps = [
+    tr("guide_step_jailbreak"),
+    tr("guide_step_loader"),
+    tr("guide_step_add", { find: tr("find_consoles") }),
+    tr("guide_step_send", { send: tr("send_helper"), status: tr("helper_running") }),
+  ];
+  return (
+    <Card
+      title={tr("guide_title")}
+      actions={
+        <Button
+          variant="ghost"
+          onClick={() => {
+            safeSetItem(GUIDE_DISMISSED_KEY, "1");
+            setDismissed(true);
+          }}
+          aria-label={tr("dismiss")}
+          title={tr("dismiss")}
+        >
+          <X className="h-4 w-4" aria-hidden />
+        </Button>
+      }
+    >
+      <ol className="flex flex-col gap-2 text-sm">
+        {steps.map((text, i) => (
+          <li key={i} className="flex gap-3">
+            <span
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--color-surface)] text-xs font-semibold"
+              aria-hidden
+            >
+              {i + 1}
+            </span>
+            <span className="pt-0.5">{text}</span>
+          </li>
+        ))}
+      </ol>
+    </Card>
   );
 }
 
@@ -232,12 +287,18 @@ function ConsoleCard({
   const [status, setStatus] = useState<StatusState>({ state: "checking" });
   const [sending, setSending] = useState(false);
   const [sendResult, setSendResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const [volumes, setVolumes] = useState<Volume[] | null>(null);
 
   const refresh = useCallback(async () => {
     setStatus({ state: "checking" });
     try {
-      setStatus({ state: "done", status: await getConsoleStatus(c.addr) });
+      const s = await getConsoleStatus(c.addr);
+      setStatus({ state: "done", status: s });
+      // Storage only from a running helper; one without the call just shows none.
+      if (s.helperUp) getVolumes(c.addr).then(setVolumes, () => setVolumes(null));
+      else setVolumes(null);
     } catch (e) {
+      setVolumes(null);
       // The engine answered but could not reach the PS4: say so about the PS4.
       setStatus({
         state: "error",
@@ -279,10 +340,11 @@ function ConsoleCard({
     !!helperVersion &&
     !!engineVersion &&
     (compareVersions(helperVersion, engineVersion) ?? 0) < 0;
+  const modelKey = status.state === "done" ? modelNameKey(status.status.model) : undefined;
   const details =
     status.state === "done"
       ? [
-          status.status.model,
+          modelKey ? tr(modelKey) : status.status.model,
           status.status.firmware ? tr("firmware_version", { version: status.status.firmware }) : "",
         ]
           .filter(Boolean)
@@ -351,6 +413,8 @@ function ConsoleCard({
           {details && <p className="text-sm text-[var(--color-muted)]">{details}</p>}
         </div>
 
+        {helperUp && volumes && <Storage volumes={volumes} />}
+
         {selected && (
           <p className="text-xs font-medium text-[var(--color-accent-bright)]">{tr("console_in_use")}</p>
         )}
@@ -387,6 +451,37 @@ function ConsoleCard({
         )}
       </div>
     </Card>
+  );
+}
+
+/** Free space on the PS4's internal storage and each USB drive. */
+function Storage({ volumes }: { volumes: Volume[] }) {
+  const tr = useTr();
+  const { internal, usb } = storageSummary(volumes);
+  const rows = [
+    ...(internal ? [{ usb: false, label: tr("storage_internal"), v: internal }] : []),
+    ...usb.map((v) => ({
+      usb: true,
+      label: tr("storage_usb", { n: String(Number(v.path.slice("/mnt/usb".length)) + 1) }),
+      v,
+    })),
+  ];
+  if (rows.length === 0) return null;
+  return (
+    <ul className="flex flex-col gap-1 text-sm" aria-label={tr("storage")}>
+      {rows.map((r) => {
+        const Icon = r.usb ? Usb : HardDrive;
+        return (
+          <li key={r.v.path} className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <Icon className="h-4 w-4 text-[var(--color-muted)]" aria-hidden />
+            <span>{r.label}</span>
+            <span className="text-[var(--color-muted)]">
+              {tr("free_space", { free: formatBytes(r.v.free), total: formatBytes(r.v.total) })}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

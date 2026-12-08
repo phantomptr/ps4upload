@@ -15,6 +15,7 @@ import {
   getConsoleStatus,
   getEngineVersion,
   getHelperLog,
+  getVolumes,
   getRecentLogs,
   installFromConsole,
   installStatus,
@@ -24,6 +25,7 @@ import {
   listJobs,
   listTransfers,
   makeDir,
+  modelNameKey,
   needsNewerHelper,
   onEngineFailure,
   pairConsole,
@@ -33,6 +35,7 @@ import {
   sendHelper,
   statPath,
   stopApp,
+  storageSummary,
   streamInstall,
   uninstall,
 } from "./engine";
@@ -731,5 +734,62 @@ describe("refusal code from the body", () => {
     expect(err).toBeInstanceOf(EngineError);
     expect((err as InstanceType<typeof EngineError>).code).toBe("0x80990015");
     expect((err as InstanceType<typeof EngineError>).titleId).toBe("CUSA33878");
+  });
+});
+
+describe("console card", () => {
+  it("status reads the model the helper reports", async () => {
+    const { fetchImpl } = answering(
+      200,
+      '{"ok":true,"version":"0.0.1","firmware":"9.00","platform":"ps4","model":"pro","paired":true}',
+    );
+    const s = await getConsoleStatus("192.168.1.50", { fetchImpl });
+    expect(s).toMatchObject({
+      helperUp: true,
+      firmware: "9.00",
+      model: "pro",
+      helperVersion: "0.0.1",
+    });
+    expect(modelNameKey(s.model)).toBe("model_pro");
+  });
+
+  it("model names: pro, ps4, and nothing for anything else", () => {
+    expect(modelNameKey("ps4")).toBe("model_ps4");
+    expect(modelNameKey(" PRO ")).toBe("model_pro");
+    expect(modelNameKey("CUH-7216B")).toBeUndefined();
+    expect(modelNameKey(undefined)).toBeUndefined();
+  });
+
+  it("volumes puts the address in the query and reads each drive", async () => {
+    const { calls, fetchImpl } = answering(
+      200,
+      JSON.stringify({
+        ok: true,
+        volumes: [
+          { path: "/user", fs: "ufs", total: 1000, free: 400, writable: true, device: "/dev/da0" },
+          { path: "/data", fs: "nullfs", total: 1000, free: 400, writable: true },
+          { path: "/mnt/usb1", fs: "exfatfs", total: 64, free: 32, writable: true },
+          { path: "/mnt/usb0", fs: "exfatfs", total: 32, free: "x", writable: false },
+          { fs: "nopath" },
+        ],
+      }),
+    );
+    const v = await getVolumes("192.168.1.50", { fetchImpl });
+    expect(calls[0].url).toBe(`${ENGINE_URL}/api/ps4/volumes?addr=192.168.1.50`);
+    expect(v).toHaveLength(4);
+    expect(v[3]).toEqual({ path: "/mnt/usb0", fs: "exfatfs", total: 32, free: 0, writable: false });
+    const sum = storageSummary(v);
+    expect(sum.internal?.path).toBe("/user");
+    expect(sum.usb.map((u) => u.path)).toEqual(["/mnt/usb0", "/mnt/usb1"]);
+  });
+
+  it("volumes: no list is no drives; /data stands in when /user is missing", async () => {
+    const { fetchImpl } = answering(200, '{"ok":true}');
+    await expect(getVolumes("10.0.0.2", { fetchImpl })).resolves.toEqual([]);
+    const sum = storageSummary([
+      { path: "/data", fs: "nullfs", total: 5, free: 1, writable: true },
+    ]);
+    expect(sum.internal?.path).toBe("/data");
+    expect(sum.usb).toEqual([]);
   });
 });

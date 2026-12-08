@@ -342,6 +342,62 @@ export async function discoverConsoles(
   return out;
 }
 
+/** "pro" or "ps4" from the helper's status: the i18n key of its name, or undefined for anything
+ *  else (an older helper reports no model). */
+export function modelNameKey(model: string | undefined): "model_pro" | "model_ps4" | undefined {
+  const m = model?.trim().toLowerCase();
+  if (m === "pro") return "model_pro";
+  if (m === "ps4") return "model_ps4";
+  return undefined;
+}
+
+export interface Volume {
+  path: string;
+  fs: string;
+  total: number;
+  free: number;
+  writable: boolean;
+}
+
+/** The PS4's storage: internal (/user, /data), USB drives (/mnt/usb0..7), extended storage. */
+export async function getVolumes(
+  addr: string,
+  opts?: RequestOptions,
+): Promise<Volume[]> {
+  const json = obj(
+    await request(`/api/ps4/volumes?addr=${encodeURIComponent(addr)}`, opts),
+  );
+  const list = Array.isArray(json.volumes) ? json.volumes : [];
+  const out: Volume[] = [];
+  for (const item of list) {
+    const o = obj(item);
+    const path = str(o, "path");
+    if (!path) continue;
+    out.push({
+      path,
+      fs: str(o, "fs") ?? "",
+      total: num(o.total),
+      free: num(o.free),
+      writable: o.writable === true,
+    });
+  }
+  return out;
+}
+
+/** What the console card shows: the internal storage (/user, else /data: the same disk) and each
+ *  USB drive, in drive order. */
+export function storageSummary(volumes: Volume[]): {
+  internal?: Volume;
+  usb: Volume[];
+} {
+  const internal =
+    volumes.find((v) => v.path === "/user") ?? volumes.find((v) => v.path === "/data");
+  const usb = volumes
+    .filter((v) => /^\/mnt\/usb\d+$/.test(v.path))
+    .sort((a, b) => a.path.localeCompare(b.path));
+  return { internal, usb };
+}
+
 // ---------------------------------------------------------------- Files on the PS4
 
 export type EntryKind = "file" | "dir" | "link";

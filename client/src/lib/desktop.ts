@@ -114,7 +114,7 @@ export async function showInFolder(path: string): Promise<void> {
 }
 
 /** Open a web page in the computer's browser (desktop app); a new tab in a browser. Only the
- *  project's GitHub pages are allowed by the app's capabilities. */
+ *  project's GitHub pages and its Discord invite are allowed by the app's capabilities. */
 export async function openExternal(url: string): Promise<void> {
   if (isDesktopApp()) await openUrl(url);
   else window.open(url, "_blank", "noopener,noreferrer");

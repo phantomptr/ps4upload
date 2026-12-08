@@ -1,8 +1,28 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+
+/**
+ * The About screen shows the repo-root CHANGELOG.md, read at build time. A virtual module rather
+ * than `../../CHANGELOG.md?raw`: the dev server serves a file outside the client folder as raw
+ * text, not as a module, so the screen would break there.
+ */
+function bundledChangelog(): Plugin {
+  const file = fileURLToPath(new URL("../CHANGELOG.md", import.meta.url));
+  return {
+    name: "ps4upload-changelog",
+    resolveId(id) {
+      return id === "virtual:changelog" ? "\0virtual:changelog" : undefined;
+    },
+    load(id) {
+      if (id !== "\0virtual:changelog") return undefined;
+      this.addWatchFile(file);
+      return `export default ${JSON.stringify(readFileSync(file, "utf8"))};`;
+    },
+  };
+}
 
 // The app's version is the repo's VERSION file (one number for the payload, engine and app).
 const APP_VERSION = readFileSync(
@@ -21,7 +41,7 @@ const REACT_PACKAGES =
 const port = Number(process.env.PS4UPLOAD_VITE_PORT) || 1430;
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), bundledChangelog()],
   define: {
     __APP_VERSION__: JSON.stringify(APP_VERSION),
   },
