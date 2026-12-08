@@ -552,6 +552,11 @@ const bn: Translations = {
   activity_lost_engine: "অ্যাপের ইঞ্জিন সাড়া দেওয়া বন্ধ করেছে, তাই এটি কীভাবে শেষ হয়েছে জানা নেই।",
   activity_settings_hint: "আপলোড, ডাউনলোড, ইনস্টল আর অন্য কাজের ইতিহাস, এখন চলমানগুলোসহ।",
   open_activity: "কার্যকলাপ খুলুন",
+  notifications_title: "বিজ্ঞপ্তি",
+  notifications_toasts: "কোনো কাজ শেষ বা ব্যর্থ হলে বার্তা দেখান",
+  notifications_toasts_hint: "আপলোড, ডাউনলোড, ইনস্টল আর হেল্পার বা পেলোড পাঠানো। বার্তাটি শুধু অ্যাপের ভেতরে দেখায়।",
+  toast_job_done: "{what} শেষ হয়েছে",
+  toast_job_failed: "{what} ব্যর্থ হয়েছে",
 };
 
 export default bn;

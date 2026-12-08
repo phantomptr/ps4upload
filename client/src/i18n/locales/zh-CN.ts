@@ -552,6 +552,11 @@ const zhCN: Translations = {
   activity_lost_engine: "应用的引擎不再响应，因此不知道结果如何。",
   activity_settings_hint: "上传、下载、安装和其他任务的历史记录，以及正在进行的任务。",
   open_activity: "打开活动",
+  notifications_title: "通知",
+  notifications_toasts: "任务完成或失败时显示消息",
+  notifications_toasts_hint: "上传、下载、安装以及发送助手或 Payload。消息只在应用内显示。",
+  toast_job_done: "{what}已完成",
+  toast_job_failed: "{what}失败",
 };
 
 export default zhCN;

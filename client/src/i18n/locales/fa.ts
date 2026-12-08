@@ -552,6 +552,11 @@ const fa: Translations = {
   activity_lost_engine: "موتور برنامه دیگر پاسخ نداد، پس معلوم نیست چطور تمام شد.",
   activity_settings_hint: "تاریخچه آپلودها، دانلودها، نصب‌ها و کارهای دیگر، همراه با کارهای در حال اجرا.",
   open_activity: "باز کردن فعالیت",
+  notifications_title: "اعلان‌ها",
+  notifications_toasts: "نمایش پیام وقتی کاری تمام می‌شود یا ناموفق است",
+  notifications_toasts_hint: "آپلودها، دانلودها، نصب‌ها و ارسال دستیار یا پی‌لود. پیام فقط داخل برنامه نشان داده می‌شود.",
+  toast_job_done: "{what}: انجام شد",
+  toast_job_failed: "{what}: ناموفق",
 };
 
 export default fa;

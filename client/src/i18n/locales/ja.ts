@@ -552,6 +552,11 @@ const ja: Translations = {
   activity_lost_engine: "アプリのエンジンが応答しなくなったため、結果はわかりません。",
   activity_settings_hint: "アップロード、ダウンロード、インストールなどの作業の履歴と、実行中の作業。",
   open_activity: "アクティビティを開く",
+  notifications_title: "通知",
+  notifications_toasts: "作業が完了または失敗したときにメッセージを表示",
+  notifications_toasts_hint: "アップロード、ダウンロード、インストール、ヘルパーやペイロードの送信。メッセージはアプリ内にだけ表示されます。",
+  toast_job_done: "{what}が完了しました",
+  toast_job_failed: "{what}に失敗しました",
 };
 
 export default ja;

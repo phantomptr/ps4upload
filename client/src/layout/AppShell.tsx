@@ -1,6 +1,7 @@
 import { Link, NavLink, Outlet } from "react-router";
 import { useTr } from "../state/lang";
 import { ThanksButton } from "../components/SupportButton";
+import { Toaster } from "../components/Toaster";
 import { PhoneRunningPill, SidebarRunning, useRunning } from "../components/RunningJobs";
 import { HELP_ITEMS, NAV_ITEMS, PHONE_NAV_ITEMS } from "./navItems";
 
@@ -62,6 +63,7 @@ export default function AppShell() {
       </main>
 
       <PhoneRunningPill />
+      <Toaster />
 
       <nav
         aria-label={tr("nav_label")}

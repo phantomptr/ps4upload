@@ -552,6 +552,11 @@ const zhTW: Translations = {
   activity_lost_engine: "應用程式的引擎不再回應，因此不知道結果如何。",
   activity_settings_hint: "上傳、下載、安裝和其他工作的歷史紀錄，以及正在進行的工作。",
   open_activity: "開啟活動",
+  notifications_title: "通知",
+  notifications_toasts: "工作完成或失敗時顯示訊息",
+  notifications_toasts_hint: "上傳、下載、安裝以及傳送小幫手或 Payload。訊息只在應用程式內顯示。",
+  toast_job_done: "{what}已完成",
+  toast_job_failed: "{what}失敗",
 };
 
 export default zhTW;

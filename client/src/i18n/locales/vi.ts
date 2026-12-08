@@ -552,6 +552,11 @@ const vi: Translations = {
   activity_lost_engine: "Engine của ứng dụng ngừng phản hồi nên không biết việc này kết thúc thế nào.",
   activity_settings_hint: "Lịch sử tải lên, tải xuống, cài đặt và các việc khác, cùng các việc đang chạy.",
   open_activity: "Mở Hoạt động",
+  notifications_title: "Thông báo",
+  notifications_toasts: "Hiện thông báo khi một việc xong hoặc thất bại",
+  notifications_toasts_hint: "Tải lên, tải xuống, cài đặt và gửi trình hỗ trợ hoặc payload. Thông báo chỉ hiện trong ứng dụng.",
+  toast_job_done: "{what} xong",
+  toast_job_failed: "{what} thất bại",
 };
 
 export default vi;

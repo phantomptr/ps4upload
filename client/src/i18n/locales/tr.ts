@@ -552,6 +552,11 @@ const tr: Translations = {
   activity_lost_engine: "Uygulamanın motoru yanıt vermeyi bıraktı, bu yüzden nasıl bittiği bilinmiyor.",
   activity_settings_hint: "Yüklemelerin, indirmelerin, kurulumların ve diğer işlerin geçmişi, şu an çalışanlarla birlikte.",
   open_activity: "Etkinliği aç",
+  notifications_title: "Bildirimler",
+  notifications_toasts: "Bir iş bittiğinde veya başarısız olduğunda mesaj göster",
+  notifications_toasts_hint: "Yüklemeler, indirmeler, kurulumlar ve yardımcı ya da payload gönderimleri. Mesaj yalnızca uygulamanın içinde görünür.",
+  toast_job_done: "{what} bitti",
+  toast_job_failed: "{what} başarısız oldu",
 };
 
 export default tr;

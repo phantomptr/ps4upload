@@ -552,6 +552,11 @@ const ar: Translations = {
   activity_lost_engine: "توقف محرك التطبيق عن الاستجابة، لذا لا يُعرف كيف انتهى.",
   activity_settings_hint: "سجل بعمليات الرفع والتنزيل والتثبيت والمهام الأخرى، مع ما يعمل الآن.",
   open_activity: "فتح النشاط",
+  notifications_title: "الإشعارات",
+  notifications_toasts: "عرض رسالة عند انتهاء مهمة أو فشلها",
+  notifications_toasts_hint: "الرفع والتنزيل والتثبيت وإرسال المساعد أو الحمولات. تظهر الرسالة داخل التطبيق فقط.",
+  toast_job_done: "{what}: تم",
+  toast_job_failed: "{what}: فشل",
 };
 
 export default ar;

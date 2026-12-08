@@ -552,6 +552,11 @@ const th: Translations = {
   activity_lost_engine: "เอนจินของแอปหยุดตอบสนอง จึงไม่รู้ว่าสิ้นสุดอย่างไร",
   activity_settings_hint: "ประวัติการอัปโหลด ดาวน์โหลด ติดตั้ง และงานอื่น พร้อมงานที่กำลังทำงานอยู่",
   open_activity: "เปิดกิจกรรม",
+  notifications_title: "การแจ้งเตือน",
+  notifications_toasts: "แสดงข้อความเมื่องานเสร็จหรือล้มเหลว",
+  notifications_toasts_hint: "การอัปโหลด ดาวน์โหลด ติดตั้ง และการส่งตัวช่วยหรือเพย์โหลด ข้อความจะแสดงภายในแอปเท่านั้น",
+  toast_job_done: "{what} เสร็จแล้ว",
+  toast_job_failed: "{what} ล้มเหลว",
 };
 
 export default th;

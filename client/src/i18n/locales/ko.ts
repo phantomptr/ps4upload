@@ -552,6 +552,11 @@ const ko: Translations = {
   activity_lost_engine: "앱 엔진이 응답하지 않아 어떻게 끝났는지 알 수 없습니다.",
   activity_settings_hint: "업로드, 다운로드, 설치 등 작업의 기록과 지금 실행 중인 작업.",
   open_activity: "활동 열기",
+  notifications_title: "알림",
+  notifications_toasts: "작업이 끝나거나 실패하면 메시지 표시",
+  notifications_toasts_hint: "업로드, 다운로드, 설치, 헬퍼나 페이로드 전송. 메시지는 앱 안에서만 표시됩니다.",
+  toast_job_done: "{what} 완료",
+  toast_job_failed: "{what} 실패",
 };
 
 export default ko;

@@ -554,6 +554,11 @@ const en: Translations = {
   activity_lost_engine: "The app's engine stopped answering, so how this ended is not known.",
   activity_settings_hint: "A history of uploads, downloads, installs and the other jobs, with the ones running now.",
   open_activity: "Open Activity",
+  notifications_title: "Notifications",
+  notifications_toasts: "Show a message when a job finishes or fails",
+  notifications_toasts_hint: "Uploads, downloads, installs and helper or payload sends. The message shows inside the app only.",
+  toast_job_done: "{what} finished",
+  toast_job_failed: "{what} failed",
 };
 
 export default en;

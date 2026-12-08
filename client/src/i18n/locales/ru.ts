@@ -552,6 +552,11 @@ const ru: Translations = {
   activity_lost_engine: "Движок приложения перестал отвечать, поэтому неизвестно, чем это закончилось.",
   activity_settings_hint: "История загрузок, скачиваний, установок и других задач, вместе с теми, что выполняются сейчас.",
   open_activity: "Открыть «Активность»",
+  notifications_title: "Уведомления",
+  notifications_toasts: "Показывать сообщение, когда задача завершилась или не удалась",
+  notifications_toasts_hint: "Загрузки, скачивания, установки и отправка помощника или payload. Сообщение показывается только в приложении.",
+  toast_job_done: "{what}: готово",
+  toast_job_failed: "{what}: ошибка",
 };
 
 export default ru;

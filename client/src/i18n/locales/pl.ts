@@ -552,6 +552,11 @@ const pl: Translations = {
   activity_lost_engine: "Silnik aplikacji przestał odpowiadać, więc nie wiadomo, jak to się skończyło.",
   activity_settings_hint: "Historia wysyłania, pobierania, instalacji i innych zadań, razem z tymi, które trwają teraz.",
   open_activity: "Otwórz Aktywność",
+  notifications_title: "Powiadomienia",
+  notifications_toasts: "Pokaż komunikat, gdy zadanie się zakończy lub nie powiedzie",
+  notifications_toasts_hint: "Wysyłanie, pobieranie, instalacje oraz wysyłanie pomocnika lub payloadów. Komunikat pojawia się tylko w aplikacji.",
+  toast_job_done: "{what}: gotowe",
+  toast_job_failed: "{what}: nie udało się",
 };
 
 export default pl;

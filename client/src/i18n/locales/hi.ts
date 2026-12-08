@@ -552,6 +552,11 @@ const hi: Translations = {
   activity_lost_engine: "ऐप के इंजन ने जवाब देना बंद कर दिया, इसलिए पता नहीं कि यह कैसे खत्म हुआ।",
   activity_settings_hint: "अपलोड, डाउनलोड, इंस्टॉल और दूसरे कामों का इतिहास, अभी चल रहे कामों के साथ।",
   open_activity: "गतिविधि खोलें",
+  notifications_title: "सूचनाएँ",
+  notifications_toasts: "कोई काम पूरा होने या विफल होने पर संदेश दिखाएँ",
+  notifications_toasts_hint: "अपलोड, डाउनलोड, इंस्टॉल और हेल्पर या पेलोड भेजना। संदेश सिर्फ़ ऐप के अंदर दिखता है।",
+  toast_job_done: "{what} पूरा हुआ",
+  toast_job_failed: "{what} विफल रहा",
 };
 
 export default hi;

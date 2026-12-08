@@ -552,6 +552,11 @@ const de: Translations = {
   activity_lost_engine: "Die Engine der App antwortete nicht mehr, daher ist unbekannt, wie es endete.",
   activity_settings_hint: "Ein Verlauf der Uploads, Downloads, Installationen und anderen Vorgänge, mit denen, die gerade laufen.",
   open_activity: "Aktivität öffnen",
+  notifications_title: "Benachrichtigungen",
+  notifications_toasts: "Eine Meldung zeigen, wenn ein Vorgang fertig ist oder fehlschlägt",
+  notifications_toasts_hint: "Uploads, Downloads, Installationen und das Senden von Helfer oder Payloads. Die Meldung erscheint nur in der App.",
+  toast_job_done: "{what} abgeschlossen",
+  toast_job_failed: "{what} fehlgeschlagen",
 };
 
 export default de;

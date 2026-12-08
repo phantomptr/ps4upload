@@ -552,6 +552,11 @@ const hu: Translations = {
   activity_lost_engine: "Az alkalmazás motorja nem válaszolt tovább, így nem tudni, hogyan ért véget.",
   activity_settings_hint: "A feltöltések, letöltések, telepítések és más feladatok előzményei, a most futókkal együtt.",
   open_activity: "Tevékenység megnyitása",
+  notifications_title: "Értesítések",
+  notifications_toasts: "Üzenet megjelenítése, ha egy feladat befejeződik vagy sikertelen",
+  notifications_toasts_hint: "Feltöltések, letöltések, telepítések és a segéd vagy payloadok küldése. Az üzenet csak az alkalmazásban jelenik meg.",
+  toast_job_done: "{what}: kész",
+  toast_job_failed: "{what}: sikertelen",
 };
 
 export default hu;

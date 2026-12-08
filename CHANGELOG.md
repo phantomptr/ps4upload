@@ -25,6 +25,8 @@ What's new in PS4Upload, written for humans.
   with filters and Clear. The last 100 stay on the device after a restart. Jobs running now show
   under the sidebar (on a phone, as a pill above the bottom bar), with Stop for uploads and
   downloads. Not tested on a PS4 yet.
+- **Messages when a job ends.** A short message in the app when an upload, download, install or
+  helper or payload send finishes or fails, with a link to Activity. Turn them off in Settings.
 
 ## 0.0.2
 

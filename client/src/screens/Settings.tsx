@@ -3,6 +3,7 @@ import { Activity, Bug, CircleHelp, Heart, Info, Sparkles } from "lucide-react";
 import { Card, PageHeader } from "../components/Card";
 import { useEngineVersion } from "../lib/useEngineVersion";
 import { LANGUAGES, useLangStore, useTr } from "../state/lang";
+import { useSettings } from "../state/settings";
 import type { LanguageCode } from "../i18n";
 
 export default function Settings() {
@@ -10,6 +11,8 @@ export default function Settings() {
   const lang = useLangStore((s) => s.lang);
   const setLang = useLangStore((s) => s.setLang);
   const engine = useEngineVersion(15000);
+  const toasts = useSettings((s) => s.toasts);
+  const setSettings = useSettings((s) => s.set);
 
   return (
     <div className="app-page flex flex-col gap-4">
@@ -29,6 +32,21 @@ export default function Settings() {
               </option>
             ))}
           </select>
+        </label>
+      </Card>
+
+      <Card title={tr("notifications_title")}>
+        <label className="flex items-start gap-3 text-sm">
+          <input
+            type="checkbox"
+            className="mt-0.5 h-4 w-4 accent-[var(--color-accent)]"
+            checked={toasts}
+            onChange={(e) => setSettings({ toasts: e.target.checked })}
+          />
+          <span>
+            {tr("notifications_toasts")}
+            <span className="mt-0.5 block text-xs text-[var(--color-muted)]">{tr("notifications_toasts_hint")}</span>
+          </span>
         </label>
       </Card>
 

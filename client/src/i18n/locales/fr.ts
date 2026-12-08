@@ -552,6 +552,11 @@ const fr: Translations = {
   activity_lost_engine: "Le moteur de l'app a cessé de répondre : on ne sait pas comment cela s'est terminé.",
   activity_settings_hint: "Un historique des envois, téléchargements, installations et autres tâches, avec celles en cours.",
   open_activity: "Ouvrir Activité",
+  notifications_title: "Notifications",
+  notifications_toasts: "Afficher un message quand une tâche se termine ou échoue",
+  notifications_toasts_hint: "Envois, téléchargements, installations et envois de l'assistant ou de payloads. Le message s'affiche seulement dans l'app.",
+  toast_job_done: "{what} : terminé",
+  toast_job_failed: "{what} : échec",
 };
 
 export default fr;

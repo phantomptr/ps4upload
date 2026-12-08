@@ -552,6 +552,11 @@ const es: Translations = {
   activity_lost_engine: "El motor de la app dejó de responder, así que no se sabe cómo terminó.",
   activity_settings_hint: "Un historial de subidas, descargas, instalaciones y demás tareas, con las que están en curso.",
   open_activity: "Abrir Actividad",
+  notifications_title: "Notificaciones",
+  notifications_toasts: "Mostrar un mensaje cuando una tarea termina o falla",
+  notifications_toasts_hint: "Subidas, descargas, instalaciones y envíos del asistente o de payloads. El mensaje solo aparece dentro de la app.",
+  toast_job_done: "{what}: terminado",
+  toast_job_failed: "{what}: falló",
 };
 
 export default es;

@@ -552,6 +552,11 @@ const id: Translations = {
   activity_lost_engine: "Mesin aplikasi berhenti menjawab, jadi tidak diketahui bagaimana ini berakhir.",
   activity_settings_hint: "Riwayat unggahan, unduhan, instalasi, dan tugas lainnya, beserta yang sedang berjalan.",
   open_activity: "Buka Aktivitas",
+  notifications_title: "Notifikasi",
+  notifications_toasts: "Tampilkan pesan saat tugas selesai atau gagal",
+  notifications_toasts_hint: "Unggahan, unduhan, instalasi, dan pengiriman helper atau payload. Pesan hanya muncul di dalam aplikasi.",
+  toast_job_done: "{what} selesai",
+  toast_job_failed: "{what} gagal",
 };
 
 export default id;

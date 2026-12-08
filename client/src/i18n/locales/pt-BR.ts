@@ -552,6 +552,11 @@ const ptBR: Translations = {
   activity_lost_engine: "O motor do app parou de responder, então não se sabe como terminou.",
   activity_settings_hint: "Um histórico de envios, downloads, instalações e outras tarefas, com as que estão em andamento.",
   open_activity: "Abrir Atividade",
+  notifications_title: "Notificações",
+  notifications_toasts: "Mostrar uma mensagem quando uma tarefa termina ou falha",
+  notifications_toasts_hint: "Envios, downloads, instalações e envios do assistente ou de payloads. A mensagem aparece só dentro do app.",
+  toast_job_done: "{what}: concluído",
+  toast_job_failed: "{what}: falhou",
 };
 
 export default ptBR;

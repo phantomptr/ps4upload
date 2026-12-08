@@ -552,6 +552,11 @@ const it: Translations = {
   activity_lost_engine: "Il motore dell'app ha smesso di rispondere, quindi non si sa come è finito.",
   activity_settings_hint: "Una cronologia di caricamenti, download, installazioni e altre attività, con quelle in corso.",
   open_activity: "Apri Attività",
+  notifications_title: "Notifiche",
+  notifications_toasts: "Mostra un messaggio quando un'attività finisce o non riesce",
+  notifications_toasts_hint: "Caricamenti, download, installazioni e invii dell'assistente o di payload. Il messaggio compare solo nell'app.",
+  toast_job_done: "{what}: finito",
+  toast_job_failed: "{what}: non riuscito",
 };
 
 export default it;
