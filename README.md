@@ -25,6 +25,20 @@ images, not on a phone.
 - The PS4 ELF loader (elfldr) on port 9021, for example started by GoldHEN after the jailbreak.
   GoldHEN's own loader on port 9090 also works.
 
+## On a computer (Mac, Windows, Linux)
+
+From the [Releases](https://github.com/phantomptr/ps4upload/releases) page:
+
+| Computer | File |
+|---|---|
+| Windows | `PS4Upload-<ver>-win-x64-setup.exe` (ARM PCs: `-win-arm64-setup.exe`; to run without installing: `-win-x64.zip` or `-win-arm64.zip`) |
+| Mac | `PS4Upload-<ver>-mac-arm64.dmg` (Apple silicon) or `-mac-x64.dmg` (Intel) |
+| Linux | `PS4Upload-<ver>-linux-x64.AppImage`, `.deb` (Debian, Ubuntu) or `.rpm` (Fedora, Bazzite); to run without installing: `-linux-x64.zip` (start `PS4Upload.sh` in it). ARM: the `linux-arm64` files |
+
+The apps are not code-signed: the [FAQ](FAQ.md) says how to open them the first time. Once
+installed, What's new › **Install the update** updates the app in place (it installs only updates
+signed by PS4Upload). `SHA256SUMS` on each release lists every file's checksum.
+
 ## On a phone (Android, iPhone)
 
 The phone app is the same app as on a computer, laid out for a small screen, and it does its work

@@ -154,6 +154,9 @@ What's new in PS4Upload, written for humans.
 - **FAQ in the app**, in every language, with a search.
 - **What's new** has its own screen and says when a newer version is out on GitHub, with a link to
   its release page.
+- **More downloads.** Windows on ARM PCs (`win-arm64` installer and no-install `.zip`), a Linux
+  `.rpm` (Fedora, Bazzite) and a Linux no-install `.zip` whose `PS4Upload.sh` starts the app
+  without FUSE and fixes a window that opens white. Not tried on those systems yet.
 - **Updates from inside the app** on Mac, Windows and Linux: What's new › Install the update
   downloads the new version, checks that PS4Upload signed it, installs it and restarts the app.
   It offers only releases marked as the latest. Phones still update from the release page. Not
