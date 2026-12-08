@@ -39,14 +39,21 @@ ruleset() { # name json
 ruleset "Protect release tags (v*)" '{"name":"Protect release tags (v*)","target":"tag","enforcement":"active",
  "conditions":{"ref_name":{"include":["refs/tags/v*"],"exclude":[]}},
  "rules":[{"type":"deletion"},{"type":"non_fast_forward"}]}'
-# main: pull request with the code owner's review; repository admins may bypass (as PS5Upload).
+# main: pull request with the code owner's review, "PR gate" (ci.yml) passed, and no new CodeQL
+# alert (high or higher security alerts, error alerts). Repository admins may bypass, only when
+# merging a pull request (no direct pushes): scripts/release/merge-when-green.sh then waits for
+# the same two checks itself.
 ruleset "main" '{"name":"main","target":"branch","enforcement":"active",
- "bypass_actors":[{"actor_id":5,"actor_type":"RepositoryRole","bypass_mode":"always"}],
+ "bypass_actors":[{"actor_id":5,"actor_type":"RepositoryRole","bypass_mode":"pull_request"}],
  "conditions":{"ref_name":{"include":["~DEFAULT_BRANCH"],"exclude":[]}},
  "rules":[{"type":"deletion"},{"type":"non_fast_forward"},
   {"type":"pull_request","parameters":{"allowed_merge_methods":["merge","squash","rebase"],
    "dismiss_stale_reviews_on_push":false,"require_code_owner_review":true,
    "require_last_push_approval":false,"required_approving_review_count":1,
    "required_review_thread_resolution":false}},
+  {"type":"required_status_checks","parameters":{"strict_required_status_checks_policy":false,
+   "do_not_enforce_on_create":false,"required_status_checks":[{"context":"PR gate"}]}},
+  {"type":"code_scanning","parameters":{"code_scanning_tools":[{"tool":"CodeQL",
+   "security_alerts_threshold":"high_or_higher","alerts_threshold":"errors"}]}},
   {"type":"creation"},{"type":"update"}]}'
 echo "GitHub settings applied to $R"

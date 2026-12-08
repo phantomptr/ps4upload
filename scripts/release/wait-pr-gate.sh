@@ -1,16 +1,19 @@
 #!/usr/bin/env bash
 #
-# Wait for a pull request's merge gate, and only that.
+# Wait for a pull request's merge gate and its code scanning, and only those.
 #
 #   scripts/release/wait-pr-gate.sh <pr-number> [--timeout-min N]
 #
-# The gate is the ci workflow's aggregate job "PR gate" (ci.yml): it needs every
-# job, so its result is the merge verdict. CodeQL keeps running on the PR, but it is not
-# part of the gate.
+# The gate is the ci workflow's aggregate job "PR gate" (ci.yml): it needs every job, so its
+# result is the merge verdict. The second check is "CodeQL", the code scanning result GitHub
+# posts once codeql.yml's analyses are in: it fails when the PR brings a new alert. The main
+# ruleset requires both (scripts/github-setup.sh), but an admin merge skips the ruleset, so
+# this waits for both.
 #
-# Exits 0 when the gate passes, 1 when it fails or is cancelled (the failing jobs are
-# printed), 2 on bad usage or when the timeout (default 60 min) runs out. A network or TLS
-# error from gh is retried, never taken as a verdict.
+# Exits 0 when both pass, 1 when the gate fails or is cancelled (the failing jobs are printed),
+# 3 when the gate passed but CodeQL failed (new code scanning alerts), 2 on bad usage or when
+# the timeout (default 60 min) runs out. A network or TLS error from gh is retried, never taken
+# as a verdict.
 #
 # This only waits and reports. To wait AND merge, use scripts/release/merge-when-green.sh <pr>.
 # Never chain this to `gh pr merge` yourself, and never through a pipe: in
@@ -33,6 +36,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 gate="PR gate"
+codeql="CodeQL"
 poll=20
 deadline=$(( $(date +%s) + timeout_min * 60 ))
 started=$(date +%s)
@@ -51,11 +55,24 @@ while :; do
     bucket="$(printf '%s' "$out" | jq -r --arg g "$gate" '[.[] | select(.name == $g)][0].bucket // "missing"')"
     case "$bucket" in
       pass)
-        mins=$(( ($(date +%s) - started) / 60 ))
-        echo "$gate passed on PR #$pr (waited ${mins} min)."
-        pending="$(printf '%s' "$out" | jq -r '[.[] | select(.bucket == "pending") | .name] | join(", ")')"
-        [[ -n "$pending" ]] && echo "still running (not part of the gate): $pending"
-        exit 0
+        scan="$(printf '%s' "$out" | jq -r --arg g "$codeql" '[.[] | select(.name == $g)][0].bucket // "missing"')"
+        case "$scan" in
+          pass|skipping)
+            mins=$(( ($(date +%s) - started) / 60 ))
+            echo "$gate and $codeql passed on PR #$pr (waited ${mins} min)."
+            pending="$(printf '%s' "$out" | jq -r '[.[] | select(.bucket == "pending") | .name] | join(", ")')"
+            [[ -n "$pending" ]] && echo "still running (not part of the gate): $pending"
+            exit 0
+            ;;
+          fail|cancel)
+            echo "$gate passed but $codeql did not on PR #$pr ($scan): the change brings new code scanning alerts." >&2
+            printf '%s' "$out" | jq -r --arg g "$codeql" '.[] | select(.name == $g) | "  \(.name): \(.state)  \(.link)"' >&2
+            echo "NOT passed: do not merge PR #$pr (exit 3). Fix or dismiss the alerts first." >&2
+            exit 3
+            ;;
+          missing) status="$gate passed; $codeql not reported yet" ;;
+          *) status="$gate passed; $codeql $scan" ;;
+        esac
         ;;
       fail|cancel)
         echo "$gate did not pass on PR #$pr ($bucket). Failed or cancelled jobs:" >&2

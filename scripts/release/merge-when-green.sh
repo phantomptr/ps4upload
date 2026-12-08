@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #
-# Wait for a pull request's merge gate and squash-merge it, ONLY when the gate passed.
+# Wait for a pull request's merge gate and code scanning, and squash-merge it ONLY when both
+# passed.
 #
 #   scripts/release/merge-when-green.sh <pr-number> [--timeout-min N] [--no-rerun] [--no-merge]
 #
@@ -10,7 +11,8 @@
 # (the pipe made `tail`'s exit status the one `&&` saw). Here nothing sits between the two.
 #
 # What it does:
-#   1. Waits for `PR gate` (scripts/release/wait-pr-gate.sh, run directly, no pipe).
+#   1. Waits for `PR gate` and the `CodeQL` code scanning check (scripts/release/wait-pr-gate.sh,
+#      run directly, no pipe). New code scanning alerts end it: nothing to re-run.
 #   2. Gate failed: asks scripts/release/gate-failures.mjs why. When every failed job is
 #      something outside the change (no runner, a runner that went away, apt mirrors), it
 #      re-runs the failed jobs ONCE
@@ -19,8 +21,8 @@
 #   3. Gate passed: `gh pr merge <n> --squash --admin --match-head-commit <the commit the gate
 #      was read for>`, so a push that lands meanwhile is not merged untested.
 #
-# Exit status: 0 merged (or, with --no-merge, the gate passed); 1 the gate failed and the PR was
-# NOT merged; 2 bad usage, a lookup that kept failing, or the wait timed out (NOT merged);
+# Exit status: 0 merged (or, with --no-merge, the gate passed); 1 the gate or CodeQL failed and
+# the PR was NOT merged; 2 bad usage, a lookup that kept failing, or the wait timed out (NOT merged);
 # 3 the gate passed but the merge command failed. The last line always says which.
 #
 # --no-rerun: never re-run anything. --no-merge: stop after the verdict (a dry run).
@@ -128,6 +130,9 @@ while :; do
   rc=$?
   if (( rc == 0 )); then
     break
+  fi
+  if (( rc == 3 )); then
+    not_merged 1 "CodeQL found new code scanning alerts: fix or dismiss them (a re-run would not change that)"
   fi
   if (( rc != 1 )); then
     not_merged 2 "the wait for the gate ended without a verdict (exit $rc)"
