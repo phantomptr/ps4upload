@@ -32,6 +32,44 @@ make client                       # the app's web UI; make run-client for the de
 make test                         # engine + client checks
 ```
 
+## Docker / web UI
+
+PS4Upload can also run on a Linux server (a home server, a NAS, a mini PC) and be used from a
+browser on your network, with no app installed. Each release has two images for amd64 and arm64:
+
+- `ghcr.io/phantomptr/ps4upload-engine-webui`: the app in your browser at
+  `http://<server address>:19123`.
+- `ghcr.io/phantomptr/ps4upload-engine`: the engine alone, without the web UI.
+
+```bash
+docker compose -f engine/compose.yaml up -d     # edit the two values marked EDIT first
+```
+
+or by hand:
+
+```bash
+docker run -d --name ps4upload --network host --restart unless-stopped \
+  -v ps4upload-data:/data -v /srv/ps4/pkgs:/pkgs:ro \
+  -e PS4UPLOAD_ALLOW_IP=192.168.1.0/24 \
+  ghcr.io/phantomptr/ps4upload-engine-webui:latest
+```
+
+- **The engine has no password.** `PS4UPLOAD_ALLOW_IP` lists the computers that may use it
+  (addresses or ranges, comma-separated); every other one is turned away with a message naming
+  its address. Anyone you let in can install, delete and read files on your PS4: keep it to your
+  home network and never open it to the internet.
+- **Host networking** (`--network host`, Linux only): finding PS4s is a network broadcast, and
+  installs have the PS4 download the package from the server (port 19124). Neither works through
+  Docker's default network, and Docker Desktop on macOS and Windows cannot do host networking.
+- **Files on the server.** A browser has no file picker for the server's files: type the path as
+  the container sees it, such as `/pkgs/game.pkg` for the folder mounted above (Install, Library,
+  Files, Cheats). Downloads from the PS4 go to your browser's downloads.
+- `/data` keeps the engine's own files (its key for the helper, its log, bug reports): keep it on
+  a volume. Behind a reverse proxy at a path, set `PS4UPLOAD_BASE_URL=/ps4`; the proxy must pass
+  the original `Host` (or `X-Forwarded-Host`). `PS4UPLOAD_ENGINE_PORT` moves the port.
+
+Not tested with a PS4 yet.
+
 ## Help and news
 
 PS4Upload has its own channels on the [UndefinedLab Discord](https://discord.gg/fzK3xddtrM):

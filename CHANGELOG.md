@@ -12,6 +12,11 @@ What's new in PS4Upload, written for humans.
 - **FAQ in the app**, in every language, with a search.
 - **What's new** has its own screen and says when a newer version is out on GitHub, with a link to
   its release page. The app does not update itself.
+- **Docker and a web UI.** Run PS4Upload on a Linux server and use it from a browser on your
+  network: two images for amd64 and arm64, `ghcr.io/phantomptr/ps4upload-engine-webui` (with the
+  web UI) and `ghcr.io/phantomptr/ps4upload-engine` (the engine alone), and a ready
+  `engine/compose.yaml`. Only the computers you list may use it. See "Docker / web UI" in the
+  README. Not tested with a PS4 yet.
 
 ## 0.0.2
 
