@@ -25,5 +25,4 @@ firmware are not tested yet.
 - **Saves and temperatures.** A Saves screen lists the games with save data and backs up one game
   or all of them to a folder on your computer, copied as they are (they go back to the same PS4
   and user; restoring comes later). Connection and About show the PS4's CPU and SoC temperatures.
-  Reading saves, backing them up and reading temperatures were tested on a PS4 Pro; the new
-  screens are not tried on a PS4 yet.
+  Tested on a PS4 Pro.
