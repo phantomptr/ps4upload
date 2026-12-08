@@ -1,10 +1,12 @@
 /**
- * What the engine does on its own timers (automatic save backups), written to Activity while the
- * app runs: each pass that backed something up or failed becomes an entry. A pass from before the
- * app opened is not repeated (the last one seen is kept per PS4).
+ * What the engine does on its own timers (automatic save backups, scheduled tasks), written to
+ * Activity while the app runs: each backup pass that backed something up or failed, and each run
+ * of a scheduled task, becomes an entry. A run from before the app opened is not repeated (the
+ * last one seen is kept).
  */
-import { getAutoBackup, type AutoBackupState } from "../api/engine";
+import { getAutoBackup, listSchedules, type AutoBackupState, type ScheduledTask } from "../api/engine";
 import { passWords } from "../lib/autoBackup";
+import { actionKey, runWords } from "../lib/schedules";
 import { plainText } from "../lib/errorText";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { useActivity } from "./activity";
@@ -12,10 +14,11 @@ import { tr } from "./lang";
 
 const POLL_MS = 30_000;
 const SEEN_KEY = "ps4upload.autoBackupSeen.v1";
+const TASKS_SEEN_KEY = "ps4upload.schedulesSeen.v1";
 
-function seen(): Record<string, number> {
+function seen(key = SEEN_KEY): Record<string, number> {
   try {
-    const v: unknown = JSON.parse(safeGetItem(SEEN_KEY) ?? "{}");
+    const v: unknown = JSON.parse(safeGetItem(key) ?? "{}");
     return v && typeof v === "object" ? (v as Record<string, number>) : {};
   } catch {
     return {};
@@ -45,6 +48,27 @@ export function notePasses(state: AutoBackupState, before: Record<string, number
   return after;
 }
 
+/** New runs of scheduled tasks since the last look, as Activity entries. Exported for tests. */
+export function noteRuns(tasks: ScheduledTask[], before: Record<string, number>, first: boolean): Record<string, number> {
+  const after: Record<string, number> = {};
+  for (const t of tasks) {
+    const last = t.last;
+    if (!last) continue;
+    const was = before[t.id];
+    after[t.id] = last.atMs;
+    if (was === undefined && first) continue;
+    if (was !== undefined && last.atMs <= was) continue;
+    const { start, finish } = useActivity.getState();
+    const id = start("schedule", t.action === "reminder" ? t.label : tr(actionKey(t.action)), {
+      addr: t.addr,
+    });
+    const words = plainText(tr, runWords(t.action, t.label, last));
+    if (last.ok) finish(id, "done", { detail: words });
+    else finish(id, "failed", { error: words });
+  }
+  return after;
+}
+
 let started = false;
 
 /** Looks at the engine's timers every 30 s while the app runs (called once at start). */
@@ -56,6 +80,8 @@ export function startEngineTimersWatch(): void {
     try {
       const state = await getAutoBackup({ quiet: true });
       safeSetItem(SEEN_KEY, JSON.stringify(notePasses(state, seen(), first)));
+      const tasks = await listSchedules({ quiet: true });
+      safeSetItem(TASKS_SEEN_KEY, JSON.stringify(noteRuns(tasks, seen(TASKS_SEEN_KEY), first)));
       first = false;
     } catch {
       // The engine is not there yet; try again later.

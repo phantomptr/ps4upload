@@ -563,3 +563,59 @@ test("Saves: automatic backups turn on for this PS4, and a game's versions can b
   await expect(page.getByRole("dialog").getByText("/b/CUSA00001/20261208-093000-auto", { exact: false }).first()).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("Settings: a scheduled task is added, shown with its last run, and run by hand", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const posted: { path: string; body: Record<string, unknown> }[] = [];
+  const tasks: unknown[] = [
+    {
+      id: "s1",
+      label: "Look for leftovers",
+      action: "cleanup_scan",
+      addr: TEST_PS4.addr,
+      repeat: "weekly",
+      time: "03:00",
+      weekdays: [0, 6],
+      enabled: true,
+      armed_ms: 1,
+      last_due_ms: 0,
+      next_ms: 1767229200000,
+      running: false,
+      last: { at_ms: 1767225600000, ok: true, message: "x", figures: { items: 2, bytes: 2048 } },
+      missed_ms: 1767139200000,
+    },
+  ];
+  await mockEngine(page, (path, req) => {
+    if (req.method() === "POST") posted.push({ path, body: req.postDataJSON() ?? {} });
+    if (path === "/api/schedules") {
+      if (req.method() === "POST") {
+        const b = req.postDataJSON() as Record<string, unknown>;
+        const t = { id: "s2", label: "Save backup", enabled: true, running: false, weekdays: [], ...b };
+        tasks.push(t);
+        return { status: 201, body: t };
+      }
+      return { body: { tz_offset_min: 0, tasks } };
+    }
+    if (/^\/api\/schedules\/s\d(\/run|\/remove)?$/.test(path)) return { body: { ok: true, started: true } };
+    return undefined;
+  });
+  await openScreen(page, "/settings?tab=ps4", "Settings");
+  await expect(page.getByText("Leftovers found: 2 (2.00 KiB). Nothing was deleted: see Cleanup.", { exact: false })).toBeVisible();
+  await expect(page.getByText("Sun, Sat at 03:00", { exact: false })).toBeVisible();
+  await expect(page.getByText("the engine was not running then", { exact: false })).toBeVisible();
+  await page.getByRole("button", { name: "Run now" }).click();
+  await expect.poll(() => posted.map((p) => p.path)).toContain("/api/schedules/s1/run");
+
+  await page.getByRole("button", { name: "Add a task" }).first().click();
+  await page.getByLabel("Time", { exact: true }).fill("04:15");
+  await page.getByRole("button", { name: "Add a task" }).last().click();
+  await expect.poll(() => posted.find((p) => p.path === "/api/schedules")?.body).toMatchObject({
+    action: "save_backup",
+    addr: TEST_PS4.addr,
+    repeat: "daily",
+    time: "04:15",
+  });
+  expect(typeof posted.find((p) => p.path === "/api/schedules")?.body.tz_offset_min).toBe("number");
+  expect(errors).toEqual([]);
+});

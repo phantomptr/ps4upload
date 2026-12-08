@@ -508,6 +508,12 @@ impl Queue {
         }
     }
 
+    /// Whether a queue item runs on this PS4 now.
+    pub fn running_on(&self, addr: &str) -> bool {
+        let key = ps4upload_ava1::client::host_of(addr).to_ascii_lowercase();
+        self.book().running_on(&key).is_some()
+    }
+
     fn book(&self) -> MutexGuard<'_, Book> {
         self.book.lock().unwrap_or_else(|e| e.into_inner())
     }

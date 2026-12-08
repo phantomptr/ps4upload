@@ -31,6 +31,8 @@ const TOAST_KINDS: ReadonlySet<ActivityKind> = new Set([
   "install_file",
   "helper",
   "payload",
+  // A reminder, or a task that ran at its time: said where the person is.
+  "schedule",
 ]);
 
 /** How long a message stays (a failure a little longer). */

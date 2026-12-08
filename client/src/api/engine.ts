@@ -3197,3 +3197,127 @@ export async function listSaveBackups(
   });
   return { dir: str(json, "dir") ?? "", backups };
 }
+
+// ---------------------------------------------------------------- Scheduled tasks
+
+export type ScheduleAction = "save_backup" | "cleanup_scan" | "rest" | "reminder";
+export type ScheduleRepeat = "daily" | "weekly" | "once";
+
+export interface ScheduleRun {
+  atMs: number;
+  ok: boolean;
+  /** The engine's own words (shown as details). */
+  message: string;
+  reason?: string;
+  figures: Record<string, unknown>;
+}
+
+export interface ScheduledTask {
+  id: string;
+  label: string;
+  action: ScheduleAction;
+  addr?: string;
+  repeat: ScheduleRepeat;
+  /** `HH:MM` on this device's clock (daily, weekly). */
+  time?: string;
+  /** 0 Sunday to 6 Saturday. */
+  weekdays: number[];
+  atMs?: number;
+  enabled: boolean;
+  last?: ScheduleRun;
+  missedMs?: number;
+  nextMs?: number;
+  running: boolean;
+}
+
+const SCHEDULE_ACTIONS: readonly string[] = ["save_backup", "cleanup_scan", "rest", "reminder"];
+const SCHEDULE_REPEATS: readonly string[] = ["daily", "weekly", "once"];
+
+/** Minutes east of UTC on this device's clock (what the engine counts task times in). */
+export function tzOffsetMin(d = new Date()): number {
+  return -d.getTimezoneOffset();
+}
+
+export function parseScheduledTask(v: unknown): ScheduledTask | null {
+  const o = obj(v);
+  const id = str(o, "id");
+  if (!id || typeof o.action !== "string" || !SCHEDULE_ACTIONS.includes(o.action)) return null;
+  if (typeof o.repeat !== "string" || !SCHEDULE_REPEATS.includes(o.repeat)) return null;
+  const last = obj(o.last);
+  return {
+    id,
+    label: str(o, "label") ?? "",
+    action: o.action as ScheduleAction,
+    addr: str(o, "addr"),
+    repeat: o.repeat as ScheduleRepeat,
+    time: str(o, "time"),
+    weekdays: Array.isArray(o.weekdays) ? o.weekdays.filter((d): d is number => typeof d === "number") : [],
+    atMs: typeof o.at_ms === "number" ? o.at_ms : undefined,
+    enabled: o.enabled === true,
+    last:
+      typeof last.at_ms === "number"
+        ? {
+            atMs: last.at_ms,
+            ok: last.ok === true,
+            message: str(last, "message") ?? "",
+            reason: str(last, "reason"),
+            figures: obj(last.figures),
+          }
+        : undefined,
+    missedMs: typeof o.missed_ms === "number" ? o.missed_ms : undefined,
+    nextMs: typeof o.next_ms === "number" ? o.next_ms : undefined,
+    running: o.running === true,
+  };
+}
+
+/** The tasks; this device's clock offset goes with the call, so the engine counts in it. */
+export async function listSchedules(opts?: RequestOptions): Promise<ScheduledTask[]> {
+  const json = obj(await request(`/api/schedules?tz_offset_min=${tzOffsetMin()}`, opts));
+  return (Array.isArray(json.tasks) ? json.tasks : [])
+    .map(parseScheduledTask)
+    .filter((t): t is ScheduledTask => t !== null);
+}
+
+export interface ScheduleFields {
+  label?: string;
+  action?: ScheduleAction;
+  addr?: string;
+  repeat?: ScheduleRepeat;
+  time?: string;
+  weekdays?: number[];
+  atMs?: number;
+  enabled?: boolean;
+  clearMissed?: boolean;
+}
+
+function scheduleJson(f: ScheduleFields): Record<string, unknown> {
+  const j: Record<string, unknown> = { tz_offset_min: tzOffsetMin() };
+  if (f.label !== undefined) j.label = f.label;
+  if (f.action !== undefined) j.action = f.action;
+  if (f.addr !== undefined) j.addr = f.addr;
+  if (f.repeat !== undefined) j.repeat = f.repeat;
+  if (f.time !== undefined) j.time = f.time;
+  if (f.weekdays !== undefined) j.weekdays = f.weekdays;
+  if (f.atMs !== undefined) j.at_ms = f.atMs;
+  if (f.enabled !== undefined) j.enabled = f.enabled;
+  if (f.clearMissed) j.clear_missed = true;
+  return j;
+}
+
+export async function addSchedule(f: ScheduleFields, opts?: RequestOptions): Promise<ScheduledTask> {
+  const t = parseScheduledTask(await request("/api/schedules", { method: "POST", json: scheduleJson(f), ...opts }));
+  if (!t) throw new EngineError("bad_response", "/api/schedules: no task");
+  return t;
+}
+
+export async function updateSchedule(id: string, f: ScheduleFields, opts?: RequestOptions): Promise<void> {
+  await request(`/api/schedules/${q(id)}`, { method: "POST", json: scheduleJson(f), ...opts });
+}
+
+export async function removeSchedule(id: string, opts?: RequestOptions): Promise<void> {
+  await request(`/api/schedules/${q(id)}/remove`, { method: "POST", ...opts });
+}
+
+export async function runSchedule(id: string, opts?: RequestOptions): Promise<void> {
+  await request(`/api/schedules/${q(id)}/run`, { method: "POST", ...opts });
+}

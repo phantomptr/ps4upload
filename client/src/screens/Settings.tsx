@@ -9,6 +9,7 @@ import { BackupSettings } from "../components/settings/BackupSettings";
 import { ExperimentalSettings } from "../components/settings/ExperimentalSettings";
 import { SidebarSettings } from "../components/settings/SidebarSettings";
 import { TraySettings } from "../components/settings/TraySettings";
+import { SchedulesCard } from "../components/SchedulesCard";
 import { STORAGE_ITEMS } from "../layout/navItems";
 import { isDesktopApp } from "../lib/desktop";
 import { ensureOsNotifyPermission } from "../lib/osNotify";
@@ -80,6 +81,7 @@ function Ps4Settings() {
           testId="rest-after-jobs"
         />
       </Card>
+      <SchedulesCard />
     </>
   );
 }

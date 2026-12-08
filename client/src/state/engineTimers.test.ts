@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { parseAutoBackup } from "../api/engine";
+import { parseAutoBackup, parseScheduledTask } from "../api/engine";
 import { useActivity } from "./activity";
-import { notePasses } from "./engineTimers";
+import { notePasses, noteRuns } from "./engineTimers";
 
 const pass = (at: number, backedUp: number, error?: string) =>
   parseAutoBackup({
@@ -41,5 +41,30 @@ describe("automatic backups in Activity", () => {
     [e] = useActivity.getState().entries;
     expect(e.outcome).toBe("failed");
     expect(seen["192.0.2.10"]).toBe(40);
+  });
+});
+
+describe("scheduled tasks in Activity", () => {
+  beforeEach(() => useActivity.setState({ entries: [] }));
+
+  it("each new run is an entry; a reminder names itself", () => {
+    const task = (at: number, ok = true) =>
+      parseScheduledTask({
+        id: "s1",
+        label: "Back up the cheats",
+        action: "reminder",
+        repeat: "daily",
+        time: "20:00",
+        enabled: true,
+        last: { at_ms: at, ok, message: "Back up the cheats" },
+      })!;
+    let seen = noteRuns([task(10)], {}, true);
+    expect(useActivity.getState().entries).toHaveLength(0);
+    seen = noteRuns([task(10)], seen, false);
+    expect(useActivity.getState().entries).toHaveLength(0);
+    seen = noteRuns([task(20)], seen, false);
+    const [e] = useActivity.getState().entries;
+    expect(e).toMatchObject({ kind: "schedule", label: "Back up the cheats", outcome: "done" });
+    expect(seen).toEqual({ s1: 20 });
   });
 });

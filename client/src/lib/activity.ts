@@ -34,7 +34,9 @@ export type ActivityKind =
   /** A cheat file from a community repository, added to GoldHEN's folder. */
   | "cheat_download"
   /** A payload release downloaded to this computer from a payload source. */
-  | "payload_download";
+  | "payload_download"
+  /** A scheduled task the engine ran (a reminder, a backup, rest mode, a look for leftovers). */
+  | "schedule";
 
 export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   "upload",
@@ -53,6 +55,7 @@ export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   "install_link",
   "cheat_download",
   "payload_download",
+  "schedule",
 ];
 
 export type ActivityOutcome = "running" | "done" | "failed" | "stopped";
@@ -96,7 +99,8 @@ export type KindFilter =
   | "uninstall"
   | "saves"
   | "delete"
-  | "packages";
+  | "packages"
+  | "schedule";
 
 export const KIND_FILTERS: readonly KindFilter[] = [
   "all",
@@ -108,6 +112,7 @@ export const KIND_FILTERS: readonly KindFilter[] = [
   "saves",
   "delete",
   "packages",
+  "schedule",
 ];
 
 const KIND_GROUP: Record<ActivityKind, Exclude<KindFilter, "all">> = {
@@ -127,6 +132,7 @@ const KIND_GROUP: Record<ActivityKind, Exclude<KindFilter, "all">> = {
   install_link: "install",
   cheat_download: "upload",
   payload_download: "download",
+  schedule: "schedule",
 };
 
 export type OutcomeFilter = "all" | "done" | "failed" | "stopped";

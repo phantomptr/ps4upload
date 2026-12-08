@@ -93,6 +93,11 @@ What's new in PS4Upload, written for humans.
   on it like one on this computer, and any file or folder on it can be sent to the PS4 (copied
   here first, then uploaded). Passwords are stored encrypted on this computer and never shown or
   logged. Not tried on a PS4 yet.
+- **Scheduled tasks.** In Settings, have the engine do something at a time of day: back up a
+  PS4's changed saves, look for leftovers to clean up (nothing is deleted), put a PS4 in rest
+  mode (only when nothing is uploading or installing), or remind you of something. Every day,
+  on chosen days, or once. They run with no window open while the engine runs; a time missed
+  while it was off is shown, not run late. Each run shows in Activity. Not tried on a PS4 yet.
 - **Automatic save backups.** On Saves, turn on automatic backups for a PS4: the engine copies
   the saves that changed to your computer every hour (or 15 minutes, 6 hours, a day) and when the
   PS4 comes back on, with no window open needed, and keeps the last few versions of each game

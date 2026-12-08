@@ -581,6 +581,28 @@ Other `code`s: a route's reason (`unreachable`, `refused`, ...), `install_failed
 `ps4_code`), `install_lost`, `uninstall_failed`, `upload_lost`, `cancelled`, `paused`,
 `interrupted`.
 
+## Scheduled tasks
+
+| Route | Answer |
+|---|---|
+| `GET /api/schedules?tz_offset_min=` | `{"tz_offset_min","tasks":[{"id","label","action","addr"?,"repeat","time"?,"weekdays"?,"at_ms"?,"enabled","armed_ms","last_due_ms","last"?:{"at_ms","ok","message","reason"?,"figures"?},"missed_ms"?,"next_ms","running"}]}` |
+| `POST /api/schedules` `{"label"?,"action","addr"?,"repeat","time"?,"weekdays"?,"at_ms"?,"enabled"?,"tz_offset_min"?}` | 201 with the task; a task that does not fit: 400 `bad_request` |
+| `POST /api/schedules/{id}` `{..fields to change,"clear_missed"?}` | the task |
+| `POST /api/schedules/{id}/remove` | `{"removed":true,"id"}` |
+| `POST /api/schedules/{id}/run` | 202 `{"started":true}`; running already: 409 `busy` |
+
+`action` is `save_backup` (a pass of the automatic save backups for the PS4 `addr`: its changed
+saves are backed up, whether or not automatic backups are on), `cleanup_scan` (looks for
+leftovers on the PS4; nothing is deleted), `rest` (puts the PS4 in rest mode, but not while an
+upload or a queue item runs there: then `reason` `busy`) or `reminder` (only a note: the app shows
+it in Activity). `repeat` is `daily` or `weekly` (`time` `HH:MM`, `weekdays` 0 Sunday to 6
+Saturday) or `once` (`at_ms`, then it switches itself off). The engine runs them while it runs,
+with no app window open. A run that came due while it was not running is not done more than 15
+minutes late: it is kept as `missed_ms` (`clear_missed` forgets it). Times are on the person's
+clock: the engine keeps the offset from UTC a client last sent (`tz_offset_min`, minutes east of
+UTC), so a change for summer time moves every task with it. Kept in `schedules.json` in the data
+folder.
+
 ## Jobs on the PS4
 
 | Route | Answer |

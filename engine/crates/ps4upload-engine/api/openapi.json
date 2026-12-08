@@ -13,6 +13,15 @@
       }
     },
     "schemas": {
+      "Action": {
+        "enum": [
+          "save_backup",
+          "cleanup_scan",
+          "rest",
+          "reminder"
+        ],
+        "type": "string"
+      },
       "AddOn": {
         "properties": {
           "content_id": {
@@ -1145,6 +1154,14 @@
         ],
         "type": "object"
       },
+      "Repeat": {
+        "enum": [
+          "daily",
+          "weekly",
+          "once"
+        ],
+        "type": "string"
+      },
       "Repo": {
         "description": "One community repository of cheat files.",
         "properties": {
@@ -1242,6 +1259,38 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "RunResult": {
+        "description": "How the last run went.",
+        "properties": {
+          "at_ms": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "figures": {
+            "description": "Figures: backed-up games, leftovers found and their bytes."
+          },
+          "message": {
+            "description": "What it did or why not, in words.",
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "reason": {
+            "description": "A reason token when it did not (`busy`, `helper_not_running`, ...).",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "at_ms",
+          "ok",
+          "message"
+        ],
         "type": "object"
       },
       "Save": {
@@ -1438,6 +1487,176 @@
             "description": "The .pkg on this computer, or on a saved source (`remote://<id>/<path>`).",
             "type": [
               "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "Task": {
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/Action"
+          },
+          "addr": {
+            "description": "The PS4 (every action but `reminder`).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "armed_ms": {
+            "description": "Runs due before this are neither run nor missed (added, or switched on, then).",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "at_ms": {
+            "description": "When, for `once`.",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_due_ms": {
+            "description": "The latest due time dealt with (run or missed).",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "missed_ms": {
+            "description": "The latest run that came due while the engine could not start it.",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "repeat": {
+            "$ref": "#/components/schemas/Repeat"
+          },
+          "time": {
+            "description": "`HH:MM` on the person's clock (daily, weekly).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "weekdays": {
+            "description": "0 Sunday to 6 Saturday (weekly).",
+            "items": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "action",
+          "repeat",
+          "enabled",
+          "armed_ms",
+          "last_due_ms"
+        ],
+        "type": "object"
+      },
+      "TaskBody": {
+        "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Action"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "console",
+              "host"
+            ]
+          },
+          "at_ms": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "clear_missed": {
+            "description": "Forget the last missed run (it was dealt with).",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "enabled": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "repeat": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Repeat"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "time": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tz_offset_min": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "weekdays": {
+            "items": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": [
+              "array",
               "null"
             ]
           }
@@ -9092,6 +9311,281 @@
         }
       }
     },
+    "/api/schedules": {
+      "get": {
+        "description": "`GET /api/schedules?tz_offset_min=` → `{tz_offset_min, tasks:[{id, label, action, addr?,\nrepeat, time?, weekdays?, at_ms?, enabled, armed_ms, last_due_ms, last?:{at_ms, ok, message,\nreason?, figures?}, missed_ms?, next_ms, running}]}`. `tz_offset_min` (minutes east of UTC, the\nperson's clock) is kept for every task's time of day.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "tz_offset_min",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The scheduled tasks, when each runs next and how the last run went",
+        "tags": [
+          "schedules"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      },
+      "post": {
+        "description": "`POST /api/schedules {label?, action: save_backup|cleanup_scan|rest|reminder, addr?, repeat:\ndaily|weekly|once, time?: \"HH:MM\", weekdays?: [0-6], at_ms?, enabled?, tz_offset_min?}` → 201\nwith the task. A task that does not fit: 400 `bad_request`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The handler builds this answer in a way the generator cannot read."
+          },
+          "201": {
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Add a scheduled task",
+        "tags": [
+          "schedules"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "console",
+              "host"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "none"
+        }
+      }
+    },
+    "/api/schedules/{id}": {
+      "post": {
+        "description": "`POST /api/schedules/{id} {..the fields to change}` → the task. Switching a task on again\ncounts from then: runs due while it was off are not missed ones.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Change a scheduled task",
+        "tags": [
+          "schedules"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "console",
+              "host"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/schedules/{id}/remove": {
+      "post": {
+        "description": "`POST /api/schedules/{id}/remove` → `{removed: true, id}`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "id": {},
+                    "removed": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Remove a scheduled task",
+        "tags": [
+          "schedules"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/schedules/{id}/run": {
+      "post": {
+        "description": "`POST /api/schedules/{id}/run` → 202 `{started: true}`: the task now, whatever its time. One\nalready running: 409 `busy`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "started": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Run a scheduled task now",
+        "tags": [
+          "schedules"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/settings/experimental": {
       "get": {
         "description": "`GET /api/settings/experimental`: the switches.",
@@ -10750,6 +11244,10 @@
     {
       "description": "Save data and its backups.",
       "name": "saves"
+    },
+    {
+      "description": "Tasks the engine runs at a time of day: save backups, a look for leftovers, rest mode, reminders.",
+      "name": "schedules"
     },
     {
       "name": "settings"

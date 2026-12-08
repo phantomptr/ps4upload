@@ -45,6 +45,7 @@ fn state(client: Option<Arc<Client>>) -> AppState {
         experimental: Arc::default(),
         queue: Arc::new(queue::Queue::quick()),
         saves_auto: Arc::new(saves_auto::AutoBackup::quick(None)),
+        schedules: Arc::new(schedules::Schedules::quick()),
     }
 }
 
@@ -2314,4 +2315,201 @@ async fn turned_on_the_engine_backs_up_by_itself() {
     )
     .await;
     assert_eq!(v["settings"]["consoles"], json!([]));
+}
+
+async fn schedule_task(a: SocketAddr, id: &str) -> serde_json::Value {
+    let (code, v) = req(a, "GET", "/api/schedules", b"").await;
+    assert_eq!(code, 200);
+    v["tasks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["id"] == id)
+        .cloned()
+        .unwrap()
+}
+
+async fn schedule_ran(a: SocketAddr, id: &str) -> serde_json::Value {
+    for _ in 0..400 {
+        let t = schedule_task(a, id).await;
+        if t["last"].is_object() && t["running"] == false {
+            return t;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    panic!("task {id} never ran: {}", schedule_task(a, id).await);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_scheduled_save_backup_runs_at_its_time() {
+    let node = TestNode::start().await;
+    node.put("/user/home/10c8cf6e/savedata/CUSA00003/sdimg_A", data(10));
+    node.put("/user/home/10c8cf6e/savedata/CUSA00003/A.bin", data(5));
+    let a = start(state(Some(node.client.clone()))).await;
+    let dir = node.scratch().join("sched");
+    req(a, "POST", "/api/ps4/saves/auto", &body(json!({"dir": dir}))).await;
+    let soon = crate::logs::now_ms() + 300;
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/schedules",
+        &body(json!({"action": "save_backup", "addr": "127.0.0.1", "repeat": "once", "at_ms": soon, "tz_offset_min": 60})),
+    )
+    .await;
+    assert_eq!(code, 201, "{v}");
+    assert_eq!(v["label"], "Save backup");
+    assert_eq!(v["next_ms"], soon);
+    let id = v["id"].as_str().unwrap().to_string();
+    let t = schedule_ran(a, &id).await;
+    assert_eq!(t["last"]["ok"], true, "{t}");
+    assert_eq!(t["last"]["figures"]["backed_up"], 1);
+    // Once: it is off now.
+    assert_eq!(t["enabled"], false);
+    let (_, v) = req(a, "GET", "/api/schedules", b"").await;
+    assert_eq!(v["tz_offset_min"], 60);
+    let (code, _) = req(a, "POST", &format!("/api/schedules/{id}/remove"), b"").await;
+    assert_eq!(code, 200);
+    let (code, _) = req(a, "POST", &format!("/api/schedules/{id}/remove"), b"").await;
+    assert_eq!(code, 404);
+}
+
+/// A stand-in for the routes a task calls: rest mode, and a cleanup scan done at the second look.
+fn fake_task_api(power: Arc<std::sync::Mutex<Vec<serde_json::Value>>>) -> Router {
+    let looks = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let rest = move |Json(b): Json<serde_json::Value>| {
+        let power = power.clone();
+        async move {
+            power.lock().unwrap().push(b);
+            Json(json!({"ok": true}))
+        }
+    };
+    let scan = || async { Json(json!({"id": "c1", "state": "running"})) };
+    let status = move || {
+        let n = looks.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        async move {
+            if n == 0 {
+                Json(json!({"id": "c1", "state": "running"}))
+            } else {
+                Json(json!({"id": "c1", "state": "done", "items": [{}, {}], "total_bytes": 4096}))
+            }
+        }
+    };
+    Router::new()
+        .route("/api/ps4/power", post(rest))
+        .route("/api/ps4/cleanup/scan", post(scan))
+        .route("/api/ps4/cleanup/scan/{id}", get(status))
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn tasks_run_by_hand_rest_scan_and_remind() {
+    let st = state(None);
+    let power = Arc::new(std::sync::Mutex::new(Vec::new()));
+    st.schedules.attach(fake_task_api(power.clone()));
+    let a = start(st).await;
+    let add = |v: serde_json::Value| body(v);
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/schedules",
+        &add(json!({"action": "rest", "addr": "192.0.2.10", "repeat": "daily", "time": "02:00"})),
+    )
+    .await;
+    assert_eq!(code, 201, "{v}");
+    assert!(v["next_ms"].as_u64().is_some());
+    let rest = v["id"].as_str().unwrap().to_string();
+    let (_, v) = req(
+        a,
+        "POST",
+        "/api/schedules",
+        &add(json!({"action": "cleanup_scan", "addr": "192.0.2.10", "repeat": "weekly", "time": "03:00", "weekdays": [0, 6]})),
+    )
+    .await;
+    let scan = v["id"].as_str().unwrap().to_string();
+    let (_, v) = req(
+        a,
+        "POST",
+        "/api/schedules",
+        &add(json!({"action": "reminder", "label": "Back up the cheats", "repeat": "daily", "time": "20:00"})),
+    )
+    .await;
+    let note = v["id"].as_str().unwrap().to_string();
+
+    for id in [&rest, &scan, &note] {
+        let (code, _) = req(a, "POST", &format!("/api/schedules/{id}/run"), b"").await;
+        assert_eq!(code, 202);
+    }
+    let t = schedule_ran(a, &rest).await;
+    assert_eq!(t["last"]["ok"], true, "{t}");
+    assert_eq!(
+        power.lock().unwrap()[0],
+        json!({"addr": "192.0.2.10", "op": "rest"})
+    );
+    let t = schedule_ran(a, &scan).await;
+    assert_eq!(
+        t["last"]["figures"],
+        json!({"items": 2, "bytes": 4096}),
+        "{t}"
+    );
+    let t = schedule_ran(a, &note).await;
+    assert_eq!(t["last"]["message"], "Back up the cheats");
+
+    // Switched off and changed.
+    let (code, v) = req(
+        a,
+        "POST",
+        &format!("/api/schedules/{note}"),
+        &body(json!({"enabled": false, "time": "21:15"})),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(
+        (v["enabled"].as_bool(), v["time"].as_str()),
+        (Some(false), Some("21:15"))
+    );
+    assert!(v["next_ms"].is_null());
+
+    // Guards.
+    for bad in [
+        json!({"action": "rest", "repeat": "daily", "time": "02:00"}),
+        json!({"action": "reminder", "repeat": "daily", "time": "2pm"}),
+        json!({"action": "reminder", "repeat": "weekly", "time": "02:00"}),
+        json!({"action": "reminder", "repeat": "once"}),
+        json!({"action": "shutdown", "repeat": "once", "at_ms": 1}),
+    ] {
+        let (code, _) = req(a, "POST", "/api/schedules", &body(bad.clone())).await;
+        assert!(code == 400 || code == 422, "{bad}: {code}");
+    }
+    let (code, _) = req(a, "POST", "/api/schedules/s-none/run", b"").await;
+    assert_eq!(code, 404);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_run_that_came_due_while_the_engine_was_off_is_missed_not_run_late() {
+    let st = state(None);
+    let a = start(st.clone()).await;
+    let (_, v) = req(
+        a,
+        "POST",
+        "/api/schedules",
+        &body(
+            json!({"action": "reminder", "repeat": "daily", "time": "00:00", "tz_offset_min": 0}),
+        ),
+    )
+    .await;
+    let id = v["id"].as_str().unwrap().to_string();
+    // Seen two days later, an hour after midnight: that run is an hour late.
+    let later = crate::logs::now_ms() + 2 * 86_400_000;
+    let at_one = later - later % 86_400_000 + 3_600_000;
+    st.schedules.tick_once_at(&st, at_one);
+    let t = schedule_task(a, &id).await;
+    assert_eq!(t["missed_ms"], at_one - 3_600_000, "{t}");
+    assert!(t["last"].is_null());
+    let (_, v) = req(
+        a,
+        "POST",
+        &format!("/api/schedules/{id}"),
+        &body(json!({"clear_missed": true})),
+    )
+    .await;
+    assert!(v["missed_ms"].is_null());
 }
