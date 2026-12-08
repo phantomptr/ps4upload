@@ -1269,6 +1269,24 @@ const pl: Translations = {
   install_link_hint: "PS4 sama pobiera pakiet z linku, więc link musi działać w sieci PS4. Sprawdzenie przed instalacją odczytuje tylko jego rozmiar i pierwsze bajty.",
   activity_kind_install_link: "Instalacja z linku",
   err_link_unreachable: "Ten komputer nie może połączyć się z linkiem. Sprawdź adres i połączenie z internetem.",
+  // Cheat repositories
+  cheat_repo_title: "Znajdź kody w internecie",
+  cheat_repo_intro: "Pliki kodów z repozytoriów społeczności, dla gier na twojej PS4. Plik kodów jest przygotowany dla jednej wersji gry: te dla twojej wersji są oznaczone.",
+  cheat_repo_for_my_games: "Szukaj dla moich gier",
+  cheat_repo_search_label: "Albo szukaj po ID tytułu lub nazwie gry",
+  cheat_repo_search: "Szukaj",
+  cheat_repo_for_version: "dla wersji {version}",
+  cheat_repo_matches: "Dla twojej wersji",
+  cheat_repo_installed_version: "zainstalowana wersja {version}",
+  cheat_repo_add: "Dodaj",
+  cheat_repo_add_name: "Dodaj {name} do PS4",
+  cheat_repo_added: "Dodano",
+  cheat_repo_none_for_games: "W repozytoriach nie ma plików kodów dla gier na tej PS4.",
+  cheat_repo_nothing_found: "Nic nie znaleziono.",
+  cheat_repo_some_failed: "Nie udało się teraz odczytać repozytoriów: {count}, więc może brakować niektórych plików.",
+  cheat_repo_credits: "Pliki kodów pochodzą z:",
+  activity_kind_cheat_download: "Pobieranie pliku kodów",
+  err_repos_unreachable: "Lista online jest niedostępna. Sprawdź połączenie z internetem i spróbuj ponownie.",
 };
 
 export default pl;

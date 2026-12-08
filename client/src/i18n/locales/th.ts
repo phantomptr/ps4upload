@@ -1269,6 +1269,24 @@ const th: Translations = {
   install_link_hint: "PS4 ดาวน์โหลดแพ็กเกจจากลิงก์เอง ลิงก์จึงต้องเปิดได้จากเครือข่ายของ PS4 การตรวจสอบก่อนติดตั้งอ่านแค่ขนาดและไบต์แรก ๆ ของไฟล์",
   activity_kind_install_link: "ติดตั้งจากลิงก์",
   err_link_unreachable: "คอมพิวเตอร์เครื่องนี้เข้าถึงลิงก์ไม่ได้ ตรวจสอบที่อยู่และการเชื่อมต่ออินเทอร์เน็ต",
+  // Cheat repositories
+  cheat_repo_title: "หาสูตรโกงออนไลน์",
+  cheat_repo_intro: "ไฟล์สูตรโกงจากคลังของชุมชน สำหรับเกมบน PS4 ของคุณ ไฟล์สูตรโกงแต่ละไฟล์ทำมาสำหรับเกมเวอร์ชันเดียว ไฟล์ที่ตรงกับเวอร์ชันของคุณจะมีเครื่องหมายไว้",
+  cheat_repo_for_my_games: "หาให้เกมของฉัน",
+  cheat_repo_search_label: "หรือค้นหาด้วยรหัสเกมหรือชื่อเกม",
+  cheat_repo_search: "ค้นหา",
+  cheat_repo_for_version: "สำหรับเวอร์ชัน {version}",
+  cheat_repo_matches: "สำหรับเวอร์ชันของคุณ",
+  cheat_repo_installed_version: "ติดตั้งเวอร์ชัน {version} อยู่",
+  cheat_repo_add: "เพิ่ม",
+  cheat_repo_add_name: "เพิ่ม {name} ลงใน PS4",
+  cheat_repo_added: "เพิ่มแล้ว",
+  cheat_repo_none_for_games: "คลังไม่มีไฟล์สูตรโกงสำหรับเกมบน PS4 เครื่องนี้",
+  cheat_repo_nothing_found: "ไม่พบอะไรเลย",
+  cheat_repo_some_failed: "ตอนนี้อ่านคลังไม่ได้ {count} แห่ง จึงอาจมีบางไฟล์ขาดไป",
+  cheat_repo_credits: "ไฟล์สูตรโกงมาจาก:",
+  activity_kind_cheat_download: "ดาวน์โหลดไฟล์สูตรโกง",
+  err_repos_unreachable: "เข้าถึงรายการออนไลน์ไม่ได้ ตรวจดูการเชื่อมต่ออินเทอร์เน็ตแล้วลองอีกครั้ง",
 };
 
 export default th;

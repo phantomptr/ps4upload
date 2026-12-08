@@ -373,6 +373,21 @@ minutes and signed in again after a dropped connection. Not tried with a PS4 yet
 GoldHEN reads `/data/GoldHEN/cheats/{json,shn,mc4}/<TITLE>_<VERSION>[_n].<ext>` and
 `/data/GoldHEN/patches/xml/<TITLE>.xml`; its in-game menu turns them on. Checked on a PS4 Pro.
 
+Cheat repositories (the community's PS4 cheat files):
+
+| Route | Answer |
+|---|---|
+| `GET /api/cheats/repos` | `{"repos":[{"id","name","url"}]}` |
+| `GET /api/cheats/repos/search?q=` | `{"entries":[{"filename","game_title","format","repo_id","title_id","game_version"}],"truncated","failed":[…]}`: up to 500, by title ID or game name |
+| `GET /api/ps4/cheats/available?addr=` | `{"games":[{"title_id","name","version","entries":[{…,"matches"}]}],"failed":[…]}`: for each installed game; `matches` = for the installed version (listed first) |
+| `POST /api/ps4/cheats/download` `{"addr","repo_id","filename"}` | What `cheats/add` answers, plus `"local"` and `"repo_id"`: the file is downloaded to the data folder's `cheats/` and its upload queued |
+
+The repositories are GoldHEN's cheat repository (its `json.txt`, `shn.txt`, `mc4.txt` indexes) and
+the HEN cheats collection (listed through GitHub's git-trees API, at most 60 requests an hour
+without a login); each listing is kept an hour. Only PS4 title IDs are listed (never PPSA). One
+repository that cannot be read is named in `failed`; when none can be, 502 `repos_unreachable`.
+Not tried on a PS4 yet.
+
 ## Helper log levels
 
 | Route | Answer |

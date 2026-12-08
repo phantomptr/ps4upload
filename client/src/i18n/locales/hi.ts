@@ -1269,6 +1269,24 @@ const hi: Translations = {
   install_link_hint: "PS4 पैकेज खुद लिंक से डाउनलोड करता है, इसलिए लिंक PS4 के नेटवर्क से चलना चाहिए। इंस्टॉल से पहले की जाँचें सिर्फ़ उसका साइज़ और शुरुआती बाइट पढ़ती हैं।",
   activity_kind_install_link: "लिंक से इंस्टॉल",
   err_link_unreachable: "इस कंप्यूटर से लिंक तक नहीं पहुँचा जा सका। पता और इंटरनेट कनेक्शन जाँचें।",
+  // Cheat repositories
+  cheat_repo_title: "ऑनलाइन चीट खोजें",
+  cheat_repo_intro: "कम्युनिटी रिपॉज़िटरी से चीट फ़ाइलें, आपके PS4 के गेम के लिए। हर चीट फ़ाइल गेम के एक ही वर्ज़न के लिए बनी होती है: आपके वर्ज़न वाली फ़ाइलों पर निशान है।",
+  cheat_repo_for_my_games: "मेरे गेम के लिए खोजें",
+  cheat_repo_search_label: "या टाइटल ID या गेम के नाम से खोजें",
+  cheat_repo_search: "खोजें",
+  cheat_repo_for_version: "वर्ज़न {version} के लिए",
+  cheat_repo_matches: "आपके वर्ज़न के लिए",
+  cheat_repo_installed_version: "वर्ज़न {version} इंस्टॉल है",
+  cheat_repo_add: "जोड़ें",
+  cheat_repo_add_name: "{name} को PS4 में जोड़ें",
+  cheat_repo_added: "जोड़ दिया",
+  cheat_repo_none_for_games: "रिपॉज़िटरी में इस PS4 के गेम के लिए कोई चीट फ़ाइल नहीं है।",
+  cheat_repo_nothing_found: "कुछ नहीं मिला।",
+  cheat_repo_some_failed: "अभी {count} रिपॉज़िटरी पढ़ी नहीं जा सकीं, इसलिए कुछ फ़ाइलें छूट सकती हैं।",
+  cheat_repo_credits: "चीट फ़ाइलें यहाँ से आती हैं:",
+  activity_kind_cheat_download: "चीट फ़ाइल डाउनलोड",
+  err_repos_unreachable: "ऑनलाइन सूची तक नहीं पहुँचा जा सका। इंटरनेट कनेक्शन जाँचें और फिर से कोशिश करें।",
 };
 
 export default hi;

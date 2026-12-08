@@ -1269,6 +1269,24 @@ const es: Translations = {
   install_link_hint: "La PS4 descarga el paquete directamente desde el enlace, así que el enlace tiene que funcionar desde la red de la PS4. Las comprobaciones previas a la instalación solo leen su tamaño y sus primeros bytes.",
   activity_kind_install_link: "Instalar desde un enlace",
   err_link_unreachable: "No se puede acceder al enlace desde este ordenador. Revisa la dirección y la conexión a internet.",
+  // Cheat repositories
+  cheat_repo_title: "Buscar trucos en internet",
+  cheat_repo_intro: "Archivos de trucos de los repositorios de la comunidad, para los juegos de tu PS4. Cada archivo de trucos es para una sola versión del juego: los de tu versión están marcados.",
+  cheat_repo_for_my_games: "Buscar para mis juegos",
+  cheat_repo_search_label: "O busca por ID de título o nombre del juego",
+  cheat_repo_search: "Buscar",
+  cheat_repo_for_version: "para la versión {version}",
+  cheat_repo_matches: "Para tu versión",
+  cheat_repo_installed_version: "versión {version} instalada",
+  cheat_repo_add: "Añadir",
+  cheat_repo_add_name: "Añadir {name} a la PS4",
+  cheat_repo_added: "Añadido",
+  cheat_repo_none_for_games: "Los repositorios no tienen archivos de trucos para los juegos de esta PS4.",
+  cheat_repo_nothing_found: "No se encontró nada.",
+  cheat_repo_some_failed: "No se pudieron leer {count} repositorios ahora mismo, así que puede que falten algunos archivos.",
+  cheat_repo_credits: "Los archivos de trucos vienen de:",
+  activity_kind_cheat_download: "Descarga de archivo de trucos",
+  err_repos_unreachable: "No se puede acceder a la lista en línea. Comprueba la conexión a internet y vuelve a intentarlo.",
 };
 
 export default es;

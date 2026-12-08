@@ -1269,6 +1269,24 @@ const it: Translations = {
   install_link_hint: "La PS4 scarica il pacchetto da sola tramite il link, quindi il link deve funzionare dalla rete della PS4. I controlli prima dell'installazione leggono solo la dimensione e i primi byte.",
   activity_kind_install_link: "Installa da un link",
   err_link_unreachable: "Il link non è raggiungibile da questo computer. Controlla l'indirizzo e la connessione a Internet.",
+  // Cheat repositories
+  cheat_repo_title: "Trova trucchi online",
+  cheat_repo_intro: "File di trucchi dai repository della community, per i giochi sulla tua PS4. Ogni file di trucchi è fatto per una sola versione del gioco: quelli per la tua versione sono segnalati.",
+  cheat_repo_for_my_games: "Cerca per i miei giochi",
+  cheat_repo_search_label: "Oppure cerca per ID titolo o nome del gioco",
+  cheat_repo_search: "Cerca",
+  cheat_repo_for_version: "per la versione {version}",
+  cheat_repo_matches: "Per la tua versione",
+  cheat_repo_installed_version: "versione {version} installata",
+  cheat_repo_add: "Aggiungi",
+  cheat_repo_add_name: "Aggiungi {name} alla PS4",
+  cheat_repo_added: "Aggiunto",
+  cheat_repo_none_for_games: "I repository non hanno file di trucchi per i giochi su questa PS4.",
+  cheat_repo_nothing_found: "Nessun risultato.",
+  cheat_repo_some_failed: "Non è stato possibile leggere {count} repository in questo momento, quindi alcuni file potrebbero mancare.",
+  cheat_repo_credits: "I file di trucchi provengono da:",
+  activity_kind_cheat_download: "Download di un file di trucchi",
+  err_repos_unreachable: "La lista online non è raggiungibile. Controlla la connessione a internet e riprova.",
 };
 
 export default it;

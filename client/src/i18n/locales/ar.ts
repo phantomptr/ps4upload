@@ -1269,6 +1269,24 @@ const ar: Translations = {
   install_link_hint: "ينزّل جهاز PS4 الحزمة من الرابط بنفسه، لذا يجب أن يعمل الرابط من شبكة PS4. الفحوصات قبل التثبيت تقرأ فقط حجم الحزمة وأول بايتاتها.",
   activity_kind_install_link: "التثبيت من رابط",
   err_link_unreachable: "لا يمكن الوصول إلى الرابط من هذا الحاسوب. تحقق من العنوان ومن الاتصال بالإنترنت.",
+  // Cheat repositories
+  cheat_repo_title: "ابحث عن ملفات غش على الإنترنت",
+  cheat_repo_intro: "ملفات غش من مستودعات المجتمع، للألعاب الموجودة على PS4. كل ملف غش مصنوع لإصدار واحد من اللعبة: الملفات المناسبة لإصدارك عليها علامة.",
+  cheat_repo_for_my_games: "ابحث عن ألعابي",
+  cheat_repo_search_label: "أو ابحث بمعرّف العنوان أو باسم اللعبة",
+  cheat_repo_search: "بحث",
+  cheat_repo_for_version: "للإصدار {version}",
+  cheat_repo_matches: "لإصدارك",
+  cheat_repo_installed_version: "الإصدار {version} مثبّت",
+  cheat_repo_add: "إضافة",
+  cheat_repo_add_name: "إضافة {name} إلى PS4",
+  cheat_repo_added: "تمت الإضافة",
+  cheat_repo_none_for_games: "لا توجد في المستودعات ملفات غش للألعاب الموجودة على جهاز PS4 هذا.",
+  cheat_repo_nothing_found: "لم يُعثر على شيء.",
+  cheat_repo_some_failed: "تعذّرت قراءة {count} من المستودعات الآن، لذا قد تنقص بعض الملفات.",
+  cheat_repo_credits: "مصدر ملفات الغش:",
+  activity_kind_cheat_download: "تنزيل ملف غش",
+  err_repos_unreachable: "تعذّر الوصول إلى القائمة على الإنترنت. تحقّق من الاتصال بالإنترنت وحاول مرة أخرى.",
 };
 
 export default ar;

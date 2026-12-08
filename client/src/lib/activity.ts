@@ -30,7 +30,9 @@ export type ActivityKind =
   /** A file or folder copied from a network source to this computer (before its upload). */
   | "source_fetch"
   /** Install from a link: the PS4 downloads the package from the web. */
-  | "install_link";
+  | "install_link"
+  /** A cheat file from a community repository, added to GoldHEN's folder. */
+  | "cheat_download";
 
 export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   "upload",
@@ -47,6 +49,7 @@ export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   "make_package",
   "source_fetch",
   "install_link",
+  "cheat_download",
 ];
 
 export type ActivityOutcome = "running" | "done" | "failed" | "stopped";
@@ -116,6 +119,7 @@ const KIND_GROUP: Record<ActivityKind, Exclude<KindFilter, "all">> = {
   make_package: "packages",
   source_fetch: "download",
   install_link: "install",
+  cheat_download: "upload",
 };
 
 export type OutcomeFilter = "all" | "done" | "failed" | "stopped";

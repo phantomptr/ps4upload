@@ -1,6 +1,7 @@
 {
  "families": {
   "/api/bugreport": "engine",
+  "/api/cheats": "cheats",
   "/api/consoles": "consoles",
   "/api/fpkg": "packages",
   "/api/library": "library",
@@ -41,6 +42,8 @@
   "DELETE /api/ps4/rp/forget": { "summary": "Forget the Remote Play pairing with a PS4" },
   "DELETE /api/sources/{id}": {"summary": "Forget a saved source"},
   "DELETE /mcp": { "summary": "End an MCP session (there is none to end: always 204)" },
+  "GET /api/cheats/repos": {"summary": "The community cheat repositories the app reads"},
+  "GET /api/cheats/repos/search": {"summary": "Find PS4 cheat files in the community repositories by title ID or game name"},
   "GET /api/consoles/discover": { "summary": "Find the PS4s on the local network" },
   "GET /api/fpkg/builds": { "summary": "The package builds this engine knows of, newest first" },
   "GET /api/fpkg/builds/{id}": { "summary": "How a package build stands" },
@@ -68,6 +71,7 @@
    "responses": { "200": { "description": "The picture (image/jpeg or image/png).", "content": { "application/octet-stream": { "schema": { "type": "string", "contentEncoding": "binary" } } } } }
   },
   "GET /api/ps4/cheats": { "summary": "The installed games that have GoldHEN cheat or patch files" },
+  "GET /api/ps4/cheats/available": {"summary": "The repositories' cheat files for each game installed on the PS4"},
   "GET /api/ps4/cleanup/scan/{id}": { "summary": "How a cleanup scan stands, and the leftovers once it is done" },
   "GET /api/ps4/disk-usage/{id}": { "summary": "How a disk usage walk stands, and its folders once it is done" },
   "GET /api/ps4/fs/download": {
@@ -108,6 +112,7 @@
   "POST /api/ps4/apps/launch": { "summary": "Launch a title (experimental, off unless turned on; not safe yet)" },
   "POST /api/ps4/apps/stop": { "summary": "Close the running title (experimental, off unless turned on; not safe yet)" },
   "POST /api/ps4/cheats/add": { "summary": "Upload a GoldHEN cheat file" },
+  "POST /api/ps4/cheats/download": {"summary": "Download a repository's cheat file and add it to the PS4 (as cheats/add)"},
   "POST /api/ps4/cleanup/delete": { "summary": "Delete leftovers the cleanup rules allow (a job each)" },
   "POST /api/ps4/cleanup/scan": { "summary": "Start looking for leftovers in the PS4's data folder" },
   "POST /api/ps4/cleanup/scan/{id}/cancel": { "summary": "Stop a cleanup scan" },

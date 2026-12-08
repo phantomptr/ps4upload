@@ -1269,6 +1269,24 @@ const tr: Translations = {
   install_link_hint: "PS4 paketi bağlantıdan kendisi indirir, bu yüzden bağlantı PS4'ün ağından açılabilmeli. Yükleme öncesi kontroller yalnızca boyutunu ve ilk baytlarını okur.",
   activity_kind_install_link: "Bağlantıdan kur",
   err_link_unreachable: "Bu bilgisayardan bağlantıya ulaşılamıyor. Adresi ve internet bağlantısını kontrol et.",
+  // Cheat repositories
+  cheat_repo_title: "Hileleri internette bul",
+  cheat_repo_intro: "Topluluk depolarından, PS4'ünüzdeki oyunlar için hile dosyaları. Bir hile dosyası oyunun tek bir sürümü için yapılır: sizin sürümünüze uygun olanlar işaretlidir.",
+  cheat_repo_for_my_games: "Oyunlarım için ara",
+  cheat_repo_search_label: "Ya da oyun kimliği veya oyun adıyla ara",
+  cheat_repo_search: "Ara",
+  cheat_repo_for_version: "{version} sürümü için",
+  cheat_repo_matches: "Sizin sürümünüz için",
+  cheat_repo_installed_version: "{version} sürümü yüklü",
+  cheat_repo_add: "Ekle",
+  cheat_repo_add_name: "{name} dosyasını PS4'e ekle",
+  cheat_repo_added: "Eklendi",
+  cheat_repo_none_for_games: "Depolarda bu PS4'teki oyunlar için hile dosyası yok.",
+  cheat_repo_nothing_found: "Hiçbir şey bulunamadı.",
+  cheat_repo_some_failed: "{count} depo şu anda okunamadı, bu yüzden bazı dosyalar eksik olabilir.",
+  cheat_repo_credits: "Hile dosyalarının kaynağı:",
+  activity_kind_cheat_download: "Hile dosyası indirme",
+  err_repos_unreachable: "Çevrimiçi listeye ulaşılamıyor. İnternet bağlantısını kontrol edip tekrar deneyin.",
 };
 
 export default tr;

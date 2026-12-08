@@ -443,10 +443,10 @@ pub async fn icon(State(st): State<AppState>, Query(q): Query<IconQuery>) -> Res
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
-    fn fixture(dir: &Path) -> (PathBuf, PathBuf) {
+    pub(crate) fn fixture(dir: &Path) -> (PathBuf, PathBuf) {
         let app = dir.join("app.db");
         let db = Connection::open(&app).unwrap();
         db.execute_batch(

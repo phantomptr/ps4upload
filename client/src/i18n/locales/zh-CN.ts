@@ -1269,6 +1269,24 @@ const zhCN: Translations = {
   install_link_hint: "PS4 会自己从链接下载软件包，所以链接必须能在 PS4 所在的网络中打开。安装前的检查只读取它的大小和开头几个字节。",
   activity_kind_install_link: "通过链接安装",
   err_link_unreachable: "这台电脑无法访问该链接。请检查地址和网络连接。",
+  // Cheat repositories
+  cheat_repo_title: "在线查找金手指",
+  cheat_repo_intro: "来自社区仓库的金手指文件，适用于你 PS4 上的游戏。每个金手指文件只适用于游戏的一个版本：适合你的版本的文件会有标记。",
+  cheat_repo_for_my_games: "查找我的游戏",
+  cheat_repo_search_label: "或按标题 ID 或游戏名称搜索",
+  cheat_repo_search: "搜索",
+  cheat_repo_for_version: "适用于版本 {version}",
+  cheat_repo_matches: "适合你的版本",
+  cheat_repo_installed_version: "已安装版本 {version}",
+  cheat_repo_add: "添加",
+  cheat_repo_add_name: "将 {name} 添加到 PS4",
+  cheat_repo_added: "已添加",
+  cheat_repo_none_for_games: "仓库里没有这台 PS4 上游戏的金手指文件。",
+  cheat_repo_nothing_found: "没有找到任何内容。",
+  cheat_repo_some_failed: "暂时无法读取 {count} 个仓库，所以可能缺少部分文件。",
+  cheat_repo_credits: "金手指文件来自：",
+  activity_kind_cheat_download: "金手指文件下载",
+  err_repos_unreachable: "无法连接在线列表。请检查网络连接后再试。",
 };
 
 export default zhCN;

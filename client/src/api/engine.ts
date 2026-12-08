@@ -2557,3 +2557,124 @@ export async function sourceFetchStatus(id: string, opts?: RequestOptions): Prom
 export async function cancelSourceFetch(id: string, opts?: RequestOptions): Promise<void> {
   await request(`/api/sources/fetch/${q(id)}/cancel`, { method: "POST", ...opts });
 }
+
+// ─── Cheat repositories: GoldHEN cheat files from the community repositories ─────────────────────
+
+export interface CheatRepo {
+  id: string;
+  name: string;
+  url: string;
+}
+
+export interface CheatRepoEntry {
+  filename: string;
+  gameTitle: string;
+  format: string;
+  repoId: string;
+  titleId: string;
+  gameVersion: string;
+  /** Made for the version installed on the PS4 (only in `availableCheats`). */
+  matches: boolean;
+}
+
+export interface CheatsForGame {
+  titleId: string;
+  name: string;
+  version: string;
+  entries: CheatRepoEntry[];
+}
+
+function parseRepoEntry(v: unknown): CheatRepoEntry | null {
+  const o = obj(v);
+  const filename = str(o, "filename");
+  if (!filename) return null;
+  return {
+    filename,
+    gameTitle: str(o, "game_title") ?? "",
+    format: str(o, "format") ?? "json",
+    repoId: str(o, "repo_id") ?? "",
+    titleId: str(o, "title_id") ?? "",
+    gameVersion: str(o, "game_version") ?? "",
+    matches: o.matches === true,
+  };
+}
+
+function repoEntries(v: unknown): CheatRepoEntry[] {
+  const out: CheatRepoEntry[] = [];
+  for (const item of Array.isArray(v) ? v : []) {
+    const e = parseRepoEntry(item);
+    if (e) out.push(e);
+  }
+  return out;
+}
+
+export async function listCheatRepos(opts?: RequestOptions): Promise<CheatRepo[]> {
+  const json = obj(await request("/api/cheats/repos", opts));
+  const out: CheatRepo[] = [];
+  for (const item of Array.isArray(json.repos) ? json.repos : []) {
+    const o = obj(item);
+    const id = str(o, "id");
+    if (id) out.push({ id, name: str(o, "name") ?? id, url: str(o, "url") ?? "" });
+  }
+  return out;
+}
+
+/** Cheat files whose name or game matches `q`; `failed` names repositories that could not be read. */
+export async function searchCheatRepos(
+  q: string,
+  opts?: RequestOptions,
+): Promise<{ entries: CheatRepoEntry[]; truncated: boolean; failed: string[] }> {
+  const json = obj(await request(`/api/cheats/repos/search?q=${q_(q)}`, { timeoutMs: 60000, ...opts }));
+  return {
+    entries: repoEntries(json.entries),
+    truncated: json.truncated === true,
+    failed: Array.isArray(json.failed) ? json.failed.filter((x): x is string => typeof x === "string") : [],
+  };
+}
+
+/** For each game installed on the PS4, the cheat files the repositories have for it. */
+export async function availableCheats(
+  addr: string,
+  opts?: RequestOptions,
+): Promise<{ games: CheatsForGame[]; failed: string[] }> {
+  const json = obj(await request(`/api/ps4/cheats/available?addr=${q_(addr)}`, { timeoutMs: 60000, ...opts }));
+  const games: CheatsForGame[] = [];
+  for (const item of Array.isArray(json.games) ? json.games : []) {
+    const o = obj(item);
+    const titleId = str(o, "title_id");
+    if (!titleId) continue;
+    games.push({ titleId, name: str(o, "name") ?? titleId, version: str(o, "version") ?? "", entries: repoEntries(o.entries) });
+  }
+  return {
+    games,
+    failed: Array.isArray(json.failed) ? json.failed.filter((x): x is string => typeof x === "string") : [],
+  };
+}
+
+/** Downloads a repository's cheat file and queues its upload to GoldHEN's folder (as `addCheatFile`). */
+export async function downloadCheat(
+  addr: string,
+  repoId: string,
+  filename: string,
+  opts?: RequestOptions,
+): Promise<CheatAdded> {
+  const json = obj(
+    await request("/api/ps4/cheats/download", {
+      method: "POST",
+      json: { addr, repo_id: repoId, filename },
+      timeoutMs: 60000,
+      ...opts,
+    }),
+  );
+  const id = str(json, "id");
+  if (!id) throw new EngineError("bad_response", "/api/ps4/cheats/download: no id");
+  return {
+    id,
+    dest: str(json, "dest") ?? "",
+    titleId: str(json, "title_id") ?? "",
+    version: str(json, "version"),
+    format: str(json, "format") ?? "",
+  };
+}
+
+const q_ = encodeURIComponent;

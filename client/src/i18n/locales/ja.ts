@@ -1269,6 +1269,24 @@ const ja: Translations = {
   install_link_hint: "PS4 がリンクからパッケージを直接ダウンロードするので、リンクは PS4 のネットワークから開ける必要があります。インストール前のチェックで読むのは、サイズと先頭の数バイトだけです。",
   activity_kind_install_link: "リンクからインストール",
   err_link_unreachable: "このコンピューターからリンクにアクセスできません。アドレスとインターネット接続を確認してください。",
+  // Cheat repositories
+  cheat_repo_title: "オンラインでチートを探す",
+  cheat_repo_intro: "コミュニティのリポジトリにあるチートファイルを、PS4 のゲーム向けに表示します。チートファイルはゲームの特定のバージョン専用です。お使いのバージョン用のものには印が付いています。",
+  cheat_repo_for_my_games: "自分のゲームで探す",
+  cheat_repo_search_label: "またはタイトル ID かゲーム名で検索",
+  cheat_repo_search: "検索",
+  cheat_repo_for_version: "バージョン {version} 用",
+  cheat_repo_matches: "お使いのバージョン用",
+  cheat_repo_installed_version: "バージョン {version} をインストール済み",
+  cheat_repo_add: "追加",
+  cheat_repo_add_name: "{name} を PS4 に追加",
+  cheat_repo_added: "追加しました",
+  cheat_repo_none_for_games: "この PS4 のゲーム向けのチートファイルはリポジトリにありません。",
+  cheat_repo_nothing_found: "見つかりませんでした。",
+  cheat_repo_some_failed: "{count} 件のリポジトリを今は読み込めなかったため、一部のファイルが表示されていない可能性があります。",
+  cheat_repo_credits: "チートファイルの提供元:",
+  activity_kind_cheat_download: "チートファイルのダウンロード",
+  err_repos_unreachable: "オンラインの一覧に接続できません。インターネット接続を確認して、もう一度お試しください。",
 };
 
 export default ja;

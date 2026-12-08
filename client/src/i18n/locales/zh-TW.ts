@@ -1269,6 +1269,24 @@ const zhTW: Translations = {
   install_link_hint: "PS4 會自己從連結下載套件，所以連結必須能在 PS4 所在的網路中開啟。安裝前的檢查只讀取它的大小和開頭幾個位元組。",
   activity_kind_install_link: "透過連結安裝",
   err_link_unreachable: "這台電腦無法連到該連結。請檢查位址和網路連線。",
+  // Cheat repositories
+  cheat_repo_title: "線上尋找金手指",
+  cheat_repo_intro: "來自社群儲存庫的金手指檔，適用於你 PS4 上的遊戲。每個金手指檔只適用於遊戲的一個版本：適合你版本的檔案會有標記。",
+  cheat_repo_for_my_games: "尋找我的遊戲",
+  cheat_repo_search_label: "或依標題 ID 或遊戲名稱搜尋",
+  cheat_repo_search: "搜尋",
+  cheat_repo_for_version: "適用版本 {version}",
+  cheat_repo_matches: "適合你的版本",
+  cheat_repo_installed_version: "已安裝版本 {version}",
+  cheat_repo_add: "加入",
+  cheat_repo_add_name: "將 {name} 加入 PS4",
+  cheat_repo_added: "已加入",
+  cheat_repo_none_for_games: "儲存庫裡沒有這台 PS4 上遊戲的金手指檔。",
+  cheat_repo_nothing_found: "找不到任何內容。",
+  cheat_repo_some_failed: "目前無法讀取 {count} 個儲存庫，因此可能缺少部分檔案。",
+  cheat_repo_credits: "金手指檔來自：",
+  activity_kind_cheat_download: "金手指檔下載",
+  err_repos_unreachable: "無法連上線上清單。請檢查網路連線後再試一次。",
 };
 
 export default zhTW;

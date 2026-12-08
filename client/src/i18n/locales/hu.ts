@@ -1269,6 +1269,24 @@ const hu: Translations = {
   install_link_hint: "A PS4 maga tölti le a csomagot a hivatkozásról, ezért a hivatkozásnak a PS4 hálózatáról is működnie kell. A telepítés előtti ellenőrzés csak a méretét és az első bájtjait olvassa be.",
   activity_kind_install_link: "Telepítés hivatkozásról",
   err_link_unreachable: "A hivatkozás nem érhető el erről a számítógépről. Ellenőrizd a címet és az internetkapcsolatot.",
+  // Cheat repositories
+  cheat_repo_title: "Csalások keresése az interneten",
+  cheat_repo_intro: "Csalásfájlok a közösségi gyűjteményekből, a PS4-eden lévő játékokhoz. Egy csalásfájl egyetlen játékverzióhoz készül: a te verziódhoz valók meg vannak jelölve.",
+  cheat_repo_for_my_games: "Keresés a játékaimhoz",
+  cheat_repo_search_label: "Vagy keress címazonosító vagy játéknév alapján",
+  cheat_repo_search: "Keresés",
+  cheat_repo_for_version: "a(z) {version} verzióhoz",
+  cheat_repo_matches: "A te verziódhoz",
+  cheat_repo_installed_version: "{version} verzió telepítve",
+  cheat_repo_add: "Hozzáadás",
+  cheat_repo_add_name: "{name} hozzáadása a PS4-hez",
+  cheat_repo_added: "Hozzáadva",
+  cheat_repo_none_for_games: "A gyűjteményekben nincs csalásfájl a PS4-en lévő játékokhoz.",
+  cheat_repo_nothing_found: "Nincs találat.",
+  cheat_repo_some_failed: "{count} gyűjteményt most nem sikerült beolvasni, ezért néhány fájl hiányozhat.",
+  cheat_repo_credits: "A csalásfájlok forrásai:",
+  activity_kind_cheat_download: "Csalásfájl letöltése",
+  err_repos_unreachable: "Az online lista nem érhető el. Ellenőrizd az internetkapcsolatot, és próbáld újra.",
 };
 
 export default hu;

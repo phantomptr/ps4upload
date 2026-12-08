@@ -1269,6 +1269,24 @@ const id: Translations = {
   install_link_hint: "PS4 mengunduh paket sendiri dari tautan itu, jadi tautan harus bisa dibuka dari jaringan PS4. Pemeriksaan sebelum instal hanya membaca ukuran dan beberapa byte pertamanya.",
   activity_kind_install_link: "Instal dari tautan",
   err_link_unreachable: "Tautan tidak bisa dijangkau dari komputer ini. Periksa alamat dan koneksi internet.",
+  // Cheat repositories
+  cheat_repo_title: "Cari cheat online",
+  cheat_repo_intro: "File cheat dari repositori komunitas, untuk game di PS4 kamu. Setiap file cheat dibuat untuk satu versi game: yang cocok dengan versimu ditandai.",
+  cheat_repo_for_my_games: "Cari untuk game saya",
+  cheat_repo_search_label: "Atau cari berdasarkan ID judul atau nama game",
+  cheat_repo_search: "Cari",
+  cheat_repo_for_version: "untuk versi {version}",
+  cheat_repo_matches: "Untuk versimu",
+  cheat_repo_installed_version: "versi {version} terpasang",
+  cheat_repo_add: "Tambah",
+  cheat_repo_add_name: "Tambahkan {name} ke PS4",
+  cheat_repo_added: "Ditambahkan",
+  cheat_repo_none_for_games: "Repositori tidak punya file cheat untuk game di PS4 ini.",
+  cheat_repo_nothing_found: "Tidak ada yang ditemukan.",
+  cheat_repo_some_failed: "{count} repositori tidak bisa dibaca saat ini, jadi beberapa file mungkin tidak muncul.",
+  cheat_repo_credits: "File cheat berasal dari:",
+  activity_kind_cheat_download: "Unduhan file cheat",
+  err_repos_unreachable: "Daftar online tidak bisa dijangkau. Periksa koneksi internet, lalu coba lagi.",
 };
 
 export default id;

@@ -13,6 +13,7 @@ pub mod api;
 pub mod archives;
 pub mod bugreport;
 pub mod captures;
+pub mod cheat_repos;
 pub mod cheats;
 pub mod cleanup;
 pub mod disk_usage;
@@ -340,6 +341,11 @@ pub fn router(state: AppState) -> Router {
                 payload::PAYLOAD_MAX_BYTES as usize + 1,
             )),
         )
+        // Cheat repositories (cheat_repos.rs).
+        .route("/api/cheats/repos", get(cheat_repos::list_repos))
+        .route("/api/cheats/repos/search", get(cheat_repos::search))
+        .route("/api/ps4/cheats/available", get(cheat_repos::available))
+        .route("/api/ps4/cheats/download", post(cheat_repos::download))
         .with_state(state);
     // Network sources (sources/): saved servers to browse and install from.
     let api = api

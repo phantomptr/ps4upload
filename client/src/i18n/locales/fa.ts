@@ -1269,6 +1269,24 @@ const fa: Translations = {
   install_link_hint: "PS4 خودش بسته را از پیوند دانلود می‌کند، پس پیوند باید از شبکه PS4 کار کند. بررسی‌های پیش از نصب فقط اندازه و نخستین بایت‌های آن را می‌خوانند.",
   activity_kind_install_link: "نصب از پیوند",
   err_link_unreachable: "از این رایانه نمی‌توان به پیوند دسترسی داشت. نشانی و اتصال اینترنت را بررسی کنید.",
+  // Cheat repositories
+  cheat_repo_title: "پیدا کردن تقلب‌ها در اینترنت",
+  cheat_repo_intro: "فایل‌های تقلب از مخزن‌های جامعه، برای بازی‌های روی PS4 شما. هر فایل تقلب برای یک نسخه از بازی ساخته شده است: فایل‌های مناسب نسخه شما علامت دارند.",
+  cheat_repo_for_my_games: "جستجو برای بازی‌هایم",
+  cheat_repo_search_label: "یا با شناسه عنوان یا نام بازی جستجو کنید",
+  cheat_repo_search: "جستجو",
+  cheat_repo_for_version: "برای نسخه {version}",
+  cheat_repo_matches: "برای نسخه شما",
+  cheat_repo_installed_version: "نسخه {version} نصب است",
+  cheat_repo_add: "افزودن",
+  cheat_repo_add_name: "افزودن {name} به PS4",
+  cheat_repo_added: "اضافه شد",
+  cheat_repo_none_for_games: "مخزن‌ها هیچ فایل تقلبی برای بازی‌های این PS4 ندارند.",
+  cheat_repo_nothing_found: "چیزی پیدا نشد.",
+  cheat_repo_some_failed: "الان {count} مخزن خوانده نشد، پس ممکن است بعضی فایل‌ها نباشند.",
+  cheat_repo_credits: "فایل‌های تقلب از این‌جا می‌آیند:",
+  activity_kind_cheat_download: "دانلود فایل تقلب",
+  err_repos_unreachable: "فهرست آنلاین در دسترس نیست. اتصال اینترنت را بررسی کنید و دوباره امتحان کنید.",
 };
 
 export default fa;

@@ -68,6 +68,8 @@ fn reaches(path: &str, route: &str) -> bool {
 /// it: they are not for a tool to call.
 pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("POST", "/api/bugreport"),
+    ("GET", "/api/cheats/repos"),
+    ("GET", "/api/cheats/repos/search"),
     ("GET", "/api/consoles/discover"),
     ("POST", "/api/fpkg/build"),
     ("GET", "/api/fpkg/builds"),
@@ -89,6 +91,8 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("GET", "/api/ps4/captures/thumb"),
     ("GET", "/api/ps4/cheats"),
     ("POST", "/api/ps4/cheats/add"),
+    ("GET", "/api/ps4/cheats/available"),
+    ("POST", "/api/ps4/cheats/download"),
     ("POST", "/api/ps4/cleanup/delete"),
     ("POST", "/api/ps4/cleanup/scan"),
     ("GET", "/api/ps4/cleanup/scan/{id}"),

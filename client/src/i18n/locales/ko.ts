@@ -1269,6 +1269,24 @@ const ko: Translations = {
   install_link_hint: "PS4가 링크에서 패키지를 직접 내려받으므로, PS4의 네트워크에서 열리는 링크여야 합니다. 설치 전 확인에서는 크기와 앞부분 몇 바이트만 읽습니다.",
   activity_kind_install_link: "링크로 설치",
   err_link_unreachable: "이 컴퓨터에서 링크에 접속할 수 없습니다. 주소와 인터넷 연결을 확인하세요.",
+  // Cheat repositories
+  cheat_repo_title: "온라인에서 치트 찾기",
+  cheat_repo_intro: "커뮤니티 저장소의 치트 파일을 PS4에 있는 게임별로 보여 줍니다. 치트 파일은 게임의 한 버전용으로 만들어집니다. 사용 중인 버전용 파일에는 표시가 있습니다.",
+  cheat_repo_for_my_games: "내 게임용 찾기",
+  cheat_repo_search_label: "또는 타이틀 ID나 게임 이름으로 검색",
+  cheat_repo_search: "검색",
+  cheat_repo_for_version: "버전 {version}용",
+  cheat_repo_matches: "내 버전용",
+  cheat_repo_installed_version: "버전 {version} 설치됨",
+  cheat_repo_add: "추가",
+  cheat_repo_add_name: "{name}을(를) PS4에 추가",
+  cheat_repo_added: "추가됨",
+  cheat_repo_none_for_games: "저장소에 이 PS4의 게임용 치트 파일이 없습니다.",
+  cheat_repo_nothing_found: "찾은 항목이 없습니다.",
+  cheat_repo_some_failed: "지금 저장소 {count}개를 읽지 못해 일부 파일이 빠졌을 수 있습니다.",
+  cheat_repo_credits: "치트 파일 출처:",
+  activity_kind_cheat_download: "치트 파일 다운로드",
+  err_repos_unreachable: "온라인 목록에 연결할 수 없습니다. 인터넷 연결을 확인하고 다시 시도하세요.",
 };
 
 export default ko;

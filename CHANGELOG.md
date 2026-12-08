@@ -47,6 +47,10 @@ What's new in PS4Upload, written for humans.
   screen, and then the PS4 has to be restarted by hand: turn it on only if you accept that. The
   AI assistant tools `games_launch` and `games_stop` work only while it is on, and an assistant
   can't turn it on. Not tested on a PS4 since that crash.
+- **Find cheats online.** On Cheats, "Look for my games" lists the cheat files the community
+  repositories (GoldHEN's cheat repository and the HEN cheats collection) have for the games on
+  your PS4, the ones for your installed version first, and a search finds others by title ID or
+  name. Add puts one where GoldHEN reads it. Not tried on a PS4 yet.
 - **Install from a link.** Paste an http or https link to a .pkg on the Install screen: the PS4
   downloads it straight from there. The usual checks before an install (space, firmware, already
   installed) still run, reading only the package's size and first bytes. Not tried on a PS4 yet.

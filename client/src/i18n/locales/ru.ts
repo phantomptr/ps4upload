@@ -1269,6 +1269,24 @@ const ru: Translations = {
   install_link_hint: "PS4 сама скачивает пакет по ссылке, поэтому ссылка должна открываться из сети PS4. Проверки перед установкой читают только размер и первые байты.",
   activity_kind_install_link: "Установка по ссылке",
   err_link_unreachable: "С этого компьютера ссылка недоступна. Проверьте адрес и подключение к интернету.",
+  // Cheat repositories
+  cheat_repo_title: "Найти читы в интернете",
+  cheat_repo_intro: "Файлы читов из репозиториев сообщества для игр на вашей PS4. Файл читов делается под одну версию игры: подходящие для вашей версии отмечены.",
+  cheat_repo_for_my_games: "Искать для моих игр",
+  cheat_repo_search_label: "Или ищите по ID игры или названию",
+  cheat_repo_search: "Найти",
+  cheat_repo_for_version: "для версии {version}",
+  cheat_repo_matches: "Для вашей версии",
+  cheat_repo_installed_version: "установлена версия {version}",
+  cheat_repo_add: "Добавить",
+  cheat_repo_add_name: "Добавить {name} на PS4",
+  cheat_repo_added: "Добавлено",
+  cheat_repo_none_for_games: "В репозиториях нет файлов читов для игр на этой PS4.",
+  cheat_repo_nothing_found: "Ничего не найдено.",
+  cheat_repo_some_failed: "Не удалось прочитать репозитории ({count}) прямо сейчас, поэтому некоторых файлов может не хватать.",
+  cheat_repo_credits: "Файлы читов взяты из:",
+  activity_kind_cheat_download: "Скачивание файла читов",
+  err_repos_unreachable: "Онлайн-список недоступен. Проверьте подключение к интернету и попробуйте снова.",
 };
 
 export default ru;

@@ -1269,6 +1269,24 @@ const fr: Translations = {
   install_link_hint: "La PS4 télécharge elle-même le paquet depuis le lien : le lien doit donc fonctionner depuis le réseau de la PS4. Les vérifications avant l'installation ne lisent que sa taille et ses premiers octets.",
   activity_kind_install_link: "Installer depuis un lien",
   err_link_unreachable: "Le lien est inaccessible depuis cet ordinateur. Vérifiez l'adresse et la connexion Internet.",
+  // Cheat repositories
+  cheat_repo_title: "Trouver des codes de triche en ligne",
+  cheat_repo_intro: "Des fichiers de triche issus des dépôts de la communauté, pour les jeux de votre PS4. Un fichier de triche est fait pour une seule version du jeu : ceux pour votre version sont signalés.",
+  cheat_repo_for_my_games: "Chercher pour mes jeux",
+  cheat_repo_search_label: "Ou chercher par ID de titre ou nom du jeu",
+  cheat_repo_search: "Rechercher",
+  cheat_repo_for_version: "pour la version {version}",
+  cheat_repo_matches: "Pour votre version",
+  cheat_repo_installed_version: "version {version} installée",
+  cheat_repo_add: "Ajouter",
+  cheat_repo_add_name: "Ajouter {name} à la PS4",
+  cheat_repo_added: "Ajouté",
+  cheat_repo_none_for_games: "Les dépôts n'ont aucun fichier de triche pour les jeux de cette PS4.",
+  cheat_repo_nothing_found: "Aucun résultat.",
+  cheat_repo_some_failed: "{count} dépôts n'ont pas pu être lus pour l'instant, il manque peut-être des fichiers.",
+  cheat_repo_credits: "Les fichiers de triche viennent de :",
+  activity_kind_cheat_download: "Téléchargement d'un fichier de triche",
+  err_repos_unreachable: "La liste en ligne est inaccessible. Vérifiez la connexion Internet, puis réessayez.",
 };
 
 export default fr;

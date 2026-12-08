@@ -1269,6 +1269,24 @@ const ptBR: Translations = {
   install_link_hint: "O próprio PS4 baixa o pacote pelo link, então o link precisa funcionar na rede do PS4. As verificações antes da instalação leem só o tamanho e os primeiros bytes.",
   activity_kind_install_link: "Instalar por um link",
   err_link_unreachable: "Não foi possível acessar o link a partir deste computador. Confira o endereço e a conexão com a internet.",
+  // Cheat repositories
+  cheat_repo_title: "Encontrar cheats online",
+  cheat_repo_intro: "Arquivos de cheat dos repositórios da comunidade, para os jogos do seu PS4. Cada arquivo de cheat é feito para uma versão do jogo: os da sua versão estão marcados.",
+  cheat_repo_for_my_games: "Procurar para meus jogos",
+  cheat_repo_search_label: "Ou busque por ID do título ou nome do jogo",
+  cheat_repo_search: "Buscar",
+  cheat_repo_for_version: "para a versão {version}",
+  cheat_repo_matches: "Para a sua versão",
+  cheat_repo_installed_version: "versão {version} instalada",
+  cheat_repo_add: "Adicionar",
+  cheat_repo_add_name: "Adicionar {name} ao PS4",
+  cheat_repo_added: "Adicionado",
+  cheat_repo_none_for_games: "Os repositórios não têm arquivos de cheat para os jogos deste PS4.",
+  cheat_repo_nothing_found: "Nada encontrado.",
+  cheat_repo_some_failed: "Não foi possível ler {count} repositórios agora, então alguns arquivos podem estar faltando.",
+  cheat_repo_credits: "Os arquivos de cheat vêm de:",
+  activity_kind_cheat_download: "Download de arquivo de cheat",
+  err_repos_unreachable: "Não foi possível acessar a lista online. Confira a conexão com a internet e tente de novo.",
 };
 
 export default ptBR;

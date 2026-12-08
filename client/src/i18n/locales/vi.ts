@@ -1269,6 +1269,24 @@ const vi: Translations = {
   install_link_hint: "PS4 tự tải gói từ liên kết, nên liên kết phải mở được từ mạng của PS4. Bước kiểm tra trước khi cài chỉ đọc kích thước và vài byte đầu.",
   activity_kind_install_link: "Cài từ liên kết",
   err_link_unreachable: "Máy tính này không truy cập được liên kết. Hãy kiểm tra địa chỉ và kết nối internet.",
+  // Cheat repositories
+  cheat_repo_title: "Tìm cheat trực tuyến",
+  cheat_repo_intro: "Tệp cheat từ các kho của cộng đồng, cho các trò chơi trên PS4 của bạn. Mỗi tệp cheat chỉ dành cho một phiên bản trò chơi: những tệp hợp với phiên bản của bạn được đánh dấu.",
+  cheat_repo_for_my_games: "Tìm cho trò chơi của tôi",
+  cheat_repo_search_label: "Hoặc tìm theo mã trò chơi hay tên trò chơi",
+  cheat_repo_search: "Tìm",
+  cheat_repo_for_version: "cho phiên bản {version}",
+  cheat_repo_matches: "Cho phiên bản của bạn",
+  cheat_repo_installed_version: "đã cài phiên bản {version}",
+  cheat_repo_add: "Thêm",
+  cheat_repo_add_name: "Thêm {name} vào PS4",
+  cheat_repo_added: "Đã thêm",
+  cheat_repo_none_for_games: "Các kho không có tệp cheat nào cho trò chơi trên PS4 này.",
+  cheat_repo_nothing_found: "Không tìm thấy gì.",
+  cheat_repo_some_failed: "Hiện không đọc được {count} kho, nên có thể thiếu một số tệp.",
+  cheat_repo_credits: "Tệp cheat lấy từ:",
+  activity_kind_cheat_download: "Tải tệp cheat",
+  err_repos_unreachable: "Không kết nối được danh sách trực tuyến. Hãy kiểm tra kết nối internet rồi thử lại.",
 };
 
 export default vi;

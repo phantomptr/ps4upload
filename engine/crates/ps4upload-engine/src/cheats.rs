@@ -180,9 +180,6 @@ pub async fn add(State(st): State<AppState>, Json(b): Json<AddBody>) -> Response
     let Some(addr) = need_addr(b.addr) else {
         return missing_addr();
     };
-    let Some(c) = st.client.clone() else {
-        return no_client();
-    };
     let Some(src) = b
         .src
         .map(std::path::PathBuf::from)
@@ -193,6 +190,15 @@ pub async fn add(State(st): State<AppState>, Json(b): Json<AddBody>) -> Response
             "bad_request",
             "src is a file on this computer",
         );
+    };
+    queue(&st, addr, src).await
+}
+
+/// Queues the upload of the cheat or patch file `src` (on this computer) to where GoldHEN reads
+/// it: what `add` answers. The cheat repositories' downloads come through here too.
+pub async fn queue(st: &AppState, addr: String, src: std::path::PathBuf) -> Response {
+    let Some(c) = st.client.clone() else {
+        return no_client();
     };
     let name = src
         .file_name()
