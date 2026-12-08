@@ -3049,3 +3049,151 @@ export async function removeQueueItem(id: string, cancel = false, opts?: Request
 export async function moveQueueItem(id: string, position: number, opts?: RequestOptions): Promise<void> {
   await request(`/api/queue/${q(id)}/move`, { method: "POST", json: { position }, ...opts });
 }
+
+// ---------------------------------------------------------------- Automatic save backups
+
+export interface AutoBackupSettings {
+  enabled: boolean;
+  /** "" for the engine's own folder. */
+  dir: string;
+  keep: number;
+  intervalMinutes: number;
+  /** Also when a PS4 comes back on the network. */
+  whenSeen: boolean;
+  /** The PS4s backed up (addresses). */
+  consoles: string[];
+}
+
+export interface AutoBackupPass {
+  atMs: number;
+  backedUp: { titleId: string; folder: string }[];
+  unchanged: number;
+  /** Games left for a later pass: `why` is `game_open` or an error's reason. */
+  waiting: { titleId: string; why: string }[];
+  error?: string;
+  reason?: string;
+}
+
+export interface AutoBackupConsole {
+  addr: string;
+  running: boolean;
+  lastPassMs?: number;
+  nextPassMs?: number;
+  last?: AutoBackupPass;
+}
+
+export interface AutoBackupState {
+  settings: AutoBackupSettings;
+  /** The folder backups go to now. */
+  dir: string;
+  consoles: AutoBackupConsole[];
+}
+
+function parsePass(v: unknown): AutoBackupPass | undefined {
+  const o = obj(v);
+  if (typeof o.at_ms !== "number") return undefined;
+  const list = (x: unknown) => (Array.isArray(x) ? x.map(obj) : []);
+  return {
+    atMs: o.at_ms,
+    backedUp: list(o.backed_up).map((b) => ({ titleId: str(b, "title_id") ?? "", folder: str(b, "folder") ?? "" })),
+    unchanged: num(o.unchanged),
+    waiting: list(o.waiting).map((w) => ({ titleId: str(w, "title_id") ?? "", why: str(w, "why") ?? "" })),
+    error: str(o, "error"),
+    reason: str(o, "reason"),
+  };
+}
+
+export function parseAutoBackup(v: unknown): AutoBackupState {
+  const o = obj(v);
+  const s = obj(o.settings);
+  return {
+    settings: {
+      enabled: s.enabled === true,
+      dir: str(s, "dir") ?? "",
+      keep: num(s.keep) || 5,
+      intervalMinutes: num(s.interval_minutes) || 60,
+      whenSeen: s.when_seen !== false,
+      consoles: Array.isArray(s.consoles) ? s.consoles.filter((c): c is string => typeof c === "string") : [],
+    },
+    dir: str(o, "dir") ?? "",
+    consoles: (Array.isArray(o.consoles) ? o.consoles : []).map((c) => {
+      const x = obj(c);
+      return {
+        addr: str(x, "addr") ?? "",
+        running: x.running === true,
+        lastPassMs: typeof x.last_pass_ms === "number" ? x.last_pass_ms : undefined,
+        nextPassMs: typeof x.next_pass_ms === "number" ? x.next_pass_ms : undefined,
+        last: parsePass(x.last),
+      };
+    }),
+  };
+}
+
+export async function getAutoBackup(opts?: RequestOptions): Promise<AutoBackupState> {
+  return parseAutoBackup(await request("/api/ps4/saves/auto", opts));
+}
+
+export interface AutoBackupChange {
+  enabled?: boolean;
+  dir?: string;
+  keep?: number;
+  intervalMinutes?: number;
+  whenSeen?: boolean;
+  addConsole?: string;
+  removeConsole?: string;
+}
+
+export async function setAutoBackup(change: AutoBackupChange, opts?: RequestOptions): Promise<AutoBackupState> {
+  const json: Record<string, unknown> = {};
+  if (change.enabled !== undefined) json.enabled = change.enabled;
+  if (change.dir !== undefined) json.dir = change.dir;
+  if (change.keep !== undefined) json.keep = change.keep;
+  if (change.intervalMinutes !== undefined) json.interval_minutes = change.intervalMinutes;
+  if (change.whenSeen !== undefined) json.when_seen = change.whenSeen;
+  if (change.addConsole !== undefined) json.add_console = change.addConsole;
+  if (change.removeConsole !== undefined) json.remove_console = change.removeConsole;
+  return parseAutoBackup(await request("/api/ps4/saves/auto", { method: "POST", json, ...opts }));
+}
+
+/** A pass for this PS4 now: its changed saves are backed up. */
+export async function runAutoBackup(addr: string, opts?: RequestOptions): Promise<void> {
+  await request("/api/ps4/saves/auto/run", { method: "POST", json: { addr }, ...opts });
+}
+
+export interface SaveVersion {
+  titleId: string;
+  folder: string;
+  /** `20261208-093000`, UTC. */
+  created: string;
+  auto: boolean;
+  beforeRestore: boolean;
+  console: string;
+  users: string[];
+  files: number;
+  bytes: number;
+}
+
+/** The backups in the engine's backup folder (one game's, or all), newest first. */
+export async function listSaveBackups(
+  titleId?: string,
+  opts?: RequestOptions,
+): Promise<{ dir: string; backups: SaveVersion[] }> {
+  const json = obj(
+    await request(titleId ? `/api/ps4/saves/backups?title_id=${q(titleId)}` : "/api/ps4/saves/backups", opts),
+  );
+  const backups = (Array.isArray(json.backups) ? json.backups : []).map((b) => {
+    const o = obj(b);
+    return {
+      titleId: str(o, "title_id") ?? "",
+      folder: str(o, "folder") ?? "",
+      created: str(o, "created") ?? "",
+      auto: o.auto === true,
+      beforeRestore: o.before_restore === true,
+      console: str(o, "console") ?? "",
+      users: Array.isArray(o.users) ? o.users.filter((u): u is string => typeof u === "string") : [],
+      files: num(o.files),
+      bytes: num(o.bytes),
+    };
+  });
+  return { dir: str(json, "dir") ?? "", backups };
+}

@@ -514,3 +514,52 @@ test("Install shows the engine's queue; Uninstall and install again asks the eng
   expect(posted.find((p) => p.path === "/api/queue/q4/move")?.body).toEqual({ position: 0 });
   expect(errors).toEqual([]);
 });
+
+test("Saves: automatic backups turn on for this PS4, and a game's versions can be put back", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const posted: { path: string; body: unknown }[] = [];
+  let on = false;
+  const auto = () => ({
+    settings: { enabled: on, dir: "", keep: 5, interval_minutes: 60, when_seen: true, consoles: on ? [TEST_PS4.addr] : [] },
+    dir: "/home/me/.ps4upload/save-backups",
+    consoles: on
+      ? [{ addr: TEST_PS4.addr, running: false, last_pass_ms: 1767225600000, next_pass_ms: 1767229200000, last: { at_ms: 1767225600000, backed_up: [{ title_id: "CUSA00001", folder: "/b" }], unchanged: 2, waiting: [] } }]
+      : [],
+  });
+  await mockEngine(page, (path, req) => {
+    if (req.method() === "POST") posted.push({ path, body: req.postDataJSON() });
+    if (path === "/api/ps4/saves/auto") {
+      if (req.method() === "POST") on = true;
+      return { body: auto() };
+    }
+    if (path === "/api/ps4/saves")
+      return { body: { titles: [{ user: "10c8cf6e", title_id: "CUSA00001", size: 100, saves: [{ name: "SAVE0", size: 100, complete: true }] }] } };
+    if (path === "/api/ps4/saves/backups")
+      return {
+        body: {
+          dir: "/home/me/.ps4upload/save-backups",
+          backups: [
+            { title_id: "CUSA00001", folder: "/b/CUSA00001/20261208-093000-auto", created: "20261208-093000", auto: true, before_restore: false, console: TEST_PS4.addr, users: ["10c8cf6e"], files: 2, bytes: 100 },
+          ],
+        },
+      };
+    return undefined;
+  });
+  await openScreen(page, "/saves", "Saves");
+  await page.getByLabel("Back up this PS4's saves by themselves").click();
+  await expect(page.getByLabel("Back up this PS4's saves by themselves")).toBeChecked();
+  await expect.poll(() => posted.find((p) => p.path === "/api/ps4/saves/auto")?.body).toEqual({
+    enabled: true,
+    add_console: TEST_PS4.addr,
+  });
+  await expect(page.getByText("Games backed up: 1.")).toBeVisible();
+  await page.getByRole("button", { name: "Versions" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("/b/CUSA00001/20261208-093000-auto")).toBeVisible();
+  await expect(dialog.getByText("Automatic", { exact: false })).toBeVisible();
+  await dialog.getByRole("button", { name: "Put back" }).click();
+  // The restore asks first, with the folder filled in.
+  await expect(page.getByRole("dialog").getByText("/b/CUSA00001/20261208-093000-auto", { exact: false }).first()).toBeVisible();
+  expect(errors).toEqual([]);
+});

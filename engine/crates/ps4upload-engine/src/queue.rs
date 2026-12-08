@@ -316,7 +316,8 @@ impl Default for Timing {
 /// Whether a PS4's helper answers.
 pub type Probe = Arc<dyn Fn(String) -> BoxFuture<'static, bool> + Send + Sync>;
 
-async fn helper_answers(addr: String) -> bool {
+/// Whether something answers on the PS4's helper port (a connection opens), within 2 s.
+pub(crate) async fn helper_answers(addr: String) -> bool {
     let host = ps4upload_ava1::client::host_of(&addr);
     let target = if host.contains(':') {
         format!("[{host}]:{}", ps4upload_core::HELPER_PORT)

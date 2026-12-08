@@ -44,6 +44,7 @@ fn state(client: Option<Arc<Client>>) -> AppState {
         fpkg: Arc::default(),
         experimental: Arc::default(),
         queue: Arc::new(queue::Queue::quick()),
+        saves_auto: Arc::new(saves_auto::AutoBackup::quick(None)),
     }
 }
 
@@ -2178,4 +2179,139 @@ async fn the_queue_takes_an_archive_and_a_link_install() {
     .await;
     assert_eq!(code, 201, "{v}");
     assert_eq!(v["label"], "Game.pkg");
+}
+
+async fn auto_state(a: SocketAddr) -> serde_json::Value {
+    let (code, v) = req(a, "GET", "/api/ps4/saves/auto", b"").await;
+    assert_eq!(code, 200, "{v}");
+    v
+}
+
+/// Waits for a pass after `after_ms` for the first PS4 on the list.
+async fn auto_pass_after(a: SocketAddr, after_ms: u64) -> serde_json::Value {
+    for _ in 0..400 {
+        let v = auto_state(a).await;
+        let c = &v["consoles"][0];
+        if c["last_pass_ms"].as_u64().unwrap_or(0) > after_ms && c["running"] == false {
+            return c["last"].clone();
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    panic!("no backup pass: {}", auto_state(a).await);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn saves_are_backed_up_when_they_change_keeping_a_few_versions() {
+    let node = TestNode::start().await;
+    let save = "/user/home/10c8cf6e/savedata/CUSA00001";
+    node.put(&format!("{save}/sdimg_SAVE0"), data(3000));
+    node.put(&format!("{save}/SAVE0.bin"), data(96));
+    let a = start(state(Some(node.client.clone()))).await;
+    let dir = node.scratch().join("backups");
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/saves/auto",
+        &body(json!({"dir": dir, "keep": 2, "add_console": "127.0.0.1"})),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["settings"]["consoles"], json!(["127.0.0.1"]));
+    assert_eq!(v["settings"]["enabled"], false);
+
+    // A pass by hand: every game the first time.
+    let run = || body(json!({"addr": "127.0.0.1"}));
+    let (code, _) = req(a, "POST", "/api/ps4/saves/auto/run", &run()).await;
+    assert_eq!(code, 202);
+    let last = auto_pass_after(a, 0).await;
+    assert_eq!(last["backed_up"].as_array().unwrap().len(), 1, "{last}");
+    let folder = std::path::PathBuf::from(last["backed_up"][0]["folder"].as_str().unwrap());
+    assert!(folder.ends_with(folder.file_name().unwrap()));
+    assert!(folder.to_string_lossy().ends_with("-auto"));
+    assert_eq!(
+        std::fs::read(folder.join("10c8cf6e/sdimg_SAVE0")).unwrap(),
+        data(3000)
+    );
+    let at = last["at_ms"].as_u64().unwrap();
+
+    // Nothing changed: nothing new.
+    req(a, "POST", "/api/ps4/saves/auto/run", &run()).await;
+    let last = auto_pass_after(a, at).await;
+    assert_eq!(
+        (
+            last["backed_up"].as_array().unwrap().len(),
+            last["unchanged"].as_u64()
+        ),
+        (0, Some(1))
+    );
+    let mut at = last["at_ms"].as_u64().unwrap();
+
+    // Two changes: two more versions, and only two are kept. (A second apart: the folders are
+    // named by the second.)
+    for size in [3001, 3002] {
+        tokio::time::sleep(Duration::from_millis(1100)).await;
+        node.put(&format!("{save}/sdimg_SAVE0"), data(size));
+        req(a, "POST", "/api/ps4/saves/auto/run", &run()).await;
+        let last = auto_pass_after(a, at).await;
+        assert_eq!(last["backed_up"].as_array().unwrap().len(), 1, "{last}");
+        at = last["at_ms"].as_u64().unwrap();
+    }
+    let (code, v) = req(a, "GET", "/api/ps4/saves/backups?title_id=CUSA00001", b"").await;
+    assert_eq!(code, 200);
+    let list = v["backups"].as_array().unwrap();
+    assert_eq!(list.len(), 2, "{v}");
+    assert!(list
+        .iter()
+        .all(|b| b["auto"] == true && b["users"] == json!(["10c8cf6e"])));
+    let newest = std::path::PathBuf::from(list[0]["folder"].as_str().unwrap());
+    assert_eq!(
+        std::fs::read(newest.join("10c8cf6e/sdimg_SAVE0")).unwrap(),
+        data(3002)
+    );
+
+    // Guards.
+    for bad in [
+        json!({"keep": 0}),
+        json!({"interval_minutes": 1}),
+        json!({"dir": "relative"}),
+    ] {
+        let (code, v) = req(a, "POST", "/api/ps4/saves/auto", &body(bad)).await;
+        assert_eq!((code, v["reason"].as_str()), (400, Some("bad_request")));
+    }
+    let (code, _) = req(a, "GET", "/api/ps4/saves/backups?title_id=nope", b"").await;
+    assert_eq!(code, 400);
+    let (code, _) = req(a, "POST", "/api/ps4/saves/auto/run", &body(json!({}))).await;
+    assert_eq!(code, 400);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn turned_on_the_engine_backs_up_by_itself() {
+    let node = TestNode::start().await;
+    node.put("/user/home/10c8cf6e/savedata/CUSA00002/sdimg_A", data(10));
+    node.put("/user/home/10c8cf6e/savedata/CUSA00002/A.bin", data(5));
+    let a = start(state(Some(node.client.clone()))).await;
+    let dir = node.scratch().join("auto");
+    let (code, _) = req(
+        a,
+        "POST",
+        "/api/ps4/saves/auto",
+        &body(json!({"dir": dir, "enabled": true, "consoles": ["127.0.0.1"]})),
+    )
+    .await;
+    assert_eq!(code, 200);
+    // Seen for the first time since the engine started: a pass, with no one asking.
+    let last = auto_pass_after(a, 0).await;
+    assert_eq!(last["backed_up"][0]["title_id"], "CUSA00002", "{last}");
+    let v = auto_state(a).await;
+    assert!(v["consoles"][0]["next_pass_ms"].as_u64().is_some(), "{v}");
+    assert_eq!(v["consoles"][0]["games_known"], 1);
+    // Off: the PS4 stays on the list, nothing runs by itself.
+    let (_, v) = req(
+        a,
+        "POST",
+        "/api/ps4/saves/auto",
+        &body(json!({"enabled": false, "remove_console": "127.0.0.1"})),
+    )
+    .await;
+    assert_eq!(v["settings"]["consoles"], json!([]));
 }

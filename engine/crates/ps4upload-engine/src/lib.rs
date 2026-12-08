@@ -38,6 +38,7 @@ pub mod queue;
 pub mod rp;
 pub mod rp_ws;
 pub mod saves;
+pub mod saves_auto;
 pub mod scan_jobs;
 pub mod search;
 pub mod sources;
@@ -115,6 +116,8 @@ pub struct AppState {
     pub experimental: Arc<experimental::Experimental>,
     /// The engine's own queue of uploads and installs, per PS4 (kept in the data folder).
     pub queue: Arc<queue::Queue>,
+    /// The automatic save backups (settings and state kept in the data folder).
+    pub saves_auto: Arc<saves_auto::AutoBackup>,
 }
 
 impl AppState {
@@ -173,6 +176,9 @@ impl AppState {
             scans: Arc::default(),
             fpkg: Arc::default(),
             queue: Arc::new(queue::Queue::from_data_dir(data_dir_for_queue.as_deref())),
+            saves_auto: Arc::new(saves_auto::AutoBackup::from_data_dir(
+                data_dir_for_queue.as_deref(),
+            )),
         }
     }
 }
@@ -420,6 +426,13 @@ pub fn router(state: AppState) -> Router {
             "/api/transfers/settings",
             get(transfer_controls::settings_get).post(transfer_controls::settings_set),
         )
+        // Automatic save backups.
+        .route(
+            "/api/ps4/saves/auto",
+            get(saves_auto::get_state).post(saves_auto::set_settings),
+        )
+        .route("/api/ps4/saves/auto/run", post(saves_auto::run_now))
+        .route("/api/ps4/saves/backups", get(saves_auto::backups))
         // The engine's queue of uploads and installs.
         .route("/api/queue", get(queue::list).post(queue::add))
         .route("/api/queue/{id}", get(queue::get_one))
@@ -519,6 +532,8 @@ pub async fn serve_with(
     state: AppState,
     cfg: net::NetConfig,
 ) -> std::io::Result<()> {
+    // The engine's own timers: automatic save backups.
+    state.saves_auto.start(state.clone());
     axum::serve(
         listener,
         app(state, &cfg).into_make_service_with_connect_info::<SocketAddr>(),

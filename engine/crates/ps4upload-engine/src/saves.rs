@@ -19,7 +19,7 @@ use tokio::io::AsyncWriteExt;
 
 use crate::{api_err, ava1_err, kind_name, missing_addr, need_addr, no_client, AppState};
 
-const HOME: &str = "/user/home";
+pub(crate) const HOME: &str = "/user/home";
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct Save {
@@ -241,10 +241,10 @@ pub async fn backup(State(st): State<AppState>, Json(b): Json<BackupBody>) -> Re
     .into_response()
 }
 
-type Fail = (StatusCode, &'static str, String);
+pub(crate) type Fail = (StatusCode, &'static str, String);
 
 /// Copies `titles`' saves into `<folder>/<user>/` and writes `backup.json`.
-async fn backup_titles(
+pub(crate) async fn backup_titles(
     c: &Client,
     addr: &str,
     tid: &str,
@@ -445,7 +445,7 @@ pub async fn restore(State(st): State<AppState>, Json(b): Json<RestoreBody>) -> 
 }
 
 /// "20261208-093000" in UTC from the system clock (no date crate needed).
-fn chrono_like_stamp() -> String {
+pub(crate) fn chrono_like_stamp() -> String {
     let secs = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())

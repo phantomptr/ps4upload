@@ -347,6 +347,26 @@ for it, and never while a game runs. The helper writes under `/user/home` only i
 existing save folder; the Files operations (delete, rename, new folder) never touch saves. Checked
 on a PS4 Pro (9.00): a save restored over itself came back byte-identical.
 
+### Automatic save backups
+
+| Route | Answer |
+|---|---|
+| `GET /api/ps4/saves/auto` | `{"settings":{"enabled","dir","keep","interval_minutes","when_seen","consoles":[addr]},"dir","consoles":[{"addr","running","last_pass_ms","next_pass_ms","last":{"at_ms","backed_up":[{"title_id","folder","files","bytes"}],"unchanged","waiting":[{"title_id","why"}],"error"?,"reason"?},"games_known"}]}` |
+| `POST /api/ps4/saves/auto` `{"enabled"?,"dir"?,"keep"?,"interval_minutes"?,"when_seen"?,"consoles"?,"add_console"?,"remove_console"?}` | the same as `GET`; `keep` 1 to 50, `interval_minutes` 15 to 10080, `dir` absolute: else 400 `bad_request` |
+| `POST /api/ps4/saves/auto/run` `{"addr"}` | 202 `{"started":true}`; one running for that PS4: 409 `busy` |
+| `GET /api/ps4/saves/backups?title_id=` | `{"dir","backups":[{"title_id","folder","created","auto","before_restore","console","users","files","bytes"}]}`, newest first |
+
+The engine backs up by itself, with no app window open: every `interval_minutes` (default 60), and
+when a PS4 on the list comes back on the network (`when_seen`, on by default). Each pass reads the
+PS4's saves and backs up each game whose save files changed (name, size or time) since its last
+backup, the same way `POST /api/ps4/saves/backup` does, into `<dir>/<title>/<date-time>-auto/`
+(`dir` defaults to `save-backups` in the data folder). While a game is open on the PS4, changed
+saves wait for a later pass. Only `keep` automatic versions of each game from each PS4 are kept;
+backups made by hand and the copies made before a restore are never removed. Read-only on the
+PS4. A PS4 save backup goes back only to the same PS4 and user (`POST /api/ps4/saves/restore`
+takes any `folder` listed here). Settings and what was backed up last: `save-auto-backup.json` in
+the data folder.
+
 ## Screenshots and video clips
 
 | Route | Answer |
@@ -619,7 +639,7 @@ assistant connected to it can do whatever you can on your PS4.
 | Jobs on the PS4 | `jobs_list`, `jobs_wait`, `jobs_cancel` |
 | Installs and games | `install_preflight`, `install_pkg`, `install_status`, `install_wait`, `library_scan`, `library_package`, `library_rename`, `games_list`, `games_running`, `games_uninstall`, `games_launch`, `games_stop` (experimental) |
 | Making packages | `pkg_inspect`, `pkg_build`, `pkg_build_status`, `pkg_builds_list`, `pkg_build_cancel` |
-| Saves and cheats | `saves_list`, `saves_backup`, `saves_restore`, `cheats_list`, `cheats_add` |
+| Saves and cheats | `saves_list`, `saves_backup`, `saves_restore`, `saves_backups_list`, `saves_auto_backup`, `saves_auto_backup_set`, `saves_auto_backup_run`, `cheats_list`, `cheats_add` |
 | Storage | `disk_usage_start`, `disk_usage_status`, `disk_usage_cancel`, `cleanup_scan`, `cleanup_scan_status`, `cleanup_cancel`, `cleanup_apply` |
 | Payloads | `payloads_send`, `payloads_send_helper`, `payloads_stop_helper`, `payloads_catalog`, `payloads_sources`, `payloads_source_download`, `payloads_updates`, `payloads_updates_check`, `payloads_rollback` |
 | Network sources | `sources_list`, `sources_test`, `sources_browse`, `sources_fetch` |

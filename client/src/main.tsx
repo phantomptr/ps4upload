@@ -15,10 +15,13 @@ import "./state/restAfterJobs";
 // A system notification when a job ends while the app is in the background.
 import "./state/systemNotify";
 import { startInstallQueue } from "./state/installQueue";
+import { startEngineTimersWatch } from "./state/engineTimers";
 import "./index.css";
 
 // The install list is the engine's queue: read it while the app runs.
 startInstallQueue();
+// What the engine does by itself (automatic save backups) goes into Activity.
+startEngineTimersWatch();
 
 // A hash router: the desktop app loads index.html from its own files and a phone's WebView
 // may not serve other paths, so the screen lives after the "#".

@@ -66,7 +66,8 @@ export function restoreProgress(
       continue;
     }
     if (t.state === "done") done++;
-    else if (t.state === "queued" || t.state === "running") open = true;
+    // A paused upload goes on when resumed.
+    else if (t.state === "queued" || t.state === "running" || t.state === "paused") open = true;
     else {
       failed = true;
       if (t.error && !errors.includes(t.error)) errors.push(t.error);

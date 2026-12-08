@@ -1229,6 +1229,21 @@
         },
         "type": "object"
       },
+      "RunBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "Save": {
         "properties": {
           "complete": {
@@ -1328,18 +1343,6 @@
             "minimum": 0,
             "type": [
               "integer",
-              "null"
-            ]
-          }
-        },
-        "type": "object"
-      },
-      "SettingsBody": {
-        "properties": {
-          "bandwidth_cap_mbps": {
-            "description": "MB/s; null or 0 for no limit.",
-            "type": [
-              "number",
               "null"
             ]
           }
@@ -1494,6 +1497,59 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "Version": {
+        "description": "What a backup folder holds, from its `backup.json` and its files.",
+        "properties": {
+          "auto": {
+            "description": "Made by the automatic backups (it counts towards `keep`).",
+            "type": "boolean"
+          },
+          "before_restore": {
+            "description": "The copy made before a restore.",
+            "type": "boolean"
+          },
+          "bytes": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "console": {
+            "description": "The PS4 it came from, as the backup says.",
+            "type": "string"
+          },
+          "created": {
+            "description": "`20261208-093000` (UTC).",
+            "type": "string"
+          },
+          "files": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "folder": {
+            "type": "string"
+          },
+          "title_id": {
+            "type": "string"
+          },
+          "users": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "title_id",
+          "folder",
+          "created",
+          "auto",
+          "before_restore",
+          "console",
+          "users",
+          "files",
+          "bytes"
+        ],
         "type": "object"
       },
       "View": {
@@ -1781,6 +1837,78 @@
         "required": [
           "kind"
         ],
+        "type": "object"
+      },
+      "engine.saves_auto.SettingsBody": {
+        "properties": {
+          "add_console": {
+            "description": "Or one PS4 to add, or to take off the list.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "consoles": {
+            "description": "The whole list of PS4s to back up.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "dir": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "enabled": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "interval_minutes": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "keep": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "remove_console": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "when_seen": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "engine.transfer_controls.SettingsBody": {
+        "properties": {
+          "bandwidth_cap_mbps": {
+            "description": "MB/s; null or 0 for no limit.",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "engine.transfers.Settings": {
@@ -7590,6 +7718,141 @@
         }
       }
     },
+    "/api/ps4/saves/auto": {
+      "get": {
+        "description": "`GET /api/ps4/saves/auto` → `{settings:{enabled, dir, keep, interval_minutes, when_seen,\nconsoles}, dir, consoles:[{addr, running, last_pass_ms, next_pass_ms, last:{at_ms, backed_up,\nunchanged, waiting, error?, reason?}, games_known}]}`: the automatic save backups and how the\nlast pass for each PS4 went.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The automatic save backups and how each PS4's last pass went",
+        "tags": [
+          "saves"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      },
+      "post": {
+        "description": "`POST /api/ps4/saves/auto {enabled?, dir?, keep?, interval_minutes?, when_seen?, consoles?,\nadd_console?, remove_console?}` → the same as `GET`. Fields left out stay as they are. `keep` is\n1 to 50, `interval_minutes` 15 to 10080; a `dir` that can't be made: 400 `bad_request`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.saves_auto.SettingsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Set up the automatic save backups",
+        "tags": [
+          "saves"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/ps4/saves/auto/run": {
+      "post": {
+        "description": "`POST /api/ps4/saves/auto/run {addr}` → 202 `{started:true}`: a pass for that PS4 now, whether\nor not automatic backups are on (the folder and `keep` are the settings'). One already\nrunning for that PS4: 409 `busy`. `GET /api/ps4/saves/auto` shows how it went.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "started": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Back up a PS4's changed saves now",
+        "tags": [
+          "saves"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/ps4/saves/backup": {
       "post": {
         "description": "`POST /api/ps4/saves/backup {addr, title_id, dest?}` → `{ok, title_id, folder, files, bytes}`:\nevery save of that title (each user that has one) into `<dest>/<title>/<date-time>/<user>/`,\nwith `backup.json` describing it. Read-only on the PS4.",
@@ -7665,6 +7928,67 @@
             "name": "addr",
             "required": true
           },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/saves/backups": {
+      "get": {
+        "description": "`GET /api/ps4/saves/backups?title_id=` → `{dir, backups:[{title_id, folder, created, auto,\nbefore_restore, console, users, files, bytes}]}`: the backups in the backup folder (automatic,\nmade by hand, and the copies made before a restore), newest first. Nothing here touches a PS4.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "title_id",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "backups": {
+                      "items": {
+                        "$ref": "#/components/schemas/Version"
+                      },
+                      "type": "array"
+                    },
+                    "dir": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The save backups on this computer, newest first",
+        "tags": [
+          "saves"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
           "response_schema": "literal"
         }
       }
@@ -9807,7 +10131,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SettingsBody"
+                "$ref": "#/components/schemas/engine.transfer_controls.SettingsBody"
               }
             }
           },
