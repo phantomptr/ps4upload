@@ -29,5 +29,4 @@ firmware are not tested yet.
 - **Cheats.** A Cheats screen shows which of your games have GoldHEN cheat or patch files, and
   whether a cheat is for the version you have installed. Pick or drop .json, .shn, .mc4 or .xml
   files to add them; a name GoldHEN would not read is explained. GoldHEN turns them on from its
-  own in-game menu. Reading and adding files was checked on a PS4 Pro; the screen itself was not
-  tried in the app on a PS4 yet.
+  own in-game menu. Tested on a PS4 Pro.
