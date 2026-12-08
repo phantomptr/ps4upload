@@ -71,7 +71,7 @@ send-hello: hello
 # Read-only: the helper's startup logs and hello.txt, from the console's FTP server.
 ps4-log:
 	@test -n "$(PS4_HOST)" || { echo "usage: make ps4-log PS4_HOST=<ps4 ip>"; exit 1; }
-	@for f in ps4upload/startup.log.old ps4upload/startup.log ps4upload_startup.log ps4upload/hello.txt; do \
+	@for f in ps4upload/startup.log.old ps4upload/startup.log ps4upload_startup.log ps4upload/hello.txt ps4upload/ava1_events.log ps4upload/stderr.log; do \
 	  echo "== /data/$$f"; \
 	  curl -s --max-time 8 "ftp://$(PS4_HOST):$(PS4_FTP_PORT)/data/$$f" || echo "(not there or FTP did not answer)"; \
 	done
