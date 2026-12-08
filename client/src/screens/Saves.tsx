@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import clsx from "clsx";
-import { ArchiveRestore, FolderOpen, HardDriveDownload, Loader2, RefreshCw } from "lucide-react";
+import {
+  ArchiveRestore,
+  FolderOpen,
+  HardDriveDownload,
+  Loader2,
+  RefreshCw,
+} from "lucide-react";
 import {
   backupSaves,
   EngineError,
@@ -61,7 +67,8 @@ interface RestoreAsk {
   folder: string;
 }
 
-const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+const wait = (ms: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export default function Saves() {
   const tr = useTr();
@@ -86,20 +93,25 @@ export default function Saves() {
 async function chooseFolder(tr: Translator): Promise<string | undefined> {
   if (!isDesktopApp()) return undefined;
   const last = safeGetItem(LAST_FOLDER_KEY) ?? undefined;
-  const picked = await pickSaveFolder(tr("saves_pick_folder"), last).catch(() => null);
+  const picked = await pickSaveFolder(tr("saves_pick_folder"), last).catch(
+    () => null,
+  );
   if (!picked) return undefined;
   safeSetItem(LAST_FOLDER_KEY, picked);
   return picked;
 }
 
 function backupError(tr: Translator, e: unknown): string {
-  if (e instanceof EngineError && e.status === 404 && e.reason === "not_found") return tr("saves_none_left");
+  if (e instanceof EngineError && e.status === 404 && e.reason === "not_found")
+    return tr("saves_none_left");
   return errorText(tr, e);
 }
 
 function restoreError(tr: Translator, e: unknown): string {
-  if (e instanceof EngineError && e.reason === "game_running") return tr("saves_restore_game_running");
-  if (e instanceof EngineError && e.reason === "nothing_to_restore") return tr("saves_restore_nothing");
+  if (e instanceof EngineError && e.reason === "game_running")
+    return tr("saves_restore_game_running");
+  if (e instanceof EngineError && e.reason === "nothing_to_restore")
+    return tr("saves_restore_nothing");
   return errorText(tr, e);
 }
 
@@ -140,15 +152,21 @@ function SavesView({ addr }: { addr: string }) {
     setBusy(true);
     // Names and icons only: the list still shows without them.
     listGames(addr).then(
-      (g) => seq.current === mine && setGames(new Map(g.map((x) => [x.titleId, x]))),
+      (g) =>
+        seq.current === mine && setGames(new Map(g.map((x) => [x.titleId, x]))),
       () => undefined,
     );
     try {
       const titles = await listSaves(addr);
-      if (seq.current === mine) setList({ state: "ok", groups: groupSaves(titles) });
+      if (seq.current === mine)
+        setList({ state: "ok", groups: groupSaves(titles) });
     } catch (e) {
       if (seq.current === mine)
-        setList({ state: "error", text: errorText(tr, e), connection: needsConnection(e) });
+        setList({
+          state: "error",
+          text: errorText(tr, e),
+          connection: needsConnection(e),
+        });
     } finally {
       if (seq.current === mine) setBusy(false);
     }
@@ -158,9 +176,15 @@ function SavesView({ addr }: { addr: string }) {
     void load();
   }, [load]);
 
-  const groups = useMemo(() => (list.state === "ok" ? list.groups : []), [list]);
+  const groups = useMemo(
+    () => (list.state === "ok" ? list.groups : []),
+    [list],
+  );
 
-  const backUp = async (titleIds: string[], dest: string | undefined): Promise<number> => {
+  const backUp = async (
+    titleIds: string[],
+    dest: string | undefined,
+  ): Promise<number> => {
     let done = 0;
     for (const id of titleIds) {
       setRows((r) => ({ ...r, [id]: { state: "working" } }));
@@ -171,7 +195,10 @@ function SavesView({ addr }: { addr: string }) {
         setRows((r) => ({ ...r, [id]: { state: "done", folder: b.folder } }));
         done++;
       } catch (e) {
-        setRows((r) => ({ ...r, [id]: { state: "error", text: backupError(tr, e) } }));
+        setRows((r) => ({
+          ...r,
+          [id]: { state: "error", text: backupError(tr, e) },
+        }));
       }
     }
     return done;
@@ -183,7 +210,8 @@ function SavesView({ addr }: { addr: string }) {
     try {
       const dest = await chooseFolder(tr);
       const done = await backUp(titleIds, dest);
-      if (titleIds.length > 1) setSummary(tr("saves_all_done", { done, total: titleIds.length }));
+      if (titleIds.length > 1)
+        setSummary(tr("saves_all_done", { done, total: titleIds.length }));
     } finally {
       setRunning(false);
     }
@@ -194,11 +222,22 @@ function SavesView({ addr }: { addr: string }) {
   const askRestore = async (titleId: string) => {
     const name = games.get(titleId)?.name ?? titleId;
     if (!isDesktopApp()) {
-      setAsk({ titleId, name, folder: "" });
+      // No folder picker: start from the last backup of this game, when there is one.
+      setAsk({
+        titleId,
+        name,
+        folder: safeGetItem(lastBackupKey(titleId)) ?? "",
+      });
       return;
     }
-    const start = restoreStartFolder(titleId, safeGetItem(lastBackupKey(titleId)), safeGetItem(LAST_FOLDER_KEY));
-    const picked = await pickSaveFolder(tr("saves_restore_pick"), start).catch(() => null);
+    const start = restoreStartFolder(
+      titleId,
+      safeGetItem(lastBackupKey(titleId)),
+      safeGetItem(LAST_FOLDER_KEY),
+    );
+    const picked = await pickSaveFolder(tr("saves_restore_pick"), start).catch(
+      () => null,
+    );
     if (picked) setAsk({ titleId, name, folder: picked });
   };
 
@@ -206,7 +245,10 @@ function SavesView({ addr }: { addr: string }) {
     setAsk(null);
     setRunning(true);
     setSummary("");
-    setRows((r) => ({ ...r, [titleId]: { state: "restoring", done: 0, total: 0 } }));
+    setRows((r) => ({
+      ...r,
+      [titleId]: { state: "restoring", done: 0, total: 0 },
+    }));
     logAction(`saves: restore ${titleId}`);
     let safety: string | undefined;
     let skipped: string[] = [];
@@ -218,25 +260,44 @@ function SavesView({ addr }: { addr: string }) {
         const p = restoreProgress(res.transfers, await transfersNow());
         if (!alive.current) return;
         if (p.state === "running") {
-          setRows((r) => ({ ...r, [titleId]: { state: "restoring", done: p.done, total: p.total } }));
+          setRows((r) => ({
+            ...r,
+            [titleId]: { state: "restoring", done: p.done, total: p.total },
+          }));
           await wait(RESTORE_POLL_MS);
           continue;
         }
         if (p.state === "done") {
-          setRows((r) => ({ ...r, [titleId]: { state: "restored", safety: res.safetyBackup, skipped } }));
+          setRows((r) => ({
+            ...r,
+            [titleId]: { state: "restored", safety: res.safetyBackup, skipped },
+          }));
           void load();
         } else {
           const why = p.errors.length ? ` (${p.errors.join("; ")})` : "";
           setRows((r) => ({
             ...r,
-            [titleId]: { state: "error", text: tr("saves_restore_failed") + why, safety, skipped },
+            [titleId]: {
+              state: "error",
+              text: tr("saves_restore_failed") + why,
+              safety,
+              skipped,
+            },
           }));
         }
         return;
       }
     } catch (e) {
       if (!alive.current) return;
-      setRows((r) => ({ ...r, [titleId]: { state: "error", text: restoreError(tr, e), safety, skipped } }));
+      setRows((r) => ({
+        ...r,
+        [titleId]: {
+          state: "error",
+          text: restoreError(tr, e),
+          safety,
+          skipped,
+        },
+      }));
     } finally {
       if (alive.current) setRunning(false);
     }
@@ -244,7 +305,11 @@ function SavesView({ addr }: { addr: string }) {
 
   return (
     <Card
-      title={list.state === "ok" ? tr("saves_count", { count: groups.length }) : tr("saves_list")}
+      title={
+        list.state === "ok"
+          ? tr("saves_count", { count: groups.length })
+          : tr("saves_list")
+      }
       actions={
         <>
           <Button onClick={() => void load()} disabled={busy || running}>
@@ -266,7 +331,11 @@ function SavesView({ addr }: { addr: string }) {
         </>
       }
     >
-      {isDesktopApp() && <p className="mb-3 text-sm text-[var(--color-muted)]">{tr("saves_folder_hint")}</p>}
+      {isDesktopApp() && (
+        <p className="mb-3 text-sm text-[var(--color-muted)]">
+          {tr("saves_folder_hint")}
+        </p>
+      )}
       {summary && (
         <p role="status" className="mb-3 text-sm">
           {summary}
@@ -369,7 +438,9 @@ function SaveRow({
           ) : (
             <HardDriveDownload className="h-4 w-4" aria-hidden />
           )}
-          {row?.state === "working" ? tr("saves_backing_up") : tr("saves_backup")}
+          {row?.state === "working"
+            ? tr("saves_backing_up")
+            : tr("saves_backup")}
         </Button>
         <Button onClick={onRestore} disabled={disabled}>
           {row?.state === "restoring" ? (
@@ -377,27 +448,38 @@ function SaveRow({
           ) : (
             <ArchiveRestore className="h-4 w-4" aria-hidden />
           )}
-          {row?.state === "restoring" ? tr("saves_restoring") : tr("saves_restore")}
+          {row?.state === "restoring"
+            ? tr("saves_restoring")
+            : tr("saves_restore")}
         </Button>
       </div>
 
       {group.saves.length > 0 && (
         <details className="ms-13 text-sm">
-          <summary className="cursor-pointer text-[var(--color-muted)]">{tr("saves_details")}</summary>
+          <summary className="cursor-pointer text-[var(--color-muted)]">
+            {tr("saves_details")}
+          </summary>
           <ul className="mt-1 flex flex-col gap-0.5">
             {group.saves.map((s) => (
-              <li key={`${s.user}/${s.name}`} className="flex flex-wrap items-baseline gap-2">
+              <li
+                key={`${s.user}/${s.name}`}
+                className="flex flex-wrap items-baseline gap-2"
+              >
                 <span className="font-mono" dir="ltr">
                   {s.name}
                 </span>
                 {multiUser && (
-                  <span className="text-xs text-[var(--color-muted)]">{tr("saves_user", { user: s.user })}</span>
+                  <span className="text-xs text-[var(--color-muted)]">
+                    {tr("saves_user", { user: s.user })}
+                  </span>
                 )}
                 <span className="text-xs text-[var(--color-muted)]" dir="ltr">
                   {formatBytes(s.size)}
                 </span>
                 {!s.complete && (
-                  <span className="text-xs text-[var(--color-warn)]">{tr("saves_incomplete")}</span>
+                  <span className="text-xs text-[var(--color-warn)]">
+                    {tr("saves_incomplete")}
+                  </span>
                 )}
               </li>
             ))}
@@ -411,7 +493,12 @@ function SaveRow({
             {tr("saves_saved_to", { folder: row.folder })}
           </p>
           {isDesktopApp() && row.folder && (
-            <Button variant="ghost" onClick={() => void showInFolder(row.folder).catch(() => undefined)}>
+            <Button
+              variant="ghost"
+              onClick={() =>
+                void showInFolder(row.folder).catch(() => undefined)
+              }
+            >
               <FolderOpen className="h-4 w-4" aria-hidden />
               {tr("saves_open_folder")}
             </Button>
@@ -434,7 +521,9 @@ function SaveRow({
         </p>
       )}
       {row?.state === "error" && row.safety && (
-        <p className="ms-13 text-sm">{tr("saves_restore_kept", { folder: row.safety })}</p>
+        <p className="ms-13 text-sm">
+          {tr("saves_restore_kept", { folder: row.safety })}
+        </p>
       )}
       {(row?.state === "restored" || row?.state === "error") &&
         row.skipped?.map((user) => (
@@ -442,14 +531,21 @@ function SaveRow({
             {tr("saves_restore_skipped", { user })}
           </p>
         ))}
-      {(row?.state === "restored" || row?.state === "error") && row.safety && isDesktopApp() && (
-        <div className="ms-13">
-          <Button variant="ghost" onClick={() => void showInFolder(row.safety ?? "").catch(() => undefined)}>
-            <FolderOpen className="h-4 w-4" aria-hidden />
-            {tr("saves_show_in_folder")}
-          </Button>
-        </div>
-      )}
+      {(row?.state === "restored" || row?.state === "error") &&
+        row.safety &&
+        isDesktopApp() && (
+          <div className="ms-13">
+            <Button
+              variant="ghost"
+              onClick={() =>
+                void showInFolder(row.safety ?? "").catch(() => undefined)
+              }
+            >
+              <FolderOpen className="h-4 w-4" aria-hidden />
+              {tr("saves_show_in_folder")}
+            </Button>
+          </div>
+        )}
     </li>
   );
 }
@@ -467,7 +563,8 @@ function RestoreDialog({
 }) {
   const tr = useTr();
   const [folder, setFolder] = useState(ask.folder);
-  const label = ask.name === ask.titleId ? ask.titleId : `${ask.name} (${ask.titleId})`;
+  const label =
+    ask.name === ask.titleId ? ask.titleId : `${ask.name} (${ask.titleId})`;
   const ready = folder.trim() !== "";
   return (
     <Dialog title={tr("saves_restore_title")} onClose={onCancel}>
@@ -478,8 +575,12 @@ function RestoreDialog({
           if (ready) onConfirm(folder.trim());
         }}
       >
-        <p className="text-sm">{tr("saves_restore_confirm", { name: label })}</p>
-        <p className="text-sm text-[var(--color-muted)]">{tr("saves_restore_note")}</p>
+        <p className="text-sm">
+          {tr("saves_restore_confirm", { name: label })}
+        </p>
+        <p className="text-sm text-[var(--color-muted)]">
+          {tr("saves_restore_note")}
+        </p>
         {ask.folder ? (
           <p className="text-sm break-all">
             {tr("saves_restore_from")}{" "}
@@ -514,13 +615,25 @@ function RestoreDialog({
 }
 
 /** The game's icon, or its initials when it has none. */
-function TitleIcon({ addr, titleId, name }: { addr: string; titleId: string; name: string }) {
+function TitleIcon({
+  addr,
+  titleId,
+  name,
+}: {
+  addr: string;
+  titleId: string;
+  name: string;
+}) {
   const [failed, setFailed] = useState(false);
-  const box = "h-10 w-10 shrink-0 overflow-hidden rounded-[var(--radius-control)] bg-[var(--color-surface-3)]";
+  const box =
+    "h-10 w-10 shrink-0 overflow-hidden rounded-[var(--radius-control)] bg-[var(--color-surface-3)]";
   if (failed) {
     return (
       <span
-        className={clsx(box, "flex items-center justify-center text-xs font-semibold text-[var(--color-muted)]")}
+        className={clsx(
+          box,
+          "flex items-center justify-center text-xs font-semibold text-[var(--color-muted)]",
+        )}
         aria-hidden
       >
         {initials(name)}

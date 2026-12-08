@@ -30,5 +30,5 @@ firmware are not tested yet.
   whether a cheat is for the version you have installed. Pick or drop .json, .shn, .mc4 or .xml
   files to add them; a name GoldHEN would not read is explained. GoldHEN turns them on from its
   own in-game menu. Tested on a PS4 Pro.
-- Restore saves from a backup (a copy of the PS4's saves is kept first). Checked on a PS4 Pro
-  (engine); the button is not tried in the app on a PS4 yet.
+- **Restore saves** from a backup: a copy of the PS4's saves is kept first, so a restore can be
+  undone. Tested on a PS4 Pro.
