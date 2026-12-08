@@ -668,8 +668,22 @@ pub struct LaunchBody {
     title_id: Option<String>,
 }
 
-/// `POST /api/ps4/apps/launch {addr, title_id}` → `{ok:true, app_id}`.
+/// Launching and closing games is experimental and off until the owner turns it on in the app
+/// (`experimental.rs`): 403 `experimental_off`.
+fn launch_off() -> Response {
+    api_err(
+        StatusCode::FORBIDDEN,
+        "experimental_off",
+        crate::experimental::LAUNCH_OFF,
+    )
+}
+
+/// `POST /api/ps4/apps/launch {addr, title_id}` → `{ok:true, app_id}`; 403 `experimental_off`
+/// unless Settings › Experimental turned it on.
 pub async fn app_launch(State(st): State<AppState>, Json(b): Json<LaunchBody>) -> Response {
+    if !st.experimental.launch_games() {
+        return launch_off();
+    }
     let tid = b.title_id.unwrap_or_default();
     if !crate::games::title_id_ok(&tid) {
         return api_err(
@@ -694,8 +708,12 @@ pub struct AddrBody {
     addr: Option<String>,
 }
 
-/// `POST /api/ps4/apps/stop {addr}` → `{ok:true, stopped}` (false: nothing was running).
+/// `POST /api/ps4/apps/stop {addr}` → `{ok:true, stopped}` (false: nothing was running); 403
+/// `experimental_off` unless Settings › Experimental turned it on.
 pub async fn app_stop(State(st): State<AppState>, Json(b): Json<AddrBody>) -> Response {
+    if !st.experimental.launch_games() {
+        return launch_off();
+    }
     ps4upload_core::clog!(Info, "games", "stop the running game");
     text_call(
         &st,

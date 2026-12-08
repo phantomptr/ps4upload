@@ -42,6 +42,7 @@ fn state(client: Option<Arc<Client>>) -> AppState {
         updates: Arc::new(update::Updates::new("http://127.0.0.1:9/releases")),
         scans: Arc::default(),
         fpkg: Arc::default(),
+        experimental: Arc::default(),
     }
 }
 
@@ -174,6 +175,63 @@ async fn the_mcp_server_answers_and_its_tools_reach_the_api() {
     let (code, v) = req(a, "GET", "/api/mcp/access", b"").await;
     assert_eq!(code, 200);
     assert_eq!(v["read_only"], false);
+}
+
+/// Launching and closing games stay refused until the owner's switch is on, from the API and from
+/// the MCP tools; an agent cannot flip the switch.
+#[tokio::test(flavor = "multi_thread")]
+async fn launching_games_waits_for_the_owners_switch() {
+    let a = start(state(None)).await;
+    let launch = br#"{"addr": "192.0.2.1", "title_id": "CUSA12345"}"#;
+    let (code, v) = req(a, "POST", "/api/ps4/apps/launch", launch).await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (403, Some("experimental_off"))
+    );
+    let (code, v) = req(a, "POST", "/api/ps4/apps/stop", br#"{"addr": "192.0.2.1"}"#).await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (403, Some("experimental_off"))
+    );
+
+    let call = |id: u32, name: &str, args: serde_json::Value| {
+        json!({"jsonrpc": "2.0", "id": id, "method": "tools/call", "params": {"name": name, "arguments": args}})
+            .to_string()
+    };
+    let body = call(
+        1,
+        "games_launch",
+        json!({"console": "192.0.2.1", "title_id": "CUSA12345"}),
+    );
+    let (_, v) = req(a, "POST", "/mcp", body.as_bytes()).await;
+    assert_eq!(v["result"]["isError"], true);
+    assert!(v["result"]["content"][0]["text"]
+        .as_str()
+        .unwrap()
+        .contains("Settings › Experimental"));
+    // An agent asking the API to turn it on is refused.
+    let body = call(
+        2,
+        "api_request",
+        json!({"method": "PUT", "path": "/api/settings/experimental", "body": {"launch_games": true}}),
+    );
+    let (_, v) = req(a, "POST", "/mcp", body.as_bytes()).await;
+    assert_eq!(v["result"]["isError"], true);
+    let (_, v) = req(a, "GET", "/api/settings/experimental", b"").await;
+    assert_eq!(v["launch_games"], false);
+
+    // The owner turns it on in the app: the call goes on to the PS4 (no data folder here, so
+    // the engine's own refusal for that).
+    let (code, v) = req(
+        a,
+        "PUT",
+        "/api/settings/experimental",
+        br#"{"launch_games": true}"#,
+    )
+    .await;
+    assert_eq!((code, v["launch_games"].as_bool()), (200, Some(true)));
+    let (code, v) = req(a, "POST", "/api/ps4/apps/launch", launch).await;
+    assert_ne!(v["reason"].as_str(), Some("experimental_off"), "{code} {v}");
 }
 
 #[tokio::test(flavor = "multi_thread")]

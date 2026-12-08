@@ -1,29 +1,101 @@
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
+import clsx from "clsx";
 import { Activity, Bug, CircleHelp, Heart, Info, Sparkles } from "lucide-react";
 import { Card, PageHeader } from "../components/Card";
+import { Toggle } from "../components/Toggle";
+import { AccessibilitySettings } from "../components/settings/AccessibilitySettings";
+import { BackupSettings } from "../components/settings/BackupSettings";
+import { ExperimentalSettings } from "../components/settings/ExperimentalSettings";
+import { SidebarSettings } from "../components/settings/SidebarSettings";
+import { TraySettings } from "../components/settings/TraySettings";
 import { STORAGE_ITEMS } from "../layout/navItems";
 import { useEngineVersion } from "../lib/useEngineVersion";
 import { LANGUAGES, useLangStore, useTr } from "../state/lang";
-import { THEME_CHOICES, cleanStartFolder, useSettings, type ThemeChoice } from "../state/settings";
+import { THEME_CHOICES, UI_SCALE_STEPS, cleanStartFolder, useSettings, type ThemeChoice } from "../state/settings";
+import type { LanguageCode } from "../i18n";
 
 const fieldClass =
   "min-h-10 rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm";
-import type { LanguageCode } from "../i18n";
+
+/** Settings has two tabs: This app (the app on this computer or phone) and This PS4 (what the app
+ *  does with the PS4). `/settings?tab=ps4` opens This PS4. */
+type SettingsTab = "app" | "ps4";
 
 export default function Settings() {
+  const tr = useTr();
+  const [params, setParams] = useSearchParams();
+  const tab: SettingsTab = params.get("tab") === "ps4" ? "ps4" : "app";
+  const tabs: { id: SettingsTab; key: string }[] = [
+    { id: "app", key: "settings_tab_app" },
+    { id: "ps4", key: "settings_tab_ps4" },
+  ];
+  return (
+    <div className="app-page flex flex-col gap-4">
+      <PageHeader title={tr("nav_settings")} />
+      <div role="tablist" aria-label={tr("settings_tabs_label")} className="flex flex-wrap gap-1">
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            id={`settings-tab-${t.id}`}
+            aria-selected={tab === t.id}
+            aria-controls="settings-panel"
+            onClick={() => setParams(t.id === "app" ? {} : { tab: t.id }, { replace: true })}
+            className={clsx(
+              "rounded-[var(--radius-control)] px-3 py-1.5 text-sm font-medium transition-colors",
+              tab === t.id
+                ? "bg-[var(--color-surface-3)] text-[var(--color-text)]"
+                : "text-[var(--color-muted)] hover:bg-[var(--color-surface-2)]",
+            )}
+          >
+            {tr(t.key)}
+          </button>
+        ))}
+      </div>
+      <div id="settings-panel" role="tabpanel" aria-labelledby={`settings-tab-${tab}`} className="flex flex-col gap-4">
+        {tab === "app" ? <AppSettings /> : <Ps4Settings />}
+      </div>
+    </div>
+  );
+}
+
+/** This PS4: where Files opens, and what happens once the jobs are done. */
+function Ps4Settings() {
+  const tr = useTr();
+  const restAfterJobs = useSettings((s) => s.restAfterJobs);
+  const setSettings = useSettings((s) => s.set);
+  return (
+    <>
+      <StartFolderCard />
+      <Card title={tr("rest_after_title")}>
+        <Toggle
+          checked={restAfterJobs}
+          onChange={(on) => setSettings({ restAfterJobs: on })}
+          label={tr("rest_after_label")}
+          hint={tr("rest_after_hint")}
+          testId="rest-after-jobs"
+        />
+      </Card>
+    </>
+  );
+}
+
+/** This app: how it looks, the sidebar, messages, the window, backups, and links. */
+function AppSettings() {
   const tr = useTr();
   const lang = useLangStore((s) => s.lang);
   const setLang = useLangStore((s) => s.setLang);
   const engine = useEngineVersion(15000);
   const toasts = useSettings((s) => s.toasts);
   const theme = useSettings((s) => s.theme);
+  const uiScale = useSettings((s) => s.uiScale);
+  const whatsNewNotice = useSettings((s) => s.whatsNewNotice);
   const setSettings = useSettings((s) => s.set);
 
   return (
-    <div className="app-page flex flex-col gap-4">
-      <PageHeader title={tr("nav_settings")} />
-
+    <>
       <Card title={tr("language")}>
         <label className="flex max-w-sm flex-col gap-1 text-sm">
           <span className="text-[var(--color-muted)]">{tr("language_hint")}</span>
@@ -58,22 +130,53 @@ export default function Settings() {
         </label>
       </Card>
 
-      <StartFolderCard />
-
-      <Card title={tr("notifications_title")}>
-        <label className="flex items-start gap-3 text-sm">
-          <input
-            type="checkbox"
-            className="mt-0.5 h-4 w-4 accent-[var(--color-accent)]"
-            checked={toasts}
-            onChange={(e) => setSettings({ toasts: e.target.checked })}
-          />
-          <span>
-            {tr("notifications_toasts")}
-            <span className="mt-0.5 block text-xs text-[var(--color-muted)]">{tr("notifications_toasts_hint")}</span>
-          </span>
+      <Card title={tr("ui_scale_title")}>
+        <label className="flex max-w-sm flex-col gap-1 text-sm">
+          <span className="text-[var(--color-muted)]">{tr("ui_scale_hint")}</span>
+          <select
+            className={fieldClass}
+            value={String(uiScale)}
+            data-testid="ui-scale"
+            onChange={(e) => setSettings({ uiScale: Number(e.target.value) })}
+          >
+            {UI_SCALE_STEPS.map((s) => {
+              const pct = `${Math.round(s * 100)}%`;
+              return (
+                <option key={s} value={String(s)}>
+                  {s === 1 ? tr("ui_scale_default", { pct }) : pct}
+                </option>
+              );
+            })}
+          </select>
         </label>
       </Card>
+
+      <AccessibilitySettings />
+
+      <SidebarSettings />
+
+      <Card title={tr("notifications_title")}>
+        <div className="flex flex-col gap-3">
+          <Toggle
+            checked={toasts}
+            onChange={(on) => setSettings({ toasts: on })}
+            label={tr("notifications_toasts")}
+            hint={tr("notifications_toasts_hint")}
+          />
+          <Toggle
+            checked={whatsNewNotice}
+            onChange={(on) => setSettings({ whatsNewNotice: on })}
+            label={tr("whats_new_notice_label")}
+            hint={tr("whats_new_notice_hint")}
+          />
+        </div>
+      </Card>
+
+      <TraySettings />
+
+      <BackupSettings />
+
+      <ExperimentalSettings />
 
       <Card title={tr("nav_activity")}>
         <p className="text-sm text-[var(--color-muted)]">{tr("activity_settings_hint")}</p>
@@ -167,7 +270,7 @@ export default function Settings() {
           {tr("about_whats_new_link")}
         </Link>
       </Card>
-    </div>
+    </>
   );
 }
 

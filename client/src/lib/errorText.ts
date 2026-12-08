@@ -41,6 +41,8 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
   bad_request: "err_bad_request",
   internal: "err_internal",
   cancelled: "err_cancelled",
+  // Launching or closing a game while Settings › Experimental has it off.
+  experimental_off: "err_experimental_off",
   // Remote Play pairing and sessions (the engine's rp.rs).
   wrong_pin: "rp_err_wrong_pin",
   not_answering: "rp_err_not_answering",

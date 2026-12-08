@@ -1,0 +1,336 @@
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useNavigate } from "react-router";
+import { ArrowRight, Search } from "lucide-react";
+import { sendHelper } from "../api/engine";
+import { HELP_ITEMS, NAV_ITEMS } from "../layout/navItems";
+import { MAX_PINNED, isArrangeable, togglePin } from "../layout/navPrefs";
+import { logAction } from "../lib/appLog";
+import { filterCommands, groupCommands, type PaletteCommand } from "../lib/commands";
+import { track } from "../state/activity";
+import { useConsolesStore } from "../state/consoles";
+import { useTr } from "../state/lang";
+import { usePayloadsStore } from "../lib/payloads";
+import { resolveTheme, useSettings } from "../state/settings";
+import { openShortcuts } from "./ShortcutsOverlay";
+
+/** The event that opens the palette from a button (it is otherwise opened with Cmd/Ctrl+K). */
+export const OPEN_COMMAND_PALETTE_EVENT = "ps4upload:open-command-palette";
+
+/** The key's name as printed on it. */
+const ESC_KEY = "Esc";
+
+export function openCommandPalette(): void {
+  window.dispatchEvent(new Event(OPEN_COMMAND_PALETTE_EVENT));
+}
+
+/** Extra words a screen is found by (old names and synonyms, in English). */
+const NAV_KEYWORDS: Record<string, string[]> = {
+  "/home": ["dashboard", "overview"],
+  "/connection": ["ip", "address", "add", "pair", "connect", "goldhen", "loader"],
+  "/files": ["browse", "folders", "archive", "zip", "7z", "rar", "extract", "unpack"],
+  "/make-package": ["fpkg", "pkg", "package", "build", "merge", "update", "fake", "dump"],
+  "/play": ["remote play", "stream", "controller"],
+  "/transfers": ["upload", "download", "queue"],
+  "/install": ["pkg", "package"],
+  "/games": ["apps", "installed", "uninstall"],
+  "/saves": ["backup", "restore", "save data"],
+  "/payloads": ["elf", "bin", "send", "9021", "9090"],
+  "/hardware": ["temperature", "temps", "health"],
+  "/bug-report": ["report", "problem", "issue"],
+  "/mcp-api": ["mcp", "api", "agent", "automation"],
+  "/changelog": ["changelog", "release notes", "version"],
+};
+
+function useCommands(close: () => void): PaletteCommand[] {
+  const navigate = useNavigate();
+  const tr = useTr();
+  const pinned = useSettings((s) => s.pinnedNav);
+  const theme = useSettings((s) => s.theme);
+  const setSettings = useSettings((s) => s.set);
+  const consoles = useConsolesStore((s) => s.consoles);
+  const selected = useConsolesStore((s) => s.selected);
+  const select = useConsolesStore((s) => s.select);
+
+  return useMemo<PaletteCommand[]>(() => {
+    const go = (to: string) => () => {
+      navigate(to);
+      close();
+    };
+    const screens = [...NAV_ITEMS, ...HELP_ITEMS].map(
+      (i): PaletteCommand => ({
+        id: `nav:${i.to}`,
+        label: tr(i.key),
+        keywords: NAV_KEYWORDS[i.to],
+        group: "screens",
+        run: go(i.to),
+      }),
+    );
+    const extraScreens: PaletteCommand[] = [
+      {
+        id: "nav:/first-run",
+        label: tr("firstrun_title"),
+        keywords: ["setup", "wizard", "first", "goldhen", "jailbreak", "helper"],
+        group: "screens",
+        run: go("/first-run"),
+      },
+      { id: "nav:/about", label: tr("about"), keywords: ["version", "license"], group: "screens", run: go("/about") },
+      { id: "nav:/thanks", label: tr("thanks_nav"), keywords: ["support", "donate"], group: "screens", run: go("/thanks") },
+      {
+        id: "nav:/settings?tab=ps4",
+        label: tr("cmd_settings_ps4"),
+        keywords: ["rest", "start folder"],
+        group: "screens",
+        run: go("/settings?tab=ps4"),
+      },
+    ];
+    const current = consoles.find((c) => c.addr === selected);
+    const actions: PaletteCommand[] = [
+      {
+        id: "action:theme",
+        label: tr("cmd_toggle_theme"),
+        keywords: ["dark", "light", "theme", "mode"],
+        group: "actions",
+        run: () => {
+          const systemLight =
+            typeof window.matchMedia === "function" && window.matchMedia("(prefers-color-scheme: light)").matches;
+          setSettings({ theme: resolveTheme(theme, systemLight) === "dark" ? "light" : "dark" });
+          close();
+        },
+      },
+      {
+        id: "action:shortcuts",
+        label: tr("shortcuts_title"),
+        keywords: ["keyboard", "keys", "help"],
+        group: "actions",
+        run: () => {
+          close();
+          openShortcuts();
+        },
+      },
+      ...(current
+        ? [
+            {
+              id: "action:send-helper",
+              label: tr("cmd_send_helper", { name: current.name || current.addr }),
+              keywords: ["helper", "payload", "send"],
+              group: "actions" as const,
+              run: () => {
+                close();
+                logAction("send helper (command palette)");
+                // The result shows as a message and in Activity.
+                void track("helper", current.name || current.addr, { addr: current.addr }, () =>
+                  sendHelper(current.addr, undefined, usePayloadsStore.getState().portFor(current.addr)),
+                ).catch(() => {});
+              },
+            },
+          ]
+        : []),
+    ];
+    const switchPs4 = consoles
+      .filter((c) => c.addr !== selected)
+      .map(
+        (c): PaletteCommand => ({
+          id: `ps4:${c.addr}`,
+          label: tr("cmd_use_ps4", { name: c.name || c.addr }),
+          hint: c.addr,
+          keywords: [c.addr, "switch"],
+          group: "ps4s",
+          run: () => {
+            select(c.addr);
+            close();
+          },
+        }),
+      );
+    const pins = NAV_ITEMS.filter((i) => isArrangeable(i.to) && (pinned.includes(i.to) || pinned.length < MAX_PINNED)).map(
+      (i): PaletteCommand => {
+        const name = tr(i.key);
+        const isPinned = pinned.includes(i.to);
+        return {
+          id: `pin:${i.to}`,
+          label: tr(isPinned ? "sidebar_unpin" : "sidebar_pin", { name }),
+          keywords: ["pin", ...(NAV_KEYWORDS[i.to] ?? [])],
+          group: "pins",
+          searchOnly: true,
+          run: () => {
+            setSettings({ pinnedNav: togglePin(pinned, i.to) });
+            close();
+          },
+        };
+      },
+    );
+    return [...screens, ...extraScreens, ...actions, ...switchPs4, ...pins];
+  }, [navigate, close, tr, pinned, theme, setSettings, consoles, selected, select]);
+}
+
+/** Cmd/Ctrl+K: every screen and a few actions, found by typing. Arrow keys move, Enter runs,
+ *  Escape closes. */
+export function CommandPalette() {
+  const tr = useTr();
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [active, setActive] = useState(0);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const activeRef = useRef<HTMLButtonElement>(null);
+
+  const close = useMemo(
+    () => () => {
+      setOpen(false);
+      setQuery("");
+      setActive(0);
+    },
+    [],
+  );
+  const commands = useCommands(close);
+  const grouped = useMemo(() => groupCommands(filterCommands(commands, query)), [commands, query]);
+  // In the order shown: the arrow keys and Enter follow the rows on screen.
+  const filtered = useMemo(() => grouped.flatMap((g) => g.items), [grouped]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey || e.key.toLowerCase() !== "k") return;
+      e.preventDefault();
+      setOpen((v) => !v);
+      setQuery("");
+      setActive(0);
+    };
+    const onOpen = () => setOpen(true);
+    window.addEventListener("keydown", onKey);
+    window.addEventListener(OPEN_COMMAND_PALETTE_EVENT, onOpen);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener(OPEN_COMMAND_PALETTE_EVENT, onOpen);
+    };
+  }, []);
+
+  // While open: the search field has focus; on close it goes back to what had it.
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const id = window.setTimeout(() => inputRef.current?.focus(), 0);
+    // Escape closes it wherever focus is (it may not have reached the field yet).
+    const onEscape = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      close();
+    };
+    window.addEventListener("keydown", onEscape);
+    return () => {
+      window.clearTimeout(id);
+      window.removeEventListener("keydown", onEscape);
+      window.setTimeout(() => {
+        const now = document.activeElement;
+        if (now && now !== document.body) return;
+        if (previous?.isConnected) previous.focus({ preventScroll: true });
+      }, 0);
+    };
+  }, [open, close]);
+
+  useEffect(() => {
+    if (open) activeRef.current?.scrollIntoView({ block: "nearest" });
+  }, [active, open]);
+
+  if (!open) return null;
+
+  const onKeyDown = (e: ReactKeyboardEvent) => {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActive((i) => Math.min(i + 1, filtered.length - 1));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActive((i) => Math.max(i - 1, 0));
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      void filtered[active]?.run();
+    } else if (e.key === "Tab") {
+      // One field and a list driven by the arrows: Tab stays in the field.
+      e.preventDefault();
+    }
+  };
+
+  let flat = -1;
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-3 pt-[12vh]"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) close();
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={tr("cmd_title")}
+        onKeyDown={onKeyDown}
+        className="anim-pop surface-panel surface-float w-[560px] max-w-full overflow-hidden shadow-[var(--shadow-2)]"
+      >
+        <div className="flex items-center gap-3 border-b border-[var(--color-border)] px-4 py-3">
+          <Search className="h-4 w-4 shrink-0 text-[var(--color-muted)]" aria-hidden />
+          <input
+            ref={inputRef}
+            type="text"
+            role="combobox"
+            aria-expanded="true"
+            aria-controls="command-list"
+            aria-activedescendant={filtered[active] ? `cmd-${active}` : undefined}
+            aria-label={tr("cmd_search")}
+            placeholder={tr("cmd_search")}
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setActive(0);
+            }}
+            className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-[var(--color-muted)]"
+          />
+          <kbd className="rounded border border-[var(--color-border)] px-1.5 py-0.5 font-mono text-xs text-[var(--color-muted)]">
+            {ESC_KEY}
+          </kbd>
+        </div>
+        <div id="command-list" role="listbox" aria-label={tr("cmd_title")} className="max-h-[50vh] overflow-y-auto p-2">
+          {filtered.length === 0 ? (
+            <p className="px-3 py-6 text-center text-sm text-[var(--color-muted)]">{tr("cmd_no_match", { query })}</p>
+          ) : (
+            grouped.map(({ group, items }) => (
+              <div key={group} role="group" aria-label={tr(`cmd_group_${group}`)}>
+                <div className="px-3 pt-2 pb-1 text-xs font-medium text-[var(--color-muted)]">
+                  {tr(`cmd_group_${group}`)}
+                </div>
+                {items.map((c) => {
+                  flat++;
+                  const idx = flat;
+                  const isActive = idx === active;
+                  return (
+                    <button
+                      key={c.id}
+                      id={`cmd-${idx}`}
+                      ref={isActive ? activeRef : undefined}
+                      type="button"
+                      role="option"
+                      aria-selected={isActive}
+                      tabIndex={-1}
+                      onMouseEnter={() => setActive(idx)}
+                      onClick={() => void c.run()}
+                      className={
+                        "flex w-full items-center gap-2 rounded-[var(--radius-field)] px-3 py-2 text-start text-sm " +
+                        (isActive ? "bg-[var(--color-accent-soft)] font-medium" : "hover:bg-[var(--color-surface-3)]")
+                      }
+                    >
+                      <span className="min-w-0 flex-1 truncate">{c.label}</span>
+                      {c.hint && (
+                        <span className="truncate font-mono text-xs text-[var(--color-muted)]" dir="ltr">
+                          {c.hint}
+                        </span>
+                      )}
+                      {isActive && <ArrowRight className="h-3.5 w-3.5 opacity-70 rtl:rotate-180" aria-hidden />}
+                    </button>
+                  );
+                })}
+              </div>
+            ))
+          )}
+        </div>
+        <div className="border-t border-[var(--color-border)] px-4 py-2 text-xs text-[var(--color-muted)]">
+          {tr("cmd_footer")}
+        </div>
+      </div>
+    </div>
+  );
+}

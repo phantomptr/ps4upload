@@ -324,12 +324,15 @@ export async function pairConsole(
   });
 }
 
-/** Send the helper to the PS4's payload loader. Long timeout: the loader can be slow to answer. */
+/** Send the helper to the PS4's payload loader (on `port`; the engine's default, 9021, when left
+ *  out). Long timeout: the loader can be slow to answer. */
 export async function sendHelper(
   host: string,
   opts?: RequestOptions,
+  port?: number,
 ): Promise<void> {
-  await request(`/api/payload/send?host=${encodeURIComponent(host)}`, {
+  const p = port ? `&port=${port}` : "";
+  await request(`/api/payload/send?host=${encodeURIComponent(host)}${p}`, {
     method: "POST",
     timeoutMs: 30000,
     ...opts,
@@ -1147,6 +1150,18 @@ export async function getRunningApp(
     await request(`/api/ps4/apps/running?addr=${q(addr)}`, opts),
   );
   return { running: json.running === true, appId: num(json.app_id) };
+}
+
+/** Rest mode, a reboot or power off. A reboot or power off ends the jailbreak. */
+export type PowerOp = "rest" | "reboot" | "off";
+
+export async function powerControl(addr: string, op: PowerOp, opts?: RequestOptions): Promise<void> {
+  await request("/api/ps4/power", {
+    method: "POST",
+    json: { addr, op },
+    timeoutMs: 20000,
+    ...opts,
+  });
 }
 
 /** The engine or the helper can't do this yet: a route the engine doesn't know (404 with no

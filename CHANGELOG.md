@@ -23,6 +23,30 @@ What's new in PS4Upload, written for humans.
   read back in full before it gets its name, and a file already there is never replaced. Only
   fake packages can be read, and the package is not compressed, so it can be bigger than the one
   it came from. Not tried on a PS4 yet.
+- **More settings.** Settings has two tabs, This app and This PS4. New: make everything in the app
+  bigger or smaller, pin the screens you use most to the top of the sidebar and hide the ones you
+  don't need, keep the app running in the tray (the menu bar on a Mac) when its window is closed,
+  save your settings and saved PS4s to a file and restore them, and turn off the "Updated to"
+  note Home shows after an update. On This PS4 you can have the app put the PS4 in rest mode once
+  its uploads and installs have finished. Rest mode after the jobs and the tray are not tested on
+  a PS4 or on every system yet.
+- **Command palette and keyboard shortcuts.** Press Ctrl+K (⌘K on a Mac), or the search button at
+  the top of the sidebar, and type to open any screen, switch to another saved PS4, send the
+  helper, switch between light and dark, or pin a screen. Press ? to see every shortcut.
+- **Accessibility settings.** Less or no motion, high contrast, solid colours instead of frosted
+  glass, an easier-to-read font (Atkinson Hyperlegible or OpenDyslexic when one is installed on
+  the computer; none comes with the app), and a screen reader is told when an upload, install or
+  other job finishes or fails, even with the job messages turned off.
+- **Set up a PS4, step by step.** With no PS4 added yet the app opens on a short setup: confirm
+  the jailbreak and GoldHEN, pick the payload loader (9021, the ELF loader, or 9090, GoldHEN's
+  own), add the PS4, send the helper once and wait until it answers. Connection links to it any
+  time. Sending the helper now uses the loader port saved for that PS4 (on Payloads or in the
+  setup) everywhere in the app. Not tested on a PS4 yet.
+- **Experimental: launch and close games.** Settings › Experimental has a switch, off by default,
+  that shows Launch and Close on Games, each asking first. A launch once crashed the PS4's home
+  screen, and then the PS4 has to be restarted by hand: turn it on only if you accept that. The
+  AI assistant tools `games_launch` and `games_stop` work only while it is on, and an assistant
+  can't turn it on. Not tested on a PS4 since that crash.
 - **Home.** Once a PS4 is added the app opens on Home: the PS4's name, model and firmware, whether
   the helper runs (with Send or Update right there), free space on each drive, temperatures,
   whether a game is open, what is running now, your last few Activity entries, and one-click ways

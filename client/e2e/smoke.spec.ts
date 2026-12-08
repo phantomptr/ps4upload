@@ -66,11 +66,11 @@ test("every screen renders with a PS4 whose helper answers", async ({ page }) =>
   expect(asked).toContain("/api/ps4/rp/status");
 });
 
-test("the app opens on Home once a PS4 is added, and on Connection before", async ({ page }) => {
+test("the app opens on Home once a PS4 is added, and on the setup steps before", async ({ page }) => {
   const { errors } = watchErrors(page);
   await mockEngine(page);
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1, name: "Connection", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Set up a PS4", exact: true })).toBeVisible();
 
   await seedConsole(page);
   await page.goto("/");
@@ -138,6 +138,170 @@ test("adding a PS4 on Connection", async ({ page }) => {
   // It is kept for the next start.
   const saved = await page.evaluate(() => window.localStorage.getItem("ps4upload.consoles.v1"));
   expect(JSON.parse(saved ?? "{}")).toMatchObject({ consoles: [{ addr: TEST_PS4.addr }], selected: TEST_PS4.addr });
+  expect(errors).toEqual([]);
+});
+
+test("Settings: two tabs, the sidebar arranged, the size and rest mode kept", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await mockEngine(page);
+  await openScreen(page, "/settings", "Settings");
+  await expect(page.getByRole("tab", { name: "This app" })).toHaveAttribute("aria-selected", "true");
+
+  // Hide Cheats and pin Logs: the sidebar follows.
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await page.getByLabel("Show Cheats in the sidebar").uncheck();
+  await expect(nav.getByRole("link", { name: "Cheats", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Pin Logs to the top" }).click();
+  await expect(nav.getByRole("link").nth(1)).toHaveText("Logs");
+  await page.getByRole("button", { name: "Reset the sidebar" }).click();
+  await expect(nav.getByRole("link", { name: "Cheats", exact: true })).toBeVisible();
+
+  // A bigger size grows the root font.
+  await page.getByTestId("ui-scale").selectOption("1.25");
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe("20px");
+
+  await page.getByRole("tab", { name: "This PS4" }).click();
+  await page.getByTestId("rest-after-jobs").check();
+  const saved = await page.evaluate(() => window.localStorage.getItem("ps4upload.settings.v1"));
+  expect(JSON.parse(saved ?? "{}")).toMatchObject({ restAfterJobs: true, uiScale: 1.25 });
+  expect(errors).toEqual([]);
+});
+
+test("the setup steps add a PS4, send the helper to the picked port and see it answer", async ({ page }) => {
+  const { errors, allow } = watchErrors(page);
+  // The helper is not running until it is sent: the made-up status says so with a 502.
+  allow(/Failed to load resource: the server responded with a status of 502/);
+  let sent = "";
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/payload/send") {
+      sent = req.url();
+      return { body: { ok: true, bytes: 1000, port: 9090 } };
+    }
+    if (path === "/api/ps4/status" && !sent) {
+      return { status: 502, body: { error: "nothing answers on port 9130", reason: "helper_not_running" } };
+    }
+    return undefined;
+  });
+  await openScreen(page, "/first-run", "Set up a PS4");
+
+  // Nothing can be added before the first step is ticked.
+  await expect(page.getByLabel("PS4 IP address")).toHaveCount(0);
+  await page.getByLabel("The PS4 is jailbroken and GoldHEN is running").check();
+  await page.getByLabel("9090: GoldHEN (one shared process)").check();
+  await page.getByLabel("PS4 IP address").fill(TEST_PS4.addr);
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByText("Added:")).toBeVisible();
+
+  await page.getByRole("button", { name: "Send helper" }).click();
+  await expect(page.getByTestId("firstrun-ready")).toContainText("Your PS4 is ready.", { timeout: 15000 });
+  expect(new URL(sent).searchParams.get("port")).toBe("9090");
+  expect(new URL(sent).searchParams.get("host")).toBe(TEST_PS4.addr);
+
+  // The PS4 and its loader port are kept.
+  const saved = await page.evaluate(() => [
+    window.localStorage.getItem("ps4upload.consoles.v1"),
+    window.localStorage.getItem("ps4upload.payloads.v1"),
+  ]);
+  expect(JSON.parse(saved[0] ?? "{}")).toMatchObject({ selected: TEST_PS4.addr });
+  expect(JSON.parse(saved[1] ?? "{}")).toMatchObject({ ports: { [TEST_PS4.addr]: 9090 } });
+  await page.getByRole("link", { name: "Go to Home" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Home", exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("Launch and Close stay hidden until Settings › Experimental turns them on, then ask first", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  let launchGames = false;
+  const launched: string[] = [];
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/settings/experimental") {
+      if (req.method() === "PUT") launchGames = (req.postDataJSON() as { launch_games: boolean }).launch_games;
+      return { body: { launch_games: launchGames } };
+    }
+    if (path === "/api/ps4/games") {
+      return { body: { games: [{ title_id: "CUSA00001", name: "Test Game", kind: "game", size: 1e9 }] } };
+    }
+    if (path === "/api/ps4/apps/launch") {
+      launched.push(String((req.postDataJSON() as { title_id: string }).title_id));
+      return { body: { ok: true, app_id: 1 } };
+    }
+    return undefined;
+  });
+  await openScreen(page, "/games", "Games");
+  await page.getByRole("button", { name: "Test Game" }).click();
+  await expect(page.getByRole("dialog", { name: "Test Game" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Launch", exact: true })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  await openScreen(page, "/settings", "Settings");
+  const toggle = page.getByTestId("experimental-launch");
+  await expect(toggle).toBeEnabled();
+  // Checked once the engine said yes.
+  await toggle.click();
+  await expect(toggle).toBeChecked();
+  expect(launchGames).toBe(true);
+
+  await openScreen(page, "/games", "Games");
+  await page.getByRole("button", { name: "Test Game" }).click();
+  await page.getByRole("button", { name: "Launch", exact: true }).click();
+  const confirm = page.getByRole("alertdialog");
+  await expect(confirm).toContainText("Start Test Game on the PS4?");
+  await expect(confirm).toContainText("can crash the PS4");
+  expect(launched).toEqual([]);
+  await page.getByRole("button", { name: "Launch anyway" }).click();
+  await expect(page.getByText("Started on the PS4.")).toBeVisible();
+  expect(launched).toEqual(["CUSA00001"]);
+  expect(errors).toEqual([]);
+});
+
+test("Accessibility settings reach the whole app and are kept", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await mockEngine(page);
+  await openScreen(page, "/settings", "Settings");
+  const root = page.locator("html");
+  await page.getByTestId("a11y-contrast").check();
+  await expect(root).toHaveAttribute("data-contrast", "high");
+  await page.getByTestId("a11y-motion").selectOption("none");
+  await expect(root).toHaveAttribute("data-motion", "none");
+  await page.getByLabel("Easier-to-read font").check();
+  await expect(root).toHaveAttribute("data-dyslexia", "true");
+  // A screen reader's live region is there for job results.
+  await expect(page.getByTestId("live-announcer")).toHaveAttribute("aria-live", "polite");
+
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
+  await expect(root).toHaveAttribute("data-contrast", "high");
+  await expect(root).toHaveAttribute("data-motion", "none");
+  expect(errors).toEqual([]);
+});
+
+test("the command palette opens a screen and ? lists the shortcuts", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await mockEngine(page);
+  await openScreen(page, "/home", "Home");
+
+  await page.keyboard.press("ControlOrMeta+k");
+  const palette = page.getByRole("dialog", { name: "Command palette" });
+  await expect(palette).toBeVisible();
+  await page.getByRole("combobox", { name: "Type a screen or an action…" }).fill("hardw");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { level: 1, name: "Hardware", exact: true })).toBeVisible();
+  await expect(palette).toHaveCount(0);
+
+  // The search button in the sidebar opens it too; Escape closes it.
+  await page.getByRole("button", { name: "Search screens and actions" }).click();
+  await expect(palette).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(palette).toHaveCount(0);
+
+  await page.keyboard.press("Shift+?");
+  const list = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+  await expect(list).toContainText("Open the command palette");
+  await page.keyboard.press("Escape");
+  await expect(list).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

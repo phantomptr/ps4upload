@@ -1,0 +1,37 @@
+/**
+ * Puts a PS4 in rest mode once its uploads and installs have all finished, when Settings › This
+ * PS4 asks for it (off by default: a console going to sleep by itself would be a surprise). Waits
+ * REST_DELAY_MS first and looks again, so the next queued job keeps it awake. Uses the engine's
+ * power route; the result shows in the app as a message.
+ */
+import { powerControl } from "../api/engine";
+import { logAction } from "../lib/appLog";
+import { errorText } from "../lib/errorText";
+import { REST_DELAY_MS, restTrigger, stillBusy } from "../lib/restAfterJobs";
+import { onActivityFinished, useActivity } from "./activity";
+import { useConsolesStore } from "./consoles";
+import { useInstallQueue } from "./installQueue";
+import { tr } from "./lang";
+import { useSettings } from "./settings";
+import { pushNotice } from "./toasts";
+
+const timers = new Map<string, ReturnType<typeof setTimeout>>();
+
+function check(addr: string) {
+  timers.delete(addr);
+  if (!useSettings.getState().restAfterJobs) return;
+  if (stillBusy(addr, useActivity.getState().entries, useInstallQueue.getState().items)) return;
+  logAction("rest mode after the jobs finished");
+  powerControl(addr, "rest").then(
+    () => pushNotice("good", tr("rest_after_done")),
+    (e: unknown) => pushNotice("bad", tr("rest_after_failed", { error: errorText(tr, e) })),
+  );
+}
+
+onActivityFinished((entry) => {
+  const addr = restTrigger(entry, useSettings.getState().restAfterJobs, useConsolesStore.getState().selected);
+  if (!addr) return;
+  const old = timers.get(addr);
+  if (old) clearTimeout(old);
+  timers.set(addr, setTimeout(() => check(addr), REST_DELAY_MS));
+});

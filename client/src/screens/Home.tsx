@@ -20,6 +20,7 @@ import { Button } from "../components/Button";
 import { Card, PageHeader, StatusDot } from "../components/Card";
 import { DriveSpace } from "../components/DriveSpace";
 import { NeedConsole } from "../components/NeedConsole";
+import { WhatsNewNotice } from "../components/WhatsNewNotice";
 import { RunningRow, useRunning } from "../components/RunningJobs";
 import { logAction } from "../lib/appLog";
 import { errorText, withDetails } from "../lib/errorText";
@@ -29,6 +30,7 @@ import { tempsText, useTemps } from "../lib/useTemps";
 import { track, useActivity } from "../state/activity";
 import type { SavedConsole } from "../state/consoles";
 import { useTr } from "../state/lang";
+import { usePayloadsStore } from "../lib/payloads";
 import { useSelectedConsole } from "../state/selectedConsole";
 import { Row as ActivityRow } from "./Activity";
 
@@ -44,6 +46,7 @@ export default function Home() {
   return (
     <div className="app-page flex flex-col gap-4">
       <PageHeader title={tr("nav_home")} description={tr("home_intro")} />
+      <WhatsNewNotice />
       {ps4 ? <HomeView key={ps4.addr} ps4={ps4} /> : <NeedConsole />}
     </div>
   );
@@ -65,7 +68,9 @@ function HomeView({ ps4 }: { ps4: SavedConsole }) {
     setSending(true);
     setSendResult(null);
     try {
-      await track("helper", ps4.name || ps4.addr, { addr: ps4.addr }, () => sendHelper(ps4.addr));
+      await track("helper", ps4.name || ps4.addr, { addr: ps4.addr }, () =>
+        sendHelper(ps4.addr, undefined, usePayloadsStore.getState().portFor(ps4.addr)),
+      );
       logAction("send helper (home)");
       setSendResult({ ok: true, text: tr("helper_sent") });
       // The helper needs a few seconds to start before it answers.

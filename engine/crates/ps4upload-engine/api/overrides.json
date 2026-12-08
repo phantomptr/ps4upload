@@ -50,6 +50,7 @@
   "GET /api/library/scan": { "summary": "Find the packages in a folder on this computer" },
   "GET /api/logs/recent": { "summary": "The engine's latest log lines" },
   "GET /api/mcp/access": { "summary": "Whether AI assistants may change things or only look" },
+  "GET /api/settings/experimental": { "summary": "The owner's experimental switches (launching games)" },
   "GET /api/openapi.json": {
    "summary": "This API, described in OpenAPI 3.1",
    "responses": { "200": { "description": "This document.", "content": { "application/json": { "schema": { "type": "object" } } } } }
@@ -99,8 +100,8 @@
   "POST /api/fpkg/inspect": { "summary": "What a game folder or package is, and whether a PS4 package can be made of it" },
   "POST /api/library/rename": { "summary": "Give packages on this computer readable file names (a preview unless apply is true; never replaces a file)" },
   "POST /api/payload/send": { "summary": "Send an ELF, or the helper built into the engine, to the PS4's loader" },
-  "POST /api/ps4/apps/launch": { "summary": "Launch a title (not safe yet)" },
-  "POST /api/ps4/apps/stop": { "summary": "Close the running title (not safe yet)" },
+  "POST /api/ps4/apps/launch": { "summary": "Launch a title (experimental, off unless turned on; not safe yet)" },
+  "POST /api/ps4/apps/stop": { "summary": "Close the running title (experimental, off unless turned on; not safe yet)" },
   "POST /api/ps4/cheats/add": { "summary": "Upload a GoldHEN cheat file" },
   "POST /api/ps4/cleanup/delete": { "summary": "Delete leftovers the cleanup rules allow (a job each)" },
   "POST /api/ps4/cleanup/scan": { "summary": "Start looking for leftovers in the PS4's data folder" },
@@ -135,7 +136,8 @@
   "POST /api/transfers/{id}/cancel": { "summary": "Cancel an upload" },
   "POST /api/transfers/{id}/retry": { "summary": "Start a failed or cancelled upload again, resuming" },
   "POST /mcp": { "summary": "The MCP server: one JSON-RPC message, or a batch" },
-  "PUT /api/mcp/access": { "summary": "Let AI assistants change things, or only look" }
+  "PUT /api/mcp/access": { "summary": "Let AI assistants change things, or only look" },
+  "PUT /api/settings/experimental": { "summary": "Turn experimental features on or off (the owner's; agents cannot)" }
  },
  "schemas": {},
  "tags": {

@@ -21,7 +21,8 @@ function ToastItem({ toast }: { toast: Toast }) {
   const dismiss = useToasts((s) => s.dismiss);
   const good = toast.tone === "good";
   const Icon = good ? CheckCircle2 : XCircle;
-  const what = tr(`activity_kind_${toast.kind}`);
+  const what = toast.kind ? tr(`activity_kind_${toast.kind}`) : "";
+  const title = toast.text ?? tr(good ? "toast_job_done" : "toast_job_failed", { what });
   const error = toast.errorKey ? tr(toast.errorKey) : toast.error;
   return (
     <div
@@ -33,22 +34,22 @@ function ToastItem({ toast }: { toast: Toast }) {
         aria-hidden
       />
       <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-        <p className="text-sm font-medium">
-          {tr(good ? "toast_job_done" : "toast_job_failed", { what })}
-        </p>
+        <p className="text-sm font-medium">{title}</p>
         {toast.label && (
           <p className="truncate text-xs text-[var(--color-muted)]" dir="auto" title={toast.label}>
             {toast.label}
           </p>
         )}
         {!good && error && <p className="mt-1 line-clamp-2 text-xs text-[var(--color-bad)]">{error}</p>}
-        <Link
-          to="/activity"
-          onClick={() => dismiss(toast.id)}
-          className="mt-1 inline-flex text-xs font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline"
-        >
-          {tr("open_activity")}
-        </Link>
+        {toast.kind && (
+          <Link
+            to="/activity"
+            onClick={() => dismiss(toast.id)}
+            className="mt-1 inline-flex text-xs font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline"
+          >
+            {tr("open_activity")}
+          </Link>
+        )}
       </div>
       <button
         type="button"

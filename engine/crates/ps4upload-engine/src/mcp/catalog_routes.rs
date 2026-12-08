@@ -47,8 +47,16 @@ fn plain_path(text: &str) -> String {
 /// `path` names the switch that decides whether agents can change things (`access.rs`), however it
 /// is written: percent-escapes, case, repeated or trailing slashes, `.` and `..`.
 pub(crate) fn reaches_agent_access(path: &str) -> bool {
+    reaches(path, super::access::ROUTE)
+}
+
+/// `path` names the owner's experimental switches (`experimental.rs`), however it is written.
+pub(crate) fn reaches_experimental(path: &str) -> bool {
+    reaches(path, crate::experimental::ROUTE)
+}
+
+fn reaches(path: &str, route: &str) -> bool {
     let plain = plain_path(path);
-    let route = super::access::ROUTE;
     plain == route
         || plain
             .strip_prefix(route)
@@ -231,7 +239,8 @@ mod tests {
         out
     }
 
-    /// Every route the engine mounts: `router` in `lib.rs`, with the MCP routes it merges.
+    /// Every route the engine mounts: `router` in `lib.rs`, with the MCP routes and the owner's
+    /// experimental switches it merges.
     fn mounted_routes() -> Vec<(String, String)> {
         let lib = function(include_str!("../lib.rs"), "pub fn router(");
         let mut routes = routes_in(lib);
@@ -239,12 +248,17 @@ mod tests {
             include_str!("http.rs"),
             "pub(crate) fn router(",
         )));
+        routes.extend(routes_in(function(
+            include_str!("../experimental.rs"),
+            "pub fn router(",
+        )));
         routes
     }
 
-    /// Not an API route to call: the MCP endpoint, and the owner's switch for agents.
+    /// Not an API route to call: the MCP endpoint, and the owner's switches (for agents, and
+    /// experimental features).
     fn not_for_tools(path: &str) -> bool {
-        path == "/mcp" || path == super::super::access::ROUTE
+        path == "/mcp" || path == super::super::access::ROUTE || path == crate::experimental::ROUTE
     }
 
     #[test]
@@ -284,7 +298,7 @@ mod tests {
                 &rest[..end]
             })
             .collect();
-        assert_eq!(merged, ["mcp::router"]);
+        assert_eq!(merged, ["mcp::router", "experimental::router"]);
     }
 
     /// `api/openapi.json` is generated from the source, and read back here with a different scan,
@@ -322,6 +336,25 @@ mod tests {
         }
         for fine in ["/api/mcp", "/api/mcp/accessible", "/api/version"] {
             assert!(!reaches_agent_access(fine), "{fine}");
+        }
+    }
+
+    #[test]
+    fn the_experimental_switches_are_recognised_however_they_are_written() {
+        for written in [
+            "/api/settings/experimental",
+            "/API/Settings/Experimental/",
+            "/api/settings/%65xperimental",
+            "/api/x/../settings//experimental",
+        ] {
+            assert!(reaches_experimental(written), "{written}");
+        }
+        for fine in [
+            "/api/settings",
+            "/api/settings/experimentally",
+            "/api/version",
+        ] {
+            assert!(!reaches_experimental(fine), "{fine}");
         }
     }
 

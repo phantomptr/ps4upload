@@ -114,8 +114,10 @@ Apps built into the firmware and home-screen folders are left out. Icons are kep
 | `GET /api/ps4/volumes?addr=` | `{"ok":true,"volumes":[{"path":"/data","fs":"nullfs","total","free","writable":true,"device"}]}` (internal, USB, extended storage) |
 | `GET /api/ps4/temps?addr=` | `{"ok":true,"cpu":54,"soc":53}` (Celsius; `null` when the PS4 does not say) |
 | `GET /api/ps4/apps/running?addr=` | `{"ok":true,"running":bool,"app_id":n}` |
-| `POST /api/ps4/apps/launch` `{"addr","title_id"}` | `{"ok":true,"app_id":n}`; the PS4 says no: 409 `refused` (`x-ps4-code`) — **not safe yet** (2026-12-08: the system UI crashed after a launch) |
-| `POST /api/ps4/apps/stop` `{"addr"}` | `{"ok":true,"stopped":bool}` — **not safe yet** (the helper died in the call) |
+| `POST /api/ps4/apps/launch` `{"addr","title_id"}` | `{"ok":true,"app_id":n}`; the PS4 says no: 409 `refused` (`x-ps4-code`); 403 `experimental_off` until Settings › Experimental turns it on — **not safe yet** (2026-12-08: the system UI crashed after a launch) |
+| `POST /api/ps4/apps/stop` `{"addr"}` | `{"ok":true,"stopped":bool}`; 403 `experimental_off` until Settings › Experimental turns it on — **not safe yet** (the helper died in the call) |
+| `GET /api/settings/experimental` | `{"launch_games":bool}`: the owner's experimental switches (off by default), kept in `experimental.json` in the data folder |
+| `PUT /api/settings/experimental` `{"launch_games":bool}` | the same, after the change. The MCP server refuses this route: an agent cannot turn it on |
 | `POST /api/ps4/power` `{"addr","op":"reboot"\|"rest"\|"off"}` | `{"ok":true}` — rest tried on a PS4 Pro (9.00): it goes into rest mode; reboot and off not tried yet (a reboot ends the jailbreak) |
 
 An older helper answers these with 501 `unsupported`.
@@ -425,7 +427,7 @@ assistant connected to it can do whatever you can on your PS4.
 | Files on the PS4 | `files_list`, `files_stat`, `files_free_space`, `files_volumes`, `files_mkdir`, `files_rename`, `files_delete`, `files_download` |
 | Uploads | `upload_file`, `upload_dir`, `upload_archive`, `upload_archive_check`, `transfers_list`, `transfers_wait`, `transfers_cancel`, `transfers_retry` |
 | Jobs on the PS4 | `jobs_list`, `jobs_wait`, `jobs_cancel` |
-| Installs and games | `install_preflight`, `install_pkg`, `install_status`, `install_wait`, `library_scan`, `library_package`, `library_rename`, `games_list`, `games_running`, `games_uninstall` |
+| Installs and games | `install_preflight`, `install_pkg`, `install_status`, `install_wait`, `library_scan`, `library_package`, `library_rename`, `games_list`, `games_running`, `games_uninstall`, `games_launch`, `games_stop` (experimental) |
 | Making packages | `pkg_inspect`, `pkg_build`, `pkg_build_status`, `pkg_builds_list`, `pkg_build_cancel` |
 | Saves and cheats | `saves_list`, `saves_backup`, `saves_restore`, `cheats_list`, `cheats_add` |
 | Storage | `disk_usage_start`, `disk_usage_status`, `disk_usage_cancel`, `cleanup_scan`, `cleanup_scan_status`, `cleanup_cancel`, `cleanup_apply` |
@@ -436,10 +438,11 @@ assistant connected to it can do whatever you can on your PS4.
 Resources: `ps4upload://catalog` (every route), `ps4upload://openapi` (the document above),
 `ps4upload://docs/api` (this page) and `ps4upload://consoles/{addr}/status`. Prompts:
 `install_game`, `diagnose_connection`, `back_up_saves`. A `src`, `dest_file` or `dir` is a path on
-the computer the engine runs on; every other path is on the PS4. Launching and closing a game have
-no tool of their own, as neither is safe on a PS4 yet. Remote Play has no tool of its own either:
-its routes (`/api/ps4/rp/*`) are reached through `api_request`, so pairing, waking, starting and
-stopping a session ask you first, and the picture and controller WebSocket is for the app only.
+the computer the engine runs on; every other path is on the PS4. `games_launch` and `games_stop`
+refuse (`experimental_off`) unless the owner turned launching games on in the app under Settings ›
+Experimental: a launch once crashed the PS4's home screen. An agent cannot turn it on.
+Remote Play has no tool of its own: its routes (`/api/ps4/rp/*`) are reached through
+`api_request`, so pairing, waking, starting and stopping a session ask you first, and the picture and controller WebSocket is for the app only.
 
 **Tools that can lose something.** They are marked `destructiveHint: true`, so an assistant that
 follows the annotations asks you first; keep them on "ask" in your assistant:
@@ -452,6 +455,7 @@ follows the annotations asks you first; keep them on "ask" in your assistant:
 | `saves_restore` | Replace the PS4's saves of a title with a backup (it backs them up first) |
 | `cleanup_apply` | Delete leftovers (package files, unfinished uploads, empty folders) in the PS4's data folder |
 | `power_control` | Rest mode, reboot or power off (a reboot ends the jailbreak) |
+| `games_launch`, `games_stop` | Start or close a game (experimental, off unless the owner turned it on; can crash the PS4) |
 | `payloads_send` | Run a program on the PS4 |
 | `payloads_send_helper`, `payloads_stop_helper` | Restart or stop the helper, ending what it is doing |
 | `api_request` | Anything the API can do |

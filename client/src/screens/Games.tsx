@@ -28,6 +28,7 @@ import {
   type GameKindFilter,
   type GameSort,
 } from "../lib/games";
+import { useExperimental } from "../state/experimental";
 import { useInstallQueue } from "../state/installQueue";
 import { useLangStore, useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
@@ -35,8 +36,15 @@ import { useSelectedConsole } from "../state/selectedConsole";
 const fieldClass =
   "min-h-9 rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm placeholder:text-[var(--color-muted)]";
 
-// Launch / Close the running game stay hidden while launch/stop are being checked on hardware.
-const SHOW_LAUNCH: boolean = false;
+// Launch / Close the running game show only with Settings › Experimental › "Launch and close games"
+// on (state/experimental.ts): a past launch crashed the PS4's shell (payload/src/apps.c).
+function useShowLaunch(): boolean {
+  const on = useExperimental((s) => s.launchGames === true);
+  useEffect(() => {
+    void useExperimental.getState().load();
+  }, []);
+  return on;
+}
 
 type ListState =
   | { state: "loading" }
@@ -49,11 +57,12 @@ type Action = "launch" | "stop";
 export default function Games() {
   const tr = useTr();
   const ps4 = useSelectedConsole();
+  const showLaunch = useShowLaunch();
   return (
     <div className="app-page flex flex-col gap-4">
       <PageHeader
         title={tr("nav_games")}
-        description={tr(SHOW_LAUNCH ? "games_intro" : "games_intro_view")}
+        description={tr(showLaunch ? "games_intro" : "games_intro_view")}
       />
       {ps4 ? (
         <>
@@ -298,6 +307,7 @@ function GameIcon({
 type ActionState =
   | { state: "idle" }
   | { state: "confirm_stop" }
+  | { state: "confirm_launch" }
   | { state: "confirm_uninstall" }
   | { state: "working"; action: Action | "uninstall" }
   | { state: "done"; text: string }
@@ -323,6 +333,7 @@ function GameDetails({
   const tr = useTr();
   const [s, setS] = useState<ActionState>({ state: "idle" });
   const working = s.state === "working";
+  const showLaunch = useShowLaunch();
 
   const removeGame = async () => {
     setS({ state: "working", action: "uninstall" });
@@ -442,15 +453,27 @@ function GameDetails({
           )}
         </section>
 
-        {!SHOW_LAUNCH ? null : s.state === "confirm_stop" ? (
-          <div className="flex flex-col gap-3 rounded-[var(--radius-field)] border border-[var(--color-border)] p-3">
-            <p className="text-sm">{tr("games_stop_confirm")}</p>
+        {!showLaunch ? null : s.state === "confirm_stop" || s.state === "confirm_launch" ? (
+          <div
+            role="alertdialog"
+            aria-label={tr(s.state === "confirm_launch" ? "games_launch" : "games_stop")}
+            className="flex flex-col gap-3 rounded-[var(--radius-field)] border border-[var(--color-warn)] bg-[var(--color-warn-soft)] p-3"
+          >
+            <p className="text-sm">
+              {s.state === "confirm_launch"
+                ? tr("games_launch_confirm", { name: game.name || game.titleId })
+                : tr("games_stop_confirm")}
+            </p>
+            <p className="text-sm font-medium">{tr("games_experimental_warning")}</p>
             <div className="flex flex-wrap justify-end gap-2">
               <Button onClick={() => setS({ state: "idle" })}>
                 {tr("cancel")}
               </Button>
-              <Button variant="danger" onClick={() => void run("stop")}>
-                {tr("games_stop_yes")}
+              <Button
+                variant={s.state === "confirm_launch" ? "primary" : "danger"}
+                onClick={() => void run(s.state === "confirm_launch" ? "launch" : "stop")}
+              >
+                {tr(s.state === "confirm_launch" ? "games_launch_yes" : "games_stop_yes")}
               </Button>
             </div>
           </div>
@@ -459,7 +482,7 @@ function GameDetails({
             <div className="flex flex-wrap gap-2">
               <Button
                 variant="primary"
-                onClick={() => void run("launch")}
+                onClick={() => setS({ state: "confirm_launch" })}
                 disabled={working || unavailable.has("launch")}
               >
                 {working && s.action === "launch" ? (

@@ -3,23 +3,45 @@ import { useTr } from "../state/lang";
 import { PickedFilesBar } from "../components/PickedFilesBar";
 import { ThanksButton } from "../components/SupportButton";
 import { Toaster } from "../components/Toaster";
+import { CommandPalette, openCommandPalette } from "../components/CommandPalette";
+import { ShortcutsOverlay } from "../components/ShortcutsOverlay";
+import { LiveAnnouncer } from "../components/LiveAnnouncer";
+import { Search } from "lucide-react";
 import { PhoneRunningPill, SidebarRunning, useRunning } from "../components/RunningJobs";
 import { HELP_ITEMS, NAV_ITEMS, PHONE_NAV_ITEMS } from "./navItems";
+import { arrangeNav } from "./navPrefs";
+import { useSettings } from "../state/settings";
+import { useTrayApply } from "../components/settings/TraySettings";
 
 /** Desktop: a sidebar beside the page, with Thanks & Support and the version (About) at its foot. Phone (narrower than md): the page with a floating
  *  bottom bar holding the same screens but Bug Report (reached from Settings there). */
 export default function AppShell() {
   const tr = useTr();
   const anyRunning = useRunning().length > 0;
+  useTrayApply();
+  const hiddenNav = useSettings((s) => s.hiddenNav);
+  const pinnedNav = useSettings((s) => s.pinnedNav);
+  const sidebarItems = arrangeNav(NAV_ITEMS, hiddenNav, pinnedNav);
+  const phoneItems = arrangeNav(PHONE_NAV_ITEMS, hiddenNav, []);
   return (
     <div className={anyRunning ? "has-run-pill flex h-full" : "flex h-full"}>
       <aside className="shell-sidebar hidden w-60 shrink-0 flex-col md:flex">
         <div className="flex h-16 items-center gap-3 px-5">
           <img src="./logo-square.png" alt="" className="h-8 w-8 rounded-lg" />
-          <span className="text-base font-semibold">PS4Upload</span>
+          <span className="flex-1 text-base font-semibold">PS4Upload</span>
+          <button
+            type="button"
+            onClick={openCommandPalette}
+            aria-label={tr("cmd_open")}
+            title={tr("cmd_open")}
+            aria-keyshortcuts="Meta+K Control+K"
+            className="rounded-full p-1.5 text-[var(--color-muted)] hover:bg-[var(--color-surface-2)] hover:text-[var(--color-text)]"
+          >
+            <Search className="h-4 w-4" aria-hidden />
+          </button>
         </div>
         <nav aria-label={tr("nav_label")} className="min-h-0 flex-1 overflow-y-auto px-3">
-          {[NAV_ITEMS, HELP_ITEMS].map((items, n) => (
+          {[sidebarItems, HELP_ITEMS].map((items, n) => (
             <ul
               key={n}
               className={n ? "mt-2 flex flex-col gap-1 border-t border-[var(--color-border)] pt-2" : "flex flex-col gap-1"}
@@ -65,6 +87,9 @@ export default function AppShell() {
 
       <PhoneRunningPill />
       <Toaster />
+      <CommandPalette />
+      <ShortcutsOverlay />
+      <LiveAnnouncer />
       <PickedFilesBar />
 
       <nav
@@ -72,8 +97,8 @@ export default function AppShell() {
         data-bottom-nav
         className="glass-bar fixed inset-x-3 bottom-[calc(0.75rem+var(--safe-bottom))] z-20 rounded-[1.5rem] border border-[var(--glass-edge)] shadow-[var(--shadow-2)] md:hidden"
       >
-        <ul className="grid" style={{ gridTemplateColumns: `repeat(${PHONE_NAV_ITEMS.length}, minmax(0, 1fr))` }}>
-          {PHONE_NAV_ITEMS.map((item) => {
+        <ul className="grid" style={{ gridTemplateColumns: `repeat(${phoneItems.length}, minmax(0, 1fr))` }}>
+          {phoneItems.map((item) => {
             const Icon = item.icon;
             return (
               <li key={item.to}>
