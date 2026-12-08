@@ -80,3 +80,10 @@ clean:
 	-$(MAKE) -C payload clean
 	cd engine && cargo clean
 	rm -rf client/dist
+
+# AVA1 app schema -> Rust (engine) + C (payload). Run after editing protocol/ps4upload-ava1/app.toml.
+.PHONY: ava1-app-gen
+ava1-app-gen:
+	cargo run -q --manifest-path third_party/ava1/Cargo.toml -p ava1-gen -- --ext app \
+		--schema protocol/ps4upload-ava1/app.toml --rust engine/crates/ps4upload-ava1/src/app_gen.rs \
+		--c-dir payload/gen --source protocol/ps4upload-ava1/app.toml --regenerate 'run `make ava1-app-gen`' $(ARGS)
