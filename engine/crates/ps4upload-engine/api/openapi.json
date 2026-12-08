@@ -888,6 +888,73 @@
         ],
         "type": "object"
       },
+      "InputReq": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "console",
+              "host"
+            ]
+          },
+          "buttons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "duration_ms": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "l2": {
+            "description": "Triggers 0..1.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "left": {
+            "description": "Left stick [x, y], each -1..1 (right and down positive).",
+            "items": {
+              "type": "number"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "r2": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "right": {
+            "items": {
+              "type": "number"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "session": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "InspectBody": {
         "description": "What a request asks to make: the source, the update to merge in, the output.",
         "properties": {
@@ -940,6 +1007,40 @@
           },
           "path": {
             "description": "A .pkg already on the PS4 (/data, USB).",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "KeyboardBody": {
+        "properties": {
+          "accept": {
+            "type": "boolean"
+          },
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "reject": {
+            "type": "boolean"
+          },
+          "session": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "text": {
             "type": [
               "string",
               "null"
@@ -1239,6 +1340,37 @@
         },
         "type": "object"
       },
+      "PasscodeBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "cancel": {
+            "type": "boolean"
+          },
+          "digits": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "session": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "PathBody": {
         "properties": {
           "addr": {
@@ -1480,6 +1612,28 @@
           "asset_url",
           "size"
         ],
+        "type": "object"
+      },
+      "ReleaseReq": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "console",
+              "host"
+            ]
+          },
+          "session": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "RemoveReq": {
@@ -1739,6 +1893,29 @@
             ]
           },
           "port": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "SessionArg": {
+        "description": "A PS4 and, when named, the session meant.",
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "session": {
             "minimum": 0,
             "type": [
               "integer",
@@ -2663,6 +2840,45 @@
         ],
         "type": "object"
       },
+      "engine.rp.SettingsBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "fps": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "height": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "keyframe": {
+            "type": "boolean"
+          },
+          "session": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "engine.rp.StartBody": {
         "properties": {
           "addr": {
@@ -2683,6 +2899,30 @@
             ]
           },
           "height": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "join": {
+            "description": "A session already running with this PS4 is answered as started instead of `busy`.",
+            "type": "boolean"
+          },
+          "keep_alive_s": {
+            "description": "With no page attached, end the session this long after the last call (at most 600 s).",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "keyboard": {
+            "description": "Set the session up for typing into the PS4's on-screen keyboard.",
+            "type": "boolean"
+          },
+          "wait_s": {
+            "description": "Answer once the picture comes, the PS4 asks for the passcode, or the start fails (at most\n60 s); left out, at once.",
             "minimum": 0,
             "type": [
               "integer",
@@ -5540,6 +5780,15 @@
                         "stopped": {
                           "type": "boolean"
                         }
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "stopped": {}
                       },
                       "type": "object"
                     }
@@ -9870,6 +10119,99 @@
         }
       }
     },
+    "/api/ps4/rp/controller": {
+      "get": {
+        "description": "`GET /api/ps4/rp/controller[?addr=]` → what the PS4 is sent: the pages' controller, the\nautomation one, both merged (`sent`), and the trigger peaks since the session started.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "addr": {
+                          "type": "null"
+                        },
+                        "running": {
+                          "type": "boolean"
+                        },
+                        "session": {
+                          "type": "null"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "addr": {},
+                        "automation": {},
+                        "page": {},
+                        "running": {},
+                        "sent": {
+                          "properties": {
+                            "peak_l2": {},
+                            "peak_r2": {},
+                            "state": {}
+                          },
+                          "type": "object"
+                        },
+                        "session": {},
+                        "triggers_analog": {}
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "What the Remote Play session sends the PS4's controller: the app's, the held input, both merged",
+        "tags": [
+          "remote-play"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/ps4/rp/forget": {
       "delete": {
         "description": "`DELETE /api/ps4/rp/forget?addr=` → `{ok, forgotten}`.",
@@ -9993,6 +10335,637 @@
           }
         },
         "summary": "Forget the Remote Play pairing with a PS4",
+        "tags": [
+          "remote-play"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/rp/frame": {
+      "get": {
+        "description": "`GET /api/ps4/rp/frame`.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "console",
+              "host"
+            ]
+          },
+          {
+            "in": "query",
+            "name": "session",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_width",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "A `frame_id` from an earlier answer: wait (a little) for a newer picture than that one.",
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "json",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "addr": {},
+                    "captured_at_ms": {},
+                    "engine_at_ms": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "format": {
+                      "type": "string"
+                    },
+                    "frame_age_ms": {},
+                    "frame_at_ms": {},
+                    "frame_id": {
+                      "type": "string"
+                    },
+                    "height": {},
+                    "image_base64": {},
+                    "session": {},
+                    "width": {}
+                  },
+                  "type": "object"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "contentEncoding": "binary",
+                  "type": "string"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "contentEncoding": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The picture, with X-Frame-* headers; with json=1, JSON with image_base64."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "session": {}
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "retry_ms": {}
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Too many requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error",
+            "description": "Unavailable"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end timed out"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The Remote Play picture now (from the app's screen showing it), as PNG or JPEG, or JSON with json=1",
+        "tags": [
+          "remote-play"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "console",
+              "host"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/rp/input": {
+      "post": {
+        "description": "`POST /api/ps4/rp/input`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InputReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "addr": {},
+                    "hold": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "release_at_ms": {},
+                    "sent_at_ms": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "session": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "session": {}
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Hold controller buttons, sticks or triggers on the running Remote Play session for a short time",
+        "tags": [
+          "remote-play"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "console",
+              "host"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/rp/input/release": {
+      "post": {
+        "description": "`POST /api/ps4/rp/input/release`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReleaseReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "session": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "session": {}
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Let go of the held Remote Play input at once",
+        "tags": [
+          "remote-play"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "console",
+              "host"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/rp/keyboard": {
+      "post": {
+        "description": "`POST /api/ps4/rp/keyboard {addr, session?, text?, accept?, reject?}` → `{ok}`: type into the\nPS4's on-screen keyboard while it is open, for a session started with `keyboard: true`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeyboardBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "session": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "session": {}
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error",
+            "description": "Too many requests"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Type into the PS4's on-screen keyboard during Remote Play",
+        "tags": [
+          "remote-play"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/rp/pair/attempts": {
+      "get": {
+        "description": "`GET /api/ps4/rp/pair/attempts` → `{attempts: [{at_ms, addr, ok, code?, reason?, detail?}]}`,\nthe last ten pairing tries since the engine started, oldest first. Never a PIN or a key.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "attempts": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The last Remote Play pairing tries since the engine started (never a PIN or a key)",
+        "tags": [
+          "remote-play"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/rp/passcode": {
+      "post": {
+        "description": "`POST /api/ps4/rp/passcode {addr, session?, digits | cancel}` → `{ok}`: the user's sign-in\npasscode, while the session says `passcode: true`. Passed to the PS4, never kept or logged.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasscodeBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "session": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "session": {}
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Send the user's sign-in passcode when the PS4 asks for it before Remote Play starts (never kept)",
         "tags": [
           "remote-play"
         ],
@@ -10242,9 +11215,167 @@
         }
       }
     },
+    "/api/ps4/rp/session": {
+      "get": {
+        "description": "`GET /api/ps4/rp/session[?addr=]` → the running session (`{addr, session, phase, playing,\nattached, passcode, keyboard, stats, …}`; `addr` null when nothing runs) and `last_session`,\nhow the last one ended.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "addr": {
+                      "type": "null"
+                    },
+                    "phase": {
+                      "type": "string"
+                    },
+                    "playing": {
+                      "type": "boolean"
+                    },
+                    "session": {
+                      "type": "null"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The running Remote Play session: its id, stage, passcode request, keyboard and the last second of the stream",
+        "tags": [
+          "remote-play"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/rp/settings": {
+      "post": {
+        "description": "`POST /api/ps4/rp/settings {addr, session?, keyframe?}` → `{ok}`: what can change while a\nsession runs. A picture size or frame rate is set at the start: 409 `restart_needed`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.rp.SettingsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "keyframe": {},
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "session": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "session": {}
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Change a running Remote Play session: ask for a keyframe",
+        "tags": [
+          "remote-play"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/ps4/rp/start": {
       "post": {
-        "description": "`POST /api/ps4/rp/start {addr, height: 720|1080, fps: 30|60}` → `{ok, session, width, height,\nfps}`. One session per PS4: another start while one runs is 409 `busy`.",
+        "description": "`POST /api/ps4/rp/start {addr, height: 720|1080, fps: 30|60, keyboard?, keep_alive_s?,\nwait_s?, join?}` → `{ok, started, session, session_id, playing, passcode, width, height, fps}`.\nOne session per PS4: another start while one runs is 409 `busy` (with `join`, that session).",
         "requestBody": {
           "content": {
             "application/json": {
@@ -10259,21 +11390,10 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {
-                  "properties": {
-                    "fps": {},
-                    "height": {},
-                    "ok": {
-                      "type": "boolean"
-                    },
-                    "session": {},
-                    "width": {}
-                  },
-                  "type": "object"
-                }
+                "schema": {}
               }
             },
-            "description": "Success."
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
           },
           "400": {
             "$ref": "#/components/responses/Error",
@@ -10290,6 +11410,35 @@
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Engine error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "error": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "session_id": {}
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "The console or remote end failed"
           },
           "503": {
             "$ref": "#/components/responses/Error",
@@ -10315,7 +11464,7 @@
             "name": "addr",
             "required": false
           },
-          "response_schema": "literal"
+          "response_schema": "json-unknown"
         }
       }
     },
@@ -10386,12 +11535,12 @@
     },
     "/api/ps4/rp/stop": {
       "post": {
-        "description": "`POST /api/ps4/rp/stop {addr}` → `{ok, stopped}` (false: nothing was running).",
+        "description": "`POST /api/ps4/rp/stop {addr, session?}` → `{ok, stopped}` (false: nothing was running).",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AddrArg"
+                "$ref": "#/components/schemas/SessionArg"
               }
             }
           },
@@ -10402,15 +11551,28 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "properties": {
-                    "ok": {
-                      "type": "boolean"
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "stopped": {
+                          "type": "boolean"
+                        }
+                      },
+                      "type": "object"
                     },
-                    "stopped": {
-                      "type": "boolean"
+                    {
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "stopped": {}
+                      },
+                      "type": "object"
                     }
-                  },
-                  "type": "object"
+                  ]
                 }
               }
             },
@@ -10419,6 +11581,35 @@
           "403": {
             "$ref": "#/components/responses/Error",
             "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "session": {
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Conflict"
           },
           "default": {
             "$ref": "#/components/responses/Error",

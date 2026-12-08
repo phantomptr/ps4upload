@@ -1709,6 +1709,233 @@ async fn remote_play_routes_without_a_console() {
     assert_eq!(code, 503);
 }
 
+/// The session routes on a stand-in session (no console): what runs, the passcode, the keyboard,
+/// held input merged with the page's controller, settings, a frame with no page, and stop.
+#[tokio::test(flavor = "multi_thread")]
+async fn remote_play_session_routes_on_a_stand_in_session() {
+    use ps4upload_rp::rp_stream::{KeyboardEvent, KeyboardInput, Passcode};
+    use ps4upload_rp::{button, ControllerState, StreamSink};
+
+    let st = state(None);
+    let a = start(st.clone()).await;
+
+    // Nothing runs yet.
+    let (code, v) = req(a, "GET", "/api/ps4/rp/session", b"").await;
+    assert_eq!(code, 200, "{v}");
+    assert!(v["addr"].is_null() && v["session"].is_null(), "{v}");
+    let (code, v) = req(a, "GET", "/api/ps4/rp/pair/attempts", b"").await;
+    assert_eq!(
+        (code, v["attempts"].as_array().map(Vec::len)),
+        (200, Some(0))
+    );
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/rp/passcode",
+        br#"{"addr":"192.0.2.9","digits":"1234"}"#,
+    )
+    .await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (404, Some("no_session")),
+        "{v}"
+    );
+
+    // A session as the start route makes it, with its stream side driven by hand.
+    let (tx, pads) = std::sync::mpsc::channel();
+    let shared = Arc::new(rp_ws::Shared::new());
+    shared.enable_keyboard(true);
+    let id = st.rp.next_id();
+    let session = Arc::new(rp::Session::new(
+        id,
+        "192.0.2.9",
+        ps4upload_rp::StreamConfig::preset(720, 30),
+        shared.clone(),
+        tx,
+        None,
+    ));
+    assert!(st.rp.insert(session.clone()).is_ok());
+    let (_in_tx, in_rx) = std::sync::mpsc::channel();
+    let mut sink = rp_ws::WsSink::new(shared.clone(), in_rx);
+
+    let (code, v) = req(a, "GET", "/api/ps4/rp/session", b"").await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(
+        (v["addr"].as_str(), v["session"].as_u64()),
+        (Some("192.0.2.9"), Some(id))
+    );
+    assert_eq!(
+        (v["phase"].as_str(), v["passcode"].as_bool()),
+        (Some("starting"), Some(false))
+    );
+    assert_eq!(v["keyboard"]["enabled"], true);
+
+    // The passcode: only while the PS4 asks, only four digits, and it reaches the stream.
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/rp/passcode",
+        br#"{"addr":"192.0.2.9","digits":"1234"}"#,
+    )
+    .await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (409, Some("no_passcode_asked")),
+        "{v}"
+    );
+    sink.passcode_needed(false);
+    let (_, v) = req(a, "GET", "/api/ps4/rp/status?addr=192.0.2.9", b"").await;
+    assert_eq!(v["passcode"], true, "{v}");
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/rp/passcode",
+        br#"{"addr":"192.0.2.9","digits":"12"}"#,
+    )
+    .await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (400, Some("bad_request")),
+        "{v}"
+    );
+    let body = format!(
+        r#"{{"addr":"192.0.2.9","session":{},"digits":"1234"}}"#,
+        id + 1
+    );
+    let (code, v) = req(a, "POST", "/api/ps4/rp/passcode", body.as_bytes()).await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (409, Some("stale_session")),
+        "{v}"
+    );
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/rp/passcode",
+        br#"{"addr":"192.0.2.9","digits":"1234"}"#,
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert!(matches!(sink.passcode(), Some(Passcode::Digits(d)) if d == "1234"));
+
+    // The keyboard: closed, then open.
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/rp/keyboard",
+        br#"{"addr":"192.0.2.9","text":"hi"}"#,
+    )
+    .await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (409, Some("keyboard_closed")),
+        "{v}"
+    );
+    sink.keyboard(KeyboardEvent::Open(String::new()));
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/rp/keyboard",
+        br#"{"addr":"192.0.2.9","text":"hi","accept":true}"#,
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(
+        sink.keyboard_input(),
+        Some(KeyboardInput::Text("hi".into()))
+    );
+    assert_eq!(sink.keyboard_input(), Some(KeyboardInput::Accept));
+
+    // Held input: the session must be named, and it merges with the page's controller.
+    let (code, _) = req(
+        a,
+        "POST",
+        "/api/ps4/rp/input",
+        br#"{"addr":"192.0.2.9","buttons":["cross"]}"#,
+    )
+    .await;
+    assert_eq!(code, 400);
+    session.page_pad(ControllerState {
+        buttons: button::CIRCLE,
+        ..Default::default()
+    });
+    let body = format!(
+        r#"{{"addr":"192.0.2.9","session":{id},"buttons":["up"],"l2":1,"duration_ms":5000}}"#
+    );
+    let (code, v) = req(a, "POST", "/api/ps4/rp/input", body.as_bytes()).await;
+    assert_eq!(code, 200, "{v}");
+    let last = pads.try_iter().last().unwrap();
+    assert_eq!(last.buttons, button::CIRCLE | button::DPAD_UP);
+    assert_eq!(last.l2, 255);
+    let (code, v) = req(a, "GET", "/api/ps4/rp/controller", b"").await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["sent"]["state"]["buttons"], json!(["circle", "up"]));
+    assert_eq!(v["automation"]["buttons"], json!(["up"]));
+    assert_eq!(v["sent"]["peak_l2"], 255);
+    let (code, _) = req(a, "POST", "/api/ps4/rp/input/release", br#"{}"#).await;
+    assert_eq!(code, 200);
+    assert_eq!(pads.try_iter().last().unwrap().buttons, button::CIRCLE);
+    let body = format!(r#"{{"addr":"192.0.2.9","session":{id},"buttons":["jump"]}}"#);
+    let (code, _) = req(a, "POST", "/api/ps4/rp/input", body.as_bytes()).await;
+    assert_eq!(code, 400);
+
+    // Settings: a keyframe yes, a new size no.
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/rp/settings",
+        br#"{"addr":"192.0.2.9","height":1080}"#,
+    )
+    .await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (409, Some("restart_needed")),
+        "{v}"
+    );
+    let (code, _) = req(
+        a,
+        "POST",
+        "/api/ps4/rp/settings",
+        br#"{"addr":"192.0.2.9","keyframe":true}"#,
+    )
+    .await;
+    assert_eq!(code, 200);
+    assert!(sink.wants_keyframe());
+
+    // A frame with no page showing the stream.
+    let (code, v) = req(a, "GET", "/api/ps4/rp/frame?addr=192.0.2.9&json=1", b"").await;
+    assert_eq!(code, 409, "{v}");
+    let (code, _) = req(a, "GET", "/api/ps4/rp/frame?addr=192.0.2.9&format=gif", b"").await;
+    assert_eq!(code, 400);
+
+    // A start for the same PS4: busy, or with join, the running one.
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/rp/start",
+        br#"{"addr":"192.0.2.9","join":true}"#,
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(
+        (v["started"].as_bool(), v["session_id"].as_u64()),
+        (Some(false), Some(id))
+    );
+
+    // Stop: not another session's, then this one; how it ended is kept.
+    let body = format!(r#"{{"addr":"192.0.2.9","session":{}}}"#, id + 5);
+    let (code, _) = req(a, "POST", "/api/ps4/rp/stop", body.as_bytes()).await;
+    assert_eq!(code, 409);
+    let (code, v) = req(a, "POST", "/api/ps4/rp/stop", br#"{"addr":"192.0.2.9"}"#).await;
+    assert_eq!((code, v["stopped"].as_bool()), (200, Some(true)));
+    assert!(sink.stopped());
+    shared.finish(Some("the login passcode prompt was cancelled".to_string()));
+    let (_, v) = req(a, "GET", "/api/ps4/rp/status?addr=192.0.2.9", b"").await;
+    assert_eq!(v["code"], "passcode_cancelled", "{v}");
+    let (_, v) = req(a, "GET", "/api/ps4/rp/session", b"").await;
+    assert!(v["session"].is_null(), "{v}");
+}
+
 /// A page from another site may not open the Remote Play WebSocket.
 #[tokio::test(flavor = "multi_thread")]
 async fn remote_play_ws_refuses_other_sites() {

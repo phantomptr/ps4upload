@@ -26,6 +26,7 @@ pub mod experimental;
 pub mod fan;
 pub mod file_tools;
 pub mod fpkg;
+pub mod frame_decode;
 pub mod ftp_fetch;
 pub mod games;
 pub mod library;
@@ -47,6 +48,7 @@ pub mod preflight;
 pub mod queue;
 pub mod registry;
 pub mod rp;
+pub mod rp_auto;
 pub mod rp_ws;
 pub mod saves;
 pub mod saves_auto;
@@ -372,6 +374,15 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/rp/start", post(rp::start))
         .route("/api/ps4/rp/stop", post(rp::stop))
         .route("/api/ps4/rp/ws", get(rp_ws::ws))
+        .route("/api/ps4/rp/session", get(rp::session))
+        .route("/api/ps4/rp/controller", get(rp::controller))
+        .route("/api/ps4/rp/pair/attempts", get(rp::pair_attempts))
+        .route("/api/ps4/rp/passcode", post(rp::passcode))
+        .route("/api/ps4/rp/keyboard", post(rp::keyboard))
+        .route("/api/ps4/rp/settings", post(rp::settings))
+        .route("/api/ps4/rp/frame", get(rp_auto::frame))
+        .route("/api/ps4/rp/input", post(rp_auto::input))
+        .route("/api/ps4/rp/input/release", post(rp_auto::release))
         .route("/api/ps4/power", post(api::power))
         .route("/api/ps4/install", post(api::install_start))
         .route("/api/ps4/install/probe", get(api::install_probe))
