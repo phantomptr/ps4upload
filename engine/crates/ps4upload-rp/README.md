@@ -22,9 +22,12 @@ Outside this crate, the engine's Remote Play routes and the app's Remote Play sc
 
 | File | From PS5Upload | Licence |
 |---|---|---|
-| `ps4upload-engine/src/rp_ws.rs` (the WebSocket: framing, the stream sink, pad input) | a trimmed port of `ps5upload-engine/src/rp_stream_api.rs` | AGPL-3.0-only, `LICENSES/AGPL-3.0.txt` |
+| `ps4upload-engine/src/rp_ws.rs` (the WebSocket: framing, the stream sink, pad input, the passcode and keyboard) | a trimmed port of `ps5upload-engine/src/rp_stream_api.rs` and `rp_keyboard.rs` | AGPL-3.0-only, `LICENSES/AGPL-3.0.txt` |
+| `ps4upload-engine/src/rp_auto.rs` (the picture and held input for scripts, the controller merge) | a trimmed port of `ps5upload-engine/src/rp_automation.rs`, a part of that streaming API | AGPL-3.0-only, `LICENSES/AGPL-3.0.txt` |
 | `ps4upload-engine/src/rp.rs` (pairing, the stored pairing, wake, start/stop/status) | PS5Upload's own code (`rp_control.rs`), rewritten | GPL-3.0-or-later |
 | `client/src/lib/rpStream.ts`, `rpFrames.ts`, `rpPad.ts` (WebCodecs decoding, records, controller mapping) | PS5Upload's own code (`client/src/lib/remotePlayStream.ts`, `rpCodec.ts`), H.264 path only | GPL-3.0-or-later |
+| `client/src/lib/rpKeyboard.ts`, `rpSnapshot.ts`, `rpButtonMap.ts` (typing, the picture for scripts, the button map) | PS5Upload's own code, the same files | GPL-3.0-or-later |
+| `ps4upload-engine/src/mcp/tools/rp.rs`, `rp_auto.rs` (the `rp_*` MCP tools) | PS5Upload's own code (`mcp/tools/rp.rs`, `rp_auto.rs`) | GPL-3.0-or-later |
 
 Each ported file keeps its licence header unchanged. The AGPL-3.0-only parts are linked into
 GPL-3.0-or-later PS4Upload as PS5Upload does (GPLv3 section 13); the AGPL's network clause applies
@@ -96,4 +99,7 @@ Marked `// UNCONFIRMED:` in the code; none of these could be settled from the so
 6. `rp_regist.rs` `reason_text`: the meaning of refusal 80108b03 on a PS4.
 
 Also untested here: the keyboard and microphone on a PS4 (both follow chiaki-ng, which treats
-the PS4 and PS5 the same for them, apart from the microphone packet's extra byte).
+the PS4 and PS5 the same for them, apart from the microphone packet's extra byte). The app starts
+every session with the keyboard set up (as PS5Upload's app does) and answers the passcode request
+through the engine (`rp_ws.rs`); neither has been seen on a PS4. The rp_wait/rp_sequence picture
+comparison threshold was tuned on a PS5's home screen.

@@ -2,7 +2,7 @@
 name = "ps4upload-engine"
 version.workspace = true
 edition.workspace = true
-# GPL-3.0-or-later; src/rp_ws.rs is AGPL-3.0-only (see ../ps4upload-rp/README.md).
+# GPL-3.0-or-later; src/rp_ws.rs and src/rp_auto.rs are AGPL-3.0-only (see ../ps4upload-rp/README.md).
 license = "GPL-3.0-or-later AND AGPL-3.0-only"
 
 [lib]

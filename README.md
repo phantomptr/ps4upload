@@ -304,7 +304,7 @@ lives alongside deserve the same thanks. **Please support them too.**
 ## License
 
 GPLv3 (GPL-3.0-or-later), see [LICENSE](LICENSE). The Remote Play streaming code in
-`engine/crates/ps4upload-rp` is AGPL-3.0-only (its files say so): see
+`engine/crates/ps4upload-rp` and the engine's Remote Play WebSocket (`rp_ws.rs`, `rp_auto.rs`) are AGPL-3.0-only (their files say so): see
 [LICENSES/AGPL-3.0.txt](LICENSES/AGPL-3.0.txt).
 
 **`.rar` support / UnRAR:** the desktop and Docker builds ship the UnRAR source compiled into a
