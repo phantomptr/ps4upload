@@ -1,0 +1,24 @@
+# Build output
+/payload/build/
+/payload/*.elf
+/engine/target/
+/client/node_modules/
+/client/dist/
+/client/src-tauri/target/
+/client/src-tauri/gen/
+/client/src-tauri/binaries/
+/node_modules/
+/output/
+
+# Local tools and editors
+.DS_Store
+*.swp
+.idea/
+.vscode/
+.env
+.env.*
+*.local
+
+# Test scratch
+/tmp/
+*.log
