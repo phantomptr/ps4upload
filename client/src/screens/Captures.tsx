@@ -1,0 +1,500 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link } from "react-router";
+import clsx from "clsx";
+import { Download, Film, ImageOff, Images, Loader2, RefreshCw, Square, SquareCheck, Trash2, Usb } from "lucide-react";
+import {
+  captureFileUrl,
+  captureThumbUrl,
+  deletePath,
+  listCaptures,
+  waitForJob,
+  type Capture,
+  type CaptureKind,
+} from "../api/engine";
+import { Button } from "../components/Button";
+import { Card, PageHeader } from "../components/Card";
+import { Dialog } from "../components/Dialog";
+import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
+import { ProgressBar } from "../components/ProgressBar";
+import { logAction } from "../lib/appLog";
+import { captureGames, downloadNames, filterCaptures, joinLocal } from "../lib/captures";
+import { downloadToPath, isDesktopApp, pickSaveFolder, pickSavePath, showInFolder } from "../lib/desktop";
+import { errorText, failedWith, needsConnection, withDetails } from "../lib/errorText";
+import { formatBytes, percent } from "../lib/format";
+import { errorWords, setStopper, useActivity } from "../state/activity";
+import { useLangStore, useTr } from "../state/lang";
+import { useSelectedConsole } from "../state/selectedConsole";
+
+const selectClass =
+  "min-h-9 rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-2 text-sm";
+
+type ListState =
+  | { state: "loading" }
+  | { state: "error"; text: string; connection: boolean }
+  | { state: "ok"; items: Capture[]; truncated: boolean };
+
+/** A download or a delete of the selected captures. */
+interface Work {
+  kind: "download" | "delete";
+  done: number;
+  total: number;
+  /** Bytes of the file being downloaded, and of all of them. */
+  bytes: number;
+  totalBytes: number;
+  finished: boolean;
+  /** Where the downloads went (a folder, or the one file). */
+  dest?: string;
+  error?: string;
+}
+
+export default function Captures() {
+  const tr = useTr();
+  const ps4 = useSelectedConsole();
+  return (
+    <div className="app-page flex flex-col gap-4">
+      <PageHeader title={tr("nav_captures")} description={tr("captures_intro")} />
+      {ps4 ? (
+        <>
+          <ConsoleLine name={ps4.name} addr={ps4.addr} />
+          <Gallery key={ps4.addr} addr={ps4.addr} />
+        </>
+      ) : (
+        <NeedConsole />
+      )}
+    </div>
+  );
+}
+
+function Gallery({ addr }: { addr: string }) {
+  const tr = useTr();
+  const lang = useLangStore((s) => s.lang);
+  const desktop = isDesktopApp();
+  const [list, setList] = useState<ListState>({ state: "loading" });
+  const [kind, setKind] = useState<CaptureKind>("photo");
+  const [game, setGame] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [work, setWork] = useState<Work | null>(null);
+  const [askDelete, setAskDelete] = useState<Capture[] | null>(null);
+
+  const load = useCallback(async () => {
+    setList({ state: "loading" });
+    try {
+      const r = await listCaptures(addr);
+      setList({ state: "ok", items: r.items, truncated: r.truncated });
+      setSelected(new Set());
+    } catch (e) {
+      setList({ state: "error", text: errorText(tr, e), connection: needsConnection(e) });
+    }
+  }, [addr, tr]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const items = useMemo(() => (list.state === "ok" ? list.items : []), [list]);
+  const games = useMemo(() => captureGames(items, kind), [items, kind]);
+  const shown = useMemo(() => filterCaptures(items, kind, game), [items, kind, game]);
+  const picked = shown.filter((c) => selected.has(c.path));
+  const pickedDeletable = picked.filter((c) => c.deletable);
+  const running = !!work && !work.finished;
+
+  const switchKind = (k: CaptureKind) => {
+    setKind(k);
+    setGame(null);
+    setSelected(new Set());
+  };
+  const toggle = (path: string) =>
+    setSelected((s) => {
+      const next = new Set(s);
+      if (next.has(path)) next.delete(path);
+      else next.add(path);
+      return next;
+    });
+  const allPicked = shown.length > 0 && picked.length === shown.length;
+
+  const dateFmt = (mtime: number) => {
+    if (!mtime) return "";
+    try {
+      return new Date(mtime * 1000).toLocaleString(lang, { dateStyle: "medium", timeStyle: "short" });
+    } catch {
+      return new Date(mtime * 1000).toLocaleString();
+    }
+  };
+
+  // ------------------------------------------------------------ download
+
+  /** In a browser: the browser downloads each one itself. */
+  const browserDownload = (caps: Capture[]) => {
+    for (const c of caps) {
+      const a = document.createElement("a");
+      a.href = captureFileUrl(addr, c.path, true);
+      a.download = c.name;
+      a.rel = "noopener";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+  };
+
+  const download = async (caps: Capture[]) => {
+    if (!caps.length) return;
+    if (!desktop) {
+      browserDownload(caps);
+      return;
+    }
+    // One file: where to save it; several: the folder they go to.
+    let targets: { cap: Capture; dest: string }[];
+    let destShown: string;
+    try {
+      if (caps.length === 1) {
+        const dest = await pickSavePath(caps[0].name, tr("download_save_as"));
+        if (!dest) return;
+        targets = [{ cap: caps[0], dest }];
+        destShown = dest;
+      } else {
+        const dir = await pickSaveFolder(tr("captures_pick_folder"));
+        if (!dir) return;
+        const names = downloadNames(caps);
+        targets = caps.map((cap) => ({ cap, dest: joinLocal(dir, names.get(cap.path) ?? cap.name) }));
+        destShown = dir;
+      }
+    } catch (e) {
+      setWork({ kind: "download", done: 0, total: 0, bytes: 0, totalBytes: 0, finished: true, error: withDetails(tr, "dialog_failed", e) });
+      return;
+    }
+    const totalBytes = caps.reduce((n, c) => n + c.size, 0);
+    const label = caps.length === 1 ? caps[0].name : tr("captures_count", { n: caps.length });
+    logAction(`captures download: ${caps.length} to ${destShown}`);
+    const { start, update, finish } = useActivity.getState();
+    const act = start("download", label, { addr, detail: destShown, totalBytes });
+    const abort = new AbortController();
+    setStopper(act, () => abort.abort());
+    setWork({ kind: "download", done: 0, total: caps.length, bytes: 0, totalBytes, finished: false, dest: destShown });
+    let before = 0;
+    let shownAt = 0;
+    try {
+      for (const [i, t] of targets.entries()) {
+        const got = await downloadToPath(
+          captureFileUrl(addr, t.cap.path, true),
+          t.dest,
+          (done) => {
+            setWork((w) => (w ? { ...w, bytes: before + done } : w));
+            const now = Date.now();
+            if (now - shownAt >= 1000) {
+              shownAt = now;
+              update(act, { bytes: before + done, totalBytes });
+            }
+          },
+          abort.signal,
+        );
+        before += got;
+        setWork((w) => (w ? { ...w, done: i + 1, bytes: before } : w));
+      }
+      finish(act, "done", { bytes: before, totalBytes: before });
+      setWork((w) => (w ? { ...w, finished: true } : w));
+    } catch (e) {
+      const stopped = abort.signal.aborted;
+      finish(act, stopped ? "stopped" : "failed", stopped ? { bytes: before } : { error: errorWords(e), bytes: before });
+      setWork((w) => (w ? { ...w, finished: true, error: stopped ? tr("captures_download_stopped") : errorText(tr, e) } : w));
+    }
+  };
+
+  // ------------------------------------------------------------ delete
+
+  const removeAll = async (caps: Capture[]) => {
+    setAskDelete(null);
+    const label = caps.length === 1 ? caps[0].name : tr("captures_count", { n: caps.length });
+    logAction(`captures delete: ${caps.length}`);
+    const { start, finish } = useActivity.getState();
+    const act = start("delete", label, { addr, detail: caps[0]?.path.slice(0, caps[0].path.lastIndexOf("/")) });
+    setWork({ kind: "delete", done: 0, total: caps.length, bytes: 0, totalBytes: 0, finished: false });
+    let gone = 0;
+    let failure: string | undefined;
+    for (const c of caps) {
+      try {
+        const id = await deletePath(addr, c.path);
+        const job = await waitForJob(addr, id);
+        if (job !== "gone" && job.state !== "done") {
+          failure = failedWith(tr, "captures_delete_failed_name", job.error, { name: c.name });
+          break;
+        }
+        gone++;
+        setWork((w) => (w ? { ...w, done: gone } : w));
+      } catch (e) {
+        failure = `${tr("captures_delete_failed_name", { name: c.name })}\n${errorText(tr, e)}`;
+        break;
+      }
+    }
+    finish(act, failure ? "failed" : "done", failure ? { error: failure } : {});
+    setWork((w) => (w ? { ...w, finished: true, error: failure } : w));
+    void load();
+  };
+
+  // ------------------------------------------------------------ rendering
+
+  const hasInternal = shown.some((c) => !c.deletable);
+
+  return (
+    <div className="flex flex-col gap-4">
+      <Card>
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <div role="group" aria-label={tr("captures_kind")} className="inline-flex rounded-[var(--radius-control)] bg-[var(--color-surface-2)] p-1">
+              {(["photo", "video"] as const).map((k) => {
+                const Icon = k === "photo" ? Images : Film;
+                const count = items.filter((c) => c.kind === k).length;
+                return (
+                  <button
+                    key={k}
+                    type="button"
+                    aria-pressed={kind === k}
+                    onClick={() => switchKind(k)}
+                    className={clsx(
+                      "inline-flex min-h-8 items-center gap-2 rounded-[calc(var(--radius-control)-2px)] px-3 text-sm font-medium",
+                      kind === k ? "bg-[var(--color-surface)] shadow-sm" : "text-[var(--color-muted)]",
+                    )}
+                  >
+                    <Icon className="h-4 w-4" aria-hidden />
+                    {tr(k === "photo" ? "captures_screenshots" : "captures_videos")}
+                    {list.state === "ok" && <span className="text-xs text-[var(--color-muted)]">{count}</span>}
+                  </button>
+                );
+              })}
+            </div>
+            <label className="flex items-center gap-2 text-sm">
+              <span className="text-[var(--color-muted)]">{tr("captures_game")}</span>
+              <select
+                className={selectClass}
+                value={game ?? "\u0000all"}
+                onChange={(e) => {
+                  setGame(e.target.value === "\u0000all" ? null : e.target.value);
+                  setSelected(new Set());
+                }}
+              >
+                <option value={"\u0000all"}>{tr("captures_all_games")}</option>
+                {games.map((g) => (
+                  <option key={g.game} value={g.game}>
+                    {(g.game || tr("captures_no_game")) + ` (${g.count})`}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Button onClick={() => void load()} disabled={list.state === "loading"} title={tr("refresh")}>
+              <RefreshCw className="h-4 w-4" aria-hidden />
+              <span className="max-sm:sr-only">{tr("refresh")}</span>
+            </Button>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="ghost"
+              disabled={!shown.length}
+              onClick={() => setSelected(allPicked ? new Set() : new Set(shown.map((c) => c.path)))}
+            >
+              {allPicked ? <SquareCheck className="h-4 w-4" aria-hidden /> : <Square className="h-4 w-4" aria-hidden />}
+              {tr(allPicked ? "captures_select_none" : "captures_select_all")}
+            </Button>
+            <Button variant="primary" disabled={!picked.length || running} onClick={() => void download(picked)}>
+              <Download className="h-4 w-4" aria-hidden />
+              {tr("captures_download_selected", { n: picked.length })}
+            </Button>
+            <Button variant="danger" disabled={!pickedDeletable.length || running} onClick={() => setAskDelete(pickedDeletable)}>
+              <Trash2 className="h-4 w-4" aria-hidden />
+              {tr("captures_delete_selected", { n: pickedDeletable.length })}
+            </Button>
+          </div>
+          {hasInternal && <p className="text-xs text-[var(--color-muted)]">{tr("captures_internal_note")}</p>}
+          <p className="text-xs text-[var(--color-muted)]">{tr("captures_untested")}</p>
+        </div>
+      </Card>
+
+      {work && (
+        <Card>
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm font-medium">
+                {work.kind === "download"
+                  ? work.finished && !work.error
+                    ? tr("captures_downloaded", { n: work.done })
+                    : tr("captures_downloading", { done: work.done, total: work.total })
+                  : work.finished && !work.error
+                    ? tr("captures_deleted", { n: work.done })
+                    : tr("captures_deleting", { done: work.done, total: work.total })}
+                {work.kind === "download" && work.totalBytes > 0 && ` · ${formatBytes(work.bytes)} / ${formatBytes(work.totalBytes)}`}
+              </p>
+              {work.finished && (
+                <div className="flex gap-2">
+                  {work.kind === "download" && work.dest && !work.error && (
+                    <Button variant="ghost" onClick={() => void showInFolder(work.dest ?? "").catch(() => undefined)}>
+                      {tr("show_in_folder")}
+                    </Button>
+                  )}
+                  <Button variant="ghost" onClick={() => setWork(null)}>
+                    {tr("dismiss")}
+                  </Button>
+                </div>
+              )}
+            </div>
+            {work.error ? (
+              <p role="alert" className="error-text text-sm text-[var(--color-bad)]">
+                {work.error}
+              </p>
+            ) : (
+              <ProgressBar
+                label={tr("captures_progress")}
+                value={
+                  work.finished
+                    ? 100
+                    : work.kind === "download" && work.totalBytes > 0
+                      ? percent(work.bytes, work.totalBytes)
+                      : percent(work.done, work.total)
+                }
+                tone={work.finished ? "good" : "accent"}
+              />
+            )}
+          </div>
+        </Card>
+      )}
+
+      <section className="surface-panel p-3 sm:p-4" aria-label={tr("captures_list")}>
+        {list.state === "loading" && (
+          <p className="flex items-center gap-2 text-sm text-[var(--color-muted)]">
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+            {tr("captures_looking")}
+          </p>
+        )}
+        {list.state === "error" && (
+          <div className="flex flex-col gap-2 text-sm">
+            <p role="alert" className="error-text text-[var(--color-bad)]">
+              {list.text}
+            </p>
+            {list.connection && (
+              <Link to="/connection" className="font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline">
+                {tr("open_connection")}
+              </Link>
+            )}
+          </div>
+        )}
+        {list.state === "ok" && list.truncated && (
+          <p className="mb-3 text-xs text-[var(--color-muted)]">{tr("captures_truncated")}</p>
+        )}
+        {list.state === "ok" && shown.length === 0 && (
+          <p className="text-sm text-[var(--color-muted)]">
+            {tr(kind === "photo" ? "captures_no_screenshots" : "captures_no_videos")}
+          </p>
+        )}
+        {list.state === "ok" && shown.length > 0 && (
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            {shown.map((c) => (
+              <CaptureCard
+                key={c.path}
+                addr={addr}
+                cap={c}
+                picked={selected.has(c.path)}
+                onToggle={() => toggle(c.path)}
+                onDownload={() => void download([c])}
+                busy={running}
+                date={dateFmt(c.mtime)}
+              />
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {askDelete && (
+        <Dialog title={tr("captures_delete_title", { n: askDelete.length })} onClose={() => setAskDelete(null)}>
+          <p className="text-sm">{tr("captures_delete_confirm", { n: askDelete.length })}</p>
+          <div className="mt-4 flex justify-end gap-2">
+            <Button onClick={() => setAskDelete(null)}>{tr("cancel")}</Button>
+            <Button variant="danger" onClick={() => void removeAll(askDelete)}>
+              {tr("delete")}
+            </Button>
+          </div>
+        </Dialog>
+      )}
+    </div>
+  );
+}
+
+function CaptureCard({
+  addr,
+  cap,
+  picked,
+  onToggle,
+  onDownload,
+  busy,
+  date,
+}: {
+  addr: string;
+  cap: Capture;
+  picked: boolean;
+  onToggle: () => void;
+  onDownload: () => void;
+  busy: boolean;
+  date: string;
+}) {
+  const tr = useTr();
+  const [broken, setBroken] = useState(false);
+  return (
+    <li
+      className={clsx(
+        "flex flex-col overflow-hidden rounded-[var(--radius-control)] border bg-[var(--color-surface)]",
+        picked ? "border-[var(--color-accent-bright)]" : "border-[var(--color-border)]",
+      )}
+    >
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-pressed={picked}
+        aria-label={tr("captures_pick_name", { name: cap.name })}
+        className="relative flex aspect-video items-center justify-center bg-[var(--color-surface-2)]"
+      >
+        {cap.kind === "photo" && !broken ? (
+          <img
+            src={captureThumbUrl(addr, cap.path)}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            className="h-full w-full object-cover"
+            onError={() => setBroken(true)}
+          />
+        ) : cap.kind === "photo" ? (
+          <ImageOff className="h-8 w-8 text-[var(--color-muted)]" aria-hidden />
+        ) : (
+          <Film className="h-8 w-8 text-[var(--color-muted)]" aria-hidden />
+        )}
+        <span className="absolute start-2 top-2 rounded bg-black/50 p-0.5 text-white">
+          {picked ? <SquareCheck className="h-4 w-4" aria-hidden /> : <Square className="h-4 w-4" aria-hidden />}
+        </span>
+        {cap.location === "usb" && (
+          <span className="absolute end-2 top-2 rounded bg-black/50 p-0.5 text-white" title={tr("captures_on_usb")}>
+            <Usb className="h-4 w-4" aria-hidden />
+          </span>
+        )}
+      </button>
+      <div className="flex items-start gap-2 p-2">
+        <div className="min-w-0 flex-1 text-xs">
+          <p className="truncate font-medium" dir="auto" title={cap.name}>
+            {cap.name}
+          </p>
+          <p className="truncate text-[var(--color-muted)]" dir="auto">
+            {cap.game || tr("captures_no_game")}
+          </p>
+          <p className="text-[var(--color-muted)]">
+            {formatBytes(cap.size)}
+            {date && ` · ${date}`}
+          </p>
+        </div>
+        <Button
+          variant="ghost"
+          className="px-2"
+          disabled={busy}
+          onClick={onDownload}
+          aria-label={tr("download_name", { name: cap.name })}
+          title={tr("download")}
+        >
+          <Download className="h-4 w-4" aria-hidden />
+        </Button>
+      </div>
+    </li>
+  );
+}

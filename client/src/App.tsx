@@ -12,8 +12,11 @@ import Install from "./screens/Install";
 import Library from "./screens/Library";
 import Saves from "./screens/Saves";
 import Search from "./screens/Search";
+import Captures from "./screens/Captures";
 import Cheats from "./screens/Cheats";
+import Cleanup from "./screens/Cleanup";
 import Files from "./screens/Files";
+import DiskUsage from "./screens/DiskUsage";
 import FAQ from "./screens/FAQ";
 import Logs from "./screens/Logs";
 import McpApi from "./screens/McpApi";
@@ -38,6 +41,9 @@ export default function App() {
         <Route path="/install" element={<Install />} />
         <Route path="/games" element={<Games />} />
         <Route path="/saves" element={<Saves />} />
+        <Route path="/captures" element={<Captures />} />
+        <Route path="/disk-usage" element={<DiskUsage />} />
+        <Route path="/cleanup" element={<Cleanup />} />
         <Route path="/cheats" element={<Cheats />} />
         <Route path="/payloads" element={<Payloads />} />
         <Route path="/hardware" element={<Hardware />} />

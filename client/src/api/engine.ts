@@ -1540,3 +1540,257 @@ export async function scanLibrary(
     ps4: json.ps4 === true,
   };
 }
+
+// ---------------------------------------------------------------- Screenshots and video clips
+
+export type CaptureKind = "photo" | "video";
+
+export interface Capture {
+  path: string;
+  name: string;
+  kind: CaptureKind;
+  /** The folder it is in on the PS4 (the game's name); "" when there is none. */
+  game: string;
+  size: number;
+  mtime: number;
+  location: "internal" | "usb";
+  /** A copy on a USB drive: the app can delete it. One in the PS4's own storage is not. */
+  deletable: boolean;
+}
+
+export interface CaptureList {
+  items: Capture[];
+  truncated: boolean;
+}
+
+export function parseCapture(v: unknown): Capture | null {
+  const o = obj(v);
+  const path = str(o, "path");
+  const kind = o.kind;
+  if (!path || (kind !== "photo" && kind !== "video")) return null;
+  return {
+    path,
+    name: str(o, "name") ?? path.slice(path.lastIndexOf("/") + 1),
+    kind,
+    game: str(o, "game") ?? "",
+    size: num(o.size),
+    mtime: num(o.mtime),
+    location: o.location === "usb" ? "usb" : "internal",
+    deletable: o.deletable === true,
+  };
+}
+
+/** The screenshots and video clips on the PS4, newest first. */
+export async function listCaptures(addr: string, opts?: RequestOptions): Promise<CaptureList> {
+  const json = obj(await request(`/api/ps4/captures?addr=${q(addr)}`, { timeoutMs: 60000, ...opts }));
+  const list = Array.isArray(json.items) ? json.items : [];
+  return {
+    items: list.map(parseCapture).filter((c): c is Capture => c !== null),
+    truncated: json.truncated === true,
+  };
+}
+
+/** A capture's bytes: shown in place, or as a download (`download`). */
+export function captureFileUrl(addr: string, path: string, download = false, baseUrl = ENGINE_URL): string {
+  return `${baseUrl}/api/ps4/captures/file?addr=${q(addr)}&path=${q(path)}${download ? "&download=1" : ""}`;
+}
+
+/** A screenshot to show small (kept on the engine's computer once read). */
+export function captureThumbUrl(addr: string, path: string, baseUrl = ENGINE_URL): string {
+  return `${baseUrl}/api/ps4/captures/thumb?addr=${q(addr)}&path=${q(path)}`;
+}
+
+// ---------------------------------------------------------------- Background scans of a PS4 folder
+
+export type ScanState = "running" | "done" | "cancelled" | "failed";
+
+/** A background walk (disk usage, the cleanup scan) as the engine reports it. */
+export interface ScanStatus {
+  id: string;
+  path: string;
+  state: ScanState;
+  dirsScanned: number;
+  files: number;
+  bytes: number;
+  skipped: number;
+  elapsedMs: number;
+  /** Why it stopped early: "cancelled", "folder_limit", "time_limit". */
+  partial?: string;
+  error?: string;
+}
+
+function parseScan(o: Record<string, unknown>): ScanStatus {
+  const s = o.state;
+  return {
+    id: str(o, "id") ?? "",
+    path: str(o, "path") ?? "",
+    state: s === "done" || s === "cancelled" || s === "failed" ? s : "running",
+    dirsScanned: num(o.dirs_scanned),
+    files: num(o.files),
+    bytes: num(o.bytes),
+    skipped: num(o.skipped),
+    elapsedMs: num(o.elapsed_ms),
+    partial: str(o, "partial"),
+    error: str(o, "error"),
+  };
+}
+
+/** One folder of a disk usage result: totals of everything below it. */
+export interface DuDir {
+  name: string;
+  bytes: number;
+  files: number;
+  dirs: number;
+  skipped: number;
+  /** Why it was not read: "system", "too_deep", "unreadable", "not_scanned". */
+  note?: string;
+  children: DuDir[];
+  moreDirs: number;
+  moreDirsBytes: number;
+  topFiles: { name: string; size: number }[];
+  moreFiles: number;
+  moreBytes: number;
+}
+
+export function parseDuDir(v: unknown, depth = 0): DuDir {
+  const o = obj(v);
+  return {
+    name: str(o, "name") ?? "",
+    bytes: num(o.bytes),
+    files: num(o.files),
+    dirs: num(o.dirs),
+    skipped: num(o.skipped),
+    note: str(o, "note"),
+    // Deep enough for any real tree; a broken answer cannot recurse forever.
+    children: depth > 64 || !Array.isArray(o.children) ? [] : o.children.map((c) => parseDuDir(c, depth + 1)),
+    moreDirs: num(o.more_dirs),
+    moreDirsBytes: num(o.more_dirs_bytes),
+    topFiles: (Array.isArray(o.top_files) ? o.top_files : []).map((f) => {
+      const fo = obj(f);
+      return { name: str(fo, "name") ?? "", size: num(fo.size) };
+    }),
+    moreFiles: num(o.more_files),
+    moreBytes: num(o.more_bytes),
+  };
+}
+
+export interface DiskUsage extends ScanStatus {
+  tree?: DuDir;
+}
+
+function parseDiskUsage(v: unknown): DiskUsage {
+  const o = obj(v);
+  return { ...parseScan(o), ...(o.tree && typeof o.tree === "object" ? { tree: parseDuDir(o.tree) } : {}) };
+}
+
+/** Starts sizing the folders of `path` (or joins that walk when it already runs). Another walk on
+ *  this PS4: an EngineError with reason "busy". */
+export async function startDiskUsage(addr: string, path: string, opts?: RequestOptions): Promise<DiskUsage> {
+  return parseDiskUsage(
+    await request("/api/ps4/disk-usage", { method: "POST", json: { addr, path }, timeoutMs: 15000, ...opts }),
+  );
+}
+
+export async function diskUsageStatus(id: string, opts?: RequestOptions): Promise<DiskUsage> {
+  return parseDiskUsage(await request(`/api/ps4/disk-usage/${q(id)}`, { timeoutMs: 30000, ...opts }));
+}
+
+export async function cancelDiskUsage(id: string, opts?: RequestOptions): Promise<DiskUsage> {
+  return parseDiskUsage(await request(`/api/ps4/disk-usage/${q(id)}/cancel`, { method: "POST", ...opts }));
+}
+
+// ---------------------------------------------------------------- Cleanup
+
+export type CleanupKind = "package" | "partial" | "empty_folder";
+
+/** A leftover in the PS4's data folder. */
+export interface CleanupItem {
+  path: string;
+  kind: CleanupKind;
+  size: number;
+  mtime: number;
+}
+
+export interface CleanupScan extends ScanStatus {
+  /** Once the scan is done (or stopped): what it found. */
+  items?: CleanupItem[];
+  totalBytes?: number;
+}
+
+export function parseCleanupItem(v: unknown): CleanupItem | null {
+  const o = obj(v);
+  const path = str(o, "path");
+  const kind = o.kind;
+  if (!path || (kind !== "package" && kind !== "partial" && kind !== "empty_folder")) return null;
+  return { path, kind, size: num(o.size), mtime: num(o.mtime) };
+}
+
+function parseCleanupScan(v: unknown): CleanupScan {
+  const o = obj(v);
+  const scan: CleanupScan = parseScan(o);
+  if (Array.isArray(o.items)) {
+    scan.items = o.items.map(parseCleanupItem).filter((i): i is CleanupItem => i !== null);
+    scan.totalBytes = num(o.total_bytes);
+  }
+  return scan;
+}
+
+/** Starts looking for leftovers in the PS4's data folder (or joins that scan). Another walk on
+ *  this PS4: an EngineError with reason "busy". */
+export async function startCleanupScan(addr: string, opts?: RequestOptions): Promise<CleanupScan> {
+  return parseCleanupScan(
+    await request("/api/ps4/cleanup/scan", { method: "POST", json: { addr }, timeoutMs: 15000, ...opts }),
+  );
+}
+
+export async function cleanupScanStatus(id: string, opts?: RequestOptions): Promise<CleanupScan> {
+  return parseCleanupScan(await request(`/api/ps4/cleanup/scan/${q(id)}`, { timeoutMs: 30000, ...opts }));
+}
+
+export async function cancelCleanupScan(id: string, opts?: RequestOptions): Promise<CleanupScan> {
+  return parseCleanupScan(await request(`/api/ps4/cleanup/scan/${q(id)}/cancel`, { method: "POST", ...opts }));
+}
+
+export interface LeftoversDeleted {
+  /** One delete job on the PS4 for each path the cleanup rules allow. */
+  jobs: { path: string; job: string }[];
+  refused: { path: string; reason: string }[];
+}
+
+/** Deletes leftovers: the engine checks each path against the cleanup rules again. */
+export async function deleteLeftovers(addr: string, paths: string[], opts?: RequestOptions): Promise<LeftoversDeleted> {
+  const json = obj(
+    await request("/api/ps4/cleanup/delete", { method: "POST", json: { addr, paths }, timeoutMs: 60000, ...opts }),
+  );
+  const jobs: LeftoversDeleted["jobs"] = [];
+  for (const j of Array.isArray(json.jobs) ? json.jobs : []) {
+    const o = obj(j);
+    const path = str(o, "path");
+    const job = str(o, "job");
+    if (path && job) jobs.push({ path, job });
+  }
+  const refused: LeftoversDeleted["refused"] = [];
+  for (const r of Array.isArray(json.refused) ? json.refused : []) {
+    const o = obj(r);
+    const path = str(o, "path");
+    if (path) refused.push({ path, reason: str(o, "reason") ?? "" });
+  }
+  return { jobs, refused };
+}
+
+/** Waits for a job on the PS4 (a delete) to end: its final state, or "gone" when the PS4 no
+ *  longer lists it (it ended a while ago). */
+export async function waitForJob(
+  addr: string,
+  id: string,
+  opts: { pollMs?: number; signal?: AbortSignal } = {},
+): Promise<Job | "gone"> {
+  for (;;) {
+    if (opts.signal?.aborted) throw new EngineError("http", "stopped", undefined, "cancelled");
+    const jobs = await listJobs(addr, { quiet: true });
+    const job = jobs.find((j) => j.id === id);
+    if (!job) return "gone";
+    if (job.state === "done" || job.state === "failed" || job.state === "cancelled") return job;
+    await new Promise<void>((r) => setTimeout(r, opts.pollMs ?? 500));
+  }
+}

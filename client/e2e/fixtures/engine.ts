@@ -39,6 +39,68 @@ export function defaultAnswer(path: string): Answer {
       return { body: { transfers: [] } };
     case "/api/ps4/games":
       return { body: { games: [] } };
+    case "/api/ps4/disk-usage":
+      return {
+        body: {
+          id: "0000000000000001",
+          kind: "disk_usage",
+          path: "/user",
+          state: "done",
+          dirs_scanned: 2,
+          files: 1,
+          bytes: 4096,
+          skipped: 0,
+          elapsed_ms: 120,
+          tree: {
+            name: "user",
+            bytes: 4096,
+            files: 1,
+            dirs: 1,
+            skipped: 0,
+            children: [{ name: "app", bytes: 4096, files: 1, dirs: 0, skipped: 0, children: [], top_files: [] }],
+            top_files: [],
+          },
+        },
+      };
+    case "/api/ps4/cleanup/scan":
+      return {
+        body: {
+          id: "0000000000000002",
+          kind: "cleanup",
+          path: "/data",
+          state: "done",
+          dirs_scanned: 3,
+          files: 2,
+          bytes: 5120,
+          skipped: 1,
+          elapsed_ms: 90,
+          items: [
+            { path: "/data/pkg/game.pkg", kind: "package", size: 4096, mtime: 1767225600 },
+            { path: "/data/empty", kind: "empty_folder", size: 0, mtime: 1767225600 },
+          ],
+          total_bytes: 4096,
+        },
+      };
+    case "/api/ps4/cleanup/delete":
+      return { body: { jobs: [], refused: [] } };
+    case "/api/ps4/captures":
+      return {
+        body: {
+          items: [
+            {
+              path: "/user/av_contents/video/Game/clip.mp4",
+              name: "clip.mp4",
+              kind: "video",
+              game: "Game",
+              size: 1048576,
+              mtime: 1767225600,
+              location: "internal",
+              deletable: false,
+            },
+          ],
+          truncated: false,
+        },
+      };
     case "/api/update/check":
       return { body: { current: VERSION, latest: VERSION, newer: false } };
     case "/api/mcp/access":

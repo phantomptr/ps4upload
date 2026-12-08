@@ -20,6 +20,17 @@ What's new in PS4Upload, written for humans.
   does its version match the app, is there enough free space, is GoldHEN's folder there, and is a
   loader port saved. Each problem says how to fix it, with a link. No fan control: it is not safe
   on the PS4 yet. Not tried on a PS4 yet.
+- **Cleanup.** Looks through the PS4's data folder for leftovers you can remove: package files
+  (not needed once installed), unfinished uploads and empty folders, with their sizes. Pick what
+  goes and confirm. Installed games, updates, add-ons, save data, system files and the helper's
+  own folder are never offered or deleted. Not tried on a PS4 yet.
+- **Disk usage.** Pick the PS4's storage, its data folder or a USB drive and see which folders
+  take the space, largest first, and go into any of them. It runs in the background with Stop,
+  leaves system folders out and never follows links. Not tried on a PS4 yet.
+- **Screenshots & clips.** See the screenshots and video clips on the PS4 and on its USB drives,
+  sorted by game, with small pictures of the screenshots. Download one or many to your computer
+  or phone, and delete copies on a USB drive (the PS4's own copies are deleted in its Capture
+  Gallery). Not tried on a PS4 yet.
 - **Payloads.** Send a .elf or .bin file from your computer to the PS4's loader (port 9021, 9090
   or another one, saved for each PS4). The files you send stay in a list, so after each PS4
   start you can send them again in one click. Not tested on a PS4 yet.

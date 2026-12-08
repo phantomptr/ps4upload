@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Activity, ArrowUpDown, Bug, Cable, CircleHelp, Cpu, FolderTree, Gamepad2, HardDriveDownload, House, Library, Search, Thermometer, PackagePlus, Plug, ScrollText, Settings, Sparkles, Wand2 } from "lucide-react";
+import { Activity, ArrowUpDown, BrushCleaning, Bug, Cable, ChartPie, CircleHelp, Cpu, FolderTree, Gamepad2, HardDriveDownload, House, Images, Library, PackagePlus, Plug, ScrollText, Search, Settings, Sparkles, Thermometer, Wand2 } from "lucide-react";
 
 export interface NavItem {
   to: string;
@@ -8,6 +8,8 @@ export interface NavItem {
   icon: LucideIcon;
   /** Left out of the phone's bottom bar (reached from Settings there). */
   desktopOnly?: boolean;
+  /** A tool for the PS4's storage: Settings links to these, for a phone. */
+  storage?: boolean;
 }
 
 /** Every screen the sidebar (desktop) reaches; the bottom bar (phone) has all but desktopOnly. */
@@ -23,6 +25,9 @@ export const NAV_ITEMS: NavItem[] = [
   { to: "/install", key: "nav_install", icon: PackagePlus },
   { to: "/games", key: "nav_games", icon: Gamepad2 },
   { to: "/saves", key: "nav_saves", icon: HardDriveDownload, desktopOnly: true },
+  { to: "/captures", key: "nav_captures", icon: Images, desktopOnly: true, storage: true },
+  { to: "/disk-usage", key: "nav_disk_usage", icon: ChartPie, desktopOnly: true, storage: true },
+  { to: "/cleanup", key: "nav_cleanup", icon: BrushCleaning, desktopOnly: true, storage: true },
   { to: "/cheats", key: "nav_cheats", icon: Wand2, desktopOnly: true },
   { to: "/payloads", key: "nav_payloads", icon: Cpu, desktopOnly: true },
   { to: "/hardware", key: "nav_hardware", icon: Thermometer, desktopOnly: true },
@@ -33,6 +38,9 @@ export const NAV_ITEMS: NavItem[] = [
 ];
 
 export const PHONE_NAV_ITEMS: NavItem[] = NAV_ITEMS.filter((i) => !i.desktopOnly);
+
+/** The storage tools (Settings lists them, for a phone's sake). */
+export const STORAGE_ITEMS: NavItem[] = NAV_ITEMS.filter((i) => i.storage);
 
 /** Help, under the sidebar's screens (desktop); Settings links to them on a phone. */
 export const HELP_ITEMS: NavItem[] = [

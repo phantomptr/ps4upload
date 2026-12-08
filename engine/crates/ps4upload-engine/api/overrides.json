@@ -9,7 +9,10 @@
   "/api/payload": "payloads",
   "/api/ps4": "consoles",
   "/api/ps4/apps": "games",
+  "/api/ps4/captures": "captures",
   "/api/ps4/cheats": "cheats",
+  "/api/ps4/cleanup": "storage",
+  "/api/ps4/disk-usage": "storage",
   "/api/ps4/fs": "console-files",
   "/api/ps4/games": "games",
   "/api/ps4/install": "install",
@@ -42,7 +45,18 @@
    "responses": { "200": { "description": "This document.", "content": { "application/json": { "schema": { "type": "object" } } } } }
   },
   "GET /api/ps4/apps/running": { "summary": "Whether a game or app runs on the PS4" },
+  "GET /api/ps4/captures": { "summary": "The screenshots and video clips on the PS4, newest first" },
+  "GET /api/ps4/captures/file": {
+   "summary": "One screenshot or video clip's bytes",
+   "responses": { "200": { "description": "The picture (image/jpeg, image/png) or clip (video/mp4).", "content": { "application/octet-stream": { "schema": { "type": "string", "contentEncoding": "binary" } } } } }
+  },
+  "GET /api/ps4/captures/thumb": {
+   "summary": "A screenshot to show small, kept on this computer",
+   "responses": { "200": { "description": "The picture (image/jpeg or image/png).", "content": { "application/octet-stream": { "schema": { "type": "string", "contentEncoding": "binary" } } } } }
+  },
   "GET /api/ps4/cheats": { "summary": "The installed games that have GoldHEN cheat or patch files" },
+  "GET /api/ps4/cleanup/scan/{id}": { "summary": "How a cleanup scan stands, and the leftovers once it is done" },
+  "GET /api/ps4/disk-usage/{id}": { "summary": "How a disk usage walk stands, and its folders once it is done" },
   "GET /api/ps4/fs/download": {
    "summary": "Download a file from the PS4",
    "responses": { "200": { "description": "The file's bytes.", "content": { "application/octet-stream": { "schema": { "type": "string", "contentEncoding": "binary" } } } } }
@@ -71,6 +85,11 @@
   "POST /api/ps4/apps/launch": { "summary": "Launch a title (not safe yet)" },
   "POST /api/ps4/apps/stop": { "summary": "Close the running title (not safe yet)" },
   "POST /api/ps4/cheats/add": { "summary": "Upload a GoldHEN cheat file" },
+  "POST /api/ps4/cleanup/delete": { "summary": "Delete leftovers the cleanup rules allow (a job each)" },
+  "POST /api/ps4/cleanup/scan": { "summary": "Start looking for leftovers in the PS4's data folder" },
+  "POST /api/ps4/cleanup/scan/{id}/cancel": { "summary": "Stop a cleanup scan" },
+  "POST /api/ps4/disk-usage": { "summary": "Start sizing the folders of a PS4 folder (a background walk)" },
+  "POST /api/ps4/disk-usage/{id}/cancel": { "summary": "Stop a disk usage walk" },
   "POST /api/ps4/fs/delete": { "summary": "Delete a file or folder on the PS4 (a job)" },
   "POST /api/ps4/fs/mkdir": { "summary": "Make a folder on the PS4, with missing parents" },
   "POST /api/ps4/fs/rename": { "summary": "Rename or move within one PS4 drive" },
@@ -95,6 +114,7 @@
  },
  "schemas": {},
  "tags": {
+  "captures": "Screenshots and video clips.",
   "cheats": "GoldHEN cheat and patch files.",
   "console-files": "Files, folders and drives on the PS4.",
   "consoles": "Finding PS4s, the helper's status, pairing.",
@@ -109,6 +129,7 @@
   "payloads": "The helper and other payloads, sent to the PS4's loader.",
   "power": "Rest mode, reboot, power off.",
   "saves": "Save data and its backups.",
+  "storage": "What takes space on the PS4, and leftovers to clean up.",
   "transfers": "Uploads from this computer to the PS4."
  }
 }

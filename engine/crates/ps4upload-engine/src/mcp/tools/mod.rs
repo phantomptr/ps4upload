@@ -18,6 +18,7 @@ mod payloads;
 mod power;
 pub(crate) mod route;
 mod saves;
+mod storage;
 mod transfers;
 
 use std::sync::OnceLock;
@@ -85,6 +86,7 @@ fn all() -> &'static [ToolDef] {
             install::tools(),
             games::tools(),
             saves::tools(),
+            storage::tools(),
             cheats::tools(),
             payloads::tools(),
             power::tools(),
@@ -644,6 +646,13 @@ mod tests {
             "saves_list",
             "saves_backup",
             "saves_restore",
+            "disk_usage_start",
+            "disk_usage_status",
+            "disk_usage_cancel",
+            "cleanup_scan",
+            "cleanup_scan_status",
+            "cleanup_cancel",
+            "cleanup_apply",
             "cheats_list",
             "cheats_add",
             "payloads_send",
@@ -679,6 +688,10 @@ mod tests {
             "api_catalog",
             "api_describe",
             "hw_temps",
+            "disk_usage_start",
+            "disk_usage_status",
+            "cleanup_scan",
+            "cleanup_scan_status",
         ] {
             assert_eq!(hints(read), (true, false), "{read}");
         }
@@ -692,6 +705,7 @@ mod tests {
             "payloads_send",
             "payloads_send_helper",
             "payloads_stop_helper",
+            "cleanup_apply",
             "api_request",
         ] {
             assert_eq!(hints(destructive), (false, true), "{destructive}");
@@ -702,6 +716,8 @@ mod tests {
             "install_pkg",
             "saves_backup",
             "cheats_add",
+            "disk_usage_cancel",
+            "cleanup_cancel",
         ] {
             assert_eq!(hints(write), (false, false), "{write}");
         }

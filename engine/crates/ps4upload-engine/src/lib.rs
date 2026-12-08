@@ -11,7 +11,10 @@
 
 pub mod api;
 pub mod bugreport;
+pub mod captures;
 pub mod cheats;
+pub mod cleanup;
+pub mod disk_usage;
 pub mod ftp_fetch;
 pub mod games;
 pub mod library;
@@ -19,12 +22,15 @@ pub mod logs;
 mod mcp;
 pub mod net;
 mod openapi;
+pub mod path_policy;
 pub mod payloads;
 pub mod pkg_host;
 pub mod saves;
+pub mod scan_jobs;
 pub mod search;
 pub mod transfers;
 pub mod update;
+pub mod walk;
 #[cfg(feature = "webui")]
 pub mod webui;
 
@@ -85,6 +91,8 @@ pub struct AppState {
     pub sending: Arc<payloads::Sending>,
     /// The update check (GitHub's releases list, and its last answer).
     pub updates: Arc<update::Updates>,
+    /// Background walks of a PS4 folder (disk usage, the cleanup scan).
+    pub scans: Arc<scan_jobs::Scans>,
 }
 
 impl AppState {
@@ -128,6 +136,7 @@ impl AppState {
             library: Arc::default(),
             sending: Arc::default(),
             updates: Arc::default(),
+            scans: Arc::default(),
         }
     }
 }
@@ -255,6 +264,19 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/search/{id}", get(search::status))
         .route("/api/ps4/search/{id}/cancel", post(search::cancel))
         .route("/api/ps4/saves", get(saves::list))
+        .route("/api/ps4/captures", get(captures::list))
+        .route("/api/ps4/captures/file", get(captures::file))
+        .route("/api/ps4/captures/thumb", get(captures::thumb))
+        .route("/api/ps4/cleanup/scan", post(cleanup::scan))
+        .route("/api/ps4/cleanup/scan/{id}", get(cleanup::scan_status))
+        .route(
+            "/api/ps4/cleanup/scan/{id}/cancel",
+            post(cleanup::scan_cancel),
+        )
+        .route("/api/ps4/cleanup/delete", post(cleanup::delete))
+        .route("/api/ps4/disk-usage", post(disk_usage::start))
+        .route("/api/ps4/disk-usage/{id}", get(disk_usage::status))
+        .route("/api/ps4/disk-usage/{id}/cancel", post(disk_usage::cancel))
         .route("/api/ps4/cheats", get(cheats::list))
         .route("/api/ps4/cheats/add", post(cheats::add))
         .route("/api/ps4/saves/backup", post(saves::backup))
