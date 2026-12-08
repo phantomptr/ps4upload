@@ -54,7 +54,7 @@ check() { # name, command...: prints ok/FAILED, keeps the log on failure
 step "1. Setup"
 [ "$(gh api user --jq .login)" = "phantomptr" ] || fail "gh is not on phantomptr: gh auth switch --user phantomptr"
 BRANCH="$(git rev-parse --abbrev-ref HEAD)"
-[ "$BRANCH" != "main" ] && [ "$BRANCH" != "HEAD" ] || fail "commit the change on a branch, not main"
+if [ "$BRANCH" = "main" ] || [ "$BRANCH" = "HEAD" ]; then fail "commit the change on a branch, not main"; fi
 if [ -n "$(git status --porcelain --untracked-files=no | grep -v '^.. third_party/' || true)" ]; then
   fail "the tree has uncommitted changes: commit them first"
 fi
