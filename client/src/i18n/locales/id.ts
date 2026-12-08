@@ -499,6 +499,19 @@ const id: Translations = {
   faq_payloads_a: "Bisa: buka Payload (aplikasi desktop), pilih file .elf atau .bin di komputer kamu, dan file itu dikirim ke pemuat PS4. File yang kamu kirim tetap ada di daftar, jadi setiap kali PS4 dinyalakan kamu bisa mengirimnya lagi dengan satu klik.\n- Kirim satu payload sekali jalan, dan tunggu sampai berjalan sebelum mengirim yang berikutnya.\n- Port 9021 menjalankan setiap payload di prosesnya sendiri. Di port 9090 (pemuat bawaan GoldHEN) semua payload berbagi satu proses.\n\nMengirim payload sendiri belum diuji di PS4.",
   faq_search: "Cari di pertanyaan",
   faq_no_match: "Tidak ada pertanyaan yang cocok dengan pencarian Anda.",
+  changelog_intro: "Apa yang berubah di setiap versi PS4Upload, dan apakah ada versi yang lebih baru.",
+  update_title: "Pembaruan",
+  update_check: "Periksa pembaruan",
+  update_current: "Kamu sudah memakai versi terbaru ({version}).",
+  update_newer: "Ada versi yang lebih baru: {latest}. Kamu memakai {version}.",
+  update_none: "Belum ada rilis yang diterbitkan.",
+  update_open_release: "Buka halaman rilis",
+  update_failed: "Tidak bisa memeriksa pembaruan. Periksa koneksi internet lalu coba lagi.",
+  update_how: "Aplikasi tidak memperbarui dirinya sendiri: unduh versi baru dari halaman rilis dan instal di atas versi ini.",
+  update_test_versions: "Untuk saat ini setiap rilis PS4Upload adalah versi uji, jadi pemeriksaan ikut menyertakannya.",
+  about_whats_new_link: "Yang baru dan pembaruan",
+  faq_updates_q: "Bagaimana saya tahu ada versi baru?",
+  faq_updates_a: "Buka Yang baru: aplikasi bertanya ke GitHub apakah ada rilis yang lebih baru dan menautkan ke halamannya. Aplikasi tidak memperbarui dirinya sendiri: unduh versi baru dari halaman rilis dan instal di atas versi ini.",
 };
 
 export default id;

@@ -499,6 +499,19 @@ const hu: Translations = {
   faq_payloads_a: "Igen: nyisd meg a Payloadok részt (asztali alkalmazás), válassz egy .elf vagy .bin fájlt a számítógépeden, és az a PS4 betöltőjéhez kerül. Az elküldött fájlok egy listán maradnak, így a PS4 minden indítása után egy kattintással újra elküldheted őket.\n- Egyszerre egy payloadot küldj, és várd meg, hogy elinduljon, mielőtt a következőt küldenéd.\n- A 9021-es port minden payloadot külön folyamatban futtat. A 9090-es porton (a GoldHEN saját betöltője) minden payload egy közös folyamaton osztozik.\n\nA saját payloadok küldését még nem próbáltuk ki PS4-en.",
   faq_search: "Keresés a kérdések között",
   faq_no_match: "Egy kérdés sem illik a keresésre.",
+  changelog_intro: "Mi változott a PS4Upload egyes verzióiban, és megjelent-e újabb.",
+  update_title: "Frissítések",
+  update_check: "Frissítések keresése",
+  update_current: "A legújabb verzió van meg ({version}).",
+  update_newer: "Újabb verzió érhető el: {latest}. Neked ez van meg: {version}.",
+  update_none: "Még nincs közzétett kiadás.",
+  update_open_release: "A kiadás oldalának megnyitása",
+  update_failed: "Nem sikerült frissítést keresni. Ellenőrizd az internetkapcsolatot, és próbáld újra.",
+  update_how: "Az alkalmazás nem frissíti magát: töltsd le az új verziót a kiadás oldaláról, és telepítsd a mostani fölé.",
+  update_test_versions: "Egyelőre minden PS4Upload-kiadás tesztverzió, ezért a keresés ezeket is figyelembe veszi.",
+  about_whats_new_link: "Újdonságok és frissítések",
+  faq_updates_q: "Honnan tudom, hogy megjelent egy újabb verzió?",
+  faq_updates_a: "Nyisd meg az Újdonságok részt: az alkalmazás megkérdezi a GitHubot, van-e újabb kiadás, és belinkeli annak oldalát. Az alkalmazás nem frissíti magát: töltsd le az új verziót a kiadás oldaláról, és telepítsd a mostani fölé.",
 };
 
 export default hu;

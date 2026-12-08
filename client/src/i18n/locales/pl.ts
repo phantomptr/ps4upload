@@ -499,6 +499,19 @@ const pl: Translations = {
   faq_payloads_a: "Tak: otwórz Payloady (aplikacja na komputer), wybierz plik .elf lub .bin na komputerze, a trafi on do loadera na PS4. Wysłane pliki zostają na liście, więc po każdym uruchomieniu PS4 możesz wysłać je ponownie jednym kliknięciem.\n- Wysyłaj jeden payload naraz i poczekaj, aż się uruchomi, zanim wyślesz następny.\n- Port 9021 uruchamia każdy payload w osobnym procesie. Na porcie 9090 (własny loader GoldHEN) wszystkie payloady dzielą jeden proces.\n\nWysyłanie własnych payloadów nie zostało jeszcze sprawdzone na PS4.",
   faq_search: "Szukaj w pytaniach",
   faq_no_match: "Żadne pytanie nie pasuje do wyszukiwania.",
+  changelog_intro: "Co zmieniło się w każdej wersji PS4Upload i czy jest nowsza.",
+  update_title: "Aktualizacje",
+  update_check: "Sprawdź aktualizacje",
+  update_current: "Masz najnowszą wersję ({version}).",
+  update_newer: "Dostępna jest nowsza wersja: {latest}. Masz {version}.",
+  update_none: "Nie opublikowano jeszcze żadnego wydania.",
+  update_open_release: "Otwórz stronę wydania",
+  update_failed: "Nie udało się sprawdzić aktualizacji. Sprawdź połączenie z internetem i spróbuj ponownie.",
+  update_how: "Aplikacja nie aktualizuje się sama: pobierz nową wersję ze strony wydania i zainstaluj ją na obecnej.",
+  update_test_versions: "Na razie każde wydanie PS4Upload jest wersją testową, więc sprawdzanie je uwzględnia.",
+  about_whats_new_link: "Nowości i aktualizacje",
+  faq_updates_q: "Skąd mam wiedzieć, że wyszła nowsza wersja?",
+  faq_updates_a: "Otwórz Nowości: aplikacja pyta GitHub, czy jest nowsze wydanie, i podaje link do jego strony. Aplikacja nie aktualizuje się sama: pobierz nową wersję ze strony wydania i zainstaluj ją na obecnej.",
 };
 
 export default pl;

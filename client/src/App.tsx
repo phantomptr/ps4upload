@@ -3,6 +3,7 @@ import AppShell from "./layout/AppShell";
 import About from "./screens/About";
 import Connection from "./screens/Connection";
 import BugReport from "./screens/BugReport";
+import Changelog from "./screens/Changelog";
 import Games from "./screens/Games";
 import Install from "./screens/Install";
 import Library from "./screens/Library";
@@ -35,6 +36,7 @@ export default function App() {
         <Route path="/settings" element={<Settings />} />
         <Route path="/about" element={<About />} />
         <Route path="/faq" element={<FAQ />} />
+        <Route path="/changelog" element={<Changelog />} />
         <Route path="/thanks" element={<Thanks />} />
         <Route path="*" element={<Navigate to="/connection" replace />} />
       </Route>

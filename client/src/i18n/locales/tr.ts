@@ -499,6 +499,19 @@ const tr: Translations = {
   faq_payloads_a: "Evet: Payload'lar ekranını aç (masaüstü uygulaması), bilgisayarında bir .elf ya da .bin dosyası seç; dosya PS4'ün yükleyicisine gider. Gönderdiğin dosyalar bir listede kalır, böylece PS4 her açıldığında tek tıkla yeniden gönderebilirsin.\n- Her seferinde bir payload gönder ve sonrakini göndermeden önce başlamasını bekle.\n- 9021 numaralı bağlantı noktası her payload'ı kendi sürecinde çalıştırır. 9090 numaralı bağlantı noktasında (GoldHEN'in kendi yükleyicisi) tüm payload'lar tek bir süreci paylaşır.\n\nKendi payload'larını göndermek henüz bir PS4'te test edilmedi.",
   faq_search: "Sorularda ara",
   faq_no_match: "Aramanızla eşleşen soru yok.",
+  changelog_intro: "PS4Upload'un her sürümünde neler değişti ve daha yeni bir sürüm var mı.",
+  update_title: "Güncellemeler",
+  update_check: "Güncellemeleri denetle",
+  update_current: "En yeni sürüm sende ({version}).",
+  update_newer: "Daha yeni bir sürüm var: {latest}. Sendeki: {version}.",
+  update_none: "Henüz yayımlanmış bir sürüm yok.",
+  update_open_release: "Sürüm sayfasını aç",
+  update_failed: "Güncellemeler denetlenemedi. İnternet bağlantısını kontrol et ve tekrar dene.",
+  update_how: "Uygulama kendini güncellemez: yeni sürümü sürüm sayfasından indir ve bunun üzerine kur.",
+  update_test_versions: "Şimdilik her PS4Upload sürümü bir test sürümü, bu yüzden denetim onları da içerir.",
+  about_whats_new_link: "Yenilikler ve güncellemeler",
+  faq_updates_q: "Yeni bir sürüm çıktığını nasıl anlarım?",
+  faq_updates_a: "Yenilikler'i aç: uygulama GitHub'a daha yeni bir sürüm çıkıp çıkmadığını sorar ve sayfasına bağlantı verir. Uygulama kendini güncellemez: yeni sürümü sürüm sayfasından indir ve bunun üzerine kur.",
 };
 
 export default tr;

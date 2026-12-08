@@ -134,6 +134,12 @@ again in one click.
 
 Sending your own payloads has not been tested on a PS4 yet.
 
+## How do I know a newer version is out?
+
+Open **What's new**: the app asks GitHub whether a newer release is out and links to its page.
+The app does not update itself: download the new version from the release page and install it
+over this one.
+
 ## Can I start a game from the app?
 
 Not yet. Starting and closing games is being checked on the console first.

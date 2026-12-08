@@ -338,6 +338,29 @@ export async function sendPayloadFile(
   };
 }
 
+export interface UpdateCheck {
+  current: string;
+  /** The newest release's version; null when nothing is published. */
+  latest: string | null;
+  newer: boolean;
+  /** Its release page (always under the project's GitHub releases). */
+  url: string;
+}
+
+/** Whether a newer PS4Upload release is out (the engine asks GitHub and keeps the answer for an
+ *  hour; `refresh` asks again unless it asked in the last 30 s). */
+export async function checkForUpdate(refresh = false, opts?: RequestOptions): Promise<UpdateCheck> {
+  const json = obj(
+    await request(`/api/update/check${refresh ? "?refresh=1" : ""}`, { timeoutMs: 20000, ...opts }),
+  );
+  return {
+    current: typeof json.current === "string" ? json.current : "",
+    latest: typeof json.latest === "string" && json.latest ? json.latest : null,
+    newer: json.newer === true,
+    url: typeof json.url === "string" ? json.url : "",
+  };
+}
+
 export interface FoundConsole {
   addr: string;
   name?: string;

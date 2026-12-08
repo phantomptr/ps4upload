@@ -499,6 +499,19 @@ const vi: Translations = {
   faq_payloads_a: "Có: mở Payload (ứng dụng máy tính), chọn một tệp .elf hoặc .bin trên máy tính và nó sẽ được gửi đến trình nạp của PS4. Các tệp bạn gửi được giữ trong danh sách, nên sau mỗi lần bật PS4 bạn có thể gửi lại chỉ với một cú nhấp.\n- Gửi từng payload một, và chờ nó chạy trước khi gửi cái tiếp theo.\n- Cổng 9021 chạy mỗi payload trong tiến trình riêng. Ở cổng 9090 (trình nạp riêng của GoldHEN), mọi payload dùng chung một tiến trình.\n\nViệc gửi payload của riêng bạn chưa được thử trên PS4.",
   faq_search: "Tìm trong các câu hỏi",
   faq_no_match: "Không có câu hỏi nào khớp với tìm kiếm.",
+  changelog_intro: "Những thay đổi trong từng phiên bản PS4Upload, và đã có phiên bản mới hơn chưa.",
+  update_title: "Cập nhật",
+  update_check: "Kiểm tra cập nhật",
+  update_current: "Bạn đang dùng phiên bản mới nhất ({version}).",
+  update_newer: "Đã có phiên bản mới hơn: {latest}. Bạn đang dùng {version}.",
+  update_none: "Chưa có bản phát hành nào.",
+  update_open_release: "Mở trang phát hành",
+  update_failed: "Không thể kiểm tra cập nhật. Hãy kiểm tra kết nối internet rồi thử lại.",
+  update_how: "Ứng dụng không tự cập nhật: tải phiên bản mới từ trang phát hành và cài đè lên bản này.",
+  update_test_versions: "Hiện mọi bản phát hành PS4Upload đều là bản thử nghiệm, nên việc kiểm tra có tính cả chúng.",
+  about_whats_new_link: "Điểm mới và cập nhật",
+  faq_updates_q: "Làm sao biết đã có phiên bản mới hơn?",
+  faq_updates_a: "Mở Điểm mới: ứng dụng hỏi GitHub xem đã có bản phát hành mới hơn chưa và dẫn liên kết đến trang của nó. Ứng dụng không tự cập nhật: tải phiên bản mới từ trang phát hành và cài đè lên bản này.",
 };
 
 export default vi;

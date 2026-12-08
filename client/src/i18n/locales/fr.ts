@@ -499,6 +499,19 @@ const fr: Translations = {
   faq_payloads_a: "Oui : ouvrez Payloads (application de bureau), choisissez un fichier .elf ou .bin sur votre ordinateur et il part vers le chargeur de la PS4. Les fichiers envoyés restent dans une liste : après chaque démarrage de la PS4, vous pouvez les renvoyer en un clic.\n- Envoyez un payload à la fois, et attendez qu'il démarre avant d'envoyer le suivant.\n- Le port 9021 lance chaque payload dans son propre processus. Sur le port 9090 (le chargeur de GoldHEN), tous les payloads partagent un seul processus.\n\nL'envoi de vos propres payloads n'a pas encore été testé sur une PS4.",
   faq_search: "Chercher dans les questions",
   faq_no_match: "Aucune question ne correspond à votre recherche.",
+  changelog_intro: "Ce qui a changé dans chaque version de PS4Upload, et si une version plus récente est sortie.",
+  update_title: "Mises à jour",
+  update_check: "Rechercher des mises à jour",
+  update_current: "Vous avez la version la plus récente ({version}).",
+  update_newer: "Une version plus récente est disponible : {latest}. Vous avez la {version}.",
+  update_none: "Aucune version n'est encore publiée.",
+  update_open_release: "Ouvrir la page de la version",
+  update_failed: "Impossible de rechercher des mises à jour. Vérifiez la connexion Internet et réessayez.",
+  update_how: "L'application ne se met pas à jour toute seule : téléchargez la nouvelle version depuis la page de la version et installez-la par-dessus celle-ci.",
+  update_test_versions: "Toutes les versions de PS4Upload sont des versions de test pour l'instant, donc la recherche les inclut.",
+  about_whats_new_link: "Nouveautés et mises à jour",
+  faq_updates_q: "Comment savoir qu'une nouvelle version est sortie ?",
+  faq_updates_a: "Ouvrez Nouveautés : l'application demande à GitHub si une version plus récente est sortie et donne le lien vers sa page. L'application ne se met pas à jour toute seule : téléchargez la nouvelle version depuis la page de la version et installez-la par-dessus celle-ci.",
 };
 
 export default fr;

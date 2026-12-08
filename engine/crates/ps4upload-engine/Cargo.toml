@@ -30,6 +30,9 @@ zip = { version = "9", default-features = false, features = ["deflate"] }
 dirs = "7"
 # The PS4's games list: its app.db and addcont.db are copied over and read here (bundled SQLite).
 rusqlite = { version = "0.43", features = ["bundled"] }
+# The update check's one request to GitHub's releases list (the same client and version as
+# ps5upload's engine).
+ureq = { version = "3.5", features = ["rustls"] }
 
 [dev-dependencies]
 ps4upload-ava1 = { path = "../ps4upload-ava1", features = ["test-node"] }

@@ -501,6 +501,19 @@ const en: Translations = {
   faq_payloads_a: "Yes: open Payloads (desktop app), pick a .elf or .bin file on your computer and it goes to the PS4's loader. The files you send stay in a list, so after each PS4 start you can send them again in one click.\n- Send one payload at a time, and wait for it to start before you send the next one.\n- Port 9021 runs each payload in its own process. On port 9090 (GoldHEN's own loader) all payloads share one process.\n\nSending your own payloads has not been tested on a PS4 yet.",
   faq_search: "Search the questions",
   faq_no_match: "No question matches your search.",
+  changelog_intro: "What changed in each version of PS4Upload, and whether a newer one is out.",
+  update_title: "Updates",
+  update_check: "Check for updates",
+  update_current: "You have the newest version ({version}).",
+  update_newer: "A newer version is available: {latest}. You have {version}.",
+  update_none: "No release is published yet.",
+  update_open_release: "Open the release page",
+  update_failed: "Couldn't check for updates. Check the internet connection and try again.",
+  update_how: "The app does not update itself: download the new version from the release page and install it over this one.",
+  update_test_versions: "Every PS4Upload release is a test version for now, so the check includes them.",
+  about_whats_new_link: "What's new and updates",
+  faq_updates_q: "How do I know a newer version is out?",
+  faq_updates_a: "Open What's new: the app asks GitHub whether a newer release is out and links to its page. The app does not update itself: download the new version from the release page and install it over this one.",
 };
 
 export default en;

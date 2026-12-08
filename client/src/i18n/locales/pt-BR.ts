@@ -499,6 +499,19 @@ const ptBR: Translations = {
   faq_payloads_a: "Sim: abra Payloads (app para computador), escolha um arquivo .elf ou .bin no seu computador e ele vai para o carregador do PS4. Os arquivos que você envia ficam numa lista, então depois de cada vez que o PS4 liga você pode enviá-los de novo com um clique.\n- Envie um payload por vez e espere ele iniciar antes de enviar o próximo.\n- A porta 9021 roda cada payload no seu próprio processo. Na porta 9090 (o carregador do próprio GoldHEN), todos os payloads dividem um processo.\n\nO envio dos seus próprios payloads ainda não foi testado em um PS4.",
   faq_search: "Buscar nas perguntas",
   faq_no_match: "Nenhuma pergunta corresponde à sua busca.",
+  changelog_intro: "O que mudou em cada versão do PS4Upload, e se já saiu uma mais nova.",
+  update_title: "Atualizações",
+  update_check: "Procurar atualizações",
+  update_current: "Você tem a versão mais nova ({version}).",
+  update_newer: "Há uma versão mais nova: {latest}. Você tem a {version}.",
+  update_none: "Nenhuma versão foi publicada ainda.",
+  update_open_release: "Abrir a página da versão",
+  update_failed: "Não foi possível procurar atualizações. Confira a conexão com a internet e tente de novo.",
+  update_how: "O app não se atualiza sozinho: baixe a nova versão na página da versão e instale por cima desta.",
+  update_test_versions: "Por enquanto, toda versão do PS4Upload é uma versão de teste, então a verificação inclui essas versões.",
+  about_whats_new_link: "Novidades e atualizações",
+  faq_updates_q: "Como eu sei que saiu uma versão nova?",
+  faq_updates_a: "Abra Novidades: o app pergunta ao GitHub se saiu uma versão mais nova e mostra o link para a página dela. O app não se atualiza sozinho: baixe a nova versão na página da versão e instale por cima desta.",
 };
 
 export default ptBR;

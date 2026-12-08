@@ -499,6 +499,19 @@ const zhTW: Translations = {
   faq_payloads_a: "可以：開啟「Payload」（桌面應用程式），在電腦上選擇一個 .elf 或 .bin 檔案，它就會被傳送到 PS4 的載入器。傳送過的檔案會留在清單裡，每次 PS4 開機後按一下就能再次傳送。\n- 一次只傳送一個 payload，等它啟動後再傳送下一個。\n- 連接埠 9021 讓每個 payload 在各自的處理程序裡執行。在連接埠 9090（GoldHEN 內建的載入器）上，所有 payload 共用一個處理程序。\n\n傳送你自己的 payload 尚未在 PS4 上測試。",
   faq_search: "搜尋問題",
   faq_no_match: "沒有符合搜尋的問題。",
+  changelog_intro: "PS4Upload 每個版本的變更，以及是否有更新的版本。",
+  update_title: "更新",
+  update_check: "檢查更新",
+  update_current: "你使用的是最新版本（{version}）。",
+  update_newer: "有新版本可用：{latest}。你目前是 {version}。",
+  update_none: "還沒有發行任何版本。",
+  update_open_release: "開啟發行頁面",
+  update_failed: "無法檢查更新。請檢查網路連線後再試一次。",
+  update_how: "應用程式不會自動更新：請從發行頁面下載新版本，直接覆蓋安裝目前的版本。",
+  update_test_versions: "目前 PS4Upload 的每個發行版本都是測試版，所以檢查時會包含它們。",
+  about_whats_new_link: "新功能和更新",
+  faq_updates_q: "怎麼知道有新版本？",
+  faq_updates_a: "開啟「新功能」：應用程式會向 GitHub 查詢是否有更新的發行版本，並連結到它的頁面。應用程式不會自動更新：請從發行頁面下載新版本，直接覆蓋安裝目前的版本。",
 };
 
 export default zhTW;

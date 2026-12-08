@@ -499,6 +499,19 @@ const de: Translations = {
   faq_payloads_a: "Ja: Öffne Payloads (Desktop-App), wähle eine .elf- oder .bin-Datei auf deinem Computer, und sie geht an den Loader der PS4. Gesendete Dateien bleiben in einer Liste, so kannst du sie nach jedem Start der PS4 mit einem Klick erneut senden.\n- Sende immer nur eine Payload und warte, bis sie gestartet ist, bevor du die nächste sendest.\n- Port 9021 startet jede Payload in einem eigenen Prozess. Auf Port 9090 (der eigene Loader von GoldHEN) teilen sich alle Payloads einen Prozess.\n\nDas Senden eigener Payloads wurde noch nicht auf einer PS4 getestet.",
   faq_search: "Fragen durchsuchen",
   faq_no_match: "Keine Frage passt zu deiner Suche.",
+  changelog_intro: "Was sich in jeder Version von PS4Upload geändert hat und ob es eine neuere gibt.",
+  update_title: "Updates",
+  update_check: "Nach Updates suchen",
+  update_current: "Du hast die neueste Version ({version}).",
+  update_newer: "Eine neuere Version ist verfügbar: {latest}. Du hast {version}.",
+  update_none: "Es ist noch kein Release veröffentlicht.",
+  update_open_release: "Release-Seite öffnen",
+  update_failed: "Die Suche nach Updates hat nicht geklappt. Prüfe die Internetverbindung und versuche es noch einmal.",
+  update_how: "Die App aktualisiert sich nicht selbst: Lade die neue Version von der Release-Seite herunter und installiere sie über diese.",
+  update_test_versions: "Jedes PS4Upload-Release ist vorerst eine Testversion, daher werden sie bei der Suche mit berücksichtigt.",
+  about_whats_new_link: "Neuigkeiten und Updates",
+  faq_updates_q: "Woher weiß ich, dass es eine neuere Version gibt?",
+  faq_updates_a: "Öffne Neuigkeiten: Die App fragt bei GitHub nach, ob es ein neueres Release gibt, und verlinkt dessen Seite. Die App aktualisiert sich nicht selbst: Lade die neue Version von der Release-Seite herunter und installiere sie über diese.",
 };
 
 export default de;

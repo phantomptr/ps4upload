@@ -18,6 +18,7 @@ export const FAQ_ENTRIES: FaqEntry[] = [
   { id: "pairing" },
   { id: "install" },
   { id: "payloads" },
+  { id: "updates" },
   { id: "launch" },
   { id: "logs" },
   { id: "mac", code: "xattr -dr com.apple.quarantine /Applications/PS4Upload.app" },

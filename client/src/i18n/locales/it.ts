@@ -499,6 +499,19 @@ const it: Translations = {
   faq_payloads_a: "Sì: apri Payload (app desktop), scegli un file .elf o .bin sul tuo computer e verrà inviato al caricatore della PS4. I file che invii restano in un elenco, così dopo ogni avvio della PS4 puoi inviarli di nuovo con un clic.\n- Invia un payload alla volta e attendi che si avvii prima di inviare il successivo.\n- La porta 9021 avvia ogni payload in un processo separato. Sulla porta 9090 (il caricatore di GoldHEN) tutti i payload condividono un unico processo.\n\nL'invio dei tuoi payload non è ancora stato provato su una PS4.",
   faq_search: "Cerca tra le domande",
   faq_no_match: "Nessuna domanda corrisponde alla ricerca.",
+  changelog_intro: "Cosa è cambiato in ogni versione di PS4Upload, e se ne è uscita una più recente.",
+  update_title: "Aggiornamenti",
+  update_check: "Controlla aggiornamenti",
+  update_current: "Hai la versione più recente ({version}).",
+  update_newer: "È disponibile una versione più recente: {latest}. Tu hai la {version}.",
+  update_none: "Non è ancora stata pubblicata nessuna versione.",
+  update_open_release: "Apri la pagina della versione",
+  update_failed: "Impossibile controllare gli aggiornamenti. Controlla la connessione a Internet e riprova.",
+  update_how: "L'app non si aggiorna da sola: scarica la nuova versione dalla pagina della versione e installala sopra quella attuale.",
+  update_test_versions: "Per ora ogni versione di PS4Upload è una versione di prova, quindi il controllo le include.",
+  about_whats_new_link: "Novità e aggiornamenti",
+  faq_updates_q: "Come faccio a sapere se è uscita una nuova versione?",
+  faq_updates_a: "Apri Novità: l'app chiede a GitHub se è uscita una versione più recente e porta alla sua pagina. L'app non si aggiorna da sola: scarica la nuova versione dalla pagina della versione e installala sopra quella attuale.",
 };
 
 export default it;

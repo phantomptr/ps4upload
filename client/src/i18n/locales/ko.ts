@@ -499,6 +499,19 @@ const ko: Translations = {
   faq_payloads_a: "네. 페이로드를 열고(데스크톱 앱) 컴퓨터에 있는 .elf 또는 .bin 파일을 고르면 PS4의 로더로 보내집니다. 보낸 파일은 목록에 남아 있어서, PS4를 켤 때마다 한 번 클릭으로 다시 보낼 수 있습니다.\n- 페이로드는 한 번에 하나씩 보내고, 시작될 때까지 기다렸다가 다음 페이로드를 보내세요.\n- 포트 9021은 페이로드마다 별도의 프로세스에서 실행합니다. 포트 9090(GoldHEN 자체 로더)에서는 모든 페이로드가 하나의 프로세스를 함께 씁니다.\n\n직접 고른 페이로드를 보내는 기능은 아직 PS4에서 테스트하지 않았습니다.",
   faq_search: "질문 검색",
   faq_no_match: "검색과 맞는 질문이 없습니다.",
+  changelog_intro: "PS4Upload의 버전별 변경 사항과 새 버전이 나왔는지 여부.",
+  update_title: "업데이트",
+  update_check: "업데이트 확인",
+  update_current: "최신 버전({version})을 사용하고 있습니다.",
+  update_newer: "새 버전이 있습니다: {latest}. 지금 버전은 {version}입니다.",
+  update_none: "아직 공개된 릴리스가 없습니다.",
+  update_open_release: "릴리스 페이지 열기",
+  update_failed: "업데이트를 확인하지 못했습니다. 인터넷 연결을 확인하고 다시 시도하세요.",
+  update_how: "앱은 스스로 업데이트하지 않습니다. 릴리스 페이지에서 새 버전을 내려받아 지금 버전 위에 설치하세요.",
+  update_test_versions: "지금은 모든 PS4Upload 릴리스가 테스트 버전이므로, 확인할 때 테스트 버전도 포함합니다.",
+  about_whats_new_link: "새로운 기능과 업데이트",
+  faq_updates_q: "새 버전이 나왔는지 어떻게 알 수 있나요?",
+  faq_updates_a: "새로운 기능을 여세요. 앱이 GitHub에 새 릴리스가 있는지 확인하고 해당 페이지로 연결해 줍니다. 앱은 스스로 업데이트하지 않습니다. 릴리스 페이지에서 새 버전을 내려받아 지금 버전 위에 설치하세요.",
 };
 
 export default ko;

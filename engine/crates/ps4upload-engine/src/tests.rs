@@ -37,6 +37,8 @@ fn state(client: Option<Arc<Client>>) -> AppState {
         pkg_host: Arc::default(),
         library: Arc::default(),
         sending: Arc::default(),
+        // The update check goes nowhere unless a test points it at a stand-in.
+        updates: Arc::new(update::Updates::new("http://127.0.0.1:9/releases")),
     }
 }
 
@@ -459,6 +461,88 @@ async fn one_payload_send_at_a_time_per_console() {
     assert_eq!(code, 200, "{v}");
     loader.join().unwrap();
     assert!(sending.take("127.0.0.1").is_some());
+}
+
+/// A stand-in for GitHub's releases list on loopback: answers every request with `body`; the
+/// URL to ask and how many requests came.
+fn fake_releases(body: &'static str) -> (String, Arc<std::sync::atomic::AtomicUsize>) {
+    use std::io::Write;
+    let l = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/releases", l.local_addr().unwrap());
+    let hits = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let h = hits.clone();
+    std::thread::spawn(move || {
+        for s in l.incoming() {
+            let Ok(mut s) = s else { return };
+            h.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            let mut head = Vec::new();
+            let mut b = [0u8; 1];
+            while !head.ends_with(b"\r\n\r\n") && s.read(&mut b).map(|n| n == 1).unwrap_or(false) {
+                head.push(b[0]);
+            }
+            let _ = write!(
+                s,
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+        }
+    });
+    (url, hits)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_update_check_reads_the_releases_once_an_hour() {
+    let (url, hits) = fake_releases(
+        r#"[{"tag_name":"v99.0.0-beta.1","prerelease":true,"draft":false,
+             "html_url":"https://github.com/phantomptr/ps4upload/releases/tag/v99.0.0-beta.1",
+             "published_at":"2026-12-01T00:00:00Z"},
+            {"tag_name":"v0.0.1","html_url":"https://github.com/phantomptr/ps4upload/releases/tag/v0.0.1"}]"#,
+    );
+    let mut st = state(None);
+    st.updates = Arc::new(update::Updates::new(&url));
+    let a = start(st).await;
+    let (code, v) = req(a, "GET", "/api/update/check", b"").await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["current"], VERSION);
+    assert_eq!(v["latest"], "99.0.0-beta.1");
+    assert_eq!(v["newer"], true);
+    assert_eq!(v["prerelease"], true);
+    assert_eq!(
+        v["url"],
+        "https://github.com/phantomptr/ps4upload/releases/tag/v99.0.0-beta.1"
+    );
+    // Kept: neither a second look nor a "check now" right after asks again.
+    let (code, _) = req(a, "GET", "/api/update/check", b"").await;
+    assert_eq!(code, 200);
+    let (code, _) = req(a, "GET", "/api/update/check?refresh=1", b"").await;
+    assert_eq!(code, 200);
+    assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_update_check_with_nothing_published_or_no_answer() {
+    let (url, _) = fake_releases("[]");
+    let mut st = state(None);
+    st.updates = Arc::new(update::Updates::new(&url));
+    let a = start(st).await;
+    let (code, v) = req(a, "GET", "/api/update/check", b"").await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["latest"], serde_json::Value::Null);
+    assert_eq!(v["newer"], false);
+    assert_eq!(v["url"], update::RELEASES_PAGE);
+
+    let mut st = state(None);
+    st.updates = Arc::new(update::Updates::new(&format!(
+        "http://127.0.0.1:{}/releases",
+        closed_port()
+    )));
+    let b = start(st).await;
+    let (code, v) = req(b, "GET", "/api/update/check", b"").await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (502, Some("unreachable")),
+        "{v}"
+    );
 }
 
 #[test]

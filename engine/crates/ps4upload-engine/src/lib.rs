@@ -19,6 +19,7 @@ pub mod payloads;
 pub mod pkg_host;
 pub mod saves;
 pub mod transfers;
+pub mod update;
 
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -75,6 +76,8 @@ pub struct AppState {
     pub library: Arc<library::LibraryCache>,
     /// The consoles a payload is being sent to now (one send at a time per console).
     pub sending: Arc<payloads::Sending>,
+    /// The update check (GitHub's releases list, and its last answer).
+    pub updates: Arc<update::Updates>,
 }
 
 impl AppState {
@@ -117,6 +120,7 @@ impl AppState {
             pkg_host: Arc::default(),
             library: Arc::default(),
             sending: Arc::default(),
+            updates: Arc::default(),
         }
     }
 }
@@ -204,6 +208,7 @@ pub(crate) fn no_client() -> Response {
 pub fn router(state: AppState) -> Router {
     Router::new()
         .route("/api/version", get(version))
+        .route("/api/update/check", get(update::check))
         .route("/api/logs/recent", get(api::logs_recent))
         .route("/api/consoles/discover", get(discover))
         .route("/api/ps4/status", get(ps4_status))

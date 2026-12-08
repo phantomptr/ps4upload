@@ -12,6 +12,12 @@ only. JSON in and out unless noted. Errors: HTTP 4xx/5xx with `{"error": "<plain
 |---|---|
 | `GET /api/version` | `{"name":"ps4upload-engine","version":"0.0.1"}` |
 | `GET /api/logs/recent?limit=200` | `{"lines":[{"ts":ms,"level":"info","source":"payload","message":"..."}]}` |
+| `GET /api/update/check[?refresh=1]` | `{"ok":true,"current":"0.0.1","latest":"0.0.2"\|null,"newer":bool,"url":"https://github.com/phantomptr/ps4upload/releases/tag/v0.0.2","prerelease":bool,"published_at","checked_at":unix_s}`; GitHub not answering: 502 `unreachable` |
+
+The update check asks GitHub's releases list for phantomptr/ps4upload (pre-releases included,
+drafts left out; 10 s timeout) and keeps the answer for an hour (a failure for two minutes;
+`refresh=1` asks again unless the last answer is under 30 s old). `url` is always a page under
+`https://github.com/phantomptr/ps4upload/releases`. Nothing is downloaded or installed.
 
 ## Consoles and helper
 

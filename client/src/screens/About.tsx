@@ -1,11 +1,9 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import { ExternalLink, Heart } from "lucide-react";
-import changelog from "virtual:changelog";
+import { ExternalLink, Heart, Sparkles } from "lucide-react";
 import { getConsoleStatus, modelNameKey, type ConsoleStatus } from "../api/engine";
 import { Card, PageHeader } from "../components/Card";
 import { SupportButton } from "../components/SupportButton";
-import { parseChangelog, type Inline } from "../lib/changelog";
 import { openExternal } from "../lib/desktop";
 import { useEngineVersion } from "../lib/useEngineVersion";
 import { tempsText, useTemps } from "../lib/useTemps";
@@ -29,7 +27,6 @@ export default function About() {
   const selected = useConsolesStore((s) => s.consoles.find((c) => c.addr === s.selected));
   const addr = selected?.addr;
   const [helper, setHelper] = useState<HelperState>({ state: addr ? "checking" : "none" });
-  const blocks = useMemo(() => parseChangelog(changelog), []);
 
   useEffect(() => {
     if (!addr) {
@@ -175,47 +172,15 @@ export default function About() {
       </Card>
 
       <Card title={tr("whats_new")}>
-        <div className="flex flex-col gap-2 text-sm" dir="ltr">
-          {blocks.map((b, i) =>
-            b.kind === "heading" ? (
-              <h3 key={i} className="mt-2 text-sm font-semibold first:mt-0">
-                {b.text}
-              </h3>
-            ) : b.kind === "list" ? (
-              <ul key={i} className="flex list-disc flex-col gap-1.5 ps-5">
-                {b.items.map((item, j) => (
-                  <li key={j}>
-                    <InlineText parts={item} />
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p key={i}>
-                <InlineText parts={b.text} />
-              </p>
-            ),
-          )}
-        </div>
+        <Link
+          to="/changelog"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline"
+        >
+          <Sparkles className="h-4 w-4" aria-hidden />
+          {tr("about_whats_new_link")}
+        </Link>
       </Card>
     </div>
-  );
-}
-
-function InlineText({ parts }: { parts: Inline[] }) {
-  return (
-    <>
-      {parts.map((p, i) =>
-        p.bold ? (
-          <strong key={i}>{p.text}</strong>
-        ) : p.code ? (
-          <code key={i} className="font-mono text-[0.95em]">
-            {p.text}
-          </code>
-        ) : (
-          <span key={i}>{p.text}</span>
-        ),
-      )}
-    </>
   );
 }
 

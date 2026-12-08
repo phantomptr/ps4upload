@@ -499,6 +499,19 @@ const zhCN: Translations = {
   faq_payloads_a: "可以：打开“Payload”（桌面应用），在电脑上选择一个 .elf 或 .bin 文件，它就会被发送到 PS4 的加载器。发送过的文件会留在列表里，每次 PS4 启动后点一下就能再次发送。\n- 一次只发送一个 payload，等它启动后再发送下一个。\n- 端口 9021 让每个 payload 在各自的进程里运行。在端口 9090（GoldHEN 自带的加载器）上，所有 payload 共享一个进程。\n\n发送你自己的 payload 尚未在 PS4 上测试。",
   faq_search: "搜索问题",
   faq_no_match: "没有与搜索相符的问题。",
+  changelog_intro: "PS4Upload 每个版本的变化，以及是否有更新的版本。",
+  update_title: "更新",
+  update_check: "检查更新",
+  update_current: "你使用的是最新版本（{version}）。",
+  update_newer: "有新版本可用：{latest}。你当前是 {version}。",
+  update_none: "还没有发布任何版本。",
+  update_open_release: "打开发布页面",
+  update_failed: "无法检查更新。请检查网络连接后重试。",
+  update_how: "应用不会自动更新：请从发布页面下载新版本，直接覆盖安装当前版本。",
+  update_test_versions: "目前 PS4Upload 的每个发布版本都是测试版，所以检查时会包含它们。",
+  about_whats_new_link: "新功能和更新",
+  faq_updates_q: "怎么知道有新版本？",
+  faq_updates_a: "打开“新功能”：应用会向 GitHub 查询是否有更新的发布版本，并链接到它的页面。应用不会自动更新：请从发布页面下载新版本，直接覆盖安装当前版本。",
 };
 
 export default zhCN;
