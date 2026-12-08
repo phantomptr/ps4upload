@@ -290,11 +290,15 @@ static int backup_info(const np_env_t *env, uint32_t uid, unsigned *slot) {
     char path[200], line[64];
     FILE *f;
     unsigned s;
+    int bol = 1; /* the chunk starts a line: a long row comes in several, only its start counts */
     *slot = 0;
     backup_path(env, path, sizeof path, uid);
     f = fopen(path, "r");
     if (!f) return 0;
     while (fgets(line, sizeof line, f)) {
+        int start = bol;
+        bol = strchr(line, '\n') != NULL;
+        if (!start) continue;
         if (line[0] == 'f') break;
         if (sscanf(line, "slot %u", &s) == 1) *slot = s;
     }
