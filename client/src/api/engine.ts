@@ -83,7 +83,7 @@ export function onEngineFailure(fn: FailureListener | null): void {
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
 export interface RequestOptions {
-  method?: "GET" | "POST";
+  method?: "GET" | "POST" | "PUT" | "DELETE";
   /** Sent as JSON. */
   json?: unknown;
   timeoutMs?: number;
@@ -2278,4 +2278,282 @@ export async function listPackageBuilds(opts?: RequestOptions): Promise<PackageB
 
 export async function cancelPackageBuild(id: string, opts?: RequestOptions): Promise<PackageBuild> {
   return parseBuild(await request(`/api/fpkg/builds/${q(id)}/cancel`, { method: "POST", ...opts }));
+}
+
+// ─── Network sources: NAS and servers (SMB, FTP, FTPS, SFTP, WebDAV) ─────────────────────────────
+
+export type SourceProtocol = "smb" | "ftp" | "ftps" | "sftp" | "webdav" | "webdavs";
+
+export const SOURCE_PROTOCOLS: readonly SourceProtocol[] = ["smb", "ftp", "ftps", "sftp", "webdav", "webdavs"];
+
+/** A saved source as the engine lists it (never its password). */
+export interface Source {
+  id: string;
+  name: string;
+  protocol: SourceProtocol;
+  host: string;
+  port: number;
+  /** SMB: the share. */
+  share: string;
+  user: string;
+  startPath: string;
+  /** SFTP/FTP: paths from the server's own `/`. */
+  fromRoot: boolean;
+  /** The server key the user accepted ("SHA256:..."), if any. */
+  hostKey: string;
+  /** WebDAV over HTTPS: a self-signed certificate is accepted. */
+  insecureTls: boolean;
+  hasSecret: boolean;
+}
+
+/** What the add/edit form sends. A password left empty keeps the saved one (editing). */
+export interface SourceForm {
+  name: string;
+  protocol: SourceProtocol;
+  host: string;
+  port?: number;
+  share?: string;
+  user?: string;
+  startPath?: string;
+  fromRoot?: boolean;
+  insecureTls?: boolean;
+  password?: string;
+  keyPem?: string;
+  keyPassphrase?: string;
+}
+
+export function parseSource(v: unknown): Source | null {
+  const o = obj(v);
+  const id = str(o, "id");
+  const protocol = SOURCE_PROTOCOLS.find((p) => p === o.protocol);
+  if (!id || !protocol) return null;
+  return {
+    id,
+    name: str(o, "name") ?? id,
+    protocol,
+    host: str(o, "host") ?? "",
+    port: num(o.port),
+    share: str(o, "share") ?? "",
+    user: str(o, "user") ?? "",
+    startPath: str(o, "start_path") ?? "",
+    fromRoot: o.from_root === true,
+    hostKey: str(o, "host_key") ?? "",
+    insecureTls: o.insecure_tls === true,
+    hasSecret: o.has_secret === true,
+  };
+}
+
+function sourceBody(form: SourceForm, id?: string): unknown {
+  return {
+    id,
+    source: {
+      name: form.name,
+      protocol: form.protocol,
+      host: form.host,
+      port: form.port || undefined,
+      share: form.share ?? "",
+      user: form.user ?? "",
+      start_path: form.startPath ?? "",
+      from_root: form.fromRoot ?? false,
+      insecure_tls: form.insecureTls ?? false,
+    },
+    password: form.password || undefined,
+    key_pem: form.keyPem || undefined,
+    key_passphrase: form.keyPassphrase || undefined,
+  };
+}
+
+export async function listSources(opts?: RequestOptions): Promise<Source[]> {
+  const json = obj(await request("/api/sources", opts));
+  const out: Source[] = [];
+  for (const item of Array.isArray(json.sources) ? json.sources : []) {
+    const s = parseSource(item);
+    if (s) out.push(s);
+  }
+  return out;
+}
+
+export async function addSource(form: SourceForm, opts?: RequestOptions): Promise<Source> {
+  const s = parseSource(
+    await request("/api/sources", { method: "POST", json: sourceBody(form), timeoutMs: 30000, ...opts }),
+  );
+  if (!s) throw new EngineError("bad_response", "/api/sources: no source");
+  return s;
+}
+
+export async function updateSource(id: string, form: SourceForm, opts?: RequestOptions): Promise<Source> {
+  const route = `/api/sources/${q(id)}`;
+  const s = parseSource(await request(route, { method: "PUT", json: sourceBody(form), timeoutMs: 30000, ...opts }));
+  if (!s) throw new EngineError("bad_response", `${route}: no source`);
+  return s;
+}
+
+export async function deleteSource(id: string, opts?: RequestOptions): Promise<void> {
+  await request(`/api/sources/${q(id)}`, { method: "DELETE", ...opts });
+}
+
+/** How trying a source went: `hostKey` is a server key to accept before it can be used. */
+export interface SourceTest {
+  ok: boolean;
+  error: string;
+  reason: string;
+  hint: string;
+  hostKey: string;
+}
+
+function parseSourceTest(v: unknown): SourceTest {
+  const o = obj(v);
+  return {
+    ok: o.ok === true,
+    error: str(o, "error") ?? "",
+    reason: str(o, "reason") ?? "",
+    hint: str(o, "hint") ?? "",
+    hostKey: str(o, "host_key") ?? "",
+  };
+}
+
+export async function testSource(id: string, opts?: RequestOptions): Promise<SourceTest> {
+  return parseSourceTest(
+    await request(`/api/sources/${q(id)}/test`, { method: "POST", timeoutMs: 45000, ...opts }),
+  );
+}
+
+/** Tries a source before it is saved (`id` when editing one: its saved password is used). */
+export async function testSourceForm(form: SourceForm, id?: string, opts?: RequestOptions): Promise<SourceTest> {
+  return parseSourceTest(
+    await request("/api/sources/test", { method: "POST", json: sourceBody(form, id), timeoutMs: 45000, ...opts }),
+  );
+}
+
+export async function acceptSourceKey(id: string, fingerprint: string, opts?: RequestOptions): Promise<void> {
+  await request(`/api/sources/${q(id)}/host-key`, {
+    method: "POST",
+    json: { fingerprint },
+    timeoutMs: 30000,
+    ...opts,
+  });
+}
+
+/** The shares an SMB server offers (for the form's share field). */
+export async function listSourceShares(form: SourceForm, id?: string, opts?: RequestOptions): Promise<string[]> {
+  const json = obj(
+    await request("/api/sources/shares", { method: "POST", json: sourceBody(form, id), timeoutMs: 30000, ...opts }),
+  );
+  const out: string[] = [];
+  for (const item of Array.isArray(json.shares) ? json.shares : []) {
+    const name = str(obj(item), "name");
+    if (name) out.push(name);
+  }
+  return out;
+}
+
+export interface SourceEntry {
+  name: string;
+  isDir: boolean;
+  size: number;
+  mtime: number;
+}
+
+export interface SourcePage {
+  entries: SourceEntry[];
+  nextCursor: string;
+}
+
+/** `remote://<id>/<path>`: how a file on a saved source travels through the app. A name's `%` and
+ *  `\` are escaped, as the engine reads them. */
+export function sourcePath(id: string, path: string): string {
+  const segs = path
+    .split("/")
+    .filter((s) => s !== "")
+    .map((s) => s.replace(/%/g, "%25").replace(/\\/g, "%5C"));
+  return `remote://${id}/${segs.join("/")}`;
+}
+
+/** A `remote://` path's source id and the folder path on it (names unescaped), or null. */
+export function parseSourcePath(remote: string): { id: string; path: string } | null {
+  const m = /^remote:\/\/([A-Za-z0-9_-]{1,64})(\/.*)?$/.exec(remote.trim());
+  if (!m) return null;
+  const path = (m[2] ?? "/")
+    .split("/")
+    .filter((s) => s !== "")
+    .map((s) => {
+      try {
+        return decodeURIComponent(s);
+      } catch {
+        return s;
+      }
+    })
+    .join("/");
+  return { id: m[1], path: `/${path}` };
+}
+
+export function isSourcePath(path: string): boolean {
+  return path.trim().startsWith("remote://");
+}
+
+export async function browseSource(path: string, cursor?: string, opts?: RequestOptions): Promise<SourcePage> {
+  const json = obj(
+    await request("/api/sources/browse", {
+      method: "POST",
+      json: { path, cursor: cursor || undefined },
+      timeoutMs: 60000,
+      ...opts,
+    }),
+  );
+  const entries: SourceEntry[] = [];
+  for (const item of Array.isArray(json.entries) ? json.entries : []) {
+    const o = obj(item);
+    const name = str(o, "name");
+    if (!name) continue;
+    entries.push({ name, isDir: o.is_dir === true, size: num(o.size), mtime: num(o.mtime) });
+  }
+  return { entries, nextCursor: str(json, "next_cursor") ?? "" };
+}
+
+export type FetchState = "running" | "done" | "failed" | "cancelled";
+
+/** A copy from a source to this computer (the first half of sending it to the PS4). */
+export interface SourceFetch {
+  id: string;
+  src: string;
+  localPath: string;
+  state: FetchState;
+  bytesDone: number;
+  bytesTotal: number;
+  filesDone: number;
+  filesTotal: number;
+  error: string;
+}
+
+function parseFetch(v: unknown): SourceFetch {
+  const o = obj(v);
+  const states: FetchState[] = ["running", "done", "failed", "cancelled"];
+  return {
+    id: str(o, "id") ?? "",
+    src: str(o, "src") ?? "",
+    localPath: str(o, "local_path") ?? "",
+    state: states.find((s) => s === o.state) ?? "running",
+    bytesDone: num(o.bytes_done),
+    bytesTotal: num(o.bytes_total),
+    filesDone: num(o.files_done),
+    filesTotal: num(o.files_total),
+    error: str(o, "error") ?? "",
+  };
+}
+
+/** Starts copying a file or folder from a source to one of the engine's folders. */
+export async function startSourceFetch(path: string, opts?: RequestOptions): Promise<SourceFetch> {
+  const f = parseFetch(
+    await request("/api/sources/fetch", { method: "POST", json: { path }, timeoutMs: 120000, ...opts }),
+  );
+  if (!f.id) throw new EngineError("bad_response", "/api/sources/fetch: no id");
+  return f;
+}
+
+export async function sourceFetchStatus(id: string, opts?: RequestOptions): Promise<SourceFetch> {
+  return parseFetch(await request(`/api/sources/fetch/${q(id)}`, { quiet: true, ...opts }));
+}
+
+export async function cancelSourceFetch(id: string, opts?: RequestOptions): Promise<void> {
+  await request(`/api/sources/fetch/${q(id)}/cancel`, { method: "POST", ...opts });
 }

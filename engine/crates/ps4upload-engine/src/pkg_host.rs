@@ -6,6 +6,10 @@
 //! its own random 128-bit token; anything else is a 404. Range requests are answered (the
 //! installer resumes and reads in pieces). A registration ends when the engine stops or after
 //! [`IDLE_LIMIT`] without a request.
+//!
+//! A package can also live on a saved network source (`remote://<id>/<path>`, see `sources`):
+//! the engine then reads it from the source piece by piece as the PS4 asks for it, so nothing
+//! is copied to this computer first.
 
 use std::collections::HashMap;
 use std::net::{IpAddr, SocketAddr};
@@ -30,6 +34,8 @@ pub const LAN_PORT: u16 = 19124;
 /// A registration nobody asked for in this long is dropped.
 pub const IDLE_LIMIT: Duration = Duration::from_secs(6 * 3600);
 const CHUNK: usize = 1 << 20;
+/// A read from a network source asks for this much at a time (fewer round trips).
+const REMOTE_CHUNK: usize = 4 << 20;
 
 /// What the installer needs from a package's header (offsets checked on a real PS4 package).
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -81,8 +87,26 @@ pub fn parse_header(b: &[u8]) -> Option<PkgInfo> {
     })
 }
 
+/// Where a registered package's bytes come from.
+#[derive(Clone)]
+pub enum Src {
+    /// A file on this computer.
+    Local(PathBuf),
+    /// A file on a saved network source, opened for reading (`remote://` name kept for logs).
+    Remote(Arc<dyn crate::sources::RemoteFile>, String),
+}
+
+impl Src {
+    fn same_as(&self, path: &Path) -> bool {
+        match self {
+            Src::Local(p) => p == path,
+            Src::Remote(_, name) => Path::new(name) == path,
+        }
+    }
+}
+
 struct Entry {
-    path: PathBuf,
+    src: Src,
     size: u64,
     last: Instant,
 }
@@ -97,6 +121,11 @@ pub struct PkgHost {
 impl PkgHost {
     /// Registers `path` and returns its token.
     pub fn register(&self, path: &Path, size: u64) -> String {
+        self.register_src(Src::Local(path.to_path_buf()), size)
+    }
+
+    /// Registers a package from anywhere and returns its token.
+    pub fn register_src(&self, src: Src, size: u64) -> String {
         let mut t = [0u8; 16];
         getrandom_fill(&mut t);
         let token: String = t.iter().map(|b| format!("{b:02x}")).collect();
@@ -105,7 +134,7 @@ impl PkgHost {
         e.insert(
             token.clone(),
             Entry {
-                path: path.to_path_buf(),
+                src,
                 size,
                 last: Instant::now(),
             },
@@ -119,10 +148,10 @@ impl PkgHost {
             .lock()
             .unwrap()
             .values()
-            .any(|v| v.path == path && v.last.elapsed() < within)
+            .any(|v| v.src.same_as(path) && v.last.elapsed() < within)
     }
 
-    fn lookup(&self, token: &str) -> Option<(PathBuf, u64)> {
+    fn lookup(&self, token: &str) -> Option<(Src, u64)> {
         let mut e = self.entries.lock().unwrap();
         let v = e.get_mut(token)?;
         if v.last.elapsed() >= IDLE_LIMIT {
@@ -130,7 +159,7 @@ impl PkgHost {
             return None;
         }
         v.last = Instant::now();
-        Some((v.path.clone(), v.size))
+        Some((v.src.clone(), v.size))
     }
 
     /// Starts the network listener once (on [`LAN_PORT`], or any free port when that is taken)
@@ -220,7 +249,7 @@ async fn serve(
     UrlPath((token, _name)): UrlPath<(String, String)>,
     headers: HeaderMap,
 ) -> Response {
-    let Some((path, size)) = host.lookup(&token) else {
+    let Some((src, size)) = host.lookup(&token) else {
         return StatusCode::NOT_FOUND.into_response();
     };
     let range = match parse_range(
@@ -253,6 +282,44 @@ async fn serve(
     if method == Method::HEAD {
         return resp.body(Body::empty()).unwrap().into_response();
     }
+    let path = match src {
+        Src::Local(path) => path,
+        Src::Remote(file, _) => {
+            // Read from the source as the PS4 asks: one piece at a time, the next one only once
+            // the PS4 has taken the last.
+            let stream = futures_util::stream::unfold((start, len), move |(at, left)| {
+                let file = Arc::clone(&file);
+                async move {
+                    if left == 0 {
+                        return None;
+                    }
+                    let want = (REMOTE_CHUNK as u64).min(left);
+                    match file.read_at(at, want).await {
+                        Ok(b) if b.is_empty() => None,
+                        Ok(b) => {
+                            let n = b.len() as u64;
+                            Some((
+                                Ok::<_, std::io::Error>(axum::body::Bytes::from(b)),
+                                (at + n, left.saturating_sub(n)),
+                            ))
+                        }
+                        Err(e) => {
+                            ps4upload_core::clog!(
+                                Warn,
+                                "install",
+                                "reading the package from its source failed: {e}"
+                            );
+                            Some((Err(std::io::Error::other(e.to_string())), (at, 0)))
+                        }
+                    }
+                }
+            });
+            return resp
+                .body(Body::from_stream(stream))
+                .unwrap()
+                .into_response();
+        }
+    };
     let mut f = match tokio::fs::File::open(&path).await {
         Ok(f) => f,
         Err(_) => return StatusCode::NOT_FOUND.into_response(),
@@ -297,13 +364,14 @@ pub fn lan_ip_for(console: &str) -> std::io::Result<IpAddr> {
 pub struct StreamBody {
     #[serde(alias = "host", alias = "console")]
     addr: Option<String>,
-    /// The .pkg on this computer.
+    /// The .pkg on this computer, or on a saved source (`remote://<id>/<path>`).
     src: Option<String>,
 }
 
 /// `POST /api/ps4/install/stream {addr, src}` → `{ok:true, task, content_id, title_id, type,
 /// size, patch, url}`: the PS4's installer downloads `src` from this computer and installs it.
-/// Progress: `GET /api/ps4/install/status`.
+/// `src` may be on a saved network source (`remote://<id>/<path>`): the engine passes it on from
+/// there as the PS4 reads it. Progress: `GET /api/ps4/install/status`.
 pub async fn install_stream(State(st): State<AppState>, Json(b): Json<StreamBody>) -> Response {
     let Some(addr) = crate::need_addr(b.addr) else {
         return crate::missing_addr();
@@ -315,10 +383,17 @@ pub async fn install_stream(State(st): State<AppState>, Json(b): Json<StreamBody
             "src is the .pkg on this computer",
         );
     };
-    let path = PathBuf::from(&src);
-    let (info, size) = match read_info(&path) {
-        Ok(v) => v,
-        Err(e) => return api_err(StatusCode::BAD_REQUEST, "not_a_package", e),
+    let (source, info, size) = if crate::sources::path::is_remote(src.trim()) {
+        match read_remote_info(src.trim()).await {
+            Ok(v) => v,
+            Err(r) => return *r,
+        }
+    } else {
+        let path = PathBuf::from(&src);
+        match read_info(&path) {
+            Ok((info, size)) => (Src::Local(path), info, size),
+            Err(e) => return api_err(StatusCode::BAD_REQUEST, "not_a_package", e),
+        }
     };
     let Some(ty) = info.bgft_type else {
         return api_err(
@@ -360,7 +435,7 @@ pub async fn install_stream(State(st): State<AppState>, Json(b): Json<StreamBody
             )
         }
     };
-    let token = st.pkg_host.register(&path, size);
+    let token = st.pkg_host.register_src(source, size);
     let url = format!(
         "http://{ip}:{port}/pkg-host/{token}/{}.pkg",
         info.content_id
@@ -401,6 +476,24 @@ pub async fn install_stream(State(st): State<AppState>, Json(b): Json<StreamBody
         o.insert("url".into(), json!(url));
     }
     Json(v).into_response()
+}
+
+/// A package on a saved source: opened, and its header read.
+async fn read_remote_info(src: &str) -> Result<(Src, PkgInfo, u64), Box<Response>> {
+    let (file, _) = crate::sources::api::open_file(src)
+        .await
+        .map_err(|e| Box::new(crate::sources::api::remote_err(&e)))?;
+    let size = file.size();
+    let head = file
+        .read_at(0, HEADER_NEED as u64)
+        .await
+        .map_err(|e| Box::new(crate::sources::api::remote_err(&e)))?;
+    let not = |m: &str| Box::new(api_err(StatusCode::BAD_REQUEST, "not_a_package", m));
+    if head.len() < HEADER_NEED {
+        return Err(not("this is not a PS4 package (too short)"));
+    }
+    let info = parse_header(&head).ok_or_else(|| not("this is not a PS4 package"))?;
+    Ok((Src::Remote(file, src.to_string()), info, size))
 }
 
 fn read_info(path: &Path) -> Result<(PkgInfo, u64), String> {
@@ -507,6 +600,30 @@ mod tests {
         assert!(nope.starts_with(b"HTTP/1.1 404"));
         let other = get("/api/version".into(), None).await;
         assert!(other.starts_with(b"HTTP/1.1 404"));
+
+        // A package on a network source is read from it as the PS4 asks, ranges too.
+        let big: Vec<u8> = (0..(9u32 << 20)).map(|i| (i % 249) as u8).collect();
+        let mem = crate::sources::MemFs::new(&[("/g/x.pkg", big.as_slice())]);
+        let file = {
+            use crate::sources::RemoteFs;
+            mem.open("/g/x.pkg").await.unwrap()
+        };
+        let remote = host.register_src(
+            Src::Remote(file, "remote://nas-1/g/x.pkg".into()),
+            big.len() as u64,
+        );
+        assert!(host.served_within(Path::new("remote://nas-1/g/x.pkg"), IDLE_LIMIT));
+        let whole = get(format!("/pkg-host/{remote}/x.pkg"), None).await;
+        assert!(whole.starts_with(b"HTTP/1.1 200"));
+        assert!(whole.ends_with(&big[big.len() - 5000..]));
+        let at = 5u64 << 20;
+        let part = get(
+            format!("/pkg-host/{remote}/x.pkg"),
+            Some("bytes=5242880-5242899"),
+        )
+        .await;
+        assert!(String::from_utf8_lossy(&part).starts_with("HTTP/1.1 206"));
+        assert!(part.ends_with(&big[at as usize..at as usize + 20]));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

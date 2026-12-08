@@ -1,0 +1,463 @@
+//! Network sources: the user's own servers (SMB, FTP, FTPS, SFTP, WebDAV) as places to browse
+//! for packages, read through one interface.
+//!
+//! A file on a saved server travels as a `remote://<source-id>/<path>` string (see [`path`]).
+//! The engine resolves it against the saved sources ([`store`]) and reads it through
+//! [`RemoteFs`]: listing for the app's browser and the library scan, positioned reads for Stream
+//! & install (the package server serves it to the PS4 piece by piece) and for uploads to the PS4.
+//! Only reads: nothing here changes anything on a server.
+
+pub mod api;
+#[cfg(test)]
+pub(crate) mod contract;
+pub mod fetch;
+pub mod ftp_fs;
+pub mod hints;
+pub mod host_key;
+mod http_digest;
+pub(crate) mod name_bytes;
+pub mod path;
+pub mod pool;
+pub mod sftp_fs;
+pub mod smb_fs;
+pub mod store;
+pub mod webdav_fs;
+
+#[cfg(test)]
+use std::collections::BTreeMap;
+#[cfg(test)]
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
+#[cfg(test)]
+use std::sync::Mutex;
+
+use serde::Serialize;
+
+/// Most entries one listing call returns; the rest follow through `next_cursor`.
+pub const PAGE: usize = 200;
+
+/// How long a folder's listing is kept for the pages after its first one.
+const PAGES_KEEP: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// The paging of a backend that lists a folder whole (FTP, SFTP, SMB, WebDAV): the first page
+/// lists it and keeps the listing, and the pages after it (asked with a cursor) are cut from
+/// that. Kept for one folder, for [`PAGES_KEEP`], until its last page is handed out.
+#[derive(Default)]
+pub(crate) struct Pages(std::sync::Mutex<Option<KeptListing>>);
+
+type KeptListing = (String, std::time::Instant, Arc<Vec<Entry>>);
+
+impl Pages {
+    pub(crate) async fn page<F, Fut>(
+        &self,
+        path: &str,
+        cursor: Option<String>,
+        list: F,
+    ) -> Result<Page, RemoteError>
+    where
+        F: FnOnce() -> Fut,
+        Fut: std::future::Future<Output = Result<Vec<Entry>, RemoteError>>,
+    {
+        let from = cursor.and_then(|c| c.parse::<usize>().ok()).unwrap_or(0);
+        let kept = (from > 0)
+            .then(|| {
+                let g = self.0.lock().unwrap_or_else(|e| e.into_inner());
+                g.as_ref()
+                    .filter(|(p, at, _)| p == path && at.elapsed() < PAGES_KEEP)
+                    .map(|(_, _, all)| Arc::clone(all))
+            })
+            .flatten();
+        let all = match kept {
+            Some(all) => all,
+            None => {
+                let all = Arc::new(list().await?);
+                *self.0.lock().unwrap_or_else(|e| e.into_inner()) = Some((
+                    path.to_string(),
+                    std::time::Instant::now(),
+                    Arc::clone(&all),
+                ));
+                all
+            }
+        };
+        let from = from.min(all.len());
+        let to = (from + PAGE).min(all.len());
+        if to >= all.len() {
+            let mut g = self.0.lock().unwrap_or_else(|e| e.into_inner());
+            if g.as_ref().is_some_and(|(_, _, a)| Arc::ptr_eq(a, &all)) {
+                *g = None;
+            }
+        }
+        Ok(Page {
+            entries: all[from..to].to_vec(),
+            next_cursor: (to < all.len()).then(|| to.to_string()),
+        })
+    }
+}
+
+#[derive(Clone, Debug, Serialize, PartialEq)]
+pub struct Entry {
+    pub name: String,
+    pub is_dir: bool,
+    pub size: u64,
+    pub mtime: Option<i64>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Page {
+    pub entries: Vec<Entry>,
+    pub next_cursor: Option<String>,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum RemoteError {
+    #[error("{0}")]
+    BadPath(String),
+    #[error("The source '{0}' no longer exists")]
+    UnknownConnection(String),
+    #[error("Sign-in failed: {0}")]
+    Auth(String),
+    #[error("Can't reach {0}")]
+    Unreachable(String),
+    #[error("{0}")]
+    NotFound(String),
+    #[error("{0}")]
+    Io(String),
+    /// The server (or this protocol) cannot do what was asked.
+    #[error("{0}")]
+    Unsupported(String),
+    /// The server's identity (SFTP host key, FTPS certificate) is not the one the user accepted.
+    #[error("Sign-in failed: {}", if *changed { "the server's key has changed since you last connected" } else { "unknown server key — accept it to connect" })]
+    HostKey { fingerprint: String, changed: bool },
+}
+
+#[allow(clippy::double_must_use)] // async_trait expands to a must_use future
+#[async_trait::async_trait]
+pub trait RemoteFile: Send + Sync {
+    fn size(&self) -> u64;
+    async fn read_at(&self, offset: u64, len: u64) -> Result<Vec<u8>, RemoteError>;
+}
+
+#[allow(clippy::double_must_use)] // async_trait expands to a must_use future
+#[async_trait::async_trait]
+pub trait RemoteFs: Send + Sync {
+    /// SFTP/FTP: the folder the server signed in to, as a server path.
+    fn login_dir(&self) -> Option<String> {
+        None
+    }
+    async fn list(&self, path: &str, cursor: Option<String>) -> Result<Page, RemoteError>;
+    async fn stat(&self, path: &str) -> Result<Entry, RemoteError>;
+    async fn open(&self, path: &str) -> Result<Arc<dyn RemoteFile>, RemoteError>;
+    /// Every regular file under `path`, as (path relative to `path`, entry), capped at `limit`.
+    async fn walk(&self, path: &str, limit: usize) -> Result<Vec<(String, Entry)>, RemoteError> {
+        let never = std::sync::atomic::AtomicBool::new(false);
+        self.walk_until(path, limit, &never).await
+    }
+
+    /// [`Self::walk`], ending with [`walk_cancelled`] between folders once `cancel` is set.
+    async fn walk_until(
+        &self,
+        path: &str,
+        limit: usize,
+        cancel: &std::sync::atomic::AtomicBool,
+    ) -> Result<Vec<(String, Entry)>, RemoteError>;
+}
+
+/// What a walk ends with when told to stop.
+pub(crate) fn walk_cancelled() -> RemoteError {
+    RemoteError::Io("cancelled".to_string())
+}
+
+/// Milliseconds since the epoch.
+pub(crate) fn now_ms() -> u128 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0)
+}
+
+/// A fresh, empty folder for one test, under the OS temp folder.
+#[cfg(test)]
+pub(crate) fn test_dir(tag: &str) -> std::path::PathBuf {
+    static N: AtomicUsize = AtomicUsize::new(0);
+    let d = std::env::temp_dir().join(format!(
+        "ps4upload-sources-{tag}-{}-{}-{}",
+        std::process::id(),
+        N.fetch_add(1, Ordering::SeqCst),
+        now_ms()
+    ));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+#[cfg(test)]
+/// An in-memory tree standing in for a server in tests. Folders are implied by file paths.
+pub(crate) struct MemFs {
+    files: Arc<Mutex<BTreeMap<String, Vec<u8>>>>,
+    fail_reads: Arc<AtomicUsize>,
+    fail_lists: AtomicUsize,
+}
+
+#[cfg(test)]
+impl MemFs {
+    pub fn new(files: &[(&str, &[u8])]) -> Self {
+        let map = files.iter().map(|(p, b)| (normal(p), b.to_vec())).collect();
+        Self {
+            files: Arc::new(Mutex::new(map)),
+            fail_reads: Arc::new(AtomicUsize::new(0)),
+            fail_lists: AtomicUsize::new(0),
+        }
+    }
+
+    /// The next `n` listings fail as a dropped connection would.
+    pub fn fail_next_lists(&self, n: usize) {
+        self.fail_lists.store(n, Ordering::SeqCst);
+    }
+
+    /// Adds (or replaces) files; tests sharing one server each add their own.
+    pub fn add(&self, files: &[(&str, &[u8])]) {
+        let mut map = self.files.lock().unwrap();
+        for (p, b) in files {
+            map.insert(normal(p), b.to_vec());
+        }
+    }
+
+    /// The next `n` reads fail as a dropped connection would.
+    pub fn fail_next_reads(&self, n: usize) {
+        self.fail_reads.store(n, Ordering::SeqCst);
+    }
+
+    fn children(&self, dir: &str) -> Vec<Entry> {
+        let prefix = if dir == "/" {
+            "/".to_string()
+        } else {
+            format!("{dir}/")
+        };
+        let files = self.files.lock().unwrap();
+        let mut out: BTreeMap<String, Entry> = BTreeMap::new();
+        for (p, b) in files.range(prefix.clone()..) {
+            let Some(rest) = p.strip_prefix(&prefix) else {
+                break;
+            };
+            match rest.split_once('/') {
+                Some((d, _)) => {
+                    out.entry(d.to_string()).or_insert(Entry {
+                        name: d.to_string(),
+                        is_dir: true,
+                        size: 0,
+                        mtime: None,
+                    });
+                }
+                None => {
+                    out.insert(
+                        rest.to_string(),
+                        Entry {
+                            name: rest.to_string(),
+                            is_dir: false,
+                            size: b.len() as u64,
+                            mtime: None,
+                        },
+                    );
+                }
+            }
+        }
+        out.into_values().collect()
+    }
+
+    fn is_dir(&self, dir: &str) -> bool {
+        dir == "/" || !self.children(dir).is_empty()
+    }
+}
+
+#[cfg(test)]
+fn normal(p: &str) -> String {
+    let segs: Vec<&str> = p
+        .split('/')
+        .filter(|s| !s.is_empty() && *s != ".")
+        .collect();
+    format!("/{}", segs.join("/"))
+}
+
+#[cfg(test)]
+struct MemFile {
+    bytes: Vec<u8>,
+    fail_reads: Arc<AtomicUsize>,
+}
+
+#[cfg(test)]
+#[async_trait::async_trait]
+impl RemoteFile for MemFile {
+    fn size(&self) -> u64 {
+        self.bytes.len() as u64
+    }
+
+    async fn read_at(&self, offset: u64, len: u64) -> Result<Vec<u8>, RemoteError> {
+        #[allow(deprecated)]
+        if self
+            .fail_reads
+            .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
+            .is_ok()
+        {
+            return Err(RemoteError::Io("connection reset".into()));
+        }
+        let start = (offset as usize).min(self.bytes.len());
+        let end = (start + len as usize).min(self.bytes.len());
+        Ok(self.bytes[start..end].to_vec())
+    }
+}
+
+#[cfg(test)]
+#[async_trait::async_trait]
+impl RemoteFs for MemFs {
+    fn login_dir(&self) -> Option<String> {
+        Some("/home/me".into())
+    }
+
+    async fn list(&self, path: &str, cursor: Option<String>) -> Result<Page, RemoteError> {
+        #[allow(deprecated)]
+        if self
+            .fail_lists
+            .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
+            .is_ok()
+        {
+            return Err(RemoteError::Io("connection reset".into()));
+        }
+        let dir = normal(path);
+        if !self.is_dir(&dir) {
+            return Err(RemoteError::NotFound(format!("{dir} not found")));
+        }
+        let all = self.children(&dir);
+        let from = cursor.and_then(|c| c.parse::<usize>().ok()).unwrap_or(0);
+        let to = (from + PAGE).min(all.len());
+        Ok(Page {
+            entries: all[from.min(to)..to].to_vec(),
+            next_cursor: (to < all.len()).then(|| to.to_string()),
+        })
+    }
+
+    async fn stat(&self, path: &str) -> Result<Entry, RemoteError> {
+        let p = normal(path);
+        let name = p.rsplit('/').next().unwrap_or("").to_string();
+        if let Some(b) = self.files.lock().unwrap().get(&p) {
+            return Ok(Entry {
+                name,
+                is_dir: false,
+                size: b.len() as u64,
+                mtime: None,
+            });
+        }
+        if self.is_dir(&p) {
+            return Ok(Entry {
+                name,
+                is_dir: true,
+                size: 0,
+                mtime: None,
+            });
+        }
+        Err(RemoteError::NotFound(format!("{p} not found")))
+    }
+
+    async fn open(&self, path: &str) -> Result<Arc<dyn RemoteFile>, RemoteError> {
+        let p = normal(path);
+        let bytes = self
+            .files
+            .lock()
+            .unwrap()
+            .get(&p)
+            .cloned()
+            .ok_or_else(|| RemoteError::NotFound(format!("{p} not found")))?;
+        Ok(Arc::new(MemFile {
+            bytes,
+            fail_reads: Arc::clone(&self.fail_reads),
+        }))
+    }
+
+    async fn walk_until(
+        &self,
+        path: &str,
+        limit: usize,
+        cancel: &std::sync::atomic::AtomicBool,
+    ) -> Result<Vec<(String, Entry)>, RemoteError> {
+        if cancel.load(std::sync::atomic::Ordering::Relaxed) {
+            return Err(walk_cancelled());
+        }
+        let dir = normal(path);
+        let prefix = if dir == "/" {
+            "/".to_string()
+        } else {
+            format!("{dir}/")
+        };
+        let files = self.files.lock().unwrap();
+        Ok(files
+            .range(prefix.clone()..)
+            .take_while(|(p, _)| p.starts_with(&prefix))
+            .take(limit)
+            .map(|(p, b)| {
+                let rel = p[prefix.len()..].to_string();
+                let name = rel.rsplit('/').next().unwrap_or("").to_string();
+                (
+                    rel,
+                    Entry {
+                        name,
+                        is_dir: false,
+                        size: b.len() as u64,
+                        mtime: None,
+                    },
+                )
+            })
+            .collect())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn pages_after_the_first_are_cut_from_one_listing() {
+        let pages = Pages::default();
+        let calls = AtomicUsize::new(0);
+        let listing = || async {
+            calls.fetch_add(1, Ordering::SeqCst);
+            Ok((0..450)
+                .map(|i| Entry {
+                    name: format!("f{i:03}"),
+                    is_dir: false,
+                    size: 1,
+                    mtime: None,
+                })
+                .collect::<Vec<_>>())
+        };
+        let p1 = pages.page("/big", None, listing).await.unwrap();
+        let p2 = pages.page("/big", p1.next_cursor, listing).await.unwrap();
+        let p3 = pages.page("/big", p2.next_cursor, listing).await.unwrap();
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        assert_eq!(
+            (p1.entries.len(), p2.entries.len(), p3.entries.len()),
+            (PAGE, PAGE, 50)
+        );
+        assert_eq!(p2.entries[0].name, "f200");
+        assert!(p3.next_cursor.is_none());
+        let again = pages.page("/big", None, listing).await.unwrap();
+        pages
+            .page("/other", again.next_cursor, listing)
+            .await
+            .unwrap();
+        assert_eq!(calls.load(Ordering::SeqCst), 3);
+    }
+
+    #[tokio::test]
+    async fn memfs_meets_the_contract() {
+        let fs = MemFs::new(&[("/g/a.bin", b"0123456789abcdefXYZ"), ("/g/sub/b", b"x")]);
+        contract::check(&fs, "/g").await;
+    }
+
+    #[tokio::test]
+    async fn memfs_can_fail_reads_for_retry_tests() {
+        let fs = MemFs::new(&[("/a", b"xy")]);
+        let f = fs.open("/a").await.unwrap();
+        fs.fail_next_reads(1);
+        assert!(f.read_at(0, 2).await.is_err());
+        assert_eq!(f.read_at(0, 2).await.unwrap(), b"xy");
+    }
+}

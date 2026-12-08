@@ -19,6 +19,7 @@ mod payloads;
 mod power;
 pub(crate) mod route;
 mod saves;
+mod sources;
 mod storage;
 mod transfers;
 
@@ -92,6 +93,7 @@ fn all() -> &'static [ToolDef] {
             cheats::tools(),
             payloads::tools(),
             power::tools(),
+            sources::tools(),
             api::tools(),
         ]
         .into_iter()

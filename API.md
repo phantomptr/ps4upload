@@ -321,6 +321,40 @@ strictly inside `/data` (or `/user/data`) that the helper's own rules allow, nev
 `/data/ps4upload`: so never `/system*`, `/user/app`, `/user/patch`, `/user/addcont` or save data.
 Every path is checked again whoever asks. Not tried on a PS4 yet.
 
+## Network sources (NAS and servers)
+
+| Route | Answer |
+|---|---|
+| `GET /api/sources` | `{"sources":[{"id","name","protocol","host","port","share","user","start_path","from_root","host_key","insecure_tls","has_secret"}]}`: never a password |
+| `POST /api/sources` `{"source":{"name","protocol","host","port"?,"share"?,"user"?,"start_path"?,"from_root"?,"insecure_tls"?},"password"?,"key_pem"?,"key_passphrase"?}` | The saved source (as listed); no name or server: 400 `bad_request` |
+| `PUT /api/sources/{id}` (the same body) | The changed source; no password keeps the saved one (unless the server or protocol changed) |
+| `DELETE /api/sources/{id}` | `{"ok":true}`; its password goes too |
+| `POST /api/sources/{id}/test` | `{"ok":true}` or `{"ok":false,"error","reason","hint"?,"host_key"?}` |
+| `POST /api/sources/test` (the add body, `"id"` when editing) | The same, for a source not saved yet; an edit that keeps its password sends it only to the same server and port |
+| `POST /api/sources/{id}/host-key` `{"fingerprint":"SHA256:..."}` | `{"ok":true}`: the server key the user accepted |
+| `GET /api/sources/{id}/shares`, `POST /api/sources/shares` (the add body) | `{"shares":[{"name","comment"}]}` (SMB) |
+| `POST /api/sources/browse` `{"path":"remote://<id>/<folder>","cursor"?}` | `{"entries":[{"name","is_dir","size","mtime"}],"next_cursor"}`: 200 entries a page |
+| `POST /api/sources/fetch` `{"path":"remote://<id>/<file or folder>","dest_dir"?}` | `{"id","dest","local_path"}`: copies it to this computer in the background; already there: 409 `exists` |
+| `GET /api/sources/fetch/{id}` | `{"id","src","dest","local_path","state":"running"\|"done"\|"failed"\|"cancelled","bytes_done","bytes_total","files_done","files_total","error"}` |
+| `POST /api/sources/fetch/{id}/cancel` | `{"ok":true}`; a cut-off file is removed |
+
+`protocol` is `smb`, `ftp`, `ftps` (explicit TLS), `sftp`, `webdav` or `webdavs` (HTTPS). A file
+on a source is named `remote://<source id>/<path>` everywhere the API takes a package or folder:
+`GET /api/library/scan?dir=`, `GET /api/library/package?path=` (and its icon),
+`POST /api/ps4/install/preflight` and `POST /api/ps4/install/stream`. Stream & install then reads
+the package from the source as the PS4 asks for it (nothing is copied to this computer), serving
+it on the package server like a local file. To upload a file or folder from a source to the PS4,
+fetch it first and queue the copy (`local_path`) with `POST /api/transfers`.
+
+Passwords and SSH keys are stored in the data folder's `sources.json`, each encrypted (AES-256-GCM)
+with a key made for this install (`sources.key`, readable by this user only); the API, the logs and
+the bug report never show one, and a server's error that echoes one has it replaced by `***`.
+SFTP host keys and FTPS (and pinned WebDAV) certificates are trusted on first use: an unknown or
+changed one fails with reason `source_host_key` and its `host_key` fingerprint to accept. Other
+failures: `source_auth` (sign-in refused), `source_unreachable`, `not_found` (no such source,
+file or folder); each has a plain `hint` when there is one. A session is kept per source for two
+minutes and signed in again after a dropped connection. Not tried with a PS4 yet.
+
 ## Cheats and patches (GoldHEN)
 
 | Route | Answer |

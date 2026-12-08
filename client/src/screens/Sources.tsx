@@ -1,0 +1,756 @@
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useNavigate } from "react-router";
+import clsx from "clsx";
+import { ArrowUp, File, Folder, FolderSearch, Library, Loader2, PackagePlus, Pencil, Plus, Send, ShieldCheck, Trash2, X } from "lucide-react";
+import {
+  acceptSourceKey,
+  addSource,
+  browseSource,
+  deleteSource,
+  listSourceShares,
+  listSources,
+  sourcePath,
+  testSource,
+  testSourceForm,
+  updateSource,
+  SOURCE_PROTOCOLS,
+  type Source,
+  type SourceEntry,
+  type SourceForm,
+  type SourceProtocol,
+  type SourceTest,
+} from "../api/engine";
+import { Button } from "../components/Button";
+import { Card, PageHeader } from "../components/Card";
+import { Dialog } from "../components/Dialog";
+import { logAction } from "../lib/appLog";
+import { errorText } from "../lib/errorText";
+import { formatBytes } from "../lib/format";
+import { isPackagePath } from "../lib/install";
+import { parseFolders, uniqueFolders } from "../lib/library";
+import { safeGetItem, safeSetItem } from "../lib/safeStorage";
+import { useInstallQueue } from "../state/installQueue";
+import { useTr } from "../state/lang";
+import { useSelectedConsole } from "../state/selectedConsole";
+import { remoteName, sendFromSource } from "../state/sourceSend";
+
+/** Library's saved folders (screens/Library.tsx). */
+const LIBRARY_FOLDERS_KEY = "ps4upload.library.folders";
+
+const DEFAULT_PORTS: Record<SourceProtocol, number> = {
+  smb: 445,
+  ftp: 21,
+  ftps: 21,
+  sftp: 22,
+  webdav: 80,
+  webdavs: 443,
+};
+
+const fieldClass =
+  "min-h-10 w-full rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm placeholder:text-[var(--color-muted)]";
+
+type Notice = { tone: "good" | "bad"; text: string };
+
+export default function Sources() {
+  const tr = useTr();
+  const ps4 = useSelectedConsole();
+  const [sources, setSources] = useState<Source[] | null>(null);
+  const [loadError, setLoadError] = useState<unknown>(null);
+  const [editing, setEditing] = useState<Source | "new" | null>(null);
+  const [browsing, setBrowsing] = useState<Source | null>(null);
+  const [removing, setRemoving] = useState<Source | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [tests, setTests] = useState<Record<string, SourceTest | "busy">>({});
+
+  const load = useCallback(async () => {
+    try {
+      setSources(await listSources());
+      setLoadError(null);
+    } catch (e) {
+      setLoadError(e);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const test = async (s: Source) => {
+    setTests((t) => ({ ...t, [s.id]: "busy" }));
+    try {
+      const r = await testSource(s.id);
+      setTests((t) => ({ ...t, [s.id]: r }));
+    } catch (e) {
+      setTests((t) => ({ ...t, [s.id]: { ok: false, error: errorText(tr, e), reason: "", hint: "", hostKey: "" } }));
+    }
+  };
+
+  const trust = async (s: Source, fingerprint: string) => {
+    try {
+      await acceptSourceKey(s.id, fingerprint);
+      logAction(`sources: trusted the key of ${s.id}`);
+      await load();
+      await test(s);
+    } catch (e) {
+      setNotice({ tone: "bad", text: errorText(tr, e) });
+    }
+  };
+
+  const remove = async (s: Source) => {
+    setRemoving(null);
+    try {
+      await deleteSource(s.id);
+      logAction(`sources: removed ${s.id}`);
+      if (browsing?.id === s.id) setBrowsing(null);
+      await load();
+    } catch (e) {
+      setNotice({ tone: "bad", text: errorText(tr, e) });
+    }
+  };
+
+  return (
+    <div className="app-page flex flex-col gap-4">
+      <PageHeader title={tr("nav_sources")} description={tr("sources_intro")} />
+
+      {notice && <NoticeLine notice={notice} onClose={() => setNotice(null)} />}
+
+      <Card
+        title={tr("sources_saved")}
+        actions={
+          <Button variant="primary" onClick={() => setEditing("new")}>
+            <Plus className="h-4 w-4" aria-hidden />
+            {tr("sources_add")}
+          </Button>
+        }
+      >
+        {loadError !== null ? (
+          <p role="alert" className="whitespace-pre-line text-sm text-[var(--color-bad)]">
+            {errorText(tr, loadError)}
+          </p>
+        ) : sources === null ? (
+          <Loader2 className="h-4 w-4 animate-spin" aria-label={tr("loading")} />
+        ) : sources.length === 0 ? (
+          <p className="text-sm text-[var(--color-muted)]">{tr("sources_empty")}</p>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {sources.map((s) => (
+              <SourceRow
+                key={s.id}
+                source={s}
+                test={tests[s.id]}
+                onTest={() => void test(s)}
+                onTrust={(fp) => void trust(s, fp)}
+                onEdit={() => setEditing(s)}
+                onRemove={() => setRemoving(s)}
+                onBrowse={() => setBrowsing(s)}
+              />
+            ))}
+          </ul>
+        )}
+        <p className="mt-3 text-xs text-[var(--color-muted)]">{tr("sources_password_note")}</p>
+      </Card>
+
+      {browsing && (
+        <Browser
+          key={browsing.id}
+          source={browsing}
+          addr={ps4?.addr}
+          onClose={() => setBrowsing(null)}
+          onNotice={setNotice}
+        />
+      )}
+
+      {editing && (
+        <SourceDialog
+          source={editing === "new" ? null : editing}
+          onClose={() => setEditing(null)}
+          onSaved={(s) => {
+            setEditing(null);
+            void load();
+            void test(s);
+          }}
+        />
+      )}
+
+      {removing && (
+        <Dialog title={tr("sources_remove")} onClose={() => setRemoving(null)}>
+          <div className="flex flex-col gap-3">
+            <p className="text-sm">{tr("sources_remove_confirm", { name: removing.name })}</p>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button onClick={() => setRemoving(null)}>{tr("cancel")}</Button>
+              <Button variant="danger" onClick={() => void remove(removing)}>
+                {tr("sources_remove")}
+              </Button>
+            </div>
+          </div>
+        </Dialog>
+      )}
+    </div>
+  );
+}
+
+function NoticeLine({ notice, onClose }: { notice: Notice; onClose: () => void }) {
+  const tr = useTr();
+  return (
+    <div
+      role="status"
+      className={clsx(
+        "flex items-start justify-between gap-3 rounded-[var(--radius-field)] px-4 py-3 text-sm",
+        notice.tone === "good"
+          ? "bg-[var(--color-good-soft)] text-[var(--color-good)]"
+          : "bg-[var(--color-bad-soft)] text-[var(--color-bad)]",
+      )}
+    >
+      <span className="whitespace-pre-line">{notice.text}</span>
+      <button type="button" onClick={onClose} aria-label={tr("dismiss")} title={tr("dismiss")}>
+        <X className="h-4 w-4" aria-hidden />
+      </button>
+    </div>
+  );
+}
+
+function protocolLabel(tr: (k: string) => string, p: SourceProtocol): string {
+  return tr(`sources_proto_${p}`);
+}
+
+/** How trying a source went, with the server key to trust when that is what stands in the way. */
+function TestResult({ result, onTrust }: { result: SourceTest; onTrust?: (fingerprint: string) => void }) {
+  const tr = useTr();
+  if (result.ok) return <p className="text-sm text-[var(--color-good)]">{tr("sources_test_ok")}</p>;
+  if (result.hostKey) {
+    const changed = /changed/i.test(result.error);
+    return (
+      <div className="flex flex-col gap-2 text-sm">
+        <p className="text-[var(--color-warn)]">
+          {tr(changed ? "sources_host_key_changed" : "sources_host_key_new", { fingerprint: result.hostKey })}
+        </p>
+        {onTrust ? (
+          <div>
+            <Button onClick={() => onTrust(result.hostKey)}>
+              <ShieldCheck className="h-4 w-4" aria-hidden />
+              {tr("sources_trust")}
+            </Button>
+          </div>
+        ) : (
+          <p className="text-[var(--color-muted)]">{tr("sources_trust_after_save")}</p>
+        )}
+      </div>
+    );
+  }
+  return (
+    <p role="alert" className="whitespace-pre-line text-sm text-[var(--color-bad)]">
+      {tr("sources_test_failed", { error: result.error })}
+      {result.hint ? `\n${result.hint}` : ""}
+    </p>
+  );
+}
+
+function SourceRow({
+  source,
+  test,
+  onTest,
+  onTrust,
+  onEdit,
+  onRemove,
+  onBrowse,
+}: {
+  source: Source;
+  test?: SourceTest | "busy";
+  onTest: () => void;
+  onTrust: (fingerprint: string) => void;
+  onEdit: () => void;
+  onRemove: () => void;
+  onBrowse: () => void;
+}) {
+  const tr = useTr();
+  const where = [source.host, source.share, source.startPath].filter(Boolean).join(" · ");
+  return (
+    <li className="surface-panel flex flex-col gap-2 p-3">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-medium" dir="auto">
+            {source.name}
+          </p>
+          <p className="truncate text-xs text-[var(--color-muted)]">
+            {protocolLabel(tr, source.protocol)} ·{" "}
+            <span dir="ltr">{where}</span> ·{" "}
+            {source.user ? (source.hasSecret ? tr("sources_saved_password") : source.user) : tr("sources_guest")}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-1">
+          <Button variant="primary" onClick={onBrowse}>
+            <FolderSearch className="h-4 w-4" aria-hidden />
+            {tr("sources_browse")}
+          </Button>
+          <Button variant="ghost" onClick={onTest} disabled={test === "busy"}>
+            {test === "busy" && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+            {tr("sources_test")}
+          </Button>
+          <Button variant="ghost" onClick={onEdit} aria-label={tr("sources_edit_name", { name: source.name })}>
+            <Pencil className="h-4 w-4" aria-hidden />
+            {tr("sources_edit")}
+          </Button>
+          <Button variant="danger" onClick={onRemove} aria-label={tr("sources_remove_name", { name: source.name })}>
+            <Trash2 className="h-4 w-4" aria-hidden />
+            {tr("sources_remove")}
+          </Button>
+        </div>
+      </div>
+      {test && test !== "busy" && <TestResult result={test} onTrust={onTrust} />}
+    </li>
+  );
+}
+
+function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
+  return (
+    <label className="flex flex-col gap-1 text-sm">
+      <span className="text-[var(--color-muted)]">{label}</span>
+      {children}
+      {hint && <span className="text-xs text-[var(--color-muted)]">{hint}</span>}
+    </label>
+  );
+}
+
+function SourceDialog({
+  source,
+  onClose,
+  onSaved,
+}: {
+  source: Source | null;
+  onClose: () => void;
+  onSaved: (s: Source) => void;
+}) {
+  const tr = useTr();
+  const [form, setForm] = useState<SourceForm>(() =>
+    source
+      ? {
+          name: source.name,
+          protocol: source.protocol,
+          host: source.host,
+          port: source.port || undefined,
+          share: source.share,
+          user: source.user,
+          startPath: source.startPath,
+          fromRoot: source.fromRoot,
+          insecureTls: source.insecureTls,
+        }
+      : { name: "", protocol: "smb", host: "", share: "", user: "", startPath: "" },
+  );
+  const [busy, setBusy] = useState<"" | "test" | "save" | "shares">("");
+  const [result, setResult] = useState<SourceTest | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [shares, setShares] = useState<string[] | null>(null);
+  const set = (patch: Partial<SourceForm>) => setForm((f) => ({ ...f, ...patch }));
+  const p = form.protocol;
+  const ready = form.name.trim() !== "" && form.host.trim() !== "" && (p !== "smb" || (form.share ?? "").trim() !== "");
+
+  const runTest = async () => {
+    setBusy("test");
+    setError(null);
+    setResult(null);
+    try {
+      setResult(await testSourceForm(form, source?.id));
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const findShares = async () => {
+    setBusy("shares");
+    setError(null);
+    try {
+      setShares(await listSourceShares(form, source?.id));
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!ready) return;
+    setBusy("save");
+    setError(null);
+    try {
+      const s = source ? await updateSource(source.id, form) : await addSource(form);
+      logAction(`sources: ${source ? "changed" : "added"} ${s.id} (${s.protocol})`);
+      onSaved(s);
+    } catch (err) {
+      setError(err);
+      setBusy("");
+    }
+  };
+
+  return (
+    <Dialog title={tr(source ? "sources_form_title_edit" : "sources_form_title_add", { name: source?.name ?? "" })} onClose={onClose}>
+      <form onSubmit={(e) => void save(e)} className="flex max-h-[75vh] flex-col gap-3 overflow-y-auto">
+        <Field label={tr("sources_name")}>
+          <input className={fieldClass} value={form.name} onChange={(e) => set({ name: e.target.value })} dir="auto" />
+        </Field>
+        <Field label={tr("sources_protocol")}>
+          <select
+            className={fieldClass}
+            value={p}
+            onChange={(e) => set({ protocol: e.target.value as SourceProtocol, port: undefined })}
+          >
+            {SOURCE_PROTOCOLS.map((x) => (
+              <option key={x} value={x}>
+                {protocolLabel(tr, x)}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label={tr("sources_host")}>
+          <input
+            className={fieldClass}
+            value={form.host}
+            onChange={(e) => set({ host: e.target.value })}
+            placeholder={tr("sources_host_placeholder")}
+            autoComplete="off"
+            spellCheck={false}
+            dir="ltr"
+          />
+        </Field>
+        <Field label={tr("sources_port")}>
+          <input
+            className={fieldClass}
+            inputMode="numeric"
+            value={form.port ?? ""}
+            onChange={(e) => {
+              const n = Number(e.target.value.replace(/\D/g, ""));
+              set({ port: n > 0 && n < 65536 ? n : undefined });
+            }}
+            placeholder={tr("sources_port_default", { port: DEFAULT_PORTS[p] })}
+            dir="ltr"
+          />
+        </Field>
+        {p === "smb" && (
+          <Field label={tr("sources_share")}>
+            <div className="flex gap-2">
+              <input
+                className={fieldClass}
+                value={form.share ?? ""}
+                onChange={(e) => set({ share: e.target.value })}
+                aria-label={tr("sources_share")}
+                list="sources-shares"
+                dir="ltr"
+              />
+              <Button onClick={() => void findShares()} disabled={!form.host.trim() || busy !== ""}>
+                {busy === "shares" && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+                {tr("sources_list_shares")}
+              </Button>
+            </div>
+            {shares && (
+              <datalist id="sources-shares">
+                {shares.map((s) => (
+                  <option key={s} value={s} />
+                ))}
+              </datalist>
+            )}
+            {shares && shares.length === 0 && (
+              <span className="text-xs text-[var(--color-muted)]">{tr("sources_no_shares")}</span>
+            )}
+          </Field>
+        )}
+        <Field label={tr("sources_user")}>
+          <input
+            className={fieldClass}
+            value={form.user ?? ""}
+            onChange={(e) => set({ user: e.target.value })}
+            autoComplete="off"
+            dir="ltr"
+          />
+        </Field>
+        {(form.user ?? "").trim() !== "" && (
+          <Field label={tr("sources_password")} hint={source?.hasSecret ? tr("sources_password_keep") : undefined}>
+            <input
+              className={fieldClass}
+              type="password"
+              value={form.password ?? ""}
+              onChange={(e) => set({ password: e.target.value })}
+              autoComplete="new-password"
+            />
+          </Field>
+        )}
+        {p === "sftp" && (form.user ?? "").trim() !== "" && (
+          <>
+            <Field label={tr("sources_key")}>
+              <textarea
+                className={clsx(fieldClass, "min-h-20 py-2 font-mono text-xs")}
+                value={form.keyPem ?? ""}
+                onChange={(e) => set({ keyPem: e.target.value })}
+                spellCheck={false}
+                dir="ltr"
+              />
+            </Field>
+            {(form.keyPem ?? "").trim() !== "" && (
+              <Field label={tr("sources_key_passphrase")}>
+                <input
+                  className={fieldClass}
+                  type="password"
+                  value={form.keyPassphrase ?? ""}
+                  onChange={(e) => set({ keyPassphrase: e.target.value })}
+                  autoComplete="off"
+                />
+              </Field>
+            )}
+          </>
+        )}
+        <Field label={tr("sources_start_path")}>
+          <input
+            className={fieldClass}
+            value={form.startPath ?? ""}
+            onChange={(e) => set({ startPath: e.target.value })}
+            placeholder="/games"
+            dir="ltr"
+          />
+        </Field>
+        {(p === "sftp" || p === "ftp" || p === "ftps") && (
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={form.fromRoot ?? false} onChange={(e) => set({ fromRoot: e.target.checked })} />
+            {tr("sources_from_root")}
+          </label>
+        )}
+        {p === "webdavs" && (
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={form.insecureTls ?? false}
+              onChange={(e) => set({ insecureTls: e.target.checked })}
+            />
+            {tr("sources_insecure_tls")}
+          </label>
+        )}
+
+        {result && <TestResult result={result} />}
+        {error !== null && (
+          <p role="alert" className="whitespace-pre-line text-sm text-[var(--color-bad)]">
+            {errorText(tr, error)}
+          </p>
+        )}
+
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button onClick={onClose}>{tr("cancel")}</Button>
+          <Button onClick={() => void runTest()} disabled={!ready || busy !== ""}>
+            {busy === "test" && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+            {tr(busy === "test" ? "sources_testing" : "sources_test")}
+          </Button>
+          <Button type="submit" variant="primary" disabled={!ready || busy !== ""}>
+            {busy === "save" && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+            {tr("sources_save")}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+/** The folder a source opens at: its start folder, else its root. */
+function startOf(s: Source): string {
+  const p = s.startPath.trim();
+  return p ? (p.startsWith("/") ? p : `/${p}`) : "/";
+}
+
+function parentOf(path: string): string {
+  const trimmed = path.replace(/\/+$/, "");
+  const i = trimmed.lastIndexOf("/");
+  return i <= 0 ? "/" : trimmed.slice(0, i);
+}
+
+function joinPath(dir: string, name: string): string {
+  return `${dir.replace(/\/+$/, "")}/${name}`;
+}
+
+function Browser({
+  source,
+  addr,
+  onClose,
+  onNotice,
+}: {
+  source: Source;
+  addr?: string;
+  onClose: () => void;
+  onNotice: (n: Notice) => void;
+}) {
+  const tr = useTr();
+  const navigate = useNavigate();
+  const addInstall = useInstallQueue((s) => s.add);
+  const [dir, setDir] = useState(() => startOf(source));
+  const [entries, setEntries] = useState<SourceEntry[] | null>(null);
+  const [cursor, setCursor] = useState("");
+  const [error, setError] = useState<unknown>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [sending, setSending] = useState<string | null>(null);
+  const [dest, setDest] = useState("/data/pkg");
+
+  useEffect(() => {
+    let gone = false;
+    setEntries(null);
+    setError(null);
+    browseSource(sourcePath(source.id, dir))
+      .then((page) => {
+        if (gone) return;
+        setEntries(page.entries);
+        setCursor(page.nextCursor);
+      })
+      .catch((e: unknown) => {
+        if (!gone) setError(e);
+      });
+    return () => {
+      gone = true;
+    };
+  }, [source.id, dir]);
+
+  const more = async () => {
+    setLoadingMore(true);
+    try {
+      const page = await browseSource(sourcePath(source.id, dir), cursor);
+      setEntries((prev) => [...(prev ?? []), ...page.entries]);
+      setCursor(page.nextCursor);
+    } catch (e) {
+      setError(e);
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
+  const install = (remote: string) => {
+    if (!addr) return;
+    addInstall(addr, "computer", [remote]);
+    onNotice({ tone: "good", text: tr("sources_install_added", { name: remoteName(remote) }) });
+  };
+
+  const addToLibrary = () => {
+    const remote = sourcePath(source.id, dir);
+    const folders = uniqueFolders([...parseFolders(safeGetItem(LIBRARY_FOLDERS_KEY)), remote]);
+    safeSetItem(LIBRARY_FOLDERS_KEY, JSON.stringify(folders));
+    logAction(`sources: ${remote} added to Library`);
+    void navigate("/library");
+  };
+
+  const send = async (remote: string) => {
+    if (!addr) return;
+    setSending(null);
+    onNotice({ tone: "good", text: tr("sources_send_started", { name: remoteName(remote) }) });
+    try {
+      await sendFromSource(addr, remote, dest.trim() || "/data/pkg");
+    } catch (e) {
+      onNotice({ tone: "bad", text: errorText(tr, e) });
+    }
+  };
+
+  return (
+    <Card
+      title={tr("sources_browsing", { name: source.name })}
+      actions={
+        <>
+          <Button onClick={addToLibrary}>
+            <Library className="h-4 w-4" aria-hidden />
+            {tr("sources_add_library")}
+          </Button>
+          <Button variant="ghost" onClick={onClose}>
+            <X className="h-4 w-4" aria-hidden />
+            {tr("sources_close_browser")}
+          </Button>
+        </>
+      }
+    >
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <Button variant="ghost" onClick={() => setDir(parentOf(dir))} disabled={dir === "/"} aria-label={tr("sources_up")} title={tr("sources_up")}>
+          <ArrowUp className="h-4 w-4" aria-hidden />
+        </Button>
+        <span className="truncate font-mono text-xs" dir="ltr">
+          {dir}
+        </span>
+      </div>
+      {!addr && <p className="mb-2 text-xs text-[var(--color-muted)]">{tr("sources_need_ps4")}</p>}
+      {error !== null ? (
+        <p role="alert" className="whitespace-pre-line text-sm text-[var(--color-bad)]">
+          {errorText(tr, error)}
+        </p>
+      ) : entries === null ? (
+        <Loader2 className="h-4 w-4 animate-spin" aria-label={tr("loading")} />
+      ) : entries.length === 0 ? (
+        <p className="text-sm text-[var(--color-muted)]">{tr("sources_folder_empty")}</p>
+      ) : (
+        <ul className="flex flex-col divide-y divide-[var(--color-border)]">
+          {entries.map((e) => {
+            const path = joinPath(dir, e.name);
+            const remote = sourcePath(source.id, path);
+            const pkg = !e.isDir && isPackagePath(e.name);
+            return (
+              <li key={e.name} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                {e.isDir ? (
+                  <button
+                    type="button"
+                    className="flex min-w-0 flex-1 items-center gap-2 text-start text-sm hover:underline"
+                    onClick={() => setDir(path)}
+                  >
+                    <Folder className="h-4 w-4 shrink-0" aria-hidden />
+                    <span className="truncate" dir="auto">
+                      {e.name}
+                    </span>
+                  </button>
+                ) : (
+                  <span className="flex min-w-0 flex-1 items-center gap-2 text-sm">
+                    <File className="h-4 w-4 shrink-0" aria-hidden />
+                    <span className="truncate" dir="auto">
+                      {e.name}
+                    </span>
+                    <span className="shrink-0 text-xs text-[var(--color-muted)]">{formatBytes(e.size)}</span>
+                  </span>
+                )}
+                <div className="flex items-center gap-1">
+                  {pkg && addr && (
+                    <Button variant="ghost" onClick={() => install(remote)} aria-label={tr("sources_install_name", { name: e.name })}>
+                      <PackagePlus className="h-4 w-4" aria-hidden />
+                      {tr("sources_install")}
+                    </Button>
+                  )}
+                  {addr && (
+                    <Button variant="ghost" onClick={() => setSending(remote)} aria-label={tr("sources_send_name", { name: e.name })}>
+                      <Send className="h-4 w-4" aria-hidden />
+                      {tr("sources_send")}
+                    </Button>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {cursor && (
+        <div className="mt-3">
+          <Button onClick={() => void more()} disabled={loadingMore}>
+            {loadingMore && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+            {tr("sources_more")}
+          </Button>
+        </div>
+      )}
+
+      {sending && (
+        <Dialog title={tr("sources_send")} onClose={() => setSending(null)}>
+          <div className="flex flex-col gap-3">
+            <p className="text-sm" dir="auto">
+              {remoteName(sending)}
+            </p>
+            <Field label={tr("sources_send_dest")}>
+              <input className={fieldClass} value={dest} onChange={(e) => setDest(e.target.value)} dir="ltr" />
+            </Field>
+            <p className="text-xs text-[var(--color-muted)]">{tr("sources_send_note")}</p>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button onClick={() => setSending(null)}>{tr("cancel")}</Button>
+              <Button variant="primary" onClick={() => void send(sending)} disabled={!dest.trim().startsWith("/")}>
+                <Send className="h-4 w-4" aria-hidden />
+                {tr("sources_send")}
+              </Button>
+            </div>
+          </div>
+        </Dialog>
+      )}
+    </Card>
+  );
+}

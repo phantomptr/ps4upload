@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::games::Game;
-use crate::library::{cached_package, cmp_version, status_on_ps4, Package};
+use crate::library::{cmp_version, status_on_ps4, Package};
 use crate::{api_err, AppState};
 
 /// Where installs go: the internal storage.
@@ -223,27 +223,11 @@ pub async fn preflight(State(st): State<AppState>, Json(b): Json<PreflightBody>)
             format!("paths lists 1 to {MAX_PATHS} .pkg files on this computer"),
         );
     }
-    let cache = st.library.clone();
-    let read = tokio::task::spawn_blocking(move || {
-        paths
-            .into_iter()
-            .map(|p| {
-                let r = match crate::library::local_pkg(p.to_str()) {
-                    Ok(path) => cached_package(&cache, &path),
-                    Err(_) => Err("not a .pkg file on this computer".to_string()),
-                };
-                (p, r)
-            })
-            .collect::<Vec<_>>()
-    })
-    .await;
-    let Ok(pkgs) = read else {
-        return api_err(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "internal",
-            "reading the packages stopped",
-        );
-    };
+    let mut pkgs = Vec::with_capacity(paths.len());
+    for p in paths {
+        let r = crate::library::any_package(&st, &p.to_string_lossy()).await;
+        pkgs.push((p, r));
+    }
     let mut ps4 = Ps4Side::default();
     if let Some(c) = st.client.clone() {
         let (status, space, games) = tokio::join!(

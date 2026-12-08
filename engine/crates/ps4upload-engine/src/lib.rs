@@ -35,6 +35,7 @@ pub mod rp_ws;
 pub mod saves;
 pub mod scan_jobs;
 pub mod search;
+pub mod sources;
 pub mod transfers;
 pub mod update;
 pub mod walk;
@@ -339,6 +340,40 @@ pub fn router(state: AppState) -> Router {
             )),
         )
         .with_state(state);
+    // Network sources (sources/): saved servers to browse and install from.
+    let api = api
+        .route(
+            "/api/sources",
+            get(sources::api::list_handler).post(sources::api::add_handler),
+        )
+        .route("/api/sources/test", post(sources::api::test_form_handler))
+        .route(
+            "/api/sources/shares",
+            post(sources::api::shares_form_handler),
+        )
+        .route("/api/sources/browse", post(sources::api::list_dir_handler))
+        .route(
+            "/api/sources/{id}",
+            axum::routing::put(sources::api::update_handler).delete(sources::api::delete_handler),
+        )
+        .route(
+            "/api/sources/{id}/test",
+            post(sources::api::test_saved_handler),
+        )
+        .route(
+            "/api/sources/{id}/shares",
+            get(sources::api::shares_saved_handler),
+        )
+        .route(
+            "/api/sources/{id}/host-key",
+            post(sources::api::host_key_handler),
+        )
+        .route("/api/sources/fetch", post(sources::fetch::start))
+        .route("/api/sources/fetch/{id}", get(sources::fetch::status))
+        .route(
+            "/api/sources/fetch/{id}/cancel",
+            post(sources::fetch::cancel),
+        );
     // The MCP server holds a clone of the API as it stands here, without /mcp itself: its tools
     // call the same routes a script does.
     let mcp_state = mcp::McpState::new(api.clone(), data_dir.as_deref());

@@ -1,0 +1,99 @@
+// Network sources in a real browser, against a made-up engine: no engine runs, no server or
+// console is contacted.
+import { expect, test } from "@playwright/test";
+import { mockEngine, openScreen, seedConsole, watchErrors } from "./fixtures/engine";
+
+const NAS = {
+  id: "home-nas-1a2b",
+  name: "Home NAS",
+  protocol: "smb",
+  host: "192.0.2.20",
+  port: 445,
+  share: "games",
+  user: "me",
+  start_path: "",
+  from_root: false,
+  insecure_tls: false,
+  has_secret: true,
+};
+
+test("a saved source is tested, browsed, and its package goes on the Install list", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const asked = await mockEngine(page, (path, req) => {
+    if (path === "/api/sources") return { body: { sources: [NAS] } };
+    if (path === `/api/sources/${NAS.id}/test`) return { body: { ok: true } };
+    if (path === "/api/sources/browse") {
+      const body = JSON.parse(req.postData() ?? "{}") as { path?: string };
+      return body.path === `remote://${NAS.id}/`
+        ? {
+            body: {
+              entries: [
+                { name: "PS4", is_dir: true, size: 0, mtime: null },
+                { name: "Game One.pkg", is_dir: false, size: 5e9, mtime: null },
+              ],
+              next_cursor: null,
+            },
+          }
+        : { body: { entries: [], next_cursor: null } };
+    }
+    return undefined;
+  });
+  await openScreen(page, "/sources", "Network sources");
+  await expect(page.getByText("Home NAS", { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Test", exact: true }).click();
+  await expect(page.getByText("Signed in and read the start folder.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Browse", exact: true }).click();
+  await expect(page.getByText("Game One.pkg", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Install Game One.pkg" }).click();
+  await expect(page.getByText("Game One.pkg is on the Install list.")).toBeVisible();
+
+  // Into a folder and back.
+  await page.getByRole("button", { name: "PS4", exact: true }).click();
+  await expect(page.getByText("This folder is empty.")).toBeVisible();
+  await page.getByRole("button", { name: "Up one folder" }).click();
+  await expect(page.getByText("Game One.pkg", { exact: true })).toBeVisible();
+
+  expect(asked).toContain("/api/sources/browse");
+  expect(errors).toEqual([]);
+});
+
+test("adding a source checks the form and sends no password back to the page", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  let saved: unknown = null;
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/sources" && req.method() === "POST") {
+      saved = JSON.parse(req.postData() ?? "{}");
+      return { body: NAS };
+    }
+    if (path === "/api/sources") return { body: { sources: saved ? [NAS] : [] } };
+    if (path === "/api/sources/test")
+      return {
+        body: {
+          ok: false,
+          error: "Sign-in failed: unknown server key — accept it to connect",
+          reason: "source_host_key",
+          host_key: "SHA256:abc",
+        },
+      };
+    return undefined;
+  });
+  await openScreen(page, "/sources", "Network sources");
+  await expect(page.getByText("No source saved yet.", { exact: false })).toBeVisible();
+  await page.getByRole("button", { name: "Add a source" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("button", { name: "Save" })).toBeDisabled();
+  await dialog.getByLabel("Name", { exact: true }).fill("Home NAS");
+  await dialog.getByLabel("Server", { exact: true }).fill("192.0.2.20");
+  await dialog.getByLabel("Share", { exact: true }).fill("games");
+  await dialog.getByLabel("User name (empty for guest)").fill("me");
+  await dialog.getByLabel("Password", { exact: true }).fill("hunter2");
+  await dialog.getByRole("button", { name: "Test" }).click();
+  await expect(dialog.getByText("This server's key is new to this app: SHA256:abc", { exact: false })).toBeVisible();
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Home NAS", { exact: true })).toBeVisible();
+  expect(saved).toMatchObject({ source: { name: "Home NAS", protocol: "smb", share: "games" }, password: "hunter2" });
+  expect(errors).toEqual([]);
+});

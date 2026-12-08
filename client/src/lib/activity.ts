@@ -26,7 +26,9 @@ export type ActivityKind =
   /** Files deleted on the PS4 (captures, cleanup). */
   | "delete"
   /** A PS4 package made on this computer. */
-  | "make_package";
+  | "make_package"
+  /** A file or folder copied from a network source to this computer (before its upload). */
+  | "source_fetch";
 
 export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   "upload",
@@ -41,6 +43,7 @@ export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   "save_restore",
   "delete",
   "make_package",
+  "source_fetch",
 ];
 
 export type ActivityOutcome = "running" | "done" | "failed" | "stopped";
@@ -108,6 +111,7 @@ const KIND_GROUP: Record<ActivityKind, Exclude<KindFilter, "all">> = {
   save_restore: "saves",
   delete: "delete",
   make_package: "packages",
+  source_fetch: "download",
 };
 
 export type OutcomeFilter = "all" | "done" | "failed" | "stopped";

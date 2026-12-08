@@ -23,6 +23,8 @@ use crate::pkg_host::{parse_header, HEADER_NEED};
 use crate::{api_err, AppState};
 
 const MAX_FILES: usize = 5000;
+/// Files a scan of a network source walks at most (packages and everything else).
+const MAX_WALK: usize = 50_000;
 const MAX_DEPTH: usize = 6;
 const SFO_ID: u32 = 0x1000;
 const SFO_MAX: u32 = 64 << 10;
@@ -114,20 +116,54 @@ pub fn parse_sfo(b: &[u8]) -> Option<HashMap<String, String>> {
 pub fn read_package(path: &Path) -> Result<Package, String> {
     let mut f = std::fs::File::open(path).map_err(|e| e.to_string())?;
     let size = f.metadata().map_err(|e| e.to_string())?.len();
-    let mut h = vec![0u8; HEADER_NEED];
-    f.read_exact(&mut h).map_err(|_| "too short".to_string())?;
+    let mut read = |off: u64, len: usize| -> Result<Vec<u8>, String> {
+        f.seek(SeekFrom::Start(off)).map_err(|e| e.to_string())?;
+        let mut b = vec![0u8; len];
+        f.read_exact(&mut b).map_err(|_| CUT_SHORT.to_string())?;
+        Ok(b)
+    };
+    package_from(
+        path.display().to_string(),
+        path.file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_default(),
+        size,
+        &mut read,
+    )
+}
+
+/// What a read past a file's end says.
+pub(crate) const CUT_SHORT: &str = "cut short";
+
+/// `what` for a read that came up short, any other failure as it is.
+fn short(what: &'static str) -> impl Fn(String) -> String {
+    move |e: String| {
+        if e == CUT_SHORT {
+            what.to_string()
+        } else {
+            e
+        }
+    }
+}
+
+/// A package's header and param.sfo, read through `read(offset, len)` (exactly `len` bytes or
+/// an error): a file on this computer or on a network source.
+pub fn package_from(
+    path: String,
+    file: String,
+    size: u64,
+    read: &mut dyn FnMut(u64, usize) -> Result<Vec<u8>, String>,
+) -> Result<Package, String> {
+    let h = read(0, HEADER_NEED).map_err(short("too short"))?;
     let info = parse_header(&h).ok_or("not a PS4 package")?;
     let be32 = |b: &[u8], o: usize| u32::from_be_bytes(b[o..o + 4].try_into().unwrap());
     let (count, table) = (be32(&h, 0x10), be32(&h, 0x18));
     if count == 0 || count > 100_000 {
         return Err("bad entry table".into());
     }
-    f.seek(SeekFrom::Start(table as u64))
-        .map_err(|e| e.to_string())?;
     // The table in one read (at most 4096 entries of 32 bytes).
-    let mut t = vec![0u8; count.min(MAX_ENTRIES) as usize * 32];
-    f.read_exact(&mut t)
-        .map_err(|_| "entry table cut short".to_string())?;
+    let t = read(table as u64, count.min(MAX_ENTRIES) as usize * 32)
+        .map_err(short("entry table cut short"))?;
     let mut sfo = None;
     let mut icon = None;
     for e in t.as_chunks::<32>().0 {
@@ -149,11 +185,7 @@ pub fn read_package(path: &Path) -> Result<Package, String> {
     if len == 0 || len > SFO_MAX {
         return Err("bad param.sfo size".into());
     }
-    f.seek(SeekFrom::Start(off as u64))
-        .map_err(|e| e.to_string())?;
-    let mut b = vec![0u8; len as usize];
-    f.read_exact(&mut b)
-        .map_err(|_| "param.sfo cut short".to_string())?;
+    let b = read(off as u64, len as usize).map_err(short("param.sfo cut short"))?;
     let s = parse_sfo(&b).ok_or("param.sfo not readable")?;
     let get = |k: &str| s.get(k).cloned().unwrap_or_default();
     let category = get("CATEGORY");
@@ -171,11 +203,8 @@ pub fn read_package(path: &Path) -> Result<Package, String> {
     let pkg_ver = get("VERSION");
     let system_ver = firmware_from_sfo(get("SYSTEM_VER").parse().unwrap_or(0));
     Ok(Package {
-        path: path.display().to_string(),
-        file: path
-            .file_name()
-            .map(|n| n.to_string_lossy().to_string())
-            .unwrap_or_default(),
+        path,
+        file,
         size,
         title: get("TITLE"),
         title_id: if get("TITLE_ID").is_empty() {
@@ -208,10 +237,111 @@ pub fn read_icon(p: &Package) -> Result<Vec<u8>, String> {
     let mut b = vec![0u8; len as usize];
     f.read_exact(&mut b)
         .map_err(|_| "the icon is cut short".to_string())?;
+    png_only(b)
+}
+
+fn png_only(b: Vec<u8>) -> Result<Vec<u8>, String> {
     if !b.starts_with(b"\x89PNG\r\n\x1a\n") {
         return Err("the icon is not a PNG".into());
     }
     Ok(b)
+}
+
+/// [`read_icon`] for a package on a network source.
+pub async fn read_remote_icon(p: &Package) -> Result<Vec<u8>, String> {
+    let (off, len) = p.icon.ok_or("this package has no icon")?;
+    let (file, _) = crate::sources::api::open_file(&p.path)
+        .await
+        .map_err(|e| e.to_string())?;
+    let b = file
+        .read_at(off, len as u64)
+        .await
+        .map_err(|e| e.to_string())?;
+    if b.len() != len as usize {
+        return Err("the icon is cut short".into());
+    }
+    png_only(b)
+}
+
+/// A package on a saved network source (`remote://<id>/<path>`), read through the cache: read
+/// again when its size or time changed. `stamp` is what a walk already said (size, time); without
+/// it the source is asked.
+pub async fn remote_package(
+    cache: &std::sync::Arc<LibraryCache>,
+    remote: &str,
+    stamp: Option<Stamp>,
+) -> Result<Package, String> {
+    let stamp = match stamp {
+        Some(s) => s,
+        None => {
+            let e = crate::sources::api::stat(remote)
+                .await
+                .map_err(|e| e.to_string())?;
+            if e.is_dir {
+                return Err("this is a folder".into());
+            }
+            (e.size, e.mtime.unwrap_or(0).max(0) as u64)
+        }
+    };
+    let key = PathBuf::from(remote);
+    let hit = cache
+        .by_path
+        .lock()
+        .unwrap()
+        .get(&key)
+        .filter(|(s, _)| *s == stamp)
+        .map(|(_, r)| r.clone());
+    if let Some(hit) = hit {
+        return hit;
+    }
+    let r = read_remote(remote).await;
+    cache
+        .by_path
+        .lock()
+        .unwrap()
+        .insert(key, (stamp, r.clone()));
+    r
+}
+
+/// Reads a package's header and param.sfo from a network source: the same few small reads as
+/// a file here.
+async fn read_remote(remote: &str) -> Result<Package, String> {
+    let (file, name) = crate::sources::api::open_file(remote)
+        .await
+        .map_err(|e| e.to_string())?;
+    let size = file.size();
+    let path = remote.to_string();
+    let handle = tokio::runtime::Handle::current();
+    tokio::task::spawn_blocking(move || {
+        let mut read = |off: u64, len: usize| -> Result<Vec<u8>, String> {
+            let b = handle
+                .block_on(file.read_at(off, len as u64))
+                .map_err(|e| e.to_string())?;
+            if b.len() != len {
+                return Err(CUT_SHORT.to_string());
+            }
+            Ok(b)
+        };
+        package_from(path, name, size, &mut read)
+    })
+    .await
+    .map_err(|_| "reading the package stopped".to_string())?
+}
+
+/// A package a request names, on this computer or on a saved source.
+pub async fn any_package(st: &AppState, raw: &str) -> Result<Package, String> {
+    let raw = raw.trim();
+    if crate::sources::path::is_remote(raw) {
+        if !raw.to_ascii_lowercase().ends_with(".pkg") {
+            return Err("not a .pkg file".into());
+        }
+        return remote_package(&st.library, raw, None).await;
+    }
+    let path = local_pkg(Some(raw)).map_err(|_| "not a .pkg file on this computer".to_string())?;
+    let cache = st.library.clone();
+    tokio::task::spawn_blocking(move || cached_package(&cache, &path))
+        .await
+        .map_err(|_| "reading the package stopped".to_string())?
 }
 
 /// A .pkg on this computer a request names: an absolute path to a file ending in .pkg.
@@ -321,7 +451,7 @@ pub fn status_on_ps4(p: &Package, games: &[crate::games::Game]) -> &'static str 
     }
 }
 
-type Stamp = (u64, u64);
+pub type Stamp = (u64, u64);
 type Parsed = (Stamp, Result<Package, String>);
 
 /// Parsed packages by path, while their size and time are unchanged.
@@ -352,6 +482,14 @@ pub struct ScanQuery {
 /// `{"dir","packages":[{path, file, size, content_id, title_id, title, kind, version, category,
 /// on_ps4?}],"unreadable":[{path, why}],"truncated":bool,"ps4":bool}`.
 pub async fn scan(State(st): State<AppState>, Query(q): Query<ScanQuery>) -> Response {
+    if let Some(remote) = q
+        .dir
+        .as_deref()
+        .map(str::trim)
+        .filter(|d| crate::sources::path::is_remote(d))
+    {
+        return scan_remote(&st, remote, q.addr).await;
+    }
     let Some(dir) = q
         .dir
         .map(PathBuf::from)
@@ -412,6 +550,54 @@ pub async fn scan(State(st): State<AppState>, Query(q): Query<ScanQuery>) -> Res
     .into_response()
 }
 
+/// [`scan`] of a folder on a saved network source: the same answer, `path`s as `remote://`.
+async fn scan_remote(st: &AppState, dir: &str, addr: Option<String>) -> Response {
+    let found = match crate::sources::api::walk(dir, MAX_WALK).await {
+        Ok(v) => v,
+        Err(e) => return crate::sources::api::remote_err(&e),
+    };
+    let mut pkgs = Vec::new();
+    let mut bad = Vec::new();
+    let mut seen = 0;
+    for (path, e) in &found {
+        if !e.name.to_ascii_lowercase().ends_with(".pkg") || e.name.starts_with('.') {
+            continue;
+        }
+        seen += 1;
+        if seen > MAX_FILES {
+            break;
+        }
+        let stamp = (e.size, e.mtime.unwrap_or(0).max(0) as u64);
+        match remote_package(&st.library, path, Some(stamp)).await {
+            Ok(p) => pkgs.push(p),
+            Err(why) => bad.push(json!({ "path": path, "why": why })),
+        }
+    }
+    let truncated = seen > MAX_FILES || found.len() >= MAX_WALK;
+    let games = match (crate::need_addr(addr), st.client.clone()) {
+        (Some(addr), Some(c)) => crate::games::installed(st, &c, &addr).await.ok(),
+        _ => None,
+    };
+    let list: Vec<_> = pkgs
+        .iter()
+        .map(|p| {
+            let mut v = serde_json::to_value(p).unwrap_or_default();
+            if let Some(g) = &games {
+                v["on_ps4"] = json!(status_on_ps4(p, g));
+            }
+            v
+        })
+        .collect();
+    Json(json!({
+        "dir": dir,
+        "packages": list,
+        "unreadable": bad,
+        "truncated": truncated,
+        "ps4": games.is_some(),
+    }))
+    .into_response()
+}
+
 #[derive(Deserialize)]
 pub struct PackageQuery {
     /// The .pkg on this computer: its full path.
@@ -422,6 +608,14 @@ pub struct PackageQuery {
 
 /// Reads a package off the async threads; the error is the answer to send.
 async fn package_at(st: &AppState, raw: Option<&str>) -> Result<Package, Box<Response>> {
+    if let Some(remote) = raw
+        .map(str::trim)
+        .filter(|r| crate::sources::path::is_remote(r))
+    {
+        return remote_package(&st.library, remote, None)
+            .await
+            .map_err(|why| Box::new(api_err(StatusCode::BAD_REQUEST, "not_a_package", why)));
+    }
     let path = local_pkg(raw)?;
     let cache = st.library.clone();
     match tokio::task::spawn_blocking(move || cached_package(&cache, &path)).await {
@@ -474,7 +668,12 @@ pub async fn package_icon(State(st): State<AppState>, Query(q): Query<PackageQue
         Ok(p) => p,
         Err(r) => return *r,
     };
-    match tokio::task::spawn_blocking(move || read_icon(&p)).await {
+    let read = if crate::sources::path::is_remote(&p.path) {
+        Ok(read_remote_icon(&p).await)
+    } else {
+        tokio::task::spawn_blocking(move || read_icon(&p)).await
+    };
+    match read {
         Ok(Ok(png)) => (
             [
                 (axum::http::header::CONTENT_TYPE, "image/png"),
