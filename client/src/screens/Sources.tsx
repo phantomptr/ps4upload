@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import clsx from "clsx";
-import { ArrowUp, File, Folder, FolderSearch, Library, Loader2, PackagePlus, Pencil, Plus, Send, ShieldCheck, Trash2, X } from "lucide-react";
+import { ArrowUp, File, Folder, FolderSearch, LayoutGrid, Library, Loader2, PackagePlus, Pencil, Plus, Send, ShieldCheck, Trash2, X } from "lucide-react";
 import {
   acceptSourceKey,
   addSource,
@@ -20,6 +20,7 @@ import {
   type SourceProtocol,
   type SourceTest,
 } from "../api/engine";
+import { getCollectionSettings, putCollectionSettings } from "../api/collection";
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
 import { Dialog } from "../components/Dialog";
@@ -631,6 +632,19 @@ function Browser({
     void navigate("/library");
   };
 
+  /** The Collection watches this folder too (its folders are kept by the engine). */
+  const addToCollection = async () => {
+    const remote = sourcePath(source.id, dir);
+    try {
+      const saved = await getCollectionSettings();
+      await putCollectionSettings({ folders: uniqueFolders([...saved.folders, remote]) });
+      logAction(`sources: ${remote} added to Collection`);
+      void navigate("/collection");
+    } catch (e) {
+      onNotice({ tone: "bad", text: errorText(tr, e) });
+    }
+  };
+
   const send = async (remote: string) => {
     if (!addr) return;
     setSending(null);
@@ -650,6 +664,10 @@ function Browser({
           <Button onClick={addToLibrary}>
             <Library className="h-4 w-4" aria-hidden />
             {tr("sources_add_library")}
+          </Button>
+          <Button onClick={() => void addToCollection()}>
+            <LayoutGrid className="h-4 w-4" aria-hidden />
+            {tr("sources_add_collection")}
           </Button>
           <Button variant="ghost" onClick={onClose}>
             <X className="h-4 w-4" aria-hidden />

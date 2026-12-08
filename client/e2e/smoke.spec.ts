@@ -11,6 +11,7 @@ const SIDEBAR = [
   "Search",
   "Transfers",
   "Activity",
+  "Collection",
   "Library",
   "Make package",
   "Install",
@@ -331,5 +332,98 @@ test("a failure is shown in plain words, with its code on a details line", async
   // What to do next is one click away.
   await page.getByRole("link", { name: "Open Connection" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Connection", exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("Collection groups a game, opens its page and finds its extra copy", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const copy = (path: string, extra?: object) => ({
+    path,
+    file: path.split("/").pop(),
+    size: 100,
+    content_id: "UP0102-CUSA33878_00-RE2",
+    title_id: "CUSA33878",
+    title: "Resident Evil 2",
+    kind: "game",
+    version: "01.00",
+    on_ps4: "installed",
+    origin: "folder",
+    place: path.slice(0, path.lastIndexOf("/")),
+    newest: !extra,
+    ...extra,
+  });
+  const title = {
+    title_id: "CUSA33878",
+    name: "Resident Evil 2",
+    state: "update_available",
+    installed: { version: "01.04", location: "internal", size: 30, add_ons: 0 },
+    newest_version: "01.09",
+    copies: [
+      copy("/games/re2.pkg"),
+      copy("/backup/re2.pkg", { extra: "same", kept: "/games/re2.pkg" }),
+      { ...copy("/games/re2-u9.pkg"), kind: "update", version: "01.09", on_ps4: "newer", size: 12 },
+    ],
+    add_ons: [],
+    missing_add_ons: 0,
+    size: 212,
+    reclaimable: 100,
+    install_next: ["/games/re2-u9.pkg"],
+    install_next_size: 12,
+    merge: { game: "/games/re2.pkg", update: "/games/re2-u9.pkg", version: "01.09" },
+  };
+  const asked = await mockEngine(page, (path) => {
+    switch (path) {
+      case "/api/collection/settings":
+        return { body: { folders: ["/games", "/backup"], online_covers: true, trash: true } };
+      case "/api/collection/library":
+        return {
+          body: {
+            folders: ["/games", "/backup"],
+            titles: [title],
+            ps4: true,
+            totals: { titles: 1, packages: 3, size: 212, reclaimable: 100, update_available: 1 },
+          },
+        };
+      case "/api/collection/games/CUSA33878":
+        return { body: { ...title, ps4: true } };
+      case "/api/collection/extras":
+        return {
+          body: {
+            sets: [
+              {
+                title_id: "CUSA33878",
+                name: "Resident Evil 2",
+                kind: "game",
+                reason: "same",
+                keep: "/games/re2.pkg",
+                keep_version: "01.00",
+                extra: [{ path: "/backup/re2.pkg", version: "01.00", size: 100 }],
+                bytes: 100,
+              },
+            ],
+            same_bytes: 100,
+            older_bytes: 0,
+            trash: true,
+          },
+        };
+      default:
+        return undefined;
+    }
+  });
+  await openScreen(page, "/collection", "Collection");
+  await expect(page.getByText("Update to 01.09")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Install what Resident Evil 2 is missing" })).toBeVisible();
+  await page.getByRole("button", { name: "Open Resident Evil 2" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Resident Evil 2", exact: true })).toBeVisible();
+  await expect(page.getByText("Copies on this computer: 3")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Make one package" })).toBeVisible();
+  await page.getByRole("button", { name: "Extra copies" }).click();
+  const dialog = page.getByRole("dialog", { name: "Extra copies" });
+  await expect(dialog.getByText("/backup/re2.pkg")).toBeVisible();
+  // The same package kept elsewhere is picked for removal at first.
+  await expect(dialog.getByRole("checkbox").first()).toBeChecked();
+  await expect(dialog.getByRole("button", { name: /Move to the trash \(1,/ })).toBeVisible();
+  expect(asked).toContain("/api/collection/games/CUSA33878");
   expect(errors).toEqual([]);
 });

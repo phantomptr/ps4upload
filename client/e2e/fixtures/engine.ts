@@ -41,6 +41,10 @@ export function defaultAnswer(path: string): Answer {
       return { body: { games: [] } };
     case "/api/ps4/rp/status":
       return { body: { registered: false, session: "idle" } };
+    case "/api/collection/settings":
+      return { body: { folders: [], online_covers: true, trash: true } };
+    case "/api/collection/library":
+      return { body: { folders: [], titles: [], ps4: false, totals: {} } };
     case "/api/fpkg/builds":
       return { body: { builds: [] } };
     case "/api/ps4/disk-usage":
