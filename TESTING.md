@@ -56,15 +56,13 @@ Do this with the release's own files (the pre-release), before promoting it.
 
 1. Install the release on a computer on the same network (dmg, setup.exe or AppImage) and open
    it. The Connection screen shows the app engine as running, with the release's version.
-2. On the PS4, start the jailbreak and an ELF loader. The helper is linked against the PS4's
-   system libraries, so it needs a loader that links them when it starts a payload (the SDK's
-   ELF loader, port 9021). GoldHEN's own loader on 9090 is not proven to start it (2026-12-07:
-   a send to 9090 did not start the helper and left the FTP server stuck). Never check a loader
-   port with a bare connect: the loader counts that as a send.
+2. On the PS4, start the jailbreak; GoldHEN's payload loader listens on port 9090 and starts the
+   helper's ELF (checked 2026-12-07 on the Pro, 9.00). Never check a loader port with a bare
+   connect: the loader counts that as a send and stops listening.
    - Before sending: `make preflight` (libraries and imports match the SDK).
-   - First time on a console or loader: `make send-hello PS4_HOST=<ip> PS4_PORT=<port>`. A
-     "PS4Upload hello" notification and `/data/ps4upload/hello.txt` mean the loader runs our
-     payloads. Then wait 2 minutes before sending the helper.
+   - First time on a console or loader: `make send-hello PS4_HOST=<ip>`. A "PS4Upload hello"
+     notification and `/data/ps4upload/hello.txt` mean the loader runs our payloads. Then wait
+     2 minutes before sending the helper.
    - If something does not start: `make ps4-log PS4_HOST=<ip>` reads the startup log over FTP.
 3. **Add the PS4:** Find PS4s, or type its IP address. It shows as "Helper not running".
 4. **Send the helper** once. Within a few seconds the PS4 shows a notification and the app shows

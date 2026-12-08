@@ -2,8 +2,7 @@
 # Checks a PS4 payload ELF before it is sent to a console:
 #   - every library it needs (DT_NEEDED) has a stub in the PS4 Payload SDK
 #   - every undefined dynamic symbol is exported by one of those stubs
-#   - it is a dynamically linked ELF, which needs an ELF loader that links system
-#     libraries when it starts a payload (the SDK's loader on 9021)
+#   - it is a dynamically linked ELF: it needs an ELF loader (GoldHEN 9090, the SDK loader 9021)
 # Usage: scripts/ps4-preflight.sh [payload/ps4upload.elf]
 set -euo pipefail
 
@@ -59,6 +58,6 @@ fi
 
 echo "preflight: $(basename "$elf"): $(wc -l < "$work/needed" | tr -d ' ') libraries ($(paste -sd, "$work/needed")), $(wc -l < "$work/undef" | tr -d ' ') imported symbols"
 if [ -s "$work/needed" ]; then
-  echo "preflight: dynamically linked: send it to an ELF loader that links system libraries (port 9021), not a raw .bin loader"
+  echo "preflight: dynamically linked: send it to an ELF loader (GoldHEN 9090, or the SDK loader on 9021), not a raw .bin loader"
 fi
 [ "$fail" = 0 ] && echo "preflight: OK" || { echo "preflight: FAILED"; exit 1; }
