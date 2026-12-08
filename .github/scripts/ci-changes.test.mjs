@@ -13,7 +13,11 @@ const on = (files) =>
 const ALL = Object.keys(LANES).sort();
 
 test("words only: no lane runs (version-sync, i18n and the security scan still do)", () => {
-  assert.deepEqual(on(["README.md", "FAQ.md", "TESTING.md", ".github/ISSUE_TEMPLATE/bug_report.yml", "LICENSE"]), []);
+  assert.deepEqual(on(["FAQ.md", "TESTING.md", ".github/ISSUE_TEMPLATE/bug_report.yml", "LICENSE"]), []);
+});
+
+test("the root README.md: the client lane (src/lib/support.test.ts reads its Support table)", () => {
+  assert.deepEqual(on(["README.md"]), ["client"]);
 });
 
 test("CHANGELOG.md alone: only the docs job, which runs the test that reads it", () => {
@@ -21,8 +25,8 @@ test("CHANGELOG.md alone: only the docs job, which runs the test that reads it",
   assert.ok(outputLines(classify(["CHANGELOG.md"])).includes("docs_only=true"));
 });
 
-test("API.md: the engine, which embeds it for its MCP server", () => {
-  assert.deepEqual(on(["API.md"]), ["engine"]);
+test("API.md: the engine, which embeds it for its MCP server, and the desktop app that links it", () => {
+  assert.deepEqual(on(["API.md"]), ["desktop", "engine"]);
 });
 
 test("CHANGELOG.md with client code: the full client lane, and no separate docs job", () => {
@@ -44,8 +48,9 @@ test("the Tauri shell: desktop only", () => {
   assert.deepEqual(on(["client/src-tauri/src/lib.rs", "client/src-tauri/tauri.conf.json"]), ["desktop"]);
 });
 
-test("engine and payload stand alone", () => {
-  assert.deepEqual(on(["engine/crates/ps4upload-engine/src/lib.rs"]), ["engine"]);
+test("engine: engine and desktop (the Tauri app links the engine crates); payload stands alone", () => {
+  assert.deepEqual(on(["engine/crates/ps4upload-engine/src/lib.rs"]), ["desktop", "engine"]);
+  assert.deepEqual(on(["engine/crates/ps4upload-core/src/lib.rs"]), ["desktop", "engine"]);
   assert.deepEqual(on(["payload/src/main.c", "payload/tests/test_paths.c"]), ["payload"]);
 });
 

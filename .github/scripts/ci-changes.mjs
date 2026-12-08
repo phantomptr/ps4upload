@@ -17,7 +17,7 @@ export const LANES = {
   payload: "payload (PS4 helper): SDK build, preflight, host tests",
   engine: "engine: fmt, clippy, tests",
   client: "client: typecheck, lint, tests, web build; the browser smoke test (client-e2e)",
-  desktop: "desktop: the Tauri app's cargo check (it embeds the web UI)",
+  desktop: "desktop: the Tauri app's cargo check, clippy and tests (it embeds the web UI and links the engine crates)",
   docs: "docs: the client test that reads CHANGELOG.md (only when the client lane is off)",
 };
 
@@ -65,8 +65,9 @@ export const RULES = [
   { pattern: "tests/**", lanes: [] },
 
   { pattern: "payload/**", lanes: ["payload"] },
-  // The desktop app does not link the engine (it starts it as a sidecar).
-  { pattern: "engine/**", lanes: ["engine"] },
+  // The desktop app links the engine crates (client/src-tauri/Cargo.toml: ps4upload-engine,
+  // ps4upload-core), so an engine change can break its build.
+  { pattern: "engine/**", lanes: ["engine", "desktop"] },
   // The Tauri shell. The client's tests and lint leave src-tauri out (vite.config.ts,
   // eslint.config.mjs).
   { pattern: "client/src-tauri/**", lanes: ["desktop"] },
@@ -76,8 +77,10 @@ export const RULES = [
   // by src/lib/changelog.test.ts: the docs job runs that test and the web build.
   { pattern: "CHANGELOG.md", lanes: ["docs"] },
   // Embedded by the engine (its MCP server serves it to agents, and a test checks it names
-  // every destructive tool).
-  { pattern: "API.md", lanes: ["engine"] },
+  // every destructive tool); the desktop app links the engine, so it embeds it too.
+  { pattern: "API.md", lanes: ["engine", "desktop"] },
+  // client/src/lib/support.test.ts checks the app's support addresses against its Support table.
+  { pattern: "README.md", lanes: ["client"] },
 
   // Words only.
   { pattern: "*.md", lanes: [] },
