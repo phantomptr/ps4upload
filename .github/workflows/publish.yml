@@ -265,6 +265,8 @@ jobs:
           set -euo pipefail
           build=(npx tauri build --ci --target "$RUST_TARGET" --bundles "$BUNDLES"
                  --config src-tauri/tauri.release.conf.json)
+          # linuxdeploy's own output (why an AppImage failed) shows only with --verbose.
+          [ "$PLATFORM" = linux ] && build+=(--verbose)
           # Bundling leans on downloads (linuxdeploy, the NSIS tools) and the runner's disk images:
           # a try costs little once the compile is done. A real error fails three times.
           for try in 1 2 3; do
