@@ -10,7 +10,13 @@
 
 pub mod api;
 pub mod bugreport;
+pub mod cheats;
+pub mod ftp_fetch;
+pub mod games;
+pub mod library;
 pub mod logs;
+pub mod pkg_host;
+pub mod saves;
 pub mod transfers;
 
 use std::net::SocketAddr;
@@ -60,6 +66,12 @@ pub struct AppState {
     pub data_dir: Option<PathBuf>,
     /// Where bug reports go instead of Downloads (tests).
     pub report_dir: Option<PathBuf>,
+    /// Each console's parsed games list, while its app.db is unchanged.
+    pub games: Arc<games::GamesCache>,
+    /// Stream & install's package server (its own listener on the network, started on first use).
+    pub pkg_host: Arc<pkg_host::PkgHost>,
+    /// The package library's parsed headers, per file.
+    pub library: Arc<library::LibraryCache>,
 }
 
 impl AppState {
@@ -98,6 +110,9 @@ impl AppState {
             transfers: Arc::default(),
             data_dir,
             report_dir: None,
+            games: Arc::default(),
+            pkg_host: Arc::default(),
+            library: Arc::default(),
         }
     }
 }
@@ -191,6 +206,25 @@ pub fn router(state: AppState) -> Router {
         .route("/api/transfers/{id}/cancel", post(api::transfer_cancel))
         .route("/api/transfers/{id}/retry", post(api::transfer_retry))
         .route("/api/ps4/logs", get(api::helper_log))
+        .route("/api/ps4/games", get(games::list))
+        .route("/api/ps4/games/icon", get(games::icon))
+        .route("/api/ps4/apps/launch", post(api::app_launch))
+        .route("/api/ps4/apps/stop", post(api::app_stop))
+        .route("/api/ps4/apps/running", get(api::app_running))
+        .route("/api/ps4/volumes", get(api::volumes))
+        .route("/api/ps4/temps", get(api::temps))
+        .route("/api/ps4/power", post(api::power))
+        .route("/api/ps4/install", post(api::install_start))
+        .route("/api/ps4/install/probe", get(api::install_probe))
+        .route("/api/ps4/install/stream", post(pkg_host::install_stream))
+        .route("/api/ps4/uninstall", post(api::uninstall))
+        .route("/api/library/scan", get(library::scan))
+        .route("/api/ps4/saves", get(saves::list))
+        .route("/api/ps4/cheats", get(cheats::list))
+        .route("/api/ps4/cheats/add", post(cheats::add))
+        .route("/api/ps4/saves/backup", post(saves::backup))
+        .route("/api/ps4/saves/restore", post(saves::restore))
+        .route("/api/ps4/install/status", get(api::install_status))
         .route(
             "/api/ps4/log-level",
             get(api::log_level_get).post(api::log_level_set),
@@ -233,6 +267,8 @@ fn cors() -> tower_http::cors::CorsLayer {
         )
         .allow_methods([Method::GET, Method::POST])
         .allow_headers([header::CONTENT_TYPE])
+        // The app reads the PS4's refusal code from it (also in the JSON body).
+        .expose_headers([header::HeaderName::from_static("x-ps4-code")])
 }
 
 /// Serves the API on `listener` until the task is dropped.
@@ -325,8 +361,9 @@ async fn ps4_status(State(st): State<AppState>, Query(q): Query<AddrQuery>) -> R
 }
 
 /// The PS4 helper sends ps5upload's typed reply: its firmware ("9.00") is in the field named
-/// `ps5_kernel`, and `caps` is JSON (`{"platform":"ps4","fw":"9.00","data":1}`), passed on as an
-/// object (as text if it does not parse).
+/// `ps5_kernel`, and `caps` is JSON (`{"platform":"ps4","fw":"9.00","data":1,"model":"pro"}`),
+/// passed on as an object (as text if it does not parse); `model` is lifted to the top ("pro" or
+/// "ps4"; absent from an older helper).
 pub(crate) fn status_json(s: &gen::NodeStatus) -> serde_json::Value {
     let caps = s
         .caps
@@ -338,12 +375,18 @@ pub(crate) fn status_json(s: &gen::NodeStatus) -> serde_json::Value {
         .and_then(|p| p.as_str())
         .unwrap_or("ps4")
         .to_string();
+    let model = caps
+        .as_ref()
+        .and_then(|c| c.get("model"))
+        .and_then(|p| p.as_str())
+        .map(str::to_string);
     json!({
         "ok": true,
         // A status answer means this engine is trusted by the helper.
         "paired": true,
         "connected": true,
         "platform": platform,
+        "model": model,
         "version": s.version,
         "firmware": s.ps5_kernel,
         "instance_id": s.instance_id,

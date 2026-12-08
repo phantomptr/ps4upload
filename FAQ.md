@@ -37,7 +37,7 @@ You can check a download against `SHA256SUMS` on the same page.
 
 ## How do I connect the first time?
 
-1. Start the jailbreak and the payload loader on the PS4.
+1. Start the jailbreak and the ELF loader (port 9021) on the PS4.
 2. Open PS4Upload. On the **Connection** screen, press **Find PS4s**, or type the PS4's IP address
    (on the PS4: Settings > Network > View Connection Status).
 3. Press **Send helper** once. After a few seconds the app shows **Helper running**.
@@ -84,14 +84,44 @@ report**. The file has the app's and the PS4's logs, with IP addresses and user 
 Check it, then attach it to a [GitHub issue](https://github.com/phantomptr/ps4upload/issues) or
 post it in **#ps4upload-bugs** on the [UndefinedLab Discord](https://discord.gg/fzK3xddtrM).
 
+You can also read the logs yourself in the app's **Logs** screen: the app engine's log, and the
+PS4 helper's start-up log, messages and transfer history.
+
 The app's own files and logs are in:
 
 - Mac: `~/Library/Application Support/PS4Upload`
 - Windows: `%APPDATA%\PS4Upload`
 - Linux: `~/.local/share/PS4Upload`
 
-On the PS4, the helper keeps its files in `/data/ps4upload`.
+On the PS4, the helper keeps its files in `/data/ps4upload` (`startup.log`, `stderr.log`,
+`ava1_events.log`).
 
 ## Can PS4Upload run next to PS5Upload?
 
-Yes. They use different ports on your computer, so both apps can be open at the same time.
+Yes. They use different ports, so both apps can be open at the same time:
+
+| | PS4Upload | PS5Upload |
+|---|---|---|
+| App engine (this computer) | 19123 | 19113 |
+| Package server for Stream & install (this computer) | 19124 | — |
+| Helper on the console | 9130, 9131 | 9120, 9121 |
+
+## How do I install a game, an update or an add-on?
+
+Open **Install** and drop the `.pkg` files in (or pick them). **Stream & install** sends nothing
+ahead: the PS4 downloads the package straight from your computer and installs it, so there is no
+copy to clean up afterwards. Keep the app open until the install finishes. A 5 GB game took about
+a minute and a half on a wired PS4 Pro.
+
+Your computer has to let the PS4 reach it on port **19124**: if your firewall asks, allow
+PS4Upload. Only the packages you chose are served there, each under its own random address.
+
+**"Already installed"**: the PS4 already has this exact game. Uninstall it first (Games, then the
+game, then **Uninstall**) if you want to install it again.
+
+Updates need their game installed first. Not every firmware has been tried: this was tested on a
+PS4 Pro with firmware 9.00.
+
+## Can I start a game from the app?
+
+Not yet. Starting and closing games is being checked on the console first.

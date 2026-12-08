@@ -1,6 +1,6 @@
-/* The "still running" port (9121), as in PS5Upload's helper. Open from start-up until the stop has
+/* The "still running" port (9131), as in PS5Upload's helper. Open from start-up until the stop has
  * finished: the app waits for it to close before it sends a new helper, because the AVA1 port
- * (9120) closes when the stop begins, seconds before the helper is really done. The helper may run
+ * (9130) closes when the stop begins, seconds before the helper is really done. The helper may run
  * inside a process it shares with other payloads (GoldHEN's loader), where the process never ends,
  * so the stop closes it explicitly (life_port_stop). */
 #ifndef PS4UPLOAD_LIFE_PORT_H

@@ -267,6 +267,38 @@ fn broadcast_of(ip: Ipv4Addr, mask: Ipv4Addr) -> Option<Ipv4Addr> {
     Some(Ipv4Addr::from(u32::from(ip) | !m))
 }
 
+/// The WAKEUP datagram for `credential` (the `user-credential` made from a Remote Play
+/// registration). Byte for byte the one PS5Upload verified to wake consoles: `model:w`, and the
+/// trailing NUL (without it a console's standby responder stops answering discovery).
+pub fn wakeup_packet(credential: &str) -> Vec<u8> {
+    format!(
+        "WAKEUP * HTTP/1.1\nclient-type:vr\nauth-type:R\nmodel:w\napp-type:r\n\
+         user-credential:{}\ndevice-discovery-protocol-version:{DDP_VERSION}\n\0",
+        credential.trim()
+    )
+    .into_bytes()
+}
+
+/// Wakes a PS4 in rest mode: one WAKEUP to UDP 987. Fire and forget (a console never
+/// acknowledges): success means the datagram left this computer. The credential is never logged.
+pub fn wake(host: &str, credential: &str) -> Result<()> {
+    if credential.trim().is_empty() {
+        return Err(anyhow!(
+            "waking a PS4 needs its Remote Play registration first"
+        ));
+    }
+    let bare = bare_host(host);
+    let addr = (bare.as_str(), DDP_PORT)
+        .to_socket_addrs()
+        .map_err(|e| anyhow!("resolving {bare}: {e}"))?
+        .find(SocketAddr::is_ipv4)
+        .ok_or_else(|| anyhow!("{bare} has no IPv4 address"))?;
+    let sock = UdpSocket::bind("0.0.0.0:0").map_err(|e| anyhow!("bind: {e}"))?;
+    sock.send_to(&wakeup_packet(credential), addr)
+        .map_err(|e| anyhow!("could not send WAKEUP to {addr}: {e}"))?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -332,8 +364,8 @@ mod tests {
     #[test]
     fn bare_hosts() {
         assert_eq!(bare_host("10.0.0.5"), "10.0.0.5");
-        assert_eq!(bare_host(" 10.0.0.5:9120 "), "10.0.0.5");
-        assert_eq!(bare_host("[fe80::1]:9120"), "fe80::1");
+        assert_eq!(bare_host(" 10.0.0.5:9130 "), "10.0.0.5");
+        assert_eq!(bare_host("[fe80::1]:9130"), "fe80::1");
         assert_eq!(bare_host("fe80::1"), "fe80::1");
         assert_eq!(bare_host("ps4.local"), "ps4.local");
     }
@@ -404,5 +436,18 @@ mod tests {
         let ps5 = fake_console("HTTP/1.1 200 Ok\nhost-type:PS5\n", 4);
         let found = discover_at(&[ps5], "127.0.0.1:0", Duration::from_millis(400)).unwrap();
         assert!(found.is_empty(), "{found:?}");
+    }
+
+    #[test]
+    fn wakeup_is_the_verified_datagram() {
+        let p = super::wakeup_packet(" 1234abcd ");
+        let t = String::from_utf8(p.clone()).unwrap();
+        assert!(
+            t.starts_with("WAKEUP * HTTP/1.1\nclient-type:vr\nauth-type:R\nmodel:w\napp-type:r\n")
+        );
+        assert!(t.contains("user-credential:1234abcd\n"));
+        assert!(t.contains("device-discovery-protocol-version:00020020\n"));
+        assert_eq!(*p.last().unwrap(), 0u8);
+        assert!(super::wake("127.0.0.1", "  ").is_err());
     }
 }

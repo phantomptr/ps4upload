@@ -105,9 +105,41 @@ int path_tree_op_refused(const char *p) {
     return realpath(p, real) != NULL && tree_refused_raw(real);
 }
 
+/* /user/home/<8 hex>/savedata/<4 capitals><5 digits>: 1 for that folder, 2 for a name directly
+ * inside it, 0 otherwise. Only an existing folder that is really that path (no link) counts: a
+ * save is restored over the game's own saves, never into a folder made up here. */
+int path_save_target(const char *p) {
+    static const char home[] = "/user/home/";
+    char dir[64], real[PATH_MAX];
+    const char *q, *rest;
+    size_t i;
+    if (!p || strncmp(p, home, sizeof home - 1) != 0) return 0;
+    q = p + sizeof home - 1;
+    for (i = 0; i < 8; i++)
+        if (!((q[i] >= '0' && q[i] <= '9') || (q[i] >= 'a' && q[i] <= 'f'))) return 0;
+    if (strncmp(q + 8, "/savedata/", 10) != 0) return 0;
+    q += 18;
+    for (i = 0; i < 4; i++)
+        if (q[i] < 'A' || q[i] > 'Z') return 0;
+    for (i = 4; i < 9; i++)
+        if (q[i] < '0' || q[i] > '9') return 0;
+    rest = q + 9;
+    if (*rest != 0 && (*rest != '/' || rest[1] == 0 || strchr(rest + 1, '/'))) return 0;
+    if ((size_t)(rest - p) >= sizeof dir) return 0;
+    memcpy(dir, p, (size_t)(rest - p));
+    dir[rest - p] = 0;
+    if (!realpath(dir, real) || strcmp(real, dir) != 0) return 0;
+    return *rest ? 2 : 1;
+}
+
+int path_in_saves(const char *p) {
+    return p && strncmp(p, "/user/home/", 11) == 0 && strstr(p, "/savedata") != NULL;
+}
+
 int path_may_write(const char *p) {
     size_t i;
     if (!path_is_clean(p) || path_in_protected(p)) return 0;
+    if (path_save_target(p)) return 1;
     for (i = 0; i < COUNT(WRITE_ROOTS); i++)
         if (under(p, WRITE_ROOTS[i], 1)) return !real_inside_store(p);
     return 0;

@@ -6,7 +6,8 @@
 //! - `report.md`: the same, readable, with what the person wrote.
 //! - `logs/engine.log`: the end of the engine's log; `logs/app.jsonl`: the app's lines.
 //! - `console/startup.log`, `console/startup.log.old`, `console/stderr.log`,
-//!   `console/stderr.log.old`, `console/ava1_events.log`: from the PS4's helper when it answers
+//!   `console/stderr.log.old`, `console/ava1_events.log`: from the PS4's helper when it answers,
+//!   else from the PS4's FTP server (port 2121) when one runs (`console_logs_via`: helper | ftp)
 //!   (read with `fs.read`, at most [`CONSOLE_LOG_MAX`] each, the end kept).
 //!
 //! Masked in every file: IPv4 and bracketed IPv6 addresses (`<ip-1>`, the same number for the
@@ -336,6 +337,7 @@ pub async fn build(
     let now = crate::logs::now_ms() / 1000;
     let mut files: Vec<(String, Vec<u8>)> = Vec::new();
     let mut console_files = Vec::new();
+    let mut logs_via = None;
     if let (Some(c), Some(addr)) = (client, req.addr.as_deref()) {
         if status.is_some() {
             for (remote, name) in CONSOLE_LOGS {
@@ -343,6 +345,33 @@ pub async fn build(
                     let text = red.text(&String::from_utf8_lossy(&b));
                     console_files.push(*name);
                     files.push((name.to_string(), text.into_bytes()));
+                }
+            }
+            logs_via = Some("helper");
+        }
+    }
+    // The helper does not answer: its logs say why, and many jailbroken PS4s run an FTP server.
+    if status.is_none() {
+        if let Some(addr) = req.addr.as_deref() {
+            let host = addr.split(':').next().unwrap_or(addr);
+            for (remote, name) in CONSOLE_LOGS {
+                let got = crate::ftp_fetch::fetch_tail(
+                    host,
+                    crate::ftp_fetch::FTP_PORT,
+                    remote,
+                    CONSOLE_LOG_MAX as usize,
+                )
+                .await;
+                match got {
+                    Ok(b) => {
+                        let text = red.text(&String::from_utf8_lossy(&b));
+                        console_files.push(*name);
+                        files.push((name.to_string(), text.into_bytes()));
+                        logs_via = Some("ftp");
+                    }
+                    // No FTP server at all: stop asking for the other files.
+                    Err(_) if console_files.is_empty() && *name == CONSOLE_LOGS[0].1 => break,
+                    Err(_) => {}
                 }
             }
         }
@@ -360,6 +389,8 @@ pub async fn build(
             "status": status,
         },
         "console_logs": console_files,
+        // "helper" (over AVA1), "ftp" (the helper did not answer), or null.
+        "console_logs_via": logs_via,
     });
     let report_text = red.text(&serde_json::to_string_pretty(&report).unwrap_or_default());
     let what = red.text(req.what_happened.as_deref().unwrap_or("").trim());
@@ -446,8 +477,8 @@ mod tests {
     #[test]
     fn addresses_and_names_are_masked() {
         let mut r = Redactor::default();
-        let t = r.text("to 192.168.1.20:9120 from /Users/bob/x and C:\\Users\\amy\\y, v1.2.3.4.5");
-        assert_eq!(t, "to <ip-1>:9120 from ~/x and ~\\y, v1.2.3.4.5");
+        let t = r.text("to 192.168.1.20:9130 from /Users/bob/x and C:\\Users\\amy\\y, v1.2.3.4.5");
+        assert_eq!(t, "to <ip-1>:9130 from ~/x and ~\\y, v1.2.3.4.5");
         let t =
             r.text("again 192.168.1.20, [fe80::1], aa:bb:cc:dd:ee:ff, /home/eve/x PIN: 12345678");
         assert_eq!(t, "again <ip-1>, [<ip-2>], <mac>, ~/x PIN: <removed>");

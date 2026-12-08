@@ -263,3 +263,9 @@ detect truncation (SPEC §7.3, PROFILE.md §4): a buffer smaller than the answer
 | rp.request, rp.status, rp.cancel, rp.readiness, rp.enable, rp.devices | <= 2 KiB | fits |
 | vinput.caps, vinput.session, vinput.report | <= 0.25 KiB (`VINPUT_OUT_MAX`) | fits |
 | vpad.open, .state, .states, .hb, .close, .output, .status | <= 1 KiB (`VPAD_OUT_MAX`) | fits |
+
+## PS4Upload-only methods (400+)
+
+| Name | Method | Body | Helper | Engine | Notes |
+|---|---|---|---|---|---|
+| PkgInstall | 400 `pkg.install` | `MgmtText` {op: probe} -> {ok, available, why}; {op: start, path} -> {ok, task, content_id, title_id, type, size, patch} or {ok:false, err: refused, code, already_installed}; {op: status, task} -> {ok, transferred, length, error, rest_sec, preparing, local_copy} | `payload/src/install.c` (BGFT loaded at run time) | `ps4upload-engine/src/install.rs` | the PS4's background installer copies and installs on its own |

@@ -33,6 +33,9 @@ fn state(client: Option<Arc<Client>>) -> AppState {
         transfers: Arc::default(),
         data_dir: None,
         report_dir: None,
+        games: Arc::default(),
+        pkg_host: Arc::default(),
+        library: Arc::default(),
     }
 }
 
@@ -177,7 +180,7 @@ async fn errors_are_json_with_a_reason() {
     let (code, v) = req(a, "GET", "/api/ps4/status?addr=127.0.0.1", b"").await;
     assert_eq!(code, 502);
     assert_eq!(v["reason"], "helper_not_running");
-    assert!(v["error"].as_str().unwrap().contains("9120"));
+    assert!(v["error"].as_str().unwrap().contains("9130"));
 
     let (code, v) = req(a, "GET", "/api/ps4/status", b"").await;
     assert_eq!(code, 400);
@@ -822,7 +825,7 @@ async fn the_helper_logs_end_through_the_api() {
     let node = TestNode::start().await;
     node.put(
         "/data/ps4upload/startup.log",
-        b"START\nREADY on 9120\n".to_vec(),
+        b"START\nREADY on 9130\n".to_vec(),
     );
     let mut long = Vec::new();
     for i in 0..30_000 {
@@ -836,7 +839,7 @@ async fn the_helper_logs_end_through_the_api() {
     assert_eq!(code, 200, "{v}");
     assert_eq!(v["file"], "startup");
     assert_eq!(v["path"], "/data/ps4upload/startup.log");
-    assert_eq!(v["text"], "START\nREADY on 9120\n");
+    assert_eq!(v["text"], "START\nREADY on 9130\n");
     assert_eq!(
         (v["size"].as_u64(), v["truncated"].as_bool()),
         (Some(20), Some(false))

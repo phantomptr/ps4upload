@@ -16,6 +16,11 @@ int path_in_protected(const char *p);
  * or one of its ancestors). */
 int path_tree_op_refused(const char *p);
 int path_may_write(const char *p);
+/* A save title folder that exists (1) or a name directly inside one (2), else 0: the only place
+ * under /user/home a restore may write. */
+int path_save_target(const char *p);
+/* Anything under a user's savedata: the Files operations (delete, rename, mkdir) refuse it. */
+int path_in_saves(const char *p);
 int path_may_read(const char *p, int unsafe_read);
 
 #endif

@@ -1,4 +1,4 @@
-import { NavLink, Outlet } from "react-router";
+import { Link, NavLink, Outlet } from "react-router";
 import { useTr } from "../state/lang";
 import { NAV_ITEMS, PHONE_NAV_ITEMS } from "./navItems";
 
@@ -31,9 +31,13 @@ export default function AppShell() {
             })}
           </ul>
         </nav>
-        <div className="px-5 py-4 text-xs text-[var(--color-muted)]">
+        <Link
+          to="/about"
+          title={tr("about")}
+          className="px-5 py-4 text-xs text-[var(--color-muted)] underline-offset-2 hover:text-[var(--color-text)] hover:underline"
+        >
           {tr("app_version_short", { version: __APP_VERSION__ })}
-        </div>
+        </Link>
       </aside>
 
       <main
@@ -50,7 +54,7 @@ export default function AppShell() {
         data-bottom-nav
         className="glass-bar fixed inset-x-3 bottom-[calc(0.75rem+var(--safe-bottom))] z-20 rounded-[1.5rem] border border-[var(--glass-edge)] shadow-[var(--shadow-2)] md:hidden"
       >
-        <ul className="grid grid-cols-5">
+        <ul className="grid" style={{ gridTemplateColumns: `repeat(${PHONE_NAV_ITEMS.length}, minmax(0, 1fr))` }}>
           {PHONE_NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             return (

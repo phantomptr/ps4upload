@@ -1,4 +1,4 @@
-/* AVA1 on the PS4: the server on 9120, its trust store under /data/ps4upload/ava, and the RPC
+/* AVA1 on the PS4: the server on 9130, its trust store under /data/ps4upload/ava, and the RPC
  * table of this helper. */
 #ifndef PS4UPLOAD_AVA1_GLUE_H
 #define PS4UPLOAD_AVA1_GLUE_H
@@ -19,7 +19,7 @@ typedef struct {
 } glue_cfg_t;
 
 /* Starts the AVA1 server (and its data layer). 0, or a negative errno (-EADDRINUSE: another
- * process holds 9120). */
+ * process holds 9130). */
 int ava1_payload_start(const glue_cfg_t *cfg);
 /* Stops accepting, lets sessions and RPC workers finish (bounded), flushes and stops the data
  * layer. Safe to call once. */

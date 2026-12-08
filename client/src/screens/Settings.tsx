@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { Bug } from "lucide-react";
+import { Bug, Info } from "lucide-react";
 import { Card, PageHeader } from "../components/Card";
 import { useEngineVersion } from "../lib/useEngineVersion";
 import { LANGUAGES, useLangStore, useTr } from "../state/lang";
@@ -65,6 +65,13 @@ export default function Settings() {
           </dd>
         </dl>
         <p className="mt-3 text-sm text-[var(--color-muted)]">{tr("early_version_note")}</p>
+        <Link
+          to="/about"
+          className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline"
+        >
+          <Info className="h-4 w-4" aria-hidden />
+          {tr("open_about")}
+        </Link>
       </Card>
     </div>
   );

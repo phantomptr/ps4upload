@@ -546,6 +546,279 @@ async fn log_level_call(st: &AppState, addr: Option<String>, body: Vec<u8>) -> R
     }
 }
 
+/// A helper method that takes and answers a small JSON object (MgmtText): the body in, the
+/// helper's JSON out. `{ok:false, err:"bad_request"}` is a 400; `{ok:false, err:"refused",
+/// code}` (the PS4 said no) a 409 with the code; an older helper (unknown method) a 501.
+/// [`text_call`] for the other modules (pkg_host's stream install).
+pub(crate) async fn text_call_pub(
+    st: &AppState,
+    addr: Option<String>,
+    method: u16,
+    body: Value,
+) -> Response {
+    text_call(st, addr, method, body).await
+}
+
+async fn text_call(st: &AppState, addr: Option<String>, method: u16, body: Value) -> Response {
+    let (c, addr) = match client_and_addr(st, addr) {
+        Ok(v) => v,
+        Err(r) => return *r,
+    };
+    let body = serde_json::to_vec(&body).unwrap_or_default();
+    let reply = match c
+        .call(&addr, method, &body, ps4upload_ava1::CALL_TIMEOUT)
+        .await
+    {
+        Ok(r) => r,
+        Err(e) => return ava1_err(&e),
+    };
+    let Ok(v) = serde_json::from_slice::<Value>(&reply) else {
+        return api_err(
+            StatusCode::BAD_GATEWAY,
+            "unsupported",
+            "the helper's answer was not readable",
+        );
+    };
+    if v.get("ok") == Some(&Value::Bool(true)) {
+        return Json(v).into_response();
+    }
+    let err = v.get("err").and_then(Value::as_str).unwrap_or("");
+    let code = v.get("code").and_then(Value::as_str).unwrap_or("");
+    match err {
+        "bad_request" => api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "the helper did not take that request",
+        ),
+        "not_installed" => api_err(
+            StatusCode::NOT_FOUND,
+            "not_found",
+            "that title is not installed",
+        ),
+        "refused" => {
+            // The PS4's code, and for an install the package's ids, so the app can offer
+            // "uninstall and install again" without guessing from the file name.
+            let mut body = json!({
+                "error": format!("the PS4 refused it (code {code})"),
+                "reason": "refused",
+                "code": code,
+            });
+            if let Some(cid) = v.get("content_id").and_then(Value::as_str) {
+                body["content_id"] = json!(cid);
+                if cid.len() == 36 {
+                    body["title_id"] = json!(&cid[7..16]);
+                }
+            }
+            if let Some(a) = v.get("already_installed") {
+                body["already_installed"] = a.clone();
+            }
+            let mut r = (StatusCode::CONFLICT, Json(body)).into_response();
+            r.headers_mut().insert(
+                "x-ps4-code",
+                axum::http::HeaderValue::from_str(code)
+                    .unwrap_or(axum::http::HeaderValue::from_static("")),
+            );
+            r
+        }
+        _ => api_err(
+            StatusCode::BAD_GATEWAY,
+            "unsupported",
+            format!("the helper said: {err}"),
+        ),
+    }
+}
+
+#[derive(Deserialize)]
+pub struct LaunchBody {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+    title_id: Option<String>,
+}
+
+/// `POST /api/ps4/apps/launch {addr, title_id}` → `{ok:true, app_id}`.
+pub async fn app_launch(State(st): State<AppState>, Json(b): Json<LaunchBody>) -> Response {
+    let tid = b.title_id.unwrap_or_default();
+    if !crate::games::title_id_ok(&tid) {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "title_id is like CUSA12345",
+        );
+    }
+    ps4upload_core::clog!(Info, "games", "launch {tid}");
+    text_call(
+        &st,
+        b.addr,
+        gen::METHOD_APP_LAUNCH,
+        json!({ "title_id": tid }),
+    )
+    .await
+}
+
+#[derive(Deserialize)]
+pub struct AddrBody {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+}
+
+/// `POST /api/ps4/apps/stop {addr}` → `{ok:true, stopped}` (false: nothing was running).
+pub async fn app_stop(State(st): State<AppState>, Json(b): Json<AddrBody>) -> Response {
+    ps4upload_core::clog!(Info, "games", "stop the running game");
+    text_call(
+        &st,
+        b.addr,
+        gen::METHOD_APP_LIFECYCLE,
+        json!({ "op": "stop" }),
+    )
+    .await
+}
+
+/// `GET /api/ps4/apps/running?addr=` → `{ok:true, running, app_id}`.
+pub async fn app_running(State(st): State<AppState>, Query(q): Query<PathQuery>) -> Response {
+    text_call(
+        &st,
+        q.addr,
+        gen::METHOD_APP_LIFECYCLE,
+        json!({ "op": "running" }),
+    )
+    .await
+}
+
+/// `GET /api/ps4/temps?addr=` → `{ok:true, cpu, soc}` (Celsius; null when the PS4 does not say).
+pub async fn temps(State(st): State<AppState>, Query(q): Query<PathQuery>) -> Response {
+    text_call(&st, q.addr, gen::METHOD_HW_TEMPS, json!({})).await
+}
+
+/// `GET /api/ps4/volumes?addr=` → `{ok:true, volumes:[{path, fs, total, free, writable, device}]}`.
+pub async fn volumes(State(st): State<AppState>, Query(q): Query<PathQuery>) -> Response {
+    text_call(&st, q.addr, gen::METHOD_FS_VOLUMES, json!({})).await
+}
+
+#[derive(Deserialize)]
+pub struct PowerBody {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+    op: Option<String>,
+}
+
+/// `POST /api/ps4/power {addr, op: "reboot"|"rest"|"off"}` → `{ok:true}`.
+pub async fn power(State(st): State<AppState>, Json(b): Json<PowerBody>) -> Response {
+    let op = b.op.unwrap_or_default();
+    if !matches!(op.as_str(), "reboot" | "rest" | "off") {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "op is reboot, rest or off",
+        );
+    }
+    ps4upload_core::clog!(Info, "power", "{op}");
+    text_call(&st, b.addr, gen::METHOD_POWER_CONTROL, json!({ "op": op })).await
+}
+
+#[derive(Deserialize)]
+pub struct InstallBody {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+    /// A .pkg already on the PS4 (/data, USB).
+    path: Option<String>,
+}
+
+/// `GET /api/ps4/install/probe?addr=` → `{ok:true, available, why}`: whether the PS4's
+/// background installer can be used from the helper.
+pub async fn install_probe(State(st): State<AppState>, Query(q): Query<PathQuery>) -> Response {
+    text_call(
+        &st,
+        q.addr,
+        gen::METHOD_PKG_INSTALL,
+        json!({ "op": "probe" }),
+    )
+    .await
+}
+
+/// `POST /api/ps4/install {addr, path}` → `{ok:true, task, content_id, title_id, type, size,
+/// patch}`; the PS4 says no: 409 `refused` (code 0x80990088: already installed).
+pub async fn install_start(State(st): State<AppState>, Json(b): Json<InstallBody>) -> Response {
+    let Some(path) = absolute(b.path) else {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "path is the .pkg on the PS4",
+        );
+    };
+    ps4upload_core::clog!(Info, "install", "install {path}");
+    text_call(
+        &st,
+        b.addr,
+        gen::METHOD_PKG_INSTALL,
+        json!({ "op": "start", "path": path }),
+    )
+    .await
+}
+
+#[derive(Deserialize)]
+pub struct UninstallBody {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+    title_id: Option<String>,
+    /// "game" (default: the game with its patch and add-ons) or "patch" (only the patch).
+    what: Option<String>,
+}
+
+/// `POST /api/ps4/uninstall {addr, title_id, what?}` → `{ok:true, title_id}`; 409 `refused`
+/// with the PS4's code; not installed: 404 `not_found`.
+pub async fn uninstall(State(st): State<AppState>, Json(b): Json<UninstallBody>) -> Response {
+    let tid = b.title_id.unwrap_or_default();
+    if !crate::games::title_id_ok(&tid) {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "title_id is like CUSA12345",
+        );
+    }
+    let what = if b.what.as_deref() == Some("patch") {
+        "patch"
+    } else {
+        "game"
+    };
+    ps4upload_core::clog!(Info, "install", "uninstall {what} {tid}");
+    text_call(
+        &st,
+        b.addr,
+        gen::METHOD_PKG_INSTALL,
+        json!({ "op": "uninstall", "title_id": tid, "what": what }),
+    )
+    .await
+}
+
+#[derive(Deserialize)]
+pub struct InstallStatusQuery {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+    task: Option<i64>,
+}
+
+/// `GET /api/ps4/install/status?addr=&task=` → `{ok:true, task, transferred, length, error,
+/// rest_sec, preparing, local_copy}`.
+pub async fn install_status(
+    State(st): State<AppState>,
+    Query(q): Query<InstallStatusQuery>,
+) -> Response {
+    let Some(task) = q.task else {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "task is the install's number",
+        );
+    };
+    text_call(
+        &st,
+        q.addr,
+        gen::METHOD_PKG_INSTALL,
+        json!({ "op": "status", "task": task.to_string() }),
+    )
+    .await
+}
+
 /// The helper's logs `GET /api/ps4/logs` can show, by the name the app asks for.
 pub const HELPER_LOGS: &[(&str, &str)] = &[
     ("startup", "/data/ps4upload/startup.log"),

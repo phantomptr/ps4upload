@@ -28,6 +28,8 @@ futures-util = { version = "0.3", default-features = false }
 zip = { version = "9", default-features = false, features = ["deflate"] }
 # The Downloads folder for bug reports: the lookup the desktop app's own downloads use.
 dirs = "7"
+# The PS4's games list: its app.db and addcont.db are copied over and read here (bundled SQLite).
+rusqlite = { version = "0.43", features = ["bundled"] }
 
 [dev-dependencies]
 ps4upload-ava1 = { path = "../ps4upload-ava1", features = ["test-node"] }

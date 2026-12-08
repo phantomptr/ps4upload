@@ -8,7 +8,7 @@ Fast, resumable uploads and package installs for a jailbroken PS4, from a comput
 The PS4 sibling of [PS5Upload](https://github.com/phantomptr/ps5upload), built the same way:
 
 - **payload/**: the PS4Upload helper, a payload that runs on the PS4 and serves the
-  [AVA1](https://github.com/phantomptr/ava1) protocol on port 9120.
+  [AVA1](https://github.com/phantomptr/ava1) protocol on port 9130.
 - **engine/**: the Rust engine that talks to the helper and serves the app's HTTP API
   (port 19123, so it can run next to PS5Upload's engine on the same computer).
 - **client/**: the desktop and phone app (Tauri 2, React, Vite).
@@ -41,6 +41,21 @@ PS4Upload has its own channels on the [UndefinedLab Discord](https://discord.gg/
 
 Join the server first with [this invite](https://discord.gg/fzK3xddtrM); the channel links open once you're in.
 
+## Credits
+
+PS4Upload builds on these open-source projects (their licence texts are in [LICENSES](LICENSES)):
+
+* [playactor](https://github.com/dhleong/playactor) (Daniel Leong, ISC) — Remote Play registration
+  (with its key tables) and the control session, ported to Rust in `engine/crates/ps4upload-rp`
+* [chiaki-ng](https://github.com/streetpea/chiaki-ng) (Streetpea and the Chiaki authors,
+  AGPL-3.0-only) — Remote Play streaming: session, control, Takion, crypto, FEC, video and audio,
+  ported to Rust in `engine/crates/ps4upload-rp`
+* [AVA1](https://github.com/phantomptr/ava1) — the transfer protocol between the app and the PS4
+* The [PS4 Payload SDK](https://github.com/ps4-payload-dev/sdk) — the toolchain the PS4 helper is
+  built with
+
 ## License
 
-GPLv3, see [LICENSE](LICENSE).
+GPLv3 (GPL-3.0-or-later), see [LICENSE](LICENSE). The Remote Play streaming code in
+`engine/crates/ps4upload-rp` is AGPL-3.0-only (its files say so): see
+[LICENSES/AGPL-3.0.txt](LICENSES/AGPL-3.0.txt).

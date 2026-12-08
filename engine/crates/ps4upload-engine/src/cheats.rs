@@ -1,0 +1,274 @@
+//! Cheats and patches for GoldHEN: `GET /api/ps4/cheats` and `POST /api/ps4/cheats/add`.
+//!
+//! GoldHEN reads cheat files from `/data/GoldHEN/cheats/{json,shn,mc4}/<TITLE>_<VERSION>[_n].<ext>`
+//! (for example CUSA00004_01.07.json) and game patches from `/data/GoldHEN/patches/xml/<TITLE>.xml`;
+//! its own in-game menu turns them on. The app only puts files there and says which installed
+//! games have them, for the version that is installed (a cheat file is for one game version).
+
+use std::sync::Arc;
+
+use axum::extract::{Query, State};
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+use axum::Json;
+use ps4upload_ava1::Client;
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+
+use crate::{api_err, ava1_err, missing_addr, need_addr, no_client, AppState};
+
+pub const ROOT: &str = "/data/GoldHEN";
+pub const FORMATS: [&str; 3] = ["json", "shn", "mc4"];
+
+/// What a cheat or patch file name says.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct FileName {
+    pub title_id: String,
+    /// "01.07" for a cheat file; None for a patch file (all versions in one).
+    pub version: Option<String>,
+    /// "json" | "shn" | "mc4" | "xml" (patch)
+    pub format: String,
+}
+
+/// Parses `CUSA00004_01.07.json`, `CUSA00004_01.07_2.shn` or `CUSA02557.xml`.
+pub fn parse_name(name: &str) -> Option<FileName> {
+    let (stem, ext) = name.rsplit_once('.')?;
+    let ext = ext.to_ascii_lowercase();
+    if ext == "xml" {
+        return crate::games::title_id_ok(stem).then(|| FileName {
+            title_id: stem.to_string(),
+            version: None,
+            format: "xml".into(),
+        });
+    }
+    if !FORMATS.contains(&ext.as_str()) {
+        return None;
+    }
+    let (tid, rest) = stem.split_once('_')?;
+    if !crate::games::title_id_ok(tid) {
+        return None;
+    }
+    // "01.07" or "01.07_2"
+    let ver = rest.split('_').next()?;
+    let ok = rest
+        .split('_')
+        .nth(1)
+        .is_none_or(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
+    let b = ver.as_bytes();
+    if !ok
+        || b.len() != 5
+        || b[2] != b'.'
+        || !b
+            .iter()
+            .enumerate()
+            .all(|(i, c)| i == 2 || c.is_ascii_digit())
+    {
+        return None;
+    }
+    Some(FileName {
+        title_id: tid.to_string(),
+        version: Some(ver.to_string()),
+        format: ext,
+    })
+}
+
+/// Where GoldHEN looks for a file of this kind.
+pub fn folder_for(f: &FileName) -> String {
+    if f.format == "xml" {
+        format!("{ROOT}/patches/xml")
+    } else {
+        format!("{ROOT}/cheats/{}", f.format)
+    }
+}
+
+async fn names_in(c: &Client, addr: &str, dir: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut offset = 0u32;
+    while let Ok(r) = c.fs_list(addr, dir, offset, 500).await {
+        offset += r.entries.len() as u32;
+        out.extend(r.entries.into_iter().map(|e| e.name));
+        if r.more == 0 {
+            break;
+        }
+    }
+    out
+}
+
+#[derive(Deserialize)]
+pub struct CheatsQuery {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+}
+
+/// `GET /api/ps4/cheats?addr=` → `{"goldhen":bool,"games":[{title_id, name, version, cheats:[{file,
+/// format, version, matches}], patch:bool}]}` for installed games that have a cheat or patch file.
+/// `matches`: the cheat file is for the installed version.
+pub async fn list(State(st): State<AppState>, Query(q): Query<CheatsQuery>) -> Response {
+    let Some(addr) = need_addr(q.addr) else {
+        return missing_addr();
+    };
+    let Some(c) = st.client.clone() else {
+        return no_client();
+    };
+    // No GoldHEN folder: nothing to show (the helper answering is checked by the games list).
+    if c.fs_stat(&addr, ROOT).await.is_err() {
+        if let Err(e) = c.fs_stat(&addr, "/data").await {
+            return ava1_err(&e);
+        }
+        return Json(json!({ "goldhen": false, "games": [] })).into_response();
+    }
+    // The installed games, from the games list (its cache when fresh).
+    let games = match crate::games::installed(&st, &c, &addr).await {
+        Ok(g) => g,
+        Err(r) => return *r,
+    };
+    let mut files: Vec<(FileName, String)> = Vec::new();
+    for f in FORMATS {
+        for n in names_in(&c, &addr, &format!("{ROOT}/cheats/{f}")).await {
+            if let Some(p) = parse_name(&n) {
+                files.push((p, n));
+            }
+        }
+    }
+    let mut patches = std::collections::HashSet::new();
+    for n in names_in(&c, &addr, &format!("{ROOT}/patches/xml")).await {
+        if let Some(p) = parse_name(&n) {
+            patches.insert(p.title_id);
+        }
+    }
+    let mut out = Vec::new();
+    for g in games.iter() {
+        let cheats: Vec<_> = files
+            .iter()
+            .filter(|(p, _)| p.title_id == g.title_id)
+            .map(|(p, n)| {
+                json!({
+                    "file": n,
+                    "format": p.format,
+                    "version": p.version,
+                    "matches": p.version.as_deref() == Some(g.version.as_str()),
+                })
+            })
+            .collect();
+        let patch = patches.contains(&g.title_id);
+        if cheats.is_empty() && !patch {
+            continue;
+        }
+        out.push(json!({
+            "title_id": g.title_id,
+            "name": g.name,
+            "version": g.version,
+            "cheats": cheats,
+            "patch": patch,
+        }));
+    }
+    Json(json!({ "goldhen": true, "games": out })).into_response()
+}
+
+#[derive(Deserialize)]
+pub struct AddBody {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+    /// A cheat (.json/.shn/.mc4) or patch (.xml) file on this computer, named as GoldHEN expects.
+    src: Option<String>,
+}
+
+/// `POST /api/ps4/cheats/add {addr, src}` → `{"id":"t3","dest":"/data/GoldHEN/cheats/json",
+/// "title_id","version","format"}`: queues the upload (follow it in `/api/transfers`). A file
+/// whose name GoldHEN would not read is refused (400 `bad_name`).
+pub async fn add(State(st): State<AppState>, Json(b): Json<AddBody>) -> Response {
+    let Some(addr) = need_addr(b.addr) else {
+        return missing_addr();
+    };
+    let Some(c) = st.client.clone() else {
+        return no_client();
+    };
+    let Some(src) = b
+        .src
+        .map(std::path::PathBuf::from)
+        .filter(|p| p.is_absolute() && p.is_file())
+    else {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "src is a file on this computer",
+        );
+    };
+    let name = src
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or_default()
+        .to_string();
+    let Some(f) = parse_name(&name) else {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_name",
+            "GoldHEN reads cheat files named like CUSA00004_01.07.json (.shn, .mc4) and patches like CUSA00004.xml",
+        );
+    };
+    if std::fs::metadata(&src).map(|m| m.len()).unwrap_or(0) > 8 << 20 {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "a cheat or patch file is small: this one is over 8 MB",
+        );
+    }
+    let dest = folder_for(&f);
+    match st.transfers.add(Arc::clone(&c), addr, src, dest.clone()) {
+        Ok(id) => {
+            ps4upload_core::clog!(Info, "cheats", "add {name} -> {dest}");
+            Json(json!({
+                "id": id,
+                "dest": dest,
+                "title_id": f.title_id,
+                "version": f.version,
+                "format": f.format,
+            }))
+            .into_response()
+        }
+        Err(e) => api_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", e.to_string()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names() {
+        let p = parse_name("CUSA00004_01.07.json").unwrap();
+        assert_eq!(
+            (p.title_id.as_str(), p.version.as_deref(), p.format.as_str()),
+            ("CUSA00004", Some("01.07"), "json")
+        );
+        assert_eq!(
+            parse_name("CUSA00004_01.07_2.shn")
+                .unwrap()
+                .version
+                .as_deref(),
+            Some("01.07")
+        );
+        assert_eq!(parse_name("CUSA02557.xml").unwrap().format, "xml");
+        assert_eq!(parse_name("CUSA02557.XML").unwrap().format, "xml");
+        for bad in [
+            "CUSA00004.json",
+            "CUSA00004_1.07.json",
+            "CUSA00004_01.07.txt",
+            "cusa00004_01.07.json",
+            "CUSA00004_01.07_.json",
+            "CUSA00004_01.07_x.json",
+            "../CUSA00004.xml",
+            "CUSA0000_01.07.mc4",
+        ] {
+            assert!(parse_name(bad).is_none(), "{bad}");
+        }
+        assert_eq!(
+            folder_for(&parse_name("CUSA00004_01.07.mc4").unwrap()),
+            "/data/GoldHEN/cheats/mc4"
+        );
+        assert_eq!(
+            folder_for(&parse_name("CUSA00004.xml").unwrap()),
+            "/data/GoldHEN/patches/xml"
+        );
+    }
+}

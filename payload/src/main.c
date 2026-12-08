@@ -2,9 +2,9 @@
  *
  *  1. folders, the startup log (one fsynced line per step)
  *  2. privileges (elevate.c), firmware
- *  3. single instance (takeover.c): ask a running helper on 9120 to stop, or exit cleanly
- *  4. the "still running" port 9121 (life_port.c)
- *  5. the AVA1 server on 9120 (ava1_glue.c), then a "ready" notification
+ *  3. single instance (takeover.c): ask a running helper on 9130 to stop, or exit cleanly
+ *  4. the "still running" port 9131 (life_port.c)
+ *  5. the AVA1 server on 9130 (ava1_glue.c), then a "ready" notification
  *  6. wait until node.shutdown or a newer helper asks this one to stop; stop cleanly and return
  *
  * The helper never ends the process: GoldHEN's loader runs payloads inside one process shared with
@@ -52,6 +52,31 @@ static void request_stop_why(const char *why) {
     }
     pthread_cond_signal(&g_cv);
     pthread_mutex_unlock(&g_mu);
+}
+
+/* A fatal signal leaves its name in startup.log (open/write only: async-signal-safe), then the
+ * default action runs as before. A kill -9 leaves nothing; the SONY lines show the last call. */
+static void on_fatal(int sig) {
+    static const char hdr[] = "FATAL signal ";
+    char num[4];
+    int fd = open(PS4UPLOAD_STARTUP_LOG, O_WRONLY | O_CREAT | O_APPEND, 0644);
+    num[0] = (char)('0' + (sig / 10) % 10);
+    num[1] = (char)('0' + sig % 10);
+    num[2] = '\n';
+    if (fd >= 0) {
+        (void)write(fd, hdr, sizeof hdr - 1);
+        (void)write(fd, num, 3);
+        (void)fsync(fd);
+        close(fd);
+    }
+    signal(sig, SIG_DFL);
+    raise(sig);
+}
+
+static void catch_fatal(void) {
+    static const int sigs[] = { SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT, SIGSYS, SIGTERM };
+    size_t i;
+    for (i = 0; i < sizeof sigs / sizeof sigs[0]; i++) signal(sigs[i], on_fatal);
 }
 
 /* stdout and stderr into PS4UPLOAD_STDERR_LOG (the loader gives a payload no console to print
@@ -122,6 +147,7 @@ int main(void) {
     /* /data may only be writable after elevation: try again, and log where it lands now. */
     if (mkdir(PS4UPLOAD_ROOT, 0777) != 0 && errno != EEXIST) start_tracef("MKDIR " PS4UPLOAD_ROOT " errno=%d", errno);
     redirect_stdio_to_file();
+    catch_fatal();
     if (bad) start_tracef("ELEVATE incomplete (mask 0x%x): continuing with what took", (unsigned)bad);
 
     memset(&gc, 0, sizeof gc);
@@ -133,10 +159,10 @@ int main(void) {
     gc.started_at_unix = (uint64_t)time(NULL);
     gc.elevated = bad == 0;
     gc.request_stop = stop_by_shutdown;
-    gc.startup_reason = takeover_port_answers((int)AVA1_DEFAULT_PORT) ? STARTUP_TAKEOVER : STARTUP_FRESH;
-    if (takeover_claim(id, (int)AVA1_DEFAULT_PORT) != 0) {
+    gc.startup_reason = takeover_port_answers((int)PS4UPLOAD_AVA1_PORT) ? STARTUP_TAKEOVER : STARTUP_FRESH;
+    if (takeover_claim(id, (int)PS4UPLOAD_AVA1_PORT) != 0) {
         notify("PS4Upload helper is already running");
-        start_trace("EXIT another helper keeps port 9120");
+        start_trace("EXIT another helper keeps port 9130");
         return 0;
     }
     takeover_watch_start(id, stop_by_takeover);
@@ -150,7 +176,7 @@ int main(void) {
         life_port_stop();
         return 1;
     }
-    start_tracef("READY port %d instance %llu", (int)AVA1_DEFAULT_PORT, (unsigned long long)id);
+    start_tracef("READY port %d instance %llu", (int)PS4UPLOAD_AVA1_PORT, (unsigned long long)id);
     notify(PS4UPLOAD_HELPER_VERSION " ready");
 
     pthread_mutex_lock(&g_mu);

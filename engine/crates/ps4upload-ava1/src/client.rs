@@ -69,7 +69,7 @@ pub fn classify(e: &Ava1Error) -> Failure {
     let (reason, message) = match e {
         Ava1Error::Io(io) if io.kind() == io::ErrorKind::ConnectionRefused => (
             HELPER_NOT_RUNNING,
-            "The PS4Upload helper is not running on this PS4 (nothing answers on port 9120). \
+            "The PS4Upload helper is not running on this PS4 (nothing answers on port 9130). \
              Send the helper first."
                 .to_string(),
         ),
@@ -129,7 +129,7 @@ pub fn classify(e: &Ava1Error) -> Failure {
     Failure { reason, message }
 }
 
-/// The host part of `console` (`10.0.0.5`, `10.0.0.5:9120`, `[fe80::1]:9120`, `ps4.local`).
+/// The host part of `console` (`10.0.0.5`, `10.0.0.5:9130`, `[fe80::1]:9130`, `ps4.local`).
 pub fn host_of(console: &str) -> String {
     let c = console.trim();
     if let Some(rest) = c.strip_prefix('[') {
@@ -167,7 +167,8 @@ impl Client {
             me: Arc::new(me),
             peers: Arc::new(Mutex::new(peers)),
             tokens: LaunchTokens::at(&dir.join("launch_tokens")),
-            port: gen::DEFAULT_PORT,
+            // PS4Upload's own port, not AVA1's default (9130, PS5Upload's helper).
+            port: ps4upload_core::HELPER_PORT,
             timing: Timing {
                 handshake: HANDSHAKE_TIMEOUT,
                 ..Timing::default()
@@ -177,7 +178,7 @@ impl Client {
         })
     }
 
-    /// Sessions go to this port instead of 9120 (tests).
+    /// Sessions go to this port instead of 9130 (tests).
     pub fn with_port(mut self, port: u16) -> Client {
         self.port = port;
         self
@@ -458,11 +459,24 @@ impl Client {
         offset: u64,
         len: u32,
     ) -> Result<gen::FsReadResult, Ava1Error> {
+        self.fs_read_flags(console, path, offset, len, 0).await
+    }
+
+    /// `fs.read` with flags: `gen::FSR_UNSAFE` reads a file outside the folders the helper writes
+    /// to (the PS4's own databases and game icons). Read-only either way.
+    pub async fn fs_read_flags(
+        &self,
+        console: &str,
+        path: &str,
+        offset: u64,
+        len: u32,
+        flags: u32,
+    ) -> Result<gen::FsReadResult, Ava1Error> {
         let req = gen::FsRead {
             path: path.to_string(),
             offset,
             len: len.min(gen::FS_READ_MAX),
-            flags: 0,
+            flags,
         };
         let b = self
             .call(console, gen::METHOD_FS_READ, &req.to_bytes()?, CALL_TIMEOUT)
@@ -561,6 +575,8 @@ fn is_read_only(method: u16) -> bool {
             | gen::METHOD_FS_STAT
             | gen::METHOD_FS_READ
             | gen::METHOD_FS_FREESPACE
+            | gen::METHOD_FS_VOLUMES
+            | gen::METHOD_HW_TEMPS
             | gen::METHOD_JOB_LIST
             | gen::METHOD_JOB_STATUS
     )
@@ -589,8 +605,8 @@ mod tests {
     #[test]
     fn hosts() {
         assert_eq!(host_of("10.0.0.5"), "10.0.0.5");
-        assert_eq!(host_of("10.0.0.5:9120"), "10.0.0.5");
-        assert_eq!(host_of("[fe80::1]:9120"), "fe80::1");
+        assert_eq!(host_of("10.0.0.5:9130"), "10.0.0.5");
+        assert_eq!(host_of("[fe80::1]:9130"), "fe80::1");
         assert_eq!(host_of("ps4.local"), "ps4.local");
     }
 
@@ -621,7 +637,7 @@ mod tests {
         assert_eq!(l.entries[0].name, "a.txt");
         assert_eq!(l.entries[1].kind, gen::ENTRY_DIR);
         assert_eq!(
-            c.fs_stat("127.0.0.1:9120", "/data/x/a.txt")
+            c.fs_stat("127.0.0.1:9130", "/data/x/a.txt")
                 .await
                 .unwrap()
                 .size,

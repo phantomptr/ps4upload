@@ -573,6 +573,12 @@ value = 196
 name = "METHOD_LOG_LEVEL"
 ty = "u16"
 value = 197
+# PS4Upload-only methods start at 400 (PS5Upload's numbers stay below; MGMT_METHODS.md).
+# pkg.install (MgmtText): {op: probe|start|status, path?, task?} (payload/src/install.c).
+[[const]]
+name = "METHOD_PKG_INSTALL"
+ty = "u16"
+value = 400
 # "Put this PS5 on Tailscale" (payload/src/tailnet_node.c; MGMT_METHODS.md)
 [[const]]
 name = "METHOD_TAILNET"

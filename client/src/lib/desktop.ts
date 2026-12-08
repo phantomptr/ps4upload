@@ -24,9 +24,35 @@ export async function pickFiles(title: string): Promise<string[]> {
   return asList(await open({ multiple: true, directory: false, title }));
 }
 
+/** Pick PS4 packages (.pkg) to install; [] when the dialog was closed. */
+export async function pickPackages(title: string, filterName: string): Promise<string[]> {
+  return asList(
+    await open({ multiple: true, directory: false, title, filters: [{ name: filterName, extensions: ["pkg", "PKG"] }] }),
+  );
+}
+
+/** Pick GoldHEN cheat (.json, .shn, .mc4) and patch (.xml) files; [] when the dialog was closed. */
+export async function pickCheatFiles(title: string, filterName: string): Promise<string[]> {
+  return asList(
+    await open({
+      multiple: true,
+      directory: false,
+      title,
+      filters: [{ name: filterName, extensions: ["json", "shn", "mc4", "xml", "JSON", "SHN", "MC4", "XML"] }],
+    }),
+  );
+}
+
 /** Pick a folder to upload; [] when the dialog was closed. */
 export async function pickFolder(title: string): Promise<string[]> {
   return asList(await open({ multiple: true, directory: true, title }));
+}
+
+/** One folder on this computer to save into, starting at `defaultPath`; null when the dialog was
+ *  closed. */
+export async function pickSaveFolder(title: string, defaultPath?: string): Promise<string | null> {
+  const picked = await open({ multiple: false, directory: true, title, defaultPath });
+  return typeof picked === "string" ? picked : null;
 }
 
 /** Where to save a download; null when the dialog was closed. */
@@ -107,7 +133,7 @@ export async function showInFolder(path: string): Promise<void> {
 }
 
 /** Open a web page in the computer's browser (desktop app); a new tab in a browser. Only the
- *  project's GitHub pages are allowed by the app's capabilities. */
+ *  project's GitHub pages and its Discord invite are allowed by the app's capabilities. */
 export async function openExternal(url: string): Promise<void> {
   if (isDesktopApp()) await openUrl(url);
   else window.open(url, "_blank", "noopener,noreferrer");

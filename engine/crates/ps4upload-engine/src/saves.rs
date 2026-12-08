@@ -1,0 +1,524 @@
+//! Save data on the PS4: `GET /api/ps4/saves` and `POST /api/ps4/saves/backup`.
+//!
+//! The PS4 keeps each user's saves under `/user/home/<user id>/savedata/<title id>/` as pairs:
+//! `sdimg_<name>` (the encrypted save image) and `<name>.bin` (its key). Checked on a PS4 Pro,
+//! FW 9.00. A backup copies a title's files, as they are, to a folder on this computer, read-only
+//! on the PS4 (`fs.read` with `FSR_UNSAFE`: the home folders are outside the ones the helper
+//! writes to). A copy made this way goes back to the same PS4 and user; it is not decrypted.
+
+use std::path::{Path, PathBuf};
+
+use axum::extract::{Query, State};
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+use axum::Json;
+use ps4upload_ava1::{gen, Client};
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+use tokio::io::AsyncWriteExt;
+
+use crate::{api_err, ava1_err, kind_name, missing_addr, need_addr, no_client, AppState};
+
+const HOME: &str = "/user/home";
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct Save {
+    /// The save's name (`Settings` for `sdimg_Settings` + `Settings.bin`).
+    pub name: String,
+    /// Bytes of the image and its key together.
+    pub size: u64,
+    /// Both files are there.
+    pub complete: bool,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct TitleSaves {
+    pub user: String,
+    pub title_id: String,
+    pub saves: Vec<Save>,
+    pub size: u64,
+}
+
+/// A PS4 user folder: eight hex digits (10c8cf6e).
+pub fn is_user_dir(name: &str) -> bool {
+    name.len() == 8 && name.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+/// Groups a title folder's file names and sizes into saves.
+pub fn group_saves(files: &[(String, u64)]) -> Vec<Save> {
+    let mut out: Vec<Save> = Vec::new();
+    let size_of = |n: &str| files.iter().find(|(f, _)| f == n).map(|(_, s)| *s);
+    for (f, s) in files {
+        if let Some(name) = f.strip_prefix("sdimg_") {
+            let key = size_of(&format!("{name}.bin"));
+            out.push(Save {
+                name: name.to_string(),
+                size: s + key.unwrap_or(0),
+                complete: key.is_some(),
+            });
+        }
+    }
+    // A key with no image: listed, so a broken save is visible.
+    for (f, s) in files {
+        if let Some(name) = f.strip_suffix(".bin") {
+            if size_of(&format!("sdimg_{name}")).is_none() {
+                out.push(Save {
+                    name: name.to_string(),
+                    size: *s,
+                    complete: false,
+                });
+            }
+        }
+    }
+    out.sort_by(|a, b| a.name.cmp(&b.name));
+    out
+}
+
+async fn list_dir(
+    c: &Client,
+    addr: &str,
+    path: &str,
+) -> Result<Vec<(String, &'static str, u64)>, ava1::Ava1Error> {
+    let mut out = Vec::new();
+    let mut offset = 0u32;
+    loop {
+        let r = c.fs_list(addr, path, offset, 500).await?;
+        offset += r.entries.len() as u32;
+        for e in r.entries {
+            out.push((e.name, kind_name(e.kind), e.size));
+        }
+        if r.more == 0 {
+            return Ok(out);
+        }
+    }
+}
+
+async fn collect(
+    c: &Client,
+    addr: &str,
+    only: Option<&str>,
+) -> Result<Vec<TitleSaves>, ava1::Ava1Error> {
+    let mut out = Vec::new();
+    for (user, kind, _) in list_dir(c, addr, HOME).await? {
+        if kind != "dir" || !is_user_dir(&user) {
+            continue;
+        }
+        let root = format!("{HOME}/{user}/savedata");
+        let Ok(titles) = list_dir(c, addr, &root).await else {
+            continue;
+        };
+        for (tid, kind, _) in titles {
+            if kind != "dir" || !crate::games::title_id_ok(&tid) || only.is_some_and(|o| o != tid) {
+                continue;
+            }
+            let files: Vec<(String, u64)> = list_dir(c, addr, &format!("{root}/{tid}"))
+                .await?
+                .into_iter()
+                .filter(|(_, k, _)| *k == "file")
+                .map(|(n, _, s)| (n, s))
+                .collect();
+            let saves = group_saves(&files);
+            if saves.is_empty() {
+                continue;
+            }
+            out.push(TitleSaves {
+                size: saves.iter().map(|s| s.size).sum(),
+                user: user.clone(),
+                title_id: tid,
+                saves,
+            });
+        }
+    }
+    Ok(out)
+}
+
+#[derive(Deserialize)]
+pub struct SavesQuery {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+}
+
+/// `GET /api/ps4/saves?addr=` → `{"titles":[{user, title_id, size, saves:[{name, size, complete}]}]}`.
+pub async fn list(State(st): State<AppState>, Query(q): Query<SavesQuery>) -> Response {
+    let Some(addr) = need_addr(q.addr) else {
+        return missing_addr();
+    };
+    let Some(c) = st.client.clone() else {
+        return no_client();
+    };
+    match collect(&c, &addr, None).await {
+        Ok(t) => Json(json!({ "titles": t })).into_response(),
+        Err(e) => ava1_err(&e),
+    }
+}
+
+#[derive(Deserialize)]
+pub struct BackupBody {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+    title_id: Option<String>,
+    /// A folder on this computer; default: `<data folder>/save-backups`.
+    dest: Option<String>,
+}
+
+/// Copies one console file to `to`, in pieces; returns the bytes written.
+async fn copy_file(c: &Client, addr: &str, from: &str, to: &Path) -> Result<u64, String> {
+    let mut f = tokio::fs::File::create(to)
+        .await
+        .map_err(|e| format!("{}: {e}", to.display()))?;
+    let mut off = 0u64;
+    loop {
+        let r = c
+            .fs_read_flags(addr, from, off, gen::FS_READ_MAX, gen::FSR_UNSAFE)
+            .await
+            .map_err(|e| format!("{from}: {e}"))?;
+        f.write_all(&r.data).await.map_err(|e| e.to_string())?;
+        off += r.data.len() as u64;
+        if r.eof != 0 || r.data.is_empty() {
+            break;
+        }
+    }
+    f.flush().await.map_err(|e| e.to_string())?;
+    Ok(off)
+}
+
+/// `POST /api/ps4/saves/backup {addr, title_id, dest?}` → `{ok, title_id, folder, files, bytes}`:
+/// every save of that title (each user that has one) into `<dest>/<title>/<date-time>/<user>/`,
+/// with `backup.json` describing it. Read-only on the PS4.
+pub async fn backup(State(st): State<AppState>, Json(b): Json<BackupBody>) -> Response {
+    let Some(addr) = need_addr(b.addr) else {
+        return missing_addr();
+    };
+    let tid = b.title_id.unwrap_or_default();
+    if !crate::games::title_id_ok(&tid) {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "title_id is like CUSA12345",
+        );
+    }
+    let Some(c) = st.client.clone() else {
+        return no_client();
+    };
+    let titles = match collect(&c, &addr, Some(&tid)).await {
+        Ok(t) => t,
+        Err(e) => return ava1_err(&e),
+    };
+    if titles.is_empty() {
+        return api_err(
+            StatusCode::NOT_FOUND,
+            "not_found",
+            "this title has no saves on the PS4",
+        );
+    }
+    let base = match b.dest.filter(|d| !d.trim().is_empty()) {
+        Some(d) => PathBuf::from(d),
+        None => st
+            .data_dir
+            .clone()
+            .unwrap_or_else(std::env::temp_dir)
+            .join("save-backups"),
+    };
+    let stamp = chrono_like_stamp();
+    let folder = base.join(&tid).join(&stamp);
+    let (files, bytes) = match backup_titles(&c, &addr, &tid, &titles, &folder, &stamp).await {
+        Ok(v) => v,
+        Err((code, reason, msg)) => return api_err(code, reason, msg),
+    };
+    ps4upload_core::clog!(
+        Info,
+        "saves",
+        "backup {tid}: {files} files, {bytes} bytes to {}",
+        folder.display()
+    );
+    Json(json!({
+        "ok": true,
+        "title_id": tid,
+        "folder": folder.display().to_string(),
+        "files": files,
+        "bytes": bytes,
+    }))
+    .into_response()
+}
+
+type Fail = (StatusCode, &'static str, String);
+
+/// Copies `titles`' saves into `<folder>/<user>/` and writes `backup.json`.
+async fn backup_titles(
+    c: &Client,
+    addr: &str,
+    tid: &str,
+    titles: &[TitleSaves],
+    folder: &Path,
+    stamp: &str,
+) -> Result<(u32, u64), Fail> {
+    let (mut files, mut bytes) = (0u32, 0u64);
+    for t in titles {
+        let dir = folder.join(&t.user);
+        std::fs::create_dir_all(&dir).map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "internal",
+                format!("{}: {e}", dir.display()),
+            )
+        })?;
+        for s in &t.saves {
+            for name in [format!("sdimg_{}", s.name), format!("{}.bin", s.name)] {
+                let from = format!("{HOME}/{}/savedata/{tid}/{name}", t.user);
+                match copy_file(c, addr, &from, &dir.join(&name)).await {
+                    Ok(n) => {
+                        files += 1;
+                        bytes += n;
+                    }
+                    Err(_) if !s.complete => {} // the half that is missing
+                    Err(e) => return Err((StatusCode::BAD_GATEWAY, "unreachable", e)),
+                }
+            }
+        }
+    }
+    let manifest = json!({
+        "title_id": tid,
+        "console": addr,
+        "created": stamp,
+        "titles": titles,
+        "note": "PS4 save data as stored on the console (encrypted image + key). It goes back to the same PS4 and user.",
+    });
+    let _ = std::fs::write(
+        folder.join("backup.json"),
+        serde_json::to_vec_pretty(&manifest).unwrap_or_default(),
+    );
+    Ok((files, bytes))
+}
+
+#[derive(Deserialize)]
+pub struct RestoreBody {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+    title_id: Option<String>,
+    /// A backup folder made by `saves/backup` (holding `<user>/sdimg_*` and `<user>/*.bin`).
+    folder: Option<String>,
+}
+
+/// The save files of one user folder in a backup: `sdimg_<name>` and `<name>.bin`, nothing else.
+pub fn restorable_files(dir: &Path) -> Vec<PathBuf> {
+    let mut out: Vec<PathBuf> = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.is_file())
+        .filter(|p| {
+            let n = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
+            (n.starts_with("sdimg_") && n.len() > 6) || (n.ends_with(".bin") && n.len() > 4)
+        })
+        .collect();
+    out.sort();
+    out
+}
+
+/// `POST /api/ps4/saves/restore {addr, title_id, folder}` → `{ok, title_id, safety_backup,
+/// transfers:[ids], users:[..], skipped:[{user, why}]}`: puts a backup's saves back over the
+/// PS4's own saves of that title (each user folder that already has saves for it). First a
+/// safety backup of what the PS4 has now. Refused while a game runs (409 `game_running`).
+/// Follow the uploads in `/api/transfers`.
+pub async fn restore(State(st): State<AppState>, Json(b): Json<RestoreBody>) -> Response {
+    let Some(addr) = need_addr(b.addr) else {
+        return missing_addr();
+    };
+    let tid = b.title_id.unwrap_or_default();
+    if !crate::games::title_id_ok(&tid) {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "title_id is like CUSA12345",
+        );
+    }
+    let Some(folder) = b.folder.map(PathBuf::from).filter(|p| p.is_dir()) else {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "folder is a backup folder on this computer",
+        );
+    };
+    let Some(c) = st.client.clone() else {
+        return no_client();
+    };
+    // A running game may have its save open: never write under it.
+    match c
+        .call(
+            &addr,
+            gen::METHOD_APP_LIFECYCLE,
+            br#"{"op":"running"}"#,
+            ps4upload_ava1::CALL_TIMEOUT,
+        )
+        .await
+    {
+        Ok(r) => {
+            let v: serde_json::Value = serde_json::from_slice(&r).unwrap_or_default();
+            if v.get("running") != Some(&serde_json::Value::Bool(false)) {
+                return api_err(
+                    StatusCode::CONFLICT,
+                    "game_running",
+                    "close the game on the PS4 first: a running game may have its save open",
+                );
+            }
+        }
+        Err(e) => return ava1_err(&e),
+    }
+    let now = match collect(&c, &addr, Some(&tid)).await {
+        Ok(t) => t,
+        Err(e) => return ava1_err(&e),
+    };
+    let mut users = Vec::new();
+    let mut skipped = Vec::new();
+    let mut plan: Vec<(String, Vec<PathBuf>)> = Vec::new();
+    for e in std::fs::read_dir(&folder).into_iter().flatten().flatten() {
+        let user = e.file_name().to_string_lossy().to_string();
+        if !e.path().is_dir() || !is_user_dir(&user) {
+            continue;
+        }
+        let files = restorable_files(&e.path());
+        if files.is_empty() {
+            continue;
+        }
+        if !now.iter().any(|t| t.user == user) {
+            skipped.push(json!({ "user": user, "why": "this user has no saves for the game on the PS4 yet: play it and save once first" }));
+            continue;
+        }
+        plan.push((user, files));
+    }
+    if plan.is_empty() {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "nothing_to_restore",
+            "this backup has no saves for a user who has this game's saves on the PS4",
+        );
+    }
+    // The PS4's saves as they are now, so the restore can be undone.
+    let stamp = chrono_like_stamp();
+    let safety = st
+        .data_dir
+        .clone()
+        .unwrap_or_else(std::env::temp_dir)
+        .join("save-backups")
+        .join(&tid)
+        .join(format!("{stamp}-before-restore"));
+    if let Err((code, reason, msg)) = backup_titles(&c, &addr, &tid, &now, &safety, &stamp).await {
+        return api_err(
+            code,
+            reason,
+            format!("the safety backup failed, nothing was restored: {msg}"),
+        );
+    }
+    let mut ids = Vec::new();
+    for (user, files) in plan {
+        let dest = format!("{HOME}/{user}/savedata/{tid}");
+        for f in files {
+            match st
+                .transfers
+                .add(std::sync::Arc::clone(&c), addr.clone(), f, dest.clone())
+            {
+                Ok(id) => ids.push(id),
+                Err(e) => {
+                    return api_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", e.to_string())
+                }
+            }
+        }
+        users.push(user);
+    }
+    ps4upload_core::clog!(
+        Info,
+        "saves",
+        "restore {tid} from {}: {} uploads",
+        folder.display(),
+        ids.len()
+    );
+    Json(json!({
+        "ok": true,
+        "title_id": tid,
+        "safety_backup": safety.display().to_string(),
+        "transfers": ids,
+        "users": users,
+        "skipped": skipped,
+    }))
+    .into_response()
+}
+
+/// "20261208-093000" in UTC from the system clock (no date crate needed).
+fn chrono_like_stamp() -> String {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let days = (secs / 86_400) as i64;
+    let rem = secs % 86_400;
+    // Civil date from days since 1970-01-01 (Howard Hinnant's algorithm).
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = if m <= 2 { y + 1 } else { y };
+    format!(
+        "{y:04}{m:02}{d:02}-{:02}{:02}{:02}",
+        rem / 3600,
+        (rem % 3600) / 60,
+        rem % 60
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn users() {
+        assert!(is_user_dir("10c8cf6e"));
+        assert!(!is_user_dir("linux.img"));
+        assert!(!is_user_dir("10c8cf6"));
+    }
+
+    #[test]
+    fn groups_image_and_key() {
+        let files = vec![
+            ("sdimg_Settings".to_string(), 3_145_728),
+            ("Settings.bin".to_string(), 96),
+            ("sdimg_SAVE0".to_string(), 10),
+            ("ORPHAN.bin".to_string(), 96),
+            ("other.txt".to_string(), 1),
+        ];
+        let g = group_saves(&files);
+        assert_eq!(
+            g,
+            vec![
+                Save {
+                    name: "ORPHAN".into(),
+                    size: 96,
+                    complete: false
+                },
+                Save {
+                    name: "SAVE0".into(),
+                    size: 10,
+                    complete: false
+                },
+                Save {
+                    name: "Settings".into(),
+                    size: 3_145_824,
+                    complete: true
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn stamp_shape() {
+        let s = chrono_like_stamp();
+        assert_eq!(s.len(), 15);
+        assert_eq!(&s[8..9], "-");
+        assert!(s.starts_with("20"));
+    }
+}

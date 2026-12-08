@@ -12,7 +12,9 @@
  * fs.mkdir, fs.rename, fs.read, fs.freespace, and job.run DELETE. Everything else answers
  * ERR_UNKNOWN_METHOD with the cause "unsupported". */
 #include "ava1_glue.h"
+#include "apps.h"
 #include "heap.h"
+#include "install.h"
 #include "plog.h"
 
 #include <errno.h>
@@ -94,11 +96,13 @@ static int node_info(uint8_t *out, size_t cap, size_t *out_len) {
 
 /* node.status: PS5Upload's NodeStatus. `ps5_kernel` (the schema's name) carries the PS4 firmware
  * ("9.00"); the `caps` extension says which console this is and what this helper serves. */
+int sceKernelIsAuthenticNeo(void);
+
 static int node_status(uint8_t *out, size_t cap, size_t *out_len) {
     static const char version[] = PS4UPLOAD_VERSION;
     ava1_node_status_t st;
     ava1_w_t w;
-    char caps[96];
+    char caps[128];
     memset(&st, 0, sizeof st);
     st.version = (const uint8_t *)version;
     st.version_len = (uint16_t)(sizeof version - 1);
@@ -110,7 +114,9 @@ static int node_status(uint8_t *out, size_t cap, size_t *out_len) {
     st.startup_reason = G.startup_reason;
     st.ucred_elevated = (uint8_t)(G.elevated ? 1 : 0);
     st.max_transfer_streams = 4;
-    snprintf(caps, sizeof caps, "{\"platform\":\"ps4\",\"fw\":\"%s\",\"data\":%d}", G.firmware, g_data_on);
+    /* model: "pro" on PS4 Pro hardware (sceKernelIsAuthenticNeo), else "ps4" (base or slim). */
+    snprintf(caps, sizeof caps, "{\"platform\":\"ps4\",\"fw\":\"%s\",\"data\":%d,\"model\":\"%s\"}", G.firmware,
+             g_data_on, sceKernelIsAuthenticNeo() ? "pro" : "ps4");
     st.has_caps = 1;
     st.caps = (const uint8_t *)caps;
     st.caps_len = (uint16_t)strlen(caps);
@@ -170,6 +176,11 @@ static int log_level(const uint8_t *body, uint32_t body_len, uint8_t *out, size_
     return AVA1_STATUS_OK;
 }
 
+/* An apps.c handler's -1 (the reply did not fit) as an AVA1 error. */
+static int text_rc(int rc, uint8_t *out, size_t cap, size_t *out_len) {
+    return rc == 0 ? AVA1_STATUS_OK : mgmt_error(out, cap, out_len, AVA1_ERR_INTERNAL, "internal");
+}
+
 static int rpc(uint16_t method, const uint8_t *body, uint32_t body_len, uint8_t *out, size_t cap, size_t *out_len) {
     __atomic_add_fetch(&g_calls, 1, __ATOMIC_RELAXED);
     PLOG(PLOG_TRACE, PLOG_API, "method %u, %u-byte body", (unsigned)method, (unsigned)body_len);
@@ -189,6 +200,13 @@ static int rpc(uint16_t method, const uint8_t *body, uint32_t body_len, uint8_t 
     case AVA1_METHOD_FS_READ: return mgmt_fs_read(body, body_len, out, cap, out_len);
     case AVA1_METHOD_FS_FREESPACE: return mgmt_fs_freespace(body, body_len, out, cap, out_len);
     case AVA1_METHOD_LOG_LEVEL: return log_level(body, body_len, out, cap, out_len);
+    case AVA1_METHOD_APP_LAUNCH: return text_rc(apps_launch((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
+    case AVA1_METHOD_APP_LIFECYCLE:
+        return text_rc(apps_lifecycle((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
+    case AVA1_METHOD_PKG_INSTALL: return text_rc(install_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
+    case AVA1_METHOD_HW_TEMPS: return text_rc(apps_temps(out, cap, out_len), out, cap, out_len);
+    case AVA1_METHOD_FS_VOLUMES: return text_rc(apps_volumes(out, cap, out_len), out, cap, out_len);
+    case AVA1_METHOD_POWER_CONTROL: return text_rc(apps_power((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
     default: return mgmt_error(out, cap, out_len, AVA1_ERR_UNKNOWN_METHOD, "unsupported");
     }
 }
@@ -274,7 +292,7 @@ int ava1_payload_start(const glue_cfg_t *gc) {
     if (ava1_identity_load_or_create(PS4UPLOAD_AVA1_DIR "/identity", &cfg.identity) != 0) return -EIO;
     snprintf(cfg.peers_path, sizeof cfg.peers_path, "%s", PS4UPLOAD_AVA1_DIR "/peers");
     snprintf(cfg.name, sizeof cfg.name, "%s", "PS4");
-    cfg.port = AVA1_DEFAULT_PORT;
+    cfg.port = PS4UPLOAD_AVA1_PORT;
     cfg.ping_every_ms = 2000;
     cfg.dead_after_ms = 12000;
     cfg.handshake_ms = 10000;

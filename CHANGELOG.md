@@ -6,4 +6,32 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
-- **First development build.** The repository, the PS4 helper, the engine and the app shell.
+Tested on a PS4 Pro with firmware 9.00 (GoldHEN, the ELF loader on port 9021). Other models and
+firmware are not tested yet.
+
+- **Uploads to the PS4.** Files and folders, with resume after a stop and a check that every byte
+  arrived (about 35–40 MB/s on a wired PS4 Pro).
+- **Files.** Browse the PS4, make, rename and delete folders, download files.
+- **Install.** Pick or drop .pkg files: the PS4 downloads each one straight from your computer
+  and installs it (a 5 GB game took about a minute and a half), one after another. A .pkg already
+  on the PS4 can be installed from Files. "Already installed" offers to uninstall and install again.
+- **Games.** Everything installed, with icons, versions, sizes and add-ons; uninstall a game (save
+  data stays). Starting games from the app is not available yet.
+- **Connection.** Finds PS4s on your network, sends the helper and updates it, and shows each
+  PS4's model, firmware and free space (internal and USB drives). First steps for a new user.
+- **Logs and bug reports.** A Logs screen with the app's and the PS4 helper's logs. A bug report
+  includes the PS4's logs, read over FTP when the helper does not answer.
+- **About.** Versions, links and what's new.
+- **Saves and temperatures.** A Saves screen lists the games with save data and backs up one game
+  or all of them to a folder on your computer, copied as they are (they go back to the same PS4
+  and user). Connection and About show the PS4's CPU and SoC temperatures.
+  Tested on a PS4 Pro.
+- **Cheats.** A Cheats screen shows which of your games have GoldHEN cheat or patch files, and
+  whether a cheat is for the version you have installed. Pick or drop .json, .shn, .mc4 or .xml
+  files to add them; a name GoldHEN would not read is explained. GoldHEN turns them on from its
+  own in-game menu. Tested on a PS4 Pro.
+- **Restore saves** from a backup: a copy of the PS4's saves is kept first, so a restore can be
+  undone. Tested on a PS4 Pro.
+- **Library.** Choose folders of .pkg files on your computer and see them by game, with what each
+  one is (game, update, add-on), its version and whether the PS4 has it, has an older version, or
+  is missing its game. Install one package, every newer update, or everything not on the PS4. Tested on a PS4 Pro.

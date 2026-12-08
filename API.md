@@ -18,7 +18,7 @@ only. JSON in and out unless noted. Errors: HTTP 4xx/5xx with `{"error": "<plain
 | Route | Answer |
 |---|---|
 | `GET /api/consoles/discover?timeout_ms=` | `{"consoles":[{"addr","name","firmware","status":"on"\|"standby"}]}` |
-| `GET /api/ps4/status?addr=` | `{"ok":true,"version","firmware","platform":"ps4","caps":{...},"paired":true}`; helper down: 502 `helper_not_running` |
+| `GET /api/ps4/status?addr=` | `{"ok":true,"version","firmware","platform":"ps4","model":"pro"\|"ps4","caps":{...},"paired":true}`; helper down: 502 `helper_not_running` |
 | `POST /api/payload/send?host=&port=9021` | body = ELF, or empty for the bundled helper. `{"ok":true,"bytes":n}` |
 | `POST /api/ps4/shutdown?addr=` | `{"ok":true}` (stops the helper, not the console) |
 | `POST /api/ps4/pair` `{"addr","code"}` | `{"ok":true}`: pairs with a helper this engine didn't send (code shown on the TV) |
@@ -35,6 +35,91 @@ only. JSON in and out unless noted. Errors: HTTP 4xx/5xx with `{"error": "<plain
 | `POST /api/ps4/fs/rename` `{"addr","from","to"}` | `{"ok":true}` |
 | `POST /api/ps4/fs/delete` `{"addr","path"}` | `{"job":"<id>"}` (a job, see Jobs) |
 | `GET /api/ps4/fs/download?addr=&path=` | the file's bytes (`application/octet-stream`, `Content-Disposition`) |
+
+## Games on the PS4
+
+| Route | Answer |
+|---|---|
+| `GET /api/ps4/games?addr=[&refresh=1]` | `{"count":n,"games":[{"title_id":"CUSA07211","name","content_id","version":"01.03","kind":"game"\|"app","category":"gd","size":bytes,"installed_at":"2026-01-15 08:12:34","location":"internal"\|"extended","add_ons":[{"content_id","title"}]}]}` (newest install first) |
+| `GET /api/ps4/games/icon?addr=&title_id=CUSA07211` | the title's `icon0.png` (`image/png`); 404 `not_found` when it has none |
+
+The engine copies the PS4's own home-screen databases (`/system_data/priv/mms/app.db`,
+`addcont.db`) read-only over AVA1 and reads them on the computer; a copy is reused while the
+PS4's file is unchanged. `version` is the version that runs (a patch's when one is installed).
+Apps built into the firmware and home-screen folders are left out. Icons are kept on disk.
+
+## Drives, temperatures, running game, power
+
+| Route | Answer |
+|---|---|
+| `GET /api/ps4/volumes?addr=` | `{"ok":true,"volumes":[{"path":"/data","fs":"nullfs","total","free","writable":true,"device"}]}` (internal, USB, extended storage) |
+| `GET /api/ps4/temps?addr=` | `{"ok":true,"cpu":54,"soc":53}` (Celsius; `null` when the PS4 does not say) |
+| `GET /api/ps4/apps/running?addr=` | `{"ok":true,"running":bool,"app_id":n}` |
+| `POST /api/ps4/apps/launch` `{"addr","title_id"}` | `{"ok":true,"app_id":n}`; the PS4 says no: 409 `refused` (`x-ps4-code`) — **not safe yet** (2026-12-08: the system UI crashed after a launch) |
+| `POST /api/ps4/apps/stop` `{"addr"}` | `{"ok":true,"stopped":bool}` — **not safe yet** (the helper died in the call) |
+| `POST /api/ps4/power` `{"addr","op":"reboot"\|"rest"\|"off"}` | `{"ok":true}` — not tried on a PS4 yet; a reboot ends the jailbreak |
+
+An older helper answers these with 501 `unsupported`.
+
+## Package library (this computer)
+
+| Route | Answer |
+|---|---|
+| `GET /api/library/scan?dir=<folder>[&addr=<PS4>]` | `{"dir","packages":[{"path","file","size","content_id","title_id","title","kind":"game"\|"update"\|"addon"\|"other","version","category","on_ps4"?}],"unreadable":[{"path","why"}],"truncated","ps4"}` |
+
+Finds the .pkg files in the folder and its subfolders (up to 5000), reads each one's header and
+param.sfo (two small reads, fine on a network share; kept while the file is unchanged). With a
+PS4: `on_ps4` is `not_installed`, `installed`, `newer` (an update newer than the installed
+version), `older_or_same`, or `needs_game` (an update or add-on whose game is not installed).
+Install one with `POST /api/ps4/install/stream`.
+
+## Installing packages
+
+| Route | Answer |
+|---|---|
+| `GET /api/ps4/install/probe?addr=` | `{"ok":true,"available":bool,"why"}`: the PS4's background installer can be used |
+| `POST /api/ps4/install` `{"addr","path":"/data/pkg/x.pkg"}` | `{"ok":true,"task":n,"content_id","title_id","type":"PS4GD"\|"PS4AC"\|"PS4AL"\|"PS4DP","size","patch"}`; the PS4 says no: 409 `refused`, `x-ps4-code` (0x80990088: already installed) |
+| `GET /api/ps4/install/status?addr=&task=` | `{"ok":true,"task","transferred","length","error":"0x00000000","rest_sec","preparing","local_copy"}`: done when `transferred` = `length` |
+
+| `POST /api/ps4/install/stream` `{"addr","src":"<.pkg on this computer>"}` | **Stream & install**: `{"ok":true,"task","content_id","title_id","type","size","patch","url"}`; follow it with `install/status` |
+| `POST /api/ps4/uninstall` `{"addr","title_id","what"?: "game"\|"patch"}` | `{"ok":true,"title_id"}`; not installed: 404 `not_found` |
+
+Stream & install: the engine reads the package's header on the computer and serves the file on
+the network from a second listener (port **19124**, started on the first stream install; the API
+itself stays on loopback). It answers only `/pkg-host/<random token>/<name>.pkg` for files
+registered this way, with Range; the PS4's installer downloads from it. Checked on a PS4 Pro
+(9.00): a 4.97 GB game from a network share installed in 81 s.
+
+`POST /api/ps4/install` takes a package already on the PS4 (upload it first). The PS4's own installer copies and
+installs it; the helper only starts the task and reads its progress. Checked on a PS4 Pro (9.00):
+a 5 GB game installed in about 40 s; an installed package answers 0x80990088.
+
+## Save data
+
+| Route | Answer |
+|---|---|
+| `GET /api/ps4/saves?addr=` | `{"titles":[{"user":"10c8cf6e","title_id","size","saves":[{"name","size","complete"}]}]}` |
+| `POST /api/ps4/saves/backup` `{"addr","title_id","dest"?}` | `{"ok":true,"title_id","folder","files","bytes"}`: every save of the title into `<dest or data folder/save-backups>/<title>/<YYYYMMDD-HHMMSS>/<user>/` plus `backup.json` |
+
+| `POST /api/ps4/saves/restore` `{"addr","title_id","folder":"<a backup folder>"}` | `{"ok":true,"title_id","safety_backup","transfers":[ids],"users":[..],"skipped":[{"user","why"}]}`; a game running: 409 `game_running`; nothing that fits: 400 `nothing_to_restore` |
+
+Saves are `/user/home/<user>/savedata/<title>/sdimg_<name>` (the encrypted image) and
+`<name>.bin` (its key). A backup copies them as they are, read-only on the PS4; it goes back to the
+same PS4 and user. A restore first backs up what the PS4 has now (`safety_backup`), then uploads
+the backup's files over the PS4's own saves of that title, only for users who already have saves
+for it, and never while a game runs. The helper writes under `/user/home` only into such an
+existing save folder; the Files operations (delete, rename, new folder) never touch saves. Checked
+on a PS4 Pro (9.00): a save restored over itself came back byte-identical.
+
+## Cheats and patches (GoldHEN)
+
+| Route | Answer |
+|---|---|
+| `GET /api/ps4/cheats?addr=` | `{"goldhen":bool,"games":[{"title_id","name","version","cheats":[{"file","format":"json"\|"shn"\|"mc4","version","matches"}],"patch":bool}]}`: installed games that have a cheat or patch file; `matches` = for the installed version |
+| `POST /api/ps4/cheats/add` `{"addr","src"}` | `{"id","dest","title_id","version","format"}`: queues the upload (see Transfers); a name GoldHEN would not read: 400 `bad_name` |
+
+GoldHEN reads `/data/GoldHEN/cheats/{json,shn,mc4}/<TITLE>_<VERSION>[_n].<ext>` and
+`/data/GoldHEN/patches/xml/<TITLE>.xml`; its in-game menu turns them on. Checked on a PS4 Pro.
 
 ## Helper log levels
 

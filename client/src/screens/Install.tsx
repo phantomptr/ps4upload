@@ -1,0 +1,407 @@
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Link } from "react-router";
+import clsx from "clsx";
+import { FilePlus, Loader2, RotateCcw, Trash2, X } from "lucide-react";
+import { listGames } from "../api/engine";
+import { Button } from "../components/Button";
+import { Card, PageHeader, StatusDot } from "../components/Card";
+import { Dialog } from "../components/Dialog";
+import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
+import { ProgressBar } from "../components/ProgressBar";
+import { isDesktopApp, pickPackages } from "../lib/desktop";
+import { formatBytes, formatDuration, percent } from "../lib/format";
+import {
+  canRemove,
+  installSummary,
+  isBusy,
+  isPackagePath,
+  packageKindKey,
+  type InstallItem,
+  type InstallProblem,
+  type InstallRowState,
+} from "../lib/install";
+import { useInstallQueue } from "../state/installQueue";
+import { useTr } from "../state/lang";
+import { useSelectedConsole } from "../state/selectedConsole";
+
+const fieldClass =
+  "min-h-10 w-full rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm placeholder:text-[var(--color-muted)]";
+
+const STATE_KEY: Record<InstallRowState, string> = {
+  waiting: "install_state_waiting",
+  uninstalling: "install_state_uninstalling",
+  starting: "install_state_starting",
+  installing: "install_state_installing",
+  done: "install_state_done",
+  already: "install_state_already",
+  failed: "install_state_failed",
+};
+
+type Tr = (key: string, params?: Record<string, string | number>) => string;
+
+function problemText(tr: Tr, p: InstallProblem): string {
+  const first = tr(p.key, p.params);
+  return p.also ? `${first} ${tr(p.also)}` : first;
+}
+
+type Notice = { tone: "good" | "bad"; text: string };
+
+export default function Install() {
+  const tr = useTr();
+  const ps4 = useSelectedConsole();
+  return (
+    <div className="app-page flex flex-col gap-4">
+      <PageHeader title={tr("nav_install")} description={tr("install_intro")} />
+      {ps4 ? (
+        <>
+          <ConsoleLine name={ps4.name} addr={ps4.addr} />
+          <InstallView addr={ps4.addr} />
+        </>
+      ) : (
+        <NeedConsole />
+      )}
+    </div>
+  );
+}
+
+function InstallView({ addr }: { addr: string }) {
+  const tr = useTr();
+  const desktop = isDesktopApp();
+  const items = useInstallQueue((s) => s.items);
+  const add = useInstallQueue((s) => s.add);
+  const remove = useInstallQueue((s) => s.remove);
+  const clearFinished = useInstallQueue((s) => s.clearFinished);
+  const reinstall = useInstallQueue((s) => s.reinstall);
+  const [dragOver, setDragOver] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [confirm, setConfirm] = useState<InstallItem | null>(null);
+
+  /** Packages from this computer: the .pkg files go on the list, anything else is skipped. */
+  const addLocal = useCallback(
+    (paths: string[]) => {
+      const pkgs = paths.filter(isPackagePath);
+      const skipped = paths.length - pkgs.length;
+      add(addr, "computer", pkgs);
+      if (skipped > 0) setNotice({ tone: "bad", text: tr("install_skipped_not_pkg", { count: skipped }) });
+      else if (pkgs.length > 0) setNotice(null);
+    },
+    [add, addr, tr],
+  );
+
+  // Files dropped on the window (desktop app).
+  useEffect(() => {
+    if (!desktop) return;
+    let unlisten: (() => void) | undefined;
+    let gone = false;
+    void import("@tauri-apps/api/webview")
+      .then(({ getCurrentWebview }) =>
+        getCurrentWebview().onDragDropEvent((event) => {
+          const p = event.payload;
+          if (p.type === "enter" || p.type === "over") setDragOver(true);
+          else if (p.type === "leave") setDragOver(false);
+          else if (p.type === "drop") {
+            setDragOver(false);
+            addLocal(p.paths);
+          }
+        }),
+      )
+      .then((fn) => {
+        if (gone) fn();
+        else unlisten = fn;
+      })
+      .catch(() => {
+        // No drag and drop then; the button still works.
+      });
+    return () => {
+      gone = true;
+      unlisten?.();
+    };
+  }, [desktop, addLocal]);
+
+  const pick = async () => {
+    try {
+      addLocal(await pickPackages(tr("install_pick"), tr("install_pkg_filter")));
+    } catch (e) {
+      setNotice({ tone: "bad", text: `${tr("dialog_failed")} ${e instanceof Error ? e.message : ""}`.trim() });
+    }
+  };
+
+  const sum = installSummary(items);
+
+  return (
+    <div className="relative flex flex-col gap-4">
+      {dragOver && (
+        <div className="pointer-events-none fixed inset-0 z-30 flex items-center justify-center bg-black/40">
+          <div className="surface-panel px-6 py-4 text-base font-semibold">{tr("install_drop_here")}</div>
+        </div>
+      )}
+
+      <Card title={tr("install_add_title")}>
+        <div className="flex flex-col gap-3">
+          {desktop ? (
+            <>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="primary" onClick={() => void pick()}>
+                  <FilePlus className="h-4 w-4" aria-hidden />
+                  {tr("install_pick")}
+                </Button>
+              </div>
+              <p className="text-xs text-[var(--color-muted)]">{tr("install_drop_hint")}</p>
+            </>
+          ) : (
+            <AddByPath onAdd={(p) => addLocal([p])} />
+          )}
+          <p className="text-xs text-[var(--color-muted)]">{tr("install_keep_open")}</p>
+        </div>
+      </Card>
+
+      {notice && (
+        <div
+          role="status"
+          className={clsx(
+            "flex items-start justify-between gap-3 rounded-[var(--radius-field)] px-4 py-3 text-sm",
+            notice.tone === "good"
+              ? "bg-[var(--color-good-soft)] text-[var(--color-good)]"
+              : "bg-[var(--color-bad-soft)] text-[var(--color-bad)]",
+          )}
+        >
+          <span>{notice.text}</span>
+          <button type="button" onClick={() => setNotice(null)} aria-label={tr("dismiss")} title={tr("dismiss")}>
+            <X className="h-4 w-4" aria-hidden />
+          </button>
+        </div>
+      )}
+
+      {items.length === 0 ? (
+        <Card title={tr("install_empty_title")}>
+          <p className="text-sm text-[var(--color-muted)]">{tr("install_empty_body")}</p>
+        </Card>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm text-[var(--color-muted)]">
+              {sum.busy + sum.waiting > 0
+                ? tr("install_summary_active", { count: sum.busy + sum.waiting })
+                : tr("install_summary_idle")}
+            </p>
+            {sum.done > 0 && (
+              <Button variant="ghost" onClick={clearFinished}>
+                {tr("install_clear_done")}
+              </Button>
+            )}
+          </div>
+          <ul className="flex flex-col gap-3">
+            {items.map((item) => (
+              <InstallRow
+                key={item.id}
+                item={item}
+                onRemove={() => remove(item.id)}
+                onReinstall={() => setConfirm(item)}
+              />
+            ))}
+          </ul>
+        </>
+      )}
+
+      {confirm && (
+        <ReinstallDialog
+          item={confirm}
+          onCancel={() => setConfirm(null)}
+          onConfirm={() => {
+            reinstall(confirm.id);
+            setConfirm(null);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function InstallRow({
+  item,
+  onRemove,
+  onReinstall,
+}: {
+  item: InstallItem;
+  onRemove: () => void;
+  onReinstall: () => void;
+}) {
+  const tr = useTr();
+  const kindKey = packageKindKey(item.type, item.patch);
+  const pct = percent(item.transferred, item.length);
+  const tone =
+    item.state === "done"
+      ? "good"
+      : item.state === "failed"
+        ? "bad"
+        : item.state === "waiting" || item.state === "already"
+          ? "idle"
+          : "warn";
+  const ids = [item.contentId || item.titleId].filter(Boolean);
+  const facts = [kindKey ? tr(kindKey) : "", item.size > 0 ? formatBytes(item.size) : ""].filter(Boolean);
+
+  return (
+    <li className="surface-panel flex flex-col gap-2 p-4">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-medium" dir="auto" title={item.path}>
+            {item.name}
+          </p>
+          {ids.length > 0 && (
+            <p className="truncate font-mono text-xs text-[var(--color-muted)]" dir="ltr">
+              {ids[0]}
+            </p>
+          )}
+          <p className="text-xs text-[var(--color-muted)]">
+            {[...facts, item.source === "console" ? tr("install_from_ps4") : ""].filter(Boolean).join(" · ")}
+          </p>
+        </div>
+        <div className="flex items-center gap-1">
+          {item.state === "already" && item.titleId && (
+            <Button variant="ghost" onClick={onReinstall}>
+              <RotateCcw className="h-4 w-4" aria-hidden />
+              {tr("install_reinstall")}
+            </Button>
+          )}
+          {canRemove(item) && (
+            <Button variant="ghost" onClick={onRemove} aria-label={tr("install_remove_name", { name: item.name })}>
+              <Trash2 className="h-4 w-4" aria-hidden />
+              {tr("remove")}
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {(isBusy(item) || item.state === "done" || item.state === "failed") && (
+        <ProgressBar
+          label={item.name}
+          value={
+            item.state === "done"
+              ? 100
+              : item.length > 0
+                ? pct
+                : item.state === "failed"
+                  ? 0
+                  : null
+          }
+          tone={item.state === "done" ? "good" : item.state === "failed" ? "bad" : "accent"}
+        />
+      )}
+
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--color-muted)]">
+        <StatusDot
+          tone={tone}
+          label={tr(item.state === "installing" && item.preparing ? "install_state_preparing" : STATE_KEY[item.state])}
+        />
+        {item.state === "installing" && item.length > 0 && (
+          <span dir="ltr">
+            {formatBytes(item.transferred)} / {formatBytes(item.length)} ({pct}%)
+          </span>
+        )}
+        {item.state === "installing" && item.restSec > 0 && (
+          <span>{tr("time_left", { time: formatDuration(item.restSec) })}</span>
+        )}
+        {(item.state === "uninstalling" || item.state === "starting") && (
+          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+        )}
+      </div>
+
+      {item.state === "already" && (
+        <p className="text-sm text-[var(--color-muted)]">
+          {tr(item.titleId ? "install_already_hint" : "install_already_hint_games")}
+        </p>
+      )}
+      {item.problem && (
+        <p
+          role={item.state === "failed" ? "alert" : undefined}
+          className={clsx("text-sm", item.state === "failed" ? "text-[var(--color-bad)]" : "text-[var(--color-warn)]")}
+        >
+          {problemText(tr, item.problem)}
+        </p>
+      )}
+      {item.state === "done" && (
+        <Link
+          to="/games"
+          className="text-sm font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline"
+        >
+          {tr("install_open_games")}
+        </Link>
+      )}
+    </li>
+  );
+}
+
+/** "Uninstall and install again": names the game (from the PS4's games list when it's there). */
+function ReinstallDialog({
+  item,
+  onCancel,
+  onConfirm,
+}: {
+  item: InstallItem;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const tr = useTr();
+  const [name, setName] = useState<string | null>(null);
+  useEffect(() => {
+    let gone = false;
+    listGames(item.addr)
+      .then((games) => {
+        const g = games.find((x) => x.titleId === item.titleId);
+        if (!gone && g) setName(g.name);
+      })
+      .catch(() => {
+        // The title ID names it then.
+      });
+    return () => {
+      gone = true;
+    };
+  }, [item.addr, item.titleId]);
+  const label = name ? `${name} (${item.titleId})` : item.titleId;
+  return (
+    <Dialog title={tr("install_reinstall")} onClose={onCancel}>
+      <div className="flex flex-col gap-3">
+        <p className="text-sm">{tr("install_reinstall_confirm", { name: label })}</p>
+        <p className="text-sm text-[var(--color-muted)]">{tr("install_reinstall_note")}</p>
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button onClick={onCancel}>{tr("cancel")}</Button>
+          <Button variant="danger" onClick={onConfirm}>
+            {tr("install_reinstall_yes")}
+          </Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
+/** In a browser there is no file window: type the path of a .pkg on the computer running the app. */
+function AddByPath({ onAdd }: { onAdd: (path: string) => void }) {
+  const tr = useTr();
+  const [value, setValue] = useState("");
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const v = value.trim();
+    if (!v) return;
+    onAdd(v);
+    setValue("");
+  };
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-2 sm:flex-row sm:items-end">
+      <label className="flex flex-1 flex-col gap-1 text-sm">
+        <span className="text-[var(--color-muted)]">{tr("install_by_path")}</span>
+        <input
+          className={fieldClass}
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          placeholder={tr("install_by_path_placeholder")}
+          autoComplete="off"
+          spellCheck={false}
+          dir="ltr"
+        />
+      </label>
+      <Button type="submit" variant="primary" disabled={!value.trim()}>
+        {tr("install_add")}
+      </Button>
+    </form>
+  );
+}
