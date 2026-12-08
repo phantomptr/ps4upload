@@ -30,6 +30,11 @@ What's new in PS4Upload, written for humans.
 - **Light theme and a start folder.** Settings has a theme (dark, light, or the same as your
   device) and a start folder on the PS4: Files opens there, so uploads go there unless you open
   another folder.
+- **Errors in plain words.** When something fails, every screen now says what happened and what to
+  do next (for example "The helper isn't running on this PS4. Send it from the Connection
+  screen."), with the PS4's code on a details line below. Install errors you are likely to meet
+  are named: already installed, not enough space, the game missing for an update or add-on, and a
+  damaged package. Not tested on a PS4 yet.
 
 ## 0.0.2
 

@@ -9,7 +9,7 @@ import { Dialog } from "../components/Dialog";
 import { ConsoleLine } from "../components/NeedConsole";
 import { logAction } from "../lib/appLog";
 import { isDesktopApp, pickFolder } from "../lib/desktop";
-import { errorText } from "../lib/errorText";
+import { errorText, withDetails } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
 import { initials } from "../lib/games";
 import { isBusy } from "../lib/install";
@@ -165,7 +165,7 @@ function LibraryView({ addr }: { addr?: string }) {
       const picked = await pickFolder(tr("library_pick_folder"));
       if (picked.length) saveFolders([...folders, ...picked]);
     } catch (e) {
-      setNotice(`${tr("dialog_failed")} ${e instanceof Error ? e.message : ""}`.trim());
+      setNotice(withDetails(tr, "dialog_failed", e));
     }
   };
 

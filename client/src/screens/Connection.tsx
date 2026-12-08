@@ -4,7 +4,6 @@ import { HardDrive, KeyRound, Loader2, Plus, RefreshCw, Search, Send, Trash2, Us
 import {
   discoverConsoles,
   EngineError,
-  engineErrorKey,
   getConsoleStatus,
   getVolumes,
   modelNameKey,
@@ -20,7 +19,7 @@ import { Card, PageHeader, StatusDot } from "../components/Card";
 import { logAction } from "../lib/appLog";
 import { track } from "../state/activity";
 import { checkConsoleAddress } from "../lib/consoleAddress";
-import { errorText } from "../lib/errorText";
+import { errorText, explainError, withDetails, type PlainError } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { compareVersions } from "../lib/version";
@@ -213,7 +212,7 @@ function FindConsoles({
       setFound(await discoverConsoles());
     } catch (e) {
       setFound(null);
-      setError(tr(engineErrorKey(e)));
+      setError(errorText(tr, e));
     } finally {
       setBusy(false);
     }
@@ -269,10 +268,24 @@ function FindConsoles({
   );
 }
 
+/** Why the status call failed: the engine answered but the PS4 did not is "no answer from this
+ *  PS4", unless the engine said something more precise (not paired, another console...). */
+function statusError(e: unknown): PlainError {
+  const p = explainError(e);
+  if (
+    e instanceof EngineError &&
+    e.kind === "http" &&
+    (p.key === "err_console_unreachable" || p.key === "err_request_failed")
+  ) {
+    return { ...p, key: "console_no_answer" };
+  }
+  return p;
+}
+
 type StatusState =
   | { state: "checking" }
   | { state: "done"; status: ConsoleStatus }
-  | { state: "error"; messageKey: string };
+  | { state: "error"; error: PlainError };
 
 function ConsoleCard({
   console: c,
@@ -302,11 +315,7 @@ function ConsoleCard({
     } catch (e) {
       setVolumes(null);
       // The engine answered but could not reach the PS4: say so about the PS4.
-      setStatus({
-        state: "error",
-        messageKey:
-          e instanceof EngineError && e.kind === "http" ? "console_no_answer" : engineErrorKey(e),
-      });
+      setStatus({ state: "error", error: statusError(e) });
     }
   }, [c.addr]);
 
@@ -325,10 +334,13 @@ function ConsoleCard({
       setTimeout(() => void refresh(), 5000);
     } catch (e) {
       // The loader's or the engine's own words, after ours.
-      const detail = e instanceof EngineError && e.kind === "http" ? e.message : "";
-      const key =
-        e instanceof EngineError && e.kind === "unreachable" ? engineErrorKey(e) : "send_failed";
-      setSendResult({ ok: false, text: detail ? `${tr(key)} (${detail})` : tr(key) });
+      setSendResult({
+        ok: false,
+        text:
+          e instanceof EngineError && e.kind === "unreachable"
+            ? errorText(tr, e)
+            : withDetails(tr, "send_failed", e),
+      });
     } finally {
       setSending(false);
     }
@@ -412,7 +424,14 @@ function ConsoleCard({
             <StatusDot tone="warn" label={tr("helper_not_running")} />
           )}
           {status.state === "error" && (
-            <StatusDot tone="bad" label={tr(status.messageKey)} />
+            <>
+              <StatusDot tone="bad" label={tr(status.error.key, status.error.params)} />
+              {status.error.details && (
+                <p className="text-xs break-words text-[var(--color-muted)]">
+                  {tr("err_details", { details: status.error.details })}
+                </p>
+              )}
+            </>
           )}
           {details && <p className="text-sm text-[var(--color-muted)]">{details}</p>}
         </div>

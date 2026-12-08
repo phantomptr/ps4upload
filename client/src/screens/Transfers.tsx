@@ -6,6 +6,7 @@ import { Button } from "../components/Button";
 import { Card, PageHeader, StatusDot } from "../components/Card";
 import { ProgressBar } from "../components/ProgressBar";
 import { formatBytes, formatDuration, formatSpeed, percent, secondsLeft } from "../lib/format";
+import { explainReason, plainText } from "../lib/errorText";
 import { localBaseName } from "../lib/ps4Path";
 import { useConsolesStore } from "../state/consoles";
 import { useTr } from "../state/lang";
@@ -47,7 +48,7 @@ export default function Transfers() {
 
       {state.pollError && (
         <p role="alert" className="text-sm text-[var(--color-bad)]">
-          {tr(state.pollError)}
+          {plainText(tr, state.pollError)}
         </p>
       )}
 
@@ -144,12 +145,14 @@ export default function Transfers() {
               </div>
 
               {t.state === "failed" && t.error && (
-                <p className={clsx("text-sm text-[var(--color-bad)]")}>{t.error}</p>
+                <p className={clsx("error-text text-sm text-[var(--color-bad)]")}>
+                  {plainText(tr, explainReason(t.reason, t.error))}
+                </p>
               )}
               {t.state === "failed" && <p className="text-xs text-[var(--color-muted)]">{tr("retry_resumes")}</p>}
               {actionError && (
                 <p role="alert" className="text-sm text-[var(--color-bad)]">
-                  {tr(actionError)}
+                  {plainText(tr, actionError)}
                 </p>
               )}
             </li>

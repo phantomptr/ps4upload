@@ -7,7 +7,7 @@ import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { logAction } from "../lib/appLog";
 import { track } from "../state/activity";
 import { isDesktopApp, pickPayload } from "../lib/desktop";
-import { errorText } from "../lib/errorText";
+import { errorText, withDetails } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
 import {
   ELF_LOADER_PORT,
@@ -46,9 +46,9 @@ export default function Payloads() {
 /** A failed send in the user's words. */
 function sendError(tr: Translator, e: unknown, port: number): string {
   if (e instanceof EngineError) {
-    if (e.reason === "unreachable") return tr("payloads_err_loader", { port });
-    if (e.reason === "not_found") return tr("payloads_err_missing");
-    if (e.reason === "bad_request") return `${tr("payloads_err_file")} (${e.message})`;
+    if (e.reason === "unreachable") return withDetails(tr, "payloads_err_loader", e, { port });
+    if (e.reason === "not_found") return withDetails(tr, "payloads_err_missing", e);
+    if (e.reason === "bad_request") return withDetails(tr, "payloads_err_file", e);
   }
   return errorText(tr, e);
 }

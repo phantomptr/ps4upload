@@ -132,12 +132,30 @@ describe("a failed start in words", () => {
   it("the helper or PS4 not answering uses the shared words", () => {
     expect(startFailure(http(502, "helper_not_running"))).toEqual({
       key: "err_helper_not_running",
+      details: "helper_not_running · x",
     });
     expect(startFailure(http(502, "unreachable"))).toEqual({
       key: "err_console_unreachable",
+      details: "unreachable · x",
     });
     expect(startFailure(new EngineError("unreachable", "down"))).toEqual({
       key: "err_engine_unreachable",
+      details: "down",
+    });
+  });
+
+  it("a code the PS4 says in words: not enough space, the game missing, a damaged package", () => {
+    expect(startFailure(http(409, "refused", "0x80990039"))).toEqual({
+      key: "install_err_no_space",
+      details: "0x80990039",
+    });
+    expect(startFailure(http(409, "refused", "0x80A30004"))).toEqual({
+      key: "install_err_no_game",
+      details: "0x80a30004",
+    });
+    expect(startFailure(http(409, "refused", "0x80A30008"))).toEqual({
+      key: "install_err_damaged",
+      details: "0x80a30008",
     });
   });
 });

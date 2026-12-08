@@ -5,12 +5,12 @@
 import { useEffect, useReducer, useCallback } from "react";
 import {
   cancelTransfer,
-  engineErrorKey,
   listTransfers,
   retryTransfer,
   type Transfer,
 } from "../api/engine";
 import { logAction } from "../lib/appLog";
+import { explainError, type PlainError } from "../lib/errorText";
 
 export type PendingAction = "cancel" | "retry";
 
@@ -18,10 +18,10 @@ export interface TransfersState {
   items: Transfer[];
   /** Presses sent and not yet seen in the list. */
   pending: Record<string, PendingAction>;
-  /** Per transfer: the i18n key of a press that failed. */
-  actionError: Record<string, string>;
-  /** The i18n key of the last failed poll; null once a poll works again. */
-  pollError: string | null;
+  /** Per transfer: why a press failed. */
+  actionError: Record<string, PlainError>;
+  /** Why the last poll failed; null once a poll works again. */
+  pollError: PlainError | null;
   loaded: boolean;
 }
 
@@ -35,9 +35,9 @@ export const initialTransfers: TransfersState = {
 
 export type TransfersAction =
   | { type: "snapshot"; items: Transfer[] }
-  | { type: "poll_failed"; errorKey: string }
+  | { type: "poll_failed"; error: PlainError }
   | { type: "action_started"; id: string; action: PendingAction }
-  | { type: "action_failed"; id: string; errorKey: string };
+  | { type: "action_failed"; id: string; error: PlainError };
 
 const ACTIVE: ReadonlySet<string> = new Set(["queued", "running"]);
 
@@ -67,14 +67,14 @@ export function transfersReducer(state: TransfersState, action: TransfersAction)
       for (const [id, a] of Object.entries(state.pending)) {
         if (!settled(a, byId.get(id))) pending[id] = a;
       }
-      const actionError: Record<string, string> = {};
+      const actionError: Record<string, PlainError> = {};
       for (const [id, k] of Object.entries(state.actionError)) {
         if (byId.has(id)) actionError[id] = k;
       }
       return { items: action.items, pending, actionError, pollError: null, loaded: true };
     }
     case "poll_failed":
-      return { ...state, pollError: action.errorKey, loaded: true };
+      return { ...state, pollError: action.error, loaded: true };
     case "action_started": {
       const actionError = { ...state.actionError };
       delete actionError[action.id];
@@ -83,7 +83,7 @@ export function transfersReducer(state: TransfersState, action: TransfersAction)
     case "action_failed": {
       const pending = { ...state.pending };
       delete pending[action.id];
-      return { ...state, pending, actionError: { ...state.actionError, [action.id]: action.errorKey } };
+      return { ...state, pending, actionError: { ...state.actionError, [action.id]: action.error } };
     }
   }
 }
@@ -114,7 +114,7 @@ export function useTransfers(everyMs = 2000) {
     try {
       dispatch({ type: "snapshot", items: await listTransfers() });
     } catch (e) {
-      dispatch({ type: "poll_failed", errorKey: engineErrorKey(e) });
+      dispatch({ type: "poll_failed", error: explainError(e) });
     }
   }, []);
 
@@ -141,7 +141,7 @@ export function useTransfers(everyMs = 2000) {
         await poll();
         return true;
       } catch (e) {
-        dispatch({ type: "action_failed", id, errorKey: engineErrorKey(e) });
+        dispatch({ type: "action_failed", id, error: explainError(e) });
         return false;
       }
     },
