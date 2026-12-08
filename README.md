@@ -41,6 +41,48 @@ PS4Upload has its own channels on the [UndefinedLab Discord](https://discord.gg/
 
 Join the server first with [this invite](https://discord.gg/fzK3xddtrM); the channel links open once you're in.
 
+## Disclaimer
+
+> **PS4Upload is provided for research, educational, interoperability and homebrew development
+> purposes only.** It is not affiliated with, endorsed by, or connected to Sony Interactive
+> Entertainment Inc. "PlayStation" and "PS4" are trademarks of Sony Interactive Entertainment
+> Inc., used here for identification only.
+>
+> **Use this software entirely at your own risk.** It is provided "as is", without warranty of
+> any kind, express or implied, including but not limited to warranties of merchantability,
+> fitness for a particular purpose, and non-infringement.
+
+**Full terms: [DISCLAIMER.md](DISCLAIMER.md).** By downloading, building, installing or using
+this software you accept them. If you do not agree, do not use it.
+
+In plain words:
+
+- **It works with a modified PS4.** It only works on a PS4 you jailbroke yourself (for example
+  with GoldHEN). Doing that may void your warranty and break the platform's terms of service.
+  PS4Upload does not put your PS4 in that state and cannot undo it.
+- **It writes to your PS4.** It uploads files, installs packages, restores saves and adds cheat
+  files. A mistake can corrupt data or need a restart or, at worst, a reinstall. Back up
+  anything you cannot afford to lose before you begin.
+- **No piracy.** Use it only with a PS4 and games you own or have the right to use. It does not
+  provide games or help anyone get games they don't own, and requests for that are refused.
+- **You accept the real risks.** A modified console can be damaged, lose saves and licences, or
+  be banned from online services. The authors, contributors and distributors are not liable for
+  any of that, and you agree to hold them harmless from any claim arising from your use of it.
+- **No support is guaranteed.** PS4Upload is a free, volunteer-built tool. Questions are welcome
+  on the UndefinedLab Discord, but fixes and updates are not promised.
+- **Privacy.** No accounts and no usage data (no telemetry, analytics or tracking). Your files,
+  saves, settings and logs stay on your own computer, phone and PS4; the app talks to your PS4
+  directly on your network. A bug report goes only where you post it.
+- **Other people's tools.** GoldHEN, payloads, cheat files and other tools the app works with
+  belong to their authors, under their own licences and terms.
+- **Donations are voluntary.** A donation is a gift: it buys nothing, unlocks nothing, creates
+  no obligation and isn't refundable.
+- **Contact.** Legal questions and copyright or takedown requests:
+  phantomptr@gmail.com or a [GitHub issue](https://github.com/phantomptr/ps4upload/issues).
+  Security problems: [SECURITY.md](SECURITY.md).
+
+This section and [DISCLAIMER.md](DISCLAIMER.md) are a plain-language summary, not legal advice.
+
 ## Credits
 
 PS4Upload builds on these open-source projects (their licence texts are in [LICENSES](LICENSES)):
@@ -54,8 +96,44 @@ PS4Upload builds on these open-source projects (their licence texts are in [LICE
 * The [PS4 Payload SDK](https://github.com/ps4-payload-dev/sdk) — the toolchain the PS4 helper is
   built with
 
+## Thanks
+
+* [GoldHEN](https://github.com/GoldHEN/GoldHEN) (SiSTRo and the GoldHEN team): the homebrew
+  enabler most PS4Upload users run. Its loader starts the PS4Upload helper, and its menu turns on
+  the cheats PS4Upload adds.
+* Everyone who tests PS4Upload and reports bugs on the UndefinedLab Discord.
+
+PS4Upload is one tool among many. The PS4 homebrew scene is full of great work, most of it made
+by people in their spare time. If something here saves you time, the people behind the tools it
+lives alongside deserve the same thanks. **Please support them too.**
+
 ## License
 
 GPLv3 (GPL-3.0-or-later), see [LICENSE](LICENSE). The Remote Play streaming code in
 `engine/crates/ps4upload-rp` is AGPL-3.0-only (its files say so): see
 [LICENSES/AGPL-3.0.txt](LICENSES/AGPL-3.0.txt).
+
+## Support
+
+If you find PS4Upload useful, consider buying me a coffee!
+
+* Join UndefinedLab on Discord: [https://discord.gg/fzK3xddtrM](https://discord.gg/fzK3xddtrM)
+  (`#ps4upload-chat` for help, `#ps4upload-bugs` for bug reports)
+* Support me on Ko-fi: [https://ko-fi.com/B0B81S0WUA](https://ko-fi.com/B0B81S0WUA)
+* Follow me on X: [@phantomptr](https://x.com/phantomptr)
+
+[![Support me on Ko-fi](https://storage.ko-fi.com/cdn/kofi3.png?v=3)](https://ko-fi.com/B0B81S0WUA)
+
+**Crypto**, straight to my hardware wallet. Send each coin only on its own network; anything
+else can't be recovered.
+
+| Coin | Network | Address |
+| --- | --- | --- |
+| BTC | Bitcoin | `bc1q36gxkvd3wfxy9azm8hft3rru9m6m9hjvn7u20n` |
+| ETH | Ethereum | `0x2e787654db543B69FB011E16995C274dFAfc2286` |
+| SOL | Solana | `G1q5XCCn3mePYpcx7uY17CwDsUaAZTcty56huUDvVqjG` |
+| XRP | XRP Ledger | `rEVq3si3sm9NuWNuZiUZFKsUtwC3w9SrjR` (no destination tag needed) |
+
+The same addresses, with a Copy button, are in the app under **Thanks & Support**. Support is
+voluntary: a donation is a gift that buys nothing and isn't refundable (see
+[Disclaimer](#disclaimer)).

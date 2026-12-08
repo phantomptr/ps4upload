@@ -11,6 +11,7 @@ import Cheats from "./screens/Cheats";
 import Files from "./screens/Files";
 import Logs from "./screens/Logs";
 import Settings from "./screens/Settings";
+import Thanks from "./screens/Thanks";
 import Transfers from "./screens/Transfers";
 
 export default function App() {
@@ -30,6 +31,7 @@ export default function App() {
         <Route path="/bug-report" element={<BugReport />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/about" element={<About />} />
+        <Route path="/thanks" element={<Thanks />} />
         <Route path="*" element={<Navigate to="/connection" replace />} />
       </Route>
     </Routes>

@@ -1,8 +1,9 @@
 import { Link, NavLink, Outlet } from "react-router";
 import { useTr } from "../state/lang";
+import { ThanksButton } from "../components/SupportButton";
 import { NAV_ITEMS, PHONE_NAV_ITEMS } from "./navItems";
 
-/** Desktop: a sidebar beside the page. Phone (narrower than md): the page with a floating
+/** Desktop: a sidebar beside the page, with Thanks & Support and the version (About) at its foot. Phone (narrower than md): the page with a floating
  *  bottom bar holding the same screens but Bug Report (reached from Settings there). */
 export default function AppShell() {
   const tr = useTr();
@@ -31,6 +32,9 @@ export default function AppShell() {
             })}
           </ul>
         </nav>
+        <div className="px-5 pt-4">
+          <ThanksButton />
+        </div>
         <Link
           to="/about"
           title={tr("about")}

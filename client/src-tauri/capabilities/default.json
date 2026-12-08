@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The main window. The page talks to the engine over HTTP on 127.0.0.1:19123; through Tauri it only opens file dialogs, writes a download to the path picked in the save dialog (the dialog adds that one path to the fs scope; no static fs scope), shows a file in its folder, and opens the project's GitHub pages and its Discord invite.",
+  "description": "The main window. The page talks to the engine over HTTP on 127.0.0.1:19123; through Tauri it only opens file dialogs, writes a download to the path picked in the save dialog (the dialog adds that one path to the fs scope; no static fs scope), shows a file in its folder, and opens the project's GitHub pages, its Discord invite, its Ko-fi page and the author's X page.",
   "windows": [
     "main"
   ],
@@ -23,6 +23,12 @@
         },
         {
           "url": "https://discord.gg/fzK3xddtrM"
+        },
+        {
+          "url": "https://ko-fi.com/B0B81S0WUA"
+        },
+        {
+          "url": "https://x.com/phantomptr"
         }
       ]
     }
