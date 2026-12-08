@@ -1,24 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router";
 import clsx from "clsx";
-import {
-  ArrowUp,
-  ChevronRight,
-  Download,
-  File as FileIcon,
-  FileArchive,
-  FilePlus,
-  Folder,
-  FolderInput,
-  FolderPlus,
-  Link2,
-  Loader2,
-  PackagePlus,
-  Pencil,
-  RefreshCw,
-  Trash2,
-  X,
-} from "lucide-react";
+import { ArrowUp, ChevronRight, Download, File as FileIcon, FileArchive, FilePen, FilePlus, Folder, FolderInput, FolderPlus, Link2, Loader2, MoreHorizontal, PackagePlus, Pencil, RefreshCw, Trash2, X } from "lucide-react";
 import {
   EngineError,
   cancelJob,
@@ -39,6 +22,14 @@ import {
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
 import { Dialog } from "../components/Dialog";
+import {
+  ChmodDialog,
+  CopyMoveDialog,
+  FileActionsDialog,
+  FileJobCard,
+  TextFileDialog,
+  type FileJob,
+} from "../components/FileOps";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { ProgressBar } from "../components/ProgressBar";
 import { logAction } from "../lib/appLog";
@@ -78,8 +69,12 @@ type Listing =
 
 type Ask =
   | { kind: "mkdir" }
+  | { kind: "text" }
   | { kind: "rename"; entry: FsEntry }
-  | { kind: "delete"; entry: FsEntry };
+  | { kind: "delete"; entry: FsEntry }
+  | { kind: "more"; entry: FsEntry }
+  | { kind: "copy" | "move"; entry: FsEntry }
+  | { kind: "chmod"; entry: FsEntry };
 
 interface DeleteJob {
   id: string;
@@ -148,6 +143,7 @@ function Browser({ addr }: { addr: string }) {
   const [notice, setNotice] = useState<Notice | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [archive, setArchive] = useState<ArchiveAsk | null>(null);
+  const [fileJob, setFileJob] = useState<FileJob | null>(null);
   const addInstall = useInstallQueue((s) => s.add);
   const pathRef = useRef(path);
   useEffect(() => {
@@ -465,6 +461,10 @@ function Browser({ addr }: { addr: string }) {
               <FolderPlus className="h-4 w-4" aria-hidden />
               {tr("new_folder")}
             </Button>
+            <Button onClick={() => setAsk({ kind: "text" })}>
+              <FilePen className="h-4 w-4" aria-hidden />
+              {tr("fileops_new_text")}
+            </Button>
             {desktop && (
               <>
                 <Button variant="primary" onClick={() => void pick(false)}>
@@ -540,6 +540,23 @@ function Browser({ addr }: { addr: string }) {
             />
           </div>
         </Card>
+      )}
+
+      {fileJob && (
+        <FileJobCard
+          key={fileJob.id}
+          addr={addr}
+          job={fileJob}
+          onEnd={(outcome, error) => {
+            setFileJob(null);
+            const name = fileJob.name;
+            const op = fileJob.op;
+            if (outcome === "done") setNotice({ tone: "good", text: tr(op === "copy" ? "fileops_copied_name" : "fileops_moved_name", { name }) });
+            else if (outcome === "stopped") setNotice({ tone: "bad", text: tr("fileops_stopped_name", { name }) });
+            else setNotice({ tone: "bad", text: failedWith(tr, op === "copy" ? "fileops_copy_failed" : "fileops_move_failed", error) });
+            void load(pathRef.current);
+          }}
+        />
       )}
 
       {download && (
@@ -684,6 +701,15 @@ function Browser({ addr }: { addr: string }) {
                       <Pencil className="h-4 w-4" aria-hidden />
                     </Button>
                     <Button
+                      variant="ghost"
+                      className="px-2"
+                      onClick={() => setAsk({ kind: "more", entry: e })}
+                      aria-label={tr("fileops_more_name", { name: e.name })}
+                      title={tr("fileops_more")}
+                    >
+                      <MoreHorizontal className="h-4 w-4" aria-hidden />
+                    </Button>
+                    <Button
                       variant="danger"
                       className="px-2"
                       onClick={() => setAsk({ kind: "delete", entry: e })}
@@ -754,6 +780,55 @@ function Browser({ addr }: { addr: string }) {
             logAction(`delete: ${target} (job ${id})`);
             setAsk(null);
             setDelJob({ id, name: ask.entry.name, done: 0, total: 0 });
+          }}
+        />
+      )}
+      {ask?.kind === "text" && (
+        <TextFileDialog
+          addr={addr}
+          dir={path}
+          onClose={() => setAsk(null)}
+          onDone={(name) => {
+            setAsk(null);
+            setNotice({ tone: "good", text: tr("fileops_written_name", { name }) });
+            void load(path);
+          }}
+        />
+      )}
+      {ask?.kind === "more" && (
+        <FileActionsDialog
+          entry={ask.entry}
+          onClose={() => setAsk(null)}
+          onPick={(a) => setAsk({ kind: a, entry: ask.entry })}
+        />
+      )}
+      {(ask?.kind === "copy" || ask?.kind === "move") && (
+        <CopyMoveDialog
+          addr={addr}
+          dir={path}
+          entry={ask.entry}
+          op={ask.kind}
+          onClose={() => setAsk(null)}
+          onStarted={(job) => {
+            setAsk(null);
+            setFileJob(job);
+          }}
+          onMoved={() => {
+            setNotice({ tone: "good", text: tr("fileops_moved_name", { name: ask.entry.name }) });
+            setAsk(null);
+            void load(path);
+          }}
+        />
+      )}
+      {ask?.kind === "chmod" && (
+        <ChmodDialog
+          addr={addr}
+          dir={path}
+          entry={ask.entry}
+          onClose={() => setAsk(null)}
+          onDone={(mode) => {
+            setNotice({ tone: "good", text: tr("fileops_chmod_done", { name: ask.entry.name, mode }) });
+            setAsk(null);
           }}
         />
       )}

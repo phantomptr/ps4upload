@@ -202,6 +202,8 @@ static int rpc(uint16_t method, const uint8_t *body, uint32_t body_len, uint8_t 
     case AVA1_METHOD_FS_RENAME: return mgmt_fs_rename(body, body_len, out, cap, out_len);
     case AVA1_METHOD_FS_READ: return mgmt_fs_read(body, body_len, out, cap, out_len);
     case AVA1_METHOD_FS_FREESPACE: return mgmt_fs_freespace(body, body_len, out, cap, out_len);
+    case AVA1_METHOD_FS_CHMOD: return mgmt_fs_chmod(body, body_len, out, cap, out_len);
+    case AVA1_METHOD_FS_WRITE: return mgmt_fs_write(body, body_len, out, cap, out_len);
     case AVA1_METHOD_LOG_LEVEL: return log_level(body, body_len, out, cap, out_len);
     case AVA1_METHOD_APP_LAUNCH: return text_rc(apps_launch((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
     case AVA1_METHOD_APP_LIFECYCLE:

@@ -66,6 +66,114 @@ fn text(v: serde_json::Value) -> RpcReply {
 }
 
 /// The text methods the stand-in answers (proc.*, net.ports, ...), or None for another method.
+/// Copies a file or folder tree (the stand-in's `job.copy`).
+fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
+    if from.is_dir() {
+        std::fs::create_dir_all(to)?;
+        for e in std::fs::read_dir(from)? {
+            let e = e?;
+            copy_tree(&e.path(), &to.join(e.file_name()))?;
+        }
+        Ok(())
+    } else {
+        if let Some(d) = to.parent() {
+            std::fs::create_dir_all(d)?;
+        }
+        std::fs::copy(from, to).map(|_| ())
+    }
+}
+
+/// `job.copy`, `fs.chmod` and `fs.write` on the stand-in's folder (done at once).
+fn handle_files(
+    method: u16,
+    body: &[u8],
+    root: &Path,
+    state: &Mutex<NodeState>,
+) -> Option<RpcReply> {
+    Some(match method {
+        gen::METHOD_JOB_COPY => {
+            let Ok(q) = gen::JobCopy::decode(body) else {
+                return Some(err(gen::ERR_PROTOCOL, "bad body"));
+            };
+            let (Some(from), Some(to)) = (local(root, &q.src), local(root, &q.dest)) else {
+                return Some(err(gen::ERR_PATH, "cannot read"));
+            };
+            if protected(&q.src) || protected(&q.dest) {
+                return Some(err(gen::ERR_PATH, "cannot write"));
+            }
+            let mut job = FakeJob {
+                id: q.job_id,
+                state: 1,
+                files: 1,
+                cause: None,
+            };
+            if to.exists() && q.flags & gen::JF_OVERWRITE == 0 {
+                job.state = 2;
+                job.cause = Some("exists".into());
+            } else if let Err(e) = copy_tree(&from, &to) {
+                job.state = 2;
+                job.cause = Some(e.to_string());
+            } else if q.flags & gen::JF_MOVE != 0 {
+                let _ = if from.is_dir() {
+                    std::fs::remove_dir_all(&from)
+                } else {
+                    std::fs::remove_file(&from)
+                };
+            }
+            let reply = gen::Status {
+                job_id: job.id,
+                state: Some(job.state),
+                ..Default::default()
+            };
+            state.lock().unwrap().jobs.push(job);
+            ok(reply.to_bytes().unwrap())
+        }
+        gen::METHOD_FS_CHMOD => {
+            let Ok(q) = gen::FsChmod::decode(body) else {
+                return Some(err(gen::ERR_PROTOCOL, "bad body"));
+            };
+            match local(root, &q.path).filter(|_| !protected(&q.path)) {
+                None => err(gen::ERR_PATH, "fs_chmod_path_not_allowed"),
+                Some(l) if !l.exists() => err(gen::ERR_IO, "fs_chmod_failed_errno_2"),
+                Some(_) => ok(Vec::new()),
+            }
+        }
+        gen::METHOD_FS_WRITE => {
+            let Ok(q) = gen::FsWrite::decode(body) else {
+                return Some(err(gen::ERR_PROTOCOL, "bad body"));
+            };
+            let Some(l) = local(root, &q.path).filter(|_| !protected(&q.path)) else {
+                return Some(err(gen::ERR_PATH, "path_unsafe"));
+            };
+            let tmp = l.with_extension("ps4upload.tmp");
+            let mut data = if q.offset == 0 {
+                Vec::new()
+            } else {
+                std::fs::read(&tmp).unwrap_or_default()
+            };
+            data.truncate(q.offset as usize);
+            data.extend_from_slice(&q.data);
+            if let Some(d) = l.parent() {
+                let _ = std::fs::create_dir_all(d);
+            }
+            if std::fs::write(&tmp, &data).is_err() {
+                return Some(err(gen::ERR_IO, "write_failed"));
+            }
+            if q.flags & gen::FSW_COMMIT != 0 {
+                if q.flags & gen::FSW_CREATE != 0 && l.exists() {
+                    let _ = std::fs::remove_file(&tmp);
+                    return Some(err(gen::ERR_EXISTS, "exists"));
+                }
+                if std::fs::rename(&tmp, &l).is_err() {
+                    return Some(err(gen::ERR_IO, "rename_failed"));
+                }
+            }
+            ok(Vec::new())
+        }
+        _ => return None,
+    })
+}
+
 fn handle_text(method: u16, body: &[u8], state: &Mutex<NodeState>) -> Option<RpcReply> {
     use serde_json::json;
     let b = text_body(body);
@@ -263,6 +371,9 @@ fn handle(
     shutdowns: &AtomicU64,
 ) -> RpcReply {
     if let Some(r) = handle_text(method, body, state) {
+        return r;
+    }
+    if let Some(r) = handle_files(method, body, root, state) {
         return r;
     }
     match method {

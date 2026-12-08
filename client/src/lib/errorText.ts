@@ -46,6 +46,7 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
   // The helper never stops this process (Processes); the pid names another process now.
   protected: "err_protected",
   changed: "err_changed",
+  too_large: "err_too_large",
   // Launching or closing a game while Settings › Experimental has it off.
   experimental_off: "err_experimental_off",
   // Remote Play pairing and sessions (the engine's rp.rs).

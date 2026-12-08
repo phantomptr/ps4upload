@@ -38,7 +38,10 @@ export type ActivityKind =
   /** A scheduled task the engine ran (a reminder, a backup, rest mode, a look for leftovers). */
   | "schedule"
   /** A process stopped on the PS4 (Processes). */
-  | "process_kill";
+  | "process_kill"
+  /** A file or folder copied or moved on the PS4 (Files). */
+  | "copy"
+  | "move";
 
 export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   "upload",
@@ -59,6 +62,8 @@ export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   "payload_download",
   "schedule",
   "process_kill",
+  "copy",
+  "move",
 ];
 
 export type ActivityOutcome = "running" | "done" | "failed" | "stopped";
@@ -104,7 +109,8 @@ export type KindFilter =
   | "delete"
   | "packages"
   | "schedule"
-  | "console";
+  | "console"
+  | "files";
 
 export const KIND_FILTERS: readonly KindFilter[] = [
   "all",
@@ -118,6 +124,7 @@ export const KIND_FILTERS: readonly KindFilter[] = [
   "packages",
   "schedule",
   "console",
+  "files",
 ];
 
 const KIND_GROUP: Record<ActivityKind, Exclude<KindFilter, "all">> = {
@@ -139,6 +146,8 @@ const KIND_GROUP: Record<ActivityKind, Exclude<KindFilter, "all">> = {
   payload_download: "download",
   schedule: "schedule",
   process_kill: "console",
+  copy: "files",
+  move: "files",
 };
 
 export type OutcomeFilter = "all" | "done" | "failed" | "stopped";

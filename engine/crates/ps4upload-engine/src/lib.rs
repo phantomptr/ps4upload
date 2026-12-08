@@ -20,6 +20,7 @@ pub mod collection;
 pub mod console_tools;
 pub mod disk_usage;
 pub mod experimental;
+pub mod file_tools;
 pub mod fpkg;
 pub mod ftp_fetch;
 pub mod games;
@@ -295,6 +296,10 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/fs/mkdir", post(api::fs_mkdir))
         .route("/api/ps4/fs/rename", post(api::fs_rename))
         .route("/api/ps4/fs/delete", post(api::fs_delete))
+        .route("/api/ps4/fs/copy", post(file_tools::copy))
+        .route("/api/ps4/fs/move", post(file_tools::move_to))
+        .route("/api/ps4/fs/chmod", post(file_tools::chmod))
+        .route("/api/ps4/fs/write", post(file_tools::write))
         .route("/api/ps4/fs/download", get(api::fs_download))
         .route(
             "/api/transfers",

@@ -165,3 +165,100 @@ async fn an_install_that_ends_is_told_on_the_ps4_once() {
     assert_eq!(all.len(), 1, "{v}");
     assert_eq!(shown[0]["text"], "PS4Upload: install CUSA00001 finished");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn files_are_copied_moved_written_and_their_permissions_set() {
+    let node = TestNode::start().await;
+    node.put("/data/a/one.txt", b"one".to_vec());
+    node.put("/mnt/usb0/b.txt", b"bee".to_vec());
+    let a = start(state(Some(node.client.clone()))).await;
+
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/fs/copy",
+        br#"{"addr":"127.0.0.1","from":"/data/a","to":"/data/a2"}"#,
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert!(v["job"].as_str().is_some(), "{v}");
+    assert_eq!(node.file("/data/a2/one.txt").as_deref(), Some(&b"one"[..]));
+    let (_, v) = req(a, "GET", "/api/ps4/jobs?addr=127.0.0.1", b"").await;
+    assert_eq!(v["jobs"][0]["kind"], "copy", "{v}");
+    // Into itself, the trust store, save data: refused before the helper.
+    for body in [
+        &br#"{"addr":"127.0.0.1","from":"/data/a","to":"/data/a/inner"}"#[..],
+        br#"{"addr":"127.0.0.1","from":"/data/a","to":"/data/ps4upload/ava/x"}"#,
+        br#"{"addr":"127.0.0.1","from":"/data/a","to":"/user/home/1/savedata/x"}"#,
+    ] {
+        let (code, v) = req(a, "POST", "/api/ps4/fs/copy", body).await;
+        assert!(code == 400 || code == 403, "{code} {v}");
+    }
+
+    // One drive: a rename, no job.
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/fs/move",
+        br#"{"addr":"127.0.0.1","from":"/data/a2","to":"/data/a3"}"#,
+    )
+    .await;
+    assert_eq!((code, v["moved"].as_bool()), (200, Some(true)), "{v}");
+    assert!(node.file("/data/a3/one.txt").is_some());
+    // Another drive: a job that deletes the source.
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/fs/move",
+        br#"{"addr":"127.0.0.1","from":"/mnt/usb0/b.txt","to":"/data/b.txt"}"#,
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert!(v["job"].as_str().is_some(), "{v}");
+    assert_eq!(node.file("/data/b.txt").as_deref(), Some(&b"bee"[..]));
+    assert!(node.file("/mnt/usb0/b.txt").is_none());
+
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/fs/chmod",
+        br#"{"addr":"127.0.0.1","path":"/data/b.txt","mode":"0755"}"#,
+    )
+    .await;
+    assert_eq!((code, v["mode"].as_str()), (200, Some("755")), "{v}");
+    let (code, _) = req(
+        a,
+        "POST",
+        "/api/ps4/fs/chmod",
+        br#"{"addr":"127.0.0.1","path":"/data/b.txt","mode":"9"}"#,
+    )
+    .await;
+    assert_eq!(code, 400);
+
+    // A text file bigger than one chunk, then refused over an existing one without overwrite.
+    let big = "x".repeat(100_000);
+    let body = json!({"addr":"127.0.0.1","path":"/data/notes/n.txt","text": big}).to_string();
+    let (code, v) = req(a, "POST", "/api/ps4/fs/write", body.as_bytes()).await;
+    assert_eq!((code, v["bytes"].as_u64()), (200, Some(100_000)), "{v}");
+    assert_eq!(
+        node.file("/data/notes/n.txt").map(|f| f.len()),
+        Some(100_000)
+    );
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/fs/write",
+        br#"{"addr":"127.0.0.1","path":"/data/notes/n.txt","text":"new"}"#,
+    )
+    .await;
+    assert_eq!((code, v["reason"].as_str()), (409, Some("exists")), "{v}");
+    let (code, _) = req(
+        a,
+        "POST",
+        "/api/ps4/fs/write",
+        br#"{"addr":"127.0.0.1","path":"/data/notes/n.txt","text":"new","overwrite":true}"#,
+    )
+    .await;
+    assert_eq!(code, 200);
+    assert_eq!(node.file("/data/notes/n.txt").as_deref(), Some(&b"new"[..]));
+}

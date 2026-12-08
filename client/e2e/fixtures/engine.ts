@@ -54,6 +54,14 @@ export function defaultAnswer(path: string): Answer {
       return { body: { ok: true } };
     case "/api/ps4/notif/clear":
       return { body: { ok: true, removed: 1 } };
+    case "/api/ps4/fs/copy":
+      return { body: { job: "c0ffee00c0ffee00c0ffee00c0ffee00" } };
+    case "/api/ps4/fs/move":
+      return { body: { ok: true, moved: true } };
+    case "/api/ps4/fs/chmod":
+      return { body: { ok: true, mode: "755" } };
+    case "/api/ps4/fs/write":
+      return { body: { ok: true, bytes: 5 } };
     case "/api/ps4/net/ports":
       return { body: { ports: [{ port: 9021, proto: "tcp" }, { port: 9130, proto: "tcp" }], complete: true, elapsed_ms: 4000 } };
     case "/api/ps4/apps/running":

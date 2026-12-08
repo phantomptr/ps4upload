@@ -98,6 +98,12 @@ each source kept; repository failures are 502 `repos_unreachable`. Not tried on 
 | `POST /api/ps4/fs/rename` `{"addr","from","to"}` | `{"ok":true}` |
 | `POST /api/ps4/fs/delete` `{"addr","path"}` | `{"job":"<id>"}` (a job, see Jobs) |
 | `GET /api/ps4/fs/download?addr=&path=` | the file's bytes (`application/octet-stream`, `Content-Disposition`) |
+| `POST /api/ps4/fs/copy` `{"addr","from","to","overwrite"?}` | `{"job":"<id>"}` (a job, see Jobs; kind `copy`): the helper copies on the PS4 itself; `to` is the new path. `to` there and no `overwrite`: the job fails (`exists`). Into itself: 400 `bad_request`; the trust store or save data: 403 `not_allowed` |
+| `POST /api/ps4/fs/move` `{"addr","from","to","overwrite"?}` | on one drive `{"ok":true,"moved":true}` (a rename); to another drive `{"job":"<id>"}` (kind `move`: copied, then each file deleted from the first drive once its copy is safe) |
+| `POST /api/ps4/fs/chmod` `{"addr","path","mode":"755"}` | `{"ok":true,"mode":"755"}`: one file or folder, not what is inside it; `mode` is octal (text) or the bits (a number), at most 7777 |
+| `POST /api/ps4/fs/write` `{"addr","path","text","overwrite"?}` | `{"ok":true,"bytes":n}`: a text file of at most 1 MiB (else 413 `too_large`), written to a temporary file and renamed over `path` when complete; there and no `overwrite`: 409 `exists` |
+
+Copy, move, permissions and writing are not tried on a PS4 yet.
 
 ## Search on the PS4
 
@@ -709,6 +715,7 @@ assistant connected to it can do whatever you can on your PS4.
 | Temperatures and power | `hw_temps`, `power_control` |
 | Processes and ports | `processes_list`, `processes_kill`, `net_ports` |
 | Messages on the PS4 | `notifications_send`, `notifications_list`, `notifications_clear` |
+| Copy, move and small files | `files_copy`, `files_move`, `files_chmod`, `files_write` (a copy or a move to another drive is a job: `jobs_wait`, `jobs_cancel`) |
 | Anything else | `api_catalog` (find a route), `api_describe` (one route from the OpenAPI document), `api_request` (call it) |
 
 Resources: `ps4upload://catalog` (every route), `ps4upload://openapi` (the document above),
@@ -734,6 +741,8 @@ follows the annotations asks you first; keep them on "ask" in your assistant:
 | `cleanup_apply` | Delete leftovers (package files, unfinished uploads, empty folders) in the PS4's data folder |
 | `power_control` | Rest mode, reboot or power off (a reboot ends the jailbreak) |
 | `processes_kill` | Stop a process on the PS4 (anything unsaved in it is lost) |
+| `files_move` | Move a file or folder on the PS4 (the old path is gone) |
+| `files_write` | Write a text file on the PS4 (with `overwrite`, replaces one) |
 | `games_launch`, `games_stop` | Start or close a game (experimental, off unless the owner turned it on; can crash the PS4) |
 | `payloads_send` | Run a program on the PS4 |
 | `payloads_send_helper`, `payloads_stop_helper` | Restart or stop the helper, ending what it is doing |

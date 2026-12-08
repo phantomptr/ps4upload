@@ -3522,3 +3522,54 @@ export async function clearHelperNotifications(addr: string, opts?: RequestOptio
   const json = obj(await request("/api/ps4/notif/clear", { method: "POST", json: { addr }, ...opts }));
   return num(json.removed);
 }
+
+// ---------------------------------------------------------------- Copy, move, permissions, text files
+
+/** A copy (or a move to another drive) runs as a job on the PS4 (`listJobs` follows it); a move
+ *  on one drive is a rename, done at once (`job` undefined). */
+export interface CopyStarted {
+  job?: string;
+}
+
+/** Copies `from` to the new path `to` on the PS4 itself, as a job. */
+export async function copyPath(
+  addr: string,
+  from: string,
+  to: string,
+  overwrite = false,
+  opts?: RequestOptions,
+): Promise<CopyStarted> {
+  const json = obj(await request("/api/ps4/fs/copy", { method: "POST", json: { addr, from, to, overwrite }, ...opts }));
+  return { job: str(json, "job") };
+}
+
+/** Moves `from` to `to` on the PS4: a rename on one drive, a job to another. */
+export async function movePath(
+  addr: string,
+  from: string,
+  to: string,
+  overwrite = false,
+  opts?: RequestOptions,
+): Promise<CopyStarted> {
+  const json = obj(await request("/api/ps4/fs/move", { method: "POST", json: { addr, from, to, overwrite }, ...opts }));
+  return { job: str(json, "job") };
+}
+
+/** Sets one file's or folder's permissions (octal digits such as "755"). */
+export async function chmodPath(addr: string, path: string, mode: string, opts?: RequestOptions): Promise<void> {
+  await request("/api/ps4/fs/chmod", { method: "POST", json: { addr, path, mode }, ...opts });
+}
+
+/** The largest text file the app writes on the PS4. */
+export const TEXT_FILE_MAX = 1 << 20;
+
+/** Writes a small text file on the PS4; an existing one only with `overwrite` (else 409 `exists`). */
+export async function writeTextFile(
+  addr: string,
+  path: string,
+  text: string,
+  overwrite = false,
+  opts?: RequestOptions,
+): Promise<void> {
+  await request("/api/ps4/fs/write", { method: "POST", json: { addr, path, text, overwrite }, ...opts });
+}

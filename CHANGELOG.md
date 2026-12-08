@@ -34,6 +34,11 @@ What's new in PS4Upload, written for humans.
   message is enough, so you are not told twice. Settings › This app › Notifications turns it off;
   your computer or phone may ask once to allow notifications. On a phone the app has to be still
   running in the background for it to show.
+- **Copy, move and permissions in Files.** Each file and folder has More: copy it or move it to a
+  new path on the PS4 (the PS4 does it itself, with progress and Stop; a move to another drive
+  deletes each file from the first drive only once its copy is safe), or set its permissions
+  (like 755). New text file writes a small text file in the folder you are in. Save data and the
+  helper's own folder are left alone. Not tried on a PS4 yet.
 - **Messages on the PS4's screen.** Logs has a Messages on the PS4 tab: send a short message that
   the PS4 shows in its corner, and see the notifications the helper showed since it started
   (pairing codes, finished installs), with Clear. When an install the PS4 accepted finishes or

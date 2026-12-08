@@ -153,6 +153,46 @@ test("Logs › Messages sends a message to the PS4 and lists what the helper sho
   expect(errors).toEqual([]);
 });
 
+test("Files copies a folder as a job, sets permissions and writes a text file", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  let jobsAsked = 0;
+  const asked = await mockEngine(page, (path) => {
+    if (path === "/api/ps4/fs/list")
+      return { body: { path: "/data", entries: [{ name: "saves", kind: "dir", size: 0, mtime: 1765000000 }], more: false } };
+    if (path === "/api/ps4/jobs") {
+      jobsAsked++;
+      const state = jobsAsked > 1 ? "done" : "running";
+      return { body: { jobs: [{ id: "c0ffee00c0ffee00c0ffee00c0ffee00", kind: "copy", state, done: 5, total: 10 }] } };
+    }
+    return undefined;
+  });
+  await page.goto("/#/files?path=%2Fdata");
+  await page.getByRole("button", { name: "More for saves" }).click();
+  await page.getByRole("button", { name: "Copy", exact: true }).click();
+  const copy = page.getByRole("dialog", { name: "Copy saves" });
+  await expect(copy.getByRole("textbox")).toHaveValue("/data/saves copy");
+  await copy.getByRole("button", { name: "Copy", exact: true }).click();
+  await expect(page.getByText("saves was copied.")).toBeVisible();
+  expect(asked).toContain("/api/ps4/fs/copy");
+
+  await page.getByRole("button", { name: "More for saves" }).click();
+  await page.getByRole("button", { name: "Permissions", exact: true }).click();
+  const perms = page.getByRole("dialog", { name: "Permissions of saves" });
+  await expect(perms.getByText("rwxr-xr-x")).toBeVisible();
+  await perms.getByRole("button", { name: "Apply" }).click();
+  await expect(page.getByText("saves now has permissions 755.")).toBeVisible();
+
+  await page.getByRole("button", { name: "New text file" }).click();
+  const text = page.getByRole("dialog", { name: "New text file" });
+  await text.getByRole("textbox").first().fill("note.txt");
+  await text.getByRole("textbox").nth(1).fill("hello");
+  await text.getByRole("button", { name: "Save on the PS4" }).click();
+  await expect(page.getByText("note.txt was saved on the PS4.")).toBeVisible();
+  expect(asked).toContain("/api/ps4/fs/write");
+  expect(errors).toEqual([]);
+});
+
 test("adding a PS4 on Connection", async ({ page }) => {
   const { errors } = watchErrors(page);
   await mockEngine(page);

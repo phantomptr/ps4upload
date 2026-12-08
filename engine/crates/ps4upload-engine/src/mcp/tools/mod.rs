@@ -10,6 +10,7 @@ mod api;
 mod cheats;
 mod consoles;
 mod engine;
+mod file_tools;
 mod files;
 mod games;
 mod install;
@@ -86,6 +87,7 @@ fn all() -> &'static [ToolDef] {
             engine::tools(),
             consoles::tools(),
             files::tools(),
+            file_tools::tools(),
             transfers::tools(),
             jobs::tools(),
             install::tools(),
@@ -703,6 +705,10 @@ mod tests {
             "notifications_send",
             "notifications_list",
             "notifications_clear",
+            "files_copy",
+            "files_move",
+            "files_chmod",
+            "files_write",
             "logs_helper",
             "logs_level_get",
             "logs_level_set",
@@ -755,6 +761,8 @@ mod tests {
             "saves_restore",
             "power_control",
             "processes_kill",
+            "files_move",
+            "files_write",
             "payloads_send",
             "payloads_send_helper",
             "payloads_stop_helper",
@@ -777,6 +785,8 @@ mod tests {
             "pkg_build_cancel",
             "notifications_send",
             "notifications_clear",
+            "files_copy",
+            "files_chmod",
         ] {
             assert_eq!(hints(write), (false, false), "{write}");
         }
