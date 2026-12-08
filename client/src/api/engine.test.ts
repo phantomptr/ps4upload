@@ -38,6 +38,7 @@ import {
   renamePath,
   request,
   retryTransfer,
+  scanLibrary,
   sendHelper,
   statPath,
   stopApp,
@@ -999,5 +1000,73 @@ describe("cheats and patches", () => {
     const err = await failure(addCheatFile("10.0.0.2", "/home/me/cheat.json", { fetchImpl }));
     expect(err.status).toBe(400);
     expect(err.reason).toBe("bad_name");
+  });
+});
+
+describe("package library", () => {
+  it("scanLibrary sends the folder and the PS4 and reads each package", async () => {
+    const { calls, fetchImpl } = answering(
+      200,
+      JSON.stringify({
+        dir: "/pkgs",
+        packages: [
+          {
+            path: "/pkgs/a/Game.pkg",
+            file: "Game.pkg",
+            size: 5000,
+            content_id: "UP0001-CUSA00001_00-GAME000000000000",
+            title_id: "CUSA00001",
+            title: "Some Game",
+            kind: "game",
+            version: "01.00",
+            category: "gd",
+            on_ps4: "installed",
+          },
+          { path: "/pkgs/Patch.pkg", title_id: "CUSA00001", kind: "update", version: "01.03", on_ps4: "newer" },
+          { path: "/pkgs/odd.pkg", kind: "weird", on_ps4: "maybe" },
+          { file: "no path.pkg" },
+        ],
+        unreadable: [{ path: "/pkgs/bad.pkg", why: "not a PS4 package" }, { why: "no path" }],
+        truncated: true,
+        ps4: true,
+      }),
+    );
+    const s = await scanLibrary("/pkgs", "10.0.0.2", { fetchImpl });
+    expect(calls[0].url).toBe(`${ENGINE_URL}/api/library/scan?dir=%2Fpkgs&addr=10.0.0.2`);
+    expect(s.dir).toBe("/pkgs");
+    expect(s.truncated).toBe(true);
+    expect(s.ps4).toBe(true);
+    expect(s.packages).toHaveLength(3);
+    expect(s.packages[0]).toEqual({
+      path: "/pkgs/a/Game.pkg",
+      file: "Game.pkg",
+      size: 5000,
+      contentId: "UP0001-CUSA00001_00-GAME000000000000",
+      titleId: "CUSA00001",
+      title: "Some Game",
+      kind: "game",
+      version: "01.00",
+      category: "gd",
+      onPs4: "installed",
+    });
+    expect(s.packages[1].file).toBe("Patch.pkg");
+    expect(s.packages[1].onPs4).toBe("newer");
+    expect(s.packages[2].kind).toBe("other");
+    expect(s.packages[2].onPs4).toBeUndefined();
+    expect(s.unreadable).toEqual([{ path: "/pkgs/bad.pkg", why: "not a PS4 package" }]);
+  });
+
+  it("scanLibrary without a PS4 leaves addr out", async () => {
+    const { calls, fetchImpl } = answering(200, JSON.stringify({ dir: "C:\\pkgs", packages: [] }));
+    const s = await scanLibrary("C:\\pkgs", undefined, { fetchImpl });
+    expect(calls[0].url).toBe(`${ENGINE_URL}/api/library/scan?dir=C%3A%5Cpkgs`);
+    expect(s).toEqual({ dir: "C:\\pkgs", packages: [], unreadable: [], truncated: false, ps4: false });
+  });
+
+  it("scanLibrary passes on the engine's refusal", async () => {
+    const { fetchImpl } = answering(404, JSON.stringify({ error: "no such folder", reason: "not_found" }));
+    const err = await failure(scanLibrary("/nope", undefined, { fetchImpl }));
+    expect(err.status).toBe(404);
+    expect(err.reason).toBe("not_found");
   });
 });

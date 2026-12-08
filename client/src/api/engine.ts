@@ -1282,3 +1282,84 @@ export async function addCheatFile(
     format: str(json, "format") ?? "",
   };
 }
+
+// ---------------------------------------------------------------- Package library (this computer)
+
+export type LibraryKind = "game" | "update" | "addon" | "other";
+export type OnPs4 = "not_installed" | "installed" | "newer" | "older_or_same" | "needs_game";
+
+const ON_PS4: readonly OnPs4[] = ["not_installed", "installed", "newer", "older_or_same", "needs_game"];
+
+/** A .pkg file found in a folder on this computer. */
+export interface LibraryPackage {
+  path: string;
+  file: string;
+  size: number;
+  contentId: string;
+  titleId: string;
+  title: string;
+  kind: LibraryKind;
+  version: string;
+  category: string;
+  /** How it compares with the PS4; undefined when the scan was made without one. */
+  onPs4?: OnPs4;
+}
+
+export interface LibraryScan {
+  dir: string;
+  packages: LibraryPackage[];
+  /** Files that could not be read, and the engine's words why. */
+  unreadable: { path: string; why: string }[];
+  /** Only the first 5000 packages were read. */
+  truncated: boolean;
+  /** The packages were compared with a PS4. */
+  ps4: boolean;
+}
+
+/** The .pkg files in `dir` (a folder on this computer) and its subfolders; with `addr`, each one
+ *  compared with what that PS4 has installed. */
+export async function scanLibrary(
+  dir: string,
+  addr?: string,
+  opts?: RequestOptions,
+): Promise<LibraryScan> {
+  const json = obj(
+    await request(`/api/library/scan?dir=${q(dir)}${addr ? `&addr=${q(addr)}` : ""}`, {
+      timeoutMs: 180000,
+      ...opts,
+    }),
+  );
+  const packages: LibraryPackage[] = [];
+  for (const item of Array.isArray(json.packages) ? json.packages : []) {
+    const o = obj(item);
+    const path = str(o, "path");
+    if (!path) continue;
+    const kind = o.kind;
+    const onPs4 = ON_PS4.find((s) => s === o.on_ps4);
+    packages.push({
+      path,
+      file: str(o, "file") ?? path.split(/[\\/]/).pop() ?? path,
+      size: num(o.size),
+      contentId: str(o, "content_id") ?? "",
+      titleId: str(o, "title_id") ?? "",
+      title: str(o, "title") ?? "",
+      kind: kind === "game" || kind === "update" || kind === "addon" ? kind : "other",
+      version: str(o, "version") ?? "",
+      category: str(o, "category") ?? "",
+      ...(onPs4 ? { onPs4 } : {}),
+    });
+  }
+  const unreadable: { path: string; why: string }[] = [];
+  for (const item of Array.isArray(json.unreadable) ? json.unreadable : []) {
+    const o = obj(item);
+    const path = str(o, "path");
+    if (path) unreadable.push({ path, why: str(o, "why") ?? "" });
+  }
+  return {
+    dir: str(json, "dir") ?? dir,
+    packages,
+    unreadable,
+    truncated: json.truncated === true,
+    ps4: json.ps4 === true,
+  };
+}
