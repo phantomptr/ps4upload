@@ -79,7 +79,7 @@ Apps built into the firmware and home-screen folders are left out. Icons are kep
 | `GET /api/ps4/apps/running?addr=` | `{"ok":true,"running":bool,"app_id":n}` |
 | `POST /api/ps4/apps/launch` `{"addr","title_id"}` | `{"ok":true,"app_id":n}`; the PS4 says no: 409 `refused` (`x-ps4-code`) — **not safe yet** (2026-12-08: the system UI crashed after a launch) |
 | `POST /api/ps4/apps/stop` `{"addr"}` | `{"ok":true,"stopped":bool}` — **not safe yet** (the helper died in the call) |
-| `POST /api/ps4/power` `{"addr","op":"reboot"\|"rest"\|"off"}` | `{"ok":true}` — not tried on a PS4 yet; a reboot ends the jailbreak |
+| `POST /api/ps4/power` `{"addr","op":"reboot"\|"rest"\|"off"}` | `{"ok":true}` — rest tried on a PS4 Pro (9.00): it goes into rest mode; reboot and off not tried yet (a reboot ends the jailbreak) |
 
 An older helper answers these with 501 `unsupported`.
 
