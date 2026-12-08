@@ -20,7 +20,7 @@ use serde_json::{json, Value};
 
 use super::html::{bar, enc, esc, link_button, note, percent, post_button, size_text, Frame, Nav};
 use super::strings::{self, LANGUAGES};
-use super::{call, call_json, cookie, queue, Ctx, Fail, Minion};
+use super::{call, call_json, cookie, Ctx, Fail, Minion};
 
 const SID: &str = "minion_sid";
 const LANG: &str = "minion_lang";
@@ -45,9 +45,13 @@ pub(super) fn routes(root: &str) -> Router<Ctx> {
         .route(&p("/install/add"), post(install_add))
         .route(&p("/queue"), get(queue_page))
         .route(&p("/queue.json"), get(queue_json))
-        .route(&p("/queue/remove"), post(queue_remove))
+        .route(&p("/queue/act"), post(queue_act))
+        .route(&p("/queue/reinstall"), get(reinstall_ask).post(reinstall))
         .route(&p("/queue/clear"), post(queue_clear))
         .route(&p("/uploads/stop"), post(upload_stop))
+        .route(&p("/collection"), get(collection))
+        .route(&p("/collection/install"), post(collection_install))
+        .route(&p("/icon/cover"), get(icon_cover))
         .route(&p("/games"), get(games))
         .route(&p("/games/uninstall"), get(uninstall_ask).post(uninstall))
         .route(&p("/icon/game"), get(icon_game))
@@ -280,7 +284,7 @@ impl Pg {
         if !is_pkg {
             return false;
         }
-        if self.in_library(src) {
+        if self.in_library(src).await {
             return true;
         }
         self.made_here()
@@ -290,17 +294,31 @@ impl Pg {
     }
 
     /// `path` is one of the Library folders or inside one (never through `..`).
-    fn in_library(&self, path: &str) -> bool {
+    async fn in_library(&self, path: &str) -> bool {
         let p = Path::new(path);
         if !p.is_absolute() || p.components().any(|c| c == Component::ParentDir) {
             return false;
         }
-        self.m
-            .settings()
-            .library
+        self.library_folders()
+            .await
             .iter()
             .filter(|l| Path::new(l).is_absolute())
             .any(|l| p.starts_with(l))
+    }
+
+    /// The app's Library folders and the folders the Collection watches, each once.
+    async fn library_folders(&self) -> Vec<String> {
+        let mut out = self.m.settings().library;
+        if let Ok(v) = self.get("/api/collection/settings").await {
+            for f in arr(&v["folders"]) {
+                if let Some(f) = f.as_str() {
+                    if !out.iter().any(|x| x == f) {
+                        out.push(f.to_string());
+                    }
+                }
+            }
+        }
+        out
     }
 
     /// Packages this engine made: (output path, title).
@@ -330,11 +348,27 @@ impl Pg {
     }
 }
 
+/// `r`, noted for the app's Activity.
+fn noted<T>(
+    pg: &Pg,
+    kind: &'static str,
+    label: &str,
+    addr: &str,
+    r: Result<T, Fail>,
+) -> Result<T, Fail> {
+    pg.m.note(
+        kind,
+        label,
+        addr,
+        r.as_ref().err().map(|f| f.message.as_str()),
+    );
+    r
+}
+
 fn not_ready() -> Fail {
     Fail {
         reason: "internal".into(),
         message: "the engine is not ready".into(),
-        code: String::new(),
     }
 }
 
@@ -412,7 +446,16 @@ async fn script() -> Response {
         .into_response()
 }
 
-/// One line of what is going on: an install of the queue (`q-<id>`) or an upload (`t-<id>`).
+/// A button of a row: (form action path, fields, label key, class).
+pub(super) type RowAction = (
+    &'static str,
+    Vec<(&'static str, String)>,
+    &'static str,
+    &'static str,
+);
+
+/// One line of what is going on: an item of the engine's queue (`q-<id>`) or an upload given to
+/// the engine directly (`t-<id>`).
 pub(super) struct Activity {
     pub id: String,
     pub name: String,
@@ -420,53 +463,132 @@ pub(super) struct Activity {
     pub percent: u64,
     pub active: bool,
     pub progress: bool,
-    /// A waiting install that can be taken off, or an upload that can be stopped.
-    pub stoppable: bool,
+    /// The buttons it offers: (form action path, fields, label key, class).
+    pub actions: Vec<RowAction>,
 }
 
-fn queue_text(pg: &Pg, i: &queue::Item) -> String {
+fn queue_text(pg: &Pg, i: &Value) -> (String, u64, bool) {
     let lang = pg.lang;
-    match i.state {
-        "waiting" => strings::tr(lang, "minion_queue_waiting"),
-        "starting" => strings::tr(lang, "minion_queue_starting"),
-        "installing" => strings::trf(
-            lang,
-            "minion_queue_installing",
-            &[("percent", &percent(i.transferred, i.length).to_string())],
-        ),
-        "done" => strings::tr(lang, "minion_queue_done"),
-        "already" => strings::tr(lang, "minion_queue_already"),
-        "cancelled" => strings::tr(lang, "minion_queue_cancelled"),
-        _ => strings::trf(lang, "minion_queue_failed", &[("error", &i.error)]),
+    let p = &i["progress"];
+    let status = s(i, "status");
+    let phase = s(i, "phase");
+    let pct = if phase == "uploading" {
+        percent(n(p, "bytes_done"), n(p, "bytes_total"))
+    } else {
+        percent(n(p, "transferred"), n(p, "length"))
+    };
+    let pc = pct.to_string();
+    let install = s(i, "kind") != "upload" && s(i, "kind") != "archive";
+    let text = match (status.as_str(), phase.as_str()) {
+        ("queued", _) => strings::tr(lang, "minion_queue_waiting"),
+        ("running", "uploading") => {
+            strings::trf(lang, "minion_queue_uploading", &[("percent", &pc)])
+        }
+        ("running", "uninstalling") => strings::tr(lang, "minion_queue_uninstalling"),
+        ("running", "installing") => {
+            strings::trf(lang, "minion_queue_installing", &[("percent", &pc)])
+        }
+        ("running", _) => strings::tr(lang, "minion_queue_starting"),
+        ("paused", _) => strings::tr(lang, "minion_queue_paused"),
+        ("done", _) if install => strings::tr(lang, "minion_queue_done"),
+        ("done", _) => strings::tr(lang, "minion_upload_done"),
+        ("cancelled", _) => strings::tr(lang, "minion_queue_cancelled"),
+        ("interrupted", _) => strings::tr(lang, "minion_queue_interrupted"),
+        _ if s(i, "code") == "already_installed" => strings::tr(lang, "minion_queue_already"),
+        _ => strings::trf(lang, "minion_queue_failed", &[("error", &s(i, "error"))]),
+    };
+    let bar = status == "running" && matches!(phase.as_str(), "uploading" | "installing");
+    (text, pct, bar)
+}
+
+/// The buttons of a queue item, as the app offers them.
+fn queue_actions(i: &Value) -> Vec<RowAction> {
+    let id = s(i, "id");
+    let op = |o: &str| vec![("id", id.clone()), ("op", o.to_string())];
+    let upload = matches!(s(i, "kind").as_str(), "upload" | "archive");
+    let mut out = Vec::new();
+    match s(i, "status").as_str() {
+        "queued" => {
+            out.push(("/queue/act", op("pause"), "minion_queue_pause", "alt"));
+            if i.get("position").and_then(Value::as_u64).unwrap_or(0) > 0 {
+                out.push(("/queue/act", op("up"), "minion_queue_up", "alt"));
+            }
+            out.push(("/queue/act", op("down"), "minion_queue_down", "alt"));
+            out.push(("/queue/act", op("remove"), "minion_queue_remove", "alt"));
+        }
+        "running" if upload => out.push(("/queue/act", op("pause"), "minion_queue_pause", "alt")),
+        "running" => {}
+        "paused" => {
+            out.push(("/queue/act", op("resume"), "minion_queue_resume", ""));
+            out.push(("/queue/act", op("remove"), "minion_queue_remove", "alt"));
+        }
+        "done" => out.push(("/queue/act", op("remove"), "minion_queue_remove", "alt")),
+        _ => {
+            if s(i, "code") == "already_installed" {
+                out.push((
+                    "/queue/reinstall",
+                    vec![("id", id.clone())],
+                    "minion_queue_reinstall",
+                    "bad",
+                ));
+            } else {
+                out.push(("/queue/act", op("resume"), "minion_queue_resume", ""));
+            }
+            out.push(("/queue/act", op("remove"), "minion_queue_remove", "alt"));
+        }
+    }
+    out
+}
+
+/// The PS4's line of the engine's queue: its items and whether it waits for the PS4.
+async fn queue_of(pg: &Pg, console: &str) -> (Vec<Value>, bool) {
+    match pg.get(format!("/api/queue?console={}", enc(console))).await {
+        Ok(v) => {
+            let waits = arr(&v["consoles"])
+                .iter()
+                .any(|c| s(c, "waiting_for") == "console");
+            (arr(&v["items"]), waits)
+        }
+        Err(_) => (Vec::new(), false),
     }
 }
 
-/// The queue's installs and the app's uploads for `console`, newest last, and a signature that
-/// changes when a row comes, goes or changes state (the script then reloads the page).
-async fn activity(pg: &Pg, console: &str) -> (Vec<Activity>, String) {
+/// The queue's items and the uploads given to the engine directly for `console`, and a signature
+/// that changes when a row comes, goes or changes state (the script then reloads the page).
+async fn activity(pg: &Pg, console: &str) -> (Vec<Activity>, String, bool) {
     let mut out = Vec::new();
     let mut sig = String::new();
-    for i in pg.m.queue.list().iter().filter(|i| i.console == console) {
-        sig.push_str(&format!("q{}{};", i.id, i.state));
+    let ((items, waits), transfers) = tokio::join!(queue_of(pg, console), pg.get("/api/transfers"));
+    let mut jobs = Vec::new();
+    for i in &items {
+        let status = s(i, "status");
+        sig.push_str(&format!("q{}{}{};", s(i, "id"), status, s(i, "phase")));
+        jobs.push(s(i, "job"));
+        let (text, pct, progress) = queue_text(pg, i);
+        let label = s(i, "label");
         out.push(Activity {
-            id: format!("q-{}", i.id),
-            name: i.name.clone(),
-            text: queue_text(pg, i),
-            percent: percent(i.transferred, i.length),
-            active: !i.finished(),
-            progress: i.state == "installing",
-            stoppable: i.state == "waiting",
+            id: format!("q-{}", s(i, "id")),
+            name: if matches!(s(i, "kind").as_str(), "upload" | "archive") {
+                strings::trf(pg.lang, "minion_queue_upload", &[("name", &label)])
+            } else {
+                label
+            },
+            text,
+            percent: pct,
+            active: matches!(status.as_str(), "queued" | "running"),
+            progress,
+            actions: queue_actions(i),
         });
     }
-    if let Ok(v) = pg.get("/api/transfers").await {
+    if let Ok(v) = transfers {
         for t in arr(&v["transfers"])
             .iter()
-            .filter(|t| s(t, "addr") == console)
+            .filter(|t| s(t, "addr") == console && !jobs.contains(&s(t, "id")))
         {
             let state = s(t, "state");
             let pct = percent(n(t, "bytes_done"), n(t, "bytes_total"));
             let word = match state.as_str() {
-                "queued" => strings::tr(pg.lang, "minion_upload_queued"),
+                "queued" | "paused" => strings::tr(pg.lang, "minion_upload_queued"),
                 "running" => strings::trf(
                     pg.lang,
                     "minion_upload_running",
@@ -476,7 +598,7 @@ async fn activity(pg: &Pg, console: &str) -> (Vec<Activity>, String) {
                 "cancelled" => strings::tr(pg.lang, "minion_upload_cancelled"),
                 _ => strings::tr(pg.lang, "minion_upload_failed"),
             };
-            let active = matches!(state.as_str(), "queued" | "running");
+            let active = matches!(state.as_str(), "queued" | "running" | "paused");
             sig.push_str(&format!("t{}{};", s(t, "id"), state));
             out.push(Activity {
                 id: format!("t-{}", s(t, "id")),
@@ -489,11 +611,20 @@ async fn activity(pg: &Pg, console: &str) -> (Vec<Activity>, String) {
                 percent: pct,
                 active,
                 progress: state == "running",
-                stoppable: active,
+                actions: if active {
+                    vec![(
+                        "/uploads/stop",
+                        vec![("id", s(t, "id"))],
+                        "minion_upload_stop",
+                        "alt",
+                    )]
+                } else {
+                    Vec::new()
+                },
             });
         }
     }
-    (out, sig)
+    (out, sig, waits)
 }
 
 fn activity_row(pg: &Pg, a: &Activity, buttons: bool) -> String {
@@ -504,25 +635,26 @@ fn activity_row(pg: &Pg, a: &Activity, buttons: bool) -> String {
         esc(&a.text),
         if a.progress { bar(&a.id, a.percent) } else { String::new() }
     );
-    if buttons && a.stoppable {
+    if buttons {
         let token = pg.token();
-        row.push_str(&if let Some(id) = a.id.strip_prefix("q-") {
-            post_button(
-                &pg.action("/queue/remove"),
-                &token,
-                &[("id", id)],
-                &strings::tr(pg.lang, "minion_queue_remove"),
-                "alt",
-            )
-        } else {
-            post_button(
-                &pg.action("/uploads/stop"),
-                &token,
-                &[("id", a.id.trim_start_matches("t-"))],
-                &strings::tr(pg.lang, "minion_upload_stop"),
-                "alt",
-            )
-        });
+        for (path, fields, label, class) in &a.actions {
+            let f: Vec<(&str, &str)> = fields.iter().map(|(k, v)| (*k, v.as_str())).collect();
+            if *path == "/queue/reinstall" {
+                row.push_str(&link_button(
+                    &pg.href(&format!("/queue/reinstall?id={}", enc(&fields[0].1))),
+                    &strings::tr(pg.lang, label),
+                    class,
+                ));
+            } else {
+                row.push_str(&post_button(
+                    &pg.action(path),
+                    &token,
+                    &f,
+                    &strings::tr(pg.lang, label),
+                    class,
+                ));
+            }
+        }
     }
     row.push_str("</div>");
     row
@@ -536,7 +668,7 @@ async fn home(
     let pg = pg!(ctx, peer, h);
     let c = need_console!(pg, Nav::Home);
     let a = enc(&c);
-    let (status, vols, temps, (acts, sig)) = tokio::join!(
+    let (status, vols, temps, (acts, sig, _)) = tokio::join!(
         pg.get(&format!("/api/ps4/status?addr={a}")),
         pg.get(&format!("/api/ps4/volumes?addr={a}")),
         pg.get(&format!("/api/ps4/temps?addr={a}")),
@@ -690,6 +822,12 @@ async fn helper(
         }
         None => Err(not_ready().message),
     };
+    pg.m.note(
+        "helper",
+        "PS4Upload helper",
+        &c,
+        r.as_ref().err().map(String::as_str),
+    );
     match r {
         Ok(()) => pg.result(Nav::Home, "ok", &pg.t("minion_home_helper_sent"), ""),
         Err(e) => pg.result(
@@ -739,7 +877,7 @@ async fn install(
     }
 
     b.push_str(&format!("<h2>{}</h2>", pg.t("minion_install_library")));
-    let lib = pg.m.settings().library;
+    let lib = pg.library_folders().await;
     if lib.is_empty() {
         b.push_str(&format!(
             "<p class=\"muted\">{}</p>",
@@ -902,8 +1040,8 @@ async fn library(
     let pg = pg!(ctx, peer, h);
     let c = need_console!(pg, Nav::Install);
     let dir = field(&q, "dir").to_string();
-    let listed = pg.m.settings().library.contains(&dir);
-    if !(listed || pg.in_library(&dir)) {
+    let listed = pg.library_folders().await.contains(&dir);
+    if !(listed || pg.in_library(&dir).await) {
         return pg.result(
             Nav::Install,
             "bad",
@@ -1145,6 +1283,15 @@ async fn package(
     )
 }
 
+/// Puts an install on the engine's queue for `console`: the same queue the app shows.
+async fn enqueue_install(pg: &Pg, console: &str, src: &str, label: &str) -> Result<Value, Fail> {
+    pg.post(
+        "/api/queue",
+        json!({ "addr": console, "kind": "install", "request": { "src": src }, "label": label }),
+    )
+    .await
+}
+
 async fn install_add(
     State(ctx): State<Ctx>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
@@ -1170,13 +1317,14 @@ async fn install_add(
         "" => file_name(src),
         n => n.chars().take(200).collect(),
     };
-    pg.m.queue.add(&c, src, &name);
-    queue::ensure_runner(&pg.m);
-    pg.redirect("/queue")
+    match enqueue_install(&pg, &c, src, &name).await {
+        Ok(_) => pg.redirect("/queue"),
+        Err(e) => pg.failed(Nav::Install, &e, "/install"),
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
-// Queue
+// Queue: the engine's, shared with the app
 
 async fn queue_page(
     State(ctx): State<Ctx>,
@@ -1185,23 +1333,30 @@ async fn queue_page(
 ) -> Response {
     let pg = pg!(ctx, peer, h);
     let c = need_console!(pg, Nav::Queue);
-    let (acts, sig) = activity(&pg, &c).await;
-    let mut b = format!("<p class=\"muted\">{}</p>", pg.t("minion_queue_intro"));
-    let installs: Vec<&Activity> = acts.iter().filter(|a| a.id.starts_with("q-")).collect();
+    let (acts, sig, waits) = activity(&pg, &c).await;
+    let mut b = format!(
+        "<p class=\"muted\">{} {}</p>",
+        pg.t("minion_queue_intro"),
+        pg.t("minion_queue_shared")
+    );
+    if waits {
+        b.push_str(&note("warn", &pg.t("minion_queue_wait_ps4")));
+    }
+    let queued: Vec<&Activity> = acts.iter().filter(|a| a.id.starts_with("q-")).collect();
     let uploads: Vec<&Activity> = acts.iter().filter(|a| a.id.starts_with("t-")).collect();
-    if installs.is_empty() {
+    if queued.is_empty() {
         b.push_str(&format!(
             "<p class=\"muted\">{}</p>",
             pg.t("minion_queue_empty")
         ));
     }
-    for a in &installs {
+    for a in &queued {
         b.push_str(&activity_row(&pg, a, true));
     }
-    if installs.iter().any(|a| a.progress) {
+    if queued.iter().any(|a| a.active && a.actions.is_empty()) {
         b.push_str(&note("", &pg.t("minion_queue_no_cancel")));
     }
-    if installs.iter().any(|a| !a.active) {
+    if queued.iter().any(|a| !a.active) {
         b.push_str(&post_button(
             &pg.action("/queue/clear"),
             &pg.token(),
@@ -1230,7 +1385,7 @@ async fn queue_json(
     let Some(c) = pg.console.clone() else {
         return axum::Json(json!({ "sig": "", "items": [] })).into_response();
     };
-    let (acts, sig) = activity(&pg, &c).await;
+    let (acts, sig, _) = activity(&pg, &c).await;
     let items: Vec<Value> = acts
         .iter()
         .map(|a| json!({ "id": a.id, "text": a.text, "percent": a.percent }))
@@ -1242,7 +1397,28 @@ async fn queue_json(
         .into_response()
 }
 
-async fn queue_remove(
+/// A queue id as the engine makes them, safe in a route's path.
+fn queue_id_ok(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 64
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
+/// The queue item `id`, when it is this PS4's.
+async fn queue_item(pg: &Pg, console: &str, id: &str) -> Option<Value> {
+    if !queue_id_ok(id) {
+        return None;
+    }
+    queue_of(pg, console)
+        .await
+        .0
+        .into_iter()
+        .find(|i| s(i, "id") == id)
+}
+
+async fn queue_act(
     State(ctx): State<Ctx>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
     h: HeaderMap,
@@ -1250,12 +1426,103 @@ async fn queue_remove(
 ) -> Response {
     let pg = pg!(ctx, peer, h);
     checked!(pg, f);
-    if let Ok(id) = field(&f, "id").parse::<u64>() {
-        pg.m.queue.cancel(id);
+    let c = need_console!(pg, Nav::Queue);
+    let id = field(&f, "id").to_string();
+    let Some(item) = queue_item(&pg, &c, &id).await else {
+        return pg.redirect("/queue");
+    };
+    let pos = item.get("position").and_then(Value::as_u64).unwrap_or(0);
+    let r = match field(&f, "op") {
+        "pause" => pg.post(format!("/api/queue/{id}/pause"), json!({})).await,
+        "resume" => pg.post(format!("/api/queue/{id}/resume"), json!({})).await,
+        "remove" => {
+            pg.post(format!("/api/queue/{id}/remove"), json!({ "cancel": true }))
+                .await
+        }
+        "up" => {
+            pg.post(
+                format!("/api/queue/{id}/move"),
+                json!({ "position": pos.saturating_sub(1) }),
+            )
+            .await
+        }
+        "down" => {
+            pg.post(
+                format!("/api/queue/{id}/move"),
+                json!({ "position": pos + 1 }),
+            )
+            .await
+        }
+        _ => return pg.redirect("/queue"),
+    };
+    match r {
+        Ok(_) => pg.redirect("/queue"),
+        Err(e) => pg.failed(Nav::Queue, &e, "/queue"),
     }
-    pg.redirect("/queue")
 }
 
+/// "Uninstall and install again" for an install the PS4 refused as already there: asks first.
+async fn reinstall_ask(
+    State(ctx): State<Ctx>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    h: HeaderMap,
+    Query(q): Q,
+) -> Response {
+    let pg = pg!(ctx, peer, h);
+    let c = need_console!(pg, Nav::Queue);
+    let id = field(&q, "id").to_string();
+    let Some(item) = queue_item(&pg, &c, &id).await else {
+        return pg.redirect("/queue");
+    };
+    let name = s(&item, "label");
+    let b = format!(
+        "{}{}{}",
+        note(
+            "warn",
+            &pg.tf("minion_reinstall_confirm", &[("name", &name)])
+        ),
+        post_button(
+            &pg.action("/queue/reinstall"),
+            &pg.token(),
+            &[("id", &id)],
+            &strings::tr(pg.lang, "minion_yes"),
+            "bad"
+        ),
+        link_button(
+            &pg.href("/queue"),
+            &strings::tr(pg.lang, "minion_no"),
+            "alt"
+        ),
+    );
+    pg.page(Nav::Queue, &name, &b)
+}
+
+async fn reinstall(
+    State(ctx): State<Ctx>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    h: HeaderMap,
+    Form(f): F,
+) -> Response {
+    let pg = pg!(ctx, peer, h);
+    checked!(pg, f);
+    let c = need_console!(pg, Nav::Queue);
+    let id = field(&f, "id").to_string();
+    if queue_item(&pg, &c, &id).await.is_none() {
+        return pg.redirect("/queue");
+    }
+    match pg
+        .post(
+            format!("/api/queue/{id}/resume"),
+            json!({ "reinstall": true }),
+        )
+        .await
+    {
+        Ok(_) => pg.redirect("/queue"),
+        Err(e) => pg.failed(Nav::Queue, &e, "/queue"),
+    }
+}
+
+/// Drops this PS4's finished items from the queue (done, or taken off).
 async fn queue_clear(
     State(ctx): State<Ctx>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
@@ -1264,7 +1531,13 @@ async fn queue_clear(
 ) -> Response {
     let pg = pg!(ctx, peer, h);
     checked!(pg, f);
-    pg.m.queue.clear_finished();
+    let c = need_console!(pg, Nav::Queue);
+    for i in queue_of(&pg, &c).await.0 {
+        let id = s(&i, "id");
+        if matches!(s(&i, "status").as_str(), "done" | "cancelled") && queue_id_ok(&id) {
+            let _ = pg.post(format!("/api/queue/{id}/remove"), json!({})).await;
+        }
+    }
     pg.redirect("/queue")
 }
 
@@ -1288,19 +1561,193 @@ async fn upload_stop(
                 .any(|t| s(t, "id") == id && s(t, "addr") == c)
         })
         .unwrap_or(false);
-    if ours
-        && id
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
-    {
+    if ours && queue_id_ok(id) {
         if let Err(e) = pg
-            .post(&format!("/api/transfers/{id}/cancel"), json!({}))
+            .post(format!("/api/transfers/{id}/cancel"), json!({}))
             .await
         {
             return pg.failed(Nav::Queue, &e, "/queue");
         }
     }
     pg.redirect("/queue")
+}
+
+// ---------------------------------------------------------------------------------------------
+// Collection: every game you have, and what to install next
+
+fn coll_state_key(state: &str) -> &'static str {
+    match state {
+        "up_to_date" => "minion_coll_up_to_date",
+        "update_available" => "minion_coll_update",
+        "not_installed" => "minion_coll_not_installed",
+        "needs_game" => "minion_coll_needs_game",
+        "on_ps4_only" => "minion_coll_on_ps4_only",
+        _ => "minion_unknown",
+    }
+}
+
+async fn collection(
+    State(ctx): State<Ctx>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    h: HeaderMap,
+) -> Response {
+    let pg = pg!(ctx, peer, h);
+    let c = need_console!(pg, Nav::Collection);
+    let v = match pg
+        .get(format!("/api/collection/library?addr={}", enc(&c)))
+        .await
+    {
+        Ok(v) => v,
+        Err(f) => return pg.failed(Nav::Collection, &f, ""),
+    };
+    let mut b = format!("<p class=\"muted\">{}</p>", pg.t("minion_coll_intro"));
+    let ps4_error = s(&v, "ps4_error");
+    if !ps4_error.is_empty() {
+        b.push_str(&note(
+            "warn",
+            &pg.tf("minion_coll_ps4_error", &[("error", &ps4_error)]),
+        ));
+    }
+    let mut titles = arr(&v["titles"]);
+    if titles.is_empty() {
+        b.push_str(&format!(
+            "<p class=\"muted\">{}</p>",
+            pg.t("minion_coll_empty")
+        ));
+    }
+    // What has a next step first; the rest in the collection's order.
+    titles.sort_by_key(|t| arr(&t["install_next"]).is_empty());
+    let token = pg.token();
+    for t in titles.iter().take(LIST_MAX) {
+        let tid = s(t, "title_id");
+        let mut facts = vec![strings::tr(pg.lang, coll_state_key(&s(t, "state")))];
+        let installed = s(&t["installed"], "version");
+        if !installed.is_empty() {
+            facts.push(strings::trf(
+                pg.lang,
+                "minion_pkg_installed",
+                &[("version", &installed)],
+            ));
+        }
+        let newest = s(t, "newest_version");
+        if !newest.is_empty() && newest != installed {
+            facts.push(strings::trf(
+                pg.lang,
+                "minion_coll_newest",
+                &[("version", &newest)],
+            ));
+        }
+        let next = arr(&t["install_next"]);
+        let action = if next.is_empty() || !crate::games::title_id_ok(&tid) {
+            String::new()
+        } else {
+            post_button(
+                &pg.action("/collection/install"),
+                &token,
+                &[("title_id", &tid)],
+                &strings::trf(
+                    pg.lang,
+                    "minion_coll_install_next",
+                    &[
+                        ("count", &next.len().to_string()),
+                        ("size", &size_text(n(t, "install_next_size"))),
+                    ],
+                ),
+                "",
+            )
+        };
+        b.push_str(&format!(
+            "<div class=\"row\"><img class=\"icon\" alt=\"\" src=\"{}\"><div class=\"grow\"><div class=\"name\">{}</div><div class=\"muted\">{} · {}</div></div>{action}</div>",
+            pg.href(&format!("/icon/cover?title_id={}", enc(&tid))),
+            esc(&s(t, "name")),
+            esc(&tid),
+            esc(&facts.join(" · ")),
+        ));
+    }
+    if titles.len() > LIST_MAX {
+        b.push_str(&note(
+            "warn",
+            &pg.tf(
+                "minion_install_truncated",
+                &[("count", &LIST_MAX.to_string())],
+            ),
+        ));
+    }
+    let title = strings::tr(pg.lang, "minion_nav_collection");
+    pg.page(Nav::Collection, &title, &b)
+}
+
+/// Install next: what the collection says the PS4 lacks of a game, onto the queue in its order.
+/// Only the collection's own list is used, never a path from the form.
+async fn collection_install(
+    State(ctx): State<Ctx>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    h: HeaderMap,
+    Form(f): F,
+) -> Response {
+    let pg = pg!(ctx, peer, h);
+    checked!(pg, f);
+    let c = need_console!(pg, Nav::Collection);
+    let tid = field(&f, "title_id").to_string();
+    if !crate::games::title_id_ok(&tid) {
+        return pg.result(
+            Nav::Collection,
+            "bad",
+            &pg.tf("minion_error", &[("error", "not a title ID")]),
+            "/collection",
+        );
+    }
+    let t = match pg
+        .get(format!("/api/collection/games/{tid}?addr={}", enc(&c)))
+        .await
+    {
+        Ok(t) => t,
+        Err(e) => return pg.failed(Nav::Collection, &e, "/collection"),
+    };
+    let name = s(&t, "name");
+    let next: Vec<String> = arr(&t["install_next"])
+        .iter()
+        .filter_map(|p| p.as_str().map(str::to_string))
+        .collect();
+    for path in &next {
+        if let Err(e) = enqueue_install(&pg, &c, path, &file_name(path)).await {
+            return pg.failed(Nav::Collection, &e, "/collection");
+        }
+    }
+    pg.result(
+        Nav::Collection,
+        "ok",
+        &pg.tf(
+            "minion_coll_added",
+            &[("name", &name), ("count", &next.len().to_string())],
+        ),
+        "/queue",
+    )
+}
+
+async fn icon_cover(
+    State(ctx): State<Ctx>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    h: HeaderMap,
+    Query(q): Q,
+) -> Response {
+    let pg = pg!(ctx, peer, h);
+    let (Some(c), Some(api)) = (pg.console.clone(), pg.api.clone()) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let tid = field(&q, "title_id");
+    if !crate::games::title_id_ok(tid) {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    image(
+        call(
+            &api,
+            Method::GET,
+            &format!("/api/collection/games/{tid}/cover?addr={}", enc(&c)),
+            None,
+        )
+        .await,
+    )
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1414,13 +1861,13 @@ async fn uninstall(
         .cloned()
         .filter(|n| !n.is_empty())
         .unwrap_or_else(|| tid.clone());
-    match pg
+    let r = pg
         .post(
             "/api/ps4/uninstall",
             json!({ "addr": c, "title_id": tid, "what": "game" }),
         )
-        .await
-    {
+        .await;
+    match noted(&pg, "uninstall", &name, &c, r) {
         Ok(_) => pg.result(
             Nav::Games,
             "ok",
@@ -1632,13 +2079,13 @@ async fn cheats_add(
     checked!(pg, f);
     let c = need_console!(pg, Nav::Cheats);
     let file = field(&f, "filename").to_string();
-    match pg
+    let r = pg
         .post(
             "/api/ps4/cheats/download",
             json!({ "addr": c, "repo_id": field(&f, "repo_id"), "filename": file }),
         )
-        .await
-    {
+        .await;
+    match noted(&pg, "cheat_download", &file, &c, r) {
         Ok(_) => pg.result(
             Nav::Cheats,
             "ok",
@@ -1781,10 +2228,10 @@ async fn payload_get(
             "/payloads",
         );
     }
-    match pg
-        .post(&format!("/api/payloads/sources/{id}/download"), json!({}))
-        .await
-    {
+    let r = pg
+        .post(format!("/api/payloads/sources/{id}/download"), json!({}))
+        .await;
+    match noted(&pg, "payload_download", &s(&src, "name"), "", r) {
         Ok(_) => pg.result(
             Nav::Payloads,
             "ok",
@@ -1864,7 +2311,7 @@ async fn payload_send(
     let pg = pg!(ctx, peer, h);
     checked!(pg, f);
     let c = need_console!(pg, Nav::Payloads);
-    let Some((_, path, _)) = payload_of(&pg, field(&f, "id")).await else {
+    let Some((name, path, _)) = payload_of(&pg, field(&f, "id")).await else {
         return pg.result(
             Nav::Payloads,
             "bad",
@@ -1873,13 +2320,13 @@ async fn payload_send(
         );
     };
     let port = port_of(field(&f, "port"));
-    match pg
+    let r = pg
         .post(
             "/api/ps4/payloads/send",
             json!({ "addr": c, "path": path, "port": port }),
         )
-        .await
-    {
+        .await;
+    match noted(&pg, "payload", &name, &c, r) {
         Ok(v) => pg.result(
             Nav::Payloads,
             "ok",
@@ -2039,7 +2486,20 @@ async fn saves_backup(
         );
     }
     let body = json!({ "addr": c, "title_id": tid, "dest": pg.m.backups.display().to_string() });
-    match pg.post("/api/ps4/saves/backup", body).await {
+    let name = pg
+        .game_names(&c)
+        .await
+        .get(tid)
+        .cloned()
+        .filter(|n| !n.is_empty())
+        .unwrap_or_else(|| tid.to_string());
+    match noted(
+        &pg,
+        "save_backup",
+        &name,
+        &c,
+        pg.post("/api/ps4/saves/backup", body).await,
+    ) {
         Ok(v) => pg.result(
             Nav::Saves,
             "ok",
@@ -2127,7 +2587,20 @@ async fn restore(
         );
     };
     let body = json!({ "addr": c, "title_id": tid, "folder": folder.display().to_string() });
-    match pg.post("/api/ps4/saves/restore", body).await {
+    let name = pg
+        .game_names(&c)
+        .await
+        .get(tid)
+        .cloned()
+        .filter(|n| !n.is_empty())
+        .unwrap_or_else(|| tid.to_string());
+    match noted(
+        &pg,
+        "save_restore",
+        &name,
+        &c,
+        pg.post("/api/ps4/saves/restore", body).await,
+    ) {
         Ok(_) => pg.result(Nav::Saves, "ok", &pg.t("minion_restore_started"), "/saves"),
         Err(e) if e.reason == "game_running" => pg.result(
             Nav::Saves,

@@ -95,6 +95,7 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("POST", "/api/library/rename"),
     ("GET", "/api/library/scan"),
     ("GET", "/api/logs/recent"),
+    ("GET", "/api/minion/activity"),
     ("GET", "/api/net/doctor"),
     ("POST", "/api/net/speed-test"),
     ("GET", "/api/net/speed-test/{id}"),

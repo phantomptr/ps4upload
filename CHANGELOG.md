@@ -74,13 +74,14 @@ What's new in PS4Upload, written for humans.
   to or sent). Not tried on a PS4 yet.
 - **PS4Upload Minion: the app in the PS4's own browser.** Turn on Settings › Minion and type the
   address it shows into the PS4's Internet Browser: a page made for the controller to install
-  packages from your network servers, Library folders or a link (with the usual checks first and
-  a queue that keeps going with the page closed), see the PS4's drives, temperatures and what is
+  packages from your network servers, Library and Collection folders or a link (with the usual
+  checks first, onto the same queue the app shows, with pause, start again, move and remove), see
+  your Collection with Install next for what the PS4 is missing, see the PS4's drives, temperatures and what is
   running, uninstall games, add cheats from your repositories, send downloaded payloads, back up
   and put back saves, and put the PS4 in rest mode or restart it. It is off by default, only the
   PS4 you pick may open it, and only these pages; anything that removes or replaces something
-  asks first. It speaks the app's 21 languages and works with the Docker image on a NAS. Not
-  tried on a PS4 yet.
+  asks first. What you do there shows in the app's Activity. It speaks the app's 21 languages and
+  works with the Docker image on a NAS. Not tried on a PS4 yet.
 - **Upload an archive, extracted on the way.** In Files, pick a `.zip`, `.7z` or `.rar` (for a
   multi-part `.rar`, its first part) and its files land already unpacked in the folder you are in,
   with the archive's own folders. It is unpacked on your computer while it uploads, so the archive

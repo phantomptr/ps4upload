@@ -68,6 +68,7 @@ pub fn percent(done: u64, total: u64) -> u64 {
 pub enum Nav {
     Home,
     Install,
+    Collection,
     Queue,
     Games,
     Cheats,
@@ -78,9 +79,10 @@ pub enum Nav {
 }
 
 impl Nav {
-    pub const ALL: [Nav; 9] = [
+    pub const ALL: [Nav; 10] = [
         Nav::Home,
         Nav::Install,
+        Nav::Collection,
         Nav::Queue,
         Nav::Games,
         Nav::Cheats,
@@ -94,6 +96,7 @@ impl Nav {
         match self {
             Nav::Home => "",
             Nav::Install => "/install",
+            Nav::Collection => "/collection",
             Nav::Queue => "/queue",
             Nav::Games => "/games",
             Nav::Cheats => "/cheats",
@@ -108,6 +111,7 @@ impl Nav {
         match self {
             Nav::Home => "minion_nav_home",
             Nav::Install => "minion_nav_install",
+            Nav::Collection => "minion_nav_collection",
             Nav::Queue => "minion_nav_queue",
             Nav::Games => "minion_nav_games",
             Nav::Cheats => "minion_nav_cheats",

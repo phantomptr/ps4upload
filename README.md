@@ -95,8 +95,10 @@ runs PS4Upload serves it; the PS4 only needs its browser.
   what just finished.
 - **Install:** packages on your network servers, in your Library folders, made with Make
   packages, or at a link, with the same checks as the app before installing (space, firmware,
-  already installed, its game). Installs go into a queue and run one after another, page closed
-  or not.
+  already installed, its game). Installs go into the PS4's queue, the same one the app shows,
+  and run one after another, page closed or not; pause, start again, move and remove them there.
+- **Collection:** every game you have, what the PS4 has of it, and **Install next** to queue what
+  it is missing (the game first, then its update and add-ons).
 - **Games** (with uninstall), **Cheats** from your cheat repositories, **Payloads** you
   downloaded (with the app's warnings), **Saves** (back up now, put a backup back), **Power**
   (rest mode, restart), and the page's **Language**.
@@ -107,7 +109,8 @@ with your PS4 selected on Connection. Settings then shows the address to type on
 rest of the engine stays closed to it. Anything that removes or replaces something asks first.
 If the PS4 can't open the page, let PS4Upload through the computer's firewall.
 
-Move with the left stick (the pointer) or the arrow buttons, and press ✕. Not tried on a PS4 yet.
+What you do in Minion shows in the app's Activity too. Move with the left stick (the pointer) or
+the arrow buttons, and press ✕. Not tried on a PS4 yet.
 
 ## Docker / web UI
 

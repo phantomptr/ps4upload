@@ -721,14 +721,17 @@ data folder (phone), returned as `path`.
 
 Minion is a set of plain pages, made for the controller, that the engine serves to the PS4's own
 Internet Browser at `http://<engine host>:19123/minion` (below `PS4UPLOAD_BASE_URL` when set). They
-show the PS4, install packages (network sources, Library folders, packages made here, a link) with
-the install checks and a queue, list and uninstall games, add cheats from the repositories, send
+show the PS4, install packages (network sources, Library and Collection folders, packages made
+here, a link) with the install checks onto the engine's queue (`/api/queue`, the same one the app
+shows, with its pause, resume, move and remove), show the Collection with each game's next step
+to install, list and uninstall games, add cheats from the repositories, send
 downloaded payloads, back up and put back saves, and rest or restart the PS4. They call the routes
 above in-process; they are HTML, not part of the API, and not in the OpenAPI document.
 
 | Route | Answer |
 |---|---|
 | `GET /api/settings/minion` | `{"enabled":bool,"console":"192.168.1.50","allow":[],"lang":"de","library":["/pkgs"],"url":"http://192.168.1.10:19123/minion"\|null}`: the owner's switch, kept in `minion.json` in the data folder; `url` is what to type on the PS4 |
+| `GET /api/minion/activity?after=<id>` | `{"events":[{"id","at_ms","kind","label","addr","ok","error"?}]}`: what was done from the pages since event `after` (uninstall, payload, payload_download, cheat_download, save_backup, save_restore, helper), oldest first, the last 100 in memory: the app writes them to Activity. Installs and uploads are queue items and are not repeated here |
 | `PUT /api/settings/minion` `{"enabled"?,"console"?,"allow"?,"lang"?,"library"?}` | the same, after the change; what is left out stays. On without a PS4: 400 `bad_request`. The MCP server refuses this route: an agent cannot let a device in |
 
 - **Off by default.** Who may open the pages: this computer, `PS4UPLOAD_ALLOW_IP`, and, with
@@ -740,8 +743,10 @@ above in-process; they are HTML, not part of the API, and not in the OpenAPI doc
   for the pages and nothing else.
 - **Changes.** Every change is a POST form carrying the session's token (from a cookie the pages
   set); without it nothing is done (403). Uninstall, putting saves back, sending a payload and
-  power ask first on a page of their own. A page can only name packages on saved sources, in the
-  Library folders, made by this engine or at an http(s) link; backups in the engine's backup
+  power ask first on a page of their own, and so does "Uninstall and install again" for a queued
+  install the PS4 already had. A page can only name packages on saved sources, in the Library or
+  Collection folders, made by this engine or at an http(s) link (Collection's Install next uses
+  only the collection's own list); backups in the engine's backup
   folder; and payloads downloaded from a payload source. Source passwords are never shown.
 - **Language.** The PS4's pick (Language page, a cookie), else the app's (`lang`), else the
   browser's, else English.

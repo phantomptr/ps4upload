@@ -598,6 +598,48 @@
         ],
         "type": "object"
       },
+      "Event": {
+        "description": "One thing done from the pages, as the app's Activity shows it.",
+        "properties": {
+          "addr": {
+            "description": "The PS4's address.",
+            "type": "string"
+          },
+          "at_ms": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "error": {
+            "description": "What went wrong (the engine's words).",
+            "type": "string"
+          },
+          "id": {
+            "description": "Counts up from 1 while the engine runs.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "kind": {
+            "description": "The app's Activity kind: `uninstall`, `payload`, `payload_download`, `cheat_download`,\n`save_backup`, `save_restore`, `helper`.",
+            "type": "string"
+          },
+          "label": {
+            "description": "What it was about: a game, a file, a payload.",
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "at_ms",
+          "kind",
+          "label",
+          "addr",
+          "ok"
+        ],
+        "type": "object"
+      },
       "ExperimentalChange": {
         "additionalProperties": false,
         "properties": {
@@ -4181,6 +4223,62 @@
         "x-ps4upload": {
           "access": "loopback",
           "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/minion/activity": {
+      "get": {
+        "description": "`GET /api/minion/activity?after=<id>` → `{\"events\":[{id, at_ms, kind, label, addr, ok,\nerror?}]}`: what was done from the Minion pages since event `after`, oldest first, for the\napp's Activity (the last 100, in memory only). Installs and uploads are the queue's and are\nnot repeated here.",
+        "parameters": [
+          {
+            "description": "The last event `id` already seen (0 or left out: all that are kept).",
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "events": {
+                      "items": {
+                        "$ref": "#/components/schemas/Event"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "What was done from Minion's pages lately, for the app's Activity",
+        "tags": [
+          "minion"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
         }
       }
     },
@@ -13727,6 +13825,9 @@
     {
       "description": "Notifications on the PS4's screen.",
       "name": "messages"
+    },
+    {
+      "name": "minion"
     },
     {
       "description": "The network check and the speed test to a PS4.",

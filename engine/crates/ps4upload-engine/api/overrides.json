@@ -83,6 +83,7 @@
   "GET /api/library/scan": { "summary": "Find the packages in a folder on this computer" },
   "GET /api/logs/recent": { "summary": "The engine's latest log lines" },
   "GET /api/mcp/access": { "summary": "Whether AI assistants may change things or only look" },
+  "GET /api/minion/activity": { "summary": "What was done from Minion's pages lately, for the app's Activity" },
   "GET /api/net/doctor": { "summary": "This computer's link toward the PS4, and how fast the PS4 answers" },
   "GET /api/net/speed-test/{id}": { "summary": "How a speed test stands" },
   "GET /api/openapi.json": {

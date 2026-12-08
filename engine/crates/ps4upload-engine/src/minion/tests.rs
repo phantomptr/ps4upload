@@ -5,7 +5,6 @@
 use std::collections::HashMap;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 use axum::body::{to_bytes, Body};
 use axum::extract::{ConnectInfo, Request};
@@ -103,6 +102,33 @@ fn answer(method: &Method, path: &str) -> Response {
         ("POST", "/api/ps4/install/stream") => j(json!({ "ok": true, "task": 7 })),
         ("GET", "/api/ps4/install/status") => {
             j(json!({ "transferred": "100", "length": "100", "error": "0x00000000" }))
+        }
+        ("GET", "/api/queue") => j(json!({ "items": [
+            { "id": "q1", "kind": "install", "label": "Alpha", "status": "running", "phase": "installing",
+              "job": "task7", "progress": { "transferred": 3_200_000_000u64, "length": 4_971_429_888u64 } },
+            { "id": "q2", "kind": "install", "label": "Beta Update", "status": "queued", "position": 0 },
+            { "id": "q3", "kind": "install", "label": "Gamma", "status": "queued", "position": 1 },
+            { "id": "q4", "kind": "upload", "label": "big.bin", "status": "paused", "position": 2 },
+            { "id": "q5", "kind": "install", "label": "Delta", "status": "failed", "code": "already_installed" },
+            { "id": "q6", "kind": "install", "label": "Epsilon", "status": "done" } ],
+            "consoles": [ { "console": PS4, "state": "running", "waiting_for": null } ] })),
+        ("POST", "/api/queue") => {
+            (StatusCode::CREATED, axum::Json(json!({ "id": "q9" }))).into_response()
+        }
+        ("POST", p) if p.starts_with("/api/queue/") => j(json!({ "id": "q2" })),
+        ("GET", "/api/collection/settings") => j(json!({ "folders": ["/coll"] })),
+        ("GET", "/api/collection/library") => j(json!({ "ps4_error": null, "titles": [
+            { "title_id": "CUSA00002", "name": "Bravo", "state": "up_to_date",
+              "installed": { "version": "01.00" }, "newest_version": "01.00", "install_next": [] },
+            { "title_id": "CUSA00001", "name": "Alpha", "state": "update_available",
+              "installed": { "version": "01.00" }, "newest_version": "01.05",
+              "install_next": ["/coll/a-upd.pkg"], "install_next_size": 2048 } ] })),
+        ("GET", "/api/collection/games/CUSA00001") => {
+            j(json!({ "title_id": "CUSA00001", "name": "Alpha",
+            "install_next": ["/coll/a.pkg", "/coll/a-upd.pkg"] }))
+        }
+        ("GET", "/api/collection/games/CUSA00001/cover") => {
+            ([(header::CONTENT_TYPE, "image/jpeg")], b"\xff\xd8".to_vec()).into_response()
         }
         ("GET", "/api/ps4/games/icon") => {
             ([(header::CONTENT_TYPE, "image/png")], b"\x89PNG".to_vec()).into_response()
@@ -482,10 +508,8 @@ async fn install_lists_sources_library_folders_made_packages_and_a_link_form() {
 }
 
 #[tokio::test]
-async fn a_package_page_shows_the_checks_and_installs_through_the_queue() {
-    let mut m = minion_on(PS4);
-    m.poll = Duration::from_millis(5);
-    let t = setup(m, NetConfig::default());
+async fn a_package_page_shows_the_checks_and_installs_through_the_engines_queue() {
+    let t = on();
     let r = get(&t, "/minion/install/pkg?src=%2Flib%2Fa.pkg").await;
     for want in [
         "Alpha",
@@ -512,43 +536,142 @@ async fn a_package_page_shows_the_checks_and_installs_through_the_queue() {
         );
     }
     assert_eq!(calls(&t, "GET /api/library/package").len(), 1);
-    // A link is fine.
+    // A link is fine, and so is a folder the Collection watches.
     let r = get(
         &t,
         "/minion/install/pkg?src=https%3A%2F%2Fexample.com%2Fg.pkg",
     )
     .await;
     assert!(r.text.contains("Install on the PS4"));
+    let r = get(&t, "/minion/install/pkg?src=%2Fcoll%2Fz.pkg").await;
+    assert!(r.text.contains("Install on the PS4"));
 
     let r = post(&t, "/minion/install/add", "src=%2Flib%2Fa.pkg&name=Alpha").await;
     assert_eq!(r.status, StatusCode::SEE_OTHER);
     assert_eq!(r.headers.get(header::LOCATION).unwrap(), "/minion/queue");
-    for _ in 0..200 {
-        if t.m.queue.list().first().map(|i| i.state) == Some("done") {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(10)).await;
+    let added = calls(&t, "POST /api/queue ");
+    assert_eq!(added.len(), 1);
+    for want in [
+        "\"kind\":\"install\"",
+        "\"src\":\"/lib/a.pkg\"",
+        "\"label\":\"Alpha\"",
+        PS4,
+    ] {
+        assert!(added[0].contains(want), "{want}");
     }
-    let item = t.m.queue.list().remove(0);
-    assert_eq!(item.state, "done");
-    assert_eq!((item.transferred, item.length), (100, 100));
-    let started = calls(&t, "POST /api/ps4/install/stream");
-    assert!(started[0].contains("\"src\":\"/lib/a.pkg\""));
-    assert!(!calls(&t, "GET /api/ps4/install/status?addr=192.168.1.50&task=7").is_empty());
+}
 
+#[tokio::test]
+async fn the_queue_page_is_the_engines_queue_with_the_apps_controls() {
+    let t = on();
     let q = get(&t, "/minion/queue").await;
-    assert!(
-        q.text.contains("Alpha")
-            && q.text.contains("Installed")
-            && q.text.contains("Clear finished")
-    );
+    for want in [
+        "Installing: 64%",
+        "Beta Update",
+        "Upload: big.bin",
+        "Paused",
+        "Already installed",
+        "Uninstall and install again",
+        "Installed",
+        "Clear finished",
+        "the app and Minion see the same one",
+    ] {
+        assert!(q.text.contains(want), "{want} missing");
+    }
+    // Waiting items move; the first cannot go up.
+    let up = |id: &str| {
+        format!("name=\"id\" value=\"{id}\"><input type=\"hidden\" name=\"op\" value=\"up\"")
+    };
+    assert!(q.text.contains(&up("q3")));
+    assert!(!q.text.contains(&up("q2")));
+    // A running install has no button.
+    assert!(!q.text.contains("value=\"q1\""));
+
+    post(&t, "/minion/queue/act", "id=q2&op=down").await;
+    let moved = calls(&t, "POST /api/queue/q2/move");
+    assert!(moved[0].contains("\"position\":1"));
+    post(&t, "/minion/queue/act", "id=q4&op=resume").await;
+    assert_eq!(calls(&t, "POST /api/queue/q4/resume").len(), 1);
+    // Not an item of this PS4's line: nothing is asked.
+    post(&t, "/minion/queue/act", "id=zz&op=remove").await;
+    assert!(calls(&t, "POST /api/queue/zz").is_empty());
+
+    let ask = get(&t, "/minion/queue/reinstall?id=q5").await;
+    assert!(ask.text.contains("Uninstall Delta from the PS4"));
+    assert!(calls(&t, "POST /api/queue/q5").is_empty());
+    post(&t, "/minion/queue/reinstall", "id=q5").await;
+    assert!(calls(&t, "POST /api/queue/q5/resume")[0].contains("\"reinstall\":true"));
+
+    post(&t, "/minion/queue/clear", "").await;
+    assert_eq!(calls(&t, "POST /api/queue/q6/remove").len(), 1);
+    assert!(calls(&t, "POST /api/queue/q5/remove").is_empty());
+
     let j: Value = serde_json::from_str(&get(&t, "/minion/queue.json").await.text).unwrap();
-    assert!(j["sig"].as_str().unwrap().contains("done"));
+    assert!(j["sig"].as_str().unwrap().contains("q1running"));
     assert!(j["items"]
         .as_array()
         .unwrap()
         .iter()
-        .any(|i| i["text"] == "Installed"));
+        .any(|i| i["text"] == "Installing: 64%"));
+}
+
+#[tokio::test]
+async fn collection_installs_the_next_step_from_its_own_list() {
+    let t = on();
+    let c = get(&t, "/minion/collection").await;
+    for want in [
+        "Alpha",
+        "Update available",
+        "Newest here: version 01.05",
+        "Install next: 1 (2.00 KiB)",
+        "Bravo",
+        "Up to date",
+        "/minion/icon/cover?title_id=CUSA00001",
+    ] {
+        assert!(c.text.contains(want), "{want} missing");
+    }
+    // What has a next step comes first.
+    assert!(c.text.find("Alpha").unwrap() < c.text.find("Bravo").unwrap());
+    let r = post(
+        &t,
+        "/minion/collection/install",
+        "title_id=CUSA00001&path=%2Fetc%2Fx.pkg",
+    )
+    .await;
+    assert!(r.text.contains("Alpha: 2 added to the queue."));
+    let added = calls(&t, "POST /api/queue ");
+    assert_eq!(added.len(), 2);
+    assert!(added[0].contains("/coll/a.pkg") && added[1].contains("/coll/a-upd.pkg"));
+    assert!(!added.iter().any(|a| a.contains("/etc/x.pkg")));
+    let cover = get(&t, "/minion/icon/cover?title_id=CUSA00001").await;
+    assert_eq!(
+        cover.headers.get(header::CONTENT_TYPE).unwrap(),
+        "image/jpeg"
+    );
+}
+
+#[tokio::test]
+async fn what_minion_does_shows_in_the_apps_activity() {
+    let t = on();
+    post(&t, "/minion/games/uninstall", "title_id=CUSA00001").await;
+    post(&t, "/minion/payloads/send", "id=elfldr&port=9021").await;
+    let ev = t.m.events_after(0);
+    assert_eq!(ev.len(), 2);
+    assert_eq!(
+        (ev[0].kind, ev[0].label.as_str(), ev[0].ok),
+        ("uninstall", "<b>Alpha</b>", true)
+    );
+    assert_eq!((ev[1].kind, ev[1].addr.as_str()), ("payload", PS4));
+    assert_eq!(t.m.events_after(ev[0].id).len(), 1);
+    let req = axum::http::Request::builder()
+        .uri("/api/minion/activity?after=1")
+        .body(Body::empty())
+        .unwrap();
+    let r = router(t.m.clone()).oneshot(req).await.unwrap();
+    let v: Value =
+        serde_json::from_slice(&to_bytes(r.into_body(), 1 << 20).await.unwrap()).unwrap();
+    assert_eq!(v["events"].as_array().unwrap().len(), 1);
+    assert_eq!(v["events"][0]["kind"], "payload");
 }
 
 #[tokio::test]
@@ -641,6 +764,7 @@ async fn every_page_draws() {
         "/minion/",
         "/minion/install",
         "/minion/queue",
+        "/minion/collection",
         "/minion/games",
         "/minion/cheats",
         "/minion/payloads",
@@ -726,11 +850,10 @@ async fn pages_speak_the_chosen_language_and_fall_back_to_english() {
         .unwrap();
     assert!(c.starts_with("minion_lang=pt-BR;"));
     // The app's language when the PS4 has none.
-    let mut m = minion_on(PS4);
+    let m = minion_on(PS4);
     let mut s = m.settings();
     s.lang = "fr".into();
     m.set(s).unwrap();
-    m.poll = Duration::from_secs(1);
     let t = setup(m, NetConfig::default());
     assert!(get(&t, "/minion/power").await.text.contains("lang=\"fr\""));
 }
@@ -917,15 +1040,6 @@ async fn minion_preview() {
     let mut m = minion_on(PS4);
     m.backups = dir;
     let t = setup(m, NetConfig::default());
-    let a = t.m.queue.add(PS4, "remote://nas1/Games/Alpha.pkg", "Alpha");
-    t.m.queue.update(a, |i| {
-        i.state = "installing";
-        i.transferred = 3_200_000_000;
-        i.length = 4_971_429_888;
-    });
-    t.m.queue.add(PS4, "/lib/b.pkg", "Beta Update");
-    let d = t.m.queue.add(PS4, "/lib/c.pkg", "Gamma");
-    t.m.queue.update(d, |i| i.state = "done");
     let l = tokio::net::TcpListener::bind(("127.0.0.1", port))
         .await
         .unwrap();

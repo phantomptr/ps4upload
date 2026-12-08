@@ -21,7 +21,6 @@
 
 mod html;
 mod pages;
-mod queue;
 pub mod strings;
 #[cfg(test)]
 mod tests;
@@ -77,6 +76,34 @@ pub struct MinionSettings {
     pub library: Vec<String>,
 }
 
+/// Events kept for the app at most (the oldest go first).
+const EVENTS_KEPT: usize = 100;
+
+/// One thing done from the pages, as the app's Activity shows it.
+#[derive(Clone, Debug, Serialize, PartialEq)]
+pub struct Event {
+    /// Counts up from 1 while the engine runs.
+    pub id: u64,
+    pub at_ms: u64,
+    /// The app's Activity kind: `uninstall`, `payload`, `payload_download`, `cheat_download`,
+    /// `save_backup`, `save_restore`, `helper`.
+    pub kind: &'static str,
+    /// What it was about: a game, a file, a payload.
+    pub label: String,
+    /// The PS4's address.
+    pub addr: String,
+    pub ok: bool,
+    /// What went wrong (the engine's words).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub error: String,
+}
+
+#[derive(Default)]
+struct Events {
+    next: u64,
+    list: std::collections::VecDeque<Event>,
+}
+
 /// The extra listener of the app's engine.
 struct Extra {
     addr: SocketAddr,
@@ -93,16 +120,15 @@ pub struct Minion {
     secret: [u8; 32],
     /// Where save backups go (the engine's default: `<data folder>/save-backups`).
     pub(crate) backups: PathBuf,
-    pub(crate) queue: queue::Queue,
-    /// How often an install's progress is asked for.
-    pub(crate) poll: Duration,
+    /// What was done from the pages, for the app's Activity (`GET /api/minion/activity`).
+    events: Mutex<Events>,
     /// The engine's own listening address.
     main_addr: Mutex<Option<SocketAddr>>,
     /// The engine's URL prefix ("" or `/ps4`).
     base: Mutex<String>,
     /// The pages with their gate, as the extra listener serves them.
     pages: OnceLock<Router>,
-    /// The engine's API, which the pages and the queue call in-process.
+    /// The engine's API, which the pages call in-process.
     api: OnceLock<Router>,
     extra: Mutex<Option<Extra>>,
     /// The PS4's name from discovery, kept a while.
@@ -155,8 +181,7 @@ impl Minion {
                 .map(Path::to_path_buf)
                 .unwrap_or_else(std::env::temp_dir)
                 .join("save-backups"),
-            queue: queue::Queue::default(),
-            poll: Duration::from_secs(2),
+            events: Mutex::new(Events::default()),
             main_addr: Mutex::new(None),
             base: Mutex::new(String::new()),
             pages: OnceLock::new(),
@@ -376,6 +401,34 @@ impl Minion {
         });
     }
 
+    /// Notes something done from the pages for the app's Activity.
+    pub(crate) fn note(&self, kind: &'static str, label: &str, addr: &str, error: Option<&str>) {
+        let mut e = self.events.lock().unwrap_or_else(|e| e.into_inner());
+        e.next += 1;
+        let ev = Event {
+            id: e.next,
+            at_ms: std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_millis() as u64)
+                .unwrap_or(0),
+            kind,
+            label: label.to_string(),
+            addr: addr.to_string(),
+            ok: error.is_none(),
+            error: error.unwrap_or("").to_string(),
+        };
+        e.list.push_back(ev);
+        while e.list.len() > EVENTS_KEPT {
+            e.list.pop_front();
+        }
+    }
+
+    /// The events after `after` (an `id`), oldest first.
+    pub fn events_after(&self, after: u64) -> Vec<Event> {
+        let e = self.events.lock().unwrap_or_else(|e| e.into_inner());
+        e.list.iter().filter(|x| x.id > after).cloned().collect()
+    }
+
     /// The PS4's name as it answers discovery, kept for 10 minutes.
     pub(crate) fn cached_name(&self, console: &str) -> Option<String> {
         let names = self.names.lock().unwrap_or_else(|e| e.into_inner());
@@ -417,6 +470,7 @@ pub fn router(m: Arc<Minion>) -> Router {
             "/api/settings/minion",
             axum::routing::get(get_settings).put(put_settings),
         )
+        .route("/api/minion/activity", axum::routing::get(get_activity))
         .with_state(m)
 }
 
@@ -436,6 +490,23 @@ fn settings_json(m: &Minion) -> Value {
 /// type on the PS4 (null while off or when it cannot be told).
 pub async fn get_settings(State(m): State<Arc<Minion>>) -> Json<Value> {
     Json(settings_json(&m))
+}
+
+#[derive(Deserialize)]
+pub struct ActivityQuery {
+    /// The last event `id` already seen (0 or left out: all that are kept).
+    after: Option<u64>,
+}
+
+/// `GET /api/minion/activity?after=<id>` → `{"events":[{id, at_ms, kind, label, addr, ok,
+/// error?}]}`: what was done from the Minion pages since event `after`, oldest first, for the
+/// app's Activity (the last 100, in memory only). Installs and uploads are the queue's and are
+/// not repeated here.
+pub async fn get_activity(
+    State(m): State<Arc<Minion>>,
+    axum::extract::Query(q): axum::extract::Query<ActivityQuery>,
+) -> Json<Value> {
+    Json(json!({ "events": m.events_after(q.after.unwrap_or(0)) }))
 }
 
 #[derive(Deserialize)]
@@ -556,8 +627,6 @@ impl Reply {
 pub(crate) struct Fail {
     pub reason: String,
     pub message: String,
-    /// The PS4's refusal code, when it sent one (`0x80990088`).
-    pub code: String,
 }
 
 /// One call of `api`, in-process, as this computer.
@@ -642,7 +711,6 @@ pub(crate) async fn call_json(
                 m
             }
         },
-        code: text("code"),
     })
 }
 
