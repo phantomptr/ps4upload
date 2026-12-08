@@ -1,0 +1,62 @@
+// Locale: ru. Loaded on demand from src/i18n.ts.
+import type { Translations } from "../types";
+
+const ru: Translations = {
+  // Navigation
+  nav_label: "Главное меню",
+  nav_connection: "Подключение",
+  nav_upload: "Загрузка",
+  nav_files: "Файлы",
+  nav_games: "Игры",
+  nav_settings: "Настройки",
+  app_version_short: "Версия {version}",
+  coming_later: "Появится в одной из следующих версий.",
+  // Connection
+  connection_intro: "Добавьте свою PS4, отправьте на неё помощника и проверьте, что она отвечает.",
+  engine_title: "Движок приложения",
+  checking: "Проверка…",
+  engine_running: "Работает",
+  engine_running_version: "Работает (версия {version})",
+  engine_down: "Не отвечает",
+  engine_down_hint: "Движок приложения не отвечает. Закройте приложение и откройте его снова.",
+  add_console: "Добавить PS4",
+  console_ip: "IP-адрес PS4",
+  console_name_optional: "Название (необязательно)",
+  add: "Добавить",
+  added: "Добавлена",
+  addr_empty: "Введите IP-адрес PS4.",
+  addr_invalid: "Это не похоже на IP-адрес. Он выглядит так: 192.168.1.50.",
+  find_consoles: "Найти PS4",
+  finding: "Поиск…",
+  find_consoles_hint: "Ищет PS4 в той же сети, что и это устройство.",
+  found_none: "PS4 не найдена. Проверьте, что она включена и в той же сети, или добавьте её по IP-адресу.",
+  saved_consoles: "Ваши PS4",
+  no_consoles: "Пока не добавлено ни одной PS4.",
+  ps4_default_name: "PS4",
+  use_this_console: "Использовать эту",
+  check_again: "Проверить снова",
+  remove: "Удалить",
+  console_no_answer: "Эта PS4 не отвечает",
+  helper_running: "Помощник работает",
+  helper_not_running: "Помощник не запущен",
+  firmware_version: "Прошивка {version}",
+  send_helper_hint: "Запустите загрузчик payload на PS4, затем отправьте помощника. Отправьте его один раз и дождитесь ответа.",
+  send_helper: "Отправить помощника",
+  sending_helper: "Отправка…",
+  helper_sent: "Помощник отправлен. Запуск может занять несколько секунд.",
+  send_failed: "Не удалось отправить помощника.",
+  // Settings
+  language: "Язык",
+  language_hint: "Язык приложения",
+  about: "О приложении",
+  app_version: "Версия приложения",
+  engine_version: "Версия движка",
+  early_version_note: "Ранняя версия. Ещё не проверена на PS4.",
+  // Errors
+  err_engine_unreachable: "Не удаётся связаться с движком приложения.",
+  err_timeout: "Ответ не пришёл вовремя. Попробуйте снова.",
+  err_bad_response: "Движок прислал ответ, который приложение не может прочитать.",
+  err_request_failed: "Не получилось. Попробуйте снова.",
+};
+
+export default ru;

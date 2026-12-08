@@ -1,0 +1,61 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
+
+// The app's version is the repo's VERSION file (one number for the payload, engine and app).
+const APP_VERSION = readFileSync(
+  fileURLToPath(new URL("../VERSION", import.meta.url)),
+  "utf8",
+).trim();
+
+// @ts-expect-error process is a nodejs global
+const host = process.env.TAURI_DEV_HOST;
+// The React runtime packages that go in their own long-lived vendor chunk.
+const REACT_PACKAGES =
+  /[\\/]node_modules[\\/](react|react-dom|react-router|scheduler)[\\/]/;
+// Dev server port (live reload uses the next one up). 1430, so it can run next to
+// PS5Upload's dev server (1420).
+// @ts-expect-error process is a nodejs global
+const port = Number(process.env.PS4UPLOAD_VITE_PORT) || 1430;
+
+export default defineConfig({
+  plugins: [react(), tailwindcss()],
+  define: {
+    __APP_VERSION__: JSON.stringify(APP_VERSION),
+  },
+  clearScreen: false,
+  base: "./",
+  server: {
+    port,
+    strictPort: true,
+    // An explicit IPv4 address, not "localhost": Vite binds the first address localhost
+    // resolves to, which on macOS is ::1 alone, and the desktop WebView then cannot load devUrl.
+    host: host || "127.0.0.1",
+    hmr: host ? { protocol: "ws", host, port: port + 1 } : undefined,
+  },
+  build: {
+    outDir: "dist",
+    emptyOutDir: true,
+    // A conservative target: the Android System WebView can be an old Chromium, and modern
+    // syntax (`??=`, `?.`) left un-lowered crashes it after the first screen.
+    target:
+      process.env.TAURI_ENV_PLATFORM === "windows" ? "chrome105" : "safari13",
+    chunkSizeWarningLimit: 900,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes("node_modules")) return;
+          if (REACT_PACKAGES.test(id)) return "vendor-react";
+          return "vendor";
+        },
+      },
+    },
+  },
+  test: {
+    // Fail any test that reaches the network (src/test-setup.ts).
+    setupFiles: ["./src/test-setup.ts"],
+    exclude: ["**/node_modules/**", "**/.git/**", "src-tauri/**"],
+  },
+});

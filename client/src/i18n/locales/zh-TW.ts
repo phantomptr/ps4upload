@@ -1,0 +1,62 @@
+// Locale: zh-TW. Loaded on demand from src/i18n.ts.
+import type { Translations } from "../types";
+
+const zhTW: Translations = {
+  // Navigation
+  nav_label: "主選單",
+  nav_connection: "連線",
+  nav_upload: "上傳",
+  nav_files: "檔案",
+  nav_games: "遊戲",
+  nav_settings: "設定",
+  app_version_short: "版本 {version}",
+  coming_later: "將在之後的版本推出。",
+  // Connection
+  connection_intro: "新增你的 PS4，傳送小幫手給它，並確認它有回應。",
+  engine_title: "應用程式引擎",
+  checking: "正在檢查…",
+  engine_running: "執行中",
+  engine_running_version: "執行中（版本 {version}）",
+  engine_down: "沒有回應",
+  engine_down_hint: "應用程式的引擎沒有回應。請關閉應用程式後再重新開啟。",
+  add_console: "新增 PS4",
+  console_ip: "PS4 的 IP 位址",
+  console_name_optional: "名稱（選填）",
+  add: "新增",
+  added: "已新增",
+  addr_empty: "請輸入 PS4 的 IP 位址。",
+  addr_invalid: "這看起來不是 IP 位址。IP 位址的樣子類似 192.168.1.50。",
+  find_consoles: "尋找 PS4",
+  finding: "正在尋找…",
+  find_consoles_hint: "在與這台裝置相同的網路中尋找 PS4。",
+  found_none: "找不到 PS4。請確認它已開機並在同一個網路中，或用 IP 位址新增。",
+  saved_consoles: "你的 PS4",
+  no_consoles: "尚未新增 PS4。",
+  ps4_default_name: "PS4",
+  use_this_console: "使用這台",
+  check_again: "重新檢查",
+  remove: "移除",
+  console_no_answer: "這台 PS4 沒有回應",
+  helper_running: "小幫手執行中",
+  helper_not_running: "小幫手未執行",
+  firmware_version: "韌體 {version}",
+  send_helper_hint: "先在 PS4 上啟動酬載載入器，再傳送小幫手。只傳送一次，然後等待它回應。",
+  send_helper: "傳送小幫手",
+  sending_helper: "正在傳送…",
+  helper_sent: "已傳送小幫手。啟動可能需要幾秒鐘。",
+  send_failed: "無法傳送小幫手。",
+  // Settings
+  language: "語言",
+  language_hint: "應用程式語言",
+  about: "關於",
+  app_version: "應用程式版本",
+  engine_version: "引擎版本",
+  early_version_note: "早期版本，尚未在 PS4 上測試。",
+  // Errors
+  err_engine_unreachable: "無法連線到應用程式的引擎。",
+  err_timeout: "沒有及時回應。請再試一次。",
+  err_bad_response: "引擎傳回了應用程式無法讀取的內容。",
+  err_request_failed: "沒有成功。請再試一次。",
+};
+
+export default zhTW;

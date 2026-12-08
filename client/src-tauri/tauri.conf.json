@@ -1,0 +1,53 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "PS4Upload",
+  "version": "../package.json",
+  "identifier": "com.phantomptr.ps4upload",
+  "build": {
+    "beforeDevCommand": "npm run dev:vite",
+    "beforeBuildCommand": "npm run build:vite",
+    "devUrl": "http://127.0.0.1:1430",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "PS4Upload",
+        "width": 1180,
+        "height": 780,
+        "minWidth": 360,
+        "minHeight": 560,
+        "resizable": true,
+        "center": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:19123; img-src 'self' data:; style-src 'self' 'unsafe-inline'",
+      "devCsp": "default-src 'self'; script-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:19123 ws://127.0.0.1:1431; img-src 'self' data:; style-src 'self' 'unsafe-inline'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["dmg", "appimage", "deb", "rpm", "nsis"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "resources": [],
+    "externalBin": [],
+    "category": "Utility",
+    "shortDescription": "Fast, resumable uploads and package installs for a jailbroken PS4.",
+    "longDescription": "Fast, resumable uploads and package installs for a jailbroken PS4.",
+    "copyright": "© PhantomPtr, GPL-3.0",
+    "license": "GPL-3.0-or-later",
+    "publisher": "PhantomPtr",
+    "homepage": "https://github.com/phantomptr/ps4upload",
+    "macOS": {
+      "minimumSystemVersion": "11.0"
+    }
+  }
+}

@@ -1,0 +1,36 @@
+[package]
+name = "ps4upload-desktop"
+version = "0.1.0"
+description = "Fast, resumable uploads and package installs for a jailbroken PS4."
+license = "GPL-3.0-or-later"
+edition = "2021"
+rust-version = "1.87"
+
+[lib]
+name = "ps4upload_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+# Tauri core. Same major as @tauri-apps/api and @tauri-apps/cli in package.json (they move
+# together).
+tauri = { version = "2", features = [] }
+# The engine sidecar: spawn, readiness probe over a plain TCP GET (no HTTP client crate), stop.
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "process", "time", "macros", "io-util", "net", "sync"] }
+
+[features]
+default = []
+
+# Dev builds: line tables are enough for a backtrace; dependencies carry no debug info, which is
+# most of what the linker chews through on every rebuild.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+[profile.release]
+lto = "thin"
+opt-level = "s"

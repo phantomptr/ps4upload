@@ -1,0 +1,15 @@
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import { HashRouter } from "react-router";
+import App from "./App";
+import "./index.css";
+
+// A hash router: the desktop app loads index.html from its own files and a phone's WebView
+// may not serve other paths, so the screen lives after the "#".
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
+    <HashRouter>
+      <App />
+    </HashRouter>
+  </StrictMode>,
+);

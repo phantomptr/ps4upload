@@ -1,0 +1,62 @@
+// Locale: hi. Loaded on demand from src/i18n.ts.
+import type { Translations } from "../types";
+
+const hi: Translations = {
+  // Navigation
+  nav_label: "मुख्य मेनू",
+  nav_connection: "कनेक्शन",
+  nav_upload: "अपलोड",
+  nav_files: "फ़ाइलें",
+  nav_games: "गेम",
+  nav_settings: "सेटिंग्स",
+  app_version_short: "संस्करण {version}",
+  coming_later: "किसी अगले संस्करण में आएगा।",
+  // Connection
+  connection_intro: "अपना PS4 जोड़ें, उसे हेल्पर भेजें और देखें कि वह जवाब देता है।",
+  engine_title: "ऐप का इंजन",
+  checking: "जाँच हो रही है…",
+  engine_running: "चल रहा है",
+  engine_running_version: "चल रहा है (संस्करण {version})",
+  engine_down: "जवाब नहीं दे रहा",
+  engine_down_hint: "ऐप का इंजन जवाब नहीं दे रहा। ऐप बंद करके फिर से खोलें।",
+  add_console: "PS4 जोड़ें",
+  console_ip: "PS4 का IP पता",
+  console_name_optional: "नाम (वैकल्पिक)",
+  add: "जोड़ें",
+  added: "जोड़ा गया",
+  addr_empty: "PS4 का IP पता लिखें।",
+  addr_invalid: "यह IP पता नहीं लगता। IP पता 192.168.1.50 जैसा दिखता है।",
+  find_consoles: "PS4 खोजें",
+  finding: "खोज रहे हैं…",
+  find_consoles_hint: "इस डिवाइस वाले नेटवर्क पर PS4 खोजता है।",
+  found_none: "कोई PS4 नहीं मिला। देखें कि वह चालू है और उसी नेटवर्क पर है, या उसे IP पते से जोड़ें।",
+  saved_consoles: "आपके PS4",
+  no_consoles: "अभी तक कोई PS4 नहीं जोड़ा गया।",
+  ps4_default_name: "PS4",
+  use_this_console: "इसे इस्तेमाल करें",
+  check_again: "फिर से जाँचें",
+  remove: "हटाएँ",
+  console_no_answer: "यह PS4 जवाब नहीं दे रहा",
+  helper_running: "हेल्पर चल रहा है",
+  helper_not_running: "हेल्पर नहीं चल रहा",
+  firmware_version: "फ़र्मवेयर {version}",
+  send_helper_hint: "अपने PS4 पर पेलोड लोडर शुरू करें, फिर हेल्पर भेजें। इसे एक ही बार भेजें और जवाब का इंतज़ार करें।",
+  send_helper: "हेल्पर भेजें",
+  sending_helper: "भेज रहे हैं…",
+  helper_sent: "हेल्पर भेज दिया गया। शुरू होने में कुछ सेकंड लग सकते हैं।",
+  send_failed: "हेल्पर नहीं भेजा जा सका।",
+  // Settings
+  language: "भाषा",
+  language_hint: "ऐप की भाषा",
+  about: "परिचय",
+  app_version: "ऐप संस्करण",
+  engine_version: "इंजन संस्करण",
+  early_version_note: "शुरुआती संस्करण। अभी PS4 पर परखा नहीं गया है।",
+  // Errors
+  err_engine_unreachable: "ऐप के इंजन तक नहीं पहुँच पा रहे।",
+  err_timeout: "समय पर जवाब नहीं मिला। फिर से कोशिश करें।",
+  err_bad_response: "इंजन ने ऐसा जवाब भेजा जिसे ऐप पढ़ नहीं सकता।",
+  err_request_failed: "यह नहीं हो पाया। फिर से कोशिश करें।",
+};
+
+export default hi;

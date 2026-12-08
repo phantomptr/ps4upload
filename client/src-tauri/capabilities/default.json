@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The main window: Tauri's core defaults only. The page talks to the engine over HTTP on 127.0.0.1:19123, not through Tauri commands.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

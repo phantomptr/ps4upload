@@ -1,0 +1,58 @@
+import { Card, PageHeader } from "../components/Card";
+import { useEngineVersion } from "../lib/useEngineVersion";
+import { LANGUAGES, useLangStore, useTr } from "../state/lang";
+import type { LanguageCode } from "../i18n";
+
+export default function Settings() {
+  const tr = useTr();
+  const lang = useLangStore((s) => s.lang);
+  const setLang = useLangStore((s) => s.setLang);
+  const engine = useEngineVersion(15000);
+
+  return (
+    <div className="app-page flex flex-col gap-4">
+      <PageHeader title={tr("nav_settings")} />
+
+      <Card title={tr("language")}>
+        <label className="flex max-w-sm flex-col gap-1 text-sm">
+          <span className="text-[var(--color-muted)]">{tr("language_hint")}</span>
+          <select
+            className="min-h-10 rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm"
+            value={lang}
+            onChange={(e) => setLang(e.target.value as LanguageCode)}
+          >
+            {LANGUAGES.map((l) => (
+              <option key={l.code} value={l.code}>
+                {l.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </Card>
+
+      <Card title={tr("about")}>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
+          <dt className="text-[var(--color-muted)]">{tr("app_version")}</dt>
+          <dd dir="ltr" className="text-start font-mono">
+            {__APP_VERSION__}
+          </dd>
+          <dt className="text-[var(--color-muted)]">{tr("engine_version")}</dt>
+          <dd className="text-start">
+            {engine.state === "up" && engine.version ? (
+              <span dir="ltr" className="font-mono">
+                {engine.version}
+              </span>
+            ) : engine.state === "checking" ? (
+              tr("checking")
+            ) : engine.state === "up" ? (
+              tr("engine_running")
+            ) : (
+              tr("engine_down")
+            )}
+          </dd>
+        </dl>
+        <p className="mt-3 text-sm text-[var(--color-muted)]">{tr("early_version_note")}</p>
+      </Card>
+    </div>
+  );
+}

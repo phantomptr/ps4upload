@@ -1,0 +1,62 @@
+// Locale: ar. Loaded on demand from src/i18n.ts.
+import type { Translations } from "../types";
+
+const ar: Translations = {
+  // Navigation
+  nav_label: "القائمة الرئيسية",
+  nav_connection: "الاتصال",
+  nav_upload: "الرفع",
+  nav_files: "الملفات",
+  nav_games: "الألعاب",
+  nav_settings: "الإعدادات",
+  app_version_short: "الإصدار {version}",
+  coming_later: "سيتوفر في إصدار لاحق.",
+  // Connection
+  connection_intro: "أضف جهاز PS4 الخاص بك، وأرسل إليه المساعد، ثم تأكد من أنه يستجيب.",
+  engine_title: "محرك التطبيق",
+  checking: "جارٍ التحقق…",
+  engine_running: "يعمل",
+  engine_running_version: "يعمل (الإصدار {version})",
+  engine_down: "لا يستجيب",
+  engine_down_hint: "محرك التطبيق لا يستجيب. أغلق التطبيق ثم افتحه من جديد.",
+  add_console: "إضافة PS4",
+  console_ip: "عنوان IP لجهاز PS4",
+  console_name_optional: "الاسم (اختياري)",
+  add: "إضافة",
+  added: "تمت الإضافة",
+  addr_empty: "اكتب عنوان IP لجهاز PS4.",
+  addr_invalid: "هذا لا يبدو عنوان IP. يبدو العنوان هكذا: 192.168.1.50.",
+  find_consoles: "البحث عن PS4",
+  finding: "جارٍ البحث…",
+  find_consoles_hint: "يبحث عن أجهزة PS4 على الشبكة نفسها التي يتصل بها هذا الجهاز.",
+  found_none: "لم يُعثر على أي PS4. تأكد من أنه يعمل ومتصل بالشبكة نفسها، أو أضفه باستخدام عنوان IP الخاص به.",
+  saved_consoles: "أجهزة PS4 الخاصة بك",
+  no_consoles: "لم تُضف أي جهاز PS4 بعد.",
+  ps4_default_name: "PS4",
+  use_this_console: "استخدام هذا الجهاز",
+  check_again: "التحقق مرة أخرى",
+  remove: "إزالة",
+  console_no_answer: "لا يوجد رد من جهاز PS4 هذا",
+  helper_running: "المساعد يعمل",
+  helper_not_running: "المساعد لا يعمل",
+  firmware_version: "البرنامج الثابت {version}",
+  send_helper_hint: "شغّل محمّل الحمولات على جهاز PS4، ثم أرسل المساعد. أرسله مرة واحدة وانتظر حتى يستجيب.",
+  send_helper: "إرسال المساعد",
+  sending_helper: "جارٍ الإرسال…",
+  helper_sent: "تم إرسال المساعد. قد يستغرق تشغيله بضع ثوانٍ.",
+  send_failed: "تعذّر إرسال المساعد.",
+  // Settings
+  language: "اللغة",
+  language_hint: "لغة التطبيق",
+  about: "حول",
+  app_version: "إصدار التطبيق",
+  engine_version: "إصدار المحرك",
+  early_version_note: "إصدار مبكر. لم يُجرَّب على جهاز PS4 بعد.",
+  // Errors
+  err_engine_unreachable: "تعذّر الوصول إلى محرك التطبيق.",
+  err_timeout: "لم يصل رد في الوقت المحدد. حاول مرة أخرى.",
+  err_bad_response: "أرسل المحرك ردًا لا يستطيع التطبيق قراءته.",
+  err_request_failed: "لم تنجح العملية. حاول مرة أخرى.",
+};
+
+export default ar;

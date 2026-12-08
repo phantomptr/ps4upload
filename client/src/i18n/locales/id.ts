@@ -1,0 +1,62 @@
+// Locale: id. Loaded on demand from src/i18n.ts.
+import type { Translations } from "../types";
+
+const id: Translations = {
+  // Navigation
+  nav_label: "Menu utama",
+  nav_connection: "Koneksi",
+  nav_upload: "Unggah",
+  nav_files: "File",
+  nav_games: "Game",
+  nav_settings: "Pengaturan",
+  app_version_short: "Versi {version}",
+  coming_later: "Hadir di versi berikutnya.",
+  // Connection
+  connection_intro: "Tambahkan PS4 kamu, kirim helper ke sana, lalu pastikan PS4 menjawab.",
+  engine_title: "Mesin aplikasi",
+  checking: "Memeriksa…",
+  engine_running: "Berjalan",
+  engine_running_version: "Berjalan (versi {version})",
+  engine_down: "Tidak menjawab",
+  engine_down_hint: "Mesin aplikasi tidak menjawab. Tutup aplikasi lalu buka lagi.",
+  add_console: "Tambah PS4",
+  console_ip: "Alamat IP PS4",
+  console_name_optional: "Nama (opsional)",
+  add: "Tambah",
+  added: "Ditambahkan",
+  addr_empty: "Ketik alamat IP PS4.",
+  addr_invalid: "Itu tidak terlihat seperti alamat IP. Bentuknya seperti 192.168.1.50.",
+  find_consoles: "Cari PS4",
+  finding: "Mencari…",
+  find_consoles_hint: "Mencari PS4 di jaringan yang sama dengan perangkat ini.",
+  found_none: "Tidak ada PS4 yang ditemukan. Pastikan PS4 menyala dan berada di jaringan yang sama, atau tambahkan lewat alamat IP-nya.",
+  saved_consoles: "PS4 kamu",
+  no_consoles: "Belum ada PS4 yang ditambahkan.",
+  ps4_default_name: "PS4",
+  use_this_console: "Pakai yang ini",
+  check_again: "Periksa lagi",
+  remove: "Hapus",
+  console_no_answer: "PS4 ini tidak menjawab",
+  helper_running: "Helper berjalan",
+  helper_not_running: "Helper tidak berjalan",
+  firmware_version: "Firmware {version}",
+  send_helper_hint: "Jalankan pemuat payload di PS4, lalu kirim helper. Kirim sekali saja, lalu tunggu sampai helper menjawab.",
+  send_helper: "Kirim helper",
+  sending_helper: "Mengirim…",
+  helper_sent: "Helper terkirim. Perlu beberapa detik untuk mulai.",
+  send_failed: "Helper gagal dikirim.",
+  // Settings
+  language: "Bahasa",
+  language_hint: "Bahasa aplikasi",
+  about: "Tentang",
+  app_version: "Versi aplikasi",
+  engine_version: "Versi mesin",
+  early_version_note: "Versi awal. Belum dicoba di PS4.",
+  // Errors
+  err_engine_unreachable: "Tidak bisa menghubungi mesin aplikasi.",
+  err_timeout: "Tidak ada jawaban tepat waktu. Coba lagi.",
+  err_bad_response: "Mesin mengirim jawaban yang tidak bisa dibaca aplikasi.",
+  err_request_failed: "Tidak berhasil. Coba lagi.",
+};
+
+export default id;

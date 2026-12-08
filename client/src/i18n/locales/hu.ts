@@ -1,0 +1,62 @@
+// Locale: hu. Loaded on demand from src/i18n.ts.
+import type { Translations } from "../types";
+
+const hu: Translations = {
+  // Navigation
+  nav_label: "Főmenü",
+  nav_connection: "Kapcsolat",
+  nav_upload: "Feltöltés",
+  nav_files: "Fájlok",
+  nav_games: "Játékok",
+  nav_settings: "Beállítások",
+  app_version_short: "Verzió: {version}",
+  coming_later: "Egy későbbi verzióban érkezik.",
+  // Connection
+  connection_intro: "Add hozzá a PS4-edet, küldd el neki a segédet, és ellenőrizd, hogy válaszol-e.",
+  engine_title: "Az alkalmazás motorja",
+  checking: "Ellenőrzés…",
+  engine_running: "Fut",
+  engine_running_version: "Fut ({version} verzió)",
+  engine_down: "Nem válaszol",
+  engine_down_hint: "Az alkalmazás motorja nem válaszol. Zárd be az alkalmazást, és nyisd meg újra.",
+  add_console: "PS4 hozzáadása",
+  console_ip: "A PS4 IP-címe",
+  console_name_optional: "Név (nem kötelező)",
+  add: "Hozzáadás",
+  added: "Hozzáadva",
+  addr_empty: "Írd be a PS4 IP-címét.",
+  addr_invalid: "Ez nem tűnik IP-címnek. Így néz ki: 192.168.1.50.",
+  find_consoles: "PS4 keresése",
+  finding: "Keresés…",
+  find_consoles_hint: "PS4-eket keres ugyanazon a hálózaton, amelyen ez az eszköz van.",
+  found_none: "Nem található PS4. Ellenőrizd, hogy be van-e kapcsolva és ugyanazon a hálózaton van-e, vagy add hozzá az IP-címével.",
+  saved_consoles: "A PS4-eid",
+  no_consoles: "Még nincs hozzáadott PS4.",
+  ps4_default_name: "PS4",
+  use_this_console: "Ezt használom",
+  check_again: "Újra ellenőrzés",
+  remove: "Eltávolítás",
+  console_no_answer: "Ez a PS4 nem válaszol",
+  helper_running: "A segéd fut",
+  helper_not_running: "A segéd nem fut",
+  firmware_version: "Firmware: {version}",
+  send_helper_hint: "Indítsd el a payload-betöltőt a PS4-en, majd küldd el a segédet. Egyszer küldd el, és várd meg, hogy válaszoljon.",
+  send_helper: "Segéd küldése",
+  sending_helper: "Küldés…",
+  helper_sent: "A segéd elküldve. Az indulása néhány másodpercig tarthat.",
+  send_failed: "Nem sikerült elküldeni a segédet.",
+  // Settings
+  language: "Nyelv",
+  language_hint: "Az alkalmazás nyelve",
+  about: "Névjegy",
+  app_version: "Az alkalmazás verziója",
+  engine_version: "A motor verziója",
+  early_version_note: "Korai verzió. PS4-en még nincs kipróbálva.",
+  // Errors
+  err_engine_unreachable: "Az alkalmazás motorja nem érhető el.",
+  err_timeout: "Nem jött válasz időben. Próbáld újra.",
+  err_bad_response: "A motor olyan választ küldött, amelyet az alkalmazás nem tud olvasni.",
+  err_request_failed: "Nem sikerült. Próbáld újra.",
+};
+
+export default hu;

@@ -1,0 +1,72 @@
+import { NavLink, Outlet } from "react-router";
+import { useTr } from "../state/lang";
+import { NAV_ITEMS } from "./navItems";
+
+/** Desktop: a sidebar beside the page. Phone (narrower than md): the page with a floating
+ *  bottom bar holding the same five screens. */
+export default function AppShell() {
+  const tr = useTr();
+  return (
+    <div className="flex h-full">
+      <aside className="shell-sidebar hidden w-60 shrink-0 flex-col md:flex">
+        <div className="flex h-16 items-center gap-3 px-5">
+          <img src="./logo-square.png" alt="" className="h-8 w-8 rounded-lg" />
+          <span className="text-base font-semibold">PS4Upload</span>
+        </div>
+        <nav aria-label={tr("nav_label")} className="flex-1 px-3">
+          <ul className="flex flex-col gap-1">
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <li key={item.to}>
+                  <NavLink
+                    to={item.to}
+                    className="nav-pill flex items-center gap-3 rounded-[var(--radius-field)] px-3 py-2 text-sm"
+                  >
+                    <Icon className="nav-pill-icon h-[18px] w-[18px]" aria-hidden />
+                    <span>{tr(item.key)}</span>
+                  </NavLink>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+        <div className="px-5 py-4 text-xs text-[var(--color-muted)]">
+          {tr("app_version_short", { version: __APP_VERSION__ })}
+        </div>
+      </aside>
+
+      <main
+        className="min-w-0 flex-1 overflow-y-auto safe-top"
+        style={{ paddingBottom: "var(--float-bottom)" }}
+      >
+        <div className="anim-screen">
+          <Outlet />
+        </div>
+      </main>
+
+      <nav
+        aria-label={tr("nav_label")}
+        data-bottom-nav
+        className="glass-bar fixed inset-x-3 bottom-[calc(0.75rem+var(--safe-bottom))] z-20 rounded-[1.5rem] border border-[var(--glass-edge)] shadow-[var(--shadow-2)] md:hidden"
+      >
+        <ul className="grid grid-cols-5">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            return (
+              <li key={item.to}>
+                <NavLink
+                  to={item.to}
+                  className="flex min-h-16 flex-col items-center justify-center gap-1 px-1 text-[11px] text-[var(--color-muted)] aria-[current=page]:text-[var(--color-accent-bright)]"
+                >
+                  <Icon className="h-5 w-5" aria-hidden />
+                  <span className="max-w-full truncate">{tr(item.key)}</span>
+                </NavLink>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+    </div>
+  );
+}

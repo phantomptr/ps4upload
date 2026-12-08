@@ -1,0 +1,62 @@
+// Locale: th. Loaded on demand from src/i18n.ts.
+import type { Translations } from "../types";
+
+const th: Translations = {
+  // Navigation
+  nav_label: "เมนูหลัก",
+  nav_connection: "การเชื่อมต่อ",
+  nav_upload: "อัปโหลด",
+  nav_files: "ไฟล์",
+  nav_games: "เกม",
+  nav_settings: "การตั้งค่า",
+  app_version_short: "เวอร์ชัน {version}",
+  coming_later: "จะมาในเวอร์ชันถัดไป",
+  // Connection
+  connection_intro: "เพิ่ม PS4 ของคุณ ส่งตัวช่วยไปที่เครื่อง แล้วตรวจดูว่าเครื่องตอบกลับ",
+  engine_title: "เอนจินของแอป",
+  checking: "กำลังตรวจสอบ…",
+  engine_running: "ทำงานอยู่",
+  engine_running_version: "ทำงานอยู่ (เวอร์ชัน {version})",
+  engine_down: "ไม่ตอบสนอง",
+  engine_down_hint: "เอนจินของแอปไม่ตอบสนอง ปิดแอปแล้วเปิดใหม่",
+  add_console: "เพิ่ม PS4",
+  console_ip: "ที่อยู่ IP ของ PS4",
+  console_name_optional: "ชื่อ (ไม่บังคับ)",
+  add: "เพิ่ม",
+  added: "เพิ่มแล้ว",
+  addr_empty: "พิมพ์ที่อยู่ IP ของ PS4",
+  addr_invalid: "นี่ดูไม่เหมือนที่อยู่ IP ที่อยู่ IP มีหน้าตาแบบ 192.168.1.50",
+  find_consoles: "ค้นหา PS4",
+  finding: "กำลังค้นหา…",
+  find_consoles_hint: "ค้นหา PS4 ที่อยู่ในเครือข่ายเดียวกับอุปกรณ์นี้",
+  found_none: "ไม่พบ PS4 ตรวจดูว่าเครื่องเปิดอยู่และอยู่ในเครือข่ายเดียวกัน หรือเพิ่มด้วยที่อยู่ IP",
+  saved_consoles: "PS4 ของคุณ",
+  no_consoles: "ยังไม่ได้เพิ่ม PS4",
+  ps4_default_name: "PS4",
+  use_this_console: "ใช้เครื่องนี้",
+  check_again: "ตรวจสอบอีกครั้ง",
+  remove: "นำออก",
+  console_no_answer: "PS4 เครื่องนี้ไม่ตอบกลับ",
+  helper_running: "ตัวช่วยทำงานอยู่",
+  helper_not_running: "ตัวช่วยไม่ได้ทำงาน",
+  firmware_version: "เฟิร์มแวร์ {version}",
+  send_helper_hint: "เปิดตัวโหลดเพย์โหลดบน PS4 แล้วจึงส่งตัวช่วย ส่งเพียงครั้งเดียวแล้วรอให้ตอบกลับ",
+  send_helper: "ส่งตัวช่วย",
+  sending_helper: "กำลังส่ง…",
+  helper_sent: "ส่งตัวช่วยแล้ว อาจใช้เวลาสักครู่ในการเริ่มทำงาน",
+  send_failed: "ส่งตัวช่วยไม่สำเร็จ",
+  // Settings
+  language: "ภาษา",
+  language_hint: "ภาษาของแอป",
+  about: "เกี่ยวกับ",
+  app_version: "เวอร์ชันแอป",
+  engine_version: "เวอร์ชันเอนจิน",
+  early_version_note: "เวอร์ชันแรกเริ่ม ยังไม่ได้ทดสอบบน PS4",
+  // Errors
+  err_engine_unreachable: "ติดต่อเอนจินของแอปไม่ได้",
+  err_timeout: "ไม่มีการตอบกลับทันเวลา ลองอีกครั้ง",
+  err_bad_response: "เอนจินส่งคำตอบที่แอปอ่านไม่ได้",
+  err_request_failed: "ไม่สำเร็จ ลองอีกครั้ง",
+};
+
+export default th;

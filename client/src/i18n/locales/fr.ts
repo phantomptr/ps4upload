@@ -1,0 +1,62 @@
+// Locale: fr. Loaded on demand from src/i18n.ts.
+import type { Translations } from "../types";
+
+const fr: Translations = {
+  // Navigation
+  nav_label: "Menu principal",
+  nav_connection: "Connexion",
+  nav_upload: "Envoi",
+  nav_files: "Fichiers",
+  nav_games: "Jeux",
+  nav_settings: "Réglages",
+  app_version_short: "Version {version}",
+  coming_later: "Arrive dans une prochaine version.",
+  // Connection
+  connection_intro: "Ajoutez votre PS4, envoyez-lui l'assistant et vérifiez qu'elle répond.",
+  engine_title: "Moteur de l'application",
+  checking: "Vérification…",
+  engine_running: "En marche",
+  engine_running_version: "En marche (version {version})",
+  engine_down: "Ne répond pas",
+  engine_down_hint: "Le moteur de l'application ne répond pas. Fermez l'application puis rouvrez-la.",
+  add_console: "Ajouter une PS4",
+  console_ip: "Adresse IP de la PS4",
+  console_name_optional: "Nom (facultatif)",
+  add: "Ajouter",
+  added: "Ajoutée",
+  addr_empty: "Saisissez l'adresse IP de la PS4.",
+  addr_invalid: "Ce n'est pas une adresse IP. Elle ressemble à 192.168.1.50.",
+  find_consoles: "Chercher des PS4",
+  finding: "Recherche…",
+  find_consoles_hint: "Cherche des PS4 sur le même réseau que cet appareil.",
+  found_none: "Aucune PS4 trouvée. Vérifiez qu'elle est allumée et sur le même réseau, ou ajoutez-la avec son adresse IP.",
+  saved_consoles: "Vos PS4",
+  no_consoles: "Aucune PS4 ajoutée pour l'instant.",
+  ps4_default_name: "PS4",
+  use_this_console: "Utiliser celle-ci",
+  check_again: "Vérifier à nouveau",
+  remove: "Retirer",
+  console_no_answer: "Cette PS4 ne répond pas",
+  helper_running: "Assistant en marche",
+  helper_not_running: "Assistant arrêté",
+  firmware_version: "Firmware {version}",
+  send_helper_hint: "Lancez le chargeur de payload sur votre PS4, puis envoyez l'assistant. Envoyez-le une seule fois et attendez qu'il réponde.",
+  send_helper: "Envoyer l'assistant",
+  sending_helper: "Envoi…",
+  helper_sent: "Assistant envoyé. Son démarrage peut prendre quelques secondes.",
+  send_failed: "Impossible d'envoyer l'assistant.",
+  // Settings
+  language: "Langue",
+  language_hint: "Langue de l'application",
+  about: "À propos",
+  app_version: "Version de l'application",
+  engine_version: "Version du moteur",
+  early_version_note: "Version préliminaire. Pas encore testée sur une PS4.",
+  // Errors
+  err_engine_unreachable: "Impossible de joindre le moteur de l'application.",
+  err_timeout: "Pas de réponse à temps. Réessayez.",
+  err_bad_response: "Le moteur a envoyé une réponse que l'application ne peut pas lire.",
+  err_request_failed: "Ça n'a pas fonctionné. Réessayez.",
+};
+
+export default fr;

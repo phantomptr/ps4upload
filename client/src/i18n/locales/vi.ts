@@ -1,0 +1,62 @@
+// Locale: vi. Loaded on demand from src/i18n.ts.
+import type { Translations } from "../types";
+
+const vi: Translations = {
+  // Navigation
+  nav_label: "Menu chính",
+  nav_connection: "Kết nối",
+  nav_upload: "Tải lên",
+  nav_files: "Tệp",
+  nav_games: "Trò chơi",
+  nav_settings: "Cài đặt",
+  app_version_short: "Phiên bản {version}",
+  coming_later: "Sẽ có trong một phiên bản sau.",
+  // Connection
+  connection_intro: "Thêm PS4 của bạn, gửi trình hỗ trợ sang máy và kiểm tra xem máy có phản hồi không.",
+  engine_title: "Bộ máy của ứng dụng",
+  checking: "Đang kiểm tra…",
+  engine_running: "Đang chạy",
+  engine_running_version: "Đang chạy (phiên bản {version})",
+  engine_down: "Không phản hồi",
+  engine_down_hint: "Bộ máy của ứng dụng không phản hồi. Hãy đóng ứng dụng rồi mở lại.",
+  add_console: "Thêm PS4",
+  console_ip: "Địa chỉ IP của PS4",
+  console_name_optional: "Tên (không bắt buộc)",
+  add: "Thêm",
+  added: "Đã thêm",
+  addr_empty: "Nhập địa chỉ IP của PS4.",
+  addr_invalid: "Đây không giống địa chỉ IP. Địa chỉ IP trông như 192.168.1.50.",
+  find_consoles: "Tìm PS4",
+  finding: "Đang tìm…",
+  find_consoles_hint: "Tìm các máy PS4 trong cùng mạng với thiết bị này.",
+  found_none: "Không tìm thấy PS4 nào. Hãy kiểm tra máy đã bật và ở cùng mạng, hoặc thêm máy bằng địa chỉ IP.",
+  saved_consoles: "PS4 của bạn",
+  no_consoles: "Chưa thêm PS4 nào.",
+  ps4_default_name: "PS4",
+  use_this_console: "Dùng máy này",
+  check_again: "Kiểm tra lại",
+  remove: "Xóa",
+  console_no_answer: "PS4 này không phản hồi",
+  helper_running: "Trình hỗ trợ đang chạy",
+  helper_not_running: "Trình hỗ trợ chưa chạy",
+  firmware_version: "Phần mềm hệ thống {version}",
+  send_helper_hint: "Mở trình nạp payload trên PS4, sau đó gửi trình hỗ trợ. Chỉ gửi một lần rồi chờ nó phản hồi.",
+  send_helper: "Gửi trình hỗ trợ",
+  sending_helper: "Đang gửi…",
+  helper_sent: "Đã gửi trình hỗ trợ. Có thể mất vài giây để khởi động.",
+  send_failed: "Không gửi được trình hỗ trợ.",
+  // Settings
+  language: "Ngôn ngữ",
+  language_hint: "Ngôn ngữ của ứng dụng",
+  about: "Giới thiệu",
+  app_version: "Phiên bản ứng dụng",
+  engine_version: "Phiên bản bộ máy",
+  early_version_note: "Phiên bản sớm. Chưa được thử trên PS4.",
+  // Errors
+  err_engine_unreachable: "Không kết nối được với bộ máy của ứng dụng.",
+  err_timeout: "Không có phản hồi kịp thời. Hãy thử lại.",
+  err_bad_response: "Bộ máy gửi về một phản hồi mà ứng dụng không đọc được.",
+  err_request_failed: "Không thành công. Hãy thử lại.",
+};
+
+export default vi;

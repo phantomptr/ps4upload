@@ -1,0 +1,62 @@
+// Locale: pt-BR. Loaded on demand from src/i18n.ts.
+import type { Translations } from "../types";
+
+const ptBR: Translations = {
+  // Navigation
+  nav_label: "Menu principal",
+  nav_connection: "Conexão",
+  nav_upload: "Enviar",
+  nav_files: "Arquivos",
+  nav_games: "Jogos",
+  nav_settings: "Configurações",
+  app_version_short: "Versão {version}",
+  coming_later: "Chega em uma versão futura.",
+  // Connection
+  connection_intro: "Adicione seu PS4, envie o assistente para ele e confira se ele responde.",
+  engine_title: "Motor do app",
+  checking: "Verificando…",
+  engine_running: "Funcionando",
+  engine_running_version: "Funcionando (versão {version})",
+  engine_down: "Sem resposta",
+  engine_down_hint: "O motor do app não está respondendo. Feche o app e abra de novo.",
+  add_console: "Adicionar um PS4",
+  console_ip: "Endereço IP do PS4",
+  console_name_optional: "Nome (opcional)",
+  add: "Adicionar",
+  added: "Adicionado",
+  addr_empty: "Digite o endereço IP do PS4.",
+  addr_invalid: "Isso não parece um endereço IP. Ele se parece com 192.168.1.50.",
+  find_consoles: "Procurar PS4",
+  finding: "Procurando…",
+  find_consoles_hint: "Procura PS4 na mesma rede deste aparelho.",
+  found_none: "Nenhum PS4 encontrado. Confira se ele está ligado e na mesma rede, ou adicione pelo endereço IP.",
+  saved_consoles: "Seus PS4",
+  no_consoles: "Nenhum PS4 adicionado ainda.",
+  ps4_default_name: "PS4",
+  use_this_console: "Usar este",
+  check_again: "Verificar de novo",
+  remove: "Remover",
+  console_no_answer: "Este PS4 não responde",
+  helper_running: "Assistente rodando",
+  helper_not_running: "Assistente parado",
+  firmware_version: "Firmware {version}",
+  send_helper_hint: "Abra o carregador de payload no seu PS4 e depois envie o assistente. Envie uma vez só e espere ele responder.",
+  send_helper: "Enviar assistente",
+  sending_helper: "Enviando…",
+  helper_sent: "Assistente enviado. Pode levar alguns segundos para iniciar.",
+  send_failed: "Não foi possível enviar o assistente.",
+  // Settings
+  language: "Idioma",
+  language_hint: "Idioma do app",
+  about: "Sobre",
+  app_version: "Versão do app",
+  engine_version: "Versão do motor",
+  early_version_note: "Versão inicial. Ainda não testada em um PS4.",
+  // Errors
+  err_engine_unreachable: "Não foi possível falar com o motor do app.",
+  err_timeout: "Sem resposta a tempo. Tente de novo.",
+  err_bad_response: "O motor enviou uma resposta que o app não consegue ler.",
+  err_request_failed: "Não deu certo. Tente de novo.",
+};
+
+export default ptBR;

@@ -1,0 +1,62 @@
+// Locale: ja. Loaded on demand from src/i18n.ts.
+import type { Translations } from "../types";
+
+const ja: Translations = {
+  // Navigation
+  nav_label: "メインメニュー",
+  nav_connection: "接続",
+  nav_upload: "アップロード",
+  nav_files: "ファイル",
+  nav_games: "ゲーム",
+  nav_settings: "設定",
+  app_version_short: "バージョン {version}",
+  coming_later: "今後のバージョンで対応予定です。",
+  // Connection
+  connection_intro: "PS4 を追加してヘルパーを送り、応答するか確認します。",
+  engine_title: "アプリのエンジン",
+  checking: "確認中…",
+  engine_running: "動作中",
+  engine_running_version: "動作中（バージョン {version}）",
+  engine_down: "応答なし",
+  engine_down_hint: "アプリのエンジンが応答しません。アプリを閉じて、もう一度開いてください。",
+  add_console: "PS4 を追加",
+  console_ip: "PS4 の IP アドレス",
+  console_name_optional: "名前（任意）",
+  add: "追加",
+  added: "追加済み",
+  addr_empty: "PS4 の IP アドレスを入力してください。",
+  addr_invalid: "IP アドレスの形式ではありません。192.168.1.50 のような形です。",
+  find_consoles: "PS4 を探す",
+  finding: "探しています…",
+  find_consoles_hint: "このデバイスと同じネットワークにある PS4 を探します。",
+  found_none: "PS4 が見つかりません。電源が入っていて同じネットワークにあるか確認するか、IP アドレスで追加してください。",
+  saved_consoles: "あなたの PS4",
+  no_consoles: "まだ PS4 が追加されていません。",
+  ps4_default_name: "PS4",
+  use_this_console: "これを使う",
+  check_again: "もう一度確認",
+  remove: "削除",
+  console_no_answer: "この PS4 から応答がありません",
+  helper_running: "ヘルパー動作中",
+  helper_not_running: "ヘルパー停止中",
+  firmware_version: "ファームウェア {version}",
+  send_helper_hint: "PS4 でペイロードローダーを起動してから、ヘルパーを送ってください。送るのは一度だけにして、応答を待ってください。",
+  send_helper: "ヘルパーを送る",
+  sending_helper: "送信中…",
+  helper_sent: "ヘルパーを送りました。起動まで数秒かかることがあります。",
+  send_failed: "ヘルパーを送れませんでした。",
+  // Settings
+  language: "言語",
+  language_hint: "アプリの言語",
+  about: "このアプリについて",
+  app_version: "アプリのバージョン",
+  engine_version: "エンジンのバージョン",
+  early_version_note: "初期バージョンです。まだ PS4 では試していません。",
+  // Errors
+  err_engine_unreachable: "アプリのエンジンに接続できません。",
+  err_timeout: "時間内に応答がありませんでした。もう一度お試しください。",
+  err_bad_response: "エンジンからの応答をアプリが読み取れませんでした。",
+  err_request_failed: "うまくいきませんでした。もう一度お試しください。",
+};
+
+export default ja;

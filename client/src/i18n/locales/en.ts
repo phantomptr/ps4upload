@@ -1,0 +1,62 @@
+// Locale: en. The source: every other locale has exactly these keys (src/i18n.test.ts).
+import type { Translations } from "../types";
+
+const en: Translations = {
+  // Navigation
+  nav_label: "Main",
+  nav_connection: "Connection",
+  nav_upload: "Upload",
+  nav_files: "Files",
+  nav_games: "Games",
+  nav_settings: "Settings",
+  app_version_short: "Version {version}",
+  coming_later: "Coming in a later version.",
+  // Connection
+  connection_intro: "Add your PS4, send it the helper, and check that it answers.",
+  engine_title: "App engine",
+  checking: "Checking…",
+  engine_running: "Running",
+  engine_running_version: "Running (version {version})",
+  engine_down: "Not answering",
+  engine_down_hint: "The app's engine is not answering. Close the app and open it again.",
+  add_console: "Add a PS4",
+  console_ip: "PS4 IP address",
+  console_name_optional: "Name (optional)",
+  add: "Add",
+  added: "Added",
+  addr_empty: "Type the PS4's IP address.",
+  addr_invalid: "That doesn't look like an IP address. It looks like 192.168.1.50.",
+  find_consoles: "Find PS4s",
+  finding: "Looking…",
+  find_consoles_hint: "Looks for PS4s on the same network as this device.",
+  found_none: "No PS4 found. Check that it is on and on the same network, or add it by its IP address.",
+  saved_consoles: "Your PS4s",
+  no_consoles: "No PS4 added yet.",
+  ps4_default_name: "PS4",
+  use_this_console: "Use this one",
+  check_again: "Check again",
+  remove: "Remove",
+  console_no_answer: "No answer from this PS4",
+  helper_running: "Helper running",
+  helper_not_running: "Helper not running",
+  firmware_version: "Firmware {version}",
+  send_helper_hint: "Start the payload loader on your PS4, then send the helper. Send it once, then wait for it to answer.",
+  send_helper: "Send helper",
+  sending_helper: "Sending…",
+  helper_sent: "Helper sent. It can take a few seconds to start.",
+  send_failed: "Couldn't send the helper.",
+  // Settings
+  language: "Language",
+  language_hint: "App language",
+  about: "About",
+  app_version: "App version",
+  engine_version: "Engine version",
+  early_version_note: "Early version. Not tested on a PS4 yet.",
+  // Errors
+  err_engine_unreachable: "Can't reach the app's engine.",
+  err_timeout: "No answer in time. Try again.",
+  err_bad_response: "The engine sent an answer the app can't read.",
+  err_request_failed: "That didn't work. Try again.",
+};
+
+export default en;

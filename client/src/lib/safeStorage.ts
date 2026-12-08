@@ -1,0 +1,22 @@
+/**
+ * Safe localStorage wrappers. `localStorage.setItem` throws in private browsing (quota 0), when
+ * the quota is full, or when storage is turned off by policy. The app keeps only small,
+ * rebuildable settings there, so a failed read or write must never crash the UI.
+ */
+
+export function safeSetItem(key: string, value: string): void {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch (e) {
+    console.warn(`localStorage.setItem failed for key "${key}":`, e);
+  }
+}
+
+export function safeGetItem(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch (e) {
+    console.warn(`localStorage.getItem failed for key "${key}":`, e);
+    return null;
+  }
+}

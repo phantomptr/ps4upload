@@ -1,0 +1,62 @@
+// Locale: de. Loaded on demand from src/i18n.ts.
+import type { Translations } from "../types";
+
+const de: Translations = {
+  // Navigation
+  nav_label: "Hauptmenü",
+  nav_connection: "Verbindung",
+  nav_upload: "Hochladen",
+  nav_files: "Dateien",
+  nav_games: "Spiele",
+  nav_settings: "Einstellungen",
+  app_version_short: "Version {version}",
+  coming_later: "Kommt in einer späteren Version.",
+  // Connection
+  connection_intro: "Füge deine PS4 hinzu, sende ihr den Helfer und prüfe, ob sie antwortet.",
+  engine_title: "App-Engine",
+  checking: "Wird geprüft …",
+  engine_running: "Läuft",
+  engine_running_version: "Läuft (Version {version})",
+  engine_down: "Antwortet nicht",
+  engine_down_hint: "Die Engine der App antwortet nicht. Schließe die App und öffne sie erneut.",
+  add_console: "PS4 hinzufügen",
+  console_ip: "IP-Adresse der PS4",
+  console_name_optional: "Name (optional)",
+  add: "Hinzufügen",
+  added: "Hinzugefügt",
+  addr_empty: "Gib die IP-Adresse der PS4 ein.",
+  addr_invalid: "Das sieht nicht wie eine IP-Adresse aus. Sie sieht so aus: 192.168.1.50.",
+  find_consoles: "PS4 suchen",
+  finding: "Suche läuft …",
+  find_consoles_hint: "Sucht nach PS4-Konsolen im selben Netzwerk wie dieses Gerät.",
+  found_none: "Keine PS4 gefunden. Prüfe, ob sie eingeschaltet und im selben Netzwerk ist, oder füge sie über ihre IP-Adresse hinzu.",
+  saved_consoles: "Deine PS4-Konsolen",
+  no_consoles: "Noch keine PS4 hinzugefügt.",
+  ps4_default_name: "PS4",
+  use_this_console: "Diese verwenden",
+  check_again: "Erneut prüfen",
+  remove: "Entfernen",
+  console_no_answer: "Keine Antwort von dieser PS4",
+  helper_running: "Helfer läuft",
+  helper_not_running: "Helfer läuft nicht",
+  firmware_version: "Firmware {version}",
+  send_helper_hint: "Starte den Payload-Loader auf deiner PS4 und sende dann den Helfer. Sende ihn einmal und warte, bis er antwortet.",
+  send_helper: "Helfer senden",
+  sending_helper: "Wird gesendet …",
+  helper_sent: "Helfer gesendet. Der Start kann ein paar Sekunden dauern.",
+  send_failed: "Der Helfer konnte nicht gesendet werden.",
+  // Settings
+  language: "Sprache",
+  language_hint: "Sprache der App",
+  about: "Info",
+  app_version: "App-Version",
+  engine_version: "Engine-Version",
+  early_version_note: "Frühe Version. Noch nicht auf einer PS4 getestet.",
+  // Errors
+  err_engine_unreachable: "Die Engine der App ist nicht erreichbar.",
+  err_timeout: "Keine Antwort in der vorgesehenen Zeit. Versuche es erneut.",
+  err_bad_response: "Die Engine hat eine Antwort geschickt, die die App nicht lesen kann.",
+  err_request_failed: "Das hat nicht geklappt. Versuche es erneut.",
+};
+
+export default de;

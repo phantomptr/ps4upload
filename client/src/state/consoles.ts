@@ -1,0 +1,67 @@
+import { create } from "zustand";
+import { safeGetItem, safeSetItem } from "../lib/safeStorage";
+
+const STORAGE_KEY = "ps4upload.consoles.v1";
+
+export interface SavedConsole {
+  addr: string;
+  name?: string;
+}
+
+interface Stored {
+  consoles: SavedConsole[];
+  selected: string | null;
+}
+
+function load(): Stored {
+  const raw = safeGetItem(STORAGE_KEY);
+  if (!raw) return { consoles: [], selected: null };
+  try {
+    const parsed = JSON.parse(raw) as Partial<Stored>;
+    const consoles = Array.isArray(parsed.consoles)
+      ? parsed.consoles.filter((c): c is SavedConsole => !!c && typeof c.addr === "string")
+      : [];
+    const selected =
+      typeof parsed.selected === "string" && consoles.some((c) => c.addr === parsed.selected)
+        ? parsed.selected
+        : (consoles[0]?.addr ?? null);
+    return { consoles, selected };
+  } catch {
+    return { consoles: [], selected: null };
+  }
+}
+
+function save(s: Stored) {
+  safeSetItem(STORAGE_KEY, JSON.stringify({ consoles: s.consoles, selected: s.selected }));
+}
+
+interface ConsolesState extends Stored {
+  /** Adds the console (or renames it when the address is already saved) and selects it. */
+  add: (addr: string, name?: string) => void;
+  remove: (addr: string) => void;
+  select: (addr: string) => void;
+}
+
+export const useConsolesStore = create<ConsolesState>((set, get) => ({
+  ...load(),
+  add: (addr, name) => {
+    const trimmed = name?.trim() || undefined;
+    const existing = get().consoles.find((c) => c.addr === addr);
+    const consoles = existing
+      ? get().consoles.map((c) => (c.addr === addr ? { addr, name: trimmed ?? c.name } : c))
+      : [...get().consoles, { addr, name: trimmed }];
+    const next = { consoles, selected: addr };
+    save(next);
+    set(next);
+  },
+  remove: (addr) => {
+    const consoles = get().consoles.filter((c) => c.addr !== addr);
+    const selected = get().selected === addr ? (consoles[0]?.addr ?? null) : get().selected;
+    save({ consoles, selected });
+    set({ consoles, selected });
+  },
+  select: (addr) => {
+    save({ consoles: get().consoles, selected: addr });
+    set({ selected: addr });
+  },
+}));

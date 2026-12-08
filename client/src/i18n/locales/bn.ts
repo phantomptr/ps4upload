@@ -1,0 +1,62 @@
+// Locale: bn. Loaded on demand from src/i18n.ts.
+import type { Translations } from "../types";
+
+const bn: Translations = {
+  // Navigation
+  nav_label: "প্রধান মেনু",
+  nav_connection: "সংযোগ",
+  nav_upload: "আপলোড",
+  nav_files: "ফাইল",
+  nav_games: "গেম",
+  nav_settings: "সেটিংস",
+  app_version_short: "সংস্করণ {version}",
+  coming_later: "পরের কোনো সংস্করণে আসছে।",
+  // Connection
+  connection_intro: "আপনার PS4 যোগ করুন, তাতে হেল্পার পাঠান, আর দেখুন সেটি সাড়া দেয় কি না।",
+  engine_title: "অ্যাপের ইঞ্জিন",
+  checking: "যাচাই করা হচ্ছে…",
+  engine_running: "চলছে",
+  engine_running_version: "চলছে (সংস্করণ {version})",
+  engine_down: "সাড়া দিচ্ছে না",
+  engine_down_hint: "অ্যাপের ইঞ্জিন সাড়া দিচ্ছে না। অ্যাপটি বন্ধ করে আবার খুলুন।",
+  add_console: "PS4 যোগ করুন",
+  console_ip: "PS4-এর IP ঠিকানা",
+  console_name_optional: "নাম (ঐচ্ছিক)",
+  add: "যোগ করুন",
+  added: "যোগ হয়েছে",
+  addr_empty: "PS4-এর IP ঠিকানা লিখুন।",
+  addr_invalid: "এটি IP ঠিকানার মতো দেখাচ্ছে না। IP ঠিকানা দেখতে 192.168.1.50-এর মতো।",
+  find_consoles: "PS4 খুঁজুন",
+  finding: "খোঁজা হচ্ছে…",
+  find_consoles_hint: "এই ডিভাইসের একই নেটওয়ার্কে PS4 খোঁজে।",
+  found_none: "কোনো PS4 পাওয়া যায়নি। দেখুন সেটি চালু আছে এবং একই নেটওয়ার্কে আছে কি না, অথবা IP ঠিকানা দিয়ে যোগ করুন।",
+  saved_consoles: "আপনার PS4",
+  no_consoles: "এখনও কোনো PS4 যোগ করা হয়নি।",
+  ps4_default_name: "PS4",
+  use_this_console: "এটি ব্যবহার করুন",
+  check_again: "আবার যাচাই করুন",
+  remove: "সরান",
+  console_no_answer: "এই PS4 সাড়া দিচ্ছে না",
+  helper_running: "হেল্পার চলছে",
+  helper_not_running: "হেল্পার চলছে না",
+  firmware_version: "ফার্মওয়্যার {version}",
+  send_helper_hint: "আপনার PS4-এ পেলোড লোডার চালু করুন, তারপর হেল্পার পাঠান। একবারই পাঠান এবং সাড়া দেওয়া পর্যন্ত অপেক্ষা করুন।",
+  send_helper: "হেল্পার পাঠান",
+  sending_helper: "পাঠানো হচ্ছে…",
+  helper_sent: "হেল্পার পাঠানো হয়েছে। চালু হতে কয়েক সেকেন্ড লাগতে পারে।",
+  send_failed: "হেল্পার পাঠানো যায়নি।",
+  // Settings
+  language: "ভাষা",
+  language_hint: "অ্যাপের ভাষা",
+  about: "সম্পর্কে",
+  app_version: "অ্যাপের সংস্করণ",
+  engine_version: "ইঞ্জিনের সংস্করণ",
+  early_version_note: "প্রাথমিক সংস্করণ। এখনও PS4-এ পরীক্ষা করা হয়নি।",
+  // Errors
+  err_engine_unreachable: "অ্যাপের ইঞ্জিনে পৌঁছানো যাচ্ছে না।",
+  err_timeout: "সময়মতো সাড়া মেলেনি। আবার চেষ্টা করুন।",
+  err_bad_response: "ইঞ্জিন এমন উত্তর পাঠিয়েছে যা অ্যাপ পড়তে পারে না।",
+  err_request_failed: "কাজটি হয়নি। আবার চেষ্টা করুন।",
+};
+
+export default bn;

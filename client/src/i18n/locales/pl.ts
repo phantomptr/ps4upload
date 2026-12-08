@@ -1,0 +1,62 @@
+// Locale: pl. Loaded on demand from src/i18n.ts.
+import type { Translations } from "../types";
+
+const pl: Translations = {
+  // Navigation
+  nav_label: "Menu główne",
+  nav_connection: "Połączenie",
+  nav_upload: "Wysyłanie",
+  nav_files: "Pliki",
+  nav_games: "Gry",
+  nav_settings: "Ustawienia",
+  app_version_short: "Wersja {version}",
+  coming_later: "Pojawi się w jednej z kolejnych wersji.",
+  // Connection
+  connection_intro: "Dodaj swoją PS4, wyślij do niej pomocnika i sprawdź, czy odpowiada.",
+  engine_title: "Silnik aplikacji",
+  checking: "Sprawdzanie…",
+  engine_running: "Działa",
+  engine_running_version: "Działa (wersja {version})",
+  engine_down: "Nie odpowiada",
+  engine_down_hint: "Silnik aplikacji nie odpowiada. Zamknij aplikację i otwórz ją ponownie.",
+  add_console: "Dodaj PS4",
+  console_ip: "Adres IP PS4",
+  console_name_optional: "Nazwa (opcjonalnie)",
+  add: "Dodaj",
+  added: "Dodano",
+  addr_empty: "Wpisz adres IP PS4.",
+  addr_invalid: "To nie wygląda na adres IP. Wygląda on tak: 192.168.1.50.",
+  find_consoles: "Znajdź PS4",
+  finding: "Szukanie…",
+  find_consoles_hint: "Szuka konsol PS4 w tej samej sieci co to urządzenie.",
+  found_none: "Nie znaleziono żadnej PS4. Sprawdź, czy jest włączona i w tej samej sieci, albo dodaj ją po adresie IP.",
+  saved_consoles: "Twoje PS4",
+  no_consoles: "Nie dodano jeszcze żadnej PS4.",
+  ps4_default_name: "PS4",
+  use_this_console: "Używaj tej",
+  check_again: "Sprawdź ponownie",
+  remove: "Usuń",
+  console_no_answer: "Ta PS4 nie odpowiada",
+  helper_running: "Pomocnik działa",
+  helper_not_running: "Pomocnik nie działa",
+  firmware_version: "Oprogramowanie {version}",
+  send_helper_hint: "Uruchom loader payloadów na PS4, a potem wyślij pomocnika. Wyślij go raz i poczekaj, aż odpowie.",
+  send_helper: "Wyślij pomocnika",
+  sending_helper: "Wysyłanie…",
+  helper_sent: "Pomocnik wysłany. Uruchomienie może potrwać kilka sekund.",
+  send_failed: "Nie udało się wysłać pomocnika.",
+  // Settings
+  language: "Język",
+  language_hint: "Język aplikacji",
+  about: "Informacje",
+  app_version: "Wersja aplikacji",
+  engine_version: "Wersja silnika",
+  early_version_note: "Wczesna wersja. Jeszcze nie testowana na PS4.",
+  // Errors
+  err_engine_unreachable: "Brak połączenia z silnikiem aplikacji.",
+  err_timeout: "Brak odpowiedzi na czas. Spróbuj ponownie.",
+  err_bad_response: "Silnik wysłał odpowiedź, której aplikacja nie potrafi odczytać.",
+  err_request_failed: "Nie udało się. Spróbuj ponownie.",
+};
+
+export default pl;

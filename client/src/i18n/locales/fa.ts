@@ -1,0 +1,62 @@
+// Locale: fa. Loaded on demand from src/i18n.ts.
+import type { Translations } from "../types";
+
+const fa: Translations = {
+  // Navigation
+  nav_label: "منوی اصلی",
+  nav_connection: "اتصال",
+  nav_upload: "بارگذاری",
+  nav_files: "فایل‌ها",
+  nav_games: "بازی‌ها",
+  nav_settings: "تنظیمات",
+  app_version_short: "نسخه {version}",
+  coming_later: "در نسخه‌ای بعدی می‌آید.",
+  // Connection
+  connection_intro: "PS4 خود را اضافه کنید، دستیار را برایش بفرستید و ببینید پاسخ می‌دهد یا نه.",
+  engine_title: "موتور برنامه",
+  checking: "در حال بررسی…",
+  engine_running: "در حال اجرا",
+  engine_running_version: "در حال اجرا (نسخه {version})",
+  engine_down: "پاسخ نمی‌دهد",
+  engine_down_hint: "موتور برنامه پاسخ نمی‌دهد. برنامه را ببندید و دوباره باز کنید.",
+  add_console: "افزودن PS4",
+  console_ip: "نشانی IP دستگاه PS4",
+  console_name_optional: "نام (اختیاری)",
+  add: "افزودن",
+  added: "اضافه شد",
+  addr_empty: "نشانی IP دستگاه PS4 را بنویسید.",
+  addr_invalid: "این شبیه نشانی IP نیست. نشانی IP چیزی شبیه 192.168.1.50 است.",
+  find_consoles: "یافتن PS4",
+  finding: "در حال جست‌وجو…",
+  find_consoles_hint: "دستگاه‌های PS4 را در همان شبکه‌ای که این دستگاه در آن است جست‌وجو می‌کند.",
+  found_none: "هیچ PS4 پیدا نشد. مطمئن شوید روشن است و در همان شبکه قرار دارد، یا آن را با نشانی IP اضافه کنید.",
+  saved_consoles: "دستگاه‌های PS4 شما",
+  no_consoles: "هنوز هیچ PS4 اضافه نشده است.",
+  ps4_default_name: "PS4",
+  use_this_console: "استفاده از این دستگاه",
+  check_again: "بررسی دوباره",
+  remove: "حذف",
+  console_no_answer: "این PS4 پاسخ نمی‌دهد",
+  helper_running: "دستیار در حال اجراست",
+  helper_not_running: "دستیار اجرا نمی‌شود",
+  firmware_version: "سفت‌افزار {version}",
+  send_helper_hint: "بارگذار پی‌لود را روی PS4 اجرا کنید، سپس دستیار را بفرستید. فقط یک بار بفرستید و منتظر پاسخ بمانید.",
+  send_helper: "ارسال دستیار",
+  sending_helper: "در حال ارسال…",
+  helper_sent: "دستیار فرستاده شد. شروع به کار آن ممکن است چند ثانیه طول بکشد.",
+  send_failed: "ارسال دستیار انجام نشد.",
+  // Settings
+  language: "زبان",
+  language_hint: "زبان برنامه",
+  about: "درباره",
+  app_version: "نسخه برنامه",
+  engine_version: "نسخه موتور",
+  early_version_note: "نسخه اولیه. هنوز روی PS4 آزمایش نشده است.",
+  // Errors
+  err_engine_unreachable: "دسترسی به موتور برنامه ممکن نیست.",
+  err_timeout: "پاسخی به‌موقع نرسید. دوباره تلاش کنید.",
+  err_bad_response: "موتور پاسخی فرستاد که برنامه نمی‌تواند آن را بخواند.",
+  err_request_failed: "انجام نشد. دوباره تلاش کنید.",
+};
+
+export default fa;

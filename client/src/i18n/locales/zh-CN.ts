@@ -1,0 +1,62 @@
+// Locale: zh-CN. Loaded on demand from src/i18n.ts.
+import type { Translations } from "../types";
+
+const zhCN: Translations = {
+  // Navigation
+  nav_label: "主菜单",
+  nav_connection: "连接",
+  nav_upload: "上传",
+  nav_files: "文件",
+  nav_games: "游戏",
+  nav_settings: "设置",
+  app_version_short: "版本 {version}",
+  coming_later: "将在之后的版本中推出。",
+  // Connection
+  connection_intro: "添加你的 PS4，向它发送助手，并确认它有响应。",
+  engine_title: "应用引擎",
+  checking: "正在检查…",
+  engine_running: "运行中",
+  engine_running_version: "运行中（版本 {version}）",
+  engine_down: "无响应",
+  engine_down_hint: "应用的引擎没有响应。请关闭应用后重新打开。",
+  add_console: "添加 PS4",
+  console_ip: "PS4 的 IP 地址",
+  console_name_optional: "名称（可选）",
+  add: "添加",
+  added: "已添加",
+  addr_empty: "请输入 PS4 的 IP 地址。",
+  addr_invalid: "这看起来不是 IP 地址。IP 地址的样子类似 192.168.1.50。",
+  find_consoles: "查找 PS4",
+  finding: "正在查找…",
+  find_consoles_hint: "在与本设备相同的网络中查找 PS4。",
+  found_none: "没有找到 PS4。请确认它已开机并在同一网络中，或通过 IP 地址添加。",
+  saved_consoles: "你的 PS4",
+  no_consoles: "还没有添加 PS4。",
+  ps4_default_name: "PS4",
+  use_this_console: "使用这台",
+  check_again: "重新检查",
+  remove: "移除",
+  console_no_answer: "这台 PS4 没有响应",
+  helper_running: "助手运行中",
+  helper_not_running: "助手未运行",
+  firmware_version: "固件 {version}",
+  send_helper_hint: "先在 PS4 上启动载荷加载器，再发送助手。只发送一次，然后等待它响应。",
+  send_helper: "发送助手",
+  sending_helper: "正在发送…",
+  helper_sent: "助手已发送。启动可能需要几秒钟。",
+  send_failed: "无法发送助手。",
+  // Settings
+  language: "语言",
+  language_hint: "应用语言",
+  about: "关于",
+  app_version: "应用版本",
+  engine_version: "引擎版本",
+  early_version_note: "早期版本，尚未在 PS4 上测试。",
+  // Errors
+  err_engine_unreachable: "无法连接到应用的引擎。",
+  err_timeout: "没有及时响应。请重试。",
+  err_bad_response: "引擎返回了应用无法读取的内容。",
+  err_request_failed: "操作没有成功。请重试。",
+};
+
+export default zhCN;

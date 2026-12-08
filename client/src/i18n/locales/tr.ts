@@ -1,0 +1,62 @@
+// Locale: tr. Loaded on demand from src/i18n.ts.
+import type { Translations } from "../types";
+
+const tr: Translations = {
+  // Navigation
+  nav_label: "Ana menü",
+  nav_connection: "Bağlantı",
+  nav_upload: "Yükle",
+  nav_files: "Dosyalar",
+  nav_games: "Oyunlar",
+  nav_settings: "Ayarlar",
+  app_version_short: "Sürüm {version}",
+  coming_later: "Sonraki bir sürümde gelecek.",
+  // Connection
+  connection_intro: "PS4'ünü ekle, ona yardımcıyı gönder ve yanıt verdiğini kontrol et.",
+  engine_title: "Uygulama motoru",
+  checking: "Kontrol ediliyor…",
+  engine_running: "Çalışıyor",
+  engine_running_version: "Çalışıyor (sürüm {version})",
+  engine_down: "Yanıt vermiyor",
+  engine_down_hint: "Uygulamanın motoru yanıt vermiyor. Uygulamayı kapatıp yeniden aç.",
+  add_console: "PS4 ekle",
+  console_ip: "PS4 IP adresi",
+  console_name_optional: "Ad (isteğe bağlı)",
+  add: "Ekle",
+  added: "Eklendi",
+  addr_empty: "PS4'ün IP adresini yaz.",
+  addr_invalid: "Bu bir IP adresine benzemiyor. Şuna benzer: 192.168.1.50.",
+  find_consoles: "PS4 bul",
+  finding: "Aranıyor…",
+  find_consoles_hint: "Bu cihazla aynı ağdaki PS4'leri arar.",
+  found_none: "PS4 bulunamadı. Açık ve aynı ağda olduğunu kontrol et ya da IP adresiyle ekle.",
+  saved_consoles: "PS4'lerin",
+  no_consoles: "Henüz PS4 eklenmedi.",
+  ps4_default_name: "PS4",
+  use_this_console: "Bunu kullan",
+  check_again: "Yeniden kontrol et",
+  remove: "Kaldır",
+  console_no_answer: "Bu PS4 yanıt vermiyor",
+  helper_running: "Yardımcı çalışıyor",
+  helper_not_running: "Yardımcı çalışmıyor",
+  firmware_version: "Yazılım sürümü {version}",
+  send_helper_hint: "PS4'ünde payload yükleyiciyi başlat, sonra yardımcıyı gönder. Bir kez gönder ve yanıt vermesini bekle.",
+  send_helper: "Yardımcıyı gönder",
+  sending_helper: "Gönderiliyor…",
+  helper_sent: "Yardımcı gönderildi. Başlaması birkaç saniye sürebilir.",
+  send_failed: "Yardımcı gönderilemedi.",
+  // Settings
+  language: "Dil",
+  language_hint: "Uygulama dili",
+  about: "Hakkında",
+  app_version: "Uygulama sürümü",
+  engine_version: "Motor sürümü",
+  early_version_note: "Erken sürüm. Henüz bir PS4'te denenmedi.",
+  // Errors
+  err_engine_unreachable: "Uygulamanın motoruna ulaşılamıyor.",
+  err_timeout: "Zamanında yanıt gelmedi. Yeniden dene.",
+  err_bad_response: "Motor, uygulamanın okuyamadığı bir yanıt gönderdi.",
+  err_request_failed: "Olmadı. Yeniden dene.",
+};
+
+export default tr;

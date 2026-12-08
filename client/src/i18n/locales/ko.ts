@@ -1,0 +1,62 @@
+// Locale: ko. Loaded on demand from src/i18n.ts.
+import type { Translations } from "../types";
+
+const ko: Translations = {
+  // Navigation
+  nav_label: "주 메뉴",
+  nav_connection: "연결",
+  nav_upload: "업로드",
+  nav_files: "파일",
+  nav_games: "게임",
+  nav_settings: "설정",
+  app_version_short: "버전 {version}",
+  coming_later: "이후 버전에서 제공됩니다.",
+  // Connection
+  connection_intro: "PS4를 추가하고 헬퍼를 보낸 다음 응답하는지 확인하세요.",
+  engine_title: "앱 엔진",
+  checking: "확인 중…",
+  engine_running: "실행 중",
+  engine_running_version: "실행 중 (버전 {version})",
+  engine_down: "응답 없음",
+  engine_down_hint: "앱 엔진이 응답하지 않습니다. 앱을 닫았다가 다시 여세요.",
+  add_console: "PS4 추가",
+  console_ip: "PS4 IP 주소",
+  console_name_optional: "이름 (선택)",
+  add: "추가",
+  added: "추가됨",
+  addr_empty: "PS4의 IP 주소를 입력하세요.",
+  addr_invalid: "IP 주소 형식이 아닙니다. 192.168.1.50 같은 형식입니다.",
+  find_consoles: "PS4 찾기",
+  finding: "찾는 중…",
+  find_consoles_hint: "이 기기와 같은 네트워크에 있는 PS4를 찾습니다.",
+  found_none: "PS4를 찾지 못했습니다. 전원이 켜져 있고 같은 네트워크에 있는지 확인하거나 IP 주소로 추가하세요.",
+  saved_consoles: "내 PS4",
+  no_consoles: "아직 추가한 PS4가 없습니다.",
+  ps4_default_name: "PS4",
+  use_this_console: "이 기기 사용",
+  check_again: "다시 확인",
+  remove: "제거",
+  console_no_answer: "이 PS4가 응답하지 않습니다",
+  helper_running: "헬퍼 실행 중",
+  helper_not_running: "헬퍼가 실행되지 않음",
+  firmware_version: "펌웨어 {version}",
+  send_helper_hint: "PS4에서 페이로드 로더를 실행한 다음 헬퍼를 보내세요. 한 번만 보내고 응답할 때까지 기다리세요.",
+  send_helper: "헬퍼 보내기",
+  sending_helper: "보내는 중…",
+  helper_sent: "헬퍼를 보냈습니다. 시작하는 데 몇 초 걸릴 수 있습니다.",
+  send_failed: "헬퍼를 보내지 못했습니다.",
+  // Settings
+  language: "언어",
+  language_hint: "앱 언어",
+  about: "정보",
+  app_version: "앱 버전",
+  engine_version: "엔진 버전",
+  early_version_note: "초기 버전입니다. 아직 PS4에서 테스트하지 않았습니다.",
+  // Errors
+  err_engine_unreachable: "앱 엔진에 연결할 수 없습니다.",
+  err_timeout: "제때 응답이 없습니다. 다시 시도하세요.",
+  err_bad_response: "엔진이 앱에서 읽을 수 없는 응답을 보냈습니다.",
+  err_request_failed: "실패했습니다. 다시 시도하세요.",
+};
+
+export default ko;
