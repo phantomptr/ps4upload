@@ -34,12 +34,15 @@ BLAKE3_S := blake3_sse2_x86-64_unix.S blake3_sse41_x86-64_unix.S \
             blake3_avx2_x86-64_unix.S blake3_avx512_x86-64_unix.S
 
 SRCS := src/main.c src/start_trace.c src/notify.c src/life_port.c src/takeover.c \
-        src/elevate.c src/proc_self.c src/path_policy.c src/mgmt_fs.c src/fs_delete.c src/ava1_glue.c
+        src/elevate.c src/proc_self.c src/heap.c src/path_policy.c src/mgmt_fs.c src/fs_delete.c src/ava1_glue.c
 
 INCLUDES := -Isrc -Igen -I$(AVA1) -I$(AVA1)/gen -I$(BLAKE3_DIR) -I$(MONO_DIR)
 CFLAGS := -Wall -Wextra -Werror -g $(INCLUDES) -DPS4UPLOAD_VERSION='"$(VERSION)"'
+# The helper's and AVA1's allocations go to the helper's own pool (src/heap.h); heap.c itself calls libc's.
+HEAP_RENAMES := -Dmalloc=heap_malloc -Dcalloc=heap_calloc -Drealloc=heap_realloc -Dfree=heap_free \
+                -Dposix_memalign=heap_posix_memalign
 # AVA1 seals and hashes every byte of a transfer: built at -O2, still under -Werror.
-AVA1_CFLAGS = $(CFLAGS) -O2 \
+AVA1_CFLAGS = $(CFLAGS) $(HEAP_RENAMES) -O2 \
     -DAVA1_TIMING_FLAG='"/data/ps4upload/debug/ava1-timing"' \
     -DAVA1_LOG_SMALL_OFF_FLAG='"/data/ps4upload/debug/ava1-log-small-off"' \
     -DAVA1_PREALLOC_REOPEN_OFF_FLAG='"/data/ps4upload/debug/ava1-prealloc-reopen-off"'
@@ -64,6 +67,10 @@ $(ELF): $(OBJS) $(AVA1_OBJS) $(BLAKE3_OBJS) $(MONO_OBJ) Makefile
 
 # ../VERSION is baked into every object (PS4UPLOAD_VERSION): a bump rebuilds them all.
 build/%.o: src/%.c $(HEADERS) Makefile ../VERSION
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) $(HEAP_RENAMES) -c -o $@ $<
+
+build/heap.o: src/heap.c $(HEADERS) Makefile
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c -o $@ $<
 

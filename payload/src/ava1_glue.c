@@ -12,6 +12,7 @@
  * fs.mkdir, fs.rename, fs.read, fs.freespace, and job.run DELETE. Everything else answers
  * ERR_UNKNOWN_METHOD with the cause "unsupported". */
 #include "ava1_glue.h"
+#include "heap.h"
 
 #include <errno.h>
 #include <pthread.h>
@@ -191,6 +192,15 @@ static void trust_launcher(ava1_server_cfg_t *cfg) {
     }
 }
 
+/* Credit (bytes in flight across all jobs): a quarter of the helper's pool (heap.h), between 4 and
+ * 32 MiB. Each in-flight lane frame is a pool buffer of up to a few MiB. */
+static uint64_t credit_for_heap(unsigned heap_mib) {
+    uint64_t c = (uint64_t)heap_mib / 4;
+    if (c < 4) c = 4;
+    if (c > 32) c = 32;
+    return c << 20;
+}
+
 static void start_data_layer(ava1_server_cfg_t *cfg) {
     ava1_data_cfg_t dc;
     int rc;
@@ -200,6 +210,13 @@ static void start_data_layer(ava1_server_cfg_t *cfg) {
     dc.may_read = may_read;
     dc.refuse_link = path_tree_op_refused;
     dc.same_device = same_device;
+    {
+        unsigned pool = heap_init(); /* main made it already: this is its size */
+        dc.budget = credit_for_heap(pool);
+        dc.workers_max = 4; /* the PS4 has few cores to give a payload */
+        start_tracef("MEM pool %u MiB: credit %llu MiB, workers <= %u", pool,
+                     (unsigned long long)(dc.budget >> 20), (unsigned)dc.workers_max);
+    }
     if (mkdir(PS4UPLOAD_JOBS_DIR, 0777) != 0 && errno != EEXIST) {
         start_tracef("DATA no jobs folder (errno %d): transfers are unavailable", errno);
         return;

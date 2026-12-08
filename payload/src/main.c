@@ -25,6 +25,7 @@
 #include "ava1_glue.h"
 #include "config.h"
 #include "elevate.h"
+#include "heap.h"
 #include "life_port.h"
 #include "notify.h"
 #include "proc_self.h"
@@ -107,6 +108,10 @@ int main(void) {
 
     (void)mkdir(PS4UPLOAD_ROOT, 0777);
     start_trace("START " PS4UPLOAD_HELPER_VERSION);
+    {
+        unsigned pool = heap_init(); /* before anything allocates */
+        start_tracef("HEAP pool %u MiB%s", pool, pool ? "" : " (none: libc's heap only)");
+    }
     {
         char name[32];
         proc_self_name(name, sizeof name);
