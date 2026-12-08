@@ -43,7 +43,7 @@ scripts/release/verify-release.sh v0.0.1 --promote
    tag and dispatches `publish.yml`. `-f prerelease=false` makes it the latest release at once.
    A `ci` run that failed gets 5 minutes before release-tag gives up, so an automatic re-run of a
    runner failure can start.
-5. **Publish** (about 30 minutes) builds the helper ELF, the engine for five systems, the desktop
+5. **Publish** (about 30 minutes) builds the helper ELF, the engine for six systems, the desktop
    apps with the engine and the helper inside, the Android APKs and the iPhone IPA (not gates, see
    "Phone apps" below), and creates the release with every file plus `SHA256SUMS`. Its last job runs `verify-release.sh --deep`. See "What publish checks" below.
 6. **Promote** after a PS4 test: `scripts/release/verify-release.sh v0.0.1 --promote`.
@@ -69,11 +69,11 @@ The list is `scripts/release/expected-assets.sh`; `publish.yml` and `verify-rele
 | File | What |
 |---|---|
 | `PS4Upload-X.Y.Z-mac-arm64.dmg`, `-mac-x64.dmg` | Mac app (Apple silicon, Intel), ad-hoc signed |
-| `PS4Upload-X.Y.Z-win-x64-setup.exe` | Windows installer (installs WebView2 when missing) |
-| `PS4Upload-X.Y.Z-win-x64.zip` | Windows, no install: the app, its engine, the RAR helper and the PS4 helper side by side |
+| `PS4Upload-X.Y.Z-win-{x64,arm64}-setup.exe` | Windows installer (installs WebView2 when missing) |
+| `PS4Upload-X.Y.Z-win-{x64,arm64}.zip` | Windows, no install: the app, its engine, the RAR helper and the PS4 helper side by side |
 | `PS4Upload-X.Y.Z-linux-{x64,arm64}.AppImage`, `.deb`, `.rpm` | Linux |
 | `PS4Upload-X.Y.Z-linux-{x64,arm64}.zip` | Linux, no install: the AppImage, `PS4Upload.sh` (starts it without FUSE and with the white-screen fixes, `scripts/release/linux-launcher.sh`) and `LICENSE` |
-| `ps4upload-engine-X.Y.Z-<system>` | the engine on its own (macos-arm64/x64, linux-x64/arm64, windows-x64) |
+| `ps4upload-engine-X.Y.Z-<system>` | the engine on its own (macos-arm64/x64, linux-x64/arm64, windows-x64/arm64) |
 | `ps4upload-unrar-X.Y.Z-<system>` | the engine's RAR helper, for the same systems: kept next to the engine as `ps4upload-unrar[.exe]` |
 | `ps4upload-X.Y.Z.elf` | the PS4 helper on its own |
 | `LICENSE`, `SHA256SUMS` | |

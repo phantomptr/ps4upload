@@ -38,6 +38,8 @@ PS4Upload-$v-mac-arm64.dmg
 PS4Upload-$v-mac-x64.dmg
 PS4Upload-$v-win-x64-setup.exe
 PS4Upload-$v-win-x64.zip
+PS4Upload-$v-win-arm64-setup.exe
+PS4Upload-$v-win-arm64.zip
 PS4Upload-$v-linux-x64.AppImage
 PS4Upload-$v-linux-arm64.AppImage
 PS4Upload-$v-linux-x64.deb
@@ -51,11 +53,13 @@ ps4upload-engine-$v-macos-x64
 ps4upload-engine-$v-linux-x64
 ps4upload-engine-$v-linux-arm64
 ps4upload-engine-$v-windows-x64.exe
+ps4upload-engine-$v-windows-arm64.exe
 ps4upload-unrar-$v-macos-arm64
 ps4upload-unrar-$v-macos-x64
 ps4upload-unrar-$v-linux-x64
 ps4upload-unrar-$v-linux-arm64
 ps4upload-unrar-$v-windows-x64.exe
+ps4upload-unrar-$v-windows-arm64.exe
 ps4upload-$v.elf
 LICENSE
 SHA256SUMS

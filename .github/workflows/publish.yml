@@ -190,6 +190,11 @@ jobs:
             arch: x64
             rust_target: x86_64-pc-windows-msvc
             bundles: nsis
+          - os: windows-11-arm
+            platform: windows
+            arch: arm64
+            rust_target: aarch64-pc-windows-msvc
+            bundles: nsis
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -218,6 +223,29 @@ jobs:
           bash scripts/ci-apt-latest.sh libgtk-3-dev libwebkit2gtk-4.1-dev libappindicator3-dev \
             librsvg2-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libfuse2 patchelf \
             build-essential file xdg-utils
+
+      # The engine's TLS library (aws-lc-sys, under ureq's rustls) assembles with clang on Windows
+      # ARM64, where MSVC's own tools cannot read its assembly. windows-11-arm ships an arm64
+      # LLVM; put it on PATH (and LIBCLANG_PATH) so the build finds it. x64 needs nothing.
+      - name: Put LLVM on PATH (Windows ARM64)
+        if: matrix.platform == 'windows' && matrix.arch == 'arm64'
+        shell: bash
+        run: |
+          set -u
+          for d in \
+            "/c/Program Files/LLVM/bin" \
+            "/c/Program Files/Microsoft Visual Studio/2022/Enterprise/VC/Tools/Llvm/ARM64/bin" \
+            "/c/Program Files/Microsoft Visual Studio/2022/Community/VC/Tools/Llvm/ARM64/bin"; do
+            if [ -f "$d/clang.exe" ]; then
+              win="$(cygpath -w "$d")"
+              echo "$win" >> "$GITHUB_PATH"
+              [ -f "$d/libclang.dll" ] && echo "LIBCLANG_PATH=$win" >> "$GITHUB_ENV"
+              echo "Using LLVM at: $win"
+              "$d/clang.exe" --version
+              exit 0
+            fi
+          done
+          echo "::warning::no arm64 LLVM found on the runner; the engine's TLS library may not build"
 
       - name: Install client deps
         working-directory: client
@@ -367,7 +395,11 @@ jobs:
               cp -v "engine/target/$RUST_TARGET/release/ps4upload-unrar.exe" "$stage/ps4upload-unrar.exe"
               cp -v payload/ps4upload.elf "$stage/ps4upload.elf"
               cp -v LICENSE "$stage/LICENSE"
-              (cd "$stage" && 7z a -tzip -mx=9 "$out/PS4Upload.zip" PS4Upload.exe ps4upload-engine.exe ps4upload-unrar.exe ps4upload.elf LICENSE)
+              # PowerShell's Compress-Archive: on every Windows image, x64 and ARM64 (7-Zip is not
+              # promised on windows-11-arm). PowerShell, not Bash, expands the $env variables.
+              # shellcheck disable=SC2016
+              PS4UP_STAGE="$stage" PS4UP_ZIP="$out/PS4Upload.zip" \
+                pwsh -NoProfile -Command 'Compress-Archive -Path (Join-Path $env:PS4UP_STAGE "*") -DestinationPath $env:PS4UP_ZIP -CompressionLevel Optimal'
               cp -v "engine/target/$RUST_TARGET/release/ps4upload-engine.exe" "$out/ps4upload-engine.exe"
               cp -v "engine/target/$RUST_TARGET/release/ps4upload-unrar.exe" "$out/ps4upload-unrar.exe"
               ;;
@@ -772,7 +804,7 @@ jobs:
             sed "s/@V@/$V/g" <<'EOF'
           | For | Download |
           |---|---|
-          | Windows | `PS4Upload-@V@-win-x64-setup.exe` (no install: `PS4Upload-@V@-win-x64.zip`) |
+          | Windows | `PS4Upload-@V@-win-x64-setup.exe` (ARM PCs: `PS4Upload-@V@-win-arm64-setup.exe`; to run without installing: `PS4Upload-@V@-win-x64.zip`) |
           | Mac | `PS4Upload-@V@-mac-arm64.dmg` (Apple silicon) or `PS4Upload-@V@-mac-x64.dmg` (Intel) |
           | Linux | `PS4Upload-@V@-linux-x64.AppImage`, `.deb` (Debian, Ubuntu) or `.rpm` (Fedora, Bazzite); to run without installing: `PS4Upload-@V@-linux-x64.zip`; ARM: the `linux-arm64` files |
           | Android | `PS4Upload-@V@-android.apk` (older 32-bit phones: `PS4Upload-@V@-android-armv7.apk`) |
@@ -808,10 +840,12 @@ jobs:
             cp -v "$a/ps4upload-linux-$arch/ps4upload-engine" "release/ps4upload-engine-$V-linux-$arch"
             cp -v "$a/ps4upload-linux-$arch/ps4upload-unrar" "release/ps4upload-unrar-$V-linux-$arch"
           done
-          cp -v "$a/ps4upload-windows-x64/PS4Upload-setup.exe" "release/PS4Upload-$V-win-x64-setup.exe"
-          cp -v "$a/ps4upload-windows-x64/PS4Upload.zip" "release/PS4Upload-$V-win-x64.zip"
-          cp -v "$a/ps4upload-windows-x64/ps4upload-engine.exe" "release/ps4upload-engine-$V-windows-x64.exe"
-          cp -v "$a/ps4upload-windows-x64/ps4upload-unrar.exe" "release/ps4upload-unrar-$V-windows-x64.exe"
+          for arch in x64 arm64; do
+            cp -v "$a/ps4upload-windows-$arch/PS4Upload-setup.exe" "release/PS4Upload-$V-win-$arch-setup.exe"
+            cp -v "$a/ps4upload-windows-$arch/PS4Upload.zip" "release/PS4Upload-$V-win-$arch.zip"
+            cp -v "$a/ps4upload-windows-$arch/ps4upload-engine.exe" "release/ps4upload-engine-$V-windows-$arch.exe"
+            cp -v "$a/ps4upload-windows-$arch/ps4upload-unrar.exe" "release/ps4upload-unrar-$V-windows-$arch.exe"
+          done
           cp -v "$a/ps4upload-payload/ps4upload.elf" "release/ps4upload-$V.elf"
           cp -v LICENSE release/LICENSE
           # The phone apps, when their builds succeeded (they are not gates).
