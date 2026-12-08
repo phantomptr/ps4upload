@@ -205,15 +205,23 @@ export function CommandPalette() {
     if (!open) return;
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const id = window.setTimeout(() => inputRef.current?.focus(), 0);
+    // Escape closes it wherever focus is (it may not have reached the field yet).
+    const onEscape = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      close();
+    };
+    window.addEventListener("keydown", onEscape);
     return () => {
       window.clearTimeout(id);
+      window.removeEventListener("keydown", onEscape);
       window.setTimeout(() => {
         const now = document.activeElement;
         if (now && now !== document.body) return;
         if (previous?.isConnected) previous.focus({ preventScroll: true });
       }, 0);
     };
-  }, [open]);
+  }, [open, close]);
 
   useEffect(() => {
     if (open) activeRef.current?.scrollIntoView({ block: "nearest" });
@@ -231,10 +239,6 @@ export function CommandPalette() {
     } else if (e.key === "Enter") {
       e.preventDefault();
       void filtered[active]?.run();
-    } else if (e.key === "Escape") {
-      e.preventDefault();
-      e.stopPropagation();
-      close();
     } else if (e.key === "Tab") {
       // One field and a list driven by the arrows: Tab stays in the field.
       e.preventDefault();
