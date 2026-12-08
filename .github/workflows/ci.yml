@@ -104,6 +104,8 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: client/package-lock.json
+      - name: Tauri npm packages and Rust crates match (tauri build refuses otherwise)
+        run: node scripts/check-tauri-versions.mjs
       - name: Web UI (Tauri embeds it)
         run: cd client && npm ci && npm run build
       - name: cargo check
