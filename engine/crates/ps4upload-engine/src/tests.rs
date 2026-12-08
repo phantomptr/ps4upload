@@ -247,3 +247,35 @@ fn the_cli_checks_its_arguments() {
     assert_eq!(send_payload_cli(&["--host".into(), "127.0.0.1".into()]), 2);
     assert_eq!(send_payload_cli(&["--bogus".into()]), 2);
 }
+
+/// The response headers of a GET with `origin`, lower-cased.
+async fn headers_with_origin(addr: SocketAddr, origin: &str) -> String {
+    let mut s = tokio::net::TcpStream::connect(addr).await.unwrap();
+    let head = format!(
+        "GET /api/version HTTP/1.1\r\nHost: {addr}\r\nOrigin: {origin}\r\nConnection: close\r\n\r\n"
+    );
+    s.write_all(head.as_bytes()).await.unwrap();
+    let mut out = Vec::new();
+    s.read_to_end(&mut out).await.unwrap();
+    let text = String::from_utf8_lossy(&out).to_lowercase();
+    text.split_once("\r\n\r\n").unwrap().0.to_string()
+}
+
+/// The app's own pages may call the API; another site gets no CORS headers.
+#[tokio::test]
+async fn cors_allows_the_app_and_nothing_else() {
+    let addr = start(state(None)).await;
+    for ok in [
+        "tauri://localhost",
+        "http://tauri.localhost",
+        "http://127.0.0.1:1430",
+    ] {
+        let h = headers_with_origin(addr, ok).await;
+        assert!(
+            h.contains(&format!("access-control-allow-origin: {ok}")),
+            "{ok}: {h}"
+        );
+    }
+    let h = headers_with_origin(addr, "https://evil.example").await;
+    assert!(!h.contains("access-control-allow-origin"), "{h}");
+}

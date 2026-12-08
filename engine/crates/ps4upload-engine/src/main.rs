@@ -24,6 +24,17 @@ fn serve() -> i32 {
             return 1;
         }
     };
+    // Started by the app with PS4UPLOAD_PARENT_WATCH=1: exit when the app closes our input, so a
+    // crashed app never leaves an engine behind holding the port.
+    if std::env::var("PS4UPLOAD_PARENT_WATCH").as_deref() == Ok("1") {
+        std::thread::spawn(|| {
+            let mut sink = [0u8; 256];
+            let mut stdin = std::io::stdin();
+            while matches!(std::io::Read::read(&mut stdin, &mut sink), Ok(n) if n > 0) {}
+            eprintln!("[ps4upload-engine] the app closed our input: exiting");
+            std::process::exit(0);
+        });
+    }
     rt.block_on(async {
         // Loopback only: the API has no authentication.
         let addr = std::net::SocketAddr::from(([127, 0, 0, 1], port_from_env()));

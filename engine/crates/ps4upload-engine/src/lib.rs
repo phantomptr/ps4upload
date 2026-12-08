@@ -144,7 +144,32 @@ pub fn router(state: AppState) -> Router {
                 payload::PAYLOAD_MAX_BYTES as usize + 1,
             )),
         )
+        .layer(cors())
         .with_state(state)
+}
+
+/// The app's own pages may call the API from the browser side: the desktop app's WebView
+/// (`tauri://localhost`, `http(s)://tauri.localhost`) and the dev server on 1430. Any other site
+/// gets no CORS headers, so a web page can't drive the engine from a user's browser.
+pub const ALLOWED_ORIGINS: &[&str] = &[
+    "tauri://localhost",
+    "http://tauri.localhost",
+    "https://tauri.localhost",
+    "http://127.0.0.1:1430",
+    "http://localhost:1430",
+];
+
+fn cors() -> tower_http::cors::CorsLayer {
+    use axum::http::{header, HeaderValue, Method};
+    tower_http::cors::CorsLayer::new()
+        .allow_origin(
+            ALLOWED_ORIGINS
+                .iter()
+                .filter_map(|o| HeaderValue::from_str(o).ok())
+                .collect::<Vec<_>>(),
+        )
+        .allow_methods([Method::GET, Method::POST])
+        .allow_headers([header::CONTENT_TYPE])
 }
 
 /// Serves the API on `listener` until the task is dropped.
