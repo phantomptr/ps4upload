@@ -41,6 +41,7 @@ fn state(client: Option<Arc<Client>>) -> AppState {
         // The update check goes nowhere unless a test points it at a stand-in.
         updates: Arc::new(update::Updates::new("http://127.0.0.1:9/releases")),
         scans: Arc::default(),
+        fpkg: Arc::default(),
     }
 }
 
@@ -1585,3 +1586,5 @@ async fn remote_play_ws_refuses_other_sites() {
     assert!(text.starts_with("HTTP/1.1 403"), "{text}");
 }
 mod storage;
+
+mod fpkg;

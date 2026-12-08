@@ -15,6 +15,14 @@ What's new in PS4Upload, written for humans.
   goes on from what the PS4 already has) work as for any upload. `.rar` works in the desktop app
   and the Docker image, not on phones; password-protected `.zip` and `.7z` are not supported. Not
   tried on a PS4 yet.
+- **Make packages.** A new screen, also reached from Library, makes a PS4 package your PS4's
+  installer takes: from a game folder (a dumped game), from a PS4 fake package, or from a game and
+  its update together, so one package installs the game already at the update's version. It
+  checks the two go together, says what the update replaces and adds, checks there is room, and
+  runs in the background with progress and Stop (it shows in Activity). The finished package is
+  read back in full before it gets its name, and a file already there is never replaced. Only
+  fake packages can be read, and the package is not compressed, so it can be bigger than the one
+  it came from. Not tried on a PS4 yet.
 - **Home.** Once a PS4 is added the app opens on Home: the PS4's name, model and firmware, whether
   the helper runs (with Send or Update right there), free space on each drive, temperatures,
   whether a game is open, what is running now, your last few Activity entries, and one-click ways

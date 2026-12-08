@@ -61,6 +61,11 @@ pub(crate) fn reaches_agent_access(path: &str) -> bool {
 pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("POST", "/api/bugreport"),
     ("GET", "/api/consoles/discover"),
+    ("POST", "/api/fpkg/build"),
+    ("GET", "/api/fpkg/builds"),
+    ("GET", "/api/fpkg/builds/{id}"),
+    ("POST", "/api/fpkg/builds/{id}/cancel"),
+    ("POST", "/api/fpkg/inspect"),
     ("GET", "/api/library/package"),
     ("GET", "/api/library/package/icon"),
     ("POST", "/api/library/rename"),

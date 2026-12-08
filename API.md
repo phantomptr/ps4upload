@@ -185,6 +185,40 @@ has the name: never replaced), `duplicate` (another package in the list gets tha
 `in_use` (the PS4 read it in the last 2 minutes: an install may be running), `unreadable`,
 `failed`. Only the name changes, in the file's own folder.
 
+## Making PS4 packages (this computer)
+
+| Route | Answer |
+|---|---|
+| `POST /api/fpkg/inspect` `{"source","update"?,"whole_game"?,"output_dir"?,"name"?}` | `{"source","update","whole_game","kind":"game"\|"patch"\|"addon"\|"other","title","title_id","content_id","version","category","package","delta","addon_data","update_facts","merge":{"title_id","title","game_version","update_version","replaced","added"}?,"files","bytes","estimate","can_build","why"?,"why_code"?,"output_dir","name","output","output_exists","free","needed","room"}`: nothing is written |
+| `POST /api/fpkg/build` `{…as inspect,"keep_both"?,"gentle"?}` | 202 and the build's status (below), with its `id` |
+| `GET /api/fpkg/builds` | `{"builds":[status,…]}`, newest first |
+| `GET /api/fpkg/builds/{id}` | `{"id","state":"running"\|"done"\|"failed"\|"cancelled","stage":"write"\|"hash"\|"verify","done","total","progress","bytes","source","update","output","title","content_id","version","started_ms","elapsed_ms","size"?,"files"?,"error"?}` |
+| `POST /api/fpkg/builds/{id}/cancel` | the status; the build stops at its next block |
+
+Makes a PS4 fake package the PS4's installer takes, on this computer. `source` is a game: a folder
+with `sce_sys/param.sfo` (CATEGORY `gd`) or a PS4 fake package. With `update` (a PS4 update
+package or folder, CATEGORY `gp`, for the same title and newer), the package is the game at the
+update's version: the game's files with each one the update carries replaced, the files it adds
+added, and the update's `param.sfo` with CATEGORY `gd`. `whole_game` is for a folder whose
+param.sfo says update because it was dumped with its update installed: it becomes a package of
+the game at that version. An update on its own, an add-on, an add-on that is only a licence
+(nothing to package), an update that holds differences instead of files (`delta`) and anything
+that isn't a PS4 game are refused in words (`why_code`, and the 400's `reason`: `needs_game`,
+`addon`, `licence`, `update_package`, `not_an_update`, `delta_update`, `not_a_pair`, `not_a_game`,
+`not_a_package`, `unreadable`). Only packages made with the usual all-zero passcode (fake
+packages) can be read.
+
+The package goes to `output_dir` (the source's own folder by default) as `name`.pkg
+(`<CONTENT_ID>-A<APP_VER>-V<VERSION>` by default). It is written as `<name>.pkg.partial`, read
+back file by file against what went in, and only then named, never over a file that is there:
+409 `exists` (with `keep_both`, the name gets ` (2)` and so on). Too little room where it goes
+(the files' size and a little more: `estimate` plus 256 MiB): 507 `no_space`. One build at a
+time: 409 `busy` with the running build's `id`. A failed or stopped build removes its partial
+file. The package holds the files as they are, not compressed, so it can be larger than a
+compressed package it was made from. `progress` runs from 0 to 1 over writing, hashing and the
+read-back. `gentle` uses about half the cores at low priority. Finished builds are listed for 6
+hours, and none survive an engine restart. Not tried on a PS4 yet.
+
 ## Installing packages
 
 | Route | Answer |
@@ -392,6 +426,7 @@ assistant connected to it can do whatever you can on your PS4.
 | Uploads | `upload_file`, `upload_dir`, `upload_archive`, `upload_archive_check`, `transfers_list`, `transfers_wait`, `transfers_cancel`, `transfers_retry` |
 | Jobs on the PS4 | `jobs_list`, `jobs_wait`, `jobs_cancel` |
 | Installs and games | `install_preflight`, `install_pkg`, `install_status`, `install_wait`, `library_scan`, `library_package`, `library_rename`, `games_list`, `games_running`, `games_uninstall` |
+| Making packages | `pkg_inspect`, `pkg_build`, `pkg_build_status`, `pkg_builds_list`, `pkg_build_cancel` |
 | Saves and cheats | `saves_list`, `saves_backup`, `saves_restore`, `cheats_list`, `cheats_add` |
 | Storage | `disk_usage_start`, `disk_usage_status`, `disk_usage_cancel`, `cleanup_scan`, `cleanup_scan_status`, `cleanup_cancel`, `cleanup_apply` |
 | Payloads | `payloads_send`, `payloads_send_helper`, `payloads_stop_helper` |

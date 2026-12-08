@@ -16,6 +16,7 @@ pub mod captures;
 pub mod cheats;
 pub mod cleanup;
 pub mod disk_usage;
+pub mod fpkg;
 pub mod ftp_fetch;
 pub mod games;
 pub mod library;
@@ -100,6 +101,8 @@ pub struct AppState {
     pub updates: Arc<update::Updates>,
     /// Background walks of a PS4 folder (disk usage, the cleanup scan).
     pub scans: Arc<scan_jobs::Scans>,
+    /// Packages being made on this computer, and the last ones made.
+    pub fpkg: Arc<fpkg::Builds>,
 }
 
 impl AppState {
@@ -145,6 +148,7 @@ impl AppState {
             sending: Arc::default(),
             updates: Arc::default(),
             scans: Arc::default(),
+            fpkg: Arc::default(),
         }
     }
 }
@@ -284,6 +288,11 @@ pub fn router(state: AppState) -> Router {
         .route("/api/library/package", get(library::package))
         .route("/api/library/package/icon", get(library::package_icon))
         .route("/api/library/rename", post(pkg_rename::rename))
+        .route("/api/fpkg/inspect", post(fpkg::inspect))
+        .route("/api/fpkg/build", post(fpkg::build))
+        .route("/api/fpkg/builds", get(fpkg::list))
+        .route("/api/fpkg/builds/{id}", get(fpkg::status))
+        .route("/api/fpkg/builds/{id}/cancel", post(fpkg::cancel))
         .route("/api/ps4/payloads/send", post(payloads::send))
         .route("/api/ps4/search", post(search::start))
         .route("/api/ps4/search/{id}", get(search::status))
