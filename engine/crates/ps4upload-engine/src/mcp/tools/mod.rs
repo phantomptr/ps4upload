@@ -629,6 +629,8 @@ mod tests {
             "files_download",
             "upload_file",
             "upload_dir",
+            "upload_archive",
+            "upload_archive_check",
             "transfers_list",
             "transfers_wait",
             "transfers_cancel",
@@ -695,6 +697,7 @@ mod tests {
             "disk_usage_status",
             "cleanup_scan",
             "cleanup_scan_status",
+            "upload_archive_check",
         ] {
             assert_eq!(hints(read), (true, false), "{read}");
         }
@@ -702,6 +705,7 @@ mod tests {
             "files_delete",
             "upload_file",
             "upload_dir",
+            "upload_archive",
             "games_uninstall",
             "saves_restore",
             "power_control",

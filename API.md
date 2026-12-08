@@ -312,11 +312,30 @@ helper's `stderr.log`.
 | Route | Answer |
 |---|---|
 | `POST /api/transfers` `{"addr","src":"<local file or folder>","dest":"<PS4 folder>"}` | `{"id"}` |
-| `GET /api/transfers` | `{"transfers":[{"id","addr","src","dest","state":"queued"\|"running"\|"done"\|"failed"\|"cancelled","bytes_done","bytes_total","files_done","files_total","speed_bps","error"}]}` |
+| `POST /api/transfers/archive` `{"addr","archive":"<local .zip, .7z or .rar>","dest":"<PS4 folder>","password"?}` | `{"id"}`; it does not fit: 507 `no_room` |
+| `POST /api/transfers/archive/check` `{"addr","archive","dest","password"?}` | `{"format":"zip"\|"7z"\|"rar","files","bytes","free_bytes":n\|null,"fits":bool\|null}` (reads headers only; changes nothing) |
+| `GET /api/transfers` | `{"transfers":[{"id","addr","src","dest","state":"queued"\|"running"\|"done"\|"failed"\|"cancelled","bytes_done","bytes_total","files_done","files_total","speed_bps","error","reason","placed","archive":"zip"\|"7z"\|"rar"\|null}]}` |
 | `POST /api/transfers/{id}/cancel` | `{"ok":true}` |
 | `POST /api/transfers/{id}/retry` | `{"ok":true}` (resumes from what is already on the PS4) |
 
 Uploads go through AVA1's own upload jobs (resume, read-back check), never `fs.write`.
+
+**Archives, extracted on the way.** `POST /api/transfers/archive` extracts a `.zip` (stored or
+deflate), `.7z` or `.rar` on this computer while its files stream to the PS4: they land unpacked
+in `dest`, keeping the archive's own folders and replacing files with the same names; the archive
+itself never travels and the helper is unchanged. For a multi-part `.rar` give its first part,
+with every part in one folder. Before anything is sent, every entry is checked: one that climbs
+out of the folder (`..`), is absolute (`/x`, `C:\x`) or holds a NUL refuses the whole archive
+(400 `archive_unsafe`). The free space of `dest` (or its nearest existing folder) on the PS4 is
+checked first, too. `bytes_done` counts extracted bytes the PS4 holds. A retry resumes: a `.zip`
+sends only what the PS4 lacks, a `.7z` or solid `.rar` decodes again from the earliest file still
+missing and drops what the PS4 has. A `.rar`'s password is kept in memory for a retry and never
+logged. Reasons (on both routes, and as a failed transfer's `reason`): `archive_unsupported` (not a
+.zip/.7z/.rar, or a compression it cannot read), `archive_damaged`, `archive_unsafe`,
+`archive_encrypted` (a password-protected .zip or .7z: not supported), `archive_password_required`,
+`archive_password_wrong`, `archive_part_missing` (the message names the part), and
+`archive_rar_missing` (501: `.rar` is read by the separate `ps4upload-unrar` program next to the
+engine, which the desktop app and the Docker image carry and phones do not).
 
 ## Jobs on the PS4
 
@@ -370,7 +389,7 @@ assistant connected to it can do whatever you can on your PS4.
 | The engine and logs | `engine_version`, `logs_recent`, `logs_helper`, `logs_level_get`, `logs_level_set` |
 | PS4s | `consoles_discover`, `consoles_status`, `consoles_pair` |
 | Files on the PS4 | `files_list`, `files_stat`, `files_free_space`, `files_volumes`, `files_mkdir`, `files_rename`, `files_delete`, `files_download` |
-| Uploads | `upload_file`, `upload_dir`, `transfers_list`, `transfers_wait`, `transfers_cancel`, `transfers_retry` |
+| Uploads | `upload_file`, `upload_dir`, `upload_archive`, `upload_archive_check`, `transfers_list`, `transfers_wait`, `transfers_cancel`, `transfers_retry` |
 | Jobs on the PS4 | `jobs_list`, `jobs_wait`, `jobs_cancel` |
 | Installs and games | `install_preflight`, `install_pkg`, `install_status`, `install_wait`, `library_scan`, `library_package`, `library_rename`, `games_list`, `games_running`, `games_uninstall` |
 | Saves and cheats | `saves_list`, `saves_backup`, `saves_restore`, `cheats_list`, `cheats_add` |
@@ -393,7 +412,7 @@ follows the annotations asks you first; keep them on "ask" in your assistant:
 | Tool | What it can do |
 |---|---|
 | `files_delete` | Delete a file or folder on the PS4 |
-| `upload_file`, `upload_dir` | Replace files of the same name on the PS4 |
+| `upload_file`, `upload_dir`, `upload_archive` | Replace files of the same name on the PS4 |
 | `games_uninstall` | Uninstall a game, its update and add-ons |
 | `saves_restore` | Replace the PS4's saves of a title with a backup (it backs them up first) |
 | `cleanup_apply` | Delete leftovers (package files, unfinished uploads, empty folders) in the PS4's data folder |

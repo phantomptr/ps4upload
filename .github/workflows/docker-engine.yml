@@ -33,6 +33,7 @@ on:
     paths:
       - 'engine/**'
       - 'client/**'
+      - 'third_party/**'
       - '.dockerignore'
       - 'scripts/docker-smoke.sh'
       - '.github/workflows/docker-engine.yml'

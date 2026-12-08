@@ -32,16 +32,22 @@
 
 FROM rust:1.100.1-alpine3.24@sha256:18f976945a72e7862f00f6aa3b3c96e4abb0db4316dbb098498b0eb1b936c915 AS builder
 
-# The bundled SQLite (rusqlite, the PS4's games list) is C: built against musl, linked static.
-RUN apk add --no-cache musl-dev gcc make
+# The bundled SQLite (rusqlite, the PS4's games list) is C, and the UnRAR source the RAR helper
+# ps4upload-unrar compiles is C++: both built against musl, linked static.
+RUN apk add --no-cache musl-dev gcc g++ make
 
 WORKDIR /build
 # The MCP server serves API.md to agents (src/mcp/resources.rs).
 COPY API.md ./
 COPY engine engine
+# engine/Cargo.toml patches `unrar` and `sevenz-rust2` to the vendored copies here (../third_party
+# from engine/): without them cargo fails with "unable to update /build/third_party/...".
+COPY third_party third_party
 WORKDIR /build/engine
-# --locked: the lockfile must already match Cargo.toml.
-RUN cargo build --locked --release -p ps4upload-engine
+# --locked: the lockfile must already match Cargo.toml. ps4upload-unrar is the RAR helper the
+# engine starts (UnRAR is never linked into the engine: LICENSES/UnRAR-exception.md). It goes
+# next to the engine below.
+RUN cargo build --locked --release -p ps4upload-engine -p ps4upload-unrar
 
 # scratch has no /tmp and no mkdir: make them here and copy them across. /data is world-writable
 # (sticky, like /tmp) so a Compose `user:` override can still keep its state there; its owner
@@ -51,6 +57,8 @@ RUN mkdir -p /rootfs/tmp /rootfs-data/data && chmod 1777 /rootfs/tmp /rootfs-dat
 FROM scratch
 COPY LICENSE /LICENSE
 COPY --from=builder /build/engine/target/release/ps4upload-engine /ps4upload-engine
+# The engine looks for the RAR helper next to its own binary.
+COPY --from=builder /build/engine/target/release/ps4upload-unrar /ps4upload-unrar
 # Copied as children of /rootfs: copying a directory applies only its contents.
 COPY --from=builder /rootfs/ /
 COPY --from=builder --chown=65532:65532 /rootfs-data/ /

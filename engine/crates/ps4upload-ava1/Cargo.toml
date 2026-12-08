@@ -8,7 +8,21 @@ license.workspace = true
 ava1.workspace = true
 ps4upload-core = { path = "../ps4upload-core" }
 thiserror.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# Archives extracted on the way (src/archive/): the same pins and features as ps5upload-ava1's.
+# zip: stored and deflate entries; flate2 (already in the tree through zip) inflates an entry on
+# demand and checks its CRC-32. sevenz-rust2: its pure-Rust LZMA/LZMA2 decoder only, patched in
+# the workspace so 7z sizes stay u64 on the 32-bit Android app. RAR is never linked here: the
+# separate ps4upload-unrar program decodes it (src/archive/rar_helper.rs).
+zip = { version = "9", default-features = false, features = ["deflate"] }
+flate2 = "1"
+sevenz-rust2 = { version = "0.23", default-features = false }
 tokio = { workspace = true, features = ["rt", "rt-multi-thread", "net", "time", "sync", "macros"] }
+
+[dev-dependencies]
+# Writes the small .7z archives the tests read.
+sevenz-rust2 = { version = "0.23", default-features = false, features = ["compress"] }
 
 [features]
 ## The stand-in helper (src/test_node.rs) for other crates' tests: an in-process AVA1 node on

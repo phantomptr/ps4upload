@@ -5,6 +5,8 @@ members = [
   "crates/ps4upload-engine",
   "crates/ps4upload-rp",
   "crates/ps4upload-apidoc",
+  # The RAR helper program: the only binary that links UnRAR (LICENSES/UnRAR-exception.md).
+  "crates/ps4upload-unrar",
 ]
 resolver = "2"
 
@@ -39,3 +41,12 @@ debug = false
 # Left unstripped and without LTO, like ps5upload's: symbols keep a panic's backtrace readable.
 [profile.release]
 debug = false
+
+# Vendored `unrar` with a bounds fix in the volume-change callback and a streaming callback
+# (third_party/unrar/README.md). Only the separate `ps4upload-unrar` program links it
+# (crates/ps4upload-unrar); the engine starts that program and never links UnRAR, whose
+# licence is GPL-incompatible (LICENSES/UnRAR-exception.md).
+[patch.crates-io]
+unrar = { path = "../third_party/unrar" }
+# 32-bit fix: 7z sizes stay u64 on the armv7 Android app (third_party/sevenz-rust2/README.md).
+sevenz-rust2 = { path = "../third_party/sevenz-rust2" }

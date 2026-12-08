@@ -1,0 +1,24 @@
+# ps4upload-unrar: the only program in PS4Upload that contains UnRAR.
+#
+# UnRAR's license is GPL-incompatible (LICENSES/UnRAR-license.txt), so it is not linked into
+# the engine (ps4upload-engine, also in the desktop app). This crate builds a separate
+# executable holding only PS4Upload's own code (GPL-3.0-or-later with the §7 permission in
+# LICENSES/UnRAR-exception.md) and UnRAR, which the engine starts and talks to over pipes
+# (ps4upload-ava1/src/rar_helper.rs is the other end). Keep it that way: no dependency on any
+# ps4upload crate. The same program as ps5upload's ps5upload-unrar.
+[package]
+name = "ps4upload-unrar"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[[bin]]
+name = "ps4upload-unrar"
+path = "src/main.rs"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+# The vendored copy at third_party/unrar (engine/Cargo.toml [patch.crates-io]).
+unrar = "0.5"

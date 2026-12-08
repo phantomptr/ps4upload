@@ -116,6 +116,42 @@
         ],
         "type": "object"
       },
+      "ArchiveBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "archive": {
+            "description": "The archive on this computer (absolute); for a multi-part `.rar`, its first part.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dest": {
+            "description": "The PS4 folder its files land in (absolute).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "password": {
+            "description": "A `.rar`'s password, when it has one. Never logged.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "BackupBody": {
         "properties": {
           "addr": {
@@ -4910,9 +4946,7 @@
                     "ok": {
                       "type": "boolean"
                     },
-                    "session": {
-                      "type": "string"
-                    },
+                    "session": {},
                     "width": {}
                   },
                   "type": "object"
@@ -4994,9 +5028,7 @@
                     "registered": {
                       "type": "boolean"
                     },
-                    "session": {
-                      "type": "string"
-                    }
+                    "session": {}
                   },
                   "type": "object"
                 }
@@ -6121,6 +6153,145 @@
             "required": false
           },
           "response_schema": "literal"
+        }
+      }
+    },
+    "/api/transfers/archive": {
+      "post": {
+        "description": "`POST /api/transfers/archive {addr, archive, dest, password?}`: queues an upload that\nextracts `archive` on this computer on the way, so its files land unpacked in the PS4 folder\n`dest` (keeping the archive's own folders, replacing files with the same names). Refused\nwith 507 `no_room` when it does not fit. Answers `{id}`: follow it in `GET /api/transfers`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArchiveBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not implemented"
+          },
+          "507": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not enough space"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Queue an upload of a .zip, .7z or .rar, extracted on the way",
+        "tags": [
+          "transfers"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/transfers/archive/check": {
+      "post": {
+        "description": "`POST /api/transfers/archive/check {addr, archive, dest, password?}`: what the archive holds\n(files, size once extracted) and whether it fits in `dest` on the PS4. Reads the archive's\nheaders only; changes nothing.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArchiveBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not implemented"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "What an archive holds and whether it fits on the PS4",
+        "tags": [
+          "transfers"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "json-unknown"
         }
       }
     },

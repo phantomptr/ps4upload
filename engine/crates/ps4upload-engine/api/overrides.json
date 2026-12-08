@@ -124,6 +124,8 @@
   "POST /api/ps4/shutdown": { "summary": "Stop the helper (the PS4 stays on)" },
   "POST /api/ps4/uninstall": { "summary": "Uninstall a game, or only its update" },
   "POST /api/transfers": { "summary": "Queue an upload of a file or folder to the PS4" },
+  "POST /api/transfers/archive": { "summary": "Queue an upload of a .zip, .7z or .rar, extracted on the way" },
+  "POST /api/transfers/archive/check": { "summary": "What an archive holds and whether it fits on the PS4" },
   "POST /api/transfers/{id}/cancel": { "summary": "Cancel an upload" },
   "POST /api/transfers/{id}/retry": { "summary": "Start a failed or cancelled upload again, resuming" },
   "POST /mcp": { "summary": "The MCP server: one JSON-RPC message, or a batch" },

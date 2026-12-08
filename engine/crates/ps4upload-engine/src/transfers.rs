@@ -4,6 +4,10 @@
 //! console); different consoles run side by side. A transfer is one AVA1 upload job
 //! (`ps4upload_ava1::upload`) whose job id it keeps: a retry sends the same job again, so the PS4
 //! answers with what it already holds and only the rest is sent (resume).
+//!
+//! An archive transfer (`add_archive`) extracts a `.zip`, `.7z` or `.rar` on this computer while
+//! its files stream into the PS4 folder (`ps4upload_ava1::upload_archive`); it queues, resumes
+//! and cancels like any other.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -12,7 +16,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use ava1::send::Progress;
-use ps4upload_ava1::{upload, Client, Tuning};
+use ps4upload_ava1::archive::Format;
+use ps4upload_ava1::{upload, upload_archive, Client, Tuning};
 use serde::Serialize;
 
 /// How often a running transfer's counters and speed are refreshed.
@@ -46,6 +51,9 @@ pub struct View {
     pub reason: Option<&'static str>,
     /// Where it is on the PS4 once done.
     pub placed: Option<String>,
+    /// For an archive extracted on the way: its format (`zip`, `7z`, `rar`); `src` is the
+    /// archive and `dest` the folder its files land in.
+    pub archive: Option<&'static str>,
 }
 
 struct Item {
@@ -54,6 +62,8 @@ struct Item {
     cancel: Arc<AtomicBool>,
     /// Bumped by each run: a task of an earlier run never writes over a newer one.
     run: u64,
+    /// A `.rar`'s password, kept in memory for a retry; never logged or shown.
+    password: Option<String>,
 }
 
 /// What a cancel or retry found.
@@ -115,6 +125,31 @@ impl Transfers {
         src: PathBuf,
         dest: String,
     ) -> std::io::Result<String> {
+        self.push(client, addr, src, dest, None, None)
+    }
+
+    /// Adds an archive transfer: `archive` is extracted on the way into the PS4 folder `dest`.
+    pub fn add_archive(
+        self: &Arc<Self>,
+        client: Arc<Client>,
+        addr: String,
+        archive: PathBuf,
+        format: Format,
+        password: Option<String>,
+        dest: String,
+    ) -> std::io::Result<String> {
+        self.push(client, addr, archive, dest, Some(format), password)
+    }
+
+    fn push(
+        self: &Arc<Self>,
+        client: Arc<Client>,
+        addr: String,
+        src: PathBuf,
+        dest: String,
+        format: Option<Format>,
+        password: Option<String>,
+    ) -> std::io::Result<String> {
         let job_id: [u8; 16] = ava1::keys::random_bytes()?;
         let id = format!("t{}", self.next.fetch_add(1, Ordering::Relaxed) + 1);
         let cancel = Arc::new(AtomicBool::new(false));
@@ -133,10 +168,12 @@ impl Transfers {
                 error: None,
                 reason: None,
                 placed: None,
+                archive: format.map(Format::as_str),
             },
             job_id,
             cancel,
             run: 1,
+            password,
         });
         self.spawn(client, &id);
         ps4upload_core::clog!(Info, "transfer", "{id} queued");
@@ -189,7 +226,7 @@ impl Transfers {
     }
 
     fn spawn(self: &Arc<Self>, client: Arc<Client>, id: &str) {
-        let (addr, src, dest, job_id, cancel, run) = {
+        let (addr, src, dest, job_id, cancel, run, archive, password) = {
             let items = self.items();
             let Some(i) = items.iter().find(|i| i.view.id == id) else {
                 return;
@@ -201,6 +238,8 @@ impl Transfers {
                 i.job_id,
                 i.cancel.clone(),
                 i.run,
+                i.view.archive.is_some(),
+                i.password.clone(),
             )
         };
         let me = self.clone();
@@ -216,20 +255,39 @@ impl Transfers {
             ps4upload_core::clog!(
                 Info,
                 "transfer",
-                "{id} started: {} -> {dest}",
-                src.display()
+                "{id} started: {} -> {dest}{}",
+                src.display(),
+                if archive { " (extracting)" } else { "" }
             );
             let progress = Arc::new(Progress::default());
-            let fut = upload(
-                &client,
-                &addr,
-                job_id,
-                &src,
-                &dest,
-                progress.clone(),
-                cancel.clone(),
-                &me.tuning,
-            );
+            let fut = async {
+                if archive {
+                    upload_archive(
+                        &client,
+                        &addr,
+                        job_id,
+                        &src,
+                        password,
+                        &dest,
+                        progress.clone(),
+                        cancel.clone(),
+                        &me.tuning,
+                    )
+                    .await
+                } else {
+                    upload(
+                        &client,
+                        &addr,
+                        job_id,
+                        &src,
+                        &dest,
+                        progress.clone(),
+                        cancel.clone(),
+                        &me.tuning,
+                    )
+                    .await
+                }
+            };
             tokio::pin!(fut);
             let mut tick = tokio::time::interval(TICK);
             let (mut last_at, mut last_sent) = (Instant::now(), 0u64);

@@ -1,6 +1,7 @@
-//! Uploads from the engine's computer to a PS4: `upload_file`, `upload_dir`, `transfers_list`,
-//! `transfers_wait`, `transfers_cancel`, `transfers_retry`. An upload is a transfer on the engine's
-//! queue: it answers at once with its `id`, and `transfers_wait` follows it.
+//! Uploads from the engine's computer to a PS4: `upload_file`, `upload_dir`, `upload_archive`,
+//! `upload_archive_check`, `transfers_list`, `transfers_wait`, `transfers_cancel`,
+//! `transfers_retry`. An upload is a transfer on the engine's queue: it answers at once with its
+//! `id`, and `transfers_wait` follows it.
 
 use std::path::Path;
 use std::time::Duration;
@@ -23,7 +24,7 @@ pub(super) const DEFAULT_WAIT_S: u64 = 30;
 const ENDED: [&str; 3] = ["done", "failed", "cancelled"];
 
 fn transfer_id() -> Value {
-    text("The transfer's id, from upload_file, upload_dir or transfers_list.")
+    text("The transfer's id, from upload_file, upload_dir, upload_archive or transfers_list.")
 }
 
 pub(super) fn timeout_argument() -> Value {
@@ -34,6 +35,23 @@ pub(super) fn timeout_argument() -> Value {
         "description": "Longest to wait, in seconds. Default 30. Keep it under your client's \
                         limit on a tool call.",
     })
+}
+
+fn archive_schema() -> Value {
+    object(
+        json!({
+            "console": console(),
+            "archive": text(
+                "The .zip, .7z or .rar on the engine's computer: its full path. For a multi-part \
+                 .rar, its first part, with every part in the same folder.",
+            ),
+            "dest": text(
+                "The folder on the PS4 the archive's files land in, absolute, like /data/games.",
+            ),
+            "password": text("A .rar's password, if it has one. Never logged."),
+        }),
+        &["console", "archive", "dest"],
+    )
 }
 
 fn upload_schema(src: &'static str, dest: &'static str) -> Value {
@@ -76,6 +94,42 @@ pub(super) fn tools() -> Vec<ToolDef> {
                 "The folder on the PS4 it goes into, absolute.",
             ),
             run: |ctx, args| Box::pin(upload(ctx, args, true)),
+        },
+        ToolDef {
+            name: "upload_archive",
+            title: "Upload an archive, extracted",
+            description: "Extracts a .zip, .7z or .rar on the computer the engine runs on while \
+                          sending its files to a PS4, so they land already unpacked in `dest` \
+                          (keeping the archive's own folders). Files of the same names there are \
+                          replaced, so confirm with the user first. Refused before anything is \
+                          sent when an entry would land outside `dest`, or when it does not fit \
+                          (upload_archive_check says both first). .rar needs the desktop app or \
+                          the Docker image. Answers with the transfer's `id`: transfers_wait \
+                          follows it.",
+            kind: Kind::Destructive { idempotent: false },
+            schema: archive_schema(),
+            run: route!(
+                method: "POST",
+                path: "/api/transfers/archive",
+                done: "Archive upload queued: transfers_wait follows it.",
+            ),
+        },
+        ToolDef {
+            name: "upload_archive_check",
+            title: "Check an archive before uploading it",
+            description: "What a .zip, .7z or .rar on the engine's computer holds (`files`, \
+                          `bytes` once extracted) and whether it fits in `dest` on the PS4 \
+                          (`free_bytes`, `fits`; null when the PS4 could not say). Reads the \
+                          archive's headers only and changes nothing. An error says why it \
+                          cannot be uploaded: a password is needed or wrong, an entry would \
+                          land outside the folder, a part is missing, it is damaged.",
+            kind: Kind::Read,
+            schema: archive_schema(),
+            run: route!(
+                method: "POST",
+                path: "/api/transfers/archive/check",
+                done: "What the archive holds and whether it fits.",
+            ),
         },
         ToolDef {
             name: "transfers_list",

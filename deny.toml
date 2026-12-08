@@ -5,7 +5,9 @@
 #
 # PS4Upload is GPL-3.0-or-later. Every license below can be combined with it. A dependency under
 # anything else (no license, a proprietary or field-of-use license, SSPL, BUSL...) fails the scan
-# until someone decides.
+# until someone decides. UnRAR's field-of-use license is handled separately: it is not a crate
+# license (unrar_sys declares MIT OR Apache-2.0 for its Rust code), and the CI tree check keeps it
+# out of the engine and the app (LICENSES/UnRAR-exception.md).
 
 [graph]
 all-features = false

@@ -117,8 +117,33 @@ jobs:
         run: cd engine && cargo fmt --all -- --check
       - name: clippy
         run: cd engine && cargo clippy --workspace --all-targets --locked -- -D warnings
+      # The RAR tests start the separate ps4upload-unrar program from target/debug.
+      - name: Build the RAR helper (ps4upload-unrar)
+        run: cd engine && cargo build -p ps4upload-unrar --locked
       - name: tests
         run: cd engine && cargo test --workspace --locked
+      # UnRAR's licence is GPL-incompatible, so only the separate ps4upload-unrar program may link
+      # it (LICENSES/UnRAR-exception.md), and that program holds only our own code and UnRAR.
+      - name: UnRAR stays out of the engine
+        working-directory: engine
+        run: |
+          set -euo pipefail
+          # The trees first: piped straight into grep, a cargo tree that failed printed nothing
+          # and the check would pass without looking.
+          engine_tree="$(cargo tree --locked -p ps4upload-engine --target all -e normal,build)"
+          unrar_tree="$(cargo tree --locked -p ps4upload-unrar --target all -e normal,build)"
+          if ! grep -q 'ps4upload-engine v' <<< "$engine_tree" || ! grep -Eq ' unrar(_sys)? v' <<< "$unrar_tree"; then
+            echo "::error::cargo tree did not print the trees this check reads (the engine's own line, and unrar under ps4upload-unrar)"
+            exit 1
+          fi
+          if grep -E ' unrar(_sys)? v' <<< "$engine_tree"; then
+            echo "::error::ps4upload-engine links unrar; RAR must go through ps4upload-unrar"
+            exit 1
+          fi
+          if grep -E 'ps4upload-(core|ava1|engine|apidoc) v' <<< "$unrar_tree"; then
+            echo "::error::ps4upload-unrar must hold only PS4Upload's own code and UnRAR"
+            exit 1
+          fi
       # The web UI build (feature `webui`, engine/Dockerfile.webui) against a stub page: its
       # files are baked in at compile time, so the folder must exist.
       - name: web UI feature (clippy, tests)
@@ -216,6 +241,21 @@ jobs:
         run: cd client && npm ci && npm run build
       - name: cargo check
         run: cd client/src-tauri && cargo check --locked
+      # See the engine job: only the separate ps4upload-unrar program may link UnRAR. --target all
+      # takes in the phone builds, which link the engine.
+      - name: UnRAR stays out of the desktop and phone app
+        working-directory: client/src-tauri
+        run: |
+          set -euo pipefail
+          tree="$(cargo tree --locked --target all -e normal,build)"
+          if ! grep -q 'ps4upload-core v' <<< "$tree"; then
+            echo "::error::cargo tree did not print the app's tree (no ps4upload-core in it)"
+            exit 1
+          fi
+          if grep -E ' unrar(_sys)? v' <<< "$tree"; then
+            echo "::error::the app links unrar; RAR must go through ps4upload-unrar"
+            exit 1
+          fi
 
   # A change to CHANGELOG.md alone: the About screen bundles it, so the test that reads it and the
   # web build run (the whole client lane does both when client code changed too).

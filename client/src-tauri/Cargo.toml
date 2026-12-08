@@ -49,3 +49,8 @@ debug = false
 [profile.release]
 lto = "thin"
 opt-level = "s"
+
+# The phone engine reads .7z archives: the same 32-bit fix as the engine workspace
+# (third_party/sevenz-rust2/README.md; 7z sizes stay u64 on the armv7 Android app).
+[patch.crates-io]
+sevenz-rust2 = { path = "../../third_party/sevenz-rust2" }

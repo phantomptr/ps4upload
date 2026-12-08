@@ -995,6 +995,131 @@ async fn a_console_job_can_be_cancelled() {
     );
 }
 
+/// Writes a zip of `(name, bytes)` stored entries.
+fn write_zip(path: &std::path::Path, entries: &[(&str, &[u8])]) {
+    use std::io::Write;
+    let mut w = zip::ZipWriter::new(std::fs::File::create(path).unwrap());
+    for (name, bytes) in entries {
+        let opts = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Stored);
+        w.start_file(*name, opts).unwrap();
+        w.write_all(bytes).unwrap();
+    }
+    w.finish().unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_archive_is_checked_then_lands_extracted() {
+    let node = TestNode::start().await;
+    let a = start(state(Some(node.client.clone()))).await;
+    std::fs::create_dir_all(node.scratch().join("pc")).unwrap();
+    let zip = node.scratch().join("pc/Game.zip");
+    write_zip(
+        &zip,
+        &[
+            ("Game/eboot.bin", &data(200_000)),
+            ("Game/sce_sys/param.sfo", b"sfo"),
+        ],
+    );
+    let ask = |archive: &std::path::Path, dest: &str| {
+        body(json!({"addr": "127.0.0.1", "archive": archive, "dest": dest}))
+    };
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/transfers/archive/check",
+        &ask(&zip, "/data/games"),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["format"], "zip");
+    assert_eq!(v["files"], 2);
+    assert_eq!(v["bytes"], 200_003);
+    assert_eq!(v["free_bytes"], 900u64 << 20);
+    assert_eq!(v["fits"], true);
+    assert_eq!(
+        node.file("/data/games/Game/eboot.bin"),
+        None,
+        "a check sends nothing"
+    );
+
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/transfers/archive",
+        &ask(&zip, "/data/games"),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    let id = v["id"].as_str().unwrap().to_string();
+    let t = wait_for(a, &id, |t| {
+        t["state"] != "queued" && t["state"] != "running"
+    })
+    .await;
+    assert_eq!(t["state"], "done", "{t}");
+    assert_eq!(t["archive"], "zip");
+    assert_eq!(t["placed"], "/data/games");
+    assert_eq!(t["files_total"], 2);
+    assert_eq!(node.file("/data/games/Game/eboot.bin"), Some(data(200_000)));
+    assert_eq!(
+        node.file("/data/games/Game/sce_sys/param.sfo").as_deref(),
+        Some(&b"sfo"[..])
+    );
+    // The queue says what it is.
+    let (_, v) = req(a, "GET", "/api/transfers", b"").await;
+    assert!(v["transfers"][0]["archive"].is_string());
+
+    // An entry that would climb out of the folder refuses the archive before anything is sent.
+    let evil = node.scratch().join("pc/evil.zip");
+    write_zip(&evil, &[("ok.txt", b"ok"), ("../../../evil.txt", b"x")]);
+    for route in ["/api/transfers/archive/check", "/api/transfers/archive"] {
+        let (code, v) = req(a, "POST", route, &ask(&evil, "/data/games")).await;
+        assert_eq!(
+            (code, v["reason"].as_str()),
+            (400, Some("archive_unsafe")),
+            "{v}"
+        );
+    }
+    assert_eq!(node.file("/data/games/ok.txt"), None);
+
+    // Not an archive, not there, not absolute.
+    let other = node.local_file("pc/game.tar", b"tar");
+    let (code, v) = req(a, "POST", "/api/transfers/archive", &ask(&other, "/data")).await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (400, Some("archive_unsupported"))
+    );
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/transfers/archive",
+        &ask(&node.scratch().join("none.zip"), "/data"),
+    )
+    .await;
+    assert_eq!((code, v["reason"].as_str()), (404, Some("not_found")));
+    let (code, _) = req(a, "POST", "/api/transfers/archive", &ask(&zip, "data")).await;
+    assert_eq!(code, 400);
+
+    // Bigger than the PS4's free space (900 MiB here): refused before it starts. The zip's
+    // directory says 4 GB; its data is never read.
+    let big = node.scratch().join("pc/big.zip");
+    write_zip(&big, &[("huge.bin", b"tiny")]);
+    let mut bytes = std::fs::read(&big).unwrap();
+    let cd = bytes.windows(4).position(|w| w == b"PK\x01\x02").unwrap();
+    bytes[cd + 24..cd + 28].copy_from_slice(&4_000_000_000u32.to_le_bytes());
+    std::fs::write(&big, &bytes).unwrap();
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/transfers/archive/check",
+        &ask(&big, "/data"),
+    )
+    .await;
+    assert_eq!((code, &v["fits"]), (200, &json!(false)), "{v}");
+    let (code, v) = req(a, "POST", "/api/transfers/archive", &ask(&big, "/data")).await;
+    assert_eq!((code, v["reason"].as_str()), (507, Some("no_room")), "{v}");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_file_and_a_folder_upload_through_the_queue() {
     let node = TestNode::start().await;

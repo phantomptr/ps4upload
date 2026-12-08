@@ -22,6 +22,7 @@ export interface Toast {
  *  were started. */
 const TOAST_KINDS: ReadonlySet<ActivityKind> = new Set([
   "upload",
+  "extract",
   "download",
   "install",
   "install_file",
