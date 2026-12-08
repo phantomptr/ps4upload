@@ -85,3 +85,43 @@ tested gets "Not tested on a PS4 yet" in the notes.
 
 **If the PS4 stops answering:** do not send again. Wait 2 minutes; if it still does not answer,
 the owner restarts it with the power button. Note what happened in `~/cairn/fleet/lessons.md`.
+
+## Logs and debugging on a PS4
+
+The helper writes its logs in `/data/ps4upload` on the PS4:
+
+| File | What is in it |
+|---|---|
+| `startup.log` (`.old`) | one line per start-up and stop step, written to disk at once: shows how far a start got |
+| `stderr.log` (`.old`) | the helper's and AVA1's messages, `2026-12-08T07:50:18.360Z [info:transfer] ...` (UTC) |
+| `ava1_events.log` | one line per transfer job: opened, done or failed, with the reason |
+| `hello.txt` | one line per `make send-hello` run: process id, parent, user |
+
+Ways to read them:
+
+- **Helper running:** the app's Logs screen, the bug report, or
+  `GET /api/ps4/fs/download?addr=<ip>&path=/data/ps4upload/stderr.log`.
+- **Helper not running (or stuck):** `make ps4-log PS4_HOST=<ip>` reads them over the PS4's FTP
+  server (port 2121).
+
+Log levels: `info` by default. The engine can raise the helper's level for a while with the
+`log.level` method (`{"level":4,"cats":{"transfer":5},"until_s":600}`; categories: general, api,
+connection, helper, pairing, transfer, install, cleanup, files, games, ui). Every management call
+is logged at `trace` in `api`.
+
+Day-to-day commands:
+
+```bash
+make preflight                                   # the ELF's imports vs the SDK (also run by send-payload)
+make ps4-restore PS4_HOST=<ip> PS4_BOOT_PAYLOADS="ftpsrv-ps4.elf nanodns-ps4.elf"   # after a boot
+make smoke-ps4 PS4_HOST=<ip> [SMOKE_ARGS="--stop --big-mb=500"]                     # the check list
+make ps4-log PS4_HOST=<ip>                       # read the logs over FTP
+make send-hello PS4_HOST=<ip>                    # a new loader or console: does it run our payloads?
+```
+
+What the first PS4 runs taught (each is now handled in the helper):
+
+- GoldHEN's own loader (9090) runs every payload inside one shared process. A payload there must
+  never call `exit()`, and that process had only about 2 MiB of heap: the helper brings its own
+  128 MiB pool. The ELF loader on 9021 gives each payload its own process.
+- Connecting to a loader port counts as sending a payload: never check one with a bare connect.
