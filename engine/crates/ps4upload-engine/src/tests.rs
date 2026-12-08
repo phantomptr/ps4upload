@@ -1645,6 +1645,7 @@ async fn remote_play_ws_refuses_other_sites() {
 }
 mod cheat_repos;
 mod link;
+mod payload_catalog;
 mod sources;
 mod storage;
 

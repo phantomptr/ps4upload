@@ -28,6 +28,7 @@ mod mcp;
 pub mod net;
 mod openapi;
 pub mod path_policy;
+pub mod payload_catalog;
 pub mod payloads;
 pub mod pkg_host;
 pub mod pkg_rename;
@@ -340,6 +341,33 @@ pub fn router(state: AppState) -> Router {
             post(payload_send).layer(DefaultBodyLimit::max(
                 payload::PAYLOAD_MAX_BYTES as usize + 1,
             )),
+        )
+        // Payload catalog, sources, updates and rollback (payload_catalog.rs).
+        .route("/api/payloads/catalog", get(payload_catalog::catalog))
+        .route(
+            "/api/payloads/sources",
+            get(payload_catalog::list_sources).post(payload_catalog::add_source),
+        )
+        .route(
+            "/api/payloads/sources/{id}",
+            axum::routing::delete(payload_catalog::remove_source),
+        )
+        .route(
+            "/api/payloads/sources/{id}/releases",
+            get(payload_catalog::releases),
+        )
+        .route(
+            "/api/payloads/sources/{id}/download",
+            post(payload_catalog::download),
+        )
+        .route(
+            "/api/payloads/sources/{id}/rollback",
+            post(payload_catalog::rollback),
+        )
+        .route("/api/payloads/updates", get(payload_catalog::updates))
+        .route(
+            "/api/payloads/updates/check",
+            post(payload_catalog::check_updates),
         )
         // Cheat repositories (cheat_repos.rs).
         .route("/api/cheats/repos", get(cheat_repos::list_repos))

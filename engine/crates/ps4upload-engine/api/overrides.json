@@ -9,6 +9,7 @@
   "/api/mcp": "mcp",
   "/api/openapi.json": "engine",
   "/api/payload": "payloads",
+  "/api/payloads": "payloads",
   "/api/ps4": "consoles",
   "/api/ps4/apps": "games",
   "/api/ps4/captures": "captures",
@@ -40,6 +41,7 @@
  },
  "routes": {
   "DELETE /api/ps4/rp/forget": { "summary": "Forget the Remote Play pairing with a PS4" },
+  "DELETE /api/payloads/sources/{id}": {"summary": "Forget a payload source and its downloaded copies"},
   "DELETE /api/sources/{id}": {"summary": "Forget a saved source"},
   "DELETE /mcp": { "summary": "End an MCP session (there is none to end: always 204)" },
   "GET /api/cheats/repos": {"summary": "The community cheat repositories the app reads"},
@@ -60,6 +62,10 @@
    "summary": "This API, described in OpenAPI 3.1",
    "responses": { "200": { "description": "This document.", "content": { "application/json": { "schema": { "type": "object" } } } } }
   },
+  "GET /api/payloads/catalog": {"summary": "Known PS4 payloads, with their project and release pages (links only)"},
+  "GET /api/payloads/sources": {"summary": "The payload sources the user added, with their downloaded versions"},
+  "GET /api/payloads/sources/{id}/releases": {"summary": "A payload source's releases"},
+  "GET /api/payloads/updates": {"summary": "The last payload update check"},
   "GET /api/ps4/apps/running": { "summary": "Whether a game or app runs on the PS4" },
   "GET /api/ps4/captures": { "summary": "The screenshots and video clips on the PS4, newest first" },
   "GET /api/ps4/captures/file": {
@@ -111,6 +117,10 @@
   "POST /api/payload/send": { "summary": "Send an ELF, or the helper built into the engine, to the PS4's loader" },
   "POST /api/ps4/apps/launch": { "summary": "Launch a title (experimental, off unless turned on; not safe yet)" },
   "POST /api/ps4/apps/stop": { "summary": "Close the running title (experimental, off unless turned on; not safe yet)" },
+  "POST /api/payloads/sources": {"summary": "Add a payload source: a catalog entry or a GitHub/Gitea repository"},
+  "POST /api/payloads/sources/{id}/download": {"summary": "Download a release's payload file to this computer (it becomes current)"},
+  "POST /api/payloads/sources/{id}/rollback": {"summary": "Make the kept copy before the current one current again"},
+  "POST /api/payloads/updates/check": {"summary": "Check each downloaded payload source for a newer release"},
   "POST /api/ps4/cheats/add": { "summary": "Upload a GoldHEN cheat file" },
   "POST /api/ps4/cheats/download": {"summary": "Download a repository's cheat file and add it to the PS4 (as cheats/add)"},
   "POST /api/ps4/cleanup/delete": { "summary": "Delete leftovers the cleanup rules allow (a job each)" },

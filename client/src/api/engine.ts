@@ -2678,3 +2678,169 @@ export async function downloadCheat(
 }
 
 const q_ = encodeURIComponent;
+
+// ─── Payload catalog, sources, updates and rollback ──────────────────────────────────────────────
+
+/** A known PS4 payload: its project and where its releases are (a link, nothing downloaded). */
+export interface CatalogPayload {
+  id: string;
+  name: string;
+  /** English line from the engine (the app shows its own translation by id). */
+  role: string;
+  homepage: string;
+  releasesUrl: string;
+  /** "" = no file to send (the project page only). */
+  assetHint: string;
+}
+
+export interface PayloadVersion {
+  tag: string;
+  file: string;
+  /** On this computer: what the send takes. */
+  path: string;
+  size: number;
+  downloadedAt: number;
+}
+
+export interface PayloadSource {
+  id: string;
+  name: string;
+  host: string;
+  owner: string;
+  repo: string;
+  assetHint: string;
+  releasesUrl: string;
+  current: PayloadVersion | null;
+  /** Kept downloads, newest first. */
+  versions: PayloadVersion[];
+}
+
+export interface PayloadUpdate {
+  id: string;
+  name: string;
+  current: string;
+  latest: string | null;
+  newer: boolean;
+  error: string;
+}
+
+function parseVersion(v: unknown): PayloadVersion | null {
+  const o = obj(v);
+  const tag = str(o, "tag");
+  const path = str(o, "path");
+  if (!tag || !path) return null;
+  return { tag, path, file: str(o, "file") ?? "", size: num(o.size), downloadedAt: num(o.downloaded_at) };
+}
+
+export function parsePayloadSource(v: unknown): PayloadSource | null {
+  const o = obj(v);
+  const id = str(o, "id");
+  if (!id) return null;
+  const versions: PayloadVersion[] = [];
+  for (const x of Array.isArray(o.versions) ? o.versions : []) {
+    const pv = parseVersion(x);
+    if (pv) versions.push(pv);
+  }
+  return {
+    id,
+    name: str(o, "name") ?? id,
+    host: str(o, "host") ?? "",
+    owner: str(o, "owner") ?? "",
+    repo: str(o, "repo") ?? "",
+    assetHint: str(o, "asset_hint") ?? "",
+    releasesUrl: str(o, "releases_url") ?? "",
+    current: parseVersion(o.current),
+    versions,
+  };
+}
+
+function oneSource(route: string, v: unknown): PayloadSource {
+  const s = parsePayloadSource(v);
+  if (!s) throw new EngineError("bad_response", `${route}: no source`);
+  return s;
+}
+
+export async function payloadCatalog(opts?: RequestOptions): Promise<CatalogPayload[]> {
+  const json = obj(await request("/api/payloads/catalog", opts));
+  const out: CatalogPayload[] = [];
+  for (const item of Array.isArray(json.payloads) ? json.payloads : []) {
+    const o = obj(item);
+    const id = str(o, "id");
+    if (!id) continue;
+    out.push({
+      id,
+      name: str(o, "name") ?? id,
+      role: str(o, "role") ?? "",
+      homepage: str(o, "homepage") ?? "",
+      releasesUrl: str(o, "releases_url") ?? "",
+      assetHint: str(o, "asset_hint") ?? "",
+    });
+  }
+  return out;
+}
+
+export async function listPayloadSources(opts?: RequestOptions): Promise<PayloadSource[]> {
+  const json = obj(await request("/api/payloads/sources", opts));
+  const out: PayloadSource[] = [];
+  for (const item of Array.isArray(json.sources) ? json.sources : []) {
+    const s = parsePayloadSource(item);
+    if (s) out.push(s);
+  }
+  return out;
+}
+
+/** Adds a catalog entry (`catalogId`) or a repository page (`url`) as a payload source. */
+export async function addPayloadSource(
+  add: { catalogId: string } | { url: string; name?: string; assetHint?: string },
+  opts?: RequestOptions,
+): Promise<PayloadSource> {
+  const route = "/api/payloads/sources";
+  const json =
+    "catalogId" in add
+      ? { catalog_id: add.catalogId }
+      : { url: add.url, name: add.name || undefined, asset_hint: add.assetHint || undefined };
+  return oneSource(route, await request(route, { method: "POST", json, timeoutMs: 30000, ...opts }));
+}
+
+export async function removePayloadSource(id: string, opts?: RequestOptions): Promise<void> {
+  await request(`/api/payloads/sources/${q(id)}`, { method: "DELETE", ...opts });
+}
+
+/** Downloads the newest release's file (or `tag`): it becomes the current version. */
+export async function downloadPayload(id: string, tag?: string, opts?: RequestOptions): Promise<PayloadSource> {
+  const route = `/api/payloads/sources/${q(id)}/download`;
+  return oneSource(route, await request(route, { method: "POST", json: { tag }, timeoutMs: 180000, ...opts }));
+}
+
+/** Makes the kept copy before the current one (or `tag`) current again. */
+export async function rollbackPayload(id: string, tag?: string, opts?: RequestOptions): Promise<PayloadSource> {
+  const route = `/api/payloads/sources/${q(id)}/rollback`;
+  return oneSource(route, await request(route, { method: "POST", json: { tag }, ...opts }));
+}
+
+function parseUpdates(v: unknown): { checkedAt: number | null; updates: PayloadUpdate[] } {
+  const o = obj(v);
+  const updates: PayloadUpdate[] = [];
+  for (const item of Array.isArray(o.updates) ? o.updates : []) {
+    const u = obj(item);
+    const id = str(u, "id");
+    if (!id) continue;
+    updates.push({
+      id,
+      name: str(u, "name") ?? id,
+      current: str(u, "current") ?? "",
+      latest: str(u, "latest") ?? null,
+      newer: u.newer === true,
+      error: str(u, "error") ?? "",
+    });
+  }
+  return { checkedAt: typeof o.checked_at === "number" ? o.checked_at : null, updates };
+}
+
+export async function payloadUpdates(opts?: RequestOptions): Promise<{ checkedAt: number | null; updates: PayloadUpdate[] }> {
+  return parseUpdates(await request("/api/payloads/updates", opts));
+}
+
+export async function checkPayloadUpdates(opts?: RequestOptions): Promise<{ checkedAt: number | null; updates: PayloadUpdate[] }> {
+  return parseUpdates(await request("/api/payloads/updates/check", { method: "POST", timeoutMs: 120000, ...opts }));
+}

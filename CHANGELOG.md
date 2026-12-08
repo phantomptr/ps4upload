@@ -47,6 +47,11 @@ What's new in PS4Upload, written for humans.
   screen, and then the PS4 has to be restarted by hand: turn it on only if you accept that. The
   AI assistant tools `games_launch` and `games_stop` work only while it is on, and an assistant
   can't turn it on. Not tested on a PS4 since that crash.
+- **Payload catalog, sources and updates.** Payloads lists known PS4 payloads with links to their
+  projects. Add one (or any GitHub or Gitea repository) as a source to download its newest
+  release's PS4 file and send it, check all of them for updates in one click, and go back to the
+  version before if a new one misbehaves. Nothing is downloaded until you ask. Not tried on a PS4
+  yet.
 - **Find cheats online.** On Cheats, "Look for my games" lists the cheat files the community
   repositories (GoldHEN's cheat repository and the HEN cheats collection) have for the games on
   your PS4, the ones for your installed version first, and a search finds others by title ID or

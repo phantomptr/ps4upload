@@ -19,6 +19,78 @@ fn port_argument() -> Value {
 pub(super) fn tools() -> Vec<ToolDef> {
     vec![
         ToolDef {
+            name: "payloads_catalog",
+            title: "Known PS4 payloads",
+            description: "A short list of known PS4 payloads, each with its project and release \
+                          pages. A list of links: nothing in it is downloaded. One with an \
+                          `asset_hint` can be added as a source (POST /api/payloads/sources \
+                          {catalog_id}, in the app or with api_request).",
+            kind: Kind::Read,
+            schema: object(json!({}), &[]),
+            run: route!(path: "/api/payloads/catalog", done: "The known PS4 payloads."),
+        },
+        ToolDef {
+            name: "payloads_sources",
+            title: "Payload sources",
+            description: "The payload sources the user added (GitHub or Gitea repositories), \
+                          each with its downloaded versions on the engine's computer and the one \
+                          in use (`current`, whose `path` payloads_send takes).",
+            kind: Kind::Read,
+            schema: object(json!({}), &[]),
+            run: route!(path: "/api/payloads/sources", done: "The payload sources."),
+        },
+        ToolDef {
+            name: "payloads_source_download",
+            title: "Download a payload source's release",
+            description:
+                "Downloads the newest release's .elf or .bin of a payload source the user \
+                          added (or the release `tag`) to the engine's computer; it becomes the \
+                          current version and the copy before it is kept for a rollback. Sends \
+                          nothing to a PS4.",
+            kind: Kind::Destructive { idempotent: true },
+            schema: object(
+                json!({
+                    "id": text("The source's id, from payloads_sources."),
+                    "tag": text("A release's tag; left out, the newest."),
+                }),
+                &["id"],
+            ),
+            run: route!(method: "POST", path: "/api/payloads/sources/{id}/download", done: "Downloaded."),
+        },
+        ToolDef {
+            name: "payloads_updates",
+            title: "Payload updates",
+            description: "The last update check: for each payload source with a download, the \
+                          version here, the newest release and whether it is newer.",
+            kind: Kind::Read,
+            schema: object(json!({}), &[]),
+            run: route!(path: "/api/payloads/updates", done: "The last update check."),
+        },
+        ToolDef {
+            name: "payloads_updates_check",
+            title: "Check payload updates",
+            description: "Reads each downloaded payload source's newest release now and says \
+                          which are newer than the copy here. Downloads nothing.",
+            kind: Kind::Write { idempotent: true },
+            schema: object(json!({}), &[]),
+            run: route!(method: "POST", path: "/api/payloads/updates/check", done: "Checked."),
+        },
+        ToolDef {
+            name: "payloads_rollback",
+            title: "Roll a payload back",
+            description: "Makes the kept copy before the current one (or the version `tag`) of a \
+                          payload source current again. Sends nothing to a PS4.",
+            kind: Kind::Write { idempotent: false },
+            schema: object(
+                json!({
+                    "id": text("The source's id, from payloads_sources."),
+                    "tag": text("A kept version's tag; left out, the one before the current."),
+                }),
+                &["id"],
+            ),
+            run: route!(method: "POST", path: "/api/payloads/sources/{id}/rollback", done: "Rolled back."),
+        },
+        ToolDef {
             name: "payloads_send",
             title: "Send a payload to a PS4",
             description: "Sends a payload (.elf or .bin, at most 64 MiB) from the engine's \
@@ -73,4 +145,25 @@ async fn send_helper(ctx: ToolCtx, args: Args) -> ToolResult {
         _ => "Helper sent.".to_string(),
     };
     Ok(ToolOutput::ok(summary, answer))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::find;
+
+    #[test]
+    fn the_library_tools_say_what_they_can_do() {
+        for (name, read_only, destructive) in [
+            ("payloads_catalog", true, false),
+            ("payloads_sources", true, false),
+            ("payloads_updates", true, false),
+            ("payloads_updates_check", false, false),
+            ("payloads_rollback", false, false),
+            ("payloads_source_download", false, true),
+        ] {
+            let v = find(name).unwrap().kind.annotations();
+            assert_eq!(v["readOnlyHint"].as_bool(), Some(read_only), "{name}");
+            assert_eq!(v["destructiveHint"].as_bool(), Some(destructive), "{name}");
+        }
+    }
 }

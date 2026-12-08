@@ -64,6 +64,29 @@ when left out, or any 1-65535 (GoldHEN's own loader is 9090, where every payload
 process). One send at a time per PS4, the helper's `POST /api/payload/send` included. Not tested
 on a PS4 yet with payloads other than the helper.
 
+### Payload catalog, sources, updates and rollback
+
+| Route | Answer |
+|---|---|
+| `GET /api/payloads/catalog` | `{"payloads":[{"id","name","role","host","owner","repo","asset_hint","homepage","releases_url"}]}`: known PS4 payloads, links only |
+| `GET /api/payloads/sources` | `{"sources":[{"id","name","host","owner","repo","asset_hint","releases_url","current","versions":[{"tag","file","path","size","downloaded_at"}]}]}` |
+| `POST /api/payloads/sources` `{"catalog_id"}` or `{"url","name"?,"asset_hint"?}` | The source (as listed); the same repository twice: 409 `exists`; a catalog entry with no file (GoldHEN): 400 `bad_request` |
+| `DELETE /api/payloads/sources/{id}` | `{"ok":true}`; its downloaded copies go too |
+| `GET /api/payloads/sources/{id}/releases` | `{"releases":[{"tag","name","prerelease","published_at","asset","asset_url","size"}]}` |
+| `POST /api/payloads/sources/{id}/download` `{"tag"?}` | The source, the download `current`; send its `path` with `POST /api/ps4/payloads/send` |
+| `POST /api/payloads/sources/{id}/rollback` `{"tag"?}` | The source, the kept copy before the current one (or `tag`) current again; none kept: 409 `none` |
+| `POST /api/payloads/updates/check` | `{"checked_at","updates":[{"id","name","current","latest","newer","error"?}]}` |
+| `GET /api/payloads/updates` | The last check (`checked_at` null before the first) |
+
+The catalog is a short curated list of PS4 payloads (GoldHEN, elfldr, ftpsrv, klogsrv, nanoDNS),
+each a link to its project and releases; nothing in it is downloaded and no payload ships with
+the app. A source is a GitHub repository (releases from `api.github.com`) or a Gitea/Forgejo one
+(any other host, `/api/v1/repos/<owner>/<repo>/releases`; `http://host:port/owner/repo` for one
+on the local network without TLS). A release's file is the asset whose name holds `asset_hint`
+(the catalog's names the PS4 build, like `ftpsrv-ps4.elf`), else the first `.elf`, else `.bin`; the
+newest full release first. Downloads go to the data folder's `payloads/<id>/<tag>/`, the last 3 of
+each source kept; repository failures are 502 `repos_unreachable`. Not tried on a PS4 yet.
+
 ## Files on the PS4
 
 | Route | Answer |
@@ -488,7 +511,8 @@ assistant connected to it can do whatever you can on your PS4.
 | Making packages | `pkg_inspect`, `pkg_build`, `pkg_build_status`, `pkg_builds_list`, `pkg_build_cancel` |
 | Saves and cheats | `saves_list`, `saves_backup`, `saves_restore`, `cheats_list`, `cheats_add` |
 | Storage | `disk_usage_start`, `disk_usage_status`, `disk_usage_cancel`, `cleanup_scan`, `cleanup_scan_status`, `cleanup_cancel`, `cleanup_apply` |
-| Payloads | `payloads_send`, `payloads_send_helper`, `payloads_stop_helper` |
+| Payloads | `payloads_send`, `payloads_send_helper`, `payloads_stop_helper`, `payloads_catalog`, `payloads_sources`, `payloads_source_download`, `payloads_updates`, `payloads_updates_check`, `payloads_rollback` |
+| Network sources | `sources_list`, `sources_test`, `sources_browse`, `sources_fetch` |
 | Temperatures and power | `hw_temps`, `power_control` |
 | Anything else | `api_catalog` (find a route), `api_describe` (one route from the OpenAPI document), `api_request` (call it) |
 
@@ -515,6 +539,7 @@ follows the annotations asks you first; keep them on "ask" in your assistant:
 | `games_launch`, `games_stop` | Start or close a game (experimental, off unless the owner turned it on; can crash the PS4) |
 | `payloads_send` | Run a program on the PS4 |
 | `payloads_send_helper`, `payloads_stop_helper` | Restart or stop the helper, ending what it is doing |
+| `payloads_source_download` | Download a payload from the internet to this computer (it becomes the version Send uses) |
 | `api_request` | Anything the API can do |
 
 **Only looking.** Turn off "Agents can change things" under **MCP & API**, or start the engine
