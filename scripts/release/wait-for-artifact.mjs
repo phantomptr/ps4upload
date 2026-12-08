@@ -31,7 +31,10 @@ export const LISTING_GRACE_MS = 3 * 60_000;
  */
 export function decide(s) {
   const waited = Math.round((s.now - s.startedAt) / 60_000);
-  if (s.artifactListed) {
+  // Listed is not enough: GitHub lists an artifact while its upload is still being finalised, and
+  // a download then fails ("Artifact not found", digest-mismatch: publish runs 48102398017 and
+  // 48126683033). The producing job has finished its upload step once it has succeeded.
+  if (s.artifactListed && s.job?.status === "completed" && s.job.conclusion === "success") {
     return {
       action: "ready",
       message: `artifact ${s.artifact} is ready (waited ${waited} min)`,

@@ -13,9 +13,19 @@ const base = {
 };
 const at = (min, job, extra = {}) => decide({ ...base, now: min * MIN, job, ...extra });
 
-test("the artifact being listed ends the wait, whatever the job says", () => {
-  assert.equal(at(1, null, { artifactListed: true }).action, "ready");
-  assert.equal(at(99, { status: "completed", conclusion: "failure" }, { artifactListed: true }).action, "ready");
+test("the artifact is ready once it is listed and its job has succeeded", () => {
+  const ok = { status: "completed", conclusion: "success" };
+  assert.equal(at(1, ok, { artifactListed: true }).action, "ready");
+});
+
+test("a listed artifact whose job is still running is not ready yet (upload not finalised)", () => {
+  // publish runs 48102398017 and 48126683033: listed, then "Artifact not found" on download.
+  assert.equal(at(1, { status: "in_progress", conclusion: null }, { artifactListed: true }).action, "wait");
+  assert.equal(at(1, null, { artifactListed: true }).action, "wait");
+});
+
+test("a listed artifact from a job that failed is not used", () => {
+  assert.equal(at(5, { status: "completed", conclusion: "failure" }, { artifactListed: true }).action, "fail");
 });
 
 test("build-payload queued ~20 min for a runner is waited for, not failed", () => {
