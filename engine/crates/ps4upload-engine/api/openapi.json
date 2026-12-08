@@ -538,6 +538,42 @@
         },
         "type": "object"
       },
+      "Destination": {
+        "description": "A saved destination as the API shows it (never the key).",
+        "properties": {
+          "bandwidth_test": {
+            "description": "Twitch: stream without going public (`?bandwidthtest=true`).",
+            "type": "boolean"
+          },
+          "enabled": {
+            "description": "Included when Go live starts.",
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "description": "The user's name for it (defaults to the site's).",
+            "type": "string"
+          },
+          "preset": {
+            "type": "string"
+          },
+          "server": {
+            "description": "Kick: the server URL from the dashboard. Custom: scheme://host[:port] only (the URL as\nentered is kept with the key, since it often carries one).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "preset",
+          "label",
+          "server",
+          "bandwidth_test",
+          "enabled"
+        ],
+        "type": "object"
+      },
       "DestinationInput": {
         "description": "What an add or change asks for.",
         "properties": {
@@ -585,6 +621,34 @@
           }
         },
         "type": "object"
+      },
+      "DestinationView": {
+        "allOf": [
+          {
+            "properties": {
+              "key_hint": {
+                "description": "\"…abcd\": the key's last four characters.",
+                "type": "string"
+              },
+              "key_lost": {
+                "description": "The saved key can't be read any more: the site has to be added again.",
+                "type": "boolean"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "key_hint",
+              "key_lost",
+              "name"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/components/schemas/Destination"
+          }
+        ]
       },
       "DiffReq": {
         "properties": {
@@ -15130,10 +15194,12 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/DestinationView"
+                }
               }
             },
-            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+            "description": "Success."
           },
           "400": {
             "$ref": "#/components/responses/Error",
@@ -15166,7 +15232,7 @@
         ],
         "x-ps4upload": {
           "access": "loopback",
-          "response_schema": "json-unknown"
+          "response_schema": "struct"
         }
       }
     },
@@ -15251,10 +15317,12 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/DestinationView"
+                }
               }
             },
-            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+            "description": "Success."
           },
           "400": {
             "$ref": "#/components/responses/Error",
@@ -15287,7 +15355,7 @@
         ],
         "x-ps4upload": {
           "access": "loopback",
-          "response_schema": "json-unknown"
+          "response_schema": "struct"
         }
       }
     },

@@ -523,7 +523,7 @@ pub(crate) fn view(d: &Destination, s: &Secret) -> DestinationView {
 }
 
 /// The saved destinations.
-pub(crate) struct Store {
+pub(crate) struct DestStore {
     dir: PathBuf,
     key: [u8; 32],
     state: Mutex<Vec<(Destination, Secret)>>,
@@ -547,7 +547,7 @@ struct FileShape {
 const FILE: &str = "stream-destinations.json";
 const KEY_FILE: &str = "stream-destinations.key";
 
-impl Store {
+impl DestStore {
     pub(crate) fn open(dir: &Path) -> anyhow::Result<Self> {
         let in_dir = || format!("using {}", dir.display());
         std::fs::create_dir_all(dir).with_context(in_dir)?;
@@ -578,7 +578,7 @@ impl Store {
                 state.push((st.dest, secret));
             }
         }
-        Ok(Store {
+        Ok(DestStore {
             dir: dir.to_path_buf(),
             key,
             state: Mutex::new(state),
@@ -597,7 +597,10 @@ impl Store {
         self.lock().iter().find(|(d, _)| d.id == id).cloned()
     }
 
-    pub(crate) fn add(&self, inp: &DestinationInput) -> Result<DestinationView, Invalid> {
+    pub(crate) fn add_destination(
+        &self,
+        inp: &DestinationInput,
+    ) -> Result<DestinationView, Invalid> {
         let (mut d, s) = from_input(inp, None)?;
         let mut st = self.lock();
         d.id = new_id(&d.preset, &st);
@@ -610,7 +613,7 @@ impl Store {
         Ok(view(&d, &s))
     }
 
-    pub(crate) fn update(
+    pub(crate) fn update_destination(
         &self,
         id: &str,
         inp: &DestinationInput,
@@ -668,7 +671,7 @@ impl Store {
     }
 }
 
-static STORE: Mutex<Option<Arc<Store>>> = Mutex::new(None);
+static STORE: Mutex<Option<Arc<DestStore>>> = Mutex::new(None);
 /// The last open's failure, so a status poll a second logs it once.
 static STORE_ERROR: Mutex<Option<String>> = Mutex::new(None);
 
@@ -683,23 +686,23 @@ fn store_dir() -> Option<PathBuf> {
 }
 
 /// The saved destinations (in the engine's data folder).
-pub(crate) fn store() -> Result<Arc<Store>, String> {
+pub(crate) fn store() -> Result<Arc<DestStore>, String> {
     store_from(&STORE, store_dir())
 }
 
 /// A failure is not kept: a file that was locked or damaged is read again on the next call, so
 /// fixing it needs no restart.
 fn store_from(
-    slot: &Mutex<Option<Arc<Store>>>,
+    slot: &Mutex<Option<Arc<DestStore>>>,
     dir: Option<PathBuf>,
-) -> Result<Arc<Store>, String> {
+) -> Result<Arc<DestStore>, String> {
     let mut g = slot.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(s) = g.as_ref() {
         return Ok(s.clone());
     }
     let opened = dir
         .ok_or_else(|| "no home folder to keep stream keys in; set PS4UPLOAD_DATA_DIR".to_string())
-        .and_then(|dir| Store::open(&dir).map_err(|e| format!("{e:#}")));
+        .and_then(|dir| DestStore::open(&dir).map_err(|e| format!("{e:#}")));
     let mut last = STORE_ERROR.lock().unwrap_or_else(|e| e.into_inner());
     match opened {
         Ok(s) => {

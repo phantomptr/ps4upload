@@ -1326,7 +1326,7 @@ pub async fn add_destination(Json(inp): Json<golive_dest::DestinationInput>) -> 
         Ok(s) => s,
         Err(e) => return err(StatusCode::INTERNAL_SERVER_ERROR, "store", e),
     };
-    match store.add(&inp) {
+    match store.add_destination(&inp) {
         Ok(v) => {
             ps4upload_core::clog!(
                 Info,
@@ -1350,7 +1350,7 @@ pub async fn update_destination(
         Ok(s) => s,
         Err(e) => return err(StatusCode::INTERNAL_SERVER_ERROR, "store", e),
     };
-    match store.update(&id, &inp) {
+    match store.update_destination(&id, &inp) {
         Ok(v) => Json(v).into_response(),
         Err(e) => invalid(e),
     }

@@ -225,10 +225,10 @@ fn the_key_hint_shows_only_the_last_four() {
 fn keys_are_encrypted_at_rest_and_never_in_the_view() {
     let dir = tmp();
     let key = "live_987654321_SuperSecretKey";
-    let st = Store::open(&dir).unwrap();
+    let st = DestStore::open(&dir).unwrap();
     let mut i = input("twitch", key);
     i.label = Some("My channel".into());
-    let v = st.add(&i).unwrap();
+    let v = st.add_destination(&i).unwrap();
     assert_eq!(v.key_hint, "…tKey");
     assert_eq!(v.dest.label, "My channel");
     // Not in the file, not in what the API shows.
@@ -253,7 +253,7 @@ fn keys_are_encrypted_at_rest_and_never_in_the_view() {
         assert_eq!(m & 0o077, 0);
     }
     // It comes back after a reopen.
-    let st2 = Store::open(&dir).unwrap();
+    let st2 = DestStore::open(&dir).unwrap();
     let (d, s) = st2.get(&v.dest.id).unwrap();
     assert_eq!(s.key, key);
     assert_eq!(d.preset, "twitch");
@@ -262,15 +262,15 @@ fn keys_are_encrypted_at_rest_and_never_in_the_view() {
         bandwidth_test: Some(true),
         ..Default::default()
     };
-    let v2 = st2.update(&v.dest.id, &ch).unwrap();
+    let v2 = st2.update_destination(&v.dest.id, &ch).unwrap();
     assert!(v2.dest.bandwidth_test);
     assert_eq!(st2.get(&v.dest.id).unwrap().1.key, key);
     ch.key = Some("live_new_key_0000".into());
-    st2.update(&v.dest.id, &ch).unwrap();
+    st2.update_destination(&v.dest.id, &ch).unwrap();
     assert_eq!(st2.get(&v.dest.id).unwrap().1.key, "live_new_key_0000");
     // A replaced key file: the secret is gone, the destination stays.
     std::fs::write(dir.join(KEY_FILE), [7u8; 32]).unwrap();
-    let st3 = Store::open(&dir).unwrap();
+    let st3 = DestStore::open(&dir).unwrap();
     let (_, s) = st3.get(&v.dest.id).unwrap();
     assert!(s.key.is_empty());
     assert!(st3.remove(&v.dest.id));
@@ -286,15 +286,17 @@ fn a_change_names_only_what_changes() {
     assert_eq!(inp.preset, "");
     assert_eq!(inp.enabled, Some(false));
     let dir = tmp();
-    let st = Store::open(&dir).unwrap();
-    let v = st.add(&input("twitch", "live_987654321_key")).unwrap();
-    let v2 = st.update(&v.dest.id, &inp).unwrap();
+    let st = DestStore::open(&dir).unwrap();
+    let v = st
+        .add_destination(&input("twitch", "live_987654321_key"))
+        .unwrap();
+    let v2 = st.update_destination(&v.dest.id, &inp).unwrap();
     assert!(!v2.dest.enabled);
     assert_eq!(v2.dest.preset, "twitch");
     assert_eq!(st.get(&v.dest.id).unwrap().1.key, "live_987654321_key"); // gitleaks:allow (a made-up key)
                                                                          // An add still has to say which site.
     let add: DestinationInput = serde_json::from_str(r#"{"key":"abcd1234"}"#).unwrap();
-    assert_eq!(st.add(&add).unwrap_err().0, "preset_unknown");
+    assert_eq!(st.add_destination(&add).unwrap_err().0, "preset_unknown");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -332,17 +334,17 @@ fn a_custom_urls_query_stays_a_query_after_the_key() {
 #[test]
 fn a_secret_that_cant_be_read_survives_saves_until_the_key_file_comes_back() {
     let dir = tmp();
-    let st = Store::open(&dir).unwrap();
+    let st = DestStore::open(&dir).unwrap();
     let key = "live_987654321_SuperSecretKey";
-    let a = st.add(&input("twitch", key)).unwrap();
+    let a = st.add_destination(&input("twitch", key)).unwrap();
     let mut custom = input("custom", "k3y-1234");
     custom.url = Some("rtmp://me:pw@host/app".into());
-    let b = st.add(&custom).unwrap();
+    let b = st.add_destination(&custom).unwrap();
     let good_key = std::fs::read(dir.join(KEY_FILE)).unwrap();
     drop(st);
 
     std::fs::write(dir.join(KEY_FILE), [7u8; 32]).unwrap();
-    let st = Store::open(&dir).unwrap();
+    let st = DestStore::open(&dir).unwrap();
     let shown = st.list();
     assert!(shown.iter().all(|v| v.key_lost && v.key_hint.is_empty()));
     // Nothing to publish with, for either kind.
@@ -352,14 +354,25 @@ fn a_secret_that_cant_be_read_survives_saves_until_the_key_file_comes_back() {
     }
     // Ticking the site off works, and so does a change to another one (both save the file).
     let off: DestinationInput = serde_json::from_str(r#"{"enabled":false}"#).unwrap();
-    assert!(!st.update(&a.dest.id, &off).unwrap().dest.enabled);
-    assert!(!st.update(&b.dest.id, &off).unwrap().dest.enabled);
-    st.add(&input("youtube", "aaaa-bbbb-cccc")).unwrap();
+    assert!(
+        !st.update_destination(&a.dest.id, &off)
+            .unwrap()
+            .dest
+            .enabled
+    );
+    assert!(
+        !st.update_destination(&b.dest.id, &off)
+            .unwrap()
+            .dest
+            .enabled
+    );
+    st.add_destination(&input("youtube", "aaaa-bbbb-cccc"))
+        .unwrap();
     drop(st);
 
     // The right key file back: the keys are there.
     std::fs::write(dir.join(KEY_FILE), &good_key).unwrap();
-    let st = Store::open(&dir).unwrap();
+    let st = DestStore::open(&dir).unwrap();
     assert_eq!(st.get(&a.dest.id).unwrap().1.key, key);
     let (_, s) = st.get(&b.dest.id).unwrap();
     assert_eq!(s.key, "k3y-1234");
@@ -369,15 +382,15 @@ fn a_secret_that_cant_be_read_survives_saves_until_the_key_file_comes_back() {
 
     // A new key entered for one under the wrong key file replaces what could not be read.
     std::fs::write(dir.join(KEY_FILE), [7u8; 32]).unwrap();
-    let st = Store::open(&dir).unwrap();
+    let st = DestStore::open(&dir).unwrap();
     let fresh = DestinationInput {
         key: Some("live_new_key_0000".into()),
         ..Default::default()
     };
-    let v = st.update(&a.dest.id, &fresh).unwrap();
+    let v = st.update_destination(&a.dest.id, &fresh).unwrap();
     assert!(!v.key_lost);
     assert_eq!(v.key_hint, "…0000");
-    let st2 = Store::open(&dir).unwrap();
+    let st2 = DestStore::open(&dir).unwrap();
     assert_eq!(st2.get(&a.dest.id).unwrap().1.key, "live_new_key_0000");
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -386,7 +399,7 @@ fn a_secret_that_cant_be_read_survives_saves_until_the_key_file_comes_back() {
 fn a_damaged_key_file_is_set_aside_and_never_half_written() {
     let dir = tmp();
     std::fs::write(dir.join(KEY_FILE), b"short").unwrap();
-    let _st = Store::open(&dir).unwrap();
+    let _st = DestStore::open(&dir).unwrap();
     assert_eq!(
         std::fs::read(dir.join("stream-destinations.bad")).unwrap(),
         b"short"
