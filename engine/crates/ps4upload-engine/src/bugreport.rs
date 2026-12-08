@@ -1,0 +1,454 @@
+//! `POST /api/bugreport`: one zip with what helps to understand a problem, addresses and user
+//! names masked (after ps5upload's bug report, `client/src-tauri/src/commands/bug_report.rs`).
+//!
+//! - `report.json`: app and engine versions, this computer's OS, the console's status and
+//!   firmware when it answers.
+//! - `report.md`: the same, readable, with what the person wrote.
+//! - `logs/engine.log`: the end of the engine's log; `logs/app.jsonl`: the app's lines.
+//! - `console/startup.log`, `console/startup.log.old`, `console/stderr.log`: from the PS4's helper
+//!   when it answers (read with `fs.read`, at most [`CONSOLE_LOG_MAX`] each, the end kept).
+//!
+//! Masked in every file: IPv4 and bracketed IPv6 addresses (`<ip-1>`, the same number for the
+//! same address everywhere), MAC addresses (`<mac>`), home folders (`/Users/<name>`,
+//! `/home/<name>`, `C:\Users\<name>` become `~`) and PINs. No key is ever read into a report.
+//!
+//! Written to the Downloads folder (the same lookup the desktop app's own downloads use), else
+//! the engine's data folder.
+
+use std::io::Write;
+use std::path::{Path, PathBuf};
+
+use serde_json::{json, Value};
+
+use ps4upload_ava1::Client;
+
+/// The most kept of each console log (its end).
+pub const CONSOLE_LOG_MAX: u64 = 1 << 20;
+/// The most kept of the engine log (its end).
+pub const ENGINE_LOG_MAX: u64 = 2 << 20;
+/// The console logs, as named in the zip.
+pub const CONSOLE_LOGS: &[(&str, &str)] = &[
+    ("/data/ps4upload/startup.log", "console/startup.log"),
+    ("/data/ps4upload/startup.log.old", "console/startup.log.old"),
+    ("/data/ps4upload/stderr.log", "console/stderr.log"),
+];
+
+fn is_word(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b == b'_'
+}
+
+/// A PIN after the word `pin`: `PIN: 12345678` becomes `PIN: <removed>`.
+fn replace_pins(s: &str) -> String {
+    let b = s.as_bytes();
+    let lower = s.to_ascii_lowercase();
+    let mut out = String::with_capacity(s.len());
+    let (mut cursor, mut from) = (0, 0);
+    while let Some(rel) = lower[from..].find("pin") {
+        let at = from + rel;
+        from = at + 3;
+        if (at > 0 && is_word(b[at - 1])) || b.get(at + 3).is_some_and(|c| is_word(*c)) {
+            continue;
+        }
+        let mut i = at + 3;
+        while i < b.len()
+            && i - (at + 3) < 8
+            && matches!(b[i], b':' | b'=' | b'"' | b'\\' | b' ' | b'\t')
+        {
+            i += 1;
+        }
+        let digits = b[i..].iter().take_while(|c| c.is_ascii_digit()).count();
+        if i > at + 3 && digits >= 4 {
+            out.push_str(&s[cursor..i]);
+            out.push_str("<removed>");
+            cursor = i + digits;
+            from = cursor;
+        }
+    }
+    out.push_str(&s[cursor..]);
+    out
+}
+
+/// `/Users/<name>`, `/home/<name>` and `X:\Users\<name>` (also JSON-escaped) become `~`.
+fn replace_home_dirs(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = String::with_capacity(s.len());
+    let (mut cursor, mut i) = (0, 0);
+    let end_of_name = |mut j: usize, sep: u8| {
+        while j < b.len()
+            && b[j] != sep
+            && !b[j].is_ascii_whitespace()
+            && b[j] != b'"'
+            && b[j] != b'/'
+            && b[j] != b'\\'
+        {
+            j += 1;
+        }
+        j
+    };
+    while i < b.len() {
+        if !b[i].is_ascii() {
+            i += 1;
+            continue;
+        }
+        let rest = &s[i..];
+        if let Some(p) = ["/Users/", "/home/"].iter().find(|p| rest.starts_with(**p)) {
+            let name_end = end_of_name(i + p.len(), b'/');
+            if name_end > i + p.len() {
+                out.push_str(&s[cursor..i]);
+                out.push('~');
+                (cursor, i) = (name_end, name_end);
+                continue;
+            }
+        }
+        if i + 2 < b.len() && b[i].is_ascii_alphabetic() && b[i + 1] == b':' && b[i + 2] == b'\\' {
+            let mut k = i + 2;
+            while k < b.len() && b[k] == b'\\' {
+                k += 1;
+            }
+            let sep = &s[i + 2..k];
+            let users = s[k..]
+                .get(.."Users".len())
+                .is_some_and(|u| u.eq_ignore_ascii_case("Users"));
+            if users && s[k + "Users".len()..].starts_with(sep) {
+                let name_start = k + "Users".len() + sep.len();
+                let name_end = end_of_name(name_start, b'\\');
+                if name_end > name_start {
+                    out.push_str(&s[cursor..i]);
+                    out.push('~');
+                    (cursor, i) = (name_end, name_end);
+                    continue;
+                }
+            }
+        }
+        i += 1;
+    }
+    out.push_str(&s[cursor..]);
+    out
+}
+
+/// `aa:bb:cc:dd:ee:ff` (not inside a longer word) becomes `<mac>`.
+fn replace_macs(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = String::with_capacity(s.len());
+    let (mut cursor, mut i) = (0, 0);
+    while i + 17 <= b.len() {
+        let w = &b[i..i + 17];
+        let is_mac = (0..6)
+            .all(|k| w[k * 3].is_ascii_hexdigit() && w[k * 3 + 1].is_ascii_hexdigit())
+            && (0..5).all(|k| w[k * 3 + 2] == b':');
+        let bounded = (i == 0 || !is_word(b[i - 1])) && (i + 17 == b.len() || !is_word(b[i + 17]));
+        if is_mac && bounded {
+            out.push_str(&s[cursor..i]);
+            out.push_str("<mac>");
+            cursor = i + 17;
+            i += 17;
+        } else {
+            i += 1;
+        }
+    }
+    out.push_str(&s[cursor..]);
+    out
+}
+
+/// Masks one report's text; an address keeps its number across every file of the report.
+#[derive(Default)]
+pub struct Redactor {
+    ips: Vec<String>,
+}
+
+impl Redactor {
+    fn ip(&mut self, addr: &str) -> String {
+        let n = match self.ips.iter().position(|a| a == addr) {
+            Some(i) => i + 1,
+            None => {
+                self.ips.push(addr.to_string());
+                self.ips.len()
+            }
+        };
+        format!("<ip-{n}>")
+    }
+
+    fn replace_ipv6(&mut self, s: &str) -> String {
+        let b = s.as_bytes();
+        let mut out = String::with_capacity(s.len());
+        let (mut cursor, mut i) = (0, 0);
+        while i < b.len() {
+            if b[i] != b'[' {
+                i += 1;
+                continue;
+            }
+            let Some(close) = b[i + 1..]
+                .iter()
+                .position(|c| *c == b']')
+                .map(|p| i + 1 + p)
+            else {
+                break;
+            };
+            let inner = &s[i + 1..close];
+            if inner.contains(':') && inner.bytes().all(|c| c.is_ascii_hexdigit() || c == b':') {
+                out.push_str(&s[cursor..i]);
+                out.push('[');
+                let p = self.ip(inner);
+                out.push_str(&p);
+                out.push(']');
+                cursor = close + 1;
+            }
+            i = close + 1;
+        }
+        out.push_str(&s[cursor..]);
+        out
+    }
+
+    /// Exactly four dotted 1-3 digit parts; longer dotted runs (versions) are left alone.
+    fn replace_ipv4(&mut self, s: &str) -> String {
+        let b = s.as_bytes();
+        let mut out = String::with_capacity(s.len());
+        let (mut cursor, mut i) = (0, 0);
+        while i < b.len() {
+            let prev_ok = i == 0
+                || (!b[i - 1].is_ascii_digit()
+                    && (b[i - 1] != b'.'
+                        || (i >= 2
+                            && (b[i - 2].is_ascii_alphabetic()
+                                || b[i - 2] == b'_'
+                                || b[i - 2] == b'-'))));
+            if !b[i].is_ascii_digit() || !prev_ok {
+                i += 1;
+                continue;
+            }
+            let start = i;
+            while i < b.len() && (b[i].is_ascii_digit() || b[i] == b'.') {
+                i += 1;
+            }
+            if i > start && b[i - 1] == b'.' {
+                i -= 1;
+            }
+            let candidate = &s[start..i];
+            let parts: Vec<&str> = candidate.split('.').collect();
+            let is_ipv4 = parts.len() == 4
+                && parts.iter().all(|p| {
+                    !p.is_empty() && p.len() <= 3 && p.bytes().all(|c| c.is_ascii_digit())
+                });
+            if is_ipv4 {
+                out.push_str(&s[cursor..start]);
+                let p = self.ip(candidate);
+                out.push_str(&p);
+                cursor = i;
+            }
+        }
+        out.push_str(&s[cursor..]);
+        out
+    }
+
+    pub fn text(&mut self, s: &str) -> String {
+        let out = replace_pins(s);
+        let out = replace_home_dirs(&out);
+        let out = replace_macs(&out);
+        let out = self.replace_ipv6(&out);
+        self.replace_ipv4(&out)
+    }
+}
+
+/// `YYYYMMDD-HHMMSS` (UTC) of a Unix time in seconds.
+pub fn stamp(secs: u64) -> String {
+    let days = (secs / 86_400) as i64;
+    let rem = secs % 86_400;
+    // Civil date from days since 1970-01-01 (Howard Hinnant's algorithm).
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!(
+        "{y:04}{m:02}{d:02}-{:02}{:02}{:02}",
+        rem / 3600,
+        rem / 60 % 60,
+        rem % 60
+    )
+}
+
+/// What the request asked for.
+#[derive(Debug, Default, serde::Deserialize)]
+pub struct Request {
+    #[serde(alias = "host", alias = "console")]
+    pub addr: Option<String>,
+    pub what_happened: Option<String>,
+    pub app_log: Option<Vec<Value>>,
+    pub app_version: Option<String>,
+}
+
+/// The finished report.
+#[derive(Debug, serde::Serialize)]
+pub struct Written {
+    pub path: String,
+    pub name: String,
+    pub bytes: u64,
+}
+
+/// The end of a console file (at most [`CONSOLE_LOG_MAX`] bytes); `None` when it cannot be read.
+async fn console_tail(client: &Client, addr: &str, path: &str) -> Option<Vec<u8>> {
+    let st = client.fs_stat(addr, path).await.ok()?;
+    let mut offset = st.size.saturating_sub(CONSOLE_LOG_MAX);
+    let mut out = Vec::new();
+    loop {
+        let r = client
+            .fs_read(addr, path, offset, ps4upload_ava1::gen::FS_READ_MAX)
+            .await
+            .ok()?;
+        offset += r.data.len() as u64;
+        out.extend_from_slice(&r.data);
+        if r.eof != 0 || r.data.is_empty() || out.len() as u64 >= CONSOLE_LOG_MAX {
+            return Some(out);
+        }
+    }
+}
+
+/// The folder a report goes to: `explicit`, else Downloads, else the data folder.
+pub fn report_dir(explicit: Option<&Path>, data_dir: Option<&Path>) -> Option<PathBuf> {
+    if let Some(d) = explicit {
+        return Some(d.to_path_buf());
+    }
+    dirs::download_dir()
+        .filter(|d| d.is_dir())
+        .or_else(|| data_dir.map(Path::to_path_buf))
+}
+
+/// Builds the report and writes it into `dir`.
+pub async fn build(
+    client: Option<&Client>,
+    req: Request,
+    dir: &Path,
+    status: Option<Value>,
+) -> Result<Written, String> {
+    let mut red = Redactor::default();
+    let now = crate::logs::now_ms() / 1000;
+    let mut files: Vec<(String, Vec<u8>)> = Vec::new();
+    let mut console_files = Vec::new();
+    if let (Some(c), Some(addr)) = (client, req.addr.as_deref()) {
+        if status.is_some() {
+            for (remote, name) in CONSOLE_LOGS {
+                if let Some(b) = console_tail(c, addr, remote).await {
+                    let text = red.text(&String::from_utf8_lossy(&b));
+                    console_files.push(*name);
+                    files.push((name.to_string(), text.into_bytes()));
+                }
+            }
+        }
+    }
+    let report = json!({
+        "app_version": req.app_version,
+        "engine_version": crate::VERSION,
+        "os": std::env::consts::OS,
+        "arch": std::env::consts::ARCH,
+        "created_unix": now,
+        "console": {
+            "asked": req.addr.is_some(),
+            "reachable": status.is_some(),
+            "firmware": status.as_ref().and_then(|s| s.get("firmware")).cloned(),
+            "status": status,
+        },
+        "console_logs": console_files,
+    });
+    let report_text = red.text(&serde_json::to_string_pretty(&report).unwrap_or_default());
+    let what = red.text(req.what_happened.as_deref().unwrap_or("").trim());
+    let md = format!(
+        "# PS4Upload bug report\n\n- Created: {} UTC\n- App: {}\n- Engine: {}\n- Computer: {} ({})\n- Console: {}\n- Firmware: {}\n\n## What happened\n\n{}\n",
+        stamp(now),
+        req.app_version.as_deref().unwrap_or("unknown"),
+        crate::VERSION,
+        std::env::consts::OS,
+        std::env::consts::ARCH,
+        if req.addr.is_none() {
+            "not asked"
+        } else if status.is_some() {
+            "answered"
+        } else {
+            "did not answer"
+        },
+        status
+            .as_ref()
+            .and_then(|s| s.get("firmware"))
+            .and_then(Value::as_str)
+            .unwrap_or("unknown"),
+        if what.is_empty() { "(not given)" } else { &what },
+    );
+    let engine_log = red.text(&crate::logs::tail_text(ENGINE_LOG_MAX));
+    let app_log: String = req
+        .app_log
+        .unwrap_or_default()
+        .iter()
+        .map(|v| {
+            let line = match v {
+                Value::String(s) => s.clone(),
+                other => other.to_string(),
+            };
+            red.text(&line.replace('\n', " ")) + "\n"
+        })
+        .collect();
+    let mut all = vec![
+        ("report.json".to_string(), report_text.into_bytes()),
+        ("report.md".to_string(), red.text(&md).into_bytes()),
+        ("logs/engine.log".to_string(), engine_log.into_bytes()),
+        ("logs/app.jsonl".to_string(), app_log.into_bytes()),
+    ];
+    all.append(&mut files);
+
+    std::fs::create_dir_all(dir).map_err(|e| format!("cannot use {}: {e}", dir.display()))?;
+    let base = format!("ps4upload-report-{}", stamp(now));
+    let (mut name, mut n) = (format!("{base}.zip"), 1);
+    while dir.join(&name).exists() {
+        n += 1;
+        name = format!("{base}-{n}.zip");
+    }
+    let path = dir.join(&name);
+    let write = || -> Result<u64, String> {
+        let f =
+            std::fs::File::create(&path).map_err(|e| format!("create {}: {e}", path.display()))?;
+        let mut z = zip::ZipWriter::new(f);
+        let opts = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Deflated);
+        for (n, body) in &all {
+            z.start_file(n.as_str(), opts).map_err(|e| e.to_string())?;
+            z.write_all(body).map_err(|e| e.to_string())?;
+        }
+        let f = z.finish().map_err(|e| e.to_string())?;
+        f.metadata().map(|m| m.len()).map_err(|e| e.to_string())
+    };
+    match write() {
+        Ok(bytes) => Ok(Written {
+            path: path.to_string_lossy().into_owned(),
+            name,
+            bytes,
+        }),
+        Err(e) => {
+            let _ = std::fs::remove_file(&path);
+            Err(e)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn addresses_and_names_are_masked() {
+        let mut r = Redactor::default();
+        let t = r.text("to 192.168.1.20:9120 from /Users/bob/x and C:\\Users\\amy\\y, v1.2.3.4.5");
+        assert_eq!(t, "to <ip-1>:9120 from ~/x and ~\\y, v1.2.3.4.5");
+        let t =
+            r.text("again 192.168.1.20, [fe80::1], aa:bb:cc:dd:ee:ff, /home/eve/x PIN: 12345678");
+        assert_eq!(t, "again <ip-1>, [<ip-2>], <mac>, ~/x PIN: <removed>");
+        assert_eq!(r.text("version 0.1.0"), "version 0.1.0");
+    }
+
+    #[test]
+    fn stamps_are_utc_dates() {
+        assert_eq!(stamp(0), "19700101-000000");
+        assert_eq!(stamp(1_796_601_600 + 3661), "20261207-010101");
+    }
+}

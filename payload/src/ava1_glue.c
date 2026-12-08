@@ -9,8 +9,8 @@
  *
  * Methods: the AVA1 core (node.info, pairing.open, the data plane: uploads, downloads, job.copy,
  * job.status/cancel/list/parked/discard, job.run), node.status, node.shutdown, fs.list, fs.stat,
- * fs.mkdir, fs.freespace, and job.run DELETE. Everything else answers ERR_UNKNOWN_METHOD with the
- * cause "unsupported". */
+ * fs.mkdir, fs.rename, fs.read, fs.freespace, and job.run DELETE. Everything else answers
+ * ERR_UNKNOWN_METHOD with the cause "unsupported". */
 #include "ava1_glue.h"
 
 #include <errno.h>
@@ -156,6 +156,8 @@ static int rpc(uint16_t method, const uint8_t *body, uint32_t body_len, uint8_t 
     case AVA1_METHOD_FS_LIST: return mgmt_fs_list(body, body_len, out, cap, out_len);
     case AVA1_METHOD_FS_STAT: return mgmt_fs_stat(body, body_len, out, cap, out_len);
     case AVA1_METHOD_FS_MKDIR: return mgmt_fs_mkdir(body, body_len, out, cap, out_len);
+    case AVA1_METHOD_FS_RENAME: return mgmt_fs_rename(body, body_len, out, cap, out_len);
+    case AVA1_METHOD_FS_READ: return mgmt_fs_read(body, body_len, out, cap, out_len);
     case AVA1_METHOD_FS_FREESPACE: return mgmt_fs_freespace(body, body_len, out, cap, out_len);
     default: return mgmt_error(out, cap, out_len, AVA1_ERR_UNKNOWN_METHOD, "unsupported");
     }

@@ -4,6 +4,7 @@
 
 #include <dirent.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -239,6 +240,125 @@ int mgmt_fs_freespace(const uint8_t *req, uint32_t n, uint8_t *out, size_t cap, 
     r.dev = (uint64_t)st.st_dev;
     ava1_w_init(&w, out, cap);
     if (ava1_fs_free_space_encode(&r, &w) != 0) return mgmt_error(out, cap, out_len, AVA1_ERR_INTERNAL, "reply truncated");
+    *out_len = w.len;
+    return AVA1_STATUS_OK;
+}
+
+/* The folder holding `p` ("/" for a top-level name) into dir. */
+static void parent_of(const char *p, char *dir, size_t cap) {
+    char *slash;
+    snprintf(dir, cap, "%s", p);
+    slash = strrchr(dir, '/');
+    if (slash == dir) dir[1] = 0;
+    else if (slash) *slash = 0;
+}
+
+/* fs.rename: a move on ONE drive only. rename(2) across drives panics the PS5's kernel instead of
+ * failing with EXDEV, and the PS4's kernel is untested: both ends' devices are compared first and
+ * anything but a proven "same device" is refused (fail closed). A destination that is itself a
+ * mount point is refused too. */
+int mgmt_fs_rename(const uint8_t *req, uint32_t n, uint8_t *out, size_t cap, size_t *out_len) {
+    ava1_fs_rename_t q;
+    char from[FS_PATH_MAX], to[FS_PATH_MAX], to_dir[FS_PATH_MAX];
+    struct stat src, dir, dst;
+    size_t len;
+    if (ava1_fs_rename_decode(req, n, &q) != 0) return mgmt_error(out, cap, out_len, AVA1_ERR_PROTOCOL, "bad FsRename request");
+    if (take_path(q.from, q.from_len, from) != 0 || take_path(q.to, q.to_len, to) != 0)
+        return mgmt_error(out, cap, out_len, AVA1_ERR_PATH, "fs_move_path_not_allowed");
+    len = strlen(from);
+    while (len > 1 && from[len - 1] == '/') from[--len] = 0;
+    len = strlen(to);
+    while (len > 1 && to[len - 1] == '/') to[--len] = 0;
+    if (!path_may_write(from) || !path_may_write(to) || path_tree_op_refused(from) || path_tree_op_refused(to))
+        return mgmt_error(out, cap, out_len, AVA1_ERR_PATH, "fs_move_path_not_allowed");
+    if (strcmp(from, to) == 0) return mgmt_error(out, cap, out_len, AVA1_ERR_PATH, "fs_move_same_path");
+    parent_of(to, to_dir, sizeof to_dir);
+    if (lstat(from, &src) != 0) return errno_error(out, cap, out_len, "fs_move_stat_failed", errno);
+    if (stat(to_dir, &dir) != 0) return errno_error(out, cap, out_len, "fs_move_dest_dir", errno);
+    if (!S_ISDIR(dir.st_mode)) return mgmt_error(out, cap, out_len, AVA1_ERR_PATH, "fs_move_dest_dir_not_dir");
+    if (lstat(to, &dst) == 0) {
+        if (dst.st_dev != dir.st_dev) return mgmt_error(out, cap, out_len, AVA1_ERR_PATH, "fs_move_dest_is_mount_point");
+        if (!q.overwrite) return mgmt_error(out, cap, out_len, AVA1_ERR_EXISTS, "fs_move_exists");
+    } else if (errno != ENOENT) {
+        return errno_error(out, cap, out_len, "fs_move_dest_stat", errno);
+    }
+    /* A folder that is itself a mount point (a drive's own folder) never moves. */
+    if (S_ISDIR(src.st_mode)) {
+        char from_dir[FS_PATH_MAX];
+        struct stat fp;
+        parent_of(from, from_dir, sizeof from_dir);
+        if (stat(from_dir, &fp) != 0 || fp.st_dev != src.st_dev)
+            return mgmt_error(out, cap, out_len, AVA1_ERR_PATH, "fs_move_source_is_mount_point");
+    }
+    if (src.st_dev != dir.st_dev) return mgmt_error(out, cap, out_len, AVA1_ERR_CROSS_DEVICE, "fs_move_cross_mount");
+    if (rename(from, to) != 0) {
+        if (errno == EXDEV) return mgmt_error(out, cap, out_len, AVA1_ERR_CROSS_DEVICE, "fs_move_cross_mount");
+        return errno_error(out, cap, out_len, "fs_move_failed", errno);
+    }
+    *out_len = 0;
+    return AVA1_STATUS_OK;
+}
+
+/* fs.read: at most AVA1_FS_READ_MAX bytes (and what fits the reply) of a regular file from
+ * `offset`. A short reply always means the end of the file (eof = 1). The trust store is never
+ * readable (path_may_read); outside the writable roots only with FSR_UNSAFE. */
+int mgmt_fs_read(const uint8_t *req, uint32_t n, uint8_t *out, size_t cap, size_t *out_len) {
+    ava1_fs_read_t q;
+    ava1_fs_read_result_t res;
+    ava1_w_t w;
+    char path[FS_PATH_MAX];
+    struct stat st;
+    uint8_t *buf;
+    uint64_t want;
+    size_t got = 0;
+    int fd, rc;
+    if (ava1_fs_read_decode(req, n, &q) != 0) return mgmt_error(out, cap, out_len, AVA1_ERR_PROTOCOL, "bad FsRead request");
+    if (take_path(q.path, q.path_len, path) != 0 || !path_may_read(path, (q.flags & AVA1_FSR_UNSAFE) != 0))
+        return mgmt_error(out, cap, out_len, AVA1_ERR_PATH, "fs_read_path_not_allowed");
+    want = q.len > AVA1_FS_READ_MAX ? AVA1_FS_READ_MAX : q.len;
+    if (want + 16 > cap) want = cap > 16 ? cap - 16 : 0; /* room for the reply's framing */
+    fd = open(path, O_RDONLY | O_NONBLOCK); /* a FIFO must not block: fstat refuses it below */
+    if (fd < 0) {
+        int e = errno;
+        if (e == ENOENT || e == ENOTDIR) return errno_error(out, cap, out_len, "fs_read_stat_failed", e);
+        return errno_error(out, cap, out_len, "fs_read_open_failed", e);
+    }
+    if (fstat(fd, &st) != 0) {
+        int e = errno;
+        close(fd);
+        return errno_error(out, cap, out_len, "fs_read_stat_failed", e);
+    }
+    if (!S_ISREG(st.st_mode)) {
+        close(fd);
+        return mgmt_error(out, cap, out_len, AVA1_ERR_IO, "fs_read_not_regular_file");
+    }
+    if ((uint64_t)st.st_size <= q.offset) want = 0;
+    else if ((uint64_t)st.st_size - q.offset < want) want = (uint64_t)st.st_size - q.offset;
+    if (!(buf = malloc(want ? (size_t)want : 1))) {
+        close(fd);
+        return mgmt_error(out, cap, out_len, AVA1_ERR_INTERNAL, "fs_read_oom");
+    }
+    while (got < (size_t)want) {
+        ssize_t r = pread(fd, buf + got, (size_t)want - got, (off_t)(q.offset + got));
+        if (r < 0) {
+            int e = errno;
+            if (e == EINTR) continue;
+            close(fd);
+            free(buf);
+            return errno_error(out, cap, out_len, "fs_read_read_failed", e);
+        }
+        if (r == 0) break;
+        got += (size_t)r;
+    }
+    close(fd);
+    memset(&res, 0, sizeof res);
+    res.data = buf;
+    res.data_len = (uint32_t)got;
+    res.eof = (uint8_t)(q.offset + got >= (uint64_t)st.st_size);
+    ava1_w_init(&w, out, cap);
+    rc = ava1_fs_read_result_encode(&res, &w);
+    free(buf);
+    if (rc != 0) return mgmt_error(out, cap, out_len, AVA1_ERR_INTERNAL, "reply truncated");
     *out_len = w.len;
     return AVA1_STATUS_OK;
 }

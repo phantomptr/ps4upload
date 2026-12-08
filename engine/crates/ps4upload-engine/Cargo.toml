@@ -21,7 +21,13 @@ ps4upload-core = { path = "../ps4upload-core" }
 serde.workspace = true
 tower-http.workspace = true
 serde_json.workspace = true
-tokio = { workspace = true, features = ["rt-multi-thread", "macros", "net", "signal"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "net", "signal", "sync", "time"] }
+# The file download's body stream (already in the tree through axum).
+futures-util = { version = "0.3", default-features = false }
+# The bug report's zip: the same version and features as ps5upload's engine.
+zip = { version = "9", default-features = false, features = ["deflate"] }
+# The Downloads folder for bug reports: the lookup the desktop app's own downloads use.
+dirs = "7"
 
 [dev-dependencies]
 ps4upload-ava1 = { path = "../ps4upload-ava1", features = ["test-node"] }

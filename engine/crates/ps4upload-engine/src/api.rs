@@ -1,0 +1,530 @@
+//! The routes of docs/API.md beyond the console basics in lib.rs: pairing, files on the PS4,
+//! transfers, jobs, logs and the bug report.
+
+use std::collections::HashMap;
+use std::sync::Mutex;
+
+use axum::body::{Body, Bytes};
+use axum::extract::{Path as UrlPath, Query, State};
+use axum::http::{header, StatusCode};
+use axum::response::{IntoResponse, Response};
+use axum::Json;
+use ps4upload_ava1::{gen, Client};
+use serde::Deserialize;
+use serde_json::{json, Value};
+
+use crate::transfers::Change;
+use crate::{api_err, ava1_err, kind_name, missing_addr, need_addr, no_client, AppState};
+
+/// Job kinds by `JobEntry.kind`, with the operations this engine started named by what they do.
+fn job_kind(kind: u8) -> &'static str {
+    match kind {
+        1 => "upload",
+        2 => "download",
+        3 => "copy",
+        _ => "operation",
+    }
+}
+
+/// The console jobs this engine started, by id: what they are (`delete`).
+pub fn started_jobs() -> &'static Mutex<HashMap<String, &'static str>> {
+    static J: std::sync::OnceLock<Mutex<HashMap<String, &'static str>>> =
+        std::sync::OnceLock::new();
+    J.get_or_init(Mutex::default)
+}
+
+fn absolute(p: Option<String>) -> Option<String> {
+    p.map(|p| p.trim().to_string())
+        .filter(|p| p.starts_with('/') && !p.contains('\0'))
+}
+
+fn bad_path() -> Response {
+    api_err(
+        StatusCode::BAD_REQUEST,
+        "bad_request",
+        "path must be absolute",
+    )
+}
+
+fn client_and_addr(
+    st: &AppState,
+    addr: Option<String>,
+) -> Result<(std::sync::Arc<Client>, String), Box<Response>> {
+    let Some(addr) = need_addr(addr) else {
+        return Err(Box::new(missing_addr()));
+    };
+    let Some(c) = st.client.clone() else {
+        return Err(Box::new(no_client()));
+    };
+    Ok((c, addr))
+}
+
+#[derive(Deserialize)]
+pub struct PathQuery {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+    path: Option<String>,
+}
+
+/// `GET /api/ps4/fs/stat?addr=&path=`
+pub async fn fs_stat(State(st): State<AppState>, Query(q): Query<PathQuery>) -> Response {
+    let (c, addr) = match client_and_addr(&st, q.addr) {
+        Ok(v) => v,
+        Err(r) => return *r,
+    };
+    let Some(path) = absolute(q.path) else {
+        return bad_path();
+    };
+    match c.fs_stat(&addr, &path).await {
+        Ok(s) => Json(json!({
+            "name": path.rsplit('/').find(|n| !n.is_empty()).unwrap_or("/"),
+            "kind": kind_name(s.kind),
+            "size": s.size,
+            "mtime": s.mtime,
+            "mode": s.mode,
+        }))
+        .into_response(),
+        Err(e) => ava1_err(&e),
+    }
+}
+
+/// `GET /api/ps4/fs/freespace?addr=&path=`
+pub async fn fs_freespace(State(st): State<AppState>, Query(q): Query<PathQuery>) -> Response {
+    let (c, addr) = match client_and_addr(&st, q.addr) {
+        Ok(v) => v,
+        Err(r) => return *r,
+    };
+    let path = absolute(q.path).unwrap_or_else(|| "/data".into());
+    match c.fs_freespace(&addr, &path).await {
+        Ok(f) => Json(json!({
+            "free": f.free,
+            "total": f.total,
+            "usable": f.usable,
+            "reserve": f.reserve,
+        }))
+        .into_response(),
+        Err(e) => ava1_err(&e),
+    }
+}
+
+#[derive(Deserialize)]
+pub struct PathBody {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+    path: Option<String>,
+}
+
+/// `POST /api/ps4/fs/mkdir {addr, path}` (missing parents too).
+pub async fn fs_mkdir(State(st): State<AppState>, Json(b): Json<PathBody>) -> Response {
+    let (c, addr) = match client_and_addr(&st, b.addr) {
+        Ok(v) => v,
+        Err(r) => return *r,
+    };
+    let Some(path) = absolute(b.path) else {
+        return bad_path();
+    };
+    match c.fs_mkdir(&addr, &path).await {
+        Ok(()) => Json(json!({ "ok": true })).into_response(),
+        Err(e) => ava1_err(&e),
+    }
+}
+
+#[derive(Deserialize)]
+pub struct RenameBody {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+    from: Option<String>,
+    to: Option<String>,
+}
+
+/// `POST /api/ps4/fs/rename {addr, from, to}`: on one drive only (a move between drives is
+/// refused with `cross_device`), never over an existing name (`exists`).
+pub async fn fs_rename(State(st): State<AppState>, Json(b): Json<RenameBody>) -> Response {
+    let (c, addr) = match client_and_addr(&st, b.addr) {
+        Ok(v) => v,
+        Err(r) => return *r,
+    };
+    let (Some(from), Some(to)) = (absolute(b.from), absolute(b.to)) else {
+        return bad_path();
+    };
+    match c.fs_rename(&addr, &from, &to).await {
+        Ok(()) => Json(json!({ "ok": true })).into_response(),
+        Err(e) => ava1_err(&e),
+    }
+}
+
+/// `POST /api/ps4/fs/delete {addr, path}`: a job on the PS4 (`job.run` DELETE).
+pub async fn fs_delete(State(st): State<AppState>, Json(b): Json<PathBody>) -> Response {
+    let (c, addr) = match client_and_addr(&st, b.addr) {
+        Ok(v) => v,
+        Err(r) => return *r,
+    };
+    let Some(path) = absolute(b.path) else {
+        return bad_path();
+    };
+    let args = json!({ "path": path }).to_string();
+    match c.job_run(&addr, gen::JOB_OP_DELETE, args.as_bytes()).await {
+        Ok(id) => {
+            let id = ava1::hex::encode(&id);
+            started_jobs()
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .insert(id.clone(), "delete");
+            ps4upload_core::clog!(Info, "files", "delete {path}: job {id}");
+            Json(json!({ "job": id })).into_response()
+        }
+        Err(e) => ava1_err(&e),
+    }
+}
+
+/// A file name for `Content-Disposition`: the ASCII form, and the exact one percent-encoded.
+fn disposition(path: &str) -> String {
+    let name = path
+        .rsplit('/')
+        .find(|n| !n.is_empty())
+        .unwrap_or("download");
+    let ascii: String = name
+        .chars()
+        .map(|c| {
+            if c.is_ascii_graphic() && c != '"' && c != '\\' || c == ' ' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    let encoded: String = name
+        .bytes()
+        .map(|b| {
+            if b.is_ascii_alphanumeric() || b"-._~".contains(&b) {
+                (b as char).to_string()
+            } else {
+                format!("%{b:02X}")
+            }
+        })
+        .collect();
+    format!("attachment; filename=\"{ascii}\"; filename*=UTF-8''{encoded}")
+}
+
+/// `GET /api/ps4/fs/download?addr=&path=`: the file's bytes, read from the PS4 with `fs.read`
+/// as the response streams.
+pub async fn fs_download(State(st): State<AppState>, Query(q): Query<PathQuery>) -> Response {
+    let (c, addr) = match client_and_addr(&st, q.addr) {
+        Ok(v) => v,
+        Err(r) => return *r,
+    };
+    let Some(path) = absolute(q.path) else {
+        return bad_path();
+    };
+    let size = match c.fs_stat(&addr, &path).await {
+        Ok(s) if s.kind == gen::ENTRY_FILE => s.size,
+        Ok(_) => {
+            return api_err(
+                StatusCode::BAD_REQUEST,
+                "bad_request",
+                "only a file can be downloaded",
+            )
+        }
+        Err(e) => return ava1_err(&e),
+    };
+    // The first piece before the answer: a refusal is still a JSON error.
+    let first = match c.fs_read(&addr, &path, 0, gen::FS_READ_MAX).await {
+        Ok(r) => r,
+        Err(e) => return ava1_err(&e),
+    };
+    let disp = disposition(&path);
+    let start = (Some(first), 0u64);
+    let stream = futures_util::stream::unfold(start, move |(pending, offset)| {
+        let (c, addr, path) = (c.clone(), addr.clone(), path.clone());
+        async move {
+            let r = match pending {
+                Some(r) => r,
+                None if offset >= size => return None,
+                None => match c.fs_read(&addr, &path, offset, gen::FS_READ_MAX).await {
+                    Ok(r) => r,
+                    Err(e) => {
+                        ps4upload_core::clog!(Warn, "files", "download {path} stopped: {e}");
+                        return Some((Err(std::io::Error::other(e.to_string())), (None, u64::MAX)));
+                    }
+                },
+            };
+            if r.data.is_empty() {
+                return None;
+            }
+            let next = offset + r.data.len() as u64;
+            let next = if r.eof != 0 { u64::MAX } else { next };
+            Some((
+                Ok::<Bytes, std::io::Error>(Bytes::from(r.data)),
+                (None, next),
+            ))
+        }
+    });
+    (
+        [
+            (header::CONTENT_TYPE, "application/octet-stream".to_string()),
+            (header::CONTENT_DISPOSITION, disp),
+            (header::CONTENT_LENGTH, size.to_string()),
+        ],
+        Body::from_stream(stream),
+    )
+        .into_response()
+}
+
+#[derive(Deserialize)]
+pub struct PairBody {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+    code: Option<Value>,
+}
+
+/// Six decimal digits, as a string (leading zeros) or a number.
+fn typed_code(v: &Option<Value>) -> Option<u32> {
+    let text = match v.as_ref()? {
+        Value::String(s) => s.trim().to_string(),
+        Value::Number(n) => format!("{:06}", n.as_u64()?),
+        _ => return None,
+    };
+    (text.len() == 6 && text.bytes().all(|b| b.is_ascii_digit()))
+        .then(|| text.parse().ok())
+        .flatten()
+}
+
+/// `POST /api/ps4/pair {addr, code}`: the code the PS4's TV shows. With no code on the TV yet,
+/// or a wrong one, the answer is `not_paired` and a (new) code is shown.
+pub async fn pair(State(st): State<AppState>, Json(b): Json<PairBody>) -> Response {
+    let (c, addr) = match client_and_addr(&st, b.addr) {
+        Ok(v) => v,
+        Err(r) => return *r,
+    };
+    let Some(code) = typed_code(&b.code) else {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "the code is the six digits shown on the TV",
+        );
+    };
+    match c.pair(&addr, code).await {
+        Ok(()) => {
+            ps4upload_core::clog!(Info, "ava1", "paired with {addr}");
+            Json(json!({ "ok": true })).into_response()
+        }
+        Err(e) => ava1_err(&e),
+    }
+}
+
+#[derive(Deserialize)]
+pub struct AddrOnly {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+}
+
+/// `GET /api/ps4/jobs?addr=`
+pub async fn jobs(State(st): State<AppState>, Query(q): Query<AddrOnly>) -> Response {
+    let (c, addr) = match client_and_addr(&st, q.addr) {
+        Ok(v) => v,
+        Err(r) => return *r,
+    };
+    let list = match c.job_list(&addr).await {
+        Ok(l) => l,
+        Err(e) => return ava1_err(&e),
+    };
+    let mut out = Vec::with_capacity(list.len());
+    for j in list {
+        let id = ava1::hex::encode(&j.job_id);
+        let named = started_jobs()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&id)
+            .copied();
+        let (done, total) = if j.kind == 4 {
+            (u64::from(j.files_done), u64::from(j.files_total))
+        } else {
+            (j.bytes_done, j.bytes_total)
+        };
+        let error = if j.state == 2 {
+            match c.job_status(&addr, j.job_id).await {
+                Ok(s) => Some(s.current.unwrap_or_else(|| "failed".into())),
+                Err(_) => Some("failed".to_string()),
+            }
+        } else {
+            None
+        };
+        out.push(json!({
+            "id": id,
+            "kind": named.unwrap_or(job_kind(j.kind)),
+            "state": match j.state { 0 => "running", 1 => "done", _ => "failed" },
+            "done": done,
+            "total": total,
+            "error": error,
+        }));
+    }
+    Json(json!({ "jobs": out })).into_response()
+}
+
+/// `POST /api/ps4/jobs/{id}/cancel?addr=`
+pub async fn job_cancel(
+    State(st): State<AppState>,
+    UrlPath(id): UrlPath<String>,
+    Query(q): Query<AddrOnly>,
+) -> Response {
+    let (c, addr) = match client_and_addr(&st, q.addr) {
+        Ok(v) => v,
+        Err(r) => return *r,
+    };
+    let Some(job) = ava1::hex::decode(&id).and_then(|v| <[u8; 16]>::try_from(v).ok()) else {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "a job id is 32 hex digits",
+        );
+    };
+    match c.job_cancel(&addr, job).await {
+        Ok(()) => Json(json!({ "ok": true })).into_response(),
+        Err(e) => ava1_err(&e),
+    }
+}
+
+#[derive(Deserialize)]
+pub struct NewTransfer {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+    src: Option<String>,
+    dest: Option<String>,
+}
+
+/// `POST /api/transfers {addr, src, dest}`: queues an upload of a file or folder on this
+/// computer into the PS4 folder `dest`.
+pub async fn transfer_add(State(st): State<AppState>, Json(b): Json<NewTransfer>) -> Response {
+    let (c, addr) = match client_and_addr(&st, b.addr) {
+        Ok(v) => v,
+        Err(r) => return *r,
+    };
+    let Some(dest) = absolute(b.dest) else {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "dest must be an absolute PS4 folder",
+        );
+    };
+    let Some(src) = b
+        .src
+        .map(std::path::PathBuf::from)
+        .filter(|p| p.is_absolute())
+    else {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "src must be an absolute path on this computer",
+        );
+    };
+    if !src.exists() {
+        return api_err(
+            StatusCode::NOT_FOUND,
+            "not_found",
+            format!("{} does not exist", src.display()),
+        );
+    }
+    match st.transfers.add(c, addr, src, dest) {
+        Ok(id) => Json(json!({ "id": id })).into_response(),
+        Err(e) => api_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", e.to_string()),
+    }
+}
+
+/// `GET /api/transfers`
+pub async fn transfer_list(State(st): State<AppState>) -> Response {
+    Json(json!({ "transfers": st.transfers.list() })).into_response()
+}
+
+fn change(c: Change) -> Response {
+    match c {
+        Change::Ok => Json(json!({ "ok": true })).into_response(),
+        Change::NotFound => api_err(StatusCode::NOT_FOUND, "not_found", "no such transfer"),
+        Change::NotNow(state) => api_err(
+            StatusCode::CONFLICT,
+            "busy",
+            format!(
+                "only a failed or cancelled transfer can be retried (this one is {})",
+                serde_json::to_value(state)
+                    .ok()
+                    .and_then(|v| v.as_str().map(String::from))
+                    .unwrap_or_default()
+            ),
+        ),
+    }
+}
+
+/// `POST /api/transfers/{id}/cancel`
+pub async fn transfer_cancel(State(st): State<AppState>, UrlPath(id): UrlPath<String>) -> Response {
+    change(st.transfers.cancel(&id))
+}
+
+/// `POST /api/transfers/{id}/retry`: the same job again, so it resumes.
+pub async fn transfer_retry(State(st): State<AppState>, UrlPath(id): UrlPath<String>) -> Response {
+    let Some(c) = st.client.clone() else {
+        return no_client();
+    };
+    change(st.transfers.retry(c, &id))
+}
+
+#[derive(Deserialize)]
+pub struct LogsQuery {
+    limit: Option<usize>,
+}
+
+/// `GET /api/logs/recent?limit=200`
+pub async fn logs_recent(Query(q): Query<LogsQuery>) -> Response {
+    let limit = q.limit.unwrap_or(200).min(crate::logs::RING_MAX);
+    Json(json!({ "lines": crate::logs::recent(limit) })).into_response()
+}
+
+/// `POST /api/bugreport {addr?, what_happened?, app_log?}`
+pub async fn bugreport(
+    State(st): State<AppState>,
+    body: Option<Json<crate::bugreport::Request>>,
+) -> Response {
+    let mut req = body.map(|Json(b)| b).unwrap_or_default();
+    req.addr = need_addr(req.addr.take());
+    let status = match (&st.client, &req.addr) {
+        (Some(c), Some(a)) => c.node_status(a).await.ok().map(|s| crate::status_json(&s)),
+        _ => None,
+    };
+    let Some(dir) = crate::bugreport::report_dir(st.report_dir.as_deref(), st.data_dir.as_deref())
+    else {
+        return api_err(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "internal",
+            "no folder to write the report to",
+        );
+    };
+    match crate::bugreport::build(st.client.as_deref(), req, &dir, status).await {
+        Ok(w) => {
+            ps4upload_core::clog!(
+                Info,
+                "report",
+                "bug report written: {} ({} bytes)",
+                w.name,
+                w.bytes
+            );
+            Json(json!(w)).into_response()
+        }
+        Err(e) => api_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", e),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn codes_and_names() {
+        assert_eq!(typed_code(&Some(json!("012345"))), Some(12345));
+        assert_eq!(typed_code(&Some(json!(12345))), Some(12345));
+        assert_eq!(typed_code(&Some(json!("12345"))), None);
+        assert_eq!(typed_code(&Some(json!("12a456"))), None);
+        assert_eq!(typed_code(&None), None);
+        assert_eq!(
+            disposition("/data/Ä b\".txt"),
+            "attachment; filename=\"_ b_.txt\"; filename*=UTF-8''%C3%84%20b%22.txt"
+        );
+    }
+}

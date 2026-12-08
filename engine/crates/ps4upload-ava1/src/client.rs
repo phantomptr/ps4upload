@@ -36,6 +36,8 @@ pub const CALL_TIMEOUT: Duration = Duration::from_secs(10);
 pub const STATUS_TIMEOUT: Duration = Duration::from_secs(3);
 /// `node.shutdown`'s bound (the payload send gives the whole ask 5 s).
 pub const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(2);
+/// How long the console may take to check a typed pairing code.
+pub const PAIR_TIMEOUT: Duration = Duration::from_secs(15);
 
 /// A failed call as the API reports it: a stable token the client keys on, and a message.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -75,6 +77,11 @@ pub fn classify(e: &Ava1Error) -> Failure {
             NOT_PAIRED,
             "This PS4 has not accepted this computer yet. Send the helper from this app, which \
              pairs it, or pair with the code the PS4 shows."
+                .to_string(),
+        ),
+        Ava1Error::Refused { code, .. } if *code == gen::ERR_PAIRING_CODE => (
+            NOT_PAIRED,
+            "That is not the code on the TV. A new code is shown there now: type that one."
                 .to_string(),
         ),
         Ava1Error::Refused { code, .. }
@@ -143,6 +150,9 @@ pub struct Client {
     port: u16,
     timing: Timing,
     sessions: tokio::sync::Mutex<HashMap<String, Arc<Session>>>,
+    /// Handshakes waiting for the code the console shows (one per console): kept so the code on
+    /// the TV stays the one the next `pair` is checked against.
+    pending: tokio::sync::Mutex<HashMap<String, Session>>,
 }
 
 impl Client {
@@ -163,6 +173,7 @@ impl Client {
                 ..Timing::default()
             },
             sessions: tokio::sync::Mutex::default(),
+            pending: tokio::sync::Mutex::default(),
         })
     }
 
@@ -234,8 +245,28 @@ impl Client {
         }
     }
 
+    async fn handshake(&self, host: &str) -> Result<Session, Ava1Error> {
+        connect_expecting(
+            &self.dial(host),
+            self.pinned(host),
+            self.me.clone(),
+            self.peers.clone(),
+            CLIENT_NAME,
+            self.timing,
+        )
+        .await
+    }
+
+    /// Keeps a handshake that waits for the code on the TV (closing an older one).
+    async fn hold_pending(&self, host: &str, s: Session) {
+        if let Some(old) = self.pending.lock().await.insert(host.to_string(), s) {
+            old.close().await;
+        }
+    }
+
     /// The session with `console`, opening one when there is none or it ended. A console that
-    /// does not trust this engine yet is `NotPaired` (pairing by code is not wired up yet).
+    /// does not trust this engine yet is `NotPaired`: the handshake is kept (the PS4 shows its
+    /// code for it) until [`Client::pair`] or the next attempt.
     pub async fn session(&self, console: &str) -> Result<Arc<Session>, Ava1Error> {
         let host = host_of(console);
         let mut sessions = self.sessions.lock().await;
@@ -245,26 +276,56 @@ impl Client {
             }
             sessions.remove(&host);
         }
-        let pin = self.pinned(&host);
-        let s = connect_expecting(
-            &self.dial(&host),
-            pin,
-            self.me.clone(),
-            self.peers.clone(),
-            CLIENT_NAME,
-            self.timing,
-        )
-        .await?;
+        // A code is already on the TV: no new handshake (it would replace that code).
+        if let Some(p) = self.pending.lock().await.get(&host) {
+            if !p.is_closed() && p.pairing_pending() {
+                return Err(Ava1Error::NotPaired);
+            }
+        }
+        let s = self.handshake(&host).await?;
         if s.pairing_pending() {
-            s.close().await;
+            self.hold_pending(&host, s).await;
             return Err(Ava1Error::NotPaired);
         }
-        if pin.is_none() {
+        if self.pinned(&host).is_none() {
             self.pin(&host, s.peer_key());
         }
         let s = Arc::new(s);
         sessions.insert(host, s.clone());
         Ok(s)
+    }
+
+    /// Pairs with `console` using the six-digit `code` its TV shows. With no handshake waiting,
+    /// one is started (the TV then shows a code) and the answer is `NotPaired`; a wrong code
+    /// starts a new handshake too (a new code on the TV) and answers the console's refusal.
+    pub async fn pair(&self, console: &str, code: u32) -> Result<(), Ava1Error> {
+        let host = host_of(console);
+        let taken = self.pending.lock().await.remove(&host);
+        let Some(mut s) = taken.filter(|s| !s.is_closed() && s.pairing_pending()) else {
+            self.forget(console).await;
+            return self.session(console).await.map(|_| ());
+        };
+        let confirmed = tokio::time::timeout(PAIR_TIMEOUT, s.confirm_pairing(code))
+            .await
+            .unwrap_or(Err(Ava1Error::Timeout));
+        if let Err(e) = confirmed {
+            s.close().await;
+            // A new handshake, so the TV shows a fresh code for the next try.
+            if let Ok(next) = self.handshake(&host).await {
+                if next.pairing_pending() {
+                    self.hold_pending(&host, next).await;
+                } else {
+                    next.close().await;
+                }
+            }
+            return Err(e);
+        }
+        if self.pinned(&host).is_none() {
+            self.pin(&host, s.peer_key());
+        }
+        s.close().await;
+        self.forget(console).await;
+        self.session(console).await.map(|_| ())
     }
 
     /// Drops the session with `console` (the next call opens a new one).
@@ -353,11 +414,128 @@ impl Client {
         Ok(gen::FsStat::decode(&b)?)
     }
 
-    /// `fs.write`, one request (at most `FSW_CHUNK_MAX` bytes of data).
-    pub async fn fs_write(&self, console: &str, req: &gen::FsWrite) -> Result<(), Ava1Error> {
+    /// `fs.mkdir`, with every missing parent.
+    pub async fn fs_mkdir(&self, console: &str, path: &str) -> Result<(), Ava1Error> {
+        let req = gen::FsMkdir {
+            path: path.to_string(),
+            mode: 0o777,
+            parents: 1,
+        };
         self.call(
             console,
-            gen::METHOD_FS_WRITE,
+            gen::METHOD_FS_MKDIR,
+            &req.to_bytes()?,
+            CALL_TIMEOUT,
+        )
+        .await
+        .map(|_| ())
+    }
+
+    /// `fs.rename` on one drive (the helper refuses a move across drives); never over an
+    /// existing name.
+    pub async fn fs_rename(&self, console: &str, from: &str, to: &str) -> Result<(), Ava1Error> {
+        let req = gen::FsRename {
+            from: from.to_string(),
+            to: to.to_string(),
+            overwrite: 0,
+        };
+        self.call(
+            console,
+            gen::METHOD_FS_RENAME,
+            &req.to_bytes()?,
+            CALL_TIMEOUT,
+        )
+        .await
+        .map(|_| ())
+    }
+
+    /// `fs.read`: at most `len` bytes (and `FS_READ_MAX`) from `offset`; `eof` when the reply
+    /// reaches the end of the file.
+    pub async fn fs_read(
+        &self,
+        console: &str,
+        path: &str,
+        offset: u64,
+        len: u32,
+    ) -> Result<gen::FsReadResult, Ava1Error> {
+        let req = gen::FsRead {
+            path: path.to_string(),
+            offset,
+            len: len.min(gen::FS_READ_MAX),
+            flags: 0,
+        };
+        let b = self
+            .call(console, gen::METHOD_FS_READ, &req.to_bytes()?, CALL_TIMEOUT)
+            .await?;
+        Ok(gen::FsReadResult::decode(&b)?)
+    }
+
+    /// `fs.freespace` of the drive holding `path`.
+    pub async fn fs_freespace(
+        &self,
+        console: &str,
+        path: &str,
+    ) -> Result<gen::FsFreeSpace, Ava1Error> {
+        let req = gen::FsPath {
+            path: path.to_string(),
+        };
+        let b = self
+            .call(
+                console,
+                gen::METHOD_FS_FREESPACE,
+                &req.to_bytes()?,
+                CALL_TIMEOUT,
+            )
+            .await?;
+        Ok(gen::FsFreeSpace::decode(&b)?)
+    }
+
+    /// `job.run`: starts operation `op` (`JOB_OP_*`) with its JSON `args` as a job on the
+    /// console; its id.
+    pub async fn job_run(&self, console: &str, op: u8, args: &[u8]) -> Result<[u8; 16], Ava1Error> {
+        let job_id: [u8; 16] = ava1::keys::random_bytes()?;
+        let req = gen::JobRun {
+            job_id,
+            op,
+            args: args.to_vec(),
+        };
+        self.call(console, gen::METHOD_JOB_RUN, &req.to_bytes()?, CALL_TIMEOUT)
+            .await?;
+        Ok(job_id)
+    }
+
+    /// `job.list`: this engine's jobs on the console.
+    pub async fn job_list(&self, console: &str) -> Result<Vec<gen::JobEntry>, Ava1Error> {
+        let b = self
+            .call(console, gen::METHOD_JOB_LIST, &[], CALL_TIMEOUT)
+            .await?;
+        Ok(gen::JobListResult::decode(&b)?.jobs)
+    }
+
+    /// `job.status`.
+    pub async fn job_status(
+        &self,
+        console: &str,
+        job_id: [u8; 16],
+    ) -> Result<gen::Status, Ava1Error> {
+        let req = gen::JobRef { job_id };
+        let b = self
+            .call(
+                console,
+                gen::METHOD_JOB_STATUS,
+                &req.to_bytes()?,
+                CALL_TIMEOUT,
+            )
+            .await?;
+        Ok(gen::Status::decode(&b)?)
+    }
+
+    /// `job.cancel`.
+    pub async fn job_cancel(&self, console: &str, job_id: [u8; 16]) -> Result<(), Ava1Error> {
+        let req = gen::JobRef { job_id };
+        self.call(
+            console,
+            gen::METHOD_JOB_CANCEL,
             &req.to_bytes()?,
             CALL_TIMEOUT,
         )
@@ -370,7 +548,13 @@ impl Client {
 fn is_read_only(method: u16) -> bool {
     matches!(
         method,
-        gen::METHOD_NODE_STATUS | gen::METHOD_FS_LIST | gen::METHOD_FS_STAT
+        gen::METHOD_NODE_STATUS
+            | gen::METHOD_FS_LIST
+            | gen::METHOD_FS_STAT
+            | gen::METHOD_FS_READ
+            | gen::METHOD_FS_FREESPACE
+            | gen::METHOD_JOB_LIST
+            | gen::METHOD_JOB_STATUS
     )
 }
 
@@ -425,8 +609,9 @@ mod tests {
         node.put("/data/x/a.txt", b"hello".to_vec());
         node.put("/data/x/sub/b.txt", b"no".to_vec());
         let l = c.fs_list(&node.console(), "/data/x", 0, 0).await.unwrap();
-        assert_eq!(l.entries.len(), 1);
+        assert_eq!(l.entries.len(), 2);
         assert_eq!(l.entries[0].name, "a.txt");
+        assert_eq!(l.entries[1].kind, gen::ENTRY_DIR);
         assert_eq!(
             c.fs_stat("127.0.0.1:9120", "/data/x/a.txt")
                 .await
@@ -440,6 +625,65 @@ mod tests {
 
         c.node_shutdown(&node.console()).await.unwrap();
         assert_eq!(node.shutdowns.load(std::sync::atomic::Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn rename_read_mkdir_and_freespace() {
+        let node = crate::test_node::TestNode::start().await;
+        let (c, con) = (&node.client, node.console());
+        node.put("/data/a.txt", b"hello world".to_vec());
+        c.fs_mkdir(&con, "/data/new/deep").await.unwrap();
+        assert!(node.local_path("/data/new/deep").is_dir());
+        c.fs_rename(&con, "/data/a.txt", "/data/new/b.txt")
+            .await
+            .unwrap();
+        assert_eq!(
+            node.file("/data/new/b.txt").as_deref(),
+            Some(&b"hello world"[..])
+        );
+        let r = c.fs_read(&con, "/data/new/b.txt", 6, 100).await.unwrap();
+        assert_eq!(r.data, b"world");
+        assert_eq!(r.eof, 1);
+        // Never across drives, never over an existing name, never the trust store.
+        let e = c
+            .fs_rename(&con, "/data/new/b.txt", "/mnt/usb0/b.txt")
+            .await
+            .unwrap_err();
+        assert!(matches!(e, Ava1Error::Refused { code, .. } if code == gen::ERR_CROSS_DEVICE));
+        node.put("/data/c.txt", b"c".to_vec());
+        let e = c
+            .fs_rename(&con, "/data/c.txt", "/data/new/b.txt")
+            .await
+            .unwrap_err();
+        assert!(matches!(e, Ava1Error::Refused { code, .. } if code == gen::ERR_EXISTS));
+        let e = c
+            .fs_read(&con, "/data/ps4upload/ava/identity", 0, 10)
+            .await
+            .unwrap_err();
+        assert!(matches!(e, Ava1Error::Refused { code, .. } if code == gen::ERR_PATH));
+        let f = c.fs_freespace(&con, "/data").await.unwrap();
+        assert!(f.free > 0 && f.total >= f.free);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn pairing_by_the_code_on_the_tv() {
+        let node = crate::test_node::TestNode::start().await;
+        node.ctx.open_pairing(Duration::from_secs(60));
+        let stranger = node.stranger("stranger");
+        let con = node.console();
+        // Not trusted yet: the handshake waits for the code (the TV shows it).
+        let e = stranger.node_status(&con).await.unwrap_err();
+        assert_eq!(classify(&e).reason, NOT_PAIRED);
+        let code = node.ctx.code_for_test(&stranger.public_key()).unwrap();
+        // A wrong code is refused, and a new code is shown for the next try.
+        let e = stranger
+            .pair(&con, (code + 1) % 1_000_000)
+            .await
+            .unwrap_err();
+        assert_eq!(classify(&e).reason, NOT_PAIRED, "{e}");
+        let code = node.ctx.code_for_test(&stranger.public_key()).unwrap();
+        stranger.pair(&con, code).await.unwrap();
+        assert!(stranger.node_status(&con).await.is_ok());
     }
 
     #[tokio::test]

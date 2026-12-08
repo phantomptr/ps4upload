@@ -2,10 +2,13 @@
 # PS4_PAYLOAD_SDK and LLVM_CONFIG come from the root Makefile (`make payload`); run by hand with
 #   PS4_PAYLOAD_SDK=/opt/ps4-payload-sdk make -C payload
 
+# `make host-test` builds the host tests with this computer's compiler: no SDK needed.
+ifneq ($(MAKECMDGOALS),host-test)
 ifdef PS4_PAYLOAD_SDK
     include $(PS4_PAYLOAD_SDK)/toolchain/orbis.mk
 else
     $(error PS4_PAYLOAD_SDK is undefined)
+endif
 endif
 
 ELF := ps4upload.elf
@@ -52,7 +55,7 @@ OBJS := $(patsubst src/%.c,build/%.o,$(SRCS))
 
 HEADERS := $(wildcard src/*.h) $(wildcard gen/*.h) $(wildcard $(AVA1)/*.h) $(wildcard $(AVA1)/gen/*.h)
 
-.PHONY: all clean
+.PHONY: all clean host-test
 
 all: $(ELF)
 
@@ -91,6 +94,13 @@ build/blake3/%.o: $(BLAKE3_DIR)/%.S Makefile
 $(MONO_OBJ): $(MONO_DIR)/monocypher.c $(MONO_DIR)/monocypher.h Makefile
 	@mkdir -p $(dir $@)
 	$(CC) $(THIRD_CFLAGS) -c -o $@ $<
+
+# The helper's path rules, built and run on this computer.
+HOST_CC ?= cc
+host-test:
+	@mkdir -p build/host
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o build/host/path_policy_test tests/path_policy_test.c src/path_policy.c
+	./build/host/path_policy_test
 
 clean:
 	rm -rf build $(ELF)

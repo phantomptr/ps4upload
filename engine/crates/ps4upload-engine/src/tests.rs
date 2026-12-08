@@ -8,6 +8,8 @@ use std::time::Duration;
 use ps4upload_ava1::test_node::{TestNode, NODE_VERSION};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
+use serde_json::json;
+
 use super::*;
 
 fn state(client: Option<Arc<Client>>) -> AppState {
@@ -28,6 +30,9 @@ fn state(client: Option<Arc<Client>>) -> AppState {
             ..Lifecycle::default()
         }),
         helper_elf: None,
+        transfers: Arc::default(),
+        data_dir: None,
+        report_dir: None,
     }
 }
 
@@ -39,23 +44,52 @@ async fn start(st: AppState) -> SocketAddr {
     addr
 }
 
-/// One HTTP/1.1 request; the status and the JSON body.
-async fn req(addr: SocketAddr, method: &str, path: &str, body: &[u8]) -> (u16, serde_json::Value) {
+/// One HTTP/1.1 request: the status, the headers (lower-cased) and the raw body. A body that
+/// starts with `{` is sent as JSON.
+async fn raw(addr: SocketAddr, method: &str, path: &str, body: &[u8]) -> (u16, String, Vec<u8>) {
     let mut s = tokio::net::TcpStream::connect(addr).await.unwrap();
+    let ctype = if body.first() == Some(&b'{') {
+        "Content-Type: application/json\r\n"
+    } else {
+        ""
+    };
     let head = format!(
-        "{method} {path} HTTP/1.1\r\nHost: {addr}\r\nConnection: close\r\nContent-Length: {}\r\n\r\n",
+        "{method} {path} HTTP/1.1\r\nHost: {addr}\r\nConnection: close\r\n{ctype}Content-Length: {}\r\n\r\n",
         body.len()
     );
     s.write_all(head.as_bytes()).await.unwrap();
     s.write_all(body).await.unwrap();
     let mut out = Vec::new();
     s.read_to_end(&mut out).await.unwrap();
-    let text = String::from_utf8_lossy(&out);
-    let code = text[9..12].parse().unwrap();
-    let (_, json) = text.split_once("\r\n\r\n").unwrap();
+    let split = out.windows(4).position(|w| w == b"\r\n\r\n").unwrap();
+    let head = String::from_utf8_lossy(&out[..split]).to_lowercase();
+    let code = head[9..12].parse().unwrap();
+    let mut body = out[split + 4..].to_vec();
+    if head.contains("transfer-encoding: chunked") {
+        body = dechunk(&body);
+    }
+    (code, head, body)
+}
+
+fn dechunk(mut b: &[u8]) -> Vec<u8> {
+    let mut out = Vec::new();
+    loop {
+        let nl = b.windows(2).position(|w| w == b"\r\n").unwrap();
+        let n = usize::from_str_radix(std::str::from_utf8(&b[..nl]).unwrap().trim(), 16).unwrap();
+        if n == 0 {
+            return out;
+        }
+        out.extend_from_slice(&b[nl + 2..nl + 2 + n]);
+        b = &b[nl + 2 + n + 2..];
+    }
+}
+
+/// One HTTP/1.1 request; the status and the JSON body.
+async fn req(addr: SocketAddr, method: &str, path: &str, body: &[u8]) -> (u16, serde_json::Value) {
+    let (code, _, body) = raw(addr, method, path, body).await;
     (
         code,
-        serde_json::from_str(json).unwrap_or(serde_json::Value::Null),
+        serde_json::from_slice(&body).unwrap_or(serde_json::Value::Null),
     )
 }
 
@@ -99,6 +133,10 @@ async fn discover_lists_a_stand_in_ps4() {
     assert_eq!(c["ip"], "127.0.0.1");
     assert_eq!(c["host_name"], "Pro");
     assert_eq!(c["code"], 620);
+    assert_eq!(c["addr"], "127.0.0.1");
+    assert_eq!(c["name"], "Pro");
+    assert_eq!(c["firmware"], "9.00");
+    assert_eq!(c["status"], "standby");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -110,6 +148,8 @@ async fn status_list_and_shutdown_reach_the_helper() {
     let (code, v) = req(a, "GET", "/api/ps4/status?addr=127.0.0.1", b"").await;
     assert_eq!(code, 200, "{v}");
     assert_eq!(v["version"], NODE_VERSION);
+    assert_eq!(v["ok"], true);
+    assert_eq!(v["paired"], true);
     assert_eq!(v["firmware"], "9.00");
     assert_eq!(v["platform"], "ps4");
     assert_eq!(v["caps"]["data"], 1);
@@ -142,6 +182,7 @@ async fn errors_are_json_with_a_reason() {
     let (code, v) = req(a, "GET", "/api/ps4/status", b"").await;
     assert_eq!(code, 400);
     assert_eq!(v["error"], "missing addr");
+    assert_eq!(v["reason"], "bad_request");
 
     let b = start(state(None)).await;
     let (code, _) = req(b, "GET", "/api/ps4/status?addr=127.0.0.1", b"").await;
@@ -278,4 +319,488 @@ async fn cors_allows_the_app_and_nothing_else() {
     }
     let h = headers_with_origin(addr, "https://evil.example").await;
     assert!(!h.contains("access-control-allow-origin"), "{h}");
+}
+
+async fn wait_for<F: Fn(&serde_json::Value) -> bool>(
+    a: SocketAddr,
+    id: &str,
+    ok: F,
+) -> serde_json::Value {
+    for _ in 0..400 {
+        let (_, v) = req(a, "GET", "/api/transfers", b"").await;
+        let t = v["transfers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|t| t["id"] == id)
+            .cloned()
+            .unwrap();
+        if ok(&t) {
+            return t;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    panic!("transfer {id} never got there");
+}
+
+fn body(v: serde_json::Value) -> Vec<u8> {
+    v.to_string().into_bytes()
+}
+
+fn data(len: usize) -> Vec<u8> {
+    (0..len).map(|i| (i * 13 % 251) as u8).collect()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn files_on_the_ps4() {
+    let node = TestNode::start().await;
+    node.put("/data/a.bin", data(600_000));
+    let a = start(state(Some(node.client.clone()))).await;
+
+    let (code, v) = req(
+        a,
+        "GET",
+        "/api/ps4/fs/stat?addr=127.0.0.1&path=/data/a.bin",
+        b"",
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(
+        (v["name"].as_str(), v["kind"].as_str(), v["size"].as_u64()),
+        (Some("a.bin"), Some("file"), Some(600_000))
+    );
+    let (code, v) = req(
+        a,
+        "GET",
+        "/api/ps4/fs/stat?addr=127.0.0.1&path=/data/none",
+        b"",
+    )
+    .await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (404, Some("not_found")),
+        "{v}"
+    );
+
+    let (code, v) = req(
+        a,
+        "GET",
+        "/api/ps4/fs/freespace?addr=127.0.0.1&path=/data",
+        b"",
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert!(v["free"].as_u64().unwrap() > 0 && v["total"].as_u64().unwrap() > 0);
+
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/fs/mkdir",
+        &body(json!({"addr": "127.0.0.1", "path": "/data/x/y"})),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert!(node.local_path("/data/x/y").is_dir());
+
+    let mv = |from: &str, to: &str| body(json!({"addr": "127.0.0.1", "from": from, "to": to}));
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/fs/rename",
+        &mv("/data/a.bin", "/data/x/b.bin"),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    node.put("/data/c.bin", b"c".to_vec());
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/fs/rename",
+        &mv("/data/c.bin", "/data/x/b.bin"),
+    )
+    .await;
+    assert_eq!((code, v["reason"].as_str()), (409, Some("exists")), "{v}");
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/fs/rename",
+        &mv("/data/c.bin", "/mnt/usb0/c.bin"),
+    )
+    .await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (409, Some("cross_device")),
+        "{v}"
+    );
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/fs/rename",
+        &mv("/data/ps4upload/ava", "/data/k"),
+    )
+    .await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (403, Some("not_allowed")),
+        "{v}"
+    );
+
+    // Download: the bytes, streamed in fs.read pieces.
+    let (code, head, bytes) = raw(
+        a,
+        "GET",
+        "/api/ps4/fs/download?addr=127.0.0.1&path=/data/x/b.bin",
+        b"",
+    )
+    .await;
+    assert_eq!(code, 200, "{head}");
+    assert!(
+        head.contains("content-type: application/octet-stream"),
+        "{head}"
+    );
+    assert!(head.contains("filename=\"b.bin\""), "{head}");
+    assert_eq!(bytes, data(600_000));
+    let (code, _, _) = raw(
+        a,
+        "GET",
+        "/api/ps4/fs/download?addr=127.0.0.1&path=/data/x",
+        b"",
+    )
+    .await;
+    assert_eq!(code, 400);
+    let (code, _) = req(
+        a,
+        "GET",
+        "/api/ps4/fs/download?addr=127.0.0.1&path=/data/ps4upload/ava/identity",
+        b"",
+    )
+    .await;
+    assert_eq!(code, 403);
+
+    // Delete: a job, listed with its kind.
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/fs/delete",
+        &body(json!({"addr": "127.0.0.1", "path": "/data/x"})),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    let job = v["job"].as_str().unwrap().to_string();
+    assert_eq!(job.len(), 32);
+    assert!(!node.local_path("/data/x").exists());
+    let (code, v) = req(a, "GET", "/api/ps4/jobs?addr=127.0.0.1", b"").await;
+    assert_eq!(code, 200, "{v}");
+    let j = v["jobs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|j| j["id"] == job.as_str())
+        .unwrap()
+        .clone();
+    assert_eq!(
+        (j["kind"].as_str(), j["state"].as_str()),
+        (Some("delete"), Some("done")),
+        "{j}"
+    );
+    let (code, _) = req(
+        a,
+        "POST",
+        "/api/ps4/fs/delete",
+        &body(json!({"addr": "127.0.0.1", "path": "data"})),
+    )
+    .await;
+    assert_eq!(code, 400);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_console_job_can_be_cancelled() {
+    let node = TestNode::start().await;
+    let a = start(state(Some(node.client.clone()))).await;
+    let (_, v) = req(
+        a,
+        "POST",
+        "/api/ps4/fs/delete",
+        &body(json!({"addr": "127.0.0.1", "path": "/data/slow"})),
+    )
+    .await;
+    let job = v["job"].as_str().unwrap().to_string();
+    let (_, v) = req(a, "GET", "/api/ps4/jobs?addr=127.0.0.1", b"").await;
+    assert_eq!(v["jobs"][0]["state"], "running", "{v}");
+    let (code, v) = req(
+        a,
+        "POST",
+        &format!("/api/ps4/jobs/{job}/cancel?addr=127.0.0.1"),
+        b"",
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    let (_, v) = req(a, "GET", "/api/ps4/jobs?addr=127.0.0.1", b"").await;
+    assert_eq!(
+        (
+            v["jobs"][0]["state"].as_str(),
+            v["jobs"][0]["error"].as_str()
+        ),
+        (Some("failed"), Some("cancelled")),
+        "{v}"
+    );
+    let (code, _) = req(a, "POST", "/api/ps4/jobs/zz/cancel?addr=127.0.0.1", b"").await;
+    assert_eq!(code, 400);
+    let (code, v) = req(
+        a,
+        "POST",
+        &format!("/api/ps4/jobs/{}/cancel?addr=127.0.0.1", "0".repeat(32)),
+        b"",
+    )
+    .await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (404, Some("not_found")),
+        "{v}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_and_a_folder_upload_through_the_queue() {
+    let node = TestNode::start().await;
+    let a = start(state(Some(node.client.clone()))).await;
+    let file = node.local_file("pc/game.pkg", &data(700_000));
+    std::fs::write(node.scratch().join("pc/readme.txt"), b"hi").unwrap();
+    let folder = node.scratch().join("pc");
+    let add = |src: &std::path::Path, dest: &str| {
+        body(json!({"addr": "127.0.0.1", "src": src, "dest": dest}))
+    };
+    let (code, v) = req(a, "POST", "/api/transfers", &add(&file, "/data/pkg")).await;
+    assert_eq!(code, 200, "{v}");
+    let one = v["id"].as_str().unwrap().to_string();
+    let (_, v) = req(a, "POST", "/api/transfers", &add(&folder, "/data")).await;
+    let two = v["id"].as_str().unwrap().to_string();
+    let t = wait_for(a, &one, |t| t["state"] == "done").await;
+    assert_eq!(t["bytes_done"], 700_000);
+    assert_eq!(t["bytes_total"], 700_000);
+    assert_eq!(
+        (t["files_done"].as_u64(), t["files_total"].as_u64()),
+        (Some(1), Some(1))
+    );
+    assert!(t["error"].is_null());
+    let t = wait_for(a, &two, |t| t["state"] == "done").await;
+    assert_eq!(t["files_total"], 2, "{t}");
+    assert_eq!(node.file("/data/pkg/game.pkg"), Some(data(700_000)));
+    assert_eq!(
+        node.file("/data/pc/readme.txt").as_deref(),
+        Some(&b"hi"[..])
+    );
+
+    // Guards.
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/transfers",
+        &add(&node.scratch().join("none"), "/data"),
+    )
+    .await;
+    assert_eq!((code, v["reason"].as_str()), (404, Some("not_found")));
+    let (code, _) = req(a, "POST", "/api/transfers", &add(&file, "data")).await;
+    assert_eq!(code, 400);
+    let (code, _) = req(a, "POST", "/api/transfers/t999/cancel", b"").await;
+    assert_eq!(code, 404);
+    let (code, v) = req(a, "POST", &format!("/api/transfers/{one}/retry"), b"").await;
+    assert_eq!((code, v["reason"].as_str()), (409, Some("busy")));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_cancelled_upload_resumes_on_retry_and_one_console_runs_one_at_a_time() {
+    crate::logs::init(None);
+    let node = TestNode::start().await;
+    let mut st = state(Some(node.client.clone()));
+    // Paced, so there is time to look at it running.
+    st.transfers = Arc::new(transfers::Transfers::new(ps4upload_ava1::Tuning {
+        bandwidth_cap: Some(4 << 20),
+        backoff: Some(Duration::from_millis(20)),
+    }));
+    let a = start(st).await;
+    let big = data(6 << 20);
+    let file = node.local_file("big.bin", &big);
+    let small = node.local_file("small.bin", b"small");
+    let add =
+        |src: &std::path::Path| body(json!({"addr": "127.0.0.1", "src": src, "dest": "/data"}));
+    let (_, v) = req(a, "POST", "/api/transfers", &add(&file)).await;
+    let id = v["id"].as_str().unwrap().to_string();
+    let (_, v) = req(a, "POST", "/api/transfers", &add(&small)).await;
+    let second = v["id"].as_str().unwrap().to_string();
+
+    let t = wait_for(a, &id, |t| {
+        t["state"] == "running" && t["bytes_done"].as_u64().unwrap() >= 1 << 20
+    })
+    .await;
+    assert!(t["speed_bps"].as_u64().unwrap() > 0, "{t}");
+    // The same console: the second waits its turn.
+    let (_, v) = req(a, "GET", "/api/transfers", b"").await;
+    let s = v["transfers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["id"] == second.as_str())
+        .unwrap()
+        .clone();
+    assert_eq!(s["state"], "queued", "{s}");
+
+    let (code, _) = req(a, "POST", &format!("/api/transfers/{id}/cancel"), b"").await;
+    assert_eq!(code, 200);
+    let t = wait_for(a, &id, |t| t["state"] == "cancelled").await;
+    let had = t["bytes_done"].as_u64().unwrap();
+    assert!(had >= 1 << 20, "{t}");
+    wait_for(a, &second, |t| t["state"] == "done").await;
+
+    let (code, v) = req(a, "POST", &format!("/api/transfers/{id}/retry"), b"").await;
+    assert_eq!(code, 200, "{v}");
+    let t = wait_for(a, &id, |t| t["state"] == "done").await;
+    assert_eq!(t["bytes_done"].as_u64(), Some(big.len() as u64));
+    assert_eq!(node.file("/data/big.bin"), Some(big.clone()));
+    // Resumed: this run sent less than the whole file.
+    let line = crate::logs::recent(crate::logs::RING_MAX)
+        .into_iter()
+        .rev()
+        .find(|l| l.message.starts_with(&format!("{id} done")))
+        .unwrap()
+        .message;
+    let sent: u64 = line
+        .split('(')
+        .nth(1)
+        .unwrap()
+        .split(' ')
+        .next()
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert!(sent < big.len() as u64, "{line}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn pairing_by_code_through_the_api() {
+    let node = TestNode::start().await;
+    node.ctx.open_pairing(Duration::from_secs(60));
+    let stranger = Arc::new(node.stranger("stranger"));
+    let a = start(state(Some(stranger.clone()))).await;
+    let (code, v) = req(a, "GET", "/api/ps4/status?addr=127.0.0.1", b"").await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (403, Some("not_paired")),
+        "{v}"
+    );
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/pair",
+        &body(json!({"addr": "127.0.0.1", "code": "12"})),
+    )
+    .await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (400, Some("bad_request")),
+        "{v}"
+    );
+    let shown = node.ctx.code_for_test(&stranger.public_key()).unwrap();
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/pair",
+        &body(json!({"addr": "127.0.0.1", "code": format!("{shown:06}")})),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["ok"], true);
+    let (code, v) = req(a, "GET", "/api/ps4/status?addr=127.0.0.1", b"").await;
+    assert_eq!(code, 200, "{v}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn recent_log_lines() {
+    crate::logs::init(None);
+    ps4upload_core::clog!(Info, "payload", "a line for the api test");
+    let a = start(state(None)).await;
+    let (code, v) = req(a, "GET", "/api/logs/recent?limit=2000", b"").await;
+    assert_eq!(code, 200);
+    let l = v["lines"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|l| l["message"] == "a line for the api test")
+        .unwrap()
+        .clone();
+    assert_eq!(
+        (l["level"].as_str(), l["source"].as_str()),
+        (Some("info"), Some("payload"))
+    );
+    assert!(l["ts"].as_u64().unwrap() > 0);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_bug_report_zip_with_masked_addresses() {
+    let node = TestNode::start().await;
+    node.put(
+        "/data/ps4upload/startup.log",
+        b"START\nREADY on 192.168.1.20 for /Users/bob\n".to_vec(),
+    );
+    let mut st = state(Some(node.client.clone()));
+    let out = node.scratch().join("reports");
+    st.report_dir = Some(out.clone());
+    let a = start(st).await;
+    let req_body = body(json!({
+        "addr": "127.0.0.1",
+        "what_happened": "it stopped at 10.0.0.7",
+        "app_log": [{"msg": "sent to 10.0.0.7"}, "plain line"],
+    }));
+    let (code, v) = req(a, "POST", "/api/bugreport", &req_body).await;
+    assert_eq!(code, 200, "{v}");
+    let name = v["name"].as_str().unwrap();
+    assert!(
+        name.starts_with("ps4upload-report-") && name.ends_with(".zip"),
+        "{name}"
+    );
+    let path = std::path::PathBuf::from(v["path"].as_str().unwrap());
+    assert_eq!(path, out.join(name));
+    assert_eq!(
+        v["bytes"].as_u64(),
+        Some(std::fs::metadata(&path).unwrap().len())
+    );
+    let mut z = zip::ZipArchive::new(std::fs::File::open(&path).unwrap()).unwrap();
+    let mut read = |n: &str| {
+        let mut s = String::new();
+        z.by_name(n).unwrap().read_to_string(&mut s).unwrap();
+        s
+    };
+    let log = read("console/startup.log");
+    assert!(log.contains("READY on <ip-1> for ~"), "{log}");
+    let md = read("report.md");
+    assert!(
+        md.contains("it stopped at <ip-2>") && md.contains("Firmware: 9.00"),
+        "{md}"
+    );
+    let app = read("logs/app.jsonl");
+    assert_eq!(app, "{\"msg\":\"sent to <ip-2>\"}\nplain line\n");
+    let rj: serde_json::Value = serde_json::from_str(&read("report.json")).unwrap();
+    assert_eq!(rj["console"]["reachable"], true);
+    assert_eq!(rj["engine_version"], VERSION);
+    let _ = read("logs/engine.log");
+    // The console not answering is no failure: the report says so.
+    let b = start({
+        let mut st = state(Some(Arc::new(
+            Client::open(&node.scratch().join("x"))
+                .unwrap()
+                .with_port(closed_port()),
+        )));
+        st.report_dir = Some(out.clone());
+        st
+    })
+    .await;
+    let (code, v) = req(
+        b,
+        "POST",
+        "/api/bugreport",
+        &body(json!({"addr": "127.0.0.1"})),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert_ne!(v["name"], name);
 }

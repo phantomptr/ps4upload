@@ -3,8 +3,15 @@
 //!
 //! No authentication (the owner's choice): it listens on loopback only.
 //!
-//! Errors are JSON: `{"error": "<message>"}`, plus `"reason": "<token>"` when the client can act
-//! on it (`helper_not_running`, `not_paired`, `wrong_console`, `unreachable`, ...).
+//! The routes are docs/API.md (the v0.1 contract). Errors are JSON: `{"error": "<message>",
+//! "reason": "<token>"}` (`helper_not_running`, `not_paired`, `unsupported`, `busy`,
+//! `bad_request`, `not_found`, `unreachable`, and a few more precise ones: `exists`,
+//! `cross_device`, `not_allowed`, `refused`, `wrong_console`).
+
+pub mod api;
+pub mod bugreport;
+pub mod logs;
+pub mod transfers;
 
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -47,12 +54,20 @@ pub struct AppState {
     pub lifecycle: Arc<Lifecycle>,
     /// The helper sent when `/api/payload/send` has no body.
     pub helper_elf: Option<PathBuf>,
+    /// The transfer queue.
+    pub transfers: Arc<transfers::Transfers>,
+    /// The engine's data folder (`engine.log`; bug reports when there is no Downloads folder).
+    pub data_dir: Option<PathBuf>,
+    /// Where bug reports go instead of Downloads (tests).
+    pub report_dir: Option<PathBuf>,
 }
 
 impl AppState {
     /// The engine's state: the AVA1 identity in `<data dir>/ava`.
     pub fn from_env() -> AppState {
-        let client = match ps4upload_core::state_dir::state_dir() {
+        let data_dir = ps4upload_core::state_dir::state_dir();
+        logs::init(data_dir.as_deref());
+        let client = match data_dir.clone() {
             Some(dir) => match Client::open(&dir.join("ava")) {
                 Ok(c) => Some(Arc::new(c)),
                 Err(e) => {
@@ -80,6 +95,9 @@ impl AppState {
             discover: None,
             lifecycle: Arc::new(Lifecycle::default()),
             helper_elf: helper_elf_path(),
+            transfers: Arc::default(),
+            data_dir,
+            report_dir: None,
         }
     }
 }
@@ -102,30 +120,50 @@ pub fn port_from_env() -> u16 {
         .unwrap_or(DEFAULT_PORT)
 }
 
-/// A JSON error: `{"error": msg}`.
+/// A JSON error: `{"error": msg, "reason": reason}`.
+pub fn api_err(code: StatusCode, reason: &str, msg: impl Into<String>) -> Response {
+    (code, Json(json!({ "error": msg.into(), "reason": reason }))).into_response()
+}
+
+/// A JSON error with a reason chosen by its status: 400 `bad_request`, 404 `not_found`, others
+/// `internal` (502 `unreachable`).
 pub fn json_err(code: StatusCode, msg: impl Into<String>) -> Response {
-    (code, Json(json!({ "error": msg.into() }))).into_response()
-}
-
-/// A failed helper call: 502 with the message and its reason token.
-fn ava1_err(e: &ava1::Ava1Error) -> Response {
-    let f = classify(e);
-    let code = match f.reason {
-        ps4upload_ava1::client::REFUSED => StatusCode::UNPROCESSABLE_ENTITY,
-        // Not on this helper: the feature is unavailable, the console is fine.
-        ps4upload_ava1::client::UNSUPPORTED => StatusCode::NOT_IMPLEMENTED,
-        _ => StatusCode::BAD_GATEWAY,
+    let reason = match code {
+        StatusCode::BAD_REQUEST => "bad_request",
+        StatusCode::NOT_FOUND => "not_found",
+        StatusCode::BAD_GATEWAY => "unreachable",
+        _ => "internal",
     };
-    (
-        code,
-        Json(json!({ "error": f.message, "reason": f.reason })),
-    )
-        .into_response()
+    api_err(code, reason, msg)
 }
 
-fn no_client() -> Response {
-    json_err(
+/// A failed helper call: its HTTP status and reason token. The helper's own refusals are told
+/// apart by its status code and cause (`..._errno_2` is a missing file).
+pub(crate) fn ava1_err(e: &ava1::Ava1Error) -> Response {
+    use ps4upload_ava1::client as c;
+    let f = classify(e);
+    let (code, reason) = match (f.reason, e) {
+        (c::REFUSED, ava1::Ava1Error::Refused { code, message }) => match *code {
+            gen::ERR_EXISTS => (StatusCode::CONFLICT, "exists"),
+            gen::ERR_CROSS_DEVICE => (StatusCode::CONFLICT, "cross_device"),
+            gen::ERR_BUSY => (StatusCode::CONFLICT, "busy"),
+            gen::ERR_PATH => (StatusCode::FORBIDDEN, "not_allowed"),
+            gen::ERR_UNKNOWN_JOB => (StatusCode::NOT_FOUND, "not_found"),
+            _ if message.ends_with("_errno_2") => (StatusCode::NOT_FOUND, "not_found"),
+            _ => (StatusCode::UNPROCESSABLE_ENTITY, c::REFUSED),
+        },
+        // Not on this helper: the feature is unavailable, the console is fine.
+        (c::UNSUPPORTED, _) => (StatusCode::NOT_IMPLEMENTED, c::UNSUPPORTED),
+        (c::NOT_PAIRED, _) => (StatusCode::FORBIDDEN, c::NOT_PAIRED),
+        (r, _) => (StatusCode::BAD_GATEWAY, r),
+    };
+    api_err(code, reason, f.message)
+}
+
+pub(crate) fn no_client() -> Response {
+    api_err(
         StatusCode::SERVICE_UNAVAILABLE,
+        "internal",
         "the engine has no data folder, so it has no AVA1 identity (set PS4UPLOAD_DATA_DIR)",
     )
 }
@@ -134,10 +172,30 @@ fn no_client() -> Response {
 pub fn router(state: AppState) -> Router {
     Router::new()
         .route("/api/version", get(version))
+        .route("/api/logs/recent", get(api::logs_recent))
         .route("/api/consoles/discover", get(discover))
         .route("/api/ps4/status", get(ps4_status))
         .route("/api/ps4/shutdown", post(ps4_shutdown))
+        .route("/api/ps4/pair", post(api::pair))
         .route("/api/ps4/fs/list", get(fs_list))
+        .route("/api/ps4/fs/stat", get(api::fs_stat))
+        .route("/api/ps4/fs/freespace", get(api::fs_freespace))
+        .route("/api/ps4/fs/mkdir", post(api::fs_mkdir))
+        .route("/api/ps4/fs/rename", post(api::fs_rename))
+        .route("/api/ps4/fs/delete", post(api::fs_delete))
+        .route("/api/ps4/fs/download", get(api::fs_download))
+        .route(
+            "/api/transfers",
+            get(api::transfer_list).post(api::transfer_add),
+        )
+        .route("/api/transfers/{id}/cancel", post(api::transfer_cancel))
+        .route("/api/transfers/{id}/retry", post(api::transfer_retry))
+        .route("/api/ps4/jobs", get(api::jobs))
+        .route("/api/ps4/jobs/{id}/cancel", post(api::job_cancel))
+        .route(
+            "/api/bugreport",
+            post(api::bugreport).layer(DefaultBodyLimit::max(16 << 20)),
+        )
         .route(
             "/api/payload/send",
             post(payload_send).layer(DefaultBodyLimit::max(
@@ -187,6 +245,30 @@ struct DiscoverQuery {
     timeout_ms: Option<u64>,
 }
 
+/// One found console as the contract has it (`addr`, `name`, `firmware` like "9.00", `status`
+/// "on" | "standby"), with DDP's own fields kept beside them.
+fn console_json(f: &ps4upload_core::ddp::Found) -> serde_json::Value {
+    let mut v = serde_json::to_value(f).unwrap_or_else(|_| json!({}));
+    let sv = &f.status.system_version;
+    let firmware = (sv.len() >= 4 && sv.bytes().all(|b| b.is_ascii_hexdigit())).then(|| {
+        let major = sv[..2].trim_start_matches('0');
+        format!(
+            "{}.{}",
+            if major.is_empty() { "0" } else { major },
+            &sv[2..4]
+        )
+    });
+    v["addr"] = json!(f.ip);
+    v["name"] = json!(f.status.host_name);
+    v["firmware"] = json!(firmware);
+    v["status"] = json!(if f.status.code == ps4upload_core::ddp::CODE_STANDBY {
+        "standby"
+    } else {
+        "on"
+    });
+    v
+}
+
 /// `GET /api/consoles/discover?timeout_ms=` — the PS4s that answer DDP on UDP 987.
 async fn discover(State(st): State<AppState>, Query(q): Query<DiscoverQuery>) -> Response {
     let wait = q
@@ -200,24 +282,27 @@ async fn discover(State(st): State<AppState>, Query(q): Query<DiscoverQuery>) ->
     })
     .await;
     match r {
-        Ok(Ok(found)) => Json(json!({ "consoles": found })).into_response(),
+        Ok(Ok(found)) => Json(json!({
+            "consoles": found.iter().map(console_json).collect::<Vec<_>>()
+        }))
+        .into_response(),
         Ok(Err(e)) => json_err(StatusCode::INTERNAL_SERVER_ERROR, format!("{e:#}")),
         Err(e) => json_err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
     }
 }
 
 #[derive(Deserialize)]
-struct AddrQuery {
+pub(crate) struct AddrQuery {
     #[serde(alias = "host", alias = "console")]
     addr: Option<String>,
 }
 
-fn need_addr(addr: Option<String>) -> Option<String> {
+pub(crate) fn need_addr(addr: Option<String>) -> Option<String> {
     addr.map(|a| a.trim().to_string()).filter(|a| !a.is_empty())
 }
 
-fn missing_addr() -> Response {
-    json_err(StatusCode::BAD_REQUEST, "missing addr")
+pub(crate) fn missing_addr() -> Response {
+    api_err(StatusCode::BAD_REQUEST, "bad_request", "missing addr")
 }
 
 /// `GET /api/ps4/status?addr=` — the helper's `node.status`.
@@ -237,7 +322,7 @@ async fn ps4_status(State(st): State<AppState>, Query(q): Query<AddrQuery>) -> R
 /// The PS4 helper sends ps5upload's typed reply: its firmware ("9.00") is in the field named
 /// `ps5_kernel`, and `caps` is JSON (`{"platform":"ps4","fw":"9.00","data":1}`), passed on as an
 /// object (as text if it does not parse).
-fn status_json(s: &gen::NodeStatus) -> serde_json::Value {
+pub(crate) fn status_json(s: &gen::NodeStatus) -> serde_json::Value {
     let caps = s
         .caps
         .as_deref()
@@ -249,6 +334,9 @@ fn status_json(s: &gen::NodeStatus) -> serde_json::Value {
         .unwrap_or("ps4")
         .to_string();
     json!({
+        "ok": true,
+        // A status answer means this engine is trusted by the helper.
+        "paired": true,
         "connected": true,
         "platform": platform,
         "version": s.version,
@@ -287,7 +375,7 @@ struct ListQuery {
     limit: Option<u16>,
 }
 
-fn kind_name(k: u8) -> &'static str {
+pub(crate) fn kind_name(k: u8) -> &'static str {
     match k {
         gen::ENTRY_FILE => "file",
         gen::ENTRY_DIR => "dir",
@@ -303,7 +391,11 @@ async fn fs_list(State(st): State<AppState>, Query(q): Query<ListQuery>) -> Resp
         return missing_addr();
     };
     let Some(path) = q.path.filter(|p| p.starts_with('/')) else {
-        return json_err(StatusCode::BAD_REQUEST, "path must be absolute");
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "path must be absolute",
+        );
     };
     let Some(c) = st.client else {
         return no_client();
@@ -367,7 +459,7 @@ fn stamp_with(client: Option<Arc<Client>>) -> impl FnMut(&mut Vec<u8>) {
 }
 
 /// `POST /api/payload/send?host=&port=` — the body (an ELF) to the loader, or the helper when
-/// the body is empty. Port defaults to 9021.
+/// the body is empty. Port defaults to 9090 (GoldHEN's loader; 9021 when asked).
 async fn payload_send(
     State(st): State<AppState>,
     Query(q): Query<SendQuery>,
@@ -483,7 +575,7 @@ pub fn send_payload_cli(args: &[String]) -> i32 {
 
 pub const USAGE: &str = "usage:
   ps4upload-engine                       serve the API on 127.0.0.1:19123 (PS4UPLOAD_ENGINE_PORT)
-  ps4upload-engine send-payload --host <ip> [--port 9021] <file.elf>";
+  ps4upload-engine send-payload --host <ip> [--port 9090] <file.elf>";
 
 #[cfg(test)]
 mod tests;
