@@ -1,12 +1,13 @@
-//! Package installs: `install_pkg`, `install_status`, `install_wait`, `games_uninstall`, and the
-//! package library on the engine's computer (`library_scan`).
+//! Package installs: `install_preflight`, `install_pkg`, `install_status`, `install_wait`,
+//! `games_uninstall`, and the package library on the engine's computer (`library_scan`,
+//! `library_package`, `library_rename`).
 
 use std::time::Duration;
 
 use serde_json::{json, Value};
 use tokio::time::Instant;
 
-use super::route::{route, text};
+use super::route::{flag, route, text};
 use super::transfers::{timeout_argument, DEFAULT_WAIT_S, MAX_WAIT_S};
 use super::{console, object, Args, Kind, ToolCtx, ToolDef, ToolOutput, ToolResult};
 
@@ -40,6 +41,37 @@ pub(super) fn tools() -> Vec<ToolDef> {
                 &["console"],
             ),
             run: |ctx, args| Box::pin(install(ctx, args)),
+        },
+        ToolDef {
+            name: "install_preflight",
+            title: "Check before an install",
+            description: "Before installing .pkg files from the engine's computer: for each, in \
+                          order, whether it can be read and installed (`package`), fits the \
+                          PS4's internal storage after the ones before it (`space`), suits its \
+                          firmware (`firmware`), is not there already in this or a newer version \
+                          (`installed`) and, for an update or add-on, has its game installed \
+                          (`base_game`). Each `state` is ok, warn or unknown (the PS4 could not be \
+                          read: never take that as ok). Tell the user what is not ok and ask \
+                          before install_pkg. Reads only.",
+            kind: Kind::Read,
+            schema: object(
+                json!({
+                    "console": console(),
+                    "paths": {
+                        "type": "array",
+                        "items": { "type": "string" },
+                        "minItems": 1,
+                        "description": "The .pkg files on the engine's computer, full paths, in \
+                                        the order they would install.",
+                    },
+                }),
+                &["console", "paths"],
+            ),
+            run: route!(
+                method: "POST",
+                path: "/api/ps4/install/preflight",
+                done: "The checks.",
+            ),
         },
         ToolDef {
             name: "install_status",
@@ -107,6 +139,56 @@ pub(super) fn tools() -> Vec<ToolDef> {
                 &["dir"],
             ),
             run: route!(path: "/api/library/scan", done: "The packages found."),
+        },
+        ToolDef {
+            name: "library_package",
+            title: "What a package is",
+            description: "Reads one .pkg on the engine's computer: title, title ID, content ID, \
+                          kind (game, update, addon, other), `app_ver` and `pkg_ver` (param.sfo \
+                          APP_VER and VERSION), `system_ver` (the PS4 system software it needs, \
+                          like 5.05; empty when it does not say), size and whether it has an \
+                          icon. With `console`, `on_ps4` says how it relates to what that PS4 \
+                          has, and `installed_version` the version of its game there. Reads \
+                          only.",
+            kind: Kind::Read,
+            schema: object(
+                json!({
+                    "path": text("The .pkg on the engine's computer: its full path."),
+                    "console": console(),
+                }),
+                &["path"],
+            ),
+            run: route!(path: "/api/library/package", done: "The package's details."),
+        },
+        ToolDef {
+            name: "library_rename",
+            title: "Rename package files",
+            description: "Gives .pkg files on the engine's computer readable file names made \
+                          from what each package says about itself, like `Resident Evil 2 \
+                          [CUSA33878] [v01.00] [Game].pkg`. Only the file's name changes, in its \
+                          own folder. Without `apply: true` it only answers what would happen \
+                          (a preview): show it to the user first. A file already there is never \
+                          replaced (`exists`), two packages never get one name (`duplicate`), \
+                          and a package the PS4 is installing from keeps its name (`in_use`).",
+            kind: Kind::Write { idempotent: true },
+            schema: object(
+                json!({
+                    "paths": {
+                        "type": "array",
+                        "items": { "type": "string" },
+                        "minItems": 1,
+                        "description": "The .pkg files on the engine's computer: full paths.",
+                    },
+                    "pattern": text(
+                        "The new names: {title}, {title_id}, {content_id}, {version}, \
+                         {pkg_version} and {kind} in any text. Default: {title} [{title_id}] \
+                         [v{version}] [{kind}].",
+                    ),
+                    "apply": flag("true: rename. Left out or false: only the preview."),
+                }),
+                &["paths"],
+            ),
+            run: route!(method: "POST", path: "/api/library/rename", done: "The renames."),
         },
     ]
 }

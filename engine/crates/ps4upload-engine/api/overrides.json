@@ -37,6 +37,11 @@
  "routes": {
   "DELETE /mcp": { "summary": "End an MCP session (there is none to end: always 204)" },
   "GET /api/consoles/discover": { "summary": "Find the PS4s on the local network" },
+  "GET /api/library/package": { "summary": "What a package on this computer is: title, versions, type, the firmware it needs" },
+  "GET /api/library/package/icon": {
+   "summary": "A package's icon, read from the package on this computer",
+   "responses": { "200": { "description": "The icon (PNG).", "content": { "image/png": { "schema": { "type": "string", "contentEncoding": "binary" } } } } }
+  },
   "GET /api/library/scan": { "summary": "Find the packages in a folder on this computer" },
   "GET /api/logs/recent": { "summary": "The engine's latest log lines" },
   "GET /api/mcp/access": { "summary": "Whether AI assistants may change things or only look" },
@@ -81,6 +86,7 @@
   "GET /api/version": { "summary": "The engine's version" },
   "GET /mcp": { "summary": "No server-initiated stream here: always 405" },
   "POST /api/bugreport": { "summary": "Make a bug report zip" },
+  "POST /api/library/rename": { "summary": "Give packages on this computer readable file names (a preview unless apply is true; never replaces a file)" },
   "POST /api/payload/send": { "summary": "Send an ELF, or the helper built into the engine, to the PS4's loader" },
   "POST /api/ps4/apps/launch": { "summary": "Launch a title (not safe yet)" },
   "POST /api/ps4/apps/stop": { "summary": "Close the running title (not safe yet)" },
@@ -94,6 +100,7 @@
   "POST /api/ps4/fs/mkdir": { "summary": "Make a folder on the PS4, with missing parents" },
   "POST /api/ps4/fs/rename": { "summary": "Rename or move within one PS4 drive" },
   "POST /api/ps4/install": { "summary": "Install a package already on the PS4" },
+  "POST /api/ps4/install/preflight": { "summary": "Check packages on this computer against the PS4 before installing them: space, firmware, already installed, the game for an update or add-on" },
   "POST /api/ps4/install/stream": { "summary": "Install a package from this computer (the PS4 downloads it as it installs)" },
   "POST /api/ps4/jobs/{id}/cancel": { "summary": "Stop a job on the PS4" },
   "POST /api/ps4/log-level": { "summary": "Set the helper's log levels" },

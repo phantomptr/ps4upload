@@ -1478,8 +1478,44 @@ export interface LibraryPackage {
   kind: LibraryKind;
   version: string;
   category: string;
+  /** param.sfo APP_VER ("" when it has none). */
+  appVer: string;
+  /** param.sfo VERSION: the package's own version ("" when it has none). */
+  pkgVer: string;
+  /** The PS4 system software it needs ("5.05"; "" when it doesn't say). */
+  systemVer: string;
+  /** The installer's type: PS4GD, PS4AC, PS4AL, PS4DP ("" for another). */
+  contentType: string;
+  /** It carries an icon the engine can serve (packageIconUrl). */
+  hasIcon: boolean;
   /** How it compares with the PS4; undefined when the scan was made without one. */
   onPs4?: OnPs4;
+}
+
+/** One package object from the engine (scan or details), or null without a path. */
+export function parsePackage(v: unknown): LibraryPackage | null {
+  const o = obj(v);
+  const path = str(o, "path");
+  if (!path) return null;
+  const kind = o.kind;
+  const onPs4 = ON_PS4.find((s) => s === o.on_ps4);
+  return {
+    path,
+    file: str(o, "file") ?? path.split(/[\\/]/).pop() ?? path,
+    size: num(o.size),
+    contentId: str(o, "content_id") ?? "",
+    titleId: str(o, "title_id") ?? "",
+    title: str(o, "title") ?? "",
+    kind: kind === "game" || kind === "update" || kind === "addon" ? kind : "other",
+    version: str(o, "version") ?? "",
+    category: str(o, "category") ?? "",
+    appVer: str(o, "app_ver") ?? "",
+    pkgVer: str(o, "pkg_ver") ?? "",
+    systemVer: str(o, "system_ver") ?? "",
+    contentType: str(o, "content_type") ?? "",
+    hasIcon: o.has_icon === true,
+    ...(onPs4 ? { onPs4 } : {}),
+  };
 }
 
 export interface LibraryScan {
@@ -1508,23 +1544,8 @@ export async function scanLibrary(
   );
   const packages: LibraryPackage[] = [];
   for (const item of Array.isArray(json.packages) ? json.packages : []) {
-    const o = obj(item);
-    const path = str(o, "path");
-    if (!path) continue;
-    const kind = o.kind;
-    const onPs4 = ON_PS4.find((s) => s === o.on_ps4);
-    packages.push({
-      path,
-      file: str(o, "file") ?? path.split(/[\\/]/).pop() ?? path,
-      size: num(o.size),
-      contentId: str(o, "content_id") ?? "",
-      titleId: str(o, "title_id") ?? "",
-      title: str(o, "title") ?? "",
-      kind: kind === "game" || kind === "update" || kind === "addon" ? kind : "other",
-      version: str(o, "version") ?? "",
-      category: str(o, "category") ?? "",
-      ...(onPs4 ? { onPs4 } : {}),
-    });
+    const p = parsePackage(item);
+    if (p) packages.push(p);
   }
   const unreadable: { path: string; why: string }[] = [];
   for (const item of Array.isArray(json.unreadable) ? json.unreadable : []) {
@@ -1793,4 +1814,186 @@ export async function waitForJob(
     if (job.state === "done" || job.state === "failed" || job.state === "cancelled") return job;
     await new Promise<void>((r) => setTimeout(r, opts.pollMs ?? 500));
   }
+}
+
+/** One package on this computer, read by the engine; with `addr`, compared with that PS4. */
+export interface PackageDetails extends LibraryPackage {
+  /** It was compared with a PS4. */
+  ps4: boolean;
+  /** The version of its game on the PS4 ("" when the game isn't there or no PS4 was asked). */
+  installedVersion: string;
+}
+
+export async function getPackageDetails(
+  path: string,
+  addr?: string,
+  opts?: RequestOptions,
+): Promise<PackageDetails> {
+  const json = obj(
+    await request(`/api/library/package?path=${q(path)}${addr ? `&addr=${q(addr)}` : ""}`, {
+      timeoutMs: 60000,
+      ...opts,
+    }),
+  );
+  const p = parsePackage({ ...json, path: str(json, "path") ?? path }) as LibraryPackage;
+  return { ...p, ps4: json.ps4 === true, installedVersion: str(json, "installed_version") ?? "" };
+}
+
+/** One check of one package before an install. */
+export interface PreflightCheck {
+  /** package, space, firmware, installed, base_game. */
+  check: string;
+  state: "ok" | "warn" | "unknown";
+  /** The facts behind it: need, need_total, free, required, firmware, on_ps4, installed_version. */
+  facts: Record<string, unknown>;
+}
+
+export interface PreflightItem {
+  path: string;
+  file: string;
+  /** The package, or null when it couldn't be read (`why` says why). */
+  pkg: LibraryPackage | null;
+  why: string;
+  checks: PreflightCheck[];
+  /** Every check is ok. */
+  ok: boolean;
+}
+
+export interface Preflight {
+  firmware?: string;
+  /** Bytes the PS4's installer can use on its internal storage; null when it couldn't be read. */
+  free: number | null;
+  /** All the packages together, in bytes. */
+  need: number;
+  ok: boolean;
+  items: PreflightItem[];
+}
+
+/** Checks packages on this computer against the PS4 before installing them. Reads only. */
+export async function preflightInstall(
+  addr: string,
+  paths: string[],
+  opts?: RequestOptions,
+): Promise<Preflight> {
+  const json = obj(
+    await request("/api/ps4/install/preflight", {
+      method: "POST",
+      json: { addr, paths },
+      timeoutMs: 60000,
+      ...opts,
+    }),
+  );
+  const items: PreflightItem[] = [];
+  for (const v of Array.isArray(json.items) ? json.items : []) {
+    const o = obj(v);
+    const path = str(o, "path");
+    if (!path) continue;
+    const checks: PreflightCheck[] = [];
+    for (const c of Array.isArray(o.checks) ? o.checks : []) {
+      const co = obj(c);
+      const check = str(co, "check");
+      if (!check) continue;
+      const facts: Record<string, unknown> = { ...co };
+      delete facts.check;
+      delete facts.state;
+      const state = co.state === "ok" || co.state === "warn" ? co.state : "unknown";
+      checks.push({ check, state, facts });
+    }
+    items.push({
+      path,
+      file: str(o, "file") ?? path.split(/[\\/]/).pop() ?? path,
+      pkg: o.package ? parsePackage(o.package) : null,
+      why: str(o, "why") ?? "",
+      checks,
+      ok: o.ok === true,
+    });
+  }
+  return {
+    firmware: str(json, "firmware"),
+    free: typeof json.free === "number" ? json.free : null,
+    need: num(json.need),
+    ok: json.ok === true && items.length > 0,
+    items,
+  };
+}
+
+export type RenameState =
+  | "rename"
+  | "renamed"
+  | "same"
+  | "exists"
+  | "duplicate"
+  | "in_use"
+  | "unreadable"
+  | "failed";
+
+const RENAME_STATES: readonly RenameState[] = [
+  "rename",
+  "renamed",
+  "same",
+  "exists",
+  "duplicate",
+  "in_use",
+  "unreadable",
+  "failed",
+];
+
+/** One package's new file name, and what happened or would happen. */
+export interface RenameItem {
+  path: string;
+  from: string;
+  to: string;
+  newPath: string;
+  state: RenameState;
+  why: string;
+}
+
+export interface RenameResult {
+  pattern: string;
+  apply: boolean;
+  renamed: number;
+  items: RenameItem[];
+}
+
+/** Readable file names for packages on this computer, from `pattern`. Without `apply` nothing
+ *  changes: the answer is a preview. The engine never replaces a file that is already there. */
+export async function renamePackages(
+  paths: string[],
+  pattern: string,
+  apply: boolean,
+  opts?: RequestOptions,
+): Promise<RenameResult> {
+  const json = obj(
+    await request("/api/library/rename", {
+      method: "POST",
+      json: { paths, pattern, apply },
+      timeoutMs: 180000,
+      ...opts,
+    }),
+  );
+  const items: RenameItem[] = [];
+  for (const v of Array.isArray(json.items) ? json.items : []) {
+    const o = obj(v);
+    const path = str(o, "path");
+    if (!path) continue;
+    items.push({
+      path,
+      from: str(o, "from") ?? "",
+      to: str(o, "to") ?? "",
+      newPath: str(o, "new_path") ?? "",
+      state: RENAME_STATES.find((s) => s === o.state) ?? "failed",
+      why: str(o, "why") ?? "",
+    });
+  }
+  return {
+    pattern: str(json, "pattern") ?? pattern,
+    apply: json.apply === true,
+    renamed: num(json.renamed),
+    items,
+  };
+}
+
+/** The icon inside a package on this computer (PNG); the engine answers 404 when it has none. */
+export function packageIconUrl(path: string, baseUrl = ENGINE_URL): string {
+  return `${baseUrl}/api/library/package/icon?path=${q(path)}`;
 }

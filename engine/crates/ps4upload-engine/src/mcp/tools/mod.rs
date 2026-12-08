@@ -637,12 +637,15 @@ mod tests {
             "jobs_wait",
             "jobs_cancel",
             "install_pkg",
+            "install_preflight",
             "install_status",
             "install_wait",
             "games_list",
             "games_running",
             "games_uninstall",
             "library_scan",
+            "library_package",
+            "library_rename",
             "saves_list",
             "saves_backup",
             "saves_restore",
@@ -714,6 +717,7 @@ mod tests {
             "files_mkdir",
             "files_download",
             "install_pkg",
+            "library_rename",
             "saves_backup",
             "cheats_add",
             "disk_usage_cancel",
@@ -742,8 +746,8 @@ mod tests {
                 .unwrap()
                 .iter()
                 .any(|r| r == "console");
-            // A library scan may also compare with a PS4, which is optional there.
-            if tool.name != "library_scan" {
+            // The library's tools may also compare with a PS4, which is optional there.
+            if !tool.name.starts_with("library_") {
                 assert!(requires_console, "{}", tool.name);
             }
         }

@@ -70,6 +70,21 @@ What's new in PS4Upload, written for humans.
   look. **MCP & API** in the sidebar has the setup commands, the tool list and every route of the
   engine's API, which is now also described at `/api/openapi.json`. See "Use with an AI assistant
   (MCP)" in the README. Not tested with an assistant on a PS4 yet.
+- **Package details.** Details on a package in Library or Install shows what it is before you
+  install it: its icon, title, Title ID, content ID, version, type (game, update, add-on), size
+  and the firmware it needs. It warns when your PS4's firmware is older than that, and when an
+  update or add-on's game isn't installed on the PS4. Library also shows a game's icon from its
+  package. Not tested on a PS4 yet.
+- **Rename package files.** Rename files in Library gives the packages shown readable file names
+  made from what each package says, like `Resident Evil 2 [CUSA33878] [v01.00] [Game].pkg`. Pick
+  one of a few patterns or type your own, check the preview, untick any you want to keep, then
+  rename. Only the file name changes; a file already there is never replaced, and packages in the
+  install list keep their names until they're installed.
+- **Checks before installing.** Packages you add in Install or Library are first checked against
+  the PS4: enough free space for the whole list, firmware new enough, not already installed in
+  this or a newer version, and the game there for an update or add-on. When something isn't
+  right you see what and can add them all anyway, only the ones without problems, or none. Not
+  tested on a PS4 yet.
 
 ## 0.0.2
 

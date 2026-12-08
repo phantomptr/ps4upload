@@ -129,6 +129,27 @@
         },
         "type": "object"
       },
+      "Check": {
+        "allOf": [
+          {
+            "properties": {
+              "check": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "check",
+              "state"
+            ],
+            "type": "object"
+          },
+          {}
+        ],
+        "description": "One check of one package: `ok`, `warn` (the user may still go ahead) or `unknown` (it could\nnot be checked)."
+      },
       "CleanupDeleteBody": {
         "properties": {
           "addr": {
@@ -381,6 +402,78 @@
         },
         "type": "object"
       },
+      "Package": {
+        "properties": {
+          "app_ver": {
+            "description": "param.sfo APP_VER (\"\" when it has none).",
+            "type": "string"
+          },
+          "category": {
+            "description": "param.sfo CATEGORY (gd, gp, ac, ...).",
+            "type": "string"
+          },
+          "content_id": {
+            "type": "string"
+          },
+          "content_type": {
+            "description": "The installer's name for its type: PS4GD, PS4AC, PS4AL, PS4DP (\"\" for another type).",
+            "type": "string"
+          },
+          "file": {
+            "type": "string"
+          },
+          "has_icon": {
+            "description": "It carries an icon (icon0.png) that can be read.",
+            "type": "boolean"
+          },
+          "kind": {
+            "description": "\"game\" | \"update\" | \"addon\" | \"other\"",
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "pkg_ver": {
+            "description": "param.sfo VERSION: the package's own version (\"\" when it has none).",
+            "type": "string"
+          },
+          "size": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "system_ver": {
+            "description": "The PS4 system software it needs, from SYSTEM_VER (\"5.05\"; \"\" when it does not say).",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "title_id": {
+            "type": "string"
+          },
+          "version": {
+            "description": "The version this package brings (APP_VER; an update's is its own, e.g. 01.09).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "file",
+          "size",
+          "content_id",
+          "title_id",
+          "title",
+          "kind",
+          "version",
+          "category",
+          "app_ver",
+          "pkg_ver",
+          "system_ver",
+          "content_type",
+          "has_icon"
+        ],
+        "type": "object"
+      },
       "PairBody": {
         "properties": {
           "addr": {
@@ -439,7 +532,7 @@
         },
         "type": "object"
       },
-      "RenameBody": {
+      "PreflightBody": {
         "properties": {
           "addr": {
             "type": [
@@ -451,19 +544,94 @@
               "console"
             ]
           },
-          "from": {
+          "paths": {
+            "description": "The .pkg files on this computer, in the order they would install.",
+            "items": {
+              "type": "string"
+            },
             "type": [
-              "string",
-              "null"
-            ]
-          },
-          "to": {
-            "type": [
-              "string",
+              "array",
               "null"
             ]
           }
         },
+        "type": "object"
+      },
+      "PreflightItem": {
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/Check"
+            },
+            "type": "array"
+          },
+          "file": {
+            "type": "string"
+          },
+          "ok": {
+            "description": "Every check is `ok`.",
+            "type": "boolean"
+          },
+          "package": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Package"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The package, or null when it could not be read (`why` says why)."
+          },
+          "path": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "file",
+          "package",
+          "checks",
+          "ok"
+        ],
+        "type": "object"
+      },
+      "RenameItem": {
+        "description": "One package's rename.",
+        "properties": {
+          "from": {
+            "description": "Its file name now.",
+            "type": "string"
+          },
+          "new_path": {
+            "description": "Its path after the rename (\"\" when it could not be read).",
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "state": {
+            "description": "`rename` (it will be renamed), `same` (it already has this name), `exists` (another file\nhas that name), `duplicate` (another package here would get the same name), `in_use` (the\nPS4 is installing from it), `unreadable`; after `apply`: `renamed` or `failed`.",
+            "type": "string"
+          },
+          "to": {
+            "description": "Its new file name (\"\" when it could not be read).",
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "from",
+          "to",
+          "new_path",
+          "state"
+        ],
         "type": "object"
       },
       "Request": {
@@ -731,6 +899,62 @@
           "bytes"
         ],
         "type": "object"
+      },
+      "engine.api.RenameBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "from": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "engine.pkg_rename.RenameBody": {
+        "properties": {
+          "apply": {
+            "description": "false (the default): only say what would happen. true: rename.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "paths": {
+            "description": "The .pkg files on this computer: full paths.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "pattern": {
+            "description": "The new names' pattern; [`DEFAULT_PATTERN`] when left out.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
       }
     }
   },
@@ -851,6 +1075,242 @@
         "summary": "Find the PS4s on the local network",
         "tags": [
           "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/library/package": {
+      "get": {
+        "description": "`GET /api/library/package?path=<.pkg on this computer>[&addr=<PS4>]` → `{path, file, size,\ncontent_id, title_id, title, kind, version, category, app_ver, pkg_ver, system_ver,\ncontent_type, has_icon, ps4, on_ps4?, installed_version?}`: what a package is, read from its\nheader and param.sfo. `system_ver` is the PS4 system software it needs (\"5.05\"; \"\" when it\ndoes not say). With a PS4: how it relates to what is installed there (as in the scan), and the\nversion of its game installed there (\"\" when the game is not).",
+        "parameters": [
+          {
+            "description": "The .pkg on this computer: its full path.",
+            "in": "query",
+            "name": "path",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Package"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "What a package on this computer is: title, versions, type, the firmware it needs",
+        "tags": [
+          "library"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "struct"
+        }
+      }
+    },
+    "/api/library/package/icon": {
+      "get": {
+        "description": "`GET /api/library/package/icon?path=<.pkg on this computer>` → the package's icon0.png; 404\nwhen it carries none that can be read.",
+        "parameters": [
+          {
+            "description": "The .pkg on this computer: its full path.",
+            "in": "query",
+            "name": "path",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/png": {
+                "schema": {
+                  "contentEncoding": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The icon (PNG)."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "A package's icon, read from the package on this computer",
+        "tags": [
+          "library"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "binary"
+        }
+      }
+    },
+    "/api/library/rename": {
+      "post": {
+        "description": "`POST /api/library/rename {paths:[<.pkg on this computer>], pattern?, apply?}` →\n`{pattern, apply, renamed, items:[{path, from, to, new_path, state, why?}]}`: gives packages\nreadable file names made from `pattern` (`{title}`, `{title_id}`, `{content_id}`,\n`{version}`, `{pkg_version}`, `{kind}`; default `{title} [{title_id}] [v{version}] [{kind}]`).\nWithout `apply: true` nothing changes: the answer is the preview. A file already there is never\nreplaced (`exists`), two packages never get one name (`duplicate`), and a package the PS4 is\ninstalling from this computer keeps its name (`in_use`). Only the name changes, in the same\nfolder.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.pkg_rename.RenameBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "apply": {},
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/RenameItem"
+                      },
+                      "type": "array"
+                    },
+                    "pattern": {},
+                    "renamed": {
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Give packages on this computer readable file names (a preview unless apply is true; never replaces a file)",
+        "tags": [
+          "library"
         ],
         "x-ps4upload": {
           "access": "loopback",
@@ -2691,7 +3151,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RenameBody"
+                "$ref": "#/components/schemas/engine.api.RenameBody"
               }
             }
           },
@@ -3115,6 +3575,85 @@
             "required": false
           },
           "response_schema": "mixed"
+        }
+      }
+    },
+    "/api/ps4/install/preflight": {
+      "post": {
+        "description": "`POST /api/ps4/install/preflight {addr, paths:[<.pkg on this computer>]}` → `{firmware, free,\nneed, ok, items:[{path, file, package, why?, ok, checks:[{check, state, ...}]}]}`: what stands\nin the way of installing these packages on the PS4, in the order given. Each `check` is\n`package` (it can be read and installed), `space` (`need`, `need_total` for it and the ones\nbefore it, `free` on the internal storage), `firmware` (`required`, `firmware`), `installed`\n(the same version or a newer one is there: `on_ps4`, `installed_version`) and, for an update or\nadd-on, `base_game` (its game is there). `state` is `ok`, `warn` or `unknown` (the PS4 could\nnot be read). Nothing changes on the PS4 or the computer.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreflightBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "firmware": {},
+                    "free": {},
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/PreflightItem"
+                      },
+                      "type": "array"
+                    },
+                    "need": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "ok": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Check packages on this computer against the PS4 before installing them: space, firmware, already installed, the game for an update or add-on",
+        "tags": [
+          "install"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
         }
       }
     },

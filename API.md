@@ -124,24 +124,48 @@ An older helper answers these with 501 `unsupported`.
 
 | Route | Answer |
 |---|---|
-| `GET /api/library/scan?dir=<folder>[&addr=<PS4>]` | `{"dir","packages":[{"path","file","size","content_id","title_id","title","kind":"game"\|"update"\|"addon"\|"other","version","category","on_ps4"?}],"unreadable":[{"path","why"}],"truncated","ps4"}` |
+| `GET /api/library/scan?dir=<folder>[&addr=<PS4>]` | `{"dir","packages":[{"path","file","size","content_id","title_id","title","kind":"game"\|"update"\|"addon"\|"other","version","category","app_ver","pkg_ver","system_ver","content_type","has_icon","on_ps4"?}],"unreadable":[{"path","why"}],"truncated","ps4"}` |
+| `GET /api/library/package?path=<.pkg>[&addr=<PS4>]` | One package, the same fields, with `"ps4"` and, with a PS4, `"on_ps4"` and `"installed_version"` (its game's version there, `""` when it is not installed); not a package: 400 `not_a_package` |
+| `GET /api/library/package/icon?path=<.pkg>` | The package's icon0.png; 404 `not_found` when it carries none that can be read |
+| `POST /api/library/rename` `{"paths":["<.pkg>",…],"pattern"?,"apply"?}` | `{"pattern","apply","renamed","items":[{"path","from","to","new_path","state","why"?}]}`; a bad pattern: 400 `bad_request` |
 
 Finds the .pkg files in the folder and its subfolders (up to 5000), reads each one's header and
 param.sfo (two small reads, fine on a network share; kept while the file is unchanged). With a
 PS4: `on_ps4` is `not_installed`, `installed`, `newer` (an update newer than the installed
 version), `older_or_same`, or `needs_game` (an update or add-on whose game is not installed).
-Install one with `POST /api/ps4/install/stream`.
+`version` is `app_ver` (param.sfo APP_VER, else VERSION); `pkg_ver` is VERSION; `system_ver` is
+the PS4 system software the package needs, from SYSTEM_VER (`"5.05"`; `""` when it does not
+say); `content_type` is the installer's type (`PS4GD`, `PS4AC`, `PS4AL`, `PS4DP`, `""` for
+another). Install one with `POST /api/ps4/install/stream`.
+
+`library/rename` gives package files readable names from a pattern of `{title}`, `{title_id}`,
+`{content_id}`, `{version}`, `{pkg_version}` and `{kind}` (Game, Update, Add-on, Other); the
+default `{title} [{title_id}] [v{version}] [{kind}]` names a game `Resident Evil 2 [CUSA33878]
+[v01.00] [Game].pkg`. Without `"apply": true` it is a preview and changes nothing. Each item's
+`state`: `rename` (would be renamed), `renamed`, `same` (already named so), `exists` (another file
+has the name: never replaced), `duplicate` (another package in the list gets that name),
+`in_use` (the PS4 read it in the last 2 minutes: an install may be running), `unreadable`,
+`failed`. Only the name changes, in the file's own folder.
 
 ## Installing packages
 
 | Route | Answer |
 |---|---|
+| `POST /api/ps4/install/preflight` `{"addr","paths":["<.pkg on this computer>",…]}` | `{"firmware","free","need","ok","items":[{"path","file","package","why"?,"ok","checks":[{"check","state",…}]}]}`: checks before installing, nothing changes |
 | `GET /api/ps4/install/probe?addr=` | `{"ok":true,"available":bool,"why"}`: the PS4's background installer can be used |
 | `POST /api/ps4/install` `{"addr","path":"/data/pkg/x.pkg"}` | `{"ok":true,"task":n,"content_id","title_id","type":"PS4GD"\|"PS4AC"\|"PS4AL"\|"PS4DP","size","patch"}`; the PS4 says no: 409 `refused`, `x-ps4-code` (0x80990088: already installed) |
 | `GET /api/ps4/install/status?addr=&task=` | `{"ok":true,"task","transferred","length","error":"0x00000000","rest_sec","preparing","local_copy"}`: done when `transferred` = `length` |
 
 | `POST /api/ps4/install/stream` `{"addr","src":"<.pkg on this computer>"}` | **Stream & install**: `{"ok":true,"task","content_id","title_id","type","size","patch","url"}`; follow it with `install/status` |
 | `POST /api/ps4/uninstall` `{"addr","title_id","what"?: "game"\|"patch"}` | `{"ok":true,"title_id"}`; not installed: 404 `not_found` |
+
+`install/preflight` reads the PS4's status (firmware), the free space of its internal storage
+(`/user`, what the installer can use) and its games list once, then checks each package in the
+order given: `package` (it can be read and the installer takes its type), `space` (`need`,
+`need_total` with the packages before it, `free`), `firmware` (`required` from SYSTEM_VER,
+`firmware`), `installed` (this version or a newer one is there: `on_ps4`, `installed_version`)
+and, for an update or add-on, `base_game`. `state` is `ok`, `warn` or `unknown` (that part of the
+PS4 could not be read). The app shows what is not `ok` and lets the person go ahead anyway.
 
 Stream & install: the engine reads the package's header on the computer and serves the file on
 the network from a second listener (port **19124**, started on the first stream install; the API
@@ -310,7 +334,7 @@ assistant connected to it can do whatever you can on your PS4.
 | Files on the PS4 | `files_list`, `files_stat`, `files_free_space`, `files_volumes`, `files_mkdir`, `files_rename`, `files_delete`, `files_download` |
 | Uploads | `upload_file`, `upload_dir`, `transfers_list`, `transfers_wait`, `transfers_cancel`, `transfers_retry` |
 | Jobs on the PS4 | `jobs_list`, `jobs_wait`, `jobs_cancel` |
-| Installs and games | `install_pkg`, `install_status`, `install_wait`, `library_scan`, `games_list`, `games_running`, `games_uninstall` |
+| Installs and games | `install_preflight`, `install_pkg`, `install_status`, `install_wait`, `library_scan`, `library_package`, `library_rename`, `games_list`, `games_running`, `games_uninstall` |
 | Saves and cheats | `saves_list`, `saves_backup`, `saves_restore`, `cheats_list`, `cheats_add` |
 | Storage | `disk_usage_start`, `disk_usage_status`, `disk_usage_cancel`, `cleanup_scan`, `cleanup_scan_status`, `cleanup_cancel`, `cleanup_apply` |
 | Payloads | `payloads_send`, `payloads_send_helper`, `payloads_stop_helper` |
