@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import clsx from "clsx";
-import { HardDrive, KeyRound, Loader2, Plus, RefreshCw, Search, Send, Trash2, Usb, X } from "lucide-react";
+import { Link } from "react-router";
+import { HardDrive, KeyRound, Loader2, Plus, RefreshCw, Search, Send, Trash2, Usb, Wand2, X } from "lucide-react";
 import {
   discoverConsoles,
   EngineError,
@@ -27,6 +28,7 @@ import { useEngineVersion } from "../lib/useEngineVersion";
 import { tempsText, useTemps } from "../lib/useTemps";
 import { useConsolesStore, type SavedConsole } from "../state/consoles";
 import { useTr } from "../state/lang";
+import { usePayloadsStore } from "../lib/payloads";
 
 const fieldClass =
   "min-h-10 w-full rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm placeholder:text-[var(--color-muted)]";
@@ -115,6 +117,14 @@ function FirstRunGuide() {
         </Button>
       }
     >
+      <p className="mb-3 text-sm text-[var(--color-muted)]">{tr("firstrun_link_hint")}</p>
+      <Link
+        to="/first-run"
+        className="mb-4 inline-flex min-h-9 items-center gap-2 rounded-[var(--radius-control)] bg-[image:var(--accent-fill)] px-4 text-sm font-medium text-[var(--color-accent-contrast)]"
+      >
+        <Wand2 className="h-4 w-4" aria-hidden />
+        {tr("firstrun_link")}
+      </Link>
       <ol className="flex flex-col gap-2 text-sm">
         {steps.map((text, i) => (
           <li key={i} className="flex gap-3">
@@ -152,7 +162,18 @@ function AddConsole({ onAdd }: { onAdd: (addr: string, name?: string) => void })
   };
 
   return (
-    <Card title={tr("add_console")}>
+    <Card
+      title={tr("add_console")}
+      actions={
+        <Link
+          to="/first-run"
+          className="inline-flex items-center gap-2 text-sm font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline"
+        >
+          <Wand2 className="h-4 w-4" aria-hidden />
+          {tr("firstrun_link")}
+        </Link>
+      }
+    >
       <form onSubmit={submit} className="flex flex-col gap-3 sm:flex-row sm:items-start" noValidate>
         <label className="flex flex-1 flex-col gap-1 text-sm">
           <span className="text-[var(--color-muted)]">{tr("console_ip")}</span>
@@ -327,7 +348,9 @@ function ConsoleCard({
     setSending(true);
     setSendResult(null);
     try {
-      await track("helper", c.name || c.addr, { addr: c.addr }, () => sendHelper(c.addr));
+      await track("helper", c.name || c.addr, { addr: c.addr }, () =>
+        sendHelper(c.addr, undefined, usePayloadsStore.getState().portFor(c.addr)),
+      );
       logAction("send helper");
       setSendResult({ ok: true, text: tr("helper_sent") });
       // The helper needs a few seconds to start before it answers.

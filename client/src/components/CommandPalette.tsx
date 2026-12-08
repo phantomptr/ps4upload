@@ -9,6 +9,7 @@ import { filterCommands, groupCommands, type PaletteCommand } from "../lib/comma
 import { track } from "../state/activity";
 import { useConsolesStore } from "../state/consoles";
 import { useTr } from "../state/lang";
+import { usePayloadsStore } from "../lib/payloads";
 import { resolveTheme, useSettings } from "../state/settings";
 import { openShortcuts } from "./ShortcutsOverlay";
 
@@ -63,6 +64,13 @@ function useCommands(close: () => void): PaletteCommand[] {
       }),
     );
     const extraScreens: PaletteCommand[] = [
+      {
+        id: "nav:/first-run",
+        label: tr("firstrun_title"),
+        keywords: ["setup", "wizard", "first", "goldhen", "jailbreak", "helper"],
+        group: "screens",
+        run: go("/first-run"),
+      },
       { id: "nav:/about", label: tr("about"), keywords: ["version", "license"], group: "screens", run: go("/about") },
       { id: "nav:/thanks", label: tr("thanks_nav"), keywords: ["support", "donate"], group: "screens", run: go("/thanks") },
       {
@@ -109,7 +117,7 @@ function useCommands(close: () => void): PaletteCommand[] {
                 logAction("send helper (command palette)");
                 // The result shows as a message and in Activity.
                 void track("helper", current.name || current.addr, { addr: current.addr }, () =>
-                  sendHelper(current.addr),
+                  sendHelper(current.addr, undefined, usePayloadsStore.getState().portFor(current.addr)),
                 ).catch(() => {});
               },
             },

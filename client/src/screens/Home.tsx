@@ -30,6 +30,7 @@ import { tempsText, useTemps } from "../lib/useTemps";
 import { track, useActivity } from "../state/activity";
 import type { SavedConsole } from "../state/consoles";
 import { useTr } from "../state/lang";
+import { usePayloadsStore } from "../lib/payloads";
 import { useSelectedConsole } from "../state/selectedConsole";
 import { Row as ActivityRow } from "./Activity";
 
@@ -67,7 +68,9 @@ function HomeView({ ps4 }: { ps4: SavedConsole }) {
     setSending(true);
     setSendResult(null);
     try {
-      await track("helper", ps4.name || ps4.addr, { addr: ps4.addr }, () => sendHelper(ps4.addr));
+      await track("helper", ps4.name || ps4.addr, { addr: ps4.addr }, () =>
+        sendHelper(ps4.addr, undefined, usePayloadsStore.getState().portFor(ps4.addr)),
+      );
       logAction("send helper (home)");
       setSendResult({ ok: true, text: tr("helper_sent") });
       // The helper needs a few seconds to start before it answers.

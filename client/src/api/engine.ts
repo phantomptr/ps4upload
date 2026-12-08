@@ -324,12 +324,15 @@ export async function pairConsole(
   });
 }
 
-/** Send the helper to the PS4's payload loader. Long timeout: the loader can be slow to answer. */
+/** Send the helper to the PS4's payload loader (on `port`; the engine's default, 9021, when left
+ *  out). Long timeout: the loader can be slow to answer. */
 export async function sendHelper(
   host: string,
   opts?: RequestOptions,
+  port?: number,
 ): Promise<void> {
-  await request(`/api/payload/send?host=${encodeURIComponent(host)}`, {
+  const p = port ? `&port=${port}` : "";
+  await request(`/api/payload/send?host=${encodeURIComponent(host)}${p}`, {
     method: "POST",
     timeoutMs: 30000,
     ...opts,

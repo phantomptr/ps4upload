@@ -66,11 +66,11 @@ test("every screen renders with a PS4 whose helper answers", async ({ page }) =>
   expect(asked).toContain("/api/ps4/rp/status");
 });
 
-test("the app opens on Home once a PS4 is added, and on Connection before", async ({ page }) => {
+test("the app opens on Home once a PS4 is added, and on the setup steps before", async ({ page }) => {
   const { errors } = watchErrors(page);
   await mockEngine(page);
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1, name: "Connection", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Set up a PS4", exact: true })).toBeVisible();
 
   await seedConsole(page);
   await page.goto("/");
@@ -165,6 +165,48 @@ test("Settings: two tabs, the sidebar arranged, the size and rest mode kept", as
   await page.getByTestId("rest-after-jobs").check();
   const saved = await page.evaluate(() => window.localStorage.getItem("ps4upload.settings.v1"));
   expect(JSON.parse(saved ?? "{}")).toMatchObject({ restAfterJobs: true, uiScale: 1.25 });
+  expect(errors).toEqual([]);
+});
+
+test("the setup steps add a PS4, send the helper to the picked port and see it answer", async ({ page }) => {
+  const { errors, allow } = watchErrors(page);
+  // The helper is not running until it is sent: the made-up status says so with a 502.
+  allow(/Failed to load resource: the server responded with a status of 502/);
+  let sent = "";
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/payload/send") {
+      sent = req.url();
+      return { body: { ok: true, bytes: 1000, port: 9090 } };
+    }
+    if (path === "/api/ps4/status" && !sent) {
+      return { status: 502, body: { error: "nothing answers on port 9130", reason: "helper_not_running" } };
+    }
+    return undefined;
+  });
+  await openScreen(page, "/first-run", "Set up a PS4");
+
+  // Nothing can be added before the first step is ticked.
+  await expect(page.getByLabel("PS4 IP address")).toHaveCount(0);
+  await page.getByLabel("The PS4 is jailbroken and GoldHEN is running").check();
+  await page.getByLabel("9090: GoldHEN (one shared process)").check();
+  await page.getByLabel("PS4 IP address").fill(TEST_PS4.addr);
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByText("Added:")).toBeVisible();
+
+  await page.getByRole("button", { name: "Send helper" }).click();
+  await expect(page.getByTestId("firstrun-ready")).toContainText("Your PS4 is ready.", { timeout: 15000 });
+  expect(new URL(sent).searchParams.get("port")).toBe("9090");
+  expect(new URL(sent).searchParams.get("host")).toBe(TEST_PS4.addr);
+
+  // The PS4 and its loader port are kept.
+  const saved = await page.evaluate(() => [
+    window.localStorage.getItem("ps4upload.consoles.v1"),
+    window.localStorage.getItem("ps4upload.payloads.v1"),
+  ]);
+  expect(JSON.parse(saved[0] ?? "{}")).toMatchObject({ selected: TEST_PS4.addr });
+  expect(JSON.parse(saved[1] ?? "{}")).toMatchObject({ ports: { [TEST_PS4.addr]: 9090 } });
+  await page.getByRole("link", { name: "Go to Home" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Home", exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

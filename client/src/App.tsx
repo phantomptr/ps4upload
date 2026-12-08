@@ -20,6 +20,7 @@ import Cleanup from "./screens/Cleanup";
 import Files from "./screens/Files";
 import DiskUsage from "./screens/DiskUsage";
 import FAQ from "./screens/FAQ";
+import FirstRun from "./screens/FirstRun";
 import Logs from "./screens/Logs";
 import McpApi from "./screens/McpApi";
 import Payloads from "./screens/Payloads";
@@ -59,14 +60,15 @@ export default function App() {
         <Route path="/faq" element={<FAQ />} />
         <Route path="/changelog" element={<Changelog />} />
         <Route path="/thanks" element={<Thanks />} />
+        <Route path="/first-run" element={<FirstRun />} />
         <Route path="*" element={<StartScreen />} />
       </Route>
     </Routes>
   );
 }
 
-/** Where the app opens: Home once a PS4 is added, Connection until then. */
+/** Where the app opens: Home once a PS4 is added, the setup steps until then. */
 function StartScreen() {
   const any = useConsolesStore((s) => s.consoles.length > 0);
-  return <Navigate to={any ? "/home" : "/connection"} replace />;
+  return <Navigate to={any ? "/home" : "/first-run"} replace />;
 }

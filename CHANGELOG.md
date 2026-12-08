@@ -37,6 +37,11 @@ What's new in PS4Upload, written for humans.
   glass, an easier-to-read font (Atkinson Hyperlegible or OpenDyslexic when one is installed on
   the computer; none comes with the app), and a screen reader is told when an upload, install or
   other job finishes or fails, even with the job messages turned off.
+- **Set up a PS4, step by step.** With no PS4 added yet the app opens on a short setup: confirm
+  the jailbreak and GoldHEN, pick the payload loader (9021, the ELF loader, or 9090, GoldHEN's
+  own), add the PS4, send the helper once and wait until it answers. Connection links to it any
+  time. Sending the helper now uses the loader port saved for that PS4 (on Payloads or in the
+  setup) everywhere in the app. Not tested on a PS4 yet.
 - **Home.** Once a PS4 is added the app opens on Home: the PS4's name, model and firmware, whether
   the helper runs (with Send or Update right there), free space on each drive, temperatures,
   whether a game is open, what is running now, your last few Activity entries, and one-click ways
