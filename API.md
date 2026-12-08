@@ -89,9 +89,15 @@ a 5 GB game installed in about 40 s; an installed package answers 0x80990088.
 | `GET /api/ps4/saves?addr=` | `{"titles":[{"user":"10c8cf6e","title_id","size","saves":[{"name","size","complete"}]}]}` |
 | `POST /api/ps4/saves/backup` `{"addr","title_id","dest"?}` | `{"ok":true,"title_id","folder","files","bytes"}`: every save of the title into `<dest or data folder/save-backups>/<title>/<YYYYMMDD-HHMMSS>/<user>/` plus `backup.json` |
 
+| `POST /api/ps4/saves/restore` `{"addr","title_id","folder":"<a backup folder>"}` | `{"ok":true,"title_id","safety_backup","transfers":[ids],"users":[..],"skipped":[{"user","why"}]}`; a game running: 409 `game_running`; nothing that fits: 400 `nothing_to_restore` |
+
 Saves are `/user/home/<user>/savedata/<title>/sdimg_<name>` (the encrypted image) and
 `<name>.bin` (its key). A backup copies them as they are, read-only on the PS4; it goes back to the
-same PS4 and user (restore is not built yet). Checked on a PS4 Pro (9.00).
+same PS4 and user. A restore first backs up what the PS4 has now (`safety_backup`), then uploads
+the backup's files over the PS4's own saves of that title, only for users who already have saves
+for it, and never while a game runs. The helper writes under `/user/home` only into such an
+existing save folder; the Files operations (delete, rename, new folder) never touch saves. Checked
+on a PS4 Pro (9.00): a save restored over itself came back byte-identical.
 
 ## Cheats and patches (GoldHEN)
 

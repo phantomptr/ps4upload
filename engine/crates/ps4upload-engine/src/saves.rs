@@ -221,27 +221,57 @@ pub async fn backup(State(st): State<AppState>, Json(b): Json<BackupBody>) -> Re
     };
     let stamp = chrono_like_stamp();
     let folder = base.join(&tid).join(&stamp);
-    let mut files = 0u32;
-    let mut bytes = 0u64;
-    for t in &titles {
+    let (files, bytes) = match backup_titles(&c, &addr, &tid, &titles, &folder, &stamp).await {
+        Ok(v) => v,
+        Err((code, reason, msg)) => return api_err(code, reason, msg),
+    };
+    ps4upload_core::clog!(
+        Info,
+        "saves",
+        "backup {tid}: {files} files, {bytes} bytes to {}",
+        folder.display()
+    );
+    Json(json!({
+        "ok": true,
+        "title_id": tid,
+        "folder": folder.display().to_string(),
+        "files": files,
+        "bytes": bytes,
+    }))
+    .into_response()
+}
+
+type Fail = (StatusCode, &'static str, String);
+
+/// Copies `titles`' saves into `<folder>/<user>/` and writes `backup.json`.
+async fn backup_titles(
+    c: &Client,
+    addr: &str,
+    tid: &str,
+    titles: &[TitleSaves],
+    folder: &Path,
+    stamp: &str,
+) -> Result<(u32, u64), Fail> {
+    let (mut files, mut bytes) = (0u32, 0u64);
+    for t in titles {
         let dir = folder.join(&t.user);
-        if let Err(e) = std::fs::create_dir_all(&dir) {
-            return api_err(
+        std::fs::create_dir_all(&dir).map_err(|e| {
+            (
                 StatusCode::INTERNAL_SERVER_ERROR,
                 "internal",
                 format!("{}: {e}", dir.display()),
-            );
-        }
+            )
+        })?;
         for s in &t.saves {
             for name in [format!("sdimg_{}", s.name), format!("{}.bin", s.name)] {
                 let from = format!("{HOME}/{}/savedata/{tid}/{name}", t.user);
-                match copy_file(&c, &addr, &from, &dir.join(&name)).await {
+                match copy_file(c, addr, &from, &dir.join(&name)).await {
                     Ok(n) => {
                         files += 1;
                         bytes += n;
                     }
                     Err(_) if !s.complete => {} // the half that is missing
-                    Err(e) => return api_err(StatusCode::BAD_GATEWAY, "unreachable", e),
+                    Err(e) => return Err((StatusCode::BAD_GATEWAY, "unreachable", e)),
                 }
             }
         }
@@ -257,18 +287,159 @@ pub async fn backup(State(st): State<AppState>, Json(b): Json<BackupBody>) -> Re
         folder.join("backup.json"),
         serde_json::to_vec_pretty(&manifest).unwrap_or_default(),
     );
+    Ok((files, bytes))
+}
+
+#[derive(Deserialize)]
+pub struct RestoreBody {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+    title_id: Option<String>,
+    /// A backup folder made by `saves/backup` (holding `<user>/sdimg_*` and `<user>/*.bin`).
+    folder: Option<String>,
+}
+
+/// The save files of one user folder in a backup: `sdimg_<name>` and `<name>.bin`, nothing else.
+pub fn restorable_files(dir: &Path) -> Vec<PathBuf> {
+    let mut out: Vec<PathBuf> = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.is_file())
+        .filter(|p| {
+            let n = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
+            (n.starts_with("sdimg_") && n.len() > 6) || (n.ends_with(".bin") && n.len() > 4)
+        })
+        .collect();
+    out.sort();
+    out
+}
+
+/// `POST /api/ps4/saves/restore {addr, title_id, folder}` → `{ok, title_id, safety_backup,
+/// transfers:[ids], users:[..], skipped:[{user, why}]}`: puts a backup's saves back over the
+/// PS4's own saves of that title (each user folder that already has saves for it). First a
+/// safety backup of what the PS4 has now. Refused while a game runs (409 `game_running`).
+/// Follow the uploads in `/api/transfers`.
+pub async fn restore(State(st): State<AppState>, Json(b): Json<RestoreBody>) -> Response {
+    let Some(addr) = need_addr(b.addr) else {
+        return missing_addr();
+    };
+    let tid = b.title_id.unwrap_or_default();
+    if !crate::games::title_id_ok(&tid) {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "title_id is like CUSA12345",
+        );
+    }
+    let Some(folder) = b.folder.map(PathBuf::from).filter(|p| p.is_dir()) else {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "folder is a backup folder on this computer",
+        );
+    };
+    let Some(c) = st.client.clone() else {
+        return no_client();
+    };
+    // A running game may have its save open: never write under it.
+    match c
+        .call(
+            &addr,
+            gen::METHOD_APP_LIFECYCLE,
+            br#"{"op":"running"}"#,
+            ps4upload_ava1::CALL_TIMEOUT,
+        )
+        .await
+    {
+        Ok(r) => {
+            let v: serde_json::Value = serde_json::from_slice(&r).unwrap_or_default();
+            if v.get("running") != Some(&serde_json::Value::Bool(false)) {
+                return api_err(
+                    StatusCode::CONFLICT,
+                    "game_running",
+                    "close the game on the PS4 first: a running game may have its save open",
+                );
+            }
+        }
+        Err(e) => return ava1_err(&e),
+    }
+    let now = match collect(&c, &addr, Some(&tid)).await {
+        Ok(t) => t,
+        Err(e) => return ava1_err(&e),
+    };
+    let mut users = Vec::new();
+    let mut skipped = Vec::new();
+    let mut plan: Vec<(String, Vec<PathBuf>)> = Vec::new();
+    for e in std::fs::read_dir(&folder).into_iter().flatten().flatten() {
+        let user = e.file_name().to_string_lossy().to_string();
+        if !e.path().is_dir() || !is_user_dir(&user) {
+            continue;
+        }
+        let files = restorable_files(&e.path());
+        if files.is_empty() {
+            continue;
+        }
+        if !now.iter().any(|t| t.user == user) {
+            skipped.push(json!({ "user": user, "why": "this user has no saves for the game on the PS4 yet: play it and save once first" }));
+            continue;
+        }
+        plan.push((user, files));
+    }
+    if plan.is_empty() {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "nothing_to_restore",
+            "this backup has no saves for a user who has this game's saves on the PS4",
+        );
+    }
+    // The PS4's saves as they are now, so the restore can be undone.
+    let stamp = chrono_like_stamp();
+    let safety = st
+        .data_dir
+        .clone()
+        .unwrap_or_else(std::env::temp_dir)
+        .join("save-backups")
+        .join(&tid)
+        .join(format!("{stamp}-before-restore"));
+    if let Err((code, reason, msg)) = backup_titles(&c, &addr, &tid, &now, &safety, &stamp).await {
+        return api_err(
+            code,
+            reason,
+            format!("the safety backup failed, nothing was restored: {msg}"),
+        );
+    }
+    let mut ids = Vec::new();
+    for (user, files) in plan {
+        let dest = format!("{HOME}/{user}/savedata/{tid}");
+        for f in files {
+            match st
+                .transfers
+                .add(std::sync::Arc::clone(&c), addr.clone(), f, dest.clone())
+            {
+                Ok(id) => ids.push(id),
+                Err(e) => {
+                    return api_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", e.to_string())
+                }
+            }
+        }
+        users.push(user);
+    }
     ps4upload_core::clog!(
         Info,
         "saves",
-        "backup {tid}: {files} files, {bytes} bytes to {}",
-        folder.display()
+        "restore {tid} from {}: {} uploads",
+        folder.display(),
+        ids.len()
     );
     Json(json!({
         "ok": true,
         "title_id": tid,
-        "folder": folder.display().to_string(),
-        "files": files,
-        "bytes": bytes,
+        "safety_backup": safety.display().to_string(),
+        "transfers": ids,
+        "users": users,
+        "skipped": skipped,
     }))
     .into_response()
 }

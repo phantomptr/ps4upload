@@ -192,7 +192,7 @@ int mgmt_fs_mkdir(const uint8_t *req, uint32_t n, uint8_t *out, size_t cap, size
     if (take_path(q.path, q.path_len, path) != 0) return mgmt_error(out, cap, out_len, AVA1_ERR_PATH, "fs_mkdir_path_not_allowed");
     len = strlen(path);
     while (len > 1 && path[len - 1] == '/') path[--len] = 0; /* a trailing slash names the same folder */
-    if (!path_may_write(path)) return mgmt_error(out, cap, out_len, AVA1_ERR_PATH, "fs_mkdir_path_not_allowed");
+    if (!path_may_write(path) || path_in_saves(path)) return mgmt_error(out, cap, out_len, AVA1_ERR_PATH, "fs_mkdir_path_not_allowed");
     if (q.parents && make_parents(path) != 0) return mgmt_error(out, cap, out_len, AVA1_ERR_IO, "fs_mkdir_parents_failed");
     if (mkdir(path, FS_DIR_MODE) != 0) {
         if (errno != EEXIST) return errno_error(out, cap, out_len, "fs_mkdir_failed", errno);
@@ -269,7 +269,8 @@ int mgmt_fs_rename(const uint8_t *req, uint32_t n, uint8_t *out, size_t cap, siz
     while (len > 1 && from[len - 1] == '/') from[--len] = 0;
     len = strlen(to);
     while (len > 1 && to[len - 1] == '/') to[--len] = 0;
-    if (!path_may_write(from) || !path_may_write(to) || path_tree_op_refused(from) || path_tree_op_refused(to))
+    if (!path_may_write(from) || !path_may_write(to) || path_tree_op_refused(from) || path_tree_op_refused(to) ||
+        path_in_saves(from) || path_in_saves(to))
         return mgmt_error(out, cap, out_len, AVA1_ERR_PATH, "fs_move_path_not_allowed");
     if (strcmp(from, to) == 0) return mgmt_error(out, cap, out_len, AVA1_ERR_PATH, "fs_move_same_path");
     parent_of(to, to_dir, sizeof to_dir);

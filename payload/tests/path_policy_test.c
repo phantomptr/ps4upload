@@ -54,6 +54,22 @@ int main(void) {
     CHECK(path_tree_op_refused("/data/ps4upload"));
     CHECK(path_tree_op_refused("/data/ps4upload/"));
     CHECK(path_tree_op_refused("/data/ps4upload/ava/jobs"));
+
+    /* Saves: only an existing /user/home/<8 hex>/savedata/<title> folder (none exists on a computer,
+     * so every one of these is refused here), and the Files operations stay off saves. */
+    CHECK(!path_save_target("/user/home/10c8cf6e/savedata/APOL00004"));
+    CHECK(!path_save_target("/user/home/10c8cf6e/savedata"));
+    CHECK(!path_save_target("/user/home/10C8CF6E/savedata/APOL00004"));
+    CHECK(!path_save_target("/user/home/10c8cf6e/savedata/apol00004"));
+    CHECK(!path_save_target("/user/home/10c8cf6e/savedata/APOL00004/a/b"));
+    CHECK(!path_save_target("/user/home/10c8cf6e/savedata/APOL00004/"));
+    CHECK(!path_save_target("/user/home/10c8cf6e/trophy/APOL00004"));
+    CHECK(!path_save_target("/user/home/10c8cf6/savedata/APOL00004"));
+    CHECK(!path_may_write("/user/home/10c8cf6e/savedata"));
+    CHECK(!path_may_write("/user/home/10c8cf6e/username.dat"));
+    CHECK(path_in_saves("/user/home/10c8cf6e/savedata/APOL00004/Settings.bin"));
+    CHECK(path_in_saves("/user/home/10c8cf6e/savedata"));
+    CHECK(!path_in_saves("/data/savedata"));
     CHECK(path_tree_op_refused("/user"));
     CHECK(!path_tree_op_refused("/data/games"));
     CHECK(!path_tree_op_refused("/data/ps4upload/debug"));

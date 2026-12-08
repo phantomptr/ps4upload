@@ -142,7 +142,7 @@ static int op_delete(void *arg, ava1_op_ctx_t *c, const uint8_t *args, size_t n)
     }
     len = strlen(d->path);
     while (len > 1 && d->path[len - 1] == '/') d->path[--len] = 0;
-    if (!path_may_write(d->path) || path_tree_op_refused(d->path)) {
+    if (!path_may_write(d->path) || path_tree_op_refused(d->path) || path_in_saves(d->path)) {
         ava1_op_message(c, "fs_delete_path_not_allowed");
         rc = AVA1_ERR_PATH;
         goto out;
