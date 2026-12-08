@@ -1,0 +1,49 @@
+# PS4Upload's engine and web UI on a Linux server (home server, NAS, mini PC).
+#
+#   docker compose -f engine/compose.yaml up -d
+#   then open http://<this server's LAN address>:19123 in a browser on your network.
+#
+# Change the two values marked EDIT first.
+
+services:
+  ps4upload:
+    image: ghcr.io/phantomptr/ps4upload-engine-webui:latest
+    # The engine alone, without the web UI:
+    # image: ghcr.io/phantomptr/ps4upload-engine:latest
+    container_name: ps4upload
+    restart: unless-stopped
+
+    # Host networking. Finding PS4s on the network is a UDP broadcast, and Stream & install has
+    # the PS4 download the package from this server (port 19124): neither gets through Docker's
+    # default bridge network. Docker Desktop on macOS and Windows cannot do host networking.
+    network_mode: host
+
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+    environment:
+      # EDIT: who may use the engine. It has NO password: anyone allowed here can install,
+      # delete and read files on your PS4. Your home network's range is the usual choice.
+      # Never open the engine to the internet.
+      PS4UPLOAD_ALLOW_IP: "192.168.1.0/24"
+      # Another port for the engine and the web UI (19123):
+      # PS4UPLOAD_ENGINE_PORT: "19123"
+      # Behind a reverse proxy at a path, such as https://home.example/ps4/:
+      # PS4UPLOAD_BASE_URL: "/ps4"
+
+    # The container runs as UID 65532. For a bind mount owned by someone else (common on a
+    # NAS), run as the folder's owner (`ls -ln` on the host shows it):
+    # user: "1000:1000"
+
+    volumes:
+      # The engine's own files: its key for the helper, its log, bug reports.
+      - ps4upload-data:/data
+      # EDIT: your packages. In the web UI, add them by their path here (/pkgs/...).
+      # Read-only is enough to install.
+      - /srv/ps4/pkgs:/pkgs:ro
+
+volumes:
+  ps4upload-data:

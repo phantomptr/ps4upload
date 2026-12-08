@@ -1,0 +1,33 @@
+# For engine/Dockerfile and engine/Dockerfile.webui, which both build from the repo root.
+# A small context is sent faster and keeps local files out of the images.
+
+# Build outputs (rebuilt inside the image)
+**/target/
+client/dist/
+client/node_modules/
+client/src-tauri/gen/
+client/src-tauri/binaries/
+client/src-tauri/resources/
+# The web UI's files are copied in by Dockerfile.webui from its own client build.
+engine/crates/ps4upload-engine/webui/
+# NOT excluded: engine/crates/ps4upload-engine/payload/ps4upload.elf, the helper the engine
+# carries (staged there by docker-engine.yml).
+
+# Not needed in an image
+.git/
+.github/
+.claude/
+payload/build/
+tests/
+coverage/
+client/coverage/
+.vscode/
+.idea/
+.DS_Store
+*.swp
+
+# Never into an image
+.env
+.env.*
+*.pem
+*.key
