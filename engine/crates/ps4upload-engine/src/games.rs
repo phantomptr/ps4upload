@@ -276,35 +276,55 @@ pub async fn list(State(st): State<AppState>, Query(q): Query<GamesQuery>) -> Re
     let Some(c) = st.client.clone() else {
         return no_client();
     };
-    let app = match stamp_of(&c, &addr, APP_DB).await {
-        Ok(s) => s,
-        Err(e) => return ava1_err(&e),
-    };
-    let addcont = stamp_of(&c, &addr, ADDCONT_DB).await.ok();
+    match load(&st, &c, &addr, q.refresh == Some(1)).await {
+        Ok(games) => Json(json!({ "games": &games, "count": games.len() })).into_response(),
+        Err(r) => *r,
+    }
+}
+
+/// The installed games (from the cache while app.db is unchanged), for the other modules.
+pub(crate) async fn installed(
+    st: &AppState,
+    c: &Client,
+    addr: &str,
+) -> Result<Vec<Game>, Box<Response>> {
+    load(st, c, addr, false).await
+}
+
+/// The games list: copied and parsed again when app.db (or addcont.db) changed, or `refresh`.
+async fn load(
+    st: &AppState,
+    c: &Client,
+    addr: &str,
+    refresh: bool,
+) -> Result<Vec<Game>, Box<Response>> {
+    let app = stamp_of(c, addr, APP_DB)
+        .await
+        .map_err(|e| Box::new(ava1_err(&e)))?;
+    let addcont = stamp_of(c, addr, ADDCONT_DB).await.ok();
     let stamp = Stamp { app, addcont };
-    if q.refresh != Some(1) {
-        if let Some((s, g)) = st.games.by_addr.lock().unwrap().get(&addr) {
+    if !refresh {
+        if let Some((s, g)) = st.games.by_addr.lock().unwrap().get(addr) {
             if *s == stamp {
-                return Json(json!({ "games": g, "count": g.len() })).into_response();
+                return Ok(g.clone());
             }
         }
     }
-    let dir = work_dir(&st, &addr);
-    if let Err(e) = std::fs::create_dir_all(&dir) {
-        return api_err(
+    let dir = work_dir(st, addr);
+    std::fs::create_dir_all(&dir).map_err(|e| {
+        Box::new(api_err(
             StatusCode::INTERNAL_SERVER_ERROR,
             "internal",
             format!("{}: {e}", dir.display()),
-        );
-    }
-    let app_bytes = match read_whole(&c, &addr, APP_DB, DB_MAX).await {
-        Ok(b) => b,
-        Err(e) => return read_err(e),
-    };
+        ))
+    })?;
+    let app_bytes = read_whole(c, addr, APP_DB, DB_MAX)
+        .await
+        .map_err(read_err)?;
     let app_path = dir.join("app.db");
     let ac_path = dir.join("addcont.db");
     let ac_bytes = if stamp.addcont.is_some() {
-        read_whole(&c, &addr, ADDCONT_DB, DB_MAX).await.ok()
+        read_whole(c, addr, ADDCONT_DB, DB_MAX).await.ok()
     } else {
         None
     };
@@ -323,23 +343,26 @@ pub async fn list(State(st): State<AppState>, Query(q): Query<GamesQuery>) -> Re
     match parsed {
         Ok(Ok(games)) => {
             ps4upload_core::clog!(Info, "games", "{addr}: {} titles", games.len());
-            let body = json!({ "games": &games, "count": games.len() });
             st.games
                 .by_addr
                 .lock()
                 .unwrap()
-                .insert(addr, (stamp, games));
-            Json(body).into_response()
+                .insert(addr.to_string(), (stamp, games.clone()));
+            Ok(games)
         }
         Ok(Err(e)) => {
             ps4upload_core::clog!(Warn, "games", "{addr}: app.db not readable: {e}");
-            api_err(
+            Err(Box::new(api_err(
                 StatusCode::BAD_GATEWAY,
                 "unsupported",
                 format!("the PS4's games list could not be read: {e}"),
-            )
+            )))
         }
-        Err(e) => api_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", e.to_string()),
+        Err(e) => Err(Box::new(api_err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "internal",
+            e.to_string(),
+        ))),
     }
 }
 

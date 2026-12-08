@@ -93,6 +93,16 @@ Saves are `/user/home/<user>/savedata/<title>/sdimg_<name>` (the encrypted image
 `<name>.bin` (its key). A backup copies them as they are, read-only on the PS4; it goes back to the
 same PS4 and user (restore is not built yet). Checked on a PS4 Pro (9.00).
 
+## Cheats and patches (GoldHEN)
+
+| Route | Answer |
+|---|---|
+| `GET /api/ps4/cheats?addr=` | `{"goldhen":bool,"games":[{"title_id","name","version","cheats":[{"file","format":"json"\|"shn"\|"mc4","version","matches"}],"patch":bool}]}`: installed games that have a cheat or patch file; `matches` = for the installed version |
+| `POST /api/ps4/cheats/add` `{"addr","src"}` | `{"id","dest","title_id","version","format"}`: queues the upload (see Transfers); a name GoldHEN would not read: 400 `bad_name` |
+
+GoldHEN reads `/data/GoldHEN/cheats/{json,shn,mc4}/<TITLE>_<VERSION>[_n].<ext>` and
+`/data/GoldHEN/patches/xml/<TITLE>.xml`; its in-game menu turns them on. Checked on a PS4 Pro.
+
 ## Helper log levels
 
 | Route | Answer |

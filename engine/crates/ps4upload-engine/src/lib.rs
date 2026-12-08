@@ -10,6 +10,7 @@
 
 pub mod api;
 pub mod bugreport;
+pub mod cheats;
 pub mod ftp_fetch;
 pub mod games;
 pub mod logs;
@@ -214,6 +215,8 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/install/stream", post(pkg_host::install_stream))
         .route("/api/ps4/uninstall", post(api::uninstall))
         .route("/api/ps4/saves", get(saves::list))
+        .route("/api/ps4/cheats", get(cheats::list))
+        .route("/api/ps4/cheats/add", post(cheats::add))
         .route("/api/ps4/saves/backup", post(saves::backup))
         .route("/api/ps4/install/status", get(api::install_status))
         .route(
