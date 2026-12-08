@@ -4946,9 +4946,7 @@
                     "ok": {
                       "type": "boolean"
                     },
-                    "session": {
-                      "type": "string"
-                    },
+                    "session": {},
                     "width": {}
                   },
                   "type": "object"
@@ -5030,9 +5028,7 @@
                     "registered": {
                       "type": "boolean"
                     },
-                    "session": {
-                      "type": "string"
-                    }
+                    "session": {}
                   },
                   "type": "object"
                 }

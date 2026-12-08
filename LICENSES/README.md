@@ -1,18 +1,13 @@
 # Third-party licenses
 
-ps4upload itself is GPL-3.0-or-later (`../LICENSE`). Third-party code keeps its own license. This
-folder holds the texts that do not live next to the code.
-
-| File | Covers |
-|---|---|
-| `AGPL-3.0.txt` | The Remote Play streaming code ported from chiaki-ng (`engine/crates/ps4upload-rp/src/rp_stream/`), and the engine's Remote Play WebSocket that carries it (`engine/crates/ps4upload-engine/src/rp_ws.rs`) |
-| `playactor-ISC.txt` | The Remote Play registration and session code ported from playactor (`engine/crates/ps4upload-rp/src/rp_regist.rs`, `rp_regist_keys.rs`, `rp_session.rs`) |
 PS4Upload itself is GPL-3.0-or-later (`../LICENSE`). Third-party code keeps its own license. This
 folder holds the texts that do not live next to the code; the README's
 [Credits](../README.md#credits) section lists the projects and how they are used.
 
 | File | Covers |
 |---|---|
+| `AGPL-3.0.txt` | The Remote Play streaming code ported from chiaki-ng (`engine/crates/ps4upload-rp/src/rp_stream/`), and the engine's Remote Play WebSocket that carries it (`engine/crates/ps4upload-engine/src/rp_ws.rs`) |
+| `playactor-ISC.txt` | The Remote Play registration and session code ported from playactor (`engine/crates/ps4upload-rp/src/rp_regist.rs`, `rp_regist_keys.rs`, `rp_session.rs`) |
 | `UnRAR-license.txt`, `UnRAR-exception.md` | The UnRAR source compiled into the separate `ps4upload-unrar` program for `.rar` extraction (the engine runs it over pipes, never links it), and the GPLv3 §7 permission to combine it |
 
 License texts kept next to the code:
