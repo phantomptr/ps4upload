@@ -36,3 +36,7 @@ firmware are not tested yet.
   one is (game, update, add-on), its version and whether the PS4 has it, has an older version, or
   is missing its game. Install one package, every newer update, or everything not on the PS4. Tested on a PS4 Pro.
 - **Thanks screen and ways to support the project.**
+
+## 0.0.1
+
+Tagged but never published: its build failed. Everything planned for it is in 0.0.2.
