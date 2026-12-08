@@ -334,8 +334,8 @@ impl Cnt {
                 } else if slot == sha3(self.payload(e)) {
                     EntryDigest::Match
                 } else if e.flags1 & 0x8000_0000 != 0 && slot == sha3(self.padded_payload(e)) {
-                    // A protected entry is stored padded to the cipher's 16-byte block and
-                    // LibProsperoPkg digests the stored bytes, padding included.
+                    // A protected entry is stored padded to the cipher's 16-byte block, and
+                    // its digest may cover the stored bytes, padding included.
                     EntryDigest::Match
                 } else {
                     EntryDigest::Mismatch

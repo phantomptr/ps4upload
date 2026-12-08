@@ -5,7 +5,8 @@
 //!
 //! Both are pure functions of the content id. `license.dat` encrypts a key block with
 //! [`keys::RIF_DEBUG_KEY`] and signs its first 768 bytes with the debug RIF RSA key; the layout
-//! was reproduced byte for byte against LibProsperoPkg's output for the same content id.
+//! was reproduced byte for byte against a reference debug package's license for the same
+//! content id.
 
 use num_bigint::BigUint;
 use sha2::{Digest, Sha256};
@@ -127,8 +128,8 @@ mod tests {
         assert!(em.windows(19).any(|w| w == SHA256_DIGEST_INFO));
     }
 
-    /// The fields the console reads, as LibProsperoPkg's license for the same content id has
-    /// them (its decrypted `license.dat` begins `RIF\0 0001ffff`, content id at 0x20,
+    /// The fields the console reads, as a reference debug package's license for the same
+    /// content id has them (its decrypted `license.dat` begins `RIF\0 0001ffff`, content id at 0x20,
     /// 0x0200 0x0010 0x0020 0x0003 at 0x50, a 1 at 0x67).
     #[test]
     fn license_layout() {

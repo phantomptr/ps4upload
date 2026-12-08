@@ -71,7 +71,7 @@ pub fn derive_pfs_key(content_id: &str, passcode: &str, index: u32) -> [u8; 32] 
 ///
 /// key/iv = SHA3-256(row || derive_pfs_key(content id, passcode, key index)): iv the first
 /// 16 bytes, AES-128 key the last 16, CBC. Verified by decrypting every protected entry of a
-/// package that launches on a console (LibProsperoPkg's Minecraft): license, nptitle, both
+/// debug package that launches on a console (a retail game's): license, nptitle, both
 /// npbind files. Only the content id and the passcode go in — no fixed key.
 pub fn encrypt_entry(row: &[u8; 32], entry_key: &[u8; 32], data: &mut [u8]) {
     let mut pre = Vec::with_capacity(64);

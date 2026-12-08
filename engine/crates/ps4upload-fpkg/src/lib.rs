@@ -6,7 +6,9 @@
 //! writers, the asset packs and every native library are left out. The few `ps5upload-pkg`
 //! helpers it used (`param.sfo` values, package kinds, versions) are in [`sfo`] and [`kind`].
 //! Each module keeps its credits: the PS4 format follows fthdgn-gh/Alembic (GPL-3.0-or-later)
-//! and maxton/LibOrbisPkg (LGPL-3.0), as the module headers say.
+//! and maxton/LibOrbisPkg (LGPL-3.0), as the module headers say. The built-in key values in
+//! [`keys`] (no code) were taken from SvenGDK/LibProsperoPKG (GPL-3.0), whose packages also
+//! served as the reference the license entries and entry digests were checked against.
 
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;

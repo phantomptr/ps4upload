@@ -1,11 +1,11 @@
 //! Built-in key material for building debug FPKGs.
 //!
-//! Values only — no reference implementation code. Sources: LibProsperoPKG's
-//! `src/LibProsperoPkg/Keys/Data/{passcode,mount_image}.bin` and
-//! `pkg_meta_rsa_key.pem` (public half) and its `Util/CryptoKeys` constants, which are
-//! themselves the packaging key material every existing FPKG builder uses. The maintainer
-//! decided on 2026-09-13 to build them in like LibProsperoPKG, accepting the distribution
-//! risk; this module is the single place to move to a user-supplied key file later.
+//! Values only — no reference implementation code. The public packaging key material that
+//! debug FPKGs are built with: the passcode and mount image key blobs, the public half of the
+//! PKG metadata RSA key and the fixed crypto constants (where they were taken from is credited
+//! in the crate's top doc comment). The maintainer decided on 2026-09-13 to build them in,
+//! accepting the distribution risk; this module is the single place to move to a
+//! user-supplied key file later.
 //!
 //! Everything here is either a public RSA modulus or a fixed format constant. The header
 //! signature is a PKCS#1 v1.5 public-key *encryption* of the CNT header digest, so no

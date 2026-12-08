@@ -301,6 +301,9 @@ PS4Upload builds on these open-source projects (their licence texts are in [LICE
   [LibOrbisPkg](https://github.com/maxton/LibOrbisPkg) (maxton, LGPL-3.0) — how a PS4 fake package
   is read and written, which `engine/crates/ps4upload-fpkg` follows (by way of PS5Upload's package
   code, the same author's)
+* [LibProsperoPKG](https://github.com/SvenGDK/LibProsperoPKG) (SvenGDK, GPL-3.0) — the public
+  debug packaging key values built into `engine/crates/ps4upload-fpkg/src/keys.rs` (values only,
+  no code), and the reference packages its license entries were checked against
 
 ## Thanks
 
