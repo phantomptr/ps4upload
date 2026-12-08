@@ -28,8 +28,9 @@ target/
 **/*.rs.bk
 Cargo.lock.bak
 
-# before building with --features webui. Real content is Vite output
-# (client/dist/) copied in at build time; this is a type-check stub only.
+# The engine's web UI files (feature `webui`): the client build (client/dist/), copied in by
+# engine/Dockerfile.webui before the Rust build; CI puts a stub here to compile-check it.
+engine/crates/ps4upload-engine/webui/
 
 # (build.rs). Populated by docker-engine.yml before an image build so the
 # files ride along in the existing `COPY engine/` layer; a source build

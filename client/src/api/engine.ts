@@ -4,7 +4,30 @@
  * with a `kind` the screens word for the user (`engineErrorKey`).
  */
 
-export const ENGINE_URL = "http://127.0.0.1:19123";
+/** The engine the desktop app starts on this computer. */
+export const LOCAL_ENGINE_URL = "http://127.0.0.1:19123";
+
+/**
+ * Where the engine is. A page the engine serves itself (the web UI) carries
+ * `<meta name="ps4upload-base" content="/prefix">`: that engine is the page's own address plus the
+ * prefix, whichever computer the browser runs on. Anywhere else (the desktop app, the dev server,
+ * tests) it is the local engine.
+ */
+export function engineUrlFor(
+  doc: Pick<Document, "querySelector"> | undefined,
+  origin: string | undefined,
+): string {
+  const base = doc
+    ?.querySelector('meta[name="ps4upload-base"]')
+    ?.getAttribute("content");
+  if (base === null || base === undefined || !origin) return LOCAL_ENGINE_URL;
+  return origin + base.replace(/\/+$/, "");
+}
+
+export const ENGINE_URL = engineUrlFor(
+  typeof document === "undefined" ? undefined : document,
+  typeof window === "undefined" ? undefined : window.location.origin,
+);
 
 const DEFAULT_TIMEOUT_MS = 8000;
 

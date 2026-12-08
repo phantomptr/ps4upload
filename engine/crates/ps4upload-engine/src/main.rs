@@ -1,9 +1,13 @@
-use ps4upload_engine::{port_from_env, send_payload_cli, AppState, USAGE};
+use ps4upload_engine::{net, port_from_env, send_payload_cli, AppState, USAGE};
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         Some("send-payload") => std::process::exit(send_payload_cli(&args[1..])),
+        Some("--healthcheck") => {
+            let (cfg, _) = net::NetConfig::from_env();
+            std::process::exit(net::healthcheck(port_from_env(), &cfg.base))
+        }
         Some("-h" | "--help" | "help") => println!("{USAGE}"),
         Some(other) => {
             eprintln!("unknown command {other}\n{USAGE}");
@@ -36,8 +40,40 @@ fn serve() -> i32 {
         });
     }
     rt.block_on(async {
-        // Loopback only: the API has no authentication.
-        let addr = std::net::SocketAddr::from(([127, 0, 0, 1], port_from_env()));
+        // Loopback unless PS4UPLOAD_BIND says otherwise: the API has no authentication.
+        let addr = match net::bind_addr(
+            std::env::var(net::BIND_ENV).ok().as_deref(),
+            port_from_env(),
+        ) {
+            Ok(a) => a,
+            Err(e) => {
+                eprintln!("[ps4upload-engine] {e}");
+                return 2;
+            }
+        };
+        let (cfg, warnings) = net::NetConfig::from_env();
+        for w in &warnings {
+            eprintln!("[ps4upload-engine] WARNING: {w}");
+        }
+        if !cfg.allow.is_empty() {
+            eprintln!(
+                "[ps4upload-engine] WARNING: {} lets {} use this engine, which has no password \
+                 (it can install, delete and read files on your PS4). Only on a network you trust; \
+                 never open it to the internet.",
+                net::ALLOW_IP_ENV,
+                cfg.allow
+                    .iter()
+                    .map(ToString::to_string)
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            );
+        } else if !addr.ip().is_loopback() {
+            eprintln!(
+                "[ps4upload-engine] listening on {addr}, but only this computer may use it: \
+                 set {} to let others in.",
+                net::ALLOW_IP_ENV
+            );
+        }
         let listener = match tokio::net::TcpListener::bind(addr).await {
             Ok(l) => l,
             Err(e) => {
@@ -46,12 +82,13 @@ fn serve() -> i32 {
             }
         };
         eprintln!(
-            "[ps4upload-engine] {} listening on http://{addr}",
-            ps4upload_engine::VERSION
+            "[ps4upload-engine] {} listening on http://{addr}{}",
+            ps4upload_engine::VERSION,
+            cfg.base
         );
         let state = AppState::from_env();
         tokio::select! {
-            r = ps4upload_engine::serve(listener, state) => match r {
+            r = ps4upload_engine::serve_with(listener, state, cfg) => match r {
                 Ok(()) => 0,
                 Err(e) => {
                     eprintln!("[ps4upload-engine] server stopped: {e}");
@@ -59,6 +96,18 @@ fn serve() -> i32 {
                 }
             },
             _ = tokio::signal::ctrl_c() => 0,
+            _ = terminated() => 0,
         }
     })
+}
+
+/// SIGTERM (`docker stop`): a process with no handler that runs as a container's first process
+/// ignores it, and is killed only after Docker's wait.
+async fn terminated() {
+    #[cfg(unix)]
+    if let Ok(mut s) = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
+        s.recv().await;
+        return;
+    }
+    std::future::pending::<()>().await
 }

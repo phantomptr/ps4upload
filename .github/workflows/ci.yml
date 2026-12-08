@@ -119,6 +119,17 @@ jobs:
         run: cd engine && cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: tests
         run: cd engine && cargo test --workspace --locked
+      # The web UI build (feature `webui`, engine/Dockerfile.webui) against a stub page: its
+      # files are baked in at compile time, so the folder must exist.
+      - name: web UI feature (clippy, tests)
+        run: |
+          set -euo pipefail
+          mkdir -p engine/crates/ps4upload-engine/webui
+          printf '%s\n' '<!doctype html><html><head><title>stub</title></head><body></body></html>' \
+            > engine/crates/ps4upload-engine/webui/index.html
+          cd engine
+          cargo clippy -p ps4upload-engine --all-targets --features webui --locked -- -D warnings
+          cargo test -p ps4upload-engine --features webui --locked
 
   client:
     name: client (typecheck, lint, tests, build)

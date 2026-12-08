@@ -584,6 +584,66 @@ async fn cors_allows_the_app_and_nothing_else() {
     assert!(!h.contains("access-control-allow-origin"), "{h}");
 }
 
+/// A web page on another site is refused outright (not only denied the answer); the engine's own
+/// page (Origin = Host) is not.
+#[tokio::test]
+async fn a_page_on_another_site_is_refused() {
+    let addr = start(state(None)).await;
+    let h = headers_with_origin(addr, "https://evil.example").await;
+    assert!(h.starts_with("http/1.1 403"), "{h}");
+    let h = headers_with_origin(addr, &format!("http://{addr}")).await;
+    assert!(h.starts_with("http/1.1 200"), "{h}");
+}
+
+/// Under `PS4UPLOAD_BASE_URL` the API answers below the prefix only.
+#[tokio::test]
+async fn the_api_answers_under_its_prefix() {
+    let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let a = l.local_addr().unwrap();
+    let cfg = net::NetConfig {
+        base: "/ps4".into(),
+        ..Default::default()
+    };
+    tokio::spawn(serve_with(l, state(None), cfg));
+    let (code, v) = req(a, "GET", "/ps4/api/version", b"").await;
+    assert_eq!(code, 200);
+    assert_eq!(v["name"], "ps4upload-engine");
+    let (code, _) = req(a, "GET", "/api/version", b"").await;
+    assert_eq!(code, 404);
+    let port = a.port();
+    let probe =
+        |base: &'static str| tokio::task::spawn_blocking(move || net::healthcheck(port, base));
+    assert_eq!(probe("/ps4").await.unwrap(), 0);
+    assert_eq!(probe("").await.unwrap(), 1);
+}
+
+/// The web UI build serves the app's page, told its prefix, at the root and below a prefix.
+#[cfg(feature = "webui")]
+#[tokio::test]
+async fn the_web_ui_page_knows_its_prefix() {
+    for base in ["", "/ps4"] {
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let a = l.local_addr().unwrap();
+        let cfg = net::NetConfig {
+            base: base.into(),
+            ..Default::default()
+        };
+        tokio::spawn(serve_with(l, state(None), cfg));
+        for path in [format!("{base}/"), format!("{base}/index.html")] {
+            let (code, head, body) = raw(a, "GET", &path, b"").await;
+            assert_eq!(code, 200, "{path}");
+            assert!(head.contains("content-type: text/html"), "{path}: {head}");
+            let body = String::from_utf8_lossy(&body);
+            let meta = format!("<meta name=\"ps4upload-base\" content=\"{base}\">");
+            assert!(body.contains(&meta), "{path}: {body}");
+        }
+        let (code, _, _) = raw(a, "GET", &format!("{base}/api/nope"), b"").await;
+        assert_eq!(code, 404);
+        let (code, _) = req(a, "GET", &format!("{base}/api/version"), b"").await;
+        assert_eq!(code, 200);
+    }
+}
+
 async fn wait_for<F: Fn(&serde_json::Value) -> bool>(
     a: SocketAddr,
     id: &str,
