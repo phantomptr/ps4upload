@@ -844,6 +844,8 @@ const fr: Translations = {
   notifications_title: "Notifications",
   notifications_toasts: "Afficher un message quand une tâche se termine ou échoue",
   notifications_toasts_hint: "Envois, téléchargements, installations et envois de l'assistant ou de payloads. Le message s'affiche seulement dans l'app.",
+  notifications_system: "Afficher une notification système quand une tâche se termine ou échoue",
+  notifications_system_hint: "Seulement quand l'app est en arrière-plan, pour ne pas vous prévenir deux fois. Votre ordinateur ou téléphone peut vous demander d'autoriser les notifications.",
   toast_job_done: "{what} : terminé",
   toast_job_failed: "{what} : échec",
   theme_title: "Apparence",

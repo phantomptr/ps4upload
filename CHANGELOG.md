@@ -23,6 +23,11 @@ What's new in PS4Upload, written for humans.
   or server readable names, with the same patterns and preview. It only works on a source where
   you turned on Allow renaming (off by default), and a file already there is never replaced. Not
   tried on a real NAS yet.
+- **System notifications.** When an upload, download, install or send finishes or fails while the
+  app is in the background, your computer or phone shows a notification. In front, the in-app
+  message is enough, so you are not told twice. Settings › This app › Notifications turns it off;
+  your computer or phone may ask once to allow notifications. On a phone the app has to be still
+  running in the background for it to show.
 - **Upload an archive, extracted on the way.** In Files, pick a `.zip`, `.7z` or `.rar` (for a
   multi-part `.rar`, its first part) and its files land already unpacked in the folder you are in,
   with the archive's own folders. It is unpacked on your computer while it uploads, so the archive

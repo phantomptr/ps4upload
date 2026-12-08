@@ -844,6 +844,8 @@ const it: Translations = {
   notifications_title: "Notifiche",
   notifications_toasts: "Mostra un messaggio quando un'attività finisce o non riesce",
   notifications_toasts_hint: "Caricamenti, download, installazioni e invii dell'assistente o di payload. Il messaggio compare solo nell'app.",
+  notifications_system: "Mostra una notifica di sistema quando un'operazione finisce o non riesce",
+  notifications_system_hint: "Solo quando l'app è in background, così non ricevi l'avviso due volte. Il computer o il telefono potrebbe chiederti di consentire le notifiche.",
   toast_job_done: "{what}: finito",
   toast_job_failed: "{what}: non riuscito",
   theme_title: "Aspetto",

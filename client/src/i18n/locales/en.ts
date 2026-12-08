@@ -847,6 +847,8 @@ const en: Translations = {
   notifications_title: "Notifications",
   notifications_toasts: "Show a message when a job finishes or fails",
   notifications_toasts_hint: "Uploads, downloads, installs and helper or payload sends. The message shows inside the app only.",
+  notifications_system: "Show a system notification when a job finishes or fails",
+  notifications_system_hint: "Only while the app is in the background, so you are not told twice. Your computer or phone may ask you to allow notifications.",
   toast_job_done: "{what} finished",
   toast_job_failed: "{what} failed",
   theme_title: "Appearance",

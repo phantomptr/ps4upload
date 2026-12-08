@@ -844,6 +844,8 @@ const de: Translations = {
   notifications_title: "Benachrichtigungen",
   notifications_toasts: "Eine Meldung zeigen, wenn ein Vorgang fertig ist oder fehlschlägt",
   notifications_toasts_hint: "Uploads, Downloads, Installationen und das Senden von Helfer oder Payloads. Die Meldung erscheint nur in der App.",
+  notifications_system: "Eine Systembenachrichtigung zeigen, wenn ein Vorgang fertig ist oder fehlschlägt",
+  notifications_system_hint: "Nur wenn die App im Hintergrund ist, damit du es nicht doppelt erfährst. Dein Computer oder Telefon fragt eventuell nach der Erlaubnis für Benachrichtigungen.",
   toast_job_done: "{what} abgeschlossen",
   toast_job_failed: "{what} fehlgeschlagen",
   theme_title: "Darstellung",

@@ -844,6 +844,8 @@ const ko: Translations = {
   notifications_title: "알림",
   notifications_toasts: "작업이 끝나거나 실패하면 메시지 표시",
   notifications_toasts_hint: "업로드, 다운로드, 설치, 헬퍼나 페이로드 전송. 메시지는 앱 안에서만 표시됩니다.",
+  notifications_system: "작업이 끝나거나 실패하면 시스템 알림 표시",
+  notifications_system_hint: "앱이 백그라운드에 있을 때만 표시되므로 두 번 알리지 않습니다. 컴퓨터나 휴대폰에서 알림 허용을 요청할 수 있습니다.",
   toast_job_done: "{what} 완료",
   toast_job_failed: "{what} 실패",
   theme_title: "모양",

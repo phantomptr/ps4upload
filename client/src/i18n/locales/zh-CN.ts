@@ -844,6 +844,8 @@ const zhCN: Translations = {
   notifications_title: "通知",
   notifications_toasts: "任务完成或失败时显示消息",
   notifications_toasts_hint: "上传、下载、安装以及发送助手或 Payload。消息只在应用内显示。",
+  notifications_system: "任务完成或失败时显示系统通知",
+  notifications_system_hint: "仅在应用处于后台时显示，免得重复提醒。你的电脑或手机可能会请求允许通知。",
   toast_job_done: "{what}已完成",
   toast_job_failed: "{what}失败",
   theme_title: "外观",

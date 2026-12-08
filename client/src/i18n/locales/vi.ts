@@ -844,6 +844,8 @@ const vi: Translations = {
   notifications_title: "Thông báo",
   notifications_toasts: "Hiện thông báo khi một việc xong hoặc thất bại",
   notifications_toasts_hint: "Tải lên, tải xuống, cài đặt và gửi trình hỗ trợ hoặc payload. Thông báo chỉ hiện trong ứng dụng.",
+  notifications_system: "Hiện thông báo hệ thống khi một tác vụ xong hoặc thất bại",
+  notifications_system_hint: "Chỉ khi ứng dụng chạy nền, để bạn không bị báo hai lần. Máy tính hoặc điện thoại có thể hỏi bạn cho phép thông báo.",
   toast_job_done: "{what} xong",
   toast_job_failed: "{what} thất bại",
   theme_title: "Giao diện",

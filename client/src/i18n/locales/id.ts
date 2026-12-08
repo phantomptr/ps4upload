@@ -844,6 +844,8 @@ const id: Translations = {
   notifications_title: "Notifikasi",
   notifications_toasts: "Tampilkan pesan saat tugas selesai atau gagal",
   notifications_toasts_hint: "Unggahan, unduhan, instalasi, dan pengiriman helper atau payload. Pesan hanya muncul di dalam aplikasi.",
+  notifications_system: "Tampilkan notifikasi sistem saat tugas selesai atau gagal",
+  notifications_system_hint: "Hanya saat aplikasi berada di latar belakang, agar Anda tidak diberi tahu dua kali. Komputer atau ponsel Anda mungkin meminta izin notifikasi.",
   toast_job_done: "{what} selesai",
   toast_job_failed: "{what} gagal",
   theme_title: "Tampilan",

@@ -844,6 +844,8 @@ const zhTW: Translations = {
   notifications_title: "通知",
   notifications_toasts: "工作完成或失敗時顯示訊息",
   notifications_toasts_hint: "上傳、下載、安裝以及傳送小幫手或 Payload。訊息只在應用程式內顯示。",
+  notifications_system: "工作完成或失敗時顯示系統通知",
+  notifications_system_hint: "只在應用程式位於背景時顯示，避免重複提醒。你的電腦或手機可能會要求允許通知。",
   toast_job_done: "{what}已完成",
   toast_job_failed: "{what}失敗",
   theme_title: "外觀",

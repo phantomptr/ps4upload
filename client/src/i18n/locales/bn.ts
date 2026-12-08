@@ -844,6 +844,8 @@ const bn: Translations = {
   notifications_title: "বিজ্ঞপ্তি",
   notifications_toasts: "কোনো কাজ শেষ বা ব্যর্থ হলে বার্তা দেখান",
   notifications_toasts_hint: "আপলোড, ডাউনলোড, ইনস্টল আর হেল্পার বা পেলোড পাঠানো। বার্তাটি শুধু অ্যাপের ভেতরে দেখায়।",
+  notifications_system: "কোনো কাজ শেষ হলে বা ব্যর্থ হলে সিস্টেম নোটিফিকেশন দেখান",
+  notifications_system_hint: "শুধু অ্যাপটি পেছনে থাকলে, যাতে দুবার জানানো না হয়। আপনার কম্পিউটার বা ফোন নোটিফিকেশনের অনুমতি চাইতে পারে।",
   toast_job_done: "{what} শেষ হয়েছে",
   toast_job_failed: "{what} ব্যর্থ হয়েছে",
   theme_title: "চেহারা",

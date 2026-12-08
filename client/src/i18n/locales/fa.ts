@@ -844,6 +844,8 @@ const fa: Translations = {
   notifications_title: "اعلان‌ها",
   notifications_toasts: "نمایش پیام وقتی کاری تمام می‌شود یا ناموفق است",
   notifications_toasts_hint: "آپلودها، دانلودها، نصب‌ها و ارسال دستیار یا پی‌لود. پیام فقط داخل برنامه نشان داده می‌شود.",
+  notifications_system: "نمایش اعلان سیستم وقتی کاری تمام می‌شود یا ناموفق است",
+  notifications_system_hint: "فقط وقتی برنامه در پس‌زمینه است، تا دو بار خبردار نشوید. ممکن است رایانه یا تلفن شما برای اعلان‌ها اجازه بخواهد.",
   toast_job_done: "{what}: انجام شد",
   toast_job_failed: "{what}: ناموفق",
   theme_title: "ظاهر",

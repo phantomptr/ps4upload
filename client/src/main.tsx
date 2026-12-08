@@ -12,6 +12,8 @@ import "./state/packageBuilds";
 import "./state/accessibility";
 // Rest mode after the uploads and installs finish, when Settings asks for it.
 import "./state/restAfterJobs";
+// A system notification when a job ends while the app is in the background.
+import "./state/systemNotify";
 import "./index.css";
 
 // A hash router: the desktop app loads index.html from its own files and a phone's WebView

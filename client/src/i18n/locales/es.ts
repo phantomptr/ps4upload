@@ -844,6 +844,8 @@ const es: Translations = {
   notifications_title: "Notificaciones",
   notifications_toasts: "Mostrar un mensaje cuando una tarea termina o falla",
   notifications_toasts_hint: "Subidas, descargas, instalaciones y envíos del asistente o de payloads. El mensaje solo aparece dentro de la app.",
+  notifications_system: "Mostrar una notificación del sistema cuando una tarea termina o falla",
+  notifications_system_hint: "Solo cuando la app está en segundo plano, para no avisarte dos veces. Tu ordenador o teléfono puede pedirte permiso para las notificaciones.",
   toast_job_done: "{what}: terminado",
   toast_job_failed: "{what}: falló",
   theme_title: "Apariencia",

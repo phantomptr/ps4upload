@@ -844,6 +844,8 @@ const tr: Translations = {
   notifications_title: "Bildirimler",
   notifications_toasts: "Bir iş bittiğinde veya başarısız olduğunda mesaj göster",
   notifications_toasts_hint: "Yüklemeler, indirmeler, kurulumlar ve yardımcı ya da payload gönderimleri. Mesaj yalnızca uygulamanın içinde görünür.",
+  notifications_system: "Bir iş bittiğinde veya başarısız olduğunda sistem bildirimi göster",
+  notifications_system_hint: "Yalnızca uygulama arka plandayken, böylece iki kez haber verilmez. Bilgisayarınız veya telefonunuz bildirimlere izin vermenizi isteyebilir.",
   toast_job_done: "{what} bitti",
   toast_job_failed: "{what} başarısız oldu",
   theme_title: "Görünüm",

@@ -844,6 +844,8 @@ const th: Translations = {
   notifications_title: "การแจ้งเตือน",
   notifications_toasts: "แสดงข้อความเมื่องานเสร็จหรือล้มเหลว",
   notifications_toasts_hint: "การอัปโหลด ดาวน์โหลด ติดตั้ง และการส่งตัวช่วยหรือเพย์โหลด ข้อความจะแสดงภายในแอปเท่านั้น",
+  notifications_system: "แสดงการแจ้งเตือนของระบบเมื่องานเสร็จหรือล้มเหลว",
+  notifications_system_hint: "เฉพาะตอนที่แอปอยู่เบื้องหลัง จะได้ไม่แจ้งซ้ำสองครั้ง คอมพิวเตอร์หรือโทรศัพท์อาจขอให้อนุญาตการแจ้งเตือน",
   toast_job_done: "{what} เสร็จแล้ว",
   toast_job_failed: "{what} ล้มเหลว",
   theme_title: "รูปลักษณ์",

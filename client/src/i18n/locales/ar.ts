@@ -844,6 +844,8 @@ const ar: Translations = {
   notifications_title: "الإشعارات",
   notifications_toasts: "عرض رسالة عند انتهاء مهمة أو فشلها",
   notifications_toasts_hint: "الرفع والتنزيل والتثبيت وإرسال المساعد أو الحمولات. تظهر الرسالة داخل التطبيق فقط.",
+  notifications_system: "إظهار إشعار من النظام عند انتهاء مهمة أو فشلها",
+  notifications_system_hint: "فقط عندما يكون التطبيق في الخلفية، حتى لا يصلك التنبيه مرتين. قد يطلب منك جهاز الكمبيوتر أو الهاتف السماح بالإشعارات.",
   toast_job_done: "{what}: تم",
   toast_job_failed: "{what}: فشل",
   theme_title: "المظهر",

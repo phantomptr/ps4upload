@@ -844,6 +844,8 @@ const hu: Translations = {
   notifications_title: "Értesítések",
   notifications_toasts: "Üzenet megjelenítése, ha egy feladat befejeződik vagy sikertelen",
   notifications_toasts_hint: "Feltöltések, letöltések, telepítések és a segéd vagy payloadok küldése. Az üzenet csak az alkalmazásban jelenik meg.",
+  notifications_system: "Rendszerértesítés megjelenítése, ha egy művelet befejeződik vagy sikertelen",
+  notifications_system_hint: "Csak amikor az alkalmazás a háttérben van, hogy ne kapd meg kétszer. A számítógéped vagy telefonod engedélyt kérhet az értesítésekhez.",
   toast_job_done: "{what}: kész",
   toast_job_failed: "{what}: sikertelen",
   theme_title: "Megjelenés",

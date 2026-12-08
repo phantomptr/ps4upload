@@ -844,6 +844,8 @@ const ptBR: Translations = {
   notifications_title: "Notificações",
   notifications_toasts: "Mostrar uma mensagem quando uma tarefa termina ou falha",
   notifications_toasts_hint: "Envios, downloads, instalações e envios do assistente ou de payloads. A mensagem aparece só dentro do app.",
+  notifications_system: "Mostrar uma notificação do sistema quando uma tarefa terminar ou falhar",
+  notifications_system_hint: "Só quando o app está em segundo plano, para você não ser avisado duas vezes. Seu computador ou celular pode pedir permissão para notificações.",
   toast_job_done: "{what}: concluído",
   toast_job_failed: "{what}: falhou",
   theme_title: "Aparência",

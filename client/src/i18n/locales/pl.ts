@@ -844,6 +844,8 @@ const pl: Translations = {
   notifications_title: "Powiadomienia",
   notifications_toasts: "Pokaż komunikat, gdy zadanie się zakończy lub nie powiedzie",
   notifications_toasts_hint: "Wysyłanie, pobieranie, instalacje oraz wysyłanie pomocnika lub payloadów. Komunikat pojawia się tylko w aplikacji.",
+  notifications_system: "Pokazuj powiadomienie systemowe, gdy zadanie się zakończy lub nie powiedzie",
+  notifications_system_hint: "Tylko gdy aplikacja działa w tle, żeby nie informować dwa razy. Komputer lub telefon może poprosić o zgodę na powiadomienia.",
   toast_job_done: "{what}: gotowe",
   toast_job_failed: "{what}: nie udało się",
   theme_title: "Wygląd",

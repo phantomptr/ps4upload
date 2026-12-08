@@ -844,6 +844,8 @@ const ja: Translations = {
   notifications_title: "通知",
   notifications_toasts: "作業が完了または失敗したときにメッセージを表示",
   notifications_toasts_hint: "アップロード、ダウンロード、インストール、ヘルパーやペイロードの送信。メッセージはアプリ内にだけ表示されます。",
+  notifications_system: "作業が完了または失敗したときにシステム通知を表示",
+  notifications_system_hint: "アプリがバックグラウンドにあるときだけなので、二重に知らされることはありません。コンピューターやスマートフォンが通知の許可を求めることがあります。",
   toast_job_done: "{what}が完了しました",
   toast_job_failed: "{what}に失敗しました",
   theme_title: "外観",

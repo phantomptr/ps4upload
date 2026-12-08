@@ -10,6 +10,8 @@ import { ExperimentalSettings } from "../components/settings/ExperimentalSetting
 import { SidebarSettings } from "../components/settings/SidebarSettings";
 import { TraySettings } from "../components/settings/TraySettings";
 import { STORAGE_ITEMS } from "../layout/navItems";
+import { isDesktopApp } from "../lib/desktop";
+import { ensureOsNotifyPermission } from "../lib/osNotify";
 import { useEngineVersion } from "../lib/useEngineVersion";
 import { LANGUAGES, useLangStore, useTr } from "../state/lang";
 import { THEME_CHOICES, UI_SCALE_STEPS, cleanStartFolder, useSettings, type ThemeChoice } from "../state/settings";
@@ -89,6 +91,7 @@ function AppSettings() {
   const setLang = useLangStore((s) => s.setLang);
   const engine = useEngineVersion(15000);
   const toasts = useSettings((s) => s.toasts);
+  const systemNotify = useSettings((s) => s.systemNotify);
   const theme = useSettings((s) => s.theme);
   const uiScale = useSettings((s) => s.uiScale);
   const whatsNewNotice = useSettings((s) => s.whatsNewNotice);
@@ -163,6 +166,17 @@ function AppSettings() {
             label={tr("notifications_toasts")}
             hint={tr("notifications_toasts_hint")}
           />
+          {isDesktopApp() && (
+            <Toggle
+              checked={systemNotify}
+              onChange={(on) => {
+                setSettings({ systemNotify: on });
+                if (on) void ensureOsNotifyPermission();
+              }}
+              label={tr("notifications_system")}
+              hint={tr("notifications_system_hint")}
+            />
+          )}
           <Toggle
             checked={whatsNewNotice}
             onChange={(on) => setSettings({ whatsNewNotice: on })}

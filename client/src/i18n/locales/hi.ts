@@ -844,6 +844,8 @@ const hi: Translations = {
   notifications_title: "सूचनाएँ",
   notifications_toasts: "कोई काम पूरा होने या विफल होने पर संदेश दिखाएँ",
   notifications_toasts_hint: "अपलोड, डाउनलोड, इंस्टॉल और हेल्पर या पेलोड भेजना। संदेश सिर्फ़ ऐप के अंदर दिखता है।",
+  notifications_system: "कोई काम पूरा या विफल होने पर सिस्टम सूचना दिखाएँ",
+  notifications_system_hint: "सिर्फ़ तब जब ऐप पीछे चल रहा हो, ताकि आपको दो बार न बताया जाए। आपका कंप्यूटर या फ़ोन सूचनाओं की अनुमति माँग सकता है।",
   toast_job_done: "{what} पूरा हुआ",
   toast_job_failed: "{what} विफल रहा",
   theme_title: "रूप",
