@@ -133,7 +133,7 @@ export default function Activity() {
   );
 }
 
-function Row({ entry }: { entry: ActivityEntry }) {
+export function Row({ entry }: { entry: ActivityEntry }) {
   const tr = useTr();
   const lang = useLangStore((s) => s.lang);
   const consoles = useConsolesStore((s) => s.consoles);

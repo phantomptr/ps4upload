@@ -25,7 +25,16 @@ export function defaultAnswer(path: string): Answer {
         body: { ok: true, firmware: "9.00", model: "CUH-7215B", version: VERSION, paired: true },
       };
     case "/api/ps4/volumes":
-      return { body: { volumes: [] } };
+      return {
+        body: {
+          ok: true,
+          volumes: [{ path: "/user", fs: "ufs", total: 862e9, free: 412e9, writable: true }],
+        },
+      };
+    case "/api/ps4/temps":
+      return { body: { ok: true, cpu: 54, soc: 53 } };
+    case "/api/ps4/apps/running":
+      return { body: { ok: true, running: false, app_id: 0 } };
     case "/api/transfers":
       return { body: { transfers: [] } };
     case "/api/ps4/games":

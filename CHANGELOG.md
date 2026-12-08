@@ -6,6 +6,11 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Home.** Once a PS4 is added the app opens on Home: the PS4's name, model and firmware, whether
+  the helper runs (with Send or Update right there), free space on each drive, temperatures,
+  whether a game is open, what is running now, your last few Activity entries, and one-click ways
+  to Upload, Install, Games, Saves and Payloads. On a phone, Home takes Connection's place in the
+  bottom bar. Not tried on a PS4 yet.
 - **Payloads.** Send a .elf or .bin file from your computer to the PS4's loader (port 9021, 9090
   or another one, saved for each PS4). The files you send stay in a list, so after each PS4
   start you can send them again in one click. Not tested on a PS4 yet.

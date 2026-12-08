@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Activity, ArrowUpDown, Bug, Cable, CircleHelp, Cpu, FolderTree, Gamepad2, HardDriveDownload, Library, PackagePlus, Plug, ScrollText, Settings, Sparkles, Wand2 } from "lucide-react";
+import { Activity, ArrowUpDown, Bug, Cable, CircleHelp, Cpu, FolderTree, Gamepad2, HardDriveDownload, House, Library, PackagePlus, Plug, ScrollText, Settings, Sparkles, Wand2 } from "lucide-react";
 
 export interface NavItem {
   to: string;
@@ -12,7 +12,9 @@ export interface NavItem {
 
 /** Every screen the sidebar (desktop) reaches; the bottom bar (phone) has all but desktopOnly. */
 export const NAV_ITEMS: NavItem[] = [
-  { to: "/connection", key: "nav_connection", icon: Cable },
+  { to: "/home", key: "nav_home", icon: House },
+  // On a phone, Home's console card and every "Open Connection" link reach it.
+  { to: "/connection", key: "nav_connection", icon: Cable, desktopOnly: true },
   { to: "/files", key: "nav_files", icon: FolderTree },
   { to: "/transfers", key: "nav_transfers", icon: ArrowUpDown },
   { to: "/activity", key: "nav_activity", icon: Activity, desktopOnly: true },

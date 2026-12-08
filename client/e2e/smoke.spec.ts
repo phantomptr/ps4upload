@@ -5,6 +5,7 @@ import { TEST_PS4, mockEngine, openScreen, seedConsole, watchErrors } from "./fi
 
 /** The sidebar's screens, by their link and title. */
 const SIDEBAR = [
+  "Home",
   "Connection",
   "Files",
   "Transfers",
@@ -55,6 +56,25 @@ test("every screen renders with a PS4 whose helper answers", async ({ page }) =>
   // The screens asked the made-up engine, and only it.
   expect(asked).toContain("/api/ps4/status");
   expect(asked).toContain("/api/transfers");
+});
+
+test("the app opens on Home once a PS4 is added, and on Connection before", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await mockEngine(page);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1, name: "Connection", exact: true })).toBeVisible();
+
+  await seedConsole(page);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1, name: "Home", exact: true })).toBeVisible();
+  await expect(page.getByText(TEST_PS4.name).first()).toBeVisible();
+  await expect(page.getByText("Helper running", { exact: false }).first()).toBeVisible();
+  await expect(page.getByText("CPU 54 °C", { exact: false })).toBeVisible();
+  await expect(page.getByText("No game is open on the PS4")).toBeVisible();
+  await expect(page.getByText("Internal storage")).toBeVisible();
+  await page.getByRole("link", { name: "Install", exact: true }).last().click();
+  await expect(page.getByRole("heading", { level: 1, name: "Install", exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
 });
 
 test("adding a PS4 on Connection", async ({ page }) => {

@@ -975,6 +975,22 @@ export async function stopApp(
   });
 }
 
+/** Whether a game or app is open on the PS4 (the helper tells only that, and its app id). */
+export interface RunningApp {
+  running: boolean;
+  appId: number;
+}
+
+export async function getRunningApp(
+  addr: string,
+  opts?: RequestOptions,
+): Promise<RunningApp> {
+  const json = obj(
+    await request(`/api/ps4/apps/running?addr=${q(addr)}`, opts),
+  );
+  return { running: json.running === true, appId: num(json.app_id) };
+}
+
 /** The engine or the helper can't do this yet: a route the engine doesn't know (404 with no
  *  reason), 501, or the helper's `unsupported`. */
 export function needsNewerHelper(err: unknown): boolean {

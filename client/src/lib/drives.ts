@@ -1,0 +1,53 @@
+/**
+ * The PS4's drives as Home and Hardware show them: internal storage, each USB drive and extended
+ * storage, with how full each one is. Pure (lib/drives.test.ts).
+ */
+import { storageSummary, type Volume } from "../api/engine";
+
+export type DriveKind = "internal" | "usb" | "extended";
+
+export interface DriveRow {
+  path: string;
+  kind: DriveKind;
+  /** USB drive 1, 2...; extended storage 1, 2... (0 for internal). */
+  n: number;
+  free: number;
+  total: number;
+  /** Whole percent used, 0..100. */
+  usedPct: number;
+}
+
+/** Below this much free space on the internal drive, games and updates may not fit. */
+export const LOW_SPACE_BYTES = 10 * 1024 ** 3;
+
+function usedPct(v: Volume): number {
+  if (!(v.total > 0)) return 0;
+  const used = Math.max(0, v.total - v.free);
+  return Math.max(0, Math.min(100, Math.round((used / v.total) * 100)));
+}
+
+export function driveRows(volumes: Volume[]): DriveRow[] {
+  const { internal, usb } = storageSummary(volumes);
+  const extended = volumes
+    .filter((v) => /^\/mnt\/ext\d+$/.test(v.path))
+    .sort((a, b) => a.path.localeCompare(b.path));
+  const row = (v: Volume, kind: DriveKind, n: number): DriveRow => ({
+    path: v.path,
+    kind,
+    n,
+    free: v.free,
+    total: v.total,
+    usedPct: usedPct(v),
+  });
+  return [
+    ...(internal ? [row(internal, "internal", 0)] : []),
+    ...usb.map((v) => row(v, "usb", Number(v.path.slice("/mnt/usb".length)) + 1)),
+    ...extended.map((v) => row(v, "extended", Number(v.path.slice("/mnt/ext".length)) + 1)),
+  ];
+}
+
+/** The internal drive has less than LOW_SPACE_BYTES free (false when it is not known). */
+export function lowOnSpace(rows: DriveRow[]): boolean {
+  const internal = rows.find((r) => r.kind === "internal");
+  return !!internal && internal.total > 0 && internal.free < LOW_SPACE_BYTES;
+}

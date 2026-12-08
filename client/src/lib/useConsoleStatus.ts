@@ -1,0 +1,90 @@
+import { useCallback, useEffect, useState } from "react";
+import {
+  EngineError,
+  getConsoleStatus,
+  getVolumes,
+  type ConsoleStatus,
+  type Volume,
+} from "../api/engine";
+import { explainError, type PlainError } from "./errorText";
+import { compareVersions } from "./version";
+
+export type StatusState =
+  | { state: "checking" }
+  | { state: "done"; status: ConsoleStatus }
+  | { state: "error"; error: PlainError };
+
+/** Why the status call failed: the engine answered but the PS4 did not is "no answer from this
+ *  PS4", unless the engine said something more precise (not paired, another console...). */
+export function statusError(e: unknown): PlainError {
+  const p = explainError(e);
+  if (
+    e instanceof EngineError &&
+    e.kind === "http" &&
+    (p.key === "err_console_unreachable" || p.key === "err_request_failed")
+  ) {
+    return { ...p, key: "console_no_answer" };
+  }
+  return p;
+}
+
+/** What a status says about the helper, against the engine's version (they ship together). */
+export function helperState(
+  s: StatusState,
+  engineVersion: string | undefined,
+): { up: boolean; needsPairing: boolean; old: boolean; version?: string } {
+  const up = s.state === "done" && s.status.helperUp;
+  const version = s.state === "done" ? s.status.helperVersion : undefined;
+  const needsPairing = up && s.state === "done" && s.status.paired === false;
+  const old =
+    up && !!version && !!engineVersion && (compareVersions(version, engineVersion) ?? 0) < 0;
+  return { up, needsPairing, old, version };
+}
+
+/** The PS4's helper state and drives, asked again every `everyMs` while the page is visible.
+ *  `volumes` is null until a running helper answers (and for one without the call). */
+export function useConsoleStatus(
+  addr: string | undefined,
+  everyMs = 15000,
+): { status: StatusState; volumes: Volume[] | null; refresh: () => Promise<void> } {
+  const [status, setStatus] = useState<StatusState>({ state: "checking" });
+  const [volumes, setVolumes] = useState<Volume[] | null>(null);
+
+  const read = useCallback(
+    async (quiet: boolean) => {
+      if (!addr) return;
+      if (!quiet) setStatus({ state: "checking" });
+      try {
+        const s = await getConsoleStatus(addr, { quiet });
+        setStatus({ state: "done", status: s });
+        if (s.helperUp && s.paired !== false) {
+          getVolumes(addr, { quiet }).then(setVolumes, () => setVolumes(null));
+        } else {
+          setVolumes(null);
+        }
+      } catch (e) {
+        setVolumes(null);
+        setStatus({ state: "error", error: statusError(e) });
+      }
+    },
+    [addr],
+  );
+
+  useEffect(() => {
+    setStatus({ state: "checking" });
+    setVolumes(null);
+    if (!addr) return;
+    let stopped = false;
+    void read(false);
+    const timer = setInterval(() => {
+      if (!stopped && document.visibilityState !== "hidden") void read(true);
+    }, everyMs);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, [addr, everyMs, read]);
+
+  const refresh = useCallback(() => read(false), [read]);
+  return { status, volumes, refresh };
+}
