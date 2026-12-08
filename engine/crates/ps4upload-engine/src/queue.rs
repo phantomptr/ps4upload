@@ -1,0 +1,1784 @@
+//! The engine's own queue: `GET/POST /api/queue`, `GET /api/queue/{id}`,
+//! `POST /api/queue/{id}/pause|resume|remove|move`.
+//!
+//! One line per PS4, kept in `<data dir>/engine-queue.json` and shared by every client of this
+//! engine (the app, the web UI, an AI assistant). An item is an upload (`/api/transfers`), an
+//! archive extracted on the way (`/api/transfers/archive`) or an install
+//! (`/api/ps4/install/stream` for a package on this computer, on a saved network source or behind
+//! an http(s) link; `/api/ps4/install` for one on the PS4), called in-process the same way a
+//! client calls them, so there is one way to move bytes.
+//!
+//! An archive's password stays in memory: it is not written to disk or shown. An archive item
+//! that needs one after a restart comes back `interrupted` (`code` `secret_not_kept`).
+//!
+//! Rules a client can rely on:
+//! - In order, one at a time per PS4; different PS4s run side by side.
+//! - The queue waits while an upload this engine was given directly runs on that PS4, and while
+//!   the PS4's helper does not answer, so a PS4 that is off holds its line instead of failing
+//!   every item in it. Nothing here sends the helper or wakes a PS4.
+//! - An item that was running when the engine stopped comes back `interrupted`, never restarted:
+//!   `resume` is the only way it runs again. An upload resumes from what the PS4 already holds
+//!   (it keeps its upload job's id); an install starts again.
+//! - A failed item is not retried by itself. An install of a package the PS4 already has ends
+//!   `failed` with `code` `already_installed` and its `title_id`; `resume` with
+//!   `{"reinstall": true}` uninstalls that title first, then installs again.
+
+use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
+use std::time::{Duration, Instant};
+
+use axum::body::{to_bytes, Body, Bytes};
+use axum::extract::{Path as UrlPath, Query, State};
+use axum::http::{header, Method, Request, StatusCode};
+use axum::response::{IntoResponse, Response};
+use axum::{Json, Router};
+use futures_util::future::BoxFuture;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use tower::ServiceExt;
+
+use crate::AppState;
+
+pub const FILE: &str = "engine-queue.json";
+/// Waiting items one PS4 may have.
+const MAX_WAITING: usize = 1000;
+/// Finished items kept per PS4; the oldest go first.
+const MAX_FINISHED: usize = 200;
+const MAX_LABEL_CHARS: usize = 200;
+const MAX_REPLY_BYTES: usize = 4 * 1024 * 1024;
+const PROBE_TIMEOUT: Duration = Duration::from_secs(2);
+/// Install status calls that may fail in a row before the install counts as lost.
+const MAX_POLL_FAILURES: u32 = 15;
+/// The PS4's codes for "this package is already installed".
+const ALREADY_CODES: [&str; 2] = ["0x80990088", "0x80990015"];
+
+/// What an item does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Kind {
+    /// A file or folder on this computer to a PS4 folder: `{src, dest}`.
+    Upload,
+    /// A package: `{src}` on this computer, on a saved source (`remote://...`) or an http(s)
+    /// link (Stream & install), or `{path}` on the PS4.
+    Install,
+    /// A `.zip`, `.7z` or `.rar` on this computer extracted into a PS4 folder on the way:
+    /// `{archive, dest, password?}`.
+    Archive,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Status {
+    /// Waits for its turn.
+    Queued,
+    Running,
+    /// Skipped until resumed. It keeps its place.
+    Paused,
+    Done,
+    Failed,
+    /// Someone stopped it: not a failure.
+    Cancelled,
+    /// Was running when the engine stopped, or its upload can no longer be found.
+    Interrupted,
+}
+
+impl Status {
+    fn waiting(self) -> bool {
+        matches!(self, Status::Queued | Status::Paused)
+    }
+
+    fn finished(self) -> bool {
+        !self.waiting() && self != Status::Running
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Intent {
+    /// Stop the running upload and keep the item, paused.
+    Pause,
+    /// Stop the running upload and drop the item.
+    Remove,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Item {
+    pub id: String,
+    /// The PS4's host, lower case: what groups the line.
+    pub console: String,
+    /// The PS4's address as given.
+    pub addr: String,
+    pub kind: Kind,
+    pub label: String,
+    pub status: Status,
+    /// The route's body, without the PS4.
+    pub request: Value,
+    pub added_at_ms: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub started_at_ms: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub finished_at_ms: Option<u64>,
+    /// What the current or last run is: `uploading`, `uninstalling`, `starting`, `installing`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub phase: Option<String>,
+    /// The upload's transfer id (`/api/transfers`) or the install's task on the PS4.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub job: Option<String>,
+    /// Runs started, this one included.
+    #[serde(default)]
+    pub runs: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    /// Why it ended as it did: a route's reason token, `already_installed`, `install_failed`,
+    /// `install_lost`, `cancelled`, `interrupted`, `upload_lost`, `uninstall_failed`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>,
+    /// The PS4's own code, when it refused or failed an install (`0x80990039`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ps4_code: Option<String>,
+    /// An install's title, once known (from the package or the PS4's refusal).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title_id: Option<String>,
+    /// Uninstall this title before installing (asked by `resume` with `reinstall`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uninstall_first: Option<String>,
+    /// An install's start answer: `content_id`, `title_id`, `type`, `size`, `patch`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub info: Option<Value>,
+    /// The latest figures: an upload's bytes and files, an install's `transferred`, `length`,
+    /// `rest_sec`, `preparing`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub progress: Option<Value>,
+    /// The archive has a password, which only the engine's memory holds.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub needs_password: bool,
+    #[serde(skip)]
+    password: Option<String>,
+    #[serde(skip)]
+    intent: Option<Intent>,
+}
+
+/// Why a PS4's next item has not started.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WaitingFor {
+    /// An upload this engine was given directly runs on the PS4.
+    OtherWork,
+    /// The PS4's helper does not answer.
+    Console,
+    /// A short pause between items.
+    Settle,
+}
+
+#[derive(Default)]
+struct Book {
+    items: Vec<Item>,
+    waiting_for: HashMap<String, WaitingFor>,
+    /// PS4s with a driver task.
+    drivers: HashSet<String>,
+    /// When a PS4's last item ended.
+    last_ended: HashMap<String, Instant>,
+    /// Numbers the saves, so an older one never lands after a newer one.
+    generation: u64,
+}
+
+impl Book {
+    fn find(&self, id: &str) -> Option<usize> {
+        self.items.iter().position(|i| i.id == id)
+    }
+
+    fn running_on(&self, console: &str) -> Option<&Item> {
+        self.items
+            .iter()
+            .find(|i| i.console == console && i.status == Status::Running)
+    }
+
+    fn next_on(&self, console: &str) -> Option<&Item> {
+        self.items
+            .iter()
+            .find(|i| i.console == console && i.status == Status::Queued)
+    }
+
+    fn position(&self, item: &Item) -> Option<usize> {
+        item.status.waiting().then(|| {
+            self.items
+                .iter()
+                .take_while(|o| o.id != item.id)
+                .filter(|o| o.console == item.console && o.status.waiting())
+                .count()
+        })
+    }
+
+    fn view(&self, item: &Item) -> Value {
+        let mut v = json!(item);
+        if let Some(p) = self.position(item) {
+            v["position"] = json!(p);
+        }
+        v
+    }
+
+    /// The item at `at` moves to `position` among the waiting items of its PS4.
+    fn place(&mut self, at: usize, position: usize) {
+        let item = self.items.remove(at);
+        let mut seen = 0;
+        let mut to = None;
+        for (index, o) in self.items.iter().enumerate() {
+            if o.console == item.console && o.status.waiting() {
+                if seen == position {
+                    to = Some(index);
+                    break;
+                }
+                seen += 1;
+            }
+        }
+        match to {
+            Some(index) => self.items.insert(index, item),
+            None => {
+                // After the PS4's last waiting item.
+                let last = self
+                    .items
+                    .iter()
+                    .rposition(|o| o.console == item.console && o.status.waiting());
+                match last {
+                    Some(l) => self.items.insert(l + 1, item),
+                    None => self.items.push(item),
+                }
+            }
+        }
+    }
+
+    /// The oldest finished items of a PS4 go past the limit.
+    fn prune(&mut self, console: &str) {
+        let finished = self
+            .items
+            .iter()
+            .filter(|i| i.console == console && i.status.finished())
+            .count();
+        let mut over = finished.saturating_sub(MAX_FINISHED);
+        self.items.retain(|i| {
+            if over > 0 && i.console == console && i.status.finished() {
+                over -= 1;
+                return false;
+            }
+            true
+        });
+    }
+
+    fn console_view(&self, console: &str) -> Value {
+        let running = self.running_on(console).map(|i| i.id.clone());
+        let waiting = self
+            .items
+            .iter()
+            .filter(|i| i.console == console && i.status == Status::Queued)
+            .count();
+        let state = if running.is_some() {
+            "running"
+        } else if waiting == 0 {
+            "idle"
+        } else {
+            "waiting"
+        };
+        json!({
+            "console": console,
+            "state": state,
+            "running_item": running,
+            "queued": waiting,
+            "waiting_for": if state == "waiting" { self.waiting_for.get(console).copied() } else { None },
+        })
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+struct Stored {
+    version: u32,
+    items: Vec<Value>,
+}
+
+/// How long the queue waits between looks and between items.
+#[derive(Clone, Copy)]
+pub struct Timing {
+    pub tick: Duration,
+    pub settle: Duration,
+    /// Between two looks at an install's status.
+    pub install_poll: Duration,
+}
+
+impl Default for Timing {
+    fn default() -> Self {
+        Timing {
+            tick: Duration::from_secs(1),
+            settle: Duration::from_secs(2),
+            install_poll: Duration::from_secs(2),
+        }
+    }
+}
+
+/// Whether a PS4's helper answers.
+pub type Probe = Arc<dyn Fn(String) -> BoxFuture<'static, bool> + Send + Sync>;
+
+/// Whether something answers on the PS4's helper port (a connection opens), within 2 s.
+pub(crate) async fn helper_answers(addr: String) -> bool {
+    let host = ps4upload_ava1::client::host_of(&addr);
+    let target = if host.contains(':') {
+        format!("[{host}]:{}", ps4upload_core::HELPER_PORT)
+    } else {
+        format!("{host}:{}", ps4upload_core::HELPER_PORT)
+    };
+    matches!(
+        tokio::time::timeout(PROBE_TIMEOUT, tokio::net::TcpStream::connect(target)).await,
+        Ok(Ok(_))
+    )
+}
+
+/// The queue. Lives in [`AppState`]; its items call the engine's API.
+pub struct Queue {
+    path: Option<PathBuf>,
+    book: Mutex<Book>,
+    api: OnceLock<Router>,
+    transfers: OnceLock<Arc<crate::transfers::Transfers>>,
+    probe: Probe,
+    timing: Timing,
+    written: Mutex<u64>,
+    next: std::sync::atomic::AtomicU64,
+}
+
+fn now_ms() -> u64 {
+    crate::logs::now_ms()
+}
+
+fn write_atomic(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let tmp = path.with_extension("json.tmp");
+    let mut f = std::fs::File::create(&tmp)?;
+    f.write_all(bytes)?;
+    f.sync_all()?;
+    drop(f);
+    std::fs::rename(&tmp, path)
+}
+
+fn read_stored(path: &std::path::Path) -> Vec<Item> {
+    let bytes = match std::fs::read(path) {
+        Ok(b) => b,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Vec::new(),
+        Err(e) => {
+            ps4upload_core::clog!(Warn, "queue", "cannot read {}: {e}", path.display());
+            return Vec::new();
+        }
+    };
+    let Ok(stored) = serde_json::from_slice::<Stored>(&bytes) else {
+        // Kept for a person to look at; the queue must still start.
+        let aside = path.with_extension("json.corrupt");
+        ps4upload_core::clog!(
+            Warn,
+            "queue",
+            "{} is not readable, moved to {}",
+            path.display(),
+            aside.display()
+        );
+        let _ = std::fs::rename(path, aside);
+        return Vec::new();
+    };
+    stored
+        .items
+        .into_iter()
+        .filter_map(|v| match serde_json::from_value::<Item>(v) {
+            Ok(i) => Some(i),
+            Err(e) => {
+                ps4upload_core::clog!(
+                    Warn,
+                    "queue",
+                    "dropped an item this engine cannot read: {e}"
+                );
+                None
+            }
+        })
+        .collect()
+}
+
+/// What a restart means for what was on the list. True when anything changed.
+fn after_restart(book: &mut Book) -> bool {
+    let mut changed = false;
+    for i in &mut book.items {
+        if i.status == Status::Running {
+            i.status = Status::Interrupted;
+            i.code = Some("interrupted".into());
+            i.error = Some(if i.kind == Kind::Install {
+                "The engine stopped during this install, and the PS4 may have gone on with it. \
+                 Check the PS4 first: resume runs the install again."
+                    .into()
+            } else {
+                "The engine stopped during this upload. Resume goes on from what the PS4 already \
+                 holds."
+                    .into()
+            });
+            i.finished_at_ms = Some(now_ms());
+            changed = true;
+        } else if i.status.waiting() && i.needs_password {
+            i.status = Status::Interrupted;
+            i.code = Some("secret_not_kept".into());
+            i.error = Some(
+                "The engine stopped, and this archive's password is not kept on disk. Add it \
+                 again."
+                    .into(),
+            );
+            i.finished_at_ms = Some(now_ms());
+            changed = true;
+        }
+    }
+    changed
+}
+
+impl Default for Queue {
+    fn default() -> Self {
+        Queue::build(
+            None,
+            Arc::new(|a| Box::pin(helper_answers(a))),
+            Timing::default(),
+        )
+    }
+}
+
+impl Queue {
+    pub fn build(path: Option<PathBuf>, probe: Probe, timing: Timing) -> Queue {
+        let mut book = Book::default();
+        if let Some(p) = &path {
+            book.items = read_stored(p);
+        }
+        let changed = after_restart(&mut book);
+        let q = Queue {
+            path,
+            book: Mutex::new(book),
+            api: OnceLock::new(),
+            transfers: OnceLock::new(),
+            probe,
+            timing,
+            written: Mutex::new(0),
+            next: std::sync::atomic::AtomicU64::new(0),
+        };
+        if changed {
+            q.save_now();
+        }
+        q
+    }
+
+    /// For tests: in memory, every PS4 answers, short waits.
+    #[cfg(test)]
+    pub fn quick() -> Queue {
+        Queue::build(
+            None,
+            Arc::new(|_| Box::pin(async { true })),
+            Timing {
+                tick: Duration::from_millis(20),
+                settle: Duration::ZERO,
+                install_poll: Duration::from_millis(20),
+            },
+        )
+    }
+
+    /// The queue of the running engine: its file in the data folder.
+    pub fn from_data_dir(dir: Option<&std::path::Path>) -> Queue {
+        Queue::build(
+            dir.map(|d| d.join(FILE)),
+            Arc::new(|a| Box::pin(helper_answers(a))),
+            Timing::default(),
+        )
+    }
+
+    /// Gives the queue the engine's API (what items call) and starts what was waiting. Only the
+    /// first call counts.
+    pub fn attach(self: &Arc<Self>, api: Router, transfers: Arc<crate::transfers::Transfers>) {
+        let _ = self.transfers.set(transfers);
+        if self.api.set(api).is_err() {
+            return;
+        }
+        if tokio::runtime::Handle::try_current().is_ok() {
+            let consoles: HashSet<String> = self
+                .book()
+                .items
+                .iter()
+                .filter(|i| i.status == Status::Queued)
+                .map(|i| i.console.clone())
+                .collect();
+            for c in consoles {
+                self.kick(&c);
+            }
+        }
+    }
+
+    /// Whether a queue item runs on this PS4 now.
+    pub fn running_on(&self, addr: &str) -> bool {
+        let key = ps4upload_ava1::client::host_of(addr).to_ascii_lowercase();
+        self.book().running_on(&key).is_some()
+    }
+
+    fn book(&self) -> MutexGuard<'_, Book> {
+        self.book.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn snapshot(&self) -> Option<(u64, Vec<u8>)> {
+        self.path.as_ref()?;
+        let mut book = self.book();
+        book.generation += 1;
+        let items = book.items.iter().map(|i| json!(i)).collect();
+        let bytes = serde_json::to_vec_pretty(&Stored { version: 1, items }).ok()?;
+        Some((book.generation, bytes))
+    }
+
+    fn write_snapshot(&self, generation: u64, bytes: &[u8]) {
+        let Some(path) = &self.path else { return };
+        let mut written = self.written.lock().unwrap_or_else(|e| e.into_inner());
+        if *written >= generation {
+            return;
+        }
+        match write_atomic(path, bytes) {
+            Ok(()) => *written = generation,
+            Err(e) => ps4upload_core::clog!(
+                Warn,
+                "queue",
+                "cannot save the queue to {}: {e}",
+                path.display()
+            ),
+        }
+    }
+
+    fn save_now(&self) {
+        if let Some((g, b)) = self.snapshot() {
+            self.write_snapshot(g, &b);
+        }
+    }
+
+    async fn save(self: &Arc<Self>) {
+        let Some((g, b)) = self.snapshot() else {
+            return;
+        };
+        let me = self.clone();
+        let _ = tokio::task::spawn_blocking(move || me.write_snapshot(g, &b)).await;
+    }
+
+    /// Makes sure a PS4's line is being worked on.
+    fn kick(self: &Arc<Self>, console: &str) {
+        if !self.book().drivers.insert(console.to_string()) {
+            return;
+        }
+        let me = self.clone();
+        let console = console.to_string();
+        tokio::spawn(async move {
+            let mut ending = DriverEnd {
+                queue: me.clone(),
+                console: console.clone(),
+                finished: false,
+            };
+            me.drive(&console).await;
+            ending.finished = true;
+        });
+    }
+
+    async fn drive(self: &Arc<Self>, console: &str) {
+        loop {
+            match self.next_step(console).await {
+                Step::Stop => return,
+                Step::Wait(why) => {
+                    {
+                        let mut book = self.book();
+                        match why {
+                            Some(w) => book.waiting_for.insert(console.to_string(), w),
+                            None => book.waiting_for.remove(console),
+                        };
+                    }
+                    tokio::time::sleep(self.timing.tick).await;
+                }
+                Step::Run(id) => {
+                    self.book().waiting_for.remove(console);
+                    self.save().await;
+                    self.run_item(&id).await;
+                }
+            }
+        }
+    }
+
+    async fn next_step(self: &Arc<Self>, console: &str) -> Step {
+        let (head, addr) = {
+            let mut book = self.book();
+            let Some(head) = book
+                .next_on(console)
+                .map(|i| (i.id.clone(), i.addr.clone()))
+            else {
+                // Under the lock: an item added from now on starts a new driver.
+                book.drivers.remove(console);
+                book.waiting_for.remove(console);
+                return Step::Stop;
+            };
+            let settled = book
+                .last_ended
+                .get(console)
+                .is_none_or(|t| t.elapsed() >= self.timing.settle);
+            if !settled {
+                return Step::Wait(Some(WaitingFor::Settle));
+            }
+            head
+        };
+        if self.transfers.get().is_some_and(|t| t.busy_on(&addr)) {
+            return Step::Wait(Some(WaitingFor::OtherWork));
+        }
+        if !(self.probe)(addr.clone()).await {
+            return Step::Wait(Some(WaitingFor::Console));
+        }
+        let mut book = self.book();
+        // The probe took a moment: the line may have changed.
+        if book.next_on(console).map(|i| i.id.as_str()) != Some(head.as_str()) {
+            return Step::Wait(None);
+        }
+        let Some(at) = book.find(&head) else {
+            return Step::Wait(None);
+        };
+        let i = &mut book.items[at];
+        i.status = Status::Running;
+        i.started_at_ms = Some(now_ms());
+        i.finished_at_ms = None;
+        i.error = None;
+        i.code = None;
+        i.ps4_code = None;
+        i.runs += 1;
+        Step::Run(head)
+    }
+
+    async fn call(&self, method: Method, path: &str, body: Option<&Value>) -> (StatusCode, Value) {
+        let Some(api) = self.api.get() else {
+            return (
+                StatusCode::SERVICE_UNAVAILABLE,
+                json!({ "error": "the engine's API is not ready" }),
+            );
+        };
+        let mut b = Request::builder()
+            .method(method)
+            .uri(path)
+            .header(header::HOST, "127.0.0.1");
+        let req_body = match body {
+            Some(j) => {
+                b = b.header(header::CONTENT_TYPE, "application/json");
+                Body::from(j.to_string())
+            }
+            None => Body::empty(),
+        };
+        let Ok(req) = b.body(req_body) else {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                json!({ "error": "the request could not be made" }),
+            );
+        };
+        let resp = match api.clone().oneshot(req).await {
+            Ok(r) => r,
+            Err(never) => match never {},
+        };
+        let status = resp.status();
+        let bytes: Bytes = to_bytes(resp.into_body(), MAX_REPLY_BYTES)
+            .await
+            .unwrap_or_default();
+        (
+            status,
+            serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+        )
+    }
+
+    fn set(&self, id: &str, f: impl FnOnce(&mut Item)) {
+        let mut book = self.book();
+        if let Some(at) = book.find(id) {
+            f(&mut book.items[at]);
+        }
+    }
+
+    fn intent_of(&self, id: &str) -> Option<Intent> {
+        let book = self.book();
+        book.find(id).and_then(|at| book.items[at].intent)
+    }
+
+    /// Ends an item. One someone asked to remove goes away instead.
+    async fn finish(self: &Arc<Self>, id: &str, end: End) {
+        let console = {
+            let mut book = self.book();
+            let Some(at) = book.find(id) else { return };
+            let intent = book.items[at].intent.take();
+            let console = book.items[at].console.clone();
+            book.last_ended.insert(console.clone(), Instant::now());
+            if intent == Some(Intent::Remove) {
+                book.items.remove(at);
+            } else {
+                let i = &mut book.items[at];
+                i.status = if end.status == Status::Cancelled && intent == Some(Intent::Pause) {
+                    Status::Paused
+                } else {
+                    end.status
+                };
+                i.finished_at_ms = Some(now_ms());
+                i.error = end.error;
+                i.code = end.code;
+                if end.ps4_code.is_some() {
+                    i.ps4_code = end.ps4_code;
+                }
+                if end.title_id.is_some() {
+                    i.title_id = end.title_id;
+                }
+            }
+            book.prune(&console);
+            console
+        };
+        ps4upload_core::clog!(Info, "queue", "{console}: item {id} ended");
+        self.save().await;
+    }
+
+    async fn run_item(self: &Arc<Self>, id: &str) {
+        let start = {
+            let book = self.book();
+            book.find(id).map(|at| book.items[at].clone())
+        };
+        let Some(item) = start else { return };
+        let end = match item.kind {
+            Kind::Upload | Kind::Archive => self.run_upload(&item).await,
+            Kind::Install => self.run_install(&item).await,
+        };
+        self.finish(id, end).await;
+    }
+
+    async fn run_upload(self: &Arc<Self>, item: &Item) -> End {
+        self.set(&item.id, |i| i.phase = Some("uploading".into()));
+        // A transfer of an earlier run that is still there goes on; else a new one with the
+        // item's own job id, which resumes what the PS4 already holds.
+        let earlier = item
+            .job
+            .as_ref()
+            .and_then(|t| self.transfers.get().and_then(|tr| tr.get(t)));
+        let transfer = match earlier {
+            Some(t) if t.state != crate::transfers::State::Done => {
+                let press = match t.state {
+                    crate::transfers::State::Paused => "resume",
+                    crate::transfers::State::Queued | crate::transfers::State::Running => "",
+                    _ => "retry",
+                };
+                if !press.is_empty() {
+                    let (status, reply) = self
+                        .call(
+                            Method::POST,
+                            &format!("/api/transfers/{}/{press}", t.id),
+                            None,
+                        )
+                        .await;
+                    if !status.is_success() {
+                        return End::refused(status, &reply);
+                    }
+                }
+                t.id
+            }
+            _ => {
+                let mut body = item.request.clone();
+                body["addr"] = json!(item.addr);
+                let route = if item.kind == Kind::Archive {
+                    if let Some(pw) = &item.password {
+                        body["password"] = json!(pw);
+                    }
+                    "/api/transfers/archive"
+                } else {
+                    "/api/transfers"
+                };
+                let (status, reply) = self.call(Method::POST, route, Some(&body)).await;
+                if !status.is_success() {
+                    return End::refused(status, &reply);
+                }
+                let Some(t) = reply.get("id").and_then(Value::as_str) else {
+                    return End::failed("the upload started without an id", "no_job_id");
+                };
+                t.to_string()
+            }
+        };
+        self.set(&item.id, |i| i.job = Some(transfer.clone()));
+        self.save().await;
+        let mut stop_sent = false;
+        loop {
+            if let Some(intent) = self.intent_of(&item.id) {
+                if !stop_sent {
+                    let press = if intent == Intent::Pause {
+                        "pause"
+                    } else {
+                        "cancel"
+                    };
+                    self.call(
+                        Method::POST,
+                        &format!("/api/transfers/{transfer}/{press}"),
+                        None,
+                    )
+                    .await;
+                    stop_sent = true;
+                }
+            }
+            let Some(t) = self.transfers.get().and_then(|tr| tr.get(&transfer)) else {
+                return End {
+                    status: Status::Interrupted,
+                    error: Some(format!("Upload {transfer} can no longer be found.")),
+                    code: Some("upload_lost".into()),
+                    ..End::default()
+                };
+            };
+            self.set(&item.id, |i| {
+                i.progress = Some(json!({
+                    "bytes_done": t.bytes_done,
+                    "bytes_total": t.bytes_total,
+                    "files_done": t.files_done,
+                    "files_total": t.files_total,
+                    "speed_bps": t.speed_bps,
+                    "stalled": t.stalled,
+                }));
+            });
+            use crate::transfers::State as T;
+            match t.state {
+                T::Done => return End::with_status(Status::Done),
+                T::Failed => {
+                    return End::failed(
+                        t.error.as_deref().unwrap_or("the upload failed"),
+                        t.reason.unwrap_or("upload_failed"),
+                    )
+                }
+                T::Cancelled => {
+                    return End {
+                        code: Some("cancelled".into()),
+                        ..End::with_status(Status::Cancelled)
+                    }
+                }
+                // Paused here or on Transfers: the item waits for a resume, the line goes on.
+                T::Paused => {
+                    if self.intent_of(&item.id) == Some(Intent::Remove) {
+                        // A pause raced the remove: stop it for good.
+                        self.call(
+                            Method::POST,
+                            &format!("/api/transfers/{transfer}/cancel"),
+                            None,
+                        )
+                        .await;
+                    }
+                    return End {
+                        code: Some("paused".into()),
+                        ..End::with_status(Status::Paused)
+                    };
+                }
+                T::Queued | T::Running => {}
+            }
+            tokio::time::sleep(self.timing.tick).await;
+        }
+    }
+
+    async fn run_install(self: &Arc<Self>, item: &Item) -> End {
+        if let Some(title) = item.uninstall_first.clone() {
+            self.set(&item.id, |i| i.phase = Some("uninstalling".into()));
+            let body = json!({ "addr": item.addr, "title_id": title, "what": "game" });
+            let (status, reply) = self
+                .call(Method::POST, "/api/ps4/uninstall", Some(&body))
+                .await;
+            // Already gone is what was wanted.
+            if !status.is_success() && reply.get("reason") != Some(&json!("not_found")) {
+                let mut end = End::refused(status, &reply);
+                end.ps4_code = reply.get("code").and_then(Value::as_str).map(String::from);
+                end.error = Some(format!(
+                    "The uninstall before installing again failed: {}",
+                    end.error.unwrap_or_default()
+                ));
+                end.code = Some("uninstall_failed".into());
+                return end;
+            }
+            self.set(&item.id, |i| i.uninstall_first = None);
+        }
+        self.set(&item.id, |i| {
+            i.phase = Some("starting".into());
+            i.progress = None;
+            i.info = None;
+        });
+        let (route, field) = if item.request.get("src").is_some() {
+            ("/api/ps4/install/stream", "src")
+        } else {
+            ("/api/ps4/install", "path")
+        };
+        let body = json!({ "addr": item.addr, field: item.request.get(field) });
+        let (status, reply) = self.call(Method::POST, route, Some(&body)).await;
+        if !status.is_success() {
+            let code = reply.get("code").and_then(Value::as_str).unwrap_or("");
+            let title = reply
+                .get("title_id")
+                .and_then(Value::as_str)
+                .map(String::from);
+            let mut end = End::refused(status, &reply);
+            end.title_id = title;
+            if !code.is_empty() {
+                end.ps4_code = Some(code.to_string());
+            }
+            if ALREADY_CODES.contains(&normalize_code(code).as_str()) {
+                end.code = Some("already_installed".into());
+            }
+            return end;
+        }
+        let Some(task) = reply.get("task").and_then(|t| {
+            t.as_str()
+                .map(String::from)
+                .or_else(|| t.as_i64().map(|n| n.to_string()))
+        }) else {
+            return End::failed("the install started without a task", "no_job_id");
+        };
+        let info = json!({
+            "content_id": reply.get("content_id"),
+            "title_id": reply.get("title_id"),
+            "type": reply.get("type"),
+            "size": reply.get("size"),
+            "patch": reply.get("patch"),
+        });
+        let title = reply
+            .get("title_id")
+            .and_then(Value::as_str)
+            .map(String::from);
+        self.set(&item.id, |i| {
+            i.phase = Some("installing".into());
+            i.job = Some(task.clone());
+            i.info = Some(info);
+            if title.is_some() {
+                i.title_id = title;
+            }
+        });
+        self.save().await;
+        let path = format!(
+            "/api/ps4/install/status?addr={}&task={}",
+            crate::mcp::encode_component(&item.addr),
+            crate::mcp::encode_component(&task)
+        );
+        let mut failures = 0u32;
+        loop {
+            tokio::time::sleep(self.timing.install_poll).await;
+            let (status, s) = self.call(Method::GET, &path, None).await;
+            if !status.is_success() {
+                failures += 1;
+                if failures >= MAX_POLL_FAILURES {
+                    return End::failed(
+                        "the PS4 stopped answering about this install; look at the PS4",
+                        "install_lost",
+                    );
+                }
+                continue;
+            }
+            failures = 0;
+            let num = |k: &str| {
+                s.get(k)
+                    .and_then(|v| {
+                        v.as_u64()
+                            .or_else(|| v.as_str().and_then(|t| t.parse().ok()))
+                    })
+                    .unwrap_or(0)
+            };
+            let (transferred, length) = (num("transferred"), num("length"));
+            let preparing = s.get("preparing").is_some_and(|p| {
+                p == &json!(true) || p == &json!(1) || p == &json!("1") || p == &json!("true")
+            });
+            self.set(&item.id, |i| {
+                i.progress = Some(json!({
+                    "transferred": transferred,
+                    "length": length,
+                    "rest_sec": num("rest_sec"),
+                    "preparing": preparing,
+                }));
+            });
+            let code = s.get("error").and_then(Value::as_str).unwrap_or("");
+            if !is_ok_code(code) {
+                return End {
+                    ps4_code: Some(code.to_string()),
+                    ..End::failed(
+                        &format!("the PS4 stopped the install (code {code})"),
+                        "install_failed",
+                    )
+                };
+            }
+            if length > 0 && transferred >= length {
+                return End::with_status(Status::Done);
+            }
+        }
+    }
+}
+
+/// `0x80990088`, `80990088` → `0x80990088`; anything else lower-cased.
+fn normalize_code(code: &str) -> String {
+    let c = code.trim().to_ascii_lowercase();
+    let hex = c.strip_prefix("0x").unwrap_or(&c);
+    if !hex.is_empty() && hex.len() <= 8 && hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+        format!("0x{hex:0>8}")
+    } else {
+        c
+    }
+}
+
+/// A status error code that means nothing went wrong.
+fn is_ok_code(code: &str) -> bool {
+    let c = code.trim().to_ascii_lowercase();
+    let hex = c.strip_prefix("0x").unwrap_or(&c);
+    hex.bytes().all(|b| b == b'0')
+}
+
+enum Step {
+    Stop,
+    Wait(Option<WaitingFor>),
+    Run(String),
+}
+
+/// A driver that does not reach its end (a panic, the runtime shutting down) gives its PS4 up and
+/// leaves its running item interrupted, as after a crash.
+struct DriverEnd {
+    queue: Arc<Queue>,
+    console: String,
+    finished: bool,
+}
+
+impl Drop for DriverEnd {
+    fn drop(&mut self) {
+        if self.finished {
+            return;
+        }
+        let changed = {
+            let mut book = self.queue.book();
+            book.drivers.remove(&self.console);
+            let found = book
+                .items
+                .iter()
+                .position(|i| i.console == self.console && i.status == Status::Running);
+            if let Some(at) = found {
+                let i = &mut book.items[at];
+                i.status = Status::Interrupted;
+                i.code = Some("interrupted".into());
+                i.error = Some("The queue stopped following this item.".into());
+                i.finished_at_ms = Some(now_ms());
+                i.intent = None;
+                true
+            } else {
+                false
+            }
+        };
+        if changed {
+            self.queue.save_now();
+        }
+    }
+}
+
+/// How a run ended.
+struct End {
+    status: Status,
+    error: Option<String>,
+    code: Option<String>,
+    ps4_code: Option<String>,
+    title_id: Option<String>,
+}
+
+impl Default for End {
+    fn default() -> Self {
+        End::with_status(Status::Failed)
+    }
+}
+
+impl End {
+    fn with_status(status: Status) -> End {
+        End {
+            status,
+            error: None,
+            code: None,
+            ps4_code: None,
+            title_id: None,
+        }
+    }
+
+    fn failed(error: &str, code: &str) -> End {
+        End {
+            error: Some(error.to_string()),
+            code: Some(code.to_string()),
+            ..End::with_status(Status::Failed)
+        }
+    }
+
+    /// The route refused: its words and reason.
+    fn refused(status: StatusCode, reply: &Value) -> End {
+        let error = reply
+            .get("error")
+            .and_then(Value::as_str)
+            .map_or_else(|| format!("the engine answered {status}"), str::to_string);
+        let code = reply
+            .get("reason")
+            .and_then(Value::as_str)
+            .unwrap_or("refused");
+        End::failed(&error, code)
+    }
+}
+
+// ─── Routes ──────────────────────────────────────────────────────────────────
+
+fn fail(status: StatusCode, reason: &str, error: impl Into<String>) -> Response {
+    crate::api_err(status, reason, error)
+}
+
+fn no_such_item(id: &str) -> Response {
+    fail(
+        StatusCode::NOT_FOUND,
+        "not_found",
+        format!("no queue item {id}"),
+    )
+}
+
+/// The PS4's address and the key its line goes by.
+fn named_console(addr: Option<String>) -> Option<(String, String)> {
+    let addr = crate::need_addr(addr)?;
+    let key = ps4upload_ava1::client::host_of(&addr).to_ascii_lowercase();
+    (!key.is_empty()).then_some((addr, key))
+}
+
+#[derive(Deserialize)]
+pub struct ListQuery {
+    #[serde(default, alias = "addr", alias = "host")]
+    console: Option<String>,
+}
+
+/// `GET /api/queue?console=` → `{items, consoles}`: one PS4's line, or every PS4's. Each item is
+/// `{id, console, addr, kind, label, status, request, added_at_ms, started_at_ms?,
+/// finished_at_ms?, phase?, job?, runs, error?, code?, ps4_code?, title_id?, info?, progress?,
+/// position?}`; `status` is `queued`, `running`, `paused`, `done`, `failed`, `cancelled` or
+/// `interrupted`. Each PS4 is `{console, state: idle|waiting|running, running_item, queued,
+/// waiting_for: other_work|console|settle|null}`.
+pub async fn list(State(st): State<AppState>, Query(q): Query<ListQuery>) -> Response {
+    let wanted = q
+        .console
+        .filter(|c| !c.trim().is_empty())
+        .and_then(|c| named_console(Some(c)))
+        .map(|(_, key)| key);
+    let book = st.queue.book();
+    let mut consoles: Vec<String> = book.items.iter().map(|i| i.console.clone()).collect();
+    consoles.sort();
+    consoles.dedup();
+    if let Some(key) = &wanted {
+        consoles.retain(|c| c == key);
+        if consoles.is_empty() {
+            consoles.push(key.clone());
+        }
+    }
+    let items: Vec<Value> = book
+        .items
+        .iter()
+        .filter(|i| wanted.as_ref().is_none_or(|k| &i.console == k))
+        .map(|i| book.view(i))
+        .collect();
+    let consoles: Vec<Value> = consoles.iter().map(|c| book.console_view(c)).collect();
+    Json(json!({ "items": items, "consoles": consoles })).into_response()
+}
+
+#[derive(Deserialize)]
+pub struct AddBody {
+    #[serde(default, alias = "console", alias = "host")]
+    addr: Option<String>,
+    /// `upload` or `install`.
+    kind: String,
+    /// The route's body without the PS4: `{src, dest}` for an upload, `{src}` (a package on this
+    /// computer) or `{path}` (on the PS4) for an install.
+    #[serde(default)]
+    request: Value,
+    #[serde(default)]
+    label: Option<String>,
+    /// Among the PS4's waiting items, from 0. Left out: the end of the line.
+    #[serde(default)]
+    position: Option<usize>,
+}
+
+/// An http(s) link, or a package on a saved network source: the install route reads those.
+fn is_link_or_remote(s: &str) -> bool {
+    let l = s.to_ascii_lowercase();
+    l.starts_with("http://") || l.starts_with("https://") || l.starts_with("remote://")
+}
+
+fn last_part(p: &str) -> String {
+    // A link's query and fragment are not part of its name.
+    let p = if is_link_or_remote(p) {
+        p.split(['?', '#']).next().unwrap_or(p)
+    } else {
+        p
+    };
+    p.trim_end_matches(['/', '\\'])
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or("")
+        .to_string()
+}
+
+/// Checks an item's request before it goes on the line, so a mistake is refused now and not
+/// when its turn comes. The request as kept, and the label it gets by default.
+fn check_request(kind: Kind, request: Value) -> Result<(Value, String), String> {
+    let Value::Object(mut fields) = request else {
+        return Err("request must be an object".into());
+    };
+    for alias in ["addr", "console", "host"] {
+        fields.remove(alias);
+    }
+    let text = |fields: &serde_json::Map<String, Value>, k: &str| {
+        fields
+            .get(k)
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(String::from)
+    };
+    match kind {
+        Kind::Upload => {
+            let src = text(&fields, "src").ok_or("an upload needs src (a file or folder here)")?;
+            let dest = text(&fields, "dest").ok_or("an upload needs dest (a PS4 folder)")?;
+            if !std::path::Path::new(&src).is_absolute() {
+                return Err("src must be an absolute path on this computer".into());
+            }
+            if !std::path::Path::new(&src).exists() {
+                return Err(format!("{src} does not exist"));
+            }
+            if !dest.starts_with('/') {
+                return Err("dest must be an absolute PS4 folder".into());
+            }
+            // The item's own upload job from the start: a pause, a retry or a restarted engine
+            // picks up what already landed.
+            let job = match text(&fields, "job_id") {
+                Some(j) if crate::transfers::parse_job_id(&j).is_some() => j,
+                Some(_) => return Err("job_id is 32 hex digits".into()),
+                None => {
+                    let id: [u8; 16] = ava1::keys::random_bytes().map_err(|e| e.to_string())?;
+                    ava1::hex::encode(&id)
+                }
+            };
+            let label = last_part(&src);
+            Ok((json!({ "src": src, "dest": dest, "job_id": job }), label))
+        }
+        Kind::Install => match (text(&fields, "src"), text(&fields, "path")) {
+            (Some(src), None) => {
+                // A link or a source's package is checked by the install route when its turn
+                // comes (it reads the package's header there).
+                if !is_link_or_remote(&src) && !src.to_ascii_lowercase().ends_with(".pkg") {
+                    return Err(
+                        "src must be a .pkg file, a remote:// package or an http(s) link".into(),
+                    );
+                }
+                let label = last_part(&src);
+                Ok((json!({ "src": src }), label))
+            }
+            (None, Some(path)) => {
+                if !path.starts_with('/') || !path.to_ascii_lowercase().ends_with(".pkg") {
+                    return Err("path must be a .pkg on the PS4, like /data/pkg/game.pkg".into());
+                }
+                let label = last_part(&path);
+                Ok((json!({ "path": path }), label))
+            }
+            _ => Err(
+                "an install needs src (a .pkg on this computer) or path (a .pkg on the PS4), \
+                 not both"
+                    .into(),
+            ),
+        },
+        Kind::Archive => {
+            let archive =
+                text(&fields, "archive").ok_or("an archive upload needs archive (a file here)")?;
+            let dest =
+                text(&fields, "dest").ok_or("an archive upload needs dest (a PS4 folder)")?;
+            let p = std::path::Path::new(&archive);
+            if !p.is_absolute() || !p.is_file() {
+                return Err(format!("{archive} is not a file on this computer"));
+            }
+            if !dest.starts_with('/') {
+                return Err("dest must be an absolute PS4 folder".into());
+            }
+            let mut kept = json!({ "archive": archive, "dest": dest });
+            if let Some(pw) = fields.get("password").and_then(Value::as_str) {
+                if !pw.is_empty() {
+                    kept["password"] = json!(pw);
+                }
+            }
+            let label = last_part(&archive);
+            Ok((kept, label))
+        }
+    }
+}
+
+/// `POST /api/queue {addr, kind: "upload"|"archive"|"install", request, label?, position?}` → 201 with the
+/// item. It runs in its turn, after anything else using that PS4 ends.
+pub async fn add(State(st): State<AppState>, Json(b): Json<AddBody>) -> Response {
+    let Some((addr, console)) = named_console(b.addr) else {
+        return crate::missing_addr();
+    };
+    let kind = match b.kind.as_str() {
+        "upload" => Kind::Upload,
+        "install" => Kind::Install,
+        "archive" => Kind::Archive,
+        other => {
+            return fail(
+                StatusCode::BAD_REQUEST,
+                "bad_request",
+                format!("kind is upload, archive or install, not {other}"),
+            )
+        }
+    };
+    let (mut request, default_label) = match check_request(kind, b.request) {
+        Ok(v) => v,
+        Err(e) => return fail(StatusCode::BAD_REQUEST, "bad_request", e),
+    };
+    // The password stays in memory only.
+    let password = request
+        .as_object_mut()
+        .and_then(|o| o.remove("password"))
+        .and_then(|v| v.as_str().map(String::from));
+    let label = b
+        .label
+        .map(|l| l.trim().chars().take(MAX_LABEL_CHARS).collect::<String>())
+        .filter(|l| !l.is_empty())
+        .unwrap_or(default_label);
+    let q = st.queue.clone();
+    let n = q.next.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+    let id = format!("q{}-{n}", now_ms());
+    let item = Item {
+        id: id.clone(),
+        console: console.clone(),
+        addr,
+        kind,
+        label,
+        status: Status::Queued,
+        request,
+        added_at_ms: now_ms(),
+        started_at_ms: None,
+        finished_at_ms: None,
+        phase: None,
+        job: None,
+        runs: 0,
+        error: None,
+        code: None,
+        ps4_code: None,
+        title_id: None,
+        uninstall_first: None,
+        info: None,
+        progress: None,
+        needs_password: password.is_some(),
+        password,
+        intent: None,
+    };
+    let view = {
+        let mut book = q.book();
+        let waiting = book
+            .items
+            .iter()
+            .filter(|i| i.console == console && i.status.waiting())
+            .count();
+        if waiting >= MAX_WAITING {
+            return fail(
+                StatusCode::CONFLICT,
+                "busy",
+                format!("this PS4 already has {MAX_WAITING} items waiting"),
+            );
+        }
+        book.items.push(item);
+        if let Some(p) = b.position {
+            let at = book.items.len() - 1;
+            book.place(at, p);
+        }
+        let at = book.find(&id).unwrap_or(0);
+        book.view(&book.items[at])
+    };
+    ps4upload_core::clog!(Info, "queue", "{console}: {id} added ({kind:?})");
+    q.save().await;
+    q.kick(&console);
+    (StatusCode::CREATED, Json(view)).into_response()
+}
+
+/// `GET /api/queue/{id}` → the item.
+pub async fn get_one(State(st): State<AppState>, UrlPath(id): UrlPath<String>) -> Response {
+    let book = st.queue.book();
+    match book.find(&id) {
+        Some(at) => Json(book.view(&book.items[at])).into_response(),
+        None => no_such_item(&id),
+    }
+}
+
+/// `POST /api/queue/{id}/pause` → the item. A waiting item is skipped until resumed. A running
+/// upload stops the way a pause on Transfers does (what landed stays) and says `paused` a moment
+/// later. A running install cannot pause: 409 `busy`.
+pub async fn pause(State(st): State<AppState>, UrlPath(id): UrlPath<String>) -> Response {
+    let q = st.queue.clone();
+    let view = {
+        let mut book = q.book();
+        let Some(at) = book.find(&id) else {
+            return no_such_item(&id);
+        };
+        let i = &mut book.items[at];
+        match i.status {
+            Status::Queued => i.status = Status::Paused,
+            Status::Paused => {}
+            Status::Running if i.kind == Kind::Install => {
+                return fail(
+                    StatusCode::CONFLICT,
+                    "busy",
+                    "a running install cannot pause: the PS4 goes on with it",
+                )
+            }
+            Status::Running => {
+                if i.intent == Some(Intent::Remove) {
+                    return fail(StatusCode::CONFLICT, "busy", "this item is being removed");
+                }
+                i.intent = Some(Intent::Pause);
+            }
+            _ => {
+                return fail(
+                    StatusCode::CONFLICT,
+                    "busy",
+                    "this item has finished: there is nothing to pause",
+                )
+            }
+        }
+        book.view(&book.items[at])
+    };
+    q.save().await;
+    Json(view).into_response()
+}
+
+#[derive(Default, Deserialize)]
+pub struct ResumeBody {
+    /// For an install that ended `already_installed`: uninstall that title first.
+    #[serde(default)]
+    reinstall: bool,
+}
+
+/// `POST /api/queue/{id}/resume {reinstall?}` → the item. A paused, failed, cancelled or
+/// interrupted item waits for its turn again: this is the only way an item runs a second time.
+/// An upload goes on from what the PS4 holds; an install starts again. With `reinstall: true`,
+/// an install that ended `already_installed` uninstalls the game first (its saves stay).
+pub async fn resume(
+    State(st): State<AppState>,
+    UrlPath(id): UrlPath<String>,
+    bytes: Bytes,
+) -> Response {
+    let body: ResumeBody = if bytes.iter().all(u8::is_ascii_whitespace) {
+        ResumeBody::default()
+    } else {
+        match serde_json::from_slice(&bytes) {
+            Ok(b) => b,
+            Err(e) => {
+                return fail(
+                    StatusCode::BAD_REQUEST,
+                    "bad_request",
+                    format!("bad body: {e}"),
+                )
+            }
+        }
+    };
+    let q = st.queue.clone();
+    let (view, console) = {
+        let mut book = q.book();
+        let Some(at) = book.find(&id) else {
+            return no_such_item(&id);
+        };
+        let i = &mut book.items[at];
+        if body.reinstall {
+            let title = i.title_id.clone().filter(|_| {
+                i.kind == Kind::Install && i.code.as_deref() == Some("already_installed")
+            });
+            let Some(title) = title else {
+                return fail(
+                    StatusCode::CONFLICT,
+                    "busy",
+                    "reinstall is for an install the PS4 refused as already installed",
+                );
+            };
+            i.uninstall_first = Some(title);
+        }
+        match i.status {
+            Status::Paused | Status::Failed | Status::Cancelled | Status::Interrupted => {
+                if i.needs_password && i.password.is_none() {
+                    return fail(
+                        StatusCode::CONFLICT,
+                        "secret_not_kept",
+                        "this archive's password was not kept over a restart: add it again",
+                    );
+                }
+                i.status = Status::Queued;
+                i.error = None;
+                i.code = None;
+                i.ps4_code = None;
+                i.finished_at_ms = None;
+            }
+            Status::Queued => {}
+            Status::Running => {
+                if i.intent.is_some() {
+                    return fail(
+                        StatusCode::CONFLICT,
+                        "busy",
+                        "this item is stopping: resume it once it says paused",
+                    );
+                }
+            }
+            Status::Done => {
+                return fail(
+                    StatusCode::CONFLICT,
+                    "busy",
+                    "this item has finished: add it again to run it again",
+                )
+            }
+        }
+        let console = i.console.clone();
+        (book.view(&book.items[at]), console)
+    };
+    q.save().await;
+    q.kick(&console);
+    Json(view).into_response()
+}
+
+#[derive(Default, Deserialize)]
+pub struct RemoveBody {
+    /// Also stop the item's running upload.
+    #[serde(default)]
+    cancel: bool,
+}
+
+/// `POST /api/queue/{id}/remove {cancel?}` → `{removed: true, id}`. Drops an item that is not
+/// running. A running upload needs `cancel: true`: it stops and goes (202 `{removing: true}`);
+/// what landed stays on the PS4. A running install is never removed (409 `busy`): the PS4 goes on
+/// with it whatever the queue says.
+pub async fn remove(
+    State(st): State<AppState>,
+    UrlPath(id): UrlPath<String>,
+    bytes: Bytes,
+) -> Response {
+    let body: RemoveBody = if bytes.iter().all(u8::is_ascii_whitespace) {
+        RemoveBody::default()
+    } else {
+        match serde_json::from_slice(&bytes) {
+            Ok(b) => b,
+            Err(e) => {
+                return fail(
+                    StatusCode::BAD_REQUEST,
+                    "bad_request",
+                    format!("bad body: {e}"),
+                )
+            }
+        }
+    };
+    let q = st.queue.clone();
+    {
+        let mut book = q.book();
+        let Some(at) = book.find(&id) else {
+            return no_such_item(&id);
+        };
+        if book.items[at].status == Status::Running {
+            if book.items[at].kind == Kind::Install {
+                return fail(
+                    StatusCode::CONFLICT,
+                    "busy",
+                    "a running install cannot be removed: the PS4 goes on with it",
+                );
+            }
+            if !body.cancel {
+                return fail(
+                    StatusCode::CONFLICT,
+                    "busy",
+                    "this item is running: send {\"cancel\": true} to stop it and remove it",
+                );
+            }
+            book.items[at].intent = Some(Intent::Remove);
+            let view = book.view(&book.items[at]);
+            return (
+                StatusCode::ACCEPTED,
+                Json(json!({ "removing": true, "item": view })),
+            )
+                .into_response();
+        }
+        book.items.remove(at);
+    }
+    q.save().await;
+    Json(json!({ "removed": true, "id": id })).into_response()
+}
+
+#[derive(Deserialize)]
+pub struct MoveBody {
+    /// Among the PS4's waiting items, from 0. Past the end means the end.
+    position: usize,
+}
+
+/// `POST /api/queue/{id}/move {position}` → the item, at its new place among the waiting items.
+/// Only a waiting (queued or paused) item moves: else 409 `busy`.
+pub async fn move_item(
+    State(st): State<AppState>,
+    UrlPath(id): UrlPath<String>,
+    Json(b): Json<MoveBody>,
+) -> Response {
+    let q = st.queue.clone();
+    let view = {
+        let mut book = q.book();
+        let Some(at) = book.find(&id) else {
+            return no_such_item(&id);
+        };
+        if !book.items[at].status.waiting() {
+            return fail(
+                StatusCode::CONFLICT,
+                "busy",
+                "only an item that is waiting can move",
+            );
+        }
+        book.place(at, b.position);
+        let at = book.find(&id).unwrap_or(0);
+        book.view(&book.items[at])
+    };
+    q.save().await;
+    Json(view).into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn item(id: &str, console: &str, status: Status) -> Item {
+        Item {
+            id: id.into(),
+            console: console.into(),
+            addr: console.into(),
+            kind: Kind::Upload,
+            label: id.into(),
+            status,
+            request: json!({}),
+            added_at_ms: 0,
+            started_at_ms: None,
+            finished_at_ms: None,
+            phase: None,
+            job: None,
+            runs: 0,
+            error: None,
+            code: None,
+            ps4_code: None,
+            title_id: None,
+            uninstall_first: None,
+            info: None,
+            progress: None,
+            needs_password: false,
+            password: None,
+            intent: None,
+        }
+    }
+
+    fn ids(book: &Book) -> Vec<&str> {
+        book.items.iter().map(|i| i.id.as_str()).collect()
+    }
+
+    #[test]
+    fn a_waiting_item_moves_among_its_own_consoles_items() {
+        let mut book = Book {
+            items: vec![
+                item("a", "x", Status::Running),
+                item("b", "x", Status::Queued),
+                item("c", "y", Status::Queued),
+                item("d", "x", Status::Paused),
+                item("e", "x", Status::Done),
+            ],
+            ..Book::default()
+        };
+        assert_eq!(book.position(&book.items[3].clone()), Some(1));
+        book.place(3, 0);
+        assert_eq!(ids(&book), ["a", "d", "b", "c", "e"]);
+        book.place(1, 99);
+        assert_eq!(ids(&book), ["a", "b", "d", "c", "e"]);
+        assert_eq!(book.next_on("x").unwrap().id, "b");
+        assert_eq!(book.running_on("x").unwrap().id, "a");
+        assert_eq!(book.console_view("y")["state"], "waiting");
+    }
+
+    #[test]
+    fn a_restart_interrupts_what_ran_and_keeps_what_waited() {
+        let mut book = Book {
+            items: vec![
+                item("a", "x", Status::Running),
+                item("b", "x", Status::Queued),
+            ],
+            ..Book::default()
+        };
+        assert!(after_restart(&mut book));
+        assert_eq!(book.items[0].status, Status::Interrupted);
+        assert_eq!(book.items[0].code.as_deref(), Some("interrupted"));
+        assert_eq!(book.items[1].status, Status::Queued);
+        assert!(!after_restart(&mut book));
+    }
+
+    #[test]
+    fn finished_items_past_the_limit_go_oldest_first() {
+        let mut items: Vec<Item> = (0..MAX_FINISHED + 3)
+            .map(|n| item(&format!("d{n}"), "x", Status::Done))
+            .collect();
+        items.push(item("w", "x", Status::Queued));
+        let mut book = Book {
+            items,
+            ..Book::default()
+        };
+        book.prune("x");
+        assert_eq!(book.items.len(), MAX_FINISHED + 1);
+        assert_eq!(book.items[0].id, "d3");
+        assert_eq!(book.items.last().unwrap().id, "w");
+    }
+
+    #[test]
+    fn requests_are_checked_when_added() {
+        let here = std::env::temp_dir();
+        let src = here.to_string_lossy().to_string();
+        let (r, label) = check_request(
+            Kind::Upload,
+            json!({"src": src, "dest": "/data", "addr": "x"}),
+        )
+        .unwrap();
+        assert_eq!(r["dest"], "/data");
+        assert!(r.get("addr").is_none());
+        assert_eq!(r["job_id"].as_str().unwrap().len(), 32);
+        assert!(!label.is_empty());
+        assert!(check_request(Kind::Upload, json!({"src": src, "dest": "data"})).is_err());
+        assert!(check_request(Kind::Upload, json!({"src": "rel", "dest": "/data"})).is_err());
+        assert!(check_request(
+            Kind::Upload,
+            json!({"src": src, "dest": "/d", "job_id": "x"})
+        )
+        .is_err());
+        let (r, label) = check_request(Kind::Install, json!({"src": "/pc/A Game.PKG"})).unwrap();
+        assert_eq!(
+            (r, label.as_str()),
+            (json!({"src": "/pc/A Game.PKG"}), "A Game.PKG")
+        );
+        let (r, _) = check_request(Kind::Install, json!({"path": "/data/pkg/g.pkg"})).unwrap();
+        assert_eq!(r, json!({"path": "/data/pkg/g.pkg"}));
+        assert!(check_request(Kind::Install, json!({"path": "data/g.pkg"})).is_err());
+        assert!(check_request(Kind::Install, json!({"src": "/pc/a.zip"})).is_err());
+        // A link and a source's package are read by the install route itself.
+        let (_, label) = check_request(
+            Kind::Install,
+            json!({"src": "https://h/x/Game%201.pkg?t=1"}),
+        )
+        .unwrap();
+        assert_eq!(label, "Game%201.pkg");
+        assert!(check_request(Kind::Install, json!({"src": "remote://nas/g/a.pkg"})).is_ok());
+        let zip = here.join("ps4u-queue-check.zip");
+        std::fs::write(&zip, b"PK").unwrap();
+        let (r, label) = check_request(
+            Kind::Archive,
+            json!({"archive": zip, "dest": "/data", "password": "pw"}),
+        )
+        .unwrap();
+        assert_eq!(
+            (r["password"].as_str(), label.as_str()),
+            (Some("pw"), "ps4u-queue-check.zip")
+        );
+        assert!(check_request(Kind::Archive, json!({"archive": zip, "dest": "data"})).is_err());
+        assert!(
+            check_request(Kind::Archive, json!({"archive": "/none.zip", "dest": "/d"})).is_err()
+        );
+        let _ = std::fs::remove_file(&zip);
+        assert!(check_request(Kind::Install, json!({"src": "/a.pkg", "path": "/b.pkg"})).is_err());
+        assert!(check_request(Kind::Install, json!("x")).is_err());
+    }
+
+    #[test]
+    fn install_codes_read_the_same_however_written() {
+        assert_eq!(normalize_code("80990088"), "0x80990088");
+        assert_eq!(normalize_code(" 0X80990015 "), "0x80990015");
+        assert!(is_ok_code("0x00000000"));
+        assert!(is_ok_code("0"));
+        assert!(is_ok_code(""));
+        assert!(!is_ok_code("0x80990039"));
+    }
+}

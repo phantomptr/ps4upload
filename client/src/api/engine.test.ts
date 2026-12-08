@@ -53,6 +53,11 @@ import {
   storageSummary,
   streamInstall,
   uninstall,
+  pauseTransfer,
+  resumeTransfer,
+  sendTransferNow,
+  getTransferSettings,
+  setTransferSettings,
 } from "./engine";
 
 /** The EngineError a call failed with. */
@@ -388,6 +393,9 @@ describe("v0.1 routes", () => {
       filesTotal: 2,
       speedBps: 3,
       error: undefined,
+      sendNow: false,
+      stalled: false,
+      stalledS: 0,
     });
     expect(list[1].state).toBe("queued");
     const x = answering(200, '{"ok":true}');
@@ -441,6 +449,37 @@ describe("v0.1 routes", () => {
     );
     const list = await listTransfers({ fetchImpl: l.fetchImpl });
     expect(list.map((t) => t.archive)).toEqual(["7z", undefined]);
+  });
+
+  it("upload controls: pause, resume, send now, the speed limit", async () => {
+    const l = answering(
+      200,
+      '{"transfers":[{"id":"t1","state":"paused","paused_by":"send_now","send_now":false},{"id":"t2","state":"running","stalled":true,"stalled_s":61}]}',
+    );
+    const list = await listTransfers({ fetchImpl: l.fetchImpl });
+    expect(list[0]).toMatchObject({ state: "paused", pausedBy: "send_now" });
+    expect(list[1]).toMatchObject({ stalled: true, stalledS: 61 });
+    const x = answering(200, '{"ok":true}');
+    await pauseTransfer("t1", { fetchImpl: x.fetchImpl });
+    await resumeTransfer("t1", { fetchImpl: x.fetchImpl });
+    await sendTransferNow("t1", { fetchImpl: x.fetchImpl });
+    expect(x.calls.map((k) => [k.url, k.method])).toEqual([
+      [`${ENGINE_URL}/api/transfers/t1/pause`, "POST"],
+      [`${ENGINE_URL}/api/transfers/t1/resume`, "POST"],
+      [`${ENGINE_URL}/api/transfers/t1/send-now`, "POST"],
+    ]);
+    const g = answering(200, '{"bandwidth_cap_mbps":null}');
+    await expect(getTransferSettings({ fetchImpl: g.fetchImpl })).resolves.toEqual({ bandwidthCapMbps: null });
+    const p = answering(200, '{"bandwidth_cap_mbps":4}');
+    await expect(setTransferSettings(4, { fetchImpl: p.fetchImpl })).resolves.toEqual({ bandwidthCapMbps: 4 });
+    expect(p.calls[0]).toEqual({
+      url: `${ENGINE_URL}/api/transfers/settings`,
+      method: "POST",
+      body: { bandwidth_cap_mbps: 4 },
+    });
+    const n = answering(200, '{"bandwidth_cap_mbps":null}');
+    await setTransferSettings(null, { fetchImpl: n.fetchImpl });
+    expect(n.calls[0].body).toEqual({ bandwidth_cap_mbps: 0 });
   });
 
   it("bug report sends only what it has, in the engine's field names", async () => {

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import clsx from "clsx";
-import { FilePlus, Info, Loader2, RotateCcw, Trash2, X } from "lucide-react";
-import { listGames } from "../api/engine";
+import { FilePlus, Info, Loader2, Play, RotateCcw, Trash2, X } from "lucide-react";
+import { listGames, resumeQueueItem } from "../api/engine";
 import { Button } from "../components/Button";
 import { Card, PageHeader, StatusDot } from "../components/Card";
 import { Dialog } from "../components/Dialog";
@@ -24,7 +24,7 @@ import {
   type InstallProblem,
   type InstallRowState,
 } from "../lib/install";
-import { withDetails } from "../lib/errorText";
+import { plainText, withDetails } from "../lib/errorText";
 import { useInstallQueue } from "../state/installQueue";
 import { useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
@@ -78,6 +78,8 @@ function InstallView({ addr }: { addr: string }) {
   const remove = useInstallQueue((s) => s.remove);
   const clearFinished = useInstallQueue((s) => s.clearFinished);
   const reinstall = useInstallQueue((s) => s.reinstall);
+  const refresh = useInstallQueue((s) => s.refresh);
+  const listError = useInstallQueue((s) => s.error);
   const [dragOver, setDragOver] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [confirm, setConfirm] = useState<InstallItem | null>(null);
@@ -164,12 +166,18 @@ function InstallView({ addr }: { addr: string }) {
             <AddByPath onAdd={(p) => addLocal([p])} />
           )}
           <p className="text-xs text-[var(--color-muted)]">{tr("install_keep_open")}</p>
+          <p className="text-xs text-[var(--color-muted)]">{tr("install_queue_shared")}</p>
         </div>
       </Card>
 
       <Card title={tr("install_link_title")}>
         <AddByLink onAdd={(url) => setPending((prev) => [...(prev ?? []), url])} />
       </Card>
+      {listError && (
+        <p role="alert" className="text-sm text-[var(--color-bad)]">
+          {plainText(tr, listError)}
+        </p>
+      )}
 
       {notice && (
         <div
@@ -213,6 +221,7 @@ function InstallView({ addr }: { addr: string }) {
                 item={item}
                 onRemove={() => remove(item.id)}
                 onReinstall={() => setConfirm(item)}
+                onResume={() => void resumeQueueItem(item.id).then(refresh, refresh)}
                 onDetails={item.source === "computer" ? () => setDetails(item.path) : undefined}
               />
             ))}
@@ -250,11 +259,14 @@ function InstallRow({
   item,
   onRemove,
   onReinstall,
+  onResume,
   onDetails,
 }: {
   item: InstallItem;
   onRemove: () => void;
   onReinstall: () => void;
+  /** Back in line, for an item paused on the engine's queue. */
+  onResume: () => void;
   /** The package is on this computer: its details can be read. */
   onDetails?: () => void;
 }) {
@@ -300,6 +312,12 @@ function InstallRow({
               {tr("pkg_details")}
             </Button>
           )}
+          {item.paused && (
+            <Button variant="ghost" onClick={onResume}>
+              <Play className="h-4 w-4" aria-hidden />
+              {tr("transfer_resume")}
+            </Button>
+          )}
           {item.state === "already" && item.titleId && (
             <Button variant="ghost" onClick={onReinstall}>
               <RotateCcw className="h-4 w-4" aria-hidden />
@@ -334,7 +352,13 @@ function InstallRow({
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--color-muted)]">
         <StatusDot
           tone={tone}
-          label={tr(item.state === "installing" && item.preparing ? "install_state_preparing" : STATE_KEY[item.state])}
+          label={tr(
+            item.paused
+              ? "install_state_paused"
+              : item.state === "installing" && item.preparing
+                ? "install_state_preparing"
+                : STATE_KEY[item.state],
+          )}
         />
         {item.state === "installing" && item.length > 0 && (
           <span dir="ltr">

@@ -43,6 +43,10 @@ fn state(client: Option<Arc<Client>>) -> AppState {
         scans: Arc::default(),
         fpkg: Arc::default(),
         experimental: Arc::default(),
+        queue: Arc::new(queue::Queue::quick()),
+        saves_auto: Arc::new(saves_auto::AutoBackup::quick(None)),
+        schedules: Arc::new(schedules::Schedules::quick()),
+        speed_tests: Arc::default(),
     }
 }
 
@@ -1673,3 +1677,958 @@ mod storage;
 mod collection;
 
 mod fpkg;
+/// The state of one transfer from the list.
+async fn transfer_state(a: SocketAddr, id: &str) -> serde_json::Value {
+    let (_, v) = req(a, "GET", "/api/transfers", b"").await;
+    v["transfers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["id"] == id)
+        .cloned()
+        .unwrap()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn uploads_pause_resume_and_one_can_go_first() {
+    let node = TestNode::start().await;
+    let mut st = state(Some(node.client.clone()));
+    // Paced, so there is time to act on one while it runs.
+    st.transfers = Arc::new(transfers::Transfers::new(ps4upload_ava1::Tuning {
+        bandwidth_cap: Some(4 << 20),
+        backoff: Some(Duration::from_millis(20)),
+    }));
+    let a = start(st).await;
+    let big = data(6 << 20);
+    let big_file = node.local_file("big.bin", &big);
+    let one = node.local_file("one.bin", b"one");
+    // Large enough that the big one is seen paused while this one runs.
+    let second = data(3 << 20);
+    let two = node.local_file("two.bin", &second);
+    let add =
+        |src: &std::path::Path| body(json!({"addr": "127.0.0.1", "src": src, "dest": "/data"}));
+    let id_of = |v: serde_json::Value| v["id"].as_str().unwrap().to_string();
+    let (_, v) = req(a, "POST", "/api/transfers", &add(&big_file)).await;
+    let big_id = id_of(v);
+    let (_, v) = req(a, "POST", "/api/transfers", &add(&one)).await;
+    let one_id = id_of(v);
+    let (_, v) = req(a, "POST", "/api/transfers", &add(&two)).await;
+    let two_id = id_of(v);
+    wait_for(a, &big_id, |t| {
+        t["state"] == "running" && t["bytes_done"].as_u64().unwrap() >= 1 << 20
+    })
+    .await;
+
+    // The person pauses a waiting one: it is skipped.
+    let (code, _) = req(a, "POST", &format!("/api/transfers/{one_id}/pause"), b"").await;
+    assert_eq!(code, 200);
+    let t = transfer_state(a, &one_id).await;
+    assert_eq!(
+        (t["state"].as_str(), t["paused_by"].as_str()),
+        (Some("paused"), Some("user"))
+    );
+
+    // The last one goes first: the big one pauses for it, then goes on by itself.
+    let (code, _) = req(a, "POST", &format!("/api/transfers/{two_id}/send-now"), b"").await;
+    assert_eq!(code, 200);
+    let t = wait_for(a, &big_id, |t| t["state"] == "paused").await;
+    assert_eq!(t["paused_by"], "send_now", "{t}");
+    wait_for(a, &two_id, |t| t["state"] == "done").await;
+    let t = wait_for(a, &big_id, |t| t["state"] == "done").await;
+    assert_eq!(t["bytes_done"].as_u64(), Some(big.len() as u64));
+    assert_eq!(node.file("/data/big.bin"), Some(big));
+    assert_eq!(node.file("/data/two.bin"), Some(second));
+
+    // The one the person paused was never resumed for them.
+    let t = transfer_state(a, &one_id).await;
+    assert_eq!(t["state"], "paused", "{t}");
+    assert!(node.file("/data/one.bin").is_none());
+    let (code, _) = req(a, "POST", &format!("/api/transfers/{one_id}/resume"), b"").await;
+    assert_eq!(code, 200);
+    wait_for(a, &one_id, |t| t["state"] == "done").await;
+
+    // A finished one cannot pause, resume or go first.
+    for press in ["pause", "resume", "send-now"] {
+        let (code, v) = req(a, "POST", &format!("/api/transfers/{one_id}/{press}"), b"").await;
+        assert_eq!((code, v["reason"].as_str()), (409, Some("busy")), "{press}");
+    }
+    let (code, _) = req(a, "POST", "/api/transfers/t999/pause", b"").await;
+    assert_eq!(code, 404);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_paused_upload_resumes_where_it_stopped_and_a_new_one_can_take_its_job() {
+    crate::logs::init(None);
+    let node = TestNode::start().await;
+    let mut st = state(Some(node.client.clone()));
+    st.transfers = Arc::new(transfers::Transfers::new(ps4upload_ava1::Tuning {
+        bandwidth_cap: Some(4 << 20),
+        backoff: Some(Duration::from_millis(20)),
+    }));
+    let a = start(st).await;
+    let big = data(6 << 20);
+    let file = node.local_file("resume.bin", &big);
+    let (_, v) = req(
+        a,
+        "POST",
+        "/api/transfers",
+        &body(json!({"addr": "127.0.0.1", "src": file, "dest": "/data"})),
+    )
+    .await;
+    let id = v["id"].as_str().unwrap().to_string();
+    wait_for(a, &id, |t| {
+        t["state"] == "running" && t["bytes_done"].as_u64().unwrap() >= 1 << 20
+    })
+    .await;
+    req(a, "POST", &format!("/api/transfers/{id}/pause"), b"").await;
+    let t = wait_for(a, &id, |t| t["state"] == "paused").await;
+    let job = t["job_id"].as_str().unwrap().to_string();
+    assert_eq!(job.len(), 32);
+    // A new transfer with the same job (an engine that restarted, say) resumes it.
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/transfers",
+        &body(json!({"addr": "127.0.0.1", "src": file, "dest": "/data", "job_id": job})),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    let again = v["id"].as_str().unwrap().to_string();
+    wait_for(a, &again, |t| t["state"] == "done").await;
+    assert_eq!(node.file("/data/resume.bin"), Some(big.clone()));
+    let line = crate::logs::recent(crate::logs::RING_MAX)
+        .into_iter()
+        .rev()
+        .find(|l| l.message.starts_with(&format!("{again} done")))
+        .unwrap()
+        .message;
+    let sent: u64 = line
+        .split('(')
+        .nth(1)
+        .unwrap()
+        .split(' ')
+        .next()
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert!(sent < big.len() as u64, "{line}");
+    let (code, _) = req(
+        a,
+        "POST",
+        "/api/transfers",
+        &body(json!({"addr": "127.0.0.1", "src": file, "dest": "/data", "job_id": "xyz"})),
+    )
+    .await;
+    assert_eq!(code, 400);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_upload_speed_limit_is_a_setting() {
+    let a = start(state(None)).await;
+    let (code, v) = req(a, "GET", "/api/transfers/settings", b"").await;
+    assert_eq!(code, 200);
+    assert!(v["bandwidth_cap_mbps"].is_null(), "{v}");
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/transfers/settings",
+        &body(json!({"bandwidth_cap_mbps": 2.5})),
+    )
+    .await;
+    assert_eq!((code, v["bandwidth_cap_mbps"].as_f64()), (200, Some(2.5)));
+    let (_, v) = req(a, "GET", "/api/transfers", b"").await;
+    assert_eq!(v["bandwidth_cap_mbps"].as_f64(), Some(2.5));
+    for bad in [
+        json!({"bandwidth_cap_mbps": -1}),
+        json!({"bandwidth_cap_mbps": 1e9}),
+    ] {
+        let (code, v) = req(a, "POST", "/api/transfers/settings", &body(bad)).await;
+        assert_eq!((code, v["reason"].as_str()), (400, Some("bad_request")));
+    }
+    let (_, v) = req(
+        a,
+        "POST",
+        "/api/transfers/settings",
+        &body(json!({"bandwidth_cap_mbps": 0})),
+    )
+    .await;
+    assert!(v["bandwidth_cap_mbps"].is_null());
+}
+
+/// One queue item, by id.
+async fn queue_item(a: SocketAddr, id: &str) -> serde_json::Value {
+    let (code, v) = req(a, "GET", &format!("/api/queue/{id}"), b"").await;
+    assert_eq!(code, 200, "{v}");
+    v
+}
+
+async fn queue_wait<F: Fn(&serde_json::Value) -> bool>(
+    a: SocketAddr,
+    id: &str,
+    ok: F,
+) -> serde_json::Value {
+    for _ in 0..600 {
+        let v = queue_item(a, id).await;
+        if ok(&v) {
+            return v;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    panic!(
+        "queue item {id} never got there: {}",
+        queue_item(a, id).await
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_queue_uploads_in_order_and_can_pause_move_and_remove() {
+    let node = TestNode::start().await;
+    let mut st = state(Some(node.client.clone()));
+    st.transfers = Arc::new(transfers::Transfers::new(ps4upload_ava1::Tuning {
+        bandwidth_cap: Some(4 << 20),
+        backoff: Some(Duration::from_millis(20)),
+    }));
+    let a = start(st).await;
+    let big = data(6 << 20);
+    let big_file = node.local_file("qbig.bin", &big);
+    let small = node.local_file("qsmall.bin", b"small");
+    let other = node.local_file("qother.bin", b"other");
+    let add = |src: &std::path::Path, label: Option<&str>| {
+        body(json!({
+            "addr": "127.0.0.1",
+            "kind": "upload",
+            "request": {"src": src, "dest": "/data"},
+            "label": label,
+        }))
+    };
+    let (code, v) = req(a, "POST", "/api/queue", &add(&big_file, None)).await;
+    assert_eq!(code, 201, "{v}");
+    assert_eq!(v["label"], "qbig.bin");
+    let big_id = v["id"].as_str().unwrap().to_string();
+    let (_, v) = req(a, "POST", "/api/queue", &add(&small, Some("Small one"))).await;
+    let small_id = v["id"].as_str().unwrap().to_string();
+    assert_eq!(v["label"], "Small one");
+    let (_, v) = req(a, "POST", "/api/queue", &add(&other, None)).await;
+    let other_id = v["id"].as_str().unwrap().to_string();
+
+    // The big one runs; the other two wait in order.
+    queue_wait(a, &big_id, |v| {
+        v["status"] == "running" && v["progress"]["bytes_done"].as_u64().unwrap_or(0) >= 1 << 20
+    })
+    .await;
+    assert_eq!(queue_item(a, &small_id).await["position"], 0);
+    // The last one moves to the front; the small one goes.
+    let (code, v) = req(
+        a,
+        "POST",
+        &format!("/api/queue/{other_id}/move"),
+        &body(json!({"position": 0})),
+    )
+    .await;
+    assert_eq!((code, v["position"].as_u64()), (200, Some(0)));
+    let (code, v) = req(a, "POST", &format!("/api/queue/{small_id}/remove"), b"").await;
+    assert_eq!((code, v["removed"].as_bool()), (200, Some(true)));
+    // Pausing the running upload: it stops, keeps what landed, and the line goes on.
+    let (code, _) = req(a, "POST", &format!("/api/queue/{big_id}/pause"), b"").await;
+    assert_eq!(code, 200);
+    queue_wait(a, &big_id, |v| v["status"] == "paused").await;
+    queue_wait(a, &other_id, |v| v["status"] == "done").await;
+    assert_eq!(
+        node.file("/data/qother.bin").as_deref(),
+        Some(&b"other"[..])
+    );
+    assert!(node.file("/data/qsmall.bin").is_none());
+    // Resumed, it finishes from where it stopped.
+    let (code, _) = req(a, "POST", &format!("/api/queue/{big_id}/resume"), b"").await;
+    assert_eq!(code, 200);
+    let v = queue_wait(a, &big_id, |v| v["status"] == "done").await;
+    assert_eq!(v["runs"], 2, "{v}");
+    assert_eq!(node.file("/data/qbig.bin"), Some(big));
+
+    // The list shows every item and how each PS4 stands.
+    let (_, v) = req(a, "GET", "/api/queue?console=127.0.0.1", b"").await;
+    assert_eq!(v["items"].as_array().unwrap().len(), 2);
+    assert_eq!(v["consoles"][0]["state"], "idle");
+
+    // Guards.
+    let bad = |kind: &str, request: serde_json::Value| {
+        body(json!({"addr": "127.0.0.1", "kind": kind, "request": request}))
+    };
+    for b in [
+        bad("upload", json!({"src": "/nowhere/x", "dest": "/data"})),
+        bad("upload", json!({"src": small, "dest": "data"})),
+        bad("copy", json!({})),
+        bad("install", json!({"src": "/pc/a.zip"})),
+    ] {
+        let (code, v) = req(a, "POST", "/api/queue", &b).await;
+        assert_eq!(
+            (code, v["reason"].as_str()),
+            (400, Some("bad_request")),
+            "{v}"
+        );
+    }
+    let (code, _) = req(
+        a,
+        "POST",
+        "/api/queue",
+        &body(json!({"kind": "upload", "request": {}})),
+    )
+    .await;
+    assert_eq!(code, 400);
+    let (code, v) = req(a, "POST", &format!("/api/queue/{big_id}/pause"), b"").await;
+    assert_eq!((code, v["reason"].as_str()), (409, Some("busy")));
+    let (code, _) = req(a, "GET", "/api/queue/q-none", b"").await;
+    assert_eq!(code, 404);
+}
+
+/// A stand-in for the install routes: `old.pkg` is already installed until the game is
+/// uninstalled; anything else installs in three looks.
+fn fake_install_api(uninstalls: Arc<std::sync::atomic::AtomicUsize>) -> Router {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let looks = Arc::new(AtomicUsize::new(0));
+    let gone = uninstalls.clone();
+    let start = move |Json(b): Json<serde_json::Value>| {
+        let gone = gone.clone();
+        async move {
+            let src = b["src"].as_str().unwrap_or("").to_string();
+            if src.ends_with("old.pkg") && gone.load(Ordering::SeqCst) == 0 {
+                return (
+                    StatusCode::CONFLICT,
+                    Json(json!({
+                        "error": "the PS4 refused it (code 0x80990088)",
+                        "reason": "refused",
+                        "code": "0x80990088",
+                        "title_id": "CUSA00001",
+                    })),
+                )
+                    .into_response();
+            }
+            Json(json!({
+                "ok": true, "task": "7", "content_id": "UP0000-CUSA00002_00-AAAAAAAAAAAAAAAA",
+                "title_id": "CUSA00002", "type": "PS4GD", "size": 100, "patch": false,
+            }))
+            .into_response()
+        }
+    };
+    let status = move || {
+        let n = looks.fetch_add(1, Ordering::SeqCst);
+        async move {
+            Json(json!({
+                "ok": true, "task": "7", "transferred": (n.min(2) * 50).to_string(),
+                "length": "100", "error": "0x00000000", "rest_sec": 1, "preparing": false,
+            }))
+        }
+    };
+    let uninstall = move |Json(b): Json<serde_json::Value>| {
+        let uninstalls = uninstalls.clone();
+        async move {
+            assert_eq!(b["title_id"], "CUSA00001");
+            uninstalls.fetch_add(1, Ordering::SeqCst);
+            Json(json!({"ok": true, "title_id": "CUSA00001"}))
+        }
+    };
+    Router::new()
+        .route("/api/ps4/install/stream", post(start))
+        .route("/api/ps4/install/status", get(status))
+        .route("/api/ps4/uninstall", post(uninstall))
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_queue_installs_and_reinstalls_on_request() {
+    let st = state(None);
+    let uninstalls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    st.queue
+        .attach(fake_install_api(uninstalls.clone()), st.transfers.clone());
+    let a = start(st).await;
+    let add =
+        |src: &str| body(json!({"addr": "192.0.2.10", "kind": "install", "request": {"src": src}}));
+    let (code, v) = req(a, "POST", "/api/queue", &add("/pc/new.pkg")).await;
+    assert_eq!(code, 201, "{v}");
+    let new_id = v["id"].as_str().unwrap().to_string();
+    let (_, v) = req(a, "POST", "/api/queue", &add("/pc/old.pkg")).await;
+    let old_id = v["id"].as_str().unwrap().to_string();
+
+    let v = queue_wait(a, &new_id, |v| v["status"] == "done").await;
+    assert_eq!(v["title_id"], "CUSA00002");
+    assert_eq!(v["info"]["type"], "PS4GD");
+    assert_eq!(v["progress"]["length"], 100);
+    assert_eq!(v["phase"], "installing");
+    // Already on the PS4: failed with its title, and nothing is retried by itself.
+    let v = queue_wait(a, &old_id, |v| v["status"] == "failed").await;
+    assert_eq!(v["code"], "already_installed", "{v}");
+    assert_eq!(v["ps4_code"], "0x80990088");
+    assert_eq!(v["title_id"], "CUSA00001");
+    // A running install cannot pause or be removed; a finished one can be removed.
+    let (code, v) = req(
+        a,
+        "POST",
+        &format!("/api/queue/{new_id}/resume"),
+        &body(json!({"reinstall": true})),
+    )
+    .await;
+    assert_eq!((code, v["reason"].as_str()), (409, Some("busy")));
+    // Uninstall and install again.
+    let (code, v) = req(
+        a,
+        "POST",
+        &format!("/api/queue/{old_id}/resume"),
+        &body(json!({"reinstall": true})),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    let v = queue_wait(a, &old_id, |v| v["status"] == "done").await;
+    assert_eq!(uninstalls.load(std::sync::atomic::Ordering::SeqCst), 1);
+    assert!(v["uninstall_first"].is_null(), "{v}");
+    let (code, _) = req(a, "POST", &format!("/api/queue/{new_id}/remove"), b"").await;
+    assert_eq!(code, 200);
+}
+
+#[test]
+fn the_queue_comes_back_after_a_restart() {
+    let dir = std::env::temp_dir().join(format!("ps4u-queue-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join(queue::FILE);
+    std::fs::write(
+        &file,
+        json!({"version": 1, "items": [
+            {"id": "q1", "console": "192.0.2.10", "addr": "192.0.2.10", "kind": "upload",
+             "label": "a", "status": "running", "request": {}, "added_at_ms": 1},
+            {"id": "q2", "console": "192.0.2.10", "addr": "192.0.2.10", "kind": "install",
+             "label": "b", "status": "queued", "request": {"path": "/data/b.pkg"}, "added_at_ms": 2},
+            {"id": "q3", "kind": "from a newer engine"}
+        ]})
+        .to_string(),
+    )
+    .unwrap();
+    let q = queue::Queue::from_data_dir(Some(&dir));
+    drop(q);
+    let kept: serde_json::Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    let items = kept["items"].as_array().unwrap();
+    assert_eq!(items.len(), 2);
+    assert_eq!(items[0]["status"], "interrupted");
+    assert_eq!(items[0]["code"], "interrupted");
+    assert_eq!(items[1]["status"], "queued");
+    // A file that does not read is set aside, and the queue starts empty.
+    std::fs::write(&file, b"{not json").unwrap();
+    let _ = queue::Queue::from_data_dir(Some(&dir));
+    assert!(dir.join("engine-queue.json.corrupt").exists());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_queue_takes_an_archive_and_a_link_install() {
+    let node = TestNode::start().await;
+    let a = start(state(Some(node.client.clone()))).await;
+    std::fs::create_dir_all(node.scratch().join("pc")).unwrap();
+    let zip = node.scratch().join("pc/Queued.zip");
+    write_zip(
+        &zip,
+        &[("Queued/a.bin", &data(50_000)), ("Queued/b.txt", b"b")],
+    );
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/queue",
+        &body(json!({
+            "addr": "127.0.0.1",
+            "kind": "archive",
+            "request": {"archive": zip, "dest": "/data/games"},
+        })),
+    )
+    .await;
+    assert_eq!(code, 201, "{v}");
+    assert_eq!(v["label"], "Queued.zip");
+    let id = v["id"].as_str().unwrap().to_string();
+    let v = queue_wait(a, &id, |v| v["status"] == "done" || v["status"] == "failed").await;
+    assert_eq!(v["status"], "done", "{v}");
+    assert_eq!(node.file("/data/games/Queued/a.bin"), Some(data(50_000)));
+    assert_eq!(
+        node.file("/data/games/Queued/b.txt").as_deref(),
+        Some(&b"b"[..])
+    );
+    // The transfer it ran is an archive one.
+    let (_, list) = req(a, "GET", "/api/transfers", b"").await;
+    let t = &list["transfers"][0];
+    assert_eq!(t["archive"], "zip", "{t}");
+    // A password never shows in the item.
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/queue",
+        &body(json!({
+            "addr": "127.0.0.1",
+            "kind": "archive",
+            "request": {"archive": zip, "dest": "/data/other", "password": "secret"},
+            "position": 0,
+        })),
+    )
+    .await;
+    assert_eq!(code, 201, "{v}");
+    assert!(!v.to_string().contains("secret"), "{v}");
+    assert_eq!(v["needs_password"], true);
+    // An install from a link waits for the route to read it: it goes on the line as it is.
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/queue",
+        &body(json!({
+            "addr": "192.0.2.10",
+            "kind": "install",
+            "request": {"src": "https://example.invalid/files/Game.pkg?token=1"},
+        })),
+    )
+    .await;
+    assert_eq!(code, 201, "{v}");
+    assert_eq!(v["label"], "Game.pkg");
+}
+
+async fn auto_state(a: SocketAddr) -> serde_json::Value {
+    let (code, v) = req(a, "GET", "/api/ps4/saves/auto", b"").await;
+    assert_eq!(code, 200, "{v}");
+    v
+}
+
+/// Waits for a pass after `after_ms` for the first PS4 on the list.
+async fn auto_pass_after(a: SocketAddr, after_ms: u64) -> serde_json::Value {
+    for _ in 0..400 {
+        let v = auto_state(a).await;
+        let c = &v["consoles"][0];
+        if c["last_pass_ms"].as_u64().unwrap_or(0) > after_ms && c["running"] == false {
+            return c["last"].clone();
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    panic!("no backup pass: {}", auto_state(a).await);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn saves_are_backed_up_when_they_change_keeping_a_few_versions() {
+    let node = TestNode::start().await;
+    let save = "/user/home/10c8cf6e/savedata/CUSA00001";
+    node.put(&format!("{save}/sdimg_SAVE0"), data(3000));
+    node.put(&format!("{save}/SAVE0.bin"), data(96));
+    let a = start(state(Some(node.client.clone()))).await;
+    let dir = node.scratch().join("backups");
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/saves/auto",
+        &body(json!({"dir": dir, "keep": 2, "add_console": "127.0.0.1"})),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["settings"]["consoles"], json!(["127.0.0.1"]));
+    assert_eq!(v["settings"]["enabled"], false);
+
+    // A pass by hand: every game the first time.
+    let run = || body(json!({"addr": "127.0.0.1"}));
+    let (code, _) = req(a, "POST", "/api/ps4/saves/auto/run", &run()).await;
+    assert_eq!(code, 202);
+    let last = auto_pass_after(a, 0).await;
+    assert_eq!(last["backed_up"].as_array().unwrap().len(), 1, "{last}");
+    let folder = std::path::PathBuf::from(last["backed_up"][0]["folder"].as_str().unwrap());
+    assert!(folder.ends_with(folder.file_name().unwrap()));
+    assert!(folder.to_string_lossy().ends_with("-auto"));
+    assert_eq!(
+        std::fs::read(folder.join("10c8cf6e/sdimg_SAVE0")).unwrap(),
+        data(3000)
+    );
+    let at = last["at_ms"].as_u64().unwrap();
+
+    // Nothing changed: nothing new.
+    req(a, "POST", "/api/ps4/saves/auto/run", &run()).await;
+    let last = auto_pass_after(a, at).await;
+    assert_eq!(
+        (
+            last["backed_up"].as_array().unwrap().len(),
+            last["unchanged"].as_u64()
+        ),
+        (0, Some(1))
+    );
+    let mut at = last["at_ms"].as_u64().unwrap();
+
+    // Two changes: two more versions, and only two are kept. (A second apart: the folders are
+    // named by the second.)
+    for size in [3001, 3002] {
+        tokio::time::sleep(Duration::from_millis(1100)).await;
+        node.put(&format!("{save}/sdimg_SAVE0"), data(size));
+        req(a, "POST", "/api/ps4/saves/auto/run", &run()).await;
+        let last = auto_pass_after(a, at).await;
+        assert_eq!(last["backed_up"].as_array().unwrap().len(), 1, "{last}");
+        at = last["at_ms"].as_u64().unwrap();
+    }
+    let (code, v) = req(a, "GET", "/api/ps4/saves/backups?title_id=CUSA00001", b"").await;
+    assert_eq!(code, 200);
+    let list = v["backups"].as_array().unwrap();
+    assert_eq!(list.len(), 2, "{v}");
+    assert!(list
+        .iter()
+        .all(|b| b["auto"] == true && b["users"] == json!(["10c8cf6e"])));
+    let newest = std::path::PathBuf::from(list[0]["folder"].as_str().unwrap());
+    assert_eq!(
+        std::fs::read(newest.join("10c8cf6e/sdimg_SAVE0")).unwrap(),
+        data(3002)
+    );
+
+    // Guards.
+    for bad in [
+        json!({"keep": 0}),
+        json!({"interval_minutes": 1}),
+        json!({"dir": "relative"}),
+    ] {
+        let (code, v) = req(a, "POST", "/api/ps4/saves/auto", &body(bad)).await;
+        assert_eq!((code, v["reason"].as_str()), (400, Some("bad_request")));
+    }
+    let (code, _) = req(a, "GET", "/api/ps4/saves/backups?title_id=nope", b"").await;
+    assert_eq!(code, 400);
+    let (code, _) = req(a, "POST", "/api/ps4/saves/auto/run", &body(json!({}))).await;
+    assert_eq!(code, 400);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn turned_on_the_engine_backs_up_by_itself() {
+    let node = TestNode::start().await;
+    node.put("/user/home/10c8cf6e/savedata/CUSA00002/sdimg_A", data(10));
+    node.put("/user/home/10c8cf6e/savedata/CUSA00002/A.bin", data(5));
+    let a = start(state(Some(node.client.clone()))).await;
+    let dir = node.scratch().join("auto");
+    let (code, _) = req(
+        a,
+        "POST",
+        "/api/ps4/saves/auto",
+        &body(json!({"dir": dir, "enabled": true, "consoles": ["127.0.0.1"]})),
+    )
+    .await;
+    assert_eq!(code, 200);
+    // Seen for the first time since the engine started: a pass, with no one asking.
+    let last = auto_pass_after(a, 0).await;
+    assert_eq!(last["backed_up"][0]["title_id"], "CUSA00002", "{last}");
+    let v = auto_state(a).await;
+    assert!(v["consoles"][0]["next_pass_ms"].as_u64().is_some(), "{v}");
+    assert_eq!(v["consoles"][0]["games_known"], 1);
+    // Off: the PS4 stays on the list, nothing runs by itself.
+    let (_, v) = req(
+        a,
+        "POST",
+        "/api/ps4/saves/auto",
+        &body(json!({"enabled": false, "remove_console": "127.0.0.1"})),
+    )
+    .await;
+    assert_eq!(v["settings"]["consoles"], json!([]));
+}
+
+async fn schedule_task(a: SocketAddr, id: &str) -> serde_json::Value {
+    let (code, v) = req(a, "GET", "/api/schedules", b"").await;
+    assert_eq!(code, 200);
+    v["tasks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["id"] == id)
+        .cloned()
+        .unwrap()
+}
+
+async fn schedule_ran(a: SocketAddr, id: &str) -> serde_json::Value {
+    for _ in 0..400 {
+        let t = schedule_task(a, id).await;
+        if t["last"].is_object() && t["running"] == false {
+            return t;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    panic!("task {id} never ran: {}", schedule_task(a, id).await);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_scheduled_save_backup_runs_at_its_time() {
+    let node = TestNode::start().await;
+    node.put("/user/home/10c8cf6e/savedata/CUSA00003/sdimg_A", data(10));
+    node.put("/user/home/10c8cf6e/savedata/CUSA00003/A.bin", data(5));
+    let a = start(state(Some(node.client.clone()))).await;
+    let dir = node.scratch().join("sched");
+    req(a, "POST", "/api/ps4/saves/auto", &body(json!({"dir": dir}))).await;
+    let soon = crate::logs::now_ms() + 300;
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/schedules",
+        &body(json!({"action": "save_backup", "addr": "127.0.0.1", "repeat": "once", "at_ms": soon, "tz_offset_min": 60})),
+    )
+    .await;
+    assert_eq!(code, 201, "{v}");
+    assert_eq!(v["label"], "Save backup");
+    assert_eq!(v["next_ms"], soon);
+    let id = v["id"].as_str().unwrap().to_string();
+    let t = schedule_ran(a, &id).await;
+    assert_eq!(t["last"]["ok"], true, "{t}");
+    assert_eq!(t["last"]["figures"]["backed_up"], 1);
+    // Once: it is off now.
+    assert_eq!(t["enabled"], false);
+    let (_, v) = req(a, "GET", "/api/schedules", b"").await;
+    assert_eq!(v["tz_offset_min"], 60);
+    let (code, _) = req(a, "POST", &format!("/api/schedules/{id}/remove"), b"").await;
+    assert_eq!(code, 200);
+    let (code, _) = req(a, "POST", &format!("/api/schedules/{id}/remove"), b"").await;
+    assert_eq!(code, 404);
+}
+
+/// A stand-in for the routes a task calls: rest mode, and a cleanup scan done at the second look.
+fn fake_task_api(power: Arc<std::sync::Mutex<Vec<serde_json::Value>>>) -> Router {
+    let looks = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let rest = move |Json(b): Json<serde_json::Value>| {
+        let power = power.clone();
+        async move {
+            power.lock().unwrap().push(b);
+            Json(json!({"ok": true}))
+        }
+    };
+    let scan = || async { Json(json!({"id": "c1", "state": "running"})) };
+    let status = move || {
+        let n = looks.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        async move {
+            if n == 0 {
+                Json(json!({"id": "c1", "state": "running"}))
+            } else {
+                Json(json!({"id": "c1", "state": "done", "items": [{}, {}], "total_bytes": 4096}))
+            }
+        }
+    };
+    Router::new()
+        .route("/api/ps4/power", post(rest))
+        .route("/api/ps4/cleanup/scan", post(scan))
+        .route("/api/ps4/cleanup/scan/{id}", get(status))
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn tasks_run_by_hand_rest_scan_and_remind() {
+    let st = state(None);
+    let power = Arc::new(std::sync::Mutex::new(Vec::new()));
+    st.schedules.attach(fake_task_api(power.clone()));
+    let a = start(st).await;
+    let add = |v: serde_json::Value| body(v);
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/schedules",
+        &add(json!({"action": "rest", "addr": "192.0.2.10", "repeat": "daily", "time": "02:00"})),
+    )
+    .await;
+    assert_eq!(code, 201, "{v}");
+    assert!(v["next_ms"].as_u64().is_some());
+    let rest = v["id"].as_str().unwrap().to_string();
+    let (_, v) = req(
+        a,
+        "POST",
+        "/api/schedules",
+        &add(json!({"action": "cleanup_scan", "addr": "192.0.2.10", "repeat": "weekly", "time": "03:00", "weekdays": [0, 6]})),
+    )
+    .await;
+    let scan = v["id"].as_str().unwrap().to_string();
+    let (_, v) = req(
+        a,
+        "POST",
+        "/api/schedules",
+        &add(json!({"action": "reminder", "label": "Back up the cheats", "repeat": "daily", "time": "20:00"})),
+    )
+    .await;
+    let note = v["id"].as_str().unwrap().to_string();
+
+    for id in [&rest, &scan, &note] {
+        let (code, _) = req(a, "POST", &format!("/api/schedules/{id}/run"), b"").await;
+        assert_eq!(code, 202);
+    }
+    let t = schedule_ran(a, &rest).await;
+    assert_eq!(t["last"]["ok"], true, "{t}");
+    assert_eq!(
+        power.lock().unwrap()[0],
+        json!({"addr": "192.0.2.10", "op": "rest"})
+    );
+    let t = schedule_ran(a, &scan).await;
+    assert_eq!(
+        t["last"]["figures"],
+        json!({"items": 2, "bytes": 4096}),
+        "{t}"
+    );
+    let t = schedule_ran(a, &note).await;
+    assert_eq!(t["last"]["message"], "Back up the cheats");
+
+    // Switched off and changed.
+    let (code, v) = req(
+        a,
+        "POST",
+        &format!("/api/schedules/{note}"),
+        &body(json!({"enabled": false, "time": "21:15"})),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(
+        (v["enabled"].as_bool(), v["time"].as_str()),
+        (Some(false), Some("21:15"))
+    );
+    assert!(v["next_ms"].is_null());
+
+    // Guards.
+    for bad in [
+        json!({"action": "rest", "repeat": "daily", "time": "02:00"}),
+        json!({"action": "reminder", "repeat": "daily", "time": "2pm"}),
+        json!({"action": "reminder", "repeat": "weekly", "time": "02:00"}),
+        json!({"action": "reminder", "repeat": "once"}),
+        json!({"action": "shutdown", "repeat": "once", "at_ms": 1}),
+    ] {
+        let (code, _) = req(a, "POST", "/api/schedules", &body(bad.clone())).await;
+        assert!(code == 400 || code == 422, "{bad}: {code}");
+    }
+    let (code, _) = req(a, "POST", "/api/schedules/s-none/run", b"").await;
+    assert_eq!(code, 404);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_run_that_came_due_while_the_engine_was_off_is_missed_not_run_late() {
+    let st = state(None);
+    let a = start(st.clone()).await;
+    let (_, v) = req(
+        a,
+        "POST",
+        "/api/schedules",
+        &body(
+            json!({"action": "reminder", "repeat": "daily", "time": "00:00", "tz_offset_min": 0}),
+        ),
+    )
+    .await;
+    let id = v["id"].as_str().unwrap().to_string();
+    // Seen two days later, an hour after midnight: that run is an hour late.
+    let later = crate::logs::now_ms() + 2 * 86_400_000;
+    let at_one = later - later % 86_400_000 + 3_600_000;
+    st.schedules.tick_once_at(&st, at_one);
+    let t = schedule_task(a, &id).await;
+    assert_eq!(t["missed_ms"], at_one - 3_600_000, "{t}");
+    assert!(t["last"].is_null());
+    let (_, v) = req(
+        a,
+        "POST",
+        &format!("/api/schedules/{id}"),
+        &body(json!({"clear_missed": true})),
+    )
+    .await;
+    assert!(v["missed_ms"].is_null());
+}
+
+async fn speed_wait(a: SocketAddr, id: &str) -> serde_json::Value {
+    for _ in 0..600 {
+        let (code, v) = req(a, "GET", &format!("/api/net/speed-test/{id}"), b"").await;
+        assert_eq!(code, 200, "{v}");
+        if v["state"] != "running" {
+            return v;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    panic!("speed test {id} never ended");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_speed_test_measures_both_ways_and_leaves_nothing_behind() {
+    let node = TestNode::start().await;
+    let mut st = state(Some(node.client.clone()));
+    let data = node.scratch().join("engine-data");
+    st.data_dir = Some(data.clone());
+    let a = start(st).await;
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/net/speed-test",
+        &body(json!({"addr": "127.0.0.1", "size_mib": 8})),
+    )
+    .await;
+    assert_eq!(code, 202, "{v}");
+    assert_eq!(v["bytes"], 8 << 20);
+    let id = v["id"].as_str().unwrap().to_string();
+    let v = speed_wait(a, &id).await;
+    assert_eq!(v["state"], "done", "{v}");
+    assert!(v["up_bps"].as_u64().unwrap() > 0, "{v}");
+    assert!(v["down_bps"].as_u64().unwrap() > 0, "{v}");
+    assert_eq!(v["cleaned"], true);
+    // Nothing left on either side.
+    assert!(node
+        .file("/data/ps4upload/speedtest/ps4upload-speedtest.bin")
+        .is_none());
+    assert!(!node.local_path("/data/ps4upload/speedtest").exists());
+    let left = std::fs::read_dir(data.join("speedtest"))
+        .map(|d| d.count())
+        .unwrap_or(0);
+    assert_eq!(left, 0);
+
+    // Guards.
+    let (code, _) = req(
+        a,
+        "POST",
+        "/api/net/speed-test",
+        &body(json!({"addr": "127.0.0.1", "size_mib": 5000})),
+    )
+    .await;
+    assert_eq!(code, 400);
+    let (code, _) = req(a, "GET", "/api/net/speed-test/none", b"").await;
+    assert_eq!(code, 404);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_speed_test_waits_for_nothing_else_on_the_ps4_and_can_be_stopped() {
+    let node = TestNode::start().await;
+    let mut st = state(Some(node.client.clone()));
+    // A slow upload keeps the PS4 busy.
+    st.transfers = Arc::new(transfers::Transfers::new(ps4upload_ava1::Tuning {
+        bandwidth_cap: Some(2 << 20),
+        backoff: Some(Duration::from_millis(20)),
+    }));
+    st.data_dir = Some(node.scratch().join("engine-data"));
+    let a = start(st).await;
+    let file = node.local_file("busy.bin", &data(6 << 20));
+    let (_, v) = req(
+        a,
+        "POST",
+        "/api/transfers",
+        &body(json!({"addr": "127.0.0.1", "src": file, "dest": "/data"})),
+    )
+    .await;
+    let t = v["id"].as_str().unwrap().to_string();
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/net/speed-test",
+        &body(json!({"addr": "127.0.0.1", "size_mib": 8})),
+    )
+    .await;
+    assert_eq!((code, v["reason"].as_str()), (409, Some("busy")));
+    req(a, "POST", &format!("/api/transfers/{t}/cancel"), b"").await;
+    wait_for(a, &t, |t| t["state"] == "cancelled").await;
+
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/net/speed-test",
+        &body(json!({"addr": "127.0.0.1", "size_mib": 64})),
+    )
+    .await;
+    assert_eq!(code, 202, "{v}");
+    let id = v["id"].as_str().unwrap().to_string();
+    let (code, _) = req(a, "POST", &format!("/api/net/speed-test/{id}/cancel"), b"").await;
+    assert_eq!(code, 200);
+    let v = speed_wait(a, &id).await;
+    assert_eq!(v["state"], "cancelled", "{v}");
+    assert_eq!(v["cleaned"], true);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_network_check_reads_this_computers_link_and_the_reply_time() {
+    let node = TestNode::start().await;
+    let a = start(state(Some(node.client.clone()))).await;
+    let (code, v) = req(a, "GET", "/api/net/doctor?addr=127.0.0.1", b"").await;
+    assert_eq!(code, 200, "{v}");
+    assert!(v["host"]["kind"].is_string(), "{v}");
+    assert!(v["in_container"].is_boolean());
+    // Nothing answers on the helper's port of this computer in a test: no reply time, no guess.
+    assert!(v["reply_samples"].is_number());
+    let (code, _) = req(a, "GET", "/api/net/doctor", b"").await;
+    assert_eq!(code, 400);
+}

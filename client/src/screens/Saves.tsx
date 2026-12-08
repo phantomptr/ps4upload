@@ -5,6 +5,7 @@ import {
   ArchiveRestore,
   FolderOpen,
   HardDriveDownload,
+  History,
   Loader2,
   RefreshCw,
 } from "lucide-react";
@@ -23,6 +24,8 @@ import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
 import { Dialog } from "../components/Dialog";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
+import { AutoBackupCard } from "../components/AutoBackupCard";
+import { VersionsDialog } from "../components/VersionsDialog";
 import { logAction } from "../lib/appLog";
 import { errorWords, followTransfers, useActivity } from "../state/activity";
 import { isDesktopApp, pickSaveFolder, showInFolder } from "../lib/desktop";
@@ -80,6 +83,7 @@ export default function Saves() {
       {ps4 ? (
         <>
           <ConsoleLine name={ps4.name} addr={ps4.addr} />
+          <AutoBackupCard key={`auto-${ps4.addr}`} addr={ps4.addr} />
           <SavesView key={ps4.addr} addr={ps4.addr} />
         </>
       ) : (
@@ -137,6 +141,8 @@ function SavesView({ addr }: { addr: string }) {
   const [running, setRunning] = useState(false);
   const [summary, setSummary] = useState("");
   const [ask, setAsk] = useState<RestoreAsk | null>(null);
+  /** The game whose backups are listed. */
+  const [versionsOf, setVersionsOf] = useState<string | null>(null);
   // A newer load wins over an older one still on its way.
   const seq = useRef(0);
   // A restore stops following its uploads once the screen is gone.
@@ -389,9 +395,21 @@ function SavesView({ addr }: { addr: string }) {
               disabled={running}
               onBackUp={() => void run([g.titleId])}
               onRestore={() => void askRestore(g.titleId)}
+              onVersions={() => setVersionsOf(g.titleId)}
             />
           ))}
         </ul>
+      )}
+      {versionsOf && (
+        <VersionsDialog
+          titleId={versionsOf}
+          name={games.get(versionsOf)?.name ?? versionsOf}
+          onClose={() => setVersionsOf(null)}
+          onRestore={(folder) => {
+            setAsk({ titleId: versionsOf, name: games.get(versionsOf)?.name ?? versionsOf, folder });
+            setVersionsOf(null);
+          }}
+        />
       )}
       {ask && (
         <RestoreDialog
@@ -412,6 +430,7 @@ function SaveRow({
   disabled,
   onBackUp,
   onRestore,
+  onVersions,
 }: {
   addr: string;
   group: SaveGroup;
@@ -420,6 +439,8 @@ function SaveRow({
   disabled: boolean;
   onBackUp: () => void;
   onRestore: () => void;
+  /** The game's backups on this computer. */
+  onVersions: () => void;
 }) {
   const tr = useTr();
   const name = game?.name ?? group.titleId;
@@ -461,6 +482,10 @@ function SaveRow({
           {row?.state === "restoring"
             ? tr("saves_restoring")
             : tr("saves_restore")}
+        </Button>
+        <Button onClick={onVersions} disabled={disabled} title={tr("versions_open_hint")}>
+          <History className="h-4 w-4" aria-hidden />
+          {tr("versions_open")}
         </Button>
       </div>
 

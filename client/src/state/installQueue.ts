@@ -1,200 +1,189 @@
 /**
- * The install list every screen shares, and the runner that works through it: one package at a
- * time, in order, the status asked every 2 s. The runner lives outside the screens, so leaving
- * the Install screen doesn't stop it. The list itself is pure (lib/install.ts).
+ * The install list every screen shares. The engine runs it (its queue: one package at a time per
+ * PS4, in order, kept over a restart and the same for every app using the engine); this store
+ * reads the queue every 2 s and turns its install items into rows (lib/install.ts), and follows
+ * each install in Activity.
  */
 import { create } from "zustand";
 import {
-  EngineError,
-  installFromConsole,
-  installStatus,
+  addToQueue,
   listGames,
-  streamInstall,
-  uninstall,
+  listQueue,
+  removeQueueItem,
+  resumeQueueItem,
+  type QueueConsole,
+  type QueueItem,
 } from "../api/engine";
 import { logAction } from "../lib/appLog";
 import { watchInstallCopies } from "../lib/pickedFiles";
-import { explainError, explainInstallCode } from "../lib/errorText";
-import { useActivity } from "./activity";
+import { explainError, type PlainError } from "../lib/errorText";
+import { followTransfers, isFollowed, useActivity } from "./activity";
+import { uploadsToFollow } from "../lib/queue";
 import { tr } from "./lang";
-import { isPackageLink,
-  installReducer,
-  newItems,
-  nextToRun,
-  startFailure,
-  toProblem,
-  type InstallAction,
-  type InstallItem,
-  type InstallProblem,
-  type InstallSource,
-} from "../lib/install";
+import { fromQueueItem, isPackageLink, type InstallItem, type InstallProblem, type InstallSource } from "../lib/install";
 
 const POLL_MS = 2000;
 
-/** A failed uninstall before an install: ours, then why (the PS4's code in words when it sent
- *  one). */
-function uninstallProblem(e: unknown): InstallProblem {
-  const why =
-    e instanceof EngineError && e.reason === "refused" && e.code
-      ? explainInstallCode(e.code)
-      : explainError(e);
-  // The code's own sentence when it is one we know; the generic one already says the code.
-  return toProblem(
-    { key: "install_err_uninstall", details: why.details || (e instanceof Error ? e.message : "") },
-    why.params ? undefined : why.key,
-  );
-}
-
 interface InstallQueueStore {
   items: InstallItem[];
+  /** Every item of the engine's queue (uploads too), for the queue card on Transfers. */
+  queue: QueueItem[];
+  /** How each PS4's line stands (running, or what it waits for). */
+  queueConsoles: QueueConsole[];
   /** Goes up after a package finished and the games list was read again (Games reloads). */
   gamesChanged: number;
-  dispatch: (action: InstallAction) => void;
-  /** Adds the packages at the end of the list and starts the list if it was idle. */
+  /** Why the last change to the list failed (adding, removing); null once one works. */
+  error: PlainError | null;
+  /** Adds the packages at the end of the engine's queue for that PS4. */
   add: (addr: string, source: InstallSource, paths: string[]) => void;
   remove: (id: string) => void;
   clearFinished: () => void;
   /** Uninstall the title, then install the package again (after the person confirmed). */
   reinstall: (id: string) => void;
+  /** Read the queue now. */
+  refresh: () => Promise<void>;
 }
-
-export const useInstallQueue = create<InstallQueueStore>((set, get) => ({
-  items: [],
-  gamesChanged: 0,
-  dispatch: (action) =>
-    set((s) => ({ items: installReducer({ items: s.items }, action).items })),
-  add: (addr, source, paths) => {
-    if (paths.length === 0) return;
-    get().dispatch({ type: "add", items: newItems(addr, source, paths) });
-    logAction(`install: ${paths.length} package(s) added (${source})`);
-    void pump();
-  },
-  remove: (id) => get().dispatch({ type: "remove", id }),
-  clearFinished: () => get().dispatch({ type: "clear_finished" }),
-  reinstall: (id) => {
-    get().dispatch({ type: "reinstall", id });
-    void pump();
-  },
-}));
 
 /** An install problem in words, for the history. */
 function problemWords(p: InstallProblem): string {
   return [tr(p.key, p.params), p.also ? tr(p.also) : ""].filter(Boolean).join(" ");
 }
 
+async function change(job: () => Promise<unknown>, what: string): Promise<void> {
+  try {
+    await job();
+    useInstallQueue.setState({ error: null });
+  } catch (e) {
+    logAction(`install: ${what} failed`);
+    useInstallQueue.setState({ error: explainError(e) });
+  }
+  await poll();
+}
+
+export const useInstallQueue = create<InstallQueueStore>((_set, get) => ({
+  items: [],
+  queue: [],
+  queueConsoles: [],
+  gamesChanged: 0,
+  error: null,
+  add: (addr, source, paths) => {
+    if (paths.length === 0) return;
+    logAction(`install: ${paths.length} package(s) added (${source})`);
+    void change(async () => {
+      for (const p of paths) await addToQueue(addr, "install", source === "computer" ? { src: p } : { path: p });
+    }, "add");
+  },
+  remove: (id) => {
+    void change(() => removeQueueItem(id), "remove");
+  },
+  clearFinished: () => {
+    const done = get().items.filter((i) => i.state === "done");
+    void change(async () => {
+      for (const i of done) await removeQueueItem(i.id);
+    }, "clear");
+  },
+  reinstall: (id) => {
+    logAction(`install: uninstall and install again (${id})`);
+    void change(() => resumeQueueItem(id, true), "reinstall");
+  },
+  refresh: () => poll(),
+}));
+
 // A package picked on a phone was copied into the app: the copy goes once it is installed or off
 // the list.
 watchInstallCopies((cb) => useInstallQueue.subscribe(cb));
 
-const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-
-function current(id: string): InstallItem | undefined {
-  return useInstallQueue.getState().items.find((i) => i.id === id);
+/** Queue item → its running Activity entry. */
+function activityOf(queueId: string): string | undefined {
+  return useActivity.getState().entries.find((e) => e.queueItem === queueId && e.outcome === "running")?.id;
 }
 
-let pumping = false;
-
-async function pump(): Promise<void> {
-  if (pumping) return;
-  pumping = true;
-  try {
-    for (;;) {
-      const next = nextToRun(useInstallQueue.getState().items);
-      if (!next) return;
-      await runOne(next);
-    }
-  } finally {
-    pumping = false;
-  }
-}
-
-async function runOne(item: InstallItem): Promise<void> {
-  const { dispatch } = useInstallQueue.getState();
-  const id = item.id;
-
-  if (item.reinstall && item.titleId) {
-    dispatch({ type: "uninstalling", id });
-    logAction(`install: uninstall ${item.titleId} to install it again`);
-    try {
-      await uninstall(item.addr, item.titleId, "game");
-    } catch (e) {
-      // Already gone is what we wanted.
-      if (!(e instanceof EngineError && e.reason === "not_found")) {
-        dispatch({
-          type: "failed",
-          id,
-          problem: uninstallProblem(e),
-        });
-        return;
-      }
-    }
-  }
-
-  dispatch({ type: "starting", id });
-  logAction(`install: start ${item.name} (${item.source})`);
+/** Each install that runs has an Activity entry, ended with it. */
+function follow(before: InstallItem[], now: InstallItem[]): void {
   const activity = useActivity.getState();
-  const kind = item.source === "computer" ? (isPackageLink(item.path) ? "install_link" : "install") : "install_file";
-  const act = activity.start(kind, item.name, {
-    addr: item.addr,
-    detail: item.path,
-    totalBytes: item.size || undefined,
-  });
-  let task: string;
-  try {
-    const info =
-      item.source === "computer"
-        ? await streamInstall(item.addr, item.path)
-        : await installFromConsole(item.addr, item.path);
-    task = info.task;
-    dispatch({ type: "started", id, info });
-  } catch (e) {
-    const r = startFailure(e);
-    if (r === "already")
-      dispatch({
-        type: "already",
-        id,
-        titleId: e instanceof EngineError ? e.titleId : undefined,
-      });
-    else dispatch({ type: "failed", id, problem: r });
-    activity.finish(act, "failed", {
-      error: r === "already" ? tr("install_state_already") : problemWords(r),
-    });
-    logAction(
-      `install: ${item.name}: ${r === "already" ? "already installed" : r.key}`,
-    );
-    return;
-  }
-
-  for (;;) {
-    await sleep(POLL_MS);
-    if (current(id)?.state !== "installing") break;
-    try {
-      const status = await installStatus(item.addr, task);
-      dispatch({ type: "progress", id, status });
-      if (status.length > 0) activity.update(act, { bytes: status.transferred, totalBytes: status.length });
-    } catch (e) {
-      dispatch({
-        type: "poll_failed",
-        id,
-        problem: toProblem(explainError(e)),
+  for (const item of now) {
+    let act = activityOf(item.id);
+    const working = item.state === "uninstalling" || item.state === "starting" || item.state === "installing";
+    if (working && !act) {
+      const kind =
+        item.source === "computer" ? (isPackageLink(item.path) ? "install_link" : "install") : "install_file";
+      act = activity.start(kind, item.name, {
+        addr: item.addr,
+        detail: item.path,
+        totalBytes: item.size || undefined,
+        queueItem: item.id,
       });
     }
-  }
-
-  const end = current(id);
-  logAction(`install: ${item.name}: ${end?.state ?? "removed"}`);
-  if (end?.state === "done") activity.finish(act, "done", { totalBytes: end.size || end.length || undefined });
-  else if (end?.state === "failed")
-    activity.finish(act, "failed", { error: end.problem ? problemWords(end.problem) : undefined });
-  else activity.finish(act, "stopped");
-  if (end?.state === "done") {
-    // The Games screen shows it without a manual refresh.
-    void listGames(item.addr, true)
-      .then(() =>
-        useInstallQueue.setState((s) => ({ gamesChanged: s.gamesChanged + 1 })),
-      )
-      .catch(() => {
-        // The list is read again the next time Games opens.
+    if (!act) continue;
+    if (working) {
+      if (item.length > 0) activity.update(act, { bytes: item.transferred, totalBytes: item.length });
+      continue;
+    }
+    if (item.state === "done") activity.finish(act, "done", { totalBytes: item.size || item.length || undefined });
+    else if (item.state === "failed" || item.state === "already")
+      activity.finish(act, "failed", {
+        error: item.state === "already" ? tr("install_state_already") : item.problem ? problemWords(item.problem) : undefined,
       });
+    else activity.finish(act, "stopped");
   }
+  // Gone from the queue while it ran (removed by another app): ended.
+  for (const item of before) {
+    if (now.some((i) => i.id === item.id)) continue;
+    const act = activityOf(item.id);
+    if (act) activity.finish(act, "stopped");
+  }
+  // Finished just now: the Games screen shows it without a manual refresh.
+  for (const item of now) {
+    const was = before.find((i) => i.id === item.id);
+    if (item.state === "done" && was && was.state !== "done") {
+      logAction(`install: ${item.name}: done`);
+      void listGames(item.addr, true)
+        .then(() => useInstallQueue.setState((s) => ({ gamesChanged: s.gamesChanged + 1 })))
+        .catch(() => {
+          // The list is read again the next time Games opens.
+        });
+    }
+  }
+}
+
+let polling: Promise<void> | null = null;
+
+async function poll(): Promise<void> {
+  if (polling) return polling;
+  polling = (async () => {
+    try {
+      const list = await listQueue(undefined, { quiet: true });
+      const items = list.items.filter((i) => i.kind === "install").map(fromQueueItem);
+      const before = useInstallQueue.getState().items;
+      useInstallQueue.setState({ items, queue: list.items, queueConsoles: list.consoles });
+      follow(before, items);
+      // The queue's uploads and archives end in Activity too, with the same message and system
+      // notification as an upload started from this app.
+      for (const u of uploadsToFollow(list.items, isFollowed)) {
+        const dest = typeof u.request.dest === "string" ? u.request.dest : undefined;
+        const act = useActivity
+          .getState()
+          .start(u.kind === "archive" ? "extract" : "upload", u.label, { addr: u.addr, detail: dest });
+        followTransfers(act, [u.job as string]);
+      }
+    } catch {
+      // The last list stays until the engine answers again.
+    } finally {
+      polling = null;
+    }
+  })();
+  return polling;
+}
+
+let started = false;
+
+/** Reads the queue every 2 s while the app runs (called once by the app shell). */
+export function startInstallQueue(): void {
+  if (started || typeof window === "undefined") return;
+  started = true;
+  const loop = async () => {
+    await poll();
+    setTimeout(() => void loop(), POLL_MS);
+  };
+  void loop();
 }

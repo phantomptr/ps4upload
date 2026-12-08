@@ -427,3 +427,223 @@ test("Collection groups a game, opens its page and finds its extra copy", async 
   expect(asked).toContain("/api/collection/games/CUSA33878");
   expect(errors).toEqual([]);
 });
+
+test("Transfers: pause, resume, send now, a stalled upload and the speed limit", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const posted: string[] = [];
+  const base = { addr: TEST_PS4.addr, dest: "/data", files_done: 0, files_total: 1, error: null, reason: null };
+  const asked = await mockEngine(page, (path, req) => {
+    if (req.method() === "POST") posted.push(path);
+    if (path === "/api/transfers")
+      return {
+        body: {
+          transfers: [
+            { ...base, id: "t1", src: "/pc/big.pkg", state: "running", bytes_done: 1048576, bytes_total: 4194304, speed_bps: 0, stalled: true, stalled_s: 75 },
+            { ...base, id: "t2", src: "/pc/next.pkg", state: "queued", bytes_done: 0, bytes_total: 0, speed_bps: 0 },
+            { ...base, id: "t3", src: "/pc/later.pkg", state: "paused", paused_by: "user", bytes_done: 0, bytes_total: 0, speed_bps: 0 },
+          ],
+          bandwidth_cap_mbps: null,
+        },
+      };
+    if (path === "/api/transfers/settings")
+      return { body: { bandwidth_cap_mbps: req.method() === "POST" ? 5 : null } };
+    if (/^\/api\/transfers\/t\d\/(pause|resume|send-now)$/.test(path)) return { body: { ok: true } };
+    return undefined;
+  });
+  await openScreen(page, "/transfers", "Transfers");
+  await expect(page.getByText("Nothing has moved for 1:15", { exact: false })).toBeVisible();
+  await expect(page.getByText("Paused. Resume goes on from what is already on the PS4.")).toBeVisible();
+  await page.getByRole("button", { name: "Send now" }).first().click();
+  await page.getByRole("button", { name: "Resume" }).click();
+  await page.getByRole("button", { name: "Pause" }).first().click();
+  await expect.poll(() => posted).toContain("/api/transfers/t2/send-now");
+  expect(posted).toContain("/api/transfers/t3/resume");
+  expect(posted).toContain("/api/transfers/t1/pause");
+  await page.getByLabel("MB/s (empty for no limit)").fill("5");
+  await page.getByRole("button", { name: "Set limit" }).click();
+  await expect(page.getByText("Uploads keep to 5 MB/s.", { exact: false })).toBeVisible();
+  expect(asked).toContain("/api/transfers/settings");
+  expect(errors).toEqual([]);
+});
+
+test("Install shows the engine's queue; Uninstall and install again asks the engine", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const posted: { path: string; body: unknown }[] = [];
+  const item = (p: Record<string, unknown>) => ({
+    console: TEST_PS4.addr,
+    addr: TEST_PS4.addr,
+    kind: "install",
+    runs: 1,
+    added_at_ms: 1,
+    ...p,
+  });
+  await mockEngine(page, (path, req) => {
+    if (req.method() === "POST") posted.push({ path, body: req.postDataJSON() });
+    if (path === "/api/queue")
+      return {
+        body: {
+          items: [
+            item({ id: "q1", label: "Old.pkg", status: "failed", code: "already_installed", ps4_code: "0x80990088", title_id: "CUSA00001", request: { src: "/pc/Old.pkg" } }),
+            item({ id: "q2", label: "New.pkg", status: "running", phase: "installing", request: { src: "/pc/New.pkg" }, info: { type: "PS4GD", size: 100 }, progress: { transferred: 40, length: 100 } }),
+            item({ id: "q3", label: "Later.pkg", status: "queued", position: 0, request: { path: "/data/pkg/Later.pkg" } }),
+            { id: "q4", console: TEST_PS4.addr, addr: TEST_PS4.addr, kind: "upload", label: "Saves", status: "paused", position: 1, runs: 1, request: { src: "/pc/Saves", dest: "/data" } },
+          ],
+          consoles: [{ console: TEST_PS4.addr, state: "running" }],
+        },
+      };
+    if (/^\/api\/queue\/q\d\/(resume|remove|pause|move)$/.test(path)) return { body: { ok: true } };
+    return undefined;
+  });
+  await openScreen(page, "/install", "Install");
+  await expect(page.getByText("Old.pkg")).toBeVisible();
+  await expect(page.getByText("40 B / 100 B (40%)")).toBeVisible();
+  await page.getByRole("button", { name: "Uninstall and install again" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Uninstall and install", exact: true }).click();
+  await expect.poll(() => posted.map((p) => p.path)).toContain("/api/queue/q1/resume");
+  expect(posted.find((p) => p.path === "/api/queue/q1/resume")?.body).toEqual({ reinstall: true });
+
+  // The same queue on Transfers, with the upload waiting too.
+  await openScreen(page, "/transfers", "Transfers");
+  const queue = page.locator("section").filter({ has: page.getByRole("heading", { name: "Queue", exact: true }) });
+  await expect(queue.getByText("Later.pkg")).toBeVisible();
+  await expect(queue.getByText("Saves")).toBeVisible();
+  await page.getByRole("button", { name: "Move Saves up" }).click();
+  await expect.poll(() => posted.map((p) => p.path)).toContain("/api/queue/q4/move");
+  expect(posted.find((p) => p.path === "/api/queue/q4/move")?.body).toEqual({ position: 0 });
+  expect(errors).toEqual([]);
+});
+
+test("Saves: automatic backups turn on for this PS4, and a game's versions can be put back", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const posted: { path: string; body: unknown }[] = [];
+  let on = false;
+  const auto = () => ({
+    settings: { enabled: on, dir: "", keep: 5, interval_minutes: 60, when_seen: true, consoles: on ? [TEST_PS4.addr] : [] },
+    dir: "/home/me/.ps4upload/save-backups",
+    consoles: on
+      ? [{ addr: TEST_PS4.addr, running: false, last_pass_ms: 1767225600000, next_pass_ms: 1767229200000, last: { at_ms: 1767225600000, backed_up: [{ title_id: "CUSA00001", folder: "/b" }], unchanged: 2, waiting: [] } }]
+      : [],
+  });
+  await mockEngine(page, (path, req) => {
+    if (req.method() === "POST") posted.push({ path, body: req.postDataJSON() });
+    if (path === "/api/ps4/saves/auto") {
+      if (req.method() === "POST") on = true;
+      return { body: auto() };
+    }
+    if (path === "/api/ps4/saves")
+      return { body: { titles: [{ user: "10c8cf6e", title_id: "CUSA00001", size: 100, saves: [{ name: "SAVE0", size: 100, complete: true }] }] } };
+    if (path === "/api/ps4/saves/backups")
+      return {
+        body: {
+          dir: "/home/me/.ps4upload/save-backups",
+          backups: [
+            { title_id: "CUSA00001", folder: "/b/CUSA00001/20261208-093000-auto", created: "20261208-093000", auto: true, before_restore: false, console: TEST_PS4.addr, users: ["10c8cf6e"], files: 2, bytes: 100 },
+          ],
+        },
+      };
+    return undefined;
+  });
+  await openScreen(page, "/saves", "Saves");
+  await page.getByLabel("Back up this PS4's saves by themselves").click();
+  await expect(page.getByLabel("Back up this PS4's saves by themselves")).toBeChecked();
+  await expect.poll(() => posted.find((p) => p.path === "/api/ps4/saves/auto")?.body).toEqual({
+    enabled: true,
+    add_console: TEST_PS4.addr,
+  });
+  await expect(page.getByText("Games backed up: 1.")).toBeVisible();
+  await page.getByRole("button", { name: "Versions" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("/b/CUSA00001/20261208-093000-auto")).toBeVisible();
+  await expect(dialog.getByText("Automatic", { exact: false })).toBeVisible();
+  await dialog.getByRole("button", { name: "Put back" }).click();
+  // The restore asks first, with the folder filled in.
+  await expect(page.getByRole("dialog").getByText("/b/CUSA00001/20261208-093000-auto", { exact: false }).first()).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("Settings: a scheduled task is added, shown with its last run, and run by hand", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const posted: { path: string; body: Record<string, unknown> }[] = [];
+  const tasks: unknown[] = [
+    {
+      id: "s1",
+      label: "Look for leftovers",
+      action: "cleanup_scan",
+      addr: TEST_PS4.addr,
+      repeat: "weekly",
+      time: "03:00",
+      weekdays: [0, 6],
+      enabled: true,
+      armed_ms: 1,
+      last_due_ms: 0,
+      next_ms: 1767229200000,
+      running: false,
+      last: { at_ms: 1767225600000, ok: true, message: "x", figures: { items: 2, bytes: 2048 } },
+      missed_ms: 1767139200000,
+    },
+  ];
+  await mockEngine(page, (path, req) => {
+    if (req.method() === "POST") posted.push({ path, body: req.postDataJSON() ?? {} });
+    if (path === "/api/schedules") {
+      if (req.method() === "POST") {
+        const b = req.postDataJSON() as Record<string, unknown>;
+        const t = { id: "s2", label: "Save backup", enabled: true, running: false, weekdays: [], ...b };
+        tasks.push(t);
+        return { status: 201, body: t };
+      }
+      return { body: { tz_offset_min: 0, tasks } };
+    }
+    if (/^\/api\/schedules\/s\d(\/run|\/remove)?$/.test(path)) return { body: { ok: true, started: true } };
+    return undefined;
+  });
+  await openScreen(page, "/settings?tab=ps4", "Settings");
+  await expect(page.getByText("Leftovers found: 2 (2.00 KiB). Nothing was deleted: see Cleanup.", { exact: false })).toBeVisible();
+  await expect(page.getByText("Sun, Sat at 03:00", { exact: false })).toBeVisible();
+  await expect(page.getByText("the engine was not running then", { exact: false })).toBeVisible();
+  await page.getByRole("button", { name: "Run now" }).click();
+  await expect.poll(() => posted.map((p) => p.path)).toContain("/api/schedules/s1/run");
+
+  await page.getByRole("button", { name: "Add a task" }).first().click();
+  await page.getByLabel("Time", { exact: true }).fill("04:15");
+  await page.getByRole("button", { name: "Add a task" }).last().click();
+  await expect.poll(() => posted.find((p) => p.path === "/api/schedules")?.body).toMatchObject({
+    action: "save_backup",
+    addr: TEST_PS4.addr,
+    repeat: "daily",
+    time: "04:15",
+  });
+  expect(typeof posted.find((p) => p.path === "/api/schedules")?.body.tz_offset_min).toBe("number");
+  expect(errors).toEqual([]);
+});
+
+test("Hardware: the network check and a speed test give plain advice", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  let looks = 0;
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/net/doctor")
+      return { body: { host: { iface: "en1", kind: "wifi", mtu: 1500 }, in_container: false, reply_ms: 3, reply_samples: 5 } };
+    if (path === "/api/net/speed-test" && req.method() === "POST")
+      return { status: 202, body: { id: "n1", state: "running", phase: "upload", bytes: 33554432, moved: 0 } };
+    if (path === "/api/net/speed-test/n1") {
+      looks += 1;
+      return looks < 2
+        ? { body: { id: "n1", state: "running", phase: "download", bytes: 33554432, moved: 1048576 } }
+        : { body: { id: "n1", state: "done", phase: "done", bytes: 33554432, moved: 0, up_bps: 3145728, down_bps: 6291456, cleaned: true } };
+    }
+    if (path === "/api/transfers/settings") return { body: { bandwidth_cap_mbps: null } };
+    return undefined;
+  });
+  await openScreen(page, "/hardware", "Hardware");
+  await page.getByRole("button", { name: "Check the connection" }).click();
+  await expect(page.getByText("This computer reaches the PS4 over Wi-Fi.", { exact: false })).toBeVisible();
+  await page.getByLabel("Test size").selectOption("32");
+  await page.getByRole("button", { name: "Run a speed test" }).click();
+  await expect(page.getByText("To the PS4: 3.00 MiB/s", { exact: false })).toBeVisible();
+  await expect(page.getByText("slow for a home network", { exact: false })).toBeVisible();
+  expect(errors).toEqual([]);
+});

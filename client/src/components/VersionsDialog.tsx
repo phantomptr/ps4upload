@@ -1,0 +1,103 @@
+import { useEffect, useState } from "react";
+import { ArchiveRestore, Loader2 } from "lucide-react";
+import { listSaveBackups, type SaveVersion } from "../api/engine";
+import { Button } from "./Button";
+import { Dialog } from "./Dialog";
+import { stampToDate } from "../lib/autoBackup";
+import { errorText } from "../lib/errorText";
+import { formatBytes } from "../lib/format";
+import { useLangStore, useTr } from "../state/lang";
+
+/** The backups of one game in the engine's backup folder, newest first; one can be put back. */
+export function VersionsDialog({
+  titleId,
+  name,
+  onRestore,
+  onClose,
+}: {
+  titleId: string;
+  name: string;
+  /** Put this backup back (the restore asks first). */
+  onRestore: (folder: string) => void;
+  onClose: () => void;
+}) {
+  const tr = useTr();
+  const lang = useLangStore((s) => s.lang);
+  const [list, setList] = useState<SaveVersion[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let gone = false;
+    listSaveBackups(titleId)
+      .then((r) => {
+        if (!gone) setList(r.backups);
+      })
+      .catch((e) => {
+        if (!gone) setError(errorText(tr, e));
+      });
+    return () => {
+      gone = true;
+    };
+  }, [titleId, tr]);
+
+  const when = (v: SaveVersion) => {
+    const d = stampToDate(v.created);
+    if (!d) return v.created;
+    try {
+      return d.toLocaleString(lang, { dateStyle: "medium", timeStyle: "short" });
+    } catch {
+      return d.toLocaleString();
+    }
+  };
+
+  return (
+    <Dialog title={tr("versions_title", { name })} onClose={onClose}>
+      <div className="flex flex-col gap-3 text-sm">
+        <p className="text-[var(--color-muted)]">{tr("versions_hint")}</p>
+        {error && (
+          <p role="alert" className="text-[var(--color-bad)]">
+            {error}
+          </p>
+        )}
+        {!list && !error && (
+          <p className="flex items-center gap-2 text-[var(--color-muted)]">
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+            {tr("loading")}
+          </p>
+        )}
+        {list && list.length === 0 && <p className="text-[var(--color-muted)]">{tr("versions_none")}</p>}
+        {list && list.length > 0 && (
+          <ul className="flex max-h-96 flex-col gap-2 overflow-y-auto">
+            {list.map((v) => (
+              <li
+                key={v.folder}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-field)] bg-[var(--color-surface-2)] px-3 py-2"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium">{when(v)}</p>
+                  <p className="text-xs text-[var(--color-muted)]">
+                    {[
+                      tr(v.auto ? "versions_kind_auto" : v.beforeRestore ? "versions_kind_before_restore" : "versions_kind_manual"),
+                      tr("versions_users", { n: v.users.length }),
+                      formatBytes(v.bytes),
+                    ].join(" · ")}
+                  </p>
+                  <p className="truncate font-mono text-xs text-[var(--color-muted)]" dir="ltr" title={v.folder}>
+                    {v.folder}
+                  </p>
+                </div>
+                <Button onClick={() => onRestore(v.folder)}>
+                  <ArchiveRestore className="h-4 w-4" aria-hidden />
+                  {tr("versions_restore")}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="flex justify-end">
+          <Button onClick={onClose}>{tr("close")}</Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}

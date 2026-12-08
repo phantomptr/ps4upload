@@ -1,7 +1,8 @@
 //! Uploads from the engine's computer to a PS4: `upload_file`, `upload_dir`, `upload_archive`,
 //! `upload_archive_check`, `transfers_list`, `transfers_wait`, `transfers_cancel`,
-//! `transfers_retry`. An upload is a transfer on the engine's queue: it answers at once with its
-//! `id`, and `transfers_wait` follows it.
+//! `transfers_retry`, `transfers_pause`, `transfers_resume`, `transfers_send_now`,
+//! `transfers_speed_limit`. An upload is a transfer on the engine's queue: it answers at once
+//! with its `id`, and `transfers_wait` follows it.
 
 use std::path::Path;
 use std::time::Duration;
@@ -20,8 +21,8 @@ pub(super) const MAX_WAIT_S: u64 = 600;
 /// A client with a 60 s limit on a tool call must get an answer from a call with no `timeout_s`.
 pub(super) const DEFAULT_WAIT_S: u64 = 30;
 
-/// The states a transfer ends in.
-const ENDED: [&str; 3] = ["done", "failed", "cancelled"];
+/// The states a transfer ends in, or waits in for someone (paused).
+const ENDED: [&str; 4] = ["done", "failed", "cancelled", "paused"];
 
 fn transfer_id() -> Value {
     text("The transfer's id, from upload_file, upload_dir, upload_archive or transfers_list.")
@@ -172,6 +173,56 @@ pub(super) fn tools() -> Vec<ToolDef> {
             schema: object(json!({ "id": transfer_id() }), &["id"]),
             run: route!(method: "POST", path: "/api/transfers/{id}/retry", done: "Upload started again: transfers_wait follows it."),
         },
+        ToolDef {
+            name: "transfers_pause",
+            title: "Pause an upload",
+            description: "Pauses an upload: a waiting one is skipped until resumed, a running one \
+                          stops and keeps what reached the PS4 (it says paused a moment later). \
+                          transfers_resume goes on from there.",
+            kind: Kind::Write { idempotent: true },
+            schema: object(json!({ "id": transfer_id() }), &["id"]),
+            run: route!(method: "POST", path: "/api/transfers/{id}/pause", done: "Upload paused."),
+        },
+        ToolDef {
+            name: "transfers_resume",
+            title: "Resume an upload",
+            description:
+                "Puts a paused upload back in line; it picks up from what the PS4 already \
+                          holds.",
+            kind: Kind::Write { idempotent: true },
+            schema: object(json!({ "id": transfer_id() }), &["id"]),
+            run: route!(method: "POST", path: "/api/transfers/{id}/resume", done: "Upload back in line."),
+        },
+        ToolDef {
+            name: "transfers_send_now",
+            title: "Send an upload first",
+            description: "Runs a waiting or paused upload next. The upload running on that PS4 \
+                          pauses for it and goes on by itself once the uploads sent now have \
+                          ended.",
+            kind: Kind::Write { idempotent: true },
+            schema: object(json!({ "id": transfer_id() }), &["id"]),
+            run: route!(method: "POST", path: "/api/transfers/{id}/send-now", done: "It goes next."),
+        },
+        ToolDef {
+            name: "transfers_speed_limit",
+            title: "Set the upload speed limit",
+            description:
+                "Sets the speed limit for each upload, in MB/s (0 for none). Uploads that \
+                          start or resume from now on use it. transfers_list shows the limit now \
+                          (`bandwidth_cap_mbps`).",
+            kind: Kind::Write { idempotent: true },
+            schema: object(
+                json!({
+                    "bandwidth_cap_mbps": {
+                        "type": "number",
+                        "minimum": 0,
+                        "description": "MB/s for each upload; 0 for no limit.",
+                    },
+                }),
+                &["bandwidth_cap_mbps"],
+            ),
+            run: route!(method: "POST", path: "/api/transfers/settings", done: "Speed limit set."),
+        },
     ]
 }
 
@@ -269,6 +320,7 @@ fn describe(id: &str, transfer: &Value) -> String {
         ),
         "done" => format!("Transfer {id} is done."),
         "cancelled" => format!("Transfer {id} was cancelled."),
+        "paused" => format!("Transfer {id} is paused: transfers_resume goes on with it."),
         other => {
             let number = |name: &str| transfer.get(name).and_then(Value::as_u64).unwrap_or(0);
             let (done, total) = (number("bytes_done"), number("bytes_total"));

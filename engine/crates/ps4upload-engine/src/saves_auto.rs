@@ -1,0 +1,915 @@
+//! Automatic save backups, run by the engine: every so often, and when a PS4 comes back on the
+//! network, the saves that changed since their last backup are copied to a folder on this
+//! computer, `keep` versions of each game's saves kept there. Because the engine runs them, they
+//! carry on with no app window open (the Docker engine runs them around the clock).
+//!
+//! A backup is the Saves screen's Backup (`saves::backup_titles`): each user's encrypted save
+//! images and keys of one game, as the PS4 stores them, into `<dir>/<title>/<date-time>-auto/`.
+//! Read-only on the PS4. Like every PS4 save backup, it goes back only to the same PS4 and user.
+//!
+//! - A game's saves count as changed when a save file's name, size or time differs from the last
+//!   backup (its "fingerprint", kept per PS4 and game). The first pass backs up every game.
+//! - While a game or app is open on the PS4, changed saves wait for a later pass: a game may be
+//!   writing its save.
+//! - Only automatic backups count towards `keep`: a backup made by hand and the safety copy made
+//!   before a restore stay until someone removes them.
+//!
+//! Settings and what was last backed up are kept in `<data dir>/save-auto-backup.json`.
+
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use axum::extract::{Query, State};
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+use axum::Json;
+use futures_util::future::BoxFuture;
+use ps4upload_ava1::Client;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+
+use crate::saves::{self, TitleSaves};
+use crate::{api_err, AppState};
+
+pub const FILE: &str = "save-auto-backup.json";
+pub const DEFAULT_KEEP: u32 = 5;
+pub const DEFAULT_INTERVAL_MINUTES: u32 = 60;
+/// The interval the settings may choose: 15 minutes to a week.
+pub const INTERVAL_MINUTES: std::ops::RangeInclusive<u32> = 15..=10_080;
+/// The suffix of an automatic backup's folder.
+pub const AUTO_SUFFIX: &str = "-auto";
+/// After a pass that failed, the next try comes this soon rather than a whole interval later.
+const RETRY_MS: u64 = 15 * 60 * 1000;
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Settings {
+    #[serde(default)]
+    pub enabled: bool,
+    /// A folder on this computer; empty: `<data dir>/save-backups`.
+    #[serde(default)]
+    pub dir: String,
+    /// Automatic versions kept of each game's saves (1 to 50).
+    #[serde(default = "default_keep")]
+    pub keep: u32,
+    #[serde(default = "default_interval")]
+    pub interval_minutes: u32,
+    /// Also when a PS4 comes back on the network (it was off or in rest mode).
+    #[serde(default = "yes")]
+    pub when_seen: bool,
+    /// The PS4s backed up (their addresses).
+    #[serde(default)]
+    pub consoles: Vec<String>,
+}
+
+fn default_keep() -> u32 {
+    DEFAULT_KEEP
+}
+fn default_interval() -> u32 {
+    DEFAULT_INTERVAL_MINUTES
+}
+fn yes() -> bool {
+    true
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Settings {
+            enabled: false,
+            dir: String::new(),
+            keep: DEFAULT_KEEP,
+            interval_minutes: DEFAULT_INTERVAL_MINUTES,
+            when_seen: true,
+            consoles: Vec::new(),
+        }
+    }
+}
+
+/// How one pass for one PS4 went.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Pass {
+    pub at_ms: u64,
+    /// The games backed up, with where each went.
+    #[serde(default)]
+    pub backed_up: Vec<Value>,
+    /// Games whose saves had not changed.
+    #[serde(default)]
+    pub unchanged: u32,
+    /// Games left for a later pass, and why (`game_open`, or an error).
+    #[serde(default)]
+    pub waiting: Vec<Value>,
+    /// Why the pass could not run (the PS4 did not answer, the folder could not be written).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+}
+
+/// What is kept for one PS4.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct ConsoleState {
+    /// When its last pass ended.
+    #[serde(default)]
+    pub last_pass_ms: u64,
+    #[serde(default)]
+    pub last: Option<Pass>,
+    /// Game → the fingerprint of the saves last backed up.
+    #[serde(default)]
+    pub fingerprints: BTreeMap<String, String>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+struct Stored {
+    #[serde(default)]
+    settings: Settings,
+    /// By PS4 host.
+    #[serde(default)]
+    consoles: BTreeMap<String, ConsoleState>,
+}
+
+/// Whether a PS4's helper answers.
+pub type Probe = Arc<dyn Fn(String) -> BoxFuture<'static, bool> + Send + Sync>;
+
+pub struct AutoBackup {
+    file: Option<PathBuf>,
+    stored: Mutex<Stored>,
+    /// PS4s with a pass running now.
+    running: Mutex<HashSet<String>>,
+    /// Whether each PS4 answered at the last look (for "when it comes back").
+    seen: Mutex<HashMap<String, bool>>,
+    started: AtomicBool,
+    /// How often the scheduler looks.
+    pub tick: Duration,
+    probe: Probe,
+}
+
+impl Default for AutoBackup {
+    fn default() -> Self {
+        AutoBackup::build(
+            None,
+            Duration::from_secs(30),
+            Arc::new(|a| Box::pin(crate::queue::helper_answers(a))),
+        )
+    }
+}
+
+fn host_key(addr: &str) -> String {
+    ps4upload_ava1::client::host_of(addr).to_ascii_lowercase()
+}
+
+impl AutoBackup {
+    pub fn build(file: Option<PathBuf>, tick: Duration, probe: Probe) -> AutoBackup {
+        let stored = file
+            .as_ref()
+            .and_then(|f| std::fs::read(f).ok())
+            .and_then(|b| serde_json::from_slice::<Stored>(&b).ok())
+            .unwrap_or_default();
+        AutoBackup {
+            file,
+            stored: Mutex::new(stored),
+            running: Mutex::default(),
+            seen: Mutex::default(),
+            started: AtomicBool::new(false),
+            tick,
+            probe,
+        }
+    }
+
+    pub fn from_data_dir(dir: Option<&Path>) -> AutoBackup {
+        AutoBackup::build(
+            dir.map(|d| d.join(FILE)),
+            Duration::from_secs(30),
+            Arc::new(|a| Box::pin(crate::queue::helper_answers(a))),
+        )
+    }
+
+    #[cfg(test)]
+    pub fn quick(file: Option<PathBuf>) -> AutoBackup {
+        AutoBackup::build(
+            file,
+            Duration::from_millis(50),
+            Arc::new(|_| Box::pin(async { true })),
+        )
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, Stored> {
+        self.stored.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub fn settings(&self) -> Settings {
+        self.lock().settings.clone()
+    }
+
+    fn save(&self) {
+        let Some(f) = &self.file else { return };
+        let bytes = serde_json::to_vec_pretty(&*self.lock()).unwrap_or_default();
+        if let Some(d) = f.parent() {
+            let _ = std::fs::create_dir_all(d);
+        }
+        let tmp = f.with_extension("json.tmp");
+        if let Err(e) = std::fs::write(&tmp, bytes).and_then(|()| std::fs::rename(&tmp, f)) {
+            ps4upload_core::clog!(Warn, "saves", "cannot save {}: {e}", f.display());
+        }
+    }
+
+    /// The folder backups go to: the setting, else `<data dir>/save-backups`.
+    pub fn dir(&self, data_dir: Option<&Path>) -> PathBuf {
+        let s = self.settings();
+        if s.dir.trim().is_empty() {
+            data_dir
+                .map(Path::to_path_buf)
+                .unwrap_or_else(std::env::temp_dir)
+                .join("save-backups")
+        } else {
+            PathBuf::from(s.dir.trim())
+        }
+    }
+
+    /// Whether a pass runs now for this PS4.
+    pub fn running_for(&self, addr: &str) -> bool {
+        self.is_running(&host_key(addr))
+    }
+
+    /// How this PS4's last pass went.
+    pub fn last_pass(&self, addr: &str) -> Option<Pass> {
+        self.lock()
+            .consoles
+            .get(&host_key(addr))
+            .and_then(|c| c.last.clone())
+    }
+
+    fn is_running(&self, key: &str) -> bool {
+        self.running
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .contains(key)
+    }
+
+    /// Starts the scheduler (once).
+    pub fn start(self: &Arc<Self>, st: AppState) {
+        if self.started.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let me = self.clone();
+        tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(me.tick).await;
+                me.tick_once(&st).await;
+            }
+        });
+    }
+
+    /// One look: every PS4 whose pass is due gets one.
+    async fn tick_once(self: &Arc<Self>, st: &AppState) {
+        let s = self.settings();
+        if !s.enabled {
+            return;
+        }
+        let now = crate::logs::now_ms();
+        let interval_ms = u64::from(clamp_interval(s.interval_minutes)) * 60_000;
+        for addr in s.consoles {
+            let key = host_key(&addr);
+            if self.is_running(&key) {
+                continue;
+            }
+            let last = self.lock().consoles.get(&key).cloned().unwrap_or_default();
+            let failed = last.last.as_ref().is_some_and(|p| p.error.is_some());
+            let wait = if failed {
+                RETRY_MS.min(interval_ms)
+            } else {
+                interval_ms
+            };
+            let mut due = now.saturating_sub(last.last_pass_ms) >= wait;
+            if s.when_seen {
+                let up = (self.probe)(addr.clone()).await;
+                let was = self
+                    .seen
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .insert(key.clone(), up);
+                // Back on the network: it was off (or not looked at since the engine started).
+                if up && was != Some(true) {
+                    due = true;
+                }
+            }
+            if due {
+                self.spawn_pass(st.clone(), addr);
+            }
+        }
+    }
+
+    /// Runs a pass for one PS4 in the background. False when one runs there already.
+    pub fn spawn_pass(self: &Arc<Self>, st: AppState, addr: String) -> bool {
+        let key = host_key(&addr);
+        if !self
+            .running
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(key.clone())
+        {
+            return false;
+        }
+        let me = self.clone();
+        tokio::spawn(async move {
+            let pass = me.pass(&st, &addr).await;
+            {
+                let mut stored = me.lock();
+                let c = stored.consoles.entry(key.clone()).or_default();
+                c.last_pass_ms = pass.at_ms;
+                c.last = Some(pass);
+            }
+            me.save();
+            me.running
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .remove(&key);
+        });
+        true
+    }
+
+    /// One pass: what changed is backed up, old versions past `keep` go.
+    async fn pass(&self, st: &AppState, addr: &str) -> Pass {
+        let key = host_key(addr);
+        let mut out = Pass::default();
+        let Some(c) = st.client.clone() else {
+            out.at_ms = crate::logs::now_ms();
+            out.error = Some("the engine has no data folder, so it cannot reach the helper".into());
+            out.reason = Some("internal".into());
+            return out;
+        };
+        let titles = match list_saves(&c, addr).await {
+            Ok(t) => t,
+            Err(e) => {
+                let f = ps4upload_ava1::classify(&e);
+                out.at_ms = crate::logs::now_ms();
+                out.error = Some(f.message);
+                out.reason = Some(f.reason.to_string());
+                return out;
+            }
+        };
+        let game_open = game_open(&c, addr).await;
+        let dir = self.dir(st.data_dir.as_deref());
+        let keep = self.settings().keep.clamp(1, 50);
+        let known = self
+            .lock()
+            .consoles
+            .get(&key)
+            .map(|c| c.fingerprints.clone())
+            .unwrap_or_default();
+        let mut by_title: BTreeMap<String, (Vec<TitleSaves>, Vec<String>)> = BTreeMap::new();
+        for (t, files) in titles {
+            let e = by_title.entry(t.title_id.clone()).or_default();
+            e.1.extend(files.into_iter().map(|f| format!("{}/{f}", t.user)));
+            e.0.push(t);
+        }
+        let mut fingerprints = known.clone();
+        for (tid, (saves_of, mut files)) in by_title {
+            files.sort();
+            let fp = fingerprint(&files);
+            if known.get(&tid) == Some(&fp) {
+                out.unchanged += 1;
+                continue;
+            }
+            if game_open {
+                out.waiting
+                    .push(json!({ "title_id": tid, "why": "game_open" }));
+                continue;
+            }
+            let stamp = saves::chrono_like_stamp();
+            let folder = dir.join(&tid).join(format!("{stamp}{AUTO_SUFFIX}"));
+            match saves::backup_titles(&c, addr, &tid, &saves_of, &folder, &stamp).await {
+                Ok((files, bytes)) => {
+                    fingerprints.insert(tid.clone(), fp);
+                    out.backed_up.push(json!({
+                        "title_id": tid,
+                        "folder": folder.display().to_string(),
+                        "files": files,
+                        "bytes": bytes,
+                    }));
+                    prune(&dir.join(&tid), &key, keep);
+                }
+                Err((_, reason, msg)) => {
+                    let _ = std::fs::remove_dir_all(&folder);
+                    out.waiting
+                        .push(json!({ "title_id": tid, "why": reason, "error": msg }));
+                }
+            }
+        }
+        self.lock().consoles.entry(key).or_default().fingerprints = fingerprints;
+        out.at_ms = crate::logs::now_ms();
+        ps4upload_core::clog!(
+            Info,
+            "saves",
+            "automatic backup of {addr}: {} backed up, {} unchanged, {} waiting",
+            out.backed_up.len(),
+            out.unchanged,
+            out.waiting.len()
+        );
+        out
+    }
+}
+
+pub fn clamp_interval(m: u32) -> u32 {
+    m.clamp(*INTERVAL_MINUTES.start(), *INTERVAL_MINUTES.end())
+}
+
+/// FNV-1a over the sorted file lines: the same saves give the same text on every engine.
+pub fn fingerprint(lines: &[String]) -> String {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for l in lines {
+        for b in l.bytes().chain(std::iter::once(b'\n')) {
+            h ^= u64::from(b);
+            h = h.wrapping_mul(0x0100_0000_01b3);
+        }
+    }
+    format!("{h:016x}")
+}
+
+/// Every user's saves on the PS4, each game's with its files as `name:size:mtime` lines.
+async fn list_saves(
+    c: &Client,
+    addr: &str,
+) -> Result<Vec<(TitleSaves, Vec<String>)>, ava1::Ava1Error> {
+    async fn ls(
+        c: &Client,
+        addr: &str,
+        path: &str,
+    ) -> Result<Vec<ps4upload_ava1::gen::FsEntry>, ava1::Ava1Error> {
+        let mut out = Vec::new();
+        let mut offset = 0u32;
+        loop {
+            let r = c.fs_list(addr, path, offset, 500).await?;
+            offset += r.entries.len() as u32;
+            let more = r.more != 0;
+            out.extend(r.entries);
+            if !more {
+                return Ok(out);
+            }
+        }
+    }
+    let mut out = Vec::new();
+    for user in ls(c, addr, saves::HOME).await? {
+        if user.kind != ps4upload_ava1::gen::ENTRY_DIR || !saves::is_user_dir(&user.name) {
+            continue;
+        }
+        let root = format!("{}/{}/savedata", saves::HOME, user.name);
+        let Ok(titles) = ls(c, addr, &root).await else {
+            continue;
+        };
+        for t in titles {
+            if t.kind != ps4upload_ava1::gen::ENTRY_DIR || !crate::games::title_id_ok(&t.name) {
+                continue;
+            }
+            let files: Vec<_> = ls(c, addr, &format!("{root}/{}", t.name))
+                .await?
+                .into_iter()
+                .filter(|f| f.kind == ps4upload_ava1::gen::ENTRY_FILE)
+                .collect();
+            let pairs: Vec<(String, u64)> =
+                files.iter().map(|f| (f.name.clone(), f.size)).collect();
+            let grouped = saves::group_saves(&pairs);
+            if grouped.is_empty() {
+                continue;
+            }
+            let lines = files
+                .iter()
+                .map(|f| format!("{}:{}:{}", f.name, f.size, f.mtime.unwrap_or(0)))
+                .collect();
+            out.push((
+                TitleSaves {
+                    size: grouped.iter().map(|s| s.size).sum(),
+                    user: user.name.clone(),
+                    title_id: t.name.clone(),
+                    saves: grouped,
+                },
+                lines,
+            ));
+        }
+    }
+    Ok(out)
+}
+
+/// Whether a game or app is open on the PS4. A helper that can't say counts as "no" (the
+/// manual backup doesn't ask either).
+async fn game_open(c: &Client, addr: &str) -> bool {
+    match c
+        .call(
+            addr,
+            ps4upload_ava1::gen::METHOD_APP_LIFECYCLE,
+            br#"{"op":"running"}"#,
+            ps4upload_ava1::CALL_TIMEOUT,
+        )
+        .await
+    {
+        Ok(r) => serde_json::from_slice::<Value>(&r)
+            .ok()
+            .is_some_and(|v| v.get("running") == Some(&Value::Bool(true))),
+        Err(_) => false,
+    }
+}
+
+/// What a backup folder holds, from its `backup.json` and its files.
+#[derive(Clone, Debug, Serialize, PartialEq)]
+pub struct Version {
+    pub title_id: String,
+    pub folder: String,
+    /// `20261208-093000` (UTC).
+    pub created: String,
+    /// Made by the automatic backups (it counts towards `keep`).
+    pub auto: bool,
+    /// The copy made before a restore.
+    pub before_restore: bool,
+    /// The PS4 it came from, as the backup says.
+    pub console: String,
+    pub users: Vec<String>,
+    pub files: u32,
+    pub bytes: u64,
+}
+
+/// The backups of one game (or every game) in `dir`, newest first.
+pub fn versions(dir: &Path, title: Option<&str>) -> Vec<Version> {
+    let mut out = Vec::new();
+    let titles: Vec<PathBuf> = match title {
+        Some(t) => vec![dir.join(t)],
+        None => std::fs::read_dir(dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| {
+                p.is_dir()
+                    && p.file_name()
+                        .and_then(|n| n.to_str())
+                        .is_some_and(crate::games::title_id_ok)
+            })
+            .collect(),
+    };
+    for tdir in titles {
+        let tid = tdir
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("")
+            .to_string();
+        for e in std::fs::read_dir(&tdir).into_iter().flatten().flatten() {
+            let folder = e.path();
+            let manifest = folder.join("backup.json");
+            let Ok(text) = std::fs::read(&manifest) else {
+                continue;
+            };
+            let m: Value = serde_json::from_slice(&text).unwrap_or_default();
+            let name = e.file_name().to_string_lossy().to_string();
+            let (mut users, mut files, mut bytes) = (Vec::new(), 0u32, 0u64);
+            for u in std::fs::read_dir(&folder).into_iter().flatten().flatten() {
+                let un = u.file_name().to_string_lossy().to_string();
+                if !u.path().is_dir() || !saves::is_user_dir(&un) {
+                    continue;
+                }
+                for f in saves::restorable_files(&u.path()) {
+                    files += 1;
+                    bytes += f.metadata().map(|m| m.len()).unwrap_or(0);
+                }
+                users.push(un);
+            }
+            users.sort();
+            out.push(Version {
+                title_id: tid.clone(),
+                folder: folder.display().to_string(),
+                created: m
+                    .get("created")
+                    .and_then(Value::as_str)
+                    .map(String::from)
+                    .unwrap_or_else(|| name.chars().take(15).collect()),
+                auto: name.ends_with(AUTO_SUFFIX),
+                before_restore: name.ends_with("-before-restore"),
+                console: m
+                    .get("console")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string(),
+                users,
+                files,
+                bytes,
+            });
+        }
+    }
+    out.sort_by(|a, b| b.created.cmp(&a.created).then(b.folder.cmp(&a.folder)));
+    out
+}
+
+/// Keeps the `keep` newest automatic backups this PS4 made in a game's folder.
+pub fn prune(title_dir: &Path, console_key: &str, keep: u32) {
+    let mut autos: Vec<Version> = versions(title_dir.parent().unwrap_or(title_dir), None)
+        .into_iter()
+        .filter(|v| {
+            v.auto
+                && Path::new(&v.folder).parent() == Some(title_dir)
+                && host_key(&v.console) == console_key
+        })
+        .collect();
+    autos.sort_by(|a, b| b.created.cmp(&a.created).then(b.folder.cmp(&a.folder)));
+    for old in autos.into_iter().skip(keep as usize) {
+        if let Err(e) = std::fs::remove_dir_all(&old.folder) {
+            ps4upload_core::clog!(Warn, "saves", "cannot remove {}: {e}", old.folder);
+        }
+    }
+}
+
+// ─── Routes ──────────────────────────────────────────────────────────────────
+
+fn state_json(st: &AppState) -> Value {
+    let a = &st.saves_auto;
+    let stored = a.lock().clone();
+    let running = a.running.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let interval_ms = u64::from(clamp_interval(stored.settings.interval_minutes)) * 60_000;
+    let consoles: Vec<Value> = stored
+        .settings
+        .consoles
+        .iter()
+        .map(|addr| {
+            let key = host_key(addr);
+            let c = stored.consoles.get(&key).cloned().unwrap_or_default();
+            json!({
+                "addr": addr,
+                "running": running.contains(&key),
+                "last_pass_ms": (c.last_pass_ms > 0).then_some(c.last_pass_ms),
+                "next_pass_ms": (stored.settings.enabled && c.last_pass_ms > 0)
+                    .then_some(c.last_pass_ms + interval_ms),
+                "last": c.last,
+                "games_known": c.fingerprints.len(),
+            })
+        })
+        .collect();
+    json!({
+        "settings": stored.settings,
+        "dir": a.dir(st.data_dir.as_deref()).display().to_string(),
+        "consoles": consoles,
+    })
+}
+
+/// `GET /api/ps4/saves/auto` → `{settings:{enabled, dir, keep, interval_minutes, when_seen,
+/// consoles}, dir, consoles:[{addr, running, last_pass_ms, next_pass_ms, last:{at_ms, backed_up,
+/// unchanged, waiting, error?, reason?}, games_known}]}`: the automatic save backups and how the
+/// last pass for each PS4 went.
+pub async fn get_state(State(st): State<AppState>) -> Response {
+    Json(state_json(&st)).into_response()
+}
+
+#[derive(Deserialize)]
+pub struct SettingsBody {
+    enabled: Option<bool>,
+    dir: Option<String>,
+    keep: Option<u32>,
+    interval_minutes: Option<u32>,
+    when_seen: Option<bool>,
+    /// The whole list of PS4s to back up.
+    consoles: Option<Vec<String>>,
+    /// Or one PS4 to add, or to take off the list.
+    add_console: Option<String>,
+    remove_console: Option<String>,
+}
+
+/// `POST /api/ps4/saves/auto {enabled?, dir?, keep?, interval_minutes?, when_seen?, consoles?,
+/// add_console?, remove_console?}` → the same as `GET`. Fields left out stay as they are. `keep` is
+/// 1 to 50, `interval_minutes` 15 to 10080; a `dir` that can't be made: 400 `bad_request`.
+pub async fn set_settings(State(st): State<AppState>, Json(b): Json<SettingsBody>) -> Response {
+    let mut s = st.saves_auto.settings();
+    if let Some(k) = b.keep {
+        if !(1..=50).contains(&k) {
+            return api_err(StatusCode::BAD_REQUEST, "bad_request", "keep is 1 to 50");
+        }
+        s.keep = k;
+    }
+    if let Some(m) = b.interval_minutes {
+        if !INTERVAL_MINUTES.contains(&m) {
+            return api_err(
+                StatusCode::BAD_REQUEST,
+                "bad_request",
+                "interval_minutes is 15 to 10080 (a week)",
+            );
+        }
+        s.interval_minutes = m;
+    }
+    if let Some(d) = b.dir {
+        let d = d.trim().to_string();
+        if !d.is_empty() {
+            let p = PathBuf::from(&d);
+            if !p.is_absolute() {
+                return api_err(
+                    StatusCode::BAD_REQUEST,
+                    "bad_request",
+                    "dir must be an absolute folder on this computer",
+                );
+            }
+            if let Err(e) = std::fs::create_dir_all(&p) {
+                return api_err(
+                    StatusCode::BAD_REQUEST,
+                    "bad_request",
+                    format!("the folder {d} cannot be used: {e}"),
+                );
+            }
+        }
+        s.dir = d;
+    }
+    if let Some(e) = b.enabled {
+        s.enabled = e;
+    }
+    if let Some(w) = b.when_seen {
+        s.when_seen = w;
+    }
+    let clean = |a: &str| crate::need_addr(Some(a.to_string()));
+    if let Some(list) = b.consoles {
+        s.consoles = list.iter().filter_map(|a| clean(a)).collect();
+    }
+    if let Some(a) = b.add_console.as_deref().and_then(clean) {
+        if !s.consoles.iter().any(|c| host_key(c) == host_key(&a)) {
+            s.consoles.push(a);
+        }
+    }
+    if let Some(a) = b.remove_console.as_deref().and_then(clean) {
+        s.consoles.retain(|c| host_key(c) != host_key(&a));
+    }
+    let mut seen = HashSet::new();
+    s.consoles.retain(|c| seen.insert(host_key(c)));
+    st.saves_auto.lock().settings = s;
+    st.saves_auto.save();
+    Json(state_json(&st)).into_response()
+}
+
+#[derive(Deserialize)]
+pub struct RunBody {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+}
+
+/// `POST /api/ps4/saves/auto/run {addr}` → 202 `{started:true}`: a pass for that PS4 now, whether
+/// or not automatic backups are on (the folder and `keep` are the settings'). One already
+/// running for that PS4: 409 `busy`. `GET /api/ps4/saves/auto` shows how it went.
+pub async fn run_now(State(st): State<AppState>, Json(b): Json<RunBody>) -> Response {
+    let Some(addr) = crate::need_addr(b.addr) else {
+        return crate::missing_addr();
+    };
+    if st.client.is_none() {
+        return crate::no_client();
+    }
+    let a = st.saves_auto.clone();
+    if !a.spawn_pass(st.clone(), addr) {
+        return api_err(
+            StatusCode::CONFLICT,
+            "busy",
+            "a backup of this PS4's saves is running already",
+        );
+    }
+    (StatusCode::ACCEPTED, Json(json!({ "started": true }))).into_response()
+}
+
+#[derive(Deserialize)]
+pub struct VersionsQuery {
+    title_id: Option<String>,
+}
+
+/// `GET /api/ps4/saves/backups?title_id=` → `{dir, backups:[{title_id, folder, created, auto,
+/// before_restore, console, users, files, bytes}]}`: the backups in the backup folder (automatic,
+/// made by hand, and the copies made before a restore), newest first. Nothing here touches a PS4.
+pub async fn backups(State(st): State<AppState>, Query(q): Query<VersionsQuery>) -> Response {
+    let title = q.title_id.filter(|t| !t.trim().is_empty());
+    if let Some(t) = &title {
+        if !crate::games::title_id_ok(t) {
+            return api_err(
+                StatusCode::BAD_REQUEST,
+                "bad_request",
+                "title_id is like CUSA12345",
+            );
+        }
+    }
+    let dir = st.saves_auto.dir(st.data_dir.as_deref());
+    let d = dir.clone();
+    let list = tokio::task::spawn_blocking(move || versions(&d, title.as_deref()))
+        .await
+        .unwrap_or_default();
+    Json(json!({ "dir": dir.display().to_string(), "backups": list })).into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn write_backup(dir: &Path, tid: &str, name: &str, console: &str, created: &str) {
+        let f = dir.join(tid).join(name);
+        std::fs::create_dir_all(f.join("10c8cf6e")).unwrap();
+        std::fs::write(f.join("10c8cf6e/sdimg_SAVE0"), b"image").unwrap();
+        std::fs::write(f.join("10c8cf6e/SAVE0.bin"), b"key").unwrap();
+        std::fs::write(
+            f.join("backup.json"),
+            json!({"title_id": tid, "console": console, "created": created}).to_string(),
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn the_same_saves_have_the_same_fingerprint() {
+        let a = fingerprint(&["u/sdimg_A:10:5".into(), "u/A.bin:96:5".into()]);
+        assert_eq!(
+            a,
+            fingerprint(&["u/sdimg_A:10:5".into(), "u/A.bin:96:5".into()])
+        );
+        assert_ne!(
+            a,
+            fingerprint(&["u/sdimg_A:11:5".into(), "u/A.bin:96:5".into()])
+        );
+        assert_eq!(a.len(), 16);
+    }
+
+    #[test]
+    fn versions_are_listed_newest_first_and_only_automatic_ones_are_pruned() {
+        let dir = std::env::temp_dir().join(format!("ps4u-sv-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        write_backup(
+            &dir,
+            "CUSA00001",
+            "20261201-000000-auto",
+            "192.0.2.10",
+            "20261201-000000",
+        );
+        write_backup(
+            &dir,
+            "CUSA00001",
+            "20261202-000000-auto",
+            "192.0.2.10",
+            "20261202-000000",
+        );
+        write_backup(
+            &dir,
+            "CUSA00001",
+            "20261203-000000-auto",
+            "192.0.2.10",
+            "20261203-000000",
+        );
+        write_backup(
+            &dir,
+            "CUSA00001",
+            "20261203-100000-auto",
+            "192.0.2.11",
+            "20261203-100000",
+        );
+        write_backup(
+            &dir,
+            "CUSA00001",
+            "20261130-000000",
+            "192.0.2.10",
+            "20261130-000000",
+        );
+        write_backup(
+            &dir,
+            "CUSA00001",
+            "20261204-000000-before-restore",
+            "192.0.2.10",
+            "20261204-000000",
+        );
+        write_backup(
+            &dir,
+            "CUSA00002",
+            "20261205-000000-auto",
+            "192.0.2.10",
+            "20261205-000000",
+        );
+        let all = versions(&dir, None);
+        assert_eq!(all.len(), 7);
+        assert_eq!(all[0].title_id, "CUSA00002");
+        let one = versions(&dir, Some("CUSA00001"));
+        assert_eq!(one.len(), 6);
+        assert_eq!(one[0].created, "20261204-000000");
+        assert!(one[0].before_restore && !one[0].auto);
+        assert_eq!((one[1].files, one[1].bytes), (2, 8));
+        assert_eq!(one[1].users, ["10c8cf6e"]);
+
+        prune(&dir.join("CUSA00001"), "192.0.2.10", 1);
+        let left: Vec<String> = versions(&dir, Some("CUSA00001"))
+            .into_iter()
+            .map(|v| v.created)
+            .collect();
+        // The newest automatic one of this PS4, the other PS4's, the one made by hand and the one
+        // made before a restore stay.
+        assert_eq!(
+            left,
+            [
+                "20261204-000000",
+                "20261203-100000",
+                "20261203-000000",
+                "20261130-000000"
+            ]
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn settings_read_back_with_defaults() {
+        let s: Settings = serde_json::from_str("{}").unwrap();
+        assert_eq!(s, Settings::default());
+        assert!(s.when_seen);
+        assert_eq!((s.keep, s.interval_minutes), (5, 60));
+        assert_eq!(clamp_interval(1), 15);
+        assert_eq!(clamp_interval(99_999), 10_080);
+    }
+}

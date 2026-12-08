@@ -1,15 +1,27 @@
 //! The transfer queue: uploads from this computer to a PS4, kept in the engine (in memory).
 //!
-//! Each console runs its transfers one at a time, in the order they were added (a fair lock per
-//! console); different consoles run side by side. A transfer is one AVA1 upload job
-//! (`ps4upload_ava1::upload`) whose job id it keeps: a retry sends the same job again, so the PS4
-//! answers with what it already holds and only the rest is sent (resume).
+//! Each console runs its transfers one at a time; different consoles run side by side. The next
+//! one to start is the earliest "send now" that waits, else the first one added that waits. A
+//! transfer is one AVA1 upload job (`ps4upload_ava1::upload`) whose job id it keeps: a retry or a
+//! resume sends the same job again, so the PS4 answers with what it already holds and only the
+//! rest is sent.
+//!
+//! - **Pause** stops a running transfer the way a cancel does (what landed stays) and keeps it
+//!   `paused` in its place; a waiting one is skipped until resumed. **Resume** puts it back in
+//!   line.
+//! - **Send now** runs a waiting transfer next. The one running is paused for it (`paused_by`
+//!   `send_now`) and resumes by itself once every transfer sent now has ended. A transfer the
+//!   person paused is never resumed for them.
+//! - **Speed limit**: bytes per second for each upload, read when an upload starts or resumes
+//!   (`<data dir>/transfer-settings.json` keeps it).
+//! - **Stalled**: a running transfer whose bytes have not moved for [`STALL_AFTER`] says so
+//!   (`stalled`, `stalled_s`); it keeps trying.
 //!
 //! An archive transfer (`add_archive`) extracts a `.zip`, `.7z` or `.rar` on this computer while
-//! its files stream into the PS4 folder (`ps4upload_ava1::upload_archive`); it queues, resumes
-//! and cancels like any other.
+//! its files stream into the PS4 folder (`ps4upload_ava1::upload_archive`); it queues, pauses,
+//! resumes and cancels like any other.
 
-use std::collections::HashMap;
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -18,19 +30,40 @@ use std::time::{Duration, Instant};
 use ava1::send::Progress;
 use ps4upload_ava1::archive::Format;
 use ps4upload_ava1::{upload, upload_archive, Client, Tuning};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// How often a running transfer's counters and speed are refreshed.
 const TICK: Duration = Duration::from_millis(500);
+/// No bytes moved for this long: the transfer is marked stalled.
+pub const STALL_AFTER: Duration = Duration::from_secs(60);
+/// The settings file in the data folder.
+pub const SETTINGS_FILE: &str = "transfer-settings.json";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum State {
     Queued,
     Running,
+    Paused,
     Done,
     Failed,
     Cancelled,
+}
+
+impl State {
+    fn ended(self) -> bool {
+        matches!(self, State::Done | State::Failed | State::Cancelled)
+    }
+}
+
+/// Who paused a transfer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PausedBy {
+    /// Someone asked: only someone resumes it.
+    User,
+    /// A transfer sent now took its turn: it resumes by itself afterwards.
+    SendNow,
 }
 
 /// One transfer as `GET /api/transfers` shows it.
@@ -51,6 +84,16 @@ pub struct View {
     pub reason: Option<&'static str>,
     /// Where it is on the PS4 once done.
     pub placed: Option<String>,
+    /// Why it is paused (`user` or `send_now`), while it is.
+    pub paused_by: Option<PausedBy>,
+    /// Sent now: it runs ahead of the others that wait.
+    pub send_now: bool,
+    /// Running, and no bytes moved for a while.
+    pub stalled: bool,
+    /// Seconds without progress, while stalled.
+    pub stalled_s: u64,
+    /// The upload job's id (32 hex digits): giving it to a new transfer resumes this one.
+    pub job_id: String,
     /// For an archive extracted on the way: its format (`zip`, `7z`, `rar`); `src` is the
     /// archive and `dest` the folder its files land in.
     pub archive: Option<&'static str>,
@@ -58,30 +101,59 @@ pub struct View {
 
 struct Item {
     view: View,
+    client: Arc<Client>,
     job_id: [u8; 16],
     cancel: Arc<AtomicBool>,
     /// Bumped by each run: a task of an earlier run never writes over a newer one.
     run: u64,
+    /// When it was sent now (an ordering stamp), if it was.
+    send_now_at: Option<u64>,
+    /// A pause asked of the running upload: it ends paused instead of cancelled.
+    pausing: Option<PausedBy>,
     /// A `.rar`'s password, kept in memory for a retry; never logged or shown.
     password: Option<String>,
 }
 
-/// What a cancel or retry found.
+/// What a press on a transfer found.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Change {
     Ok,
     NotFound,
-    /// Retry of a transfer that is queued, running or done.
+    /// Not in a state where it applies (a retry of a running transfer, a pause of a finished
+    /// one).
     NotNow(State),
+}
+
+/// The settings every upload uses.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Settings {
+    /// MB/s (1 MB = 1,048,576 bytes) for each upload; none or 0: no limit.
+    #[serde(default)]
+    pub bandwidth_cap_mbps: Option<f64>,
+}
+
+impl Settings {
+    /// Bytes per second, when there is a limit.
+    pub fn cap_bps(&self) -> Option<u64> {
+        self.bandwidth_cap_mbps
+            .filter(|n| n.is_finite() && *n > 0.0)
+            .map(|n| ((n * 1024.0 * 1024.0) as u64).max(1))
+    }
 }
 
 #[derive(Default)]
 pub struct Transfers {
     items: Mutex<Vec<Item>>,
-    consoles: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
+    /// Consoles with a transfer running now.
+    running: Mutex<HashSet<String>>,
     next: AtomicU64,
+    send_now_seq: AtomicU64,
     /// Knobs for every upload (tests pace them).
     pub tuning: Tuning,
+    settings: Mutex<Settings>,
+    settings_file: Option<PathBuf>,
+    /// How long without progress before a transfer counts as stalled (tests shorten it).
+    pub stall_after: Option<Duration>,
 }
 
 impl Transfers {
@@ -92,18 +164,53 @@ impl Transfers {
         }
     }
 
-    fn items(&self) -> std::sync::MutexGuard<'_, Vec<Item>> {
-        self.items.lock().unwrap_or_else(|e| e.into_inner())
+    /// Keeps the settings in `file` (read now, written on each change).
+    pub fn with_settings_file(mut self, file: PathBuf) -> Transfers {
+        if let Ok(text) = std::fs::read(&file) {
+            if let Ok(s) = serde_json::from_slice::<Settings>(&text) {
+                *self.settings.get_mut().unwrap_or_else(|e| e.into_inner()) = s;
+            }
+        }
+        self.settings_file = Some(file);
+        self
     }
 
-    fn console_lock(&self, addr: &str) -> Arc<tokio::sync::Mutex<()>> {
-        let host = ps4upload_ava1::client::host_of(addr);
-        self.consoles
+    pub fn settings(&self) -> Settings {
+        self.settings
             .lock()
             .unwrap_or_else(|e| e.into_inner())
-            .entry(host)
-            .or_default()
             .clone()
+    }
+
+    /// New settings: the next upload to start (or resume) uses them.
+    pub fn set_settings(&self, s: Settings) -> std::io::Result<()> {
+        *self.settings.lock().unwrap_or_else(|e| e.into_inner()) = s.clone();
+        if let Some(file) = &self.settings_file {
+            if let Some(dir) = file.parent() {
+                std::fs::create_dir_all(dir)?;
+            }
+            std::fs::write(file, serde_json::to_vec_pretty(&s).unwrap_or_default())?;
+        }
+        ps4upload_core::clog!(
+            Info,
+            "transfer",
+            "speed limit: {}",
+            s.cap_bps()
+                .map_or("none".to_string(), |b| format!("{b} bytes/s"))
+        );
+        Ok(())
+    }
+
+    fn tuning_now(&self) -> Tuning {
+        let mut t = self.tuning.clone();
+        if let Some(cap) = self.settings().cap_bps() {
+            t.bandwidth_cap = Some(cap);
+        }
+        t
+    }
+
+    fn items(&self) -> std::sync::MutexGuard<'_, Vec<Item>> {
+        self.items.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     pub fn list(&self) -> Vec<View> {
@@ -117,6 +224,15 @@ impl Transfers {
             .map(|i| i.view.clone())
     }
 
+    /// Whether a transfer waits or runs for this console (the engine's queue waits for it).
+    pub fn busy_on(&self, addr: &str) -> bool {
+        let host = ps4upload_ava1::client::host_of(addr);
+        self.items().iter().any(|i| {
+            matches!(i.view.state, State::Queued | State::Running)
+                && ps4upload_ava1::client::host_of(&i.view.addr) == host
+        })
+    }
+
     /// Adds a transfer and starts it when the console is free. `src` must exist.
     pub fn add(
         self: &Arc<Self>,
@@ -125,7 +241,20 @@ impl Transfers {
         src: PathBuf,
         dest: String,
     ) -> std::io::Result<String> {
-        self.push(client, addr, src, dest, None, None)
+        self.add_job(client, addr, src, dest, None)
+    }
+
+    /// [`Self::add`] with the upload job's id: the same id as an earlier transfer of the same
+    /// files resumes it (what the PS4 already holds is not sent again).
+    pub fn add_job(
+        self: &Arc<Self>,
+        client: Arc<Client>,
+        addr: String,
+        src: PathBuf,
+        dest: String,
+        job_id: Option<[u8; 16]>,
+    ) -> std::io::Result<String> {
+        self.push(client, addr, src, dest, job_id, None, None)
     }
 
     /// Adds an archive transfer: `archive` is extracted on the way into the PS4 folder `dest`.
@@ -138,25 +267,29 @@ impl Transfers {
         password: Option<String>,
         dest: String,
     ) -> std::io::Result<String> {
-        self.push(client, addr, archive, dest, Some(format), password)
+        self.push(client, addr, archive, dest, None, Some(format), password)
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn push(
         self: &Arc<Self>,
         client: Arc<Client>,
         addr: String,
         src: PathBuf,
         dest: String,
+        job_id: Option<[u8; 16]>,
         format: Option<Format>,
         password: Option<String>,
     ) -> std::io::Result<String> {
-        let job_id: [u8; 16] = ava1::keys::random_bytes()?;
+        let job_id: [u8; 16] = match job_id {
+            Some(j) => j,
+            None => ava1::keys::random_bytes()?,
+        };
         let id = format!("t{}", self.next.fetch_add(1, Ordering::Relaxed) + 1);
-        let cancel = Arc::new(AtomicBool::new(false));
         self.items().push(Item {
             view: View {
                 id: id.clone(),
-                addr,
+                addr: addr.clone(),
                 src: src.to_string_lossy().into_owned(),
                 dest,
                 state: State::Queued,
@@ -168,35 +301,52 @@ impl Transfers {
                 error: None,
                 reason: None,
                 placed: None,
+                paused_by: None,
+                send_now: false,
+                stalled: false,
+                stalled_s: 0,
+                job_id: ava1::hex::encode(&job_id),
                 archive: format.map(Format::as_str),
             },
+            client,
             job_id,
-            cancel,
+            cancel: Arc::new(AtomicBool::new(false)),
             run: 1,
+            send_now_at: None,
+            pausing: None,
             password,
         });
-        self.spawn(client, &id);
         ps4upload_core::clog!(Info, "transfer", "{id} queued");
+        self.pump(&addr);
         Ok(id)
     }
 
-    /// Stops a queued or running transfer (a finished one is left as it is).
-    pub fn cancel(&self, id: &str) -> Change {
-        let mut items = self.items();
-        let Some(i) = items.iter_mut().find(|i| i.view.id == id) else {
-            return Change::NotFound;
+    /// Stops a queued, paused or running transfer (a finished one is left as it is).
+    pub fn cancel(self: &Arc<Self>, id: &str) -> Change {
+        let addr = {
+            let mut items = self.items();
+            let Some(i) = items.iter_mut().find(|i| i.view.id == id) else {
+                return Change::NotFound;
+            };
+            i.cancel.store(true, Ordering::Relaxed);
+            i.pausing = None;
+            if matches!(i.view.state, State::Queued | State::Paused) {
+                i.view.state = State::Cancelled;
+                i.view.paused_by = None;
+                i.view.speed_bps = 0;
+                i.send_now_at = None;
+                i.view.send_now = false;
+            }
+            i.view.addr.clone()
         };
-        i.cancel.store(true, Ordering::Relaxed);
-        if i.view.state == State::Queued {
-            i.view.state = State::Cancelled;
-            i.view.speed_bps = 0;
-        }
+        self.settle_send_now(&addr);
+        self.pump(&addr);
         Change::Ok
     }
 
     /// Runs a failed or cancelled transfer again as the same job: it resumes.
     pub fn retry(self: &Arc<Self>, client: Arc<Client>, id: &str) -> Change {
-        {
+        let addr = {
             let mut items = self.items();
             let Some(i) = items.iter_mut().find(|i| i.view.id == id) else {
                 return Change::NotFound;
@@ -204,15 +354,147 @@ impl Transfers {
             if !matches!(i.view.state, State::Failed | State::Cancelled) {
                 return Change::NotNow(i.view.state);
             }
-            i.cancel = Arc::new(AtomicBool::new(false));
-            i.run += 1;
+            i.client = client;
             i.view.state = State::Queued;
             i.view.error = None;
             i.view.reason = None;
             i.view.speed_bps = 0;
-        }
-        self.spawn(client, id);
+            i.view.addr.clone()
+        };
+        self.pump(&addr);
         Change::Ok
+    }
+
+    /// A waiting transfer is skipped until resumed; a running one stops, keeps what landed and
+    /// says `paused` once it has stopped.
+    pub fn pause(self: &Arc<Self>, id: &str) -> Change {
+        self.pause_as(id, PausedBy::User)
+    }
+
+    fn pause_as(self: &Arc<Self>, id: &str, why: PausedBy) -> Change {
+        let addr = {
+            let mut items = self.items();
+            let Some(i) = items.iter_mut().find(|i| i.view.id == id) else {
+                return Change::NotFound;
+            };
+            match i.view.state {
+                State::Queued => {
+                    i.view.state = State::Paused;
+                    i.view.paused_by = Some(why);
+                    // A transfer paused by the person no longer goes ahead of the others.
+                    if why == PausedBy::User {
+                        i.send_now_at = None;
+                        i.view.send_now = false;
+                    }
+                }
+                State::Paused => {
+                    // The person's pause is the one that counts.
+                    if why == PausedBy::User {
+                        i.view.paused_by = Some(PausedBy::User);
+                    }
+                }
+                State::Running => {
+                    i.pausing = Some(why);
+                    i.cancel.store(true, Ordering::Relaxed);
+                    if why == PausedBy::User {
+                        i.send_now_at = None;
+                        i.view.send_now = false;
+                    }
+                }
+                s => return Change::NotNow(s),
+            }
+            i.view.addr.clone()
+        };
+        if why == PausedBy::User {
+            self.settle_send_now(&addr);
+        }
+        Change::Ok
+    }
+
+    /// A paused transfer waits for its turn again (its place is where it was).
+    pub fn resume(self: &Arc<Self>, id: &str) -> Change {
+        let addr = {
+            let mut items = self.items();
+            let Some(i) = items.iter_mut().find(|i| i.view.id == id) else {
+                return Change::NotFound;
+            };
+            match i.view.state {
+                State::Paused => {
+                    i.view.state = State::Queued;
+                    i.view.paused_by = None;
+                }
+                State::Queued => {}
+                s => return Change::NotNow(s),
+            }
+            i.view.addr.clone()
+        };
+        self.pump(&addr);
+        Change::Ok
+    }
+
+    /// Runs a waiting or paused transfer next: the one running now (unless it was sent now too)
+    /// pauses for it and goes on by itself afterwards.
+    pub fn send_now(self: &Arc<Self>, id: &str) -> Change {
+        let (addr, to_pause) = {
+            let mut items = self.items();
+            let Some(at) = items.iter().position(|i| i.view.id == id) else {
+                return Change::NotFound;
+            };
+            let state = items[at].view.state;
+            if !matches!(state, State::Queued | State::Paused | State::Running) {
+                return Change::NotNow(state);
+            }
+            if state == State::Running {
+                // Already going: nothing to jump.
+                return Change::Ok;
+            }
+            let stamp = self.send_now_seq.fetch_add(1, Ordering::Relaxed) + 1;
+            let i = &mut items[at];
+            i.send_now_at = Some(stamp);
+            i.view.send_now = true;
+            i.view.state = State::Queued;
+            i.view.paused_by = None;
+            let addr = i.view.addr.clone();
+            let host = ps4upload_ava1::client::host_of(&addr);
+            let to_pause = items
+                .iter()
+                .find(|o| {
+                    o.view.state == State::Running
+                        && o.send_now_at.is_none()
+                        && ps4upload_ava1::client::host_of(&o.view.addr) == host
+                })
+                .map(|o| o.view.id.clone());
+            (addr, to_pause)
+        };
+        match to_pause {
+            Some(running) => {
+                // Its end starts the one sent now.
+                let _ = self.pause_as(&running, PausedBy::SendNow);
+            }
+            None => self.pump(&addr),
+        }
+        Change::Ok
+    }
+
+    /// No transfer sent now waits or runs on this console: the ones paused for them go back in
+    /// line.
+    fn settle_send_now(self: &Arc<Self>, addr: &str) {
+        let host = ps4upload_ava1::client::host_of(addr);
+        let mut items = self.items();
+        let on = |i: &Item| ps4upload_ava1::client::host_of(&i.view.addr) == host;
+        if items.iter().any(|i| {
+            on(i)
+                && i.send_now_at.is_some()
+                && matches!(i.view.state, State::Queued | State::Running)
+        }) {
+            return;
+        }
+        for i in items.iter_mut().filter(|i| on(i)) {
+            if i.view.state == State::Paused && i.view.paused_by == Some(PausedBy::SendNow) {
+                i.view.state = State::Queued;
+                i.view.paused_by = None;
+            }
+        }
     }
 
     fn update(&self, id: &str, run: u64, f: impl FnOnce(&mut View)) {
@@ -225,127 +507,230 @@ impl Transfers {
         }
     }
 
-    fn spawn(self: &Arc<Self>, client: Arc<Client>, id: &str) {
-        let (addr, src, dest, job_id, cancel, run, archive, password) = {
-            let items = self.items();
-            let Some(i) = items.iter().find(|i| i.view.id == id) else {
+    /// Starts the console's next transfer, when none runs there.
+    fn pump(self: &Arc<Self>, addr: &str) {
+        let host = ps4upload_ava1::client::host_of(addr);
+        let start = {
+            let mut running = self.running.lock().unwrap_or_else(|e| e.into_inner());
+            if running.contains(&host) {
                 return;
+            }
+            let mut items = self.items();
+            let on = |i: &Item| {
+                i.view.state == State::Queued
+                    && ps4upload_ava1::client::host_of(&i.view.addr) == host
             };
+            let next = items
+                .iter()
+                .enumerate()
+                .filter(|(_, i)| on(i) && i.send_now_at.is_some())
+                .min_by_key(|(_, i)| i.send_now_at)
+                .map(|(at, _)| at)
+                .or_else(|| items.iter().position(on));
+            let Some(at) = next else { return };
+            running.insert(host.clone());
+            let i = &mut items[at];
+            i.cancel = Arc::new(AtomicBool::new(false));
+            i.pausing = None;
+            i.run += 1;
+            i.view.state = State::Running;
+            i.view.error = None;
+            i.view.reason = None;
+            i.view.stalled = false;
+            i.view.stalled_s = 0;
             (
+                i.view.id.clone(),
+                i.client.clone(),
                 i.view.addr.clone(),
                 PathBuf::from(&i.view.src),
                 i.view.dest.clone(),
                 i.job_id,
                 i.cancel.clone(),
                 i.run,
-                i.view.archive.is_some(),
-                i.password.clone(),
+                i.view.archive.is_some().then(|| i.password.clone()),
             )
         };
         let me = self.clone();
-        let id = id.to_string();
-        let lock = self.console_lock(&addr);
         tokio::spawn(async move {
-            let _turn = lock.lock().await;
-            if cancel.load(Ordering::Relaxed) {
-                me.update(&id, run, |v| v.state = State::Cancelled);
-                return;
-            }
-            me.update(&id, run, |v| v.state = State::Running);
-            ps4upload_core::clog!(
-                Info,
-                "transfer",
-                "{id} started: {} -> {dest}{}",
-                src.display(),
-                if archive { " (extracting)" } else { "" }
-            );
-            let progress = Arc::new(Progress::default());
-            let fut = async {
-                if archive {
-                    upload_archive(
-                        &client,
-                        &addr,
-                        job_id,
-                        &src,
-                        password,
-                        &dest,
-                        progress.clone(),
-                        cancel.clone(),
-                        &me.tuning,
-                    )
-                    .await
-                } else {
-                    upload(
-                        &client,
-                        &addr,
-                        job_id,
-                        &src,
-                        &dest,
-                        progress.clone(),
-                        cancel.clone(),
-                        &me.tuning,
-                    )
-                    .await
-                }
-            };
-            tokio::pin!(fut);
-            let mut tick = tokio::time::interval(TICK);
-            let (mut last_at, mut last_sent) = (Instant::now(), 0u64);
-            let result = loop {
-                tokio::select! {
-                    r = &mut fut => break r,
-                    _ = tick.tick() => {
-                        let sent = progress.bytes_sent.load(Ordering::Relaxed);
-                        let dt = last_at.elapsed().as_secs_f64();
-                        let speed = if dt > 0.0 { (sent.saturating_sub(last_sent) as f64 / dt) as u64 } else { 0 };
-                        (last_at, last_sent) = (Instant::now(), sent);
-                        me.update(&id, run, |v| {
-                            fill(v, &progress);
-                            v.speed_bps = speed;
-                        });
-                    }
-                }
-            };
-            me.update(&id, run, |v| {
-                fill(v, &progress);
-                v.speed_bps = 0;
-                match &result {
-                    Ok(up) => {
-                        v.state = State::Done;
-                        v.bytes_done = up.bytes;
-                        v.bytes_total = up.bytes;
-                        v.files_done = u64::from(up.files);
-                        v.files_total = u64::from(up.files);
-                        v.placed = Some(up.dest.clone());
-                    }
-                    Err(e) if e.reason == "cancelled" => v.state = State::Cancelled,
-                    Err(e) => {
-                        v.state = State::Failed;
-                        v.error = Some(e.message.clone());
-                        v.reason = Some(e.reason);
-                    }
-                }
-            });
-            match result {
-                Ok(up) => ps4upload_core::clog!(
-                    Info,
-                    "transfer",
-                    "{id} done: {} files, {} bytes ({} sent this run, read back: {})",
-                    up.files,
-                    up.bytes,
-                    up.sent,
-                    up.readback
-                ),
-                Err(e) => ps4upload_core::clog!(
-                    Warn,
-                    "transfer",
-                    "{id} ended: {} ({})",
-                    e.message,
-                    e.reason
-                ),
-            }
+            let (id, client, addr, src, dest, job_id, cancel, run, archive) = start;
+            me.run_one(
+                &id, &client, &addr, &src, &dest, job_id, cancel, run, archive,
+            )
+            .await;
+            me.running
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .remove(&host);
+            me.settle_send_now(&addr);
+            me.pump(&addr);
         });
     }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn run_one(
+        &self,
+        id: &str,
+        client: &Client,
+        addr: &str,
+        src: &std::path::Path,
+        dest: &str,
+        job_id: [u8; 16],
+        cancel: Arc<AtomicBool>,
+        run: u64,
+        // Some for an archive: its password, if it has one.
+        archive: Option<Option<String>>,
+    ) {
+        ps4upload_core::clog!(
+            Info,
+            "transfer",
+            "{id} started: {} -> {dest}{}",
+            src.display(),
+            if archive.is_some() {
+                " (extracting)"
+            } else {
+                ""
+            }
+        );
+        let progress = Arc::new(Progress::default());
+        let tuning = self.tuning_now();
+        let stall_after = self.stall_after.unwrap_or(STALL_AFTER);
+        let fut = async {
+            match archive {
+                Some(password) => {
+                    upload_archive(
+                        client,
+                        addr,
+                        job_id,
+                        src,
+                        password,
+                        dest,
+                        progress.clone(),
+                        cancel.clone(),
+                        &tuning,
+                    )
+                    .await
+                }
+                None => {
+                    upload(
+                        client,
+                        addr,
+                        job_id,
+                        src,
+                        dest,
+                        progress.clone(),
+                        cancel.clone(),
+                        &tuning,
+                    )
+                    .await
+                }
+            }
+        };
+        tokio::pin!(fut);
+        let mut tick = tokio::time::interval(TICK.min(stall_after));
+        let (mut last_at, mut last_sent) = (Instant::now(), 0u64);
+        let (mut moved_at, mut moved_mark) = (Instant::now(), 0u64);
+        let result = loop {
+            tokio::select! {
+                r = &mut fut => break r,
+                _ = tick.tick() => {
+                    let sent = progress.bytes_sent.load(Ordering::Relaxed);
+                    let mark = sent + progress.bytes_durable.load(Ordering::Relaxed);
+                    if mark != moved_mark {
+                        (moved_at, moved_mark) = (Instant::now(), mark);
+                    }
+                    let still = moved_at.elapsed();
+                    let dt = last_at.elapsed().as_secs_f64();
+                    let speed = if dt > 0.0 { (sent.saturating_sub(last_sent) as f64 / dt) as u64 } else { 0 };
+                    (last_at, last_sent) = (Instant::now(), sent);
+                    self.update(id, run, |v| {
+                        fill(v, &progress);
+                        v.speed_bps = speed;
+                        v.stalled = still >= stall_after;
+                        v.stalled_s = if v.stalled { still.as_secs() } else { 0 };
+                    });
+                }
+            }
+        };
+        let pausing = {
+            let mut items = self.items();
+            items
+                .iter_mut()
+                .find(|i| i.view.id == id && i.run == run)
+                .and_then(|i| i.pausing.take())
+        };
+        self.update(id, run, |v| {
+            fill(v, &progress);
+            v.speed_bps = 0;
+            v.stalled = false;
+            v.stalled_s = 0;
+            match &result {
+                Ok(up) => {
+                    v.state = State::Done;
+                    v.bytes_done = up.bytes;
+                    v.bytes_total = up.bytes;
+                    v.files_done = u64::from(up.files);
+                    v.files_total = u64::from(up.files);
+                    v.placed = Some(up.dest.clone());
+                    v.send_now = false;
+                }
+                Err(e) if e.reason == "cancelled" => match pausing {
+                    Some(why) => {
+                        v.state = State::Paused;
+                        v.paused_by = Some(why);
+                    }
+                    None => {
+                        v.state = State::Cancelled;
+                        v.send_now = false;
+                    }
+                },
+                Err(e) => {
+                    v.state = State::Failed;
+                    v.error = Some(e.message.clone());
+                    v.reason = Some(e.reason);
+                    v.send_now = false;
+                }
+            }
+        });
+        // A transfer sent now that ended no longer goes ahead.
+        {
+            let mut items = self.items();
+            if let Some(i) = items.iter_mut().find(|i| i.view.id == id && i.run == run) {
+                if i.view.state.ended() {
+                    i.send_now_at = None;
+                }
+            }
+        }
+        match result {
+            Ok(up) => ps4upload_core::clog!(
+                Info,
+                "transfer",
+                "{id} done: {} files, {} bytes ({} sent this run, read back: {})",
+                up.files,
+                up.bytes,
+                up.sent,
+                up.readback
+            ),
+            Err(e) if e.reason == "cancelled" && pausing.is_some() => {
+                ps4upload_core::clog!(Info, "transfer", "{id} paused")
+            }
+            Err(e) => {
+                ps4upload_core::clog!(Warn, "transfer", "{id} ended: {} ({})", e.message, e.reason)
+            }
+        }
+    }
+}
+
+/// Parses a job id given as 32 hex digits.
+pub fn parse_job_id(text: &str) -> Option<[u8; 16]> {
+    let t = text.trim();
+    if t.len() != 32 || !t.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    let mut out = [0u8; 16];
+    for (k, b) in out.iter_mut().enumerate() {
+        *b = u8::from_str_radix(&t[k * 2..k * 2 + 2], 16).ok()?;
+    }
+    Some(out)
 }
 
 /// The counters a running upload reports: what the PS4 holds durably (never more than the job).
@@ -356,5 +741,49 @@ fn fill(v: &mut View, p: &Progress) {
         v.files_total = p.files_total.load(Ordering::Relaxed);
         v.bytes_done = p.bytes_durable.load(Ordering::Relaxed).min(total);
         v.files_done = p.files_durable.load(Ordering::Relaxed).min(v.files_total);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_speed_limit_is_in_mebibytes() {
+        let s = |n: Option<f64>| Settings {
+            bandwidth_cap_mbps: n,
+        };
+        assert_eq!(s(None).cap_bps(), None);
+        assert_eq!(s(Some(0.0)).cap_bps(), None);
+        assert_eq!(s(Some(-3.0)).cap_bps(), None);
+        assert_eq!(s(Some(f64::NAN)).cap_bps(), None);
+        assert_eq!(s(Some(1.0)).cap_bps(), Some(1 << 20));
+        assert_eq!(s(Some(2.5)).cap_bps(), Some(5 << 19));
+    }
+
+    #[test]
+    fn a_job_id_is_32_hex_digits() {
+        let id = parse_job_id("00112233445566778899aabbccddeeff").unwrap();
+        assert_eq!(id[0], 0);
+        assert_eq!(id[15], 0xff);
+        assert_eq!(ava1::hex::encode(&id), "00112233445566778899aabbccddeeff");
+        assert!(parse_job_id("0011").is_none());
+        assert!(parse_job_id("zz112233445566778899aabbccddeeff").is_none());
+    }
+
+    #[test]
+    fn settings_are_kept_in_their_file() {
+        let dir = std::env::temp_dir().join(format!("ps4u-tset-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let file = dir.join(SETTINGS_FILE);
+        let t = Transfers::default().with_settings_file(file.clone());
+        assert_eq!(t.settings(), Settings::default());
+        t.set_settings(Settings {
+            bandwidth_cap_mbps: Some(5.0),
+        })
+        .unwrap();
+        let again = Transfers::default().with_settings_file(file);
+        assert_eq!(again.settings().bandwidth_cap_mbps, Some(5.0));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

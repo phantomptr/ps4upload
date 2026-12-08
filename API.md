@@ -145,6 +145,24 @@ Apps built into the firmware and home-screen folders are left out. Icons are kep
 
 An older helper answers these with 501 `unsupported`.
 
+## Network check and speed test
+
+| Route | Answer |
+|---|---|
+| `GET /api/net/doctor?addr=` | `{"host":{"iface","kind":"wired"\|"wifi"\|"vpn"\|"virtual"\|"unknown","link_mbps","mtu","skip","detail"},"in_container","reply_ms","reply_samples"}` |
+| `POST /api/net/speed-test` `{"addr","size_mib"?: 128}` | 202 with the test; `size_mib` 8 to 1024; an upload, a queue item or another test running on that PS4: 409 `busy` |
+| `GET /api/net/speed-test/{id}` | `{"id","addr","state":"running"\|"done"\|"failed"\|"cancelled","phase":"preparing"\|"upload"\|"download"\|"cleanup"\|"done","bytes","moved","up_bps","down_bps","error","reason","cleaned"}` |
+| `POST /api/net/speed-test/{id}/cancel` | the test; it stops and removes its files |
+
+The check reads this computer's link toward the PS4 (cable, Wi-Fi, a VPN or a virtual adapter; a
+cable's speed and the MTU) and times how long a connection to the helper's port takes to open.
+What it cannot read has a `skip` code (`mobile`, `container`, `no_route`, `unreadable`) instead of
+a guess. The PS4's own link is not read. The app turns the facts and the speed test into advice.
+
+The speed test uses the same upload and download as the app: a file of random bytes is written in
+the data folder, uploaded into `/data/ps4upload/speedtest` on the PS4, read back, then removed from
+both (`cleaned` says whether the PS4's copy went). It ignores the upload speed limit.
+
 ## Remote Play
 
 **Not tried on a PS4 yet.** Play the PS4 from the computer: pair once with the PIN from the PS4's
@@ -347,6 +365,26 @@ for it, and never while a game runs. The helper writes under `/user/home` only i
 existing save folder; the Files operations (delete, rename, new folder) never touch saves. Checked
 on a PS4 Pro (9.00): a save restored over itself came back byte-identical.
 
+### Automatic save backups
+
+| Route | Answer |
+|---|---|
+| `GET /api/ps4/saves/auto` | `{"settings":{"enabled","dir","keep","interval_minutes","when_seen","consoles":[addr]},"dir","consoles":[{"addr","running","last_pass_ms","next_pass_ms","last":{"at_ms","backed_up":[{"title_id","folder","files","bytes"}],"unchanged","waiting":[{"title_id","why"}],"error"?,"reason"?},"games_known"}]}` |
+| `POST /api/ps4/saves/auto` `{"enabled"?,"dir"?,"keep"?,"interval_minutes"?,"when_seen"?,"consoles"?,"add_console"?,"remove_console"?}` | the same as `GET`; `keep` 1 to 50, `interval_minutes` 15 to 10080, `dir` absolute: else 400 `bad_request` |
+| `POST /api/ps4/saves/auto/run` `{"addr"}` | 202 `{"started":true}`; one running for that PS4: 409 `busy` |
+| `GET /api/ps4/saves/backups?title_id=` | `{"dir","backups":[{"title_id","folder","created","auto","before_restore","console","users","files","bytes"}]}`, newest first |
+
+The engine backs up by itself, with no app window open: every `interval_minutes` (default 60), and
+when a PS4 on the list comes back on the network (`when_seen`, on by default). Each pass reads the
+PS4's saves and backs up each game whose save files changed (name, size or time) since its last
+backup, the same way `POST /api/ps4/saves/backup` does, into `<dir>/<title>/<date-time>-auto/`
+(`dir` defaults to `save-backups` in the data folder). While a game is open on the PS4, changed
+saves wait for a later pass. Only `keep` automatic versions of each game from each PS4 are kept;
+backups made by hand and the copies made before a restore are never removed. Read-only on the
+PS4. A PS4 save backup goes back only to the same PS4 and user (`POST /api/ps4/saves/restore`
+takes any `folder` listed here). Settings and what was backed up last: `save-auto-backup.json` in
+the data folder.
+
 ## Screenshots and video clips
 
 | Route | Answer |
@@ -482,12 +520,17 @@ helper's `stderr.log`.
 
 | Route | Answer |
 |---|---|
-| `POST /api/transfers` `{"addr","src":"<local file or folder>","dest":"<PS4 folder>"}` | `{"id"}` |
 | `POST /api/transfers/archive` `{"addr","archive":"<local .zip, .7z or .rar>","dest":"<PS4 folder>","password"?}` | `{"id"}`; it does not fit: 507 `no_room` |
 | `POST /api/transfers/archive/check` `{"addr","archive","dest","password"?}` | `{"format":"zip"\|"7z"\|"rar","files","bytes","free_bytes":n\|null,"fits":bool\|null}` (reads headers only; changes nothing) |
-| `GET /api/transfers` | `{"transfers":[{"id","addr","src","dest","state":"queued"\|"running"\|"done"\|"failed"\|"cancelled","bytes_done","bytes_total","files_done","files_total","speed_bps","error","reason","placed","archive":"zip"\|"7z"\|"rar"\|null}]}` |
+| `POST /api/transfers` `{"addr","src":"<local file or folder>","dest":"<PS4 folder>","job_id"?}` | `{"id"}`; an earlier transfer's `job_id` resumes it |
+| `GET /api/transfers` | `{"transfers":[{"id","addr","src","dest","state":"queued"\|"running"\|"paused"\|"done"\|"failed"\|"cancelled","bytes_done","bytes_total","files_done","files_total","speed_bps","error","reason","paused_by":"user"\|"send_now"\|null,"send_now","stalled","stalled_s","job_id","placed","archive":"zip"\|"7z"\|"rar"\|null}],"bandwidth_cap_mbps"}` |
 | `POST /api/transfers/{id}/cancel` | `{"ok":true}` |
 | `POST /api/transfers/{id}/retry` | `{"ok":true}` (resumes from what is already on the PS4) |
+| `POST /api/transfers/{id}/pause` | `{"ok":true}`; a finished one: 409 `busy` |
+| `POST /api/transfers/{id}/resume` | `{"ok":true}`; only a paused one (else 409 `busy`) |
+| `POST /api/transfers/{id}/send-now` | `{"ok":true}`; a finished one: 409 `busy` |
+| `GET /api/transfers/settings` | `{"bandwidth_cap_mbps":n\|null}` |
+| `POST /api/transfers/settings` `{"bandwidth_cap_mbps":n\|0\|null}` | the settings now; out of range: 400 `bad_request` |
 
 Uploads go through AVA1's own upload jobs (resume, read-back check), never `fs.write`.
 
@@ -507,6 +550,76 @@ logged. Reasons (on both routes, and as a failed transfer's `reason`): `archive_
 `archive_password_wrong`, `archive_part_missing` (the message names the part), and
 `archive_rar_missing` (501: `.rar` is read by the separate `ps4upload-unrar` program next to the
 engine, which the desktop app and the Docker image carry and phones do not).
+
+Each PS4 runs one upload at a time. The next one to start is the earliest sent with **send now**
+that waits, else the first one added that waits.
+
+- **Pause** stops a running upload the way cancel does (what reached the PS4 stays) and keeps it
+  `paused` with `paused_by: "user"`; a waiting one is skipped. **Resume** puts it back in line and
+  picks up from what the PS4 holds.
+- **Send now** runs a waiting or paused upload next. The one running pauses for it
+  (`paused_by: "send_now"`) and goes on by itself once every upload sent now has ended. An upload
+  the person paused is never resumed for them.
+- **Speed limit** (`bandwidth_cap_mbps`, MB/s of 1,048,576 bytes): each upload that starts or
+  resumes from then on keeps to it. Kept in `transfer-settings.json` in the data folder.
+- **Stalled**: a running upload whose bytes have not moved for 60 s has `stalled: true` and
+  `stalled_s`. It keeps trying; pause, cancel or let it go on.
+
+## The queue (uploads and installs, per PS4)
+
+| Route | Answer |
+|---|---|
+| `GET /api/queue?console=` | `{"items":[..],"consoles":[{"console","state":"idle"\|"waiting"\|"running","running_item","queued","waiting_for":"other_work"\|"console"\|"settle"\|null}]}`; leave `console` out for every PS4 |
+| `POST /api/queue` `{"addr","kind":"upload"\|"archive"\|"install","request","label"?,"position"?}` | 201 with the item; a request that does not fit: 400 `bad_request` |
+| `GET /api/queue/{id}` | the item |
+| `POST /api/queue/{id}/pause` | the item; a running install or a finished item: 409 `busy` |
+| `POST /api/queue/{id}/resume` `{"reinstall"?:bool}` | the item; a done item: 409 `busy` |
+| `POST /api/queue/{id}/remove` `{"cancel"?:bool}` | `{"removed":true,"id"}`; a running upload with `cancel`: 202 `{"removing":true,"item"}`; a running install: 409 `busy` |
+| `POST /api/queue/{id}/move` `{"position"}` | the item at its new place among the waiting ones |
+
+An item is `{"id","console","addr","kind","label","status","request","added_at_ms","started_at_ms"?,
+"finished_at_ms"?,"phase"?,"job"?,"runs","error"?,"code"?,"ps4_code"?,"title_id"?,"info"?,"progress"?,
+"position"?}`. `request` is the route's body without the PS4: an upload is `{"src","dest"}` (it
+gets its own `job_id`), an archive `{"archive","dest","password"?}` (`POST /api/transfers/archive`;
+the password stays in memory only, so after a restart such an item comes back `interrupted` with
+`code` `secret_not_kept`), an install `{"src"}` (a .pkg on this computer, a `remote://` package on
+a saved network source, or an http(s) link: `POST /api/ps4/install/stream`) or `{"path"}` (a .pkg
+on the PS4). `status` is `queued`, `running`, `paused`, `done`, `failed`, `cancelled` or
+`interrupted`; `phase` is `uploading`, `uninstalling`, `starting` or `installing`.
+
+The queue is the engine's, kept in `engine-queue.json` in the data folder, and every app, web
+page and AI assistant using this engine sees the same one. Each PS4 runs one item at a time, in
+order. It waits while an upload given to `/api/transfers` directly runs on that PS4 and while the
+PS4's helper does not answer (`waiting_for`); it never sends the helper or wakes the PS4. An item
+running when the engine stopped comes back `interrupted`: resume an upload and it goes on from
+what the PS4 holds; for an install, look at the PS4 first. Nothing is retried by itself. An install
+of a package the PS4 already has ends `failed` with `code` `already_installed` and its `title_id`;
+`resume` with `{"reinstall":true}` uninstalls that game first (its saves stay) and installs again.
+Other `code`s: a route's reason (`unreachable`, `refused`, ...), `install_failed` (with the PS4's
+`ps4_code`), `install_lost`, `uninstall_failed`, `upload_lost`, `cancelled`, `paused`,
+`interrupted`.
+
+## Scheduled tasks
+
+| Route | Answer |
+|---|---|
+| `GET /api/schedules?tz_offset_min=` | `{"tz_offset_min","tasks":[{"id","label","action","addr"?,"repeat","time"?,"weekdays"?,"at_ms"?,"enabled","armed_ms","last_due_ms","last"?:{"at_ms","ok","message","reason"?,"figures"?},"missed_ms"?,"next_ms","running"}]}` |
+| `POST /api/schedules` `{"label"?,"action","addr"?,"repeat","time"?,"weekdays"?,"at_ms"?,"enabled"?,"tz_offset_min"?}` | 201 with the task; a task that does not fit: 400 `bad_request` |
+| `POST /api/schedules/{id}` `{..fields to change,"clear_missed"?}` | the task |
+| `POST /api/schedules/{id}/remove` | `{"removed":true,"id"}` |
+| `POST /api/schedules/{id}/run` | 202 `{"started":true}`; running already: 409 `busy` |
+
+`action` is `save_backup` (a pass of the automatic save backups for the PS4 `addr`: its changed
+saves are backed up, whether or not automatic backups are on), `cleanup_scan` (looks for
+leftovers on the PS4; nothing is deleted), `rest` (puts the PS4 in rest mode, but not while an
+upload or a queue item runs there: then `reason` `busy`) or `reminder` (only a note: the app shows
+it in Activity). `repeat` is `daily` or `weekly` (`time` `HH:MM`, `weekdays` 0 Sunday to 6
+Saturday) or `once` (`at_ms`, then it switches itself off). The engine runs them while it runs,
+with no app window open. A run that came due while it was not running is not done more than 15
+minutes late: it is kept as `missed_ms` (`clear_missed` forgets it). Times are on the person's
+clock: the engine keeps the offset from UTC a client last sent (`tz_offset_min`, minutes east of
+UTC), so a change for summer time moves every task with it. Kept in `schedules.json` in the data
+folder.
 
 ## Jobs on the PS4
 
@@ -561,10 +674,12 @@ assistant connected to it can do whatever you can on your PS4.
 | PS4s | `consoles_discover`, `consoles_status`, `consoles_pair` |
 | Files on the PS4 | `files_list`, `files_stat`, `files_free_space`, `files_volumes`, `files_mkdir`, `files_rename`, `files_delete`, `files_download` |
 | Uploads | `upload_file`, `upload_dir`, `upload_archive`, `upload_archive_check`, `transfers_list`, `transfers_wait`, `transfers_cancel`, `transfers_retry` |
+| Uploads | `upload_file`, `upload_dir`, `transfers_list`, `transfers_wait`, `transfers_cancel`, `transfers_retry`, `transfers_pause`, `transfers_resume`, `transfers_send_now`, `transfers_speed_limit` |
+| The queue | `queue_list`, `queue_add`, `queue_pause`, `queue_resume`, `queue_remove`, `queue_move`, `queue_wait` |
 | Jobs on the PS4 | `jobs_list`, `jobs_wait`, `jobs_cancel` |
 | Installs and games | `install_preflight`, `install_pkg`, `install_status`, `install_wait`, `library_scan`, `library_package`, `library_rename`, `games_list`, `games_running`, `games_uninstall`, `games_launch`, `games_stop` (experimental) |
 | Making packages | `pkg_inspect`, `pkg_build`, `pkg_build_status`, `pkg_builds_list`, `pkg_build_cancel` |
-| Saves and cheats | `saves_list`, `saves_backup`, `saves_restore`, `cheats_list`, `cheats_add` |
+| Saves and cheats | `saves_list`, `saves_backup`, `saves_restore`, `saves_backups_list`, `saves_auto_backup`, `saves_auto_backup_set`, `saves_auto_backup_run`, `cheats_list`, `cheats_add` |
 | Storage | `disk_usage_start`, `disk_usage_status`, `disk_usage_cancel`, `cleanup_scan`, `cleanup_scan_status`, `cleanup_cancel`, `cleanup_apply` |
 | Payloads | `payloads_send`, `payloads_send_helper`, `payloads_stop_helper`, `payloads_catalog`, `payloads_sources`, `payloads_source_download`, `payloads_updates`, `payloads_updates_check`, `payloads_rollback` |
 | Network sources | `sources_list`, `sources_test`, `sources_browse`, `sources_fetch` |
@@ -587,6 +702,8 @@ follows the annotations asks you first; keep them on "ask" in your assistant:
 |---|---|
 | `files_delete` | Delete a file or folder on the PS4 |
 | `upload_file`, `upload_dir`, `upload_archive` | Replace files of the same name on the PS4 |
+| `upload_file`, `upload_dir` | Replace files of the same name on the PS4 |
+| `queue_add` | Queue an upload (replaces files of the same name) or an install on a PS4 |
 | `games_uninstall` | Uninstall a game, its update and add-ons |
 | `saves_restore` | Replace the PS4's saves of a title with a backup (it backs them up first) |
 | `cleanup_apply` | Delete leftovers (package files, unfinished uploads, empty folders) in the PS4's data folder |

@@ -6,13 +6,16 @@ import { useEffect, useReducer, useCallback } from "react";
 import {
   cancelTransfer,
   listTransfers,
+  pauseTransfer,
+  resumeTransfer,
   retryTransfer,
+  sendTransferNow,
   type Transfer,
 } from "../api/engine";
 import { logAction } from "../lib/appLog";
 import { explainError, type PlainError } from "../lib/errorText";
 
-export type PendingAction = "cancel" | "retry";
+export type PendingAction = "cancel" | "retry" | "pause" | "resume" | "send_now";
 
 export interface TransfersState {
   items: Transfer[];
@@ -45,17 +48,33 @@ export function isActive(t: Transfer): boolean {
   return ACTIVE.has(t.state);
 }
 
-/** A press is over once the list shows its effect: a cancelled transfer stopped, a retried one
- *  running again. */
-function settled(action: PendingAction, t: Transfer | undefined): boolean {
-  if (!t) return true;
-  return action === "cancel" ? !isActive(t) : isActive(t) || t.state === "done";
+/** Not over yet: waiting, running or paused. */
+export function isUnfinished(t: Transfer): boolean {
+  return isActive(t) || t.state === "paused";
 }
 
-/** Running and queued first (in the engine's order), then the finished ones, newest first. */
+/** A press is over once the list shows its effect: a cancelled transfer stopped, a retried or
+ *  resumed one running again, a paused one paused, one sent now marked so. */
+function settled(action: PendingAction, t: Transfer | undefined): boolean {
+  if (!t) return true;
+  switch (action) {
+    case "cancel":
+      return !isUnfinished(t);
+    case "pause":
+      return t.state !== "running" && t.state !== "queued";
+    case "send_now":
+      return !!t.sendNow || t.state === "running" || !isUnfinished(t);
+    case "retry":
+    case "resume":
+      return isActive(t) || t.state === "done";
+  }
+}
+
+/** Running, waiting and paused first (in the engine's order), then the finished ones, newest
+ *  first. */
 export function orderTransfers(items: Transfer[]): Transfer[] {
-  const active = items.filter(isActive);
-  const finished = items.filter((t) => !isActive(t)).reverse();
+  const active = items.filter(isUnfinished);
+  const finished = items.filter((t) => !isUnfinished(t)).reverse();
   return [...active, ...finished];
 }
 
@@ -105,6 +124,14 @@ export function transfersSummary(items: Transfer[]): {
   return { active, failed, speedBps };
 }
 
+const PRESS: Record<PendingAction, (id: string) => Promise<void>> = {
+  cancel: cancelTransfer,
+  retry: retryTransfer,
+  pause: pauseTransfer,
+  resume: resumeTransfer,
+  send_now: sendTransferNow,
+};
+
 /** The list, asked again every `everyMs` (faster while something runs). */
 export function useTransfers(everyMs = 2000) {
   const [state, dispatch] = useReducer(transfersReducer, initialTransfers);
@@ -137,7 +164,7 @@ export function useTransfers(everyMs = 2000) {
       dispatch({ type: "action_started", id, action });
       logAction(`transfer ${action}: ${id}`);
       try {
-        await (action === "cancel" ? cancelTransfer(id) : retryTransfer(id));
+        await PRESS[action](id);
         await poll();
         return true;
       } catch (e) {
@@ -148,5 +175,13 @@ export function useTransfers(everyMs = 2000) {
     [poll],
   );
 
-  return { state, cancel: (id: string) => act(id, "cancel"), retry: (id: string) => act(id, "retry"), refresh: poll };
+  return {
+    state,
+    cancel: (id: string) => act(id, "cancel"),
+    retry: (id: string) => act(id, "retry"),
+    pause: (id: string) => act(id, "pause"),
+    resume: (id: string) => act(id, "resume"),
+    sendNow: (id: string) => act(id, "send_now"),
+    refresh: poll,
+  };
 }

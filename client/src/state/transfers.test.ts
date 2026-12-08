@@ -65,4 +65,25 @@ describe("transfersReducer", () => {
     expect(orderTransfers(items).map((x) => x.id)).toEqual(["2", "4", "5", "3", "1"]);
     expect(transfersSummary(items)).toEqual({ active: 3, failed: 1, speedBps: 12 });
   });
+
+  it("a pause stays pending until the transfer stops; a paused one stays with the unfinished", () => {
+    let s = transfersReducer(initialTransfers, { type: "snapshot", items: [t("1", "running")] });
+    s = transfersReducer(s, { type: "action_started", id: "1", action: "pause" });
+    s = transfersReducer(s, { type: "snapshot", items: [t("1", "running")] });
+    expect(s.pending).toEqual({ "1": "pause" });
+    s = transfersReducer(s, { type: "snapshot", items: [t("1", "paused")] });
+    expect(s.pending).toEqual({});
+    const items = [t("1", "done"), t("2", "paused"), t("3", "running", 4)];
+    expect(orderTransfers(items).map((x) => x.id)).toEqual(["2", "3", "1"]);
+    expect(transfersSummary(items)).toEqual({ active: 1, failed: 0, speedBps: 4 });
+  });
+
+  it("send now settles once the transfer is marked or runs", () => {
+    let s = transfersReducer(initialTransfers, { type: "snapshot", items: [t("1", "queued")] });
+    s = transfersReducer(s, { type: "action_started", id: "1", action: "send_now" });
+    s = transfersReducer(s, { type: "snapshot", items: [t("1", "queued")] });
+    expect(s.pending).toEqual({ "1": "send_now" });
+    s = transfersReducer(s, { type: "snapshot", items: [{ ...t("1", "queued"), sendNow: true }] });
+    expect(s.pending).toEqual({});
+  });
 });

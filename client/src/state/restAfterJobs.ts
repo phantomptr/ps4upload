@@ -20,7 +20,7 @@ const timers = new Map<string, ReturnType<typeof setTimeout>>();
 function check(addr: string) {
   timers.delete(addr);
   if (!useSettings.getState().restAfterJobs) return;
-  if (stillBusy(addr, useActivity.getState().entries, useInstallQueue.getState().items)) return;
+  if (stillBusy(addr, useActivity.getState().entries, useInstallQueue.getState().queue)) return;
   logAction("rest mode after the jobs finished");
   powerControl(addr, "rest").then(
     () => pushNotice("good", tr("rest_after_done")),

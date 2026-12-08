@@ -410,10 +410,12 @@ pub struct NewTransfer {
     addr: Option<String>,
     src: Option<String>,
     dest: Option<String>,
+    /// An earlier transfer's `job_id` (32 hex digits): this one resumes it.
+    job_id: Option<String>,
 }
 
-/// `POST /api/transfers {addr, src, dest}`: queues an upload of a file or folder on this
-/// computer into the PS4 folder `dest`.
+/// `POST /api/transfers {addr, src, dest, job_id?}`: queues an upload of a file or folder on this
+/// computer into the PS4 folder `dest`. With an earlier transfer's `job_id` it resumes that one.
 pub async fn transfer_add(State(st): State<AppState>, Json(b): Json<NewTransfer>) -> Response {
     let (c, addr) = match client_and_addr(&st, b.addr) {
         Ok(v) => v,
@@ -444,10 +446,23 @@ pub async fn transfer_add(State(st): State<AppState>, Json(b): Json<NewTransfer>
             format!("{} does not exist", src.display()),
         );
     }
+    let job_id = match b.job_id.filter(|j| !j.trim().is_empty()) {
+        None => None,
+        Some(j) => match crate::transfers::parse_job_id(&j) {
+            Some(id) => Some(id),
+            None => {
+                return api_err(
+                    StatusCode::BAD_REQUEST,
+                    "bad_request",
+                    "job_id is 32 hex digits",
+                )
+            }
+        },
+    };
     // A copy fetched from a network source goes once its upload is over (sources/fetch.rs).
     let staged = crate::sources::fetch::staging_root()
         .and_then(|root| crate::sources::fetch::staging_dir_of(&root, &src));
-    match st.transfers.add(c, addr, src, dest) {
+    match st.transfers.add_job(c, addr, src, dest, job_id) {
         Ok(id) => {
             if let Some(dir) = staged {
                 crate::sources::fetch::release_after_transfer(
@@ -462,9 +477,14 @@ pub async fn transfer_add(State(st): State<AppState>, Json(b): Json<NewTransfer>
     }
 }
 
-/// `GET /api/transfers`
+/// `GET /api/transfers` → `{transfers, bandwidth_cap_mbps}`: every transfer, and the speed limit
+/// uploads use (null: none).
 pub async fn transfer_list(State(st): State<AppState>) -> Response {
-    Json(json!({ "transfers": st.transfers.list() })).into_response()
+    Json(json!({
+        "transfers": st.transfers.list(),
+        "bandwidth_cap_mbps": st.transfers.settings().bandwidth_cap_mbps,
+    }))
+    .into_response()
 }
 
 fn change(c: Change) -> Response {

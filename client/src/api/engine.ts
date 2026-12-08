@@ -746,7 +746,7 @@ export async function cancelJob(
 // ---------------------------------------------------------------- Transfers (computer → PS4)
 
 export type TransferState =
-  "queued" | "running" | "done" | "failed" | "cancelled";
+  "queued" | "running" | "paused" | "done" | "failed" | "cancelled";
 
 export interface Transfer {
   id: string;
@@ -762,6 +762,14 @@ export interface Transfer {
   error?: string;
   /** Why it failed, as the engine's token (`no_room`, `helper_not_running`, `source`...). */
   reason?: string;
+  /** Who paused it, while it is paused: the person, or an upload sent now (it goes on by
+   *  itself then). */
+  pausedBy?: "user" | "send_now";
+  /** Sent now: it goes ahead of the others. */
+  sendNow?: boolean;
+  /** Running, and nothing moved for a while (`stalledS` seconds). */
+  stalled?: boolean;
+  stalledS?: number;
   /** An archive extracted into `dest` on the way (`src` is the archive); unset for a plain file
    *  or folder upload. */
   archive?: ArchiveFormat;
@@ -776,6 +784,7 @@ function archiveFormat(v: unknown): ArchiveFormat | undefined {
 const TRANSFER_STATES: readonly string[] = [
   "queued",
   "running",
+  "paused",
   "done",
   "failed",
   "cancelled",
@@ -803,6 +812,10 @@ export function parseTransfer(v: unknown): Transfer | null {
     error: str(o, "error"),
     reason: str(o, "reason"),
     archive: archiveFormat(o.archive),
+    pausedBy: o.paused_by === "user" || o.paused_by === "send_now" ? o.paused_by : undefined,
+    sendNow: o.send_now === true,
+    stalled: o.stalled === true,
+    stalledS: num(o.stalled_s),
   };
 }
 
@@ -2850,4 +2863,552 @@ export async function payloadUpdates(opts?: RequestOptions): Promise<{ checkedAt
 
 export async function checkPayloadUpdates(opts?: RequestOptions): Promise<{ checkedAt: number | null; updates: PayloadUpdate[] }> {
   return parseUpdates(await request("/api/payloads/updates/check", { method: "POST", timeoutMs: 120000, ...opts }));
+}
+
+// ---------------------------------------------------------------- Upload controls
+
+/** Pause an upload: a waiting one is skipped, a running one stops and keeps what reached the PS4. */
+export async function pauseTransfer(id: string, opts?: RequestOptions): Promise<void> {
+  await request(`/api/transfers/${q(id)}/pause`, { method: "POST", ...opts });
+}
+
+/** A paused upload goes back in line and picks up from what the PS4 holds. */
+export async function resumeTransfer(id: string, opts?: RequestOptions): Promise<void> {
+  await request(`/api/transfers/${q(id)}/resume`, { method: "POST", ...opts });
+}
+
+/** Run a waiting or paused upload next; the one running pauses for it and goes on afterwards. */
+export async function sendTransferNow(id: string, opts?: RequestOptions): Promise<void> {
+  await request(`/api/transfers/${q(id)}/send-now`, { method: "POST", ...opts });
+}
+
+export interface TransferSettings {
+  /** MB/s for each upload; null for no limit. */
+  bandwidthCapMbps: number | null;
+}
+
+function parseTransferSettings(v: unknown): TransferSettings {
+  const o = obj(v);
+  const n = o.bandwidth_cap_mbps;
+  return { bandwidthCapMbps: typeof n === "number" && n > 0 ? n : null };
+}
+
+export async function getTransferSettings(opts?: RequestOptions): Promise<TransferSettings> {
+  return parseTransferSettings(await request("/api/transfers/settings", opts));
+}
+
+/** The speed limit (MB/s, null or 0 for none): uploads that start or resume from now on use it. */
+export async function setTransferSettings(
+  bandwidthCapMbps: number | null,
+  opts?: RequestOptions,
+): Promise<TransferSettings> {
+  return parseTransferSettings(
+    await request("/api/transfers/settings", {
+      method: "POST",
+      json: { bandwidth_cap_mbps: bandwidthCapMbps ?? 0 },
+      ...opts,
+    }),
+  );
+}
+
+// ---------------------------------------------------------------- The engine's queue
+
+export type QueueKind = "upload" | "archive" | "install";
+export type QueueStatus = "queued" | "running" | "paused" | "done" | "failed" | "cancelled" | "interrupted";
+
+const QUEUE_STATUSES: readonly string[] = ["queued", "running", "paused", "done", "failed", "cancelled", "interrupted"];
+
+/** One item of the engine's queue (an upload or an install), as every app using the engine sees it. */
+export interface QueueItem {
+  id: string;
+  /** The PS4's host, lower case: what groups the line. */
+  console: string;
+  addr: string;
+  kind: QueueKind;
+  label: string;
+  status: QueueStatus;
+  /** upload: `src`, `dest`; install: `src` (on this computer) or `path` (on the PS4). */
+  request: Record<string, unknown>;
+  /** uploading, uninstalling, starting, installing. */
+  phase?: string;
+  /** The upload's transfer id, or the install's task on the PS4. */
+  job?: string;
+  runs: number;
+  error?: string;
+  /** Why it ended: already_installed, install_failed, install_lost, uninstall_failed, a reason token. */
+  code?: string;
+  /** The PS4's own code for an install it refused or stopped. */
+  ps4Code?: string;
+  titleId?: string;
+  /** An install that uninstalls this title first (asked with Uninstall and install again). */
+  uninstallFirst?: string;
+  /** An install's start answer: content_id, title_id, type, size, patch. */
+  info: Record<string, unknown>;
+  /** The latest figures: an upload's bytes, an install's transferred/length/rest_sec/preparing. */
+  progress: Record<string, unknown>;
+  /** A waiting item's place in its PS4's line, from 0. */
+  position?: number;
+}
+
+export interface QueueConsole {
+  console: string;
+  state: "idle" | "waiting" | "running";
+  waitingFor?: "other_work" | "console" | "settle";
+}
+
+export interface QueueList {
+  items: QueueItem[];
+  consoles: QueueConsole[];
+}
+
+export function parseQueueItem(v: unknown): QueueItem | null {
+  const o = obj(v);
+  const id = str(o, "id");
+  if (!id) return null;
+  const kind = o.kind === "upload" || o.kind === "archive" || o.kind === "install" ? o.kind : null;
+  if (!kind) return null;
+  const status = typeof o.status === "string" && QUEUE_STATUSES.includes(o.status) ? o.status : "queued";
+  return {
+    id,
+    console: str(o, "console") ?? "",
+    addr: str(o, "addr") ?? str(o, "console") ?? "",
+    kind,
+    label: str(o, "label") ?? "",
+    status: status as QueueStatus,
+    request: obj(o.request),
+    phase: str(o, "phase"),
+    job: str(o, "job"),
+    runs: num(o.runs),
+    error: str(o, "error"),
+    code: str(o, "code"),
+    ps4Code: str(o, "ps4_code"),
+    titleId: str(o, "title_id"),
+    uninstallFirst: str(o, "uninstall_first"),
+    info: obj(o.info),
+    progress: obj(o.progress),
+    position: typeof o.position === "number" ? o.position : undefined,
+  };
+}
+
+export async function listQueue(addr?: string, opts?: RequestOptions): Promise<QueueList> {
+  const json = obj(await request(addr ? `/api/queue?console=${q(addr)}` : "/api/queue", opts));
+  const items = (Array.isArray(json.items) ? json.items : [])
+    .map(parseQueueItem)
+    .filter((i): i is QueueItem => i !== null);
+  const consoles = (Array.isArray(json.consoles) ? json.consoles : []).map((c) => {
+    const o = obj(c);
+    const state = o.state === "running" || o.state === "waiting" ? o.state : "idle";
+    const w = o.waiting_for;
+    return {
+      console: str(o, "console") ?? "",
+      state,
+      waitingFor: w === "other_work" || w === "console" || w === "settle" ? w : undefined,
+    } as QueueConsole;
+  });
+  return { items, consoles };
+}
+
+/** Adds an upload (`{src, dest}`) or an install (`{src}` on this computer, `{path}` on the PS4)
+ *  to a PS4's queue. */
+export async function addToQueue(
+  addr: string,
+  kind: QueueKind,
+  req: Record<string, string>,
+  extra: { label?: string; position?: number } = {},
+  opts?: RequestOptions,
+): Promise<QueueItem> {
+  const item = parseQueueItem(
+    await request("/api/queue", { method: "POST", json: { addr, kind, request: req, ...extra }, ...opts }),
+  );
+  if (!item) throw new EngineError("bad_response", "/api/queue: no item");
+  return item;
+}
+
+export async function pauseQueueItem(id: string, opts?: RequestOptions): Promise<void> {
+  await request(`/api/queue/${q(id)}/pause`, { method: "POST", ...opts });
+}
+
+/** Back in line; `reinstall` uninstalls the game the PS4 already has first. */
+export async function resumeQueueItem(id: string, reinstall = false, opts?: RequestOptions): Promise<void> {
+  await request(`/api/queue/${q(id)}/resume`, {
+    method: "POST",
+    json: reinstall ? { reinstall: true } : {},
+    ...opts,
+  });
+}
+
+/** Removes an item; a running upload needs `cancel` (it stops). */
+export async function removeQueueItem(id: string, cancel = false, opts?: RequestOptions): Promise<void> {
+  await request(`/api/queue/${q(id)}/remove`, {
+    method: "POST",
+    json: cancel ? { cancel: true } : {},
+    ...opts,
+  });
+}
+
+export async function moveQueueItem(id: string, position: number, opts?: RequestOptions): Promise<void> {
+  await request(`/api/queue/${q(id)}/move`, { method: "POST", json: { position }, ...opts });
+}
+
+// ---------------------------------------------------------------- Automatic save backups
+
+export interface AutoBackupSettings {
+  enabled: boolean;
+  /** "" for the engine's own folder. */
+  dir: string;
+  keep: number;
+  intervalMinutes: number;
+  /** Also when a PS4 comes back on the network. */
+  whenSeen: boolean;
+  /** The PS4s backed up (addresses). */
+  consoles: string[];
+}
+
+export interface AutoBackupPass {
+  atMs: number;
+  backedUp: { titleId: string; folder: string }[];
+  unchanged: number;
+  /** Games left for a later pass: `why` is `game_open` or an error's reason. */
+  waiting: { titleId: string; why: string }[];
+  error?: string;
+  reason?: string;
+}
+
+export interface AutoBackupConsole {
+  addr: string;
+  running: boolean;
+  lastPassMs?: number;
+  nextPassMs?: number;
+  last?: AutoBackupPass;
+}
+
+export interface AutoBackupState {
+  settings: AutoBackupSettings;
+  /** The folder backups go to now. */
+  dir: string;
+  consoles: AutoBackupConsole[];
+}
+
+function parsePass(v: unknown): AutoBackupPass | undefined {
+  const o = obj(v);
+  if (typeof o.at_ms !== "number") return undefined;
+  const list = (x: unknown) => (Array.isArray(x) ? x.map(obj) : []);
+  return {
+    atMs: o.at_ms,
+    backedUp: list(o.backed_up).map((b) => ({ titleId: str(b, "title_id") ?? "", folder: str(b, "folder") ?? "" })),
+    unchanged: num(o.unchanged),
+    waiting: list(o.waiting).map((w) => ({ titleId: str(w, "title_id") ?? "", why: str(w, "why") ?? "" })),
+    error: str(o, "error"),
+    reason: str(o, "reason"),
+  };
+}
+
+export function parseAutoBackup(v: unknown): AutoBackupState {
+  const o = obj(v);
+  const s = obj(o.settings);
+  return {
+    settings: {
+      enabled: s.enabled === true,
+      dir: str(s, "dir") ?? "",
+      keep: num(s.keep) || 5,
+      intervalMinutes: num(s.interval_minutes) || 60,
+      whenSeen: s.when_seen !== false,
+      consoles: Array.isArray(s.consoles) ? s.consoles.filter((c): c is string => typeof c === "string") : [],
+    },
+    dir: str(o, "dir") ?? "",
+    consoles: (Array.isArray(o.consoles) ? o.consoles : []).map((c) => {
+      const x = obj(c);
+      return {
+        addr: str(x, "addr") ?? "",
+        running: x.running === true,
+        lastPassMs: typeof x.last_pass_ms === "number" ? x.last_pass_ms : undefined,
+        nextPassMs: typeof x.next_pass_ms === "number" ? x.next_pass_ms : undefined,
+        last: parsePass(x.last),
+      };
+    }),
+  };
+}
+
+export async function getAutoBackup(opts?: RequestOptions): Promise<AutoBackupState> {
+  return parseAutoBackup(await request("/api/ps4/saves/auto", opts));
+}
+
+export interface AutoBackupChange {
+  enabled?: boolean;
+  dir?: string;
+  keep?: number;
+  intervalMinutes?: number;
+  whenSeen?: boolean;
+  addConsole?: string;
+  removeConsole?: string;
+}
+
+export async function setAutoBackup(change: AutoBackupChange, opts?: RequestOptions): Promise<AutoBackupState> {
+  const json: Record<string, unknown> = {};
+  if (change.enabled !== undefined) json.enabled = change.enabled;
+  if (change.dir !== undefined) json.dir = change.dir;
+  if (change.keep !== undefined) json.keep = change.keep;
+  if (change.intervalMinutes !== undefined) json.interval_minutes = change.intervalMinutes;
+  if (change.whenSeen !== undefined) json.when_seen = change.whenSeen;
+  if (change.addConsole !== undefined) json.add_console = change.addConsole;
+  if (change.removeConsole !== undefined) json.remove_console = change.removeConsole;
+  return parseAutoBackup(await request("/api/ps4/saves/auto", { method: "POST", json, ...opts }));
+}
+
+/** A pass for this PS4 now: its changed saves are backed up. */
+export async function runAutoBackup(addr: string, opts?: RequestOptions): Promise<void> {
+  await request("/api/ps4/saves/auto/run", { method: "POST", json: { addr }, ...opts });
+}
+
+export interface SaveVersion {
+  titleId: string;
+  folder: string;
+  /** `20261208-093000`, UTC. */
+  created: string;
+  auto: boolean;
+  beforeRestore: boolean;
+  console: string;
+  users: string[];
+  files: number;
+  bytes: number;
+}
+
+/** The backups in the engine's backup folder (one game's, or all), newest first. */
+export async function listSaveBackups(
+  titleId?: string,
+  opts?: RequestOptions,
+): Promise<{ dir: string; backups: SaveVersion[] }> {
+  const json = obj(
+    await request(titleId ? `/api/ps4/saves/backups?title_id=${q(titleId)}` : "/api/ps4/saves/backups", opts),
+  );
+  const backups = (Array.isArray(json.backups) ? json.backups : []).map((b) => {
+    const o = obj(b);
+    return {
+      titleId: str(o, "title_id") ?? "",
+      folder: str(o, "folder") ?? "",
+      created: str(o, "created") ?? "",
+      auto: o.auto === true,
+      beforeRestore: o.before_restore === true,
+      console: str(o, "console") ?? "",
+      users: Array.isArray(o.users) ? o.users.filter((u): u is string => typeof u === "string") : [],
+      files: num(o.files),
+      bytes: num(o.bytes),
+    };
+  });
+  return { dir: str(json, "dir") ?? "", backups };
+}
+
+// ---------------------------------------------------------------- Scheduled tasks
+
+export type ScheduleAction = "save_backup" | "cleanup_scan" | "rest" | "reminder";
+export type ScheduleRepeat = "daily" | "weekly" | "once";
+
+export interface ScheduleRun {
+  atMs: number;
+  ok: boolean;
+  /** The engine's own words (shown as details). */
+  message: string;
+  reason?: string;
+  figures: Record<string, unknown>;
+}
+
+export interface ScheduledTask {
+  id: string;
+  label: string;
+  action: ScheduleAction;
+  addr?: string;
+  repeat: ScheduleRepeat;
+  /** `HH:MM` on this device's clock (daily, weekly). */
+  time?: string;
+  /** 0 Sunday to 6 Saturday. */
+  weekdays: number[];
+  atMs?: number;
+  enabled: boolean;
+  last?: ScheduleRun;
+  missedMs?: number;
+  nextMs?: number;
+  running: boolean;
+}
+
+const SCHEDULE_ACTIONS: readonly string[] = ["save_backup", "cleanup_scan", "rest", "reminder"];
+const SCHEDULE_REPEATS: readonly string[] = ["daily", "weekly", "once"];
+
+/** Minutes east of UTC on this device's clock (what the engine counts task times in). */
+export function tzOffsetMin(d = new Date()): number {
+  return -d.getTimezoneOffset();
+}
+
+export function parseScheduledTask(v: unknown): ScheduledTask | null {
+  const o = obj(v);
+  const id = str(o, "id");
+  if (!id || typeof o.action !== "string" || !SCHEDULE_ACTIONS.includes(o.action)) return null;
+  if (typeof o.repeat !== "string" || !SCHEDULE_REPEATS.includes(o.repeat)) return null;
+  const last = obj(o.last);
+  return {
+    id,
+    label: str(o, "label") ?? "",
+    action: o.action as ScheduleAction,
+    addr: str(o, "addr"),
+    repeat: o.repeat as ScheduleRepeat,
+    time: str(o, "time"),
+    weekdays: Array.isArray(o.weekdays) ? o.weekdays.filter((d): d is number => typeof d === "number") : [],
+    atMs: typeof o.at_ms === "number" ? o.at_ms : undefined,
+    enabled: o.enabled === true,
+    last:
+      typeof last.at_ms === "number"
+        ? {
+            atMs: last.at_ms,
+            ok: last.ok === true,
+            message: str(last, "message") ?? "",
+            reason: str(last, "reason"),
+            figures: obj(last.figures),
+          }
+        : undefined,
+    missedMs: typeof o.missed_ms === "number" ? o.missed_ms : undefined,
+    nextMs: typeof o.next_ms === "number" ? o.next_ms : undefined,
+    running: o.running === true,
+  };
+}
+
+/** The tasks; this device's clock offset goes with the call, so the engine counts in it. */
+export async function listSchedules(opts?: RequestOptions): Promise<ScheduledTask[]> {
+  const json = obj(await request(`/api/schedules?tz_offset_min=${tzOffsetMin()}`, opts));
+  return (Array.isArray(json.tasks) ? json.tasks : [])
+    .map(parseScheduledTask)
+    .filter((t): t is ScheduledTask => t !== null);
+}
+
+export interface ScheduleFields {
+  label?: string;
+  action?: ScheduleAction;
+  addr?: string;
+  repeat?: ScheduleRepeat;
+  time?: string;
+  weekdays?: number[];
+  atMs?: number;
+  enabled?: boolean;
+  clearMissed?: boolean;
+}
+
+function scheduleJson(f: ScheduleFields): Record<string, unknown> {
+  const j: Record<string, unknown> = { tz_offset_min: tzOffsetMin() };
+  if (f.label !== undefined) j.label = f.label;
+  if (f.action !== undefined) j.action = f.action;
+  if (f.addr !== undefined) j.addr = f.addr;
+  if (f.repeat !== undefined) j.repeat = f.repeat;
+  if (f.time !== undefined) j.time = f.time;
+  if (f.weekdays !== undefined) j.weekdays = f.weekdays;
+  if (f.atMs !== undefined) j.at_ms = f.atMs;
+  if (f.enabled !== undefined) j.enabled = f.enabled;
+  if (f.clearMissed) j.clear_missed = true;
+  return j;
+}
+
+export async function addSchedule(f: ScheduleFields, opts?: RequestOptions): Promise<ScheduledTask> {
+  const t = parseScheduledTask(await request("/api/schedules", { method: "POST", json: scheduleJson(f), ...opts }));
+  if (!t) throw new EngineError("bad_response", "/api/schedules: no task");
+  return t;
+}
+
+export async function updateSchedule(id: string, f: ScheduleFields, opts?: RequestOptions): Promise<void> {
+  await request(`/api/schedules/${q(id)}`, { method: "POST", json: scheduleJson(f), ...opts });
+}
+
+export async function removeSchedule(id: string, opts?: RequestOptions): Promise<void> {
+  await request(`/api/schedules/${q(id)}/remove`, { method: "POST", ...opts });
+}
+
+export async function runSchedule(id: string, opts?: RequestOptions): Promise<void> {
+  await request(`/api/schedules/${q(id)}/run`, { method: "POST", ...opts });
+}
+
+// ---------------------------------------------------------------- Network check and speed test
+
+export type NetLinkKind = "wired" | "wifi" | "vpn" | "virtual" | "unknown";
+
+export interface NetDoctor {
+  host: {
+    iface?: string;
+    kind: NetLinkKind;
+    /** A cable's speed in Mb/s, when the system says. */
+    linkMbps?: number;
+    mtu?: number;
+    /** Why the link could not be read: mobile, container, no_route, unreadable. */
+    skip?: string;
+    detail?: string;
+  };
+  inContainer: boolean;
+  /** How long a connection to the PS4's helper took to open (the middle of a few), ms. */
+  replyMs?: number;
+  replySamples: number;
+}
+
+export function parseNetDoctor(v: unknown): NetDoctor {
+  const o = obj(v);
+  const h = obj(o.host);
+  const kinds: readonly string[] = ["wired", "wifi", "vpn", "virtual", "unknown"];
+  return {
+    host: {
+      iface: str(h, "iface"),
+      kind: typeof h.kind === "string" && kinds.includes(h.kind) ? (h.kind as NetLinkKind) : "unknown",
+      linkMbps: typeof h.link_mbps === "number" ? h.link_mbps : undefined,
+      mtu: typeof h.mtu === "number" ? h.mtu : undefined,
+      skip: str(h, "skip"),
+      detail: str(h, "detail"),
+    },
+    inContainer: o.in_container === true,
+    replyMs: typeof o.reply_ms === "number" ? o.reply_ms : undefined,
+    replySamples: num(o.reply_samples),
+  };
+}
+
+/** This computer's link toward the PS4 and how fast the PS4 answers (nothing is sent to it). */
+export async function getNetDoctor(addr: string, opts?: RequestOptions): Promise<NetDoctor> {
+  return parseNetDoctor(await request(`/api/net/doctor?addr=${q(addr)}`, { timeoutMs: 30000, ...opts }));
+}
+
+export interface SpeedTest {
+  id: string;
+  state: "running" | "done" | "failed" | "cancelled";
+  phase: "preparing" | "upload" | "download" | "cleanup" | "done";
+  bytes: number;
+  moved: number;
+  upBps?: number;
+  downBps?: number;
+  error?: string;
+  reason?: string;
+  cleaned?: boolean;
+}
+
+export function parseSpeedTest(v: unknown): SpeedTest {
+  const o = obj(v);
+  const states: readonly string[] = ["running", "done", "failed", "cancelled"];
+  const phases: readonly string[] = ["preparing", "upload", "download", "cleanup", "done"];
+  return {
+    id: str(o, "id") ?? "",
+    state: (typeof o.state === "string" && states.includes(o.state) ? o.state : "running") as SpeedTest["state"],
+    phase: (typeof o.phase === "string" && phases.includes(o.phase) ? o.phase : "preparing") as SpeedTest["phase"],
+    bytes: num(o.bytes),
+    moved: num(o.moved),
+    upBps: typeof o.up_bps === "number" ? o.up_bps : undefined,
+    downBps: typeof o.down_bps === "number" ? o.down_bps : undefined,
+    error: str(o, "error"),
+    reason: str(o, "reason"),
+    cleaned: typeof o.cleaned === "boolean" ? o.cleaned : undefined,
+  };
+}
+
+/** Measures the speed to and from the PS4 with a test file in /data/ps4upload (removed after). */
+export async function startSpeedTest(addr: string, sizeMib: number, opts?: RequestOptions): Promise<SpeedTest> {
+  return parseSpeedTest(
+    await request("/api/net/speed-test", { method: "POST", json: { addr, size_mib: sizeMib }, ...opts }),
+  );
+}
+
+export async function speedTestStatus(id: string, opts?: RequestOptions): Promise<SpeedTest> {
+  return parseSpeedTest(await request(`/api/net/speed-test/${q(id)}`, opts));
+}
+
+export async function cancelSpeedTest(id: string, opts?: RequestOptions): Promise<SpeedTest> {
+  return parseSpeedTest(await request(`/api/net/speed-test/${q(id)}/cancel`, { method: "POST", ...opts }));
 }

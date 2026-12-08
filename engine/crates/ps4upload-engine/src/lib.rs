@@ -27,6 +27,7 @@ pub mod link;
 pub mod logs;
 mod mcp;
 pub mod net;
+pub mod net_doctor;
 mod openapi;
 pub mod path_policy;
 pub mod payload_catalog;
@@ -34,12 +35,16 @@ pub mod payloads;
 pub mod pkg_host;
 pub mod pkg_rename;
 pub mod preflight;
+pub mod queue;
 pub mod rp;
 pub mod rp_ws;
 pub mod saves;
+pub mod saves_auto;
 pub mod scan_jobs;
+pub mod schedules;
 pub mod search;
 pub mod sources;
+pub mod transfer_controls;
 pub mod transfers;
 pub mod update;
 pub mod walk;
@@ -111,6 +116,14 @@ pub struct AppState {
     pub fpkg: Arc<fpkg::Builds>,
     /// The experimental switches the owner turns on in the app (launching games).
     pub experimental: Arc<experimental::Experimental>,
+    /// The engine's own queue of uploads and installs, per PS4 (kept in the data folder).
+    pub queue: Arc<queue::Queue>,
+    /// The automatic save backups (settings and state kept in the data folder).
+    pub saves_auto: Arc<saves_auto::AutoBackup>,
+    /// Scheduled tasks (kept in the data folder).
+    pub schedules: Arc<schedules::Schedules>,
+    /// Speed tests to a PS4, running or just ended.
+    pub speed_tests: Arc<net_doctor::SpeedTests>,
 }
 
 impl AppState {
@@ -146,12 +159,17 @@ impl AppState {
             }
         };
         let experimental = Arc::new(experimental::Experimental::load(data_dir.as_deref()));
+        let data_dir_for_queue = data_dir.clone();
         AppState {
             client,
             discover: None,
             lifecycle: Arc::new(Lifecycle::default()),
             helper_elf: helper_elf_path(),
-            transfers: Arc::default(),
+            transfers: Arc::new(match &data_dir {
+                Some(d) => transfers::Transfers::default()
+                    .with_settings_file(d.join(transfers::SETTINGS_FILE)),
+                None => transfers::Transfers::default(),
+            }),
             experimental,
             data_dir,
             report_dir: None,
@@ -163,6 +181,14 @@ impl AppState {
             updates: Arc::default(),
             scans: Arc::default(),
             fpkg: Arc::default(),
+            queue: Arc::new(queue::Queue::from_data_dir(data_dir_for_queue.as_deref())),
+            saves_auto: Arc::new(saves_auto::AutoBackup::from_data_dir(
+                data_dir_for_queue.as_deref(),
+            )),
+            schedules: Arc::new(schedules::Schedules::from_data_dir(
+                data_dir_for_queue.as_deref(),
+            )),
+            speed_tests: Arc::default(),
         }
     }
 }
@@ -250,6 +276,8 @@ pub(crate) fn no_client() -> Response {
 pub fn router(state: AppState) -> Router {
     let data_dir = state.data_dir.clone();
     let experimental = state.experimental.clone();
+    let (queue, transfers) = (state.queue.clone(), state.transfers.clone());
+    let schedules = state.schedules.clone();
     let api = Router::new()
         .route("/api/version", get(version))
         .route("/api/openapi.json", get(openapi::serve))
@@ -395,6 +423,47 @@ pub fn router(state: AppState) -> Router {
         .route("/api/cheats/repos/search", get(cheat_repos::search))
         .route("/api/ps4/cheats/available", get(cheat_repos::available))
         .route("/api/ps4/cheats/download", post(cheat_repos::download))
+        // Upload controls: pause, resume, send now, the speed limit.
+        .route("/api/transfers/{id}/pause", post(transfer_controls::pause))
+        .route(
+            "/api/transfers/{id}/resume",
+            post(transfer_controls::resume),
+        )
+        .route(
+            "/api/transfers/{id}/send-now",
+            post(transfer_controls::send_now),
+        )
+        .route(
+            "/api/transfers/settings",
+            get(transfer_controls::settings_get).post(transfer_controls::settings_set),
+        )
+        // Automatic save backups.
+        .route(
+            "/api/ps4/saves/auto",
+            get(saves_auto::get_state).post(saves_auto::set_settings),
+        )
+        .route("/api/ps4/saves/auto/run", post(saves_auto::run_now))
+        .route("/api/ps4/saves/backups", get(saves_auto::backups))
+        // The network check and the speed test.
+        .route("/api/net/doctor", get(net_doctor::doctor))
+        .route("/api/net/speed-test", post(net_doctor::speed_start))
+        .route("/api/net/speed-test/{id}", get(net_doctor::speed_status))
+        .route(
+            "/api/net/speed-test/{id}/cancel",
+            post(net_doctor::speed_cancel),
+        )
+        // Scheduled tasks.
+        .route("/api/schedules", get(schedules::list).post(schedules::add))
+        .route("/api/schedules/{id}", post(schedules::update))
+        .route("/api/schedules/{id}/remove", post(schedules::remove))
+        .route("/api/schedules/{id}/run", post(schedules::run_now))
+        // The engine's queue of uploads and installs.
+        .route("/api/queue", get(queue::list).post(queue::add))
+        .route("/api/queue/{id}", get(queue::get_one))
+        .route("/api/queue/{id}/pause", post(queue::pause))
+        .route("/api/queue/{id}/resume", post(queue::resume))
+        .route("/api/queue/{id}/remove", post(queue::remove))
+        .route("/api/queue/{id}/move", post(queue::move_item))
         .with_state(state);
     // Network sources (sources/): saved servers to browse and install from.
     let api = api
@@ -430,6 +499,9 @@ pub fn router(state: AppState) -> Router {
             "/api/sources/fetch/{id}/cancel",
             post(sources::fetch::cancel),
         );
+    // The queue's items call the API as it stands here (attached once, by the first router).
+    queue.attach(api.clone(), transfers);
+    schedules.attach(api.clone());
     // The MCP server holds a clone of the API as it stands here, without /mcp itself: its tools
     // call the same routes a script does.
     let mcp_state = mcp::McpState::new(api.clone(), data_dir.as_deref());
@@ -485,6 +557,9 @@ pub async fn serve_with(
     state: AppState,
     cfg: net::NetConfig,
 ) -> std::io::Result<()> {
+    // The engine's own timers: automatic save backups.
+    state.saves_auto.start(state.clone());
+    state.schedules.start(state.clone());
     axum::serve(
         listener,
         app(state, &cfg).into_make_service_with_connect_info::<SocketAddr>(),

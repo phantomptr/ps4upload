@@ -34,7 +34,9 @@ export type ActivityKind =
   /** A cheat file from a community repository, added to GoldHEN's folder. */
   | "cheat_download"
   /** A payload release downloaded to this computer from a payload source. */
-  | "payload_download";
+  | "payload_download"
+  /** A scheduled task the engine ran (a reminder, a backup, rest mode, a look for leftovers). */
+  | "schedule";
 
 export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   "upload",
@@ -53,6 +55,7 @@ export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   "install_link",
   "cheat_download",
   "payload_download",
+  "schedule",
 ];
 
 export type ActivityOutcome = "running" | "done" | "failed" | "stopped";
@@ -81,6 +84,9 @@ export interface ActivityEntry {
   transfers?: string[];
   /** The engine's package build this entry follows (it outlives a reload of the page too). */
   build?: string;
+  /** The engine's queue item this entry follows (an install). Like `transfers`, it outlives a
+   *  reload of the page. */
+  queueItem?: string;
 }
 
 /** The kind filter on the Activity screen: a few kinds share one choice. */
@@ -93,7 +99,8 @@ export type KindFilter =
   | "uninstall"
   | "saves"
   | "delete"
-  | "packages";
+  | "packages"
+  | "schedule";
 
 export const KIND_FILTERS: readonly KindFilter[] = [
   "all",
@@ -105,6 +112,7 @@ export const KIND_FILTERS: readonly KindFilter[] = [
   "saves",
   "delete",
   "packages",
+  "schedule",
 ];
 
 const KIND_GROUP: Record<ActivityKind, Exclude<KindFilter, "all">> = {
@@ -124,6 +132,7 @@ const KIND_GROUP: Record<ActivityKind, Exclude<KindFilter, "all">> = {
   install_link: "install",
   cheat_download: "upload",
   payload_download: "download",
+  schedule: "schedule",
 };
 
 export type OutcomeFilter = "all" | "done" | "failed" | "stopped";
@@ -164,7 +173,8 @@ export function loadEntries(raw: string | null, now: number): ActivityEntry[] {
       label: typeof e.label === "string" ? e.label : "",
       endedAt: typeof e.endedAt === "number" ? e.endedAt : null,
     };
-    const followed = (entry.transfers && entry.transfers.length > 0) || typeof entry.build === "string";
+    const followed =
+      (entry.transfers && entry.transfers.length > 0) || typeof entry.build === "string" || !!entry.queueItem;
     if (entry.outcome === "running" && !followed) {
       entry.outcome = "stopped";
       entry.endedAt = now;
@@ -214,7 +224,8 @@ export function transfersOutcome(
     }
     bytes += t.bytesDone;
     totalBytes += t.bytesTotal;
-    if (t.state === "queued" || t.state === "running") running = true;
+    // A paused upload has not ended: it goes on when resumed.
+    if (t.state === "queued" || t.state === "running" || t.state === "paused") running = true;
     else if (t.state === "failed") {
       failed = true;
       error ??= t.error;

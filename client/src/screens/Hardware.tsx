@@ -5,6 +5,7 @@ import { EngineError, getTemps, needsNewerHelper, statPath } from "../api/engine
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
 import { DriveSpace } from "../components/DriveSpace";
+import { NetworkCard } from "../components/NetworkCard";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { LOW_SPACE_BYTES, driveRows } from "../lib/drives";
 import {
@@ -104,6 +105,8 @@ function HardwareView({ ps4 }: { ps4: SavedConsole }) {
           ))}
         </ul>
       </Card>
+
+      <NetworkCard addr={ps4.addr} ready={reads} />
     </div>
   );
 }

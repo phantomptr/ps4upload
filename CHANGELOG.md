@@ -93,6 +93,36 @@ What's new in PS4Upload, written for humans.
   on it like one on this computer, and any file or folder on it can be sent to the PS4 (copied
   here first, then uploaded). Passwords are stored encrypted on this computer and never shown or
   logged. Not tried on a PS4 yet.
+- **Network check and speed test.** On Hardware, find out why uploads are slow: the app looks at
+  how this computer reaches the PS4 (cable, Wi-Fi, a VPN; a cable's speed) and how fast the PS4
+  answers, then measures the real speed both ways with a test file (it goes in /data/ps4upload on
+  the PS4 and is removed afterwards). It ends with plain advice, like using a cable or turning a
+  VPN off. Not tried on a PS4 yet.
+- **Scheduled tasks.** In Settings, have the engine do something at a time of day: back up a
+  PS4's changed saves, look for leftovers to clean up (nothing is deleted), put a PS4 in rest
+  mode (only when nothing is uploading or installing), or remind you of something. Every day,
+  on chosen days, or once. They run with no window open while the engine runs; a time missed
+  while it was off is shown, not run late. Each run shows in Activity. Not tried on a PS4 yet.
+- **Automatic save backups.** On Saves, turn on automatic backups for a PS4: the engine copies
+  the saves that changed to your computer every hour (or 15 minutes, 6 hours, a day) and when the
+  PS4 comes back on, with no window open needed, and keeps the last few versions of each game
+  (you choose how many and where). Versions shows a game's backups, newest first, and puts one
+  back. Saves of a game that is open wait for the next time. As before, a PS4 save backup goes
+  back only to the same PS4 and user. Not tried on a PS4 yet.
+- **One queue, kept by the engine.** Installs now wait in the engine's own queue for each PS4
+  instead of in the app window: the list stays after you restart the app or the engine, and the
+  desktop app, the web UI and an AI assistant all see and change the same one. Installs from a
+  link or a network source and archive uploads (for an AI assistant) queue the same way, and
+  "rest mode after the jobs finish" waits for the queue to be empty. Transfers shows
+  what waits on each PS4, with Move up, Pause, Resume and Remove; the queue waits while the
+  PS4's helper is not answering instead of failing everything. What the queue runs shows in
+  Activity with the same messages and system notifications as a job started in the app. AI
+  assistants get `queue_*` tools for it. Not tried on a PS4 yet.
+- **Upload controls.** On Transfers, pause an upload and resume it later from where it stopped,
+  or press Send now to run a waiting upload next: the one running pauses for it and goes on by
+  itself afterwards. Set a speed limit for uploads (MB/s) so the rest of your network stays
+  usable. An upload that stops moving for a minute says so, with what to check. Not tried on a
+  PS4 yet.
 - **Home.** Once a PS4 is added the app opens on Home: the PS4's name, model and firmware, whether
   the helper runs (with Send or Update right there), free space on each drive, temperatures,
   whether a game is open, what is running now, your last few Activity entries, and one-click ways
