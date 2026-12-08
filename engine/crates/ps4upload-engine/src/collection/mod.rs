@@ -17,7 +17,7 @@ pub mod online;
 use std::collections::{HashMap, HashSet};
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use axum::extract::{Path as UrlPath, Query, State};
 use axum::http::{header, StatusCode};
@@ -101,9 +101,10 @@ pub fn clean_folders(list: &[String]) -> Result<Vec<String>, String> {
         if f.is_empty() {
             continue;
         }
-        if !Path::new(f).is_absolute() {
+        if !Path::new(f).is_absolute() && !crate::sources::path::is_remote(f) {
             return Err(format!(
-                "{f} is not a full path of a folder on this computer"
+                "{f} is not a full path of a folder on this computer, nor a remote:// folder of a \
+                 saved network source"
             ));
         }
         if !out.iter().any(|o| o == f) {
@@ -134,23 +135,26 @@ pub fn trash_available() -> bool {
 }
 
 /// What the watched places hold.
+#[derive(Default)]
 pub struct Gathered {
     pub found: Vec<Found>,
     pub unreadable: Vec<Value>,
     pub truncated: Vec<String>,
+    /// Folders on this computer that are not there now.
     pub missing: Vec<String>,
+    /// Folders on network sources that could not be read now: `{folder, why}`.
+    pub source_errors: Vec<Value>,
 }
 
-/// The packages in the watched folders. Blocking: call it off the async threads.
+/// The packages in the watched folders on this computer (`remote://` folders are left to
+/// [`gather_sources`]). Blocking: call it off the async threads.
 pub fn gather(folders: &[String], cache: &LibraryCache) -> Gathered {
-    let mut g = Gathered {
-        found: Vec::new(),
-        unreadable: Vec::new(),
-        truncated: Vec::new(),
-        missing: Vec::new(),
-    };
+    let mut g = Gathered::default();
     let mut seen = HashSet::new();
     for (rank, folder) in folders.iter().enumerate() {
+        if crate::sources::path::is_remote(folder) {
+            continue;
+        }
         let dir = PathBuf::from(folder);
         if !dir.is_dir() {
             g.missing.push(folder.clone());
@@ -182,6 +186,54 @@ pub fn gather(folders: &[String], cache: &LibraryCache) -> Gathered {
     g
 }
 
+/// Adds the packages in the watched folders on saved network sources (`remote://<id>/<path>`),
+/// read as the library reads them there. A source that does not answer is named, not fatal.
+pub async fn gather_sources(folders: &[String], cache: &Arc<LibraryCache>, g: &mut Gathered) {
+    let mut seen = HashSet::new();
+    for (rank, folder) in folders.iter().enumerate() {
+        if !crate::sources::path::is_remote(folder) {
+            continue;
+        }
+        let found = match crate::sources::api::walk(folder, library::MAX_WALK).await {
+            Ok(v) => v,
+            Err(e) => {
+                g.source_errors
+                    .push(json!({ "folder": folder, "why": e.to_string() }));
+                continue;
+            }
+        };
+        if found.len() >= library::MAX_WALK {
+            g.truncated.push(folder.clone());
+        }
+        let mut pkgs = 0;
+        for (path, e) in found {
+            if e.is_dir || e.name.starts_with('.') || !e.name.to_ascii_lowercase().ends_with(".pkg")
+            {
+                continue;
+            }
+            pkgs += 1;
+            if pkgs > library::MAX_FILES {
+                g.truncated.push(folder.clone());
+                break;
+            }
+            if !seen.insert(path.clone()) {
+                continue;
+            }
+            let stamp = (e.size, e.mtime.unwrap_or(0).max(0) as u64);
+            match library::remote_package(cache, &path, Some(stamp)).await {
+                Ok(pkg) => g.found.push(Found {
+                    pkg,
+                    origin: Origin::Source,
+                    place: folder.clone(),
+                    place_rank: rank,
+                }),
+                Err(why) => g.unreadable.push(json!({ "path": path, "why": why })),
+            }
+        }
+    }
+    g.truncated.dedup();
+}
+
 /// The last packages found, per engine data folder: the covers read from them without walking
 /// the folders again.
 fn last_found() -> &'static Mutex<HashMap<Option<PathBuf>, Vec<Package>>> {
@@ -204,7 +256,9 @@ async fn walk(st: &AppState) -> Result<(Settings, Gathered), Box<Response>> {
     let settings = load_settings(st.data_dir.as_deref());
     let cache = st.library.clone();
     let folders = settings.folders.clone();
-    let gathered = tokio::task::spawn_blocking(move || gather(&folders, &cache))
+    let local = folders.clone();
+    let local_cache = cache.clone();
+    let mut gathered = tokio::task::spawn_blocking(move || gather(&local, &local_cache))
         .await
         .map_err(|_| {
             Box::new(api_err(
@@ -213,6 +267,7 @@ async fn walk(st: &AppState) -> Result<(Settings, Gathered), Box<Response>> {
                 "the scan stopped",
             ))
         })?;
+    gather_sources(&folders, &cache, &mut gathered).await;
     last_found()
         .lock()
         .unwrap_or_else(|e| e.into_inner())
@@ -324,6 +379,7 @@ pub async fn get_library(State(st): State<AppState>, Query(q): Query<AddrQuery>)
         "unreadable": b.gathered.unreadable,
         "truncated": b.gathered.truncated,
         "missing_folders": b.gathered.missing,
+        "source_errors": b.gathered.source_errors,
         "ps4": b.ps4,
         "ps4_error": b.ps4_error,
         "totals": totals,
@@ -417,7 +473,15 @@ pub async fn get_cover(
         },
     };
     if let Some(p) = cover_package(&pkgs, &id) {
-        if let Ok(Ok(png)) = tokio::task::spawn_blocking(move || library::read_icon(&p)).await {
+        let png = if crate::sources::path::is_remote(&p.path) {
+            library::read_remote_icon(&p).await.ok()
+        } else {
+            tokio::task::spawn_blocking(move || library::read_icon(&p))
+                .await
+                .ok()
+                .and_then(Result::ok)
+        };
+        if let Some(png) = png {
             return image(png);
         }
     }

@@ -262,3 +262,37 @@ async fn a_same_copy_that_changed_is_not_removed() {
         .contains("not the same file"));
     assert!(copy.exists());
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_network_source_folder_that_does_not_answer_is_named() {
+    let work = TempDir::new("collection-remote");
+    fixture::write(&work.0.join("a"), "re2.pkg", &fixture::Pkg::default());
+    let mut st = state(None);
+    st.data_dir = Some(work.0.join("data"));
+    let a = start(st).await;
+    let body = json!({
+        "folders": [work.0.join("a").display().to_string(), "remote://no-such-source/games"],
+    });
+    let (code, v) = req(
+        a,
+        "PUT",
+        "/api/collection/settings",
+        body.to_string().as_bytes(),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    let (code, v) = req(a, "GET", "/api/collection/library", b"").await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(
+        v["titles"].as_array().unwrap().len(),
+        1,
+        "the folder here still counts"
+    );
+    assert_eq!(
+        v["source_errors"][0]["folder"], "remote://no-such-source/games",
+        "{v}"
+    );
+    assert!(v["source_errors"][0]["why"]
+        .as_str()
+        .is_some_and(|w| !w.is_empty()));
+}

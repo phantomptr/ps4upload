@@ -215,8 +215,8 @@ has the name: never replaced), `duplicate` (another package in the list gets tha
 | Route | Answer |
 |---|---|
 | `GET /api/collection/settings` | `{"folders":[…],"online_covers","trash"}`; `trash`: removed copies can go to this computer's trash |
-| `PUT /api/collection/settings` `{"folders"?,"online_covers"?}` | The settings as kept; a folder that is not a full path: 400 `bad_request` (at most 50) |
-| `GET /api/collection/library[?addr=<PS4>]` | `{"folders","titles":[<title>],"unreadable":[{"path","why"}],"truncated":[folder],"missing_folders":[folder],"ps4","ps4_error","totals":{"titles","packages","size","reclaimable","update_available","not_installed","on_ps4_only"}}` |
+| `PUT /api/collection/settings` `{"folders"?,"online_covers"?}` | The settings as kept; a folder that is neither a full path here nor a `remote://` folder of a saved network source: 400 `bad_request` (at most 50) |
+| `GET /api/collection/library[?addr=<PS4>]` | `{"folders","titles":[<title>],"unreadable":[{"path","why"}],"truncated":[folder],"missing_folders":[folder],"source_errors":[{"folder","why"}],"ps4","ps4_error","totals":{"titles","packages","size","reclaimable","update_available","not_installed","on_ps4_only"}}` |
 | `GET /api/collection/games/{id}[?addr=<PS4>]` | One `<title>` (with `"ps4"`, `"ps4_error"`); not in the collection: 404 `not_found` |
 | `GET /api/collection/games/{id}/cover[?addr=<PS4>]` | The game's picture (PNG or JPEG); none: 404 `not_found` |
 | `GET /api/collection/extras` | `{"sets":[{"title_id","name","kind","reason":"same"\|"older","keep","keep_version","extra":[{"path","version","size"}],"bytes"}],"same_bytes","older_bytes","trash"}` |
@@ -224,7 +224,9 @@ has the name: never replaced), `duplicate` (another package in the list gets tha
 | `GET /api/collection/export?format=csv\|json[&addr=<PS4>]` | The list as a file to save (`ps4-games.csv`, `ps4-games.json`); another format: 400 `bad_request` |
 
 The collection is the packages in the folders it watches (and their subfolders, read as
-`library/scan` reads them; a file under two watched folders counts once) and, with a PS4, the
+`library/scan` reads them; a file under two watched folders counts once), on this computer or on
+a saved network source (`remote://<id>/<path>`; one that does not answer is in `source_errors`,
+the rest still counts), and, with a PS4, the
 games installed there, grouped by title ID: the game, its updates and add-ons. A `<title>` is
 `{"title_id","name","state","installed"?:{"version","location","size","add_ons"},"newest_version",
 "has_package_icon","copies":[…],"add_ons":[{"content_id","title","owned","installed"?}],
@@ -232,7 +234,7 @@ games installed there, grouped by title ID: the game, its updates and add-ons. A
 "update","version"}}`. `state`: `up_to_date`, `update_available` (an update here is newer than the
 PS4's version), `not_installed`, `needs_game` (only updates or add-ons here, the game not on the
 PS4), `on_ps4_only` (installed, no package here), `unknown` (no PS4 named or it did not answer:
-`ps4_error` says why). A copy is a package as `library/scan` gives it plus `"origin":"folder"`,
+`ps4_error` says why). A copy is a package as `library/scan` gives it plus `"origin":"folder"|"source"`,
 `"place"` (the watched folder), `"on_ps4"`, `"newest"` (the newest of its kind, or of its add-on),
 and, for an extra copy, `"extra":"same"|"older"` and `"kept"` (the copy kept). `install_next` is
 what to install, in order, so the PS4 has the newest of everything here: the game first when it
@@ -242,7 +244,8 @@ newer update here that `POST /api/fpkg/build` can make into one package.
 Extra copies: `same` is the same package (content ID, version and size) as the copy kept, which
 is in an earlier watched folder (then the shorter path); `older` is an older version of a game,
 update or add-on you also have newer. `reclaimable` counts only `same` copies. `extras/remove`
-takes only paths the extras list names at that moment; the copy kept must still be there, and a
+takes only paths the extras list names at that moment (copies on this computer whose kept copy
+is on this computer too: a network source is never written to); the copy kept must still be there, and a
 `same` copy must still be the same file (its size and header). Removed copies go to this
 computer's trash unless `for_good`.
 

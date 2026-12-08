@@ -10,14 +10,16 @@ use serde::Serialize;
 use crate::games::Game;
 use crate::library::{cmp_version, status_on_ps4, Package};
 
-/// Where a copy was found. Folders on this computer for now; another kind of place (a network
-/// source) is one more variant here, and its copies join the same grouping through
-/// [`super::Found`].
+/// Where a copy was found. Another kind of place is one more variant here; its copies join the
+/// same grouping through [`Found`].
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Origin {
     /// A folder on this computer the Collection watches.
     Folder,
+    /// A folder on a saved network source (`remote://`): read-only, so its copies are never
+    /// offered for removal.
+    Source,
 }
 
 /// One package file found, before grouping.
@@ -436,7 +438,7 @@ fn make_title(
         size: copies.iter().map(|c| c.pkg.size).sum(),
         reclaimable: copies
             .iter()
-            .filter(|c| c.extra == Some(Extra::Same))
+            .filter(|c| c.extra == Some(Extra::Same) && removable(c, &copies))
             .map(|c| c.pkg.size)
             .sum(),
         copies,
@@ -446,6 +448,16 @@ fn make_title(
         install_next_size,
         merge,
     }
+}
+
+/// An extra copy that may be removed: it is on this computer, and so is the copy kept.
+fn removable(c: &PkgCopy, copies: &[PkgCopy]) -> bool {
+    c.origin == Origin::Folder
+        && c.kept.as_ref().is_some_and(|keep| {
+            copies
+                .iter()
+                .any(|k| &k.pkg.path == keep && k.origin == Origin::Folder)
+        })
 }
 
 /// One set of extra copies: the copy kept and the ones that could go.
@@ -476,6 +488,9 @@ pub fn extra_sets(titles: &[Title]) -> Vec<ExtraSet> {
             let (Some(reason), Some(keep)) = (c.extra, c.kept.as_ref()) else {
                 continue;
             };
+            if !removable(c, &t.copies) {
+                continue;
+            }
             let item = ExtraCopy {
                 path: c.pkg.path.clone(),
                 version: c.pkg.version.clone(),
@@ -727,6 +742,38 @@ mod tests {
         assert_eq!(t.len(), 1);
         assert_eq!(t[0].name, "odd.pkg");
         assert_eq!(t[0].title_id, "");
+    }
+
+    #[test]
+    fn copies_on_a_network_source_are_never_offered_for_removal() {
+        let mut net = found(
+            pkg(
+                "remote://nas/games/re2.pkg",
+                "game",
+                "CUSA33878",
+                "01.00",
+                GAME,
+                100,
+            ),
+            0,
+        );
+        net.origin = Origin::Source;
+        // The copy kept is on the source: the one here is not offered either.
+        let here = found(
+            pkg("/f1/re2.pkg", "game", "CUSA33878", "01.00", GAME, 100),
+            1,
+        );
+        let t = titles(vec![net.clone(), here.clone()], None);
+        assert_eq!(t[0].copies[1].extra, Some(Extra::Same));
+        assert_eq!(t[0].reclaimable, 0, "the copy kept is not here");
+        assert!(extra_sets(&t).is_empty());
+        // Kept here, extra on the source: shown as extra, not offered, not counted.
+        net.place_rank = 2;
+        let t = titles(vec![net, here], None);
+        assert_eq!(t[0].copies[1].origin, Origin::Source);
+        assert_eq!(t[0].copies[1].extra, Some(Extra::Same));
+        assert_eq!(t[0].reclaimable, 0);
+        assert!(extra_sets(&t).is_empty());
     }
 
     #[test]

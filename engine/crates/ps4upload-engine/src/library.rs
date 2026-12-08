@@ -24,7 +24,7 @@ use crate::{api_err, AppState};
 
 pub(crate) const MAX_FILES: usize = 5000;
 /// Files a scan of a network source walks at most (packages and everything else).
-const MAX_WALK: usize = 50_000;
+pub(crate) const MAX_WALK: usize = 50_000;
 const MAX_DEPTH: usize = 6;
 const SFO_ID: u32 = 0x1000;
 const SFO_MAX: u32 = 64 << 10;
