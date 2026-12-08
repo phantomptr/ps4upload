@@ -2616,6 +2616,60 @@ async fn auto_pass_after(a: SocketAddr, after_ms: u64) -> serde_json::Value {
     panic!("no backup pass: {}", auto_state(a).await);
 }
 
+/// A save with one half missing on the PS4 leaves no empty file in the backup (a restore would
+/// upload it), and a backup goes back only to the game it was made of.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_save_backup_keeps_only_what_it_read_and_restores_only_its_own_game() {
+    let node = TestNode::start().await;
+    let save = "/user/home/10c8cf6e/savedata/CUSA00001";
+    node.put(&format!("{save}/sdimg_SAVE0"), data(3000));
+    let a = start(state(Some(node.client.clone()))).await;
+    let dest = node.scratch().join("backups");
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/saves/backup",
+        &body(json!({"addr": "127.0.0.1", "title_id": "CUSA00001", "dest": dest})),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["files"], 1, "{v}");
+    let folder = std::path::PathBuf::from(v["folder"].as_str().unwrap());
+    let user = folder.join("10c8cf6e");
+    assert_eq!(std::fs::read(user.join("sdimg_SAVE0")).unwrap(), data(3000));
+    assert!(!user.join("SAVE0.bin").exists(), "an empty half was left");
+    assert_eq!(
+        crate::saves::backup_title(&folder).as_deref(),
+        Some("CUSA00001")
+    );
+
+    for (tid, reason) in [("CUSA00002", "wrong_title"), ("CUSA00001", "")] {
+        let (code, v) = req(
+            a,
+            "POST",
+            "/api/ps4/saves/restore",
+            &body(json!({"addr": "127.0.0.1", "title_id": tid, "folder": folder})),
+        )
+        .await;
+        if reason.is_empty() {
+            assert_ne!(v["reason"], "wrong_title", "{v}");
+        } else {
+            assert_eq!((code, v["reason"].as_str()), (400, Some(reason)), "{v}");
+        }
+    }
+    // A folder that names no game at all.
+    let stray = node.scratch().join("stray");
+    std::fs::create_dir_all(stray.join("10c8cf6e")).unwrap();
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/saves/restore",
+        &body(json!({"addr": "127.0.0.1", "title_id": "CUSA00001", "folder": stray})),
+    )
+    .await;
+    assert_eq!((code, v["reason"].as_str()), (400, Some("wrong_title")));
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn saves_are_backed_up_when_they_change_keeping_a_few_versions() {
     let node = TestNode::start().await;

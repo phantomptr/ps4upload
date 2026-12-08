@@ -42,6 +42,16 @@ struct Job {
     folder: String,
     error: Option<String>,
     skipped: Vec<String>,
+    /// When it ended: kept [`KEEP_FINISHED`] after that.
+    ended: Option<std::time::Instant>,
+}
+
+/// How long a backup that ended can still be asked about.
+const KEEP_FINISHED: std::time::Duration = std::time::Duration::from_secs(60 * 60);
+
+/// Forgets the backups that ended more than `keep` ago.
+fn prune(m: &mut HashMap<String, (Job, Arc<AtomicBool>)>, keep: std::time::Duration) {
+    m.retain(|_, (j, _)| j.ended.is_none_or(|at| at.elapsed() < keep));
 }
 
 type Jobs = Mutex<HashMap<String, (Job, Arc<AtomicBool>)>>;
@@ -116,6 +126,7 @@ pub async fn start(State(st): State<AppState>, Json(b): Json<StartBody>) -> Resp
     let cancel = Arc::new(AtomicBool::new(false));
     {
         let mut m = jobs().lock().unwrap_or_else(|e| e.into_inner());
+        prune(&mut m, KEEP_FINISHED);
         if m.values()
             .any(|(j, _)| j.addr == addr && j.state == "running")
         {
@@ -143,16 +154,19 @@ pub async fn start(State(st): State<AppState>, Json(b): Json<StartBody>) -> Resp
     let (st2, id2) = (st.clone(), id.clone());
     tokio::spawn(async move {
         let r = run(&st2, &c, &addr, &folder, &id2, &cancel).await;
-        update(&id2, |j| match r {
-            Ok(()) => j.state = "done",
-            Err(e) if cancel.load(Ordering::Relaxed) => {
-                j.state = "cancelled";
-                j.error = Some(e);
+        update(&id2, |j| {
+            match r {
+                Ok(()) => j.state = "done",
+                Err(e) if cancel.load(Ordering::Relaxed) => {
+                    j.state = "cancelled";
+                    j.error = Some(e);
+                }
+                Err(e) => {
+                    j.state = "failed";
+                    j.error = Some(e);
+                }
             }
-            Err(e) => {
-                j.state = "failed";
-                j.error = Some(e);
-            }
+            j.ended = Some(std::time::Instant::now());
         });
     });
     let m = jobs().lock().unwrap_or_else(|e| e.into_inner());
@@ -420,6 +434,28 @@ pub fn checklist(manifest: &Value) -> String {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    #[test]
+    fn backups_that_ended_long_ago_are_forgotten() {
+        let job = |ended: Option<u64>| {
+            let j = Job {
+                ended: ended.and_then(|ago| {
+                    std::time::Instant::now().checked_sub(std::time::Duration::from_secs(ago))
+                }),
+                ..Job::default()
+            };
+            (j, Arc::new(AtomicBool::new(false)))
+        };
+        let mut m = HashMap::new();
+        m.insert("running".to_string(), job(None));
+        m.insert("recent".to_string(), job(Some(5)));
+        m.insert("old".to_string(), job(Some(7200)));
+        prune(&mut m, KEEP_FINISHED);
+        let mut left: Vec<_> = m.keys().cloned().collect();
+        left.sort();
+        assert_eq!(left, ["recent", "running"]);
+    }
     #[test]
     fn the_checklist_names_the_users_and_their_ids() {
         let m = serde_json::json!({

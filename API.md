@@ -542,9 +542,9 @@ a 5 GB game installed in about 40 s; an installed package answers 0x80990088.
 | Route | Answer |
 |---|---|
 | `GET /api/ps4/saves?addr=` | `{"titles":[{"user":"10c8cf6e","title_id","size","saves":[{"name","size","complete"}]}]}` |
-| `POST /api/ps4/saves/backup` `{"addr","title_id","dest"?}` | `{"ok":true,"title_id","folder","files","bytes"}`: every save of the title into `<dest or data folder/save-backups>/<title>/<YYYYMMDD-HHMMSS>/<user>/` plus `backup.json` |
+| `POST /api/ps4/saves/backup` `{"addr","title_id","dest"?}` | `{"ok":true,"title_id","folder","files","bytes"}`: every save of the title into `<dest or data folder/save-backups>/<title>/<YYYYMMDD-HHMMSS>/<user>/` plus `backup.json`. A half of a save the PS4 does not have leaves no file |
 
-| `POST /api/ps4/saves/restore` `{"addr","title_id","folder":"<a backup folder>"}` | `{"ok":true,"title_id","safety_backup","transfers":[ids],"users":[..],"skipped":[{"user","why"}]}`; a game running: 409 `game_running`; nothing that fits: 400 `nothing_to_restore` |
+| `POST /api/ps4/saves/restore` `{"addr","title_id","folder":"<a backup folder>"}` | `{"ok":true,"title_id","safety_backup","transfers":[ids],"users":[..],"skipped":[{"user","why"}]}`; a game running: 409 `game_running`; nothing that fits: 400 `nothing_to_restore`; a backup of another game (its `backup.json`, else the folder it is in, names the title): 400 `wrong_title` |
 
 Saves are `/user/home/<user>/savedata/<title>/sdimg_<name>` (the encrypted image) and
 `<name>.bin` (its key). A backup copies them as they are, read-only on the PS4; it goes back to the
@@ -615,9 +615,9 @@ about for a minute stops. Not tried on a PS4 yet.
 | Route | Answer |
 |---|---|
 | `POST /api/ps4/cleanup/scan` `{"addr"}` | the scan's status (as disk usage's), with its `id`; another walk on this PS4: 409 `busy` |
-| `GET /api/ps4/cleanup/scan/{id}` | the status; once done also `"items":[{"path","kind":"package"\|"partial"\|"empty_folder","size","mtime"}],"total_bytes"` |
+| `GET /api/ps4/cleanup/scan/{id}` | the status; once done also `"items":[{"path","kind":"package"\|"partial"\|"empty_folder","size","mtime"}],"total_bytes"`. An `.ava-part` that an upload from this engine is still writing, waits to write or will resume into is not listed |
 | `POST /api/ps4/cleanup/scan/{id}/cancel` | the status, with what was found so far |
-| `POST /api/ps4/cleanup/delete` `{"addr","paths":[...]}` | `{"jobs":[{"path","job"}],"refused":[{"path","reason":"not_allowed"}]}`: one delete job each (see Jobs) |
+| `POST /api/ps4/cleanup/delete` `{"addr","paths":[...]}` | `{"jobs":[{"path","job"}],"refused":[{"path","reason":"not_allowed"\|"busy"}]}`: one delete job each (see Jobs); `busy` is an `.ava-part` an upload is still using |
 
 The scan walks `/data` (12 folders deep, 50,000 folders, 5 minutes at most) and lists `.pkg` files
 (installing copies the game, so the file is not needed afterwards), unfinished uploads (a
