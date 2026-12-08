@@ -75,6 +75,9 @@ export const RULES = [
   // Bundled into the app's About screen (client/vite.config.ts reads it at build time) and read
   // by src/lib/changelog.test.ts: the docs job runs that test and the web build.
   { pattern: "CHANGELOG.md", lanes: ["docs"] },
+  // Embedded by the engine (its MCP server serves it to agents, and a test checks it names
+  // every destructive tool).
+  { pattern: "API.md", lanes: ["engine"] },
 
   // Words only.
   { pattern: "*.md", lanes: [] },

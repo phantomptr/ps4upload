@@ -1,0 +1,304 @@
+//! Every route of the engine's API, by method and path: what `ps4upload://catalog` answers, and
+//! what `api_request` can reach. A test below keeps this the same as the router: a route added
+//! without being listed here fails it, and so does one removed. Another keeps `api/openapi.json`
+//! the same as the router.
+//!
+//! The description of each route's fields belongs to the OpenAPI document; this is the list an
+//! agent needs to know what to ask for.
+
+use serde_json::{json, Value};
+
+/// Percent-escapes undone and letters lowered, `.` and repeated or trailing slashes gone.
+fn plain_path(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut decoded = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let hex = (bytes[i] == b'%')
+            .then(|| bytes.get(i + 1..i + 3))
+            .flatten()
+            .and_then(|h| std::str::from_utf8(h).ok())
+            .and_then(|h| u8::from_str_radix(h, 16).ok());
+        match hex {
+            Some(b) => {
+                decoded.push(b);
+                i += 3;
+            }
+            None => {
+                decoded.push(bytes[i]);
+                i += 1;
+            }
+        }
+    }
+    let text = String::from_utf8_lossy(&decoded).to_ascii_lowercase();
+    let mut segments: Vec<&str> = Vec::new();
+    for segment in text.trim().split(['/', '\\']) {
+        match segment {
+            "" | "." => {}
+            ".." => {
+                segments.pop();
+            }
+            name => segments.push(name),
+        }
+    }
+    format!("/{}", segments.join("/"))
+}
+
+/// `path` names the switch that decides whether agents can change things (`access.rs`), however it
+/// is written: percent-escapes, case, repeated or trailing slashes, `.` and `..`.
+pub(crate) fn reaches_agent_access(path: &str) -> bool {
+    let plain = plain_path(path);
+    let route = super::access::ROUTE;
+    plain == route
+        || plain
+            .strip_prefix(route)
+            .is_some_and(|rest| rest.starts_with('/'))
+}
+
+/// `(method, path)` of every route of the API a tool can call, sorted by path, then method. The
+/// MCP endpoint itself and the owner's switch for agents (`/mcp`, `/api/mcp/access`) are not in
+/// it: they are not for a tool to call.
+pub(crate) const ROUTES: &[(&str, &str)] = &[
+    ("POST", "/api/bugreport"),
+    ("GET", "/api/consoles/discover"),
+    ("GET", "/api/library/scan"),
+    ("GET", "/api/logs/recent"),
+    ("GET", "/api/openapi.json"),
+    ("POST", "/api/payload/send"),
+    ("POST", "/api/ps4/apps/launch"),
+    ("GET", "/api/ps4/apps/running"),
+    ("POST", "/api/ps4/apps/stop"),
+    ("GET", "/api/ps4/cheats"),
+    ("POST", "/api/ps4/cheats/add"),
+    ("POST", "/api/ps4/fs/delete"),
+    ("GET", "/api/ps4/fs/download"),
+    ("GET", "/api/ps4/fs/freespace"),
+    ("GET", "/api/ps4/fs/list"),
+    ("POST", "/api/ps4/fs/mkdir"),
+    ("POST", "/api/ps4/fs/rename"),
+    ("GET", "/api/ps4/fs/stat"),
+    ("GET", "/api/ps4/games"),
+    ("GET", "/api/ps4/games/icon"),
+    ("POST", "/api/ps4/install"),
+    ("GET", "/api/ps4/install/probe"),
+    ("GET", "/api/ps4/install/status"),
+    ("POST", "/api/ps4/install/stream"),
+    ("GET", "/api/ps4/jobs"),
+    ("POST", "/api/ps4/jobs/{id}/cancel"),
+    ("GET", "/api/ps4/log-level"),
+    ("POST", "/api/ps4/log-level"),
+    ("GET", "/api/ps4/logs"),
+    ("POST", "/api/ps4/pair"),
+    ("POST", "/api/ps4/payloads/send"),
+    ("POST", "/api/ps4/power"),
+    ("GET", "/api/ps4/saves"),
+    ("POST", "/api/ps4/saves/backup"),
+    ("POST", "/api/ps4/saves/restore"),
+    ("POST", "/api/ps4/shutdown"),
+    ("GET", "/api/ps4/status"),
+    ("GET", "/api/ps4/temps"),
+    ("POST", "/api/ps4/uninstall"),
+    ("GET", "/api/ps4/volumes"),
+    ("GET", "/api/transfers"),
+    ("POST", "/api/transfers"),
+    ("POST", "/api/transfers/{id}/cancel"),
+    ("POST", "/api/transfers/{id}/retry"),
+    ("GET", "/api/update/check"),
+    ("GET", "/api/version"),
+];
+
+/// The catalog as `ps4upload://catalog` serves it.
+pub(crate) fn as_json() -> Value {
+    let routes: Vec<Value> = ROUTES
+        .iter()
+        .map(|(method, path)| json!({ "method": method, "path": path }))
+        .collect();
+    json!({
+        "count": routes.len(),
+        "how_to_call": "Use the api_request tool with a route's method and path, and api_describe \
+                        for its fields. Most routes name a PS4 as `addr`: in the query for a GET, \
+                        in the body for a POST. A {name} in a path is a value to fill in.",
+        "routes": routes,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeSet;
+
+    /// One function of a source file, up to its closing brace at the start of a line.
+    fn function<'a>(source: &'a str, signature: &str) -> &'a str {
+        let start = source
+            .find(signature)
+            .unwrap_or_else(|| panic!("{signature} is gone: this test must follow it"));
+        let rest = &source[start..];
+        let end = rest.find("\n}\n").expect("the function has an end");
+        &rest[..end]
+    }
+
+    /// The `.route(path, method(handler).method(handler))` calls in `source`. Only names called at
+    /// the top level of the call count: `map.get(key)` inside a handler closure is deeper.
+    fn routes_in(source: &str) -> Vec<(String, String)> {
+        const CALL: &str = ".route(";
+        let bytes = source.as_bytes();
+        let mut out = Vec::new();
+        let mut from = 0;
+        while let Some(found) = source[from..].find(CALL) {
+            let mut at = from + found + CALL.len();
+            while bytes[at].is_ascii_whitespace() {
+                at += 1;
+            }
+            let rest = &source[at..];
+            let Some(literal) = rest.strip_prefix('"') else {
+                panic!(
+                    "add this route's path to the scan: {}",
+                    &rest[..40.min(rest.len())]
+                );
+            };
+            let end = literal.find('"').expect("the path ends");
+            let (path, after_path) = (&literal[..end], at + 1 + end + 1);
+            let mut depth = 1;
+            let mut in_string = false;
+            let mut methods = 0;
+            let mut p = after_path;
+            while depth > 0 {
+                let byte = bytes[p];
+                if in_string {
+                    match byte {
+                        b'\\' => p += 1,
+                        b'"' => in_string = false,
+                        _ => {}
+                    }
+                } else {
+                    match byte {
+                        b'"' => in_string = true,
+                        b'(' => {
+                            let name_start = source[..p]
+                                .rfind(|c: char| !(c.is_alphanumeric() || c == '_'))
+                                .map_or(0, |i| i + 1);
+                            let name = &source[name_start..p];
+                            if depth == 1
+                                && matches!(name, "get" | "post" | "put" | "delete" | "patch")
+                            {
+                                out.push((name.to_ascii_uppercase(), path.to_string()));
+                                methods += 1;
+                            }
+                            depth += 1;
+                        }
+                        b')' => depth -= 1,
+                        _ => {}
+                    }
+                }
+                p += 1;
+            }
+            assert!(methods > 0, "no method found for {path}");
+            from = p;
+        }
+        out
+    }
+
+    /// Every route the engine mounts: `router` in `lib.rs`, with the MCP routes it merges.
+    fn mounted_routes() -> Vec<(String, String)> {
+        let lib = function(include_str!("../lib.rs"), "pub fn router(");
+        let mut routes = routes_in(lib);
+        routes.extend(routes_in(function(
+            include_str!("http.rs"),
+            "pub(crate) fn router(",
+        )));
+        routes
+    }
+
+    /// Not an API route to call: the MCP endpoint, and the owner's switch for agents.
+    fn not_for_tools(path: &str) -> bool {
+        path == "/mcp" || path == super::super::access::ROUTE
+    }
+
+    #[test]
+    fn the_catalog_is_exactly_what_the_router_mounts() {
+        let mounted: BTreeSet<(String, String)> = mounted_routes()
+            .into_iter()
+            .filter(|(_, path)| !not_for_tools(path))
+            .collect();
+        let listed: BTreeSet<(String, String)> = ROUTES
+            .iter()
+            .map(|(method, path)| (method.to_string(), path.to_string()))
+            .collect();
+        let missing: Vec<_> = mounted.difference(&listed).collect();
+        assert!(
+            missing.is_empty(),
+            "routes missing from mcp/catalog_routes.rs: {missing:?}"
+        );
+        let stale: Vec<_> = listed.difference(&mounted).collect();
+        assert!(
+            stale.is_empty(),
+            "routes in mcp/catalog_routes.rs that nothing mounts: {stale:?}"
+        );
+        let mut sorted = ROUTES.to_vec();
+        sorted.sort_by(|a, b| a.1.cmp(b.1).then(a.0.cmp(b.0)));
+        assert_eq!(sorted, ROUTES, "keep ROUTES sorted by path, then method");
+    }
+
+    #[test]
+    fn the_router_merges_only_what_the_tests_read() {
+        // A new sub-router would otherwise add routes the tests above never see.
+        let lib = function(include_str!("../lib.rs"), "pub fn router(");
+        let merged: Vec<&str> = lib
+            .match_indices(".merge(")
+            .map(|(at, call)| {
+                let rest = lib[at + call.len()..].trim_start();
+                let end = rest.find(['(', ')']).expect("a merge names something");
+                &rest[..end]
+            })
+            .collect();
+        assert_eq!(merged, ["mcp::router"]);
+    }
+
+    /// `api/openapi.json` is generated from the source, and read back here with a different scan,
+    /// so a route that one of them misses fails. Regenerate: `cargo run -p ps4upload-apidoc`.
+    #[test]
+    fn the_openapi_file_documents_exactly_what_the_router_mounts() {
+        let mounted: BTreeSet<(String, String)> = mounted_routes().into_iter().collect();
+        let described: BTreeSet<(String, String)> =
+            crate::openapi::operations().into_iter().collect();
+        let missing: Vec<_> = mounted.difference(&described).collect();
+        assert!(
+            missing.is_empty(),
+            "routes missing from api/openapi.json (run `cargo run -p ps4upload-apidoc` in \
+             engine/): {missing:?}"
+        );
+        let stale: Vec<_> = described.difference(&mounted).collect();
+        assert!(
+            stale.is_empty(),
+            "routes in api/openapi.json that nothing mounts (run `cargo run -p \
+             ps4upload-apidoc` in engine/): {stale:?}"
+        );
+    }
+
+    #[test]
+    fn the_switch_for_agents_is_recognised_however_it_is_written() {
+        for written in [
+            "/api/mcp/access",
+            "/API/MCP/Access",
+            "/api//mcp/access/",
+            "/api/mcp/%61ccess",
+            "/api/x/../mcp/access",
+            "/api/mcp/access/more",
+        ] {
+            assert!(reaches_agent_access(written), "{written}");
+        }
+        for fine in ["/api/mcp", "/api/mcp/accessible", "/api/version"] {
+            assert!(!reaches_agent_access(fine), "{fine}");
+        }
+    }
+
+    #[test]
+    fn the_catalog_says_how_to_call_a_route() {
+        let catalog = as_json();
+        assert_eq!(catalog["count"], ROUTES.len());
+        assert!(catalog["how_to_call"]
+            .as_str()
+            .unwrap()
+            .contains("api_request"));
+    }
+}

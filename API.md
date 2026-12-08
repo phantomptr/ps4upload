@@ -9,12 +9,30 @@ web UI image also serves the app at `/` (README, "Docker / web UI"). JSON in and
 `unsupported` (HTTP 501: the helper doesn't have it), `busy`, `bad_request`, `not_found`,
 `unreachable`. `addr` is the PS4's IP or host name.
 
+## The API described for machines
+
+```sh
+curl -s http://127.0.0.1:19123/api/openapi.json -o ps4upload-openapi.json
+```
+
+`GET /api/openapi.json` is an OpenAPI 3.1 document of every route: what each takes and answers,
+and how it names the PS4 (`x-ps4upload.console`). Open it in any OpenAPI tool or generate a
+client from it. **MCP & API** in the app's sidebar lists the same routes with a search and a curl
+line to copy. This page says what the document can't: how each route behaves on a PS4.
+
+The document is generated from the engine's code (`cd engine && cargo run -p ps4upload-apidoc`)
+and kept in `engine/crates/ps4upload-engine/api/openapi.json`; words the code cannot say go in
+`api/overrides.json` beside it. The engine's tests fail when a route is added, removed or changed
+without the document being generated again, so it always matches the engine it comes with.
+Routes can change between versions: `info.version` says which engine it describes.
+
 ## Engine
 
 | Route | Answer |
 |---|---|
 | `GET /api/version` | `{"name":"ps4upload-engine","version":"0.0.1","helper_bundled":true}` (`helper_bundled`: the helper is built into this engine) |
 | `GET /api/logs/recent?limit=200` | `{"lines":[{"ts":ms,"level":"info","source":"payload","message":"..."}]}` |
+| `GET /api/openapi.json` | This API as an OpenAPI 3.1 document (above) |
 | `GET /api/update/check[?refresh=1]` | `{"ok":true,"current":"0.0.1","latest":"0.0.2"\|null,"newer":bool,"url":"https://github.com/phantomptr/ps4upload/releases/tag/v0.0.2","prerelease":bool,"published_at","checked_at":unix_s}`; GitHub not answering: 502 `unreachable` |
 
 The update check asks GitHub's releases list for phantomptr/ps4upload (pre-releases included,
@@ -185,3 +203,84 @@ The zip holds `report.json` (app/engine versions, OS, console status, firmware),
 `console/ava1_events.log`. Addresses and user names
 are masked (`<ip-1>`), never keys. Written to the user's Downloads folder (desktop) or the app's
 data folder (phone), returned as `path`.
+
+## AI assistants (MCP)
+
+The engine has an [MCP](https://modelcontextprotocol.io) server built in, so an AI assistant can
+drive your PS4 with tools it understands:
+
+```
+http://127.0.0.1:19123/mcp
+```
+
+It is part of the engine, so it is there whenever the app (or a Docker engine) runs, and never
+starts an engine of its own. Setup for each assistant is in the README, "Use with an AI assistant
+(MCP)", and in the app under **MCP & API**.
+
+| Route | Answer |
+|---|---|
+| `POST /mcp` | One JSON-RPC message, or a batch (the 2024-11-05 to 2025-11-25 revisions, `initialize` first), or a 2026-07-28 request with its version in `params._meta` and the `MCP-Protocol-Version`, `Mcp-Method` (and `Mcp-Name`) headers |
+| `GET /mcp` | 405: no stream of its own to offer |
+| `DELETE /mcp` | 204: it keeps no session |
+| `GET /api/mcp/access` | `{"read_only":bool,"setting":bool,"locked":bool}`: whether assistants may only look |
+| `PUT /api/mcp/access` `{"read_only":bool}` | the same, after the change (applies at once) |
+
+`/mcp` sits behind the same guard as the rest of the API (this computer and `PS4UPLOAD_ALLOW_IP`),
+and a web page may reach it only with the engine addressed as localhost. There is no password: an
+assistant connected to it can do whatever you can on your PS4.
+
+**What it offers.** Every tool calls this API in-process and answers with the engine's JSON:
+
+| Area | Tools |
+|---|---|
+| The engine and logs | `engine_version`, `logs_recent`, `logs_helper`, `logs_level_get`, `logs_level_set` |
+| PS4s | `consoles_discover`, `consoles_status`, `consoles_pair` |
+| Files on the PS4 | `files_list`, `files_stat`, `files_free_space`, `files_volumes`, `files_mkdir`, `files_rename`, `files_delete`, `files_download` |
+| Uploads | `upload_file`, `upload_dir`, `transfers_list`, `transfers_wait`, `transfers_cancel`, `transfers_retry` |
+| Jobs on the PS4 | `jobs_list`, `jobs_wait`, `jobs_cancel` |
+| Installs and games | `install_pkg`, `install_status`, `install_wait`, `library_scan`, `games_list`, `games_running`, `games_uninstall` |
+| Saves and cheats | `saves_list`, `saves_backup`, `saves_restore`, `cheats_list`, `cheats_add` |
+| Payloads | `payloads_send`, `payloads_send_helper`, `payloads_stop_helper` |
+| Temperatures and power | `hw_temps`, `power_control` |
+| Anything else | `api_catalog` (find a route), `api_describe` (one route from the OpenAPI document), `api_request` (call it) |
+
+Resources: `ps4upload://catalog` (every route), `ps4upload://openapi` (the document above),
+`ps4upload://docs/api` (this page) and `ps4upload://consoles/{addr}/status`. Prompts:
+`install_game`, `diagnose_connection`, `back_up_saves`. A `src`, `dest_file` or `dir` is a path on
+the computer the engine runs on; every other path is on the PS4. Launching and closing a game have
+no tool of their own, as neither is safe on a PS4 yet.
+
+**Tools that can lose something.** They are marked `destructiveHint: true`, so an assistant that
+follows the annotations asks you first; keep them on "ask" in your assistant:
+
+| Tool | What it can do |
+|---|---|
+| `files_delete` | Delete a file or folder on the PS4 |
+| `upload_file`, `upload_dir` | Replace files of the same name on the PS4 |
+| `games_uninstall` | Uninstall a game, its update and add-ons |
+| `saves_restore` | Replace the PS4's saves of a title with a backup (it backs them up first) |
+| `power_control` | Rest mode, reboot or power off (a reboot ends the jailbreak) |
+| `payloads_send` | Run a program on the PS4 |
+| `payloads_send_helper`, `payloads_stop_helper` | Restart or stop the helper, ending what it is doing |
+| `api_request` | Anything the API can do |
+
+**Only looking.** Turn off "Agents can change things" under **MCP & API**, or start the engine
+with `PS4UPLOAD_MCP_READ_ONLY=1` (which the switch can't override). Then the tools that change
+something are left out of the list and refused, and `api_request` takes only GET. No tool can
+reach `/api/mcp/access`; but a program that can run commands on your computer can call it
+directly, so this is a guard against an assistant's mistakes, not a lock.
+
+**The stdio bridge**, for an assistant that can only start a program:
+
+```sh
+ps4upload-engine mcp [--url http://127.0.0.1:19123]
+```
+
+It passes each line of stdin to the running engine's `/mcp` and each answer back to stdout. The
+address comes from `--url`, else `PS4UPLOAD_ENGINE_URL`, else `http://127.0.0.1` with the port in
+`PS4UPLOAD_ENGINE_PORT` (19123) and the path in `PS4UPLOAD_BASE_URL`. With no engine running, the
+assistant gets an error saying to open the app. The desktop app keeps `ps4upload-engine` next to
+its own program (on a Mac, inside `PS4Upload.app/Contents/MacOS`); in the Docker images it is
+`/ps4upload-engine`.
+
+Tested with a stand-in for the engine only: not tested with an assistant on a PS4 yet.

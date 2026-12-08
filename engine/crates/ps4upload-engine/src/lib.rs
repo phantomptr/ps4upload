@@ -16,7 +16,9 @@ pub mod ftp_fetch;
 pub mod games;
 pub mod library;
 pub mod logs;
+mod mcp;
 pub mod net;
+mod openapi;
 pub mod payloads;
 pub mod pkg_host;
 pub mod saves;
@@ -208,10 +210,12 @@ pub(crate) fn no_client() -> Response {
     )
 }
 
-/// The routes.
+/// The routes: the API, and the MCP server (`mcp` module), which calls this same API in-process.
 pub fn router(state: AppState) -> Router {
-    Router::new()
+    let data_dir = state.data_dir.clone();
+    let api = Router::new()
         .route("/api/version", get(version))
+        .route("/api/openapi.json", get(openapi::serve))
         .route("/api/update/check", get(update::check))
         .route("/api/logs/recent", get(api::logs_recent))
         .route("/api/consoles/discover", get(discover))
@@ -268,8 +272,17 @@ pub fn router(state: AppState) -> Router {
                 payload::PAYLOAD_MAX_BYTES as usize + 1,
             )),
         )
-        .layer(cors())
-        .with_state(state)
+        .with_state(state);
+    // The MCP server holds a clone of the API as it stands here, without /mcp itself: its tools
+    // call the same routes a script does.
+    let mcp_state = mcp::McpState::new(api.clone(), data_dir.as_deref());
+    api.merge(mcp::router(mcp_state)).layer(cors())
+}
+
+/// `ps4upload-engine mcp [--url ...]`: bridges an MCP client's stdio to the running engine's
+/// `/mcp`. Returns the process exit code.
+pub fn run_mcp_bridge(args: Vec<String>) -> i32 {
+    mcp::stdio::run_cli(args)
 }
 
 /// The app's own pages may call the API from the browser side: the desktop app's WebView
@@ -292,7 +305,8 @@ fn cors() -> tower_http::cors::CorsLayer {
                 .filter_map(|o| HeaderValue::from_str(o).ok())
                 .collect::<Vec<_>>(),
         )
-        .allow_methods([Method::GET, Method::POST])
+        // PUT: the app's switch for what agents may do (`/api/mcp/access`); DELETE: `/mcp`.
+        .allow_methods([Method::GET, Method::POST, Method::PUT, Method::DELETE])
         .allow_headers([header::CONTENT_TYPE])
         // The app reads the PS4's refusal code from it (also in the JSON body).
         .expose_headers([header::HeaderName::from_static("x-ps4-code")])
@@ -707,6 +721,8 @@ pub const USAGE: &str = "usage:
   ps4upload-engine                       serve the API on 127.0.0.1:19123 (PS4UPLOAD_ENGINE_PORT)
   ps4upload-engine send-payload --host <ip> [--port 9021] <file.elf>
   ps4upload-engine --healthcheck         exit 0 when the engine on this computer answers
+  ps4upload-engine mcp [--url URL]       an MCP server on stdin/stdout for an AI assistant: it
+                                         passes each message to the running engine's /mcp
 
 settings (environment):
   PS4UPLOAD_ENGINE_PORT  the port (19123)
@@ -715,7 +731,8 @@ settings (environment):
                          (192.168.1.0/24). The engine has no password: a network you trust only.
   PS4UPLOAD_BASE_URL     a path to answer under (/ps4), behind a reverse proxy
   PS4UPLOAD_DATA_DIR     the data folder
-  PS4UPLOAD_HELPER_ELF   the helper to send (ps4upload.elf)";
+  PS4UPLOAD_HELPER_ELF   the helper to send (ps4upload.elf)
+  PS4UPLOAD_MCP_READ_ONLY  1: AI assistants on /mcp may only look, whatever the app's switch";
 
 #[cfg(test)]
 mod tests;

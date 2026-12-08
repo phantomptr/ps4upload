@@ -21,6 +21,10 @@ test("CHANGELOG.md alone: only the docs job, which runs the test that reads it",
   assert.ok(outputLines(classify(["CHANGELOG.md"])).includes("docs_only=true"));
 });
 
+test("API.md: the engine, which embeds it for its MCP server", () => {
+  assert.deepEqual(on(["API.md"]), ["engine"]);
+});
+
 test("CHANGELOG.md with client code: the full client lane, and no separate docs job", () => {
   const r = classify(["CHANGELOG.md", "client/src/App.tsx"]);
   assert.ok(r.lanes.client);
