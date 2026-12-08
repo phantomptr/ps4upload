@@ -85,6 +85,30 @@ make ios-init                     # the Xcode project (needs Xcode)
 The APK and the IPA themselves are built by GitHub Actions (`publish.yml`, and `ios.yml` by hand);
 RELEASING.md has the details, including the signing key the Android build needs.
 
+## Minion: PS4Upload in the PS4's browser
+
+Minion is a page made for the controller that you open in the PS4's own **Internet Browser**, so
+you can install and look after things with no computer in your hands. The computer (or NAS) that
+runs PS4Upload serves it; the PS4 only needs its browser.
+
+- **Home:** the PS4, its helper, free space on each drive, temperatures, what is running and
+  what just finished.
+- **Install:** packages on your network servers, in your Library folders, made with Make
+  packages, or at a link, with the same checks as the app before installing (space, firmware,
+  already installed, its game). Installs go into a queue and run one after another, page closed
+  or not.
+- **Games** (with uninstall), **Cheats** from your cheat repositories, **Payloads** you
+  downloaded (with the app's warnings), **Saves** (back up now, put a backup back), **Power**
+  (rest mode, restart), and the page's **Language**.
+
+Turn it on in the app: **Settings › Minion: let a PS4 browser open this page** (off by default),
+with your PS4 selected on Connection. Settings then shows the address to type on the PS4, such as
+`http://192.168.1.10:19123/minion`. Only that PS4 may open it, and only the Minion pages: the
+rest of the engine stays closed to it. Anything that removes or replaces something asks first.
+If the PS4 can't open the page, let PS4Upload through the computer's firewall.
+
+Move with the left stick (the pointer) or the arrow buttons, and press ✕. Not tried on a PS4 yet.
+
 ## Docker / web UI
 
 PS4Upload can also run on a Linux server (a home server, a NAS, a mini PC) and be used from a
@@ -120,6 +144,11 @@ docker run -d --name ps4upload --network host --restart unless-stopped \
 - `/data` keeps the engine's own files (its key for the helper, its log, bug reports): keep it on
   a volume. Behind a reverse proxy at a path, set `PS4UPLOAD_BASE_URL=/ps4`; the proxy must pass
   the original `Host` (or `X-Forwarded-Host`). `PS4UPLOAD_ENGINE_PORT` moves the port.
+
+- **Minion with the NAS image:** open the web UI, select your PS4 on Connection, and turn on
+  Settings › Minion. The PS4's browser then opens `http://<server address>:19123/minion` (with
+  `PS4UPLOAD_BASE_URL`, below that path). The server stays on, so the PS4 can install from your
+  NAS with no computer running. A PS4 already inside `PS4UPLOAD_ALLOW_IP` can open Minion too.
 
 Not tested with a PS4 yet.
 

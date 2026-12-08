@@ -33,6 +33,8 @@ services:
       # PS4UPLOAD_ENGINE_PORT: "19123"
       # Behind a reverse proxy at a path, such as https://home.example/ps4/:
       # PS4UPLOAD_BASE_URL: "/ps4"
+      # Minion (the PS4's own browser): turn it on in the web UI under Settings, then open
+      # http://<this server's LAN address>:19123/minion on the PS4.
 
     # The container runs as UID 65532. For a bind mount owned by someone else (common on a
     # NAS), run as the folder's owner (`ls -ln` on the host shows it):

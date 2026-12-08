@@ -135,6 +135,7 @@
   "GET /api/queue/{id}": { "summary": "One queue item" },
   "GET /api/schedules": { "summary": "The scheduled tasks, when each runs next and how the last run went" },
   "GET /api/settings/experimental": { "summary": "The owner's experimental switches (launching games)" },
+  "GET /api/settings/minion": { "summary": "Minion, the PS4 browser pages: on or off, its PS4, and the address to type" },
   "GET /api/sources": {"summary": "The saved network sources (never their passwords)"},
   "GET /api/sources/fetch/{id}": {"summary": "How a copy from a source is going"},
   "GET /api/sources/{id}/shares": {"summary": "The shares an SMB source offers"},
@@ -241,6 +242,7 @@
   "PUT /api/mcp/access": { "summary": "Let AI assistants change things, or only look" },
   "PUT /api/collection/settings": { "summary": "Change the folders the collection watches, or its online covers switch" },
   "PUT /api/settings/experimental": { "summary": "Turn experimental features on or off (the owner's; agents cannot)" },
+  "PUT /api/settings/minion": { "summary": "Let a PS4's browser open Minion, or stop it (the owner's; agents cannot)" },
   "PUT /api/sources/{id}": {"summary": "Change a saved source (no password keeps the saved one)"}
  },
  "schemas": {},

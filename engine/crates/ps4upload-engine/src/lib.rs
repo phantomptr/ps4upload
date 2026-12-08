@@ -31,6 +31,7 @@ pub mod link;
 pub mod logs;
 mod mcp;
 pub mod messages;
+pub mod minion;
 pub mod net;
 pub mod net_doctor;
 mod openapi;
@@ -130,6 +131,8 @@ pub struct AppState {
     pub schedules: Arc<schedules::Schedules>,
     /// Speed tests to a PS4, running or just ended.
     pub speed_tests: Arc<net_doctor::SpeedTests>,
+    /// Minion: the pages for the PS4's own browser, and the owner's switch for them.
+    pub minion: Arc<minion::Minion>,
 }
 
 impl AppState {
@@ -166,7 +169,9 @@ impl AppState {
         };
         let experimental = Arc::new(experimental::Experimental::load(data_dir.as_deref()));
         let data_dir_for_queue = data_dir.clone();
+        let minion = Arc::new(minion::Minion::load(data_dir.as_deref()));
         AppState {
+            minion,
             client,
             discover: None,
             lifecycle: Arc::new(Lifecycle::default()),
@@ -284,6 +289,7 @@ pub fn router(state: AppState) -> Router {
     let experimental = state.experimental.clone();
     let (queue, transfers) = (state.queue.clone(), state.transfers.clone());
     let schedules = state.schedules.clone();
+    let minion = state.minion.clone();
     let api = Router::new()
         .route("/api/version", get(version))
         .route("/api/openapi.json", get(openapi::serve))
@@ -542,6 +548,7 @@ pub fn router(state: AppState) -> Router {
     // agent cannot turn them on (experimental.rs).
     api.merge(mcp::router(mcp_state))
         .merge(experimental::router(experimental))
+        .merge(minion::router(minion))
         .layer(cors())
 }
 
@@ -593,9 +600,17 @@ pub async fn serve_with(
     // The engine's own timers: automatic save backups.
     state.saves_auto.start(state.clone());
     state.schedules.start(state.clone());
+    let minion = state.minion.clone();
+    if let Ok(a) = listener.local_addr() {
+        minion.set_main_addr(a);
+    }
+    let app = app(state, &cfg);
+    // Minion on from an earlier run: its pages' own listener, when the engine has none on the
+    // network (minion module).
+    minion.apply().await;
     axum::serve(
         listener,
-        app(state, &cfg).into_make_service_with_connect_info::<SocketAddr>(),
+        app.into_make_service_with_connect_info::<SocketAddr>(),
     )
     .await
 }
@@ -604,7 +619,11 @@ pub async fn serve_with(
 /// under the URL prefix, behind the guard (`net::guard`). Served with the peer's address
 /// (`into_make_service_with_connect_info`), which the guard reads.
 pub fn app(state: AppState, cfg: &net::NetConfig) -> Router {
+    let minion = state.minion.clone();
     let api = router(state);
+    // Minion's pages (the PS4's browser) call the API in-process and have their own gate, which
+    // lets Minion's PS4 into them and nothing else: they are merged after the guard's layer.
+    let pages = minion::pages(api.clone(), minion, cfg);
     #[cfg(feature = "webui")]
     let api = {
         let base = cfg.base.clone();
@@ -629,6 +648,7 @@ pub fn app(state: AppState, cfg: &net::NetConfig) -> Router {
         cfg.clone(),
         net::guard,
     ))
+    .merge(pages)
 }
 
 /// `GET /api/version`

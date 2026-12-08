@@ -12,7 +12,7 @@ use serde_json::json;
 
 use super::*;
 
-fn state(client: Option<Arc<Client>>) -> AppState {
+pub(crate) fn state(client: Option<Arc<Client>>) -> AppState {
     AppState {
         client,
         // Discovery goes nowhere unless a test points it at a stand-in.
@@ -47,6 +47,7 @@ fn state(client: Option<Arc<Client>>) -> AppState {
         saves_auto: Arc::new(saves_auto::AutoBackup::quick(None)),
         schedules: Arc::new(schedules::Schedules::quick()),
         speed_tests: Arc::default(),
+        minion: Arc::default(),
     }
 }
 

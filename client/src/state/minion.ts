@@ -1,0 +1,75 @@
+/**
+ * Settings › Minion: pages made for the controller that the engine serves to the PS4's own
+ * Internet Browser. Off by default; turning it on names the PS4 that may open them. The engine
+ * keeps the switch (`/api/settings/minion`), and an agent cannot change it.
+ */
+import { ENGINE_URL, EngineError, LOCAL_ENGINE_URL } from "../api/engine";
+
+export interface MinionSettings {
+  enabled: boolean;
+  /** The PS4 that may open the pages (an IP address). */
+  console: string;
+  /** The pages' language ("" for the PS4 browser's own). */
+  lang: string;
+  /** The Library folders the pages offer packages from. */
+  library: string[];
+  /** What to type on the PS4, as the engine tells it; null while off or unknown. */
+  url: string | null;
+}
+
+export function parseMinion(v: unknown): MinionSettings {
+  const o = v && typeof v === "object" ? (v as Record<string, unknown>) : {};
+  const strs = (x: unknown) => (Array.isArray(x) ? x.filter((s): s is string => typeof s === "string") : []);
+  return {
+    enabled: o.enabled === true,
+    console: typeof o.console === "string" ? o.console : "",
+    lang: typeof o.lang === "string" ? o.lang : "",
+    library: strs(o.library),
+    url: typeof o.url === "string" && o.url !== "" ? o.url : null,
+  };
+}
+
+/**
+ * The address to type on the PS4. In the web UI the browser already reached the engine at a
+ * network address, which the PS4 can use too; the desktop app's engine tells its own.
+ */
+export function minionAddress(s: MinionSettings, engineUrl: string = ENGINE_URL): string | null {
+  if (!s.enabled) return null;
+  if (engineUrl !== LOCAL_ENGINE_URL && /^https?:\/\//.test(engineUrl)) return `${engineUrl}/minion`;
+  return s.url;
+}
+
+async function call(method: "GET" | "PUT", body?: unknown, baseUrl = ENGINE_URL): Promise<MinionSettings> {
+  let res: Response;
+  try {
+    res = await fetch(`${baseUrl}/api/settings/minion`, {
+      method,
+      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch (e) {
+    throw new EngineError("unreachable", e instanceof Error ? e.message : String(e));
+  }
+  const doc: unknown = await res.json().catch(() => null);
+  if (!res.ok) {
+    const o = (doc ?? {}) as { error?: unknown; reason?: unknown };
+    throw new EngineError(
+      "http",
+      typeof o.error === "string" ? o.error : `HTTP ${res.status}`,
+      res.status,
+      typeof o.reason === "string" ? o.reason : undefined,
+    );
+  }
+  return parseMinion(doc);
+}
+
+export function getMinion(baseUrl = ENGINE_URL): Promise<MinionSettings> {
+  return call("GET", undefined, baseUrl);
+}
+
+export function setMinion(
+  change: Partial<Pick<MinionSettings, "enabled" | "console" | "lang" | "library">>,
+  baseUrl = ENGINE_URL,
+): Promise<MinionSettings> {
+  return call("PUT", change, baseUrl);
+}
