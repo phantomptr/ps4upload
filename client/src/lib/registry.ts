@@ -1,7 +1,8 @@
 /** A registry value as text for the compare list (pure; lib/registry.test.ts). */
 export function registryValueText(entry: Record<string, unknown> | null | undefined): string {
   if (!entry) return "—";
-  if (entry.redacted === true) return `#${typeof entry.hash === "string" ? entry.hash : "?"}`;
+  // A secret: the helper sends nothing of its value, only that it is there.
+  if (entry.redacted === true) return "••••";
   if (typeof entry.value === "number") return String(entry.value);
   if (typeof entry.value === "string") return JSON.stringify(entry.value);
   if (typeof entry.hex === "string") {

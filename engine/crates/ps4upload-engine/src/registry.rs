@@ -301,7 +301,7 @@ fn bad(msg: impl Into<String>) -> Response {
 
 /// `POST /api/ps4/registry/read {addr, keys?:["0x07800100", ...], ranges?:[{start, count, step?,
 /// kind?: "int"|"str"|"bin"|"auto", size?}], misses?}` → `{entries:[{key, key_hex, type, value |
-/// size+hex | redacted+hash}], probed, found, elapsed_ms, complete, miss?}`. Read only.
+/// size+hex | redacted+size (nothing of the value)}], probed, found, elapsed_ms, complete, miss?}`. Read only.
 pub async fn read_route(State(st): State<AppState>, Json(b): Json<ReadReq>) -> Response {
     let mut items = Vec::new();
     for k in &b.keys {

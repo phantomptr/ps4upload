@@ -10657,7 +10657,7 @@
     },
     "/api/ps4/registry/read": {
       "post": {
-        "description": "`POST /api/ps4/registry/read {addr, keys?:[\"0x07800100\", ...], ranges?:[{start, count, step?,\nkind?: \"int\"|\"str\"|\"bin\"|\"auto\", size?}], misses?}` → `{entries:[{key, key_hex, type, value |\nsize+hex | redacted+hash}], probed, found, elapsed_ms, complete, miss?}`. Read only.",
+        "description": "`POST /api/ps4/registry/read {addr, keys?:[\"0x07800100\", ...], ranges?:[{start, count, step?,\nkind?: \"int\"|\"str\"|\"bin\"|\"auto\", size?}], misses?}` → `{entries:[{key, key_hex, type, value |\nsize+hex | redacted+size (nothing of the value)}], probed, found, elapsed_ms, complete, miss?}`. Read only.",
         "requestBody": {
           "content": {
             "application/json": {

@@ -1841,7 +1841,7 @@ const fr: Translations = {
   install_cancel_unknown: "L'assistant ne connaît plus cette installation (il a redémarré). Annulez-la sur la PS4 dans Notifications › Téléchargements.",
   // The registry, read only
   reg_title: "Trouver un réglage dans le registre",
-  reg_hint: "Pour savoir quelle clé du registre contient un réglage de la PS4 : lisez les réglages, modifiez un réglage sur la PS4, puis regardez ce qui a changé. Lecture seule : rien n'est modifié sur la PS4. Les mots de passe, les identifiants de compte et les clés n'apparaissent que sous forme de code court.",
+  reg_hint: "Pour savoir quelle clé du registre contient un réglage de la PS4 : lisez les réglages, modifiez un réglage sur la PS4, puis regardez ce qui a changé. Lecture seule : rien n'est modifié sur la PS4. Les mots de passe, les identifiants de compte et les clés ne sont jamais affichés, donc leurs changements n'apparaissent pas ici non plus.",
   reg_snapshot: "Lire les réglages",
   reg_diff: "Ce qui a changé",
   reg_reading: "Lecture des réglages de la PS4… cela peut prendre une ou deux minutes.",

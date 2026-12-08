@@ -1841,7 +1841,7 @@ const vi: Translations = {
   install_cancel_unknown: "Trình hỗ trợ không còn biết lần cài này (nó đã khởi động lại). Hãy hủy trên PS4 trong Notifications › Downloads.",
   // The registry, read only
   reg_title: "Tìm một cài đặt trong registry",
-  reg_hint: "Để tìm khóa registry nào chứa một cài đặt của PS4: đọc cài đặt, đổi một cài đặt trên PS4, rồi xem những gì đã đổi. Chỉ đọc: không có gì trên PS4 bị thay đổi. Mật khẩu, ID tài khoản và khóa chỉ hiện dưới dạng một mã ngắn.",
+  reg_hint: "Để tìm khóa registry nào chứa một cài đặt của PS4: đọc cài đặt, đổi một cài đặt trên PS4, rồi xem những gì đã đổi. Chỉ đọc: không có gì trên PS4 bị thay đổi. Mật khẩu, ID tài khoản và khóa không bao giờ được hiện, nên thay đổi của chúng cũng không hiện ở đây.",
   reg_snapshot: "Đọc cài đặt",
   reg_diff: "Những gì đã đổi",
   reg_reading: "Đang đọc cài đặt của PS4… việc này có thể mất một hai phút.",

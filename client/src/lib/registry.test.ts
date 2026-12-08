@@ -8,6 +8,6 @@ describe("registryValueText", () => {
     expect(registryValueText({ type: "str", value: "Player" })).toBe('"Player"');
     expect(registryValueText({ type: "bin", size: 2, hex: "beef" })).toBe("beef");
     expect(registryValueText({ type: "bin", hex: "a".repeat(40) })).toBe(`${"a".repeat(32)}…`);
-    expect(registryValueText({ type: "bin", redacted: true, hash: "0badf00d" })).toBe("#0badf00d");
+    expect(registryValueText({ type: "bin", redacted: true, size: 8 })).toBe("••••");
   });
 });

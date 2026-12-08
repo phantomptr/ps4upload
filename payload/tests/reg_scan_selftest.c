@@ -123,14 +123,15 @@ int main(void) {
     has("{\"key\":125922306,\"type\":\"int\",\"value\":0}");
     has("\"probed\":16,\"found\":2");
 
-    /* Secrets: hashed, never shown. */
+    /* Secrets: never shown, nothing derived from them (no hash) either. */
     run("{\"q\":\"i:0x07800300,s:0x07800600,s:0x19020000,i:0x41010000,i:0x02020000\"}");
     lacks("1234");
     lacks("example.com");
     lacks("psn-thing");
     lacks("\"value\":99");
-    has("{\"key\":125829888,\"type\":\"int\",\"redacted\":true,\"size\":4,\"hash\":\"");
-    has("\"redacted\":true,\"size\":19,\"hash\":\"");
+    has("{\"key\":125829888,\"type\":\"int\",\"redacted\":true,\"size\":4}");
+    has("\"redacted\":true,\"size\":19}");
+    lacks("hash");
     has("{\"key\":33685504,\"type\":\"int\",\"value\":7}");
     assert(reg_scan_redacted(0x07806c03u, 0) == 0);
     assert(reg_scan_redacted(0x0780b00cu, 0) == 1);  /* online id */

@@ -1841,7 +1841,7 @@ const de: Translations = {
   install_cancel_unknown: "Der Helfer kennt diese Installation nicht mehr (er wurde neu gestartet). Brich sie auf der PS4 unter Benachrichtigungen › Downloads ab.",
   // The registry, read only
   reg_title: "Eine Einstellung in der Registry finden",
-  reg_hint: "Um herauszufinden, welcher Registry-Schlüssel eine PS4-Einstellung enthält: Lies die Einstellungen, ändere eine Einstellung auf der PS4 und sieh dir dann an, was sich geändert hat. Nur lesen: Auf der PS4 wird nichts geändert. Passwörter, Konto-IDs und Schlüssel erscheinen nur als kurzer Code.",
+  reg_hint: "Um herauszufinden, welcher Registry-Schlüssel eine PS4-Einstellung enthält: Lies die Einstellungen, ändere eine Einstellung auf der PS4 und sieh dir dann an, was sich geändert hat. Nur lesen: Auf der PS4 wird nichts geändert. Passwörter, Konto-IDs und Schlüssel werden nie angezeigt, daher erscheinen auch ihre Änderungen hier nicht.",
   reg_snapshot: "Einstellungen lesen",
   reg_diff: "Was hat sich geändert",
   reg_reading: "Die Einstellungen der PS4 werden gelesen… das kann ein bis zwei Minuten dauern.",

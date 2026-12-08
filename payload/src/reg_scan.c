@@ -229,15 +229,6 @@ static void put(buf_t *b, const char *fmt, ...) {
     b->at += (size_t)k;
 }
 
-static uint32_t fnv1a(const uint8_t *p, size_t n) {
-    uint32_t h = 2166136261u;
-    for (size_t i = 0; i < n; i++) {
-        h ^= p[i];
-        h *= 16777619u;
-    }
-    return h;
-}
-
 /* A string value as JSON: printable ASCII as is, quotes and backslashes escaped, anything else
  * \u00XX (registry strings are short UTF-8 or ASCII; the engine shows them, nothing parses them). */
 static void put_json_string(buf_t *b, const char *s, size_t n) {
@@ -391,10 +382,9 @@ int reg_scan_json(const reg_scan_ops_t *ops, const char *body, size_t n, char *o
             put(&b, "%s{\"key\":%u,\"type\":\"%s\"", found ? "," : "", (unsigned)key,
                 type == 'i' ? "int" : type == 's' ? "str" : "bin");
             if (reg_scan_redacted(key, type == 'i')) {
-                uint32_t h = type == 'i' ? fnv1a((const uint8_t *)&ival, sizeof ival)
-                                         : fnv1a((const uint8_t *)val, vlen);
-                put(&b, ",\"redacted\":true,\"size\":%u,\"hash\":\"%08x\"}",
-                    (unsigned)(type == 'i' ? 4 : vlen), (unsigned)h);
+                /* Nothing derived from the value either: a hash of a few-digit passcode is the
+                 * passcode. */
+                put(&b, ",\"redacted\":true,\"size\":%u}", (unsigned)(type == 'i' ? 4 : vlen));
             } else if (type == 'i') {
                 put(&b, ",\"value\":%d}", ival);
             } else if (type == 's') {

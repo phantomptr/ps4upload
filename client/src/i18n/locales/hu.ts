@@ -1841,7 +1841,7 @@ const hu: Translations = {
   install_cancel_unknown: "A segéd már nem tud erről a telepítésről (újraindult). Szakítsd meg a PS4-en az Értesítések › Letöltések alatt.",
   // The registry, read only
   reg_title: "Beállítás keresése a registryben",
-  reg_hint: "Annak kiderítésére, hogy melyik registrykulcs tárol egy PS4-beállítást: olvasd be a beállításokat, módosíts egy beállítást a PS4-en, majd nézd meg, mi változott. Csak olvas: a PS4-en semmi sem változik. A jelszavak, fiókazonosítók és kulcsok csak rövid kódként jelennek meg.",
+  reg_hint: "Annak kiderítésére, hogy melyik registrykulcs tárol egy PS4-beállítást: olvasd be a beállításokat, módosíts egy beállítást a PS4-en, majd nézd meg, mi változott. Csak olvas: a PS4-en semmi sem változik. A jelszavak, fiókazonosítók és kulcsok soha nem jelennek meg, így a változásaik sem látszanak itt.",
   reg_snapshot: "Beállítások beolvasása",
   reg_diff: "Mi változott",
   reg_reading: "A PS4 beállításainak beolvasása… ez egy-két percig is eltarthat.",

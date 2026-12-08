@@ -1841,7 +1841,7 @@ const id: Translations = {
   install_cancel_unknown: "Helper tidak lagi mengenali instalasi ini (helper dimulai ulang). Batalkan di PS4 lewat Notifikasi › Unduhan.",
   // The registry, read only
   reg_title: "Cari pengaturan di registri",
-  reg_hint: "Untuk mencari kunci registri mana yang menyimpan suatu pengaturan PS4: baca pengaturannya, ubah satu pengaturan di PS4, lalu lihat apa yang berubah. Hanya membaca: tidak ada yang diubah di PS4. Kata sandi, ID akun, dan kunci hanya tampil sebagai kode pendek.",
+  reg_hint: "Untuk mencari kunci registri mana yang menyimpan suatu pengaturan PS4: baca pengaturannya, ubah satu pengaturan di PS4, lalu lihat apa yang berubah. Hanya membaca: tidak ada yang diubah di PS4. Kata sandi, ID akun, dan kunci tidak pernah ditampilkan, jadi perubahannya juga tidak muncul di sini.",
   reg_snapshot: "Baca pengaturan",
   reg_diff: "Apa yang berubah",
   reg_reading: "Membaca pengaturan PS4… ini bisa memakan waktu satu atau dua menit.",

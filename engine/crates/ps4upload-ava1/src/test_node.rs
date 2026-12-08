@@ -456,7 +456,7 @@ fn handle_text(method: u16, body: &[u8], state: &Mutex<NodeState>) -> Option<Rpc
                     entries.push(
                         json!({ "key": 0x0780_0100u32, "type": "int", "value": 268_435_456 }),
                     );
-                    entries.push(json!({ "key": 0x0780_0400u32, "type": "bin", "redacted": true, "size": 8, "hash": "0badf00d" }));
+                    entries.push(json!({ "key": 0x0780_0400u32, "type": "bin", "redacted": true, "size": 8 }));
                 }
             }
             let next = if skip == 0 && q.contains(":0x7800000") {
