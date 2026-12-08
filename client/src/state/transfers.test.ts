@@ -15,10 +15,13 @@ const t = (id: string, state: Transfer["state"], speedBps = 0): Transfer => ({
   speedBps,
 });
 
+const TIMEOUT = { key: "err_timeout", details: "" };
+const BUSY = { key: "err_busy", details: "busy" };
+
 describe("transfersReducer", () => {
   it("a snapshot replaces the list and clears a poll error", () => {
-    let s = transfersReducer(initialTransfers, { type: "poll_failed", errorKey: "err_timeout" });
-    expect(s).toMatchObject({ pollError: "err_timeout", loaded: true });
+    let s = transfersReducer(initialTransfers, { type: "poll_failed", error: TIMEOUT });
+    expect(s).toMatchObject({ pollError: TIMEOUT, loaded: true });
     s = transfersReducer(s, { type: "snapshot", items: [t("1", "running")] });
     expect(s.pollError).toBeNull();
     expect(s.items.map((x) => x.id)).toEqual(["1"]);
@@ -45,14 +48,14 @@ describe("transfersReducer", () => {
   it("a failed press clears pending and keeps its error until pressed again or gone", () => {
     let s = transfersReducer(initialTransfers, { type: "snapshot", items: [t("1", "failed")] });
     s = transfersReducer(s, { type: "action_started", id: "1", action: "retry" });
-    s = transfersReducer(s, { type: "action_failed", id: "1", errorKey: "err_busy" });
+    s = transfersReducer(s, { type: "action_failed", id: "1", error: BUSY });
     expect(s.pending).toEqual({});
-    expect(s.actionError).toEqual({ "1": "err_busy" });
+    expect(s.actionError).toEqual({ "1": BUSY });
     s = transfersReducer(s, { type: "snapshot", items: [t("1", "failed")] });
-    expect(s.actionError).toEqual({ "1": "err_busy" });
+    expect(s.actionError).toEqual({ "1": BUSY });
     s = transfersReducer(s, { type: "action_started", id: "1", action: "retry" });
     expect(s.actionError).toEqual({});
-    s = transfersReducer(s, { type: "action_failed", id: "1", errorKey: "err_busy" });
+    s = transfersReducer(s, { type: "action_failed", id: "1", error: BUSY });
     s = transfersReducer(s, { type: "snapshot", items: [] });
     expect(s.actionError).toEqual({});
   });

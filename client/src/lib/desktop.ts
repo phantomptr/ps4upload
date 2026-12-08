@@ -6,6 +6,7 @@
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { open as openFile } from "@tauri-apps/plugin-fs";
 import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
+import { EngineError } from "../api/engine";
 
 const WRITE_CHUNK = 4 * 1024 * 1024;
 
@@ -84,14 +85,17 @@ export async function downloadToPath(
   const res = await fetch(url, { signal });
   if (!res.ok) {
     let text = "";
+    let reason: string | undefined;
     try {
       const body = await res.text();
-      const json = JSON.parse(body) as { error?: unknown };
+      const json = JSON.parse(body) as { error?: unknown; reason?: unknown };
       text = typeof json.error === "string" ? json.error : body.slice(0, 300);
+      if (typeof json.reason === "string" && json.reason) reason = json.reason;
     } catch {
       // No readable body: the status is enough.
     }
-    throw new Error(text || `HTTP ${res.status}`);
+    // As the engine's other calls fail, so the screen words it the same way (lib/errorText.ts).
+    throw new EngineError("http", text || `HTTP ${res.status}`, res.status, reason);
   }
   const total = Number(res.headers.get("Content-Length")) || 0;
   const file = await openFile(path, { write: true, create: true, truncate: true });

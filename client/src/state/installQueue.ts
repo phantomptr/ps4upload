@@ -6,7 +6,6 @@
 import { create } from "zustand";
 import {
   EngineError,
-  engineErrorKey,
   installFromConsole,
   installStatus,
   listGames,
@@ -14,6 +13,7 @@ import {
   uninstall,
 } from "../api/engine";
 import { logAction } from "../lib/appLog";
+import { explainError, explainInstallCode } from "../lib/errorText";
 import { useActivity } from "./activity";
 import { tr } from "./lang";
 import {
@@ -21,6 +21,7 @@ import {
   newItems,
   nextToRun,
   startFailure,
+  toProblem,
   type InstallAction,
   type InstallItem,
   type InstallProblem,
@@ -28,6 +29,20 @@ import {
 } from "../lib/install";
 
 const POLL_MS = 2000;
+
+/** A failed uninstall before an install: ours, then why (the PS4's code in words when it sent
+ *  one). */
+function uninstallProblem(e: unknown): InstallProblem {
+  const why =
+    e instanceof EngineError && e.reason === "refused" && e.code
+      ? explainInstallCode(e.code)
+      : explainError(e);
+  // The code's own sentence when it is one we know; the generic one already says the code.
+  return toProblem(
+    { key: "install_err_uninstall", details: why.details || (e instanceof Error ? e.message : "") },
+    why.params ? undefined : why.key,
+  );
+}
 
 interface InstallQueueStore {
   items: InstallItem[];
@@ -103,7 +118,7 @@ async function runOne(item: InstallItem): Promise<void> {
         dispatch({
           type: "failed",
           id,
-          problem: { key: "install_err_uninstall", also: engineErrorKey(e) },
+          problem: uninstallProblem(e),
         });
         return;
       }
@@ -155,7 +170,7 @@ async function runOne(item: InstallItem): Promise<void> {
       dispatch({
         type: "poll_failed",
         id,
-        problem: { key: engineErrorKey(e) },
+        problem: toProblem(explainError(e)),
       });
     }
   }

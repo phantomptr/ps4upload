@@ -45,7 +45,7 @@ import {
   pickSavePath,
   showInFolder,
 } from "../lib/desktop";
-import { errorText, needsConnection } from "../lib/errorText";
+import { errorText, failedWith, needsConnection, withDetails } from "../lib/errorText";
 import { formatBytes, percent } from "../lib/format";
 import { crumbs, join, localBaseName, normalize, parent, sortEntries, validName } from "../lib/ps4Path";
 import { isPackagePath } from "../lib/install";
@@ -246,7 +246,7 @@ function Browser({ addr }: { addr: string }) {
         : await pickFiles(tr("upload_pick_files"));
       await upload(picked);
     } catch (e) {
-      setNotice({ tone: "bad", text: `${tr("dialog_failed")} ${e instanceof Error ? e.message : ""}`.trim() });
+      setNotice({ tone: "bad", text: withDetails(tr, "dialog_failed", e) });
     }
   };
 
@@ -269,7 +269,7 @@ function Browser({ addr }: { addr: string }) {
         }
         setDelJob(null);
         if (job?.state === "failed") {
-          setNotice({ tone: "bad", text: `${tr("delete_failed")}${job.error ? ` (${job.error})` : ""}` });
+          setNotice({ tone: "bad", text: failedWith(tr, "delete_failed", job.error) });
         } else if (job?.state === "cancelled") {
           setNotice({ tone: "bad", text: tr("delete_cancelled") });
         } else {
@@ -300,7 +300,7 @@ function Browser({ addr }: { addr: string }) {
     try {
       dest = await pickSavePath(entry.name, tr("download_save_as"));
     } catch (e) {
-      setNotice({ tone: "bad", text: `${tr("dialog_failed")} ${e instanceof Error ? e.message : ""}`.trim() });
+      setNotice({ tone: "bad", text: withDetails(tr, "dialog_failed", e) });
       return;
     }
     if (!dest) return;
@@ -331,7 +331,7 @@ function Browser({ addr }: { addr: string }) {
     } catch (e) {
       finish(act, abort.signal.aborted ? "stopped" : "failed", abort.signal.aborted ? {} : { error: errorWords(e) });
       setDownload((d) =>
-        d ? { ...d, finished: true, error: e instanceof Error ? e.message : String(e) } : d,
+        d ? { ...d, finished: true, error: errorText(tr, e) } : d,
       );
     }
   };
@@ -496,7 +496,7 @@ function Browser({ addr }: { addr: string }) {
               </span>
             </div>
             {download.error ? (
-              <p className="text-[var(--color-bad)]">{download.error}</p>
+              <p className="error-text text-[var(--color-bad)]">{download.error}</p>
             ) : (
               <ProgressBar
                 label={tr("downloading_name", { name: download.name })}

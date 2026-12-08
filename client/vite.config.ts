@@ -76,6 +76,7 @@ export default defineConfig({
   test: {
     // Fail any test that reaches the network (src/test-setup.ts).
     setupFiles: ["./src/test-setup.ts"],
-    exclude: ["**/node_modules/**", "**/.git/**", "src-tauri/**"],
+    // e2e/ is the browser suite (playwright.config.ts).
+    exclude: ["**/node_modules/**", "**/.git/**", "src-tauri/**", "e2e/**"],
   },
 });

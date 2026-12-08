@@ -1,0 +1,192 @@
+import { describe, expect, it } from "vitest";
+import { EngineError } from "../api/engine";
+import en from "../i18n/locales/en";
+import { interpolate } from "../i18n";
+import {
+  ALL_ERROR_KEYS,
+  errorText,
+  explainError,
+  explainInstallCode,
+  explainReason,
+  failedWith,
+  installCodeKey,
+  normalizeCode,
+  plainText,
+  withDetails,
+} from "./errorText";
+
+const tr = (key: string, vars?: Record<string, string | number>) =>
+  vars ? interpolate(en[key] ?? key, vars) : (en[key] ?? key);
+
+const http = (status: number, reason?: string, message = "x", code?: string) =>
+  new EngineError("http", message, status, reason, code);
+
+describe("every sentence exists", () => {
+  it("each key the mapping can answer with is in en.ts", () => {
+    expect(ALL_ERROR_KEYS.filter((k) => !(k in en))).toEqual([]);
+  });
+});
+
+describe("engine reasons", () => {
+  it.each([
+    ["helper_not_running", "err_helper_not_running"],
+    ["not_paired", "err_not_paired"],
+    ["wrong_console", "err_wrong_console"],
+    ["helper_too_new", "err_helper_too_new"],
+    ["helper_unreadable", "err_helper_unreadable"],
+    ["unsupported", "err_unsupported"],
+    ["busy", "err_busy"],
+    ["not_found", "err_not_found"],
+    ["unreachable", "err_console_unreachable"],
+    ["exists", "err_exists"],
+    ["cross_device", "err_cross_device"],
+    ["not_allowed", "err_not_allowed"],
+    ["not_a_package", "install_err_not_a_package"],
+    ["bad_name", "err_bad_name"],
+    ["game_running", "err_game_running"],
+    ["nothing_to_restore", "err_nothing_to_restore"],
+    ["bad_request", "err_bad_request"],
+    ["internal", "err_internal"],
+  ])("%s", (reason, key) => {
+    expect(explainError(http(409, reason)).key).toBe(key);
+  });
+
+  it("keeps the reason and the engine's words as details", () => {
+    const p = explainError(http(502, "helper_not_running", "nothing answers on port 9130"));
+    expect(p.details).toBe("helper_not_running · nothing answers on port 9130");
+    expect(errorText(tr, http(502, "helper_not_running", "nothing answers"))).toBe(
+      "The helper isn't running on this PS4. Send it from the Connection screen.\nDetails: helper_not_running · nothing answers",
+    );
+  });
+
+  it("an unknown reason is the generic sentence with the reason as details", () => {
+    const p = explainError(http(500, "something_new", "boom"));
+    expect(p).toEqual({ key: "err_request_failed", details: "something_new · boom" });
+  });
+
+  it("no reason: the HTTP status in the details", () => {
+    expect(explainError(http(500, undefined, "boom"))).toEqual({
+      key: "err_request_failed",
+      details: "HTTP 500 · boom",
+    });
+  });
+
+  it("the engine itself unreachable, slow, or unreadable", () => {
+    expect(explainError(new EngineError("unreachable", "/api/x: failed")).key).toBe("err_engine_unreachable");
+    expect(explainError(new EngineError("timeout", "/api/x: late")).key).toBe("err_timeout");
+    expect(explainError(new EngineError("bad_response", "/api/x: not JSON")).key).toBe("err_bad_response");
+  });
+
+  it("anything else a catch gets", () => {
+    expect(explainError(new Error("odd"))).toEqual({ key: "err_request_failed", details: "odd" });
+    expect(explainError(undefined)).toEqual({ key: "err_request_failed", details: "" });
+  });
+
+  it("a failed transfer's reasons", () => {
+    expect(explainReason("no_room", "disk full").key).toBe("err_no_space");
+    expect(explainReason("source", "cannot read a.bin").key).toBe("err_source");
+    expect(explainReason("cancelled", "cancelled").key).toBe("err_cancelled");
+  });
+});
+
+describe("the helper's refusals (AVA1 codes and errno)", () => {
+  it("an errno in the message decides", () => {
+    expect(explainError(http(422, "refused", "refused (12): fs_list_dir_opendir_errno_13")).key).toBe(
+      "err_errno_access",
+    );
+    expect(explainReason("refused", "the PS4 refused the upload: write_errno_28").key).toBe("err_no_space");
+    expect(explainReason("refused", "refused (12): fs_delete_rmdir_errno_66").key).toBe("err_errno_not_empty");
+    expect(explainReason("refused", "refused (12): x_errno_30").key).toBe("err_errno_read_only");
+    expect(explainReason("refused", "refused (12): x_errno_63").key).toBe("err_errno_name_too_long");
+  });
+
+  it("else the AVA1 status", () => {
+    expect(explainReason("refused", "refused (10): no room").key).toBe("err_no_space");
+    expect(explainReason("refused", "refused (13): hash").key).toBe("err_verify");
+    expect(explainReason("refused", "refused (18): stalled").key).toBe("err_stalled");
+    expect(explainReason("refused", "refused (7): oops").key).toBe("err_helper_internal");
+    expect(explainReason("refused", "refused (19): code").key).toBe("err_pairing_code");
+  });
+
+  it("an unknown refusal says the PS4 said no and keeps the text", () => {
+    expect(explainReason("refused", "refused (99): fs_odd_thing")).toEqual({
+      key: "err_refused",
+      details: "refused · refused (99): fs_odd_thing",
+    });
+    // An errno it does not know falls back to the AVA1 status.
+    expect(explainReason("refused", "refused (12): x_errno_200").key).toBe("err_errno_io");
+  });
+});
+
+describe("PS4 install codes", () => {
+  it("normalizes the way the PS4 and the engine write them", () => {
+    expect(normalizeCode("0x80990088")).toBe("0x80990088");
+    expect(normalizeCode(" 0X80A3000A ")).toBe("0x80a3000a");
+    expect(normalizeCode("80990039")).toBe("0x80990039");
+    expect(normalizeCode("nope")).toBe("");
+    expect(normalizeCode(undefined)).toBe("");
+  });
+
+  it.each([
+    ["0x80990088", "install_err_already"],
+    ["0x80990015", "install_err_already"],
+    ["0x80990039", "install_err_no_space"],
+    ["0x80A30002", "install_err_no_space"],
+    ["0x80990085", "install_err_space_in_one_piece"],
+    ["0x80990086", "install_err_leftover_download"],
+    ["0x80990036", "install_err_other_console"],
+    ["0x80990038", "install_err_not_allowed"],
+    ["0x80A30004", "install_err_no_game"],
+    ["0x80A3000A", "install_err_no_game"],
+    ["0x80A30008", "install_err_damaged"],
+    ["0x80A30009", "install_err_damaged"],
+    ["0x80A3000C", "err_game_running"],
+    ["0x80A3000D", "install_err_firmware"],
+    ["0x80020002", "install_err_file_missing"],
+    // The system's errno in Sony's form: 0x80020000 + ENOSPC (28).
+    ["0x8002001C", "err_no_space"],
+  ])("%s", (code, key) => {
+    expect(installCodeKey(code)).toBe(key);
+    expect(explainInstallCode(code)).toEqual({ key, details: normalizeCode(code) });
+  });
+
+  it("an unknown code is the generic sentence that carries the code", () => {
+    expect(installCodeKey("0x80990001")).toBeNull();
+    expect(explainInstallCode("0x80990001")).toEqual({
+      key: "install_err_refused",
+      params: { code: "0x80990001" },
+      details: "",
+    });
+    expect(explainInstallCode("0x80990001", "install_failed_code").key).toBe("install_failed_code");
+  });
+
+  it("a refusal with the PS4's code is worded by the code", () => {
+    const p = explainError(http(409, "refused", "the PS4 refused it (code 0x80990039)", "0x80990039"));
+    expect(p.key).toBe("install_err_no_space");
+    expect(p.details).toContain("0x80990039");
+  });
+});
+
+describe("text for the screens", () => {
+  it("puts the details on their own line", () => {
+    expect(plainText(tr, { key: "err_busy", details: "" })).toBe("The PS4 is busy. Try again in a moment.");
+    expect(plainText(tr, { key: "err_busy", details: "busy" })).toBe(
+      "The PS4 is busy. Try again in a moment.\nDetails: busy",
+    );
+  });
+
+  it("our own sentence with the raw error as details", () => {
+    expect(withDetails(tr, "send_failed", new Error("refused"))).toBe(
+      "Couldn't send the helper.\nDetails: refused",
+    );
+    expect(withDetails(tr, "send_failed", undefined)).toBe("Couldn't send the helper.");
+  });
+
+  it("a text-only failure: ours, then the plain words when the text says more", () => {
+    expect(failedWith(tr, "delete_failed", "fs_delete_stat_errno_13")).toBe(
+      "Couldn't delete it. The PS4 didn't allow access to that. Some system folders can't be changed.\nDetails: fs_delete_stat_errno_13",
+    );
+    expect(failedWith(tr, "delete_failed", "weird")).toBe("Couldn't delete it.\nDetails: weird");
+    expect(failedWith(tr, "delete_failed", "")).toBe("Couldn't delete it.");
+  });
+});

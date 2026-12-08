@@ -206,6 +206,11 @@ body {
   .has-run-pill { --float-bottom: calc(88px + 3.25rem + var(--safe-bottom)); }
 }
 
+/* An error's details sit on their own line (lib/errorText.ts puts a "\n" before them). */
+:where([role="alert"], [role="status"], .error-text) {
+  white-space: pre-line;
+}
+
 ::selection {
   background: var(--color-accent);
   color: var(--color-accent-contrast);
