@@ -61,6 +61,18 @@ Apps built into the firmware and home-screen folders are left out. Icons are kep
 
 An older helper answers these with 501 `unsupported`.
 
+## Package library (this computer)
+
+| Route | Answer |
+|---|---|
+| `GET /api/library/scan?dir=<folder>[&addr=<PS4>]` | `{"dir","packages":[{"path","file","size","content_id","title_id","title","kind":"game"\|"update"\|"addon"\|"other","version","category","on_ps4"?}],"unreadable":[{"path","why"}],"truncated","ps4"}` |
+
+Finds the .pkg files in the folder and its subfolders (up to 5000), reads each one's header and
+param.sfo (two small reads, fine on a network share; kept while the file is unchanged). With a
+PS4: `on_ps4` is `not_installed`, `installed`, `newer` (an update newer than the installed
+version), `older_or_same`, or `needs_game` (an update or add-on whose game is not installed).
+Install one with `POST /api/ps4/install/stream`.
+
 ## Installing packages
 
 | Route | Answer |

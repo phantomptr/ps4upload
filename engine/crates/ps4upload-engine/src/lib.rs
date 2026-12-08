@@ -13,6 +13,7 @@ pub mod bugreport;
 pub mod cheats;
 pub mod ftp_fetch;
 pub mod games;
+pub mod library;
 pub mod logs;
 pub mod pkg_host;
 pub mod saves;
@@ -69,6 +70,8 @@ pub struct AppState {
     pub games: Arc<games::GamesCache>,
     /// Stream & install's package server (its own listener on the network, started on first use).
     pub pkg_host: Arc<pkg_host::PkgHost>,
+    /// The package library's parsed headers, per file.
+    pub library: Arc<library::LibraryCache>,
 }
 
 impl AppState {
@@ -109,6 +112,7 @@ impl AppState {
             report_dir: None,
             games: Arc::default(),
             pkg_host: Arc::default(),
+            library: Arc::default(),
         }
     }
 }
@@ -214,6 +218,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/install/probe", get(api::install_probe))
         .route("/api/ps4/install/stream", post(pkg_host::install_stream))
         .route("/api/ps4/uninstall", post(api::uninstall))
+        .route("/api/library/scan", get(library::scan))
         .route("/api/ps4/saves", get(saves::list))
         .route("/api/ps4/cheats", get(cheats::list))
         .route("/api/ps4/cheats/add", post(cheats::add))

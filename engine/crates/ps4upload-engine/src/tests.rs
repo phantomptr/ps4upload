@@ -35,6 +35,7 @@ fn state(client: Option<Arc<Client>>) -> AppState {
         report_dir: None,
         games: Arc::default(),
         pkg_host: Arc::default(),
+        library: Arc::default(),
     }
 }
 
