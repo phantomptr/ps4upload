@@ -41,6 +41,21 @@ PS4Upload has its own channels on the [UndefinedLab Discord](https://discord.gg/
 
 Join the server first with [this invite](https://discord.gg/fzK3xddtrM); the channel links open once you're in.
 
+## Credits
+
+PS4Upload builds on these open-source projects (their licence texts are in [LICENSES](LICENSES)):
+
+* [playactor](https://github.com/dhleong/playactor) (Daniel Leong, ISC) — Remote Play registration
+  (with its key tables) and the control session, ported to Rust in `engine/crates/ps4upload-rp`
+* [chiaki-ng](https://github.com/streetpea/chiaki-ng) (Streetpea and the Chiaki authors,
+  AGPL-3.0-only) — Remote Play streaming: session, control, Takion, crypto, FEC, video and audio,
+  ported to Rust in `engine/crates/ps4upload-rp`
+* [AVA1](https://github.com/phantomptr/ava1) — the transfer protocol between the app and the PS4
+* The [PS4 Payload SDK](https://github.com/ps4-payload-dev/sdk) — the toolchain the PS4 helper is
+  built with
+
 ## License
 
-GPLv3, see [LICENSE](LICENSE).
+GPLv3 (GPL-3.0-or-later), see [LICENSE](LICENSE). The Remote Play streaming code in
+`engine/crates/ps4upload-rp` is AGPL-3.0-only (its files say so): see
+[LICENSES/AGPL-3.0.txt](LICENSES/AGPL-3.0.txt).
