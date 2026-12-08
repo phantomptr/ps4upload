@@ -22,8 +22,8 @@ pub fn run() {
             // so a failure here is logged and the window stays usable.
             #[cfg(desktop)]
             {
-                // The helper a release build bundles as a resource; only when the file is there, so
-                // a dev build keeps the engine's own lookup.
+                // A helper placed in the resource folder by hand wins; release builds carry it
+                // inside the engine instead (engine build.rs), so this is normally None.
                 use tauri::Manager;
                 let helper_elf = _app
                     .path()

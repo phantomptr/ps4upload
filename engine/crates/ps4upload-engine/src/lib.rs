@@ -1,7 +1,8 @@
 //! PS4Upload's engine: a small HTTP API on 127.0.0.1:19123 (`PS4UPLOAD_ENGINE_PORT`) that the app
 //! talks to, and that talks to the PS4 (DDP discovery, the payload loader, the helper over AVA1).
 //!
-//! No authentication (the owner's choice): it listens on loopback only.
+//! No authentication (the owner's choice): it listens on loopback only, unless a self-hosted
+//! engine is told otherwise (`net` module: `PS4UPLOAD_BIND`, `PS4UPLOAD_ALLOW_IP`).
 //!
 //! The routes are docs/API.md (the v0.1 contract). Errors are JSON: `{"error": "<message>",
 //! "reason": "<token>"}` (`helper_not_running`, `not_paired`, `unsupported`, `busy`,
@@ -15,11 +16,16 @@ pub mod ftp_fetch;
 pub mod games;
 pub mod library;
 pub mod logs;
+pub mod net;
+pub mod payloads;
 pub mod pkg_host;
 pub mod rp;
 pub mod rp_ws;
 pub mod saves;
 pub mod transfers;
+pub mod update;
+#[cfg(feature = "webui")]
+pub mod webui;
 
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -76,6 +82,10 @@ pub struct AppState {
     pub library: Arc<library::LibraryCache>,
     /// Remote Play sessions, one per PS4.
     pub rp: Arc<rp::RpState>,
+    /// The consoles a payload is being sent to now (one send at a time per console).
+    pub sending: Arc<payloads::Sending>,
+    /// The update check (GitHub's releases list, and its last answer).
+    pub updates: Arc<update::Updates>,
 }
 
 impl AppState {
@@ -118,11 +128,26 @@ impl AppState {
             pkg_host: Arc::default(),
             library: Arc::default(),
             rp: Arc::default(),
+            sending: Arc::default(),
+            updates: Arc::default(),
         }
     }
 }
 
-/// `PS4UPLOAD_HELPER_ELF`, else `ps4upload.elf` beside the executable, when it exists.
+/// The helper ELF built into this engine (build.rs), when the build had one.
+pub fn bundled_helper() -> Option<&'static [u8]> {
+    #[cfg(have_bundled_helper)]
+    {
+        Some(include_bytes!(env!("PS4UPLOAD_BUNDLED_HELPER_ELF")))
+    }
+    #[cfg(not(have_bundled_helper))]
+    {
+        None
+    }
+}
+
+/// `PS4UPLOAD_HELPER_ELF`, else `ps4upload.elf` beside the executable, when it exists. A file
+/// found here wins over the built-in helper (a newer build to try without rebuilding).
 pub fn helper_elf_path() -> Option<PathBuf> {
     if let Some(p) = std::env::var_os(HELPER_ELF_ENV).filter(|v| !v.is_empty()) {
         return Some(PathBuf::from(p));
@@ -192,6 +217,7 @@ pub(crate) fn no_client() -> Response {
 pub fn router(state: AppState) -> Router {
     Router::new()
         .route("/api/version", get(version))
+        .route("/api/update/check", get(update::check))
         .route("/api/logs/recent", get(api::logs_recent))
         .route("/api/consoles/discover", get(discover))
         .route("/api/ps4/status", get(ps4_status))
@@ -235,6 +261,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/install/stream", post(pkg_host::install_stream))
         .route("/api/ps4/uninstall", post(api::uninstall))
         .route("/api/library/scan", get(library::scan))
+        .route("/api/ps4/payloads/send", post(payloads::send))
         .route("/api/ps4/saves", get(saves::list))
         .route("/api/ps4/cheats", get(cheats::list))
         .route("/api/ps4/cheats/add", post(cheats::add))
@@ -287,14 +314,63 @@ fn cors() -> tower_http::cors::CorsLayer {
         .expose_headers([header::HeaderName::from_static("x-ps4-code")])
 }
 
-/// Serves the API on `listener` until the task is dropped.
+/// Serves the API on `listener` until the task is dropped: loopback callers only, at the root.
 pub async fn serve(listener: tokio::net::TcpListener, state: AppState) -> std::io::Result<()> {
-    axum::serve(listener, router(state)).await
+    serve_with(listener, state, net::NetConfig::default()).await
+}
+
+/// [`serve`] with the network settings (`net` module): who else may call, and the URL prefix.
+pub async fn serve_with(
+    listener: tokio::net::TcpListener,
+    state: AppState,
+    cfg: net::NetConfig,
+) -> std::io::Result<()> {
+    axum::serve(
+        listener,
+        app(state, &cfg).into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .await
+}
+
+/// The whole service: the API ([`router`]), the app's own pages with the `webui` feature, both
+/// under the URL prefix, behind the guard (`net::guard`). Served with the peer's address
+/// (`into_make_service_with_connect_info`), which the guard reads.
+pub fn app(state: AppState, cfg: &net::NetConfig) -> Router {
+    let api = router(state);
+    #[cfg(feature = "webui")]
+    let api = {
+        let base = cfg.base.clone();
+        api.fallback(move |req: axum::extract::Request| webui::spa_fallback(base.clone(), req))
+    };
+    let app = if cfg.base.is_empty() {
+        api
+    } else {
+        let routed = Router::new().nest(&cfg.base, api);
+        // `<prefix>/` is not inside the nested router: answer it as the nested root.
+        #[cfg(feature = "webui")]
+        let routed = {
+            let base = cfg.base.clone();
+            routed.route(
+                &format!("{}/", cfg.base),
+                get(move || async move { webui::index_response(&base) }),
+            )
+        };
+        routed
+    };
+    app.layer(axum::middleware::from_fn_with_state(
+        cfg.clone(),
+        net::guard,
+    ))
 }
 
 /// `GET /api/version`
 async fn version() -> Json<serde_json::Value> {
-    Json(json!({ "name": "ps4upload-engine", "version": VERSION }))
+    Json(json!({
+        "name": "ps4upload-engine",
+        "version": VERSION,
+        // The helper is built into this engine (build.rs); the Docker release checks it.
+        "helper_bundled": bundled_helper().is_some(),
+    }))
 }
 
 #[derive(Deserialize)]
@@ -534,18 +610,21 @@ async fn payload_send(
     };
     let port = q.port.unwrap_or(ps4upload_core::LOADER_PORT);
     let image = if body.is_empty() {
-        let Some(path) = st.helper_elf.clone() else {
-            return json_err(
-                StatusCode::NOT_FOUND,
-                format!("no helper to send: put {HELPER_FILE_NAME} next to the engine or set {HELPER_ELF_ENV}"),
-            );
-        };
-        match tokio::fs::read(&path).await {
-            Ok(b) => b,
-            Err(e) => {
+        match (st.helper_elf.clone(), bundled_helper()) {
+            (Some(path), _) => match tokio::fs::read(&path).await {
+                Ok(b) => b,
+                Err(e) => {
+                    return json_err(
+                        StatusCode::NOT_FOUND,
+                        format!("read {}: {e}", path.display()),
+                    )
+                }
+            },
+            (None, Some(b)) => b.to_vec(),
+            (None, None) => {
                 return json_err(
                     StatusCode::NOT_FOUND,
-                    format!("read {}: {e}", path.display()),
+                    format!("no helper to send: this engine was built without one; put {HELPER_FILE_NAME} next to the engine or set {HELPER_ELF_ENV}"),
                 )
             }
         }
@@ -555,6 +634,9 @@ async fn payload_send(
     if let Err(e) = payload::check_image(&image, st.lifecycle.max_bytes) {
         return json_err(StatusCode::BAD_REQUEST, e);
     }
+    let Some(_slot) = st.sending.take(&host) else {
+        return payloads::busy();
+    };
     let shutdown = shutdown_hook(st.client.clone());
     let mut stamp = stamp_with(st.client.clone());
     let lc = st.lifecycle.clone();
@@ -639,7 +721,17 @@ pub fn send_payload_cli(args: &[String]) -> i32 {
 
 pub const USAGE: &str = "usage:
   ps4upload-engine                       serve the API on 127.0.0.1:19123 (PS4UPLOAD_ENGINE_PORT)
-  ps4upload-engine send-payload --host <ip> [--port 9021] <file.elf>";
+  ps4upload-engine send-payload --host <ip> [--port 9021] <file.elf>
+  ps4upload-engine --healthcheck         exit 0 when the engine on this computer answers
+
+settings (environment):
+  PS4UPLOAD_ENGINE_PORT  the port (19123)
+  PS4UPLOAD_BIND         the address to listen on (127.0.0.1; 0.0.0.0 for every interface)
+  PS4UPLOAD_ALLOW_IP     other computers that may use it: addresses or ranges, comma-separated
+                         (192.168.1.0/24). The engine has no password: a network you trust only.
+  PS4UPLOAD_BASE_URL     a path to answer under (/ps4), behind a reverse proxy
+  PS4UPLOAD_DATA_DIR     the data folder
+  PS4UPLOAD_HELPER_ELF   the helper to send (ps4upload.elf)";
 
 #[cfg(test)]
 mod tests;

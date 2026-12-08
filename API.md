@@ -1,7 +1,10 @@
 # PS4Upload engine API (v0.0.1 contract)
 
 The engine serves this on `http://127.0.0.1:19123` (`PS4UPLOAD_ENGINE_PORT`). No auth; loopback
-only. JSON in and out unless noted. Errors: HTTP 4xx/5xx with `{"error": "<plain message>",
+only, unless a self-hosted engine listens on the network (`PS4UPLOAD_BIND`) and lets other
+computers in (`PS4UPLOAD_ALLOW_IP`); anyone else gets 403 `not_allowed`, and so does a browser
+request from another site. `PS4UPLOAD_BASE_URL=/ps4` puts every route below `/ps4`. The Docker
+web UI image also serves the app at `/` (README, "Docker / web UI"). JSON in and out unless noted. Errors: HTTP 4xx/5xx with `{"error": "<plain message>",
 "reason": "<token>"}`. `reason` tokens the app acts on: `helper_not_running`, `not_paired`,
 `unsupported` (HTTP 501: the helper doesn't have it), `busy`, `bad_request`, `not_found`,
 `unreachable`. `addr` is the PS4's IP or host name.
@@ -10,8 +13,14 @@ only. JSON in and out unless noted. Errors: HTTP 4xx/5xx with `{"error": "<plain
 
 | Route | Answer |
 |---|---|
-| `GET /api/version` | `{"name":"ps4upload-engine","version":"0.0.1"}` |
+| `GET /api/version` | `{"name":"ps4upload-engine","version":"0.0.1","helper_bundled":true}` (`helper_bundled`: the helper is built into this engine) |
 | `GET /api/logs/recent?limit=200` | `{"lines":[{"ts":ms,"level":"info","source":"payload","message":"..."}]}` |
+| `GET /api/update/check[?refresh=1]` | `{"ok":true,"current":"0.0.1","latest":"0.0.2"\|null,"newer":bool,"url":"https://github.com/phantomptr/ps4upload/releases/tag/v0.0.2","prerelease":bool,"published_at","checked_at":unix_s}`; GitHub not answering: 502 `unreachable` |
+
+The update check asks GitHub's releases list for phantomptr/ps4upload (pre-releases included,
+drafts left out; 10 s timeout) and keeps the answer for an hour (a failure for two minutes;
+`refresh=1` asks again unless the last answer is under 30 s old). `url` is always a page under
+`https://github.com/phantomptr/ps4upload/releases`. Nothing is downloaded or installed.
 
 ## Consoles and helper
 
@@ -23,6 +32,19 @@ only. JSON in and out unless noted. Errors: HTTP 4xx/5xx with `{"error": "<plain
 | `POST /api/ps4/shutdown?addr=` | `{"ok":true}` (stops the helper, not the console) |
 | `POST /api/ps4/pair` `{"addr","code"}` | `{"ok":true}`: pairs with a helper this engine didn't send (code shown on the TV) |
 | `GET /api/ps4/logs?addr=&file=startup\|stderr\|events&tail=65536` | `{"file","path","size","text","truncated":bool}`: the end of one of the helper's logs in `/data/ps4upload` (`startup.log`, `stderr.log`, `ava1_events.log`), at most `tail` bytes (max 1048576); a cut start begins at the next whole line. Not there yet: 404 `not_found` |
+
+## Payloads (this computer → the PS4's loader)
+
+| Route | Answer |
+|---|---|
+| `POST /api/ps4/payloads/send` `{"addr","path":"<.elf or .bin on this computer>","port"?: 9021}` | `{"ok":true,"bytes":n,"port","helper":bool,"status"}`; another send to this PS4 running: 409 `busy`; no such file: 404 `not_found`; nothing answers on the port: 502 `unreachable` |
+
+The same send as the helper's: the file is read only when it is a `.elf` or `.bin`, at most
+64 MiB. A `.elf` must start with the ELF header. A `.bin` that is not an ELF is sent as it is,
+but not to port 9021 (the ELF loader takes ELF files only): 400 `bad_request`. `port` is 9021
+when left out, or any 1-65535 (GoldHEN's own loader is 9090, where every payload shares one
+process). One send at a time per PS4, the helper's `POST /api/payload/send` included. Not tested
+on a PS4 yet with payloads other than the helper.
 
 ## Files on the PS4
 

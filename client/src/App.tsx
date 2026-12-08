@@ -3,6 +3,7 @@ import AppShell from "./layout/AppShell";
 import About from "./screens/About";
 import Connection from "./screens/Connection";
 import BugReport from "./screens/BugReport";
+import Changelog from "./screens/Changelog";
 import Games from "./screens/Games";
 import Install from "./screens/Install";
 import Library from "./screens/Library";
@@ -10,8 +11,11 @@ import RemotePlay from "./screens/RemotePlay";
 import Saves from "./screens/Saves";
 import Cheats from "./screens/Cheats";
 import Files from "./screens/Files";
+import FAQ from "./screens/FAQ";
 import Logs from "./screens/Logs";
+import Payloads from "./screens/Payloads";
 import Settings from "./screens/Settings";
+import Thanks from "./screens/Thanks";
 import Transfers from "./screens/Transfers";
 
 export default function App() {
@@ -28,10 +32,14 @@ export default function App() {
         <Route path="/play" element={<RemotePlay />} />
         <Route path="/saves" element={<Saves />} />
         <Route path="/cheats" element={<Cheats />} />
+        <Route path="/payloads" element={<Payloads />} />
         <Route path="/logs" element={<Logs />} />
         <Route path="/bug-report" element={<BugReport />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/about" element={<About />} />
+        <Route path="/faq" element={<FAQ />} />
+        <Route path="/changelog" element={<Changelog />} />
+        <Route path="/thanks" element={<Thanks />} />
         <Route path="*" element={<Navigate to="/connection" replace />} />
       </Route>
     </Routes>

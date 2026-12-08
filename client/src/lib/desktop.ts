@@ -43,6 +43,17 @@ export async function pickCheatFiles(title: string, filterName: string): Promise
   );
 }
 
+/** Pick one payload (.elf or .bin) to send; null when the dialog was closed. */
+export async function pickPayload(title: string, filterName: string): Promise<string | null> {
+  const picked = await open({
+    multiple: false,
+    directory: false,
+    title,
+    filters: [{ name: filterName, extensions: ["elf", "bin", "ELF", "BIN"] }],
+  });
+  return typeof picked === "string" ? picked : null;
+}
+
 /** Pick a folder to upload; [] when the dialog was closed. */
 export async function pickFolder(title: string): Promise<string[]> {
   return asList(await open({ multiple: true, directory: true, title }));
@@ -133,7 +144,8 @@ export async function showInFolder(path: string): Promise<void> {
 }
 
 /** Open a web page in the computer's browser (desktop app); a new tab in a browser. Only the
- *  project's GitHub pages and its Discord invite are allowed by the app's capabilities. */
+ *  project's GitHub pages, its Discord invite, its Ko-fi page and the author's X page are allowed
+ *  by the app's capabilities (src-tauri/capabilities/default.json). */
 export async function openExternal(url: string): Promise<void> {
   if (isDesktopApp()) await openUrl(url);
   else window.open(url, "_blank", "noopener,noreferrer");

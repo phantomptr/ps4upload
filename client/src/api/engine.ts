@@ -4,7 +4,30 @@
  * with a `kind` the screens word for the user (`engineErrorKey`).
  */
 
-export const ENGINE_URL = "http://127.0.0.1:19123";
+/** The engine the desktop app starts on this computer. */
+export const LOCAL_ENGINE_URL = "http://127.0.0.1:19123";
+
+/**
+ * Where the engine is. A page the engine serves itself (the web UI) carries
+ * `<meta name="ps4upload-base" content="/prefix">`: that engine is the page's own address plus the
+ * prefix, whichever computer the browser runs on. Anywhere else (the desktop app, the dev server,
+ * tests) it is the local engine.
+ */
+export function engineUrlFor(
+  doc: Pick<Document, "querySelector"> | undefined,
+  origin: string | undefined,
+): string {
+  const base = doc
+    ?.querySelector('meta[name="ps4upload-base"]')
+    ?.getAttribute("content");
+  if (base === null || base === undefined || !origin) return LOCAL_ENGINE_URL;
+  return origin + base.replace(/\/+$/, "");
+}
+
+export const ENGINE_URL = engineUrlFor(
+  typeof document === "undefined" ? undefined : document,
+  typeof window === "undefined" ? undefined : window.location.origin,
+);
 
 const DEFAULT_TIMEOUT_MS = 8000;
 
@@ -309,6 +332,56 @@ export async function sendHelper(
     timeoutMs: 30000,
     ...opts,
   });
+}
+
+export interface SentPayload {
+  bytes: number;
+  port: number;
+}
+
+/** Send a payload file on this computer (.elf or .bin) to the PS4's loader on `port`. One send
+ *  at a time per PS4 (409 `busy`). Long timeout: the loader can be slow to answer. */
+export async function sendPayloadFile(
+  addr: string,
+  path: string,
+  port: number,
+  opts?: RequestOptions,
+): Promise<SentPayload> {
+  const json = obj(
+    await request("/api/ps4/payloads/send", {
+      method: "POST",
+      json: { addr, path, port },
+      timeoutMs: 60000,
+      ...opts,
+    }),
+  );
+  return {
+    bytes: typeof json.bytes === "number" ? json.bytes : 0,
+    port: typeof json.port === "number" ? json.port : port,
+  };
+}
+
+export interface UpdateCheck {
+  current: string;
+  /** The newest release's version; null when nothing is published. */
+  latest: string | null;
+  newer: boolean;
+  /** Its release page (always under the project's GitHub releases). */
+  url: string;
+}
+
+/** Whether a newer PS4Upload release is out (the engine asks GitHub and keeps the answer for an
+ *  hour; `refresh` asks again unless it asked in the last 30 s). */
+export async function checkForUpdate(refresh = false, opts?: RequestOptions): Promise<UpdateCheck> {
+  const json = obj(
+    await request(`/api/update/check${refresh ? "?refresh=1" : ""}`, { timeoutMs: 20000, ...opts }),
+  );
+  return {
+    current: typeof json.current === "string" ? json.current : "",
+    latest: typeof json.latest === "string" && json.latest ? json.latest : null,
+    newer: json.newer === true,
+    url: typeof json.url === "string" ? json.url : "",
+  };
 }
 
 export interface FoundConsole {

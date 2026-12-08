@@ -1,0 +1,119 @@
+/**
+ * The Payloads screen's memory, kept on this computer only: the payload files sent lately (so
+ * they can be sent again after each PS4 start in one click) and each PS4's loader port.
+ */
+import { create } from "zustand";
+import { safeGetItem, safeSetItem } from "./safeStorage";
+
+export const PAYLOADS_STORAGE_KEY = "ps4upload.payloads.v1";
+/** The ELF loader (each payload in its own process): the default. */
+export const ELF_LOADER_PORT = 9021;
+/** GoldHEN's own loader (one process shared by every payload). */
+export const GOLDHEN_PORT = 9090;
+/** How many recent payloads are kept. */
+export const MAX_RECENT = 12;
+
+export interface RecentPayload {
+  path: string;
+  /** When it was last sent (ms since the epoch); absent until the first send. */
+  lastSent?: number;
+  ok?: boolean;
+  port?: number;
+  bytes?: number;
+  /** The failure in the user's words, when the last send failed. */
+  error?: string;
+}
+
+export interface PayloadsStored {
+  recent: RecentPayload[];
+  /** Loader port per PS4 address. */
+  ports: Record<string, number>;
+}
+
+export function validPort(n: unknown): n is number {
+  return typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= 65535;
+}
+
+/** Which of the port choices `port` is. */
+export function portChoice(port: number): "9021" | "9090" | "custom" {
+  return port === ELF_LOADER_PORT ? "9021" : port === GOLDHEN_PORT ? "9090" : "custom";
+}
+
+/** The stored state, with anything unreadable left out. */
+export function parseStored(raw: string | null): PayloadsStored {
+  const empty: PayloadsStored = { recent: [], ports: {} };
+  if (!raw) return empty;
+  try {
+    const p = JSON.parse(raw) as Partial<Record<keyof PayloadsStored, unknown>>;
+    const recent = Array.isArray(p.recent)
+      ? p.recent
+          .filter(
+            (r): r is RecentPayload =>
+              !!r && typeof r === "object" && typeof (r as RecentPayload).path === "string" && !!(r as RecentPayload).path,
+          )
+          .map((r) => ({
+            path: r.path,
+            lastSent: typeof r.lastSent === "number" ? r.lastSent : undefined,
+            ok: typeof r.ok === "boolean" ? r.ok : undefined,
+            port: validPort(r.port) ? r.port : undefined,
+            bytes: typeof r.bytes === "number" ? r.bytes : undefined,
+            error: typeof r.error === "string" ? r.error : undefined,
+          }))
+          .slice(0, MAX_RECENT)
+      : [];
+    const ports: Record<string, number> = {};
+    if (p.ports && typeof p.ports === "object") {
+      for (const [addr, port] of Object.entries(p.ports as Record<string, unknown>)) {
+        if (validPort(port)) ports[addr] = port;
+      }
+    }
+    return { recent, ports };
+  } catch {
+    return empty;
+  }
+}
+
+/** `entry` first in the list (replacing the same path), at most MAX_RECENT kept. */
+export function withRecent(list: RecentPayload[], entry: RecentPayload): RecentPayload[] {
+  return [entry, ...list.filter((r) => r.path !== entry.path)].slice(0, MAX_RECENT);
+}
+
+/** The file name of a path on this computer (either slash). */
+export function fileName(path: string): string {
+  const parts = path.split(/[\\/]/);
+  return parts[parts.length - 1] || path;
+}
+
+interface PayloadsState extends PayloadsStored {
+  /** The loader port for a PS4 (9021 unless one was saved). */
+  portFor: (addr: string) => number;
+  setPort: (addr: string, port: number) => void;
+  /** Puts the file first, with how its last send went. */
+  record: (entry: RecentPayload) => void;
+  remove: (path: string) => void;
+}
+
+function save(s: PayloadsStored) {
+  safeSetItem(PAYLOADS_STORAGE_KEY, JSON.stringify({ recent: s.recent, ports: s.ports }));
+}
+
+export const usePayloadsStore = create<PayloadsState>((set, get) => ({
+  ...parseStored(safeGetItem(PAYLOADS_STORAGE_KEY)),
+  portFor: (addr) => get().ports[addr] ?? ELF_LOADER_PORT,
+  setPort: (addr, port) => {
+    if (!validPort(port)) return;
+    const ports = { ...get().ports, [addr]: port };
+    save({ recent: get().recent, ports });
+    set({ ports });
+  },
+  record: (entry) => {
+    const recent = withRecent(get().recent, entry);
+    save({ recent, ports: get().ports });
+    set({ recent });
+  },
+  remove: (path) => {
+    const recent = get().recent.filter((r) => r.path !== path);
+    save({ recent, ports: get().ports });
+    set({ recent });
+  },
+}));

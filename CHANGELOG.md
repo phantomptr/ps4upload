@@ -6,6 +6,24 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Payloads.** Send a .elf or .bin file from your computer to the PS4's loader (port 9021, 9090
+  or another one, saved for each PS4). The files you send stay in a list, so after each PS4
+  start you can send them again in one click. Not tested on a PS4 yet.
+- **FAQ in the app**, in every language, with a search.
+- **What's new** has its own screen and says when a newer version is out on GitHub, with a link to
+  its release page. The app does not update itself.
+- **Docker and a web UI.** Run PS4Upload on a Linux server and use it from a browser on your
+  network: two images for amd64 and arm64, `ghcr.io/phantomptr/ps4upload-engine-webui` (with the
+  web UI) and `ghcr.io/phantomptr/ps4upload-engine` (the engine alone), and a ready
+  `engine/compose.yaml`. Only the computers you list may use it. See "Docker / web UI" in the
+  README. Not tested with a PS4 yet.
+- **Remote Play (in progress).** A Remote Play screen: pair once with the number from the PS4's
+  Add Device screen, then play the PS4 in the app with its picture and sound, using a controller
+  connected to the computer or the keyboard, in a window or full screen (720p, or 1080p on a PS4
+  Pro). Wake a PS4 in rest mode from the app. Not tried on a PS4 yet.
+
+## 0.0.2
+
 Tested on a PS4 Pro with firmware 9.00 (GoldHEN, the ELF loader on port 9021). Other models and
 firmware are not tested yet.
 
@@ -35,7 +53,8 @@ firmware are not tested yet.
 - **Library.** Choose folders of .pkg files on your computer and see them by game, with what each
   one is (game, update, add-on), its version and whether the PS4 has it, has an older version, or
   is missing its game. Install one package, every newer update, or everything not on the PS4. Tested on a PS4 Pro.
-- **Remote Play (in progress).** A Remote Play screen: pair once with the number from the PS4's
-  Add Device screen, then play the PS4 in the app with its picture and sound, using a controller
-  connected to the computer or the keyboard, in a window or full screen (720p, or 1080p on a PS4
-  Pro). Wake a PS4 in rest mode from the app. Not tried on a PS4 yet.
+- **Thanks screen and ways to support the project.**
+
+## 0.0.1
+
+Tagged but never published: its build failed. Everything planned for it is in 0.0.2.

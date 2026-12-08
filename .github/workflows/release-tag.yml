@@ -123,15 +123,18 @@ jobs:
           (cd client/src-tauri && cargo metadata --locked --format-version 1 >/dev/null)
 
       # The bump goes on GITHUB_SHA (main's head when dispatched): a `ci` run on that commit must
-      # have passed. A run still going is waited for; a failed one stops the release.
+      # have passed. A run still going is waited for. A failed one gets 5 minutes before it stops
+      # the release: ci-runner-retry.yml re-runs a failure that was only the runner or a mirror,
+      # and that re-run shows up as running again.
       - name: Wait for ci to pass on the commit the bump goes on
         if: ${{ !inputs.force }}
-        timeout-minutes: 60
+        timeout-minutes: 90
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           absent=0
+          failed=0
           while :; do
             runs="$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --limit 20 \
               --json databaseId,status,conclusion 2>/dev/null || echo '[]')"
@@ -149,9 +152,15 @@ jobs:
               fi
               echo "no ci run yet"
             elif [ "$pending" = 0 ]; then
-              echo "::error::ci did not pass on $GITHUB_SHA. Fix it, or re-run a flake (gh run rerun <id> --failed), then dispatch again. Nothing was tagged."
-              exit 1
+              failed=$((failed + 1))
+              if [ "$failed" -ge 10 ]; then
+                echo "::error::ci did not pass on $GITHUB_SHA. Fix it, or re-run a flake (gh run rerun <id> --failed), then dispatch again. Nothing was tagged."
+                exit 1
+              fi
+              echo "ci did not pass (yet); waiting in case it is re-run ($failed of 10)"
             else
+              absent=0
+              failed=0
               echo "ci still running ($pending of $total runs)"
             fi
             sleep 30
@@ -183,7 +192,9 @@ jobs:
             echo "- main keeps its version files until the next PR (RELEASING.md, After a release)"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Dispatch publish
+      # docker-engine.yml builds the GHCR images. A release published as the latest at once is
+      # created with GITHUB_TOKEN, which fires no `release` event, so that run moves :latest too.
+      - name: Dispatch publish and docker-engine
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.version.outputs.tag }}
@@ -191,4 +202,9 @@ jobs:
         run: |
           set -euo pipefail
           gh workflow run publish.yml --ref "$TAG" -f tag="$TAG" -f prerelease="$PRERELEASE"
-          echo "- publish dispatched (pre-release: $PRERELEASE)" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$PRERELEASE" = true ]; then
+            gh workflow run docker-engine.yml --ref "$TAG" -f tag="$TAG"
+          else
+            gh workflow run docker-engine.yml --ref "$TAG" -f tag="$TAG" -f promote=true
+          fi
+          echo "- publish and docker-engine dispatched (pre-release: $PRERELEASE)" >> "$GITHUB_STEP_SUMMARY"

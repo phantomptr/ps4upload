@@ -5,7 +5,7 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
 /**
- * The About screen shows the repo-root CHANGELOG.md, read at build time. A virtual module rather
+ * The What's new screen shows the repo-root CHANGELOG.md, read at build time. A virtual module rather
  * than `../../CHANGELOG.md?raw`: the dev server serves a file outside the client folder as raw
  * text, not as a module, so the screen would break there.
  */

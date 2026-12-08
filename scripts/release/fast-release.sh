@@ -54,7 +54,7 @@ check() { # name, command...: prints ok/FAILED, keeps the log on failure
 step "1. Setup"
 [ "$(gh api user --jq .login)" = "phantomptr" ] || fail "gh is not on phantomptr: gh auth switch --user phantomptr"
 BRANCH="$(git rev-parse --abbrev-ref HEAD)"
-[ "$BRANCH" != "main" ] && [ "$BRANCH" != "HEAD" ] || fail "commit the change on a branch, not main"
+if [ "$BRANCH" = "main" ] || [ "$BRANCH" = "HEAD" ]; then fail "commit the change on a branch, not main"; fi
 if [ -n "$(git status --porcelain --untracked-files=no | grep -v '^.. third_party/' || true)" ]; then
   fail "the tree has uncommitted changes: commit them first"
 fi
@@ -104,8 +104,9 @@ has() { printf '%s\n' "$CHANGED" | grep -qE "$1"; }
 check version-sync node scripts/update-version.js --check
 check changelog node scripts/release/changelog-release.mjs "$V" --previous "$LAST" --check
 check i18n node scripts/i18n-coverage.mjs
-if has '^scripts/'; then
-  check scripts-tests bash -c 'node --test scripts/*.test.mjs scripts/release/*.test.mjs'
+check tauri-versions node scripts/check-tauri-versions.mjs
+if has '^(scripts|\.github)/'; then
+  check scripts-tests bash -c 'node --test scripts/*.test.mjs scripts/release/*.test.mjs .github/scripts/*.test.mjs'
 fi
 if has '\.rs$'; then
   check engine-fmt bash -c "cd engine && cargo fmt --all --check"

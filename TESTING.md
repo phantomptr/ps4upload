@@ -7,8 +7,9 @@ before a release is promoted.
 
 ```bash
 make test             # engine: fmt, clippy, tests; client: typecheck, lint, tests
-make release-check    # version files match VERSION, i18n coverage, release scripts' tests
-make test-scripts     # only the release scripts' tests (node --test)
+make release-check    # the quick checks with one summary (FULL=1 adds make test and host tests)
+make test-scripts     # only the scripts' tests (node --test)
+make security         # cargo audit, cargo deny, npm audit, pinned actions, gitleaks
 make payload          # the helper builds (needs the PS4 Payload SDK: make install-sdk)
 ```
 
@@ -24,19 +25,45 @@ The owner's Mac runs hot: run the part you changed, and let CI run the rest. No 
 
 ## CI
 
-`ci.yml` runs on every PR and every push to main. `PR gate` is the one check to require; it
-passes only when every job did:
+`ci.yml` runs on every PR and every push to main. `PR gate` is the one check to require.
 
-| Job | What |
-|---|---|
-| payload | builds the helper with the PS4 Payload SDK; the version is baked in |
-| engine | `cargo fmt --check`, clippy with `-D warnings`, `cargo test` |
-| client | typecheck, lint, tests, web build |
-| desktop | `cargo check` of the Tauri app on Linux |
-| i18n | `scripts/i18n-coverage.mjs` |
-| version-sync | `update-version.js --check`, the release scripts' tests, shellcheck |
+A PR runs only the jobs its change can affect: the `changes` job maps the changed files to lanes
+(`.github/scripts/ci-changes.mjs`). A file no rule names, a workflow, a lockfile, `VERSION`, a
+script or the submodule runs everything; a push to main always runs everything. `PR gate`
+(`.github/scripts/pr-gate.mjs`) passes when every job the change needed succeeded and the others
+were skipped on purpose. A new job must be added to the gate's `needs` and to `JOB_LANES` in
+`pr-gate.mjs` (a test checks both).
 
-The release workflows (`release-tag.yml`, `publish.yml`) are described in
+| Job | Runs for | What |
+|---|---|---|
+| payload | `payload/` | builds the helper with the PS4 Payload SDK; version baked in; preflight; host tests |
+| engine | `engine/` | `cargo fmt --check`, clippy with `-D warnings`, `cargo test` |
+| client | `client/` | typecheck, lint, tests, web build |
+| desktop | `client/` | the Tauri npm/crate versions match; `cargo check` of the Tauri app on Linux |
+| docs | `CHANGELOG.md` alone | the test that reads it, and the web build that bundles it |
+| i18n | every change | `scripts/i18n-coverage.mjs` |
+| version-sync | every change | `update-version.js --check`, every script's tests, shellcheck |
+| security-scan | every change | `make security`: cargo audit, cargo deny (`deny.toml`), npm audit, every action pinned to a commit, gitleaks over the history (`.gitleaks.toml`) |
+
+apt installs go through `scripts/ci-apt.sh`: each download try is on a clock and the next try
+reads another Ubuntu mirror, so a slow mirror costs a retry rather than the job.
+
+**Automatic re-runs.** When a `ci` run fails only because of GitHub's runners (a job that never
+got a runner, a runner that went away) or an apt mirror, `ci-runner-retry.yml` re-runs its failed
+jobs, at most twice. `scripts/release/gate-failures.mjs <run id>` prints that verdict for any run.
+A real failure (a test, a compile error, a timeout) is never re-run. `merge-when-green.sh` re-runs
+such a failure once itself while it waits to merge.
+
+**Other workflows:**
+
+| Workflow | When | What |
+|---|---|---|
+| `codeql.yml` | PRs, main, weekly | code scanning for the C, Rust, TypeScript and the workflows |
+| `scorecard.yml` | main, weekly | OpenSSF Scorecard (supply-chain checks), results in code scanning |
+| `coverage.yml` | weekly, by hand | the engine's test coverage as a downloadable report; not a gate |
+| `issue-triage.yml` | new bug reports | closes a report with no description, version or evidence, saying what to add; reopens it when the author adds it (`scripts/issue-evidence.mjs`) |
+
+The release workflows (`release-tag.yml`, `publish.yml`, `rerun-failed.yml`) are described in
 [RELEASING.md](RELEASING.md).
 
 ## On a PS4

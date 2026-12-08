@@ -122,6 +122,24 @@ game, then **Uninstall**) if you want to install it again.
 Updates need their game installed first. Not every firmware has been tried: this was tested on a
 PS4 Pro with firmware 9.00.
 
+## Can I send other payloads to the PS4?
+
+Yes: open **Payloads** (desktop app), pick a `.elf` or `.bin` file on your computer and it goes to
+the PS4's loader. The files you send stay in a list, so after each PS4 start you can send them
+again in one click.
+
+- Send one payload at a time, and wait for it to start before you send the next one.
+- Port 9021 runs each payload in its own process. On port 9090 (GoldHEN's own loader) all
+  payloads share one process.
+
+Sending your own payloads has not been tested on a PS4 yet.
+
+## How do I know a newer version is out?
+
+Open **What's new**: the app asks GitHub whether a newer release is out and links to its page.
+The app does not update itself: download the new version from the release page and install it
+over this one.
+
 ## Can I start a game from the app?
 
 Not yet. Starting and closing games is being checked on the console first.

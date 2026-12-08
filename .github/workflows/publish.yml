@@ -10,9 +10,13 @@ name: publish
 #   - as a dry run from a branch, building everything and publishing nothing:
 #       gh workflow run publish.yml --ref main -f dry_run=true
 #
-# Jobs: build-payload (the helper ELF, PS4 Payload SDK) -> build-desktop (engine + Tauri app per
-# system; the engine is the app's sidecar, the helper ELF a resource) -> create-release (names,
-# SHA256SUMS, notes from CHANGELOG.md) -> verify (every expected file is on the release).
+# Jobs: build-payload (the helper ELF, PS4 Payload SDK) and build-desktop (engine + Tauri app per
+# system; the engine is the app's sidecar, the helper ELF a resource) start together: each desktop
+# build does its setup, then waits for the helper ELF (scripts/release/wait-for-artifact.mjs).
+# virus-scan scans each build's files with ClamAV as they are uploaded. create-release (names,
+# SHA256SUMS, a scan of anything virus-scan missed, notes from CHANGELOG.md, a signed build
+# provenance record per file) -> verify (every expected file is on the release, SHA256SUMS and the
+# provenance check out). A failed run asks rerun-failed.yml to re-run its failed jobs, up to twice.
 # The list of files is scripts/release/expected-assets.sh.
 #
 # Nothing is code-signed (no paid signing): the Mac app is ad-hoc signed, Windows is unsigned.
@@ -38,8 +42,12 @@ on:
         type: boolean
         default: true
 
+# Only create-release writes (its own grant below): the build jobs run npm ci, cargo and downloaded
+# tooling, which have no use for a token that can change the repository.
 permissions:
   contents: read
+  # scripts/release/wait-for-artifact.mjs and scan-artifacts.mjs read this run's artifacts and jobs.
+  actions: read
 
 concurrency:
   group: publish-${{ github.event.inputs.tag || github.ref_name }}
@@ -109,12 +117,14 @@ jobs:
           echo "::error::could not tell whether $INPUT_TAG is promoted (GitHub API error above)"
           exit 1
 
+      # main's copy of ci-apt.sh (scripts/ci-apt-latest.sh): a fix for a failing mirror that
+      # landed after this tag still reaches the tag's next attempt.
+      - name: Install clang and lld
+        timeout-minutes: 20
+        run: bash scripts/ci-apt-latest.sh clang lld llvm
+
       - name: Install the PS4 Payload SDK
-        run: |
-          set -euo pipefail
-          sudo apt-get update -q
-          sudo apt-get install -y -q clang lld llvm
-          sudo -E USE_SUDO=1 bash scripts/install-ps4-sdk.sh
+        run: sudo -E USE_SUDO=1 bash scripts/install-ps4-sdk.sh
 
       - name: Build the helper
         run: make payload PS4_PAYLOAD_SDK=/opt/ps4-payload-sdk
@@ -138,11 +148,13 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  # No `needs: build-payload`: setup runs beside the helper build, and the "Wait for the helper
+  # ELF" step below ends at once if build-payload failed. 100 minutes: a build may take 75, plus
+  # the wait for a build-payload that sat in the runner queue.
   build-desktop:
     name: build-desktop-${{ matrix.platform }}-${{ matrix.arch }}
-    needs: build-payload
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 75
+    timeout-minutes: 100
     strategy:
       fail-fast: false
       matrix:
@@ -205,6 +217,11 @@ jobs:
         working-directory: client
         run: npm ci --no-audit --no-fund
 
+      - name: Wait for the helper ELF
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/release/wait-for-artifact.mjs ps4upload-payload build-payload
+
       - name: Restore the helper ELF
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
@@ -229,6 +246,21 @@ jobs:
           mkdir -p client/src-tauri/binaries
           cp -v "$src" "client/src-tauri/binaries/ps4upload-engine-$RUST_TARGET$ext"
 
+      # Tauri downloads these itself with no checksum (the AppImage plugin from a moving
+      # "continuous" release, which broke the x64 bundle once). Pinned URLs and SHA-256s, put in
+      # its cache first, so the build runs only these files.
+      - name: Fetch the AppImage tools (pinned, checksummed; Linux only)
+        if: matrix.platform == 'linux'
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          case "$ARCH" in
+            x64)   tools_arch=x86_64 ;;
+            arm64) tools_arch=aarch64 ;;
+            *) echo "::error::no AppImage tools for $ARCH"; exit 1 ;;
+          esac
+          ./scripts/release/appimage-tools.sh "$tools_arch"
+
       - name: Build the desktop app
         working-directory: client
         shell: bash
@@ -244,10 +276,14 @@ jobs:
           # system libraries.
           APPIMAGE_EXTRACT_AND_RUN: "1"
           NO_STRIP: "true"
+          # linuxdeploy says nothing about why it failed unless asked.
+          LINUXDEPLOY_VERBOSE: "1"
         run: |
           set -euo pipefail
           build=(npx tauri build --ci --target "$RUST_TARGET" --bundles "$BUNDLES"
                  --config src-tauri/tauri.release.conf.json)
+          # linuxdeploy's own output (why an AppImage failed) shows only with --verbose.
+          [ "$PLATFORM" = linux ] && build+=(--verbose)
           # Bundling leans on downloads (linuxdeploy, the NSIS tools) and the runner's disk images:
           # a try costs little once the compile is done. A real error fails three times.
           for try in 1 2 3; do
@@ -314,14 +350,93 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  # Scans every build's files with ClamAV as they are uploaded, beside the builds, so the scan is
+  # done when the last build is. Not a gate by itself (continue-on-error): create-release scans
+  # every file whose hash is not on this job's clean list, so nothing ships unscanned. Runs in a
+  # dry run too.
+  virus-scan:
+    name: virus-scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.inputs.tag || github.ref_name }}
+          sparse-checkout: |
+            /LICENSE
+            scripts/ci-apt.sh
+            scripts/ci-apt-latest.sh
+            scripts/release/clamscan-parallel.sh
+            scripts/release/scan-artifacts.mjs
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+          check-latest: true
+
+      - name: Install ClamAV
+        timeout-minutes: 20
+        run: bash scripts/ci-apt-latest.sh clamav
+
+      # No scan with stale signatures.
+      - name: Fetch current ClamAV signatures
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          sudo systemctl stop clamav-freshclam 2>/dev/null || true
+          fresh=0
+          for attempt in 1 2 3; do
+            if sudo freshclam --quiet; then
+              fresh=1
+              break
+            fi
+            echo "freshclam attempt $attempt failed" >&2
+            sleep 20
+          done
+          if [ "$fresh" -ne 1 ]; then
+            echo "::error::freshclam failed 3 times: no current virus signatures, not scanning with stale ones"
+            exit 1
+          fi
+          for db in main daily; do
+            if ! compgen -G "/var/lib/clamav/$db.c?d" >/dev/null; then
+              echo "::error::/var/lib/clamav has no $db.cvd or $db.cld after freshclam"
+              exit 1
+            fi
+          done
+
+      # Ends when every build-* job has finished and its files are scanned, or at its own limit
+      # with what it has.
+      - name: Scan each build's files as they arrive
+        timeout-minutes: 110
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PS4UPLOAD_SCAN_MINUTES: "100"
+        run: node scripts/release/scan-artifacts.mjs "$RUNNER_TEMP/clamav-scanned" LICENSE
+
+      - name: Upload the list of files scanned clean
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: clamav-scanned
+          path: ${{ runner.temp }}/clamav-scanned/scanned.sha256
+          if-no-files-found: error
+
   create-release:
     name: create-release
-    needs: [build-payload, build-desktop]
+    needs: [build-payload, build-desktop, virus-scan]
     if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # Release work plus a ClamAV scan of what virus-scan did not cover, with room for a slow
+    # mirror's retries (scripts/ci-apt.sh).
+    timeout-minutes: 40
     permissions:
       contents: write
+      actions: read
+      # attest-build-provenance: a signing token, and the attestation store.
+      id-token: write
+      attestations: write
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
     steps:
@@ -396,6 +511,69 @@ jobs:
           [ "$missing" = 0 ] || exit 1
           echo "all $(scripts/release/expected-assets.sh "$V" | wc -l) files present"
 
+      # virus-scan scanned each build's files as they arrived; whatever it did not (it timed out, a
+      # re-run rebuilt a file, it failed) is scanned here before anything is published.
+      - name: Files the virus-scan job did not cover
+        id: unscanned
+        run: |
+          set -euo pipefail
+          list="artifacts/clamav-scanned/scanned.sha256"
+          [ -s "$list" ] || echo "::warning::no list from virus-scan: scanning every release file here"
+          : > "$RUNNER_TEMP/unscanned"
+          total=0
+          left=0
+          while IFS= read -r -d '' f; do
+            total=$((total + 1))
+            h="$(sha256sum "$f" | cut -d' ' -f1)"
+            if [ -s "$list" ] && grep -qxF "$h" "$list"; then
+              continue
+            fi
+            printf '%s\0' "$f" >> "$RUNNER_TEMP/unscanned"
+            echo "not scanned yet: $f"
+            left=$((left + 1))
+          done < <(find release -type f ! -name SHA256SUMS -print0)
+          echo "$((total - left)) of $total release files were scanned by virus-scan; $left left"
+          echo "count=$left" >> "$GITHUB_OUTPUT"
+
+      - name: Install ClamAV
+        if: steps.unscanned.outputs.count != '0'
+        timeout-minutes: 20
+        run: bash scripts/ci-apt-latest.sh clamav
+
+      - name: Fetch current ClamAV signatures
+        if: steps.unscanned.outputs.count != '0'
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          sudo systemctl stop clamav-freshclam 2>/dev/null || true
+          fresh=0
+          for attempt in 1 2 3; do
+            if sudo freshclam --quiet; then
+              fresh=1
+              break
+            fi
+            echo "freshclam attempt $attempt failed" >&2
+            sleep 20
+          done
+          if [ "$fresh" -ne 1 ]; then
+            echo "::error::freshclam failed 3 times: no current virus signatures, not scanning with stale ones"
+            exit 1
+          fi
+          for db in main daily; do
+            if ! compgen -G "/var/lib/clamav/$db.c?d" >/dev/null; then
+              echo "::error::/var/lib/clamav has no $db.cvd or $db.cld after freshclam"
+              exit 1
+            fi
+          done
+
+      - name: Virus scan the release files (ClamAV)
+        if: steps.unscanned.outputs.count != '0'
+        timeout-minutes: 20
+        run: |
+          set -euo pipefail
+          clamscan --version
+          scripts/release/clamscan-parallel.sh < "$RUNNER_TEMP/unscanned"
+
       - name: Release notes from CHANGELOG.md
         env:
           V: ${{ steps.tag.outputs.version }}
@@ -429,6 +607,59 @@ jobs:
           } > "$notes"
           cat "$notes"
 
+      # A signed record that each file was built by this workflow from this tag, so anyone can
+      # check a download is ours and untouched: gh attestation verify <file> -R phantomptr/ps4upload
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
+        with:
+          subject-path: release/*
+
+      # prerelease=false makes this release GitHub's "latest". release-tag.yml only asks that for
+      # a version newer than every tag, but a hand dispatch for an older tag would move latest
+      # back: that one is published as a full release and latest stays where it is. A lookup that
+      # fails is not a "no".
+      - name: Never move latest to an older version
+        id: latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FULL_RELEASE: ${{ github.event.inputs.prerelease == 'false' }}
+          TAG_VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          set -euo pipefail
+          if [ "$FULL_RELEASE" != true ]; then
+            echo "make_latest=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          err="$RUNNER_TEMP/latest-lookup.err"
+          latest_tag=""
+          found=0
+          for attempt in 1 2 3; do
+            if latest_tag="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>"$err")"; then
+              found=1
+              break
+            fi
+            if grep -q 'HTTP 404' "$err"; then
+              latest_tag=""
+              found=1
+              break
+            fi
+            echo "latest release lookup failed (attempt $attempt):" >&2
+            cat "$err" >&2
+            sleep $((attempt * 10))
+          done
+          if [ "$found" -ne 1 ]; then
+            echo "::error::could not read the latest release (GitHub API error above); not publishing over it."
+            exit 1
+          fi
+          latest="${latest_tag#v}"
+          if [ -n "$latest" ] && [ "$latest" != "$TAG_VERSION" ] \
+              && [ "$(printf '%s\n%s\n' "$TAG_VERSION" "$latest" | sort -V | head -n 1)" = "$TAG_VERSION" ]; then
+            echo "::warning::$TAG_VERSION is older than the latest release ($latest_tag): published as a full release, latest stays on $latest_tag"
+            echo "make_latest=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "make_latest=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Create the GitHub release
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
         with:
@@ -437,7 +668,7 @@ jobs:
           body_path: ${{ runner.temp }}/notes.md
           draft: false
           prerelease: ${{ github.event.inputs.prerelease != 'false' }}
-          make_latest: ${{ github.event.inputs.prerelease == 'false' && 'true' || 'false' }}
+          make_latest: ${{ steps.latest.outputs.make_latest }}
           files: release/*
           fail_on_unmatched_files: true
 
@@ -446,6 +677,10 @@ jobs:
     needs: create-release
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    permissions:
+      contents: read
+      # gh attestation verify reads the provenance create-release recorded.
+      attestations: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -456,4 +691,31 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.create-release.outputs.tag }}
-        run: scripts/release/verify-release.sh "$TAG"
+        run: scripts/release/verify-release.sh "$TAG" --deep
+
+  # A release should end up published. One job that fails on something passing (a GitHub 504, a
+  # busy runner disk, a runner GitHub never handed over) stops the whole release, so a failed
+  # publish runs its failed jobs again, up to twice; a real error fails three times and stays
+  # failed for a person to read. A run cannot re-run itself while it is running, so this asks
+  # rerun-failed.yml to: that workflow waits for this run to finish, then re-runs its failed
+  # jobs. A re-run runs this job again with the next run_attempt. Not after a cancel (a newer
+  # dispatch for the same tag, or a person), and not for a dry run (its failure is the answer).
+  retry-failed:
+    name: retry-failed
+    needs: create-release
+    if: ${{ !cancelled() && !inputs.dry_run && github.run_attempt < 3 && needs.create-release.result != 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Ask rerun-failed.yml to re-run this run's failed jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CREATE_RELEASE: ${{ needs.create-release.result }}
+        run: |
+          set -euo pipefail
+          echo "create-release: $CREATE_RELEASE (attempt $GITHUB_RUN_ATTEMPT of 3)"
+          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/rerun-failed.yml/dispatches" \
+            -f ref=main -f "inputs[run_id]=$GITHUB_RUN_ID"
+          echo "- attempt $GITHUB_RUN_ATTEMPT failed; rerun-failed.yml will re-run the failed jobs" >> "$GITHUB_STEP_SUMMARY"

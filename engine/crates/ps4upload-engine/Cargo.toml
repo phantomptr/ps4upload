@@ -13,6 +13,12 @@ path = "src/lib.rs"
 name = "ps4upload-engine"
 path = "src/main.rs"
 
+[features]
+## Serves the app itself (the built client, client/dist) from the engine, so a browser on the
+## network can use it: the Docker web UI image (engine/Dockerfile.webui). The build needs
+## `webui/` next to this file filled with the client build first (see src/webui.rs).
+webui = ["dep:rust-embed", "dep:mime_guess"]
+
 [dependencies]
 anyhow.workspace = true
 ava1.workspace = true
@@ -33,6 +39,12 @@ zip = { version = "9", default-features = false, features = ["deflate"] }
 dirs = "7"
 # The PS4's games list: its app.db and addcont.db are copied over and read here (bundled SQLite).
 rusqlite = { version = "0.43", features = ["bundled"] }
+# The update check's one request to GitHub's releases list (the same client and version as
+# ps5upload's engine).
+ureq = { version = "3.5", features = ["rustls"] }
+# The web UI (feature `webui`): the client's files baked into the binary, and their types.
+rust-embed = { version = "8", optional = true }
+mime_guess = { version = "2", optional = true }
 
 [dev-dependencies]
 ps4upload-ava1 = { path = "../ps4upload-ava1", features = ["test-node"] }

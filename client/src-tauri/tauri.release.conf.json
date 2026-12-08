@@ -3,7 +3,6 @@
   "bundle": {
     "externalBin": ["binaries/ps4upload-engine"],
     "resources": {
-      "../../payload/ps4upload.elf": "ps4upload.elf",
       "../../LICENSE": "LICENSE"
     }
   }
