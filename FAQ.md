@@ -136,9 +136,10 @@ Sending your own payloads has not been tested on a PS4 yet.
 
 ## How do I know a newer version is out?
 
-Open **What's new**: the app asks GitHub whether a newer release is out and links to its page.
-The app does not update itself: download the new version from the release page and install it
-over this one.
+Open **What's new**: the app asks GitHub whether a newer release is out. On a computer, press
+**Install the update**: the app downloads it, checks that PS4Upload signed it, installs it and
+restarts. On a phone, download the new version from the release page and install it over this
+one.
 
 ## Can I start a game from the app?
 

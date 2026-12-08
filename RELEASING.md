@@ -76,6 +76,8 @@ The list is `scripts/release/expected-assets.sh`; `publish.yml` and `verify-rele
 | `ps4upload-engine-X.Y.Z-<system>` | the engine on its own (macos-arm64/x64, linux-x64/arm64, windows-x64/arm64) |
 | `ps4upload-unrar-X.Y.Z-<system>` | the engine's RAR helper, for the same systems: kept next to the engine as `ps4upload-unrar[.exe]` |
 | `ps4upload-X.Y.Z.elf` | the PS4 helper on its own |
+| `PS4Upload-X.Y.Z-mac-{arm64,x64}.app.tar.gz` | the Mac app as the in-app updater installs it |
+| `latest.json` | the in-app updater's manifest: each installer and its signature ("The in-app updater" below) |
 | `LICENSE`, `SHA256SUMS` | |
 
 Optional (`expected-assets.sh --optional`): a release may lack these, because the phone builds
@@ -200,30 +202,48 @@ The owner declined paid signing. The Mac app is ad-hoc signed (`signingIdentity:
 macOS shows the Gatekeeper warning on first open; Windows shows SmartScreen. FAQ.md tells people
 how to open the app anyway.
 
-## The in-app updater (off, needs the owner)
+## The in-app updater
 
-The Tauri updater only accepts signed update files, and making them needs a private key at build
-time, so it is **off** (`bundle.createUpdaterArtifacts: false`, no updater plugin). To turn it on,
-the owner:
+On a computer, What's new › **Install the update** downloads the new version, checks its
+signature and installs it (`tauri-plugin-updater` and `@tauri-apps/plugin-updater`, same
+major.minor; `client/src/lib/appUpdate.ts`, `client/src-tauri/src/updater.rs`). The app reads
+`https://github.com/phantomptr/ps4upload/releases/latest/download/latest.json`, and
+`releases/latest` only follows promoted releases, so a pre-release never reaches people this way.
+Phones have no updater: they link to the release page.
 
-1. Makes the key pair once, on their own computer (keep the private key out of the repository):
-   ```bash
-   cd client && npx tauri signer generate -w ~/.tauri/ps4upload-updater.key
-   ```
-2. Adds two repository secrets (Settings > Secrets and variables > Actions):
-   - `TAURI_SIGNING_PRIVATE_KEY`: the content of `~/.tauri/ps4upload-updater.key`
-   - `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`: the password typed in step 1 (blank if none)
-3. Tells the next change to wire it (code, not secrets): the `tauri-plugin-updater` crate and
-   `@tauri-apps/plugin-updater`, the plugin in `client/src-tauri/src/lib.rs` and its permission in
-   `capabilities/`, `plugins.updater.pubkey` (the `.pub` file's content; public, it goes in
-   `tauri.conf.json`) and `plugins.updater.endpoints:
-   ["https://github.com/phantomptr/ps4upload/releases/latest/download/latest.json"]`,
-   `bundle.createUpdaterArtifacts: true`, the two secrets as env on publish's "Build the desktop
-   app" step, and a `latest.json` built from the `.sig` files in create-release (added to
-   `expected-assets.sh`). `releases/latest` only follows promoted releases, so pre-releases never
-   reach people through the updater.
+**The key is set up.** The public key is `plugins.updater.pubkey` in
+`client/src-tauri/tauri.conf.json` (public, committed); the app installs only files signed with its
+private half. The private key and its password are the `TAURI_SIGNING_PRIVATE_KEY` and
+`TAURI_SIGNING_PRIVATE_KEY_PASSWORD` repository secrets. The owner keeps the private key and its
+password; losing it means existing installs can't verify updates (people would have to download
+the next version by hand).
 
-A lost private key means people must download the next version by hand: back it up.
+How publish uses it:
+
+- `build-desktop` passes the secrets to `tauri build` and turns on `createUpdaterArtifacts` (only
+  then: Tauri fails a build asked for updater files without the key). Tauri writes a `.sig` next to
+  each installer: the Mac `.app.tar.gz` (the bundles are `app,dmg` for it), the Windows
+  `-setup.exe`, and the Linux `.AppImage`, `.deb` and `.rpm`.
+- `create-release` keeps the signatures out of the release and writes `latest.json` from them
+  (`scripts/release/gen-updater-manifest.py`): `platforms` maps each system and install type
+  (`darwin-aarch64-app`, `windows-x86_64-nsis`, `linux-x86_64-appimage`, `linux-x86_64-deb`,
+  `linux-x86_64-rpm`, ...) to its file and signature. A copy installed from the `.deb` or `.rpm`
+  gets the same format back; the Windows `.zip` gets the installer.
+- `latest.json` and `PS4Upload-X.Y.Z-mac-{arm64,x64}.app.tar.gz` are required files. Without the
+  secret the builds warn and make no signatures (a dry run still builds everything), and
+  create-release refuses to publish.
+
+To replace the key (only if it leaked or was lost: every installed copy keeps trusting the old
+public key until people install a version with the new one by hand):
+
+```bash
+cd client && npx tauri signer generate -w ~/.tauri/ps4upload-updater.key
+gh secret set TAURI_SIGNING_PRIVATE_KEY < ~/.tauri/ps4upload-updater.key
+gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD      # type the password from the line above
+```
+
+then paste the content of `~/.tauri/ps4upload-updater.key.pub` into `plugins.updater.pubkey` in
+`client/src-tauri/tauri.conf.json`.
 
 ## Rust toolchain
 

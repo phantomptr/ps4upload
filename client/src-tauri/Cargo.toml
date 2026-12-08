@@ -29,6 +29,8 @@ tauri-plugin-opener = "2.7.2"
 tauri-plugin-notification = "2.8.1"
 # The replies and progress events of our own commands (picked_files.rs).
 serde = { version = "1", features = ["derive"] }
+# tauri::generate_context! writes the plugins' config (plugins.updater) as serde_json values.
+serde_json = "1"
 # The engine sidecar: spawn, readiness probe over a plain TCP GET (no HTTP client crate), stop.
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "process", "time", "macros", "io-util", "net", "sync"] }
 
@@ -42,6 +44,14 @@ libc = "0.2"
 [target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
 ps4upload-engine = { path = "../../engine/crates/ps4upload-engine" }
 ps4upload-core = { path = "../../engine/crates/ps4upload-core" }
+
+# In-app updates on a computer (updater.rs): checks
+# https://github.com/phantomptr/ps4upload/releases/latest/download/latest.json and installs only a
+# file signed with the key whose public half is plugins.updater.pubkey in tauri.conf.json. Same
+# major.minor as @tauri-apps/plugin-updater in package.json. Phones update through their stores
+# and sideloading apps, so this is desktop-only.
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-updater = "2.14.1"
 
 [features]
 default = []
