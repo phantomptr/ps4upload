@@ -565,6 +565,36 @@ fn removal_refused(path: &str, sets: &[group::ExtraSet]) -> Option<String> {
     None
 }
 
+/// The file `listed` (a path from the extras list) resolved, when it may be removed: a package
+/// file on this computer (`.pkg`, a plain file, not a link) whose real place is inside one of the
+/// watched folders, as the scan lists them. `Err`: why not.
+fn removable_file(listed: &str, folders: &[String]) -> Result<PathBuf, String> {
+    if crate::sources::path::is_remote(listed) {
+        return Err("a copy on a network source is not removed from here".into());
+    }
+    let p = Path::new(listed);
+    let meta = std::fs::symlink_metadata(p).map_err(|e| e.to_string())?;
+    if meta.file_type().is_symlink() {
+        return Err("it is a link, not the package file".into());
+    }
+    if !meta.is_file() {
+        return Err("it is not a file".into());
+    }
+    if !p.extension().is_some_and(|e| e.eq_ignore_ascii_case("pkg")) {
+        return Err("it is not a package file".into());
+    }
+    let real = std::fs::canonicalize(p).map_err(|e| e.to_string())?;
+    let inside = folders
+        .iter()
+        .filter(|f| !crate::sources::path::is_remote(f))
+        .filter_map(|f| std::fs::canonicalize(f).ok())
+        .any(|root| real.starts_with(&root));
+    if !inside {
+        return Err("it is not inside a watched folder".into());
+    }
+    Ok(real)
+}
+
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 fn move_to_trash(p: &Path) -> Result<(), String> {
     trash::delete(p).map_err(|e| e.to_string())
@@ -595,6 +625,7 @@ pub async fn post_remove(State(st): State<AppState>, Json(req): Json<RemoveReq>)
         Err(r) => return *r,
     };
     let sets = group::extra_sets(&b.titles);
+    let folders = b.settings.folders;
     let for_good = req.for_good;
     let paths = req.paths;
     let done = tokio::task::spawn_blocking(move || {
@@ -610,12 +641,18 @@ pub async fn post_remove(State(st): State<AppState>, Json(req): Json<RemoveReq>)
                 failed.push(json!({ "path": path, "why": why }));
                 continue;
             }
-            let p = Path::new(&path);
-            let size = std::fs::metadata(p).map(|m| m.len()).unwrap_or(0);
+            let real = match removable_file(&path, &folders) {
+                Ok(p) => p,
+                Err(why) => {
+                    failed.push(json!({ "path": path, "why": why }));
+                    continue;
+                }
+            };
+            let size = std::fs::metadata(&real).map(|m| m.len()).unwrap_or(0);
             let r = if for_good {
-                std::fs::remove_file(p).map_err(|e| e.to_string())
+                std::fs::remove_file(&real).map_err(|e| e.to_string())
             } else {
-                move_to_trash(p)
+                move_to_trash(&real)
             };
             match r {
                 Ok(()) => {
@@ -770,6 +807,51 @@ mod tests {
         assert!(clean_folders(&l(&["games"])).is_err());
         let many: Vec<String> = (0..=MAX_FOLDERS).map(|i| format!("{abs}{i}")).collect();
         assert!(clean_folders(&many).is_err());
+    }
+
+    #[test]
+    fn only_package_files_inside_a_watched_folder_are_removed() {
+        let dir = library::fixture::temp_dir("collection-remove");
+        let watched = dir.join("watched");
+        let outside = dir.join("outside");
+        std::fs::create_dir_all(&watched).unwrap();
+        std::fs::create_dir_all(&outside).unwrap();
+        let pkg = watched.join("a.PKG");
+        std::fs::write(&pkg, b"x").unwrap();
+        let txt = watched.join("a.txt");
+        std::fs::write(&txt, b"x").unwrap();
+        let far = outside.join("b.pkg");
+        std::fs::write(&far, b"x").unwrap();
+        let folders = vec![watched.display().to_string()];
+        let s = |p: &Path| p.display().to_string();
+
+        let real = removable_file(&s(&pkg), &folders).unwrap();
+        assert_eq!(real, std::fs::canonicalize(&pkg).unwrap());
+        assert!(removable_file(&s(&txt), &folders).is_err());
+        assert!(removable_file(&s(&far), &folders).is_err());
+        assert!(removable_file(&s(&watched), &folders).is_err());
+        assert!(removable_file(&s(&watched.join("gone.pkg")), &folders).is_err());
+        // Going up and out of the watched folder by name.
+        let up = watched.join("..").join("outside").join("b.pkg");
+        assert!(removable_file(&s(&up), &folders).is_err());
+        assert!(removable_file("remote://src/x.pkg", &folders).is_err());
+        assert!(removable_file(&s(&pkg), &[]).is_err());
+        #[cfg(unix)]
+        {
+            // A link inside the folder, to a package outside it or inside it: never removed.
+            let link = watched.join("link.pkg");
+            std::os::unix::fs::symlink(&far, &link).unwrap();
+            assert!(removable_file(&s(&link), &folders).is_err());
+            let link2 = watched.join("link2.pkg");
+            std::os::unix::fs::symlink(&pkg, &link2).unwrap();
+            assert!(removable_file(&s(&link2), &folders).is_err());
+            // A watched folder reached through a linked parent still counts by its real place.
+            let alias = dir.join("alias");
+            std::os::unix::fs::symlink(&watched, &alias).unwrap();
+            assert!(removable_file(&s(&alias.join("a.PKG")), &folders).is_ok());
+        }
+        assert!(far.exists() && pkg.exists());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
