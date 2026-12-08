@@ -197,6 +197,11 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/logs", get(api::helper_log))
         .route("/api/ps4/games", get(games::list))
         .route("/api/ps4/games/icon", get(games::icon))
+        .route("/api/ps4/apps/launch", post(api::app_launch))
+        .route("/api/ps4/apps/stop", post(api::app_stop))
+        .route("/api/ps4/apps/running", get(api::app_running))
+        .route("/api/ps4/volumes", get(api::volumes))
+        .route("/api/ps4/power", post(api::power))
         .route(
             "/api/ps4/log-level",
             get(api::log_level_get).post(api::log_level_set),

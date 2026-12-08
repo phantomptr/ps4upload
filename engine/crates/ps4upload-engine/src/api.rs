@@ -546,6 +546,143 @@ async fn log_level_call(st: &AppState, addr: Option<String>, body: Vec<u8>) -> R
     }
 }
 
+/// A helper method that takes and answers a small JSON object (MgmtText): the body in, the
+/// helper's JSON out. `{ok:false, err:"bad_request"}` is a 400; `{ok:false, err:"refused",
+/// code}` (the PS4 said no) a 409 with the code; an older helper (unknown method) a 501.
+async fn text_call(st: &AppState, addr: Option<String>, method: u16, body: Value) -> Response {
+    let (c, addr) = match client_and_addr(st, addr) {
+        Ok(v) => v,
+        Err(r) => return *r,
+    };
+    let body = serde_json::to_vec(&body).unwrap_or_default();
+    let reply = match c
+        .call(&addr, method, &body, ps4upload_ava1::CALL_TIMEOUT)
+        .await
+    {
+        Ok(r) => r,
+        Err(e) => return ava1_err(&e),
+    };
+    let Ok(v) = serde_json::from_slice::<Value>(&reply) else {
+        return api_err(
+            StatusCode::BAD_GATEWAY,
+            "unsupported",
+            "the helper's answer was not readable",
+        );
+    };
+    if v.get("ok") == Some(&Value::Bool(true)) {
+        return Json(v).into_response();
+    }
+    let err = v.get("err").and_then(Value::as_str).unwrap_or("");
+    let code = v.get("code").and_then(Value::as_str).unwrap_or("");
+    match err {
+        "bad_request" => api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "the helper did not take that request",
+        ),
+        "refused" => {
+            let mut r = api_err(
+                StatusCode::CONFLICT,
+                "refused",
+                format!("the PS4 refused it (code {code})"),
+            );
+            r.headers_mut().insert(
+                "x-ps4-code",
+                axum::http::HeaderValue::from_str(code)
+                    .unwrap_or(axum::http::HeaderValue::from_static("")),
+            );
+            r
+        }
+        _ => api_err(
+            StatusCode::BAD_GATEWAY,
+            "unsupported",
+            format!("the helper said: {err}"),
+        ),
+    }
+}
+
+#[derive(Deserialize)]
+pub struct LaunchBody {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+    title_id: Option<String>,
+}
+
+/// `POST /api/ps4/apps/launch {addr, title_id}` → `{ok:true, app_id}`.
+pub async fn app_launch(State(st): State<AppState>, Json(b): Json<LaunchBody>) -> Response {
+    let tid = b.title_id.unwrap_or_default();
+    if !crate::games::title_id_ok(&tid) {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "title_id is like CUSA12345",
+        );
+    }
+    ps4upload_core::clog!(Info, "games", "launch {tid}");
+    text_call(
+        &st,
+        b.addr,
+        gen::METHOD_APP_LAUNCH,
+        json!({ "title_id": tid }),
+    )
+    .await
+}
+
+#[derive(Deserialize)]
+pub struct AddrBody {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+}
+
+/// `POST /api/ps4/apps/stop {addr}` → `{ok:true, stopped}` (false: nothing was running).
+pub async fn app_stop(State(st): State<AppState>, Json(b): Json<AddrBody>) -> Response {
+    ps4upload_core::clog!(Info, "games", "stop the running game");
+    text_call(
+        &st,
+        b.addr,
+        gen::METHOD_APP_LIFECYCLE,
+        json!({ "op": "stop" }),
+    )
+    .await
+}
+
+/// `GET /api/ps4/apps/running?addr=` → `{ok:true, running, app_id}`.
+pub async fn app_running(State(st): State<AppState>, Query(q): Query<PathQuery>) -> Response {
+    text_call(
+        &st,
+        q.addr,
+        gen::METHOD_APP_LIFECYCLE,
+        json!({ "op": "running" }),
+    )
+    .await
+}
+
+/// `GET /api/ps4/volumes?addr=` → `{ok:true, volumes:[{path, fs, total, free, writable, device}]}`.
+pub async fn volumes(State(st): State<AppState>, Query(q): Query<PathQuery>) -> Response {
+    text_call(&st, q.addr, gen::METHOD_FS_VOLUMES, json!({})).await
+}
+
+#[derive(Deserialize)]
+pub struct PowerBody {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+    op: Option<String>,
+}
+
+/// `POST /api/ps4/power {addr, op: "reboot"|"rest"|"off"}` → `{ok:true}`.
+pub async fn power(State(st): State<AppState>, Json(b): Json<PowerBody>) -> Response {
+    let op = b.op.unwrap_or_default();
+    if !matches!(op.as_str(), "reboot" | "rest" | "off") {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "op is reboot, rest or off",
+        );
+    }
+    ps4upload_core::clog!(Info, "power", "{op}");
+    text_call(&st, b.addr, gen::METHOD_POWER_CONTROL, json!({ "op": op })).await
+}
+
 /// The helper's logs `GET /api/ps4/logs` can show, by the name the app asks for.
 pub const HELPER_LOGS: &[(&str, &str)] = &[
     ("startup", "/data/ps4upload/startup.log"),

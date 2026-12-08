@@ -1,0 +1,22 @@
+/* Games and the console over AVA1 (MgmtText JSON in and out; apps.c):
+ *   app.launch     {"title_id":"CUSA12345"}     -> {"ok":true,"app_id":n} | {"ok":false,"err","code"}
+ *   app.lifecycle  {"op":"running"|"stop"}      -> {"ok":true,"running","app_id"} | {"ok":true,"stopped"}
+ *   fs.volumes     {}                           -> {"ok":true,"volumes":[{path,fs,total,free,writable,device}]}
+ *   power.control  {"op":"reboot"|"rest"|"off"} -> {"ok":true} | {"ok":false,"err","code"}
+ * Each returns 0 with the reply in out, or -1 when it does not fit. */
+#ifndef PS4UPLOAD_APPS_H
+#define PS4UPLOAD_APPS_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+int apps_launch(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len);
+int apps_lifecycle(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len);
+int apps_volumes(uint8_t *out, size_t cap, size_t *out_len);
+int apps_power(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len);
+
+/* Helpers, host-tested. */
+int apps_json_str(const char *body, size_t len, const char *key, char *out, size_t cap);
+int apps_title_id_ok(const char *t);
+
+#endif

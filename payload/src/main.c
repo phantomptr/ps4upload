@@ -54,6 +54,31 @@ static void request_stop_why(const char *why) {
     pthread_mutex_unlock(&g_mu);
 }
 
+/* A fatal signal leaves its name in startup.log (open/write only: async-signal-safe), then the
+ * default action runs as before. A kill -9 leaves nothing; the SONY lines show the last call. */
+static void on_fatal(int sig) {
+    static const char hdr[] = "FATAL signal ";
+    char num[4];
+    int fd = open(PS4UPLOAD_STARTUP_LOG, O_WRONLY | O_CREAT | O_APPEND, 0644);
+    num[0] = (char)('0' + (sig / 10) % 10);
+    num[1] = (char)('0' + sig % 10);
+    num[2] = '\n';
+    if (fd >= 0) {
+        (void)write(fd, hdr, sizeof hdr - 1);
+        (void)write(fd, num, 3);
+        (void)fsync(fd);
+        close(fd);
+    }
+    signal(sig, SIG_DFL);
+    raise(sig);
+}
+
+static void catch_fatal(void) {
+    static const int sigs[] = { SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT, SIGSYS, SIGTERM };
+    size_t i;
+    for (i = 0; i < sizeof sigs / sizeof sigs[0]; i++) signal(sigs[i], on_fatal);
+}
+
 /* stdout and stderr into PS4UPLOAD_STDERR_LOG (the loader gives a payload no console to print
  * to), rolled to .old past 512 KB at each start; stdin from /dev/null. Unbuffered (stderr's
  * default), so the last lines before a hang are on disk. The bug report collects both files. */
@@ -122,6 +147,7 @@ int main(void) {
     /* /data may only be writable after elevation: try again, and log where it lands now. */
     if (mkdir(PS4UPLOAD_ROOT, 0777) != 0 && errno != EEXIST) start_tracef("MKDIR " PS4UPLOAD_ROOT " errno=%d", errno);
     redirect_stdio_to_file();
+    catch_fatal();
     if (bad) start_tracef("ELEVATE incomplete (mask 0x%x): continuing with what took", (unsigned)bad);
 
     memset(&gc, 0, sizeof gc);

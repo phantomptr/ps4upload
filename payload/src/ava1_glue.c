@@ -12,6 +12,7 @@
  * fs.mkdir, fs.rename, fs.read, fs.freespace, and job.run DELETE. Everything else answers
  * ERR_UNKNOWN_METHOD with the cause "unsupported". */
 #include "ava1_glue.h"
+#include "apps.h"
 #include "heap.h"
 #include "plog.h"
 
@@ -170,6 +171,11 @@ static int log_level(const uint8_t *body, uint32_t body_len, uint8_t *out, size_
     return AVA1_STATUS_OK;
 }
 
+/* An apps.c handler's -1 (the reply did not fit) as an AVA1 error. */
+static int text_rc(int rc, uint8_t *out, size_t cap, size_t *out_len) {
+    return rc == 0 ? AVA1_STATUS_OK : mgmt_error(out, cap, out_len, AVA1_ERR_INTERNAL, "internal");
+}
+
 static int rpc(uint16_t method, const uint8_t *body, uint32_t body_len, uint8_t *out, size_t cap, size_t *out_len) {
     __atomic_add_fetch(&g_calls, 1, __ATOMIC_RELAXED);
     PLOG(PLOG_TRACE, PLOG_API, "method %u, %u-byte body", (unsigned)method, (unsigned)body_len);
@@ -189,6 +195,11 @@ static int rpc(uint16_t method, const uint8_t *body, uint32_t body_len, uint8_t 
     case AVA1_METHOD_FS_READ: return mgmt_fs_read(body, body_len, out, cap, out_len);
     case AVA1_METHOD_FS_FREESPACE: return mgmt_fs_freespace(body, body_len, out, cap, out_len);
     case AVA1_METHOD_LOG_LEVEL: return log_level(body, body_len, out, cap, out_len);
+    case AVA1_METHOD_APP_LAUNCH: return text_rc(apps_launch((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
+    case AVA1_METHOD_APP_LIFECYCLE:
+        return text_rc(apps_lifecycle((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
+    case AVA1_METHOD_FS_VOLUMES: return text_rc(apps_volumes(out, cap, out_len), out, cap, out_len);
+    case AVA1_METHOD_POWER_CONTROL: return text_rc(apps_power((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
     default: return mgmt_error(out, cap, out_len, AVA1_ERR_UNKNOWN_METHOD, "unsupported");
     }
 }

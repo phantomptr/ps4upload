@@ -17,5 +17,5 @@ pub mod client;
 pub mod test_node;
 pub mod upload;
 
-pub use client::{classify, Client, Failure};
+pub use client::{classify, Client, Failure, CALL_TIMEOUT};
 pub use upload::{upload, Tuning, UploadError, Uploaded};
