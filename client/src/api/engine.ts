@@ -311,6 +311,33 @@ export async function sendHelper(
   });
 }
 
+export interface SentPayload {
+  bytes: number;
+  port: number;
+}
+
+/** Send a payload file on this computer (.elf or .bin) to the PS4's loader on `port`. One send
+ *  at a time per PS4 (409 `busy`). Long timeout: the loader can be slow to answer. */
+export async function sendPayloadFile(
+  addr: string,
+  path: string,
+  port: number,
+  opts?: RequestOptions,
+): Promise<SentPayload> {
+  const json = obj(
+    await request("/api/ps4/payloads/send", {
+      method: "POST",
+      json: { addr, path, port },
+      timeoutMs: 60000,
+      ...opts,
+    }),
+  );
+  return {
+    bytes: typeof json.bytes === "number" ? json.bytes : 0,
+    port: typeof json.port === "number" ? json.port : port,
+  };
+}
+
 export interface FoundConsole {
   addr: string;
   name?: string;

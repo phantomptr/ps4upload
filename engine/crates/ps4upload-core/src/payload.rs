@@ -368,6 +368,45 @@ pub fn send_payload_with(
     })
 }
 
+/// Whether `image` starts with the ELF magic.
+pub fn is_elf(image: &[u8]) -> bool {
+    image.starts_with(b"\x7FELF")
+}
+
+/// Sends a raw (non-ELF) payload, such as a `.bin` for a loader that takes raw code, as it is:
+/// the size cap, then the same connect, stream and half-close as [`send_payload_with`]. Never
+/// the helper, so nothing is stamped or stopped. Blocking.
+pub fn send_raw_with(
+    host: &str,
+    port: u16,
+    image: &[u8],
+    lc: &Lifecycle,
+) -> Result<SentPayload, String> {
+    let size = image.len() as u64;
+    if size > lc.max_bytes {
+        return Err(format!(
+            "payload is too large ({size} bytes > {} cap)",
+            lc.max_bytes
+        ));
+    }
+    if image.is_empty() {
+        return Err("the payload is empty".into());
+    }
+    let addr = join_host_port(host, port);
+    let mut stream = connect_loader(host, port, lc)?;
+    write_image(&mut stream, image, &addr, lc.stall)?;
+    stream
+        .shutdown(std::net::Shutdown::Write)
+        .map_err(|e| format!("half-close {addr}: {e}"))?;
+    crate::clog!(Info, "payload", "sent {size} raw bytes to {addr}");
+    Ok(SentPayload {
+        bytes: size,
+        helper: false,
+        evicted: false,
+        status: format!("sent {size} bytes to {addr}"),
+    })
+}
+
 /// [`send_payload`] for a file on this computer: only a payload file is read.
 pub fn send_payload_file(
     host: &str,
@@ -492,6 +531,24 @@ mod tests {
         )
         .unwrap_err();
         assert!(e.contains("too large"), "{e}");
+    }
+
+    #[test]
+    fn a_raw_payload_is_sent_as_it_is() {
+        let (port, loader) = fake_loader();
+        let image = b"raw code, no ELF header".to_vec();
+        let sent = send_raw_with("127.0.0.1", port, &image, &fast()).unwrap();
+        assert_eq!(sent.bytes, image.len() as u64);
+        assert!(!sent.helper && !sent.evicted);
+        assert_eq!(loader.join().unwrap().0, image);
+        let lc = Lifecycle {
+            max_bytes: 4,
+            ..fast()
+        };
+        let e = send_raw_with("127.0.0.1", closed_port(), &image, &lc).unwrap_err();
+        assert!(e.contains("too large"), "{e}");
+        assert!(send_raw_with("127.0.0.1", closed_port(), b"", &fast()).is_err());
+        assert!(is_elf(&elf(&[])) && !is_elf(b"MZ"));
     }
 
     #[test]

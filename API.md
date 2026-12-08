@@ -24,6 +24,19 @@ only. JSON in and out unless noted. Errors: HTTP 4xx/5xx with `{"error": "<plain
 | `POST /api/ps4/pair` `{"addr","code"}` | `{"ok":true}`: pairs with a helper this engine didn't send (code shown on the TV) |
 | `GET /api/ps4/logs?addr=&file=startup\|stderr\|events&tail=65536` | `{"file","path","size","text","truncated":bool}`: the end of one of the helper's logs in `/data/ps4upload` (`startup.log`, `stderr.log`, `ava1_events.log`), at most `tail` bytes (max 1048576); a cut start begins at the next whole line. Not there yet: 404 `not_found` |
 
+## Payloads (this computer → the PS4's loader)
+
+| Route | Answer |
+|---|---|
+| `POST /api/ps4/payloads/send` `{"addr","path":"<.elf or .bin on this computer>","port"?: 9021}` | `{"ok":true,"bytes":n,"port","helper":bool,"status"}`; another send to this PS4 running: 409 `busy`; no such file: 404 `not_found`; nothing answers on the port: 502 `unreachable` |
+
+The same send as the helper's: the file is read only when it is a `.elf` or `.bin`, at most
+64 MiB. A `.elf` must start with the ELF header. A `.bin` that is not an ELF is sent as it is,
+but not to port 9021 (the ELF loader takes ELF files only): 400 `bad_request`. `port` is 9021
+when left out, or any 1-65535 (GoldHEN's own loader is 9090, where every payload shares one
+process). One send at a time per PS4, the helper's `POST /api/payload/send` included. Not tested
+on a PS4 yet with payloads other than the helper.
+
 ## Files on the PS4
 
 | Route | Answer |

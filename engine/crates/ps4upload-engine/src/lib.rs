@@ -15,6 +15,7 @@ pub mod ftp_fetch;
 pub mod games;
 pub mod library;
 pub mod logs;
+pub mod payloads;
 pub mod pkg_host;
 pub mod saves;
 pub mod transfers;
@@ -72,6 +73,8 @@ pub struct AppState {
     pub pkg_host: Arc<pkg_host::PkgHost>,
     /// The package library's parsed headers, per file.
     pub library: Arc<library::LibraryCache>,
+    /// The consoles a payload is being sent to now (one send at a time per console).
+    pub sending: Arc<payloads::Sending>,
 }
 
 impl AppState {
@@ -113,6 +116,7 @@ impl AppState {
             games: Arc::default(),
             pkg_host: Arc::default(),
             library: Arc::default(),
+            sending: Arc::default(),
         }
     }
 }
@@ -232,6 +236,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/install/stream", post(pkg_host::install_stream))
         .route("/api/ps4/uninstall", post(api::uninstall))
         .route("/api/library/scan", get(library::scan))
+        .route("/api/ps4/payloads/send", post(payloads::send))
         .route("/api/ps4/saves", get(saves::list))
         .route("/api/ps4/cheats", get(cheats::list))
         .route("/api/ps4/cheats/add", post(cheats::add))
@@ -555,6 +560,9 @@ async fn payload_send(
     if let Err(e) = payload::check_image(&image, st.lifecycle.max_bytes) {
         return json_err(StatusCode::BAD_REQUEST, e);
     }
+    let Some(_slot) = st.sending.take(&host) else {
+        return payloads::busy();
+    };
     let shutdown = shutdown_hook(st.client.clone());
     let mut stamp = stamp_with(st.client.clone());
     let lc = st.lifecycle.clone();

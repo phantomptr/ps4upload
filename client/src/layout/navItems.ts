@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { ArrowUpDown, Bug, Cable, FolderTree, Gamepad2, HardDriveDownload, Library, PackagePlus, ScrollText, Settings, Wand2 } from "lucide-react";
+import { ArrowUpDown, Bug, Cable, Cpu, FolderTree, Gamepad2, HardDriveDownload, Library, PackagePlus, ScrollText, Settings, Wand2 } from "lucide-react";
 
 export interface NavItem {
   to: string;
@@ -20,6 +20,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: "/games", key: "nav_games", icon: Gamepad2 },
   { to: "/saves", key: "nav_saves", icon: HardDriveDownload, desktopOnly: true },
   { to: "/cheats", key: "nav_cheats", icon: Wand2, desktopOnly: true },
+  { to: "/payloads", key: "nav_payloads", icon: Cpu, desktopOnly: true },
   { to: "/logs", key: "nav_logs", icon: ScrollText, desktopOnly: true },
   { to: "/bug-report", key: "nav_bug_report", icon: Bug, desktopOnly: true },
   { to: "/settings", key: "nav_settings", icon: Settings },
