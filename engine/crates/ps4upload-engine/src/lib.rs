@@ -9,6 +9,7 @@
 //! `bad_request`, `not_found`, `unreachable`, and a few more precise ones: `exists`,
 //! `cross_device`, `not_allowed`, `refused`, `wrong_console`).
 
+pub mod accounts;
 pub mod api;
 pub mod archives;
 pub mod bugreport;
@@ -17,6 +18,7 @@ pub mod cheat_repos;
 pub mod cheats;
 pub mod cleanup;
 pub mod collection;
+pub mod console_backup;
 pub mod console_logs;
 pub mod console_tools;
 pub mod disk_usage;
@@ -32,6 +34,7 @@ pub mod logs;
 mod mcp;
 pub mod messages;
 pub mod minion;
+pub mod missing_games;
 pub mod net;
 pub mod net_doctor;
 mod openapi;
@@ -309,6 +312,15 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/fs/move", post(file_tools::move_to))
         .route("/api/ps4/fs/chmod", post(file_tools::chmod))
         .route("/api/ps4/fs/write", post(file_tools::write))
+        .route("/api/ps4/fs/extract", post(file_tools::extract))
+        .route("/api/ps4/users", get(accounts::list))
+        .route("/api/ps4/backup", post(console_backup::start))
+        .route("/api/ps4/backup/{id}", get(console_backup::status))
+        .route("/api/ps4/backup/{id}/cancel", post(console_backup::cancel))
+        .route("/api/ps4/games/missing", get(missing_games::report))
+        .route("/api/ps4/users/activate", post(accounts::activate))
+        .route("/api/ps4/users/restore", post(accounts::restore))
+        .route("/api/ps4/users/backups", get(accounts::backups))
         .route("/api/ps4/fs/download", get(api::fs_download))
         .route(
             "/api/transfers",

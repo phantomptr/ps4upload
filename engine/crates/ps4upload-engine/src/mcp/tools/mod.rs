@@ -7,6 +7,7 @@
 //! it and act on it; JSON-RPC errors are for a call that names no such tool.
 
 mod api;
+mod backup;
 mod cheats;
 mod consoles;
 mod engine;
@@ -27,6 +28,7 @@ mod saves;
 mod sources;
 mod storage;
 mod transfers;
+mod users;
 
 use std::sync::OnceLock;
 
@@ -104,6 +106,8 @@ fn all() -> &'static [ToolDef] {
             processes::tools(),
             messages::tools(),
             registry::tools(),
+            users::tools(),
+            backup::tools(),
             api::tools(),
         ]
         .into_iter()
@@ -712,6 +716,15 @@ mod tests {
             "files_move",
             "files_chmod",
             "files_write",
+            "files_extract",
+            "users_list",
+            "profile_activate",
+            "profile_restore",
+            "profile_backups",
+            "console_backup_start",
+            "console_backup_status",
+            "console_backup_cancel",
+            "games_missing",
             "install_cancel_on_console",
             "files_eject",
             "registry_read",
@@ -777,6 +790,8 @@ mod tests {
             "saves_restore",
             "power_control",
             "processes_kill",
+            "profile_activate",
+            "profile_restore",
             "hw_fan_threshold",
             "files_move",
             "files_write",
@@ -806,6 +821,7 @@ mod tests {
             "notifications_clear",
             "files_copy",
             "files_chmod",
+            "files_extract",
         ] {
             assert_eq!(hints(write), (false, false), "{write}");
         }

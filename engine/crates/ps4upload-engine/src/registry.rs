@@ -256,6 +256,15 @@ async fn read(
     Ok(res)
 }
 
+/// [`read`] for the other modules (the console backup): the items, no misses.
+pub(crate) async fn read_items(
+    st: &AppState,
+    addr: &str,
+    items: &[Item],
+) -> Result<ReadResult, Box<Response>> {
+    read(st, Some(addr.to_string()), items, false).await
+}
+
 #[derive(Deserialize)]
 pub struct RangeReq {
     pub start: Value,

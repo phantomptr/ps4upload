@@ -1,0 +1,285 @@
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router";
+import { BadgeCheck, RefreshCw, Undo2, UserRound } from "lucide-react";
+import {
+  activateUser,
+  listAccountBackups,
+  listUsers,
+  needsNewerHelper,
+  restoreAccountBackup,
+  type AccountBackup,
+  type Ps4User,
+} from "../api/engine";
+import { Button } from "../components/Button";
+import { ConsoleBackup } from "../components/ConsoleBackup";
+import { Card, PageHeader } from "../components/Card";
+import { Dialog } from "../components/Dialog";
+import { Toggle } from "../components/Toggle";
+import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
+import { logAction } from "../lib/appLog";
+import { errorText, needsConnection } from "../lib/errorText";
+import { errorWords, useActivity } from "../state/activity";
+import type { SavedConsole } from "../state/consoles";
+import { useTr } from "../state/lang";
+import { useSelectedConsole } from "../state/selectedConsole";
+
+const fieldClass =
+  "min-h-10 w-full rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm placeholder:text-[var(--color-muted)]";
+
+/** The PS4's local users, offline activation (with a backup first and an undo). */
+export default function Users() {
+  const tr = useTr();
+  const ps4 = useSelectedConsole();
+  return (
+    <div className="app-page flex flex-col gap-4">
+      <PageHeader title={tr("nav_users")} description={tr("users_intro")} />
+      {ps4 ? (
+        <>
+          <ConsoleLine name={ps4.name} addr={ps4.addr} />
+          <UsersView key={ps4.addr} ps4={ps4} />
+          <ConsoleBackup key={`b-${ps4.addr}`} addr={ps4.addr} />
+        </>
+      ) : (
+        <NeedConsole />
+      )}
+    </div>
+  );
+}
+
+type Failure = { text: string; connection: boolean };
+
+function UsersView({ ps4 }: { ps4: SavedConsole }) {
+  const tr = useTr();
+  const [users, setUsers] = useState<Ps4User[] | null>(null);
+  const [backups, setBackups] = useState<AccountBackup[]>([]);
+  const [error, setError] = useState<Failure | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [unsupported, setUnsupported] = useState(false);
+  const [ask, setAsk] = useState<Ps4User | null>(null);
+  const [undo, setUndo] = useState<AccountBackup | null>(null);
+
+  const load = useCallback(async () => {
+    setError(null);
+    try {
+      setUsers(await listUsers(ps4.addr));
+      setBackups(await listAccountBackups(ps4.addr).catch(() => []));
+    } catch (e) {
+      if (needsNewerHelper(e)) setUnsupported(true);
+      else setError({ text: errorText(tr, e), connection: needsConnection(e) });
+    }
+  }, [ps4.addr, tr]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  return (
+    <>
+      <Card
+        title={tr("users_title")}
+        actions={
+          <Button variant="ghost" onClick={() => void load()}>
+            <RefreshCw className="h-4 w-4" aria-hidden />
+            {tr("refresh")}
+          </Button>
+        }
+      >
+        {unsupported ? (
+          <p className="text-sm text-[var(--color-muted)]">{tr("users_unsupported")}</p>
+        ) : (
+          <div className="flex flex-col gap-3 text-sm">
+            <p className="text-[var(--color-muted)]">{tr("users_hint")}</p>
+            {notice && <p className="text-[var(--color-good)]">{notice}</p>}
+            {error && (
+              <div className="flex flex-col gap-2">
+                <p role="alert" className="error-text text-[var(--color-bad)]">
+                  {error.text}
+                </p>
+                {error.connection && (
+                  <Link to="/connection" className="font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline">
+                    {tr("open_connection")}
+                  </Link>
+                )}
+              </div>
+            )}
+            {users === null && !error && <p className="text-[var(--color-muted)]">{tr("checking")}</p>}
+            {users && users.length === 0 && <p className="text-[var(--color-muted)]">{tr("users_none")}</p>}
+            {users && users.length > 0 && (
+              <ul className="flex flex-col divide-y divide-[var(--color-border)]">
+                {users.map((u) => (
+                  <li key={u.slot} className="flex flex-wrap items-center gap-3 py-2">
+                    <UserRound className="h-5 w-5 text-[var(--color-muted)]" aria-hidden />
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium" dir="auto">
+                        {u.name || tr("users_no_name")}
+                      </p>
+                      <p className="text-xs text-[var(--color-muted)]">
+                        {tr("users_slot", { slot: u.slot })}
+                        {u.accountId && (
+                          <>
+                            {" · "}
+                            <span className="font-mono" dir="ltr">
+                              {u.accountId}
+                            </span>
+                          </>
+                        )}
+                      </p>
+                    </div>
+                    {u.activated ? (
+                      <span className="flex items-center gap-1 text-xs text-[var(--color-good)]">
+                        <BadgeCheck className="h-4 w-4" aria-hidden />
+                        {tr("users_activated")}
+                      </span>
+                    ) : (
+                      <Button onClick={() => setAsk(u)} aria-label={tr("users_activate_name", { name: u.name })}>
+                        {tr("users_activate")}
+                      </Button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </Card>
+
+      {backups.length > 0 && (
+        <Card title={tr("users_backups_title")}>
+          <p className="mb-2 text-sm text-[var(--color-muted)]">{tr("users_backups_hint")}</p>
+          <ul className="flex flex-col divide-y divide-[var(--color-border)] text-sm">
+            {backups.map((b) => (
+              <li key={b.name} className="flex flex-wrap items-center gap-3 py-2">
+                <div className="min-w-0 flex-1">
+                  <p>
+                    {b.user || tr("users_slot", { slot: b.slot })} ·{" "}
+                    {b.takenUnixMs > 0 ? new Date(b.takenUnixMs).toLocaleString() : ""}
+                  </p>
+                  <p className="font-mono text-xs text-[var(--color-muted)]" dir="ltr">
+                    {b.before.accountId ?? "—"} → {b.accountIdWritten}
+                  </p>
+                </div>
+                <Button variant="ghost" onClick={() => setUndo(b)}>
+                  <Undo2 className="h-4 w-4" aria-hidden />
+                  {tr("users_undo")}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      {ask && (
+        <ActivateDialog
+          addr={ps4.addr}
+          user={ask}
+          onClose={() => setAsk(null)}
+          onDone={(text) => {
+            setAsk(null);
+            setNotice(text);
+            void load();
+          }}
+        />
+      )}
+      {undo && (
+        <Dialog title={tr("users_undo_title")} onClose={() => setUndo(null)}>
+          <p className="text-sm">{tr("users_undo_confirm")}</p>
+          <div className="mt-4 flex justify-end gap-2">
+            <Button onClick={() => setUndo(null)}>{tr("cancel")}</Button>
+            <Button
+              variant="danger"
+              onClick={() => {
+                const b = undo;
+                setUndo(null);
+                logAction(`users: undo ${b.name}`);
+                const { start, finish } = useActivity.getState();
+                const act = start("account_restore", b.user || `slot ${b.slot}`, { addr: ps4.addr });
+                restoreAccountBackup(ps4.addr, b.name)
+                  .then(() => {
+                    finish(act, "done");
+                    setNotice(tr("users_undone"));
+                  })
+                  .catch((e) => {
+                    finish(act, "failed", { error: errorWords(e) });
+                    setError({ text: errorText(tr, e), connection: needsConnection(e) });
+                  })
+                  .finally(() => void load());
+              }}
+            >
+              {tr("users_undo")}
+            </Button>
+          </div>
+        </Dialog>
+      )}
+    </>
+  );
+}
+
+function ActivateDialog({
+  addr,
+  user,
+  onClose,
+  onDone,
+}: {
+  addr: string;
+  user: Ps4User;
+  onClose: () => void;
+  onDone: (notice: string) => void;
+}) {
+  const tr = useTr();
+  const [id, setId] = useState("");
+  const [replace, setReplace] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const hasId = !!user.accountId;
+  const idOk = id.trim() === "" || /^[0-9a-fA-F]{16}$/.test(id.trim());
+  const go = async () => {
+    setBusy(true);
+    setError(null);
+    logAction(`users: activate slot ${user.slot}`);
+    const { start, finish } = useActivity.getState();
+    const act = start("account_activate", user.name || `slot ${user.slot}`, { addr });
+    try {
+      const r = await activateUser(addr, user.slot, id.trim() || undefined, replace);
+      finish(act, "done");
+      onDone(tr("users_activated_done", { name: user.name, id: r.accountId }));
+    } catch (e) {
+      finish(act, "failed", { error: errorWords(e) });
+      setError(errorText(tr, e));
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog title={tr("users_activate_title", { name: user.name })} onClose={onClose}>
+      <div className="flex flex-col gap-3 text-sm">
+        <p>{tr("users_activate_confirm")}</p>
+        <label className="flex flex-col gap-1">
+          <span className="text-[var(--color-muted)]">{tr("users_account_id")}</span>
+          <input
+            className={`${fieldClass} font-mono`}
+            value={id}
+            onChange={(e) => setId(e.target.value)}
+            placeholder={tr("users_account_id_placeholder")}
+            maxLength={16}
+            autoComplete="off"
+            spellCheck={false}
+            dir="ltr"
+            aria-invalid={idOk ? undefined : true}
+          />
+        </label>
+        {hasId && <Toggle checked={replace} onChange={setReplace} label={tr("users_replace")} hint={tr("users_replace_hint")} />}
+        <p className="text-xs text-[var(--color-muted)]">{tr("users_untested")}</p>
+        {error && (
+          <p role="alert" className="error-text text-[var(--color-bad)]">
+            {error}
+          </p>
+        )}
+        <div className="flex justify-end gap-2">
+          <Button onClick={onClose}>{tr("cancel")}</Button>
+          <Button variant="danger" disabled={busy || !idOk || (hasId && !replace)} onClick={() => void go()}>
+            {tr("users_activate")}
+          </Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}

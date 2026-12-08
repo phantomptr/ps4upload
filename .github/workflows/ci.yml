@@ -82,9 +82,9 @@ jobs:
         with:
           persist-credentials: false
           submodules: recursive
-      - name: Install clang and lld
+      - name: Install clang, lld and zlib (the inflate host test checks against it)
         timeout-minutes: 20
-        run: bash scripts/ci-apt.sh clang lld llvm
+        run: bash scripts/ci-apt.sh clang lld llvm zlib1g-dev
       - name: Install the PS4 Payload SDK
         run: sudo -E USE_SUDO=1 bash scripts/install-ps4-sdk.sh
       - name: Build the helper

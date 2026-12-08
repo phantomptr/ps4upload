@@ -31,6 +31,7 @@ import Settings from "./screens/Settings";
 import Sources from "./screens/Sources";
 import Thanks from "./screens/Thanks";
 import Transfers from "./screens/Transfers";
+import Users from "./screens/Users";
 import { useConsolesStore } from "./state/consoles";
 
 export default function App() {
@@ -59,6 +60,7 @@ export default function App() {
         <Route path="/payloads" element={<Payloads />} />
         <Route path="/hardware" element={<Hardware />} />
         <Route path="/processes" element={<Processes />} />
+        <Route path="/users" element={<Users />} />
         <Route path="/logs" element={<Logs />} />
         <Route path="/bug-report" element={<BugReport />} />
         <Route path="/settings" element={<Settings />} />

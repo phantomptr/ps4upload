@@ -13,6 +13,7 @@
  * proc_list.h, ...). Everything else answers
  * ERR_UNKNOWN_METHOD with the cause "unsupported". */
 #include "ava1_glue.h"
+#include "accounts.h"
 #include "apps.h"
 #include "heap.h"
 #include "install.h"
@@ -41,6 +42,7 @@
 #include "config.h"
 #include "fan.h"
 #include "fs_delete.h"
+#include "zip_extract.h"
 #include "mgmt_fs.h"
 #include "monocypher.h"
 #include "notify.h"
@@ -237,6 +239,9 @@ static int rpc(uint16_t method, const uint8_t *body, uint32_t body_len, uint8_t 
     case AVA1_METHOD_INSTALL_CANCEL:
         return text_rc(install_cancel_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
     case AVA1_METHOD_REG_READ: return reg_read(body, body_len, out, cap, out_len);
+    case AVA1_METHOD_USER_LIST: return text_rc(acc_users_rpc(out, cap, out_len), out, cap, out_len);
+    case AVA1_METHOD_PROFILE_ACTIVATE:
+        return text_rc(acc_activate_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
     case AVA1_METHOD_LOG_SYSLOG: return sys_log_syslog_rpc((const char *)body, body_len, out, cap, out_len);
     case AVA1_METHOD_LOG_KLOG: return sys_log_klog_rpc((const char *)body, body_len, out, cap, out_len);
     case AVA1_METHOD_TIME_GET: return sys_time_get_rpc(out, cap, out_len);
@@ -316,6 +321,7 @@ static void start_data_layer(ava1_server_cfg_t *cfg) {
     cfg->caps = AVA1_CAP_DATA_PLANE | AVA1_CAP_SHARED_JOBS | AVA1_CAP_READBACK | AVA1_CAP_JOB_RECOVERY;
     g_data_on = 1;
     fs_delete_register(); /* job.run DELETE */
+    zip_extract_register(); /* job.run ARCHIVE_EXTRACT (a .zip on the PS4) */
     start_trace("DATA layer up");
 }
 

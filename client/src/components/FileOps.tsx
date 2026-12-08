@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Copy, FilePen, FolderInput, KeyRound, Loader2 } from "lucide-react";
+import { Copy, FileArchive, FilePen, FolderInput, KeyRound, Loader2 } from "lucide-react";
 import {
   TEXT_FILE_MAX,
   cancelJob,
   chmodPath,
   copyPath,
+  extractZip,
   listJobs,
   movePath,
   writeTextFile,
@@ -64,7 +65,7 @@ export function FileActionsDialog({
 /** A copy or move running as a job on the PS4. */
 export interface FileJob {
   id: string;
-  op: "copy" | "move";
+  op: "copy" | "move" | "extract";
   name: string;
   /** The Activity entry following it. */
   act: string;
@@ -369,7 +370,10 @@ export function FileJobCard({
       clearTimeout(timer);
     };
   }, [addr, job.id, job.act]);
-  const label = tr(job.op === "copy" ? "fileops_copying_name" : "fileops_moving_name", { name: job.name });
+  const label = tr(
+    job.op === "copy" ? "fileops_copying_name" : job.op === "move" ? "fileops_moving_name" : "unzip_running_name",
+    { name: job.name },
+  );
   return (
     <Card>
       <div className="flex flex-col gap-2">
@@ -382,5 +386,80 @@ export function FileJobCard({
         <ProgressBar label={label} value={progress.total > 0 ? percent(progress.done, progress.total) : null} />
       </div>
     </Card>
+  );
+}
+
+/** Unpack a .zip on the PS4 into a folder there (named after it, next to it, by default). */
+export function UnzipDialog({
+  addr,
+  dir,
+  entry,
+  onClose,
+  onStarted,
+}: {
+  addr: string;
+  dir: string;
+  entry: FsEntry;
+  onClose: () => void;
+  onStarted: (job: FileJob) => void;
+}) {
+  const tr = useTr();
+  const from = join(dir, entry.name);
+  const [to, setTo] = useState(join(dir, entry.name.replace(/\.zip$/i, "")));
+  const [overwrite, setOverwrite] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const dest = to.trim();
+    if (!dest.startsWith("/")) {
+      setError(tr("fileops_dest_not_absolute"));
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    const { start, finish } = useActivity.getState();
+    const act = start("unzip", entry.name, { addr, detail: dest });
+    try {
+      const job = await extractZip(addr, from, dest, overwrite);
+      logAction(`unzip: ${from} -> ${dest} (job ${job})`);
+      onStarted({ id: job, op: "extract", name: entry.name, act });
+    } catch (err) {
+      finish(act, "failed", { error: errorWords(err) });
+      setError(errorText(tr, err));
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog title={tr("unzip_title", { name: entry.name })} onClose={onClose}>
+      <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3" noValidate>
+        <label className="flex flex-col gap-1 text-sm">
+          <span className="text-[var(--color-muted)]">{tr("unzip_into")}</span>
+          <input
+            className={`${fieldClass} font-mono`}
+            value={to}
+            onChange={(e) => setTo(e.target.value)}
+            autoComplete="off"
+            spellCheck={false}
+            dir="ltr"
+          />
+        </label>
+        <p className="text-xs text-[var(--color-muted)]">{tr("unzip_hint")}</p>
+        <Toggle checked={overwrite} onChange={setOverwrite} label={tr("fileops_overwrite")} />
+        {error && (
+          <p role="alert" className="error-text text-sm text-[var(--color-bad)]">
+            {error}
+          </p>
+        )}
+        <div className="flex justify-end gap-2">
+          <Button onClick={onClose}>{tr("cancel")}</Button>
+          <Button type="submit" variant="primary" disabled={busy}>
+            {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+            <FileArchive className="h-4 w-4" aria-hidden />
+            {tr("unzip")}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
   );
 }

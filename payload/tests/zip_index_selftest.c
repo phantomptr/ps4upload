@@ -1,0 +1,110 @@
+/* Host self-test for zip_index.c: a zip built here (stored and deflated entries, a folder, a
+ * comment, zip64 extras) is read back; unsafe names and unsupported entries are refused. */
+#include "zip_index.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static int failures;
+#define CHECK(c)                                                         \
+    do {                                                                 \
+        if (!(c)) {                                                      \
+            fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); \
+            failures++;                                                  \
+        }                                                                \
+    } while (0)
+
+static uint8_t zbuf[1 << 16];
+static size_t zlen;
+
+static void put16(unsigned v) { zbuf[zlen++] = (uint8_t)v; zbuf[zlen++] = (uint8_t)(v >> 8); }
+static void put32(uint32_t v) { put16(v & 0xffff); put16(v >> 16); }
+static void put64(uint64_t v) { put32((uint32_t)v); put32((uint32_t)(v >> 32)); }
+static void putb(const void *p, size_t n) { memcpy(zbuf + zlen, p, n); zlen += n; }
+
+static int rd(void *ctx, uint64_t off, void *buf, size_t n) {
+    (void)ctx;
+    if (off + n > zlen) return -1;
+    memcpy(buf, zbuf + off, n);
+    return 0;
+}
+
+typedef struct {
+    const char *name;
+    uint16_t method, flags;
+    const char *data;
+    int zip64;
+    uint32_t offset;
+} ent_t;
+
+int main(void) {
+    ent_t ents[] = {
+        { "dir/", 0, 0, "", 0, 0 },
+        { "dir/a.txt", 0, 0, "hello", 0, 0 },
+        { "b.bin", 0, 0, "zip64 sizes", 1, 0 },
+        { "c.lzma", 14, 0, "x", 0, 0 },
+        { "d.enc", 0, 1, "x", 0, 0 },
+    };
+    size_t i, n = sizeof ents / sizeof ents[0];
+    uint64_t cd, cd_end, pos;
+    zip_dir_t dir;
+    zip_entry_t e;
+    uint64_t off;
+
+    for (i = 0; i < n; i++) { /* local headers and data */
+        size_t nl = strlen(ents[i].name), dl = strlen(ents[i].data);
+        ents[i].offset = (uint32_t)zlen;
+        put32(0x04034b50u); put16(20); put16(ents[i].flags); put16(ents[i].method); put32(0); put32(0);
+        put32((uint32_t)dl); put32((uint32_t)dl); put16((unsigned)nl); put16(0);
+        putb(ents[i].name, nl);
+        putb(ents[i].data, dl);
+    }
+    cd = zlen;
+    for (i = 0; i < n; i++) {
+        size_t nl = strlen(ents[i].name), dl = strlen(ents[i].data);
+        int z = ents[i].zip64;
+        put32(0x02014b50u); put16(0x031e); put16(20); put16(ents[i].flags); put16(ents[i].method);
+        put32(0); put32(0x12345678u);
+        put32(z ? 0xffffffffu : (uint32_t)dl); put32(z ? 0xffffffffu : (uint32_t)dl);
+        put16((unsigned)nl); put16(z ? 20 : 0); put16(0); put16(0); put16(0);
+        put32(0100644u << 16); put32(ents[i].offset);
+        putb(ents[i].name, nl);
+        if (z) { put16(1); put16(16); put64(dl); put64(dl); }
+    }
+    cd_end = zlen;
+    put32(0x06054b50u); put16(0); put16(0); put16((unsigned)n); put16((unsigned)n);
+    put32((uint32_t)(cd_end - cd)); put32((uint32_t)cd); put16(5); putb("hello", 5);
+
+    CHECK(zip_find_dir(rd, NULL, zlen, &dir) == 0);
+    CHECK(dir.entries == n && dir.cd_offset == cd && dir.cd_size == cd_end - cd);
+    pos = dir.cd_offset;
+    CHECK(zip_next_entry(rd, NULL, &pos, cd_end, &e) == 0 && strcmp(e.name, "dir/") == 0 && e.is_dir);
+    CHECK(zip_entry_refusal(&e) == NULL);
+    CHECK(zip_next_entry(rd, NULL, &pos, cd_end, &e) == 0 && strcmp(e.name, "dir/a.txt") == 0 && !e.is_dir);
+    CHECK(e.usize == 5 && e.crc == 0x12345678u && e.mode == 0644 && zip_entry_refusal(&e) == NULL);
+    CHECK(zip_data_offset(rd, NULL, &e, zlen, &off) == 0 && memcmp(zbuf + off, "hello", 5) == 0);
+    CHECK(zip_next_entry(rd, NULL, &pos, cd_end, &e) == 0 && e.usize == 11 && e.csize == 11);
+    CHECK(zip_data_offset(rd, NULL, &e, zlen, &off) == 0 && memcmp(zbuf + off, "zip64 sizes", 11) == 0);
+    CHECK(zip_next_entry(rd, NULL, &pos, cd_end, &e) == 0 && strcmp(zip_entry_refusal(&e), "method") == 0);
+    CHECK(zip_next_entry(rd, NULL, &pos, cd_end, &e) == 0 && strcmp(zip_entry_refusal(&e), "encrypted") == 0);
+    CHECK(pos == cd_end);
+    CHECK(zip_next_entry(rd, NULL, &pos, cd_end, &e) == -1);
+
+    /* Not a zip; a zip cut short; a split archive. */
+    CHECK(zip_find_dir(rd, NULL, 21, &dir) == -1);
+    CHECK(zip_find_dir(rd, NULL, cd_end + 10, &dir) == -1);
+    zbuf[cd_end + 4] = 1;
+    CHECK(zip_find_dir(rd, NULL, zlen, &dir) == -2);
+
+    CHECK(zip_name_ok("a.txt") && zip_name_ok("dir/") && zip_name_ok("a/b/c.bin") && zip_name_ok("Grüße.txt"));
+    CHECK(!zip_name_ok("") && !zip_name_ok("/etc/passwd") && !zip_name_ok("../x") && !zip_name_ok("a/../../x"));
+    CHECK(!zip_name_ok("a/./b") && !zip_name_ok("a//b") && !zip_name_ok("a\\b") && !zip_name_ok("C:x"));
+    CHECK(!zip_name_ok("..") && !zip_name_ok("a/..") && !zip_name_ok("a\nb") && !zip_name_ok("./a"));
+    if (failures) {
+        fprintf(stderr, "%d failure(s)\n", failures);
+        return 1;
+    }
+    puts("zip_index selftest: ok");
+    return 0;
+}

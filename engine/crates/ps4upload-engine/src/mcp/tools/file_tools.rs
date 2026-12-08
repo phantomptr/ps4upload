@@ -1,5 +1,5 @@
-//! Copy, move, permissions and small files on the PS4: `files_copy`, `files_move`,
-//! `files_chmod`, `files_write`. A copy (and a move to another drive) is a job: `jobs_wait`
+//! Copy, move, permissions, small files and unpacking on the PS4: `files_copy`, `files_move`,
+//! `files_chmod`, `files_write`, `files_extract`. A copy (and a move to another drive) is a job: `jobs_wait`
 //! follows it and `jobs_cancel` stops it.
 
 use serde_json::json;
@@ -81,6 +81,25 @@ pub(super) fn tools() -> Vec<ToolDef> {
                 &["console", "path", "text"],
             ),
             run: route!(method: "POST", path: "/api/ps4/fs/write", done: "The file is written."),
+        },
+        ToolDef {
+            name: "files_extract",
+            title: "Unpack a .zip on a PS4",
+            description: "Unpacks a .zip already on the PS4 into a folder there (made when missing), \
+                          as a job followed with jobs_wait. Every name, the files already there and \
+                          the free space are checked before anything is written; with overwrite, \
+                          files of the same name are replaced: confirm with the user first.",
+            kind: Kind::Write { idempotent: false },
+            schema: object(
+                json!({
+                    "console": console(),
+                    "path": text("The .zip on the PS4."),
+                    "dest": text("The folder it unpacks into."),
+                    "overwrite": flag("Replace files that are already there."),
+                }),
+                &["console", "path", "dest"],
+            ),
+            run: route!(method: "POST", path: "/api/ps4/fs/extract", done: "The unpacking runs as a job."),
         },
     ]
 }

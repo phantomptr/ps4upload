@@ -38,6 +38,7 @@ const NAV_KEYWORDS: Record<string, string[]> = {
   "/sources": ["nas", "server", "smb", "share", "ftp", "sftp", "webdav", "network", "remote"],
   "/cheats": ["goldhen", "patch", "repository", "download"],
   "/hardware": ["temperature", "temps", "health"],
+  "/users": ["account", "activate", "offline", "psn", "remote play"],
   "/processes": ["process", "kill", "task manager", "ports", "network"],
   "/bug-report": ["report", "problem", "issue"],
   "/mcp-api": ["mcp", "api", "agent", "automation"],

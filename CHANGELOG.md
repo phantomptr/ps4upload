@@ -18,6 +18,23 @@ What's new in PS4Upload, written for humans.
   folders you allowed (it asks once more after the first update signed this way). macOS still
   shows its first-open warning, as before. Windows releases can be signed too when that is set up.
   Not tried on a signed release yet.
+- **Back up a PS4 before a reset.** Users has Back up this PS4: every user's saves, the users and
+  their account IDs, the PS4's settings, the home screen's lists and the users' system folders go
+  to your computer, with RESTORE.md, a checklist for putting things back by hand. Nothing on the
+  PS4 is changed, and nothing is written back by itself. Games has a check for installed games
+  that the home screen no longer shows (after Rebuild Database); it only reports them. Not tried
+  on a PS4 yet.
+- **Users and offline activation.** A new Users screen lists the PS4's local users and can
+  activate one offline: it gets an account ID (random, or one you type), which the PS4 needs for
+  Remote Play without PSN. The app saves the old values on your computer first and Undo puts them
+  back; a user that already has an account ID (maybe a PSN account's) is left alone unless you ask
+  to replace it, and every change is read back. Renaming, adding or removing users is not offered.
+  Not tried on a PS4 yet.
+- **Unpack a .zip on the PS4.** In Files, a .zip already on the PS4 has Unpack: the PS4 unpacks it
+  into a folder there itself, with progress and Stop. Every file name and the free space are
+  checked before anything is written, a name that would land outside the folder refuses the
+  whole archive, and each file is checked as it is written. Only .zip (not .7z or .rar, and not
+  password-protected ones). Not tried on a PS4 yet.
 - **Collection: every game you have, in one place.** A new screen shows each PS4 game from your
   folders on this computer, your network sources (Network sources › Add folder to Collection) and
   your PS4 as one card, with its updates and add-ons together, its picture (from the package or the

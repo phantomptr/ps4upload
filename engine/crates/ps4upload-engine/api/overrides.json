@@ -14,6 +14,7 @@
   "/api/payloads": "payloads",
   "/api/ps4": "consoles",
   "/api/ps4/apps": "games",
+  "/api/ps4/backup": "backup",
   "/api/ps4/captures": "captures",
   "/api/ps4/cheats": "cheats",
   "/api/ps4/cleanup": "storage",
@@ -41,6 +42,7 @@
   "/api/ps4/toast": "messages",
   "/api/ps4/uninstall": "install",
   "/api/ps4/usb": "console-files",
+  "/api/ps4/users": "users",
   "/api/ps4/volumes": "console-files",
   "/api/queue": "queue",
   "/api/schedules": "schedules",
@@ -183,6 +185,15 @@
   "GET /api/ps4/net/ports": { "summary": "The ports something on the PS4 holds" },
   "POST /api/ps4/fs/copy": { "summary": "Copy a file or folder on the PS4 (a job)" },
   "POST /api/ps4/fs/move": { "summary": "Move a file or folder on the PS4 (a rename, or a job to another drive)" },
+  "GET /api/ps4/users": { "summary": "The PS4's local users and whether each is activated" },
+  "POST /api/ps4/users/activate": { "summary": "Activate a local user offline (writes three registry keys; a backup first)" },
+  "POST /api/ps4/users/restore": { "summary": "Put back a user's account keys from a backup" },
+  "GET /api/ps4/users/backups": { "summary": "The account backups the engine keeps for a PS4" },
+  "POST /api/ps4/backup": { "summary": "Back up a PS4 to this computer before a reset (read only on the PS4)" },
+  "GET /api/ps4/backup/{id}": { "summary": "How a console backup stands" },
+  "POST /api/ps4/backup/{id}/cancel": { "summary": "Stop a console backup" },
+  "GET /api/ps4/games/missing": { "summary": "Installed games the home screen does not list (read only)" },
+  "POST /api/ps4/fs/extract": { "summary": "Unpack a .zip on the PS4 into a folder there (a job)" },
   "POST /api/ps4/fs/chmod": { "summary": "Set one file's or folder's permissions on the PS4" },
   "POST /api/ps4/fs/write": { "summary": "Write a small text file on the PS4" },
   "POST /api/ps4/install/cancel": { "summary": "Stop an install the PS4 accepted" },
@@ -248,6 +259,7 @@
  },
  "schemas": {},
  "tags": {
+  "backup": "A copy of a PS4 on this computer before a reset, with a restore checklist.",
   "captures": "Screenshots and video clips.",
   "cheats": "GoldHEN cheat and patch files.",
   "collection": "Every PS4 game you have, on this computer and on the PS4, grouped by game.",
@@ -274,6 +286,7 @@
   "schedules": "Tasks the engine runs at a time of day: save backups, a look for leftovers, rest mode, reminders.",
   "sources": "Network sources (NAS and servers over SMB, FTP, SFTP, WebDAV, NFS): saved, browsed, read from for installs and uploads, and package files renamed where allowed.",
   "storage": "What takes space on the PS4, and leftovers to clean up.",
+  "users": "The PS4's local users and offline account activation.",
   "transfers": "Uploads from this computer to the PS4."
  }
 }

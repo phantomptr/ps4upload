@@ -28,6 +28,7 @@ import {
   FileActionsDialog,
   FileJobCard,
   TextFileDialog,
+  UnzipDialog,
   type FileJob,
 } from "../components/FileOps";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
@@ -74,7 +75,8 @@ type Ask =
   | { kind: "delete"; entry: FsEntry }
   | { kind: "more"; entry: FsEntry }
   | { kind: "copy" | "move"; entry: FsEntry }
-  | { kind: "chmod"; entry: FsEntry };
+  | { kind: "chmod"; entry: FsEntry }
+  | { kind: "unzip"; entry: FsEntry };
 
 interface DeleteJob {
   id: string;
@@ -551,9 +553,14 @@ function Browser({ addr }: { addr: string }) {
             setFileJob(null);
             const name = fileJob.name;
             const op = fileJob.op;
-            if (outcome === "done") setNotice({ tone: "good", text: tr(op === "copy" ? "fileops_copied_name" : "fileops_moved_name", { name }) });
+            const keys = {
+              copy: ["fileops_copied_name", "fileops_copy_failed"],
+              move: ["fileops_moved_name", "fileops_move_failed"],
+              extract: ["unzip_done_name", "unzip_failed"],
+            }[op];
+            if (outcome === "done") setNotice({ tone: "good", text: tr(keys[0], { name }) });
             else if (outcome === "stopped") setNotice({ tone: "bad", text: tr("fileops_stopped_name", { name }) });
-            else setNotice({ tone: "bad", text: failedWith(tr, op === "copy" ? "fileops_copy_failed" : "fileops_move_failed", error) });
+            else setNotice({ tone: "bad", text: failedWith(tr, keys[1], error) });
             void load(pathRef.current);
           }}
         />
@@ -654,6 +661,18 @@ function Browser({ addr }: { addr: string }) {
                     </span>
                   </div>
                   <div className="flex shrink-0 items-center">
+                    {e.kind === "file" && /\.zip$/i.test(e.name) && (
+                      <Button
+                        variant="ghost"
+                        className="px-2"
+                        onClick={() => setAsk({ kind: "unzip", entry: e })}
+                        disabled={!!fileJob}
+                        aria-label={tr("unzip_name", { name: e.name })}
+                        title={tr("unzip")}
+                      >
+                        <FileArchive className="h-4 w-4" aria-hidden />
+                      </Button>
+                    )}
                     {e.kind === "file" && isPackagePath(e.name) && (
                       <Button
                         variant="ghost"
@@ -817,6 +836,18 @@ function Browser({ addr }: { addr: string }) {
             setNotice({ tone: "good", text: tr("fileops_moved_name", { name: ask.entry.name }) });
             setAsk(null);
             void load(path);
+          }}
+        />
+      )}
+      {ask?.kind === "unzip" && (
+        <UnzipDialog
+          addr={addr}
+          dir={path}
+          entry={ask.entry}
+          onClose={() => setAsk(null)}
+          onStarted={(job) => {
+            setAsk(null);
+            setFileJob(job);
           }}
         />
       )}
