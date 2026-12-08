@@ -14,8 +14,11 @@ export PS4_PAYLOAD_SDK LLVM_CONFIG
 PS4_HOST ?=
 PS4_PORT ?= 9021
 PS4_FTP_PORT ?= 2121
+# Payloads to start after a boot, before the helper (ps4-restore), e.g. an FTP server and a DNS
+# filter: PS4_BOOT_PAYLOADS="$HOME/payloads/ftpsrv-ps4.elf $HOME/payloads/nanodns-ps4.elf"
+PS4_BOOT_PAYLOADS ?=
 
-.PHONY: all help setup install-sdk payload preflight send-payload hello send-hello ps4-log engine engine-release client run-client \
+.PHONY: all help setup install-sdk payload preflight send-payload hello send-hello ps4-log ps4-restore smoke-ps4 engine engine-release client run-client \
         test test-engine test-client fmt lint clean
 
 all: payload engine client
@@ -29,7 +32,9 @@ help:
 	@echo "  make send-payload PS4_HOST=<ip>   send the helper to the PS4's loader ($(PS4_PORT))"
 	@echo "  make send-hello PS4_HOST=<ip>     send the tiny test payload instead (loader check)"
 	@echo "  make ps4-log PS4_HOST=<ip>        read the helper's startup log over FTP (port $(PS4_FTP_PORT))"
-	@echo "  make engine          engine debug build;  make engine-release for release"
+	@echo "  make ps4-restore PS4_HOST=<ip> [PS4_BOOT_PAYLOADS=\"a.elf b.elf\"]  after a boot: those, then the helper"
+	@echo "  make smoke-ps4 PS4_HOST=<ip> [SMOKE_ARGS=--stop]   hardware smoke test (tests/smoke-ps4.mjs)"
+	@echo "  make engine         engine debug build;  make engine-release for release"
 	@echo "  make client          the app's web UI;    make run-client for the desktop dev app"
 	@echo "  make test            engine fmt/clippy/tests + client typecheck/lint/tests"
 	@echo "  make fmt / lint      format / lint everything"
@@ -75,6 +80,24 @@ ps4-log:
 	  echo "== /data/$$f"; \
 	  curl -s --max-time 8 "ftp://$(PS4_HOST):$(PS4_FTP_PORT)/data/$$f" || echo "(not there or FTP did not answer)"; \
 	done
+
+# After a PS4 boot: each PS4_BOOT_PAYLOADS file, then the helper, to the ELF loader. The helper is
+# checked by its own port (9120), never by connecting to the loader (a connect counts as a send).
+ps4-restore: preflight engine
+	@test -n "$(PS4_HOST)" || { echo "usage: make ps4-restore PS4_HOST=<ps4 ip> [PS4_BOOT_PAYLOADS=...]"; exit 1; }
+	@for f in $(PS4_BOOT_PAYLOADS); do \
+	  echo "== $$f"; \
+	  engine/target/debug/ps4upload-engine send-payload --host $(PS4_HOST) --port $(PS4_PORT) "$$f" || exit 1; \
+	  sleep 3; \
+	done
+	@echo "== the helper"
+	@engine/target/debug/ps4upload-engine send-payload --host $(PS4_HOST) --port $(PS4_PORT) payload/ps4upload.elf
+	@for i in $$(seq 1 30); do nc -z -G 1 $(PS4_HOST) 9120 2>/dev/null && { echo "helper ready on 9120"; exit 0; }; sleep 1; done; \
+	  echo "the helper did not open 9120 in 30 s: make ps4-log PS4_HOST=$(PS4_HOST)"; exit 1
+
+smoke-ps4: engine
+	@test -n "$(PS4_HOST)" || { echo "usage: make smoke-ps4 PS4_HOST=<ps4 ip> [SMOKE_ARGS=--stop]"; exit 1; }
+	node tests/smoke-ps4.mjs --ps4=$(PS4_HOST) $(SMOKE_ARGS)
 
 engine:
 	cd engine && cargo build -p ps4upload-engine
