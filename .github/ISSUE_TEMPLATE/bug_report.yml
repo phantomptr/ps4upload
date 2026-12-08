@@ -5,8 +5,9 @@ body:
   - type: markdown
     attributes:
       value: |
-        Please add **a screenshot or log lines** and your **PS4Upload version**, so we can look into it.
+        Please add **the bug report zip** (best: open **Bug Report** in the app and press **Create report**), or **a screenshot or log lines**, and your **PS4Upload version**, so we can look into it.
         If the problem is on the PS4's own screen, a phone photo of the error works too.
+        A report without these is closed automatically, and reopens by itself when you add them.
         Not sure it's a bug? Ask first in [#ps4upload-chat](https://discord.com/channels/1464735724434624524/1579734397119238214) on the [UndefinedLab Discord](https://discord.gg/fzK3xddtrM).
   - type: input
     id: area
@@ -32,7 +33,7 @@ body:
     id: version
     attributes:
       label: PS4Upload version
-      placeholder: "e.g. 0.0.1 (Settings)"
+      placeholder: "e.g. 0.0.1 (bottom of the sidebar, or Settings › About)"
     validations:
       required: true
   - type: input
@@ -60,7 +61,7 @@ body:
   - type: textarea
     id: evidence
     attributes:
-      label: Screenshots or log lines
-      placeholder: "Drag screenshots here, or paste log lines"
+      label: Bug report zip, screenshots or log lines
+      placeholder: "Drag the bug report zip or screenshots here, or paste log lines"
     validations:
       required: true
