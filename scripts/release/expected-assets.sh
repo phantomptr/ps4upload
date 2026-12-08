@@ -3,13 +3,34 @@
 # its release folder against it before creating the release, and verify-release.sh checks the
 # published release against it.
 #
-#   scripts/release/expected-assets.sh 0.0.1
+#   scripts/release/expected-assets.sh 0.0.1              # every required file
+#   scripts/release/expected-assets.sh --optional 0.0.1   # files a release may lack
+#
+# Optional: the phone apps and the iOS source. build-android and build-ios are not release gates
+# (a failed phone build warns and the release ships without it), and the iOS source
+# (altstore.json) needs an .ipa or the previous release's file. A release may carry no file that
+# is on neither list.
 set -euo pipefail
 
+optional=0
+if [ "${1:-}" = --optional ]; then
+  optional=1
+  shift
+fi
 v="${1:-}"
-if [[ ! "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-  echo "usage: $0 X.Y.Z" >&2
+if [[ ! "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || [ "$#" -ne 1 ]; then
+  echo "usage: $0 [--optional] X.Y.Z" >&2
   exit 2
+fi
+
+if (( optional )); then
+  cat <<EOF
+PS4Upload-$v-android.apk
+PS4Upload-$v-android-armv7.apk
+PS4Upload-$v-ios-unsigned.ipa
+altstore.json
+EOF
+  exit 0
 fi
 
 cat <<EOF

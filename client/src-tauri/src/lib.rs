@@ -4,12 +4,15 @@
 //! download), file writes (only to a path the user picked in the save dialog: the dialog adds it to
 //! the fs scope) and "Show in folder".
 //!
-//! Phones: the engine cannot run as a separate program there. PS5Upload links its engine into the
-//! app as a library; that comes once the PS4 engine crate exists, so the phone app shows the
-//! engine as not answering for now.
+//! Phones (Android, iOS): an app cannot start a second program there, so the engine is linked
+//! into the app as a library and serves on the same 127.0.0.1:19123 from a task of this process
+//! (`engine_mobile.rs`).
 
 #[cfg(desktop)]
 mod engine;
+#[cfg(mobile)]
+mod engine_mobile;
+mod engine_probe;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -20,6 +23,8 @@ pub fn run() {
         .setup(|_app| {
             // Start the engine in the background; the page polls /api/version and shows its state,
             // so a failure here is logged and the window stays usable.
+            #[cfg(mobile)]
+            engine_mobile::start(_app.handle());
             #[cfg(desktop)]
             {
                 // A helper placed in the resource folder by hand wins; release builds carry it
@@ -48,8 +53,14 @@ pub fn run() {
         .expect("error while building the PS4Upload app");
 
     // `RunEvent::Exit` fires once, when the run loop ends however the windows closed: the engine
-    // is stopped before the process leaves. Its stdin parent watch covers a crash.
+    // is stopped before the process leaves. Its stdin parent watch covers a crash. On a phone the
+    // engine ends with the app's process.
     app.run(|_handle, event| {
+        // Back from the background: iOS may have taken the engine's listening socket away.
+        #[cfg(mobile)]
+        if let tauri::RunEvent::Resumed = &event {
+            tauri::async_runtime::spawn(engine_mobile::check_listener(_handle.clone()));
+        }
         if let tauri::RunEvent::Exit = event {
             #[cfg(desktop)]
             tauri::async_runtime::block_on(engine::stop());

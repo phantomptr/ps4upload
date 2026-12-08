@@ -13,14 +13,19 @@ name: publish
 # Jobs: build-payload (the helper ELF, PS4 Payload SDK) and build-desktop (engine + Tauri app per
 # system; the engine is the app's sidecar, the helper ELF a resource) start together: each desktop
 # build does its setup, then waits for the helper ELF (scripts/release/wait-for-artifact.mjs).
-# virus-scan scans each build's files with ClamAV as they are uploaded. create-release (names,
+# build-android (signed APKs) and build-ios (an unsigned IPA for sideloading) start with them too;
+# they link the engine into the app and are not release gates: a failed phone build warns and the
+# release ships without it (expected-assets.sh --optional). virus-scan scans each build's files with ClamAV as they are uploaded. create-release (names,
 # SHA256SUMS, a scan of anything virus-scan missed, notes from CHANGELOG.md, a signed build
 # provenance record per file) -> verify (every expected file is on the release, SHA256SUMS and the
 # provenance check out). A failed run asks rerun-failed.yml to re-run its failed jobs, up to twice.
 # The list of files is scripts/release/expected-assets.sh.
 #
 # Nothing is code-signed (no paid signing): the Mac app is ad-hoc signed, Windows is unsigned.
-# FAQ.md tells people what Gatekeeper and SmartScreen show and how to open the app.
+# FAQ.md tells people what Gatekeeper and SmartScreen show and how to open the app. The APK is
+# signed with the project's own key (the ANDROID_KEYSTORE_* secrets, RELEASING.md); without them
+# the release ships no APK. The IPA is unsigned: the sideloading app signs it with the user's own
+# Apple ID.
 #
 # The tag reaches shell commands only through env (INPUT_TAG), and is checked against a pattern
 # before anything uses it.
@@ -350,6 +355,258 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  # Android APKs, one per ABI (arm64, and armv7 for older 32-bit phones). The engine is linked into
+  # the app (client/src-tauri/src/engine_mobile.rs) with the helper ELF built in, so this waits for
+  # build-payload like the desktop builds. gen/ is gitignored: `tauri android init` scaffolds it
+  # and android-postinit-patch.sh patches it. The release native library is built without its
+  # symbol table (CARGO_PROFILE_RELEASE_STRIP).
+  # Signing uses the ANDROID_KEYSTORE_* repo secrets (a stable signature, so an update installs
+  # over the app people have). Without them the sign step fails and the release ships no APK: one
+  # signed with a throwaway key could not update the installed app.
+  build-android:
+    name: build-android
+    runs-on: ubuntu-24.04
+    # Above the helper wait plus the timed steps below (5 + 45) and ~10 of setup, so neither a long
+    # runner queue nor a hang cancels the job.
+    timeout-minutes: 90
+    # The phone apps are newer than the desktop builds, which are the shipped product. A flaky
+    # Android build (NDK, Gradle, signing) must not stop the release: create-release copies the
+    # APKs only when they exist, and the last step warns so the failure is never silent.
+    # continue-on-error covers a FAILED job, not one that hits its timeout-minutes (that one is
+    # cancelled, and create-release, which needs this job, would be skipped). The long steps carry
+    # their own timeouts, which turn a hang into a step failure.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: recursive
+          ref: ${{ github.event.inputs.tag || github.ref_name }}
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+          check-latest: true
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: 1.100.1 # rust-toolchain.toml
+          targets: aarch64-linux-android,armv7-linux-androideabi
+
+      - name: Install client deps
+        working-directory: client
+        run: npm ci --no-audit --no-fund
+
+      - name: Wait for the helper ELF
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/release/wait-for-artifact.mjs ps4upload-payload build-payload
+
+      - name: Restore the helper ELF
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: ps4upload-payload
+          path: payload
+
+      # The engine's build.rs builds payload/ps4upload.elf into the engine, so "Send helper" works
+      # from the phone.
+      - name: The helper is in place
+        run: |
+          test -s payload/ps4upload.elf
+          ls -la payload/ps4upload.elf
+
+      - name: Resolve NDK
+        run: |
+          PREFERRED_MAJOR="27"
+          ndk=""
+          for candidate in \
+            "$ANDROID_HOME/ndk/${PREFERRED_MAJOR}."* \
+            "$ANDROID_HOME/ndk/"*; do
+            if [ -d "$candidate" ]; then
+              ndk="$candidate"
+              break
+            fi
+          done
+          if [ -z "$ndk" ]; then
+            echo "::error::no NDK found under $ANDROID_HOME/ndk"
+            exit 1
+          fi
+          case "$(basename "$ndk")" in
+            "${PREFERRED_MAJOR}"*) ;;
+            *) echo "::warning::preferred NDK r${PREFERRED_MAJOR} not found, using $(basename "$ndk")" ;;
+          esac
+          echo "NDK_HOME=$ndk" >> "$GITHUB_ENV"
+          echo "Using NDK: $ndk"
+
+      - name: Scaffold the Android project (gen/ is gitignored)
+        working-directory: client
+        timeout-minutes: 5
+        run: npx tauri android init
+
+      # Plain http to the engine on loopback only (a release build forbids it otherwise and the
+      # page could not reach its engine), no Android backup, icons, the local network permission.
+      - name: Patch the Android project
+        run: bash scripts/release/android-postinit-patch.sh
+
+      # Gradle's configuration cache once failed a one-shot build while saving itself (a Gradle
+      # flake, not our code): it is off for this build, and a failed build is tried again, since
+      # the compile is done by then.
+      - name: Build release APKs (arm64, armv7)
+        working-directory: client
+        timeout-minutes: 45
+        env:
+          CARGO_PROFILE_RELEASE_STRIP: symbols
+        run: |
+          mkdir -p "$HOME/.gradle"
+          echo "org.gradle.configuration-cache=false" >> "$HOME/.gradle/gradle.properties"
+          for try in 1 2 3; do
+            if npx tauri android build --apk --split-per-abi --target aarch64 --target armv7; then exit 0; fi
+            [ "$try" = 3 ] && break
+            echo "::warning::Android build failed (try $try of 3), trying again"
+            sleep $((try * 20))
+          done
+          exit 1
+
+      - name: Sign the APKs
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: bash scripts/release/android-sign.sh
+
+      - name: Check the APKs
+        # armv7 is optional (android-sign.sh): only what was signed.
+        run: |
+          apks=()
+          for apk in PS4Upload-android.apk PS4Upload-android-armv7.apk; do
+            if [ -f "$apk" ]; then apks+=("$apk"); fi
+          done
+          python3 scripts/release/verify-android-apk.py "${apks[@]}"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ps4upload-android
+          path: |
+            PS4Upload-android.apk
+            PS4Upload-android-armv7.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      # Last on purpose: `if: failure()` looks at the steps before it.
+      - name: Warn if the Android build fails
+        if: failure()
+        run: |
+          echo "::warning::Android APK build failed: the release will ship without an Android app. Check the build-android job's log."
+
+  # The iPhone app, unsigned, for sideloading: the sideloading app signs it with the user's own
+  # Apple ID, so no Apple developer account is needed here. The engine runs inside the app, as on
+  # Android. Not a release gate, like the APK: a failure warns and the release ships.
+  build-ios:
+    name: build-ios
+    runs-on: macos-15
+    # Above the helper wait plus the timed steps below (10 + 40) and ~10 of setup.
+    timeout-minutes: 110
+    # Same reasoning as build-android: continue-on-error covers a failed job, and the long steps
+    # carry their own timeouts so a hang fails a step instead of cancelling the release.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: recursive
+          ref: ${{ github.event.inputs.tag || github.ref_name }}
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+          check-latest: true
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: 1.100.1 # rust-toolchain.toml
+          targets: aarch64-apple-ios
+
+      - name: Apple toolchain
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-path
+          command -v xcodegen || brew install xcodegen
+          command -v pod || brew install cocoapods
+
+      - name: Install client deps
+        working-directory: client
+        run: npm ci --no-audit --no-fund
+
+      - name: Wait for the helper ELF
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/release/wait-for-artifact.mjs ps4upload-payload build-payload
+
+      - name: Restore the helper ELF
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: ps4upload-payload
+          path: payload
+
+      - name: The helper is in place
+        run: |
+          test -s payload/ps4upload.elf
+          ls -la payload/ps4upload.elf
+
+      - name: Scaffold the iOS project (gen/ is gitignored)
+        working-directory: client
+        timeout-minutes: 10
+        run: npx tauri ios init --ci
+
+      - name: PS4Upload icons into the Xcode project
+        run: bash scripts/release/ios-postinit-patch.sh
+
+      # One retry when the runner's simulator service crashes under ibtool/actool (storyboard and
+      # asset catalog compiles need it even for a device build). The service is restarted first;
+      # any other failure is not retried.
+      - name: Build the unsigned IPA (arm64)
+        working-directory: client
+        timeout-minutes: 40
+        run: |
+          set -o pipefail
+          if npx tauri ios build --ci --target aarch64 --no-sign 2>&1 | tee "$RUNNER_TEMP/ios-build.log"; then
+            exit 0
+          fi
+          if ! grep -qE 'CoreSimulator|Command Compile(Storyboard|AssetCatalog[A-Za-z]*) failed' "$RUNNER_TEMP/ios-build.log"; then
+            exit 1
+          fi
+          echo "::warning::the simulator service crashed during the iOS build; restarting it and trying once more"
+          killall -9 com.apple.CoreSimulator.CoreSimulatorService 2>/dev/null || true
+          xcrun simctl list devices >/dev/null 2>&1 || true
+          npx tauri ios build --ci --target aarch64 --no-sign
+
+      - name: Check the IPA
+        run: TAG_VERSION="$(tr -d '[:space:]' < VERSION)" python3 scripts/release/verify-ios-ipa.py PS4Upload-ios-unsigned.ipa
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ps4upload-ios
+          path: PS4Upload-ios-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
+
+      # Last on purpose: `if: failure()` looks at the steps before it.
+      - name: Warn if the iOS build fails
+        if: failure()
+        run: |
+          echo "::warning::iOS IPA build failed: the release will ship without an iPhone app. Check the build-ios job's log."
+
   # Scans every build's files with ClamAV as they are uploaded, beside the builds, so the scan is
   # done when the last build is. Not a gate by itself (continue-on-error): create-release scans
   # every file whose hash is not on this job's clean list, so nothing ships unscanned. Runs in a
@@ -425,7 +682,8 @@ jobs:
 
   create-release:
     name: create-release
-    needs: [build-payload, build-desktop, virus-scan]
+    # build-android and build-ios are continue-on-error: a failed one still lets this run.
+    needs: [build-payload, build-desktop, build-android, build-ios, virus-scan]
     if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-24.04
     # Release work plus a ClamAV scan of what virus-scan did not cover, with room for a slow
@@ -467,6 +725,42 @@ jobs:
         with:
           path: artifacts
 
+      # First: the iOS source below carries this release's changes.
+      - name: Release notes from CHANGELOG.md
+        env:
+          V: ${{ steps.tag.outputs.version }}
+        run: |
+          set -euo pipefail
+          notes="$RUNNER_TEMP/notes.md"
+          awk -v ver="$V" '
+            $0 == "## " ver { found=1; next }
+            found && $0 ~ "^## " { exit }
+            found && $0 ~ "^---$" { exit }
+            found { print }
+          ' CHANGELOG.md > "$RUNNER_TEMP/changes.md"
+          if [ -z "$(tr -d '[:space:]' < "$RUNNER_TEMP/changes.md")" ]; then
+            echo "::error::CHANGELOG.md has no '## $V' section with text. A pushed tag cannot be moved: cut the next version."
+            exit 1
+          fi
+          {
+            sed "s/@V@/$V/g" <<'EOF'
+          | For | Download |
+          |---|---|
+          | Windows | `PS4Upload-@V@-win-x64-setup.exe` (no install: `PS4Upload-@V@-win-x64.zip`) |
+          | Mac | `PS4Upload-@V@-mac-arm64.dmg` (Apple silicon) or `PS4Upload-@V@-mac-x64.dmg` (Intel) |
+          | Linux | `PS4Upload-@V@-linux-x64.AppImage` or `.deb` (Debian, Ubuntu); ARM: the `linux-arm64` files |
+          | Android | `PS4Upload-@V@-android.apk` (older 32-bit phones: `PS4Upload-@V@-android-armv7.apk`) |
+          | iPhone | `PS4Upload-@V@-ios-unsigned.ipa`, sideloaded with AltStore or SideStore (see the README) |
+          | The PS4 helper on its own | `ps4upload-@V@.elf` (the app sends it for you) |
+          | Engine only (advanced) | `ps4upload-engine-@V@-<system>`: not the app, it has no window |
+
+          The desktop apps are not code-signed: see the [FAQ](https://github.com/phantomptr/ps4upload/blob/main/FAQ.md) for the first start on a Mac or on Windows. `SHA256SUMS` lists every file's checksum.
+
+          EOF
+            cat "$RUNNER_TEMP/changes.md"
+          } > "$notes"
+          cat "$notes"
+
       - name: Name the release files
         env:
           V: ${{ steps.tag.outputs.version }}
@@ -488,6 +782,45 @@ jobs:
           cp -v "$a/ps4upload-windows-x64/ps4upload-engine.exe" "release/ps4upload-engine-$V-windows-x64.exe"
           cp -v "$a/ps4upload-payload/ps4upload.elf" "release/ps4upload-$V.elf"
           cp -v LICENSE release/LICENSE
+          # The phone apps, when their builds succeeded (they are not gates).
+          if [ -f "$a/ps4upload-android/PS4Upload-android.apk" ]; then
+            cp -v "$a/ps4upload-android/PS4Upload-android.apk" "release/PS4Upload-$V-android.apk"
+          fi
+          if [ -f "$a/ps4upload-android/PS4Upload-android-armv7.apk" ]; then
+            cp -v "$a/ps4upload-android/PS4Upload-android-armv7.apk" "release/PS4Upload-$V-android-armv7.apk"
+          fi
+          if [ -f "$a/ps4upload-ios/PS4Upload-ios-unsigned.ipa" ]; then
+            cp -v "$a/ps4upload-ios/PS4Upload-ios-unsigned.ipa" "release/PS4Upload-$V-ios-unsigned.ipa"
+          fi
+
+      # The iOS source for AltStore and SideStore, read from the .ipa so it can only describe what
+      # it links. `releases/latest/download/altstore.json` then always names the newest promoted
+      # release. The last promoted release's file goes in too: it keeps the older versions listed,
+      # and it stands in when this build has no .ipa (build-ios is not a gate), because a promoted
+      # release without this file is a 404 for every source user.
+      - name: The iOS source (altstore.json)
+        env:
+          V: ${{ steps.tag.outputs.version }}
+          TAG_NAME: ${{ steps.tag.outputs.tag }}
+        run: |
+          previous="$RUNNER_TEMP/previous-altstore.json"
+          curl -fsSL --retry 3 --max-time 60 -o "$previous" \
+            https://github.com/phantomptr/ps4upload/releases/latest/download/altstore.json \
+            || echo "::warning::could not fetch the previous altstore.json (there is none before the first iPhone release)"
+          python3 -I scripts/release/gen-altstore-source.py \
+            --ipa "release/PS4Upload-$V-ios-unsigned.ipa" \
+            --tag "$TAG_NAME" \
+            --repo phantomptr/ps4upload \
+            --notes "$RUNNER_TEMP/changes.md" \
+            --previous "$previous" \
+            --out release/altstore.json
+          if [ ! -s release/altstore.json ]; then
+            echo "::warning::no altstore.json in this release: do not promote it, iPhone source users would lose updates"
+          fi
+
+      - name: Checksums
+        run: |
+          set -euo pipefail
           (cd release && sha256sum -- * > SHA256SUMS)
           cat release/SHA256SUMS
 
@@ -503,13 +836,20 @@ jobs:
               missing=$((missing + 1))
             fi
           done < <(scripts/release/expected-assets.sh "$V")
-          extra="$(comm -13 <(scripts/release/expected-assets.sh "$V" | sort) <(find release -maxdepth 1 -type f -printf '%f\n' | sort))"
+          known() { scripts/release/expected-assets.sh "$V"; scripts/release/expected-assets.sh --optional "$V"; }
+          extra="$(comm -13 <(known | sort) <(find release -maxdepth 1 -type f -printf '%f\n' | sort))"
           if [ -n "$extra" ]; then
             echo "::error::files not in scripts/release/expected-assets.sh: $extra"
             missing=$((missing + 1))
           fi
           [ "$missing" = 0 ] || exit 1
-          echo "all $(scripts/release/expected-assets.sh "$V" | wc -l) files present"
+          echo "all $(scripts/release/expected-assets.sh "$V" | wc -l) required files present"
+          # The phone files are optional: build-android and build-ios are not gates.
+          while IFS= read -r name; do
+            if [ ! -s "release/$name" ]; then
+              echo "::warning::no $name in this release (its phone build failed or was skipped; not a gate)"
+            fi
+          done < <(scripts/release/expected-assets.sh --optional "$V")
 
       # virus-scan scanned each build's files as they arrived; whatever it did not (it timed out, a
       # re-run rebuilt a file, it failed) is scanned here before anything is published.
@@ -573,39 +913,6 @@ jobs:
           set -euo pipefail
           clamscan --version
           scripts/release/clamscan-parallel.sh < "$RUNNER_TEMP/unscanned"
-
-      - name: Release notes from CHANGELOG.md
-        env:
-          V: ${{ steps.tag.outputs.version }}
-        run: |
-          set -euo pipefail
-          notes="$RUNNER_TEMP/notes.md"
-          awk -v ver="$V" '
-            $0 == "## " ver { found=1; next }
-            found && $0 ~ "^## " { exit }
-            found && $0 ~ "^---$" { exit }
-            found { print }
-          ' CHANGELOG.md > "$RUNNER_TEMP/changes.md"
-          if [ -z "$(tr -d '[:space:]' < "$RUNNER_TEMP/changes.md")" ]; then
-            echo "::error::CHANGELOG.md has no '## $V' section with text. A pushed tag cannot be moved: cut the next version."
-            exit 1
-          fi
-          {
-            sed "s/@V@/$V/g" <<'EOF'
-          | For | Download |
-          |---|---|
-          | Windows | `PS4Upload-@V@-win-x64-setup.exe` (no install: `PS4Upload-@V@-win-x64.zip`) |
-          | Mac | `PS4Upload-@V@-mac-arm64.dmg` (Apple silicon) or `PS4Upload-@V@-mac-x64.dmg` (Intel) |
-          | Linux | `PS4Upload-@V@-linux-x64.AppImage` or `.deb` (Debian, Ubuntu); ARM: the `linux-arm64` files |
-          | The PS4 helper on its own | `ps4upload-@V@.elf` (the app sends it for you) |
-          | Engine only (advanced) | `ps4upload-engine-@V@-<system>`: not the app, it has no window |
-
-          The apps are not code-signed: see the [FAQ](https://github.com/phantomptr/ps4upload/blob/main/FAQ.md) for the first start on a Mac or on Windows. `SHA256SUMS` lists every file's checksum.
-
-          EOF
-            cat "$RUNNER_TEMP/changes.md"
-          } > "$notes"
-          cat "$notes"
 
       # A signed record that each file was built by this workflow from this tag, so anyone can
       # check a download is ours and untouched: gh attestation verify <file> -R phantomptr/ps4upload
