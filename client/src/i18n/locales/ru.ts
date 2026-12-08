@@ -1262,6 +1262,13 @@ const ru: Translations = {
   err_source_host_key: "Ключ этого сервера сначала нужно одобрить: проверьте источник в «Сетевых источниках».",
   err_source_unreachable: "Источник недоступен. Проверьте, что он включён и находится в той же сети.",
   err_too_many: "Слишком много файлов за раз.",
+  // Install from a link
+  install_link_title: "Установка по ссылке",
+  install_link_label: "Ссылка на файл .pkg (http или https)",
+  install_link_bad: "Это не веб-ссылка. Она начинается с http:// или https://, например https://example.com/game.pkg.",
+  install_link_hint: "PS4 сама скачивает пакет по ссылке, поэтому ссылка должна открываться из сети PS4. Проверки перед установкой читают только размер и первые байты.",
+  activity_kind_install_link: "Установка по ссылке",
+  err_link_unreachable: "С этого компьютера ссылка недоступна. Проверьте адрес и подключение к интернету.",
 };
 
 export default ru;

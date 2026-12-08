@@ -1262,6 +1262,13 @@ const fa: Translations = {
   err_source_host_key: "کلید این سرور اول به تأیید شما نیاز دارد: منبع را در منبع‌های شبکه آزمایش کنید.",
   err_source_unreachable: "به منبع دسترسی نیست. مطمئن شوید روشن است و در همان شبکه قرار دارد.",
   err_too_many: "این تعداد فایل برای یک بار زیاد است.",
+  // Install from a link
+  install_link_title: "نصب از پیوند",
+  install_link_label: "پیوند به یک فایل .pkg (http یا https)",
+  install_link_bad: "این پیوند وب نیست. پیوند با http:// یا https:// شروع می‌شود، مثل https://example.com/game.pkg.",
+  install_link_hint: "PS4 خودش بسته را از پیوند دانلود می‌کند، پس پیوند باید از شبکه PS4 کار کند. بررسی‌های پیش از نصب فقط اندازه و نخستین بایت‌های آن را می‌خوانند.",
+  activity_kind_install_link: "نصب از پیوند",
+  err_link_unreachable: "از این رایانه نمی‌توان به پیوند دسترسی داشت. نشانی و اتصال اینترنت را بررسی کنید.",
 };
 
 export default fa;

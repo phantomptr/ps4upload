@@ -1262,6 +1262,13 @@ const ar: Translations = {
   err_source_host_key: "يحتاج مفتاح هذا الخادم إلى موافقتك أولًا: اختبر المصدر في مصادر الشبكة.",
   err_source_unreachable: "تعذّر الوصول إلى المصدر. تأكد من أنه يعمل ومتصل بالشبكة نفسها.",
   err_too_many: "هذه ملفات كثيرة جدًا دفعة واحدة.",
+  // Install from a link
+  install_link_title: "التثبيت من رابط",
+  install_link_label: "رابط إلى ملف .pkg (http أو https)",
+  install_link_bad: "هذا ليس رابط ويب. يبدأ الرابط بـ http:// أو https://، مثل https://example.com/game.pkg.",
+  install_link_hint: "ينزّل جهاز PS4 الحزمة من الرابط بنفسه، لذا يجب أن يعمل الرابط من شبكة PS4. الفحوصات قبل التثبيت تقرأ فقط حجم الحزمة وأول بايتاتها.",
+  activity_kind_install_link: "التثبيت من رابط",
+  err_link_unreachable: "لا يمكن الوصول إلى الرابط من هذا الحاسوب. تحقق من العنوان ومن الاتصال بالإنترنت.",
 };
 
 export default ar;

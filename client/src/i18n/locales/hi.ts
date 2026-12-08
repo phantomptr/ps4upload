@@ -1262,6 +1262,13 @@ const hi: Translations = {
   err_source_host_key: "इस सर्वर की कुंजी को पहले आपकी मंज़ूरी चाहिए: नेटवर्क स्रोत में स्रोत को जाँचें।",
   err_source_unreachable: "स्रोत तक नहीं पहुँचा जा सका। देखें कि वह चालू है और उसी नेटवर्क पर है।",
   err_too_many: "एक बार में यह बहुत ज़्यादा फ़ाइलें हैं।",
+  // Install from a link
+  install_link_title: "लिंक से इंस्टॉल",
+  install_link_label: "किसी .pkg फ़ाइल का लिंक (http या https)",
+  install_link_bad: "यह वेब लिंक नहीं है। लिंक http:// या https:// से शुरू होता है, जैसे https://example.com/game.pkg।",
+  install_link_hint: "PS4 पैकेज खुद लिंक से डाउनलोड करता है, इसलिए लिंक PS4 के नेटवर्क से चलना चाहिए। इंस्टॉल से पहले की जाँचें सिर्फ़ उसका साइज़ और शुरुआती बाइट पढ़ती हैं।",
+  activity_kind_install_link: "लिंक से इंस्टॉल",
+  err_link_unreachable: "इस कंप्यूटर से लिंक तक नहीं पहुँचा जा सका। पता और इंटरनेट कनेक्शन जाँचें।",
 };
 
 export default hi;

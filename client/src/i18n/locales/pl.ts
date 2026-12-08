@@ -1262,6 +1262,13 @@ const pl: Translations = {
   err_source_host_key: "Klucz tego serwera najpierw wymaga twojej zgody: przetestuj źródło w Źródłach sieciowych.",
   err_source_unreachable: "Nie można połączyć się ze źródłem. Sprawdź, czy jest włączone i w tej samej sieci.",
   err_too_many: "To za dużo plików naraz.",
+  // Install from a link
+  install_link_title: "Instaluj z linku",
+  install_link_label: "Link do pliku .pkg (http lub https)",
+  install_link_bad: "To nie jest link internetowy. Zaczyna się od http:// lub https://, na przykład https://example.com/game.pkg.",
+  install_link_hint: "PS4 sama pobiera pakiet z linku, więc link musi działać w sieci PS4. Sprawdzenie przed instalacją odczytuje tylko jego rozmiar i pierwsze bajty.",
+  activity_kind_install_link: "Instalacja z linku",
+  err_link_unreachable: "Ten komputer nie może połączyć się z linkiem. Sprawdź adres i połączenie z internetem.",
 };
 
 export default pl;

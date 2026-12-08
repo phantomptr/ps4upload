@@ -1262,6 +1262,13 @@ const fr: Translations = {
   err_source_host_key: "La clé de ce serveur doit d'abord être approuvée : testez la source dans Sources réseau.",
   err_source_unreachable: "La source est injoignable. Vérifiez qu'elle est allumée et sur le même réseau.",
   err_too_many: "Cela fait trop de fichiers à la fois.",
+  // Install from a link
+  install_link_title: "Installer depuis un lien",
+  install_link_label: "Lien vers un fichier .pkg (http ou https)",
+  install_link_bad: "Ce n'est pas un lien web. Il commence par http:// ou https://, comme https://example.com/game.pkg.",
+  install_link_hint: "La PS4 télécharge elle-même le paquet depuis le lien : le lien doit donc fonctionner depuis le réseau de la PS4. Les vérifications avant l'installation ne lisent que sa taille et ses premiers octets.",
+  activity_kind_install_link: "Installer depuis un lien",
+  err_link_unreachable: "Le lien est inaccessible depuis cet ordinateur. Vérifiez l'adresse et la connexion Internet.",
 };
 
 export default fr;

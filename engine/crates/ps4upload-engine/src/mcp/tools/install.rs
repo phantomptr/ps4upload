@@ -29,14 +29,15 @@ pub(super) fn tools() -> Vec<ToolDef> {
             description: "Installs a .pkg (game, update or add-on) with the PS4's own installer. \
                           Give either `src`, a .pkg on the computer the engine runs on, which the \
                           PS4 downloads from the engine as it installs (a remote://<source id>/... \
-                          path of a saved source works too, see sources_list); or `path`, a .pkg \
+                          path of a saved source works too, see sources_list, and so does an \
+                          http(s) link, which the PS4 downloads from itself); or `path`, a .pkg \
                           already on the PS4. Answers with a `task`: install_wait follows it. An installed \
                           package is refused with code 0x80990088.",
             kind: Kind::Write { idempotent: false },
             schema: object(
                 json!({
                     "console": console(),
-                    "src": text("A .pkg on the engine's computer (its full path) or on a saved source (remote://<id>/<path>)."),
+                    "src": text("A .pkg on the engine's computer (its full path), on a saved source (remote://<id>/<path>), or an http(s) link."),
                     "path": text("A .pkg already on the PS4, absolute, like /data/pkg/game.pkg."),
                 }),
                 &["console"],

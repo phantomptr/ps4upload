@@ -1262,6 +1262,13 @@ const hu: Translations = {
   err_source_host_key: "A szerver kulcsához előbb a jóváhagyásod kell: teszteld a forrást a Hálózati forrásokban.",
   err_source_unreachable: "A forrás nem érhető el. Ellenőrizd, hogy be van-e kapcsolva és ugyanazon a hálózaton van-e.",
   err_too_many: "Ez egyszerre túl sok fájl.",
+  // Install from a link
+  install_link_title: "Telepítés hivatkozásról",
+  install_link_label: "Hivatkozás egy .pkg fájlra (http vagy https)",
+  install_link_bad: "Ez nem webes hivatkozás. http:// vagy https:// előtaggal kezdődik, például https://example.com/game.pkg.",
+  install_link_hint: "A PS4 maga tölti le a csomagot a hivatkozásról, ezért a hivatkozásnak a PS4 hálózatáról is működnie kell. A telepítés előtti ellenőrzés csak a méretét és az első bájtjait olvassa be.",
+  activity_kind_install_link: "Telepítés hivatkozásról",
+  err_link_unreachable: "A hivatkozás nem érhető el erről a számítógépről. Ellenőrizd a címet és az internetkapcsolatot.",
 };
 
 export default hu;

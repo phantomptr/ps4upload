@@ -1262,6 +1262,13 @@ const es: Translations = {
   err_source_host_key: "La clave de este servidor necesita tu aprobación primero: prueba la fuente en Fuentes de red.",
   err_source_unreachable: "No se puede llegar a la fuente. Comprueba que esté encendida y en la misma red.",
   err_too_many: "Son demasiados archivos a la vez.",
+  // Install from a link
+  install_link_title: "Instalar desde un enlace",
+  install_link_label: "Enlace a un archivo .pkg (http o https)",
+  install_link_bad: "Eso no es un enlace web. Empieza por http:// o https://, como https://example.com/game.pkg.",
+  install_link_hint: "La PS4 descarga el paquete directamente desde el enlace, así que el enlace tiene que funcionar desde la red de la PS4. Las comprobaciones previas a la instalación solo leen su tamaño y sus primeros bytes.",
+  activity_kind_install_link: "Instalar desde un enlace",
+  err_link_unreachable: "No se puede acceder al enlace desde este ordenador. Revisa la dirección y la conexión a internet.",
 };
 
 export default es;

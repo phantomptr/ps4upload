@@ -1262,6 +1262,13 @@ const zhCN: Translations = {
   err_source_host_key: "这台服务器的密钥需要你先确认：请在“网络来源”中测试该来源。",
   err_source_unreachable: "无法连接到来源。请检查它是否已开启并在同一网络中。",
   err_too_many: "一次的文件太多了。",
+  // Install from a link
+  install_link_title: "通过链接安装",
+  install_link_label: ".pkg 文件的链接（http 或 https）",
+  install_link_bad: "这不是网页链接。链接以 http:// 或 https:// 开头，例如 https://example.com/game.pkg。",
+  install_link_hint: "PS4 会自己从链接下载软件包，所以链接必须能在 PS4 所在的网络中打开。安装前的检查只读取它的大小和开头几个字节。",
+  activity_kind_install_link: "通过链接安装",
+  err_link_unreachable: "这台电脑无法访问该链接。请检查地址和网络连接。",
 };
 
 export default zhCN;

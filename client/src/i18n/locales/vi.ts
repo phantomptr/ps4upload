@@ -1262,6 +1262,13 @@ const vi: Translations = {
   err_source_host_key: "Khóa của máy chủ này cần bạn đồng ý trước: hãy thử nguồn ở Nguồn mạng.",
   err_source_unreachable: "Không kết nối được tới nguồn. Hãy kiểm tra nó đã bật và ở cùng mạng.",
   err_too_many: "Quá nhiều tệp cùng lúc.",
+  // Install from a link
+  install_link_title: "Cài từ liên kết",
+  install_link_label: "Liên kết đến tệp .pkg (http hoặc https)",
+  install_link_bad: "Đây không phải liên kết web. Liên kết bắt đầu bằng http:// hoặc https://, ví dụ https://example.com/game.pkg.",
+  install_link_hint: "PS4 tự tải gói từ liên kết, nên liên kết phải mở được từ mạng của PS4. Bước kiểm tra trước khi cài chỉ đọc kích thước và vài byte đầu.",
+  activity_kind_install_link: "Cài từ liên kết",
+  err_link_unreachable: "Máy tính này không truy cập được liên kết. Hãy kiểm tra địa chỉ và kết nối internet.",
 };
 
 export default vi;

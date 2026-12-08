@@ -21,6 +21,7 @@ pub mod fpkg;
 pub mod ftp_fetch;
 pub mod games;
 pub mod library;
+pub mod link;
 pub mod logs;
 mod mcp;
 pub mod net;

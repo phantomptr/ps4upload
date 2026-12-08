@@ -1262,6 +1262,13 @@ const bn: Translations = {
   err_source_host_key: "এই সার্ভারের কী-এর জন্য আগে আপনার অনুমতি দরকার: নেটওয়ার্ক উৎস-এ উৎসটি পরীক্ষা করুন।",
   err_source_unreachable: "উৎসে পৌঁছানো যাচ্ছে না। দেখুন এটি চালু আছে এবং একই নেটওয়ার্কে আছে কি না।",
   err_too_many: "একবারে এতগুলো ফাইল অনেক বেশি।",
+  // Install from a link
+  install_link_title: "লিংক থেকে ইনস্টল",
+  install_link_label: "একটি .pkg ফাইলের লিংক (http বা https)",
+  install_link_bad: "এটি ওয়েব লিংক নয়। লিংক শুরু হয় http:// বা https:// দিয়ে, যেমন https://example.com/game.pkg।",
+  install_link_hint: "PS4 নিজেই লিংক থেকে প্যাকেজটি ডাউনলোড করে, তাই লিংকটি PS4-এর নেটওয়ার্ক থেকে কাজ করতে হবে। ইনস্টলের আগের যাচাই শুধু এর আকার আর প্রথম কয়েকটি বাইট পড়ে।",
+  activity_kind_install_link: "লিংক থেকে ইনস্টল",
+  err_link_unreachable: "এই কম্পিউটার থেকে লিংকে পৌঁছানো যাচ্ছে না। ঠিকানা আর ইন্টারনেট সংযোগ দেখুন।",
 };
 
 export default bn;

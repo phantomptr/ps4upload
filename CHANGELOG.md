@@ -47,6 +47,9 @@ What's new in PS4Upload, written for humans.
   screen, and then the PS4 has to be restarted by hand: turn it on only if you accept that. The
   AI assistant tools `games_launch` and `games_stop` work only while it is on, and an assistant
   can't turn it on. Not tested on a PS4 since that crash.
+- **Install from a link.** Paste an http or https link to a .pkg on the Install screen: the PS4
+  downloads it straight from there. The usual checks before an install (space, firmware, already
+  installed) still run, reading only the package's size and first bytes. Not tried on a PS4 yet.
 - **Network sources.** Save your NAS or another computer (SMB, FTP, FTPS, SFTP or WebDAV) with
   Test, and browse it in the app. A package on it installs on the PS4 straight from the source
   (Stream & install reads it as the PS4 asks, nothing is copied first), Library can scan a folder

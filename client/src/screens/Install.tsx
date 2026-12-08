@@ -17,6 +17,7 @@ import {
   canRemove,
   installSummary,
   isBusy,
+  isPackageLink,
   isPackagePath,
   packageKindKey,
   type InstallItem,
@@ -164,6 +165,10 @@ function InstallView({ addr }: { addr: string }) {
           )}
           <p className="text-xs text-[var(--color-muted)]">{tr("install_keep_open")}</p>
         </div>
+      </Card>
+
+      <Card title={tr("install_link_title")}>
+        <AddByLink onAdd={(url) => setPending((prev) => [...(prev ?? []), url])} />
       </Card>
 
       {notice && (
@@ -440,6 +445,58 @@ function AddByPath({ onAdd }: { onAdd: (path: string) => void }) {
       <Button type="submit" variant="primary" disabled={!value.trim()}>
         {tr("install_add")}
       </Button>
+    </form>
+  );
+}
+
+/** Install from a link: an http(s) address of a .pkg. The PS4 downloads it from there itself;
+ *  the checks before the install read only its size and header. */
+function AddByLink({ onAdd }: { onAdd: (url: string) => void }) {
+  const tr = useTr();
+  const [value, setValue] = useState("");
+  const [bad, setBad] = useState(false);
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const v = value.trim();
+    if (!isPackageLink(v)) {
+      setBad(true);
+      return;
+    }
+    setBad(false);
+    onAdd(v);
+    setValue("");
+  };
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+        <label className="flex flex-1 flex-col gap-1 text-sm">
+          <span className="text-[var(--color-muted)]">{tr("install_link_label")}</span>
+          <input
+            className={fieldClass}
+            value={value}
+            onChange={(e) => {
+              setValue(e.target.value);
+              setBad(false);
+            }}
+            placeholder="https://example.com/game.pkg"
+            autoComplete="off"
+            spellCheck={false}
+            inputMode="url"
+            aria-invalid={bad}
+            aria-describedby={bad ? "install-link-error" : undefined}
+            dir="ltr"
+          />
+        </label>
+        <Button type="submit" variant="primary" disabled={!value.trim()}>
+          {tr("install_add")}
+        </Button>
+      </div>
+      {bad && (
+        <p id="install-link-error" role="alert" className="text-sm text-[var(--color-bad)]">
+          {tr("install_link_bad")}
+        </p>
+      )}
+      <p className="text-xs text-[var(--color-muted)]">{tr("install_link_hint")}</p>
     </form>
   );
 }

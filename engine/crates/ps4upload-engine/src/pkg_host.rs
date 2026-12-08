@@ -371,7 +371,7 @@ pub struct StreamBody {
 /// `POST /api/ps4/install/stream {addr, src}` → `{ok:true, task, content_id, title_id, type,
 /// size, patch, url}`: the PS4's installer downloads `src` from this computer and installs it.
 /// `src` may be on a saved network source (`remote://<id>/<path>`): the engine passes it on from
-/// there as the PS4 reads it. Progress: `GET /api/ps4/install/status`.
+/// there as the PS4 reads it. Or an http(s) link: the PS4 downloads it from there itself. Progress: `GET /api/ps4/install/status`.
 pub async fn install_stream(State(st): State<AppState>, Json(b): Json<StreamBody>) -> Response {
     let Some(addr) = crate::need_addr(b.addr) else {
         return crate::missing_addr();
@@ -383,6 +383,9 @@ pub async fn install_stream(State(st): State<AppState>, Json(b): Json<StreamBody
             "src is the .pkg on this computer",
         );
     };
+    if crate::link::is_link(&src) {
+        return install_link(&st, addr, src.trim()).await;
+    }
     let (source, info, size) = if crate::sources::path::is_remote(src.trim()) {
         match read_remote_info(src.trim()).await {
             Ok(v) => v,
@@ -474,6 +477,87 @@ pub async fn install_stream(State(st): State<AppState>, Json(b): Json<StreamBody
         o.insert("size".into(), json!(size));
         o.insert("patch".into(), json!(info.patch));
         o.insert("url".into(), json!(url));
+    }
+    Json(v).into_response()
+}
+
+/// Install from a link: the PS4 downloads the package straight from `url`. The engine reads
+/// its size (HEAD) and header (a ranged read) first, to refuse what is not a whole PS4 package.
+async fn install_link(st: &AppState, addr: String, url: &str) -> Response {
+    let (file, probe) = match crate::link::open(url).await {
+        Ok(v) => v,
+        Err(e) => return crate::link::link_err(&e),
+    };
+    let head = match file.read_at(0, HEADER_NEED as u64).await {
+        Ok(h) => h,
+        Err(e) => return crate::link::link_err(&e),
+    };
+    let Some(info) = (head.len() >= HEADER_NEED)
+        .then(|| parse_header(&head))
+        .flatten()
+    else {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "not_a_package",
+            "the link is not a PS4 package",
+        );
+    };
+    let Some(ty) = info.bgft_type else {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "unsupported",
+            format!(
+                "this kind of package (type 0x{:x}) cannot be installed",
+                info.content_type
+            ),
+        );
+    };
+    if info.size != probe.size {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "not_a_package",
+            format!(
+                "the link serves {} bytes but the package's header says {}: an incomplete file?",
+                probe.size, info.size
+            ),
+        );
+    }
+    ps4upload_core::clog!(
+        Info,
+        "install",
+        "link {} ({ty}, {} bytes) to {addr}",
+        info.content_id,
+        probe.size
+    );
+    let body = json!({
+        "op": "start_url",
+        "url": url,
+        "content_id": info.content_id,
+        "type": ty,
+        "size": probe.size.to_string(),
+        "patch": if info.patch { "1" } else { "0" },
+    });
+    let r = crate::api::text_call_pub(
+        st,
+        Some(addr),
+        ps4upload_ava1::gen::METHOD_PKG_INSTALL,
+        body,
+    )
+    .await;
+    if r.status() != StatusCode::OK {
+        return r;
+    }
+    let bytes = axum::body::to_bytes(r.into_body(), 64 << 10)
+        .await
+        .unwrap_or_default();
+    let mut v: serde_json::Value = serde_json::from_slice(&bytes).unwrap_or_default();
+    if let Some(o) = v.as_object_mut() {
+        o.insert("title_id".into(), json!(info.title_id));
+        o.insert("type".into(), json!(ty));
+        o.insert("size".into(), json!(probe.size));
+        o.insert("patch".into(), json!(info.patch));
+        o.insert("url".into(), json!(url));
+        o.insert("ranges".into(), json!(probe.ranges));
     }
     Json(v).into_response()
 }

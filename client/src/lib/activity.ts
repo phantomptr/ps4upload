@@ -28,7 +28,9 @@ export type ActivityKind =
   /** A PS4 package made on this computer. */
   | "make_package"
   /** A file or folder copied from a network source to this computer (before its upload). */
-  | "source_fetch";
+  | "source_fetch"
+  /** Install from a link: the PS4 downloads the package from the web. */
+  | "install_link";
 
 export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   "upload",
@@ -44,6 +46,7 @@ export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   "delete",
   "make_package",
   "source_fetch",
+  "install_link",
 ];
 
 export type ActivityOutcome = "running" | "done" | "failed" | "stopped";
@@ -112,6 +115,7 @@ const KIND_GROUP: Record<ActivityKind, Exclude<KindFilter, "all">> = {
   delete: "delete",
   make_package: "packages",
   source_fetch: "download",
+  install_link: "install",
 };
 
 export type OutcomeFilter = "all" | "done" | "failed" | "stopped";

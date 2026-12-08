@@ -309,6 +309,20 @@ async fn read_remote(remote: &str) -> Result<Package, String> {
     let (file, name) = crate::sources::api::open_file(remote)
         .await
         .map_err(|e| e.to_string())?;
+    read_file(file, name, remote).await
+}
+
+/// A package at an http(s) link: its size from HEAD, its header from a few ranged reads.
+pub async fn link_package(url: &str) -> Result<Package, String> {
+    let (file, _) = crate::link::open(url).await.map_err(|e| e.to_string())?;
+    read_file(file, crate::link::file_name(url), url).await
+}
+
+async fn read_file(
+    file: std::sync::Arc<dyn crate::sources::RemoteFile>,
+    name: String,
+    remote: &str,
+) -> Result<Package, String> {
     let size = file.size();
     let path = remote.to_string();
     let handle = tokio::runtime::Handle::current();
@@ -331,6 +345,9 @@ async fn read_remote(remote: &str) -> Result<Package, String> {
 /// A package a request names, on this computer or on a saved source.
 pub async fn any_package(st: &AppState, raw: &str) -> Result<Package, String> {
     let raw = raw.trim();
+    if crate::link::is_link(raw) {
+        return link_package(raw).await;
+    }
     if crate::sources::path::is_remote(raw) {
         if !raw.to_ascii_lowercase().ends_with(".pkg") {
             return Err("not a .pkg file".into());
@@ -608,6 +625,11 @@ pub struct PackageQuery {
 
 /// Reads a package off the async threads; the error is the answer to send.
 async fn package_at(st: &AppState, raw: Option<&str>) -> Result<Package, Box<Response>> {
+    if let Some(url) = raw.map(str::trim).filter(|r| crate::link::is_link(r)) {
+        return link_package(url)
+            .await
+            .map_err(|why| Box::new(api_err(StatusCode::BAD_REQUEST, "not_a_package", why)));
+    }
     if let Some(remote) = raw
         .map(str::trim)
         .filter(|r| crate::sources::path::is_remote(r))

@@ -233,6 +233,14 @@ hours, and none survive an engine restart. Not tried on a PS4 yet.
 | `POST /api/ps4/install/stream` `{"addr","src":"<.pkg on this computer>"}` | **Stream & install**: `{"ok":true,"task","content_id","title_id","type","size","patch","url"}`; follow it with `install/status` |
 | `POST /api/ps4/uninstall` `{"addr","title_id","what"?: "game"\|"patch"}` | `{"ok":true,"title_id"}`; not installed: 404 `not_found` |
 
+**Install from a link**: `install/stream` (and `install/preflight`, `library/package`) also
+take an `http://` or `https://` link as `src`/`path`. The engine asks the link for its size
+(`HEAD`, else a one-byte ranged `GET`) and reads the package header with a ranged read, refuses
+what is not a whole PS4 package (400 `not_a_package`; a missing link 404 `not_found`; a link this
+computer cannot reach 502 `link_unreachable`), then hands the link itself to the PS4's installer
+(`start_url`): the PS4 downloads it straight from there, so the link must work from the PS4's
+network. The answer adds `"ranges"` (the server answers byte ranges). Not tried on a PS4 yet.
+
 `install/preflight` reads the PS4's status (firmware), the free space of its internal storage
 (`/user`, what the installer can use) and its games list once, then checks each package in the
 order given: `package` (it can be read and the installer takes its type), `space` (`need`,

@@ -1262,6 +1262,13 @@ const zhTW: Translations = {
   err_source_host_key: "這台伺服器的金鑰需要你先確認：請在「網路來源」中測試該來源。",
   err_source_unreachable: "無法連到來源。請檢查它是否已開啟並在同一網路中。",
   err_too_many: "一次的檔案太多了。",
+  // Install from a link
+  install_link_title: "透過連結安裝",
+  install_link_label: ".pkg 檔案的連結（http 或 https）",
+  install_link_bad: "這不是網頁連結。連結以 http:// 或 https:// 開頭，例如 https://example.com/game.pkg。",
+  install_link_hint: "PS4 會自己從連結下載套件，所以連結必須能在 PS4 所在的網路中開啟。安裝前的檢查只讀取它的大小和開頭幾個位元組。",
+  activity_kind_install_link: "透過連結安裝",
+  err_link_unreachable: "這台電腦無法連到該連結。請檢查位址和網路連線。",
 };
 
 export default zhTW;

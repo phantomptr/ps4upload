@@ -1262,6 +1262,13 @@ const ja: Translations = {
   err_source_host_key: "このサーバーの鍵は先に承認が必要です。ネットワークソースでソースをテストしてください。",
   err_source_unreachable: "ソースに接続できません。電源が入っていて同じネットワークにあるか確認してください。",
   err_too_many: "一度に扱うファイルが多すぎます。",
+  // Install from a link
+  install_link_title: "リンクからインストール",
+  install_link_label: ".pkg ファイルへのリンク (http または https)",
+  install_link_bad: "Web リンクではありません。リンクは http:// または https:// で始まります (例: https://example.com/game.pkg)。",
+  install_link_hint: "PS4 がリンクからパッケージを直接ダウンロードするので、リンクは PS4 のネットワークから開ける必要があります。インストール前のチェックで読むのは、サイズと先頭の数バイトだけです。",
+  activity_kind_install_link: "リンクからインストール",
+  err_link_unreachable: "このコンピューターからリンクにアクセスできません。アドレスとインターネット接続を確認してください。",
 };
 
 export default ja;

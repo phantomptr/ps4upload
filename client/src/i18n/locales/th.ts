@@ -1262,6 +1262,13 @@ const th: Translations = {
   err_source_host_key: "คีย์ของเซิร์ฟเวอร์นี้ต้องได้รับการยืนยันจากคุณก่อน: ทดสอบแหล่งในหน้าแหล่งในเครือข่าย",
   err_source_unreachable: "เข้าถึงแหล่งไม่ได้ ตรวจดูว่าเปิดอยู่และอยู่ในเครือข่ายเดียวกัน",
   err_too_many: "ไฟล์เยอะเกินไปในครั้งเดียว",
+  // Install from a link
+  install_link_title: "ติดตั้งจากลิงก์",
+  install_link_label: "ลิงก์ไปยังไฟล์ .pkg (http หรือ https)",
+  install_link_bad: "นี่ไม่ใช่ลิงก์เว็บ ลิงก์ขึ้นต้นด้วย http:// หรือ https:// เช่น https://example.com/game.pkg",
+  install_link_hint: "PS4 ดาวน์โหลดแพ็กเกจจากลิงก์เอง ลิงก์จึงต้องเปิดได้จากเครือข่ายของ PS4 การตรวจสอบก่อนติดตั้งอ่านแค่ขนาดและไบต์แรก ๆ ของไฟล์",
+  activity_kind_install_link: "ติดตั้งจากลิงก์",
+  err_link_unreachable: "คอมพิวเตอร์เครื่องนี้เข้าถึงลิงก์ไม่ได้ ตรวจสอบที่อยู่และการเชื่อมต่ออินเทอร์เน็ต",
 };
 
 export default th;

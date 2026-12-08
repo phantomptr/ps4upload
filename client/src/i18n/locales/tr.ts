@@ -1262,6 +1262,13 @@ const tr: Translations = {
   err_source_host_key: "Bu sunucunun anahtarı önce senin onayını bekliyor: kaynağı Ağ kaynakları'nda dene.",
   err_source_unreachable: "Kaynağa ulaşılamıyor. Açık ve aynı ağda olduğunu kontrol et.",
   err_too_many: "Bu, aynı anda çok fazla dosya.",
+  // Install from a link
+  install_link_title: "Bağlantıdan yükle",
+  install_link_label: "Bir .pkg dosyasının bağlantısı (http veya https)",
+  install_link_bad: "Bu bir web bağlantısı değil. Bağlantı http:// veya https:// ile başlar, örneğin https://example.com/game.pkg.",
+  install_link_hint: "PS4 paketi bağlantıdan kendisi indirir, bu yüzden bağlantı PS4'ün ağından açılabilmeli. Yükleme öncesi kontroller yalnızca boyutunu ve ilk baytlarını okur.",
+  activity_kind_install_link: "Bağlantıdan kur",
+  err_link_unreachable: "Bu bilgisayardan bağlantıya ulaşılamıyor. Adresi ve internet bağlantısını kontrol et.",
 };
 
 export default tr;

@@ -64,6 +64,8 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
   source_host_key: "err_source_host_key",
   source_unreachable: "err_source_unreachable",
   too_many: "err_too_many",
+  // Install from a link
+  link_unreachable: "err_link_unreachable",
 };
 
 /** Remote Play's own words for reasons other screens word more generally: there, "busy" is a

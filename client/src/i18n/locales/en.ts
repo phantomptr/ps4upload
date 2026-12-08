@@ -1265,6 +1265,13 @@ const en: Translations = {
   err_source_host_key: "This server's key needs your OK first: test the source on Network sources.",
   err_source_unreachable: "The source can't be reached. Check that it is on and on the same network.",
   err_too_many: "That is too many files at once.",
+  // Install from a link
+  install_link_title: "Install from a link",
+  install_link_label: "Link to a .pkg file (http or https)",
+  install_link_bad: "That isn't a web link. It starts with http:// or https://, like https://example.com/game.pkg.",
+  install_link_hint: "The PS4 downloads the package from the link itself, so the link must work from the PS4's network. The checks before the install read only its size and first bytes.",
+  activity_kind_install_link: "Install from a link",
+  err_link_unreachable: "The link can't be reached from this computer. Check the address and the internet connection.",
 };
 
 export default en;

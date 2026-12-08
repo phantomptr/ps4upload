@@ -1262,6 +1262,13 @@ const ko: Translations = {
   err_source_host_key: "이 서버의 키는 먼저 승인이 필요합니다. 네트워크 소스에서 소스를 테스트하세요.",
   err_source_unreachable: "소스에 연결할 수 없습니다. 전원이 켜져 있고 같은 네트워크에 있는지 확인하세요.",
   err_too_many: "한 번에 파일이 너무 많습니다.",
+  // Install from a link
+  install_link_title: "링크로 설치",
+  install_link_label: ".pkg 파일 링크 (http 또는 https)",
+  install_link_bad: "웹 링크가 아닙니다. 링크는 http:// 또는 https://로 시작합니다. 예: https://example.com/game.pkg",
+  install_link_hint: "PS4가 링크에서 패키지를 직접 내려받으므로, PS4의 네트워크에서 열리는 링크여야 합니다. 설치 전 확인에서는 크기와 앞부분 몇 바이트만 읽습니다.",
+  activity_kind_install_link: "링크로 설치",
+  err_link_unreachable: "이 컴퓨터에서 링크에 접속할 수 없습니다. 주소와 인터넷 연결을 확인하세요.",
 };
 
 export default ko;
