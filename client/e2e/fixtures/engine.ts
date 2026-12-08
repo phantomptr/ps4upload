@@ -58,6 +58,8 @@ export function defaultAnswer(path: string): Answer {
       return { body: { job: "c0ffee00c0ffee00c0ffee00c0ffee00" } };
     case "/api/ps4/fs/move":
       return { body: { ok: true, moved: true } };
+    case "/api/ps4/fs/extract":
+      return { body: { job: "c0ffee00c0ffee00c0ffee00c0ffee01" } };
     case "/api/ps4/fs/chmod":
       return { body: { ok: true, mode: "755" } };
     case "/api/ps4/fs/write":

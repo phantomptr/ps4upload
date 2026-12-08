@@ -236,6 +236,70 @@ pub async fn write(State(st): State<AppState>, Json(b): Json<WriteBody>) -> Resp
     }
 }
 
+#[derive(Deserialize)]
+pub struct ExtractBody {
+    #[serde(alias = "host", alias = "console")]
+    pub addr: Option<String>,
+    /// The .zip on the PS4.
+    pub path: Option<String>,
+    /// The folder it unpacks into (made when missing).
+    pub dest: Option<String>,
+    /// Replace files that are already there (else the job refuses before writing anything).
+    #[serde(default)]
+    pub overwrite: bool,
+}
+
+/// `POST /api/ps4/fs/extract {addr, path, dest, overwrite?}` → `{job}`: the helper unpacks a .zip
+/// already on the PS4 into `dest` (stored and deflate entries), as a job (`/api/ps4/jobs`, kind
+/// `extract`). It checks every name (no absolute path, no `..`), every method, the files already
+/// there and the free space before it writes anything.
+pub async fn extract(State(st): State<AppState>, Json(b): Json<ExtractBody>) -> Response {
+    let (c, addr) = match client_and_addr_pub(&st, b.addr) {
+        Ok(v) => v,
+        Err(r) => return *r,
+    };
+    let Some((path, dest)) = two_paths(b.path, b.dest) else {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "path and dest are absolute PS4 paths",
+        );
+    };
+    if !path.to_ascii_lowercase().ends_with(".zip") {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "archive_unsupported",
+            "only a .zip is unpacked on the PS4",
+        );
+    }
+    if path_policy::in_protected(&path) || !path_policy::may_delete(&dest) {
+        return not_allowed();
+    }
+    let mut args = json!({ "path": path, "dest": dest });
+    if b.overwrite {
+        args["overwrite"] = json!("1");
+    }
+    match c
+        .job_run(
+            &addr,
+            gen::JOB_OP_ARCHIVE_EXTRACT,
+            args.to_string().as_bytes(),
+        )
+        .await
+    {
+        Ok(id) => {
+            let id = ava1::hex::encode(&id);
+            started_jobs()
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .insert(id.clone(), "extract");
+            ps4upload_core::clog!(Info, "files", "extract {path} -> {dest}: job {id}");
+            Json(json!({ "job": id })).into_response()
+        }
+        Err(e) => ava1_err(&e),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

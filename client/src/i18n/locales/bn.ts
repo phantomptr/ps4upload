@@ -1897,6 +1897,16 @@ const bn: Translations = {
   minion_coll_install_next: "এরপর ইনস্টল: {count} ({size})",
   minion_coll_added: "{name}: {count}টি সারিতে যোগ হয়েছে।",
   minion_coll_ps4_error: "PS4 পড়া যায়নি, তাই কী ইনস্টল আছে তা দেখানো হচ্ছে না: {error}",
+  // Unpacking a .zip on the PS4
+  unzip: "এক্সট্র্যাক্ট",
+  unzip_name: "{name} এক্সট্র্যাক্ট করুন",
+  unzip_title: "{name} এক্সট্র্যাক্ট করুন",
+  unzip_into: "PS4-এর এই ফোল্ডারে",
+  unzip_hint: "PS4 নিজেই .zip এক্সট্র্যাক্ট করে। কিছু লেখার আগে প্রতিটি ফাইলের নাম ও খালি জায়গা পরীক্ষা করা হয়, আর ফোল্ডারটি না থাকলে তৈরি করা হয়।",
+  unzip_running_name: "{name} এক্সট্র্যাক্ট হচ্ছে…",
+  unzip_done_name: "{name} এক্সট্র্যাক্ট হয়েছে।",
+  unzip_failed: "এক্সট্র্যাক্ট শেষ হয়নি।",
+  activity_kind_unzip: "PS4-এ এক্সট্র্যাক্ট",
 };
 
 export default bn;

@@ -1897,6 +1897,16 @@ const th: Translations = {
   minion_coll_install_next: "ติดตั้งถัดไป: {count} รายการ ({size})",
   minion_coll_added: "{name}: เพิ่ม {count} รายการลงในคิวแล้ว",
   minion_coll_ps4_error: "อ่าน PS4 ไม่ได้ จึงไม่แสดงสิ่งที่ติดตั้งไว้: {error}",
+  // Unpacking a .zip on the PS4
+  unzip: "แตกไฟล์",
+  unzip_name: "แตกไฟล์ {name}",
+  unzip_title: "แตกไฟล์ {name}",
+  unzip_into: "ลงในโฟลเดอร์นี้บน PS4",
+  unzip_hint: "PS4 แตกไฟล์ .zip เอง ระบบจะตรวจชื่อไฟล์ทุกไฟล์และพื้นที่ว่างก่อนเขียนอะไรลงไป และจะสร้างโฟลเดอร์ให้ถ้ายังไม่มี",
+  unzip_running_name: "กำลังแตกไฟล์ {name}…",
+  unzip_done_name: "แตกไฟล์ {name} แล้ว",
+  unzip_failed: "การแตกไฟล์ไม่เสร็จ",
+  activity_kind_unzip: "แตกไฟล์บน PS4",
 };
 
 export default th;

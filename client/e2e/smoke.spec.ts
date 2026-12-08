@@ -261,6 +261,31 @@ test("Hardware sets the fan threshold after a warning", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("Files unpacks a .zip on the PS4 as a job", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  let jobsAsked = 0;
+  const asked = await mockEngine(page, (path) => {
+    if (path === "/api/ps4/fs/list")
+      return { body: { path: "/data", entries: [{ name: "mods.zip", kind: "file", size: 2048, mtime: 1765000000 }], more: false } };
+    if (path === "/api/ps4/jobs") {
+      jobsAsked++;
+      return {
+        body: { jobs: [{ id: "c0ffee00c0ffee00c0ffee00c0ffee01", kind: "extract", state: jobsAsked > 1 ? "done" : "running", done: 1, total: 2 }] },
+      };
+    }
+    return undefined;
+  });
+  await page.goto("/#/files?path=%2Fdata");
+  await page.getByRole("button", { name: "Unpack mods.zip" }).click();
+  const dialog = page.getByRole("dialog", { name: "Unpack mods.zip" });
+  await expect(dialog.getByRole("textbox")).toHaveValue("/data/mods");
+  await dialog.getByRole("button", { name: "Unpack", exact: true }).click();
+  await expect(page.getByText("mods.zip was unpacked.")).toBeVisible();
+  expect(asked).toContain("/api/ps4/fs/extract");
+  expect(errors).toEqual([]);
+});
+
 test("adding a PS4 on Connection", async ({ page }) => {
   const { errors } = watchErrors(page);
   await mockEngine(page);

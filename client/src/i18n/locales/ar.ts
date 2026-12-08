@@ -1897,6 +1897,16 @@ const ar: Translations = {
   minion_coll_install_next: "ثبّت التالي: {count} ({size})",
   minion_coll_added: "{name}: أُضيف {count} إلى قائمة الانتظار.",
   minion_coll_ps4_error: "تعذّرت قراءة PS4، لذا لا يظهر ما هو مثبّت: {error}",
+  // Unpacking a .zip on the PS4
+  unzip: "فك الضغط",
+  unzip_name: "فك ضغط {name}",
+  unzip_title: "فك ضغط {name}",
+  unzip_into: "في هذا المجلد على PS4",
+  unzip_hint: "يفك PS4 ضغط ملف .zip بنفسه. يُفحص كل اسم ملف والمساحة الفارغة قبل كتابة أي شيء، ويُنشأ المجلد إن لم يكن موجودًا.",
+  unzip_running_name: "جارٍ فك ضغط {name}…",
+  unzip_done_name: "تم فك ضغط {name}.",
+  unzip_failed: "لم يكتمل فك الضغط.",
+  activity_kind_unzip: "فك الضغط على PS4",
 };
 
 export default ar;

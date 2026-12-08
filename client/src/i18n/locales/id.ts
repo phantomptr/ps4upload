@@ -1897,6 +1897,16 @@ const id: Translations = {
   minion_coll_install_next: "Instal berikutnya: {count} ({size})",
   minion_coll_added: "{name}: {count} ditambahkan ke antrean.",
   minion_coll_ps4_error: "PS4 tidak bisa dibaca, jadi yang terinstal tidak ditampilkan: {error}",
+  // Unpacking a .zip on the PS4
+  unzip: "Ekstrak",
+  unzip_name: "Ekstrak {name}",
+  unzip_title: "Ekstrak {name}",
+  unzip_into: "Ke folder ini di PS4",
+  unzip_hint: "PS4 mengekstrak .zip sendiri. Semua nama file dan ruang kosong diperiksa sebelum apa pun ditulis, dan folder dibuat jika belum ada.",
+  unzip_running_name: "Mengekstrak {name}…",
+  unzip_done_name: "{name} sudah diekstrak.",
+  unzip_failed: "Ekstraksi tidak selesai.",
+  activity_kind_unzip: "Ekstrak di PS4",
 };
 
 export default id;

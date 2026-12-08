@@ -1897,6 +1897,16 @@ const ptBR: Translations = {
   minion_coll_install_next: "Instalar o próximo: {count} ({size})",
   minion_coll_added: "{name}: {count} adicionados à fila.",
   minion_coll_ps4_error: "Não foi possível ler o PS4, então o que está instalado não aparece: {error}",
+  // Unpacking a .zip on the PS4
+  unzip: "Extrair",
+  unzip_name: "Extrair {name}",
+  unzip_title: "Extrair {name}",
+  unzip_into: "Nesta pasta do PS4",
+  unzip_hint: "O próprio PS4 extrai o .zip. Todos os nomes de arquivo e o espaço livre são verificados antes de gravar qualquer coisa, e a pasta é criada se não existir.",
+  unzip_running_name: "Extraindo {name}…",
+  unzip_done_name: "{name} foi extraído.",
+  unzip_failed: "A extração não terminou.",
+  activity_kind_unzip: "Extrair no PS4",
 };
 
 export default ptBR;

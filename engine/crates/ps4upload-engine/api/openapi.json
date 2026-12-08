@@ -736,6 +736,39 @@
         ],
         "type": "object"
       },
+      "ExtractBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "dest": {
+            "description": "The folder it unpacks into (made when missing).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "overwrite": {
+            "description": "Replace files that are already there (else the job refuses before writing anything).",
+            "type": "boolean"
+          },
+          "path": {
+            "description": "The .zip on the PS4.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "FetchBody": {
         "properties": {
           "dest_dir": {
@@ -6821,6 +6854,65 @@
             "required": false
           },
           "response_schema": "none"
+        }
+      }
+    },
+    "/api/ps4/fs/extract": {
+      "post": {
+        "description": "`POST /api/ps4/fs/extract {addr, path, dest, overwrite?}` → `{job}`: the helper unpacks a .zip\nalready on the PS4 into `dest` (stored and deflate entries), as a job (`/api/ps4/jobs`, kind\n`extract`). It checks every name (no absolute path, no `..`), every method, the files already\nthere and the free space before it writes anything.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExtractBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "job": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Forbidden"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Unpack a .zip on the PS4 into a folder there (a job)",
+        "tags": [
+          "console-files"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
         }
       }
     },

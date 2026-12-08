@@ -712,6 +712,7 @@ mod tests {
             "files_move",
             "files_chmod",
             "files_write",
+            "files_extract",
             "install_cancel_on_console",
             "files_eject",
             "registry_read",
@@ -806,6 +807,7 @@ mod tests {
             "notifications_clear",
             "files_copy",
             "files_chmod",
+            "files_extract",
         ] {
             assert_eq!(hints(write), (false, false), "{write}");
         }

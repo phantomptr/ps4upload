@@ -1897,6 +1897,16 @@ const hu: Translations = {
   minion_coll_install_next: "Következők telepítése: {count} ({size})",
   minion_coll_added: "{name}: {count} a sorhoz adva.",
   minion_coll_ps4_error: "A PS4 nem olvasható, ezért nem látszik, mi van telepítve: {error}",
+  // Unpacking a .zip on the PS4
+  unzip: "Kicsomagolás",
+  unzip_name: "{name} kicsomagolása",
+  unzip_title: "{name} kicsomagolása",
+  unzip_into: "Ebbe a mappába a PS4-en",
+  unzip_hint: "A PS4 maga csomagolja ki a .zip fájlt. Mielőtt bármi íródna, minden fájlnevet és a szabad helyet ellenőrzi, és ha a mappa nem létezik, létrehozza.",
+  unzip_running_name: "{name} kicsomagolása…",
+  unzip_done_name: "{name} kicsomagolva.",
+  unzip_failed: "A kicsomagolás nem fejeződött be.",
+  activity_kind_unzip: "Kicsomagolás a PS4-en",
 };
 
 export default hu;

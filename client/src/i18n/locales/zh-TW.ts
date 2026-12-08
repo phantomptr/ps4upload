@@ -1897,6 +1897,16 @@ const zhTW: Translations = {
   minion_coll_install_next: "安裝下一批：{count} 項（{size}）",
   minion_coll_added: "{name}：已將 {count} 項加入佇列。",
   minion_coll_ps4_error: "無法讀取 PS4，因此不顯示已安裝的內容：{error}",
+  // Unpacking a .zip on the PS4
+  unzip: "解壓縮",
+  unzip_name: "解壓縮 {name}",
+  unzip_title: "解壓縮 {name}",
+  unzip_into: "解壓縮到 PS4 上的這個資料夾",
+  unzip_hint: "由 PS4 自己解壓縮 .zip。寫入任何內容之前會先檢查每個檔名和剩餘空間，資料夾不存在時會自動建立。",
+  unzip_running_name: "正在解壓縮 {name}…",
+  unzip_done_name: "{name} 已解壓縮。",
+  unzip_failed: "解壓縮沒有完成。",
+  activity_kind_unzip: "在 PS4 上解壓縮",
 };
 
 export default zhTW;

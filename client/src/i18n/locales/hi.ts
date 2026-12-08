@@ -1897,6 +1897,16 @@ const hi: Translations = {
   minion_coll_install_next: "आगे इंस्टॉल करें: {count} ({size})",
   minion_coll_added: "{name}: {count} कतार में जोड़े गए।",
   minion_coll_ps4_error: "PS4 पढ़ा नहीं जा सका, इसलिए इंस्टॉल की गई चीज़ें नहीं दिख रहीं: {error}",
+  // Unpacking a .zip on the PS4
+  unzip: "एक्सट्रैक्ट",
+  unzip_name: "{name} एक्सट्रैक्ट करें",
+  unzip_title: "{name} एक्सट्रैक्ट करें",
+  unzip_into: "PS4 के इस फ़ोल्डर में",
+  unzip_hint: "PS4 .zip को खुद एक्सट्रैक्ट करता है। कुछ भी लिखने से पहले हर फ़ाइल का नाम और खाली जगह जाँची जाती है, और फ़ोल्डर न हो तो बना दिया जाता है।",
+  unzip_running_name: "{name} एक्सट्रैक्ट हो रहा है…",
+  unzip_done_name: "{name} एक्सट्रैक्ट हो गया।",
+  unzip_failed: "एक्सट्रैक्ट पूरा नहीं हुआ।",
+  activity_kind_unzip: "PS4 पर एक्सट्रैक्ट",
 };
 
 export default hi;

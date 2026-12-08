@@ -1897,6 +1897,16 @@ const tr: Translations = {
   minion_coll_install_next: "Sıradakileri yükle: {count} ({size})",
   minion_coll_added: "{name}: {count} öğe sıraya eklendi.",
   minion_coll_ps4_error: "PS4 okunamadı, bu yüzden yüklü olanlar gösterilmiyor: {error}",
+  // Unpacking a .zip on the PS4
+  unzip: "Çıkar",
+  unzip_name: "{name} dosyasını çıkar",
+  unzip_title: "{name} dosyasını çıkar",
+  unzip_into: "PS4'teki bu klasöre",
+  unzip_hint: "PS4 .zip dosyasını kendisi çıkarır. Bir şey yazılmadan önce tüm dosya adları ve boş alan kontrol edilir, klasör yoksa oluşturulur.",
+  unzip_running_name: "{name} çıkarılıyor…",
+  unzip_done_name: "{name} çıkarıldı.",
+  unzip_failed: "Çıkarma tamamlanmadı.",
+  activity_kind_unzip: "PS4'te çıkar",
 };
 
 export default tr;

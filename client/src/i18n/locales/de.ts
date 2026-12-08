@@ -1897,6 +1897,16 @@ const de: Translations = {
   minion_coll_install_next: "Als Nächstes installieren: {count} ({size})",
   minion_coll_added: "{name}: {count} zur Warteschlange hinzugefügt.",
   minion_coll_ps4_error: "Die PS4 konnte nicht gelesen werden, daher wird nicht angezeigt, was installiert ist: {error}",
+  // Unpacking a .zip on the PS4
+  unzip: "Entpacken",
+  unzip_name: "{name} entpacken",
+  unzip_title: "{name} entpacken",
+  unzip_into: "In diesen Ordner auf der PS4",
+  unzip_hint: "Die PS4 entpackt die .zip selbst. Alle Dateinamen und der freie Speicher werden geprüft, bevor etwas geschrieben wird, und der Ordner wird angelegt, falls es ihn noch nicht gibt.",
+  unzip_running_name: "{name} wird entpackt…",
+  unzip_done_name: "{name} wurde entpackt.",
+  unzip_failed: "Das Entpacken wurde nicht fertig.",
+  activity_kind_unzip: "Auf der PS4 entpacken",
 };
 
 export default de;

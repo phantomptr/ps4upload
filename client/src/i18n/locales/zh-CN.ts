@@ -1897,6 +1897,16 @@ const zhCN: Translations = {
   minion_coll_install_next: "安装下一批：{count} 项（{size}）",
   minion_coll_added: "{name}：已将 {count} 项加入队列。",
   minion_coll_ps4_error: "无法读取 PS4，因此不显示已安装的内容：{error}",
+  // Unpacking a .zip on the PS4
+  unzip: "解压",
+  unzip_name: "解压 {name}",
+  unzip_title: "解压 {name}",
+  unzip_into: "解压到 PS4 上的这个文件夹",
+  unzip_hint: "由 PS4 自己解压 .zip。写入任何内容之前会先检查每个文件名和剩余空间，文件夹不存在时会自动创建。",
+  unzip_running_name: "正在解压 {name}…",
+  unzip_done_name: "{name} 已解压。",
+  unzip_failed: "解压没有完成。",
+  activity_kind_unzip: "在 PS4 上解压",
 };
 
 export default zhCN;

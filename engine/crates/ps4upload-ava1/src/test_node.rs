@@ -88,6 +88,69 @@ fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
     }
 }
 
+/// `job.run` ARCHIVE_EXTRACT on the stand-in: the zip unpacked at once with the zip crate, a name
+/// that leaves the folder refusing the whole archive (as the helper does).
+fn extract_job(r: &gen::JobRun, root: &Path, state: &Mutex<NodeState>) -> RpcReply {
+    let args: serde_json::Value = serde_json::from_slice(&r.args).unwrap_or_default();
+    let (Some(zp), Some(dp)) = (args["path"].as_str(), args["dest"].as_str()) else {
+        return err(gen::ERR_PROTOCOL, "zip_bad_request");
+    };
+    let mut job = FakeJob {
+        id: r.job_id,
+        state: 1,
+        files: 0,
+        cause: None,
+    };
+    let result = (|| -> Result<u32, String> {
+        let zl = local(root, zp).ok_or("zip_path_not_allowed")?;
+        let dl = local(root, dp)
+            .filter(|_| !protected(dp))
+            .ok_or("zip_path_not_allowed")?;
+        let f = std::fs::File::open(zl).map_err(|e| format!("zip_open_failed: {e}"))?;
+        let mut z = zip::ZipArchive::new(f).map_err(|_| "zip_not_a_zip".to_string())?;
+        for i in 0..z.len() {
+            let e = z.by_index(i).map_err(|e| e.to_string())?;
+            if e.enclosed_name().is_none() {
+                return Err(format!(
+                    "zip_unsupported_name: {}",
+                    e.name().unwrap_or_default()
+                ));
+            }
+        }
+        let mut n = 0;
+        for i in 0..z.len() {
+            let mut e = z.by_index(i).map_err(|e| e.to_string())?;
+            let to = dl.join(e.enclosed_name().unwrap());
+            if e.is_dir() {
+                std::fs::create_dir_all(&to).map_err(|e| e.to_string())?;
+                continue;
+            }
+            if to.exists() && args["overwrite"] != "1" {
+                return Err(format!("zip_exists: {}", e.name().unwrap_or_default()));
+            }
+            std::fs::create_dir_all(to.parent().unwrap()).map_err(|e| e.to_string())?;
+            let mut out = std::fs::File::create(&to).map_err(|e| e.to_string())?;
+            std::io::copy(&mut e, &mut out).map_err(|e| e.to_string())?;
+            n += 1;
+        }
+        Ok(n)
+    })();
+    match result {
+        Ok(n) => job.files = n,
+        Err(e) => {
+            job.state = 2;
+            job.cause = Some(e);
+        }
+    }
+    let reply = gen::Status {
+        job_id: job.id,
+        state: Some(job.state),
+        ..Default::default()
+    };
+    state.lock().unwrap().jobs.push(job);
+    ok(reply.to_bytes().unwrap())
+}
+
 /// `job.copy`, `fs.chmod` and `fs.write` on the stand-in's folder (done at once).
 fn handle_files(
     method: u16,
@@ -582,6 +645,9 @@ fn handle(
             let Ok(r) = gen::JobRun::decode(body) else {
                 return err(gen::ERR_PROTOCOL, "bad body");
             };
+            if r.op == gen::JOB_OP_ARCHIVE_EXTRACT {
+                return extract_job(&r, root, state);
+            }
             if r.op != gen::JOB_OP_DELETE {
                 return err(gen::ERR_UNKNOWN_METHOD, "unsupported");
             }

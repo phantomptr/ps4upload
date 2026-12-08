@@ -1897,6 +1897,16 @@ const ru: Translations = {
   minion_coll_install_next: "Установить следующее: {count} ({size})",
   minion_coll_added: "{name}: добавлено в очередь: {count}.",
   minion_coll_ps4_error: "Не удалось прочитать PS4, поэтому установленное не показано: {error}",
+  // Unpacking a .zip on the PS4
+  unzip: "Распаковать",
+  unzip_name: "Распаковать {name}",
+  unzip_title: "Распаковать {name}",
+  unzip_into: "В эту папку на PS4",
+  unzip_hint: "PS4 сама распаковывает .zip. Перед записью проверяются все имена файлов и свободное место, а папка создаётся, если её нет.",
+  unzip_running_name: "Распаковка {name}…",
+  unzip_done_name: "{name} распакован.",
+  unzip_failed: "Распаковка не завершилась.",
+  activity_kind_unzip: "Распаковка на PS4",
 };
 
 export default ru;

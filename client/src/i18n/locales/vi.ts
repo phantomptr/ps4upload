@@ -1897,6 +1897,16 @@ const vi: Translations = {
   minion_coll_install_next: "Cài tiếp: {count} ({size})",
   minion_coll_added: "{name}: đã thêm {count} vào hàng đợi.",
   minion_coll_ps4_error: "Không đọc được PS4 nên không hiển thị những gì đã cài: {error}",
+  // Unpacking a .zip on the PS4
+  unzip: "Giải nén",
+  unzip_name: "Giải nén {name}",
+  unzip_title: "Giải nén {name}",
+  unzip_into: "Vào thư mục này trên PS4",
+  unzip_hint: "PS4 tự giải nén tệp .zip. Mọi tên tệp và dung lượng trống đều được kiểm tra trước khi ghi bất cứ thứ gì, và thư mục sẽ được tạo nếu chưa có.",
+  unzip_running_name: "Đang giải nén {name}…",
+  unzip_done_name: "Đã giải nén {name}.",
+  unzip_failed: "Việc giải nén chưa xong.",
+  activity_kind_unzip: "Giải nén trên PS4",
 };
 
 export default vi;

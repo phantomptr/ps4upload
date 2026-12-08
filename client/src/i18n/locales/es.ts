@@ -1897,6 +1897,16 @@ const es: Translations = {
   minion_coll_install_next: "Instalar lo siguiente: {count} ({size})",
   minion_coll_added: "{name}: {count} añadidos a la cola.",
   minion_coll_ps4_error: "No se pudo leer la PS4, así que no se muestra lo instalado: {error}",
+  // Unpacking a .zip on the PS4
+  unzip: "Extraer",
+  unzip_name: "Extraer {name}",
+  unzip_title: "Extraer {name}",
+  unzip_into: "En esta carpeta de la PS4",
+  unzip_hint: "La PS4 extrae el .zip por sí misma. Antes de escribir nada se revisan todos los nombres de archivo y el espacio libre, y la carpeta se crea si no existe.",
+  unzip_running_name: "Extrayendo {name}…",
+  unzip_done_name: "Se extrajo {name}.",
+  unzip_failed: "La extracción no terminó.",
+  activity_kind_unzip: "Extraer en la PS4",
 };
 
 export default es;

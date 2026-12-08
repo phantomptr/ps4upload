@@ -183,6 +183,7 @@
   "GET /api/ps4/net/ports": { "summary": "The ports something on the PS4 holds" },
   "POST /api/ps4/fs/copy": { "summary": "Copy a file or folder on the PS4 (a job)" },
   "POST /api/ps4/fs/move": { "summary": "Move a file or folder on the PS4 (a rename, or a job to another drive)" },
+  "POST /api/ps4/fs/extract": { "summary": "Unpack a .zip on the PS4 into a folder there (a job)" },
   "POST /api/ps4/fs/chmod": { "summary": "Set one file's or folder's permissions on the PS4" },
   "POST /api/ps4/fs/write": { "summary": "Write a small text file on the PS4" },
   "POST /api/ps4/install/cancel": { "summary": "Stop an install the PS4 accepted" },

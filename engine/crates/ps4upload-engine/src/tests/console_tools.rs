@@ -451,3 +451,79 @@ async fn the_fan_threshold_is_set_saved_and_set_again_for_a_new_helper() {
     let (_, v) = req(a, "GET", "/api/ps4/fan?addr=127.0.0.1", b"").await;
     assert_eq!(v["saved"], json!(null), "{v}");
 }
+
+/// A zip in memory: (name, bytes), deflated.
+fn zip_of(files: &[(&str, &[u8])]) -> Vec<u8> {
+    use std::io::Write;
+    let mut w = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    for (name, body) in files {
+        w.start_file(
+            *name,
+            zip::write::SimpleFileOptions::default()
+                .compression_method(zip::CompressionMethod::Deflated),
+        )
+        .unwrap();
+        w.write_all(body).unwrap();
+    }
+    w.finish().unwrap().into_inner()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_zip_on_the_ps4_is_unpacked_as_a_job() {
+    let node = TestNode::start().await;
+    node.put(
+        "/data/in.zip",
+        zip_of(&[("a/one.txt", b"one"), ("two.txt", b"two")]),
+    );
+    node.put("/data/bad.zip", zip_of(&[("../evil.txt", b"x")]));
+    let a = start(state(Some(node.client.clone()))).await;
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/fs/extract",
+        br#"{"addr":"127.0.0.1","path":"/data/in.zip","dest":"/data/out"}"#,
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(
+        node.file("/data/out/a/one.txt").as_deref(),
+        Some(&b"one"[..])
+    );
+    let (_, v) = req(a, "GET", "/api/ps4/jobs?addr=127.0.0.1", b"").await;
+    assert_eq!(v["jobs"][0]["kind"], "extract", "{v}");
+    assert_eq!(v["jobs"][0]["state"], "done", "{v}");
+    // Again: the files are there, so nothing is written without overwrite.
+    let (_, _) = req(
+        a,
+        "POST",
+        "/api/ps4/fs/extract",
+        br#"{"addr":"127.0.0.1","path":"/data/in.zip","dest":"/data/out"}"#,
+    )
+    .await;
+    // A name that leaves the folder refuses the whole archive.
+    let (code, _) = req(
+        a,
+        "POST",
+        "/api/ps4/fs/extract",
+        br#"{"addr":"127.0.0.1","path":"/data/bad.zip","dest":"/data/out2"}"#,
+    )
+    .await;
+    assert_eq!(code, 200);
+    assert!(node.file("/data/evil.txt").is_none());
+    let (_, v) = req(a, "GET", "/api/ps4/jobs?addr=127.0.0.1", b"").await;
+    let failed: Vec<_> = v["jobs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|j| j["state"] == "failed")
+        .collect();
+    assert_eq!(failed.len(), 2, "{v}");
+    // Only a .zip, and never into the helper's own folder.
+    for body in [
+        &br#"{"addr":"127.0.0.1","path":"/data/in.rar","dest":"/data/x"}"#[..],
+        br#"{"addr":"127.0.0.1","path":"/data/in.zip","dest":"/data/ps4upload/ava"}"#,
+    ] {
+        let (code, v) = req(a, "POST", "/api/ps4/fs/extract", body).await;
+        assert!(code == 400 || code == 403, "{code} {v}");
+    }
+}

@@ -1897,6 +1897,16 @@ const fr: Translations = {
   minion_coll_install_next: "Installer la suite : {count} ({size})",
   minion_coll_added: "{name} : {count} ajouté(s) à la file.",
   minion_coll_ps4_error: "Impossible de lire la PS4, ce qui est installé n'est donc pas affiché : {error}",
+  // Unpacking a .zip on the PS4
+  unzip: "Extraire",
+  unzip_name: "Extraire {name}",
+  unzip_title: "Extraire {name}",
+  unzip_into: "Dans ce dossier de la PS4",
+  unzip_hint: "La PS4 extrait le .zip elle-même. Tous les noms de fichiers et l'espace libre sont vérifiés avant d'écrire quoi que ce soit, et le dossier est créé s'il n'existe pas.",
+  unzip_running_name: "Extraction de {name}…",
+  unzip_done_name: "{name} a été extrait.",
+  unzip_failed: "L'extraction n'est pas allée au bout.",
+  activity_kind_unzip: "Extraire sur la PS4",
 };
 
 export default fr;

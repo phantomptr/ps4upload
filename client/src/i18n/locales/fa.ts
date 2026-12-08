@@ -1897,6 +1897,16 @@ const fa: Translations = {
   minion_coll_install_next: "نصب بعدی: {count} ({size})",
   minion_coll_added: "{name}: {count} مورد به صف اضافه شد.",
   minion_coll_ps4_error: "PS4 خوانده نشد، پس موارد نصب‌شده نمایش داده نمی‌شوند: {error}",
+  // Unpacking a .zip on the PS4
+  unzip: "باز کردن",
+  unzip_name: "باز کردن {name}",
+  unzip_title: "باز کردن {name}",
+  unzip_into: "در این پوشه روی PS4",
+  unzip_hint: "خود PS4 فایل .zip را باز می‌کند. پیش از نوشتن هر چیزی، نام همهٔ فایل‌ها و فضای خالی بررسی می‌شود و اگر پوشه وجود نداشته باشد ساخته می‌شود.",
+  unzip_running_name: "در حال باز کردن {name}…",
+  unzip_done_name: "{name} باز شد.",
+  unzip_failed: "باز کردن تمام نشد.",
+  activity_kind_unzip: "باز کردن روی PS4",
 };
 
 export default fa;

@@ -135,6 +135,7 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("POST", "/api/ps4/fs/copy"),
     ("POST", "/api/ps4/fs/delete"),
     ("GET", "/api/ps4/fs/download"),
+    ("POST", "/api/ps4/fs/extract"),
     ("GET", "/api/ps4/fs/freespace"),
     ("GET", "/api/ps4/fs/list"),
     ("POST", "/api/ps4/fs/mkdir"),

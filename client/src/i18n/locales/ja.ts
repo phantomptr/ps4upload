@@ -1897,6 +1897,16 @@ const ja: Translations = {
   minion_coll_install_next: "次をインストール: {count} 件 ({size})",
   minion_coll_added: "{name}: {count} 件をキューに追加しました。",
   minion_coll_ps4_error: "PS4 を読み取れなかったため、インストール済みのものは表示されません: {error}",
+  // Unpacking a .zip on the PS4
+  unzip: "展開",
+  unzip_name: "{name} を展開",
+  unzip_title: "{name} を展開",
+  unzip_into: "PS4 のこのフォルダーに",
+  unzip_hint: "PS4 が自分で .zip を展開します。書き込む前にすべてのファイル名と空き容量を確認し、フォルダーがなければ作成します。",
+  unzip_running_name: "{name} を展開中…",
+  unzip_done_name: "{name} を展開しました。",
+  unzip_failed: "展開は完了しませんでした。",
+  activity_kind_unzip: "PS4 で展開",
 };
 
 export default ja;

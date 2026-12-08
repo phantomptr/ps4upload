@@ -3712,3 +3712,19 @@ export async function setFanThreshold(addr: string, celsius: number, opts?: Requ
 export async function resetFanThreshold(addr: string, opts?: RequestOptions): Promise<void> {
   await request("/api/ps4/fan/default", { method: "POST", json: { addr }, ...opts });
 }
+
+// ---------------------------------------------------------------- Unpacking a .zip on the PS4
+
+/** Unpacks a .zip already on the PS4 into `dest`, as a job on the PS4 (`listJobs` follows it). */
+export async function extractZip(
+  addr: string,
+  path: string,
+  dest: string,
+  overwrite = false,
+  opts?: RequestOptions,
+): Promise<string> {
+  const json = obj(await request("/api/ps4/fs/extract", { method: "POST", json: { addr, path, dest, overwrite }, ...opts }));
+  const job = str(json, "job");
+  if (!job) throw new EngineError("bad_response", "the engine did not answer a job");
+  return job;
+}

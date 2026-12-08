@@ -42,6 +42,8 @@ export type ActivityKind =
   /** A file or folder copied or moved on the PS4 (Files). */
   | "copy"
   | "move"
+  /** A .zip on the PS4 unpacked there (Files). */
+  | "unzip"
   /** An install stopped on the PS4 (Install), a USB drive ejected (Hardware). */
   | "install_cancel"
   | "eject";
@@ -67,6 +69,7 @@ export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   "process_kill",
   "copy",
   "move",
+  "unzip",
   "install_cancel",
   "eject",
 ];
@@ -153,6 +156,7 @@ const KIND_GROUP: Record<ActivityKind, Exclude<KindFilter, "all">> = {
   process_kill: "console",
   copy: "files",
   move: "files",
+  unzip: "files",
   install_cancel: "install",
   eject: "console",
 };

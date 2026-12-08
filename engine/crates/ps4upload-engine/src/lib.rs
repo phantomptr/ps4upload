@@ -309,6 +309,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/fs/move", post(file_tools::move_to))
         .route("/api/ps4/fs/chmod", post(file_tools::chmod))
         .route("/api/ps4/fs/write", post(file_tools::write))
+        .route("/api/ps4/fs/extract", post(file_tools::extract))
         .route("/api/ps4/fs/download", get(api::fs_download))
         .route(
             "/api/transfers",

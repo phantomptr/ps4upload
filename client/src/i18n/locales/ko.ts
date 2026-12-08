@@ -1897,6 +1897,16 @@ const ko: Translations = {
   minion_coll_install_next: "다음 설치: {count}개 ({size})",
   minion_coll_added: "{name}: {count}개를 대기열에 추가했습니다.",
   minion_coll_ps4_error: "PS4를 읽을 수 없어 설치된 항목을 표시하지 않습니다: {error}",
+  // Unpacking a .zip on the PS4
+  unzip: "압축 풀기",
+  unzip_name: "{name} 압축 풀기",
+  unzip_title: "{name} 압축 풀기",
+  unzip_into: "PS4의 이 폴더에",
+  unzip_hint: "PS4가 직접 .zip의 압축을 풉니다. 쓰기 전에 모든 파일 이름과 여유 공간을 확인하고, 폴더가 없으면 만듭니다.",
+  unzip_running_name: "{name} 압축 푸는 중…",
+  unzip_done_name: "{name}의 압축을 풀었습니다.",
+  unzip_failed: "압축 풀기가 완료되지 않았습니다.",
+  activity_kind_unzip: "PS4에서 압축 풀기",
 };
 
 export default ko;

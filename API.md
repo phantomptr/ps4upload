@@ -101,6 +101,7 @@ each source kept; repository failures are 502 `repos_unreachable`. Not tried on 
 | `POST /api/ps4/fs/copy` `{"addr","from","to","overwrite"?}` | `{"job":"<id>"}` (a job, see Jobs; kind `copy`): the helper copies on the PS4 itself; `to` is the new path. `to` there and no `overwrite`: the job fails (`exists`). Into itself: 400 `bad_request`; the trust store or save data: 403 `not_allowed` |
 | `POST /api/ps4/fs/move` `{"addr","from","to","overwrite"?}` | on one drive `{"ok":true,"moved":true}` (a rename); to another drive `{"job":"<id>"}` (kind `move`: copied, then each file deleted from the first drive once its copy is safe) |
 | `POST /api/ps4/fs/chmod` `{"addr","path","mode":"755"}` | `{"ok":true,"mode":"755"}`: one file or folder, not what is inside it; `mode` is octal (text) or the bits (a number), at most 7777 |
+| `POST /api/ps4/fs/extract` `{"addr","path":"<a .zip on the PS4>","dest","overwrite"?}` | `{"job":"<id>"}` (a job, kind `extract`): the helper unpacks the zip into `dest` (made when missing). Stored and deflate entries, zip64 sizes; not encrypted, split or other methods. Every name (no absolute path, no `..`), the files already there (unless `overwrite`) and the free space are checked before anything is written; each file is checked against its CRC-32. Not a .zip: 400 `archive_unsupported`; `dest` in the helper's folder or save data: 403 `not_allowed`. Not tried on a PS4 yet |
 | `POST /api/ps4/fs/write` `{"addr","path","text","overwrite"?}` | `{"ok":true,"bytes":n}`: a text file of at most 1 MiB (else 413 `too_large`), written to a temporary file and renamed over `path` when complete; there and no `overwrite`: 409 `exists` |
 
 | `POST /api/ps4/usb/eject` `{"addr","mount_point":"/mnt/usb0"}` | `{"ok":true}`: unmounts a USB drive (`/mnt/usb0` to `/mnt/usb7` only, never forced) so it can be pulled out; the PS4 says so on its screen. Something still uses it: 409 `busy`; not connected: 404 `not_found` |
@@ -798,7 +799,7 @@ assistant connected to it can do whatever you can on your PS4.
 | Temperatures and power | `hw_temps`, `power_control` |
 | Processes and ports | `processes_list`, `processes_kill`, `net_ports` |
 | Messages on the PS4 | `notifications_send`, `notifications_list`, `notifications_clear` |
-| Copy, move and small files | `files_copy`, `files_move`, `files_chmod`, `files_write` (a copy or a move to another drive is a job: `jobs_wait`, `jobs_cancel`), `files_eject` |
+| Copy, move and small files | `files_copy`, `files_move`, `files_chmod`, `files_write`, `files_extract` (a copy, an unpacking or a move to another drive is a job: `jobs_wait`, `jobs_cancel`), `files_eject` |
 | Stopping an install | `install_cancel_on_console` |
 | The registry (read only) | `registry_read`, `registry_snapshot`, `registry_snapshots`, `registry_diff` |
 | Kernel log and clock | `logs_kernel`, `hw_clock` |
