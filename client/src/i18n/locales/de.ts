@@ -1656,6 +1656,21 @@ const de: Translations = {
   activity_kind_copy: "Kopieren auf der PS4",
   activity_kind_move: "Verschieben auf der PS4",
   activity_filter_files: "Kopier- und Verschiebevorgänge",
+  // Stop an install, eject a USB drive
+  usb_eject: "Auswerfen",
+  usb_eject_name: "{name} auswerfen",
+  usb_eject_title: "{name} auswerfen?",
+  usb_eject_confirm: "Die PS4 hört auf, dieses Laufwerk zu nutzen, damit du es sicher abziehen kannst. Uploads, Spiele oder Aufnahmen darauf sind erst wieder nutzbar, wenn du es wieder einsteckst. Es wird nichts darauf gelöscht.",
+  usb_ejected: "{name} kann jetzt abgezogen werden.",
+  install_cancel: "Installation stoppen",
+  install_cancel_name: "Installation von {name} stoppen",
+  install_cancel_title: "Installation von {name} stoppen?",
+  install_cancel_confirm: "Die PS4 stoppt diese Installation und nimmt sie aus ihrer Download-Liste. Was bisher installiert wurde, bleibt nicht erhalten: Um das Spiel zu haben, installiere es erneut.",
+  install_cancelled: "Gestoppt: Diese Installation wurde abgebrochen.",
+  install_cancel_still_listed: "Gestoppt. Die PS4 zeigt sie vielleicht noch unter Benachrichtigungen › Downloads an: Entferne sie dort.",
+  activity_kind_install_cancel: "Installation gestoppt",
+  activity_kind_eject: "USB-Laufwerk ausgeworfen",
+  install_cancel_unknown: "Der Helfer kennt diese Installation nicht mehr (er wurde neu gestartet). Brich sie auf der PS4 unter Benachrichtigungen › Downloads ab.",
 };
 
 export default de;

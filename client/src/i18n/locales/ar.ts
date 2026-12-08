@@ -1656,6 +1656,21 @@ const ar: Translations = {
   activity_kind_copy: "نسخ على PS4",
   activity_kind_move: "نقل على PS4",
   activity_filter_files: "النسخ والنقل",
+  // Stop an install, eject a USB drive
+  usb_eject: "إخراج",
+  usb_eject_name: "إخراج {name}",
+  usb_eject_title: "إخراج {name}؟",
+  usb_eject_confirm: "سيتوقف جهاز PS4 عن استخدام هذا المحرك لتتمكن من نزعه بأمان. لا يمكن استخدام الملفات المرفوعة أو الألعاب أو اللقطات الموجودة عليه حتى توصله مرة أخرى. لن يُحذف أي شيء منه.",
+  usb_ejected: "يمكنك نزع {name} الآن.",
+  install_cancel: "إيقاف التثبيت",
+  install_cancel_name: "إيقاف تثبيت {name}",
+  install_cancel_title: "إيقاف تثبيت {name}؟",
+  install_cancel_confirm: "سيوقف جهاز PS4 هذا التثبيت ويزيله من قائمة التنزيلات. لن يُحتفظ بما ثُبّت حتى الآن: لتحصل على اللعبة، ثبّتها مرة أخرى.",
+  install_cancelled: "توقف: أُلغي هذا التثبيت.",
+  install_cancel_still_listed: "توقف. قد يظل جهاز PS4 يعرضه في الإشعارات › التنزيلات: احذفه من هناك.",
+  activity_kind_install_cancel: "أُوقف التثبيت",
+  activity_kind_eject: "أُخرج محرك USB",
+  install_cancel_unknown: "لم يعد المساعد يعرف هذا التثبيت (أُعيد تشغيله). ألغِه على جهاز PS4 من الإشعارات › التنزيلات.",
 };
 
 export default ar;

@@ -3573,3 +3573,18 @@ export async function writeTextFile(
 ): Promise<void> {
   await request("/api/ps4/fs/write", { method: "POST", json: { addr, path, text, overwrite }, ...opts });
 }
+
+// ---------------------------------------------------------------- Stopping an install, ejecting a USB drive
+
+/** Stops an install the PS4 accepted (its `task`); `unregistered` false: stopped, but the PS4 may
+ *  still list it under Downloads. The helper knows only installs it started: 404 `not_found`. */
+export async function cancelInstall(addr: string, task: string, opts?: RequestOptions): Promise<{ unregistered: boolean }> {
+  const n = Number(task);
+  const json = obj(await request("/api/ps4/install/cancel", { method: "POST", json: { addr, task: n }, ...opts }));
+  return { unregistered: json.unregistered === true };
+}
+
+/** Unmounts a USB drive (`/mnt/usb0` .. `/mnt/usb7`) so it can be pulled out; in use: 409 `busy`. */
+export async function ejectUsb(addr: string, mountPoint: string, opts?: RequestOptions): Promise<void> {
+  await request("/api/ps4/usb/eject", { method: "POST", json: { addr, mount_point: mountPoint }, ...opts });
+}

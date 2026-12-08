@@ -1656,6 +1656,21 @@ const ptBR: Translations = {
   activity_kind_copy: "Cópia no PS4",
   activity_kind_move: "Movimentação no PS4",
   activity_filter_files: "Cópias e movimentações",
+  // Stop an install, eject a USB drive
+  usb_eject: "Ejetar",
+  usb_eject_name: "Ejetar {name}",
+  usb_eject_title: "Ejetar {name}?",
+  usb_eject_confirm: "O PS4 para de usar esta unidade para que você possa removê-la com segurança. Envios, jogos ou capturas nela não poderão ser usados até você conectá-la de novo. Nada nela é apagado.",
+  usb_ejected: "Você já pode remover {name}.",
+  install_cancel: "Parar instalação",
+  install_cancel_name: "Parar a instalação de {name}",
+  install_cancel_title: "Parar a instalação de {name}?",
+  install_cancel_confirm: "O PS4 para esta instalação e a tira da lista de downloads. O que já foi instalado não é mantido: para ter o jogo, instale de novo.",
+  install_cancelled: "Parada: esta instalação foi cancelada.",
+  install_cancel_still_listed: "Parada. O PS4 ainda pode mostrá-la em Notificações › Downloads: apague-a lá.",
+  activity_kind_install_cancel: "Instalação parada",
+  activity_kind_eject: "Unidade USB ejetada",
+  install_cancel_unknown: "O assistente não conhece mais esta instalação (ele foi reiniciado). Cancele no PS4 em Notificações › Downloads.",
 };
 
 export default ptBR;

@@ -321,6 +321,11 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/process/kill", post(console_tools::process_kill))
         .route("/api/ps4/net/ports", get(console_tools::net_ports))
         .route("/api/ps4/toast", post(messages::toast))
+        .route(
+            "/api/ps4/install/cancel",
+            post(console_tools::install_cancel),
+        )
+        .route("/api/ps4/usb/eject", post(console_tools::usb_eject))
         .route("/api/ps4/notif/list", get(messages::list))
         .route("/api/ps4/notif/clear", post(messages::clear))
         .route("/api/ps4/rp/readiness", get(api::rp_readiness))

@@ -1656,6 +1656,21 @@ const es: Translations = {
   activity_kind_copy: "Copia en la PS4",
   activity_kind_move: "Movimiento en la PS4",
   activity_filter_files: "Copias y movimientos",
+  // Stop an install, eject a USB drive
+  usb_eject: "Expulsar",
+  usb_eject_name: "Expulsar {name}",
+  usb_eject_title: "¿Expulsar {name}?",
+  usb_eject_confirm: "La PS4 deja de usar esta unidad para que puedas sacarla con seguridad. Las subidas, juegos o capturas que tenga no se podrán usar hasta que la vuelvas a conectar. No se borra nada de ella.",
+  usb_ejected: "Ya puedes sacar {name}.",
+  install_cancel: "Detener instalación",
+  install_cancel_name: "Detener la instalación de {name}",
+  install_cancel_title: "¿Detener la instalación de {name}?",
+  install_cancel_confirm: "La PS4 detiene esta instalación y la quita de su lista de descargas. Lo que se haya instalado hasta ahora no se conserva: para tener el juego, vuelve a instalarlo.",
+  install_cancelled: "Detenida: esta instalación se canceló.",
+  install_cancel_still_listed: "Detenida. Puede que la PS4 aún la muestre en Notificaciones › Descargas: bórrala allí.",
+  activity_kind_install_cancel: "Instalación detenida",
+  activity_kind_eject: "Unidad USB expulsada",
+  install_cancel_unknown: "El asistente ya no conoce esta instalación (se reinició). Cancélala en la PS4 en Notificaciones › Descargas.",
 };
 
 export default es;

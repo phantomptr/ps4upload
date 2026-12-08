@@ -103,7 +103,9 @@ each source kept; repository failures are 502 `repos_unreachable`. Not tried on 
 | `POST /api/ps4/fs/chmod` `{"addr","path","mode":"755"}` | `{"ok":true,"mode":"755"}`: one file or folder, not what is inside it; `mode` is octal (text) or the bits (a number), at most 7777 |
 | `POST /api/ps4/fs/write` `{"addr","path","text","overwrite"?}` | `{"ok":true,"bytes":n}`: a text file of at most 1 MiB (else 413 `too_large`), written to a temporary file and renamed over `path` when complete; there and no `overwrite`: 409 `exists` |
 
-Copy, move, permissions and writing are not tried on a PS4 yet.
+| `POST /api/ps4/usb/eject` `{"addr","mount_point":"/mnt/usb0"}` | `{"ok":true}`: unmounts a USB drive (`/mnt/usb0` to `/mnt/usb7` only, never forced) so it can be pulled out; the PS4 says so on its screen. Something still uses it: 409 `busy`; not connected: 404 `not_found` |
+
+Copy, move, permissions, writing and ejecting are not tried on a PS4 yet.
 
 ## Search on the PS4
 
@@ -350,6 +352,7 @@ hours, and none survive an engine restart. Not tried on a PS4 yet.
 
 | `POST /api/ps4/install/stream` `{"addr","src":"<.pkg on this computer>"}` | **Stream & install**: `{"ok":true,"task","content_id","title_id","type","size","patch","url"}`; follow it with `install/status` |
 | `POST /api/ps4/uninstall` `{"addr","title_id","what"?: "game"\|"patch"}` | `{"ok":true,"title_id"}`; not installed: 404 `not_found` |
+| `POST /api/ps4/install/cancel` `{"addr","task"}` | `{"ok":true,"task","unregistered":bool}`: stops an install the PS4 accepted and takes it off its download list (`unregistered` false: stopped but maybe still listed). The helper knows only the installs it started since it last started: 404 `not_found`; a PS4 without the call: 501 `unsupported`; the PS4 says no: 409 `refused`. Not tried on a PS4 yet |
 
 **Install from a link**: `install/stream` (and `install/preflight`, `library/package`) also
 take an `http://` or `https://` link as `src`/`path`. The engine asks the link for its size
@@ -715,7 +718,8 @@ assistant connected to it can do whatever you can on your PS4.
 | Temperatures and power | `hw_temps`, `power_control` |
 | Processes and ports | `processes_list`, `processes_kill`, `net_ports` |
 | Messages on the PS4 | `notifications_send`, `notifications_list`, `notifications_clear` |
-| Copy, move and small files | `files_copy`, `files_move`, `files_chmod`, `files_write` (a copy or a move to another drive is a job: `jobs_wait`, `jobs_cancel`) |
+| Copy, move and small files | `files_copy`, `files_move`, `files_chmod`, `files_write` (a copy or a move to another drive is a job: `jobs_wait`, `jobs_cancel`), `files_eject` |
+| Stopping an install | `install_cancel_on_console` |
 | Anything else | `api_catalog` (find a route), `api_describe` (one route from the OpenAPI document), `api_request` (call it) |
 
 Resources: `ps4upload://catalog` (every route), `ps4upload://openapi` (the document above),
@@ -743,6 +747,8 @@ follows the annotations asks you first; keep them on "ask" in your assistant:
 | `processes_kill` | Stop a process on the PS4 (anything unsaved in it is lost) |
 | `files_move` | Move a file or folder on the PS4 (the old path is gone) |
 | `files_write` | Write a text file on the PS4 (with `overwrite`, replaces one) |
+| `install_cancel_on_console` | Stop an install the PS4 accepted (what it installed so far is not kept) |
+| `files_eject` | Eject a USB drive (the PS4 cannot use it until it is plugged in again) |
 | `games_launch`, `games_stop` | Start or close a game (experimental, off unless the owner turned it on; can crash the PS4) |
 | `payloads_send` | Run a program on the PS4 |
 | `payloads_send_helper`, `payloads_stop_helper` | Restart or stop the helper, ending what it is doing |

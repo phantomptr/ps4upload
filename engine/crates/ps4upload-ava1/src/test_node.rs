@@ -254,6 +254,16 @@ fn handle_text(method: u16, body: &[u8], state: &Mutex<NodeState>) -> Option<Rpc
             st.cleared = st.toasts.len();
             text(json!({ "ok": true, "removed": removed }))
         }
+        gen::METHOD_INSTALL_CANCEL => match b["task"].as_i64() {
+            Some(7) => text(json!({ "ok": true, "task": 7, "unregistered": true })),
+            Some(_) => text(json!({ "ok": false, "err": "no_task" })),
+            None => text(json!({ "ok": false, "err": "bad_request" })),
+        },
+        gen::METHOD_USB_EJECT => match b["mount_point"].as_str() {
+            Some("/mnt/usb0") => text(json!({ "ok": true })),
+            Some("/mnt/usb1") => text(json!({ "ok": false, "err": "busy" })),
+            _ => text(json!({ "ok": false, "err": "not_mounted" })),
+        },
         gen::METHOD_PKG_INSTALL => match b["op"].as_str() {
             Some("start") => text(
                 json!({ "ok": true, "task": 7, "content_id": "UP0000-CUSA00001_00-0000000000000000",

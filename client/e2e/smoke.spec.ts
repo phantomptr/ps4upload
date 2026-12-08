@@ -193,6 +193,32 @@ test("Files copies a folder as a job, sets permissions and writes a text file", 
   expect(errors).toEqual([]);
 });
 
+test("Hardware ejects a USB drive after asking", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const asked = await mockEngine(page, (path) =>
+    path === "/api/ps4/volumes"
+      ? {
+          body: {
+            ok: true,
+            volumes: [
+              { path: "/user", fs: "ufs", total: 862e9, free: 412e9, writable: true },
+              { path: "/mnt/usb0", fs: "exfatfs", total: 64e9, free: 30e9, writable: true },
+            ],
+          },
+        }
+      : undefined,
+  );
+  await openScreen(page, "/hardware", "Hardware");
+  await page.getByRole("button", { name: /^Eject / }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("pull it out safely", { exact: false })).toBeVisible();
+  await dialog.getByRole("button", { name: "Eject", exact: true }).click();
+  await expect(page.getByText("can be pulled out now.", { exact: false })).toBeVisible();
+  expect(asked).toContain("/api/ps4/usb/eject");
+  expect(errors).toEqual([]);
+});
+
 test("adding a PS4 on Connection", async ({ page }) => {
   const { errors } = watchErrors(page);
   await mockEngine(page);

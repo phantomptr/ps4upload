@@ -1656,6 +1656,21 @@ const it: Translations = {
   activity_kind_copy: "Copia sulla PS4",
   activity_kind_move: "Spostamento sulla PS4",
   activity_filter_files: "Copie e spostamenti",
+  // Stop an install, eject a USB drive
+  usb_eject: "Espelli",
+  usb_eject_name: "Espelli {name}",
+  usb_eject_title: "Espellere {name}?",
+  usb_eject_confirm: "La PS4 smette di usare questa unità così puoi scollegarla in sicurezza. Caricamenti, giochi o acquisizioni che contiene non si possono usare finché non la ricolleghi. Non viene eliminato nulla.",
+  usb_ejected: "Ora puoi scollegare {name}.",
+  install_cancel: "Ferma installazione",
+  install_cancel_name: "Ferma l'installazione di {name}",
+  install_cancel_title: "Fermare l'installazione di {name}?",
+  install_cancel_confirm: "La PS4 ferma questa installazione e la toglie dalla sua lista dei download. Quanto installato finora non viene tenuto: per avere il gioco, installalo di nuovo.",
+  install_cancelled: "Fermata: questa installazione è stata annullata.",
+  install_cancel_still_listed: "Fermata. La PS4 potrebbe ancora mostrarla in Notifiche › Download: eliminala da lì.",
+  activity_kind_install_cancel: "Installazione fermata",
+  activity_kind_eject: "Unità USB espulsa",
+  install_cancel_unknown: "L'assistente non conosce più questa installazione (è stato riavviato). Annullala sulla PS4 in Notifiche › Download.",
 };
 
 export default it;

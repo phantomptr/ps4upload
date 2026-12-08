@@ -1656,6 +1656,21 @@ const ja: Translations = {
   activity_kind_copy: "PS4 上でコピー",
   activity_kind_move: "PS4 上で移動",
   activity_filter_files: "コピーと移動",
+  // Stop an install, eject a USB drive
+  usb_eject: "取り外す",
+  usb_eject_name: "{name} を取り外す",
+  usb_eject_title: "{name} を取り外しますか？",
+  usb_eject_confirm: "PS4 がこのドライブを使うのをやめるので、安全に抜けます。もう一度つなぐまで、中のアップロード、ゲーム、キャプチャーは使えません。中身は何も削除されません。",
+  usb_ejected: "{name} を抜いても大丈夫です。",
+  install_cancel: "インストールを中止",
+  install_cancel_name: "{name} のインストールを中止",
+  install_cancel_title: "{name} のインストールを中止しますか？",
+  install_cancel_confirm: "PS4 はこのインストールを中止し、ダウンロードリストから外します。ここまでにインストールされた分は残りません。ゲームを使うには、もう一度インストールしてください。",
+  install_cancelled: "中止しました: このインストールはキャンセルされました。",
+  install_cancel_still_listed: "中止しました。PS4 の お知らせ › ダウンロード にまだ表示される場合は、そこで削除してください。",
+  activity_kind_install_cancel: "インストール中止",
+  activity_kind_eject: "USB ドライブを取り外し",
+  install_cancel_unknown: "ヘルパーがこのインストールを把握していません（再起動されたため）。PS4 の お知らせ › ダウンロード でキャンセルしてください。",
 };
 
 export default ja;

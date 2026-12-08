@@ -1656,6 +1656,21 @@ const pl: Translations = {
   activity_kind_copy: "Kopiowanie na PS4",
   activity_kind_move: "Przenoszenie na PS4",
   activity_filter_files: "Kopiowanie i przenoszenie",
+  // Stop an install, eject a USB drive
+  usb_eject: "Odłącz",
+  usb_eject_name: "Odłącz {name}",
+  usb_eject_title: "Odłączyć {name}?",
+  usb_eject_confirm: "PS4 przestanie używać tego dysku, żeby można go było bezpiecznie wyjąć. Wysłane pliki, gry i materiały na nim będą niedostępne, dopóki nie podłączysz go ponownie. Nic na nim nie zostanie usunięte.",
+  usb_ejected: "Możesz już wyjąć {name}.",
+  install_cancel: "Zatrzymaj instalację",
+  install_cancel_name: "Zatrzymaj instalację {name}",
+  install_cancel_title: "Zatrzymać instalację {name}?",
+  install_cancel_confirm: "PS4 zatrzyma tę instalację i usunie ją ze swojej listy pobierania. To, co zostało już zainstalowane, nie zostanie zachowane: aby mieć grę, zainstaluj ją ponownie.",
+  install_cancelled: "Zatrzymano: ta instalacja została anulowana.",
+  install_cancel_still_listed: "Zatrzymano. PS4 może nadal pokazywać ją w Powiadomienia › Pobierane: usuń ją tam.",
+  activity_kind_install_cancel: "Instalacja zatrzymana",
+  activity_kind_eject: "Dysk USB odłączony",
+  install_cancel_unknown: "Pomocnik nie zna już tej instalacji (został uruchomiony ponownie). Anuluj ją na PS4 w Powiadomienia › Pobierane.",
 };
 
 export default pl;

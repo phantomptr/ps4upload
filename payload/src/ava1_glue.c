@@ -18,6 +18,7 @@
 #include "install.h"
 #include "plog.h"
 #include "proc_list.h"
+#include "usb_eject.h"
 #include "rp_account.h"
 
 #include <errno.h>
@@ -219,6 +220,9 @@ static int rpc(uint16_t method, const uint8_t *body, uint32_t body_len, uint8_t 
     case AVA1_METHOD_TOAST_SEND: return text_rc(notify_toast_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
     case AVA1_METHOD_NOTIF_LIST: return text_rc(notify_list_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
     case AVA1_METHOD_NOTIF_CLEAR: return text_rc(notify_clear_rpc(out, cap, out_len), out, cap, out_len);
+    case AVA1_METHOD_INSTALL_CANCEL:
+        return text_rc(install_cancel_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
+    case AVA1_METHOD_USB_EJECT: return text_rc(usb_eject_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
     default: return mgmt_error(out, cap, out_len, AVA1_ERR_UNKNOWN_METHOD, "unsupported");
     }
 }

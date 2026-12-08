@@ -1,4 +1,5 @@
-//! The PS4's processes and ports: `processes_list`, `processes_kill`, `net_ports`.
+//! The PS4's processes and ports: `processes_list`, `processes_kill`, `net_ports`; and
+//! `install_cancel_on_console` and `files_eject`.
 
 use serde_json::json;
 
@@ -47,6 +48,42 @@ pub(super) fn tools() -> Vec<ToolDef> {
             kind: Kind::Read,
             schema: object(json!({ "console": console() }), &["console"]),
             run: route!(path: "/api/ps4/net/ports", done: "The ports in use on the PS4."),
+        },
+        ToolDef {
+            name: "install_cancel_on_console",
+            title: "Stop an install on a PS4",
+            description:
+                "Stops an install the PS4 accepted (its `task` from install_pkg) and takes \
+                          it off the PS4's download list. What it had installed so far is not \
+                          kept. The helper knows only the installs it started since it last \
+                          started. Confirm with the user first.",
+            kind: Kind::Destructive { idempotent: true },
+            schema: object(
+                json!({
+                    "console": console(),
+                    "task": whole("The install's number (install_pkg's `task`)."),
+                }),
+                &["console", "task"],
+            ),
+            run: route!(method: "POST", path: "/api/ps4/install/cancel", done: "The install was stopped."),
+        },
+        ToolDef {
+            name: "files_eject",
+            title: "Eject a USB drive from a PS4",
+            description:
+                "Unmounts a USB drive (`/mnt/usb0` to `/mnt/usb7`, from files_volumes) so \
+                          it can be pulled out; not forced, so a drive something still uses \
+                          answers busy. Until it is plugged in again the PS4 cannot use it: \
+                          confirm with the user first.",
+            kind: Kind::Destructive { idempotent: true },
+            schema: object(
+                json!({
+                    "console": console(),
+                    "mount_point": text("The drive: /mnt/usb0 to /mnt/usb7."),
+                }),
+                &["console", "mount_point"],
+            ),
+            run: route!(method: "POST", path: "/api/ps4/usb/eject", done: "The drive can be pulled out."),
         },
     ]
 }

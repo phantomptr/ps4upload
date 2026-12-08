@@ -1656,6 +1656,21 @@ const zhTW: Translations = {
   activity_kind_copy: "在 PS4 上複製",
   activity_kind_move: "在 PS4 上移動",
   activity_filter_files: "複製與移動",
+  // Stop an install, eject a USB drive
+  usb_eject: "退出",
+  usb_eject_name: "退出 {name}",
+  usb_eject_title: "要退出 {name} 嗎？",
+  usb_eject_confirm: "PS4 會停止使用這個磁碟機，讓你可以安全拔除。重新插上之前，裡面的上傳內容、遊戲或擷取內容都無法使用。裡面的內容不會被刪除。",
+  usb_ejected: "現在可以拔除 {name} 了。",
+  install_cancel: "停止安裝",
+  install_cancel_name: "停止安裝 {name}",
+  install_cancel_title: "要停止安裝 {name} 嗎？",
+  install_cancel_confirm: "PS4 會停止這次安裝，並將它從下載清單中移除。已經安裝的部分不會保留：如需這個遊戲，請重新安裝。",
+  install_cancelled: "已停止：這次安裝已取消。",
+  install_cancel_still_listed: "已停止。PS4 可能仍在「通知 › 下載」中顯示它：請在那裡刪除。",
+  activity_kind_install_cancel: "已停止安裝",
+  activity_kind_eject: "已退出 USB 磁碟機",
+  install_cancel_unknown: "小幫手已不知道這次安裝（它已重新啟動）。請在 PS4 的「通知 › 下載」中取消。",
 };
 
 export default zhTW;

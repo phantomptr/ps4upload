@@ -1656,6 +1656,21 @@ const fa: Translations = {
   activity_kind_copy: "کپی روی PS4",
   activity_kind_move: "انتقال روی PS4",
   activity_filter_files: "کپی‌ها و انتقال‌ها",
+  // Stop an install, eject a USB drive
+  usb_eject: "خارج کردن",
+  usb_eject_name: "خارج کردن {name}",
+  usb_eject_title: "{name} خارج شود؟",
+  usb_eject_confirm: "PS4 دیگر از این درایو استفاده نمی‌کند تا بتوانید آن را با خیال راحت جدا کنید. آپلودها، بازی‌ها یا ضبط‌های روی آن تا وقتی دوباره وصلش نکنید قابل استفاده نیستند. چیزی از آن حذف نمی‌شود.",
+  usb_ejected: "حالا می‌توانید {name} را جدا کنید.",
+  install_cancel: "توقف نصب",
+  install_cancel_name: "توقف نصب {name}",
+  install_cancel_title: "نصب {name} متوقف شود؟",
+  install_cancel_confirm: "PS4 این نصب را متوقف می‌کند و آن را از فهرست دانلودهایش برمی‌دارد. آنچه تا اینجا نصب شده نگه داشته نمی‌شود: برای داشتن بازی، دوباره نصبش کنید.",
+  install_cancelled: "متوقف شد: این نصب لغو شد.",
+  install_cancel_still_listed: "متوقف شد. ممکن است PS4 هنوز آن را در Notifications › Downloads نشان دهد: از همان‌جا حذفش کنید.",
+  activity_kind_install_cancel: "نصب متوقف شد",
+  activity_kind_eject: "درایو USB خارج شد",
+  install_cancel_unknown: "دستیار دیگر این نصب را نمی‌شناسد (دوباره راه‌اندازی شده است). آن را روی PS4 از Notifications › Downloads لغو کنید.",
 };
 
 export default fa;

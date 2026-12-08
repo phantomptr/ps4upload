@@ -34,6 +34,10 @@ What's new in PS4Upload, written for humans.
   message is enough, so you are not told twice. Settings › This app › Notifications turns it off;
   your computer or phone may ask once to allow notifications. On a phone the app has to be still
   running in the background for it to show.
+- **Stop an install, eject a USB drive.** An install the PS4 has accepted has Stop install on the
+  Install screen: the PS4 stops it and takes it off its download list (what it installed so far
+  is not kept). Hardware has Eject on each USB drive, so you can pull it out safely; a drive the
+  PS4 still uses is left alone. Not tried on a PS4 yet.
 - **Copy, move and permissions in Files.** Each file and folder has More: copy it or move it to a
   new path on the PS4 (the PS4 does it itself, with progress and Stop; a move to another drive
   deletes each file from the first drive only once its copy is safe), or set its permissions

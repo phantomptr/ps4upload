@@ -1656,6 +1656,21 @@ const vi: Translations = {
   activity_kind_copy: "Sao chép trên PS4",
   activity_kind_move: "Di chuyển trên PS4",
   activity_filter_files: "Sao chép và di chuyển",
+  // Stop an install, eject a USB drive
+  usb_eject: "Đẩy ra",
+  usb_eject_name: "Đẩy {name} ra",
+  usb_eject_title: "Đẩy {name} ra?",
+  usb_eject_confirm: "PS4 sẽ ngừng dùng ổ này để bạn rút ra an toàn. Các tệp tải lên, game hoặc bản chụp trên ổ sẽ không dùng được cho đến khi bạn cắm lại. Không có gì trên ổ bị xóa.",
+  usb_ejected: "Giờ bạn có thể rút {name} ra.",
+  install_cancel: "Dừng cài",
+  install_cancel_name: "Dừng cài {name}",
+  install_cancel_title: "Dừng cài {name}?",
+  install_cancel_confirm: "PS4 sẽ dừng lần cài này và bỏ nó khỏi danh sách tải xuống. Phần đã cài đến giờ sẽ không được giữ lại: muốn có game, hãy cài lại.",
+  install_cancelled: "Đã dừng: lần cài này đã bị hủy.",
+  install_cancel_still_listed: "Đã dừng. PS4 có thể vẫn hiện nó trong Notifications › Downloads: hãy xóa ở đó.",
+  activity_kind_install_cancel: "Đã dừng cài",
+  activity_kind_eject: "Đã đẩy ổ USB ra",
+  install_cancel_unknown: "Trình hỗ trợ không còn biết lần cài này (nó đã khởi động lại). Hãy hủy trên PS4 trong Notifications › Downloads.",
 };
 
 export default vi;

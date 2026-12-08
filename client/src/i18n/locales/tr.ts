@@ -1656,6 +1656,21 @@ const tr: Translations = {
   activity_kind_copy: "PS4'te kopyalama",
   activity_kind_move: "PS4'te taşıma",
   activity_filter_files: "Kopyalamalar ve taşımalar",
+  // Stop an install, eject a USB drive
+  usb_eject: "Çıkar",
+  usb_eject_name: "{name} sürücüsünü çıkar",
+  usb_eject_title: "{name} çıkarılsın mı?",
+  usb_eject_confirm: "PS4 bu sürücüyü kullanmayı bırakır, böylece güvenle çıkarabilirsin. Üzerindeki yüklemeler, oyunlar ve kayıtlar yeniden takana kadar kullanılamaz. Üzerinden hiçbir şey silinmez.",
+  usb_ejected: "{name} artık çıkarılabilir.",
+  install_cancel: "Yüklemeyi durdur",
+  install_cancel_name: "{name} yüklemesini durdur",
+  install_cancel_title: "{name} yüklemesi durdurulsun mu?",
+  install_cancel_confirm: "PS4 bu yüklemeyi durdurur ve indirme listesinden kaldırır. Şimdiye kadar yüklenen kısım saklanmaz: oyuna sahip olmak için yeniden yükle.",
+  install_cancelled: "Durduruldu: bu yükleme iptal edildi.",
+  install_cancel_still_listed: "Durduruldu. PS4 bunu hâlâ Bildirimler › İndirmeler altında gösterebilir: oradan sil.",
+  activity_kind_install_cancel: "Yükleme durduruldu",
+  activity_kind_eject: "USB sürücü çıkarıldı",
+  install_cancel_unknown: "Yardımcı bu yüklemeyi artık tanımıyor (yeniden başlatıldı). PS4'te Bildirimler › İndirmeler altından iptal et.",
 };
 
 export default tr;

@@ -677,6 +677,26 @@ pub(crate) async fn text_call_value(
             "protected",
             "the helper never does that to this one: the PS4 needs it",
         ),
+        "no_task" => api_err(
+            StatusCode::NOT_FOUND,
+            "not_found",
+            "the helper does not know that install (it started after it, or the helper restarted)",
+        ),
+        "not_mounted" => api_err(
+            StatusCode::NOT_FOUND,
+            "not_found",
+            "that drive is not connected",
+        ),
+        "busy" => api_err(
+            StatusCode::CONFLICT,
+            "busy",
+            "something on the PS4 still uses it",
+        ),
+        "unavailable" => api_err(
+            StatusCode::NOT_IMPLEMENTED,
+            "unsupported",
+            "the PS4 does not offer that here",
+        ),
         "changed" => api_err(
             StatusCode::CONFLICT,
             "changed",

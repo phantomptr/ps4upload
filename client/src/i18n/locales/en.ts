@@ -1660,6 +1660,22 @@ const en: Translations = {
   activity_kind_copy: "Copy on the PS4",
   activity_kind_move: "Move on the PS4",
   activity_filter_files: "Copies and moves",
+  // Stop an install, eject a USB drive
+  usb_eject: "Eject",
+  usb_eject_name: "Eject {name}",
+  usb_eject_title: "Eject {name}?",
+  usb_eject_confirm: "The PS4 stops using this drive so you can pull it out safely. Uploads, games or captures on it can't be used until you plug it in again. Nothing on it is deleted.",
+  usb_ejected: "{name} can be pulled out now.",
+  install_cancel: "Stop install",
+  install_cancel_name: "Stop installing {name}",
+  install_cancel_title: "Stop installing {name}?",
+  install_cancel_confirm: "The PS4 stops this install and takes it off its download list. What it has installed so far is not kept: to have the game, install it again.",
+  install_cancelled: "Stopped: this install was cancelled.",
+  install_cancel_still_listed: "Stopped. The PS4 may still list it under Notifications › Downloads: remove it there.",
+  activity_kind_install_cancel: "Install stopped",
+  activity_kind_eject: "USB drive ejected",
+  // Stop an install, eject a USB drive
+  install_cancel_unknown: "The helper doesn't know this install any more (it was restarted). Cancel it on the PS4 under Notifications › Downloads.",
 };
 
 export default en;

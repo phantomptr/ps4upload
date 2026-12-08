@@ -1656,6 +1656,21 @@ const th: Translations = {
   activity_kind_copy: "คัดลอกบน PS4",
   activity_kind_move: "ย้ายบน PS4",
   activity_filter_files: "การคัดลอกและการย้าย",
+  // Stop an install, eject a USB drive
+  usb_eject: "ดีดออก",
+  usb_eject_name: "ดีดออก {name}",
+  usb_eject_title: "ดีดออก {name} ไหม",
+  usb_eject_confirm: "PS4 จะหยุดใช้ไดรฟ์นี้เพื่อให้คุณถอดออกได้อย่างปลอดภัย อัปโหลด เกม หรือแคปเจอร์ในไดรฟ์จะใช้ไม่ได้จนกว่าคุณจะเสียบกลับเข้าไป ไม่มีอะไรในไดรฟ์ถูกลบ",
+  usb_ejected: "ถอด {name} ออกได้แล้ว",
+  install_cancel: "หยุดการติดตั้ง",
+  install_cancel_name: "หยุดติดตั้ง {name}",
+  install_cancel_title: "หยุดติดตั้ง {name} ไหม",
+  install_cancel_confirm: "PS4 จะหยุดการติดตั้งนี้และเอาออกจากรายการดาวน์โหลด ส่วนที่ติดตั้งไปแล้วจะไม่ถูกเก็บไว้ หากต้องการเกม ให้ติดตั้งใหม่อีกครั้ง",
+  install_cancelled: "หยุดแล้ว: ยกเลิกการติดตั้งนี้แล้ว",
+  install_cancel_still_listed: "หยุดแล้ว PS4 อาจยังแสดงรายการนี้ใน Notifications › Downloads ให้ลบออกที่นั่น",
+  activity_kind_install_cancel: "หยุดการติดตั้งแล้ว",
+  activity_kind_eject: "ดีดไดรฟ์ USB ออกแล้ว",
+  install_cancel_unknown: "ตัวช่วยไม่รู้จักการติดตั้งนี้แล้ว (ตัวช่วยถูกเริ่มใหม่) ยกเลิกบน PS4 ที่ Notifications › Downloads",
 };
 
 export default th;

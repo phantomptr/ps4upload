@@ -1656,6 +1656,21 @@ const hi: Translations = {
   activity_kind_copy: "PS4 पर कॉपी",
   activity_kind_move: "PS4 पर मूव",
   activity_filter_files: "कॉपी और मूव",
+  // Stop an install, eject a USB drive
+  usb_eject: "निकालें",
+  usb_eject_name: "{name} निकालें",
+  usb_eject_title: "{name} निकालें?",
+  usb_eject_confirm: "PS4 इस ड्राइव का इस्तेमाल बंद कर देगा ताकि आप इसे सुरक्षित रूप से निकाल सकें। दोबारा लगाने तक इस पर मौजूद अपलोड, गेम या कैप्चर इस्तेमाल नहीं हो सकेंगे। इस पर से कुछ भी नहीं मिटेगा।",
+  usb_ejected: "{name} अब निकाला जा सकता है।",
+  install_cancel: "इंस्टॉल रोकें",
+  install_cancel_name: "{name} का इंस्टॉल रोकें",
+  install_cancel_title: "{name} का इंस्टॉल रोकें?",
+  install_cancel_confirm: "PS4 यह इंस्टॉल रोक देगा और इसे अपनी डाउनलोड सूची से हटा देगा। अब तक जो इंस्टॉल हुआ है वह नहीं रखा जाएगा: गेम पाने के लिए इसे फिर से इंस्टॉल करें।",
+  install_cancelled: "रोका गया: यह इंस्टॉल रद्द कर दिया गया।",
+  install_cancel_still_listed: "रोका गया। PS4 शायद अब भी इसे Notifications › Downloads में दिखाए: वहाँ से हटा दें।",
+  activity_kind_install_cancel: "इंस्टॉल रोका गया",
+  activity_kind_eject: "USB ड्राइव निकाली गई",
+  install_cancel_unknown: "हेल्पर अब इस इंस्टॉल को नहीं पहचानता (वह फिर से शुरू हुआ था)। PS4 पर Notifications › Downloads में जाकर इसे रद्द करें।",
 };
 
 export default hi;

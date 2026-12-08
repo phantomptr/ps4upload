@@ -41,7 +41,10 @@ export type ActivityKind =
   | "process_kill"
   /** A file or folder copied or moved on the PS4 (Files). */
   | "copy"
-  | "move";
+  | "move"
+  /** An install stopped on the PS4 (Install), a USB drive ejected (Hardware). */
+  | "install_cancel"
+  | "eject";
 
 export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   "upload",
@@ -64,6 +67,8 @@ export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   "process_kill",
   "copy",
   "move",
+  "install_cancel",
+  "eject",
 ];
 
 export type ActivityOutcome = "running" | "done" | "failed" | "stopped";
@@ -148,6 +153,8 @@ const KIND_GROUP: Record<ActivityKind, Exclude<KindFilter, "all">> = {
   process_kill: "console",
   copy: "files",
   move: "files",
+  install_cancel: "install",
+  eject: "console",
 };
 
 export type OutcomeFilter = "all" | "done" | "failed" | "stopped";

@@ -1656,6 +1656,21 @@ const bn: Translations = {
   activity_kind_copy: "PS4-এ কপি",
   activity_kind_move: "PS4-এ সরানো",
   activity_filter_files: "কপি ও সরানো",
+  // Stop an install, eject a USB drive
+  usb_eject: "বের করুন",
+  usb_eject_name: "{name} বের করুন",
+  usb_eject_title: "{name} বের করবেন?",
+  usb_eject_confirm: "PS4 এই ড্রাইভটি ব্যবহার করা বন্ধ করবে, যাতে আপনি নিরাপদে খুলে নিতে পারেন। আবার লাগানো পর্যন্ত এতে থাকা আপলোড, গেম বা ক্যাপচার ব্যবহার করা যাবে না। এর কিছুই মোছা হবে না।",
+  usb_ejected: "{name} এখন খুলে নিতে পারেন।",
+  install_cancel: "ইনস্টল থামান",
+  install_cancel_name: "{name} ইনস্টল করা থামান",
+  install_cancel_title: "{name} ইনস্টল করা থামাবেন?",
+  install_cancel_confirm: "PS4 এই ইনস্টল থামিয়ে তার ডাউনলোড তালিকা থেকে সরিয়ে দেবে। এ পর্যন্ত যা ইনস্টল হয়েছে তা রাখা হবে না: গেমটি পেতে আবার ইনস্টল করুন।",
+  install_cancelled: "থেমেছে: এই ইনস্টল বাতিল করা হয়েছে।",
+  install_cancel_still_listed: "থেমেছে। PS4 হয়তো এখনো Notifications › Downloads-এ এটি দেখাবে: সেখান থেকে মুছে দিন।",
+  activity_kind_install_cancel: "ইনস্টল থামানো হয়েছে",
+  activity_kind_eject: "USB ড্রাইভ বের করা হয়েছে",
+  install_cancel_unknown: "হেল্পার এই ইনস্টলটি আর চেনে না (এটি আবার চালু হয়েছে)। PS4-এ Notifications › Downloads থেকে এটি বাতিল করুন।",
 };
 
 export default bn;

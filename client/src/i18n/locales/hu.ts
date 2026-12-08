@@ -1656,6 +1656,21 @@ const hu: Translations = {
   activity_kind_copy: "Másolás a PS4-en",
   activity_kind_move: "Áthelyezés a PS4-en",
   activity_filter_files: "Másolások és áthelyezések",
+  // Stop an install, eject a USB drive
+  usb_eject: "Kiadás",
+  usb_eject_name: "{name} kiadása",
+  usb_eject_title: "Kiadod: {name}?",
+  usb_eject_confirm: "A PS4 abbahagyja a meghajtó használatát, hogy biztonságosan kihúzhasd. A rajta lévő feltöltések, játékok és felvételek addig nem használhatók, amíg vissza nem dugod. Semmi nem törlődik róla.",
+  usb_ejected: "{name} most már kihúzható.",
+  install_cancel: "Telepítés leállítása",
+  install_cancel_name: "{name} telepítésének leállítása",
+  install_cancel_title: "Leállítod ezt: {name} telepítése?",
+  install_cancel_confirm: "A PS4 leállítja ezt a telepítést, és leveszi a letöltési listájáról. Ami eddig települt, nem marad meg: ha kell a játék, telepítsd újra.",
+  install_cancelled: "Leállítva: ez a telepítés megszakadt.",
+  install_cancel_still_listed: "Leállítva. A PS4 talán még mutatja az Értesítések › Letöltések alatt: ott töröld.",
+  activity_kind_install_cancel: "Telepítés leállítva",
+  activity_kind_eject: "USB-meghajtó kiadva",
+  install_cancel_unknown: "A segéd már nem tud erről a telepítésről (újraindult). Szakítsd meg a PS4-en az Értesítések › Letöltések alatt.",
 };
 
 export default hu;

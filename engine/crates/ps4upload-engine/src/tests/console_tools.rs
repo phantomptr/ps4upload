@@ -262,3 +262,66 @@ async fn files_are_copied_moved_written_and_their_permissions_set() {
     assert_eq!(code, 200);
     assert_eq!(node.file("/data/notes/n.txt").as_deref(), Some(&b"new"[..]));
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_install_is_stopped_and_a_usb_drive_ejected() {
+    let node = TestNode::start().await;
+    let a = start(state(Some(node.client.clone()))).await;
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/install/cancel",
+        br#"{"addr":"127.0.0.1","task":7}"#,
+    )
+    .await;
+    assert_eq!(
+        (code, v["unregistered"].as_bool()),
+        (200, Some(true)),
+        "{v}"
+    );
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/install/cancel",
+        br#"{"addr":"127.0.0.1","task":8}"#,
+    )
+    .await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (404, Some("not_found")),
+        "{v}"
+    );
+    let (code, _) = req(
+        a,
+        "POST",
+        "/api/ps4/install/cancel",
+        br#"{"addr":"127.0.0.1","task":-1}"#,
+    )
+    .await;
+    assert_eq!(code, 400);
+
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/usb/eject",
+        br#"{"addr":"127.0.0.1","mount_point":"/mnt/usb0"}"#,
+    )
+    .await;
+    assert_eq!((code, v["ok"].as_bool()), (200, Some(true)), "{v}");
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/usb/eject",
+        br#"{"addr":"127.0.0.1","mount_point":"/mnt/usb1"}"#,
+    )
+    .await;
+    assert_eq!((code, v["reason"].as_str()), (409, Some("busy")), "{v}");
+    let (code, _) = req(
+        a,
+        "POST",
+        "/api/ps4/usb/eject",
+        br#"{"addr":"127.0.0.1","mount_point":"/user"}"#,
+    )
+    .await;
+    assert_eq!(code, 400);
+}

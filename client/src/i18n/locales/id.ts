@@ -1656,6 +1656,21 @@ const id: Translations = {
   activity_kind_copy: "Salin di PS4",
   activity_kind_move: "Pindahkan di PS4",
   activity_filter_files: "Salinan dan pemindahan",
+  // Stop an install, eject a USB drive
+  usb_eject: "Keluarkan",
+  usb_eject_name: "Keluarkan {name}",
+  usb_eject_title: "Keluarkan {name}?",
+  usb_eject_confirm: "PS4 berhenti memakai drive ini agar kamu bisa mencabutnya dengan aman. Unggahan, game, atau tangkapan di dalamnya tidak bisa dipakai sampai kamu mencolokkannya lagi. Tidak ada yang dihapus.",
+  usb_ejected: "{name} sudah bisa dicabut sekarang.",
+  install_cancel: "Hentikan instalasi",
+  install_cancel_name: "Hentikan instalasi {name}",
+  install_cancel_title: "Hentikan instalasi {name}?",
+  install_cancel_confirm: "PS4 menghentikan instalasi ini dan menghapusnya dari daftar unduhannya. Bagian yang sudah terinstal tidak disimpan: untuk mendapatkan game-nya, instal lagi.",
+  install_cancelled: "Dihentikan: instalasi ini dibatalkan.",
+  install_cancel_still_listed: "Dihentikan. PS4 mungkin masih menampilkannya di Notifikasi › Unduhan: hapus di sana.",
+  activity_kind_install_cancel: "Instalasi dihentikan",
+  activity_kind_eject: "Drive USB dikeluarkan",
+  install_cancel_unknown: "Helper tidak lagi mengenali instalasi ini (helper dimulai ulang). Batalkan di PS4 lewat Notifikasi › Unduhan.",
 };
 
 export default id;

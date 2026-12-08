@@ -1656,6 +1656,21 @@ const ru: Translations = {
   activity_kind_copy: "Копирование на PS4",
   activity_kind_move: "Перемещение на PS4",
   activity_filter_files: "Копирование и перемещение",
+  // Stop an install, eject a USB drive
+  usb_eject: "Извлечь",
+  usb_eject_name: "Извлечь {name}",
+  usb_eject_title: "Извлечь {name}?",
+  usb_eject_confirm: "PS4 перестанет использовать этот накопитель, чтобы его можно было безопасно отключить. Загруженные файлы, игры и снимки на нём будут недоступны, пока вы снова его не подключите. Ничего на нём не удаляется.",
+  usb_ejected: "{name} теперь можно отключить.",
+  install_cancel: "Остановить установку",
+  install_cancel_name: "Остановить установку {name}",
+  install_cancel_title: "Остановить установку {name}?",
+  install_cancel_confirm: "PS4 остановит эту установку и уберёт её из списка загрузок. То, что уже установлено, не сохранится: чтобы получить игру, установите её снова.",
+  install_cancelled: "Остановлено: эта установка отменена.",
+  install_cancel_still_listed: "Остановлено. PS4 может всё ещё показывать её в «Уведомления» › «Загрузки»: удалите её там.",
+  activity_kind_install_cancel: "Установка остановлена",
+  activity_kind_eject: "USB-накопитель извлечён",
+  install_cancel_unknown: "Помощник больше не знает об этой установке (он был перезапущен). Отмените её на PS4 в «Уведомления» › «Загрузки».",
 };
 
 export default ru;

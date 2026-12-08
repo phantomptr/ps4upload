@@ -1656,6 +1656,21 @@ const zhCN: Translations = {
   activity_kind_copy: "在 PS4 上复制",
   activity_kind_move: "在 PS4 上移动",
   activity_filter_files: "复制和移动",
+  // Stop an install, eject a USB drive
+  usb_eject: "弹出",
+  usb_eject_name: "弹出 {name}",
+  usb_eject_title: "要弹出 {name} 吗？",
+  usb_eject_confirm: "PS4 将停止使用此驱动器，这样你就可以安全拔出。在重新插入之前，上面的上传内容、游戏或截取内容都无法使用。上面的内容不会被删除。",
+  usb_ejected: "现在可以拔出 {name} 了。",
+  install_cancel: "停止安装",
+  install_cancel_name: "停止安装 {name}",
+  install_cancel_title: "要停止安装 {name} 吗？",
+  install_cancel_confirm: "PS4 会停止这次安装，并把它从下载列表中移除。已经安装的部分不会保留：如需这个游戏，请重新安装。",
+  install_cancelled: "已停止：这次安装已取消。",
+  install_cancel_still_listed: "已停止。PS4 可能仍在“通知 › 下载”中显示它：请在那里删除。",
+  activity_kind_install_cancel: "已停止安装",
+  activity_kind_eject: "已弹出 USB 驱动器",
+  install_cancel_unknown: "助手已不知道这次安装（它已重新启动）。请在 PS4 的“通知 › 下载”中取消。",
 };
 
 export default zhCN;

@@ -62,6 +62,10 @@ export function defaultAnswer(path: string): Answer {
       return { body: { ok: true, mode: "755" } };
     case "/api/ps4/fs/write":
       return { body: { ok: true, bytes: 5 } };
+    case "/api/ps4/usb/eject":
+      return { body: { ok: true } };
+    case "/api/ps4/install/cancel":
+      return { body: { ok: true, task: 7, unregistered: true } };
     case "/api/ps4/net/ports":
       return { body: { ports: [{ port: 9021, proto: "tcp" }, { port: 9130, proto: "tcp" }], complete: true, elapsed_ms: 4000 } };
     case "/api/ps4/apps/running":

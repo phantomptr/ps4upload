@@ -172,6 +172,28 @@
           }
         ]
       },
+      "CancelBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "task": {
+            "description": "The install's number (the `task` its start answered).",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "Check": {
         "allOf": [
           {
@@ -475,6 +497,28 @@
           },
           "path": {
             "description": "The folder to size: /user (the PS4's storage), /data, /mnt/usb0, /mnt/ext0, ...",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "EjectBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "mount_point": {
+            "description": "`/mnt/usb0` .. `/mnt/usb7`.",
             "type": [
               "string",
               "null"
@@ -4805,6 +4849,10 @@
             },
             "description": "Conflict"
           },
+          "501": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not implemented"
+          },
           "502": {
             "$ref": "#/components/responses/Error",
             "description": "The console or remote end failed"
@@ -4911,6 +4959,10 @@
             },
             "description": "Conflict"
           },
+          "501": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not implemented"
+          },
           "502": {
             "$ref": "#/components/responses/Error",
             "description": "The console or remote end failed"
@@ -4998,6 +5050,10 @@
               }
             },
             "description": "Conflict"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not implemented"
           },
           "502": {
             "$ref": "#/components/responses/Error",
@@ -6935,6 +6991,10 @@
             },
             "description": "Conflict"
           },
+          "501": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not implemented"
+          },
           "502": {
             "$ref": "#/components/responses/Error",
             "description": "The console or remote end failed"
@@ -6945,6 +7005,103 @@
           }
         },
         "summary": "Install a package already on the PS4",
+        "tags": [
+          "install"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/install/cancel": {
+      "post": {
+        "description": "`POST /api/ps4/install/cancel {addr, task}` → `{ok:true, task, unregistered}`: stops an install\nthe PS4 accepted and takes it off the PS4's download list (`unregistered` false: stopped, but\nit may still be listed there). The helper knows only the installs it started since it last\nstarted: 404 `not_found` otherwise; a firmware without the call: 501 `unsupported`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "task": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "code": {},
+                        "error": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not implemented"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Stop an install the PS4 accepted",
         "tags": [
           "install"
         ],
@@ -7112,6 +7269,10 @@
             },
             "description": "Conflict"
           },
+          "501": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not implemented"
+          },
           "502": {
             "$ref": "#/components/responses/Error",
             "description": "The console or remote end failed"
@@ -7227,6 +7388,10 @@
               }
             },
             "description": "Conflict"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not implemented"
           },
           "502": {
             "$ref": "#/components/responses/Error",
@@ -8102,6 +8267,10 @@
             },
             "description": "Conflict"
           },
+          "501": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not implemented"
+          },
           "502": {
             "$ref": "#/components/responses/Error",
             "description": "The console or remote end failed"
@@ -8460,6 +8629,10 @@
             },
             "description": "Conflict"
           },
+          "501": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not implemented"
+          },
           "502": {
             "$ref": "#/components/responses/Error",
             "description": "The console or remote end failed"
@@ -8568,6 +8741,10 @@
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Engine error"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not implemented"
           },
           "502": {
             "$ref": "#/components/responses/Error",
@@ -9712,6 +9889,10 @@
             },
             "description": "Conflict"
           },
+          "501": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not implemented"
+          },
           "502": {
             "$ref": "#/components/responses/Error",
             "description": "The console or remote end failed"
@@ -9854,6 +10035,10 @@
             },
             "description": "Conflict"
           },
+          "501": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not implemented"
+          },
           "502": {
             "$ref": "#/components/responses/Error",
             "description": "The console or remote end failed"
@@ -9866,6 +10051,60 @@
         "summary": "Uninstall a game, or only its update",
         "tags": [
           "install"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/ps4/usb/eject": {
+      "post": {
+        "description": "`POST /api/ps4/usb/eject {addr, mount_point: \"/mnt/usb0\"}` → `{ok:true}`: the drive is\nunmounted (not forced) and can be pulled out; the PS4 says so on its screen. Something still\nuses it: 409 `busy`; not mounted: 404 `not_found`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EjectBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Eject a USB drive so it can be pulled out",
+        "tags": [
+          "console-files"
         ],
         "x-ps4upload": {
           "access": "loopback",
@@ -9959,6 +10198,10 @@
               }
             },
             "description": "Conflict"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not implemented"
           },
           "502": {
             "$ref": "#/components/responses/Error",

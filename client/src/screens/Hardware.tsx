@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { CheckCircle2, CircleDashed, RefreshCw, TriangleAlert, XCircle } from "lucide-react";
-import { EngineError, getTemps, needsNewerHelper, statPath } from "../api/engine";
+import { EngineError, ejectUsb, getTemps, needsNewerHelper, statPath } from "../api/engine";
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
+import { Dialog } from "../components/Dialog";
 import { DriveSpace } from "../components/DriveSpace";
 import { NetworkCard } from "../components/NetworkCard";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { LOW_SPACE_BYTES, driveRows } from "../lib/drives";
+import { logAction } from "../lib/appLog";
+import { errorText } from "../lib/errorText";
+import { errorWords, useActivity } from "../state/activity";
 import {
   HISTORY_SAMPLES,
   healthChecks,
@@ -58,6 +62,28 @@ function HardwareView({ ps4 }: { ps4: SavedConsole }) {
   const reads = helper.up && !helper.needsPairing;
   const savedPort = usePayloadsStore((s) => s.ports[ps4.addr] ?? null);
   const goldhen = useGoldhen(ps4.addr, reads);
+  const [eject, setEject] = useState<{ path: string; label: string } | null>(null);
+  const [ejectNote, setEjectNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const [ejecting, setEjecting] = useState(false);
+
+  const doEject = async (path: string, label: string) => {
+    setEjecting(true);
+    logAction(`usb: eject ${path}`);
+    const { start, finish } = useActivity.getState();
+    const act = start("eject", label, { addr: ps4.addr, detail: path });
+    try {
+      await ejectUsb(ps4.addr, path);
+      finish(act, "done");
+      setEjectNote({ ok: true, text: tr("usb_ejected", { name: label }) });
+      void refresh();
+    } catch (e) {
+      finish(act, "failed", { error: errorWords(e) });
+      setEjectNote({ ok: false, text: errorText(tr, e) });
+    } finally {
+      setEjecting(false);
+      setEject(null);
+    }
+  };
 
   const rows = volumes ? driveRows(volumes) : [];
   const internal = rows.find((r) => r.kind === "internal");
@@ -77,9 +103,28 @@ function HardwareView({ ps4 }: { ps4: SavedConsole }) {
 
       <Card title={tr("storage")}>
         {reads && volumes ? (
-          <DriveSpace volumes={volumes} />
+          <DriveSpace volumes={volumes} onEject={(path, label) => setEject({ path, label })} />
         ) : (
           <p className="text-sm text-[var(--color-muted)]">{tr("home_needs_helper")}</p>
+        )}
+        {ejectNote && (
+          <p
+            role={ejectNote.ok ? "status" : "alert"}
+            className={`error-text mt-3 text-sm ${ejectNote.ok ? "text-[var(--color-good)]" : "text-[var(--color-bad)]"}`}
+          >
+            {ejectNote.text}
+          </p>
+        )}
+        {eject && (
+          <Dialog title={tr("usb_eject_title", { name: eject.label })} onClose={() => setEject(null)}>
+            <p className="text-sm">{tr("usb_eject_confirm")}</p>
+            <div className="mt-4 flex justify-end gap-2">
+              <Button onClick={() => setEject(null)}>{tr("cancel")}</Button>
+              <Button variant="primary" disabled={ejecting} onClick={() => void doEject(eject.path, eject.label)}>
+                {tr("usb_eject")}
+              </Button>
+            </div>
+          </Dialog>
         )}
       </Card>
 

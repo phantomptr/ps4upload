@@ -1656,6 +1656,21 @@ const ko: Translations = {
   activity_kind_copy: "PS4에서 복사",
   activity_kind_move: "PS4에서 이동",
   activity_filter_files: "복사 및 이동",
+  // Stop an install, eject a USB drive
+  usb_eject: "꺼내기",
+  usb_eject_name: "{name} 꺼내기",
+  usb_eject_title: "{name}을(를) 꺼낼까요?",
+  usb_eject_confirm: "PS4가 이 드라이브 사용을 멈추므로 안전하게 뽑을 수 있습니다. 다시 꽂을 때까지 드라이브에 있는 업로드, 게임, 캡처는 사용할 수 없습니다. 아무것도 삭제되지 않습니다.",
+  usb_ejected: "이제 {name}을(를) 뽑아도 됩니다.",
+  install_cancel: "설치 중지",
+  install_cancel_name: "{name} 설치 중지",
+  install_cancel_title: "{name} 설치를 중지할까요?",
+  install_cancel_confirm: "PS4가 이 설치를 멈추고 다운로드 목록에서 뺍니다. 지금까지 설치된 부분은 남지 않습니다. 게임을 쓰려면 다시 설치하세요.",
+  install_cancelled: "중지됨: 이 설치가 취소되었습니다.",
+  install_cancel_still_listed: "중지됨. PS4의 알림 › 다운로드에 아직 남아 있을 수 있습니다. 거기서 삭제하세요.",
+  activity_kind_install_cancel: "설치 중지됨",
+  activity_kind_eject: "USB 드라이브 꺼냄",
+  install_cancel_unknown: "헬퍼가 이 설치를 더 이상 알지 못합니다(다시 시작됨). PS4의 알림 › 다운로드에서 취소하세요.",
 };
 
 export default ko;

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import clsx from "clsx";
-import { FilePlus, Info, Loader2, Play, RotateCcw, Trash2, X } from "lucide-react";
-import { listGames, resumeQueueItem } from "../api/engine";
+import { FilePlus, Info, Loader2, OctagonX, Play, RotateCcw, Trash2, X } from "lucide-react";
+import { EngineError, cancelInstall, listGames, resumeQueueItem } from "../api/engine";
 import { Button } from "../components/Button";
 import { Card, PageHeader, StatusDot } from "../components/Card";
 import { Dialog } from "../components/Dialog";
@@ -24,7 +24,9 @@ import {
   type InstallProblem,
   type InstallRowState,
 } from "../lib/install";
-import { plainText, withDetails } from "../lib/errorText";
+import { errorText, plainText, withDetails } from "../lib/errorText";
+import { logAction } from "../lib/appLog";
+import { errorWords, useActivity } from "../state/activity";
 import { useInstallQueue } from "../state/installQueue";
 import { useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
@@ -271,7 +273,36 @@ function InstallRow({
   onDetails?: () => void;
 }) {
   const tr = useTr();
+  const [askCancel, setAskCancel] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
+  const [cancelNote, setCancelNote] = useState<string | null>(null);
   const kindKey = packageKindKey(item.type, item.patch);
+  const canCancel = item.state === "installing" && !!item.task && !cancelNote;
+
+  const stopInstall = async () => {
+    if (!item.task) return;
+    setCancelling(true);
+    setCancelError(null);
+    logAction(`install: cancel task ${item.task} (${item.name})`);
+    const { start, finish } = useActivity.getState();
+    const act = start("install_cancel", item.name, { addr: item.addr, detail: item.contentId || item.titleId });
+    try {
+      const r = await cancelInstall(item.addr, item.task);
+      finish(act, "done");
+      // The engine's queue sees the install end at its next look; say so here meanwhile.
+      setCancelNote(tr(r.unregistered ? "install_cancelled" : "install_cancel_still_listed"));
+      setAskCancel(false);
+      void useInstallQueue.getState().refresh();
+    } catch (e) {
+      finish(act, "failed", { error: errorWords(e) });
+      setCancelError(
+        e instanceof EngineError && e.reason === "not_found" ? tr("install_cancel_unknown") : errorText(tr, e),
+      );
+    } finally {
+      setCancelling(false);
+    }
+  };
   const pct = percent(item.transferred, item.length);
   const tone =
     item.state === "done"
@@ -322,6 +353,12 @@ function InstallRow({
             <Button variant="ghost" onClick={onReinstall}>
               <RotateCcw className="h-4 w-4" aria-hidden />
               {tr("install_reinstall")}
+            </Button>
+          )}
+          {canCancel && (
+            <Button variant="danger" onClick={() => setAskCancel(true)} aria-label={tr("install_cancel_name", { name: item.name })}>
+              <OctagonX className="h-4 w-4" aria-hidden />
+              {tr("install_cancel")}
             </Button>
           )}
           {canRemove(item) && (
@@ -393,6 +430,24 @@ function InstallRow({
         >
           {tr("install_open_games")}
         </Link>
+      )}
+      {cancelNote && <p className="text-sm text-[var(--color-warn)]">{cancelNote}</p>}
+      {askCancel && (
+        <Dialog title={tr("install_cancel_title", { name: item.name })} onClose={() => setAskCancel(false)}>
+          <p className="text-sm">{tr("install_cancel_confirm")}</p>
+          {cancelError && (
+            <p role="alert" className="error-text mt-2 text-sm text-[var(--color-bad)]">
+              {cancelError}
+            </p>
+          )}
+          <div className="mt-4 flex justify-end gap-2">
+            <Button onClick={() => setAskCancel(false)}>{tr("cancel")}</Button>
+            <Button variant="danger" disabled={cancelling} onClick={() => void stopInstall()}>
+              {cancelling && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+              {tr("install_cancel")}
+            </Button>
+          </div>
+        </Dialog>
       )}
     </li>
   );
