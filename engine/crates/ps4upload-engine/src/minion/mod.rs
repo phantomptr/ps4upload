@@ -740,7 +740,19 @@ pub(crate) async fn gate(
         )
             .into_response();
     }
-    if !crate::net::origin_allowed(req.headers()) {
+    // The same name check as the API's guard: Minion's PS4 opens the pages by the computer's
+    // address, which passes; a page that re-pointed its own name at this computer does not.
+    if let Some(name) = ctx.net.refused_host(ip, req.uri(), req.headers()) {
+        ps4upload_core::clog!(
+            Warn,
+            "minion",
+            "refused {} for the name {name}: not in {}",
+            req.uri().path(),
+            crate::net::ALLOW_HOST_ENV
+        );
+        return crate::net::host_refusal(&name);
+    }
+    if !ctx.net.origin_ok(ip, req.headers()) {
         return (
             StatusCode::FORBIDDEN,
             [(header::CONTENT_TYPE, "text/plain; charset=utf-8")],

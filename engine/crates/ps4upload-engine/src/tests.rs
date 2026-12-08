@@ -792,6 +792,93 @@ async fn a_page_on_another_site_is_refused() {
     assert!(h.starts_with("http/1.1 200"), "{h}");
 }
 
+/// The status line of one request with this `Host` and `Origin` (none when empty).
+async fn status_as(addr: SocketAddr, method: &str, path: &str, host: &str, origin: &str) -> String {
+    let mut s = tokio::net::TcpStream::connect(addr).await.unwrap();
+    let origin = if origin.is_empty() {
+        String::new()
+    } else {
+        format!("Origin: {origin}\r\n")
+    };
+    let body = if method == "PUT" { "{}" } else { "" };
+    let head = format!(
+        "{method} {path} HTTP/1.1\r\nHost: {host}\r\n{origin}Content-Type: application/json\r\n\
+         Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    );
+    s.write_all(head.as_bytes()).await.unwrap();
+    let mut out = Vec::new();
+    s.read_to_end(&mut out).await.unwrap();
+    String::from_utf8_lossy(&out)
+        .lines()
+        .next()
+        .unwrap_or_default()
+        .to_string()
+}
+
+/// DNS rebinding: a page whose own name now points at 127.0.0.1 is same-origin to the browser.
+/// Every route refuses that name, the owner's switches included, while the app's window, the web
+/// UI and phone builds by address, and a self-hoster's own name keep working.
+#[tokio::test]
+async fn a_page_that_re_pointed_its_name_here_reaches_no_route() {
+    let addr = start(state(None)).await;
+    let port = addr.port();
+    for (method, path) in [
+        ("GET", "/api/version"),
+        ("PUT", "/api/mcp/access"),
+        ("PUT", "/api/settings/minion"),
+        ("PUT", "/api/settings/experimental"),
+        ("POST", "/mcp"),
+    ] {
+        for origin in [format!("http://evil.example:{port}"), String::new()] {
+            let line =
+                status_as(addr, method, path, &format!("evil.example:{port}"), &origin).await;
+            assert!(line.contains(" 403 "), "{method} {path} {origin}: {line}");
+        }
+    }
+    let ok = |host: String, origin: &'static str| async move {
+        status_as(addr, "GET", "/api/version", &host, origin).await
+    };
+    // The desktop app's window.
+    for origin in ["tauri://localhost", "http://tauri.localhost", ""] {
+        let line = ok(format!("127.0.0.1:{port}"), origin).await;
+        assert!(line.contains(" 200 "), "{origin}: {line}");
+    }
+    // The web UI (Docker) by the server's address or a .local name, and a phone build.
+    let line = ok(format!("192.168.1.10:{port}"), "").await;
+    assert!(line.contains(" 200 "), "{line}");
+    let line = status_as(
+        addr,
+        "GET",
+        "/api/version",
+        &format!("nas.local:{port}"),
+        &format!("http://nas.local:{port}"),
+    )
+    .await;
+    assert!(line.contains(" 200 "), "{line}");
+    let line = ok(format!("192.168.1.10:{port}"), "http://tauri.localhost").await;
+    assert!(line.contains(" 200 "), "{line}");
+    // A name the owner listed in PS4UPLOAD_ALLOW_HOST.
+    let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let own = l.local_addr().unwrap();
+    let cfg = net::NetConfig {
+        hosts: Arc::new(net::HostRules::parse("ps4.example.com")),
+        ..Default::default()
+    };
+    tokio::spawn(serve_with(l, state(None), cfg));
+    let line = status_as(
+        own,
+        "GET",
+        "/api/version",
+        "ps4.example.com",
+        "https://ps4.example.com",
+    )
+    .await;
+    assert!(line.contains(" 200 "), "{line}");
+    let line = status_as(own, "GET", "/api/version", "evil.example", "").await;
+    assert!(line.contains(" 403 "), "{line}");
+}
+
 /// Under `PS4UPLOAD_BASE_URL` the API answers below the prefix only.
 #[tokio::test]
 async fn the_api_answers_under_its_prefix() {

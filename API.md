@@ -3,7 +3,13 @@
 The engine serves this on `http://127.0.0.1:19123` (`PS4UPLOAD_ENGINE_PORT`). No auth; loopback
 only, unless a self-hosted engine listens on the network (`PS4UPLOAD_BIND`) and lets other
 computers in (`PS4UPLOAD_ALLOW_IP`); anyone else gets 403 `not_allowed`, and so does a browser
-request from another site. `PS4UPLOAD_BASE_URL=/ps4` puts every route below `/ps4`. The Docker
+request from another site. Every request must also name the engine by a name a web page cannot
+point at it: an address, `localhost`, a one-word name or one under `.local`, `.lan`,
+`.home.arpa`, `.internal` or `ts.net`, or a name in `PS4UPLOAD_ALLOW_HOST` (comma-separated:
+`ps4.example.com`, `*.example.com`, `*`). Any other name gets 403 `host_not_allowed`. Behind a
+reverse proxy on your own domain, list that domain there; `X-Forwarded-Host` counts only from a
+proxy whose address is in `PS4UPLOAD_ALLOW_IP` (list `127.0.0.1` for a proxy on the same
+computer). `PS4UPLOAD_BASE_URL=/ps4` puts every route below `/ps4`. The Docker
 web UI image also serves the app at `/` (README, "Docker / web UI"). JSON in and out unless noted. Errors: HTTP 4xx/5xx with `{"error": "<plain message>",
 "reason": "<token>"}`. `reason` tokens the app acts on: `helper_not_running`, `not_paired`,
 `unsupported` (HTTP 501: the helper doesn't have it), `busy`, `bad_request`, `not_found`,
