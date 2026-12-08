@@ -117,7 +117,20 @@ impl AppState {
     }
 }
 
-/// `PS4UPLOAD_HELPER_ELF`, else `ps4upload.elf` beside the executable, when it exists.
+/// The helper ELF built into this engine (build.rs), when the build had one.
+pub fn bundled_helper() -> Option<&'static [u8]> {
+    #[cfg(have_bundled_helper)]
+    {
+        Some(include_bytes!(env!("PS4UPLOAD_BUNDLED_HELPER_ELF")))
+    }
+    #[cfg(not(have_bundled_helper))]
+    {
+        None
+    }
+}
+
+/// `PS4UPLOAD_HELPER_ELF`, else `ps4upload.elf` beside the executable, when it exists. A file
+/// found here wins over the built-in helper (a newer build to try without rebuilding).
 pub fn helper_elf_path() -> Option<PathBuf> {
     if let Some(p) = std::env::var_os(HELPER_ELF_ENV).filter(|v| !v.is_empty()) {
         return Some(PathBuf::from(p));
@@ -518,18 +531,21 @@ async fn payload_send(
     };
     let port = q.port.unwrap_or(ps4upload_core::LOADER_PORT);
     let image = if body.is_empty() {
-        let Some(path) = st.helper_elf.clone() else {
-            return json_err(
-                StatusCode::NOT_FOUND,
-                format!("no helper to send: put {HELPER_FILE_NAME} next to the engine or set {HELPER_ELF_ENV}"),
-            );
-        };
-        match tokio::fs::read(&path).await {
-            Ok(b) => b,
-            Err(e) => {
+        match (st.helper_elf.clone(), bundled_helper()) {
+            (Some(path), _) => match tokio::fs::read(&path).await {
+                Ok(b) => b,
+                Err(e) => {
+                    return json_err(
+                        StatusCode::NOT_FOUND,
+                        format!("read {}: {e}", path.display()),
+                    )
+                }
+            },
+            (None, Some(b)) => b.to_vec(),
+            (None, None) => {
                 return json_err(
                     StatusCode::NOT_FOUND,
-                    format!("read {}: {e}", path.display()),
+                    format!("no helper to send: this engine was built without one; put {HELPER_FILE_NAME} next to the engine or set {HELPER_ELF_ENV}"),
                 )
             }
         }

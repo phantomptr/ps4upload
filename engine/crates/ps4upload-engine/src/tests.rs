@@ -262,9 +262,17 @@ async fn payload_send_guards() {
     .await;
     assert_eq!(code, 400);
     assert!(v["error"].as_str().unwrap().contains("not an ELF"));
-    // No body and no helper next to the engine.
+    // No body and no helper next to the engine: the built-in helper when this build has one (sent
+    // to port 1, where nothing answers), else nothing to send.
     let (code, _) = req(a, "POST", "/api/payload/send?host=127.0.0.1&port=1", b"").await;
-    assert_eq!(code, 404);
+    assert_eq!(
+        code,
+        if crate::bundled_helper().is_some() {
+            502
+        } else {
+            404
+        }
+    );
     let (code, _) = req(a, "POST", "/api/payload/send", b"\x7FELF").await;
     assert_eq!(code, 400);
 
