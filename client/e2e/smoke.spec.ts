@@ -302,6 +302,35 @@ test("Users activates a local user offline after a warning", async ({ page }) =>
   expect(errors).toEqual([]);
 });
 
+test("Users signs in offline after showing the file, then says to restart", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const asked = await mockEngine(page);
+  await openScreen(page, "/users", "Users");
+  await expect(page.getByText("Sign in to PlayStation Network (offline)")).toBeVisible();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("d375e0ad450ef6b030baa4390e8450b29517e6e7144cdcdf834dc2bb4f9bc126")).toBeVisible();
+  await expect(dialog.getByText("118,336 bytes")).toBeVisible();
+  await dialog.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(dialog.getByText("Restart the PS4.")).toBeVisible();
+  expect(asked).toContain("/api/ps4/np/fetch");
+  expect(asked).toContain("/api/ps4/np/signin");
+  expect(errors).toEqual([]);
+});
+
+test("Remote Play lists its setup steps, ticked from the PS4", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await mockEngine(page);
+  await openScreen(page, "/play", "Remote Play");
+  await expect(page.getByText("Set up Remote Play")).toBeVisible();
+  await expect(page.getByText("The user is activated")).toBeVisible();
+  await page.getByLabel("I turned it on").check();
+  await expect(page.getByLabel("I turned it on")).toBeChecked();
+  expect(errors).toEqual([]);
+});
+
 test("a console backup runs to the end, and Games reports a game missing from the home screen", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);

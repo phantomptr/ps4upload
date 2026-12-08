@@ -6,6 +6,13 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Sign in to PlayStation Network offline, and a Remote Play setup list.** Users has a new card
+  for the user using the PS4: it downloads the sign-in payload's newest PS4 build, shows its
+  version, size and SHA-256, and refuses PS5 and old builds. Before anything is sent, the PS4
+  saves every setting and file the sign-in changes, and your computer keeps a copy; Undo sign-in
+  puts them back. Remote Play has a Set up list (also on Home) that ticks each step it can read
+  from the PS4: helper, user, activated, signed in, Remote Play turned on (ticked by hand), paired.
+  Not tried on a PS4 yet.
 - **More archives, and leaving files out.** Uploading an archive now also takes tar files
   (`.tar`, `.tar.gz`, `.tar.xz`, `.tar.zst`, `.tar.bz2` and their short names) and `.zip` files
   packed with zstd. A "Leave out" list skips files you don't want on the PS4 (`.DS_Store`,

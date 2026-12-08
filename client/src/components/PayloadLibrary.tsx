@@ -246,7 +246,7 @@ export function PayloadLibrary({ onSend, canSend }: { onSend: (path: string) => 
             <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium">{c.name}</p>
-                <p className="text-xs text-[var(--color-muted)]">{tr(`payload_cat_${c.id}`)}</p>
+                <p className="text-xs text-[var(--color-muted)]">{tr(`payload_cat_${c.id.replace(/-/g, "_")}`)}</p>
                 <div className="flex gap-3">
                   <Ext url={c.homepage}>{tr("payload_lib_project")}</Ext>
                   <Ext url={c.releasesUrl}>{tr("payload_lib_releases")}</Ext>
