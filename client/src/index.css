@@ -162,10 +162,11 @@ body {
 .safe-top { padding-top: var(--safe-top); }
 .safe-bottom { padding-bottom: var(--safe-bottom); }
 
-/* Room under a phone's page for the floating bottom bar. */
+/* Room under a phone's page for the floating bottom bar (and the running-jobs pill above it). */
 :root { --float-bottom: 0px; }
 @media (max-width: 767.98px) {
   :root { --float-bottom: calc(88px + var(--safe-bottom)); }
+  .has-run-pill { --float-bottom: calc(88px + 3.25rem + var(--safe-bottom)); }
 }
 
 ::selection {

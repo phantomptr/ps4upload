@@ -9,6 +9,7 @@ import { formatBytes, formatDuration, formatSpeed, percent, secondsLeft } from "
 import { localBaseName } from "../lib/ps4Path";
 import { useConsolesStore } from "../state/consoles";
 import { useTr } from "../state/lang";
+import { followTransfers, isFollowed, useActivity } from "../state/activity";
 import { isActive, orderTransfers, transfersSummary, useTransfers } from "../state/transfers";
 
 const STATE_KEY: Record<Transfer["state"], string> = {
@@ -25,6 +26,15 @@ export default function Transfers() {
   const consoles = useConsolesStore((s) => s.consoles);
   const items = orderTransfers(state.items);
   const sum = transfersSummary(state.items);
+
+  // A retried upload is a new entry in Activity.
+  const retryAndFollow = async (t: Transfer) => {
+    if (!(await retry(t.id)) || isFollowed(t.id)) return;
+    const act = useActivity
+      .getState()
+      .start("upload", localBaseName(t.src), { addr: t.addr, detail: t.dest, transfers: [t.id] });
+    followTransfers(act, [t.id]);
+  };
 
   const consoleName = (addr: string) => {
     const c = consoles.find((x) => x.addr === addr);
@@ -102,7 +112,7 @@ export default function Transfers() {
                     </Button>
                   )}
                   {(t.state === "failed" || t.state === "cancelled") && (
-                    <Button variant="ghost" onClick={() => void retry(t.id)} disabled={!!pending}>
+                    <Button variant="ghost" onClick={() => void retryAndFollow(t)} disabled={!!pending}>
                       {pending === "retry" ? (
                         <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
                       ) : (

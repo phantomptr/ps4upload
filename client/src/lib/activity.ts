@@ -1,0 +1,182 @@
+/**
+ * Activity: a history of what the app did for the person (uploads, downloads, installs, sends,
+ * uninstalls, save backups and restores), kept in this browser's storage so it outlasts a restart.
+ * Everything here is pure (lib/activity.test.ts); the store that writes it is state/activity.ts.
+ */
+import type { Transfer } from "../api/engine";
+
+/** How many entries the history keeps (the oldest go first). */
+export const MAX_ENTRIES = 100;
+
+export type ActivityKind =
+  | "upload"
+  | "download"
+  /** Stream & install: a package on this computer. */
+  | "install"
+  /** A package already on the PS4. */
+  | "install_file"
+  | "helper"
+  | "payload"
+  | "uninstall"
+  | "save_backup"
+  | "save_restore";
+
+export const ACTIVITY_KINDS: readonly ActivityKind[] = [
+  "upload",
+  "download",
+  "install",
+  "install_file",
+  "helper",
+  "payload",
+  "uninstall",
+  "save_backup",
+  "save_restore",
+];
+
+export type ActivityOutcome = "running" | "done" | "failed" | "stopped";
+
+export interface ActivityEntry {
+  id: string;
+  kind: ActivityKind;
+  /** What it was about: a file name, a game, a PS4's name. */
+  label: string;
+  /** A second line: a folder, a port. */
+  detail?: string;
+  /** The PS4's address. */
+  addr?: string;
+  startedAt: number;
+  /** null while running. */
+  endedAt: number | null;
+  outcome: ActivityOutcome;
+  /** What went wrong, in the words of the time. */
+  error?: string;
+  /** An i18n key for what went wrong (shown in the current language). */
+  errorKey?: string;
+  bytes?: number;
+  totalBytes?: number;
+  /** The engine uploads this entry follows (uploads, save restores). They outlive a reload of
+   *  the page, so a running entry with these is followed again instead of called stopped. */
+  transfers?: string[];
+}
+
+/** The kind filter on the Activity screen: a few kinds share one choice. */
+export type KindFilter = "all" | "upload" | "download" | "install" | "send" | "uninstall" | "saves";
+
+export const KIND_FILTERS: readonly KindFilter[] = [
+  "all",
+  "upload",
+  "download",
+  "install",
+  "send",
+  "uninstall",
+  "saves",
+];
+
+const KIND_GROUP: Record<ActivityKind, Exclude<KindFilter, "all">> = {
+  upload: "upload",
+  download: "download",
+  install: "install",
+  install_file: "install",
+  helper: "send",
+  payload: "send",
+  uninstall: "uninstall",
+  save_backup: "saves",
+  save_restore: "saves",
+};
+
+export type OutcomeFilter = "all" | "done" | "failed" | "stopped";
+
+export const OUTCOME_FILTERS: readonly OutcomeFilter[] = ["all", "done", "failed", "stopped"];
+
+export function matches(e: ActivityEntry, kind: KindFilter, outcome: OutcomeFilter): boolean {
+  if (kind !== "all" && KIND_GROUP[e.kind] !== kind) return false;
+  if (outcome !== "all" && e.outcome !== outcome) return false;
+  return true;
+}
+
+const isKind = (v: unknown): v is ActivityKind =>
+  typeof v === "string" && (ACTIVITY_KINDS as readonly string[]).includes(v);
+const isOutcome = (v: unknown): v is ActivityOutcome =>
+  v === "running" || v === "done" || v === "failed" || v === "stopped";
+
+/** The stored history as read back: bad entries dropped, newest first, at most MAX_ENTRIES.
+ *  A running entry that follows engine uploads stays running (it is followed again); any other
+ *  running entry ended when the app closed. */
+export function loadEntries(raw: string | null, now: number): ActivityEntry[] {
+  if (!raw) return [];
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(parsed)) return [];
+  const out: ActivityEntry[] = [];
+  for (const v of parsed) {
+    if (!v || typeof v !== "object") continue;
+    const e = v as Partial<ActivityEntry>;
+    if (typeof e.id !== "string" || !isKind(e.kind) || !isOutcome(e.outcome)) continue;
+    if (typeof e.startedAt !== "number") continue;
+    const entry: ActivityEntry = {
+      ...(e as ActivityEntry),
+      label: typeof e.label === "string" ? e.label : "",
+      endedAt: typeof e.endedAt === "number" ? e.endedAt : null,
+    };
+    if (entry.outcome === "running" && !(entry.transfers && entry.transfers.length > 0)) {
+      entry.outcome = "stopped";
+      entry.endedAt = now;
+      entry.errorKey = "activity_ended_app_closed";
+    }
+    out.push(entry);
+  }
+  return out.slice(0, MAX_ENTRIES);
+}
+
+/** Adds an entry at the top; past MAX_ENTRIES the oldest finished ones go. */
+export function addEntry(entries: ActivityEntry[], entry: ActivityEntry): ActivityEntry[] {
+  const next = [entry, ...entries];
+  if (next.length <= MAX_ENTRIES) return next;
+  // Running entries are never dropped; finished ones go from the bottom (oldest).
+  const keep: ActivityEntry[] = [];
+  let room = MAX_ENTRIES;
+  const running = next.filter((e) => e.outcome === "running").length;
+  room -= running;
+  for (const e of next) {
+    if (e.outcome === "running") keep.push(e);
+    else if (room > 0) {
+      keep.push(e);
+      room--;
+    }
+  }
+  return keep;
+}
+
+/** Where a group of engine uploads stands: still going, or how it ended. Missing ones count as
+ *  stopped (the engine was restarted and forgot them). */
+export function transfersOutcome(
+  ids: string[],
+  items: Transfer[],
+): { outcome: ActivityOutcome; bytes: number; totalBytes: number; error?: string } {
+  let bytes = 0;
+  let totalBytes = 0;
+  let running = false;
+  let failed = false;
+  let stopped = false;
+  let error: string | undefined;
+  for (const id of ids) {
+    const t = items.find((x) => x.id === id);
+    if (!t) {
+      stopped = true;
+      continue;
+    }
+    bytes += t.bytesDone;
+    totalBytes += t.bytesTotal;
+    if (t.state === "queued" || t.state === "running") running = true;
+    else if (t.state === "failed") {
+      failed = true;
+      error ??= t.error;
+    } else if (t.state === "cancelled") stopped = true;
+  }
+  const outcome: ActivityOutcome = running ? "running" : failed ? "failed" : stopped ? "stopped" : "done";
+  return { outcome, bytes, totalBytes, error };
+}

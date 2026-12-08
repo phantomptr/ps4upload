@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { Bug, CircleHelp, Heart, Info, Sparkles } from "lucide-react";
+import { Activity, Bug, CircleHelp, Heart, Info, Sparkles } from "lucide-react";
 import { Card, PageHeader } from "../components/Card";
 import { useEngineVersion } from "../lib/useEngineVersion";
 import { LANGUAGES, useLangStore, useTr } from "../state/lang";
@@ -30,6 +30,17 @@ export default function Settings() {
             ))}
           </select>
         </label>
+      </Card>
+
+      <Card title={tr("nav_activity")}>
+        <p className="text-sm text-[var(--color-muted)]">{tr("activity_settings_hint")}</p>
+        <Link
+          to="/activity"
+          className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline"
+        >
+          <Activity className="h-4 w-4" aria-hidden />
+          {tr("open_activity")}
+        </Link>
       </Card>
 
       <Card title={tr("nav_bug_report")}>

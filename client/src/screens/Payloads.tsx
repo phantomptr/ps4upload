@@ -5,6 +5,7 @@ import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { logAction } from "../lib/appLog";
+import { track } from "../state/activity";
 import { isDesktopApp, pickPayload } from "../lib/desktop";
 import { errorText } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
@@ -83,7 +84,9 @@ function PayloadsView({ addr }: { addr: string }) {
     logAction(`payload: send ${fileName(path)} to port ${port}`);
     const entry: RecentPayload = { path, lastSent: Date.now(), port };
     try {
-      const sent = await sendPayloadFile(addr, path, port);
+      const sent = await track("payload", fileName(path), { addr, detail: String(port) }, () =>
+        sendPayloadFile(addr, path, port),
+      );
       record({ ...entry, ok: true, bytes: sent.bytes });
       setNotice({ ok: true, text: tr("payloads_sent", { size: formatBytes(sent.bytes), port: sent.port }) });
     } catch (e) {

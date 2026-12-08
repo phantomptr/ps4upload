@@ -17,6 +17,7 @@ import { Card, PageHeader } from "../components/Card";
 import { Dialog } from "../components/Dialog";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { logAction } from "../lib/appLog";
+import { errorWords, useActivity } from "../state/activity";
 import { errorText, needsConnection } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
 import {
@@ -326,15 +327,19 @@ function GameDetails({
   const removeGame = async () => {
     setS({ state: "working", action: "uninstall" });
     logAction(`games: uninstall ${game.titleId}`);
+    const { start, finish } = useActivity.getState();
+    const act = start("uninstall", game.name || game.titleId, { addr, detail: game.titleId, totalBytes: game.size || undefined });
     try {
       await uninstall(addr, game.titleId, "game");
     } catch (e) {
       // Not installed anymore is what was asked for.
       if (!(e instanceof EngineError && e.reason === "not_found")) {
+        finish(act, "failed", { error: errorWords(e) });
         setS({ state: "error", text: errorText(tr, e), connection: needsConnection(e) });
         return;
       }
     }
+    finish(act, "done");
     onUninstalled();
   };
 

@@ -133,14 +133,16 @@ export function useTransfers(everyMs = 2000) {
   }, [poll, everyMs, anyActive]);
 
   const act = useCallback(
-    async (id: string, action: PendingAction) => {
+    async (id: string, action: PendingAction): Promise<boolean> => {
       dispatch({ type: "action_started", id, action });
       logAction(`transfer ${action}: ${id}`);
       try {
         await (action === "cancel" ? cancelTransfer(id) : retryTransfer(id));
         await poll();
+        return true;
       } catch (e) {
         dispatch({ type: "action_failed", id, errorKey: engineErrorKey(e) });
+        return false;
       }
     },
     [poll],
