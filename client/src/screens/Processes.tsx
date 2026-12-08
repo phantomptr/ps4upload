@@ -271,7 +271,11 @@ function PortList({ ps4 }: { ps4: SavedConsole }) {
             ))}
           </ul>
         )}
-        {ports && !ports.complete && <p className="text-[var(--color-warn)]">{tr("ports_incomplete")}</p>}
+        {ports && ports.checked.length > 0 && (
+          <p className="text-xs text-[var(--color-muted)]">
+            {tr("ports_checked")} <span dir="ltr">{ports.checked.join(", ")}</span>
+          </p>
+        )}
       </div>
     </Card>
   );

@@ -1,10 +1,11 @@
 /* Processes and ports over AVA1 (MgmtText JSON in and out; proc_list.c):
  *   proc.list (58)  {}                    -> {ok, procs:[{pid, ppid, name, title_id, app_id, memory_mib,
- *                                             threads, kind, is_self, protected}], self, truncated}
+ *                                             threads, kind, is_self, protected: null|helper|kernel|system}], self, truncated}
  *   proc.kill (60)  {"pid":n, "name"?}    -> {ok:true, pid, name} | {ok:false, err:"protected", why, name}
  *                                            | {ok:false, err:"not_found"|"changed"|"refused"|"bad_request"}
- *   net.ports (147) {"first"?, "last"?}   -> {ok, ports:[{port, proto}], first, last, next, elapsed_ms}
- *                                            (next: the port to go on from, -1 when the range is done)
+ *                                            (only games/apps and homebrew payloads; why: kernel|helper|system)
+ *   net.ports (147) {}                    -> {ok, ports:[{port, proto}] (in use), checked:[ports], next:-1, elapsed_ms}
+ *                                            (a fixed list of ports, see proc_list.c)
  * Each returns 0 with the reply in out, or -1 when it does not fit. */
 #ifndef PS4UPLOAD_PROC_LIST_H
 #define PS4UPLOAD_PROC_LIST_H

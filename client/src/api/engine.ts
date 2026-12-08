@@ -3416,8 +3416,8 @@ export async function cancelSpeedTest(id: string, opts?: RequestOptions): Promis
 // ---------------------------------------------------------------- Processes and ports
 
 export type ProcessKind = "app" | "payload" | "system";
-/** Why the helper never stops a process: its own, the kernel's, or the home screen and core services. */
-export type ProcessGuard = "helper" | "kernel" | "system_core";
+/** Why the helper never stops a process: its own, the kernel's, or one of the PS4's own. */
+export type ProcessGuard = "helper" | "kernel" | "system";
 
 export interface Ps4Process {
   pid: number;
@@ -3436,7 +3436,11 @@ export function parseProcess(v: unknown): Ps4Process | null {
   if (typeof o.pid !== "number" || !Number.isInteger(o.pid)) return null;
   const kind: ProcessKind = o.kind === "app" || o.kind === "payload" ? o.kind : "system";
   const guard: ProcessGuard | null =
-    o.protected === "helper" || o.protected === "kernel" || o.protected === "system_core" ? o.protected : null;
+    o.protected === "helper" || o.protected === "kernel"
+      ? o.protected
+      : o.protected === "system" || o.protected === "system_core"
+        ? "system"
+        : null;
   return {
     pid: o.pid,
     name: str(o, "name") ?? "",
@@ -3456,7 +3460,7 @@ export async function listProcesses(addr: string, opts?: RequestOptions): Promis
   return list.map(parseProcess).filter((p): p is Ps4Process => p !== null);
 }
 
-/** Stops one process. Refused by the helper: 403 `protected`; the pid names another process
+/** Stops one game, app or homebrew payload. Any other process is refused: 403 `protected`; the pid names another process
  *  than `name` now: 409 `changed`; gone: 404 `not_found`. */
 export async function killProcess(addr: string, pid: number, name: string, opts?: RequestOptions): Promise<void> {
   await request("/api/ps4/process/kill", { method: "POST", json: { addr, pid, name }, ...opts });
@@ -3469,13 +3473,14 @@ export interface PortInUse {
 
 export interface PortsInUse {
   ports: PortInUse[];
-  /** false: the scan stopped at its time limit; the list is what was found until then. */
+  /** The ports that were checked (a fixed list of the ones that matter for homebrew and the app). */
+  checked: number[];
   complete: boolean;
 }
 
-/** The ports something on the PS4 holds (takes a few seconds). */
+/** Which of a fixed list of ports something on the PS4 holds. */
 export async function listPorts(addr: string, opts?: RequestOptions): Promise<PortsInUse> {
-  const json = obj(await request(`/api/ps4/net/ports?addr=${q(addr)}`, { timeoutMs: 120_000, ...opts }));
+  const json = obj(await request(`/api/ps4/net/ports?addr=${q(addr)}`, { timeoutMs: 20_000, ...opts }));
   const list = Array.isArray(json.ports) ? json.ports : [];
   const ports: PortInUse[] = [];
   for (const p of list) {
@@ -3484,7 +3489,8 @@ export async function listPorts(addr: string, opts?: RequestOptions): Promise<Po
     ports.push({ port: o.port, proto: o.proto === "udp" ? "udp" : "tcp" });
   }
   ports.sort((a, b) => a.port - b.port || a.proto.localeCompare(b.proto));
-  return { ports, complete: json.complete !== false };
+  const checked = Array.isArray(json.checked) ? json.checked.filter((n): n is number => typeof n === "number") : [];
+  return { ports, checked, complete: json.complete !== false };
 }
 
 // ---------------------------------------------------------------- Messages on the PS4's screen

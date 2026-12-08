@@ -1,5 +1,5 @@
 //! The PS4's processes and the ports in use, through the helper's text methods (`proc.list`,
-//! `proc.kill`, `net.ports`); stopping an install the PS4 accepted (`install.cancel`) and
+//! `proc.kill`, `net.ports`): only games, apps and homebrew payloads can be stopped; stopping an install the PS4 accepted (`install.cancel`) and
 //! ejecting a USB drive (`usb.eject`). The helper itself refuses to kill its own process, the kernel's and
 //! the PS4's home screen and core services; the engine checks the request's shape only.
 
@@ -23,7 +23,7 @@ pub struct AddrQuery {
 
 /// `GET /api/ps4/process/list?addr=` → `{ok:true, procs:[{pid, ppid, name, title_id, app_id,
 /// memory_mib, threads, kind: "app"|"payload"|"system", is_self, protected: null|"helper"|
-/// "kernel"|"system_core"}], self, truncated}`.
+/// "kernel"|"system"}], self, truncated}` (`protected` null only for games, apps and payloads).
 pub async fn process_list(State(st): State<AppState>, Query(q): Query<AddrQuery>) -> Response {
     crate::api::text_call_pub(&st, q.addr, gen::METHOD_PROC_LIST, json!({})).await
 }
@@ -38,8 +38,9 @@ pub struct KillBody {
     pub name: Option<String>,
 }
 
-/// `POST /api/ps4/process/kill {addr, pid, name?}` → `{ok:true, pid, name}`. The helper refuses
-/// its own process, the kernel's and the PS4's home screen and core services: 403 `protected`.
+/// `POST /api/ps4/process/kill {addr, pid, name?}` → `{ok:true, pid, name}`. Only a game or app
+/// (a title id) or a homebrew payload: the helper refuses its own process, the kernel's and every
+/// other process of the PS4's (403 `protected`).
 /// Gone: 404 `not_found`.
 pub async fn process_kill(State(st): State<AppState>, Json(b): Json<KillBody>) -> Response {
     let Some(pid) = b.pid.filter(|p| *p > 1 && *p <= i64::from(i32::MAX)) else {
@@ -57,60 +58,44 @@ pub async fn process_kill(State(st): State<AppState>, Json(b): Json<KillBody>) -
     crate::api::text_call_pub(&st, b.addr, gen::METHOD_PROC_KILL, body).await
 }
 
-/// How long one `net.ports` call may take (the helper stops at 8 s and says where to go on).
-const PORTS_CALL: Duration = Duration::from_secs(15);
-/// The whole scan's limit: what is found by then is answered with `complete: false`.
-const PORTS_TOTAL: Duration = Duration::from_secs(90);
+/// How long the `net.ports` call may take (a fixed list of ports: well under a second).
+const PORTS_CALL: Duration = Duration::from_secs(10);
 
-/// `GET /api/ps4/net/ports?addr=` → `{ports:[{port, proto: "tcp"|"udp"}], complete, elapsed_ms}`:
-/// every port something on the PS4 holds, found by the helper trying to bind each one (nothing is
-/// connected to or sent).
+/// `GET /api/ps4/net/ports?addr=` → `{ports:[{port, proto: "tcp"|"udp"}], checked:[ports],
+/// complete, elapsed_ms}`: which of a fixed list of ports that matter for PS4 homebrew and this
+/// app (FTP, SSH, web, Remote Play, the payload loaders, debug servers, the helper) something on
+/// the PS4 holds, found by the helper trying to bind each one (nothing is connected to or sent).
 pub async fn net_ports(State(st): State<AppState>, Query(q): Query<AddrQuery>) -> Response {
     let (c, addr) = match crate::api::client_and_addr_pub(&st, q.addr) {
         Ok(v) => v,
         Err(r) => return *r,
     };
     let started = Instant::now();
-    let mut ports: Vec<Value> = Vec::new();
-    let mut first: i64 = 1;
-    let mut complete = false;
-    while started.elapsed() < PORTS_TOTAL {
-        let body = json!({ "first": first, "last": 65535 }).to_string();
-        let reply = match c
-            .call(&addr, gen::METHOD_NET_PORTS, body.as_bytes(), PORTS_CALL)
-            .await
-        {
-            Ok(r) => r,
-            Err(e) => return ava1_err(&e),
-        };
-        let Ok(v) = serde_json::from_slice::<Value>(&reply) else {
-            return api_err(
-                StatusCode::BAD_GATEWAY,
-                "unsupported",
-                "the helper's answer was not readable",
-            );
-        };
-        if v.get("ok") != Some(&Value::Bool(true)) {
-            return api_err(
-                StatusCode::BAD_GATEWAY,
-                "unsupported",
-                "the helper did not list the ports",
-            );
-        }
-        if let Some(list) = v.get("ports").and_then(Value::as_array) {
-            ports.extend(list.iter().cloned());
-        }
-        match v.get("next").and_then(Value::as_i64) {
-            Some(n) if n > first && n <= 65535 => first = n,
-            _ => {
-                complete = true;
-                break;
-            }
-        }
+    let reply = match c
+        .call(&addr, gen::METHOD_NET_PORTS, b"{}", PORTS_CALL)
+        .await
+    {
+        Ok(r) => r,
+        Err(e) => return ava1_err(&e),
+    };
+    let Ok(v) = serde_json::from_slice::<Value>(&reply) else {
+        return api_err(
+            StatusCode::BAD_GATEWAY,
+            "unsupported",
+            "the helper's answer was not readable",
+        );
+    };
+    if v.get("ok") != Some(&Value::Bool(true)) {
+        return api_err(
+            StatusCode::BAD_GATEWAY,
+            "unsupported",
+            "the helper did not list the ports",
+        );
     }
     Json(json!({
-        "ports": ports,
-        "complete": complete,
+        "ports": v.get("ports").cloned().unwrap_or_else(|| json!([])),
+        "checked": v.get("checked").cloned().unwrap_or_else(|| json!([])),
+        "complete": true,
         "elapsed_ms": started.elapsed().as_millis() as u64,
     }))
     .into_response()

@@ -1566,7 +1566,7 @@ const zhCN: Translations = {
   net_ps4_side: "应用看不到 PS4 本身用的是 Wi-Fi 还是网线：请在 PS4 的「设定 › 网络」中查看。PS4 接网线最有效。",
   // Processes and ports
   nav_processes: "进程",
-  proc_intro: "PS4 上现在运行的内容，以及上面被占用的端口。你可以停止游戏、应用或 payload；助手绝不会停止自己、内核，以及 PS4 的主屏幕和核心服务。",
+  proc_intro: "PS4 上现在运行的内容，以及正在使用的端口。你可以停止游戏、应用或自制程序 payload；PS4 自己的进程和助手无法在这里停止。",
   proc_title: "正在运行的进程",
   proc_unsupported: "这个助手无法列出进程或端口。请在主页发送最新的助手。",
   proc_filter_placeholder: "按名称、标题 ID 或进程号筛选",
@@ -1575,7 +1575,7 @@ const zhCN: Translations = {
   proc_sort_name: "名称",
   proc_sort_pid: "进程号",
   proc_show_system: "显示系统进程",
-  proc_show_system_hint: "PS4 自己的服务。停止其中一个可能让 PS4 卡死，直到你用电源键重启它。",
+  proc_show_system_hint: "PS4 自己的服务，仅供参考：无法在这里停止。",
   proc_stopped: "已停止 {name}（进程 {pid}）。",
   proc_already_gone: "{name} 已经结束了。",
   proc_none: "没有匹配的结果。",
@@ -1583,7 +1583,6 @@ const zhCN: Translations = {
   proc_stop_title: "停止 {name}？",
   proc_stop_warn_app: "游戏或应用会立即关闭，不会保存。未保存的内容都会丢失。",
   proc_stop_warn_payload: "payload 会立即停止，它正在做的事会被中断。",
-  proc_stop_warn_system: "这是 PS4 自己的服务之一。停止它可能让 PS4 卡死或主屏幕崩溃，之后你需要用电源键重启 PS4 并重新越狱。只有在你清楚它的作用时才停止它。",
   proc_stop: "停止",
   proc_stop_named: "停止 {name}",
   proc_kind_app: "游戏或应用",
@@ -1593,14 +1592,13 @@ const zhCN: Translations = {
   proc_threads: "{n} 个线程",
   proc_guard_helper: "助手本身",
   proc_guard_kernel: "系统内核的一部分",
-  proc_guard_core: "PS4 需要它",
+  proc_guard_core: "PS4 自身系统的一部分",
   ports_title: "已占用的端口",
   ports_scan: "查找已占用的端口",
   ports_scanning: "正在查找…",
-  ports_hint: "助手会逐个尝试 PS4 上的端口，并列出已被占用的端口。不会连接任何东西，也不会发送任何内容。需要几秒钟。",
+  ports_hint: "助手会检查对自制程序和本应用重要的端口（FTP、网页、遥控游戏、payload 加载器、助手），并列出已被占用的端口。不会连接任何东西，也不会发送任何内容。",
   ports_none: "没有端口被占用。",
-  ports_incomplete: "查找达到时间上限而停止：这些是到那时找到的端口。",
-  err_protected: "助手绝不会停止这个进程：PS4 需要它。",
+  err_protected: "助手只会停止游戏、应用和自制程序 payload。这个进程属于 PS4 自身系统，或者就是助手本身。",
   err_changed: "该进程已结束，它的编号现在属于另一个进程。请刷新列表后重试。",
   activity_kind_process_kill: "停止进程",
   activity_filter_console: "PS4 操作",
@@ -1706,6 +1704,8 @@ const zhCN: Translations = {
   fan_confirm_title: "在 {c} °C 时加速风扇？",
   fan_untested: "尚未在 PS4 上试过。",
   fan_unsupported: "这个助手无法更改风扇。请在主页发送最新的助手。",
+  // Processes and ports
+  ports_checked: "已检查的端口：",
 };
 
 export default zhCN;

@@ -27,17 +27,16 @@ export function visibleProcesses(
   return [...shown].sort(by[opts.sort]);
 }
 
-/** The i18n key of the reason a process cannot be stopped, or null when it can. */
+/** The i18n key of the reason a process cannot be stopped, or null when it can: only games, apps
+ *  and homebrew payloads can (the helper refuses everything else too). */
 export function guardKey(p: Ps4Process): string | null {
   if (p.isSelf || p.protected === "helper") return "proc_guard_helper";
   if (p.protected === "kernel") return "proc_guard_kernel";
-  if (p.protected === "system_core") return "proc_guard_core";
+  if (p.protected === "system" || p.kind === "system") return "proc_guard_core";
   return null;
 }
 
-/** The warning a stop shows before it asks: stronger for a system process. */
+/** The warning a stop shows before it asks (only games, apps and payloads are ever stopped). */
 export function stopWarningKey(p: Ps4Process): string {
-  if (p.kind === "app") return "proc_stop_warn_app";
-  if (p.kind === "payload") return "proc_stop_warn_payload";
-  return "proc_stop_warn_system";
+  return p.kind === "app" ? "proc_stop_warn_app" : "proc_stop_warn_payload";
 }

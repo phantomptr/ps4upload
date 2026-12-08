@@ -1566,7 +1566,7 @@ const ko: Translations = {
   net_ps4_side: "PS4 자체가 Wi-Fi인지 케이블인지는 앱이 볼 수 없습니다. PS4의 설정 › 네트워크에서 확인하세요. 그쪽을 케이블로 하는 것이 가장 효과적입니다.",
   // Processes and ports
   nav_processes: "프로세스",
-  proc_intro: "지금 PS4에서 실행 중인 것과 사용 중인 포트입니다. 게임, 앱, 페이로드를 중지할 수 있습니다. 헬퍼는 자기 자신, 커널, PS4의 홈 화면과 핵심 서비스는 절대 중지하지 않습니다.",
+  proc_intro: "지금 PS4에서 실행 중인 것과 사용 중인 포트입니다. 게임, 앱, 홈브루 페이로드는 중지할 수 있습니다. PS4 자체 프로세스와 헬퍼는 여기서 중지할 수 없습니다.",
   proc_title: "실행 중인 프로세스",
   proc_unsupported: "이 헬퍼는 프로세스나 포트를 표시할 수 없습니다. 홈에서 최신 헬퍼를 보내세요.",
   proc_filter_placeholder: "이름, 타이틀 ID 또는 프로세스 번호로 필터",
@@ -1575,7 +1575,7 @@ const ko: Translations = {
   proc_sort_name: "이름",
   proc_sort_pid: "프로세스 번호",
   proc_show_system: "시스템 프로세스 표시",
-  proc_show_system_hint: "PS4 자체 서비스입니다. 하나라도 중지하면 전원 버튼으로 다시 시작할 때까지 PS4가 멈출 수 있습니다.",
+  proc_show_system_hint: "PS4 자체 서비스로, 참고용으로만 표시됩니다. 여기서 중지할 수 없습니다.",
   proc_stopped: "{name}(프로세스 {pid})을(를) 중지했습니다.",
   proc_already_gone: "{name}은(는) 이미 종료되었습니다.",
   proc_none: "일치하는 항목이 없습니다.",
@@ -1583,7 +1583,6 @@ const ko: Translations = {
   proc_stop_title: "{name}을(를) 중지할까요?",
   proc_stop_warn_app: "게임이나 앱이 저장하지 않고 바로 닫힙니다. 저장하지 않은 내용은 모두 사라집니다.",
   proc_stop_warn_payload: "페이로드가 바로 멈춥니다. 하던 작업은 중단됩니다.",
-  proc_stop_warn_system: "PS4 자체 서비스 중 하나입니다. 중지하면 PS4가 멈추거나 홈 화면이 다운될 수 있으며, 그러면 전원 버튼으로 PS4를 다시 시작하고 탈옥을 다시 실행해야 합니다. 무슨 일을 하는지 알 때만 중지하세요.",
   proc_stop: "중지",
   proc_stop_named: "{name} 중지",
   proc_kind_app: "게임 또는 앱",
@@ -1593,14 +1592,13 @@ const ko: Translations = {
   proc_threads: "스레드 {n}개",
   proc_guard_helper: "헬퍼 자신",
   proc_guard_kernel: "시스템 커널의 일부",
-  proc_guard_core: "PS4에 필요함",
+  proc_guard_core: "PS4 시스템의 일부",
   ports_title: "사용 중인 포트",
   ports_scan: "사용 중인 포트 찾기",
   ports_scanning: "찾는 중…",
-  ports_hint: "헬퍼가 PS4의 포트를 하나씩 확인하고 이미 사용 중인 포트를 보여 줍니다. 아무 데도 연결하거나 보내지 않습니다. 몇 초 걸립니다.",
+  ports_hint: "헬퍼가 홈브루와 이 앱에 중요한 포트(FTP, 웹, 리모트 플레이, 페이로드 로더, 헬퍼)를 확인하고 이미 사용 중인 포트를 보여 줍니다. 아무 데도 연결하거나 보내지 않습니다.",
   ports_none: "사용 중인 포트가 없습니다.",
-  ports_incomplete: "시간 제한으로 검색이 멈췄습니다. 그때까지 찾은 포트입니다.",
-  err_protected: "헬퍼는 이 프로세스를 절대 중지하지 않습니다. PS4에 필요하기 때문입니다.",
+  err_protected: "헬퍼는 게임, 앱, 홈브루 페이로드만 중지합니다. 이 프로세스는 PS4 시스템의 일부이거나 헬퍼 자신입니다.",
   err_changed: "그 프로세스는 종료되었고 번호는 이제 다른 프로세스가 쓰고 있습니다. 목록을 새로 고친 다음 다시 시도하세요.",
   activity_kind_process_kill: "프로세스 중지",
   activity_filter_console: "PS4 작업",
@@ -1706,6 +1704,8 @@ const ko: Translations = {
   fan_confirm_title: "{c} °C에서 팬을 빠르게 할까요?",
   fan_untested: "아직 PS4에서 시험하지 않았습니다.",
   fan_unsupported: "이 헬퍼는 팬을 바꿀 수 없습니다. 홈에서 최신 헬퍼를 보내세요.",
+  // Processes and ports
+  ports_checked: "확인한 포트:",
 };
 
 export default ko;

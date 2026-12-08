@@ -1566,7 +1566,7 @@ const tr: Translations = {
   net_ps4_side: "Uygulama PS4'ün kendisinin Wi-Fi mı kablo mu kullandığını göremez: PS4'te Ayarlar › Ağ'a bak. Orada kablo en çok işe yarar.",
   // Processes and ports
   nav_processes: "İşlemler",
-  proc_intro: "PS4'te şu an çalışanlar ve üzerinde bir şeyin tuttuğu bağlantı noktaları. Bir oyunu, uygulamayı veya payload'ı durdurabilirsin; yardımcı kendini, çekirdeği, PS4'ün ana ekranını ve temel hizmetlerini asla durdurmaz.",
+  proc_intro: "PS4'te şu an çalışanlar ve kullanılan bağlantı noktaları. Bir oyunu, uygulamayı veya homebrew payload'ı durdurabilirsin; PS4'ün kendi işlemleri ve yardımcı buradan durdurulamaz.",
   proc_title: "Çalışan işlemler",
   proc_unsupported: "Bu yardımcı işlemleri ve bağlantı noktalarını listeleyemiyor. En yeni yardımcıyı Ana sayfa'dan gönder.",
   proc_filter_placeholder: "Ada, oyun kimliğine veya işlem numarasına göre süz",
@@ -1575,7 +1575,7 @@ const tr: Translations = {
   proc_sort_name: "Ad",
   proc_sort_pid: "İşlem numarası",
   proc_show_system: "Sistem işlemlerini göster",
-  proc_show_system_hint: "PS4'ün kendi hizmetleri. Birini durdurmak, PS4'ü güç düğmesiyle yeniden başlatana kadar donmasına yol açabilir.",
+  proc_show_system_hint: "PS4'ün kendi hizmetleri, yalnızca bilgi için gösterilir: buradan durdurulamazlar.",
   proc_stopped: "{name} (işlem {pid}) durduruldu.",
   proc_already_gone: "{name} zaten sona ermişti.",
   proc_none: "Eşleşen bir şey yok.",
@@ -1583,7 +1583,6 @@ const tr: Translations = {
   proc_stop_title: "{name} durdurulsun mu?",
   proc_stop_warn_app: "Oyun veya uygulama kaydetmeden hemen kapanır. Kaydedilmemiş her şey kaybolur.",
   proc_stop_warn_payload: "Payload hemen durur. Yaptığı iş yarıda kesilir.",
-  proc_stop_warn_system: "Bu, PS4'ün kendi hizmetlerinden biri. Durdurmak PS4'ü dondurabilir veya ana ekranını çökertebilir; o zaman PS4'ü güç düğmesiyle yeniden başlatıp jailbreak'i tekrar çalıştırman gerekir. Yalnızca ne işe yaradığını biliyorsan durdur.",
   proc_stop: "Durdur",
   proc_stop_named: "{name} durdur",
   proc_kind_app: "Oyun veya uygulama",
@@ -1593,14 +1592,13 @@ const tr: Translations = {
   proc_threads: "{n} iş parçacığı",
   proc_guard_helper: "Yardımcının kendisi",
   proc_guard_kernel: "Sistem çekirdeğinin parçası",
-  proc_guard_core: "PS4'ün buna ihtiyacı var",
+  proc_guard_core: "PS4'ün kendi sisteminin parçası",
   ports_title: "Kullanılan bağlantı noktaları",
   ports_scan: "Kullanılan bağlantı noktalarını bul",
   ports_scanning: "Aranıyor…",
-  ports_hint: "Yardımcı PS4'teki her bağlantı noktasını dener ve zaten tutulanları listeler. Hiçbir yere bağlanılmaz, hiçbir şey gönderilmez. Birkaç saniye sürer.",
+  ports_hint: "Yardımcı, homebrew ve bu uygulama için önemli bağlantı noktalarını (FTP, web, Uzaktan Oynatma, payload yükleyicileri, yardımcı) kontrol eder ve zaten tutulanları listeler. Hiçbir yere bağlanılmaz, hiçbir şey gönderilmez.",
   ports_none: "Kullanılan bağlantı noktası yok.",
-  ports_incomplete: "Arama süre sınırına ulaştı: bunlar o ana kadar bulunan bağlantı noktaları.",
-  err_protected: "Yardımcı bu işlemi asla durdurmaz: PS4'ün buna ihtiyacı var.",
+  err_protected: "Yardımcı yalnızca oyunları, uygulamaları ve homebrew payload'ları durdurur. Bu işlem PS4'ün kendi sisteminin parçası ya da yardımcının kendisi.",
   err_changed: "O işlem sona erdi ve numarası artık başka bir işleme ait. Listeyi yenile ve yeniden dene.",
   activity_kind_process_kill: "İşlem durduruldu",
   activity_filter_console: "PS4 işlemleri",
@@ -1706,6 +1704,8 @@ const tr: Translations = {
   fan_confirm_title: "Fan {c} °C'de hızlansın mı?",
   fan_untested: "Henüz bir PS4'te denenmedi.",
   fan_unsupported: "Bu yardımcı fanı değiştiremiyor. En yeni yardımcıyı Ana sayfa'dan gönder.",
+  // Processes and ports
+  ports_checked: "Kontrol edilen bağlantı noktaları:",
 };
 
 export default tr;

@@ -1566,7 +1566,7 @@ const it: Translations = {
   net_ps4_side: "L'app non vede se la PS4 usa Wi-Fi o cavo: guarda in Impostazioni › Rete sulla PS4. Un cavo lì aiuta di più.",
   // Processes and ports
   nav_processes: "Processi",
-  proc_intro: "Cosa è in esecuzione ora sulla PS4 e le porte che qualcosa vi occupa. Puoi fermare un gioco, un'app o un payload; l'assistente non ferma mai se stesso, il kernel, né la schermata Home e i servizi di base della PS4.",
+  proc_intro: "Cosa è in esecuzione ora sulla PS4 e le porte in uso. Puoi fermare un gioco, un'app o un payload homebrew; i processi della PS4 stessa e l'assistente non si possono fermare da qui.",
   proc_title: "Processi in esecuzione",
   proc_unsupported: "Questo assistente non può elencare processi o porte. Invia l'assistente più recente da Home.",
   proc_filter_placeholder: "Filtra per nome, ID titolo o numero di processo",
@@ -1575,7 +1575,7 @@ const it: Translations = {
   proc_sort_name: "Nome",
   proc_sort_pid: "Numero di processo",
   proc_show_system: "Mostra i processi di sistema",
-  proc_show_system_hint: "I servizi della PS4 stessa. Fermarne uno può bloccare la PS4 finché non la riavvii con il tasto di accensione.",
+  proc_show_system_hint: "I servizi della PS4 stessa, mostrati solo a titolo informativo: non si possono fermare da qui.",
   proc_stopped: "{name} (processo {pid}) è stato fermato.",
   proc_already_gone: "{name} era già terminato.",
   proc_none: "Nessun risultato.",
@@ -1583,7 +1583,6 @@ const it: Translations = {
   proc_stop_title: "Fermare {name}?",
   proc_stop_warn_app: "Il gioco o l'app si chiude subito, senza salvare. Tutto ciò che non è salvato va perso.",
   proc_stop_warn_payload: "Il payload si ferma subito. Quello che stava facendo viene interrotto.",
-  proc_stop_warn_system: "È uno dei servizi della PS4 stessa. Fermarlo può bloccare la PS4 o mandare in crash la schermata Home; dovrai poi riavviare la PS4 con il tasto di accensione ed eseguire di nuovo il jailbreak. Fermalo solo se sai cosa fa.",
   proc_stop: "Ferma",
   proc_stop_named: "Ferma {name}",
   proc_kind_app: "Gioco o app",
@@ -1593,14 +1592,13 @@ const it: Translations = {
   proc_threads: "{n} thread",
   proc_guard_helper: "L'assistente stesso",
   proc_guard_kernel: "Parte del kernel di sistema",
-  proc_guard_core: "Serve alla PS4",
+  proc_guard_core: "Parte del sistema della PS4",
   ports_title: "Porte in uso",
   ports_scan: "Trova le porte in uso",
   ports_scanning: "Ricerca…",
-  ports_hint: "L'assistente prova ogni porta sulla PS4 ed elenca quelle già occupate. Non si collega a nulla e non invia nulla. Ci vuole qualche secondo.",
+  ports_hint: "L'assistente controlla le porte che contano per l'homebrew e per questa app (FTP, web, Riproduzione remota, caricatori di payload, l'assistente) ed elenca quelle già occupate. Non si collega a nulla e non invia nulla.",
   ports_none: "Nessuna porta è in uso.",
-  ports_incomplete: "La ricerca ha raggiunto il limite di tempo: queste sono le porte trovate fin lì.",
-  err_protected: "L'assistente non ferma mai questo processo: serve alla PS4.",
+  err_protected: "L'assistente ferma solo giochi, app e payload homebrew. Questo processo fa parte del sistema della PS4 oppure è l'assistente stesso.",
   err_changed: "Quel processo è terminato e il suo numero ora appartiene a un altro. Aggiorna l'elenco e riprova.",
   activity_kind_process_kill: "Processo fermato",
   activity_filter_console: "Azioni sulla PS4",
@@ -1706,6 +1704,8 @@ const it: Translations = {
   fan_confirm_title: "Accelerare la ventola a {c} °C?",
   fan_untested: "Non ancora provato su una PS4.",
   fan_unsupported: "Questo assistente non può cambiare la ventola. Invia l'assistente più recente da Home.",
+  // Processes and ports
+  ports_checked: "Porte controllate:",
 };
 
 export default it;

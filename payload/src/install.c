@@ -347,8 +347,12 @@ static int uninstall(const char *body, size_t len, uint8_t *out, size_t cap, siz
 /* install.cancel (213) {"task":n}: stops an install the PS4 accepted (one this helper started:
  * the installer has the task only after a start) and takes it off the PS4's download list, as
  * the PS4's own Cancel does. Stop through sceBgftServiceDownloadStopTask, then
- * sceBgftServiceIntDownloadUnregisterTask; both looked up at run time like the other installer
- * calls, so a firmware without them answers unavailable and nothing is called.
+ * sceBgftServiceIntDownloadUnregisterTask (only when the stop answered 0); both looked up at run
+ * time like the other installer calls, so a firmware without them answers unavailable and nothing
+ * is called. Both take the 32-bit task id and return an int, as the OpenOrbis toolchain declares
+ * them (include/orbis/Bgft.h: int32_t sceBgftServiceDownloadStopTask(OrbisBgftTaskId),
+ * int32_t sceBgftServiceIntDownloadUnregisterTask(OrbisBgftTaskId)), and PS4 package installers
+ * call them stop first, then unregister.
  *   -> {ok:true, task, unregistered} | {ok:false, err: bad_request|no_task|unavailable|refused, code} */
 int install_cancel_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len) {
     long long task;

@@ -1566,7 +1566,7 @@ const es: Translations = {
   net_ps4_side: "La app no puede ver si la PS4 usa Wi-Fi o cable: mira en Ajustes › Red de la PS4. Un cable ahí es lo que más ayuda.",
   // Processes and ports
   nav_processes: "Procesos",
-  proc_intro: "Lo que se ejecuta ahora en la PS4 y los puertos que algo ocupa en ella. Puedes detener un juego, una app o un payload; el asistente nunca se detiene a sí mismo, ni el kernel, ni la pantalla de inicio ni los servicios básicos de la PS4.",
+  proc_intro: "Lo que se ejecuta ahora en la PS4 y los puertos en uso. Puedes detener un juego, una app o un payload homebrew; los procesos propios de la PS4 y el asistente no se pueden detener desde aquí.",
   proc_title: "Procesos en ejecución",
   proc_unsupported: "Este asistente no puede listar procesos ni puertos. Envía el asistente más reciente desde Inicio.",
   proc_filter_placeholder: "Filtrar por nombre, ID de título o número de proceso",
@@ -1575,7 +1575,7 @@ const es: Translations = {
   proc_sort_name: "Nombre",
   proc_sort_pid: "Número de proceso",
   proc_show_system: "Mostrar procesos del sistema",
-  proc_show_system_hint: "Los servicios propios de la PS4. Detener uno puede congelar la PS4 hasta que la reinicies con su botón de encendido.",
+  proc_show_system_hint: "Los servicios propios de la PS4, solo como información: no se pueden detener desde aquí.",
   proc_stopped: "Se detuvo {name} (proceso {pid}).",
   proc_already_gone: "{name} ya había terminado.",
   proc_none: "No hay coincidencias.",
@@ -1583,7 +1583,6 @@ const es: Translations = {
   proc_stop_title: "¿Detener {name}?",
   proc_stop_warn_app: "El juego o la app se cierra al instante, sin guardar. Se pierde todo lo que no esté guardado.",
   proc_stop_warn_payload: "El payload se detiene al instante. Lo que estuviera haciendo se corta.",
-  proc_stop_warn_system: "Es uno de los servicios propios de la PS4. Detenerlo puede congelar la PS4 o bloquear su pantalla de inicio; entonces tendrás que reiniciar la PS4 con su botón de encendido y volver a hacer el jailbreak. Detenlo solo si sabes lo que hace.",
   proc_stop: "Detener",
   proc_stop_named: "Detener {name}",
   proc_kind_app: "Juego o app",
@@ -1593,14 +1592,13 @@ const es: Translations = {
   proc_threads: "{n} hilos",
   proc_guard_helper: "El propio asistente",
   proc_guard_kernel: "Parte del kernel del sistema",
-  proc_guard_core: "La PS4 lo necesita",
+  proc_guard_core: "Parte del sistema de la PS4",
   ports_title: "Puertos en uso",
   ports_scan: "Buscar puertos en uso",
   ports_scanning: "Buscando…",
-  ports_hint: "El asistente prueba cada puerto de la PS4 y lista los que ya están ocupados. No se conecta a nada ni se envía nada. Tarda unos segundos.",
+  ports_hint: "El asistente revisa los puertos importantes para el homebrew y esta app (FTP, web, Juego remoto, cargadores de payloads, el asistente) y lista los que algo ya ocupa. No se conecta a nada ni se envía nada.",
   ports_none: "Ningún puerto está en uso.",
-  ports_incomplete: "La búsqueda llegó a su límite de tiempo: estos son los puertos encontrados hasta entonces.",
-  err_protected: "El asistente nunca detiene este proceso: la PS4 lo necesita.",
+  err_protected: "El asistente solo detiene juegos, apps y payloads homebrew. Este proceso es parte del sistema de la PS4 o es el propio asistente.",
   err_changed: "Ese proceso terminó y su número ahora pertenece a otro. Actualiza la lista e inténtalo de nuevo.",
   activity_kind_process_kill: "Proceso detenido",
   activity_filter_console: "Acciones en la PS4",
@@ -1706,6 +1704,8 @@ const es: Translations = {
   fan_confirm_title: "¿Acelerar el ventilador a {c} °C?",
   fan_untested: "Aún no se ha probado en una PS4.",
   fan_unsupported: "Este asistente no puede cambiar el ventilador. Envía el asistente más reciente desde Inicio.",
+  // Processes and ports
+  ports_checked: "Puertos revisados:",
 };
 
 export default es;

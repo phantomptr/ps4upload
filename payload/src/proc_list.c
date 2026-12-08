@@ -3,13 +3,14 @@
  * The process list is the PS4 Payload SDK's own `ps` sample: sysctl(KERN_PROC_PROC) and
  * sceKernelGetAppInfo per process. Read-only; no kernel memory is touched.
  *
- * proc.kill sends SIGKILL to one process after the refusals in proc_rules.h, checked here against
- * the process as the kernel describes it now (the app's list may be old): the pid's name and
- * flags are read again with sysctl(KERN_PROC_PID) before the kill.
+ * proc.kill sends SIGKILL only to a game or app (a title id from sceKernelGetAppInfo) or a homebrew
+ * payload (proc_rules.h), checked here against the process as the kernel describes it now (the
+ * app's list may be old): the pid's name, flags and app info are read again before the kill. Every
+ * other process is refused.
  *
- * net.ports finds the ports something listens on by trying to bind each one (the bind fails with
- * EADDRINUSE when it is taken) and closing the socket at once: socket, bind and close only, the
- * calls every network payload makes. Nothing is connected to or sent. */
+ * net.ports checks a fixed list of ports that matter for PS4 homebrew and this app (PORTS below),
+ * TCP and UDP, by trying to bind each one (the bind fails with EADDRINUSE when it is taken) and
+ * closing the socket at once: socket, bind and close only. Nothing is connected to or sent. */
 #include "proc_list.h"
 
 #include <arpa/inet.h>
@@ -97,7 +98,7 @@ int proc_list_rpc(uint8_t *out, size_t cap, size_t *out_len) {
         proc_rules_escape(ki->ki_comm, (unsigned)sizeof ki->ki_comm, comm, (unsigned)sizeof comm);
         proc_rules_escape(ai.title_id, (unsigned)sizeof ai.title_id, tid, (unsigned)sizeof tid);
         kind = proc_rules_kind(comm, ai.app_id, tid);
-        why = proc_rules_refusal(ki->ki_pid, self, comm, ki->ki_flag);
+        why = proc_rules_refusal(ki->ki_pid, self, comm, ki->ki_flag, kind);
         mib = (double)ki->ki_rssize * (double)getpagesize() / (1024.0 * 1024.0);
         if (at + 400 >= cap) { /* room for this entry and the tail */
             truncated = 1;
@@ -151,7 +152,14 @@ int proc_kill_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t
     /* The app names the process it showed: a pid reused since by another one is not killed. */
     if (apps_json_str(body, len, "name", name, sizeof name) == 0 && name[0] && strncmp(name, comm, sizeof name - 1) != 0)
         return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"changed\",\"name\":\"%s\"}", comm);
-    why = proc_rules_refusal((int)pid, (int)getpid(), comm, flags);
+    {
+        proc_app_info_t ai;
+        char tid[32];
+        memset(&ai, 0, sizeof ai);
+        if (sceKernelGetAppInfo((pid_t)pid, &ai) != 0) memset(&ai, 0, sizeof ai);
+        proc_rules_escape(ai.title_id, (unsigned)sizeof ai.title_id, tid, (unsigned)sizeof tid);
+        why = proc_rules_refusal((int)pid, (int)getpid(), comm, flags, proc_rules_kind(comm, ai.app_id, tid));
+    }
     if (why) {
         fprintf(stderr, "[proc] kill %lld (%s) refused: %s\n", pid, comm, why);
         return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"protected\",\"why\":\"%s\",\"name\":\"%s\"}", why, comm);
@@ -191,41 +199,41 @@ static long long mono_ms(void) {
     return (long long)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
 }
 
+/* The ports that matter for PS4 homebrew and this app: FTP (21, 2121), SSH (22), web (80, 443,
+ * 8080), Remote Play's discovery and session (987, 9295-9297), payload loaders (9020, 9021, 9090),
+ * GoldHEN's klog and other debug servers (3232, 1337), the helper (9130, 9131), and 12800. */
+static const int PORTS[] = { 21, 22, 80, 443, 987, 1337, 2121, 3232, 8080, 9020, 9021, 9090, 9130, 9131, 9295, 9296, 9297, 12800 };
+
 int net_ports_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len) {
     static const int types[2] = { SOCK_STREAM, SOCK_DGRAM };
-    long long first = 1, last = 65535, v;
     long long t0 = mono_ms();
-    size_t at;
-    int w, count = 0, port, t, next = -1;
-    if (apps_json_int(body, len, "first", &v) == 0) first = v;
-    if (apps_json_int(body, len, "last", &v) == 0) last = v;
-    if (first < 1 || last > 65535 || first > last) return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"bad_request\"}");
+    size_t at, i;
+    int w, count = 0, t;
+    (void)body;
+    (void)len;
     w = snprintf((char *)out, cap, "{\"ok\":true,\"ports\":[");
     if (w < 0 || (size_t)w >= cap) return -1;
     at = (size_t)w;
-    for (port = (int)first; port <= (int)last; port++) {
-        /* A long scan stops at 8 s (the engine waits 10 s for an answer) and says where to go on. */
-        if ((port & 255) == 0 && mono_ms() - t0 > 8000) {
-            next = port;
-            break;
-        }
+    for (i = 0; i < sizeof PORTS / sizeof PORTS[0]; i++) {
         for (t = 0; t < 2; t++) {
             /* The wildcard bind conflicts with a socket on any address: one call finds every holder. */
-            if (held(types[t], htonl(INADDR_ANY), port) != 1) continue;
-            if (at + 96 >= cap) {
-                next = port;
-                break;
-            }
-            w = snprintf((char *)out + at, cap - at, "%s{\"port\":%d,\"proto\":\"%s\"}", count ? "," : "", port,
+            if (held(types[t], htonl(INADDR_ANY), PORTS[i]) != 1) continue;
+            w = snprintf((char *)out + at, cap - at, "%s{\"port\":%d,\"proto\":\"%s\"}", count ? "," : "", PORTS[i],
                          t == 0 ? "tcp" : "udp");
             if (w < 0 || (size_t)w >= cap - at) return -1;
             at += (size_t)w;
             count++;
         }
-        if (next >= 0) break;
     }
-    w = snprintf((char *)out + at, cap - at, "],\"first\":%lld,\"last\":%lld,\"next\":%d,\"elapsed_ms\":%lld}", first, last,
-                 next, mono_ms() - t0);
+    w = snprintf((char *)out + at, cap - at, "],\"checked\":[");
+    if (w < 0 || (size_t)w >= cap - at) return -1;
+    at += (size_t)w;
+    for (i = 0; i < sizeof PORTS / sizeof PORTS[0]; i++) {
+        w = snprintf((char *)out + at, cap - at, "%s%d", i ? "," : "", PORTS[i]);
+        if (w < 0 || (size_t)w >= cap - at) return -1;
+        at += (size_t)w;
+    }
+    w = snprintf((char *)out + at, cap - at, "],\"next\":-1,\"elapsed_ms\":%lld}", mono_ms() - t0);
     if (w < 0 || (size_t)w >= cap - at) return -1;
     *out_len = at + (size_t)w;
     return 0;

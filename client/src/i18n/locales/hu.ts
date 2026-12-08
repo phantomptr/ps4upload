@@ -1566,7 +1566,7 @@ const hu: Translations = {
   net_ps4_side: "Az alkalmazás nem látja, hogy maga a PS4 Wi-Fi-t vagy kábelt használ: nézd meg a PS4 Beállítások › Hálózat menüjében. Ott a kábel segít a legtöbbet.",
   // Processes and ports
   nav_processes: "Folyamatok",
-  proc_intro: "Mi fut most a PS4-en, és mely portokat foglal rajta valami. Leállíthatsz egy játékot, alkalmazást vagy payloadot; a segéd soha nem állítja le önmagát, a kernelt, sem a PS4 kezdőképernyőjét és alapvető szolgáltatásait.",
+  proc_intro: "Mi fut most a PS4-en, és mely portok foglaltak. Leállíthatsz egy játékot, alkalmazást vagy homebrew payloadot; a PS4 saját folyamatait és a segédet innen nem lehet leállítani.",
   proc_title: "Futó folyamatok",
   proc_unsupported: "Ez a segéd nem tudja listázni a folyamatokat és portokat. Küldd el a legújabb segédet a Kezdőlapról.",
   proc_filter_placeholder: "Szűrés név, címazonosító vagy folyamatszám szerint",
@@ -1575,7 +1575,7 @@ const hu: Translations = {
   proc_sort_name: "Név",
   proc_sort_pid: "Folyamatszám",
   proc_show_system: "Rendszerfolyamatok mutatása",
-  proc_show_system_hint: "A PS4 saját szolgáltatásai. Ha leállítasz egyet, a PS4 lefagyhat, amíg újra nem indítod a bekapcsológombjával.",
+  proc_show_system_hint: "A PS4 saját szolgáltatásai, csak tájékoztatásul: innen nem állíthatók le.",
   proc_stopped: "{name} ({pid}. folyamat) leállt.",
   proc_already_gone: "{name} már véget ért.",
   proc_none: "Nincs találat.",
@@ -1583,7 +1583,6 @@ const hu: Translations = {
   proc_stop_title: "Leállítod: {name}?",
   proc_stop_warn_app: "A játék vagy alkalmazás azonnal bezárul, mentés nélkül. Ami nincs mentve, elvész.",
   proc_stop_warn_payload: "A payload azonnal leáll. Amit éppen csinált, félbeszakad.",
-  proc_stop_warn_system: "Ez a PS4 egyik saját szolgáltatása. A leállítása lefagyaszthatja a PS4-et vagy összeomlaszthatja a kezdőképernyőjét, és akkor a bekapcsológombbal újra kell indítanod a PS4-et, majd újra futtatnod a jailbreaket. Csak akkor állítsd le, ha tudod, mire való.",
   proc_stop: "Leállítás",
   proc_stop_named: "{name} leállítása",
   proc_kind_app: "Játék vagy alkalmazás",
@@ -1593,14 +1592,13 @@ const hu: Translations = {
   proc_threads: "{n} szál",
   proc_guard_helper: "Maga a segéd",
   proc_guard_kernel: "A rendszerkernel része",
-  proc_guard_core: "A PS4-nek szüksége van rá",
+  proc_guard_core: "A PS4 rendszerének része",
   ports_title: "Foglalt portok",
   ports_scan: "Foglalt portok keresése",
   ports_scanning: "Keresés…",
-  ports_hint: "A segéd kipróbál minden portot a PS4-en, és listázza azokat, amelyeket már foglal valami. Semmihez nem kapcsolódik, és semmit nem küld. Néhány másodpercig tart.",
+  ports_hint: "A segéd ellenőrzi a homebrew és ez az alkalmazás szempontjából fontos portokat (FTP, web, Távoli lejátszás, payload-betöltők, a segéd), és listázza azokat, amelyeket már foglal valami. Semmihez nem kapcsolódik, és semmit nem küld.",
   ports_none: "Egyik port sem foglalt.",
-  ports_incomplete: "A keresés elérte az időkorlátot: ezek az addig talált portok.",
-  err_protected: "A segéd soha nem állítja le ezt a folyamatot: a PS4-nek szüksége van rá.",
+  err_protected: "A segéd csak játékokat, alkalmazásokat és homebrew payloadokat állít le. Ez a folyamat a PS4 rendszerének része, vagy maga a segéd.",
   err_changed: "Ez a folyamat véget ért, és a száma most egy másikhoz tartozik. Frissítsd a listát, és próbáld újra.",
   activity_kind_process_kill: "Folyamat leállítva",
   activity_filter_console: "PS4-műveletek",
@@ -1706,6 +1704,8 @@ const hu: Translations = {
   fan_confirm_title: "Felpörögjön a ventilátor {c} °C-nál?",
   fan_untested: "PS4-en még nincs kipróbálva.",
   fan_unsupported: "Ez a segéd nem tudja módosítani a ventilátort. Küldd el a legújabb segédet a Kezdőlapról.",
+  // Processes and ports
+  ports_checked: "Ellenőrzött portok:",
 };
 
 export default hu;

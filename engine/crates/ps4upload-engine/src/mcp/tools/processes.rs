@@ -13,8 +13,8 @@ pub(super) fn tools() -> Vec<ToolDef> {
             title: "List a PS4's processes",
             description: "Every process on the PS4: pid, name, title id and app id for a game, \
                           memory in MiB, threads, kind (app, payload or system), and `protected` \
-                          when the helper never stops it (the helper itself, the kernel's, the \
-                          home screen and core services).",
+                          when the helper never stops it: everything but games, apps and homebrew \
+                          payloads (the helper itself, the kernel's and every system process).",
             kind: Kind::Read,
             schema: object(json!({ "console": console() }), &["console"]),
             run: route!(path: "/api/ps4/process/list", done: "The PS4's processes."),
@@ -22,12 +22,11 @@ pub(super) fn tools() -> Vec<ToolDef> {
         ToolDef {
             name: "processes_kill",
             title: "Stop a process on a PS4",
-            description: "Stops (SIGKILL) one process on the PS4. Anything unsaved in it is lost, \
-                          and stopping a system process can freeze the PS4 until it is restarted \
-                          by hand. The helper refuses its own process, the kernel's and the home \
-                          screen and core services. Give the name the list showed: if the pid now \
-                          belongs to another process nothing is stopped. Confirm with the user \
-                          first, naming the process.",
+            description: "Stops (SIGKILL) one game, app or homebrew payload on the PS4; anything \
+                          unsaved in it is lost. Every other process (the helper, the kernel's, all \
+                          of the PS4's own services) is refused. Give the name the list showed: if \
+                          the pid now belongs to another process nothing is stopped. Confirm with \
+                          the user first, naming the process.",
             kind: Kind::Destructive { idempotent: false },
             schema: object(
                 json!({
@@ -42,9 +41,10 @@ pub(super) fn tools() -> Vec<ToolDef> {
         ToolDef {
             name: "net_ports",
             title: "Ports in use on a PS4",
-            description: "The TCP and UDP ports something on the PS4 holds, found by the helper \
-                          trying to bind each one (nothing is connected to or sent). Takes a few \
-                          seconds.",
+            description: "Which of a fixed list of ports that matter for PS4 homebrew and this app \
+                          (FTP, SSH, web, Remote Play, payload loaders, debug servers, the helper) \
+                          something on the PS4 holds, found by the helper trying to bind each one \
+                          (nothing is connected to or sent).",
             kind: Kind::Read,
             schema: object(json!({ "console": console() }), &["console"]),
             run: route!(path: "/api/ps4/net/ports", done: "The ports in use on the PS4."),

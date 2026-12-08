@@ -1566,7 +1566,7 @@ const ja: Translations = {
   net_ps4_side: "PS4 自体が Wi-Fi かケーブルかはアプリから見えません。PS4 の［設定］›［ネットワーク］で確認してください。そこをケーブルにするのが最も効果的です。",
   // Processes and ports
   nav_processes: "プロセス",
-  proc_intro: "いま PS4 で動いているものと、使用中のポートです。ゲーム、アプリ、ペイロードは停止できます。ヘルパー自身、カーネル、PS4 のホーム画面と基本サービスは決して停止しません。",
+  proc_intro: "いま PS4 で動いているものと、使用中のポートです。ゲーム、アプリ、homebrew のペイロードは停止できます。PS4 自身のプロセスとヘルパーは、ここからは停止できません。",
   proc_title: "実行中のプロセス",
   proc_unsupported: "このヘルパーはプロセスやポートを一覧表示できません。ホームから最新のヘルパーを送ってください。",
   proc_filter_placeholder: "名前、タイトル ID、プロセス番号で絞り込み",
@@ -1575,7 +1575,7 @@ const ja: Translations = {
   proc_sort_name: "名前",
   proc_sort_pid: "プロセス番号",
   proc_show_system: "システムプロセスを表示",
-  proc_show_system_hint: "PS4 自身のサービスです。停止すると、電源ボタンで再起動するまで PS4 が固まることがあります。",
+  proc_show_system_hint: "PS4 自身のサービスで、参考として表示しています。ここからは停止できません。",
   proc_stopped: "{name}（プロセス {pid}）を停止しました。",
   proc_already_gone: "{name} はすでに終了していました。",
   proc_none: "一致するものはありません。",
@@ -1583,7 +1583,6 @@ const ja: Translations = {
   proc_stop_title: "{name} を停止しますか？",
   proc_stop_warn_app: "ゲームまたはアプリは保存せずにすぐ終了します。保存していない内容は失われます。",
   proc_stop_warn_payload: "ペイロードはすぐに停止します。実行中の処理は中断されます。",
-  proc_stop_warn_system: "これは PS4 自身のサービスです。停止すると PS4 が固まったりホーム画面がクラッシュしたりすることがあり、その場合は電源ボタンで PS4 を再起動し、もう一度脱獄する必要があります。何をするものか分かっている場合にだけ停止してください。",
   proc_stop: "停止",
   proc_stop_named: "{name} を停止",
   proc_kind_app: "ゲームまたはアプリ",
@@ -1593,14 +1592,13 @@ const ja: Translations = {
   proc_threads: "{n} スレッド",
   proc_guard_helper: "ヘルパー自身",
   proc_guard_kernel: "システムカーネルの一部",
-  proc_guard_core: "PS4 に必要",
+  proc_guard_core: "PS4 のシステムの一部",
   ports_title: "使用中のポート",
   ports_scan: "使用中のポートを探す",
   ports_scanning: "探しています…",
-  ports_hint: "ヘルパーが PS4 の各ポートを試し、すでに使われているものを一覧にします。どこにも接続せず、何も送信しません。数秒かかります。",
+  ports_hint: "ヘルパーが homebrew とこのアプリに関係するポート（FTP、Web、リモートプレイ、ペイロードローダー、ヘルパー）を確認し、すでに使われているものを一覧にします。どこにも接続せず、何も送信しません。",
   ports_none: "使用中のポートはありません。",
-  ports_incomplete: "制限時間で検索を止めました。それまでに見つかったポートです。",
-  err_protected: "ヘルパーはこのプロセスを決して停止しません。PS4 に必要なためです。",
+  err_protected: "ヘルパーが停止するのは、ゲーム、アプリ、homebrew のペイロードだけです。このプロセスは PS4 のシステムの一部か、ヘルパー自身です。",
   err_changed: "そのプロセスは終了し、その番号は今は別のプロセスのものです。一覧を更新してもう一度お試しください。",
   activity_kind_process_kill: "プロセス停止",
   activity_filter_console: "PS4 の操作",
@@ -1706,6 +1704,8 @@ const ja: Translations = {
   fan_confirm_title: "{c} °C でファンの回転を上げますか？",
   fan_untested: "まだ PS4 では試していません。",
   fan_unsupported: "このヘルパーはファンを変更できません。ホームから最新のヘルパーを送ってください。",
+  // Processes and ports
+  ports_checked: "確認したポート:",
 };
 
 export default ja;

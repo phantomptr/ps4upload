@@ -8413,7 +8413,7 @@
     },
     "/api/ps4/net/ports": {
       "get": {
-        "description": "`GET /api/ps4/net/ports?addr=` → `{ports:[{port, proto: \"tcp\"|\"udp\"}], complete, elapsed_ms}`:\nevery port something on the PS4 holds, found by the helper trying to bind each one (nothing is\nconnected to or sent).",
+        "description": "`GET /api/ps4/net/ports?addr=` → `{ports:[{port, proto: \"tcp\"|\"udp\"}], checked:[ports],\ncomplete, elapsed_ms}`: which of a fixed list of ports that matter for PS4 homebrew and this\napp (FTP, SSH, web, Remote Play, the payload loaders, debug servers, the helper) something on\nthe PS4 holds, found by the helper trying to bind each one (nothing is connected to or sent).",
         "parameters": [
           {
             "in": "query",
@@ -8437,14 +8437,12 @@
               "application/json": {
                 "schema": {
                   "properties": {
+                    "checked": {},
                     "complete": {
                       "type": "boolean"
                     },
                     "elapsed_ms": {},
-                    "ports": {
-                      "items": {},
-                      "type": "array"
-                    }
+                    "ports": {}
                   },
                   "type": "object"
                 }
@@ -8839,7 +8837,7 @@
     },
     "/api/ps4/process/kill": {
       "post": {
-        "description": "`POST /api/ps4/process/kill {addr, pid, name?}` → `{ok:true, pid, name}`. The helper refuses\nits own process, the kernel's and the PS4's home screen and core services: 403 `protected`.\nGone: 404 `not_found`.",
+        "description": "`POST /api/ps4/process/kill {addr, pid, name?}` → `{ok:true, pid, name}`. Only a game or app\n(a title id) or a homebrew payload: the helper refuses its own process, the kernel's and every\nother process of the PS4's (403 `protected`).\nGone: 404 `not_found`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -8893,7 +8891,7 @@
     },
     "/api/ps4/process/list": {
       "get": {
-        "description": "`GET /api/ps4/process/list?addr=` → `{ok:true, procs:[{pid, ppid, name, title_id, app_id,\nmemory_mib, threads, kind: \"app\"|\"payload\"|\"system\", is_self, protected: null|\"helper\"|\n\"kernel\"|\"system_core\"}], self, truncated}`.",
+        "description": "`GET /api/ps4/process/list?addr=` → `{ok:true, procs:[{pid, ppid, name, title_id, app_id,\nmemory_mib, threads, kind: \"app\"|\"payload\"|\"system\", is_self, protected: null|\"helper\"|\n\"kernel\"|\"system\"}], self, truncated}` (`protected` null only for games, apps and payloads).",
         "parameters": [
           {
             "in": "query",

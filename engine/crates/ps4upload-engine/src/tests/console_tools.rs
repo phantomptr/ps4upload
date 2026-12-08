@@ -12,7 +12,7 @@ async fn processes_are_listed_and_only_unprotected_ones_stopped() {
     assert_eq!(code, 200, "{v}");
     let procs = v["procs"].as_array().unwrap();
     assert_eq!(procs.len(), 4, "{v}");
-    assert_eq!(procs[1]["protected"], "system_core");
+    assert_eq!(procs[1]["protected"], "system");
 
     // The home screen: the helper refuses, the engine says so.
     let (code, v) = req(
@@ -74,7 +74,7 @@ async fn processes_are_listed_and_only_unprotected_ones_stopped() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn ports_are_gathered_over_the_helpers_pages() {
+async fn the_ports_in_use_come_from_the_helpers_fixed_list() {
     let node = TestNode::start().await;
     let a = start(state(Some(node.client.clone()))).await;
     let (code, v) = req(a, "GET", "/api/ps4/net/ports?addr=127.0.0.1", b"").await;
@@ -86,6 +86,7 @@ async fn ports_are_gathered_over_the_helpers_pages() {
         .map(|p| p["port"].as_u64().unwrap())
         .collect();
     assert_eq!(ports, [21, 2121, 9130, 9131]);
+    assert_eq!(v["checked"].as_array().unwrap().len(), 6, "{v}");
     assert_eq!(v["complete"], true);
 }
 

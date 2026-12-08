@@ -175,9 +175,9 @@ both (`cleaned` says whether the PS4's copy went). It ignores the upload speed l
 
 | Route | Answer |
 |---|---|
-| `GET /api/ps4/process/list?addr=` | `{"ok":true,"procs":[{"pid","ppid","name","title_id","app_id","memory_mib","threads","kind":"app"\|"payload"\|"system","is_self":bool,"protected":null\|"helper"\|"kernel"\|"system_core"}],"self","truncated":bool}` |
-| `POST /api/ps4/process/kill` `{"addr","pid","name"?}` | `{"ok":true,"pid","name"}` (SIGKILL). The helper refuses its own process, the kernel's and the home screen and core services (SceShellUI, SceShellCore, SceSysCore, mini-syscore, SceSysAvControl, GnmCompositor): 403 `protected`; the pid now names another process than `name`: 409 `changed`; gone: 404 `not_found`; pid 0 or 1: 400 `bad_request` |
-| `GET /api/ps4/net/ports?addr=` | `{"ports":[{"port","proto":"tcp"\|"udp"}],"complete":bool,"elapsed_ms"}`: the ports something holds, found by the helper trying to bind each one (no connection, nothing sent); a few seconds |
+| `GET /api/ps4/process/list?addr=` | `{"ok":true,"procs":[{"pid","ppid","name","title_id","app_id","memory_mib","threads","kind":"app"\|"payload"\|"system","is_self":bool,"protected":null\|"helper"\|"kernel"\|"system"}],"self","truncated":bool}`. `kind`: `app` has a title id (sceKernelGetAppInfo) that is not Sony's NPXS; `payload` has no app id and a name ending `.elf` that is not one of Sony's (Sce*, mini-syscore, GnmCompositor, orbis_*, fs_cleaner) |
+| `POST /api/ps4/process/kill` `{"addr","pid","name"?}` | `{"ok":true,"pid","name"}` (SIGKILL). Only a game, app or homebrew payload: the helper refuses its own process, the kernel's and every other process of the PS4's own (403 `protected`); the pid now names another process than `name`: 409 `changed`; gone: 404 `not_found`; pid 0 or 1: 400 `bad_request` |
+| `GET /api/ps4/net/ports?addr=` | `{"ports":[{"port","proto":"tcp"\|"udp"}],"checked":[ports],"complete":true,"elapsed_ms"}`: which of a fixed list of ports something holds (21, 22, 80, 443, 987, 1337, 2121, 3232, 8080, 9020, 9021, 9090, 9130, 9131, 9295-9297, 12800: FTP, SSH, web, Remote Play, payload loaders, debug servers, the helper), TCP and UDP, found by the helper trying to bind each one (no connection, nothing sent) |
 
 Not tried on a PS4 yet. An older helper answers these with 501 `unsupported`.
 
@@ -385,7 +385,7 @@ hours, and none survive an engine restart. Not tried on a PS4 yet.
 
 | `POST /api/ps4/install/stream` `{"addr","src":"<.pkg on this computer>"}` | **Stream & install**: `{"ok":true,"task","content_id","title_id","type","size","patch","url"}`; follow it with `install/status` |
 | `POST /api/ps4/uninstall` `{"addr","title_id","what"?: "game"\|"patch"}` | `{"ok":true,"title_id"}`; not installed: 404 `not_found` |
-| `POST /api/ps4/install/cancel` `{"addr","task"}` | `{"ok":true,"task","unregistered":bool}`: stops an install the PS4 accepted and takes it off its download list (`unregistered` false: stopped but maybe still listed). The helper knows only the installs it started since it last started: 404 `not_found`; a PS4 without the call: 501 `unsupported`; the PS4 says no: 409 `refused`. Not tried on a PS4 yet |
+| `POST /api/ps4/install/cancel` `{"addr","task"}` | `{"ok":true,"task","unregistered":bool}`: stops an install the PS4 accepted and takes it off its download list (`unregistered` false: stopped but maybe still listed). The helper knows only the installs it started since it last started: 404 `not_found`; a PS4 without the call: 501 `unsupported`; the PS4 says no: 409 `refused`. The calls (`sceBgftServiceDownloadStopTask`, then `sceBgftServiceIntDownloadUnregisterTask`, each taking the 32-bit task id) are as the OpenOrbis toolchain's `include/orbis/Bgft.h` declares them and PS4 package installers call them. Not tried on a PS4 yet |
 
 **Install from a link**: `install/stream` (and `install/preflight`, `library/package`) also
 take an `http://` or `https://` link as `src`/`path`. The engine asks the link for its size
@@ -781,7 +781,7 @@ follows the annotations asks you first; keep them on "ask" in your assistant:
 | `cleanup_apply` | Delete leftovers (package files, unfinished uploads, empty folders) in the PS4's data folder |
 | `power_control` | Rest mode, reboot or power off (a reboot ends the jailbreak) |
 | `hw_fan_threshold` | Change the temperature at which the PS4's fan speeds up (hardware behaviour) |
-| `processes_kill` | Stop a process on the PS4 (anything unsaved in it is lost) |
+| `processes_kill` | Stop a game, app or homebrew payload on the PS4 (anything unsaved in it is lost) |
 | `files_move` | Move a file or folder on the PS4 (the old path is gone) |
 | `files_write` | Write a text file on the PS4 (with `overwrite`, replaces one) |
 | `install_cancel_on_console` | Stop an install the PS4 accepted (what it installed so far is not kept) |

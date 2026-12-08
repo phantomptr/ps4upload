@@ -1566,7 +1566,7 @@ const ptBR: Translations = {
   net_ps4_side: "O app não vê se o próprio PS4 usa Wi-Fi ou cabo: veja em Configurações › Rede no PS4. Um cabo ali é o que mais ajuda.",
   // Processes and ports
   nav_processes: "Processos",
-  proc_intro: "O que está rodando no PS4 agora e as portas que algo nele ocupa. Você pode parar um jogo, um app ou um payload; o assistente nunca para a si mesmo, o kernel, nem a tela inicial e os serviços principais do PS4.",
+  proc_intro: "O que está rodando no PS4 agora e as portas em uso. Você pode parar um jogo, um app ou um payload homebrew; os processos do próprio PS4 e o assistente não podem ser parados por aqui.",
   proc_title: "Processos em execução",
   proc_unsupported: "Este assistente não consegue listar processos nem portas. Envie o assistente mais novo pelo Início.",
   proc_filter_placeholder: "Filtrar por nome, ID do título ou número do processo",
@@ -1575,7 +1575,7 @@ const ptBR: Translations = {
   proc_sort_name: "Nome",
   proc_sort_pid: "Número do processo",
   proc_show_system: "Mostrar processos do sistema",
-  proc_show_system_hint: "Os serviços do próprio PS4. Parar um deles pode travar o PS4 até você reiniciá-lo pelo botão de energia.",
+  proc_show_system_hint: "Os serviços do próprio PS4, mostrados só para informação: não podem ser parados por aqui.",
   proc_stopped: "{name} (processo {pid}) foi parado.",
   proc_already_gone: "{name} já tinha terminado.",
   proc_none: "Nada encontrado.",
@@ -1583,7 +1583,6 @@ const ptBR: Translations = {
   proc_stop_title: "Parar {name}?",
   proc_stop_warn_app: "O jogo ou app fecha na hora, sem salvar. Tudo o que não foi salvo se perde.",
   proc_stop_warn_payload: "O payload para na hora. O que ele estava fazendo é interrompido.",
-  proc_stop_warn_system: "Este é um dos serviços do próprio PS4. Pará-lo pode travar o PS4 ou derrubar a tela inicial, e aí você terá que reiniciar o PS4 pelo botão de energia e fazer o jailbreak de novo. Pare-o só se souber o que ele faz.",
   proc_stop: "Parar",
   proc_stop_named: "Parar {name}",
   proc_kind_app: "Jogo ou app",
@@ -1593,14 +1592,13 @@ const ptBR: Translations = {
   proc_threads: "{n} threads",
   proc_guard_helper: "O próprio assistente",
   proc_guard_kernel: "Parte do kernel do sistema",
-  proc_guard_core: "O PS4 precisa dele",
+  proc_guard_core: "Parte do sistema do PS4",
   ports_title: "Portas em uso",
   ports_scan: "Encontrar portas em uso",
   ports_scanning: "Procurando…",
-  ports_hint: "O assistente testa cada porta do PS4 e lista as que já estão ocupadas. Nada é conectado nem enviado. Leva alguns segundos.",
+  ports_hint: "O assistente verifica as portas que importam para homebrew e para este app (FTP, web, Reprodução Remota, carregadores de payloads, o assistente) e lista as que algo já ocupa. Nada é conectado nem enviado.",
   ports_none: "Nenhuma porta está em uso.",
-  ports_incomplete: "A busca atingiu o limite de tempo: estas são as portas encontradas até então.",
-  err_protected: "O assistente nunca para este processo: o PS4 precisa dele.",
+  err_protected: "O assistente só para jogos, apps e payloads homebrew. Este processo faz parte do sistema do PS4 ou é o próprio assistente.",
   err_changed: "Esse processo terminou e o número dele agora pertence a outro. Atualize a lista e tente de novo.",
   activity_kind_process_kill: "Processo parado",
   activity_filter_console: "Ações no PS4",
@@ -1706,6 +1704,8 @@ const ptBR: Translations = {
   fan_confirm_title: "Acelerar a ventoinha a {c} °C?",
   fan_untested: "Ainda não testado em um PS4.",
   fan_unsupported: "Este assistente não consegue mudar a ventoinha. Envie o assistente mais novo pelo Início.",
+  // Processes and ports
+  ports_checked: "Portas verificadas:",
 };
 
 export default ptBR;

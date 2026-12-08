@@ -61,10 +61,10 @@ What's new in PS4Upload, written for humans.
   (pairing codes, finished installs), with Clear. When an install the PS4 accepted finishes or
   fails, the PS4 now says so on its screen. Not tried on a PS4 yet.
 - **Processes.** A new screen lists what runs on the PS4: games, apps, payloads and, when you ask,
-  the PS4's own services, with their memory. You can stop a game, an app or a payload after
-  confirming; stopping a system service asks with a stronger warning. The helper never stops
-  itself, the kernel or the PS4's home screen and core services. The same screen finds the ports
-  something on the PS4 holds (nothing is connected to or sent). Not tried on a PS4 yet.
+  the PS4's own services, with their memory. You can stop a game, an app or a homebrew payload
+  after confirming; the PS4's own processes and the helper can't be stopped. The same screen
+  checks which of the ports that matter for homebrew and this app are in use (nothing is connected
+  to or sent). Not tried on a PS4 yet.
 - **Upload an archive, extracted on the way.** In Files, pick a `.zip`, `.7z` or `.rar` (for a
   multi-part `.rar`, its first part) and its files land already unpacked in the folder you are in,
   with the archive's own folders. It is unpacked on your computer while it uploads, so the archive

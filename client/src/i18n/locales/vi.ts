@@ -1566,7 +1566,7 @@ const vi: Translations = {
   net_ps4_side: "Ứng dụng không thấy được PS4 dùng Wi-Fi hay cáp: hãy xem Cài đặt › Mạng trên PS4. Dùng cáp ở đó cải thiện nhiều nhất.",
   // Processes and ports
   nav_processes: "Tiến trình",
-  proc_intro: "Những gì đang chạy trên PS4 lúc này và các cổng đang bị chiếm trên máy. Bạn có thể dừng một trò chơi, ứng dụng hoặc payload; trình hỗ trợ không bao giờ dừng chính nó, kernel, màn hình chính và các dịch vụ cốt lõi của PS4.",
+  proc_intro: "Những gì đang chạy trên PS4 lúc này và các cổng đang được dùng. Bạn có thể dừng một trò chơi, ứng dụng hoặc payload homebrew; các tiến trình của chính PS4 và trình hỗ trợ không thể dừng từ đây.",
   proc_title: "Tiến trình đang chạy",
   proc_unsupported: "Trình hỗ trợ này không liệt kê được tiến trình hay cổng. Hãy gửi trình hỗ trợ mới nhất từ Trang chủ.",
   proc_filter_placeholder: "Lọc theo tên, mã trò chơi hoặc số tiến trình",
@@ -1575,7 +1575,7 @@ const vi: Translations = {
   proc_sort_name: "Tên",
   proc_sort_pid: "Số tiến trình",
   proc_show_system: "Hiện tiến trình hệ thống",
-  proc_show_system_hint: "Các dịch vụ của chính PS4. Dừng một dịch vụ có thể làm PS4 bị treo cho đến khi bạn khởi động lại bằng nút nguồn.",
+  proc_show_system_hint: "Các dịch vụ của chính PS4, chỉ hiển thị để bạn tham khảo: không thể dừng từ đây.",
   proc_stopped: "Đã dừng {name} (tiến trình {pid}).",
   proc_already_gone: "{name} đã kết thúc từ trước.",
   proc_none: "Không có kết quả phù hợp.",
@@ -1583,7 +1583,6 @@ const vi: Translations = {
   proc_stop_title: "Dừng {name}?",
   proc_stop_warn_app: "Trò chơi hoặc ứng dụng sẽ đóng ngay mà không lưu. Mọi thứ chưa lưu sẽ bị mất.",
   proc_stop_warn_payload: "Payload sẽ dừng ngay. Việc nó đang làm sẽ bị cắt ngang.",
-  proc_stop_warn_system: "Đây là một dịch vụ của chính PS4. Dừng nó có thể làm PS4 bị treo hoặc làm màn hình chính bị lỗi, khi đó bạn phải khởi động lại PS4 bằng nút nguồn và chạy jailbreak lại. Chỉ dừng nếu bạn biết nó làm gì.",
   proc_stop: "Dừng",
   proc_stop_named: "Dừng {name}",
   proc_kind_app: "Trò chơi hoặc ứng dụng",
@@ -1593,14 +1592,13 @@ const vi: Translations = {
   proc_threads: "{n} luồng",
   proc_guard_helper: "Chính trình hỗ trợ",
   proc_guard_kernel: "Một phần của kernel hệ thống",
-  proc_guard_core: "PS4 cần nó",
+  proc_guard_core: "Thuộc hệ thống của PS4",
   ports_title: "Cổng đang dùng",
   ports_scan: "Tìm cổng đang dùng",
   ports_scanning: "Đang tìm…",
-  ports_hint: "Trình hỗ trợ thử từng cổng trên PS4 và liệt kê những cổng đã bị chiếm. Không kết nối hay gửi gì cả. Mất vài giây.",
+  ports_hint: "Trình hỗ trợ kiểm tra các cổng quan trọng cho homebrew và ứng dụng này (FTP, web, Chơi từ xa, trình nạp payload, trình hỗ trợ) và liệt kê những cổng đã bị chiếm. Không kết nối hay gửi gì cả.",
   ports_none: "Không có cổng nào đang dùng.",
-  ports_incomplete: "Việc tìm đã dừng vì hết thời gian: đây là các cổng tìm được đến lúc đó.",
-  err_protected: "Trình hỗ trợ không bao giờ dừng tiến trình này: PS4 cần nó.",
+  err_protected: "Trình hỗ trợ chỉ dừng trò chơi, ứng dụng và payload homebrew. Tiến trình này thuộc hệ thống của PS4 hoặc chính là trình hỗ trợ.",
   err_changed: "Tiến trình đó đã kết thúc và số của nó giờ thuộc về một tiến trình khác. Hãy làm mới danh sách rồi thử lại.",
   activity_kind_process_kill: "Đã dừng tiến trình",
   activity_filter_console: "Thao tác trên PS4",
@@ -1706,6 +1704,8 @@ const vi: Translations = {
   fan_confirm_title: "Tăng tốc quạt ở {c} °C?",
   fan_untested: "Chưa thử trên PS4.",
   fan_unsupported: "Trình hỗ trợ này không đổi được quạt. Hãy gửi trình hỗ trợ mới nhất từ Trang chủ.",
+  // Processes and ports
+  ports_checked: "Các cổng đã kiểm tra:",
 };
 
 export default vi;

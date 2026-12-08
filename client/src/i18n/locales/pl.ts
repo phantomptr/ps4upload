@@ -1566,7 +1566,7 @@ const pl: Translations = {
   net_ps4_side: "Aplikacja nie widzi, czy sama PS4 używa Wi-Fi, czy kabla: sprawdź w Ustawieniach › Sieć na PS4. Kabel tam pomaga najbardziej.",
   // Processes and ports
   nav_processes: "Procesy",
-  proc_intro: "Co teraz działa na PS4 i które porty są tam zajęte. Możesz zatrzymać grę, aplikację lub payload; pomocnik nigdy nie zatrzymuje samego siebie, jądra ani ekranu głównego i podstawowych usług PS4.",
+  proc_intro: "Co teraz działa na PS4 i które porty są zajęte. Możesz zatrzymać grę, aplikację lub payload homebrew; własnych procesów PS4 i pomocnika nie da się stąd zatrzymać.",
   proc_title: "Uruchomione procesy",
   proc_unsupported: "Ten pomocnik nie umie wyświetlić procesów ani portów. Wyślij najnowszego pomocnika z ekranu Start.",
   proc_filter_placeholder: "Filtruj po nazwie, ID tytułu lub numerze procesu",
@@ -1575,7 +1575,7 @@ const pl: Translations = {
   proc_sort_name: "Nazwa",
   proc_sort_pid: "Numer procesu",
   proc_show_system: "Pokaż procesy systemowe",
-  proc_show_system_hint: "Własne usługi PS4. Zatrzymanie jednej z nich może zawiesić PS4, dopóki nie uruchomisz jej ponownie przyciskiem zasilania.",
+  proc_show_system_hint: "Własne usługi PS4, pokazane tylko do wglądu: nie da się ich stąd zatrzymać.",
   proc_stopped: "Zatrzymano {name} (proces {pid}).",
   proc_already_gone: "{name} już się zakończył.",
   proc_none: "Brak wyników.",
@@ -1583,7 +1583,6 @@ const pl: Translations = {
   proc_stop_title: "Zatrzymać {name}?",
   proc_stop_warn_app: "Gra lub aplikacja zamknie się od razu, bez zapisywania. Wszystko, co niezapisane, przepadnie.",
   proc_stop_warn_payload: "Payload zatrzyma się od razu. To, co robił, zostanie przerwane.",
-  proc_stop_warn_system: "To jedna z własnych usług PS4. Jej zatrzymanie może zawiesić PS4 lub wywołać awarię ekranu głównego, a wtedy trzeba uruchomić PS4 ponownie przyciskiem zasilania i znowu zrobić jailbreak. Zatrzymaj ją tylko, jeśli wiesz, do czego służy.",
   proc_stop: "Zatrzymaj",
   proc_stop_named: "Zatrzymaj {name}",
   proc_kind_app: "Gra lub aplikacja",
@@ -1593,14 +1592,13 @@ const pl: Translations = {
   proc_threads: "Wątki: {n}",
   proc_guard_helper: "Sam pomocnik",
   proc_guard_kernel: "Część jądra systemu",
-  proc_guard_core: "PS4 go potrzebuje",
+  proc_guard_core: "Część systemu PS4",
   ports_title: "Zajęte porty",
   ports_scan: "Znajdź zajęte porty",
   ports_scanning: "Szukam…",
-  ports_hint: "Pomocnik sprawdza każdy port na PS4 i wyświetla te, które są już zajęte. Nic nie jest łączone ani wysyłane. Trwa to kilka sekund.",
+  ports_hint: "Pomocnik sprawdza porty ważne dla homebrew i tej aplikacji (FTP, WWW, Odtwarzanie zdalne, loadery payloadów, pomocnik) i wyświetla te, które są już zajęte. Nic nie jest łączone ani wysyłane.",
   ports_none: "Żaden port nie jest zajęty.",
-  ports_incomplete: "Wyszukiwanie osiągnęło limit czasu: to porty znalezione do tej chwili.",
-  err_protected: "Pomocnik nigdy nie zatrzymuje tego procesu: PS4 go potrzebuje.",
+  err_protected: "Pomocnik zatrzymuje tylko gry, aplikacje i payloady homebrew. Ten proces należy do systemu PS4 albo jest samym pomocnikiem.",
   err_changed: "Ten proces się zakończył, a jego numer należy teraz do innego. Odśwież listę i spróbuj ponownie.",
   activity_kind_process_kill: "Zatrzymanie procesu",
   activity_filter_console: "Działania na PS4",
@@ -1706,6 +1704,8 @@ const pl: Translations = {
   fan_confirm_title: "Przyspieszać wentylator przy {c} °C?",
   fan_untested: "Jeszcze nie wypróbowane na PS4.",
   fan_unsupported: "Ten pomocnik nie umie zmienić ustawień wentylatora. Wyślij najnowszego pomocnika z ekranu Start.",
+  // Processes and ports
+  ports_checked: "Sprawdzone porty:",
 };
 
 export default pl;

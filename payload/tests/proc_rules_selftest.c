@@ -1,5 +1,5 @@
-/* Host self-test for proc_rules.c: which processes are games, payloads or the system, and which
- * the helper never kills. */
+/* Host self-test for proc_rules.c: which processes are games, payloads or the system, and that
+ * only games, apps and homebrew payloads may be stopped. */
 #include "proc_rules.h"
 
 #include <stdio.h>
@@ -16,30 +16,41 @@ static int failures;
 
 static int is(const char *a, const char *b) { return a && b && strcmp(a, b) == 0; }
 
+static const char *refusal(int pid, const char *comm, long flags, uint32_t app_id, const char *tid) {
+    return proc_rules_refusal(pid, 77, comm, flags, proc_rules_kind(comm, app_id, tid));
+}
+
 int main(void) {
     char out[32];
     CHECK(is(proc_rules_kind("eboot.bin", 0x60000012u, "CUSA07211"), "app"));
     CHECK(is(proc_rules_kind("SceShellUI", 0x60000001u, "NPXS20001"), "system"));
+    CHECK(is(proc_rules_kind("eboot.bin", 0x60000012u, ""), "system"));
     CHECK(is(proc_rules_kind("ftp.elf", 0, ""), "payload"));
+    CHECK(is(proc_rules_kind("ftp.ELF", 0, ""), "payload"));
+    CHECK(is(proc_rules_kind("ftp.elf", 0x60000003u, "NPXS20000"), "system"));
     CHECK(is(proc_rules_kind("SceSysAvControl.elf", 0, ""), "system"));
     CHECK(is(proc_rules_kind("mini-syscore.elf", 0, ""), "system"));
-    CHECK(is(proc_rules_kind("eboot.bin", 0x60000012u, ""), "system"));
+    CHECK(is(proc_rules_kind("GnmCompositor.elf", 0, ""), "system"));
+    CHECK(is(proc_rules_kind("orbis_audiod.elf", 0, ""), "system"));
+    CHECK(is(proc_rules_kind("fs_cleaner.elf", 0, ""), "system"));
+    CHECK(is(proc_rules_kind("SceVdecProxy.elf", 0, ""), "system"));
+    CHECK(is(proc_rules_kind("eboot.bin", 0, ""), "system"));
     CHECK(is(proc_rules_kind("", 0, NULL), "system"));
 
-    CHECK(is(proc_rules_refusal(0, 77, "kernel", 0), "kernel"));
-    CHECK(is(proc_rules_refusal(1, 77, "init", 0), "kernel"));
-    CHECK(is(proc_rules_refusal(77, 77, "payload.elf", 0), "helper"));
-    CHECK(is(proc_rules_refusal(12, 77, "pagedaemon", PROC_FLAG_SYSTEM), "kernel"));
-    CHECK(is(proc_rules_refusal(12, 77, "kthr", PROC_FLAG_KTHREAD), "kernel"));
-    CHECK(is(proc_rules_refusal(40, 77, "SceShellUI", 0), "system_core"));
-    CHECK(is(proc_rules_refusal(41, 77, "SceShellCore", 0), "system_core"));
-    CHECK(is(proc_rules_refusal(42, 77, "SceSysCore.elf", 0), "system_core"));
-    CHECK(is(proc_rules_refusal(43, 77, "mini-syscore.elf", 0), "system_core"));
-    CHECK(is(proc_rules_refusal(44, 77, "SceSysAvControl.elf", 0), "system_core"));
-    CHECK(is(proc_rules_refusal(45, 77, "GnmCompositor.elf", 0), "system_core"));
-    CHECK(is(proc_rules_refusal(46, 77, "", 0), "system_core"));
-    CHECK(proc_rules_refusal(90, 77, "eboot.bin", 0) == NULL);
-    CHECK(proc_rules_refusal(91, 77, "ftp.elf", 0) == NULL);
+    CHECK(is(refusal(0, "kernel", 0, 0, ""), "kernel"));
+    CHECK(is(refusal(1, "init", 0, 0, ""), "kernel"));
+    CHECK(is(refusal(77, "payload.elf", 0, 0, ""), "helper"));
+    CHECK(is(refusal(12, "pager.elf", PROC_FLAG_SYSTEM, 0, ""), "kernel"));
+    CHECK(is(refusal(12, "kthr.elf", PROC_FLAG_KTHREAD, 0, ""), "kernel"));
+    CHECK(is(refusal(40, "SceShellUI", 0, 0x60000001u, "NPXS20001"), "system"));
+    CHECK(is(refusal(41, "SceShellCore", 0, 0, ""), "system"));
+    CHECK(is(refusal(42, "SceVdecProxy.elf", 0, 0, ""), "system"));
+    CHECK(is(refusal(43, "orbis_audiod.elf", 0, 0, ""), "system"));
+    CHECK(is(refusal(44, "some_daemon", 0, 0, ""), "system"));
+    CHECK(is(refusal(46, "", 0, 0, ""), "system"));
+    CHECK(refusal(90, "eboot.bin", 0, 0x60000012u, "CUSA07211") == NULL);
+    CHECK(refusal(91, "ftp.elf", 0, 0, "") == NULL);
+    CHECK(is(proc_rules_refusal(92, 77, "ftp.elf", 0, NULL), "system"));
 
     CHECK(proc_rules_escape("a\"b\\c", 16, out, sizeof out) == 7 && strcmp(out, "a\\\"b\\\\c") == 0);
     CHECK(proc_rules_escape("ab\x01\xffz", 16, out, sizeof out) == 5 && strcmp(out, "ab??z") == 0);

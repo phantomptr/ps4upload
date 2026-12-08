@@ -1566,7 +1566,7 @@ const zhTW: Translations = {
   net_ps4_side: "應用程式看不到 PS4 本身用的是 Wi-Fi 還是網路線：請在 PS4 的「設定 › 網路」中查看。PS4 接網路線最有效。",
   // Processes and ports
   nav_processes: "處理程序",
-  proc_intro: "PS4 上現在執行中的內容，以及上面被占用的連接埠。你可以停止遊戲、應用程式或 payload；小幫手絕不會停止自己、核心，以及 PS4 的主畫面和核心服務。",
+  proc_intro: "PS4 上現在執行中的內容，以及正在使用的連接埠。你可以停止遊戲、應用程式或自製程式 payload；PS4 自己的處理程序和小幫手無法在這裡停止。",
   proc_title: "執行中的處理程序",
   proc_unsupported: "這個小幫手無法列出處理程序或連接埠。請在首頁傳送最新的小幫手。",
   proc_filter_placeholder: "依名稱、標題 ID 或處理程序編號篩選",
@@ -1575,7 +1575,7 @@ const zhTW: Translations = {
   proc_sort_name: "名稱",
   proc_sort_pid: "處理程序編號",
   proc_show_system: "顯示系統處理程序",
-  proc_show_system_hint: "PS4 自己的服務。停止其中一個可能讓 PS4 當住，直到你用電源鍵重新啟動它。",
+  proc_show_system_hint: "PS4 自己的服務，僅供參考：無法在這裡停止。",
   proc_stopped: "已停止 {name}（處理程序 {pid}）。",
   proc_already_gone: "{name} 已經結束了。",
   proc_none: "沒有符合的結果。",
@@ -1583,7 +1583,6 @@ const zhTW: Translations = {
   proc_stop_title: "停止 {name}？",
   proc_stop_warn_app: "遊戲或應用程式會立即關閉，不會儲存。未儲存的內容都會遺失。",
   proc_stop_warn_payload: "payload 會立即停止，它正在做的事會被中斷。",
-  proc_stop_warn_system: "這是 PS4 自己的服務之一。停止它可能讓 PS4 當住或主畫面當機，之後你需要用電源鍵重新啟動 PS4 並重新越獄。只有在你清楚它的作用時才停止它。",
   proc_stop: "停止",
   proc_stop_named: "停止 {name}",
   proc_kind_app: "遊戲或應用程式",
@@ -1593,14 +1592,13 @@ const zhTW: Translations = {
   proc_threads: "{n} 個執行緒",
   proc_guard_helper: "小幫手本身",
   proc_guard_kernel: "系統核心的一部分",
-  proc_guard_core: "PS4 需要它",
+  proc_guard_core: "PS4 自身系統的一部分",
   ports_title: "已占用的連接埠",
   ports_scan: "尋找已占用的連接埠",
   ports_scanning: "正在尋找…",
-  ports_hint: "小幫手會逐一嘗試 PS4 上的連接埠，並列出已被占用的連接埠。不會連線到任何地方，也不會傳送任何內容。需要幾秒鐘。",
+  ports_hint: "小幫手會檢查對自製程式和本應用程式重要的連接埠（FTP、網頁、遙控遊玩、Payload 載入器、小幫手），並列出已被占用的連接埠。不會連線到任何地方，也不會傳送任何內容。",
   ports_none: "沒有連接埠被占用。",
-  ports_incomplete: "搜尋達到時間上限而停止：這些是到那時找到的連接埠。",
-  err_protected: "小幫手絕不會停止這個處理程序：PS4 需要它。",
+  err_protected: "小幫手只會停止遊戲、應用程式和自製程式 payload。這個處理程序屬於 PS4 自身系統，或者就是小幫手本身。",
   err_changed: "該處理程序已結束，它的編號現在屬於另一個處理程序。請重新整理清單後再試一次。",
   activity_kind_process_kill: "停止處理程序",
   activity_filter_console: "PS4 操作",
@@ -1706,6 +1704,8 @@ const zhTW: Translations = {
   fan_confirm_title: "在 {c} °C 時加速風扇？",
   fan_untested: "尚未在 PS4 上試過。",
   fan_unsupported: "這個小幫手無法變更風扇。請在首頁傳送最新的小幫手。",
+  // Processes and ports
+  ports_checked: "已檢查的連接埠：",
 };
 
 export default zhTW;

@@ -16,7 +16,7 @@ const p = (pid: number, name: string, kind: Ps4Process["kind"], extra: Partial<P
 
 const ALL = [
   p(1, "init", "system", { protected: "kernel" }),
-  p(50, "SceShellUI", "system", { protected: "system_core" }),
+  p(50, "SceShellUI", "system", { protected: "system" }),
   p(80, "eboot.bin", "app", { titleId: "CUSA07211" }),
   p(99, "ps4upload.elf", "payload", { isSelf: true, protected: "helper" }),
   p(70, "ftp.elf", "payload"),
@@ -42,9 +42,11 @@ describe("processes", () => {
     expect(guardKey(ALL[1])).toBe("proc_guard_core");
     expect(guardKey(ALL[3])).toBe("proc_guard_helper");
     expect(guardKey(ALL[2])).toBeNull();
+    expect(guardKey(ALL[4])).toBeNull();
+    // A system process an older helper did not mark is still never offered a Stop.
+    expect(guardKey(p(5, "SceVdecProxy.elf", "system"))).toBe("proc_guard_core");
     expect(stopWarningKey(ALL[2])).toBe("proc_stop_warn_app");
     expect(stopWarningKey(ALL[4])).toBe("proc_stop_warn_payload");
-    expect(stopWarningKey(p(5, "SceVdecProxy.elf", "system"))).toBe("proc_stop_warn_system");
   });
 
   it("reads the engine's process entries", () => {
@@ -53,5 +55,6 @@ describe("processes", () => {
     ).toEqual({ pid: 80, name: "eboot.bin", titleId: "CUSA07211", memoryMib: 812.5, threads: 40, kind: "app", isSelf: false, protected: null });
     expect(parseProcess({ pid: "x" })).toBeNull();
     expect(parseProcess({ pid: 3, kind: "weird", protected: "other" })?.kind).toBe("system");
+    expect(parseProcess({ pid: 4, protected: "system_core" })?.protected).toBe("system");
   });
 });

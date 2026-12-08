@@ -56,7 +56,7 @@ struct NodeState {
 /// The stand-in PS4's processes: (pid, name, kind, protected).
 const PROCS: &[(i64, &str, &str, Option<&str>)] = &[
     (1, "init", "system", Some("kernel")),
-    (50, "SceShellUI", "system", Some("system_core")),
+    (50, "SceShellUI", "system", Some("system")),
     (80, "eboot.bin", "app", None),
     (99, "ps4upload.elf", "payload", Some("helper")),
 ];
@@ -219,21 +219,13 @@ fn handle_text(method: u16, body: &[u8], state: &Mutex<NodeState>) -> Option<Rpc
                 }
             }
         }
-        gen::METHOD_NET_PORTS => {
-            // Two pages: the first call stops at 9000, like a helper that ran out of time.
-            let first = b["first"].as_i64().unwrap_or(1);
-            if first < 9000 {
-                text(
-                    json!({ "ok": true, "ports": [{ "port": 21, "proto": "tcp" }, { "port": 2121, "proto": "tcp" }],
-                             "first": first, "last": 65535, "next": 9000, "elapsed_ms": 8000 }),
-                )
-            } else {
-                text(
-                    json!({ "ok": true, "ports": [{ "port": 9130, "proto": "tcp" }, { "port": 9131, "proto": "udp" }],
-                             "first": first, "last": 65535, "next": -1, "elapsed_ms": 900 }),
-                )
-            }
-        }
+        gen::METHOD_NET_PORTS => text(json!({
+            "ok": true,
+            "ports": [{ "port": 21, "proto": "tcp" }, { "port": 2121, "proto": "tcp" }, { "port": 9130, "proto": "tcp" }, { "port": 9131, "proto": "udp" }],
+            "checked": [21, 22, 80, 2121, 9130, 9131],
+            "next": -1,
+            "elapsed_ms": 12,
+        })),
         gen::METHOD_TOAST_SEND => match b["text"].as_str() {
             Some(t) if !t.trim().is_empty() && t.len() <= 240 => {
                 state.lock().unwrap().toasts.push(t.to_string());

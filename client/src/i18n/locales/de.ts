@@ -1566,7 +1566,7 @@ const de: Translations = {
   net_ps4_side: "Ob die PS4 selbst WLAN oder Kabel nutzt, sieht die App nicht: Schau in den Einstellungen der PS4 unter Netzwerk nach. Ein Kabel dort hilft am meisten.",
   // Processes and ports
   nav_processes: "Prozesse",
-  proc_intro: "Was gerade auf der PS4 läuft und welche Ports dort belegt sind. Du kannst ein Spiel, eine App oder einen Payload stoppen; der Helfer stoppt nie sich selbst, den Kernel oder den Startbildschirm und die Kerndienste der PS4.",
+  proc_intro: "Was gerade auf der PS4 läuft und welche Ports belegt sind. Du kannst ein Spiel, eine App oder einen Homebrew-Payload stoppen; die eigenen Prozesse der PS4 und den Helfer kannst du hier nicht stoppen.",
   proc_title: "Laufende Prozesse",
   proc_unsupported: "Dieser Helfer kann keine Prozesse oder Ports auflisten. Sende den neuesten Helfer über Start.",
   proc_filter_placeholder: "Nach Name, Titel-ID oder Prozessnummer filtern",
@@ -1575,7 +1575,7 @@ const de: Translations = {
   proc_sort_name: "Name",
   proc_sort_pid: "Prozessnummer",
   proc_show_system: "Systemprozesse anzeigen",
-  proc_show_system_hint: "Die eigenen Dienste der PS4. Wenn du einen stoppst, kann die PS4 einfrieren, bis du sie mit ihrem Netzschalter neu startest.",
+  proc_show_system_hint: "Die eigenen Dienste der PS4, nur zur Information angezeigt: Sie lassen sich hier nicht stoppen.",
   proc_stopped: "{name} (Prozess {pid}) wurde gestoppt.",
   proc_already_gone: "{name} war bereits beendet.",
   proc_none: "Keine Treffer.",
@@ -1583,7 +1583,6 @@ const de: Translations = {
   proc_stop_title: "{name} stoppen?",
   proc_stop_warn_app: "Das Spiel oder die App schließt sofort, ohne zu speichern. Alles nicht Gespeicherte geht verloren.",
   proc_stop_warn_payload: "Der Payload stoppt sofort. Was er gerade tat, wird abgebrochen.",
-  proc_stop_warn_system: "Das ist einer der eigenen Dienste der PS4. Wenn du ihn stoppst, kann die PS4 einfrieren oder ihr Startbildschirm abstürzen. Dann musst du die PS4 mit ihrem Netzschalter neu starten und den Jailbreak erneut ausführen. Stoppe ihn nur, wenn du weißt, was er tut.",
   proc_stop: "Stoppen",
   proc_stop_named: "{name} stoppen",
   proc_kind_app: "Spiel oder App",
@@ -1593,14 +1592,13 @@ const de: Translations = {
   proc_threads: "{n} Threads",
   proc_guard_helper: "Der Helfer selbst",
   proc_guard_kernel: "Teil des System-Kernels",
-  proc_guard_core: "Die PS4 braucht ihn",
+  proc_guard_core: "Teil des PS4-Systems",
   ports_title: "Belegte Ports",
   ports_scan: "Belegte Ports suchen",
   ports_scanning: "Suche läuft…",
-  ports_hint: "Der Helfer prüft jeden Port auf der PS4 und listet die auf, die schon belegt sind. Es wird nichts verbunden oder gesendet. Das dauert ein paar Sekunden.",
+  ports_hint: "Der Helfer prüft die Ports, die für Homebrew und diese App wichtig sind (FTP, Web, Remote Play, Payload-Loader, der Helfer), und listet die auf, die schon belegt sind. Es wird nichts verbunden oder gesendet.",
   ports_none: "Kein Port ist belegt.",
-  ports_incomplete: "Die Suche hat ihr Zeitlimit erreicht: Das sind die Ports, die bis dahin gefunden wurden.",
-  err_protected: "Der Helfer stoppt diesen Prozess nie: Die PS4 braucht ihn.",
+  err_protected: "Der Helfer stoppt nur Spiele, Apps und Homebrew-Payloads. Dieser Prozess gehört zum System der PS4 oder ist der Helfer selbst.",
   err_changed: "Dieser Prozess ist beendet und seine Nummer gehört jetzt einem anderen. Aktualisiere die Liste und versuche es erneut.",
   activity_kind_process_kill: "Prozess gestoppt",
   activity_filter_console: "PS4-Aktionen",
@@ -1706,6 +1704,8 @@ const de: Translations = {
   fan_confirm_title: "Lüfter ab {c} °C schneller drehen?",
   fan_untested: "Noch nicht auf einer PS4 ausprobiert.",
   fan_unsupported: "Dieser Helfer kann den Lüfter nicht ändern. Sende den neuesten Helfer über Start.",
+  // Processes and ports
+  ports_checked: "Geprüfte Ports:",
 };
 
 export default de;

@@ -1566,7 +1566,7 @@ const fr: Translations = {
   net_ps4_side: "L'app ne voit pas si la PS4 elle-même est en Wi-Fi ou en câble : regardez dans Paramètres › Réseau sur la PS4. Un câble là-bas aide le plus.",
   // Processes and ports
   nav_processes: "Processus",
-  proc_intro: "Ce qui tourne en ce moment sur la PS4, et les ports qu'un élément y occupe. Vous pouvez arrêter un jeu, une application ou un payload ; l'assistant n'arrête jamais lui-même, le noyau, ni l'écran d'accueil et les services essentiels de la PS4.",
+  proc_intro: "Ce qui tourne en ce moment sur la PS4, et les ports utilisés. Vous pouvez arrêter un jeu, une application ou un payload homebrew ; les processus propres à la PS4 et l'assistant ne peuvent pas être arrêtés d'ici.",
   proc_title: "Processus en cours",
   proc_unsupported: "Cet assistant ne peut pas lister les processus ni les ports. Envoyez le dernier assistant depuis Accueil.",
   proc_filter_placeholder: "Filtrer par nom, ID de titre ou numéro de processus",
@@ -1575,7 +1575,7 @@ const fr: Translations = {
   proc_sort_name: "Nom",
   proc_sort_pid: "Numéro de processus",
   proc_show_system: "Afficher les processus système",
-  proc_show_system_hint: "Les services propres à la PS4. En arrêter un peut figer la PS4 jusqu'à ce que vous la redémarriez avec son bouton d'alimentation.",
+  proc_show_system_hint: "Les services propres à la PS4, affichés pour information seulement : ils ne peuvent pas être arrêtés d'ici.",
   proc_stopped: "{name} (processus {pid}) a été arrêté.",
   proc_already_gone: "{name} était déjà terminé.",
   proc_none: "Aucun résultat.",
@@ -1583,7 +1583,6 @@ const fr: Translations = {
   proc_stop_title: "Arrêter {name} ?",
   proc_stop_warn_app: "Le jeu ou l'application se ferme aussitôt, sans sauvegarder. Tout ce qui n'est pas sauvegardé est perdu.",
   proc_stop_warn_payload: "Le payload s'arrête aussitôt. Ce qu'il faisait est interrompu.",
-  proc_stop_warn_system: "C'est l'un des services propres à la PS4. L'arrêter peut figer la PS4 ou faire planter son écran d'accueil ; il faudra alors redémarrer la PS4 avec son bouton d'alimentation et refaire le jailbreak. Ne l'arrêtez que si vous savez à quoi il sert.",
   proc_stop: "Arrêter",
   proc_stop_named: "Arrêter {name}",
   proc_kind_app: "Jeu ou application",
@@ -1593,14 +1592,13 @@ const fr: Translations = {
   proc_threads: "{n} threads",
   proc_guard_helper: "L'assistant lui-même",
   proc_guard_kernel: "Partie du noyau du système",
-  proc_guard_core: "La PS4 en a besoin",
+  proc_guard_core: "Fait partie du système de la PS4",
   ports_title: "Ports utilisés",
   ports_scan: "Trouver les ports utilisés",
   ports_scanning: "Recherche…",
-  ports_hint: "L'assistant essaie chaque port de la PS4 et liste ceux déjà occupés. Rien n'est connecté ni envoyé. Cela prend quelques secondes.",
+  ports_hint: "L'assistant vérifie les ports utiles pour le homebrew et cette application (FTP, web, Remote Play, chargeurs de payloads, l'assistant) et liste ceux déjà occupés. Rien n'est connecté ni envoyé.",
   ports_none: "Aucun port n'est utilisé.",
-  ports_incomplete: "La recherche a atteint sa limite de temps : voici les ports trouvés jusque-là.",
-  err_protected: "L'assistant n'arrête jamais ce processus : la PS4 en a besoin.",
+  err_protected: "L'assistant n'arrête que les jeux, les applications et les payloads homebrew. Ce processus fait partie du système de la PS4 ou est l'assistant lui-même.",
   err_changed: "Ce processus s'est terminé et son numéro appartient maintenant à un autre. Actualisez la liste et réessayez.",
   activity_kind_process_kill: "Processus arrêté",
   activity_filter_console: "Actions sur la PS4",
@@ -1706,6 +1704,8 @@ const fr: Translations = {
   fan_confirm_title: "Accélérer le ventilateur à {c} °C ?",
   fan_untested: "Pas encore essayé sur une PS4.",
   fan_unsupported: "Cet assistant ne peut pas modifier le ventilateur. Envoyez le dernier assistant depuis Accueil.",
+  // Processes and ports
+  ports_checked: "Ports vérifiés :",
 };
 
 export default fr;

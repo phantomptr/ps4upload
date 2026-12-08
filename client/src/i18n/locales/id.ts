@@ -1566,7 +1566,7 @@ const id: Translations = {
   net_ps4_side: "Aplikasi tidak bisa melihat apakah PS4 sendiri memakai Wi-Fi atau kabel: lihat Pengaturan › Jaringan di PS4. Kabel di sana paling membantu.",
   // Processes and ports
   nav_processes: "Proses",
-  proc_intro: "Apa yang berjalan di PS4 sekarang, dan port yang sedang dipakai di sana. Kamu bisa menghentikan game, aplikasi, atau payload; helper tidak pernah menghentikan dirinya sendiri, kernel, maupun layar beranda dan layanan inti PS4.",
+  proc_intro: "Apa yang berjalan di PS4 sekarang, dan port yang sedang dipakai. Kamu bisa menghentikan game, aplikasi, atau payload homebrew; proses milik PS4 sendiri dan helper tidak bisa dihentikan dari sini.",
   proc_title: "Proses yang berjalan",
   proc_unsupported: "Helper ini tidak bisa menampilkan proses atau port. Kirim helper terbaru dari Beranda.",
   proc_filter_placeholder: "Filter menurut nama, ID judul, atau nomor proses",
@@ -1575,7 +1575,7 @@ const id: Translations = {
   proc_sort_name: "Nama",
   proc_sort_pid: "Nomor proses",
   proc_show_system: "Tampilkan proses sistem",
-  proc_show_system_hint: "Layanan milik PS4 sendiri. Menghentikan salah satunya bisa membuat PS4 macet sampai kamu menyalakan ulang dengan tombol power-nya.",
+  proc_show_system_hint: "Layanan milik PS4 sendiri, ditampilkan hanya sebagai informasi: tidak bisa dihentikan dari sini.",
   proc_stopped: "{name} (proses {pid}) sudah dihentikan.",
   proc_already_gone: "{name} sudah berakhir.",
   proc_none: "Tidak ada yang cocok.",
@@ -1583,7 +1583,6 @@ const id: Translations = {
   proc_stop_title: "Hentikan {name}?",
   proc_stop_warn_app: "Game atau aplikasi langsung tertutup tanpa menyimpan. Semua yang belum disimpan akan hilang.",
   proc_stop_warn_payload: "Payload langsung berhenti. Apa pun yang sedang dikerjakannya terputus.",
-  proc_stop_warn_system: "Ini salah satu layanan milik PS4 sendiri. Menghentikannya bisa membuat PS4 macet atau layar berandanya crash, lalu kamu harus menyalakan ulang PS4 dengan tombol power-nya dan menjalankan jailbreak lagi. Hentikan hanya jika kamu tahu fungsinya.",
   proc_stop: "Hentikan",
   proc_stop_named: "Hentikan {name}",
   proc_kind_app: "Game atau aplikasi",
@@ -1593,14 +1592,13 @@ const id: Translations = {
   proc_threads: "{n} thread",
   proc_guard_helper: "Helper itu sendiri",
   proc_guard_kernel: "Bagian dari kernel sistem",
-  proc_guard_core: "Dibutuhkan PS4",
+  proc_guard_core: "Bagian dari sistem PS4",
   ports_title: "Port yang dipakai",
   ports_scan: "Cari port yang dipakai",
   ports_scanning: "Mencari…",
-  ports_hint: "Helper mencoba setiap port di PS4 dan menampilkan yang sudah dipakai. Tidak ada yang disambungkan atau dikirim. Butuh beberapa detik.",
+  ports_hint: "Helper memeriksa port yang penting untuk homebrew dan aplikasi ini (FTP, web, Remote Play, pemuat payload, helper) dan menampilkan yang sudah dipakai. Tidak ada yang disambungkan atau dikirim.",
   ports_none: "Tidak ada port yang dipakai.",
-  ports_incomplete: "Pencarian berhenti karena batas waktu: ini port yang ditemukan sampai saat itu.",
-  err_protected: "Helper tidak pernah menghentikan proses ini: PS4 membutuhkannya.",
+  err_protected: "Helper hanya menghentikan game, aplikasi, dan payload homebrew. Proses ini bagian dari sistem PS4 atau helper itu sendiri.",
   err_changed: "Proses itu sudah berakhir dan nomornya sekarang milik proses lain. Muat ulang daftar lalu coba lagi.",
   activity_kind_process_kill: "Proses dihentikan",
   activity_filter_console: "Tindakan di PS4",
@@ -1706,6 +1704,8 @@ const id: Translations = {
   fan_confirm_title: "Percepat kipas pada {c} °C?",
   fan_untested: "Belum dicoba di PS4.",
   fan_unsupported: "Helper ini tidak bisa mengubah kipas. Kirim helper terbaru dari Beranda.",
+  // Processes and ports
+  ports_checked: "Port yang diperiksa:",
 };
 
 export default id;
