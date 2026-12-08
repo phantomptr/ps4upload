@@ -274,3 +274,4 @@ CLAUDE.md
 client/src-tauri/binaries/
 client/src-tauri/resources/
 payload/hello.elf
+engine/crates/ps4upload-engine/payload/

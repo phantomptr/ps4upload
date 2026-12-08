@@ -229,6 +229,21 @@ jobs:
           mkdir -p client/src-tauri/binaries
           cp -v "$src" "client/src-tauri/binaries/ps4upload-engine-$RUST_TARGET$ext"
 
+      # Tauri downloads these itself with no checksum (the AppImage plugin from a moving
+      # "continuous" release, which broke the x64 bundle once). Pinned URLs and SHA-256s, put in
+      # its cache first, so the build runs only these files.
+      - name: Fetch the AppImage tools (pinned, checksummed; Linux only)
+        if: matrix.platform == 'linux'
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          case "$ARCH" in
+            x64)   tools_arch=x86_64 ;;
+            arm64) tools_arch=aarch64 ;;
+            *) echo "::error::no AppImage tools for $ARCH"; exit 1 ;;
+          esac
+          ./scripts/release/appimage-tools.sh "$tools_arch"
+
       - name: Build the desktop app
         working-directory: client
         shell: bash
@@ -244,10 +259,14 @@ jobs:
           # system libraries.
           APPIMAGE_EXTRACT_AND_RUN: "1"
           NO_STRIP: "true"
+          # linuxdeploy says nothing about why it failed unless asked.
+          LINUXDEPLOY_VERBOSE: "1"
         run: |
           set -euo pipefail
           build=(npx tauri build --ci --target "$RUST_TARGET" --bundles "$BUNDLES"
                  --config src-tauri/tauri.release.conf.json)
+          # linuxdeploy's own output (why an AppImage failed) shows only with --verbose.
+          [ "$PLATFORM" = linux ] && build+=(--verbose)
           # Bundling leans on downloads (linuxdeploy, the NSIS tools) and the runner's disk images:
           # a try costs little once the compile is done. A real error fails three times.
           for try in 1 2 3; do
