@@ -16,12 +16,15 @@ import "./state/restAfterJobs";
 import "./state/systemNotify";
 import { startInstallQueue } from "./state/installQueue";
 import { startEngineTimersWatch } from "./state/engineTimers";
+import { startMinionActivityWatch } from "./state/minionActivity";
 import "./index.css";
 
 // The install list is the engine's queue: read it while the app runs.
 startInstallQueue();
 // What the engine does by itself (automatic save backups) goes into Activity.
 startEngineTimersWatch();
+// What was done from Minion (the PS4 browser pages) goes into Activity too.
+startMinionActivityWatch();
 
 // A hash router: the desktop app loads index.html from its own files and a phone's WebView
 // may not serve other paths, so the screen lives after the "#".

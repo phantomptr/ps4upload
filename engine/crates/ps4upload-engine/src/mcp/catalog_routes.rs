@@ -55,6 +55,12 @@ pub(crate) fn reaches_experimental(path: &str) -> bool {
     reaches(path, crate::experimental::ROUTE)
 }
 
+/// `path` names the owner's Minion switch (`minion` module), however it is written: who may open
+/// the PS4 browser pages is the owner's to decide.
+pub(crate) fn reaches_minion_settings(path: &str) -> bool {
+    reaches(path, crate::minion::ROUTE)
+}
+
 fn reaches(path: &str, route: &str) -> bool {
     let plain = plain_path(path);
     plain == route
@@ -89,6 +95,7 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("POST", "/api/library/rename"),
     ("GET", "/api/library/scan"),
     ("GET", "/api/logs/recent"),
+    ("GET", "/api/minion/activity"),
     ("GET", "/api/net/doctor"),
     ("POST", "/api/net/speed-test"),
     ("GET", "/api/net/speed-test/{id}"),
@@ -333,13 +340,20 @@ mod tests {
             include_str!("../experimental.rs"),
             "pub fn router(",
         )));
+        routes.extend(routes_in(function(
+            include_str!("../minion/mod.rs"),
+            "pub fn router(",
+        )));
         routes
     }
 
     /// Not an API route to call: the MCP endpoint, and the owner's switches (for agents, and
     /// experimental features).
     fn not_for_tools(path: &str) -> bool {
-        path == "/mcp" || path == super::super::access::ROUTE || path == crate::experimental::ROUTE
+        path == "/mcp"
+            || path == super::super::access::ROUTE
+            || path == crate::experimental::ROUTE
+            || path == crate::minion::ROUTE
     }
 
     #[test]
@@ -379,7 +393,10 @@ mod tests {
                 &rest[..end]
             })
             .collect();
-        assert_eq!(merged, ["mcp::router", "experimental::router"]);
+        assert_eq!(
+            merged,
+            ["mcp::router", "experimental::router", "minion::router"]
+        );
     }
 
     /// `api/openapi.json` is generated from the source, and read back here with a different scan,
@@ -436,6 +453,21 @@ mod tests {
             "/api/version",
         ] {
             assert!(!reaches_experimental(fine), "{fine}");
+        }
+    }
+
+    #[test]
+    fn the_minion_switch_is_recognised_however_it_is_written() {
+        for written in [
+            "/api/settings/minion",
+            "/API/Settings/Minion/",
+            "/api/settings/%6Dinion",
+            "/api/x/../settings//minion",
+        ] {
+            assert!(reaches_minion_settings(written), "{written}");
+        }
+        for fine in ["/api/settings", "/api/settings/minions", "/minion"] {
+            assert!(!reaches_minion_settings(fine), "{fine}");
         }
     }
 

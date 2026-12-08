@@ -7,6 +7,7 @@ import { Toggle } from "../components/Toggle";
 import { AccessibilitySettings } from "../components/settings/AccessibilitySettings";
 import { BackupSettings } from "../components/settings/BackupSettings";
 import { ExperimentalSettings } from "../components/settings/ExperimentalSettings";
+import { MinionSettings } from "../components/settings/MinionSettings";
 import { SidebarSettings } from "../components/settings/SidebarSettings";
 import { TraySettings } from "../components/settings/TraySettings";
 import { SchedulesCard } from "../components/SchedulesCard";
@@ -191,6 +192,8 @@ function AppSettings() {
       <TraySettings />
 
       <BackupSettings />
+
+      <MinionSettings />
 
       <ExperimentalSettings />
 

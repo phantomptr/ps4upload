@@ -293,6 +293,8 @@ jobs:
           node-version: 22
       - name: Every locale translates every English string
         run: node scripts/i18n-coverage.mjs
+      - name: Minion's strings in the engine match the locale files
+        run: node scripts/build-minion-strings.mjs --check
 
   version-sync:
     name: version sync and repo scripts

@@ -112,6 +112,13 @@ impl McpState {
                  under Settings › Experimental."
             ));
         }
+        // Nor who may open Minion, the PS4 browser pages (minion module).
+        if catalog_routes::reaches_minion_settings(path) {
+            return Err(format!(
+                "{label} is refused: whether a PS4 browser may open Minion is the owner's to \
+                 decide, in the app under Settings."
+            ));
+        }
         let mut builder = Request::builder()
             .method(method)
             .uri(with_query(path, query))

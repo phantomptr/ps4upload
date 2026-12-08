@@ -598,6 +598,48 @@
         ],
         "type": "object"
       },
+      "Event": {
+        "description": "One thing done from the pages, as the app's Activity shows it.",
+        "properties": {
+          "addr": {
+            "description": "The PS4's address.",
+            "type": "string"
+          },
+          "at_ms": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "error": {
+            "description": "What went wrong (the engine's words).",
+            "type": "string"
+          },
+          "id": {
+            "description": "Counts up from 1 while the engine runs.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "kind": {
+            "description": "The app's Activity kind: `uninstall`, `payload`, `payload_download`, `cheat_download`,\n`save_backup`, `save_restore`, `helper`, `install_cancel`, `eject`.",
+            "type": "string"
+          },
+          "label": {
+            "description": "What it was about: a game, a file, a payload.",
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "at_ms",
+          "kind",
+          "label",
+          "addr",
+          "ok"
+        ],
+        "type": "object"
+      },
       "ExperimentalChange": {
         "additionalProperties": false,
         "properties": {
@@ -946,6 +988,53 @@
           "cats": {},
           "level": {},
           "until_s": {}
+        },
+        "type": "object"
+      },
+      "MinionChange": {
+        "additionalProperties": false,
+        "properties": {
+          "allow": {
+            "description": "More devices that may open the pages: addresses or ranges.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "console": {
+            "description": "The PS4: its IP address (a name is looked up once, here).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "enabled": {
+            "description": "Minion on or off.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "lang": {
+            "description": "The pages' language (\"\" for the browser's).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "library": {
+            "description": "The Library folders on this computer.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
         },
         "type": "object"
       },
@@ -4134,6 +4223,62 @@
         "x-ps4upload": {
           "access": "loopback",
           "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/minion/activity": {
+      "get": {
+        "description": "`GET /api/minion/activity?after=<id>` → `{\"events\":[{id, at_ms, kind, label, addr, ok,\nerror?}]}`: what was done from the Minion pages since event `after`, oldest first, for the\napp's Activity (the last 100, in memory only). Installs and uploads are the queue's and are\nnot repeated here.",
+        "parameters": [
+          {
+            "description": "The last event `id` already seen (0 or left out: all that are kept).",
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "events": {
+                      "items": {
+                        "$ref": "#/components/schemas/Event"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "What was done from Minion's pages lately, for the app's Activity",
+        "tags": [
+          "minion"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
         }
       }
     },
@@ -12034,6 +12179,90 @@
         }
       }
     },
+    "/api/settings/minion": {
+      "get": {
+        "description": "`GET /api/settings/minion` → `{enabled, console, allow, lang, library, url}`: `url` is what to\ntype on the PS4 (null while off or when it cannot be told).",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Minion, the PS4 browser pages: on or off, its PS4, and the address to type",
+        "tags": [
+          "settings"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      },
+      "put": {
+        "description": "`PUT /api/settings/minion` `{enabled?, console?, allow?, lang?, library?}`: the app's switch;\nwhat is left out stays. The same answer as GET, after the change.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MinionChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Let a PS4's browser open Minion, or stop it (the owner's; agents cannot)",
+        "tags": [
+          "settings"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [],
+            "in": "body",
+            "name": "console",
+            "required": false
+          },
+          "response_schema": "json-unknown"
+        }
+      }
+    },
     "/api/sources": {
       "get": {
         "description": "`GET /api/sources` → `{sources:[{id, name, protocol, host, port, share, user, start_path,\nfrom_root, host_key, insecure_tls, has_secret}]}`. Never a password.",
@@ -13596,6 +13825,9 @@
     {
       "description": "Notifications on the PS4's screen.",
       "name": "messages"
+    },
+    {
+      "name": "minion"
     },
     {
       "description": "The network check and the speed test to a PS4.",
