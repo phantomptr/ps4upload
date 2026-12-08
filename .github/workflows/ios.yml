@@ -1,0 +1,96 @@
+# Unsigned iPhone build (.ipa) of the phone app, for sideloading. No Apple developer account is
+# involved: the IPA is built with --no-sign and the sideloading app signs it with the user's own
+# Apple ID. The engine runs inside the app (client/src-tauri/src/engine_mobile.rs), as on Android.
+#
+# Manual (Actions > ios > Run workflow) for trying an iOS change between releases; every release
+# also builds the .ipa (publish.yml, build-ios).
+name: ios
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  payload:
+    name: payload (the helper ELF the engine carries)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - name: Install clang and lld
+        timeout-minutes: 20
+        run: bash scripts/ci-apt-latest.sh clang lld llvm
+      - name: Install the PS4 Payload SDK
+        run: sudo -E USE_SUDO=1 bash scripts/install-ps4-sdk.sh
+      - name: Build the helper
+        run: |
+          make payload PS4_PAYLOAD_SDK=/opt/ps4-payload-sdk
+          test -s payload/ps4upload.elf
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ios-payload
+          path: payload/ps4upload.elf
+          if-no-files-found: error
+          retention-days: 3
+
+  iphone:
+    name: iPhone (unsigned arm64 .ipa)
+    needs: payload
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+          check-latest: true
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: 1.100.1 # rust-toolchain.toml
+          targets: aarch64-apple-ios
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: ios-payload
+          path: payload
+      - name: Apple toolchain
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-path
+          command -v xcodegen || brew install xcodegen
+          command -v pod || brew install cocoapods
+      - name: Install client deps
+        working-directory: client
+        run: npm ci --no-audit --no-fund
+      # gen/apple is generated, not committed (like gen/android).
+      - name: Generate the iOS project
+        working-directory: client
+        run: npx tauri ios init --ci
+      - name: PS4Upload icons into the Xcode project
+        run: bash scripts/release/ios-postinit-patch.sh
+      - name: Build the unsigned IPA
+        working-directory: client
+        run: npx tauri ios build --ci --target aarch64 --no-sign
+      - name: Check and collect the IPA
+        run: |
+          version="$(tr -d '[:space:]' < VERSION)"
+          python3 scripts/release/verify-ios-ipa.py "dist/PS4Upload-${version}-ios-unsigned.ipa"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: PS4Upload-ios-unsigned
+          path: dist/PS4Upload-*-ios-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
