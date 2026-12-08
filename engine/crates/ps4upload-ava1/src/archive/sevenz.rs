@@ -1,0 +1,556 @@
+//! A `.7z` archive as a forward-only AVA1 source (SPEC.md §17): one decode pass per block
+//! ("folder"), in the archive's order. Resume restarts at the block of the earliest file the PS4
+//! still lacks and decodes-and-discards what it already has before that file. Single-threaded
+//! LZMA/LZMA2 decode keeps memory at one window.
+use std::fs::File;
+use std::io::{self, BufReader, Read, Seek, SeekFrom};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+
+use ava1::manifest::{Entry, Manifest};
+use ava1::seq::{EntrySink, Keep, Restart, SeqSource};
+use sevenz_rust2::{Archive, BlockDecoder, Error as SzError, Password};
+
+use super::{fault, fault_of, safe_path, DAMAGED, ENCRYPTED, UNSAFE, UNSUPPORTED};
+use crate::gen;
+
+/// 7z AES coder method id.
+const AES_ID: [u8; 4] = [0x06, 0xF1, 0x07, 0x01];
+
+fn damaged(msg: impl Into<String>) -> io::Error {
+    fault(DAMAGED, msg)
+}
+
+fn map_open_error(e: SzError) -> io::Error {
+    match e {
+        SzError::Io(e, _) | SzError::FileOpen(e, _)
+            if matches!(
+                e.kind(),
+                io::ErrorKind::UnexpectedEof | io::ErrorKind::InvalidData
+            ) =>
+        {
+            damaged(format!(
+                "the 7z file is damaged or cut short ({e}): the archive is incomplete or damaged"
+            ))
+        }
+        SzError::Io(e, _) | SzError::FileOpen(e, _) => e,
+        SzError::PasswordRequired | SzError::MaybeBadPassword(_) => fault(
+            ENCRYPTED,
+            "password-protected 7z files are not supported: extract it first",
+        ),
+        SzError::UnsupportedVersion { .. }
+        | SzError::ExternalUnsupported
+        | SzError::UnsupportedCompressionMethod(_)
+        | SzError::Unsupported(_)
+        | SzError::MaxMemLimited { .. } => fault(
+            UNSUPPORTED,
+            format!("this 7z file uses something this app cannot read: {e}"),
+        ),
+        other => damaged(format!("the 7z file is damaged: {other}")),
+    }
+}
+
+/// Messages the LZMA decoder raises as plain `ErrorKind::Other` when the compressed stream is
+/// damaged or cut short: corruption, not a disk that stopped answering.
+const DECODER_CORRUPTION: &[&str] = &[
+    "dist overflow",
+    "corrupt",
+    "end reached",
+    "not properly terminated",
+];
+
+fn read_error(e: io::Error) -> io::Error {
+    if fault_of(&e).is_some() {
+        return e;
+    }
+    let text = e.to_string();
+    let bad = matches!(
+        e.kind(),
+        io::ErrorKind::InvalidData | io::ErrorKind::UnexpectedEof
+    ) || e
+        .get_ref()
+        .and_then(|i| i.downcast_ref::<SzError>())
+        .is_some_and(|s| matches!(s, SzError::ChecksumVerificationFailed))
+        || DECODER_CORRUPTION.iter().any(|m| text.contains(m));
+    if bad {
+        damaged(format!(
+            "a 7z entry is damaged ({e}): the archive is incomplete or damaged"
+        ))
+    } else {
+        e
+    }
+}
+
+/// The first failed read of the archive file during a pass. The LZMA decoder turns a failed read
+/// into "dist overflow", exactly like a damaged archive; with this, the read error wins (a disk
+/// hiccup is worth a retry, a damaged archive is not).
+#[derive(Clone, Default)]
+struct ReadFailure(Arc<Mutex<Option<(io::ErrorKind, String)>>>);
+
+impl ReadFailure {
+    fn explain(&self, e: io::Error) -> io::Error {
+        let seen = self.0.lock().unwrap_or_else(|p| p.into_inner()).take();
+        match (seen, fault_of(&e).map(|f| f.reason)) {
+            (Some((kind, why)), Some(DAMAGED)) => {
+                io::Error::new(kind, format!("reading the archive failed: {why}"))
+            }
+            _ => e,
+        }
+    }
+}
+
+/// The archive file, noting the first read error for [`ReadFailure`].
+struct Tapped {
+    file: File,
+    failure: ReadFailure,
+}
+
+impl Read for Tapped {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let r = self.file.read(buf);
+        if let Err(e) = &r {
+            if e.kind() != io::ErrorKind::Interrupted {
+                let mut seen = self.failure.0.lock().unwrap_or_else(|p| p.into_inner());
+                seen.get_or_insert_with(|| (e.kind(), e.to_string()));
+            }
+        }
+        r
+    }
+}
+
+impl Seek for Tapped {
+    fn seek(&mut self, pos: SeekFrom) -> io::Result<u64> {
+        self.file.seek(pos)
+    }
+}
+
+/// One file of a block, in decode order.
+struct Member {
+    /// The archive's own name, checked against the decoder's entry (a drifted walk must fail,
+    /// never write bytes under another path).
+    raw: String,
+    path: String,
+    size: u64,
+}
+
+pub struct SevenzSource {
+    path: PathBuf,
+    archive: Archive,
+    /// Per block: its files in decode order.
+    blocks: Vec<Vec<Member>>,
+    /// Files without a stream (empty files).
+    empties: Vec<String>,
+    /// Restart point (the block) per manifest entry; `u64::MAX` for entries needing no decode.
+    restarts: Vec<u64>,
+    skipped: AtomicU64,
+}
+
+impl SevenzSource {
+    pub fn open(path: &Path) -> io::Result<(Manifest, Self)> {
+        let mut f = BufReader::new(File::open(path)?);
+        let archive = Archive::read(&mut f, &Password::empty()).map_err(map_open_error)?;
+        if archive
+            .blocks
+            .iter()
+            .any(|b| b.coders.iter().any(|c| c.encoder_method_id() == AES_ID))
+        {
+            return Err(fault(
+                ENCRYPTED,
+                "password-protected 7z files are not supported: extract it first",
+            ));
+        }
+        let mut blocks: Vec<Vec<Member>> = (0..archive.blocks.len()).map(|_| Vec::new()).collect();
+        let mut empties = Vec::new();
+        let mut dirs = Vec::new();
+        let mut files: Vec<(Entry, Option<usize>)> = Vec::new();
+        for (fi, e) in archive.files.iter().enumerate() {
+            let block = archive
+                .stream_map
+                .file_block_index
+                .get(fi)
+                .copied()
+                .flatten();
+            if block.is_some() && !e.has_stream() {
+                // A folder or empty file between the files of one block: the decoder's walk
+                // covers fewer entries than the block spans and would drop the last files.
+                return Err(fault(
+                    UNSUPPORTED,
+                    "this 7z file's layout is not supported (a block has folders or empty files \
+                     between its files): pack it again or extract it first",
+                ));
+            }
+            let Some(rel) = safe_path(e.name(), true) else {
+                return Err(fault(
+                    UNSAFE,
+                    format!("{:?} would land outside the chosen folder", e.name()),
+                ));
+            };
+            if e.is_directory() {
+                dirs.push(rel);
+                continue;
+            }
+            let size = e.size();
+            match block {
+                Some(b) => blocks[b].push(Member {
+                    raw: e.name().to_string(),
+                    path: rel.clone(),
+                    size,
+                }),
+                None => empties.push(rel.clone()),
+            }
+            let mtime = if e.has_last_modified_date {
+                super::time::nt_to_unix(u64::from(e.last_modified_date()))
+            } else {
+                0
+            };
+            files.push((
+                Entry {
+                    kind: gen::ENTRY_FILE,
+                    mode: 0o644,
+                    size,
+                    mtime,
+                    path: rel,
+                    root: None,
+                },
+                block,
+            ));
+        }
+        let block_of: std::collections::HashMap<String, Option<usize>> =
+            files.iter().map(|(e, b)| (e.path.clone(), *b)).collect();
+        let manifest = super::manifest_of(dirs, files.into_iter().map(|(e, _)| e).collect())?;
+        let restarts = manifest
+            .entries
+            .iter()
+            .map(|e| match block_of.get(&e.path) {
+                Some(Some(b)) if e.kind == gen::ENTRY_FILE => *b as u64,
+                _ => u64::MAX,
+            })
+            .collect();
+        Ok((
+            manifest,
+            Self {
+                path: path.to_owned(),
+                archive,
+                blocks,
+                empties,
+                restarts,
+                skipped: AtomicU64::new(0),
+            },
+        ))
+    }
+
+    fn feed(
+        &self,
+        member: &Member,
+        keep: &Keep,
+        rd: &mut dyn Read,
+        sink: &mut dyn EntrySink,
+        cancel: &AtomicBool,
+        buf: &mut [u8],
+    ) -> io::Result<()> {
+        let skipping = matches!(keep, Keep::Skip);
+        if !skipping {
+            sink.begin(&member.path)?;
+        }
+        let mut total = 0u64;
+        loop {
+            // At most one buffer (256 KiB) of input between polls, skipping included.
+            if cancel.load(Ordering::Relaxed) {
+                return Err(io::Error::new(io::ErrorKind::Interrupted, "stopped"));
+            }
+            let n = loop {
+                match rd.read(buf) {
+                    Ok(n) => break n,
+                    Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
+                    Err(e) => return Err(read_error(e)),
+                }
+            };
+            if n == 0 {
+                break;
+            }
+            total += n as u64;
+            if skipping {
+                self.skipped.fetch_add(n as u64, Ordering::Relaxed);
+            } else {
+                sink.data(&buf[..n])?;
+            }
+        }
+        if total != member.size {
+            return Err(damaged(format!(
+                "{} ended after {total} of {} bytes: the archive is incomplete or damaged",
+                member.path, member.size
+            )));
+        }
+        if !skipping {
+            sink.end()?;
+        }
+        Ok(())
+    }
+}
+
+fn map_pass_error(e: SzError) -> io::Error {
+    match e {
+        SzError::Io(e, _) | SzError::FileOpen(e, _) => read_error(e),
+        SzError::ChecksumVerificationFailed => {
+            damaged("a 7z entry fails its check: the archive is incomplete or damaged")
+        }
+        other => map_open_error(other),
+    }
+}
+
+impl SeqSource for SevenzSource {
+    fn pass(
+        &self,
+        restart: Restart,
+        want: &mut dyn FnMut(&str, u64) -> Keep,
+        sink: &mut dyn EntrySink,
+        cancel: &AtomicBool,
+    ) -> io::Result<()> {
+        let stopped = || io::Error::new(io::ErrorKind::Interrupted, "stopped");
+        let failure = ReadFailure::default();
+        let mut src = BufReader::with_capacity(
+            256 << 10,
+            Tapped {
+                file: File::open(&self.path)?,
+                failure: failure.clone(),
+            },
+        );
+        let pw = Password::empty();
+        let mut buf = vec![0u8; 256 << 10];
+        let first = usize::try_from(restart.0).unwrap_or(usize::MAX);
+        for b in first..self.blocks.len() {
+            if cancel.load(Ordering::Relaxed) {
+                return Err(stopped());
+            }
+            let members = &self.blocks[b];
+            let keeps: Vec<Keep> = members.iter().map(|m| want(&m.path, m.size)).collect();
+            let Some(last) = keeps.iter().rposition(|k| !matches!(k, Keep::Skip)) else {
+                continue; // nothing wanted: the block is never opened
+            };
+            let dec = BlockDecoder::new(1, b, &self.archive, &pw, &mut src);
+            let mut j = 0usize;
+            let mut failed: Option<io::Error> = None;
+            let mut reached_last = false;
+            let res = dec.for_each_entries(&mut |entry, rd| {
+                if !entry.has_stream() {
+                    return Ok(true);
+                }
+                let i = j;
+                j += 1;
+                let (Some(m), Some(k)) = (members.get(i), keeps.get(i)) else {
+                    failed = Some(damaged("a 7z block holds more files than its header lists"));
+                    return Ok(false);
+                };
+                if entry.name() != m.raw {
+                    failed = Some(damaged(format!(
+                        "the 7z decoder gave {:?} where the header lists {:?}",
+                        entry.name(),
+                        m.raw
+                    )));
+                    return Ok(false);
+                }
+                if let Err(e) = self.feed(m, k, rd, sink, cancel, &mut buf) {
+                    failed = Some(e);
+                    return Ok(false);
+                }
+                // Nothing wanted after `last`: do not decode the rest of the block.
+                reached_last = i >= last;
+                Ok(i < last)
+            });
+            if let Some(e) = failed {
+                return Err(failure.explain(e));
+            }
+            if let Err(e) = res {
+                return Err(failure.explain(map_pass_error(e)));
+            }
+            if !reached_last {
+                return Err(damaged(format!(
+                    "a 7z block gave {j} of its {} files: the archive is incomplete or damaged",
+                    members.len()
+                )));
+            }
+        }
+        for p in &self.empties {
+            if cancel.load(Ordering::Relaxed) {
+                return Err(stopped());
+            }
+            if !matches!(want(p, 0), Keep::Skip) {
+                sink.begin(p)?;
+                sink.end()?;
+            }
+        }
+        Ok(())
+    }
+
+    fn restart_for(&self, file_id: u32) -> Restart {
+        Restart(self.restarts.get(file_id as usize).copied().unwrap_or(0))
+    }
+
+    fn bytes_skipped(&self) -> u64 {
+        self.skipped.load(Ordering::Relaxed)
+    }
+
+    fn bytes_to_skip(
+        &self,
+        restart: Restart,
+        want: &mut dyn FnMut(&str, u64) -> Keep,
+    ) -> Option<u64> {
+        let first = usize::try_from(restart.0).unwrap_or(usize::MAX);
+        let mut n = 0u64;
+        for members in self.blocks.iter().skip(first) {
+            let skips: Vec<bool> = members
+                .iter()
+                .map(|m| matches!(want(&m.path, m.size), Keep::Skip))
+                .collect();
+            let Some(last) = skips.iter().rposition(|s| !s) else {
+                continue;
+            };
+            n = members[..=last]
+                .iter()
+                .zip(&skips)
+                .filter(|(_, s)| **s)
+                .fold(n, |n, (m, _)| n.saturating_add(m.size));
+        }
+        Some(n)
+    }
+}
+
+/// Writes a `.7z` of `(name, bytes)` files (one solid block) with the crate's writer.
+#[cfg(test)]
+pub(crate) fn write_7z(path: &Path, files: &[(&str, &[u8])]) {
+    let mut w = sevenz_rust2::ArchiveWriter::create(path).unwrap();
+    for (name, body) in files {
+        let entry = sevenz_rust2::ArchiveEntry::new_file(name);
+        w.push_archive_entry(entry, Some(*body)).unwrap();
+    }
+    w.finish().unwrap();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::Scratch;
+    use super::*;
+
+    /// Collects what a pass delivers.
+    #[derive(Default)]
+    struct Collect {
+        files: Vec<(String, Vec<u8>)>,
+    }
+
+    impl EntrySink for Collect {
+        fn begin(&mut self, path: &str) -> io::Result<()> {
+            self.files.push((path.to_string(), Vec::new()));
+            Ok(())
+        }
+        fn data(&mut self, bytes: &[u8]) -> io::Result<()> {
+            self.files.last_mut().unwrap().1.extend_from_slice(bytes);
+            Ok(())
+        }
+        fn end(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    fn data(len: usize) -> Vec<u8> {
+        (0..len).map(|i| (i * 13 % 251) as u8).collect()
+    }
+
+    #[test]
+    fn lists_and_decodes_every_file() {
+        let s = Scratch::new("7z");
+        let p = s.0.join("g.7z");
+        let big = data(200_000);
+        write_7z(
+            &p,
+            &[("Game/eboot.bin", &big), ("Game/sce_sys/param.sfo", b"sfo")],
+        );
+        let (m, src) = SevenzSource::open(&p).unwrap();
+        let paths: Vec<_> = m.entries.iter().map(|e| e.path.as_str()).collect();
+        assert_eq!(
+            paths,
+            [
+                "Game",
+                "Game/eboot.bin",
+                "Game/sce_sys",
+                "Game/sce_sys/param.sfo"
+            ]
+        );
+        let mut got = Collect::default();
+        src.pass(
+            Restart::START,
+            &mut |_, _| Keep::All,
+            &mut got,
+            &AtomicBool::new(false),
+        )
+        .unwrap();
+        got.files.sort();
+        assert_eq!(
+            got.files,
+            [
+                ("Game/eboot.bin".to_string(), big),
+                ("Game/sce_sys/param.sfo".to_string(), b"sfo".to_vec())
+            ]
+        );
+        // A resume that wants only the second file decodes and drops the first.
+        let mut got = Collect::default();
+        src.pass(
+            Restart::START,
+            &mut |p, _| {
+                if p.ends_with("param.sfo") {
+                    Keep::All
+                } else {
+                    Keep::Skip
+                }
+            },
+            &mut got,
+            &AtomicBool::new(false),
+        )
+        .unwrap();
+        assert_eq!(got.files.len(), 1);
+    }
+
+    #[test]
+    fn refuses_entries_that_leave_the_folder() {
+        for bad in [
+            "../evil.txt",
+            "a\\..\\..\\evil.txt",
+            "/etc/passwd",
+            "C:\\x.txt",
+        ] {
+            let s = Scratch::new("7z-bad");
+            let p = s.0.join("bad.7z");
+            write_7z(&p, &[("ok.txt", b"ok"), (bad, b"x")]);
+            let e = SevenzSource::open(&p).err().expect(bad);
+            assert_eq!(fault_of(&e).map(|f| f.reason), Some(UNSAFE), "{bad}: {e}");
+        }
+    }
+
+    #[test]
+    fn a_cut_short_archive_is_damaged() {
+        let s = Scratch::new("7z-short");
+        let p = s.0.join("short.7z");
+        write_7z(&p, &[("a.bin", &data(100_000))]);
+        let bytes = std::fs::read(&p).unwrap();
+        std::fs::write(&p, &bytes[..bytes.len() / 2]).unwrap();
+        let e = SevenzSource::open(&p).err().expect("refused");
+        assert_eq!(fault_of(&e).map(|f| f.reason), Some(DAMAGED), "{e}");
+    }
+
+    #[test]
+    fn a_cancel_stops_a_pass() {
+        let s = Scratch::new("7z-cancel");
+        let p = s.0.join("c.7z");
+        write_7z(&p, &[("a.bin", &data(100_000))]);
+        let (_, src) = SevenzSource::open(&p).unwrap();
+        let e = src
+            .pass(
+                Restart::START,
+                &mut |_, _| Keep::All,
+                &mut Collect::default(),
+                &AtomicBool::new(true),
+            )
+            .unwrap_err();
+        assert_eq!(e.kind(), io::ErrorKind::Interrupted);
+    }
+}

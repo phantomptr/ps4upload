@@ -1,0 +1,448 @@
+//! A `.rar` archive (any part set, optional password) as a forward-only AVA1 source (SPEC.md
+//! §17), decoded by the separate `ps4upload-unrar` program ([`super::rar_helper`]). After
+//! ps5upload-ava1's `rar_source.rs`, essentials only.
+//!
+//! UnRAR reads forward only. One `pass` walks the archive once on the decode thread and
+//! delivers the entries the sender wants. Resume is per entry: a normal archive skips what the
+//! PS4 already holds by its headers; a solid one decodes and discards it.
+//!
+//! The password lives in this struct for the job's lifetime (every resume pass needs it) and is
+//! never logged, formatted or put in an error.
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+
+use ava1::manifest::{Entry, Manifest};
+use ava1::seq::{EntrySink, Keep, Restart, SeqSource};
+
+use super::rar_helper::{self, Code, Header, Piece, RarError};
+use super::{
+    fault, safe_path, DAMAGED, PART_MISSING, PASSWORD_REQUIRED, PASSWORD_WRONG, RAR_MISSING,
+    UNSAFE, UNSUPPORTED,
+};
+use crate::gen;
+
+/// UnRAR's placeholder for a size it does not know (a file packed from a stream).
+fn size_unknown(size: u64) -> bool {
+    size >= 1 << 62
+}
+
+pub struct RarSource {
+    path: PathBuf,
+    password: Option<String>,
+    solid: bool,
+    /// The files in archive order: (path, size).
+    order: Vec<(String, u64)>,
+    skipped: AtomicU64,
+}
+
+impl std::fmt::Debug for RarSource {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RarSource")
+            .field("path", &self.path)
+            .field("solid", &self.solid)
+            .field("files", &self.order.len())
+            .finish_non_exhaustive()
+    }
+}
+
+/// The first missing part of a `name.partN.rar` set, when a later part exists (a gap), or when
+/// UnRAR stopped for want of the next one (`at_end`). `exists` is injected for the tests.
+pub(crate) fn missing_part(path: &Path, exists: &dyn Fn(&Path) -> bool) -> Option<String> {
+    let file = path.file_name()?.to_str()?;
+    let lower = file.to_ascii_lowercase();
+    let pos = lower.rfind(".part")?;
+    let rest = &lower[pos + 5..];
+    let digits = rest.strip_suffix(".rar")?;
+    if digits.is_empty() || !digits.chars().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    let width = digits.len();
+    let start: u32 = digits.parse().ok()?;
+    let stem = &file[..pos];
+    let name_of = |n: u32| format!("{stem}.part{n:0width$}.rar");
+    let dir = path.parent().unwrap_or(Path::new(""));
+    let mut n = start;
+    loop {
+        n += 1;
+        let cand = name_of(n);
+        if exists(&dir.join(&cand)) {
+            continue;
+        }
+        return Some(cand);
+    }
+}
+
+/// UnRAR's failure in the user's terms. A volume error on a multi-part set names the part that
+/// is missing.
+fn map_err(path: &Path, e: RarError) -> io::Error {
+    match e.code {
+        Code::MissingPassword => fault(
+            PASSWORD_REQUIRED,
+            "this .rar is password-protected: enter its password",
+        ),
+        Code::BadPassword => fault(PASSWORD_WRONG, "the .rar's password is wrong"),
+        Code::Helper if e.message.starts_with(rar_helper::MISSING) => fault(
+            RAR_MISSING,
+            ".rar support is not installed with this copy of the app (the ps4upload-unrar \
+             program is missing)",
+        ),
+        Code::Helper => io::Error::other(e.message),
+        Code::ERead => io::Error::other(format!("reading the .rar failed: {}", e.message)),
+        _ => {
+            if let Some(next) = missing_part(path, &|p| p.exists()) {
+                // UnRAR says only that it could not go on; when the next part of the set is
+                // not there, that is why.
+                if e.code != Code::BadData {
+                    return fault(
+                        PART_MISSING,
+                        format!("a part of this .rar is missing: {next} (keep every part in one folder)"),
+                    );
+                }
+            }
+            match e.code {
+                Code::UnknownFormat => fault(
+                    UNSUPPORTED,
+                    format!("this .rar cannot be read: {}", e.message),
+                ),
+                _ => fault(
+                    DAMAGED,
+                    format!(
+                        "the .rar is damaged or incomplete ({}): check that it downloaded whole",
+                        e.message
+                    ),
+                ),
+            }
+        }
+    }
+}
+
+/// A decode failure of one entry: an encrypted entry that fails its check was most likely
+/// opened with the wrong password (older .rar files cannot tell the two apart).
+fn map_entry_err(path: &Path, h: &Header, e: RarError) -> io::Error {
+    if h.is_encrypted() && e.code == Code::BadData {
+        return fault(
+            PASSWORD_WRONG,
+            "the .rar's password is wrong (or the archive is damaged)",
+        );
+    }
+    map_err(path, e)
+}
+
+fn entry_path(h: &Header) -> io::Result<String> {
+    let raw = h.filename.to_string_lossy();
+    safe_path(&raw, true).ok_or_else(|| {
+        fault(
+            UNSAFE,
+            format!("{raw:?} would land outside the chosen folder"),
+        )
+    })
+}
+
+impl RarSource {
+    /// Lists the archive (headers only). Blocking: it runs the helper program.
+    pub fn open(path: &Path, password: Option<&str>) -> io::Result<(Manifest, Self)> {
+        let path_str = path.to_string_lossy().into_owned();
+        let listing = rar_helper::list(&path_str, password).map_err(|e| map_err(path, e))?;
+        let solid = listing.is_solid();
+        let mut dirs = Vec::new();
+        let mut files: Vec<Entry> = Vec::new();
+        for h in listing {
+            let h = h.map_err(|e| map_err(path, e))?;
+            let rel = entry_path(&h)?;
+            if h.is_directory() {
+                dirs.push(rel);
+                continue;
+            }
+            // The continuation of a file from the previous part: already listed.
+            if h.is_split_before() {
+                continue;
+            }
+            if h.is_encrypted() && password.is_none() {
+                return Err(fault(
+                    PASSWORD_REQUIRED,
+                    "this .rar is password-protected: enter its password",
+                ));
+            }
+            if size_unknown(h.unpacked_size) {
+                return Err(fault(
+                    UNSUPPORTED,
+                    format!("{rel}: this .rar does not say how big the file is; extract it first"),
+                ));
+            }
+            files.push(Entry {
+                kind: gen::ENTRY_FILE,
+                mode: 0o644,
+                size: h.unpacked_size,
+                mtime: super::time::dos_to_unix(h.file_time),
+                path: rel,
+                root: None,
+            });
+        }
+        let order = files.iter().map(|e| (e.path.clone(), e.size)).collect();
+        let manifest = super::manifest_of(dirs, files)?;
+        Ok((
+            manifest,
+            Self {
+                path: path.to_owned(),
+                password: password.map(str::to_owned),
+                solid,
+                order,
+                skipped: AtomicU64::new(0),
+            },
+        ))
+    }
+
+    pub fn is_solid(&self) -> bool {
+        self.solid
+    }
+}
+
+fn stopped() -> io::Error {
+    io::Error::new(io::ErrorKind::Interrupted, "stopped")
+}
+
+impl SeqSource for RarSource {
+    fn pass(
+        &self,
+        _restart: Restart,
+        want: &mut dyn FnMut(&str, u64) -> Keep,
+        sink: &mut dyn EntrySink,
+        cancel: &AtomicBool,
+    ) -> io::Result<()> {
+        let path_str = self.path.to_string_lossy().into_owned();
+        let mut walk = rar_helper::walk(&path_str, self.password.as_deref())
+            .map_err(|e| map_err(&self.path, e))?;
+        loop {
+            if cancel.load(Ordering::Relaxed) {
+                return Err(stopped());
+            }
+            let Some(h) = walk.next_header().map_err(|e| map_err(&self.path, e))? else {
+                return Ok(());
+            };
+            let rel = entry_path(&h)?;
+            if h.is_directory() || h.is_split_before() {
+                walk.skip().map_err(|e| map_err(&self.path, e))?;
+                continue;
+            }
+            let size = h.unpacked_size;
+            let keep = want(&rel, size);
+            if matches!(keep, Keep::Skip) {
+                if !self.solid {
+                    walk.skip().map_err(|e| map_err(&self.path, e))?;
+                    continue;
+                }
+                // A solid archive decodes what comes before; dropped here, a piece at a time,
+                // so a cancel is seen.
+                let r = walk.read(true, &mut |p: Piece<'_>| {
+                    self.skipped.fetch_add(p.bytes(), Ordering::Relaxed);
+                    !cancel.load(Ordering::Relaxed)
+                });
+                if cancel.load(Ordering::Relaxed) {
+                    return Err(stopped());
+                }
+                r.map_err(|e| map_entry_err(&self.path, &h, e))?;
+                continue;
+            }
+            sink.begin(&rel)?;
+            let mut total = 0u64;
+            let mut failed: Option<io::Error> = None;
+            let r = walk.read(false, &mut |p: Piece<'_>| {
+                if cancel.load(Ordering::Relaxed) {
+                    return false;
+                }
+                if let Piece::Data(b) = p {
+                    total += b.len() as u64;
+                    if let Err(e) = sink.data(b) {
+                        failed = Some(e);
+                        return false;
+                    }
+                }
+                true
+            });
+            if let Some(e) = failed {
+                return Err(e);
+            }
+            if cancel.load(Ordering::Relaxed) {
+                return Err(stopped());
+            }
+            r.map_err(|e| map_entry_err(&self.path, &h, e))?;
+            if total != size {
+                return Err(fault(
+                    DAMAGED,
+                    format!("{rel} ended after {total} of {size} bytes: the .rar is incomplete or damaged"),
+                ));
+            }
+            sink.end()?;
+        }
+    }
+
+    fn restart_for(&self, _file_id: u32) -> Restart {
+        Restart::START
+    }
+
+    fn bytes_skipped(&self) -> u64 {
+        self.skipped.load(Ordering::Relaxed)
+    }
+
+    /// A solid archive decodes every unwanted file before the last wanted one; a normal one
+    /// skips by its headers.
+    fn bytes_to_skip(
+        &self,
+        _restart: Restart,
+        want: &mut dyn FnMut(&str, u64) -> Keep,
+    ) -> Option<u64> {
+        if !self.solid {
+            return Some(0);
+        }
+        let skips: Vec<bool> = self
+            .order
+            .iter()
+            .map(|(p, s)| matches!(want(p, *s), Keep::Skip))
+            .collect();
+        let Some(last) = skips.iter().rposition(|s| !s) else {
+            return Some(0);
+        };
+        Some(
+            self.order[..=last]
+                .iter()
+                .zip(&skips)
+                .filter(|(_, s)| **s)
+                .fold(0u64, |n, ((_, size), _)| n.saturating_add(*size)),
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::fault_of;
+    use super::*;
+
+    fn fixture(name: &str) -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("testdata/rar")
+            .join(name)
+    }
+
+    /// The helper program is built by `cargo build -p ps4upload-unrar` (CI and `make
+    /// test-engine` do it first). Without it these tests say so and pass.
+    fn helper_built() -> bool {
+        let ok = rar_helper::helper_path().is_file();
+        if !ok {
+            eprintln!("skipped: build ps4upload-unrar first (cargo build -p ps4upload-unrar)");
+        }
+        ok
+    }
+
+    #[derive(Default)]
+    struct Collect {
+        files: Vec<(String, Vec<u8>)>,
+    }
+
+    impl EntrySink for Collect {
+        fn begin(&mut self, path: &str) -> io::Result<()> {
+            self.files.push((path.to_string(), Vec::new()));
+            Ok(())
+        }
+        fn data(&mut self, bytes: &[u8]) -> io::Result<()> {
+            self.files.last_mut().unwrap().1.extend_from_slice(bytes);
+            Ok(())
+        }
+        fn end(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_missing_part_is_named() {
+        let p = Path::new("/d/Game.part01.rar");
+        let have = |q: &Path| q == Path::new("/d/Game.part02.rar");
+        assert_eq!(missing_part(p, &have).as_deref(), Some("Game.part03.rar"));
+        assert_eq!(missing_part(Path::new("/d/Game.rar"), &have), None);
+    }
+
+    #[test]
+    fn an_encrypted_rar_needs_its_password_then_decodes() {
+        if !helper_built() {
+            return;
+        }
+        let p = fixture("crypted.rar");
+        let e = RarSource::open(&p, None).unwrap_err();
+        assert_eq!(
+            fault_of(&e).map(|f| f.reason),
+            Some(PASSWORD_REQUIRED),
+            "{e}"
+        );
+
+        let (m, src) = RarSource::open(&p, Some("unrar")).unwrap();
+        assert!(m.entries.iter().any(|e| e.path == ".gitignore"));
+        let mut got = Collect::default();
+        src.pass(
+            Restart::START,
+            &mut |p, _| {
+                if p == ".gitignore" {
+                    Keep::All
+                } else {
+                    Keep::Skip
+                }
+            },
+            &mut got,
+            &AtomicBool::new(false),
+        )
+        .unwrap();
+        assert_eq!(
+            got.files,
+            [(".gitignore".to_string(), b"target\nCargo.lock\n".to_vec())]
+        );
+    }
+
+    #[test]
+    fn a_wrong_password_is_said() {
+        if !helper_built() {
+            return;
+        }
+        // Header-encrypted: even the names need the password.
+        let p = fixture("comment-hpw-password.rar");
+        let e = RarSource::open(&p, None).unwrap_err();
+        assert_eq!(
+            fault_of(&e).map(|f| f.reason),
+            Some(PASSWORD_REQUIRED),
+            "{e}"
+        );
+        let e = RarSource::open(&p, Some("nope")).unwrap_err();
+        assert_eq!(fault_of(&e).map(|f| f.reason), Some(PASSWORD_WRONG), "{e}");
+        assert!(RarSource::open(&p, Some("password")).is_ok());
+    }
+
+    #[test]
+    fn a_set_without_its_next_part_names_it() {
+        if !helper_built() {
+            return;
+        }
+        let p = fixture("archive.part1.rar");
+        let outcome = RarSource::open(&p, None).and_then(|(_, src)| {
+            src.pass(
+                Restart::START,
+                &mut |_, _| Keep::All,
+                &mut Collect::default(),
+                &AtomicBool::new(false),
+            )
+        });
+        let e = outcome.unwrap_err();
+        let f = fault_of(&e).unwrap_or_else(|| panic!("{e}"));
+        assert_eq!(f.reason, PART_MISSING, "{e}");
+        assert!(f.message.contains("archive.part2.rar"), "{}", f.message);
+    }
+
+    #[test]
+    fn without_the_helper_rar_support_is_missing() {
+        let e = map_err(
+            Path::new("/x/g.rar"),
+            RarError {
+                code: Code::Helper,
+                message: rar_helper::MISSING.to_string(),
+            },
+        );
+        assert_eq!(fault_of(&e).map(|f| f.reason), Some(RAR_MISSING));
+    }
+}

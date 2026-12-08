@@ -20,7 +20,10 @@ use std::time::Duration;
 
 use ava1::manifest::{self, Manifest};
 use ava1::send::{send_job, Progress, SendError, SendOptions};
-use ava1::source::LocalSource;
+use ava1::seq::SeqSource;
+use ava1::source::{LocalSource, Source};
+
+use crate::archive::{fault_of, Format};
 
 use crate::client::{classify, Client};
 use crate::gen;
@@ -31,13 +34,23 @@ pub const MAX_LOST: u32 = 6;
 pub const MAX_BUSY: u32 = 8;
 
 /// Why an upload ended without finishing.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct UploadError {
     /// A stable token: `cancelled`, `source`, `refused`, `no_room`, `busy`, or one of
     /// [`crate::client`]'s (`helper_not_running`, `not_paired`, `unreachable`, ...).
     pub reason: &'static str,
     pub message: String,
+    /// The read error behind a `source` failure, for [`upload_archive`] to word.
+    pub source: Option<Arc<std::io::Error>>,
 }
+
+impl PartialEq for UploadError {
+    fn eq(&self, other: &Self) -> bool {
+        self.reason == other.reason && self.message == other.message
+    }
+}
+
+impl Eq for UploadError {}
 
 impl std::fmt::Display for UploadError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -49,6 +62,7 @@ fn fail(reason: &'static str, message: impl Into<String>) -> UploadError {
     UploadError {
         reason,
         message: message.into(),
+        source: None,
     }
 }
 
@@ -125,8 +139,108 @@ pub async fn upload(
     tuning: &Tuning,
 ) -> Result<Uploaded, UploadError> {
     let (m, read_from, root, flags) = plan(src, dest_dir)?;
-    let manifest = Arc::new(m);
-    let source = Arc::new(LocalSource::new(read_from));
+    let job = Job {
+        manifest: Arc::new(m),
+        source: Arc::new(LocalSource::new(read_from)),
+        seq: None,
+        root,
+        flags,
+    };
+    send(client, console, job_id, job, progress, cancel, tuning).await
+}
+
+/// Where an archive's files land: inside `dest_dir` itself, keeping the archive's own folders.
+pub fn archive_root(dest_dir: &str) -> String {
+    let t = dest_dir.trim_end_matches('/');
+    if t.is_empty() {
+        "/".to_string()
+    } else {
+        t.to_string()
+    }
+}
+
+/// Lists `archive` (off the async runtime: a `.rar` runs the helper program) for an upload.
+pub async fn open_archive(
+    archive: &Path,
+    format: Option<Format>,
+    password: Option<String>,
+) -> Result<crate::archive::Opened, UploadError> {
+    let path = archive.to_path_buf();
+    tokio::task::spawn_blocking(move || crate::archive::open(&path, format, password.as_deref()))
+        .await
+        .map_err(|e| fail("source", format!("listing the archive stopped: {e}")))?
+        .map_err(|e| source_error(&e, archive))
+}
+
+/// An archive or source read error as the upload's reason: an archive's own [`Fault`] keeps its
+/// reason (`archive_damaged`, ...); anything else is `source`.
+fn source_error(e: &std::io::Error, what: &Path) -> UploadError {
+    match fault_of(e) {
+        Some(f) => fail(f.reason, f.message.clone()),
+        None => fail("source", format!("reading {}: {e}", what.display())),
+    }
+}
+
+/// Extracts the archive `archive` (`.zip`, `.7z`, `.rar`) on this computer while sending its
+/// files into the PS4 folder `dest_dir` as job `job_id`: they land unpacked, keeping the
+/// archive's own folders, and replace files with the same names. Resume, cancel and progress
+/// work as for [`upload`]; `password` is a `.rar`'s (never logged).
+#[allow(clippy::too_many_arguments)]
+pub async fn upload_archive(
+    client: &Client,
+    console: &str,
+    job_id: [u8; 16],
+    archive: &Path,
+    password: Option<String>,
+    dest_dir: &str,
+    progress: Arc<Progress>,
+    cancel: Arc<AtomicBool>,
+    tuning: &Tuning,
+) -> Result<Uploaded, UploadError> {
+    let opened = open_archive(archive, None, password).await?;
+    let faults = opened.faults.clone();
+    let job = Job {
+        manifest: Arc::new(opened.manifest),
+        source: opened.source,
+        seq: opened.seq,
+        root: archive_root(dest_dir),
+        flags: 0,
+    };
+    send(client, console, job_id, job, progress, cancel, tuning)
+        .await
+        .map_err(|e| match (&e.source, faults.first()) {
+            (Some(_), Some(f)) => fail(f.reason, f.message),
+            (Some(io), None) => source_error(io, archive),
+            (None, _) => e,
+        })
+}
+
+/// One upload job: what it moves, how its files are read, and where it lands.
+struct Job {
+    manifest: Arc<Manifest>,
+    source: Arc<dyn Source>,
+    seq: Option<Arc<dyn SeqSource>>,
+    root: String,
+    flags: u32,
+}
+
+/// Sends `job` until it is done, retrying lost sessions and "busy" answers.
+async fn send(
+    client: &Client,
+    console: &str,
+    job_id: [u8; 16],
+    job: Job,
+    progress: Arc<Progress>,
+    cancel: Arc<AtomicBool>,
+    tuning: &Tuning,
+) -> Result<Uploaded, UploadError> {
+    let Job {
+        manifest,
+        source,
+        seq,
+        root,
+        flags,
+    } = job;
     let persist = client.dir().join("send").join(hex(&job_id));
     let first_wait = tuning.backoff.unwrap_or(Duration::from_millis(250));
     let mut wait = first_wait;
@@ -161,6 +275,7 @@ pub async fn upload(
         opts.progress = progress.clone();
         opts.cancel = cancel.clone();
         opts.bandwidth_cap = tuning.bandwidth_cap;
+        opts.seq = seq.clone();
         let sent_before = progress.bytes_sent.load(Ordering::Relaxed);
         let mut link = session.job(job_id);
         match send_job(&mut link, manifest.clone(), source.clone(), opts).await {
@@ -222,10 +337,9 @@ pub async fn upload(
             Err(SendError::Refused { status, message }) => return Err(refused(status, message)),
             Err(SendError::NoRoom(d)) => return Err(fail("no_room", d)),
             Err(SendError::Source(e)) => {
-                return Err(fail(
-                    "source",
-                    format!("reading the file on this computer: {e}"),
-                ))
+                let mut f = fail("source", format!("reading the file on this computer: {e}"));
+                f.source = Some(Arc::new(e));
+                return Err(f);
             }
             Err(e) => return Err(fail("refused", e.to_string())),
         }
@@ -326,5 +440,173 @@ mod tests {
         .await
         .unwrap_err();
         assert_eq!(e.reason, "source");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_zip_and_a_7z_land_extracted_in_the_folder() {
+        let node = TestNode::start().await;
+        let big = data(300_000);
+        let zip = node.scratch().join("pc/Game.zip");
+        std::fs::create_dir_all(zip.parent().unwrap()).unwrap();
+        crate::archive::zip::write_zip(
+            &zip,
+            &[
+                ("Game/eboot.bin", &big, true),
+                ("Game/sce_sys/param.sfo", b"sfo", false),
+            ],
+        );
+        node.put("/data/games/keep.txt", b"keep".to_vec());
+        let progress: Arc<Progress> = Arc::default();
+        let up = upload_archive(
+            &node.client,
+            &node.console(),
+            ava1::keys::random_bytes().unwrap(),
+            &zip,
+            None,
+            "/data/games/",
+            progress.clone(),
+            Arc::default(),
+            &Tuning::default(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(up.dest, "/data/games");
+        assert_eq!(up.files, 2);
+        assert_eq!(node.file("/data/games/Game/eboot.bin"), Some(big.clone()));
+        assert_eq!(
+            node.file("/data/games/Game/sce_sys/param.sfo").as_deref(),
+            Some(&b"sfo"[..])
+        );
+        // What was already in the folder stays.
+        assert_eq!(
+            node.file("/data/games/keep.txt").as_deref(),
+            Some(&b"keep"[..])
+        );
+        assert_eq!(
+            progress.bytes_total.load(Ordering::Relaxed),
+            big.len() as u64 + 3
+        );
+
+        let sz = node.scratch().join("pc/Other.7z");
+        crate::archive::sevenz::write_7z(&sz, &[("a/one.bin", &big), ("b.txt", b"bee")]);
+        let up = upload_archive(
+            &node.client,
+            &node.console(),
+            ava1::keys::random_bytes().unwrap(),
+            &sz,
+            None,
+            "/data/x",
+            Arc::default(),
+            Arc::default(),
+            &Tuning::default(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(up.files, 2);
+        assert_eq!(node.file("/data/x/a/one.bin"), Some(big));
+        assert_eq!(node.file("/data/x/b.txt").as_deref(), Some(&b"bee"[..]));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_archive_that_climbs_out_sends_nothing() {
+        let node = TestNode::start().await;
+        let zip = node.scratch().join("pc/evil.zip");
+        std::fs::create_dir_all(zip.parent().unwrap()).unwrap();
+        crate::archive::zip::write_zip(
+            &zip,
+            &[
+                ("fine.txt", b"fine", false),
+                ("../../evil.txt", b"x", false),
+            ],
+        );
+        let e = upload_archive(
+            &node.client,
+            &node.console(),
+            ava1::keys::random_bytes().unwrap(),
+            &zip,
+            None,
+            "/data/games",
+            Arc::default(),
+            Arc::default(),
+            &Tuning::default(),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(e.reason, crate::archive::UNSAFE);
+        assert_eq!(node.file("/data/games/fine.txt"), None);
+        assert_eq!(node.file("/data/evil.txt"), None);
+        assert_eq!(node.file("/evil.txt"), None);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_damaged_entry_fails_the_job_as_damaged() {
+        let node = TestNode::start().await;
+        let zip = node.scratch().join("pc/bad.zip");
+        std::fs::create_dir_all(zip.parent().unwrap()).unwrap();
+        let body = b"hello hello hello hello".to_vec();
+        crate::archive::zip::write_zip(&zip, &[("a.txt", &body, false)]);
+        let mut bytes = std::fs::read(&zip).unwrap();
+        let at = bytes.windows(5).position(|w| w == b"hello").unwrap();
+        bytes[at] = b'j';
+        std::fs::write(&zip, &bytes).unwrap();
+        let e = upload_archive(
+            &node.client,
+            &node.console(),
+            ava1::keys::random_bytes().unwrap(),
+            &zip,
+            None,
+            "/data",
+            Arc::default(),
+            Arc::default(),
+            &Tuning::default(),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(e.reason, crate::archive::DAMAGED, "{e}");
+    }
+
+    #[test]
+    fn an_archive_lands_in_the_folder_itself() {
+        assert_eq!(archive_root("/data/games/"), "/data/games");
+        assert_eq!(archive_root("/"), "/");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_rar_lands_extracted_with_its_password() {
+        if !crate::archive::rar_helper::helper_path().is_file() {
+            eprintln!("skipped: build ps4upload-unrar first (cargo build -p ps4upload-unrar)");
+            return;
+        }
+        let node = TestNode::start().await;
+        let rar = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("testdata/rar/crypted.rar");
+        let send = |pw: &'static str| {
+            let (client, console, rar) = (node.client.clone(), node.console(), rar.clone());
+            async move {
+                upload_archive(
+                    &client,
+                    &console,
+                    ava1::keys::random_bytes().unwrap(),
+                    &rar,
+                    Some(pw.to_string()),
+                    "/data/r",
+                    Arc::default(),
+                    Arc::default(),
+                    &Tuning::default(),
+                )
+                .await
+            }
+        };
+        let e = send("wrong").await.unwrap_err();
+        assert_eq!(e.reason, crate::archive::PASSWORD_WRONG, "{e}");
+        assert!(
+            !e.message.contains("wrong\""),
+            "the password is never in a message"
+        );
+        let up = send("unrar").await.unwrap();
+        assert!(up.files >= 1);
+        assert_eq!(
+            node.file("/data/r/.gitignore").as_deref(),
+            Some(&b"target\nCargo.lock\n"[..])
+        );
     }
 }

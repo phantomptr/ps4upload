@@ -10,6 +10,7 @@
 //! `cross_device`, `not_allowed`, `refused`, `wrong_console`).
 
 pub mod api;
+pub mod archives;
 pub mod bugreport;
 pub mod captures;
 pub mod cheats;
@@ -250,6 +251,8 @@ pub fn router(state: AppState) -> Router {
             "/api/transfers",
             get(api::transfer_list).post(api::transfer_add),
         )
+        .route("/api/transfers/archive", post(archives::add_route))
+        .route("/api/transfers/archive/check", post(archives::check_route))
         .route("/api/transfers/{id}/cancel", post(api::transfer_cancel))
         .route("/api/transfers/{id}/retry", post(api::transfer_retry))
         .route("/api/ps4/logs", get(api::helper_log))

@@ -127,6 +127,8 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("GET", "/api/ps4/volumes"),
     ("GET", "/api/transfers"),
     ("POST", "/api/transfers"),
+    ("POST", "/api/transfers/archive"),
+    ("POST", "/api/transfers/archive/check"),
     ("POST", "/api/transfers/{id}/cancel"),
     ("POST", "/api/transfers/{id}/retry"),
     ("GET", "/api/update/check"),

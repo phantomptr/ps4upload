@@ -12,10 +12,11 @@ pub mod gen {
     pub use crate::app_gen::*;
     pub use ava1::gen::*;
 }
+pub mod archive;
 pub mod client;
 #[cfg(any(test, feature = "test-node"))]
 pub mod test_node;
 pub mod upload;
 
 pub use client::{classify, Client, Failure, CALL_TIMEOUT};
-pub use upload::{upload, Tuning, UploadError, Uploaded};
+pub use upload::{upload, upload_archive, Tuning, UploadError, Uploaded};
