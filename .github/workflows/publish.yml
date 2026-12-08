@@ -22,8 +22,10 @@ name: publish
 # provenance check out). A failed run asks rerun-failed.yml to re-run its failed jobs, up to twice.
 # The list of files is scripts/release/expected-assets.sh.
 #
-# Nothing is code-signed (no paid signing): the Mac app is ad-hoc signed, Windows is unsigned.
-# FAQ.md tells people what Gatekeeper and SmartScreen show and how to open the app. The APK is
+# No paid signing. The Mac app is signed with the project's own self-made certificate when the
+# MACOS_SIGNING_P12_* secrets exist (ad-hoc otherwise) and is not notarized; Windows files are
+# signed only when the Azure signing secrets exist (RELEASING.md, "Code signing"). The release
+# notes say which. FAQ.md tells people what Gatekeeper and SmartScreen show and how to open the app. The APK is
 # signed with the project's own key (the ANDROID_KEYSTORE_* secrets, RELEASING.md); without them
 # the release ships no APK. The IPA is unsigned: the sideloading app signs it with the user's own
 # Apple ID.
@@ -37,7 +39,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to build and publish (e.g. v0.0.1). The tag must already exist. Leave empty for a dry run."
+        description: "Release tag to build and publish (e.g. v0.0.1). The tag must already exist. Empty only with dry_run=true (an empty tag without it fails the tag check)."
         required: false
       dry_run:
         description: "Dry run: build every file from the branch this runs on (--ref), publish nothing. Proves a release would build before a tag is cut."
@@ -55,9 +57,11 @@ permissions:
   # scripts/release/wait-for-artifact.mjs and scan-artifacts.mjs read this run's artifacts and jobs.
   actions: read
 
+# Not cancel-in-progress: a second run for the same tag waits, so it never cancels a run that is
+# part way through uploading a release.
 concurrency:
   group: publish-${{ github.event.inputs.tag || github.ref_name }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   CARGO_TERM_COLOR: always
@@ -960,6 +964,9 @@ jobs:
       - name: Release notes from CHANGELOG.md
         env:
           V: ${{ steps.tag.outputs.version }}
+          # The same switches build-desktop signs by: the notes say what this release's files are.
+          MACOS_SIGNING: ${{ secrets.MACOS_SIGNING_P12_BASE64 != '' }}
+          WINDOWS_SIGNING: ${{ secrets.AZURE_SIGNING_ACCOUNT != '' }}
         run: |
           set -euo pipefail
           notes="$RUNNER_TEMP/notes.md"
@@ -986,9 +993,19 @@ jobs:
           | Engine only (advanced) | `ps4upload-engine-@V@-<system>`: not the app, it has no window |
           | RAR helper for the engine only | `ps4upload-unrar-@V@-<system>`: keep it next to the engine, renamed `ps4upload-unrar` (`.exe` on Windows) |
 
-          The desktop apps are not code-signed: see the [FAQ](https://github.com/phantomptr/ps4upload/blob/main/FAQ.md) for the first start on a Mac or on Windows. `SHA256SUMS` lists every file's checksum.
-
           EOF
+            if [ "$MACOS_SIGNING" = true ]; then
+              mac="The Mac app is signed with the project's own certificate (not a paid Apple one, and not notarized)"
+            else
+              mac="The Mac app is not code-signed"
+            fi
+            if [ "$WINDOWS_SIGNING" = true ]; then
+              win="the Windows files are signed"
+            else
+              win="the Windows files are not signed"
+            fi
+            printf '%s, and %s: see the [FAQ](https://github.com/phantomptr/ps4upload/blob/main/FAQ.md) for the first start on a Mac or on Windows. %s\n\n' \
+              "$mac" "$win" "\`SHA256SUMS\` lists every file's checksum."
             cat "$RUNNER_TEMP/changes.md"
           } > "$notes"
           cat "$notes"
@@ -1242,6 +1259,35 @@ jobs:
           else
             echo "make_latest=true" >> "$GITHUB_OUTPUT"
           fi
+
+      # Checked again here, just before the upload: build-payload checked at the start, but the
+      # release may have been promoted by hand while this run built. Publishing over it would turn
+      # it back into a pre-release and swap the files under the people already on it.
+      - name: Refuse to publish over a promoted release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          set -euo pipefail
+          err="$RUNNER_TEMP/release-recheck.err"
+          for attempt in 1 2 3; do
+            if prerelease="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$INPUT_TAG" --jq .prerelease 2>"$err")"; then
+              if [ "$prerelease" = false ]; then
+                echo "::error::$INPUT_TAG was promoted while this run built. Cut the next version, or first: gh release edit $INPUT_TAG --prerelease"
+                exit 1
+              fi
+              echo "$INPUT_TAG is still a pre-release."
+              exit 0
+            fi
+            if grep -q 'HTTP 404' "$err"; then
+              echo "No release for $INPUT_TAG yet."
+              exit 0
+            fi
+            cat "$err" >&2
+            sleep $((attempt * 10))
+          done
+          echo "::error::could not tell whether $INPUT_TAG is promoted (GitHub API error above)"
+          exit 1
 
       - name: Create the GitHub release
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
