@@ -133,6 +133,28 @@
         "description": "Written by hand in the engine: the source has no field list for this.",
         "x-rust-type": "Client"
       },
+      "DiskUsageBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "path": {
+            "description": "The folder to size: /user (the PS4's storage), /data, /mnt/usb0, /mnt/ext0, ...",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "Error": {
         "description": "Every failure of an /api/ route.",
         "properties": {
@@ -1925,6 +1947,135 @@
             "required": true
           },
           "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/disk-usage": {
+      "post": {
+        "description": "`POST /api/ps4/disk-usage {addr, path}`: starts the walk (or joins the same one) and answers\nits status; another walk running on this PS4: 409 `busy` with its `id`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiskUsageBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The handler builds this answer in a way the generator cannot read."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Start sizing the folders of a PS4 folder (a background walk)",
+        "tags": [
+          "storage"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "none"
+        }
+      }
+    },
+    "/api/ps4/disk-usage/{id}": {
+      "get": {
+        "description": "`GET /api/ps4/disk-usage/{id}`",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The handler builds this answer in a way the generator cannot read."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "How a disk usage walk stands, and its folders once it is done",
+        "tags": [
+          "storage"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "none"
+        }
+      }
+    },
+    "/api/ps4/disk-usage/{id}/cancel": {
+      "post": {
+        "description": "`POST /api/ps4/disk-usage/{id}/cancel`",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The handler builds this answer in a way the generator cannot read."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Stop a disk usage walk",
+        "tags": [
+          "storage"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "none"
         }
       }
     },
@@ -5112,6 +5263,10 @@
     {
       "description": "Save data and its backups.",
       "name": "saves"
+    },
+    {
+      "description": "What takes space on the PS4, and leftovers to clean up.",
+      "name": "storage"
     },
     {
       "description": "Uploads from this computer to the PS4.",

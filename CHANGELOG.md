@@ -20,6 +20,9 @@ What's new in PS4Upload, written for humans.
   does its version match the app, is there enough free space, is GoldHEN's folder there, and is a
   loader port saved. Each problem says how to fix it, with a link. No fan control: it is not safe
   on the PS4 yet. Not tried on a PS4 yet.
+- **Disk usage.** Pick the PS4's storage, its data folder or a USB drive and see which folders
+  take the space, largest first, and go into any of them. It runs in the background with Stop,
+  leaves system folders out and never follows links. Not tried on a PS4 yet.
 - **Screenshots & clips.** See the screenshots and video clips on the PS4 and on its USB drives,
   sorted by game, with small pictures of the screenshots. Download one or many to your computer
   or phone, and delete copies on a USB drive (the PS4's own copies are deleted in its Capture

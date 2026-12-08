@@ -39,6 +39,29 @@ export function defaultAnswer(path: string): Answer {
       return { body: { transfers: [] } };
     case "/api/ps4/games":
       return { body: { games: [] } };
+    case "/api/ps4/disk-usage":
+      return {
+        body: {
+          id: "0000000000000001",
+          kind: "disk_usage",
+          path: "/user",
+          state: "done",
+          dirs_scanned: 2,
+          files: 1,
+          bytes: 4096,
+          skipped: 0,
+          elapsed_ms: 120,
+          tree: {
+            name: "user",
+            bytes: 4096,
+            files: 1,
+            dirs: 1,
+            skipped: 0,
+            children: [{ name: "app", bytes: 4096, files: 1, dirs: 0, skipped: 0, children: [], top_files: [] }],
+            top_files: [],
+          },
+        },
+      };
     case "/api/ps4/captures":
       return {
         body: {

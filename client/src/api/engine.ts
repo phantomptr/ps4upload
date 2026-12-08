@@ -1600,6 +1600,105 @@ export function captureThumbUrl(addr: string, path: string, baseUrl = ENGINE_URL
   return `${baseUrl}/api/ps4/captures/thumb?addr=${q(addr)}&path=${q(path)}`;
 }
 
+// ---------------------------------------------------------------- Background scans of a PS4 folder
+
+export type ScanState = "running" | "done" | "cancelled" | "failed";
+
+/** A background walk (disk usage, the cleanup scan) as the engine reports it. */
+export interface ScanStatus {
+  id: string;
+  path: string;
+  state: ScanState;
+  dirsScanned: number;
+  files: number;
+  bytes: number;
+  skipped: number;
+  elapsedMs: number;
+  /** Why it stopped early: "cancelled", "folder_limit", "time_limit". */
+  partial?: string;
+  error?: string;
+}
+
+function parseScan(o: Record<string, unknown>): ScanStatus {
+  const s = o.state;
+  return {
+    id: str(o, "id") ?? "",
+    path: str(o, "path") ?? "",
+    state: s === "done" || s === "cancelled" || s === "failed" ? s : "running",
+    dirsScanned: num(o.dirs_scanned),
+    files: num(o.files),
+    bytes: num(o.bytes),
+    skipped: num(o.skipped),
+    elapsedMs: num(o.elapsed_ms),
+    partial: str(o, "partial"),
+    error: str(o, "error"),
+  };
+}
+
+/** One folder of a disk usage result: totals of everything below it. */
+export interface DuDir {
+  name: string;
+  bytes: number;
+  files: number;
+  dirs: number;
+  skipped: number;
+  /** Why it was not read: "system", "too_deep", "unreadable", "not_scanned". */
+  note?: string;
+  children: DuDir[];
+  moreDirs: number;
+  moreDirsBytes: number;
+  topFiles: { name: string; size: number }[];
+  moreFiles: number;
+  moreBytes: number;
+}
+
+export function parseDuDir(v: unknown, depth = 0): DuDir {
+  const o = obj(v);
+  return {
+    name: str(o, "name") ?? "",
+    bytes: num(o.bytes),
+    files: num(o.files),
+    dirs: num(o.dirs),
+    skipped: num(o.skipped),
+    note: str(o, "note"),
+    // Deep enough for any real tree; a broken answer cannot recurse forever.
+    children: depth > 64 || !Array.isArray(o.children) ? [] : o.children.map((c) => parseDuDir(c, depth + 1)),
+    moreDirs: num(o.more_dirs),
+    moreDirsBytes: num(o.more_dirs_bytes),
+    topFiles: (Array.isArray(o.top_files) ? o.top_files : []).map((f) => {
+      const fo = obj(f);
+      return { name: str(fo, "name") ?? "", size: num(fo.size) };
+    }),
+    moreFiles: num(o.more_files),
+    moreBytes: num(o.more_bytes),
+  };
+}
+
+export interface DiskUsage extends ScanStatus {
+  tree?: DuDir;
+}
+
+function parseDiskUsage(v: unknown): DiskUsage {
+  const o = obj(v);
+  return { ...parseScan(o), ...(o.tree && typeof o.tree === "object" ? { tree: parseDuDir(o.tree) } : {}) };
+}
+
+/** Starts sizing the folders of `path` (or joins that walk when it already runs). Another walk on
+ *  this PS4: an EngineError with reason "busy". */
+export async function startDiskUsage(addr: string, path: string, opts?: RequestOptions): Promise<DiskUsage> {
+  return parseDiskUsage(
+    await request("/api/ps4/disk-usage", { method: "POST", json: { addr, path }, timeoutMs: 15000, ...opts }),
+  );
+}
+
+export async function diskUsageStatus(id: string, opts?: RequestOptions): Promise<DiskUsage> {
+  return parseDiskUsage(await request(`/api/ps4/disk-usage/${q(id)}`, { timeoutMs: 30000, ...opts }));
+}
+
+export async function cancelDiskUsage(id: string, opts?: RequestOptions): Promise<DiskUsage> {
+  return parseDiskUsage(await request(`/api/ps4/disk-usage/${q(id)}/cancel`, { method: "POST", ...opts }));
+}
+
 /** Waits for a job on the PS4 (a delete) to end: its final state, or "gone" when the PS4 no
  *  longer lists it (it ended a while ago). */
 export async function waitForJob(

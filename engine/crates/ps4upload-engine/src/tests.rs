@@ -39,6 +39,7 @@ fn state(client: Option<Arc<Client>>) -> AppState {
         sending: Arc::default(),
         // The update check goes nowhere unless a test points it at a stand-in.
         updates: Arc::new(update::Updates::new("http://127.0.0.1:9/releases")),
+        scans: Arc::default(),
     }
 }
 

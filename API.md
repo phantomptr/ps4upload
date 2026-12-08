@@ -187,6 +187,25 @@ read-only. `file` and `thumb` take only a picture or clip inside those folders (
 are deleted in the PS4's Capture Gallery. These folders are what is known about the PS4: not tried
 on a PS4 yet.
 
+## Disk usage
+
+| Route | Answer |
+|---|---|
+| `POST /api/ps4/disk-usage` `{"addr","path":"/user"}` | the walk's status (below), with its `id`; another walk on this PS4: 409 `busy` with its `id` |
+| `GET /api/ps4/disk-usage/{id}` | `{"id","kind","path","state":"running"\|"done"\|"cancelled"\|"failed","dirs_scanned","files","bytes","skipped","elapsed_ms","partial"?,"error"?,"tree"?}` |
+| `POST /api/ps4/disk-usage/{id}/cancel` | the status; the walk stops at its next folder |
+
+The helper has no folder size, so the engine lists every folder below `path` with `fs.list` (three
+at a time) in the background. `tree` comes with the final status: `{"name","bytes","files","dirs",
+"skipped","note"?,"children":[...],"more_dirs","more_dirs_bytes","top_files":[{"name","size"}],
+"more_files","more_bytes"}` for every folder, totals of everything below it, the 200 largest
+sub-folders and 20 largest files, largest first. A walk never follows a symbolic link, never enters
+`/dev`, `/proc`, `/mnt/sandbox`, `/mnt/disc`, `/mnt/proc` or the helper's trust store (`note`:
+`system`), notes a folder it cannot read (`unreadable`), and stops after 100,000 folders, 10 minutes
+or 32 folders deep (`partial`: `folder_limit`, `time_limit`; `note`: `too_deep`, `not_scanned`). One
+walk per PS4 (disk usage or the cleanup scan): the same start again joins it. A walk nobody asks
+about for a minute stops. Not tried on a PS4 yet.
+
 ## Cheats and patches (GoldHEN)
 
 | Route | Answer |
@@ -276,6 +295,7 @@ assistant connected to it can do whatever you can on your PS4.
 | Jobs on the PS4 | `jobs_list`, `jobs_wait`, `jobs_cancel` |
 | Installs and games | `install_pkg`, `install_status`, `install_wait`, `library_scan`, `games_list`, `games_running`, `games_uninstall` |
 | Saves and cheats | `saves_list`, `saves_backup`, `saves_restore`, `cheats_list`, `cheats_add` |
+| Storage | `disk_usage_start`, `disk_usage_status`, `disk_usage_cancel` |
 | Payloads | `payloads_send`, `payloads_send_helper`, `payloads_stop_helper` |
 | Temperatures and power | `hw_temps`, `power_control` |
 | Anything else | `api_catalog` (find a route), `api_describe` (one route from the OpenAPI document), `api_request` (call it) |

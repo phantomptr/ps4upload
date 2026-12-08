@@ -15,6 +15,7 @@ import Search from "./screens/Search";
 import Captures from "./screens/Captures";
 import Cheats from "./screens/Cheats";
 import Files from "./screens/Files";
+import DiskUsage from "./screens/DiskUsage";
 import FAQ from "./screens/FAQ";
 import Logs from "./screens/Logs";
 import McpApi from "./screens/McpApi";
@@ -40,6 +41,7 @@ export default function App() {
         <Route path="/games" element={<Games />} />
         <Route path="/saves" element={<Saves />} />
         <Route path="/captures" element={<Captures />} />
+        <Route path="/disk-usage" element={<DiskUsage />} />
         <Route path="/cheats" element={<Cheats />} />
         <Route path="/payloads" element={<Payloads />} />
         <Route path="/hardware" element={<Hardware />} />
