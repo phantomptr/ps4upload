@@ -577,6 +577,8 @@ fn is_read_only(method: u16) -> bool {
             | gen::METHOD_FS_FREESPACE
             | gen::METHOD_FS_VOLUMES
             | gen::METHOD_HW_TEMPS
+            | gen::METHOD_PROC_LIST
+            | gen::METHOD_NET_PORTS
             | gen::METHOD_JOB_LIST
             | gen::METHOD_JOB_STATUS
     )

@@ -17,6 +17,7 @@ pub mod cheat_repos;
 pub mod cheats;
 pub mod cleanup;
 pub mod collection;
+pub mod console_tools;
 pub mod disk_usage;
 pub mod experimental;
 pub mod fpkg;
@@ -310,6 +311,9 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/apps/running", get(api::app_running))
         .route("/api/ps4/volumes", get(api::volumes))
         .route("/api/ps4/temps", get(api::temps))
+        .route("/api/ps4/process/list", get(console_tools::process_list))
+        .route("/api/ps4/process/kill", post(console_tools::process_kill))
+        .route("/api/ps4/net/ports", get(console_tools::net_ports))
         .route("/api/ps4/rp/readiness", get(api::rp_readiness))
         .route("/api/ps4/rp/regist", post(rp::regist))
         .route("/api/ps4/rp/status", get(rp::status))

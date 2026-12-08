@@ -1,0 +1,52 @@
+//! The PS4's processes and ports: `processes_list`, `processes_kill`, `net_ports`.
+
+use serde_json::json;
+
+use super::route::{route, text, whole};
+use super::{console, object, Kind, ToolDef};
+
+pub(super) fn tools() -> Vec<ToolDef> {
+    vec![
+        ToolDef {
+            name: "processes_list",
+            title: "List a PS4's processes",
+            description: "Every process on the PS4: pid, name, title id and app id for a game, \
+                          memory in MiB, threads, kind (app, payload or system), and `protected` \
+                          when the helper never stops it (the helper itself, the kernel's, the \
+                          home screen and core services).",
+            kind: Kind::Read,
+            schema: object(json!({ "console": console() }), &["console"]),
+            run: route!(path: "/api/ps4/process/list", done: "The PS4's processes."),
+        },
+        ToolDef {
+            name: "processes_kill",
+            title: "Stop a process on a PS4",
+            description: "Stops (SIGKILL) one process on the PS4. Anything unsaved in it is lost, \
+                          and stopping a system process can freeze the PS4 until it is restarted \
+                          by hand. The helper refuses its own process, the kernel's and the home \
+                          screen and core services. Give the name the list showed: if the pid now \
+                          belongs to another process nothing is stopped. Confirm with the user \
+                          first, naming the process.",
+            kind: Kind::Destructive { idempotent: false },
+            schema: object(
+                json!({
+                    "console": console(),
+                    "pid": whole("The process number, from processes_list."),
+                    "name": text("The process's name as processes_list showed it."),
+                }),
+                &["console", "pid", "name"],
+            ),
+            run: route!(method: "POST", path: "/api/ps4/process/kill", done: "The process was stopped."),
+        },
+        ToolDef {
+            name: "net_ports",
+            title: "Ports in use on a PS4",
+            description: "The TCP and UDP ports something on the PS4 holds, found by the helper \
+                          trying to bind each one (nothing is connected to or sent). Takes a few \
+                          seconds.",
+            kind: Kind::Read,
+            schema: object(json!({ "console": console() }), &["console"]),
+            run: route!(path: "/api/ps4/net/ports", done: "The ports in use on the PS4."),
+        },
+    ]
+}

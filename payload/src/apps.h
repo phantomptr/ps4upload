@@ -20,5 +20,6 @@ int apps_temps(uint8_t *out, size_t cap, size_t *out_len);
 /* Helpers, host-tested. */
 int apps_json_str(const char *body, size_t len, const char *key, char *out, size_t cap);
 int apps_title_id_ok(const char *t);
+int apps_json_int(const char *body, size_t len, const char *key, long long *out);
 
 #endif

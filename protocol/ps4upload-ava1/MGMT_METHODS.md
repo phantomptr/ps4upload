@@ -269,3 +269,15 @@ detect truncation (SPEC §7.3, PROFILE.md §4): a buffer smaller than the answer
 | Name | Method | Body | Helper | Engine | Notes |
 |---|---|---|---|---|---|
 | PkgInstall | 400 `pkg.install` | `MgmtText` {op: probe} -> {ok, available, why}; {op: start, path} -> {ok, task, content_id, title_id, type, size, patch} or {ok:false, err: refused, code, already_installed}; {op: status, task} -> {ok, transferred, length, error, rest_sec, preparing, local_copy} | `payload/src/install.c` (BGFT loaded at run time) | `ps4upload-engine/src/install.rs` | the PS4's background installer copies and installs on its own |
+
+## Shared methods the PS4 helper serves
+
+The PS4 helper answers these numbers of the shared table with its own bodies (`MgmtText` JSON in
+and out unless typed). Anything not listed here answers `ERR_UNKNOWN_METHOD` ("unsupported"), and
+the engine says 501 `unsupported`. None of these is tried on a PS4 yet unless the row says so.
+
+| Method | Body | Helper | Engine | Notes |
+|---|---|---|---|---|
+| 58 `proc.list` | {} -> {ok, procs:[{pid, ppid, name, title_id, app_id, memory_mib, threads, kind: app\|payload\|system, is_self, protected: null\|helper\|kernel\|system_core}], self, truncated} | `payload/src/proc_list.c` | `ps4upload-engine/src/console_tools.rs` | sysctl(KERN_PROC_PROC) and sceKernelGetAppInfo, as the PS4 Payload SDK's `ps` sample; read-only; `payload/tests/proc_rules_selftest.c` |
+| 60 `proc.kill` | {pid, name?} -> {ok, pid, name} or {ok:false, err: protected (why) \| not_found \| changed \| refused \| bad_request} | `payload/src/proc_list.c` | `console_tools.rs` | SIGKILL after reading the process again (KERN_PROC_PID): never pid 0/1, the helper's own process, a P_SYSTEM/P_KTHREAD process or the home screen and core services (`proc_rules.c`); `name` given and different now: `changed` |
+| 147 `net.ports` | {first?, last?} -> {ok, ports:[{port, proto}], first, last, next, elapsed_ms} | `payload/src/proc_list.c` | `console_tools.rs` (follows `next`) | a bind on INADDR_ANY per port and protocol, closed at once; stops after 8 s with `next` (the port to go on from; -1 when done) |

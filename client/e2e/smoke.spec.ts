@@ -24,6 +24,7 @@ const SIDEBAR = [
   "Cheats",
   "Payloads",
   "Hardware",
+  "Processes",
   "Logs",
   "Bug Report",
   "Settings",
@@ -115,6 +116,26 @@ test("Hardware shows the temperatures, the drives and a health check", async ({ 
   await expect(page.getByText("None saved: payloads go to port 9021, the ELF loader's.")).toBeVisible();
   expect(asked).toContain("/api/ps4/temps");
   expect(asked).toContain("/api/ps4/fs/stat");
+  expect(errors).toEqual([]);
+});
+
+test("Processes lists what runs, stops a game after asking, and finds the ports in use", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const asked = await mockEngine(page);
+  await openScreen(page, "/processes", "Processes");
+  await expect(page.getByText("eboot.bin", { exact: true })).toBeVisible();
+  // The helper's own process can't be stopped; system processes stay hidden until asked for.
+  await expect(page.getByText("The helper itself", { exact: true })).toBeVisible();
+  await expect(page.getByText("SceShellUI", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Stop eboot.bin" }).click();
+  const dialog = page.getByRole("dialog", { name: "Stop eboot.bin?" });
+  await expect(dialog.getByText("without saving", { exact: false })).toBeVisible();
+  await dialog.getByRole("button", { name: "Stop", exact: true }).click();
+  await expect(page.getByText("eboot.bin (process 80) was stopped.")).toBeVisible();
+  expect(asked).toContain("/api/ps4/process/kill");
+  await page.getByRole("button", { name: "Find ports in use" }).click();
+  await expect(page.getByText("9130/tcp", { exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

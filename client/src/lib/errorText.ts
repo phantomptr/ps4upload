@@ -43,6 +43,9 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
   cancelled: "err_cancelled",
   // The Collection: this computer has no trash for extra copies (a container, a phone).
   no_trash: "err_no_trash",
+  // The helper never stops this process (Processes); the pid names another process now.
+  protected: "err_protected",
+  changed: "err_changed",
   // Launching or closing a game while Settings › Experimental has it off.
   experimental_off: "err_experimental_off",
   // Remote Play pairing and sessions (the engine's rp.rs).

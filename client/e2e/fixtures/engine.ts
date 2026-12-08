@@ -33,6 +33,23 @@ export function defaultAnswer(path: string): Answer {
       };
     case "/api/ps4/temps":
       return { body: { ok: true, cpu: 54, soc: 53 } };
+    case "/api/ps4/process/list":
+      return {
+        body: {
+          ok: true,
+          procs: [
+            { pid: 50, name: "SceShellUI", title_id: "NPXS20001", memory_mib: 210.5, threads: 60, kind: "system", is_self: false, protected: "system_core" },
+            { pid: 80, name: "eboot.bin", title_id: "CUSA07211", memory_mib: 812.5, threads: 40, kind: "app", is_self: false, protected: null },
+            { pid: 99, name: "ps4upload.elf", title_id: "", memory_mib: 140, threads: 12, kind: "payload", is_self: true, protected: "helper" },
+          ],
+          self: 99,
+          truncated: false,
+        },
+      };
+    case "/api/ps4/process/kill":
+      return { body: { ok: true, pid: 80, name: "eboot.bin" } };
+    case "/api/ps4/net/ports":
+      return { body: { ports: [{ port: 9021, proto: "tcp" }, { port: 9130, proto: "tcp" }], complete: true, elapsed_ms: 4000 } };
     case "/api/ps4/apps/running":
       return { body: { ok: true, running: false, app_id: 0 } };
     case "/api/transfers":

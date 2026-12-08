@@ -34,7 +34,7 @@ BLAKE3_S := blake3_sse2_x86-64_unix.S blake3_sse41_x86-64_unix.S \
             blake3_avx2_x86-64_unix.S blake3_avx512_x86-64_unix.S
 
 SRCS := src/main.c src/start_trace.c src/notify.c src/life_port.c src/takeover.c \
-        src/elevate.c src/proc_self.c src/heap.c src/plog.c src/apps.c src/apps_json.c src/install.c src/pkg_header.c src/rp_account.c src/path_policy.c src/mgmt_fs.c src/fs_delete.c src/ava1_glue.c
+        src/elevate.c src/proc_self.c src/heap.c src/plog.c src/apps.c src/apps_json.c src/install.c src/pkg_header.c src/rp_account.c src/proc_rules.c src/proc_list.c src/path_policy.c src/mgmt_fs.c src/fs_delete.c src/ava1_glue.c
 
 INCLUDES := -Isrc -Igen -I$(AVA1) -I$(AVA1)/gen -I$(BLAKE3_DIR) -I$(MONO_DIR)
 CFLAGS := -Wall -Wextra -Werror -g $(INCLUDES) -DPS4UPLOAD_VERSION='"$(VERSION)"'
@@ -120,6 +120,8 @@ host-test:
 	./build/host/apps_selftest
 	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o build/host/pkg_header_selftest tests/pkg_header_selftest.c src/pkg_header.c
 	./build/host/pkg_header_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o build/host/proc_rules_selftest tests/proc_rules_selftest.c src/proc_rules.c
+	./build/host/proc_rules_selftest
 
 clean:
 	rm -rf build $(ELF) $(HELLO)

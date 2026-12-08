@@ -17,6 +17,7 @@ mod jobs;
 mod packages;
 mod payloads;
 mod power;
+mod processes;
 mod queue;
 pub(crate) mod route;
 mod saves;
@@ -96,6 +97,7 @@ fn all() -> &'static [ToolDef] {
             power::tools(),
             sources::tools(),
             queue::tools(),
+            processes::tools(),
             api::tools(),
         ]
         .into_iter()
@@ -693,6 +695,9 @@ mod tests {
             "payloads_stop_helper",
             "hw_temps",
             "power_control",
+            "processes_list",
+            "processes_kill",
+            "net_ports",
             "logs_helper",
             "logs_level_get",
             "logs_level_set",
@@ -721,6 +726,8 @@ mod tests {
             "api_catalog",
             "api_describe",
             "hw_temps",
+            "processes_list",
+            "net_ports",
             "disk_usage_start",
             "disk_usage_status",
             "cleanup_scan",
@@ -741,6 +748,7 @@ mod tests {
             "games_stop",
             "saves_restore",
             "power_control",
+            "processes_kill",
             "payloads_send",
             "payloads_send_helper",
             "payloads_stop_helper",

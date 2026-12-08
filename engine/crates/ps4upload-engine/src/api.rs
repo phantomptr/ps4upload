@@ -59,6 +59,14 @@ fn client_and_addr(
     Ok((c, addr))
 }
 
+/// [`client_and_addr`] for the other route modules.
+pub(crate) fn client_and_addr_pub(
+    st: &AppState,
+    addr: Option<String>,
+) -> Result<(std::sync::Arc<Client>, String), Box<Response>> {
+    client_and_addr(st, addr)
+}
+
 #[derive(Deserialize)]
 pub struct PathQuery {
     #[serde(alias = "host", alias = "console")]
@@ -658,6 +666,21 @@ pub(crate) async fn text_call_value(
             StatusCode::NOT_FOUND,
             "not_found",
             "that title is not installed",
+        ),
+        "not_found" => api_err(
+            StatusCode::NOT_FOUND,
+            "not_found",
+            "the PS4 has no such thing (any more)",
+        ),
+        "protected" => api_err(
+            StatusCode::FORBIDDEN,
+            "protected",
+            "the helper never does that to this one: the PS4 needs it",
+        ),
+        "changed" => api_err(
+            StatusCode::CONFLICT,
+            "changed",
+            "it changed on the PS4 since it was listed: look again",
         ),
         "refused" => {
             // The PS4's code, and for an install the package's ids, so the app can offer

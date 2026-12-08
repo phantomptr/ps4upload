@@ -31,6 +31,47 @@ int apps_json_str(const char *body, size_t len, const char *key, char *out, size
     return -1;
 }
 
+/* The whole-number value of "key" in body: a JSON number or a quoted one ("12"), optionally
+ * negative. 0, or -1 when absent, not a whole number, or past +-2^53. */
+int apps_json_int(const char *body, size_t len, const char *key, long long *out) {
+    char pat[40];
+    const char *p, *end = body + len;
+    size_t n;
+    int quoted = 0, neg = 0, digits = 0;
+    long long v = 0;
+    if (!body || !out) return -1;
+    n = (size_t)snprintf(pat, sizeof pat, "\"%s\"", key);
+    if (n >= sizeof pat) return -1;
+    for (p = body; p + n <= end; p++) {
+        if (memcmp(p, pat, n) != 0) continue;
+        p += n;
+        while (p < end && (*p == ' ' || *p == '\t')) p++;
+        if (p >= end || *p != ':') return -1;
+        p++;
+        while (p < end && (*p == ' ' || *p == '\t')) p++;
+        if (p < end && *p == '"') {
+            quoted = 1;
+            p++;
+        }
+        if (p < end && *p == '-') {
+            neg = 1;
+            p++;
+        }
+        while (p < end && *p >= '0' && *p <= '9') {
+            if (++digits > 16) return -1;
+            v = v * 10 + (*p - '0');
+            p++;
+        }
+        if (!digits || v > (1LL << 53)) return -1;
+        if (quoted && (p >= end || *p != '"')) return -1;
+        if (!quoted && p < end && *p != ',' && *p != '}' && *p != ' ' && *p != '\n' && *p != '\r' && *p != '\t')
+            return -1;
+        *out = neg ? -v : v;
+        return 0;
+    }
+    return -1;
+}
+
 /* A title id: four capital letters and five digits. */
 int apps_title_id_ok(const char *t) {
     int i;

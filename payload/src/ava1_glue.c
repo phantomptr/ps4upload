@@ -9,13 +9,15 @@
  *
  * Methods: the AVA1 core (node.info, pairing.open, the data plane: uploads, downloads, job.copy,
  * job.status/cancel/list/parked/discard, job.run), node.status, node.shutdown, fs.list, fs.stat,
- * fs.mkdir, fs.rename, fs.read, fs.freespace, and job.run DELETE. Everything else answers
+ * fs.mkdir, fs.rename, fs.read, fs.freespace, job.run DELETE, and the text methods (apps.h, install.h,
+ * proc_list.h, ...). Everything else answers
  * ERR_UNKNOWN_METHOD with the cause "unsupported". */
 #include "ava1_glue.h"
 #include "apps.h"
 #include "heap.h"
 #include "install.h"
 #include "plog.h"
+#include "proc_list.h"
 #include "rp_account.h"
 
 #include <errno.h>
@@ -209,6 +211,9 @@ static int rpc(uint16_t method, const uint8_t *body, uint32_t body_len, uint8_t 
     case AVA1_METHOD_RP_READINESS: return text_rc(rp_readiness(out, cap, out_len), out, cap, out_len);
     case AVA1_METHOD_FS_VOLUMES: return text_rc(apps_volumes(out, cap, out_len), out, cap, out_len);
     case AVA1_METHOD_POWER_CONTROL: return text_rc(apps_power((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
+    case AVA1_METHOD_PROC_LIST: return text_rc(proc_list_rpc(out, cap, out_len), out, cap, out_len);
+    case AVA1_METHOD_PROC_KILL: return text_rc(proc_kill_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
+    case AVA1_METHOD_NET_PORTS: return text_rc(net_ports_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
     default: return mgmt_error(out, cap, out_len, AVA1_ERR_UNKNOWN_METHOD, "unsupported");
     }
 }

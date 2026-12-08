@@ -1,7 +1,7 @@
 //! A stand-in PS4 helper for tests: an in-process AVA1 node on 127.0.0.1 whose "PS4" is a
 //! scratch folder (`<scratch>/console` is the console's `/`). It answers `node.status`,
 //! `node.shutdown`, `fs.list/stat/mkdir/rename/read/freespace`, `job.run` DELETE,
-//! `job.list/status/cancel`, and takes uploads through AVA1's real data plane (the crate's
+//! `job.list/status/cancel`, a few text methods (`proc.list/kill`, `net.ports`, ...), and takes uploads through AVA1's real data plane (the crate's
 //! `FolderHost`, with resume and journals), so transfers run end to end. Built only for tests
 //! (`cfg(test)` or the `test-node` feature).
 //!
@@ -41,6 +41,85 @@ struct FakeJob {
 #[derive(Default)]
 struct NodeState {
     jobs: Vec<FakeJob>,
+    /// Processes `proc.kill` stopped.
+    killed: Vec<i64>,
+}
+
+/// The stand-in PS4's processes: (pid, name, kind, protected).
+const PROCS: &[(i64, &str, &str, Option<&str>)] = &[
+    (1, "init", "system", Some("kernel")),
+    (50, "SceShellUI", "system", Some("system_core")),
+    (80, "eboot.bin", "app", None),
+    (99, "ps4upload.elf", "payload", Some("helper")),
+];
+
+/// A text method's JSON body.
+fn text_body(body: &[u8]) -> serde_json::Value {
+    serde_json::from_slice(body).unwrap_or(serde_json::Value::Null)
+}
+
+fn text(v: serde_json::Value) -> RpcReply {
+    ok(v.to_string().into_bytes())
+}
+
+/// The text methods the stand-in answers (proc.*, net.ports, ...), or None for another method.
+fn handle_text(method: u16, body: &[u8], state: &Mutex<NodeState>) -> Option<RpcReply> {
+    use serde_json::json;
+    let b = text_body(body);
+    Some(match method {
+        gen::METHOD_PROC_LIST => {
+            let killed = state.lock().unwrap().killed.clone();
+            let procs: Vec<_> = PROCS
+                .iter()
+                .filter(|p| !killed.contains(&p.0))
+                .map(|(pid, name, kind, prot)| {
+                    json!({
+                        "pid": pid, "ppid": 1, "name": name,
+                        "title_id": if *kind == "app" { "CUSA00001" } else { "" },
+                        "app_id": 0, "memory_mib": 12.5, "threads": 3, "kind": kind,
+                        "is_self": *pid == 99, "protected": prot,
+                    })
+                })
+                .collect();
+            text(json!({ "ok": true, "procs": procs, "self": 99, "truncated": false }))
+        }
+        gen::METHOD_PROC_KILL => {
+            let pid = b["pid"].as_i64().unwrap_or(0);
+            let mut st = state.lock().unwrap();
+            match PROCS
+                .iter()
+                .find(|p| p.0 == pid && !st.killed.contains(&p.0))
+            {
+                None => text(json!({ "ok": false, "err": "not_found" })),
+                Some((_, name, _, _)) if b["name"].as_str().is_some_and(|n| n != *name) => {
+                    text(json!({ "ok": false, "err": "changed", "name": name }))
+                }
+                Some((_, name, _, Some(why))) => {
+                    text(json!({ "ok": false, "err": "protected", "why": why, "name": name }))
+                }
+                Some((pid, name, _, None)) => {
+                    st.killed.push(*pid);
+                    text(json!({ "ok": true, "pid": pid, "name": name }))
+                }
+            }
+        }
+        gen::METHOD_NET_PORTS => {
+            // Two pages: the first call stops at 9000, like a helper that ran out of time.
+            let first = b["first"].as_i64().unwrap_or(1);
+            if first < 9000 {
+                text(
+                    json!({ "ok": true, "ports": [{ "port": 21, "proto": "tcp" }, { "port": 2121, "proto": "tcp" }],
+                             "first": first, "last": 65535, "next": 9000, "elapsed_ms": 8000 }),
+                )
+            } else {
+                text(
+                    json!({ "ok": true, "ports": [{ "port": 9130, "proto": "tcp" }, { "port": 9131, "proto": "udp" }],
+                             "first": first, "last": 65535, "next": -1, "elapsed_ms": 900 }),
+                )
+            }
+        }
+        _ => return None,
+    })
 }
 
 pub struct TestNode {
@@ -144,6 +223,9 @@ fn handle(
     state: &Mutex<NodeState>,
     shutdowns: &AtomicU64,
 ) -> RpcReply {
+    if let Some(r) = handle_text(method, body, state) {
+        return r;
+    }
     match method {
         gen::METHOD_NODE_STATUS => ok(gen::NodeStatus {
             version: NODE_VERSION.into(),

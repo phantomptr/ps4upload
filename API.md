@@ -163,6 +163,16 @@ The speed test uses the same upload and download as the app: a file of random by
 the data folder, uploaded into `/data/ps4upload/speedtest` on the PS4, read back, then removed from
 both (`cleaned` says whether the PS4's copy went). It ignores the upload speed limit.
 
+## Processes and ports
+
+| Route | Answer |
+|---|---|
+| `GET /api/ps4/process/list?addr=` | `{"ok":true,"procs":[{"pid","ppid","name","title_id","app_id","memory_mib","threads","kind":"app"\|"payload"\|"system","is_self":bool,"protected":null\|"helper"\|"kernel"\|"system_core"}],"self","truncated":bool}` |
+| `POST /api/ps4/process/kill` `{"addr","pid","name"?}` | `{"ok":true,"pid","name"}` (SIGKILL). The helper refuses its own process, the kernel's and the home screen and core services (SceShellUI, SceShellCore, SceSysCore, mini-syscore, SceSysAvControl, GnmCompositor): 403 `protected`; the pid now names another process than `name`: 409 `changed`; gone: 404 `not_found`; pid 0 or 1: 400 `bad_request` |
+| `GET /api/ps4/net/ports?addr=` | `{"ports":[{"port","proto":"tcp"\|"udp"}],"complete":bool,"elapsed_ms"}`: the ports something holds, found by the helper trying to bind each one (no connection, nothing sent); a few seconds |
+
+Not tried on a PS4 yet. An older helper answers these with 501 `unsupported`.
+
 ## Remote Play
 
 **Not tried on a PS4 yet.** Play the PS4 from the computer: pair once with the PIN from the PS4's
@@ -684,6 +694,7 @@ assistant connected to it can do whatever you can on your PS4.
 | Payloads | `payloads_send`, `payloads_send_helper`, `payloads_stop_helper`, `payloads_catalog`, `payloads_sources`, `payloads_source_download`, `payloads_updates`, `payloads_updates_check`, `payloads_rollback` |
 | Network sources | `sources_list`, `sources_test`, `sources_browse`, `sources_fetch` |
 | Temperatures and power | `hw_temps`, `power_control` |
+| Processes and ports | `processes_list`, `processes_kill`, `net_ports` |
 | Anything else | `api_catalog` (find a route), `api_describe` (one route from the OpenAPI document), `api_request` (call it) |
 
 Resources: `ps4upload://catalog` (every route), `ps4upload://openapi` (the document above),
@@ -708,6 +719,7 @@ follows the annotations asks you first; keep them on "ask" in your assistant:
 | `saves_restore` | Replace the PS4's saves of a title with a backup (it backs them up first) |
 | `cleanup_apply` | Delete leftovers (package files, unfinished uploads, empty folders) in the PS4's data folder |
 | `power_control` | Rest mode, reboot or power off (a reboot ends the jailbreak) |
+| `processes_kill` | Stop a process on the PS4 (anything unsaved in it is lost) |
 | `games_launch`, `games_stop` | Start or close a game (experimental, off unless the owner turned it on; can crash the PS4) |
 | `payloads_send` | Run a program on the PS4 |
 | `payloads_send_helper`, `payloads_stop_helper` | Restart or stop the helper, ending what it is doing |

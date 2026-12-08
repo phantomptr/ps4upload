@@ -3412,3 +3412,77 @@ export async function speedTestStatus(id: string, opts?: RequestOptions): Promis
 export async function cancelSpeedTest(id: string, opts?: RequestOptions): Promise<SpeedTest> {
   return parseSpeedTest(await request(`/api/net/speed-test/${q(id)}/cancel`, { method: "POST", ...opts }));
 }
+
+// ---------------------------------------------------------------- Processes and ports
+
+export type ProcessKind = "app" | "payload" | "system";
+/** Why the helper never stops a process: its own, the kernel's, or the home screen and core services. */
+export type ProcessGuard = "helper" | "kernel" | "system_core";
+
+export interface Ps4Process {
+  pid: number;
+  name: string;
+  titleId: string;
+  memoryMib: number;
+  threads: number;
+  kind: ProcessKind;
+  isSelf: boolean;
+  /** null: the helper may stop it (after the person confirms). */
+  protected: ProcessGuard | null;
+}
+
+export function parseProcess(v: unknown): Ps4Process | null {
+  const o = obj(v);
+  if (typeof o.pid !== "number" || !Number.isInteger(o.pid)) return null;
+  const kind: ProcessKind = o.kind === "app" || o.kind === "payload" ? o.kind : "system";
+  const guard: ProcessGuard | null =
+    o.protected === "helper" || o.protected === "kernel" || o.protected === "system_core" ? o.protected : null;
+  return {
+    pid: o.pid,
+    name: str(o, "name") ?? "",
+    titleId: str(o, "title_id") ?? "",
+    memoryMib: num(o.memory_mib),
+    threads: num(o.threads),
+    kind,
+    isSelf: o.is_self === true,
+    protected: guard,
+  };
+}
+
+/** The PS4's processes. An older helper: 501 `unsupported` (`needsNewerHelper`). */
+export async function listProcesses(addr: string, opts?: RequestOptions): Promise<Ps4Process[]> {
+  const json = obj(await request(`/api/ps4/process/list?addr=${q(addr)}`, opts));
+  const list = Array.isArray(json.procs) ? json.procs : [];
+  return list.map(parseProcess).filter((p): p is Ps4Process => p !== null);
+}
+
+/** Stops one process. Refused by the helper: 403 `protected`; the pid names another process
+ *  than `name` now: 409 `changed`; gone: 404 `not_found`. */
+export async function killProcess(addr: string, pid: number, name: string, opts?: RequestOptions): Promise<void> {
+  await request("/api/ps4/process/kill", { method: "POST", json: { addr, pid, name }, ...opts });
+}
+
+export interface PortInUse {
+  port: number;
+  proto: "tcp" | "udp";
+}
+
+export interface PortsInUse {
+  ports: PortInUse[];
+  /** false: the scan stopped at its time limit; the list is what was found until then. */
+  complete: boolean;
+}
+
+/** The ports something on the PS4 holds (takes a few seconds). */
+export async function listPorts(addr: string, opts?: RequestOptions): Promise<PortsInUse> {
+  const json = obj(await request(`/api/ps4/net/ports?addr=${q(addr)}`, { timeoutMs: 120_000, ...opts }));
+  const list = Array.isArray(json.ports) ? json.ports : [];
+  const ports: PortInUse[] = [];
+  for (const p of list) {
+    const o = obj(p);
+    if (typeof o.port !== "number") continue;
+    ports.push({ port: o.port, proto: o.proto === "udp" ? "udp" : "tcp" });
+  }
+  ports.sort((a, b) => a.port - b.port || a.proto.localeCompare(b.proto));
+  return { ports, complete: json.complete !== false };
+}

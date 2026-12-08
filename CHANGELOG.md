@@ -34,6 +34,11 @@ What's new in PS4Upload, written for humans.
   message is enough, so you are not told twice. Settings › This app › Notifications turns it off;
   your computer or phone may ask once to allow notifications. On a phone the app has to be still
   running in the background for it to show.
+- **Processes.** A new screen lists what runs on the PS4: games, apps, payloads and, when you ask,
+  the PS4's own services, with their memory. You can stop a game, an app or a payload after
+  confirming; stopping a system service asks with a stronger warning. The helper never stops
+  itself, the kernel or the PS4's home screen and core services. The same screen finds the ports
+  something on the PS4 holds (nothing is connected to or sent). Not tried on a PS4 yet.
 - **Upload an archive, extracted on the way.** In Files, pick a `.zip`, `.7z` or `.rar` (for a
   multi-part `.rar`, its first part) and its files land already unpacked in the folder you are in,
   with the archive's own folders. It is unpacked on your computer while it uploads, so the archive
