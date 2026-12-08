@@ -174,15 +174,17 @@ the app only when it carries the same signature, so every release uses one key k
 secrets. Without them `android-sign.sh` refuses to sign (a throwaway key would make an APK that
 cannot update the installed app), the job warns, and the release has no APK. To set it up:
 
-1. Make the key on your own computer (keep the file and passwords out of the repository, and
-   back them up: a lost key means everyone must uninstall to get the next version):
+1. Make the key on your own computer and set it as a secret (keep the file and passwords out of
+   the repository, and back them up: a lost key means everyone must uninstall to get the next
+   version):
    ```bash
-   keytool -genkeypair -v -keystore ps4upload-release.jks -alias ps4upload \
+   keytool -genkeypair -v -keystore ~/ps4upload-android.jks -alias ps4upload \
      -keyalg RSA -keysize 4096 -validity 10000
-   base64 -i ps4upload-release.jks | tr -d '\n' > ps4upload-release.jks.b64   # macOS
+   # macOS's own base64, line breaks removed: a Homebrew base64 writes CRLF (plain base64 broke the secret once).
+   /usr/bin/base64 -i ~/ps4upload-android.jks | tr -d '\r\n' | gh secret set ANDROID_KEYSTORE_BASE64 -R phantomptr/ps4upload
    ```
-2. Add four repository secrets (Settings > Secrets and variables > Actions):
-   - `ANDROID_KEYSTORE_BASE64`: the content of `ps4upload-release.jks.b64`
+2. Add the other three repository secrets (`gh secret set NAME -R phantomptr/ps4upload`, or
+   Settings > Secrets and variables > Actions):
    - `ANDROID_KEYSTORE_PASSWORD`: the keystore password from step 1
    - `ANDROID_KEY_ALIAS`: `ps4upload` (the `-alias` from step 1)
    - `ANDROID_KEY_PASSWORD`: the key's password (the keystore password if you gave none)
