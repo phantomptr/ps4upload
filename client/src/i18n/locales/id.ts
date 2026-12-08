@@ -1429,6 +1429,22 @@ const id: Translations = {
   speed_limit_off: "Unggahan berjalan secepat mungkin.",
   speed_limit_hint: "Unggahan yang dimulai atau dilanjutkan setelah perubahan memakai batas baru. Semua aplikasi yang memakai mesin ini berbagi batas ini.",
   speed_limit_bad: "Ketik angka dalam MB/s, atau biarkan kosong untuk tanpa batas.",
+  // The engine's queue
+  install_queue_shared: "Mesin menyimpan daftar ini: tetap ada setelah dimulai ulang, dan aplikasi lain serta asisten AI yang memakai mesin ini melihat daftar yang sama.",
+  install_state_paused: "Dijeda di antrean",
+  queue_err_install_interrupted: "Mesin berhenti saat pemasangan ini, dan PS4 mungkin meneruskannya. Periksa notifikasi PS4 atau Game sebelum memasangnya lagi.",
+  queue_title: "Antrean",
+  queue_intro: "Unggahan dan pemasangan yang menunggu giliran di tiap PS4, satu per satu. Mesin menyimpan daftar ini setelah dimulai ulang, dan setiap aplikasi serta asisten AI yang memakainya melihat daftar yang sama.",
+  queue_status_running: "Berjalan",
+  queue_status_interrupted: "Terputus",
+  queue_waiting_console: "Menunggu helper PS4 menjawab",
+  queue_waiting_other_work: "Menunggu unggahan lain ke PS4 ini",
+  queue_waiting_settle: "Segera dimulai",
+  queue_kind_install: "Pemasangan",
+  queue_kind_upload: "Unggahan",
+  queue_move_up: "Naikkan",
+  queue_move_up_name: "Naikkan {name}",
+  queue_remove_name: "Hapus {name} dari antrean",
 };
 
 export default id;

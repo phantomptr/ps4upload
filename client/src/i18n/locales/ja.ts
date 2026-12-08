@@ -1429,6 +1429,22 @@ const ja: Translations = {
   speed_limit_off: "送信はできるだけ速く行います。",
   speed_limit_hint: "変更後に始まる、または再開する送信に新しい上限が使われます。このエンジンを使うすべてのアプリで共通です。",
   speed_limit_bad: "MB/s の数値を入力するか、上限なしにするなら空欄にしてください。",
+  // The engine's queue
+  install_queue_shared: "このリストはエンジンが保持します。再起動しても残り、このエンジンを使う他のアプリや AI アシスタントにも同じリストが見えます。",
+  install_state_paused: "キューで一時停止中",
+  queue_err_install_interrupted: "このインストール中にエンジンが止まりました。PS4 が続けている可能性があります。もう一度インストールする前に PS4 の通知かゲームを確認してください。",
+  queue_title: "キュー",
+  queue_intro: "各 PS4 で順番を待っている送信とインストールです。一度に一つずつ進みます。このリストは再起動後もエンジンが保持し、エンジンを使うすべてのアプリと AI アシスタントに同じものが見えます。",
+  queue_status_running: "実行中",
+  queue_status_interrupted: "中断",
+  queue_waiting_console: "PS4 のヘルパーの応答を待っています",
+  queue_waiting_other_work: "この PS4 への別の送信を待っています",
+  queue_waiting_settle: "まもなく始まります",
+  queue_kind_install: "インストール",
+  queue_kind_upload: "送信",
+  queue_move_up: "上へ",
+  queue_move_up_name: "{name} を上へ",
+  queue_remove_name: "{name} をキューから外す",
 };
 
 export default ja;

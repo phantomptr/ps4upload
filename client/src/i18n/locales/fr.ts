@@ -1429,6 +1429,22 @@ const fr: Translations = {
   speed_limit_off: "Les envois vont aussi vite que possible.",
   speed_limit_hint: "Les envois qui démarrent ou reprennent après un changement utilisent la nouvelle limite. Toutes les apps qui utilisent ce moteur la partagent.",
   speed_limit_bad: "Saisissez un nombre de Mo/s, ou laissez vide pour aucune limite.",
+  // The engine's queue
+  install_queue_shared: "Le moteur garde cette liste : elle reste après un redémarrage, et les autres apps et assistants IA qui utilisent ce moteur voient la même.",
+  install_state_paused: "En pause dans la file",
+  queue_err_install_interrupted: "Le moteur s'est arrêté pendant cette installation, et la PS4 l'a peut-être poursuivie. Regardez les notifications de la PS4 ou Jeux avant de l'installer à nouveau.",
+  queue_title: "File d'attente",
+  queue_intro: "Envois et installations qui attendent leur tour sur chaque PS4, un à la fois. Le moteur garde cette liste après un redémarrage, et toutes les apps et assistants IA qui l'utilisent voient la même.",
+  queue_status_running: "En cours",
+  queue_status_interrupted: "Interrompu",
+  queue_waiting_console: "En attente d'une réponse de l'assistant de la PS4",
+  queue_waiting_other_work: "En attente d'un autre envoi vers cette PS4",
+  queue_waiting_settle: "Démarre dans un instant",
+  queue_kind_install: "Installation",
+  queue_kind_upload: "Envoi",
+  queue_move_up: "Monter",
+  queue_move_up_name: "Monter {name}",
+  queue_remove_name: "Retirer {name} de la file",
 };
 
 export default fr;

@@ -1,14 +1,10 @@
 /**
- * The install list: packages installed one at a time, in order. Everything here is pure (the
- * runner that calls the engine is in state/installQueue.ts); lib/install.test.ts covers it.
+ * The install list: packages installed one at a time, in order, by the engine's queue (every app
+ * using the engine sees the same list, and it outlasts a restart). Everything here is pure: the
+ * store that reads the queue is state/installQueue.ts; lib/install.test.ts covers this.
  */
-import {
-  EngineError,
-  type InstallStarted,
-  type InstallStatus,
-  type PackageType,
-} from "../api/engine";
-import { explainError, explainInstallCode, type PlainError } from "./errorText";
+import type { PackageType, QueueItem } from "../api/engine";
+import { explainInstallCode, explainReason, type PlainError } from "./errorText";
 
 /** Where the package is: on this computer (Stream & install) or already on the PS4. */
 export type InstallSource = "computer" | "console";
@@ -41,6 +37,7 @@ export function toProblem(p: PlainError, also?: string): InstallProblem {
 }
 
 export interface InstallItem {
+  /** The engine's queue item. */
   id: string;
   addr: string;
   source: InstallSource;
@@ -48,6 +45,8 @@ export interface InstallItem {
   path: string;
   name: string;
   state: InstallRowState;
+  /** Paused on the engine's queue (by an assistant or another app): it waits until resumed. */
+  paused: boolean;
   contentId: string;
   /** From the PS4's answer, or from the file name until then ("" when neither says). */
   titleId: string;
@@ -61,17 +60,8 @@ export interface InstallItem {
   preparing: boolean;
   /** Uninstall the title first (the person asked to install it again). */
   reinstall: boolean;
-  /** Status calls that failed in a row. */
-  pollFailures: number;
   problem?: InstallProblem;
 }
-
-export interface InstallQueueState {
-  items: InstallItem[];
-}
-
-/** Status calls that may fail in a row (2 s apart) before the install counts as lost. */
-export const MAX_POLL_FAILURES = 15;
 
 /** The PS4's codes for "this is already installed". */
 const ALREADY_CODES: ReadonlySet<string> = new Set([
@@ -144,65 +134,100 @@ export function packageKindKey(
   return "";
 }
 
-/** What a failed start (stream or install from the PS4) means: "already" installed, or a
- *  problem to show. */
-export function startFailure(err: unknown): "already" | InstallProblem {
-  if (err instanceof EngineError && err.kind === "http") {
-    switch (err.reason) {
-      case "refused":
-        if (isAlreadyInstalledCode(err.code)) return "already";
-        return err.code
-          ? toProblem(explainInstallCode(err.code))
-          : toProblem({ key: "install_err_refused_no_code", details: "" });
-      case "not_a_package":
-        return { key: "install_err_not_a_package" };
-      case "unsupported":
-        // The engine's own check of the package; an older helper says unsupported too, but
-        // only with a 502 (its answer passed through).
-        return err.status === 400
-          ? { key: "install_err_unsupported" }
-          : { key: "err_unsupported" };
-    }
+const PACKAGE_TYPES: readonly string[] = ["PS4GD", "PS4AC", "PS4AL", "PS4DP"];
+
+function text(v: unknown): string {
+  return typeof v === "string" ? v : typeof v === "number" ? String(v) : "";
+}
+
+function count(v: unknown): number {
+  const n = typeof v === "string" ? Number(v) : v;
+  return typeof n === "number" && Number.isFinite(n) ? n : 0;
+}
+
+/** Why an install item ended badly, in words. */
+export function queueProblem(item: QueueItem): InstallProblem | undefined {
+  const code = item.code ?? "";
+  const ps4 = item.ps4Code ?? "";
+  switch (item.status) {
+    case "interrupted":
+      return { key: "queue_err_install_interrupted" };
+    case "cancelled":
+      return { key: "err_cancelled" };
+    case "failed":
+      break;
+    default:
+      return undefined;
   }
-  return toProblem(explainError(err));
+  switch (code) {
+    case "install_failed":
+      return toProblem(explainInstallCode(ps4, "install_failed_code"));
+    case "install_lost":
+      return { key: "install_err_lost" };
+    case "uninstall_failed": {
+      const why = ps4 ? explainInstallCode(ps4) : explainReason(undefined, item.error ?? "");
+      return toProblem(
+        { key: "install_err_uninstall", details: why.details || item.error || "" },
+        why.params ? undefined : why.key,
+      );
+    }
+    case "refused":
+      return ps4 ? toProblem(explainInstallCode(ps4)) : { key: "install_err_refused_no_code" };
+    case "not_a_package":
+      return { key: "install_err_not_a_package" };
+    case "unsupported":
+      return { key: "install_err_unsupported" };
+  }
+  return toProblem(explainReason(code || undefined, item.error ?? "", ps4 || undefined));
 }
 
-/** The PS4 finished: it has the whole package. */
-export function statusDone(s: InstallStatus): boolean {
-  return s.length > 0 && s.transferred >= s.length;
-}
-
-let nextId = 0;
-
-/** New waiting rows for `paths` (on this computer or on the PS4). */
-export function newItems(
-  addr: string,
-  source: InstallSource,
-  paths: string[],
-): InstallItem[] {
-  return paths.map((path) => {
-    const name = packageName(path);
-    nextId += 1;
-    return {
-      id: `i${Date.now().toString(36)}-${nextId}`,
-      addr,
-      source,
-      path,
-      name,
-      state: "waiting",
-      contentId: "",
-      titleId: titleIdFromName(name),
-      type: null,
-      patch: false,
-      size: 0,
-      transferred: 0,
-      length: 0,
-      restSec: 0,
-      preparing: false,
-      reinstall: false,
-      pollFailures: 0,
-    };
-  });
+/** An install item of the engine's queue as a row of the list. */
+export function fromQueueItem(item: QueueItem): InstallItem {
+  const src = text(item.request.src);
+  const path = src || text(item.request.path);
+  const name = packageName(path) || item.label;
+  const info = item.info;
+  const progress = item.progress;
+  let state: InstallRowState;
+  switch (item.status) {
+    case "queued":
+    case "paused":
+      state = "waiting";
+      break;
+    case "running":
+      state =
+        item.phase === "uninstalling" ? "uninstalling" : item.phase === "installing" ? "installing" : "starting";
+      break;
+    case "done":
+      state = "done";
+      break;
+    default:
+      state = item.status === "failed" && item.code === "already_installed" ? "already" : "failed";
+  }
+  const contentId = text(info.content_id);
+  const type = text(info.type);
+  return {
+    id: item.id,
+    addr: item.addr,
+    source: src ? "computer" : "console",
+    path,
+    name,
+    state,
+    paused: item.status === "paused",
+    contentId,
+    titleId:
+      item.titleId || text(info.title_id) || (contentId.length >= 16 ? contentId.slice(7, 16) : "") || titleIdFromName(name),
+    type: PACKAGE_TYPES.includes(type) ? (type as PackageType) : null,
+    patch: info.patch === true || info.patch === "1",
+    size: count(info.size),
+    task: item.job,
+    transferred: count(progress.transferred),
+    length: count(progress.length),
+    restSec: count(progress.rest_sec),
+    preparing: progress.preparing === true,
+    reinstall: !!item.uninstallFirst,
+    problem: state === "already" ? undefined : queueProblem(item),
+  };
 }
 
 /** Rows that can be removed from the list: not being worked on. */
@@ -221,151 +246,6 @@ export function isBusy(item: InstallItem): boolean {
     item.state === "starting" ||
     item.state === "installing"
   );
-}
-
-/** The next row to work on: the first waiting one, unless one is being worked on. */
-export function nextToRun(items: InstallItem[]): InstallItem | null {
-  if (items.some(isBusy)) return null;
-  return items.find((i) => i.state === "waiting") ?? null;
-}
-
-export type InstallAction =
-  | { type: "add"; items: InstallItem[] }
-  | { type: "remove"; id: string }
-  | { type: "clear_finished" }
-  | { type: "reinstall"; id: string }
-  | { type: "uninstalling"; id: string }
-  | { type: "starting"; id: string }
-  | { type: "started"; id: string; info: InstallStarted }
-  | { type: "progress"; id: string; status: InstallStatus }
-  | { type: "poll_failed"; id: string; problem: InstallProblem }
-  | { type: "already"; id: string; titleId?: string }
-  | { type: "failed"; id: string; problem: InstallProblem };
-
-function update(
-  state: InstallQueueState,
-  id: string,
-  fn: (item: InstallItem) => InstallItem,
-): InstallQueueState {
-  let changed = false;
-  const items = state.items.map((i) => {
-    if (i.id !== id) return i;
-    changed = true;
-    return fn(i);
-  });
-  return changed ? { items } : state;
-}
-
-export function installReducer(
-  state: InstallQueueState,
-  action: InstallAction,
-): InstallQueueState {
-  switch (action.type) {
-    case "add":
-      return { items: [...state.items, ...action.items] };
-    case "remove": {
-      const item = state.items.find((i) => i.id === action.id);
-      if (!item || !canRemove(item)) return state;
-      return { items: state.items.filter((i) => i.id !== action.id) };
-    }
-    case "clear_finished":
-      return { items: state.items.filter((i) => i.state !== "done") };
-    case "reinstall":
-      return update(state, action.id, (i) =>
-        i.state === "already" && i.titleId
-          ? {
-              ...i,
-              state: "waiting",
-              reinstall: true,
-              problem: undefined,
-              pollFailures: 0,
-            }
-          : i,
-      );
-    case "uninstalling":
-      return update(state, action.id, (i) => ({
-        ...i,
-        state: "uninstalling",
-        problem: undefined,
-      }));
-    case "starting":
-      return update(state, action.id, (i) => ({
-        ...i,
-        state: "starting",
-        problem: undefined,
-      }));
-    case "started": {
-      const info = action.info;
-      return update(state, action.id, (i) => ({
-        ...i,
-        state: "installing",
-        task: info.task,
-        contentId: info.contentId || i.contentId,
-        titleId: info.titleId || i.titleId,
-        type: info.type,
-        patch: info.patch,
-        size: info.size || i.size,
-        transferred: 0,
-        length: 0,
-        pollFailures: 0,
-        reinstall: false,
-      }));
-    }
-    case "progress": {
-      const s = action.status;
-      return update(state, action.id, (i) => {
-        if (i.state !== "installing") return i;
-        const base = {
-          ...i,
-          transferred: s.transferred,
-          length: s.length,
-          restSec: s.restSec,
-          preparing: s.preparing,
-          pollFailures: 0,
-          problem: undefined,
-        };
-        if (!isOkCode(s.error)) {
-          return {
-            ...base,
-            state: "failed",
-            problem: toProblem(explainInstallCode(s.error, "install_failed_code")),
-          };
-        }
-        if (statusDone(s)) return { ...base, state: "done" };
-        return base;
-      });
-    }
-    case "poll_failed":
-      return update(state, action.id, (i) => {
-        if (i.state !== "installing") return i;
-        const pollFailures = i.pollFailures + 1;
-        if (pollFailures >= MAX_POLL_FAILURES) {
-          return {
-            ...i,
-            pollFailures,
-            state: "failed",
-            problem: { key: "install_err_lost", also: action.problem.key },
-          };
-        }
-        return { ...i, pollFailures, problem: action.problem };
-      });
-    case "already":
-      return update(state, action.id, (i) => ({
-        ...i,
-        state: "already",
-        reinstall: false,
-        problem: undefined,
-        // The engine's title ID (read from the package) beats the guess from the file name.
-        titleId: action.titleId || i.titleId,
-      }));
-    case "failed":
-      return update(state, action.id, (i) => ({
-        ...i,
-        state: "failed",
-        reinstall: false,
-        problem: action.problem,
-      }));
-  }
 }
 
 /** Counts for the summary line. */

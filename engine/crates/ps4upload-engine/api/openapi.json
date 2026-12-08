@@ -774,6 +774,19 @@
         },
         "type": "object"
       },
+      "MoveBody": {
+        "properties": {
+          "position": {
+            "description": "Among the PS4's waiting items, from 0. Past the end means the end.",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "position"
+        ],
+        "type": "object"
+      },
       "NewTransfer": {
         "properties": {
           "addr": {
@@ -1729,6 +1742,45 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "engine.queue.AddBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "console",
+              "host"
+            ]
+          },
+          "kind": {
+            "description": "`upload` or `install`.",
+            "type": "string"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "position": {
+            "description": "Among the PS4's waiting items, from 0. Left out: the end of the line.",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "request": {
+            "description": "The route's body without the PS4: `{src, dest}` for an upload, `{src}` (a package on this\ncomputer) or `{path}` (on the PS4) for an install."
+          }
+        },
+        "required": [
+          "kind"
+        ],
         "type": "object"
       },
       "engine.transfers.Settings": {
@@ -8276,6 +8328,446 @@
         }
       }
     },
+    "/api/queue": {
+      "get": {
+        "description": "`GET /api/queue?console=` → `{items, consoles}`: one PS4's line, or every PS4's. Each item is\n`{id, console, addr, kind, label, status, request, added_at_ms, started_at_ms?,\nfinished_at_ms?, phase?, job?, runs, error?, code?, ps4_code?, title_id?, info?, progress?,\nposition?}`; `status` is `queued`, `running`, `paused`, `done`, `failed`, `cancelled` or\n`interrupted`. Each PS4 is `{console, state: idle|waiting|running, running_item, queued,\nwaiting_for: other_work|console|settle|null}`.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "console",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "addr",
+              "host"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "consoles": {
+                      "items": {},
+                      "type": "array"
+                    },
+                    "items": {
+                      "items": {},
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The queue: every PS4's line, or one PS4's",
+        "tags": [
+          "queue"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "addr",
+              "host"
+            ],
+            "in": "query",
+            "name": "console",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      },
+      "post": {
+        "description": "`POST /api/queue {addr, kind: \"upload\"|\"archive\"|\"install\", request, label?, position?}` → 201 with the\nitem. It runs in its turn, after anything else using that PS4 ends.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.queue.AddBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionView"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Add an upload or an install to a PS4's queue",
+        "tags": [
+          "queue"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "console",
+              "host"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "struct"
+        }
+      }
+    },
+    "/api/queue/{id}": {
+      "get": {
+        "description": "`GET /api/queue/{id}` → the item.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "One queue item",
+        "tags": [
+          "queue"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/queue/{id}/move": {
+      "post": {
+        "description": "`POST /api/queue/{id}/move {position}` → the item, at its new place among the waiting items.\nOnly a waiting (queued or paused) item moves: else 409 `busy`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionView"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Move a waiting queue item",
+        "tags": [
+          "queue"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "struct"
+        }
+      }
+    },
+    "/api/queue/{id}/pause": {
+      "post": {
+        "description": "`POST /api/queue/{id}/pause` → the item. A waiting item is skipped until resumed. A running\nupload stops the way a pause on Transfers does (what landed stays) and says `paused` a moment\nlater. A running install cannot pause: 409 `busy`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionView"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Pause a queue item",
+        "tags": [
+          "queue"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "struct"
+        }
+      }
+    },
+    "/api/queue/{id}/remove": {
+      "post": {
+        "description": "`POST /api/queue/{id}/remove {cancel?}` → `{removed: true, id}`. Drops an item that is not\nrunning. A running upload needs `cancel: true`: it stops and goes (202 `{removing: true}`);\nwhat landed stays on the PS4. A running install is never removed (409 `busy`): the PS4 goes on\nwith it whatever the queue says.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "contentEncoding": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "id": {},
+                    "removed": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "item": {
+                      "$ref": "#/components/schemas/ConnectionView"
+                    },
+                    "removing": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Remove a queue item",
+        "tags": [
+          "queue"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/queue/{id}/resume": {
+      "post": {
+        "description": "`POST /api/queue/{id}/resume {reinstall?}` → the item. A paused, failed, cancelled or\ninterrupted item waits for its turn again: this is the only way an item runs a second time.\nAn upload goes on from what the PS4 holds; an install starts again. With `reinstall: true`,\nan install that ended `already_installed` uninstalls the game first (its saves stay).",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "contentEncoding": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionView"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Put a queue item back in line (or install again after uninstalling)",
+        "tags": [
+          "queue"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "struct"
+        }
+      }
+    },
     "/api/settings/experimental": {
       "get": {
         "description": "`GET /api/settings/experimental`: the switches.",
@@ -9922,6 +10414,10 @@
     {
       "description": "Rest mode, reboot, power off.",
       "name": "power"
+    },
+    {
+      "description": "The engine's own queue of uploads and installs, per PS4, kept over a restart.",
+      "name": "queue"
     },
     {
       "description": "Remote Play: pairing, waking, and playing the PS4 in the app.",

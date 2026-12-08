@@ -1429,6 +1429,22 @@ const zhTW: Translations = {
   speed_limit_off: "上傳會盡可能快。",
   speed_limit_hint: "變更後開始或繼續的上傳會用新的限速。使用這個引擎的所有應用程式共用這個設定。",
   speed_limit_bad: "請輸入以 MB/s 為單位的數字，或留空表示不限速。",
+  // The engine's queue
+  install_queue_shared: "這個清單由引擎保存：重新啟動後仍在，使用這個引擎的其他應用程式和 AI 助理看到的是同一個清單。",
+  install_state_paused: "在佇列中暫停",
+  queue_err_install_interrupted: "安裝過程中引擎停止了，PS4 可能已自行繼續。再次安裝前，請先看看 PS4 的通知或「遊戲」。",
+  queue_title: "佇列",
+  queue_intro: "每台 PS4 上排隊等候的上傳和安裝，一次一個。引擎重新啟動後仍保留這個清單，所有使用它的應用程式和 AI 助理看到的都是同一個。",
+  queue_status_running: "進行中",
+  queue_status_interrupted: "已中斷",
+  queue_waiting_console: "正在等待 PS4 上的助手程式回應",
+  queue_waiting_other_work: "正在等待傳到這台 PS4 的另一個上傳",
+  queue_waiting_settle: "馬上開始",
+  queue_kind_install: "安裝",
+  queue_kind_upload: "上傳",
+  queue_move_up: "上移",
+  queue_move_up_name: "上移 {name}",
+  queue_remove_name: "從佇列中移除 {name}",
 };
 
 export default zhTW;

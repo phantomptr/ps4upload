@@ -466,3 +466,51 @@ test("Transfers: pause, resume, send now, a stalled upload and the speed limit",
   expect(asked).toContain("/api/transfers/settings");
   expect(errors).toEqual([]);
 });
+
+test("Install shows the engine's queue; Uninstall and install again asks the engine", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const posted: { path: string; body: unknown }[] = [];
+  const item = (p: Record<string, unknown>) => ({
+    console: TEST_PS4.addr,
+    addr: TEST_PS4.addr,
+    kind: "install",
+    runs: 1,
+    added_at_ms: 1,
+    ...p,
+  });
+  await mockEngine(page, (path, req) => {
+    if (req.method() === "POST") posted.push({ path, body: req.postDataJSON() });
+    if (path === "/api/queue")
+      return {
+        body: {
+          items: [
+            item({ id: "q1", label: "Old.pkg", status: "failed", code: "already_installed", ps4_code: "0x80990088", title_id: "CUSA00001", request: { src: "/pc/Old.pkg" } }),
+            item({ id: "q2", label: "New.pkg", status: "running", phase: "installing", request: { src: "/pc/New.pkg" }, info: { type: "PS4GD", size: 100 }, progress: { transferred: 40, length: 100 } }),
+            item({ id: "q3", label: "Later.pkg", status: "queued", position: 0, request: { path: "/data/pkg/Later.pkg" } }),
+            { id: "q4", console: TEST_PS4.addr, addr: TEST_PS4.addr, kind: "upload", label: "Saves", status: "paused", position: 1, runs: 1, request: { src: "/pc/Saves", dest: "/data" } },
+          ],
+          consoles: [{ console: TEST_PS4.addr, state: "running" }],
+        },
+      };
+    if (/^\/api\/queue\/q\d\/(resume|remove|pause|move)$/.test(path)) return { body: { ok: true } };
+    return undefined;
+  });
+  await openScreen(page, "/install", "Install");
+  await expect(page.getByText("Old.pkg")).toBeVisible();
+  await expect(page.getByText("40 B / 100 B (40%)")).toBeVisible();
+  await page.getByRole("button", { name: "Uninstall and install again" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Uninstall and install", exact: true }).click();
+  await expect.poll(() => posted.map((p) => p.path)).toContain("/api/queue/q1/resume");
+  expect(posted.find((p) => p.path === "/api/queue/q1/resume")?.body).toEqual({ reinstall: true });
+
+  // The same queue on Transfers, with the upload waiting too.
+  await openScreen(page, "/transfers", "Transfers");
+  const queue = page.locator("section").filter({ has: page.getByRole("heading", { name: "Queue", exact: true }) });
+  await expect(queue.getByText("Later.pkg")).toBeVisible();
+  await expect(queue.getByText("Saves")).toBeVisible();
+  await page.getByRole("button", { name: "Move Saves up" }).click();
+  await expect.poll(() => posted.map((p) => p.path)).toContain("/api/queue/q4/move");
+  expect(posted.find((p) => p.path === "/api/queue/q4/move")?.body).toEqual({ position: 0 });
+  expect(errors).toEqual([]);
+});

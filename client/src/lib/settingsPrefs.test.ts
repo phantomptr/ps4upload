@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import type { ActivityEntry } from "./activity";
-import type { InstallItem } from "./install";
 import { restTrigger, stillBusy } from "./restAfterJobs";
 import { BACKUP_APP, backupFileName, makeBackup, readBackup } from "./settingsBackup";
 import { whatsNewState, WHATS_NEW_SHOW_MS, parseSeen } from "./whatsNew";
@@ -106,9 +105,13 @@ describe("rest after jobs", () => {
     const running = entry({ id: "2", outcome: "running", endedAt: null, kind: "download" });
     expect(stillBusy("10.0.0.5", [running], [])).toBe(true);
     expect(stillBusy("10.0.0.6", [running], [])).toBe(false);
-    const waiting = { addr: "10.0.0.5", state: "waiting" } as InstallItem;
+    // The engine's queue: an item waiting or running there keeps it awake; a paused one doesn't.
+    const waiting = { addr: "10.0.0.5", console: "10.0.0.5", status: "queued" as const };
     expect(stillBusy("10.0.0.5", [], [waiting])).toBe(true);
-    expect(stillBusy("10.0.0.5", [], [{ ...waiting, state: "done" }])).toBe(false);
+    expect(stillBusy("10.0.0.5", [], [{ ...waiting, status: "running" as const }])).toBe(true);
+    expect(stillBusy("10.0.0.5", [], [{ ...waiting, status: "paused" as const }])).toBe(false);
+    expect(stillBusy("10.0.0.5", [], [{ ...waiting, status: "done" as const }])).toBe(false);
+    expect(stillBusy("10.0.0.6", [], [waiting])).toBe(false);
   });
 });
 

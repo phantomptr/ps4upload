@@ -1429,6 +1429,22 @@ const hi: Translations = {
   speed_limit_off: "अपलोड जितना तेज़ हो सके चलते हैं।",
   speed_limit_hint: "बदलाव के बाद शुरू होने या फिर से चलने वाले अपलोड नई सीमा मानते हैं। इस इंजन का उपयोग करने वाले सभी ऐप इसे साझा करते हैं।",
   speed_limit_bad: "MB/s में एक संख्या लिखें, या कोई सीमा न चाहिए तो खाली छोड़ें।",
+  // The engine's queue
+  install_queue_shared: "इंजन यह सूची रखता है: यह रीस्टार्ट के बाद भी रहती है, और इस इंजन का उपयोग करने वाले दूसरे ऐप और AI सहायक भी यही सूची देखते हैं।",
+  install_state_paused: "कतार में रुका हुआ",
+  queue_err_install_interrupted: "इस इंस्टॉल के दौरान इंजन रुक गया, और हो सकता है PS4 ने इसे जारी रखा हो। दोबारा इंस्टॉल करने से पहले PS4 की सूचनाएँ या गेम्स देखें।",
+  queue_title: "कतार",
+  queue_intro: "हर PS4 पर अपनी बारी का इंतज़ार कर रहे अपलोड और इंस्टॉल, एक-एक करके। इंजन यह सूची रीस्टार्ट के बाद भी रखता है, और इसका उपयोग करने वाले सभी ऐप और AI सहायक यही सूची देखते हैं।",
+  queue_status_running: "चल रहा है",
+  queue_status_interrupted: "बाधित",
+  queue_waiting_console: "PS4 के हेल्पर के जवाब का इंतज़ार",
+  queue_waiting_other_work: "इस PS4 पर दूसरे अपलोड का इंतज़ार",
+  queue_waiting_settle: "थोड़ी देर में शुरू होगा",
+  queue_kind_install: "इंस्टॉल",
+  queue_kind_upload: "अपलोड",
+  queue_move_up: "ऊपर ले जाएँ",
+  queue_move_up_name: "{name} को ऊपर ले जाएँ",
+  queue_remove_name: "{name} को कतार से हटाएँ",
 };
 
 export default hi;

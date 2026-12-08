@@ -93,6 +93,14 @@ What's new in PS4Upload, written for humans.
   on it like one on this computer, and any file or folder on it can be sent to the PS4 (copied
   here first, then uploaded). Passwords are stored encrypted on this computer and never shown or
   logged. Not tried on a PS4 yet.
+- **One queue, kept by the engine.** Installs now wait in the engine's own queue for each PS4
+  instead of in the app window: the list stays after you restart the app or the engine, and the
+  desktop app, the web UI and an AI assistant all see and change the same one. Installs from a
+  link or a network source and archive uploads (for an AI assistant) queue the same way, and
+  "rest mode after the jobs finish" waits for the queue to be empty. Transfers shows
+  what waits on each PS4, with Move up, Pause, Resume and Remove; the queue waits while the
+  PS4's helper is not answering instead of failing everything. AI assistants get `queue_*`
+  tools for it. Not tried on a PS4 yet.
 - **Upload controls.** On Transfers, pause an upload and resume it later from where it stopped,
   or press Send now to run a waiting upload next: the one running pauses for it and goes on by
   itself afterwards. Set a speed limit for uploads (MB/s) so the rest of your network stays

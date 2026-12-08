@@ -7,7 +7,8 @@ const LINK = "https://example.com/files/Game%20One.pkg";
 test("a link goes through the checks onto the Install list", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);
-  let streamed: unknown = null;
+  // The install goes on the engine's queue, which runs it.
+  let queued: { kind?: string; request?: { src?: string } } | null = null;
   await mockEngine(page, (path, req) => {
     if (path === "/api/ps4/install/preflight") {
       const body = JSON.parse(req.postData() ?? "{}") as { paths: string[] };
@@ -20,12 +21,26 @@ test("a link goes through the checks onto the Install list", async ({ page }) =>
         },
       };
     }
-    if (path === "/api/ps4/install/stream") {
-      streamed = JSON.parse(req.postData() ?? "{}");
-      return { body: { ok: true, task: 7, content_id: "UP0102-CUSA33878_00-SLUS007480000000", type: "PS4GD", size: 1000 } };
+    if (path === "/api/queue") {
+      const item = (src: string) => ({
+        id: "q1",
+        console: "192.0.2.10",
+        addr: "192.0.2.10",
+        kind: "install",
+        label: "Game One.pkg",
+        status: "running",
+        phase: "installing",
+        request: { src },
+        runs: 1,
+        info: { type: "PS4GD", size: 1000 },
+        progress: { transferred: 400, length: 1000 },
+      });
+      if (req.method() === "POST") {
+        queued = JSON.parse(req.postData() ?? "{}");
+        return { status: 201, body: item(queued?.request?.src ?? "") };
+      }
+      return { body: { items: queued ? [item(queued.request?.src ?? "")] : [], consoles: [] } };
     }
-    if (path === "/api/ps4/install/status")
-      return { body: { ok: true, task: 7, transferred: 1000, length: 1000, error: "0x00000000" } };
     return undefined;
   });
   await openScreen(page, "/install", "Install");
@@ -38,6 +53,6 @@ test("a link goes through the checks onto the Install list", async ({ page }) =>
   await field.fill(LINK);
   await page.getByRole("button", { name: "Add to the list", exact: true }).last().click();
   await expect(page.getByText("Game One.pkg", { exact: true }).first()).toBeVisible();
-  await expect.poll(() => streamed).toMatchObject({ src: LINK });
+  await expect.poll(() => queued).toMatchObject({ kind: "install", request: { src: LINK } });
   expect(errors).toEqual([]);
 });

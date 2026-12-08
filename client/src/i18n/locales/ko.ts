@@ -1429,6 +1429,22 @@ const ko: Translations = {
   speed_limit_off: "업로드는 가능한 한 빠르게 진행됩니다.",
   speed_limit_hint: "변경 후 시작되거나 다시 시작되는 업로드에 새 제한이 적용됩니다. 이 엔진을 쓰는 모든 앱이 같이 사용합니다.",
   speed_limit_bad: "MB/s 숫자를 입력하거나, 제한 없이 하려면 비워 두세요.",
+  // The engine's queue
+  install_queue_shared: "이 목록은 엔진이 보관합니다. 다시 시작해도 남아 있고, 이 엔진을 쓰는 다른 앱과 AI 도우미도 같은 목록을 봅니다.",
+  install_state_paused: "대기열에서 일시 중지됨",
+  queue_err_install_interrupted: "이 설치 중에 엔진이 멈췄고, PS4가 설치를 계속했을 수 있습니다. 다시 설치하기 전에 PS4 알림이나 게임을 확인하세요.",
+  queue_title: "대기열",
+  queue_intro: "각 PS4에서 차례를 기다리는 업로드와 설치이며, 하나씩 진행됩니다. 이 목록은 엔진이 다시 시작한 뒤에도 보관하며, 엔진을 쓰는 모든 앱과 AI 도우미가 같은 목록을 봅니다.",
+  queue_status_running: "진행 중",
+  queue_status_interrupted: "중단됨",
+  queue_waiting_console: "PS4의 헬퍼가 응답하기를 기다리는 중",
+  queue_waiting_other_work: "이 PS4로 가는 다른 업로드를 기다리는 중",
+  queue_waiting_settle: "곧 시작합니다",
+  queue_kind_install: "설치",
+  queue_kind_upload: "업로드",
+  queue_move_up: "위로 이동",
+  queue_move_up_name: "{name} 위로 이동",
+  queue_remove_name: "{name} 대기열에서 제거",
 };
 
 export default ko;

@@ -1429,6 +1429,22 @@ const ptBR: Translations = {
   speed_limit_off: "Os envios vão o mais rápido possível.",
   speed_limit_hint: "Envios que começam ou são retomados depois da mudança usam o novo limite. Todos os apps que usam este motor o compartilham.",
   speed_limit_bad: "Digite um número de MB/s, ou deixe vazio para sem limite.",
+  // The engine's queue
+  install_queue_shared: "O motor guarda esta lista: ela continua após reiniciar, e outros apps e assistentes de IA que usam este motor veem a mesma.",
+  install_state_paused: "Pausado na fila",
+  queue_err_install_interrupted: "O motor parou durante esta instalação, e o PS4 pode ter continuado. Veja as notificações do PS4 ou Jogos antes de instalar de novo.",
+  queue_title: "Fila",
+  queue_intro: "Envios e instalações esperando a vez em cada PS4, um de cada vez. O motor guarda esta lista após reiniciar, e todo app e assistente de IA que o usa vê a mesma.",
+  queue_status_running: "Em andamento",
+  queue_status_interrupted: "Interrompido",
+  queue_waiting_console: "Esperando o auxiliar do PS4 responder",
+  queue_waiting_other_work: "Esperando outro envio para este PS4",
+  queue_waiting_settle: "Começa em instantes",
+  queue_kind_install: "Instalação",
+  queue_kind_upload: "Envio",
+  queue_move_up: "Subir",
+  queue_move_up_name: "Subir {name}",
+  queue_remove_name: "Tirar {name} da fila",
 };
 
 export default ptBR;

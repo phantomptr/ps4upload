@@ -2,18 +2,20 @@
  * "Put the PS4 in rest mode after uploads and installs finish" (Settings › This PS4): the pure
  * part. state/restAfterJobs.ts listens for finished jobs and asks this whether to rest a PS4.
  */
+import type { QueueItem } from "../api/engine";
 import type { ActivityEntry, ActivityKind } from "./activity";
-import type { InstallItem } from "./install";
 
 /** A job of these kinds that finishes well can put the PS4 to rest. */
-const TRIGGERS: ReadonlySet<ActivityKind> = new Set(["upload", "install", "install_file"]);
+const TRIGGERS: ReadonlySet<ActivityKind> = new Set(["upload", "extract", "install", "install_file", "install_link"]);
 
 /** While one of these runs on the PS4, it stays awake. */
 const KEEPS_AWAKE: ReadonlySet<ActivityKind> = new Set([
   "upload",
+  "extract",
   "download",
   "install",
   "install_file",
+  "install_link",
   "save_backup",
   "save_restore",
   "uninstall",
@@ -30,12 +32,21 @@ export function restTrigger(entry: ActivityEntry, enabled: boolean, fallbackAddr
   return entry.addr || fallbackAddr || null;
 }
 
-/** Whether anything still runs or waits on this PS4: then it is not rested. */
-export function stillBusy(addr: string, entries: readonly ActivityEntry[], installs: readonly InstallItem[]): boolean {
+const host = (a: string) => a.trim().toLowerCase().replace(/:\d+$/, "");
+
+/** Whether anything still runs or waits on this PS4: then it is not rested. `queue` is the
+ *  engine's queue (uploads, archives and installs, from every app using the engine): an item that
+ *  waits its turn or runs there keeps the PS4 awake; a paused one waits for someone. */
+export function stillBusy(
+  addr: string,
+  entries: readonly ActivityEntry[],
+  queue: readonly Pick<QueueItem, "addr" | "console" | "status">[],
+): boolean {
   if (entries.some((e) => e.outcome === "running" && KEEPS_AWAKE.has(e.kind) && (!e.addr || e.addr === addr))) {
     return true;
   }
-  return installs.some(
-    (i) => i.addr === addr && (i.state === "waiting" || i.state === "uninstalling" || i.state === "starting" || i.state === "installing"),
+  return queue.some(
+    (i) =>
+      (host(i.addr) === host(addr) || i.console === host(addr)) && (i.status === "queued" || i.status === "running"),
   );
 }

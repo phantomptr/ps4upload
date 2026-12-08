@@ -1429,6 +1429,22 @@ const it: Translations = {
   speed_limit_off: "I caricamenti vanno più veloci che possono.",
   speed_limit_hint: "I caricamenti che iniziano o riprendono dopo una modifica usano il nuovo limite. Tutte le app che usano questo motore lo condividono.",
   speed_limit_bad: "Scrivi un numero di MB/s, o lascia vuoto per nessun limite.",
+  // The engine's queue
+  install_queue_shared: "Il motore tiene questa lista: resta dopo un riavvio, e le altre app e gli assistenti IA che usano questo motore vedono la stessa.",
+  install_state_paused: "In pausa nella coda",
+  queue_err_install_interrupted: "Il motore si è fermato durante questa installazione, e la PS4 potrebbe averla portata avanti. Controlla le notifiche della PS4 o Giochi prima di installarla di nuovo.",
+  queue_title: "Coda",
+  queue_intro: "Caricamenti e installazioni in attesa del proprio turno su ogni PS4, uno alla volta. Il motore tiene questa lista dopo un riavvio, e ogni app e assistente IA che lo usa vede la stessa.",
+  queue_status_running: "In corso",
+  queue_status_interrupted: "Interrotto",
+  queue_waiting_console: "In attesa che l'helper della PS4 risponda",
+  queue_waiting_other_work: "In attesa di un altro caricamento verso questa PS4",
+  queue_waiting_settle: "Parte tra un attimo",
+  queue_kind_install: "Installazione",
+  queue_kind_upload: "Caricamento",
+  queue_move_up: "Sposta su",
+  queue_move_up_name: "Sposta su {name}",
+  queue_remove_name: "Togli {name} dalla coda",
 };
 
 export default it;

@@ -1432,6 +1432,22 @@ const en: Translations = {
   speed_limit_off: "Uploads go as fast as they can.",
   speed_limit_hint: "Uploads that start or resume after a change use the new limit. Every app using this engine shares it.",
   speed_limit_bad: "Type a number of MB/s, or leave it empty for no limit.",
+  // The engine's queue
+  install_queue_shared: "The engine keeps this list: it stays after a restart, and other apps and AI assistants using this engine see the same one.",
+  install_state_paused: "Paused on the queue",
+  queue_err_install_interrupted: "The engine stopped during this install, and the PS4 may have gone on with it. Check the PS4's notifications or Games before installing it again.",
+  queue_title: "Queue",
+  queue_intro: "Uploads and installs waiting their turn on each PS4, one at a time. The engine keeps this list over a restart, and every app and AI assistant using it sees the same one.",
+  queue_status_running: "Running",
+  queue_status_interrupted: "Interrupted",
+  queue_waiting_console: "Waiting for the PS4's helper to answer",
+  queue_waiting_other_work: "Waiting for another upload to this PS4",
+  queue_waiting_settle: "Starting in a moment",
+  queue_kind_install: "Install",
+  queue_kind_upload: "Upload",
+  queue_move_up: "Move up",
+  queue_move_up_name: "Move {name} up",
+  queue_remove_name: "Remove {name} from the queue",
 };
 
 export default en;

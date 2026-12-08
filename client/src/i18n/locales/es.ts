@@ -1429,6 +1429,22 @@ const es: Translations = {
   speed_limit_off: "Las subidas van lo más rápido posible.",
   speed_limit_hint: "Las subidas que empiezan o se reanudan después de un cambio usan el nuevo límite. Todas las apps que usan este motor lo comparten.",
   speed_limit_bad: "Escribe un número de MB/s, o déjalo vacío para no tener límite.",
+  // The engine's queue
+  install_queue_shared: "El motor guarda esta lista: sigue ahí tras un reinicio, y otras apps y asistentes de IA que usan este motor ven la misma.",
+  install_state_paused: "En pausa en la cola",
+  queue_err_install_interrupted: "El motor se detuvo durante esta instalación, y puede que la PS4 la haya continuado. Mira las notificaciones de la PS4 o Juegos antes de instalarla otra vez.",
+  queue_title: "Cola",
+  queue_intro: "Subidas e instalaciones que esperan su turno en cada PS4, de una en una. El motor guarda esta lista tras un reinicio, y todas las apps y asistentes de IA que lo usan ven la misma.",
+  queue_status_running: "En curso",
+  queue_status_interrupted: "Interrumpida",
+  queue_waiting_console: "Esperando a que responda el ayudante de la PS4",
+  queue_waiting_other_work: "Esperando a otra subida a esta PS4",
+  queue_waiting_settle: "Empieza en un momento",
+  queue_kind_install: "Instalación",
+  queue_kind_upload: "Subida",
+  queue_move_up: "Subir",
+  queue_move_up_name: "Subir {name}",
+  queue_remove_name: "Quitar {name} de la cola",
 };
 
 export default es;

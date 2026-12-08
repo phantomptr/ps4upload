@@ -527,6 +527,40 @@ that waits, else the first one added that waits.
 - **Stalled**: a running upload whose bytes have not moved for 60 s has `stalled: true` and
   `stalled_s`. It keeps trying; pause, cancel or let it go on.
 
+## The queue (uploads and installs, per PS4)
+
+| Route | Answer |
+|---|---|
+| `GET /api/queue?console=` | `{"items":[..],"consoles":[{"console","state":"idle"\|"waiting"\|"running","running_item","queued","waiting_for":"other_work"\|"console"\|"settle"\|null}]}`; leave `console` out for every PS4 |
+| `POST /api/queue` `{"addr","kind":"upload"\|"archive"\|"install","request","label"?,"position"?}` | 201 with the item; a request that does not fit: 400 `bad_request` |
+| `GET /api/queue/{id}` | the item |
+| `POST /api/queue/{id}/pause` | the item; a running install or a finished item: 409 `busy` |
+| `POST /api/queue/{id}/resume` `{"reinstall"?:bool}` | the item; a done item: 409 `busy` |
+| `POST /api/queue/{id}/remove` `{"cancel"?:bool}` | `{"removed":true,"id"}`; a running upload with `cancel`: 202 `{"removing":true,"item"}`; a running install: 409 `busy` |
+| `POST /api/queue/{id}/move` `{"position"}` | the item at its new place among the waiting ones |
+
+An item is `{"id","console","addr","kind","label","status","request","added_at_ms","started_at_ms"?,
+"finished_at_ms"?,"phase"?,"job"?,"runs","error"?,"code"?,"ps4_code"?,"title_id"?,"info"?,"progress"?,
+"position"?}`. `request` is the route's body without the PS4: an upload is `{"src","dest"}` (it
+gets its own `job_id`), an archive `{"archive","dest","password"?}` (`POST /api/transfers/archive`;
+the password stays in memory only, so after a restart such an item comes back `interrupted` with
+`code` `secret_not_kept`), an install `{"src"}` (a .pkg on this computer, a `remote://` package on
+a saved network source, or an http(s) link: `POST /api/ps4/install/stream`) or `{"path"}` (a .pkg
+on the PS4). `status` is `queued`, `running`, `paused`, `done`, `failed`, `cancelled` or
+`interrupted`; `phase` is `uploading`, `uninstalling`, `starting` or `installing`.
+
+The queue is the engine's, kept in `engine-queue.json` in the data folder, and every app, web
+page and AI assistant using this engine sees the same one. Each PS4 runs one item at a time, in
+order. It waits while an upload given to `/api/transfers` directly runs on that PS4 and while the
+PS4's helper does not answer (`waiting_for`); it never sends the helper or wakes the PS4. An item
+running when the engine stopped comes back `interrupted`: resume an upload and it goes on from
+what the PS4 holds; for an install, look at the PS4 first. Nothing is retried by itself. An install
+of a package the PS4 already has ends `failed` with `code` `already_installed` and its `title_id`;
+`resume` with `{"reinstall":true}` uninstalls that game first (its saves stay) and installs again.
+Other `code`s: a route's reason (`unreachable`, `refused`, ...), `install_failed` (with the PS4's
+`ps4_code`), `install_lost`, `uninstall_failed`, `upload_lost`, `cancelled`, `paused`,
+`interrupted`.
+
 ## Jobs on the PS4
 
 | Route | Answer |
@@ -581,6 +615,7 @@ assistant connected to it can do whatever you can on your PS4.
 | Files on the PS4 | `files_list`, `files_stat`, `files_free_space`, `files_volumes`, `files_mkdir`, `files_rename`, `files_delete`, `files_download` |
 | Uploads | `upload_file`, `upload_dir`, `upload_archive`, `upload_archive_check`, `transfers_list`, `transfers_wait`, `transfers_cancel`, `transfers_retry` |
 | Uploads | `upload_file`, `upload_dir`, `transfers_list`, `transfers_wait`, `transfers_cancel`, `transfers_retry`, `transfers_pause`, `transfers_resume`, `transfers_send_now`, `transfers_speed_limit` |
+| The queue | `queue_list`, `queue_add`, `queue_pause`, `queue_resume`, `queue_remove`, `queue_move`, `queue_wait` |
 | Jobs on the PS4 | `jobs_list`, `jobs_wait`, `jobs_cancel` |
 | Installs and games | `install_preflight`, `install_pkg`, `install_status`, `install_wait`, `library_scan`, `library_package`, `library_rename`, `games_list`, `games_running`, `games_uninstall`, `games_launch`, `games_stop` (experimental) |
 | Making packages | `pkg_inspect`, `pkg_build`, `pkg_build_status`, `pkg_builds_list`, `pkg_build_cancel` |
@@ -607,6 +642,8 @@ follows the annotations asks you first; keep them on "ask" in your assistant:
 |---|---|
 | `files_delete` | Delete a file or folder on the PS4 |
 | `upload_file`, `upload_dir`, `upload_archive` | Replace files of the same name on the PS4 |
+| `upload_file`, `upload_dir` | Replace files of the same name on the PS4 |
+| `queue_add` | Queue an upload (replaces files of the same name) or an install on a PS4 |
 | `games_uninstall` | Uninstall a game, its update and add-ons |
 | `saves_restore` | Replace the PS4's saves of a title with a backup (it backs them up first) |
 | `cleanup_apply` | Delete leftovers (package files, unfinished uploads, empty folders) in the PS4's data folder |

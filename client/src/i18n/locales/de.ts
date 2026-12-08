@@ -1429,6 +1429,22 @@ const de: Translations = {
   speed_limit_off: "Uploads laufen so schnell sie können.",
   speed_limit_hint: "Uploads, die nach einer Änderung starten oder fortgesetzt werden, nutzen das neue Limit. Alle Apps, die diese Engine nutzen, teilen es.",
   speed_limit_bad: "Gib eine Zahl in MB/s ein oder lass das Feld leer für kein Limit.",
+  // The engine's queue
+  install_queue_shared: "Die Engine führt diese Liste: Sie bleibt nach einem Neustart erhalten, und andere Apps und KI-Assistenten, die diese Engine nutzen, sehen dieselbe.",
+  install_state_paused: "In der Warteschlange pausiert",
+  queue_err_install_interrupted: "Die Engine wurde während dieser Installation beendet, und die PS4 hat vielleicht weitergemacht. Sieh in den Benachrichtigungen der PS4 oder unter Spiele nach, bevor du sie erneut installierst.",
+  queue_title: "Warteschlange",
+  queue_intro: "Uploads und Installationen, die auf jeder PS4 der Reihe nach warten, eine nach der anderen. Die Engine behält die Liste über einen Neustart, und alle Apps und KI-Assistenten, die sie nutzen, sehen dieselbe.",
+  queue_status_running: "Läuft",
+  queue_status_interrupted: "Unterbrochen",
+  queue_waiting_console: "Wartet, bis der Helfer auf der PS4 antwortet",
+  queue_waiting_other_work: "Wartet auf einen anderen Upload zu dieser PS4",
+  queue_waiting_settle: "Startet gleich",
+  queue_kind_install: "Installation",
+  queue_kind_upload: "Upload",
+  queue_move_up: "Nach oben",
+  queue_move_up_name: "{name} nach oben",
+  queue_remove_name: "{name} aus der Warteschlange entfernen",
 };
 
 export default de;

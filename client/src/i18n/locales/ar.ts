@@ -1429,6 +1429,22 @@ const ar: Translations = {
   speed_limit_off: "تجري عمليات الرفع بأقصى سرعة ممكنة.",
   speed_limit_hint: "عمليات الرفع التي تبدأ أو تُستأنف بعد التغيير تستخدم الحد الجديد. كل تطبيق يستخدم هذا المحرك يتشاركه.",
   speed_limit_bad: "اكتب رقمًا بوحدة MB/s، أو اتركه فارغًا بلا حد.",
+  // The engine's queue
+  install_queue_shared: "يحتفظ المحرك بهذه القائمة: تبقى بعد إعادة التشغيل، وترى التطبيقات الأخرى ومساعدو الذكاء الاصطناعي الذين يستخدمون هذا المحرك القائمة نفسها.",
+  install_state_paused: "متوقف مؤقتًا في قائمة الانتظار",
+  queue_err_install_interrupted: "توقف المحرك أثناء هذا التثبيت، وربما أكمله PS4. تحقق من إشعارات PS4 أو الألعاب قبل تثبيته مرة أخرى.",
+  queue_title: "قائمة الانتظار",
+  queue_intro: "عمليات الرفع والتثبيت التي تنتظر دورها على كل PS4، واحدة تلو الأخرى. يحتفظ المحرك بهذه القائمة بعد إعادة التشغيل، وكل تطبيق ومساعد ذكاء اصطناعي يستخدمه يرى القائمة نفسها.",
+  queue_status_running: "قيد التشغيل",
+  queue_status_interrupted: "انقطع",
+  queue_waiting_console: "بانتظار أن يرد المساعد على PS4",
+  queue_waiting_other_work: "بانتظار رفع آخر إلى هذا الـ PS4",
+  queue_waiting_settle: "يبدأ بعد لحظة",
+  queue_kind_install: "تثبيت",
+  queue_kind_upload: "رفع",
+  queue_move_up: "انقل لأعلى",
+  queue_move_up_name: "انقل {name} لأعلى",
+  queue_remove_name: "أزل {name} من قائمة الانتظار",
 };
 
 export default ar;

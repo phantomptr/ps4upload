@@ -21,7 +21,7 @@ const POLL_MS = 1500;
 /** Failed checks in a row (about 3 minutes) before a followed upload counts as lost. */
 const MAX_POLL_FAILURES = 120;
 
-type Extras = Partial<Pick<ActivityEntry, "detail" | "addr" | "bytes" | "totalBytes" | "transfers">>;
+type Extras = Partial<Pick<ActivityEntry, "detail" | "addr" | "bytes" | "totalBytes" | "transfers" | "queueItem">>;
 type EndExtras = Partial<Pick<ActivityEntry, "error" | "errorKey" | "bytes" | "totalBytes" | "detail">>;
 
 /** Told about every entry that ends (state/toasts.ts turns some into a message). */

@@ -1429,6 +1429,22 @@ const pl: Translations = {
   speed_limit_off: "Przesyły idą tak szybko, jak się da.",
   speed_limit_hint: "Przesyły rozpoczęte lub wznowione po zmianie używają nowego limitu. Wszystkie aplikacje korzystające z tego silnika go współdzielą.",
   speed_limit_bad: "Wpisz liczbę MB/s albo zostaw puste, aby nie było limitu.",
+  // The engine's queue
+  install_queue_shared: "Silnik przechowuje tę listę: zostaje po ponownym uruchomieniu, a inne aplikacje i asystenci AI korzystający z tego silnika widzą tę samą.",
+  install_state_paused: "Wstrzymano w kolejce",
+  queue_err_install_interrupted: "Silnik zatrzymał się podczas tej instalacji, a PS4 mogła ją dokończyć. Zanim zainstalujesz ponownie, sprawdź powiadomienia PS4 lub Gry.",
+  queue_title: "Kolejka",
+  queue_intro: "Przesyły i instalacje czekające na swoją kolej na każdej PS4, po jednej naraz. Silnik zachowuje tę listę po ponownym uruchomieniu, a każda aplikacja i asystent AI, który go używa, widzi tę samą.",
+  queue_status_running: "W toku",
+  queue_status_interrupted: "Przerwano",
+  queue_waiting_console: "Czeka, aż pomocnik na PS4 odpowie",
+  queue_waiting_other_work: "Czeka na inny przesył do tej PS4",
+  queue_waiting_settle: "Zaraz się zacznie",
+  queue_kind_install: "Instalacja",
+  queue_kind_upload: "Przesył",
+  queue_move_up: "W górę",
+  queue_move_up_name: "Przesuń {name} w górę",
+  queue_remove_name: "Usuń {name} z kolejki",
 };
 
 export default pl;

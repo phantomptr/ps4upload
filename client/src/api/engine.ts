@@ -2910,3 +2910,142 @@ export async function setTransferSettings(
     }),
   );
 }
+
+// ---------------------------------------------------------------- The engine's queue
+
+export type QueueKind = "upload" | "install";
+export type QueueStatus = "queued" | "running" | "paused" | "done" | "failed" | "cancelled" | "interrupted";
+
+const QUEUE_STATUSES: readonly string[] = ["queued", "running", "paused", "done", "failed", "cancelled", "interrupted"];
+
+/** One item of the engine's queue (an upload or an install), as every app using the engine sees it. */
+export interface QueueItem {
+  id: string;
+  /** The PS4's host, lower case: what groups the line. */
+  console: string;
+  addr: string;
+  kind: QueueKind;
+  label: string;
+  status: QueueStatus;
+  /** upload: `src`, `dest`; install: `src` (on this computer) or `path` (on the PS4). */
+  request: Record<string, unknown>;
+  /** uploading, uninstalling, starting, installing. */
+  phase?: string;
+  /** The upload's transfer id, or the install's task on the PS4. */
+  job?: string;
+  runs: number;
+  error?: string;
+  /** Why it ended: already_installed, install_failed, install_lost, uninstall_failed, a reason token. */
+  code?: string;
+  /** The PS4's own code for an install it refused or stopped. */
+  ps4Code?: string;
+  titleId?: string;
+  /** An install that uninstalls this title first (asked with Uninstall and install again). */
+  uninstallFirst?: string;
+  /** An install's start answer: content_id, title_id, type, size, patch. */
+  info: Record<string, unknown>;
+  /** The latest figures: an upload's bytes, an install's transferred/length/rest_sec/preparing. */
+  progress: Record<string, unknown>;
+  /** A waiting item's place in its PS4's line, from 0. */
+  position?: number;
+}
+
+export interface QueueConsole {
+  console: string;
+  state: "idle" | "waiting" | "running";
+  waitingFor?: "other_work" | "console" | "settle";
+}
+
+export interface QueueList {
+  items: QueueItem[];
+  consoles: QueueConsole[];
+}
+
+export function parseQueueItem(v: unknown): QueueItem | null {
+  const o = obj(v);
+  const id = str(o, "id");
+  if (!id) return null;
+  const kind = o.kind === "upload" || o.kind === "install" ? o.kind : null;
+  if (!kind) return null;
+  const status = typeof o.status === "string" && QUEUE_STATUSES.includes(o.status) ? o.status : "queued";
+  return {
+    id,
+    console: str(o, "console") ?? "",
+    addr: str(o, "addr") ?? str(o, "console") ?? "",
+    kind,
+    label: str(o, "label") ?? "",
+    status: status as QueueStatus,
+    request: obj(o.request),
+    phase: str(o, "phase"),
+    job: str(o, "job"),
+    runs: num(o.runs),
+    error: str(o, "error"),
+    code: str(o, "code"),
+    ps4Code: str(o, "ps4_code"),
+    titleId: str(o, "title_id"),
+    uninstallFirst: str(o, "uninstall_first"),
+    info: obj(o.info),
+    progress: obj(o.progress),
+    position: typeof o.position === "number" ? o.position : undefined,
+  };
+}
+
+export async function listQueue(addr?: string, opts?: RequestOptions): Promise<QueueList> {
+  const json = obj(await request(addr ? `/api/queue?console=${q(addr)}` : "/api/queue", opts));
+  const items = (Array.isArray(json.items) ? json.items : [])
+    .map(parseQueueItem)
+    .filter((i): i is QueueItem => i !== null);
+  const consoles = (Array.isArray(json.consoles) ? json.consoles : []).map((c) => {
+    const o = obj(c);
+    const state = o.state === "running" || o.state === "waiting" ? o.state : "idle";
+    const w = o.waiting_for;
+    return {
+      console: str(o, "console") ?? "",
+      state,
+      waitingFor: w === "other_work" || w === "console" || w === "settle" ? w : undefined,
+    } as QueueConsole;
+  });
+  return { items, consoles };
+}
+
+/** Adds an upload (`{src, dest}`) or an install (`{src}` on this computer, `{path}` on the PS4)
+ *  to a PS4's queue. */
+export async function addToQueue(
+  addr: string,
+  kind: QueueKind,
+  req: Record<string, string>,
+  extra: { label?: string; position?: number } = {},
+  opts?: RequestOptions,
+): Promise<QueueItem> {
+  const item = parseQueueItem(
+    await request("/api/queue", { method: "POST", json: { addr, kind, request: req, ...extra }, ...opts }),
+  );
+  if (!item) throw new EngineError("bad_response", "/api/queue: no item");
+  return item;
+}
+
+export async function pauseQueueItem(id: string, opts?: RequestOptions): Promise<void> {
+  await request(`/api/queue/${q(id)}/pause`, { method: "POST", ...opts });
+}
+
+/** Back in line; `reinstall` uninstalls the game the PS4 already has first. */
+export async function resumeQueueItem(id: string, reinstall = false, opts?: RequestOptions): Promise<void> {
+  await request(`/api/queue/${q(id)}/resume`, {
+    method: "POST",
+    json: reinstall ? { reinstall: true } : {},
+    ...opts,
+  });
+}
+
+/** Removes an item; a running upload needs `cancel` (it stops). */
+export async function removeQueueItem(id: string, cancel = false, opts?: RequestOptions): Promise<void> {
+  await request(`/api/queue/${q(id)}/remove`, {
+    method: "POST",
+    json: cancel ? { cancel: true } : {},
+    ...opts,
+  });
+}
+
+export async function moveQueueItem(id: string, position: number, opts?: RequestOptions): Promise<void> {
+  await request(`/api/queue/${q(id)}/move`, { method: "POST", json: { position }, ...opts });
+}

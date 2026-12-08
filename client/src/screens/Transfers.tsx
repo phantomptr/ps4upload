@@ -7,6 +7,7 @@ import { Button } from "../components/Button";
 import { Card, PageHeader, StatusDot } from "../components/Card";
 import { ProgressBar } from "../components/ProgressBar";
 import { SpeedLimitCard } from "../components/SpeedLimitCard";
+import { QueueCard } from "../components/QueueCard";
 import { formatBytes, formatDuration, formatSpeed, percent, secondsLeft } from "../lib/format";
 import { explainReason, plainText } from "../lib/errorText";
 import { localBaseName } from "../lib/ps4Path";
@@ -98,6 +99,8 @@ export default function Transfers() {
           </Link>
         </Card>
       )}
+
+      <QueueCard />
 
       <SpeedLimitCard />
 

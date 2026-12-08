@@ -43,6 +43,7 @@ fn state(client: Option<Arc<Client>>) -> AppState {
         scans: Arc::default(),
         fpkg: Arc::default(),
         experimental: Arc::default(),
+        queue: Arc::new(queue::Queue::quick()),
     }
 }
 
@@ -1849,4 +1850,332 @@ async fn the_upload_speed_limit_is_a_setting() {
     )
     .await;
     assert!(v["bandwidth_cap_mbps"].is_null());
+}
+
+/// One queue item, by id.
+async fn queue_item(a: SocketAddr, id: &str) -> serde_json::Value {
+    let (code, v) = req(a, "GET", &format!("/api/queue/{id}"), b"").await;
+    assert_eq!(code, 200, "{v}");
+    v
+}
+
+async fn queue_wait<F: Fn(&serde_json::Value) -> bool>(
+    a: SocketAddr,
+    id: &str,
+    ok: F,
+) -> serde_json::Value {
+    for _ in 0..600 {
+        let v = queue_item(a, id).await;
+        if ok(&v) {
+            return v;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    panic!(
+        "queue item {id} never got there: {}",
+        queue_item(a, id).await
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_queue_uploads_in_order_and_can_pause_move_and_remove() {
+    let node = TestNode::start().await;
+    let mut st = state(Some(node.client.clone()));
+    st.transfers = Arc::new(transfers::Transfers::new(ps4upload_ava1::Tuning {
+        bandwidth_cap: Some(4 << 20),
+        backoff: Some(Duration::from_millis(20)),
+    }));
+    let a = start(st).await;
+    let big = data(6 << 20);
+    let big_file = node.local_file("qbig.bin", &big);
+    let small = node.local_file("qsmall.bin", b"small");
+    let other = node.local_file("qother.bin", b"other");
+    let add = |src: &std::path::Path, label: Option<&str>| {
+        body(json!({
+            "addr": "127.0.0.1",
+            "kind": "upload",
+            "request": {"src": src, "dest": "/data"},
+            "label": label,
+        }))
+    };
+    let (code, v) = req(a, "POST", "/api/queue", &add(&big_file, None)).await;
+    assert_eq!(code, 201, "{v}");
+    assert_eq!(v["label"], "qbig.bin");
+    let big_id = v["id"].as_str().unwrap().to_string();
+    let (_, v) = req(a, "POST", "/api/queue", &add(&small, Some("Small one"))).await;
+    let small_id = v["id"].as_str().unwrap().to_string();
+    assert_eq!(v["label"], "Small one");
+    let (_, v) = req(a, "POST", "/api/queue", &add(&other, None)).await;
+    let other_id = v["id"].as_str().unwrap().to_string();
+
+    // The big one runs; the other two wait in order.
+    queue_wait(a, &big_id, |v| {
+        v["status"] == "running" && v["progress"]["bytes_done"].as_u64().unwrap_or(0) >= 1 << 20
+    })
+    .await;
+    assert_eq!(queue_item(a, &small_id).await["position"], 0);
+    // The last one moves to the front; the small one goes.
+    let (code, v) = req(
+        a,
+        "POST",
+        &format!("/api/queue/{other_id}/move"),
+        &body(json!({"position": 0})),
+    )
+    .await;
+    assert_eq!((code, v["position"].as_u64()), (200, Some(0)));
+    let (code, v) = req(a, "POST", &format!("/api/queue/{small_id}/remove"), b"").await;
+    assert_eq!((code, v["removed"].as_bool()), (200, Some(true)));
+    // Pausing the running upload: it stops, keeps what landed, and the line goes on.
+    let (code, _) = req(a, "POST", &format!("/api/queue/{big_id}/pause"), b"").await;
+    assert_eq!(code, 200);
+    queue_wait(a, &big_id, |v| v["status"] == "paused").await;
+    queue_wait(a, &other_id, |v| v["status"] == "done").await;
+    assert_eq!(
+        node.file("/data/qother.bin").as_deref(),
+        Some(&b"other"[..])
+    );
+    assert!(node.file("/data/qsmall.bin").is_none());
+    // Resumed, it finishes from where it stopped.
+    let (code, _) = req(a, "POST", &format!("/api/queue/{big_id}/resume"), b"").await;
+    assert_eq!(code, 200);
+    let v = queue_wait(a, &big_id, |v| v["status"] == "done").await;
+    assert_eq!(v["runs"], 2, "{v}");
+    assert_eq!(node.file("/data/qbig.bin"), Some(big));
+
+    // The list shows every item and how each PS4 stands.
+    let (_, v) = req(a, "GET", "/api/queue?console=127.0.0.1", b"").await;
+    assert_eq!(v["items"].as_array().unwrap().len(), 2);
+    assert_eq!(v["consoles"][0]["state"], "idle");
+
+    // Guards.
+    let bad = |kind: &str, request: serde_json::Value| {
+        body(json!({"addr": "127.0.0.1", "kind": kind, "request": request}))
+    };
+    for b in [
+        bad("upload", json!({"src": "/nowhere/x", "dest": "/data"})),
+        bad("upload", json!({"src": small, "dest": "data"})),
+        bad("copy", json!({})),
+        bad("install", json!({"src": "/pc/a.zip"})),
+    ] {
+        let (code, v) = req(a, "POST", "/api/queue", &b).await;
+        assert_eq!(
+            (code, v["reason"].as_str()),
+            (400, Some("bad_request")),
+            "{v}"
+        );
+    }
+    let (code, _) = req(
+        a,
+        "POST",
+        "/api/queue",
+        &body(json!({"kind": "upload", "request": {}})),
+    )
+    .await;
+    assert_eq!(code, 400);
+    let (code, v) = req(a, "POST", &format!("/api/queue/{big_id}/pause"), b"").await;
+    assert_eq!((code, v["reason"].as_str()), (409, Some("busy")));
+    let (code, _) = req(a, "GET", "/api/queue/q-none", b"").await;
+    assert_eq!(code, 404);
+}
+
+/// A stand-in for the install routes: `old.pkg` is already installed until the game is
+/// uninstalled; anything else installs in three looks.
+fn fake_install_api(uninstalls: Arc<std::sync::atomic::AtomicUsize>) -> Router {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let looks = Arc::new(AtomicUsize::new(0));
+    let gone = uninstalls.clone();
+    let start = move |Json(b): Json<serde_json::Value>| {
+        let gone = gone.clone();
+        async move {
+            let src = b["src"].as_str().unwrap_or("").to_string();
+            if src.ends_with("old.pkg") && gone.load(Ordering::SeqCst) == 0 {
+                return (
+                    StatusCode::CONFLICT,
+                    Json(json!({
+                        "error": "the PS4 refused it (code 0x80990088)",
+                        "reason": "refused",
+                        "code": "0x80990088",
+                        "title_id": "CUSA00001",
+                    })),
+                )
+                    .into_response();
+            }
+            Json(json!({
+                "ok": true, "task": "7", "content_id": "UP0000-CUSA00002_00-AAAAAAAAAAAAAAAA",
+                "title_id": "CUSA00002", "type": "PS4GD", "size": 100, "patch": false,
+            }))
+            .into_response()
+        }
+    };
+    let status = move || {
+        let n = looks.fetch_add(1, Ordering::SeqCst);
+        async move {
+            Json(json!({
+                "ok": true, "task": "7", "transferred": (n.min(2) * 50).to_string(),
+                "length": "100", "error": "0x00000000", "rest_sec": 1, "preparing": false,
+            }))
+        }
+    };
+    let uninstall = move |Json(b): Json<serde_json::Value>| {
+        let uninstalls = uninstalls.clone();
+        async move {
+            assert_eq!(b["title_id"], "CUSA00001");
+            uninstalls.fetch_add(1, Ordering::SeqCst);
+            Json(json!({"ok": true, "title_id": "CUSA00001"}))
+        }
+    };
+    Router::new()
+        .route("/api/ps4/install/stream", post(start))
+        .route("/api/ps4/install/status", get(status))
+        .route("/api/ps4/uninstall", post(uninstall))
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_queue_installs_and_reinstalls_on_request() {
+    let st = state(None);
+    let uninstalls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    st.queue
+        .attach(fake_install_api(uninstalls.clone()), st.transfers.clone());
+    let a = start(st).await;
+    let add =
+        |src: &str| body(json!({"addr": "192.0.2.10", "kind": "install", "request": {"src": src}}));
+    let (code, v) = req(a, "POST", "/api/queue", &add("/pc/new.pkg")).await;
+    assert_eq!(code, 201, "{v}");
+    let new_id = v["id"].as_str().unwrap().to_string();
+    let (_, v) = req(a, "POST", "/api/queue", &add("/pc/old.pkg")).await;
+    let old_id = v["id"].as_str().unwrap().to_string();
+
+    let v = queue_wait(a, &new_id, |v| v["status"] == "done").await;
+    assert_eq!(v["title_id"], "CUSA00002");
+    assert_eq!(v["info"]["type"], "PS4GD");
+    assert_eq!(v["progress"]["length"], 100);
+    assert_eq!(v["phase"], "installing");
+    // Already on the PS4: failed with its title, and nothing is retried by itself.
+    let v = queue_wait(a, &old_id, |v| v["status"] == "failed").await;
+    assert_eq!(v["code"], "already_installed", "{v}");
+    assert_eq!(v["ps4_code"], "0x80990088");
+    assert_eq!(v["title_id"], "CUSA00001");
+    // A running install cannot pause or be removed; a finished one can be removed.
+    let (code, v) = req(
+        a,
+        "POST",
+        &format!("/api/queue/{new_id}/resume"),
+        &body(json!({"reinstall": true})),
+    )
+    .await;
+    assert_eq!((code, v["reason"].as_str()), (409, Some("busy")));
+    // Uninstall and install again.
+    let (code, v) = req(
+        a,
+        "POST",
+        &format!("/api/queue/{old_id}/resume"),
+        &body(json!({"reinstall": true})),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    let v = queue_wait(a, &old_id, |v| v["status"] == "done").await;
+    assert_eq!(uninstalls.load(std::sync::atomic::Ordering::SeqCst), 1);
+    assert!(v["uninstall_first"].is_null(), "{v}");
+    let (code, _) = req(a, "POST", &format!("/api/queue/{new_id}/remove"), b"").await;
+    assert_eq!(code, 200);
+}
+
+#[test]
+fn the_queue_comes_back_after_a_restart() {
+    let dir = std::env::temp_dir().join(format!("ps4u-queue-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join(queue::FILE);
+    std::fs::write(
+        &file,
+        json!({"version": 1, "items": [
+            {"id": "q1", "console": "192.0.2.10", "addr": "192.0.2.10", "kind": "upload",
+             "label": "a", "status": "running", "request": {}, "added_at_ms": 1},
+            {"id": "q2", "console": "192.0.2.10", "addr": "192.0.2.10", "kind": "install",
+             "label": "b", "status": "queued", "request": {"path": "/data/b.pkg"}, "added_at_ms": 2},
+            {"id": "q3", "kind": "from a newer engine"}
+        ]})
+        .to_string(),
+    )
+    .unwrap();
+    let q = queue::Queue::from_data_dir(Some(&dir));
+    drop(q);
+    let kept: serde_json::Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    let items = kept["items"].as_array().unwrap();
+    assert_eq!(items.len(), 2);
+    assert_eq!(items[0]["status"], "interrupted");
+    assert_eq!(items[0]["code"], "interrupted");
+    assert_eq!(items[1]["status"], "queued");
+    // A file that does not read is set aside, and the queue starts empty.
+    std::fs::write(&file, b"{not json").unwrap();
+    let _ = queue::Queue::from_data_dir(Some(&dir));
+    assert!(dir.join("engine-queue.json.corrupt").exists());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_queue_takes_an_archive_and_a_link_install() {
+    let node = TestNode::start().await;
+    let a = start(state(Some(node.client.clone()))).await;
+    std::fs::create_dir_all(node.scratch().join("pc")).unwrap();
+    let zip = node.scratch().join("pc/Queued.zip");
+    write_zip(
+        &zip,
+        &[("Queued/a.bin", &data(50_000)), ("Queued/b.txt", b"b")],
+    );
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/queue",
+        &body(json!({
+            "addr": "127.0.0.1",
+            "kind": "archive",
+            "request": {"archive": zip, "dest": "/data/games"},
+        })),
+    )
+    .await;
+    assert_eq!(code, 201, "{v}");
+    assert_eq!(v["label"], "Queued.zip");
+    let id = v["id"].as_str().unwrap().to_string();
+    let v = queue_wait(a, &id, |v| v["status"] == "done" || v["status"] == "failed").await;
+    assert_eq!(v["status"], "done", "{v}");
+    assert_eq!(node.file("/data/games/Queued/a.bin"), Some(data(50_000)));
+    assert_eq!(
+        node.file("/data/games/Queued/b.txt").as_deref(),
+        Some(&b"b"[..])
+    );
+    // The transfer it ran is an archive one.
+    let (_, list) = req(a, "GET", "/api/transfers", b"").await;
+    let t = &list["transfers"][0];
+    assert_eq!(t["archive"], "zip", "{t}");
+    // A password never shows in the item.
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/queue",
+        &body(json!({
+            "addr": "127.0.0.1",
+            "kind": "archive",
+            "request": {"archive": zip, "dest": "/data/other", "password": "secret"},
+            "position": 0,
+        })),
+    )
+    .await;
+    assert_eq!(code, 201, "{v}");
+    assert!(!v.to_string().contains("secret"), "{v}");
+    assert_eq!(v["needs_password"], true);
+    // An install from a link waits for the route to read it: it goes on the line as it is.
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/queue",
+        &body(json!({
+            "addr": "192.0.2.10",
+            "kind": "install",
+            "request": {"src": "https://example.invalid/files/Game.pkg?token=1"},
+        })),
+    )
+    .await;
+    assert_eq!(code, 201, "{v}");
+    assert_eq!(v["label"], "Game.pkg");
 }

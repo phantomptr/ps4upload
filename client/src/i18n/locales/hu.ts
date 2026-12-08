@@ -1429,6 +1429,22 @@ const hu: Translations = {
   speed_limit_off: "A feltöltések a lehető leggyorsabban mennek.",
   speed_limit_hint: "A módosítás után induló vagy folytatódó feltöltések az új korlátot használják. Minden alkalmazás, amely ezt a motort használja, ugyanezt kapja.",
   speed_limit_bad: "Írj be egy számot MB/s-ban, vagy hagyd üresen, ha nem kell korlát.",
+  // The engine's queue
+  install_queue_shared: "A motor őrzi ezt a listát: újraindítás után is megmarad, és a motort használó többi alkalmazás és MI-asszisztens ugyanezt látja.",
+  install_state_paused: "Szünetel a sorban",
+  queue_err_install_interrupted: "A motor leállt a telepítés közben, és lehet, hogy a PS4 folytatta. Újratelepítés előtt nézd meg a PS4 értesítéseit vagy a Játékokat.",
+  queue_title: "Sor",
+  queue_intro: "Feltöltések és telepítések, amelyek sorukra várnak az egyes PS4-eken, egyenként. A motor újraindítás után is megőrzi a listát, és minden őt használó alkalmazás és MI-asszisztens ugyanezt látja.",
+  queue_status_running: "Fut",
+  queue_status_interrupted: "Megszakadt",
+  queue_waiting_console: "Várja, hogy a PS4 segédprogramja válaszoljon",
+  queue_waiting_other_work: "Egy másik feltöltésre vár ehhez a PS4-hez",
+  queue_waiting_settle: "Mindjárt indul",
+  queue_kind_install: "Telepítés",
+  queue_kind_upload: "Feltöltés",
+  queue_move_up: "Feljebb",
+  queue_move_up_name: "{name} feljebb",
+  queue_remove_name: "{name} eltávolítása a sorból",
 };
 
 export default hu;

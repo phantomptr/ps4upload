@@ -1429,6 +1429,22 @@ const vi: Translations = {
   speed_limit_off: "Tải lên nhanh nhất có thể.",
   speed_limit_hint: "Các lượt tải bắt đầu hoặc tiếp tục sau khi thay đổi sẽ dùng giới hạn mới. Mọi ứng dụng dùng engine này đều dùng chung.",
   speed_limit_bad: "Nhập một số MB/s, hoặc để trống nếu không giới hạn.",
+  // The engine's queue
+  install_queue_shared: "Engine giữ danh sách này: vẫn còn sau khi khởi động lại, và các ứng dụng khác cũng như trợ lý AI dùng engine này đều thấy cùng một danh sách.",
+  install_state_paused: "Đã tạm dừng trong hàng chờ",
+  queue_err_install_interrupted: "Engine đã dừng trong lúc cài đặt này, và PS4 có thể vẫn tiếp tục. Hãy xem thông báo trên PS4 hoặc mục Trò chơi trước khi cài lại.",
+  queue_title: "Hàng chờ",
+  queue_intro: "Các lượt tải lên và cài đặt đang chờ đến lượt trên từng PS4, lần lượt từng cái. Engine giữ danh sách này qua lần khởi động lại, và mọi ứng dụng cũng như trợ lý AI dùng nó đều thấy cùng một danh sách.",
+  queue_status_running: "Đang chạy",
+  queue_status_interrupted: "Bị gián đoạn",
+  queue_waiting_console: "Đang chờ trình trợ giúp trên PS4 phản hồi",
+  queue_waiting_other_work: "Đang chờ một lượt tải khác lên PS4 này",
+  queue_waiting_settle: "Sắp bắt đầu",
+  queue_kind_install: "Cài đặt",
+  queue_kind_upload: "Tải lên",
+  queue_move_up: "Lên trên",
+  queue_move_up_name: "Đưa {name} lên trên",
+  queue_remove_name: "Gỡ {name} khỏi hàng chờ",
 };
 
 export default vi;

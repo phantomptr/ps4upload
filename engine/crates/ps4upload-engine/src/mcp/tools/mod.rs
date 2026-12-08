@@ -17,6 +17,7 @@ mod jobs;
 mod packages;
 mod payloads;
 mod power;
+mod queue;
 pub(crate) mod route;
 mod saves;
 mod sources;
@@ -94,6 +95,7 @@ fn all() -> &'static [ToolDef] {
             payloads::tools(),
             power::tools(),
             sources::tools(),
+            queue::tools(),
             api::tools(),
         ]
         .into_iter()
@@ -643,6 +645,13 @@ mod tests {
             "transfers_resume",
             "transfers_send_now",
             "transfers_speed_limit",
+            "queue_list",
+            "queue_add",
+            "queue_pause",
+            "queue_resume",
+            "queue_remove",
+            "queue_move",
+            "queue_wait",
             "jobs_list",
             "jobs_wait",
             "jobs_cancel",
@@ -732,6 +741,7 @@ mod tests {
             "payloads_send_helper",
             "payloads_stop_helper",
             "cleanup_apply",
+            "queue_add",
             "api_request",
         ] {
             assert_eq!(hints(destructive), (false, true), "{destructive}");
@@ -771,8 +781,9 @@ mod tests {
                 .unwrap()
                 .iter()
                 .any(|r| r == "console");
-            // The library's tools may also compare with a PS4, which is optional there.
-            if !tool.name.starts_with("library_") {
+            // The library's tools may also compare with a PS4, which is optional there; the
+            // queue's list shows every PS4's line without one.
+            if !tool.name.starts_with("library_") && tool.name != "queue_list" {
                 assert!(requires_console, "{}", tool.name);
             }
         }

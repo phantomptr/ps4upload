@@ -1429,6 +1429,22 @@ const tr: Translations = {
   speed_limit_off: "Yüklemeler olabildiğince hızlı gider.",
   speed_limit_hint: "Değişiklikten sonra başlayan ya da sürdürülen yüklemeler yeni sınırı kullanır. Bu motoru kullanan tüm uygulamalar bunu paylaşır.",
   speed_limit_bad: "MB/s olarak bir sayı yaz ya da sınır olmasın diye boş bırak.",
+  // The engine's queue
+  install_queue_shared: "Bu listeyi motor tutar: yeniden başlatmadan sonra da kalır ve bu motoru kullanan diğer uygulamalar ile yapay zekâ asistanları aynı listeyi görür.",
+  install_state_paused: "Kuyrukta duraklatıldı",
+  queue_err_install_interrupted: "Bu kurulum sırasında motor durdu ve PS4 kuruluma devam etmiş olabilir. Yeniden kurmadan önce PS4'ün bildirimlerine ya da Oyunlar'a bak.",
+  queue_title: "Kuyruk",
+  queue_intro: "Her PS4'te sırasını bekleyen yüklemeler ve kurulumlar, birer birer. Motor bu listeyi yeniden başlatmadan sonra da tutar ve onu kullanan her uygulama ile yapay zekâ asistanı aynı listeyi görür.",
+  queue_status_running: "Çalışıyor",
+  queue_status_interrupted: "Yarıda kesildi",
+  queue_waiting_console: "PS4'teki yardımcının yanıt vermesi bekleniyor",
+  queue_waiting_other_work: "Bu PS4'e giden başka bir yükleme bekleniyor",
+  queue_waiting_settle: "Birazdan başlıyor",
+  queue_kind_install: "Kurulum",
+  queue_kind_upload: "Yükleme",
+  queue_move_up: "Yukarı taşı",
+  queue_move_up_name: "{name} öğesini yukarı taşı",
+  queue_remove_name: "{name} öğesini kuyruktan kaldır",
 };
 
 export default tr;

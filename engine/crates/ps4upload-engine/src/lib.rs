@@ -34,6 +34,7 @@ pub mod payloads;
 pub mod pkg_host;
 pub mod pkg_rename;
 pub mod preflight;
+pub mod queue;
 pub mod rp;
 pub mod rp_ws;
 pub mod saves;
@@ -112,6 +113,8 @@ pub struct AppState {
     pub fpkg: Arc<fpkg::Builds>,
     /// The experimental switches the owner turns on in the app (launching games).
     pub experimental: Arc<experimental::Experimental>,
+    /// The engine's own queue of uploads and installs, per PS4 (kept in the data folder).
+    pub queue: Arc<queue::Queue>,
 }
 
 impl AppState {
@@ -147,6 +150,7 @@ impl AppState {
             }
         };
         let experimental = Arc::new(experimental::Experimental::load(data_dir.as_deref()));
+        let data_dir_for_queue = data_dir.clone();
         AppState {
             client,
             discover: None,
@@ -168,6 +172,7 @@ impl AppState {
             updates: Arc::default(),
             scans: Arc::default(),
             fpkg: Arc::default(),
+            queue: Arc::new(queue::Queue::from_data_dir(data_dir_for_queue.as_deref())),
         }
     }
 }
@@ -255,6 +260,7 @@ pub(crate) fn no_client() -> Response {
 pub fn router(state: AppState) -> Router {
     let data_dir = state.data_dir.clone();
     let experimental = state.experimental.clone();
+    let (queue, transfers) = (state.queue.clone(), state.transfers.clone());
     let api = Router::new()
         .route("/api/version", get(version))
         .route("/api/openapi.json", get(openapi::serve))
@@ -414,6 +420,13 @@ pub fn router(state: AppState) -> Router {
             "/api/transfers/settings",
             get(transfer_controls::settings_get).post(transfer_controls::settings_set),
         )
+        // The engine's queue of uploads and installs.
+        .route("/api/queue", get(queue::list).post(queue::add))
+        .route("/api/queue/{id}", get(queue::get_one))
+        .route("/api/queue/{id}/pause", post(queue::pause))
+        .route("/api/queue/{id}/resume", post(queue::resume))
+        .route("/api/queue/{id}/remove", post(queue::remove))
+        .route("/api/queue/{id}/move", post(queue::move_item))
         .with_state(state);
     // Network sources (sources/): saved servers to browse and install from.
     let api = api
@@ -449,6 +462,8 @@ pub fn router(state: AppState) -> Router {
             "/api/sources/fetch/{id}/cancel",
             post(sources::fetch::cancel),
         );
+    // The queue's items call the API as it stands here (attached once, by the first router).
+    queue.attach(api.clone(), transfers);
     // The MCP server holds a clone of the API as it stands here, without /mcp itself: its tools
     // call the same routes a script does.
     let mcp_state = mcp::McpState::new(api.clone(), data_dir.as_deref());

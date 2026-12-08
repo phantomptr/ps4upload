@@ -1429,6 +1429,22 @@ const th: Translations = {
   speed_limit_off: "อัปโหลดเร็วที่สุดเท่าที่ทำได้",
   speed_limit_hint: "การอัปโหลดที่เริ่มหรือทำต่อหลังการเปลี่ยนจะใช้ขีดจำกัดใหม่ ทุกแอปที่ใช้เอนจินนี้ใช้ค่าร่วมกัน",
   speed_limit_bad: "พิมพ์ตัวเลขเป็น MB/s หรือเว้นว่างไว้ถ้าไม่ต้องการจำกัด",
+  // The engine's queue
+  install_queue_shared: "เอนจินเก็บรายการนี้ไว้ ยังอยู่หลังรีสตาร์ต และแอปอื่นกับผู้ช่วย AI ที่ใช้เอนจินนี้เห็นรายการเดียวกัน",
+  install_state_paused: "หยุดชั่วคราวในคิว",
+  queue_err_install_interrupted: "เอนจินหยุดระหว่างการติดตั้งนี้ และ PS4 อาจติดตั้งต่อไปเอง ดูการแจ้งเตือนของ PS4 หรือหน้าเกมก่อนติดตั้งอีกครั้ง",
+  queue_title: "คิว",
+  queue_intro: "การอัปโหลดและการติดตั้งที่รอคิวบน PS4 แต่ละเครื่อง ทีละรายการ เอนจินเก็บรายการนี้ไว้แม้รีสตาร์ต และทุกแอปกับผู้ช่วย AI ที่ใช้เอนจินนี้เห็นรายการเดียวกัน",
+  queue_status_running: "กำลังทำงาน",
+  queue_status_interrupted: "ถูกขัดจังหวะ",
+  queue_waiting_console: "รอให้ตัวช่วยบน PS4 ตอบ",
+  queue_waiting_other_work: "รอการอัปโหลดอื่นไปยัง PS4 เครื่องนี้",
+  queue_waiting_settle: "จะเริ่มในอีกครู่",
+  queue_kind_install: "ติดตั้ง",
+  queue_kind_upload: "อัปโหลด",
+  queue_move_up: "เลื่อนขึ้น",
+  queue_move_up_name: "เลื่อน {name} ขึ้น",
+  queue_remove_name: "นำ {name} ออกจากคิว",
 };
 
 export default th;

@@ -1429,6 +1429,22 @@ const bn: Translations = {
   speed_limit_off: "আপলোড যত দ্রুত সম্ভব চলে।",
   speed_limit_hint: "পরিবর্তনের পরে যে আপলোড শুরু বা আবার চালু হয় সেগুলো নতুন সীমা মানে। এই ইঞ্জিন ব্যবহারকারী সব অ্যাপ এটি ভাগ করে।",
   speed_limit_bad: "MB/s-এ একটি সংখ্যা লিখুন, অথবা সীমা না চাইলে খালি রাখুন।",
+  // The engine's queue
+  install_queue_shared: "ইঞ্জিন এই তালিকা রাখে: রিস্টার্টের পরেও থাকে, আর এই ইঞ্জিন ব্যবহারকারী অন্য অ্যাপ ও AI সহকারীরাও একই তালিকা দেখে।",
+  install_state_paused: "সারিতে বিরতিতে",
+  queue_err_install_interrupted: "এই ইনস্টলের সময় ইঞ্জিন থেমে গেছে, আর PS4 হয়তো নিজে চালিয়ে গেছে। আবার ইনস্টল করার আগে PS4-এর নোটিফিকেশন বা গেমস দেখুন।",
+  queue_title: "সারি",
+  queue_intro: "প্রতিটি PS4-এ পালার অপেক্ষায় থাকা আপলোড ও ইনস্টল, একটি একটি করে। রিস্টার্টের পরেও ইঞ্জিন এই তালিকা রাখে, আর এটি ব্যবহারকারী সব অ্যাপ ও AI সহকারী একই তালিকা দেখে।",
+  queue_status_running: "চলছে",
+  queue_status_interrupted: "বাধাপ্রাপ্ত",
+  queue_waiting_console: "PS4-এর হেল্পারের উত্তরের অপেক্ষায়",
+  queue_waiting_other_work: "এই PS4-এ আরেকটি আপলোড শেষ হওয়ার অপেক্ষায়",
+  queue_waiting_settle: "একটু পরেই শুরু হবে",
+  queue_kind_install: "ইনস্টল",
+  queue_kind_upload: "আপলোড",
+  queue_move_up: "উপরে সরান",
+  queue_move_up_name: "{name} উপরে সরান",
+  queue_remove_name: "{name} সারি থেকে সরান",
 };
 
 export default bn;

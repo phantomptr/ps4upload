@@ -1429,6 +1429,22 @@ const zhCN: Translations = {
   speed_limit_off: "上传会尽可能快。",
   speed_limit_hint: "更改后开始或继续的上传会用新的限速。使用这个引擎的所有应用共用这个设置。",
   speed_limit_bad: "请输入以 MB/s 为单位的数字，或留空表示不限速。",
+  // The engine's queue
+  install_queue_shared: "这个列表由引擎保存：重启后仍在，使用这个引擎的其他应用和 AI 助手看到的是同一个列表。",
+  install_state_paused: "在队列中暂停",
+  queue_err_install_interrupted: "安装过程中引擎停止了，PS4 可能已自行继续。再次安装前，请先看看 PS4 的通知或「游戏」。",
+  queue_title: "队列",
+  queue_intro: "每台 PS4 上排队等候的上传和安装，一次一个。引擎重启后仍保留这个列表，所有使用它的应用和 AI 助手看到的都是同一个。",
+  queue_status_running: "进行中",
+  queue_status_interrupted: "已中断",
+  queue_waiting_console: "正在等待 PS4 上的助手程序应答",
+  queue_waiting_other_work: "正在等待传到这台 PS4 的另一个上传",
+  queue_waiting_settle: "马上开始",
+  queue_kind_install: "安装",
+  queue_kind_upload: "上传",
+  queue_move_up: "上移",
+  queue_move_up_name: "上移 {name}",
+  queue_remove_name: "从队列中移除 {name}",
 };
 
 export default zhCN;

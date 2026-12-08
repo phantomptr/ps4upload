@@ -81,6 +81,9 @@ export interface ActivityEntry {
   transfers?: string[];
   /** The engine's package build this entry follows (it outlives a reload of the page too). */
   build?: string;
+  /** The engine's queue item this entry follows (an install). Like `transfers`, it outlives a
+   *  reload of the page. */
+  queueItem?: string;
 }
 
 /** The kind filter on the Activity screen: a few kinds share one choice. */
@@ -164,7 +167,8 @@ export function loadEntries(raw: string | null, now: number): ActivityEntry[] {
       label: typeof e.label === "string" ? e.label : "",
       endedAt: typeof e.endedAt === "number" ? e.endedAt : null,
     };
-    const followed = (entry.transfers && entry.transfers.length > 0) || typeof entry.build === "string";
+    const followed =
+      (entry.transfers && entry.transfers.length > 0) || typeof entry.build === "string" || !!entry.queueItem;
     if (entry.outcome === "running" && !followed) {
       entry.outcome = "stopped";
       entry.endedAt = now;
