@@ -209,12 +209,13 @@ jobs:
           toolchain: 1.100.1 # rust-toolchain.toml
           targets: ${{ matrix.rust_target }}
 
+      # Through main's ci-apt.sh (retries on a clock, next mirror after a failure): a mirror that
+      # served a stale index once failed linux-arm64 with 404s (publish run 48126683033).
       - name: Install Linux Tauri prerequisites
         if: matrix.platform == 'linux'
+        timeout-minutes: 20
         run: |
-          set -euo pipefail
-          sudo apt-get update -q
-          sudo apt-get install -y -q libgtk-3-dev libwebkit2gtk-4.1-dev libappindicator3-dev \
+          bash scripts/ci-apt-latest.sh libgtk-3-dev libwebkit2gtk-4.1-dev libappindicator3-dev \
             librsvg2-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libfuse2 patchelf \
             build-essential file xdg-utils
 
