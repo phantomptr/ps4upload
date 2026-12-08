@@ -1606,6 +1606,17 @@ const hi: Translations = {
   activity_kind_process_kill: "प्रोसेस रोका गया",
   activity_filter_console: "PS4 पर कार्य",
   proc_pid: "प्रोसेस {pid}",
+  // Messages on the PS4's screen
+  logs_tab_messages: "PS4 पर संदेश",
+  msg_title: "PS4 की स्क्रीन पर संदेश",
+  msg_hint: "PS4 की स्क्रीन पर एक छोटा संदेश भेजें: यह कोने में PS4 की अपनी सूचनाओं की तरह दिखता है। नीचे वे सूचनाएँ हैं जो हेल्पर ने शुरू होने के बाद से दिखाई हैं, जैसे जोड़ी बनाने के कोड और पूरे हुए इंस्टॉल।",
+  msg_placeholder: "PS4 की स्क्रीन के लिए एक संदेश",
+  msg_send: "भेजें",
+  msg_sent: "भेज दिया: PS4 अब इसे दिखा रहा है।",
+  msg_clear: "सूची साफ़ करें",
+  msg_shown_title: "हेल्पर ने दिखाया",
+  msg_none: "शुरू होने के बाद से हेल्पर ने कुछ नहीं दिखाया।",
+  msg_unsupported: "यह हेल्पर PS4 की स्क्रीन पर संदेश नहीं भेज सकता। होम से नया हेल्पर भेजें।",
 };
 
 export default hi;

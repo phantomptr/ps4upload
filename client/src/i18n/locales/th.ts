@@ -1606,6 +1606,17 @@ const th: Translations = {
   activity_kind_process_kill: "หยุดโปรเซส",
   activity_filter_console: "การทำงานบน PS4",
   proc_pid: "โปรเซส {pid}",
+  // Messages on the PS4's screen
+  logs_tab_messages: "ข้อความบน PS4",
+  msg_title: "ข้อความบนหน้าจอ PS4",
+  msg_hint: "ส่งข้อความสั้น ๆ ไปที่หน้าจอ PS4 ข้อความจะแสดงที่มุมจอเหมือนการแจ้งเตือนของ PS4 เอง ด้านล่างคือการแจ้งเตือนที่ตัวช่วยแสดงตั้งแต่เริ่มทำงาน เช่น รหัสจับคู่และการติดตั้งที่เสร็จแล้ว",
+  msg_placeholder: "ข้อความสำหรับหน้าจอ PS4",
+  msg_send: "ส่ง",
+  msg_sent: "ส่งแล้ว: PS4 กำลังแสดงข้อความ",
+  msg_clear: "ล้างรายการ",
+  msg_shown_title: "ที่ตัวช่วยแสดง",
+  msg_none: "ตัวช่วยยังไม่ได้แสดงอะไรเลยตั้งแต่เริ่มทำงาน",
+  msg_unsupported: "ตัวช่วยนี้ส่งข้อความไปที่หน้าจอ PS4 ไม่ได้ ส่งตัวช่วยเวอร์ชันล่าสุดจากหน้าแรก",
 };
 
 export default th;

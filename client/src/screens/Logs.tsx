@@ -14,18 +14,20 @@ import {
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
+import { PS4Messages } from "../components/PS4Messages";
 import { errorText } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
 import { useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
 
-type Tab = "engine" | HelperLogFile;
+type Tab = "engine" | HelperLogFile | "messages";
 
 const TABS: { id: Tab; key: string }[] = [
   { id: "engine", key: "logs_tab_engine" },
   { id: "startup", key: "logs_tab_startup" },
   { id: "stderr", key: "logs_tab_stderr" },
   { id: "events", key: "logs_tab_events" },
+  { id: "messages", key: "logs_tab_messages" },
 ];
 
 /** The lowest level shown; "all" shows every line. */
@@ -82,7 +84,11 @@ export default function Logs() {
       ) : ps4 ? (
         <>
           <ConsoleLine name={ps4.name} addr={ps4.addr} />
-          <HelperLogView key={`${ps4.addr}/${tab}`} addr={ps4.addr} file={tab} />
+          {tab === "messages" ? (
+            <PS4Messages key={ps4.addr} addr={ps4.addr} />
+          ) : (
+            <HelperLogView key={`${ps4.addr}/${tab}`} addr={ps4.addr} file={tab} />
+          )}
         </>
       ) : (
         <NeedConsole />

@@ -214,6 +214,9 @@ static int rpc(uint16_t method, const uint8_t *body, uint32_t body_len, uint8_t 
     case AVA1_METHOD_PROC_LIST: return text_rc(proc_list_rpc(out, cap, out_len), out, cap, out_len);
     case AVA1_METHOD_PROC_KILL: return text_rc(proc_kill_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
     case AVA1_METHOD_NET_PORTS: return text_rc(net_ports_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
+    case AVA1_METHOD_TOAST_SEND: return text_rc(notify_toast_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
+    case AVA1_METHOD_NOTIF_LIST: return text_rc(notify_list_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
+    case AVA1_METHOD_NOTIF_CLEAR: return text_rc(notify_clear_rpc(out, cap, out_len), out, cap, out_len);
     default: return mgmt_error(out, cap, out_len, AVA1_ERR_UNKNOWN_METHOD, "unsupported");
     }
 }

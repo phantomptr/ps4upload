@@ -14,6 +14,7 @@ mod files;
 mod games;
 mod install;
 mod jobs;
+mod messages;
 mod packages;
 mod payloads;
 mod power;
@@ -98,6 +99,7 @@ fn all() -> &'static [ToolDef] {
             sources::tools(),
             queue::tools(),
             processes::tools(),
+            messages::tools(),
             api::tools(),
         ]
         .into_iter()
@@ -698,6 +700,9 @@ mod tests {
             "processes_list",
             "processes_kill",
             "net_ports",
+            "notifications_send",
+            "notifications_list",
+            "notifications_clear",
             "logs_helper",
             "logs_level_get",
             "logs_level_set",
@@ -728,6 +733,7 @@ mod tests {
             "hw_temps",
             "processes_list",
             "net_ports",
+            "notifications_list",
             "disk_usage_start",
             "disk_usage_status",
             "cleanup_scan",
@@ -769,6 +775,8 @@ mod tests {
             "cleanup_cancel",
             "pkg_build",
             "pkg_build_cancel",
+            "notifications_send",
+            "notifications_clear",
         ] {
             assert_eq!(hints(write), (false, false), "{write}");
         }

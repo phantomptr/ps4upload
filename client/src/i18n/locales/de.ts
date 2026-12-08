@@ -1606,6 +1606,17 @@ const de: Translations = {
   activity_kind_process_kill: "Prozess gestoppt",
   activity_filter_console: "PS4-Aktionen",
   proc_pid: "Prozess {pid}",
+  // Messages on the PS4's screen
+  logs_tab_messages: "Nachrichten auf der PS4",
+  msg_title: "Nachrichten auf dem Bildschirm der PS4",
+  msg_hint: "Sende eine kurze Nachricht auf den Bildschirm der PS4: Sie erscheint in der Ecke wie die eigenen Benachrichtigungen der PS4. Darunter stehen die Benachrichtigungen, die der Helfer seit seinem Start gezeigt hat, etwa Kopplungscodes und fertige Installationen.",
+  msg_placeholder: "Eine Nachricht für den Bildschirm der PS4",
+  msg_send: "Senden",
+  msg_sent: "Gesendet: Die PS4 zeigt sie jetzt.",
+  msg_clear: "Liste leeren",
+  msg_shown_title: "Vom Helfer gezeigt",
+  msg_none: "Der Helfer hat seit seinem Start nichts gezeigt.",
+  msg_unsupported: "Dieser Helfer kann keine Nachrichten auf den Bildschirm der PS4 senden. Sende den neuesten Helfer über Start.",
 };
 
 export default de;

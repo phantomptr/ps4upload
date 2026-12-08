@@ -3486,3 +3486,39 @@ export async function listPorts(addr: string, opts?: RequestOptions): Promise<Po
   ports.sort((a, b) => a.port - b.port || a.proto.localeCompare(b.proto));
   return { ports, complete: json.complete !== false };
 }
+
+// ---------------------------------------------------------------- Messages on the PS4's screen
+
+/** The longest message the PS4 is sent, in characters. */
+export const TOAST_MAX_CHARS = 120;
+
+export interface HelperNotification {
+  seq: number;
+  /** Unix seconds (the PS4's clock). */
+  time: number;
+  text: string;
+}
+
+/** Shows a notification on the PS4's screen. */
+export async function sendToast(addr: string, text: string, opts?: RequestOptions): Promise<void> {
+  await request("/api/ps4/toast", { method: "POST", json: { addr, text }, ...opts });
+}
+
+/** The notifications the helper showed since it started, oldest first. */
+export async function listHelperNotifications(addr: string, opts?: RequestOptions): Promise<HelperNotification[]> {
+  const json = obj(await request(`/api/ps4/notif/list?addr=${q(addr)}`, opts));
+  const list = Array.isArray(json.notifications) ? json.notifications : [];
+  const out: HelperNotification[] = [];
+  for (const item of list) {
+    const o = obj(item);
+    if (typeof o.seq !== "number") continue;
+    out.push({ seq: o.seq, time: num(o.time), text: typeof o.text === "string" ? o.text : "" });
+  }
+  return out;
+}
+
+/** Empties the helper's list (the PS4's screen is not touched); how many there were. */
+export async function clearHelperNotifications(addr: string, opts?: RequestOptions): Promise<number> {
+  const json = obj(await request("/api/ps4/notif/clear", { method: "POST", json: { addr }, ...opts }));
+  return num(json.removed);
+}

@@ -1610,6 +1610,17 @@ const en: Translations = {
   activity_filter_console: "PS4 actions",
   // Processes and ports
   proc_pid: "process {pid}",
+  // Messages on the PS4's screen
+  logs_tab_messages: "Messages on the PS4",
+  msg_title: "Messages on the PS4's screen",
+  msg_hint: "Send a short message to the PS4's screen: it shows in the corner like the PS4's own notifications. Below are the notifications the helper showed since it started, such as pairing codes and finished installs.",
+  msg_placeholder: "A message for the PS4's screen",
+  msg_send: "Send",
+  msg_sent: "Sent: the PS4 shows it now.",
+  msg_clear: "Clear list",
+  msg_shown_title: "Shown by the helper",
+  msg_none: "The helper has shown nothing since it started.",
+  msg_unsupported: "This helper can't send messages to the PS4's screen. Send the newest helper from Home.",
 };
 
 export default en;

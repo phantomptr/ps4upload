@@ -1606,6 +1606,17 @@ const ko: Translations = {
   activity_kind_process_kill: "프로세스 중지",
   activity_filter_console: "PS4 작업",
   proc_pid: "프로세스 {pid}",
+  // Messages on the PS4's screen
+  logs_tab_messages: "PS4 메시지",
+  msg_title: "PS4 화면의 메시지",
+  msg_hint: "PS4 화면에 짧은 메시지를 보내세요. PS4 자체 알림처럼 구석에 표시됩니다. 아래에는 헬퍼가 시작된 뒤 표시한 알림이 있습니다. 페어링 코드나 완료된 설치 같은 것들입니다.",
+  msg_placeholder: "PS4 화면에 띄울 메시지",
+  msg_send: "보내기",
+  msg_sent: "보냈습니다. 지금 PS4에 표시됩니다.",
+  msg_clear: "목록 지우기",
+  msg_shown_title: "헬퍼가 표시한 알림",
+  msg_none: "헬퍼가 시작된 뒤 아직 아무것도 표시하지 않았습니다.",
+  msg_unsupported: "이 헬퍼는 PS4 화면에 메시지를 보낼 수 없습니다. 홈에서 최신 헬퍼를 보내세요.",
 };
 
 export default ko;

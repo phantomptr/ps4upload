@@ -88,3 +88,80 @@ async fn ports_are_gathered_over_the_helpers_pages() {
     assert_eq!(ports, [21, 2121, 9130, 9131]);
     assert_eq!(v["complete"], true);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn messages_go_to_the_screen_and_the_helpers_list() {
+    let node = TestNode::start().await;
+    let a = start(state(Some(node.client.clone()))).await;
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/toast",
+        br#"{"addr":"127.0.0.1","text":"  hello\nPS4  "}"#,
+    )
+    .await;
+    assert_eq!((code, v["ok"].as_bool()), (200, Some(true)), "{v}");
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/toast",
+        br#"{"addr":"127.0.0.1","text":"   "}"#,
+    )
+    .await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (400, Some("bad_request")),
+        "{v}"
+    );
+    let (code, v) = req(a, "GET", "/api/ps4/notif/list?addr=127.0.0.1", b"").await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["notifications"][0]["text"], "hello PS4", "{v}");
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/notif/clear",
+        br#"{"addr":"127.0.0.1"}"#,
+    )
+    .await;
+    assert_eq!((code, v["removed"].as_u64()), (200, Some(1)), "{v}");
+    let (_, v) = req(a, "GET", "/api/ps4/notif/list?addr=127.0.0.1", b"").await;
+    assert_eq!(v["notifications"].as_array().unwrap().len(), 0, "{v}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_install_that_ends_is_told_on_the_ps4_once() {
+    let node = TestNode::start().await;
+    let a = start(state(Some(node.client.clone()))).await;
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/install",
+        br#"{"addr":"127.0.0.1","path":"/data/pkg/a.pkg"}"#,
+    )
+    .await;
+    assert_eq!((code, v["task"].as_i64()), (200, Some(7)), "{v}");
+    for _ in 0..3 {
+        let (code, v) = req(
+            a,
+            "GET",
+            "/api/ps4/install/status?addr=127.0.0.1&task=7",
+            b"",
+        )
+        .await;
+        assert_eq!(code, 200, "{v}");
+    }
+    let mut shown = Vec::new();
+    for _ in 0..50 {
+        let (_, v) = req(a, "GET", "/api/ps4/notif/list?addr=127.0.0.1", b"").await;
+        shown = v["notifications"].as_array().cloned().unwrap_or_default();
+        if !shown.is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    let (_, v) = req(a, "GET", "/api/ps4/notif/list?addr=127.0.0.1", b"").await;
+    let all = v["notifications"].as_array().unwrap();
+    assert_eq!(all.len(), 1, "{v}");
+    assert_eq!(shown[0]["text"], "PS4Upload: install CUSA00001 finished");
+}

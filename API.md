@@ -173,6 +173,19 @@ both (`cleaned` says whether the PS4's copy went). It ignores the upload speed l
 
 Not tried on a PS4 yet. An older helper answers these with 501 `unsupported`.
 
+## Messages on the PS4's screen
+
+| Route | Answer |
+|---|---|
+| `POST /api/ps4/toast` `{"addr","text"}` | `{"ok":true}`: a notification on the PS4's screen (the toast in its corner); `text` is trimmed, control characters become spaces, 1 to 120 characters (else 400 `bad_request`) |
+| `GET /api/ps4/notif/list?addr=&since_seq=` | `{"ok":true,"notifications":[{"seq","time","text"}],"next_seq"}`: the notifications the helper showed since it started (the last 32, oldest first), only those after `since_seq` when given. The PS4's own notifications are not read |
+| `POST /api/ps4/notif/clear` `{"addr"}` | `{"ok":true,"removed":n}`: empties that list (what is on the screen stays) |
+
+When `GET /api/ps4/install/status` first reads an install as finished (`transferred` = `length`)
+or failed (`error` not zero), the engine has the PS4 show "PS4Upload: install <title> finished" (or
+"failed (<code>)"), once per install. The helper shows it with the same call it uses for its
+pairing code. Not tried on a PS4 yet.
+
 ## Remote Play
 
 **Not tried on a PS4 yet.** Play the PS4 from the computer: pair once with the PIN from the PS4's
@@ -695,6 +708,7 @@ assistant connected to it can do whatever you can on your PS4.
 | Network sources | `sources_list`, `sources_test`, `sources_browse`, `sources_fetch` |
 | Temperatures and power | `hw_temps`, `power_control` |
 | Processes and ports | `processes_list`, `processes_kill`, `net_ports` |
+| Messages on the PS4 | `notifications_send`, `notifications_list`, `notifications_clear` |
 | Anything else | `api_catalog` (find a route), `api_describe` (one route from the OpenAPI document), `api_request` (call it) |
 
 Resources: `ps4upload://catalog` (every route), `ps4upload://openapi` (the document above),

@@ -858,13 +858,21 @@ pub async fn install_start(State(st): State<AppState>, Json(b): Json<InstallBody
         );
     };
     ps4upload_core::clog!(Info, "install", "install {path}");
-    text_call(
+    let addr = need_addr(b.addr.clone()).unwrap_or_default();
+    match text_call_value(
         &st,
         b.addr,
         gen::METHOD_PKG_INSTALL,
         json!({ "op": "start", "path": path }),
     )
     .await
+    {
+        Ok(v) => {
+            crate::messages::install_started(&addr, &v);
+            Json(v).into_response()
+        }
+        Err(r) => *r,
+    }
 }
 
 #[derive(Deserialize)]
@@ -922,13 +930,22 @@ pub async fn install_status(
             "task is the install's number",
         );
     };
-    text_call(
+    let addr = need_addr(q.addr.clone()).unwrap_or_default();
+    match text_call_value(
         &st,
         q.addr,
         gen::METHOD_PKG_INSTALL,
         json!({ "op": "status", "task": task.to_string() }),
     )
     .await
+    {
+        Ok(v) => {
+            // The PS4 shows "install finished" or "failed" once, the first time it reads so.
+            crate::messages::install_status_seen(&st, &addr, task, &v);
+            Json(v).into_response()
+        }
+        Err(r) => *r,
+    }
 }
 
 /// The helper's logs `GET /api/ps4/logs` can show, by the name the app asks for.

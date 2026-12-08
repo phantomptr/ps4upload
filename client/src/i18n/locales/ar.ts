@@ -1606,6 +1606,17 @@ const ar: Translations = {
   activity_kind_process_kill: "إيقاف عملية",
   activity_filter_console: "إجراءات على PS4",
   proc_pid: "العملية {pid}",
+  // Messages on the PS4's screen
+  logs_tab_messages: "الرسائل على PS4",
+  msg_title: "رسائل على شاشة PS4",
+  msg_hint: "أرسل رسالة قصيرة إلى شاشة PS4: تظهر في الزاوية مثل إشعارات PS4 نفسه. في الأسفل الإشعارات التي عرضها المساعد منذ بدئه، مثل رموز الاقتران وعمليات التثبيت المكتملة.",
+  msg_placeholder: "رسالة لشاشة PS4",
+  msg_send: "إرسال",
+  msg_sent: "تم الإرسال: يعرضها PS4 الآن.",
+  msg_clear: "مسح القائمة",
+  msg_shown_title: "ما عرضه المساعد",
+  msg_none: "لم يعرض المساعد شيئًا منذ بدئه.",
+  msg_unsupported: "لا يستطيع هذا المساعد إرسال رسائل إلى شاشة PS4. أرسل أحدث مساعد من الرئيسية.",
 };
 
 export default ar;

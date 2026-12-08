@@ -27,6 +27,7 @@ pub mod library;
 pub mod link;
 pub mod logs;
 mod mcp;
+pub mod messages;
 pub mod net;
 pub mod net_doctor;
 mod openapi;
@@ -314,6 +315,9 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/process/list", get(console_tools::process_list))
         .route("/api/ps4/process/kill", post(console_tools::process_kill))
         .route("/api/ps4/net/ports", get(console_tools::net_ports))
+        .route("/api/ps4/toast", post(messages::toast))
+        .route("/api/ps4/notif/list", get(messages::list))
+        .route("/api/ps4/notif/clear", post(messages::clear))
         .route("/api/ps4/rp/readiness", get(api::rp_readiness))
         .route("/api/ps4/rp/regist", post(rp::regist))
         .route("/api/ps4/rp/status", get(rp::status))

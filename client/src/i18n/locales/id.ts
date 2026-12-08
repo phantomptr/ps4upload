@@ -1606,6 +1606,17 @@ const id: Translations = {
   activity_kind_process_kill: "Proses dihentikan",
   activity_filter_console: "Tindakan di PS4",
   proc_pid: "proses {pid}",
+  // Messages on the PS4's screen
+  logs_tab_messages: "Pesan di PS4",
+  msg_title: "Pesan di layar PS4",
+  msg_hint: "Kirim pesan singkat ke layar PS4: pesan muncul di pojok seperti notifikasi PS4 sendiri. Di bawah ada notifikasi yang ditampilkan helper sejak mulai, seperti kode pemasangan dan instalasi yang selesai.",
+  msg_placeholder: "Pesan untuk layar PS4",
+  msg_send: "Kirim",
+  msg_sent: "Terkirim: PS4 menampilkannya sekarang.",
+  msg_clear: "Kosongkan daftar",
+  msg_shown_title: "Ditampilkan oleh helper",
+  msg_none: "Helper belum menampilkan apa pun sejak mulai.",
+  msg_unsupported: "Helper ini tidak bisa mengirim pesan ke layar PS4. Kirim helper terbaru dari Beranda.",
 };
 
 export default id;

@@ -43,6 +43,9 @@ struct NodeState {
     jobs: Vec<FakeJob>,
     /// Processes `proc.kill` stopped.
     killed: Vec<i64>,
+    /// What `toast.send` showed, numbered from 1 (`notif.list`); `cleared` of them are gone.
+    toasts: Vec<String>,
+    cleared: usize,
 }
 
 /// The stand-in PS4's processes: (pid, name, kind, protected).
@@ -118,6 +121,42 @@ fn handle_text(method: u16, body: &[u8], state: &Mutex<NodeState>) -> Option<Rpc
                 )
             }
         }
+        gen::METHOD_TOAST_SEND => match b["text"].as_str() {
+            Some(t) if !t.trim().is_empty() && t.len() <= 240 => {
+                state.lock().unwrap().toasts.push(t.to_string());
+                text(json!({ "ok": true }))
+            }
+            _ => text(json!({ "ok": false, "err": "bad_request" })),
+        },
+        gen::METHOD_NOTIF_LIST => {
+            let since = b["since_seq"].as_u64().unwrap_or(0) as usize;
+            let st = state.lock().unwrap();
+            let list: Vec<_> = st
+                .toasts
+                .iter()
+                .enumerate()
+                .skip(st.cleared.max(since))
+                .map(|(i, t)| json!({ "seq": i + 1, "time": 1_700_000_000u64 + i as u64, "text": t }))
+                .collect();
+            text(json!({ "ok": true, "notifications": list, "next_seq": st.toasts.len() }))
+        }
+        gen::METHOD_NOTIF_CLEAR => {
+            let mut st = state.lock().unwrap();
+            let removed = st.toasts.len() - st.cleared;
+            st.cleared = st.toasts.len();
+            text(json!({ "ok": true, "removed": removed }))
+        }
+        gen::METHOD_PKG_INSTALL => match b["op"].as_str() {
+            Some("start") => text(
+                json!({ "ok": true, "task": 7, "content_id": "UP0000-CUSA00001_00-0000000000000000",
+                                          "title_id": "CUSA00001", "type": "PS4GD", "size": 10, "patch": false }),
+            ),
+            Some("status") => text(
+                json!({ "ok": true, "task": 7, "transferred": 10, "length": 10, "error": "0x00000000",
+                                           "rest_sec": 0, "preparing": 100, "local_copy": 100 }),
+            ),
+            _ => text(json!({ "ok": false, "err": "bad_request" })),
+        },
         _ => return None,
     })
 }

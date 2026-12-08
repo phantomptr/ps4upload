@@ -1606,6 +1606,17 @@ const bn: Translations = {
   activity_kind_process_kill: "প্রসেস থামানো হয়েছে",
   activity_filter_console: "PS4-এর কাজ",
   proc_pid: "প্রসেস {pid}",
+  // Messages on the PS4's screen
+  logs_tab_messages: "PS4-এ বার্তা",
+  msg_title: "PS4-এর স্ক্রিনে বার্তা",
+  msg_hint: "PS4-এর স্ক্রিনে একটি ছোট বার্তা পাঠান: এটি কোণে PS4-এর নিজের বিজ্ঞপ্তির মতো দেখায়। নিচে হেল্পার চালু হওয়ার পর থেকে যে বিজ্ঞপ্তিগুলো দেখিয়েছে সেগুলো আছে, যেমন পেয়ার করার কোড আর শেষ হওয়া ইনস্টল।",
+  msg_placeholder: "PS4-এর স্ক্রিনের জন্য একটি বার্তা",
+  msg_send: "পাঠান",
+  msg_sent: "পাঠানো হয়েছে: PS4 এখন এটি দেখাচ্ছে।",
+  msg_clear: "তালিকা মুছুন",
+  msg_shown_title: "হেল্পার যা দেখিয়েছে",
+  msg_none: "চালু হওয়ার পর থেকে হেল্পার কিছুই দেখায়নি।",
+  msg_unsupported: "এই হেল্পার PS4-এর স্ক্রিনে বার্তা পাঠাতে পারে না। হোম থেকে নতুন হেল্পার পাঠান।",
 };
 
 export default bn;

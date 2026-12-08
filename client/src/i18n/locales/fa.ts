@@ -1606,6 +1606,17 @@ const fa: Translations = {
   activity_kind_process_kill: "توقف فرایند",
   activity_filter_console: "کارهای روی PS4",
   proc_pid: "فرایند {pid}",
+  // Messages on the PS4's screen
+  logs_tab_messages: "پیام‌ها روی PS4",
+  msg_title: "پیام‌ها روی صفحه PS4",
+  msg_hint: "یک پیام کوتاه به صفحه PS4 بفرستید: مثل اعلان‌های خود PS4 در گوشه نشان داده می‌شود. پایین‌تر اعلان‌هایی هست که دستیار از زمان شروع نشان داده، مثل کدهای جفت شدن و نصب‌های تمام‌شده.",
+  msg_placeholder: "پیامی برای صفحه PS4",
+  msg_send: "ارسال",
+  msg_sent: "ارسال شد: PS4 اکنون آن را نشان می‌دهد.",
+  msg_clear: "پاک کردن فهرست",
+  msg_shown_title: "نشان‌داده‌شده توسط دستیار",
+  msg_none: "دستیار از زمان شروع چیزی نشان نداده است.",
+  msg_unsupported: "این دستیار نمی‌تواند به صفحه PS4 پیام بفرستد. جدیدترین دستیار را از خانه ارسال کنید.",
 };
 
 export default fa;

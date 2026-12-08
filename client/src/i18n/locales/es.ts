@@ -1606,6 +1606,17 @@ const es: Translations = {
   activity_kind_process_kill: "Proceso detenido",
   activity_filter_console: "Acciones en la PS4",
   proc_pid: "proceso {pid}",
+  // Messages on the PS4's screen
+  logs_tab_messages: "Mensajes en la PS4",
+  msg_title: "Mensajes en la pantalla de la PS4",
+  msg_hint: "Envía un mensaje corto a la pantalla de la PS4: aparece en la esquina como las notificaciones propias de la PS4. Abajo están las notificaciones que el asistente mostró desde que se inició, como códigos de vinculación e instalaciones terminadas.",
+  msg_placeholder: "Un mensaje para la pantalla de la PS4",
+  msg_send: "Enviar",
+  msg_sent: "Enviado: la PS4 lo muestra ahora.",
+  msg_clear: "Vaciar lista",
+  msg_shown_title: "Mostrado por el asistente",
+  msg_none: "El asistente no ha mostrado nada desde que se inició.",
+  msg_unsupported: "Este asistente no puede enviar mensajes a la pantalla de la PS4. Envía el asistente más reciente desde Inicio.",
 };
 
 export default es;

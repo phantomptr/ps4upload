@@ -1606,6 +1606,17 @@ const ptBR: Translations = {
   activity_kind_process_kill: "Processo parado",
   activity_filter_console: "Ações no PS4",
   proc_pid: "processo {pid}",
+  // Messages on the PS4's screen
+  logs_tab_messages: "Mensagens no PS4",
+  msg_title: "Mensagens na tela do PS4",
+  msg_hint: "Envie uma mensagem curta para a tela do PS4: ela aparece no canto como as notificações do próprio PS4. Abaixo ficam as notificações que o assistente mostrou desde que começou, como códigos de pareamento e instalações concluídas.",
+  msg_placeholder: "Uma mensagem para a tela do PS4",
+  msg_send: "Enviar",
+  msg_sent: "Enviada: o PS4 está mostrando agora.",
+  msg_clear: "Limpar lista",
+  msg_shown_title: "Mostrado pelo assistente",
+  msg_none: "O assistente não mostrou nada desde que começou.",
+  msg_unsupported: "Este assistente não consegue enviar mensagens para a tela do PS4. Envie o assistente mais novo pelo Início.",
 };
 
 export default ptBR;

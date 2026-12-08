@@ -1606,6 +1606,17 @@ const ja: Translations = {
   activity_kind_process_kill: "プロセス停止",
   activity_filter_console: "PS4 の操作",
   proc_pid: "プロセス {pid}",
+  // Messages on the PS4's screen
+  logs_tab_messages: "PS4 のメッセージ",
+  msg_title: "PS4 の画面へのメッセージ",
+  msg_hint: "PS4 の画面に短いメッセージを送れます。PS4 自身の通知と同じように画面の隅に表示されます。下には、ヘルパーが起動してから表示した通知（ペアリングのコードや完了したインストールなど）が並びます。",
+  msg_placeholder: "PS4 の画面に出すメッセージ",
+  msg_send: "送信",
+  msg_sent: "送信しました。PS4 に表示されています。",
+  msg_clear: "リストを消去",
+  msg_shown_title: "ヘルパーが表示したもの",
+  msg_none: "ヘルパーは起動してからまだ何も表示していません。",
+  msg_unsupported: "このヘルパーは PS4 の画面にメッセージを送れません。ホームから最新のヘルパーを送ってください。",
 };
 
 export default ja;

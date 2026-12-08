@@ -1606,6 +1606,17 @@ const zhTW: Translations = {
   activity_kind_process_kill: "停止處理程序",
   activity_filter_console: "PS4 操作",
   proc_pid: "處理程序 {pid}",
+  // Messages on the PS4's screen
+  logs_tab_messages: "PS4 上的訊息",
+  msg_title: "PS4 螢幕上的訊息",
+  msg_hint: "傳送一則簡短訊息到 PS4 螢幕：它會像 PS4 本身的通知一樣顯示在角落。下方是小幫手啟動以來顯示過的通知，例如配對代碼和已完成的安裝。",
+  msg_placeholder: "要顯示在 PS4 螢幕上的訊息",
+  msg_send: "傳送",
+  msg_sent: "已傳送：PS4 正在顯示。",
+  msg_clear: "清除清單",
+  msg_shown_title: "小幫手顯示過的通知",
+  msg_none: "小幫手啟動以來還沒有顯示任何內容。",
+  msg_unsupported: "這個小幫手無法傳送訊息到 PS4 螢幕。請在首頁傳送最新的小幫手。",
 };
 
 export default zhTW;

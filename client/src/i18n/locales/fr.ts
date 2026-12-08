@@ -1606,6 +1606,17 @@ const fr: Translations = {
   activity_kind_process_kill: "Processus arrêté",
   activity_filter_console: "Actions sur la PS4",
   proc_pid: "processus {pid}",
+  // Messages on the PS4's screen
+  logs_tab_messages: "Messages sur la PS4",
+  msg_title: "Messages sur l'écran de la PS4",
+  msg_hint: "Envoyez un court message à l'écran de la PS4 : il s'affiche dans le coin comme les notifications de la PS4. En dessous, les notifications que l'assistant a affichées depuis son démarrage, comme les codes d'association et les installations terminées.",
+  msg_placeholder: "Un message pour l'écran de la PS4",
+  msg_send: "Envoyer",
+  msg_sent: "Envoyé : la PS4 l'affiche maintenant.",
+  msg_clear: "Vider la liste",
+  msg_shown_title: "Affiché par l'assistant",
+  msg_none: "L'assistant n'a rien affiché depuis son démarrage.",
+  msg_unsupported: "Cet assistant ne peut pas envoyer de messages à l'écran de la PS4. Envoyez le dernier assistant depuis Accueil.",
 };
 
 export default fr;

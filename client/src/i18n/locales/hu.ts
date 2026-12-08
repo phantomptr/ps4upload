@@ -1606,6 +1606,17 @@ const hu: Translations = {
   activity_kind_process_kill: "Folyamat leállítva",
   activity_filter_console: "PS4-műveletek",
   proc_pid: "{pid}. folyamat",
+  // Messages on the PS4's screen
+  logs_tab_messages: "Üzenetek a PS4-en",
+  msg_title: "Üzenetek a PS4 képernyőjén",
+  msg_hint: "Küldj rövid üzenetet a PS4 képernyőjére: a sarokban jelenik meg, mint a PS4 saját értesítései. Alatta azok az értesítések vannak, amelyeket a segéd az indulása óta mutatott, például párosítási kódok és befejezett telepítések.",
+  msg_placeholder: "Üzenet a PS4 képernyőjére",
+  msg_send: "Küldés",
+  msg_sent: "Elküldve: a PS4 most mutatja.",
+  msg_clear: "Lista törlése",
+  msg_shown_title: "A segéd mutatta",
+  msg_none: "A segéd az indulása óta nem mutatott semmit.",
+  msg_unsupported: "Ez a segéd nem tud üzenetet küldeni a PS4 képernyőjére. Küldd el a legújabb segédet a Kezdőlapról.",
 };
 
 export default hu;

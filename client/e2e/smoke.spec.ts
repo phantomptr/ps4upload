@@ -139,6 +139,20 @@ test("Processes lists what runs, stops a game after asking, and finds the ports 
   expect(errors).toEqual([]);
 });
 
+test("Logs › Messages sends a message to the PS4 and lists what the helper showed", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const asked = await mockEngine(page);
+  await openScreen(page, "/logs", "Logs");
+  await page.getByRole("tab", { name: "Messages on the PS4" }).click();
+  await expect(page.getByText("PS4Upload 0.0.2 ready")).toBeVisible();
+  await page.getByRole("textbox", { name: "A message for the PS4's screen" }).fill("Dinner is ready");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.getByText("Sent: the PS4 shows it now.")).toBeVisible();
+  expect(asked).toContain("/api/ps4/toast");
+  expect(errors).toEqual([]);
+});
+
 test("adding a PS4 on Connection", async ({ page }) => {
   const { errors } = watchErrors(page);
   await mockEngine(page);

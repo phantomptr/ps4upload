@@ -34,6 +34,10 @@ What's new in PS4Upload, written for humans.
   message is enough, so you are not told twice. Settings › This app › Notifications turns it off;
   your computer or phone may ask once to allow notifications. On a phone the app has to be still
   running in the background for it to show.
+- **Messages on the PS4's screen.** Logs has a Messages on the PS4 tab: send a short message that
+  the PS4 shows in its corner, and see the notifications the helper showed since it started
+  (pairing codes, finished installs), with Clear. When an install the PS4 accepted finishes or
+  fails, the PS4 now says so on its screen. Not tried on a PS4 yet.
 - **Processes.** A new screen lists what runs on the PS4: games, apps, payloads and, when you ask,
   the PS4's own services, with their memory. You can stop a game, an app or a payload after
   confirming; stopping a system service asks with a stronger warning. The helper never stops

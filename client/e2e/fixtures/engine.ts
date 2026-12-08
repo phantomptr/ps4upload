@@ -48,6 +48,12 @@ export function defaultAnswer(path: string): Answer {
       };
     case "/api/ps4/process/kill":
       return { body: { ok: true, pid: 80, name: "eboot.bin" } };
+    case "/api/ps4/notif/list":
+      return { body: { ok: true, notifications: [{ seq: 1, time: 1765000000, text: "PS4Upload 0.0.2 ready" }], next_seq: 1 } };
+    case "/api/ps4/toast":
+      return { body: { ok: true } };
+    case "/api/ps4/notif/clear":
+      return { body: { ok: true, removed: 1 } };
     case "/api/ps4/net/ports":
       return { body: { ports: [{ port: 9021, proto: "tcp" }, { port: 9130, proto: "tcp" }], complete: true, elapsed_ms: 4000 } };
     case "/api/ps4/apps/running":

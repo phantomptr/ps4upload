@@ -1606,6 +1606,17 @@ const vi: Translations = {
   activity_kind_process_kill: "Đã dừng tiến trình",
   activity_filter_console: "Thao tác trên PS4",
   proc_pid: "tiến trình {pid}",
+  // Messages on the PS4's screen
+  logs_tab_messages: "Tin nhắn trên PS4",
+  msg_title: "Tin nhắn trên màn hình PS4",
+  msg_hint: "Gửi một tin nhắn ngắn lên màn hình PS4: tin nhắn hiện ở góc giống thông báo của chính PS4. Bên dưới là các thông báo trình hỗ trợ đã hiện từ lúc khởi động, như mã ghép đôi và các lượt cài đặt đã xong.",
+  msg_placeholder: "Tin nhắn cho màn hình PS4",
+  msg_send: "Gửi",
+  msg_sent: "Đã gửi: PS4 đang hiện tin nhắn.",
+  msg_clear: "Xóa danh sách",
+  msg_shown_title: "Do trình hỗ trợ hiện",
+  msg_none: "Trình hỗ trợ chưa hiện gì từ lúc khởi động.",
+  msg_unsupported: "Trình hỗ trợ này không gửi được tin nhắn lên màn hình PS4. Hãy gửi trình hỗ trợ mới nhất từ Trang chủ.",
 };
 
 export default vi;

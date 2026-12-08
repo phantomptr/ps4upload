@@ -1606,6 +1606,17 @@ const zhCN: Translations = {
   activity_kind_process_kill: "停止进程",
   activity_filter_console: "PS4 操作",
   proc_pid: "进程 {pid}",
+  // Messages on the PS4's screen
+  logs_tab_messages: "PS4 上的消息",
+  msg_title: "PS4 屏幕上的消息",
+  msg_hint: "向 PS4 屏幕发送一条简短消息：它会像 PS4 自己的通知一样显示在角落。下方是助手启动以来显示过的通知，例如配对代码和已完成的安装。",
+  msg_placeholder: "要在 PS4 屏幕上显示的消息",
+  msg_send: "发送",
+  msg_sent: "已发送：PS4 正在显示。",
+  msg_clear: "清空列表",
+  msg_shown_title: "助手显示过的通知",
+  msg_none: "助手启动以来还没有显示任何内容。",
+  msg_unsupported: "这个助手无法向 PS4 屏幕发送消息。请在主页发送最新的助手。",
 };
 
 export default zhCN;

@@ -1606,6 +1606,17 @@ const tr: Translations = {
   activity_kind_process_kill: "İşlem durduruldu",
   activity_filter_console: "PS4 işlemleri",
   proc_pid: "işlem {pid}",
+  // Messages on the PS4's screen
+  logs_tab_messages: "PS4'teki mesajlar",
+  msg_title: "PS4 ekranındaki mesajlar",
+  msg_hint: "PS4'ün ekranına kısa bir mesaj gönder: PS4'ün kendi bildirimleri gibi köşede görünür. Aşağıda yardımcının başladığından beri gösterdiği bildirimler var; eşleştirme kodları ve biten kurulumlar gibi.",
+  msg_placeholder: "PS4 ekranı için bir mesaj",
+  msg_send: "Gönder",
+  msg_sent: "Gönderildi: PS4 şimdi gösteriyor.",
+  msg_clear: "Listeyi temizle",
+  msg_shown_title: "Yardımcının gösterdikleri",
+  msg_none: "Yardımcı başladığından beri hiçbir şey göstermedi.",
+  msg_unsupported: "Bu yardımcı PS4'ün ekranına mesaj gönderemiyor. En yeni yardımcıyı Ana sayfa'dan gönder.",
 };
 
 export default tr;
