@@ -1649,4 +1649,6 @@ mod payload_catalog;
 mod sources;
 mod storage;
 
+mod collection;
+
 mod fpkg;

@@ -1,0 +1,264 @@
+//! The Collection's routes: folders of made-up packages on this computer and a stand-in PS4 with
+//! a games list.
+
+use super::*;
+use crate::library::fixture;
+
+/// A home screen database with RE2 at 01.04 and one game that has no package here.
+fn app_db(dir: &std::path::Path) -> Vec<u8> {
+    let path = dir.join("app.db");
+    let db = rusqlite::Connection::open(&path).unwrap();
+    db.execute_batch(
+        "CREATE TABLE tbl_appbrowse_0281595758 (titleId TEXT NOT NULL PRIMARY KEY, titleName TEXT, \
+           metaDataPath TEXT, uiCategory TEXT, contentSize INT, installDate DATETIME, folderInfo TEXT, \
+           hddLocation INT);
+         CREATE TABLE tbl_appinfo (titleId TEXT, key TEXT, val TEXT);
+         INSERT INTO tbl_appbrowse_0281595758 VALUES
+           ('CUSA33878','Resident Evil 2','/user/appmeta/CUSA33878','game',1000,'2026-01-15 08:12:34.710',NULL,0),
+           ('CUSA07211','Only On The PS4','/user/appmeta/CUSA07211','game',2000,'2026-01-14 08:12:34.710',NULL,0);
+         INSERT INTO tbl_appinfo VALUES ('CUSA33878','APP_VER','01.04'),('CUSA07211','APP_VER','01.03');",
+    )
+    .unwrap();
+    drop(db);
+    std::fs::read(&path).unwrap()
+}
+
+fn update(version: &str) -> fixture::Pkg<'static> {
+    fixture::Pkg {
+        flags: 0x0040_0000,
+        sfo: fixture::sfo(&[
+            ("TITLE", "Resident Evil 2"),
+            ("TITLE_ID", "CUSA33878"),
+            ("APP_VER", version),
+            ("CATEGORY", "gp"),
+        ]),
+        icon: None,
+        ..Default::default()
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_collection_groups_compares_and_tidies() {
+    let node = TestNode::start().await;
+    let work = TempDir::new("collection");
+    node.put(crate::games::APP_DB, app_db(&work.0));
+    node.put(
+        "/user/appmeta/CUSA07211/icon0.png",
+        b"\x89PNG\r\n\x1a\nps4 icon".to_vec(),
+    );
+    let a_dir = work.0.join("a");
+    let b_dir = work.0.join("b");
+    let game = fixture::write(&a_dir, "re2.pkg", &fixture::Pkg::default());
+    let copy = fixture::write(&b_dir, "re2 (copy).pkg", &fixture::Pkg::default());
+    let old = fixture::write(&a_dir, "re2-u2.pkg", &update("01.02"));
+    let new = fixture::write(&b_dir, "re2-u9.pkg", &update("01.09"));
+    let data = work.0.join("data");
+    let mut st = state(Some(node.client.clone()));
+    st.data_dir = Some(data.clone());
+    let a = start(st).await;
+
+    // Settings: a relative folder is refused; the folders are kept; online covers off.
+    let (code, v) = req(
+        a,
+        "PUT",
+        "/api/collection/settings",
+        br#"{"folders":["games"]}"#,
+    )
+    .await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (400, Some("bad_request")),
+        "{v}"
+    );
+    let body = json!({
+        "folders": [a_dir.display().to_string(), b_dir.display().to_string(), work.0.join("gone").display().to_string()],
+        "online_covers": false,
+    });
+    let (code, v) = req(
+        a,
+        "PUT",
+        "/api/collection/settings",
+        body.to_string().as_bytes(),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    let (_, v) = req(a, "GET", "/api/collection/settings", b"").await;
+    assert_eq!(v["folders"].as_array().unwrap().len(), 3);
+    assert_eq!(v["online_covers"], false);
+    assert!(v["trash"].is_boolean());
+
+    // Without a PS4: grouped, nothing compared.
+    let (code, v) = req(a, "GET", "/api/collection/library", b"").await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["ps4"], false);
+    assert_eq!(v["missing_folders"].as_array().unwrap().len(), 1);
+    let titles = v["titles"].as_array().unwrap();
+    assert_eq!(titles.len(), 1);
+    assert_eq!(titles[0]["state"], "unknown");
+    assert_eq!(titles[0]["copies"].as_array().unwrap().len(), 4);
+
+    // With the PS4.
+    let (code, v) = req(a, "GET", "/api/collection/library?addr=127.0.0.1", b"").await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["ps4"], true, "{v}");
+    let titles = v["titles"].as_array().unwrap();
+    assert_eq!(titles.len(), 2, "{v}");
+    let re2 = titles
+        .iter()
+        .find(|t| t["title_id"] == "CUSA33878")
+        .unwrap();
+    assert_eq!(re2["state"], "update_available");
+    assert_eq!(re2["installed"]["version"], "01.04");
+    assert_eq!(re2["newest_version"], "01.09");
+    assert_eq!(re2["install_next"], json!([new.display().to_string()]));
+    assert_eq!(re2["merge"]["update"], new.display().to_string());
+    let copies = re2["copies"].as_array().unwrap();
+    let by = |p: &std::path::Path| {
+        copies
+            .iter()
+            .find(|c| c["path"] == p.display().to_string())
+            .unwrap()
+            .clone()
+    };
+    assert_eq!(by(&copy)["extra"], "same");
+    assert_eq!(by(&copy)["kept"], game.display().to_string());
+    assert_eq!(by(&old)["extra"], "older");
+    assert_eq!(by(&new)["on_ps4"], "newer");
+    assert_eq!(by(&game)["origin"], "folder");
+    assert_eq!(v["totals"]["on_ps4_only"], 1);
+    assert_eq!(v["totals"]["update_available"], 1);
+    let only = titles
+        .iter()
+        .find(|t| t["title_id"] == "CUSA07211")
+        .unwrap();
+    assert_eq!(only["state"], "on_ps4_only");
+
+    // One title; an unknown one is 404.
+    let (code, v) = req(
+        a,
+        "GET",
+        "/api/collection/games/cusa33878?addr=127.0.0.1",
+        b"",
+    )
+    .await;
+    assert_eq!(
+        (code, v["name"].as_str()),
+        (200, Some("Resident Evil 2")),
+        "{v}"
+    );
+    let (code, _) = req(a, "GET", "/api/collection/games/CUSA99999", b"").await;
+    assert_eq!(code, 404);
+
+    // Covers: the package's icon, the PS4's, none; a bad ID is refused.
+    let (code, head, body) = raw(a, "GET", "/api/collection/games/CUSA33878/cover", b"").await;
+    assert_eq!(code, 200);
+    assert!(head.contains("content-type: image/png"));
+    assert_eq!(body, fixture::ICON);
+    let (code, _, body) = raw(
+        a,
+        "GET",
+        "/api/collection/games/CUSA07211/cover?addr=127.0.0.1",
+        b"",
+    )
+    .await;
+    assert_eq!((code, body), (200, b"\x89PNG\r\n\x1a\nps4 icon".to_vec()));
+    let (code, _) = req(a, "GET", "/api/collection/games/CUSA07211/cover", b"").await;
+    assert_eq!(code, 404);
+    let (code, _) = req(a, "GET", "/api/collection/games/x/cover", b"").await;
+    assert_eq!(code, 400);
+
+    // Export.
+    let (code, head, body) = raw(
+        a,
+        "GET",
+        "/api/collection/export?format=csv&addr=127.0.0.1",
+        b"",
+    )
+    .await;
+    assert_eq!(code, 200);
+    assert!(head.contains("text/csv"), "{head}");
+    assert!(head.contains("ps4-games.csv"), "{head}");
+    let csv = String::from_utf8(body).unwrap();
+    assert_eq!(csv.lines().count(), 3, "{csv}");
+    assert!(
+        csv.contains("CUSA07211,Only On The PS4,on_ps4_only,01.03"),
+        "{csv}"
+    );
+    let (code, v) = req(a, "GET", "/api/collection/export?format=json", b"").await;
+    assert_eq!(code, 200);
+    assert_eq!(v["titles"].as_array().unwrap().len(), 1);
+    let (code, _) = req(a, "GET", "/api/collection/export?format=xml", b"").await;
+    assert_eq!(code, 400);
+
+    // Extra copies: listed; only those can go, never the copy kept.
+    let (code, v) = req(a, "GET", "/api/collection/extras", b"").await;
+    assert_eq!(code, 200, "{v}");
+    let sets = v["sets"].as_array().unwrap();
+    assert_eq!(sets.len(), 2, "{v}");
+    assert_eq!(sets[0]["reason"], "same");
+    assert_eq!(sets[1]["reason"], "older");
+    assert!(v["same_bytes"].as_u64().unwrap() > 0);
+    let ask = json!({
+        "paths": [copy.display().to_string(), game.display().to_string(), "/not/in/it.pkg"],
+        "for_good": true,
+    });
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/collection/extras/remove",
+        ask.to_string().as_bytes(),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["mode"], "delete");
+    assert_eq!(v["removed"], json!([copy.display().to_string()]));
+    assert_eq!(v["failed"].as_array().unwrap().len(), 2);
+    assert!(!copy.exists() && game.exists());
+    let (code, _) = req(
+        a,
+        "POST",
+        "/api/collection/extras/remove",
+        br#"{"paths":[]}"#,
+    )
+    .await;
+    assert_eq!(code, 400);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_same_copy_that_changed_is_not_removed() {
+    let work = TempDir::new("collection-changed");
+    let a_dir = work.0.join("a");
+    let b_dir = work.0.join("b");
+    fixture::write(&a_dir, "re2.pkg", &fixture::Pkg::default());
+    let copy = fixture::write(&b_dir, "re2.pkg", &fixture::Pkg::default());
+    let mut st = state(None);
+    st.data_dir = Some(work.0.join("data"));
+    let a = start(st).await;
+    let body = json!({ "folders": [a_dir.display().to_string(), b_dir.display().to_string()] });
+    req(
+        a,
+        "PUT",
+        "/api/collection/settings",
+        body.to_string().as_bytes(),
+    )
+    .await;
+    // Same content ID, version and size, but its header differs: not the same file.
+    let mut bytes = std::fs::read(&copy).unwrap();
+    bytes[0x100] ^= 0xFF;
+    std::fs::write(&copy, bytes).unwrap();
+    let ask = json!({ "paths": [copy.display().to_string()], "for_good": true });
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/collection/extras/remove",
+        ask.to_string().as_bytes(),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert!(v["removed"].as_array().unwrap().is_empty(), "{v}");
+    assert!(v["failed"][0]["why"]
+        .as_str()
+        .unwrap()
+        .contains("not the same file"));
+    assert!(copy.exists());
+}

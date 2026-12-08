@@ -390,31 +390,53 @@ pub async fn icon(State(st): State<AppState>, Query(q): Query<IconQuery>) -> Res
     let Some(c) = st.client.clone() else {
         return no_client();
     };
+    let bytes = match icon_png(&st, &c, &addr, &id).await {
+        Ok(b) => b,
+        Err(r) => return *r,
+    };
+    (
+        [
+            (header::CONTENT_TYPE, "image/png"),
+            (header::CACHE_CONTROL, "private, max-age=300"),
+        ],
+        bytes,
+    )
+        .into_response()
+}
+
+/// A title's icon0.png on the PS4 (`id` already checked with [`title_id_ok`]), kept on disk while
+/// its size and time there are unchanged. For the icon route and the Collection's covers.
+pub(crate) async fn icon_png(
+    st: &AppState,
+    c: &Client,
+    addr: &str,
+    id: &str,
+) -> Result<Vec<u8>, Box<Response>> {
     let mut found = None;
     for p in [
         format!("/user/appmeta/{id}/icon0.png"),
         format!("/user/appmeta/external/{id}/icon0.png"),
     ] {
-        if let Ok(s) = stamp_of(&c, &addr, &p).await {
+        if let Ok(s) = stamp_of(c, addr, &p).await {
             found = Some((p, s));
             break;
         }
     }
     let Some((path, (size, mtime))) = found else {
-        return api_err(
+        return Err(Box::new(api_err(
             StatusCode::NOT_FOUND,
             "not_found",
             "this title has no icon on the PS4",
-        );
+        )));
     };
-    let dir = work_dir(&st, &addr).join("icons");
+    let dir = work_dir(st, addr).join("icons");
     let cached = dir.join(format!("{id}-{size}-{mtime}.png"));
     let bytes = match std::fs::read(&cached) {
         Ok(b) => b,
         Err(_) => {
-            let b = match read_whole(&c, &addr, &path, ICON_MAX).await {
+            let b = match read_whole(c, addr, &path, ICON_MAX).await {
                 Ok(b) => b,
-                Err(e) => return read_err(e),
+                Err(e) => return Err(Box::new(read_err(e))),
             };
             if std::fs::create_dir_all(&dir).is_ok() {
                 // An older picture of the same title goes: one file per title.
@@ -432,14 +454,7 @@ pub async fn icon(State(st): State<AppState>, Query(q): Query<IconQuery>) -> Res
             b
         }
     };
-    (
-        [
-            (header::CONTENT_TYPE, "image/png"),
-            (header::CACHE_CONTROL, "private, max-age=300"),
-        ],
-        bytes,
-    )
-        .into_response()
+    Ok(bytes)
 }
 
 #[cfg(test)]

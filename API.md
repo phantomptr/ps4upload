@@ -210,6 +210,46 @@ has the name: never replaced), `duplicate` (another package in the list gets tha
 `in_use` (the PS4 read it in the last 2 minutes: an install may be running), `unreadable`,
 `failed`. Only the name changes, in the file's own folder.
 
+## Collection (every game you have)
+
+| Route | Answer |
+|---|---|
+| `GET /api/collection/settings` | `{"folders":[…],"online_covers","trash"}`; `trash`: removed copies can go to this computer's trash |
+| `PUT /api/collection/settings` `{"folders"?,"online_covers"?}` | The settings as kept; a folder that is not a full path: 400 `bad_request` (at most 50) |
+| `GET /api/collection/library[?addr=<PS4>]` | `{"folders","titles":[<title>],"unreadable":[{"path","why"}],"truncated":[folder],"missing_folders":[folder],"ps4","ps4_error","totals":{"titles","packages","size","reclaimable","update_available","not_installed","on_ps4_only"}}` |
+| `GET /api/collection/games/{id}[?addr=<PS4>]` | One `<title>` (with `"ps4"`, `"ps4_error"`); not in the collection: 404 `not_found` |
+| `GET /api/collection/games/{id}/cover[?addr=<PS4>]` | The game's picture (PNG or JPEG); none: 404 `not_found` |
+| `GET /api/collection/extras` | `{"sets":[{"title_id","name","kind","reason":"same"\|"older","keep","keep_version","extra":[{"path","version","size"}],"bytes"}],"same_bytes","older_bytes","trash"}` |
+| `POST /api/collection/extras/remove` `{"paths":[…],"for_good"?}` | `{"mode":"trash"\|"delete","removed":[path],"failed":[{"path","why"}],"freed"}`; no trash here and not `for_good`: 409 `no_trash` |
+| `GET /api/collection/export?format=csv\|json[&addr=<PS4>]` | The list as a file to save (`ps4-games.csv`, `ps4-games.json`); another format: 400 `bad_request` |
+
+The collection is the packages in the folders it watches (and their subfolders, read as
+`library/scan` reads them; a file under two watched folders counts once) and, with a PS4, the
+games installed there, grouped by title ID: the game, its updates and add-ons. A `<title>` is
+`{"title_id","name","state","installed"?:{"version","location","size","add_ons"},"newest_version",
+"has_package_icon","copies":[…],"add_ons":[{"content_id","title","owned","installed"?}],
+"missing_add_ons","size","reclaimable","install_next":[path],"install_next_size","merge"?:{"game",
+"update","version"}}`. `state`: `up_to_date`, `update_available` (an update here is newer than the
+PS4's version), `not_installed`, `needs_game` (only updates or add-ons here, the game not on the
+PS4), `on_ps4_only` (installed, no package here), `unknown` (no PS4 named or it did not answer:
+`ps4_error` says why). A copy is a package as `library/scan` gives it plus `"origin":"folder"`,
+`"place"` (the watched folder), `"on_ps4"`, `"newest"` (the newest of its kind, or of its add-on),
+and, for an extra copy, `"extra":"same"|"older"` and `"kept"` (the copy kept). `install_next` is
+what to install, in order, so the PS4 has the newest of everything here: the game first when it
+is not installed, then the newest update, then add-ons it lacks. `merge` is a game package and a
+newer update here that `POST /api/fpkg/build` can make into one package.
+
+Extra copies: `same` is the same package (content ID, version and size) as the copy kept, which
+is in an earlier watched folder (then the shorter path); `older` is an older version of a game,
+update or add-on you also have newer. `reclaimable` counts only `same` copies. `extras/remove`
+takes only paths the extras list names at that moment; the copy kept must still be there, and a
+`same` copy must still be the same file (its size and header). Removed copies go to this
+computer's trash unless `for_good`.
+
+Covers: a package's icon (a game's first), else the PS4's icon for the title (with `addr`), else,
+with `online_covers` on, one looked up once on a public PS4 title site (no account) and kept in
+the engine's data folder; a title the site does not know is not asked about again for a day.
+
 ## Making PS4 packages (this computer)
 
 | Route | Answer |
