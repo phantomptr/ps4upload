@@ -1,6 +1,8 @@
 //! PS4Upload's app shell: one window, and on desktop the engine sidecar started with the app and
 //! stopped when it exits. The page talks to the engine over HTTP (127.0.0.1:19123); there are no
-//! Tauri commands yet.
+//! Tauri commands of our own. Three plugins: file dialogs (pick what to upload, where to save a
+//! download), file writes (only to a path the user picked in the save dialog: the dialog adds it to
+//! the fs scope) and "Show in folder".
 //!
 //! Phones: the engine cannot run as a separate program there. PS5Upload links its engine into the
 //! app as a library; that comes once the PS4 engine crate exists, so the phone app shows the
@@ -12,20 +14,34 @@ mod engine;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_fs::init())
+        .plugin(tauri_plugin_opener::init())
         .setup(|_app| {
             // Start the engine in the background; the page polls /api/version and shows its state,
             // so a failure here is logged and the window stays usable.
             #[cfg(desktop)]
-            tauri::async_runtime::spawn(async {
-                match engine::start().await {
-                    Ok(()) => eprintln!(
-                        "[tauri] engine ready at http://{}:{}",
-                        engine::ENGINE_HOST,
-                        engine::ENGINE_PORT
-                    ),
-                    Err(e) => eprintln!("[tauri] engine not started: {e}"),
-                }
-            });
+            {
+                // The helper a release build bundles as a resource; only when the file is there, so
+                // a dev build keeps the engine's own lookup.
+                use tauri::Manager;
+                let helper_elf = _app
+                    .path()
+                    .resource_dir()
+                    .ok()
+                    .map(|dir| dir.join("ps4upload.elf"))
+                    .filter(|p| p.is_file());
+                tauri::async_runtime::spawn(async move {
+                    match engine::start(helper_elf).await {
+                        Ok(()) => eprintln!(
+                            "[tauri] engine ready at http://{}:{}",
+                            engine::ENGINE_HOST,
+                            engine::ENGINE_PORT
+                        ),
+                        Err(e) => eprintln!("[tauri] engine not started: {e}"),
+                    }
+                });
+            }
             Ok(())
         })
         .build(tauri::generate_context!())

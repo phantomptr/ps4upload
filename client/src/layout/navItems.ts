@@ -1,18 +1,23 @@
 import type { LucideIcon } from "lucide-react";
-import { Cable, FolderTree, Gamepad2, Send, Settings } from "lucide-react";
+import { ArrowUpDown, Bug, Cable, FolderTree, Gamepad2, Settings } from "lucide-react";
 
 export interface NavItem {
   to: string;
   /** i18n key of the label. */
   key: string;
   icon: LucideIcon;
+  /** Left out of the phone's bottom bar (reached from Settings there). */
+  desktopOnly?: boolean;
 }
 
-/** Every screen the sidebar (desktop) and the bottom bar (phone) reach. */
+/** Every screen the sidebar (desktop) reaches; the bottom bar (phone) has all but desktopOnly. */
 export const NAV_ITEMS: NavItem[] = [
   { to: "/connection", key: "nav_connection", icon: Cable },
-  { to: "/upload", key: "nav_upload", icon: Send },
   { to: "/files", key: "nav_files", icon: FolderTree },
+  { to: "/transfers", key: "nav_transfers", icon: ArrowUpDown },
   { to: "/games", key: "nav_games", icon: Gamepad2 },
+  { to: "/bug-report", key: "nav_bug_report", icon: Bug, desktopOnly: true },
   { to: "/settings", key: "nav_settings", icon: Settings },
 ];
+
+export const PHONE_NAV_ITEMS: NavItem[] = NAV_ITEMS.filter((i) => !i.desktopOnly);

@@ -2,6 +2,8 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { HashRouter } from "react-router";
 import App from "./App";
+// Starts keeping failed engine calls for a bug report.
+import "./lib/appLog";
 import "./index.css";
 
 // A hash router: the desktop app loads index.html from its own files and a phone's WebView

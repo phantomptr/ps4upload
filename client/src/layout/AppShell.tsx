@@ -1,9 +1,9 @@
 import { NavLink, Outlet } from "react-router";
 import { useTr } from "../state/lang";
-import { NAV_ITEMS } from "./navItems";
+import { NAV_ITEMS, PHONE_NAV_ITEMS } from "./navItems";
 
 /** Desktop: a sidebar beside the page. Phone (narrower than md): the page with a floating
- *  bottom bar holding the same five screens. */
+ *  bottom bar holding the same screens but Bug Report (reached from Settings there). */
 export default function AppShell() {
   const tr = useTr();
   return (
@@ -51,7 +51,7 @@ export default function AppShell() {
         className="glass-bar fixed inset-x-3 bottom-[calc(0.75rem+var(--safe-bottom))] z-20 rounded-[1.5rem] border border-[var(--glass-edge)] shadow-[var(--shadow-2)] md:hidden"
       >
         <ul className="grid grid-cols-5">
-          {NAV_ITEMS.map((item) => {
+          {PHONE_NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             return (
               <li key={item.to}>

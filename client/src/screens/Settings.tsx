@@ -1,3 +1,5 @@
+import { Link } from "react-router";
+import { Bug } from "lucide-react";
 import { Card, PageHeader } from "../components/Card";
 import { useEngineVersion } from "../lib/useEngineVersion";
 import { LANGUAGES, useLangStore, useTr } from "../state/lang";
@@ -28,6 +30,17 @@ export default function Settings() {
             ))}
           </select>
         </label>
+      </Card>
+
+      <Card title={tr("nav_bug_report")}>
+        <p className="text-sm text-[var(--color-muted)]">{tr("bug_report_settings_hint")}</p>
+        <Link
+          to="/bug-report"
+          className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline"
+        >
+          <Bug className="h-4 w-4" aria-hidden />
+          {tr("open_bug_report")}
+        </Link>
       </Card>
 
       <Card title={tr("about")}>

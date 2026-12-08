@@ -1,7 +1,7 @@
 import { Card, PageHeader } from "../components/Card";
 import { useTr } from "../state/lang";
 
-/** Upload, Files and Games: not built yet. */
+/** Games: not built yet. */
 export default function ComingSoon({ titleKey }: { titleKey: string }) {
   const tr = useTr();
   return (

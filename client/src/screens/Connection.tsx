@@ -1,18 +1,22 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import clsx from "clsx";
-import { Loader2, Plus, RefreshCw, Search, Send, Trash2 } from "lucide-react";
+import { KeyRound, Loader2, Plus, RefreshCw, Search, Send, Trash2 } from "lucide-react";
 import {
   discoverConsoles,
   EngineError,
   engineErrorKey,
   getConsoleStatus,
+  pairConsole,
   sendHelper,
   type ConsoleStatus,
   type FoundConsole,
 } from "../api/engine";
 import { Button } from "../components/Button";
 import { Card, PageHeader, StatusDot } from "../components/Card";
+import { logAction } from "../lib/appLog";
 import { checkConsoleAddress } from "../lib/consoleAddress";
+import { errorText } from "../lib/errorText";
+import { compareVersions } from "../lib/version";
 import { useEngineVersion } from "../lib/useEngineVersion";
 import { useConsolesStore, type SavedConsole } from "../state/consoles";
 import { useTr } from "../state/lang";
@@ -59,7 +63,13 @@ export default function Connection() {
         {consoles.length === 0 ? (
           <p className="text-sm text-[var(--color-muted)]">{tr("no_consoles")}</p>
         ) : (
-          consoles.map((c) => <ConsoleCard key={c.addr} console={c} />)
+          consoles.map((c) => (
+            <ConsoleCard
+              key={c.addr}
+              console={c}
+              engineVersion={engine.state === "up" ? engine.version : undefined}
+            />
+          ))
         )}
       </section>
     </div>
@@ -207,7 +217,14 @@ type StatusState =
   | { state: "done"; status: ConsoleStatus }
   | { state: "error"; messageKey: string };
 
-function ConsoleCard({ console: c }: { console: SavedConsole }) {
+function ConsoleCard({
+  console: c,
+  engineVersion,
+}: {
+  console: SavedConsole;
+  /** The helper should be this version (engine and helper ship together). */
+  engineVersion?: string;
+}) {
   const tr = useTr();
   const selected = useConsolesStore((s) => s.selected === c.addr);
   const select = useConsolesStore((s) => s.select);
@@ -239,6 +256,7 @@ function ConsoleCard({ console: c }: { console: SavedConsole }) {
     setSendResult(null);
     try {
       await sendHelper(c.addr);
+      logAction("send helper");
       setSendResult({ ok: true, text: tr("helper_sent") });
       // The helper needs a few seconds to start before it answers.
       setTimeout(() => void refresh(), 5000);
@@ -254,6 +272,13 @@ function ConsoleCard({ console: c }: { console: SavedConsole }) {
   };
 
   const helperUp = status.state === "done" && status.status.helperUp;
+  const needsPairing = helperUp && status.state === "done" && status.status.paired === false;
+  const helperVersion = status.state === "done" ? status.status.helperVersion : undefined;
+  const helperOld =
+    helperUp &&
+    !!helperVersion &&
+    !!engineVersion &&
+    (compareVersions(helperVersion, engineVersion) ?? 0) < 0;
   const details =
     status.state === "done"
       ? [
@@ -304,8 +329,18 @@ function ConsoleCard({ console: c }: { console: SavedConsole }) {
       <div className="flex flex-col gap-3">
         <div className="flex flex-col gap-1">
           {status.state === "checking" && <StatusDot tone="idle" label={tr("checking")} />}
-          {status.state === "done" && helperUp && (
-            <StatusDot tone="good" label={tr("helper_running")} />
+          {status.state === "done" && helperUp && !helperOld && (
+            <StatusDot
+              tone={needsPairing ? "warn" : "good"}
+              label={
+                helperVersion
+                  ? tr("helper_running_version", { version: helperVersion })
+                  : tr("helper_running")
+              }
+            />
+          )}
+          {status.state === "done" && helperOld && (
+            <StatusDot tone="warn" label={tr("helper_old", { version: helperVersion ?? "" })} />
           )}
           {status.state === "done" && !helperUp && (
             <StatusDot tone="warn" label={tr("helper_not_running")} />
@@ -316,9 +351,17 @@ function ConsoleCard({ console: c }: { console: SavedConsole }) {
           {details && <p className="text-sm text-[var(--color-muted)]">{details}</p>}
         </div>
 
-        {!helperUp && (
+        {selected && (
+          <p className="text-xs font-medium text-[var(--color-accent-bright)]">{tr("console_in_use")}</p>
+        )}
+
+        {needsPairing && <PairForm addr={c.addr} onPaired={() => void refresh()} />}
+
+        {status.state !== "checking" && (!helperUp || helperOld) && (
           <div className="flex flex-col gap-2">
-            <p className="text-sm text-[var(--color-muted)]">{tr("send_helper_hint")}</p>
+            <p className="text-sm text-[var(--color-muted)]">
+              {helperOld ? tr("helper_old_hint", { version: engineVersion ?? "" }) : tr("send_helper_hint")}
+            </p>
             <div>
               <Button variant="primary" onClick={send} disabled={sending}>
                 {sending ? (
@@ -344,5 +387,71 @@ function ConsoleCard({ console: c }: { console: SavedConsole }) {
         )}
       </div>
     </Card>
+  );
+}
+
+/** The helper runs but this engine didn't send it: the PS4 shows a code on the TV to type here. */
+function PairForm({ addr, onPaired }: { addr: string; onPaired: () => void }) {
+  const tr = useTr();
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const trimmed = code.trim();
+    if (!trimmed) {
+      setError(tr("pair_code_empty"));
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await pairConsole(addr, trimmed);
+      logAction("paired");
+      setCode("");
+      onPaired();
+    } catch (err) {
+      setError(errorText(tr, err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form
+      onSubmit={(e) => void submit(e)}
+      className="flex flex-col gap-2 rounded-[var(--radius-field)] bg-[var(--color-warn-soft)] p-3"
+      noValidate
+    >
+      <p className="text-sm font-medium">{tr("pair_title")}</p>
+      <p className="text-sm text-[var(--color-muted)]">{tr("pair_hint")}</p>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <input
+          className={clsx(fieldClass, "font-mono tracking-widest sm:max-w-48")}
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+          aria-label={tr("pair_code")}
+          placeholder={tr("pair_code")}
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          maxLength={16}
+          dir="ltr"
+        />
+        <Button type="submit" variant="primary" disabled={busy}>
+          {busy ? (
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+          ) : (
+            <KeyRound className="h-4 w-4" aria-hidden />
+          )}
+          {tr("pair")}
+        </Button>
+      </div>
+      {error && (
+        <p role="alert" className="text-sm text-[var(--color-bad)]">
+          {error}
+        </p>
+      )}
+    </form>
   );
 }

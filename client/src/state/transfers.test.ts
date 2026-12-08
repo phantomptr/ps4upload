@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+import type { Transfer } from "../api/engine";
+import { initialTransfers, orderTransfers, transfersReducer, transfersSummary } from "./transfers";
+
+const t = (id: string, state: Transfer["state"], speedBps = 0): Transfer => ({
+  id,
+  addr: "a",
+  src: `/src/${id}`,
+  dest: "/data",
+  state,
+  bytesDone: 0,
+  bytesTotal: 0,
+  filesDone: 0,
+  filesTotal: 0,
+  speedBps,
+});
+
+describe("transfersReducer", () => {
+  it("a snapshot replaces the list and clears a poll error", () => {
+    let s = transfersReducer(initialTransfers, { type: "poll_failed", errorKey: "err_timeout" });
+    expect(s).toMatchObject({ pollError: "err_timeout", loaded: true });
+    s = transfersReducer(s, { type: "snapshot", items: [t("1", "running")] });
+    expect(s.pollError).toBeNull();
+    expect(s.items.map((x) => x.id)).toEqual(["1"]);
+  });
+
+  it("a cancel stays pending until the transfer stops", () => {
+    let s = transfersReducer(initialTransfers, { type: "snapshot", items: [t("1", "running")] });
+    s = transfersReducer(s, { type: "action_started", id: "1", action: "cancel" });
+    s = transfersReducer(s, { type: "snapshot", items: [t("1", "running")] });
+    expect(s.pending).toEqual({ "1": "cancel" });
+    s = transfersReducer(s, { type: "snapshot", items: [t("1", "cancelled")] });
+    expect(s.pending).toEqual({});
+  });
+
+  it("a retry stays pending until the transfer runs again", () => {
+    let s = transfersReducer(initialTransfers, { type: "snapshot", items: [t("1", "failed")] });
+    s = transfersReducer(s, { type: "action_started", id: "1", action: "retry" });
+    s = transfersReducer(s, { type: "snapshot", items: [t("1", "failed")] });
+    expect(s.pending).toEqual({ "1": "retry" });
+    s = transfersReducer(s, { type: "snapshot", items: [t("1", "queued")] });
+    expect(s.pending).toEqual({});
+  });
+
+  it("a failed press clears pending and keeps its error until pressed again or gone", () => {
+    let s = transfersReducer(initialTransfers, { type: "snapshot", items: [t("1", "failed")] });
+    s = transfersReducer(s, { type: "action_started", id: "1", action: "retry" });
+    s = transfersReducer(s, { type: "action_failed", id: "1", errorKey: "err_busy" });
+    expect(s.pending).toEqual({});
+    expect(s.actionError).toEqual({ "1": "err_busy" });
+    s = transfersReducer(s, { type: "snapshot", items: [t("1", "failed")] });
+    expect(s.actionError).toEqual({ "1": "err_busy" });
+    s = transfersReducer(s, { type: "action_started", id: "1", action: "retry" });
+    expect(s.actionError).toEqual({});
+    s = transfersReducer(s, { type: "action_failed", id: "1", errorKey: "err_busy" });
+    s = transfersReducer(s, { type: "snapshot", items: [] });
+    expect(s.actionError).toEqual({});
+  });
+
+  it("orders active first, then finished newest first; sums running speed", () => {
+    const items = [t("1", "done"), t("2", "running", 5), t("3", "failed"), t("4", "queued"), t("5", "running", 7)];
+    expect(orderTransfers(items).map((x) => x.id)).toEqual(["2", "4", "5", "3", "1"]);
+    expect(transfersSummary(items)).toEqual({ active: 3, failed: 1, speedBps: 12 });
+  });
+});

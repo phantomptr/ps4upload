@@ -1,6 +1,6 @@
 [package]
 name = "ps4upload-desktop"
-version = "0.1.0"
+version = "0.0.1"
 description = "Fast, resumable uploads and package installs for a jailbroken PS4."
 license = "GPL-3.0-or-later"
 edition = "2021"
@@ -17,6 +17,12 @@ tauri-build = { version = "2", features = [] }
 # Tauri core. Same major as @tauri-apps/api and @tauri-apps/cli in package.json (they move
 # together).
 tauri = { version = "2", features = [] }
+# Native file dialogs (pick files or a folder to upload, where to save a download), file writes for
+# a download the user saved through that dialog, and "Show in folder". Same versions as
+# @tauri-apps/plugin-dialog, plugin-fs and plugin-opener in package.json (they move together).
+tauri-plugin-dialog = "2.8.4"
+tauri-plugin-fs = "2.7.1"
+tauri-plugin-opener = "2.7.2"
 # The engine sidecar: spawn, readiness probe over a plain TCP GET (no HTTP client crate), stop.
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "process", "time", "macros", "io-util", "net", "sync"] }
 

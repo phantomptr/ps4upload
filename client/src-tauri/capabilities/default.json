@@ -1,7 +1,24 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The main window: Tauri's core defaults only. The page talks to the engine over HTTP on 127.0.0.1:19123, not through Tauri commands.",
-  "windows": ["main"],
-  "permissions": ["core:default"]
+  "description": "The main window. The page talks to the engine over HTTP on 127.0.0.1:19123; through Tauri it only opens file dialogs, writes a download to the path picked in the save dialog (the dialog adds that one path to the fs scope; no static fs scope), shows a file in its folder, and opens the project's GitHub issues page.",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default",
+    "dialog:allow-open",
+    "dialog:allow-save",
+    "fs:allow-open",
+    "fs:allow-write",
+    "opener:allow-reveal-item-in-dir",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        {
+          "url": "https://github.com/phantomptr/ps4upload/*"
+        }
+      ]
+    }
+  ]
 }

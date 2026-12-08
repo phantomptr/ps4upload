@@ -1,0 +1,151 @@
+import { Link } from "react-router";
+import clsx from "clsx";
+import { Loader2, RotateCcw, X } from "lucide-react";
+import type { Transfer } from "../api/engine";
+import { Button } from "../components/Button";
+import { Card, PageHeader, StatusDot } from "../components/Card";
+import { ProgressBar } from "../components/ProgressBar";
+import { formatBytes, formatDuration, formatSpeed, percent, secondsLeft } from "../lib/format";
+import { localBaseName } from "../lib/ps4Path";
+import { useConsolesStore } from "../state/consoles";
+import { useTr } from "../state/lang";
+import { isActive, orderTransfers, transfersSummary, useTransfers } from "../state/transfers";
+
+const STATE_KEY: Record<Transfer["state"], string> = {
+  queued: "transfer_queued",
+  running: "transfer_running",
+  done: "transfer_done",
+  failed: "transfer_failed",
+  cancelled: "transfer_cancelled",
+};
+
+export default function Transfers() {
+  const tr = useTr();
+  const { state, cancel, retry } = useTransfers();
+  const consoles = useConsolesStore((s) => s.consoles);
+  const items = orderTransfers(state.items);
+  const sum = transfersSummary(state.items);
+
+  const consoleName = (addr: string) => {
+    const c = consoles.find((x) => x.addr === addr);
+    return c?.name || tr("ps4_default_name");
+  };
+
+  return (
+    <div className="app-page flex flex-col gap-4">
+      <PageHeader title={tr("nav_transfers")} description={tr("transfers_intro")} />
+
+      {state.pollError && (
+        <p role="alert" className="text-sm text-[var(--color-bad)]">
+          {tr(state.pollError)}
+        </p>
+      )}
+
+      {!state.loaded && (
+        <p className="flex items-center gap-2 text-sm text-[var(--color-muted)]">
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+          {tr("loading")}
+        </p>
+      )}
+
+      {state.loaded && items.length === 0 && !state.pollError && (
+        <Card title={tr("transfers_empty_title")}>
+          <p className="text-sm text-[var(--color-muted)]">{tr("transfers_empty_body")}</p>
+          <Link
+            to="/files"
+            className="mt-3 inline-flex text-sm font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline"
+          >
+            {tr("open_files")}
+          </Link>
+        </Card>
+      )}
+
+      {items.length > 0 && (
+        <p className="text-sm text-[var(--color-muted)]">
+          {sum.active > 0
+            ? tr("transfers_summary_active", { count: sum.active, speed: formatSpeed(sum.speedBps) })
+            : tr("transfers_summary_idle")}
+        </p>
+      )}
+
+      <ul className="flex flex-col gap-3">
+        {items.map((t) => {
+          const pending = state.pending[t.id];
+          const actionError = state.actionError[t.id];
+          const pct = percent(t.bytesDone, t.bytesTotal);
+          const left = t.state === "running" ? secondsLeft(t.bytesDone, t.bytesTotal, t.speedBps) : null;
+          const tone =
+            t.state === "done" ? "good" : t.state === "failed" ? "bad" : t.state === "cancelled" ? "idle" : "warn";
+          return (
+            <li key={t.id} className="surface-panel flex flex-col gap-2 p-4">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium" dir="auto" title={t.src}>
+                    {localBaseName(t.src)}
+                  </p>
+                  <p className="truncate text-xs text-[var(--color-muted)]">
+                    {tr("transfer_to", { name: consoleName(t.addr) })}{" "}
+                    <span className="font-mono" dir="ltr">
+                      {t.dest}
+                    </span>
+                  </p>
+                </div>
+                <div className="flex items-center gap-1">
+                  {isActive(t) && (
+                    <Button variant="ghost" onClick={() => void cancel(t.id)} disabled={!!pending}>
+                      {pending === "cancel" ? (
+                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                      ) : (
+                        <X className="h-4 w-4" aria-hidden />
+                      )}
+                      {tr("cancel")}
+                    </Button>
+                  )}
+                  {(t.state === "failed" || t.state === "cancelled") && (
+                    <Button variant="ghost" onClick={() => void retry(t.id)} disabled={!!pending}>
+                      {pending === "retry" ? (
+                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                      ) : (
+                        <RotateCcw className="h-4 w-4" aria-hidden />
+                      )}
+                      {tr("retry")}
+                    </Button>
+                  )}
+                </div>
+              </div>
+
+              <ProgressBar
+                label={localBaseName(t.src)}
+                value={t.state === "done" ? 100 : t.bytesTotal > 0 ? pct : t.state === "running" ? null : 0}
+                tone={t.state === "done" ? "good" : t.state === "failed" ? "bad" : t.state === "cancelled" ? "muted" : "accent"}
+              />
+
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--color-muted)]">
+                <StatusDot tone={tone} label={tr(STATE_KEY[t.state])} />
+                <span dir="ltr">
+                  {formatBytes(t.bytesDone)}
+                  {t.bytesTotal > 0 && ` / ${formatBytes(t.bytesTotal)} (${pct}%)`}
+                </span>
+                {t.filesTotal > 1 && (
+                  <span>{tr("files_progress", { done: t.filesDone, total: t.filesTotal })}</span>
+                )}
+                {t.state === "running" && <span dir="ltr">{formatSpeed(t.speedBps)}</span>}
+                {left !== null && <span>{tr("time_left", { time: formatDuration(left) })}</span>}
+              </div>
+
+              {t.state === "failed" && t.error && (
+                <p className={clsx("text-sm text-[var(--color-bad)]")}>{t.error}</p>
+              )}
+              {t.state === "failed" && <p className="text-xs text-[var(--color-muted)]">{tr("retry_resumes")}</p>}
+              {actionError && (
+                <p role="alert" className="text-sm text-[var(--color-bad)]">
+                  {tr(actionError)}
+                </p>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}

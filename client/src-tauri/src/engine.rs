@@ -95,7 +95,11 @@ pub fn find_engine_binary() -> Option<PathBuf> {
 
 /// Start the engine and wait until it answers. Idempotent: an engine already answering (ours
 /// or not) is used as it is.
-pub async fn start() -> Result<(), String> {
+///
+/// `helper_elf`: the helper the app bundles (`<resource dir>/ps4upload.elf` in a release build),
+/// passed as `PS4UPLOAD_HELPER_ELF` for "Send helper". None (a dev build without it) leaves the
+/// engine to its own lookup.
+pub async fn start(helper_elf: Option<PathBuf>) -> Result<(), String> {
     let mut guard = CHILD.lock().await;
     if probe().await {
         if guard.is_none() {
@@ -124,6 +128,9 @@ pub async fn start() -> Result<(), String> {
         .env("RUST_BACKTRACE", "1")
         // The graceful path: the child is killed when its handle drops.
         .kill_on_drop(true);
+    if let Some(elf) = &helper_elf {
+        cmd.env("PS4UPLOAD_HELPER_ELF", elf);
+    }
     #[cfg(windows)]
     {
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;

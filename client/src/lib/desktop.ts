@@ -1,0 +1,114 @@
+/**
+ * What the desktop app can do that a browser can't: native file dialogs, writing a download to the
+ * path the user picked, "Show in folder", dropped files' paths. Every function is for the Tauri app
+ * only; screens check `isDesktopApp()` first and offer the browser way otherwise.
+ */
+import { open, save } from "@tauri-apps/plugin-dialog";
+import { open as openFile } from "@tauri-apps/plugin-fs";
+import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
+
+const WRITE_CHUNK = 4 * 1024 * 1024;
+
+/** Running inside the Tauri app (not a plain browser tab). */
+export function isDesktopApp(): boolean {
+  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+}
+
+function asList(v: string | string[] | null): string[] {
+  if (!v) return [];
+  return Array.isArray(v) ? v : [v];
+}
+
+/** Pick files to upload; [] when the dialog was closed. */
+export async function pickFiles(title: string): Promise<string[]> {
+  return asList(await open({ multiple: true, directory: false, title }));
+}
+
+/** Pick a folder to upload; [] when the dialog was closed. */
+export async function pickFolder(title: string): Promise<string[]> {
+  return asList(await open({ multiple: true, directory: true, title }));
+}
+
+/** Where to save a download; null when the dialog was closed. */
+export async function pickSavePath(defaultName: string, title: string): Promise<string | null> {
+  return save({ defaultPath: defaultName, title });
+}
+
+/**
+ * Fetch `url` and write it to `path` piece by piece (a big file never sits in memory whole).
+ * `onProgress(done, total)` follows it; total is 0 when the engine didn't say.
+ */
+export async function downloadToPath(
+  url: string,
+  path: string,
+  onProgress: (done: number, total: number) => void,
+  signal?: AbortSignal,
+): Promise<number> {
+  const res = await fetch(url, { signal });
+  if (!res.ok) {
+    let text = "";
+    try {
+      const body = await res.text();
+      const json = JSON.parse(body) as { error?: unknown };
+      text = typeof json.error === "string" ? json.error : body.slice(0, 300);
+    } catch {
+      // No readable body: the status is enough.
+    }
+    throw new Error(text || `HTTP ${res.status}`);
+  }
+  const total = Number(res.headers.get("Content-Length")) || 0;
+  const file = await openFile(path, { write: true, create: true, truncate: true });
+  let done = 0;
+  try {
+    if (!res.body) {
+      const buf = new Uint8Array(await res.arrayBuffer());
+      await file.write(buf);
+      done = buf.length;
+      onProgress(done, total);
+      return done;
+    }
+    // Network pieces are small; gather them into WRITE_CHUNK before each write (fewer IPC calls).
+    const reader = res.body.getReader();
+    let pending: Uint8Array[] = [];
+    let pendingBytes = 0;
+    const flush = async () => {
+      if (!pendingBytes) return;
+      const buf = new Uint8Array(pendingBytes);
+      let at = 0;
+      for (const p of pending) {
+        buf.set(p, at);
+        at += p.length;
+      }
+      pending = [];
+      pendingBytes = 0;
+      await file.write(buf);
+      done += buf.length;
+      onProgress(done, total);
+    };
+    for (;;) {
+      const { done: end, value } = await reader.read();
+      if (end) break;
+      if (value && value.length) {
+        pending.push(value);
+        pendingBytes += value.length;
+        if (pendingBytes >= WRITE_CHUNK) await flush();
+      }
+    }
+    await flush();
+    return done;
+  } finally {
+    await file.close();
+  }
+}
+
+/** Show the file in the computer's file manager. */
+export async function showInFolder(path: string): Promise<void> {
+  await revealItemInDir(path);
+}
+
+/** Open a web page in the computer's browser (desktop app); a new tab in a browser. Only the
+ *  project's GitHub pages are allowed by the app's capabilities. */
+export async function openExternal(url: string): Promise<void> {
+  if (isDesktopApp()) await openUrl(url);
+  else window.open(url, "_blank", "noopener,noreferrer");
+}
