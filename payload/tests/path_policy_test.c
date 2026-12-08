@@ -1,7 +1,12 @@
 /* Host test of src/path_policy.c (`make -C payload host-test`): which paths the helper reads,
  * writes and runs tree operations on. Paths are mostly ones that do not exist on the host, which
  * is what the policy sees for a write target too. */
+#include <limits.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 #include "path_policy.h"
 
@@ -73,6 +78,44 @@ int main(void) {
     CHECK(path_tree_op_refused("/user"));
     CHECK(!path_tree_op_refused("/data/games"));
     CHECK(!path_tree_op_refused("/data/ps4upload/debug"));
+
+    { /* Links: a write is judged where it really leads (a temporary folder stands for /data). */
+        char tmpl[] = "/tmp/ps4upload-pp-XXXXXX", root[PATH_MAX], p[PATH_MAX + 64], cmd[PATH_MAX + 32];
+        if (!mkdtemp(tmpl) || !realpath(tmpl, root)) {
+            perror("mkdtemp");
+            return 2;
+        }
+        path_policy_test_root(root);
+        snprintf(p, sizeof p, "%s/sub", root);
+        CHECK(mkdir(p, 0700) == 0);
+        snprintf(p, sizeof p, "%s/out", root);
+        CHECK(symlink("/etc", p) == 0); /* a link out of the writable roots */
+        snprintf(p, sizeof p, "%s/in", root);
+        CHECK(symlink("sub", p) == 0); /* a link that stays inside */
+        snprintf(p, sizeof p, "%s/dangling", root);
+        CHECK(symlink("/nowhere-ps4upload-test/x", p) == 0);
+
+        snprintf(p, sizeof p, "%s/sub/new.bin", root);
+        CHECK(path_may_write(p));
+        snprintf(p, sizeof p, "%s/new/deeper/x", root);
+        CHECK(path_may_write(p));
+        snprintf(p, sizeof p, "%s/in/new.bin", root);
+        CHECK(path_may_write(p));
+        snprintf(p, sizeof p, "%s/out/new.bin", root); /* a new name below a link out */
+        CHECK(!path_may_write(p));
+        snprintf(p, sizeof p, "%s/out/hosts", root); /* an existing file through it */
+        CHECK(!path_may_write(p));
+        snprintf(p, sizeof p, "%s/out", root);
+        CHECK(!path_may_write(p));
+        snprintf(p, sizeof p, "%s/dangling", root); /* a link to nothing */
+        CHECK(!path_may_write(p));
+        CHECK(path_tree_op_refused(p));
+        snprintf(p, sizeof p, "%s/sub", root);
+        CHECK(!path_tree_op_refused(p));
+
+        snprintf(cmd, sizeof cmd, "rm -rf '%s'", root);
+        if (system(cmd) != 0) fprintf(stderr, "cleanup failed: %s\n", root);
+    }
 
     if (fails) {
         fprintf(stderr, "path_policy: %d check(s) failed\n", fails);
