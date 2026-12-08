@@ -549,3 +549,93 @@ export async function getHelperLog(
     truncated: json.truncated === true,
   };
 }
+
+// ---------------------------------------------------------------- Games on the PS4
+
+export interface GameAddOn {
+  contentId: string;
+  title: string;
+}
+
+export interface Game {
+  titleId: string;
+  name: string;
+  contentId: string;
+  /** The version that runs (a patch's when one is installed). */
+  version: string;
+  kind: "game" | "app";
+  category: string;
+  size: number;
+  /** "2026-01-15 08:12:34" as the PS4 keeps it ("" when unknown). */
+  installedAt: string;
+  location: "internal" | "extended";
+  addOns: GameAddOn[];
+}
+
+export function parseGame(v: unknown): Game | null {
+  const o = obj(v);
+  const titleId = str(o, "title_id");
+  if (!titleId) return null;
+  const addOns: GameAddOn[] = [];
+  if (Array.isArray(o.add_ons)) {
+    for (const a of o.add_ons) {
+      const ao = obj(a);
+      const contentId = str(ao, "content_id") ?? "";
+      const title = str(ao, "title") ?? "";
+      if (contentId || title) addOns.push({ contentId, title });
+    }
+  }
+  return {
+    titleId,
+    name: str(o, "name") ?? titleId,
+    contentId: str(o, "content_id") ?? "",
+    version: str(o, "version") ?? "",
+    kind: o.kind === "app" ? "app" : "game",
+    category: str(o, "category") ?? "",
+    size: num(o.size),
+    installedAt: str(o, "installed_at") ?? "",
+    location: o.location === "extended" ? "extended" : "internal",
+    addOns,
+  };
+}
+
+/** The games and apps installed on the PS4, newest install first. `refresh` reads the PS4's
+ *  lists again instead of the engine's copy. */
+export async function listGames(addr: string, refresh = false, opts?: RequestOptions): Promise<Game[]> {
+  const json = obj(
+    await request(`/api/ps4/games?addr=${q(addr)}${refresh ? "&refresh=1" : ""}`, {
+      timeoutMs: 30000,
+      ...opts,
+    }),
+  );
+  const list = Array.isArray(json.games) ? json.games : [];
+  return list.map(parseGame).filter((g): g is Game => g !== null);
+}
+
+/** The title's icon (PNG); the engine answers 404 when it has none. */
+export function gameIconUrl(addr: string, titleId: string, baseUrl = ENGINE_URL): string {
+  return `${baseUrl}/api/ps4/games/icon?addr=${q(addr)}&title_id=${q(titleId)}`;
+}
+
+export async function launchApp(addr: string, titleId: string, opts?: RequestOptions): Promise<void> {
+  await request("/api/ps4/apps/launch", {
+    method: "POST",
+    json: { addr, title_id: titleId },
+    timeoutMs: 20000,
+    ...opts,
+  });
+}
+
+/** Close the game or app running on the PS4 (unsaved progress is lost). */
+export async function stopApp(addr: string, opts?: RequestOptions): Promise<void> {
+  await request("/api/ps4/apps/stop", { method: "POST", json: { addr }, timeoutMs: 20000, ...opts });
+}
+
+/** The engine or the helper can't do this yet: a route the engine doesn't know (404 with no
+ *  reason), 501, or the helper's `unsupported`. */
+export function needsNewerHelper(err: unknown): boolean {
+  if (!(err instanceof EngineError) || err.kind !== "http") return false;
+  if (err.reason === "unsupported") return true;
+  if (err.status === 501) return true;
+  return err.status === 404 && !err.reason;
+}

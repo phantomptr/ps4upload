@@ -11,14 +11,18 @@ import {
   downloadUrl,
   engineErrorKey,
   freeSpace,
+  gameIconUrl,
   getConsoleStatus,
   getEngineVersion,
   getHelperLog,
   getRecentLogs,
+  launchApp,
   listDir,
+  listGames,
   listJobs,
   listTransfers,
   makeDir,
+  needsNewerHelper,
   onEngineFailure,
   pairConsole,
   renamePath,
@@ -26,6 +30,7 @@ import {
   retryTransfer,
   sendHelper,
   statPath,
+  stopApp,
 } from "./engine";
 
 /** The EngineError a call failed with. */
@@ -334,5 +339,96 @@ describe("v0.1 routes", () => {
     const err = await failure(getHelperLog(A, "startup", undefined, { fetchImpl: down.fetchImpl }));
     expect(err.reason).toBe("helper_not_running");
     expect(down.calls[0].url).toContain("tail=65536");
+  });
+});
+
+describe("games", () => {
+  const A = "192.168.1.50";
+
+  it("lists games and reads each field, skipping entries without a title id", async () => {
+    const { calls, fetchImpl } = answering(
+      200,
+      JSON.stringify({
+        count: 3,
+        games: [
+          {
+            title_id: "CUSA07211",
+            name: "Some Game",
+            content_id: "EP0000-CUSA07211_00-GAME000000000000",
+            version: "01.03",
+            kind: "game",
+            category: "gd",
+            size: 12345,
+            installed_at: "2026-01-15 08:12:34",
+            location: "extended",
+            add_ons: [{ content_id: "EP0000-CUSA07211_00-DLC0", title: "Extra" }, {}],
+          },
+          { title_id: "CUSA00001", kind: "app" },
+          { name: "no id" },
+        ],
+      }),
+    );
+    const games = await listGames(A, false, { fetchImpl });
+    expect(calls[0].url).toBe(`${ENGINE_URL}/api/ps4/games?addr=${A}`);
+    expect(games).toHaveLength(2);
+    expect(games[0]).toEqual({
+      titleId: "CUSA07211",
+      name: "Some Game",
+      contentId: "EP0000-CUSA07211_00-GAME000000000000",
+      version: "01.03",
+      kind: "game",
+      category: "gd",
+      size: 12345,
+      installedAt: "2026-01-15 08:12:34",
+      location: "extended",
+      addOns: [{ contentId: "EP0000-CUSA07211_00-DLC0", title: "Extra" }],
+    });
+    expect(games[1]).toMatchObject({ titleId: "CUSA00001", name: "CUSA00001", kind: "app", location: "internal" });
+  });
+
+  it("refresh asks the PS4 again", async () => {
+    const { calls, fetchImpl } = answering(200, '{"count":0,"games":[]}');
+    await expect(listGames(A, true, { fetchImpl })).resolves.toEqual([]);
+    expect(calls[0].url).toBe(`${ENGINE_URL}/api/ps4/games?addr=${A}&refresh=1`);
+  });
+
+  it("a helper that isn't running keeps its reason", async () => {
+    const { fetchImpl } = answering(502, '{"error":"no helper","reason":"helper_not_running"}');
+    const err = await failure(listGames(A, false, { fetchImpl }));
+    expect(err.reason).toBe("helper_not_running");
+    expect(needsNewerHelper(err)).toBe(false);
+  });
+
+  it("icon URL", () => {
+    expect(gameIconUrl(A, "CUSA07211")).toBe(`${ENGINE_URL}/api/ps4/games/icon?addr=${A}&title_id=CUSA07211`);
+    expect(gameIconUrl("a b", "x&y", "http://h")).toBe("http://h/api/ps4/games/icon?addr=a%20b&title_id=x%26y");
+  });
+
+  it("launch and stop are POSTs with JSON", async () => {
+    const l = answering(200, '{"ok":true}');
+    await launchApp(A, "CUSA07211", { fetchImpl: l.fetchImpl });
+    expect(l.calls[0]).toEqual({
+      url: `${ENGINE_URL}/api/ps4/apps/launch`,
+      method: "POST",
+      body: { addr: A, title_id: "CUSA07211" },
+    });
+    const s = answering(200, '{"ok":true}');
+    await stopApp(A, { fetchImpl: s.fetchImpl });
+    expect(s.calls[0]).toEqual({ url: `${ENGINE_URL}/api/ps4/apps/stop`, method: "POST", body: { addr: A } });
+  });
+
+  it("an engine or helper without launch/stop needs a newer helper", async () => {
+    for (const [status, body, want] of [
+      [404, "", true],
+      [501, '{"error":"not implemented"}', true],
+      [502, '{"error":"no","reason":"unsupported"}', true],
+      [404, '{"error":"gone","reason":"not_found"}', false],
+      [500, '{"error":"boom"}', false],
+    ] as const) {
+      const { fetchImpl } = answering(status, body);
+      const err = await failure(stopApp(A, { fetchImpl }));
+      expect(needsNewerHelper(err)).toBe(want);
+    }
+    expect(needsNewerHelper(new Error("x"))).toBe(false);
   });
 });
