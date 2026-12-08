@@ -684,6 +684,11 @@ pub async fn app_running(State(st): State<AppState>, Query(q): Query<PathQuery>)
     .await
 }
 
+/// `GET /api/ps4/temps?addr=` → `{ok:true, cpu, soc}` (Celsius; null when the PS4 does not say).
+pub async fn temps(State(st): State<AppState>, Query(q): Query<PathQuery>) -> Response {
+    text_call(&st, q.addr, gen::METHOD_HW_TEMPS, json!({})).await
+}
+
 /// `GET /api/ps4/volumes?addr=` → `{ok:true, volumes:[{path, fs, total, free, writable, device}]}`.
 pub async fn volumes(State(st): State<AppState>, Query(q): Query<PathQuery>) -> Response {
     text_call(&st, q.addr, gen::METHOD_FS_VOLUMES, json!({})).await

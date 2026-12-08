@@ -39,6 +39,8 @@ int sceSystemServiceKillApp(int app_id, int how, int reason, int core_dump);
 int sceSystemServiceRequestReboot(void);
 int sceSystemServiceRequestPowerOff(void);
 int sceSystemStateMgrEnterStandby(void);
+int sceKernelGetCpuTemperature(int *celsius);
+int sceKernelGetSocSensorTemperature(int sensor, int *celsius);
 
 static pthread_mutex_t g_sony = PTHREAD_MUTEX_INITIALIZER;
 
@@ -181,4 +183,20 @@ int apps_power(const char *body, size_t len, uint8_t *out, size_t cap, size_t *o
     fprintf(stderr, "[power] %s: rc=0x%x\n", op, (unsigned)rc);
     if (rc == 0) return reply(out, cap, out_len, "{\"ok\":true}");
     return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"refused\",\"code\":\"0x%08x\"}", (unsigned)rc);
+}
+
+/* hw.temps {} -> {ok, cpu, soc} in degrees Celsius (null when the PS4 does not say). Read-only. */
+int apps_temps(uint8_t *out, size_t cap, size_t *out_len) {
+    int cpu = -1, soc = -1, rc_cpu, rc_soc;
+    char cpu_s[12], soc_s[12];
+    pthread_mutex_lock(&g_sony);
+    rc_cpu = sceKernelGetCpuTemperature(&cpu);
+    rc_soc = sceKernelGetSocSensorTemperature(0, &soc);
+    pthread_mutex_unlock(&g_sony);
+    PLOG(PLOG_DEBUG, PLOG_HELPER, "temps: cpu rc=0x%x %d, soc rc=0x%x %d", (unsigned)rc_cpu, cpu, (unsigned)rc_soc, soc);
+    if (rc_cpu == 0 && cpu > 0 && cpu < 150) snprintf(cpu_s, sizeof cpu_s, "%d", cpu);
+    else snprintf(cpu_s, sizeof cpu_s, "null");
+    if (rc_soc == 0 && soc > 0 && soc < 150) snprintf(soc_s, sizeof soc_s, "%d", soc);
+    else snprintf(soc_s, sizeof soc_s, "null");
+    return reply(out, cap, out_len, "{\"ok\":true,\"cpu\":%s,\"soc\":%s}", cpu_s, soc_s);
 }

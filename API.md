@@ -48,11 +48,12 @@ The engine copies the PS4's own home-screen databases (`/system_data/priv/mms/ap
 PS4's file is unchanged. `version` is the version that runs (a patch's when one is installed).
 Apps built into the firmware and home-screen folders are left out. Icons are kept on disk.
 
-## Drives, running game, power
+## Drives, temperatures, running game, power
 
 | Route | Answer |
 |---|---|
 | `GET /api/ps4/volumes?addr=` | `{"ok":true,"volumes":[{"path":"/data","fs":"nullfs","total","free","writable":true,"device"}]}` (internal, USB, extended storage) |
+| `GET /api/ps4/temps?addr=` | `{"ok":true,"cpu":54,"soc":53}` (Celsius; `null` when the PS4 does not say) |
 | `GET /api/ps4/apps/running?addr=` | `{"ok":true,"running":bool,"app_id":n}` |
 | `POST /api/ps4/apps/launch` `{"addr","title_id"}` | `{"ok":true,"app_id":n}`; the PS4 says no: 409 `refused` (`x-ps4-code`) — **not safe yet** (2026-12-08: the system UI crashed after a launch) |
 | `POST /api/ps4/apps/stop` `{"addr"}` | `{"ok":true,"stopped":bool}` — **not safe yet** (the helper died in the call) |

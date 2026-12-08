@@ -207,6 +207,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/apps/stop", post(api::app_stop))
         .route("/api/ps4/apps/running", get(api::app_running))
         .route("/api/ps4/volumes", get(api::volumes))
+        .route("/api/ps4/temps", get(api::temps))
         .route("/api/ps4/power", post(api::power))
         .route("/api/ps4/install", post(api::install_start))
         .route("/api/ps4/install/probe", get(api::install_probe))
