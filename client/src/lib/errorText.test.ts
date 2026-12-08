@@ -60,6 +60,7 @@ describe("engine reasons", () => {
     ["archive_password_wrong", "err_archive_password_wrong"],
     ["archive_part_missing", "err_archive_part_missing"],
     ["archive_rar_missing", "err_archive_rar_missing"],
+    ["archive_empty", "err_archive_empty"],
   ])("archive: %s", (reason, key) => {
     expect(explainError(http(422, reason)).key).toBe(key);
     // A failed archive upload in the transfer list says the same.

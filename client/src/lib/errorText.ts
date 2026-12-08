@@ -63,6 +63,7 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
   archive_password_wrong: "err_archive_password_wrong",
   archive_part_missing: "err_archive_part_missing",
   archive_rar_missing: "err_archive_rar_missing",
+  archive_empty: "err_archive_empty",
   // Making a package on this computer (lib/packageBuild.ts).
   ...PACKAGE_REASON_KEYS,
   // Network sources

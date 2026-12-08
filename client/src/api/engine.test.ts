@@ -416,7 +416,7 @@ describe("v0.1 routes", () => {
       checkArchive(A, "/Users/me/game.part1.rar", "/data/x", "pw", {
         fetchImpl: c.fetchImpl,
       }),
-    ).resolves.toEqual({ format: "rar", files: 12, bytes: 5000, freeBytes: 9000, fits: true });
+    ).resolves.toEqual({ format: "rar", files: 12, bytes: 5000, freeBytes: 9000, fits: true, leftOut: 0 });
     expect(c.calls[0]).toEqual({
       url: `${ENGINE_URL}/api/transfers/archive/check`,
       method: "POST",
@@ -427,6 +427,24 @@ describe("v0.1 routes", () => {
     const unknown = await checkArchive(A, "/a.zip", "/data", undefined, { fetchImpl: u.fetchImpl });
     expect(unknown.freeBytes).toBeNull();
     expect(unknown.fits).toBeNull();
+    // A tar with patterns: they are sent, and what was left out comes back.
+    const t = answering(200, '{"format":"tar","files":3,"bytes":50,"free_bytes":90,"fits":true,"left_out":2}');
+    const tar = await checkArchive(A, "/g.tar.gz", "/data", undefined, { fetchImpl: t.fetchImpl }, [
+      ".DS_Store",
+      "!*.pkg",
+    ]);
+    expect(tar.format).toBe("tar");
+    expect(tar.leftOut).toBe(2);
+    expect(t.calls[0].body).toEqual({ addr: A, archive: "/g.tar.gz", dest: "/data", excludes: [".DS_Store", "!*.pkg"] });
+    // An empty list is sent as it is (the user cleared the patterns).
+    const e = answering(200, '{"id":"t8"}');
+    await createArchiveTransfer(A, "/g.tar", "/data", undefined, { fetchImpl: e.fetchImpl }, []);
+    expect(e.calls[0].body).toEqual({ addr: A, archive: "/g.tar", dest: "/data", excludes: [] });
+    const empty = answering(400, '{"error":"nothing to upload","reason":"archive_empty"}');
+    const emptyErr = await failure(
+      checkArchive(A, "/g.tar", "/data", undefined, { fetchImpl: empty.fetchImpl }, ["!*.pkg"]),
+    );
+    expect(emptyErr.reason).toBe("archive_empty");
     // No password: none is sent.
     const k = answering(200, '{"id":"t9"}');
     await expect(
@@ -445,10 +463,10 @@ describe("v0.1 routes", () => {
     expect(err.reason).toBe("no_room");
     const l = answering(
       200,
-      '{"transfers":[{"id":"t1","state":"running","archive":"7z"},{"id":"t2","state":"done","archive":null}]}',
+      '{"transfers":[{"id":"t1","state":"running","archive":"7z"},{"id":"t2","state":"done","archive":null},{"id":"t3","state":"failed","archive":"tar"}]}',
     );
     const list = await listTransfers({ fetchImpl: l.fetchImpl });
-    expect(list.map((t) => t.archive)).toEqual(["7z", undefined]);
+    expect(list.map((t) => t.archive)).toEqual(["7z", undefined, "tar"]);
   });
 
   it("upload controls: pause, resume, send now, the speed limit", async () => {

@@ -201,7 +201,7 @@ export default function Transfers() {
                   {plainText(tr, explainReason(t.reason, t.error))}
                 </p>
               )}
-              {t.state === "failed" && !t.archive && (
+              {t.state === "failed" && (
                 <p className="text-xs text-[var(--color-muted)]">{tr("retry_resumes")}</p>
               )}
               {actionError && (

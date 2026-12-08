@@ -33,7 +33,7 @@ import {
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { ProgressBar } from "../components/ProgressBar";
 import { logAction } from "../lib/appLog";
-import { isArchivePath, needsPassword, roomFor } from "../lib/archive";
+import { DEFAULT_EXCLUDES, isArchivePath, needsPassword, parseExcludes, roomFor } from "../lib/archive";
 import {
   downloadToPath,
   isDesktopApp,
@@ -303,8 +303,8 @@ function Browser({ addr }: { addr: string }) {
 
   /** Starts the extracting upload; throws for the dialog to say why it did not start. The
    *  password goes to the engine only: never into the log or the history. */
-  const startArchive = async ({ src, dest }: ArchiveAsk, password: string) => {
-    const id = await createArchiveTransfer(addr, src, dest, password || undefined);
+  const startArchive = async ({ src, dest }: ArchiveAsk, password: string, excludes: string[]) => {
+    const id = await createArchiveTransfer(addr, src, dest, password || undefined, undefined, excludes);
     releaseAfterTransfer(id, src);
     const { start } = useActivity.getState();
     followTransfers(start("extract", localBaseName(src), { addr, detail: dest, transfers: [id] }), [id]);
@@ -837,7 +837,7 @@ function Browser({ addr }: { addr: string }) {
           addr={addr}
           ask={archive}
           onClose={closeArchive}
-          onStart={(password) => startArchive(archive, password)}
+          onStart={(password, excludes) => startArchive(archive, password, excludes)}
         />
       )}
     </div>
@@ -848,10 +848,14 @@ type ArchiveStep =
   | { step: "checking" }
   | { step: "password"; wrong: boolean }
   | { step: "ready"; check: ArchiveCheck }
-  | { step: "error"; text: string };
+  | { step: "error"; text: string; reason?: string };
+
+/** The "Leave out" box starts with the usual clutter, one pattern per line. */
+const DEFAULT_EXCLUDES_TEXT = DEFAULT_EXCLUDES.join("\n");
 
 /** Extract an archive into the PS4 folder: read it first (and a .rar's password when it has
- *  one), say what will happen and whether it fits, then start. */
+ *  one), say what will happen and whether it fits, then start. The files to leave out can be
+ *  changed; "Check again" reads the archive with the new list, and Start sends that list. */
 function ArchiveDialog({
   addr,
   ask,
@@ -861,32 +865,42 @@ function ArchiveDialog({
   addr: string;
   ask: ArchiveAsk;
   onClose: () => void;
-  onStart: (password: string) => Promise<void>;
+  onStart: (password: string, excludes: string[]) => Promise<void>;
 }) {
   const tr = useTr();
   const [state, setState] = useState<ArchiveStep>({ step: "checking" });
   const [password, setPassword] = useState("");
+  const [excludesText, setExcludesText] = useState(DEFAULT_EXCLUDES_TEXT);
+  /** The list the shown answer was read with: Start waits for a check of the list as typed. */
+  const [checkedExcludes, setCheckedExcludes] = useState<string[]>(() => parseExcludes(DEFAULT_EXCLUDES_TEXT));
   const [busy, setBusy] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
   const name = localBaseName(ask.src);
+  const excludes = parseExcludes(excludesText);
+  const excludesChanged = excludes.join("\n") !== checkedExcludes.join("\n");
 
   const check = useCallback(
-    async (pw: string) => {
+    async (pw: string, list: string[]) => {
       setState({ step: "checking" });
+      setStartError(null);
+      setCheckedExcludes(list);
       try {
-        setState({ step: "ready", check: await checkArchive(addr, ask.src, ask.dest, pw || undefined) });
+        setState({
+          step: "ready",
+          check: await checkArchive(addr, ask.src, ask.dest, pw || undefined, undefined, list),
+        });
       } catch (e) {
         const reason = e instanceof EngineError ? e.reason : undefined;
         if (needsPassword(reason)) setState({ step: "password", wrong: pw !== "" });
-        else setState({ step: "error", text: errorText(tr, e) });
+        else setState({ step: "error", text: errorText(tr, e), reason });
       }
     },
     [addr, ask.src, ask.dest, tr],
   );
 
   useEffect(() => {
-    void check("");
-    // Read once when the dialog opens; the password step asks again itself.
+    void check("", parseExcludes(DEFAULT_EXCLUDES_TEXT));
+    // Read once when the dialog opens; the password step and "Check again" ask again themselves.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -894,7 +908,7 @@ function ArchiveDialog({
     setBusy(true);
     setStartError(null);
     try {
-      await onStart(password);
+      await onStart(password, checkedExcludes);
     } catch (e) {
       setBusy(false);
       const reason = e instanceof EngineError ? e.reason : undefined;
@@ -904,6 +918,21 @@ function ArchiveDialog({
   };
 
   const room = state.step === "ready" ? roomFor(state.check) : null;
+  const leaveOut = (
+    <label className="flex flex-col gap-1">
+      <span className="text-[var(--color-muted)]">{tr("archive_leave_out")}</span>
+      <textarea
+        className={clsx(fieldClass, "py-1.5 font-mono text-xs")}
+        rows={4}
+        value={excludesText}
+        onChange={(e) => setExcludesText(e.target.value)}
+        autoComplete="off"
+        spellCheck={false}
+        dir="ltr"
+      />
+      <span className="text-xs text-[var(--color-muted)]">{tr("archive_leave_out_hint")}</span>
+    </label>
+  );
   return (
     <Dialog title={tr("archive_title", { name })} onClose={onClose}>
       <div className="flex flex-col gap-3 text-sm">
@@ -921,7 +950,7 @@ function ArchiveDialog({
             className="flex flex-col gap-3"
             onSubmit={(e) => {
               e.preventDefault();
-              if (password) void check(password);
+              if (password) void check(password, excludes);
             }}
           >
             <p role={state.wrong ? "alert" : undefined} className={state.wrong ? "text-[var(--color-bad)]" : undefined}>
@@ -952,8 +981,15 @@ function ArchiveDialog({
             <p role="alert" className="error-text text-[var(--color-bad)]">
               {state.text}
             </p>
-            <div className="flex justify-end">
+            {/* Nothing left to upload: the list may be what to change. */}
+            {state.reason === "archive_empty" && leaveOut}
+            <div className="flex justify-end gap-2">
               <Button onClick={onClose}>{tr("close")}</Button>
+              {state.reason === "archive_empty" && (
+                <Button variant="primary" onClick={() => void check(password, excludes)} disabled={!excludesChanged}>
+                  {tr("archive_check_again")}
+                </Button>
+              )}
             </div>
           </>
         )}
@@ -969,6 +1005,10 @@ function ArchiveDialog({
               </span>
             </p>
             <p className="text-[var(--color-muted)]">{tr("archive_replaces")}</p>
+            {state.check.leftOut > 0 && (
+              <p className="text-[var(--color-muted)]">{tr("archive_left_out", { count: state.check.leftOut })}</p>
+            )}
+            {leaveOut}
             {room === "fits" && (
               <p className="text-[var(--color-muted)]">
                 {tr("archive_free", { free: formatBytes(state.check.freeBytes ?? 0) })}
@@ -990,7 +1030,16 @@ function ArchiveDialog({
             )}
             <div className="flex justify-end gap-2">
               <Button onClick={onClose}>{tr("cancel")}</Button>
-              <Button variant="primary" onClick={() => void start()} disabled={busy || room === "no_room"}>
+              {excludesChanged && (
+                <Button onClick={() => void check(password, excludes)} disabled={busy}>
+                  {tr("archive_check_again")}
+                </Button>
+              )}
+              <Button
+                variant="primary"
+                onClick={() => void start()}
+                disabled={busy || room === "no_room" || excludesChanged}
+              >
                 {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
                 {tr("archive_start")}
               </Button>
@@ -1008,7 +1057,7 @@ function UploadByPath({
   onArchive,
 }: {
   onUpload: (path: string) => void;
-  /** A typed .zip, .7z or .rar can be extracted into the folder instead. */
+  /** A typed .zip, .7z, .rar or tar can be extracted into the folder instead. */
   onArchive: (path: string) => void;
 }) {
   const tr = useTr();
