@@ -35,6 +35,12 @@ What's new in PS4Upload, written for humans.
   checked before anything is written, a name that would land outside the folder refuses the
   whole archive, and each file is checked as it is written. Only .zip (not .7z or .rar, and not
   password-protected ones). Not tried on a PS4 yet.
+- **Go live.** Stream what Remote Play shows straight to YouTube, Twitch, Kick, Facebook or a
+  server of your own, from the new Go live screen: add a site with its stream key, tick it, press
+  Go live. The PS4's picture is sent as it is; the first time, the app downloads a free helper
+  (ffmpeg) to convert the sound. Stream keys stay encrypted on your computer and are never shown
+  again. OBS can also show the stream: Go live gives the address for a Media Source. Not tried on a
+  PS4 yet.
 - **Remote Play: passcode, typing, controller setup.** When your PS4 user has a sign-in passcode,
   Remote Play now asks you for it and sends it to the PS4 (it is not saved) instead of giving up.
   When a game or the PS4 opens its on-screen keyboard, a text box shows over the picture: type,

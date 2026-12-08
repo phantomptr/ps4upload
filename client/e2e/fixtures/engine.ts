@@ -123,6 +123,25 @@ export function defaultAnswer(path: string): Answer {
       return { body: { attempts: [] } };
     case "/api/ps4/rp/session":
       return { body: { addr: null, session: null, phase: "idle", playing: false, last_session: null } };
+    case "/api/stream/status":
+      return {
+        body: {
+          ffmpeg: {
+            installed: false,
+            version: "9.0.2",
+            supported: true,
+            needs_own: false,
+            download_bytes: 28_000_000,
+            install: { running: false, step: null, done_bytes: 0, total_bytes: 0, error: null, message: null },
+          },
+          pipeline: "ffmpeg",
+          session: null,
+          presets: [],
+          destinations: [],
+          store_error: null,
+          live: null,
+        },
+      };
     case "/api/collection/settings":
       return { body: { folders: [], online_covers: true, trash: true } };
     case "/api/collection/library":

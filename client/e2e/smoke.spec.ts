@@ -17,6 +17,7 @@ const SIDEBAR = [
   "Install",
   "Games",
   "Remote Play",
+  "Go live",
   "Saves",
   "Screenshots & clips",
   "Disk usage",

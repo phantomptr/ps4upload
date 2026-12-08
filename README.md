@@ -255,6 +255,11 @@ PS4Upload builds on these open-source projects (their licence texts are in [LICE
 * [chiaki-ng](https://github.com/streetpea/chiaki-ng) (Streetpea and the Chiaki authors,
   AGPL-3.0-only) — Remote Play streaming: session, control, Takion, crypto, FEC, video and audio,
   ported to Rust in `engine/crates/ps4upload-rp`
+* [FFmpeg](https://ffmpeg.org) (GPL builds: [BtbN's FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds)
+  for Windows and Linux, [Martin Riedl's](https://ffmpeg.martin-riedl.de) for macOS) — Go live's
+  sound conversion and the picture of a stream with no app page showing it; **fetched at runtime**:
+  downloaded from its own home the first time you use Go live, checked against a pinned SHA-256,
+  and run as its own program. It is not shipped with PS4Upload
 * [AVA1](https://github.com/phantomptr/ava1) — the transfer protocol between the app and the PS4
 * [UnRAR](https://www.rarlab.com/) (Alexander Roshal) — `.rar` extraction on **desktop and
   Docker**, compiled from the source the `unrar_sys` crate bundles into its own program,
