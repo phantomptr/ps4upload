@@ -8,7 +8,7 @@ Fast, resumable uploads and package installs for a jailbroken PS4, from a comput
 The PS4 sibling of [PS5Upload](https://github.com/phantomptr/ps5upload), built the same way:
 
 - **payload/**: the PS4Upload helper, a payload that runs on the PS4 and serves the
-  [AVA1](https://github.com/phantomptr/ava1) protocol on port 9120.
+  [AVA1](https://github.com/phantomptr/ava1) protocol on port 9130.
 - **engine/**: the Rust engine that talks to the helper and serves the app's HTTP API
   (port 19123, so it can run next to PS5Upload's engine on the same computer).
 - **client/**: the desktop and phone app (Tauri 2, React, Vite).

@@ -271,10 +271,10 @@ async function main() {
       await check('stop the helper', async () => {
         await api('POST', `/api/ps4/shutdown?${q({ addr: PS4 })}`);
         for (let i = 0; i < 60; i++) {
-          if (!(await portOpen(PS4, 9121))) return `"still running" port closed after ~${(i / 2).toFixed(1)} s`;
+          if (!(await portOpen(PS4, 9131))) return `"still running" port closed after ~${(i / 2).toFixed(1)} s`;
           await sleep(500);
         }
-        throw new Error('port 9121 still open after 30 s');
+        throw new Error('port 9131 still open after 30 s');
       });
     }
   } finally {

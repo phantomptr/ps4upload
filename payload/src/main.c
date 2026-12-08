@@ -2,9 +2,9 @@
  *
  *  1. folders, the startup log (one fsynced line per step)
  *  2. privileges (elevate.c), firmware
- *  3. single instance (takeover.c): ask a running helper on 9120 to stop, or exit cleanly
- *  4. the "still running" port 9121 (life_port.c)
- *  5. the AVA1 server on 9120 (ava1_glue.c), then a "ready" notification
+ *  3. single instance (takeover.c): ask a running helper on 9130 to stop, or exit cleanly
+ *  4. the "still running" port 9131 (life_port.c)
+ *  5. the AVA1 server on 9130 (ava1_glue.c), then a "ready" notification
  *  6. wait until node.shutdown or a newer helper asks this one to stop; stop cleanly and return
  *
  * The helper never ends the process: GoldHEN's loader runs payloads inside one process shared with
@@ -159,10 +159,10 @@ int main(void) {
     gc.started_at_unix = (uint64_t)time(NULL);
     gc.elevated = bad == 0;
     gc.request_stop = stop_by_shutdown;
-    gc.startup_reason = takeover_port_answers((int)AVA1_DEFAULT_PORT) ? STARTUP_TAKEOVER : STARTUP_FRESH;
-    if (takeover_claim(id, (int)AVA1_DEFAULT_PORT) != 0) {
+    gc.startup_reason = takeover_port_answers((int)PS4UPLOAD_AVA1_PORT) ? STARTUP_TAKEOVER : STARTUP_FRESH;
+    if (takeover_claim(id, (int)PS4UPLOAD_AVA1_PORT) != 0) {
         notify("PS4Upload helper is already running");
-        start_trace("EXIT another helper keeps port 9120");
+        start_trace("EXIT another helper keeps port 9130");
         return 0;
     }
     takeover_watch_start(id, stop_by_takeover);
@@ -176,7 +176,7 @@ int main(void) {
         life_port_stop();
         return 1;
     }
-    start_tracef("READY port %d instance %llu", (int)AVA1_DEFAULT_PORT, (unsigned long long)id);
+    start_tracef("READY port %d instance %llu", (int)PS4UPLOAD_AVA1_PORT, (unsigned long long)id);
     notify(PS4UPLOAD_HELPER_VERSION " ready");
 
     pthread_mutex_lock(&g_mu);

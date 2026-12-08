@@ -17,7 +17,9 @@
 #define PS4UPLOAD_STDERR_LOG PS4UPLOAD_ROOT "/stderr.log" /* stdout + stderr: AVA1's own messages */
 #define PS4UPLOAD_TAKEOVER_FLAG PS4UPLOAD_ROOT "/takeover"
 
-/* AVA1 port: AVA1_DEFAULT_PORT (9120). The "still running" port: */
-#define PS4UPLOAD_LIFE_PORT 9121
+/* The helper's ports on the PS4: its own, not PS5Upload's (9130/9131), so the two apps' helpers
+ * and engines never answer for each other. AVA1 server, and the "still running" port: */
+#define PS4UPLOAD_AVA1_PORT 9130
+#define PS4UPLOAD_LIFE_PORT 9131
 
 #endif

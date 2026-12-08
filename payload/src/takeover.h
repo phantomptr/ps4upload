@@ -1,7 +1,7 @@
-/* Single instance. A new helper that finds port 9120 answering writes its instance id to
+/* Single instance. A new helper that finds port 9130 answering writes its instance id to
  * /data/ps4upload/takeover; the running helper's watch thread reads the flag once a second and,
  * seeing an id that is not its own, stops cleanly (the same path as node.shutdown). The new helper
- * waits up to TAKEOVER_WAIT_MS for 9120 to go quiet and, if it does not, exits without touching
+ * waits up to TAKEOVER_WAIT_MS for 9130 to go quiet and, if it does not, exits without touching
  * anything (it never kills the other process). */
 #ifndef PS4UPLOAD_TAKEOVER_H
 #define PS4UPLOAD_TAKEOVER_H

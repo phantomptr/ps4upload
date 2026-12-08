@@ -82,7 +82,7 @@ ps4-log:
 	done
 
 # After a PS4 boot: each PS4_BOOT_PAYLOADS file, then the helper, to the ELF loader. The helper is
-# checked by its own port (9120), never by connecting to the loader (a connect counts as a send).
+# checked by its own port (9130), never by connecting to the loader (a connect counts as a send).
 ps4-restore: preflight engine
 	@test -n "$(PS4_HOST)" || { echo "usage: make ps4-restore PS4_HOST=<ps4 ip> [PS4_BOOT_PAYLOADS=...]"; exit 1; }
 	@for f in $(PS4_BOOT_PAYLOADS); do \
@@ -92,8 +92,8 @@ ps4-restore: preflight engine
 	done
 	@echo "== the helper"
 	@engine/target/debug/ps4upload-engine send-payload --host $(PS4_HOST) --port $(PS4_PORT) payload/ps4upload.elf
-	@for i in $$(seq 1 30); do nc -z -G 1 $(PS4_HOST) 9120 2>/dev/null && { echo "helper ready on 9120"; exit 0; }; sleep 1; done; \
-	  echo "the helper did not open 9120 in 30 s: make ps4-log PS4_HOST=$(PS4_HOST)"; exit 1
+	@for i in $$(seq 1 30); do nc -z -G 1 $(PS4_HOST) 9130 2>/dev/null && { echo "helper ready on 9130"; exit 0; }; sleep 1; done; \
+	  echo "the helper did not open 9130 in 30 s: make ps4-log PS4_HOST=$(PS4_HOST)"; exit 1
 
 smoke-ps4: engine
 	@test -n "$(PS4_HOST)" || { echo "usage: make smoke-ps4 PS4_HOST=<ps4 ip> [SMOKE_ARGS=--stop]"; exit 1; }

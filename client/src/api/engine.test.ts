@@ -72,11 +72,11 @@ describe("request", () => {
   });
 
   it("an HTTP error carries the engine's own words and the status", async () => {
-    const { fetchImpl } = answering(502, '{"error":"connect to 192.168.1.50:9120 refused"}');
+    const { fetchImpl } = answering(502, '{"error":"connect to 192.168.1.50:9130 refused"}');
     const err = await failure(request("/api/ps4/status", { fetchImpl }));
     expect(err.kind).toBe("http");
     expect(err.status).toBe(502);
-    expect(err.message).toBe("connect to 192.168.1.50:9120 refused");
+    expect(err.message).toBe("connect to 192.168.1.50:9130 refused");
   });
 
   it("an HTTP error with a plain-text body keeps the text", async () => {

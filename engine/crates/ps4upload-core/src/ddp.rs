@@ -332,8 +332,8 @@ mod tests {
     #[test]
     fn bare_hosts() {
         assert_eq!(bare_host("10.0.0.5"), "10.0.0.5");
-        assert_eq!(bare_host(" 10.0.0.5:9120 "), "10.0.0.5");
-        assert_eq!(bare_host("[fe80::1]:9120"), "fe80::1");
+        assert_eq!(bare_host(" 10.0.0.5:9130 "), "10.0.0.5");
+        assert_eq!(bare_host("[fe80::1]:9130"), "fe80::1");
         assert_eq!(bare_host("fe80::1"), "fe80::1");
         assert_eq!(bare_host("ps4.local"), "ps4.local");
     }

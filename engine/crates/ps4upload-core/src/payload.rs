@@ -10,10 +10,10 @@
 //! - **Connect first, then evict, then stream**: stopping the running helper and only then finding
 //!   the loader closed would leave a console with no helper and no way to send one.
 //! - **Evict the running helper** with `node.shutdown` (the caller's `shutdown`, over AVA1), then
-//!   wait until the old helper has really gone: port 9120 closes when its stop begins, seconds
-//!   before its process ends; the "still running" port 9121 closes only when the process is gone
+//!   wait until the old helper has really gone: port 9130 closes when its stop begins, seconds
+//!   before its process ends; the "still running" port 9131 closes only when the process is gone
 //!   (ps5upload #903: a new helper sent while the old one was still exiting took a console down).
-//!   A helper without 9121 cannot say when it is gone, so a fixed wait follows instead.
+//!   A helper without 9131 cannot say when it is gone, so a fixed wait follows instead.
 
 use std::io::Write;
 use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
@@ -47,15 +47,15 @@ pub struct Lifecycle {
     pub refused_retry: Duration,
     /// The longest the running helper is given to answer `node.shutdown`.
     pub evict_budget: Duration,
-    /// For the OS to free 9120 after the old helper exits.
+    /// For the OS to free 9130 after the old helper exits.
     pub evict_grace: Duration,
-    /// How long a helper that agreed to stop is given to close 9120.
+    /// How long a helper that agreed to stop is given to close 9130.
     pub exit_wait: Duration,
-    /// The longest 9121 is waited for (the old helper's exit watchdog allows up to 60 s).
+    /// The longest 9131 is waited for (the old helper's exit watchdog allows up to 60 s).
     pub life_wait: Duration,
-    /// After 9121 closes: the kernel's last clean-up of the process.
+    /// After 9131 closes: the kernel's last clean-up of the process.
     pub life_settle: Duration,
-    /// A helper without 9121: a fixed wait after 9120 closes.
+    /// A helper without 9131: a fixed wait after 9130 closes.
     pub no_life_settle: Duration,
     pub poll: Duration,
     /// One port probe.
@@ -136,7 +136,7 @@ fn contains(haystack: &[u8], needle: &[u8]) -> bool {
 }
 
 /// Whether `image` is the PS4Upload helper: its version marker, or the AVA1 trust slot (only the
-/// helper binds 9120, so only it contends with a running helper and is stamped).
+/// helper binds 9130, so only it contends with a running helper and is stamped).
 pub fn is_helper_image(image: &[u8]) -> bool {
     helper_image_version(image).is_some() || contains(image, AVA1_TRUST_MAGIC)
 }
@@ -602,7 +602,7 @@ mod tests {
                 asked.store(true, Ordering::SeqCst);
                 let (h, l) = held.lock().unwrap().take().unwrap();
                 let life_closed = life_closed.clone();
-                // The old helper's stop: 9120 closes first, its process (9121) ends later.
+                // The old helper's stop: 9130 closes first, its process (9131) ends later.
                 std::thread::spawn(move || {
                     std::thread::sleep(Duration::from_millis(100));
                     drop(h);

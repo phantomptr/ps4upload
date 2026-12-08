@@ -1,4 +1,4 @@
-//! The engine's AVA1 client for the PS4 helper (port 9120): one session per console, this
+//! The engine's AVA1 client for the PS4 helper (port 9130): one session per console, this
 //! engine's own identity and trust store in its data folder, pairing by the code the PS4 shows,
 //! the management calls (`node.*`, `fs.*`, `job.*`) and uploads through AVA1's upload jobs.
 

@@ -285,7 +285,7 @@ int ava1_payload_start(const glue_cfg_t *gc) {
     if (ava1_identity_load_or_create(PS4UPLOAD_AVA1_DIR "/identity", &cfg.identity) != 0) return -EIO;
     snprintf(cfg.peers_path, sizeof cfg.peers_path, "%s", PS4UPLOAD_AVA1_DIR "/peers");
     snprintf(cfg.name, sizeof cfg.name, "%s", "PS4");
-    cfg.port = AVA1_DEFAULT_PORT;
+    cfg.port = PS4UPLOAD_AVA1_PORT;
     cfg.ping_every_ms = 2000;
     cfg.dead_after_ms = 12000;
     cfg.handshake_ms = 10000;

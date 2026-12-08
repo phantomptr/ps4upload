@@ -446,8 +446,8 @@ mod tests {
     #[test]
     fn addresses_and_names_are_masked() {
         let mut r = Redactor::default();
-        let t = r.text("to 192.168.1.20:9120 from /Users/bob/x and C:\\Users\\amy\\y, v1.2.3.4.5");
-        assert_eq!(t, "to <ip-1>:9120 from ~/x and ~\\y, v1.2.3.4.5");
+        let t = r.text("to 192.168.1.20:9130 from /Users/bob/x and C:\\Users\\amy\\y, v1.2.3.4.5");
+        assert_eq!(t, "to <ip-1>:9130 from ~/x and ~\\y, v1.2.3.4.5");
         let t =
             r.text("again 192.168.1.20, [fe80::1], aa:bb:cc:dd:ee:ff, /home/eve/x PIN: 12345678");
         assert_eq!(t, "again <ip-1>, [<ip-2>], <mac>, ~/x PIN: <removed>");
