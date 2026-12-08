@@ -31,6 +31,18 @@ export async function pickPackages(title: string, filterName: string): Promise<s
   );
 }
 
+/** Pick GoldHEN cheat (.json, .shn, .mc4) and patch (.xml) files; [] when the dialog was closed. */
+export async function pickCheatFiles(title: string, filterName: string): Promise<string[]> {
+  return asList(
+    await open({
+      multiple: true,
+      directory: false,
+      title,
+      filters: [{ name: filterName, extensions: ["json", "shn", "mc4", "xml", "JSON", "SHN", "MC4", "XML"] }],
+    }),
+  );
+}
+
 /** Pick a folder to upload; [] when the dialog was closed. */
 export async function pickFolder(title: string): Promise<string[]> {
   return asList(await open({ multiple: true, directory: true, title }));

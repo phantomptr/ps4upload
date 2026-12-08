@@ -18,7 +18,9 @@ import {
   getVolumes,
   getRecentLogs,
   getTemps,
+  addCheatFile,
   backupSaves,
+  listCheats,
   listSaves,
   installFromConsole,
   installStatus,
@@ -878,5 +880,81 @@ describe("temperatures", () => {
     const { fetchImpl } = answering(501, '{"error":"not supported","reason":"unsupported"}');
     const err = await failure(getTemps("10.0.0.2", { fetchImpl }));
     expect(needsNewerHelper(err)).toBe(true);
+  });
+});
+
+describe("cheats and patches", () => {
+  it("listCheats reads each game's cheat files and patch", async () => {
+    const { calls, fetchImpl } = answering(
+      200,
+      JSON.stringify({
+        goldhen: true,
+        games: [
+          {
+            title_id: "CUSA25882",
+            name: "Some Game",
+            version: "01.16",
+            cheats: [
+              { file: "CUSA25882_01.16.json", format: "json", version: "01.16", matches: true },
+              { file: "CUSA25882_01.07.shn", format: "shn", version: "01.07", matches: false },
+              { format: "mc4" },
+            ],
+            patch: true,
+          },
+          { name: "no id" },
+          { title_id: "CUSA00004", version: "01.00", patch: true },
+        ],
+      }),
+    );
+    const list = await listCheats("192.168.1.50", { fetchImpl });
+    expect(calls[0].url).toBe(`${ENGINE_URL}/api/ps4/cheats?addr=192.168.1.50`);
+    expect(list).toEqual({
+      goldhen: true,
+      games: [
+        {
+          titleId: "CUSA25882",
+          name: "Some Game",
+          version: "01.16",
+          cheats: [
+            { file: "CUSA25882_01.16.json", format: "json", version: "01.16", matches: true },
+            { file: "CUSA25882_01.07.shn", format: "shn", version: "01.07", matches: false },
+          ],
+          patch: true,
+        },
+        { titleId: "CUSA00004", name: "CUSA00004", version: "01.00", cheats: [], patch: true },
+      ],
+    });
+  });
+
+  it("listCheats: no GoldHEN folder", async () => {
+    const { fetchImpl } = answering(200, '{"goldhen":false,"games":[]}');
+    await expect(listCheats("10.0.0.2", { fetchImpl })).resolves.toEqual({ goldhen: false, games: [] });
+  });
+
+  it("addCheatFile posts the file and reads the transfer and folder", async () => {
+    const { calls, fetchImpl } = answering(
+      200,
+      '{"id":"t3","dest":"/data/GoldHEN/cheats/json","title_id":"CUSA00004","version":"01.07","format":"json"}',
+    );
+    const added = await addCheatFile("10.0.0.2", "/home/me/CUSA00004_01.07.json", { fetchImpl });
+    expect(calls[0]).toEqual({
+      url: `${ENGINE_URL}/api/ps4/cheats/add`,
+      method: "POST",
+      body: { addr: "10.0.0.2", src: "/home/me/CUSA00004_01.07.json" },
+    });
+    expect(added).toEqual({
+      id: "t3",
+      dest: "/data/GoldHEN/cheats/json",
+      titleId: "CUSA00004",
+      version: "01.07",
+      format: "json",
+    });
+  });
+
+  it("addCheatFile: a name GoldHEN would not read is bad_name", async () => {
+    const { fetchImpl } = answering(400, '{"error":"GoldHEN reads ...","reason":"bad_name"}');
+    const err = await failure(addCheatFile("10.0.0.2", "/home/me/cheat.json", { fetchImpl }));
+    expect(err.status).toBe(400);
+    expect(err.reason).toBe("bad_name");
   });
 });

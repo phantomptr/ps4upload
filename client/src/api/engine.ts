@@ -21,7 +21,8 @@ export type EngineReason =
   | "not_found"
   | "unreachable"
   | "refused"
-  | "not_a_package";
+  | "not_a_package"
+  | "bad_name";
 
 export class EngineError extends Error {
   readonly kind: EngineErrorKind;
@@ -1136,4 +1137,102 @@ function temp(v: unknown): number | null {
 export async function getTemps(addr: string, opts?: RequestOptions): Promise<Temps> {
   const json = obj(await request(`/api/ps4/temps?addr=${q(addr)}`, opts));
   return { cpu: temp(json.cpu), soc: temp(json.soc) };
+}
+
+// ---------------------------------------------------------------- Cheats and patches (GoldHEN)
+
+/** A cheat file GoldHEN reads for one game version. */
+export interface CheatFile {
+  file: string;
+  /** "json", "shn" or "mc4". */
+  format: string;
+  /** The game version the file is for ("01.07"). */
+  version: string;
+  /** The file is for the version installed now. */
+  matches: boolean;
+}
+
+/** An installed game that has a cheat or patch file. */
+export interface CheatGame {
+  titleId: string;
+  name: string;
+  /** The installed version. */
+  version: string;
+  cheats: CheatFile[];
+  /** It has a patch file (one file for every version). */
+  patch: boolean;
+}
+
+export interface CheatsList {
+  /** false: GoldHEN's folder is not on this PS4. */
+  goldhen: boolean;
+  games: CheatGame[];
+}
+
+/** The installed games that have a GoldHEN cheat or patch file. */
+export async function listCheats(
+  addr: string,
+  opts?: RequestOptions,
+): Promise<CheatsList> {
+  const json = obj(
+    await request(`/api/ps4/cheats?addr=${q(addr)}`, { timeoutMs: 30000, ...opts }),
+  );
+  const games: CheatGame[] = [];
+  for (const item of Array.isArray(json.games) ? json.games : []) {
+    const o = obj(item);
+    const titleId = str(o, "title_id");
+    if (!titleId) continue;
+    const cheats: CheatFile[] = [];
+    for (const c of Array.isArray(o.cheats) ? o.cheats : []) {
+      const co = obj(c);
+      const file = str(co, "file");
+      if (!file) continue;
+      cheats.push({
+        file,
+        format: str(co, "format") ?? "",
+        version: str(co, "version") ?? "",
+        matches: co.matches === true,
+      });
+    }
+    games.push({
+      titleId,
+      name: str(o, "name") ?? titleId,
+      version: str(o, "version") ?? "",
+      cheats,
+      patch: o.patch === true,
+    });
+  }
+  return { goldhen: json.goldhen !== false, games };
+}
+
+export interface CheatAdded {
+  /** The transfer that copies it (follow it in `listTransfers`). */
+  id: string;
+  /** The PS4 folder it goes to. */
+  dest: string;
+  titleId: string;
+  /** The game version a cheat file is for; undefined for a patch. */
+  version?: string;
+  format: string;
+}
+
+/** Copy a cheat or patch file (`src`, a path on this computer) to GoldHEN's folder. A name GoldHEN
+ *  would not read: 400 `bad_name`. */
+export async function addCheatFile(
+  addr: string,
+  src: string,
+  opts?: RequestOptions,
+): Promise<CheatAdded> {
+  const json = obj(
+    await request("/api/ps4/cheats/add", { method: "POST", json: { addr, src }, ...opts }),
+  );
+  const id = str(json, "id");
+  if (!id) throw new EngineError("bad_response", "/api/ps4/cheats/add: no id");
+  return {
+    id,
+    dest: str(json, "dest") ?? "",
+    titleId: str(json, "title_id") ?? "",
+    version: str(json, "version"),
+    format: str(json, "format") ?? "",
+  };
 }
