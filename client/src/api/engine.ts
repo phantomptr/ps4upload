@@ -1814,6 +1814,7 @@ export async function waitForJob(
     if (job.state === "done" || job.state === "failed" || job.state === "cancelled") return job;
     await new Promise<void>((r) => setTimeout(r, opts.pollMs ?? 500));
   }
+}
 
 /** One package on this computer, read by the engine; with `addr`, compared with that PS4. */
 export interface PackageDetails extends LibraryPackage {
