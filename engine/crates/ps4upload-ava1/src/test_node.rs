@@ -56,6 +56,8 @@ struct NodeState {
     fan_sets: u64,
     /// Account state per user slot 1 and 2 (slot 2 starts activated): (account id, env, flag).
     accounts: Option<[AccountKeys; 2]>,
+    /// The offline sign-in's backup on the stand-in PS4 (slot 2 is the foreground user).
+    np_backup: bool,
 }
 
 /// The stand-in PS4's processes: (pid, name, kind, protected).
@@ -398,6 +400,44 @@ fn handle_text(method: u16, body: &[u8], state: &Mutex<NodeState>) -> Option<Rpc
             text(
                 json!({ "ok": true, "slot": slot, "user_id": 0x1000_0000 + slot, "before": before, "after": after }),
             )
+        }
+        gen::METHOD_PROFILE_NP_STATE
+        | gen::METHOD_PROFILE_NP_BACKUP
+        | gen::METHOD_PROFILE_NP_RESTORE => {
+            // Slot 2 is the foreground user, activated; slot 1 another user; no other slots.
+            let mut st = state.lock().unwrap();
+            let slot = b["slot"].as_u64().unwrap_or(0);
+            if !(1..=2).contains(&slot) {
+                return Some(text(json!({ "ok": false, "err": "no_user" })));
+            }
+            let uid = 0x1000_0000 + slot;
+            match method {
+                gen::METHOD_PROFILE_NP_STATE => text(json!({
+                    "ok": true, "slot": slot, "user_id": uid, "activated": slot == 2,
+                    "signed_in": false, "online_id": "", "dob": "", "sub_account": 0,
+                    "offline_adult": null, "age": null, "login_flag": 6,
+                    "files": { "auth_dat": false, "config_dat": true, "account_dat": false, "token_dat": false },
+                    "backup": slot == 2 && st.np_backup, "backup_slot": if slot == 2 && st.np_backup { 2 } else { 0 },
+                })),
+                gen::METHOD_PROFILE_NP_BACKUP if slot != 2 => {
+                    text(json!({ "ok": false, "err": "not_foreground" }))
+                }
+                gen::METHOD_PROFILE_NP_BACKUP => {
+                    let created = !st.np_backup;
+                    st.np_backup = true;
+                    text(
+                        json!({ "ok": true, "slot": 2, "user_id": uid, "created": created,
+                                 "text": "ps4upload-np-backup 1\nuid 268435458\nslot 1\n" }),
+                    )
+                }
+                _ if slot != 2 || !st.np_backup => text(json!({ "ok": false, "err": "no_backup" })),
+                _ => {
+                    st.np_backup = false;
+                    text(
+                        json!({ "ok": true, "slot": 2, "user_id": uid, "written": 9, "failed": 0, "skipped": 0 }),
+                    )
+                }
+            }
         }
         gen::METHOD_HW_FAN_THRESHOLD => {
             let mut st = state.lock().unwrap();

@@ -101,6 +101,17 @@ pub const CATALOG: &[CatalogEntry] = &[
         asset_hint: "nanodns-ps4.elf",
         homepage: "https://github.com/drakmor/nanoDNS",
     },
+    CatalogEntry {
+        id: "np-fake-signin",
+        name: "np-fake-signin",
+        role: "Offline PlayStation Network sign-in (Users › Sign in offline)",
+        host: "git.etawen.dev",
+        owner: "earthonion",
+        repo: "np-fake-signin",
+        // Its releases carry np-fake-signin-ps4.elf and -ps5.elf: the hint picks the PS4 build.
+        asset_hint: "np-fake-signin-ps4",
+        homepage: "https://git.etawen.dev/earthonion/np-fake-signin",
+    },
 ];
 
 /// `GET /api/payloads/catalog` → `{"payloads":[{id, name, role, host, owner, repo, asset_hint,
@@ -163,6 +174,9 @@ pub struct Version {
     pub path: String,
     pub size: u64,
     pub downloaded_at: u64,
+    /// The file's SHA-256 (hex), shown before it is sent ("" for a copy kept by an older engine).
+    #[serde(default)]
+    pub sha256: String,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -545,6 +559,15 @@ fn newest(list: &[Release]) -> Option<&Release> {
         .or_else(|| list.iter().find(|r| !r.asset_url.is_empty()))
 }
 
+/// SHA-256 of `b` as lowercase hex.
+pub fn sha256_hex(b: &[u8]) -> String {
+    use sha2::Digest;
+    sha2::Sha256::digest(b)
+        .iter()
+        .map(|x| format!("{x:02x}"))
+        .collect()
+}
+
 fn safe_name(s: &str) -> String {
     s.chars()
         .map(|c| {
@@ -631,6 +654,7 @@ fn download_inner(root: &Path, s: &Source, tag: Option<String>) -> Result<Versio
         path: path.display().to_string(),
         size: bytes.len() as u64,
         downloaded_at: now(),
+        sha256: sha256_hex(&bytes),
     };
     let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut k = kept_of(root, &s.id);
@@ -645,6 +669,38 @@ fn download_inner(root: &Path, s: &Source, tag: Option<String>) -> Result<Versio
     k.current = v.tag.clone();
     write_json(&root.join(&s.id).join("versions.json"), &k).map_err(internal)?;
     Ok(v)
+}
+
+/// The newest release of a catalog entry, downloaded and kept like any source's (the entry is
+/// added as a source first when it is not one yet). For the offline sign-in (np_signin.rs).
+pub(crate) async fn fetch_catalog_newest(
+    st: &AppState,
+    cid: &str,
+) -> Result<Version, Box<Response>> {
+    let root = root(st)?;
+    let Some(c) = CATALOG.iter().find(|c| c.id == cid) else {
+        return Err(Box::new(not_found(cid)));
+    };
+    let s = Source {
+        id: c.id.into(),
+        name: c.name.into(),
+        host: c.host.into(),
+        owner: c.owner.into(),
+        repo: c.repo.into(),
+        asset_hint: c.asset_hint.into(),
+    };
+    {
+        let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let mut all = sources_of(&root);
+        if !all.iter().any(|x| x.id == s.id) {
+            all.push(s.clone());
+            write_json(&root.join("sources.json"), &all).map_err(|e| Box::new(internal(e)))?;
+        }
+    }
+    match tokio::task::spawn_blocking(move || download_blocking(&root, &s, None)).await {
+        Ok(r) => r,
+        Err(_) => Err(Box::new(internal("the download stopped"))),
+    }
 }
 
 /// `POST /api/payloads/sources/{id}/download {tag?}` → the source (as listed), the download now

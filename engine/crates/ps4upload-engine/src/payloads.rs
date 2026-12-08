@@ -54,9 +54,9 @@ pub(crate) fn busy() -> Response {
 #[derive(Deserialize)]
 pub struct SendBody {
     #[serde(alias = "host", alias = "console")]
-    addr: Option<String>,
-    path: Option<String>,
-    port: Option<u32>,
+    pub(crate) addr: Option<String>,
+    pub(crate) path: Option<String>,
+    pub(crate) port: Option<u32>,
 }
 
 /// `POST /api/ps4/payloads/send {addr, path, port?}` → `{ok, bytes, port, helper, status}`.

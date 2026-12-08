@@ -270,6 +270,17 @@
         ],
         "description": "One check of one package: `ok`, `warn` (the user may still go ahead) or `unknown` (it could\nnot be checked)."
       },
+      "CheckBody": {
+        "properties": {
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "ChmodBody": {
         "properties": {
           "addr": {
@@ -2130,6 +2141,43 @@
         ],
         "type": "object"
       },
+      "SigninBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "path": {
+            "description": "The sign-in file on this computer (from `/fetch`, or one the user picked).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "port": {
+            "description": "The ELF loader's port (9021 when left out).",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "slot": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "SnapshotReq": {
         "properties": {
           "addr": {
@@ -2902,6 +2950,28 @@
             "x-aliases": [
               "host",
               "console"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "engine.np_signin.RestoreBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "slot": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
             ]
           }
         },
@@ -9594,6 +9664,408 @@
         "summary": "The notifications the helper showed on the PS4",
         "tags": [
           "messages"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/ps4/np/check": {
+      "post": {
+        "description": "`POST /api/ps4/np/check {path}` → `{file, size, sha256, elf, known_good, wrong}`: what a local\n.elf is, before it is sent. `wrong` names a build that must not go to a PS4 (a PS5 build, or an\nolder PS4 one) with its version.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "What a sign-in .elf on this computer is: size, SHA-256, known wrong builds",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/ps4/np/fetch": {
+      "post": {
+        "description": "`POST /api/ps4/np/fetch` → `{tag, file, path, size, sha256, info}`: the newest release's PS4\nbuild, downloaded and kept under Payloads › sources (np-fake-signin), with what it is (`info`\nas `/check` gives it). The releases cannot be reached: 502 `repos_unreachable`.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "file": {},
+                    "info": {},
+                    "path": {},
+                    "sha256": {},
+                    "size": {},
+                    "tag": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error",
+            "description": "Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Download the newest PS4 build of the offline sign-in payload (kept under Payloads)",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/np/restore": {
+      "post": {
+        "description": "`POST /api/ps4/np/restore {addr, slot}` → the helper's `{ok, slot, user_id, written, failed,\nskipped}`: puts back what the PS4's backup holds (every value readable before the sign-in;\n`skipped` ones were not, and stay as the sign-in wrote them), removes the files that were not\nthere before, and keeps the backup as `.restored`. No backup: 404 `not_found`. Part of it\ncould not be put back: 409 `io`, the backup kept for another try. Restart the PS4 afterwards.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.np_signin.RestoreBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Undo the offline sign-in from the PS4's backup",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/ps4/np/signin": {
+      "post": {
+        "description": "`POST /api/ps4/np/signin {addr, slot, path, port?}` → `{ok, slot, user_id, backup:{created,\ncopy}, sent:{bytes, port}, sha256}`. In order: the file must be an ELF and not a known wrong\nbuild (400 `wrong_build`); the helper keeps on the PS4 what the sign-in overwrites (the user\nmust be the one using the PS4, 409 `not_foreground`, and activated, 409 `not_activated`; a\nbackup it cannot take, 409 `io`: nothing is sent); the engine keeps a copy of that backup\n(`copy`, a file name in its data folder, \"\" when the backup was too big to answer with); then\nthe file goes to the ELF loader. The PS4 must be restarted afterwards.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SigninBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "slot": {
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "backup": {
+                          "properties": {
+                            "copy": {},
+                            "created": {}
+                          },
+                          "type": "object"
+                        },
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "sent": {
+                          "properties": {
+                            "bytes": {},
+                            "port": {}
+                          },
+                          "type": "object"
+                        },
+                        "sha256": {},
+                        "slot": {
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "user_id": {}
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "bytes": {},
+                        "helper": {},
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "port": {},
+                        "status": {}
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "code": {},
+                        "error": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not implemented"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error",
+            "description": "Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Offline sign-in: the PS4 backs up what it changes, then the payload is sent",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/np/state": {
+      "get": {
+        "description": "`GET /api/ps4/np/state?addr=&slot=` → the helper's `{ok, slot, user_id, activated,\nsigned_in, online_id, dob, sub_account, offline_adult, age, login_flag, files:{auth_dat,\nconfig_dat, account_dat, token_dat}, backup, backup_slot}`: the user's sign-in state, read\nfrom the registry and the files (unreadable numbers are null).",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          {
+            "in": "query",
+            "name": "slot",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "A user's offline PlayStation Network sign-in state (read only)",
+        "tags": [
+          "consoles"
         ],
         "x-ps4upload": {
           "access": "loopback",
