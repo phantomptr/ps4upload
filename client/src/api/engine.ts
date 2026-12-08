@@ -87,6 +87,8 @@ export interface RequestOptions {
   /** Sent as JSON. */
   json?: unknown;
   timeoutMs?: number;
+  /** A background check: a failure is not kept for a bug report (it would repeat every poll). */
+  quiet?: boolean;
   /** For tests. */
   fetchImpl?: FetchLike;
   baseUrl?: string;
@@ -130,7 +132,7 @@ export async function request<T = unknown>(
   try {
     return await requestOnce<T>(path, opts);
   } catch (e) {
-    if (e instanceof EngineError && failureListener) {
+    if (e instanceof EngineError && failureListener && !opts.quiet) {
       try {
         failureListener(opts.method ?? "GET", path, e);
       } catch {

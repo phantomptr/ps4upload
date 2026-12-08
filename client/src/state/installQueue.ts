@@ -14,6 +14,8 @@ import {
   uninstall,
 } from "../api/engine";
 import { logAction } from "../lib/appLog";
+import { useActivity } from "./activity";
+import { tr } from "./lang";
 import {
   installReducer,
   newItems,
@@ -21,6 +23,7 @@ import {
   startFailure,
   type InstallAction,
   type InstallItem,
+  type InstallProblem,
   type InstallSource,
 } from "../lib/install";
 
@@ -57,6 +60,11 @@ export const useInstallQueue = create<InstallQueueStore>((set, get) => ({
     void pump();
   },
 }));
+
+/** An install problem in words, for the history. */
+function problemWords(p: InstallProblem): string {
+  return [tr(p.key, p.params), p.also ? tr(p.also) : ""].filter(Boolean).join(" ");
+}
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
@@ -104,6 +112,12 @@ async function runOne(item: InstallItem): Promise<void> {
 
   dispatch({ type: "starting", id });
   logAction(`install: start ${item.name} (${item.source})`);
+  const activity = useActivity.getState();
+  const act = activity.start(item.source === "computer" ? "install" : "install_file", item.name, {
+    addr: item.addr,
+    detail: item.path,
+    totalBytes: item.size || undefined,
+  });
   let task: string;
   try {
     const info =
@@ -121,6 +135,9 @@ async function runOne(item: InstallItem): Promise<void> {
         titleId: e instanceof EngineError ? e.titleId : undefined,
       });
     else dispatch({ type: "failed", id, problem: r });
+    activity.finish(act, "failed", {
+      error: r === "already" ? tr("install_state_already") : problemWords(r),
+    });
     logAction(
       `install: ${item.name}: ${r === "already" ? "already installed" : r.key}`,
     );
@@ -131,11 +148,9 @@ async function runOne(item: InstallItem): Promise<void> {
     await sleep(POLL_MS);
     if (current(id)?.state !== "installing") break;
     try {
-      dispatch({
-        type: "progress",
-        id,
-        status: await installStatus(item.addr, task),
-      });
+      const status = await installStatus(item.addr, task);
+      dispatch({ type: "progress", id, status });
+      if (status.length > 0) activity.update(act, { bytes: status.transferred, totalBytes: status.length });
     } catch (e) {
       dispatch({
         type: "poll_failed",
@@ -147,6 +162,10 @@ async function runOne(item: InstallItem): Promise<void> {
 
   const end = current(id);
   logAction(`install: ${item.name}: ${end?.state ?? "removed"}`);
+  if (end?.state === "done") activity.finish(act, "done", { totalBytes: end.size || end.length || undefined });
+  else if (end?.state === "failed")
+    activity.finish(act, "failed", { error: end.problem ? problemWords(end.problem) : undefined });
+  else activity.finish(act, "stopped");
   if (end?.state === "done") {
     // The Games screen shows it without a manual refresh.
     void listGames(item.addr, true)

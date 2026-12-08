@@ -24,6 +24,7 @@ import { Card, PageHeader } from "../components/Card";
 import { Dialog } from "../components/Dialog";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { logAction } from "../lib/appLog";
+import { errorWords, followTransfers, useActivity } from "../state/activity";
 import { isDesktopApp, pickSaveFolder, showInFolder } from "../lib/desktop";
 import { errorText, needsConnection } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
@@ -189,12 +190,16 @@ function SavesView({ addr }: { addr: string }) {
     for (const id of titleIds) {
       setRows((r) => ({ ...r, [id]: { state: "working" } }));
       logAction(`saves: back up ${id}`);
+      const { start, finish } = useActivity.getState();
+      const act = start("save_backup", games.get(id)?.name ?? id, { addr, detail: dest });
       try {
         const b = await backupSaves(addr, id, dest);
+        finish(act, "done", { detail: b.folder || dest });
         if (b.folder) safeSetItem(lastBackupKey(id), b.folder);
         setRows((r) => ({ ...r, [id]: { state: "done", folder: b.folder } }));
         done++;
       } catch (e) {
+        finish(act, "failed", { error: errorWords(e) });
         setRows((r) => ({
           ...r,
           [id]: { state: "error", text: backupError(tr, e) },
@@ -252,8 +257,12 @@ function SavesView({ addr }: { addr: string }) {
     logAction(`saves: restore ${titleId}`);
     let safety: string | undefined;
     let skipped: string[] = [];
+    const { start, finish } = useActivity.getState();
+    const act = start("save_restore", games.get(titleId)?.name ?? titleId, { addr, detail: folder });
     try {
       const res = await restoreSaves(addr, titleId, folder);
+      // The history follows the uploads that put the saves back, even after this screen closes.
+      followTransfers(act, res.transfers);
       safety = res.safetyBackup;
       skipped = res.skipped.map((s) => s.user);
       for (;;) {
@@ -288,6 +297,7 @@ function SavesView({ addr }: { addr: string }) {
         return;
       }
     } catch (e) {
+      finish(act, "failed", { error: errorWords(e) });
       if (!alive.current) return;
       setRows((r) => ({
         ...r,

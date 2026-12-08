@@ -4,6 +4,8 @@ import { HashRouter } from "react-router";
 import App from "./App";
 // Starts keeping failed engine calls for a bug report.
 import "./lib/appLog";
+// Sets the theme before the first paint.
+import "./state/settings";
 import "./index.css";
 
 // A hash router: the desktop app loads index.html from its own files and a phone's WebView

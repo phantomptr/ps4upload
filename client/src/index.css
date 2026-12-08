@@ -6,7 +6,8 @@
  *
  * Theme tokens are used everywhere through `var(--color-*)` in Tailwind's arbitrary values
  * (`bg-[var(--color-surface)]`). They live on :root, not in Tailwind's @theme, so Tailwind never
- * inlines them and a later theme switch reaches every class. Dark only for now.
+ * inlines them and a later theme switch reaches every class. Dark by default; the light colours
+ * below apply with `data-theme="light"` on <html> (state/settings.ts).
  */
 
 @theme {
@@ -64,6 +65,42 @@
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --color-surface: rgb(0 0 0 / 0.03);
+  --color-surface-2: #ffffff;
+  --color-surface-3: rgb(0 0 0 / 0.07);
+  --color-surface-raised: #ffffff;
+  --color-float: rgb(255 255 255 / 0.97);
+  --color-canvas: rgb(0 0 0 / 0.025);
+  --glass-edge: rgb(0 0 0 / 0.08);
+  --color-pill: rgb(0 0 0 / 0.08);
+
+  --color-border: rgb(0 0 0 / 0.1);
+  --color-border-strong: rgb(0 0 0 / 0.2);
+  --color-muted: #5f5f66;
+  --color-text: #1d1d1f;
+  --color-accent: #0064d2;
+  --color-accent-contrast: #ffffff;
+  --color-accent-soft: rgb(0 113 227 / 0.12);
+  --color-accent-bright: #0071e3;
+  --accent-fill: linear-gradient(#0071e3, #0071e3);
+
+  --color-good: #1a7f43;
+  --color-good-soft: rgb(26 127 67 / 0.12);
+  --color-warn: #8a5200;
+  --color-warn-soft: rgb(214 140 30 / 0.16);
+  --color-bad: #c4252f;
+  --color-bad-soft: rgb(215 0 21 / 0.1);
+
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.05);
+  --shadow-2: 0 10px 30px -10px rgb(0 0 0 / 0.22), 0 0 0 0.5px rgb(0 0 0 / 0.12);
+  --edge-highlight: inset 0 0 0 0 transparent;
+
+  --atmosphere-base: #f5f5f7;
 }
 
 * {
@@ -162,10 +199,11 @@ body {
 .safe-top { padding-top: var(--safe-top); }
 .safe-bottom { padding-bottom: var(--safe-bottom); }
 
-/* Room under a phone's page for the floating bottom bar. */
+/* Room under a phone's page for the floating bottom bar (and the running-jobs pill above it). */
 :root { --float-bottom: 0px; }
 @media (max-width: 767.98px) {
   :root { --float-bottom: calc(88px + var(--safe-bottom)); }
+  .has-run-pill { --float-bottom: calc(88px + 3.25rem + var(--safe-bottom)); }
 }
 
 ::selection {

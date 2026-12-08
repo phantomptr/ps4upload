@@ -47,11 +47,13 @@ import {
 } from "../lib/desktop";
 import { errorText, needsConnection } from "../lib/errorText";
 import { formatBytes, percent } from "../lib/format";
-import { crumbs, join, normalize, parent, sortEntries, validName } from "../lib/ps4Path";
+import { crumbs, join, localBaseName, normalize, parent, sortEntries, validName } from "../lib/ps4Path";
 import { isPackagePath } from "../lib/install";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
+import { errorWords, followTransfers, setStopper, useActivity } from "../state/activity";
 import { useInstallQueue } from "../state/installQueue";
 import { useLangStore, useTr } from "../state/lang";
+import { useSettings } from "../state/settings";
 import { useSelectedConsole } from "../state/selectedConsole";
 
 const PAGE = 200;
@@ -111,7 +113,10 @@ function Browser({ addr }: { addr: string }) {
   const tr = useTr();
   const lang = useLangStore((s) => s.lang);
   const desktop = isDesktopApp();
-  const [path, setPathState] = useState(() => normalize(safeGetItem(pathKey(addr)) ?? "/"));
+  // The start folder from Settings when one is set, else the folder open last time.
+  const [path, setPathState] = useState(() =>
+    normalize(useSettings.getState().startFolder || (safeGetItem(pathKey(addr)) ?? "/")),
+  );
   const [listing, setListing] = useState<Listing>({ state: "loading" });
   const [space, setSpace] = useState<FreeSpace | null>(null);
   const [ask, setAsk] = useState<Ask | null>(null);
@@ -179,11 +184,14 @@ function Browser({ addr }: { addr: string }) {
       const dest = pathRef.current;
       let added = 0;
       let firstError: unknown = null;
+      const { start, finish } = useActivity.getState();
       for (const src of sources) {
         try {
-          await createTransfer(addr, src, dest);
+          const id = await createTransfer(addr, src, dest);
+          followTransfers(start("upload", localBaseName(src), { addr, detail: dest, transfers: [id] }), [id]);
           added++;
         } catch (e) {
+          finish(start("upload", localBaseName(src), { addr, detail: dest }), "failed", { error: errorWords(e) });
           firstError ??= e;
         }
       }
@@ -298,12 +306,30 @@ function Browser({ addr }: { addr: string }) {
     if (!dest) return;
     logAction(`download: ${src}`);
     setDownload({ name: entry.name, path: dest, done: 0, total: entry.size, finished: false });
+    const { start, update, finish } = useActivity.getState();
+    const act = start("download", entry.name, { addr, detail: dest, totalBytes: entry.size });
+    const abort = new AbortController();
+    setStopper(act, () => abort.abort());
+    let shown = 0;
     try {
-      await downloadToPath(downloadUrl(addr, src), dest, (done, total) =>
-        setDownload((d) => (d ? { ...d, done, total: total || d.total } : d)),
+      const bytes = await downloadToPath(
+        downloadUrl(addr, src),
+        dest,
+        (done, total) => {
+          setDownload((d) => (d ? { ...d, done, total: total || d.total } : d));
+          // The history's progress, about once a second.
+          const now = Date.now();
+          if (now - shown >= 1000) {
+            shown = now;
+            update(act, { bytes: done, totalBytes: total || entry.size });
+          }
+        },
+        abort.signal,
       );
+      finish(act, "done", { bytes, totalBytes: bytes });
       setDownload((d) => (d ? { ...d, finished: true } : d));
     } catch (e) {
+      finish(act, abort.signal.aborted ? "stopped" : "failed", abort.signal.aborted ? {} : { error: errorWords(e) });
       setDownload((d) =>
         d ? { ...d, finished: true, error: e instanceof Error ? e.message : String(e) } : d,
       );

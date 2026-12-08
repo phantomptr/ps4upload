@@ -18,6 +18,7 @@ import {
 import { Button } from "../components/Button";
 import { Card, PageHeader, StatusDot } from "../components/Card";
 import { logAction } from "../lib/appLog";
+import { track } from "../state/activity";
 import { checkConsoleAddress } from "../lib/consoleAddress";
 import { errorText } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
@@ -317,7 +318,7 @@ function ConsoleCard({
     setSending(true);
     setSendResult(null);
     try {
-      await sendHelper(c.addr);
+      await track("helper", c.name || c.addr, { addr: c.addr }, () => sendHelper(c.addr));
       logAction("send helper");
       setSendResult({ ok: true, text: tr("helper_sent") });
       // The helper needs a few seconds to start before it answers.

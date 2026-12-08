@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from "react-router";
 import AppShell from "./layout/AppShell";
 import About from "./screens/About";
+import Activity from "./screens/Activity";
 import Connection from "./screens/Connection";
 import BugReport from "./screens/BugReport";
 import Changelog from "./screens/Changelog";
@@ -24,6 +25,7 @@ export default function App() {
         <Route path="/connection" element={<Connection />} />
         <Route path="/files" element={<Files />} />
         <Route path="/transfers" element={<Transfers />} />
+        <Route path="/activity" element={<Activity />} />
         <Route path="/upload" element={<Navigate to="/transfers" replace />} />
         <Route path="/library" element={<Library />} />
         <Route path="/install" element={<Install />} />

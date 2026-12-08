@@ -1,14 +1,17 @@
 import { Link, NavLink, Outlet } from "react-router";
 import { useTr } from "../state/lang";
 import { ThanksButton } from "../components/SupportButton";
+import { Toaster } from "../components/Toaster";
+import { PhoneRunningPill, SidebarRunning, useRunning } from "../components/RunningJobs";
 import { HELP_ITEMS, NAV_ITEMS, PHONE_NAV_ITEMS } from "./navItems";
 
 /** Desktop: a sidebar beside the page, with Thanks & Support and the version (About) at its foot. Phone (narrower than md): the page with a floating
  *  bottom bar holding the same screens but Bug Report (reached from Settings there). */
 export default function AppShell() {
   const tr = useTr();
+  const anyRunning = useRunning().length > 0;
   return (
-    <div className="flex h-full">
+    <div className={anyRunning ? "has-run-pill flex h-full" : "flex h-full"}>
       <aside className="shell-sidebar hidden w-60 shrink-0 flex-col md:flex">
         <div className="flex h-16 items-center gap-3 px-5">
           <img src="./logo-square.png" alt="" className="h-8 w-8 rounded-lg" />
@@ -37,6 +40,7 @@ export default function AppShell() {
             </ul>
           ))}
         </nav>
+        <SidebarRunning />
         <div className="px-5 pt-4">
           <ThanksButton />
         </div>
@@ -57,6 +61,9 @@ export default function AppShell() {
           <Outlet />
         </div>
       </main>
+
+      <PhoneRunningPill />
+      <Toaster />
 
       <nav
         aria-label={tr("nav_label")}
