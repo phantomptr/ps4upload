@@ -35,3 +35,7 @@ firmware are not tested yet.
 - **Library.** Choose folders of .pkg files on your computer and see them by game, with what each
   one is (game, update, add-on), its version and whether the PS4 has it, has an older version, or
   is missing its game. Install one package, every newer update, or everything not on the PS4. Tested on a PS4 Pro.
+- **Remote Play (in progress).** A Remote Play screen: pair once with the number from the PS4's
+  Add Device screen, then play the PS4 in the app with its picture and sound, using a controller
+  connected to the computer or the keyboard, in a window or full screen (720p, or 1080p on a PS4
+  Pro). Wake a PS4 in rest mode from the app. Not tried on a PS4 yet.

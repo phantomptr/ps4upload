@@ -6,6 +6,7 @@ import BugReport from "./screens/BugReport";
 import Games from "./screens/Games";
 import Install from "./screens/Install";
 import Library from "./screens/Library";
+import RemotePlay from "./screens/RemotePlay";
 import Saves from "./screens/Saves";
 import Cheats from "./screens/Cheats";
 import Files from "./screens/Files";
@@ -24,6 +25,7 @@ export default function App() {
         <Route path="/library" element={<Library />} />
         <Route path="/install" element={<Install />} />
         <Route path="/games" element={<Games />} />
+        <Route path="/play" element={<RemotePlay />} />
         <Route path="/saves" element={<Saves />} />
         <Route path="/cheats" element={<Cheats />} />
         <Route path="/logs" element={<Logs />} />

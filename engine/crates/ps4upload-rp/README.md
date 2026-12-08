@@ -18,6 +18,14 @@ itself ported from two projects. The layout is kept close to PS5Upload's so late
 | `rp_stream/{mod,takion,crypto,fec,video,audio,mic,feedback,keyboard,proto}.rs` | the same files | [chiaki-ng](https://github.com/streetpea/chiaki-ng) (the Chiaki and chiaki-ng authors) | AGPL-3.0-only, `LICENSES/AGPL-3.0.txt` |
 | `rp_stream/guard.rs`, `rp_stream/pad_pace.rs`, `rp_login_pin.rs`, `net.rs`, `wake.rs`, `lib.rs` | PS5Upload's own code | | GPL-3.0-or-later |
 
+Outside this crate, the engine's Remote Play routes and the app's Remote Play screen use it:
+
+| File | From PS5Upload | Licence |
+|---|---|---|
+| `ps4upload-engine/src/rp_ws.rs` (the WebSocket: framing, the stream sink, pad input) | a trimmed port of `ps5upload-engine/src/rp_stream_api.rs` | AGPL-3.0-only, `LICENSES/AGPL-3.0.txt` |
+| `ps4upload-engine/src/rp.rs` (pairing, the stored pairing, wake, start/stop/status) | PS5Upload's own code (`rp_control.rs`), rewritten | GPL-3.0-or-later |
+| `client/src/lib/rpStream.ts`, `rpFrames.ts`, `rpPad.ts` (WebCodecs decoding, records, controller mapping) | PS5Upload's own code (`client/src/lib/remotePlayStream.ts`, `rpCodec.ts`), H.264 path only | GPL-3.0-or-later |
+
 Each ported file keeps its licence header unchanged. The AGPL-3.0-only parts are linked into
 GPL-3.0-or-later PS4Upload as PS5Upload does (GPLv3 section 13); the AGPL's network clause applies
 to them.

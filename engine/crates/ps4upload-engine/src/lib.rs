@@ -16,6 +16,8 @@ pub mod games;
 pub mod library;
 pub mod logs;
 pub mod pkg_host;
+pub mod rp;
+pub mod rp_ws;
 pub mod saves;
 pub mod transfers;
 
@@ -72,6 +74,8 @@ pub struct AppState {
     pub pkg_host: Arc<pkg_host::PkgHost>,
     /// The package library's parsed headers, per file.
     pub library: Arc<library::LibraryCache>,
+    /// Remote Play sessions, one per PS4.
+    pub rp: Arc<rp::RpState>,
 }
 
 impl AppState {
@@ -113,6 +117,7 @@ impl AppState {
             games: Arc::default(),
             pkg_host: Arc::default(),
             library: Arc::default(),
+            rp: Arc::default(),
         }
     }
 }
@@ -214,6 +219,16 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/volumes", get(api::volumes))
         .route("/api/ps4/temps", get(api::temps))
         .route("/api/ps4/rp/readiness", get(api::rp_readiness))
+        .route("/api/ps4/rp/regist", post(rp::regist))
+        .route("/api/ps4/rp/status", get(rp::status))
+        .route(
+            "/api/ps4/rp/forget",
+            post(rp::forget).delete(rp::forget_delete),
+        )
+        .route("/api/ps4/rp/wake", post(rp::wake))
+        .route("/api/ps4/rp/start", post(rp::start))
+        .route("/api/ps4/rp/stop", post(rp::stop))
+        .route("/api/ps4/rp/ws", get(rp_ws::ws))
         .route("/api/ps4/power", post(api::power))
         .route("/api/ps4/install", post(api::install_start))
         .route("/api/ps4/install/probe", get(api::install_probe))
@@ -266,7 +281,7 @@ fn cors() -> tower_http::cors::CorsLayer {
                 .filter_map(|o| HeaderValue::from_str(o).ok())
                 .collect::<Vec<_>>(),
         )
-        .allow_methods([Method::GET, Method::POST])
+        .allow_methods([Method::GET, Method::POST, Method::DELETE])
         .allow_headers([header::CONTENT_TYPE])
         // The app reads the PS4's refusal code from it (also in the JSON body).
         .expose_headers([header::HeaderName::from_static("x-ps4-code")])
