@@ -54,8 +54,20 @@ static void request_stop_why(const char *why) {
     pthread_mutex_unlock(&g_mu);
 }
 
-/* A fatal signal leaves its name in startup.log (open/write only: async-signal-safe), then the
- * default action runs as before. A kill -9 leaves nothing; the SONY lines show the last call. */
+/* The signal dispositions are the whole process's, and in GoldHEN's shared process other payloads
+ * live there too: what was set before is kept and put back before main returns (a handler left
+ * pointing into this payload's code after it is gone would crash whoever gets the signal next).
+ * SIGTERM is not caught: stopping the process is its owner's business. */
+static const int FATAL_SIGS[] = { SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT, SIGSYS };
+#define N_FATAL (sizeof FATAL_SIGS / sizeof FATAL_SIGS[0])
+static struct sigaction g_old_fatal[N_FATAL];
+static int g_fatal_set[N_FATAL];
+static struct sigaction g_old_pipe;
+static int g_pipe_set;
+
+/* A fatal signal leaves its name in startup.log (open/write only: async-signal-safe), then what
+ * was there before this helper (another payload's handler, or the default) gets it. A kill -9
+ * leaves nothing; the SONY lines show the last call. */
 static void on_fatal(int sig) {
     static const char hdr[] = "FATAL signal ";
     char num[4];
@@ -69,14 +81,43 @@ static void on_fatal(int sig) {
         (void)fsync(fd);
         close(fd);
     }
-    signal(sig, SIG_DFL);
+    {
+        size_t i;
+        for (i = 0; i < N_FATAL; i++)
+            if (FATAL_SIGS[i] == sig) break;
+        if (i < N_FATAL && g_fatal_set[i]) (void)sigaction(sig, &g_old_fatal[i], NULL);
+        else signal(sig, SIG_DFL);
+    }
     raise(sig);
 }
 
 static void catch_fatal(void) {
-    static const int sigs[] = { SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT, SIGSYS, SIGTERM };
     size_t i;
-    for (i = 0; i < sizeof sigs / sizeof sigs[0]; i++) signal(sigs[i], on_fatal);
+    for (i = 0; i < N_FATAL; i++) {
+        struct sigaction sa;
+        memset(&sa, 0, sizeof sa);
+        sa.sa_handler = on_fatal;
+        sigemptyset(&sa.sa_mask);
+        g_fatal_set[i] = sigaction(FATAL_SIGS[i], &sa, &g_old_fatal[i]) == 0;
+    }
+}
+
+/* Puts back what was there before, where it is still this helper's (a payload that set its own
+ * since keeps it). SIGPIPE stays ignored when the stop did not finish (`clean` 0): a session
+ * still writing to a closed socket must not end the shared process. */
+static void release_signals(int clean) {
+    size_t i;
+    struct sigaction cur;
+    for (i = 0; i < N_FATAL; i++) {
+        if (!g_fatal_set[i]) continue;
+        if (sigaction(FATAL_SIGS[i], NULL, &cur) == 0 && cur.sa_handler == on_fatal)
+            (void)sigaction(FATAL_SIGS[i], &g_old_fatal[i], NULL);
+        g_fatal_set[i] = 0;
+    }
+    if (g_pipe_set && clean) {
+        if (sigaction(SIGPIPE, NULL, &cur) == 0 && cur.sa_handler == SIG_IGN) (void)sigaction(SIGPIPE, &g_old_pipe, NULL);
+        g_pipe_set = 0;
+    }
 }
 
 /* stdout and stderr into PS4UPLOAD_STDERR_LOG (the loader gives a payload no console to print
@@ -126,10 +167,16 @@ static void *stopper_main(void *arg) {
 int main(void) {
     glue_cfg_t gc;
     uint64_t id;
-    int rc, bad;
+    int rc, bad, timed_out = 0;
 
-    /* A peer that closes a socket mid-write must not end the process. */
-    signal(SIGPIPE, SIG_IGN);
+    /* A peer that closes a socket mid-write must not end the process (put back on return). */
+    {
+        struct sigaction sa;
+        memset(&sa, 0, sizeof sa);
+        sa.sa_handler = SIG_IGN;
+        sigemptyset(&sa.sa_mask);
+        g_pipe_set = sigaction(SIGPIPE, &sa, &g_old_pipe) == 0;
+    }
 
     (void)mkdir(PS4UPLOAD_ROOT, 0777);
     start_trace("START " PS4UPLOAD_HELPER_VERSION);
@@ -163,6 +210,7 @@ int main(void) {
     if (takeover_claim(id, (int)PS4UPLOAD_AVA1_PORT) != 0) {
         notify("PS4Upload helper is already running");
         start_trace("EXIT another helper keeps port 9130");
+        release_signals(1);
         return 0;
     }
     takeover_watch_start(id, stop_by_takeover);
@@ -174,6 +222,7 @@ int main(void) {
         notifyf("PS4Upload helper could not start (error %d)", rc);
         takeover_watch_stop();
         life_port_stop();
+        release_signals(1);
         return 1;
     }
     start_tracef("READY port %d instance %llu", (int)PS4UPLOAD_AVA1_PORT, (unsigned long long)id);
@@ -188,7 +237,6 @@ int main(void) {
     {
         pthread_t t;
         struct timespec until;
-        int timed_out = 0;
         if (pthread_create(&t, NULL, stopper_main, NULL) == 0) {
             pthread_detach(t);
             clock_gettime(CLOCK_REALTIME, &until);
@@ -203,6 +251,7 @@ int main(void) {
         if (timed_out) start_tracef("STOP_WATCHDOG: the stop still runs after %d s; returning anyway", STOP_WATCHDOG_S);
     }
     life_port_stop();
+    release_signals(!timed_out);
     start_trace("STOP_END");
     /* Never exit() or _exit() here: GoldHEN's loader runs payloads inside a process it shares with
      * other payloads (FTP, DNS...), and ending the process ends them too (2026-12-07, PS4 Pro). The
