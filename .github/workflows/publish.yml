@@ -369,11 +369,21 @@ jobs:
           mkdir -p "$out"
           release_dir="client/src-tauri/target/$RUST_TARGET/release"
           bundle="$release_dir/bundle"
-          one() { # the one file matching a name pattern under the bundle folder
-            local f
-            f="$(find "$bundle" -type f -name "$1" | head -n 1)"
-            [ -n "$f" ] || { echo "::error::no $1 under $bundle"; ls -R "$bundle" || true; exit 1; }
-            printf '%s' "$f"
+          # The one file of a bundle type: only the app's own (named for productName, PS4Upload)
+          # and only at the top of that type's folder. bundle/appimage/tools/ holds Tauri's own
+          # linuxdeploy AppImages, which a search of the whole bundle tree picked instead (and
+          # then wanted a .sig for). None, or more than one, is an error, never a guess.
+          one() { # one <bundle subfolder> <name pattern>
+            local dir="$bundle/$1" f found=()
+            # A read loop, not mapfile: macOS runs bash 3.2.
+            while IFS= read -r f; do found+=("$f"); done \
+              < <(find "$dir" -mindepth 1 -maxdepth 1 -type f -name "$2" 2>/dev/null | sort)
+            if [ "${#found[@]}" -ne 1 ]; then
+              echo "::error::expected one $2 in $dir, found ${#found[@]}: ${found[*]:-none}" >&2
+              ls -R "$bundle" >&2 || true
+              exit 1
+            fi
+            printf '%s' "${found[0]}"
           }
           # Copies an installer and, with updater signing on, its .sig (Tauri writes it next to
           # the file); create-release puts the signatures in latest.json.
@@ -385,16 +395,18 @@ jobs:
           }
           case "$PLATFORM" in
             macos)
-              cp -v "$(one '*.dmg')" "$out/PS4Upload.dmg"
+              dmg="$(one dmg 'PS4Upload*.dmg')"
+              cp -v "$dmg" "$out/PS4Upload.dmg"
               # What the updater installs on a Mac: the app bundle, packed.
               if [ "$UPDATER_SIGNING" = true ]; then
-                signed "$(one '*.app.tar.gz')" PS4Upload.app.tar.gz
+                tgz="$(one macos 'PS4Upload*.app.tar.gz')"
+                signed "$tgz" PS4Upload.app.tar.gz
               fi
               cp -v "engine/target/$RUST_TARGET/release/ps4upload-engine" "$out/ps4upload-engine"
               cp -v "engine/target/$RUST_TARGET/release/ps4upload-unrar" "$out/ps4upload-unrar"
               ;;
             linux)
-              app="$(one '*.AppImage')"
+              app="$(one appimage 'PS4Upload*.AppImage')"
               # The portable zip: the AppImage, the launcher that starts it without FUSE and with
               # the white-screen fixes (scripts/release/linux-launcher.sh), and the licence.
               stage="$RUNNER_TEMP/zip"
@@ -409,13 +421,16 @@ jobs:
               # The bare AppImage too, for AppImage managers.
               signed "$app" PS4Upload.AppImage
               chmod +x "$out/PS4Upload.AppImage"
-              signed "$(one '*.deb')" PS4Upload.deb
-              signed "$(one '*.rpm')" PS4Upload.rpm
+              deb="$(one deb 'PS4Upload*.deb')"
+              signed "$deb" PS4Upload.deb
+              rpm="$(one rpm 'PS4Upload*.rpm')"
+              signed "$rpm" PS4Upload.rpm
               cp -v "engine/target/$RUST_TARGET/release/ps4upload-engine" "$out/ps4upload-engine"
               cp -v "engine/target/$RUST_TARGET/release/ps4upload-unrar" "$out/ps4upload-unrar"
               ;;
             windows)
-              signed "$(one '*-setup.exe')" PS4Upload-setup.exe
+              setup="$(one nsis 'PS4Upload*-setup.exe')"
+              signed "$setup" PS4Upload-setup.exe
               # The no-install zip: the app, its engine, the RAR helper and the PS4 helper side by
               # side (the app finds the engine next to itself, the engine the others next to itself).
               stage="$RUNNER_TEMP/zip"
