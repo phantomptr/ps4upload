@@ -127,6 +127,7 @@ const zhTW: Translations = {
   finding: "正在尋找…",
   find_consoles_hint: "在與這台裝置相同的網路中尋找 PS4。",
   found_none: "找不到 PS4。請確認它已開機並在同一個網路中，或用 IP 位址新增。",
+  found_none_ios: "在 iPhone 或 iPad 上，PS4Upload 需要「區域網路」權限才能找到 PS4：請到 設定 › 隱私權與安全性 › 區域網路 開啟，然後再找一次。",
   saved_consoles: "你的 PS4",
   no_consoles: "尚未新增 PS4。",
   ps4_default_name: "PS4",

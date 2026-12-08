@@ -127,6 +127,7 @@ const vi: Translations = {
   finding: "Đang tìm…",
   find_consoles_hint: "Tìm các máy PS4 trong cùng mạng với thiết bị này.",
   found_none: "Không tìm thấy PS4 nào. Hãy kiểm tra máy đã bật và ở cùng mạng, hoặc thêm máy bằng địa chỉ IP.",
+  found_none_ios: "Trên iPhone hoặc iPad, PS4Upload cần quyền Mạng cục bộ để tìm PS4: bật trong Cài đặt › Quyền riêng tư & Bảo mật › Mạng cục bộ, rồi tìm lại.",
   saved_consoles: "PS4 của bạn",
   no_consoles: "Chưa thêm PS4 nào.",
   ps4_default_name: "PS4",

@@ -44,7 +44,11 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<!-- Asked the first time the app reaches the home network. Finding a PS4 needs it: iOS drops
+	     an app's UDP broadcast (that takes Apple's multicast entitlement), so the engine also sends
+	     its discovery datagram to each address of the phone's own /24, which this permission
+	     allows (engine: ps4upload-core ddp.rs). No Bonjour service is browsed. -->
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Connect to your PS4 on your home network to send files and manage the console.</string>
+	<string>Find and connect to your PS4 on your home network to send files and manage the console.</string>
 </dict>
 </plist>

@@ -2418,7 +2418,7 @@
     },
     "/api/consoles/discover": {
       "get": {
-        "description": "`GET /api/consoles/discover?timeout_ms=` — the PS4s that answer DDP on UDP 987.",
+        "description": "`GET /api/consoles/discover?timeout_ms=&subnets=` — the PS4s that answer DDP on UDP 987: by\nbroadcast, and by a paced unicast sweep of this device's private /24 networks (and `subnets`),\nwhich is what finds a PS4 from an iPhone (iOS drops an app's broadcast).",
         "parameters": [
           {
             "in": "query",
@@ -2431,6 +2431,18 @@
                 "null"
               ]
             }
+          },
+          {
+            "description": "More /24 networks to sweep, comma-separated: `192.168.1.0/24,10.0.0.0/24`. For an engine\nnot on the PS4's network itself (Docker without host networking, say).",
+            "in": "query",
+            "name": "subnets",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
           }
         ],
         "responses": {
@@ -2439,13 +2451,18 @@
               "application/json": {
                 "schema": {
                   "properties": {
-                    "consoles": {}
+                    "consoles": {},
+                    "swept": {}
                   },
                   "type": "object"
                 }
               }
             },
             "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
           },
           "403": {
             "$ref": "#/components/responses/Error",

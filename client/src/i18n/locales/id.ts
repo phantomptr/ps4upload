@@ -127,6 +127,7 @@ const id: Translations = {
   finding: "Mencari…",
   find_consoles_hint: "Mencari PS4 di jaringan yang sama dengan perangkat ini.",
   found_none: "Tidak ada PS4 yang ditemukan. Pastikan PS4 menyala dan berada di jaringan yang sama, atau tambahkan lewat alamat IP-nya.",
+  found_none_ios: "Di iPhone atau iPad, PS4Upload perlu akses Jaringan Lokal untuk menemukan PS4: aktifkan di Pengaturan › Privasi & Keamanan › Jaringan Lokal, lalu cari lagi.",
   saved_consoles: "PS4 kamu",
   no_consoles: "Belum ada PS4 yang ditambahkan.",
   ps4_default_name: "PS4",

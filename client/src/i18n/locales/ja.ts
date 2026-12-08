@@ -127,6 +127,7 @@ const ja: Translations = {
   finding: "探しています…",
   find_consoles_hint: "このデバイスと同じネットワークにある PS4 を探します。",
   found_none: "PS4 が見つかりません。電源が入っていて同じネットワークにあるか確認するか、IP アドレスで追加してください。",
+  found_none_ios: "iPhone や iPad で PS4 を見つけるには、PS4Upload にローカルネットワークへのアクセスが必要です。設定 › プライバシーとセキュリティ › ローカルネットワーク でオンにしてから、もう一度探してください。",
   saved_consoles: "あなたの PS4",
   no_consoles: "まだ PS4 が追加されていません。",
   ps4_default_name: "PS4",

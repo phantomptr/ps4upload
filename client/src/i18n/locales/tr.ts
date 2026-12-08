@@ -127,6 +127,7 @@ const tr: Translations = {
   finding: "Aranıyor…",
   find_consoles_hint: "Bu cihazla aynı ağdaki PS4'leri arar.",
   found_none: "PS4 bulunamadı. Açık ve aynı ağda olduğunu kontrol et ya da IP adresiyle ekle.",
+  found_none_ios: "iPhone veya iPad'de PS4Upload'ın bir PS4 bulması için Yerel Ağ erişimi gerekir: Ayarlar › Gizlilik ve Güvenlik › Yerel Ağ'dan açın, sonra yeniden arayın.",
   saved_consoles: "PS4'lerin",
   no_consoles: "Henüz PS4 eklenmedi.",
   ps4_default_name: "PS4",

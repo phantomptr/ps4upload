@@ -5,6 +5,13 @@
 //! answered with `200` (awake) or `620` (standby) and the console's `host-id`, `host-name`,
 //! `host-type`, `system-version` and running title. It needs "Enable Remote Play" on the
 //! console; with it off nothing answers.
+//!
+//! Discovery asks two ways at once: a broadcast (the global one and each interface's subnet
+//! broadcast), and a unicast sweep of every address of this device's private /24 networks. A
+//! phone needs the sweep: iOS drops broadcast from an app without Apple's multicast entitlement,
+//! and some routers drop broadcast on Wi-Fi too. A unicast SRCH to each address is one small
+//! datagram; the sweep is paced ([`SWEEP_BURST`] at a time, [`SWEEP_PAUSE`] apart) and resent
+//! less often than the broadcast, and it never leaves private networks.
 
 use std::net::{Ipv4Addr, SocketAddr, ToSocketAddrs, UdpSocket};
 use std::time::{Duration, Instant};
@@ -125,7 +132,7 @@ pub fn probe(host: &str, timeout: Duration) -> Result<DdpStatus> {
 
 /// [`probe`] to one address, from a socket bound at `bind` (tests bind loopback).
 pub fn probe_at(addr: SocketAddr, bind: &str, timeout: Duration) -> Result<DdpStatus> {
-    let found = ask(&[addr], bind, timeout, false, |f| {
+    let found = ask(&[addr], &[], bind, timeout, false, |f| {
         f.ip == addr.ip().to_string()
     })?;
     found.into_iter().next().map(|f| f.status).ok_or_else(|| {
@@ -135,9 +142,20 @@ pub fn probe_at(addr: SocketAddr, bind: &str, timeout: Duration) -> Result<DdpSt
     })
 }
 
-/// Every PS4 that answers a broadcast SRCH within `timeout`: the global broadcast and each
-/// local interface's subnet broadcast.
-pub fn discover(timeout: Duration) -> Result<Vec<Found>> {
+/// The sweep sends this many datagrams, then waits [`SWEEP_PAUSE`].
+pub const SWEEP_BURST: usize = 32;
+/// The pause between two bursts of the sweep: one /24 takes about 30 ms, so at most about
+/// 8000 small datagrams a second for that moment, and a few hundred a second on average.
+pub const SWEEP_PAUSE: Duration = Duration::from_millis(4);
+/// The sweep is sent again this often within the wait (the broadcast every [`RESEND_EVERY`]).
+const SWEEP_RESEND_EVERY: Duration = Duration::from_millis(1000);
+/// At most this many /24 networks are swept (this device's and the ones asked for).
+pub const MAX_SWEEP_NETS: usize = 4;
+
+/// Every PS4 that answers within `timeout`: a broadcast SRCH (the global broadcast and each
+/// local interface's subnet broadcast) and a unicast SRCH to every host of `nets` (from
+/// [`sweep_nets`]).
+pub fn discover(timeout: Duration, nets: &[[u8; 3]]) -> Result<Vec<Found>> {
     let mut targets = vec![SocketAddr::from((Ipv4Addr::BROADCAST, DDP_PORT))];
     for b in subnet_broadcasts() {
         let t = SocketAddr::from((b, DDP_PORT));
@@ -145,21 +163,124 @@ pub fn discover(timeout: Duration) -> Result<Vec<Found>> {
             targets.push(t);
         }
     }
-    discover_at(&targets, "0.0.0.0:0", timeout)
+    let sweep = sweep_targets(nets, &local_private_ipv4s(), DDP_PORT);
+    discover_at(&targets, &sweep, "0.0.0.0:0", timeout)
 }
 
-/// [`discover`] to explicit targets, from a socket bound at `bind` (tests bind loopback).
-pub fn discover_at(targets: &[SocketAddr], bind: &str, timeout: Duration) -> Result<Vec<Found>> {
-    let mut found = ask(targets, bind, timeout, true, |_| false)?;
+/// [`discover`] to explicit broadcast `targets` and unicast `sweep` targets, from a socket bound
+/// at `bind` (tests bind loopback).
+pub fn discover_at(
+    targets: &[SocketAddr],
+    sweep: &[SocketAddr],
+    bind: &str,
+    timeout: Duration,
+) -> Result<Vec<Found>> {
+    let mut found = ask(targets, sweep, bind, timeout, true, |_| false)?;
     found.retain(|f| f.status.is_ps4());
     found.sort_by(|a, b| a.ip.cmp(&b.ip));
     Ok(found)
 }
 
-/// Sends SRCH to `targets` (again every [`RESEND_EVERY`]) and gathers the answers until
-/// `timeout`, one per IP. Stops early when `done` says an answer is the one wanted.
+/// The /24 networks discovery sweeps: this device's private ones (from its interfaces), then the
+/// ones asked for, without repeats, at most [`MAX_SWEEP_NETS`].
+pub fn sweep_nets(extra: &[[u8; 3]]) -> Vec<[u8; 3]> {
+    nets_to_sweep(&local_private_ipv4s(), extra)
+}
+
+/// [`sweep_nets`] from given local addresses: only private ones count (a public address would
+/// mean sweeping strangers' hosts; link-local and carrier-grade NAT are left out too).
+pub fn nets_to_sweep(locals: &[Ipv4Addr], extra: &[[u8; 3]]) -> Vec<[u8; 3]> {
+    let mut out: Vec<[u8; 3]> = Vec::new();
+    let own = locals.iter().filter(|ip| ip.is_private()).map(|ip| {
+        let o = ip.octets();
+        [o[0], o[1], o[2]]
+    });
+    for n in own.chain(extra.iter().copied()) {
+        if out.len() == MAX_SWEEP_NETS {
+            break;
+        }
+        if !out.contains(&n) {
+            out.push(n);
+        }
+    }
+    out
+}
+
+/// Every host address of `nets` (.1 to .254) on `port`, leaving out this device's own.
+pub fn sweep_targets(nets: &[[u8; 3]], own: &[Ipv4Addr], port: u16) -> Vec<SocketAddr> {
+    nets.iter()
+        .flat_map(|n| (1u8..=254).map(move |h| Ipv4Addr::new(n[0], n[1], n[2], h)))
+        .filter(|ip| !own.contains(ip))
+        .map(|ip| SocketAddr::from((ip, port)))
+        .collect()
+}
+
+/// A network to sweep as typed: `192.168.1.0/24`, `192.168.1.5` or `192.168.1`. Only private
+/// networks: this must never sweep someone else's.
+pub fn parse_subnet(raw: &str) -> std::result::Result<[u8; 3], String> {
+    let s = raw.trim();
+    let s = s.strip_suffix("/24").unwrap_or(s);
+    let bad = || {
+        format!(
+            "\"{}\" is not a /24 network like 192.168.1.0/24",
+            raw.trim()
+        )
+    };
+    let parts: Vec<&str> = s.split('.').collect();
+    if !(parts.len() == 3 || parts.len() == 4) {
+        return Err(bad());
+    }
+    let mut o = [0u8; 4];
+    for (i, p) in parts.iter().enumerate() {
+        o[i] = p.parse().map_err(|_| bad())?;
+    }
+    if !Ipv4Addr::new(o[0], o[1], o[2], o[3]).is_private() {
+        return Err(format!("{} is not a private network", raw.trim()));
+    }
+    Ok([o[0], o[1], o[2]])
+}
+
+/// This device's private IPv4 addresses, all interfaces.
+fn local_private_ipv4s() -> Vec<Ipv4Addr> {
+    let Ok(ifs) = if_addrs::get_if_addrs() else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for i in ifs {
+        if i.is_loopback() {
+            continue;
+        }
+        if let if_addrs::IfAddr::V4(v4) = i.addr {
+            if v4.ip.is_private() && !out.contains(&v4.ip) {
+                out.push(v4.ip);
+            }
+        }
+    }
+    out
+}
+
+/// Sends `pkt` to each of `to`, [`SWEEP_BURST`] at a time with [`SWEEP_PAUSE`] between bursts.
+/// Returns how many went out.
+fn send_paced(sock: &UdpSocket, pkt: &[u8], to: &[SocketAddr]) -> usize {
+    let mut sent = 0;
+    for (i, burst) in to.chunks(SWEEP_BURST).enumerate() {
+        if i > 0 {
+            std::thread::sleep(SWEEP_PAUSE);
+        }
+        sent += burst
+            .iter()
+            .filter(|t| sock.send_to(pkt, t).is_ok())
+            .count();
+    }
+    sent
+}
+
+/// Sends SRCH to `targets` (again every [`RESEND_EVERY`]) and to `sweep` (paced, again every
+/// [`SWEEP_RESEND_EVERY`]) and gathers the answers until `timeout`, one per IP. Stops early when
+/// `done` says an answer is the one wanted.
 fn ask(
     targets: &[SocketAddr],
+    sweep: &[SocketAddr],
     bind: &str,
     timeout: Duration,
     broadcast: bool,
@@ -176,11 +297,14 @@ fn ask(
             .filter(|t| s.send_to(&pkt, t).is_ok())
             .count()
     };
-    if send_all(&sock) == 0 {
+    // A phone may refuse every broadcast: then the sweep alone has to get out.
+    let first = send_all(&sock) + send_paced(&sock, &pkt, sweep);
+    if first == 0 {
         return Err(anyhow!("could not send SRCH to any of {targets:?}"));
     }
     let end = Instant::now() + timeout;
     let mut next_send = Instant::now() + RESEND_EVERY;
+    let mut next_sweep = Instant::now() + SWEEP_RESEND_EVERY;
     let mut out: Vec<Found> = Vec::new();
     let mut buf = [0u8; 4096];
     loop {
@@ -191,6 +315,10 @@ fn ask(
         if now >= next_send {
             send_all(&sock);
             next_send = now + RESEND_EVERY;
+        }
+        if !sweep.is_empty() && now >= next_sweep {
+            send_paced(&sock, &pkt, sweep);
+            next_sweep = now + SWEEP_RESEND_EVERY;
         }
         let wait = end.min(next_send).saturating_duration_since(now);
         sock.set_read_timeout(Some(wait.max(Duration::from_millis(1))))?;
@@ -425,7 +553,7 @@ mod tests {
     #[test]
     fn discover_finds_a_ps4_once() {
         let ps4 = fake_console(PS4_REPLY, 4);
-        let found = discover_at(&[ps4], "127.0.0.1:0", Duration::from_millis(1200)).unwrap();
+        let found = discover_at(&[ps4], &[], "127.0.0.1:0", Duration::from_millis(1200)).unwrap();
         assert_eq!(found.len(), 1, "{found:?}");
         assert_eq!(found[0].ip, "127.0.0.1");
         assert_eq!(found[0].status.system_version, "09008031");
@@ -434,8 +562,73 @@ mod tests {
     #[test]
     fn discover_leaves_out_a_ps5() {
         let ps5 = fake_console("HTTP/1.1 200 Ok\nhost-type:PS5\n", 4);
-        let found = discover_at(&[ps5], "127.0.0.1:0", Duration::from_millis(400)).unwrap();
+        let found = discover_at(&[ps5], &[], "127.0.0.1:0", Duration::from_millis(400)).unwrap();
         assert!(found.is_empty(), "{found:?}");
+    }
+
+    #[test]
+    fn the_sweep_covers_the_private_slash_24s_once() {
+        let ip = Ipv4Addr::new;
+        let locals = [
+            ip(192, 168, 1, 20),
+            ip(8, 8, 8, 8),
+            ip(169, 254, 3, 4),
+            ip(100, 64, 0, 9),
+            ip(192, 168, 1, 21),
+        ];
+        let nets = nets_to_sweep(&locals, &[[10, 0, 0], [192, 168, 1]]);
+        assert_eq!(nets, vec![[192, 168, 1], [10, 0, 0]]);
+        let many: Vec<[u8; 3]> = (0..10).map(|i| [10, 0, i]).collect();
+        assert_eq!(nets_to_sweep(&[], &many).len(), MAX_SWEEP_NETS);
+
+        let t = sweep_targets(&[[192, 168, 1]], &[ip(192, 168, 1, 20)], DDP_PORT);
+        let has = |d: u8| t.contains(&SocketAddr::from((ip(192, 168, 1, d), DDP_PORT)));
+        assert_eq!(t.len(), 253);
+        assert!(t.iter().all(|a| a.port() == DDP_PORT));
+        assert!(!has(20) && !has(0) && !has(255));
+        assert!(has(1) && has(254));
+    }
+
+    #[test]
+    fn a_network_to_sweep_is_a_private_slash_24() {
+        assert_eq!(parse_subnet("192.168.1.0/24"), Ok([192, 168, 1]));
+        assert_eq!(parse_subnet(" 10.0.5.77 "), Ok([10, 0, 5]));
+        assert_eq!(parse_subnet("172.16.3"), Ok([172, 16, 3]));
+        assert!(parse_subnet("8.8.8.0/24")
+            .unwrap_err()
+            .contains("not a private"));
+        assert!(parse_subnet("192.168.1.0/16").is_err());
+        assert!(parse_subnet("192.168").is_err());
+        assert!(parse_subnet("192.168.1.300").is_err());
+        assert!(parse_subnet("").is_err());
+    }
+
+    #[test]
+    fn the_sweep_is_paced_in_bursts() {
+        let sock = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let sink = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let to = vec![sink.local_addr().unwrap(); SWEEP_BURST * 3];
+        let t0 = Instant::now();
+        assert_eq!(send_paced(&sock, b"x", &to), SWEEP_BURST * 3);
+        // Three bursts: two pauses between them.
+        assert!(t0.elapsed() >= SWEEP_PAUSE * 2, "{:?}", t0.elapsed());
+    }
+
+    #[test]
+    fn the_sweep_alone_finds_a_ps4_among_silent_hosts() {
+        let ps4 = fake_console(PS4_REPLY, 8);
+        let mut silent = Vec::new();
+        let mut sweep = Vec::new();
+        for _ in 0..40 {
+            let s = UdpSocket::bind("127.0.0.1:0").unwrap();
+            sweep.push(s.local_addr().unwrap());
+            silent.push(s);
+        }
+        sweep.insert(17, ps4);
+        // No broadcast target at all, as on a phone that refuses broadcast.
+        let found = discover_at(&[], &sweep, "127.0.0.1:0", Duration::from_millis(1200)).unwrap();
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].status.host_name, "PS4-Pro");
     }
 
     #[test]

@@ -235,6 +235,27 @@ async fn launching_games_waits_for_the_owners_switch() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn discover_takes_private_networks_to_sweep_only() {
+    // A stand-in that never answers: the sweep of the real network is not run in tests.
+    let silent = UdpSocket::bind("127.0.0.1:0").unwrap();
+    let mut st = state(None);
+    st.discover = Some((vec![silent.local_addr().unwrap()], "127.0.0.1:0".into()));
+    let a = start(st).await;
+    let (code, v) = req(
+        a,
+        "GET",
+        "/api/consoles/discover?timeout_ms=50&subnets=192.168.7.0/24,10.0.0.9",
+        b"",
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["swept"], json!(["192.168.7.0/24", "10.0.0.0/24"]));
+    let (code, v) = req(a, "GET", "/api/consoles/discover?subnets=8.8.8.0/24", b"").await;
+    assert_eq!(code, 400, "{v}");
+    assert!(v["error"].as_str().unwrap_or("").contains("private"), "{v}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn discover_lists_a_stand_in_ps4() {
     let fake = UdpSocket::bind("127.0.0.1:0").unwrap();
     let target = fake.local_addr().unwrap();

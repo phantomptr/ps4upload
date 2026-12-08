@@ -127,6 +127,7 @@ const hu: Translations = {
   finding: "Keresés…",
   find_consoles_hint: "PS4-eket keres ugyanazon a hálózaton, amelyen ez az eszköz van.",
   found_none: "Nem található PS4. Ellenőrizd, hogy be van-e kapcsolva és ugyanazon a hálózaton van-e, vagy add hozzá az IP-címével.",
+  found_none_ios: "iPhone-on vagy iPaden a PS4Upload-nak helyi hálózati hozzáférés kell egy PS4 megtalálásához: kapcsold be a Beállítások › Adatvédelem és biztonság › Helyi hálózat menüben, majd keress újra.",
   saved_consoles: "A PS4-eid",
   no_consoles: "Még nincs hozzáadott PS4.",
   ps4_default_name: "PS4",

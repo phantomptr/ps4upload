@@ -22,6 +22,7 @@ import { track } from "../state/activity";
 import { checkConsoleAddress } from "../lib/consoleAddress";
 import { errorText, explainError, withDetails, type PlainError } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
+import { isPhoneApp } from "../lib/pickedFiles";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { compareVersions } from "../lib/version";
 import { useEngineVersion } from "../lib/useEngineVersion";
@@ -214,6 +215,11 @@ function AddConsole({ onAdd }: { onAdd: (addr: string, name?: string) => void })
   );
 }
 
+/** The iPhone or iPad app: there, finding a PS4 needs the Local Network permission. */
+function isApplePhoneApp(): boolean {
+  return isPhoneApp() && !/Android/i.test(navigator.userAgent);
+}
+
 function FindConsoles({
   onAdd,
   saved,
@@ -256,7 +262,10 @@ function FindConsoles({
       <p className="text-sm text-[var(--color-muted)]">{tr("find_consoles_hint")}</p>
       {error && <p className="mt-2 text-sm text-[var(--color-bad)]">{error}</p>}
       {found && found.length === 0 && (
-        <p className="mt-2 text-sm">{tr("found_none")}</p>
+        <>
+          <p className="mt-2 text-sm">{tr("found_none")}</p>
+          {isApplePhoneApp() && <p className="mt-1 text-sm text-[var(--color-muted)]">{tr("found_none_ios")}</p>}
+        </>
       )}
       {found && found.length > 0 && (
         <ul className="mt-3 flex flex-col gap-2">

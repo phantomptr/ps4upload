@@ -127,6 +127,7 @@ const zhCN: Translations = {
   finding: "正在查找…",
   find_consoles_hint: "在与本设备相同的网络中查找 PS4。",
   found_none: "没有找到 PS4。请确认它已开机并在同一网络中，或通过 IP 地址添加。",
+  found_none_ios: "在 iPhone 或 iPad 上，PS4Upload 需要“本地网络”权限才能找到 PS4：请在 设置 › 隐私与安全性 › 本地网络 中打开，然后再找一次。",
   saved_consoles: "你的 PS4",
   no_consoles: "还没有添加 PS4。",
   ps4_default_name: "PS4",

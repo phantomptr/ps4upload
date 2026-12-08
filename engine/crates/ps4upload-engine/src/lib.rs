@@ -536,6 +536,9 @@ async fn version() -> Json<serde_json::Value> {
 #[derive(Deserialize)]
 struct DiscoverQuery {
     timeout_ms: Option<u64>,
+    /// More /24 networks to sweep, comma-separated: `192.168.1.0/24,10.0.0.0/24`. For an engine
+    /// not on the PS4's network itself (Docker without host networking, say).
+    subnets: Option<String>,
 }
 
 /// One found console as the contract has it (`addr`, `name`, `firmware` like "9.00", `status`
@@ -562,21 +565,42 @@ fn console_json(f: &ps4upload_core::ddp::Found) -> serde_json::Value {
     v
 }
 
-/// `GET /api/consoles/discover?timeout_ms=` — the PS4s that answer DDP on UDP 987.
+/// `GET /api/consoles/discover?timeout_ms=&subnets=` — the PS4s that answer DDP on UDP 987: by
+/// broadcast, and by a paced unicast sweep of this device's private /24 networks (and `subnets`),
+/// which is what finds a PS4 from an iPhone (iOS drops an app's broadcast).
 async fn discover(State(st): State<AppState>, Query(q): Query<DiscoverQuery>) -> Response {
     let wait = q
         .timeout_ms
         .map(Duration::from_millis)
         .unwrap_or(DISCOVER_DEFAULT)
         .min(DISCOVER_MAX);
+    let mut extra = Vec::new();
+    for raw in q.subnets.as_deref().unwrap_or("").split(',') {
+        if raw.trim().is_empty() {
+            continue;
+        }
+        match ps4upload_core::ddp::parse_subnet(raw) {
+            Ok(n) => extra.push(n),
+            Err(e) => return json_err(StatusCode::BAD_REQUEST, e),
+        }
+    }
     let r = tokio::task::spawn_blocking(move || match st.discover {
-        Some((targets, bind)) => ps4upload_core::ddp::discover_at(&targets, &bind, wait),
-        None => ps4upload_core::ddp::discover(wait),
+        // Tests: a stand-in on loopback, no sweep of the real network.
+        Some((targets, bind)) => ps4upload_core::ddp::discover_at(&targets, &[], &bind, wait)
+            .map(|f| (f, ps4upload_core::ddp::nets_to_sweep(&[], &extra))),
+        None => {
+            let nets = ps4upload_core::ddp::sweep_nets(&extra);
+            ps4upload_core::ddp::discover(wait, &nets).map(|f| (f, nets))
+        }
     })
     .await;
     match r {
-        Ok(Ok(found)) => Json(json!({
-            "consoles": found.iter().map(console_json).collect::<Vec<_>>()
+        Ok(Ok((found, nets))) => Json(json!({
+            "consoles": found.iter().map(console_json).collect::<Vec<_>>(),
+            "swept": nets
+                .iter()
+                .map(|n| format!("{}.{}.{}.0/24", n[0], n[1], n[2]))
+                .collect::<Vec<_>>(),
         }))
         .into_response(),
         Ok(Err(e)) => json_err(StatusCode::INTERNAL_SERVER_ERROR, format!("{e:#}")),

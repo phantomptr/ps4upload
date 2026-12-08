@@ -127,6 +127,7 @@ const it: Translations = {
   finding: "Ricerca in corso…",
   find_consoles_hint: "Cerca PS4 sulla stessa rete di questo dispositivo.",
   found_none: "Nessuna PS4 trovata. Controlla che sia accesa e sulla stessa rete, oppure aggiungila con il suo indirizzo IP.",
+  found_none_ios: "Su iPhone o iPad, PS4Upload ha bisogno dell'accesso alla rete locale per trovare una PS4: attivalo in Impostazioni › Privacy e sicurezza › Rete locale, poi cerca di nuovo.",
   saved_consoles: "Le tue PS4",
   no_consoles: "Nessuna PS4 aggiunta.",
   ps4_default_name: "PS4",

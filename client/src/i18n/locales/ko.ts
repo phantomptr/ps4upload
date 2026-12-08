@@ -127,6 +127,7 @@ const ko: Translations = {
   finding: "찾는 중…",
   find_consoles_hint: "이 기기와 같은 네트워크에 있는 PS4를 찾습니다.",
   found_none: "PS4를 찾지 못했습니다. 전원이 켜져 있고 같은 네트워크에 있는지 확인하거나 IP 주소로 추가하세요.",
+  found_none_ios: "iPhone이나 iPad에서 PS4를 찾으려면 PS4Upload에 로컬 네트워크 접근 권한이 필요합니다. 설정 › 개인정보 보호 및 보안 › 로컬 네트워크에서 켠 다음 다시 찾아보세요.",
   saved_consoles: "내 PS4",
   no_consoles: "아직 추가한 PS4가 없습니다.",
   ps4_default_name: "PS4",

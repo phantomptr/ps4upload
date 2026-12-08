@@ -127,6 +127,7 @@ const en: Translations = {
   finding: "Looking…",
   find_consoles_hint: "Looks for PS4s on the same network as this device.",
   found_none: "No PS4 found. Check that it is on and on the same network, or add it by its IP address.",
+  found_none_ios: "On an iPhone or iPad, PS4Upload needs Local Network access to find a PS4: turn it on in Settings › Privacy & Security › Local Network, then look again.",
   saved_consoles: "Your PS4s",
   no_consoles: "No PS4 added yet.",
   ps4_default_name: "PS4",
