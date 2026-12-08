@@ -12,6 +12,7 @@ import {
   installCodeKey,
   normalizeCode,
   plainText,
+  rpEndText,
   withDetails,
 } from "./errorText";
 
@@ -213,5 +214,14 @@ describe("text for the screens", () => {
     );
     expect(failedWith(tr, "delete_failed", "weird")).toBe("Couldn't delete it.\nDetails: weird");
     expect(failedWith(tr, "delete_failed", "")).toBe("Couldn't delete it.");
+  });
+});
+
+describe("why a Remote Play session ended", () => {
+  it("says it in the app's words, with the raw text under it", () => {
+    expect(rpEndText(tr, "passcode_cancelled", "raw")).toBe(`${en.rp_end_passcode_cancelled}\nDetails: raw`);
+    expect(rpEndText(tr, "busy", "")).toBe(en.rp_end_busy);
+    expect(rpEndText(tr, "other", "it broke")).toBe(interpolate(en.rp_ended_error, { error: "it broke" }));
+    expect(rpEndText(tr, null, "it broke")).toBe(interpolate(en.rp_ended_error, { error: "it broke" }));
   });
 });

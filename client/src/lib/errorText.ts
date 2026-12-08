@@ -83,7 +83,30 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
 const RP_REASON_KEYS: Readonly<Record<string, string>> = {
   busy: "rp_err_busy",
   refused: "rp_err_refused",
+  no_session: "rp_err_no_session",
+  no_passcode_asked: "rp_err_no_passcode_asked",
+  keyboard_closed: "rp_err_keyboard_closed",
+  keyboard_not_enabled: "rp_err_keyboard_not_enabled",
 };
+
+/** Why a Remote Play session ended (the engine's `code`), in the user's words. */
+const RP_END_KEYS: Readonly<Record<string, string>> = {
+  passcode_cancelled: "rp_end_passcode_cancelled",
+  passcode_too_many: "rp_end_passcode_too_many",
+  passcode_timeout: "rp_end_passcode_timeout",
+  busy: "rp_end_busy",
+  asleep: "rp_end_asleep",
+  unreachable: "rp_end_unreachable",
+  lost: "rp_end_lost",
+};
+
+/** Why a Remote Play session ended: the app's sentence for the engine's `code`, with the raw text
+ *  on a details line; the raw text alone for a code it has no sentence for. */
+export function rpEndText(tr: Tr, code: string | null | undefined, error: string): string {
+  const key = code ? RP_END_KEYS[code] : undefined;
+  if (!key) return tr("rp_ended_error", { error });
+  return error ? `${tr(key)}\n${tr("err_details", { details: error })}` : tr(key);
+}
 
 /** AVA1 status codes (the `ava1` crate's `gen::ERR_*`) the helper refuses with. ERR_IO (12) is
  *  worded by the errno in its message when there is one. */
@@ -310,6 +333,8 @@ export const ALL_ERROR_KEYS: readonly string[] = [
     ...Object.values(ERRNO_KEYS),
     ...Object.values(INSTALL_KEYS),
     ...Object.values(RP_REASON_KEYS),
+    ...Object.values(RP_END_KEYS),
+    "rp_ended_error",
     "err_engine_unreachable",
     "err_timeout",
     "err_bad_response",

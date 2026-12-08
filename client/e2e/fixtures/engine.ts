@@ -119,6 +119,10 @@ export function defaultAnswer(path: string): Answer {
       return { body: { games: [] } };
     case "/api/ps4/rp/status":
       return { body: { registered: false, session: "idle" } };
+    case "/api/ps4/rp/pair/attempts":
+      return { body: { attempts: [] } };
+    case "/api/ps4/rp/session":
+      return { body: { addr: null, session: null, phase: "idle", playing: false, last_session: null } };
     case "/api/collection/settings":
       return { body: { folders: [], online_covers: true, trash: true } };
     case "/api/collection/library":

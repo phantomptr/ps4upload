@@ -77,19 +77,27 @@ export function parseAudioHeader(b: Uint8Array): AudioHeader | null {
   return h;
 }
 
-export type RpStage = "idle" | "starting" | "waking" | "streaming" | "ending";
+export type RpStage = "idle" | "starting" | "waking" | "passcode" | "streaming" | "ending";
 
 /** One JSON line from the engine. */
 export interface RpServerText {
   stage?: RpStage;
   error?: string;
+  /** With stage "passcode": the last passcode sent was wrong. */
+  retry?: boolean;
+  /** With stage "passcode": how long the PS4 waits for it, in seconds. */
+  waitS?: number;
   rumble?: [number, number];
   light?: [number, number, number];
   stats?: Record<string, unknown>;
   pong?: number;
+  /** The PS4's on-screen keyboard opened, changed or closed (lib/rpKeyboard.ts). */
+  keyboard?: { open?: boolean; text?: string };
+  /** A request for the picture shown (lib/rpSnapshot.ts reads it). */
+  snapshot?: unknown;
 }
 
-const STAGES: readonly string[] = ["idle", "starting", "waking", "streaming", "ending"];
+const STAGES: readonly string[] = ["idle", "starting", "waking", "passcode", "streaming", "ending"];
 
 function bytes(v: unknown, n: number): number[] | null {
   if (!Array.isArray(v) || v.length !== n) return null;
@@ -108,11 +116,23 @@ export function parseServerText(text: string): RpServerText {
   const out: RpServerText = {};
   if (typeof o.stage === "string" && STAGES.includes(o.stage)) out.stage = o.stage as RpStage;
   if (typeof o.error === "string" && o.error) out.error = o.error;
+  if (out.stage === "passcode") {
+    out.retry = o.retry === true;
+    if (typeof o.wait_s === "number" && Number.isFinite(o.wait_s)) out.waitS = o.wait_s;
+  }
   const r = bytes(o.rumble, 2);
   if (r) out.rumble = [r[0], r[1]];
   const l = bytes(o.light, 3);
   if (l) out.light = [l[0], l[1], l[2]];
   if (o.stats && typeof o.stats === "object" && !Array.isArray(o.stats)) out.stats = o.stats as Record<string, unknown>;
   if (typeof o.pong === "number") out.pong = o.pong;
+  if (o.keyboard && typeof o.keyboard === "object" && !Array.isArray(o.keyboard)) {
+    const k = o.keyboard as Record<string, unknown>;
+    const kb: { open?: boolean; text?: string } = {};
+    if (typeof k.open === "boolean") kb.open = k.open;
+    if (typeof k.text === "string") kb.text = k.text;
+    out.keyboard = kb;
+  }
+  if (o.snapshot !== undefined) out.snapshot = o.snapshot;
   return out;
 }
