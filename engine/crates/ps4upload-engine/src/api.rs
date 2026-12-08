@@ -477,6 +477,132 @@ pub async fn logs_recent(Query(q): Query<LogsQuery>) -> Response {
     Json(json!({ "lines": crate::logs::recent(limit) })).into_response()
 }
 
+#[derive(Deserialize)]
+pub struct LogLevelBody {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+    level: Option<Value>,
+    cats: Option<Value>,
+    until_s: Option<Value>,
+}
+
+/// `GET /api/ps4/log-level?addr=` reads the helper's log levels; `POST /api/ps4/log-level
+/// {addr, level?, cats?, until_s?}` sets them (levels 1 error .. 5 trace; a level above info
+/// ends after `until_s` seconds, at most a day). Answer: the helper's `{ok, level, cats, until_s}`.
+pub async fn log_level_get(State(st): State<AppState>, Query(q): Query<PathQuery>) -> Response {
+    log_level_call(&st, q.addr, Vec::new()).await
+}
+
+pub async fn log_level_set(State(st): State<AppState>, Json(b): Json<LogLevelBody>) -> Response {
+    let bad = || {
+        api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "level is 1-5, cats is {\"name\": 1-5}, until_s is seconds",
+        )
+    };
+    let mut m = serde_json::Map::new();
+    if let Some(l) = b.level {
+        let Some(l) = l.as_u64() else { return bad() };
+        m.insert("level".into(), json!(l.clamp(1, 5)));
+    }
+    if let Some(c) = b.cats {
+        let Some(c) = c.as_object() else { return bad() };
+        let mut cats = serde_json::Map::new();
+        for (k, v) in c {
+            let Some(v) = v.as_u64() else { return bad() };
+            cats.insert(k.clone(), json!(v.clamp(1, 5)));
+        }
+        m.insert("cats".into(), Value::Object(cats));
+    }
+    if let Some(u) = b.until_s {
+        let Some(u) = u.as_u64() else { return bad() };
+        m.insert("until_s".into(), json!(u.min(86_400)));
+    }
+    let body = serde_json::to_vec(&Value::Object(m)).unwrap_or_default();
+    log_level_call(&st, b.addr, body).await
+}
+
+async fn log_level_call(st: &AppState, addr: Option<String>, body: Vec<u8>) -> Response {
+    let (c, addr) = match client_and_addr(st, addr) {
+        Ok(v) => v,
+        Err(r) => return *r,
+    };
+    match c.log_level(&addr, &body).await {
+        Ok(reply) => match serde_json::from_slice::<Value>(&reply) {
+            Ok(v) if v.get("ok") == Some(&Value::Bool(true)) => Json(v).into_response(),
+            Ok(_) => api_err(
+                StatusCode::BAD_REQUEST,
+                "bad_request",
+                "the helper did not take that log level setting",
+            ),
+            Err(_) => api_err(
+                StatusCode::BAD_GATEWAY,
+                "unsupported",
+                "the helper's answer was not readable",
+            ),
+        },
+        Err(e) => ava1_err(&e),
+    }
+}
+
+/// The helper's logs `GET /api/ps4/logs` can show, by the name the app asks for.
+pub const HELPER_LOGS: &[(&str, &str)] = &[
+    ("startup", "/data/ps4upload/startup.log"),
+    ("stderr", "/data/ps4upload/stderr.log"),
+    ("events", "/data/ps4upload/ava1_events.log"),
+];
+/// How much of a helper log is read by default, and at most.
+pub const HELPER_LOG_TAIL: u64 = 64 << 10;
+pub const HELPER_LOG_TAIL_MAX: u64 = 1 << 20;
+
+#[derive(Deserialize)]
+pub struct HelperLogQuery {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+    file: Option<String>,
+    tail: Option<u64>,
+}
+
+/// `GET /api/ps4/logs?addr=&file=startup|stderr|events&tail=65536`: the end of one of the
+/// helper's logs, read over AVA1. A cut start begins at the next whole line.
+pub async fn helper_log(State(st): State<AppState>, Query(q): Query<HelperLogQuery>) -> Response {
+    let (c, addr) = match client_and_addr(&st, q.addr) {
+        Ok(v) => v,
+        Err(r) => return *r,
+    };
+    let name = q.file.as_deref().unwrap_or("startup").trim();
+    let Some((file, path)) = HELPER_LOGS.iter().find(|(n, _)| *n == name) else {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "file is startup, stderr or events",
+        );
+    };
+    let tail = q
+        .tail
+        .unwrap_or(HELPER_LOG_TAIL)
+        .clamp(1, HELPER_LOG_TAIL_MAX);
+    let (size, mut bytes) = match crate::bugreport::console_tail(&c, &addr, path, tail).await {
+        Ok(v) => v,
+        Err(e) => return ava1_err(&e),
+    };
+    let truncated = size > bytes.len() as u64;
+    if truncated {
+        if let Some(nl) = bytes.iter().position(|b| *b == b'\n') {
+            bytes.drain(..=nl);
+        }
+    }
+    Json(json!({
+        "file": file,
+        "path": path,
+        "size": size,
+        "text": String::from_utf8_lossy(&bytes),
+        "truncated": truncated,
+    }))
+    .into_response()
+}
+
 /// `POST /api/bugreport {addr?, what_happened?, app_log?}`
 pub async fn bugreport(
     State(st): State<AppState>,

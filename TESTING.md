@@ -56,7 +56,16 @@ Do this with the release's own files (the pre-release), before promoting it.
 
 1. Install the release on a computer on the same network (dmg, setup.exe or AppImage) and open
    it. The Connection screen shows the app engine as running, with the release's version.
-2. On the PS4, start the jailbreak; GoldHEN's payload loader listens on port 9090.
+2. On the PS4, start the jailbreak and the ELF loader (elfldr, port 9021; the owner's Pro has
+   GoldHEN load it automatically). Each payload it starts runs in its own process. GoldHEN's own
+   loader (9090) also starts the helper, but inside one process shared with every other payload
+   (FTP, DNS): test there too before a release. Never check a loader port with a bare connect:
+   the loader counts that as a send.
+   - Before sending: `make preflight` (libraries and imports match the SDK).
+   - First time on a console or loader: `make send-hello PS4_HOST=<ip>`. A "PS4Upload hello"
+     notification and `/data/ps4upload/hello.txt` mean the loader runs our payloads. Then wait
+     2 minutes before sending the helper.
+   - If something does not start: `make ps4-log PS4_HOST=<ip>` reads the startup log over FTP.
 3. **Add the PS4:** Find PS4s, or type its IP address. It shows as "Helper not running".
 4. **Send the helper** once. Within a few seconds the PS4 shows a notification and the app shows
    "Helper running (version X.Y.Z)" with the release's version. Wait 2 minutes.
@@ -76,3 +85,43 @@ tested gets "Not tested on a PS4 yet" in the notes.
 
 **If the PS4 stops answering:** do not send again. Wait 2 minutes; if it still does not answer,
 the owner restarts it with the power button. Note what happened in `~/cairn/fleet/lessons.md`.
+
+## Logs and debugging on a PS4
+
+The helper writes its logs in `/data/ps4upload` on the PS4:
+
+| File | What is in it |
+|---|---|
+| `startup.log` (`.old`) | one line per start-up and stop step, written to disk at once: shows how far a start got |
+| `stderr.log` (`.old`) | the helper's and AVA1's messages, `2026-12-08T07:50:18.360Z [info:transfer] ...` (UTC) |
+| `ava1_events.log` | one line per transfer job: opened, done or failed, with the reason |
+| `hello.txt` | one line per `make send-hello` run: process id, parent, user |
+
+Ways to read them:
+
+- **Helper running:** the app's Logs screen, the bug report, or
+  `GET /api/ps4/fs/download?addr=<ip>&path=/data/ps4upload/stderr.log`.
+- **Helper not running (or stuck):** `make ps4-log PS4_HOST=<ip>` reads them over the PS4's FTP
+  server (port 2121).
+
+Log levels: `info` by default. The engine can raise the helper's level for a while with the
+`log.level` method (`{"level":4,"cats":{"transfer":5},"until_s":600}`; categories: general, api,
+connection, helper, pairing, transfer, install, cleanup, files, games, ui). Every management call
+is logged at `trace` in `api`.
+
+Day-to-day commands:
+
+```bash
+make preflight                                   # the ELF's imports vs the SDK (also run by send-payload)
+make ps4-restore PS4_HOST=<ip> PS4_BOOT_PAYLOADS="ftpsrv-ps4.elf nanodns-ps4.elf"   # after a boot
+make smoke-ps4 PS4_HOST=<ip> [SMOKE_ARGS="--stop --big-mb=500"]                     # the check list
+make ps4-log PS4_HOST=<ip>                       # read the logs over FTP
+make send-hello PS4_HOST=<ip>                    # a new loader or console: does it run our payloads?
+```
+
+What the first PS4 runs taught (each is now handled in the helper):
+
+- GoldHEN's own loader (9090) runs every payload inside one shared process. A payload there must
+  never call `exit()`, and that process had only about 2 MiB of heap: the helper brings its own
+  128 MiB pool. The ELF loader on 9021 gives each payload its own process.
+- Connecting to a loader port counts as sending a payload: never check one with a bare connect.

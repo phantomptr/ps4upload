@@ -5,10 +5,13 @@
  *  3. single instance (takeover.c): ask a running helper on 9120 to stop, or exit cleanly
  *  4. the "still running" port 9121 (life_port.c)
  *  5. the AVA1 server on 9120 (ava1_glue.c), then a "ready" notification
- *  6. wait until node.shutdown or a newer helper asks this one to stop; stop cleanly
+ *  6. wait until node.shutdown or a newer helper asks this one to stop; stop cleanly and return
  *
- * Not tested on a PS4 yet. */
+ * The helper never ends the process: GoldHEN's loader runs payloads inside one process shared with
+ * other payloads (pid 45 for every payload on the owner's Pro), so exit() would end those too.
+ * stdout/stderr go to /data/ps4upload/stderr.log (AVA1's own messages). Ran on a PS4 Pro (9.00). */
 #include <errno.h>
+#include <fcntl.h>
 #include <pthread.h>
 #include <signal.h>
 #include <stdio.h>
@@ -22,8 +25,10 @@
 #include "ava1_glue.h"
 #include "config.h"
 #include "elevate.h"
+#include "heap.h"
 #include "life_port.h"
 #include "notify.h"
+#include "proc_self.h"
 #include "start_trace.h"
 #include "takeover.h"
 
@@ -49,14 +54,47 @@ static void request_stop_why(const char *why) {
     pthread_mutex_unlock(&g_mu);
 }
 
+/* stdout and stderr into PS4UPLOAD_STDERR_LOG (the loader gives a payload no console to print
+ * to), rolled to .old past 512 KB at each start; stdin from /dev/null. Unbuffered (stderr's
+ * default), so the last lines before a hang are on disk. The bug report collects both files. */
+static void redirect_stdio_to_file(void) {
+    struct stat st;
+    int fd;
+    if (stat(PS4UPLOAD_STDERR_LOG, &st) == 0 && st.st_size > 512 * 1024)
+        (void)rename(PS4UPLOAD_STDERR_LOG, PS4UPLOAD_STDERR_LOG ".old");
+    fd = open("/dev/null", O_RDONLY);
+    if (fd >= 0) {
+        dup2(fd, STDIN_FILENO);
+        if (fd != STDIN_FILENO) close(fd);
+    }
+    fd = open(PS4UPLOAD_STDERR_LOG, O_WRONLY | O_CREAT | O_APPEND, 0644);
+    if (fd < 0) {
+        start_tracef("STDERR_LOG open failed errno=%d", errno);
+        return;
+    }
+    dup2(fd, STDOUT_FILENO);
+    dup2(fd, STDERR_FILENO);
+    if (fd != STDOUT_FILENO && fd != STDERR_FILENO) close(fd);
+    setvbuf(stdout, NULL, _IONBF, 0);
+    fprintf(stderr, "\n=== %s start %lld pid %d ===\n", PS4UPLOAD_HELPER_VERSION, (long long)time(NULL), (int)getpid());
+}
+
 static void stop_by_shutdown(void) { request_stop_why("node.shutdown"); }
 static void stop_by_takeover(void) { request_stop_why("a newer helper took over"); }
 
-static void *watchdog_main(void *arg) {
+/* The stop runs on its own thread so main can give up waiting on it (STOP_WATCHDOG_S) and still
+ * return. */
+static pthread_mutex_t g_stop_mu = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t g_stop_cv = PTHREAD_COND_INITIALIZER;
+static int g_stop_done;
+
+static void *stopper_main(void *arg) {
     (void)arg;
-    sleep(STOP_WATCHDOG_S);
-    start_trace("STOP_WATCHDOG fired: exiting now");
-    _exit(0);
+    ava1_payload_stop(STOP_WAIT_MS);
+    pthread_mutex_lock(&g_stop_mu);
+    g_stop_done = 1;
+    pthread_cond_signal(&g_stop_cv);
+    pthread_mutex_unlock(&g_stop_mu);
     return NULL;
 }
 
@@ -64,17 +102,26 @@ int main(void) {
     glue_cfg_t gc;
     uint64_t id;
     int rc, bad;
-    pthread_t t;
 
     /* A peer that closes a socket mid-write must not end the process. */
     signal(SIGPIPE, SIG_IGN);
 
     (void)mkdir(PS4UPLOAD_ROOT, 0777);
     start_trace("START " PS4UPLOAD_HELPER_VERSION);
+    {
+        unsigned pool = heap_init(); /* before anything allocates */
+        start_tracef("HEAP pool %u MiB%s", pool, pool ? "" : " (none: libc's heap only)");
+    }
+    {
+        char name[32];
+        proc_self_name(name, sizeof name);
+        start_tracef("PROC name=%s ppid=%d uid=%d", name, (int)getppid(), (int)getuid());
+    }
 
     bad = elevate_self();
     /* /data may only be writable after elevation: try again, and log where it lands now. */
     if (mkdir(PS4UPLOAD_ROOT, 0777) != 0 && errno != EEXIST) start_tracef("MKDIR " PS4UPLOAD_ROOT " errno=%d", errno);
+    redirect_stdio_to_file();
     if (bad) start_tracef("ELEVATE incomplete (mask 0x%x): continuing with what took", (unsigned)bad);
 
     memset(&gc, 0, sizeof gc);
@@ -99,6 +146,8 @@ int main(void) {
     if (rc != 0) {
         start_tracef("EXIT AVA1 server did not start (%d: %s)", rc, strerror(rc < 0 ? -rc : rc));
         notifyf("PS4Upload helper could not start (error %d)", rc);
+        takeover_watch_stop();
+        life_port_stop();
         return 1;
     }
     start_tracef("READY port %d instance %llu", (int)AVA1_DEFAULT_PORT, (unsigned long long)id);
@@ -109,8 +158,28 @@ int main(void) {
     pthread_mutex_unlock(&g_mu);
 
     start_tracef("STOP_BEGIN (%s)", g_stop_why);
-    if (pthread_create(&t, NULL, watchdog_main, NULL) == 0) pthread_detach(t);
-    ava1_payload_stop(STOP_WAIT_MS);
+    takeover_watch_stop();
+    {
+        pthread_t t;
+        struct timespec until;
+        int timed_out = 0;
+        if (pthread_create(&t, NULL, stopper_main, NULL) == 0) {
+            pthread_detach(t);
+            clock_gettime(CLOCK_REALTIME, &until);
+            until.tv_sec += STOP_WATCHDOG_S;
+            pthread_mutex_lock(&g_stop_mu);
+            while (!g_stop_done && !timed_out)
+                timed_out = pthread_cond_timedwait(&g_stop_cv, &g_stop_mu, &until) == ETIMEDOUT;
+            pthread_mutex_unlock(&g_stop_mu);
+        } else {
+            ava1_payload_stop(STOP_WAIT_MS);
+        }
+        if (timed_out) start_tracef("STOP_WATCHDOG: the stop still runs after %d s; returning anyway", STOP_WATCHDOG_S);
+    }
+    life_port_stop();
     start_trace("STOP_END");
-    _exit(0); /* past every thread still parked in accept or a poll */
+    /* Never exit() or _exit() here: GoldHEN's loader runs payloads inside a process it shares with
+     * other payloads (FTP, DNS...), and ending the process ends them too (2026-12-07, PS4 Pro). The
+     * SDK's start code returns from a shared process and exits only a process of our own. */
+    return 0;
 }

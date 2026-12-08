@@ -12,6 +12,8 @@
  * fs.mkdir, fs.rename, fs.read, fs.freespace, and job.run DELETE. Everything else answers
  * ERR_UNKNOWN_METHOD with the cause "unsupported". */
 #include "ava1_glue.h"
+#include "heap.h"
+#include "plog.h"
 
 #include <errno.h>
 #include <pthread.h>
@@ -60,7 +62,7 @@ static void on_pair_request(const char *peer_name, uint32_t code) {
     notifyf("PS4Upload pairing: enter %06u in the app (%s)", (unsigned)code, peer_name);
 }
 
-static void on_log(const char *msg) { fprintf(stderr, "%s\n", msg); }
+static void on_log(const char *msg) { PLOG(PLOG_INFO, PLOG_TRANSFER, "%s", msg); }
 
 static void on_end(const ava1_end_t *e) {
     char line[320];
@@ -142,8 +144,35 @@ static int node_shutdown(uint8_t *out, size_t cap, size_t *out_len) {
     return AVA1_STATUS_OK;
 }
 
+/* log.level (197, MgmtText): {level, cats, until_s} sets, an empty body reads; the answer is the
+ * setting now, {ok, level, cats, until_s} (plog.h). A bad body answers {ok:false} and changes nothing. */
+static int log_level(const uint8_t *body, uint32_t body_len, uint8_t *out, size_t cap, size_t *out_len) {
+    char now_s[512], before[512];
+    uint64_t now = plog_now_s();
+    int n, had;
+    if (body_len > 2048u) return mgmt_error(out, cap, out_len, AVA1_ERR_PROTOCOL, "bad_request");
+    if (body_len > 0) {
+        had = plog_describe(before, sizeof before, now);
+        if (plog_apply((const char *)body, body_len, now) != 0) {
+            static const char bad[] = "{\"ok\":false,\"err\":\"bad_request\"}";
+            if (cap < sizeof bad - 1) return mgmt_error(out, cap, out_len, AVA1_ERR_INTERNAL, "internal");
+            memcpy(out, bad, sizeof bad - 1);
+            *out_len = sizeof bad - 1;
+            return AVA1_STATUS_OK;
+        }
+        n = plog_describe(now_s, sizeof now_s, now);
+        if (n > 0 && (had <= 0 || strcmp(before, now_s) != 0)) fprintf(stderr, "[log] levels now %s\n", now_s);
+    }
+    n = plog_describe(now_s, sizeof now_s, now);
+    if (n < 0 || (size_t)n > cap) return mgmt_error(out, cap, out_len, AVA1_ERR_INTERNAL, "internal");
+    memcpy(out, now_s, (size_t)n);
+    *out_len = (size_t)n;
+    return AVA1_STATUS_OK;
+}
+
 static int rpc(uint16_t method, const uint8_t *body, uint32_t body_len, uint8_t *out, size_t cap, size_t *out_len) {
     __atomic_add_fetch(&g_calls, 1, __ATOMIC_RELAXED);
+    PLOG(PLOG_TRACE, PLOG_API, "method %u, %u-byte body", (unsigned)method, (unsigned)body_len);
     /* The data plane first: its methods (job.*, disk.calibrate, c2c.*) win. -1: not one of them. */
     if (g_data_on) {
         int rc = ava1_data_rpc(method, body, body_len, out, cap, out_len);
@@ -159,6 +188,7 @@ static int rpc(uint16_t method, const uint8_t *body, uint32_t body_len, uint8_t 
     case AVA1_METHOD_FS_RENAME: return mgmt_fs_rename(body, body_len, out, cap, out_len);
     case AVA1_METHOD_FS_READ: return mgmt_fs_read(body, body_len, out, cap, out_len);
     case AVA1_METHOD_FS_FREESPACE: return mgmt_fs_freespace(body, body_len, out, cap, out_len);
+    case AVA1_METHOD_LOG_LEVEL: return log_level(body, body_len, out, cap, out_len);
     default: return mgmt_error(out, cap, out_len, AVA1_ERR_UNKNOWN_METHOD, "unsupported");
     }
 }
@@ -191,6 +221,15 @@ static void trust_launcher(ava1_server_cfg_t *cfg) {
     }
 }
 
+/* Credit (bytes in flight across all jobs): a quarter of the helper's pool (heap.h), between 4 and
+ * 32 MiB. Each in-flight lane frame is a pool buffer of up to a few MiB. */
+static uint64_t credit_for_heap(unsigned heap_mib) {
+    uint64_t c = (uint64_t)heap_mib / 4;
+    if (c < 4) c = 4;
+    if (c > 32) c = 32;
+    return c << 20;
+}
+
 static void start_data_layer(ava1_server_cfg_t *cfg) {
     ava1_data_cfg_t dc;
     int rc;
@@ -200,6 +239,13 @@ static void start_data_layer(ava1_server_cfg_t *cfg) {
     dc.may_read = may_read;
     dc.refuse_link = path_tree_op_refused;
     dc.same_device = same_device;
+    {
+        unsigned pool = heap_init(); /* main made it already: this is its size */
+        dc.budget = credit_for_heap(pool);
+        dc.workers_max = 4; /* the PS4 has few cores to give a payload */
+        start_tracef("MEM pool %u MiB: credit %llu MiB, workers <= %u", pool,
+                     (unsigned long long)(dc.budget >> 20), (unsigned)dc.workers_max);
+    }
     if (mkdir(PS4UPLOAD_JOBS_DIR, 0777) != 0 && errno != EEXIST) {
         start_tracef("DATA no jobs folder (errno %d): transfers are unavailable", errno);
         return;

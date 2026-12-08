@@ -18,7 +18,8 @@ The PS4 sibling of [PS5Upload](https://github.com/phantomptr/ps5upload), built t
 ## What you need on the PS4
 
 - A jailbroken PS4 (tested target: FW 9.00 with GoldHEN; aimed at 9.00–12.02).
-- GoldHEN's payload loader on port 9090 (it takes the helper's ELF file).
+- The PS4 ELF loader (elfldr) on port 9021, for example started by GoldHEN after the jailbreak.
+  GoldHEN's own loader on port 9090 also works.
 
 ## Building
 

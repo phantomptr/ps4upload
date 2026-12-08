@@ -742,6 +742,14 @@ async fn a_bug_report_zip_with_masked_addresses() {
         "/data/ps4upload/startup.log",
         b"START\nREADY on 192.168.1.20 for /Users/bob\n".to_vec(),
     );
+    node.put(
+        "/data/ps4upload/ava1_events.log",
+        b"job upload from 192.168.1.20 done\n".to_vec(),
+    );
+    node.put(
+        "/data/ps4upload/stderr.log.old",
+        b"old run, peer 10.0.0.7\n".to_vec(),
+    );
     let mut st = state(Some(node.client.clone()));
     let out = node.scratch().join("reports");
     st.report_dir = Some(out.clone());
@@ -772,6 +780,10 @@ async fn a_bug_report_zip_with_masked_addresses() {
     };
     let log = read("console/startup.log");
     assert!(log.contains("READY on <ip-1> for ~"), "{log}");
+    let events = read("console/ava1_events.log");
+    assert_eq!(events, "job upload from <ip-1> done\n");
+    let old = read("console/stderr.log.old");
+    assert_eq!(old, "old run, peer <ip-2>\n");
     let md = read("report.md");
     assert!(
         md.contains("it stopped at <ip-2>") && md.contains("Firmware: 9.00"),
@@ -803,4 +815,87 @@ async fn a_bug_report_zip_with_masked_addresses() {
     .await;
     assert_eq!(code, 200, "{v}");
     assert_ne!(v["name"], name);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_helper_logs_end_through_the_api() {
+    let node = TestNode::start().await;
+    node.put(
+        "/data/ps4upload/startup.log",
+        b"START\nREADY on 9120\n".to_vec(),
+    );
+    let mut long = Vec::new();
+    for i in 0..30_000 {
+        long.extend_from_slice(format!("line {i}\n").as_bytes());
+    }
+    let size = long.len() as u64;
+    node.put("/data/ps4upload/stderr.log", long);
+    let a = start(state(Some(node.client.clone()))).await;
+
+    let (code, v) = req(a, "GET", "/api/ps4/logs?addr=127.0.0.1&file=startup", b"").await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["file"], "startup");
+    assert_eq!(v["path"], "/data/ps4upload/startup.log");
+    assert_eq!(v["text"], "START\nREADY on 9120\n");
+    assert_eq!(
+        (v["size"].as_u64(), v["truncated"].as_bool()),
+        (Some(20), Some(false))
+    );
+
+    // A cut start begins at a whole line; the end is the file's end.
+    let (code, v) = req(
+        a,
+        "GET",
+        "/api/ps4/logs?addr=127.0.0.1&file=stderr&tail=100",
+        b"",
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    let text = v["text"].as_str().unwrap();
+    assert!(
+        text.starts_with("line ") && text.ends_with("line 29999\n"),
+        "{text}"
+    );
+    assert!(text.len() < 100);
+    assert_eq!(
+        (v["size"].as_u64(), v["truncated"].as_bool()),
+        (Some(size), Some(true))
+    );
+
+    // The default is the last 64 KiB, read in more than one piece.
+    let (code, v) = req(a, "GET", "/api/ps4/logs?addr=127.0.0.1&file=stderr", b"").await;
+    assert_eq!(code, 200, "{v}");
+    let text = v["text"].as_str().unwrap();
+    assert!(
+        text.len() <= 65_536 && text.len() > 65_000,
+        "{}",
+        text.len()
+    );
+    assert!(text.ends_with("line 29999\n"));
+
+    let (code, v) = req(a, "GET", "/api/ps4/logs?addr=127.0.0.1&file=events", b"").await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (404, Some("not_found")),
+        "{v}"
+    );
+    let (code, v) = req(a, "GET", "/api/ps4/logs?addr=127.0.0.1&file=keys", b"").await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (400, Some("bad_request")),
+        "{v}"
+    );
+    let (code, _) = req(a, "GET", "/api/ps4/logs?file=startup", b"").await;
+    assert_eq!(code, 400);
+
+    let down = Client::open(&node.scratch().join("down"))
+        .unwrap()
+        .with_port(closed_port());
+    let b = start(state(Some(Arc::new(down)))).await;
+    let (code, v) = req(b, "GET", "/api/ps4/logs?addr=127.0.0.1&file=startup", b"").await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (502, Some("helper_not_running")),
+        "{v}"
+    );
 }

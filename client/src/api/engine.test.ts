@@ -13,6 +13,8 @@ import {
   freeSpace,
   getConsoleStatus,
   getEngineVersion,
+  getHelperLog,
+  getRecentLogs,
   listDir,
   listJobs,
   listTransfers,
@@ -300,5 +302,37 @@ describe("v0.1 routes", () => {
     const b = answering(200, '{"path":"C:\\\\x\\\\y.zip"}');
     await expect(createBugReport({}, { fetchImpl: b.fetchImpl })).resolves.toMatchObject({ name: "y.zip" });
     expect(b.calls[0].body).toEqual({});
+  });
+
+  it("recent engine log lines, with an unknown level read as info", async () => {
+    const { calls, fetchImpl } = answering(
+      200,
+      '{"lines":[{"ts":5,"level":"warn","source":"ava1","message":"slow"},{"ts":6,"level":"odd","message":"x"},"junk"]}',
+    );
+    const lines = await getRecentLogs(300, { fetchImpl });
+    expect(calls[0].url).toBe(`${ENGINE_URL}/api/logs/recent?limit=300`);
+    expect(lines[0]).toEqual({ ts: 5, level: "warn", source: "ava1", message: "slow" });
+    expect(lines[1]).toEqual({ ts: 6, level: "info", source: "", message: "x" });
+    expect(lines).toHaveLength(3);
+  });
+
+  it("a helper log's end", async () => {
+    const { calls, fetchImpl } = answering(
+      200,
+      '{"file":"stderr","path":"/data/ps4upload/stderr.log","size":900,"text":"a\\nb\\n","truncated":true}',
+    );
+    const log = await getHelperLog(A, "stderr", 100, { fetchImpl });
+    expect(calls[0].url).toBe(`${ENGINE_URL}/api/ps4/logs?addr=${A}&file=stderr&tail=100`);
+    expect(log).toEqual({
+      file: "stderr",
+      path: "/data/ps4upload/stderr.log",
+      size: 900,
+      text: "a\nb\n",
+      truncated: true,
+    });
+    const down = answering(502, '{"error":"no helper","reason":"helper_not_running"}');
+    const err = await failure(getHelperLog(A, "startup", undefined, { fetchImpl: down.fetchImpl }));
+    expect(err.reason).toBe("helper_not_running");
+    expect(down.calls[0].url).toContain("tail=65536");
   });
 });

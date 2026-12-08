@@ -14,8 +14,10 @@ PS4Upload is free and open source (GPLv3).
 
 - A **jailbroken PS4**. It is tested on firmware 9.00; firmware up to 12.02 is the aim, but not
   every version has been tried.
-- GoldHEN's **payload loader** on the PS4, which takes ELF files on **port 9090**. The app sends
-  the helper there.
+- The **PS4 ELF loader** (elfldr) running on the PS4, on **port 9021**. The easiest way is to
+  have GoldHEN start it after the jailbreak (send `elfldr.elf` from GoldHEN's payload loader, or
+  set it to load automatically). The app sends the helper to port 9021.
+- Only GoldHEN's own loader (port 9090)? The helper starts there too: pick port 9090 when sending.
 - The PS4 and the computer on the **same network**.
 
 PS4Upload does not jailbreak your PS4 and cannot help with setting a jailbreak up.

@@ -40,6 +40,12 @@ jobs:
         run: make payload PS4_PAYLOAD_SDK=/opt/ps4-payload-sdk
       - name: Version is baked in
         run: strings payload/ps4upload.elf | grep -F "$(cat VERSION)"
+      - name: Libraries and imports match the SDK (preflight)
+        run: PS4_PAYLOAD_SDK=/opt/ps4-payload-sdk scripts/ps4-preflight.sh payload/ps4upload.elf
+      - name: Test payload (hello) builds and passes preflight
+        run: make hello PS4_PAYLOAD_SDK=/opt/ps4-payload-sdk
+      - name: Host tests
+        run: make -C payload host-test
 
   engine:
     name: engine (fmt, clippy, tests)

@@ -19,9 +19,10 @@ only. JSON in and out unless noted. Errors: HTTP 4xx/5xx with `{"error": "<plain
 |---|---|
 | `GET /api/consoles/discover?timeout_ms=` | `{"consoles":[{"addr","name","firmware","status":"on"\|"standby"}]}` |
 | `GET /api/ps4/status?addr=` | `{"ok":true,"version","firmware","platform":"ps4","caps":{...},"paired":true}`; helper down: 502 `helper_not_running` |
-| `POST /api/payload/send?host=&port=9090` | body = ELF, or empty for the bundled helper. `{"ok":true,"bytes":n}` |
+| `POST /api/payload/send?host=&port=9021` | body = ELF, or empty for the bundled helper. `{"ok":true,"bytes":n}` |
 | `POST /api/ps4/shutdown?addr=` | `{"ok":true}` (stops the helper, not the console) |
 | `POST /api/ps4/pair` `{"addr","code"}` | `{"ok":true}`: pairs with a helper this engine didn't send (code shown on the TV) |
+| `GET /api/ps4/logs?addr=&file=startup\|stderr\|events&tail=65536` | `{"file","path","size","text","truncated":bool}`: the end of one of the helper's logs in `/data/ps4upload` (`startup.log`, `stderr.log`, `ava1_events.log`), at most `tail` bytes (max 1048576); a cut start begins at the next whole line. Not there yet: 404 `not_found` |
 
 ## Files on the PS4
 
@@ -34,6 +35,18 @@ only. JSON in and out unless noted. Errors: HTTP 4xx/5xx with `{"error": "<plain
 | `POST /api/ps4/fs/rename` `{"addr","from","to"}` | `{"ok":true}` |
 | `POST /api/ps4/fs/delete` `{"addr","path"}` | `{"job":"<id>"}` (a job, see Jobs) |
 | `GET /api/ps4/fs/download?addr=&path=` | the file's bytes (`application/octet-stream`, `Content-Disposition`) |
+
+## Helper log levels
+
+| Route | Answer |
+|---|---|
+| `GET /api/ps4/log-level?addr=` | `{"ok":true,"level":3,"cats":{"transfer":5},"until_s":540}` (the helper's setting now) |
+| `POST /api/ps4/log-level` `{"addr","level"?: 1-5,"cats"?: {"transfer": 5},"until_s"?: n}` | the same answer, after the change |
+
+Levels: 1 error, 2 warn, 3 info (default), 4 debug, 5 trace. Categories: general, api,
+connection, helper, pairing, transfer, install, cleanup, files, games, ui. A level above info
+ends after `until_s` seconds (at most a day); then everything is back at info. Lines go to the
+helper's `stderr.log`.
 
 ## Transfers (computer → PS4, resumable)
 
@@ -61,6 +74,7 @@ Uploads go through AVA1's own upload jobs (resume, read-back check), never `fs.w
 
 The zip holds `report.json` (app/engine versions, OS, console status, firmware), `report.md`
 (readable summary), `logs/engine.log`, `logs/app.jsonl`, and from the PS4 when reachable
-`console/startup.log`, `console/startup.log.old`, `console/stderr.log`. Addresses and user names
+`console/startup.log`, `console/startup.log.old`, `console/stderr.log`, `console/stderr.log.old`,
+`console/ava1_events.log`. Addresses and user names
 are masked (`<ip-1>`), never keys. Written to the user's Downloads folder (desktop) or the app's
 data folder (phone), returned as `path`.
