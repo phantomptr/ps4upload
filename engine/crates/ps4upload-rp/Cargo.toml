@@ -1,0 +1,31 @@
+[package]
+name = "ps4upload-rp"
+version.workspace = true
+edition.workspace = true
+# PS4Upload's own code is GPL-3.0-or-later; the registration and control-session parts are ported
+# from ISC-licensed code and the stream from AGPL-3.0-only code. See README.md and the
+# header of each file.
+license = "GPL-3.0-or-later AND AGPL-3.0-only AND ISC"
+description = "Remote Play for a PS4 (protocol PS4_10): pairing, wake, and the H.264 stream"
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+# The shared log macro (`clog!`) and DDP status probes on UDP 987.
+ps4upload-core = { path = "../ps4upload-core" }
+# The same pins as ps5upload-core's Remote Play code: pure Rust, no C toolchain.
+getrandom = "0.4"
+base64 = "0.23"
+sha2 = "0.11"
+hmac = "0.13"
+aes = "0.9"
+cfb-mode = "0.9"
+# The stream: GMAC tags are AES-GCM with a 16-byte IV; the key exchange is ECDH on secp256k1.
+aes-gcm = { version = "0.11", default-features = false, features = ["aes"] }
+k256 = { version = "0.14", default-features = false, features = ["ecdh", "arithmetic"] }
+# The stream socket's receive buffer, on Windows too (std has no setter).
+socket2 = "0.6"
+libc = "0.2"
+
+[dev-dependencies]
+serde_json.workspace = true
