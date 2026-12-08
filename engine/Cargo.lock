@@ -1160,6 +1160,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "ps4upload-apidoc"
+version = "0.0.2"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "serde_json",
+ "syn 3.0.10",
+]
+
+[[package]]
 name = "ps4upload-ava1"
 version = "0.0.2"
 dependencies = [
@@ -1186,6 +1196,7 @@ dependencies = [
  "anyhow",
  "ava1",
  "axum",
+ "base64 0.23.1",
  "dirs",
  "futures-util",
  "mime_guess",
@@ -1197,6 +1208,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tokio",
+ "tower",
  "tower-http",
  "ureq",
  "zip",

@@ -17,6 +17,7 @@ export const JOB_LANES = {
   payload: "payload",
   engine: "engine",
   client: "client",
+  "client-e2e": "client",
   desktop: "desktop",
   docs: "docs_only",
 };

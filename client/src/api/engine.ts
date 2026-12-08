@@ -1,7 +1,7 @@
 /**
  * The engine's HTTP API (the `ps4upload-engine` the desktop app starts on 127.0.0.1:19123).
  * Every call goes through `request`, which turns each way a call can fail into an `EngineError`
- * with a `kind` the screens word for the user (`engineErrorKey`).
+ * with a `kind` and `reason` the screens word for the user (lib/errorText.ts).
  */
 
 /** The engine the desktop app starts on this computer. */
@@ -87,6 +87,8 @@ export interface RequestOptions {
   /** Sent as JSON. */
   json?: unknown;
   timeoutMs?: number;
+  /** A background check: a failure is not kept for a bug report (it would repeat every poll). */
+  quiet?: boolean;
   /** For tests. */
   fetchImpl?: FetchLike;
   baseUrl?: string;
@@ -130,7 +132,7 @@ export async function request<T = unknown>(
   try {
     return await requestOnce<T>(path, opts);
   } catch (e) {
-    if (e instanceof EngineError && failureListener) {
+    if (e instanceof EngineError && failureListener && !opts.quiet) {
       try {
         failureListener(opts.method ?? "GET", path, e);
       } catch {
@@ -672,6 +674,8 @@ export interface Transfer {
   filesTotal: number;
   speedBps: number;
   error?: string;
+  /** Why it failed, as the engine's token (`no_room`, `helper_not_running`, `source`...). */
+  reason?: string;
 }
 
 const TRANSFER_STATES: readonly string[] = [
@@ -702,6 +706,7 @@ export function parseTransfer(v: unknown): Transfer | null {
     filesTotal: num(o.files_total),
     speedBps: num(o.speed_bps),
     error: str(o, "error"),
+    reason: str(o, "reason"),
   };
 }
 

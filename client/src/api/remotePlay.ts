@@ -3,7 +3,7 @@
  * the saved pairing, wake, start and stop. The picture, sound and pad go over the WebSocket at
  * `remotePlayWsUrl` (lib/rpStream.ts). Not tried on a PS4 yet.
  */
-import { ENGINE_URL, EngineError, request, type RequestOptions } from "./engine";
+import { ENGINE_URL, request, type RequestOptions } from "./engine";
 
 const q = encodeURIComponent;
 
@@ -106,23 +106,4 @@ export async function rpStop(addr: string, opts?: RequestOptions): Promise<boole
 /** The WebSocket that carries the session's picture, sound and pad. */
 export function remotePlayWsUrl(addr: string, baseUrl: string = ENGINE_URL): string {
   return `${baseUrl.replace(/^http/, "ws")}/api/ps4/rp/ws?addr=${q(addr)}`;
-}
-
-/** The screen's own words for a Remote Play refusal, or null for the usual engine wording. */
-export function rpErrorKey(err: unknown): string | null {
-  const reason = err instanceof EngineError ? err.reason : undefined;
-  switch (reason) {
-    case "wrong_pin":
-      return "rp_err_wrong_pin";
-    case "not_answering":
-      return "rp_err_not_answering";
-    case "no_account":
-      return "rp_err_no_account";
-    case "not_registered":
-      return "rp_err_not_registered";
-    case "busy":
-      return "rp_err_busy";
-    default:
-      return null;
-  }
 }

@@ -44,8 +44,8 @@ scripts/release/verify-release.sh v0.0.1 --promote
    A `ci` run that failed gets 5 minutes before release-tag gives up, so an automatic re-run of a
    runner failure can start.
 5. **Publish** (about 30 minutes) builds the helper ELF, the engine for five systems, the desktop
-   apps with the engine and the helper inside, and creates the release with every file plus
-   `SHA256SUMS`. Its last job runs `verify-release.sh --deep`. See "What publish checks" below.
+   apps with the engine and the helper inside, the Android APKs and the iPhone IPA (not gates, see
+   "Phone apps" below), and creates the release with every file plus `SHA256SUMS`. Its last job runs `verify-release.sh --deep`. See "What publish checks" below.
 6. **Promote** after a PS4 test: `scripts/release/verify-release.sh v0.0.1 --promote`.
 
 ### Docker images
@@ -76,6 +76,15 @@ The list is `scripts/release/expected-assets.sh`; `publish.yml` and `verify-rele
 | `ps4upload-X.Y.Z.elf` | the PS4 helper on its own |
 | `LICENSE`, `SHA256SUMS` | |
 
+Optional (`expected-assets.sh --optional`): a release may lack these, because the phone builds
+are not gates.
+
+| File | What |
+|---|---|
+| `PS4Upload-X.Y.Z-android.apk`, `-android-armv7.apk` | Android (arm64; older 32-bit phones), signed with the project's key |
+| `PS4Upload-X.Y.Z-ios-unsigned.ipa` | iPhone, unsigned: the sideloading app signs it with the user's Apple ID |
+| `altstore.json` | the iOS source (AltStore, SideStore), made from the IPA by `gen-altstore-source.py` |
+
 Inside the desktop app, the engine is a Tauri sidecar (`externalBin`, next to the app's own
 program) and the helper is a resource (`ps4upload.elf`). Both are added by
 `client/src-tauri/tauri.release.conf.json`, which only release builds pass (`tauri build --config
@@ -92,7 +101,8 @@ put it there.
 - **Virus scan:** the `virus-scan` job scans each build's files with ClamAV, with that day's
   signatures, as they are uploaded (`scan-artifacts.mjs`, `clamscan-parallel.sh`).
   `create-release` scans anything it did not cover before publishing. A hit stops the release.
-- **Every file:** the release folder must match `expected-assets.sh` exactly, none empty.
+- **Every file:** the release folder must have every file in `expected-assets.sh`, none empty,
+  and nothing that list and its `--optional` list do not name. A missing phone file is a warning.
 - **Provenance:** each file gets a signed record that this workflow built it from this tag.
   Anyone can check a download: `gh attestation verify <file> -R phantomptr/ps4upload`.
 - **Latest:** a release published as full (`prerelease=false`) never moves "latest" back to an
@@ -120,8 +130,8 @@ the old notes never ship twice.
 
 ## Before tagging: a dry run
 
-`gh workflow run publish.yml --ref main -f dry_run=true` builds the helper and every desktop app
-from main and publishes nothing (about 25 minutes). Run it when the build itself changed (Tauri,
+`gh workflow run publish.yml --ref main -f dry_run=true` builds the helper, every desktop app and
+the phone apps from main and publishes nothing (about 25 minutes). Run it when the build itself changed (Tauri,
 plugins, bundling): a tag cannot be moved, so a failed publish costs a version number (v0.0.1's
 publish failed on a Tauri package mismatch; `scripts/check-tauri-versions.mjs` now guards that).
 
@@ -139,6 +149,47 @@ publish failed on a Tauri package mismatch; `scripts/check-tauri-versions.mjs` n
   artifact from the run, scan it yourself, and find out which file and why before anything else.
 - **Wrong notes or a broken build shipped:** a tag cannot be moved or deleted (the tag ruleset).
   Fix it on main and cut the next version.
+
+## Phone apps (Android, iPhone)
+
+A phone app cannot start the engine as a second program, so the Android and iPhone apps link
+`ps4upload-engine` in as a library and serve it on 127.0.0.1:19123 from inside the app
+(`client/src-tauri/src/engine_mobile.rs`), with the helper ELF built in. The phone projects
+(`client/src-tauri/gen/`) are not committed: `tauri android init` / `tauri ios init` make them
+and `android-postinit-patch.sh` / `ios-postinit-patch.sh` patch them, in CI and in
+`make android-init` / `make ios-init`.
+
+`build-android` and `build-ios` in `publish.yml` are **not release gates**: they are
+continue-on-error, so a failed phone build ends with a warning and the release ships without that
+file. Read the warning before promoting. A dry run builds them too. `ios.yml` builds the IPA by
+hand between releases (Actions > ios > Run workflow).
+
+**The Android signing key (the owner, once).** An APK must be signed, and an update installs over
+the app only when it carries the same signature, so every release uses one key kept as repository
+secrets. Without them `android-sign.sh` refuses to sign (a throwaway key would make an APK that
+cannot update the installed app), the job warns, and the release has no APK. To set it up:
+
+1. Make the key on your own computer (keep the file and passwords out of the repository, and
+   back them up: a lost key means everyone must uninstall to get the next version):
+   ```bash
+   keytool -genkeypair -v -keystore ps4upload-release.jks -alias ps4upload \
+     -keyalg RSA -keysize 4096 -validity 10000
+   base64 -i ps4upload-release.jks | tr -d '\n' > ps4upload-release.jks.b64   # macOS
+   ```
+2. Add four repository secrets (Settings > Secrets and variables > Actions):
+   - `ANDROID_KEYSTORE_BASE64`: the content of `ps4upload-release.jks.b64`
+   - `ANDROID_KEYSTORE_PASSWORD`: the keystore password from step 1
+   - `ANDROID_KEY_ALIAS`: `ps4upload` (the `-alias` from step 1)
+   - `ANDROID_KEY_PASSWORD`: the key's password (the keystore password if you gave none)
+
+**iPhone:** nothing to add. The IPA is unsigned; people sideload it with their own Apple ID.
+`altstore.json` on each release is the iOS source: it describes the release's IPA, and carries the
+previous release's file over when a build has no IPA. Do not promote a release whose
+create-release warned "no altstore.json".
+
+The iPhone build (build-ios, ios.yml) runs on `macos-15`, GitHub's standard macOS runner. A
+larger runner with a newer Xcode needs a runner group this repository is allowed to use; then
+change `runs-on` in both files.
 
 ## No code signing
 

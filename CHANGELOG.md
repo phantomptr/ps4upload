@@ -17,6 +17,34 @@ What's new in PS4Upload, written for humans.
   web UI) and `ghcr.io/phantomptr/ps4upload-engine` (the engine alone), and a ready
   `engine/compose.yaml`. Only the computers you list may use it. See "Docker / web UI" in the
   README. Not tested with a PS4 yet.
+- **Android and iPhone apps.** Each release can carry an Android app (`.apk`) and an iPhone app
+  (`.ipa`, sideloaded with AltStore or SideStore). They do their work on the phone itself, no
+  computer needed. Not tested on a phone with a PS4 yet.
+- **Activity.** A history of your uploads, downloads, installs, helper and payload sends,
+  uninstalls and save backups and restores: how each ended, its size, when, and on which PS4,
+  with filters and Clear. The last 100 stay on the device after a restart. Jobs running now show
+  under the sidebar (on a phone, as a pill above the bottom bar), with Stop for uploads and
+  downloads. Not tested on a PS4 yet.
+- **Messages when a job ends.** A short message in the app when an upload, download, install or
+  helper or payload send finishes or fails, with a link to Activity. Turn them off in Settings.
+- **Light theme and a start folder.** Settings has a theme (dark, light, or the same as your
+  device) and a start folder on the PS4: Files opens there, so uploads go there unless you open
+  another folder.
+- **Errors in plain words.** When something fails, every screen now says what happened and what to
+  do next (for example "The helper isn't running on this PS4. Send it from the Connection
+  screen."), with the PS4's code on a details line below. Install errors you are likely to meet
+  are named: already installed, not enough space, the game missing for an update or add-on, and a
+  damaged package. Not tested on a PS4 yet.
+- **Files from the phone's file picker** now work in the phone apps for uploads, .pkg installs,
+  cheats and payloads. The app copies each picked file into itself first (so the phone needs that
+  much free space) and removes the copy when the job is over. Not tested on a phone with a PS4 yet.
+- **Use PS4Upload from an AI assistant.** The engine has an MCP server built in
+  (`http://127.0.0.1:19123/mcp`), so Claude, Cursor, Codex, Gemini CLI and other MCP clients can
+  list and move files, upload, install packages, back up saves and more on your PS4. Tools that
+  can lose something are marked so the assistant asks you first, and a switch lets assistants only
+  look. **MCP & API** in the sidebar has the setup commands, the tool list and every route of the
+  engine's API, which is now also described at `/api/openapi.json`. See "Use with an AI assistant
+  (MCP)" in the README. Not tested with an assistant on a PS4 yet.
 - **Remote Play (in progress).** A Remote Play screen: pair once with the number from the PS4's
   Add Device screen, then play the PS4 in the app with its picture and sound, using a controller
   connected to the computer or the keyboard, in a window or full screen (720p, or 1080p on a PS4

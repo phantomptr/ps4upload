@@ -4,6 +4,7 @@ members = [
   "crates/ps4upload-ava1",
   "crates/ps4upload-engine",
   "crates/ps4upload-rp",
+  "crates/ps4upload-apidoc",
 ]
 resolver = "2"
 

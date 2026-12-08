@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Keyboard, Loader2, Maximize, Play, Power, Square, Trash2 } from "lucide-react";
-import { EngineError } from "../api/engine";
 import {
-  rpErrorKey,
   rpForget,
   rpRegister,
   rpStart,
@@ -16,11 +14,11 @@ import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { logAction } from "../lib/appLog";
-import { errorText } from "../lib/errorText";
+import { remotePlayErrorText } from "../lib/errorText";
 import type { RpStage } from "../lib/rpFrames";
 import { KEY_HELP } from "../lib/rpPad";
 import { RpStream, canDecodeVideo } from "../lib/rpStream";
-import { useTr, type Translator } from "../state/lang";
+import { useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
 
 const fieldClass =
@@ -34,13 +32,6 @@ const QUALITIES: ReadonlyArray<{ id: string; q: RpQuality; label: string }> = [
   { id: "720_60", q: { height: 720, fps: 60 }, label: "rp_q_720_60" },
   { id: "1080_60", q: { height: 1080, fps: 60 }, label: "rp_q_1080_60" },
 ];
-
-function rpError(tr: Translator, e: unknown): string {
-  const key = rpErrorKey(e);
-  if (key) return tr(key);
-  if (e instanceof EngineError && e.reason === "refused" && e.message) return tr("rp_err_failed", { error: e.message });
-  return errorText(tr, e);
-}
 
 export default function RemotePlay() {
   const tr = useTr();
@@ -77,7 +68,7 @@ function RemotePlayView({ addr }: { addr: string }) {
       setStatus(s);
       return s;
     } catch (e) {
-      setError(rpError(tr, e));
+      setError(remotePlayErrorText(tr, e));
       return null;
     }
   }, [addr, tr]);
@@ -101,7 +92,7 @@ function RemotePlayView({ addr }: { addr: string }) {
     try {
       await fn();
     } catch (e) {
-      setError(rpError(tr, e));
+      setError(remotePlayErrorText(tr, e));
     } finally {
       setBusy("");
     }
@@ -163,7 +154,7 @@ function RemotePlayView({ addr }: { addr: string }) {
     return (
       <Card>
         {error ? (
-          <p className="text-sm text-[var(--color-bad)]">{error}</p>
+          <p role="alert" className="text-sm text-[var(--color-bad)]">{error}</p>
         ) : (
           <p className="inline-flex items-center gap-2 text-sm text-[var(--color-muted)]">
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden />

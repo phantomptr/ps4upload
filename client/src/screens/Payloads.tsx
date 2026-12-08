@@ -5,9 +5,11 @@ import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { logAction } from "../lib/appLog";
+import { track } from "../state/activity";
 import { isDesktopApp, pickPayload } from "../lib/desktop";
-import { errorText } from "../lib/errorText";
+import { errorText, withDetails } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
+import { isPhoneCopy, releaseCopy } from "../lib/pickedFiles";
 import {
   ELF_LOADER_PORT,
   fileName,
@@ -45,9 +47,9 @@ export default function Payloads() {
 /** A failed send in the user's words. */
 function sendError(tr: Translator, e: unknown, port: number): string {
   if (e instanceof EngineError) {
-    if (e.reason === "unreachable") return tr("payloads_err_loader", { port });
-    if (e.reason === "not_found") return tr("payloads_err_missing");
-    if (e.reason === "bad_request") return `${tr("payloads_err_file")} (${e.message})`;
+    if (e.reason === "unreachable") return withDetails(tr, "payloads_err_loader", e, { port });
+    if (e.reason === "not_found") return withDetails(tr, "payloads_err_missing", e);
+    if (e.reason === "bad_request") return withDetails(tr, "payloads_err_file", e);
   }
   return errorText(tr, e);
 }
@@ -82,16 +84,22 @@ function PayloadsView({ addr }: { addr: string }) {
     setNotice(null);
     logAction(`payload: send ${fileName(path)} to port ${port}`);
     const entry: RecentPayload = { path, lastSent: Date.now(), port };
+    // A file picked on a phone was copied into the app for this one send: the copy goes after it,
+    // so it is not kept in the recent list (sending it again means picking it again).
+    const copy = isPhoneCopy(path);
     try {
-      const sent = await sendPayloadFile(addr, path, port);
-      record({ ...entry, ok: true, bytes: sent.bytes });
+      const sent = await track("payload", fileName(path), { addr, detail: String(port) }, () =>
+        sendPayloadFile(addr, path, port),
+      );
+      if (!copy) record({ ...entry, ok: true, bytes: sent.bytes });
       setNotice({ ok: true, text: tr("payloads_sent", { size: formatBytes(sent.bytes), port: sent.port }) });
     } catch (e) {
       const text = sendError(tr, e, port);
-      record({ ...entry, ok: false, error: text });
+      if (!copy) record({ ...entry, ok: false, error: text });
       setNotice({ ok: false, text });
     } finally {
       setSending(null);
+      releaseCopy(path);
     }
   };
 

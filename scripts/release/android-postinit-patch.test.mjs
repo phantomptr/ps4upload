@@ -1,0 +1,170 @@
+// Runs android-postinit-patch.sh on a stand-in for `tauri android init`'s project and checks what
+// it writes. Building the result needs the Android SDK (publish.yml's build-android does that);
+// this only checks the patch itself.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import nodeTest from "node:test";
+import { fileURLToPath } from "node:url";
+
+// A bash script run by the Android build on Linux: skipped on Windows, like the other script
+// tests that need Unix tools.
+const test =
+  process.platform === "win32" ? (name, fn) => nodeTest(name, { skip: "needs a POSIX shell" }, fn) : nodeTest;
+
+const here = dirname(fileURLToPath(import.meta.url));
+const repo = join(here, "..", "..");
+
+const MANIFEST = `<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <application
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:allowBackup="true"
+        android:usesCleartextTraffic="\${usesCleartextTraffic}">
+        <activity
+            android:launchMode="singleTask"
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
+`;
+
+const ACTIVITY = `package com.phantomptr.ps4upload
+
+import android.os.Bundle
+import androidx.activity.enableEdgeToEdge
+
+class MainActivity : TauriActivity() {
+  override fun onCreate(savedInstanceState: Bundle?) {
+    enableEdgeToEdge()
+    super.onCreate(savedInstanceState)
+  }
+}
+`;
+
+const PROPS = "org.gradle.jvmargs=-Xmx4096m\norg.gradle.daemon=true\n";
+
+/** A throwaway project: [root, paths, cleanup]. */
+function project() {
+  const root = mkdtempSync(join(tmpdir(), "ps4u-postinit-"));
+  execFileSync("git", ["init", "-q"], { cwd: root });
+  mkdirSync(join(root, "scripts/release"), { recursive: true });
+  cpSync(join(here, "android-postinit-patch.sh"), join(root, "scripts/release/android-postinit-patch.sh"));
+  cpSync(join(repo, "client/src-tauri/icons/android"), join(root, "client/src-tauri/icons/android"), {
+    recursive: true,
+  });
+  const android = join(root, "client/src-tauri/gen/android");
+  const main = join(android, "app/src/main");
+  const pkg = join(main, "java/com/phantomptr/ps4upload");
+  mkdirSync(pkg, { recursive: true });
+  mkdirSync(join(main, "res/drawable"), { recursive: true });
+  writeFileSync(join(main, "res/drawable/ic_launcher_background.xml"), "<vector/>");
+  writeFileSync(join(main, "AndroidManifest.xml"), MANIFEST);
+  writeFileSync(join(pkg, "MainActivity.kt"), ACTIVITY);
+  writeFileSync(join(android, "gradle.properties"), PROPS);
+  const paths = {
+    main,
+    manifest: join(main, "AndroidManifest.xml"),
+    activity: join(pkg, "MainActivity.kt"),
+    props: join(android, "gradle.properties"),
+  };
+  return [root, paths, () => rmSync(root, { recursive: true, force: true })];
+}
+
+function patch(root) {
+  execFileSync("bash", ["scripts/release/android-postinit-patch.sh"], { cwd: root, stdio: "pipe" });
+}
+
+const count = (s, needle) => s.split(needle).length - 1;
+
+test("the manifest reaches the engine on loopback, asks for the local network, and backs up nothing", () => {
+  const [root, p, done] = project();
+  try {
+    patch(root);
+    const manifest = readFileSync(p.manifest, "utf8");
+    assert.equal(count(manifest, 'android:networkSecurityConfig="@xml/network_security_config"'), 1);
+    assert.equal(count(manifest, 'android:allowBackup="false"'), 1);
+    assert.ok(!manifest.includes('android:allowBackup="true"'));
+    assert.equal(count(manifest, '<uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />'), 1);
+    const nsc = readFileSync(join(p.main, "res/xml/network_security_config.xml"), "utf8");
+    assert.match(nsc, /cleartextTrafficPermitted="true"/);
+    assert.match(nsc, /<domain includeSubdomains="false">127\.0\.0\.1<\/domain>/);
+    assert.ok(!nsc.includes("<base-config"), "cleartext only for loopback");
+  } finally {
+    done();
+  }
+});
+
+test("MainActivity pins the text size and asks for the local network at launch", () => {
+  const [root, p, done] = project();
+  try {
+    patch(root);
+    const kt = readFileSync(p.activity, "utf8");
+    assert.ok(kt.startsWith("// ps4upload-patch-rev: 1\n"));
+    assert.equal(count(kt, "webView.settings.textZoom = 100"), 1);
+    assert.match(kt, /super\.onCreate\(savedInstanceState\)\n {4}requestLocalNetwork\(\)\n/);
+    assert.equal(count(kt, "private fun requestLocalNetwork()"), 1);
+    assert.match(kt, /SDK_INT < 37\) return/);
+  } finally {
+    done();
+  }
+});
+
+test("the PS4Upload icons replace the placeholder, and Gradle leaves no daemon", () => {
+  const [root, p, done] = project();
+  try {
+    patch(root);
+    assert.ok(!existsSync(join(p.main, "res/drawable/ic_launcher_background.xml")));
+    assert.ok(existsSync(join(p.main, "res/mipmap-xxxhdpi/ic_launcher.png")));
+    assert.ok(existsSync(join(p.main, "res/mipmap-anydpi-v26/ic_launcher.xml")));
+    const props = readFileSync(p.props, "utf8");
+    assert.equal(count(props, "org.gradle.daemon=false"), 1);
+    assert.ok(!props.includes("org.gradle.daemon=true"));
+    assert.equal(count(props, "kotlin.compiler.execution.strategy=in-process"), 1);
+  } finally {
+    done();
+  }
+});
+
+test("patching twice changes nothing, and an older patch starts again from the template", () => {
+  const [root, p, done] = project();
+  try {
+    patch(root);
+    const once = {
+      kt: readFileSync(p.activity, "utf8"),
+      manifest: readFileSync(p.manifest, "utf8"),
+      props: readFileSync(p.props, "utf8"),
+    };
+    patch(root);
+    assert.equal(readFileSync(p.activity, "utf8"), once.kt);
+    assert.equal(readFileSync(p.manifest, "utf8"), once.manifest);
+    assert.equal(readFileSync(p.props, "utf8"), once.props);
+    // What an older revision of the script left behind.
+    writeFileSync(p.activity, once.kt.replace("ps4upload-patch-rev: 1", "ps4upload-patch-rev: 0").replace("textZoom = 100", "textZoom = 90"));
+    patch(root);
+    assert.equal(readFileSync(p.activity, "utf8"), once.kt);
+  } finally {
+    done();
+  }
+});
+
+test("a project that was never initialised is refused", () => {
+  const root = mkdtempSync(join(tmpdir(), "ps4u-postinit-"));
+  try {
+    execFileSync("git", ["init", "-q"], { cwd: root });
+    mkdirSync(join(root, "scripts/release"), { recursive: true });
+    cpSync(join(here, "android-postinit-patch.sh"), join(root, "scripts/release/android-postinit-patch.sh"));
+    assert.throws(() => patch(root));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

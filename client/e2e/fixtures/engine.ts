@@ -1,0 +1,102 @@
+// A made-up engine for the browser tests: every /api/ call is answered in the browser, so no real
+// engine runs and no console is ever contacted.
+import { readFileSync } from "node:fs";
+import { expect, type ConsoleMessage, type Page, type Request } from "@playwright/test";
+
+export const VERSION = readFileSync(new URL("../../../VERSION", import.meta.url), "utf8").trim();
+
+/** The made-up PS4 (a documentation address: nothing answers there). */
+export const TEST_PS4 = { addr: "192.0.2.10", name: "Living room" };
+
+/** An answer: JSON with a status (200 unless said). */
+export interface Answer {
+  status?: number;
+  body: unknown;
+}
+
+/** What a healthy engine and helper answer; anything else is `{}`, which every reader takes as
+ *  "nothing there". */
+export function defaultAnswer(path: string): Answer {
+  switch (path) {
+    case "/api/version":
+      return { body: { version: VERSION } };
+    case "/api/ps4/status":
+      return {
+        body: { ok: true, firmware: "9.00", model: "CUH-7215B", version: VERSION, paired: true },
+      };
+    case "/api/ps4/volumes":
+      return { body: { volumes: [] } };
+    case "/api/transfers":
+      return { body: { transfers: [] } };
+    case "/api/ps4/games":
+      return { body: { games: [] } };
+    case "/api/ps4/rp/status":
+      return { body: { registered: false, session: "idle" } };
+    case "/api/update/check":
+      return { body: { current: VERSION, latest: VERSION, newer: false } };
+    case "/api/mcp/access":
+      return { body: { read_only: false, setting: false, locked: false } };
+    case "/api/openapi.json":
+      return { body: { openapi: "3.1.0", paths: { "/api/version": { get: { summary: "Engine version" } } } } };
+    case "/mcp":
+      return { body: { jsonrpc: "2.0", id: 1, result: { tools: [] } } };
+    default:
+      return { body: {} };
+  }
+}
+
+/**
+ * Answer every `/api/` call and the MCP endpoint (`/mcp`): `answer` first (return undefined to
+ * fall back to the healthy defaults). Returns the paths asked, in order.
+ */
+export async function mockEngine(
+  page: Page,
+  answer: (path: string, req: Request) => Answer | undefined = () => undefined,
+): Promise<string[]> {
+  const asked: string[] = [];
+  await page.route(
+    (url) => url.pathname.startsWith("/api/") || url.pathname === "/mcp",
+    async (route) => {
+      const req = route.request();
+      const path = new URL(req.url()).pathname;
+      asked.push(path);
+      const a = answer(path, req) ?? defaultAnswer(path);
+      await route.fulfill({
+        status: a.status ?? 200,
+        contentType: "application/json",
+        body: JSON.stringify(a.body),
+      });
+    },
+  );
+  return asked;
+}
+
+/** Before the page loads: `TEST_PS4` is the saved, selected PS4. */
+export async function seedConsole(page: Page): Promise<void> {
+  await page.addInitScript((ps4) => {
+    window.localStorage.setItem(
+      "ps4upload.consoles.v1",
+      JSON.stringify({ consoles: [ps4], selected: ps4.addr }),
+    );
+  }, TEST_PS4);
+}
+
+/** Collects the page's console errors and uncaught exceptions. A failed call the test asked for
+ *  (an error status from the mock) is logged by the browser as a failed resource: `allow` those. */
+export function watchErrors(page: Page): { errors: string[]; allow: (re: RegExp) => void } {
+  const errors: string[] = [];
+  const allowed: RegExp[] = [];
+  page.on("console", (m: ConsoleMessage) => {
+    if (m.type() !== "error") return;
+    const text = m.text();
+    if (!allowed.some((re) => re.test(text))) errors.push(text);
+  });
+  page.on("pageerror", (e) => errors.push(`uncaught: ${e.message}`));
+  return { errors, allow: (re) => allowed.push(re) };
+}
+
+/** Open a screen by its hash route and wait for its title. */
+export async function openScreen(page: Page, route: string, title: string): Promise<void> {
+  await page.goto(`/#${route}`);
+  await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+}

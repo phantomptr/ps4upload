@@ -1,15 +1,20 @@
 //! PS4Upload's app shell: one window, and on desktop the engine sidecar started with the app and
-//! stopped when it exits. The page talks to the engine over HTTP (127.0.0.1:19123); there are no
-//! Tauri commands of our own. Three plugins: file dialogs (pick what to upload, where to save a
+//! stopped when it exits. The page talks to the engine over HTTP (127.0.0.1:19123); its only
+//! Tauri commands of our own turn a file picked on a phone into a real path (`picked_files.rs`).
+//! Three plugins: file dialogs (pick what to upload, where to save a
 //! download), file writes (only to a path the user picked in the save dialog: the dialog adds it to
 //! the fs scope) and "Show in folder".
 //!
-//! Phones: the engine cannot run as a separate program there. PS5Upload links its engine into the
-//! app as a library; that comes once the PS4 engine crate exists, so the phone app shows the
-//! engine as not answering for now.
+//! Phones (Android, iOS): an app cannot start a second program there, so the engine is linked
+//! into the app as a library and serves on the same 127.0.0.1:19123 from a task of this process
+//! (`engine_mobile.rs`).
 
 #[cfg(desktop)]
 mod engine;
+#[cfg(mobile)]
+mod engine_mobile;
+mod engine_probe;
+mod picked_files;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -17,9 +22,19 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_opener::init())
+        .invoke_handler(tauri::generate_handler![
+            picked_files::picked_stage,
+            picked_files::picked_cancel,
+            picked_files::picked_release
+        ])
         .setup(|_app| {
             // Start the engine in the background; the page polls /api/version and shows its state,
             // so a failure here is logged and the window stays usable.
+            #[cfg(mobile)]
+            {
+                engine_mobile::start(_app.handle());
+                picked_files::sweep(_app.handle());
+            }
             #[cfg(desktop)]
             {
                 // A helper placed in the resource folder by hand wins; release builds carry it
@@ -48,8 +63,14 @@ pub fn run() {
         .expect("error while building the PS4Upload app");
 
     // `RunEvent::Exit` fires once, when the run loop ends however the windows closed: the engine
-    // is stopped before the process leaves. Its stdin parent watch covers a crash.
+    // is stopped before the process leaves. Its stdin parent watch covers a crash. On a phone the
+    // engine ends with the app's process.
     app.run(|_handle, event| {
+        // Back from the background: iOS may have taken the engine's listening socket away.
+        #[cfg(mobile)]
+        if let tauri::RunEvent::Resumed = &event {
+            tauri::async_runtime::spawn(engine_mobile::check_listener(_handle.clone()));
+        }
         if let tauri::RunEvent::Exit = event {
             #[cfg(desktop)]
             tauri::async_runtime::block_on(engine::stop());

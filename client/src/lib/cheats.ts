@@ -49,13 +49,13 @@ export async function followTransfer(
   id: string,
   list: () => Promise<Transfer[]>,
   opts: { intervalMs?: number; sleep?: (ms: number) => Promise<void> } = {},
-): Promise<{ state: "done" | "failed" | "cancelled"; error?: string }> {
+): Promise<{ state: "done" | "failed" | "cancelled"; error?: string; reason?: string }> {
   const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   for (;;) {
     const t = (await list()).find((x) => x.id === id);
     if (!t) return { state: "failed" };
     if (t.state === "done" || t.state === "failed" || t.state === "cancelled")
-      return { state: t.state, error: t.error };
+      return { state: t.state, error: t.error, reason: t.reason };
     await sleep(opts.intervalMs ?? 700);
   }
 }

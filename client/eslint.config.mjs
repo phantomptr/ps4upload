@@ -3,6 +3,12 @@ import reactHooks from "eslint-plugin-react-hooks";
 import tseslint from "typescript-eslint";
 import localRules from "./eslint-rules/no-untranslated-jsx.mjs";
 
+const nodeGlobals = {
+  URL: "readonly",
+  console: "readonly",
+  process: "readonly",
+};
+
 const browserGlobals = {
   AbortController: "readonly",
   Event: "readonly",
@@ -57,6 +63,15 @@ export default tseslint.config(
         "error",
         { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
       ],
+    },
+  },
+  // The browser suite and its fixtures run in Node (the page's own code is in src/).
+  {
+    files: ["e2e/**/*.{ts,mjs}", "playwright.config.ts"],
+    languageOptions: {
+      ecmaVersion: "latest",
+      sourceType: "module",
+      globals: { ...nodeGlobals, window: "readonly" },
     },
   },
 );

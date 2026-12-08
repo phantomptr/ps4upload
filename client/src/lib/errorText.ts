@@ -1,17 +1,290 @@
-import { EngineError, engineErrorKey } from "../api/engine";
+/**
+ * Every failure in the user's words: one place that turns the engine's reason tokens, the
+ * helper's AVA1 status codes, the PS4's errno values and the PS4's install codes into a short
+ * sentence that says what to do next. The raw code stays in a details line under it, for a bug
+ * report. lib/errorText.test.ts covers the mapping.
+ */
+import { EngineError } from "../api/engine";
 
-/** What went wrong in the user's words: our sentence for it, then the engine's own words when it
- *  sent some that add to ours (a plain failure or a bad request). */
-export function errorText(tr: (key: string) => string, err: unknown): string {
-  const key = engineErrorKey(err);
-  const words = tr(key);
-  if (err instanceof EngineError && err.kind === "http" && key === "err_request_failed" && err.message) {
-    return `${words} (${err.message})`;
+export type Params = Record<string, string | number>;
+
+/** A failure as i18n: the sentence's key and its params, and the raw codes ("" for none). */
+export interface PlainError {
+  key: string;
+  params?: Params;
+  details: string;
+}
+
+type Tr = (key: string, vars?: Params) => string;
+
+/** The engine's reason tokens (`{error, reason}` bodies, and a failed transfer's `reason`). */
+const REASON_KEYS: Readonly<Record<string, string>> = {
+  helper_not_running: "err_helper_not_running",
+  not_paired: "err_not_paired",
+  wrong_console: "err_wrong_console",
+  helper_too_new: "err_helper_too_new",
+  helper_unreadable: "err_helper_unreadable",
+  unsupported: "err_unsupported",
+  busy: "err_busy",
+  not_found: "err_not_found",
+  unreachable: "err_console_unreachable",
+  exists: "err_exists",
+  cross_device: "err_cross_device",
+  not_allowed: "err_not_allowed",
+  not_a_package: "install_err_not_a_package",
+  bad_name: "err_bad_name",
+  game_running: "err_game_running",
+  nothing_to_restore: "err_nothing_to_restore",
+  no_room: "err_no_space",
+  source: "err_source",
+  bad_request: "err_bad_request",
+  internal: "err_internal",
+  cancelled: "err_cancelled",
+  // Remote Play pairing and sessions (the engine's rp.rs).
+  wrong_pin: "rp_err_wrong_pin",
+  not_answering: "rp_err_not_answering",
+  no_account: "rp_err_no_account",
+  not_registered: "rp_err_not_registered",
+};
+
+/** Remote Play's own words for reasons other screens word more generally: there, "busy" is a
+ *  stream already running and "refused" is the PS4 turning the pairing down. */
+const RP_REASON_KEYS: Readonly<Record<string, string>> = {
+  busy: "rp_err_busy",
+  refused: "rp_err_refused",
+};
+
+/** AVA1 status codes (the `ava1` crate's `gen::ERR_*`) the helper refuses with. ERR_IO (12) is
+ *  worded by the errno in its message when there is one. */
+const AVA1_KEYS: Readonly<Record<number, string>> = {
+  1: "err_not_paired", // ERR_NOT_PAIRED
+  2: "err_not_paired", // ERR_PAIRING_CLOSED
+  3: "err_helper_unreadable", // ERR_UNSUPPORTED_VERSION
+  4: "err_helper_unreadable", // ERR_PROTOCOL
+  6: "err_unsupported", // ERR_UNKNOWN_METHOD
+  7: "err_helper_internal", // ERR_INTERNAL
+  8: "err_busy", // ERR_BUSY
+  9: "err_not_allowed", // ERR_PATH
+  10: "err_no_space", // ERR_NO_SPACE
+  11: "err_not_found", // ERR_UNKNOWN_JOB
+  12: "err_errno_io", // ERR_IO
+  13: "err_verify", // ERR_VERIFY
+  14: "err_exists", // ERR_EXISTS
+  15: "err_cancelled", // ERR_CANCELLED
+  16: "err_cross_device", // ERR_CROSS_DEVICE
+  18: "err_stalled", // ERR_STALLED
+  19: "err_pairing_code", // ERR_PAIRING_CODE
+};
+
+/** The PS4's errno values (FreeBSD numbering), as the helper reports them (`..._errno_13`). */
+const ERRNO_KEYS: Readonly<Record<number, string>> = {
+  1: "err_errno_access", // EPERM
+  2: "err_not_found", // ENOENT
+  5: "err_errno_io", // EIO
+  13: "err_errno_access", // EACCES
+  16: "err_busy", // EBUSY
+  17: "err_exists", // EEXIST
+  18: "err_cross_device", // EXDEV
+  20: "err_errno_not_folder", // ENOTDIR
+  21: "err_errno_is_folder", // EISDIR
+  28: "err_no_space", // ENOSPC
+  30: "err_errno_read_only", // EROFS
+  63: "err_errno_name_too_long", // ENAMETOOLONG
+  66: "err_errno_not_empty", // ENOTEMPTY
+};
+
+/**
+ * The PS4's install codes this app knows. BGFT (the PS4's package installer, 0x8099xxxx) and the
+ * app install utility (0x80A3xxxx, which also does uninstalls); the same codes the sibling app's
+ * install path has met. 0x8002xxxx is the system's errno (0x80020000 + errno), read below.
+ */
+const INSTALL_KEYS: Readonly<Record<string, string>> = {
+  "0x80990088": "install_err_already",
+  "0x80990015": "install_err_already",
+  "0x80990039": "install_err_no_space",
+  "0x80990085": "install_err_space_in_one_piece",
+  "0x80990086": "install_err_leftover_download",
+  "0x80990036": "install_err_other_console",
+  "0x80990038": "install_err_not_allowed",
+  "0x80a30002": "install_err_no_space",
+  "0x80a30004": "install_err_no_game",
+  "0x80a3000a": "install_err_no_game",
+  "0x80a30008": "install_err_damaged",
+  "0x80a30009": "install_err_damaged",
+  "0x80a3000c": "err_game_running",
+  "0x80a3000d": "install_err_firmware",
+  // ENOENT from the installer: a file it needs is missing. For an add-on or update that is the
+  // game it belongs to.
+  "0x80020002": "install_err_file_missing",
+};
+
+/** `0x80990088`, `80990088`, ` 0X80990088 ` → `0x80990088`; "" when it is not a hex code. */
+export function normalizeCode(code: string | undefined): string {
+  const c = (code ?? "").trim().toLowerCase();
+  if (!c) return "";
+  const hex = c.startsWith("0x") ? c.slice(2) : c;
+  return /^[0-9a-f]{1,8}$/.test(hex) ? `0x${hex.padStart(8, "0")}` : "";
+}
+
+/** A PS4 install or uninstall code in words, or null when this app does not know it. */
+export function installCodeKey(code: string | undefined): string | null {
+  const c = normalizeCode(code);
+  if (!c) return null;
+  const known = INSTALL_KEYS[c];
+  if (known) return known;
+  // The system's errno in Sony's form.
+  if (c.startsWith("0x8002")) {
+    const errno = parseInt(c.slice(6), 16);
+    return ERRNO_KEYS[errno] ?? null;
   }
-  return words;
+  return null;
+}
+
+/** A PS4 install code in words: the known sentence with the code as details, else the generic
+ *  sentence `fallbackKey` that carries `{code}` itself. */
+export function explainInstallCode(code: string, fallbackKey = "install_err_refused"): PlainError {
+  const key = installCodeKey(code);
+  const shown = normalizeCode(code) || code.trim();
+  return key ? { key, details: shown } : { key: fallbackKey, params: { code: shown }, details: "" };
+}
+
+/** The helper's refusal as the engine words it: `refused (12): fs_list_dir_opendir_errno_13`. */
+function ava1Parts(message: string): { status?: number; errno?: number } {
+  const status = /\brefused \((\d+)\)/.exec(message);
+  const errno = /_errno_(\d+)\b/.exec(message);
+  return {
+    status: status ? Number(status[1]) : undefined,
+    errno: errno ? Number(errno[1]) : undefined,
+  };
+}
+
+/** The sentence for what the helper refused, from its errno, else its AVA1 status. */
+function refusalKey(message: string): string | null {
+  const { status, errno } = ava1Parts(message);
+  if (errno !== undefined && ERRNO_KEYS[errno]) return ERRNO_KEYS[errno];
+  if (status !== undefined && AVA1_KEYS[status]) return AVA1_KEYS[status];
+  if (/no space|not enough (free )?space/i.test(message)) return "err_no_space";
+  return null;
+}
+
+function joinDetails(...parts: (string | undefined)[]): string {
+  const seen: string[] = [];
+  for (const p of parts) {
+    const t = (p ?? "").trim();
+    if (t && !seen.some((s) => s.includes(t))) seen.push(t);
+  }
+  const all = seen.join(" · ");
+  return all.length > 300 ? `${all.slice(0, 299)}…` : all;
+}
+
+/** A failure the engine reported by its reason token and text (a call's body, a transfer). */
+export function explainReason(
+  reason: string | undefined,
+  message = "",
+  code?: string,
+): PlainError {
+  const details = joinDetails(reason, code, message);
+  if (reason === "refused" || reason === undefined || reason === "") {
+    if (code) {
+      const key = installCodeKey(code);
+      if (key) return { key, details };
+    }
+    const key = refusalKey(message);
+    if (key) return { key, details };
+    if (reason === "refused") return { key: "err_refused", details };
+    return { key: "err_request_failed", details };
+  }
+  return { key: REASON_KEYS[reason] ?? refusalKey(message) ?? "err_request_failed", details };
+}
+
+/** Anything a `catch` received, in words. */
+export function explainError(err: unknown): PlainError {
+  if (err instanceof EngineError) {
+    switch (err.kind) {
+      case "unreachable":
+        return { key: "err_engine_unreachable", details: err.message };
+      case "timeout":
+        return { key: "err_timeout", details: err.message };
+      case "bad_response":
+        return { key: "err_bad_response", details: err.message };
+      case "http": {
+        const p = explainReason(err.reason, err.message, err.code);
+        // No reason and no code: the HTTP status says a little.
+        if (!err.reason && p.key === "err_request_failed") {
+          return { ...p, details: joinDetails(err.status ? `HTTP ${err.status}` : "", err.message) };
+        }
+        return p;
+      }
+    }
+  }
+  if (err instanceof Error) return { key: "err_request_failed", details: err.message };
+  if (typeof err === "string") return explainReason(undefined, err);
+  return { key: "err_request_failed", details: "" };
+}
+
+/** The sentence, then the details on a line of their own (screens show `\n` as a line break). */
+export function plainText(tr: Tr, p: PlainError): string {
+  const words = tr(p.key, p.params);
+  return p.details ? `${words}\n${tr("err_details", { details: p.details })}` : words;
+}
+
+/** What went wrong in the user's words, with its code on a details line. */
+export function errorText(tr: Tr, err: unknown): string {
+  return plainText(tr, explainError(err));
+}
+
+/** Our own sentence for a failure, with the raw error as its details (a file window that would
+ *  not open, a helper send that failed). */
+export function withDetails(tr: Tr, key: string, err: unknown, params?: Params): string {
+  const details =
+    err instanceof Error ? err.message : typeof err === "string" ? err : "";
+  return plainText(tr, { key, params, details });
+}
+
+/** Our sentence for a failure the engine reported as text only (a delete job's `error`): then the
+ *  plain sentence for it when the text says what happened (an errno, a code), and the text itself
+ *  as details. */
+export function failedWith(tr: Tr, key: string, raw: string | undefined, params?: Params): string {
+  const text = (raw ?? "").trim();
+  if (!text) return tr(key, params);
+  const why = explainReason(undefined, text);
+  const words =
+    why.key === "err_request_failed" ? tr(key, params) : `${tr(key, params)} ${tr(why.key, why.params)}`;
+  return `${words}\n${tr("err_details", { details: why.details })}`;
+}
+
+/** A Remote Play failure in words (the Play screen). */
+export function explainRemotePlayError(err: unknown): PlainError {
+  const p = explainError(err);
+  const own =
+    err instanceof EngineError && err.kind === "http" && err.reason ? RP_REASON_KEYS[err.reason] : undefined;
+  return own ? { key: own, details: p.details } : p;
+}
+
+/** A Remote Play failure as text, with its details line. */
+export function remotePlayErrorText(tr: Tr, err: unknown): string {
+  return plainText(tr, explainRemotePlayError(err));
 }
 
 /** The engine said the helper isn't running or this PS4 isn't paired: Connection fixes both. */
 export function needsConnection(err: unknown): boolean {
   return err instanceof EngineError && (err.reason === "helper_not_running" || err.reason === "not_paired");
 }
+
+/** Every key this module can answer with (for the test that holds en.ts to them). */
+export const ALL_ERROR_KEYS: readonly string[] = [
+  ...new Set([
+    ...Object.values(REASON_KEYS),
+    ...Object.values(AVA1_KEYS),
+    ...Object.values(ERRNO_KEYS),
+    ...Object.values(INSTALL_KEYS),
+    ...Object.values(RP_REASON_KEYS),
+    "err_engine_unreachable",
+    "err_timeout",
+    "err_bad_response",
+    "err_request_failed",
+    "err_refused",
+    "err_details",
+    "install_err_refused",
+  ]),
+];

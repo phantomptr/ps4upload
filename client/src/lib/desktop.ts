@@ -2,10 +2,16 @@
  * What the desktop app can do that a browser can't: native file dialogs, writing a download to the
  * path the user picked, "Show in folder", dropped files' paths. Every function is for the Tauri app
  * only; screens check `isDesktopApp()` first and offer the browser way otherwise.
+ *
+ * The pick functions give real paths on a phone too: a file picked there is copied into the app
+ * first (lib/pickedFiles.ts). A phone's file window shows every file (it knows no .pkg or .elf
+ * type to filter by); the screens and the engine check what was picked.
  */
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { open as openFile } from "@tauri-apps/plugin-fs";
 import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
+import { EngineError } from "../api/engine";
+import { isPhoneApp, toLocalPaths } from "./pickedFiles";
 
 const WRITE_CHUNK = 4 * 1024 * 1024;
 
@@ -19,27 +25,38 @@ function asList(v: string | string[] | null): string[] {
   return Array.isArray(v) ? v : [v];
 }
 
-/** Pick files to upload; [] when the dialog was closed. */
-export async function pickFiles(title: string): Promise<string[]> {
-  return asList(await open({ multiple: true, directory: false, title }));
+/** The file window's type filter; none on a phone (see above). */
+function typeFilter(name: string, extensions: string[]): { name: string; extensions: string[] }[] | undefined {
+  return isPhoneApp() ? undefined : [{ name, extensions }];
 }
 
-/** Pick PS4 packages (.pkg) to install; [] when the dialog was closed. */
+/** Pick files to upload; [] when the dialog was closed. */
+export async function pickFiles(title: string): Promise<string[]> {
+  return toLocalPaths(asList(await open({ multiple: true, directory: false, title })));
+}
+
+/** Pick PS4 packages (.pkg) to install; [] when the dialog was closed. On a phone a file of
+ *  another kind is not copied: its bare name comes back, which the Install screen skips. */
 export async function pickPackages(title: string, filterName: string): Promise<string[]> {
-  return asList(
-    await open({ multiple: true, directory: false, title, filters: [{ name: filterName, extensions: ["pkg", "PKG"] }] }),
+  return toLocalPaths(
+    asList(
+      await open({ multiple: true, directory: false, title, filters: typeFilter(filterName, ["pkg", "PKG"]) }),
+    ),
+    { accept: ["pkg"] },
   );
 }
 
 /** Pick GoldHEN cheat (.json, .shn, .mc4) and patch (.xml) files; [] when the dialog was closed. */
 export async function pickCheatFiles(title: string, filterName: string): Promise<string[]> {
-  return asList(
-    await open({
-      multiple: true,
-      directory: false,
-      title,
-      filters: [{ name: filterName, extensions: ["json", "shn", "mc4", "xml", "JSON", "SHN", "MC4", "XML"] }],
-    }),
+  return toLocalPaths(
+    asList(
+      await open({
+        multiple: true,
+        directory: false,
+        title,
+        filters: typeFilter(filterName, ["json", "shn", "mc4", "xml", "JSON", "SHN", "MC4", "XML"]),
+      }),
+    ),
   );
 }
 
@@ -49,9 +66,10 @@ export async function pickPayload(title: string, filterName: string): Promise<st
     multiple: false,
     directory: false,
     title,
-    filters: [{ name: filterName, extensions: ["elf", "bin", "ELF", "BIN"] }],
+    filters: typeFilter(filterName, ["elf", "bin", "ELF", "BIN"]),
   });
-  return typeof picked === "string" ? picked : null;
+  if (typeof picked !== "string") return null;
+  return (await toLocalPaths([picked]))[0] ?? null;
 }
 
 /** Pick a folder to upload; [] when the dialog was closed. */
@@ -84,14 +102,17 @@ export async function downloadToPath(
   const res = await fetch(url, { signal });
   if (!res.ok) {
     let text = "";
+    let reason: string | undefined;
     try {
       const body = await res.text();
-      const json = JSON.parse(body) as { error?: unknown };
+      const json = JSON.parse(body) as { error?: unknown; reason?: unknown };
       text = typeof json.error === "string" ? json.error : body.slice(0, 300);
+      if (typeof json.reason === "string" && json.reason) reason = json.reason;
     } catch {
       // No readable body: the status is enough.
     }
-    throw new Error(text || `HTTP ${res.status}`);
+    // As the engine's other calls fail, so the screen words it the same way (lib/errorText.ts).
+    throw new EngineError("http", text || `HTTP ${res.status}`, res.status, reason);
   }
   const total = Number(res.headers.get("Content-Length")) || 0;
   const file = await openFile(path, { write: true, create: true, truncate: true });

@@ -1,0 +1,184 @@
+import { useMemo, useState } from "react";
+import { Link } from "react-router";
+import { CheckCircle2, CircleSlash, Trash2, XCircle } from "lucide-react";
+import { Button } from "../components/Button";
+import { Card, PageHeader } from "../components/Card";
+import { Dialog } from "../components/Dialog";
+import { RunningRow, useRunning } from "../components/RunningJobs";
+import {
+  KIND_FILTERS,
+  OUTCOME_FILTERS,
+  matches,
+  type ActivityEntry,
+  type KindFilter,
+  type OutcomeFilter,
+} from "../lib/activity";
+import { formatBytes, formatDuration } from "../lib/format";
+import { useActivity } from "../state/activity";
+import { useConsolesStore } from "../state/consoles";
+import { useLangStore, useTr } from "../state/lang";
+
+const selectClass =
+  "min-h-10 rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm";
+
+/** What the app did: uploads, downloads, installs, sends, uninstalls and saves, with how each
+ *  ended. The jobs running now are on top, with Stop where a job can be stopped. */
+export default function Activity() {
+  const tr = useTr();
+  const entries = useActivity((s) => s.entries);
+  const clear = useActivity((s) => s.clear);
+  const running = useRunning();
+  const [kind, setKind] = useState<KindFilter>("all");
+  const [outcome, setOutcome] = useState<OutcomeFilter>("all");
+  const [asking, setAsking] = useState(false);
+
+  const shown = useMemo(
+    () => entries.filter((e) => e.outcome !== "running" && matches(e, kind, outcome)),
+    [entries, kind, outcome],
+  );
+
+  return (
+    <div className="app-page flex flex-col gap-4">
+      <PageHeader title={tr("nav_activity")} description={tr("activity_intro")} />
+
+      {running.length > 0 && (
+        <Card title={tr("activity_running_title")}>
+          <ul className="flex flex-col gap-4">
+            {running.map((e) => (
+              <li key={e.id}>
+                <RunningRow entry={e} />
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      <Card
+        title={tr("activity_history_title")}
+        actions={
+          <Button variant="danger" onClick={() => setAsking(true)} disabled={shown.length === 0}>
+            <Trash2 className="h-4 w-4" aria-hidden />
+            {tr("activity_clear")}
+          </Button>
+        }
+      >
+        <div className="mb-4 flex flex-wrap gap-3">
+          <label className="flex flex-col gap-1 text-xs text-[var(--color-muted)]">
+            {tr("activity_filter_kind")}
+            <select className={selectClass} value={kind} onChange={(e) => setKind(e.target.value as KindFilter)}>
+              {KIND_FILTERS.map((k) => (
+                <option key={k} value={k}>
+                  {tr(`activity_filter_${k}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-xs text-[var(--color-muted)]">
+            {tr("activity_filter_result")}
+            <select
+              className={selectClass}
+              value={outcome}
+              onChange={(e) => setOutcome(e.target.value as OutcomeFilter)}
+            >
+              {OUTCOME_FILTERS.map((o) => (
+                <option key={o} value={o}>
+                  {tr(o === "all" ? "activity_filter_all" : `activity_outcome_${o}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        {shown.length === 0 ? (
+          <p className="text-sm text-[var(--color-muted)]">
+            {entries.some((e) => e.outcome !== "running") ? tr("activity_none_match") : tr("activity_empty")}
+          </p>
+        ) : (
+          <ul className="flex flex-col divide-y divide-[var(--color-border)]">
+            {shown.map((e) => (
+              <Row key={e.id} entry={e} />
+            ))}
+          </ul>
+        )}
+        <p className="mt-4 text-xs text-[var(--color-muted)]">{tr("activity_kept_note")}</p>
+        <Link
+          to="/transfers"
+          className="mt-2 inline-flex text-sm font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline"
+        >
+          {tr("open_transfers")}
+        </Link>
+      </Card>
+
+      {asking && (
+        <Dialog title={tr("activity_clear_title")} onClose={() => setAsking(false)}>
+          <p className="text-sm">{tr("activity_clear_confirm", { count: shown.length })}</p>
+          <div className="mt-4 flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setAsking(false)}>
+              {tr("cancel")}
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => {
+                const ids = new Set(shown.map((e) => e.id));
+                clear((e) => ids.has(e.id));
+                setAsking(false);
+              }}
+            >
+              {tr("activity_clear")}
+            </Button>
+          </div>
+        </Dialog>
+      )}
+    </div>
+  );
+}
+
+function Row({ entry }: { entry: ActivityEntry }) {
+  const tr = useTr();
+  const lang = useLangStore((s) => s.lang);
+  const consoles = useConsolesStore((s) => s.consoles);
+  const ps4 = entry.addr
+    ? consoles.find((c) => c.addr === entry.addr)?.name || entry.addr
+    : undefined;
+  const when = (() => {
+    try {
+      return new Date(entry.startedAt).toLocaleString(lang, { dateStyle: "medium", timeStyle: "short" });
+    } catch {
+      return new Date(entry.startedAt).toLocaleString();
+    }
+  })();
+  const took = entry.endedAt !== null ? (entry.endedAt - entry.startedAt) / 1000 : null;
+  const size = entry.totalBytes || entry.bytes;
+  const Icon = entry.outcome === "done" ? CheckCircle2 : entry.outcome === "failed" ? XCircle : CircleSlash;
+  const color =
+    entry.outcome === "done"
+      ? "text-[var(--color-good)]"
+      : entry.outcome === "failed"
+        ? "text-[var(--color-bad)]"
+        : "text-[var(--color-muted)]";
+  const error = entry.errorKey ? tr(entry.errorKey) : entry.error;
+  return (
+    <li className="flex gap-3 py-3">
+      <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${color}`} aria-hidden />
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-medium" dir="auto" title={entry.label}>
+          {entry.label || tr(`activity_kind_${entry.kind}`)}
+        </p>
+        <p className="flex flex-wrap gap-x-3 text-xs text-[var(--color-muted)]">
+          <span>{tr(`activity_kind_${entry.kind}`)}</span>
+          <span className={color}>{tr(`activity_outcome_${entry.outcome}`)}</span>
+          {ps4 && <span dir="auto">{ps4}</span>}
+          {size ? <span dir="ltr">{formatBytes(size)}</span> : null}
+          <span>{when}</span>
+          {took !== null && took >= 1 && <span>{tr("activity_took", { time: formatDuration(took) })}</span>}
+        </p>
+        {entry.detail && (
+          <p className="truncate font-mono text-xs text-[var(--color-muted)]" dir="ltr" title={entry.detail}>
+            {entry.detail}
+          </p>
+        )}
+        {error && entry.outcome !== "done" && <p className="mt-1 text-xs text-[var(--color-bad)]">{error}</p>}
+      </div>
+    </li>
+  );
+}

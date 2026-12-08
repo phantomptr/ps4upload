@@ -16,7 +16,7 @@
 export const LANES = {
   payload: "payload (PS4 helper): SDK build, preflight, host tests",
   engine: "engine: fmt, clippy, tests",
-  client: "client: typecheck, lint, tests, web build",
+  client: "client: typecheck, lint, tests, web build; the browser smoke test (client-e2e)",
   desktop: "desktop: the Tauri app's cargo check (it embeds the web UI)",
   docs: "docs: the client test that reads CHANGELOG.md (only when the client lane is off)",
 };
@@ -75,6 +75,9 @@ export const RULES = [
   // Bundled into the app's About screen (client/vite.config.ts reads it at build time) and read
   // by src/lib/changelog.test.ts: the docs job runs that test and the web build.
   { pattern: "CHANGELOG.md", lanes: ["docs"] },
+  // Embedded by the engine (its MCP server serves it to agents, and a test checks it names
+  // every destructive tool).
+  { pattern: "API.md", lanes: ["engine"] },
 
   // Words only.
   { pattern: "*.md", lanes: [] },

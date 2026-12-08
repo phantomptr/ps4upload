@@ -21,6 +21,10 @@ test("CHANGELOG.md alone: only the docs job, which runs the test that reads it",
   assert.ok(outputLines(classify(["CHANGELOG.md"])).includes("docs_only=true"));
 });
 
+test("API.md: the engine, which embeds it for its MCP server", () => {
+  assert.deepEqual(on(["API.md"]), ["engine"]);
+});
+
 test("CHANGELOG.md with client code: the full client lane, and no separate docs job", () => {
   const r = classify(["CHANGELOG.md", "client/src/App.tsx"]);
   assert.ok(r.lanes.client);
@@ -29,6 +33,11 @@ test("CHANGELOG.md with client code: the full client lane, and no separate docs 
 
 test("client: client and desktop (the desktop app embeds the web build)", () => {
   assert.deepEqual(on(["client/src/App.tsx", "client/src/i18n/locales/de.ts"]), ["client", "desktop"]);
+});
+
+test("the browser suite and its config run the client lane (client-e2e runs in it)", () => {
+  assert.deepEqual(on(["client/e2e/smoke.spec.ts", "client/playwright.config.ts"]), ["client", "desktop"]);
+  assert.equal(JOB_LANES["client-e2e"], "client");
 });
 
 test("the Tauri shell: desktop only", () => {

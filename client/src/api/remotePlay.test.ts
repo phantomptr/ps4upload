@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { explainError, explainRemotePlayError } from "../lib/errorText";
 import { ENGINE_URL, EngineError } from "./engine";
 import {
   remotePlayWsUrl,
-  rpErrorKey,
   rpForget,
   rpRegister,
   rpStart,
@@ -69,17 +69,22 @@ describe("remote play API", () => {
     const { fetchImpl } = answering(403, '{"error":"The PIN was wrong","reason":"wrong_pin"}');
     const err = await failure(rpRegister("ps4", "11111111", { fetchImpl }));
     expect(err.reason).toBe("wrong_pin");
-    expect(rpErrorKey(err)).toBe("rp_err_wrong_pin");
+    expect(explainRemotePlayError(err).key).toBe("rp_err_wrong_pin");
   });
 
   it("maps the other refusals", () => {
     const e = (reason: string) => new EngineError("http", "x", 409, reason);
-    expect(rpErrorKey(e("not_answering"))).toBe("rp_err_not_answering");
-    expect(rpErrorKey(e("no_account"))).toBe("rp_err_no_account");
-    expect(rpErrorKey(e("not_registered"))).toBe("rp_err_not_registered");
-    expect(rpErrorKey(e("busy"))).toBe("rp_err_busy");
-    expect(rpErrorKey(e("helper_not_running"))).toBeNull();
-    expect(rpErrorKey(new Error("x"))).toBeNull();
+    expect(explainRemotePlayError(e("not_answering")).key).toBe("rp_err_not_answering");
+    expect(explainRemotePlayError(e("no_account")).key).toBe("rp_err_no_account");
+    expect(explainRemotePlayError(e("not_registered")).key).toBe("rp_err_not_registered");
+    expect(explainRemotePlayError(e("busy")).key).toBe("rp_err_busy");
+    expect(explainRemotePlayError(e("refused")).key).toBe("rp_err_refused");
+    expect(explainRemotePlayError(e("refused")).details).toContain("refused");
+    // Other screens keep their general words for these two.
+    expect(explainError(e("busy")).key).toBe("err_busy");
+    expect(explainError(e("refused")).key).toBe("err_refused");
+    expect(explainRemotePlayError(e("helper_not_running")).key).toBe("err_helper_not_running");
+    expect(explainRemotePlayError(new Error("x")).key).toBe("err_request_failed");
   });
 
   it("starts, stops, wakes and forgets", async () => {
@@ -107,7 +112,7 @@ describe("remote play API", () => {
     const { fetchImpl } = answering(409, '{"error":"not paired","reason":"not_registered"}');
     const err = await failure(rpStart("ps4", { height: 720, fps: 30 }, { fetchImpl }));
     expect(err.status).toBe(409);
-    expect(rpErrorKey(err)).toBe("rp_err_not_registered");
+    expect(explainRemotePlayError(err).key).toBe("rp_err_not_registered");
   });
 
   it("the WebSocket address follows the engine's", () => {

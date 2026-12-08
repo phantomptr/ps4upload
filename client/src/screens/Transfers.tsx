@@ -6,9 +6,11 @@ import { Button } from "../components/Button";
 import { Card, PageHeader, StatusDot } from "../components/Card";
 import { ProgressBar } from "../components/ProgressBar";
 import { formatBytes, formatDuration, formatSpeed, percent, secondsLeft } from "../lib/format";
+import { explainReason, plainText } from "../lib/errorText";
 import { localBaseName } from "../lib/ps4Path";
 import { useConsolesStore } from "../state/consoles";
 import { useTr } from "../state/lang";
+import { followTransfers, isFollowed, useActivity } from "../state/activity";
 import { isActive, orderTransfers, transfersSummary, useTransfers } from "../state/transfers";
 
 const STATE_KEY: Record<Transfer["state"], string> = {
@@ -26,6 +28,15 @@ export default function Transfers() {
   const items = orderTransfers(state.items);
   const sum = transfersSummary(state.items);
 
+  // A retried upload is a new entry in Activity.
+  const retryAndFollow = async (t: Transfer) => {
+    if (!(await retry(t.id)) || isFollowed(t.id)) return;
+    const act = useActivity
+      .getState()
+      .start("upload", localBaseName(t.src), { addr: t.addr, detail: t.dest, transfers: [t.id] });
+    followTransfers(act, [t.id]);
+  };
+
   const consoleName = (addr: string) => {
     const c = consoles.find((x) => x.addr === addr);
     return c?.name || tr("ps4_default_name");
@@ -37,7 +48,7 @@ export default function Transfers() {
 
       {state.pollError && (
         <p role="alert" className="text-sm text-[var(--color-bad)]">
-          {tr(state.pollError)}
+          {plainText(tr, state.pollError)}
         </p>
       )}
 
@@ -102,7 +113,7 @@ export default function Transfers() {
                     </Button>
                   )}
                   {(t.state === "failed" || t.state === "cancelled") && (
-                    <Button variant="ghost" onClick={() => void retry(t.id)} disabled={!!pending}>
+                    <Button variant="ghost" onClick={() => void retryAndFollow(t)} disabled={!!pending}>
                       {pending === "retry" ? (
                         <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
                       ) : (
@@ -134,12 +145,14 @@ export default function Transfers() {
               </div>
 
               {t.state === "failed" && t.error && (
-                <p className={clsx("text-sm text-[var(--color-bad)]")}>{t.error}</p>
+                <p className={clsx("error-text text-sm text-[var(--color-bad)]")}>
+                  {plainText(tr, explainReason(t.reason, t.error))}
+                </p>
               )}
               {t.state === "failed" && <p className="text-xs text-[var(--color-muted)]">{tr("retry_resumes")}</p>}
               {actionError && (
                 <p role="alert" className="text-sm text-[var(--color-bad)]">
-                  {tr(actionError)}
+                  {plainText(tr, actionError)}
                 </p>
               )}
             </li>

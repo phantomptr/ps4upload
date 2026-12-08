@@ -36,6 +36,7 @@ help:
 	@echo "  make smoke-ps4 PS4_HOST=<ip> [SMOKE_ARGS=--stop]   hardware smoke test (tests/smoke-ps4.mjs)"
 	@echo "  make engine         engine debug build;  make engine-release for release"
 	@echo "  make client          the app's web UI;    make run-client for the desktop dev app"
+	@echo "  make android-init / ios-init   the phone projects (gen/, gitignored), patched as CI does"
 	@echo "  make test            engine fmt/clippy/tests + client typecheck/lint/tests"
 	@echo "  make fmt / lint      format / lint everything"
 	@echo "  make clean"
@@ -170,6 +171,18 @@ dist: payload engine-release
 	cp engine/target/release/ps4upload-engine$(EXE_EXT) client/src-tauri/binaries/ps4upload-engine-$(HOST_TRIPLE)$(EXE_EXT)
 	cd client && npm run build:vite && npx tauri build --config src-tauri/tauri.release.conf.json
 	@echo "Bundles: client/src-tauri/target/release/bundle/"
+
+# The phone projects (client/src-tauri/gen, gitignored), scaffolded and patched the way publish.yml
+# does it. android-init needs the Android SDK, an NDK and a JDK 17; ios-init needs Xcode. The
+# APK and IPA are built by publish.yml (build-android, build-ios) and ios.yml.
+.PHONY: android-init ios-init
+android-init:
+	cd client && npx tauri android init
+	bash scripts/release/android-postinit-patch.sh
+
+ios-init:
+	cd client && npx tauri ios init
+	bash scripts/release/ios-postinit-patch.sh
 
 # PR, gate, merge, tag, publish, verify: `make fast-release V=0.0.2` (NOGATE=1 merges at once).
 fast-release:

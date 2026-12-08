@@ -592,14 +592,11 @@ pub(crate) async fn text_call_value(
     if v.get("ok") == Some(&Value::Bool(true)) {
         return Ok(v);
     }
-    Err(Box::new(helper_refusal(&v)))
-}
-
-/// The helper's `{ok:false, err, code}` as an HTTP error.
-fn helper_refusal(v: &Value) -> Response {
+    // The helper's `{ok:false, err, code}` as an HTTP error. Kept inline: the API description
+    // generator follows calls two deep from a handler, and these are the routes' error answers.
     let err = v.get("err").and_then(Value::as_str).unwrap_or("");
     let code = v.get("code").and_then(Value::as_str).unwrap_or("");
-    match err {
+    let refusal = match err {
         "bad_request" => api_err(
             StatusCode::BAD_REQUEST,
             "bad_request",
@@ -640,7 +637,8 @@ fn helper_refusal(v: &Value) -> Response {
             "unsupported",
             format!("the helper said: {err}"),
         ),
-    }
+    };
+    Err(Box::new(refusal))
 }
 
 #[derive(Deserialize)]

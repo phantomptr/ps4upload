@@ -21,6 +21,35 @@ The PS4 sibling of [PS5Upload](https://github.com/phantomptr/ps5upload), built t
 - The PS4 ELF loader (elfldr) on port 9021, for example started by GoldHEN after the jailbreak.
   GoldHEN's own loader on port 9090 also works.
 
+## On a phone (Android, iPhone)
+
+The phone app is the same app as on a computer, laid out for a small screen, and it does its work
+on the phone itself: no computer needed. Your phone and your PS4 must be on the same network.
+
+> Not tested on a phone with a PS4 yet. The phone apps are built with every release, but nobody
+> has tried them against a real PS4.
+
+| Phone | File | How to install |
+|---|---|---|
+| Android | `PS4Upload-<ver>-android.apk` (older 32-bit phones: `-android-armv7.apk`) | Allow "install unknown apps" for your browser or file manager, then open the `.apk`. On Android 17, allow local network access when asked, or the app can't reach the PS4. |
+| iPhone | `PS4Upload-<ver>-ios-unsigned.ipa` | iOS 15 or later. Sideload it with AltStore or SideStore and your Apple ID (a free one works; the app must be refreshed every 7 days). Turn on Developer Mode and allow **Local Network** when the app asks. |
+
+Both are on the [Releases](https://github.com/phantomptr/ps4upload/releases) page. A release may
+come without a phone file when that build failed; take the one from the release before it.
+
+On iPhone, AltStore and SideStore can also keep the app up to date: in **Sources**, press **+** and
+add `https://github.com/phantomptr/ps4upload/releases/latest/download/altstore.json`.
+
+If the app doesn't find your PS4 by itself, type the PS4's address on the Connection screen.
+
+**Files from the phone.** Files › Upload, Install (a .pkg), Cheats › Add and Payloads › Send take
+files from the phone's own file picker. On a phone the app first copies each picked file into
+itself (a bar shows how far it got, with a Cancel button), so the phone needs as much free space
+as the file takes; a big game package takes a while. The copy is removed once the upload,
+install, cheat or payload is done or removed from its list (a failed upload keeps its copy so it
+can be tried again), and anything left over is removed the next time the app starts. Folders can't
+be picked on a phone: pick the files. Not tested on a phone with a PS4 yet.
+
 ## Building
 
 ```bash
@@ -30,7 +59,12 @@ make payload                      # payload/ps4upload.elf
 make engine                       # engine/target/debug/ps4upload-engine
 make client                       # the app's web UI; make run-client for the desktop dev app
 make test                         # engine + client checks
+make android-init                 # the Android project (needs the Android SDK, an NDK, JDK 17)
+make ios-init                     # the Xcode project (needs Xcode)
 ```
+
+The APK and the IPA themselves are built by GitHub Actions (`publish.yml`, and `ios.yml` by hand);
+RELEASING.md has the details, including the signing key the Android build needs.
 
 ## Docker / web UI
 
@@ -69,6 +103,45 @@ docker run -d --name ps4upload --network host --restart unless-stopped \
   the original `Host` (or `X-Forwarded-Host`). `PS4UPLOAD_ENGINE_PORT` moves the port.
 
 Not tested with a PS4 yet.
+
+## Use with an AI assistant (MCP)
+
+The engine has an MCP server built in, so Claude, Cursor, Codex, Gemini CLI and other MCP clients
+can use your PS4 for you: list and move files, upload, install packages, back up saves, check
+temperatures. It runs whenever the app is open, at:
+
+```
+http://127.0.0.1:19123/mcp
+```
+
+**MCP & API** in the app's sidebar has the commands below ready to copy, a list of every tool,
+and a switch to let assistants only look.
+
+- **Claude Code:** `claude mcp add --scope user --transport http ps4upload http://127.0.0.1:19123/mcp`,
+  then `claude mcp list` should say Connected.
+- **Codex:** `codex mcp add ps4upload --url http://127.0.0.1:19123/mcp`
+- **OpenCode:** `opencode mcp add ps4upload --url http://127.0.0.1:19123/mcp`
+- **Gemini CLI:** `gemini mcp add --scope user --transport http ps4upload http://127.0.0.1:19123/mcp`
+- **Cursor:** in `~/.cursor/mcp.json`: `{ "mcpServers": { "ps4upload": { "url": "http://127.0.0.1:19123/mcp" } } }`
+- **Claude Desktop** starts a program instead: in its config (Settings → Developer → Edit Config),
+  `{ "mcpServers": { "ps4upload": { "command": "<engine path>", "args": ["mcp"] } } }`, where
+  `<engine path>` is `ps4upload-engine` next to the PS4Upload program (on a Mac,
+  `/Applications/PS4Upload.app/Contents/MacOS/ps4upload-engine`). Its custom connectors run from
+  the cloud and can't reach your computer, so use this.
+
+If the engine isn't on port 19123, use its port instead. Keep these in mind:
+
+- **It answers only this computer** (and the computers in `PS4UPLOAD_ALLOW_IP` on a Docker
+  engine), and **has no password**: an assistant connected to it can do whatever you can,
+  including deleting files on your PS4.
+- **Tools that can lose something** (deleting, uploading over files, uninstalling, restoring saves,
+  power, sending a payload, and the general `api_request`) are marked so your assistant asks you
+  first. Keep them on "ask".
+- Pass your PS4's address when you ask for something, or let the assistant find it on the network.
+- Paths for files to send are on the computer the engine runs on; every other path is on the PS4.
+
+The full list of tools and routes is in [API.md](API.md#ai-assistants-mcp). Tested with a stand-in
+engine only: not tested with an assistant on a PS4 yet.
 
 ## Help and news
 

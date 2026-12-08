@@ -4,11 +4,11 @@
  */
 import {
   EngineError,
-  engineErrorKey,
   type InstallStarted,
   type InstallStatus,
   type PackageType,
 } from "../api/engine";
+import { explainError, explainInstallCode, type PlainError } from "./errorText";
 
 /** Where the package is: on this computer (Stream & install) or already on the PS4. */
 export type InstallSource = "computer" | "console";
@@ -22,11 +22,22 @@ export type InstallRowState =
   | "already"
   | "failed";
 
-/** What went wrong, as i18n keys: `key` with `params`, then `also` when there is more to say. */
+/** What went wrong, as i18n keys: `key` with `params`, then `also` when there is more to say,
+ *  and the raw code on a details line. */
 export interface InstallProblem {
   key: string;
   params?: Record<string, string | number>;
   also?: string;
+  details?: string;
+}
+
+/** A plain-words error as a row's problem (no empty fields). */
+export function toProblem(p: PlainError, also?: string): InstallProblem {
+  const out: InstallProblem = { key: p.key };
+  if (p.params) out.params = p.params;
+  if (also) out.also = also;
+  if (p.details) out.details = p.details;
+  return out;
 }
 
 export interface InstallItem {
@@ -118,8 +129,8 @@ export function startFailure(err: unknown): "already" | InstallProblem {
       case "refused":
         if (isAlreadyInstalledCode(err.code)) return "already";
         return err.code
-          ? { key: "install_err_refused", params: { code: err.code } }
-          : { key: "install_err_refused_no_code" };
+          ? toProblem(explainInstallCode(err.code))
+          : toProblem({ key: "install_err_refused_no_code", details: "" });
       case "not_a_package":
         return { key: "install_err_not_a_package" };
       case "unsupported":
@@ -130,7 +141,7 @@ export function startFailure(err: unknown): "already" | InstallProblem {
           : { key: "err_unsupported" };
     }
   }
-  return { key: engineErrorKey(err) };
+  return toProblem(explainError(err));
 }
 
 /** The PS4 finished: it has the whole package. */
@@ -294,7 +305,7 @@ export function installReducer(
           return {
             ...base,
             state: "failed",
-            problem: { key: "install_failed_code", params: { code: s.error } },
+            problem: toProblem(explainInstallCode(s.error, "install_failed_code")),
           };
         }
         if (statusDone(s)) return { ...base, state: "done" };

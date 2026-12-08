@@ -42,6 +42,12 @@ rusqlite = { version = "0.43", features = ["bundled"] }
 # The update check's one request to GitHub's releases list (the same client and version as
 # ps5upload's engine).
 ureq = { version = "3.5", features = ["rustls"] }
+# The MCP server calls the engine's own API in-process (mcp/mod.rs). Already in the tree through
+# axum, with this feature; the same as ps5upload's engine.
+tower = { version = "0.5", default-features = false, features = ["util"] }
+# The MCP server: `Mcp-Name` header values and api_request's binary answers (already in the tree;
+# the same version as ps5upload's engine).
+base64 = "0.23"
 # The web UI (feature `webui`): the client's files baked into the binary, and their types.
 rust-embed = { version = "8", optional = true }
 mime_guess = { version = "2", optional = true }

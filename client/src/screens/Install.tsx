@@ -10,6 +10,7 @@ import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { ProgressBar } from "../components/ProgressBar";
 import { isDesktopApp, pickPackages } from "../lib/desktop";
 import { formatBytes, formatDuration, percent } from "../lib/format";
+import { isPhoneApp } from "../lib/pickedFiles";
 import {
   canRemove,
   installSummary,
@@ -20,6 +21,7 @@ import {
   type InstallProblem,
   type InstallRowState,
 } from "../lib/install";
+import { withDetails } from "../lib/errorText";
 import { useInstallQueue } from "../state/installQueue";
 import { useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
@@ -41,7 +43,8 @@ type Tr = (key: string, params?: Record<string, string | number>) => string;
 
 function problemText(tr: Tr, p: InstallProblem): string {
   const first = tr(p.key, p.params);
-  return p.also ? `${first} ${tr(p.also)}` : first;
+  const words = p.also ? `${first} ${tr(p.also)}` : first;
+  return p.details ? `${words}\n${tr("err_details", { details: p.details })}` : words;
 }
 
 type Notice = { tone: "good" | "bad"; text: string };
@@ -122,7 +125,7 @@ function InstallView({ addr }: { addr: string }) {
     try {
       addLocal(await pickPackages(tr("install_pick"), tr("install_pkg_filter")));
     } catch (e) {
-      setNotice({ tone: "bad", text: `${tr("dialog_failed")} ${e instanceof Error ? e.message : ""}`.trim() });
+      setNotice({ tone: "bad", text: withDetails(tr, "dialog_failed", e) });
     }
   };
 
@@ -146,7 +149,9 @@ function InstallView({ addr }: { addr: string }) {
                   {tr("install_pick")}
                 </Button>
               </div>
-              <p className="text-xs text-[var(--color-muted)]">{tr("install_drop_hint")}</p>
+              <p className="text-xs text-[var(--color-muted)]">
+                {tr(isPhoneApp() ? "picked_copy_hint" : "install_drop_hint")}
+              </p>
             </>
           ) : (
             <AddByPath onAdd={(p) => addLocal([p])} />

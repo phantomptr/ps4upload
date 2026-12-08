@@ -118,6 +118,63 @@ async fn version_answers() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn the_api_describes_itself() {
+    let a = start(state(None)).await;
+    let (code, v) = req(a, "GET", "/api/openapi.json", b"").await;
+    assert_eq!(code, 200);
+    assert_eq!(v["openapi"], "3.1.0");
+    assert_eq!(v["info"]["version"], VERSION);
+    assert!(v["paths"]["/api/ps4/fs/list"]["get"].is_object());
+}
+
+/// The MCP server through the real router: its tools call the engine's own routes in-process.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_mcp_server_answers_and_its_tools_reach_the_api() {
+    let a = start(state(None)).await;
+    let call = |id: u32, method: &str, params: serde_json::Value| {
+        json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params}).to_string()
+    };
+    let (code, v) = req(
+        a,
+        "POST",
+        "/mcp",
+        call(1, "tools/list", json!({})).as_bytes(),
+    )
+    .await;
+    assert_eq!(code, 200);
+    let names: Vec<&str> = v["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|t| t["name"].as_str())
+        .collect();
+    assert!(names.contains(&"files_list") && names.contains(&"api_request"));
+
+    let body = call(
+        2,
+        "tools/call",
+        json!({"name": "engine_version", "arguments": {}}),
+    );
+    let (code, v) = req(a, "POST", "/mcp", body.as_bytes()).await;
+    assert_eq!(code, 200);
+    assert_eq!(v["result"]["structuredContent"]["version"], VERSION);
+
+    // A PS4 tool with no data folder: the engine's own refusal, as a tool error.
+    let body = call(
+        3,
+        "tools/call",
+        json!({"name": "files_list", "arguments": {"console": "192.0.2.1", "path": "/data"}}),
+    );
+    let (code, v) = req(a, "POST", "/mcp", body.as_bytes()).await;
+    assert_eq!(code, 200);
+    assert_eq!(v["result"]["isError"], true);
+
+    let (code, v) = req(a, "GET", "/api/mcp/access", b"").await;
+    assert_eq!(code, 200);
+    assert_eq!(v["read_only"], false);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn discover_lists_a_stand_in_ps4() {
     let fake = UdpSocket::bind("127.0.0.1:0").unwrap();
     let target = fake.local_addr().unwrap();

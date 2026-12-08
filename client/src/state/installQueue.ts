@@ -6,7 +6,6 @@
 import { create } from "zustand";
 import {
   EngineError,
-  engineErrorKey,
   installFromConsole,
   installStatus,
   listGames,
@@ -14,17 +13,37 @@ import {
   uninstall,
 } from "../api/engine";
 import { logAction } from "../lib/appLog";
+import { watchInstallCopies } from "../lib/pickedFiles";
+import { explainError, explainInstallCode } from "../lib/errorText";
+import { useActivity } from "./activity";
+import { tr } from "./lang";
 import {
   installReducer,
   newItems,
   nextToRun,
   startFailure,
+  toProblem,
   type InstallAction,
   type InstallItem,
+  type InstallProblem,
   type InstallSource,
 } from "../lib/install";
 
 const POLL_MS = 2000;
+
+/** A failed uninstall before an install: ours, then why (the PS4's code in words when it sent
+ *  one). */
+function uninstallProblem(e: unknown): InstallProblem {
+  const why =
+    e instanceof EngineError && e.reason === "refused" && e.code
+      ? explainInstallCode(e.code)
+      : explainError(e);
+  // The code's own sentence when it is one we know; the generic one already says the code.
+  return toProblem(
+    { key: "install_err_uninstall", details: why.details || (e instanceof Error ? e.message : "") },
+    why.params ? undefined : why.key,
+  );
+}
 
 interface InstallQueueStore {
   items: InstallItem[];
@@ -57,6 +76,15 @@ export const useInstallQueue = create<InstallQueueStore>((set, get) => ({
     void pump();
   },
 }));
+
+/** An install problem in words, for the history. */
+function problemWords(p: InstallProblem): string {
+  return [tr(p.key, p.params), p.also ? tr(p.also) : ""].filter(Boolean).join(" ");
+}
+
+// A package picked on a phone was copied into the app: the copy goes once it is installed or off
+// the list.
+watchInstallCopies((cb) => useInstallQueue.subscribe(cb));
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
@@ -95,7 +123,7 @@ async function runOne(item: InstallItem): Promise<void> {
         dispatch({
           type: "failed",
           id,
-          problem: { key: "install_err_uninstall", also: engineErrorKey(e) },
+          problem: uninstallProblem(e),
         });
         return;
       }
@@ -104,6 +132,12 @@ async function runOne(item: InstallItem): Promise<void> {
 
   dispatch({ type: "starting", id });
   logAction(`install: start ${item.name} (${item.source})`);
+  const activity = useActivity.getState();
+  const act = activity.start(item.source === "computer" ? "install" : "install_file", item.name, {
+    addr: item.addr,
+    detail: item.path,
+    totalBytes: item.size || undefined,
+  });
   let task: string;
   try {
     const info =
@@ -121,6 +155,9 @@ async function runOne(item: InstallItem): Promise<void> {
         titleId: e instanceof EngineError ? e.titleId : undefined,
       });
     else dispatch({ type: "failed", id, problem: r });
+    activity.finish(act, "failed", {
+      error: r === "already" ? tr("install_state_already") : problemWords(r),
+    });
     logAction(
       `install: ${item.name}: ${r === "already" ? "already installed" : r.key}`,
     );
@@ -131,22 +168,24 @@ async function runOne(item: InstallItem): Promise<void> {
     await sleep(POLL_MS);
     if (current(id)?.state !== "installing") break;
     try {
-      dispatch({
-        type: "progress",
-        id,
-        status: await installStatus(item.addr, task),
-      });
+      const status = await installStatus(item.addr, task);
+      dispatch({ type: "progress", id, status });
+      if (status.length > 0) activity.update(act, { bytes: status.transferred, totalBytes: status.length });
     } catch (e) {
       dispatch({
         type: "poll_failed",
         id,
-        problem: { key: engineErrorKey(e) },
+        problem: toProblem(explainError(e)),
       });
     }
   }
 
   const end = current(id);
   logAction(`install: ${item.name}: ${end?.state ?? "removed"}`);
+  if (end?.state === "done") activity.finish(act, "done", { totalBytes: end.size || end.length || undefined });
+  else if (end?.state === "failed")
+    activity.finish(act, "failed", { error: end.problem ? problemWords(end.problem) : undefined });
+  else activity.finish(act, "stopped");
   if (end?.state === "done") {
     // The Games screen shows it without a manual refresh.
     void listGames(item.addr, true)
