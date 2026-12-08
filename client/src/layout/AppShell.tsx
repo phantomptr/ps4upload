@@ -5,6 +5,7 @@ import { ThanksButton } from "../components/SupportButton";
 import { Toaster } from "../components/Toaster";
 import { CommandPalette, openCommandPalette } from "../components/CommandPalette";
 import { ShortcutsOverlay } from "../components/ShortcutsOverlay";
+import { LiveAnnouncer } from "../components/LiveAnnouncer";
 import { Search } from "lucide-react";
 import { PhoneRunningPill, SidebarRunning, useRunning } from "../components/RunningJobs";
 import { HELP_ITEMS, NAV_ITEMS, PHONE_NAV_ITEMS } from "./navItems";
@@ -88,6 +89,7 @@ export default function AppShell() {
       <Toaster />
       <CommandPalette />
       <ShortcutsOverlay />
+      <LiveAnnouncer />
       <PickedFilesBar />
 
       <nav

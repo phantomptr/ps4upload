@@ -33,6 +33,10 @@ What's new in PS4Upload, written for humans.
 - **Command palette and keyboard shortcuts.** Press Ctrl+K (⌘K on a Mac), or the search button at
   the top of the sidebar, and type to open any screen, switch to another saved PS4, send the
   helper, switch between light and dark, or pin a screen. Press ? to see every shortcut.
+- **Accessibility settings.** Less or no motion, high contrast, solid colours instead of frosted
+  glass, an easier-to-read font (Atkinson Hyperlegible or OpenDyslexic when one is installed on
+  the computer; none comes with the app), and a screen reader is told when an upload, install or
+  other job finishes or fails, even with the job messages turned off.
 - **Home.** Once a PS4 is added the app opens on Home: the PS4's name, model and firmware, whether
   the helper runs (with Send or Update right there), free space on each drive, temperatures,
   whether a game is open, what is running now, your last few Activity entries, and one-click ways

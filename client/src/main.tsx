@@ -8,6 +8,8 @@ import "./lib/appLog";
 import "./state/settings";
 // Package builds still running from before a reload are followed in Activity again.
 import "./state/packageBuilds";
+// Motion, contrast, transparency and the reading font, also before the first paint.
+import "./state/accessibility";
 // Rest mode after the uploads and installs finish, when Settings asks for it.
 import "./state/restAfterJobs";
 import "./index.css";

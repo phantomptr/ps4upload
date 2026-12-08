@@ -4,6 +4,7 @@ import clsx from "clsx";
 import { Activity, Bug, CircleHelp, Heart, Info, Sparkles } from "lucide-react";
 import { Card, PageHeader } from "../components/Card";
 import { Toggle } from "../components/Toggle";
+import { AccessibilitySettings } from "../components/settings/AccessibilitySettings";
 import { BackupSettings } from "../components/settings/BackupSettings";
 import { SidebarSettings } from "../components/settings/SidebarSettings";
 import { TraySettings } from "../components/settings/TraySettings";
@@ -148,6 +149,8 @@ function AppSettings() {
           </select>
         </label>
       </Card>
+
+      <AccessibilitySettings />
 
       <SidebarSettings />
 

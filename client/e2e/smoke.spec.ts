@@ -168,6 +168,27 @@ test("Settings: two tabs, the sidebar arranged, the size and rest mode kept", as
   expect(errors).toEqual([]);
 });
 
+test("Accessibility settings reach the whole app and are kept", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await mockEngine(page);
+  await openScreen(page, "/settings", "Settings");
+  const root = page.locator("html");
+  await page.getByTestId("a11y-contrast").check();
+  await expect(root).toHaveAttribute("data-contrast", "high");
+  await page.getByTestId("a11y-motion").selectOption("none");
+  await expect(root).toHaveAttribute("data-motion", "none");
+  await page.getByLabel("Easier-to-read font").check();
+  await expect(root).toHaveAttribute("data-dyslexia", "true");
+  // A screen reader's live region is there for job results.
+  await expect(page.getByTestId("live-announcer")).toHaveAttribute("aria-live", "polite");
+
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
+  await expect(root).toHaveAttribute("data-contrast", "high");
+  await expect(root).toHaveAttribute("data-motion", "none");
+  expect(errors).toEqual([]);
+});
+
 test("the command palette opens a screen and ? lists the shortcuts", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);
