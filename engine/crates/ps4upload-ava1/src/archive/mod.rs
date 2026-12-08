@@ -1,4 +1,4 @@
-//! An archive on this computer (`.zip`, `.7z`, `.rar`) as an AVA1 source: its files are
+//! An archive on this computer (`.zip`, `.7z`, `.rar`, a tar) as an AVA1 source: its files are
 //! extracted here while they stream to the PS4, so they land already unpacked in the chosen
 //! folder and the archive itself never travels. After ps5upload-ava1's `zip_source.rs`,
 //! `seq.rs` and `rar_source.rs`, essentials only.
@@ -10,17 +10,27 @@
 //! - **rar**: a forward-only source decoded by the separate `ps4upload-unrar` program over pipes
 //!   ([`rar::RarSource`], [`rar_helper`]); UnRAR is never linked into the engine
 //!   (LICENSES/UnRAR-exception.md). Phones have no such program: a `.rar` there says so.
+//! - **tar** (`.tar`, `.tar.gz`, `.tar.xz`, `.tar.zst`, `.tar.bz2` and their short forms): a plain
+//!   `.tar` is random access (its files are byte ranges of it); a compressed one is forward-only
+//!   ([`tar::TarSource`]).
+//!
+//! Exclusions ([`excludes`]): files whose paths match the person's patterns are left out (not
+//! in the manifest, skipped or decoded and dropped in a pass); an allow-list (`!*.pkg`) keeps
+//! only what matches.
 //!
 //! Path safety: every entry name goes through [`safe_path`]. A name that climbs out (`..`), is
 //! absolute (`/x`, `C:\x`, `\\server\x`) or holds a NUL refuses the whole archive before anything
 //! is sent, so nothing is ever written outside the chosen folder. The manifest's own
 //! `check_path` runs on top, and the helper checks every path again on the PS4.
 
+pub mod excludes;
 pub mod rar;
 pub mod rar_helper;
 pub mod sevenz;
+pub mod tar;
 pub mod time;
 pub mod zip;
+pub(crate) mod zstd_cap;
 
 use std::io;
 use std::path::Path;
@@ -36,12 +46,18 @@ pub enum Format {
     Zip,
     SevenZ,
     Rar,
+    /// A tar, plain or compressed (gzip, xz, zstd, bzip2: told by its first bytes).
+    Tar,
 }
 
 impl Format {
     /// By the file's extension (any case). A multi-part `.rar` is named by its first part
     /// (`name.part1.rar`, or `name.rar` of a `.r00` set).
     pub fn of(path: &Path) -> Option<Format> {
+        let name = path.file_name()?.to_str()?.to_ascii_lowercase();
+        if tar::TAR_SUFFIXES.iter().any(|s| name.ends_with(s)) {
+            return Some(Format::Tar);
+        }
         let ext = path.extension()?.to_str()?.to_ascii_lowercase();
         match ext.as_str() {
             "zip" => Some(Format::Zip),
@@ -56,6 +72,7 @@ impl Format {
             Format::Zip => "zip",
             Format::SevenZ => "7z",
             Format::Rar => "rar",
+            Format::Tar => "tar",
         }
     }
 }
@@ -81,6 +98,58 @@ pub const PASSWORD_REQUIRED: &str = "archive_password_required";
 pub const PASSWORD_WRONG: &str = "archive_password_wrong";
 pub const PART_MISSING: &str = "archive_part_missing";
 pub const RAR_MISSING: &str = "archive_rar_missing";
+pub const EMPTY: &str = "archive_empty";
+
+/// What `open` needs beyond the path.
+#[derive(Clone, Default)]
+pub struct OpenOptions {
+    /// A `.rar`'s password. Never logged.
+    pub password: Option<String>,
+    /// Patterns of files to leave out ([`excludes`]).
+    pub excludes: Vec<String>,
+    /// Stops a long listing (a compressed tar is decoded whole to list it).
+    pub cancel: Option<Arc<std::sync::atomic::AtomicBool>>,
+}
+
+impl OpenOptions {
+    pub(crate) fn stopped(&self) -> bool {
+        self.cancel
+            .as_ref()
+            .is_some_and(|c| c.load(std::sync::atomic::Ordering::Relaxed))
+    }
+
+    pub(crate) fn excluded(&self, rel: &str) -> bool {
+        !self.excludes.is_empty() && excludes::is_excluded_strings(Path::new(rel), &self.excludes)
+    }
+
+    /// The archive's own folders that stay: not excluded, and under an allow-list only those
+    /// that hold a kept file (or that a chosen entry keeps).
+    pub(crate) fn kept_dirs(
+        &self,
+        dirs: Vec<String>,
+        files: &[ava1::manifest::Entry],
+    ) -> Vec<String> {
+        if self.excludes.is_empty() {
+            return dirs;
+        }
+        let picks = excludes::picks_some(&self.excludes);
+        dirs.into_iter()
+            .filter(|d| {
+                if picks {
+                    files.iter().any(|f| f.path.starts_with(&format!("{d}/")))
+                        || excludes::keeps_empty_dir(d, &self.excludes)
+                } else {
+                    !self.excluded(d)
+                }
+            })
+            .collect()
+    }
+}
+
+/// A listing that was stopped.
+pub(crate) fn listing_stopped() -> io::Error {
+    io::Error::new(io::ErrorKind::Interrupted, "stopped")
+}
 
 /// A [`Fault`] as an `io::Error`.
 pub fn fault(reason: &'static str, message: impl Into<String>) -> io::Error {
@@ -201,7 +270,10 @@ pub(crate) fn manifest_of(
             .map_err(|x| fault(UNSAFE, format!("{}: {x}", e.path)))?;
     }
     if !entries.iter().any(|e| e.kind == gen::ENTRY_FILE) {
-        return Err(fault(UNSUPPORTED, "the archive holds no files"));
+        return Err(fault(
+            EMPTY,
+            "nothing to upload: the archive holds no files, or every file was left out",
+        ));
     }
     Ok(Manifest { entries })
 }
@@ -214,6 +286,8 @@ pub struct Opened {
     pub source: Arc<dyn Source>,
     /// The forward-only source (7z, rar).
     pub seq: Option<Arc<dyn SeqSource>>,
+    /// Files not sent: left out by the exclusions, and links or devices a tar holds.
+    pub left_out: u64,
     /// The first [`Fault`] a read of this archive hit. The sender words a read error again on
     /// its way out (`"<path>: <error>"`), which drops the typed [`Fault`]; this keeps it.
     pub faults: Faults,
@@ -313,31 +387,40 @@ impl SeqSource for NotedSeq {
 
 /// Opens `path` as `format` (its extension when `None`) and lists it: reads headers only, never
 /// file data. Blocking (a `.rar` starts the helper program): call it off the async runtime.
-pub fn open(path: &Path, format: Option<Format>, password: Option<&str>) -> io::Result<Opened> {
+pub fn open(path: &Path, format: Option<Format>, opts: &OpenOptions) -> io::Result<Opened> {
     let format = match format.or_else(|| Format::of(path)) {
         Some(f) => f,
         None => {
             return Err(fault(
                 UNSUPPORTED,
-                format!("{} is not a .zip, .7z or .rar", path.display()),
+                format!("{} is not a .zip, .7z, .rar or tar", path.display()),
             ))
         }
     };
-    let (manifest, source, seq): (Manifest, Arc<dyn Source>, Option<Arc<dyn SeqSource>>) =
-        match format {
-            Format::Zip => {
-                let (m, src) = zip::ZipSource::open(path)?;
-                (m, Arc::new(src), None)
+    type Sources = (Manifest, Arc<dyn Source>, Option<Arc<dyn SeqSource>>, u64);
+    let (manifest, source, seq, left_out): Sources = match format {
+        Format::Zip => {
+            let (m, src, left) = zip::ZipSource::open(path, opts)?;
+            (m, Arc::new(src), None, left)
+        }
+        Format::SevenZ => {
+            let (m, src, left) = sevenz::SevenzSource::open(path, opts)?;
+            (m, Arc::new(NoSource), Some(Arc::new(src)), left)
+        }
+        Format::Rar => {
+            let (m, src, left) = rar::RarSource::open(path, opts)?;
+            (m, Arc::new(NoSource), Some(Arc::new(src)), left)
+        }
+        Format::Tar => {
+            let (m, src, left) = tar::TarSource::open(path, opts)?;
+            let src = Arc::new(src);
+            if src.sequential() {
+                (m, Arc::new(NoSource), Some(src as Arc<dyn SeqSource>), left)
+            } else {
+                (m, src as Arc<dyn Source>, None, left)
             }
-            Format::SevenZ => {
-                let (m, src) = sevenz::SevenzSource::open(path)?;
-                (m, Arc::new(NoSource), Some(Arc::new(src)))
-            }
-            Format::Rar => {
-                let (m, src) = rar::RarSource::open(path, password)?;
-                (m, Arc::new(NoSource), Some(Arc::new(src)))
-            }
-        };
+        }
+    };
     let faults = Faults::default();
     Ok(Opened {
         format,
@@ -352,6 +435,7 @@ pub fn open(path: &Path, format: Option<Format>, password: Option<&str>) -> io::
                 faults: faults.clone(),
             }) as Arc<dyn SeqSource>
         }),
+        left_out,
         faults,
     })
 }
@@ -409,7 +493,10 @@ mod tests {
         assert_eq!(Format::of(Path::new("/a/Game.ZIP")), Some(Format::Zip));
         assert_eq!(Format::of(Path::new("g.7z")), Some(Format::SevenZ));
         assert_eq!(Format::of(Path::new("g.part1.rar")), Some(Format::Rar));
-        assert_eq!(Format::of(Path::new("g.tar")), None);
+        assert_eq!(Format::of(Path::new("g.tar")), Some(Format::Tar));
+        assert_eq!(Format::of(Path::new("g.TAR.GZ")), Some(Format::Tar));
+        assert_eq!(Format::of(Path::new("g.tzst")), Some(Format::Tar));
+        assert_eq!(Format::of(Path::new("g.gz")), None);
         assert_eq!(Format::of(Path::new("noext")), None);
     }
 
@@ -449,7 +536,7 @@ mod tests {
 
     #[test]
     fn an_unknown_extension_is_refused() {
-        let e = open(Path::new("/nowhere/x.tar"), None, None)
+        let e = open(Path::new("/nowhere/x.gz"), None, &OpenOptions::default())
             .err()
             .expect("refused");
         assert_eq!(fault_of(&e).map(|f| f.reason), Some(UNSUPPORTED));

@@ -1,5 +1,5 @@
-//! A zip archive as an AVA1 source. Entry reads inflate on demand (stored and deflate entries;
-//! other methods and encrypted entries are refused when the archive is opened).
+//! A zip archive as an AVA1 source. Entry reads inflate on demand (stored, deflate and zstd
+//! entries; other methods and encrypted entries are refused when the archive is opened).
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, BufReader, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -7,13 +7,25 @@ use std::path::{Path, PathBuf};
 use ava1::manifest::{Entry, Manifest};
 use ava1::source::{ReadAt, Source, SourceMeta};
 
-use super::{fault, safe_path, DAMAGED, ENCRYPTED, UNSAFE, UNSUPPORTED};
+use super::{fault, safe_path, OpenOptions, DAMAGED, ENCRYPTED, UNSAFE, UNSUPPORTED};
 use crate::gen;
+
+/// How an entry's bytes are packed.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Method {
+    Stored,
+    Deflate,
+    /// zstd (method 93), decoded with the window capped ([`super::zstd_cap`]).
+    Zstd,
+}
+
+/// zip's method number for zstd.
+pub const ZIP_METHOD_ZSTD: u16 = 93;
 
 /// Where one entry's bytes live in the archive file, found once at open.
 #[derive(Clone, Copy)]
 struct Located {
-    stored: bool,
+    method: Method,
     data_start: u64,
     compressed: u64,
     /// The central directory's CRC-32 of the decompressed bytes.
@@ -49,11 +61,13 @@ fn invalid_zip(e: ::zip::result::ZipError) -> io::Error {
 }
 
 impl ZipSource {
-    pub fn open(path: &Path) -> io::Result<(Manifest, Self)> {
+    /// Lists the archive; also answers how many files the exclusions left out.
+    pub fn open(path: &Path, opts: &OpenOptions) -> io::Result<(Manifest, Self, u64)> {
         let f = std::fs::File::open(path)?;
         let mut zip = ::zip::ZipArchive::new(BufReader::new(f)).map_err(invalid_zip)?;
         let mut files = BTreeMap::new();
         let mut dirs = BTreeSet::new();
+        let mut left_out = 0u64;
         for i in 0..zip.len() {
             let entry = zip.by_index_raw(i).map_err(invalid_zip)?;
             let decoded = entry
@@ -75,9 +89,15 @@ impl ZipSource {
                 dirs.insert(name);
                 continue;
             }
-            let stored = match entry.compression() {
-                ::zip::CompressionMethod::Stored => true,
-                ::zip::CompressionMethod::Deflated => false,
+            if opts.excluded(&name) {
+                left_out += 1;
+                continue;
+            }
+            let method = match entry.compression() {
+                ::zip::CompressionMethod::Stored => Method::Stored,
+                ::zip::CompressionMethod::Deflated => Method::Deflate,
+                // The zip crate is built without its zstd feature: the raw stream is decoded here.
+                m if m == ::zip::CompressionMethod::ZSTD => Method::Zstd,
                 other => {
                     return Err(fault(
                         UNSUPPORTED,
@@ -117,7 +137,7 @@ impl ZipSource {
                 name,
                 (
                     Located {
-                        stored,
+                        method,
                         data_start,
                         compressed: entry.compressed_size(),
                         crc: entry.crc32(),
@@ -142,7 +162,8 @@ impl ZipSource {
                 root: None,
             })
             .collect();
-        let manifest = super::manifest_of(dirs.iter().cloned(), entries)?;
+        let dirs = opts.kept_dirs(dirs.into_iter().collect(), &entries);
+        let manifest = super::manifest_of(dirs, entries)?;
         // Every folder the manifest holds, for `list`/`stat`.
         let dirs = manifest
             .entries
@@ -157,6 +178,7 @@ impl ZipSource {
                 files,
                 dirs,
             },
+            left_out,
         ))
     }
 
@@ -165,7 +187,7 @@ impl ZipSource {
             .files
             .get(rel)
             .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, rel.to_owned()))?;
-        if at.stored && at.compressed != meta.size {
+        if at.method == Method::Stored && at.compressed != meta.size {
             return Err(damaged(format!(
                 "{rel}: a stored entry of {} bytes is {} bytes in the archive",
                 meta.size, at.compressed
@@ -197,7 +219,7 @@ struct EntryReader {
     file: std::fs::File,
     at: Located,
     size: u64,
-    inflater: Option<flate2::read::DeflateDecoder<io::Take<BufReader<std::fs::File>>>>,
+    inflater: Option<Box<dyn Read + Send>>,
     /// Uncompressed offset the inflater (or a stored entry's front-to-back pass) is at.
     pos: u64,
     backward: u32,
@@ -231,7 +253,11 @@ impl EntryReader {
 
     fn start(&mut self) -> io::Result<()> {
         let raw = self.file_at(self.at.data_start)?.take(self.at.compressed);
-        self.inflater = Some(flate2::read::DeflateDecoder::new(raw));
+        self.inflater = Some(if self.at.method == Method::Zstd {
+            Box::new(super::zstd_cap::Worded(super::zstd_cap::decoder(raw)?))
+        } else {
+            Box::new(flate2::read::DeflateDecoder::new(raw))
+        });
         self.pos = 0;
         self.crc = flate2::Crc::new();
         self.tracking = true;
@@ -243,7 +269,7 @@ impl EntryReader {
             return Ok(0);
         }
         let want = (buf.len() as u64).min(self.size - off) as usize;
-        if self.at.stored {
+        if self.at.method == Method::Stored {
             if !self.verified && !(self.tracking && off == self.pos) {
                 // Not the next piece of a front-to-back pass (a resume sends only what the
                 // PS4 lacks): check the whole entry once before any byte of it is sent.
@@ -466,7 +492,7 @@ mod tests {
                 ("top.txt", b"top", true),
             ],
         );
-        let (m, src) = ZipSource::open(&p).unwrap();
+        let (m, src, _) = ZipSource::open(&p, &OpenOptions::default()).unwrap();
         let paths: Vec<_> = m.entries.iter().map(|e| e.path.as_str()).collect();
         assert_eq!(
             paths,
@@ -498,7 +524,9 @@ mod tests {
             let s = Scratch::new("zip-bad");
             let p = s.0.join("bad.zip");
             write_zip(&p, &[("ok.txt", b"ok", false), (bad, b"x", false)]);
-            let e = ZipSource::open(&p).err().expect(bad);
+            let e = ZipSource::open(&p, &OpenOptions::default())
+                .err()
+                .expect(bad);
             assert_eq!(fault_of(&e).map(|f| f.reason), Some(UNSAFE), "{bad}: {e}");
         }
     }
@@ -513,7 +541,7 @@ mod tests {
         let at = bytes.windows(5).position(|w| w == b"hello").unwrap();
         bytes[at] = b'j';
         std::fs::write(&p, &bytes).unwrap();
-        let (_, src) = ZipSource::open(&p).unwrap();
+        let (_, src, _) = ZipSource::open(&p, &OpenOptions::default()).unwrap();
         let e = read_all(&src, "a.txt", body.len() as u64).unwrap_err();
         assert_eq!(fault_of(&e).map(|f| f.reason), Some(DAMAGED), "{e}");
     }
@@ -523,7 +551,117 @@ mod tests {
         let s = Scratch::new("zip-junk");
         let p = s.0.join("junk.zip");
         std::fs::write(&p, b"this is not a zip at all").unwrap();
-        let e = ZipSource::open(&p).err().unwrap();
+        let e = ZipSource::open(&p, &OpenOptions::default()).err().unwrap();
         assert_eq!(fault_of(&e).map(|f| f.reason), Some(DAMAGED), "{e}");
+    }
+
+    /// A zip of one entry packed with zstd (method 93), written by hand: the zip crate here is
+    /// built without zstd.
+    fn write_zstd_zip(path: &Path, name: &str, body: &[u8]) {
+        let packed = zstd::stream::encode_all(body, 3).unwrap();
+        let crc = {
+            let mut c = flate2::Crc::new();
+            c.update(body);
+            c.sum()
+        };
+        let mut out = Vec::new();
+        let common = |out: &mut Vec<u8>| {
+            out.extend_from_slice(&63u16.to_le_bytes()); // version needed
+            out.extend_from_slice(&0u16.to_le_bytes()); // flags
+            out.extend_from_slice(&ZIP_METHOD_ZSTD.to_le_bytes());
+            out.extend_from_slice(&0u16.to_le_bytes()); // time
+            out.extend_from_slice(&0x21u16.to_le_bytes()); // date 1980-01-01
+            out.extend_from_slice(&crc.to_le_bytes());
+            out.extend_from_slice(&(packed.len() as u32).to_le_bytes());
+            out.extend_from_slice(&(body.len() as u32).to_le_bytes());
+            out.extend_from_slice(&(name.len() as u16).to_le_bytes());
+            out.extend_from_slice(&0u16.to_le_bytes()); // extra
+        };
+        out.extend_from_slice(b"PK\x03\x04");
+        common(&mut out);
+        out.extend_from_slice(name.as_bytes());
+        out.extend_from_slice(&packed);
+        let cd_at = out.len() as u32;
+        out.extend_from_slice(b"PK\x01\x02");
+        out.extend_from_slice(&63u16.to_le_bytes()); // version made by
+        common(&mut out);
+        out.extend_from_slice(&[0u8; 6]); // comment len, disk, internal attrs
+        out.extend_from_slice(&0u32.to_le_bytes()); // external attrs
+        out.extend_from_slice(&0u32.to_le_bytes()); // local header offset
+        out.extend_from_slice(name.as_bytes());
+        let cd_len = out.len() as u32 - cd_at;
+        out.extend_from_slice(b"PK\x05\x06");
+        out.extend_from_slice(&[0u8; 4]);
+        out.extend_from_slice(&1u16.to_le_bytes());
+        out.extend_from_slice(&1u16.to_le_bytes());
+        out.extend_from_slice(&cd_len.to_le_bytes());
+        out.extend_from_slice(&cd_at.to_le_bytes());
+        out.extend_from_slice(&0u16.to_le_bytes());
+        std::fs::write(path, out).unwrap();
+    }
+
+    #[test]
+    fn a_zstd_entry_reads_back_checked() {
+        let s = Scratch::new("zip-zstd");
+        let p = s.0.join("z.zip");
+        let body = data(500_000);
+        write_zstd_zip(&p, "big.bin", &body);
+        let (m, src, _) = ZipSource::open(&p, &OpenOptions::default()).unwrap();
+        assert_eq!(m.bytes(), 500_000);
+        assert_eq!(read_all(&src, "big.bin", 500_000).unwrap(), body);
+        // A damaged zstd stream is a damaged archive.
+        let mut bytes = std::fs::read(&p).unwrap();
+        let mid = 30 + "big.bin".len() + 40;
+        for b in &mut bytes[mid..mid + 16] {
+            *b ^= 0x5a;
+        }
+        std::fs::write(&p, &bytes).unwrap();
+        let (_, src, _) = ZipSource::open(&p, &OpenOptions::default()).unwrap();
+        let e = read_all(&src, "big.bin", 500_000).unwrap_err();
+        assert_eq!(fault_of(&e).map(|f| f.reason), Some(DAMAGED), "{e}");
+    }
+
+    #[test]
+    fn exclusions_leave_files_and_their_folders_out() {
+        let s = Scratch::new("zip-ex");
+        let p = s.0.join("g.zip");
+        write_zip(
+            &p,
+            &[
+                ("Game/eboot.bin", b"eboot", false),
+                ("Game/.DS_Store", b"x", false),
+                ("Extras/", b"", false),
+                ("Extras/readme.txt", b"r", false),
+                ("Pkgs/a.pkg", b"pkg", false),
+            ],
+        );
+        let opts = OpenOptions {
+            excludes: vec![".DS_Store".into()],
+            ..OpenOptions::default()
+        };
+        let (m, _, left) = ZipSource::open(&p, &opts).unwrap();
+        assert_eq!(left, 1);
+        assert!(!m.entries.iter().any(|e| e.path.ends_with(".DS_Store")));
+        assert_eq!(m.files(), 3);
+        // An allow-list keeps only what matches, and no empty folders.
+        let opts = OpenOptions {
+            excludes: vec!["!*.pkg".into()],
+            ..OpenOptions::default()
+        };
+        let (m, _, left) = ZipSource::open(&p, &opts).unwrap();
+        let paths: Vec<_> = m.entries.iter().map(|e| e.path.as_str()).collect();
+        assert_eq!(paths, ["Pkgs", "Pkgs/a.pkg"]);
+        assert_eq!(left, 3);
+        // Leaving everything out is said plainly.
+        let opts = OpenOptions {
+            excludes: vec!["*".into()],
+            ..OpenOptions::default()
+        };
+        let e = ZipSource::open(&p, &opts).err().unwrap();
+        assert_eq!(
+            fault_of(&e).map(|f| f.reason),
+            Some(super::super::EMPTY),
+            "{e}"
+        );
     }
 }

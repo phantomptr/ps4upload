@@ -72,18 +72,24 @@ export async function pickPayload(title: string, filterName: string): Promise<st
   return (await toLocalPaths([picked]))[0] ?? null;
 }
 
-/** Pick one archive (.zip, .7z, or a multi-part .rar's first part) to upload and extract; null
- *  when the dialog was closed. On a phone a file of another kind is not copied: its bare name
- *  comes back, which the Files screen turns down. */
+/** The archive picker's extensions: the last one of each name only, since the file window (and a
+ *  phone's copy step) match the part after the last dot. So `.tar.gz` comes in as `gz`, which
+ *  also lets a lone `.gz` through: the Files screen (lib/archive.ts) and the engine turn that one
+ *  down. */
+const ARCHIVE_PICK = ["zip", "7z", "rar", "tar", "gz", "tgz", "xz", "txz", "zst", "tzst", "bz2", "tbz2", "tbz"];
+
+/** Pick one archive (.zip, .7z, a multi-part .rar's first part, or a tar) to upload and extract;
+ *  null when the dialog was closed. On a phone a file of another kind is not copied: its bare
+ *  name comes back, which the Files screen turns down. */
 export async function pickArchive(title: string, filterName: string): Promise<string | null> {
   const picked = await open({
     multiple: false,
     directory: false,
     title,
-    filters: typeFilter(filterName, ["zip", "7z", "rar", "ZIP", "7Z", "RAR"]),
+    filters: typeFilter(filterName, [...ARCHIVE_PICK, ...ARCHIVE_PICK.map((e) => e.toUpperCase())]),
   });
   if (typeof picked !== "string") return null;
-  return (await toLocalPaths([picked], { accept: ["zip", "7z", "rar"] }))[0] ?? null;
+  return (await toLocalPaths([picked], { accept: ARCHIVE_PICK }))[0] ?? null;
 }
 
 /** Pick a folder to upload; [] when the dialog was closed. */

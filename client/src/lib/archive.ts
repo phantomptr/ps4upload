@@ -1,16 +1,54 @@
 /**
- * Uploading an archive (.zip, .7z, .rar) that the engine extracts into a PS4 folder on the way.
+ * Uploading an archive (.zip, .7z, .rar, a tar) that the engine extracts into a PS4 folder on the way.
  * The pure parts of the Files screen's flow; lib/archive.test.ts covers them.
  */
 import type { ArchiveCheck } from "../api/engine";
 
-/** The archive kinds the engine reads (lower case, no dot). */
-export const ARCHIVE_EXTENSIONS: readonly string[] = ["zip", "7z", "rar"];
+/** The archive kinds the engine reads by their last extension (lower case, no dot). */
+export const ARCHIVE_EXTENSIONS: readonly string[] = [
+  "zip",
+  "7z",
+  "rar",
+  "tar",
+  "tgz",
+  "txz",
+  "tzst",
+  "tbz2",
+  "tbz",
+];
 
-/** A .zip, .7z or .rar by its name (a multi-part .rar's parts all end in .rar). */
+/** Packed tars named by two extensions: `.tar` then one of these. A lone `.gz` (or .xz, .zst,
+ *  .bz2) is not an archive to the engine. */
+const TAR_PACKINGS: readonly string[] = ["gz", "xz", "zst", "bz2"];
+
+/** A .zip, .7z, .rar or tar by its name (a multi-part .rar's parts all end in .rar). */
 export function isArchivePath(path: string): boolean {
-  const m = /\.([^./\\]+)$/.exec(path.trim());
-  return !!m && ARCHIVE_EXTENSIONS.includes(m[1].toLowerCase());
+  const name = path.trim().toLowerCase();
+  const m = /(?:\.([^./\\]+))?\.([^./\\]+)$/.exec(name);
+  if (!m) return false;
+  if (ARCHIVE_EXTENSIONS.includes(m[2])) return true;
+  return m[1] === "tar" && TAR_PACKINGS.includes(m[2]);
+}
+
+/** What the archive dialog leaves out unless the user changes it: computer clutter and backups
+ *  nobody wants on the PS4. Keep in sync with the engine's default list
+ *  (engine/crates/ps4upload-ava1/src/archive/excludes.rs). */
+export const DEFAULT_EXCLUDES: readonly string[] = [
+  ".DS_Store",
+  "._*",
+  "Thumbs.db",
+  "desktop.ini",
+  "*.esbak",
+  ".git/**",
+];
+
+/** The user's "Leave out" text as patterns: one per line or comma-separated, trimmed, empty ones
+ *  dropped. */
+export function parseExcludes(text: string): string[] {
+  return text
+    .split(/[\n,]/)
+    .map((p) => p.trim())
+    .filter((p) => p !== "");
 }
 
 /** The engine wants a .rar's password (none was given, or it was wrong). */

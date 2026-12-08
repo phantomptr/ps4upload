@@ -45,9 +45,10 @@ pub(super) fn tools() -> Vec<ToolDef> {
                           survives an engine restart. `kind` upload: `request` {src, dest} (a \
                           file or folder on the engine's computer, a PS4 folder); an upload \
                           replaces files of the same names, so confirm first if some may be \
-                          there. `kind` archive: `request` {archive, dest, password?} (a .zip, \
-                          .7z or .rar on the engine's computer, extracted into the PS4 folder on \
-                          the way; a password stays in memory only). `kind` install: `request` \
+                          there. `kind` archive: `request` {archive, dest, password?, excludes?} \
+                          (a .zip, .7z, .rar or tar on the engine's computer, extracted into the \
+                          PS4 folder on the way; `excludes`: patterns of files to leave out, as \
+                          for upload_archive; a password stays in memory only). `kind` install: `request` \
                           {src} (a .pkg on the engine's computer, a remote:// package on a saved \
                           source, or an http(s) link) or {path} (a .pkg on the PS4). A failed \
                           item is not retried by itself.",
@@ -63,7 +64,7 @@ pub(super) fn tools() -> Vec<ToolDef> {
                     "request": {
                         "type": "object",
                         "description": "upload: {src, dest}; archive: {archive, dest, \
-                                        password?}; install: {src} or {path}.",
+                                        password?, excludes?}; install: {src} or {path}.",
                     },
                     "label": text("A name to show for it. Left out, the file's name."),
                     "position": whole(

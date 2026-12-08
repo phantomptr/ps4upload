@@ -23,7 +23,7 @@ use ava1::send::{send_job, Progress, SendError, SendOptions};
 use ava1::seq::SeqSource;
 use ava1::source::{LocalSource, Source};
 
-use crate::archive::{fault_of, Format};
+use crate::archive::{fault_of, Format, OpenOptions};
 
 use crate::client::{classify, Client};
 use crate::gen;
@@ -159,17 +159,24 @@ pub fn archive_root(dest_dir: &str) -> String {
     }
 }
 
-/// Lists `archive` (off the async runtime: a `.rar` runs the helper program) for an upload.
+/// Lists `archive` (off the async runtime: a `.rar` runs the helper program, a compressed tar
+/// is decoded whole) for an upload. A listing stopped by `opts.cancel` is `cancelled`.
 pub async fn open_archive(
     archive: &Path,
     format: Option<Format>,
-    password: Option<String>,
+    opts: OpenOptions,
 ) -> Result<crate::archive::Opened, UploadError> {
     let path = archive.to_path_buf();
-    tokio::task::spawn_blocking(move || crate::archive::open(&path, format, password.as_deref()))
+    tokio::task::spawn_blocking(move || crate::archive::open(&path, format, &opts))
         .await
         .map_err(|e| fail("source", format!("listing the archive stopped: {e}")))?
-        .map_err(|e| source_error(&e, archive))
+        .map_err(|e| {
+            if e.kind() == std::io::ErrorKind::Interrupted {
+                fail("cancelled", "cancelled")
+            } else {
+                source_error(&e, archive)
+            }
+        })
 }
 
 /// An archive or source read error as the upload's reason: an archive's own [`Fault`] keeps its
@@ -181,23 +188,24 @@ fn source_error(e: &std::io::Error, what: &Path) -> UploadError {
     }
 }
 
-/// Extracts the archive `archive` (`.zip`, `.7z`, `.rar`) on this computer while sending its
-/// files into the PS4 folder `dest_dir` as job `job_id`: they land unpacked, keeping the
+/// Extracts the archive `archive` (`.zip`, `.7z`, `.rar`, a tar) on this computer while sending
+/// its files into the PS4 folder `dest_dir` as job `job_id`: they land unpacked, keeping the
 /// archive's own folders, and replace files with the same names. Resume, cancel and progress
-/// work as for [`upload`]; `password` is a `.rar`'s (never logged).
+/// work as for [`upload`]; `opts` carries a `.rar`'s password (never logged) and the exclusions.
 #[allow(clippy::too_many_arguments)]
 pub async fn upload_archive(
     client: &Client,
     console: &str,
     job_id: [u8; 16],
     archive: &Path,
-    password: Option<String>,
+    mut opts: OpenOptions,
     dest_dir: &str,
     progress: Arc<Progress>,
     cancel: Arc<AtomicBool>,
     tuning: &Tuning,
 ) -> Result<Uploaded, UploadError> {
-    let opened = open_archive(archive, None, password).await?;
+    opts.cancel = Some(cancel.clone());
+    let opened = open_archive(archive, None, opts).await?;
     let faults = opened.faults.clone();
     let job = Job {
         manifest: Arc::new(opened.manifest),
@@ -462,7 +470,7 @@ mod tests {
             &node.console(),
             ava1::keys::random_bytes().unwrap(),
             &zip,
-            None,
+            OpenOptions::default(),
             "/data/games/",
             progress.clone(),
             Arc::default(),
@@ -494,7 +502,7 @@ mod tests {
             &node.console(),
             ava1::keys::random_bytes().unwrap(),
             &sz,
-            None,
+            OpenOptions::default(),
             "/data/x",
             Arc::default(),
             Arc::default(),
@@ -524,7 +532,7 @@ mod tests {
             &node.console(),
             ava1::keys::random_bytes().unwrap(),
             &zip,
-            None,
+            OpenOptions::default(),
             "/data/games",
             Arc::default(),
             Arc::default(),
@@ -554,7 +562,7 @@ mod tests {
             &node.console(),
             ava1::keys::random_bytes().unwrap(),
             &zip,
-            None,
+            OpenOptions::default(),
             "/data",
             Arc::default(),
             Arc::default(),
@@ -592,7 +600,10 @@ mod tests {
                     &console,
                     ava1::keys::random_bytes().unwrap(),
                     &rar,
-                    Some(pw.to_string()),
+                    OpenOptions {
+                        password: Some(pw.to_string()),
+                        ..OpenOptions::default()
+                    },
                     "/data/r",
                     Arc::default(),
                     Arc::default(),
@@ -613,5 +624,67 @@ mod tests {
             node.file("/data/r/.gitignore").as_deref(),
             Some(&b"target\nCargo.lock\n"[..])
         );
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn tars_land_extracted_without_what_is_left_out() {
+        use crate::archive::tar::{write_tar, Codec};
+        let node = TestNode::start().await;
+        let big = data(300_000);
+        std::fs::create_dir_all(node.scratch().join("pc")).unwrap();
+        for (name, codec) in [("a.tar", Codec::None), ("b.tar.zst", Codec::Zstd)] {
+            let p = node.scratch().join("pc").join(name);
+            write_tar(
+                &p,
+                &[
+                    ("G/eboot.bin", &big),
+                    ("G/.DS_Store", b"junk"),
+                    ("G/x.txt", b"x"),
+                ],
+                codec,
+            );
+            let dest = format!("/data/{name}");
+            let up = upload_archive(
+                &node.client,
+                &node.console(),
+                ava1::keys::random_bytes().unwrap(),
+                &p,
+                OpenOptions {
+                    excludes: vec![".DS_Store".into()],
+                    ..OpenOptions::default()
+                },
+                &dest,
+                Arc::default(),
+                Arc::default(),
+                &Tuning::default(),
+            )
+            .await
+            .unwrap();
+            assert_eq!(up.files, 2, "{name}");
+            assert_eq!(node.file(&format!("{dest}/G/eboot.bin")), Some(big.clone()));
+            assert_eq!(node.file(&format!("{dest}/G/.DS_Store")), None, "{name}");
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_stopped_listing_is_a_cancel() {
+        let node = TestNode::start().await;
+        let p = node.scratch().join("pc/c.tar.gz");
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        crate::archive::tar::write_tar(&p, &[("a", b"a")], crate::archive::tar::Codec::Gzip);
+        let e = upload_archive(
+            &node.client,
+            &node.console(),
+            ava1::keys::random_bytes().unwrap(),
+            &p,
+            OpenOptions::default(),
+            "/data",
+            Arc::default(),
+            Arc::new(AtomicBool::new(true)),
+            &Tuning::default(),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(e.reason, "cancelled");
     }
 }

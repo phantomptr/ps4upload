@@ -6,6 +6,13 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **More archives, and leaving files out.** Uploading an archive now also takes tar files
+  (`.tar`, `.tar.gz`, `.tar.xz`, `.tar.zst`, `.tar.bz2` and their short names) and `.zip` files
+  packed with zstd. A "Leave out" list skips files you don't want on the PS4 (`.DS_Store`,
+  `Thumbs.db` and the like by default; `!*.pkg` keeps only packages), and the check before you
+  start says how many were left out. Links inside a tar are left out too. Retry now continues
+  from what the PS4 already has for every kind of archive: a `.rar` starts again at the first
+  file the PS4 is missing. Not tried on a PS4 yet.
 - **Collection: every game you have, in one place.** A new screen shows each PS4 game from your
   folders on this computer, your network sources (Network sources › Add folder to Collection) and
   your PS4 as one card, with its updates and add-ons together, its picture (from the package or the

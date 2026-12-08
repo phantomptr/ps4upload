@@ -775,10 +775,10 @@ export interface Transfer {
   archive?: ArchiveFormat;
 }
 
-export type ArchiveFormat = "zip" | "7z" | "rar";
+export type ArchiveFormat = "zip" | "7z" | "rar" | "tar";
 
 function archiveFormat(v: unknown): ArchiveFormat | undefined {
-  return v === "zip" || v === "7z" || v === "rar" ? v : undefined;
+  return v === "zip" || v === "7z" || v === "rar" || v === "tar" ? v : undefined;
 }
 
 const TRANSFER_STATES: readonly string[] = [
@@ -848,26 +848,38 @@ export interface ArchiveCheck {
   freeBytes: number | null;
   /** null when the free space could not be read. */
   fits: boolean | null;
+  /** Files left out: by the `excludes` patterns, plus links and devices in a tar. */
+  leftOut: number;
 }
 
-/** The body of both archive calls; the password only when there is one. */
-function archiveBody(addr: string, archive: string, dest: string, password?: string) {
-  return password ? { addr, archive, dest, password } : { addr, archive, dest };
+/** The body of both archive calls; the password only when there is one, the patterns only when
+ *  given. */
+function archiveBody(addr: string, archive: string, dest: string, password?: string, excludes?: string[]) {
+  return {
+    addr,
+    archive,
+    dest,
+    ...(password ? { password } : {}),
+    ...(excludes ? { excludes } : {}),
+  };
 }
 
-/** Read the archive `archive` (a path on this computer: a .zip, a .7z, or a .rar's first part)
- *  and say what extracting it into the PS4 folder `dest` takes. `password`: a .rar's only. */
+/** Read the archive `archive` (a path on this computer: a .zip, a .7z, a .rar's first part or a
+ *  tar) and say what extracting it into the PS4 folder `dest` takes. `password`: a .rar's only.
+ *  `excludes`: patterns over the archive's paths for files to leave out (`.DS_Store`, `*.esbak`,
+ *  `.git/**`; with any `!pattern` only what matches one is kept). */
 export async function checkArchive(
   addr: string,
   archive: string,
   dest: string,
   password?: string,
   opts?: RequestOptions,
+  excludes?: string[],
 ): Promise<ArchiveCheck> {
   const json = obj(
     await request("/api/transfers/archive/check", {
       method: "POST",
-      json: archiveBody(addr, archive, dest, password),
+      json: archiveBody(addr, archive, dest, password, excludes),
       ...opts,
     }),
   );
@@ -879,22 +891,25 @@ export async function checkArchive(
     bytes: num(json.bytes),
     freeBytes: typeof json.free_bytes === "number" ? json.free_bytes : null,
     fits: typeof json.fits === "boolean" ? json.fits : null,
+    leftOut: num(json.left_out),
   };
 }
 
 /** Upload the archive `archive` and extract it into the PS4 folder `dest` on the way (files with
- *  the same names are replaced). A transfer like {@link createTransfer}'s. */
+ *  the same names are replaced). A transfer like {@link createTransfer}'s. `excludes`: as for
+ *  {@link checkArchive}. */
 export async function createArchiveTransfer(
   addr: string,
   archive: string,
   dest: string,
   password?: string,
   opts?: RequestOptions,
+  excludes?: string[],
 ): Promise<string> {
   const json = obj(
     await request("/api/transfers/archive", {
       method: "POST",
-      json: archiveBody(addr, archive, dest, password),
+      json: archiveBody(addr, archive, dest, password, excludes),
       ...opts,
     }),
   );

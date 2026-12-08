@@ -1167,7 +1167,7 @@ async fn an_archive_is_checked_then_lands_extracted() {
     assert_eq!(node.file("/data/games/ok.txt"), None);
 
     // Not an archive, not there, not absolute.
-    let other = node.local_file("pc/game.tar", b"tar");
+    let other = node.local_file("pc/game.gz", b"gz");
     let (code, v) = req(a, "POST", "/api/transfers/archive", &ask(&other, "/data")).await;
     assert_eq!(
         (code, v["reason"].as_str()),
@@ -1202,6 +1202,62 @@ async fn an_archive_is_checked_then_lands_extracted() {
     assert_eq!((code, &v["fits"]), (200, &json!(false)), "{v}");
     let (code, v) = req(a, "POST", "/api/transfers/archive", &ask(&big, "/data")).await;
     assert_eq!((code, v["reason"].as_str()), (507, Some("no_room")), "{v}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_tar_uploads_without_what_is_left_out() {
+    let node = TestNode::start().await;
+    let a = start(state(Some(node.client.clone()))).await;
+    std::fs::create_dir_all(node.scratch().join("pc")).unwrap();
+    let tar_path = node.scratch().join("pc/Game.tar");
+    let mut b = tar::Builder::new(Vec::new());
+    for (name, body) in [("Game/eboot.bin", &b"eboot"[..]), ("Game/.DS_Store", b"x")] {
+        let mut h = tar::Header::new_gnu();
+        h.set_size(body.len() as u64);
+        h.set_mode(0o644);
+        b.append_data(&mut h, name, body).unwrap();
+    }
+    std::fs::write(&tar_path, b.into_inner().unwrap()).unwrap();
+    let ask = body(json!({
+        "addr": "127.0.0.1", "archive": tar_path, "dest": "/data/t", "excludes": [".DS_Store"]
+    }));
+    let (code, v) = req(a, "POST", "/api/transfers/archive/check", &ask).await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(
+        (
+            v["format"].as_str(),
+            v["files"].as_u64(),
+            v["left_out"].as_u64()
+        ),
+        (Some("tar"), Some(1), Some(1))
+    );
+    let (code, v) = req(a, "POST", "/api/transfers/archive", &ask).await;
+    assert_eq!(code, 200, "{v}");
+    let id = v["id"].as_str().unwrap().to_string();
+    let t = wait_for(a, &id, |t| {
+        t["state"] != "queued" && t["state"] != "running"
+    })
+    .await;
+    assert_eq!(
+        (t["state"].as_str(), t["archive"].as_str()),
+        (Some("done"), Some("tar")),
+        "{t}"
+    );
+    assert_eq!(
+        node.file("/data/t/Game/eboot.bin").as_deref(),
+        Some(&b"eboot"[..])
+    );
+    assert_eq!(node.file("/data/t/Game/.DS_Store"), None);
+    // Leaving everything out says so.
+    let all = body(json!({
+        "addr": "127.0.0.1", "archive": tar_path, "dest": "/data/t", "excludes": ["*"]
+    }));
+    let (code, v) = req(a, "POST", "/api/transfers/archive/check", &all).await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (400, Some("archive_empty")),
+        "{v}"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -2124,7 +2180,11 @@ async fn the_queue_takes_an_archive_and_a_link_install() {
     let zip = node.scratch().join("pc/Queued.zip");
     write_zip(
         &zip,
-        &[("Queued/a.bin", &data(50_000)), ("Queued/b.txt", b"b")],
+        &[
+            ("Queued/a.bin", &data(50_000)),
+            ("Queued/b.txt", b"b"),
+            ("Queued/.DS_Store", b"junk"),
+        ],
     );
     let (code, v) = req(
         a,
@@ -2133,12 +2193,14 @@ async fn the_queue_takes_an_archive_and_a_link_install() {
         &body(json!({
             "addr": "127.0.0.1",
             "kind": "archive",
-            "request": {"archive": zip, "dest": "/data/games"},
+            "request": {"archive": zip, "dest": "/data/games", "excludes": [".DS_Store"], "left_out": 1},
         })),
     )
     .await;
     assert_eq!(code, 201, "{v}");
     assert_eq!(v["label"], "Queued.zip");
+    assert_eq!(v["request"]["excludes"], json!([".DS_Store"]), "{v}");
+    assert_eq!(v["request"]["left_out"], 1, "{v}");
     let id = v["id"].as_str().unwrap().to_string();
     let v = queue_wait(a, &id, |v| v["status"] == "done" || v["status"] == "failed").await;
     assert_eq!(v["status"], "done", "{v}");
@@ -2147,6 +2209,8 @@ async fn the_queue_takes_an_archive_and_a_link_install() {
         node.file("/data/games/Queued/b.txt").as_deref(),
         Some(&b"b"[..])
     );
+    // Its leave-out list reached the upload.
+    assert_eq!(node.file("/data/games/Queued/.DS_Store"), None);
     // The transfer it ran is an archive one.
     let (_, list) = req(a, "GET", "/api/transfers", b"").await;
     let t = &list["transfers"][0];

@@ -1,5 +1,5 @@
 //! Archives extracted on the way: `POST /api/transfers/archive` queues an upload of a `.zip`,
-//! `.7z` or `.rar` on this computer whose files land unpacked in a PS4 folder, and
+//! `.7z`, `.rar` or tar (`.tar`, `.tar.gz`, `.tar.xz`, `.tar.zst`, `.tar.bz2`) on this computer whose files land unpacked in a PS4 folder, and
 //! `POST /api/transfers/archive/check` says what it holds and whether it fits, changing nothing.
 //!
 //! The extraction happens on this computer while the files stream to the PS4
@@ -13,7 +13,7 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
-use ps4upload_ava1::archive::{self, Format};
+use ps4upload_ava1::archive::{self, Format, OpenOptions};
 use ps4upload_ava1::upload::{archive_root, open_archive};
 use ps4upload_ava1::{Client, UploadError};
 use serde::{Deserialize, Serialize};
@@ -31,15 +31,21 @@ pub struct ArchiveBody {
     dest: Option<String>,
     /// A `.rar`'s password, when it has one. Never logged.
     password: Option<String>,
+    /// Files to leave out: patterns over the archive's paths (`.DS_Store`, `*.esbak`, `.git/**`),
+    /// or an allow-list (`!*.pkg`: only what matches).
+    #[serde(default)]
+    excludes: Vec<String>,
 }
 
 /// What `POST /api/transfers/archive/check` answers.
 #[derive(Serialize)]
 pub struct ArchiveCheck {
-    /// `zip`, `7z` or `rar`.
+    /// `zip`, `7z`, `rar` or `tar`.
     pub format: &'static str,
-    /// Files it holds.
+    /// Files it sends.
     pub files: u64,
+    /// Files it leaves out: matched by `excludes`, and links or devices in a tar.
+    pub left_out: u64,
     /// Their size once extracted, in bytes.
     pub bytes: u64,
     /// Free space in `dest` on the PS4, in bytes; `null` when the PS4 could not say.
@@ -64,7 +70,7 @@ struct Checked {
     archive: PathBuf,
     format: Format,
     dest: String,
-    password: Option<String>,
+    opts: OpenOptions,
     check: ArchiveCheck,
 }
 
@@ -129,11 +135,20 @@ async fn check(st: &AppState, b: ArchiveBody) -> Result<Checked, Box<Response>> 
         return Err(Box::new(api_err(
             StatusCode::BAD_REQUEST,
             archive::UNSUPPORTED,
-            format!("{} is not a .zip, .7z or .rar", path.display()),
+            format!("{} is not a .zip, .7z, .rar or tar", path.display()),
         )));
     };
-    let password = b.password.filter(|p| !p.is_empty());
-    let opened = open_archive(&path, Some(format), password.clone())
+    let opts = OpenOptions {
+        password: b.password.filter(|p| !p.is_empty()),
+        excludes: b
+            .excludes
+            .into_iter()
+            .map(|e| e.trim().to_string())
+            .filter(|e| !e.is_empty())
+            .collect(),
+        cancel: None,
+    };
+    let opened = open_archive(&path, Some(format), opts.clone())
         .await
         .map_err(|e| Box::new(refusal(e)))?;
     let (files, bytes) = (u64::from(opened.manifest.files()), opened.manifest.bytes());
@@ -144,8 +159,9 @@ async fn check(st: &AppState, b: ArchiveBody) -> Result<Checked, Box<Response>> 
         archive: path,
         format,
         dest,
-        password,
+        opts,
         check: ArchiveCheck {
+            left_out: opened.left_out,
             format: format.as_str(),
             files,
             bytes,
@@ -155,7 +171,7 @@ async fn check(st: &AppState, b: ArchiveBody) -> Result<Checked, Box<Response>> 
     })
 }
 
-/// `POST /api/transfers/archive/check {addr, archive, dest, password?}`: what the archive holds
+/// `POST /api/transfers/archive/check {addr, archive, dest, password?, excludes?}`: what the archive holds
 /// (files, size once extracted) and whether it fits in `dest` on the PS4. Reads the archive's
 /// headers only; changes nothing.
 pub async fn check_route(State(st): State<AppState>, Json(b): Json<ArchiveBody>) -> Response {
@@ -165,7 +181,7 @@ pub async fn check_route(State(st): State<AppState>, Json(b): Json<ArchiveBody>)
     }
 }
 
-/// `POST /api/transfers/archive {addr, archive, dest, password?}`: queues an upload that
+/// `POST /api/transfers/archive {addr, archive, dest, password?, excludes?}`: queues an upload that
 /// extracts `archive` on this computer on the way, so its files land unpacked in the PS4 folder
 /// `dest` (keeping the archive's own folders, replacing files with the same names). Refused
 /// with 507 `no_room` when it does not fit. Answers `{id}`: follow it in `GET /api/transfers`.
@@ -186,7 +202,7 @@ pub async fn add_route(State(st): State<AppState>, Json(b): Json<ArchiveBody>) -
     }
     match st
         .transfers
-        .add_archive(c.client, c.addr, c.archive, c.format, c.password, c.dest)
+        .add_archive(c.client, c.addr, c.archive, c.format, c.opts, c.dest)
     {
         Ok(id) => Json(json!({ "id": id })).into_response(),
         Err(e) => api_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", e.to_string()),
