@@ -33,6 +33,7 @@ fn state(client: Option<Arc<Client>>) -> AppState {
         transfers: Arc::default(),
         data_dir: None,
         report_dir: None,
+        games: Arc::default(),
     }
 }
 

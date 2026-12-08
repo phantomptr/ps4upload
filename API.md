@@ -36,6 +36,18 @@ only. JSON in and out unless noted. Errors: HTTP 4xx/5xx with `{"error": "<plain
 | `POST /api/ps4/fs/delete` `{"addr","path"}` | `{"job":"<id>"}` (a job, see Jobs) |
 | `GET /api/ps4/fs/download?addr=&path=` | the file's bytes (`application/octet-stream`, `Content-Disposition`) |
 
+## Games on the PS4
+
+| Route | Answer |
+|---|---|
+| `GET /api/ps4/games?addr=[&refresh=1]` | `{"count":n,"games":[{"title_id":"CUSA07211","name","content_id","version":"01.03","kind":"game"\|"app","category":"gd","size":bytes,"installed_at":"2026-01-15 08:12:34","location":"internal"\|"extended","add_ons":[{"content_id","title"}]}]}` (newest install first) |
+| `GET /api/ps4/games/icon?addr=&title_id=CUSA07211` | the title's `icon0.png` (`image/png`); 404 `not_found` when it has none |
+
+The engine copies the PS4's own home-screen databases (`/system_data/priv/mms/app.db`,
+`addcont.db`) read-only over AVA1 and reads them on the computer; a copy is reused while the
+PS4's file is unchanged. `version` is the version that runs (a patch's when one is installed).
+Apps built into the firmware and home-screen folders are left out. Icons are kept on disk.
+
 ## Helper log levels
 
 | Route | Answer |

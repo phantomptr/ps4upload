@@ -10,6 +10,7 @@
 
 pub mod api;
 pub mod bugreport;
+pub mod games;
 pub mod logs;
 pub mod transfers;
 
@@ -60,6 +61,8 @@ pub struct AppState {
     pub data_dir: Option<PathBuf>,
     /// Where bug reports go instead of Downloads (tests).
     pub report_dir: Option<PathBuf>,
+    /// Each console's parsed games list, while its app.db is unchanged.
+    pub games: Arc<games::GamesCache>,
 }
 
 impl AppState {
@@ -98,6 +101,7 @@ impl AppState {
             transfers: Arc::default(),
             data_dir,
             report_dir: None,
+            games: Arc::default(),
         }
     }
 }
@@ -191,6 +195,8 @@ pub fn router(state: AppState) -> Router {
         .route("/api/transfers/{id}/cancel", post(api::transfer_cancel))
         .route("/api/transfers/{id}/retry", post(api::transfer_retry))
         .route("/api/ps4/logs", get(api::helper_log))
+        .route("/api/ps4/games", get(games::list))
+        .route("/api/ps4/games/icon", get(games::icon))
         .route(
             "/api/ps4/log-level",
             get(api::log_level_get).post(api::log_level_set),

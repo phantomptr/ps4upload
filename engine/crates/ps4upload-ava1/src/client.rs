@@ -458,11 +458,24 @@ impl Client {
         offset: u64,
         len: u32,
     ) -> Result<gen::FsReadResult, Ava1Error> {
+        self.fs_read_flags(console, path, offset, len, 0).await
+    }
+
+    /// `fs.read` with flags: `gen::FSR_UNSAFE` reads a file outside the folders the helper writes
+    /// to (the PS4's own databases and game icons). Read-only either way.
+    pub async fn fs_read_flags(
+        &self,
+        console: &str,
+        path: &str,
+        offset: u64,
+        len: u32,
+        flags: u32,
+    ) -> Result<gen::FsReadResult, Ava1Error> {
         let req = gen::FsRead {
             path: path.to_string(),
             offset,
             len: len.min(gen::FS_READ_MAX),
-            flags: 0,
+            flags,
         };
         let b = self
             .call(console, gen::METHOD_FS_READ, &req.to_bytes()?, CALL_TIMEOUT)
