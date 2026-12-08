@@ -192,6 +192,18 @@ Not tried on a PS4 yet. An older helper answers these with 501 `unsupported`.
 
 Not tried on a PS4 yet.
 
+## The fan threshold
+
+| Route | Answer |
+|---|---|
+| `GET /api/ps4/fan?addr=` | `{"saved":n\|null,"ps4":n\|null,"min":60,"max":79,"default":79}`: the engine's saved setting for this PS4 (null: none) and what the PS4's fan controller says now |
+| `POST /api/ps4/fan` `{"addr","celsius"}` | `{"ok":true,"celsius","before","read_back","saved"}`: the temperature at which the PS4's fan speeds up, 60 to 79 °C (else 400 `bad_request`; 79 is the PS4's own, so it never runs hotter than it does on its own). Saved per PS4 in `fan-threshold.json` in the data folder and set again the first time the engine sees a newly started helper on that PS4 (the PS4 forgets it when it loses power). The PS4 keeps its own overheating protection. A PS4 without the fan device: 501 `unsupported` |
+| `POST /api/ps4/fan/default` `{"addr"}` | the same answer with `celsius: 79` and `saved: null`: the PS4's own threshold again, nothing saved |
+
+How it is set: the helper opens `/dev/icc_fan`, reads the fan profile (ioctl `0xC01C8F08`, 28 bytes),
+changes only byte 5 (the threshold in °C), writes it back (`0xC01C8F07`) and reads it again. Not
+tried on a PS4 yet.
+
 ## The PS4's kernel log and clock
 
 | Route | Answer |
@@ -743,6 +755,7 @@ assistant connected to it can do whatever you can on your PS4.
 | Stopping an install | `install_cancel_on_console` |
 | The registry (read only) | `registry_read`, `registry_snapshot`, `registry_snapshots`, `registry_diff` |
 | Kernel log and clock | `logs_kernel`, `hw_clock` |
+| Fan | `hw_fan_threshold` |
 | Anything else | `api_catalog` (find a route), `api_describe` (one route from the OpenAPI document), `api_request` (call it) |
 
 Resources: `ps4upload://catalog` (every route), `ps4upload://openapi` (the document above),
@@ -767,6 +780,7 @@ follows the annotations asks you first; keep them on "ask" in your assistant:
 | `saves_restore` | Replace the PS4's saves of a title with a backup (it backs them up first) |
 | `cleanup_apply` | Delete leftovers (package files, unfinished uploads, empty folders) in the PS4's data folder |
 | `power_control` | Rest mode, reboot or power off (a reboot ends the jailbreak) |
+| `hw_fan_threshold` | Change the temperature at which the PS4's fan speeds up (hardware behaviour) |
 | `processes_kill` | Stop a process on the PS4 (anything unsaved in it is lost) |
 | `files_move` | Move a file or folder on the PS4 (the old path is gone) |
 | `files_write` | Write a text file on the PS4 (with `overwrite`, replaces one) |

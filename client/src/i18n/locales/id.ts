@@ -77,7 +77,6 @@ const id: Translations = {
   hw_graph_label: "Suhu CPU dan SoC selama {minutes} menit terakhir",
   hw_graph_caption: "{minutes} menit terakhir, dibaca tiap 5 detik selama layar ini terbuka.",
   hw_temps_unsupported: "Helper ini tidak bisa membaca suhu. Kirim helper terbaru dari Beranda.",
-  hw_no_fan_control: "Kontrol kipas tidak tersedia: belum aman di PS4.",
   hw_health_title: "Pemeriksaan kesehatan",
   hw_fix_open: "Buka",
   hw_check_helper: "Helper",
@@ -1692,6 +1691,21 @@ const id: Translations = {
   health_clock_ahead: "Jam PS4 {minutes} menit lebih cepat dari jam komputer ini.",
   health_clock_behind: "Jam PS4 {minutes} menit lebih lambat dari jam komputer ini.",
   health_fix_clock: "Atur tanggal dan waktu di PS4 lewat Pengaturan › Tanggal dan Waktu (Atur Menggunakan Internet membuatnya tetap tepat). Jam yang salah bisa membuat game dan PSN tidak berfungsi.",
+  // Fan threshold
+  fan_title: "Kipas",
+  fan_warning: "Pilih suhu saat kipas PS4 mulai berputar lebih cepat. Angka yang lebih rendah membuat kipas lebih bising dan PS4 lebih dingin; PS4 tetap melindungi dirinya dari panas berlebih.",
+  fan_saved: "Disimpan untuk PS4 ini: {c} °C.",
+  fan_none_saved: "Tidak ada yang disimpan: PS4 memakai pengaturannya sendiri ({c} °C).",
+  fan_ps4_says: "PS4 saat ini menunjukkan {c} °C.",
+  fan_slider: "Percepat kipas pada {c} °C",
+  fan_apply: "Terapkan",
+  fan_reset: "Kembali ke pengaturan PS4 sendiri ({c} °C)",
+  fan_reset_done: "PS4 kembali memakai pengaturan kipasnya sendiri.",
+  fan_applied: "Kipas kini berputar lebih cepat pada {c} °C. Aplikasi mengaturnya lagi setelah PS4 dinyalakan ulang.",
+  fan_reapply_hint: "PS4 melupakan ini saat listriknya terputus, jadi aplikasi mengaturnya lagi setiap kali helper mulai berjalan.",
+  fan_confirm_title: "Percepat kipas pada {c} °C?",
+  fan_untested: "Belum dicoba di PS4.",
+  fan_unsupported: "Helper ini tidak bisa mengubah kipas. Kirim helper terbaru dari Beranda.",
 };
 
 export default id;

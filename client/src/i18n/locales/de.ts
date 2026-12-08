@@ -77,7 +77,6 @@ const de: Translations = {
   hw_graph_label: "CPU- und SoC-Temperatur der letzten {minutes} Minuten",
   hw_graph_caption: "Die letzten {minutes} Minuten, alle 5 Sekunden gelesen, solange dieser Bildschirm offen ist.",
   hw_temps_unsupported: "Dieser Helfer kann die Temperaturen nicht lesen. Sende den neuesten Helfer über Start.",
-  hw_no_fan_control: "Keine Lüftersteuerung: Sie ist auf der PS4 noch nicht sicher.",
   hw_health_title: "Gesundheitscheck",
   hw_fix_open: "Öffnen",
   hw_check_helper: "Helfer",
@@ -1692,6 +1691,21 @@ const de: Translations = {
   health_clock_ahead: "Die Uhr der PS4 geht {minutes} Minuten vor gegenüber diesem Computer.",
   health_clock_behind: "Die Uhr der PS4 geht {minutes} Minuten nach gegenüber diesem Computer.",
   health_fix_clock: "Stelle Datum und Uhrzeit auf der PS4 unter Einstellungen › Datum und Uhrzeit ein (mit „Über das Internet einstellen“ bleibt sie richtig). Eine falsche Uhr kann Spiele und PSN am Funktionieren hindern.",
+  // Fan threshold
+  fan_title: "Lüfter",
+  fan_warning: "Wähle die Temperatur, ab der der Lüfter der PS4 schneller dreht. Ein niedrigerer Wert macht den Lüfter lauter und die PS4 kühler; die PS4 schützt sich weiterhin selbst vor Überhitzung.",
+  fan_saved: "Für diese PS4 gespeichert: {c} °C.",
+  fan_none_saved: "Nichts gespeichert: Die PS4 nutzt ihre eigene Einstellung ({c} °C).",
+  fan_ps4_says: "Die PS4 meldet gerade {c} °C.",
+  fan_slider: "Lüfter ab {c} °C schneller drehen",
+  fan_apply: "Anwenden",
+  fan_reset: "Zurück zur PS4-Einstellung ({c} °C)",
+  fan_reset_done: "Die PS4 nutzt wieder ihre eigene Lüftereinstellung.",
+  fan_applied: "Der Lüfter dreht jetzt ab {c} °C schneller. Die App setzt das nach einem Neustart der PS4 erneut.",
+  fan_reapply_hint: "Die PS4 vergisst das, wenn sie vom Strom getrennt wird, deshalb setzt die App es bei jedem Start des Helfers erneut.",
+  fan_confirm_title: "Lüfter ab {c} °C schneller drehen?",
+  fan_untested: "Noch nicht auf einer PS4 ausprobiert.",
+  fan_unsupported: "Dieser Helfer kann den Lüfter nicht ändern. Sende den neuesten Helfer über Start.",
 };
 
 export default de;

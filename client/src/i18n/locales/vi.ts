@@ -77,7 +77,6 @@ const vi: Translations = {
   hw_graph_label: "Nhiệt độ CPU và SoC trong {minutes} phút qua",
   hw_graph_caption: "{minutes} phút qua, đọc mỗi 5 giây khi màn hình này đang mở.",
   hw_temps_unsupported: "Trình hỗ trợ này không đọc được nhiệt độ. Hãy gửi trình hỗ trợ mới nhất từ Trang chủ.",
-  hw_no_fan_control: "Không có điều khiển quạt: việc này chưa an toàn trên PS4.",
   hw_health_title: "Kiểm tra tình trạng",
   hw_fix_open: "Mở",
   hw_check_helper: "Trình hỗ trợ",
@@ -1692,6 +1691,21 @@ const vi: Translations = {
   health_clock_ahead: "Đồng hồ của PS4 nhanh hơn máy tính này {minutes} phút.",
   health_clock_behind: "Đồng hồ của PS4 chậm hơn máy tính này {minutes} phút.",
   health_fix_clock: "Đặt ngày giờ trên PS4 trong Cài đặt › Ngày và giờ (chọn Đặt bằng Internet để giờ luôn đúng). Đồng hồ sai có thể khiến game và PSN không hoạt động.",
+  // Fan threshold
+  fan_title: "Quạt",
+  fan_warning: "Chọn nhiệt độ mà quạt của PS4 bắt đầu quay nhanh hơn. Số càng thấp thì quạt càng ồn và PS4 càng mát; PS4 vẫn tự bảo vệ khỏi quá nhiệt.",
+  fan_saved: "Đã lưu cho PS4 này: {c} °C.",
+  fan_none_saved: "Chưa lưu gì: PS4 dùng thiết lập riêng của nó ({c} °C).",
+  fan_ps4_says: "PS4 hiện báo {c} °C.",
+  fan_slider: "Tăng tốc quạt ở {c} °C",
+  fan_apply: "Áp dụng",
+  fan_reset: "Trở về thiết lập riêng của PS4 ({c} °C)",
+  fan_reset_done: "PS4 đã dùng lại thiết lập quạt riêng của nó.",
+  fan_applied: "Quạt giờ tăng tốc ở {c} °C. Ứng dụng sẽ đặt lại sau khi PS4 khởi động lại.",
+  fan_reapply_hint: "PS4 quên thiết lập này khi mất điện, nên ứng dụng đặt lại mỗi khi trình hỗ trợ khởi động.",
+  fan_confirm_title: "Tăng tốc quạt ở {c} °C?",
+  fan_untested: "Chưa thử trên PS4.",
+  fan_unsupported: "Trình hỗ trợ này không đổi được quạt. Hãy gửi trình hỗ trợ mới nhất từ Trang chủ.",
 };
 
 export default vi;

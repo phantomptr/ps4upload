@@ -77,7 +77,6 @@ const en: Translations = {
   hw_graph_label: "CPU and SoC temperature over the last {minutes} minutes",
   hw_graph_caption: "The last {minutes} minutes, read every 5 seconds while this screen is open.",
   hw_temps_unsupported: "This helper can't read the temperatures. Send the newest helper from Home.",
-  hw_no_fan_control: "Fan control is not offered: it is not safe on the PS4 yet.",
   hw_health_title: "Health check",
   hw_fix_open: "Open",
   hw_check_helper: "Helper",
@@ -1697,6 +1696,21 @@ const en: Translations = {
   health_clock_ahead: "The PS4's clock is {minutes} minutes ahead of this computer's.",
   health_clock_behind: "The PS4's clock is {minutes} minutes behind this computer's.",
   health_fix_clock: "Set the date and time on the PS4 in Settings › Date and Time (Set Using Internet keeps it right). A wrong clock can stop games and PSN from working.",
+  // Fan threshold
+  fan_title: "Fan",
+  fan_warning: "Choose the temperature at which the PS4's fan speeds up. A lower number makes the fan louder and the PS4 cooler; the PS4 still protects itself from overheating.",
+  fan_saved: "Saved for this PS4: {c} °C.",
+  fan_none_saved: "Nothing saved: the PS4 uses its own setting ({c} °C).",
+  fan_ps4_says: "The PS4 says {c} °C now.",
+  fan_slider: "Speed up the fan at {c} °C",
+  fan_apply: "Apply",
+  fan_reset: "Back to the PS4's own ({c} °C)",
+  fan_reset_done: "The PS4 uses its own fan setting again.",
+  fan_applied: "The fan now speeds up at {c} °C. The app sets it again after the PS4 restarts.",
+  fan_reapply_hint: "The PS4 forgets this when it loses power, so the app sets it again whenever the helper starts.",
+  fan_confirm_title: "Speed up the fan at {c} °C?",
+  fan_untested: "Not tried on a PS4 yet.",
+  fan_unsupported: "This helper can't change the fan. Send the newest helper from Home.",
 };
 
 export default en;

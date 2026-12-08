@@ -77,7 +77,6 @@ const hu: Translations = {
   hw_graph_label: "CPU- és SoC-hőmérséklet az elmúlt {minutes} percben",
   hw_graph_caption: "Az elmúlt {minutes} perc, 5 másodpercenként mérve, amíg ez a képernyő nyitva van.",
   hw_temps_unsupported: "Ez a segéd nem tudja kiolvasni a hőmérsékletet. Küldd el a legújabb segédet a Kezdőlapról.",
-  hw_no_fan_control: "Ventilátorvezérlés nincs: a PS4-en ez még nem biztonságos.",
   hw_health_title: "Állapotellenőrzés",
   hw_fix_open: "Megnyitás",
   hw_check_helper: "Segéd",
@@ -1692,6 +1691,21 @@ const hu: Translations = {
   health_clock_ahead: "A PS4 órája {minutes} perccel siet ehhez a számítógéphez képest.",
   health_clock_behind: "A PS4 órája {minutes} percet késik ehhez a számítógéphez képest.",
   health_fix_clock: "Állítsd be a dátumot és az időt a PS4-en a Beállítások › Dátum és idő menüben (a Beállítás az internet használatával pontosan tartja). A rossz óra miatt a játékok és a PSN nem biztos, hogy működnek.",
+  // Fan threshold
+  fan_title: "Ventilátor",
+  fan_warning: "Válaszd ki, milyen hőmérsékleten pörögjön fel a PS4 ventilátora. Kisebb szám hangosabb ventilátort és hűvösebb PS4-et jelent; a PS4 így is megvédi magát a túlmelegedéstől.",
+  fan_saved: "Ehhez a PS4-hez mentve: {c} °C.",
+  fan_none_saved: "Nincs mentve semmi: a PS4 a saját beállítását használja ({c} °C).",
+  fan_ps4_says: "A PS4 most {c} °C-ot mutat.",
+  fan_slider: "Ventilátor felpörgetése {c} °C-nál",
+  fan_apply: "Alkalmaz",
+  fan_reset: "Vissza a PS4 saját beállítására ({c} °C)",
+  fan_reset_done: "A PS4 újra a saját ventilátorbeállítását használja.",
+  fan_applied: "A ventilátor most {c} °C-nál pörög fel. Az alkalmazás a PS4 újraindulása után újra beállítja.",
+  fan_reapply_hint: "A PS4 elfelejti ezt, ha áramtalanítják, ezért az alkalmazás minden alkalommal újra beállítja, amikor a segéd elindul.",
+  fan_confirm_title: "Felpörögjön a ventilátor {c} °C-nál?",
+  fan_untested: "PS4-en még nincs kipróbálva.",
+  fan_unsupported: "Ez a segéd nem tudja módosítani a ventilátort. Küldd el a legújabb segédet a Kezdőlapról.",
 };
 
 export default hu;

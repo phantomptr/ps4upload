@@ -77,7 +77,6 @@ const ptBR: Translations = {
   hw_graph_label: "Temperatura da CPU e do SoC nos últimos {minutes} minutos",
   hw_graph_caption: "Os últimos {minutes} minutos, lidos a cada 5 segundos enquanto esta tela está aberta.",
   hw_temps_unsupported: "Este assistente não consegue ler as temperaturas. Envie o assistente mais novo pelo Início.",
-  hw_no_fan_control: "Não há controle da ventoinha: ainda não é seguro no PS4.",
   hw_health_title: "Verificação de saúde",
   hw_fix_open: "Abrir",
   hw_check_helper: "Assistente",
@@ -1692,6 +1691,21 @@ const ptBR: Translations = {
   health_clock_ahead: "O relógio do PS4 está {minutes} minutos adiantado em relação a este computador.",
   health_clock_behind: "O relógio do PS4 está {minutes} minutos atrasado em relação a este computador.",
   health_fix_clock: "Acerte a data e a hora no PS4 em Configurações › Data e hora (Definir usando a Internet mantém o horário certo). Um relógio errado pode impedir que jogos e a PSN funcionem.",
+  // Fan threshold
+  fan_title: "Ventoinha",
+  fan_warning: "Escolha a temperatura em que a ventoinha do PS4 acelera. Um número menor deixa a ventoinha mais barulhenta e o PS4 mais frio; o PS4 continua se protegendo contra superaquecimento.",
+  fan_saved: "Salvo para este PS4: {c} °C.",
+  fan_none_saved: "Nada salvo: o PS4 usa a própria configuração ({c} °C).",
+  fan_ps4_says: "O PS4 indica {c} °C agora.",
+  fan_slider: "Acelerar a ventoinha a {c} °C",
+  fan_apply: "Aplicar",
+  fan_reset: "Voltar à configuração do PS4 ({c} °C)",
+  fan_reset_done: "O PS4 voltou a usar a própria configuração da ventoinha.",
+  fan_applied: "A ventoinha agora acelera a {c} °C. O app aplica de novo depois que o PS4 reiniciar.",
+  fan_reapply_hint: "O PS4 esquece isso quando fica sem energia, então o app aplica de novo sempre que o assistente inicia.",
+  fan_confirm_title: "Acelerar a ventoinha a {c} °C?",
+  fan_untested: "Ainda não testado em um PS4.",
+  fan_unsupported: "Este assistente não consegue mudar a ventoinha. Envie o assistente mais novo pelo Início.",
 };
 
 export default ptBR;

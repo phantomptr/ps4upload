@@ -48,6 +48,9 @@ struct NodeState {
     cleared: usize,
     /// `reg.read`s answered (the stand-in's 0x07800200 value changes with each).
     reg_reads: u64,
+    /// The fan threshold `hw.fan_threshold` holds, and how many sets it took.
+    fan: Option<i64>,
+    fan_sets: u64,
 }
 
 /// The stand-in PS4's processes: (pid, name, kind, protected).
@@ -286,6 +289,22 @@ fn handle_text(method: u16, body: &[u8], state: &Mutex<NodeState>) -> Option<Rpc
                 json!({ "ok": true, "probed": 4096, "found": entries.len(), "next": next, "elapsed_ms": 5, "entries": entries }),
             )
         }
+        gen::METHOD_HW_FAN_THRESHOLD => {
+            let mut st = state.lock().unwrap();
+            match (b["op"].as_str(), b["celsius"].as_i64()) {
+                (Some("get"), _) => text(json!({ "ok": true, "celsius": st.fan.unwrap_or(79) })),
+                (Some("set"), Some(c)) if (60..=79).contains(&c) => {
+                    let before = st.fan.unwrap_or(79);
+                    st.fan = Some(c);
+                    st.fan_sets += 1;
+                    text(json!({ "ok": true, "celsius": c, "before": before, "read_back": c }))
+                }
+                (Some("set"), Some(_)) => {
+                    text(json!({ "ok": false, "err": "out_of_range", "min": 60, "max": 79 }))
+                }
+                _ => text(json!({ "ok": false, "err": "bad_request" })),
+            }
+        }
         gen::METHOD_LOG_SYSLOG => ok(b"<118>kernel: one\n<118>kernel: two\n".to_vec()),
         gen::METHOD_LOG_KLOG => err(gen::ERR_BUSY, "klog_busy"),
         gen::METHOD_TIME_GET => {
@@ -330,6 +349,7 @@ pub struct TestNode {
     pub shutdowns: Arc<AtomicU64>,
     /// The node's server context (pairing window, codes).
     pub ctx: Arc<ServerCtx>,
+    state: Arc<Mutex<NodeState>>,
     root: PathBuf,
     scratch: PathBuf,
     _server: tokio::task::JoinHandle<()>,
@@ -722,6 +742,7 @@ impl TestNode {
             port,
             shutdowns,
             ctx,
+            state,
             root,
             scratch,
             _server: server,
@@ -733,6 +754,11 @@ impl TestNode {
         Client::open(&self.scratch.join(name))
             .expect("client identity")
             .with_port(self.port)
+    }
+
+    /// How many fan threshold sets the stand-in took.
+    pub fn fan_sets(&self) -> u64 {
+        self.state.lock().unwrap().fan_sets
     }
 
     /// The console address to give the client.

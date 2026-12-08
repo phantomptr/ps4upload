@@ -77,7 +77,6 @@ const ko: Translations = {
   hw_graph_label: "최근 {minutes}분 동안의 CPU 및 SoC 온도",
   hw_graph_caption: "최근 {minutes}분. 이 화면이 열려 있는 동안 5초마다 읽습니다.",
   hw_temps_unsupported: "이 헬퍼는 온도를 읽을 수 없습니다. 홈에서 최신 헬퍼를 보내세요.",
-  hw_no_fan_control: "팬 제어는 제공하지 않습니다: PS4에서는 아직 안전하지 않습니다.",
   hw_health_title: "상태 점검",
   hw_fix_open: "열기",
   hw_check_helper: "헬퍼",
@@ -1692,6 +1691,21 @@ const ko: Translations = {
   health_clock_ahead: "PS4 시계가 이 컴퓨터보다 {minutes}분 빠릅니다.",
   health_clock_behind: "PS4 시계가 이 컴퓨터보다 {minutes}분 느립니다.",
   health_fix_clock: "PS4의 설정 › 날짜 및 시간에서 날짜와 시간을 맞추세요(인터넷을 사용하여 설정하면 계속 정확합니다). 시계가 틀리면 게임과 PSN이 작동하지 않을 수 있습니다.",
+  // Fan threshold
+  fan_title: "팬",
+  fan_warning: "PS4 팬이 빨라지는 온도를 고르세요. 숫자가 낮을수록 팬 소리는 커지고 PS4는 시원해집니다. PS4는 여전히 스스로 과열을 막습니다.",
+  fan_saved: "이 PS4용으로 저장됨: {c} °C.",
+  fan_none_saved: "저장된 값 없음: PS4가 자체 설정({c} °C)을 사용합니다.",
+  fan_ps4_says: "PS4가 지금 {c} °C라고 알려 줍니다.",
+  fan_slider: "{c} °C에서 팬 빠르게",
+  fan_apply: "적용",
+  fan_reset: "PS4 자체 설정으로 되돌리기({c} °C)",
+  fan_reset_done: "PS4가 다시 자체 팬 설정을 사용합니다.",
+  fan_applied: "이제 팬이 {c} °C에서 빨라집니다. PS4가 다시 시작되면 앱이 다시 설정합니다.",
+  fan_reapply_hint: "PS4는 전원이 끊기면 이 설정을 잊어버리므로, 헬퍼가 시작될 때마다 앱이 다시 설정합니다.",
+  fan_confirm_title: "{c} °C에서 팬을 빠르게 할까요?",
+  fan_untested: "아직 PS4에서 시험하지 않았습니다.",
+  fan_unsupported: "이 헬퍼는 팬을 바꿀 수 없습니다. 홈에서 최신 헬퍼를 보내세요.",
 };
 
 export default ko;

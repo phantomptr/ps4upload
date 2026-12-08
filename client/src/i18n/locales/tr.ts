@@ -77,7 +77,6 @@ const tr: Translations = {
   hw_graph_label: "Son {minutes} dakikadaki CPU ve SoC sıcaklığı",
   hw_graph_caption: "Son {minutes} dakika, bu ekran açıkken her 5 saniyede bir okunur.",
   hw_temps_unsupported: "Bu yardımcı sıcaklıkları okuyamıyor. En yeni yardımcıyı Ana sayfa'dan gönder.",
-  hw_no_fan_control: "Fan kontrolü sunulmuyor: PS4'te henüz güvenli değil.",
   hw_health_title: "Sağlık kontrolü",
   hw_fix_open: "Aç",
   hw_check_helper: "Yardımcı",
@@ -1692,6 +1691,21 @@ const tr: Translations = {
   health_clock_ahead: "PS4'ün saati bu bilgisayardan {minutes} dakika ileri.",
   health_clock_behind: "PS4'ün saati bu bilgisayardan {minutes} dakika geri.",
   health_fix_clock: "PS4'te tarihi ve saati Ayarlar › Tarih ve Saat bölümünden ayarla (İnternet Kullanarak Ayarla saati doğru tutar). Yanlış bir saat oyunların ve PSN'in çalışmasını engelleyebilir.",
+  // Fan threshold
+  fan_title: "Fan",
+  fan_warning: "PS4'ün fanının hızlanacağı sıcaklığı seç. Daha düşük bir sayı fanı daha gürültülü, PS4'ü daha serin yapar; PS4 yine de kendini aşırı ısınmaya karşı korur.",
+  fan_saved: "Bu PS4 için kayıtlı: {c} °C.",
+  fan_none_saved: "Kayıtlı bir şey yok: PS4 kendi ayarını kullanıyor ({c} °C).",
+  fan_ps4_says: "PS4 şu an {c} °C diyor.",
+  fan_slider: "Fanı {c} °C'de hızlandır",
+  fan_apply: "Uygula",
+  fan_reset: "PS4'ün kendi ayarına dön ({c} °C)",
+  fan_reset_done: "PS4 yeniden kendi fan ayarını kullanıyor.",
+  fan_applied: "Fan artık {c} °C'de hızlanıyor. PS4 yeniden başladıktan sonra uygulama bunu tekrar ayarlar.",
+  fan_reapply_hint: "PS4 elektriği kesilince bunu unutur, bu yüzden uygulama yardımcı her başladığında bunu yeniden ayarlar.",
+  fan_confirm_title: "Fan {c} °C'de hızlansın mı?",
+  fan_untested: "Henüz bir PS4'te denenmedi.",
+  fan_unsupported: "Bu yardımcı fanı değiştiremiyor. En yeni yardımcıyı Ana sayfa'dan gönder.",
 };
 
 export default tr;

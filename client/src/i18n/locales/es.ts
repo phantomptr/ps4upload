@@ -77,7 +77,6 @@ const es: Translations = {
   hw_graph_label: "Temperatura de la CPU y del SoC en los últimos {minutes} minutos",
   hw_graph_caption: "Los últimos {minutes} minutos, leídos cada 5 segundos mientras esta pantalla está abierta.",
   hw_temps_unsupported: "Este asistente no puede leer las temperaturas. Envía el asistente más reciente desde Inicio.",
-  hw_no_fan_control: "No hay control del ventilador: todavía no es seguro en la PS4.",
   hw_health_title: "Revisión de estado",
   hw_fix_open: "Abrir",
   hw_check_helper: "Asistente",
@@ -1692,6 +1691,21 @@ const es: Translations = {
   health_clock_ahead: "El reloj de la PS4 va {minutes} minutos adelantado respecto a este ordenador.",
   health_clock_behind: "El reloj de la PS4 va {minutes} minutos atrasado respecto a este ordenador.",
   health_fix_clock: "Ajusta la fecha y la hora en la PS4 en Ajustes › Fecha y hora (Configurar mediante Internet la mantiene correcta). Un reloj incorrecto puede impedir que funcionen los juegos y PSN.",
+  // Fan threshold
+  fan_title: "Ventilador",
+  fan_warning: "Elige la temperatura a la que el ventilador de la PS4 acelera. Un número más bajo hace el ventilador más ruidoso y la PS4 más fresca; la PS4 sigue protegiéndose del sobrecalentamiento.",
+  fan_saved: "Guardado para esta PS4: {c} °C.",
+  fan_none_saved: "Nada guardado: la PS4 usa su propio ajuste ({c} °C).",
+  fan_ps4_says: "La PS4 indica ahora {c} °C.",
+  fan_slider: "Acelerar el ventilador a {c} °C",
+  fan_apply: "Aplicar",
+  fan_reset: "Volver al ajuste de la PS4 ({c} °C)",
+  fan_reset_done: "La PS4 vuelve a usar su propio ajuste del ventilador.",
+  fan_applied: "El ventilador ahora acelera a {c} °C. La app lo vuelve a ajustar cuando la PS4 se reinicia.",
+  fan_reapply_hint: "La PS4 lo olvida cuando se queda sin corriente, así que la app lo vuelve a ajustar cada vez que se inicia el asistente.",
+  fan_confirm_title: "¿Acelerar el ventilador a {c} °C?",
+  fan_untested: "Aún no se ha probado en una PS4.",
+  fan_unsupported: "Este asistente no puede cambiar el ventilador. Envía el asistente más reciente desde Inicio.",
 };
 
 export default es;

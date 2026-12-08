@@ -3655,3 +3655,39 @@ export async function getConsoleClock(addr: string, opts?: RequestOptions): Prom
   const offsetS = num(json.offset_s);
   return { offsetS, off: json.off === true || Math.abs(offsetS) > 120 };
 }
+
+// ---------------------------------------------------------------- Fan threshold
+
+export interface FanThreshold {
+  /** The engine's saved setting for this PS4 (null: none, the PS4 keeps its own). */
+  saved: number | null;
+  /** What the PS4's fan controller says now (null: it did not say). */
+  ps4: number | null;
+  min: number;
+  max: number;
+  /** The PS4's own threshold. */
+  default: number;
+}
+
+const numOrNull = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
+
+export async function getFanThreshold(addr: string, opts?: RequestOptions): Promise<FanThreshold> {
+  const json = obj(await request(`/api/ps4/fan?addr=${q(addr)}`, opts));
+  return {
+    saved: numOrNull(json.saved),
+    ps4: numOrNull(json.ps4),
+    min: numOrNull(json.min) ?? 60,
+    max: numOrNull(json.max) ?? 79,
+    default: numOrNull(json.default) ?? 79,
+  };
+}
+
+/** Sets (and saves) the temperature at which the PS4's fan speeds up. */
+export async function setFanThreshold(addr: string, celsius: number, opts?: RequestOptions): Promise<void> {
+  await request("/api/ps4/fan", { method: "POST", json: { addr, celsius }, ...opts });
+}
+
+/** Back to the PS4's own threshold; nothing saved any more. */
+export async function resetFanThreshold(addr: string, opts?: RequestOptions): Promise<void> {
+  await request("/api/ps4/fan/default", { method: "POST", json: { addr }, ...opts });
+}

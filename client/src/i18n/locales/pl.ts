@@ -77,7 +77,6 @@ const pl: Translations = {
   hw_graph_label: "Temperatura CPU i SoC z ostatnich {minutes} min",
   hw_graph_caption: "Ostatnie {minutes} min, odczyt co 5 sekund, gdy ten ekran jest otwarty.",
   hw_temps_unsupported: "Ten pomocnik nie umie odczytać temperatur. Wyślij najnowszego pomocnika z ekranu Start.",
-  hw_no_fan_control: "Brak sterowania wentylatorem: na PS4 nie jest to jeszcze bezpieczne.",
   hw_health_title: "Sprawdzenie stanu",
   hw_fix_open: "Otwórz",
   hw_check_helper: "Pomocnik",
@@ -1692,6 +1691,21 @@ const pl: Translations = {
   health_clock_ahead: "Zegar PS4 spieszy się o {minutes} min względem tego komputera.",
   health_clock_behind: "Zegar PS4 spóźnia się o {minutes} min względem tego komputera.",
   health_fix_clock: "Ustaw datę i godzinę na PS4 w Ustawienia › Data i godzina (Ustaw przez Internet utrzymuje je poprawne). Zły zegar może sprawić, że gry i PSN nie będą działać.",
+  // Fan threshold
+  fan_title: "Wentylator",
+  fan_warning: "Wybierz temperaturę, przy której wentylator PS4 przyspiesza. Niższa liczba to głośniejszy wentylator i chłodniejsza PS4; PS4 nadal sama chroni się przed przegrzaniem.",
+  fan_saved: "Zapisane dla tej PS4: {c} °C.",
+  fan_none_saved: "Nic nie zapisano: PS4 używa własnego ustawienia ({c} °C).",
+  fan_ps4_says: "PS4 podaje teraz {c} °C.",
+  fan_slider: "Przyspiesz wentylator przy {c} °C",
+  fan_apply: "Zastosuj",
+  fan_reset: "Wróć do ustawienia PS4 ({c} °C)",
+  fan_reset_done: "PS4 znów używa własnego ustawienia wentylatora.",
+  fan_applied: "Wentylator przyspiesza teraz przy {c} °C. Aplikacja ustawi to ponownie po restarcie PS4.",
+  fan_reapply_hint: "PS4 zapomina to ustawienie po odłączeniu zasilania, więc aplikacja ustawia je ponownie przy każdym starcie pomocnika.",
+  fan_confirm_title: "Przyspieszać wentylator przy {c} °C?",
+  fan_untested: "Jeszcze nie wypróbowane na PS4.",
+  fan_unsupported: "Ten pomocnik nie umie zmienić ustawień wentylatora. Wyślij najnowszego pomocnika z ekranu Start.",
 };
 
 export default pl;

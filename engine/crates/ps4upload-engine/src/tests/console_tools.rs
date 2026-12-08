@@ -399,3 +399,54 @@ async fn the_kernel_log_and_the_clock_are_read() {
     assert!((299..=301).contains(&off), "{v}");
     assert_eq!(v["off"], true);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_fan_threshold_is_set_saved_and_set_again_for_a_new_helper() {
+    let node = TestNode::start().await;
+    let a = start(state(Some(node.client.clone()))).await;
+    let (code, v) = req(a, "GET", "/api/ps4/fan?addr=127.0.0.1", b"").await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(
+        (v["saved"].clone(), v["ps4"].as_i64()),
+        (json!(null), Some(79))
+    );
+    for bad in [
+        &br#"{"addr":"127.0.0.1","celsius":59}"#[..],
+        br#"{"addr":"127.0.0.1","celsius":80}"#,
+    ] {
+        let (code, _) = req(a, "POST", "/api/ps4/fan", bad).await;
+        assert_eq!(code, 400);
+    }
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/fan",
+        br#"{"addr":"127.0.0.1","celsius":65}"#,
+    )
+    .await;
+    assert_eq!((code, v["saved"].as_i64()), (200, Some(65)), "{v}");
+    assert_eq!(node.fan_sets(), 1);
+    // The status of a helper not seen before: the saved setting goes out again, once.
+    for _ in 0..3 {
+        let (code, _) = req(a, "GET", "/api/ps4/status?addr=127.0.0.1", b"").await;
+        assert_eq!(code, 200);
+    }
+    for _ in 0..50 {
+        if node.fan_sets() >= 2 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(node.fan_sets(), 2);
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/fan/default",
+        br#"{"addr":"127.0.0.1"}"#,
+    )
+    .await;
+    assert_eq!((code, v["celsius"].as_i64()), (200, Some(79)), "{v}");
+    let (_, v) = req(a, "GET", "/api/ps4/fan?addr=127.0.0.1", b"").await;
+    assert_eq!(v["saved"], json!(null), "{v}");
+}

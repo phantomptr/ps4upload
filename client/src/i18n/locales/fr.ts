@@ -77,7 +77,6 @@ const fr: Translations = {
   hw_graph_label: "Température du CPU et du SoC sur les {minutes} dernières minutes",
   hw_graph_caption: "Les {minutes} dernières minutes, relevées toutes les 5 secondes tant que cet écran est ouvert.",
   hw_temps_unsupported: "Cet assistant ne peut pas lire les températures. Envoyez le dernier assistant depuis Accueil.",
-  hw_no_fan_control: "Pas de contrôle du ventilateur : ce n'est pas encore sûr sur la PS4.",
   hw_health_title: "Bilan de santé",
   hw_fix_open: "Ouvrir",
   hw_check_helper: "Assistant",
@@ -1692,6 +1691,21 @@ const fr: Translations = {
   health_clock_ahead: "L'horloge de la PS4 a {minutes} minutes d'avance sur celle de cet ordinateur.",
   health_clock_behind: "L'horloge de la PS4 a {minutes} minutes de retard sur celle de cet ordinateur.",
   health_fix_clock: "Réglez la date et l'heure de la PS4 dans Paramètres › Date et heure (Régler via Internet les garde justes). Une horloge fausse peut empêcher les jeux et le PSN de fonctionner.",
+  // Fan threshold
+  fan_title: "Ventilateur",
+  fan_warning: "Choisissez la température à laquelle le ventilateur de la PS4 accélère. Un chiffre plus bas rend le ventilateur plus bruyant et la PS4 plus fraîche ; la PS4 se protège toujours elle-même contre la surchauffe.",
+  fan_saved: "Enregistré pour cette PS4 : {c} °C.",
+  fan_none_saved: "Rien d'enregistré : la PS4 utilise son propre réglage ({c} °C).",
+  fan_ps4_says: "La PS4 indique {c} °C en ce moment.",
+  fan_slider: "Accélérer le ventilateur à {c} °C",
+  fan_apply: "Appliquer",
+  fan_reset: "Revenir au réglage de la PS4 ({c} °C)",
+  fan_reset_done: "La PS4 utilise de nouveau son propre réglage du ventilateur.",
+  fan_applied: "Le ventilateur accélère maintenant à {c} °C. L'application le règle de nouveau après un redémarrage de la PS4.",
+  fan_reapply_hint: "La PS4 l'oublie quand elle perd l'alimentation, donc l'application le règle de nouveau à chaque démarrage de l'assistant.",
+  fan_confirm_title: "Accélérer le ventilateur à {c} °C ?",
+  fan_untested: "Pas encore essayé sur une PS4.",
+  fan_unsupported: "Cet assistant ne peut pas modifier le ventilateur. Envoyez le dernier assistant depuis Accueil.",
 };
 
 export default fr;

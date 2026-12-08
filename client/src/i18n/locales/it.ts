@@ -77,7 +77,6 @@ const it: Translations = {
   hw_graph_label: "Temperatura di CPU e SoC negli ultimi {minutes} minuti",
   hw_graph_caption: "Gli ultimi {minutes} minuti, letti ogni 5 secondi mentre questa schermata è aperta.",
   hw_temps_unsupported: "Questo assistente non riesce a leggere le temperature. Invia l'assistente più recente da Home.",
-  hw_no_fan_control: "Il controllo della ventola non c'è: sulla PS4 non è ancora sicuro.",
   hw_health_title: "Controllo di salute",
   hw_fix_open: "Apri",
   hw_check_helper: "Assistente",
@@ -1692,6 +1691,21 @@ const it: Translations = {
   health_clock_ahead: "L'orologio della PS4 è avanti di {minutes} minuti rispetto a questo computer.",
   health_clock_behind: "L'orologio della PS4 è indietro di {minutes} minuti rispetto a questo computer.",
   health_fix_clock: "Imposta data e ora sulla PS4 in Impostazioni › Data e ora (Imposta tramite Internet la mantiene giusta). Un orologio sbagliato può impedire il funzionamento dei giochi e del PSN.",
+  // Fan threshold
+  fan_title: "Ventola",
+  fan_warning: "Scegli la temperatura a cui la ventola della PS4 accelera. Un numero più basso rende la ventola più rumorosa e la PS4 più fresca; la PS4 si protegge comunque dal surriscaldamento.",
+  fan_saved: "Salvata per questa PS4: {c} °C.",
+  fan_none_saved: "Niente di salvato: la PS4 usa la sua impostazione ({c} °C).",
+  fan_ps4_says: "La PS4 indica ora {c} °C.",
+  fan_slider: "Accelera la ventola a {c} °C",
+  fan_apply: "Applica",
+  fan_reset: "Torna all'impostazione della PS4 ({c} °C)",
+  fan_reset_done: "La PS4 usa di nuovo la sua impostazione della ventola.",
+  fan_applied: "Ora la ventola accelera a {c} °C. L'app la reimposta dopo il riavvio della PS4.",
+  fan_reapply_hint: "La PS4 la dimentica quando resta senza corrente, quindi l'app la reimposta ogni volta che l'assistente si avvia.",
+  fan_confirm_title: "Accelerare la ventola a {c} °C?",
+  fan_untested: "Non ancora provato su una PS4.",
+  fan_unsupported: "Questo assistente non può cambiare la ventola. Invia l'assistente più recente da Home.",
 };
 
 export default it;

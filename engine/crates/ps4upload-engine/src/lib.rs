@@ -21,6 +21,7 @@ pub mod console_logs;
 pub mod console_tools;
 pub mod disk_usage;
 pub mod experimental;
+pub mod fan;
 pub mod file_tools;
 pub mod fpkg;
 pub mod ftp_fetch;
@@ -332,6 +333,8 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/syslog", get(console_logs::syslog))
         .route("/api/ps4/klog", get(console_logs::klog))
         .route("/api/ps4/time", get(console_logs::time))
+        .route("/api/ps4/fan", get(fan::get).post(fan::set))
+        .route("/api/ps4/fan/default", post(fan::default))
         .route("/api/ps4/registry/snapshot", post(registry::snapshot_route))
         .route("/api/ps4/registry/diff", post(registry::diff_route))
         .route(
@@ -732,11 +735,15 @@ async fn ps4_status(State(st): State<AppState>, Query(q): Query<AddrQuery>) -> R
     let Some(addr) = need_addr(q.addr) else {
         return missing_addr();
     };
-    let Some(c) = st.client else {
+    let Some(c) = st.client.clone() else {
         return no_client();
     };
     match c.node_status(&addr).await {
-        Ok(s) => Json(status_json(&s)).into_response(),
+        Ok(s) => {
+            // A newly started helper: a saved fan setting is sent again (the PS4 forgets it).
+            fan::reapply(&st, &addr, s.instance_id);
+            Json(status_json(&s)).into_response()
+        }
         Err(e) => ava1_err(&e),
     }
 }

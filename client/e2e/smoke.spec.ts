@@ -245,6 +245,22 @@ test("Hardware says the PS4's clock is off, and Logs shows the kernel's log", as
   expect(errors).toEqual([]);
 });
 
+test("Hardware sets the fan threshold after a warning", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const asked = await mockEngine(page);
+  await openScreen(page, "/hardware", "Hardware");
+  await expect(page.getByText("The PS4 says 79 °C now.", { exact: false })).toBeVisible();
+  await page.getByRole("slider").fill("70");
+  await page.getByRole("button", { name: "Apply", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("A lower number makes the fan louder", { exact: false })).toBeVisible();
+  await dialog.getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(page.getByText("The fan now speeds up at 70 °C.", { exact: false })).toBeVisible();
+  expect(asked.filter((p) => p === "/api/ps4/fan").length).toBeGreaterThan(1);
+  expect(errors).toEqual([]);
+});
+
 test("adding a PS4 on Connection", async ({ page }) => {
   const { errors } = watchErrors(page);
   await mockEngine(page);

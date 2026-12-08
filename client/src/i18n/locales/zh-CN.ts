@@ -77,7 +77,6 @@ const zhCN: Translations = {
   hw_graph_label: "最近 {minutes} 分钟的 CPU 和 SoC 温度",
   hw_graph_caption: "最近 {minutes} 分钟，在此页面打开时每 5 秒读取一次。",
   hw_temps_unsupported: "这个助手无法读取温度。请在主页发送最新的助手。",
-  hw_no_fan_control: "不提供风扇控制：在 PS4 上还不安全。",
   hw_health_title: "健康检查",
   hw_fix_open: "打开",
   hw_check_helper: "助手",
@@ -1692,6 +1691,21 @@ const zhCN: Translations = {
   health_clock_ahead: "PS4 的时钟比这台电脑快 {minutes} 分钟。",
   health_clock_behind: "PS4 的时钟比这台电脑慢 {minutes} 分钟。",
   health_fix_clock: "请在 PS4 的“设定 › 日期和时间”中设置日期和时间（选择“使用互联网设定”可保持准确）。时钟不对可能导致游戏和 PSN 无法使用。",
+  // Fan threshold
+  fan_title: "风扇",
+  fan_warning: "选择 PS4 风扇开始加速的温度。数值越低，风扇越响，PS4 越凉；PS4 仍会自己防止过热。",
+  fan_saved: "已为这台 PS4 保存：{c} °C。",
+  fan_none_saved: "未保存：PS4 使用自己的设置（{c} °C）。",
+  fan_ps4_says: "PS4 当前显示 {c} °C。",
+  fan_slider: "在 {c} °C 时加速风扇",
+  fan_apply: "应用",
+  fan_reset: "恢复 PS4 自己的设置（{c} °C）",
+  fan_reset_done: "PS4 已重新使用自己的风扇设置。",
+  fan_applied: "风扇现在会在 {c} °C 时加速。PS4 重启后，应用会再次设置。",
+  fan_reapply_hint: "PS4 断电后会忘记这个设置，所以每次助手启动时应用都会重新设置。",
+  fan_confirm_title: "在 {c} °C 时加速风扇？",
+  fan_untested: "尚未在 PS4 上试过。",
+  fan_unsupported: "这个助手无法更改风扇。请在主页发送最新的助手。",
 };
 
 export default zhCN;

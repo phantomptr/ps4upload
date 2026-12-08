@@ -77,7 +77,6 @@ const ja: Translations = {
   hw_graph_label: "過去 {minutes} 分間の CPU と SoC の温度",
   hw_graph_caption: "過去 {minutes} 分間。この画面を開いている間、5 秒ごとに読み取ります。",
   hw_temps_unsupported: "このヘルパーは温度を読み取れません。ホームから最新のヘルパーを送ってください。",
-  hw_no_fan_control: "ファンの制御はありません。PS4 ではまだ安全ではないためです。",
   hw_health_title: "ヘルスチェック",
   hw_fix_open: "開く",
   hw_check_helper: "ヘルパー",
@@ -1692,6 +1691,21 @@ const ja: Translations = {
   health_clock_ahead: "PS4 の時計はこのコンピューターより {minutes} 分進んでいます。",
   health_clock_behind: "PS4 の時計はこのコンピューターより {minutes} 分遅れています。",
   health_fix_clock: "PS4 の［設定］›［日付と時刻］で日付と時刻を設定してください（［インターネットを使って設定する］にすると正しく保たれます）。時計がずれているとゲームや PSN が動かないことがあります。",
+  // Fan threshold
+  fan_title: "ファン",
+  fan_warning: "PS4 のファンの回転が上がる温度を選びます。数値を下げるとファンの音は大きくなり、PS4 は冷えます。PS4 はそれでも過熱から自分を守ります。",
+  fan_saved: "この PS4 用に保存済み：{c} °C。",
+  fan_none_saved: "保存なし：PS4 は自身の設定（{c} °C）を使います。",
+  fan_ps4_says: "PS4 は現在 {c} °C を示しています。",
+  fan_slider: "{c} °C でファンの回転を上げる",
+  fan_apply: "適用",
+  fan_reset: "PS4 自身の設定に戻す（{c} °C）",
+  fan_reset_done: "PS4 は再び自身のファン設定を使っています。",
+  fan_applied: "ファンは {c} °C で回転が上がるようになりました。PS4 の再起動後、アプリがもう一度設定します。",
+  fan_reapply_hint: "PS4 は電源が切れるとこの設定を忘れるため、ヘルパーが起動するたびにアプリがもう一度設定します。",
+  fan_confirm_title: "{c} °C でファンの回転を上げますか？",
+  fan_untested: "まだ PS4 では試していません。",
+  fan_unsupported: "このヘルパーはファンを変更できません。ホームから最新のヘルパーを送ってください。",
 };
 
 export default ja;

@@ -7,6 +7,7 @@ import { Card, PageHeader } from "../components/Card";
 import { Dialog } from "../components/Dialog";
 import { DriveSpace } from "../components/DriveSpace";
 import { NetworkCard } from "../components/NetworkCard";
+import { FanThreshold } from "../components/FanThreshold";
 import { RegistryCompare } from "../components/RegistryCompare";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { LOW_SPACE_BYTES, driveRows } from "../lib/drives";
@@ -157,6 +158,7 @@ function HardwareView({ ps4 }: { ps4: SavedConsole }) {
 
       <NetworkCard addr={ps4.addr} ready={reads} />
 
+      {reads && <FanThreshold addr={ps4.addr} />}
       {reads && <RegistryCompare addr={ps4.addr} />}
     </div>
   );
@@ -331,7 +333,6 @@ function Temperatures({ addr, enabled }: { addr: string; enabled: boolean }) {
               </figcaption>
             </figure>
           )}
-          <p className="text-xs text-[var(--color-muted)]">{tr("hw_no_fan_control")}</p>
         </div>
       )}
     </Card>
