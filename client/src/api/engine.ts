@@ -1478,8 +1478,44 @@ export interface LibraryPackage {
   kind: LibraryKind;
   version: string;
   category: string;
+  /** param.sfo APP_VER ("" when it has none). */
+  appVer: string;
+  /** param.sfo VERSION: the package's own version ("" when it has none). */
+  pkgVer: string;
+  /** The PS4 system software it needs ("5.05"; "" when it doesn't say). */
+  systemVer: string;
+  /** The installer's type: PS4GD, PS4AC, PS4AL, PS4DP ("" for another). */
+  contentType: string;
+  /** It carries an icon the engine can serve (packageIconUrl). */
+  hasIcon: boolean;
   /** How it compares with the PS4; undefined when the scan was made without one. */
   onPs4?: OnPs4;
+}
+
+/** One package object from the engine (scan or details), or null without a path. */
+export function parsePackage(v: unknown): LibraryPackage | null {
+  const o = obj(v);
+  const path = str(o, "path");
+  if (!path) return null;
+  const kind = o.kind;
+  const onPs4 = ON_PS4.find((s) => s === o.on_ps4);
+  return {
+    path,
+    file: str(o, "file") ?? path.split(/[\\/]/).pop() ?? path,
+    size: num(o.size),
+    contentId: str(o, "content_id") ?? "",
+    titleId: str(o, "title_id") ?? "",
+    title: str(o, "title") ?? "",
+    kind: kind === "game" || kind === "update" || kind === "addon" ? kind : "other",
+    version: str(o, "version") ?? "",
+    category: str(o, "category") ?? "",
+    appVer: str(o, "app_ver") ?? "",
+    pkgVer: str(o, "pkg_ver") ?? "",
+    systemVer: str(o, "system_ver") ?? "",
+    contentType: str(o, "content_type") ?? "",
+    hasIcon: o.has_icon === true,
+    ...(onPs4 ? { onPs4 } : {}),
+  };
 }
 
 export interface LibraryScan {
@@ -1508,23 +1544,8 @@ export async function scanLibrary(
   );
   const packages: LibraryPackage[] = [];
   for (const item of Array.isArray(json.packages) ? json.packages : []) {
-    const o = obj(item);
-    const path = str(o, "path");
-    if (!path) continue;
-    const kind = o.kind;
-    const onPs4 = ON_PS4.find((s) => s === o.on_ps4);
-    packages.push({
-      path,
-      file: str(o, "file") ?? path.split(/[\\/]/).pop() ?? path,
-      size: num(o.size),
-      contentId: str(o, "content_id") ?? "",
-      titleId: str(o, "title_id") ?? "",
-      title: str(o, "title") ?? "",
-      kind: kind === "game" || kind === "update" || kind === "addon" ? kind : "other",
-      version: str(o, "version") ?? "",
-      category: str(o, "category") ?? "",
-      ...(onPs4 ? { onPs4 } : {}),
-    });
+    const p = parsePackage(item);
+    if (p) packages.push(p);
   }
   const unreadable: { path: string; why: string }[] = [];
   for (const item of Array.isArray(json.unreadable) ? json.unreadable : []) {
@@ -1793,4 +1814,31 @@ export async function waitForJob(
     if (job.state === "done" || job.state === "failed" || job.state === "cancelled") return job;
     await new Promise<void>((r) => setTimeout(r, opts.pollMs ?? 500));
   }
+
+/** One package on this computer, read by the engine; with `addr`, compared with that PS4. */
+export interface PackageDetails extends LibraryPackage {
+  /** It was compared with a PS4. */
+  ps4: boolean;
+  /** The version of its game on the PS4 ("" when the game isn't there or no PS4 was asked). */
+  installedVersion: string;
+}
+
+export async function getPackageDetails(
+  path: string,
+  addr?: string,
+  opts?: RequestOptions,
+): Promise<PackageDetails> {
+  const json = obj(
+    await request(`/api/library/package?path=${q(path)}${addr ? `&addr=${q(addr)}` : ""}`, {
+      timeoutMs: 60000,
+      ...opts,
+    }),
+  );
+  const p = parsePackage({ ...json, path: str(json, "path") ?? path }) as LibraryPackage;
+  return { ...p, ps4: json.ps4 === true, installedVersion: str(json, "installed_version") ?? "" };
+}
+
+/** The icon inside a package on this computer (PNG); the engine answers 404 when it has none. */
+export function packageIconUrl(path: string, baseUrl = ENGINE_URL): string {
+  return `${baseUrl}/api/library/package/icon?path=${q(path)}`;
 }

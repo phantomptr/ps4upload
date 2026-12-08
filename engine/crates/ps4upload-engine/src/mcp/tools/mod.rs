@@ -643,6 +643,7 @@ mod tests {
             "games_running",
             "games_uninstall",
             "library_scan",
+            "library_package",
             "saves_list",
             "saves_backup",
             "saves_restore",
@@ -742,8 +743,8 @@ mod tests {
                 .unwrap()
                 .iter()
                 .any(|r| r == "console");
-            // A library scan may also compare with a PS4, which is optional there.
-            if tool.name != "library_scan" {
+            // The library's tools may also compare with a PS4, which is optional there.
+            if !tool.name.starts_with("library_") {
                 assert!(requires_console, "{}", tool.name);
             }
         }

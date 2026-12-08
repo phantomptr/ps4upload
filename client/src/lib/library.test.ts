@@ -23,6 +23,11 @@ function pkg(over: Partial<LibraryPackage>): LibraryPackage {
     kind: "game",
     version: "01.00",
     category: "gd",
+    appVer: "01.00",
+    pkgVer: "",
+    systemVer: "",
+    contentType: "PS4GD",
+    hasIcon: false,
     ...over,
   };
 }

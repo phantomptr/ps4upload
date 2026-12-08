@@ -259,6 +259,8 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/install/stream", post(pkg_host::install_stream))
         .route("/api/ps4/uninstall", post(api::uninstall))
         .route("/api/library/scan", get(library::scan))
+        .route("/api/library/package", get(library::package))
+        .route("/api/library/package/icon", get(library::package_icon))
         .route("/api/ps4/payloads/send", post(payloads::send))
         .route("/api/ps4/search", post(search::start))
         .route("/api/ps4/search/{id}", get(search::status))

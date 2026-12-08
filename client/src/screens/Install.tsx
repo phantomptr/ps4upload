@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import clsx from "clsx";
-import { FilePlus, Loader2, RotateCcw, Trash2, X } from "lucide-react";
+import { FilePlus, Info, Loader2, RotateCcw, Trash2, X } from "lucide-react";
 import { listGames } from "../api/engine";
 import { Button } from "../components/Button";
 import { Card, PageHeader, StatusDot } from "../components/Card";
 import { Dialog } from "../components/Dialog";
+import { PackageDetailsDialog } from "../components/PackageDetailsDialog";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { ProgressBar } from "../components/ProgressBar";
 import { isDesktopApp, pickPackages } from "../lib/desktop";
@@ -78,6 +79,8 @@ function InstallView({ addr }: { addr: string }) {
   const [dragOver, setDragOver] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [confirm, setConfirm] = useState<InstallItem | null>(null);
+  /** The package on this computer whose details are open. */
+  const [details, setDetails] = useState<string | null>(null);
 
   /** Packages from this computer: the .pkg files go on the list, anything else is skipped. */
   const addLocal = useCallback(
@@ -202,11 +205,14 @@ function InstallView({ addr }: { addr: string }) {
                 item={item}
                 onRemove={() => remove(item.id)}
                 onReinstall={() => setConfirm(item)}
+                onDetails={item.source === "computer" ? () => setDetails(item.path) : undefined}
               />
             ))}
           </ul>
         </>
       )}
+
+      {details && <PackageDetailsDialog path={details} addr={addr} onClose={() => setDetails(null)} />}
 
       {confirm && (
         <ReinstallDialog
@@ -226,10 +232,13 @@ function InstallRow({
   item,
   onRemove,
   onReinstall,
+  onDetails,
 }: {
   item: InstallItem;
   onRemove: () => void;
   onReinstall: () => void;
+  /** The package is on this computer: its details can be read. */
+  onDetails?: () => void;
 }) {
   const tr = useTr();
   const kindKey = packageKindKey(item.type, item.patch);
@@ -262,6 +271,17 @@ function InstallRow({
           </p>
         </div>
         <div className="flex items-center gap-1">
+          {onDetails && (
+            <Button
+              variant="ghost"
+              onClick={onDetails}
+              aria-label={tr("pkg_details_name", { name: item.name })}
+              title={tr("pkg_details_name", { name: item.name })}
+            >
+              <Info className="h-4 w-4" aria-hidden />
+              {tr("pkg_details")}
+            </Button>
+          )}
           {item.state === "already" && item.titleId && (
             <Button variant="ghost" onClick={onReinstall}>
               <RotateCcw className="h-4 w-4" aria-hidden />

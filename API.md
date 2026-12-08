@@ -124,13 +124,18 @@ An older helper answers these with 501 `unsupported`.
 
 | Route | Answer |
 |---|---|
-| `GET /api/library/scan?dir=<folder>[&addr=<PS4>]` | `{"dir","packages":[{"path","file","size","content_id","title_id","title","kind":"game"\|"update"\|"addon"\|"other","version","category","on_ps4"?}],"unreadable":[{"path","why"}],"truncated","ps4"}` |
+| `GET /api/library/scan?dir=<folder>[&addr=<PS4>]` | `{"dir","packages":[{"path","file","size","content_id","title_id","title","kind":"game"\|"update"\|"addon"\|"other","version","category","app_ver","pkg_ver","system_ver","content_type","has_icon","on_ps4"?}],"unreadable":[{"path","why"}],"truncated","ps4"}` |
+| `GET /api/library/package?path=<.pkg>[&addr=<PS4>]` | One package, the same fields, with `"ps4"` and, with a PS4, `"on_ps4"` and `"installed_version"` (its game's version there, `""` when it is not installed); not a package: 400 `not_a_package` |
+| `GET /api/library/package/icon?path=<.pkg>` | The package's icon0.png; 404 `not_found` when it carries none that can be read |
 
 Finds the .pkg files in the folder and its subfolders (up to 5000), reads each one's header and
 param.sfo (two small reads, fine on a network share; kept while the file is unchanged). With a
 PS4: `on_ps4` is `not_installed`, `installed`, `newer` (an update newer than the installed
 version), `older_or_same`, or `needs_game` (an update or add-on whose game is not installed).
-Install one with `POST /api/ps4/install/stream`.
+`version` is `app_ver` (param.sfo APP_VER, else VERSION); `pkg_ver` is VERSION; `system_ver` is
+the PS4 system software the package needs, from SYSTEM_VER (`"5.05"`; `""` when it does not
+say); `content_type` is the installer's type (`PS4GD`, `PS4AC`, `PS4AL`, `PS4DP`, `""` for
+another). Install one with `POST /api/ps4/install/stream`.
 
 ## Installing packages
 
@@ -310,7 +315,7 @@ assistant connected to it can do whatever you can on your PS4.
 | Files on the PS4 | `files_list`, `files_stat`, `files_free_space`, `files_volumes`, `files_mkdir`, `files_rename`, `files_delete`, `files_download` |
 | Uploads | `upload_file`, `upload_dir`, `transfers_list`, `transfers_wait`, `transfers_cancel`, `transfers_retry` |
 | Jobs on the PS4 | `jobs_list`, `jobs_wait`, `jobs_cancel` |
-| Installs and games | `install_pkg`, `install_status`, `install_wait`, `library_scan`, `games_list`, `games_running`, `games_uninstall` |
+| Installs and games | `install_pkg`, `install_status`, `install_wait`, `library_scan`, `library_package`, `games_list`, `games_running`, `games_uninstall` |
 | Saves and cheats | `saves_list`, `saves_backup`, `saves_restore`, `cheats_list`, `cheats_add` |
 | Storage | `disk_usage_start`, `disk_usage_status`, `disk_usage_cancel`, `cleanup_scan`, `cleanup_scan_status`, `cleanup_cancel`, `cleanup_apply` |
 | Payloads | `payloads_send`, `payloads_send_helper`, `payloads_stop_helper` |

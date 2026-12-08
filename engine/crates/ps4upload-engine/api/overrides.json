@@ -37,6 +37,11 @@
  "routes": {
   "DELETE /mcp": { "summary": "End an MCP session (there is none to end: always 204)" },
   "GET /api/consoles/discover": { "summary": "Find the PS4s on the local network" },
+  "GET /api/library/package": { "summary": "What a package on this computer is: title, versions, type, the firmware it needs" },
+  "GET /api/library/package/icon": {
+   "summary": "A package's icon, read from the package on this computer",
+   "responses": { "200": { "description": "The icon (PNG).", "content": { "image/png": { "schema": { "type": "string", "contentEncoding": "binary" } } } } }
+  },
   "GET /api/library/scan": { "summary": "Find the packages in a folder on this computer" },
   "GET /api/logs/recent": { "summary": "The engine's latest log lines" },
   "GET /api/mcp/access": { "summary": "Whether AI assistants may change things or only look" },

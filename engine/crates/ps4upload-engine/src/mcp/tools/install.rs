@@ -1,5 +1,5 @@
 //! Package installs: `install_pkg`, `install_status`, `install_wait`, `games_uninstall`, and the
-//! package library on the engine's computer (`library_scan`).
+//! package library on the engine's computer (`library_scan`, `library_package`).
 
 use std::time::Duration;
 
@@ -107,6 +107,26 @@ pub(super) fn tools() -> Vec<ToolDef> {
                 &["dir"],
             ),
             run: route!(path: "/api/library/scan", done: "The packages found."),
+        },
+        ToolDef {
+            name: "library_package",
+            title: "What a package is",
+            description: "Reads one .pkg on the engine's computer: title, title ID, content ID, \
+                          kind (game, update, addon, other), `app_ver` and `pkg_ver` (param.sfo \
+                          APP_VER and VERSION), `system_ver` (the PS4 system software it needs, \
+                          like 5.05; empty when it does not say), size and whether it has an \
+                          icon. With `console`, `on_ps4` says how it relates to what that PS4 \
+                          has, and `installed_version` the version of its game there. Reads \
+                          only.",
+            kind: Kind::Read,
+            schema: object(
+                json!({
+                    "path": text("The .pkg on the engine's computer: its full path."),
+                    "console": console(),
+                }),
+                &["path"],
+            ),
+            run: route!(path: "/api/library/package", done: "The package's details."),
         },
     ]
 }
