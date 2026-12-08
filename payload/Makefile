@@ -98,8 +98,8 @@ $(MONO_OBJ): $(MONO_DIR)/monocypher.c $(MONO_DIR)/monocypher.h Makefile
 # hello.elf: the smallest payload built the same way, to tell loader problems from helper ones.
 HELLO := hello.elf
 hello: $(HELLO)
-$(HELLO): hello/hello.c src/notify.c src/notify.h src/config.h Makefile
-	$(CC) $(CFLAGS) -o $@ hello/hello.c src/notify.c
+$(HELLO): hello/hello.c src/notify.c src/proc_self.c src/notify.h src/proc_self.h src/config.h Makefile
+	$(CC) $(CFLAGS) -o $@ hello/hello.c src/notify.c src/proc_self.c
 
 # The helper's path rules, built and run on this computer.
 HOST_CC ?= cc
