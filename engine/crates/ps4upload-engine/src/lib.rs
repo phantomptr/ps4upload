@@ -14,6 +14,7 @@ pub mod ftp_fetch;
 pub mod games;
 pub mod logs;
 pub mod pkg_host;
+pub mod saves;
 pub mod transfers;
 
 use std::net::SocketAddr;
@@ -211,6 +212,8 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/install/probe", get(api::install_probe))
         .route("/api/ps4/install/stream", post(pkg_host::install_stream))
         .route("/api/ps4/uninstall", post(api::uninstall))
+        .route("/api/ps4/saves", get(saves::list))
+        .route("/api/ps4/saves/backup", post(saves::backup))
         .route("/api/ps4/install/status", get(api::install_status))
         .route(
             "/api/ps4/log-level",

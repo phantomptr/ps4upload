@@ -81,6 +81,17 @@ registered this way, with Range; the PS4's installer downloads from it. Checked 
 installs it; the helper only starts the task and reads its progress. Checked on a PS4 Pro (9.00):
 a 5 GB game installed in about 40 s; an installed package answers 0x80990088.
 
+## Save data
+
+| Route | Answer |
+|---|---|
+| `GET /api/ps4/saves?addr=` | `{"titles":[{"user":"10c8cf6e","title_id","size","saves":[{"name","size","complete"}]}]}` |
+| `POST /api/ps4/saves/backup` `{"addr","title_id","dest"?}` | `{"ok":true,"title_id","folder","files","bytes"}`: every save of the title into `<dest or data folder/save-backups>/<title>/<YYYYMMDD-HHMMSS>/<user>/` plus `backup.json` |
+
+Saves are `/user/home/<user>/savedata/<title>/sdimg_<name>` (the encrypted image) and
+`<name>.bin` (its key). A backup copies them as they are, read-only on the PS4; it goes back to the
+same PS4 and user (restore is not built yet). Checked on a PS4 Pro (9.00).
+
 ## Helper log levels
 
 | Route | Answer |
