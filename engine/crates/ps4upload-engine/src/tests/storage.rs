@@ -186,13 +186,17 @@ async fn one_scan_per_ps4_and_a_cancel_stops_it() {
         node.put(&format!("/data/many/d{i}/e/f.bin"), data(1));
     }
     let a = start(state(Some(node.client.clone()))).await;
-    let (_, v) = req(
+    // The walk cannot list anything until `hold` is dropped: it is running for every check
+    // below, whatever the machine's speed.
+    let hold = node.hold_lists();
+    let (code, v) = req(
         a,
         "POST",
         "/api/ps4/disk-usage",
         &body(json!({"addr": "127.0.0.1", "path": "/data"})),
     )
     .await;
+    assert_eq!((code, v["state"].as_str()), (200, Some("running")), "{v}");
     let id = v["id"].as_str().unwrap().to_string();
     // The same walk again joins it; another folder is refused while it runs.
     let (code, again) = req(
@@ -202,27 +206,30 @@ async fn one_scan_per_ps4_and_a_cancel_stops_it() {
         &body(json!({"addr": "127.0.0.1", "path": "/data"})),
     )
     .await;
-    if again["state"] == "running" {
-        assert_eq!((code, again["id"].as_str()), (200, Some(id.as_str())));
-        let (code, busy) = req(
-            a,
-            "POST",
-            "/api/ps4/disk-usage",
-            &body(json!({"addr": "127.0.0.1", "path": "/user"})),
-        )
-        .await;
-        assert_eq!(
-            (code, busy["reason"].as_str()),
-            (409, Some("busy")),
-            "{busy}"
-        );
-        assert_eq!(busy["id"], id.as_str());
-    }
+    assert_eq!(
+        (code, again["state"].as_str(), again["id"].as_str()),
+        (200, Some("running"), Some(id.as_str())),
+        "{again}"
+    );
+    let (code, busy) = req(
+        a,
+        "POST",
+        "/api/ps4/disk-usage",
+        &body(json!({"addr": "127.0.0.1", "path": "/user"})),
+    )
+    .await;
+    assert_eq!(
+        (code, busy["reason"].as_str()),
+        (409, Some("busy")),
+        "{busy}"
+    );
+    assert_eq!(busy["id"], id.as_str());
     let (code, v) = req(a, "POST", &format!("/api/ps4/disk-usage/{id}/cancel"), b"").await;
     assert_eq!(code, 200, "{v}");
+    // Cancelled before its first folder came back: it reads that one, then stops.
+    drop(hold);
     let v = scan_done(a, "/api/ps4/disk-usage", &id).await;
-    // Cancelled, unless it was already done: either way it ended with a tree.
-    assert!(v["state"] == "cancelled" || v["state"] == "done", "{v}");
+    assert_eq!(v["state"], "cancelled", "{v}");
     assert!(v["tree"].is_object(), "{v}");
 }
 
