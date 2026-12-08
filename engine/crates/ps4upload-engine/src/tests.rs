@@ -1936,6 +1936,41 @@ async fn remote_play_session_routes_on_a_stand_in_session() {
     assert!(v["session"].is_null(), "{v}");
 }
 
+/// Go live and the live feed with no Remote Play session: nothing to read or send, said at once,
+/// and nothing downloaded or reached.
+#[tokio::test(flavor = "multi_thread")]
+async fn go_live_and_the_live_feed_without_a_session() {
+    let _turn = crate::rp_live::LIVE_TEST_LOCK.lock().await;
+    let a = start(state(None)).await;
+    let (code, v) = req(a, "GET", "/api/ps4/rp/live.ts", b"").await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (503, Some("no_session")),
+        "{v}"
+    );
+    let (code, v) = req(a, "GET", "/api/ps4/rp/live/status?addr=192.0.2.9", b"").await;
+    assert_eq!((code, v["running"].as_bool()), (200, Some(false)), "{v}");
+    let (code, v) = req(a, "GET", "/api/stream/status", b"").await;
+    assert_eq!(code, 200, "{v}");
+    assert!(v["ffmpeg"]["supported"].is_boolean(), "{v}");
+    assert!(v["session"].is_null(), "{v}");
+    assert!(v["presets"].as_array().is_some_and(|p| p.len() >= 5), "{v}");
+    let (code, v) = req(a, "POST", "/api/stream/start", br#"{"destinations":[]}"#).await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (400, Some("no_destinations")),
+        "{v}"
+    );
+    let (code, v) = req(a, "POST", "/api/stream/stop", br#"{}"#).await;
+    assert_eq!(code, 200, "{v}");
+    let (code, v) = req(a, "DELETE", "/api/stream/destinations/nope-000", b"").await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (404, Some("not_found")),
+        "{v}"
+    );
+}
+
 /// A page from another site may not open the Remote Play WebSocket.
 #[tokio::test(flavor = "multi_thread")]
 async fn remote_play_ws_refuses_other_sites() {

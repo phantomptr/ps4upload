@@ -31,7 +31,8 @@ ps4upload-rp = { path = "../ps4upload-rp" }
 serde.workspace = true
 tower-http.workspace = true
 serde_json.workspace = true
-tokio = { workspace = true, features = ["rt-multi-thread", "macros", "net", "signal", "sync", "time"] }
+# "process": Go live's ffmpeg (rp_golive.rs, frame_decode.rs).
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "net", "signal", "sync", "time", "process"] }
 # The file download's body stream (already in the tree through axum).
 futures-util = { version = "0.3", default-features = false }
 # The bug report's zip: the same version and features as ps5upload's engine.
@@ -62,8 +63,17 @@ thiserror.workspace = true
 # Saved passwords are encrypted at rest with a per-install key (sources/store.rs), as ps5upload's.
 aes-gcm = { version = "0.11", default-features = false, features = ["aes", "alloc"] }
 getrandom = "0.4"
+# Remote Play pictures for rp_wait and rp_sequence (mcp/tools/rp_auto.rs): compared small and
+# grey. The same version and features as ps5upload's engine.
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 # Host-key and certificate fingerprints; WebDAV digest sign-in.
 sha2 = "0.11"
+# Go live's ffmpeg download for Linux comes as .tar.xz (ffmpeg_tool.rs); the version already in the
+# tree through sevenz-rust2.
+lzma-rust2 = { version = "0.21", default-features = false, features = ["std", "xz"] }
+# Go live publishes RTMPS itself (golive_native/rtmp.rs): the public web roots, the same crate and
+# version ureq already brings in.
+webpki-roots = "1"
 md-5 = "0.11"
 # The web UI (feature `webui`): the client's files baked into the binary, and their types.
 rust-embed = { version = "8", optional = true }

@@ -294,6 +294,46 @@ left 16, right 32, up 64, down 128, L1 256, R1 512, L3 1024, R3 2048, OPTIONS 40
 touch pad click 16384, PS 32768. A page that leaves only detaches (the pad is let go); the session
 runs until stopped.
 
+## Go live and the live feed
+
+**Not tried on a PS4 yet.** The running Remote Play session sent on: to OBS or any player as
+MPEG-TS, or by the engine itself to YouTube, Twitch, Kick, Facebook or any RTMP(S)/SRT server.
+The picture is the PS4's own H.264, never re-encoded; for the sites, its Opus sound is turned
+into AAC by ffmpeg, which the engine downloads on first use (a pinned, hash-checked build, run as
+its own program; never bundled). ffmpeg is never given a site's address or key on its command
+line: it writes each RTMP(S) site's stream to a private socket of the engine's, and the engine
+publishes it. Only an SRT address goes to ffmpeg as it is. Log category `golive`.
+
+| Route | Answer |
+|---|---|
+| `GET /api/ps4/rp/live.ts[?addr=]` | MPEG-TS (H.264 video, Opus sound) for as long as the reader stays, for example OBS's Media Source with input format `mpegts` at `http://127.0.0.1:19123/api/ps4/rp/live.ts`. It starts at a keyframe; while anyone reads, the PS4 is asked for one every 2 s; after a lost frame the damaged ones are held back until the next keyframe. No session (or another PS4's): 503 `no_session` at once, so a player's own reconnect picks it up later. Up to 8 readers (429 `too_many_readers`) |
+| `GET /api/ps4/rp/live/status[?addr=]` | `{"running":true,"host","session","consumers","go_live","codec":"h264","width","height","fps","bitrate_kbps","since_keyframe_s","frames_held_after_loss","losses","keyframe_every_s","readers":[…]}`; `{"running":false,"consumers":0}` when nothing streams |
+| `GET /api/stream/status` | `{"ffmpeg":{installed, supported, download size, install progress},"pipeline":"ffmpeg"\|"none","session","presets":[…],"destinations":[…],"store_error","live"}`: each site's checks against the session, and the live run (`phase`: `starting`, `live`, `reconnecting`, `waiting_for_play`, `stopping`, `ended`, `failed`; bitrate, fps, each destination's state, reconnects, errors) |
+| `POST /api/stream/start` `{"destinations":[{"key_id"}],"audio_kbps"?}` | `{"ok":true,"live":{…}}`. If Remote Play ends, the run waits up to two minutes for a new session and carries on |
+| `POST /api/stream/stop` | `{"ok":true}`; `phase` says `stopping` until ffmpeg has gone |
+| `POST /api/stream/destinations` `{"preset","key","server"?,"url"?,"label"?,"bandwidth_test"?}` | The saved destination (`id`, `key_hint`: the last four characters) |
+| `POST /api/stream/destinations/{id}` | Change one: only what is sent, for example `{"enabled":false}`; no `key` keeps the saved one |
+| `DELETE /api/stream/destinations/{id}` | `{"ok":true}` |
+| `POST /api/stream/tools/ffmpeg/install` | Starts the download; progress is in the status |
+
+Stream keys are kept encrypted (AES-256-GCM, a per-install key readable by this user only) in the
+engine's data folder, never returned (only `key_hint`) and never logged; ffmpeg's output is
+scrubbed of them. `key_lost: true` means a saved key can't be read any more: add the site again.
+
+Refusals are `{"error": "<sentence>", "reason": "<code>"}`: `no_session` (409), `already_live`
+(409), `ffmpeg_missing` (412), `no_destinations` (400), `codec_not_allowed` (409, `destinations`
+says which), `destination_missing` and `not_found` (404), `preset_unknown`, `key_missing`,
+`key_invalid`, `key_lost`, `server_missing`, `url_invalid` (400), `unsupported` (501: no ffmpeg
+download runs on this system; set `PS4UPLOAD_FFMPEG` to an ffmpeg of your own), `disk` and
+`store` (500), `audio_unavailable` (412, a phone: going live needs a computer). A run's and a
+destination's `error` carry a `code` too: `unreachable`, `tls`, `rejected` (the key was refused),
+`codec_not_allowed`, `dropped`, `stopped`, `all_failed`, `ffmpeg_failed`, `play_ended`.
+The Docker images have no ffmpeg that can run in them: there the status says `supported: false`.
+
+With no app page showing the session, `GET /api/ps4/rp/frame` also takes its picture from the
+live feed with this ffmpeg (the next keyframe, at most one a second); without ffmpeg it answers 409
+`no_viewer`.
+
 ## Package library (this computer)
 
 | Route | Answer |
@@ -833,8 +873,8 @@ assistant connected to it can do whatever you can on your PS4.
 | Kernel log and clock | `logs_kernel`, `hw_clock` |
 | Users | `users_list`, `profile_activate`, `profile_restore`, `profile_backups` |
 | Backup before a reset | `console_backup_start`, `console_backup_status`, `console_backup_cancel`, `games_missing` |
-| Fan | `profile_activate`, `profile_restore` | Write a user's account keys in the PS4's registry (offline activation, or putting the old ones back) |
-| `hw_fan_threshold` |
+| Fan | `hw_fan_threshold` |
+| Go live (stream the Remote Play picture to YouTube, Twitch or a server of your own) | `golive_status`, `golive_start`, `golive_stop`, `golive_destination_remove` |
 | Anything else | `api_catalog` (find a route), `api_describe` (one route from the OpenAPI document), `api_request` (call it) |
 
 Resources: `ps4upload://catalog` (every route), `ps4upload://openapi` (the document above),
@@ -860,6 +900,7 @@ follows the annotations asks you first; keep them on "ask" in your assistant:
 | `cleanup_apply` | Delete leftovers (package files, unfinished uploads, empty folders) in the PS4's data folder |
 | `power_control` | Rest mode, reboot or power off (a reboot ends the jailbreak) |
 | `hw_fan_threshold` | Change the temperature at which the PS4's fan speeds up (hardware behaviour) |
+| `profile_activate`, `profile_restore` | Write a user's account keys in the PS4's registry (offline activation, or putting the old ones back) |
 | `processes_kill` | Stop a game, app or homebrew payload on the PS4 (anything unsaved in it is lost) |
 | `files_move` | Move a file or folder on the PS4 (the old path is gone) |
 | `files_write` | Write a text file on the PS4 (with `overwrite`, replaces one) |
@@ -867,6 +908,8 @@ follows the annotations asks you first; keep them on "ask" in your assistant:
 | `files_eject` | Eject a USB drive (the PS4 cannot use it until it is plugged in again) |
 | `games_launch`, `games_stop` | Start or close a game (experimental, off unless the owner turned it on; can crash the PS4) |
 | `payloads_send` | Run a program on the PS4 |
+| `golive_start` | Stream the Remote Play picture in public to the saved sites |
+| `golive_destination_remove` | Forget a saved Go live site and its stream key |
 | `payloads_send_helper`, `payloads_stop_helper` | Restart or stop the helper, ending what it is doing |
 | `payloads_source_download` | Download a payload from the internet to this computer (it becomes the version Send uses) |
 | `api_request` | Anything the API can do |

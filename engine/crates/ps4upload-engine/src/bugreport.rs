@@ -403,6 +403,8 @@ pub async fn build(
         "console_logs": console_files,
         // "helper" (over AVA1), "ftp" (the helper did not answer), or null.
         "console_logs_via": logs_via,
+        // Go live: each site as its service and host only, never a key or a label.
+        "go_live": crate::rp_golive::diag_summary(),
     });
     let report_text = red.text(&serde_json::to_string_pretty(&report).unwrap_or_default());
     let what = red.text(req.what_happened.as_deref().unwrap_or("").trim());

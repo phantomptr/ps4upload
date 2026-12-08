@@ -14,6 +14,7 @@ mod engine;
 mod file_tools;
 mod files;
 mod games;
+mod golive;
 mod install;
 mod jobs;
 mod messages;
@@ -96,6 +97,7 @@ fn all() -> &'static [ToolDef] {
             install::tools(),
             packages::tools(),
             games::tools(),
+            golive::tools(),
             saves::tools(),
             storage::tools(),
             cheats::tools(),
