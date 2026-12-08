@@ -13,9 +13,10 @@ name: publish
 # Jobs: build-payload (the helper ELF, PS4 Payload SDK) and build-desktop (engine + Tauri app per
 # system; the engine is the app's sidecar, the helper ELF a resource) start together: each desktop
 # build does its setup, then waits for the helper ELF (scripts/release/wait-for-artifact.mjs).
-# build-android (signed APKs) and build-ios (an unsigned IPA for sideloading) start with them too;
-# they link the engine into the app and are not release gates: a failed phone build warns and the
-# release ships without it (expected-assets.sh --optional). virus-scan scans each build's files with ClamAV as they are uploaded. create-release (names,
+# build-android (signed APKs) starts with them too, build-ios (an unsigned IPA for sideloading)
+# once the desktop builds are done (macOS runners are scarce; the Mac desktop builds are gates).
+# They link the engine into the app and are not release gates: a failed or cancelled phone build
+# warns and the release ships without it (expected-assets.sh --optional). virus-scan scans each build's files with ClamAV as they are uploaded. create-release (names,
 # SHA256SUMS, a scan of anything virus-scan missed, notes from CHANGELOG.md, a signed build
 # provenance record per file) -> verify (every expected file is on the release, SHA256SUMS and the
 # provenance check out). A failed run asks rerun-failed.yml to re-run its failed jobs, up to twice.
@@ -160,6 +161,12 @@ jobs:
     name: build-desktop-${{ matrix.platform }}-${{ matrix.arch }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 100
+    env:
+      # "true" when the updater signing key is a secret (RELEASING.md, "The in-app updater"). A
+      # step cannot read secrets in its `if`, so the switch is here. Without it the build makes
+      # no updater files and warns; create-release then refuses to publish (latest.json and the
+      # Mac .app.tar.gz are required), while a dry run still builds everything.
+      UPDATER_SIGNING: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
     strategy:
       fail-fast: false
       matrix:
@@ -168,27 +175,33 @@ jobs:
             platform: macos
             arch: arm64
             rust_target: aarch64-apple-darwin
-            bundles: dmg
+            # app: the updater's .app.tar.gz is made from the app bundle.
+            bundles: app,dmg
           # Cross-built on the Apple-silicon runner: same toolchain, x86_64 target.
           - os: macos-15
             platform: macos
             arch: x64
             rust_target: x86_64-apple-darwin
-            bundles: dmg
+            bundles: app,dmg
           - os: ubuntu-24.04
             platform: linux
             arch: x64
             rust_target: x86_64-unknown-linux-gnu
-            bundles: appimage,deb
+            bundles: appimage,deb,rpm
           - os: ubuntu-24.04-arm
             platform: linux
             arch: arm64
             rust_target: aarch64-unknown-linux-gnu
-            bundles: appimage,deb
+            bundles: appimage,deb,rpm
           - os: windows-2022
             platform: windows
             arch: x64
             rust_target: x86_64-pc-windows-msvc
+            bundles: nsis
+          - os: windows-11-arm
+            platform: windows
+            arch: arm64
+            rust_target: aarch64-pc-windows-msvc
             bundles: nsis
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -218,6 +231,29 @@ jobs:
           bash scripts/ci-apt-latest.sh libgtk-3-dev libwebkit2gtk-4.1-dev libappindicator3-dev \
             librsvg2-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libfuse2 patchelf \
             build-essential file xdg-utils
+
+      # The engine's TLS library (aws-lc-sys, under ureq's rustls) assembles with clang on Windows
+      # ARM64, where MSVC's own tools cannot read its assembly. windows-11-arm ships an arm64
+      # LLVM; put it on PATH (and LIBCLANG_PATH) so the build finds it. x64 needs nothing.
+      - name: Put LLVM on PATH (Windows ARM64)
+        if: matrix.platform == 'windows' && matrix.arch == 'arm64'
+        shell: bash
+        run: |
+          set -u
+          for d in \
+            "/c/Program Files/LLVM/bin" \
+            "/c/Program Files/Microsoft Visual Studio/2022/Enterprise/VC/Tools/Llvm/ARM64/bin" \
+            "/c/Program Files/Microsoft Visual Studio/2022/Community/VC/Tools/Llvm/ARM64/bin"; do
+            if [ -f "$d/clang.exe" ]; then
+              win="$(cygpath -w "$d")"
+              echo "$win" >> "$GITHUB_PATH"
+              [ -f "$d/libclang.dll" ] && echo "LIBCLANG_PATH=$win" >> "$GITHUB_ENV"
+              echo "Using LLVM at: $win"
+              "$d/clang.exe" --version
+              exit 0
+            fi
+          done
+          echo "::warning::no arm64 LLVM found on the runner; the engine's TLS library may not build"
 
       - name: Install client deps
         working-directory: client
@@ -291,10 +327,21 @@ jobs:
           NO_STRIP: "true"
           # linuxdeploy says nothing about why it failed unless asked.
           LINUXDEPLOY_VERBOSE: "1"
+          # The in-app updater's signing key: Tauri signs each installer with it (a .sig next to
+          # it) when createUpdaterArtifacts is on. Empty when the secret is missing.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           build=(npx tauri build --ci --target "$RUST_TARGET" --bundles "$BUNDLES"
                  --config src-tauri/tauri.release.conf.json)
+          # Updater files (signed installers, the Mac .app.tar.gz) only with the key: Tauri fails
+          # the build when asked for them without one.
+          if [ "$UPDATER_SIGNING" = true ]; then
+            build+=(--config '{"bundle":{"createUpdaterArtifacts":true}}')
+          else
+            echo "::warning::no TAURI_SIGNING_PRIVATE_KEY secret: building without updater signatures (no in-app update for this build; create-release will refuse to publish it)"
+          fi
           # linuxdeploy's own output (why an AppImage failed) shows only with --verbose.
           [ "$PLATFORM" = linux ] && build+=(--verbose)
           # Bundling leans on downloads (linuxdeploy, the NSIS tools) and the runner's disk images:
@@ -323,27 +370,68 @@ jobs:
           mkdir -p "$out"
           release_dir="client/src-tauri/target/$RUST_TARGET/release"
           bundle="$release_dir/bundle"
-          one() { # the one file matching a name pattern under the bundle folder
-            local f
-            f="$(find "$bundle" -type f -name "$1" | head -n 1)"
-            [ -n "$f" ] || { echo "::error::no $1 under $bundle"; ls -R "$bundle" || true; exit 1; }
-            printf '%s' "$f"
+          # The one file of a bundle type: only the app's own (named for productName, PS4Upload)
+          # and only at the top of that type's folder. bundle/appimage/tools/ holds Tauri's own
+          # linuxdeploy AppImages, which a search of the whole bundle tree picked instead (and
+          # then wanted a .sig for). None, or more than one, is an error, never a guess.
+          one() { # one <bundle subfolder> <name pattern>
+            local dir="$bundle/$1" f found=()
+            # A read loop, not mapfile: macOS runs bash 3.2.
+            while IFS= read -r f; do found+=("$f"); done \
+              < <(find "$dir" -mindepth 1 -maxdepth 1 -type f -name "$2" 2>/dev/null | sort)
+            if [ "${#found[@]}" -ne 1 ]; then
+              echo "::error::expected one $2 in $dir, found ${#found[@]}: ${found[*]:-none}" >&2
+              ls -R "$bundle" >&2 || true
+              exit 1
+            fi
+            printf '%s' "${found[0]}"
+          }
+          # Copies an installer and, with updater signing on, its .sig (Tauri writes it next to
+          # the file); create-release puts the signatures in latest.json.
+          signed() {
+            cp -v "$1" "$out/$2"
+            if [ "$UPDATER_SIGNING" != true ]; then return 0; fi
+            [ -s "$1.sig" ] || { echo "::error::no updater signature $1.sig"; exit 1; }
+            cp -v "$1.sig" "$out/$2.sig"
           }
           case "$PLATFORM" in
             macos)
-              cp -v "$(one '*.dmg')" "$out/PS4Upload.dmg"
+              dmg="$(one dmg 'PS4Upload*.dmg')"
+              cp -v "$dmg" "$out/PS4Upload.dmg"
+              # What the updater installs on a Mac: the app bundle, packed.
+              if [ "$UPDATER_SIGNING" = true ]; then
+                tgz="$(one macos 'PS4Upload*.app.tar.gz')"
+                signed "$tgz" PS4Upload.app.tar.gz
+              fi
               cp -v "engine/target/$RUST_TARGET/release/ps4upload-engine" "$out/ps4upload-engine"
               cp -v "engine/target/$RUST_TARGET/release/ps4upload-unrar" "$out/ps4upload-unrar"
               ;;
             linux)
-              cp -v "$(one '*.AppImage')" "$out/PS4Upload.AppImage"
+              app="$(one appimage 'PS4Upload*.AppImage')"
+              # The portable zip: the AppImage, the launcher that starts it without FUSE and with
+              # the white-screen fixes (scripts/release/linux-launcher.sh), and the licence.
+              stage="$RUNNER_TEMP/zip"
+              mkdir -p "$stage"
+              cp -v "$app" "$stage/PS4Upload.AppImage"
+              chmod +x "$stage/PS4Upload.AppImage"
+              cp -v scripts/release/linux-launcher.sh "$stage/PS4Upload.sh"
+              chmod +x "$stage/PS4Upload.sh"
+              cp -v LICENSE "$stage/LICENSE"
+              (cd "$stage" && zip -9 "$out/PS4Upload.zip" PS4Upload.AppImage PS4Upload.sh LICENSE)
+              rm -rf "$stage"
+              # The bare AppImage too, for AppImage managers.
+              signed "$app" PS4Upload.AppImage
               chmod +x "$out/PS4Upload.AppImage"
-              cp -v "$(one '*.deb')" "$out/PS4Upload.deb"
+              deb="$(one deb 'PS4Upload*.deb')"
+              signed "$deb" PS4Upload.deb
+              rpm="$(one rpm 'PS4Upload*.rpm')"
+              signed "$rpm" PS4Upload.rpm
               cp -v "engine/target/$RUST_TARGET/release/ps4upload-engine" "$out/ps4upload-engine"
               cp -v "engine/target/$RUST_TARGET/release/ps4upload-unrar" "$out/ps4upload-unrar"
               ;;
             windows)
-              cp -v "$(one '*-setup.exe')" "$out/PS4Upload-setup.exe"
+              setup="$(one nsis 'PS4Upload*-setup.exe')"
+              signed "$setup" PS4Upload-setup.exe
               # The no-install zip: the app, its engine, the RAR helper and the PS4 helper side by
               # side (the app finds the engine next to itself, the engine the others next to itself).
               stage="$RUNNER_TEMP/zip"
@@ -353,7 +441,11 @@ jobs:
               cp -v "engine/target/$RUST_TARGET/release/ps4upload-unrar.exe" "$stage/ps4upload-unrar.exe"
               cp -v payload/ps4upload.elf "$stage/ps4upload.elf"
               cp -v LICENSE "$stage/LICENSE"
-              (cd "$stage" && 7z a -tzip -mx=9 "$out/PS4Upload.zip" PS4Upload.exe ps4upload-engine.exe ps4upload-unrar.exe ps4upload.elf LICENSE)
+              # PowerShell's Compress-Archive: on every Windows image, x64 and ARM64 (7-Zip is not
+              # promised on windows-11-arm). PowerShell, not Bash, expands the $env variables.
+              # shellcheck disable=SC2016
+              PS4UP_STAGE="$stage" PS4UP_ZIP="$out/PS4Upload.zip" \
+                pwsh -NoProfile -Command 'Compress-Archive -Path (Join-Path $env:PS4UP_STAGE "*") -DestinationPath $env:PS4UP_ZIP -CompressionLevel Optimal'
               cp -v "engine/target/$RUST_TARGET/release/ps4upload-engine.exe" "$out/ps4upload-engine.exe"
               cp -v "engine/target/$RUST_TARGET/release/ps4upload-unrar.exe" "$out/ps4upload-unrar.exe"
               ;;
@@ -524,6 +616,13 @@ jobs:
   # Android. Not a release gate, like the APK: a failure warns and the release ships.
   build-ios:
     name: build-ios
+    # After the desktop builds: macOS runners are the scarce ones (the Mac legs of run 48145387868
+    # started 12 and 27 minutes after they were queued, one at a time), and the two Mac desktop
+    # builds are release gates while this is not, so they get the runners first. Runs whatever
+    # the desktop builds did (a dry run still shows the iPhone build), unless the run was
+    # cancelled.
+    needs: build-desktop
+    if: ${{ !cancelled() }}
     runs-on: macos-15
     # Above the helper wait plus the timed steps below (10 + 40) and ~10 of setup.
     timeout-minutes: 110
@@ -694,9 +793,18 @@ jobs:
 
   create-release:
     name: create-release
-    # build-android and build-ios are continue-on-error: a failed one still lets this run.
+    # build-android and build-ios are continue-on-error: a failed one still lets this run. A
+    # cancelled one did not: GitHub cancels a job no runner picked up in about 15 minutes ("The
+    # job was not acquired by Runner of type hosted", build-ios on a busy macOS pool, run
+    # 48145387868), and a plain `needs` then skips this job. So only the gates decide: the helper
+    # and every desktop build must have passed; the phone builds and virus-scan may have failed
+    # or been cancelled (create-release scans what virus-scan did not, and a missing phone file
+    # is a warning). Not when the run itself was cancelled.
     needs: [build-payload, build-desktop, build-android, build-ios, virus-scan]
-    if: ${{ !inputs.dry_run }}
+    if: >-
+      ${{ !cancelled() && !inputs.dry_run
+          && needs.build-payload.result == 'success'
+          && needs.build-desktop.result == 'success' }}
     runs-on: ubuntu-24.04
     # Release work plus a ClamAV scan of what virus-scan did not cover, with room for a slow
     # mirror's retries (scripts/ci-apt.sh).
@@ -758,9 +866,9 @@ jobs:
             sed "s/@V@/$V/g" <<'EOF'
           | For | Download |
           |---|---|
-          | Windows | `PS4Upload-@V@-win-x64-setup.exe` (no install: `PS4Upload-@V@-win-x64.zip`) |
+          | Windows | `PS4Upload-@V@-win-x64-setup.exe` (ARM PCs: `PS4Upload-@V@-win-arm64-setup.exe`; to run without installing: `PS4Upload-@V@-win-x64.zip`) |
           | Mac | `PS4Upload-@V@-mac-arm64.dmg` (Apple silicon) or `PS4Upload-@V@-mac-x64.dmg` (Intel) |
-          | Linux | `PS4Upload-@V@-linux-x64.AppImage` or `.deb` (Debian, Ubuntu); ARM: the `linux-arm64` files |
+          | Linux | `PS4Upload-@V@-linux-x64.AppImage`, `.deb` (Debian, Ubuntu) or `.rpm` (Fedora, Bazzite); to run without installing: `PS4Upload-@V@-linux-x64.zip`; ARM: the `linux-arm64` files |
           | Android | `PS4Upload-@V@-android.apk` (older 32-bit phones: `PS4Upload-@V@-android-armv7.apk`) |
           | iPhone | `PS4Upload-@V@-ios-unsigned.ipa`, sideloaded with AltStore or SideStore (see the README) |
           | The PS4 helper on its own | `ps4upload-@V@.elf` (the app sends it for you) |
@@ -779,23 +887,36 @@ jobs:
           V: ${{ steps.tag.outputs.version }}
         run: |
           set -euo pipefail
-          mkdir -p release
+          mkdir -p release "$RUNNER_TEMP/updater-sigs"
           a=artifacts
+          # A file under its release name, and its updater signature (when the build made one)
+          # under the same name + .sig, outside release/: the signatures go into latest.json.
+          put() {
+            cp -v "$1" "release/$2"
+            if [ -f "$1.sig" ]; then cp "$1.sig" "$RUNNER_TEMP/updater-sigs/$2.sig"; fi
+          }
           for arch in arm64 x64; do
-            cp -v "$a/ps4upload-macos-$arch/PS4Upload.dmg" "release/PS4Upload-$V-mac-$arch.dmg"
-            cp -v "$a/ps4upload-macos-$arch/ps4upload-engine" "release/ps4upload-engine-$V-macos-$arch"
-            cp -v "$a/ps4upload-macos-$arch/ps4upload-unrar" "release/ps4upload-unrar-$V-macos-$arch"
+            put "$a/ps4upload-macos-$arch/PS4Upload.dmg" "PS4Upload-$V-mac-$arch.dmg"
+            if [ -f "$a/ps4upload-macos-$arch/PS4Upload.app.tar.gz" ]; then
+              put "$a/ps4upload-macos-$arch/PS4Upload.app.tar.gz" "PS4Upload-$V-mac-$arch.app.tar.gz"
+            fi
+            put "$a/ps4upload-macos-$arch/ps4upload-engine" "ps4upload-engine-$V-macos-$arch"
+            put "$a/ps4upload-macos-$arch/ps4upload-unrar" "ps4upload-unrar-$V-macos-$arch"
           done
           for arch in x64 arm64; do
-            cp -v "$a/ps4upload-linux-$arch/PS4Upload.AppImage" "release/PS4Upload-$V-linux-$arch.AppImage"
-            cp -v "$a/ps4upload-linux-$arch/PS4Upload.deb" "release/PS4Upload-$V-linux-$arch.deb"
-            cp -v "$a/ps4upload-linux-$arch/ps4upload-engine" "release/ps4upload-engine-$V-linux-$arch"
-            cp -v "$a/ps4upload-linux-$arch/ps4upload-unrar" "release/ps4upload-unrar-$V-linux-$arch"
+            put "$a/ps4upload-linux-$arch/PS4Upload.AppImage" "PS4Upload-$V-linux-$arch.AppImage"
+            put "$a/ps4upload-linux-$arch/PS4Upload.deb" "PS4Upload-$V-linux-$arch.deb"
+            put "$a/ps4upload-linux-$arch/PS4Upload.rpm" "PS4Upload-$V-linux-$arch.rpm"
+            put "$a/ps4upload-linux-$arch/PS4Upload.zip" "PS4Upload-$V-linux-$arch.zip"
+            put "$a/ps4upload-linux-$arch/ps4upload-engine" "ps4upload-engine-$V-linux-$arch"
+            put "$a/ps4upload-linux-$arch/ps4upload-unrar" "ps4upload-unrar-$V-linux-$arch"
           done
-          cp -v "$a/ps4upload-windows-x64/PS4Upload-setup.exe" "release/PS4Upload-$V-win-x64-setup.exe"
-          cp -v "$a/ps4upload-windows-x64/PS4Upload.zip" "release/PS4Upload-$V-win-x64.zip"
-          cp -v "$a/ps4upload-windows-x64/ps4upload-engine.exe" "release/ps4upload-engine-$V-windows-x64.exe"
-          cp -v "$a/ps4upload-windows-x64/ps4upload-unrar.exe" "release/ps4upload-unrar-$V-windows-x64.exe"
+          for arch in x64 arm64; do
+            put "$a/ps4upload-windows-$arch/PS4Upload-setup.exe" "PS4Upload-$V-win-$arch-setup.exe"
+            put "$a/ps4upload-windows-$arch/PS4Upload.zip" "PS4Upload-$V-win-$arch.zip"
+            put "$a/ps4upload-windows-$arch/ps4upload-engine.exe" "ps4upload-engine-$V-windows-$arch.exe"
+            put "$a/ps4upload-windows-$arch/ps4upload-unrar.exe" "ps4upload-unrar-$V-windows-$arch.exe"
+          done
           cp -v "$a/ps4upload-payload/ps4upload.elf" "release/ps4upload-$V.elf"
           cp -v LICENSE release/LICENSE
           # The phone apps, when their builds succeeded (they are not gates).
@@ -834,6 +955,30 @@ jobs:
             echo "::warning::no altstore.json in this release: do not promote it, iPhone source users would lose updates"
           fi
 
+      # The in-app updater's manifest: every signed installer with its signature. The app reads
+      # releases/latest/download/latest.json, so it follows promoted releases only. Without the
+      # signing secret the builds made no signatures: no latest.json, and the expected-files check
+      # below stops the release (latest.json is required).
+      - name: The updater manifest (latest.json)
+        env:
+          V: ${{ steps.tag.outputs.version }}
+          TAG_NAME: ${{ steps.tag.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if ! compgen -G "$RUNNER_TEMP/updater-sigs/*.sig" >/dev/null; then
+            echo "::warning::no updater signatures (is the TAURI_SIGNING_PRIVATE_KEY secret set?): no latest.json"
+            exit 0
+          fi
+          python3 -I scripts/release/gen-updater-manifest.py \
+            --release-dir release \
+            --sig-dir "$RUNNER_TEMP/updater-sigs" \
+            --version "$V" \
+            --tag "$TAG_NAME" \
+            --repo phantomptr/ps4upload \
+            --notes "$RUNNER_TEMP/changes.md" \
+            --out release/latest.json
+          cat release/latest.json
+
       - name: Checksums
         run: |
           set -euo pipefail
@@ -848,7 +993,11 @@ jobs:
           missing=0
           while IFS= read -r name; do
             if [ ! -s "release/$name" ]; then
-              echo "::error::release file missing or empty: $name"
+              case "$name" in
+                latest.json|*.app.tar.gz)
+                  echo "::error::release file missing or empty: $name (the in-app updater's; it needs the TAURI_SIGNING_PRIVATE_KEY secret, RELEASING.md)" ;;
+                *) echo "::error::release file missing or empty: $name" ;;
+              esac
               missing=$((missing + 1))
             fi
           done < <(scripts/release/expected-assets.sh "$V")

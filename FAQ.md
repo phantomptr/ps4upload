@@ -28,10 +28,10 @@ From the [releases page](https://github.com/phantomptr/ps4upload/releases):
 
 | Computer | File |
 |---|---|
-| Windows | `PS4Upload-<version>-win-x64-setup.exe` (or the `.zip` to run it without installing) |
+| Windows | `PS4Upload-<version>-win-x64-setup.exe` (or the `.zip` to run it without installing; ARM PCs: `win-arm64`) |
 | Mac with Apple silicon (M1 and newer) | `PS4Upload-<version>-mac-arm64.dmg` |
 | Mac with Intel | `PS4Upload-<version>-mac-x64.dmg` |
-| Linux | `PS4Upload-<version>-linux-x64.AppImage` or `.deb` (ARM: `linux-arm64`) |
+| Linux | `PS4Upload-<version>-linux-x64.AppImage`, `.deb` (Debian, Ubuntu) or `.rpm` (Fedora, Bazzite), or the `.zip` to run it without installing (ARM: `linux-arm64`) |
 
 You can check a download against `SHA256SUMS` on the same page.
 
@@ -75,7 +75,11 @@ download against `SHA256SUMS` on the releases page.
 ## Linux: the AppImage does not start
 
 Make it runnable first: `chmod +x PS4Upload-*.AppImage`. Some systems also need FUSE 2 (on
-Ubuntu: `sudo apt install libfuse2`). Or use the `.deb`.
+Ubuntu: `sudo apt install libfuse2`). Or take the Linux `.zip`, unpack it and start
+`PS4Upload.sh`: it runs the AppImage without FUSE. Or use the `.deb` or `.rpm`.
+
+If the window opens white or blank, start the app with `PS4Upload.sh` from the `.zip`. Still
+blank: `WEBKIT_DISABLE_COMPOSITING_MODE=1 ./PS4Upload.sh`.
 
 ## Where are the logs? How do I report a bug?
 
@@ -136,9 +140,10 @@ Sending your own payloads has not been tested on a PS4 yet.
 
 ## How do I know a newer version is out?
 
-Open **What's new**: the app asks GitHub whether a newer release is out and links to its page.
-The app does not update itself: download the new version from the release page and install it
-over this one.
+Open **What's new**: the app asks GitHub whether a newer release is out. On a computer, press
+**Install the update**: the app downloads it, checks that PS4Upload signed it, installs it and
+restarts. On a phone, download the new version from the release page and install it over this
+one.
 
 ## Can I start a game from the app?
 

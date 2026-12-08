@@ -12,7 +12,8 @@
 # do not fail the check. Files on the release that neither list names are printed and left alone.
 # publish.yml's verify job runs this with --deep after every release.
 #
-# --deep downloads SHA256SUMS and the helper ELF (both small): SHA256SUMS must name every
+# --deep downloads SHA256SUMS, latest.json and the helper ELF (all small): latest.json must be for
+# this version with a signed file for each computer (Mac, Windows, Linux; x64 and arm64), SHA256SUMS must name every
 # expected file and every optional file on the release, the ELF must match its line, and `gh attestation verify` must find the signed
 # build provenance publish.yml recorded for it (a gh too old for that command is reported, not
 # failed).
@@ -96,9 +97,19 @@ fi
 if (( deep )) && (( ! fail )); then
   work="$(mktemp -d)"
   elf="ps4upload-$version.elf"
-  if ! gh release download "$tag" --dir "$work" --pattern SHA256SUMS --pattern "$elf" >/dev/null 2>&1; then
-    echo "FAIL  could not download SHA256SUMS and $elf"; fail=1
+  if ! gh release download "$tag" --dir "$work" --pattern SHA256SUMS --pattern "$elf" --pattern latest.json >/dev/null 2>&1; then
+    echo "FAIL  could not download SHA256SUMS, $elf and latest.json"; fail=1
   else
+    # The in-app updater's manifest: this version, and a signed file for every computer.
+    if jq -e --arg v "$version" '.version == $v and
+        ((["darwin-aarch64", "darwin-x86_64", "windows-x86_64", "windows-aarch64",
+           "linux-x86_64", "linux-aarch64"]
+          - [.platforms | to_entries[] | select(.value.url != "" and .value.signature != "") | .key])
+         | length == 0)' "$work/latest.json" >/dev/null 2>&1; then
+      echo "ok    latest.json is for $version and signs every computer"
+    else
+      echo "FAIL  latest.json is not for $version, or lacks a signed file for a computer"; fail=1
+    fi
     while IFS= read -r name; do
       [[ -n "$name" && "$name" != SHA256SUMS ]] || continue
       if ! awk '{ sub(/^\*/, "", $2); print $2 }' "$work/SHA256SUMS" | grep -qxF "$name"; then

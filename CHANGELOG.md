@@ -153,7 +153,14 @@ What's new in PS4Upload, written for humans.
   start you can send them again in one click. Not tested on a PS4 yet.
 - **FAQ in the app**, in every language, with a search.
 - **What's new** has its own screen and says when a newer version is out on GitHub, with a link to
-  its release page. The app does not update itself.
+  its release page.
+- **More downloads.** Windows on ARM PCs (`win-arm64` installer and no-install `.zip`), a Linux
+  `.rpm` (Fedora, Bazzite) and a Linux no-install `.zip` whose `PS4Upload.sh` starts the app
+  without FUSE and fixes a window that opens white. Not tried on those systems yet.
+- **Updates from inside the app** on Mac, Windows and Linux: What's new › Install the update
+  downloads the new version, checks that PS4Upload signed it, installs it and restarts the app.
+  It offers only releases marked as the latest. Phones still update from the release page. Not
+  tried end to end yet: the first release with it is the first one it can update to.
 - **Docker and a web UI.** Run PS4Upload on a Linux server and use it from a browser on your
   network: two images for amd64 and arm64, `ghcr.io/phantomptr/ps4upload-engine-webui` (with the
   web UI) and `ghcr.io/phantomptr/ps4upload-engine` (the engine alone), and a ready

@@ -10,6 +10,9 @@
 # (a failed phone build warns and the release ships without it), and the iOS source
 # (altstore.json) needs an .ipa or the previous release's file. A release may carry no file that
 # is on neither list.
+#
+# Required includes the in-app updater's files: latest.json (gen-updater-manifest.py) and the Mac
+# .app.tar.gz it installs. Both need the TAURI_SIGNING_PRIVATE_KEY secret at build time.
 set -euo pipefail
 
 optional=0
@@ -36,23 +39,34 @@ fi
 cat <<EOF
 PS4Upload-$v-mac-arm64.dmg
 PS4Upload-$v-mac-x64.dmg
+PS4Upload-$v-mac-arm64.app.tar.gz
+PS4Upload-$v-mac-x64.app.tar.gz
 PS4Upload-$v-win-x64-setup.exe
 PS4Upload-$v-win-x64.zip
+PS4Upload-$v-win-arm64-setup.exe
+PS4Upload-$v-win-arm64.zip
 PS4Upload-$v-linux-x64.AppImage
 PS4Upload-$v-linux-arm64.AppImage
 PS4Upload-$v-linux-x64.deb
 PS4Upload-$v-linux-arm64.deb
+PS4Upload-$v-linux-x64.rpm
+PS4Upload-$v-linux-arm64.rpm
+PS4Upload-$v-linux-x64.zip
+PS4Upload-$v-linux-arm64.zip
 ps4upload-engine-$v-macos-arm64
 ps4upload-engine-$v-macos-x64
 ps4upload-engine-$v-linux-x64
 ps4upload-engine-$v-linux-arm64
 ps4upload-engine-$v-windows-x64.exe
+ps4upload-engine-$v-windows-arm64.exe
 ps4upload-unrar-$v-macos-arm64
 ps4upload-unrar-$v-macos-x64
 ps4upload-unrar-$v-linux-x64
 ps4upload-unrar-$v-linux-arm64
 ps4upload-unrar-$v-windows-x64.exe
+ps4upload-unrar-$v-windows-arm64.exe
 ps4upload-$v.elf
 LICENSE
 SHA256SUMS
+latest.json
 EOF

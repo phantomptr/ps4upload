@@ -5,7 +5,7 @@
 //! Four plugins: file dialogs (pick what to upload, where to save a
 //! download), file writes (only to a path the user picked in the save dialog: the dialog adds it to
 //! the fs scope), "Show in folder", and system notifications (a job finished or failed while the
-//! app was in the background).
+//! app was in the background); on a computer a fifth, the updater (`updater.rs`).
 //!
 //! Phones (Android, iOS): an app cannot start a second program there, so the engine is linked
 //! into the app as a library and serves on the same 127.0.0.1:19123 from a task of this process
@@ -41,20 +41,34 @@ mod tray {
         }
     }
 }
+#[cfg(desktop)]
+mod updater;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let app = tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_notification::init());
+    #[cfg(desktop)]
+    let builder = builder
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             picked_files::picked_stage,
             picked_files::picked_cancel,
             picked_files::picked_release,
-            tray::tray_configure
-        ])
+            tray::tray_configure,
+            updater::app_relaunch
+        ]);
+    #[cfg(mobile)]
+    let builder = builder.invoke_handler(tauri::generate_handler![
+        picked_files::picked_stage,
+        picked_files::picked_cancel,
+        picked_files::picked_release,
+        tray::tray_configure
+    ]);
+    let app = builder
         .on_window_event(|_window, _event| {
             #[cfg(desktop)]
             tray::on_window_event(_window, _event);
