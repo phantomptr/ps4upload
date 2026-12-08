@@ -1,0 +1,318 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Link } from "react-router";
+import clsx from "clsx";
+import { Check, Copy, Loader2, RefreshCw } from "lucide-react";
+import {
+  EngineError,
+  getHelperLog,
+  getRecentLogs,
+  type EngineLogLine,
+  type HelperLog,
+  type HelperLogFile,
+  type LogLevel,
+} from "../api/engine";
+import { Button } from "../components/Button";
+import { Card, PageHeader } from "../components/Card";
+import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
+import { errorText } from "../lib/errorText";
+import { formatBytes } from "../lib/format";
+import { useTr } from "../state/lang";
+import { useSelectedConsole } from "../state/selectedConsole";
+
+type Tab = "engine" | HelperLogFile;
+
+const TABS: { id: Tab; key: string }[] = [
+  { id: "engine", key: "logs_tab_engine" },
+  { id: "startup", key: "logs_tab_startup" },
+  { id: "stderr", key: "logs_tab_stderr" },
+  { id: "events", key: "logs_tab_events" },
+];
+
+/** The lowest level shown; "all" shows every line. */
+type Filter = "all" | "info" | "warn" | "error";
+
+const RANK: Record<LogLevel, number> = { error: 0, warn: 1, info: 2, debug: 3, trace: 4 };
+const FILTER_RANK: Record<Filter, number> = { all: 4, info: 2, warn: 1, error: 0 };
+
+const ENGINE_REFRESH_MS = 2000;
+
+function shown(lines: EngineLogLine[], filter: Filter): EngineLogLine[] {
+  return lines.filter((l) => RANK[l.level] <= FILTER_RANK[filter]);
+}
+
+function pad(n: number, w = 2): string {
+  return String(n).padStart(w, "0");
+}
+
+function engineLineText(l: EngineLogLine): string {
+  const d = new Date(l.ts);
+  const time = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(), 3)}`;
+  return `${time} ${l.level.toUpperCase().padEnd(5)} ${l.source}: ${l.message}`;
+}
+
+export default function Logs() {
+  const tr = useTr();
+  const ps4 = useSelectedConsole();
+  const [tab, setTab] = useState<Tab>("engine");
+
+  return (
+    <div className="app-page flex flex-col gap-4">
+      <PageHeader title={tr("nav_logs")} description={tr("logs_intro")} />
+      <div role="tablist" aria-label={tr("nav_logs")} className="flex flex-wrap gap-1">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            onClick={() => setTab(t.id)}
+            className={clsx(
+              "rounded-[var(--radius-control)] px-3 py-1.5 text-sm font-medium transition-colors",
+              tab === t.id
+                ? "bg-[var(--color-surface-3)] text-[var(--color-text)]"
+                : "text-[var(--color-muted)] hover:bg-[var(--color-surface-2)]",
+            )}
+          >
+            {tr(t.key)}
+          </button>
+        ))}
+      </div>
+      {tab === "engine" ? (
+        <EngineLog />
+      ) : ps4 ? (
+        <>
+          <ConsoleLine name={ps4.name} addr={ps4.addr} />
+          <HelperLogView key={`${ps4.addr}/${tab}`} addr={ps4.addr} file={tab} />
+        </>
+      ) : (
+        <NeedConsole />
+      )}
+    </div>
+  );
+}
+
+function CopyButton({ text }: { text: string }) {
+  const tr = useTr();
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+  useEffect(() => {
+    if (state === "idle") return;
+    const id = setTimeout(() => setState("idle"), 2000);
+    return () => clearTimeout(id);
+  }, [state]);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setState("copied");
+    } catch {
+      setState("failed");
+    }
+  };
+  return (
+    <Button onClick={() => void copy()} disabled={!text}>
+      {state === "copied" ? <Check className="h-4 w-4" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}
+      {state === "copied" ? tr("logs_copied") : state === "failed" ? tr("logs_copy_failed") : tr("logs_copy")}
+    </Button>
+  );
+}
+
+/** Monospace lines, newest at the bottom; follows new lines unless the user scrolled up. */
+function LogBox({ children, version }: { children: ReactNode; version: unknown }) {
+  const ref = useRef<HTMLPreElement>(null);
+  const follow = useRef(true);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (el && follow.current) el.scrollTop = el.scrollHeight;
+  }, [version]);
+  return (
+    <pre
+      ref={ref}
+      dir="ltr"
+      tabIndex={0}
+      onScroll={(e) => {
+        const el = e.currentTarget;
+        follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+      }}
+      className="max-h-[60vh] min-h-48 overflow-auto rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap break-all"
+    >
+      {children}
+    </pre>
+  );
+}
+
+function EngineLog() {
+  const tr = useTr();
+  const [lines, setLines] = useState<EngineLogLine[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [filter, setFilter] = useState<Filter>("all");
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      getRecentLogs(1000)
+        .then((l) => {
+          if (cancelled) return;
+          setLines(l);
+          setError(null);
+        })
+        .catch((e: unknown) => !cancelled && setError(errorText(tr, e)));
+    };
+    load();
+    const id = setInterval(load, ENGINE_REFRESH_MS);
+    document.addEventListener("visibilitychange", load);
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", load);
+    };
+  }, [tr]);
+
+  const visible = lines ? shown(lines, filter) : [];
+  const text = visible.map(engineLineText).join("\n");
+  const last = visible.length ? visible[visible.length - 1].ts : 0;
+
+  return (
+    <Card
+      title={tr("logs_tab_engine")}
+      actions={
+        <>
+          <select
+            className="min-h-9 rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value as Filter)}
+            aria-label={tr("logs_level")}
+          >
+            <option value="all">{tr("logs_level_all")}</option>
+            <option value="info">{tr("logs_level_info")}</option>
+            <option value="warn">{tr("logs_level_warn")}</option>
+            <option value="error">{tr("logs_level_error")}</option>
+          </select>
+          <CopyButton text={text} />
+        </>
+      }
+    >
+      <p className="mb-3 text-xs text-[var(--color-muted)]">{tr("logs_engine_hint")}</p>
+      {error && (
+        <p role="alert" className="mb-2 text-sm text-[var(--color-bad)]">
+          {error}
+        </p>
+      )}
+      {lines === null && !error ? (
+        <p className="flex items-center gap-2 text-sm text-[var(--color-muted)]">
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+          {tr("checking")}
+        </p>
+      ) : (
+        <LogBox version={`${visible.length}/${last}`}>
+          {visible.length === 0 ? (
+            <span className="text-[var(--color-muted)]">{tr("logs_empty")}</span>
+          ) : (
+            visible.map((l, i) => (
+              <div
+                key={i}
+                className={clsx(
+                  l.level === "error" && "text-[var(--color-bad)]",
+                  l.level === "warn" && "text-[var(--color-warn)]",
+                  (l.level === "debug" || l.level === "trace") && "text-[var(--color-muted)]",
+                )}
+              >
+                {engineLineText(l)}
+              </div>
+            ))
+          )}
+        </LogBox>
+      )}
+    </Card>
+  );
+}
+
+type HelperState =
+  | { state: "loading" }
+  | { state: "ok"; log: HelperLog }
+  | { state: "not_running" }
+  | { state: "missing" }
+  | { state: "error"; text: string };
+
+function HelperLogView({ addr, file }: { addr: string; file: HelperLogFile }) {
+  const tr = useTr();
+  const [s, setS] = useState<HelperState>({ state: "loading" });
+  const [loading, setLoading] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      setS({ state: "ok", log: await getHelperLog(addr, file) });
+    } catch (e) {
+      if (e instanceof EngineError && e.reason === "helper_not_running") setS({ state: "not_running" });
+      else if (e instanceof EngineError && e.reason === "not_found") setS({ state: "missing" });
+      else setS({ state: "error", text: errorText(tr, e) });
+    } finally {
+      setLoading(false);
+    }
+  }, [addr, file, tr]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const tab = TABS.find((t) => t.id === file);
+  const text = s.state === "ok" ? s.log.text : "";
+
+  return (
+    <Card
+      title={tab ? tr(tab.key) : file}
+      actions={
+        <>
+          <Button onClick={() => void load()} disabled={loading}>
+            {loading ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+            ) : (
+              <RefreshCw className="h-4 w-4" aria-hidden />
+            )}
+            {tr("logs_refresh")}
+          </Button>
+          <CopyButton text={text} />
+        </>
+      }
+    >
+      {s.state === "ok" && (
+        <p className="mb-3 text-xs text-[var(--color-muted)]">
+          <span className="font-mono" dir="ltr">
+            {s.log.path}
+          </span>
+          {" · "}
+          {formatBytes(s.log.size)}
+          {s.log.truncated && <> · {tr("logs_truncated")}</>}
+        </p>
+      )}
+      {s.state === "loading" && (
+        <p className="flex items-center gap-2 text-sm text-[var(--color-muted)]">
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+          {tr("checking")}
+        </p>
+      )}
+      {s.state === "not_running" && (
+        <div className="text-sm">
+          <p>{tr("logs_helper_not_running")}</p>
+          <Link
+            to="/connection"
+            className="mt-2 inline-flex font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline"
+          >
+            {tr("open_connection")}
+          </Link>
+        </div>
+      )}
+      {s.state === "missing" && <p className="text-sm text-[var(--color-muted)]">{tr("logs_not_there")}</p>}
+      {s.state === "error" && (
+        <p role="alert" className="text-sm text-[var(--color-bad)]">
+          {s.text}
+        </p>
+      )}
+      {s.state === "ok" && (
+        <LogBox version={s.log}>
+          {s.log.text ? s.log.text : <span className="text-[var(--color-muted)]">{tr("logs_empty")}</span>}
+        </LogBox>
+      )}
+    </Card>
+  );
+}

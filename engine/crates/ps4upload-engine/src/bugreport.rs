@@ -5,8 +5,9 @@
 //!   firmware when it answers.
 //! - `report.md`: the same, readable, with what the person wrote.
 //! - `logs/engine.log`: the end of the engine's log; `logs/app.jsonl`: the app's lines.
-//! - `console/startup.log`, `console/startup.log.old`, `console/stderr.log`: from the PS4's helper
-//!   when it answers (read with `fs.read`, at most [`CONSOLE_LOG_MAX`] each, the end kept).
+//! - `console/startup.log`, `console/startup.log.old`, `console/stderr.log`,
+//!   `console/stderr.log.old`, `console/ava1_events.log`: from the PS4's helper when it answers
+//!   (read with `fs.read`, at most [`CONSOLE_LOG_MAX`] each, the end kept).
 //!
 //! Masked in every file: IPv4 and bracketed IPv6 addresses (`<ip-1>`, the same number for the
 //! same address everywhere), MAC addresses (`<mac>`), home folders (`/Users/<name>`,
@@ -31,6 +32,8 @@ pub const CONSOLE_LOGS: &[(&str, &str)] = &[
     ("/data/ps4upload/startup.log", "console/startup.log"),
     ("/data/ps4upload/startup.log.old", "console/startup.log.old"),
     ("/data/ps4upload/stderr.log", "console/stderr.log"),
+    ("/data/ps4upload/stderr.log.old", "console/stderr.log.old"),
+    ("/data/ps4upload/ava1_events.log", "console/ava1_events.log"),
 ];
 
 fn is_word(b: u8) -> bool {
@@ -289,20 +292,25 @@ pub struct Written {
     pub bytes: u64,
 }
 
-/// The end of a console file (at most [`CONSOLE_LOG_MAX`] bytes); `None` when it cannot be read.
-async fn console_tail(client: &Client, addr: &str, path: &str) -> Option<Vec<u8>> {
-    let st = client.fs_stat(addr, path).await.ok()?;
-    let mut offset = st.size.saturating_sub(CONSOLE_LOG_MAX);
+/// The end of a console file: its size and its last `max` bytes (all of it when shorter).
+pub(crate) async fn console_tail(
+    client: &Client,
+    addr: &str,
+    path: &str,
+    max: u64,
+) -> Result<(u64, Vec<u8>), ava1::Ava1Error> {
+    let size = client.fs_stat(addr, path).await?.size;
+    let mut offset = size.saturating_sub(max);
     let mut out = Vec::new();
     loop {
         let r = client
             .fs_read(addr, path, offset, ps4upload_ava1::gen::FS_READ_MAX)
-            .await
-            .ok()?;
+            .await?;
         offset += r.data.len() as u64;
         out.extend_from_slice(&r.data);
-        if r.eof != 0 || r.data.is_empty() || out.len() as u64 >= CONSOLE_LOG_MAX {
-            return Some(out);
+        if r.eof != 0 || r.data.is_empty() || out.len() as u64 >= max {
+            out.truncate(max as usize);
+            return Ok((size, out));
         }
     }
 }
@@ -331,7 +339,7 @@ pub async fn build(
     if let (Some(c), Some(addr)) = (client, req.addr.as_deref()) {
         if status.is_some() {
             for (remote, name) in CONSOLE_LOGS {
-                if let Some(b) = console_tail(c, addr, remote).await {
+                if let Ok((_, b)) = console_tail(c, addr, remote, CONSOLE_LOG_MAX).await {
                     let text = red.text(&String::from_utf8_lossy(&b));
                     console_files.push(*name);
                     files.push((name.to_string(), text.into_bytes()));

@@ -477,6 +477,63 @@ pub async fn logs_recent(Query(q): Query<LogsQuery>) -> Response {
     Json(json!({ "lines": crate::logs::recent(limit) })).into_response()
 }
 
+/// The helper's logs `GET /api/ps4/logs` can show, by the name the app asks for.
+pub const HELPER_LOGS: &[(&str, &str)] = &[
+    ("startup", "/data/ps4upload/startup.log"),
+    ("stderr", "/data/ps4upload/stderr.log"),
+    ("events", "/data/ps4upload/ava1_events.log"),
+];
+/// How much of a helper log is read by default, and at most.
+pub const HELPER_LOG_TAIL: u64 = 64 << 10;
+pub const HELPER_LOG_TAIL_MAX: u64 = 1 << 20;
+
+#[derive(Deserialize)]
+pub struct HelperLogQuery {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+    file: Option<String>,
+    tail: Option<u64>,
+}
+
+/// `GET /api/ps4/logs?addr=&file=startup|stderr|events&tail=65536`: the end of one of the
+/// helper's logs, read over AVA1. A cut start begins at the next whole line.
+pub async fn helper_log(State(st): State<AppState>, Query(q): Query<HelperLogQuery>) -> Response {
+    let (c, addr) = match client_and_addr(&st, q.addr) {
+        Ok(v) => v,
+        Err(r) => return *r,
+    };
+    let name = q.file.as_deref().unwrap_or("startup").trim();
+    let Some((file, path)) = HELPER_LOGS.iter().find(|(n, _)| *n == name) else {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "file is startup, stderr or events",
+        );
+    };
+    let tail = q
+        .tail
+        .unwrap_or(HELPER_LOG_TAIL)
+        .clamp(1, HELPER_LOG_TAIL_MAX);
+    let (size, mut bytes) = match crate::bugreport::console_tail(&c, &addr, path, tail).await {
+        Ok(v) => v,
+        Err(e) => return ava1_err(&e),
+    };
+    let truncated = size > bytes.len() as u64;
+    if truncated {
+        if let Some(nl) = bytes.iter().position(|b| *b == b'\n') {
+            bytes.drain(..=nl);
+        }
+    }
+    Json(json!({
+        "file": file,
+        "path": path,
+        "size": size,
+        "text": String::from_utf8_lossy(&bytes),
+        "truncated": truncated,
+    }))
+    .into_response()
+}
+
 /// `POST /api/bugreport {addr?, what_happened?, app_log?}`
 pub async fn bugreport(
     State(st): State<AppState>,

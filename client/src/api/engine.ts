@@ -484,3 +484,68 @@ export async function createBugReport(
   if (!path) throw new EngineError("bad_response", "/api/bugreport: no path");
   return { path, name: str(json, "name") ?? path.replace(/^.*[\\/]/, ""), bytes: num(json.bytes) };
 }
+
+// ---------------------------------------------------------------- Logs
+
+export type LogLevel = "error" | "warn" | "info" | "debug" | "trace";
+
+const LOG_LEVELS: readonly string[] = ["error", "warn", "info", "debug", "trace"];
+
+export interface EngineLogLine {
+  /** Milliseconds since 1970. */
+  ts: number;
+  level: LogLevel;
+  source: string;
+  message: string;
+}
+
+/** The engine's own recent log lines, oldest first. */
+export async function getRecentLogs(limit = 500, opts?: RequestOptions): Promise<EngineLogLine[]> {
+  const json = obj(await request(`/api/logs/recent?limit=${limit}`, { timeoutMs: 4000, ...opts }));
+  const list = Array.isArray(json.lines) ? json.lines : [];
+  const out: EngineLogLine[] = [];
+  for (const item of list) {
+    const o = obj(item);
+    const level = typeof o.level === "string" && LOG_LEVELS.includes(o.level) ? o.level : "info";
+    out.push({
+      ts: num(o.ts),
+      level: level as LogLevel,
+      source: str(o, "source") ?? "",
+      message: typeof o.message === "string" ? o.message : "",
+    });
+  }
+  return out;
+}
+
+/** The helper's logs on the PS4: startup.log, stderr.log, ava1_events.log. */
+export type HelperLogFile = "startup" | "stderr" | "events";
+
+export interface HelperLog {
+  file: HelperLogFile;
+  /** Where it is on the PS4. */
+  path: string;
+  /** The whole file's size; `text` is its end. */
+  size: number;
+  text: string;
+  /** Only the end of the file is in `text`. */
+  truncated: boolean;
+}
+
+/** The end of one of the helper's logs (at most `tail` bytes). */
+export async function getHelperLog(
+  addr: string,
+  file: HelperLogFile,
+  tail = 65536,
+  opts?: RequestOptions,
+): Promise<HelperLog> {
+  const json = obj(
+    await request(`/api/ps4/logs?addr=${q(addr)}&file=${file}&tail=${tail}`, { timeoutMs: 15000, ...opts }),
+  );
+  return {
+    file,
+    path: str(json, "path") ?? "",
+    size: num(json.size),
+    text: typeof json.text === "string" ? json.text : "",
+    truncated: json.truncated === true,
+  };
+}
