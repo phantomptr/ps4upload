@@ -79,6 +79,12 @@ const de: Translations = {
   show_in_folder: "Im Ordner zeigen",
   show_in_folder_failed: "Der Ordner konnte nicht geöffnet werden.",
   dialog_failed: "Das Dateifenster konnte nicht geöffnet werden.",
+  picked_preparing: "{name} wird in die App kopiert…",
+  picked_count: "({index} von {count})",
+  picked_progress: "{done} von {total}",
+  picked_copy_hint: "Auf einem Handy wird jede gewählte Datei zuerst in die App kopiert, das Handy braucht also so viel freien Speicher. Die Kopie wird gelöscht, sobald der Auftrag fertig ist.",
+  picked_failed: "Die gewählte Datei konnte nicht in die App kopiert werden: {error}",
+  picked_no_room: "Auf diesem Handy ist nicht genug Speicher frei, um die gewählte Datei zu kopieren. Schaffe Platz und wähle sie erneut. ({error})",
   // Files
   files_intro: "Durchsuche die Dateien deiner PS4, lade sie herunter oder lade Dateien und Ordner von diesem Gerät hoch.",
   files_location: "Ort",

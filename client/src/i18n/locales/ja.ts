@@ -79,6 +79,12 @@ const ja: Translations = {
   show_in_folder: "フォルダーで表示",
   show_in_folder_failed: "フォルダーを開けませんでした。",
   dialog_failed: "ファイル選択画面を開けませんでした。",
+  picked_preparing: "{name} をアプリにコピーしています…",
+  picked_count: "({count} 件中 {index} 件目)",
+  picked_progress: "{done} / {total}",
+  picked_copy_hint: "スマートフォンでは、選んだファイルはまずアプリにコピーされるため、その分の空き容量が必要です。コピーは作業が終わると削除されます。",
+  picked_failed: "選んだファイルをアプリにコピーできませんでした: {error}",
+  picked_no_room: "このスマートフォンには、選んだファイルをコピーするだけの空き容量がありません。容量を空けてから、もう一度選んでください。({error})",
   // Files
   files_intro: "PS4 のファイルを見たりダウンロードしたり、このデバイスからファイルやフォルダーをアップロードしたりできます。",
   files_location: "場所",

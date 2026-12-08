@@ -23,6 +23,8 @@ tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2.9.0"
 tauri-plugin-fs = "2.8.0"
 tauri-plugin-opener = "2.7.2"
+# The replies and progress events of our own commands (picked_files.rs).
+serde = { version = "1", features = ["derive"] }
 # The engine sidecar: spawn, readiness probe over a plain TCP GET (no HTTP client crate), stop.
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "process", "time", "macros", "io-util", "net", "sync"] }
 

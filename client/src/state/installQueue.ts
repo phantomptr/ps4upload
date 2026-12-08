@@ -13,6 +13,7 @@ import {
   uninstall,
 } from "../api/engine";
 import { logAction } from "../lib/appLog";
+import { watchInstallCopies } from "../lib/pickedFiles";
 import { explainError, explainInstallCode } from "../lib/errorText";
 import { useActivity } from "./activity";
 import { tr } from "./lang";
@@ -80,6 +81,10 @@ export const useInstallQueue = create<InstallQueueStore>((set, get) => ({
 function problemWords(p: InstallProblem): string {
   return [tr(p.key, p.params), p.also ? tr(p.also) : ""].filter(Boolean).join(" ");
 }
+
+// A package picked on a phone was copied into the app: the copy goes once it is installed or off
+// the list.
+watchInstallCopies((cb) => useInstallQueue.subscribe(cb));
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 

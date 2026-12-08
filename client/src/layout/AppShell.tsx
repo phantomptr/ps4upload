@@ -1,5 +1,6 @@
 import { Link, NavLink, Outlet } from "react-router";
 import { useTr } from "../state/lang";
+import { PickedFilesBar } from "../components/PickedFilesBar";
 import { ThanksButton } from "../components/SupportButton";
 import { Toaster } from "../components/Toaster";
 import { PhoneRunningPill, SidebarRunning, useRunning } from "../components/RunningJobs";
@@ -64,6 +65,7 @@ export default function AppShell() {
 
       <PhoneRunningPill />
       <Toaster />
+      <PickedFilesBar />
 
       <nav
         aria-label={tr("nav_label")}

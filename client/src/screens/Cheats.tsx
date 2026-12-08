@@ -18,6 +18,7 @@ import { baseName, cheatBadge, filterCheatGames, followTransfer, type CheatFilte
 import { isDesktopApp, pickCheatFiles } from "../lib/desktop";
 import { errorText, explainReason, needsConnection, plainText, withDetails } from "../lib/errorText";
 import { initials } from "../lib/games";
+import { releaseAfterTransfer, releaseCopy } from "../lib/pickedFiles";
 import { useTr, type Translator } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
 
@@ -106,8 +107,10 @@ function CheatsView({ addr }: { addr: string }) {
       try {
         for (const row of fresh) {
           logAction(`cheats: add ${baseName(row.path)}`);
+          let transfer: string | null = null;
           try {
             const a = await addCheatFile(addr, row.path);
+            transfer = a.id;
             const end = await followTransfer(a.id, () => listTransfers());
             if (end.state === "done") {
               update(row.key, { state: "done", dest: a.dest });
@@ -120,6 +123,10 @@ function CheatsView({ addr }: { addr: string }) {
             }
           } catch (e) {
             update(row.key, addError(tr, e));
+          } finally {
+            // A file picked on a phone was copied into the app: the copy goes once its job is over.
+            if (transfer) releaseAfterTransfer(transfer, row.path);
+            else releaseCopy(row.path);
           }
         }
       } finally {

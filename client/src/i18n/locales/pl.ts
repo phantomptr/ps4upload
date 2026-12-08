@@ -79,6 +79,12 @@ const pl: Translations = {
   show_in_folder: "Pokaż w folderze",
   show_in_folder_failed: "Nie udało się otworzyć folderu.",
   dialog_failed: "Nie udało się otworzyć okna wyboru plików.",
+  picked_preparing: "Kopiowanie {name} do aplikacji…",
+  picked_count: "({index} z {count})",
+  picked_progress: "{done} z {total}",
+  picked_copy_hint: "Na telefonie każdy wybrany plik jest najpierw kopiowany do aplikacji, więc telefon potrzebuje tyle wolnego miejsca. Kopia jest usuwana po zakończeniu zadania.",
+  picked_failed: "Nie udało się skopiować wybranego pliku do aplikacji: {error}",
+  picked_no_room: "Na tym telefonie jest za mało wolnego miejsca, by skopiować wybrany plik. Zwolnij trochę miejsca i wybierz go ponownie. ({error})",
   // Files
   files_intro: "Przeglądaj pliki na PS4, pobieraj je albo wysyłaj pliki i foldery z tego urządzenia.",
   files_location: "Lokalizacja",

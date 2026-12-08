@@ -42,6 +42,14 @@ add `https://github.com/phantomptr/ps4upload/releases/latest/download/altstore.j
 
 If the app doesn't find your PS4 by itself, type the PS4's address on the Connection screen.
 
+**Files from the phone.** Files › Upload, Install (a .pkg), Cheats › Add and Payloads › Send take
+files from the phone's own file picker. On a phone the app first copies each picked file into
+itself (a bar shows how far it got, with a Cancel button), so the phone needs as much free space
+as the file takes; a big game package takes a while. The copy is removed once the upload,
+install, cheat or payload is done or removed from its list (a failed upload keeps its copy so it
+can be tried again), and anything left over is removed the next time the app starts. Folders can't
+be picked on a phone: pick the files. Not tested on a phone with a PS4 yet.
+
 ## Building
 
 ```bash

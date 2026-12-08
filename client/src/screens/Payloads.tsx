@@ -9,6 +9,7 @@ import { track } from "../state/activity";
 import { isDesktopApp, pickPayload } from "../lib/desktop";
 import { errorText, withDetails } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
+import { isPhoneCopy, releaseCopy } from "../lib/pickedFiles";
 import {
   ELF_LOADER_PORT,
   fileName,
@@ -83,18 +84,22 @@ function PayloadsView({ addr }: { addr: string }) {
     setNotice(null);
     logAction(`payload: send ${fileName(path)} to port ${port}`);
     const entry: RecentPayload = { path, lastSent: Date.now(), port };
+    // A file picked on a phone was copied into the app for this one send: the copy goes after it,
+    // so it is not kept in the recent list (sending it again means picking it again).
+    const copy = isPhoneCopy(path);
     try {
       const sent = await track("payload", fileName(path), { addr, detail: String(port) }, () =>
         sendPayloadFile(addr, path, port),
       );
-      record({ ...entry, ok: true, bytes: sent.bytes });
+      if (!copy) record({ ...entry, ok: true, bytes: sent.bytes });
       setNotice({ ok: true, text: tr("payloads_sent", { size: formatBytes(sent.bytes), port: sent.port }) });
     } catch (e) {
       const text = sendError(tr, e, port);
-      record({ ...entry, ok: false, error: text });
+      if (!copy) record({ ...entry, ok: false, error: text });
       setNotice({ ok: false, text });
     } finally {
       setSending(null);
+      releaseCopy(path);
     }
   };
 

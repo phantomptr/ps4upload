@@ -79,6 +79,12 @@ const ko: Translations = {
   show_in_folder: "폴더에서 보기",
   show_in_folder_failed: "폴더를 열지 못했습니다.",
   dialog_failed: "파일 창을 열지 못했습니다.",
+  picked_preparing: "{name}을(를) 앱으로 복사하는 중…",
+  picked_count: "({count}개 중 {index}번째)",
+  picked_progress: "{done} / {total}",
+  picked_copy_hint: "휴대폰에서는 선택한 파일을 먼저 앱으로 복사하므로 그만큼의 여유 공간이 필요합니다. 복사본은 작업이 끝나면 삭제됩니다.",
+  picked_failed: "선택한 파일을 앱으로 복사하지 못했습니다: {error}",
+  picked_no_room: "이 휴대폰에 선택한 파일을 복사할 여유 공간이 부족합니다. 공간을 확보한 뒤 다시 선택하세요. ({error})",
   // Files
   files_intro: "PS4의 파일을 둘러보고 다운로드하거나, 이 기기에서 파일과 폴더를 업로드하세요.",
   files_location: "위치",

@@ -79,6 +79,12 @@ const zhCN: Translations = {
   show_in_folder: "在文件夹中显示",
   show_in_folder_failed: "无法打开文件夹。",
   dialog_failed: "无法打开文件窗口。",
+  picked_preparing: "正在将 {name} 复制到应用中…",
+  picked_count: "（第 {index} 个，共 {count} 个）",
+  picked_progress: "{done} / {total}",
+  picked_copy_hint: "在手机上，所选的每个文件都会先复制到应用中，所以手机需要同样大小的可用空间。任务结束后副本会被删除。",
+  picked_failed: "无法将所选文件复制到应用中：{error}",
+  picked_no_room: "这部手机的可用空间不足，无法复制所选文件。请释放一些空间后重新选择。（{error}）",
   // Files
   files_intro: "浏览 PS4 上的文件并下载，或从本设备上传文件和文件夹。",
   files_location: "位置",

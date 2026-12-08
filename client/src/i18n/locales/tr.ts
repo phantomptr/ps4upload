@@ -79,6 +79,12 @@ const tr: Translations = {
   show_in_folder: "Klasörde göster",
   show_in_folder_failed: "Klasör açılamadı.",
   dialog_failed: "Dosya penceresi açılamadı.",
+  picked_preparing: "{name} uygulamaya kopyalanıyor…",
+  picked_count: "({count} dosyadan {index}.)",
+  picked_progress: "{done} / {total}",
+  picked_copy_hint: "Telefonda seçilen her dosya önce uygulamaya kopyalanır, bu yüzden telefonda o kadar boş alan gerekir. Kopya, iş bitince silinir.",
+  picked_failed: "Seçilen dosya uygulamaya kopyalanamadı: {error}",
+  picked_no_room: "Bu telefonda seçilen dosyayı kopyalamak için yeterli boş alan yok. Biraz yer açıp dosyayı yeniden seçin. ({error})",
   // Files
   files_intro: "PS4'ündeki dosyalara göz at, onları indir ya da bu cihazdan dosya ve klasör yükle.",
   files_location: "Konum",

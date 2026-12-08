@@ -79,6 +79,12 @@ const zhTW: Translations = {
   show_in_folder: "在資料夾中顯示",
   show_in_folder_failed: "無法開啟資料夾。",
   dialog_failed: "無法開啟檔案視窗。",
+  picked_preparing: "正在將 {name} 複製到 App 中…",
+  picked_count: "（第 {index} 個，共 {count} 個）",
+  picked_progress: "{done} / {total}",
+  picked_copy_hint: "在手機上，選取的每個檔案都會先複製到 App 中，所以手機需要同樣大小的可用空間。工作結束後副本會被刪除。",
+  picked_failed: "無法將選取的檔案複製到 App 中：{error}",
+  picked_no_room: "這支手機的可用空間不足，無法複製選取的檔案。請釋出一些空間後重新選取。（{error}）",
   // Files
   files_intro: "瀏覽 PS4 上的檔案並下載，或從這台裝置上傳檔案和資料夾。",
   files_location: "位置",

@@ -79,6 +79,12 @@ const fr: Translations = {
   show_in_folder: "Afficher dans le dossier",
   show_in_folder_failed: "Impossible d'ouvrir le dossier.",
   dialog_failed: "Impossible d'ouvrir la fenêtre de fichiers.",
+  picked_preparing: "Copie de {name} dans l’app…",
+  picked_count: "({index} sur {count})",
+  picked_progress: "{done} sur {total}",
+  picked_copy_hint: "Sur un téléphone, chaque fichier choisi est d’abord copié dans l’app : le téléphone a besoin d’autant d’espace libre. La copie est supprimée une fois la tâche terminée.",
+  picked_failed: "Impossible de copier le fichier choisi dans l’app : {error}",
+  picked_no_room: "Pas assez d’espace libre sur ce téléphone pour copier le fichier choisi. Libérez de l’espace et choisissez-le de nouveau. ({error})",
   // Files
   files_intro: "Parcourez les fichiers de votre PS4, téléchargez-les, ou envoyez des fichiers et des dossiers depuis cet appareil.",
   files_location: "Emplacement",
