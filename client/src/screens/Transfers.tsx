@@ -33,7 +33,7 @@ export default function Transfers() {
     if (!(await retry(t.id)) || isFollowed(t.id)) return;
     const act = useActivity
       .getState()
-      .start("upload", localBaseName(t.src), { addr: t.addr, detail: t.dest, transfers: [t.id] });
+      .start(t.archive ? "extract" : "upload", localBaseName(t.src), { addr: t.addr, detail: t.dest, transfers: [t.id] });
     followTransfers(act, [t.id]);
   };
 
@@ -95,7 +95,7 @@ export default function Transfers() {
                     {localBaseName(t.src)}
                   </p>
                   <p className="truncate text-xs text-[var(--color-muted)]">
-                    {tr("transfer_to", { name: consoleName(t.addr) })}{" "}
+                    {tr(t.archive ? "transfer_extract_to" : "transfer_to", { name: consoleName(t.addr) })}{" "}
                     <span className="font-mono" dir="ltr">
                       {t.dest}
                     </span>
@@ -149,7 +149,9 @@ export default function Transfers() {
                   {plainText(tr, explainReason(t.reason, t.error))}
                 </p>
               )}
-              {t.state === "failed" && <p className="text-xs text-[var(--color-muted)]">{tr("retry_resumes")}</p>}
+              {t.state === "failed" && !t.archive && (
+                <p className="text-xs text-[var(--color-muted)]">{tr("retry_resumes")}</p>
+              )}
               {actionError && (
                 <p role="alert" className="text-sm text-[var(--color-bad)]">
                   {plainText(tr, actionError)}

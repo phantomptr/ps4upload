@@ -6,6 +6,8 @@ import {
   EngineError,
   cancelJob,
   cancelTransfer,
+  checkArchive,
+  createArchiveTransfer,
   createBugReport,
   createTransfer,
   deletePath,
@@ -395,6 +397,50 @@ describe("v0.1 routes", () => {
       [`${ENGINE_URL}/api/transfers/t1/cancel`, "POST"],
       [`${ENGINE_URL}/api/transfers/t1/retry`, "POST"],
     ]);
+  });
+
+  it("archives: check, create, and the transfer's format", async () => {
+    const c = answering(
+      200,
+      '{"format":"rar","files":12,"bytes":5000,"free_bytes":9000,"fits":true}',
+    );
+    await expect(
+      checkArchive(A, "/Users/me/game.part1.rar", "/data/x", "pw", {
+        fetchImpl: c.fetchImpl,
+      }),
+    ).resolves.toEqual({ format: "rar", files: 12, bytes: 5000, freeBytes: 9000, fits: true });
+    expect(c.calls[0]).toEqual({
+      url: `${ENGINE_URL}/api/transfers/archive/check`,
+      method: "POST",
+      body: { addr: A, archive: "/Users/me/game.part1.rar", dest: "/data/x", password: "pw" },
+    });
+    // Free space the engine could not read.
+    const u = answering(200, '{"format":"zip","files":1,"bytes":5,"free_bytes":null,"fits":null}');
+    const unknown = await checkArchive(A, "/a.zip", "/data", undefined, { fetchImpl: u.fetchImpl });
+    expect(unknown.freeBytes).toBeNull();
+    expect(unknown.fits).toBeNull();
+    // No password: none is sent.
+    const k = answering(200, '{"id":"t9"}');
+    await expect(
+      createArchiveTransfer(A, "/a.zip", "/data", "", { fetchImpl: k.fetchImpl }),
+    ).resolves.toBe("t9");
+    expect(k.calls[0]).toEqual({
+      url: `${ENGINE_URL}/api/transfers/archive`,
+      method: "POST",
+      body: { addr: A, archive: "/a.zip", dest: "/data" },
+    });
+    const f = answering(
+      507,
+      '{"error":"needs 5 GB, 1 GB free","reason":"no_room"}',
+    );
+    const err = await failure(createArchiveTransfer(A, "/a.zip", "/data", undefined, { fetchImpl: f.fetchImpl }));
+    expect(err.reason).toBe("no_room");
+    const l = answering(
+      200,
+      '{"transfers":[{"id":"t1","state":"running","archive":"7z"},{"id":"t2","state":"done","archive":null}]}',
+    );
+    const list = await listTransfers({ fetchImpl: l.fetchImpl });
+    expect(list.map((t) => t.archive)).toEqual(["7z", undefined]);
   });
 
   it("bug report sends only what it has, in the engine's field names", async () => {

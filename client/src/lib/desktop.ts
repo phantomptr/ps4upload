@@ -72,6 +72,20 @@ export async function pickPayload(title: string, filterName: string): Promise<st
   return (await toLocalPaths([picked]))[0] ?? null;
 }
 
+/** Pick one archive (.zip, .7z, or a multi-part .rar's first part) to upload and extract; null
+ *  when the dialog was closed. On a phone a file of another kind is not copied: its bare name
+ *  comes back, which the Files screen turns down. */
+export async function pickArchive(title: string, filterName: string): Promise<string | null> {
+  const picked = await open({
+    multiple: false,
+    directory: false,
+    title,
+    filters: typeFilter(filterName, ["zip", "7z", "rar", "ZIP", "7Z", "RAR"]),
+  });
+  if (typeof picked !== "string") return null;
+  return (await toLocalPaths([picked], { accept: ["zip", "7z", "rar"] }))[0] ?? null;
+}
+
 /** Pick a folder to upload; [] when the dialog was closed. */
 export async function pickFolder(title: string): Promise<string[]> {
   return asList(await open({ multiple: true, directory: true, title }));

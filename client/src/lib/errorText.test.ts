@@ -51,6 +51,30 @@ describe("engine reasons", () => {
     expect(explainError(http(409, reason)).key).toBe(key);
   });
 
+  it.each([
+    ["archive_unsupported", "err_archive_unsupported"],
+    ["archive_damaged", "err_archive_damaged"],
+    ["archive_unsafe", "err_archive_unsafe"],
+    ["archive_encrypted", "err_archive_encrypted"],
+    ["archive_password_required", "err_archive_password_required"],
+    ["archive_password_wrong", "err_archive_password_wrong"],
+    ["archive_part_missing", "err_archive_part_missing"],
+    ["archive_rar_missing", "err_archive_rar_missing"],
+  ])("archive: %s", (reason, key) => {
+    expect(explainError(http(422, reason)).key).toBe(key);
+    // A failed archive upload in the transfer list says the same.
+    expect(explainReason(reason, "x").key).toBe(key);
+  });
+
+  it("a missing .rar part keeps the file's name in the details", () => {
+    const p = explainError(http(422, "archive_part_missing", "game.part3.rar is missing"));
+    expect(p.details).toBe("archive_part_missing · game.part3.rar is missing");
+  });
+
+  it("an archive that does not fit is the usual out-of-space sentence", () => {
+    expect(explainError(http(507, "no_room", "needs 5 GB")).key).toBe("err_no_space");
+  });
+
   it("keeps the reason and the engine's words as details", () => {
     const p = explainError(http(502, "helper_not_running", "nothing answers on port 9130"));
     expect(p.details).toBe("helper_not_running · nothing answers on port 9130");

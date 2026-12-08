@@ -759,6 +759,15 @@ export interface Transfer {
   error?: string;
   /** Why it failed, as the engine's token (`no_room`, `helper_not_running`, `source`...). */
   reason?: string;
+  /** An archive extracted into `dest` on the way (`src` is the archive); unset for a plain file
+   *  or folder upload. */
+  archive?: ArchiveFormat;
+}
+
+export type ArchiveFormat = "zip" | "7z" | "rar";
+
+function archiveFormat(v: unknown): ArchiveFormat | undefined {
+  return v === "zip" || v === "7z" || v === "rar" ? v : undefined;
 }
 
 const TRANSFER_STATES: readonly string[] = [
@@ -790,6 +799,7 @@ export function parseTransfer(v: unknown): Transfer | null {
     speedBps: num(o.speed_bps),
     error: str(o, "error"),
     reason: str(o, "reason"),
+    archive: archiveFormat(o.archive),
   };
 }
 
@@ -809,6 +819,71 @@ export async function createTransfer(
   );
   const id = str(json, "id");
   if (!id) throw new EngineError("bad_response", "/api/transfers: no id");
+  return id;
+}
+
+/** What extracting an archive into a PS4 folder would take (nothing is written). */
+export interface ArchiveCheck {
+  format: ArchiveFormat;
+  files: number;
+  /** The unpacked size. */
+  bytes: number;
+  /** Free space in the folder on the PS4; null when it could not be read. */
+  freeBytes: number | null;
+  /** null when the free space could not be read. */
+  fits: boolean | null;
+}
+
+/** The body of both archive calls; the password only when there is one. */
+function archiveBody(addr: string, archive: string, dest: string, password?: string) {
+  return password ? { addr, archive, dest, password } : { addr, archive, dest };
+}
+
+/** Read the archive `archive` (a path on this computer: a .zip, a .7z, or a .rar's first part)
+ *  and say what extracting it into the PS4 folder `dest` takes. `password`: a .rar's only. */
+export async function checkArchive(
+  addr: string,
+  archive: string,
+  dest: string,
+  password?: string,
+  opts?: RequestOptions,
+): Promise<ArchiveCheck> {
+  const json = obj(
+    await request("/api/transfers/archive/check", {
+      method: "POST",
+      json: archiveBody(addr, archive, dest, password),
+      ...opts,
+    }),
+  );
+  const format = archiveFormat(json.format);
+  if (!format) throw new EngineError("bad_response", "/api/transfers/archive/check: no format");
+  return {
+    format,
+    files: num(json.files),
+    bytes: num(json.bytes),
+    freeBytes: typeof json.free_bytes === "number" ? json.free_bytes : null,
+    fits: typeof json.fits === "boolean" ? json.fits : null,
+  };
+}
+
+/** Upload the archive `archive` and extract it into the PS4 folder `dest` on the way (files with
+ *  the same names are replaced). A transfer like {@link createTransfer}'s. */
+export async function createArchiveTransfer(
+  addr: string,
+  archive: string,
+  dest: string,
+  password?: string,
+  opts?: RequestOptions,
+): Promise<string> {
+  const json = obj(
+    await request("/api/transfers/archive", {
+      method: "POST",
+      json: archiveBody(addr, archive, dest, password),
+      ...opts,
+    }),
+  );
+  const id = str(json, "id");
+  if (!id) throw new EngineError("bad_response", "/api/transfers/archive: no id");
   return id;
 }
 

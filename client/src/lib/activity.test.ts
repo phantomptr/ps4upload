@@ -67,6 +67,8 @@ describe("matches", () => {
     expect(matches(entry("1", { kind: "install_file" }), "install", "all")).toBe(true);
     expect(matches(entry("1", { kind: "payload" }), "send", "all")).toBe(true);
     expect(matches(entry("1", { kind: "helper" }), "upload", "all")).toBe(false);
+    // An archive extracted on the way is an upload.
+    expect(matches(entry("1", { kind: "extract" }), "upload", "all")).toBe(true);
     expect(matches(entry("1", { outcome: "failed" }), "all", "failed")).toBe(true);
     expect(matches(entry("1", { outcome: "failed" }), "all", "done")).toBe(false);
   });

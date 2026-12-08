@@ -11,6 +11,8 @@ export const MAX_ENTRIES = 100;
 
 export type ActivityKind =
   | "upload"
+  /** An archive uploaded and extracted into a PS4 folder on the way. */
+  | "extract"
   | "download"
   /** Stream & install: a package on this computer. */
   | "install"
@@ -26,6 +28,7 @@ export type ActivityKind =
 
 export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   "upload",
+  "extract",
   "download",
   "install",
   "install_file",
@@ -79,6 +82,7 @@ export const KIND_FILTERS: readonly KindFilter[] = [
 
 const KIND_GROUP: Record<ActivityKind, Exclude<KindFilter, "all">> = {
   upload: "upload",
+  extract: "upload",
   download: "download",
   install: "install",
   install_file: "install",

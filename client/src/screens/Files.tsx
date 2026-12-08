@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Download,
   File as FileIcon,
+  FileArchive,
   FilePlus,
   Folder,
   FolderInput,
@@ -19,7 +20,10 @@ import {
   X,
 } from "lucide-react";
 import {
+  EngineError,
   cancelJob,
+  checkArchive,
+  createArchiveTransfer,
   createTransfer,
   deletePath,
   downloadUrl,
@@ -28,6 +32,7 @@ import {
   listJobs,
   makeDir,
   renamePath,
+  type ArchiveCheck,
   type FreeSpace,
   type FsEntry,
 } from "../api/engine";
@@ -37,9 +42,11 @@ import { Dialog } from "../components/Dialog";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { ProgressBar } from "../components/ProgressBar";
 import { logAction } from "../lib/appLog";
+import { isArchivePath, needsPassword, roomFor } from "../lib/archive";
 import {
   downloadToPath,
   isDesktopApp,
+  pickArchive,
   pickFiles,
   pickFolder,
   pickSavePath,
@@ -92,6 +99,12 @@ interface DownloadState {
 
 type Notice = { tone: "good" | "bad"; text: string; toTransfers?: boolean; toInstall?: boolean };
 
+/** An archive on this computer to extract into a PS4 folder. */
+interface ArchiveAsk {
+  src: string;
+  dest: string;
+}
+
 export default function Files() {
   const tr = useTr();
   const ps4 = useSelectedConsole();
@@ -134,6 +147,7 @@ function Browser({ addr }: { addr: string }) {
   const [download, setDownload] = useState<DownloadState | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [dragOver, setDragOver] = useState(false);
+  const [archive, setArchive] = useState<ArchiveAsk | null>(null);
   const addInstall = useInstallQueue((s) => s.add);
   const pathRef = useRef(path);
   useEffect(() => {
@@ -261,6 +275,46 @@ function Browser({ addr }: { addr: string }) {
     } catch (e) {
       setNotice({ tone: "bad", text: withDetails(tr, "dialog_failed", e) });
     }
+  };
+
+  // ------------------------------------------------------------ archive (extracted on the way)
+
+  const askArchive = (src: string) => {
+    if (!isArchivePath(src)) {
+      // A phone's file of another kind comes back as its bare name, not copied.
+      releaseCopy(src);
+      setNotice({ tone: "bad", text: tr("archive_not_archive") });
+      return;
+    }
+    setArchive({ src, dest: pathRef.current });
+  };
+
+  const chooseArchive = async () => {
+    let picked: string | null;
+    try {
+      picked = await pickArchive(tr("upload_pick_archive"), tr("archive_filter_name"));
+    } catch (e) {
+      setNotice({ tone: "bad", text: withDetails(tr, "dialog_failed", e) });
+      return;
+    }
+    if (picked) askArchive(picked);
+  };
+
+  const closeArchive = () => {
+    if (archive) releaseCopy(archive.src);
+    setArchive(null);
+  };
+
+  /** Starts the extracting upload; throws for the dialog to say why it did not start. The
+   *  password goes to the engine only: never into the log or the history. */
+  const startArchive = async ({ src, dest }: ArchiveAsk, password: string) => {
+    const id = await createArchiveTransfer(addr, src, dest, password || undefined);
+    releaseAfterTransfer(id, src);
+    const { start } = useActivity.getState();
+    followTransfers(start("extract", localBaseName(src), { addr, detail: dest, transfers: [id] }), [id]);
+    logAction(`archive upload: ${src} extracted into ${dest}`);
+    setArchive(null);
+    setNotice({ tone: "good", text: tr("archive_added", { name: localBaseName(src) }), toTransfers: true });
   };
 
   // ------------------------------------------------------------ delete job
@@ -423,13 +477,17 @@ function Browser({ addr }: { addr: string }) {
                     {tr("upload_folder_here")}
                   </Button>
                 )}
+                <Button variant="primary" onClick={() => void chooseArchive()}>
+                  <FileArchive className="h-4 w-4" aria-hidden />
+                  {tr("upload_archive_here")}
+                </Button>
               </>
             )}
           </div>
           {desktop ? (
             <p className="text-xs text-[var(--color-muted)]">{tr(phone ? "picked_copy_hint" : "upload_drop_hint")}</p>
           ) : (
-            <UploadByPath onUpload={(p) => void upload([p])} />
+            <UploadByPath onUpload={(p) => void upload([p])} onArchive={askArchive} />
           )}
         </div>
       </Card>
@@ -699,14 +757,188 @@ function Browser({ addr }: { addr: string }) {
           }}
         />
       )}
+      {archive && (
+        <ArchiveDialog
+          addr={addr}
+          ask={archive}
+          onClose={closeArchive}
+          onStart={(password) => startArchive(archive, password)}
+        />
+      )}
     </div>
   );
 }
 
+type ArchiveStep =
+  | { step: "checking" }
+  | { step: "password"; wrong: boolean }
+  | { step: "ready"; check: ArchiveCheck }
+  | { step: "error"; text: string };
+
+/** Extract an archive into the PS4 folder: read it first (and a .rar's password when it has
+ *  one), say what will happen and whether it fits, then start. */
+function ArchiveDialog({
+  addr,
+  ask,
+  onClose,
+  onStart,
+}: {
+  addr: string;
+  ask: ArchiveAsk;
+  onClose: () => void;
+  onStart: (password: string) => Promise<void>;
+}) {
+  const tr = useTr();
+  const [state, setState] = useState<ArchiveStep>({ step: "checking" });
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [startError, setStartError] = useState<string | null>(null);
+  const name = localBaseName(ask.src);
+
+  const check = useCallback(
+    async (pw: string) => {
+      setState({ step: "checking" });
+      try {
+        setState({ step: "ready", check: await checkArchive(addr, ask.src, ask.dest, pw || undefined) });
+      } catch (e) {
+        const reason = e instanceof EngineError ? e.reason : undefined;
+        if (needsPassword(reason)) setState({ step: "password", wrong: pw !== "" });
+        else setState({ step: "error", text: errorText(tr, e) });
+      }
+    },
+    [addr, ask.src, ask.dest, tr],
+  );
+
+  useEffect(() => {
+    void check("");
+    // Read once when the dialog opens; the password step asks again itself.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const start = async () => {
+    setBusy(true);
+    setStartError(null);
+    try {
+      await onStart(password);
+    } catch (e) {
+      setBusy(false);
+      const reason = e instanceof EngineError ? e.reason : undefined;
+      if (needsPassword(reason)) setState({ step: "password", wrong: password !== "" });
+      else setStartError(errorText(tr, e));
+    }
+  };
+
+  const room = state.step === "ready" ? roomFor(state.check) : null;
+  return (
+    <Dialog title={tr("archive_title", { name })} onClose={onClose}>
+      <div className="flex flex-col gap-3 text-sm">
+        <p className="truncate font-mono text-xs text-[var(--color-muted)]" dir="ltr" title={ask.src}>
+          {ask.src}
+        </p>
+        {state.step === "checking" && (
+          <p className="flex items-center gap-2 text-[var(--color-muted)]">
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+            {tr("archive_checking")}
+          </p>
+        )}
+        {state.step === "password" && (
+          <form
+            className="flex flex-col gap-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (password) void check(password);
+            }}
+          >
+            <p role={state.wrong ? "alert" : undefined} className={state.wrong ? "text-[var(--color-bad)]" : undefined}>
+              {tr(state.wrong ? "err_archive_password_wrong" : "err_archive_password_required")}
+            </p>
+            <label className="flex flex-col gap-1">
+              <span className="text-[var(--color-muted)]">{tr("archive_password")}</span>
+              <input
+                type="password"
+                className={fieldClass}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="off"
+                spellCheck={false}
+                dir="ltr"
+              />
+            </label>
+            <div className="flex justify-end gap-2">
+              <Button onClick={onClose}>{tr("cancel")}</Button>
+              <Button type="submit" variant="primary" disabled={!password}>
+                {tr("archive_continue")}
+              </Button>
+            </div>
+          </form>
+        )}
+        {state.step === "error" && (
+          <>
+            <p role="alert" className="error-text text-[var(--color-bad)]">
+              {state.text}
+            </p>
+            <div className="flex justify-end">
+              <Button onClick={onClose}>{tr("close")}</Button>
+            </div>
+          </>
+        )}
+        {state.step === "ready" && (
+          <>
+            <p>
+              {tr("archive_summary", { count: state.check.files, size: formatBytes(state.check.bytes) })}
+            </p>
+            <p>
+              {tr("archive_into")}{" "}
+              <span className="font-mono" dir="ltr">
+                {ask.dest}
+              </span>
+            </p>
+            <p className="text-[var(--color-muted)]">{tr("archive_replaces")}</p>
+            {room === "fits" && (
+              <p className="text-[var(--color-muted)]">
+                {tr("archive_free", { free: formatBytes(state.check.freeBytes ?? 0) })}
+              </p>
+            )}
+            {room === "unknown" && <p className="text-[var(--color-muted)]">{tr("archive_free_unknown")}</p>}
+            {room === "no_room" && (
+              <p role="alert" className="text-[var(--color-bad)]">
+                {tr("archive_no_room", {
+                  size: formatBytes(state.check.bytes),
+                  free: formatBytes(state.check.freeBytes ?? 0),
+                })}
+              </p>
+            )}
+            {startError && (
+              <p role="alert" className="error-text text-[var(--color-bad)]">
+                {startError}
+              </p>
+            )}
+            <div className="flex justify-end gap-2">
+              <Button onClick={onClose}>{tr("cancel")}</Button>
+              <Button variant="primary" onClick={() => void start()} disabled={busy || room === "no_room"}>
+                {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+                {tr("archive_start")}
+              </Button>
+            </div>
+          </>
+        )}
+      </div>
+    </Dialog>
+  );
+}
+
 /** Browser (no native dialog): upload by typing a path on the computer the engine runs on. */
-function UploadByPath({ onUpload }: { onUpload: (path: string) => void }) {
+function UploadByPath({
+  onUpload,
+  onArchive,
+}: {
+  onUpload: (path: string) => void;
+  /** A typed .zip, .7z or .rar can be extracted into the folder instead. */
+  onArchive: (path: string) => void;
+}) {
   const tr = useTr();
   const [value, setValue] = useState("");
+  const archive = isArchivePath(value);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const v = value.trim();
@@ -731,6 +963,17 @@ function UploadByPath({ onUpload }: { onUpload: (path: string) => void }) {
       <Button type="submit" variant="primary" disabled={!value.trim()}>
         {tr("upload_here")}
       </Button>
+      {archive && (
+        <Button
+          onClick={() => {
+            onArchive(value.trim());
+            setValue("");
+          }}
+        >
+          <FileArchive className="h-4 w-4" aria-hidden />
+          {tr("archive_extract_here")}
+        </Button>
+      )}
     </form>
   );
 }

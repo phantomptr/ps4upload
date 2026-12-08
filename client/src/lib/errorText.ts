@@ -45,6 +45,15 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
   not_answering: "rp_err_not_answering",
   no_account: "rp_err_no_account",
   not_registered: "rp_err_not_registered",
+  // Uploading an archive (extracted on the way).
+  archive_unsupported: "err_archive_unsupported",
+  archive_damaged: "err_archive_damaged",
+  archive_unsafe: "err_archive_unsafe",
+  archive_encrypted: "err_archive_encrypted",
+  archive_password_required: "err_archive_password_required",
+  archive_password_wrong: "err_archive_password_wrong",
+  archive_part_missing: "err_archive_part_missing",
+  archive_rar_missing: "err_archive_rar_missing",
 };
 
 /** Remote Play's own words for reasons other screens word more generally: there, "busy" is a

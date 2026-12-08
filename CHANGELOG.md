@@ -6,6 +6,15 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Upload an archive, extracted on the way.** In Files, pick a `.zip`, `.7z` or `.rar` (for a
+  multi-part `.rar`, its first part) and its files land already unpacked in the folder you are in,
+  with the archive's own folders. It is unpacked on your computer while it uploads, so the archive
+  itself never goes to the PS4. Before it starts you see how many files and how much space they
+  need, and whether that fits. A `.rar` with a password asks for it. An archive with a file that
+  would land outside the folder is refused before anything is sent. Progress, Stop and Retry (it
+  goes on from what the PS4 already has) work as for any upload. `.rar` works in the desktop app
+  and the Docker image, not on phones; password-protected `.zip` and `.7z` are not supported. Not
+  tried on a PS4 yet.
 - **Home.** Once a PS4 is added the app opens on Home: the PS4's name, model and firmware, whether
   the helper runs (with Send or Update right there), free space on each drive, temperatures,
   whether a game is open, what is running now, your last few Activity entries, and one-click ways
