@@ -261,19 +261,39 @@ pairing code. Not tried on a PS4 yet.
 **Not tried on a PS4 yet.** Play the PS4 from the computer: pair once with the PIN from the PS4's
 Settings › Remote Play Connection Settings › Add Device, then start a session and attach to it
 over the WebSocket. One session per PS4. The pairing is kept in `<data dir>/rp/<console MAC>.json`
-(file mode 0600); the PIN, the keys and the account id are never logged (log category
-`remoteplay`).
+(file mode 0600); the PIN, the keys, the account id and the sign-in passcode are never logged (log
+category `remoteplay`).
+
+A script or an agent can drive a session without the app's screen: `GET /api/ps4/rp/session`
+says what runs and its `session` id, and the passcode, keyboard, settings, frame and input routes
+below act on it. Routes that take `session` refuse another session than the one running (409
+`stale_session`, with the running one's id), so input never reaches a stream it was not meant
+for; with no session running they answer 404 `no_session`.
 
 | Route | Answer |
 |---|---|
 | `GET /api/ps4/rp/readiness?addr=` | `{"ok":true,"foreground":n,"slot":n,"account_id":"<base64>","slots":[{"slot","user_id"}]}`: the signed-in user's PSN account id from the PS4's registry (needs the helper) |
 | `POST /api/ps4/rp/regist` `{"addr","pin","account_id"?}` | `{"ok":true,"nickname","mac"}`. Without `account_id` the engine reads it through readiness (helper down: 502 `helper_not_running`). PIN not 8 digits: 400 `bad_request`; wrong or expired PIN: 403 `wrong_pin`; no answer to the pairing search (Add Device screen not open, or Remote Play off): 504 `not_answering`; no PSN account signed in: 409 `no_account`; other refusals: 502 `refused` |
-| `GET /api/ps4/rp/status?addr=` | `{"registered":bool,"nickname"?,"mac"?,"session":"idle"\|"starting"\|"streaming"\|"ending","error"?}` (`error`: why the last session ended, when it was not our stop) |
+| `GET /api/ps4/rp/pair/attempts` | `{"attempts":[{"at_ms","addr","ok","code"?,"reason"?,"detail"?}]}`: the last ten pairing tries since the engine started, oldest first (`code`: the PS4's refusal such as `80108b09`; `reason`: `not_answering`, `wrong_pin`, `no_account`, `refused`). Never a PIN or a key; long runs of digits are left out of `detail` |
+| `GET /api/ps4/rp/status?addr=` | `{"registered":bool,"nickname"?,"mac"?,"session":"idle"\|"starting"\|"streaming"\|"ending","session_id"?,"passcode"?,"code"?,"error"?}` (`error`: why the last session ended, when it was not our stop; `code`: the same as a word, below; `passcode`: true while the PS4 waits for the user's sign-in passcode) |
 | `POST /api/ps4/rp/forget` `{"addr"}`, `DELETE /api/ps4/rp/forget?addr=` | `{"ok":true,"forgotten":bool}` (a running session is stopped first) |
 | `POST /api/ps4/rp/wake` `{"addr"}` | `{"ok":true}`: a wake message (DDP on UDP 987) with the stored pairing; not paired: 409 `not_registered` |
-| `POST /api/ps4/rp/start` `{"addr","height":720\|1080,"fps":30\|60}` | `{"ok":true,"session":"starting","width","height","fps"}` (defaults 720 and 30; 1080 needs a PS4 Pro). Not paired: 409 `not_registered`; a session already running: 409 `busy`. A PS4 in rest mode is woken first. Failures later (the PS4 refused, its one Remote Play slot is still held) show in `status.error` and on the WebSocket |
-| `POST /api/ps4/rp/stop` `{"addr"}` | `{"ok":true,"stopped":bool}` (false: nothing was running) |
+| `POST /api/ps4/rp/start` `{"addr","height":720\|1080,"fps":30\|60,"keyboard"?,"keep_alive_s"?,"wait_s"?,"join"?}` | `{"ok":true,"started":bool,"session":"starting"\|…,"session_id","playing","passcode","width","height","fps"}` (defaults 720 and 30; 1080 needs a PS4 Pro). `keyboard`: set the session up for typing into the PS4's on-screen keyboard. `keep_alive_s` (1-600): with no app page attached, the session ends that long after the last call to these routes, so a script that dies does not hold the PS4's one slot; left out, it runs until stopped. `wait_s` (0-60): answer once the picture comes, the PS4 asks for the passcode, or the start fails (502 `start_failed` with `code`). `join`: a session already running is answered as it is (`started: false`) instead of 409 `busy`. Not paired: 409 `not_registered`. A PS4 in rest mode is woken first. Failures later (the PS4 refused, its one Remote Play slot is still held) show in `status.error` and on the WebSocket |
+| `POST /api/ps4/rp/stop` `{"addr","session"?}` | `{"ok":true,"stopped":bool}` (false: nothing was running) |
+| `GET /api/ps4/rp/session[?addr=]` | The running session (the newest when no `addr`): `{"addr","session":<id>,"phase","playing","attached","pages","passcode","passcode_retry","keyboard":{"enabled","open","text"},"width","height","fps","bitrate_kbps","started_at_ms","frames","audio_frames","stats","keep_alive_s","last_session"}`; nothing running: `{"addr":null,"session":null,"phase":"idle","last_session"}`. `last_session` is how the last one ended: `{"addr","session","started_at_ms","ended_at_ms","frames","audio_frames","code","error"}` |
+| `POST /api/ps4/rp/passcode` `{"addr","session"?,"digits"\|"cancel":true}` | `{"ok":true,"session"}`: the user's sign-in passcode (four digits) while the session says `passcode: true`; `cancel` ends the start. Passed to the PS4, never kept or logged. Not asked: 409 `no_passcode_asked`; not four digits: 400 `bad_request` |
+| `POST /api/ps4/rp/keyboard` `{"addr","session"?,"text"?,"accept"?,"reject"?}` | `{"ok":true,"session"}`: the whole text of the PS4's on-screen keyboard field, then Done (`accept`) or cancel (`reject`). A session started without `keyboard`: 409 `keyboard_not_enabled`; the keyboard not open: 409 `keyboard_closed` |
+| `POST /api/ps4/rp/settings` `{"addr","session"?,"keyframe"?}` | `{"ok":true,"session","keyframe"}`: ask the PS4 for a full picture. A new `height` or `fps`: 409 `restart_needed` (stop, then start again) |
+| `GET /api/ps4/rp/controller[?addr=]` | `{"addr","session","running","page","automation","sent":{"state","peak_l2","peak_r2"},"triggers_analog"}`: what the PS4's controller is sent: the app's (`page`), the held input (`automation`, null when none) and both merged (`sent`), each `{"buttons":[names],"l2","r2","left":[x,y],"right":[x,y],"touch"}`; `triggers_analog` false when only 0 or 255 ever came |
+| `GET /api/ps4/rp/frame?addr=&session=&format=png\|jpeg&max_width=&after=&json=1` | The picture now, from the app's Remote Play screen that attached last (it is asked over the WebSocket, below): the image with `X-Frame-Session`, `X-Frame-Width`, `X-Frame-Height`, `X-Frame-Id`, `X-Frame-Age-Ms` headers, or with `json=1` `{"addr","session","format","width","height","captured_at_ms","frame_at_ms","frame_age_ms","frame_id","engine_at_ms","image_base64"}`. `max_width` 16-7680 (0: the stream's size); `after`: a `frame_id`, wait up to 1.5 s for a newer one. With no page attached, the engine decodes the next keyframe itself when Go live's ffmpeg is installed; otherwise 409 `no_viewer`. One at a time (429 `busy`), five a second (429 `rate_limited`, `retry_ms`); no picture yet: 503 `no_picture`; nothing newer: 504 `no_newer_frame` |
+| `POST /api/ps4/rp/input` `{"addr","session","buttons":[names],"left":[x,y],"right":[x,y],"l2","r2","duration_ms"}` | `{"ok":true,"addr","session","hold","sent_at_ms","release_at_ms"}`: hold that controller state for `duration_ms` (1-5000, default 100), then let go. Names: `cross`, `circle`, `square`, `triangle`, `up`, `down`, `left`, `right`, `l1`, `r1`, `l3`, `r3`, `options`, `share`, `touchpad`, `ps`; sticks -1 to 1 (right and down positive), triggers 0 to 1. It is one more controller, merged with the app's (buttons add up, the stick pushed further and the harder trigger win), never in its place. A newer input replaces the held one. `session` is required |
+| `POST /api/ps4/rp/input/release` `{"addr"?,"session"?}` | `{"ok":true,"session"}`: let go of the held input at once (the app's controller is not touched) |
 | `GET /api/ps4/rp/ws?addr=` | WebSocket to the running session (below). A browser page only from the app's own origins (403 `not_allowed` otherwise) |
+
+Why a session ended, as `code` (status, session, `start_failed`): `passcode_cancelled`,
+`passcode_too_many`, `passcode_timeout`, `busy` (the PS4 still finishes the last session or
+another device uses Remote Play), `asleep`, `unreachable`, `refused`, `lost` (it went quiet),
+`other`.
 
 The WebSocket, engine → app:
 
@@ -282,17 +302,67 @@ The WebSocket, engine → app:
   1 = one H.264 access unit (Annex-B; flags bit 0 = keyframe), 3 = the 14-byte audio header
   (channels, bits, rate u32 BE, frame size u32 BE), 4 = one Opus packet. A page that attaches gets
   the stage, the two headers and then a keyframe.
-- Text JSON: `{"stage":"starting"|"waking"|"streaming"|"ending"|"idle","error"?}` (after `idle`
-  the socket closes), `{"rumble":[strong,weak]}` (0-255), `{"light":[r,g,b]}`, `{"stats":{...}}`
-  once a second, `{"pong":t}`.
+- Text JSON: `{"stage":"starting"|"waking"|"passcode"|"streaming"|"ending"|"idle","error"?}`
+  (after `idle` the socket closes; `passcode` adds `"retry":bool,"wait_s":n`: the PS4 asks for
+  the user's sign-in passcode before it starts, `retry` when the last one was wrong),
+  `{"rumble":[strong,weak]}` (0-255), `{"light":[r,g,b]}`, `{"stats":{...}}` once a second,
+  `{"pong":t}`; the PS4's on-screen keyboard: `{"keyboard":{"open":true,"text"}}` when it opens,
+  `{"keyboard":{"text"}}` when its text changed, `{"keyboard":{"open":false}}` when it closed;
+  and a picture request for `GET /api/ps4/rp/frame`: `{"snapshot":{"id","format","max_width"?,
+  "after_seq"?,"wait_ms"?}}`, which the page answers with binary `[9][u32 BE meta length][meta
+  JSON][image]`, meta `{"id","format","width","height","captured_at_ms","frame_at_ms",
+  "frame_seq"}` or `{"id","error":"no_picture"|"no_newer_frame"}`.
 
 App → engine: text `{"pad":{"buttons","l2","r2","lx","ly","rx","ry","touch":[x,y]|null}}`,
-`{"keyframe":true}`, `{"stop":true}`, `{"ping":t}`; or the pad as 20 binary bytes: `'P'`,
+`{"keyframe":true}`, `{"stop":true}`, `{"ping":t}`, `{"passcode":"1234"}` or
+`{"passcode_cancel":true}` (only while the PS4 asks), `{"keyboard_text":"…"}` (the whole text),
+`{"keyboard_accept":true}`, `{"keyboard_reject":true}`; or the pad as 20 binary bytes: `'P'`,
 buttons u32 LE, l2, r2 (0-255), lx, ly, rx, ry (i16 LE, down and right positive), touching (0/1),
 touch x, y (u16 LE, 0-1919 × 0-941). Buttons are the DualShock 4 bits: ✕ 1, ○ 2, □ 4, △ 8,
 left 16, right 32, up 64, down 128, L1 256, R1 512, L3 1024, R3 2048, OPTIONS 4096, SHARE 8192,
-touch pad click 16384, PS 32768. A page that leaves only detaches (the pad is let go); the session
-runs until stopped.
+touch pad click 16384, PS 32768. A page that leaves only detaches (the last one to leave lets go
+of the pad); the session runs until stopped (or, started with `keep_alive_s`, until nobody used it
+for that long).
+
+## Go live and the live feed
+
+**Not tried on a PS4 yet.** The running Remote Play session sent on: to OBS or any player as
+MPEG-TS, or by the engine itself to YouTube, Twitch, Kick, Facebook or any RTMP(S)/SRT server.
+The picture is the PS4's own H.264, never re-encoded; for the sites, its Opus sound is turned
+into AAC by ffmpeg, which the engine downloads on first use (a pinned, hash-checked build, run as
+its own program; never bundled). ffmpeg is never given a site's address or key on its command
+line: it writes each RTMP(S) site's stream to a private socket of the engine's, and the engine
+publishes it. Only an SRT address goes to ffmpeg as it is. Log category `golive`.
+
+| Route | Answer |
+|---|---|
+| `GET /api/ps4/rp/live.ts[?addr=]` | MPEG-TS (H.264 video, Opus sound) for as long as the reader stays, for example OBS's Media Source with input format `mpegts` at `http://127.0.0.1:19123/api/ps4/rp/live.ts`. It starts at a keyframe; while anyone reads, the PS4 is asked for one every 2 s; after a lost frame the damaged ones are held back until the next keyframe. No session (or another PS4's): 503 `no_session` at once, so a player's own reconnect picks it up later. Up to 8 readers (429 `too_many_readers`) |
+| `GET /api/ps4/rp/live/status[?addr=]` | `{"running":true,"host","session","consumers","go_live","codec":"h264","width","height","fps","bitrate_kbps","since_keyframe_s","frames_held_after_loss","losses","keyframe_every_s","readers":[…]}`; `{"running":false,"consumers":0}` when nothing streams |
+| `GET /api/stream/status` | `{"ffmpeg":{installed, supported, download size, install progress},"pipeline":"ffmpeg"\|"none","session","presets":[…],"destinations":[…],"store_error","live"}`: each site's checks against the session, and the live run (`phase`: `starting`, `live`, `reconnecting`, `waiting_for_play`, `stopping`, `ended`, `failed`; bitrate, fps, each destination's state, reconnects, errors) |
+| `POST /api/stream/start` `{"destinations":[{"key_id"}],"audio_kbps"?}` | `{"ok":true,"live":{…}}`. If Remote Play ends, the run waits up to two minutes for a new session and carries on |
+| `POST /api/stream/stop` | `{"ok":true}`; `phase` says `stopping` until ffmpeg has gone |
+| `POST /api/stream/destinations` `{"preset","key","server"?,"url"?,"label"?,"bandwidth_test"?}` | The saved destination (`id`, `key_hint`: the last four characters) |
+| `POST /api/stream/destinations/{id}` | Change one: only what is sent, for example `{"enabled":false}`; no `key` keeps the saved one |
+| `DELETE /api/stream/destinations/{id}` | `{"ok":true}` |
+| `POST /api/stream/tools/ffmpeg/install` | Starts the download; progress is in the status |
+
+Stream keys are kept encrypted (AES-256-GCM, a per-install key readable by this user only) in the
+engine's data folder, never returned (only `key_hint`) and never logged; ffmpeg's output is
+scrubbed of them. `key_lost: true` means a saved key can't be read any more: add the site again.
+
+Refusals are `{"error": "<sentence>", "reason": "<code>"}`: `no_session` (409), `already_live`
+(409), `ffmpeg_missing` (412), `no_destinations` (400), `codec_not_allowed` (409, `destinations`
+says which), `destination_missing` and `not_found` (404), `preset_unknown`, `key_missing`,
+`key_invalid`, `key_lost`, `server_missing`, `url_invalid` (400), `unsupported` (501: no ffmpeg
+download runs on this system; set `PS4UPLOAD_FFMPEG` to an ffmpeg of your own), `disk` and
+`store` (500), `audio_unavailable` (412, a phone: going live needs a computer). A run's and a
+destination's `error` carry a `code` too: `unreachable`, `tls`, `rejected` (the key was refused),
+`codec_not_allowed`, `dropped`, `stopped`, `all_failed`, `ffmpeg_failed`, `play_ended`.
+The Docker images have no ffmpeg that can run in them: there the status says `supported: false`.
+
+With no app page showing the session, `GET /api/ps4/rp/frame` also takes its picture from the
+live feed with this ffmpeg (the next keyframe, at most one a second); without ffmpeg it answers 409
+`no_viewer`.
 
 ## Package library (this computer)
 
@@ -833,8 +903,8 @@ assistant connected to it can do whatever you can on your PS4.
 | Kernel log and clock | `logs_kernel`, `hw_clock` |
 | Users | `users_list`, `profile_activate`, `profile_restore`, `profile_backups` |
 | Backup before a reset | `console_backup_start`, `console_backup_status`, `console_backup_cancel`, `games_missing` |
-| Fan | `profile_activate`, `profile_restore` | Write a user's account keys in the PS4's registry (offline activation, or putting the old ones back) |
-| `hw_fan_threshold` |
+| Fan | `hw_fan_threshold` |
+| Go live (stream the Remote Play picture to YouTube, Twitch or a server of your own) | `golive_status`, `golive_start`, `golive_stop`, `golive_destination_remove` |
 | Anything else | `api_catalog` (find a route), `api_describe` (one route from the OpenAPI document), `api_request` (call it) |
 
 Resources: `ps4upload://catalog` (every route), `ps4upload://openapi` (the document above),
@@ -843,8 +913,14 @@ Resources: `ps4upload://catalog` (every route), `ps4upload://openapi` (the docum
 the computer the engine runs on; every other path is on the PS4. `games_launch` and `games_stop`
 refuse (`experimental_off`) unless the owner turned launching games on in the app under Settings ›
 Experimental: a launch once crashed the PS4's home screen. An agent cannot turn it on.
-Remote Play has no tool of its own: its routes (`/api/ps4/rp/*`) are reached through
-`api_request`, so pairing, waking, starting and stopping a session ask you first, and the picture and controller WebSocket is for the app only.
+Remote Play: `rp_session` (what streams), `rp_start` (only when you asked for a stream: a PS4
+has one Remote Play slot), `rp_stop`, `rp_frame` (the picture), `rp_input` and
+`rp_input_release` (hold controller buttons, merged with yours), `rp_sequence` (presses, waits and
+pictures in one call), `rp_wait` (until the picture changes or holds still), `rp_keyboard`,
+`rp_passcode` (only a passcode you gave it; never kept), `rp_settings`, `rp_controller`,
+`rp_pair_attempts`. Pairing, waking and forgetting a pairing go through `api_request`, and the
+picture and controller WebSocket is for the app only. A sent input only means it was sent: a newer
+frame shows the result.
 
 **Tools that can lose something.** They are marked `destructiveHint: true`, so an assistant that
 follows the annotations asks you first; keep them on "ask" in your assistant:
@@ -860,6 +936,7 @@ follows the annotations asks you first; keep them on "ask" in your assistant:
 | `cleanup_apply` | Delete leftovers (package files, unfinished uploads, empty folders) in the PS4's data folder |
 | `power_control` | Rest mode, reboot or power off (a reboot ends the jailbreak) |
 | `hw_fan_threshold` | Change the temperature at which the PS4's fan speeds up (hardware behaviour) |
+| `profile_activate`, `profile_restore` | Write a user's account keys in the PS4's registry (offline activation, or putting the old ones back) |
 | `processes_kill` | Stop a game, app or homebrew payload on the PS4 (anything unsaved in it is lost) |
 | `files_move` | Move a file or folder on the PS4 (the old path is gone) |
 | `files_write` | Write a text file on the PS4 (with `overwrite`, replaces one) |
@@ -867,6 +944,9 @@ follows the annotations asks you first; keep them on "ask" in your assistant:
 | `files_eject` | Eject a USB drive (the PS4 cannot use it until it is plugged in again) |
 | `games_launch`, `games_stop` | Start or close a game (experimental, off unless the owner turned it on; can crash the PS4) |
 | `payloads_send` | Run a program on the PS4 |
+| `golive_start` | Stream the Remote Play picture in public to the saved sites |
+| `golive_destination_remove` | Forget a saved Go live site and its stream key |
+| `rp_stop` | End a Remote Play stream (for the app showing it too) |
 | `payloads_send_helper`, `payloads_stop_helper` | Restart or stop the helper, ending what it is doing |
 | `payloads_source_download` | Download a payload from the internet to this computer (it becomes the version Send uses) |
 | `api_request` | Anything the API can do |

@@ -1,0 +1,92 @@
+// Remote Play's extras in a real browser, against the made-up engine (fixtures/engine.ts) and a
+// made-up Remote Play WebSocket: the pairing tries, the PS4's passcode request, typing into its
+// on-screen keyboard, and the controller setup. No engine runs and no console is contacted.
+import { expect, test } from "@playwright/test";
+import { TEST_PS4, mockEngine, openScreen, seedConsole, watchErrors } from "./fixtures/engine";
+
+test("the pairing screen lists the recent pairing tries", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await mockEngine(page, (path) =>
+    path === "/api/ps4/rp/pair/attempts"
+      ? {
+          body: {
+            attempts: [{ at_ms: Date.now(), addr: TEST_PS4.addr, ok: false, code: "80108b09", reason: "wrong_pin" }],
+          },
+        }
+      : undefined,
+  );
+  await openScreen(page, "/play", "Remote Play");
+  const tries = page.getByTestId("rp-pair-attempts");
+  await expect(tries).toContainText("Did not pair");
+  await expect(tries).toContainText("the number was wrong or had expired");
+  await expect(tries).toContainText("80108b09");
+  expect(errors).toEqual([]);
+});
+
+test("the passcode, the PS4's keyboard and the controller setup", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await mockEngine(page, (path) =>
+    path === "/api/ps4/rp/status"
+      ? { body: { registered: true, nickname: "PS4-123", session: "starting", session_id: 1 } }
+      : undefined,
+  );
+  const said: string[] = [];
+  let send: (text: string) => void = () => {};
+  let connected = false;
+  await page.routeWebSocket(/\/api\/ps4\/rp\/ws/, (ws) => {
+    send = (text) => ws.send(text);
+    connected = true;
+    ws.onMessage((m) => {
+      if (typeof m === "string") said.push(m);
+    });
+    ws.send(JSON.stringify({ stage: "starting" }));
+  });
+  await openScreen(page, "/play", "Remote Play");
+  await page.getByRole("button", { name: "Show the stream" }).click();
+  await expect(page.getByTestId("rp-stream")).toBeVisible();
+  await expect.poll(() => connected).toBe(true);
+
+  // The PS4 asks for the passcode: the box takes four digits and sends them on.
+  send(JSON.stringify({ stage: "passcode", retry: false, wait_s: 180 }));
+  const box = page.getByTestId("rp-passcode");
+  await expect(box).toBeVisible();
+  const send4 = box.getByRole("button", { name: "Send" });
+  await expect(send4).toBeDisabled();
+  // Only digits go in.
+  await box.getByLabel("Passcode (4 digits)").pressSequentially("12a34");
+  await send4.click();
+  await expect.poll(() => said).toContain(JSON.stringify({ passcode: "1234" }));
+  await expect(box).toBeHidden();
+  // A wrong one: asked again, and this time cancelled.
+  send(JSON.stringify({ stage: "passcode", retry: true, wait_s: 180 }));
+  await expect(box.getByText("That passcode was wrong. Try again.")).toBeVisible();
+  await box.getByRole("button", { name: "Cancel the start" }).click();
+  await expect.poll(() => said).toContain(JSON.stringify({ passcode_cancel: true }));
+
+  // The PS4's keyboard opens: what is typed goes over, Enter keeps it.
+  send(JSON.stringify({ stage: "streaming" }));
+  send(JSON.stringify({ keyboard: { open: true, text: "ab" } }));
+  const kb = page.getByTestId("rp-keyboard");
+  await expect(kb).toBeVisible();
+  const field = kb.getByRole("textbox");
+  await expect(field).toHaveValue("ab");
+  await field.press("End");
+  await field.pressSequentially("c");
+  await expect.poll(() => said).toContain(JSON.stringify({ keyboard_text: "abc" }));
+  await field.press("Enter");
+  await expect.poll(() => said).toContain(JSON.stringify({ keyboard_accept: true }));
+  await expect(kb).toBeHidden();
+
+  // The controller setup: the dead zone, the button map and the mouse as the touch pad.
+  await page.getByTestId("rp-controller").click();
+  const setup = page.getByTestId("rp-controller-setup");
+  await expect(setup).toBeVisible();
+  await expect(setup).toContainText("Stick dead zone: 8%");
+  await page.getByTestId("rp-mouse-touchpad").check();
+  expect(
+    await page.evaluate(() => JSON.parse(window.localStorage.getItem("ps4upload.rp.controller.v1") ?? "{}").mouseTouchpad),
+  ).toBe(true);
+  expect(errors).toEqual([]);
+});

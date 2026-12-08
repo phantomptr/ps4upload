@@ -66,6 +66,11 @@ pub(crate) fn instructions(read_only: bool) -> String {
          - Destructive tools (their annotations say which: deleting, overwriting, uninstalling, \
          restoring saves, power, sending a payload, api_request) need the user's confirmation \
          before you call them. Say what will happen and on which PS4, and wait for a yes.\n\
+         - Remote Play: rp_session says what streams. A PS4 has one Remote Play slot, so call \
+         rp_start only when the user asked for a stream (in the app it is Remote Play › Start). \
+         rp_frame takes the picture from the app's Remote Play screen when that shows the \
+         stream. A sent input only means it was sent: take a newer frame to see the result. A \
+         passcode for rp_passcode comes only from the user, for this.\n\
          - Paths: a `src` or `dest_file` is on the computer the engine runs on, which may not be \
          the one you run on; anything else is on the PS4.\n\
          - Slow work: uploads are transfers (transfers_wait follows one), installs have \

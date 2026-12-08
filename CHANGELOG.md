@@ -35,6 +35,29 @@ What's new in PS4Upload, written for humans.
   checked before anything is written, a name that would land outside the folder refuses the
   whole archive, and each file is checked as it is written. Only .zip (not .7z or .rar, and not
   password-protected ones). Not tried on a PS4 yet.
+- **Go live.** Stream what Remote Play shows straight to YouTube, Twitch, Kick, Facebook or a
+  server of your own, from the new Go live screen: add a site with its stream key, tick it, press
+  Go live. The PS4's picture is sent as it is; the first time, the app downloads a free helper
+  (ffmpeg) to convert the sound. Stream keys stay encrypted on your computer and are never shown
+  again. OBS can also show the stream: Go live gives the address for a Media Source. Not tried on a
+  PS4 yet.
+- **Remote Play: passcode, typing, controller setup.** When your PS4 user has a sign-in passcode,
+  Remote Play now asks you for it and sends it to the PS4 (it is not saved) instead of giving up.
+  When a game or the PS4 opens its on-screen keyboard, a text box shows over the picture: type,
+  then Enter to keep it. Controller setup lets you set the sticks' dead zone, choose what each
+  controller button sends, and use the mouse or trackpad on the picture as the touch pad. Save
+  picture keeps the stream's picture as a PNG, picture in picture shows it over other apps where
+  your system allows it, and the pairing screen lists your recent pairing tries. Not tried on a PS4
+  yet.
+- **Remote Play for assistants and scripts.** An AI assistant connected over MCP can see what
+  streams, start a stream when you ask for one, look at the picture, press controller buttons (on
+  top of yours, never in their place), wait for the picture to change, and type into the PS4's
+  keyboard. Stopping a stream asks you first. Not tried on a PS4 yet.
+- **TV mode.** A simple screen for a TV, a remote or a controller: your PS4 as one big card with
+  a big Remote Play button, then Install, Games, Files and Settings. The arrow keys (or a remote's
+  D-pad) move between buttons with a thick focus ring, Enter presses, Esc goes back. Turn it on in
+  Settings › This app › TV mode; "Full app" is one button away, and a bar there brings you back.
+  Not tried on a TV yet.
 - **Collection: every game you have, in one place.** A new screen shows each PS4 game from your
   folders on this computer, your network sources (Network sources › Add folder to Collection) and
   your PS4 as one card, with its updates and add-ons together, its picture (from the package or the

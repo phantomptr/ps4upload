@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { Keyboard, Loader2, Maximize, Play, Power, Square, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type PointerEvent } from "react";
+import { Camera, Gamepad2, Keyboard, Loader2, Maximize, PictureInPicture2, Play, Power, Square, Trash2 } from "lucide-react";
 import {
   rpForget,
   rpRegister,
@@ -14,12 +14,18 @@ import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { logAction } from "../lib/appLog";
-import { remotePlayErrorText } from "../lib/errorText";
+import { saveBinaryFile } from "../lib/desktop";
+import { remotePlayErrorText, rpEndText } from "../lib/errorText";
+import { loadControllerPrefs, type ControllerPrefs } from "../lib/rpControllerPrefs";
 import type { RpStage } from "../lib/rpFrames";
+import { nextKeyboard, type RpKeyboardState } from "../lib/rpKeyboard";
 import { KEY_HELP } from "../lib/rpPad";
 import { RpStream, canDecodeVideo } from "../lib/rpStream";
+import { pressesPad, touchAt } from "../lib/rpTouch";
 import { useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
+import { useTvMode } from "../state/tvMode";
+import { ControllerSetup, KeyboardBox, PairAttempts, PasscodeBox } from "./RemotePlayParts";
 
 const fieldClass =
   "min-h-10 rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm placeholder:text-[var(--color-muted)]";
@@ -32,6 +38,12 @@ const QUALITIES: ReadonlyArray<{ id: string; q: RpQuality; label: string }> = [
   { id: "720_60", q: { height: 720, fps: 60 }, label: "rp_q_720_60" },
   { id: "1080_60", q: { height: 1080, fps: 60 }, label: "rp_q_1080_60" },
 ];
+
+/** Full screen for the whole app (TV mode asks for it with the press that starts the stream). */
+function askFullScreen(): void {
+  if (typeof document === "undefined" || document.fullscreenElement) return;
+  void document.documentElement.requestFullscreen?.().catch(() => undefined);
+}
 
 export default function RemotePlay() {
   const tr = useTr();
@@ -53,6 +65,7 @@ export default function RemotePlay() {
 
 function RemotePlayView({ addr }: { addr: string }) {
   const tr = useTr();
+  const tv = useTvMode();
   const [status, setStatus] = useState<RpStatus | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -61,6 +74,7 @@ function RemotePlayView({ addr }: { addr: string }) {
   const [quality, setQuality] = useState("720_30");
   const [confirmForget, setConfirmForget] = useState(false);
   const [playing, setPlaying] = useState(false);
+  const [tries, setTries] = useState(0);
 
   const load = useCallback(async () => {
     try {
@@ -85,6 +99,11 @@ function RemotePlayView({ addr }: { addr: string }) {
     return () => clearInterval(t);
   }, [session, playing, load]);
 
+  // The PS4 asks for the passcode: the stream view has the box for it.
+  useEffect(() => {
+    if (status?.passcode && session !== "idle") setPlaying(true);
+  }, [status?.passcode, session]);
+
   const run = async (what: typeof busy, fn: () => Promise<void>) => {
     setBusy(what);
     setError("");
@@ -102,21 +121,32 @@ function RemotePlayView({ addr }: { addr: string }) {
     e.preventDefault();
     void run("pair", async () => {
       logAction("remote play: pair");
-      const r = await rpRegister(addr, pin);
-      setPin("");
-      setNotice(tr("rp_paired", { name: r.nickname || tr("ps4_default_name") }));
-      await load();
+      try {
+        const r = await rpRegister(addr, pin);
+        setPin("");
+        setNotice(tr("rp_paired", { name: r.nickname || tr("ps4_default_name") }));
+        await load();
+      } finally {
+        setTries((n) => n + 1);
+      }
     });
   };
 
-  const start = () =>
-    run("start", async () => {
+  const start = () => {
+    if (tv) askFullScreen();
+    return run("start", async () => {
       const q = QUALITIES.find((x) => x.id === quality)?.q ?? QUALITIES[0].q;
       logAction(`remote play: start ${q.height}p${q.fps}`);
       await rpStart(addr, q);
       setPlaying(true);
       await load();
     });
+  };
+
+  const show = () => {
+    if (tv) askFullScreen();
+    setPlaying(true);
+  };
 
   const stop = () =>
     run("stop", async () => {
@@ -144,10 +174,13 @@ function RemotePlayView({ addr }: { addr: string }) {
   const ended = useCallback(
     (why?: string) => {
       setPlaying(false);
-      if (why) setError(tr("rp_ended_error", { error: why }));
-      void load();
+      if (tv && document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+      void load().then((s) => {
+        const raw = s?.error ?? why ?? "";
+        if (raw) setError(rpEndText(tr, s?.code, raw));
+      });
     },
-    [load, tr],
+    [load, tr, tv],
   );
 
   if (!status) {
@@ -168,7 +201,7 @@ function RemotePlayView({ addr }: { addr: string }) {
   const messages = (
     <>
       {error && (
-        <p role="alert" className="text-sm text-[var(--color-bad)]">
+        <p role="alert" className="whitespace-pre-line text-sm text-[var(--color-bad)]">
           {error}
         </p>
       )}
@@ -202,6 +235,7 @@ function RemotePlayView({ addr }: { addr: string }) {
             </Button>
           </div>
           {messages}
+          <PairAttempts addr={addr} refresh={tries} />
         </form>
       </Card>
     );
@@ -229,13 +263,13 @@ function RemotePlayView({ addr }: { addr: string }) {
               </select>
             </label>
             {!running && (
-              <Button variant="primary" onClick={() => void start()} disabled={busy !== ""}>
+              <Button variant="primary" onClick={() => void start()} disabled={busy !== ""} data-testid="rp-start">
                 {busy === "start" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Play className="h-4 w-4" aria-hidden />}
                 {tr("rp_start")}
               </Button>
             )}
             {running && !playing && (
-              <Button variant="primary" onClick={() => setPlaying(true)}>
+              <Button variant="primary" onClick={show}>
                 <Play className="h-4 w-4" aria-hidden />
                 {tr("rp_show")}
               </Button>
@@ -268,16 +302,26 @@ function RemotePlayView({ addr }: { addr: string }) {
             )}
           </div>
           <p className="text-xs text-[var(--color-muted)]">{tr("rp_quality_note")}</p>
-          {running && <p className="text-sm">{tr(`rp_stage_${session}`)}</p>}
+          {running && <p className="text-sm">{tr(status.passcode ? "rp_stage_passcode" : `rp_stage_${session}`)}</p>}
           {messages}
         </div>
       </Card>
-      {playing && <StreamView addr={addr} onEnded={ended} />}
+      {playing && <StreamView addr={addr} tv={tv} onEnded={ended} onStop={() => void stop()} />}
     </>
   );
 }
 
-function StreamView({ addr, onEnded }: { addr: string; onEnded: (why?: string) => void }) {
+function StreamView({
+  addr,
+  tv,
+  onEnded,
+  onStop,
+}: {
+  addr: string;
+  tv: boolean;
+  onEnded: (why?: string) => void;
+  onStop: () => void;
+}) {
   const tr = useTr();
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -287,6 +331,11 @@ function StreamView({ addr, onEnded }: { addr: string; onEnded: (why?: string) =
   const [noSound, setNoSound] = useState(false);
   const [noVideo, setNoVideo] = useState(!canDecodeVideo());
   const [help, setHelp] = useState(false);
+  const [setup, setSetup] = useState(false);
+  const [passcode, setPasscode] = useState<{ retry: boolean; seq: number } | null>(null);
+  const [keyboard, setKeyboard] = useState<RpKeyboardState | null>(null);
+  const [prefs, setPrefs] = useState<ControllerPrefs>(loadControllerPrefs);
+  const [note, setNote] = useState("");
   const endedRef = useRef(onEnded);
   useEffect(() => {
     endedRef.current = onEnded;
@@ -298,19 +347,43 @@ function StreamView({ addr, onEnded }: { addr: string; onEnded: (why?: string) =
     const s = new RpStream(addr, c, {
       stage: (st, err) => {
         setStage(st);
-        if (st === "idle") endedRef.current(err);
+        if (st !== "passcode") setPasscode(null);
+        if (st === "idle") {
+          setKeyboard(null);
+          endedRef.current(err);
+        }
       },
+      passcode: (retry) => setPasscode((p) => ({ retry, seq: (p?.seq ?? 0) + 1 })),
+      keyboard: (m) => setKeyboard((k) => nextKeyboard(k, m)),
       picture: () => setPicture(true),
       noSound: () => setNoSound(true),
       noVideo: () => setNoVideo(true),
     });
     stream.current = s;
+    s.setControllerPrefs(loadControllerPrefs());
     s.open();
     return () => {
       s.close();
       stream.current = null;
     };
   }, [addr]);
+
+  useEffect(() => {
+    stream.current?.setControllerPrefs(prefs);
+  }, [prefs]);
+
+  // A box over the picture takes the keys: the game gets an idle pad meanwhile.
+  useEffect(() => {
+    stream.current?.pauseInput("passcode", passcode !== null);
+  }, [passcode]);
+  useEffect(() => {
+    stream.current?.pauseInput("keyboard", keyboard !== null);
+  }, [keyboard]);
+
+  // TV mode: the stream takes the screen and the remote's keys from the start.
+  useEffect(() => {
+    if (tv) box.current?.focus();
+  }, [tv]);
 
   const fullscreen = () => {
     const el = box.current;
@@ -320,53 +393,160 @@ function StreamView({ addr, onEnded }: { addr: string; onEnded: (why?: string) =
     el.focus();
   };
 
+  const savePicture = async () => {
+    setNote("");
+    const blob = await stream.current?.grab();
+    if (!blob) {
+      setNote(tr("rp_no_picture_yet"));
+      return;
+    }
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+    try {
+      const where = await saveBinaryFile(`ps4-remote-play-${stamp}.png`, tr("rp_save_picture_title"), blob);
+      if (where !== null) {
+        logAction("remote play: picture saved");
+        setNote(tr("rp_saved_picture"));
+      }
+    } catch (e) {
+      setNote(remotePlayErrorText(tr, e));
+    }
+  };
+
+  const pip = () => {
+    void stream.current?.togglePictureInPicture().catch(() => undefined);
+  };
+
+  const pointer = (e: PointerEvent<HTMLDivElement>) => {
+    const s = stream.current;
+    const c = canvas.current;
+    if (!s || !c || !prefs.mouseTouchpad || passcode || keyboard) return;
+    if (e.type === "pointerleave" || e.buttons === 0) {
+      s.setTouch(null, false);
+      return;
+    }
+    const r = c.getBoundingClientRect();
+    const at = touchAt(e.clientX, e.clientY, { left: r.left, top: r.top, width: r.width, height: r.height }, c.width, c.height);
+    s.setTouch(at, pressesPad(e.buttons));
+  };
+
+  const overlay = (passcode || keyboard) && (
+    <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/60 p-4">
+      {passcode ? (
+        <PasscodeBox
+          key={passcode.seq}
+          retry={passcode.retry}
+          onSend={(d) => {
+            stream.current?.answerPasscode(d);
+            setPasscode(null);
+          }}
+          onCancel={() => {
+            stream.current?.cancelPasscode();
+            setPasscode(null);
+          }}
+        />
+      ) : keyboard ? (
+        <KeyboardBox
+          key={keyboard.seq}
+          text={keyboard.text}
+          onText={(t) => stream.current?.keyboardText(t)}
+          onDone={(accept) => {
+            stream.current?.keyboardDone(accept);
+            setKeyboard(null);
+            box.current?.focus();
+          }}
+        />
+      ) : null}
+    </div>
+  );
+
+  const controls = (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button onClick={fullscreen}>
+        <Maximize className="h-4 w-4" aria-hidden />
+        {tr("rp_fullscreen")}
+      </Button>
+      <Button onClick={() => void savePicture()} disabled={!picture} data-testid="rp-save-picture">
+        <Camera className="h-4 w-4" aria-hidden />
+        {tr("rp_save_picture")}
+      </Button>
+      {RpStream.canPictureInPicture() && (
+        <Button onClick={pip} disabled={!picture}>
+          <PictureInPicture2 className="h-4 w-4" aria-hidden />
+          {tr("rp_pip")}
+        </Button>
+      )}
+      <Button onClick={() => setSetup((v) => !v)} aria-expanded={setup} data-testid="rp-controller">
+        <Gamepad2 className="h-4 w-4" aria-hidden />
+        {tr("rp_controller")}
+      </Button>
+      <Button onClick={() => setHelp((h) => !h)} aria-expanded={help}>
+        <Keyboard className="h-4 w-4" aria-hidden />
+        {tr("rp_keys")}
+      </Button>
+      {tv && (
+        <Button onClick={onStop}>
+          <Square className="h-4 w-4" aria-hidden />
+          {tr("rp_stop")}
+        </Button>
+      )}
+      <span className="text-xs text-[var(--color-muted)]">{tr("rp_input_note")}</span>
+    </div>
+  );
+
   return (
-    <Card>
-      <div className="flex flex-col gap-3">
-        <div
-          ref={box}
-          tabIndex={0}
-          onFocus={() => stream.current?.setKeyboard(true)}
-          onBlur={() => stream.current?.setKeyboard(false)}
-          className="relative w-full overflow-hidden rounded-[var(--radius-control)] bg-black outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent-bright)]"
-        >
-          <canvas ref={canvas} className="block aspect-video h-auto max-h-[100vh] w-full object-contain" />
-          {!picture && (
-            <div className="absolute inset-0 flex items-center justify-center p-4 text-center text-sm text-white/80">
-              {noVideo ? tr("rp_no_video") : tr(`rp_stage_${stage}`)}
+    <div className={tv ? "fixed inset-0 z-30 flex flex-col gap-2 overflow-auto bg-black p-2 text-white" : ""}>
+      <Card className={tv ? "flex flex-1 flex-col bg-black" : undefined}>
+        <div className="flex flex-col gap-3">
+          <div
+            ref={box}
+            tabIndex={0}
+            data-own-arrows
+            data-testid="rp-stream"
+            onFocus={() => stream.current?.setKeyboard(true)}
+            onBlur={() => stream.current?.setKeyboard(false)}
+            onPointerDown={pointer}
+            onPointerMove={pointer}
+            onPointerUp={pointer}
+            onPointerLeave={pointer}
+            onContextMenu={(e) => {
+              if (prefs.mouseTouchpad) e.preventDefault();
+            }}
+            className="relative w-full overflow-hidden rounded-[var(--radius-control)] bg-black outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent-bright)]"
+          >
+            <canvas
+              ref={canvas}
+              className={`block h-auto w-full object-contain ${tv ? "max-h-[calc(100vh-5rem)]" : "max-h-[100vh]"} aspect-video`}
+            />
+            {!picture && !overlay && (
+              <div className="absolute inset-0 flex items-center justify-center p-4 text-center text-sm text-white/80">
+                {noVideo ? tr("rp_no_video") : tr(`rp_stage_${stage}`)}
+              </div>
+            )}
+            {overlay}
+          </div>
+          {controls}
+          {note && <p className="whitespace-pre-line text-sm">{note}</p>}
+          {noSound && <p className="text-sm text-[var(--color-warn)]">{tr("rp_no_sound")}</p>}
+          {setup && <ControllerSetup prefs={prefs} onChange={setPrefs} />}
+          {help && (
+            <div className="surface-panel max-w-md p-3 text-sm">
+              <p className="mb-2 text-[var(--color-muted)]">{tr("rp_keys_intro")}</p>
+              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+                {KEY_HELP.map((k) => (
+                  <div key={k.keys} className="contents">
+                    <dt>
+                      <kbd className="font-mono text-xs" dir="ltr">
+                        {k.keys}
+                      </kbd>
+                    </dt>
+                    <dd>{k.what.startsWith("rp_") ? tr(k.what) : k.what}</dd>
+                  </div>
+                ))}
+              </dl>
             </div>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={fullscreen}>
-            <Maximize className="h-4 w-4" aria-hidden />
-            {tr("rp_fullscreen")}
-          </Button>
-          <Button onClick={() => setHelp((h) => !h)} aria-expanded={help}>
-            <Keyboard className="h-4 w-4" aria-hidden />
-            {tr("rp_keys")}
-          </Button>
-          <span className="text-xs text-[var(--color-muted)]">{tr("rp_input_note")}</span>
-        </div>
-        {noSound && <p className="text-sm text-[var(--color-warn)]">{tr("rp_no_sound")}</p>}
-        {help && (
-          <div className="surface-panel max-w-md p-3 text-sm">
-            <p className="mb-2 text-[var(--color-muted)]">{tr("rp_keys_intro")}</p>
-            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-              {KEY_HELP.map((k) => (
-                <div key={k.keys} className="contents">
-                  <dt>
-                    <kbd className="font-mono text-xs" dir="ltr">
-                      {k.keys}
-                    </kbd>
-                  </dt>
-                  <dd>{k.what.startsWith("rp_") ? tr(k.what) : k.what}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        )}
-      </div>
-    </Card>
+      </Card>
+    </div>
   );
 }

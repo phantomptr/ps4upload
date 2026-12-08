@@ -37,8 +37,10 @@ export interface PadState {
 
 export const IDLE_PAD: PadState = { buttons: 0, l2: 0, r2: 0, lx: 0, ly: 0, rx: 0, ry: 0 };
 
-/** A stick reading this close to the middle counts as the middle (worn sticks drift). */
+/** A stick reading this close to the middle counts as the middle (worn sticks drift). The user
+ *  can set it from 0 to MAX_STICK_DEADZONE (lib/rpControllerPrefs.ts). */
 export const STICK_DEADZONE = 0.08;
+export const MAX_STICK_DEADZONE = 0.3;
 
 export function clampAxis(v: number): number {
   return Math.max(-32768, Math.min(32767, Math.round(v)));
@@ -75,9 +77,13 @@ export interface GamepadLike {
   axes: ReadonlyArray<number>;
 }
 
-function stickAxis(v: number | undefined): number {
-  if (v === undefined || !Number.isFinite(v) || Math.abs(v) < STICK_DEADZONE) return 0;
-  return clampAxis(v * 32767);
+/** A stick axis (-1..1) as the PS4 reads it: 0 inside the dead zone, and past it scaled so the
+ *  full push still reaches the end (no jump at the dead zone's edge). */
+export function stickAxis(v: number | undefined, deadzone: number = STICK_DEADZONE): number {
+  const dz = Math.max(0, Math.min(MAX_STICK_DEADZONE, Number.isFinite(deadzone) ? deadzone : STICK_DEADZONE));
+  if (v === undefined || !Number.isFinite(v) || Math.abs(v) <= dz) return 0;
+  const mag = Math.min(1, (Math.abs(v) - dz) / (1 - dz));
+  return clampAxis(Math.sign(v) * mag * 32767);
 }
 
 function trigger(b: { pressed: boolean; value: number } | undefined): number {
@@ -88,9 +94,10 @@ function trigger(b: { pressed: boolean; value: number } | undefined): number {
 
 /** The pad the connected controllers amount to (all of them merged: buttons add up, the stick
  *  pushed furthest wins). */
-export function padFromGamepads(pads: ReadonlyArray<GamepadLike | null>): PadState {
+export function padFromGamepads(pads: ReadonlyArray<GamepadLike | null>, deadzone: number = STICK_DEADZONE): PadState {
   const p = { ...IDLE_PAD };
   const pick = (cur: number, v: number) => (Math.abs(v) > Math.abs(cur) ? v : cur);
+  const axisOf = (v: number | undefined) => stickAxis(v, deadzone);
   for (const g of pads) {
     if (!g || !g.connected) continue;
     STANDARD_BUTTON_BITS.forEach((bit, i) => {
@@ -99,10 +106,10 @@ export function padFromGamepads(pads: ReadonlyArray<GamepadLike | null>): PadSta
     });
     p.l2 = Math.max(p.l2, trigger(g.buttons[6]));
     p.r2 = Math.max(p.r2, trigger(g.buttons[7]));
-    p.lx = pick(p.lx, stickAxis(g.axes[0]));
-    p.ly = pick(p.ly, stickAxis(g.axes[1]));
-    p.rx = pick(p.rx, stickAxis(g.axes[2]));
-    p.ry = pick(p.ry, stickAxis(g.axes[3]));
+    p.lx = pick(p.lx, axisOf(g.axes[0]));
+    p.ly = pick(p.ly, axisOf(g.axes[1]));
+    p.rx = pick(p.rx, axisOf(g.axes[2]));
+    p.ry = pick(p.ry, axisOf(g.axes[3]));
   }
   return p;
 }

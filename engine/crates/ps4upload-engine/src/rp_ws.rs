@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Ported (trimmed) from PS5Upload's engine (rp_stream_api.rs), which carries the AGPL-3.0-only
-// Remote Play streaming code. Licensed under the GNU AGPL v3.0 (LICENSES/AGPL-3.0.txt).
+// Ported (trimmed) from PS5Upload's engine (rp_stream_api.rs, rp_keyboard.rs), which carries the
+// AGPL-3.0-only Remote Play streaming code. Licensed under the GNU AGPL v3.0
+// (LICENSES/AGPL-3.0.txt).
 //! Remote Play over a WebSocket: `GET /api/ps4/rp/ws?addr=` attaches a page to the session that
 //! `POST /api/ps4/rp/start` opened with that PS4.
 //!
@@ -10,18 +11,29 @@
 //!   kind 0 = the video header (Annex-B SPS/PPS), 1 = one H.264 access unit (Annex-B; flags bit 0
 //!   = a keyframe), 3 = the 14-byte audio header (channels, bits, rate BE, frame size BE),
 //!   4 = one Opus packet. The time is when the engine had it, counted from the session's start.
-//! * text JSON: `{"stage": "idle"|"starting"|"waking"|"streaming"|"ending", "error"?}`,
-//!   `{"rumble": [strong, weak]}` (0-255), `{"light": [r, g, b]}`, `{"stats": {...}}` once a
-//!   second, `{"pong": t}`.
+//! * text JSON: `{"stage": "idle"|"starting"|"waking"|"passcode"|"streaming"|"ending", "error"?}`
+//!   (`passcode` adds `"retry": bool, "wait_s": n`: the PS4 asks for the user's sign-in passcode
+//!   before it starts the session, `retry` when the last one was wrong), `{"rumble": [strong,
+//!   weak]}` (0-255), `{"light": [r, g, b]}`, `{"stats": {...}}` once a second, `{"pong": t}`,
+//!   the PS4's on-screen keyboard (`{"keyboard": {"open": true, "text"}}` when it opens,
+//!   `{"keyboard": {"text"}}` when its text changed, `{"keyboard": {"open": false}}` when it
+//!   closed), and a request for the picture the page shows (`{"snapshot": {"id", "format",
+//!   "max_width"?, "after_seq"?, "wait_ms"?}}`, rp_auto.rs).
 //!
 //! Page → engine: text JSON `{"pad": {buttons, l2, r2, lx, ly, rx, ry, touch?}}`,
-//! `{"keyframe": true}`, `{"stop": true}`, `{"ping": t}`; or binary pad state, 20 bytes:
-//! `['P'][u32 LE buttons][u8 l2][u8 r2][i16 LE lx, ly, rx, ry][u8 touching][u16 LE x][u16 LE y]`.
+//! `{"keyframe": true}`, `{"stop": true}`, `{"ping": t}`, `{"passcode": "1234"}` or
+//! `{"passcode_cancel": true}` (only while the PS4 asks; passed on, never kept or logged),
+//! `{"keyboard_text": "…"}`, `{"keyboard_accept": true}`, `{"keyboard_reject": true}`; binary pad
+//! state, 20 bytes: `['P'][u32 LE buttons][u8 l2][u8 r2][i16 LE lx, ly, rx, ry][u8 touching]
+//! [u16 LE x][u16 LE y]`; or binary `[9][u32 BE meta length][meta JSON][image]`, the answer to a
+//! snapshot request (rp_auto.rs).
 //!
 //! The session belongs to the engine, not to the socket: a page that leaves only detaches (the
-//! pad is let go). Not tried on a PS4 yet.
+//! pad is let go). The same records also feed the engine's own readers (Go live): see
+//! [`Shared::subscribe`]. Not tried on a PS4 yet.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::collections::VecDeque;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -32,9 +44,12 @@ use axum::extract::{Query, State};
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use futures_util::SinkExt;
-use ps4upload_rp::{ControllerState, Progress, StreamSink};
+use ps4upload_rp::rp_stream::{
+    valid_passcode, KeyboardEvent, KeyboardInput, Passcode, PASSCODE_WAIT,
+};
+use ps4upload_rp::{ControllerState, LiveStats, Progress, StreamSink};
 use serde_json::{json, Value};
-use tokio::sync::broadcast;
+use tokio::sync::{broadcast, mpsc as tmpsc};
 
 use crate::rp::AddrArg;
 use crate::{api_err, AppState};
@@ -49,6 +64,14 @@ pub const RECORD_HEADER: usize = 10;
 /// The binary pad state's first byte and length.
 pub const PAD_TAG: u8 = b'P';
 pub const PAD_LEN: usize = 20;
+/// Page → engine binary kind: the picture a snapshot request asked for (rp_auto.rs).
+pub const KIND_SNAPSHOT: u8 = 9;
+/// Keyboard requests from pages and the API waiting for the stream thread.
+const KEYBOARD_QUEUE: usize = 64;
+/// The most text taken for the PS4's keyboard at once.
+pub const MAX_KEYBOARD_TEXT: usize = 16 * 1024;
+/// Messages waiting for one page beside the stream (snapshot requests).
+const VIEWER_QUEUE: usize = 8;
 
 /// Where a session is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -77,6 +100,15 @@ pub enum Out {
     Text(String),
     /// The last word: the session is over (idle), with its error.
     End(String),
+    /// Frames were lost: the ones after them are damaged until the next keyframe. Only for the
+    /// engine's own readers ([`Shared::subscribe`]); pages are not sent it.
+    Lost,
+}
+
+/// A page attached to the session, and its own queue (snapshot requests).
+struct Viewer {
+    id: u64,
+    ctl: tmpsc::Sender<String>,
 }
 
 /// What the stream thread and the pages share.
@@ -89,6 +121,23 @@ pub struct Shared {
     keyframe: AtomicBool,
     stop: AtomicBool,
     t0: Instant,
+    /// While the PS4 waits for the user's passcode: whether the last one was wrong.
+    passcode_ask: Mutex<Option<bool>>,
+    passcode_answer: Mutex<Option<Passcode>>,
+    /// The session was set up for the PS4's on-screen keyboard.
+    keyboard_on: AtomicBool,
+    /// The PS4's keyboard is open, with this text as last known.
+    keyboard_open: Mutex<Option<String>>,
+    keyboard_input: Mutex<VecDeque<KeyboardInput>>,
+    /// The last second of the stream.
+    stats: Mutex<Option<LiveStats>>,
+    /// Video and audio frames since the start.
+    frames: AtomicU64,
+    audio_frames: AtomicU64,
+    viewers: Mutex<Vec<Viewer>>,
+    next_viewer: AtomicU64,
+    /// Snapshots and held input from a script or an agent (rp_auto.rs).
+    pub(crate) auto: crate::rp_auto::AutoState,
 }
 
 impl Default for Shared {
@@ -108,6 +157,17 @@ impl Shared {
             keyframe: AtomicBool::new(false),
             stop: AtomicBool::new(false),
             t0: Instant::now(),
+            passcode_ask: Mutex::new(None),
+            passcode_answer: Mutex::new(None),
+            keyboard_on: AtomicBool::new(false),
+            keyboard_open: Mutex::new(None),
+            keyboard_input: Mutex::new(VecDeque::new()),
+            stats: Mutex::new(None),
+            frames: AtomicU64::new(0),
+            audio_frames: AtomicU64::new(0),
+            viewers: Mutex::new(Vec::new()),
+            next_viewer: AtomicU64::new(1),
+            auto: crate::rp_auto::AutoState::default(),
         }
     }
 
@@ -119,7 +179,193 @@ impl Shared {
         self.error.lock().ok().and_then(|e| e.clone())
     }
 
+    /// The engine's own readers (Go live): every record the pages get, plus [`Out::Lost`]. A
+    /// reader that falls behind sees `Lagged` and should wait for a keyframe
+    /// ([`Self::ask_keyframe`]).
+    pub fn subscribe(&self) -> broadcast::Receiver<Out> {
+        self.tx.subscribe()
+    }
+
+    /// The video and audio header records (as the pages get them), once the PS4 sent them.
+    pub fn headers(&self) -> (Option<Bytes>, Option<Bytes>) {
+        (
+            self.video_header.lock().ok().and_then(|g| g.clone()),
+            self.audio_header.lock().ok().and_then(|g| g.clone()),
+        )
+    }
+
+    /// Ask the PS4 for a keyframe (the stream thread asks at most every 500 ms).
+    pub fn ask_keyframe(&self) {
+        self.keyframe.store(true, Ordering::Relaxed);
+    }
+
+    /// The last second of the stream, once one has gone by.
+    pub fn stats(&self) -> Option<LiveStats> {
+        self.stats.lock().ok().and_then(|g| *g)
+    }
+
+    /// Video and audio frames since the start.
+    pub fn frame_counts(&self) -> (u64, u64) {
+        (
+            self.frames.load(Ordering::Relaxed),
+            self.audio_frames.load(Ordering::Relaxed),
+        )
+    }
+
+    /// The PS4 waits for the passcode (`Some(retry)`), or not.
+    pub fn passcode_asked(&self) -> Option<bool> {
+        self.passcode_ask.lock().ok().and_then(|g| *g)
+    }
+
+    fn passcode_text(retry: bool) -> String {
+        json!({ "stage": "passcode", "retry": retry, "wait_s": PASSCODE_WAIT.as_secs() })
+            .to_string()
+    }
+
+    /// The PS4 asks for the passcode: tell every page (and any page that attaches meanwhile).
+    pub fn ask_passcode(&self, retry: bool) {
+        ps4upload_core::clog!(
+            Info,
+            crate::rp::LOG,
+            "the PS4 asks for the user's passcode (again: {retry})"
+        );
+        if let Ok(mut a) = self.passcode_answer.lock() {
+            *a = None;
+        }
+        if let Ok(mut q) = self.passcode_ask.lock() {
+            *q = Some(retry);
+        }
+        let _ = self.tx.send(Out::Text(Self::passcode_text(retry)));
+    }
+
+    /// An answer from a page or the API. Kept only while a passcode is asked for, and only four
+    /// digits (or a cancel). Never logged.
+    pub fn answer_passcode(&self, answer: Passcode) -> bool {
+        if let Passcode::Digits(d) = &answer {
+            if !valid_passcode(d) {
+                return false;
+            }
+        }
+        let asked = self
+            .passcode_ask
+            .lock()
+            .map(|q| q.is_some())
+            .unwrap_or(false);
+        if !asked {
+            return false;
+        }
+        match self.passcode_answer.lock() {
+            Ok(mut a) => {
+                *a = Some(answer);
+                true
+            }
+            Err(_) => false,
+        }
+    }
+
+    /// The answer for the stream thread, once.
+    fn take_passcode(&self) -> Option<Passcode> {
+        let a = self.passcode_answer.lock().ok()?.take()?;
+        if let Ok(mut q) = self.passcode_ask.lock() {
+            *q = None;
+        }
+        // The pages go back to "starting" until the PS4's verdict.
+        self.send_text(json!({ "stage": "starting" }));
+        Some(a)
+    }
+
+    /// Typing into the PS4's keyboard for this session (set before the stream starts).
+    pub fn enable_keyboard(&self, on: bool) {
+        self.keyboard_on.store(on, Ordering::Relaxed);
+    }
+
+    pub fn keyboard_enabled(&self) -> bool {
+        self.keyboard_on.load(Ordering::Relaxed)
+    }
+
+    /// The PS4's keyboard text, while it is open.
+    pub fn keyboard_open(&self) -> Option<String> {
+        self.keyboard_open.lock().ok().and_then(|g| g.clone())
+    }
+
+    /// What a page or the API typed, for the stream thread. False when the session was not set up
+    /// for it, the text is too long, or the queue is full.
+    pub fn keyboard_send(&self, input: KeyboardInput) -> bool {
+        if !self.keyboard_enabled() {
+            return false;
+        }
+        if matches!(&input, KeyboardInput::Text(t) if t.len() > MAX_KEYBOARD_TEXT) {
+            return false;
+        }
+        let Ok(mut q) = self.keyboard_input.lock() else {
+            return false;
+        };
+        // The whole text each time: a newer text replaces one still waiting.
+        if let (KeyboardInput::Text(_), Some(KeyboardInput::Text(_))) = (&input, q.back()) {
+            q.pop_back();
+        }
+        if q.len() >= KEYBOARD_QUEUE {
+            return false;
+        }
+        q.push_back(input);
+        true
+    }
+
+    fn keyboard_event(&self, ev: KeyboardEvent) {
+        let v = {
+            let mut open = self.keyboard_open.lock().unwrap_or_else(|e| e.into_inner());
+            match ev {
+                KeyboardEvent::Open(t) => {
+                    *open = Some(t.clone());
+                    json!({ "keyboard": { "open": true, "text": t } })
+                }
+                KeyboardEvent::Text(t) => {
+                    if let Some(o) = open.as_mut() {
+                        o.clone_from(&t);
+                    }
+                    json!({ "keyboard": { "text": t } })
+                }
+                KeyboardEvent::Closed => {
+                    *open = None;
+                    json!({ "keyboard": { "open": false } })
+                }
+            }
+        };
+        self.send_text(v);
+    }
+
+    /// A page attached: its id and its own queue.
+    fn add_viewer(&self) -> (u64, tmpsc::Receiver<String>) {
+        let id = self.next_viewer.fetch_add(1, Ordering::Relaxed);
+        let (tx, rx) = tmpsc::channel(VIEWER_QUEUE);
+        if let Ok(mut v) = self.viewers.lock() {
+            v.push(Viewer { id, ctl: tx });
+        }
+        (id, rx)
+    }
+
+    fn remove_viewer(&self, id: u64) {
+        if let Ok(mut v) = self.viewers.lock() {
+            v.retain(|x| x.id != id);
+        }
+        self.auto.viewer_gone(id);
+    }
+
+    /// Pages attached now.
+    pub fn viewer_count(&self) -> usize {
+        self.viewers.lock().map(|v| v.len()).unwrap_or(0)
+    }
+
+    /// The page that attached last, the one a snapshot is asked of: its id and queue.
+    pub(crate) fn last_viewer(&self) -> Option<(u64, tmpsc::Sender<String>)> {
+        let v = self.viewers.lock().ok()?;
+        v.last().map(|x| (x.id, x.ctl.clone()))
+    }
+
     fn stage_text(&self) -> String {
+        if let (Some(retry), Phase::Starting) = (self.passcode_asked(), self.phase()) {
+            return Self::passcode_text(retry);
+        }
         let mut v = json!({ "stage": self.phase().as_str() });
         if let Some(e) = self.error() {
             v["error"] = json!(e);
@@ -156,6 +402,15 @@ impl Shared {
         if let Ok(mut e) = self.error.lock() {
             *e = error;
         }
+        if let Ok(mut q) = self.passcode_ask.lock() {
+            *q = None;
+        }
+        if let Ok(mut a) = self.passcode_answer.lock() {
+            *a = None;
+        }
+        if let Ok(mut k) = self.keyboard_open.lock() {
+            *k = None;
+        }
         self.set_phase(Phase::Idle);
     }
 
@@ -163,7 +418,7 @@ impl Shared {
         self.t0.elapsed().as_micros() as u64
     }
 
-    fn send_text(&self, v: Value) {
+    pub(crate) fn send_text(&self, v: Value) {
         let _ = self.tx.send(Out::Text(v.to_string()));
     }
 }
@@ -216,6 +471,16 @@ pub fn parse_pad_binary(b: &[u8]) -> Option<ControllerState> {
     })
 }
 
+/// A passcode as a page sent it: never printed, not even in a debug dump.
+#[derive(PartialEq, Eq)]
+pub struct Secret(pub String);
+
+impl std::fmt::Debug for Secret {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("<redacted>")
+    }
+}
+
 /// What a page sent as text.
 #[derive(Debug, PartialEq)]
 pub enum ClientMsg {
@@ -223,6 +488,9 @@ pub enum ClientMsg {
     Keyframe,
     Stop,
     Ping(Value),
+    /// The four digits, or None: the user cancelled.
+    Passcode(Option<Secret>),
+    Keyboard(KeyboardInput),
 }
 
 /// A page's text message, or None when it is nothing we know.
@@ -241,6 +509,21 @@ pub fn parse_client_text(s: &str) -> Option<ClientMsg> {
     }
     if v.get("stop") == Some(&Value::Bool(true)) {
         return Some(ClientMsg::Stop);
+    }
+    if let Some(p) = v.get("passcode").and_then(Value::as_str) {
+        return Some(ClientMsg::Passcode(Some(Secret(p.to_string()))));
+    }
+    if v.get("passcode_cancel") == Some(&Value::Bool(true)) {
+        return Some(ClientMsg::Passcode(None));
+    }
+    if let Some(t) = v.get("keyboard_text").and_then(Value::as_str) {
+        return Some(ClientMsg::Keyboard(KeyboardInput::Text(t.to_string())));
+    }
+    if v.get("keyboard_accept") == Some(&Value::Bool(true)) {
+        return Some(ClientMsg::Keyboard(KeyboardInput::Accept));
+    }
+    if v.get("keyboard_reject") == Some(&Value::Bool(true)) {
+        return Some(ClientMsg::Keyboard(KeyboardInput::Reject));
     }
     v.get("ping").map(|t| ClientMsg::Ping(t.clone()))
 }
@@ -272,7 +555,12 @@ impl StreamSink for WsSink {
         match p {
             Progress::Waking => self.shared.send_text(json!({ "stage": "waking" })),
             Progress::FirstFrame(_) => self.shared.set_phase(Phase::Streaming),
-            Progress::Stats(s) => self.shared.send_text(json!({ "stats": s })),
+            Progress::Stats(s) => {
+                if let Ok(mut g) = self.shared.stats.lock() {
+                    *g = Some(s);
+                }
+                self.shared.send_text(json!({ "stats": s }));
+            }
             _ => {}
         }
     }
@@ -290,12 +578,17 @@ impl StreamSink for WsSink {
         if self.shared.phase() == Phase::Starting {
             self.shared.set_phase(Phase::Streaming);
         }
+        self.shared.frames.fetch_add(1, Ordering::Relaxed);
         let flags = if is_keyframe(au) { FLAG_KEYFRAME } else { 0 };
         let _ = self
             .shared
             .tx
             .send(Out::Bin(Bytes::from(record(KIND_VIDEO, flags, t, au))));
         true
+    }
+
+    fn video_lost(&mut self, _from: u16, _to: u16) {
+        let _ = self.shared.tx.send(Out::Lost);
     }
 
     fn audio(&mut self, frame: &[u8], header: bool) -> bool {
@@ -308,6 +601,7 @@ impl StreamSink for WsSink {
             let _ = self.shared.tx.send(Out::Bin(b));
         } else if frame.len() > 2 {
             // The frame index (u16 BE) first, then one Opus packet: the page needs only the packet.
+            self.shared.audio_frames.fetch_add(1, Ordering::Relaxed);
             let _ =
                 self.shared
                     .tx
@@ -335,6 +629,22 @@ impl StreamSink for WsSink {
     fn wants_keyframe(&mut self) -> bool {
         self.shared.keyframe.swap(false, Ordering::Relaxed)
     }
+
+    fn keyboard(&mut self, ev: KeyboardEvent) {
+        self.shared.keyboard_event(ev);
+    }
+
+    fn keyboard_input(&mut self) -> Option<KeyboardInput> {
+        self.shared.keyboard_input.lock().ok()?.pop_front()
+    }
+
+    fn passcode_needed(&mut self, retry: bool) {
+        self.shared.ask_passcode(retry);
+    }
+
+    fn passcode(&mut self) -> Option<Passcode> {
+        self.shared.take_passcode()
+    }
 }
 
 /// `GET /api/ps4/rp/ws?addr=`: attach to the session with that PS4 (see the module notes).
@@ -357,6 +667,7 @@ pub async fn ws(
     };
     let session = st.rp.get(&addr);
     upgrade
+        .max_message_size(crate::rp_auto::MAX_SNAPSHOT_BYTES + 64)
         .on_upgrade(move |socket| attach(socket, session))
         .into_response()
 }
@@ -373,54 +684,105 @@ async fn attach(mut socket: WebSocket, session: Option<Arc<crate::rp::Session>>)
     };
     let shared = session.shared.clone();
     let mut rx = shared.tx.subscribe();
-    // Where it is, then the headers a decoder needs, then a keyframe to start from.
+    let (viewer, mut ctl) = shared.add_viewer();
+    session.touch();
+    // Where it is, then the headers a decoder needs, the keyboard if it is open, then a keyframe
+    // to start from.
     let mut first = vec![Out::Text(shared.stage_text())];
     for h in [&shared.video_header, &shared.audio_header] {
         if let Some(b) = h.lock().ok().and_then(|g| g.clone()) {
             first.push(Out::Bin(b));
         }
     }
-    shared.keyframe.store(true, Ordering::Relaxed);
+    if let Some(t) = shared.keyboard_open() {
+        first.push(Out::Text(
+            json!({ "keyboard": { "open": true, "text": t } }).to_string(),
+        ));
+    }
+    shared.ask_keyframe();
+    let mut ok = true;
     for o in first {
         if send(&mut socket, o).await.is_err() {
-            return;
+            ok = false;
+            break;
         }
     }
+    if ok {
+        serve_page(&mut socket, &session, viewer, &mut rx, &mut ctl).await;
+    }
+    shared.remove_viewer(viewer);
+    // The last page left: let go of its pad so nothing stays held on the console.
+    if shared.viewer_count() == 0 {
+        session.page_pad(ControllerState::default());
+    }
+    let _ = socket.close().await;
+}
+
+/// Carries one page's socket until either side ends.
+async fn serve_page(
+    socket: &mut WebSocket,
+    session: &Arc<crate::rp::Session>,
+    viewer: u64,
+    rx: &mut broadcast::Receiver<Out>,
+    ctl: &mut tmpsc::Receiver<String>,
+) {
+    let shared = &session.shared;
     loop {
         tokio::select! {
             out = rx.recv() => match out {
                 Ok(o) => {
                     let idle = matches!(o, Out::End(_));
-                    if send(&mut socket, o).await.is_err() || idle {
+                    if send(socket, o).await.is_err() || idle {
                         break;
                     }
                 }
                 // This page fell behind: skip to a fresh keyframe.
-                Err(broadcast::error::RecvError::Lagged(_)) => {
-                    shared.keyframe.store(true, Ordering::Relaxed);
-                }
+                Err(broadcast::error::RecvError::Lagged(_)) => shared.ask_keyframe(),
                 Err(broadcast::error::RecvError::Closed) => break,
             },
+            req = ctl.recv() => match req {
+                Some(t) => {
+                    if socket.send(Message::Text(t.into())).await.is_err() {
+                        break;
+                    }
+                }
+                None => break,
+            },
             msg = socket.recv() => match msg {
-                Some(Ok(Message::Text(t))) => match parse_client_text(t.as_str()) {
-                    Some(ClientMsg::Pad(p)) => {
-                        session.input(p);
-                    }
-                    Some(ClientMsg::Keyframe) => shared.keyframe.store(true, Ordering::Relaxed),
-                    Some(ClientMsg::Stop) => {
-                        session.stop();
-                    }
-                    Some(ClientMsg::Ping(t)) => {
-                        let pong = json!({ "pong": t }).to_string();
-                        if socket.send(Message::Text(pong.into())).await.is_err() {
-                            break;
+                Some(Ok(Message::Text(t))) => {
+                    session.touch();
+                    match parse_client_text(t.as_str()) {
+                        Some(ClientMsg::Pad(p)) => {
+                            session.page_pad(p);
                         }
+                        Some(ClientMsg::Keyframe) => shared.ask_keyframe(),
+                        Some(ClientMsg::Stop) => {
+                            session.stop();
+                        }
+                        Some(ClientMsg::Ping(t)) => {
+                            let pong = json!({ "pong": t }).to_string();
+                            if socket.send(Message::Text(pong.into())).await.is_err() {
+                                break;
+                            }
+                        }
+                        Some(ClientMsg::Passcode(p)) => {
+                            let answer = match p {
+                                Some(Secret(d)) => Passcode::Digits(d),
+                                None => Passcode::Cancel,
+                            };
+                            shared.answer_passcode(answer);
+                        }
+                        Some(ClientMsg::Keyboard(k)) => {
+                            shared.keyboard_send(k);
+                        }
+                        None => {}
                     }
-                    None => {}
-                },
+                }
                 Some(Ok(Message::Binary(b))) => {
-                    if let Some(p) = parse_pad_binary(&b) {
-                        session.input(p);
+                    if b.first() == Some(&KIND_SNAPSHOT) {
+                        shared.auto.page_answered(viewer, b.slice(1..));
+                    } else if let Some(p) = parse_pad_binary(&b) {
+                        session.page_pad(p);
                     }
                 }
                 Some(Ok(_)) => {}
@@ -428,15 +790,13 @@ async fn attach(mut socket: WebSocket, session: Option<Arc<crate::rp::Session>>)
             },
         }
     }
-    // The page left: let go of the pad so nothing stays held on the console.
-    session.input(ControllerState::default());
-    let _ = socket.close().await;
 }
 
 async fn send(socket: &mut WebSocket, o: Out) -> Result<(), axum::Error> {
     match o {
         Out::Bin(b) => socket.send(Message::Binary(b)).await,
         Out::Text(t) | Out::End(t) => socket.send(Message::Text(t.into())).await,
+        Out::Lost => Ok(()),
     }
 }
 
@@ -511,6 +871,33 @@ mod tests {
     }
 
     #[test]
+    fn passcode_and_keyboard_messages_parse() {
+        assert_eq!(
+            parse_client_text(r#"{"passcode":"1234"}"#),
+            Some(ClientMsg::Passcode(Some(Secret("1234".into()))))
+        );
+        assert_eq!(
+            parse_client_text(r#"{"passcode_cancel":true}"#),
+            Some(ClientMsg::Passcode(None))
+        );
+        // A passcode never shows in a debug dump.
+        let dump = format!("{:?}", parse_client_text(r#"{"passcode":"9876"}"#));
+        assert!(!dump.contains("9876"), "{dump}");
+        assert_eq!(
+            parse_client_text(r#"{"keyboard_text":"hello"}"#),
+            Some(ClientMsg::Keyboard(KeyboardInput::Text("hello".into())))
+        );
+        assert_eq!(
+            parse_client_text(r#"{"keyboard_accept":true}"#),
+            Some(ClientMsg::Keyboard(KeyboardInput::Accept))
+        );
+        assert_eq!(
+            parse_client_text(r#"{"keyboard_reject":true}"#),
+            Some(ClientMsg::Keyboard(KeyboardInput::Reject))
+        );
+    }
+
+    #[test]
     fn only_the_apps_pages_may_attach() {
         let mut h = HeaderMap::new();
         assert!(origin_ok(&h));
@@ -548,10 +935,79 @@ mod tests {
         };
         assert_eq!(&a[..2], &[KIND_AUDIO, 0]);
         assert_eq!(&a[RECORD_HEADER..], &[0xfc, 0xff]);
+        assert_eq!(shared.frame_counts(), (1, 1));
+        sink.video_lost(3, 4);
+        assert!(matches!(rx.try_recv().unwrap(), Out::Lost));
         shared.request_stop();
         assert!(sink.stopped());
         shared.finish(Some("x".into()));
         assert_eq!(shared.phase(), Phase::Idle);
         assert_eq!(shared.error().as_deref(), Some("x"));
+    }
+
+    #[test]
+    fn the_passcode_ask_reaches_the_pages_and_the_answer_the_stream() {
+        let shared = Arc::new(Shared::new());
+        let mut rx = shared.tx.subscribe();
+        let (_tx, inrx) = mpsc::channel();
+        let mut sink = WsSink::new(shared.clone(), inrx);
+        // Nobody asked: an answer is not kept.
+        assert!(!shared.answer_passcode(Passcode::Digits("1234".into())));
+        assert!(sink.passcode().is_none());
+        sink.passcode_needed(false);
+        let Out::Text(t) = rx.try_recv().unwrap() else {
+            panic!()
+        };
+        let v: Value = serde_json::from_str(&t).unwrap();
+        assert_eq!(v["stage"], "passcode");
+        assert_eq!(v["retry"], false);
+        assert_eq!(v["wait_s"], PASSCODE_WAIT.as_secs());
+        assert_eq!(shared.passcode_asked(), Some(false));
+        // A page attaching now is told the same.
+        assert!(shared.stage_text().contains("passcode"));
+        // Not four digits: refused.
+        assert!(!shared.answer_passcode(Passcode::Digits("12a4".into())));
+        assert!(!shared.answer_passcode(Passcode::Digits("12345".into())));
+        assert!(sink.passcode().is_none());
+        assert!(shared.answer_passcode(Passcode::Digits("1234".into())));
+        assert!(matches!(sink.passcode(), Some(Passcode::Digits(d)) if d == "1234"));
+        assert_eq!(shared.passcode_asked(), None);
+        // A wrong one asks again; a cancel ends it.
+        sink.passcode_needed(true);
+        assert_eq!(shared.passcode_asked(), Some(true));
+        assert!(shared.answer_passcode(Passcode::Cancel));
+        assert!(matches!(sink.passcode(), Some(Passcode::Cancel)));
+        assert!(sink.passcode().is_none());
+    }
+
+    #[test]
+    fn the_keyboard_goes_both_ways_only_when_switched_on() {
+        let shared = Arc::new(Shared::new());
+        let mut rx = shared.tx.subscribe();
+        let (_tx, inrx) = mpsc::channel();
+        let mut sink = WsSink::new(shared.clone(), inrx);
+        assert!(!shared.keyboard_send(KeyboardInput::Text("x".into())));
+        shared.enable_keyboard(true);
+        sink.keyboard(KeyboardEvent::Open("ab".into()));
+        assert_eq!(shared.keyboard_open().as_deref(), Some("ab"));
+        let Out::Text(t) = rx.try_recv().unwrap() else {
+            panic!()
+        };
+        assert_eq!(t, r#"{"keyboard":{"open":true,"text":"ab"}}"#);
+        // Typing is coalesced: only the newest text waits.
+        assert!(shared.keyboard_send(KeyboardInput::Text("abc".into())));
+        assert!(shared.keyboard_send(KeyboardInput::Text("abcd".into())));
+        assert!(shared.keyboard_send(KeyboardInput::Accept));
+        assert_eq!(
+            sink.keyboard_input(),
+            Some(KeyboardInput::Text("abcd".into()))
+        );
+        assert_eq!(sink.keyboard_input(), Some(KeyboardInput::Accept));
+        assert_eq!(sink.keyboard_input(), None);
+        assert!(!shared.keyboard_send(KeyboardInput::Text("x".repeat(MAX_KEYBOARD_TEXT + 1))));
+        sink.keyboard(KeyboardEvent::Text("abcd".into()));
+        assert_eq!(shared.keyboard_open().as_deref(), Some("abcd"));
+        sink.keyboard(KeyboardEvent::Closed);
+        assert_eq!(shared.keyboard_open(), None);
     }
 }

@@ -4,47 +4,147 @@
 //! Not tried on a PS4 yet. The protocol work is in the ps4upload-rp crate.
 //!
 //! A pairing is kept in `<data dir>/rp/<console MAC>.json` (the address when the PS4 sent no
-//! MAC), readable by this user only. The PIN, the keys and the account id never reach the log.
+//! MAC), readable by this user only. The PIN, the keys, the account id and the sign-in passcode
+//! never reach the log.
+//!
+//! Besides the app's screen, a script or an agent can drive a session over plain HTTP: `session`
+//! (what runs), `controller` (what the PS4 is sent), `passcode`, `keyboard`, `settings`, and the
+//! picture and held input in rp_auto.rs. A session started with `keep_alive_s` ends that long
+//! after the last page left and the last call, so a script that dies does not hold the PS4's one
+//! Remote Play slot.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use ps4upload_ava1::gen;
+use ps4upload_rp::rp_stream::{
+    KeyboardInput, Passcode, PASSCODE_CANCELLED, PASSCODE_CONSOLE_GAVE_UP, PASSCODE_TIMEOUT,
+    PASSCODE_TOO_MANY,
+};
 use ps4upload_rp::{ControllerState, Credentials, NotAnswering, StreamConfig};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+use crate::rp_auto::{state_json, PadMix};
 use crate::rp_ws::{Phase, Shared};
 use crate::{api_err, AppState};
 
 /// The log category for everything here.
 pub const LOG: &str = "remoteplay";
+/// Pairing tries kept for `GET /api/ps4/rp/pair/attempts`.
+const ATTEMPTS_KEPT: usize = 10;
+/// The longest `keep_alive_s` and `wait_s` of a start.
+pub const MAX_KEEP_ALIVE_S: u64 = 600;
+pub const MAX_WAIT_S: u64 = 60;
 
-/// The Remote Play sessions, one per PS4 (by address).
+/// The Remote Play sessions, one per PS4 (by address), the recent pairing tries, and how the last
+/// session went.
 #[derive(Default)]
 pub struct RpState {
     sessions: Mutex<HashMap<String, Arc<Session>>>,
+    next_id: AtomicU64,
+    attempts: Mutex<VecDeque<Value>>,
+    last: Mutex<Option<Value>>,
 }
 
 /// One session with a PS4: what the stream thread and the WebSocket share, and the pad queue.
 pub struct Session {
+    /// This session's number (from 1), so a script can tell it from a later one.
+    pub id: u64,
+    pub addr: String,
+    pub cfg: StreamConfig,
+    /// Unix ms.
+    pub started_at_ms: u64,
     pub shared: Arc<Shared>,
     input: Mutex<mpsc::Sender<ControllerState>>,
+    pads: Mutex<PadMix>,
+    /// With no page attached, the session ends this long after the last call (None: never).
+    keep_alive: Option<Duration>,
+    last_touch: Mutex<Instant>,
 }
 
 impl Session {
+    pub fn new(
+        id: u64,
+        addr: &str,
+        cfg: StreamConfig,
+        shared: Arc<Shared>,
+        input: mpsc::Sender<ControllerState>,
+        keep_alive: Option<Duration>,
+    ) -> Self {
+        Session {
+            id,
+            addr: addr.trim().to_string(),
+            cfg,
+            started_at_ms: now_ms(),
+            shared,
+            input: Mutex::new(input),
+            pads: Mutex::new(PadMix::default()),
+            keep_alive,
+            last_touch: Mutex::new(Instant::now()),
+        }
+    }
+
     /// Queue one pad state for the console. False once the stream has ended.
     pub fn input(&self, state: ControllerState) -> bool {
         self.input
             .lock()
             .map(|tx| tx.send(state).is_ok())
+            .unwrap_or(false)
+    }
+
+    fn mix(&self, auto: bool, state: Option<ControllerState>) -> bool {
+        let sent = match self.pads.lock() {
+            Ok(mut m) => m.set(auto, state),
+            Err(_) => return false,
+        };
+        self.input(sent)
+    }
+
+    /// The pages' controller (the app's controller or keyboard).
+    pub fn page_pad(&self, state: ControllerState) -> bool {
+        self.mix(false, Some(state))
+    }
+
+    /// The automation controller (rp_auto.rs); None lets go of it.
+    pub fn auto_pad(&self, state: Option<ControllerState>) -> bool {
+        self.mix(true, state)
+    }
+
+    /// The controllers now.
+    pub fn pads(&self) -> PadMix {
+        self.pads.lock().map(|m| *m).unwrap_or_default()
+    }
+
+    /// Someone used the session: its keep-alive starts again.
+    pub fn touch(&self) {
+        if let Ok(mut t) = self.last_touch.lock() {
+            *t = Instant::now();
+        }
+    }
+
+    /// The session was started with a keep-alive, no page shows it, and nobody called for that
+    /// long.
+    pub fn abandoned(&self) -> bool {
+        let Some(k) = self.keep_alive else {
+            return false;
+        };
+        if self.shared.viewer_count() > 0 {
+            self.touch();
+            return false;
+        }
+        self.last_touch
+            .lock()
+            .map(|t| t.elapsed() >= k)
             .unwrap_or(false)
     }
 
@@ -56,12 +156,169 @@ impl Session {
         }
         running
     }
+
+    /// What `GET /api/ps4/rp/session` says about it.
+    pub fn json(&self) -> Value {
+        let sh = &self.shared;
+        let (frames, audio_frames) = sh.frame_counts();
+        let mut v = json!({
+            "addr": self.addr,
+            "session": self.id,
+            "phase": sh.phase().as_str(),
+            "playing": sh.phase() == Phase::Streaming,
+            "attached": sh.viewer_count() > 0,
+            "pages": sh.viewer_count(),
+            "passcode": sh.passcode_asked().is_some(),
+            "passcode_retry": sh.passcode_asked() == Some(true),
+            "keyboard": {
+                "enabled": sh.keyboard_enabled(),
+                "open": sh.keyboard_open().is_some(),
+                "text": sh.keyboard_open(),
+            },
+            "width": self.cfg.width,
+            "height": self.cfg.height,
+            "fps": self.cfg.fps,
+            "bitrate_kbps": self.cfg.bitrate_kbps,
+            "started_at_ms": self.started_at_ms,
+            "frames": frames,
+            "audio_frames": audio_frames,
+            "stats": sh.stats(),
+            "keep_alive_s": self.keep_alive.map(|k| k.as_secs()),
+        });
+        if let Some(e) = sh.error() {
+            v["error"] = json!(e);
+            v["code"] = json!(end_code(&e));
+        }
+        v
+    }
+}
+
+fn now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
 }
 
 impl RpState {
     /// The session with `addr`, running or ended.
     pub fn get(&self, addr: &str) -> Option<Arc<Session>> {
         self.sessions.lock().ok()?.get(&key(addr)).cloned()
+    }
+
+    /// A session that is not over, the newest when there are several.
+    pub fn running(&self) -> Option<Arc<Session>> {
+        let map = self.sessions.lock().ok()?;
+        map.values()
+            .filter(|s| s.shared.phase() != Phase::Idle)
+            .max_by_key(|s| s.id)
+            .cloned()
+    }
+
+    /// The newest session, running or ended.
+    pub fn newest(&self) -> Option<Arc<Session>> {
+        let map = self.sessions.lock().ok()?;
+        map.values().max_by_key(|s| s.id).cloned()
+    }
+
+    /// The next session number.
+    pub fn next_id(&self) -> u64 {
+        self.next_id.fetch_add(1, Ordering::Relaxed) + 1
+    }
+
+    /// Put a session in place of the one with the same PS4, unless that one still runs. For the
+    /// start route, and for tests that drive a session without a console.
+    pub fn insert(&self, s: Arc<Session>) -> Result<(), Arc<Session>> {
+        let mut map = self.sessions.lock().map_err(|_| s.clone())?;
+        if let Some(old) = map.get(&key(&s.addr)) {
+            if old.shared.phase() != Phase::Idle {
+                return Err(old.clone());
+            }
+        }
+        map.insert(key(&s.addr), s);
+        Ok(())
+    }
+
+    /// A pairing try, for `GET /api/ps4/rp/pair/attempts`. Never the PIN or a key.
+    pub fn note_attempt(&self, addr: &str, ok: bool, reason: Option<&str>, detail: Option<String>) {
+        if let Ok(mut a) = self.attempts.lock() {
+            if a.len() >= ATTEMPTS_KEPT {
+                a.pop_front();
+            }
+            a.push_back(json!({
+                "at_ms": now_ms(),
+                "addr": addr.trim(),
+                "ok": ok,
+                "code": detail.as_deref().and_then(refusal_code),
+                "reason": reason,
+                "detail": detail,
+            }));
+        }
+    }
+
+    pub fn attempts(&self) -> Vec<Value> {
+        self.attempts
+            .lock()
+            .map(|a| a.iter().cloned().collect())
+            .unwrap_or_default()
+    }
+
+    fn note_end(&self, s: &Session) {
+        let (frames, audio_frames) = s.shared.frame_counts();
+        let error = s.shared.error();
+        let v = json!({
+            "addr": s.addr,
+            "session": s.id,
+            "started_at_ms": s.started_at_ms,
+            "ended_at_ms": now_ms(),
+            "frames": frames,
+            "audio_frames": audio_frames,
+            "code": error.as_deref().map(end_code),
+            "error": error,
+        });
+        if let Ok(mut l) = self.last.lock() {
+            *l = Some(v);
+        }
+    }
+
+    pub fn last_session(&self) -> Option<Value> {
+        self.last.lock().ok().and_then(|g| g.clone())
+    }
+}
+
+/// The PS4's eight-hex-digit refusal code in a pairing error (`80108b09` and the like).
+fn refusal_code(text: &str) -> Option<String> {
+    let t = text.to_ascii_lowercase();
+    let i = t.find("8010")?;
+    let code = t.get(i..i + 8)?;
+    code.bytes()
+        .all(|b| b.is_ascii_hexdigit())
+        .then(|| code.to_string())
+}
+
+/// A stable code for why a session ended, for the app to word it: `passcode_cancelled`,
+/// `passcode_too_many`, `passcode_timeout`, `busy` (the PS4 still holds its one slot), `asleep`,
+/// `unreachable`, `refused`, `lost` (it went quiet), else `other`.
+pub fn end_code(text: &str) -> &'static str {
+    let t = text.to_ascii_lowercase();
+    if text.contains(PASSCODE_CANCELLED) {
+        "passcode_cancelled"
+    } else if text.contains(PASSCODE_TOO_MANY) {
+        "passcode_too_many"
+    } else if text.contains(PASSCODE_TIMEOUT) || text.contains(PASSCODE_CONSOLE_GAVE_UP) {
+        "passcode_timeout"
+    } else if t.contains("in use") || t.contains("still finishing") {
+        "busy"
+    } else if t.contains("rest mode") || t.contains("standby") || t.contains("did not wake") {
+        "asleep"
+    } else if t.contains("does not answer") || t.contains("unreachable") {
+        "unreachable"
+    } else if t.contains("refused") {
+        "refused"
+    } else if t.contains("stopped sending") || t.contains("closed the remote play control") {
+        "lost"
+    } else {
+        "other"
     }
 }
 
@@ -257,6 +514,38 @@ pub struct RegistBody {
     account_id: Option<String>,
 }
 
+/// The reason code a failed pairing answers with.
+pub fn regist_reason(e: &anyhow::Error) -> &'static str {
+    if e.chain().any(|c| c.is::<NotAnswering>()) {
+        "not_answering"
+    } else if format!("{e:#}").to_ascii_lowercase().contains("80108b09") {
+        "wrong_pin"
+    } else {
+        "refused"
+    }
+}
+
+/// An error text for the pairing history: any long run of digits (a PIN would be one) left out.
+pub fn scrub(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut run = String::new();
+    for c in text.chars().chain(std::iter::once(' ')) {
+        if c.is_ascii_digit() {
+            run.push(c);
+            continue;
+        }
+        if run.len() >= 6 {
+            out.push('…');
+        } else {
+            out.push_str(&run);
+        }
+        run.clear();
+        out.push(c);
+    }
+    out.pop();
+    out
+}
+
 /// What a failed pairing tells the user.
 pub fn regist_error(e: &anyhow::Error) -> Response {
     if e.chain().any(|c| c.is::<NotAnswering>()) {
@@ -290,30 +579,32 @@ pub async fn regist(State(st): State<AppState>, Json(b): Json<RegistBody>) -> Re
     if let Err(e) = ps4upload_rp::parse_manual_pin(&pin) {
         return api_err(StatusCode::BAD_REQUEST, "bad_request", e.to_string());
     }
-    let account =
-        match b.account_id.filter(|a| !a.trim().is_empty()) {
-            Some(a) => a,
-            None => {
-                let v = tri!(
-                    crate::api::text_call_value(
-                        &st,
-                        Some(addr.clone()),
-                        gen::METHOD_RP_READINESS,
-                        json!({})
-                    )
-                    .await
-                );
-                match v.get("account_id").and_then(Value::as_str) {
-                    Some(a) if !a.trim().is_empty() => a.to_string(),
-                    _ => return api_err(
+    let account = match b.account_id.filter(|a| !a.trim().is_empty()) {
+        Some(a) => a,
+        None => {
+            let v = tri!(
+                crate::api::text_call_value(
+                    &st,
+                    Some(addr.clone()),
+                    gen::METHOD_RP_READINESS,
+                    json!({})
+                )
+                .await
+            );
+            match v.get("account_id").and_then(Value::as_str) {
+                Some(a) if !a.trim().is_empty() => a.to_string(),
+                _ => {
+                    st.rp.note_attempt(&addr, false, Some("no_account"), None);
+                    return api_err(
                         StatusCode::CONFLICT,
                         "no_account",
-                        "The PS4 did not say which PSN account is signed in. Sign in on the PS4 \
-                         with the user you play as, then try again.",
-                    ),
+                        "The PS4 did not say which PSN account is signed in. Sign in on the \
+                             PS4 with the user you play as, then try again.",
+                    );
                 }
             }
-        };
+        }
+    };
     ps4upload_core::clog!(Info, LOG, "pairing with {addr}");
     let host = addr.clone();
     let r =
@@ -322,6 +613,12 @@ pub async fn regist(State(st): State<AppState>, Json(b): Json<RegistBody>) -> Re
         Ok(Ok(c)) => c,
         Ok(Err(e)) => {
             ps4upload_core::clog!(Info, LOG, "pairing with {addr} failed: {e:#}");
+            st.rp.note_attempt(
+                &addr,
+                false,
+                Some(regist_reason(&e)),
+                Some(scrub(&format!("{e:#}"))),
+            );
             return regist_error(&e);
         }
         Err(e) => {
@@ -339,6 +636,7 @@ pub async fn regist(State(st): State<AppState>, Json(b): Json<RegistBody>) -> Re
             format!("the pairing worked but could not be saved: {e}"),
         );
     }
+    st.rp.note_attempt(&addr, true, None, None);
     ps4upload_core::clog!(Info, LOG, "paired with {addr} ({})", creds.nickname);
     Json(json!({ "ok": true, "nickname": creds.nickname, "mac": creds.mac })).into_response()
 }
@@ -357,7 +655,12 @@ pub async fn status(State(st): State<AppState>, Query(q): Query<AddrArg>) -> Res
     }
     if let Some(sess) = st.rp.get(&addr) {
         v["session"] = json!(sess.shared.phase().as_str());
+        v["session_id"] = json!(sess.id);
+        if sess.shared.passcode_asked().is_some() {
+            v["passcode"] = json!(true);
+        }
         if let Some(e) = sess.shared.error() {
+            v["code"] = json!(end_code(&e));
             v["error"] = json!(e);
         }
     }
@@ -429,16 +732,43 @@ pub async fn wake(State(st): State<AppState>, Json(b): Json<AddrArg>) -> Respons
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Default)]
 pub struct StartBody {
     #[serde(alias = "host", alias = "console")]
     addr: Option<String>,
     height: Option<u32>,
     fps: Option<u32>,
+    /// Set the session up for typing into the PS4's on-screen keyboard.
+    #[serde(default)]
+    keyboard: bool,
+    /// With no page attached, end the session this long after the last call (at most 600 s).
+    keep_alive_s: Option<u64>,
+    /// Answer once the picture comes, the PS4 asks for the passcode, or the start fails (at most
+    /// 60 s); left out, at once.
+    wait_s: Option<u64>,
+    /// A session already running with this PS4 is answered as started instead of `busy`.
+    #[serde(default)]
+    join: bool,
 }
 
-/// `POST /api/ps4/rp/start {addr, height: 720|1080, fps: 30|60}` → `{ok, session, width, height,
-/// fps}`. One session per PS4: another start while one runs is 409 `busy`.
+/// What a start answers with for `s`.
+fn started_json(s: &Session, started: bool) -> Value {
+    json!({
+        "ok": true,
+        "started": started,
+        "session": s.shared.phase().as_str(),
+        "session_id": s.id,
+        "playing": s.shared.phase() == Phase::Streaming,
+        "passcode": s.shared.passcode_asked().is_some(),
+        "width": s.cfg.width,
+        "height": s.cfg.height,
+        "fps": s.cfg.fps,
+    })
+}
+
+/// `POST /api/ps4/rp/start {addr, height: 720|1080, fps: 30|60, keyboard?, keep_alive_s?,
+/// wait_s?, join?}` → `{ok, started, session, session_id, playing, passcode, width, height, fps}`.
+/// One session per PS4: another start while one runs is 409 `busy` (with `join`, that session).
 pub async fn start(State(st): State<AppState>, Json(b): Json<StartBody>) -> Response {
     let addr = tri!(need(b.addr));
     let height = b.height.unwrap_or(720);
@@ -449,6 +779,22 @@ pub async fn start(State(st): State<AppState>, Json(b): Json<StartBody>) -> Resp
             "bad_request",
             "height is 720 or 1080 and fps is 30 or 60",
         );
+    }
+    if b.keep_alive_s
+        .is_some_and(|k| k == 0 || k > MAX_KEEP_ALIVE_S)
+        || b.wait_s.is_some_and(|w| w > MAX_WAIT_S)
+    {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            format!("keep_alive_s is 1 to {MAX_KEEP_ALIVE_S} and wait_s 0 to {MAX_WAIT_S}"),
+        );
+    }
+    if b.join {
+        if let Some(s) = st.rp.get(&addr).filter(|s| s.shared.phase() != Phase::Idle) {
+            s.touch();
+            return Json(started_json(&s, false)).into_response();
+        }
     }
     let dir = tri!(data_dir(&st));
     let Some(stored) = load(dir, &addr) else {
@@ -467,51 +813,45 @@ pub async fn start(State(st): State<AppState>, Json(b): Json<StartBody>) -> Resp
             )
         }
     };
-    let cfg = StreamConfig::preset(height, fps);
+    let mut cfg = StreamConfig::preset(height, fps);
+    cfg.keyboard = b.keyboard;
     let (tx, rx) = mpsc::channel();
     let shared = Arc::new(Shared::new());
-    {
-        let Ok(mut map) = st.rp.sessions.lock() else {
-            return api_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", "lock");
-        };
-        if let Some(old) = map.get(&key(&addr)) {
-            if old.shared.phase() != Phase::Idle {
-                return api_err(
-                    StatusCode::CONFLICT,
-                    "busy",
-                    "A Remote Play session with this PS4 is already running.",
-                );
-            }
-        }
-        map.insert(
-            key(&addr),
-            Arc::new(Session {
-                shared: shared.clone(),
-                input: Mutex::new(tx),
-            }),
+    shared.enable_keyboard(b.keyboard);
+    let session = Arc::new(Session::new(
+        st.rp.next_id(),
+        &addr,
+        cfg,
+        shared.clone(),
+        tx,
+        b.keep_alive_s.map(Duration::from_secs),
+    ));
+    if st.rp.insert(session.clone()).is_err() {
+        return api_err(
+            StatusCode::CONFLICT,
+            "busy",
+            "A Remote Play session with this PS4 is already running.",
         );
     }
     ps4upload_core::clog!(
         Info,
         LOG,
-        "start {addr}: {}x{} at {} fps",
+        "start {addr} (session {}): {}x{} at {} fps{}",
+        session.id,
         cfg.width,
         cfg.height,
-        cfg.fps
+        cfg.fps,
+        if cfg.keyboard { ", keyboard" } else { "" }
     );
     let host = addr.clone();
     let sh = shared.clone();
+    let rp = st.rp.clone();
+    let ended = session.clone();
     let spawned = std::thread::Builder::new()
         .name("rp-session".into())
         .spawn(move || {
             let mut sink = crate::rp_ws::WsSink::new(sh.clone(), rx);
-            let r = ps4upload_rp::run_stream(
-                &host,
-                &session_creds,
-                cfg,
-                std::time::Duration::MAX,
-                &mut sink,
-            );
+            let r = ps4upload_rp::run_stream(&host, &session_creds, cfg, Duration::MAX, &mut sink);
             let stopped = sh.stop_requested();
             let error = match r {
                 Ok(rep) => {
@@ -537,33 +877,321 @@ pub async fn start(State(st): State<AppState>, Json(b): Json<StartBody>) -> Resp
                 }
             };
             sh.finish(error);
+            rp.note_end(&ended);
         });
     if let Err(e) = spawned {
         shared.finish(Some(format!("could not start: {e}")));
+        st.rp.note_end(&session);
         return api_err(
             StatusCode::INTERNAL_SERVER_ERROR,
             "internal",
             format!("could not start the session: {e}"),
         );
     }
+    if b.keep_alive_s.is_some() {
+        keep_alive_watch(session.clone());
+    }
+    if let Some(w) = b.wait_s.filter(|w| *w > 0) {
+        let deadline = Instant::now() + Duration::from_secs(w);
+        while Instant::now() < deadline {
+            let phase = shared.phase();
+            if phase != Phase::Starting || shared.passcode_asked().is_some() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        if shared.phase() == Phase::Idle {
+            let error = shared.error().unwrap_or_default();
+            return (
+                StatusCode::BAD_GATEWAY,
+                Json(json!({
+                    "error": format!("The session did not start: {error}"),
+                    "reason": "start_failed",
+                    "code": end_code(&error),
+                    "session_id": session.id,
+                })),
+            )
+                .into_response();
+        }
+    }
+    Json(started_json(&session, true)).into_response()
+}
+
+/// Ends `s` once it is [`Session::abandoned`].
+fn keep_alive_watch(s: Arc<Session>) {
+    tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            if s.shared.phase() == Phase::Idle {
+                return;
+            }
+            if s.abandoned() {
+                ps4upload_core::clog!(
+                    Info,
+                    LOG,
+                    "{}: session {} ended: nobody used it for {} s",
+                    s.addr,
+                    s.id,
+                    s.keep_alive.map(|k| k.as_secs()).unwrap_or(0)
+                );
+                s.stop();
+                return;
+            }
+        }
+    });
+}
+
+/// `POST /api/ps4/rp/stop {addr, session?}` → `{ok, stopped}` (false: nothing was running).
+pub async fn stop(State(st): State<AppState>, Json(b): Json<SessionArg>) -> Response {
+    let addr = tri!(need(b.addr));
+    let Some(s) = st.rp.get(&addr) else {
+        return Json(json!({ "ok": true, "stopped": false })).into_response();
+    };
+    if b.session.is_some_and(|id| id != s.id) && s.shared.phase() != Phase::Idle {
+        return stale(s.id);
+    }
+    let stopped = s.stop();
+    if stopped {
+        ps4upload_core::clog!(Info, LOG, "stop {addr} (session {})", s.id);
+    }
+    Json(json!({ "ok": true, "stopped": stopped })).into_response()
+}
+
+/// A PS4 and, when named, the session meant.
+#[derive(Deserialize, Default)]
+pub struct SessionArg {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+    session: Option<u64>,
+}
+
+fn stale(running: u64) -> Response {
+    (
+        StatusCode::CONFLICT,
+        Json(json!({
+            "error": format!("That is not the session running with this PS4 (that is {running})."),
+            "reason": "stale_session",
+            "session": running,
+        })),
+    )
+        .into_response()
+}
+
+/// The running session `b` names (the newest running one when it names no PS4).
+fn running_for(st: &AppState, b: &SessionArg) -> Result<Arc<Session>, Box<Response>> {
+    crate::rp_auto::session_for(st, b.addr.as_deref(), b.session)
+}
+
+/// `GET /api/ps4/rp/session[?addr=]` → the running session (`{addr, session, phase, playing,
+/// attached, passcode, keyboard, stats, …}`; `addr` null when nothing runs) and `last_session`,
+/// how the last one ended.
+pub async fn session(State(st): State<AppState>, Query(q): Query<AddrArg>) -> Response {
+    let s = match q.addr.as_deref().map(str::trim).filter(|a| !a.is_empty()) {
+        Some(a) => st.rp.get(a),
+        None => st.rp.running().or_else(|| st.rp.newest()),
+    };
+    let mut v = match s.filter(|s| s.shared.phase() != Phase::Idle) {
+        Some(s) => s.json(),
+        None => json!({ "addr": null, "session": null, "phase": "idle", "playing": false }),
+    };
+    v["last_session"] = st.rp.last_session().unwrap_or(Value::Null);
+    Json(v).into_response()
+}
+
+/// `GET /api/ps4/rp/controller[?addr=]` → what the PS4 is sent: the pages' controller, the
+/// automation one, both merged (`sent`), and the trigger peaks since the session started.
+pub async fn controller(State(st): State<AppState>, Query(q): Query<AddrArg>) -> Response {
+    let s = match q.addr.as_deref().map(str::trim).filter(|a| !a.is_empty()) {
+        Some(a) => st.rp.get(a),
+        None => st.rp.running().or_else(|| st.rp.newest()),
+    };
+    let Some(s) = s else {
+        return Json(json!({ "addr": null, "session": null, "running": false })).into_response();
+    };
+    let m = s.pads();
+    let analog = |peak: u8| peak > 0 && peak < 255;
     Json(json!({
-        "ok": true,
-        "session": Phase::Starting.as_str(),
-        "width": cfg.width,
-        "height": cfg.height,
-        "fps": cfg.fps,
+        "addr": s.addr,
+        "session": s.id,
+        "running": s.shared.phase() != Phase::Idle,
+        "page": state_json(&m.page),
+        "automation": m.auto.as_ref().map(state_json),
+        "sent": {
+            "state": state_json(&m.sent),
+            "peak_l2": m.peak_l2,
+            "peak_r2": m.peak_r2,
+        },
+        // Only 0 or 255 ever came: the triggers act as buttons. Unknown until one was pressed.
+        "triggers_analog": if m.peak_l2 == 0 && m.peak_r2 == 0 {
+            Value::Null
+        } else {
+            json!(analog(m.peak_l2) || analog(m.peak_r2))
+        },
     }))
     .into_response()
 }
 
-/// `POST /api/ps4/rp/stop {addr}` → `{ok, stopped}` (false: nothing was running).
-pub async fn stop(State(st): State<AppState>, Json(b): Json<AddrArg>) -> Response {
-    let addr = tri!(need(b.addr));
-    let stopped = st.rp.get(&addr).is_some_and(|s| s.stop());
-    if stopped {
-        ps4upload_core::clog!(Info, LOG, "stop {addr}");
+/// `GET /api/ps4/rp/pair/attempts` → `{attempts: [{at_ms, addr, ok, code?, reason?, detail?}]}`,
+/// the last ten pairing tries since the engine started, oldest first. Never a PIN or a key.
+pub async fn pair_attempts(State(st): State<AppState>) -> Response {
+    Json(json!({ "attempts": st.rp.attempts() })).into_response()
+}
+
+#[derive(Deserialize, Default)]
+pub struct PasscodeBody {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+    session: Option<u64>,
+    digits: Option<String>,
+    #[serde(default)]
+    cancel: bool,
+}
+
+/// `POST /api/ps4/rp/passcode {addr, session?, digits | cancel}` → `{ok}`: the user's sign-in
+/// passcode, while the session says `passcode: true`. Passed to the PS4, never kept or logged.
+pub async fn passcode(State(st): State<AppState>, Json(b): Json<PasscodeBody>) -> Response {
+    let arg = SessionArg {
+        addr: b.addr,
+        session: b.session,
+    };
+    let s = tri!(running_for(&st, &arg));
+    s.touch();
+    let answer = match (b.digits, b.cancel) {
+        (_, true) => Passcode::Cancel,
+        (Some(d), false) => {
+            if !ps4upload_rp::rp_stream::valid_passcode(d.trim()) {
+                return api_err(
+                    StatusCode::BAD_REQUEST,
+                    "bad_request",
+                    "The passcode is four digits.",
+                );
+            }
+            Passcode::Digits(d.trim().to_string())
+        }
+        (None, false) => {
+            return api_err(StatusCode::BAD_REQUEST, "bad_request", "digits or cancel")
+        }
+    };
+    if s.shared.passcode_asked().is_none() {
+        return api_err(
+            StatusCode::CONFLICT,
+            "no_passcode_asked",
+            "The PS4 is not asking for a passcode now.",
+        );
     }
-    Json(json!({ "ok": true, "stopped": stopped })).into_response()
+    if !s.shared.answer_passcode(answer) {
+        return api_err(
+            StatusCode::CONFLICT,
+            "no_passcode_asked",
+            "The PS4 is not asking for a passcode now.",
+        );
+    }
+    Json(json!({ "ok": true, "session": s.id })).into_response()
+}
+
+#[derive(Deserialize, Default)]
+pub struct KeyboardBody {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+    session: Option<u64>,
+    text: Option<String>,
+    #[serde(default)]
+    accept: bool,
+    #[serde(default)]
+    reject: bool,
+}
+
+/// `POST /api/ps4/rp/keyboard {addr, session?, text?, accept?, reject?}` → `{ok}`: type into the
+/// PS4's on-screen keyboard while it is open, for a session started with `keyboard: true`.
+pub async fn keyboard(State(st): State<AppState>, Json(b): Json<KeyboardBody>) -> Response {
+    let arg = SessionArg {
+        addr: b.addr,
+        session: b.session,
+    };
+    let s = tri!(running_for(&st, &arg));
+    s.touch();
+    if !s.shared.keyboard_enabled() {
+        return api_err(
+            StatusCode::CONFLICT,
+            "keyboard_not_enabled",
+            "This session was started without the keyboard. Stop it and start it with keyboard: \
+             true.",
+        );
+    }
+    if s.shared.keyboard_open().is_none() {
+        return api_err(
+            StatusCode::CONFLICT,
+            "keyboard_closed",
+            "The PS4's on-screen keyboard is not open.",
+        );
+    }
+    let mut inputs = Vec::new();
+    if let Some(t) = b.text {
+        if t.len() > crate::rp_ws::MAX_KEYBOARD_TEXT {
+            return api_err(
+                StatusCode::BAD_REQUEST,
+                "bad_request",
+                "the text is too long",
+            );
+        }
+        inputs.push(KeyboardInput::Text(t));
+    }
+    if b.accept {
+        inputs.push(KeyboardInput::Accept);
+    } else if b.reject {
+        inputs.push(KeyboardInput::Reject);
+    }
+    if inputs.is_empty() {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "text, accept or reject",
+        );
+    }
+    for i in inputs {
+        if !s.shared.keyboard_send(i) {
+            return api_err(
+                StatusCode::TOO_MANY_REQUESTS,
+                "busy",
+                "Too much typing is waiting. Try again.",
+            );
+        }
+    }
+    Json(json!({ "ok": true, "session": s.id })).into_response()
+}
+
+#[derive(Deserialize, Default)]
+pub struct SettingsBody {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+    session: Option<u64>,
+    #[serde(default)]
+    keyframe: bool,
+    height: Option<u32>,
+    fps: Option<u32>,
+}
+
+/// `POST /api/ps4/rp/settings {addr, session?, keyframe?}` → `{ok}`: what can change while a
+/// session runs. A picture size or frame rate is set at the start: 409 `restart_needed`.
+pub async fn settings(State(st): State<AppState>, Json(b): Json<SettingsBody>) -> Response {
+    let arg = SessionArg {
+        addr: b.addr,
+        session: b.session,
+    };
+    let s = tri!(running_for(&st, &arg));
+    s.touch();
+    if b.height.is_some_and(|h| h != s.cfg.height) || b.fps.is_some_and(|f| f != s.cfg.fps) {
+        return api_err(
+            StatusCode::CONFLICT,
+            "restart_needed",
+            "The picture size and frame rate are set when a session starts: stop it, then start \
+             it again with the new values.",
+        );
+    }
+    if b.keyframe {
+        s.shared.ask_keyframe();
+    }
+    Json(json!({ "ok": true, "session": s.id, "keyframe": b.keyframe })).into_response()
 }
 
 #[cfg(test)]

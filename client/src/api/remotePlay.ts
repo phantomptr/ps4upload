@@ -20,6 +20,21 @@ export interface RpStatus {
   session: RpSession;
   /** Why the last session ended, when it did not end on our stop. */
   error: string | null;
+  /** The same as a word (`passcode_cancelled`, `busy`, `asleep`, …), for the app's own text. */
+  code: string | null;
+  /** The PS4 waits for the user's sign-in passcode. */
+  passcode: boolean;
+}
+
+/** One pairing try (`GET /api/ps4/rp/pair/attempts`). Never a PIN or a key. */
+export interface RpPairAttempt {
+  atMs: number;
+  addr: string;
+  ok: boolean;
+  /** The PS4's refusal code, such as 80108b09. */
+  code: string | null;
+  /** not_answering, wrong_pin, no_account, refused. */
+  reason: string | null;
 }
 
 export interface RpRegistered {
@@ -58,7 +73,25 @@ export async function rpStatus(addr: string, opts?: RequestOptions): Promise<RpS
     nickname: strOrNull(j.nickname),
     session: sessionOf(j.session),
     error: strOrNull(j.error),
+    code: strOrNull(j.code),
+    passcode: j.passcode === true,
   };
+}
+
+/** The last pairing tries since the engine started, oldest first. */
+export async function rpPairAttempts(opts?: RequestOptions): Promise<RpPairAttempt[]> {
+  const j = obj(await request("/api/ps4/rp/pair/attempts", opts));
+  const list = Array.isArray(j.attempts) ? j.attempts : [];
+  return list.map((a) => {
+    const o = obj(a);
+    return {
+      atMs: typeof o.at_ms === "number" ? o.at_ms : 0,
+      addr: strOrNull(o.addr) ?? "",
+      ok: o.ok === true,
+      code: strOrNull(o.code),
+      reason: strOrNull(o.reason),
+    };
+  });
 }
 
 /** Pair with the 8-digit PIN from the PS4's Add Device screen. The engine reads the PSN account id
@@ -85,11 +118,12 @@ export async function rpWake(addr: string, opts?: RequestOptions): Promise<void>
   await request("/api/ps4/rp/wake", { method: "POST", json: { addr }, timeoutMs: WAKE_TIMEOUT_MS, ...opts });
 }
 
+/** Start a session, set up for typing into the PS4's on-screen keyboard. */
 export async function rpStart(addr: string, quality: RpQuality, opts?: RequestOptions): Promise<RpStarted> {
   const j = obj(
     await request("/api/ps4/rp/start", {
       method: "POST",
-      json: { addr, height: quality.height, fps: quality.fps },
+      json: { addr, height: quality.height, fps: quality.fps, keyboard: true },
       ...opts,
     }),
   );

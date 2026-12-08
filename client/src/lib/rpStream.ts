@@ -1,9 +1,15 @@
 // One Remote Play stream in the app: the engine's WebSocket (api/remotePlay.ts), decoded with
 // WebCodecs. H.264 pictures go to a canvas, Opus sound to the speakers (when this system's
-// WebCodecs has an Opus decoder; otherwise the picture plays alone), and the controller or the
-// keyboard goes back as pad states. The screen only drives it. Not tried on a PS4 yet.
+// WebCodecs has an Opus decoder; otherwise the picture plays alone), and the controller, the
+// keyboard or the mouse on the picture (the touch pad) goes back as pad states, after the user's
+// button map and dead zone (lib/rpControllerPrefs.ts). It also answers the PS4's passcode request
+// and types into its on-screen keyboard (the screen shows the boxes), and gives the picture to a
+// script that asks (lib/rpSnapshot.ts). The screen only drives it. Not tried on a PS4 yet.
 
 import { remotePlayWsUrl } from "../api/remotePlay";
+import { remapPad } from "./rpButtonMap";
+import { DEFAULT_CONTROLLER_PREFS, type ControllerPrefs } from "./rpControllerPrefs";
+import { parseSnapshotRequest, takeSnapshot } from "./rpSnapshot";
 import {
   KIND_AUDIO,
   KIND_AUDIO_HEADER,
@@ -17,7 +23,7 @@ import {
   type AudioHeader,
   type RpStage,
 } from "./rpFrames";
-import { DEFAULT_KEYMAP as KEYS, IDLE_PAD, encodePad, mergePads, padFromGamepads, padFromKeys, samePad, type PadState } from "./rpPad";
+import { DEFAULT_KEYMAP as KEYS, IDLE_PAD, PadButton, encodePad, mergePads, padFromGamepads, padFromKeys, samePad, type PadState } from "./rpPad";
 
 /** How often the controller is read. */
 const INPUT_MS = 8;
@@ -33,6 +39,10 @@ const AUDIO_LATE_S = 0.3;
 
 export interface RpStreamEvents {
   stage(stage: RpStage, error?: string): void;
+  /** The PS4 asks for the user's sign-in passcode (`retry`: the last one was wrong). */
+  passcode?(retry: boolean, waitS: number | undefined): void;
+  /** The PS4's on-screen keyboard opened, changed or closed. */
+  keyboard?(msg: { open?: boolean; text?: string }): void;
   /** The first picture is on the canvas. */
   picture?(width: number, height: number): void;
   /** Sound can't be played here (no Opus decoder): the picture plays alone. */
@@ -65,6 +75,16 @@ export class RpStream {
   private held = new Set<string>();
   private keyboard = false;
   private closed = false;
+  private prefs: ControllerPrefs = DEFAULT_CONTROLLER_PREFS;
+  /** Why the pad is held idle now (a passcode or keyboard box is open). */
+  private paused = new Set<string>();
+  private touch: [number, number] | null = null;
+  private touchPress = false;
+  /** Pictures drawn so far, when the last one was, and who waits for the next. */
+  private frameSeq = 0;
+  private frameAt = 0;
+  private frameWaiters: Array<() => void> = [];
+  private pipVideo: HTMLVideoElement | null = null;
   private readonly ctx2d: CanvasRenderingContext2D | null;
 
   constructor(
@@ -105,6 +125,88 @@ export class RpStream {
     if (!on) this.held.clear();
   }
 
+  /** The user's controller settings (dead zone, button map, mouse as touch pad). */
+  setControllerPrefs(p: ControllerPrefs): void {
+    this.prefs = p;
+    if (!p.mouseTouchpad) this.setTouch(null, false);
+  }
+
+  /** Hold the pad idle while `reason` is on (a box over the picture takes the keys). */
+  pauseInput(reason: string, on: boolean): void {
+    if (on) {
+      this.paused.add(reason);
+      this.held.clear();
+    } else this.paused.delete(reason);
+  }
+
+  /** A finger on the touch pad (null: lifted), and whether the pad is pressed. */
+  setTouch(point: [number, number] | null, press: boolean): void {
+    this.touch = point;
+    this.touchPress = press;
+  }
+
+  /** The user's sign-in passcode, when the PS4 asked for it. Sent on, never kept. */
+  answerPasscode(digits: string): void {
+    this.send(JSON.stringify({ passcode: digits }));
+  }
+
+  /** The user would rather not enter the passcode: the start ends. */
+  cancelPasscode(): void {
+    this.send(JSON.stringify({ passcode_cancel: true }));
+  }
+
+  /** The whole text for the PS4's on-screen keyboard field. */
+  keyboardText(text: string): void {
+    this.send(JSON.stringify({ keyboard_text: text }));
+  }
+
+  /** Done (Enter) or cancel (Esc) on the PS4's on-screen keyboard. */
+  keyboardDone(accept: boolean): void {
+    this.send(JSON.stringify(accept ? { keyboard_accept: true } : { keyboard_reject: true }));
+  }
+
+  /** The picture shown now, as PNG; null before the first one. */
+  grab(): Promise<Blob | null> {
+    if (this.frameSeq === 0) return Promise.resolve(null);
+    return new Promise((resolve) => {
+      try {
+        this.canvas.toBlob((b) => resolve(b), "image/png");
+      } catch {
+        resolve(null);
+      }
+    });
+  }
+
+  /** This system can show the picture in a small window over other apps. */
+  static canPictureInPicture(): boolean {
+    return (
+      typeof document !== "undefined" &&
+      document.pictureInPictureEnabled === true &&
+      typeof HTMLCanvasElement !== "undefined" &&
+      typeof HTMLCanvasElement.prototype.captureStream === "function"
+    );
+  }
+
+  /** Show the picture in a small window over other apps (or close that window). */
+  async togglePictureInPicture(): Promise<boolean> {
+    if (document.pictureInPictureElement) {
+      await document.exitPictureInPicture();
+      return false;
+    }
+    if (!RpStream.canPictureInPicture()) return false;
+    let v = this.pipVideo;
+    if (!v) {
+      v = document.createElement("video");
+      v.muted = true;
+      v.playsInline = true;
+      v.srcObject = this.canvas.captureStream(60);
+      this.pipVideo = v;
+    }
+    await v.play();
+    await v.requestPictureInPicture();
+    return true;
+  }
+
   /** Ask the engine to end the session. */
   stopSession(): void {
     this.send(JSON.stringify({ stop: true }));
@@ -137,6 +239,12 @@ export class RpStream {
     this.audio = null;
     void this.audioCtx?.close().catch(() => undefined);
     this.audioCtx = null;
+    if (this.pipVideo) {
+      if (document.pictureInPictureElement === this.pipVideo) void document.exitPictureInPicture().catch(() => undefined);
+      this.pipVideo.srcObject = null;
+      this.pipVideo = null;
+    }
+    for (const w of this.frameWaiters.splice(0)) w();
   }
 
   private send(data: string | ArrayBuffer): void {
@@ -152,8 +260,36 @@ export class RpStream {
 
   private onText(text: string): void {
     const m = parseServerText(text);
+    if (m.stage === "passcode") this.events.passcode?.(m.retry === true, m.waitS);
     if (m.stage) this.events.stage(m.stage, m.error);
     if (m.rumble) this.rumble(m.rumble[0], m.rumble[1]);
+    if (m.keyboard) this.events.keyboard?.(m.keyboard);
+    if (m.snapshot !== undefined) void this.answerSnapshot(m.snapshot);
+  }
+
+  /** A script asked for the picture shown (engine rp_auto.rs): read it off the canvas. */
+  private async answerSnapshot(v: unknown): Promise<void> {
+    const req = parseSnapshotRequest(v);
+    if (!req) return;
+    const reply = await takeSnapshot(req, {
+      canvas: this.canvas,
+      frameSeq: () => this.frameSeq,
+      frameAt: () => this.frameAt,
+      waitForFrame: (seq, ms) =>
+        new Promise((resolve) => {
+          if (this.frameSeq > seq) return resolve(true);
+          const t = setTimeout(() => {
+            this.frameWaiters = this.frameWaiters.filter((w) => w !== done);
+            resolve(false);
+          }, ms);
+          const done = () => {
+            clearTimeout(t);
+            resolve(this.frameSeq > seq);
+          };
+          this.frameWaiters.push(done);
+        }),
+    });
+    this.send(reply.buffer);
   }
 
   private onBinary(data: ArrayBuffer): void {
@@ -246,6 +382,9 @@ export class RpStream {
         this.canvas.height = h;
       }
       this.ctx2d?.drawImage(frame, 0, 0, w, h);
+      this.frameSeq += 1;
+      this.frameAt = Date.now();
+      if (this.frameWaiters.length) for (const wake of this.frameWaiters.splice(0)) wake();
       if (!this.sawPicture) {
         this.sawPicture = true;
         this.events.picture?.(w, h);
@@ -318,7 +457,7 @@ export class RpStream {
   // ------------------------------------------------------------------ Controller
 
   private readonly onKeyDown = (e: KeyboardEvent): void => {
-    if (!this.keyboard || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (!this.keyboard || this.paused.size > 0 || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
     if (!(e.code in KEYS)) return;
     e.preventDefault();
     this.held.add(e.code);
@@ -333,8 +472,17 @@ export class RpStream {
   };
 
   private pollInput(): void {
+    if (this.paused.size > 0) {
+      this.sendPad(IDLE_PAD, false);
+      return;
+    }
     const pads = typeof navigator.getGamepads === "function" ? Array.from(navigator.getGamepads()) : [];
-    const p = mergePads(padFromGamepads(pads), padFromKeys(this.held));
+    const fromPads = remapPad(padFromGamepads(pads, this.prefs.deadzone), this.prefs.buttonMap);
+    const p = mergePads(fromPads, padFromKeys(this.held));
+    if (this.prefs.mouseTouchpad && (this.touch || this.touchPress)) {
+      p.touch = p.touch ?? this.touch;
+      if (this.touchPress) p.buttons |= PadButton.TOUCHPAD;
+    }
     this.sendPad(p, false);
   }
 

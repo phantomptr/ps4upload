@@ -24,10 +24,14 @@ pub mod console_tools;
 pub mod disk_usage;
 pub mod experimental;
 pub mod fan;
+pub(crate) mod ffmpeg_tool;
 pub mod file_tools;
 pub mod fpkg;
+pub mod frame_decode;
 pub mod ftp_fetch;
 pub mod games;
+pub(crate) mod golive_dest;
+pub(crate) mod golive_ffmpeg;
 pub mod library;
 pub mod link;
 pub mod logs;
@@ -47,6 +51,10 @@ pub mod preflight;
 pub mod queue;
 pub mod registry;
 pub mod rp;
+pub mod rp_auto;
+pub(crate) mod rp_golive;
+pub mod rp_live;
+pub(crate) mod rp_live_ts;
 pub mod rp_ws;
 pub mod saves;
 pub mod saves_auto;
@@ -291,6 +299,8 @@ pub fn router(state: AppState) -> Router {
     let data_dir = state.data_dir.clone();
     let experimental = state.experimental.clone();
     let (queue, transfers) = (state.queue.clone(), state.transfers.clone());
+    // Go live and the live feed read the Remote Play sessions (rp_live.rs).
+    rp_live::install(state.rp.clone());
     let schedules = state.schedules.clone();
     let minion = state.minion.clone();
     let api = Router::new()
@@ -372,6 +382,29 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/rp/start", post(rp::start))
         .route("/api/ps4/rp/stop", post(rp::stop))
         .route("/api/ps4/rp/ws", get(rp_ws::ws))
+        .route("/api/ps4/rp/session", get(rp::session))
+        .route("/api/ps4/rp/controller", get(rp::controller))
+        .route("/api/ps4/rp/pair/attempts", get(rp::pair_attempts))
+        .route("/api/ps4/rp/passcode", post(rp::passcode))
+        .route("/api/ps4/rp/keyboard", post(rp::keyboard))
+        .route("/api/ps4/rp/settings", post(rp::settings))
+        .route("/api/ps4/rp/frame", get(rp_auto::frame))
+        .route("/api/ps4/rp/input", post(rp_auto::input))
+        .route("/api/ps4/rp/input/release", post(rp_auto::release))
+        .route("/api/ps4/rp/live.ts", get(rp_live::live_ts))
+        .route("/api/ps4/rp/live/status", get(rp_live::status))
+        .route("/api/stream/status", get(rp_golive::status))
+        .route("/api/stream/start", post(rp_golive::start))
+        .route("/api/stream/stop", post(rp_golive::stop))
+        .route("/api/stream/destinations", post(rp_golive::add_destination))
+        .route(
+            "/api/stream/destinations/{id}",
+            post(rp_golive::update_destination).delete(rp_golive::remove_destination),
+        )
+        .route(
+            "/api/stream/tools/ffmpeg/install",
+            post(rp_golive::install_ffmpeg),
+        )
         .route("/api/ps4/power", post(api::power))
         .route("/api/ps4/install", post(api::install_start))
         .route("/api/ps4/install/probe", get(api::install_probe))

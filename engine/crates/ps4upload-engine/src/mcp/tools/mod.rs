@@ -14,6 +14,7 @@ mod engine;
 mod file_tools;
 mod files;
 mod games;
+mod golive;
 mod install;
 mod jobs;
 mod messages;
@@ -24,6 +25,8 @@ mod processes;
 mod queue;
 mod registry;
 pub(crate) mod route;
+mod rp;
+mod rp_auto;
 mod saves;
 mod sources;
 mod storage;
@@ -96,6 +99,7 @@ fn all() -> &'static [ToolDef] {
             install::tools(),
             packages::tools(),
             games::tools(),
+            golive::tools(),
             saves::tools(),
             storage::tools(),
             cheats::tools(),
@@ -108,6 +112,8 @@ fn all() -> &'static [ToolDef] {
             registry::tools(),
             users::tools(),
             backup::tools(),
+            rp::tools(),
+            rp_auto::tools(),
             api::tools(),
         ]
         .into_iter()
@@ -736,6 +742,19 @@ mod tests {
             "logs_helper",
             "logs_level_get",
             "logs_level_set",
+            "rp_session",
+            "rp_start",
+            "rp_stop",
+            "rp_frame",
+            "rp_input",
+            "rp_input_release",
+            "rp_keyboard",
+            "rp_sequence",
+            "rp_wait",
+            "rp_passcode",
+            "rp_pair_attempts",
+            "rp_settings",
+            "rp_controller",
             "api_catalog",
             "api_describe",
             "api_request",
@@ -776,6 +795,11 @@ mod tests {
             "upload_archive_check",
             "pkg_inspect",
             "pkg_build_status",
+            "rp_session",
+            "rp_frame",
+            "rp_wait",
+            "rp_controller",
+            "rp_pair_attempts",
         ] {
             assert_eq!(hints(read), (true, false), "{read}");
         }
@@ -800,6 +824,7 @@ mod tests {
             "payloads_send",
             "payloads_send_helper",
             "payloads_stop_helper",
+            "rp_stop",
             "cleanup_apply",
             "queue_add",
             "api_request",
@@ -822,6 +847,13 @@ mod tests {
             "files_copy",
             "files_chmod",
             "files_extract",
+            "rp_start",
+            "rp_input",
+            "rp_input_release",
+            "rp_passcode",
+            "rp_keyboard",
+            "rp_sequence",
+            "rp_settings",
         ] {
             assert_eq!(hints(write), (false, false), "{write}");
         }
@@ -847,8 +879,12 @@ mod tests {
                 .iter()
                 .any(|r| r == "console");
             // The library's tools may also compare with a PS4, which is optional there; the
-            // queue's list shows every PS4's line without one.
-            if !tool.name.starts_with("library_") && tool.name != "queue_list" {
+            // queue's list shows every PS4's line without one. Remote Play's find the PS4 that
+            // streams when it is left out.
+            if !tool.name.starts_with("library_")
+                && !tool.name.starts_with("rp_")
+                && tool.name != "queue_list"
+            {
                 assert!(requires_console, "{}", tool.name);
             }
         }

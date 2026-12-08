@@ -3,6 +3,8 @@ import {
   DEFAULT_KEYMAP,
   IDLE_PAD,
   KEY_HELP,
+  MAX_STICK_DEADZONE,
+  STICK_DEADZONE,
   PAD_RECORD_LEN,
   PadButton,
   encodePad,
@@ -10,6 +12,7 @@ import {
   padFromGamepads,
   padFromKeys,
   samePad,
+  stickAxis,
   type GamepadLike,
 } from "./rpPad";
 
@@ -47,7 +50,8 @@ describe("controller mapping", () => {
     expect(p.lx).toBe(32767);
     expect(p.ly).toBe(-32767);
     expect(p.rx).toBe(0);
-    expect(p.ry).toBe(16384);
+    // Past the dead zone the push is scaled, so the end is still the end.
+    expect(p.ry).toBe(Math.round(((0.5 - STICK_DEADZONE) / (1 - STICK_DEADZONE)) * 32767));
   });
 
   it("merges several controllers and skips disconnected ones", () => {
@@ -56,7 +60,7 @@ describe("controller mapping", () => {
     const gone = { ...pad([3]), connected: false };
     const p = padFromGamepads([a, null, b, gone]);
     expect(p.buttons).toBe(PadButton.CROSS | PadButton.CIRCLE);
-    expect(p.lx).toBe(Math.round(-0.9 * 32767));
+    expect(p.lx).toBe(stickAxis(-0.9));
     expect(padFromGamepads([])).toEqual(IDLE_PAD);
   });
 });
@@ -104,5 +108,28 @@ describe("binary pad state", () => {
     expect(b.getUint16(16, true)).toBe(1919);
     expect(b.getUint16(18, true)).toBe(941);
     expect(new DataView(encodePad(IDLE_PAD)).getUint8(15)).toBe(0);
+  });
+});
+
+describe("stick dead zones", () => {
+  it("is 0 inside the dead zone and reaches the end past it", () => {
+    expect(stickAxis(0.07)).toBe(0);
+    expect(stickAxis(-0.08)).toBe(0);
+    expect(stickAxis(1)).toBe(32767);
+    expect(stickAxis(-1)).toBe(-32767);
+    expect(stickAxis(undefined)).toBe(0);
+    expect(stickAxis(Number.NaN)).toBe(0);
+    // Just past the edge it starts small: no jump.
+    expect(Math.abs(stickAxis(0.09))).toBeLessThan(500);
+  });
+
+  it("takes the user's dead zone, kept within its range", () => {
+    expect(stickAxis(0.2, 0.25)).toBe(0);
+    expect(stickAxis(0.2, 0)).toBe(Math.round(0.2 * 32767));
+    // Past the most allowed it is the most allowed.
+    expect(stickAxis(MAX_STICK_DEADZONE - 0.01, 0.9)).toBe(0);
+    expect(stickAxis(0.5, 0.9)).toBeGreaterThan(0);
+    expect(padFromGamepads([pad([], [0.15, 0, 0, 0])], 0.2).lx).toBe(0);
+    expect(padFromGamepads([pad([], [0.15, 0, 0, 0])], 0).lx).toBe(Math.round(0.15 * 32767));
   });
 });

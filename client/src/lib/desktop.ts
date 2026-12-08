@@ -203,6 +203,30 @@ export async function saveTextFile(defaultName: string, title: string, text: str
   return path;
 }
 
+/** Save a small binary file (a picture): the save dialog in the desktop app, a browser download
+ *  otherwise. Returns where it went (the browser does not say: ""), or null when the dialog was
+ *  closed. */
+export async function saveBinaryFile(defaultName: string, title: string, data: Blob): Promise<string | null> {
+  if (!isDesktopApp()) {
+    const url = URL.createObjectURL(data);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = defaultName;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return "";
+  }
+  const path = await save({ defaultPath: defaultName, title });
+  if (!path) return null;
+  const file = await openFile(path, { write: true, create: true, truncate: true });
+  try {
+    await file.write(new Uint8Array(await data.arrayBuffer()));
+  } finally {
+    await file.close();
+  }
+  return path;
+}
+
 /** Show the file in the computer's file manager. */
 export async function showInFolder(path: string): Promise<void> {
   await revealItemInDir(path);

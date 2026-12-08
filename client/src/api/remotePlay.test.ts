@@ -4,6 +4,7 @@ import { ENGINE_URL, EngineError } from "./engine";
 import {
   remotePlayWsUrl,
   rpForget,
+  rpPairAttempts,
   rpRegister,
   rpStart,
   rpStatus,
@@ -42,14 +43,40 @@ describe("remote play API", () => {
       nickname: "PS4-123",
       session: "streaming",
       error: null,
+      code: null,
+      passcode: false,
     });
     expect(calls[0].url).toBe(`${ENGINE_URL}/api/ps4/rp/status?addr=192.168.1.50`);
+  });
+
+  it("reads a passcode ask and why a session ended", async () => {
+    const { fetchImpl } = answering(
+      200,
+      '{"registered":true,"session":"starting","passcode":true,"code":"passcode_cancelled","error":"x"}',
+    );
+    const s = await rpStatus("ps4", { fetchImpl });
+    expect(s.passcode).toBe(true);
+    expect(s.code).toBe("passcode_cancelled");
+  });
+
+  it("reads the pairing tries", async () => {
+    const { calls, fetchImpl } = answering(
+      200,
+      '{"attempts":[{"at_ms":5,"addr":"ps4","ok":false,"code":"80108b09","reason":"wrong_pin"},{"ok":true},"junk"]}',
+    );
+    const list = await rpPairAttempts({ fetchImpl });
+    expect(calls[0].url).toBe(`${ENGINE_URL}/api/ps4/rp/pair/attempts`);
+    expect(list).toEqual([
+      { atMs: 5, addr: "ps4", ok: false, code: "80108b09", reason: "wrong_pin" },
+      { atMs: 0, addr: "", ok: true, code: null, reason: null },
+      { atMs: 0, addr: "", ok: false, code: null, reason: null },
+    ]);
   });
 
   it("an unknown session word is idle", async () => {
     const { fetchImpl } = answering(200, '{"registered":false,"session":"odd","error":"gone"}');
     const s = await rpStatus("ps4", { fetchImpl });
-    expect(s).toEqual({ registered: false, nickname: null, session: "idle", error: "gone" });
+    expect(s).toEqual({ registered: false, nickname: null, session: "idle", error: "gone", code: null, passcode: false });
   });
 
   it("pairs with the PIN", async () => {
@@ -94,7 +121,7 @@ describe("remote play API", () => {
       height: 1080,
       fps: 60,
     });
-    expect(start.calls[0].body).toEqual({ addr: "ps4", height: 1080, fps: 60 });
+    expect(start.calls[0].body).toEqual({ addr: "ps4", height: 1080, fps: 60, keyboard: true });
 
     const stop = answering(200, '{"ok":true,"stopped":true}');
     await expect(rpStop("ps4", { fetchImpl: stop.fetchImpl })).resolves.toBe(true);

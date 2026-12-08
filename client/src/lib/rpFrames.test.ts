@@ -85,6 +85,19 @@ describe("text lines", () => {
     expect(parseServerText('{"pong":12}')).toEqual({ pong: 12 });
   });
 
+  it("reads the passcode ask, the keyboard and a picture request", () => {
+    expect(parseServerText('{"stage":"passcode","retry":true,"wait_s":180}')).toEqual({
+      stage: "passcode",
+      retry: true,
+      waitS: 180,
+    });
+    expect(parseServerText('{"stage":"passcode"}')).toEqual({ stage: "passcode", retry: false });
+    expect(parseServerText('{"keyboard":{"open":true,"text":"ab"}}')).toEqual({ keyboard: { open: true, text: "ab" } });
+    expect(parseServerText('{"keyboard":{"open":false}}')).toEqual({ keyboard: { open: false } });
+    expect(parseServerText('{"keyboard":{"text":5}}')).toEqual({ keyboard: {} });
+    expect(parseServerText('{"snapshot":{"id":3,"format":"png"}}')).toEqual({ snapshot: { id: 3, format: "png" } });
+  });
+
   it("ignores what it does not know", () => {
     expect(parseServerText("not json")).toEqual({});
     expect(parseServerText("[1]")).toEqual({});
