@@ -1,19 +1,21 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { ExternalLink } from "lucide-react";
+import { Link } from "react-router";
+import { ExternalLink, Heart } from "lucide-react";
 import changelog from "virtual:changelog";
 import { getConsoleStatus, modelNameKey, type ConsoleStatus } from "../api/engine";
 import { Card, PageHeader } from "../components/Card";
+import { SupportButton } from "../components/SupportButton";
 import { parseChangelog, type Inline } from "../lib/changelog";
 import { openExternal } from "../lib/desktop";
 import { useEngineVersion } from "../lib/useEngineVersion";
 import { tempsText, useTemps } from "../lib/useTemps";
+import { DISCORD_URL, GITHUB_URL, X_HANDLE, X_URL } from "../lib/support";
 import { useConsolesStore } from "../state/consoles";
 import { useTr } from "../state/lang";
 
-const GITHUB_URL = "https://github.com/phantomptr/ps4upload";
-const DISCORD_URL = "https://discord.gg/fzK3xddtrM";
 const DISCORD = "Discord";
 const LICENSE = "GPL-3.0-or-later";
+const EMAIL = "phantomptr@gmail.com";
 
 type HelperState =
   | { state: "none" }
@@ -137,12 +139,39 @@ export default function About() {
             </span>
           </li>
           <li>
+            <ExternalAnchor url={X_URL}>
+              <span dir="ltr">{X_HANDLE}</span>
+            </ExternalAnchor>
+          </li>
+          <li>
             <span className="text-[var(--color-muted)]">{tr("about_license")}: </span>
             <span dir="ltr" className="font-mono">
               {LICENSE}
             </span>
           </li>
         </ul>
+      </Card>
+
+      <Card title={tr("thanks_support_title")}>
+        <p className="text-sm text-[var(--color-muted)]">{tr("about_support_body")}</p>
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <SupportButton />
+          <Link
+            to="/thanks"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline"
+          >
+            <Heart className="h-4 w-4" aria-hidden />
+            {tr("about_thanks_link")}
+          </Link>
+        </div>
+        <p className="mt-3 text-xs text-[var(--color-muted)]">{tr("thanks_voluntary")}</p>
+      </Card>
+
+      <Card title={tr("about_disclaimer_title")}>
+        <p className="text-sm text-[var(--color-muted)]">{tr("about_disclaimer")}</p>
+        <p className="mt-2 text-sm text-[var(--color-muted)]">
+          {tr("about_contact", { email: EMAIL })}
+        </p>
       </Card>
 
       <Card title={tr("whats_new")}>
