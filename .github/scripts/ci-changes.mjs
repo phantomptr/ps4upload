@@ -1,0 +1,146 @@
+#!/usr/bin/env node
+// Which `ci` lanes a change needs (ci.yml's `changes` job, and the PR gate that checks the lanes
+// it ran). Reads the changed paths, one per line, on stdin; prints `lane=true|false` lines for
+// $GITHUB_OUTPUT.
+//
+//   git diff --name-only BASE HEAD | node .github/scripts/ci-changes.mjs
+//   node .github/scripts/ci-changes.mjs --all       every lane (push to main, a run by hand)
+//
+// The rule that keeps a skip honest: a path no rule below names runs EVERY lane, and so does an
+// empty or unreadable change list. A rule is only a promise that the path cannot affect the lanes
+// it leaves out; when a build or test starts reading a file from another part of the tree, the
+// rule for that file must name the reader's lane too. Pushes to main run every lane, so a rule
+// that is too narrow shows up there, on the next commit, rather than in a release.
+
+/** Every lane, and the ci jobs it runs. */
+export const LANES = {
+  payload: "payload (PS4 helper): SDK build, preflight, host tests",
+  engine: "engine: fmt, clippy, tests",
+  client: "client: typecheck, lint, tests, web build",
+  desktop: "desktop: the Tauri app's cargo check (it embeds the web UI)",
+  docs: "docs: the client test that reads CHANGELOG.md (only when the client lane is off)",
+};
+
+const ALL = Object.keys(LANES);
+
+// First match wins. `lanes: ALL` is a path everything can depend on.
+// Patterns: a trailing `/**` is a directory prefix, `*` matches within one path segment.
+export const RULES = [
+  // The pipeline itself and what every build resolves through.
+  { pattern: ".github/workflows/**", lanes: ALL },
+  { pattern: ".github/scripts/**", lanes: ALL },
+  { pattern: ".github/actions/**", lanes: ALL },
+  { pattern: "engine/Cargo.lock", lanes: ALL },
+  { pattern: "engine/Cargo.toml", lanes: ALL },
+  { pattern: "client/src-tauri/Cargo.lock", lanes: ALL },
+  { pattern: "client/package-lock.json", lanes: ALL },
+  { pattern: "client/package.json", lanes: ALL },
+  { pattern: "Makefile", lanes: ALL },
+  // Every build reads it (the helper bakes it in, vite reads it for the app's version).
+  { pattern: "VERSION", lanes: ALL },
+  { pattern: ".gitmodules", lanes: ALL },
+  { pattern: ".gitattributes", lanes: ALL },
+  { pattern: "rust-toolchain.toml", lanes: ALL },
+  { pattern: "third_party/**", lanes: ALL },
+  // The AVA1 app schema generates the engine's Rust and the helper's C.
+  { pattern: "protocol/**", lanes: ALL },
+  // Scripts feed specific jobs (the SDK install, preflight, version and Tauri checks): every
+  // lane, rather than a list that drifts. version-sync runs their tests on every change.
+  { pattern: "scripts/**", lanes: ALL },
+
+  // Metadata that no ci job reads (security-scan and version-sync run on every change anyway).
+  { pattern: ".github/ISSUE_TEMPLATE/**", lanes: [] },
+  { pattern: ".github/PULL_REQUEST_TEMPLATE.md", lanes: [] },
+  { pattern: ".github/CODEOWNERS", lanes: [] },
+  { pattern: ".github/FUNDING.yml", lanes: [] },
+  { pattern: ".github/dependabot.yml", lanes: [] },
+  { pattern: ".github/codeql/**", lanes: [] },
+  { pattern: ".gitignore", lanes: [] },
+  { pattern: ".gitleaks.toml", lanes: [] },
+  { pattern: "deny.toml", lanes: [] },
+  { pattern: "LICENSE", lanes: [] },
+  { pattern: "logo.png", lanes: [] },
+  { pattern: "branding/**", lanes: [] },
+  // The hardware smoke test: run by hand against a PS4, never in ci.
+  { pattern: "tests/**", lanes: [] },
+
+  { pattern: "payload/**", lanes: ["payload"] },
+  // The desktop app does not link the engine (it starts it as a sidecar).
+  { pattern: "engine/**", lanes: ["engine"] },
+  // The Tauri shell. The client's tests and lint leave src-tauri out (vite.config.ts,
+  // eslint.config.mjs).
+  { pattern: "client/src-tauri/**", lanes: ["desktop"] },
+  // The front end; the desktop job builds it, since Tauri embeds the build.
+  { pattern: "client/**", lanes: ["client", "desktop"] },
+  // Bundled into the app's About screen (client/vite.config.ts reads it at build time) and read
+  // by src/lib/changelog.test.ts: the docs job runs that test and the web build.
+  { pattern: "CHANGELOG.md", lanes: ["docs"] },
+
+  // Words only.
+  { pattern: "*.md", lanes: [] },
+  { pattern: "**/README.md", lanes: [] },
+];
+
+function toRegex(pattern) {
+  const esc = (s) => s.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, "[^/]*");
+  if (pattern.startsWith("**/")) return new RegExp(`^(?:.*/)?${esc(pattern.slice(3))}$`);
+  if (pattern.endsWith("/**")) return new RegExp(`^${esc(pattern.slice(0, -3))}/`);
+  return new RegExp(`^${esc(pattern)}$`);
+}
+
+const COMPILED = RULES.map((r) => ({ ...r, re: toRegex(r.pattern) }));
+
+/** The rule a path falls under, or null (then it runs every lane). */
+export function ruleFor(file) {
+  return COMPILED.find((r) => r.re.test(file)) ?? null;
+}
+
+/**
+ * Lanes for a list of changed paths. `why` names, per lane, the first path that turned it on.
+ * No paths at all (an unreadable diff) is treated as "everything changed".
+ */
+export function classify(files) {
+  const lanes = Object.fromEntries(ALL.map((l) => [l, false]));
+  const why = {};
+  const list = files.map((f) => f.trim()).filter(Boolean);
+  const on = (lane, file) => {
+    if (!lanes[lane]) why[lane] = file;
+    lanes[lane] = true;
+  };
+  if (list.length === 0) {
+    for (const l of ALL) on(l, "(no change list: run everything)");
+  }
+  for (const file of list) {
+    const rule = ruleFor(file);
+    const targets = rule ? rule.lanes : ALL;
+    for (const l of targets) on(l, rule ? file : `${file} (no rule: run everything)`);
+  }
+  return { lanes, why, all: ALL.every((l) => lanes[l]) };
+}
+
+/** The `$GITHUB_OUTPUT` lines for a result. */
+export function outputLines({ lanes, all }) {
+  const out = ALL.map((l) => `${l}=${lanes[l]}`);
+  // The docs job runs a subset of the client lane's checks: only when that lane is off.
+  out.push(`docs_only=${lanes.docs && !lanes.client}`);
+  out.push(`all=${all}`);
+  return out;
+}
+
+async function main() {
+  let files = [];
+  if (!process.argv.includes("--all")) {
+    let input = "";
+    for await (const chunk of process.stdin) input += chunk;
+    files = input.split("\n");
+  }
+  const result = classify(files);
+  for (const line of outputLines(result)) process.stdout.write(`${line}\n`);
+  for (const l of ALL) {
+    process.stderr.write(`${result.lanes[l] ? "run " : "skip"}  ${l.padEnd(8)} ${result.why[l] ?? ""}\n`);
+  }
+}
+
+if (process.argv[1]?.endsWith("ci-changes.mjs")) {
+  await main();
+}

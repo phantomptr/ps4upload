@@ -1,0 +1,100 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import test from "node:test";
+import { classify, outputLines, LANES } from "./ci-changes.mjs";
+import { JOB_LANES } from "./pr-gate.mjs";
+
+const on = (files) =>
+  Object.entries(classify(files).lanes)
+    .filter(([, v]) => v)
+    .map(([k]) => k)
+    .sort();
+const ALL = Object.keys(LANES).sort();
+
+test("words only: no lane runs (version-sync, i18n and the security scan still do)", () => {
+  assert.deepEqual(on(["README.md", "FAQ.md", "TESTING.md", ".github/ISSUE_TEMPLATE/bug_report.yml", "LICENSE"]), []);
+});
+
+test("CHANGELOG.md alone: only the docs job, which runs the test that reads it", () => {
+  assert.deepEqual(on(["CHANGELOG.md"]), ["docs"]);
+  assert.ok(outputLines(classify(["CHANGELOG.md"])).includes("docs_only=true"));
+});
+
+test("CHANGELOG.md with client code: the full client lane, and no separate docs job", () => {
+  const r = classify(["CHANGELOG.md", "client/src/App.tsx"]);
+  assert.ok(r.lanes.client);
+  assert.ok(outputLines(r).includes("docs_only=false"));
+});
+
+test("client: client and desktop (the desktop app embeds the web build)", () => {
+  assert.deepEqual(on(["client/src/App.tsx", "client/src/i18n/locales/de.ts"]), ["client", "desktop"]);
+});
+
+test("the Tauri shell: desktop only", () => {
+  assert.deepEqual(on(["client/src-tauri/src/lib.rs", "client/src-tauri/tauri.conf.json"]), ["desktop"]);
+});
+
+test("engine and payload stand alone", () => {
+  assert.deepEqual(on(["engine/crates/ps4upload-engine/src/lib.rs"]), ["engine"]);
+  assert.deepEqual(on(["payload/src/main.c", "payload/tests/test_paths.c"]), ["payload"]);
+});
+
+test("what every build reads runs everything", () => {
+  for (const f of [
+    ".github/workflows/ci.yml",
+    ".github/scripts/pr-gate.mjs",
+    "engine/Cargo.lock",
+    "client/package-lock.json",
+    "client/src-tauri/Cargo.lock",
+    "VERSION",
+    "Makefile",
+    "rust-toolchain.toml",
+    "third_party/ava1",
+    "protocol/ps4upload-ava1/app.toml",
+    "scripts/install-ps4-sdk.sh",
+  ]) {
+    assert.deepEqual(on([f]), ALL, f);
+  }
+});
+
+test("a path no rule names runs every lane", () => {
+  const r = classify(["somewhere/new.txt"]);
+  assert.deepEqual(on(["somewhere/new.txt"]), ALL);
+  assert.match(r.why.engine, /no rule/);
+});
+
+test("an empty change list (a diff that failed) runs every lane", () => {
+  assert.deepEqual(on([]), ALL);
+  assert.deepEqual(on(["", "  "]), ALL);
+  assert.ok(outputLines(classify([])).includes("all=true"));
+});
+
+test("every lane a job waits on is one ci-changes.mjs prints", () => {
+  const printed = new Set(outputLines(classify([])).map((l) => l.split("=")[0]));
+  for (const [job, lane] of Object.entries(JOB_LANES)) {
+    if (lane === "always") continue;
+    assert.ok(printed.has(lane), `${job}: lane ${lane}`);
+  }
+});
+
+test("the files the rules name exist (a rule for a moved file protects nothing)", () => {
+  const root = path.join(import.meta.dirname, "..", "..");
+  for (const f of [
+    "VERSION",
+    "Makefile",
+    "CHANGELOG.md",
+    "rust-toolchain.toml",
+    "engine/Cargo.lock",
+    "client/src-tauri/Cargo.lock",
+    "client/package-lock.json",
+    "client/src/lib/changelog.test.ts",
+    "protocol",
+    "third_party",
+    "payload",
+    "deny.toml",
+    ".gitleaks.toml",
+  ]) {
+    assert.ok(fs.existsSync(path.join(root, f)), f);
+  }
+});

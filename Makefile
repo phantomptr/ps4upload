@@ -40,6 +40,7 @@ help:
 	@echo "  make fmt / lint      format / lint everything"
 	@echo "  make clean"
 	@echo "  make release-check   version sync, i18n coverage, release scripts' tests (RELEASING.md)"
+	@echo "  make security        known-vulnerable dependencies, licenses, pinned actions, secrets"
 	@echo "  make sync-version [V=x.y.z]   sync every version file to VERSION (or set it first)"
 	@echo "  make dist            a desktop bundle for this computer (heavy)"
 	@echo "  make fast-release V=x.y.z     PR, gate, merge, tag, publish, verify"
@@ -140,7 +141,7 @@ ava1-app-gen:
 		--c-dir payload/gen --source protocol/ps4upload-ava1/app.toml --regenerate 'run `make ava1-app-gen`' $(ARGS)
 
 # Release tooling (RELEASING.md).
-.PHONY: sync-version release-check test-scripts dist fast-release
+.PHONY: sync-version release-check test-scripts security dist fast-release
 
 # Sync every version file to VERSION; `make sync-version V=0.0.2` sets VERSION first.
 sync-version:
@@ -154,7 +155,11 @@ release-check: test-scripts
 	@if command -v shellcheck >/dev/null; then shellcheck scripts/release/*.sh; else echo "shellcheck not installed: skipped"; fi
 
 test-scripts:
-	node --test scripts/*.test.mjs scripts/release/*.test.mjs
+	node --test scripts/*.test.mjs scripts/release/*.test.mjs .github/scripts/*.test.mjs
+
+# cargo audit, cargo deny, npm audit, pinned workflow actions, gitleaks (CI's security-scan job).
+security:
+	bash scripts/security-scan.sh
 
 # A desktop bundle for this computer, like publish.yml builds: the engine as the app's sidecar
 # (client/src-tauri/binaries/ps4upload-engine-<host triple>) and the helper ELF as a resource.
