@@ -2094,6 +2094,8 @@ const ar: Translations = {
   users_undo_confirm: "يعود معرّف حساب المستخدم وإعداداه الآخران إلى ما في النسخة الاحتياطية.",
   users_undone: "عادت إعدادات الحساب القديمة.",
   err_already_activated: "لدى هذا المستخدم معرّف حساب بالفعل (ربما لحساب PSN). لم يُغيَّر شيء.",
+  err_user_changed: "يوجد مستخدم آخر في هذه الخانة الآن. حدّث القائمة وحاول مرة أخرى. لم يُغيَّر شيء.",
+  err_rollback_failed: "لم يقبل جهاز PS4 التغيير، ولم يمكن إرجاع كل إعدادات الحساب القديمة. استخدم التراجع على أحدث نسخة احتياطية لهذا المستخدم لإرجاعها.",
   activity_kind_account_activate: "تفعيل مستخدم",
   activity_kind_account_restore: "إعادة إعدادات الحساب",
   // Console backup and missing games

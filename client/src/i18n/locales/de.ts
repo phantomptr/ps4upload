@@ -2094,6 +2094,8 @@ const de: Translations = {
   users_undo_confirm: "Die Konto-ID des Benutzers und seine zwei anderen Einstellungen werden auf den Stand der Sicherung zurückgesetzt.",
   users_undone: "Die alten Kontoeinstellungen sind wiederhergestellt.",
   err_already_activated: "Dieser Benutzer hat schon eine Konto-ID (vielleicht die eines PSN-Kontos). Es wurde nichts geändert.",
+  err_user_changed: "In diesem Platz ist jetzt ein anderer Benutzer. Aktualisiere die Liste und versuche es erneut. Es wurde nichts geändert.",
+  err_rollback_failed: "Die PS4 hat die Änderung nicht übernommen, und die alten Kontoeinstellungen konnten nicht alle zurückgesetzt werden. Nutze „Rückgängig“ bei der neuesten Sicherung dieses Benutzers, um sie zurückzuholen.",
   activity_kind_account_activate: "Benutzer aktiviert",
   activity_kind_account_restore: "Kontoeinstellungen wiederhergestellt",
   // Console backup and missing games

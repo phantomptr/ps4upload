@@ -2094,6 +2094,8 @@ const es: Translations = {
   users_undo_confirm: "El ID de cuenta del usuario y sus otros dos ajustes vuelven a lo que guarda la copia.",
   users_undone: "Se restauraron los ajustes anteriores de la cuenta.",
   err_already_activated: "Este usuario ya tiene un ID de cuenta (quizá el de una cuenta de PSN). No se cambió nada.",
+  err_user_changed: "Ahora hay otro usuario en esa posición. Actualiza la lista e inténtalo de nuevo. No se cambió nada.",
+  err_rollback_failed: "La PS4 no aceptó el cambio y no se pudieron restaurar todos los ajustes de cuenta anteriores. Usa Deshacer en la copia más reciente de este usuario para recuperarlos.",
   activity_kind_account_activate: "Usuario activado",
   activity_kind_account_restore: "Ajustes de cuenta restaurados",
   // Console backup and missing games

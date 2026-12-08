@@ -2094,6 +2094,8 @@ const ptBR: Translations = {
   users_undo_confirm: "O ID de conta do usuário e suas outras duas configurações voltam ao que está no backup.",
   users_undone: "As configurações antigas da conta voltaram.",
   err_already_activated: "Este usuário já tem um ID de conta (talvez de uma conta PSN). Nada foi alterado.",
+  err_user_changed: "Agora há outro usuário nesse slot. Atualize a lista e tente de novo. Nada foi alterado.",
+  err_rollback_failed: "O PS4 não aceitou a mudança, e não foi possível restaurar todas as configurações antigas da conta. Use Desfazer no backup mais recente deste usuário para restaurá-las.",
   activity_kind_account_activate: "Usuário ativado",
   activity_kind_account_restore: "Configurações da conta restauradas",
   // Console backup and missing games

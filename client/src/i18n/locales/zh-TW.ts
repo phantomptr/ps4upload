@@ -2094,6 +2094,8 @@ const zhTW: Translations = {
   users_undo_confirm: "該使用者的帳號 ID 和另外兩項設定會還原為備份中的內容。",
   users_undone: "舊的帳號設定已還原。",
   err_already_activated: "這個使用者已經有帳號 ID（可能是 PSN 帳號的）。沒有做任何變更。",
+  err_user_changed: "現在該位置是另一個使用者。請重新整理清單後再試一次。沒有做任何變更。",
+  err_rollback_failed: "PS4 沒有接受這次變更，舊的帳號設定也沒能全部還原。請對該使用者最新的備份使用「復原」來還原。",
   activity_kind_account_activate: "已啟用使用者",
   activity_kind_account_restore: "已還原帳號設定",
   // Console backup and missing games

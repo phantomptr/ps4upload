@@ -2094,6 +2094,8 @@ const pl: Translations = {
   users_undo_confirm: "ID konta użytkownika i dwa pozostałe ustawienia wracają do stanu z kopii zapasowej.",
   users_undone: "Stare ustawienia konta zostały przywrócone.",
   err_already_activated: "Ten użytkownik ma już ID konta (może z konta PSN). Nic nie zostało zmienione.",
+  err_user_changed: "W tym miejscu jest teraz inny użytkownik. Odśwież listę i spróbuj ponownie. Nic nie zostało zmienione.",
+  err_rollback_failed: "PS4 nie przyjęło zmiany i nie udało się przywrócić wszystkich starych ustawień konta. Użyj Cofnij przy najnowszej kopii tego użytkownika, aby je przywrócić.",
   activity_kind_account_activate: "Użytkownik aktywowany",
   activity_kind_account_restore: "Ustawienia konta przywrócone",
   // Console backup and missing games

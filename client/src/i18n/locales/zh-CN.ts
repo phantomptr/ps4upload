@@ -2094,6 +2094,8 @@ const zhCN: Translations = {
   users_undo_confirm: "该用户的账号 ID 和另外两项设置会恢复为备份中的内容。",
   users_undone: "旧的账号设置已恢复。",
   err_already_activated: "这个用户已经有账号 ID（可能是 PSN 账号的）。没有做任何更改。",
+  err_user_changed: "现在该位置是另一个用户。请刷新列表后重试。没有做任何更改。",
+  err_rollback_failed: "PS4 没有接受这次更改，旧的账号设置也没能全部恢复。请对该用户最新的备份使用“撤销”来恢复。",
   activity_kind_account_activate: "已激活用户",
   activity_kind_account_restore: "已恢复账号设置",
   // Console backup and missing games

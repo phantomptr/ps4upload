@@ -2094,6 +2094,8 @@ const vi: Translations = {
   users_undo_confirm: "ID tài khoản của người dùng và hai cài đặt còn lại trở về như trong bản sao lưu.",
   users_undone: "Đã khôi phục cài đặt tài khoản cũ.",
   err_already_activated: "Người dùng này đã có ID tài khoản (có thể của tài khoản PSN). Không có gì thay đổi.",
+  err_user_changed: "Hiện có người dùng khác ở ô đó. Hãy làm mới danh sách và thử lại. Không có gì thay đổi.",
+  err_rollback_failed: "PS4 không nhận thay đổi, và không thể đặt lại toàn bộ cài đặt tài khoản cũ. Dùng Hoàn tác trên bản sao lưu mới nhất của người dùng này để đặt lại.",
   activity_kind_account_activate: "Đã kích hoạt người dùng",
   activity_kind_account_restore: "Đã khôi phục cài đặt tài khoản",
   // Console backup and missing games

@@ -2094,6 +2094,8 @@ const id: Translations = {
   users_undo_confirm: "ID akun pengguna dan dua pengaturan lainnya kembali ke isi cadangan.",
   users_undone: "Pengaturan akun lama sudah kembali.",
   err_already_activated: "Pengguna ini sudah punya ID akun (mungkin dari akun PSN). Tidak ada yang diubah.",
+  err_user_changed: "Sekarang ada pengguna lain di slot itu. Muat ulang daftar dan coba lagi. Tidak ada yang diubah.",
+  err_rollback_failed: "PS4 tidak menerima perubahan, dan pengaturan akun lama tidak bisa dikembalikan semuanya. Gunakan Urungkan pada cadangan terbaru pengguna ini untuk mengembalikannya.",
   activity_kind_account_activate: "Pengguna diaktifkan",
   activity_kind_account_restore: "Pengaturan akun dikembalikan",
   // Console backup and missing games

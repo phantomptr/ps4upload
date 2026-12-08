@@ -2094,6 +2094,8 @@ const tr: Translations = {
   users_undo_confirm: "Kullanıcının hesap kimliği ve diğer iki ayarı yedekteki haline döner.",
   users_undone: "Eski hesap ayarları geri getirildi.",
   err_already_activated: "Bu kullanıcının zaten bir hesap kimliği var (belki bir PSN hesabına ait). Hiçbir şey değiştirilmedi.",
+  err_user_changed: "O yuvada artık başka bir kullanıcı var. Listeyi yenileyip tekrar dene. Hiçbir şey değiştirilmedi.",
+  err_rollback_failed: "PS4 değişikliği kabul etmedi ve eski hesap ayarlarının hepsi geri konamadı. Geri koymak için bu kullanıcının en yeni yedeğinde “Geri al” düğmesini kullan.",
   activity_kind_account_activate: "Kullanıcı etkinleştirildi",
   activity_kind_account_restore: "Hesap ayarları geri getirildi",
   // Console backup and missing games

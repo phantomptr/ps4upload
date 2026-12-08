@@ -2094,6 +2094,8 @@ const fr: Translations = {
   users_undo_confirm: "L’identifiant de compte de l’utilisateur et ses deux autres réglages reviennent à ce que contient la copie.",
   users_undone: "Les anciens réglages du compte sont remis.",
   err_already_activated: "Cet utilisateur a déjà un identifiant de compte (peut-être celui d’un compte PSN). Rien n’a été modifié.",
+  err_user_changed: "Un autre utilisateur occupe maintenant cet emplacement. Actualisez la liste et réessayez. Rien n’a été modifié.",
+  err_rollback_failed: "La PS4 n’a pas accepté la modification, et les anciens réglages du compte n’ont pas tous pu être remis. Utilisez Annuler sur la sauvegarde la plus récente de cet utilisateur pour les remettre.",
   activity_kind_account_activate: "Utilisateur activé",
   activity_kind_account_restore: "Réglages du compte remis",
   // Console backup and missing games

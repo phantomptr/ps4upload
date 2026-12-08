@@ -2094,6 +2094,8 @@ const ja: Translations = {
   users_undo_confirm: "ユーザーのアカウント ID と残り 2 つの設定が、バックアップの内容に戻ります。",
   users_undone: "元のアカウント設定に戻しました。",
   err_already_activated: "このユーザーにはすでにアカウント ID があります (PSN アカウントのものかもしれません)。何も変更していません。",
+  err_user_changed: "そのスロットには今は別のユーザーがいます。一覧を更新してもう一度お試しください。何も変更していません。",
+  err_rollback_failed: "PS4 が変更を受け付けず、以前のアカウント設定をすべては戻せませんでした。このユーザーの最新のバックアップで「元に戻す」を使って戻してください。",
   activity_kind_account_activate: "ユーザーをアクティベート",
   activity_kind_account_restore: "アカウント設定を元に戻した",
   // Console backup and missing games

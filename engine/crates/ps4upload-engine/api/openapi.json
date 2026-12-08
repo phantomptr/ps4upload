@@ -51,6 +51,13 @@
               "integer",
               "null"
             ]
+          },
+          "user_id": {
+            "description": "The user the app listed in that slot: another one there now is refused (409\n`user_changed`).",
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         },
         "type": "object"
@@ -13881,7 +13888,7 @@
     },
     "/api/ps4/users/activate": {
       "post": {
-        "description": "`POST /api/ps4/users/activate {addr, slot, account_id?, replace?}` → `{ok:true, slot, user_id,\nbefore, after, backup}`: offline activation of one local user. What the three keys held is\nsaved first as `backup` (in the engine's data folder; no data folder: 503). A user that\nalready has an account id: 409 `already_activated` unless `replace`. No user in that slot:\n404 `not_found`. A write the PS4 refused or that did not read back: 409 `refused` and the\nold values put back.",
+        "description": "`POST /api/ps4/users/activate {addr, slot, account_id?, replace?, user_id?}` → `{ok:true, slot,\nuser_id, before, after, backup}`: offline activation of one local user. What the three keys held is\nsaved first as `backup` (in the engine's data folder; no data folder: 503). A user that\nalready has an account id: 409 `already_activated` unless `replace`. No user in that slot:\n404 `not_found`; another user than `user_id`: 409 `user_changed`. A write the PS4 refused or\nthat did not read back: 409 `refused` and the old values put back; when the helper could not\nput them all back, 409 `rollback_failed` with `backup` (Undo with it). Either way the backup\nkeeps what the helper read before (`before`) and whether it was put back (`rolled_back`).",
         "requestBody": {
           "content": {
             "application/json": {
@@ -13897,24 +13904,8 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "anyOf": [
-                    {
-                      "properties": {},
-                      "type": "object"
-                    },
-                    {
-                      "properties": {
-                        "account_id": {
-                          "type": "string"
-                        },
-                        "op": {
-                          "type": "string"
-                        },
-                        "slot": {}
-                      },
-                      "type": "object"
-                    }
-                  ]
+                  "properties": {},
+                  "type": "object"
                 }
               }
             },
@@ -13939,6 +13930,37 @@
                   "anyOf": [
                     {
                       "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "backup": {
+                          "type": "string"
+                        },
+                        "before": {},
+                        "code": {},
+                        "error": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "backup": {
+                          "type": "string"
+                        },
+                        "code": {},
+                        "error": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
                     },
                     {
                       "properties": {

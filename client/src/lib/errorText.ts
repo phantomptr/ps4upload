@@ -49,6 +49,8 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
   changed: "err_changed",
   too_large: "err_too_large",
   already_activated: "err_already_activated",
+  user_changed: "err_user_changed",
+  rollback_failed: "err_rollback_failed",
   // The offline PlayStation Network sign-in (Users).
   wrong_build: "err_wrong_build",
   not_foreground: "err_not_foreground",

@@ -2094,6 +2094,8 @@ const ko: Translations = {
   users_undo_confirm: "사용자의 계정 ID와 다른 두 설정이 백업에 있는 값으로 돌아갑니다.",
   users_undone: "이전 계정 설정으로 되돌렸습니다.",
   err_already_activated: "이 사용자에게는 이미 계정 ID가 있습니다(PSN 계정의 ID일 수 있음). 아무것도 바꾸지 않았습니다.",
+  err_user_changed: "이제 그 슬롯에는 다른 사용자가 있습니다. 목록을 새로 고친 뒤 다시 시도하세요. 아무것도 바꾸지 않았습니다.",
+  err_rollback_failed: "PS4가 변경을 받아들이지 않았고, 이전 계정 설정을 모두 되돌리지 못했습니다. 이 사용자의 가장 최근 백업에서 “되돌리기”를 사용해 되돌리세요.",
   activity_kind_account_activate: "사용자 활성화됨",
   activity_kind_account_restore: "계정 설정 되돌림",
   // Console backup and missing games

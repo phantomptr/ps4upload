@@ -2094,6 +2094,8 @@ const it: Translations = {
   users_undo_confirm: "L'ID account dell'utente e le sue altre due impostazioni tornano a quanto contenuto nel backup.",
   users_undone: "Le vecchie impostazioni dell'account sono state ripristinate.",
   err_already_activated: "Questo utente ha già un ID account (forse quello di un account PSN). Non è stato cambiato nulla.",
+  err_user_changed: "Ora in quello slot c’è un altro utente. Aggiorna l’elenco e riprova. Non è stato cambiato nulla.",
+  err_rollback_failed: "La PS4 non ha accettato la modifica e non è stato possibile ripristinare tutte le vecchie impostazioni dell’account. Usa Annulla sul backup più recente di questo utente per ripristinarle.",
   activity_kind_account_activate: "Utente attivato",
   activity_kind_account_restore: "Impostazioni account ripristinate",
   // Console backup and missing games
