@@ -7753,6 +7753,85 @@
         }
       }
     },
+    "/api/ps4/klog": {
+      "get": {
+        "description": "`GET /api/ps4/klog?addr=&max_bytes=` → `{text, bytes, max_bytes}`: what /dev/klog has queued\nnow (read without waiting; those lines are then gone from /dev/klog, so a log server reading\nit misses them). Another reader holds it: 409 `busy`.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          {
+            "in": "query",
+            "name": "max_bytes",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "bytes": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "max_bytes": {},
+                    "text": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "What /dev/klog has queued on the PS4 (taken from it)",
+        "tags": [
+          "logs"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/ps4/log-level": {
       "get": {
         "description": "`GET /api/ps4/log-level?addr=` reads the helper's log levels; `POST /api/ps4/log-level\n{addr, level?, cats?, until_s?}` sets them (levels 1 error .. 5 trace; a level above info\nends after `until_s` seconds, at most a day). Answer: the helper's `{ok, level, cats, until_s}`.",
@@ -10257,6 +10336,85 @@
         }
       }
     },
+    "/api/ps4/syslog": {
+      "get": {
+        "description": "`GET /api/ps4/syslog?addr=&max_bytes=65536` → `{text, bytes, max_bytes}`: the newest text of\nthe PS4 kernel's message buffer (what dmesg shows), at most 192 KiB, from a whole line.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          {
+            "in": "query",
+            "name": "max_bytes",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "bytes": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "max_bytes": {},
+                    "text": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The PS4 kernel's log (its message buffer)",
+        "tags": [
+          "logs"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/ps4/temps": {
       "get": {
         "description": "`GET /api/ps4/temps?addr=` → `{ok:true, cpu, soc}` (Celsius; null when the PS4 does not say).",
@@ -10364,6 +10522,78 @@
             "required": false
           },
           "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/ps4/time": {
+      "get": {
+        "description": "`GET /api/ps4/time?addr=` → `{ps4_unix, computer_unix, offset_s, off, uptime_s}`: the PS4's\nclock (the kernel's) and how far it is from this computer's; `off` when more than 2 minutes.\nNothing is set: the PS4's own Settings › Date and Time fixes it.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "computer_unix": {},
+                    "off": {},
+                    "offset_s": {
+                      "type": "integer"
+                    },
+                    "ps4_unix": {},
+                    "uptime_s": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The PS4's clock against this computer's",
+        "tags": [
+          "hardware"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
         }
       }
     },
@@ -13004,7 +13234,7 @@
       "name": "games"
     },
     {
-      "description": "Temperatures.",
+      "description": "Temperatures, the clock.",
       "name": "hardware"
     },
     {

@@ -1683,6 +1683,15 @@ const pl: Translations = {
   reg_change_removed: "usunięty",
   reg_change_changed: "zmieniony",
   reg_unsupported: "Ten pomocnik nie umie odczytać rejestru. Wyślij najnowszego pomocnika z ekranu Start.",
+  // Kernel log and clock
+  logs_tab_kernel: "Jądro PS4",
+  logs_kernel_hint: "Najnowsze wiersze własnego dziennika systemu PS4 (komunikaty jądra), odczytane przez pomocnika. Raporty błędów je zawierają.",
+  hw_check_clock: "Zegar",
+  health_clock_unknown: "Jeszcze nieznane.",
+  health_clock_ok: "Zegar PS4 zgadza się z zegarem tego komputera.",
+  health_clock_ahead: "Zegar PS4 spieszy się o {minutes} min względem tego komputera.",
+  health_clock_behind: "Zegar PS4 spóźnia się o {minutes} min względem tego komputera.",
+  health_fix_clock: "Ustaw datę i godzinę na PS4 w Ustawienia › Data i godzina (Ustaw przez Internet utrzymuje je poprawne). Zły zegar może sprawić, że gry i PSN nie będą działać.",
 };
 
 export default pl;

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { CheckCircle2, CircleDashed, RefreshCw, TriangleAlert, XCircle } from "lucide-react";
-import { EngineError, ejectUsb, getTemps, needsNewerHelper, statPath } from "../api/engine";
+import { EngineError, ejectUsb, getConsoleClock, getTemps, needsNewerHelper, statPath } from "../api/engine";
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
 import { Dialog } from "../components/Dialog";
@@ -63,6 +63,7 @@ function HardwareView({ ps4 }: { ps4: SavedConsole }) {
   const reads = helper.up && !helper.needsPairing;
   const savedPort = usePayloadsStore((s) => s.ports[ps4.addr] ?? null);
   const goldhen = useGoldhen(ps4.addr, reads);
+  const clock = useClockOffset(ps4.addr, reads);
   const [eject, setEject] = useState<{ path: string; label: string } | null>(null);
   const [ejectNote, setEjectNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [ejecting, setEjecting] = useState(false);
@@ -96,6 +97,7 @@ function HardwareView({ ps4 }: { ps4: SavedConsole }) {
     goldhen: goldhen.value,
     savedPort,
     defaultPort: ELF_LOADER_PORT,
+    clockOffsetS: clock.value,
   });
 
   return (
@@ -138,6 +140,7 @@ function HardwareView({ ps4 }: { ps4: SavedConsole }) {
             onClick={() => {
               void refresh();
               goldhen.recheck();
+              clock.recheck();
             }}
           >
             <RefreshCw className="h-4 w-4" aria-hidden />
@@ -209,6 +212,28 @@ function useGoldhen(addr: string, enabled: boolean): { value: boolean | null; re
       .catch((e) => {
         if (stopped) return;
         setValue(e instanceof EngineError && e.reason === "not_found" ? false : null);
+      });
+    return () => {
+      stopped = true;
+    };
+  }, [addr, enabled, n]);
+  const recheck = useCallback(() => setN((x) => x + 1), []);
+  return { value, recheck };
+}
+
+/** How far the PS4's clock is from this computer's (seconds): null while not known, undefined
+ *  when this helper cannot say (no line in the health list then). */
+function useClockOffset(addr: string, enabled: boolean): { value: number | null | undefined; recheck: () => void } {
+  const [value, setValue] = useState<number | null | undefined>(null);
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    setValue(null);
+    if (!enabled) return;
+    let stopped = false;
+    getConsoleClock(addr, { quiet: true })
+      .then((c) => !stopped && setValue(c.offsetS))
+      .catch((e) => {
+        if (!stopped) setValue(needsNewerHelper(e) ? undefined : null);
       });
     return () => {
       stopped = true;

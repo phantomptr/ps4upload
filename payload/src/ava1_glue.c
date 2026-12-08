@@ -19,6 +19,7 @@
 #include "plog.h"
 #include "proc_list.h"
 #include "reg_scan.h"
+#include "sys_log.h"
 #include "usb_eject.h"
 #include "rp_account.h"
 
@@ -235,6 +236,9 @@ static int rpc(uint16_t method, const uint8_t *body, uint32_t body_len, uint8_t 
     case AVA1_METHOD_INSTALL_CANCEL:
         return text_rc(install_cancel_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
     case AVA1_METHOD_REG_READ: return reg_read(body, body_len, out, cap, out_len);
+    case AVA1_METHOD_LOG_SYSLOG: return sys_log_syslog_rpc((const char *)body, body_len, out, cap, out_len);
+    case AVA1_METHOD_LOG_KLOG: return sys_log_klog_rpc((const char *)body, body_len, out, cap, out_len);
+    case AVA1_METHOD_TIME_GET: return sys_time_get_rpc(out, cap, out_len);
     case AVA1_METHOD_USB_EJECT: return text_rc(usb_eject_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
     default: return mgmt_error(out, cap, out_len, AVA1_ERR_UNKNOWN_METHOD, "unsupported");
     }

@@ -1683,6 +1683,15 @@ const vi: Translations = {
   reg_change_removed: "đã mất",
   reg_change_changed: "đã đổi",
   reg_unsupported: "Trình hỗ trợ này không đọc được registry. Hãy gửi trình hỗ trợ mới nhất từ Trang chủ.",
+  // Kernel log and clock
+  logs_tab_kernel: "Nhân PS4",
+  logs_kernel_hint: "Những dòng mới nhất trong nhật ký riêng của hệ thống PS4 (thông báo nhân), đọc qua trình hỗ trợ. Báo cáo lỗi có kèm chúng.",
+  hw_check_clock: "Đồng hồ",
+  health_clock_unknown: "Chưa biết.",
+  health_clock_ok: "Đồng hồ của PS4 khớp với máy tính này.",
+  health_clock_ahead: "Đồng hồ của PS4 nhanh hơn máy tính này {minutes} phút.",
+  health_clock_behind: "Đồng hồ của PS4 chậm hơn máy tính này {minutes} phút.",
+  health_fix_clock: "Đặt ngày giờ trên PS4 trong Cài đặt › Ngày và giờ (chọn Đặt bằng Internet để giờ luôn đúng). Đồng hồ sai có thể khiến game và PSN không hoạt động.",
 };
 
 export default vi;

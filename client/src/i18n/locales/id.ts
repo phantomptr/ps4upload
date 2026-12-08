@@ -1683,6 +1683,15 @@ const id: Translations = {
   reg_change_removed: "hilang",
   reg_change_changed: "berubah",
   reg_unsupported: "Helper ini tidak bisa membaca registri. Kirim helper terbaru dari Beranda.",
+  // Kernel log and clock
+  logs_tab_kernel: "Kernel PS4",
+  logs_kernel_hint: "Baris terbaru dari log milik sistem PS4 sendiri (pesan kernel-nya), dibaca lewat helper. Laporan bug menyertakannya.",
+  hw_check_clock: "Jam",
+  health_clock_unknown: "Belum diketahui.",
+  health_clock_ok: "Jam PS4 sama dengan jam komputer ini.",
+  health_clock_ahead: "Jam PS4 {minutes} menit lebih cepat dari jam komputer ini.",
+  health_clock_behind: "Jam PS4 {minutes} menit lebih lambat dari jam komputer ini.",
+  health_fix_clock: "Atur tanggal dan waktu di PS4 lewat Pengaturan › Tanggal dan Waktu (Atur Menggunakan Internet membuatnya tetap tepat). Jam yang salah bisa membuat game dan PSN tidak berfungsi.",
 };
 
 export default id;

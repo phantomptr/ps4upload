@@ -1683,6 +1683,15 @@ const hi: Translations = {
   reg_change_removed: "हटी",
   reg_change_changed: "बदली",
   reg_unsupported: "यह हेल्पर रजिस्ट्री नहीं पढ़ सकता। होम से नया हेल्पर भेजें।",
+  // Kernel log and clock
+  logs_tab_kernel: "PS4 कर्नेल",
+  logs_kernel_hint: "PS4 सिस्टम के अपने लॉग की सबसे नई लाइनें (इसके कर्नेल संदेश), हेल्पर के ज़रिए पढ़ी गईं। बग रिपोर्ट में ये शामिल होती हैं।",
+  hw_check_clock: "घड़ी",
+  health_clock_unknown: "अभी पता नहीं।",
+  health_clock_ok: "PS4 की घड़ी इस कंप्यूटर की घड़ी से मेल खाती है।",
+  health_clock_ahead: "PS4 की घड़ी इस कंप्यूटर से {minutes} मिनट आगे है।",
+  health_clock_behind: "PS4 की घड़ी इस कंप्यूटर से {minutes} मिनट पीछे है।",
+  health_fix_clock: "PS4 पर सेटिंग्स › तारीख और समय में तारीख और समय सेट करें (इंटरनेट का उपयोग करके सेट करें चुनने से यह सही रहता है)। गलत घड़ी से गेम और PSN काम करना बंद कर सकते हैं।",
 };
 
 export default hi;

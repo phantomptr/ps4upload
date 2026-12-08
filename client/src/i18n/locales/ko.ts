@@ -1683,6 +1683,15 @@ const ko: Translations = {
   reg_change_removed: "사라짐",
   reg_change_changed: "바뀜",
   reg_unsupported: "이 헬퍼는 레지스트리를 읽을 수 없습니다. 홈에서 최신 헬퍼를 보내세요.",
+  // Kernel log and clock
+  logs_tab_kernel: "PS4 커널",
+  logs_kernel_hint: "PS4 시스템 자체 로그(커널 메시지)의 최신 줄로, 헬퍼를 통해 읽습니다. 버그 보고에 포함됩니다.",
+  hw_check_clock: "시계",
+  health_clock_unknown: "아직 알 수 없습니다.",
+  health_clock_ok: "PS4 시계가 이 컴퓨터와 같습니다.",
+  health_clock_ahead: "PS4 시계가 이 컴퓨터보다 {minutes}분 빠릅니다.",
+  health_clock_behind: "PS4 시계가 이 컴퓨터보다 {minutes}분 느립니다.",
+  health_fix_clock: "PS4의 설정 › 날짜 및 시간에서 날짜와 시간을 맞추세요(인터넷을 사용하여 설정하면 계속 정확합니다). 시계가 틀리면 게임과 PSN이 작동하지 않을 수 있습니다.",
 };
 
 export default ko;

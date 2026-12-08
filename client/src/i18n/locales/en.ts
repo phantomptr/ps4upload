@@ -1688,6 +1688,15 @@ const en: Translations = {
   reg_change_removed: "gone",
   reg_change_changed: "changed",
   reg_unsupported: "This helper can't read the registry. Send the newest helper from Home.",
+  // Kernel log and clock
+  logs_tab_kernel: "PS4 kernel",
+  logs_kernel_hint: "The newest lines of the PS4 system's own log (its kernel messages), read through the helper. Bug reports include them.",
+  hw_check_clock: "Clock",
+  health_clock_unknown: "Not known yet.",
+  health_clock_ok: "The PS4's clock matches this computer's.",
+  health_clock_ahead: "The PS4's clock is {minutes} minutes ahead of this computer's.",
+  health_clock_behind: "The PS4's clock is {minutes} minutes behind this computer's.",
+  health_fix_clock: "Set the date and time on the PS4 in Settings › Date and Time (Set Using Internet keeps it right). A wrong clock can stop games and PSN from working.",
 };
 
 export default en;

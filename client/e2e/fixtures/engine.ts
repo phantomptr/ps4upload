@@ -78,6 +78,10 @@ export function defaultAnswer(path: string): Answer {
           ],
         },
       };
+    case "/api/ps4/time":
+      return { body: { ps4_unix: 1765000600, computer_unix: 1765000000, offset_s: 600, off: true, uptime_s: 3600 } };
+    case "/api/ps4/syslog":
+      return { body: { text: "<118>kernel: hello from the kernel\n", bytes: 35, max_bytes: 65536 } };
     case "/api/ps4/net/ports":
       return { body: { ports: [{ port: 9021, proto: "tcp" }, { port: 9130, proto: "tcp" }], complete: true, elapsed_ms: 4000 } };
     case "/api/ps4/apps/running":

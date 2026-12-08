@@ -1683,6 +1683,15 @@ const fa: Translations = {
   reg_change_removed: "حذف‌شده",
   reg_change_changed: "تغییرکرده",
   reg_unsupported: "این دستیار نمی‌تواند رجیستری را بخواند. جدیدترین دستیار را از خانه ارسال کنید.",
+  // Kernel log and clock
+  logs_tab_kernel: "کرنل PS4",
+  logs_kernel_hint: "تازه‌ترین خطوط گزارش خود سیستم PS4 (پیام‌های کرنل آن) که از طریق دستیار خوانده می‌شود. گزارش‌های اشکال آن‌ها را شامل می‌شوند.",
+  hw_check_clock: "ساعت",
+  health_clock_unknown: "هنوز معلوم نیست.",
+  health_clock_ok: "ساعت PS4 با ساعت این رایانه یکی است.",
+  health_clock_ahead: "ساعت PS4 به اندازه {minutes} دقیقه از ساعت این رایانه جلوتر است.",
+  health_clock_behind: "ساعت PS4 به اندازه {minutes} دقیقه از ساعت این رایانه عقب‌تر است.",
+  health_fix_clock: "تاریخ و ساعت PS4 را در تنظیمات › تاریخ و زمان تنظیم کنید (گزینه «تنظیم با اینترنت» آن را درست نگه می‌دارد). ساعت نادرست می‌تواند جلوی کار کردن بازی‌ها و PSN را بگیرد.",
 };
 
 export default fa;

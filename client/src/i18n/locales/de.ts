@@ -1683,6 +1683,15 @@ const de: Translations = {
   reg_change_removed: "weg",
   reg_change_changed: "geändert",
   reg_unsupported: "Dieser Helfer kann die Registry nicht lesen. Sende den neuesten Helfer über Start.",
+  // Kernel log and clock
+  logs_tab_kernel: "PS4-Kernel",
+  logs_kernel_hint: "Die neuesten Zeilen aus dem eigenen Protokoll des PS4-Systems (seine Kernel-Meldungen), über den Helfer gelesen. Fehlerberichte enthalten sie.",
+  hw_check_clock: "Uhr",
+  health_clock_unknown: "Noch nicht bekannt.",
+  health_clock_ok: "Die Uhr der PS4 stimmt mit der dieses Computers überein.",
+  health_clock_ahead: "Die Uhr der PS4 geht {minutes} Minuten vor gegenüber diesem Computer.",
+  health_clock_behind: "Die Uhr der PS4 geht {minutes} Minuten nach gegenüber diesem Computer.",
+  health_fix_clock: "Stelle Datum und Uhrzeit auf der PS4 unter Einstellungen › Datum und Uhrzeit ein (mit „Über das Internet einstellen“ bleibt sie richtig). Eine falsche Uhr kann Spiele und PSN am Funktionieren hindern.",
 };
 
 export default de;

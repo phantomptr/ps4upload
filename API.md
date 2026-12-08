@@ -192,6 +192,16 @@ Not tried on a PS4 yet. An older helper answers these with 501 `unsupported`.
 
 Not tried on a PS4 yet.
 
+## The PS4's kernel log and clock
+
+| Route | Answer |
+|---|---|
+| `GET /api/ps4/syslog?addr=&max_bytes=65536` | `{"text","bytes","max_bytes"}`: the newest text of the PS4 kernel's message buffer (what dmesg shows, sysctl `kern.msgbuf`), at most 192 KiB, from a whole line. Reading it takes nothing away. A bug report includes it as `logs/ps4-kernel.log` |
+| `GET /api/ps4/klog?addr=&max_bytes=` | `{"text","bytes","max_bytes"}`: what `/dev/klog` has queued now, read without waiting; those lines are then gone from `/dev/klog` (a log server reading it misses them). Another reader holds it: 409 `busy` |
+| `GET /api/ps4/time?addr=` | `{"ps4_unix","computer_unix","offset_s","off":bool,"uptime_s"}`: the PS4's clock (the kernel's) against this computer's; `off` past 2 minutes. Nothing is set: there is no PS4 call in the PS4 Payload SDK for it, so the PS4's own Settings › Date and Time fixes it |
+
+Not tried on a PS4 yet.
+
 ## Messages on the PS4's screen
 
 | Route | Answer |
@@ -732,6 +742,7 @@ assistant connected to it can do whatever you can on your PS4.
 | Copy, move and small files | `files_copy`, `files_move`, `files_chmod`, `files_write` (a copy or a move to another drive is a job: `jobs_wait`, `jobs_cancel`), `files_eject` |
 | Stopping an install | `install_cancel_on_console` |
 | The registry (read only) | `registry_read`, `registry_snapshot`, `registry_snapshots`, `registry_diff` |
+| Kernel log and clock | `logs_kernel`, `hw_clock` |
 | Anything else | `api_catalog` (find a route), `api_describe` (one route from the OpenAPI document), `api_request` (call it) |
 
 Resources: `ps4upload://catalog` (every route), `ps4upload://openapi` (the document above),

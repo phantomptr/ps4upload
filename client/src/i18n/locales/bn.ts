@@ -1683,6 +1683,15 @@ const bn: Translations = {
   reg_change_removed: "নেই",
   reg_change_changed: "বদলেছে",
   reg_unsupported: "এই হেল্পার রেজিস্ট্রি পড়তে পারে না। হোম থেকে নতুন হেল্পার পাঠান।",
+  // Kernel log and clock
+  logs_tab_kernel: "PS4 কার্নেল",
+  logs_kernel_hint: "PS4 সিস্টেমের নিজস্ব লগের সর্বশেষ লাইন (এর কার্নেল বার্তা), হেল্পারের মাধ্যমে পড়া। বাগ রিপোর্টে এগুলো থাকে।",
+  hw_check_clock: "ঘড়ি",
+  health_clock_unknown: "এখনও জানা যায়নি।",
+  health_clock_ok: "PS4-এর ঘড়ি এই কম্পিউটারের ঘড়ির সাথে মেলে।",
+  health_clock_ahead: "PS4-এর ঘড়ি এই কম্পিউটারের চেয়ে {minutes} মিনিট এগিয়ে।",
+  health_clock_behind: "PS4-এর ঘড়ি এই কম্পিউটারের চেয়ে {minutes} মিনিট পিছিয়ে।",
+  health_fix_clock: "PS4-এ সেটিংস › তারিখ ও সময় থেকে তারিখ ও সময় ঠিক করুন (ইন্টারনেট ব্যবহার করে সেট করুন বেছে নিলে এটি ঠিক থাকে)। ভুল ঘড়ির কারণে গেম ও PSN কাজ না-ও করতে পারে।",
 };
 
 export default bn;

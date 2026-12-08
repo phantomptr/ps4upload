@@ -60,7 +60,7 @@ export type CheckTone = "good" | "warn" | "bad" | "idle";
 
 /** One line of the health list: its words (i18n key and params), and a fix with where to do it. */
 export interface HealthCheck {
-  id: "helper" | "helper_version" | "space" | "goldhen" | "loader_port";
+  id: "helper" | "helper_version" | "space" | "goldhen" | "loader_port" | "clock";
   tone: CheckTone;
   key: string;
   params?: Record<string, string | number>;
@@ -80,7 +80,12 @@ export interface HealthInput {
   /** The loader port saved for this PS4, or null. */
   savedPort: number | null;
   defaultPort: number;
+  /** Seconds the PS4's clock is ahead of this computer's: null not known; left out: no line. */
+  clockOffsetS?: number | null;
 }
+
+/** A clock this far off is worth fixing (the engine's `off`). */
+export const CLOCK_OFF_S = 120;
 
 export function healthChecks(i: HealthInput): HealthCheck[] {
   const out: HealthCheck[] = [];
@@ -135,5 +140,19 @@ export function healthChecks(i: HealthInput): HealthCheck[] {
       fixTo: "/payloads",
     });
   else out.push({ id: "loader_port", tone: "good", key: "health_port_saved", params: { port: i.savedPort } });
+
+  if (i.clockOffsetS !== undefined) {
+    if (i.clockOffsetS === null) out.push({ id: "clock", tone: "idle", key: "health_clock_unknown" });
+    else if (Math.abs(i.clockOffsetS) > CLOCK_OFF_S) {
+      const minutes = Math.round(Math.abs(i.clockOffsetS) / 60);
+      out.push({
+        id: "clock",
+        tone: "warn",
+        key: i.clockOffsetS > 0 ? "health_clock_ahead" : "health_clock_behind",
+        params: { minutes },
+        fixKey: "health_fix_clock",
+      });
+    } else out.push({ id: "clock", tone: "good", key: "health_clock_ok" });
+  }
   return out;
 }

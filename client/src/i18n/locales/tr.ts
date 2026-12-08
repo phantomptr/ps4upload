@@ -1683,6 +1683,15 @@ const tr: Translations = {
   reg_change_removed: "silindi",
   reg_change_changed: "değişti",
   reg_unsupported: "Bu yardımcı kayıt defterini okuyamıyor. En yeni yardımcıyı Ana sayfa'dan gönder.",
+  // Kernel log and clock
+  logs_tab_kernel: "PS4 çekirdeği",
+  logs_kernel_hint: "PS4 sisteminin kendi günlüğünün en yeni satırları (çekirdek mesajları), yardımcı üzerinden okunur. Hata raporları bunları içerir.",
+  hw_check_clock: "Saat",
+  health_clock_unknown: "Henüz bilinmiyor.",
+  health_clock_ok: "PS4'ün saati bu bilgisayarın saatiyle aynı.",
+  health_clock_ahead: "PS4'ün saati bu bilgisayardan {minutes} dakika ileri.",
+  health_clock_behind: "PS4'ün saati bu bilgisayardan {minutes} dakika geri.",
+  health_fix_clock: "PS4'te tarihi ve saati Ayarlar › Tarih ve Saat bölümünden ayarla (İnternet Kullanarak Ayarla saati doğru tutar). Yanlış bir saat oyunların ve PSN'in çalışmasını engelleyebilir.",
 };
 
 export default tr;

@@ -286,6 +286,16 @@ fn handle_text(method: u16, body: &[u8], state: &Mutex<NodeState>) -> Option<Rpc
                 json!({ "ok": true, "probed": 4096, "found": entries.len(), "next": next, "elapsed_ms": 5, "entries": entries }),
             )
         }
+        gen::METHOD_LOG_SYSLOG => ok(b"<118>kernel: one\n<118>kernel: two\n".to_vec()),
+        gen::METHOD_LOG_KLOG => err(gen::ERR_BUSY, "klog_busy"),
+        gen::METHOD_TIME_GET => {
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_secs())
+                .unwrap_or(0);
+            // The stand-in's clock is 5 minutes ahead.
+            text(json!({ "ok": true, "unix": now + 300, "usec": 0, "uptime_s": 42 }))
+        }
         gen::METHOD_RP_READINESS => text(
             json!({ "ok": true, "foreground": 268_435_456, "slot": 1, "account_id": "", "slots": [{ "slot": 1, "user_id": 268_435_456 }] }),
         ),

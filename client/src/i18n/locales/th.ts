@@ -1683,6 +1683,15 @@ const th: Translations = {
   reg_change_removed: "หายไป",
   reg_change_changed: "เปลี่ยน",
   reg_unsupported: "ตัวช่วยนี้อ่านรีจิสทรีไม่ได้ ส่งตัวช่วยเวอร์ชันล่าสุดจากหน้าแรก",
+  // Kernel log and clock
+  logs_tab_kernel: "เคอร์เนล PS4",
+  logs_kernel_hint: "บรรทัดล่าสุดจากบันทึกของระบบ PS4 เอง (ข้อความเคอร์เนล) อ่านผ่านตัวช่วย รายงานบั๊กจะรวมข้อมูลนี้ไว้ด้วย",
+  hw_check_clock: "นาฬิกา",
+  health_clock_unknown: "ยังไม่ทราบ",
+  health_clock_ok: "นาฬิกาของ PS4 ตรงกับคอมพิวเตอร์เครื่องนี้",
+  health_clock_ahead: "นาฬิกาของ PS4 เร็วกว่าคอมพิวเตอร์เครื่องนี้ {minutes} นาที",
+  health_clock_behind: "นาฬิกาของ PS4 ช้ากว่าคอมพิวเตอร์เครื่องนี้ {minutes} นาที",
+  health_fix_clock: "ตั้งวันที่และเวลาบน PS4 ที่ การตั้งค่า › วันที่และเวลา (เลือก ตั้งค่าโดยใช้อินเทอร์เน็ต เพื่อให้เวลาถูกต้องเสมอ) นาฬิกาที่ผิดอาจทำให้เกมและ PSN ใช้งานไม่ได้",
 };
 
 export default th;

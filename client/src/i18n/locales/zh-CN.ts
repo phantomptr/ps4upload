@@ -1683,6 +1683,15 @@ const zhCN: Translations = {
   reg_change_removed: "消失",
   reg_change_changed: "已更改",
   reg_unsupported: "这个助手无法读取注册表。请在主页发送最新的助手。",
+  // Kernel log and clock
+  logs_tab_kernel: "PS4 内核",
+  logs_kernel_hint: "PS4 系统自身日志（内核消息）的最新几行，通过助手读取。错误报告会包含这些内容。",
+  hw_check_clock: "时钟",
+  health_clock_unknown: "尚不知道。",
+  health_clock_ok: "PS4 的时钟与这台电脑一致。",
+  health_clock_ahead: "PS4 的时钟比这台电脑快 {minutes} 分钟。",
+  health_clock_behind: "PS4 的时钟比这台电脑慢 {minutes} 分钟。",
+  health_fix_clock: "请在 PS4 的“设定 › 日期和时间”中设置日期和时间（选择“使用互联网设定”可保持准确）。时钟不对可能导致游戏和 PSN 无法使用。",
 };
 
 export default zhCN;

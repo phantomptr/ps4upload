@@ -17,6 +17,7 @@ pub mod cheat_repos;
 pub mod cheats;
 pub mod cleanup;
 pub mod collection;
+pub mod console_logs;
 pub mod console_tools;
 pub mod disk_usage;
 pub mod experimental;
@@ -328,6 +329,9 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/api/ps4/usb/eject", post(console_tools::usb_eject))
         .route("/api/ps4/registry/read", post(registry::read_route))
+        .route("/api/ps4/syslog", get(console_logs::syslog))
+        .route("/api/ps4/klog", get(console_logs::klog))
+        .route("/api/ps4/time", get(console_logs::time))
         .route("/api/ps4/registry/snapshot", post(registry::snapshot_route))
         .route("/api/ps4/registry/diff", post(registry::diff_route))
         .route(

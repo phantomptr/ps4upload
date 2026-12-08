@@ -1683,6 +1683,15 @@ const hu: Translations = {
   reg_change_removed: "eltűnt",
   reg_change_changed: "változott",
   reg_unsupported: "Ez a segéd nem tudja olvasni a registryt. Küldd el a legújabb segédet a Kezdőlapról.",
+  // Kernel log and clock
+  logs_tab_kernel: "PS4 kernel",
+  logs_kernel_hint: "A PS4 rendszer saját naplójának legújabb sorai (a kernel üzenetei), a segéden keresztül kiolvasva. A hibajelentések tartalmazzák őket.",
+  hw_check_clock: "Óra",
+  health_clock_unknown: "Még nem ismert.",
+  health_clock_ok: "A PS4 órája egyezik ennek a számítógépnek az órájával.",
+  health_clock_ahead: "A PS4 órája {minutes} perccel siet ehhez a számítógéphez képest.",
+  health_clock_behind: "A PS4 órája {minutes} percet késik ehhez a számítógéphez képest.",
+  health_fix_clock: "Állítsd be a dátumot és az időt a PS4-en a Beállítások › Dátum és idő menüben (a Beállítás az internet használatával pontosan tartja). A rossz óra miatt a játékok és a PSN nem biztos, hogy működnek.",
 };
 
 export default hu;

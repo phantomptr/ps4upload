@@ -1683,6 +1683,15 @@ const ar: Translations = {
   reg_change_removed: "محذوف",
   reg_change_changed: "تغيّر",
   reg_unsupported: "لا يستطيع هذا المساعد قراءة السجل. أرسل أحدث مساعد من الرئيسية.",
+  // Kernel log and clock
+  logs_tab_kernel: "نواة PS4",
+  logs_kernel_hint: "أحدث أسطر سجل نظام PS4 نفسه (رسائل النواة)، تُقرأ عبر المساعد. تتضمنها تقارير الأخطاء.",
+  hw_check_clock: "الساعة",
+  health_clock_unknown: "غير معروف بعد.",
+  health_clock_ok: "ساعة PS4 مطابقة لساعة هذا الكمبيوتر.",
+  health_clock_ahead: "ساعة PS4 متقدمة بمقدار {minutes} دقيقة عن ساعة هذا الكمبيوتر.",
+  health_clock_behind: "ساعة PS4 متأخرة بمقدار {minutes} دقيقة عن ساعة هذا الكمبيوتر.",
+  health_fix_clock: "اضبط التاريخ والوقت على PS4 من الإعدادات › التاريخ والوقت (خيار «الضبط باستخدام الإنترنت» يبقيه صحيحًا). الساعة الخاطئة قد تمنع الألعاب وPSN من العمل.",
 };
 
 export default ar;

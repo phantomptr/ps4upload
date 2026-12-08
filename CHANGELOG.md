@@ -34,6 +34,10 @@ What's new in PS4Upload, written for humans.
   message is enough, so you are not told twice. Settings › This app › Notifications turns it off;
   your computer or phone may ask once to allow notifications. On a phone the app has to be still
   running in the background for it to show.
+- **The PS4's kernel log and clock.** Logs has a PS4 kernel tab with the newest lines of the PS4
+  system's own log, and a bug report now includes them. Hardware's health list checks the PS4's
+  clock against your computer's and, when it is off by more than two minutes, says how to set it
+  on the PS4 (the app does not change the PS4's clock). Not tried on a PS4 yet.
 - **Find a setting in the registry.** Hardware can read the PS4's settings from its registry, and
   after you change one setting on the PS4, show which keys changed. It only reads: nothing on the
   PS4 is changed, and passwords, account IDs and keys show only as a short code. The same reads,

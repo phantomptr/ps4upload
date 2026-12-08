@@ -383,3 +383,19 @@ async fn the_registry_is_read_snapshotted_and_diffed() {
         "{v}"
     );
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_kernel_log_and_the_clock_are_read() {
+    let node = TestNode::start().await;
+    let a = start(state(Some(node.client.clone()))).await;
+    let (code, v) = req(a, "GET", "/api/ps4/syslog?addr=127.0.0.1", b"").await;
+    assert_eq!(code, 200, "{v}");
+    assert!(v["text"].as_str().unwrap().contains("kernel: two"), "{v}");
+    let (code, v) = req(a, "GET", "/api/ps4/klog?addr=127.0.0.1", b"").await;
+    assert_eq!((code, v["reason"].as_str()), (409, Some("busy")), "{v}");
+    let (code, v) = req(a, "GET", "/api/ps4/time?addr=127.0.0.1", b"").await;
+    assert_eq!(code, 200, "{v}");
+    let off = v["offset_s"].as_i64().unwrap();
+    assert!((299..=301).contains(&off), "{v}");
+    assert_eq!(v["off"], true);
+}

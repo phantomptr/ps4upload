@@ -1683,6 +1683,15 @@ const ptBR: Translations = {
   reg_change_removed: "sumiu",
   reg_change_changed: "mudou",
   reg_unsupported: "Este assistente não consegue ler o registro. Envie o assistente mais novo pelo Início.",
+  // Kernel log and clock
+  logs_tab_kernel: "Kernel do PS4",
+  logs_kernel_hint: "As linhas mais recentes do log do próprio sistema do PS4 (as mensagens do kernel), lidas pelo assistente. Os relatórios de bug as incluem.",
+  hw_check_clock: "Relógio",
+  health_clock_unknown: "Ainda não se sabe.",
+  health_clock_ok: "O relógio do PS4 bate com o deste computador.",
+  health_clock_ahead: "O relógio do PS4 está {minutes} minutos adiantado em relação a este computador.",
+  health_clock_behind: "O relógio do PS4 está {minutes} minutos atrasado em relação a este computador.",
+  health_fix_clock: "Acerte a data e a hora no PS4 em Configurações › Data e hora (Definir usando a Internet mantém o horário certo). Um relógio errado pode impedir que jogos e a PSN funcionem.",
 };
 
 export default ptBR;

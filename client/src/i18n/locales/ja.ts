@@ -1683,6 +1683,15 @@ const ja: Translations = {
   reg_change_removed: "削除",
   reg_change_changed: "変更",
   reg_unsupported: "このヘルパーはレジストリを読み取れません。ホームから最新のヘルパーを送ってください。",
+  // Kernel log and clock
+  logs_tab_kernel: "PS4 カーネル",
+  logs_kernel_hint: "PS4 システム自身のログ（カーネルメッセージ）の最新の行です。ヘルパー経由で読み取ります。バグ報告に含まれます。",
+  hw_check_clock: "時計",
+  health_clock_unknown: "まだわかりません。",
+  health_clock_ok: "PS4 の時計はこのコンピューターと合っています。",
+  health_clock_ahead: "PS4 の時計はこのコンピューターより {minutes} 分進んでいます。",
+  health_clock_behind: "PS4 の時計はこのコンピューターより {minutes} 分遅れています。",
+  health_fix_clock: "PS4 の［設定］›［日付と時刻］で日付と時刻を設定してください（［インターネットを使って設定する］にすると正しく保たれます）。時計がずれているとゲームや PSN が動かないことがあります。",
 };
 
 export default ja;

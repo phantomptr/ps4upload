@@ -1,5 +1,5 @@
 //! The PS4's processes and ports: `processes_list`, `processes_kill`, `net_ports`; and
-//! `install_cancel_on_console` and `files_eject`.
+//! `install_cancel_on_console` and `files_eject`; `logs_kernel` and `hw_clock`.
 
 use serde_json::json;
 
@@ -84,6 +84,32 @@ pub(super) fn tools() -> Vec<ToolDef> {
                 &["console", "mount_point"],
             ),
             run: route!(method: "POST", path: "/api/ps4/usb/eject", done: "The drive can be pulled out."),
+        },
+        ToolDef {
+            name: "logs_kernel",
+            title: "A PS4's kernel log",
+            description: "The newest text of the PS4 kernel's log (its message buffer, what dmesg \
+                          shows), at most `max_bytes` (default 64 KiB, at most 192 KiB). Reading \
+                          it takes nothing away.",
+            kind: Kind::Read,
+            schema: object(
+                json!({
+                    "console": console(),
+                    "max_bytes": whole("At most this many bytes (default 65536)."),
+                }),
+                &["console"],
+            ),
+            run: route!(path: "/api/ps4/syslog", done: "The PS4 kernel's log."),
+        },
+        ToolDef {
+            name: "hw_clock",
+            title: "A PS4's clock",
+            description: "The PS4's clock and how many seconds it is ahead of (or behind) this \
+                          computer's; `off` when more than 2 minutes. Nothing is set: the PS4's \
+                          Settings > Date and Time fixes it.",
+            kind: Kind::Read,
+            schema: object(json!({ "console": console() }), &["console"]),
+            run: route!(path: "/api/ps4/time", done: "The PS4's clock."),
         },
     ]
 }

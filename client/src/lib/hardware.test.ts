@@ -79,4 +79,21 @@ describe("healthChecks", () => {
     const c = healthChecks({ ...base, helper: { up: true, needsPairing: false, version: "0.1.0" } });
     expect(c[1]).toMatchObject({ key: "health_version_new", fixTo: "/changelog" });
   });
+
+  it("says when the PS4's clock is off, only when asked", () => {
+    const base: HealthInput = {
+      helper: { up: true, needsPairing: false },
+      internalFree: null,
+      lowSpaceBytes: 1,
+      goldhen: null,
+      savedPort: null,
+      defaultPort: 9021,
+    };
+    expect(healthChecks(base).some((c) => c.id === "clock")).toBe(false);
+    const clock = (s: number | null) => healthChecks({ ...base, clockOffsetS: s }).find((c) => c.id === "clock");
+    expect(clock(null)?.tone).toBe("idle");
+    expect(clock(30)?.tone).toBe("good");
+    expect(clock(600)).toMatchObject({ tone: "warn", key: "health_clock_ahead", params: { minutes: 10 } });
+    expect(clock(-3600)).toMatchObject({ tone: "warn", key: "health_clock_behind", params: { minutes: 60 } });
+  });
 });

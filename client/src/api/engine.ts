@@ -3633,3 +3633,25 @@ export async function registryDiff(addr: string, name: string, update = false, o
   }
   return out;
 }
+
+// ---------------------------------------------------------------- Kernel log and clock
+
+/** The newest text of the PS4 kernel's log (its message buffer). */
+export async function getKernelLog(addr: string, opts?: RequestOptions): Promise<string> {
+  const json = obj(await request(`/api/ps4/syslog?addr=${q(addr)}`, opts));
+  return typeof json.text === "string" ? json.text : "";
+}
+
+export interface ConsoleClock {
+  /** Seconds the PS4 is ahead of this computer (negative: behind). */
+  offsetS: number;
+  /** More than 2 minutes off. */
+  off: boolean;
+}
+
+/** The PS4's clock against this computer's. */
+export async function getConsoleClock(addr: string, opts?: RequestOptions): Promise<ConsoleClock> {
+  const json = obj(await request(`/api/ps4/time?addr=${q(addr)}`, opts));
+  const offsetS = num(json.offset_s);
+  return { offsetS, off: json.off === true || Math.abs(offsetS) > 120 };
+}

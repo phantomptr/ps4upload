@@ -1683,6 +1683,15 @@ const zhTW: Translations = {
   reg_change_removed: "消失",
   reg_change_changed: "已變更",
   reg_unsupported: "這個小幫手無法讀取登錄檔。請在首頁傳送最新的小幫手。",
+  // Kernel log and clock
+  logs_tab_kernel: "PS4 核心",
+  logs_kernel_hint: "PS4 系統本身記錄（核心訊息）的最新幾行，透過小幫手讀取。錯誤回報會包含這些內容。",
+  hw_check_clock: "時鐘",
+  health_clock_unknown: "尚不知道。",
+  health_clock_ok: "PS4 的時鐘與這台電腦一致。",
+  health_clock_ahead: "PS4 的時鐘比這台電腦快 {minutes} 分鐘。",
+  health_clock_behind: "PS4 的時鐘比這台電腦慢 {minutes} 分鐘。",
+  health_fix_clock: "請在 PS4 的「設定 › 日期與時間」中設定日期和時間（選擇「使用網際網路設定」可保持準確）。時鐘不對可能導致遊戲和 PSN 無法使用。",
 };
 
 export default zhTW;

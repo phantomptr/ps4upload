@@ -1683,6 +1683,15 @@ const fr: Translations = {
   reg_change_removed: "disparue",
   reg_change_changed: "modifiée",
   reg_unsupported: "Cet assistant ne peut pas lire le registre. Envoyez le dernier assistant depuis Accueil.",
+  // Kernel log and clock
+  logs_tab_kernel: "Noyau de la PS4",
+  logs_kernel_hint: "Les dernières lignes du journal propre au système de la PS4 (ses messages du noyau), lues par l'assistant. Les rapports de bug les incluent.",
+  hw_check_clock: "Horloge",
+  health_clock_unknown: "Pas encore connu.",
+  health_clock_ok: "L'horloge de la PS4 correspond à celle de cet ordinateur.",
+  health_clock_ahead: "L'horloge de la PS4 a {minutes} minutes d'avance sur celle de cet ordinateur.",
+  health_clock_behind: "L'horloge de la PS4 a {minutes} minutes de retard sur celle de cet ordinateur.",
+  health_fix_clock: "Réglez la date et l'heure de la PS4 dans Paramètres › Date et heure (Régler via Internet les garde justes). Une horloge fausse peut empêcher les jeux et le PSN de fonctionner.",
 };
 
 export default fr;

@@ -233,6 +233,18 @@ test("Hardware finds which registry key a setting changed, read only", async ({ 
   expect(errors).toEqual([]);
 });
 
+test("Hardware says the PS4's clock is off, and Logs shows the kernel's log", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await mockEngine(page);
+  await openScreen(page, "/hardware", "Hardware");
+  await expect(page.getByText("The PS4's clock is 10 minutes ahead of this computer's.")).toBeVisible();
+  await openScreen(page, "/logs", "Logs");
+  await page.getByRole("tab", { name: "PS4 kernel" }).click();
+  await expect(page.getByText("hello from the kernel", { exact: false })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test("adding a PS4 on Connection", async ({ page }) => {
   const { errors } = watchErrors(page);
   await mockEngine(page);
