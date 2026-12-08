@@ -68,8 +68,8 @@ The list is `scripts/release/expected-assets.sh`; `publish.yml` and `verify-rele
 
 | File | What |
 |---|---|
-| `PS4Upload-X.Y.Z-mac-arm64.dmg`, `-mac-x64.dmg` | Mac app (Apple silicon, Intel), ad-hoc signed |
-| `PS4Upload-X.Y.Z-win-{x64,arm64}-setup.exe` | Windows installer (installs WebView2 when missing) |
+| `PS4Upload-X.Y.Z-mac-arm64.dmg`, `-mac-x64.dmg` | Mac app (Apple silicon, Intel): signed with the project's own certificate, or ad-hoc ("Code signing" below) |
+| `PS4Upload-X.Y.Z-win-{x64,arm64}-setup.exe` | Windows installer (installs WebView2 when missing); signed only when Azure signing is set up |
 | `PS4Upload-X.Y.Z-win-{x64,arm64}.zip` | Windows, no install: the app, its engine, the RAR helper and the PS4 helper side by side |
 | `PS4Upload-X.Y.Z-linux-{x64,arm64}.AppImage`, `.deb`, `.rpm` | Linux |
 | `PS4Upload-X.Y.Z-linux-{x64,arm64}.zip` | Linux, no install: the AppImage, `PS4Upload.sh` (starts it without FUSE and with the white-screen fixes, `scripts/release/linux-launcher.sh`) and `LICENSE` |
@@ -174,15 +174,17 @@ the app only when it carries the same signature, so every release uses one key k
 secrets. Without them `android-sign.sh` refuses to sign (a throwaway key would make an APK that
 cannot update the installed app), the job warns, and the release has no APK. To set it up:
 
-1. Make the key on your own computer (keep the file and passwords out of the repository, and
-   back them up: a lost key means everyone must uninstall to get the next version):
+1. Make the key on your own computer and set it as a secret (keep the file and passwords out of
+   the repository, and back them up: a lost key means everyone must uninstall to get the next
+   version):
    ```bash
-   keytool -genkeypair -v -keystore ps4upload-release.jks -alias ps4upload \
+   keytool -genkeypair -v -keystore ~/ps4upload-android.jks -alias ps4upload \
      -keyalg RSA -keysize 4096 -validity 10000
-   base64 -i ps4upload-release.jks | tr -d '\n' > ps4upload-release.jks.b64   # macOS
+   # macOS's own base64, line breaks removed: a Homebrew base64 writes CRLF (plain base64 broke the secret once).
+   /usr/bin/base64 -i ~/ps4upload-android.jks | tr -d '\r\n' | gh secret set ANDROID_KEYSTORE_BASE64 -R phantomptr/ps4upload
    ```
-2. Add four repository secrets (Settings > Secrets and variables > Actions):
-   - `ANDROID_KEYSTORE_BASE64`: the content of `ps4upload-release.jks.b64`
+2. Add the other three repository secrets (`gh secret set NAME -R phantomptr/ps4upload`, or
+   Settings > Secrets and variables > Actions):
    - `ANDROID_KEYSTORE_PASSWORD`: the keystore password from step 1
    - `ANDROID_KEY_ALIAS`: `ps4upload` (the `-alias` from step 1)
    - `ANDROID_KEY_PASSWORD`: the key's password (the keystore password if you gave none)
@@ -196,11 +198,67 @@ The iPhone build (build-ios, ios.yml) runs on `macos-15`, GitHub's standard macO
 larger runner with a newer Xcode needs a runner group this repository is allowed to use; then
 change `runs-on` in both files.
 
-## No code signing
+## Code signing
 
-The owner declined paid signing. The Mac app is ad-hoc signed (`signingIdentity: "-"`), so
-macOS shows the Gatekeeper warning on first open; Windows shows SmartScreen. FAQ.md tells people
-how to open the app anyway.
+What is signed, and with what:
+
+| What | Signed with | Without the secrets |
+|---|---|---|
+| Mac app, its engine and RAR helper (in the app and on their own) | the project's own self-made certificate (`MACOS_SIGNING_P12_BASE64`, `MACOS_SIGNING_P12_PASSWORD`) | ad-hoc, as before |
+| Windows app exe, installer, engine and RAR helper (x64 and ARM64) | Azure Artifact Signing, optional (`AZURE_*`) | not signed, as before |
+| Updates (all desktop installers) | the updater key ("The in-app updater" below) | no `latest.json`; create-release refuses |
+| Android APKs | the project's Android key ("Phone apps" above) | the build refuses to sign |
+
+A build without the macOS or Windows secrets still works and says so in a notice on the run;
+nothing fails because of them. The owner declined paid signing: nothing is notarized by Apple,
+so Gatekeeper still warns on first open whichever way the Mac app is signed, and Windows shows
+SmartScreen unless Azure signing is set up. FAQ.md tells people how to open the app anyway.
+
+### macOS signing
+
+An ad-hoc signature is tied to one build's exact contents, so after every update macOS treats
+PS4Upload as a new app and asks again for the folders people allowed (Documents, Downloads,
+Desktop, network volumes). Signed with the same certificate every release, an update is the same
+app to macOS and the access stays. The certificate is self-made: no Apple account, nothing to
+pay, and the Mac never has to trust it (only its private key is used to sign).
+
+`build-desktop` (`scripts/release/macos-sign.sh`) imports the `.p12` into a keychain of its own,
+signs the engine and the RAR helper (`com.phantomptr.ps4upload.engine`, `.unrar`), builds the app
+with that identity (`com.phantomptr.ps4upload`; `signingIdentity` in `tauri.conf.json` stays `-`
+for local builds), checks that the app in the `.dmg` and the updater's app both carry the
+certificate, and removes the keychain.
+
+**The owner, once, on their Mac** (needs `openssl` and `gh` logged in):
+
+```bash
+scripts/release/make-macos-cert.sh
+```
+
+It makes the certificate (CN "PS4Upload", code signing, 20 years), checks macOS can sign with it,
+saves `~/ps4upload-macos-signing.p12`, sets both repository secrets, and puts the `.p12`'s
+password on the clipboard (it is never printed). **Save the `.p12` and its password in a password
+manager.** The first release signed this way asks people for folder access one last time; after
+that it stays. A new certificate later resets it again for everyone, so the script refuses to run
+while the `.p12` or the secret exists.
+
+To set the secrets again from the saved `.p12` (macOS's own `base64`: a Homebrew one writes CRLF):
+
+```bash
+gh secret set MACOS_SIGNING_P12_BASE64 -R phantomptr/ps4upload \
+  --body "$(/usr/bin/base64 -i ~/ps4upload-macos-signing.p12 | tr -d '\r\n')"
+gh secret set MACOS_SIGNING_P12_PASSWORD -R phantomptr/ps4upload   # paste the saved password
+```
+
+### Windows signing (optional)
+
+With an Azure Artifact Signing account (paid by the month), set these repository secrets:
+`AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET` (an app registration with the
+"Artifact Signing Certificate Profile Signer" role), `AZURE_SIGNING_ENDPOINT` (e.g.
+`https://eus.codesigning.azure.net/`), `AZURE_SIGNING_ACCOUNT` and `AZURE_SIGNING_PROFILE`.
+`build-desktop` then signs the engine and RAR helper exes after building them, and Tauri signs the
+app exe and the installer (`bundle.windows.signCommand`), all through
+`scripts/release/azure-sign.ps1`, on x64 and ARM64. `AZURE_SIGNING_ACCOUNT` is the switch: without
+it the steps are skipped. Not tried with a real account yet.
 
 ## The in-app updater
 
