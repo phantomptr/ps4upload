@@ -19,7 +19,7 @@ only. JSON in and out unless noted. Errors: HTTP 4xx/5xx with `{"error": "<plain
 |---|---|
 | `GET /api/consoles/discover?timeout_ms=` | `{"consoles":[{"addr","name","firmware","status":"on"\|"standby"}]}` |
 | `GET /api/ps4/status?addr=` | `{"ok":true,"version","firmware","platform":"ps4","caps":{...},"paired":true}`; helper down: 502 `helper_not_running` |
-| `POST /api/payload/send?host=&port=9090` | body = ELF, or empty for the bundled helper. `{"ok":true,"bytes":n}` |
+| `POST /api/payload/send?host=&port=9021` | body = ELF, or empty for the bundled helper. `{"ok":true,"bytes":n}` |
 | `POST /api/ps4/shutdown?addr=` | `{"ok":true}` (stops the helper, not the console) |
 | `POST /api/ps4/pair` `{"addr","code"}` | `{"ok":true}`: pairs with a helper this engine didn't send (code shown on the TV) |
 

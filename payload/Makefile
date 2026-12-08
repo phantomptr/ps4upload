@@ -1,4 +1,4 @@
-# The PS4 helper: payload/ps4upload.elf, an ELF for the PS4's ELF loader (GoldHEN 9090) (PS4 Payload SDK).
+# The PS4 helper: payload/ps4upload.elf, an ELF for the PS4's ELF loader (port 9021; GoldHEN's 9090 also works) (PS4 Payload SDK).
 # PS4_PAYLOAD_SDK and LLVM_CONFIG come from the root Makefile (`make payload`); run by hand with
 #   PS4_PAYLOAD_SDK=/opt/ps4-payload-sdk make -C payload
 

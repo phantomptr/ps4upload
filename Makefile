@@ -12,7 +12,7 @@ LLVM_CONFIG ?= $(firstword $(wildcard $(HOME)/opt/ps4-llvm/bin/llvm-config))
 export PS4_PAYLOAD_SDK LLVM_CONFIG
 
 PS4_HOST ?=
-PS4_PORT ?= 9090
+PS4_PORT ?= 9021
 PS4_FTP_PORT ?= 2121
 
 .PHONY: all help setup install-sdk payload preflight send-payload hello send-hello ps4-log engine engine-release client run-client \

@@ -459,7 +459,7 @@ fn stamp_with(client: Option<Arc<Client>>) -> impl FnMut(&mut Vec<u8>) {
 }
 
 /// `POST /api/payload/send?host=&port=` — the body (an ELF) to the loader, or the helper when
-/// the body is empty. Port defaults to 9090 (GoldHEN's loader; 9021 when asked).
+/// the body is empty. Port defaults to 9021 (the ELF loader; GoldHEN's 9090 when asked).
 async fn payload_send(
     State(st): State<AppState>,
     Query(q): Query<SendQuery>,
@@ -575,7 +575,7 @@ pub fn send_payload_cli(args: &[String]) -> i32 {
 
 pub const USAGE: &str = "usage:
   ps4upload-engine                       serve the API on 127.0.0.1:19123 (PS4UPLOAD_ENGINE_PORT)
-  ps4upload-engine send-payload --host <ip> [--port 9090] <file.elf>";
+  ps4upload-engine send-payload --host <ip> [--port 9021] <file.elf>";
 
 #[cfg(test)]
 mod tests;
