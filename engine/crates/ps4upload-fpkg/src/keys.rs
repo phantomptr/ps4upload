@@ -274,9 +274,8 @@ pub const NAPS_META_18_TWEAK_SECTOR: u64 = 0x7D10_BA3C;
 //
 // An explicit, maintainer-approved exception (2026-09-24) to the project's rule of not using
 // Sony key material: a package launches only with a license entry, and a debug `license.dat`
-// is encrypted with this AES key and signed with this RSA-2048 key — the same well-known
-// debug keys every fake-package tool (LibProsperoPkg included) carries. Isolated here with
-// the other keys; used only by `license.rs`.
+// is encrypted with this AES key and signed with this RSA-2048 key: the well-known public
+// debug keys. Isolated here with the other keys; used only by `license.rs`.
 
 /// AES-128 key for the encrypted block of a debug `license.dat`.
 pub const RIF_DEBUG_KEY: [u8; 16] = [

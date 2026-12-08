@@ -120,8 +120,9 @@ fixtures_out/
 *.orig
 *.rej
 .*.sw?
-temp/
-tmp/
+# Root only: a folder named temp/ or tmp/ deeper in the tree may be real source.
+/temp/
+/tmp/
 
 # ─── AI-assistant + agent artefacts ──────────────────────────────────────
 .claude/
@@ -245,26 +246,14 @@ PS4Upload-android.apk.idsig
 *.mobileprovision
 key.properties
 
-# scripts/install-ps5-sdk.sh (pinned in scripts/ps5-sdk.env). A 9 MB
-# generated file that never changes between pins, so it is fetched
-# rather than tracked.
-
-# developer's own console for backport work. NEVER committed: these are Sony
-# binaries, and every comparable project (BackPork, Backport Kitchen,
-# Auto-Backpork, MacPork) refuses to redistribute them for the same reason.
-# The app gathers them itself (Backport > Scan this console) from the user's
-# own games, into ~/.ps4upload/fakelibs.
-
-# Brainstorming mockups (visual companion)
+# Brainstorming mockups
 .superpowers/
 
 # ─── Local-only docs (specs, plans, research — kept off GitHub) ──────────
-docs/
+# Root only: docs/ folders elsewhere (a vendored library's) are not ours to hide.
+/docs/
 
-# ─── Release announcement drafts (make release-post) ─────────────────────
-.release_posts/
-
-# Ko-fi / payment exports hold supporters' private data: never commit them (scripts/supporters.mjs reads one from outside the repo)
+# Ko-fi / payment exports hold supporters' private data: never commit them.
 Transaction_All*.csv
 *ko-fi*.csv
 *kofi*.csv
