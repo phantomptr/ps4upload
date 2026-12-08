@@ -1,0 +1,14 @@
+[package]
+name = "ps4upload-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+# Reset (not FIN) on probe connections to the loader: SO_LINGER 0 (payload.rs `abort_with_rst`).
+# Same version as ps5upload-core.
+socket2 = "0.6"
+# This computer's interfaces, for the DDP subnet broadcasts (ddp.rs). Same as ps5upload-core.
+if-addrs = "0.15"

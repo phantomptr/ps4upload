@@ -1,0 +1,16 @@
+[package]
+name = "ps4upload-ava1"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+ava1.workspace = true
+ps4upload-core = { path = "../ps4upload-core" }
+thiserror.workspace = true
+tokio = { workspace = true, features = ["rt", "rt-multi-thread", "net", "time", "sync", "macros"] }
+
+[features]
+## The stand-in helper (src/test_node.rs) for other crates' tests: an in-process AVA1 node on
+## 127.0.0.1. Never on in a build that ships.
+test-node = []

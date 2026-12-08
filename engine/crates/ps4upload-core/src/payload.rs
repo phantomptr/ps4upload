@@ -1,0 +1,692 @@
+//! Sending a payload (an ELF) to the PS4's loader, and replacing a running helper safely.
+//!
+//! Carried over from ps5upload-core's payload_lifecycle.rs, essentials only:
+//!
+//! - **Guards**: a size cap and the ELF magic, checked before anything connects. The loader has
+//!   no length prefix and runs whatever it read at EOF, so a wrong file must stop here.
+//! - **Probes end with a reset**: a loader takes EOF on a connection as "run what you read", so a
+//!   connection that only checks a port is closed with RST ([`abort_with_rst`]), never FIN. A send
+//!   that fails half-way is reset too, so the loader never runs part of an image.
+//! - **Connect first, then evict, then stream**: stopping the running helper and only then finding
+//!   the loader closed would leave a console with no helper and no way to send one.
+//! - **Evict the running helper** with `node.shutdown` (the caller's `shutdown`, over AVA1), then
+//!   wait until the old helper has really gone: port 9120 closes when its stop begins, seconds
+//!   before its process ends; the "still running" port 9121 closes only when the process is gone
+//!   (ps5upload #903: a new helper sent while the old one was still exiting took a console down).
+//!   A helper without 9121 cannot say when it is gone, so a fixed wait follows instead.
+
+use std::io::Write;
+use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use crate::{HELPER_PORT, LIFE_PORT};
+
+/// The most a payload may be (ps5upload's loader cap).
+pub const PAYLOAD_MAX_BYTES: u64 = 64 * 1024 * 1024;
+/// What a loader takes, by file extension: a send by path reads nothing else.
+pub const PAYLOAD_EXTENSIONS: &[&str] = &["elf", "bin"];
+/// The AVA1 trust slot (`ava1::trust::MAGIC`) every AVA1 helper carries.
+const AVA1_TRUST_MAGIC: &[u8] = b"AVA1TRUST";
+/// The marker the PS4 helper carries in its read-only data, followed by its version and a `;`.
+pub const HELPER_VERSION_MARKER: &[u8] = b"PS4UPLOAD_HELPER_VERSION=";
+
+/// The caller's `node.shutdown` to the helper at a host: true when the helper agreed to exit.
+pub type Shutdown = Arc<dyn Fn(&str) -> bool + Send + Sync>;
+
+/// The timings of a send. [`Lifecycle::default`] is what the engine uses; tests shorten them.
+#[derive(Debug, Clone)]
+pub struct Lifecycle {
+    /// The helper's AVA1 port and its "still running" port.
+    pub helper_port: u16,
+    pub life_port: u16,
+    pub max_bytes: u64,
+    pub connect_timeout: Duration,
+    /// How long a refused loader is tried again before it counts as closed (elfldr is closed for
+    /// about a second whenever it is replaced).
+    pub refused_retry: Duration,
+    /// The longest the running helper is given to answer `node.shutdown`.
+    pub evict_budget: Duration,
+    /// For the OS to free 9120 after the old helper exits.
+    pub evict_grace: Duration,
+    /// How long a helper that agreed to stop is given to close 9120.
+    pub exit_wait: Duration,
+    /// The longest 9121 is waited for (the old helper's exit watchdog allows up to 60 s).
+    pub life_wait: Duration,
+    /// After 9121 closes: the kernel's last clean-up of the process.
+    pub life_settle: Duration,
+    /// A helper without 9121: a fixed wait after 9120 closes.
+    pub no_life_settle: Duration,
+    pub poll: Duration,
+    /// One port probe.
+    pub probe: Duration,
+    /// A send making no progress for this long is given up.
+    pub stall: Duration,
+}
+
+impl Default for Lifecycle {
+    fn default() -> Self {
+        Lifecycle {
+            helper_port: HELPER_PORT,
+            life_port: LIFE_PORT,
+            max_bytes: PAYLOAD_MAX_BYTES,
+            connect_timeout: Duration::from_secs(5),
+            refused_retry: Duration::from_secs(8),
+            evict_budget: Duration::from_secs(5),
+            evict_grace: Duration::from_millis(600),
+            exit_wait: Duration::from_secs(20),
+            life_wait: Duration::from_secs(75),
+            life_settle: Duration::from_secs(1),
+            no_life_settle: Duration::from_secs(15),
+            poll: Duration::from_millis(250),
+            probe: Duration::from_millis(800),
+            stall: Duration::from_secs(20),
+        }
+    }
+}
+
+/// A send that reached the loader.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SentPayload {
+    pub bytes: u64,
+    /// The image was the helper.
+    pub helper: bool,
+    /// A running helper agreed to stop for it.
+    pub evicted: bool,
+    /// One line for the user or a log.
+    pub status: String,
+}
+
+/// Whether `path` names a payload file by its extension (any case).
+pub fn is_payload_file_name(path: &str) -> bool {
+    std::path::Path::new(path.trim())
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| {
+            PAYLOAD_EXTENSIONS
+                .iter()
+                .any(|ok| e.eq_ignore_ascii_case(ok))
+        })
+}
+
+/// The size cap and the ELF magic.
+pub fn check_image(image: &[u8], max_bytes: u64) -> Result<(), String> {
+    let size = image.len() as u64;
+    if size > max_bytes {
+        return Err(format!(
+            "payload is too large ({size} bytes > {max_bytes} cap)"
+        ));
+    }
+    if size < 4 {
+        return Err(format!("not an ELF file (only {size} bytes)"));
+    }
+    if &image[..4] != b"\x7FELF" {
+        return Err(format!(
+            "not an ELF file (first 4 bytes {:02x?})",
+            &image[..4]
+        ));
+    }
+    Ok(())
+}
+
+fn contains(haystack: &[u8], needle: &[u8]) -> bool {
+    !needle.is_empty()
+        && haystack.len() >= needle.len()
+        && haystack.windows(needle.len()).any(|w| w == needle)
+}
+
+/// Whether `image` is the PS4Upload helper: its version marker, or the AVA1 trust slot (only the
+/// helper binds 9120, so only it contends with a running helper and is stamped).
+pub fn is_helper_image(image: &[u8]) -> bool {
+    helper_image_version(image).is_some() || contains(image, AVA1_TRUST_MAGIC)
+}
+
+/// The version a helper image says it is, from [`HELPER_VERSION_MARKER`].
+pub fn helper_image_version(image: &[u8]) -> Option<String> {
+    let m = HELPER_VERSION_MARKER;
+    let at = image.windows(m.len()).position(|w| w == m)?;
+    let rest = &image[at + m.len()..];
+    let end = rest.iter().take(65).position(|&b| b == b';')?;
+    let v = &rest[..end];
+    let ok = !v.is_empty()
+        && v.iter()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'+'));
+    ok.then(|| String::from_utf8_lossy(v).into_owned())
+}
+
+/// Ends a connection with a reset (RST) instead of a normal close (FIN): a loader takes EOF as
+/// "run what you read"; a reset is a broken connection, which nothing executes.
+pub fn abort_with_rst(stream: &TcpStream) {
+    let _ = socket2::SockRef::from(stream).set_linger(Some(Duration::ZERO));
+}
+
+/// Joins a bare host and a port, bracketing a bare IPv6 literal.
+pub fn join_host_port(host: &str, port: u16) -> String {
+    if host.contains(':') && !host.starts_with('[') {
+        format!("[{host}]:{port}")
+    } else {
+        format!("{host}:{port}")
+    }
+}
+
+fn resolve(addr: &str) -> Result<Vec<SocketAddr>, String> {
+    addr.to_socket_addrs()
+        .map(|it| it.collect())
+        .map_err(|e| format!("resolve {addr}: {e}"))
+}
+
+/// True when `host:port` accepts a TCP connection within `timeout`. The probe is reset, never
+/// closed normally.
+pub fn port_is_open(host: &str, port: u16, timeout: Duration) -> bool {
+    let Ok(targets) = resolve(&join_host_port(host, port)) else {
+        return false;
+    };
+    targets.iter().any(|sa| {
+        TcpStream::connect_timeout(sa, timeout)
+            .map(|s| abort_with_rst(&s))
+            .is_ok()
+    })
+}
+
+/// Waits until `port` on `host` stops accepting connections, at most `limit`. True when it did.
+pub fn wait_port_closed(host: &str, port: u16, limit: Duration, lc: &Lifecycle) -> bool {
+    let started = Instant::now();
+    loop {
+        if !port_is_open(host, port, lc.probe) {
+            return true;
+        }
+        if started.elapsed() >= limit {
+            return false;
+        }
+        std::thread::sleep(lc.poll);
+    }
+}
+
+/// After a helper agreed to stop: wait until it has really gone. `life`: it had the "still
+/// running" port before it was told to stop.
+fn wait_old_helper_gone(host: &str, life: bool, lc: &Lifecycle) {
+    let gone = wait_port_closed(host, lc.helper_port, lc.exit_wait, lc);
+    let port = if gone { "closed" } else { "still open" };
+    if life {
+        let started = Instant::now();
+        let ended = wait_port_closed(host, lc.life_port, lc.life_wait, lc);
+        crate::clog!(
+            Info,
+            "payload",
+            "old helper on {host}: port {port}; process {} after {:.1} s; waiting {} ms more",
+            if ended { "gone" } else { "still there" },
+            started.elapsed().as_secs_f32(),
+            lc.life_settle.as_millis()
+        );
+        std::thread::sleep(lc.life_settle);
+    } else {
+        crate::clog!(
+            Info,
+            "payload",
+            "old helper on {host}: port {port}; it cannot say when it is gone, so waiting {} ms",
+            lc.no_life_settle.as_millis()
+        );
+        std::thread::sleep(lc.no_life_settle);
+    }
+}
+
+/// Asks the running helper to stop (within [`Lifecycle::evict_budget`]) and waits until it has
+/// gone. True when it agreed. A late answer changes nothing: a new helper that finds an old one
+/// alive takes over by itself.
+fn evict_running_helper(host: &str, shutdown: &Shutdown, lc: &Lifecycle) -> bool {
+    let life = port_is_open(host, lc.life_port, lc.probe);
+    let (tx, rx) = std::sync::mpsc::channel();
+    let (h, f) = (host.to_string(), shutdown.clone());
+    std::thread::spawn(move || {
+        let _ = tx.send(f(&h));
+    });
+    let acked = rx.recv_timeout(lc.evict_budget).unwrap_or(false);
+    std::thread::sleep(lc.evict_grace);
+    if acked {
+        wait_old_helper_gone(host, life, lc);
+    }
+    acked
+}
+
+/// Connects to the loader, trying a refused one again for [`Lifecycle::refused_retry`].
+fn connect_loader(host: &str, port: u16, lc: &Lifecycle) -> Result<TcpStream, String> {
+    let addr = join_host_port(host, port);
+    let targets = resolve(&addr)?;
+    if targets.is_empty() {
+        return Err(format!("resolve {addr}: no addresses"));
+    }
+    let until = Instant::now() + lc.refused_retry;
+    loop {
+        let mut last = String::new();
+        let mut refused = false;
+        for sa in &targets {
+            match TcpStream::connect_timeout(sa, lc.connect_timeout) {
+                Ok(s) => return Ok(s),
+                Err(e) => {
+                    refused |= e.kind() == std::io::ErrorKind::ConnectionRefused;
+                    last = format!("connect {addr}: {e}");
+                }
+            }
+        }
+        if !refused || Instant::now() >= until {
+            return Err(last);
+        }
+        std::thread::sleep(Duration::from_millis(500).min(lc.refused_retry));
+    }
+}
+
+/// The slowest whole send still waited for: 30 s plus one second per 32 KiB.
+pub fn send_time_cap(len: usize) -> Duration {
+    Duration::from_secs(30) + Duration::from_secs(len as u64 / (32 * 1024))
+}
+
+/// Writes `image`, giving up when nothing moves for `stall` or the whole send runs past
+/// [`send_time_cap`]; a failure resets the connection.
+fn write_image(
+    stream: &mut TcpStream,
+    image: &[u8],
+    addr: &str,
+    stall: Duration,
+) -> Result<(), String> {
+    let give_up = Instant::now() + send_time_cap(image.len());
+    let r = (|| {
+        stream
+            .set_write_timeout(Some(stall))
+            .map_err(|e| format!("set write timeout: {e}"))?;
+        for chunk in image.chunks(64 * 1024) {
+            if Instant::now() >= give_up {
+                return Err(format!("send timed out: {addr}"));
+            }
+            stream.write_all(chunk).map_err(|e| match e.kind() {
+                std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock => format!(
+                    "send timed out: {addr} took nothing for {} s",
+                    stall.as_secs()
+                ),
+                _ => format!("write {addr}: {e}"),
+            })?;
+        }
+        stream.flush().map_err(|e| format!("flush {addr}: {e}"))
+    })();
+    if r.is_err() {
+        abort_with_rst(stream);
+    }
+    r
+}
+
+/// Sends `image` to the loader at `host:port`. A helper image is stamped first (`stamp`: the
+/// engine's AVA1 key and a launch token) and the running helper is asked to stop
+/// (`shutdown`) once the loader's connection is open. Blocking.
+pub fn send_payload(
+    host: &str,
+    port: u16,
+    image: &[u8],
+    stamp: &mut dyn FnMut(&mut Vec<u8>),
+    shutdown: Shutdown,
+) -> Result<SentPayload, String> {
+    send_payload_with(host, port, image, stamp, shutdown, &Lifecycle::default())
+}
+
+/// [`send_payload`] with explicit timings.
+pub fn send_payload_with(
+    host: &str,
+    port: u16,
+    image: &[u8],
+    stamp: &mut dyn FnMut(&mut Vec<u8>),
+    shutdown: Shutdown,
+    lc: &Lifecycle,
+) -> Result<SentPayload, String> {
+    check_image(image, lc.max_bytes)?;
+    let helper = is_helper_image(image);
+    let stamped;
+    let to_send: &[u8] = if helper {
+        let mut v = image.to_vec();
+        stamp(&mut v);
+        stamped = v;
+        &stamped
+    } else {
+        image
+    };
+    let addr = join_host_port(host, port);
+    let mut stream = connect_loader(host, port, lc)?;
+    let evicted = helper && evict_running_helper(host, &shutdown, lc);
+    write_image(&mut stream, to_send, &addr, lc.stall)?;
+    // EOF on the write side is the loader's "go": the bytes are already in the send buffer.
+    stream
+        .shutdown(std::net::Shutdown::Write)
+        .map_err(|e| format!("half-close {addr}: {e}"))?;
+    let n = to_send.len() as u64;
+    crate::clog!(
+        Info,
+        "payload",
+        "sent {n} bytes to {addr} (helper: {helper}, old helper stopped: {evicted})"
+    );
+    Ok(SentPayload {
+        bytes: n,
+        helper,
+        evicted,
+        status: format!("sent {n} bytes to {addr}"),
+    })
+}
+
+/// [`send_payload`] for a file on this computer: only a payload file is read.
+pub fn send_payload_file(
+    host: &str,
+    port: u16,
+    path: &str,
+    stamp: &mut dyn FnMut(&mut Vec<u8>),
+    shutdown: Shutdown,
+) -> Result<SentPayload, String> {
+    if !is_payload_file_name(path) {
+        return Err(format!(
+            "{path} is not a payload file: send a .elf or .bin file"
+        ));
+    }
+    let size = std::fs::metadata(path)
+        .map_err(|e| format!("open {path}: {e}"))?
+        .len();
+    if size > PAYLOAD_MAX_BYTES {
+        return Err(format!(
+            "payload is too large ({size} bytes > {PAYLOAD_MAX_BYTES} cap)"
+        ));
+    }
+    let image = std::fs::read(path).map_err(|e| format!("read {path}: {e}"))?;
+    send_payload(host, port, &image, stamp, shutdown)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Read;
+    use std::net::TcpListener;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Mutex;
+
+    fn fast() -> Lifecycle {
+        Lifecycle {
+            refused_retry: Duration::ZERO,
+            connect_timeout: Duration::from_secs(2),
+            evict_budget: Duration::from_secs(2),
+            evict_grace: Duration::from_millis(20),
+            exit_wait: Duration::from_secs(3),
+            life_wait: Duration::from_secs(3),
+            life_settle: Duration::from_millis(20),
+            no_life_settle: Duration::from_millis(300),
+            poll: Duration::from_millis(20),
+            probe: Duration::from_millis(200),
+            stall: Duration::from_secs(3),
+            ..Lifecycle::default()
+        }
+    }
+
+    fn listener() -> (TcpListener, u16) {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let p = l.local_addr().unwrap().port();
+        (l, p)
+    }
+
+    /// A port nothing listens on.
+    fn closed_port() -> u16 {
+        listener().1
+    }
+
+    fn elf(extra: &[u8]) -> Vec<u8> {
+        let mut v = b"\x7FELF".to_vec();
+        v.extend_from_slice(&[0u8; 60]);
+        v.extend_from_slice(extra);
+        v
+    }
+
+    /// A stand-in loader: reads one connection to EOF; the bytes and when the first came.
+    fn fake_loader() -> (u16, std::thread::JoinHandle<(Vec<u8>, Instant)>) {
+        let (l, port) = listener();
+        let h = std::thread::spawn(move || {
+            let (mut s, _) = l.accept().unwrap();
+            let mut first = [0u8; 1];
+            s.read_exact(&mut first).unwrap();
+            let at = Instant::now();
+            let mut rest = Vec::new();
+            s.read_to_end(&mut rest).unwrap();
+            let mut all = first.to_vec();
+            all.extend(rest);
+            (all, at)
+        });
+        (port, h)
+    }
+
+    fn never_called() -> Shutdown {
+        Arc::new(|_: &str| panic!("shutdown must not be called"))
+    }
+
+    #[test]
+    fn guards() {
+        assert_eq!(PAYLOAD_MAX_BYTES, 64 * 1024 * 1024);
+        assert!(check_image(&elf(&[]), 1 << 20).is_ok());
+        assert!(check_image(&elf(&[]), 10)
+            .unwrap_err()
+            .contains("too large"));
+        assert!(check_image(b"\x7FEL", 100)
+            .unwrap_err()
+            .contains("only 3 bytes"));
+        assert!(check_image(b"MZ\x90\x00", 100)
+            .unwrap_err()
+            .contains("not an ELF"));
+        assert!(is_payload_file_name("/x/ps4upload.ELF"));
+        assert!(is_payload_file_name("goldhen.bin"));
+        assert!(!is_payload_file_name("/home/u/.ssh/id_ed25519"));
+    }
+
+    #[test]
+    fn the_size_cap_stops_a_send_before_it_connects() {
+        let lc = Lifecycle {
+            max_bytes: 16,
+            ..fast()
+        };
+        // Nothing listens there either way: the cap answers before any connect.
+        let e = send_payload_with(
+            "127.0.0.1",
+            closed_port(),
+            &elf(&[]),
+            &mut |_| panic!("no stamp"),
+            never_called(),
+            &lc,
+        )
+        .unwrap_err();
+        assert!(e.contains("too large"), "{e}");
+    }
+
+    #[test]
+    fn helper_images_are_told_apart() {
+        assert!(!is_helper_image(&elf(b"just a payload")));
+        assert!(is_helper_image(&elf(b"..AVA1TRUST..")));
+        let v = elf(b"PS4UPLOAD_HELPER_VERSION=0.1.0;rest");
+        assert!(is_helper_image(&v));
+        assert_eq!(helper_image_version(&v).as_deref(), Some("0.1.0"));
+        assert_eq!(
+            helper_image_version(&elf(b"PS4UPLOAD_HELPER_VERSION=;")),
+            None
+        );
+        assert_eq!(
+            helper_image_version(&elf(b"PS4UPLOAD_HELPER_VERSION=0 1;")),
+            None
+        );
+    }
+
+    #[test]
+    fn join_host_port_brackets_ipv6() {
+        assert_eq!(join_host_port("10.0.0.2", 9021), "10.0.0.2:9021");
+        assert_eq!(join_host_port("fe80::1", 9021), "[fe80::1]:9021");
+        assert_eq!(join_host_port("[fe80::1]", 9021), "[fe80::1]:9021");
+    }
+
+    #[test]
+    fn a_port_wait_ends_when_the_listener_goes() {
+        let lc = fast();
+        let (l, port) = listener();
+        assert!(port_is_open("127.0.0.1", port, lc.probe));
+        let t = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(300));
+            drop(l);
+        });
+        let started = Instant::now();
+        assert!(wait_port_closed(
+            "127.0.0.1",
+            port,
+            Duration::from_secs(3),
+            &lc
+        ));
+        assert!(started.elapsed() >= Duration::from_millis(250));
+        t.join().unwrap();
+        assert!(!port_is_open("127.0.0.1", port, lc.probe));
+    }
+
+    #[test]
+    fn a_port_wait_gives_up_on_a_port_that_stays_open() {
+        let lc = fast();
+        let (_l, port) = listener();
+        assert!(!wait_port_closed(
+            "127.0.0.1",
+            port,
+            Duration::from_millis(200),
+            &lc
+        ));
+    }
+
+    #[test]
+    fn a_closed_loader_stops_nothing() {
+        let e = send_payload_with(
+            "127.0.0.1",
+            closed_port(),
+            &elf(b"AVA1TRUST"),
+            &mut |_| {},
+            never_called(),
+            &fast(),
+        )
+        .unwrap_err();
+        assert!(e.starts_with("connect "), "{e}");
+    }
+
+    #[test]
+    fn another_payload_is_sent_as_it_is_and_no_helper_is_stopped() {
+        let (port, loader) = fake_loader();
+        let image = elf(b"some other payload");
+        let sent = send_payload_with(
+            "127.0.0.1",
+            port,
+            &image,
+            &mut |_| panic!("only the helper is stamped"),
+            never_called(),
+            &fast(),
+        )
+        .unwrap();
+        assert!(!sent.helper && !sent.evicted);
+        assert_eq!(loader.join().unwrap().0, image);
+    }
+
+    #[test]
+    fn the_helper_streams_only_after_the_old_one_is_gone() {
+        let (helper_l, helper_port) = listener();
+        let (life_l, life_port) = listener();
+        let (port, loader) = fake_loader();
+        let life_closed: Arc<Mutex<Option<Instant>>> = Arc::default();
+        let asked = Arc::new(AtomicBool::new(false));
+        let lc = Lifecycle {
+            helper_port,
+            life_port,
+            ..fast()
+        };
+        let held = Arc::new(Mutex::new(Some((helper_l, life_l))));
+        let shutdown: Shutdown = {
+            let (held, life_closed, asked) = (held.clone(), life_closed.clone(), asked.clone());
+            Arc::new(move |host: &str| {
+                assert_eq!(host, "127.0.0.1");
+                asked.store(true, Ordering::SeqCst);
+                let (h, l) = held.lock().unwrap().take().unwrap();
+                let life_closed = life_closed.clone();
+                // The old helper's stop: 9120 closes first, its process (9121) ends later.
+                std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_millis(100));
+                    drop(h);
+                    std::thread::sleep(Duration::from_millis(500));
+                    *life_closed.lock().unwrap() = Some(Instant::now());
+                    drop(l);
+                });
+                true
+            })
+        };
+        let image = elf(b"PS4UPLOAD_HELPER_VERSION=0.1.0;");
+        let sent = send_payload_with(
+            "127.0.0.1",
+            port,
+            &image,
+            &mut |v| v.extend_from_slice(b"STAMP"),
+            shutdown,
+            &lc,
+        )
+        .unwrap();
+        assert!(asked.load(Ordering::SeqCst));
+        assert!(sent.helper && sent.evicted);
+        let (got, first_byte_at) = loader.join().unwrap();
+        assert!(got.ends_with(b"STAMP"), "the stamped image is sent");
+        assert_eq!(got.len(), image.len() + 5);
+        let closed_at = life_closed.lock().unwrap().expect("life port closed");
+        assert!(
+            first_byte_at >= closed_at,
+            "the new helper must not stream while the old process runs"
+        );
+    }
+
+    #[test]
+    fn an_old_helper_without_the_life_port_gets_the_fixed_wait() {
+        let (helper_l, helper_port) = listener();
+        let (port, loader) = fake_loader();
+        let lc = Lifecycle {
+            helper_port,
+            life_port: closed_port(),
+            ..fast()
+        };
+        let held = Arc::new(Mutex::new(Some(helper_l)));
+        let shutdown: Shutdown = {
+            let held = held.clone();
+            Arc::new(move |_: &str| {
+                drop(held.lock().unwrap().take());
+                true
+            })
+        };
+        let started = Instant::now();
+        let sent = send_payload_with(
+            "127.0.0.1",
+            port,
+            &elf(b"AVA1TRUST"),
+            &mut |_| {},
+            shutdown,
+            &lc,
+        )
+        .unwrap();
+        assert!(sent.evicted);
+        assert!(started.elapsed() >= lc.no_life_settle);
+        loader.join().unwrap();
+    }
+
+    #[test]
+    fn a_helper_that_does_not_answer_is_not_waited_for() {
+        let (port, loader) = fake_loader();
+        let lc = Lifecycle {
+            life_port: closed_port(),
+            ..fast()
+        };
+        let shutdown: Shutdown = Arc::new(|_: &str| false);
+        let started = Instant::now();
+        let sent = send_payload_with(
+            "127.0.0.1",
+            port,
+            &elf(b"AVA1TRUST"),
+            &mut |_| {},
+            shutdown,
+            &lc,
+        )
+        .unwrap();
+        assert!(sent.helper && !sent.evicted);
+        assert!(started.elapsed() < lc.no_life_settle);
+        loader.join().unwrap();
+    }
+}

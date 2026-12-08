@@ -1,0 +1,508 @@
+//! Sessions with PS4 helpers, and the management calls on them.
+//!
+//! The same identity and trust model as ps5upload's engine (SPEC.md §5 of AVA1):
+//!
+//! - `<dir>/identity`: this engine's key pair, made on first use.
+//! - `<dir>/peers`: the consoles this engine trusts (paired, or launched by it).
+//! - `<dir>/launch_tokens`: one-use tokens stamped into each helper this engine sends, so the
+//!   helper it launched proves itself and no pairing code is needed either way.
+//! - `<dir>/consoles`: `host key` pins. A different key at a pinned address is refused
+//!   (`WrongPeer`), never re-pinned silently.
+//!
+//! A console keeps one session per identity, so this keeps one per console and shares it.
+
+use std::collections::HashMap;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use ava1::keys::Identity;
+use ava1::launch::LaunchTokens;
+use ava1::peers::PeerStore;
+use ava1::session::{connect_expecting, Session, Timing};
+use ava1::wire::Message;
+use ava1::Ava1Error;
+
+use crate::gen;
+
+/// The name this engine gives itself in the handshake.
+pub const CLIENT_NAME: &str = "ps4upload";
+/// How long a connect and handshake may take: an unreachable console must not hold a request.
+pub const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(5);
+/// A management call's bound.
+pub const CALL_TIMEOUT: Duration = Duration::from_secs(10);
+/// `node.status`'s bound: a helper answers it in milliseconds.
+pub const STATUS_TIMEOUT: Duration = Duration::from_secs(3);
+/// `node.shutdown`'s bound (the payload send gives the whole ask 5 s).
+pub const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// A failed call as the API reports it: a stable token the client keys on, and a message.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Failure {
+    pub reason: &'static str,
+    pub message: String,
+}
+
+/// Nothing listens on the helper's port.
+pub const HELPER_NOT_RUNNING: &str = "helper_not_running";
+/// The console has not accepted this engine yet.
+pub const NOT_PAIRED: &str = "not_paired";
+/// Another console answers at a pinned address.
+pub const WRONG_CONSOLE: &str = "wrong_console";
+/// A helper answered with a newer protocol than this engine speaks.
+pub const HELPER_TOO_NEW: &str = "helper_too_new";
+/// A helper answered but what it said cannot be used (an older or other build).
+pub const HELPER_UNREADABLE: &str = "helper_unreadable";
+/// The helper does not have this method (unknown method, or it answers "unsupported"): the
+/// feature is not available on this helper, which is not a failure of the console.
+pub const UNSUPPORTED: &str = "unsupported";
+/// The helper refused the call itself (a bad path, a missing file...).
+pub const REFUSED: &str = "refused";
+/// No answer in time, or the network failed.
+pub const UNREACHABLE: &str = "unreachable";
+
+/// Maps an AVA1 failure to what the person can act on.
+pub fn classify(e: &Ava1Error) -> Failure {
+    let (reason, message) = match e {
+        Ava1Error::Io(io) if io.kind() == io::ErrorKind::ConnectionRefused => (
+            HELPER_NOT_RUNNING,
+            "The PS4Upload helper is not running on this PS4 (nothing answers on port 9120). \
+             Send the helper first."
+                .to_string(),
+        ),
+        Ava1Error::NotPaired => (
+            NOT_PAIRED,
+            "This PS4 has not accepted this computer yet. Send the helper from this app, which \
+             pairs it, or pair with the code the PS4 shows."
+                .to_string(),
+        ),
+        Ava1Error::Refused { code, .. }
+            if *code == gen::ERR_NOT_PAIRED || *code == gen::ERR_PAIRING_CLOSED =>
+        {
+            (
+                NOT_PAIRED,
+                "This PS4 has not accepted this computer yet.".to_string(),
+            )
+        }
+        Ava1Error::WrongPeer => (
+            WRONG_CONSOLE,
+            "A different console answers at this address than the one met there before."
+                .to_string(),
+        ),
+        Ava1Error::Version { min, ours, .. } if min > ours => (
+            HELPER_TOO_NEW,
+            "A newer PS4Upload helper is running on this PS4. Update this app.".to_string(),
+        ),
+        Ava1Error::Version { .. }
+        | Ava1Error::Header(_)
+        | Ava1Error::Decode(_)
+        | Ava1Error::Noise(_)
+        | Ava1Error::BadTag
+        | Ava1Error::Unexpected(_)
+        | Ava1Error::WeakKey
+        | Ava1Error::PairingCommitMismatch => (
+            HELPER_UNREADABLE,
+            format!(
+                "A helper is running on this PS4 but this app cannot read its answers (most \
+                 often another version sent it): {e}"
+            ),
+        ),
+        Ava1Error::Refused { code, message }
+            if *code == gen::ERR_UNKNOWN_METHOD || message.contains("unsupported") =>
+        {
+            (
+                UNSUPPORTED,
+                "Not available on this PS4's helper yet.".to_string(),
+            )
+        }
+        Ava1Error::Refused { .. } => (REFUSED, e.to_string()),
+        _ => (UNREACHABLE, e.to_string()),
+    };
+    Failure { reason, message }
+}
+
+/// The host part of `console` (`10.0.0.5`, `10.0.0.5:9120`, `[fe80::1]:9120`, `ps4.local`).
+pub fn host_of(console: &str) -> String {
+    let c = console.trim();
+    if let Some(rest) = c.strip_prefix('[') {
+        return rest.split(']').next().unwrap_or_default().to_string();
+    }
+    match c.rsplit_once(':') {
+        Some((h, p)) if !h.contains(':') && p.chars().all(|c| c.is_ascii_digit()) => h.to_string(),
+        _ => c.to_string(),
+    }
+}
+
+/// This engine's AVA1 side: identity, trust and one session per console.
+pub struct Client {
+    dir: PathBuf,
+    me: Arc<Identity>,
+    peers: Arc<Mutex<PeerStore>>,
+    tokens: LaunchTokens,
+    port: u16,
+    timing: Timing,
+    sessions: tokio::sync::Mutex<HashMap<String, Arc<Session>>>,
+}
+
+impl Client {
+    /// Opens (or creates) the identity and trust store in `dir`.
+    pub fn open(dir: &Path) -> io::Result<Client> {
+        std::fs::create_dir_all(dir)?;
+        let me = Identity::load_or_create(&dir.join("identity"))?;
+        let peers = PeerStore::load_or_unreadable(&dir.join("peers"))
+            .with_launch_tokens(LaunchTokens::at(&dir.join("launch_tokens")));
+        Ok(Client {
+            dir: dir.to_path_buf(),
+            me: Arc::new(me),
+            peers: Arc::new(Mutex::new(peers)),
+            tokens: LaunchTokens::at(&dir.join("launch_tokens")),
+            port: gen::DEFAULT_PORT,
+            timing: Timing {
+                handshake: HANDSHAKE_TIMEOUT,
+                ..Timing::default()
+            },
+            sessions: tokio::sync::Mutex::default(),
+        })
+    }
+
+    /// Sessions go to this port instead of 9120 (tests).
+    pub fn with_port(mut self, port: u16) -> Client {
+        self.port = port;
+        self
+    }
+
+    pub fn dir(&self) -> &Path {
+        &self.dir
+    }
+
+    /// This engine's public key.
+    pub fn public_key(&self) -> [u8; 32] {
+        self.me.public()
+    }
+
+    /// Trusts the console with `key` without pairing (a console this engine knows by other
+    /// means; tests).
+    pub fn trust(&self, key: [u8; 32], name: &str) -> io::Result<()> {
+        self.peers
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .add(key, name)
+    }
+
+    /// Stamps this engine's key and a fresh launch token into a helper ELF's trust slot, so the
+    /// helper trusts this engine and proves to it that it is the one launched. `Err` is a reason
+    /// to log, never a reason not to send: an unstamped helper still runs and pairs by code.
+    pub fn stamp_helper(&self, elf: &mut [u8]) -> Result<(), String> {
+        let key = self.me.public();
+        ava1::trust::stamp_program(elf, Some(&key), || match self.tokens.issue() {
+            Ok(t) => Some(t),
+            Err(e) => {
+                ps4upload_core::clog!(Warn, "ava1", "launch token not recorded: {e}");
+                None
+            }
+        })
+    }
+
+    fn dial(&self, host: &str) -> String {
+        ps4upload_core::payload::join_host_port(host, self.port)
+    }
+
+    fn pinned(&self, host: &str) -> Option<[u8; 32]> {
+        let text = std::fs::read_to_string(self.dir.join("consoles")).ok()?;
+        pinned_in(&text, host)
+    }
+
+    /// Records `host -> key` (first pin only: a changed key was already refused).
+    fn pin(&self, host: &str, key: [u8; 32]) {
+        let p = self.dir.join("consoles");
+        let Ok(_lock) = ava1::fslock::lock(&p) else {
+            return;
+        };
+        let mut lines: Vec<String> = std::fs::read_to_string(&p)
+            .unwrap_or_default()
+            .lines()
+            .filter(|l| l.split_once(' ').map(|(h, _)| h) != Some(host))
+            .map(String::from)
+            .collect();
+        lines.push(format!("{host} {}", ava1::hex::encode(&key)));
+        let tmp = ava1::fslock::TmpGuard::new(ava1::fslock::unique_tmp(&p));
+        if std::fs::write(tmp.path(), lines.join("\n") + "\n").is_ok()
+            && std::fs::rename(tmp.path(), &p).is_ok()
+        {
+            tmp.disarm();
+        }
+    }
+
+    /// The session with `console`, opening one when there is none or it ended. A console that
+    /// does not trust this engine yet is `NotPaired` (pairing by code is not wired up yet).
+    pub async fn session(&self, console: &str) -> Result<Arc<Session>, Ava1Error> {
+        let host = host_of(console);
+        let mut sessions = self.sessions.lock().await;
+        if let Some(s) = sessions.get(&host) {
+            if !s.is_closed() {
+                return Ok(s.clone());
+            }
+            sessions.remove(&host);
+        }
+        let pin = self.pinned(&host);
+        let s = connect_expecting(
+            &self.dial(&host),
+            pin,
+            self.me.clone(),
+            self.peers.clone(),
+            CLIENT_NAME,
+            self.timing,
+        )
+        .await?;
+        if s.pairing_pending() {
+            s.close().await;
+            return Err(Ava1Error::NotPaired);
+        }
+        if pin.is_none() {
+            self.pin(&host, s.peer_key());
+        }
+        let s = Arc::new(s);
+        sessions.insert(host, s.clone());
+        Ok(s)
+    }
+
+    /// Drops the session with `console` (the next call opens a new one).
+    pub async fn forget(&self, console: &str) {
+        self.sessions.lock().await.remove(&host_of(console));
+    }
+
+    /// Calls `method` with `body`; a non-OK status is `Refused` with the helper's text. A call
+    /// that changes nothing is tried once more on a fresh session when the old one had died.
+    pub async fn call(
+        &self,
+        console: &str,
+        method: u16,
+        body: &[u8],
+        timeout: Duration,
+    ) -> Result<Vec<u8>, Ava1Error> {
+        let mut tries = if is_read_only(method) { 2 } else { 1 };
+        loop {
+            tries -= 1;
+            let s = self.session(console).await?;
+            match s.rpc_within(method, body, timeout).await {
+                Ok(r) if r.status == gen::STATUS_OK => return Ok(r.body),
+                Ok(r) => {
+                    return Err(Ava1Error::Refused {
+                        code: r.status,
+                        message: refusal_text(&r.body),
+                    })
+                }
+                Err(e) => {
+                    let dead = s.is_closed() || matches!(e, Ava1Error::Lost(_) | Ava1Error::Closed);
+                    if dead {
+                        self.forget(console).await;
+                    }
+                    if !(dead && tries > 0) {
+                        return Err(e);
+                    }
+                }
+            }
+        }
+    }
+
+    /// `node.status`.
+    pub async fn node_status(&self, console: &str) -> Result<gen::NodeStatus, Ava1Error> {
+        let b = self
+            .call(console, gen::METHOD_NODE_STATUS, &[], STATUS_TIMEOUT)
+            .await?;
+        Ok(gen::NodeStatus::decode(&b)?)
+    }
+
+    /// `node.shutdown`: asks the helper to exit. True when it agreed. Its session ends with it.
+    pub async fn node_shutdown(&self, console: &str) -> Result<(), Ava1Error> {
+        let r = self
+            .call(console, gen::METHOD_NODE_SHUTDOWN, &[], SHUTDOWN_TIMEOUT)
+            .await;
+        self.forget(console).await;
+        r.map(|_| ())
+    }
+
+    /// `fs.list`, one page (`limit` 0 = the helper's default of 256).
+    pub async fn fs_list(
+        &self,
+        console: &str,
+        path: &str,
+        offset: u32,
+        limit: u16,
+    ) -> Result<gen::FsListResult, Ava1Error> {
+        let req = gen::FsList {
+            path: path.to_string(),
+            offset,
+            limit,
+        };
+        let b = self
+            .call(console, gen::METHOD_FS_LIST, &req.to_bytes()?, CALL_TIMEOUT)
+            .await?;
+        Ok(gen::FsListResult::decode(&b)?)
+    }
+
+    /// `fs.stat`.
+    pub async fn fs_stat(&self, console: &str, path: &str) -> Result<gen::FsStat, Ava1Error> {
+        let req = gen::FsPath {
+            path: path.to_string(),
+        };
+        let b = self
+            .call(console, gen::METHOD_FS_STAT, &req.to_bytes()?, CALL_TIMEOUT)
+            .await?;
+        Ok(gen::FsStat::decode(&b)?)
+    }
+
+    /// `fs.write`, one request (at most `FSW_CHUNK_MAX` bytes of data).
+    pub async fn fs_write(&self, console: &str, req: &gen::FsWrite) -> Result<(), Ava1Error> {
+        self.call(
+            console,
+            gen::METHOD_FS_WRITE,
+            &req.to_bytes()?,
+            CALL_TIMEOUT,
+        )
+        .await
+        .map(|_| ())
+    }
+}
+
+/// Methods that change nothing, so a call lost with its session may be sent again.
+fn is_read_only(method: u16) -> bool {
+    matches!(
+        method,
+        gen::METHOD_NODE_STATUS | gen::METHOD_FS_LIST | gen::METHOD_FS_STAT
+    )
+}
+
+/// A refusal's body as text: the helper sends a short reason (`MgmtText` JSON or plain text).
+fn refusal_text(body: &[u8]) -> String {
+    if let Ok(t) = gen::MgmtText::decode(body) {
+        return String::from_utf8_lossy(&t.body).trim().to_string();
+    }
+    String::from_utf8_lossy(body).trim().to_string()
+}
+
+fn pinned_in(text: &str, host: &str) -> Option<[u8; 32]> {
+    text.lines()
+        .filter_map(|l| l.split_once(' '))
+        .find(|(h, _)| *h == host)
+        .and_then(|(_, k)| ava1::hex::decode(k.trim()))
+        .and_then(|k| k.try_into().ok())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hosts() {
+        assert_eq!(host_of("10.0.0.5"), "10.0.0.5");
+        assert_eq!(host_of("10.0.0.5:9120"), "10.0.0.5");
+        assert_eq!(host_of("[fe80::1]:9120"), "fe80::1");
+        assert_eq!(host_of("ps4.local"), "ps4.local");
+    }
+
+    #[test]
+    fn pins_parse() {
+        let k = [7u8; 32];
+        let text = format!("junk\n10.0.0.5 {}\nbad line\n", ava1::hex::encode(&k));
+        assert_eq!(pinned_in(&text, "10.0.0.5"), Some(k));
+        assert_eq!(pinned_in(&text, "10.0.0.6"), None);
+        assert_eq!(pinned_in("10.0.0.5 zz", "10.0.0.5"), None);
+    }
+
+    #[tokio::test]
+    async fn status_list_stat_and_shutdown_through_a_session() {
+        let node = crate::test_node::TestNode::start().await;
+        let c = &node.client;
+        let st = c.node_status(&node.console()).await.unwrap();
+        assert_eq!(st.version, crate::test_node::NODE_VERSION);
+        assert_eq!(st.ps5_kernel, "9.00");
+        // The console's key is pinned at its address on first contact.
+        let pins = std::fs::read_to_string(c.dir().join("consoles")).unwrap();
+        assert!(pins.starts_with("127.0.0.1 "), "{pins}");
+
+        node.put("/data/x/a.txt", b"hello".to_vec());
+        node.put("/data/x/sub/b.txt", b"no".to_vec());
+        let l = c.fs_list(&node.console(), "/data/x", 0, 0).await.unwrap();
+        assert_eq!(l.entries.len(), 1);
+        assert_eq!(l.entries[0].name, "a.txt");
+        assert_eq!(
+            c.fs_stat("127.0.0.1:9120", "/data/x/a.txt")
+                .await
+                .unwrap()
+                .size,
+            5
+        );
+        let e = c.fs_stat(&node.console(), "/nope").await.unwrap_err();
+        assert_eq!(classify(&e).reason, REFUSED);
+        assert!(classify(&e).message.contains("errno_2"), "{e}");
+
+        c.node_shutdown(&node.console()).await.unwrap();
+        assert_eq!(node.shutdowns.load(std::sync::atomic::Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test]
+    async fn a_closed_port_is_helper_not_running() {
+        let dir =
+            std::env::temp_dir().join(format!("ps4upload-test-closed-{}", std::process::id()));
+        let port = std::net::TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
+        let c = Client::open(&dir).unwrap().with_port(port);
+        let e = c.node_status("127.0.0.1").await.unwrap_err();
+        assert_eq!(classify(&e).reason, HELPER_NOT_RUNNING);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_helper_is_stamped_with_this_engine() {
+        let dir = std::env::temp_dir().join(format!("ps4upload-test-stamp-{}", std::process::id()));
+        let c = Client::open(&dir).unwrap();
+        // No trust slot: told why, nothing changed.
+        let mut plain = b"\x7FELF plain".to_vec();
+        assert!(c.stamp_helper(&mut plain).is_err());
+        assert_eq!(plain, b"\x7FELF plain");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn failures_carry_stable_tokens() {
+        let refused = Ava1Error::Io(io::Error::from(io::ErrorKind::ConnectionRefused));
+        assert_eq!(classify(&refused).reason, HELPER_NOT_RUNNING);
+        assert_eq!(classify(&Ava1Error::NotPaired).reason, NOT_PAIRED);
+        assert_eq!(classify(&Ava1Error::WrongPeer).reason, WRONG_CONSOLE);
+        assert_eq!(classify(&Ava1Error::Timeout).reason, UNREACHABLE);
+        assert_eq!(
+            classify(&Ava1Error::Version {
+                min: 9,
+                max: 9,
+                ours: 1
+            })
+            .reason,
+            HELPER_TOO_NEW
+        );
+        let path = Ava1Error::Refused {
+            code: gen::ERR_PATH,
+            message: "no".into(),
+        };
+        assert_eq!(classify(&path).reason, REFUSED);
+        let np = Ava1Error::Refused {
+            code: gen::ERR_NOT_PAIRED,
+            message: String::new(),
+        };
+        assert_eq!(classify(&np).reason, NOT_PAIRED);
+        let unknown = Ava1Error::Refused {
+            code: gen::ERR_UNKNOWN_METHOD,
+            message: String::new(),
+        };
+        assert_eq!(classify(&unknown).reason, UNSUPPORTED);
+        let unsup = Ava1Error::Refused {
+            code: gen::ERR_INTERNAL,
+            message: "{\"ok\":false,\"err\":\"unsupported\"}".into(),
+        };
+        assert_eq!(classify(&unsup).reason, UNSUPPORTED);
+    }
+}
