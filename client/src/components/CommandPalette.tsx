@@ -27,7 +27,9 @@ export function openCommandPalette(): void {
 const NAV_KEYWORDS: Record<string, string[]> = {
   "/home": ["dashboard", "overview"],
   "/connection": ["ip", "address", "add", "pair", "connect", "goldhen", "loader"],
-  "/files": ["browse", "folders"],
+  "/files": ["browse", "folders", "archive", "zip", "7z", "rar", "extract", "unpack"],
+  "/make-package": ["fpkg", "pkg", "package", "build", "merge", "update", "fake", "dump"],
+  "/play": ["remote play", "stream", "controller"],
   "/transfers": ["upload", "download", "queue"],
   "/install": ["pkg", "package"],
   "/games": ["apps", "installed", "uninstall"],
