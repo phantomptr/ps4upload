@@ -1,0 +1,155 @@
+//! `POST /api/ps4/payloads/send`: a payload file on this computer (.elf or .bin) to the PS4's
+//! loader, the same send the helper takes (`ps4upload_core::payload`), one at a time per console.
+
+use std::collections::HashSet;
+use std::sync::{Arc, Mutex};
+
+use axum::extract::State;
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+use axum::Json;
+use ps4upload_core::payload;
+use serde::Deserialize;
+use serde_json::json;
+
+use crate::{api_err, json_err, missing_addr, need_addr, shutdown_hook, stamp_with, AppState};
+
+/// The consoles a payload is being sent to now (the helper's send counts too).
+#[derive(Default)]
+pub struct Sending(Mutex<HashSet<String>>);
+
+/// Holds a console's send slot until dropped.
+pub struct SendSlot {
+    set: Arc<Sending>,
+    key: String,
+}
+
+impl Sending {
+    /// The console's slot, or None while another send to it runs.
+    pub fn take(self: &Arc<Self>, addr: &str) -> Option<SendSlot> {
+        let key = addr.trim().to_ascii_lowercase();
+        let mut g = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        g.insert(key.clone()).then(|| SendSlot {
+            set: self.clone(),
+            key,
+        })
+    }
+}
+
+impl Drop for SendSlot {
+    fn drop(&mut self) {
+        let mut g = self.set.0.lock().unwrap_or_else(|e| e.into_inner());
+        g.remove(&self.key);
+    }
+}
+
+pub(crate) fn busy() -> Response {
+    api_err(
+        StatusCode::CONFLICT,
+        "busy",
+        "a payload is being sent to this PS4: wait for it to finish",
+    )
+}
+
+#[derive(Deserialize)]
+pub struct SendBody {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+    path: Option<String>,
+    port: Option<u32>,
+}
+
+/// `POST /api/ps4/payloads/send {addr, path, port?}` → `{ok, bytes, port, helper, status}`.
+/// The file must be a .elf or .bin, at most 64 MiB; a .elf must be an ELF. A .bin that is not an
+/// ELF is sent as it is, but not to the ELF loader's port (9021), which takes ELF files only.
+/// Port: 9021 by default, any 1-65535. 409 `busy` while another send to the console runs.
+pub async fn send(State(st): State<AppState>, Json(b): Json<SendBody>) -> Response {
+    let Some(addr) = need_addr(b.addr) else {
+        return missing_addr();
+    };
+    let Some(path) = b
+        .path
+        .map(|p| p.trim().to_string())
+        .filter(|p| !p.is_empty())
+    else {
+        return api_err(StatusCode::BAD_REQUEST, "bad_request", "missing path");
+    };
+    let port = match b.port {
+        None => ps4upload_core::LOADER_PORT,
+        Some(p @ 1..=65535) => p as u16,
+        Some(p) => {
+            return api_err(
+                StatusCode::BAD_REQUEST,
+                "bad_request",
+                format!("port {p} is not 1-65535"),
+            )
+        }
+    };
+    if !payload::is_payload_file_name(&path) {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "not a payload file: send a .elf or .bin file",
+        );
+    }
+    let meta = match tokio::fs::metadata(&path).await {
+        Ok(m) if m.is_file() => m,
+        Ok(_) => return json_err(StatusCode::NOT_FOUND, format!("{path} is not a file")),
+        Err(e) => return json_err(StatusCode::NOT_FOUND, format!("open {path}: {e}")),
+    };
+    let max = st.lifecycle.max_bytes;
+    if meta.len() > max {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            format!("payload is too large ({} bytes > {max} cap)", meta.len()),
+        );
+    }
+    let image = match tokio::fs::read(&path).await {
+        Ok(v) => v,
+        Err(e) => return json_err(StatusCode::NOT_FOUND, format!("read {path}: {e}")),
+    };
+    let elf = payload::is_elf(&image);
+    let is_bin = path.to_ascii_lowercase().ends_with(".bin");
+    if !elf && !is_bin {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "not an ELF file: a .elf file must start with the ELF header",
+        );
+    }
+    if !elf && port == ps4upload_core::LOADER_PORT {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "this .bin is not an ELF: port 9021 takes ELF files only; send it to a loader that takes raw payloads (such as 9090)",
+        );
+    }
+    let Some(_slot) = st.sending.take(&addr) else {
+        return busy();
+    };
+    let lc = st.lifecycle.clone();
+    let r = if elf {
+        // An ELF goes the helper's way: the helper itself is stamped and replaces the running one.
+        let shutdown = shutdown_hook(st.client.clone());
+        let mut stamp = stamp_with(st.client.clone());
+        tokio::task::spawn_blocking(move || {
+            payload::send_payload_with(&addr, port, &image, &mut stamp, shutdown, &lc)
+        })
+        .await
+    } else {
+        tokio::task::spawn_blocking(move || payload::send_raw_with(&addr, port, &image, &lc)).await
+    };
+    match r {
+        Ok(Ok(sent)) => Json(json!({
+            "ok": true,
+            "bytes": sent.bytes,
+            "port": port,
+            "helper": sent.helper,
+            "status": sent.status,
+        }))
+        .into_response(),
+        Ok(Err(e)) => json_err(StatusCode::BAD_GATEWAY, e),
+        Err(e) => json_err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}

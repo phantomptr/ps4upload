@@ -36,6 +36,9 @@ fn state(client: Option<Arc<Client>>) -> AppState {
         games: Arc::default(),
         pkg_host: Arc::default(),
         library: Arc::default(),
+        sending: Arc::default(),
+        // The update check goes nowhere unless a test points it at a stand-in.
+        updates: Arc::new(update::Updates::new("http://127.0.0.1:9/releases")),
     }
 }
 
@@ -291,6 +294,255 @@ async fn payload_send_guards() {
     .await;
     assert_eq!(code, 400);
     assert!(v["error"].as_str().unwrap().contains("too large"));
+}
+
+/// A temporary folder for a test's files (removed when dropped).
+struct TempDir(std::path::PathBuf);
+
+impl TempDir {
+    fn new(tag: &str) -> TempDir {
+        let p = std::env::temp_dir().join(format!(
+            "ps4upload-test-{tag}-{}-{:?}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&p).unwrap();
+        TempDir(p)
+    }
+    fn file(&self, name: &str, bytes: &[u8]) -> String {
+        let p = self.0.join(name);
+        std::fs::write(&p, bytes).unwrap();
+        p.to_string_lossy().into_owned()
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_payload_file_goes_to_the_loader() {
+    let dir = TempDir::new("payload-elf");
+    let image = b"\x7FELF a user's payload".to_vec();
+    let path = dir.file("tool.elf", &image);
+    let (port, loader) = fake_loader();
+    let a = start(state(None)).await;
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/payloads/send",
+        &body(json!({ "addr": "127.0.0.1", "path": path, "port": port })),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["bytes"], image.len());
+    assert_eq!(v["port"], port);
+    assert_eq!(v["helper"], false);
+    assert_eq!(loader.join().unwrap(), image);
+
+    // A .bin that is not an ELF goes as it is to a port other than 9021.
+    let raw_bin = b"raw code".to_vec();
+    let path = dir.file("raw.BIN", &raw_bin);
+    let (port, loader) = fake_loader();
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/payloads/send",
+        &body(json!({ "addr": "127.0.0.1", "path": path, "port": port })),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["bytes"], raw_bin.len());
+    assert_eq!(loader.join().unwrap(), raw_bin);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_payload_send_checks_the_file_and_port_first() {
+    let dir = TempDir::new("payload-guards");
+    let a = start(state(None)).await;
+    let send = |v: serde_json::Value| async move {
+        req(a, "POST", "/api/ps4/payloads/send", &body(v)).await
+    };
+    // Nothing listens on `closed`: a guard that let a send through would fail differently (502).
+    let closed = closed_port();
+    let elf = dir.file("ok.elf", b"\x7FELF");
+
+    let (code, v) = send(json!({ "path": elf, "port": closed })).await;
+    assert_eq!((code, v["reason"].as_str()), (400, Some("bad_request")));
+    let (code, _) = send(json!({ "addr": "127.0.0.1", "port": closed })).await;
+    assert_eq!(code, 400);
+    let (code, v) = send(json!({ "addr": "127.0.0.1", "path": elf, "port": 0 })).await;
+    assert_eq!(code, 400, "{v}");
+    let (code, v) = send(json!({ "addr": "127.0.0.1", "path": elf, "port": 70000 })).await;
+    assert_eq!(code, 400, "{v}");
+
+    // Only .elf and .bin files are read.
+    let key = dir.file("id_ed25519", b"\x7FELF");
+    let (code, v) = send(json!({ "addr": "127.0.0.1", "path": key, "port": closed })).await;
+    assert_eq!(code, 400);
+    assert!(v["error"].as_str().unwrap().contains(".elf or .bin"), "{v}");
+
+    // A missing file.
+    let gone = dir.0.join("gone.elf").to_string_lossy().into_owned();
+    let (code, v) = send(json!({ "addr": "127.0.0.1", "path": gone, "port": closed })).await;
+    assert_eq!((code, v["reason"].as_str()), (404, Some("not_found")));
+
+    // A .elf without the ELF header.
+    let fake = dir.file("fake.elf", b"MZ\x90\x00");
+    let (code, v) = send(json!({ "addr": "127.0.0.1", "path": fake, "port": closed })).await;
+    assert_eq!(code, 400);
+    assert!(v["error"].as_str().unwrap().contains("not an ELF"), "{v}");
+
+    // A raw .bin to the ELF loader's port (9021) is refused before anything connects.
+    let raw_bin = dir.file("raw.bin", b"raw code");
+    let (code, v) = send(json!({ "addr": "127.0.0.1", "path": raw_bin })).await;
+    assert_eq!(code, 400);
+    assert!(v["error"].as_str().unwrap().contains("9021"), "{v}");
+
+    // Too large (a sparse file just over the cap).
+    let big = dir.0.join("big.elf");
+    let f = std::fs::File::create(&big).unwrap();
+    f.set_len(payload::PAYLOAD_MAX_BYTES + 1).unwrap();
+    drop(f);
+    let big = big.to_string_lossy().into_owned();
+    let (code, v) = send(json!({ "addr": "127.0.0.1", "path": big, "port": closed })).await;
+    assert_eq!(code, 400);
+    assert!(v["error"].as_str().unwrap().contains("too large"), "{v}");
+
+    // The loader is closed: the send fails as unreachable.
+    let (code, v) = send(json!({ "addr": "127.0.0.1", "path": elf, "port": closed })).await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (502, Some("unreachable")),
+        "{v}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn one_payload_send_at_a_time_per_console() {
+    let dir = TempDir::new("payload-busy");
+    let path = dir.file("tool.elf", b"\x7FELF payload");
+    let st = state(None);
+    let sending = st.sending.clone();
+    let a = start(st).await;
+    let slot = sending.take("127.0.0.1").unwrap();
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/payloads/send",
+        &body(json!({ "addr": "127.0.0.1", "path": path, "port": closed_port() })),
+    )
+    .await;
+    assert_eq!((code, v["reason"].as_str()), (409, Some("busy")), "{v}");
+    // The helper's send shares the slot.
+    let (code, _) = req(
+        a,
+        "POST",
+        &format!("/api/payload/send?host=127.0.0.1&port={}", closed_port()),
+        b"\x7FELF",
+    )
+    .await;
+    assert_eq!(code, 409);
+    drop(slot);
+    // Another console is not held up, and the slot is free again after a send.
+    let (port, loader) = fake_loader();
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/payloads/send",
+        &body(json!({ "addr": "127.0.0.1", "path": path, "port": port })),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    loader.join().unwrap();
+    assert!(sending.take("127.0.0.1").is_some());
+}
+
+/// A stand-in for GitHub's releases list on loopback: answers every request with `body`; the
+/// URL to ask and how many requests came.
+fn fake_releases(body: &'static str) -> (String, Arc<std::sync::atomic::AtomicUsize>) {
+    use std::io::Write;
+    let l = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/releases", l.local_addr().unwrap());
+    let hits = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let h = hits.clone();
+    std::thread::spawn(move || {
+        for s in l.incoming() {
+            let Ok(mut s) = s else { return };
+            h.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            let mut head = Vec::new();
+            let mut b = [0u8; 1];
+            while !head.ends_with(b"\r\n\r\n") && s.read(&mut b).map(|n| n == 1).unwrap_or(false) {
+                head.push(b[0]);
+            }
+            let _ = write!(
+                s,
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+        }
+    });
+    (url, hits)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_update_check_reads_the_releases_once_an_hour() {
+    let (url, hits) = fake_releases(
+        r#"[{"tag_name":"v99.0.0-beta.1","prerelease":true,"draft":false,
+             "html_url":"https://github.com/phantomptr/ps4upload/releases/tag/v99.0.0-beta.1",
+             "published_at":"2026-12-01T00:00:00Z"},
+            {"tag_name":"v0.0.1","html_url":"https://github.com/phantomptr/ps4upload/releases/tag/v0.0.1"}]"#,
+    );
+    let mut st = state(None);
+    st.updates = Arc::new(update::Updates::new(&url));
+    let a = start(st).await;
+    let (code, v) = req(a, "GET", "/api/update/check", b"").await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["current"], VERSION);
+    assert_eq!(v["latest"], "99.0.0-beta.1");
+    assert_eq!(v["newer"], true);
+    assert_eq!(v["prerelease"], true);
+    assert_eq!(
+        v["url"],
+        "https://github.com/phantomptr/ps4upload/releases/tag/v99.0.0-beta.1"
+    );
+    // Kept: neither a second look nor a "check now" right after asks again.
+    let (code, _) = req(a, "GET", "/api/update/check", b"").await;
+    assert_eq!(code, 200);
+    let (code, _) = req(a, "GET", "/api/update/check?refresh=1", b"").await;
+    assert_eq!(code, 200);
+    assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_update_check_with_nothing_published_or_no_answer() {
+    let (url, _) = fake_releases("[]");
+    let mut st = state(None);
+    st.updates = Arc::new(update::Updates::new(&url));
+    let a = start(st).await;
+    let (code, v) = req(a, "GET", "/api/update/check", b"").await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["latest"], serde_json::Value::Null);
+    assert_eq!(v["newer"], false);
+    assert_eq!(v["url"], update::RELEASES_PAGE);
+
+    let mut st = state(None);
+    st.updates = Arc::new(update::Updates::new(&format!(
+        "http://127.0.0.1:{}/releases",
+        closed_port()
+    )));
+    let b = start(st).await;
+    let (code, v) = req(b, "GET", "/api/update/check", b"").await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (502, Some("unreachable")),
+        "{v}"
+    );
 }
 
 #[test]

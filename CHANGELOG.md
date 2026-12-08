@@ -6,6 +6,15 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Payloads.** Send a .elf or .bin file from your computer to the PS4's loader (port 9021, 9090
+  or another one, saved for each PS4). The files you send stay in a list, so after each PS4
+  start you can send them again in one click. Not tested on a PS4 yet.
+- **FAQ in the app**, in every language, with a search.
+- **What's new** has its own screen and says when a newer version is out on GitHub, with a link to
+  its release page. The app does not update itself.
+
+## 0.0.2
+
 Tested on a PS4 Pro with firmware 9.00 (GoldHEN, the ELF loader on port 9021). Other models and
 firmware are not tested yet.
 

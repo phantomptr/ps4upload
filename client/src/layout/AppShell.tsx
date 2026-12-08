@@ -1,7 +1,7 @@
 import { Link, NavLink, Outlet } from "react-router";
 import { useTr } from "../state/lang";
 import { ThanksButton } from "../components/SupportButton";
-import { NAV_ITEMS, PHONE_NAV_ITEMS } from "./navItems";
+import { HELP_ITEMS, NAV_ITEMS, PHONE_NAV_ITEMS } from "./navItems";
 
 /** Desktop: a sidebar beside the page, with Thanks & Support and the version (About) at its foot. Phone (narrower than md): the page with a floating
  *  bottom bar holding the same screens but Bug Report (reached from Settings there). */
@@ -14,23 +14,28 @@ export default function AppShell() {
           <img src="./logo-square.png" alt="" className="h-8 w-8 rounded-lg" />
           <span className="text-base font-semibold">PS4Upload</span>
         </div>
-        <nav aria-label={tr("nav_label")} className="flex-1 px-3">
-          <ul className="flex flex-col gap-1">
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              return (
-                <li key={item.to}>
-                  <NavLink
-                    to={item.to}
-                    className="nav-pill flex items-center gap-3 rounded-[var(--radius-field)] px-3 py-2 text-sm"
-                  >
-                    <Icon className="nav-pill-icon h-[18px] w-[18px]" aria-hidden />
-                    <span>{tr(item.key)}</span>
-                  </NavLink>
-                </li>
-              );
-            })}
-          </ul>
+        <nav aria-label={tr("nav_label")} className="min-h-0 flex-1 overflow-y-auto px-3">
+          {[NAV_ITEMS, HELP_ITEMS].map((items, n) => (
+            <ul
+              key={n}
+              className={n ? "mt-2 flex flex-col gap-1 border-t border-[var(--color-border)] pt-2" : "flex flex-col gap-1"}
+            >
+              {items.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <li key={item.to}>
+                    <NavLink
+                      to={item.to}
+                      className="nav-pill flex items-center gap-3 rounded-[var(--radius-field)] px-3 py-2 text-sm"
+                    >
+                      <Icon className="nav-pill-icon h-[18px] w-[18px]" aria-hidden />
+                      <span>{tr(item.key)}</span>
+                    </NavLink>
+                  </li>
+                );
+              })}
+            </ul>
+          ))}
         </nav>
         <div className="px-5 pt-4">
           <ThanksButton />
