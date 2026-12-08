@@ -90,7 +90,7 @@ the app. A source is a GitHub repository (releases from `api.github.com`) or a G
 (any other host, `/api/v1/repos/<owner>/<repo>/releases`; `http://host:port/owner/repo` for one
 on the local network without TLS). A release's file is the asset whose name holds `asset_hint`
 (the catalog's names the PS4 build, like `ftpsrv-ps4.elf`), else the first `.elf`, else `.bin`; the
-newest full release first. Downloads go to the data folder's `payloads/<id>/<tag>/`, the last 3 of
+newest full release first. Downloads go to the data folder's `payloads/<id>/<tag>-<hash>/` (the tag made safe for a folder name, and 8 hex digits of its SHA-256), the last 3 of
 each source kept; repository failures are 502 `repos_unreachable`. Not tried on a PS4 yet.
 
 ## Files on the PS4

@@ -582,6 +582,48 @@ fn safe_name(s: &str) -> String {
         .to_string()
 }
 
+/// The folder a release's file is kept in, below its source's folder: the tag made safe, never
+/// empty or a dot name (`..` used to come out as `""`, the source's own folder), and a short hash
+/// of the tag itself, so two tags that read the same once made safe (`v1/2`, `v1_2`) keep apart.
+fn version_dir_name(tag: &str) -> String {
+    let readable: String = safe_name(tag).chars().take(64).collect();
+    let readable = readable.trim_matches('.');
+    let readable = if readable.is_empty() {
+        "release"
+    } else {
+        readable
+    };
+    format!("{readable}-{}", &sha256_hex(tag.as_bytes())[..8])
+}
+
+/// The folder `v`'s file is in, when that is one folder directly inside `source_dir` (and so
+/// neither the source's own folder nor anything outside it): the one to remove with it.
+fn own_version_dir(source_dir: &Path, v: &Version) -> Option<PathBuf> {
+    let dir = Path::new(&v.path).parent()?;
+    (dir.parent() == Some(source_dir)
+        && dir
+            .file_name()
+            .is_some_and(|n| n != "." && n != ".." && !n.is_empty()))
+    .then(|| dir.to_path_buf())
+}
+
+/// The oldest versions beyond [`KEEP_VERSIONS`] go, files and all: each one's own folder only,
+/// and never one a kept version still uses.
+fn evict_beyond_limit(source_dir: &Path, versions: &mut Vec<Version>) {
+    while versions.len() > KEEP_VERSIONS {
+        let Some(old) = versions.pop() else { break };
+        let Some(old_dir) = own_version_dir(source_dir, &old) else {
+            continue;
+        };
+        let shared = versions
+            .iter()
+            .any(|x| own_version_dir(source_dir, x).as_deref() == Some(old_dir.as_path()));
+        if !shared {
+            let _ = std::fs::remove_dir_all(&old_dir);
+        }
+    }
+}
+
 fn download_blocking(
     root: &Path,
     s: &Source,
@@ -643,7 +685,7 @@ fn download_inner(root: &Path, s: &Source, tag: Option<String>) -> Result<Versio
             "the file is empty or bigger than a payload can be",
         ));
     }
-    let dir = root.join(&s.id).join(safe_name(&r.tag));
+    let dir = root.join(&s.id).join(version_dir_name(&r.tag));
     let path = dir.join(&file);
     std::fs::create_dir_all(&dir)
         .and_then(|_| std::fs::write(&path, &bytes))
@@ -660,12 +702,7 @@ fn download_inner(root: &Path, s: &Source, tag: Option<String>) -> Result<Versio
     let mut k = kept_of(root, &s.id);
     k.versions.retain(|x| x.tag != v.tag);
     k.versions.insert(0, v.clone());
-    // The oldest beyond the limit go, files and all.
-    while k.versions.len() > KEEP_VERSIONS {
-        if let Some(old) = k.versions.pop() {
-            let _ = std::fs::remove_dir_all(root.join(&s.id).join(safe_name(&old.tag)));
-        }
-    }
+    evict_beyond_limit(&root.join(&s.id), &mut k.versions);
     k.current = v.tag.clone();
     write_json(&root.join(&s.id).join("versions.json"), &k).map_err(internal)?;
     Ok(v)
@@ -839,6 +876,62 @@ pub async fn updates() -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_tag_gets_its_own_folder() {
+        let names: Vec<String> = [".", "..", "...", "", "v1/2", "v1_2", "v1.0"]
+            .iter()
+            .map(|t| version_dir_name(t))
+            .collect();
+        for n in &names {
+            assert!(!n.is_empty() && !n.starts_with('.'), "{n}");
+            assert!(!n.contains('/') && !n.contains('\\'), "{n}");
+        }
+        let unique: std::collections::HashSet<_> = names.iter().collect();
+        assert_eq!(unique.len(), names.len(), "{names:?}");
+        assert!(names[0].starts_with("release-"), "{}", names[0]);
+        assert!(names[6].starts_with("v1.0-"), "{}", names[6]);
+        assert_eq!(version_dir_name("v1.0"), names[6]);
+    }
+
+    #[test]
+    fn eviction_removes_only_that_versions_own_folder() {
+        let root = std::env::temp_dir().join(format!("ps4u-evict-{}", std::process::id()));
+        let src = root.join("src1");
+        let version = |tag: &str| {
+            let dir = src.join(version_dir_name(tag));
+            std::fs::create_dir_all(&dir).unwrap();
+            let path = dir.join("p.elf");
+            std::fs::write(&path, b"x").unwrap();
+            Version {
+                tag: tag.into(),
+                file: "p.elf".into(),
+                path: path.display().to_string(),
+                size: 1,
+                downloaded_at: 0,
+                sha256: String::new(),
+            }
+        };
+        let mut versions: Vec<Version> = ["4", "3", "2"].iter().map(|t| version(t)).collect();
+        // The oldest: a tag that made safe used to be the source's own folder, and an entry from
+        // an older engine whose file sits right in it.
+        versions.push(version(".."));
+        versions.push(Version {
+            path: src.join("legacy.elf").display().to_string(),
+            ..version("...")
+        });
+        std::fs::write(src.join("legacy.elf"), b"x").unwrap();
+        std::fs::write(src.join("versions.json"), b"{}").unwrap();
+        evict_beyond_limit(&src, &mut versions);
+        assert_eq!(versions.len(), KEEP_VERSIONS);
+        for v in &versions {
+            assert!(Path::new(&v.path).is_file(), "{} went", v.tag);
+        }
+        assert!(!src.join(version_dir_name("..")).exists());
+        assert!(src.join("versions.json").is_file());
+        assert!(src.join("legacy.elf").is_file());
+        let _ = std::fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn repository_pages_and_assets() {
