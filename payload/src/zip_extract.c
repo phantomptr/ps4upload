@@ -56,12 +56,11 @@ static int rd_at(void *ctx, uint64_t off, void *buf, size_t n) {
  * the trust store, a folder above it, or a user's saves). */
 static int change_ok(const char *p) { return path_may_write(p) && !path_tree_op_refused(p) && !path_in_saves(p); }
 
-/* dest/name into out (trailing '/' dropped): 0, or -1 when too long or not allowed. */
+/* dest/name into out (trailing '/' dropped): 0, or -1 when the name is unsafe (zip_name_ok:
+ * no absolute path, no "." or ".." part), too long, or not allowed. Called again in the write
+ * pass, so a zip changed after the check pass is checked again. */
 static int target(const x_t *x, const char *name, char *out, size_t cap) {
-    size_t n;
-    if (snprintf(out, cap, "%s/%s", x->dest, name) >= (int)cap) return -1;
-    n = strlen(out);
-    while (n > 1 && out[n - 1] == '/') out[--n] = 0;
+    if (zip_entry_path(x->dest, name, out, cap) != 0) return -1;
     return change_ok(out) ? 0 : -1;
 }
 
