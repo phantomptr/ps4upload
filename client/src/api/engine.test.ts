@@ -16,6 +16,8 @@ import {
   getEngineVersion,
   getHelperLog,
   getRecentLogs,
+  installFromConsole,
+  installStatus,
   launchApp,
   listDir,
   listGames,
@@ -31,6 +33,8 @@ import {
   sendHelper,
   statPath,
   stopApp,
+  streamInstall,
+  uninstall,
 } from "./engine";
 
 /** The EngineError a call failed with. */
@@ -430,5 +434,121 @@ describe("games", () => {
       expect(needsNewerHelper(err)).toBe(want);
     }
     expect(needsNewerHelper(new Error("x"))).toBe(false);
+  });
+});
+
+describe("installing packages", () => {
+  const A = "192.168.1.50";
+  const STARTED =
+    '{"ok":true,"task":7,"content_id":"UP0102-CUSA33878_00-SLUS007480000000","title_id":"CUSA33878","type":"PS4GD","size":4970000000,"patch":false,"url":"http://x/pkg-host/t/a.pkg"}';
+
+  it("stream install sends the computer's path and reads the answer", async () => {
+    const { calls, fetchImpl } = answering(200, STARTED);
+    const info = await streamInstall(A, "/Users/me/game.pkg", { fetchImpl });
+    expect(calls[0]).toEqual({
+      url: `${ENGINE_URL}/api/ps4/install/stream`,
+      method: "POST",
+      body: { addr: A, src: "/Users/me/game.pkg" },
+    });
+    expect(info).toEqual({
+      task: "7",
+      contentId: "UP0102-CUSA33878_00-SLUS007480000000",
+      titleId: "CUSA33878",
+      type: "PS4GD",
+      size: 4970000000,
+      patch: false,
+    });
+  });
+
+  it("install from the PS4 sends the PS4 path; a string size and patch flag are read", async () => {
+    const { calls, fetchImpl } = answering(
+      200,
+      '{"ok":true,"task":"3","content_id":"EP0001-CUSA00001_00-PATCH00000000001","type":"PS4GD","size":"1024","patch":"1"}',
+    );
+    const info = await installFromConsole(A, "/data/pkg/u.pkg", { fetchImpl });
+    expect(calls[0]).toEqual({
+      url: `${ENGINE_URL}/api/ps4/install`,
+      method: "POST",
+      body: { addr: A, path: "/data/pkg/u.pkg" },
+    });
+    // No title_id in the answer: taken from the content ID.
+    expect(info).toMatchObject({ task: "3", titleId: "CUSA00001", size: 1024, patch: true });
+  });
+
+  it("an unknown type reads as null; no task is a bad answer", async () => {
+    const a = answering(200, '{"ok":true,"task":1,"type":"PS4XX"}');
+    await expect(streamInstall(A, "/x.pkg", { fetchImpl: a.fetchImpl })).resolves.toMatchObject({ type: null });
+    const b = answering(200, '{"ok":true}');
+    const err = await failure(streamInstall(A, "/x.pkg", { fetchImpl: b.fetchImpl }));
+    expect(err.kind).toBe("bad_response");
+  });
+
+  it("the PS4 saying no keeps its code from the x-ps4-code header", async () => {
+    const fetchImpl = async () =>
+      new Response('{"error":"the PS4 refused it (code 0x80990088)","reason":"refused"}', {
+        status: 409,
+        headers: { "x-ps4-code": "0x80990088" },
+      });
+    const err = await failure(streamInstall(A, "/x.pkg", { fetchImpl }));
+    expect(err.status).toBe(409);
+    expect(err.reason).toBe("refused");
+    expect(err.code).toBe("0x80990088");
+  });
+
+  it("not a package keeps its reason", async () => {
+    const { fetchImpl } = answering(400, '{"error":"this is not a PS4 package","reason":"not_a_package"}');
+    const err = await failure(streamInstall(A, "/x.pkg", { fetchImpl }));
+    expect(err.reason).toBe("not_a_package");
+    expect(err.code).toBeUndefined();
+  });
+
+  it("status reads progress, error code and flags", async () => {
+    const { calls, fetchImpl } = answering(
+      200,
+      '{"ok":true,"task":7,"transferred":500,"length":1000,"error":"0x00000000","rest_sec":12,"preparing":false,"local_copy":true}',
+    );
+    const s = await installStatus(A, "7", { fetchImpl });
+    expect(calls[0].url).toBe(`${ENGINE_URL}/api/ps4/install/status?addr=${A}&task=7`);
+    expect(s).toEqual({
+      task: "7",
+      transferred: 500,
+      length: 1000,
+      error: "0x00000000",
+      restSec: 12,
+      preparing: false,
+      localCopy: true,
+    });
+  });
+
+  it("status with missing fields reads as zero and no error", async () => {
+    const { fetchImpl } = answering(200, '{"ok":true}');
+    await expect(installStatus(A, "9", { fetchImpl })).resolves.toEqual({
+      task: "9",
+      transferred: 0,
+      length: 0,
+      error: "0x00000000",
+      restSec: 0,
+      preparing: false,
+      localCopy: false,
+    });
+  });
+
+  it("uninstall is a POST with the title and what to remove", async () => {
+    const g = answering(200, '{"ok":true,"title_id":"CUSA33878"}');
+    await uninstall(A, "CUSA33878", undefined, { fetchImpl: g.fetchImpl });
+    expect(g.calls[0]).toEqual({
+      url: `${ENGINE_URL}/api/ps4/uninstall`,
+      method: "POST",
+      body: { addr: A, title_id: "CUSA33878", what: "game" },
+    });
+    const p = answering(200, '{"ok":true}');
+    await uninstall(A, "CUSA33878", "patch", { fetchImpl: p.fetchImpl });
+    expect(p.calls[0].body).toEqual({ addr: A, title_id: "CUSA33878", what: "patch" });
+  });
+
+  it("uninstalling what isn't installed is not_found", async () => {
+    const { fetchImpl } = answering(404, '{"error":"that title is not installed","reason":"not_found"}');
+    const err = await failure(uninstall(A, "CUSA00001", "game", { fetchImpl }));
+    expect(err.reason).toBe("not_found");
   });
 });

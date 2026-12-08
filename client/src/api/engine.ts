@@ -18,7 +18,9 @@ export type EngineReason =
   | "busy"
   | "bad_request"
   | "not_found"
-  | "unreachable";
+  | "unreachable"
+  | "refused"
+  | "not_a_package";
 
 export class EngineError extends Error {
   readonly kind: EngineErrorKind;
@@ -26,12 +28,15 @@ export class EngineError extends Error {
   readonly status?: number;
   /** The engine's `reason` token, for kind "http" when it sent one. */
   readonly reason?: string;
-  constructor(kind: EngineErrorKind, message: string, status?: number, reason?: string) {
+  /** The PS4's own code (header `x-ps4-code`) when the PS4 said no (reason `refused`). */
+  readonly code?: string;
+  constructor(kind: EngineErrorKind, message: string, status?: number, reason?: string, code?: string) {
     super(message);
     this.name = "EngineError";
     this.kind = kind;
     this.status = status;
     this.reason = reason;
+    this.code = code;
   }
 }
 
@@ -121,7 +126,8 @@ async function requestOnce<T>(path: string, opts: RequestOptions): Promise<T> {
   }
   if (!res.ok) {
     const { text, reason } = errorParts(body);
-    throw new EngineError("http", text || `HTTP ${res.status}`, res.status, reason);
+    const code = res.headers?.get("x-ps4-code") || undefined;
+    throw new EngineError("http", text || `HTTP ${res.status}`, res.status, reason, code);
   }
   if (!body.trim()) return {} as T;
   try {
@@ -638,4 +644,131 @@ export function needsNewerHelper(err: unknown): boolean {
   if (err.reason === "unsupported") return true;
   if (err.status === 501) return true;
   return err.status === 404 && !err.reason;
+}
+
+// ---------------------------------------------------------------- Installing packages
+
+/** "PS4GD" (game or app), "PS4AC" (add-on), "PS4AL" (add-on licence), "PS4DP" (update). */
+export type PackageType = "PS4GD" | "PS4AC" | "PS4AL" | "PS4DP";
+
+const PACKAGE_TYPES: readonly string[] = ["PS4GD", "PS4AC", "PS4AL", "PS4DP"];
+
+export interface InstallStarted {
+  /** The PS4's install task, for `installStatus`. */
+  task: string;
+  contentId: string;
+  titleId: string;
+  /** null when the engine sent a type the app doesn't know. */
+  type: PackageType | null;
+  size: number;
+  /** The package is an update. */
+  patch: boolean;
+}
+
+/** A number the engine may send as a number or as a decimal string. */
+function numLike(v: unknown): number {
+  if (typeof v === "string" && v.trim() !== "") {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : 0;
+  }
+  return num(v);
+}
+
+function flag(v: unknown): boolean {
+  return v === true || v === 1 || v === "1" || v === "true";
+}
+
+function parseInstallStarted(route: string, v: unknown): InstallStarted {
+  const o = obj(v);
+  const task = str(o, "task");
+  if (!task) throw new EngineError("bad_response", `${route}: no task`);
+  const contentId = str(o, "content_id") ?? "";
+  const type =
+    typeof o.type === "string" && PACKAGE_TYPES.includes(o.type) ? (o.type as PackageType) : null;
+  return {
+    task,
+    contentId,
+    titleId: str(o, "title_id") ?? (contentId.length >= 16 ? contentId.slice(7, 16) : ""),
+    type,
+    size: numLike(o.size),
+    patch: flag(o.patch),
+  };
+}
+
+/** Stream & install: the PS4 downloads `src` (a .pkg on this computer) from the engine and
+ *  installs it; follow it with `installStatus`. The PS4 saying no is a 409 `refused` with its
+ *  code in `EngineError.code`. */
+export async function streamInstall(
+  addr: string,
+  src: string,
+  opts?: RequestOptions,
+): Promise<InstallStarted> {
+  const route = "/api/ps4/install/stream";
+  return parseInstallStarted(
+    route,
+    await request(route, { method: "POST", json: { addr, src }, timeoutMs: 60000, ...opts }),
+  );
+}
+
+/** Install a .pkg already on the PS4 (`path` on the PS4). Same answers as `streamInstall`. */
+export async function installFromConsole(
+  addr: string,
+  path: string,
+  opts?: RequestOptions,
+): Promise<InstallStarted> {
+  const route = "/api/ps4/install";
+  return parseInstallStarted(
+    route,
+    await request(route, { method: "POST", json: { addr, path }, timeoutMs: 60000, ...opts }),
+  );
+}
+
+export interface InstallStatus {
+  task: string;
+  transferred: number;
+  length: number;
+  /** "0x00000000" while all is well; anything else is the PS4's code for what went wrong. */
+  error: string;
+  /** Seconds left as the PS4 guesses them (0 when it doesn't say). */
+  restSec: number;
+  preparing: boolean;
+  localCopy: boolean;
+}
+
+export async function installStatus(
+  addr: string,
+  task: string,
+  opts?: RequestOptions,
+): Promise<InstallStatus> {
+  const json = obj(
+    await request(`/api/ps4/install/status?addr=${q(addr)}&task=${q(task)}`, {
+      timeoutMs: 15000,
+      ...opts,
+    }),
+  );
+  return {
+    task: str(json, "task") ?? task,
+    transferred: numLike(json.transferred),
+    length: numLike(json.length),
+    error: str(json, "error") ?? "0x00000000",
+    restSec: numLike(json.rest_sec),
+    preparing: flag(json.preparing),
+    localCopy: flag(json.local_copy),
+  };
+}
+
+/** Remove a title from the PS4: "game" (the game with its update and add-ons; save data stays)
+ *  or "patch" (only its update). Not installed: 404 `not_found`. */
+export async function uninstall(
+  addr: string,
+  titleId: string,
+  what: "game" | "patch" = "game",
+  opts?: RequestOptions,
+): Promise<void> {
+  await request("/api/ps4/uninstall", {
+    method: "POST",
+    json: { addr, title_id: titleId, what },
+    timeoutMs: 60000,
+    ...opts,
+  });
 }

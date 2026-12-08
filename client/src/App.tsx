@@ -3,6 +3,7 @@ import AppShell from "./layout/AppShell";
 import Connection from "./screens/Connection";
 import BugReport from "./screens/BugReport";
 import Games from "./screens/Games";
+import Install from "./screens/Install";
 import Files from "./screens/Files";
 import Logs from "./screens/Logs";
 import Settings from "./screens/Settings";
@@ -16,6 +17,7 @@ export default function App() {
         <Route path="/files" element={<Files />} />
         <Route path="/transfers" element={<Transfers />} />
         <Route path="/upload" element={<Navigate to="/transfers" replace />} />
+        <Route path="/install" element={<Install />} />
         <Route path="/games" element={<Games />} />
         <Route path="/logs" element={<Logs />} />
         <Route path="/bug-report" element={<BugReport />} />

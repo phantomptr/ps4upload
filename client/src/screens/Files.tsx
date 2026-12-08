@@ -12,6 +12,7 @@ import {
   FolderPlus,
   Link2,
   Loader2,
+  PackagePlus,
   Pencil,
   RefreshCw,
   Trash2,
@@ -47,7 +48,9 @@ import {
 import { errorText, needsConnection } from "../lib/errorText";
 import { formatBytes, percent } from "../lib/format";
 import { crumbs, join, normalize, parent, sortEntries, validName } from "../lib/ps4Path";
+import { isPackagePath } from "../lib/install";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
+import { useInstallQueue } from "../state/installQueue";
 import { useLangStore, useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
 
@@ -84,7 +87,7 @@ interface DownloadState {
   error?: string;
 }
 
-type Notice = { tone: "good" | "bad"; text: string; toTransfers?: boolean };
+type Notice = { tone: "good" | "bad"; text: string; toTransfers?: boolean; toInstall?: boolean };
 
 export default function Files() {
   const tr = useTr();
@@ -116,6 +119,7 @@ function Browser({ addr }: { addr: string }) {
   const [download, setDownload] = useState<DownloadState | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [dragOver, setDragOver] = useState(false);
+  const addInstall = useInstallQueue((s) => s.add);
   const pathRef = useRef(path);
   useEffect(() => {
     pathRef.current = path;
@@ -406,6 +410,11 @@ function Browser({ addr }: { addr: string }) {
                 {tr("open_transfers")}
               </Link>
             )}
+            {notice.toInstall && (
+              <Link to="/install" className="font-medium underline underline-offset-2">
+                {tr("open_install")}
+              </Link>
+            )}
           </span>
           <button type="button" onClick={() => setNotice(null)} aria-label={tr("dismiss")} title={tr("dismiss")}>
             <X className="h-4 w-4" aria-hidden />
@@ -529,6 +538,20 @@ function Browser({ addr }: { addr: string }) {
                     </span>
                   </div>
                   <div className="flex shrink-0 items-center">
+                    {e.kind === "file" && isPackagePath(e.name) && (
+                      <Button
+                        variant="ghost"
+                        className="px-2"
+                        onClick={() => {
+                          addInstall(addr, "console", [full]);
+                          setNotice({ tone: "good", text: tr("install_added_name", { name: e.name }), toInstall: true });
+                        }}
+                        aria-label={tr("install_name", { name: e.name })}
+                        title={tr("install_this")}
+                      >
+                        <PackagePlus className="h-4 w-4" aria-hidden />
+                      </Button>
+                    )}
                     {e.kind !== "dir" &&
                       (desktop ? (
                         <Button

@@ -24,6 +24,13 @@ export async function pickFiles(title: string): Promise<string[]> {
   return asList(await open({ multiple: true, directory: false, title }));
 }
 
+/** Pick PS4 packages (.pkg) to install; [] when the dialog was closed. */
+export async function pickPackages(title: string, filterName: string): Promise<string[]> {
+  return asList(
+    await open({ multiple: true, directory: false, title, filters: [{ name: filterName, extensions: ["pkg", "PKG"] }] }),
+  );
+}
+
 /** Pick a folder to upload; [] when the dialog was closed. */
 export async function pickFolder(title: string): Promise<string[]> {
   return asList(await open({ multiple: true, directory: true, title }));

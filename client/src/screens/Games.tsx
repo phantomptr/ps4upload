@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import clsx from "clsx";
-import { Loader2, Play, RefreshCw, Search, Square } from "lucide-react";
+import { Loader2, Play, RefreshCw, Search, Square, Trash2 } from "lucide-react";
 import {
+  EngineError,
   gameIconUrl,
   launchApp,
   listGames,
   needsNewerHelper,
   stopApp,
+  uninstall,
   type Game,
 } from "../api/engine";
 import { Button } from "../components/Button";
@@ -25,6 +27,7 @@ import {
   type GameKindFilter,
   type GameSort,
 } from "../lib/games";
+import { useInstallQueue } from "../state/installQueue";
 import { useLangStore, useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
 
@@ -100,6 +103,15 @@ function GamesView({ addr }: { addr: string }) {
   useEffect(() => {
     void load(false);
   }, [load]);
+
+  // A package finished installing: the engine has read the list again, show it.
+  const gamesChanged = useInstallQueue((s) => s.gamesChanged);
+  const seenChange = useRef(gamesChanged);
+  useEffect(() => {
+    if (seenChange.current === gamesChanged) return;
+    seenChange.current = gamesChanged;
+    void load(false);
+  }, [gamesChanged, load]);
 
   const games = useMemo(() => (list.state === "ok" ? list.games : []), [list]);
   const shown = useMemo(
@@ -232,6 +244,10 @@ function GamesView({ addr }: { addr: string }) {
           unavailable={unavailable}
           onUnavailable={markUnavailable}
           onClose={() => setOpen(null)}
+          onUninstalled={() => {
+            setOpen(null);
+            void load(true);
+          }}
         />
       )}
     </Card>
@@ -281,7 +297,8 @@ function GameIcon({
 type ActionState =
   | { state: "idle" }
   | { state: "confirm_stop" }
-  | { state: "working"; action: Action }
+  | { state: "confirm_uninstall" }
+  | { state: "working"; action: Action | "uninstall" }
   | { state: "done"; text: string }
   | { state: "error"; text: string; connection: boolean };
 
@@ -292,6 +309,7 @@ function GameDetails({
   unavailable,
   onUnavailable,
   onClose,
+  onUninstalled,
 }: {
   addr: string;
   game: Game;
@@ -299,10 +317,26 @@ function GameDetails({
   unavailable: Set<Action>;
   onUnavailable: (a: Action) => void;
   onClose: () => void;
+  onUninstalled: () => void;
 }) {
   const tr = useTr();
   const [s, setS] = useState<ActionState>({ state: "idle" });
   const working = s.state === "working";
+
+  const removeGame = async () => {
+    setS({ state: "working", action: "uninstall" });
+    logAction(`games: uninstall ${game.titleId}`);
+    try {
+      await uninstall(addr, game.titleId, "game");
+    } catch (e) {
+      // Not installed anymore is what was asked for.
+      if (!(e instanceof EngineError && e.reason === "not_found")) {
+        setS({ state: "error", text: errorText(tr, e), connection: needsConnection(e) });
+        return;
+      }
+    }
+    onUninstalled();
+  };
 
   const run = async (action: Action) => {
     setS({ state: "working", action });
@@ -473,7 +507,35 @@ function GameDetails({
           </div>
         )}
 
-        <div className="flex justify-end">
+        {s.state === "confirm_uninstall" && (
+          <div className="flex flex-col gap-3 rounded-[var(--radius-field)] border border-[var(--color-border)] p-3">
+            <p className="text-sm">{tr("games_uninstall_confirm", { name: game.name })}</p>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button onClick={() => setS({ state: "idle" })}>{tr("cancel")}</Button>
+              <Button variant="danger" onClick={() => void removeGame()}>
+                {tr("games_uninstall_yes")}
+              </Button>
+            </div>
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {s.state !== "confirm_uninstall" ? (
+            <Button
+              variant="danger"
+              onClick={() => setS({ state: "confirm_uninstall" })}
+              disabled={working}
+            >
+              {working && s.action === "uninstall" ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+              ) : (
+                <Trash2 className="h-4 w-4" aria-hidden />
+              )}
+              {tr("games_uninstall")}
+            </Button>
+          ) : (
+            <span />
+          )}
           <Button variant="ghost" onClick={onClose}>
             {tr("games_close_details")}
           </Button>
