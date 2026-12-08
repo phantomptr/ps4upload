@@ -34,7 +34,7 @@ BLAKE3_S := blake3_sse2_x86-64_unix.S blake3_sse41_x86-64_unix.S \
             blake3_avx2_x86-64_unix.S blake3_avx512_x86-64_unix.S
 
 SRCS := src/main.c src/start_trace.c src/notify.c src/life_port.c src/takeover.c \
-        src/elevate.c src/proc_self.c src/heap.c src/plog.c src/apps.c src/apps_json.c src/path_policy.c src/mgmt_fs.c src/fs_delete.c src/ava1_glue.c
+        src/elevate.c src/proc_self.c src/heap.c src/plog.c src/apps.c src/apps_json.c src/install.c src/pkg_header.c src/path_policy.c src/mgmt_fs.c src/fs_delete.c src/ava1_glue.c
 
 INCLUDES := -Isrc -Igen -I$(AVA1) -I$(AVA1)/gen -I$(BLAKE3_DIR) -I$(MONO_DIR)
 CFLAGS := -Wall -Wextra -Werror -g $(INCLUDES) -DPS4UPLOAD_VERSION='"$(VERSION)"'
@@ -49,7 +49,7 @@ AVA1_CFLAGS = $(CFLAGS) $(HEAP_RENAMES) -O2 \
 # Third-party code is not held to our -Werror policy.
 THIRD_CFLAGS := -O2 -g0 -I$(BLAKE3_DIR) -I$(MONO_DIR)
 
-LIBS := -lpthread -lSceSystemService -lSceUserService
+LIBS := -lpthread -lSceSystemService -lSceUserService -lSceAppInstUtil
 
 AVA1_OBJS := $(patsubst %.c,build/ava1/%.o,$(AVA1_LIB)) build/ava1/platform_ps4.o build/ava1/ava1_app_gen.o
 BLAKE3_OBJS := $(patsubst %.c,build/blake3/%.o,$(BLAKE3_C)) $(patsubst %.S,build/blake3/%.o,$(BLAKE3_S))
@@ -118,6 +118,8 @@ host-test:
 	./build/host/plog_selftest
 	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o build/host/apps_selftest tests/apps_selftest.c src/apps_json.c
 	./build/host/apps_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o build/host/pkg_header_selftest tests/pkg_header_selftest.c src/pkg_header.c
+	./build/host/pkg_header_selftest
 
 clean:
 	rm -rf build $(ELF) $(HELLO)

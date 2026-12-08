@@ -1,0 +1,266 @@
+/* pkg.install (PS4Upload method 400, MgmtText): package installs through the PS4's background
+ * installer (BGFT), the route working PS4 homebrew installers use.
+ *
+ *   {"op":"probe"}                    -> {ok, available, why}
+ *   {"op":"start","path":"/data/x.pkg"} -> {ok:true, task, content_id, title_id, type, size, patch}
+ *                                       | {ok:false, err:"refused", code, already_installed}
+ *   {"op":"status","task":n}          -> {ok:true, task, transferred, length, error, rest_sec, preparing}
+ *
+ * libSceBgft is not linked: it is loaded at run time (/system/common/lib, else /system/priv/lib)
+ * and its calls looked up by name, as payload installers do. Init once with a 1 MiB heap. The
+ * installer copies and installs on its own: the helper only registers and starts the task, then
+ * reads its progress. Every Sony call is bracketed in startup.log. On a PS4 Pro (9.00, 2026-12-08):
+ * a 5 GB game installed from /data/pkg in about 40 s; a package already installed answers 0x80990088. */
+#include "install.h"
+
+#include <errno.h>
+#include <fcntl.h>
+#include <pthread.h>
+#include <stdarg.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+#include "apps.h"
+#include "path_policy.h"
+#include "pkg_header.h"
+#include "start_trace.h"
+
+int sceKernelLoadStartModule(const char *path, size_t argc, const void *argv, uint32_t flags, void *opt, int *res);
+int sceKernelDlsym(int handle, const char *symbol, void **addr);
+int sceAppInstUtilInitialize(void);
+int sceUserServiceInitialize(void *params);
+int sceUserServiceGetForegroundUser(int32_t *user_id);
+
+typedef struct bgft_init_params {
+    void *heap;
+    size_t heap_size;
+} bgft_init_params_t;
+
+typedef struct bgft_download_param {
+    int user_id;
+    int entitlement_type;
+    const char *id;
+    const char *content_url;
+    const char *content_ex_url;
+    const char *content_name;
+    const char *icon_path;
+    const char *sku_id;
+    int option;
+    const char *playgo_scenario_id;
+    const char *release_date;
+    const char *package_type;
+    const char *package_sub_type;
+    unsigned long package_size;
+} bgft_download_param_t;
+
+typedef struct bgft_download_param_ex {
+    bgft_download_param_t param;
+    unsigned int slot;
+} bgft_download_param_ex_t;
+
+typedef struct bgft_progress {
+    unsigned int bits;
+    int error_result;
+    unsigned long length;
+    unsigned long transferred;
+    unsigned long length_total;
+    unsigned long transferred_total;
+    unsigned int num_index;
+    unsigned int num_total;
+    unsigned int rest_sec;
+    unsigned int rest_sec_total;
+    int preparing_percent;
+    int local_copy_percent;
+} bgft_progress_t;
+
+#define BGFT_OPT_FORCE_UPDATE 0x8
+#define BGFT_HEAP (1u << 20)
+
+static struct {
+    pthread_mutex_t mu;
+    int state; /* 0 not tried, 1 ready, -1 failed */
+    char why[96];
+    int (*init)(bgft_init_params_t *);
+    int (*register_local)(bgft_download_param_ex_t *, int *);
+    int (*start)(int);
+    int (*progress)(int, bgft_progress_t *);
+} B = { PTHREAD_MUTEX_INITIALIZER, 0, "", NULL, NULL, NULL, NULL };
+
+static int reply(uint8_t *out, size_t cap, size_t *out_len, const char *fmt, ...) __attribute__((format(printf, 4, 5)));
+static int reply(uint8_t *out, size_t cap, size_t *out_len, const char *fmt, ...) {
+    va_list ap;
+    int n;
+    va_start(ap, fmt);
+    n = vsnprintf((char *)out, cap, fmt, ap);
+    va_end(ap);
+    if (n < 0 || (size_t)n >= cap) return -1;
+    *out_len = (size_t)n;
+    return 0;
+}
+
+static void *sym(int h, const char *name) {
+    void *p = NULL;
+    if (sceKernelDlsym(h, name, &p) != 0) return NULL;
+    return p;
+}
+
+/* Under B.mu. */
+static int bgft_ready(void) {
+    static const char *const paths[] = { "/system/common/lib/libSceBgft.sprx", "/system/priv/lib/libSceBgft.sprx" };
+    bgft_init_params_t ip;
+    int h = -1, rc;
+    size_t i;
+    if (B.state) return B.state;
+    B.state = -1;
+    start_trace("SONY appinstutil init begin");
+    rc = sceAppInstUtilInitialize();
+    start_tracef("SONY appinstutil init end rc=0x%x", (unsigned)rc);
+    for (i = 0; i < sizeof paths / sizeof paths[0] && h < 0; i++) {
+        start_tracef("SONY load %s begin", paths[i]);
+        h = sceKernelLoadStartModule(paths[i], 0, NULL, 0, NULL, NULL);
+        start_tracef("SONY load %s end rc=0x%x", paths[i], (unsigned)h);
+    }
+    if (h < 0) {
+        snprintf(B.why, sizeof B.why, "the installer library did not load (0x%x)", (unsigned)h);
+        return -1;
+    }
+    B.init = (int (*)(bgft_init_params_t *))sym(h, "sceBgftServiceIntInit");
+    B.register_local = (int (*)(bgft_download_param_ex_t *, int *))sym(h, "sceBgftServiceIntDownloadRegisterTaskByStorageEx");
+    B.start = (int (*)(int))sym(h, "sceBgftServiceDownloadStartTask");
+    B.progress = (int (*)(int, bgft_progress_t *))sym(h, "sceBgftServiceDownloadGetProgress");
+    if (!B.init || !B.register_local || !B.start || !B.progress) {
+        snprintf(B.why, sizeof B.why, "the installer library lacks a call (%d%d%d%d)", !!B.init, !!B.register_local,
+                 !!B.start, !!B.progress);
+        start_tracef("SONY bgft symbols missing: %s", B.why);
+        return -1;
+    }
+    memset(&ip, 0, sizeof ip);
+    ip.heap = malloc(BGFT_HEAP); /* the installer keeps it: never freed */
+    ip.heap_size = BGFT_HEAP;
+    if (!ip.heap) {
+        snprintf(B.why, sizeof B.why, "no memory for the installer");
+        return -1;
+    }
+    memset(ip.heap, 0, BGFT_HEAP);
+    start_trace("SONY bgft init begin");
+    rc = B.init(&ip);
+    start_tracef("SONY bgft init end rc=0x%x", (unsigned)rc);
+    if (rc != 0) {
+        snprintf(B.why, sizeof B.why, "the installer did not start (0x%x)", (unsigned)rc);
+        return -1;
+    }
+    B.state = 1;
+    return 1;
+}
+
+static int read_header(const char *path, pkg_info_t *info) {
+    uint8_t buf[PKG_HEADER_NEED];
+    ssize_t n;
+    int fd = open(path, O_RDONLY);
+    if (fd < 0) return -errno;
+    n = pread(fd, buf, sizeof buf, 0);
+    close(fd);
+    if (n != (ssize_t)sizeof buf) return -EIO;
+    return pkg_header_parse(buf, sizeof buf, info) == 0 ? 0 : -EINVAL;
+}
+
+static int start_local(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len) {
+    char path[1024], url[1040];
+    pkg_info_t info;
+    bgft_download_param_ex_t p;
+    int32_t user = -1;
+    int task = -1, rc;
+    if (apps_json_str(body, len, "path", path, sizeof path) != 0 || !path_may_read(path, 0))
+        return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"bad_request\"}");
+    if ((rc = read_header(path, &info)) != 0)
+        return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"not_a_package\",\"errno\":%d}", -rc);
+    if (!info.bgft_type)
+        return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"unsupported_type\",\"type\":%u}", (unsigned)info.content_type);
+    /* The installer reads /data under its real name. */
+    if (strncmp(path, "/data/", 6) == 0) snprintf(url, sizeof url, "/user%s", path);
+    else snprintf(url, sizeof url, "%s", path);
+
+    pthread_mutex_lock(&B.mu);
+    if (bgft_ready() != 1) {
+        pthread_mutex_unlock(&B.mu);
+        return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"unavailable\",\"why\":\"%s\"}", B.why);
+    }
+    (void)sceUserServiceInitialize(NULL);
+    if (sceUserServiceGetForegroundUser(&user) != 0) user = -1;
+    memset(&p, 0, sizeof p);
+    p.param.user_id = user > 0 ? user : 0;
+    p.param.entitlement_type = 5;
+    p.param.id = info.content_id;
+    p.param.content_url = url;
+    p.param.content_name = info.content_id;
+    p.param.icon_path = "";
+    p.param.playgo_scenario_id = "0";
+    p.param.option = BGFT_OPT_FORCE_UPDATE;
+    p.param.package_type = info.bgft_type;
+    p.param.package_sub_type = "";
+    p.param.package_size = (unsigned long)info.size;
+    p.slot = 0;
+    start_tracef("SONY bgft register %s (%s, %llu bytes) begin", url, info.bgft_type, (unsigned long long)info.size);
+    rc = B.register_local(&p, &task);
+    start_tracef("SONY bgft register end rc=0x%x task=%d", (unsigned)rc, task);
+    if (rc == 0) {
+        start_tracef("SONY bgft start task %d begin", task);
+        rc = B.start(task);
+        start_tracef("SONY bgft start task %d end rc=0x%x", task, (unsigned)rc);
+    }
+    pthread_mutex_unlock(&B.mu);
+    fprintf(stderr, "[install] %s (%s): rc=0x%x task=%d\n", info.content_id, info.bgft_type, (unsigned)rc, task);
+    if (rc != 0)
+        return reply(out, cap, out_len,
+                     "{\"ok\":false,\"err\":\"refused\",\"code\":\"0x%08x\",\"already_installed\":%s,\"content_id\":\"%s\"}",
+                     (unsigned)rc, ((unsigned)rc == 0x80990088u || (unsigned)rc == 0x80990015u) ? "true" : "false",
+                     info.content_id);
+    return reply(out, cap, out_len,
+                 "{\"ok\":true,\"task\":%d,\"content_id\":\"%s\",\"title_id\":\"%s\",\"type\":\"%s\",\"size\":%llu,\"patch\":%s}",
+                 task, info.content_id, info.title_id, info.bgft_type, (unsigned long long)info.size,
+                 info.is_patch ? "true" : "false");
+}
+
+static int status(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len) {
+    char num[16];
+    bgft_progress_t pr;
+    int task, rc;
+    /* {"task":"12"} or {"task":12}: the engine sends a string. */
+    if (apps_json_str(body, len, "task", num, sizeof num) != 0)
+        return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"bad_request\"}");
+    task = atoi(num);
+    pthread_mutex_lock(&B.mu);
+    if (B.state != 1) {
+        pthread_mutex_unlock(&B.mu);
+        return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"no_task\"}");
+    }
+    memset(&pr, 0, sizeof pr);
+    rc = B.progress(task, &pr);
+    pthread_mutex_unlock(&B.mu);
+    if (rc != 0) return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"refused\",\"code\":\"0x%08x\"}", (unsigned)rc);
+    return reply(out, cap, out_len,
+                 "{\"ok\":true,\"task\":%d,\"transferred\":%lu,\"length\":%lu,\"error\":\"0x%08x\",\"rest_sec\":%u,"
+                 "\"preparing\":%d,\"local_copy\":%d}",
+                 task, pr.transferred, pr.length, (unsigned)pr.error_result, pr.rest_sec, pr.preparing_percent,
+                 pr.local_copy_percent);
+}
+
+int install_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len) {
+    char op[16];
+    if (apps_json_str(body, len, "op", op, sizeof op) != 0)
+        return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"bad_request\"}");
+    if (strcmp(op, "probe") == 0) {
+        int ok;
+        pthread_mutex_lock(&B.mu);
+        ok = bgft_ready() == 1;
+        pthread_mutex_unlock(&B.mu);
+        return reply(out, cap, out_len, "{\"ok\":true,\"available\":%s,\"why\":\"%s\"}", ok ? "true" : "false",
+                     ok ? "" : B.why);
+    }
+    if (strcmp(op, "start") == 0) return start_local(body, len, out, cap, out_len);
+    if (strcmp(op, "status") == 0) return status(body, len, out, cap, out_len);
+    return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"bad_request\"}");
+}

@@ -60,6 +60,18 @@ Apps built into the firmware and home-screen folders are left out. Icons are kep
 
 An older helper answers these with 501 `unsupported`.
 
+## Installing packages
+
+| Route | Answer |
+|---|---|
+| `GET /api/ps4/install/probe?addr=` | `{"ok":true,"available":bool,"why"}`: the PS4's background installer can be used |
+| `POST /api/ps4/install` `{"addr","path":"/data/pkg/x.pkg"}` | `{"ok":true,"task":n,"content_id","title_id","type":"PS4GD"\|"PS4AC"\|"PS4AL"\|"PS4DP","size","patch"}`; the PS4 says no: 409 `refused`, `x-ps4-code` (0x80990088: already installed) |
+| `GET /api/ps4/install/status?addr=&task=` | `{"ok":true,"task","transferred","length","error":"0x00000000","rest_sec","preparing","local_copy"}`: done when `transferred` = `length` |
+
+The package must already be on the PS4 (upload it first). The PS4's own installer copies and
+installs it; the helper only starts the task and reads its progress. Checked on a PS4 Pro (9.00):
+a 5 GB game installed in about 40 s; an installed package answers 0x80990088.
+
 ## Helper log levels
 
 | Route | Answer |

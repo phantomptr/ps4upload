@@ -683,6 +683,75 @@ pub async fn power(State(st): State<AppState>, Json(b): Json<PowerBody>) -> Resp
     text_call(&st, b.addr, gen::METHOD_POWER_CONTROL, json!({ "op": op })).await
 }
 
+#[derive(Deserialize)]
+pub struct InstallBody {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+    /// A .pkg already on the PS4 (/data, USB).
+    path: Option<String>,
+}
+
+/// `GET /api/ps4/install/probe?addr=` → `{ok:true, available, why}`: whether the PS4's
+/// background installer can be used from the helper.
+pub async fn install_probe(State(st): State<AppState>, Query(q): Query<PathQuery>) -> Response {
+    text_call(
+        &st,
+        q.addr,
+        gen::METHOD_PKG_INSTALL,
+        json!({ "op": "probe" }),
+    )
+    .await
+}
+
+/// `POST /api/ps4/install {addr, path}` → `{ok:true, task, content_id, title_id, type, size,
+/// patch}`; the PS4 says no: 409 `refused` (code 0x80990088: already installed).
+pub async fn install_start(State(st): State<AppState>, Json(b): Json<InstallBody>) -> Response {
+    let Some(path) = absolute(b.path) else {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "path is the .pkg on the PS4",
+        );
+    };
+    ps4upload_core::clog!(Info, "install", "install {path}");
+    text_call(
+        &st,
+        b.addr,
+        gen::METHOD_PKG_INSTALL,
+        json!({ "op": "start", "path": path }),
+    )
+    .await
+}
+
+#[derive(Deserialize)]
+pub struct InstallStatusQuery {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+    task: Option<i64>,
+}
+
+/// `GET /api/ps4/install/status?addr=&task=` → `{ok:true, task, transferred, length, error,
+/// rest_sec, preparing, local_copy}`.
+pub async fn install_status(
+    State(st): State<AppState>,
+    Query(q): Query<InstallStatusQuery>,
+) -> Response {
+    let Some(task) = q.task else {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "task is the install's number",
+        );
+    };
+    text_call(
+        &st,
+        q.addr,
+        gen::METHOD_PKG_INSTALL,
+        json!({ "op": "status", "task": task.to_string() }),
+    )
+    .await
+}
+
 /// The helper's logs `GET /api/ps4/logs` can show, by the name the app asks for.
 pub const HELPER_LOGS: &[(&str, &str)] = &[
     ("startup", "/data/ps4upload/startup.log"),
