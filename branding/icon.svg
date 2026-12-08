@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <rect width="256" height="256" rx="58" fill="#ffffff"/>
+  <g transform="translate(0 6)">
+  <ellipse cx="131" cy="182" rx="94" ry="3.5" fill="#141416" opacity="0.9"/>
+  <g fill="#141416">
+    <path d="M34 92 L196 92 L226 68 L64 68 Z"/>
+    <path d="M34 98 L196 98 L196 118 L34 118 Z"/>
+    <path d="M201 97 L226 77 L226 97 L201 117 Z"/>
+    <path d="M42 124 L190 124 L190 142 L42 142 Z"/>
+    <path d="M195 123 L220 103 L220 121 L195 141 Z"/>
+    <path d="M34 148 L196 148 L196 170 L34 170 Z"/>
+    <path d="M201 147 L226 127 L226 149 L201 169 Z"/>
+  </g>
+  <rect x="44" y="106" width="30" height="3" rx="1.5" fill="#ffffff"/>
+  <circle cx="186" cy="108" r="2.4" fill="#ffffff"/>
+  </g>
+</svg>

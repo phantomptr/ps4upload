@@ -1,3 +1,5 @@
+<p align="center"><img src="logo.png" width="160" alt="PS4Upload"></p>
+
 # PS4Upload
 
 Fast, resumable uploads and package installs for a jailbroken PS4, from a computer or a phone.
