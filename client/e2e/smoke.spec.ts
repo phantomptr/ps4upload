@@ -8,6 +8,7 @@ const SIDEBAR = [
   "Home",
   "Connection",
   "Files",
+  "Search",
   "Transfers",
   "Activity",
   "Library",
@@ -74,6 +75,22 @@ test("the app opens on Home once a PS4 is added, and on Connection before", asyn
   await expect(page.getByText("Internal storage")).toBeVisible();
   await page.getByRole("link", { name: "Install", exact: true }).last().click();
   await expect(page.getByRole("heading", { level: 1, name: "Install", exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("a search on the PS4 finds a file and opens its folder in Files", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const asked = await mockEngine(page);
+  await openScreen(page, "/search", "Search");
+  await page.getByLabel("Name", { exact: true }).fill("*.pkg");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page.getByText("Game One.pkg", { exact: true })).toBeVisible();
+  await expect(page.getByText("1 found. Looked at 40 names in 6 folders.")).toBeVisible();
+  expect(asked).toContain("/api/ps4/search");
+  await page.getByRole("button", { name: "Open Game One.pkg in Files" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Files", exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/files\?path=%2Fdata%2Fpkg$/);
   expect(errors).toEqual([]);
 });
 

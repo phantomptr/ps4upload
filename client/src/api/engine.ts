@@ -611,6 +611,89 @@ export function downloadUrl(
   return `${baseUrl}/api/ps4/fs/download?addr=${q(addr)}&path=${q(path)}`;
 }
 
+// ---------------------------------------------------------------- Search on the PS4
+
+export interface SearchHit {
+  path: string;
+  name: string;
+  kind: EntryKind;
+  size: number;
+  mtime: number;
+}
+
+export interface SearchStatus {
+  id: string;
+  state: "running" | "done" | "cancelled" | "failed";
+  hits: SearchHit[];
+  scanned: number;
+  folders: number;
+  unreadable: number;
+  current: string;
+  stoppedBy: "results" | "depth" | "time" | "scanned" | null;
+  /** When it failed: the engine's words and reason token. */
+  error?: string;
+  reason?: string;
+  elapsedMs: number;
+}
+
+/** Starts a search for names under `path` (a pattern with * and ?, or part of a name). The
+ *  starting folder is checked first: a wrong folder or a helper that does not answer throws. */
+export async function startSearch(
+  addr: string,
+  path: string,
+  pattern: string,
+  kind: "any" | "file" | "dir" = "any",
+  opts?: RequestOptions,
+): Promise<string> {
+  const json = obj(
+    await request("/api/ps4/search", {
+      method: "POST",
+      json: { addr, path, pattern, kind },
+      timeoutMs: 15000,
+      ...opts,
+    }),
+  );
+  const id = str(json, "id");
+  if (!id) throw new EngineError("bad_response", "/api/ps4/search: no id");
+  return id;
+}
+
+const SEARCH_STATES = ["running", "done", "cancelled", "failed"] as const;
+const STOPPED_BY = ["results", "depth", "time", "scanned"] as const;
+
+export function parseSearch(v: unknown): SearchStatus {
+  const o = obj(v);
+  const state = SEARCH_STATES.find((s) => s === o.state) ?? "failed";
+  const stoppedBy = STOPPED_BY.find((s) => s === o.stopped_by) ?? null;
+  const hits: SearchHit[] = [];
+  for (const h of Array.isArray(o.hits) ? o.hits : []) {
+    const e = entry(h);
+    const path = str(obj(h), "path");
+    if (e && path) hits.push({ path, name: e.name, kind: e.kind, size: e.size, mtime: e.mtime });
+  }
+  return {
+    id: str(o, "id") ?? "",
+    state,
+    hits,
+    scanned: num(o.scanned),
+    folders: num(o.folders),
+    unreadable: num(o.unreadable),
+    current: str(o, "current") ?? "",
+    stoppedBy,
+    error: str(o, "error"),
+    reason: str(o, "reason"),
+    elapsedMs: num(o.elapsed_ms),
+  };
+}
+
+export async function searchStatus(id: string, opts?: RequestOptions): Promise<SearchStatus> {
+  return parseSearch(await request(`/api/ps4/search/${q(id)}`, { quiet: true, ...opts }));
+}
+
+export async function cancelSearch(id: string, opts?: RequestOptions): Promise<void> {
+  await request(`/api/ps4/search/${q(id)}/cancel`, { method: "POST", ...opts });
+}
+
 // ---------------------------------------------------------------- Jobs on the PS4
 
 export interface Job {

@@ -10,6 +10,7 @@ import {
   Loader2,
   PackagePlus,
   RefreshCw,
+  Search as SearchIcon,
   Send,
   type LucideIcon,
 } from "lucide-react";
@@ -230,6 +231,7 @@ const ACTIONS: { to: string; key: string; icon: LucideIcon }[] = [
   { to: "/games", key: "home_action_games", icon: Gamepad2 },
   { to: "/saves", key: "home_action_saves", icon: HardDriveDownload },
   { to: "/payloads", key: "home_action_payloads", icon: Cpu },
+  { to: "/search", key: "nav_search", icon: SearchIcon },
 ];
 
 function QuickActions() {

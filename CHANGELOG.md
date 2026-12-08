@@ -11,6 +11,10 @@ What's new in PS4Upload, written for humans.
   whether a game is open, what is running now, your last few Activity entries, and one-click ways
   to Upload, Install, Games, Saves and Payloads. On a phone, Home takes Connection's place in the
   bottom bar. Not tried on a PS4 yet.
+- **Search.** Find files and folders on the PS4 by name (or a pattern like `*.pkg`) under a folder
+  you pick, then open the result's folder in Files or download it. The search can be stopped, ends
+  after a minute or 500 results, and leaves out the PS4's system folders. It also finds an
+  installed game by its title or ID. Not tried on a PS4 yet.
 - **Payloads.** Send a .elf or .bin file from your computer to the PS4's loader (port 9021, 9090
   or another one, saved for each PS4). The files you send stay in a list, so after each PS4
   start you can send them again in one click. Not tested on a PS4 yet.

@@ -10,6 +10,7 @@ import Home from "./screens/Home";
 import Install from "./screens/Install";
 import Library from "./screens/Library";
 import Saves from "./screens/Saves";
+import Search from "./screens/Search";
 import Cheats from "./screens/Cheats";
 import Files from "./screens/Files";
 import FAQ from "./screens/FAQ";
@@ -28,6 +29,7 @@ export default function App() {
         <Route path="/home" element={<Home />} />
         <Route path="/connection" element={<Connection />} />
         <Route path="/files" element={<Files />} />
+        <Route path="/search" element={<Search />} />
         <Route path="/transfers" element={<Transfers />} />
         <Route path="/activity" element={<Activity />} />
         <Route path="/upload" element={<Navigate to="/transfers" replace />} />
