@@ -684,6 +684,12 @@ pub async fn app_running(State(st): State<AppState>, Query(q): Query<PathQuery>)
     .await
 }
 
+/// `GET /api/ps4/rp/readiness?addr=` → `{ok, foreground, slot, account_id, slots:[{slot, user_id}]}`:
+/// the PSN account id (base64) Remote Play registration needs, read from the PS4's registry.
+pub async fn rp_readiness(State(st): State<AppState>, Query(q): Query<PathQuery>) -> Response {
+    text_call(&st, q.addr, gen::METHOD_RP_READINESS, json!({})).await
+}
+
 /// `GET /api/ps4/temps?addr=` → `{ok:true, cpu, soc}` (Celsius; null when the PS4 does not say).
 pub async fn temps(State(st): State<AppState>, Query(q): Query<PathQuery>) -> Response {
     text_call(&st, q.addr, gen::METHOD_HW_TEMPS, json!({})).await
