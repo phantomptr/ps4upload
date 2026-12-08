@@ -1,0 +1,117 @@
+name: ci
+
+# Every push to main and every pull request. `PR gate` is the one check to require.
+# No user-controlled inputs reach a shell command in this file.
+
+on:
+  push:
+    branches: [main]
+    tags-ignore: ['**']
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  payload:
+    name: payload (PS4 helper)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          submodules: recursive
+      - name: Install the PS4 Payload SDK
+        run: |
+          set -euo pipefail
+          sudo apt-get update -q
+          sudo apt-get install -y -q clang lld llvm
+          sudo -E USE_SUDO=1 bash scripts/install-ps4-sdk.sh
+      - name: Build the helper
+        run: make payload PS4_PAYLOAD_SDK=/opt/ps4-payload-sdk
+      - name: Version is baked in
+        run: strings payload/ps4upload.elf | grep -F "$(cat VERSION)"
+
+  engine:
+    name: engine (fmt, clippy, tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: 1.100.1 # rust-toolchain.toml
+          components: rustfmt, clippy
+      - name: fmt
+        run: cd engine && cargo fmt --all -- --check
+      - name: clippy
+        run: cd engine && cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: tests
+        run: cd engine && cargo test --workspace --locked
+
+  client:
+    name: client (typecheck, lint, tests, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - run: cd client && npm ci
+      - run: cd client && npm run typecheck
+      - run: cd client && npm run lint
+      - run: cd client && npm test
+      - run: cd client && npm run build
+
+  desktop:
+    name: desktop (Tauri cargo check)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: 1.100.1 # rust-toolchain.toml
+          components: clippy
+      - name: Install Tauri Linux deps
+        run: |
+          set -euo pipefail
+          sudo apt-get update -q
+          sudo apt-get install -y -q libgtk-3-dev libwebkit2gtk-4.1-dev libappindicator3-dev \
+            librsvg2-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev patchelf build-essential
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - name: Web UI (Tauri embeds it)
+        run: cd client && npm ci && npm run build
+      - name: cargo check
+        run: cd client/src-tauri && cargo check --locked
+
+  gate:
+    name: PR gate
+    if: always()
+    needs: [payload, engine, client, desktop]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          for r in $RESULTS; do [ "$r" = success ] || exit 1; done

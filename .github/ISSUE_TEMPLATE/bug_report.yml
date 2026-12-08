@@ -1,0 +1,65 @@
+name: Bug report
+description: Something in PS4Upload isn't working
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please add **a screenshot or log lines** and your **PS4Upload version**, so we can look into it.
+        If the problem is on the PS4's own screen, a phone photo of the error works too.
+  - type: input
+    id: area
+    attributes:
+      label: Where in the app?
+      description: "One of: Connecting to the PS4 / the helper · Uploads and installs · Files · Games · Settings / updates / language · Phone app · Something else"
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened, and what did you expect?
+      description: Include any error message or code exactly as shown (e.g. CE-34878-0).
+      placeholder: "When I ..., I expected ..., but ..."
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to make it happen again
+      placeholder: "1. ...\n2. ...\n3. ..."
+  - type: input
+    id: version
+    attributes:
+      label: PS4Upload version
+      placeholder: "e.g. 0.1.0 (Settings)"
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: The app runs on
+      description: "One of: macOS · Windows · Linux · Android · iOS / iPadOS"
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: PS4 model
+      description: "One of: PS4 (original) · PS4 Slim · PS4 Pro · Not sure"
+  - type: input
+    id: firmware
+    attributes:
+      label: PS4 firmware
+      placeholder: "e.g. 9.00"
+  - type: textarea
+    id: payloads
+    attributes:
+      label: Jailbreak and other payloads
+      description: How you jailbroke and what else is loaded, with versions if you know them.
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Screenshots or log lines
+      placeholder: "Drag screenshots here, or paste log lines"
+    validations:
+      required: true

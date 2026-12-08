@@ -1,0 +1,5 @@
+name: ps4upload
+paths-ignore:
+  - third_party
+  - client/node_modules
+  - "**/target"

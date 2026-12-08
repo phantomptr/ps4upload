@@ -1,0 +1,14 @@
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /engine
+    schedule: { interval: weekly }
+    groups: { engine: { patterns: ["*"] } }
+  - package-ecosystem: npm
+    directory: /client
+    schedule: { interval: weekly }
+    groups: { client: { patterns: ["*"] } }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    groups: { actions: { patterns: ["*"] } }

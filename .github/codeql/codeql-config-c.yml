@@ -1,0 +1,5 @@
+name: ps4upload-c
+# Only the helper's own C, not the AVA1 submodule or generated code.
+paths:
+  - payload/src
+  - payload/include
