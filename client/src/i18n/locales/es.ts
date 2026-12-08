@@ -1396,6 +1396,15 @@ const es: Translations = {
   err_no_trash: "Este ordenador no tiene una papelera que la app pueda usar. Borra las copias definitivamente.",
   collection_source_error: "No se pudo leer {folder} en su origen de red: {error}",
   sources_add_collection: "Añadir carpeta a la colección",
+  // NFS sources and renaming on sources
+  sources_proto_nfs: "NFS (exportaciones de NAS y Linux)",
+  sources_nfs_export: "Exportación (opcional)",
+  sources_nfs_export_hint: "Por ejemplo /volume1/games. Si se deja vacío, las exportaciones del servidor aparecen como carpetas.",
+  sources_nfs_ids: "ID de usuario y grupo (opcional)",
+  sources_nfs_ids_hint: "Por ejemplo 1000:1000: el dueño de los archivos tal como lo conoce el servidor. NFS no tiene contraseña.",
+  sources_allow_rename: "Permitir renombrar",
+  sources_allow_rename_hint: "Permite que «Renombrar archivos» de la Biblioteca dé nombres legibles a los archivos de paquetes de aquí. Nunca se cambia nada más en el servidor y no se reemplaza ningún archivo.",
+  rename_state_not_allowed: "Renombrar está desactivado para esta fuente de red, así que conserva su nombre. Activa «Permitir renombrar» para ella en Fuentes de red.",
 };
 
 export default es;

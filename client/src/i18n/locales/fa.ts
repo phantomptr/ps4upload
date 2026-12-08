@@ -1396,6 +1396,15 @@ const fa: Translations = {
   err_no_trash: "این رایانه سطل زباله‌ای ندارد که برنامه بتواند از آن استفاده کند. به‌جای آن نسخه‌ها را برای همیشه حذف کنید.",
   collection_source_error: "خواندن {folder} از منبع شبکه ممکن نشد: {error}",
   sources_add_collection: "افزودن پوشه به مجموعه",
+  // NFS sources and renaming on sources
+  sources_proto_nfs: "NFS (اشتراک‌های NAS و Linux)",
+  sources_nfs_export: "اکسپورت (اختیاری)",
+  sources_nfs_export_hint: "مثل /volume1/games. اگر خالی بماند، اکسپورت‌های سرور به شکل پوشه نشان داده می‌شوند.",
+  sources_nfs_ids: "شناسهٔ کاربر و گروه (اختیاری)",
+  sources_nfs_ids_hint: "مثل 1000:1000: مالک فایل‌ها آن‌طور که سرور می‌شناسد. NFS رمز عبور ندارد.",
+  sources_allow_rename: "اجازهٔ تغییر نام",
+  sources_allow_rename_hint: "به «تغییر نام فایل‌ها» در کتابخانه اجازه می‌دهد به فایل‌های بستهٔ اینجا نام خوانا بدهد. هیچ چیز دیگری روی سرور هرگز تغییر نمی‌کند و هیچ فایلی جایگزین نمی‌شود.",
+  rename_state_not_allowed: "تغییر نام برای این منبع شبکه خاموش است، پس نامش را نگه می‌دارد. «اجازهٔ تغییر نام» را برای آن در منبع‌های شبکه روشن کنید.",
 };
 
 export default fa;

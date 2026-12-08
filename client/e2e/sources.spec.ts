@@ -97,3 +97,33 @@ test("adding a source checks the form and sends no password back to the page", a
   expect(saved).toMatchObject({ source: { name: "Home NAS", protocol: "smb", share: "games" }, password: "hunter2" });
   expect(errors).toEqual([]);
 });
+
+test("an NFS source takes an export and IDs, no password, and renaming stays off unless ticked", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  let saved: unknown = null;
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/sources" && req.method() === "POST") {
+      saved = JSON.parse(req.postData() ?? "{}");
+      return { body: { ...NAS, id: "nfs-1", protocol: "nfs", allow_rename: true } };
+    }
+    if (path === "/api/sources") return { body: { sources: [] } };
+    return undefined;
+  });
+  await openScreen(page, "/sources", "Network sources");
+  await page.getByRole("button", { name: "Add a source" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Kind of server").selectOption("nfs");
+  await dialog.getByLabel("Name", { exact: true }).fill("Linux box");
+  await dialog.getByLabel("Server", { exact: true }).fill("192.0.2.30");
+  await dialog.getByLabel("Export (optional)").fill("/srv/games");
+  await dialog.getByLabel("User and group ID (optional)").fill("1000:1000");
+  await expect(dialog.getByLabel("Password", { exact: true })).toHaveCount(0);
+  const allow = dialog.getByRole("checkbox", { name: /Allow renaming/ });
+  await expect(allow).not.toBeChecked();
+  await allow.check();
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect.poll(() => saved).toMatchObject({
+    source: { protocol: "nfs", share: "/srv/games", user: "1000:1000", allow_rename: true },
+  });
+  expect(errors).toEqual([]);
+});

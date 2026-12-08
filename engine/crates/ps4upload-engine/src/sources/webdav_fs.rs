@@ -276,6 +276,41 @@ impl WebdavFs {
     }
 
     /// The entries directly under `path`, excluding `path` itself.
+    async fn send(
+        &self,
+        method: &'static str,
+        path: &str,
+        headers: Vec<(&'static str, String)>,
+    ) -> Result<u16, RemoteError> {
+        let agent = self.dav.clone();
+        let base = self.base.clone();
+        let url = self.url(path);
+        let auth = self.auth.clone();
+        let host = self.host.clone();
+        tokio::task::spawn_blocking(move || {
+            let resp = run_dav(&agent, &base, &url, &host, &auth, |url| {
+                let mut req = ureq::http::Request::builder()
+                    .method(method)
+                    .uri(url)
+                    .header("User-Agent", "ps5upload");
+                for (k, v) in &headers {
+                    req = req.header(*k, v);
+                }
+                if let Some(a) = auth.header(method, url) {
+                    req = req.header("Authorization", a);
+                }
+                req.body(())
+                    .map_err(|e| RemoteError::Io(format!("{host}: {e}")))
+            })?;
+            match resp.status().as_u16() {
+                s @ (401 | 403) => Err(RemoteError::Auth(auth_reason(s))),
+                s => Ok(s),
+            }
+        })
+        .await
+        .map_err(|e| RemoteError::Io(format!("{e}")))?
+    }
+
     async fn entries(&self, path: &str) -> Result<Vec<Entry>, RemoteError> {
         let me = normal(path);
         let mut out: Vec<Entry> = self
@@ -769,6 +804,22 @@ impl RemoteFs for WebdavFs {
         }
         Ok(out)
     }
+
+    /// MOVE with `Overwrite: F`: the server itself refuses to replace (412).
+    async fn rename(&self, from: &str, to: &str) -> Result<(), RemoteError> {
+        let dest = self.url(&normal(to));
+        let headers = vec![("Destination", dest), ("Overwrite", "F".to_string())];
+        match self.send("MOVE", &normal(from), headers).await? {
+            200 | 201 | 204 => Ok(()),
+            412 => Err(RemoteError::Exists(format!("{to} already exists"))),
+            404 => Err(RemoteError::NotFound(format!("{from} not found"))),
+            409 => Err(RemoteError::NotFound(format!("no folder for {to}"))),
+            s => Err(RemoteError::Io(format!(
+                "{}: MOVE {from} returned HTTP {s}",
+                self.host
+            ))),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -995,6 +1046,21 @@ mod tests {
                 } else if line.starts_with("propfind /d") {
                     let body = r#"<?xml version="1.0"?><D:multistatus xmlns:D="DAV:"><D:response><D:href>/d/</D:href><D:propstat><D:prop><D:resourcetype><D:collection/></D:resourcetype></D:prop></D:propstat></D:response><D:response><D:href>/d/a%20b.bin</D:href><D:propstat><D:prop><D:resourcetype/><D:getcontentlength>1000</D:getcontentlength></D:prop></D:propstat></D:response><D:response><D:href>/d/sub/</D:href><D:propstat><D:prop><D:resourcetype><D:collection/></D:resourcetype></D:prop></D:propstat></D:response></D:multistatus>"#;
                     format!("HTTP/1.1 207 Multi-Status\r\nContent-Type: application/xml\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).into_bytes()
+                } else if line.starts_with("move /d/a%20b.bin") {
+                    // Never replaces: the client must say so, and a taken name is refused.
+                    let dest = text
+                        .lines()
+                        .find_map(|l| l.strip_prefix("destination: "))
+                        .unwrap_or("")
+                        .to_string();
+                    if !text.contains("overwrite: f") {
+                        b"HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec()
+                    } else if dest.trim_end_matches('/').ends_with("/d/sub") {
+                        b"HTTP/1.1 412 Precondition Failed\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec()
+                    } else {
+                        b"HTTP/1.1 201 Created\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                            .to_vec()
+                    }
                 } else if line.starts_with("get /d/a%20b.bin") {
                     let range = text
                         .lines()
@@ -1031,6 +1097,7 @@ mod tests {
             from_root: false,
             host_key: None,
             insecure_tls: false,
+            allow_rename: false,
         };
         // Wrong password: a clear sign-in error, not a listing.
         let bad = WebdavFs::connect(
@@ -1064,6 +1131,12 @@ mod tests {
         assert!(f.read_at(1000, 5).await.unwrap().is_empty());
         let walked = fs.walk("/d", 10).await.unwrap();
         assert!(walked.iter().any(|(p, _)| p == "a b.bin"));
+        // A rename asks the server never to replace, and a taken name comes back as such.
+        assert!(matches!(
+            fs.rename("/d/a b.bin", "/d/sub").await,
+            Err(RemoteError::Exists(_))
+        ));
+        fs.rename("/d/a b.bin", "/d/c.bin").await.unwrap();
     }
 
     /// A real server: `docker run -d -p 8088:80 -e AUTH_TYPE=Basic -e USERNAME=t -e PASSWORD=t

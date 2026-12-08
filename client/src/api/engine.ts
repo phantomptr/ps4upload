@@ -2015,7 +2015,8 @@ export type RenameState =
   | "duplicate"
   | "in_use"
   | "unreadable"
-  | "failed";
+  | "failed"
+  | "not_allowed";
 
 const RENAME_STATES: readonly RenameState[] = [
   "rename",
@@ -2026,6 +2027,7 @@ const RENAME_STATES: readonly RenameState[] = [
   "in_use",
   "unreadable",
   "failed",
+  "not_allowed",
 ];
 
 /** One package's new file name, and what happened or would happen. */
@@ -2282,9 +2284,9 @@ export async function cancelPackageBuild(id: string, opts?: RequestOptions): Pro
 
 // ─── Network sources: NAS and servers (SMB, FTP, FTPS, SFTP, WebDAV) ─────────────────────────────
 
-export type SourceProtocol = "smb" | "ftp" | "ftps" | "sftp" | "webdav" | "webdavs";
+export type SourceProtocol = "smb" | "ftp" | "ftps" | "sftp" | "webdav" | "webdavs" | "nfs";
 
-export const SOURCE_PROTOCOLS: readonly SourceProtocol[] = ["smb", "ftp", "ftps", "sftp", "webdav", "webdavs"];
+export const SOURCE_PROTOCOLS: readonly SourceProtocol[] = ["smb", "ftp", "ftps", "sftp", "webdav", "webdavs", "nfs"];
 
 /** A saved source as the engine lists it (never its password). */
 export interface Source {
@@ -2303,6 +2305,8 @@ export interface Source {
   hostKey: string;
   /** WebDAV over HTTPS: a self-signed certificate is accepted. */
   insecureTls: boolean;
+  /** Library's Rename may rename package files here (off unless turned on). */
+  allowRename: boolean;
   hasSecret: boolean;
 }
 
@@ -2317,6 +2321,7 @@ export interface SourceForm {
   startPath?: string;
   fromRoot?: boolean;
   insecureTls?: boolean;
+  allowRename?: boolean;
   password?: string;
   keyPem?: string;
   keyPassphrase?: string;
@@ -2339,6 +2344,7 @@ export function parseSource(v: unknown): Source | null {
     fromRoot: o.from_root === true,
     hostKey: str(o, "host_key") ?? "",
     insecureTls: o.insecure_tls === true,
+    allowRename: o.allow_rename === true,
     hasSecret: o.has_secret === true,
   };
 }
@@ -2356,6 +2362,7 @@ function sourceBody(form: SourceForm, id?: string): unknown {
       start_path: form.startPath ?? "",
       from_root: form.fromRoot ?? false,
       insecure_tls: form.insecureTls ?? false,
+      allow_rename: form.allowRename ?? false,
     },
     password: form.password || undefined,
     key_pem: form.keyPem || undefined,

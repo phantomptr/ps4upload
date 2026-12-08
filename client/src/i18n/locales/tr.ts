@@ -1396,6 +1396,15 @@ const tr: Translations = {
   err_no_trash: "Bu bilgisayarda uygulamanın kullanabileceği bir çöp kutusu yok. Bunun yerine kopyaları kalıcı olarak sil.",
   collection_source_error: "{folder} ağ kaynağında okunamadı: {error}",
   sources_add_collection: "Klasörü koleksiyona ekle",
+  // NFS sources and renaming on sources
+  sources_proto_nfs: "NFS (NAS ve Linux paylaşımları)",
+  sources_nfs_export: "Dışa aktarım (isteğe bağlı)",
+  sources_nfs_export_hint: "Örneğin /volume1/games. Boş bırakılırsa sunucunun dışa aktarımları klasör olarak görünür.",
+  sources_nfs_ids: "Kullanıcı ve grup kimliği (isteğe bağlı)",
+  sources_nfs_ids_hint: "Örneğin 1000:1000: sunucunun bildiği şekliyle dosyaların sahibi. NFS'nin parolası yoktur.",
+  sources_allow_rename: "Yeniden adlandırmaya izin ver",
+  sources_allow_rename_hint: "Kütüphane'deki \"Dosyaları yeniden adlandır\" özelliğinin buradaki paket dosyalarına okunabilir adlar vermesine izin verir. Sunucuda başka hiçbir şey asla değişmez ve hiçbir dosyanın yerine yazılmaz.",
+  rename_state_not_allowed: "Bu ağ kaynağında yeniden adlandırma kapalı, bu yüzden adı değişmiyor. Ağ kaynakları'nda bu kaynak için \"Yeniden adlandırmaya izin ver\" seçeneğini açın.",
 };
 
 export default tr;

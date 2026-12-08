@@ -164,7 +164,7 @@
   "POST /api/ps4/search/{id}/cancel": { "summary": "Stop a search on the PS4" },
   "POST /api/ps4/shutdown": { "summary": "Stop the helper (the PS4 stays on)" },
   "POST /api/ps4/uninstall": { "summary": "Uninstall a game, or only its update" },
-  "POST /api/sources": {"summary": "Save a network source (SMB, FTP, FTPS, SFTP, WebDAV); its password is stored encrypted"},
+  "POST /api/sources": {"summary": "Save a network source (SMB, FTP, FTPS, SFTP, WebDAV, NFS); its password is stored encrypted"},
   "POST /api/sources/browse": {"summary": "One page of a folder on a saved source"},
   "POST /api/sources/fetch": {"summary": "Copy a file or folder from a saved source to this computer"},
   "POST /api/sources/fetch/{id}/cancel": {"summary": "Stop a copy from a source"},
@@ -203,7 +203,7 @@
   "power": "Rest mode, reboot, power off.",
   "remote-play": "Remote Play: pairing, waking, and playing the PS4 in the app.",
   "saves": "Save data and its backups.",
-  "sources": "Network sources (NAS and servers over SMB, FTP, SFTP, WebDAV): saved, browsed, and read from for installs and uploads.",
+  "sources": "Network sources (NAS and servers over SMB, FTP, SFTP, WebDAV, NFS): saved, browsed, read from for installs and uploads, and package files renamed where allowed.",
   "storage": "What takes space on the PS4, and leftovers to clean up.",
   "transfers": "Uploads from this computer to the PS4."
  }

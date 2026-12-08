@@ -320,6 +320,23 @@ impl RemoteFs for SmbFs {
         out.sort_by(|a, b| a.0.cmp(&b.0));
         Ok(out)
     }
+
+    /// SMB's rename does not replace a file already there (it answers "name collision"); the
+    /// target is checked first all the same.
+    async fn rename(&self, from: &str, to: &str) -> Result<(), RemoteError> {
+        match self.stat(to).await {
+            Ok(_) => return Err(RemoteError::Exists(format!("{to} already exists"))),
+            Err(RemoteError::NotFound(_)) => {}
+            Err(e) => return Err(e),
+        }
+        self.finish_closes().await?;
+        let mut s = self.session.lock().await;
+        let (client, tree) = &mut *s;
+        client
+            .rename(tree, &share_path(from), &share_path(to))
+            .await
+            .map_err(|e| map_err(&self.host, e))
+    }
 }
 
 #[cfg(test)]

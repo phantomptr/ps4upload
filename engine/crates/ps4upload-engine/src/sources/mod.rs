@@ -5,7 +5,8 @@
 //! The engine resolves it against the saved sources ([`store`]) and reads it through
 //! [`RemoteFs`]: listing for the app's browser and the library scan, positioned reads for Stream
 //! & install (the package server serves it to the PS4 piece by piece) and for uploads to the PS4.
-//! Only reads: nothing here changes anything on a server.
+//! Reads, and one write: a rename (`RemoteFs::rename`, Library's Rename of package files), only
+//! on a source whose owner turned on "allow renaming", and never onto a name already taken.
 
 pub mod api;
 #[cfg(test)]
@@ -16,8 +17,10 @@ pub mod hints;
 pub mod host_key;
 mod http_digest;
 pub(crate) mod name_bytes;
+pub mod nfs_fs;
 pub mod path;
 pub mod pool;
+pub mod rename;
 pub mod sftp_fs;
 pub mod smb_fs;
 pub mod store;
@@ -125,6 +128,9 @@ pub enum RemoteError {
     /// The server (or this protocol) cannot do what was asked.
     #[error("{0}")]
     Unsupported(String),
+    /// A rename would replace something already there.
+    #[error("{0}")]
+    Exists(String),
     /// The server's identity (SFTP host key, FTPS certificate) is not the one the user accepted.
     #[error("Sign-in failed: {}", if *changed { "the server's key has changed since you last connected" } else { "unknown server key — accept it to connect" })]
     HostKey { fingerprint: String, changed: bool },
@@ -160,6 +166,14 @@ pub trait RemoteFs: Send + Sync {
         limit: usize,
         cancel: &std::sync::atomic::AtomicBool,
     ) -> Result<Vec<(String, Entry)>, RemoteError>;
+
+    /// Renames a file within the server. Never replaces anything: when `to` is already there it
+    /// fails with [`RemoteError::Exists`] and both stay as they were.
+    async fn rename(&self, from: &str, _to: &str) -> Result<(), RemoteError> {
+        Err(RemoteError::Unsupported(format!(
+            "this server cannot rename {from}"
+        )))
+    }
 }
 
 /// What a walk ends with when told to stop.
@@ -370,6 +384,19 @@ impl RemoteFs for MemFs {
             bytes,
             fail_reads: Arc::clone(&self.fail_reads),
         }))
+    }
+
+    async fn rename(&self, from: &str, to: &str) -> Result<(), RemoteError> {
+        let (from, to) = (normal(from), normal(to));
+        let mut files = self.files.lock().unwrap();
+        if files.contains_key(&to) {
+            return Err(RemoteError::Exists(format!("{to} already exists")));
+        }
+        let bytes = files
+            .remove(&from)
+            .ok_or_else(|| RemoteError::NotFound(format!("{from} not found")))?;
+        files.insert(to, bytes);
+        Ok(())
     }
 
     async fn walk_until(

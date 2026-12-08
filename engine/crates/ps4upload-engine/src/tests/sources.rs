@@ -174,3 +174,72 @@ async fn a_fetched_copy_is_removed_once_its_upload_is_done() {
     }
     panic!("the copy {} was not removed", local.display());
 }
+
+/// Library's Rename on a source: refused while the source does not allow it, then done with the
+/// source's rename, never onto a name already there.
+#[tokio::test(flavor = "multi_thread")]
+async fn packages_on_a_source_are_renamed_only_when_allowed_and_never_over_a_file() {
+    let pkg = fixture::bytes(&fixture::Pkg::default());
+    crate::sources::pool::testing::install_global(&[
+        ("/rename-test/a/x.pkg", pkg.as_slice()),
+        ("/rename-test/b/y.pkg", pkg.as_slice()),
+        (
+            "/rename-test/b/resident evil 2 [cusa33878] [v01.00] [game].pkg",
+            b"someone else's",
+        ),
+    ]);
+    let a = start(state(None)).await;
+    let form = |allow: bool| {
+        json!({ "source": {"name": "NAS", "protocol": "smb", "host": "10.0.0.7", "share": "g",
+                           "allow_rename": allow} })
+    };
+    let (_, v) = req(a, "POST", "/api/sources", &body(form(false))).await;
+    assert_eq!(v["allow_rename"], false);
+    let id = v["id"].as_str().unwrap().to_string();
+    let x = format!("remote://{id}/rename-test/a/x.pkg");
+    let y = format!("remote://{id}/rename-test/b/y.pkg");
+    let ask = |apply: bool| body(json!({ "paths": [x, y], "apply": apply }));
+
+    let (code, v) = req(a, "POST", "/api/library/rename", &ask(true)).await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["items"][0]["state"], "not_allowed", "{v}");
+    assert_eq!(v["renamed"], 0);
+
+    let (code, v) = req(a, "PUT", &format!("/api/sources/{id}"), &body(form(true))).await;
+    assert_eq!(
+        (code, v["allow_rename"].as_bool()),
+        (200, Some(true)),
+        "{v}"
+    );
+    let (_, v) = req(a, "POST", "/api/library/rename", &ask(false)).await;
+    let name = "Resident Evil 2 [CUSA33878] [v01.00] [Game].pkg";
+    assert_eq!(v["items"][0]["state"], "rename", "{v}");
+    assert_eq!(v["items"][0]["to"], name);
+    // The same name in another case is already in y's folder.
+    assert_eq!(v["items"][1]["state"], "exists", "{v}");
+
+    let (_, v) = req(a, "POST", "/api/library/rename", &ask(true)).await;
+    assert_eq!(v["renamed"], 1, "{v}");
+    assert_eq!(v["items"][0]["state"], "renamed");
+    let new_path = v["items"][0]["new_path"].as_str().unwrap().to_string();
+    assert_eq!(new_path, format!("remote://{id}/rename-test/a/{name}"));
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/sources/browse",
+        &body(json!({ "path": format!("remote://{id}/rename-test/a") })),
+    )
+    .await;
+    assert_eq!(code, 200);
+    assert_eq!(v["entries"][0]["name"], name, "{v}");
+    assert_eq!(v["entries"].as_array().unwrap().len(), 1);
+    // y and the file it would have replaced are as they were.
+    let (_, v) = req(
+        a,
+        "POST",
+        "/api/sources/browse",
+        &body(json!({ "path": format!("remote://{id}/rename-test/b") })),
+    )
+    .await;
+    assert_eq!(v["entries"].as_array().unwrap().len(), 2, "{v}");
+}

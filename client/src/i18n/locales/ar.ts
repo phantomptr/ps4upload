@@ -1396,6 +1396,15 @@ const ar: Translations = {
   err_no_trash: "لا توجد على هذا الكمبيوتر سلة مهملات يمكن للتطبيق استخدامها. احذف النسخ نهائيًا بدلًا من ذلك.",
   collection_source_error: "تعذّرت قراءة {folder} من مصدر الشبكة: {error}",
   sources_add_collection: "إضافة المجلد إلى المجموعة",
+  // NFS sources and renaming on sources
+  sources_proto_nfs: "NFS (مشاركات NAS وLinux)",
+  sources_nfs_export: "المشاركة (اختياري)",
+  sources_nfs_export_hint: "مثل /volume1/games. إذا تُرك فارغًا، تظهر مشاركات الخادم كمجلدات.",
+  sources_nfs_ids: "معرّف المستخدم والمجموعة (اختياري)",
+  sources_nfs_ids_hint: "مثل 1000:1000: مالك الملفات كما يعرفه الخادم. لا يستخدم NFS كلمة مرور.",
+  sources_allow_rename: "السماح بإعادة التسمية",
+  sources_allow_rename_hint: "يتيح لزر «إعادة تسمية الملفات» في المكتبة إعطاء ملفات الحزم هنا أسماء واضحة. لا يتغير أي شيء آخر على الخادم أبدًا، ولا يُستبدل أي ملف.",
+  rename_state_not_allowed: "إعادة التسمية متوقفة لمصدر الشبكة هذا، لذا يحتفظ باسمه. فعّل «السماح بإعادة التسمية» له في مصادر الشبكة.",
 };
 
 export default ar;

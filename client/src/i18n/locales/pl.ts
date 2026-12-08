@@ -1396,6 +1396,15 @@ const pl: Translations = {
   err_no_trash: "Ten komputer nie ma kosza, z którego aplikacja może korzystać. Zamiast tego usuń kopie na zawsze.",
   collection_source_error: "Nie udało się odczytać {folder} ze źródła sieciowego: {error}",
   sources_add_collection: "Dodaj folder do kolekcji",
+  // NFS sources and renaming on sources
+  sources_proto_nfs: "NFS (udziały NAS i Linux)",
+  sources_nfs_export: "Eksport (opcjonalnie)",
+  sources_nfs_export_hint: "Na przykład /volume1/games. Jeśli zostanie puste, eksporty serwera pokażą się jako foldery.",
+  sources_nfs_ids: "ID użytkownika i grupy (opcjonalnie)",
+  sources_nfs_ids_hint: "Na przykład 1000:1000: właściciel plików tak, jak zna go serwer. NFS nie ma hasła.",
+  sources_allow_rename: "Zezwalaj na zmianę nazw",
+  sources_allow_rename_hint: "Pozwala funkcji „Zmień nazwy plików” w Bibliotece nadawać tutejszym plikom pakietów czytelne nazwy. Nic innego na serwerze nigdy się nie zmienia i żaden plik nie zostaje zastąpiony.",
+  rename_state_not_allowed: "Zmiana nazw jest wyłączona dla tego źródła sieciowego, więc zachowuje swoją nazwę. Włącz dla niego „Zezwalaj na zmianę nazw” w Źródłach sieciowych.",
 };
 
 export default pl;

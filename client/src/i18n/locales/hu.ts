@@ -1396,6 +1396,15 @@ const hu: Translations = {
   err_no_trash: "Ezen a számítógépen nincs az app által használható lomtár. Töröld inkább véglegesen a másolatokat.",
   collection_source_error: "A(z) {folder} nem olvasható a hálózati forrásán: {error}",
   sources_add_collection: "Mappa hozzáadása a gyűjteményhez",
+  // NFS sources and renaming on sources
+  sources_proto_nfs: "NFS (NAS- és Linux-megosztások)",
+  sources_nfs_export: "Export (nem kötelező)",
+  sources_nfs_export_hint: "Például /volume1/games. Ha üresen marad, a szerver exportjai mappaként jelennek meg.",
+  sources_nfs_ids: "Felhasználó- és csoportazonosító (nem kötelező)",
+  sources_nfs_ids_hint: "Például 1000:1000: a fájlok tulajdonosa, ahogy a szerver ismeri. Az NFS-nek nincs jelszava.",
+  sources_allow_rename: "Átnevezés engedélyezése",
+  sources_allow_rename_hint: "A Könyvtár „Fájlok átnevezése” funkciója olvasható neveket adhat az itteni csomagfájloknak. A szerveren semmi más nem változik soha, és egyetlen fájlt sem ír felül.",
+  rename_state_not_allowed: "Ennél a hálózati forrásnál ki van kapcsolva az átnevezés, ezért megtartja a nevét. Kapcsold be hozzá az „Átnevezés engedélyezése” lehetőséget a Hálózati források között.",
 };
 
 export default hu;

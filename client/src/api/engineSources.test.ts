@@ -30,6 +30,8 @@ describe("network sources", () => {
     expect(list).toHaveLength(1);
     expect(list[0]).toMatchObject({ id: "nas-1", protocol: "smb", share: "games", hasSecret: true });
     expect(parseSource({ id: "x", protocol: "webdavs", insecure_tls: true })?.insecureTls).toBe(true);
+    expect(parseSource({ id: "n", protocol: "nfs", allow_rename: true })).toMatchObject({ protocol: "nfs", allowRename: true });
+    expect(parseSource({ id: "n", protocol: "nfs" })?.allowRename).toBe(false);
   });
 
   it("a test that needs a key accepted carries the fingerprint", async () => {

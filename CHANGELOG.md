@@ -16,6 +16,13 @@ What's new in PS4Upload, written for humans.
   Extra copies (the same package twice, or an older version of one you have newer) on this computer
   can be found and moved to the trash, and the whole list saved as CSV or JSON. It starts from the
   Library's folders. Not tried on a PS4 yet.
+- **NFS network sources.** Network sources can now be an NFS export on a NAS or a Linux server
+  (NFSv3; give the export and, if needed, a user and group ID like 1000:1000). Browse it, install
+  from it and scan it in Library like the other kinds. Not tried on a PS4 yet.
+- **Rename packages on a network source.** Library's Rename now also gives package files on a NAS
+  or server readable names, with the same patterns and preview. It only works on a source where
+  you turned on Allow renaming (off by default), and a file already there is never replaced. Not
+  tried on a real NAS yet.
 - **Upload an archive, extracted on the way.** In Files, pick a `.zip`, `.7z` or `.rar` (for a
   multi-part `.rar`, its first part) and its files land already unpacked in the folder you are in,
   with the archive's own folders. It is unpacked on your computer while it uploads, so the archive

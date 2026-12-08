@@ -1396,6 +1396,15 @@ const ja: Translations = {
   err_no_trash: "このコンピューターにはアプリが使えるゴミ箱がありません。代わりにコピーを完全に削除してください。",
   collection_source_error: "ネットワークソース上の {folder} を読み取れませんでした: {error}",
   sources_add_collection: "フォルダーをコレクションに追加",
+  // NFS sources and renaming on sources
+  sources_proto_nfs: "NFS（NAS や Linux のエクスポート）",
+  sources_nfs_export: "エクスポート（任意）",
+  sources_nfs_export_hint: "例: /volume1/games。空欄のままにすると、サーバーのエクスポートがフォルダーとして表示されます。",
+  sources_nfs_ids: "ユーザー ID とグループ ID（任意）",
+  sources_nfs_ids_hint: "例: 1000:1000。サーバーから見たファイルの所有者です。NFS にパスワードはありません。",
+  sources_allow_rename: "名前の変更を許可",
+  sources_allow_rename_hint: "ライブラリの「ファイル名を変更」で、ここにあるパッケージファイルにわかりやすい名前を付けられるようにします。サーバー上のほかのものが変更されることはなく、ファイルが置き換えられることもありません。",
+  rename_state_not_allowed: "このネットワークソースでは名前の変更がオフのため、名前は変わりません。ネットワークソースでこのソースの「名前の変更を許可」をオンにしてください。",
 };
 
 export default ja;

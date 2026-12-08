@@ -1396,6 +1396,15 @@ const it: Translations = {
   err_no_trash: "Questo computer non ha un cestino che l’app possa usare. Elimina invece le copie definitivamente.",
   collection_source_error: "Impossibile leggere {folder} sulla sua sorgente di rete: {error}",
   sources_add_collection: "Aggiungi la cartella alla raccolta",
+  // NFS sources and renaming on sources
+  sources_proto_nfs: "NFS (export di NAS e Linux)",
+  sources_nfs_export: "Export (facoltativo)",
+  sources_nfs_export_hint: "Ad esempio /volume1/games. Se lasciato vuoto, gli export del server appaiono come cartelle.",
+  sources_nfs_ids: "ID utente e gruppo (facoltativo)",
+  sources_nfs_ids_hint: "Ad esempio 1000:1000: il proprietario dei file come lo conosce il server. NFS non ha password.",
+  sources_allow_rename: "Consenti rinomina",
+  sources_allow_rename_hint: "Permette a «Rinomina file» della Libreria di dare nomi leggibili ai file dei pacchetti qui. Nient'altro sul server viene mai cambiato e nessun file viene sostituito.",
+  rename_state_not_allowed: "La rinomina è disattivata per questa sorgente di rete, quindi mantiene il suo nome. Attiva «Consenti rinomina» per questa sorgente in Sorgenti di rete.",
 };
 
 export default it;

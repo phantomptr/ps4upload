@@ -1396,6 +1396,15 @@ const id: Translations = {
   err_no_trash: "Komputer ini tidak punya tempat sampah yang bisa dipakai aplikasi. Hapus saja salinannya secara permanen.",
   collection_source_error: "Tidak bisa membaca {folder} di sumber jaringannya: {error}",
   sources_add_collection: "Tambahkan folder ke Koleksi",
+  // NFS sources and renaming on sources
+  sources_proto_nfs: "NFS (ekspor NAS dan Linux)",
+  sources_nfs_export: "Ekspor (opsional)",
+  sources_nfs_export_hint: "Misalnya /volume1/games. Jika dikosongkan, ekspor server tampil sebagai folder.",
+  sources_nfs_ids: "ID pengguna dan grup (opsional)",
+  sources_nfs_ids_hint: "Misalnya 1000:1000: pemilik file menurut server. NFS tidak memakai kata sandi.",
+  sources_allow_rename: "Izinkan ganti nama",
+  sources_allow_rename_hint: "Membiarkan \"Ganti nama file\" di Pustaka memberi nama yang mudah dibaca untuk file paket di sini. Tidak ada hal lain di server yang pernah diubah, dan tidak ada file yang ditimpa.",
+  rename_state_not_allowed: "Ganti nama dimatikan untuk sumber jaringan ini, jadi namanya tetap. Nyalakan \"Izinkan ganti nama\" untuknya di Sumber jaringan.",
 };
 
 export default id;

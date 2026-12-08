@@ -1396,6 +1396,15 @@ const de: Translations = {
   err_no_trash: "Dieser Computer hat keinen Papierkorb, den die App nutzen kann. Lösche die Kopien stattdessen endgültig.",
   collection_source_error: "{folder} auf der Netzwerkquelle konnte nicht gelesen werden: {error}",
   sources_add_collection: "Ordner zur Sammlung hinzufügen",
+  // NFS sources and renaming on sources
+  sources_proto_nfs: "NFS (NAS- und Linux-Freigaben)",
+  sources_nfs_export: "Exportpfad (optional)",
+  sources_nfs_export_hint: "Etwa /volume1/games. Bleibt es leer, erscheinen die Exporte des Servers als Ordner.",
+  sources_nfs_ids: "Benutzer- und Gruppen-ID (optional)",
+  sources_nfs_ids_hint: "Etwa 1000:1000: der Besitzer der Dateien, wie der Server ihn kennt. NFS hat kein Passwort.",
+  sources_allow_rename: "Umbenennen erlauben",
+  sources_allow_rename_hint: "Lässt „Dateien umbenennen“ in der Bibliothek den Paketdateien hier lesbare Namen geben. Sonst wird auf dem Server nie etwas geändert, und keine Datei wird ersetzt.",
+  rename_state_not_allowed: "Umbenennen ist für diese Netzwerkquelle aus, daher bleibt der Name. Schalte „Umbenennen erlauben“ für sie unter Netzwerkquellen ein.",
 };
 
 export default de;
