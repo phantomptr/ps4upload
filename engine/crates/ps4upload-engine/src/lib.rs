@@ -191,6 +191,10 @@ pub fn router(state: AppState) -> Router {
         .route("/api/transfers/{id}/cancel", post(api::transfer_cancel))
         .route("/api/transfers/{id}/retry", post(api::transfer_retry))
         .route("/api/ps4/logs", get(api::helper_log))
+        .route(
+            "/api/ps4/log-level",
+            get(api::log_level_get).post(api::log_level_set),
+        )
         .route("/api/ps4/jobs", get(api::jobs))
         .route("/api/ps4/jobs/{id}/cancel", post(api::job_cancel))
         .route(

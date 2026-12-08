@@ -470,6 +470,14 @@ impl Client {
         Ok(gen::FsReadResult::decode(&b)?)
     }
 
+    /// `log.level` (MgmtText JSON): `body` empty reads the helper's log levels, else sets them
+    /// (`{"level":1-5,"cats":{"transfer":5},"until_s":600}`). The reply is the setting now,
+    /// `{"ok":true,"level","cats","until_s"}`, or `{"ok":false,"err":"bad_request"}`.
+    pub async fn log_level(&self, console: &str, body: &[u8]) -> Result<Vec<u8>, Ava1Error> {
+        self.call(console, gen::METHOD_LOG_LEVEL, body, CALL_TIMEOUT)
+            .await
+    }
+
     /// `fs.freespace` of the drive holding `path`.
     pub async fn fs_freespace(
         &self,

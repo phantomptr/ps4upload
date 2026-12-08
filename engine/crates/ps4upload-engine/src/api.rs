@@ -477,6 +477,75 @@ pub async fn logs_recent(Query(q): Query<LogsQuery>) -> Response {
     Json(json!({ "lines": crate::logs::recent(limit) })).into_response()
 }
 
+#[derive(Deserialize)]
+pub struct LogLevelBody {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+    level: Option<Value>,
+    cats: Option<Value>,
+    until_s: Option<Value>,
+}
+
+/// `GET /api/ps4/log-level?addr=` reads the helper's log levels; `POST /api/ps4/log-level
+/// {addr, level?, cats?, until_s?}` sets them (levels 1 error .. 5 trace; a level above info
+/// ends after `until_s` seconds, at most a day). Answer: the helper's `{ok, level, cats, until_s}`.
+pub async fn log_level_get(State(st): State<AppState>, Query(q): Query<PathQuery>) -> Response {
+    log_level_call(&st, q.addr, Vec::new()).await
+}
+
+pub async fn log_level_set(State(st): State<AppState>, Json(b): Json<LogLevelBody>) -> Response {
+    let bad = || {
+        api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "level is 1-5, cats is {\"name\": 1-5}, until_s is seconds",
+        )
+    };
+    let mut m = serde_json::Map::new();
+    if let Some(l) = b.level {
+        let Some(l) = l.as_u64() else { return bad() };
+        m.insert("level".into(), json!(l.clamp(1, 5)));
+    }
+    if let Some(c) = b.cats {
+        let Some(c) = c.as_object() else { return bad() };
+        let mut cats = serde_json::Map::new();
+        for (k, v) in c {
+            let Some(v) = v.as_u64() else { return bad() };
+            cats.insert(k.clone(), json!(v.clamp(1, 5)));
+        }
+        m.insert("cats".into(), Value::Object(cats));
+    }
+    if let Some(u) = b.until_s {
+        let Some(u) = u.as_u64() else { return bad() };
+        m.insert("until_s".into(), json!(u.min(86_400)));
+    }
+    let body = serde_json::to_vec(&Value::Object(m)).unwrap_or_default();
+    log_level_call(&st, b.addr, body).await
+}
+
+async fn log_level_call(st: &AppState, addr: Option<String>, body: Vec<u8>) -> Response {
+    let (c, addr) = match client_and_addr(st, addr) {
+        Ok(v) => v,
+        Err(r) => return *r,
+    };
+    match c.log_level(&addr, &body).await {
+        Ok(reply) => match serde_json::from_slice::<Value>(&reply) {
+            Ok(v) if v.get("ok") == Some(&Value::Bool(true)) => Json(v).into_response(),
+            Ok(_) => api_err(
+                StatusCode::BAD_REQUEST,
+                "bad_request",
+                "the helper did not take that log level setting",
+            ),
+            Err(_) => api_err(
+                StatusCode::BAD_GATEWAY,
+                "unsupported",
+                "the helper's answer was not readable",
+            ),
+        },
+        Err(e) => ava1_err(&e),
+    }
+}
+
 /// The helper's logs `GET /api/ps4/logs` can show, by the name the app asks for.
 pub const HELPER_LOGS: &[(&str, &str)] = &[
     ("startup", "/data/ps4upload/startup.log"),

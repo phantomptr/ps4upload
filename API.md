@@ -36,6 +36,18 @@ only. JSON in and out unless noted. Errors: HTTP 4xx/5xx with `{"error": "<plain
 | `POST /api/ps4/fs/delete` `{"addr","path"}` | `{"job":"<id>"}` (a job, see Jobs) |
 | `GET /api/ps4/fs/download?addr=&path=` | the file's bytes (`application/octet-stream`, `Content-Disposition`) |
 
+## Helper log levels
+
+| Route | Answer |
+|---|---|
+| `GET /api/ps4/log-level?addr=` | `{"ok":true,"level":3,"cats":{"transfer":5},"until_s":540}` (the helper's setting now) |
+| `POST /api/ps4/log-level` `{"addr","level"?: 1-5,"cats"?: {"transfer": 5},"until_s"?: n}` | the same answer, after the change |
+
+Levels: 1 error, 2 warn, 3 info (default), 4 debug, 5 trace. Categories: general, api,
+connection, helper, pairing, transfer, install, cleanup, files, games, ui. A level above info
+ends after `until_s` seconds (at most a day); then everything is back at info. Lines go to the
+helper's `stderr.log`.
+
 ## Transfers (computer → PS4, resumable)
 
 | Route | Answer |
