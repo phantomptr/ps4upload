@@ -34,6 +34,4 @@ firmware are not tested yet.
   undone. Tested on a PS4 Pro.
 - **Library.** Choose folders of .pkg files on your computer and see them by game, with what each
   one is (game, update, add-on), its version and whether the PS4 has it, has an older version, or
-  is missing its game. Install one package, every newer update, or everything not on the PS4.
-  The scan was checked against a folder of packages and a PS4 Pro; the screen is not tried in the
-  app on a PS4 yet.
+  is missing its game. Install one package, every newer update, or everything not on the PS4. Tested on a PS4 Pro.
