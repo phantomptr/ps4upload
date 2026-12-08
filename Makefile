@@ -150,6 +150,7 @@ sync-version:
 release-check: test-scripts
 	node scripts/update-version.js --check
 	node scripts/i18n-coverage.mjs
+	node scripts/check-tauri-versions.mjs
 	@if command -v shellcheck >/dev/null; then shellcheck scripts/release/*.sh; else echo "shellcheck not installed: skipped"; fi
 
 test-scripts:
