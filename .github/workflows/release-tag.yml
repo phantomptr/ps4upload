@@ -192,7 +192,9 @@ jobs:
             echo "- main keeps its version files until the next PR (RELEASING.md, After a release)"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Dispatch publish
+      # docker-engine.yml builds the GHCR images. A release published as the latest at once is
+      # created with GITHUB_TOKEN, which fires no `release` event, so that run moves :latest too.
+      - name: Dispatch publish and docker-engine
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.version.outputs.tag }}
@@ -200,4 +202,9 @@ jobs:
         run: |
           set -euo pipefail
           gh workflow run publish.yml --ref "$TAG" -f tag="$TAG" -f prerelease="$PRERELEASE"
-          echo "- publish dispatched (pre-release: $PRERELEASE)" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$PRERELEASE" = true ]; then
+            gh workflow run docker-engine.yml --ref "$TAG" -f tag="$TAG"
+          else
+            gh workflow run docker-engine.yml --ref "$TAG" -f tag="$TAG" -f promote=true
+          fi
+          echo "- publish and docker-engine dispatched (pre-release: $PRERELEASE)" >> "$GITHUB_STEP_SUMMARY"

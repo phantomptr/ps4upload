@@ -1,0 +1,61 @@
+# The PS4Upload engine with the app built in: open http://<server>:19123 in a browser on your
+# network and use PS4Upload there, with no desktop app installed.
+# Build context is the REPO ROOT, not engine/:
+#   docker build -f engine/Dockerfile.webui -t ps4upload-engine-webui .
+# Published image (multi-arch, .github/workflows/docker-engine.yml):
+#   docker pull ghcr.io/phantomptr/ps4upload-engine-webui:latest
+#
+# Run it on a Linux server with engine/compose.yaml, or the same by hand:
+#   docker run -d --network host -v ps4upload-data:/data -v /srv/ps4/pkgs:/pkgs:ro \
+#     -e PS4UPLOAD_ALLOW_IP=192.168.1.0/24 ghcr.io/phantomptr/ps4upload-engine-webui
+# then open http://<this server's LAN address>:19123 from a computer PS4UPLOAD_ALLOW_IP lets in.
+#
+# In a browser, the app has no file picker for this server's files: type the path as the
+# container sees it (/pkgs/game.pkg for the folder mounted above). Downloads from the PS4 go to
+# the browser's own downloads.
+#
+# The settings, host networking and the security note are the same as engine/Dockerfile: read
+# them there. The web UI has NO password either.
+
+# ── Stage 1: the app (client/dist) ──────────────────────────────────────────
+FROM node:26.14.0-alpine@sha256:0b8e30cad39525bc7475b098af04fae90f37a981945a51bc129288087ec9129f AS frontend
+
+# The client at its place in the repo: its build reads ../VERSION and ../CHANGELOG.md.
+WORKDIR /repo/client
+COPY client/package.json client/package-lock.json ./
+RUN npm ci --silent --no-audit --no-fund
+COPY client/ .
+COPY VERSION CHANGELOG.md ../
+# Relative paths: the engine makes them absolute under its prefix (PS4UPLOAD_BASE_URL) when it
+# serves the page, so one image runs at any prefix.
+RUN npm run build:vite
+
+# ── Stage 2: the engine with the app inside ─────────────────────────────────
+FROM rust:1.100.1-alpine3.24@sha256:18f976945a72e7862f00f6aa3b3c96e4abb0db4316dbb098498b0eb1b936c915 AS builder
+
+# The bundled SQLite (rusqlite, the PS4's games list) is C: built against musl, linked static.
+RUN apk add --no-cache musl-dev gcc make
+
+WORKDIR /build
+COPY engine engine
+WORKDIR /build/engine
+# The app's files, baked into the binary by the `webui` feature (src/webui.rs).
+COPY --from=frontend /repo/client/dist/ ./crates/ps4upload-engine/webui/
+RUN cargo build --locked --release -p ps4upload-engine --features webui
+
+RUN mkdir -p /rootfs/tmp /rootfs-data/data && chmod 1777 /rootfs/tmp /rootfs-data/data
+
+# ── Stage 3: scratch ────────────────────────────────────────────────────────
+FROM scratch
+COPY LICENSE /LICENSE
+COPY --from=builder /build/engine/target/release/ps4upload-engine /ps4upload-engine
+COPY --from=builder /rootfs/ /
+COPY --from=builder --chown=65532:65532 /rootfs-data/ /
+ENV HOME=/data TMPDIR=/tmp PS4UPLOAD_DATA_DIR=/data PS4UPLOAD_BIND=0.0.0.0
+VOLUME ["/data"]
+EXPOSE 19123
+EXPOSE 19124
+USER 65532:65532
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD ["/ps4upload-engine", "--healthcheck"]
+ENTRYPOINT ["/ps4upload-engine"]

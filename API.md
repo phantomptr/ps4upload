@@ -1,7 +1,10 @@
 # PS4Upload engine API (v0.0.1 contract)
 
 The engine serves this on `http://127.0.0.1:19123` (`PS4UPLOAD_ENGINE_PORT`). No auth; loopback
-only. JSON in and out unless noted. Errors: HTTP 4xx/5xx with `{"error": "<plain message>",
+only, unless a self-hosted engine listens on the network (`PS4UPLOAD_BIND`) and lets other
+computers in (`PS4UPLOAD_ALLOW_IP`); anyone else gets 403 `not_allowed`, and so does a browser
+request from another site. `PS4UPLOAD_BASE_URL=/ps4` puts every route below `/ps4`. The Docker
+web UI image also serves the app at `/` (README, "Docker / web UI"). JSON in and out unless noted. Errors: HTTP 4xx/5xx with `{"error": "<plain message>",
 "reason": "<token>"}`. `reason` tokens the app acts on: `helper_not_running`, `not_paired`,
 `unsupported` (HTTP 501: the helper doesn't have it), `busy`, `bad_request`, `not_found`,
 `unreachable`. `addr` is the PS4's IP or host name.
@@ -10,7 +13,7 @@ only. JSON in and out unless noted. Errors: HTTP 4xx/5xx with `{"error": "<plain
 
 | Route | Answer |
 |---|---|
-| `GET /api/version` | `{"name":"ps4upload-engine","version":"0.0.1"}` |
+| `GET /api/version` | `{"name":"ps4upload-engine","version":"0.0.1","helper_bundled":true}` (`helper_bundled`: the helper is built into this engine) |
 | `GET /api/logs/recent?limit=200` | `{"lines":[{"ts":ms,"level":"info","source":"payload","message":"..."}]}` |
 | `GET /api/update/check[?refresh=1]` | `{"ok":true,"current":"0.0.1","latest":"0.0.2"\|null,"newer":bool,"url":"https://github.com/phantomptr/ps4upload/releases/tag/v0.0.2","prerelease":bool,"published_at","checked_at":unix_s}`; GitHub not answering: 502 `unreachable` |
 

@@ -1,0 +1,452 @@
+name: docker-engine
+
+# Builds the two engine images from the repo root:
+#   - ps4upload-engine        (engine/Dockerfile)       the engine alone
+#   - ps4upload-engine-webui  (engine/Dockerfile.webui) the engine with the app built in, for a
+#                                                       browser on the network
+#
+# A pull request that touches the engine, the client, the Dockerfiles or this workflow, and every
+# push to main: both images are built for amd64 and run (scripts/docker-smoke.sh). Nothing is
+# pushed and the token is read-only.
+#
+# A release tag (vX.Y.Z): the tag is checked against VERSION (as publish.yml does), the helper
+# (payload/ps4upload.elf) is built with the PS4 Payload SDK and staged for the engine to carry,
+# each image is built natively on amd64 and arm64, run, pushed by digest and joined into one
+# multi-arch :X.Y.Z on ghcr.io. Releases go out as pre-releases (publish.yml), so a tag publishes
+# only :X.Y.Z; :latest and :X.Y move when the release is promoted (`release: released`, the
+# `promote` job). `docker pull ...:latest` never gets a build nobody has tried on a PS4.
+#
+# release-tag.yml pushes its tag with GITHUB_TOKEN, which fires no `push` workflow, so it
+# dispatches this one. By hand:
+#   gh workflow run docker-engine.yml --ref vX.Y.Z -f tag=vX.Y.Z            # publish a tag
+#   gh workflow run docker-engine.yml --ref vX.Y.Z -f tag=vX.Y.Z -f promote=true
+#   gh workflow run docker-engine.yml                                       # build and test only
+#
+# The tag reaches shell commands only through env, and is checked against a pattern before
+# anything uses it.
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    paths:
+      - 'engine/**'
+      - 'client/**'
+      - '.dockerignore'
+      - 'scripts/docker-smoke.sh'
+      - '.github/workflows/docker-engine.yml'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish (e.g. v0.0.2). It must exist. Empty: build and smoke-test both images, publish nothing."
+        required: false
+        default: ""
+      promote:
+        description: "Also move :latest and :X.Y to this version once its images are pushed (for a release published as the latest at once)"
+        type: boolean
+        default: false
+  # A pre-release promoted to a release: its images get :latest and :X.Y. Nothing is rebuilt.
+  release:
+    types: [released]
+
+# Read-only by default; only the jobs that push to ghcr.io ask for packages: write.
+permissions:
+  contents: read
+
+# The promotion run gets its own group: it shares the tag's ref, and sharing the build run's
+# group would cancel an image build still running when the release is promoted.
+concurrency:
+  group: docker-engine-${{ github.event_name == 'release' && 'promote-' || '' }}${{ github.event.inputs.tag || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ── Build and run both images (amd64), push nothing ──────────────────────
+  verify:
+    if: >-
+      github.event_name == 'pull_request' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_dispatch' && github.event.inputs.tag == '')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: engine, file: engine/Dockerfile, smoke: "" }
+          - { name: engine-webui, file: engine/Dockerfile.webui, smoke: "--webui" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      # No helper here (it needs the PS4 Payload SDK; ci.yml builds it): the image builds and
+      # runs without one. The release jobs below build it in.
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: ${{ matrix.file }}
+          platforms: linux/amd64
+          push: false
+          load: true
+          tags: ps4upload-${{ matrix.name }}:smoke
+          cache-from: type=gha,scope=${{ matrix.name }}
+          # Written by a push to main only; a pull request reads main's layers.
+          cache-to: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') && format('type=gha,mode=min,scope={0}', matrix.name) || '' }}
+
+      - name: Smoke-test the image
+        env:
+          SMOKE_IMAGE: ps4upload-${{ matrix.name }}:smoke
+          SMOKE_FLAG: ${{ matrix.smoke }}
+        run: scripts/docker-smoke.sh "$SMOKE_IMAGE" ${SMOKE_FLAG:+"$SMOKE_FLAG"}
+
+      - name: Smoke-test the same image under a URL prefix
+        env:
+          SMOKE_IMAGE: ps4upload-${{ matrix.name }}:smoke
+          SMOKE_FLAG: ${{ matrix.smoke }}
+          SMOKE_BASE_PATH: /ps4
+        run: scripts/docker-smoke.sh "$SMOKE_IMAGE" ${SMOKE_FLAG:+"$SMOKE_FLAG"}
+
+  # ── Check the tag once; hand the trusted values to the jobs that publish ──
+  resolve:
+    if: >-
+      github.event_name == 'release' ||
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) ||
+      (github.event_name == 'workflow_dispatch' && github.event.inputs.tag != '')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.t.outputs.tag }}
+      version: ${{ steps.t.outputs.version }}
+      major_minor: ${{ steps.t.outputs.major_minor }}
+      image: ${{ steps.t.outputs.image }}
+      image_webui: ${{ steps.t.outputs.image_webui }}
+    steps:
+      - name: The tag is vX.Y.Z
+        id: t
+        env:
+          INPUT_TAG: ${{ github.event.inputs.tag || github.event.release.tag_name || github.ref_name }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          if ! printf '%s' "$INPUT_TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::'$INPUT_TAG' is not a vX.Y.Z tag"
+            exit 1
+          fi
+          version="${INPUT_TAG#v}"
+          owner_lc="$(printf '%s' "$OWNER" | tr '[:upper:]' '[:lower:]')"
+          {
+            echo "tag=$INPUT_TAG"
+            echo "version=$version"
+            echo "major_minor=${version%.*}"
+            echo "image=ghcr.io/${owner_lc}/ps4upload-engine"
+            echo "image_webui=ghcr.io/${owner_lc}/ps4upload-engine-webui"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          ref: ${{ steps.t.outputs.tag }}
+
+      # Every file takes its version from VERSION: an image tagged for one version that reports
+      # another is what this stops (the same check as publish.yml).
+      - name: Tag must match VERSION
+        env:
+          TAG: ${{ steps.t.outputs.tag }}
+        run: |
+          set -euo pipefail
+          expected="$(tr -d '[:space:]' < VERSION)"
+          if [ "v$expected" != "$TAG" ]; then
+            echo "::error::VERSION says '$expected' but the tag is '$TAG'. A pushed tag cannot be moved: cut the next version."
+            exit 1
+          fi
+
+  # ── The helper the images carry (as publish.yml's build-payload builds it) ─
+  build-payload:
+    needs: resolve
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: recursive
+          ref: ${{ needs.resolve.outputs.tag }}
+
+      - name: Install the PS4 Payload SDK
+        run: |
+          set -euo pipefail
+          sudo apt-get update -q
+          sudo apt-get install -y -q clang lld llvm
+          sudo -E USE_SUDO=1 bash scripts/install-ps4-sdk.sh
+
+      - name: Build the helper
+        run: make payload PS4_PAYLOAD_SDK=/opt/ps4-payload-sdk
+
+      - name: Check the helper
+        run: |
+          set -euo pipefail
+          elf=payload/ps4upload.elf
+          test -s "$elf"
+          file "$elf" | tee /dev/stderr | grep -q 'ELF 64-bit LSB'
+          strings "$elf" | grep -F "$(cat VERSION)" >/dev/null || {
+            echo "::error::the helper does not carry VERSION $(cat VERSION)"
+            exit 1
+          }
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ps4upload-docker-helper
+          path: payload/ps4upload.elf
+          if-no-files-found: error
+          retention-days: 1
+
+  # ── Per image and architecture: build natively, run, push by digest ───────
+  build:
+    needs: [resolve, build-payload]
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ${{ matrix.arch.os }}
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        variant:
+          - { name: engine, file: engine/Dockerfile, smoke: "" }
+          - { name: engine-webui, file: engine/Dockerfile.webui, smoke: "--webui" }
+        arch:
+          - { os: ubuntu-24.04, platform: linux/amd64, pair: linux-amd64 }
+          - { os: ubuntu-24.04-arm, platform: linux/arm64, pair: linux-arm64 }
+    env:
+      IMAGE: ${{ matrix.variant.name == 'engine' && needs.resolve.outputs.image || needs.resolve.outputs.image_webui }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          ref: ${{ needs.resolve.outputs.tag }}
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: ps4upload-docker-helper
+          path: ${{ runner.temp }}/helper
+
+      # The engine's build carries the helper from here (it rides along in `COPY engine`).
+      - name: Stage the helper for the engine
+        env:
+          HELPER_DIR: ${{ runner.temp }}/helper
+        run: |
+          set -euo pipefail
+          mkdir -p engine/crates/ps4upload-engine/payload
+          cp -v "$HELPER_DIR/ps4upload.elf" engine/crates/ps4upload-engine/payload/ps4upload.elf
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
+        id: meta
+        with:
+          images: ${{ env.IMAGE }}
+
+      # Built and run before anything is pushed: a tag cannot be moved, so a broken image would
+      # need a new release.
+      - name: Build for the smoke test
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: ${{ matrix.variant.file }}
+          platforms: ${{ matrix.arch.platform }}
+          load: true
+          tags: ps4upload-smoke:local
+          cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache-${{ matrix.arch.pair }}
+
+      - name: Smoke-test the image
+        env:
+          SMOKE_FLAG: ${{ matrix.variant.smoke }}
+          SMOKE_EXPECT_HELPER: "1"
+        run: scripts/docker-smoke.sh ps4upload-smoke:local ${SMOKE_FLAG:+"$SMOKE_FLAG"}
+
+      - name: Build and push by digest
+        id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: ${{ matrix.variant.file }}
+          platforms: ${{ matrix.arch.platform }}
+          labels: ${{ steps.meta.outputs.labels }}
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache-${{ matrix.arch.pair }}
+          cache-to: type=registry,ref=${{ env.IMAGE }}:buildcache-${{ matrix.arch.pair }},mode=max
+
+      - name: Export the digest
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/digests"
+          touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: digests-${{ matrix.variant.name }}-${{ matrix.arch.pair }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  # ── Join each image's two architectures into :X.Y.Z ──────────────────────
+  merge:
+    needs: [resolve, build]
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        name: [engine, engine-webui]
+    env:
+      IMAGE: ${{ matrix.name == 'engine' && needs.resolve.outputs.image || needs.resolve.outputs.image_webui }}
+      VERSION: ${{ needs.resolve.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          path: ${{ runner.temp }}/digests
+          pattern: digests-${{ matrix.name }}-linux-*
+          merge-multiple: true
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create and push the multi-arch :X.Y.Z
+        working-directory: ${{ runner.temp }}/digests
+        run: |
+          set -euo pipefail
+          n="$(find . -maxdepth 1 -type f | wc -l)"
+          [ "$n" -eq 2 ] || { echo "::error::expected 2 digests (amd64, arm64), found $n"; exit 1; }
+          refs=()
+          for d in *; do refs+=("${IMAGE}@sha256:${d}"); done
+          docker buildx imagetools create -t "${IMAGE}:${VERSION}" "${refs[@]}"
+
+      - name: Inspect
+        run: docker buildx imagetools inspect "${IMAGE}:${VERSION}"
+
+  # ── A pre-release became a release: :latest and :X.Y move to it ──────────
+  # On `release: released`, and on a dispatch with promote=true after that run's images are
+  # pushed. Nothing is rebuilt: the :X.Y.Z manifests are re-tagged. Never moves backwards.
+  promote:
+    needs: [resolve, merge]
+    if: >-
+      always() && needs.resolve.result == 'success' &&
+      (github.event_name == 'release' ||
+       (github.event_name == 'workflow_dispatch' && github.event.inputs.promote == 'true' &&
+        needs.merge.result == 'success'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    env:
+      TAG: ${{ needs.resolve.outputs.tag }}
+      VERSION: ${{ needs.resolve.outputs.version }}
+      MAJOR_MINOR: ${{ needs.resolve.outputs.major_minor }}
+      IMAGES: ${{ needs.resolve.outputs.image }} ${{ needs.resolve.outputs.image_webui }}
+    steps:
+      # :latest follows the release page: on a promote=true dispatch the images can be ready
+      # before publish.yml has made the release.
+      - name: Wait until the release is published and not a pre-release
+        id: release
+        timeout-minutes: 50
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          state=""
+          for _ in $(seq 1 90); do
+            state="$(gh release view "$TAG" --json isPrerelease,isDraft \
+              --jq '"prerelease=\(.isPrerelease) draft=\(.isDraft)"' 2>/dev/null || true)"
+            [ "$state" = "prerelease=false draft=false" ] && break
+            echo "release $TAG: ${state:-not there yet}; waiting"
+            sleep 30
+          done
+          if [ "$state" != "prerelease=false draft=false" ]; then
+            echo "::error::$TAG is not a published full release after 45 minutes (${state:-no release}); :latest was not moved. Once it is promoted, re-run this job."
+            exit 1
+          fi
+          lower() {
+            [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -n 1)" = "$1" ]
+          }
+          latest_tag="$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)"
+          move_latest=true
+          if lower "$VERSION" "${latest_tag#v}"; then
+            move_latest=false
+            echo "::notice::$VERSION is older than the latest release ($latest_tag): :latest stays"
+          fi
+          line_top="$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" \
+            --jq '.[] | select((.draft | not) and (.prerelease | not)) | .tag_name' \
+            | sed 's/^v//' | awk -v p="$MAJOR_MINOR." 'index($0, p) == 1' | sort -V | tail -n 1)"
+          move_line=true
+          if [ -n "$line_top" ] && lower "$VERSION" "$line_top"; then
+            move_line=false
+            echo "::notice::$VERSION is older than $line_top: :$MAJOR_MINOR stays"
+          fi
+          {
+            echo "move_latest=$move_latest"
+            echo "move_line=$move_line"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Wait until both images are published
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          for image in $IMAGES; do
+            for attempt in $(seq 1 20); do
+              docker buildx imagetools inspect "${image}:${VERSION}" >/dev/null 2>&1 && break
+              if [ "$attempt" -eq 20 ]; then
+                echo "::error::${image}:${VERSION} was not published after 10 minutes: did the tag's docker-engine run fail? :latest was not moved."
+                exit 1
+              fi
+              echo "${image}:${VERSION}: not there yet; waiting"
+              sleep 30
+            done
+          done
+
+      - name: Retag both images as latest and X.Y
+        env:
+          MOVE_LATEST: ${{ steps.release.outputs.move_latest }}
+          MOVE_LINE: ${{ steps.release.outputs.move_line }}
+        run: |
+          set -euo pipefail
+          for image in $IMAGES; do
+            tags=()
+            if [ "$MOVE_LATEST" = true ]; then tags+=(-t "${image}:latest"); fi
+            if [ "$MOVE_LINE" = true ]; then tags+=(-t "${image}:${MAJOR_MINOR}"); fi
+            if [ "${#tags[@]}" -eq 0 ]; then
+              echo "${image}: nothing to move for ${VERSION}"
+              continue
+            fi
+            docker buildx imagetools create "${tags[@]}" "${image}:${VERSION}"
+          done

@@ -48,6 +48,20 @@ scripts/release/verify-release.sh v0.0.1 --promote
    `SHA256SUMS`. Its last job runs `verify-release.sh --deep`. See "What publish checks" below.
 6. **Promote** after a PS4 test: `scripts/release/verify-release.sh v0.0.1 --promote`.
 
+### Docker images
+
+`release-tag` also dispatches `docker-engine.yml` at the tag. It checks the tag against
+`VERSION`, builds the helper, builds `ghcr.io/phantomptr/ps4upload-engine` and
+`ghcr.io/phantomptr/ps4upload-engine-webui` on amd64 and arm64, runs each one
+(`scripts/docker-smoke.sh`) and pushes `:0.0.1`. Promoting the release moves `:latest` and `:0.0`
+to it (the workflow's `promote` job, on the `released` event); a release published as the latest
+at once moves them in the same run. Again by hand:
+`gh workflow run docker-engine.yml --ref v0.0.1 -f tag=v0.0.1`.
+
+The first push creates both packages as **private**. Once, in the owner's GitHub account:
+Packages, each package, Package settings, Change visibility to Public (and check that the
+package is linked to this repository), or `docker pull` asks everyone to log in.
+
 ### What a release carries
 
 The list is `scripts/release/expected-assets.sh`; `publish.yml` and `verify-release.sh` both read it.

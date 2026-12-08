@@ -1,7 +1,8 @@
 //! PS4Upload's engine: a small HTTP API on 127.0.0.1:19123 (`PS4UPLOAD_ENGINE_PORT`) that the app
 //! talks to, and that talks to the PS4 (DDP discovery, the payload loader, the helper over AVA1).
 //!
-//! No authentication (the owner's choice): it listens on loopback only.
+//! No authentication (the owner's choice): it listens on loopback only, unless a self-hosted
+//! engine is told otherwise (`net` module: `PS4UPLOAD_BIND`, `PS4UPLOAD_ALLOW_IP`).
 //!
 //! The routes are docs/API.md (the v0.1 contract). Errors are JSON: `{"error": "<message>",
 //! "reason": "<token>"}` (`helper_not_running`, `not_paired`, `unsupported`, `busy`,
@@ -15,11 +16,14 @@ pub mod ftp_fetch;
 pub mod games;
 pub mod library;
 pub mod logs;
+pub mod net;
 pub mod payloads;
 pub mod pkg_host;
 pub mod saves;
 pub mod transfers;
 pub mod update;
+#[cfg(feature = "webui")]
+pub mod webui;
 
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -294,14 +298,63 @@ fn cors() -> tower_http::cors::CorsLayer {
         .expose_headers([header::HeaderName::from_static("x-ps4-code")])
 }
 
-/// Serves the API on `listener` until the task is dropped.
+/// Serves the API on `listener` until the task is dropped: loopback callers only, at the root.
 pub async fn serve(listener: tokio::net::TcpListener, state: AppState) -> std::io::Result<()> {
-    axum::serve(listener, router(state)).await
+    serve_with(listener, state, net::NetConfig::default()).await
+}
+
+/// [`serve`] with the network settings (`net` module): who else may call, and the URL prefix.
+pub async fn serve_with(
+    listener: tokio::net::TcpListener,
+    state: AppState,
+    cfg: net::NetConfig,
+) -> std::io::Result<()> {
+    axum::serve(
+        listener,
+        app(state, &cfg).into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .await
+}
+
+/// The whole service: the API ([`router`]), the app's own pages with the `webui` feature, both
+/// under the URL prefix, behind the guard (`net::guard`). Served with the peer's address
+/// (`into_make_service_with_connect_info`), which the guard reads.
+pub fn app(state: AppState, cfg: &net::NetConfig) -> Router {
+    let api = router(state);
+    #[cfg(feature = "webui")]
+    let api = {
+        let base = cfg.base.clone();
+        api.fallback(move |req: axum::extract::Request| webui::spa_fallback(base.clone(), req))
+    };
+    let app = if cfg.base.is_empty() {
+        api
+    } else {
+        let routed = Router::new().nest(&cfg.base, api);
+        // `<prefix>/` is not inside the nested router: answer it as the nested root.
+        #[cfg(feature = "webui")]
+        let routed = {
+            let base = cfg.base.clone();
+            routed.route(
+                &format!("{}/", cfg.base),
+                get(move || async move { webui::index_response(&base) }),
+            )
+        };
+        routed
+    };
+    app.layer(axum::middleware::from_fn_with_state(
+        cfg.clone(),
+        net::guard,
+    ))
 }
 
 /// `GET /api/version`
 async fn version() -> Json<serde_json::Value> {
-    Json(json!({ "name": "ps4upload-engine", "version": VERSION }))
+    Json(json!({
+        "name": "ps4upload-engine",
+        "version": VERSION,
+        // The helper is built into this engine (build.rs); the Docker release checks it.
+        "helper_bundled": bundled_helper().is_some(),
+    }))
 }
 
 #[derive(Deserialize)]
@@ -652,7 +705,17 @@ pub fn send_payload_cli(args: &[String]) -> i32 {
 
 pub const USAGE: &str = "usage:
   ps4upload-engine                       serve the API on 127.0.0.1:19123 (PS4UPLOAD_ENGINE_PORT)
-  ps4upload-engine send-payload --host <ip> [--port 9021] <file.elf>";
+  ps4upload-engine send-payload --host <ip> [--port 9021] <file.elf>
+  ps4upload-engine --healthcheck         exit 0 when the engine on this computer answers
+
+settings (environment):
+  PS4UPLOAD_ENGINE_PORT  the port (19123)
+  PS4UPLOAD_BIND         the address to listen on (127.0.0.1; 0.0.0.0 for every interface)
+  PS4UPLOAD_ALLOW_IP     other computers that may use it: addresses or ranges, comma-separated
+                         (192.168.1.0/24). The engine has no password: a network you trust only.
+  PS4UPLOAD_BASE_URL     a path to answer under (/ps4), behind a reverse proxy
+  PS4UPLOAD_DATA_DIR     the data folder
+  PS4UPLOAD_HELPER_ELF   the helper to send (ps4upload.elf)";
 
 #[cfg(test)]
 mod tests;

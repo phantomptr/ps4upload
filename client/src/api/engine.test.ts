@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   ENGINE_URL,
+  LOCAL_ENGINE_URL,
+  engineUrlFor,
   EngineError,
   cancelJob,
   cancelTransfer,
@@ -1068,5 +1070,24 @@ describe("package library", () => {
     const err = await failure(scanLibrary("/nope", undefined, { fetchImpl }));
     expect(err.status).toBe(404);
     expect(err.reason).toBe("not_found");
+  });
+});
+
+describe("engineUrlFor", () => {
+  const page = (content: string | null) => ({
+    querySelector: () =>
+      content === null ? null : ({ getAttribute: () => content } as unknown as Element),
+  });
+
+  it("is the local engine outside a page the engine served", () => {
+    expect(engineUrlFor(undefined, undefined)).toBe(LOCAL_ENGINE_URL);
+    expect(engineUrlFor(page(null), "http://127.0.0.1:1430")).toBe(LOCAL_ENGINE_URL);
+    expect(ENGINE_URL).toBe(LOCAL_ENGINE_URL);
+  });
+
+  it("is the page's own engine, under its prefix, in the web UI", () => {
+    expect(engineUrlFor(page(""), "http://nas.local:19123")).toBe("http://nas.local:19123");
+    expect(engineUrlFor(page("/ps4"), "https://home.example")).toBe("https://home.example/ps4");
+    expect(engineUrlFor(page("/ps4/"), "https://home.example")).toBe("https://home.example/ps4");
   });
 });
