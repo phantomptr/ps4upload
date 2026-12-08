@@ -17,7 +17,7 @@ import { watchInstallCopies } from "../lib/pickedFiles";
 import { explainError, explainInstallCode } from "../lib/errorText";
 import { useActivity } from "./activity";
 import { tr } from "./lang";
-import {
+import { isPackageLink,
   installReducer,
   newItems,
   nextToRun,
@@ -133,7 +133,8 @@ async function runOne(item: InstallItem): Promise<void> {
   dispatch({ type: "starting", id });
   logAction(`install: start ${item.name} (${item.source})`);
   const activity = useActivity.getState();
-  const act = activity.start(item.source === "computer" ? "install" : "install_file", item.name, {
+  const kind = item.source === "computer" ? (isPackageLink(item.path) ? "install_link" : "install") : "install_file";
+  const act = activity.start(kind, item.name, {
     addr: item.addr,
     detail: item.path,
     totalBytes: item.size || undefined,

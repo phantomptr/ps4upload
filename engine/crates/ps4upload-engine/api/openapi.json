@@ -13,28 +13,6 @@
       }
     },
     "schemas": {
-      "AddBody": {
-        "properties": {
-          "addr": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "x-aliases": [
-              "host",
-              "console"
-            ]
-          },
-          "src": {
-            "description": "A cheat (.json/.shn/.mc4) or patch (.xml) file on this computer, named as GoldHEN expects.",
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "type": "object"
-      },
       "AddOn": {
         "properties": {
           "content_id": {
@@ -265,6 +243,166 @@
         "description": "Written by hand in the engine: the source has no field list for this.",
         "x-rust-type": "Client"
       },
+      "Connection": {
+        "properties": {
+          "from_root": {
+            "description": "SFTP and FTP: paths are the server's own, from its `/` (as an SSH or FTP client shows\nthem), so the start folder and browsing can be anywhere the account may read. Off (every\nconnection saved before 9.11, which the missing field reads as): paths are under the\nfolder the server signs in to, so `/` is that folder and nothing above it is reachable.\nLinks saved under those paths stay valid only while it is off.",
+            "type": "boolean"
+          },
+          "host": {
+            "type": "string"
+          },
+          "host_key": {
+            "description": "SFTP: the host-key fingerprint the user accepted (\"SHA256:…\").",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "insecure_tls": {
+            "description": "WebDAV over HTTPS: accept the server's certificate without verifying it (a NAS with a\nself-signed certificate). Never a default.",
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "port": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "protocol": {
+            "$ref": "#/components/schemas/Protocol"
+          },
+          "share": {
+            "description": "SMB only: the share the paths live in.",
+            "type": "string"
+          },
+          "start_path": {
+            "type": "string"
+          },
+          "user": {
+            "description": "Empty = guest (SMB) or anonymous (FTP).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "protocol",
+          "host",
+          "port",
+          "share",
+          "user",
+          "start_path",
+          "from_root",
+          "host_key",
+          "insecure_tls"
+        ],
+        "type": "object"
+      },
+      "ConnectionBody": {
+        "properties": {
+          "id": {
+            "description": "Editing a saved connection: a form without a new secret borrows the saved one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "key_passphrase": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "key_pem": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "password": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "$ref": "#/components/schemas/ConnectionInput",
+            "x-aliases": [
+              "connection"
+            ]
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "type": "object"
+      },
+      "ConnectionInput": {
+        "properties": {
+          "from_root": {
+            "description": "SFTP/FTP: paths from the server's `/` ([`Connection::from_root`]).",
+            "type": "boolean"
+          },
+          "host": {
+            "type": "string"
+          },
+          "insecure_tls": {
+            "description": "WebDAV over HTTPS: accept a self-signed certificate.",
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "port": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "protocol": {
+            "$ref": "#/components/schemas/Protocol"
+          },
+          "share": {
+            "type": "string"
+          },
+          "start_path": {
+            "type": "string"
+          },
+          "user": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "protocol",
+          "host"
+        ],
+        "type": "object"
+      },
+      "ConnectionView": {
+        "allOf": [
+          {
+            "properties": {
+              "has_secret": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "has_secret"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/components/schemas/Connection"
+          }
+        ]
+      },
       "DiskUsageBody": {
         "properties": {
           "addr": {
@@ -328,6 +466,25 @@
         ],
         "type": "object"
       },
+      "FetchBody": {
+        "properties": {
+          "dest_dir": {
+            "description": "A folder on this computer; left out, one of the engine's own.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "path": {
+            "description": "The file or folder on a saved source (`remote://<id>/<path>`).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "type": "object"
+      },
       "Game": {
         "properties": {
           "add_ons": {
@@ -381,6 +538,17 @@
           "installed_at",
           "location",
           "add_ons"
+        ],
+        "type": "object"
+      },
+      "HostKeyBody": {
+        "properties": {
+          "fingerprint": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "fingerprint"
         ],
         "type": "object"
       },
@@ -487,6 +655,23 @@
           "level",
           "source",
           "message"
+        ],
+        "type": "object"
+      },
+      "ListBody": {
+        "properties": {
+          "cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
         ],
         "type": "object"
       },
@@ -732,6 +917,17 @@
         ],
         "type": "object"
       },
+      "Protocol": {
+        "enum": [
+          "smb",
+          "ftp",
+          "ftps",
+          "sftp",
+          "webdav",
+          "webdavs"
+        ],
+        "type": "string"
+      },
       "RegistBody": {
         "properties": {
           "account_id": {
@@ -758,6 +954,43 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "Release": {
+        "properties": {
+          "asset": {
+            "description": "The file a download would take (\"\" = none that fits).",
+            "type": "string"
+          },
+          "asset_url": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "prerelease": {
+            "type": "boolean"
+          },
+          "published_at": {
+            "type": "string"
+          },
+          "size": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "tag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "tag",
+          "name",
+          "prerelease",
+          "published_at",
+          "asset",
+          "asset_url",
+          "size"
+        ],
         "type": "object"
       },
       "RenameItem": {
@@ -792,6 +1025,27 @@
           "to",
           "new_path",
           "state"
+        ],
+        "type": "object"
+      },
+      "Repo": {
+        "description": "One community repository of cheat files.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "url": {
+            "description": "Its page, for the app's link.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "url"
         ],
         "type": "object"
       },
@@ -963,6 +1217,21 @@
         },
         "type": "object"
       },
+      "Share": {
+        "properties": {
+          "comment": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "comment"
+        ],
+        "type": "object"
+      },
       "StartBody": {
         "properties": {
           "addr": {
@@ -992,6 +1261,15 @@
         },
         "type": "object"
       },
+      "State": {
+        "enum": [
+          "running",
+          "done",
+          "failed",
+          "cancelled"
+        ],
+        "type": "string"
+      },
       "StreamBody": {
         "properties": {
           "addr": {
@@ -1005,7 +1283,7 @@
             ]
           },
           "src": {
-            "description": "The .pkg on this computer.",
+            "description": "The .pkg on this computer, or on a saved source (`remote://<id>/<path>`).",
             "type": [
               "string",
               "null"
@@ -1069,6 +1347,64 @@
         },
         "type": "object"
       },
+      "View": {
+        "description": "One fetch as `GET /api/sources/fetch/{id}` shows it.",
+        "properties": {
+          "bytes_done": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "bytes_total": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "dest": {
+            "description": "The folder it goes into.",
+            "type": "string"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "files_done": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "files_total": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "local_path": {
+            "description": "The copy itself once there: the file, or the folder named like the source's.",
+            "type": "string"
+          },
+          "src": {
+            "description": "What is copied (`remote://...`).",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/State"
+          }
+        },
+        "required": [
+          "id",
+          "src",
+          "dest",
+          "local_path",
+          "state",
+          "bytes_done",
+          "bytes_total",
+          "files_done",
+          "files_total",
+          "error"
+        ],
+        "type": "object"
+      },
       "Written": {
         "description": "The finished report.",
         "properties": {
@@ -1109,6 +1445,98 @@
             ]
           },
           "to": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "engine.cheat_repos.DownloadBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "filename": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "repo_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "engine.cheats.AddBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "src": {
+            "description": "A cheat (.json/.shn/.mc4) or patch (.xml) file on this computer, named as GoldHEN expects.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "engine.payload_catalog.AddBody": {
+        "properties": {
+          "asset_hint": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "catalog_id": {
+            "description": "A catalog entry's id: its repository and file, as the catalog has them.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "description": "Or a repository's page, `https://github.com/<owner>/<repo>` (or a Gitea one).",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "engine.payload_catalog.DownloadBody": {
+        "properties": {
+          "tag": {
+            "description": "The release to take; left out, the newest that has a file to send (pre-releases too\nwhen the source has nothing else).",
             "type": [
               "string",
               "null"
@@ -1214,6 +1642,107 @@
             "name": "addr",
             "required": false
           },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/cheats/repos": {
+      "get": {
+        "description": "`GET /api/cheats/repos` → `{\"repos\":[{id, name, url}]}`.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "repos": {
+                      "items": {
+                        "$ref": "#/components/schemas/Repo"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The community cheat repositories the app reads",
+        "tags": [
+          "cheats"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/cheats/repos/search": {
+      "get": {
+        "description": "`GET /api/cheats/repos/search?q=` → `{\"entries\":[{filename, game_title, format, repo_id,\ntitle_id, game_version}], \"truncated\", \"failed\":[...]}`: PS4 cheat files whose name or game\nmatches `q` (case does not matter).",
+        "parameters": [
+          {
+            "description": "Part of a title ID or a game's name; empty lists everything (up to the limit).",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "entries": {},
+                    "failed": {},
+                    "truncated": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Find PS4 cheat files in the community repositories by title ID or game name",
+        "tags": [
+          "cheats"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
           "response_schema": "literal"
         }
       }
@@ -2156,6 +2685,487 @@
         }
       }
     },
+    "/api/payloads/catalog": {
+      "get": {
+        "description": "`GET /api/payloads/catalog` → `{\"payloads\":[{id, name, role, host, owner, repo, asset_hint,\nhomepage, releases_url}]}`.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "payloads": {
+                      "items": {
+                        "x-rust-type": "_"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Known PS4 payloads, with their project and release pages (links only)",
+        "tags": [
+          "payloads"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/payloads/sources": {
+      "get": {
+        "description": "`GET /api/payloads/sources` → `{\"sources\":[{id, name, host, owner, repo, asset_hint,\nreleases_url, current, versions:[{tag, file, path, size, downloaded_at}]}]}`.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "sources": {
+                      "items": {
+                        "x-rust-type": "_"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "503": {
+            "$ref": "#/components/responses/Error",
+            "description": "Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The payload sources the user added, with their downloaded versions",
+        "tags": [
+          "payloads"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      },
+      "post": {
+        "description": "`POST /api/payloads/sources {catalog_id}` or `{url, name?, asset_hint?}` → the source (as\nlisted). The same repository twice: 409 `exists`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.payload_catalog.AddBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error",
+            "description": "Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Add a payload source: a catalog entry or a GitHub/Gitea repository",
+        "tags": [
+          "payloads"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/payloads/sources/{id}": {
+      "delete": {
+        "description": "`DELETE /api/payloads/sources/{id}`: forgets the source and its downloaded copies.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error",
+            "description": "Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Forget a payload source and its downloaded copies",
+        "tags": [
+          "payloads"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/payloads/sources/{id}/download": {
+      "post": {
+        "description": "`POST /api/payloads/sources/{id}/download {tag?}` → the source (as listed), the download now\n`current`: send its `path` with `POST /api/ps4/payloads/send`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.payload_catalog.DownloadBody"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error",
+            "description": "Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Download a release's payload file to this computer (it becomes current)",
+        "tags": [
+          "payloads"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/payloads/sources/{id}/releases": {
+      "get": {
+        "description": "`GET /api/payloads/sources/{id}/releases` → `{\"releases\":[{tag, name, prerelease,\npublished_at, asset, asset_url, size}]}`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "releases": {
+                      "items": {
+                        "$ref": "#/components/schemas/Release"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error",
+            "description": "Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "A payload source's releases",
+        "tags": [
+          "payloads"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/payloads/sources/{id}/rollback": {
+      "post": {
+        "description": "`POST /api/payloads/sources/{id}/rollback {tag?}` → the source (as listed): the kept copy\nbefore the current one (or `tag`) is current again. Nothing kept to go back to: 409 `none`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.payload_catalog.DownloadBody"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error",
+            "description": "Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Make the kept copy before the current one current again",
+        "tags": [
+          "payloads"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/payloads/updates": {
+      "get": {
+        "description": "`GET /api/payloads/updates` → the last check (`checked_at` null before the first).",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The last payload update check",
+        "tags": [
+          "payloads"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/payloads/updates/check": {
+      "post": {
+        "description": "`POST /api/payloads/updates/check` → `{\"checked_at\", \"updates\":[{id, name, current, latest,\nnewer, error?}]}`: each source with a download, against its newest release.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "checked_at": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "updates": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "503": {
+            "$ref": "#/components/responses/Error",
+            "description": "Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Check each downloaded payload source for a newer release",
+        "tags": [
+          "payloads"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/ps4/apps/launch": {
       "post": {
         "description": "`POST /api/ps4/apps/launch {addr, title_id}` → `{ok:true, app_id}`; 403 `experimental_off`\nunless Settings › Experimental turned it on.",
@@ -2772,7 +3782,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AddBody"
+                "$ref": "#/components/schemas/engine.cheats.AddBody"
               }
             }
           },
@@ -2816,6 +3826,154 @@
           }
         },
         "summary": "Upload a GoldHEN cheat file",
+        "tags": [
+          "cheats"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/cheats/available": {
+      "get": {
+        "description": "`GET /api/ps4/cheats/available?addr=` → `{\"games\":[{title_id, name, version, entries:[{...,\n\"matches\"}]}], \"failed\":[...]}`: for each game installed on the PS4, the cheat files the\nrepositories have for it; `matches` = made for the installed version. Games with none are\nleft out.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "failed": {},
+                    "games": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The repositories' cheat files for each game installed on the PS4",
+        "tags": [
+          "cheats"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/cheats/download": {
+      "post": {
+        "description": "`POST /api/ps4/cheats/download {addr, repo_id, filename}` → what `POST /api/ps4/cheats/add`\nanswers (`{id, dest, title_id, version, format, local}`): the file is fetched from its\nrepository to this computer and its upload queued to where GoldHEN reads it.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.cheat_repos.DownloadBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "dest": {
+                      "type": "string"
+                    },
+                    "format": {},
+                    "id": {},
+                    "title_id": {},
+                    "version": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Download a repository's cheat file and add it to the PS4 (as cheats/add)",
         "tags": [
           "cheats"
         ],
@@ -3982,14 +5140,6 @@
             "$ref": "#/components/responses/Error",
             "description": "Refused by the engine's address, Origin or Host guards."
           },
-          "404": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not found"
-          },
-          "500": {
-            "$ref": "#/components/responses/Error",
-            "description": "Engine error"
-          },
           "default": {
             "$ref": "#/components/responses/Error",
             "description": "Any other failure, in the same shape."
@@ -4228,7 +5378,7 @@
     },
     "/api/ps4/install/stream": {
       "post": {
-        "description": "`POST /api/ps4/install/stream {addr, src}` → `{ok:true, task, content_id, title_id, type,\nsize, patch, url}`: the PS4's installer downloads `src` from this computer and installs it.\nProgress: `GET /api/ps4/install/status`.",
+        "description": "`POST /api/ps4/install/stream {addr, src}` → `{ok:true, task, content_id, title_id, type,\nsize, patch, url}`: the PS4's installer downloads `src` from this computer and installs it.\n`src` may be on a saved network source (`remote://<id>/<path>`): the engine passes it on from\nthere as the PS4 reads it. Or an http(s) link: the PS4 downloads it from there itself. Progress: `GET /api/ps4/install/status`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -4255,6 +5405,10 @@
           "403": {
             "$ref": "#/components/responses/Error",
             "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
           },
           "500": {
             "$ref": "#/components/responses/Error",
@@ -6477,6 +7631,686 @@
         }
       }
     },
+    "/api/sources": {
+      "get": {
+        "description": "`GET /api/sources` → `{sources:[{id, name, protocol, host, port, share, user, start_path,\nfrom_root, host_key, insecure_tls, has_secret}]}`. Never a password.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "sources": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The saved network sources (never their passwords)",
+        "tags": [
+          "sources"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      },
+      "post": {
+        "description": "`POST /api/sources {source:{name, protocol, host, port?, share?, user?, start_path?,\nfrom_root?, insecure_tls?}, password?, key_pem?, key_passphrase?}` → the saved source.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectionBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionView"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Save a network source (SMB, FTP, FTPS, SFTP, WebDAV); its password is stored encrypted",
+        "tags": [
+          "sources"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "struct"
+        }
+      }
+    },
+    "/api/sources/browse": {
+      "post": {
+        "description": "`POST /api/sources/browse {path: \"remote://<id>/<folder>\", cursor?}` → `{entries:[{name,\nis_dir, size, mtime}], next_cursor}`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ListBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "One page of a folder on a saved source",
+        "tags": [
+          "sources"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/sources/fetch": {
+      "post": {
+        "description": "`POST /api/sources/fetch {path, dest_dir?}` → `{id, dest, local_path}`: starts copying a file\nor folder from a saved source to this computer.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FetchBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "dest": {},
+                    "id": {},
+                    "local_path": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Copy a file or folder from a saved source to this computer",
+        "tags": [
+          "sources"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/sources/fetch/{id}": {
+      "get": {
+        "description": "`GET /api/sources/fetch/{id}` → the fetch ([`View`]).",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/View"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "How a copy from a source is going",
+        "tags": [
+          "sources"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "struct"
+        }
+      }
+    },
+    "/api/sources/fetch/{id}/cancel": {
+      "post": {
+        "description": "`POST /api/sources/fetch/{id}/cancel`: stops a running fetch; a cut-off file is removed.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Stop a copy from a source",
+        "tags": [
+          "sources"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/sources/shares": {
+      "post": {
+        "description": "`POST /api/sources/shares` (the add body): the shares of a server not saved yet.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectionBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "shares": {
+                      "items": {
+                        "$ref": "#/components/schemas/Share"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The shares of an SMB server not saved yet",
+        "tags": [
+          "sources"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/sources/test": {
+      "post": {
+        "description": "`POST /api/sources/test` (the add body, and `id` when editing): tries a source before it is\nsaved.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectionBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Try a source before saving it: sign in and list its start folder",
+        "tags": [
+          "sources"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/sources/{id}": {
+      "delete": {
+        "description": "`DELETE /api/sources/{id}`",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Forget a saved source",
+        "tags": [
+          "sources"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      },
+      "put": {
+        "description": "`PUT /api/sources/{id}` (the same body; no password keeps the saved one).",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectionBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionView"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Change a saved source (no password keeps the saved one)",
+        "tags": [
+          "sources"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "struct"
+        }
+      }
+    },
+    "/api/sources/{id}/host-key": {
+      "post": {
+        "description": "`POST /api/sources/{id}/host-key {fingerprint}`: trusts the server key the user accepted.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HostKeyBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Trust the server key (SFTP host key, FTPS or WebDAV certificate) the user accepted",
+        "tags": [
+          "sources"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/sources/{id}/shares": {
+      "get": {
+        "description": "`GET /api/sources/{id}/shares` → `{shares:[{name, comment}]}` (SMB only).",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "shares": {
+                      "items": {
+                        "$ref": "#/components/schemas/Share"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The shares an SMB source offers",
+        "tags": [
+          "sources"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/sources/{id}/test": {
+      "post": {
+        "description": "`POST /api/sources/{id}/test` → `{ok:true}` or `{ok:false, error, reason, hint?, host_key?}`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Try a saved source: sign in and list its start folder",
+        "tags": [
+          "sources"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/transfers": {
       "get": {
         "description": "`GET /api/transfers`",
@@ -7119,6 +8953,10 @@
     },
     {
       "name": "settings"
+    },
+    {
+      "description": "Network sources (NAS and servers over SMB, FTP, SFTP, WebDAV): saved, browsed, and read from for installs and uploads.",
+      "name": "sources"
     },
     {
       "description": "What takes space on the PS4, and leftovers to clean up.",

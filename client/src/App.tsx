@@ -25,6 +25,7 @@ import Logs from "./screens/Logs";
 import McpApi from "./screens/McpApi";
 import Payloads from "./screens/Payloads";
 import Settings from "./screens/Settings";
+import Sources from "./screens/Sources";
 import Thanks from "./screens/Thanks";
 import Transfers from "./screens/Transfers";
 import { useConsolesStore } from "./state/consoles";
@@ -61,6 +62,7 @@ export default function App() {
         <Route path="/changelog" element={<Changelog />} />
         <Route path="/thanks" element={<Thanks />} />
         <Route path="/first-run" element={<FirstRun />} />
+        <Route path="/sources" element={<Sources />} />
         <Route path="*" element={<StartScreen />} />
       </Route>
     </Routes>

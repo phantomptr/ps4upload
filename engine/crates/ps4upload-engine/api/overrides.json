@@ -1,6 +1,7 @@
 {
  "families": {
   "/api/bugreport": "engine",
+  "/api/cheats": "cheats",
   "/api/consoles": "consoles",
   "/api/fpkg": "packages",
   "/api/library": "library",
@@ -8,6 +9,7 @@
   "/api/mcp": "mcp",
   "/api/openapi.json": "engine",
   "/api/payload": "payloads",
+  "/api/payloads": "payloads",
   "/api/ps4": "consoles",
   "/api/ps4/apps": "games",
   "/api/ps4/captures": "captures",
@@ -28,6 +30,7 @@
   "/api/ps4/temps": "hardware",
   "/api/ps4/uninstall": "install",
   "/api/ps4/volumes": "console-files",
+  "/api/sources": "sources",
   "/api/transfers": "transfers",
   "/api/update": "engine",
   "/api/version": "engine",
@@ -38,7 +41,11 @@
  },
  "routes": {
   "DELETE /api/ps4/rp/forget": { "summary": "Forget the Remote Play pairing with a PS4" },
+  "DELETE /api/payloads/sources/{id}": {"summary": "Forget a payload source and its downloaded copies"},
+  "DELETE /api/sources/{id}": {"summary": "Forget a saved source"},
   "DELETE /mcp": { "summary": "End an MCP session (there is none to end: always 204)" },
+  "GET /api/cheats/repos": {"summary": "The community cheat repositories the app reads"},
+  "GET /api/cheats/repos/search": {"summary": "Find PS4 cheat files in the community repositories by title ID or game name"},
   "GET /api/consoles/discover": { "summary": "Find the PS4s on the local network" },
   "GET /api/fpkg/builds": { "summary": "The package builds this engine knows of, newest first" },
   "GET /api/fpkg/builds/{id}": { "summary": "How a package build stands" },
@@ -55,6 +62,10 @@
    "summary": "This API, described in OpenAPI 3.1",
    "responses": { "200": { "description": "This document.", "content": { "application/json": { "schema": { "type": "object" } } } } }
   },
+  "GET /api/payloads/catalog": {"summary": "Known PS4 payloads, with their project and release pages (links only)"},
+  "GET /api/payloads/sources": {"summary": "The payload sources the user added, with their downloaded versions"},
+  "GET /api/payloads/sources/{id}/releases": {"summary": "A payload source's releases"},
+  "GET /api/payloads/updates": {"summary": "The last payload update check"},
   "GET /api/ps4/apps/running": { "summary": "Whether a game or app runs on the PS4" },
   "GET /api/ps4/captures": { "summary": "The screenshots and video clips on the PS4, newest first" },
   "GET /api/ps4/captures/file": {
@@ -66,6 +77,7 @@
    "responses": { "200": { "description": "The picture (image/jpeg or image/png).", "content": { "application/octet-stream": { "schema": { "type": "string", "contentEncoding": "binary" } } } } }
   },
   "GET /api/ps4/cheats": { "summary": "The installed games that have GoldHEN cheat or patch files" },
+  "GET /api/ps4/cheats/available": {"summary": "The repositories' cheat files for each game installed on the PS4"},
   "GET /api/ps4/cleanup/scan/{id}": { "summary": "How a cleanup scan stands, and the leftovers once it is done" },
   "GET /api/ps4/disk-usage/{id}": { "summary": "How a disk usage walk stands, and its folders once it is done" },
   "GET /api/ps4/fs/download": {
@@ -90,6 +102,9 @@
   "GET /api/ps4/status": { "summary": "Whether the helper runs on the PS4 and answers this engine" },
   "GET /api/ps4/temps": { "summary": "The PS4's temperatures" },
   "GET /api/ps4/volumes": { "summary": "The PS4's drives" },
+  "GET /api/sources": {"summary": "The saved network sources (never their passwords)"},
+  "GET /api/sources/fetch/{id}": {"summary": "How a copy from a source is going"},
+  "GET /api/sources/{id}/shares": {"summary": "The shares an SMB source offers"},
   "GET /api/transfers": { "summary": "The uploads and how each stands" },
   "GET /api/update/check": { "summary": "Whether a newer PS4Upload is out" },
   "GET /api/version": { "summary": "The engine's version" },
@@ -102,7 +117,12 @@
   "POST /api/payload/send": { "summary": "Send an ELF, or the helper built into the engine, to the PS4's loader" },
   "POST /api/ps4/apps/launch": { "summary": "Launch a title (experimental, off unless turned on; not safe yet)" },
   "POST /api/ps4/apps/stop": { "summary": "Close the running title (experimental, off unless turned on; not safe yet)" },
+  "POST /api/payloads/sources": {"summary": "Add a payload source: a catalog entry or a GitHub/Gitea repository"},
+  "POST /api/payloads/sources/{id}/download": {"summary": "Download a release's payload file to this computer (it becomes current)"},
+  "POST /api/payloads/sources/{id}/rollback": {"summary": "Make the kept copy before the current one current again"},
+  "POST /api/payloads/updates/check": {"summary": "Check each downloaded payload source for a newer release"},
   "POST /api/ps4/cheats/add": { "summary": "Upload a GoldHEN cheat file" },
+  "POST /api/ps4/cheats/download": {"summary": "Download a repository's cheat file and add it to the PS4 (as cheats/add)"},
   "POST /api/ps4/cleanup/delete": { "summary": "Delete leftovers the cleanup rules allow (a job each)" },
   "POST /api/ps4/cleanup/scan": { "summary": "Start looking for leftovers in the PS4's data folder" },
   "POST /api/ps4/cleanup/scan/{id}/cancel": { "summary": "Stop a cleanup scan" },
@@ -130,6 +150,14 @@
   "POST /api/ps4/search/{id}/cancel": { "summary": "Stop a search on the PS4" },
   "POST /api/ps4/shutdown": { "summary": "Stop the helper (the PS4 stays on)" },
   "POST /api/ps4/uninstall": { "summary": "Uninstall a game, or only its update" },
+  "POST /api/sources": {"summary": "Save a network source (SMB, FTP, FTPS, SFTP, WebDAV); its password is stored encrypted"},
+  "POST /api/sources/browse": {"summary": "One page of a folder on a saved source"},
+  "POST /api/sources/fetch": {"summary": "Copy a file or folder from a saved source to this computer"},
+  "POST /api/sources/fetch/{id}/cancel": {"summary": "Stop a copy from a source"},
+  "POST /api/sources/shares": {"summary": "The shares of an SMB server not saved yet"},
+  "POST /api/sources/test": {"summary": "Try a source before saving it: sign in and list its start folder"},
+  "POST /api/sources/{id}/host-key": {"summary": "Trust the server key (SFTP host key, FTPS or WebDAV certificate) the user accepted"},
+  "POST /api/sources/{id}/test": {"summary": "Try a saved source: sign in and list its start folder"},
   "POST /api/transfers": { "summary": "Queue an upload of a file or folder to the PS4" },
   "POST /api/transfers/archive": { "summary": "Queue an upload of a .zip, .7z or .rar, extracted on the way" },
   "POST /api/transfers/archive/check": { "summary": "What an archive holds and whether it fits on the PS4" },
@@ -137,7 +165,8 @@
   "POST /api/transfers/{id}/retry": { "summary": "Start a failed or cancelled upload again, resuming" },
   "POST /mcp": { "summary": "The MCP server: one JSON-RPC message, or a batch" },
   "PUT /api/mcp/access": { "summary": "Let AI assistants change things, or only look" },
-  "PUT /api/settings/experimental": { "summary": "Turn experimental features on or off (the owner's; agents cannot)" }
+  "PUT /api/settings/experimental": { "summary": "Turn experimental features on or off (the owner's; agents cannot)" },
+  "PUT /api/sources/{id}": {"summary": "Change a saved source (no password keeps the saved one)"}
  },
  "schemas": {},
  "tags": {
@@ -158,6 +187,7 @@
   "power": "Rest mode, reboot, power off.",
   "remote-play": "Remote Play: pairing, waking, and playing the PS4 in the app.",
   "saves": "Save data and its backups.",
+  "sources": "Network sources (NAS and servers over SMB, FTP, SFTP, WebDAV): saved, browsed, and read from for installs and uploads.",
   "storage": "What takes space on the PS4, and leftovers to clean up.",
   "transfers": "Uploads from this computer to the PS4."
  }

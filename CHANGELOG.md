@@ -47,6 +47,24 @@ What's new in PS4Upload, written for humans.
   screen, and then the PS4 has to be restarted by hand: turn it on only if you accept that. The
   AI assistant tools `games_launch` and `games_stop` work only while it is on, and an assistant
   can't turn it on. Not tested on a PS4 since that crash.
+- **Payload catalog, sources and updates.** Payloads lists known PS4 payloads with links to their
+  projects. Add one (or any GitHub or Gitea repository) as a source to download its newest
+  release's PS4 file and send it, check all of them for updates in one click, and go back to the
+  version before if a new one misbehaves. Nothing is downloaded until you ask. Not tried on a PS4
+  yet.
+- **Find cheats online.** On Cheats, "Look for my games" lists the cheat files the community
+  repositories (GoldHEN's cheat repository and the HEN cheats collection) have for the games on
+  your PS4, the ones for your installed version first, and a search finds others by title ID or
+  name. Add puts one where GoldHEN reads it. Not tried on a PS4 yet.
+- **Install from a link.** Paste an http or https link to a .pkg on the Install screen: the PS4
+  downloads it straight from there. The usual checks before an install (space, firmware, already
+  installed) still run, reading only the package's size and first bytes. Not tried on a PS4 yet.
+- **Network sources.** Save your NAS or another computer (SMB, FTP, FTPS, SFTP or WebDAV) with
+  Test, and browse it in the app. A package on it installs on the PS4 straight from the source
+  (Stream & install reads it as the PS4 asks, nothing is copied first), Library can scan a folder
+  on it like one on this computer, and any file or folder on it can be sent to the PS4 (copied
+  here first, then uploaded). Passwords are stored encrypted on this computer and never shown or
+  logged. Not tried on a PS4 yet.
 - **Home.** Once a PS4 is added the app opens on Home: the PS4's name, model and firmware, whether
   the helper runs (with Send or Update right there), free space on each drive, temperatures,
   whether a game is open, what is running now, your last few Activity entries, and one-click ways

@@ -59,6 +59,15 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
   archive_rar_missing: "err_archive_rar_missing",
   // Making a package on this computer (lib/packageBuild.ts).
   ...PACKAGE_REASON_KEYS,
+  // Network sources
+  source_auth: "err_source_auth",
+  source_host_key: "err_source_host_key",
+  source_unreachable: "err_source_unreachable",
+  too_many: "err_too_many",
+  // Install from a link
+  link_unreachable: "err_link_unreachable",
+  // Cheat repositories and payload sources
+  repos_unreachable: "err_repos_unreachable",
 };
 
 /** Remote Play's own words for reasons other screens word more generally: there, "busy" is a

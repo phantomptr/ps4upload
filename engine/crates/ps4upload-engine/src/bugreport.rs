@@ -433,6 +433,15 @@ pub async fn build(
         ("report.md".to_string(), red.text(&md).into_bytes()),
         ("logs/engine.log".to_string(), engine_log.into_bytes()),
         ("logs/app.jsonl".to_string(), app_log.into_bytes()),
+        // Saved network sources: kinds and servers, never passwords, user names or paths.
+        (
+            "sources.json".to_string(),
+            red.text(
+                &serde_json::to_string_pretty(&crate::sources::api::diag_summary())
+                    .unwrap_or_default(),
+            )
+            .into_bytes(),
+        ),
     ];
     all.append(&mut files);
 

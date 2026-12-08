@@ -26,7 +26,15 @@ export type ActivityKind =
   /** Files deleted on the PS4 (captures, cleanup). */
   | "delete"
   /** A PS4 package made on this computer. */
-  | "make_package";
+  | "make_package"
+  /** A file or folder copied from a network source to this computer (before its upload). */
+  | "source_fetch"
+  /** Install from a link: the PS4 downloads the package from the web. */
+  | "install_link"
+  /** A cheat file from a community repository, added to GoldHEN's folder. */
+  | "cheat_download"
+  /** A payload release downloaded to this computer from a payload source. */
+  | "payload_download";
 
 export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   "upload",
@@ -41,6 +49,10 @@ export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   "save_restore",
   "delete",
   "make_package",
+  "source_fetch",
+  "install_link",
+  "cheat_download",
+  "payload_download",
 ];
 
 export type ActivityOutcome = "running" | "done" | "failed" | "stopped";
@@ -108,6 +120,10 @@ const KIND_GROUP: Record<ActivityKind, Exclude<KindFilter, "all">> = {
   save_restore: "saves",
   delete: "delete",
   make_package: "packages",
+  source_fetch: "download",
+  install_link: "install",
+  cheat_download: "upload",
+  payload_download: "download",
 };
 
 export type OutcomeFilter = "all" | "done" | "failed" | "stopped";

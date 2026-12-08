@@ -95,8 +95,31 @@ export function isPackagePath(path: string): boolean {
   return /\.pkg$/i.test(path.trim());
 }
 
-/** The file's name from a path on Windows, macOS, Linux or the PS4. */
+/** An http(s) link to a package (Install from a link: the PS4 downloads it from there). */
+export function isPackageLink(text: string): boolean {
+  const t = text.trim();
+  if (!/^https?:\/\/[^\s/]+\/\S/i.test(t)) return false;
+  try {
+    new URL(t);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** A link's file name: the last part of its path, decoded, without the query. */
+export function linkName(url: string): string {
+  try {
+    const last = new URL(url.trim()).pathname.replace(/\/+$/, "").split("/").pop() ?? "";
+    return decodeURIComponent(last) || url;
+  } catch {
+    return url;
+  }
+}
+
+/** The file's name from a path on Windows, macOS, Linux or the PS4, or from a link. */
 export function packageName(path: string): string {
+  if (isPackageLink(path)) return linkName(path);
   const trimmed = path.replace(/[\\/]+$/, "");
   const i = Math.max(trimmed.lastIndexOf("/"), trimmed.lastIndexOf("\\"));
   return i >= 0 ? trimmed.slice(i + 1) : trimmed;

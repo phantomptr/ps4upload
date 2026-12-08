@@ -1643,6 +1643,10 @@ async fn remote_play_ws_refuses_other_sites() {
     let text = String::from_utf8_lossy(&out[..n]);
     assert!(text.starts_with("HTTP/1.1 403"), "{text}");
 }
+mod cheat_repos;
+mod link;
+mod payload_catalog;
+mod sources;
 mod storage;
 
 mod fpkg;

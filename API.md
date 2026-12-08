@@ -64,6 +64,29 @@ when left out, or any 1-65535 (GoldHEN's own loader is 9090, where every payload
 process). One send at a time per PS4, the helper's `POST /api/payload/send` included. Not tested
 on a PS4 yet with payloads other than the helper.
 
+### Payload catalog, sources, updates and rollback
+
+| Route | Answer |
+|---|---|
+| `GET /api/payloads/catalog` | `{"payloads":[{"id","name","role","host","owner","repo","asset_hint","homepage","releases_url"}]}`: known PS4 payloads, links only |
+| `GET /api/payloads/sources` | `{"sources":[{"id","name","host","owner","repo","asset_hint","releases_url","current","versions":[{"tag","file","path","size","downloaded_at"}]}]}` |
+| `POST /api/payloads/sources` `{"catalog_id"}` or `{"url","name"?,"asset_hint"?}` | The source (as listed); the same repository twice: 409 `exists`; a catalog entry with no file (GoldHEN): 400 `bad_request` |
+| `DELETE /api/payloads/sources/{id}` | `{"ok":true}`; its downloaded copies go too |
+| `GET /api/payloads/sources/{id}/releases` | `{"releases":[{"tag","name","prerelease","published_at","asset","asset_url","size"}]}` |
+| `POST /api/payloads/sources/{id}/download` `{"tag"?}` | The source, the download `current`; send its `path` with `POST /api/ps4/payloads/send` |
+| `POST /api/payloads/sources/{id}/rollback` `{"tag"?}` | The source, the kept copy before the current one (or `tag`) current again; none kept: 409 `none` |
+| `POST /api/payloads/updates/check` | `{"checked_at","updates":[{"id","name","current","latest","newer","error"?}]}` |
+| `GET /api/payloads/updates` | The last check (`checked_at` null before the first) |
+
+The catalog is a short curated list of PS4 payloads (GoldHEN, elfldr, ftpsrv, klogsrv, nanoDNS),
+each a link to its project and releases; nothing in it is downloaded and no payload ships with
+the app. A source is a GitHub repository (releases from `api.github.com`) or a Gitea/Forgejo one
+(any other host, `/api/v1/repos/<owner>/<repo>/releases`; `http://host:port/owner/repo` for one
+on the local network without TLS). A release's file is the asset whose name holds `asset_hint`
+(the catalog's names the PS4 build, like `ftpsrv-ps4.elf`), else the first `.elf`, else `.bin`; the
+newest full release first. Downloads go to the data folder's `payloads/<id>/<tag>/`, the last 3 of
+each source kept; repository failures are 502 `repos_unreachable`. Not tried on a PS4 yet.
+
 ## Files on the PS4
 
 | Route | Answer |
@@ -233,6 +256,14 @@ hours, and none survive an engine restart. Not tried on a PS4 yet.
 | `POST /api/ps4/install/stream` `{"addr","src":"<.pkg on this computer>"}` | **Stream & install**: `{"ok":true,"task","content_id","title_id","type","size","patch","url"}`; follow it with `install/status` |
 | `POST /api/ps4/uninstall` `{"addr","title_id","what"?: "game"\|"patch"}` | `{"ok":true,"title_id"}`; not installed: 404 `not_found` |
 
+**Install from a link**: `install/stream` (and `install/preflight`, `library/package`) also
+take an `http://` or `https://` link as `src`/`path`. The engine asks the link for its size
+(`HEAD`, else a one-byte ranged `GET`) and reads the package header with a ranged read, refuses
+what is not a whole PS4 package (400 `not_a_package`; a missing link 404 `not_found`; a link this
+computer cannot reach 502 `link_unreachable`), then hands the link itself to the PS4's installer
+(`start_url`): the PS4 downloads it straight from there, so the link must work from the PS4's
+network. The answer adds `"ranges"` (the server answers byte ranges). Not tried on a PS4 yet.
+
 `install/preflight` reads the PS4's status (firmware), the free space of its internal storage
 (`/user`, what the installer can use) and its games list once, then checks each package in the
 order given: `package` (it can be read and the installer takes its type), `space` (`need`,
@@ -321,6 +352,43 @@ strictly inside `/data` (or `/user/data`) that the helper's own rules allow, nev
 `/data/ps4upload`: so never `/system*`, `/user/app`, `/user/patch`, `/user/addcont` or save data.
 Every path is checked again whoever asks. Not tried on a PS4 yet.
 
+## Network sources (NAS and servers)
+
+| Route | Answer |
+|---|---|
+| `GET /api/sources` | `{"sources":[{"id","name","protocol","host","port","share","user","start_path","from_root","host_key","insecure_tls","has_secret"}]}`: never a password |
+| `POST /api/sources` `{"source":{"name","protocol","host","port"?,"share"?,"user"?,"start_path"?,"from_root"?,"insecure_tls"?},"password"?,"key_pem"?,"key_passphrase"?}` | The saved source (as listed); no name or server: 400 `bad_request` |
+| `PUT /api/sources/{id}` (the same body) | The changed source; no password keeps the saved one (unless the server or protocol changed) |
+| `DELETE /api/sources/{id}` | `{"ok":true}`; its password goes too |
+| `POST /api/sources/{id}/test` | `{"ok":true}` or `{"ok":false,"error","reason","hint"?,"host_key"?}` |
+| `POST /api/sources/test` (the add body, `"id"` when editing) | The same, for a source not saved yet; an edit that keeps its password sends it only to the same server and port |
+| `POST /api/sources/{id}/host-key` `{"fingerprint":"SHA256:..."}` | `{"ok":true}`: the server key the user accepted |
+| `GET /api/sources/{id}/shares`, `POST /api/sources/shares` (the add body) | `{"shares":[{"name","comment"}]}` (SMB) |
+| `POST /api/sources/browse` `{"path":"remote://<id>/<folder>","cursor"?}` | `{"entries":[{"name","is_dir","size","mtime"}],"next_cursor"}`: 200 entries a page |
+| `POST /api/sources/fetch` `{"path":"remote://<id>/<file or folder>","dest_dir"?}` | `{"id","dest","local_path"}`: copies it to this computer in the background; already there: 409 `exists` |
+| `GET /api/sources/fetch/{id}` | `{"id","src","dest","local_path","state":"running"\|"done"\|"failed"\|"cancelled","bytes_done","bytes_total","files_done","files_total","error"}` |
+| `POST /api/sources/fetch/{id}/cancel` | `{"ok":true}`; a cut-off file is removed |
+
+`protocol` is `smb`, `ftp`, `ftps` (explicit TLS), `sftp`, `webdav` or `webdavs` (HTTPS). A file
+on a source is named `remote://<source id>/<path>` everywhere the API takes a package or folder:
+`GET /api/library/scan?dir=`, `GET /api/library/package?path=` (and its icon),
+`POST /api/ps4/install/preflight` and `POST /api/ps4/install/stream`. Stream & install then reads
+the package from the source as the PS4 asks for it (nothing is copied to this computer), serving
+it on the package server like a local file. To upload a file or folder from a source to the PS4,
+fetch it first and queue the copy (`local_path`) with `POST /api/transfers`. A copy in the engine's own folder (no
+`dest_dir`: `<data>/staging/sources/<fetch id>`) is removed once its upload is done or cancelled
+(a failed upload keeps it for a retry), when the fetch fails or is stopped, and, left from an
+earlier run, at engine start when it is more than a day old.
+
+Passwords and SSH keys are stored in the data folder's `sources.json`, each encrypted (AES-256-GCM)
+with a key made for this install (`sources.key`, readable by this user only); the API, the logs and
+the bug report never show one, and a server's error that echoes one has it replaced by `***`.
+SFTP host keys and FTPS (and pinned WebDAV) certificates are trusted on first use: an unknown or
+changed one fails with reason `source_host_key` and its `host_key` fingerprint to accept. Other
+failures: `source_auth` (sign-in refused), `source_unreachable`, `not_found` (no such source,
+file or folder); each has a plain `hint` when there is one. A session is kept per source for two
+minutes and signed in again after a dropped connection. Not tried with a PS4 yet.
+
 ## Cheats and patches (GoldHEN)
 
 | Route | Answer |
@@ -330,6 +398,21 @@ Every path is checked again whoever asks. Not tried on a PS4 yet.
 
 GoldHEN reads `/data/GoldHEN/cheats/{json,shn,mc4}/<TITLE>_<VERSION>[_n].<ext>` and
 `/data/GoldHEN/patches/xml/<TITLE>.xml`; its in-game menu turns them on. Checked on a PS4 Pro.
+
+Cheat repositories (the community's PS4 cheat files):
+
+| Route | Answer |
+|---|---|
+| `GET /api/cheats/repos` | `{"repos":[{"id","name","url"}]}` |
+| `GET /api/cheats/repos/search?q=` | `{"entries":[{"filename","game_title","format","repo_id","title_id","game_version"}],"truncated","failed":[…]}`: up to 500, by title ID or game name |
+| `GET /api/ps4/cheats/available?addr=` | `{"games":[{"title_id","name","version","entries":[{…,"matches"}]}],"failed":[…]}`: for each installed game; `matches` = for the installed version (listed first) |
+| `POST /api/ps4/cheats/download` `{"addr","repo_id","filename"}` | What `cheats/add` answers, plus `"local"` and `"repo_id"`: the file is downloaded to the data folder's `cheats/` and its upload queued |
+
+The repositories are GoldHEN's cheat repository (its `json.txt`, `shn.txt`, `mc4.txt` indexes) and
+the HEN cheats collection (listed through GitHub's git-trees API, at most 60 requests an hour
+without a login); each listing is kept an hour. Only PS4 title IDs are listed (never PPSA). One
+repository that cannot be read is named in `failed`; when none can be, 502 `repos_unreachable`.
+Not tried on a PS4 yet.
 
 ## Helper log levels
 
@@ -431,7 +514,8 @@ assistant connected to it can do whatever you can on your PS4.
 | Making packages | `pkg_inspect`, `pkg_build`, `pkg_build_status`, `pkg_builds_list`, `pkg_build_cancel` |
 | Saves and cheats | `saves_list`, `saves_backup`, `saves_restore`, `cheats_list`, `cheats_add` |
 | Storage | `disk_usage_start`, `disk_usage_status`, `disk_usage_cancel`, `cleanup_scan`, `cleanup_scan_status`, `cleanup_cancel`, `cleanup_apply` |
-| Payloads | `payloads_send`, `payloads_send_helper`, `payloads_stop_helper` |
+| Payloads | `payloads_send`, `payloads_send_helper`, `payloads_stop_helper`, `payloads_catalog`, `payloads_sources`, `payloads_source_download`, `payloads_updates`, `payloads_updates_check`, `payloads_rollback` |
+| Network sources | `sources_list`, `sources_test`, `sources_browse`, `sources_fetch` |
 | Temperatures and power | `hw_temps`, `power_control` |
 | Anything else | `api_catalog` (find a route), `api_describe` (one route from the OpenAPI document), `api_request` (call it) |
 
@@ -458,6 +542,7 @@ follows the annotations asks you first; keep them on "ask" in your assistant:
 | `games_launch`, `games_stop` | Start or close a game (experimental, off unless the owner turned it on; can crash the PS4) |
 | `payloads_send` | Run a program on the PS4 |
 | `payloads_send_helper`, `payloads_stop_helper` | Restart or stop the helper, ending what it is doing |
+| `payloads_source_download` | Download a payload from the internet to this computer (it becomes the version Send uses) |
 | `api_request` | Anything the API can do |
 
 **Only looking.** Turn off "Agents can change things" under **MCP & API**, or start the engine

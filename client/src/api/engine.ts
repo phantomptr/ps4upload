@@ -83,7 +83,7 @@ export function onEngineFailure(fn: FailureListener | null): void {
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
 export interface RequestOptions {
-  method?: "GET" | "POST";
+  method?: "GET" | "POST" | "PUT" | "DELETE";
   /** Sent as JSON. */
   json?: unknown;
   timeoutMs?: number;
@@ -2278,4 +2278,569 @@ export async function listPackageBuilds(opts?: RequestOptions): Promise<PackageB
 
 export async function cancelPackageBuild(id: string, opts?: RequestOptions): Promise<PackageBuild> {
   return parseBuild(await request(`/api/fpkg/builds/${q(id)}/cancel`, { method: "POST", ...opts }));
+}
+
+// ─── Network sources: NAS and servers (SMB, FTP, FTPS, SFTP, WebDAV) ─────────────────────────────
+
+export type SourceProtocol = "smb" | "ftp" | "ftps" | "sftp" | "webdav" | "webdavs";
+
+export const SOURCE_PROTOCOLS: readonly SourceProtocol[] = ["smb", "ftp", "ftps", "sftp", "webdav", "webdavs"];
+
+/** A saved source as the engine lists it (never its password). */
+export interface Source {
+  id: string;
+  name: string;
+  protocol: SourceProtocol;
+  host: string;
+  port: number;
+  /** SMB: the share. */
+  share: string;
+  user: string;
+  startPath: string;
+  /** SFTP/FTP: paths from the server's own `/`. */
+  fromRoot: boolean;
+  /** The server key the user accepted ("SHA256:..."), if any. */
+  hostKey: string;
+  /** WebDAV over HTTPS: a self-signed certificate is accepted. */
+  insecureTls: boolean;
+  hasSecret: boolean;
+}
+
+/** What the add/edit form sends. A password left empty keeps the saved one (editing). */
+export interface SourceForm {
+  name: string;
+  protocol: SourceProtocol;
+  host: string;
+  port?: number;
+  share?: string;
+  user?: string;
+  startPath?: string;
+  fromRoot?: boolean;
+  insecureTls?: boolean;
+  password?: string;
+  keyPem?: string;
+  keyPassphrase?: string;
+}
+
+export function parseSource(v: unknown): Source | null {
+  const o = obj(v);
+  const id = str(o, "id");
+  const protocol = SOURCE_PROTOCOLS.find((p) => p === o.protocol);
+  if (!id || !protocol) return null;
+  return {
+    id,
+    name: str(o, "name") ?? id,
+    protocol,
+    host: str(o, "host") ?? "",
+    port: num(o.port),
+    share: str(o, "share") ?? "",
+    user: str(o, "user") ?? "",
+    startPath: str(o, "start_path") ?? "",
+    fromRoot: o.from_root === true,
+    hostKey: str(o, "host_key") ?? "",
+    insecureTls: o.insecure_tls === true,
+    hasSecret: o.has_secret === true,
+  };
+}
+
+function sourceBody(form: SourceForm, id?: string): unknown {
+  return {
+    id,
+    source: {
+      name: form.name,
+      protocol: form.protocol,
+      host: form.host,
+      port: form.port || undefined,
+      share: form.share ?? "",
+      user: form.user ?? "",
+      start_path: form.startPath ?? "",
+      from_root: form.fromRoot ?? false,
+      insecure_tls: form.insecureTls ?? false,
+    },
+    password: form.password || undefined,
+    key_pem: form.keyPem || undefined,
+    key_passphrase: form.keyPassphrase || undefined,
+  };
+}
+
+export async function listSources(opts?: RequestOptions): Promise<Source[]> {
+  const json = obj(await request("/api/sources", opts));
+  const out: Source[] = [];
+  for (const item of Array.isArray(json.sources) ? json.sources : []) {
+    const s = parseSource(item);
+    if (s) out.push(s);
+  }
+  return out;
+}
+
+export async function addSource(form: SourceForm, opts?: RequestOptions): Promise<Source> {
+  const s = parseSource(
+    await request("/api/sources", { method: "POST", json: sourceBody(form), timeoutMs: 30000, ...opts }),
+  );
+  if (!s) throw new EngineError("bad_response", "/api/sources: no source");
+  return s;
+}
+
+export async function updateSource(id: string, form: SourceForm, opts?: RequestOptions): Promise<Source> {
+  const route = `/api/sources/${q(id)}`;
+  const s = parseSource(await request(route, { method: "PUT", json: sourceBody(form), timeoutMs: 30000, ...opts }));
+  if (!s) throw new EngineError("bad_response", `${route}: no source`);
+  return s;
+}
+
+export async function deleteSource(id: string, opts?: RequestOptions): Promise<void> {
+  await request(`/api/sources/${q(id)}`, { method: "DELETE", ...opts });
+}
+
+/** How trying a source went: `hostKey` is a server key to accept before it can be used. */
+export interface SourceTest {
+  ok: boolean;
+  error: string;
+  reason: string;
+  hint: string;
+  hostKey: string;
+}
+
+function parseSourceTest(v: unknown): SourceTest {
+  const o = obj(v);
+  return {
+    ok: o.ok === true,
+    error: str(o, "error") ?? "",
+    reason: str(o, "reason") ?? "",
+    hint: str(o, "hint") ?? "",
+    hostKey: str(o, "host_key") ?? "",
+  };
+}
+
+export async function testSource(id: string, opts?: RequestOptions): Promise<SourceTest> {
+  return parseSourceTest(
+    await request(`/api/sources/${q(id)}/test`, { method: "POST", timeoutMs: 45000, ...opts }),
+  );
+}
+
+/** Tries a source before it is saved (`id` when editing one: its saved password is used). */
+export async function testSourceForm(form: SourceForm, id?: string, opts?: RequestOptions): Promise<SourceTest> {
+  return parseSourceTest(
+    await request("/api/sources/test", { method: "POST", json: sourceBody(form, id), timeoutMs: 45000, ...opts }),
+  );
+}
+
+export async function acceptSourceKey(id: string, fingerprint: string, opts?: RequestOptions): Promise<void> {
+  await request(`/api/sources/${q(id)}/host-key`, {
+    method: "POST",
+    json: { fingerprint },
+    timeoutMs: 30000,
+    ...opts,
+  });
+}
+
+/** The shares an SMB server offers (for the form's share field). */
+export async function listSourceShares(form: SourceForm, id?: string, opts?: RequestOptions): Promise<string[]> {
+  const json = obj(
+    await request("/api/sources/shares", { method: "POST", json: sourceBody(form, id), timeoutMs: 30000, ...opts }),
+  );
+  const out: string[] = [];
+  for (const item of Array.isArray(json.shares) ? json.shares : []) {
+    const name = str(obj(item), "name");
+    if (name) out.push(name);
+  }
+  return out;
+}
+
+export interface SourceEntry {
+  name: string;
+  isDir: boolean;
+  size: number;
+  mtime: number;
+}
+
+export interface SourcePage {
+  entries: SourceEntry[];
+  nextCursor: string;
+}
+
+/** `remote://<id>/<path>`: how a file on a saved source travels through the app. A name's `%` and
+ *  `\` are escaped, as the engine reads them. */
+export function sourcePath(id: string, path: string): string {
+  const segs = path
+    .split("/")
+    .filter((s) => s !== "")
+    .map((s) => s.replace(/%/g, "%25").replace(/\\/g, "%5C"));
+  return `remote://${id}/${segs.join("/")}`;
+}
+
+/** A `remote://` path's source id and the folder path on it (names unescaped), or null. */
+export function parseSourcePath(remote: string): { id: string; path: string } | null {
+  const m = /^remote:\/\/([A-Za-z0-9_-]{1,64})(\/.*)?$/.exec(remote.trim());
+  if (!m) return null;
+  const path = (m[2] ?? "/")
+    .split("/")
+    .filter((s) => s !== "")
+    .map((s) => {
+      try {
+        return decodeURIComponent(s);
+      } catch {
+        return s;
+      }
+    })
+    .join("/");
+  return { id: m[1], path: `/${path}` };
+}
+
+export function isSourcePath(path: string): boolean {
+  return path.trim().startsWith("remote://");
+}
+
+export async function browseSource(path: string, cursor?: string, opts?: RequestOptions): Promise<SourcePage> {
+  const json = obj(
+    await request("/api/sources/browse", {
+      method: "POST",
+      json: { path, cursor: cursor || undefined },
+      timeoutMs: 60000,
+      ...opts,
+    }),
+  );
+  const entries: SourceEntry[] = [];
+  for (const item of Array.isArray(json.entries) ? json.entries : []) {
+    const o = obj(item);
+    const name = str(o, "name");
+    if (!name) continue;
+    entries.push({ name, isDir: o.is_dir === true, size: num(o.size), mtime: num(o.mtime) });
+  }
+  return { entries, nextCursor: str(json, "next_cursor") ?? "" };
+}
+
+export type FetchState = "running" | "done" | "failed" | "cancelled";
+
+/** A copy from a source to this computer (the first half of sending it to the PS4). */
+export interface SourceFetch {
+  id: string;
+  src: string;
+  localPath: string;
+  state: FetchState;
+  bytesDone: number;
+  bytesTotal: number;
+  filesDone: number;
+  filesTotal: number;
+  error: string;
+}
+
+function parseFetch(v: unknown): SourceFetch {
+  const o = obj(v);
+  const states: FetchState[] = ["running", "done", "failed", "cancelled"];
+  return {
+    id: str(o, "id") ?? "",
+    src: str(o, "src") ?? "",
+    localPath: str(o, "local_path") ?? "",
+    state: states.find((s) => s === o.state) ?? "running",
+    bytesDone: num(o.bytes_done),
+    bytesTotal: num(o.bytes_total),
+    filesDone: num(o.files_done),
+    filesTotal: num(o.files_total),
+    error: str(o, "error") ?? "",
+  };
+}
+
+/** Starts copying a file or folder from a source to one of the engine's folders. */
+export async function startSourceFetch(path: string, opts?: RequestOptions): Promise<SourceFetch> {
+  const f = parseFetch(
+    await request("/api/sources/fetch", { method: "POST", json: { path }, timeoutMs: 120000, ...opts }),
+  );
+  if (!f.id) throw new EngineError("bad_response", "/api/sources/fetch: no id");
+  return f;
+}
+
+export async function sourceFetchStatus(id: string, opts?: RequestOptions): Promise<SourceFetch> {
+  return parseFetch(await request(`/api/sources/fetch/${q(id)}`, { quiet: true, ...opts }));
+}
+
+export async function cancelSourceFetch(id: string, opts?: RequestOptions): Promise<void> {
+  await request(`/api/sources/fetch/${q(id)}/cancel`, { method: "POST", ...opts });
+}
+
+// ─── Cheat repositories: GoldHEN cheat files from the community repositories ─────────────────────
+
+export interface CheatRepo {
+  id: string;
+  name: string;
+  url: string;
+}
+
+export interface CheatRepoEntry {
+  filename: string;
+  gameTitle: string;
+  format: string;
+  repoId: string;
+  titleId: string;
+  gameVersion: string;
+  /** Made for the version installed on the PS4 (only in `availableCheats`). */
+  matches: boolean;
+}
+
+export interface CheatsForGame {
+  titleId: string;
+  name: string;
+  version: string;
+  entries: CheatRepoEntry[];
+}
+
+function parseRepoEntry(v: unknown): CheatRepoEntry | null {
+  const o = obj(v);
+  const filename = str(o, "filename");
+  if (!filename) return null;
+  return {
+    filename,
+    gameTitle: str(o, "game_title") ?? "",
+    format: str(o, "format") ?? "json",
+    repoId: str(o, "repo_id") ?? "",
+    titleId: str(o, "title_id") ?? "",
+    gameVersion: str(o, "game_version") ?? "",
+    matches: o.matches === true,
+  };
+}
+
+function repoEntries(v: unknown): CheatRepoEntry[] {
+  const out: CheatRepoEntry[] = [];
+  for (const item of Array.isArray(v) ? v : []) {
+    const e = parseRepoEntry(item);
+    if (e) out.push(e);
+  }
+  return out;
+}
+
+export async function listCheatRepos(opts?: RequestOptions): Promise<CheatRepo[]> {
+  const json = obj(await request("/api/cheats/repos", opts));
+  const out: CheatRepo[] = [];
+  for (const item of Array.isArray(json.repos) ? json.repos : []) {
+    const o = obj(item);
+    const id = str(o, "id");
+    if (id) out.push({ id, name: str(o, "name") ?? id, url: str(o, "url") ?? "" });
+  }
+  return out;
+}
+
+/** Cheat files whose name or game matches `q`; `failed` names repositories that could not be read. */
+export async function searchCheatRepos(
+  q: string,
+  opts?: RequestOptions,
+): Promise<{ entries: CheatRepoEntry[]; truncated: boolean; failed: string[] }> {
+  const json = obj(await request(`/api/cheats/repos/search?q=${q_(q)}`, { timeoutMs: 60000, ...opts }));
+  return {
+    entries: repoEntries(json.entries),
+    truncated: json.truncated === true,
+    failed: Array.isArray(json.failed) ? json.failed.filter((x): x is string => typeof x === "string") : [],
+  };
+}
+
+/** For each game installed on the PS4, the cheat files the repositories have for it. */
+export async function availableCheats(
+  addr: string,
+  opts?: RequestOptions,
+): Promise<{ games: CheatsForGame[]; failed: string[] }> {
+  const json = obj(await request(`/api/ps4/cheats/available?addr=${q_(addr)}`, { timeoutMs: 60000, ...opts }));
+  const games: CheatsForGame[] = [];
+  for (const item of Array.isArray(json.games) ? json.games : []) {
+    const o = obj(item);
+    const titleId = str(o, "title_id");
+    if (!titleId) continue;
+    games.push({ titleId, name: str(o, "name") ?? titleId, version: str(o, "version") ?? "", entries: repoEntries(o.entries) });
+  }
+  return {
+    games,
+    failed: Array.isArray(json.failed) ? json.failed.filter((x): x is string => typeof x === "string") : [],
+  };
+}
+
+/** Downloads a repository's cheat file and queues its upload to GoldHEN's folder (as `addCheatFile`). */
+export async function downloadCheat(
+  addr: string,
+  repoId: string,
+  filename: string,
+  opts?: RequestOptions,
+): Promise<CheatAdded> {
+  const json = obj(
+    await request("/api/ps4/cheats/download", {
+      method: "POST",
+      json: { addr, repo_id: repoId, filename },
+      timeoutMs: 60000,
+      ...opts,
+    }),
+  );
+  const id = str(json, "id");
+  if (!id) throw new EngineError("bad_response", "/api/ps4/cheats/download: no id");
+  return {
+    id,
+    dest: str(json, "dest") ?? "",
+    titleId: str(json, "title_id") ?? "",
+    version: str(json, "version"),
+    format: str(json, "format") ?? "",
+  };
+}
+
+const q_ = encodeURIComponent;
+
+// ─── Payload catalog, sources, updates and rollback ──────────────────────────────────────────────
+
+/** A known PS4 payload: its project and where its releases are (a link, nothing downloaded). */
+export interface CatalogPayload {
+  id: string;
+  name: string;
+  /** English line from the engine (the app shows its own translation by id). */
+  role: string;
+  homepage: string;
+  releasesUrl: string;
+  /** "" = no file to send (the project page only). */
+  assetHint: string;
+}
+
+export interface PayloadVersion {
+  tag: string;
+  file: string;
+  /** On this computer: what the send takes. */
+  path: string;
+  size: number;
+  downloadedAt: number;
+}
+
+export interface PayloadSource {
+  id: string;
+  name: string;
+  host: string;
+  owner: string;
+  repo: string;
+  assetHint: string;
+  releasesUrl: string;
+  current: PayloadVersion | null;
+  /** Kept downloads, newest first. */
+  versions: PayloadVersion[];
+}
+
+export interface PayloadUpdate {
+  id: string;
+  name: string;
+  current: string;
+  latest: string | null;
+  newer: boolean;
+  error: string;
+}
+
+function parseVersion(v: unknown): PayloadVersion | null {
+  const o = obj(v);
+  const tag = str(o, "tag");
+  const path = str(o, "path");
+  if (!tag || !path) return null;
+  return { tag, path, file: str(o, "file") ?? "", size: num(o.size), downloadedAt: num(o.downloaded_at) };
+}
+
+export function parsePayloadSource(v: unknown): PayloadSource | null {
+  const o = obj(v);
+  const id = str(o, "id");
+  if (!id) return null;
+  const versions: PayloadVersion[] = [];
+  for (const x of Array.isArray(o.versions) ? o.versions : []) {
+    const pv = parseVersion(x);
+    if (pv) versions.push(pv);
+  }
+  return {
+    id,
+    name: str(o, "name") ?? id,
+    host: str(o, "host") ?? "",
+    owner: str(o, "owner") ?? "",
+    repo: str(o, "repo") ?? "",
+    assetHint: str(o, "asset_hint") ?? "",
+    releasesUrl: str(o, "releases_url") ?? "",
+    current: parseVersion(o.current),
+    versions,
+  };
+}
+
+function oneSource(route: string, v: unknown): PayloadSource {
+  const s = parsePayloadSource(v);
+  if (!s) throw new EngineError("bad_response", `${route}: no source`);
+  return s;
+}
+
+export async function payloadCatalog(opts?: RequestOptions): Promise<CatalogPayload[]> {
+  const json = obj(await request("/api/payloads/catalog", opts));
+  const out: CatalogPayload[] = [];
+  for (const item of Array.isArray(json.payloads) ? json.payloads : []) {
+    const o = obj(item);
+    const id = str(o, "id");
+    if (!id) continue;
+    out.push({
+      id,
+      name: str(o, "name") ?? id,
+      role: str(o, "role") ?? "",
+      homepage: str(o, "homepage") ?? "",
+      releasesUrl: str(o, "releases_url") ?? "",
+      assetHint: str(o, "asset_hint") ?? "",
+    });
+  }
+  return out;
+}
+
+export async function listPayloadSources(opts?: RequestOptions): Promise<PayloadSource[]> {
+  const json = obj(await request("/api/payloads/sources", opts));
+  const out: PayloadSource[] = [];
+  for (const item of Array.isArray(json.sources) ? json.sources : []) {
+    const s = parsePayloadSource(item);
+    if (s) out.push(s);
+  }
+  return out;
+}
+
+/** Adds a catalog entry (`catalogId`) or a repository page (`url`) as a payload source. */
+export async function addPayloadSource(
+  add: { catalogId: string } | { url: string; name?: string; assetHint?: string },
+  opts?: RequestOptions,
+): Promise<PayloadSource> {
+  const route = "/api/payloads/sources";
+  const json =
+    "catalogId" in add
+      ? { catalog_id: add.catalogId }
+      : { url: add.url, name: add.name || undefined, asset_hint: add.assetHint || undefined };
+  return oneSource(route, await request(route, { method: "POST", json, timeoutMs: 30000, ...opts }));
+}
+
+export async function removePayloadSource(id: string, opts?: RequestOptions): Promise<void> {
+  await request(`/api/payloads/sources/${q(id)}`, { method: "DELETE", ...opts });
+}
+
+/** Downloads the newest release's file (or `tag`): it becomes the current version. */
+export async function downloadPayload(id: string, tag?: string, opts?: RequestOptions): Promise<PayloadSource> {
+  const route = `/api/payloads/sources/${q(id)}/download`;
+  return oneSource(route, await request(route, { method: "POST", json: { tag }, timeoutMs: 180000, ...opts }));
+}
+
+/** Makes the kept copy before the current one (or `tag`) current again. */
+export async function rollbackPayload(id: string, tag?: string, opts?: RequestOptions): Promise<PayloadSource> {
+  const route = `/api/payloads/sources/${q(id)}/rollback`;
+  return oneSource(route, await request(route, { method: "POST", json: { tag }, ...opts }));
+}
+
+function parseUpdates(v: unknown): { checkedAt: number | null; updates: PayloadUpdate[] } {
+  const o = obj(v);
+  const updates: PayloadUpdate[] = [];
+  for (const item of Array.isArray(o.updates) ? o.updates : []) {
+    const u = obj(item);
+    const id = str(u, "id");
+    if (!id) continue;
+    updates.push({
+      id,
+      name: str(u, "name") ?? id,
+      current: str(u, "current") ?? "",
+      latest: str(u, "latest") ?? null,
+      newer: u.newer === true,
+      error: str(u, "error") ?? "",
+    });
+  }
+  return { checkedAt: typeof o.checked_at === "number" ? o.checked_at : null, updates };
+}
+
+export async function payloadUpdates(opts?: RequestOptions): Promise<{ checkedAt: number | null; updates: PayloadUpdate[] }> {
+  return parseUpdates(await request("/api/payloads/updates", opts));
+}
+
+export async function checkPayloadUpdates(opts?: RequestOptions): Promise<{ checkedAt: number | null; updates: PayloadUpdate[] }> {
+  return parseUpdates(await request("/api/payloads/updates/check", { method: "POST", timeoutMs: 120000, ...opts }));
 }

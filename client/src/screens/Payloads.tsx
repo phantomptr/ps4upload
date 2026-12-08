@@ -3,6 +3,7 @@ import { FilePlus, Loader2, Send, TriangleAlert, X } from "lucide-react";
 import { EngineError, sendPayloadFile } from "../api/engine";
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
+import { PayloadLibrary } from "../components/PayloadLibrary";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { logAction } from "../lib/appLog";
 import { track } from "../state/activity";
@@ -209,6 +210,8 @@ function PayloadsView({ addr }: { addr: string }) {
           </ul>
         )}
       </Card>
+
+      <PayloadLibrary onSend={(path) => void send(path)} canSend={portOk && !sending} />
     </>
   );
 }

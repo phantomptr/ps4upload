@@ -1,0 +1,667 @@
+//! Signed-in sessions, one per saved connection, reused while browsing and streaming.
+
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant};
+
+use super::store::{Connection, Protocol, Secret, Store};
+use super::{RemoteError, RemoteFile, RemoteFs};
+
+/// A session unused this long is closed; the next use signs in again.
+const IDLE: Duration = Duration::from_secs(120);
+
+/// The store and pool the engine serves from, created on first use in the data folder.
+pub struct Remote {
+    pub store: Arc<Store>,
+    pub pool: Arc<Pool>,
+}
+
+static GLOBAL: OnceLock<Arc<Remote>> = OnceLock::new();
+
+/// The engine's store and pool. A failure is not kept: a key that could not be read for a moment,
+/// or one the user has since restored, works on the next call without a restart.
+pub fn global() -> Result<Arc<Remote>, RemoteError> {
+    static OPENING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    if let Some(r) = GLOBAL.get() {
+        return Ok(Arc::clone(r));
+    }
+    // One at a time: two first calls must not both make a key.
+    let _opening = OPENING.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(r) = GLOBAL.get() {
+        return Ok(Arc::clone(r));
+    }
+    // A test never reads or writes the user's own saved sources.
+    #[cfg(test)]
+    let dir = Some(super::test_dir("global"));
+    #[cfg(not(test))]
+    let dir = ps4upload_core::state_dir::state_dir();
+    let dir = dir.ok_or_else(|| {
+        RemoteError::Io(
+            "no home folder to keep saved sources in; set PS4UPLOAD_DATA_DIR".to_string(),
+        )
+    })?;
+    let store = Store::open(&dir).map_err(|e| RemoteError::Io(e.to_string()))?;
+    let r = Arc::new(Remote {
+        store: Arc::new(store),
+        pool: Arc::new(Pool::new(Box::new(RealConnector))),
+    });
+    Ok(Arc::clone(GLOBAL.get_or_init(|| r)))
+}
+
+#[allow(clippy::double_must_use)] // async_trait expands to a must_use future
+#[async_trait::async_trait]
+pub trait Connector: Send + Sync {
+    async fn connect(
+        &self,
+        conn: &Connection,
+        secret: &Secret,
+    ) -> Result<Arc<dyn RemoteFs>, RemoteError>;
+}
+
+/// Signs in with the protocol the connection names.
+pub struct RealConnector;
+
+#[async_trait::async_trait]
+impl Connector for RealConnector {
+    async fn connect(
+        &self,
+        conn: &Connection,
+        secret: &Secret,
+    ) -> Result<Arc<dyn RemoteFs>, RemoteError> {
+        match conn.protocol {
+            Protocol::Smb => Ok(Arc::new(super::smb_fs::SmbFs::connect(conn, secret).await?)),
+            Protocol::Ftp => Ok(Arc::new(
+                super::ftp_fs::FtpFs::connect(conn, secret, false).await?,
+            )),
+            Protocol::Ftps => Ok(Arc::new(
+                super::ftp_fs::FtpFs::connect(conn, secret, true).await?,
+            )),
+            Protocol::Sftp => Ok(Arc::new(
+                super::sftp_fs::SftpFs::connect(conn, secret).await?,
+            )),
+            Protocol::Webdav | Protocol::Webdavs => Ok(Arc::new(
+                super::webdav_fs::WebdavFs::connect(conn, secret).await?,
+            )),
+        }
+    }
+}
+
+/// Connection id → (its session, when it was last used).
+type Sessions = HashMap<String, (Arc<dyn RemoteFs>, Instant)>;
+
+pub struct Pool {
+    connector: Box<dyn Connector>,
+    entries: Mutex<Sessions>,
+    connects: AtomicUsize,
+    /// Bumped by every `invalidate`: a sign-in that started before an edit or delete must not
+    /// keep its session (made with the old settings) after it.
+    generation: AtomicU64,
+}
+
+impl Pool {
+    pub fn new(connector: Box<dyn Connector>) -> Self {
+        Self {
+            connector,
+            entries: Mutex::new(HashMap::new()),
+            connects: AtomicUsize::new(0),
+            generation: AtomicU64::new(0),
+        }
+    }
+
+    pub fn connector(&self) -> &dyn Connector {
+        self.connector.as_ref()
+    }
+
+    /// Sign-ins so far (tests use it to see a session reused or dropped).
+    #[cfg(test)]
+    pub fn connects(&self) -> usize {
+        self.connects.load(Ordering::SeqCst)
+    }
+
+    /// The session for connection `id`, signing in if there is none (or it went idle).
+    pub async fn fs(&self, store: &Store, id: &str) -> Result<Arc<dyn RemoteFs>, RemoteError> {
+        let started = self.generation.load(Ordering::SeqCst);
+        let Some((conn, secret)) = store.get(id) else {
+            self.invalidate(id);
+            return Err(RemoteError::UnknownConnection(id.to_string()));
+        };
+        {
+            let mut entries = self.lock();
+            let now = Instant::now();
+            entries.retain(|_, (_, used)| now.duration_since(*used) < IDLE);
+            if let Some((fs, used)) = entries.get_mut(id) {
+                *used = now;
+                return Ok(Arc::clone(fs));
+            }
+        }
+        let fs = self
+            .connector
+            .connect(&conn, &secret)
+            .await
+            .map_err(|e| scrub(e, &secret))?;
+        self.connects.fetch_add(1, Ordering::SeqCst);
+        let mut entries = self.lock();
+        // Checked under the lock `invalidate` takes, so an edit can't slip in between.
+        if self.generation.load(Ordering::SeqCst) == started {
+            entries.insert(id.to_string(), (Arc::clone(&fs), Instant::now()));
+        }
+        Ok(fs)
+    }
+
+    /// Run `f` on the session for `id`. If it fails the way a dropped connection does, the
+    /// session is thrown away and `f` runs once more on a fresh sign-in — a NAS that rebooted
+    /// under a pooled session otherwise fails every browse until the app restarts.
+    pub async fn with_fs<T, F, Fut>(&self, store: &Store, id: &str, f: F) -> Result<T, RemoteError>
+    where
+        F: Fn(Arc<dyn RemoteFs>) -> Fut,
+        Fut: std::future::Future<Output = Result<T, RemoteError>>,
+    {
+        let fs = self.fs(store, id).await?;
+        match f(fs).await {
+            // A stop the user asked for reads like a lost connection; it is neither.
+            Err(e) if is_transient(&e) && e.to_string() != "cancelled" => {
+                self.invalidate(id);
+                let fs = self.fs(store, id).await?;
+                f(fs).await
+            }
+            other => other,
+        }
+    }
+
+    /// Forget the session: the connection was edited or deleted, or the session broke.
+    pub fn invalidate(&self, id: &str) {
+        let mut entries = self.lock();
+        self.generation.fetch_add(1, Ordering::SeqCst);
+        entries.remove(id);
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, Sessions> {
+        self.entries.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+/// Delays between read attempts.
+#[derive(Clone, Debug)]
+pub struct Backoff(pub Vec<Duration>);
+
+impl Backoff {
+    /// Three retries within 30 s.
+    pub fn standard() -> Self {
+        Self(vec![
+            Duration::from_secs(1),
+            Duration::from_secs(4),
+            Duration::from_secs(10),
+        ])
+    }
+    #[cfg(test)]
+    pub fn instant() -> Self {
+        Self(vec![Duration::ZERO; 3])
+    }
+}
+
+/// A file whose reads survive a dropped connection: on a network error it waits, signs in
+/// again through the pool, reopens the file and retries. A sign-in failure is never retried.
+pub fn retrying(
+    pool: Arc<Pool>,
+    store: Arc<Store>,
+    id: String,
+    path: String,
+    file: Arc<dyn RemoteFile>,
+    backoff: Backoff,
+) -> Arc<dyn RemoteFile> {
+    Arc::new(Retrying {
+        size: file.size(),
+        inner: Mutex::new(file),
+        pool,
+        store,
+        id,
+        path,
+        backoff,
+    })
+}
+
+struct Retrying {
+    size: u64,
+    inner: Mutex<Arc<dyn RemoteFile>>,
+    pool: Arc<Pool>,
+    store: Arc<Store>,
+    id: String,
+    path: String,
+    backoff: Backoff,
+}
+
+impl Retrying {
+    fn current(&self) -> Arc<dyn RemoteFile> {
+        Arc::clone(&self.inner.lock().unwrap_or_else(|e| e.into_inner()))
+    }
+}
+
+#[async_trait::async_trait]
+impl RemoteFile for Retrying {
+    fn size(&self) -> u64 {
+        self.size
+    }
+
+    async fn read_at(&self, offset: u64, len: u64) -> Result<Vec<u8>, RemoteError> {
+        let mut last = match self.current().read_at(offset, len).await {
+            Ok(b) => return Ok(b),
+            Err(e) => e,
+        };
+        for delay in &self.backoff.0 {
+            if !is_transient(&last) {
+                return Err(last);
+            }
+            tokio::time::sleep(*delay).await;
+            self.pool.invalidate(&self.id);
+            let reopened = match self.pool.fs(&self.store, &self.id).await {
+                Ok(fs) => fs.open(&self.path).await,
+                Err(e) => Err(e),
+            };
+            match reopened {
+                // The file is read as the one that was opened: a different size after the
+                // reconnect is a different file, and its bytes do not belong after the first's.
+                Ok(f) if f.size() != self.size => {
+                    return Err(RemoteError::Io(format!(
+                        "{} changed on the server while it was being read ({} bytes, now {})",
+                        self.path,
+                        self.size,
+                        f.size()
+                    )));
+                }
+                Ok(f) => {
+                    *self.inner.lock().unwrap_or_else(|e| e.into_inner()) = Arc::clone(&f);
+                    match f.read_at(offset, len).await {
+                        Ok(b) => return Ok(b),
+                        Err(e) => last = e,
+                    }
+                }
+                Err(e) => last = e,
+            }
+        }
+        Err(last)
+    }
+}
+
+/// A dropped connection or a server that went away for a moment — worth another try.
+pub(crate) fn is_transient(e: &RemoteError) -> bool {
+    matches!(e, RemoteError::Io(_) | RemoteError::Unreachable(_))
+}
+
+/// `m` with `secret` replaced by "***", as typed and as it appears percent-encoded in a URL.
+/// A secret of four characters or more goes wherever it appears. A shorter one only where it
+/// stands as a whole token (`user:pw@`, `password=pw`, quoted, or right after a `%XX` escape
+/// such as `password%3Dpw`): replacing every "t" of a one-letter password turned "Connection"
+/// into "Connec***ion".
+pub(crate) fn redact(m: &str, secret: &str) -> String {
+    if secret.is_empty() {
+        return m.to_string();
+    }
+    let encoded = url_encode(secret);
+    let once = redact_form(m, secret);
+    if encoded == secret {
+        once
+    } else {
+        redact_form(&once, &encoded)
+    }
+}
+
+fn url_encode(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for b in s.bytes() {
+        if b.is_ascii_alphanumeric() || b"-._~".contains(&b) {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
+fn redact_form(m: &str, secret: &str) -> String {
+    if secret.chars().count() >= 4 {
+        return m.replace(secret, "***");
+    }
+    let word = |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric() || c == '_');
+    // `%3D` right before: the escape ends there, so the secret starts a token.
+    let after_escape = |i: usize| {
+        let b = m.as_bytes();
+        i >= 3 && b[i - 3] == b'%' && b[i - 2].is_ascii_hexdigit() && b[i - 1].is_ascii_hexdigit()
+    };
+    let mut out = String::with_capacity(m.len());
+    let mut last = 0;
+    for (i, _) in m.match_indices(secret) {
+        if i < last {
+            continue;
+        }
+        let before = m[..i].chars().next_back();
+        let after = m[i + secret.len()..].chars().next();
+        if (!word(before) || after_escape(i)) && !word(after) {
+            out.push_str(&m[last..i]);
+            out.push_str("***");
+            last = i + secret.len();
+        }
+    }
+    out.push_str(&m[last..]);
+    out
+}
+
+/// Replace any secret the server echoed back in an error with "***".
+pub fn scrub(e: RemoteError, secret: &Secret) -> RemoteError {
+    let clean = |mut m: String| {
+        for s in secret.sensitive() {
+            m = redact(&m, s);
+        }
+        m
+    };
+    match e {
+        RemoteError::BadPath(m) => RemoteError::BadPath(clean(m)),
+        RemoteError::UnknownConnection(m) => RemoteError::UnknownConnection(m),
+        RemoteError::Auth(m) => RemoteError::Auth(clean(m)),
+        RemoteError::Unreachable(m) => RemoteError::Unreachable(clean(m)),
+        RemoteError::NotFound(m) => RemoteError::NotFound(clean(m)),
+        RemoteError::Io(m) => RemoteError::Io(clean(m)),
+        RemoteError::Unsupported(m) => RemoteError::Unsupported(clean(m)),
+        e @ RemoteError::HostKey { .. } => e,
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod testing {
+    use super::*;
+
+    /// Make `global()` serve an in-memory server, and add `files` to it. Tests in one binary
+    /// share the server, so each caller's files are merged in rather than the first caller's
+    /// set winning. For tests that drive the engine's HTTP handlers.
+    pub fn install_global(files: &[(&str, &[u8])]) -> Arc<Remote> {
+        static SHARED: std::sync::OnceLock<Arc<crate::sources::MemFs>> = std::sync::OnceLock::new();
+        let mem = SHARED.get_or_init(|| {
+            let fs = Arc::new(crate::sources::MemFs::new(&[]));
+            let r = remote_with_shared(Arc::clone(&fs), None);
+            let _ = GLOBAL.set(r);
+            fs
+        });
+        mem.add(files);
+        global().unwrap()
+    }
+    use crate::sources::MemFs;
+
+    /// Hands out one shared MemFs, or fails as told.
+    pub struct FakeConnector {
+        pub fs: Arc<MemFs>,
+        pub fail: Option<fn(&Secret) -> RemoteError>,
+    }
+
+    #[async_trait::async_trait]
+    impl Connector for FakeConnector {
+        async fn connect(
+            &self,
+            _conn: &Connection,
+            secret: &Secret,
+        ) -> Result<Arc<dyn RemoteFs>, RemoteError> {
+            if let Some(f) = self.fail {
+                return Err(f(secret));
+            }
+            Ok(Arc::new(SharedMem(Arc::clone(&self.fs))))
+        }
+    }
+
+    struct SharedMem(Arc<MemFs>);
+
+    #[async_trait::async_trait]
+    impl RemoteFs for SharedMem {
+        fn login_dir(&self) -> Option<String> {
+            self.0.login_dir()
+        }
+        async fn list(
+            &self,
+            p: &str,
+            c: Option<String>,
+        ) -> Result<crate::sources::Page, RemoteError> {
+            self.0.list(p, c).await
+        }
+        async fn stat(&self, p: &str) -> Result<crate::sources::Entry, RemoteError> {
+            self.0.stat(p).await
+        }
+        async fn open(&self, p: &str) -> Result<Arc<dyn RemoteFile>, RemoteError> {
+            self.0.open(p).await
+        }
+        async fn walk_until(
+            &self,
+            p: &str,
+            l: usize,
+            cancel: &std::sync::atomic::AtomicBool,
+        ) -> Result<Vec<(String, crate::sources::Entry)>, RemoteError> {
+            self.0.walk_until(p, l, cancel).await
+        }
+    }
+
+    /// A Remote over a fresh temp store and `fs`.
+    pub fn remote_with(fs: MemFs, fail: Option<fn(&Secret) -> RemoteError>) -> Arc<Remote> {
+        remote_with_shared(Arc::new(fs), fail)
+    }
+
+    /// Same, keeping a handle on the MemFs (to make its reads fail).
+    pub fn remote_with_shared(
+        fs: Arc<MemFs>,
+        fail: Option<fn(&Secret) -> RemoteError>,
+    ) -> Arc<Remote> {
+        let store = Store::open(&crate::sources::store::test_dir()).unwrap();
+        Arc::new(Remote {
+            store: Arc::new(store),
+            pool: Arc::new(Pool::new(Box::new(FakeConnector { fs, fail }))),
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::testing::remote_with;
+    use super::*;
+    use crate::sources::store::conn;
+    use crate::sources::MemFs;
+
+    #[test]
+    fn short_secrets_are_redacted_as_whole_tokens_only() {
+        let pw = |p: &str| Secret::Password { password: p.into() };
+        let e = scrub(
+            RemoteError::Io("Connection error: ftp://t:t@nas/ password=t 't'".into()),
+            &pw("t"),
+        );
+        assert_eq!(
+            e.to_string(),
+            "Connection error: ftp://***:***@nas/ password=*** '***'"
+        );
+        let e = scrub(
+            RemoteError::Auth("login hunter2x refused, bad pw hunter2x".into()),
+            &pw("hunter2x"),
+        );
+        assert_eq!(
+            e.to_string(),
+            "Sign-in failed: login *** refused, bad pw ***"
+        );
+        assert_eq!(redact("abcabc", "abc"), "abcabc");
+        assert_eq!(redact("x abc y", "abc"), "x *** y");
+        assert_eq!(redact("nothing here", ""), "nothing here");
+        // URL-encoded: after an escape, and the secret's own encoded form.
+        assert_eq!(redact("?password%3Dt&x=1", "t"), "?password%3D***&x=1");
+        assert_eq!(redact("ftp://me:a%40b@nas", "a@b"), "ftp://me:***@nas");
+        assert_eq!(redact("user=me&pass=p%26", "p&"), "user=me&pass=***");
+        assert_eq!(redact("Connection to host", "t"), "Connection to host");
+    }
+
+    #[tokio::test]
+    async fn reuses_a_session_and_drops_it_on_invalidate() {
+        let r = remote_with(MemFs::new(&[("/a", b"x")]), None);
+        let id = r
+            .store
+            .add(conn("NAS", Protocol::Smb), Secret::None)
+            .unwrap()
+            .conn
+            .id;
+        r.pool.fs(&r.store, &id).await.unwrap();
+        r.pool.fs(&r.store, &id).await.unwrap();
+        assert_eq!(r.pool.connects(), 1);
+        r.pool.invalidate(&id);
+        r.pool.fs(&r.store, &id).await.unwrap();
+        assert_eq!(r.pool.connects(), 2);
+        assert!(matches!(
+            r.pool.fs(&r.store, "gone-0000").await,
+            Err(RemoteError::UnknownConnection(_))
+        ));
+    }
+
+    /// Signs in only when told to, so a test can edit the connection mid sign-in.
+    struct GatedConnector {
+        fs: Arc<MemFs>,
+        entered: Arc<tokio::sync::Notify>,
+        go: Arc<tokio::sync::Notify>,
+    }
+
+    #[async_trait::async_trait]
+    impl Connector for GatedConnector {
+        async fn connect(
+            &self,
+            _conn: &Connection,
+            _secret: &Secret,
+        ) -> Result<Arc<dyn RemoteFs>, RemoteError> {
+            self.entered.notify_one();
+            self.go.notified().await;
+            let fake = testing::FakeConnector {
+                fs: Arc::clone(&self.fs),
+                fail: None,
+            };
+            fake.connect(_conn, _secret).await
+        }
+    }
+
+    /// A sign-in that read the old settings and finishes after the connection was edited does
+    /// not leave its session to be reused with the new ones.
+    #[tokio::test]
+    async fn a_sign_in_overtaken_by_an_edit_is_not_kept() {
+        let entered = Arc::new(tokio::sync::Notify::new());
+        let go = Arc::new(tokio::sync::Notify::new());
+        let store = Arc::new(Store::open(&crate::sources::store::test_dir()).unwrap());
+        let pool = Arc::new(Pool::new(Box::new(GatedConnector {
+            fs: Arc::new(MemFs::new(&[("/a", b"x")])),
+            entered: Arc::clone(&entered),
+            go: Arc::clone(&go),
+        })));
+        let id = store
+            .add(conn("NAS", Protocol::Smb), Secret::None)
+            .unwrap()
+            .conn
+            .id;
+        let (p, s, i) = (Arc::clone(&pool), Arc::clone(&store), id.clone());
+        let first = tokio::spawn(async move { p.fs(&s, &i).await.map(|_| ()) });
+        entered.notified().await;
+        pool.invalidate(&id); // the edit
+        go.notify_one();
+        first.await.unwrap().unwrap();
+        assert_eq!(pool.connects(), 1);
+        let (p, s, i) = (Arc::clone(&pool), Arc::clone(&store), id.clone());
+        let mut second = tokio::spawn(async move { p.fs(&s, &i).await.map(|_| ()) });
+        // Reusing the overtaken session signs in to nothing, so wait for whichever comes first:
+        // a regression then fails the count below instead of waiting forever.
+        tokio::select! {
+            _ = entered.notified() => {
+                go.notify_one();
+                second.await.unwrap().unwrap();
+            }
+            r = &mut second => r.unwrap().unwrap(),
+        }
+        assert_eq!(pool.connects(), 2, "the overtaken session was reused");
+        // With nothing in between, the new session is kept as before.
+        pool.fs(&store, &id).await.unwrap();
+        assert_eq!(pool.connects(), 2);
+    }
+
+    /// A walk the user stopped is not a dropped connection: the session stays, and the server
+    /// is not signed in to again after the cancel.
+    #[tokio::test]
+    async fn a_cancelled_walk_does_not_sign_in_again() {
+        let r = remote_with(MemFs::new(&[("/g/a", b"x")]), None);
+        let id = r
+            .store
+            .add(conn("NAS", Protocol::Smb), Secret::None)
+            .unwrap()
+            .conn
+            .id;
+        let stop = std::sync::atomic::AtomicBool::new(true);
+        let e = r
+            .pool
+            .with_fs(&r.store, &id, |fs| {
+                let stop = &stop;
+                async move { fs.walk_until("/g", 10, stop).await }
+            })
+            .await
+            .unwrap_err();
+        assert_eq!(e.to_string(), "cancelled");
+        assert_eq!(r.pool.connects(), 1);
+        r.pool.fs(&r.store, &id).await.unwrap();
+        assert_eq!(r.pool.connects(), 1, "the session was thrown away");
+    }
+
+    #[tokio::test]
+    async fn a_retrying_file_survives_dropped_reads_but_not_a_lost_server() {
+        let mem = Arc::new(MemFs::new(&[("/a", b"hello")]));
+        let r = testing::remote_with_shared(Arc::clone(&mem), None);
+        let id = r
+            .store
+            .add(conn("NAS", Protocol::Smb), Secret::None)
+            .unwrap()
+            .conn
+            .id;
+        let raw = r
+            .pool
+            .fs(&r.store, &id)
+            .await
+            .unwrap()
+            .open("/a")
+            .await
+            .unwrap();
+        let f = retrying(
+            Arc::clone(&r.pool),
+            Arc::clone(&r.store),
+            id.clone(),
+            "/a".into(),
+            raw,
+            Backoff::instant(),
+        );
+        mem.fail_next_reads(3);
+        assert_eq!(f.read_at(0, 5).await.unwrap(), b"hello");
+        mem.fail_next_reads(4);
+        assert!(f.read_at(0, 5).await.is_err());
+    }
+
+    /// A file replaced while the connection was away is not carried on with.
+    #[tokio::test]
+    async fn a_file_that_changed_size_across_a_reconnect_fails_the_read() {
+        let mem = Arc::new(MemFs::new(&[("/a", b"hello")]));
+        let r = testing::remote_with_shared(Arc::clone(&mem), None);
+        let id = r
+            .store
+            .add(conn("NAS", Protocol::Smb), Secret::None)
+            .unwrap()
+            .conn
+            .id;
+        let fs = r.pool.fs(&r.store, &id).await.unwrap();
+        let raw = fs.open("/a").await.unwrap();
+        let f = retrying(
+            Arc::clone(&r.pool),
+            Arc::clone(&r.store),
+            id.clone(),
+            "/a".into(),
+            raw,
+            Backoff::instant(),
+        );
+        mem.add(&[("/a", b"hello, world")]);
+        mem.fail_next_reads(1);
+        let e = f.read_at(0, 5).await.unwrap_err();
+        assert!(e.to_string().contains("changed on the server"), "{e}");
+        // The same size again: the read goes on.
+        mem.add(&[("/a", b"HELLO")]);
+        mem.fail_next_reads(1);
+        assert_eq!(f.read_at(0, 5).await.unwrap(), b"HELLO");
+    }
+}

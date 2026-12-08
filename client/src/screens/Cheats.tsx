@@ -12,6 +12,7 @@ import {
 } from "../api/engine";
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
+import { CheatRepoBrowser } from "../components/CheatRepoBrowser";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { logAction } from "../lib/appLog";
 import { baseName, cheatBadge, filterCheatGames, followTransfer, type CheatFilter } from "../lib/cheats";
@@ -236,6 +237,8 @@ function CheatsView({ addr }: { addr: string }) {
           )}
         </div>
       </Card>
+
+      <CheatRepoBrowser addr={addr} onAdded={() => void load()} />
 
       <Card
         title={list.state === "ok" ? tr("cheats_count", { count: games.length }) : tr("cheats_list")}

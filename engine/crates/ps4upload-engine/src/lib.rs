@@ -13,6 +13,7 @@ pub mod api;
 pub mod archives;
 pub mod bugreport;
 pub mod captures;
+pub mod cheat_repos;
 pub mod cheats;
 pub mod cleanup;
 pub mod disk_usage;
@@ -21,11 +22,13 @@ pub mod fpkg;
 pub mod ftp_fetch;
 pub mod games;
 pub mod library;
+pub mod link;
 pub mod logs;
 mod mcp;
 pub mod net;
 mod openapi;
 pub mod path_policy;
+pub mod payload_catalog;
 pub mod payloads;
 pub mod pkg_host;
 pub mod pkg_rename;
@@ -35,6 +38,7 @@ pub mod rp_ws;
 pub mod saves;
 pub mod scan_jobs;
 pub mod search;
+pub mod sources;
 pub mod transfers;
 pub mod update;
 pub mod walk;
@@ -113,6 +117,10 @@ impl AppState {
     pub fn from_env() -> AppState {
         let data_dir = ps4upload_core::state_dir::state_dir();
         logs::init(data_dir.as_deref());
+        // Copies from network sources left by an earlier run (sources/fetch.rs).
+        if let Some(root) = sources::fetch::staging_root() {
+            sources::fetch::sweep_staging(&root, Duration::from_secs(24 * 3600));
+        }
         let client = match data_dir.clone() {
             Some(dir) => match Client::open(&dir.join("ava")) {
                 Ok(c) => Some(Arc::new(c)),
@@ -338,7 +346,73 @@ pub fn router(state: AppState) -> Router {
                 payload::PAYLOAD_MAX_BYTES as usize + 1,
             )),
         )
+        // Payload catalog, sources, updates and rollback (payload_catalog.rs).
+        .route("/api/payloads/catalog", get(payload_catalog::catalog))
+        .route(
+            "/api/payloads/sources",
+            get(payload_catalog::list_sources).post(payload_catalog::add_source),
+        )
+        .route(
+            "/api/payloads/sources/{id}",
+            axum::routing::delete(payload_catalog::remove_source),
+        )
+        .route(
+            "/api/payloads/sources/{id}/releases",
+            get(payload_catalog::releases),
+        )
+        .route(
+            "/api/payloads/sources/{id}/download",
+            post(payload_catalog::download),
+        )
+        .route(
+            "/api/payloads/sources/{id}/rollback",
+            post(payload_catalog::rollback),
+        )
+        .route("/api/payloads/updates", get(payload_catalog::updates))
+        .route(
+            "/api/payloads/updates/check",
+            post(payload_catalog::check_updates),
+        )
+        // Cheat repositories (cheat_repos.rs).
+        .route("/api/cheats/repos", get(cheat_repos::list_repos))
+        .route("/api/cheats/repos/search", get(cheat_repos::search))
+        .route("/api/ps4/cheats/available", get(cheat_repos::available))
+        .route("/api/ps4/cheats/download", post(cheat_repos::download))
         .with_state(state);
+    // Network sources (sources/): saved servers to browse and install from.
+    let api = api
+        .route(
+            "/api/sources",
+            get(sources::api::list_handler).post(sources::api::add_handler),
+        )
+        .route("/api/sources/test", post(sources::api::test_form_handler))
+        .route(
+            "/api/sources/shares",
+            post(sources::api::shares_form_handler),
+        )
+        .route("/api/sources/browse", post(sources::api::list_dir_handler))
+        .route(
+            "/api/sources/{id}",
+            axum::routing::put(sources::api::update_handler).delete(sources::api::delete_handler),
+        )
+        .route(
+            "/api/sources/{id}/test",
+            post(sources::api::test_saved_handler),
+        )
+        .route(
+            "/api/sources/{id}/shares",
+            get(sources::api::shares_saved_handler),
+        )
+        .route(
+            "/api/sources/{id}/host-key",
+            post(sources::api::host_key_handler),
+        )
+        .route("/api/sources/fetch", post(sources::fetch::start))
+        .route("/api/sources/fetch/{id}", get(sources::fetch::status))
+        .route(
+            "/api/sources/fetch/{id}/cancel",
+            post(sources::fetch::cancel),
+        );
     // The MCP server holds a clone of the API as it stands here, without /mcp itself: its tools
     // call the same routes a script does.
     let mcp_state = mcp::McpState::new(api.clone(), data_dir.as_deref());
