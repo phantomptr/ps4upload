@@ -208,7 +208,12 @@ default `{title} [{title_id}] [v{version}] [{kind}]` names a game `Resident Evil
 `state`: `rename` (would be renamed), `renamed`, `same` (already named so), `exists` (another file
 has the name: never replaced), `duplicate` (another package in the list gets that name),
 `in_use` (the PS4 read it in the last 2 minutes: an install may be running), `unreadable`,
-`failed`. Only the name changes, in the file's own folder.
+`failed`, `not_allowed` (on a network source whose renaming is off). Only the name changes, in
+the file's own folder. `paths` may be `remote://` packages on a network source with
+`allow_rename` on: the source's own rename is used (FTP's RNFR/RNTO, SFTP's rename, SMB's rename,
+WebDAV's `MOVE` with `Overwrite: F`, NFS's RENAME). The folder's listing is checked for the new
+name in any letter case first, and the target is looked up again just before each rename: a name
+already there is never replaced (`exists`).
 
 ## Collection (every game you have)
 
@@ -412,7 +417,11 @@ Every path is checked again whoever asks. Not tried on a PS4 yet.
 | `GET /api/sources/fetch/{id}` | `{"id","src","dest","local_path","state":"running"\|"done"\|"failed"\|"cancelled","bytes_done","bytes_total","files_done","files_total","error"}` |
 | `POST /api/sources/fetch/{id}/cancel` | `{"ok":true}`; a cut-off file is removed |
 
-`protocol` is `smb`, `ftp`, `ftps` (explicit TLS), `sftp`, `webdav` or `webdavs` (HTTPS). A file
+`protocol` is `smb`, `ftp`, `ftps` (explicit TLS), `sftp`, `webdav`, `webdavs` (HTTPS) or `nfs`
+(NFSv3 over TCP: `share` is the export, empty for the server's exports as folders, and `user` a
+`uid:gid`, empty for 0:0; no password; the mount service is found through the portmapper on 111,
+over TCP or UDP). `allow_rename` (off by default) lets Library's Rename rename package files on
+the source; it is the only change the app ever makes on a source. A file
 on a source is named `remote://<source id>/<path>` everywhere the API takes a package or folder:
 `GET /api/library/scan?dir=`, `GET /api/library/package?path=` (and its icon),
 `POST /api/ps4/install/preflight` and `POST /api/ps4/install/stream`. Stream & install then reads

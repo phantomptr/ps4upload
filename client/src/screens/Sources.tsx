@@ -45,6 +45,7 @@ const DEFAULT_PORTS: Record<SourceProtocol, number> = {
   sftp: 22,
   webdav: 80,
   webdavs: 443,
+  nfs: 2049,
 };
 
 const fieldClass =
@@ -334,6 +335,7 @@ function SourceDialog({
           startPath: source.startPath,
           fromRoot: source.fromRoot,
           insecureTls: source.insecureTls,
+          allowRename: source.allowRename,
         }
       : { name: "", protocol: "smb", host: "", share: "", user: "", startPath: "" },
   );
@@ -428,6 +430,17 @@ function SourceDialog({
             dir="ltr"
           />
         </Field>
+        {p === "nfs" && (
+          <Field label={tr("sources_nfs_export")} hint={tr("sources_nfs_export_hint")}>
+            <input
+              className={fieldClass}
+              value={form.share ?? ""}
+              onChange={(e) => set({ share: e.target.value })}
+              placeholder="/volume1/games"
+              dir="ltr"
+            />
+          </Field>
+        )}
         {p === "smb" && (
           <Field label={tr("sources_share")}>
             <div className="flex gap-2">
@@ -456,7 +469,10 @@ function SourceDialog({
             )}
           </Field>
         )}
-        <Field label={tr("sources_user")}>
+        <Field
+          label={tr(p === "nfs" ? "sources_nfs_ids" : "sources_user")}
+          hint={p === "nfs" ? tr("sources_nfs_ids_hint") : undefined}
+        >
           <input
             className={fieldClass}
             value={form.user ?? ""}
@@ -465,7 +481,7 @@ function SourceDialog({
             dir="ltr"
           />
         </Field>
-        {(form.user ?? "").trim() !== "" && (
+        {p !== "nfs" && (form.user ?? "").trim() !== "" && (
           <Field label={tr("sources_password")} hint={source?.hasSecret ? tr("sources_password_keep") : undefined}>
             <input
               className={fieldClass}
@@ -525,6 +541,19 @@ function SourceDialog({
             {tr("sources_insecure_tls")}
           </label>
         )}
+
+        <label className="flex items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={form.allowRename ?? false}
+            onChange={(e) => set({ allowRename: e.target.checked })}
+          />
+          <span>
+            {tr("sources_allow_rename")}
+            <span className="block text-xs text-[var(--color-muted)]">{tr("sources_allow_rename_hint")}</span>
+          </span>
+        </label>
 
         {result && <TestResult result={result} />}
         {error !== null && (

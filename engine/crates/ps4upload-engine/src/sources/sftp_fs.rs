@@ -378,6 +378,34 @@ impl RemoteFs for SftpFs {
         out.sort_by(|a, b| a.0.cmp(&b.0));
         Ok(out)
     }
+
+    async fn rename(&self, from: &str, to: &str) -> Result<(), RemoteError> {
+        match self.stat(to).await {
+            Ok(_) => return Err(RemoteError::Exists(format!("{to} already exists"))),
+            Err(RemoteError::NotFound(_)) => {}
+            Err(e) => return Err(e),
+        }
+        let (src, dst) = (under(&self.home, from), under(&self.home, to));
+        let host = self.host.as_str();
+        let done = timed(host, "a rename", async {
+            self.sftp
+                .rename(src.clone(), dst.clone())
+                .await
+                .map_err(|e| sftp_err(host, e))
+        })
+        .await;
+        match done {
+            // Something took the name meanwhile, and the file is still where it was.
+            Err(e)
+                if !matches!(e, RemoteError::NotFound(_))
+                    && self.stat(to).await.is_ok()
+                    && self.stat(from).await.is_ok() =>
+            {
+                Err(RemoteError::Exists(format!("{to} already exists ({e})")))
+            }
+            other => other,
+        }
+    }
 }
 
 #[cfg(test)]

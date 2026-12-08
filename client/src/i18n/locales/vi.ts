@@ -1396,6 +1396,15 @@ const vi: Translations = {
   err_no_trash: "Máy tính này không có thùng rác mà ứng dụng dùng được. Hãy xóa vĩnh viễn các bản sao.",
   collection_source_error: "Không đọc được {folder} trên nguồn mạng: {error}",
   sources_add_collection: "Thêm thư mục vào bộ sưu tập",
+  // NFS sources and renaming on sources
+  sources_proto_nfs: "NFS (thư mục xuất của NAS và Linux)",
+  sources_nfs_export: "Thư mục xuất (không bắt buộc)",
+  sources_nfs_export_hint: "Ví dụ /volume1/games. Nếu để trống, các thư mục xuất của máy chủ sẽ hiện ra như thư mục.",
+  sources_nfs_ids: "ID người dùng và nhóm (không bắt buộc)",
+  sources_nfs_ids_hint: "Ví dụ 1000:1000: chủ sở hữu tệp theo cách máy chủ biết. NFS không có mật khẩu.",
+  sources_allow_rename: "Cho phép đổi tên",
+  sources_allow_rename_hint: "Cho phép \"Đổi tên tệp\" trong Thư viện đặt tên dễ đọc cho các tệp gói ở đây. Không có gì khác trên máy chủ bị thay đổi, và không tệp nào bị thay thế.",
+  rename_state_not_allowed: "Đổi tên đang tắt cho nguồn mạng này, nên tệp giữ nguyên tên. Hãy bật \"Cho phép đổi tên\" cho nguồn này trong Nguồn mạng.",
 };
 
 export default vi;

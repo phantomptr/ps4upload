@@ -762,6 +762,40 @@ fn split_parent(p: &str) -> (&str, &str) {
     (if parent.is_empty() { "/" } else { parent }, name)
 }
 
+/// Whether a rename may go to `to` (`name` in a folder whose listing is `listing`): only when
+/// the folder could be listed (a folder that cannot be is no proof the name is free), no entry
+/// in it has the name in any case (a case-insensitive server would replace it), and the exact
+/// path probes as absent (a listing can hide dot-files).
+pub(crate) fn target_free(
+    to: &str,
+    name: &str,
+    listing: Result<Vec<Entry>, RemoteError>,
+    probe: Probe,
+) -> Result<(), RemoteError> {
+    let entries = match listing {
+        Ok(v) => v,
+        Err(RemoteError::NotFound(m)) => {
+            return Err(RemoteError::NotFound(format!(
+                "no folder for {to}, so it cannot be checked ({m})"
+            )))
+        }
+        Err(e) => return Err(e),
+    };
+    if let Some(e) = entries
+        .iter()
+        .find(|e| e.name == name || e.name.to_lowercase() == name.to_lowercase())
+    {
+        return Err(RemoteError::Exists(format!(
+            "{to} is taken (by {})",
+            e.name
+        )));
+    }
+    match probe {
+        Probe::Present(_) => Err(RemoteError::Exists(format!("{to} already exists"))),
+        Probe::Absent | Probe::Unknown => Ok(()),
+    }
+}
+
 /// A transfer left open mid-file: the stream, the file it reads, and how far it has got.
 type OpenTransfer = (
     suppaftp::tokio::TransferStream<suppaftp::tokio::AsyncRustlsStream>,
@@ -1068,6 +1102,27 @@ impl RemoteFs for FtpFs {
         }
         out.sort_by(|a, b| a.0.cmp(&b.0));
         Ok(out)
+    }
+
+    async fn rename(&self, from: &str, to: &str) -> Result<(), RemoteError> {
+        let trimmed = to.trim_end_matches('/');
+        let (parent, name) = split_parent(trimmed);
+        let listing = self.entries(parent).await;
+        let probe = if listing.is_ok() {
+            self.probe(trimmed).await
+        } else {
+            Probe::Unknown
+        };
+        target_free(to, name, listing, probe)?;
+        let (src, dst) = (under(&self.home, from), under(&self.home, to));
+        let mut s = self.control("a rename").await?;
+        let host = self.host.as_str();
+        timed(host, "a rename", async {
+            s.rename(src.as_str(), dst.as_str())
+                .await
+                .map_err(|e| map_err(host, e))
+        })
+        .await
     }
 }
 
@@ -1628,6 +1683,12 @@ mod tests {
                                 wr.write_all(b"221 Goodbye\r\n").await.ok();
                                 break;
                             }
+                            "SIZE" | "MDTM" => "550 No such file".into(),
+                            "RNFR" if arg == format!("{GLOB_DIR}/{GLOB_FILE}") => {
+                                "350 RNFR accepted".into()
+                            }
+                            "RNFR" => "550 No such file".into(),
+                            "RNTO" => format!("250 Renamed to {arg}"),
                             _ => "500 Unknown command".into(),
                         };
                         wr.write_all(format!("{reply}\r\n").as_bytes()).await.ok();
@@ -1636,6 +1697,30 @@ mod tests {
             }
         });
         port
+    }
+
+    /// A rename asks the server only after the target is known free: a name in the listing in
+    /// any case is refused before anything is sent.
+    #[tokio::test]
+    async fn a_rename_never_lands_on_a_name_already_there() {
+        let port = globbing_server().await;
+        let mut conn = crate::sources::store::conn("t", crate::sources::store::Protocol::Ftp);
+        conn.host = "127.0.0.1".into();
+        conn.port = port;
+        conn.user = "t".into();
+        let secret = Secret::Password {
+            password: "t".into(),
+        };
+        let fs = FtpFs::connect(&conn, &secret, false).await.unwrap();
+        let from = format!("{GLOB_DIR}/{GLOB_FILE}");
+        let taken = format!("{GLOB_DIR}/{}", GLOB_FILE.to_lowercase());
+        assert!(matches!(
+            fs.rename(&from, &taken).await,
+            Err(RemoteError::Exists(_))
+        ));
+        fs.rename(&from, &format!("{GLOB_DIR}/Game.pkg"))
+            .await
+            .unwrap();
     }
 
     /// Discord (11.2.6): a .ffpfsc in a folder named with `[…]` showed over SMB but the folder

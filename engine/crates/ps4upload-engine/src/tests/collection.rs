@@ -296,3 +296,68 @@ async fn a_network_source_folder_that_does_not_answer_is_named() {
         .as_str()
         .is_some_and(|w| !w.is_empty()));
 }
+
+/// An NFS source as a watched folder: its packages are in the Collection, and a game page's
+/// Rename of them follows the source's rules (refused while renaming is off, never over a file).
+#[tokio::test(flavor = "multi_thread")]
+async fn an_nfs_source_is_watched_and_its_packages_renamed_only_when_allowed() {
+    let pkg = fixture::bytes(&fixture::Pkg::default());
+    crate::sources::pool::testing::install_global(&[("/coll-nfs/games/re2.pkg", pkg.as_slice())]);
+    let work = TempDir::new("collection-nfs");
+    let mut st = state(None);
+    st.data_dir = Some(work.0.join("data"));
+    let a = start(st).await;
+    let form = |allow: bool| {
+        json!({ "source": {"name": "Linux box", "protocol": "nfs", "host": "192.0.2.30",
+                           "share": "/srv", "user": "1000:1000", "allow_rename": allow} })
+    };
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/sources",
+        form(false).to_string().as_bytes(),
+    )
+    .await;
+    assert_eq!((code, v["protocol"].as_str()), (200, Some("nfs")), "{v}");
+    let id = v["id"].as_str().unwrap().to_string();
+    let folder = format!("remote://{id}/coll-nfs/games");
+    let body = json!({ "folders": [folder], "online_covers": false });
+    let (code, v) = req(
+        a,
+        "PUT",
+        "/api/collection/settings",
+        body.to_string().as_bytes(),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    let (code, v) = req(a, "GET", "/api/collection/library", b"").await;
+    assert_eq!(code, 200, "{v}");
+    let copy = v["titles"][0]["copies"][0]["path"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert_eq!(copy, format!("{folder}/re2.pkg"), "{v}");
+
+    // The game page's Rename is Library's: off for this source until allowed.
+    let ask = json!({ "paths": [copy], "apply": true }).to_string();
+    let (_, v) = req(a, "POST", "/api/library/rename", ask.as_bytes()).await;
+    assert_eq!(v["items"][0]["state"], "not_allowed", "{v}");
+    let (code, _) = req(
+        a,
+        "PUT",
+        &format!("/api/sources/{id}"),
+        form(true).to_string().as_bytes(),
+    )
+    .await;
+    assert_eq!(code, 200);
+    let (_, v) = req(a, "POST", "/api/library/rename", ask.as_bytes()).await;
+    assert_eq!(v["items"][0]["state"], "renamed", "{v}");
+    let (_, v) = req(a, "GET", "/api/collection/library", b"").await;
+    assert!(
+        v["titles"][0]["copies"][0]["path"]
+            .as_str()
+            .unwrap()
+            .ends_with("[Game].pkg"),
+        "{v}"
+    );
+}

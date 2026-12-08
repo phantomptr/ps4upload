@@ -18,6 +18,8 @@ pub enum Protocol {
     Webdav,
     /// WebDAV over HTTPS.
     Webdavs,
+    /// NFSv3. `share` is the export; `user` a user and group ID, `1000:1000`.
+    Nfs,
 }
 
 pub fn default_port(p: &Protocol) -> u16 {
@@ -27,6 +29,7 @@ pub fn default_port(p: &Protocol) -> u16 {
         Protocol::Sftp => 22,
         Protocol::Webdav => 80,
         Protocol::Webdavs => 443,
+        Protocol::Nfs => 2049,
     }
 }
 
@@ -60,6 +63,10 @@ pub struct Connection {
     /// self-signed certificate). Never a default.
     #[serde(default)]
     pub insecure_tls: bool,
+    /// Library's Rename may rename package files here (the only change the app ever makes on a
+    /// source). Off unless the owner turns it on.
+    #[serde(default)]
+    pub allow_rename: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -460,6 +467,7 @@ pub(crate) fn conn(name: &str, protocol: Protocol) -> Connection {
         from_root: false,
         host_key: None,
         insecure_tls: false,
+        allow_rename: false,
     }
 }
 

@@ -245,6 +245,10 @@
       },
       "Connection": {
         "properties": {
+          "allow_rename": {
+            "description": "Library's Rename may rename package files here (the only change the app ever makes on a\nsource). Off unless the owner turns it on.",
+            "type": "boolean"
+          },
           "from_root": {
             "description": "SFTP and FTP: paths are the server's own, from its `/` (as an SSH or FTP client shows\nthem), so the start folder and browsing can be anywhere the account may read. Off (every\nconnection saved before 9.11, which the missing field reads as): paths are under the\nfolder the server signs in to, so `/` is that folder and nothing above it is reachable.\nLinks saved under those paths stay valid only while it is off.",
             "type": "boolean"
@@ -299,7 +303,8 @@
           "start_path",
           "from_root",
           "host_key",
-          "insecure_tls"
+          "insecure_tls",
+          "allow_rename"
         ],
         "type": "object"
       },
@@ -344,6 +349,10 @@
       },
       "ConnectionInput": {
         "properties": {
+          "allow_rename": {
+            "description": "Library's Rename may rename package files on this source.",
+            "type": "boolean"
+          },
           "from_root": {
             "description": "SFTP/FTP: paths from the server's `/` ([`Connection::from_root`]).",
             "type": "boolean"
@@ -996,7 +1005,8 @@
           "ftps",
           "sftp",
           "webdav",
-          "webdavs"
+          "webdavs",
+          "nfs"
         ],
         "type": "string"
       },
@@ -1095,7 +1105,7 @@
             "type": "string"
           },
           "state": {
-            "description": "`rename` (it will be renamed), `same` (it already has this name), `exists` (another file\nhas that name), `duplicate` (another package here would get the same name), `in_use` (the\nPS4 is installing from it), `unreadable`; after `apply`: `renamed` or `failed`.",
+            "description": "`rename` (it will be renamed), `same` (it already has this name), `exists` (another file\nhas that name), `duplicate` (another package here would get the same name), `in_use` (the\nPS4 is installing from it), `unreadable`, `not_allowed` (on a network source whose renaming\nis off); after `apply`: `renamed` or `failed`.",
             "type": "string"
           },
           "to": {
@@ -8365,7 +8375,7 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "Save a network source (SMB, FTP, FTPS, SFTP, WebDAV); its password is stored encrypted",
+        "summary": "Save a network source (SMB, FTP, FTPS, SFTP, WebDAV, NFS); its password is stored encrypted",
         "tags": [
           "sources"
         ],
@@ -8902,6 +8912,10 @@
           "404": {
             "$ref": "#/components/responses/Error",
             "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
           },
           "502": {
             "$ref": "#/components/responses/Error",
@@ -9618,7 +9632,7 @@
       "name": "settings"
     },
     {
-      "description": "Network sources (NAS and servers over SMB, FTP, SFTP, WebDAV): saved, browsed, and read from for installs and uploads.",
+      "description": "Network sources (NAS and servers over SMB, FTP, SFTP, WebDAV, NFS): saved, browsed, read from for installs and uploads, and package files renamed where allowed.",
       "name": "sources"
     },
     {

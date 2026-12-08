@@ -164,7 +164,8 @@ pub struct RenameItem {
     pub new_path: String,
     /// `rename` (it will be renamed), `same` (it already has this name), `exists` (another file
     /// has that name), `duplicate` (another package here would get the same name), `in_use` (the
-    /// PS4 is installing from it), `unreadable`; after `apply`: `renamed` or `failed`.
+    /// PS4 is installing from it), `unreadable`, `not_allowed` (on a network source whose renaming
+    /// is off); after `apply`: `renamed` or `failed`.
     pub state: &'static str,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub why: String,
@@ -340,6 +341,28 @@ pub async fn rename(State(st): State<AppState>, Json(b): Json<RenameBody>) -> Re
         );
     }
     let apply_it = b.apply == Some(true);
+    // Packages on a network source: the source's own rename (sources/rename.rs).
+    let order: Vec<String> = paths.iter().map(|p| p.display().to_string()).collect();
+    let (remote, paths): (Vec<PathBuf>, Vec<PathBuf>) = paths
+        .into_iter()
+        .partition(|p| crate::sources::path::is_remote(&p.to_string_lossy()));
+    let mut remote_items = if remote.is_empty() {
+        Vec::new()
+    } else {
+        let mut seen = std::collections::HashSet::new();
+        let list: Vec<String> = remote
+            .iter()
+            .map(|p| p.to_string_lossy().to_string())
+            .filter(|p| seen.insert(p.clone()))
+            .collect();
+        let host = st.pkg_host.clone();
+        let in_use = move |p: &Path| host.served_within(p, IN_USE_FOR);
+        let mut items = crate::sources::rename::plan(&st.library, &list, &pattern, &in_use).await;
+        if apply_it {
+            crate::sources::rename::apply(&mut items).await;
+        }
+        items
+    };
     let cache = st.library.clone();
     let host = st.pkg_host.clone();
     let pattern2 = pattern.clone();
@@ -352,13 +375,21 @@ pub async fn rename(State(st): State<AppState>, Json(b): Json<RenameBody>) -> Re
         items
     })
     .await;
-    let Ok(items) = done else {
+    let Ok(mut items) = done else {
         return api_err(
             StatusCode::INTERNAL_SERVER_ERROR,
             "internal",
             "the rename stopped",
         );
     };
+    // In the order asked.
+    items.append(&mut remote_items);
+    items.sort_by_key(|i| {
+        order
+            .iter()
+            .position(|p| *p == i.path)
+            .unwrap_or(usize::MAX)
+    });
     let renamed = items.iter().filter(|i| i.state == "renamed").count();
     if renamed > 0 {
         ps4upload_core::clog!(Info, "library", "renamed {renamed} package file(s)");

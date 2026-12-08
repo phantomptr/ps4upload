@@ -1396,6 +1396,15 @@ const ptBR: Translations = {
   err_no_trash: "Este computador não tem uma lixeira que o app possa usar. Exclua as cópias de vez.",
   collection_source_error: "Não foi possível ler {folder} na fonte de rede: {error}",
   sources_add_collection: "Adicionar pasta à coleção",
+  // NFS sources and renaming on sources
+  sources_proto_nfs: "NFS (exportações de NAS e Linux)",
+  sources_nfs_export: "Exportação (opcional)",
+  sources_nfs_export_hint: "Por exemplo /volume1/games. Se ficar vazio, as exportações do servidor aparecem como pastas.",
+  sources_nfs_ids: "ID de usuário e grupo (opcional)",
+  sources_nfs_ids_hint: "Por exemplo 1000:1000: o dono dos arquivos como o servidor o conhece. NFS não tem senha.",
+  sources_allow_rename: "Permitir renomear",
+  sources_allow_rename_hint: "Deixa o \"Renomear arquivos\" da Biblioteca dar nomes legíveis aos arquivos de pacotes daqui. Nada mais no servidor é alterado, e nenhum arquivo é substituído.",
+  rename_state_not_allowed: "Renomear está desligado para esta fonte de rede, então ela mantém o nome. Ative \"Permitir renomear\" para ela em Fontes de rede.",
 };
 
 export default ptBR;

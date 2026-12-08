@@ -166,13 +166,15 @@ pub(super) fn tools() -> Vec<ToolDef> {
         ToolDef {
             name: "library_rename",
             title: "Rename package files",
-            description: "Gives .pkg files on the engine's computer readable file names made \
+            description: "Gives .pkg files on the engine's computer (or on a saved source that \
+                          allows renaming, as remote://<id>/<path>) readable file names made \
                           from what each package says about itself, like `Resident Evil 2 \
                           [CUSA33878] [v01.00] [Game].pkg`. Only the file's name changes, in its \
                           own folder. Without `apply: true` it only answers what would happen \
                           (a preview): show it to the user first. A file already there is never \
                           replaced (`exists`), two packages never get one name (`duplicate`), \
-                          and a package the PS4 is installing from keeps its name (`in_use`).",
+                          a package the PS4 is installing from keeps its name (`in_use`), and \
+                          one on a source whose renaming is off keeps it too (`not_allowed`).",
             kind: Kind::Write { idempotent: true },
             schema: object(
                 json!({
@@ -180,7 +182,7 @@ pub(super) fn tools() -> Vec<ToolDef> {
                         "type": "array",
                         "items": { "type": "string" },
                         "minItems": 1,
-                        "description": "The .pkg files on the engine's computer: full paths.",
+                        "description": "The .pkg files: full paths on the engine's computer, or remote://<id>/<path>.",
                     },
                     "pattern": text(
                         "The new names: {title}, {title_id}, {content_id}, {version}, \

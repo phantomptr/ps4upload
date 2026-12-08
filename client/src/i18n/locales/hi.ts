@@ -1396,6 +1396,15 @@ const hi: Translations = {
   err_no_trash: "इस कंप्यूटर पर ऐसा कोई ट्रैश नहीं है जिसे ऐप इस्तेमाल कर सके। इसके बजाय कॉपियाँ हमेशा के लिए मिटाएँ।",
   collection_source_error: "नेटवर्क स्रोत पर {folder} पढ़ा नहीं जा सका: {error}",
   sources_add_collection: "फ़ोल्डर को संग्रह में जोड़ें",
+  // NFS sources and renaming on sources
+  sources_proto_nfs: "NFS (NAS और Linux एक्सपोर्ट)",
+  sources_nfs_export: "एक्सपोर्ट (वैकल्पिक)",
+  sources_nfs_export_hint: "जैसे /volume1/games। खाली छोड़ने पर सर्वर के एक्सपोर्ट फ़ोल्डर की तरह दिखते हैं।",
+  sources_nfs_ids: "उपयोगकर्ता और समूह ID (वैकल्पिक)",
+  sources_nfs_ids_hint: "जैसे 1000:1000: फ़ाइलों का मालिक, जैसा सर्वर उसे जानता है। NFS में कोई पासवर्ड नहीं होता।",
+  sources_allow_rename: "नाम बदलने दें",
+  sources_allow_rename_hint: "लाइब्रेरी के \"फ़ाइलों के नाम बदलें\" को यहाँ की पैकेज फ़ाइलों को पढ़ने में आसान नाम देने देता है। सर्वर पर और कुछ कभी नहीं बदलता, और कोई फ़ाइल नहीं बदली जाती।",
+  rename_state_not_allowed: "इस नेटवर्क स्रोत के लिए नाम बदलना बंद है, इसलिए इसका नाम नहीं बदलेगा। नेटवर्क स्रोत में इसके लिए \"नाम बदलने दें\" चालू करें।",
 };
 
 export default hi;

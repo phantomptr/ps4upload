@@ -1,4 +1,4 @@
-//! Saved network sources (SMB, FTP, SFTP, WebDAV) packages can come from: `sources_list`,
+//! Saved network sources (SMB, FTP, SFTP, WebDAV, NFS) packages can come from: `sources_list`,
 //! `sources_test`, `sources_browse`, `sources_fetch`. Adding one takes a password, which belongs
 //! in the app.
 

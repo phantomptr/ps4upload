@@ -1396,6 +1396,15 @@ const zhCN: Translations = {
   err_no_trash: "这台电脑没有应用可用的回收站。请改为永久删除这些副本。",
   collection_source_error: "无法读取网络来源上的 {folder}：{error}",
   sources_add_collection: "将文件夹添加到游戏收藏",
+  // NFS sources and renaming on sources
+  sources_proto_nfs: "NFS（NAS 和 Linux 导出）",
+  sources_nfs_export: "导出路径（可选）",
+  sources_nfs_export_hint: "例如 /volume1/games。留空时，服务器的各个导出会显示为文件夹。",
+  sources_nfs_ids: "用户和组 ID（可选）",
+  sources_nfs_ids_hint: "例如 1000:1000：服务器所认定的文件所有者。NFS 没有密码。",
+  sources_allow_rename: "允许重命名",
+  sources_allow_rename_hint: "让游戏库的“重命名文件”为这里的软件包文件起易读的名字。服务器上的其他内容绝不会被改动，也不会替换任何文件。",
+  rename_state_not_allowed: "这个网络来源已关闭重命名，因此保持原名。请在网络来源中为它打开“允许重命名”。",
 };
 
 export default zhCN;

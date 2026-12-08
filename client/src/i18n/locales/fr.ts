@@ -1396,6 +1396,15 @@ const fr: Translations = {
   err_no_trash: "Cet ordinateur n’a pas de corbeille utilisable par l’app. Supprimez plutôt les copies définitivement.",
   collection_source_error: "Impossible de lire {folder} sur sa source réseau : {error}",
   sources_add_collection: "Ajouter le dossier à la collection",
+  // NFS sources and renaming on sources
+  sources_proto_nfs: "NFS (exports de NAS et Linux)",
+  sources_nfs_export: "Export (facultatif)",
+  sources_nfs_export_hint: "Par exemple /volume1/games. Laissé vide, les exports du serveur s’affichent comme des dossiers.",
+  sources_nfs_ids: "ID d’utilisateur et de groupe (facultatif)",
+  sources_nfs_ids_hint: "Par exemple 1000:1000 : le propriétaire des fichiers tel que le serveur le connaît. NFS n’a pas de mot de passe.",
+  sources_allow_rename: "Autoriser le renommage",
+  sources_allow_rename_hint: "Permet à « Renommer les fichiers » de la Bibliothèque de donner des noms lisibles aux fichiers de paquets d’ici. Rien d’autre n’est jamais modifié sur le serveur, et aucun fichier n’est remplacé.",
+  rename_state_not_allowed: "Le renommage est désactivé pour cette source réseau, elle garde donc son nom. Activez « Autoriser le renommage » pour elle dans Sources réseau.",
 };
 
 export default fr;

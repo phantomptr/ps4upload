@@ -1396,6 +1396,15 @@ const ko: Translations = {
   err_no_trash: "이 컴퓨터에는 앱이 쓸 수 있는 휴지통이 없습니다. 대신 사본을 영구 삭제하세요.",
   collection_source_error: "네트워크 소스의 {folder}을(를) 읽지 못했습니다: {error}",
   sources_add_collection: "폴더를 컬렉션에 추가",
+  // NFS sources and renaming on sources
+  sources_proto_nfs: "NFS(NAS 및 Linux 내보내기)",
+  sources_nfs_export: "내보내기(선택)",
+  sources_nfs_export_hint: "예: /volume1/games. 비워 두면 서버의 내보내기가 폴더로 표시됩니다.",
+  sources_nfs_ids: "사용자 및 그룹 ID(선택)",
+  sources_nfs_ids_hint: "예: 1000:1000. 서버가 알고 있는 파일 소유자입니다. NFS에는 비밀번호가 없습니다.",
+  sources_allow_rename: "이름 바꾸기 허용",
+  sources_allow_rename_hint: "라이브러리의 '파일 이름 바꾸기'로 이곳의 패키지 파일에 알아보기 쉬운 이름을 붙일 수 있게 합니다. 서버의 다른 것은 절대 바뀌지 않으며, 어떤 파일도 덮어쓰지 않습니다.",
+  rename_state_not_allowed: "이 네트워크 소스는 이름 바꾸기가 꺼져 있어 이름을 그대로 둡니다. 네트워크 소스에서 이 소스의 '이름 바꾸기 허용'을 켜세요.",
 };
 
 export default ko;

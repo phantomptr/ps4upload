@@ -83,6 +83,7 @@ impl Connector for RealConnector {
             Protocol::Webdav | Protocol::Webdavs => Ok(Arc::new(
                 super::webdav_fs::WebdavFs::connect(conn, secret).await?,
             )),
+            Protocol::Nfs => Ok(Arc::new(super::nfs_fs::NfsFs::connect(conn).await?)),
         }
     }
 }
@@ -362,6 +363,7 @@ pub fn scrub(e: RemoteError, secret: &Secret) -> RemoteError {
         RemoteError::NotFound(m) => RemoteError::NotFound(clean(m)),
         RemoteError::Io(m) => RemoteError::Io(clean(m)),
         RemoteError::Unsupported(m) => RemoteError::Unsupported(clean(m)),
+        RemoteError::Exists(m) => RemoteError::Exists(clean(m)),
         e @ RemoteError::HostKey { .. } => e,
     }
 }
@@ -433,6 +435,9 @@ pub(crate) mod testing {
             cancel: &std::sync::atomic::AtomicBool,
         ) -> Result<Vec<(String, crate::sources::Entry)>, RemoteError> {
             self.0.walk_until(p, l, cancel).await
+        }
+        async fn rename(&self, from: &str, to: &str) -> Result<(), RemoteError> {
+            self.0.rename(from, to).await
         }
     }
 

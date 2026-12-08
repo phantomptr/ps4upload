@@ -1399,6 +1399,15 @@ const en: Translations = {
   err_no_trash: "This computer has no trash the app can use. Delete the copies for good instead.",
   collection_source_error: "Couldn't read {folder} on its network source: {error}",
   sources_add_collection: "Add folder to Collection",
+  // NFS sources and renaming on sources
+  sources_proto_nfs: "NFS (NAS and Linux exports)",
+  sources_nfs_export: "Export (optional)",
+  sources_nfs_export_hint: "Like /volume1/games. Left empty, the server's exports show as folders.",
+  sources_nfs_ids: "User and group ID (optional)",
+  sources_nfs_ids_hint: "Like 1000:1000: the owner of the files as the server knows them. NFS has no password.",
+  sources_allow_rename: "Allow renaming",
+  sources_allow_rename_hint: "Lets Library's Rename give package files here readable names. Nothing else on the server is ever changed, and no file is replaced.",
+  rename_state_not_allowed: "Renaming is off for this network source, so it keeps its name. Turn on Allow renaming for it in Network sources.",
 };
 
 export default en;

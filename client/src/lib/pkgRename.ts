@@ -29,7 +29,14 @@ export function renameStateKey(state: RenameState): string {
 
 /** The state is one to point out (something keeps the package from its new name). */
 export function renameStateWarns(state: RenameState): boolean {
-  return state === "exists" || state === "duplicate" || state === "in_use" || state === "unreadable" || state === "failed";
+  return (
+    state === "exists" ||
+    state === "duplicate" ||
+    state === "in_use" ||
+    state === "unreadable" ||
+    state === "failed" ||
+    state === "not_allowed"
+  );
 }
 
 /** The packages a click on Rename sends: the ones the preview says it would rename, minus the

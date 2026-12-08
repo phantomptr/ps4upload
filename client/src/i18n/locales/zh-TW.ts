@@ -1396,6 +1396,15 @@ const zhTW: Translations = {
   err_no_trash: "這台電腦沒有應用程式可用的垃圾桶。請改為永久刪除這些副本。",
   collection_source_error: "無法讀取網路來源上的 {folder}：{error}",
   sources_add_collection: "將資料夾加入遊戲收藏",
+  // NFS sources and renaming on sources
+  sources_proto_nfs: "NFS（NAS 與 Linux 匯出）",
+  sources_nfs_export: "匯出路徑（選填）",
+  sources_nfs_export_hint: "例如 /volume1/games。留空時，伺服器的各個匯出會顯示為資料夾。",
+  sources_nfs_ids: "使用者與群組 ID（選填）",
+  sources_nfs_ids_hint: "例如 1000:1000：伺服器所認定的檔案擁有者。NFS 沒有密碼。",
+  sources_allow_rename: "允許重新命名",
+  sources_allow_rename_hint: "讓遊戲庫的「重新命名檔案」為這裡的套件檔案取易讀的名稱。伺服器上的其他內容絕不會被變更，也不會取代任何檔案。",
+  rename_state_not_allowed: "這個網路來源已關閉重新命名，因此保留原名。請在網路來源中為它開啟「允許重新命名」。",
 };
 
 export default zhTW;

@@ -34,6 +34,9 @@ pub struct ConnectionInput {
     /// WebDAV over HTTPS: accept a self-signed certificate.
     #[serde(default)]
     pub insecure_tls: bool,
+    /// Library's Rename may rename package files on this source.
+    #[serde(default)]
+    pub allow_rename: bool,
 }
 
 #[derive(Deserialize)]
@@ -80,6 +83,15 @@ fn parse_body(body: ConnectionBody) -> Result<(Connection, Option<Secret>), Box<
             c.share.clone()
         };
         (host, share)
+    } else if c.protocol == Protocol::Nfs {
+        // `nas:/volume1/games`, as a mount command spells it: the export goes in its place.
+        match c.host.trim().split_once(":/") {
+            Some((host, export)) if c.share.trim().is_empty() => {
+                (host.to_string(), export.to_string())
+            }
+            Some((host, _)) => (host.to_string(), c.share.clone()),
+            None => (c.host.trim().to_string(), c.share.clone()),
+        }
     } else {
         (c.host.trim().to_string(), c.share.clone())
     };
@@ -113,7 +125,8 @@ fn parse_body(body: ConnectionBody) -> Result<(Connection, Option<Secret>), Box<
         .or(c.port.filter(|p| *p != 0))
         .unwrap_or_else(|| default_port(&protocol));
     let user = c.user.trim().to_string();
-    let secret = if user.is_empty() {
+    // NFS has no passwords: its user field is a user and group ID.
+    let secret = if user.is_empty() || c.protocol == Protocol::Nfs {
         Some(Secret::None)
     } else if let Some(pem) = body.key_pem.filter(|k| !k.trim().is_empty()) {
         Some(Secret::Key {
@@ -149,6 +162,7 @@ fn parse_body(body: ConnectionBody) -> Result<(Connection, Option<Secret>), Box<
             from_root,
             host_key: None,
             insecure_tls,
+            allow_rename: c.allow_rename,
         },
         secret,
     ))
@@ -257,6 +271,7 @@ pub(crate) fn status_of(e: &RemoteError) -> (StatusCode, &'static str) {
         RemoteError::Auth(_) => (StatusCode::BAD_GATEWAY, "source_auth"),
         RemoteError::HostKey { .. } => (StatusCode::BAD_GATEWAY, "source_host_key"),
         RemoteError::Unsupported(_) => (StatusCode::BAD_REQUEST, "unsupported"),
+        RemoteError::Exists(_) => (StatusCode::CONFLICT, "exists"),
         RemoteError::Unreachable(_) | RemoteError::Io(_) => {
             (StatusCode::BAD_GATEWAY, "source_unreachable")
         }

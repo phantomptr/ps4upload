@@ -1396,6 +1396,15 @@ const th: Translations = {
   err_no_trash: "คอมพิวเตอร์นี้ไม่มีถังขยะที่แอปใช้ได้ ให้ลบสำเนาแบบถาวรแทน",
   collection_source_error: "อ่าน {folder} จากแหล่งเครือข่ายไม่ได้: {error}",
   sources_add_collection: "เพิ่มโฟลเดอร์ในคอลเลกชัน",
+  // NFS sources and renaming on sources
+  sources_proto_nfs: "NFS (การแชร์จาก NAS และ Linux)",
+  sources_nfs_export: "เอ็กซ์พอร์ต (ไม่บังคับ)",
+  sources_nfs_export_hint: "เช่น /volume1/games ถ้าเว้นว่างไว้ เอ็กซ์พอร์ตของเซิร์ฟเวอร์จะแสดงเป็นโฟลเดอร์",
+  sources_nfs_ids: "ID ผู้ใช้และกลุ่ม (ไม่บังคับ)",
+  sources_nfs_ids_hint: "เช่น 1000:1000 คือเจ้าของไฟล์ตามที่เซิร์ฟเวอร์รู้จัก NFS ไม่มีรหัสผ่าน",
+  sources_allow_rename: "อนุญาตให้เปลี่ยนชื่อ",
+  sources_allow_rename_hint: "ให้ \"เปลี่ยนชื่อไฟล์\" ในคลังตั้งชื่อที่อ่านง่ายให้ไฟล์แพ็กเกจที่นี่ได้ จะไม่มีสิ่งอื่นบนเซิร์ฟเวอร์ถูกเปลี่ยนเลย และไม่มีไฟล์ใดถูกแทนที่",
+  rename_state_not_allowed: "การเปลี่ยนชื่อปิดอยู่สำหรับแหล่งในเครือข่ายนี้ จึงใช้ชื่อเดิม เปิด \"อนุญาตให้เปลี่ยนชื่อ\" ให้แหล่งนี้ได้ที่แหล่งในเครือข่าย",
 };
 
 export default th;
