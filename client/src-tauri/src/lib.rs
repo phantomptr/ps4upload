@@ -1,6 +1,7 @@
 //! PS4Upload's app shell: one window, and on desktop the engine sidecar started with the app and
-//! stopped when it exits. The page talks to the engine over HTTP (127.0.0.1:19123); there are no
-//! Tauri commands of our own. Three plugins: file dialogs (pick what to upload, where to save a
+//! stopped when it exits. The page talks to the engine over HTTP (127.0.0.1:19123); its only
+//! Tauri commands of our own turn a file picked on a phone into a real path (`picked_files.rs`).
+//! Three plugins: file dialogs (pick what to upload, where to save a
 //! download), file writes (only to a path the user picked in the save dialog: the dialog adds it to
 //! the fs scope) and "Show in folder".
 //!
@@ -13,6 +14,7 @@ mod engine;
 #[cfg(mobile)]
 mod engine_mobile;
 mod engine_probe;
+mod picked_files;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -20,11 +22,19 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_opener::init())
+        .invoke_handler(tauri::generate_handler![
+            picked_files::picked_stage,
+            picked_files::picked_cancel,
+            picked_files::picked_release
+        ])
         .setup(|_app| {
             // Start the engine in the background; the page polls /api/version and shows its state,
             // so a failure here is logged and the window stays usable.
             #[cfg(mobile)]
-            engine_mobile::start(_app.handle());
+            {
+                engine_mobile::start(_app.handle());
+                picked_files::sweep(_app.handle());
+            }
             #[cfg(desktop)]
             {
                 // A helper placed in the resource folder by hand wins; release builds carry it

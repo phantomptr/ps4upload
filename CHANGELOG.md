@@ -35,6 +35,9 @@ What's new in PS4Upload, written for humans.
   screen."), with the PS4's code on a details line below. Install errors you are likely to meet
   are named: already installed, not enough space, the game missing for an update or add-on, and a
   damaged package. Not tested on a PS4 yet.
+- **Files from the phone's file picker** now work in the phone apps for uploads, .pkg installs,
+  cheats and payloads. The app copies each picked file into itself first (so the phone needs that
+  much free space) and removes the copy when the job is over. Not tested on a phone with a PS4 yet.
 
 ## 0.0.2
 

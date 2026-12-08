@@ -3097,6 +3097,7 @@ version = "0.0.2"
 dependencies = [
  "ps4upload-core",
  "ps4upload-engine",
+ "serde",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",

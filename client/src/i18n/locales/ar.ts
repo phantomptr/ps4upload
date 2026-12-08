@@ -79,6 +79,12 @@ const ar: Translations = {
   show_in_folder: "إظهار في المجلد",
   show_in_folder_failed: "تعذّر فتح المجلد.",
   dialog_failed: "تعذّر فتح نافذة الملفات.",
+  picked_preparing: "جارٍ نسخ {name} إلى التطبيق…",
+  picked_count: "({index} من {count})",
+  picked_progress: "{done} من {total}",
+  picked_copy_hint: "على الهاتف، يُنسخ كل ملف تختاره إلى التطبيق أولًا، لذا يحتاج الهاتف إلى مساحة فارغة بنفس الحجم. تُحذف النسخة بعد انتهاء المهمة.",
+  picked_failed: "تعذّر نسخ الملف المختار إلى التطبيق: {error}",
+  picked_no_room: "لا توجد مساحة فارغة كافية على هذا الهاتف لنسخ الملف المختار. وفّر بعض المساحة واختره مرة أخرى. ({error})",
   // Files
   files_intro: "تصفّح ملفات جهاز PS4، ونزّلها، أو ارفع ملفات ومجلدات من هذا الجهاز.",
   files_location: "الموقع",

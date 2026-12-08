@@ -79,6 +79,12 @@ const id: Translations = {
   show_in_folder: "Tampilkan di folder",
   show_in_folder_failed: "Folder tidak bisa dibuka.",
   dialog_failed: "Jendela file tidak bisa dibuka.",
+  picked_preparing: "Menyalin {name} ke aplikasi…",
+  picked_count: "({index} dari {count})",
+  picked_progress: "{done} dari {total}",
+  picked_copy_hint: "Di ponsel, setiap file yang dipilih disalin dulu ke aplikasi, jadi ponsel butuh ruang kosong sebesar itu. Salinannya dihapus setelah tugas selesai.",
+  picked_failed: "File yang dipilih tidak bisa disalin ke aplikasi: {error}",
+  picked_no_room: "Ruang kosong di ponsel ini tidak cukup untuk menyalin file yang dipilih. Kosongkan sebagian ruang lalu pilih lagi. ({error})",
   // Files
   files_intro: "Jelajahi file di PS4 kamu, unduh, atau unggah file dan folder dari perangkat ini.",
   files_location: "Lokasi",

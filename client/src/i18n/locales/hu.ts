@@ -79,6 +79,12 @@ const hu: Translations = {
   show_in_folder: "Megjelenítés a mappában",
   show_in_folder_failed: "Nem sikerült megnyitni a mappát.",
   dialog_failed: "Nem sikerült megnyitni a fájlválasztó ablakot.",
+  picked_preparing: "{name} másolása az alkalmazásba…",
+  picked_count: "({index}/{count})",
+  picked_progress: "{done} / {total}",
+  picked_copy_hint: "Telefonon minden kiválasztott fájl előbb az alkalmazásba másolódik, ezért a telefonon ennyi szabad hely kell. A másolat a feladat végén törlődik.",
+  picked_failed: "A kiválasztott fájlt nem sikerült az alkalmazásba másolni: {error}",
+  picked_no_room: "Nincs elég szabad hely ezen a telefonon a kiválasztott fájl másolásához. Szabadíts fel helyet, és válaszd ki újra. ({error})",
   // Files
   files_intro: "Böngészd a PS4-ed fájljait, töltsd le őket, vagy tölts fel fájlokat és mappákat erről az eszközről.",
   files_location: "Hely",

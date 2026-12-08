@@ -47,6 +47,7 @@ import {
 } from "../lib/desktop";
 import { errorText, failedWith, needsConnection, withDetails } from "../lib/errorText";
 import { formatBytes, percent } from "../lib/format";
+import { isPhoneApp, releaseAfterTransfer, releaseCopy } from "../lib/pickedFiles";
 import { crumbs, join, localBaseName, normalize, parent, sortEntries, validName } from "../lib/ps4Path";
 import { isPackagePath } from "../lib/install";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
@@ -113,6 +114,8 @@ function Browser({ addr }: { addr: string }) {
   const tr = useTr();
   const lang = useLangStore((s) => s.lang);
   const desktop = isDesktopApp();
+  // A phone's file window picks files only, not folders.
+  const phone = isPhoneApp();
   // The start folder from Settings when one is set, else the folder open last time.
   const [path, setPathState] = useState(() =>
     normalize(useSettings.getState().startFolder || (safeGetItem(pathKey(addr)) ?? "/")),
@@ -188,9 +191,12 @@ function Browser({ addr }: { addr: string }) {
       for (const src of sources) {
         try {
           const id = await createTransfer(addr, src, dest);
+          // A file picked on a phone was copied into the app: the copy goes once this is over.
+          releaseAfterTransfer(id, src);
           followTransfers(start("upload", localBaseName(src), { addr, detail: dest, transfers: [id] }), [id]);
           added++;
         } catch (e) {
+          releaseCopy(src);
           finish(start("upload", localBaseName(src), { addr, detail: dest }), "failed", { error: errorWords(e) });
           firstError ??= e;
         }
@@ -404,15 +410,17 @@ function Browser({ addr }: { addr: string }) {
                   <FilePlus className="h-4 w-4" aria-hidden />
                   {tr("upload_files_here")}
                 </Button>
-                <Button variant="primary" onClick={() => void pick(true)}>
-                  <FolderInput className="h-4 w-4" aria-hidden />
-                  {tr("upload_folder_here")}
-                </Button>
+                {!phone && (
+                  <Button variant="primary" onClick={() => void pick(true)}>
+                    <FolderInput className="h-4 w-4" aria-hidden />
+                    {tr("upload_folder_here")}
+                  </Button>
+                )}
               </>
             )}
           </div>
           {desktop ? (
-            <p className="text-xs text-[var(--color-muted)]">{tr("upload_drop_hint")}</p>
+            <p className="text-xs text-[var(--color-muted)]">{tr(phone ? "picked_copy_hint" : "upload_drop_hint")}</p>
           ) : (
             <UploadByPath onUpload={(p) => void upload([p])} />
           )}

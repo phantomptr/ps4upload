@@ -79,6 +79,12 @@ const vi: Translations = {
   show_in_folder: "Hiện trong thư mục",
   show_in_folder_failed: "Không mở được thư mục.",
   dialog_failed: "Không mở được cửa sổ chọn tệp.",
+  picked_preparing: "Đang sao chép {name} vào ứng dụng…",
+  picked_count: "({index} trên {count})",
+  picked_progress: "{done} trên {total}",
+  picked_copy_hint: "Trên điện thoại, mỗi tệp được chọn sẽ được sao chép vào ứng dụng trước, nên điện thoại cần chừng đó dung lượng trống. Bản sao sẽ bị xóa khi công việc xong.",
+  picked_failed: "Không sao chép được tệp đã chọn vào ứng dụng: {error}",
+  picked_no_room: "Điện thoại này không đủ dung lượng trống để sao chép tệp đã chọn. Hãy giải phóng bớt dung lượng rồi chọn lại. ({error})",
   // Files
   files_intro: "Duyệt tệp trên PS4, tải chúng về, hoặc tải tệp và thư mục từ thiết bị này lên.",
   files_location: "Vị trí",

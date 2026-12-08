@@ -10,6 +10,7 @@ import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { ProgressBar } from "../components/ProgressBar";
 import { isDesktopApp, pickPackages } from "../lib/desktop";
 import { formatBytes, formatDuration, percent } from "../lib/format";
+import { isPhoneApp } from "../lib/pickedFiles";
 import {
   canRemove,
   installSummary,
@@ -148,7 +149,9 @@ function InstallView({ addr }: { addr: string }) {
                   {tr("install_pick")}
                 </Button>
               </div>
-              <p className="text-xs text-[var(--color-muted)]">{tr("install_drop_hint")}</p>
+              <p className="text-xs text-[var(--color-muted)]">
+                {tr(isPhoneApp() ? "picked_copy_hint" : "install_drop_hint")}
+              </p>
             </>
           ) : (
             <AddByPath onAdd={(p) => addLocal([p])} />

@@ -79,6 +79,12 @@ const ptBR: Translations = {
   show_in_folder: "Mostrar na pasta",
   show_in_folder_failed: "Não foi possível abrir a pasta.",
   dialog_failed: "Não foi possível abrir a janela de arquivos.",
+  picked_preparing: "Copiando {name} para o app…",
+  picked_count: "({index} de {count})",
+  picked_progress: "{done} de {total}",
+  picked_copy_hint: "No celular, cada arquivo escolhido é copiado primeiro para o app, então o celular precisa desse espaço livre. A cópia é apagada quando o trabalho termina.",
+  picked_failed: "Não foi possível copiar o arquivo escolhido para o app: {error}",
+  picked_no_room: "Não há espaço livre suficiente neste celular para copiar o arquivo escolhido. Libere espaço e escolha-o de novo. ({error})",
   // Files
   files_intro: "Navegue pelos arquivos do seu PS4, baixe-os ou envie arquivos e pastas deste aparelho.",
   files_location: "Local",
