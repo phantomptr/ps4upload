@@ -1,0 +1,13 @@
+# gitleaks (scripts/security-scan.sh): the default rules, minus test values that look like keys.
+# Each entry is a made-up value used only by tests; a real key never matches these exactly.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Test values in the engine's Remote Play tests, and RFC 6455's sample WebSocket key"
+regexes = [
+  '''^00112233445566778899aabbccddeeff$''',
+  '''^ffeeddccbbaa99887766554433221100$''',
+  '''^31613262000000000000000000000000$''',
+  '''^dGhlIHNhbXBsZSBub25jZQ==$''',
+]
