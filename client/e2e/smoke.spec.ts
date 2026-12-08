@@ -5,8 +5,10 @@ import { TEST_PS4, mockEngine, openScreen, seedConsole, watchErrors } from "./fi
 
 /** The sidebar's screens, by their link and title. */
 const SIDEBAR = [
+  "Home",
   "Connection",
   "Files",
+  "Search",
   "Transfers",
   "Activity",
   "Library",
@@ -14,8 +16,12 @@ const SIDEBAR = [
   "Games",
   "Remote Play",
   "Saves",
+  "Screenshots & clips",
+  "Disk usage",
+  "Cleanup",
   "Cheats",
   "Payloads",
+  "Hardware",
   "Logs",
   "Bug Report",
   "Settings",
@@ -57,6 +63,57 @@ test("every screen renders with a PS4 whose helper answers", async ({ page }) =>
   expect(asked).toContain("/api/ps4/status");
   expect(asked).toContain("/api/transfers");
   expect(asked).toContain("/api/ps4/rp/status");
+});
+
+test("the app opens on Home once a PS4 is added, and on Connection before", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await mockEngine(page);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1, name: "Connection", exact: true })).toBeVisible();
+
+  await seedConsole(page);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1, name: "Home", exact: true })).toBeVisible();
+  await expect(page.getByText(TEST_PS4.name).first()).toBeVisible();
+  await expect(page.getByText("Helper running", { exact: false }).first()).toBeVisible();
+  await expect(page.getByText("CPU 54 °C", { exact: false })).toBeVisible();
+  await expect(page.getByText("No game is open on the PS4")).toBeVisible();
+  await expect(page.getByText("Internal storage").first()).toBeVisible();
+  await page.getByRole("link", { name: "Install", exact: true }).last().click();
+  await expect(page.getByRole("heading", { level: 1, name: "Install", exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("a search on the PS4 finds a file and opens its folder in Files", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const asked = await mockEngine(page);
+  await openScreen(page, "/search", "Search");
+  await page.getByLabel("Name", { exact: true }).fill("*.pkg");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page.getByText("Game One.pkg", { exact: true })).toBeVisible();
+  await expect(page.getByText("1 found. Looked at 40 names in 6 folders.")).toBeVisible();
+  expect(asked).toContain("/api/ps4/search");
+  await page.getByRole("button", { name: "Open Game One.pkg in Files" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Files", exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/files\?path=%2Fdata%2Fpkg$/);
+  expect(errors).toEqual([]);
+});
+
+test("Hardware shows the temperatures, the drives and a health check", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const asked = await mockEngine(page);
+  await openScreen(page, "/hardware", "Hardware");
+  await expect(page.getByText("54 °C", { exact: true })).toBeVisible();
+  await expect(page.getByText("Internal storage").first()).toBeVisible();
+  await expect(page.getByText("The helper is running and answers.")).toBeVisible();
+  await expect(page.getByText("GoldHEN's folder is there (/data/GoldHEN).")).toBeVisible();
+  // No loader port saved yet: the fix links to Payloads.
+  await expect(page.getByText("None saved: payloads go to port 9021, the ELF loader's.")).toBeVisible();
+  expect(asked).toContain("/api/ps4/temps");
+  expect(asked).toContain("/api/ps4/fs/stat");
+  expect(errors).toEqual([]);
 });
 
 test("adding a PS4 on Connection", async ({ page }) => {

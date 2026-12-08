@@ -611,6 +611,89 @@ export function downloadUrl(
   return `${baseUrl}/api/ps4/fs/download?addr=${q(addr)}&path=${q(path)}`;
 }
 
+// ---------------------------------------------------------------- Search on the PS4
+
+export interface SearchHit {
+  path: string;
+  name: string;
+  kind: EntryKind;
+  size: number;
+  mtime: number;
+}
+
+export interface SearchStatus {
+  id: string;
+  state: "running" | "done" | "cancelled" | "failed";
+  hits: SearchHit[];
+  scanned: number;
+  folders: number;
+  unreadable: number;
+  current: string;
+  stoppedBy: "results" | "depth" | "time" | "scanned" | null;
+  /** When it failed: the engine's words and reason token. */
+  error?: string;
+  reason?: string;
+  elapsedMs: number;
+}
+
+/** Starts a search for names under `path` (a pattern with * and ?, or part of a name). The
+ *  starting folder is checked first: a wrong folder or a helper that does not answer throws. */
+export async function startSearch(
+  addr: string,
+  path: string,
+  pattern: string,
+  kind: "any" | "file" | "dir" = "any",
+  opts?: RequestOptions,
+): Promise<string> {
+  const json = obj(
+    await request("/api/ps4/search", {
+      method: "POST",
+      json: { addr, path, pattern, kind },
+      timeoutMs: 15000,
+      ...opts,
+    }),
+  );
+  const id = str(json, "id");
+  if (!id) throw new EngineError("bad_response", "/api/ps4/search: no id");
+  return id;
+}
+
+const SEARCH_STATES = ["running", "done", "cancelled", "failed"] as const;
+const STOPPED_BY = ["results", "depth", "time", "scanned"] as const;
+
+export function parseSearch(v: unknown): SearchStatus {
+  const o = obj(v);
+  const state = SEARCH_STATES.find((s) => s === o.state) ?? "failed";
+  const stoppedBy = STOPPED_BY.find((s) => s === o.stopped_by) ?? null;
+  const hits: SearchHit[] = [];
+  for (const h of Array.isArray(o.hits) ? o.hits : []) {
+    const e = entry(h);
+    const path = str(obj(h), "path");
+    if (e && path) hits.push({ path, name: e.name, kind: e.kind, size: e.size, mtime: e.mtime });
+  }
+  return {
+    id: str(o, "id") ?? "",
+    state,
+    hits,
+    scanned: num(o.scanned),
+    folders: num(o.folders),
+    unreadable: num(o.unreadable),
+    current: str(o, "current") ?? "",
+    stoppedBy,
+    error: str(o, "error"),
+    reason: str(o, "reason"),
+    elapsedMs: num(o.elapsed_ms),
+  };
+}
+
+export async function searchStatus(id: string, opts?: RequestOptions): Promise<SearchStatus> {
+  return parseSearch(await request(`/api/ps4/search/${q(id)}`, { quiet: true, ...opts }));
+}
+
+export async function cancelSearch(id: string, opts?: RequestOptions): Promise<void> {
+  await request(`/api/ps4/search/${q(id)}/cancel`, { method: "POST", ...opts });
+}
+
 // ---------------------------------------------------------------- Jobs on the PS4
 
 export interface Job {
@@ -973,6 +1056,22 @@ export async function stopApp(
     timeoutMs: 20000,
     ...opts,
   });
+}
+
+/** Whether a game or app is open on the PS4 (the helper tells only that, and its app id). */
+export interface RunningApp {
+  running: boolean;
+  appId: number;
+}
+
+export async function getRunningApp(
+  addr: string,
+  opts?: RequestOptions,
+): Promise<RunningApp> {
+  const json = obj(
+    await request(`/api/ps4/apps/running?addr=${q(addr)}`, opts),
+  );
+  return { running: json.running === true, appId: num(json.app_id) };
 }
 
 /** The engine or the helper can't do this yet: a route the engine doesn't know (404 with no
@@ -1379,8 +1478,44 @@ export interface LibraryPackage {
   kind: LibraryKind;
   version: string;
   category: string;
+  /** param.sfo APP_VER ("" when it has none). */
+  appVer: string;
+  /** param.sfo VERSION: the package's own version ("" when it has none). */
+  pkgVer: string;
+  /** The PS4 system software it needs ("5.05"; "" when it doesn't say). */
+  systemVer: string;
+  /** The installer's type: PS4GD, PS4AC, PS4AL, PS4DP ("" for another). */
+  contentType: string;
+  /** It carries an icon the engine can serve (packageIconUrl). */
+  hasIcon: boolean;
   /** How it compares with the PS4; undefined when the scan was made without one. */
   onPs4?: OnPs4;
+}
+
+/** One package object from the engine (scan or details), or null without a path. */
+export function parsePackage(v: unknown): LibraryPackage | null {
+  const o = obj(v);
+  const path = str(o, "path");
+  if (!path) return null;
+  const kind = o.kind;
+  const onPs4 = ON_PS4.find((s) => s === o.on_ps4);
+  return {
+    path,
+    file: str(o, "file") ?? path.split(/[\\/]/).pop() ?? path,
+    size: num(o.size),
+    contentId: str(o, "content_id") ?? "",
+    titleId: str(o, "title_id") ?? "",
+    title: str(o, "title") ?? "",
+    kind: kind === "game" || kind === "update" || kind === "addon" ? kind : "other",
+    version: str(o, "version") ?? "",
+    category: str(o, "category") ?? "",
+    appVer: str(o, "app_ver") ?? "",
+    pkgVer: str(o, "pkg_ver") ?? "",
+    systemVer: str(o, "system_ver") ?? "",
+    contentType: str(o, "content_type") ?? "",
+    hasIcon: o.has_icon === true,
+    ...(onPs4 ? { onPs4 } : {}),
+  };
 }
 
 export interface LibraryScan {
@@ -1409,23 +1544,8 @@ export async function scanLibrary(
   );
   const packages: LibraryPackage[] = [];
   for (const item of Array.isArray(json.packages) ? json.packages : []) {
-    const o = obj(item);
-    const path = str(o, "path");
-    if (!path) continue;
-    const kind = o.kind;
-    const onPs4 = ON_PS4.find((s) => s === o.on_ps4);
-    packages.push({
-      path,
-      file: str(o, "file") ?? path.split(/[\\/]/).pop() ?? path,
-      size: num(o.size),
-      contentId: str(o, "content_id") ?? "",
-      titleId: str(o, "title_id") ?? "",
-      title: str(o, "title") ?? "",
-      kind: kind === "game" || kind === "update" || kind === "addon" ? kind : "other",
-      version: str(o, "version") ?? "",
-      category: str(o, "category") ?? "",
-      ...(onPs4 ? { onPs4 } : {}),
-    });
+    const p = parsePackage(item);
+    if (p) packages.push(p);
   }
   const unreadable: { path: string; why: string }[] = [];
   for (const item of Array.isArray(json.unreadable) ? json.unreadable : []) {
@@ -1440,4 +1560,440 @@ export async function scanLibrary(
     truncated: json.truncated === true,
     ps4: json.ps4 === true,
   };
+}
+
+// ---------------------------------------------------------------- Screenshots and video clips
+
+export type CaptureKind = "photo" | "video";
+
+export interface Capture {
+  path: string;
+  name: string;
+  kind: CaptureKind;
+  /** The folder it is in on the PS4 (the game's name); "" when there is none. */
+  game: string;
+  size: number;
+  mtime: number;
+  location: "internal" | "usb";
+  /** A copy on a USB drive: the app can delete it. One in the PS4's own storage is not. */
+  deletable: boolean;
+}
+
+export interface CaptureList {
+  items: Capture[];
+  truncated: boolean;
+}
+
+export function parseCapture(v: unknown): Capture | null {
+  const o = obj(v);
+  const path = str(o, "path");
+  const kind = o.kind;
+  if (!path || (kind !== "photo" && kind !== "video")) return null;
+  return {
+    path,
+    name: str(o, "name") ?? path.slice(path.lastIndexOf("/") + 1),
+    kind,
+    game: str(o, "game") ?? "",
+    size: num(o.size),
+    mtime: num(o.mtime),
+    location: o.location === "usb" ? "usb" : "internal",
+    deletable: o.deletable === true,
+  };
+}
+
+/** The screenshots and video clips on the PS4, newest first. */
+export async function listCaptures(addr: string, opts?: RequestOptions): Promise<CaptureList> {
+  const json = obj(await request(`/api/ps4/captures?addr=${q(addr)}`, { timeoutMs: 60000, ...opts }));
+  const list = Array.isArray(json.items) ? json.items : [];
+  return {
+    items: list.map(parseCapture).filter((c): c is Capture => c !== null),
+    truncated: json.truncated === true,
+  };
+}
+
+/** A capture's bytes: shown in place, or as a download (`download`). */
+export function captureFileUrl(addr: string, path: string, download = false, baseUrl = ENGINE_URL): string {
+  return `${baseUrl}/api/ps4/captures/file?addr=${q(addr)}&path=${q(path)}${download ? "&download=1" : ""}`;
+}
+
+/** A screenshot to show small (kept on the engine's computer once read). */
+export function captureThumbUrl(addr: string, path: string, baseUrl = ENGINE_URL): string {
+  return `${baseUrl}/api/ps4/captures/thumb?addr=${q(addr)}&path=${q(path)}`;
+}
+
+// ---------------------------------------------------------------- Background scans of a PS4 folder
+
+export type ScanState = "running" | "done" | "cancelled" | "failed";
+
+/** A background walk (disk usage, the cleanup scan) as the engine reports it. */
+export interface ScanStatus {
+  id: string;
+  path: string;
+  state: ScanState;
+  dirsScanned: number;
+  files: number;
+  bytes: number;
+  skipped: number;
+  elapsedMs: number;
+  /** Why it stopped early: "cancelled", "folder_limit", "time_limit". */
+  partial?: string;
+  error?: string;
+}
+
+function parseScan(o: Record<string, unknown>): ScanStatus {
+  const s = o.state;
+  return {
+    id: str(o, "id") ?? "",
+    path: str(o, "path") ?? "",
+    state: s === "done" || s === "cancelled" || s === "failed" ? s : "running",
+    dirsScanned: num(o.dirs_scanned),
+    files: num(o.files),
+    bytes: num(o.bytes),
+    skipped: num(o.skipped),
+    elapsedMs: num(o.elapsed_ms),
+    partial: str(o, "partial"),
+    error: str(o, "error"),
+  };
+}
+
+/** One folder of a disk usage result: totals of everything below it. */
+export interface DuDir {
+  name: string;
+  bytes: number;
+  files: number;
+  dirs: number;
+  skipped: number;
+  /** Why it was not read: "system", "too_deep", "unreadable", "not_scanned". */
+  note?: string;
+  children: DuDir[];
+  moreDirs: number;
+  moreDirsBytes: number;
+  topFiles: { name: string; size: number }[];
+  moreFiles: number;
+  moreBytes: number;
+}
+
+export function parseDuDir(v: unknown, depth = 0): DuDir {
+  const o = obj(v);
+  return {
+    name: str(o, "name") ?? "",
+    bytes: num(o.bytes),
+    files: num(o.files),
+    dirs: num(o.dirs),
+    skipped: num(o.skipped),
+    note: str(o, "note"),
+    // Deep enough for any real tree; a broken answer cannot recurse forever.
+    children: depth > 64 || !Array.isArray(o.children) ? [] : o.children.map((c) => parseDuDir(c, depth + 1)),
+    moreDirs: num(o.more_dirs),
+    moreDirsBytes: num(o.more_dirs_bytes),
+    topFiles: (Array.isArray(o.top_files) ? o.top_files : []).map((f) => {
+      const fo = obj(f);
+      return { name: str(fo, "name") ?? "", size: num(fo.size) };
+    }),
+    moreFiles: num(o.more_files),
+    moreBytes: num(o.more_bytes),
+  };
+}
+
+export interface DiskUsage extends ScanStatus {
+  tree?: DuDir;
+}
+
+function parseDiskUsage(v: unknown): DiskUsage {
+  const o = obj(v);
+  return { ...parseScan(o), ...(o.tree && typeof o.tree === "object" ? { tree: parseDuDir(o.tree) } : {}) };
+}
+
+/** Starts sizing the folders of `path` (or joins that walk when it already runs). Another walk on
+ *  this PS4: an EngineError with reason "busy". */
+export async function startDiskUsage(addr: string, path: string, opts?: RequestOptions): Promise<DiskUsage> {
+  return parseDiskUsage(
+    await request("/api/ps4/disk-usage", { method: "POST", json: { addr, path }, timeoutMs: 15000, ...opts }),
+  );
+}
+
+export async function diskUsageStatus(id: string, opts?: RequestOptions): Promise<DiskUsage> {
+  return parseDiskUsage(await request(`/api/ps4/disk-usage/${q(id)}`, { timeoutMs: 30000, ...opts }));
+}
+
+export async function cancelDiskUsage(id: string, opts?: RequestOptions): Promise<DiskUsage> {
+  return parseDiskUsage(await request(`/api/ps4/disk-usage/${q(id)}/cancel`, { method: "POST", ...opts }));
+}
+
+// ---------------------------------------------------------------- Cleanup
+
+export type CleanupKind = "package" | "partial" | "empty_folder";
+
+/** A leftover in the PS4's data folder. */
+export interface CleanupItem {
+  path: string;
+  kind: CleanupKind;
+  size: number;
+  mtime: number;
+}
+
+export interface CleanupScan extends ScanStatus {
+  /** Once the scan is done (or stopped): what it found. */
+  items?: CleanupItem[];
+  totalBytes?: number;
+}
+
+export function parseCleanupItem(v: unknown): CleanupItem | null {
+  const o = obj(v);
+  const path = str(o, "path");
+  const kind = o.kind;
+  if (!path || (kind !== "package" && kind !== "partial" && kind !== "empty_folder")) return null;
+  return { path, kind, size: num(o.size), mtime: num(o.mtime) };
+}
+
+function parseCleanupScan(v: unknown): CleanupScan {
+  const o = obj(v);
+  const scan: CleanupScan = parseScan(o);
+  if (Array.isArray(o.items)) {
+    scan.items = o.items.map(parseCleanupItem).filter((i): i is CleanupItem => i !== null);
+    scan.totalBytes = num(o.total_bytes);
+  }
+  return scan;
+}
+
+/** Starts looking for leftovers in the PS4's data folder (or joins that scan). Another walk on
+ *  this PS4: an EngineError with reason "busy". */
+export async function startCleanupScan(addr: string, opts?: RequestOptions): Promise<CleanupScan> {
+  return parseCleanupScan(
+    await request("/api/ps4/cleanup/scan", { method: "POST", json: { addr }, timeoutMs: 15000, ...opts }),
+  );
+}
+
+export async function cleanupScanStatus(id: string, opts?: RequestOptions): Promise<CleanupScan> {
+  return parseCleanupScan(await request(`/api/ps4/cleanup/scan/${q(id)}`, { timeoutMs: 30000, ...opts }));
+}
+
+export async function cancelCleanupScan(id: string, opts?: RequestOptions): Promise<CleanupScan> {
+  return parseCleanupScan(await request(`/api/ps4/cleanup/scan/${q(id)}/cancel`, { method: "POST", ...opts }));
+}
+
+export interface LeftoversDeleted {
+  /** One delete job on the PS4 for each path the cleanup rules allow. */
+  jobs: { path: string; job: string }[];
+  refused: { path: string; reason: string }[];
+}
+
+/** Deletes leftovers: the engine checks each path against the cleanup rules again. */
+export async function deleteLeftovers(addr: string, paths: string[], opts?: RequestOptions): Promise<LeftoversDeleted> {
+  const json = obj(
+    await request("/api/ps4/cleanup/delete", { method: "POST", json: { addr, paths }, timeoutMs: 60000, ...opts }),
+  );
+  const jobs: LeftoversDeleted["jobs"] = [];
+  for (const j of Array.isArray(json.jobs) ? json.jobs : []) {
+    const o = obj(j);
+    const path = str(o, "path");
+    const job = str(o, "job");
+    if (path && job) jobs.push({ path, job });
+  }
+  const refused: LeftoversDeleted["refused"] = [];
+  for (const r of Array.isArray(json.refused) ? json.refused : []) {
+    const o = obj(r);
+    const path = str(o, "path");
+    if (path) refused.push({ path, reason: str(o, "reason") ?? "" });
+  }
+  return { jobs, refused };
+}
+
+/** Waits for a job on the PS4 (a delete) to end: its final state, or "gone" when the PS4 no
+ *  longer lists it (it ended a while ago). */
+export async function waitForJob(
+  addr: string,
+  id: string,
+  opts: { pollMs?: number; signal?: AbortSignal } = {},
+): Promise<Job | "gone"> {
+  for (;;) {
+    if (opts.signal?.aborted) throw new EngineError("http", "stopped", undefined, "cancelled");
+    const jobs = await listJobs(addr, { quiet: true });
+    const job = jobs.find((j) => j.id === id);
+    if (!job) return "gone";
+    if (job.state === "done" || job.state === "failed" || job.state === "cancelled") return job;
+    await new Promise<void>((r) => setTimeout(r, opts.pollMs ?? 500));
+  }
+}
+
+/** One package on this computer, read by the engine; with `addr`, compared with that PS4. */
+export interface PackageDetails extends LibraryPackage {
+  /** It was compared with a PS4. */
+  ps4: boolean;
+  /** The version of its game on the PS4 ("" when the game isn't there or no PS4 was asked). */
+  installedVersion: string;
+}
+
+export async function getPackageDetails(
+  path: string,
+  addr?: string,
+  opts?: RequestOptions,
+): Promise<PackageDetails> {
+  const json = obj(
+    await request(`/api/library/package?path=${q(path)}${addr ? `&addr=${q(addr)}` : ""}`, {
+      timeoutMs: 60000,
+      ...opts,
+    }),
+  );
+  const p = parsePackage({ ...json, path: str(json, "path") ?? path }) as LibraryPackage;
+  return { ...p, ps4: json.ps4 === true, installedVersion: str(json, "installed_version") ?? "" };
+}
+
+/** One check of one package before an install. */
+export interface PreflightCheck {
+  /** package, space, firmware, installed, base_game. */
+  check: string;
+  state: "ok" | "warn" | "unknown";
+  /** The facts behind it: need, need_total, free, required, firmware, on_ps4, installed_version. */
+  facts: Record<string, unknown>;
+}
+
+export interface PreflightItem {
+  path: string;
+  file: string;
+  /** The package, or null when it couldn't be read (`why` says why). */
+  pkg: LibraryPackage | null;
+  why: string;
+  checks: PreflightCheck[];
+  /** Every check is ok. */
+  ok: boolean;
+}
+
+export interface Preflight {
+  firmware?: string;
+  /** Bytes the PS4's installer can use on its internal storage; null when it couldn't be read. */
+  free: number | null;
+  /** All the packages together, in bytes. */
+  need: number;
+  ok: boolean;
+  items: PreflightItem[];
+}
+
+/** Checks packages on this computer against the PS4 before installing them. Reads only. */
+export async function preflightInstall(
+  addr: string,
+  paths: string[],
+  opts?: RequestOptions,
+): Promise<Preflight> {
+  const json = obj(
+    await request("/api/ps4/install/preflight", {
+      method: "POST",
+      json: { addr, paths },
+      timeoutMs: 60000,
+      ...opts,
+    }),
+  );
+  const items: PreflightItem[] = [];
+  for (const v of Array.isArray(json.items) ? json.items : []) {
+    const o = obj(v);
+    const path = str(o, "path");
+    if (!path) continue;
+    const checks: PreflightCheck[] = [];
+    for (const c of Array.isArray(o.checks) ? o.checks : []) {
+      const co = obj(c);
+      const check = str(co, "check");
+      if (!check) continue;
+      const facts: Record<string, unknown> = { ...co };
+      delete facts.check;
+      delete facts.state;
+      const state = co.state === "ok" || co.state === "warn" ? co.state : "unknown";
+      checks.push({ check, state, facts });
+    }
+    items.push({
+      path,
+      file: str(o, "file") ?? path.split(/[\\/]/).pop() ?? path,
+      pkg: o.package ? parsePackage(o.package) : null,
+      why: str(o, "why") ?? "",
+      checks,
+      ok: o.ok === true,
+    });
+  }
+  return {
+    firmware: str(json, "firmware"),
+    free: typeof json.free === "number" ? json.free : null,
+    need: num(json.need),
+    ok: json.ok === true && items.length > 0,
+    items,
+  };
+}
+
+export type RenameState =
+  | "rename"
+  | "renamed"
+  | "same"
+  | "exists"
+  | "duplicate"
+  | "in_use"
+  | "unreadable"
+  | "failed";
+
+const RENAME_STATES: readonly RenameState[] = [
+  "rename",
+  "renamed",
+  "same",
+  "exists",
+  "duplicate",
+  "in_use",
+  "unreadable",
+  "failed",
+];
+
+/** One package's new file name, and what happened or would happen. */
+export interface RenameItem {
+  path: string;
+  from: string;
+  to: string;
+  newPath: string;
+  state: RenameState;
+  why: string;
+}
+
+export interface RenameResult {
+  pattern: string;
+  apply: boolean;
+  renamed: number;
+  items: RenameItem[];
+}
+
+/** Readable file names for packages on this computer, from `pattern`. Without `apply` nothing
+ *  changes: the answer is a preview. The engine never replaces a file that is already there. */
+export async function renamePackages(
+  paths: string[],
+  pattern: string,
+  apply: boolean,
+  opts?: RequestOptions,
+): Promise<RenameResult> {
+  const json = obj(
+    await request("/api/library/rename", {
+      method: "POST",
+      json: { paths, pattern, apply },
+      timeoutMs: 180000,
+      ...opts,
+    }),
+  );
+  const items: RenameItem[] = [];
+  for (const v of Array.isArray(json.items) ? json.items : []) {
+    const o = obj(v);
+    const path = str(o, "path");
+    if (!path) continue;
+    items.push({
+      path,
+      from: str(o, "from") ?? "",
+      to: str(o, "to") ?? "",
+      newPath: str(o, "new_path") ?? "",
+      state: RENAME_STATES.find((s) => s === o.state) ?? "failed",
+      why: str(o, "why") ?? "",
+    });
+  }
+  return {
+    pattern: str(json, "pattern") ?? pattern,
+    apply: json.apply === true,
+    renamed: num(json.renamed),
+    items,
+  };
+}
+
+/** The icon inside a package on this computer (PNG); the engine answers 404 when it has none. */
+export function packageIconUrl(path: string, baseUrl = ENGINE_URL): string {
+  return `${baseUrl}/api/library/package/icon?path=${q(path)}`;
 }

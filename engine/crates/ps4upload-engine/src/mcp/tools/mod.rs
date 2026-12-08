@@ -18,6 +18,7 @@ mod payloads;
 mod power;
 pub(crate) mod route;
 mod saves;
+mod storage;
 mod transfers;
 
 use std::sync::OnceLock;
@@ -85,6 +86,7 @@ fn all() -> &'static [ToolDef] {
             install::tools(),
             games::tools(),
             saves::tools(),
+            storage::tools(),
             cheats::tools(),
             payloads::tools(),
             power::tools(),
@@ -635,15 +637,25 @@ mod tests {
             "jobs_wait",
             "jobs_cancel",
             "install_pkg",
+            "install_preflight",
             "install_status",
             "install_wait",
             "games_list",
             "games_running",
             "games_uninstall",
             "library_scan",
+            "library_package",
+            "library_rename",
             "saves_list",
             "saves_backup",
             "saves_restore",
+            "disk_usage_start",
+            "disk_usage_status",
+            "disk_usage_cancel",
+            "cleanup_scan",
+            "cleanup_scan_status",
+            "cleanup_cancel",
+            "cleanup_apply",
             "cheats_list",
             "cheats_add",
             "payloads_send",
@@ -679,6 +691,10 @@ mod tests {
             "api_catalog",
             "api_describe",
             "hw_temps",
+            "disk_usage_start",
+            "disk_usage_status",
+            "cleanup_scan",
+            "cleanup_scan_status",
         ] {
             assert_eq!(hints(read), (true, false), "{read}");
         }
@@ -692,6 +708,7 @@ mod tests {
             "payloads_send",
             "payloads_send_helper",
             "payloads_stop_helper",
+            "cleanup_apply",
             "api_request",
         ] {
             assert_eq!(hints(destructive), (false, true), "{destructive}");
@@ -700,8 +717,11 @@ mod tests {
             "files_mkdir",
             "files_download",
             "install_pkg",
+            "library_rename",
             "saves_backup",
             "cheats_add",
+            "disk_usage_cancel",
+            "cleanup_cancel",
         ] {
             assert_eq!(hints(write), (false, false), "{write}");
         }
@@ -726,8 +746,8 @@ mod tests {
                 .unwrap()
                 .iter()
                 .any(|r| r == "console");
-            // A library scan may also compare with a PS4, which is optional there.
-            if tool.name != "library_scan" {
+            // The library's tools may also compare with a PS4, which is optional there.
+            if !tool.name.starts_with("library_") {
                 assert!(requires_console, "{}", tool.name);
             }
         }

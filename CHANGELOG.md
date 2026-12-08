@@ -6,6 +6,31 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Home.** Once a PS4 is added the app opens on Home: the PS4's name, model and firmware, whether
+  the helper runs (with Send or Update right there), free space on each drive, temperatures,
+  whether a game is open, what is running now, your last few Activity entries, and one-click ways
+  to Upload, Install, Games, Saves and Payloads. On a phone, Home takes Connection's place in the
+  bottom bar. Not tried on a PS4 yet.
+- **Search.** Find files and folders on the PS4 by name (or a pattern like `*.pkg`) under a folder
+  you pick, then open the result's folder in Files or download it. The search can be stopped, ends
+  after a minute or 500 results, and leaves out the PS4's system folders. It also finds an
+  installed game by its title or ID. Not tried on a PS4 yet.
+- **Hardware.** The PS4's CPU and SoC temperature now and as a graph of the last five minutes
+  while the screen is open, free space on each drive, and a health check: is the helper running,
+  does its version match the app, is there enough free space, is GoldHEN's folder there, and is a
+  loader port saved. Each problem says how to fix it, with a link. No fan control: it is not safe
+  on the PS4 yet. Not tried on a PS4 yet.
+- **Cleanup.** Looks through the PS4's data folder for leftovers you can remove: package files
+  (not needed once installed), unfinished uploads and empty folders, with their sizes. Pick what
+  goes and confirm. Installed games, updates, add-ons, save data, system files and the helper's
+  own folder are never offered or deleted. Not tried on a PS4 yet.
+- **Disk usage.** Pick the PS4's storage, its data folder or a USB drive and see which folders
+  take the space, largest first, and go into any of them. It runs in the background with Stop,
+  leaves system folders out and never follows links. Not tried on a PS4 yet.
+- **Screenshots & clips.** See the screenshots and video clips on the PS4 and on its USB drives,
+  sorted by game, with small pictures of the screenshots. Download one or many to your computer
+  or phone, and delete copies on a USB drive (the PS4's own copies are deleted in its Capture
+  Gallery). Not tried on a PS4 yet.
 - **Payloads.** Send a .elf or .bin file from your computer to the PS4's loader (port 9021, 9090
   or another one, saved for each PS4). The files you send stay in a list, so after each PS4
   start you can send them again in one click. Not tested on a PS4 yet.
@@ -49,6 +74,21 @@ What's new in PS4Upload, written for humans.
   Add Device screen, then play the PS4 in the app with its picture and sound, using a controller
   connected to the computer or the keyboard, in a window or full screen (720p, or 1080p on a PS4
   Pro). Wake a PS4 in rest mode from the app. Not tried on a PS4 yet.
+- **Package details.** Details on a package in Library or Install shows what it is before you
+  install it: its icon, title, Title ID, content ID, version, type (game, update, add-on), size
+  and the firmware it needs. It warns when your PS4's firmware is older than that, and when an
+  update or add-on's game isn't installed on the PS4. Library also shows a game's icon from its
+  package. Not tested on a PS4 yet.
+- **Rename package files.** Rename files in Library gives the packages shown readable file names
+  made from what each package says, like `Resident Evil 2 [CUSA33878] [v01.00] [Game].pkg`. Pick
+  one of a few patterns or type your own, check the preview, untick any you want to keep, then
+  rename. Only the file name changes; a file already there is never replaced, and packages in the
+  install list keep their names until they're installed.
+- **Checks before installing.** Packages you add in Install or Library are first checked against
+  the PS4: enough free space for the whole list, firmware new enough, not already installed in
+  this or a newer version, and the game there for an update or add-on. When something isn't
+  right you see what and can add them all anyway, only the ones without problems, or none. Not
+  tested on a PS4 yet.
 
 ## 0.0.2
 

@@ -6,12 +6,18 @@ import Connection from "./screens/Connection";
 import BugReport from "./screens/BugReport";
 import Changelog from "./screens/Changelog";
 import Games from "./screens/Games";
+import Home from "./screens/Home";
+import Hardware from "./screens/Hardware";
 import Install from "./screens/Install";
 import Library from "./screens/Library";
 import RemotePlay from "./screens/RemotePlay";
 import Saves from "./screens/Saves";
+import Search from "./screens/Search";
+import Captures from "./screens/Captures";
 import Cheats from "./screens/Cheats";
+import Cleanup from "./screens/Cleanup";
 import Files from "./screens/Files";
+import DiskUsage from "./screens/DiskUsage";
 import FAQ from "./screens/FAQ";
 import Logs from "./screens/Logs";
 import McpApi from "./screens/McpApi";
@@ -19,13 +25,16 @@ import Payloads from "./screens/Payloads";
 import Settings from "./screens/Settings";
 import Thanks from "./screens/Thanks";
 import Transfers from "./screens/Transfers";
+import { useConsolesStore } from "./state/consoles";
 
 export default function App() {
   return (
     <Routes>
       <Route element={<AppShell />}>
+        <Route path="/home" element={<Home />} />
         <Route path="/connection" element={<Connection />} />
         <Route path="/files" element={<Files />} />
+        <Route path="/search" element={<Search />} />
         <Route path="/transfers" element={<Transfers />} />
         <Route path="/activity" element={<Activity />} />
         <Route path="/upload" element={<Navigate to="/transfers" replace />} />
@@ -34,8 +43,12 @@ export default function App() {
         <Route path="/games" element={<Games />} />
         <Route path="/play" element={<RemotePlay />} />
         <Route path="/saves" element={<Saves />} />
+        <Route path="/captures" element={<Captures />} />
+        <Route path="/disk-usage" element={<DiskUsage />} />
+        <Route path="/cleanup" element={<Cleanup />} />
         <Route path="/cheats" element={<Cheats />} />
         <Route path="/payloads" element={<Payloads />} />
+        <Route path="/hardware" element={<Hardware />} />
         <Route path="/logs" element={<Logs />} />
         <Route path="/bug-report" element={<BugReport />} />
         <Route path="/settings" element={<Settings />} />
@@ -44,8 +57,14 @@ export default function App() {
         <Route path="/faq" element={<FAQ />} />
         <Route path="/changelog" element={<Changelog />} />
         <Route path="/thanks" element={<Thanks />} />
-        <Route path="*" element={<Navigate to="/connection" replace />} />
+        <Route path="*" element={<StartScreen />} />
       </Route>
     </Routes>
   );
+}
+
+/** Where the app opens: Home once a PS4 is added, Connection until then. */
+function StartScreen() {
+  const any = useConsolesStore((s) => s.consoles.length > 0);
+  return <Navigate to={any ? "/home" : "/connection"} replace />;
 }

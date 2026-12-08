@@ -101,10 +101,12 @@ fn install_game(console: &str, source: &str) -> String {
         "Install this package on {console}: {source}\n\n\
          1. Call consoles_status. If the helper does not answer, say why and stop: do not send \
          anything to the PS4 unless I say so.\n\
-         2. Call install_pkg: with `src` when the package is on the computer the engine runs on, \
+         2. When the package is on the computer the engine runs on, call install_preflight with \
+         it. If a check is not ok, tell me what it says and wait for my answer.\n\
+         3. Call install_pkg: with `src` when the package is on the computer the engine runs on, \
          with `path` when it is already on the PS4.\n\
-         3. Follow it with install_wait, calling it again while `finished` is false.\n\
-         4. Say how it ended, in plain words. If the PS4 refused it (0x80990088 means it is \
+         4. Follow it with install_wait, calling it again while `finished` is false.\n\
+         5. Say how it ended, in plain words. If the PS4 refused it (0x80990088 means it is \
          already installed), do not retry on your own: say what you would change, and ask.\n\n\
          Do not uninstall anything to make room, and do not launch the game afterwards."
     )

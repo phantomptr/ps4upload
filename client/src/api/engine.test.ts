@@ -41,6 +41,10 @@ import {
   request,
   retryTransfer,
   scanLibrary,
+  getPackageDetails,
+  renamePackages,
+  preflightInstall,
+  packageIconUrl,
   sendHelper,
   statPath,
   stopApp,
@@ -1022,6 +1026,11 @@ describe("package library", () => {
             kind: "game",
             version: "01.00",
             category: "gd",
+            app_ver: "01.00",
+            pkg_ver: "01.01",
+            system_ver: "5.05",
+            content_type: "PS4GD",
+            has_icon: true,
             on_ps4: "installed",
           },
           { path: "/pkgs/Patch.pkg", title_id: "CUSA00001", kind: "update", version: "01.03", on_ps4: "newer" },
@@ -1049,9 +1058,16 @@ describe("package library", () => {
       kind: "game",
       version: "01.00",
       category: "gd",
+      appVer: "01.00",
+      pkgVer: "01.01",
+      systemVer: "5.05",
+      contentType: "PS4GD",
+      hasIcon: true,
       onPs4: "installed",
     });
     expect(s.packages[1].file).toBe("Patch.pkg");
+    expect(s.packages[1].hasIcon).toBe(false);
+    expect(s.packages[1].systemVer).toBe("");
     expect(s.packages[1].onPs4).toBe("newer");
     expect(s.packages[2].kind).toBe("other");
     expect(s.packages[2].onPs4).toBeUndefined();
@@ -1063,6 +1079,121 @@ describe("package library", () => {
     const s = await scanLibrary("C:\\pkgs", undefined, { fetchImpl });
     expect(calls[0].url).toBe(`${ENGINE_URL}/api/library/scan?dir=C%3A%5Cpkgs`);
     expect(s).toEqual({ dir: "C:\\pkgs", packages: [], unreadable: [], truncated: false, ps4: false });
+  });
+
+  it("getPackageDetails reads one package and how it stands on the PS4", async () => {
+    const { calls, fetchImpl } = answering(
+      200,
+      JSON.stringify({
+        path: "/pkgs/Patch.pkg",
+        title_id: "CUSA00001",
+        kind: "update",
+        version: "01.03",
+        system_ver: "11.00",
+        ps4: true,
+        on_ps4: "needs_game",
+        installed_version: "",
+      }),
+    );
+    const d = await getPackageDetails("/pkgs/Patch.pkg", "10.0.0.2", { fetchImpl });
+    expect(calls[0].url).toBe(`${ENGINE_URL}/api/library/package?path=%2Fpkgs%2FPatch.pkg&addr=10.0.0.2`);
+    expect(d.kind).toBe("update");
+    expect(d.systemVer).toBe("11.00");
+    expect(d.ps4).toBe(true);
+    expect(d.onPs4).toBe("needs_game");
+    expect(d.installedVersion).toBe("");
+    expect(packageIconUrl("/pkgs/a b.pkg")).toBe(`${ENGINE_URL}/api/library/package/icon?path=%2Fpkgs%2Fa%20b.pkg`);
+  });
+
+  it("getPackageDetails keeps the asked path when the answer has none", async () => {
+    const { calls, fetchImpl } = answering(200, JSON.stringify({ kind: "game" }));
+    const d = await getPackageDetails("C:\\pkgs\\g.pkg", undefined, { fetchImpl });
+    expect(calls[0].url).toBe(`${ENGINE_URL}/api/library/package?path=C%3A%5Cpkgs%5Cg.pkg`);
+    expect(d.path).toBe("C:\\pkgs\\g.pkg");
+    expect(d.file).toBe("g.pkg");
+    expect(d.ps4).toBe(false);
+  });
+
+  it("renamePackages sends the paths, pattern and apply and reads each item", async () => {
+    const { calls, fetchImpl } = answering(
+      200,
+      JSON.stringify({
+        pattern: "{title_id}",
+        apply: false,
+        renamed: 0,
+        items: [
+          { path: "/p/a.pkg", from: "a.pkg", to: "CUSA00001.pkg", new_path: "/p/CUSA00001.pkg", state: "rename" },
+          { path: "/p/b.pkg", from: "b.pkg", to: "", new_path: "", state: "unreadable", why: "too short" },
+          { path: "/p/c.pkg", state: "something new" },
+          { from: "no path" },
+        ],
+      }),
+    );
+    const r = await renamePackages(["/p/a.pkg", "/p/b.pkg"], "{title_id}", false, { fetchImpl });
+    expect(calls[0].url).toBe(`${ENGINE_URL}/api/library/rename`);
+    expect(calls[0].method).toBe("POST");
+    expect(calls[0].body).toEqual({
+      paths: ["/p/a.pkg", "/p/b.pkg"],
+      pattern: "{title_id}",
+      apply: false,
+    });
+    expect(r.apply).toBe(false);
+    expect(r.items).toHaveLength(3);
+    expect(r.items[0]).toEqual({
+      path: "/p/a.pkg",
+      from: "a.pkg",
+      to: "CUSA00001.pkg",
+      newPath: "/p/CUSA00001.pkg",
+      state: "rename",
+      why: "",
+    });
+    expect(r.items[1].why).toBe("too short");
+    expect(r.items[2].state).toBe("failed");
+  });
+
+  it("preflightInstall sends the PS4 and the packages and reads each check", async () => {
+    const { calls, fetchImpl } = answering(
+      200,
+      JSON.stringify({
+        firmware: "9.00",
+        free: 1000,
+        need: 3000,
+        ok: false,
+        items: [
+          {
+            path: "/p/a.pkg",
+            file: "a.pkg",
+            package: { path: "/p/a.pkg", kind: "update", system_ver: "11.00", content_type: "PS4GD" },
+            ok: false,
+            checks: [
+              { check: "package", state: "ok" },
+              { check: "space", state: "warn", need: 3000, need_total: 3000, free: 1000 },
+              { check: "firmware", state: "odd", required: "11.00" },
+            ],
+          },
+          { path: "/p/b.pkg", package: null, why: "too short", ok: false, checks: [{ state: "warn" }] },
+          { file: "no path" },
+        ],
+      }),
+    );
+    const p = await preflightInstall("10.0.0.2", ["/p/a.pkg", "/p/b.pkg"], { fetchImpl });
+    expect(calls[0].url).toBe(`${ENGINE_URL}/api/ps4/install/preflight`);
+    expect(calls[0].body).toEqual({ addr: "10.0.0.2", paths: ["/p/a.pkg", "/p/b.pkg"] });
+    expect(p.firmware).toBe("9.00");
+    expect(p.free).toBe(1000);
+    expect(p.ok).toBe(false);
+    expect(p.items).toHaveLength(2);
+    expect(p.items[0].pkg?.kind).toBe("update");
+    expect(p.items[0].checks[1]).toEqual({
+      check: "space",
+      state: "warn",
+      facts: { need: 3000, need_total: 3000, free: 1000 },
+    });
+    expect(p.items[0].checks[2].state).toBe("unknown");
+    expect(p.items[1].pkg).toBeNull();
+    expect(p.items[1].why).toBe("too short");
+    expect(p.items[1].checks).toEqual([]);
+    expect(p.items[1].file).toBe("b.pkg");
   });
 
   it("scanLibrary passes on the engine's refusal", async () => {

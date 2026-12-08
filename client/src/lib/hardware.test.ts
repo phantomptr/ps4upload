@@ -1,0 +1,82 @@
+import { describe, expect, it } from "vitest";
+import { healthChecks, linePoints, pushSample, tempRange, type HealthInput } from "./hardware";
+
+describe("temperature history", () => {
+  it("keeps the newest readings only", () => {
+    let h = pushSample([], 1, { cpu: 50, soc: 49 }, 3);
+    h = pushSample(h, 2, { cpu: 51, soc: null }, 3);
+    h = pushSample(h, 3, { cpu: 52, soc: 50 }, 3);
+    h = pushSample(h, 4, { cpu: 53, soc: 51 }, 3);
+    expect(h.map((s) => s.at)).toEqual([2, 3, 4]);
+    expect(h[0].soc).toBeNull();
+  });
+
+  it("widens a steady range to 10 °C and has none without readings", () => {
+    expect(tempRange([{ at: 0, cpu: 50, soc: 50 }])).toEqual({ min: 45, max: 55 });
+    expect(tempRange([{ at: 0, cpu: 40, soc: 70 }])).toEqual({ min: 40, max: 70 });
+    expect(tempRange([{ at: 0, cpu: null, soc: null }])).toBeNull();
+  });
+
+  it("draws the newest reading at the right edge and skips gaps", () => {
+    const pts = linePoints([40, null, 60], 100, 50, { min: 40, max: 60 }, 3);
+    expect(pts).toBe("0.0,50.0 100.0,0.0");
+    // Fewer readings than slots: they end at the right edge.
+    expect(linePoints([50], 100, 50, { min: 40, max: 60 }, 3)).toBe("100.0,25.0");
+  });
+});
+
+const base: HealthInput = {
+  helper: { up: true, needsPairing: false, version: "0.0.2" },
+  engineVersion: "0.0.2",
+  internalFree: 100e9,
+  lowSpaceBytes: 10e9,
+  goldhen: true,
+  savedPort: 9021,
+  defaultPort: 9021,
+};
+
+const tones = (i: HealthInput) => Object.fromEntries(healthChecks(i).map((c) => [c.id, c.tone]));
+
+describe("healthChecks", () => {
+  it("is all good on a healthy PS4", () => {
+    expect(tones(base)).toEqual({
+      helper: "good",
+      helper_version: "good",
+      space: "good",
+      goldhen: "good",
+      loader_port: "good",
+    });
+  });
+
+  it("gives a fix for each problem", () => {
+    const checks = healthChecks({
+      ...base,
+      helper: { up: true, needsPairing: true, version: "0.0.1" },
+      internalFree: 1e9,
+      goldhen: false,
+      savedPort: null,
+    });
+    const by = Object.fromEntries(checks.map((c) => [c.id, c]));
+    expect(by.helper.key).toBe("health_helper_pair");
+    expect(by.helper.fixTo).toBe("/connection");
+    expect(by.helper_version.key).toBe("health_version_old");
+    expect(by.helper_version.params).toEqual({ helper: "0.0.1", app: "0.0.2" });
+    expect(by.space.tone).toBe("warn");
+    expect(by.goldhen.fixKey).toBe("health_fix_goldhen");
+    expect(by.loader_port).toMatchObject({ tone: "idle", params: { port: 9021 }, fixTo: "/payloads" });
+  });
+
+  it("says a helper that is not running, or not known yet", () => {
+    expect(healthChecks({ ...base, helper: { up: false, needsPairing: false } })[0]).toMatchObject({
+      tone: "bad",
+      key: "health_helper_down",
+    });
+    const unknown = tones({ ...base, helper: null, internalFree: null, goldhen: null });
+    expect(unknown).toMatchObject({ helper: "idle", helper_version: "idle", space: "idle", goldhen: "idle" });
+  });
+
+  it("tells a helper newer than the app", () => {
+    const c = healthChecks({ ...base, helper: { up: true, needsPairing: false, version: "0.1.0" } });
+    expect(c[1]).toMatchObject({ key: "health_version_new", fixTo: "/changelog" });
+  });
+});

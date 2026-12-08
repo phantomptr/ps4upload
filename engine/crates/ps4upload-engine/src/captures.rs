@@ -1,0 +1,461 @@
+//! Screenshots and video clips on the PS4: `GET /api/ps4/captures`, `GET /api/ps4/captures/file`
+//! and `GET /api/ps4/captures/thumb`.
+//!
+//! Where the PS4 keeps them (community knowledge, NOT yet confirmed on a PS4 by this project):
+//!
+//! * the Capture Gallery: `/user/av_contents/photo/<game>/...` (`.jpg`, or `.png` when the PS4 is
+//!   set to save PNG) and `/user/av_contents/video/<game>/...` (`.mp4`). The folder under
+//!   `photo`/`video` is taken as the game's name; how deep the files sit is not certain, so the
+//!   walk looks [`MAX_DEPTH`] folders down. The PS4's own small pictures
+//!   (`/user/av_contents/thumbnails`) are not used: their layout is unknown.
+//! * "Copy to USB Storage Device": `/mnt/usbN/PS4/SHARE/Screenshots/<game>/` and
+//!   `/mnt/usbN/PS4/SHARE/Video Clips/<game>/`.
+//!
+//! Everything is read-only on the PS4 (`fs.list`, and `fs.read` with `FSR_UNSAFE`: the gallery is
+//! outside the folders the helper writes to). Only copies on a USB drive can be deleted (the
+//! helper writes only there and in /data): each item says so in `deletable`, and the app deletes
+//! with `POST /api/ps4/fs/delete`. A capture in the PS4's own storage is removed from the PS4's
+//! Capture Gallery.
+
+use std::collections::VecDeque;
+use std::path::PathBuf;
+
+use axum::extract::{Query, State};
+use axum::http::{header, StatusCode};
+use axum::response::{IntoResponse, Response};
+use axum::Json;
+use ps4upload_ava1::{gen, Client};
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+
+use crate::path_policy::{is_clean, may_delete, under};
+use crate::walk::{join, list_all};
+use crate::{api_err, ava1_err, missing_addr, need_addr, no_client, AppState};
+
+pub const PHOTO_ROOT: &str = "/user/av_contents/photo";
+pub const VIDEO_ROOT: &str = "/user/av_contents/video";
+/// The folders a "Copy to USB Storage Device" makes, under a USB drive.
+const USB_PHOTO: &str = "PS4/SHARE/Screenshots";
+const USB_VIDEO: &str = "PS4/SHARE/Video Clips";
+/// How many folders below a root the walk looks.
+const MAX_DEPTH: usize = 4;
+/// At most this many captures are listed (the newest are not picked: the walk's first ones are).
+const MAX_ITEMS: usize = 10_000;
+/// A picture bigger than this gets no thumbnail.
+const THUMB_MAX: u64 = 32 << 20;
+/// Pictures kept on this computer for thumbnails; past it the oldest go.
+const THUMB_KEEP: usize = 600;
+
+const PHOTO_EXT: &[&str] = &["jpg", "jpeg", "png"];
+const VIDEO_EXT: &[&str] = &["mp4"];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    Photo,
+    Video,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Capture {
+    pub path: String,
+    pub name: String,
+    pub kind: Kind,
+    /// The folder it is in (the game's name), "" when it is directly in the root.
+    pub game: String,
+    pub size: u64,
+    pub mtime: u64,
+    /// "internal" or "usb".
+    pub location: &'static str,
+    /// The helper can delete it (a copy on a USB drive).
+    pub deletable: bool,
+}
+
+fn ext_of(name: &str) -> Option<String> {
+    let (_, ext) = name.rsplit_once('.')?;
+    Some(ext.to_ascii_lowercase())
+}
+
+/// What a file is by its name: a picture, a clip, or neither.
+pub fn kind_of(name: &str) -> Option<Kind> {
+    let ext = ext_of(name)?;
+    if PHOTO_EXT.contains(&ext.as_str()) {
+        Some(Kind::Photo)
+    } else if VIDEO_EXT.contains(&ext.as_str()) {
+        Some(Kind::Video)
+    } else {
+        None
+    }
+}
+
+/// `/mnt/usb0`..`/mnt/usb7`.
+fn usb_drive(name: &str) -> bool {
+    name.strip_prefix("usb")
+        .is_some_and(|n| n.len() == 1 && n.as_bytes()[0].is_ascii_digit() && n < "8")
+}
+
+/// The roots a capture can be under, and what each holds.
+fn roots_for(usb: &[String]) -> Vec<(String, Kind)> {
+    let mut out = vec![
+        (PHOTO_ROOT.to_string(), Kind::Photo),
+        (VIDEO_ROOT.to_string(), Kind::Video),
+    ];
+    for d in usb {
+        out.push((format!("/mnt/{d}/{USB_PHOTO}"), Kind::Photo));
+        out.push((format!("/mnt/{d}/{USB_VIDEO}"), Kind::Video));
+    }
+    out
+}
+
+/// A path this route may read: a picture or clip file, inside one of the capture folders.
+pub fn is_capture_path(p: &str) -> bool {
+    if !is_clean(p) {
+        return false;
+    }
+    let name = p.rsplit('/').next().unwrap_or_default();
+    let Some(kind) = kind_of(name) else {
+        return false;
+    };
+    let usb: Vec<String> = (0..8).map(|i| format!("usb{i}")).collect();
+    roots_for(&usb)
+        .iter()
+        .any(|(root, k)| *k == kind && under(p, root, true))
+}
+
+/// The game folder of `path` under `root`: the first name below the root, when the file is not
+/// directly in it.
+fn game_of(root: &str, path: &str) -> String {
+    let rest = path
+        .strip_prefix(root)
+        .unwrap_or_default()
+        .trim_start_matches('/');
+    match rest.split_once('/') {
+        Some((game, _)) => game.to_string(),
+        None => String::new(),
+    }
+}
+
+/// Every capture under the roots, newest first; `true` when [`MAX_ITEMS`] cut the list.
+async fn collect(c: &Client, addr: &str) -> Result<(Vec<Capture>, bool), ava1::Ava1Error> {
+    let usb: Vec<String> = match list_all(c, addr, "/mnt").await {
+        Ok(entries) => entries
+            .into_iter()
+            .filter(|e| e.is_dir() && usb_drive(&e.name))
+            .map(|e| e.name)
+            .collect(),
+        Err(_) => Vec::new(),
+    };
+    let mut items = Vec::new();
+    let mut truncated = false;
+    'roots: for (root, kind) in roots_for(&usb) {
+        let location = if root.starts_with("/mnt/") {
+            "usb"
+        } else {
+            "internal"
+        };
+        let mut queue = VecDeque::from([(root.clone(), 0usize)]);
+        while let Some((dir, depth)) = queue.pop_front() {
+            let entries = match list_all(c, addr, &dir).await {
+                Ok(e) => e,
+                // The root itself: a PS4 with no captures has no folder. Below it: skipped.
+                Err(e) if dir == root => match &e {
+                    ava1::Ava1Error::Refused { .. } => continue 'roots,
+                    _ => return Err(e),
+                },
+                Err(_) => continue,
+            };
+            for e in entries {
+                let path = join(&dir, &e.name);
+                if e.is_dir() && depth < MAX_DEPTH {
+                    queue.push_back((path, depth + 1));
+                } else if e.is_file() && kind_of(&e.name) == Some(kind) {
+                    if items.len() >= MAX_ITEMS {
+                        truncated = true;
+                        break 'roots;
+                    }
+                    items.push(Capture {
+                        game: game_of(&root, &path),
+                        deletable: may_delete(&path),
+                        name: e.name,
+                        kind,
+                        size: e.size,
+                        mtime: e.mtime,
+                        location,
+                        path,
+                    });
+                }
+            }
+        }
+    }
+    items.sort_by(|a, b| b.mtime.cmp(&a.mtime).then_with(|| a.path.cmp(&b.path)));
+    Ok((items, truncated))
+}
+
+#[derive(Deserialize)]
+pub struct AddrQuery {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+}
+
+/// `GET /api/ps4/captures?addr=` → `{"items":[{path, name, kind:"photo"|"video", game, size,
+/// mtime, location:"internal"|"usb", deletable}], "truncated"}`, newest first.
+pub async fn list(State(st): State<AppState>, Query(q): Query<AddrQuery>) -> Response {
+    let Some(addr) = need_addr(q.addr) else {
+        return missing_addr();
+    };
+    let Some(c) = st.client.clone() else {
+        return no_client();
+    };
+    match collect(&c, &addr).await {
+        Ok((items, truncated)) => {
+            ps4upload_core::clog!(Info, "captures", "{addr}: {} captures", items.len());
+            Json(json!({ "items": items, "truncated": truncated })).into_response()
+        }
+        Err(e) => ava1_err(&e),
+    }
+}
+
+#[derive(Deserialize)]
+pub struct FileQuery {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+    path: Option<String>,
+    /// 1: as a download (`attachment`); otherwise shown in place (`inline`).
+    download: Option<u8>,
+}
+
+fn not_a_capture() -> Response {
+    api_err(
+        StatusCode::BAD_REQUEST,
+        "bad_request",
+        "path is not a screenshot or video clip in the PS4's capture folders",
+    )
+}
+
+fn content_type(name: &str) -> &'static str {
+    match ext_of(name).as_deref() {
+        Some("jpg" | "jpeg") => "image/jpeg",
+        Some("png") => "image/png",
+        Some("mp4") => "video/mp4",
+        _ => "application/octet-stream",
+    }
+}
+
+/// `GET /api/ps4/captures/file?addr=&path=[&download=1]`: one capture's bytes, streamed.
+pub async fn file(State(st): State<AppState>, Query(q): Query<FileQuery>) -> Response {
+    let Some(addr) = need_addr(q.addr) else {
+        return missing_addr();
+    };
+    let path = q.path.unwrap_or_default();
+    if !is_capture_path(&path) {
+        return not_a_capture();
+    }
+    let Some(c) = st.client.clone() else {
+        return no_client();
+    };
+    let disp = crate::api::disposition_as(
+        if q.download == Some(1) {
+            "attachment"
+        } else {
+            "inline"
+        },
+        &path,
+    );
+    let ctype = content_type(&path);
+    crate::api::stream_file(c, addr, path, gen::FSR_UNSAFE, ctype, disp).await
+}
+
+/// The thumbnail cache's file name for one picture as it is now: a hash of where it is and its
+/// size and time, so a changed picture is read again.
+pub fn cache_name(addr: &str, path: &str, size: u64, mtime: u64) -> String {
+    // FNV-1a, 64 bits: a stable name, not a secret.
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in addr
+        .bytes()
+        .chain([0])
+        .chain(path.bytes())
+        .chain([0])
+        .chain(size.to_le_bytes())
+        .chain(mtime.to_le_bytes())
+    {
+        h ^= u64::from(b);
+        h = h.wrapping_mul(0x0100_0000_01b3);
+    }
+    let ext = ext_of(path).unwrap_or_else(|| "bin".into());
+    format!("{h:016x}.{ext}")
+}
+
+fn cache_dir(st: &AppState) -> PathBuf {
+    st.data_dir
+        .clone()
+        .unwrap_or_else(std::env::temp_dir)
+        .join("capture-thumbs")
+}
+
+/// Keeps the newest [`THUMB_KEEP`] files of the cache.
+fn prune(dir: &std::path::Path) {
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return;
+    };
+    let mut files: Vec<(std::time::SystemTime, PathBuf)> = rd
+        .flatten()
+        .filter_map(|e| {
+            let m = e.metadata().ok()?;
+            Some((m.modified().ok()?, e.path()))
+        })
+        .collect();
+    if files.len() <= THUMB_KEEP {
+        return;
+    }
+    files.sort_by_key(|f| std::cmp::Reverse(f.0));
+    for (_, p) in files.into_iter().skip(THUMB_KEEP) {
+        let _ = std::fs::remove_file(p);
+    }
+}
+
+/// The whole of a capture (`size` bytes as it was stat'ed).
+async fn read_whole(
+    c: &Client,
+    addr: &str,
+    path: &str,
+    size: u64,
+) -> Result<Vec<u8>, ava1::Ava1Error> {
+    let mut out = Vec::with_capacity(size as usize);
+    while (out.len() as u64) < size {
+        let r = c
+            .fs_read_flags(
+                addr,
+                path,
+                out.len() as u64,
+                gen::FS_READ_MAX,
+                gen::FSR_UNSAFE,
+            )
+            .await?;
+        out.extend_from_slice(&r.data);
+        if r.eof != 0 || r.data.is_empty() {
+            break;
+        }
+    }
+    Ok(out)
+}
+
+/// `GET /api/ps4/captures/thumb?addr=&path=`: a screenshot to show small (the picture itself:
+/// the app scales it). Kept on this computer while the picture's size and time are unchanged.
+pub async fn thumb(State(st): State<AppState>, Query(q): Query<FileQuery>) -> Response {
+    let Some(addr) = need_addr(q.addr) else {
+        return missing_addr();
+    };
+    let path = q.path.unwrap_or_default();
+    if !is_capture_path(&path) || kind_of(&path) != Some(Kind::Photo) {
+        return not_a_capture();
+    }
+    let Some(c) = st.client.clone() else {
+        return no_client();
+    };
+    let stat = match c.fs_stat(&addr, &path).await {
+        Ok(s) if s.kind == gen::ENTRY_FILE => s,
+        Ok(_) => return not_a_capture(),
+        Err(e) => return ava1_err(&e),
+    };
+    if stat.size > THUMB_MAX {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "this picture is too big for a thumbnail",
+        );
+    }
+    let dir = cache_dir(&st);
+    let cached = dir.join(cache_name(&addr, &path, stat.size, stat.mtime));
+    let bytes = match std::fs::read(&cached) {
+        Ok(b) => b,
+        Err(_) => {
+            let b = match read_whole(&c, &addr, &path, stat.size).await {
+                Ok(b) => b,
+                Err(e) => return ava1_err(&e),
+            };
+            if std::fs::create_dir_all(&dir).is_ok() && std::fs::write(&cached, &b).is_ok() {
+                prune(&dir);
+            }
+            b
+        }
+    };
+    (
+        [
+            (header::CONTENT_TYPE, content_type(&path)),
+            (header::CACHE_CONTROL, "private, max-age=3600"),
+        ],
+        bytes,
+    )
+        .into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn captures_are_known_by_name_and_folder() {
+        assert_eq!(kind_of("Game_20260101.JPG"), Some(Kind::Photo));
+        assert_eq!(kind_of("a.png"), Some(Kind::Photo));
+        assert_eq!(kind_of("clip.mp4"), Some(Kind::Video));
+        assert_eq!(kind_of("notes.txt"), None);
+        assert_eq!(kind_of("noext"), None);
+
+        assert!(is_capture_path("/user/av_contents/photo/Bloodborne/a.jpg"));
+        assert!(is_capture_path("/user/av_contents/video/Bloodborne/a.mp4"));
+        assert!(is_capture_path(
+            "/mnt/usb0/PS4/SHARE/Video Clips/Bloodborne/a.mp4"
+        ));
+        assert!(is_capture_path("/mnt/usb7/PS4/SHARE/Screenshots/x/a.png"));
+        // A clip under photo, a picture under video: not what the folder holds.
+        assert!(!is_capture_path("/user/av_contents/photo/x/a.mp4"));
+        assert!(!is_capture_path("/user/av_contents/video/x/a.jpg"));
+        for no in [
+            "/user/av_contents/photo/../../system/a.jpg",
+            "/user/home/10c8cf6e/savedata/a.jpg",
+            "/data/a.jpg",
+            "/mnt/usb8/PS4/SHARE/Screenshots/a.jpg",
+            "/user/av_contents/photo",
+            "user/av_contents/photo/a.jpg",
+        ] {
+            assert!(!is_capture_path(no), "{no}");
+        }
+    }
+
+    #[test]
+    fn the_game_is_the_first_folder() {
+        assert_eq!(
+            game_of(PHOTO_ROOT, "/user/av_contents/photo/Game/a.jpg"),
+            "Game"
+        );
+        assert_eq!(
+            game_of(PHOTO_ROOT, "/user/av_contents/photo/Game/sub/a.jpg"),
+            "Game"
+        );
+        assert_eq!(game_of(PHOTO_ROOT, "/user/av_contents/photo/a.jpg"), "");
+    }
+
+    #[test]
+    fn usb_drives_by_name() {
+        assert!(usb_drive("usb0") && usb_drive("usb7"));
+        assert!(!usb_drive("usb8") && !usb_drive("usb10") && !usb_drive("ext0"));
+    }
+
+    #[test]
+    fn cache_names_change_with_the_picture() {
+        let a = cache_name("1.2.3.4", "/user/av_contents/photo/g/a.jpg", 10, 20);
+        assert!(a.ends_with(".jpg") && a.len() == 20, "{a}");
+        assert_eq!(
+            a,
+            cache_name("1.2.3.4", "/user/av_contents/photo/g/a.jpg", 10, 20)
+        );
+        assert_ne!(
+            a,
+            cache_name("1.2.3.4", "/user/av_contents/photo/g/a.jpg", 11, 20)
+        );
+        assert_ne!(
+            a,
+            cache_name("1.2.3.5", "/user/av_contents/photo/g/a.jpg", 10, 20)
+        );
+    }
+}

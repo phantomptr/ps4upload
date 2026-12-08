@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { Activity, Bug, CircleHelp, Heart, Info, Sparkles } from "lucide-react";
 import { Card, PageHeader } from "../components/Card";
+import { STORAGE_ITEMS } from "../layout/navItems";
 import { useEngineVersion } from "../lib/useEngineVersion";
 import { LANGUAGES, useLangStore, useTr } from "../state/lang";
 import { THEME_CHOICES, cleanStartFolder, useSettings, type ThemeChoice } from "../state/settings";
@@ -83,6 +84,25 @@ export default function Settings() {
           <Activity className="h-4 w-4" aria-hidden />
           {tr("open_activity")}
         </Link>
+      </Card>
+
+      <Card title={tr("storage_tools_title")}>
+        <p className="text-sm text-[var(--color-muted)]">{tr("storage_tools_hint")}</p>
+        <div className="mt-3 flex flex-col gap-2">
+          {STORAGE_ITEMS.map((item) => {
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.to}
+                to={item.to}
+                className="inline-flex w-fit items-center gap-2 text-sm font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline"
+              >
+                <Icon className="h-4 w-4" aria-hidden />
+                {tr(item.key)}
+              </Link>
+            );
+          })}
+        </div>
       </Card>
 
       <Card title={tr("nav_bug_report")}>

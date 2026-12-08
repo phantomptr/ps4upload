@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Activity, ArrowUpDown, Bug, Cable, CircleHelp, Cpu, FolderTree, Gamepad2, HardDriveDownload, Library, MonitorPlay, PackagePlus, Plug, ScrollText, Settings, Sparkles, Wand2 } from "lucide-react";
+import { Activity, ArrowUpDown, BrushCleaning, Bug, Cable, ChartPie, CircleHelp, Cpu, FolderTree, Gamepad2, HardDriveDownload, House, Images, Library, MonitorPlay, PackagePlus, Plug, ScrollText, Search, Settings, Sparkles, Thermometer, Wand2 } from "lucide-react";
 
 export interface NavItem {
   to: string;
@@ -8,12 +8,17 @@ export interface NavItem {
   icon: LucideIcon;
   /** Left out of the phone's bottom bar (reached from Settings there). */
   desktopOnly?: boolean;
+  /** A tool for the PS4's storage: Settings links to these, for a phone. */
+  storage?: boolean;
 }
 
 /** Every screen the sidebar (desktop) reaches; the bottom bar (phone) has all but desktopOnly. */
 export const NAV_ITEMS: NavItem[] = [
-  { to: "/connection", key: "nav_connection", icon: Cable },
+  { to: "/home", key: "nav_home", icon: House },
+  // On a phone, Home's console card and every "Open Connection" link reach it.
+  { to: "/connection", key: "nav_connection", icon: Cable, desktopOnly: true },
   { to: "/files", key: "nav_files", icon: FolderTree },
+  { to: "/search", key: "nav_search", icon: Search, desktopOnly: true },
   { to: "/transfers", key: "nav_transfers", icon: ArrowUpDown },
   { to: "/activity", key: "nav_activity", icon: Activity, desktopOnly: true },
   { to: "/library", key: "nav_library", icon: Library, desktopOnly: true },
@@ -21,8 +26,12 @@ export const NAV_ITEMS: NavItem[] = [
   { to: "/games", key: "nav_games", icon: Gamepad2 },
   { to: "/play", key: "nav_remote_play", icon: MonitorPlay, desktopOnly: true },
   { to: "/saves", key: "nav_saves", icon: HardDriveDownload, desktopOnly: true },
+  { to: "/captures", key: "nav_captures", icon: Images, desktopOnly: true, storage: true },
+  { to: "/disk-usage", key: "nav_disk_usage", icon: ChartPie, desktopOnly: true, storage: true },
+  { to: "/cleanup", key: "nav_cleanup", icon: BrushCleaning, desktopOnly: true, storage: true },
   { to: "/cheats", key: "nav_cheats", icon: Wand2, desktopOnly: true },
   { to: "/payloads", key: "nav_payloads", icon: Cpu, desktopOnly: true },
+  { to: "/hardware", key: "nav_hardware", icon: Thermometer, desktopOnly: true },
   { to: "/logs", key: "nav_logs", icon: ScrollText, desktopOnly: true },
   { to: "/bug-report", key: "nav_bug_report", icon: Bug, desktopOnly: true },
   { to: "/settings", key: "nav_settings", icon: Settings },
@@ -30,6 +39,9 @@ export const NAV_ITEMS: NavItem[] = [
 ];
 
 export const PHONE_NAV_ITEMS: NavItem[] = NAV_ITEMS.filter((i) => !i.desktopOnly);
+
+/** The storage tools (Settings lists them, for a phone's sake). */
+export const STORAGE_ITEMS: NavItem[] = NAV_ITEMS.filter((i) => i.storage);
 
 /** Help, under the sidebar's screens (desktop); Settings links to them on a phone. */
 export const HELP_ITEMS: NavItem[] = [

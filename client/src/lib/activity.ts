@@ -1,6 +1,7 @@
 /**
  * Activity: a history of what the app did for the person (uploads, downloads, installs, sends,
- * uninstalls, save backups and restores), kept in this browser's storage so it outlasts a restart.
+ * uninstalls, save backups and restores, deletes), kept in this browser's storage so it outlasts
+ * a restart.
  * Everything here is pure (lib/activity.test.ts); the store that writes it is state/activity.ts.
  */
 import type { Transfer } from "../api/engine";
@@ -19,7 +20,9 @@ export type ActivityKind =
   | "payload"
   | "uninstall"
   | "save_backup"
-  | "save_restore";
+  | "save_restore"
+  /** Files deleted on the PS4 (captures, cleanup). */
+  | "delete";
 
 export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   "upload",
@@ -31,6 +34,7 @@ export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   "uninstall",
   "save_backup",
   "save_restore",
+  "delete",
 ];
 
 export type ActivityOutcome = "running" | "done" | "failed" | "stopped";
@@ -60,7 +64,7 @@ export interface ActivityEntry {
 }
 
 /** The kind filter on the Activity screen: a few kinds share one choice. */
-export type KindFilter = "all" | "upload" | "download" | "install" | "send" | "uninstall" | "saves";
+export type KindFilter = "all" | "upload" | "download" | "install" | "send" | "uninstall" | "saves" | "delete";
 
 export const KIND_FILTERS: readonly KindFilter[] = [
   "all",
@@ -70,6 +74,7 @@ export const KIND_FILTERS: readonly KindFilter[] = [
   "send",
   "uninstall",
   "saves",
+  "delete",
 ];
 
 const KIND_GROUP: Record<ActivityKind, Exclude<KindFilter, "all">> = {
@@ -82,6 +87,7 @@ const KIND_GROUP: Record<ActivityKind, Exclude<KindFilter, "all">> = {
   uninstall: "uninstall",
   save_backup: "saves",
   save_restore: "saves",
+  delete: "delete",
 };
 
 export type OutcomeFilter = "all" | "done" | "failed" | "stopped";

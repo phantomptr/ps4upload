@@ -26,8 +26,16 @@ const MAX_FILES: usize = 5000;
 const MAX_DEPTH: usize = 6;
 const SFO_ID: u32 = 0x1000;
 const SFO_MAX: u32 = 64 << 10;
+/// The package's icon0.png entry.
+const ICON_ID: u32 = 0x1200;
+/// An icon bigger than this is not served.
+pub const ICON_MAX: u32 = 4 << 20;
+/// An entry whose bytes are encrypted (flags1's top bit): not readable here.
+const ENTRY_ENCRYPTED: u32 = 0x8000_0000;
+/// Entries read from a package's table at most.
+const MAX_ENTRIES: u32 = 4096;
 
-#[derive(Debug, Clone, Serialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, PartialEq, Default)]
 pub struct Package {
     pub path: String,
     pub file: String,
@@ -41,6 +49,30 @@ pub struct Package {
     pub version: String,
     /// param.sfo CATEGORY (gd, gp, ac, ...).
     pub category: String,
+    /// param.sfo APP_VER ("" when it has none).
+    pub app_ver: String,
+    /// param.sfo VERSION: the package's own version ("" when it has none).
+    pub pkg_ver: String,
+    /// The PS4 system software it needs, from SYSTEM_VER ("5.05"; "" when it does not say).
+    pub system_ver: String,
+    /// The installer's name for its type: PS4GD, PS4AC, PS4AL, PS4DP ("" for another type).
+    pub content_type: String,
+    /// It carries an icon (icon0.png) that can be read.
+    pub has_icon: bool,
+    /// Where the icon is in the file: (offset, size).
+    #[serde(skip)]
+    pub icon: Option<(u64, u32)>,
+}
+
+/// SYSTEM_VER as firmware: 0x05050000 is "5.05", 0x11000000 "11.00"; "" for 0.
+pub fn firmware_from_sfo(v: u32) -> String {
+    if v == 0 {
+        return String::new();
+    }
+    let major = (v >> 24) & 0xFF;
+    let minor = (v >> 16) & 0xFF;
+    let major = format!("{major:x}").parse::<u32>().unwrap_or(major);
+    format!("{major}.{minor:02x}")
 }
 
 /// The string and number values of a param.sfo.
@@ -92,14 +124,25 @@ pub fn read_package(path: &Path) -> Result<Package, String> {
     }
     f.seek(SeekFrom::Start(table as u64))
         .map_err(|e| e.to_string())?;
+    // The table in one read (at most 4096 entries of 32 bytes).
+    let mut t = vec![0u8; count.min(MAX_ENTRIES) as usize * 32];
+    f.read_exact(&mut t)
+        .map_err(|_| "entry table cut short".to_string())?;
     let mut sfo = None;
-    let mut e = [0u8; 32];
-    for _ in 0..count.min(4096) {
-        f.read_exact(&mut e)
-            .map_err(|_| "entry table cut short".to_string())?;
-        if be32(&e, 0) == SFO_ID {
-            sfo = Some((be32(&e, 16), be32(&e, 20)));
-            break;
+    let mut icon = None;
+    for e in t.as_chunks::<32>().0 {
+        let (id, flags1) = (be32(e, 0), be32(e, 8));
+        let (off, len) = (be32(e, 16), be32(e, 20));
+        if id == SFO_ID && sfo.is_none() {
+            sfo = Some((off, len));
+        } else if id == ICON_ID
+            && icon.is_none()
+            && flags1 & ENTRY_ENCRYPTED == 0
+            && len > 8
+            && len <= ICON_MAX
+            && off as u64 + len as u64 <= size
+        {
+            icon = Some((off as u64, len));
         }
     }
     let (off, len) = sfo.ok_or("no param.sfo")?;
@@ -124,6 +167,9 @@ pub fn read_package(path: &Path) -> Result<Package, String> {
     } else {
         "other"
     };
+    let app_ver = get("APP_VER");
+    let pkg_ver = get("VERSION");
+    let system_ver = firmware_from_sfo(get("SYSTEM_VER").parse().unwrap_or(0));
     Ok(Package {
         path: path.display().to_string(),
         file: path
@@ -138,13 +184,79 @@ pub fn read_package(path: &Path) -> Result<Package, String> {
             get("TITLE_ID")
         },
         content_id: info.content_id,
-        version: if get("APP_VER").is_empty() {
-            get("VERSION")
+        version: if app_ver.is_empty() {
+            pkg_ver.clone()
         } else {
-            get("APP_VER")
+            app_ver.clone()
         },
         category,
         kind: kind.into(),
+        app_ver,
+        pkg_ver,
+        system_ver,
+        content_type: info.bgft_type.unwrap_or_default().to_string(),
+        has_icon: icon.is_some(),
+        icon,
+    })
+}
+
+/// The package's icon0.png, when it carries one that can be read.
+pub fn read_icon(p: &Package) -> Result<Vec<u8>, String> {
+    let (off, len) = p.icon.ok_or("this package has no icon")?;
+    let mut f = std::fs::File::open(&p.path).map_err(|e| e.to_string())?;
+    f.seek(SeekFrom::Start(off)).map_err(|e| e.to_string())?;
+    let mut b = vec![0u8; len as usize];
+    f.read_exact(&mut b)
+        .map_err(|_| "the icon is cut short".to_string())?;
+    if !b.starts_with(b"\x89PNG\r\n\x1a\n") {
+        return Err("the icon is not a PNG".into());
+    }
+    Ok(b)
+}
+
+/// A .pkg on this computer a request names: an absolute path to a file ending in .pkg.
+pub fn local_pkg(raw: Option<&str>) -> Result<PathBuf, Box<Response>> {
+    let raw = raw.map(str::trim).unwrap_or_default();
+    let path = PathBuf::from(raw);
+    let is_pkg = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("pkg"));
+    if raw.is_empty() || !path.is_absolute() || !is_pkg {
+        return Err(Box::new(api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "path is the full path of a .pkg on this computer",
+        )));
+    }
+    if !path.is_file() {
+        return Err(Box::new(api_err(
+            StatusCode::NOT_FOUND,
+            "not_found",
+            format!("{} is not there", path.display()),
+        )));
+    }
+    Ok(path)
+}
+
+/// A package read through the cache (read again when its size or time changed).
+pub fn cached_package(cache: &LibraryCache, p: &Path) -> Result<Package, String> {
+    let stamp = stamp_of(p).unwrap_or((0, 0));
+    let hit = cache
+        .by_path
+        .lock()
+        .unwrap()
+        .get(p)
+        .filter(|(s, _)| *s == stamp)
+        .map(|(_, r)| r.clone());
+    hit.unwrap_or_else(|| {
+        let r = read_package(p);
+        cache
+            .by_path
+            .lock()
+            .unwrap()
+            .insert(p.to_path_buf(), (stamp, r.clone()));
+        r
     })
 }
 
@@ -260,24 +372,7 @@ pub async fn scan(State(st): State<AppState>, Query(q): Query<ScanQuery>) -> Res
         let mut ok = Vec::new();
         let mut bad = Vec::new();
         for p in paths {
-            let stamp = stamp_of(&p).unwrap_or((0, 0));
-            let hit = cache
-                .by_path
-                .lock()
-                .unwrap()
-                .get(&p)
-                .filter(|(s, _)| *s == stamp)
-                .map(|(_, r)| r.clone());
-            let r = hit.unwrap_or_else(|| {
-                let r = read_package(&p);
-                cache
-                    .by_path
-                    .lock()
-                    .unwrap()
-                    .insert(p.clone(), (stamp, r.clone()));
-                r
-            });
-            match r {
+            match cached_package(&cache, &p) {
                 Ok(pkg) => ok.push(pkg),
                 Err(why) => bad.push(json!({ "path": p.display().to_string(), "why": why })),
             }
@@ -317,36 +412,125 @@ pub async fn scan(State(st): State<AppState>, Query(q): Query<ScanQuery>) -> Res
     .into_response()
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::games::{AddOn, Game};
+#[derive(Deserialize)]
+pub struct PackageQuery {
+    /// The .pkg on this computer: its full path.
+    path: Option<String>,
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+}
 
-    fn sfo(pairs: &[(&str, &str)]) -> Vec<u8> {
+/// Reads a package off the async threads; the error is the answer to send.
+async fn package_at(st: &AppState, raw: Option<&str>) -> Result<Package, Box<Response>> {
+    let path = local_pkg(raw)?;
+    let cache = st.library.clone();
+    match tokio::task::spawn_blocking(move || cached_package(&cache, &path)).await {
+        Ok(Ok(p)) => Ok(p),
+        Ok(Err(why)) => Err(Box::new(api_err(
+            StatusCode::BAD_REQUEST,
+            "not_a_package",
+            why,
+        ))),
+        Err(_) => Err(Box::new(api_err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "internal",
+            "reading the package stopped",
+        ))),
+    }
+}
+
+/// `GET /api/library/package?path=<.pkg on this computer>[&addr=<PS4>]` → `{path, file, size,
+/// content_id, title_id, title, kind, version, category, app_ver, pkg_ver, system_ver,
+/// content_type, has_icon, ps4, on_ps4?, installed_version?}`: what a package is, read from its
+/// header and param.sfo. `system_ver` is the PS4 system software it needs ("5.05"; "" when it
+/// does not say). With a PS4: how it relates to what is installed there (as in the scan), and the
+/// version of its game installed there ("" when the game is not).
+pub async fn package(State(st): State<AppState>, Query(q): Query<PackageQuery>) -> Response {
+    let p = match package_at(&st, q.path.as_deref()).await {
+        Ok(p) => p,
+        Err(r) => return *r,
+    };
+    let games = match (crate::need_addr(q.addr), st.client.clone()) {
+        (Some(addr), Some(c)) => crate::games::installed(&st, &c, &addr).await.ok(),
+        _ => None,
+    };
+    let mut v = serde_json::to_value(&p).unwrap_or_default();
+    v["ps4"] = json!(games.is_some());
+    if let Some(g) = &games {
+        v["on_ps4"] = json!(status_on_ps4(&p, g));
+        v["installed_version"] = json!(g
+            .iter()
+            .find(|g| g.title_id == p.title_id)
+            .map(|g| g.version.clone())
+            .unwrap_or_default());
+    }
+    Json(v).into_response()
+}
+
+/// `GET /api/library/package/icon?path=<.pkg on this computer>` → the package's icon0.png; 404
+/// when it carries none that can be read.
+pub async fn package_icon(State(st): State<AppState>, Query(q): Query<PackageQuery>) -> Response {
+    let p = match package_at(&st, q.path.as_deref()).await {
+        Ok(p) => p,
+        Err(r) => return *r,
+    };
+    match tokio::task::spawn_blocking(move || read_icon(&p)).await {
+        Ok(Ok(png)) => (
+            [
+                (axum::http::header::CONTENT_TYPE, "image/png"),
+                (axum::http::header::CACHE_CONTROL, "private, max-age=300"),
+            ],
+            png,
+        )
+            .into_response(),
+        Ok(Err(why)) => api_err(StatusCode::NOT_FOUND, "not_found", why),
+        Err(_) => api_err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "internal",
+            "reading the icon stopped",
+        ),
+    }
+}
+
+/// Small made-up packages for tests: a real header, an entry table, a param.sfo and an icon, and
+/// nothing else (no game files).
+#[cfg(test)]
+pub(crate) mod fixture {
+    use std::path::{Path, PathBuf};
+
+    /// A param.sfo: `text` values as UTF-8, `ints` as 32-bit numbers.
+    pub fn sfo_with(text: &[(&str, &str)], ints: &[(&str, u32)]) -> Vec<u8> {
         let mut keys = Vec::new();
         let mut data = Vec::new();
         let mut idx = Vec::new();
-        for (k, v) in pairs {
+        let mut add = |k: &str, fmt: u16, val: Vec<u8>| {
             let ko = keys.len() as u16;
             keys.extend_from_slice(k.as_bytes());
             keys.push(0);
             let off = data.len() as u32;
-            let mut val = v.as_bytes().to_vec();
-            val.push(0);
             let len = val.len() as u32;
             data.extend_from_slice(&val);
-            idx.push((ko, len, off));
+            idx.push((ko, fmt, len, off));
+        };
+        for (k, v) in text {
+            let mut val = v.as_bytes().to_vec();
+            val.push(0);
+            add(k, 0x0204, val);
         }
-        let kt = 20 + 16 * pairs.len();
+        for (k, v) in ints {
+            add(k, 0x0404, v.to_le_bytes().to_vec());
+        }
+        let n = idx.len();
+        let kt = 20 + 16 * n;
         let dt = kt + keys.len();
         let mut b = b"\0PSF".to_vec();
         b.extend_from_slice(&0x0101u32.to_le_bytes());
         b.extend_from_slice(&(kt as u32).to_le_bytes());
         b.extend_from_slice(&(dt as u32).to_le_bytes());
-        b.extend_from_slice(&(pairs.len() as u32).to_le_bytes());
-        for (ko, len, off) in idx {
+        b.extend_from_slice(&(n as u32).to_le_bytes());
+        for (ko, fmt, len, off) in idx {
             b.extend_from_slice(&ko.to_le_bytes());
-            b.extend_from_slice(&0x0204u16.to_le_bytes());
+            b.extend_from_slice(&fmt.to_le_bytes());
             b.extend_from_slice(&len.to_le_bytes());
             b.extend_from_slice(&len.to_le_bytes());
             b.extend_from_slice(&off.to_le_bytes());
@@ -354,6 +538,206 @@ mod tests {
         b.extend_from_slice(&keys);
         b.extend_from_slice(&data);
         b
+    }
+
+    pub fn sfo(pairs: &[(&str, &str)]) -> Vec<u8> {
+        sfo_with(pairs, &[])
+    }
+
+    /// The icon every fixture carries: a PNG signature and a few bytes.
+    pub const ICON: &[u8] = b"\x89PNG\r\n\x1a\nfake icon";
+
+    pub struct Pkg<'a> {
+        pub content_id: &'a str,
+        pub content_type: u32,
+        pub flags: u32,
+        pub sfo: Vec<u8>,
+        pub icon: Option<&'a [u8]>,
+        /// The icon entry's flags1 (its top bit: encrypted).
+        pub icon_flags: u32,
+    }
+
+    impl Default for Pkg<'_> {
+        fn default() -> Self {
+            Pkg {
+                content_id: "UP0102-CUSA33878_00-SLUS007480000000",
+                content_type: 0x1A,
+                flags: 0x0A00_0000,
+                sfo: sfo_with(
+                    &[
+                        ("TITLE", "Resident Evil 2"),
+                        ("TITLE_ID", "CUSA33878"),
+                        ("APP_VER", "01.00"),
+                        ("VERSION", "01.01"),
+                        ("CATEGORY", "gd"),
+                    ],
+                    &[("SYSTEM_VER", 0x0505_0000)],
+                ),
+                icon: Some(ICON),
+                icon_flags: 0,
+            }
+        }
+    }
+
+    /// The package's bytes: header, entry table at 0x1000, param.sfo at 0x2000, then the icon.
+    pub fn bytes(p: &Pkg) -> Vec<u8> {
+        let sfo_at = 0x2000usize;
+        let icon_at = sfo_at + p.sfo.len().next_multiple_of(16);
+        let total = icon_at + p.icon.map_or(0, <[u8]>::len) + 64;
+        let mut b = vec![0u8; total];
+        b[..4].copy_from_slice(b"\x7fCNT");
+        let n: u32 = if p.icon.is_some() { 2 } else { 1 };
+        b[0x10..0x14].copy_from_slice(&n.to_be_bytes());
+        b[0x18..0x1c].copy_from_slice(&0x1000u32.to_be_bytes());
+        b[0x40..0x64].copy_from_slice(p.content_id.as_bytes());
+        b[0x74..0x78].copy_from_slice(&p.content_type.to_be_bytes());
+        b[0x78..0x7c].copy_from_slice(&p.flags.to_be_bytes());
+        b[0x430..0x438].copy_from_slice(&(total as u64).to_be_bytes());
+        let mut entry = |i: usize, id: u32, flags1: u32, off: usize, len: usize| {
+            let e = 0x1000 + i * 32;
+            b[e..e + 4].copy_from_slice(&id.to_be_bytes());
+            b[e + 8..e + 12].copy_from_slice(&flags1.to_be_bytes());
+            b[e + 16..e + 20].copy_from_slice(&(off as u32).to_be_bytes());
+            b[e + 20..e + 24].copy_from_slice(&(len as u32).to_be_bytes());
+        };
+        entry(0, 0x1000, 0, sfo_at, p.sfo.len());
+        if let Some(icon) = p.icon {
+            entry(1, 0x1200, p.icon_flags, icon_at, icon.len());
+        }
+        b[sfo_at..sfo_at + p.sfo.len()].copy_from_slice(&p.sfo);
+        if let Some(icon) = p.icon {
+            b[icon_at..icon_at + icon.len()].copy_from_slice(icon);
+        }
+        b
+    }
+
+    /// Writes the package as `dir/name` and returns its path.
+    pub fn write(dir: &Path, name: &str, p: &Pkg) -> PathBuf {
+        std::fs::create_dir_all(dir).unwrap();
+        let path = dir.join(name);
+        std::fs::write(&path, bytes(p)).unwrap();
+        path
+    }
+
+    /// A fresh, empty folder for one test.
+    pub fn temp_dir(tag: &str) -> PathBuf {
+        use std::sync::atomic::{AtomicU32, Ordering};
+        static N: AtomicU32 = AtomicU32::new(0);
+        let d = std::env::temp_dir().join(format!(
+            "ps4upload-{tag}-{}-{}",
+            std::process::id(),
+            N.fetch_add(1, Ordering::Relaxed)
+        ));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fixture::{self, sfo};
+    use super::*;
+    use crate::games::{AddOn, Game};
+
+    #[test]
+    fn a_package_says_what_it_is() {
+        let dir = fixture::temp_dir("details");
+        let path = fixture::write(&dir, "re2.pkg", &fixture::Pkg::default());
+        let p = read_package(&path).unwrap();
+        assert_eq!(p.title, "Resident Evil 2");
+        assert_eq!(p.title_id, "CUSA33878");
+        assert_eq!(p.content_id, "UP0102-CUSA33878_00-SLUS007480000000");
+        assert_eq!(p.kind, "game");
+        assert_eq!(p.version, "01.00");
+        assert_eq!(p.app_ver, "01.00");
+        assert_eq!(p.pkg_ver, "01.01");
+        assert_eq!(p.system_ver, "5.05");
+        assert_eq!(p.content_type, "PS4GD");
+        assert!(p.has_icon);
+        assert_eq!(read_icon(&p).unwrap(), fixture::ICON);
+
+        // An update: the patch flag, its own version, no icon.
+        let upd = fixture::Pkg {
+            flags: 0x0040_0000,
+            sfo: fixture::sfo_with(
+                &[
+                    ("TITLE", "Resident Evil 2"),
+                    ("APP_VER", "01.09"),
+                    ("CATEGORY", "gp"),
+                ],
+                &[("SYSTEM_VER", 0x1100_0000)],
+            ),
+            icon: None,
+            ..Default::default()
+        };
+        let p = read_package(&fixture::write(&dir, "upd.pkg", &upd)).unwrap();
+        assert_eq!(p.kind, "update");
+        assert_eq!(p.version, "01.09");
+        assert_eq!(p.system_ver, "11.00");
+        assert_eq!(
+            p.title_id, "CUSA33878",
+            "from the content id when the sfo has none"
+        );
+        assert!(!p.has_icon);
+        assert!(read_icon(&p).is_err());
+
+        // An add-on with an encrypted icon: the icon is not offered.
+        let dlc = fixture::Pkg {
+            content_type: 0x1B,
+            flags: 0,
+            sfo: sfo(&[("TITLE", "Extra costume"), ("CATEGORY", "ac")]),
+            icon_flags: 0x8000_0000,
+            ..Default::default()
+        };
+        let p = read_package(&fixture::write(&dir, "dlc.pkg", &dlc)).unwrap();
+        assert_eq!(p.kind, "addon");
+        assert_eq!(p.content_type, "PS4AC");
+        assert_eq!(p.system_ver, "", "no SYSTEM_VER says nothing");
+        assert!(!p.has_icon);
+
+        // Not a package at all.
+        std::fs::write(dir.join("junk.pkg"), b"hello").unwrap();
+        assert!(read_package(&dir.join("junk.pkg")).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// `PS4UPLOAD_REAL_PKG=/path/to/game.pkg cargo test -p ps4upload-engine -- --ignored
+    /// a_real_package --nocapture`: reads a real package (only reads it).
+    #[test]
+    #[ignore = "needs a real package in PS4UPLOAD_REAL_PKG"]
+    fn a_real_package() {
+        let path = std::env::var("PS4UPLOAD_REAL_PKG").expect("PS4UPLOAD_REAL_PKG");
+        let p = read_package(Path::new(&path)).unwrap();
+        println!("{}", serde_json::to_string_pretty(&p).unwrap());
+        if p.has_icon {
+            println!("icon: {} bytes", read_icon(&p).unwrap().len());
+        }
+        println!(
+            "new name: {}",
+            crate::pkg_rename::file_name(crate::pkg_rename::DEFAULT_PATTERN, &p)
+        );
+    }
+
+    #[test]
+    fn firmware_in_words() {
+        assert_eq!(firmware_from_sfo(0x0505_0000), "5.05");
+        assert_eq!(firmware_from_sfo(0x0900_0000), "9.00");
+        assert_eq!(firmware_from_sfo(0x1102_0000), "11.02");
+        assert_eq!(firmware_from_sfo(0), "");
+    }
+
+    #[test]
+    fn only_a_pkg_path_is_taken() {
+        let dir = fixture::temp_dir("localpkg");
+        let path = fixture::write(&dir, "a.PKG", &fixture::Pkg::default());
+        assert!(local_pkg(Some(path.to_str().unwrap())).is_ok());
+        assert!(local_pkg(None).is_err());
+        assert!(local_pkg(Some("relative/a.pkg")).is_err());
+        assert!(local_pkg(Some(dir.join("a.txt").to_str().unwrap())).is_err());
+        let gone = local_pkg(Some(dir.join("gone.pkg").to_str().unwrap())).unwrap_err();
+        assert_eq!(gone.status(), StatusCode::NOT_FOUND);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -380,15 +764,11 @@ mod tests {
 
     fn pkg(kind: &str, tid: &str, ver: &str, cid: &str) -> Package {
         Package {
-            path: String::new(),
-            file: String::new(),
-            size: 0,
             content_id: cid.into(),
             title_id: tid.into(),
-            title: String::new(),
             kind: kind.into(),
             version: ver.into(),
-            category: String::new(),
+            ..Default::default()
         }
     }
 

@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import clsx from "clsx";
-import { FolderPlus, Loader2, RefreshCw, Search, X } from "lucide-react";
+import { FolderPlus, Info, Loader2, PencilLine, RefreshCw, Search, X } from "lucide-react";
 import { gameIconUrl, listGames, scanLibrary, type Game, type LibraryPackage, type LibraryScan } from "../api/engine";
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
 import { Dialog } from "../components/Dialog";
+import { PackageDetailsDialog, PackageIcon } from "../components/PackageDetailsDialog";
+import { PreflightDialog } from "../components/PreflightDialog";
+import { RenameDialog } from "../components/RenameDialog";
 import { ConsoleLine } from "../components/NeedConsole";
 import { logAction } from "../lib/appLog";
 import { isDesktopApp, pickFolder } from "../lib/desktop";
@@ -85,6 +88,12 @@ function LibraryView({ addr }: { addr?: string }) {
   const [notice, setNotice] = useState("");
   const [added, setAdded] = useState(0);
   const [ask, setAsk] = useState<BulkAsk | null>(null);
+  /** The package whose details are open. */
+  const [details, setDetails] = useState<string | null>(null);
+  /** Packages waiting for their checks before they go on the install list. */
+  const [pending, setPending] = useState<string[] | null>(null);
+  /** The packages the rename dialog works on, and how many were left out (in the install list). */
+  const [renaming, setRenaming] = useState<{ paths: string[]; held: number } | null>(null);
   const items = useInstallQueue((s) => s.items);
   const add = useInstallQueue((s) => s.add);
   const gamesChanged = useInstallQueue((s) => s.gamesChanged);
@@ -147,9 +156,26 @@ function LibraryView({ addr }: { addr?: string }) {
     if (!addr) return;
     const fresh = paths.filter((p) => !active.has(p));
     if (fresh.length === 0) return;
-    add(addr, "computer", fresh);
-    logAction(`library: ${fresh.length} package(s) to the install list`);
-    setAdded(fresh.length);
+    // Checked against the PS4 first (space, firmware, what it has); added once that's done.
+    setPending(fresh);
+  };
+
+  const addChecked = (paths: string[]) => {
+    if (!addr || paths.length === 0) return;
+    add(addr, "computer", paths);
+    logAction(`library: ${paths.length} package(s) to the install list`);
+    setAdded(paths.length);
+  };
+
+  /** Rename the packages the search and filter show, except the ones the install list still
+   *  needs under their name (for any PS4). */
+  const askRename = () => {
+    const listed = new Set(
+      items.filter((i) => i.source === "computer" && (i.state === "waiting" || isBusy(i))).map((i) => i.path),
+    );
+    const all = shown.flatMap((g) => g.packages.map((p) => p.path));
+    const paths = all.filter((p) => !listed.has(p));
+    setRenaming({ paths, held: all.length - paths.length });
   };
 
   const askBulk = (which: "newer" | "missing") => {
@@ -306,6 +332,12 @@ function LibraryView({ addr }: { addr?: string }) {
                         <option value="newer">{tr("library_filter_newer")}</option>
                       </select>
                     )}
+                    {shown.length > 0 && (
+                      <Button onClick={askRename} title={tr("rename_button_hint")}>
+                        <PencilLine className="h-4 w-4" aria-hidden />
+                        {tr("rename_button")}
+                      </Button>
+                    )}
                   </div>
                   {compared && (newerCount > 0 || missingCount > 0) && (
                     <div className="flex flex-wrap gap-2">
@@ -333,6 +365,7 @@ function LibraryView({ addr }: { addr?: string }) {
                           compared={compared}
                           active={active}
                           onInstall={(p) => enqueue([p.path])}
+                          onDetails={(p) => setDetails(p.path)}
                         />
                       ))}
                     </ul>
@@ -360,6 +393,27 @@ function LibraryView({ addr }: { addr?: string }) {
             </div>
           )}
         </Card>
+      )}
+
+      {details && <PackageDetailsDialog path={details} addr={addr} onClose={() => setDetails(null)} />}
+
+      {pending && addr && (
+        <PreflightDialog
+          key={pending.join("\n")}
+          addr={addr}
+          paths={pending}
+          onAdd={addChecked}
+          onClose={() => setPending(null)}
+        />
+      )}
+
+      {renaming && (
+        <RenameDialog
+          paths={renaming.paths}
+          held={renaming.held}
+          onClose={() => setRenaming(null)}
+          onRenamed={() => void run()}
+        />
       )}
 
       {ask && (
@@ -413,18 +467,29 @@ function GroupRow({
   compared,
   active,
   onInstall,
+  onDetails,
 }: {
   addr?: string;
   group: LibraryGroup;
   compared: boolean;
   active: Set<string>;
   onInstall: (p: LibraryPackage) => void;
+  onDetails: (p: LibraryPackage) => void;
 }) {
   const tr = useTr();
+  // The game's own icon first; an add-on's may show something else.
+  const iconPkg =
+    group.packages.find((p) => p.hasIcon && p.kind === "game") ??
+    group.packages.find((p) => p.hasIcon && p.kind === "update");
   return (
     <li className="flex flex-col gap-2 py-3">
       <div className="flex items-center gap-3">
-        <TitleIcon addr={group.installed ? addr : undefined} titleId={group.titleId} name={group.name} />
+        <TitleIcon
+          addr={group.installed ? addr : undefined}
+          titleId={group.titleId}
+          name={group.name}
+          iconPkg={iconPkg}
+        />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium" dir="auto" title={group.name}>
             {group.name}
@@ -453,6 +518,7 @@ function GroupRow({
             canInstall={!!addr && compared}
             queued={active.has(p.path)}
             onInstall={() => onInstall(p)}
+            onDetails={() => onDetails(p)}
           />
         ))}
       </ul>
@@ -466,12 +532,14 @@ function PackageRow({
   canInstall,
   queued,
   onInstall,
+  onDetails,
 }: {
   pkg: LibraryPackage;
   installedVersion: string;
   canInstall: boolean;
   queued: boolean;
   onInstall: () => void;
+  onDetails: () => void;
 }) {
   const tr = useTr();
   const badge = libraryBadge(pkg, installedVersion);
@@ -502,14 +570,24 @@ function PackageRow({
           </div>
         )}
       </div>
-      {canInstall && offer !== "no" && (
-        <div className="flex flex-col items-end gap-1">
-          {queued ? (
-            <Link to="/install" className={clsx("text-sm", linkClass)}>
-              {tr("library_in_list")}
-            </Link>
-          ) : (
-            <>
+      <div className="flex flex-col items-end gap-1">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <Button
+            variant="ghost"
+            onClick={onDetails}
+            aria-label={tr("pkg_details_name", { name: pkg.file })}
+            title={tr("pkg_details_name", { name: pkg.file })}
+          >
+            <Info className="h-4 w-4" aria-hidden />
+            {tr("pkg_details")}
+          </Button>
+          {canInstall &&
+            offer !== "no" &&
+            (queued ? (
+              <Link to="/install" className={clsx("text-sm", linkClass)}>
+                {tr("library_in_list")}
+              </Link>
+            ) : (
               <Button
                 onClick={onInstall}
                 disabled={offer === "needs_game"}
@@ -517,22 +595,33 @@ function PackageRow({
               >
                 {tr("library_install")}
               </Button>
-              {offer === "needs_game" && (
-                <span className="text-xs text-[var(--color-muted)]">{tr("library_needs_game_hint")}</span>
-              )}
-            </>
-          )}
+            ))}
         </div>
-      )}
+        {canInstall && offer === "needs_game" && !queued && (
+          <span className="text-xs text-[var(--color-muted)]">{tr("library_needs_game_hint")}</span>
+        )}
+      </div>
     </li>
   );
 }
 
-/** The game's icon from the PS4 when it's installed there, else its initials. */
-function TitleIcon({ addr, titleId, name }: { addr?: string; titleId: string; name: string }) {
+/** The game's icon from the PS4 when it's installed there, else the icon inside one of its
+ *  packages, else its initials. */
+function TitleIcon({
+  addr,
+  titleId,
+  name,
+  iconPkg,
+}: {
+  addr?: string;
+  titleId: string;
+  name: string;
+  iconPkg?: LibraryPackage;
+}) {
   const [failed, setFailed] = useState(false);
   const box = "h-10 w-10 shrink-0 overflow-hidden rounded-[var(--radius-control)] bg-[var(--color-surface-3)]";
   if (failed || !addr || !titleId) {
+    if (iconPkg) return <PackageIcon path={iconPkg.path} hasIcon name={name} size="h-10 w-10" />;
     return (
       <span
         className={clsx(box, "flex items-center justify-center text-xs font-semibold text-[var(--color-muted)]")}

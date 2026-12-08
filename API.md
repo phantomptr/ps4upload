@@ -76,6 +76,25 @@ on a PS4 yet with payloads other than the helper.
 | `POST /api/ps4/fs/delete` `{"addr","path"}` | `{"job":"<id>"}` (a job, see Jobs) |
 | `GET /api/ps4/fs/download?addr=&path=` | the file's bytes (`application/octet-stream`, `Content-Disposition`) |
 
+## Search on the PS4
+
+| Route | Answer |
+|---|---|
+| `POST /api/ps4/search` `{"addr","path":"/data","pattern":"*.pkg","kind"?:"any"\|"file"\|"dir","max_results"?,"max_depth"?,"max_seconds"?}` | `{"id"}` |
+| `GET /api/ps4/search/{id}` | `{"id","addr","path","pattern","state":"running"\|"done"\|"cancelled"\|"failed","hits":[{"path","name","kind","size","mtime"}],"scanned","folders","unreadable","current","stopped_by":null\|"results"\|"depth"\|"time"\|"scanned","error","reason","elapsed_ms"}` |
+| `POST /api/ps4/search/{id}/cancel` | `{"ok":true}` |
+
+Finds files and folders by name under `path`. A `pattern` with `*` or `?` matches the whole name;
+other text matches any part of it; letters match in any case. The engine walks the folders with
+the helper's `fs.list`, so it needs nothing new on the PS4. The starting folder is listed before
+the answer (a wrong folder is a 404 `not_found` there and then); after that the search runs on
+its own. It stops at `max_results` (500, at most 2000), `max_depth` folders down (10, at most 24),
+`max_seconds` (60, at most 300) or 200,000 names looked at, and says which in `stopped_by`. The
+PS4's system folders (`/dev`, `/proc`, `/system`, `/system_data`, `/system_ex`, `/preinst`,
+`/update`, `/mnt/sandbox`, ...) and the helper's `/data/ps4upload` are not walked; links are not
+followed. A folder the PS4 will not list is counted in `unreadable` and skipped. The engine keeps
+the last 16 searches. Not tested on a PS4 yet.
+
 ## Games on the PS4
 
 | Route | Answer |
@@ -143,24 +162,48 @@ runs until stopped.
 
 | Route | Answer |
 |---|---|
-| `GET /api/library/scan?dir=<folder>[&addr=<PS4>]` | `{"dir","packages":[{"path","file","size","content_id","title_id","title","kind":"game"\|"update"\|"addon"\|"other","version","category","on_ps4"?}],"unreadable":[{"path","why"}],"truncated","ps4"}` |
+| `GET /api/library/scan?dir=<folder>[&addr=<PS4>]` | `{"dir","packages":[{"path","file","size","content_id","title_id","title","kind":"game"\|"update"\|"addon"\|"other","version","category","app_ver","pkg_ver","system_ver","content_type","has_icon","on_ps4"?}],"unreadable":[{"path","why"}],"truncated","ps4"}` |
+| `GET /api/library/package?path=<.pkg>[&addr=<PS4>]` | One package, the same fields, with `"ps4"` and, with a PS4, `"on_ps4"` and `"installed_version"` (its game's version there, `""` when it is not installed); not a package: 400 `not_a_package` |
+| `GET /api/library/package/icon?path=<.pkg>` | The package's icon0.png; 404 `not_found` when it carries none that can be read |
+| `POST /api/library/rename` `{"paths":["<.pkg>",…],"pattern"?,"apply"?}` | `{"pattern","apply","renamed","items":[{"path","from","to","new_path","state","why"?}]}`; a bad pattern: 400 `bad_request` |
 
 Finds the .pkg files in the folder and its subfolders (up to 5000), reads each one's header and
 param.sfo (two small reads, fine on a network share; kept while the file is unchanged). With a
 PS4: `on_ps4` is `not_installed`, `installed`, `newer` (an update newer than the installed
 version), `older_or_same`, or `needs_game` (an update or add-on whose game is not installed).
-Install one with `POST /api/ps4/install/stream`.
+`version` is `app_ver` (param.sfo APP_VER, else VERSION); `pkg_ver` is VERSION; `system_ver` is
+the PS4 system software the package needs, from SYSTEM_VER (`"5.05"`; `""` when it does not
+say); `content_type` is the installer's type (`PS4GD`, `PS4AC`, `PS4AL`, `PS4DP`, `""` for
+another). Install one with `POST /api/ps4/install/stream`.
+
+`library/rename` gives package files readable names from a pattern of `{title}`, `{title_id}`,
+`{content_id}`, `{version}`, `{pkg_version}` and `{kind}` (Game, Update, Add-on, Other); the
+default `{title} [{title_id}] [v{version}] [{kind}]` names a game `Resident Evil 2 [CUSA33878]
+[v01.00] [Game].pkg`. Without `"apply": true` it is a preview and changes nothing. Each item's
+`state`: `rename` (would be renamed), `renamed`, `same` (already named so), `exists` (another file
+has the name: never replaced), `duplicate` (another package in the list gets that name),
+`in_use` (the PS4 read it in the last 2 minutes: an install may be running), `unreadable`,
+`failed`. Only the name changes, in the file's own folder.
 
 ## Installing packages
 
 | Route | Answer |
 |---|---|
+| `POST /api/ps4/install/preflight` `{"addr","paths":["<.pkg on this computer>",…]}` | `{"firmware","free","need","ok","items":[{"path","file","package","why"?,"ok","checks":[{"check","state",…}]}]}`: checks before installing, nothing changes |
 | `GET /api/ps4/install/probe?addr=` | `{"ok":true,"available":bool,"why"}`: the PS4's background installer can be used |
 | `POST /api/ps4/install` `{"addr","path":"/data/pkg/x.pkg"}` | `{"ok":true,"task":n,"content_id","title_id","type":"PS4GD"\|"PS4AC"\|"PS4AL"\|"PS4DP","size","patch"}`; the PS4 says no: 409 `refused`, `x-ps4-code` (0x80990088: already installed) |
 | `GET /api/ps4/install/status?addr=&task=` | `{"ok":true,"task","transferred","length","error":"0x00000000","rest_sec","preparing","local_copy"}`: done when `transferred` = `length` |
 
 | `POST /api/ps4/install/stream` `{"addr","src":"<.pkg on this computer>"}` | **Stream & install**: `{"ok":true,"task","content_id","title_id","type","size","patch","url"}`; follow it with `install/status` |
 | `POST /api/ps4/uninstall` `{"addr","title_id","what"?: "game"\|"patch"}` | `{"ok":true,"title_id"}`; not installed: 404 `not_found` |
+
+`install/preflight` reads the PS4's status (firmware), the free space of its internal storage
+(`/user`, what the installer can use) and its games list once, then checks each package in the
+order given: `package` (it can be read and the installer takes its type), `space` (`need`,
+`need_total` with the packages before it, `free`), `firmware` (`required` from SYSTEM_VER,
+`firmware`), `installed` (this version or a newer one is there: `on_ps4`, `installed_version`)
+and, for an update or add-on, `base_game`. `state` is `ok`, `warn` or `unknown` (that part of the
+PS4 could not be read). The app shows what is not `ok` and lets the person go ahead anyway.
 
 Stream & install: the engine reads the package's header on the computer and serves the file on
 the network from a second listener (port **19124**, started on the first stream install; the API
@@ -188,6 +231,59 @@ the backup's files over the PS4's own saves of that title, only for users who al
 for it, and never while a game runs. The helper writes under `/user/home` only into such an
 existing save folder; the Files operations (delete, rename, new folder) never touch saves. Checked
 on a PS4 Pro (9.00): a save restored over itself came back byte-identical.
+
+## Screenshots and video clips
+
+| Route | Answer |
+|---|---|
+| `GET /api/ps4/captures?addr=` | `{"items":[{"path","name","kind":"photo"\|"video","game","size","mtime","location":"internal"\|"usb","deletable":bool}],"truncated":bool}`, newest first (at most 10,000) |
+| `GET /api/ps4/captures/file?addr=&path=[&download=1]` | the capture's bytes (`image/jpeg`, `image/png`, `video/mp4`); `download=1` sends it as an attachment |
+| `GET /api/ps4/captures/thumb?addr=&path=` | a screenshot to show small (the picture itself), kept on this computer while it is unchanged on the PS4 |
+
+The engine looks in `/user/av_contents/photo` and `/user/av_contents/video` (the Capture
+Gallery, a folder per game) and in `PS4/SHARE/Screenshots` and `PS4/SHARE/Video Clips` on each USB
+drive (where "Copy to USB Storage Device" puts them), four folders deep, and reads them
+read-only. `file` and `thumb` take only a picture or clip inside those folders (400
+`bad_request` otherwise). `deletable` is true for copies on a USB drive: delete them with
+`POST /api/ps4/fs/delete`. The helper does not write to the PS4's own storage, so captures there
+are deleted in the PS4's Capture Gallery. These folders are what is known about the PS4: not tried
+on a PS4 yet.
+
+## Disk usage
+
+| Route | Answer |
+|---|---|
+| `POST /api/ps4/disk-usage` `{"addr","path":"/user"}` | the walk's status (below), with its `id`; another walk on this PS4: 409 `busy` with its `id` |
+| `GET /api/ps4/disk-usage/{id}` | `{"id","kind","path","state":"running"\|"done"\|"cancelled"\|"failed","dirs_scanned","files","bytes","skipped","elapsed_ms","partial"?,"error"?,"tree"?}` |
+| `POST /api/ps4/disk-usage/{id}/cancel` | the status; the walk stops at its next folder |
+
+The helper has no folder size, so the engine lists every folder below `path` with `fs.list` (three
+at a time) in the background. `tree` comes with the final status: `{"name","bytes","files","dirs",
+"skipped","note"?,"children":[...],"more_dirs","more_dirs_bytes","top_files":[{"name","size"}],
+"more_files","more_bytes"}` for every folder, totals of everything below it, the 200 largest
+sub-folders and 20 largest files, largest first. A walk never follows a symbolic link, never enters
+`/dev`, `/proc`, `/mnt/sandbox`, `/mnt/disc`, `/mnt/proc` or the helper's trust store (`note`:
+`system`), notes a folder it cannot read (`unreadable`), and stops after 100,000 folders, 10 minutes
+or 32 folders deep (`partial`: `folder_limit`, `time_limit`; `note`: `too_deep`, `not_scanned`). One
+walk per PS4 (disk usage or the cleanup scan): the same start again joins it. A walk nobody asks
+about for a minute stops. Not tried on a PS4 yet.
+
+## Cleanup
+
+| Route | Answer |
+|---|---|
+| `POST /api/ps4/cleanup/scan` `{"addr"}` | the scan's status (as disk usage's), with its `id`; another walk on this PS4: 409 `busy` |
+| `GET /api/ps4/cleanup/scan/{id}` | the status; once done also `"items":[{"path","kind":"package"\|"partial"\|"empty_folder","size","mtime"}],"total_bytes"` |
+| `POST /api/ps4/cleanup/scan/{id}/cancel` | the status, with what was found so far |
+| `POST /api/ps4/cleanup/delete` `{"addr","paths":[...]}` | `{"jobs":[{"path","job"}],"refused":[{"path","reason":"not_allowed"}]}`: one delete job each (see Jobs) |
+
+The scan walks `/data` (12 folders deep, 50,000 folders, 5 minutes at most) and lists `.pkg` files
+(installing copies the game, so the file is not needed afterwards), unfinished uploads (a
+`<name>.ava-part` file or folder, sized as one) and empty folders (`/data/pkg` and GoldHEN's folders
+are kept). It never enters the helper's own folder `/data/ps4upload`. The delete takes only paths
+strictly inside `/data` (or `/user/data`) that the helper's own rules allow, never
+`/data/ps4upload`: so never `/system*`, `/user/app`, `/user/patch`, `/user/addcont` or save data.
+Every path is checked again whoever asks. Not tried on a PS4 yet.
 
 ## Cheats and patches (GoldHEN)
 
@@ -276,8 +372,9 @@ assistant connected to it can do whatever you can on your PS4.
 | Files on the PS4 | `files_list`, `files_stat`, `files_free_space`, `files_volumes`, `files_mkdir`, `files_rename`, `files_delete`, `files_download` |
 | Uploads | `upload_file`, `upload_dir`, `transfers_list`, `transfers_wait`, `transfers_cancel`, `transfers_retry` |
 | Jobs on the PS4 | `jobs_list`, `jobs_wait`, `jobs_cancel` |
-| Installs and games | `install_pkg`, `install_status`, `install_wait`, `library_scan`, `games_list`, `games_running`, `games_uninstall` |
+| Installs and games | `install_preflight`, `install_pkg`, `install_status`, `install_wait`, `library_scan`, `library_package`, `library_rename`, `games_list`, `games_running`, `games_uninstall` |
 | Saves and cheats | `saves_list`, `saves_backup`, `saves_restore`, `cheats_list`, `cheats_add` |
+| Storage | `disk_usage_start`, `disk_usage_status`, `disk_usage_cancel`, `cleanup_scan`, `cleanup_scan_status`, `cleanup_cancel`, `cleanup_apply` |
 | Payloads | `payloads_send`, `payloads_send_helper`, `payloads_stop_helper` |
 | Temperatures and power | `hw_temps`, `power_control` |
 | Anything else | `api_catalog` (find a route), `api_describe` (one route from the OpenAPI document), `api_request` (call it) |
@@ -299,6 +396,7 @@ follows the annotations asks you first; keep them on "ask" in your assistant:
 | `upload_file`, `upload_dir` | Replace files of the same name on the PS4 |
 | `games_uninstall` | Uninstall a game, its update and add-ons |
 | `saves_restore` | Replace the PS4's saves of a title with a backup (it backs them up first) |
+| `cleanup_apply` | Delete leftovers (package files, unfinished uploads, empty folders) in the PS4's data folder |
 | `power_control` | Rest mode, reboot or power off (a reboot ends the jailbreak) |
 | `payloads_send` | Run a program on the PS4 |
 | `payloads_send_helper`, `payloads_stop_helper` | Restart or stop the helper, ending what it is doing |

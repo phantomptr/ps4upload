@@ -178,7 +178,8 @@ pub async fn fs_delete(State(st): State<AppState>, Json(b): Json<PathBody>) -> R
 }
 
 /// A file name for `Content-Disposition`: the ASCII form, and the exact one percent-encoded.
-fn disposition(path: &str) -> String {
+/// `kind` is `attachment` (save it) or `inline` (show it).
+pub(crate) fn disposition_as(kind: &str, path: &str) -> String {
     let name = path
         .rsplit('/')
         .find(|n| !n.is_empty())
@@ -203,7 +204,7 @@ fn disposition(path: &str) -> String {
             }
         })
         .collect();
-    format!("attachment; filename=\"{ascii}\"; filename*=UTF-8''{encoded}")
+    format!("{kind}; filename=\"{ascii}\"; filename*=UTF-8''{encoded}")
 }
 
 /// `GET /api/ps4/fs/download?addr=&path=`: the file's bytes, read from the PS4 with `fs.read`
@@ -216,6 +217,21 @@ pub async fn fs_download(State(st): State<AppState>, Query(q): Query<PathQuery>)
     let Some(path) = absolute(q.path) else {
         return bad_path();
     };
+    let disp = disposition_as("attachment", &path);
+    stream_file(c, addr, path, 0, "application/octet-stream", disp).await
+}
+
+/// A PS4 file as the answer's body, read with `fs.read` (`flags`: `FSR_UNSAFE` to read outside
+/// the folders the helper writes to) as the response streams. A refusal before the first byte is
+/// still a JSON error.
+pub(crate) async fn stream_file(
+    c: std::sync::Arc<Client>,
+    addr: String,
+    path: String,
+    flags: u32,
+    content_type: &str,
+    disp: String,
+) -> Response {
     let size = match c.fs_stat(&addr, &path).await {
         Ok(s) if s.kind == gen::ENTRY_FILE => s.size,
         Ok(_) => {
@@ -227,12 +243,13 @@ pub async fn fs_download(State(st): State<AppState>, Query(q): Query<PathQuery>)
         }
         Err(e) => return ava1_err(&e),
     };
-    // The first piece before the answer: a refusal is still a JSON error.
-    let first = match c.fs_read(&addr, &path, 0, gen::FS_READ_MAX).await {
+    let first = match c
+        .fs_read_flags(&addr, &path, 0, gen::FS_READ_MAX, flags)
+        .await
+    {
         Ok(r) => r,
         Err(e) => return ava1_err(&e),
     };
-    let disp = disposition(&path);
     let start = (Some(first), 0u64);
     let stream = futures_util::stream::unfold(start, move |(pending, offset)| {
         let (c, addr, path) = (c.clone(), addr.clone(), path.clone());
@@ -240,7 +257,10 @@ pub async fn fs_download(State(st): State<AppState>, Query(q): Query<PathQuery>)
             let r = match pending {
                 Some(r) => r,
                 None if offset >= size => return None,
-                None => match c.fs_read(&addr, &path, offset, gen::FS_READ_MAX).await {
+                None => match c
+                    .fs_read_flags(&addr, &path, offset, gen::FS_READ_MAX, flags)
+                    .await
+                {
                     Ok(r) => r,
                     Err(e) => {
                         ps4upload_core::clog!(Warn, "files", "download {path} stopped: {e}");
@@ -261,7 +281,7 @@ pub async fn fs_download(State(st): State<AppState>, Query(q): Query<PathQuery>)
     });
     (
         [
-            (header::CONTENT_TYPE, "application/octet-stream".to_string()),
+            (header::CONTENT_TYPE, content_type.to_string()),
             (header::CONTENT_DISPOSITION, disp),
             (header::CONTENT_LENGTH, size.to_string()),
         ],
@@ -941,7 +961,7 @@ mod tests {
         assert_eq!(typed_code(&Some(json!("12a456"))), None);
         assert_eq!(typed_code(&None), None);
         assert_eq!(
-            disposition("/data/Ä b\".txt"),
+            disposition_as("attachment", "/data/Ä b\".txt"),
             "attachment; filename=\"_ b_.txt\"; filename*=UTF-8''%C3%84%20b%22.txt"
         );
     }
