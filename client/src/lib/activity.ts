@@ -36,7 +36,15 @@ export type ActivityKind =
   /** A payload release downloaded to this computer from a payload source. */
   | "payload_download"
   /** A scheduled task the engine ran (a reminder, a backup, rest mode, a look for leftovers). */
-  | "schedule";
+  | "schedule"
+  /** A process stopped on the PS4 (Processes). */
+  | "process_kill"
+  /** A file or folder copied or moved on the PS4 (Files). */
+  | "copy"
+  | "move"
+  /** An install stopped on the PS4 (Install), a USB drive ejected (Hardware). */
+  | "install_cancel"
+  | "eject";
 
 export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   "upload",
@@ -56,6 +64,11 @@ export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   "cheat_download",
   "payload_download",
   "schedule",
+  "process_kill",
+  "copy",
+  "move",
+  "install_cancel",
+  "eject",
 ];
 
 export type ActivityOutcome = "running" | "done" | "failed" | "stopped";
@@ -100,7 +113,9 @@ export type KindFilter =
   | "saves"
   | "delete"
   | "packages"
-  | "schedule";
+  | "schedule"
+  | "console"
+  | "files";
 
 export const KIND_FILTERS: readonly KindFilter[] = [
   "all",
@@ -113,6 +128,8 @@ export const KIND_FILTERS: readonly KindFilter[] = [
   "delete",
   "packages",
   "schedule",
+  "console",
+  "files",
 ];
 
 const KIND_GROUP: Record<ActivityKind, Exclude<KindFilter, "all">> = {
@@ -133,6 +150,11 @@ const KIND_GROUP: Record<ActivityKind, Exclude<KindFilter, "all">> = {
   cheat_download: "upload",
   payload_download: "download",
   schedule: "schedule",
+  process_kill: "console",
+  copy: "files",
+  move: "files",
+  install_cancel: "install",
+  eject: "console",
 };
 
 export type OutcomeFilter = "all" | "done" | "failed" | "stopped";

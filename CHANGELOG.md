@@ -34,6 +34,37 @@ What's new in PS4Upload, written for humans.
   message is enough, so you are not told twice. Settings › This app › Notifications turns it off;
   your computer or phone may ask once to allow notifications. On a phone the app has to be still
   running in the background for it to show.
+- **Fan.** Hardware has a Fan card: choose the temperature at which the PS4's fan speeds up, from
+  60 °C to 79 °C (the PS4's own setting), or go back to the PS4's own. A lower number makes the fan
+  louder and the PS4 cooler; the PS4 still protects itself from overheating. The PS4 forgets the
+  setting when it loses power, so the app sets it again whenever the helper starts. Not tried on a
+  PS4 yet.
+- **The PS4's kernel log and clock.** Logs has a PS4 kernel tab with the newest lines of the PS4
+  system's own log, and a bug report now includes them. Hardware's health list checks the PS4's
+  clock against your computer's and, when it is off by more than two minutes, says how to set it
+  on the PS4 (the app does not change the PS4's clock). Not tried on a PS4 yet.
+- **Find a setting in the registry.** Hardware can read the PS4's settings from its registry, and
+  after you change one setting on the PS4, show which keys changed. It only reads: nothing on the
+  PS4 is changed, and passwords, account IDs and keys show only as a short code. The same reads,
+  snapshots and comparisons are in the API and for AI assistants. Not tried on a PS4 yet.
+- **Stop an install, eject a USB drive.** An install the PS4 has accepted has Stop install on the
+  Install screen: the PS4 stops it and takes it off its download list (what it installed so far
+  is not kept). Hardware has Eject on each USB drive, so you can pull it out safely; a drive the
+  PS4 still uses is left alone. Not tried on a PS4 yet.
+- **Copy, move and permissions in Files.** Each file and folder has More: copy it or move it to a
+  new path on the PS4 (the PS4 does it itself, with progress and Stop; a move to another drive
+  deletes each file from the first drive only once its copy is safe), or set its permissions
+  (like 755). New text file writes a small text file in the folder you are in. Save data and the
+  helper's own folder are left alone. Not tried on a PS4 yet.
+- **Messages on the PS4's screen.** Logs has a Messages on the PS4 tab: send a short message that
+  the PS4 shows in its corner, and see the notifications the helper showed since it started
+  (pairing codes, finished installs), with Clear. When an install the PS4 accepted finishes or
+  fails, the PS4 now says so on its screen. Not tried on a PS4 yet.
+- **Processes.** A new screen lists what runs on the PS4: games, apps, payloads and, when you ask,
+  the PS4's own services, with their memory. You can stop a game, an app or a homebrew payload
+  after confirming; the PS4's own processes and the helper can't be stopped. The same screen
+  checks which of the ports that matter for homebrew and this app are in use (nothing is connected
+  to or sent). Not tried on a PS4 yet.
 - **Upload an archive, extracted on the way.** In Files, pick a `.zip`, `.7z` or `.rar` (for a
   multi-part `.rar`, its first part) and its files land already unpacked in the folder you are in,
   with the archive's own folders. It is unpacked on your computer while it uploads, so the archive
@@ -135,8 +166,7 @@ What's new in PS4Upload, written for humans.
 - **Hardware.** The PS4's CPU and SoC temperature now and as a graph of the last five minutes
   while the screen is open, free space on each drive, and a health check: is the helper running,
   does its version match the app, is there enough free space, is GoldHEN's folder there, and is a
-  loader port saved. Each problem says how to fix it, with a link. No fan control: it is not safe
-  on the PS4 yet. Not tried on a PS4 yet.
+  loader port saved. Each problem says how to fix it, with a link. Not tried on a PS4 yet.
 - **Cleanup.** Looks through the PS4's data folder for leftovers you can remove: package files
   (not needed once installed), unfinished uploads and empty folders, with their sizes. Pick what
   goes and confirm. Installed games, updates, add-ons, save data, system files and the helper's

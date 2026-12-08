@@ -234,6 +234,13 @@ PS4Upload builds on these open-source projects (their licence texts are in [LICE
   archives
 * The [PS4 Payload SDK](https://github.com/ps4-payload-dev/sdk) — the toolchain the PS4 helper is
   built with
+* PS4 fan control: [ps4fancontrol](https://github.com/Ps3itaTeam/ps4fancontrol) (Ps3itaTeam,
+  GPL-3.0) and its fork by [JKeyRandom](https://github.com/JKeyRandom/ps4fancontrol) (GPL-3.0),
+  [payload-fan-control-ps4](https://github.com/grimstatic/payload-fan-control-ps4) (grimstatic) and
+  [PS4-fan-control](https://github.com/ethylamine/PS4-fan-control) (ethylamine), with Zer0xFF's
+  notes on the fan controller — how the fan threshold is set (`/dev/icc_fan`, the ioctl numbers,
+  byte 5 of the profile, 79 °C as the PS4's own), which `payload/src/fan.c` implements itself; no
+  code is taken from them
 * [Alembic](https://github.com/fthdgn-gh/Alembic) (fthdgn-gh, GPL-3.0-or-later) and
   [LibOrbisPkg](https://github.com/maxton/LibOrbisPkg) (maxton, LGPL-3.0) — how a PS4 fake package
   is read and written, which `engine/crates/ps4upload-fpkg` follows (by way of PS5Upload's package

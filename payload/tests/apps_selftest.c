@@ -34,6 +34,17 @@ int main(void) {
     CHECK(!apps_title_id_ok("CUSA072111"));
     CHECK(!apps_title_id_ok("../../etc"));
     CHECK(!apps_title_id_ok(NULL));
+    {
+        long long n = 0;
+        CHECK(apps_json_int("{\"pid\":42}", 11, "pid", &n) == 0 && n == 42);
+        CHECK(apps_json_int("{\"pid\": \"77\"}", 14, "pid", &n) == 0 && n == 77);
+        CHECK(apps_json_int("{\"a\":1,\"pid\":-3 }", 17, "pid", &n) == 0 && n == -3);
+        CHECK(apps_json_int("{\"pid\":4x}", 11, "pid", &n) == -1);
+        CHECK(apps_json_int("{\"pid\":\"\"}", 10, "pid", &n) == -1);
+        CHECK(apps_json_int("{\"pid\":12345678901234567}", 26, "pid", &n) == -1);
+        CHECK(apps_json_int("{\"x\":1}", 7, "pid", &n) == -1);
+        CHECK(apps_json_int("{\"pid\":9}", 9, "pid", &n) == 0 && n == 9);
+    }
     if (failures) {
         fprintf(stderr, "%d failure(s)\n", failures);
         return 1;

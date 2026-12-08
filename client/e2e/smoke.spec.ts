@@ -24,6 +24,7 @@ const SIDEBAR = [
   "Cheats",
   "Payloads",
   "Hardware",
+  "Processes",
   "Logs",
   "Bug Report",
   "Settings",
@@ -115,6 +116,148 @@ test("Hardware shows the temperatures, the drives and a health check", async ({ 
   await expect(page.getByText("None saved: payloads go to port 9021, the ELF loader's.")).toBeVisible();
   expect(asked).toContain("/api/ps4/temps");
   expect(asked).toContain("/api/ps4/fs/stat");
+  expect(errors).toEqual([]);
+});
+
+test("Processes lists what runs, stops a game after asking, and finds the ports in use", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const asked = await mockEngine(page);
+  await openScreen(page, "/processes", "Processes");
+  await expect(page.getByText("eboot.bin", { exact: true })).toBeVisible();
+  // The helper's own process can't be stopped; system processes stay hidden until asked for.
+  await expect(page.getByText("The helper itself", { exact: true })).toBeVisible();
+  await expect(page.getByText("SceShellUI", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Stop eboot.bin" }).click();
+  const dialog = page.getByRole("dialog", { name: "Stop eboot.bin?" });
+  await expect(dialog.getByText("without saving", { exact: false })).toBeVisible();
+  await dialog.getByRole("button", { name: "Stop", exact: true }).click();
+  await expect(page.getByText("eboot.bin (process 80) was stopped.")).toBeVisible();
+  expect(asked).toContain("/api/ps4/process/kill");
+  await page.getByRole("button", { name: "Find ports in use" }).click();
+  await expect(page.getByText("9130/tcp", { exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("Logs › Messages sends a message to the PS4 and lists what the helper showed", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const asked = await mockEngine(page);
+  await openScreen(page, "/logs", "Logs");
+  await page.getByRole("tab", { name: "Messages on the PS4" }).click();
+  await expect(page.getByText("PS4Upload 0.0.2 ready")).toBeVisible();
+  await page.getByRole("textbox", { name: "A message for the PS4's screen" }).fill("Dinner is ready");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.getByText("Sent: the PS4 shows it now.")).toBeVisible();
+  expect(asked).toContain("/api/ps4/toast");
+  expect(errors).toEqual([]);
+});
+
+test("Files copies a folder as a job, sets permissions and writes a text file", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  let jobsAsked = 0;
+  const asked = await mockEngine(page, (path) => {
+    if (path === "/api/ps4/fs/list")
+      return { body: { path: "/data", entries: [{ name: "saves", kind: "dir", size: 0, mtime: 1765000000 }], more: false } };
+    if (path === "/api/ps4/jobs") {
+      jobsAsked++;
+      const state = jobsAsked > 1 ? "done" : "running";
+      return { body: { jobs: [{ id: "c0ffee00c0ffee00c0ffee00c0ffee00", kind: "copy", state, done: 5, total: 10 }] } };
+    }
+    return undefined;
+  });
+  await page.goto("/#/files?path=%2Fdata");
+  await page.getByRole("button", { name: "More for saves" }).click();
+  await page.getByRole("button", { name: "Copy", exact: true }).click();
+  const copy = page.getByRole("dialog", { name: "Copy saves" });
+  await expect(copy.getByRole("textbox")).toHaveValue("/data/saves copy");
+  await copy.getByRole("button", { name: "Copy", exact: true }).click();
+  await expect(page.getByText("saves was copied.")).toBeVisible();
+  expect(asked).toContain("/api/ps4/fs/copy");
+
+  await page.getByRole("button", { name: "More for saves" }).click();
+  await page.getByRole("button", { name: "Permissions", exact: true }).click();
+  const perms = page.getByRole("dialog", { name: "Permissions of saves" });
+  await expect(perms.getByText("rwxr-xr-x")).toBeVisible();
+  await perms.getByRole("button", { name: "Apply" }).click();
+  await expect(page.getByText("saves now has permissions 755.")).toBeVisible();
+
+  await page.getByRole("button", { name: "New text file" }).click();
+  const text = page.getByRole("dialog", { name: "New text file" });
+  await text.getByRole("textbox").first().fill("note.txt");
+  await text.getByRole("textbox").nth(1).fill("hello");
+  await text.getByRole("button", { name: "Save on the PS4" }).click();
+  await expect(page.getByText("note.txt was saved on the PS4.")).toBeVisible();
+  expect(asked).toContain("/api/ps4/fs/write");
+  expect(errors).toEqual([]);
+});
+
+test("Hardware ejects a USB drive after asking", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const asked = await mockEngine(page, (path) =>
+    path === "/api/ps4/volumes"
+      ? {
+          body: {
+            ok: true,
+            volumes: [
+              { path: "/user", fs: "ufs", total: 862e9, free: 412e9, writable: true },
+              { path: "/mnt/usb0", fs: "exfatfs", total: 64e9, free: 30e9, writable: true },
+            ],
+          },
+        }
+      : undefined,
+  );
+  await openScreen(page, "/hardware", "Hardware");
+  await page.getByRole("button", { name: /^Eject / }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("pull it out safely", { exact: false })).toBeVisible();
+  await dialog.getByRole("button", { name: "Eject", exact: true }).click();
+  await expect(page.getByText("can be pulled out now.", { exact: false })).toBeVisible();
+  expect(asked).toContain("/api/ps4/usb/eject");
+  expect(errors).toEqual([]);
+});
+
+test("Hardware finds which registry key a setting changed, read only", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const asked = await mockEngine(page);
+  await openScreen(page, "/hardware", "Hardware");
+  await page.getByRole("button", { name: "Read the settings" }).click();
+  await expect(page.getByText("812 keys read", { exact: false })).toBeVisible();
+  await page.getByRole("button", { name: "What changed" }).click();
+  await expect(page.getByText("0x02010000")).toBeVisible();
+  await expect(page.getByText("1 → 2")).toBeVisible();
+  expect(asked).toContain("/api/ps4/registry/diff");
+  expect(errors).toEqual([]);
+});
+
+test("Hardware says the PS4's clock is off, and Logs shows the kernel's log", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await mockEngine(page);
+  await openScreen(page, "/hardware", "Hardware");
+  await expect(page.getByText("The PS4's clock is 10 minutes ahead of this computer's.")).toBeVisible();
+  await openScreen(page, "/logs", "Logs");
+  await page.getByRole("tab", { name: "PS4 kernel" }).click();
+  await expect(page.getByText("hello from the kernel", { exact: false })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("Hardware sets the fan threshold after a warning", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const asked = await mockEngine(page);
+  await openScreen(page, "/hardware", "Hardware");
+  await expect(page.getByText("The PS4 says 79 °C now.", { exact: false })).toBeVisible();
+  await page.getByRole("slider").fill("70");
+  await page.getByRole("button", { name: "Apply", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("A lower number makes the fan louder", { exact: false })).toBeVisible();
+  await dialog.getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(page.getByText("The fan now speeds up at 70 °C.", { exact: false })).toBeVisible();
+  expect(asked.filter((p) => p === "/api/ps4/fan").length).toBeGreaterThan(1);
   expect(errors).toEqual([]);
 });
 

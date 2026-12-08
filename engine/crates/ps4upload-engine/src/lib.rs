@@ -17,8 +17,12 @@ pub mod cheat_repos;
 pub mod cheats;
 pub mod cleanup;
 pub mod collection;
+pub mod console_logs;
+pub mod console_tools;
 pub mod disk_usage;
 pub mod experimental;
+pub mod fan;
+pub mod file_tools;
 pub mod fpkg;
 pub mod ftp_fetch;
 pub mod games;
@@ -26,6 +30,7 @@ pub mod library;
 pub mod link;
 pub mod logs;
 mod mcp;
+pub mod messages;
 pub mod net;
 pub mod net_doctor;
 mod openapi;
@@ -36,6 +41,7 @@ pub mod pkg_host;
 pub mod pkg_rename;
 pub mod preflight;
 pub mod queue;
+pub mod registry;
 pub mod rp;
 pub mod rp_ws;
 pub mod saves;
@@ -293,6 +299,10 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/fs/mkdir", post(api::fs_mkdir))
         .route("/api/ps4/fs/rename", post(api::fs_rename))
         .route("/api/ps4/fs/delete", post(api::fs_delete))
+        .route("/api/ps4/fs/copy", post(file_tools::copy))
+        .route("/api/ps4/fs/move", post(file_tools::move_to))
+        .route("/api/ps4/fs/chmod", post(file_tools::chmod))
+        .route("/api/ps4/fs/write", post(file_tools::write))
         .route("/api/ps4/fs/download", get(api::fs_download))
         .route(
             "/api/transfers",
@@ -310,6 +320,29 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/apps/running", get(api::app_running))
         .route("/api/ps4/volumes", get(api::volumes))
         .route("/api/ps4/temps", get(api::temps))
+        .route("/api/ps4/process/list", get(console_tools::process_list))
+        .route("/api/ps4/process/kill", post(console_tools::process_kill))
+        .route("/api/ps4/net/ports", get(console_tools::net_ports))
+        .route("/api/ps4/toast", post(messages::toast))
+        .route(
+            "/api/ps4/install/cancel",
+            post(console_tools::install_cancel),
+        )
+        .route("/api/ps4/usb/eject", post(console_tools::usb_eject))
+        .route("/api/ps4/registry/read", post(registry::read_route))
+        .route("/api/ps4/syslog", get(console_logs::syslog))
+        .route("/api/ps4/klog", get(console_logs::klog))
+        .route("/api/ps4/time", get(console_logs::time))
+        .route("/api/ps4/fan", get(fan::get).post(fan::set))
+        .route("/api/ps4/fan/default", post(fan::default))
+        .route("/api/ps4/registry/snapshot", post(registry::snapshot_route))
+        .route("/api/ps4/registry/diff", post(registry::diff_route))
+        .route(
+            "/api/ps4/registry/snapshots",
+            get(registry::snapshots_route),
+        )
+        .route("/api/ps4/notif/list", get(messages::list))
+        .route("/api/ps4/notif/clear", post(messages::clear))
         .route("/api/ps4/rp/readiness", get(api::rp_readiness))
         .route("/api/ps4/rp/regist", post(rp::regist))
         .route("/api/ps4/rp/status", get(rp::status))
@@ -702,11 +735,15 @@ async fn ps4_status(State(st): State<AppState>, Query(q): Query<AddrQuery>) -> R
     let Some(addr) = need_addr(q.addr) else {
         return missing_addr();
     };
-    let Some(c) = st.client else {
+    let Some(c) = st.client.clone() else {
         return no_client();
     };
     match c.node_status(&addr).await {
-        Ok(s) => Json(status_json(&s)).into_response(),
+        Ok(s) => {
+            // A newly started helper: a saved fan setting is sent again (the PS4 forgets it).
+            fan::reapply(&st, &addr, s.instance_id);
+            Json(status_json(&s)).into_response()
+        }
         Err(e) => ava1_err(&e),
     }
 }

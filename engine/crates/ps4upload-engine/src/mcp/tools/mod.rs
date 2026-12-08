@@ -10,14 +10,18 @@ mod api;
 mod cheats;
 mod consoles;
 mod engine;
+mod file_tools;
 mod files;
 mod games;
 mod install;
 mod jobs;
+mod messages;
 mod packages;
 mod payloads;
 mod power;
+mod processes;
 mod queue;
+mod registry;
 pub(crate) mod route;
 mod saves;
 mod sources;
@@ -84,6 +88,7 @@ fn all() -> &'static [ToolDef] {
             engine::tools(),
             consoles::tools(),
             files::tools(),
+            file_tools::tools(),
             transfers::tools(),
             jobs::tools(),
             install::tools(),
@@ -96,6 +101,9 @@ fn all() -> &'static [ToolDef] {
             power::tools(),
             sources::tools(),
             queue::tools(),
+            processes::tools(),
+            messages::tools(),
+            registry::tools(),
             api::tools(),
         ]
         .into_iter()
@@ -692,7 +700,26 @@ mod tests {
             "payloads_send_helper",
             "payloads_stop_helper",
             "hw_temps",
+            "hw_fan_threshold",
             "power_control",
+            "processes_list",
+            "processes_kill",
+            "net_ports",
+            "notifications_send",
+            "notifications_list",
+            "notifications_clear",
+            "files_copy",
+            "files_move",
+            "files_chmod",
+            "files_write",
+            "install_cancel_on_console",
+            "files_eject",
+            "registry_read",
+            "registry_snapshot",
+            "registry_snapshots",
+            "registry_diff",
+            "logs_kernel",
+            "hw_clock",
             "logs_helper",
             "logs_level_get",
             "logs_level_set",
@@ -721,6 +748,14 @@ mod tests {
             "api_catalog",
             "api_describe",
             "hw_temps",
+            "processes_list",
+            "net_ports",
+            "notifications_list",
+            "registry_read",
+            "registry_snapshots",
+            "registry_diff",
+            "logs_kernel",
+            "hw_clock",
             "disk_usage_start",
             "disk_usage_status",
             "cleanup_scan",
@@ -741,6 +776,12 @@ mod tests {
             "games_stop",
             "saves_restore",
             "power_control",
+            "processes_kill",
+            "hw_fan_threshold",
+            "files_move",
+            "files_write",
+            "install_cancel_on_console",
+            "files_eject",
             "payloads_send",
             "payloads_send_helper",
             "payloads_stop_helper",
@@ -761,6 +802,10 @@ mod tests {
             "cleanup_cancel",
             "pkg_build",
             "pkg_build_cancel",
+            "notifications_send",
+            "notifications_clear",
+            "files_copy",
+            "files_chmod",
         ] {
             assert_eq!(hints(write), (false, false), "{write}");
         }

@@ -59,6 +59,14 @@ fn client_and_addr(
     Ok((c, addr))
 }
 
+/// [`client_and_addr`] for the other route modules.
+pub(crate) fn client_and_addr_pub(
+    st: &AppState,
+    addr: Option<String>,
+) -> Result<(std::sync::Arc<Client>, String), Box<Response>> {
+    client_and_addr(st, addr)
+}
+
 #[derive(Deserialize)]
 pub struct PathQuery {
     #[serde(alias = "host", alias = "console")]
@@ -659,6 +667,41 @@ pub(crate) async fn text_call_value(
             "not_found",
             "that title is not installed",
         ),
+        "not_found" => api_err(
+            StatusCode::NOT_FOUND,
+            "not_found",
+            "the PS4 has no such thing (any more)",
+        ),
+        "protected" => api_err(
+            StatusCode::FORBIDDEN,
+            "protected",
+            "the helper never does that to this one: the PS4 needs it",
+        ),
+        "no_task" => api_err(
+            StatusCode::NOT_FOUND,
+            "not_found",
+            "the helper does not know that install (it started after it, or the helper restarted)",
+        ),
+        "not_mounted" => api_err(
+            StatusCode::NOT_FOUND,
+            "not_found",
+            "that drive is not connected",
+        ),
+        "busy" => api_err(
+            StatusCode::CONFLICT,
+            "busy",
+            "something on the PS4 still uses it",
+        ),
+        "unavailable" => api_err(
+            StatusCode::NOT_IMPLEMENTED,
+            "unsupported",
+            "the PS4 does not offer that here",
+        ),
+        "changed" => api_err(
+            StatusCode::CONFLICT,
+            "changed",
+            "it changed on the PS4 since it was listed: look again",
+        ),
         "refused" => {
             // The PS4's code, and for an install the package's ids, so the app can offer
             // "uninstall and install again" without guessing from the file name.
@@ -835,13 +878,21 @@ pub async fn install_start(State(st): State<AppState>, Json(b): Json<InstallBody
         );
     };
     ps4upload_core::clog!(Info, "install", "install {path}");
-    text_call(
+    let addr = need_addr(b.addr.clone()).unwrap_or_default();
+    match text_call_value(
         &st,
         b.addr,
         gen::METHOD_PKG_INSTALL,
         json!({ "op": "start", "path": path }),
     )
     .await
+    {
+        Ok(v) => {
+            crate::messages::install_started(&addr, &v);
+            Json(v).into_response()
+        }
+        Err(r) => *r,
+    }
 }
 
 #[derive(Deserialize)]
@@ -899,13 +950,22 @@ pub async fn install_status(
             "task is the install's number",
         );
     };
-    text_call(
+    let addr = need_addr(q.addr.clone()).unwrap_or_default();
+    match text_call_value(
         &st,
         q.addr,
         gen::METHOD_PKG_INSTALL,
         json!({ "op": "status", "task": task.to_string() }),
     )
     .await
+    {
+        Ok(v) => {
+            // The PS4 shows "install finished" or "failed" once, the first time it reads so.
+            crate::messages::install_status_seen(&st, &addr, task, &v);
+            Json(v).into_response()
+        }
+        Err(r) => *r,
+    }
 }
 
 /// The helper's logs `GET /api/ps4/logs` can show, by the name the app asks for.

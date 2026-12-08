@@ -348,6 +348,18 @@ pub async fn build(
                 }
             }
             logs_via = Some("helper");
+            // The kernel's message buffer (reading it takes nothing away from anyone).
+            if let Ok(text) =
+                crate::console_logs::syslog_text(c, addr, crate::console_logs::LOG_DEFAULT).await
+            {
+                if !text.is_empty() {
+                    console_files.push("logs/ps4-kernel.log");
+                    files.push((
+                        "logs/ps4-kernel.log".to_string(),
+                        red.text(&text).into_bytes(),
+                    ));
+                }
+            }
         }
     }
     // The helper does not answer: its logs say why, and many jailbroken PS4s run an FTP server.

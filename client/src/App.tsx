@@ -26,6 +26,7 @@ import FirstRun from "./screens/FirstRun";
 import Logs from "./screens/Logs";
 import McpApi from "./screens/McpApi";
 import Payloads from "./screens/Payloads";
+import Processes from "./screens/Processes";
 import Settings from "./screens/Settings";
 import Sources from "./screens/Sources";
 import Thanks from "./screens/Thanks";
@@ -57,6 +58,7 @@ export default function App() {
         <Route path="/cheats" element={<Cheats />} />
         <Route path="/payloads" element={<Payloads />} />
         <Route path="/hardware" element={<Hardware />} />
+        <Route path="/processes" element={<Processes />} />
         <Route path="/logs" element={<Logs />} />
         <Route path="/bug-report" element={<BugReport />} />
         <Route path="/settings" element={<Settings />} />

@@ -1,0 +1,453 @@
+//! Processes, ports, messages, file tools, registry, logs and the clock, against the stand-in
+//! helper.
+
+use super::*;
+
+#[tokio::test(flavor = "multi_thread")]
+async fn processes_are_listed_and_only_unprotected_ones_stopped() {
+    let node = TestNode::start().await;
+    let a = start(state(Some(node.client.clone()))).await;
+
+    let (code, v) = req(a, "GET", "/api/ps4/process/list?addr=127.0.0.1", b"").await;
+    assert_eq!(code, 200, "{v}");
+    let procs = v["procs"].as_array().unwrap();
+    assert_eq!(procs.len(), 4, "{v}");
+    assert_eq!(procs[1]["protected"], "system");
+
+    // The home screen: the helper refuses, the engine says so.
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/process/kill",
+        br#"{"addr":"127.0.0.1","pid":50,"name":"SceShellUI"}"#,
+    )
+    .await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (403, Some("protected")),
+        "{v}"
+    );
+    // A pid that now names another process: nothing is stopped.
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/process/kill",
+        br#"{"addr":"127.0.0.1","pid":80,"name":"other.elf"}"#,
+    )
+    .await;
+    assert_eq!((code, v["reason"].as_str()), (409, Some("changed")), "{v}");
+    // pid 0 and 1 never reach the helper.
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/process/kill",
+        br#"{"addr":"127.0.0.1","pid":1}"#,
+    )
+    .await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (400, Some("bad_request")),
+        "{v}"
+    );
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/process/kill",
+        br#"{"addr":"127.0.0.1","pid":80,"name":"eboot.bin"}"#,
+    )
+    .await;
+    assert_eq!((code, v["ok"].as_bool()), (200, Some(true)), "{v}");
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/process/kill",
+        br#"{"addr":"127.0.0.1","pid":80}"#,
+    )
+    .await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (404, Some("not_found")),
+        "{v}"
+    );
+    let (_, v) = req(a, "GET", "/api/ps4/process/list?addr=127.0.0.1", b"").await;
+    assert_eq!(v["procs"].as_array().unwrap().len(), 3, "{v}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_ports_in_use_come_from_the_helpers_fixed_list() {
+    let node = TestNode::start().await;
+    let a = start(state(Some(node.client.clone()))).await;
+    let (code, v) = req(a, "GET", "/api/ps4/net/ports?addr=127.0.0.1", b"").await;
+    assert_eq!(code, 200, "{v}");
+    let ports: Vec<u64> = v["ports"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["port"].as_u64().unwrap())
+        .collect();
+    assert_eq!(ports, [21, 2121, 9130, 9131]);
+    assert_eq!(v["checked"].as_array().unwrap().len(), 6, "{v}");
+    assert_eq!(v["complete"], true);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn messages_go_to_the_screen_and_the_helpers_list() {
+    let node = TestNode::start().await;
+    let a = start(state(Some(node.client.clone()))).await;
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/toast",
+        br#"{"addr":"127.0.0.1","text":"  hello\nPS4  "}"#,
+    )
+    .await;
+    assert_eq!((code, v["ok"].as_bool()), (200, Some(true)), "{v}");
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/toast",
+        br#"{"addr":"127.0.0.1","text":"   "}"#,
+    )
+    .await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (400, Some("bad_request")),
+        "{v}"
+    );
+    let (code, v) = req(a, "GET", "/api/ps4/notif/list?addr=127.0.0.1", b"").await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["notifications"][0]["text"], "hello PS4", "{v}");
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/notif/clear",
+        br#"{"addr":"127.0.0.1"}"#,
+    )
+    .await;
+    assert_eq!((code, v["removed"].as_u64()), (200, Some(1)), "{v}");
+    let (_, v) = req(a, "GET", "/api/ps4/notif/list?addr=127.0.0.1", b"").await;
+    assert_eq!(v["notifications"].as_array().unwrap().len(), 0, "{v}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_install_that_ends_is_told_on_the_ps4_once() {
+    let node = TestNode::start().await;
+    let a = start(state(Some(node.client.clone()))).await;
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/install",
+        br#"{"addr":"127.0.0.1","path":"/data/pkg/a.pkg"}"#,
+    )
+    .await;
+    assert_eq!((code, v["task"].as_i64()), (200, Some(7)), "{v}");
+    for _ in 0..3 {
+        let (code, v) = req(
+            a,
+            "GET",
+            "/api/ps4/install/status?addr=127.0.0.1&task=7",
+            b"",
+        )
+        .await;
+        assert_eq!(code, 200, "{v}");
+    }
+    let mut shown = Vec::new();
+    for _ in 0..50 {
+        let (_, v) = req(a, "GET", "/api/ps4/notif/list?addr=127.0.0.1", b"").await;
+        shown = v["notifications"].as_array().cloned().unwrap_or_default();
+        if !shown.is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    let (_, v) = req(a, "GET", "/api/ps4/notif/list?addr=127.0.0.1", b"").await;
+    let all = v["notifications"].as_array().unwrap();
+    assert_eq!(all.len(), 1, "{v}");
+    assert_eq!(shown[0]["text"], "PS4Upload: install CUSA00001 finished");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn files_are_copied_moved_written_and_their_permissions_set() {
+    let node = TestNode::start().await;
+    node.put("/data/a/one.txt", b"one".to_vec());
+    node.put("/mnt/usb0/b.txt", b"bee".to_vec());
+    let a = start(state(Some(node.client.clone()))).await;
+
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/fs/copy",
+        br#"{"addr":"127.0.0.1","from":"/data/a","to":"/data/a2"}"#,
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert!(v["job"].as_str().is_some(), "{v}");
+    assert_eq!(node.file("/data/a2/one.txt").as_deref(), Some(&b"one"[..]));
+    let (_, v) = req(a, "GET", "/api/ps4/jobs?addr=127.0.0.1", b"").await;
+    assert_eq!(v["jobs"][0]["kind"], "copy", "{v}");
+    // Into itself, the trust store, save data: refused before the helper.
+    for body in [
+        &br#"{"addr":"127.0.0.1","from":"/data/a","to":"/data/a/inner"}"#[..],
+        br#"{"addr":"127.0.0.1","from":"/data/a","to":"/data/ps4upload/ava/x"}"#,
+        br#"{"addr":"127.0.0.1","from":"/data/a","to":"/user/home/1/savedata/x"}"#,
+    ] {
+        let (code, v) = req(a, "POST", "/api/ps4/fs/copy", body).await;
+        assert!(code == 400 || code == 403, "{code} {v}");
+    }
+
+    // One drive: a rename, no job.
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/fs/move",
+        br#"{"addr":"127.0.0.1","from":"/data/a2","to":"/data/a3"}"#,
+    )
+    .await;
+    assert_eq!((code, v["moved"].as_bool()), (200, Some(true)), "{v}");
+    assert!(node.file("/data/a3/one.txt").is_some());
+    // Another drive: a job that deletes the source.
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/fs/move",
+        br#"{"addr":"127.0.0.1","from":"/mnt/usb0/b.txt","to":"/data/b.txt"}"#,
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert!(v["job"].as_str().is_some(), "{v}");
+    assert_eq!(node.file("/data/b.txt").as_deref(), Some(&b"bee"[..]));
+    assert!(node.file("/mnt/usb0/b.txt").is_none());
+
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/fs/chmod",
+        br#"{"addr":"127.0.0.1","path":"/data/b.txt","mode":"0755"}"#,
+    )
+    .await;
+    assert_eq!((code, v["mode"].as_str()), (200, Some("755")), "{v}");
+    let (code, _) = req(
+        a,
+        "POST",
+        "/api/ps4/fs/chmod",
+        br#"{"addr":"127.0.0.1","path":"/data/b.txt","mode":"9"}"#,
+    )
+    .await;
+    assert_eq!(code, 400);
+
+    // A text file bigger than one chunk, then refused over an existing one without overwrite.
+    let big = "x".repeat(100_000);
+    let body = json!({"addr":"127.0.0.1","path":"/data/notes/n.txt","text": big}).to_string();
+    let (code, v) = req(a, "POST", "/api/ps4/fs/write", body.as_bytes()).await;
+    assert_eq!((code, v["bytes"].as_u64()), (200, Some(100_000)), "{v}");
+    assert_eq!(
+        node.file("/data/notes/n.txt").map(|f| f.len()),
+        Some(100_000)
+    );
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/fs/write",
+        br#"{"addr":"127.0.0.1","path":"/data/notes/n.txt","text":"new"}"#,
+    )
+    .await;
+    assert_eq!((code, v["reason"].as_str()), (409, Some("exists")), "{v}");
+    let (code, _) = req(
+        a,
+        "POST",
+        "/api/ps4/fs/write",
+        br#"{"addr":"127.0.0.1","path":"/data/notes/n.txt","text":"new","overwrite":true}"#,
+    )
+    .await;
+    assert_eq!(code, 200);
+    assert_eq!(node.file("/data/notes/n.txt").as_deref(), Some(&b"new"[..]));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_install_is_stopped_and_a_usb_drive_ejected() {
+    let node = TestNode::start().await;
+    let a = start(state(Some(node.client.clone()))).await;
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/install/cancel",
+        br#"{"addr":"127.0.0.1","task":7}"#,
+    )
+    .await;
+    assert_eq!(
+        (code, v["unregistered"].as_bool()),
+        (200, Some(true)),
+        "{v}"
+    );
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/install/cancel",
+        br#"{"addr":"127.0.0.1","task":8}"#,
+    )
+    .await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (404, Some("not_found")),
+        "{v}"
+    );
+    let (code, _) = req(
+        a,
+        "POST",
+        "/api/ps4/install/cancel",
+        br#"{"addr":"127.0.0.1","task":-1}"#,
+    )
+    .await;
+    assert_eq!(code, 400);
+
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/usb/eject",
+        br#"{"addr":"127.0.0.1","mount_point":"/mnt/usb0"}"#,
+    )
+    .await;
+    assert_eq!((code, v["ok"].as_bool()), (200, Some(true)), "{v}");
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/usb/eject",
+        br#"{"addr":"127.0.0.1","mount_point":"/mnt/usb1"}"#,
+    )
+    .await;
+    assert_eq!((code, v["reason"].as_str()), (409, Some("busy")), "{v}");
+    let (code, _) = req(
+        a,
+        "POST",
+        "/api/ps4/usb/eject",
+        br#"{"addr":"127.0.0.1","mount_point":"/user"}"#,
+    )
+    .await;
+    assert_eq!(code, 400);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_registry_is_read_snapshotted_and_diffed() {
+    let node = TestNode::start().await;
+    let a = start(state(Some(node.client.clone()))).await;
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/registry/read",
+        br#"{"addr":"127.0.0.1","keys":["0x07800200"]}"#,
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["entries"][0]["key_hex"], "0x07800200", "{v}");
+    let (code, _) = req(
+        a,
+        "POST",
+        "/api/ps4/registry/read",
+        br#"{"addr":"127.0.0.1"}"#,
+    )
+    .await;
+    assert_eq!(code, 400);
+
+    // The user in front's block: both pages of the first call are gathered.
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/registry/snapshot",
+        br#"{"addr":"127.0.0.1","name":"before","global":false}"#,
+    )
+    .await;
+    assert_eq!((code, v["keys"].as_u64()), (200, Some(3)), "{v}");
+    assert_eq!(v["slots"], json!([1]));
+    let (_, v) = req(a, "GET", "/api/ps4/registry/snapshots?addr=127.0.0.1", b"").await;
+    assert_eq!(v["snapshots"][0]["name"], "before", "{v}");
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/registry/diff",
+        br#"{"addr":"127.0.0.1","name":"before"}"#,
+    )
+    .await;
+    assert_eq!((code, v["count"].as_u64()), (200, Some(1)), "{v}");
+    assert_eq!(v["changes"][0]["key_hex"], "0x07800200", "{v}");
+    assert_eq!(v["changes"][0]["change"], "changed", "{v}");
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/registry/diff",
+        br#"{"addr":"127.0.0.1","name":"nothing"}"#,
+    )
+    .await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (404, Some("not_found")),
+        "{v}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_kernel_log_and_the_clock_are_read() {
+    let node = TestNode::start().await;
+    let a = start(state(Some(node.client.clone()))).await;
+    let (code, v) = req(a, "GET", "/api/ps4/syslog?addr=127.0.0.1", b"").await;
+    assert_eq!(code, 200, "{v}");
+    assert!(v["text"].as_str().unwrap().contains("kernel: two"), "{v}");
+    let (code, v) = req(a, "GET", "/api/ps4/klog?addr=127.0.0.1", b"").await;
+    assert_eq!((code, v["reason"].as_str()), (409, Some("busy")), "{v}");
+    let (code, v) = req(a, "GET", "/api/ps4/time?addr=127.0.0.1", b"").await;
+    assert_eq!(code, 200, "{v}");
+    let off = v["offset_s"].as_i64().unwrap();
+    assert!((299..=301).contains(&off), "{v}");
+    assert_eq!(v["off"], true);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_fan_threshold_is_set_saved_and_set_again_for_a_new_helper() {
+    let node = TestNode::start().await;
+    let a = start(state(Some(node.client.clone()))).await;
+    let (code, v) = req(a, "GET", "/api/ps4/fan?addr=127.0.0.1", b"").await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(
+        (v["saved"].clone(), v["ps4"].as_i64()),
+        (json!(null), Some(79))
+    );
+    for bad in [
+        &br#"{"addr":"127.0.0.1","celsius":59}"#[..],
+        br#"{"addr":"127.0.0.1","celsius":80}"#,
+    ] {
+        let (code, _) = req(a, "POST", "/api/ps4/fan", bad).await;
+        assert_eq!(code, 400);
+    }
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/fan",
+        br#"{"addr":"127.0.0.1","celsius":65}"#,
+    )
+    .await;
+    assert_eq!((code, v["saved"].as_i64()), (200, Some(65)), "{v}");
+    assert_eq!(node.fan_sets(), 1);
+    // The status of a helper not seen before: the saved setting goes out again, once.
+    for _ in 0..3 {
+        let (code, _) = req(a, "GET", "/api/ps4/status?addr=127.0.0.1", b"").await;
+        assert_eq!(code, 200);
+    }
+    for _ in 0..50 {
+        if node.fan_sets() >= 2 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(node.fan_sets(), 2);
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/fan/default",
+        br#"{"addr":"127.0.0.1"}"#,
+    )
+    .await;
+    assert_eq!((code, v["celsius"].as_i64()), (200, Some(79)), "{v}");
+    let (_, v) = req(a, "GET", "/api/ps4/fan?addr=127.0.0.1", b"").await;
+    assert_eq!(v["saved"], json!(null), "{v}");
+}

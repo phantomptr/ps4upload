@@ -1,8 +1,8 @@
-//! Temperatures and power: `hw_temps`, `power_control`.
+//! Temperatures, the fan and power: `hw_temps`, `hw_fan_threshold`, `power_control`.
 
 use serde_json::json;
 
-use super::route::route;
+use super::route::{route, whole};
 use super::{console, object, Kind, ToolDef};
 
 pub(super) fn tools() -> Vec<ToolDef> {
@@ -15,6 +15,24 @@ pub(super) fn tools() -> Vec<ToolDef> {
             kind: Kind::Read,
             schema: object(json!({ "console": console() }), &["console"]),
             run: route!(path: "/api/ps4/temps", done: "The PS4's temperatures."),
+        },
+        ToolDef {
+            name: "hw_fan_threshold",
+            title: "Set a PS4's fan threshold",
+            description:
+                "Sets the temperature (60 to 79 C; 79 is the PS4's own) at which the PS4's \
+                          fan speeds up: lower is louder and cooler. The engine saves it and sets \
+                          it again after the PS4 restarts. It changes how the hardware behaves: \
+                          confirm with the user first.",
+            kind: Kind::Destructive { idempotent: true },
+            schema: object(
+                json!({
+                    "console": console(),
+                    "celsius": whole("The threshold, 60 to 79."),
+                }),
+                &["console", "celsius"],
+            ),
+            run: route!(method: "POST", path: "/api/ps4/fan", done: "The fan threshold is set."),
         },
         ToolDef {
             name: "power_control",

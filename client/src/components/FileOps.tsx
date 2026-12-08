@@ -1,0 +1,386 @@
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Copy, FilePen, FolderInput, KeyRound, Loader2 } from "lucide-react";
+import {
+  TEXT_FILE_MAX,
+  cancelJob,
+  chmodPath,
+  copyPath,
+  listJobs,
+  movePath,
+  writeTextFile,
+  type FsEntry,
+} from "../api/engine";
+import { Button } from "./Button";
+import { Card } from "./Card";
+import { Dialog } from "./Dialog";
+import { ProgressBar } from "./ProgressBar";
+import { Toggle } from "./Toggle";
+import { logAction } from "../lib/appLog";
+import { errorText } from "../lib/errorText";
+import { destProblem, modeLetters, parseMode, textFits } from "../lib/fileOps";
+import { percent } from "../lib/format";
+import { join, validName } from "../lib/ps4Path";
+import { errorWords, useActivity } from "../state/activity";
+import { useTr } from "../state/lang";
+
+const fieldClass =
+  "min-h-10 w-full rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm placeholder:text-[var(--color-muted)]";
+
+export type FileAction = "copy" | "move" | "chmod";
+
+/** More things to do with one file or folder: copy, move, permissions. */
+export function FileActionsDialog({
+  entry,
+  onClose,
+  onPick,
+}: {
+  entry: FsEntry;
+  onClose: () => void;
+  onPick: (a: FileAction) => void;
+}) {
+  const tr = useTr();
+  const items: { id: FileAction; key: string; Icon: typeof Copy }[] = [
+    { id: "copy", key: "fileops_copy", Icon: Copy },
+    { id: "move", key: "fileops_move", Icon: FolderInput },
+    { id: "chmod", key: "fileops_chmod", Icon: KeyRound },
+  ];
+  return (
+    <Dialog title={tr("fileops_more_name", { name: entry.name })} onClose={onClose}>
+      <div className="flex flex-col gap-2">
+        {items.map(({ id, key, Icon }) => (
+          <Button key={id} className="justify-start" onClick={() => onPick(id)}>
+            <Icon className="h-4 w-4" aria-hidden />
+            {tr(key)}
+          </Button>
+        ))}
+      </div>
+      <div className="mt-4 flex justify-end">
+        <Button onClick={onClose}>{tr("cancel")}</Button>
+      </div>
+    </Dialog>
+  );
+}
+
+/** A copy or move running as a job on the PS4. */
+export interface FileJob {
+  id: string;
+  op: "copy" | "move";
+  name: string;
+  /** The Activity entry following it. */
+  act: string;
+}
+
+/** Copy or move one file or folder to a new path; a job starts, or a move on one drive is done. */
+export function CopyMoveDialog({
+  addr,
+  dir,
+  entry,
+  op,
+  onClose,
+  onStarted,
+  onMoved,
+}: {
+  addr: string;
+  dir: string;
+  entry: FsEntry;
+  op: "copy" | "move";
+  onClose: () => void;
+  onStarted: (job: FileJob) => void;
+  onMoved: (to: string) => void;
+}) {
+  const tr = useTr();
+  const from = join(dir, entry.name);
+  const [to, setTo] = useState(op === "copy" ? join(dir, tr("fileops_copy_name", { name: entry.name })) : from);
+  const [overwrite, setOverwrite] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const problem = destProblem(from, to);
+    if (problem) {
+      setError(tr(`fileops_dest_${problem}`));
+      return;
+    }
+    const dest = to.trim();
+    setBusy(true);
+    setError(null);
+    const { start, finish } = useActivity.getState();
+    const act = start(op, entry.name, { addr, detail: dest });
+    try {
+      const r = op === "copy" ? await copyPath(addr, from, dest, overwrite) : await movePath(addr, from, dest, overwrite);
+      logAction(`${op}: ${from} -> ${dest}${r.job ? ` (job ${r.job})` : ""}`);
+      if (r.job) onStarted({ id: r.job, op, name: entry.name, act });
+      else {
+        finish(act, "done");
+        onMoved(dest);
+      }
+    } catch (err) {
+      finish(act, "failed", { error: errorWords(err) });
+      setError(errorText(tr, err));
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog title={tr(op === "copy" ? "fileops_copy_title" : "fileops_move_title", { name: entry.name })} onClose={onClose}>
+      <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3" noValidate>
+        <label className="flex flex-col gap-1 text-sm">
+          <span className="text-[var(--color-muted)]">{tr("fileops_new_path")}</span>
+          <input
+            className={`${fieldClass} font-mono`}
+            value={to}
+            onChange={(e) => setTo(e.target.value)}
+            autoComplete="off"
+            spellCheck={false}
+            dir="ltr"
+          />
+        </label>
+        <p className="text-xs text-[var(--color-muted)]">
+          {tr(op === "copy" ? "fileops_copy_hint" : "fileops_move_hint")}
+        </p>
+        <Toggle checked={overwrite} onChange={setOverwrite} label={tr("fileops_overwrite")} />
+        {error && (
+          <p role="alert" className="error-text text-sm text-[var(--color-bad)]">
+            {error}
+          </p>
+        )}
+        <div className="flex justify-end gap-2">
+          <Button onClick={onClose}>{tr("cancel")}</Button>
+          <Button type="submit" variant="primary" disabled={busy}>
+            {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+            {tr(op === "copy" ? "fileops_copy" : "fileops_move")}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+/** One file's or folder's permissions. */
+export function ChmodDialog({
+  addr,
+  dir,
+  entry,
+  onClose,
+  onDone,
+}: {
+  addr: string;
+  dir: string;
+  entry: FsEntry;
+  onClose: () => void;
+  onDone: (mode: string) => void;
+}) {
+  const tr = useTr();
+  const [text, setText] = useState(entry.kind === "dir" ? "755" : "644");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const mode = parseMode(text);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!mode) {
+      setError(tr("fileops_mode_invalid"));
+      return;
+    }
+    const path = join(dir, entry.name);
+    setBusy(true);
+    setError(null);
+    try {
+      await chmodPath(addr, path, mode);
+      logAction(`chmod ${mode}: ${path}`);
+      onDone(mode);
+    } catch (err) {
+      setError(errorText(tr, err));
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog title={tr("fileops_chmod_title", { name: entry.name })} onClose={onClose}>
+      <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3" noValidate>
+        <label className="flex flex-col gap-1 text-sm">
+          <span className="text-[var(--color-muted)]">{tr("fileops_mode")}</span>
+          <input
+            className={`${fieldClass} font-mono`}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            inputMode="numeric"
+            maxLength={4}
+            autoComplete="off"
+            dir="ltr"
+            aria-invalid={mode ? undefined : true}
+          />
+        </label>
+        <p className="font-mono text-xs text-[var(--color-muted)]" dir="ltr">
+          {mode ? modeLetters(mode) : "—"}
+        </p>
+        <p className="text-xs text-[var(--color-muted)]">{tr("fileops_chmod_hint")}</p>
+        {error && (
+          <p role="alert" className="error-text text-sm text-[var(--color-bad)]">
+            {error}
+          </p>
+        )}
+        <div className="flex justify-end gap-2">
+          <Button onClick={onClose}>{tr("cancel")}</Button>
+          <Button type="submit" variant="primary" disabled={busy || !mode}>
+            {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+            {tr("fileops_apply")}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+/** A new small text file in the folder. */
+export function TextFileDialog({
+  addr,
+  dir,
+  onClose,
+  onDone,
+}: {
+  addr: string;
+  dir: string;
+  onClose: () => void;
+  onDone: (name: string) => void;
+}) {
+  const tr = useTr();
+  const [name, setName] = useState("");
+  const [text, setText] = useState("");
+  const [overwrite, setOverwrite] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const n = name.trim();
+    if (!validName(n)) {
+      setError(tr("name_invalid"));
+      return;
+    }
+    if (!textFits(text, TEXT_FILE_MAX)) {
+      setError(tr("fileops_text_too_big"));
+      return;
+    }
+    const path = join(dir, n);
+    setBusy(true);
+    setError(null);
+    try {
+      await writeTextFile(addr, path, text, overwrite);
+      logAction(`write: ${path} (${text.length} characters)`);
+      onDone(n);
+    } catch (err) {
+      setError(errorText(tr, err));
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog title={tr("fileops_new_text")} onClose={onClose}>
+      <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3" noValidate>
+        <label className="flex flex-col gap-1 text-sm">
+          <span className="text-[var(--color-muted)]">{tr("name")}</span>
+          <input
+            className={fieldClass}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={255}
+            autoComplete="off"
+            spellCheck={false}
+            dir="auto"
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-sm">
+          <span className="text-[var(--color-muted)]">{tr("fileops_text")}</span>
+          <textarea
+            className={`${fieldClass} min-h-40 py-2 font-mono`}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            spellCheck={false}
+            dir="auto"
+          />
+        </label>
+        <Toggle checked={overwrite} onChange={setOverwrite} label={tr("fileops_overwrite_file")} />
+        {error && (
+          <p role="alert" className="error-text text-sm text-[var(--color-bad)]">
+            {error}
+          </p>
+        )}
+        <div className="flex justify-end gap-2">
+          <Button onClick={onClose}>{tr("cancel")}</Button>
+          <Button type="submit" variant="primary" disabled={busy}>
+            {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+            <FilePen className="h-4 w-4" aria-hidden />
+            {tr("fileops_write")}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+const POLL_MS = 700;
+
+/** A running copy or move: its progress (asked of the helper), Stop, and how it ended. */
+export function FileJobCard({
+  addr,
+  job,
+  onEnd,
+}: {
+  addr: string;
+  job: FileJob;
+  onEnd: (outcome: "done" | "failed" | "stopped", error?: string) => void;
+}) {
+  const tr = useTr();
+  const [progress, setProgress] = useState({ done: 0, total: 0 });
+  const endRef = useRef(onEnd);
+  useEffect(() => {
+    endRef.current = onEnd;
+  }, [onEnd]);
+  useEffect(() => {
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const tick = async () => {
+      try {
+        const jobs = await listJobs(addr, { quiet: true });
+        if (stopped) return;
+        const j = jobs.find((x) => x.id === job.id);
+        if (j && !["done", "failed", "cancelled"].includes(j.state)) {
+          setProgress({ done: j.done, total: j.total });
+          timer = setTimeout(() => void tick(), POLL_MS);
+          return;
+        }
+        const { finish } = useActivity.getState();
+        if (j?.state === "failed") {
+          const cancelled = j.error === "cancelled";
+          finish(job.act, cancelled ? "stopped" : "failed", cancelled ? {} : { error: j.error });
+          endRef.current(cancelled ? "stopped" : "failed", j.error);
+        } else if (j?.state === "cancelled") {
+          finish(job.act, "stopped");
+          endRef.current("stopped");
+        } else {
+          finish(job.act, "done");
+          endRef.current("done");
+        }
+      } catch (e) {
+        if (stopped) return;
+        useActivity.getState().finish(job.act, "failed", { error: errorWords(e) });
+        endRef.current("failed", errorWords(e));
+      }
+    };
+    timer = setTimeout(() => void tick(), 200);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [addr, job.id, job.act]);
+  const label = tr(job.op === "copy" ? "fileops_copying_name" : "fileops_moving_name", { name: job.name });
+  return (
+    <Card>
+      <div className="flex flex-col gap-2">
+        <div className="flex items-center justify-between gap-2 text-sm">
+          <span className="min-w-0 truncate">{label}</span>
+          <Button variant="ghost" onClick={() => void cancelJob(addr, job.id).catch(() => undefined)}>
+            {tr("cancel")}
+          </Button>
+        </div>
+        <ProgressBar label={label} value={progress.total > 0 ? percent(progress.done, progress.total) : null} />
+      </div>
+    </Card>
+  );
+}

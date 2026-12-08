@@ -33,6 +33,63 @@ export function defaultAnswer(path: string): Answer {
       };
     case "/api/ps4/temps":
       return { body: { ok: true, cpu: 54, soc: 53 } };
+    case "/api/ps4/process/list":
+      return {
+        body: {
+          ok: true,
+          procs: [
+            { pid: 50, name: "SceShellUI", title_id: "NPXS20001", memory_mib: 210.5, threads: 60, kind: "system", is_self: false, protected: "system" },
+            { pid: 80, name: "eboot.bin", title_id: "CUSA07211", memory_mib: 812.5, threads: 40, kind: "app", is_self: false, protected: null },
+            { pid: 99, name: "ps4upload.elf", title_id: "", memory_mib: 140, threads: 12, kind: "payload", is_self: true, protected: "helper" },
+          ],
+          self: 99,
+          truncated: false,
+        },
+      };
+    case "/api/ps4/process/kill":
+      return { body: { ok: true, pid: 80, name: "eboot.bin" } };
+    case "/api/ps4/notif/list":
+      return { body: { ok: true, notifications: [{ seq: 1, time: 1765000000, text: "PS4Upload 0.0.2 ready" }], next_seq: 1 } };
+    case "/api/ps4/toast":
+      return { body: { ok: true } };
+    case "/api/ps4/notif/clear":
+      return { body: { ok: true, removed: 1 } };
+    case "/api/ps4/fs/copy":
+      return { body: { job: "c0ffee00c0ffee00c0ffee00c0ffee00" } };
+    case "/api/ps4/fs/move":
+      return { body: { ok: true, moved: true } };
+    case "/api/ps4/fs/chmod":
+      return { body: { ok: true, mode: "755" } };
+    case "/api/ps4/fs/write":
+      return { body: { ok: true, bytes: 5 } };
+    case "/api/ps4/usb/eject":
+      return { body: { ok: true } };
+    case "/api/ps4/install/cancel":
+      return { body: { ok: true, task: 7, unregistered: true } };
+    case "/api/ps4/registry/snapshot":
+      return { body: { name: "app", slots: [1], global: true, keys: 812, probed: 196608, elapsed_ms: 9000, complete: true, taken_unix_ms: 1765000000000 } };
+    case "/api/ps4/registry/diff":
+      return {
+        body: {
+          name: "app",
+          count: 1,
+          changes: [
+            { key: 33620224, key_hex: "0x02010000", change: "changed", before: { type: "int", value: 1 }, after: { type: "int", value: 2 } },
+          ],
+        },
+      };
+    case "/api/ps4/time":
+      return { body: { ps4_unix: 1765000600, computer_unix: 1765000000, offset_s: 600, off: true, uptime_s: 3600 } };
+    case "/api/ps4/syslog":
+      return { body: { text: "<118>kernel: hello from the kernel\n", bytes: 35, max_bytes: 65536 } };
+    case "/api/ps4/fan":
+      return { body: { saved: null, ps4: 79, min: 60, max: 79, default: 79, ok: true, celsius: 70 } };
+    case "/api/ps4/fan/default":
+      return { body: { ok: true, celsius: 79, saved: null } };
+    case "/api/ps4/net/ports":
+      return {
+        body: { ports: [{ port: 9021, proto: "tcp" }, { port: 9130, proto: "tcp" }], checked: [21, 9021, 9090, 9130], complete: true, elapsed_ms: 40 },
+      };
     case "/api/ps4/apps/running":
       return { body: { ok: true, running: false, app_id: 0 } };
     case "/api/transfers":

@@ -98,6 +98,14 @@ each source kept; repository failures are 502 `repos_unreachable`. Not tried on 
 | `POST /api/ps4/fs/rename` `{"addr","from","to"}` | `{"ok":true}` |
 | `POST /api/ps4/fs/delete` `{"addr","path"}` | `{"job":"<id>"}` (a job, see Jobs) |
 | `GET /api/ps4/fs/download?addr=&path=` | the file's bytes (`application/octet-stream`, `Content-Disposition`) |
+| `POST /api/ps4/fs/copy` `{"addr","from","to","overwrite"?}` | `{"job":"<id>"}` (a job, see Jobs; kind `copy`): the helper copies on the PS4 itself; `to` is the new path. `to` there and no `overwrite`: the job fails (`exists`). Into itself: 400 `bad_request`; the trust store or save data: 403 `not_allowed` |
+| `POST /api/ps4/fs/move` `{"addr","from","to","overwrite"?}` | on one drive `{"ok":true,"moved":true}` (a rename); to another drive `{"job":"<id>"}` (kind `move`: copied, then each file deleted from the first drive once its copy is safe) |
+| `POST /api/ps4/fs/chmod` `{"addr","path","mode":"755"}` | `{"ok":true,"mode":"755"}`: one file or folder, not what is inside it; `mode` is octal (text) or the bits (a number), at most 7777 |
+| `POST /api/ps4/fs/write` `{"addr","path","text","overwrite"?}` | `{"ok":true,"bytes":n}`: a text file of at most 1 MiB (else 413 `too_large`), written to a temporary file and renamed over `path` when complete; there and no `overwrite`: 409 `exists` |
+
+| `POST /api/ps4/usb/eject` `{"addr","mount_point":"/mnt/usb0"}` | `{"ok":true}`: unmounts a USB drive (`/mnt/usb0` to `/mnt/usb7` only, never forced) so it can be pulled out; the PS4 says so on its screen. Something still uses it: 409 `busy`; not connected: 404 `not_found` |
+
+Copy, move, permissions, writing and ejecting are not tried on a PS4 yet.
 
 ## Search on the PS4
 
@@ -162,6 +170,62 @@ a guess. The PS4's own link is not read. The app turns the facts and the speed t
 The speed test uses the same upload and download as the app: a file of random bytes is written in
 the data folder, uploaded into `/data/ps4upload/speedtest` on the PS4, read back, then removed from
 both (`cleaned` says whether the PS4's copy went). It ignores the upload speed limit.
+
+## Processes and ports
+
+| Route | Answer |
+|---|---|
+| `GET /api/ps4/process/list?addr=` | `{"ok":true,"procs":[{"pid","ppid","name","title_id","app_id","memory_mib","threads","kind":"app"\|"payload"\|"system","is_self":bool,"protected":null\|"helper"\|"kernel"\|"system"}],"self","truncated":bool}`. `kind`: `app` has a title id (sceKernelGetAppInfo) that is not Sony's NPXS; `payload` has no app id and a name ending `.elf` that is not one of Sony's (Sce*, mini-syscore, GnmCompositor, orbis_*, fs_cleaner) |
+| `POST /api/ps4/process/kill` `{"addr","pid","name"?}` | `{"ok":true,"pid","name"}` (SIGKILL). Only a game, app or homebrew payload: the helper refuses its own process, the kernel's and every other process of the PS4's own (403 `protected`); the pid now names another process than `name`: 409 `changed`; gone: 404 `not_found`; pid 0 or 1: 400 `bad_request` |
+| `GET /api/ps4/net/ports?addr=` | `{"ports":[{"port","proto":"tcp"\|"udp"}],"checked":[ports],"complete":true,"elapsed_ms"}`: which of a fixed list of ports something holds (21, 22, 80, 443, 987, 1337, 2121, 3232, 8080, 9020, 9021, 9090, 9130, 9131, 9295-9297, 12800: FTP, SSH, web, Remote Play, payload loaders, debug servers, the helper), TCP and UDP, found by the helper trying to bind each one (no connection, nothing sent) |
+
+Not tried on a PS4 yet. An older helper answers these with 501 `unsupported`.
+
+## The PS4's registry (read only)
+
+| Route | Answer |
+|---|---|
+| `POST /api/ps4/registry/read` `{"addr","keys"?:["0x07800100",…],"ranges"?:[{"start","count","step"?,"kind"?:"int"\|"str"\|"bin"\|"auto","size"?}],"misses"?}` | `{"entries":[{"key","key_hex","type":"int"\|"str"\|"bin","value"\|"size"+"hex"\|"redacted":true+"hash"}],"found","probed","elapsed_ms","complete","miss"?}`. Read only: nothing is ever written. Passwords, account ids, sign-in ids, Remote Play and network keys come back only as a short hash (the helper redacts them) |
+| `POST /api/ps4/registry/snapshot` `{"addr","name"?,"slots"?:[1],"global"?}` | `{"name","slots","global","keys","probed","elapsed_ms","complete","taken_unix_ms"}`: the users' whole settings blocks (default: the user in front; nobody: 409 `no_user`) and, with `global` (default), the system and accessibility settings, kept in the engine's memory (the last 16). Takes a while |
+| `POST /api/ps4/registry/diff` `{"addr","name"?,"against"?,"update"?}` | `{"name","before_unix_ms","after_unix_ms","keys_before","keys_after","count","changes":[{"key","key_hex","change":"added"\|"removed"\|"changed","before","after"}]}`; no such snapshot: 404 `not_found` |
+| `GET /api/ps4/registry/snapshots[?addr=]` | `{"snapshots":[{"addr","name",…}]}`, oldest first |
+
+Not tried on a PS4 yet.
+
+## The fan threshold
+
+| Route | Answer |
+|---|---|
+| `GET /api/ps4/fan?addr=` | `{"saved":n\|null,"ps4":n\|null,"min":60,"max":79,"default":79}`: the engine's saved setting for this PS4 (null: none) and what the PS4's fan controller says now |
+| `POST /api/ps4/fan` `{"addr","celsius"}` | `{"ok":true,"celsius","before","read_back","saved"}`: the temperature at which the PS4's fan speeds up, 60 to 79 °C (else 400 `bad_request`; 79 is the PS4's own, so it never runs hotter than it does on its own). Saved per PS4 in `fan-threshold.json` in the data folder and set again the first time the engine sees a newly started helper on that PS4 (the PS4 forgets it when it loses power). The PS4 keeps its own overheating protection. A PS4 without the fan device: 501 `unsupported` |
+| `POST /api/ps4/fan/default` `{"addr"}` | the same answer with `celsius: 79` and `saved: null`: the PS4's own threshold again, nothing saved |
+
+How it is set: the helper opens `/dev/icc_fan`, reads the fan profile (ioctl `0xC01C8F08`, 28 bytes),
+changes only byte 5 (the threshold in °C), writes it back (`0xC01C8F07`) and reads it again. Not
+tried on a PS4 yet.
+
+## The PS4's kernel log and clock
+
+| Route | Answer |
+|---|---|
+| `GET /api/ps4/syslog?addr=&max_bytes=65536` | `{"text","bytes","max_bytes"}`: the newest text of the PS4 kernel's message buffer (what dmesg shows, sysctl `kern.msgbuf`), at most 192 KiB, from a whole line. Reading it takes nothing away. A bug report includes it as `logs/ps4-kernel.log` |
+| `GET /api/ps4/klog?addr=&max_bytes=` | `{"text","bytes","max_bytes"}`: what `/dev/klog` has queued now, read without waiting; those lines are then gone from `/dev/klog` (a log server reading it misses them). Another reader holds it: 409 `busy` |
+| `GET /api/ps4/time?addr=` | `{"ps4_unix","computer_unix","offset_s","off":bool,"uptime_s"}`: the PS4's clock (the kernel's) against this computer's; `off` past 2 minutes. Nothing is set: there is no PS4 call in the PS4 Payload SDK for it, so the PS4's own Settings › Date and Time fixes it |
+
+Not tried on a PS4 yet.
+
+## Messages on the PS4's screen
+
+| Route | Answer |
+|---|---|
+| `POST /api/ps4/toast` `{"addr","text"}` | `{"ok":true}`: a notification on the PS4's screen (the toast in its corner); `text` is trimmed, control characters become spaces, 1 to 120 characters (else 400 `bad_request`) |
+| `GET /api/ps4/notif/list?addr=&since_seq=` | `{"ok":true,"notifications":[{"seq","time","text"}],"next_seq"}`: the notifications the helper showed since it started (the last 32, oldest first), only those after `since_seq` when given. The PS4's own notifications are not read |
+| `POST /api/ps4/notif/clear` `{"addr"}` | `{"ok":true,"removed":n}`: empties that list (what is on the screen stays) |
+
+When `GET /api/ps4/install/status` first reads an install as finished (`transferred` = `length`)
+or failed (`error` not zero), the engine has the PS4 show "PS4Upload: install <title> finished" (or
+"failed (<code>)"), once per install. The helper shows it with the same call it uses for its
+pairing code. Not tried on a PS4 yet.
 
 ## Remote Play
 
@@ -321,6 +385,7 @@ hours, and none survive an engine restart. Not tried on a PS4 yet.
 
 | `POST /api/ps4/install/stream` `{"addr","src":"<.pkg on this computer>"}` | **Stream & install**: `{"ok":true,"task","content_id","title_id","type","size","patch","url"}`; follow it with `install/status` |
 | `POST /api/ps4/uninstall` `{"addr","title_id","what"?: "game"\|"patch"}` | `{"ok":true,"title_id"}`; not installed: 404 `not_found` |
+| `POST /api/ps4/install/cancel` `{"addr","task"}` | `{"ok":true,"task","unregistered":bool}`: stops an install the PS4 accepted and takes it off its download list (`unregistered` false: stopped but maybe still listed). The helper knows only the installs it started since it last started: 404 `not_found`; a PS4 without the call: 501 `unsupported`; the PS4 says no: 409 `refused`. The calls (`sceBgftServiceDownloadStopTask`, then `sceBgftServiceIntDownloadUnregisterTask`, each taking the 32-bit task id) are as the OpenOrbis toolchain's `include/orbis/Bgft.h` declares them and PS4 package installers call them. Not tried on a PS4 yet |
 
 **Install from a link**: `install/stream` (and `install/preflight`, `library/package`) also
 take an `http://` or `https://` link as `src`/`path`. The engine asks the link for its size
@@ -684,6 +749,13 @@ assistant connected to it can do whatever you can on your PS4.
 | Payloads | `payloads_send`, `payloads_send_helper`, `payloads_stop_helper`, `payloads_catalog`, `payloads_sources`, `payloads_source_download`, `payloads_updates`, `payloads_updates_check`, `payloads_rollback` |
 | Network sources | `sources_list`, `sources_test`, `sources_browse`, `sources_fetch` |
 | Temperatures and power | `hw_temps`, `power_control` |
+| Processes and ports | `processes_list`, `processes_kill`, `net_ports` |
+| Messages on the PS4 | `notifications_send`, `notifications_list`, `notifications_clear` |
+| Copy, move and small files | `files_copy`, `files_move`, `files_chmod`, `files_write` (a copy or a move to another drive is a job: `jobs_wait`, `jobs_cancel`), `files_eject` |
+| Stopping an install | `install_cancel_on_console` |
+| The registry (read only) | `registry_read`, `registry_snapshot`, `registry_snapshots`, `registry_diff` |
+| Kernel log and clock | `logs_kernel`, `hw_clock` |
+| Fan | `hw_fan_threshold` |
 | Anything else | `api_catalog` (find a route), `api_describe` (one route from the OpenAPI document), `api_request` (call it) |
 
 Resources: `ps4upload://catalog` (every route), `ps4upload://openapi` (the document above),
@@ -708,6 +780,12 @@ follows the annotations asks you first; keep them on "ask" in your assistant:
 | `saves_restore` | Replace the PS4's saves of a title with a backup (it backs them up first) |
 | `cleanup_apply` | Delete leftovers (package files, unfinished uploads, empty folders) in the PS4's data folder |
 | `power_control` | Rest mode, reboot or power off (a reboot ends the jailbreak) |
+| `hw_fan_threshold` | Change the temperature at which the PS4's fan speeds up (hardware behaviour) |
+| `processes_kill` | Stop a game, app or homebrew payload on the PS4 (anything unsaved in it is lost) |
+| `files_move` | Move a file or folder on the PS4 (the old path is gone) |
+| `files_write` | Write a text file on the PS4 (with `overwrite`, replaces one) |
+| `install_cancel_on_console` | Stop an install the PS4 accepted (what it installed so far is not kept) |
+| `files_eject` | Eject a USB drive (the PS4 cannot use it until it is plugged in again) |
 | `games_launch`, `games_stop` | Start or close a game (experimental, off unless the owner turned it on; can crash the PS4) |
 | `payloads_send` | Run a program on the PS4 |
 | `payloads_send_helper`, `payloads_stop_helper` | Restart or stop the helper, ending what it is doing |

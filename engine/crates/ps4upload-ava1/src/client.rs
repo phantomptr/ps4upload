@@ -526,6 +526,101 @@ impl Client {
         Ok(job_id)
     }
 
+    /// `job.copy`: a copy (or with `mv`, a move: each source file deleted once its copy is safe)
+    /// of `src` to the new path `dest` on the console itself, as a job; its id. `overwrite`
+    /// replaces files that exist there (else an existing `dest` is `ERR_EXISTS`).
+    pub async fn job_copy(
+        &self,
+        console: &str,
+        src: &str,
+        dest: &str,
+        mv: bool,
+        overwrite: bool,
+    ) -> Result<[u8; 16], Ava1Error> {
+        let job_id: [u8; 16] = ava1::keys::random_bytes()?;
+        let mut flags = 0;
+        if mv {
+            flags |= gen::JF_MOVE;
+        }
+        if overwrite {
+            flags |= gen::JF_OVERWRITE;
+        }
+        let req = gen::JobCopy {
+            job_id,
+            src: src.to_string(),
+            dest: dest.to_string(),
+            flags,
+        };
+        self.call(
+            console,
+            gen::METHOD_JOB_COPY,
+            &req.to_bytes()?,
+            CALL_TIMEOUT,
+        )
+        .await?;
+        Ok(job_id)
+    }
+
+    /// `fs.chmod`: one path's permission bits (not recursive).
+    pub async fn fs_chmod(&self, console: &str, path: &str, mode: u32) -> Result<(), Ava1Error> {
+        let req = gen::FsChmod {
+            path: path.to_string(),
+            mode,
+        };
+        self.call(
+            console,
+            gen::METHOD_FS_CHMOD,
+            &req.to_bytes()?,
+            CALL_TIMEOUT,
+        )
+        .await
+        .map(|_| ())
+    }
+
+    /// `fs.write`: a small file, in `FSW_CHUNK_MAX` chunks to the helper's temporary file and
+    /// renamed over `path` with the last one. `create`: an existing `path` is `ERR_EXISTS`.
+    pub async fn fs_write(
+        &self,
+        console: &str,
+        path: &str,
+        data: &[u8],
+        create: bool,
+    ) -> Result<(), Ava1Error> {
+        let chunk = gen::FSW_CHUNK_MAX as usize;
+        let mut offset = 0usize;
+        loop {
+            let end = (offset + chunk).min(data.len());
+            let last = end == data.len();
+            let mut flags = gen::FSW_AT_OFFSET;
+            if last {
+                flags |= gen::FSW_COMMIT;
+                flags |= if create {
+                    gen::FSW_CREATE
+                } else {
+                    gen::FSW_OVERWRITE
+                };
+            }
+            let req = gen::FsWrite {
+                path: path.to_string(),
+                offset: offset as u64,
+                flags,
+                data: data[offset..end].to_vec(),
+                mode: None,
+            };
+            self.call(
+                console,
+                gen::METHOD_FS_WRITE,
+                &req.to_bytes()?,
+                CALL_TIMEOUT,
+            )
+            .await?;
+            if last {
+                return Ok(());
+            }
+            offset = end;
+        }
+    }
+
     /// `job.list`: this engine's jobs on the console.
     pub async fn job_list(&self, console: &str) -> Result<Vec<gen::JobEntry>, Ava1Error> {
         let b = self
@@ -577,6 +672,8 @@ fn is_read_only(method: u16) -> bool {
             | gen::METHOD_FS_FREESPACE
             | gen::METHOD_FS_VOLUMES
             | gen::METHOD_HW_TEMPS
+            | gen::METHOD_PROC_LIST
+            | gen::METHOD_NET_PORTS
             | gen::METHOD_JOB_LIST
             | gen::METHOD_JOB_STATUS
     )

@@ -363,3 +363,125 @@ int mgmt_fs_read(const uint8_t *req, uint32_t n, uint8_t *out, size_t cap, size_
     *out_len = w.len;
     return AVA1_STATUS_OK;
 }
+
+/* Where chmod and write may go: inside a writable root, never the trust store or a folder above
+ * it, never a user's saves (the same rule as delete and rename). */
+static int change_ok(const char *p) { return path_may_write(p) && !path_tree_op_refused(p) && !path_in_saves(p); }
+
+/* fs.chmod: one path, not recursive; bits above 07777 are not permissions and are dropped. */
+int mgmt_fs_chmod(const uint8_t *req, uint32_t n, uint8_t *out, size_t cap, size_t *out_len) {
+    ava1_fs_chmod_t q;
+    char path[FS_PATH_MAX];
+    size_t len;
+    if (ava1_fs_chmod_decode(req, n, &q) != 0) return mgmt_error(out, cap, out_len, AVA1_ERR_PROTOCOL, "bad FsChmod request");
+    if (take_path(q.path, q.path_len, path) != 0) return mgmt_error(out, cap, out_len, AVA1_ERR_PATH, "fs_chmod_path_not_allowed");
+    len = strlen(path);
+    while (len > 1 && path[len - 1] == '/') path[--len] = 0;
+    if (!change_ok(path)) return mgmt_error(out, cap, out_len, AVA1_ERR_PATH, "fs_chmod_path_not_allowed");
+    if (chmod(path, (mode_t)(q.mode & 07777)) != 0) return errno_error(out, cap, out_len, "fs_chmod_failed", errno);
+    *out_len = 0;
+    return AVA1_STATUS_OK;
+}
+
+#define FS_TMP_SUFFIX ".ps4upload.tmp"
+#define FS_FILE_MODE 0644u
+
+static int no_space(int e) { return e == ENOSPC || e == EDQUOT; }
+
+static int write_all(int fd, const uint8_t *p, size_t n, uint64_t at, int use_offset) {
+    size_t done = 0;
+    while (done < n) {
+        ssize_t w = use_offset ? pwrite(fd, p + done, n - done, (off_t)(at + done)) : write(fd, p + done, n - done);
+        if (w < 0 && errno == EINTR) continue;
+        if (w <= 0) return -1;
+        done += (size_t)w;
+    }
+    return 0;
+}
+
+/* fs.write (PS5Upload's mgmt_run_fs_write in small): FSW_APPEND or FSW_AT_OFFSET write one chunk
+ * of <path>.ps4upload.tmp, FSW_COMMIT (or a write with neither: the whole file in one call)
+ * fsyncs it and renames it over <path>. FSW_CREATE refuses an existing <path>. The tmp file is
+ * opened O_NOFOLLOW|O_NONBLOCK and must be a regular file; the first chunk makes it fresh
+ * (O_EXCL), so nothing planted at its name is written through. A folder at <path> is never
+ * replaced. */
+int mgmt_fs_write(const uint8_t *req, uint32_t n, uint8_t *out, size_t cap, size_t *out_len) {
+    ava1_fs_write_t q;
+    char path[FS_PATH_MAX], tmp[FS_PATH_MAX + sizeof FS_TMP_SUFFIX];
+    struct stat st;
+    uint32_t f;
+    int fd, whole, at_off, append, commit, oflags;
+    mode_t mode;
+    if (ava1_fs_write_decode(req, n, &q) != 0) return mgmt_error(out, cap, out_len, AVA1_ERR_PROTOCOL, "bad FsWrite request");
+    if (q.path_len == 0) return mgmt_error(out, cap, out_len, AVA1_ERR_PROTOCOL, "path_required");
+    if (take_path(q.path, q.path_len, path) != 0) return mgmt_error(out, cap, out_len, AVA1_ERR_PATH, "path_unsafe");
+    f = q.flags;
+    append = (f & AVA1_FSW_APPEND) != 0;
+    at_off = (f & AVA1_FSW_AT_OFFSET) != 0;
+    if ((f & AVA1_FSW_CREATE) && (f & AVA1_FSW_OVERWRITE)) return mgmt_error(out, cap, out_len, AVA1_ERR_PROTOCOL, "fs_write_flags_conflict");
+    if (append && at_off) return mgmt_error(out, cap, out_len, AVA1_ERR_PROTOCOL, "fs_write_flags_conflict");
+    whole = !append && !at_off;
+    if (whole && q.offset != 0) return mgmt_error(out, cap, out_len, AVA1_ERR_PROTOCOL, "fs_write_offset_without_chunk");
+    if (q.data_len > AVA1_FSW_CHUNK_MAX) return mgmt_error(out, cap, out_len, AVA1_ERR_PROTOCOL, "too_large");
+    commit = whole || (f & AVA1_FSW_COMMIT) != 0;
+    if (!path[0] || path[strlen(path) - 1] == '/' || !change_ok(path)) return mgmt_error(out, cap, out_len, AVA1_ERR_PATH, "path_unsafe");
+    if (snprintf(tmp, sizeof tmp, "%s%s", path, FS_TMP_SUFFIX) >= (int)sizeof tmp) return mgmt_error(out, cap, out_len, AVA1_ERR_PATH, "path_unsafe");
+    if (whole && (f & AVA1_FSW_CREATE) && lstat(path, &st) == 0) return mgmt_error(out, cap, out_len, AVA1_ERR_EXISTS, "exists");
+    mode = (mode_t)(q.has_mode ? (q.mode & 0777) : FS_FILE_MODE);
+    oflags = O_WRONLY | O_NOFOLLOW | O_NONBLOCK;
+    if (whole || (at_off && q.offset == 0)) {
+        if (unlink(tmp) != 0 && errno != ENOENT) return mgmt_error(out, cap, out_len, AVA1_ERR_IO, "open_failed");
+        oflags |= O_CREAT | O_EXCL;
+    } else if (append) {
+        oflags |= O_CREAT;
+    }
+    fd = open(tmp, oflags, FS_FILE_MODE);
+    if (fd < 0) {
+        if (errno == ENOENT) return mgmt_error(out, cap, out_len, AVA1_ERR_PROTOCOL, "fs_write_no_tmp_file");
+        return errno_error(out, cap, out_len, "open_failed", errno);
+    }
+    if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) {
+        close(fd);
+        return mgmt_error(out, cap, out_len, AVA1_ERR_IO, "open_failed");
+    }
+    if (append) {
+        if (lseek(fd, 0, SEEK_END) < 0 || write_all(fd, q.data, q.data_len, 0, 0) != 0) {
+            int e = errno;
+            close(fd);
+            return mgmt_error(out, cap, out_len, no_space(e) ? AVA1_ERR_NO_SPACE : AVA1_ERR_IO, "write_failed");
+        }
+    } else if (write_all(fd, q.data, q.data_len, q.offset, 1) != 0) {
+        int e = errno;
+        close(fd);
+        if (whole) unlink(tmp);
+        return mgmt_error(out, cap, out_len, no_space(e) ? AVA1_ERR_NO_SPACE : AVA1_ERR_IO, "write_failed");
+    }
+    if (!commit) {
+        close(fd);
+        *out_len = 0;
+        return AVA1_STATUS_OK;
+    }
+    if (fsync(fd) != 0 && errno != EINVAL && errno != EOPNOTSUPP) {
+        int e = errno;
+        close(fd);
+        unlink(tmp);
+        return mgmt_error(out, cap, out_len, no_space(e) ? AVA1_ERR_NO_SPACE : AVA1_ERR_IO, "write_failed");
+    }
+    (void)fchmod(fd, mode);
+    close(fd);
+    if ((f & AVA1_FSW_CREATE) && lstat(path, &st) == 0) {
+        unlink(tmp);
+        return mgmt_error(out, cap, out_len, AVA1_ERR_EXISTS, "exists");
+    }
+    if (lstat(path, &st) == 0 && S_ISDIR(st.st_mode)) {
+        unlink(tmp);
+        return mgmt_error(out, cap, out_len, AVA1_ERR_PATH, "is_dir");
+    }
+    if (rename(tmp, path) != 0) {
+        int e = errno;
+        unlink(tmp);
+        return errno_error(out, cap, out_len, "rename_failed", e);
+    }
+    *out_len = 0;
+    return AVA1_STATUS_OK;
+}

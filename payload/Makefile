@@ -33,8 +33,8 @@ BLAKE3_C := blake3.c blake3_portable.c blake3_dispatch.c
 BLAKE3_S := blake3_sse2_x86-64_unix.S blake3_sse41_x86-64_unix.S \
             blake3_avx2_x86-64_unix.S blake3_avx512_x86-64_unix.S
 
-SRCS := src/main.c src/start_trace.c src/notify.c src/life_port.c src/takeover.c \
-        src/elevate.c src/proc_self.c src/heap.c src/plog.c src/apps.c src/apps_json.c src/install.c src/pkg_header.c src/rp_account.c src/path_policy.c src/mgmt_fs.c src/fs_delete.c src/ava1_glue.c
+SRCS := src/main.c src/start_trace.c src/notify.c src/notify_ring.c src/notify_rpc.c src/life_port.c src/takeover.c \
+        src/elevate.c src/proc_self.c src/heap.c src/plog.c src/apps.c src/apps_json.c src/install.c src/pkg_header.c src/rp_account.c src/proc_rules.c src/proc_list.c src/usb_eject.c src/reg_scan.c src/sys_log.c src/fan.c src/path_policy.c src/mgmt_fs.c src/fs_delete.c src/ava1_glue.c
 
 INCLUDES := -Isrc -Igen -I$(AVA1) -I$(AVA1)/gen -I$(BLAKE3_DIR) -I$(MONO_DIR)
 CFLAGS := -Wall -Wextra -Werror -g $(INCLUDES) -DPS4UPLOAD_VERSION='"$(VERSION)"'
@@ -105,8 +105,8 @@ $(MONO_OBJ): $(MONO_DIR)/monocypher.c $(MONO_DIR)/monocypher.h Makefile
 # hello.elf: the smallest payload built the same way, to tell loader problems from helper ones.
 HELLO := hello.elf
 hello: $(HELLO)
-$(HELLO): hello/hello.c src/notify.c src/proc_self.c src/notify.h src/proc_self.h src/config.h Makefile
-	$(CC) $(CFLAGS) -o $@ hello/hello.c src/notify.c src/proc_self.c
+$(HELLO): hello/hello.c src/notify.c src/notify_ring.c src/proc_self.c src/notify.h src/notify_ring.h src/proc_self.h src/config.h Makefile
+	$(CC) $(CFLAGS) -o $@ hello/hello.c src/notify.c src/notify_ring.c src/proc_self.c -lpthread
 
 # The helper's path rules, built and run on this computer.
 HOST_CC ?= cc
@@ -120,6 +120,18 @@ host-test:
 	./build/host/apps_selftest
 	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o build/host/pkg_header_selftest tests/pkg_header_selftest.c src/pkg_header.c
 	./build/host/pkg_header_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o build/host/proc_rules_selftest tests/proc_rules_selftest.c src/proc_rules.c
+	./build/host/proc_rules_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o build/host/notify_ring_selftest tests/notify_ring_selftest.c src/notify_ring.c -lpthread
+	./build/host/notify_ring_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -DUSB_EJECT_HOST_TEST -o build/host/usb_eject_selftest tests/usb_eject_selftest.c src/usb_eject.c
+	./build/host/usb_eject_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -DREG_SCAN_HOST_TEST -o build/host/reg_scan_selftest tests/reg_scan_selftest.c src/reg_scan.c
+	./build/host/reg_scan_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -DSYS_LOG_HOST_TEST -o build/host/sys_log_selftest tests/sys_log_selftest.c src/sys_log.c src/apps_json.c
+	./build/host/sys_log_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -DFAN_HOST_TEST -o build/host/fan_selftest tests/fan_selftest.c src/fan.c
+	./build/host/fan_selftest
 
 clean:
 	rm -rf build $(ELF) $(HELLO)

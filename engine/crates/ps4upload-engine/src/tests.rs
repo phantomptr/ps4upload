@@ -2632,3 +2632,5 @@ async fn the_network_check_reads_this_computers_link_and_the_reply_time() {
     let (code, _) = req(a, "GET", "/api/net/doctor", b"").await;
     assert_eq!(code, 400);
 }
+
+mod console_tools;

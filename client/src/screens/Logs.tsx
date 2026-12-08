@@ -5,6 +5,7 @@ import { Check, Copy, Loader2, RefreshCw } from "lucide-react";
 import {
   EngineError,
   getHelperLog,
+  getKernelLog,
   getRecentLogs,
   type EngineLogLine,
   type HelperLog,
@@ -14,18 +15,21 @@ import {
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
+import { PS4Messages } from "../components/PS4Messages";
 import { errorText } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
 import { useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
 
-type Tab = "engine" | HelperLogFile;
+type Tab = "engine" | HelperLogFile | "kernel" | "messages";
 
 const TABS: { id: Tab; key: string }[] = [
   { id: "engine", key: "logs_tab_engine" },
   { id: "startup", key: "logs_tab_startup" },
   { id: "stderr", key: "logs_tab_stderr" },
   { id: "events", key: "logs_tab_events" },
+  { id: "kernel", key: "logs_tab_kernel" },
+  { id: "messages", key: "logs_tab_messages" },
 ];
 
 /** The lowest level shown; "all" shows every line. */
@@ -82,7 +86,13 @@ export default function Logs() {
       ) : ps4 ? (
         <>
           <ConsoleLine name={ps4.name} addr={ps4.addr} />
-          <HelperLogView key={`${ps4.addr}/${tab}`} addr={ps4.addr} file={tab} />
+          {tab === "messages" ? (
+            <PS4Messages key={ps4.addr} addr={ps4.addr} />
+          ) : tab === "kernel" ? (
+            <KernelLogView key={ps4.addr} addr={ps4.addr} />
+          ) : (
+            <HelperLogView key={`${ps4.addr}/${tab}`} addr={ps4.addr} file={tab} />
+          )}
         </>
       ) : (
         <NeedConsole />
@@ -312,6 +322,54 @@ function HelperLogView({ addr, file }: { addr: string; file: HelperLogFile }) {
         <LogBox version={s.log}>
           {s.log.text ? s.log.text : <span className="text-[var(--color-muted)]">{tr("logs_empty")}</span>}
         </LogBox>
+      )}
+    </Card>
+  );
+}
+
+/** The PS4 kernel's log (its message buffer), read through the helper; reading it takes nothing
+ *  away. */
+function KernelLogView({ addr }: { addr: string }) {
+  const tr = useTr();
+  const [text, setText] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      setText(await getKernelLog(addr));
+    } catch (e) {
+      setError(errorText(tr, e));
+    } finally {
+      setLoading(false);
+    }
+  }, [addr, tr]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  return (
+    <Card
+      title={tr("logs_tab_kernel")}
+      actions={
+        <>
+          <Button onClick={() => void load()} disabled={loading}>
+            {loading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <RefreshCw className="h-4 w-4" aria-hidden />}
+            {tr("logs_refresh")}
+          </Button>
+          <CopyButton text={text ?? ""} />
+        </>
+      }
+    >
+      <p className="mb-3 text-xs text-[var(--color-muted)]">{tr("logs_kernel_hint")}</p>
+      {error && (
+        <p role="alert" className="error-text text-sm text-[var(--color-bad)]">
+          {error}
+        </p>
+      )}
+      {text === null && !error && <p className="text-sm text-[var(--color-muted)]">{tr("checking")}</p>}
+      {text !== null && (
+        <LogBox version={text}>{text ? text : <span className="text-[var(--color-muted)]">{tr("logs_empty")}</span>}</LogBox>
       )}
     </Card>
   );

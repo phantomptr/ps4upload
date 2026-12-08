@@ -1,13 +1,19 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { CheckCircle2, CircleDashed, RefreshCw, TriangleAlert, XCircle } from "lucide-react";
-import { EngineError, getTemps, needsNewerHelper, statPath } from "../api/engine";
+import { EngineError, ejectUsb, getConsoleClock, getTemps, needsNewerHelper, statPath } from "../api/engine";
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
+import { Dialog } from "../components/Dialog";
 import { DriveSpace } from "../components/DriveSpace";
 import { NetworkCard } from "../components/NetworkCard";
+import { FanThreshold } from "../components/FanThreshold";
+import { RegistryCompare } from "../components/RegistryCompare";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { LOW_SPACE_BYTES, driveRows } from "../lib/drives";
+import { logAction } from "../lib/appLog";
+import { errorText } from "../lib/errorText";
+import { errorWords, useActivity } from "../state/activity";
 import {
   HISTORY_SAMPLES,
   healthChecks,
@@ -58,6 +64,29 @@ function HardwareView({ ps4 }: { ps4: SavedConsole }) {
   const reads = helper.up && !helper.needsPairing;
   const savedPort = usePayloadsStore((s) => s.ports[ps4.addr] ?? null);
   const goldhen = useGoldhen(ps4.addr, reads);
+  const clock = useClockOffset(ps4.addr, reads);
+  const [eject, setEject] = useState<{ path: string; label: string } | null>(null);
+  const [ejectNote, setEjectNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const [ejecting, setEjecting] = useState(false);
+
+  const doEject = async (path: string, label: string) => {
+    setEjecting(true);
+    logAction(`usb: eject ${path}`);
+    const { start, finish } = useActivity.getState();
+    const act = start("eject", label, { addr: ps4.addr, detail: path });
+    try {
+      await ejectUsb(ps4.addr, path);
+      finish(act, "done");
+      setEjectNote({ ok: true, text: tr("usb_ejected", { name: label }) });
+      void refresh();
+    } catch (e) {
+      finish(act, "failed", { error: errorWords(e) });
+      setEjectNote({ ok: false, text: errorText(tr, e) });
+    } finally {
+      setEjecting(false);
+      setEject(null);
+    }
+  };
 
   const rows = volumes ? driveRows(volumes) : [];
   const internal = rows.find((r) => r.kind === "internal");
@@ -69,6 +98,7 @@ function HardwareView({ ps4 }: { ps4: SavedConsole }) {
     goldhen: goldhen.value,
     savedPort,
     defaultPort: ELF_LOADER_PORT,
+    clockOffsetS: clock.value,
   });
 
   return (
@@ -77,9 +107,28 @@ function HardwareView({ ps4 }: { ps4: SavedConsole }) {
 
       <Card title={tr("storage")}>
         {reads && volumes ? (
-          <DriveSpace volumes={volumes} />
+          <DriveSpace volumes={volumes} onEject={(path, label) => setEject({ path, label })} />
         ) : (
           <p className="text-sm text-[var(--color-muted)]">{tr("home_needs_helper")}</p>
+        )}
+        {ejectNote && (
+          <p
+            role={ejectNote.ok ? "status" : "alert"}
+            className={`error-text mt-3 text-sm ${ejectNote.ok ? "text-[var(--color-good)]" : "text-[var(--color-bad)]"}`}
+          >
+            {ejectNote.text}
+          </p>
+        )}
+        {eject && (
+          <Dialog title={tr("usb_eject_title", { name: eject.label })} onClose={() => setEject(null)}>
+            <p className="text-sm">{tr("usb_eject_confirm")}</p>
+            <div className="mt-4 flex justify-end gap-2">
+              <Button onClick={() => setEject(null)}>{tr("cancel")}</Button>
+              <Button variant="primary" disabled={ejecting} onClick={() => void doEject(eject.path, eject.label)}>
+                {tr("usb_eject")}
+              </Button>
+            </div>
+          </Dialog>
         )}
       </Card>
 
@@ -92,6 +141,7 @@ function HardwareView({ ps4 }: { ps4: SavedConsole }) {
             onClick={() => {
               void refresh();
               goldhen.recheck();
+              clock.recheck();
             }}
           >
             <RefreshCw className="h-4 w-4" aria-hidden />
@@ -107,6 +157,9 @@ function HardwareView({ ps4 }: { ps4: SavedConsole }) {
       </Card>
 
       <NetworkCard addr={ps4.addr} ready={reads} />
+
+      {reads && <FanThreshold addr={ps4.addr} />}
+      {reads && <RegistryCompare addr={ps4.addr} />}
     </div>
   );
 }
@@ -161,6 +214,28 @@ function useGoldhen(addr: string, enabled: boolean): { value: boolean | null; re
       .catch((e) => {
         if (stopped) return;
         setValue(e instanceof EngineError && e.reason === "not_found" ? false : null);
+      });
+    return () => {
+      stopped = true;
+    };
+  }, [addr, enabled, n]);
+  const recheck = useCallback(() => setN((x) => x + 1), []);
+  return { value, recheck };
+}
+
+/** How far the PS4's clock is from this computer's (seconds): null while not known, undefined
+ *  when this helper cannot say (no line in the health list then). */
+function useClockOffset(addr: string, enabled: boolean): { value: number | null | undefined; recheck: () => void } {
+  const [value, setValue] = useState<number | null | undefined>(null);
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    setValue(null);
+    if (!enabled) return;
+    let stopped = false;
+    getConsoleClock(addr, { quiet: true })
+      .then((c) => !stopped && setValue(c.offsetS))
+      .catch((e) => {
+        if (!stopped) setValue(needsNewerHelper(e) ? undefined : null);
       });
     return () => {
       stopped = true;
@@ -258,7 +333,6 @@ function Temperatures({ addr, enabled }: { addr: string; enabled: boolean }) {
               </figcaption>
             </figure>
           )}
-          <p className="text-xs text-[var(--color-muted)]">{tr("hw_no_fan_control")}</p>
         </div>
       )}
     </Card>

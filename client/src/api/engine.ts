@@ -3412,3 +3412,288 @@ export async function speedTestStatus(id: string, opts?: RequestOptions): Promis
 export async function cancelSpeedTest(id: string, opts?: RequestOptions): Promise<SpeedTest> {
   return parseSpeedTest(await request(`/api/net/speed-test/${q(id)}/cancel`, { method: "POST", ...opts }));
 }
+
+// ---------------------------------------------------------------- Processes and ports
+
+export type ProcessKind = "app" | "payload" | "system";
+/** Why the helper never stops a process: its own, the kernel's, or one of the PS4's own. */
+export type ProcessGuard = "helper" | "kernel" | "system";
+
+export interface Ps4Process {
+  pid: number;
+  name: string;
+  titleId: string;
+  memoryMib: number;
+  threads: number;
+  kind: ProcessKind;
+  isSelf: boolean;
+  /** null: the helper may stop it (after the person confirms). */
+  protected: ProcessGuard | null;
+}
+
+export function parseProcess(v: unknown): Ps4Process | null {
+  const o = obj(v);
+  if (typeof o.pid !== "number" || !Number.isInteger(o.pid)) return null;
+  const kind: ProcessKind = o.kind === "app" || o.kind === "payload" ? o.kind : "system";
+  const guard: ProcessGuard | null =
+    o.protected === "helper" || o.protected === "kernel"
+      ? o.protected
+      : o.protected === "system" || o.protected === "system_core"
+        ? "system"
+        : null;
+  return {
+    pid: o.pid,
+    name: str(o, "name") ?? "",
+    titleId: str(o, "title_id") ?? "",
+    memoryMib: num(o.memory_mib),
+    threads: num(o.threads),
+    kind,
+    isSelf: o.is_self === true,
+    protected: guard,
+  };
+}
+
+/** The PS4's processes. An older helper: 501 `unsupported` (`needsNewerHelper`). */
+export async function listProcesses(addr: string, opts?: RequestOptions): Promise<Ps4Process[]> {
+  const json = obj(await request(`/api/ps4/process/list?addr=${q(addr)}`, opts));
+  const list = Array.isArray(json.procs) ? json.procs : [];
+  return list.map(parseProcess).filter((p): p is Ps4Process => p !== null);
+}
+
+/** Stops one game, app or homebrew payload. Any other process is refused: 403 `protected`; the pid names another process
+ *  than `name` now: 409 `changed`; gone: 404 `not_found`. */
+export async function killProcess(addr: string, pid: number, name: string, opts?: RequestOptions): Promise<void> {
+  await request("/api/ps4/process/kill", { method: "POST", json: { addr, pid, name }, ...opts });
+}
+
+export interface PortInUse {
+  port: number;
+  proto: "tcp" | "udp";
+}
+
+export interface PortsInUse {
+  ports: PortInUse[];
+  /** The ports that were checked (a fixed list of the ones that matter for homebrew and the app). */
+  checked: number[];
+  complete: boolean;
+}
+
+/** Which of a fixed list of ports something on the PS4 holds. */
+export async function listPorts(addr: string, opts?: RequestOptions): Promise<PortsInUse> {
+  const json = obj(await request(`/api/ps4/net/ports?addr=${q(addr)}`, { timeoutMs: 20_000, ...opts }));
+  const list = Array.isArray(json.ports) ? json.ports : [];
+  const ports: PortInUse[] = [];
+  for (const p of list) {
+    const o = obj(p);
+    if (typeof o.port !== "number") continue;
+    ports.push({ port: o.port, proto: o.proto === "udp" ? "udp" : "tcp" });
+  }
+  ports.sort((a, b) => a.port - b.port || a.proto.localeCompare(b.proto));
+  const checked = Array.isArray(json.checked) ? json.checked.filter((n): n is number => typeof n === "number") : [];
+  return { ports, checked, complete: json.complete !== false };
+}
+
+// ---------------------------------------------------------------- Messages on the PS4's screen
+
+/** The longest message the PS4 is sent, in characters. */
+export const TOAST_MAX_CHARS = 120;
+
+export interface HelperNotification {
+  seq: number;
+  /** Unix seconds (the PS4's clock). */
+  time: number;
+  text: string;
+}
+
+/** Shows a notification on the PS4's screen. */
+export async function sendToast(addr: string, text: string, opts?: RequestOptions): Promise<void> {
+  await request("/api/ps4/toast", { method: "POST", json: { addr, text }, ...opts });
+}
+
+/** The notifications the helper showed since it started, oldest first. */
+export async function listHelperNotifications(addr: string, opts?: RequestOptions): Promise<HelperNotification[]> {
+  const json = obj(await request(`/api/ps4/notif/list?addr=${q(addr)}`, opts));
+  const list = Array.isArray(json.notifications) ? json.notifications : [];
+  const out: HelperNotification[] = [];
+  for (const item of list) {
+    const o = obj(item);
+    if (typeof o.seq !== "number") continue;
+    out.push({ seq: o.seq, time: num(o.time), text: typeof o.text === "string" ? o.text : "" });
+  }
+  return out;
+}
+
+/** Empties the helper's list (the PS4's screen is not touched); how many there were. */
+export async function clearHelperNotifications(addr: string, opts?: RequestOptions): Promise<number> {
+  const json = obj(await request("/api/ps4/notif/clear", { method: "POST", json: { addr }, ...opts }));
+  return num(json.removed);
+}
+
+// ---------------------------------------------------------------- Copy, move, permissions, text files
+
+/** A copy (or a move to another drive) runs as a job on the PS4 (`listJobs` follows it); a move
+ *  on one drive is a rename, done at once (`job` undefined). */
+export interface CopyStarted {
+  job?: string;
+}
+
+/** Copies `from` to the new path `to` on the PS4 itself, as a job. */
+export async function copyPath(
+  addr: string,
+  from: string,
+  to: string,
+  overwrite = false,
+  opts?: RequestOptions,
+): Promise<CopyStarted> {
+  const json = obj(await request("/api/ps4/fs/copy", { method: "POST", json: { addr, from, to, overwrite }, ...opts }));
+  return { job: str(json, "job") };
+}
+
+/** Moves `from` to `to` on the PS4: a rename on one drive, a job to another. */
+export async function movePath(
+  addr: string,
+  from: string,
+  to: string,
+  overwrite = false,
+  opts?: RequestOptions,
+): Promise<CopyStarted> {
+  const json = obj(await request("/api/ps4/fs/move", { method: "POST", json: { addr, from, to, overwrite }, ...opts }));
+  return { job: str(json, "job") };
+}
+
+/** Sets one file's or folder's permissions (octal digits such as "755"). */
+export async function chmodPath(addr: string, path: string, mode: string, opts?: RequestOptions): Promise<void> {
+  await request("/api/ps4/fs/chmod", { method: "POST", json: { addr, path, mode }, ...opts });
+}
+
+/** The largest text file the app writes on the PS4. */
+export const TEXT_FILE_MAX = 1 << 20;
+
+/** Writes a small text file on the PS4; an existing one only with `overwrite` (else 409 `exists`). */
+export async function writeTextFile(
+  addr: string,
+  path: string,
+  text: string,
+  overwrite = false,
+  opts?: RequestOptions,
+): Promise<void> {
+  await request("/api/ps4/fs/write", { method: "POST", json: { addr, path, text, overwrite }, ...opts });
+}
+
+// ---------------------------------------------------------------- Stopping an install, ejecting a USB drive
+
+/** Stops an install the PS4 accepted (its `task`); `unregistered` false: stopped, but the PS4 may
+ *  still list it under Downloads. The helper knows only installs it started: 404 `not_found`. */
+export async function cancelInstall(addr: string, task: string, opts?: RequestOptions): Promise<{ unregistered: boolean }> {
+  const n = Number(task);
+  const json = obj(await request("/api/ps4/install/cancel", { method: "POST", json: { addr, task: n }, ...opts }));
+  return { unregistered: json.unregistered === true };
+}
+
+/** Unmounts a USB drive (`/mnt/usb0` .. `/mnt/usb7`) so it can be pulled out; in use: 409 `busy`. */
+export async function ejectUsb(addr: string, mountPoint: string, opts?: RequestOptions): Promise<void> {
+  await request("/api/ps4/usb/eject", { method: "POST", json: { addr, mount_point: mountPoint }, ...opts });
+}
+
+// ---------------------------------------------------------------- The registry (read only)
+
+export interface RegistrySnapshot {
+  name: string;
+  keys: number;
+  complete: boolean;
+}
+
+/** Reads the user in front's settings and the system settings and keeps them in the engine as
+ *  `name` (read only on the PS4; it takes a while). */
+export async function registrySnapshot(addr: string, name: string, opts?: RequestOptions): Promise<RegistrySnapshot> {
+  const json = obj(
+    await request("/api/ps4/registry/snapshot", { method: "POST", json: { addr, name }, timeoutMs: 240_000, ...opts }),
+  );
+  return { name: str(json, "name") ?? name, keys: num(json.keys), complete: json.complete !== false };
+}
+
+export interface RegistryChange {
+  keyHex: string;
+  change: "added" | "removed" | "changed";
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown> | null;
+}
+
+/** What changed since snapshot `name` (the PS4 read again the same way); `update` keeps the new
+ *  read as `name`. */
+export async function registryDiff(addr: string, name: string, update = false, opts?: RequestOptions): Promise<RegistryChange[]> {
+  const json = obj(
+    await request("/api/ps4/registry/diff", { method: "POST", json: { addr, name, update }, timeoutMs: 240_000, ...opts }),
+  );
+  const list = Array.isArray(json.changes) ? json.changes : [];
+  const out: RegistryChange[] = [];
+  for (const c of list) {
+    const o = obj(c);
+    const change = o.change === "added" || o.change === "removed" ? o.change : "changed";
+    out.push({
+      keyHex: str(o, "key_hex") ?? "",
+      change,
+      before: o.before && typeof o.before === "object" ? (o.before as Record<string, unknown>) : null,
+      after: o.after && typeof o.after === "object" ? (o.after as Record<string, unknown>) : null,
+    });
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- Kernel log and clock
+
+/** The newest text of the PS4 kernel's log (its message buffer). */
+export async function getKernelLog(addr: string, opts?: RequestOptions): Promise<string> {
+  const json = obj(await request(`/api/ps4/syslog?addr=${q(addr)}`, opts));
+  return typeof json.text === "string" ? json.text : "";
+}
+
+export interface ConsoleClock {
+  /** Seconds the PS4 is ahead of this computer (negative: behind). */
+  offsetS: number;
+  /** More than 2 minutes off. */
+  off: boolean;
+}
+
+/** The PS4's clock against this computer's. */
+export async function getConsoleClock(addr: string, opts?: RequestOptions): Promise<ConsoleClock> {
+  const json = obj(await request(`/api/ps4/time?addr=${q(addr)}`, opts));
+  const offsetS = num(json.offset_s);
+  return { offsetS, off: json.off === true || Math.abs(offsetS) > 120 };
+}
+
+// ---------------------------------------------------------------- Fan threshold
+
+export interface FanThreshold {
+  /** The engine's saved setting for this PS4 (null: none, the PS4 keeps its own). */
+  saved: number | null;
+  /** What the PS4's fan controller says now (null: it did not say). */
+  ps4: number | null;
+  min: number;
+  max: number;
+  /** The PS4's own threshold. */
+  default: number;
+}
+
+const numOrNull = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
+
+export async function getFanThreshold(addr: string, opts?: RequestOptions): Promise<FanThreshold> {
+  const json = obj(await request(`/api/ps4/fan?addr=${q(addr)}`, opts));
+  return {
+    saved: numOrNull(json.saved),
+    ps4: numOrNull(json.ps4),
+    min: numOrNull(json.min) ?? 60,
+    max: numOrNull(json.max) ?? 79,
+    default: numOrNull(json.default) ?? 79,
+  };
+}
+
+/** Sets (and saves) the temperature at which the PS4's fan speeds up. */
+export async function setFanThreshold(addr: string, celsius: number, opts?: RequestOptions): Promise<void> {
+  await request("/api/ps4/fan", { method: "POST", json: { addr, celsius }, ...opts });
+}
+
+/** Back to the PS4's own threshold; nothing saved any more. */
+export async function resetFanThreshold(addr: string, opts?: RequestOptions): Promise<void> {
+  await request("/api/ps4/fan/default", { method: "POST", json: { addr }, ...opts });
+}

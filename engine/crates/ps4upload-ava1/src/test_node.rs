@@ -1,7 +1,7 @@
 //! A stand-in PS4 helper for tests: an in-process AVA1 node on 127.0.0.1 whose "PS4" is a
 //! scratch folder (`<scratch>/console` is the console's `/`). It answers `node.status`,
 //! `node.shutdown`, `fs.list/stat/mkdir/rename/read/freespace`, `job.run` DELETE,
-//! `job.list/status/cancel`, and takes uploads through AVA1's real data plane (the crate's
+//! `job.list/status/cancel`, a few text methods (`proc.list/kill`, `net.ports`, ...), and takes uploads through AVA1's real data plane (the crate's
 //! `FolderHost`, with resume and journals), so transfers run end to end. Built only for tests
 //! (`cfg(test)` or the `test-node` feature).
 //!
@@ -41,6 +41,298 @@ struct FakeJob {
 #[derive(Default)]
 struct NodeState {
     jobs: Vec<FakeJob>,
+    /// Processes `proc.kill` stopped.
+    killed: Vec<i64>,
+    /// What `toast.send` showed, numbered from 1 (`notif.list`); `cleared` of them are gone.
+    toasts: Vec<String>,
+    cleared: usize,
+    /// `reg.read`s answered (the stand-in's 0x07800200 value changes with each).
+    reg_reads: u64,
+    /// The fan threshold `hw.fan_threshold` holds, and how many sets it took.
+    fan: Option<i64>,
+    fan_sets: u64,
+}
+
+/// The stand-in PS4's processes: (pid, name, kind, protected).
+const PROCS: &[(i64, &str, &str, Option<&str>)] = &[
+    (1, "init", "system", Some("kernel")),
+    (50, "SceShellUI", "system", Some("system")),
+    (80, "eboot.bin", "app", None),
+    (99, "ps4upload.elf", "payload", Some("helper")),
+];
+
+/// A text method's JSON body.
+fn text_body(body: &[u8]) -> serde_json::Value {
+    serde_json::from_slice(body).unwrap_or(serde_json::Value::Null)
+}
+
+fn text(v: serde_json::Value) -> RpcReply {
+    ok(v.to_string().into_bytes())
+}
+
+/// The text methods the stand-in answers (proc.*, net.ports, ...), or None for another method.
+/// Copies a file or folder tree (the stand-in's `job.copy`).
+fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
+    if from.is_dir() {
+        std::fs::create_dir_all(to)?;
+        for e in std::fs::read_dir(from)? {
+            let e = e?;
+            copy_tree(&e.path(), &to.join(e.file_name()))?;
+        }
+        Ok(())
+    } else {
+        if let Some(d) = to.parent() {
+            std::fs::create_dir_all(d)?;
+        }
+        std::fs::copy(from, to).map(|_| ())
+    }
+}
+
+/// `job.copy`, `fs.chmod` and `fs.write` on the stand-in's folder (done at once).
+fn handle_files(
+    method: u16,
+    body: &[u8],
+    root: &Path,
+    state: &Mutex<NodeState>,
+) -> Option<RpcReply> {
+    Some(match method {
+        gen::METHOD_JOB_COPY => {
+            let Ok(q) = gen::JobCopy::decode(body) else {
+                return Some(err(gen::ERR_PROTOCOL, "bad body"));
+            };
+            let (Some(from), Some(to)) = (local(root, &q.src), local(root, &q.dest)) else {
+                return Some(err(gen::ERR_PATH, "cannot read"));
+            };
+            if protected(&q.src) || protected(&q.dest) {
+                return Some(err(gen::ERR_PATH, "cannot write"));
+            }
+            let mut job = FakeJob {
+                id: q.job_id,
+                state: 1,
+                files: 1,
+                cause: None,
+            };
+            if to.exists() && q.flags & gen::JF_OVERWRITE == 0 {
+                job.state = 2;
+                job.cause = Some("exists".into());
+            } else if let Err(e) = copy_tree(&from, &to) {
+                job.state = 2;
+                job.cause = Some(e.to_string());
+            } else if q.flags & gen::JF_MOVE != 0 {
+                let _ = if from.is_dir() {
+                    std::fs::remove_dir_all(&from)
+                } else {
+                    std::fs::remove_file(&from)
+                };
+            }
+            let reply = gen::Status {
+                job_id: job.id,
+                state: Some(job.state),
+                ..Default::default()
+            };
+            state.lock().unwrap().jobs.push(job);
+            ok(reply.to_bytes().unwrap())
+        }
+        gen::METHOD_FS_CHMOD => {
+            let Ok(q) = gen::FsChmod::decode(body) else {
+                return Some(err(gen::ERR_PROTOCOL, "bad body"));
+            };
+            match local(root, &q.path).filter(|_| !protected(&q.path)) {
+                None => err(gen::ERR_PATH, "fs_chmod_path_not_allowed"),
+                Some(l) if !l.exists() => err(gen::ERR_IO, "fs_chmod_failed_errno_2"),
+                Some(_) => ok(Vec::new()),
+            }
+        }
+        gen::METHOD_FS_WRITE => {
+            let Ok(q) = gen::FsWrite::decode(body) else {
+                return Some(err(gen::ERR_PROTOCOL, "bad body"));
+            };
+            let Some(l) = local(root, &q.path).filter(|_| !protected(&q.path)) else {
+                return Some(err(gen::ERR_PATH, "path_unsafe"));
+            };
+            let tmp = l.with_extension("ps4upload.tmp");
+            let mut data = if q.offset == 0 {
+                Vec::new()
+            } else {
+                std::fs::read(&tmp).unwrap_or_default()
+            };
+            data.truncate(q.offset as usize);
+            data.extend_from_slice(&q.data);
+            if let Some(d) = l.parent() {
+                let _ = std::fs::create_dir_all(d);
+            }
+            if std::fs::write(&tmp, &data).is_err() {
+                return Some(err(gen::ERR_IO, "write_failed"));
+            }
+            if q.flags & gen::FSW_COMMIT != 0 {
+                if q.flags & gen::FSW_CREATE != 0 && l.exists() {
+                    let _ = std::fs::remove_file(&tmp);
+                    return Some(err(gen::ERR_EXISTS, "exists"));
+                }
+                if std::fs::rename(&tmp, &l).is_err() {
+                    return Some(err(gen::ERR_IO, "rename_failed"));
+                }
+            }
+            ok(Vec::new())
+        }
+        _ => return None,
+    })
+}
+
+fn handle_text(method: u16, body: &[u8], state: &Mutex<NodeState>) -> Option<RpcReply> {
+    use serde_json::json;
+    let b = text_body(body);
+    Some(match method {
+        gen::METHOD_PROC_LIST => {
+            let killed = state.lock().unwrap().killed.clone();
+            let procs: Vec<_> = PROCS
+                .iter()
+                .filter(|p| !killed.contains(&p.0))
+                .map(|(pid, name, kind, prot)| {
+                    json!({
+                        "pid": pid, "ppid": 1, "name": name,
+                        "title_id": if *kind == "app" { "CUSA00001" } else { "" },
+                        "app_id": 0, "memory_mib": 12.5, "threads": 3, "kind": kind,
+                        "is_self": *pid == 99, "protected": prot,
+                    })
+                })
+                .collect();
+            text(json!({ "ok": true, "procs": procs, "self": 99, "truncated": false }))
+        }
+        gen::METHOD_PROC_KILL => {
+            let pid = b["pid"].as_i64().unwrap_or(0);
+            let mut st = state.lock().unwrap();
+            match PROCS
+                .iter()
+                .find(|p| p.0 == pid && !st.killed.contains(&p.0))
+            {
+                None => text(json!({ "ok": false, "err": "not_found" })),
+                Some((_, name, _, _)) if b["name"].as_str().is_some_and(|n| n != *name) => {
+                    text(json!({ "ok": false, "err": "changed", "name": name }))
+                }
+                Some((_, name, _, Some(why))) => {
+                    text(json!({ "ok": false, "err": "protected", "why": why, "name": name }))
+                }
+                Some((pid, name, _, None)) => {
+                    st.killed.push(*pid);
+                    text(json!({ "ok": true, "pid": pid, "name": name }))
+                }
+            }
+        }
+        gen::METHOD_NET_PORTS => text(json!({
+            "ok": true,
+            "ports": [{ "port": 21, "proto": "tcp" }, { "port": 2121, "proto": "tcp" }, { "port": 9130, "proto": "tcp" }, { "port": 9131, "proto": "udp" }],
+            "checked": [21, 22, 80, 2121, 9130, 9131],
+            "next": -1,
+            "elapsed_ms": 12,
+        })),
+        gen::METHOD_TOAST_SEND => match b["text"].as_str() {
+            Some(t) if !t.trim().is_empty() && t.len() <= 240 => {
+                state.lock().unwrap().toasts.push(t.to_string());
+                text(json!({ "ok": true }))
+            }
+            _ => text(json!({ "ok": false, "err": "bad_request" })),
+        },
+        gen::METHOD_NOTIF_LIST => {
+            let since = b["since_seq"].as_u64().unwrap_or(0) as usize;
+            let st = state.lock().unwrap();
+            let list: Vec<_> = st
+                .toasts
+                .iter()
+                .enumerate()
+                .skip(st.cleared.max(since))
+                .map(|(i, t)| json!({ "seq": i + 1, "time": 1_700_000_000u64 + i as u64, "text": t }))
+                .collect();
+            text(json!({ "ok": true, "notifications": list, "next_seq": st.toasts.len() }))
+        }
+        gen::METHOD_NOTIF_CLEAR => {
+            let mut st = state.lock().unwrap();
+            let removed = st.toasts.len() - st.cleared;
+            st.cleared = st.toasts.len();
+            text(json!({ "ok": true, "removed": removed }))
+        }
+        gen::METHOD_REG_READ => {
+            // A user block of two keys, the name changing with each read; a 2-page answer for
+            // the first call (next = 1), like a helper that ran out of time.
+            let q = b["q"].as_str().unwrap_or("");
+            if q.is_empty() {
+                return Some(text(json!({ "ok": false, "err": "bad_request" })));
+            }
+            let skip = b["skip"].as_i64().unwrap_or(0);
+            let mut st = state.lock().unwrap();
+            st.reg_reads += 1;
+            let mut entries = Vec::new();
+            if q.contains(":0x7800000") || q.contains(":0x7800200") {
+                if skip == 0 {
+                    entries.push(json!({ "key": 0x0780_0200u32, "type": "str", "value": format!("Player{}", st.reg_reads) }));
+                } else {
+                    entries.push(
+                        json!({ "key": 0x0780_0100u32, "type": "int", "value": 268_435_456 }),
+                    );
+                    entries.push(json!({ "key": 0x0780_0400u32, "type": "bin", "redacted": true, "size": 8, "hash": "0badf00d" }));
+                }
+            }
+            let next = if skip == 0 && q.contains(":0x7800000") {
+                1
+            } else {
+                -1
+            };
+            text(
+                json!({ "ok": true, "probed": 4096, "found": entries.len(), "next": next, "elapsed_ms": 5, "entries": entries }),
+            )
+        }
+        gen::METHOD_HW_FAN_THRESHOLD => {
+            let mut st = state.lock().unwrap();
+            match (b["op"].as_str(), b["celsius"].as_i64()) {
+                (Some("get"), _) => text(json!({ "ok": true, "celsius": st.fan.unwrap_or(79) })),
+                (Some("set"), Some(c)) if (60..=79).contains(&c) => {
+                    let before = st.fan.unwrap_or(79);
+                    st.fan = Some(c);
+                    st.fan_sets += 1;
+                    text(json!({ "ok": true, "celsius": c, "before": before, "read_back": c }))
+                }
+                (Some("set"), Some(_)) => {
+                    text(json!({ "ok": false, "err": "out_of_range", "min": 60, "max": 79 }))
+                }
+                _ => text(json!({ "ok": false, "err": "bad_request" })),
+            }
+        }
+        gen::METHOD_LOG_SYSLOG => ok(b"<118>kernel: one\n<118>kernel: two\n".to_vec()),
+        gen::METHOD_LOG_KLOG => err(gen::ERR_BUSY, "klog_busy"),
+        gen::METHOD_TIME_GET => {
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_secs())
+                .unwrap_or(0);
+            // The stand-in's clock is 5 minutes ahead.
+            text(json!({ "ok": true, "unix": now + 300, "usec": 0, "uptime_s": 42 }))
+        }
+        gen::METHOD_RP_READINESS => text(
+            json!({ "ok": true, "foreground": 268_435_456, "slot": 1, "account_id": "", "slots": [{ "slot": 1, "user_id": 268_435_456 }] }),
+        ),
+        gen::METHOD_INSTALL_CANCEL => match b["task"].as_i64() {
+            Some(7) => text(json!({ "ok": true, "task": 7, "unregistered": true })),
+            Some(_) => text(json!({ "ok": false, "err": "no_task" })),
+            None => text(json!({ "ok": false, "err": "bad_request" })),
+        },
+        gen::METHOD_USB_EJECT => match b["mount_point"].as_str() {
+            Some("/mnt/usb0") => text(json!({ "ok": true })),
+            Some("/mnt/usb1") => text(json!({ "ok": false, "err": "busy" })),
+            _ => text(json!({ "ok": false, "err": "not_mounted" })),
+        },
+        gen::METHOD_PKG_INSTALL => match b["op"].as_str() {
+            Some("start") => text(
+                json!({ "ok": true, "task": 7, "content_id": "UP0000-CUSA00001_00-0000000000000000",
+                                          "title_id": "CUSA00001", "type": "PS4GD", "size": 10, "patch": false }),
+            ),
+            Some("status") => text(
+                json!({ "ok": true, "task": 7, "transferred": 10, "length": 10, "error": "0x00000000",
+                                           "rest_sec": 0, "preparing": 100, "local_copy": 100 }),
+            ),
+            _ => text(json!({ "ok": false, "err": "bad_request" })),
+        },
+        _ => return None,
+    })
 }
 
 pub struct TestNode {
@@ -49,6 +341,7 @@ pub struct TestNode {
     pub shutdowns: Arc<AtomicU64>,
     /// The node's server context (pairing window, codes).
     pub ctx: Arc<ServerCtx>,
+    state: Arc<Mutex<NodeState>>,
     root: PathBuf,
     scratch: PathBuf,
     _server: tokio::task::JoinHandle<()>,
@@ -144,6 +437,12 @@ fn handle(
     state: &Mutex<NodeState>,
     shutdowns: &AtomicU64,
 ) -> RpcReply {
+    if let Some(r) = handle_text(method, body, state) {
+        return r;
+    }
+    if let Some(r) = handle_files(method, body, root, state) {
+        return r;
+    }
     match method {
         gen::METHOD_NODE_STATUS => ok(gen::NodeStatus {
             version: NODE_VERSION.into(),
@@ -435,6 +734,7 @@ impl TestNode {
             port,
             shutdowns,
             ctx,
+            state,
             root,
             scratch,
             _server: server,
@@ -446,6 +746,11 @@ impl TestNode {
         Client::open(&self.scratch.join(name))
             .expect("client identity")
             .with_port(self.port)
+    }
+
+    /// How many fan threshold sets the stand-in took.
+    pub fn fan_sets(&self) -> u64 {
+        self.state.lock().unwrap().fan_sets
     }
 
     /// The console address to give the client.

@@ -1,10 +1,15 @@
 /* System notifications through libkernel's sceKernelSendNotificationRequest, the call the PS4
- * Payload SDK's hello_world sample uses. */
+ * Payload SDK's hello_world sample uses (and the helper's pairing code has used from the start).
+ * Each one shown is also kept in the helper's own list (notify_ring.h) for notif.list. */
 #include "notify.h"
 
+#include <pthread.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
+
+#include "notify_ring.h"
 
 typedef struct notify_request {
     char useless1[45];
@@ -13,14 +18,18 @@ typedef struct notify_request {
 
 int sceKernelSendNotificationRequest(int, notify_request_t *, size_t, int);
 
-void notify(const char *msg) {
-    static notify_request_t req; /* 3 KB: off the (small) thread stacks; calls are rare */
-    static volatile int busy;
-    if (__atomic_exchange_n(&busy, 1, __ATOMIC_ACQUIRE)) return; /* one at a time; a clash drops one */
+static pthread_mutex_t g_mu = PTHREAD_MUTEX_INITIALIZER;
+
+int notify(const char *msg) {
+    static notify_request_t req; /* 3 KB: off the (small) thread stacks; one call at a time */
+    int rc;
+    pthread_mutex_lock(&g_mu);
     memset(&req, 0, sizeof req);
     snprintf(req.message, sizeof req.message, "%s", msg ? msg : "");
-    (void)sceKernelSendNotificationRequest(0, &req, sizeof req, 0);
-    __atomic_store_n(&busy, 0, __ATOMIC_RELEASE);
+    rc = sceKernelSendNotificationRequest(0, &req, sizeof req, 0);
+    pthread_mutex_unlock(&g_mu);
+    notify_ring_add(msg ? msg : "", (uint64_t)time(NULL));
+    return rc;
 }
 
 void notifyf(const char *fmt, ...) {
@@ -29,5 +38,5 @@ void notifyf(const char *fmt, ...) {
     va_start(ap, fmt);
     (void)vsnprintf(msg, sizeof msg, fmt, ap);
     va_end(ap);
-    notify(msg);
+    (void)notify(msg);
 }

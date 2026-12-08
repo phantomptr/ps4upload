@@ -95,7 +95,9 @@ static struct {
     int (*register_patch)(bgft_download_param_ex_t *, int *); /* may be NULL: patches by URL off */
     int (*start)(int);
     int (*progress)(int, bgft_progress_t *);
-} B = { PTHREAD_MUTEX_INITIALIZER, 0, "", NULL, NULL, NULL, NULL, NULL, NULL };
+    int (*stop)(int);       /* may be NULL: cancel unavailable */
+    int (*unregister)(int); /* may be NULL: a stopped task stays listed on the PS4 */
+} B = { PTHREAD_MUTEX_INITIALIZER, 0, "", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
 
 static int reply(uint8_t *out, size_t cap, size_t *out_len, const char *fmt, ...) __attribute__((format(printf, 4, 5)));
 static int reply(uint8_t *out, size_t cap, size_t *out_len, const char *fmt, ...) {
@@ -143,6 +145,9 @@ static int bgft_ready(void) {
                  B.register_patch ? "found" : "MISSING");
     B.start = (int (*)(int))sym(h, "sceBgftServiceDownloadStartTask");
     B.progress = (int (*)(int, bgft_progress_t *))sym(h, "sceBgftServiceDownloadGetProgress");
+    B.stop = (int (*)(int))sym(h, "sceBgftServiceDownloadStopTask");
+    B.unregister = (int (*)(int))sym(h, "sceBgftServiceIntDownloadUnregisterTask");
+    start_tracef("SONY bgft stop %s, unregister %s", B.stop ? "found" : "MISSING", B.unregister ? "found" : "MISSING");
     if (!B.init || !B.register_local || !B.start || !B.progress) {
         snprintf(B.why, sizeof B.why, "the installer library lacks a call (%d%d%d%d)", !!B.init, !!B.register_local,
                  !!B.start, !!B.progress);
@@ -337,6 +342,44 @@ static int uninstall(const char *body, size_t len, uint8_t *out, size_t cap, siz
     fprintf(stderr, "[install] uninstall %s %s: rc=0x%x\n", patch ? "patch" : "game", tid, (unsigned)rc);
     if (rc != 0) return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"refused\",\"code\":\"0x%08x\"}", (unsigned)rc);
     return reply(out, cap, out_len, "{\"ok\":true,\"title_id\":\"%s\"}", tid);
+}
+
+/* install.cancel (213) {"task":n}: stops an install the PS4 accepted (one this helper started:
+ * the installer has the task only after a start) and takes it off the PS4's download list, as
+ * the PS4's own Cancel does. Stop through sceBgftServiceDownloadStopTask, then
+ * sceBgftServiceIntDownloadUnregisterTask (only when the stop answered 0); both looked up at run
+ * time like the other installer calls, so a firmware without them answers unavailable and nothing
+ * is called. Both take the 32-bit task id and return an int, as the OpenOrbis toolchain declares
+ * them (include/orbis/Bgft.h: int32_t sceBgftServiceDownloadStopTask(OrbisBgftTaskId),
+ * int32_t sceBgftServiceIntDownloadUnregisterTask(OrbisBgftTaskId)), and PS4 package installers
+ * call them stop first, then unregister.
+ *   -> {ok:true, task, unregistered} | {ok:false, err: bad_request|no_task|unavailable|refused, code} */
+int install_cancel_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len) {
+    long long task;
+    int rc, rc_un = -1;
+    if (apps_json_int(body, len, "task", &task) != 0 || task < 0 || task > 0x7fffffff)
+        return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"bad_request\"}");
+    pthread_mutex_lock(&B.mu);
+    if (B.state != 1) { /* nothing was started through the installer since the helper started */
+        pthread_mutex_unlock(&B.mu);
+        return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"no_task\"}");
+    }
+    if (!B.stop) {
+        pthread_mutex_unlock(&B.mu);
+        return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"unavailable\",\"why\":\"the installer cannot stop a task\"}");
+    }
+    start_tracef("SONY bgft stop task %lld begin", task);
+    rc = B.stop((int)task);
+    start_tracef("SONY bgft stop task %lld end rc=0x%x", task, (unsigned)rc);
+    if (rc == 0 && B.unregister) {
+        start_tracef("SONY bgft unregister task %lld begin", task);
+        rc_un = B.unregister((int)task);
+        start_tracef("SONY bgft unregister task %lld end rc=0x%x", task, (unsigned)rc_un);
+    }
+    pthread_mutex_unlock(&B.mu);
+    fprintf(stderr, "[install] cancel task %lld: stop rc=0x%x unregister rc=0x%x\n", task, (unsigned)rc, (unsigned)rc_un);
+    if (rc != 0) return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"refused\",\"code\":\"0x%08x\"}", (unsigned)rc);
+    return reply(out, cap, out_len, "{\"ok\":true,\"task\":%lld,\"unregistered\":%s}", task, rc_un == 0 ? "true" : "false");
 }
 
 int install_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len) {

@@ -8,4 +8,7 @@
 
 int install_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len);
 
+/* install.cancel (213) {"task":n} -> {ok, task, unregistered} | {ok:false, err, code}: see install.c. */
+int install_cancel_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len);
+
 #endif
