@@ -7,12 +7,13 @@
 #   scripts/release/verify-release.sh vX.Y.Z --promote  # check, then make it the latest release
 #
 # Checks that the release exists, is not a draft, and carries every file in
-# scripts/release/expected-assets.sh, none of them empty. Files on the release that the list does
-# not name are printed and left alone. publish.yml's verify job runs this with --deep after every
-# release.
+# scripts/release/expected-assets.sh, none of them empty. The optional files (the phone apps and
+# the iOS source: expected-assets.sh --optional) are listed when present and noted when not; they
+# do not fail the check. Files on the release that neither list names are printed and left alone.
+# publish.yml's verify job runs this with --deep after every release.
 #
 # --deep downloads SHA256SUMS and the helper ELF (both small): SHA256SUMS must name every
-# expected file, the ELF must match its line, and `gh attestation verify` must find the signed
+# expected file and every optional file on the release, the ELF must match its line, and `gh attestation verify` must find the signed
 # build provenance publish.yml recorded for it (a gh too old for that command is reported, not
 # failed).
 #
@@ -38,6 +39,7 @@ version="${tag#v}"
 here="$(cd "$(dirname "$0")" && pwd)"
 
 expected="$("$here/expected-assets.sh" "$version")"
+optional="$("$here/expected-assets.sh" --optional "$version")"
 
 json="$(gh release view "$tag" --json isPrerelease,isDraft,url,assets 2>&1)" || {
   echo "verify-release: no release $tag ($json)" >&2
@@ -70,7 +72,22 @@ while IFS= read -r name; do
   fi
 done <<<"$expected"
 
-extra="$(cut -f1 <<<"$assets" | grep -vxF -f <(printf '%s\n' "$expected") || true)"
+# Optional files on the release join the checksum check below.
+present_optional=""
+while IFS= read -r name; do
+  [[ -n "$name" ]] || continue
+  size="$(awk -F'\t' -v n="$name" '$1 == n { print $2 }' <<<"$assets")"
+  if [[ -z "$size" ]]; then
+    echo "note  no $name (optional: that phone build failed or was skipped)"
+  elif [[ "$size" == 0 ]]; then
+    echo "FAIL  empty: $name"; fail=1
+  else
+    printf 'ok    %10s  %s (optional)\n' "$(human "$size")" "$name"
+    present_optional+="$name"$'\n'
+  fi
+done <<<"$optional"
+
+extra="$(cut -f1 <<<"$assets" | grep -vxF -f <(printf '%s\n%s\n' "$expected" "$optional") || true)"
 if [[ -n "$extra" ]]; then
   echo "note  not in expected-assets.sh (left alone):"
   while IFS= read -r x; do echo "        $x"; done <<<"$extra"
@@ -87,7 +104,7 @@ if (( deep )) && (( ! fail )); then
       if ! awk '{ sub(/^\*/, "", $2); print $2 }' "$work/SHA256SUMS" | grep -qxF "$name"; then
         echo "FAIL  SHA256SUMS does not list $name"; fail=1
       fi
-    done <<<"$expected"
+    done < <(printf '%s\n%s' "$expected" "$present_optional")
     want="$(awk -v n="$elf" '{ f = $2; sub(/^\*/, "", f) } f == n { print $1 }' "$work/SHA256SUMS")"
     if command -v sha256sum >/dev/null; then
       got="$(sha256sum "$work/$elf" | cut -d' ' -f1)"
