@@ -140,7 +140,7 @@ int main(void) {
     assert(reg_scan_redacted(0x14010000u, 1) == 0);
     assert(reg_scan_redacted(0x42800100u, 1) == 1);  /* Remote Play 2 */
     assert(reg_scan_redacted(0x09010000u, 0) == 0);  /* accessibility */
-    assert(reg_scan_redacted(0x07800400u, 0) == 1);  /* the PS4's account id (binary) */
+    assert(reg_scan_redacted(0x07800400u, 0) == 1);  /* 0x0400: hidden on the PS4 too */
     assert(reg_scan_redacted(0x07810400u, 1) == 1);  /* ... in any user's slot, whatever its type */
 
     /* Bad requests and the cap. */

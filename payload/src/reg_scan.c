@@ -28,7 +28,7 @@ int reg_scan_redacted(uint32_t key, int is_int) {
     uint32_t cat = key >> 24;
     if (user_block(key)) {
         uint32_t off = key & 0xFFFFu;
-        if (off >= 0x0300u && off < 0x0500u) return 1; /* passcode, and the PS4's account id (0x0400) */
+        if (off >= 0x0300u && off < 0x0500u) return 1; /* passcode, and 0x0400 (no PS4 key known; kept hidden) */
         if (is_int) return 0;
         if (off >= 0x0500u && off < 0x0700u) return 1;
         if (off >= 0x7800u && off < 0x7900u) return 1;

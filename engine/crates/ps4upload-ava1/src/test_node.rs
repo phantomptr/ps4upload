@@ -38,6 +38,9 @@ struct FakeJob {
     cause: Option<String>,
 }
 
+/// A stand-in user's account keys: (account id, NP/env, login_flag).
+type AccountKeys = (Option<String>, Option<String>, Option<i64>);
+
 #[derive(Default)]
 struct NodeState {
     jobs: Vec<FakeJob>,
@@ -51,6 +54,8 @@ struct NodeState {
     /// The fan threshold `hw.fan_threshold` holds, and how many sets it took.
     fan: Option<i64>,
     fan_sets: u64,
+    /// Account state per user slot 1 and 2 (slot 2 starts activated): (account id, env, flag).
+    accounts: Option<[AccountKeys; 2]>,
 }
 
 /// The stand-in PS4's processes: (pid, name, kind, protected).
@@ -342,6 +347,56 @@ fn handle_text(method: u16, body: &[u8], state: &Mutex<NodeState>) -> Option<Rpc
             };
             text(
                 json!({ "ok": true, "probed": 4096, "found": entries.len(), "next": next, "elapsed_ms": 5, "entries": entries }),
+            )
+        }
+        gen::METHOD_USER_LIST | gen::METHOD_PROFILE_ACTIVATE => {
+            let mut st = state.lock().unwrap();
+            let acc = st.accounts.get_or_insert_with(|| {
+                [
+                    (None, None, None),
+                    (Some("1111111111111111".into()), Some("np".into()), Some(6)),
+                ]
+            });
+            let view = |a: &(Option<String>, Option<String>, Option<i64>)| json!({ "account_id": a.0, "np_env": a.1, "login_flag": a.2 });
+            if method == gen::METHOD_USER_LIST {
+                let users: Vec<_> = acc
+                    .iter()
+                    .enumerate()
+                    .map(|(i, a)| json!({ "slot": i + 1, "user_id": 0x1000_0001 + i, "name": format!("User{}", i + 1),
+                                          "state": view(a), "activated": a.0.is_some() && a.1.as_deref() == Some("np") }))
+                    .collect();
+                return Some(text(json!({ "ok": true, "users": users })));
+            }
+            let slot = b["slot"].as_u64().unwrap_or(0) as usize;
+            if !(1..=2).contains(&slot) {
+                return Some(text(
+                    json!({ "ok": false, "err": "no_user", "key": "0x07800100", "code": "0x00000000" }),
+                ));
+            }
+            let before = view(&acc[slot - 1]);
+            let a = &mut acc[slot - 1];
+            match b["op"].as_str() {
+                Some("activate") => {
+                    a.0 = b["account_id"].as_str().map(String::from);
+                    a.1 = Some("np".into());
+                    a.2 = Some(6);
+                }
+                Some("restore") => {
+                    if let Some(h) = b["account_id"].as_str() {
+                        a.0 = Some(h.into());
+                    }
+                    if let Some(e) = b["np_env"].as_str() {
+                        a.1 = Some(e.into());
+                    }
+                    if let Some(f) = b["login_flag"].as_i64() {
+                        a.2 = Some(f);
+                    }
+                }
+                _ => return Some(text(json!({ "ok": false, "err": "bad_request" }))),
+            }
+            let after = view(a);
+            text(
+                json!({ "ok": true, "slot": slot, "user_id": 0x1000_0000 + slot, "before": before, "after": after }),
             )
         }
         gen::METHOD_HW_FAN_THRESHOLD => {

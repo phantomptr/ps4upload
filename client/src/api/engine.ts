@@ -3728,3 +3728,139 @@ export async function extractZip(
   if (!job) throw new EngineError("bad_response", "the engine did not answer a job");
   return job;
 }
+
+// ---------------------------------------------------------------- Users and offline activation
+
+export interface Ps4User {
+  slot: number;
+  userId: number;
+  name: string;
+  /** 16 hex digits, or null when the user has none. */
+  accountId: string | null;
+  activated: boolean;
+}
+
+export async function listUsers(addr: string, opts?: RequestOptions): Promise<Ps4User[]> {
+  const json = obj(await request(`/api/ps4/users?addr=${q(addr)}`, opts));
+  const list = Array.isArray(json.users) ? json.users : [];
+  const out: Ps4User[] = [];
+  for (const u of list) {
+    const o = obj(u);
+    if (typeof o.slot !== "number") continue;
+    const state = obj(o.state);
+    out.push({
+      slot: o.slot,
+      userId: num(o.user_id),
+      name: typeof o.name === "string" ? o.name : "",
+      accountId: typeof state.account_id === "string" && /^[0-9a-f]{16}$/i.test(state.account_id) && !/^0+$/.test(state.account_id) ? state.account_id : null,
+      activated: o.activated === true,
+    });
+  }
+  return out;
+}
+
+/** Offline activation of one user (a backup is kept first); the account id written. */
+export async function activateUser(
+  addr: string,
+  slot: number,
+  accountId?: string,
+  replace = false,
+  opts?: RequestOptions,
+): Promise<{ accountId: string; backup: string }> {
+  const json = obj(
+    await request("/api/ps4/users/activate", {
+      method: "POST",
+      json: { addr, slot, ...(accountId ? { account_id: accountId } : {}), replace },
+      ...opts,
+    }),
+  );
+  return { accountId: str(obj(json.after), "account_id") ?? "", backup: str(json, "backup") ?? "" };
+}
+
+export interface AccountBackup {
+  name: string;
+  slot: number;
+  user: string;
+  takenUnixMs: number;
+  accountIdWritten: string;
+  before: { accountId: string | null };
+}
+
+export async function listAccountBackups(addr: string, opts?: RequestOptions): Promise<AccountBackup[]> {
+  const json = obj(await request(`/api/ps4/users/backups?addr=${q(addr)}`, opts));
+  const list = Array.isArray(json.backups) ? json.backups : [];
+  return list.map((v) => {
+    const o = obj(v);
+    return {
+      name: str(o, "name") ?? "",
+      slot: num(o.slot),
+      user: typeof o.user === "string" ? o.user : "",
+      takenUnixMs: num(o.taken_unix_ms),
+      accountIdWritten: str(o, "account_id_written") ?? "",
+      before: { accountId: str(obj(o.before), "account_id") ?? null },
+    };
+  }).filter((b) => b.name);
+}
+
+/** Puts back a user's account keys from a backup. */
+export async function restoreAccountBackup(addr: string, backup: string, opts?: RequestOptions): Promise<void> {
+  await request("/api/ps4/users/restore", { method: "POST", json: { addr, backup }, ...opts });
+}
+
+// ---------------------------------------------------------------- Console backup, missing games
+
+export interface ConsoleBackupStatus {
+  id: string;
+  state: "running" | "done" | "failed" | "cancelled";
+  step: string;
+  files: number;
+  bytes: number;
+  folder: string;
+  error?: string;
+  skipped: string[];
+}
+
+function parseConsoleBackup(v: unknown): ConsoleBackupStatus {
+  const o = obj(v);
+  const state = o.state === "done" || o.state === "failed" || o.state === "cancelled" ? o.state : "running";
+  return {
+    id: str(o, "id") ?? "",
+    state,
+    step: str(o, "step") ?? "users",
+    files: num(o.files),
+    bytes: num(o.bytes),
+    folder: str(o, "folder") ?? "",
+    error: str(o, "error"),
+    skipped: Array.isArray(o.skipped) ? o.skipped.filter((x): x is string => typeof x === "string") : [],
+  };
+}
+
+/** Starts a backup of the PS4 to this computer (read only on the PS4). */
+export async function startConsoleBackup(addr: string, opts?: RequestOptions): Promise<ConsoleBackupStatus> {
+  return parseConsoleBackup(await request("/api/ps4/backup", { method: "POST", json: { addr }, ...opts }));
+}
+
+export async function consoleBackupStatus(id: string, opts?: RequestOptions): Promise<ConsoleBackupStatus> {
+  return parseConsoleBackup(await request(`/api/ps4/backup/${q(id)}`, opts));
+}
+
+export async function cancelConsoleBackup(id: string, opts?: RequestOptions): Promise<void> {
+  await request(`/api/ps4/backup/${q(id)}/cancel`, { method: "POST", ...opts });
+}
+
+export interface MissingGame {
+  titleId: string;
+  location: string;
+}
+
+/** Installed games the home screen does not list (read only). */
+export async function findMissingGames(addr: string, opts?: RequestOptions): Promise<MissingGame[]> {
+  const json = obj(await request(`/api/ps4/games/missing?addr=${q(addr)}`, { timeoutMs: 60_000, ...opts }));
+  const list = Array.isArray(json.missing) ? json.missing : [];
+  return list
+    .map((m) => {
+      const o = obj(m);
+      return { titleId: str(o, "title_id") ?? "", location: str(o, "location") ?? "internal" };
+    })
+    .filter((g) => g.titleId);
+}

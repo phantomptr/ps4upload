@@ -272,6 +272,12 @@ PS4Upload builds on these open-source projects (their licence texts are in [LICE
   archives
 * The [PS4 Payload SDK](https://github.com/ps4-payload-dev/sdk) — the toolchain the PS4 helper is
   built with
+* Offline account activation: [PS4OfflineAccountActivator](https://github.com/charlyzard/PS4OfflineAccountActivator)
+  (charlyzard), [apollo-ps4](https://github.com/bucanero/apollo-ps4) (bucanero, GPL-3.0),
+  [ps4-web-activator](https://github.com/sleirsgoevy/ps4-web-activator) (sleirsgoevy) and
+  [p5-manager](https://github.com/quatrixone/p5-manager) (quatrixone) — which registry keys a PS4
+  user's offline activation writes (account id, NP/env, login flag), which
+  `payload/src/accounts.c` writes itself; no code is taken from them
 * PS4 fan control: [ps4fancontrol](https://github.com/Ps3itaTeam/ps4fancontrol) (Ps3itaTeam,
   GPL-3.0) and its fork by [JKeyRandom](https://github.com/JKeyRandom/ps4fancontrol) (GPL-3.0),
   [payload-fan-control-ps4](https://github.com/grimstatic/payload-fan-control-ps4) (grimstatic) and

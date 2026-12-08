@@ -58,6 +58,25 @@ export function defaultAnswer(path: string): Answer {
       return { body: { job: "c0ffee00c0ffee00c0ffee00c0ffee00" } };
     case "/api/ps4/fs/move":
       return { body: { ok: true, moved: true } };
+    case "/api/ps4/users":
+      return {
+        body: {
+          ok: true,
+          users: [
+            { slot: 1, user_id: 268435457, name: "Player", state: { account_id: null, np_env: null, login_flag: null }, activated: false },
+          ],
+        },
+      };
+    case "/api/ps4/users/activate":
+      return { body: { ok: true, slot: 1, before: {}, after: { account_id: "0123456789abcdef", np_env: "np", login_flag: 6 }, backup: "1765000000000-slot1.json" } };
+    case "/api/ps4/users/backups":
+      return { body: { backups: [] } };
+    case "/api/ps4/backup":
+      return { body: { id: "b1", state: "running", step: "saves", files: 3, bytes: 4096, folder: "/tmp/console-backups/x", skipped: [] } };
+    case "/api/ps4/backup/b1":
+      return { body: { id: "b1", state: "done", step: "done", files: 12, bytes: 1048576, folder: "/tmp/console-backups/x", skipped: [] } };
+    case "/api/ps4/games/missing":
+      return { body: { missing: [{ title_id: "CUSA00002", location: "internal" }], folders: 3, listed: 2 } };
     case "/api/ps4/fs/extract":
       return { body: { job: "c0ffee00c0ffee00c0ffee00c0ffee01" } };
     case "/api/ps4/fs/chmod":

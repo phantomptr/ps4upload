@@ -132,6 +132,14 @@ async fn collect(
     Ok(out)
 }
 
+/// Every user's saves on the PS4 (for the console backup).
+pub(crate) async fn collect_all(
+    c: &Client,
+    addr: &str,
+) -> Result<Vec<TitleSaves>, ava1::Ava1Error> {
+    collect(c, addr, None).await
+}
+
 #[derive(Deserialize)]
 pub struct SavesQuery {
     #[serde(alias = "host", alias = "console")]

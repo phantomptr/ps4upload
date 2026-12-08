@@ -182,6 +182,34 @@ both (`cleaned` says whether the PS4's copy went). It ignores the upload speed l
 
 Not tried on a PS4 yet. An older helper answers these with 501 `unsupported`.
 
+## Users and offline activation
+
+| Route | Answer |
+|---|---|
+| `GET /api/ps4/users?addr=` | `{"ok":true,"users":[{"slot","user_id","name","state":{"account_id":"<16 hex>"\|null,"np_env","login_flag"},"activated":bool}]}`: the local users in registry slots 1-16 (read only) |
+| `POST /api/ps4/users/activate` `{"addr","slot","account_id"?,"replace"?}` | `{"ok":true,"slot","user_id","before","after","backup"}`: offline activation of one user. Three registry keys of that slot are written, as the public PS4 offline activators write them (charlyzard's PS4OfflineAccountActivator, for 9.00; apollo-ps4 `offline_act.c`; ps4-web-activator; p5-manager's offact-ps4): `0x07800500` account id (8 bytes; random unless given), `0x0780B007` NP/env `"np"`, `0x07800800` login_flag `6` (each + `(slot-1)*0x10000`). Before any write the engine saves what the slot holds to `account-backups/` in its data folder (no data folder: 503, nothing changed); the helper reads each write back and puts the old values back when one does not stick (409 `refused`). A user that already has an account id (maybe a real PSN account): 409 `already_activated` unless `replace`. No user there: 404 `not_found`. The PS4 may need a restart. Not tried on a PS4 yet |
+| `POST /api/ps4/users/restore` `{"addr","backup"}` | the helper's `{"ok":true,"slot","before","after"}`: puts back what the backup recorded (only the values the PS4 had then; a key it did not have stays: 409 `nothing_to_restore` when there is nothing) |
+| `GET /api/ps4/users/backups?addr=` | `{"backups":[{"name","slot","user","taken_unix_ms","account_id_written","before"}]}`, newest first |
+
+## Backup before a reset, and games missing from the home screen
+
+| Route | Answer |
+|---|---|
+| `POST /api/ps4/backup` `{"addr","dest"?}` | 202 and the status with its `id`: copies to this computer (default `<data folder>/console-backups/<addr>/<YYYYMMDD-HHMMSS>/`) every user's saves (`saves/<title>/<stamp>/<user>/`, the layout Saves › Restore reads), `users.json` (the local users and their account keys), `registry.json` (the users' blocks and the system and accessibility settings, secrets only as a hash), `system/` (`/system_data/priv/mms/app.db`, `addcont.db`, `av_content_bg.db`, `/system_data/priv/home/`, `/user/settings/`, as they are, for reference) and `RESTORE.md`, a checklist of steps to do by hand. Only reads on the PS4. Another backup of this PS4 running: 409 `busy` |
+| `GET /api/ps4/backup/{id}` | `{"id","addr","state":"running"\|"done"\|"failed"\|"cancelled","step","files","bytes","folder","error","skipped":[paths]}` |
+| `POST /api/ps4/backup/{id}/cancel` | the status; it stops after the file it is copying |
+| `GET /api/ps4/games/missing?addr=` | `{"missing":[{"title_id","location":"internal"\|"extended"}],"folders","listed"}`: game folders in `/user/app` (and `/mnt/ext0\|1/user/app`) whose title the home screen's `app.db` does not list, after Rebuild Database for example. Read only: putting a game back means writing rows into app.db with firmware-specific columns (as some PS4 tools do), which the app leaves alone |
+
+Nothing in a backup is written back to the PS4 by the app: RESTORE.md lists the steps (users in
+the same order, jailbreak and helper, offline activation with the same account ID, games, then
+Saves › Restore per game). Not tried on a PS4 yet.
+
+Left out on the PS4: renaming a user, creating or deleting one, avatars, and backing up or
+restoring the PSN sign-in data: no public PS4 source shows how, so nothing writes them. Trophy
+repair is left out too: the public PS4 tools patch `trophy_local.db` (raw bytes, or SQLite the
+helper does not carry) and that is not something to do untested. Re-registering games in app.db
+after Rebuild Database is a read-only report instead (below).
+
 ## The PS4's registry (read only)
 
 | Route | Answer |
@@ -803,7 +831,10 @@ assistant connected to it can do whatever you can on your PS4.
 | Stopping an install | `install_cancel_on_console` |
 | The registry (read only) | `registry_read`, `registry_snapshot`, `registry_snapshots`, `registry_diff` |
 | Kernel log and clock | `logs_kernel`, `hw_clock` |
-| Fan | `hw_fan_threshold` |
+| Users | `users_list`, `profile_activate`, `profile_restore`, `profile_backups` |
+| Backup before a reset | `console_backup_start`, `console_backup_status`, `console_backup_cancel`, `games_missing` |
+| Fan | `profile_activate`, `profile_restore` | Write a user's account keys in the PS4's registry (offline activation, or putting the old ones back) |
+| `hw_fan_threshold` |
 | Anything else | `api_catalog` (find a route), `api_describe` (one route from the OpenAPI document), `api_request` (call it) |
 
 Resources: `ps4upload://catalog` (every route), `ps4upload://openapi` (the document above),

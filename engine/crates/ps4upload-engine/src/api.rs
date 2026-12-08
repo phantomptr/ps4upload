@@ -697,6 +697,16 @@ pub(crate) async fn text_call_value(
             "unsupported",
             "the PS4 does not offer that here",
         ),
+        "no_user" => api_err(
+            StatusCode::NOT_FOUND,
+            "not_found",
+            "no user in that slot on the PS4",
+        ),
+        "readback_mismatch" => api_err(
+            StatusCode::CONFLICT,
+            "refused",
+            "the PS4 did not keep the change: what was there before was put back",
+        ),
         "changed" => api_err(
             StatusCode::CONFLICT,
             "changed",

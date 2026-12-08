@@ -1,0 +1,437 @@
+//! A backup of a PS4 before a reset, to this computer: every user's saves (in the layout Saves ›
+//! Restore reads), the users' system folders, the home screen's databases, the local users and
+//! their account keys, and the users' and system settings from the registry (secrets only as a
+//! hash), with a restore checklist. Only reads on the PS4: nothing there is written, and the
+//! restore is the person's own steps (the checklist), never a blind write back.
+//!
+//! `POST /api/ps4/backup` starts it as a job in the engine; `GET /api/ps4/backup/{id}` follows it;
+//! `POST /api/ps4/backup/{id}/cancel` stops it.
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
+
+use axum::extract::{Path as UrlPath, State};
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+use axum::Json;
+use ps4upload_ava1::{gen, Client};
+use serde::Deserialize;
+use serde_json::{json, Value};
+
+use crate::{api_err, AppState};
+
+/// System files and folders copied as they are (read with the unsafe-read flag; never written).
+const SYSTEM_FILES: &[&str] = &[
+    "/system_data/priv/mms/app.db",
+    "/system_data/priv/mms/addcont.db",
+    "/system_data/priv/mms/av_content_bg.db",
+];
+const SYSTEM_DIRS: &[&str] = &["/system_data/priv/home", "/user/settings"];
+/// A copied system folder holds at most this much (it is small; anything bigger is left out).
+const SYSTEM_DIR_MAX: u64 = 512 << 20;
+
+#[derive(Debug, Clone, Default)]
+struct Job {
+    addr: String,
+    state: &'static str,
+    step: &'static str,
+    files: u64,
+    bytes: u64,
+    folder: String,
+    error: Option<String>,
+    skipped: Vec<String>,
+}
+
+type Jobs = Mutex<HashMap<String, (Job, Arc<AtomicBool>)>>;
+
+fn jobs() -> &'static Jobs {
+    static J: OnceLock<Jobs> = OnceLock::new();
+    J.get_or_init(Mutex::default)
+}
+
+fn view(id: &str, j: &Job) -> Value {
+    json!({
+        "id": id,
+        "addr": j.addr,
+        "state": j.state,
+        "step": j.step,
+        "files": j.files,
+        "bytes": j.bytes,
+        "folder": j.folder,
+        "error": j.error,
+        "skipped": j.skipped,
+    })
+}
+
+fn update(id: &str, f: impl FnOnce(&mut Job)) {
+    if let Some((j, _)) = jobs().lock().unwrap_or_else(|e| e.into_inner()).get_mut(id) {
+        f(j);
+    }
+}
+
+#[derive(Deserialize)]
+pub struct StartBody {
+    #[serde(alias = "host", alias = "console")]
+    pub addr: Option<String>,
+    /// A folder on this computer; default `<data folder>/console-backups`.
+    pub dest: Option<String>,
+}
+
+/// `POST /api/ps4/backup {addr, dest?}` → the job's status with its `id` (202). Another backup
+/// of this PS4 running: 409 `busy`.
+pub async fn start(State(st): State<AppState>, Json(b): Json<StartBody>) -> Response {
+    let Some(addr) = crate::need_addr(b.addr) else {
+        return api_err(StatusCode::BAD_REQUEST, "bad_request", "addr is the PS4");
+    };
+    let Some(c) = st.client.clone() else {
+        return crate::no_client();
+    };
+    let base = match b.dest.filter(|d| !d.trim().is_empty()) {
+        Some(d) => PathBuf::from(d.trim()),
+        None => match st.data_dir.clone() {
+            Some(d) => d.join("console-backups"),
+            None => {
+                return api_err(
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    "internal",
+                    "no data folder: name a folder (dest) for the backup",
+                )
+            }
+        },
+    };
+    let safe: String = addr
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '.' || c == '-' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    let folder = base.join(safe).join(crate::saves::chrono_like_stamp());
+    let id = ava1::hex::encode(&ava1::keys::random_bytes::<8>().unwrap_or([7; 8]));
+    let cancel = Arc::new(AtomicBool::new(false));
+    {
+        let mut m = jobs().lock().unwrap_or_else(|e| e.into_inner());
+        if m.values()
+            .any(|(j, _)| j.addr == addr && j.state == "running")
+        {
+            return api_err(
+                StatusCode::CONFLICT,
+                "busy",
+                "a backup of this PS4 is already running",
+            );
+        }
+        let job = Job {
+            addr: addr.clone(),
+            state: "running",
+            step: "users",
+            folder: folder.display().to_string(),
+            ..Job::default()
+        };
+        m.insert(id.clone(), (job, cancel.clone()));
+    }
+    ps4upload_core::clog!(
+        Info,
+        "backup",
+        "console backup of {addr} into {}",
+        folder.display()
+    );
+    let (st2, id2) = (st.clone(), id.clone());
+    tokio::spawn(async move {
+        let r = run(&st2, &c, &addr, &folder, &id2, &cancel).await;
+        update(&id2, |j| match r {
+            Ok(()) => j.state = "done",
+            Err(e) if cancel.load(Ordering::Relaxed) => {
+                j.state = "cancelled";
+                j.error = Some(e);
+            }
+            Err(e) => {
+                j.state = "failed";
+                j.error = Some(e);
+            }
+        });
+    });
+    let m = jobs().lock().unwrap_or_else(|e| e.into_inner());
+    let (j, _) = &m[&id];
+    (StatusCode::ACCEPTED, Json(view(&id, j))).into_response()
+}
+
+/// `GET /api/ps4/backup/{id}` → `{id, addr, state: "running"|"done"|"failed"|"cancelled", step,
+/// files, bytes, folder, error, skipped}`.
+pub async fn status(UrlPath(id): UrlPath<String>) -> Response {
+    let m = jobs().lock().unwrap_or_else(|e| e.into_inner());
+    match m.get(&id) {
+        Some((j, _)) => Json(view(&id, j)).into_response(),
+        None => api_err(StatusCode::NOT_FOUND, "not_found", "no such backup"),
+    }
+}
+
+/// `POST /api/ps4/backup/{id}/cancel` → the status; the backup stops after the file it copies.
+pub async fn cancel(UrlPath(id): UrlPath<String>) -> Response {
+    let m = jobs().lock().unwrap_or_else(|e| e.into_inner());
+    match m.get(&id) {
+        Some((j, c)) => {
+            c.store(true, Ordering::Relaxed);
+            Json(view(&id, j)).into_response()
+        }
+        None => api_err(StatusCode::NOT_FOUND, "not_found", "no such backup"),
+    }
+}
+
+fn mkdirs(p: &Path) -> Result<(), String> {
+    std::fs::create_dir_all(p).map_err(|e| format!("{}: {e}", p.display()))
+}
+
+/// Copies one PS4 file into `to` (read only on the PS4).
+async fn copy(c: &Client, addr: &str, from: &str, to: &Path) -> Result<u64, String> {
+    if let Some(d) = to.parent() {
+        mkdirs(d)?;
+    }
+    let mut out = Vec::new();
+    let mut off = 0u64;
+    loop {
+        let r = c
+            .fs_read_flags(addr, from, off, gen::FS_READ_MAX, gen::FSR_UNSAFE)
+            .await
+            .map_err(|e| format!("{from}: {e}"))?;
+        off += r.data.len() as u64;
+        out.extend_from_slice(&r.data);
+        if r.eof != 0 || r.data.is_empty() {
+            break;
+        }
+    }
+    std::fs::write(to, &out).map_err(|e| format!("{}: {e}", to.display()))?;
+    Ok(off)
+}
+
+/// Every file below `root` on the PS4 (no links followed), with sizes; None past `max` bytes.
+async fn tree(
+    c: &Client,
+    addr: &str,
+    root: &str,
+    max: u64,
+) -> Result<Option<Vec<(String, u64)>>, String> {
+    let mut out = Vec::new();
+    let mut total = 0u64;
+    let mut todo = vec![root.to_string()];
+    while let Some(dir) = todo.pop() {
+        let mut offset = 0u32;
+        loop {
+            let r = c
+                .fs_list(addr, &dir, offset, 500)
+                .await
+                .map_err(|e| format!("{dir}: {e}"))?;
+            offset += r.entries.len() as u32;
+            for e in r.entries {
+                let p = format!("{dir}/{}", e.name);
+                if e.kind == gen::ENTRY_DIR {
+                    todo.push(p);
+                } else if e.kind == gen::ENTRY_FILE {
+                    total += e.size;
+                    if total > max {
+                        return Ok(None);
+                    }
+                    out.push((p, e.size));
+                }
+            }
+            if r.more == 0 {
+                break;
+            }
+        }
+    }
+    Ok(Some(out))
+}
+
+/// The local path of PS4 path `p` below `base` (absolute names kept, made relative).
+fn local_of(base: &Path, p: &str) -> PathBuf {
+    base.join(p.trim_start_matches('/'))
+}
+
+async fn run(
+    st: &AppState,
+    c: &Client,
+    addr: &str,
+    folder: &Path,
+    id: &str,
+    cancel: &AtomicBool,
+) -> Result<(), String> {
+    let stop = || {
+        if cancel.load(Ordering::Relaxed) {
+            Err("cancelled".to_string())
+        } else {
+            Ok(())
+        }
+    };
+    mkdirs(folder)?;
+    let mut manifest = json!({ "console": addr, "created": crate::saves::chrono_like_stamp(), "engine": crate::VERSION });
+
+    // 1. The local users and their account keys (read only).
+    let users =
+        crate::api::text_call_value(st, Some(addr.to_string()), gen::METHOD_USER_LIST, json!({}))
+            .await
+            .ok();
+    let slots: Vec<u32> = users
+        .as_ref()
+        .and_then(|u| u["users"].as_array())
+        .map(|l| {
+            l.iter()
+                .filter_map(|u| u["slot"].as_u64())
+                .map(|s| s as u32)
+                .collect()
+        })
+        .unwrap_or_default();
+    std::fs::write(
+        folder.join("users.json"),
+        serde_json::to_vec_pretty(&users.clone().unwrap_or(Value::Null)).unwrap_or_default(),
+    )
+    .map_err(|e| e.to_string())?;
+    manifest["users"] = users.unwrap_or(Value::Null);
+
+    // 2. The users' and system settings from the registry (secrets as a hash only).
+    update(id, |j| j.step = "registry");
+    stop()?;
+    match crate::registry::read_items(st, addr, &crate::registry::plan_items(&slots, true)).await {
+        Ok(r) => {
+            let entries: Vec<&Value> = r.entries.values().collect();
+            std::fs::write(
+                folder.join("registry.json"),
+                serde_json::to_vec_pretty(
+                    &json!({ "slots": slots, "complete": r.complete, "entries": entries }),
+                )
+                .unwrap_or_default(),
+            )
+            .map_err(|e| e.to_string())?;
+        }
+        Err(_) => update(id, |j| {
+            j.skipped
+                .push("registry (this helper cannot read it)".into())
+        }),
+    }
+
+    // 3. Saves, in the layout Saves › Restore reads: saves/<title>/<stamp>/<user>/.
+    update(id, |j| j.step = "saves");
+    let stamp = crate::saves::chrono_like_stamp();
+    let titles = crate::saves::collect_all(c, addr)
+        .await
+        .map_err(|e| format!("saves: {e}"))?;
+    let mut by_title: HashMap<String, Vec<crate::saves::TitleSaves>> = HashMap::new();
+    for t in titles {
+        by_title.entry(t.title_id.clone()).or_default().push(t);
+    }
+    for (tid, ts) in &by_title {
+        stop()?;
+        let dir = folder.join("saves").join(tid).join(&stamp);
+        let (f, b) = crate::saves::backup_titles(c, addr, tid, ts, &dir, &stamp)
+            .await
+            .map_err(|(_, _, m)| m)?;
+        update(id, |j| {
+            j.files += u64::from(f);
+            j.bytes += b;
+        });
+    }
+
+    // 4. The home screen's databases and the users' system folders, as they are.
+    update(id, |j| j.step = "system");
+    for f in SYSTEM_FILES {
+        stop()?;
+        match copy(c, addr, f, &local_of(&folder.join("system"), f)).await {
+            Ok(n) => update(id, |j| {
+                j.files += 1;
+                j.bytes += n;
+            }),
+            Err(_) => update(id, |j| j.skipped.push((*f).to_string())),
+        }
+    }
+    for d in SYSTEM_DIRS {
+        stop()?;
+        match tree(c, addr, d, SYSTEM_DIR_MAX).await {
+            Ok(Some(files)) => {
+                for (p, _) in files {
+                    stop()?;
+                    match copy(c, addr, &p, &local_of(&folder.join("system"), &p)).await {
+                        Ok(n) => update(id, |j| {
+                            j.files += 1;
+                            j.bytes += n;
+                        }),
+                        Err(_) => update(id, |j| j.skipped.push(p.clone())),
+                    }
+                }
+            }
+            _ => update(id, |j| j.skipped.push((*d).to_string())),
+        }
+    }
+
+    // 5. What it holds, and the restore checklist.
+    let skipped = jobs()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(id)
+        .map(|(j, _)| j.skipped.clone())
+        .unwrap_or_default();
+    manifest["skipped"] = json!(skipped);
+    manifest["saves_titles"] = json!(by_title.keys().collect::<Vec<_>>());
+    std::fs::write(
+        folder.join("backup.json"),
+        serde_json::to_vec_pretty(&manifest).unwrap_or_default(),
+    )
+    .map_err(|e| e.to_string())?;
+    std::fs::write(folder.join("RESTORE.md"), checklist(&manifest)).map_err(|e| e.to_string())?;
+    update(id, |j| j.step = "done");
+    Ok(())
+}
+
+/// The restore checklist written next to the backup: the person's own steps, nothing automatic.
+pub fn checklist(manifest: &Value) -> String {
+    let mut users = String::new();
+    for u in manifest["users"]["users"].as_array().into_iter().flatten() {
+        let name = u["name"].as_str().unwrap_or("?");
+        let id = u["state"]["account_id"].as_str().unwrap_or("none");
+        users.push_str(&format!(
+            "   - {name} (slot {}): account ID {id}\n",
+            u["slot"]
+        ));
+    }
+    if users.is_empty() {
+        users.push_str("   - (the users could not be read)\n");
+    }
+    format!(
+        "# Restoring this PS4 after a reset\n\n\
+         This backup only holds copies. Nothing is written back to the PS4 by itself: follow these\n\
+         steps by hand, in order.\n\n\
+         1. Set up the PS4 again and create the same local users, in the same order:\n{users}\n\
+         2. Run the jailbreak and GoldHEN again, then send the helper from the app (Home).\n\
+         3. If a user was activated offline before, open Users in the app and activate it again\n   \
+            with the same account ID (listed above), so its saves and Remote Play keep working.\n\
+         4. Install your games again (Install, or Library).\n\
+         5. For each game, start it once so the user has a save folder, close it, then use Saves ›\n   \
+            Restore with the backup under `saves/<title>/`. Saves only go back to the same PS4.\n\
+         6. `system/` holds the home screen's databases, the users' system folders and settings as\n   \
+            they were: they are for reference and for a bug report. Do not copy them back onto the\n   \
+            PS4 by hand.\n\n\
+         Made by PS4Upload {} on {}.\n",
+        manifest["engine"].as_str().unwrap_or(""),
+        manifest["created"].as_str().unwrap_or("")
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_checklist_names_the_users_and_their_ids() {
+        let m = serde_json::json!({
+            "engine": "0.0.2",
+            "created": "20261208-120000",
+            "users": { "users": [{ "slot": 1, "name": "Player", "state": { "account_id": "0123456789abcdef" } }] },
+        });
+        let t = super::checklist(&m);
+        assert!(
+            t.contains("Player (slot 1): account ID 0123456789abcdef"),
+            "{t}"
+        );
+        assert!(t.contains("Nothing is written back to the PS4 by itself"));
+    }
+}

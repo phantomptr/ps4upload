@@ -47,6 +47,7 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
   protected: "err_protected",
   changed: "err_changed",
   too_large: "err_too_large",
+  already_activated: "err_already_activated",
   // Launching or closing a game while Settings › Experimental has it off.
   experimental_off: "err_experimental_off",
   // Remote Play pairing and sessions (the engine's rp.rs).

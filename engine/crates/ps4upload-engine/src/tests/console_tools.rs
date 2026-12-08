@@ -527,3 +527,143 @@ async fn a_zip_on_the_ps4_is_unpacked_as_a_job() {
         assert!(code == 400 || code == 403, "{code} {v}");
     }
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_user_is_activated_offline_with_a_backup_and_put_back() {
+    let node = TestNode::start().await;
+    let dir = TempDir::new("accounts");
+    let mut st = state(Some(node.client.clone()));
+    st.data_dir = Some(dir.0.clone());
+    let a = start(st).await;
+    let (code, v) = req(a, "GET", "/api/ps4/users?addr=127.0.0.1", b"").await;
+    assert_eq!(
+        (code, v["users"].as_array().map(Vec::len)),
+        (200, Some(2)),
+        "{v}"
+    );
+
+    // Slot 2 already has an account id: left alone without replace.
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/users/activate",
+        br#"{"addr":"127.0.0.1","slot":2}"#,
+    )
+    .await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (409, Some("already_activated")),
+        "{v}"
+    );
+    let (code, _) = req(
+        a,
+        "POST",
+        "/api/ps4/users/activate",
+        br#"{"addr":"127.0.0.1","slot":3}"#,
+    )
+    .await;
+    assert_eq!(code, 404);
+    let (code, _) = req(
+        a,
+        "POST",
+        "/api/ps4/users/activate",
+        br#"{"addr":"127.0.0.1","slot":1,"account_id":"xyz"}"#,
+    )
+    .await;
+    assert_eq!(code, 400);
+
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/users/activate",
+        br#"{"addr":"127.0.0.1","slot":1}"#,
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    let id = v["after"]["account_id"].as_str().unwrap().to_string();
+    assert_eq!(id.len(), 16);
+    assert_eq!(v["after"]["np_env"], "np");
+    let backup = v["backup"].as_str().unwrap().to_string();
+    let (_, v) = req(a, "GET", "/api/ps4/users/backups?addr=127.0.0.1", b"").await;
+    assert_eq!(v["backups"][0]["name"], backup.as_str(), "{v}");
+    assert_eq!(v["backups"][0]["account_id_written"], id.as_str());
+
+    // Undo: slot 1 had nothing before, so nothing can be put back for it.
+    let body = json!({"addr":"127.0.0.1","backup": backup}).to_string();
+    let (code, v) = req(a, "POST", "/api/ps4/users/restore", body.as_bytes()).await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (409, Some("nothing_to_restore")),
+        "{v}"
+    );
+    // Slot 2 replaced, then put back.
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/users/activate",
+        br#"{"addr":"127.0.0.1","slot":2,"account_id":"00000000000000aa","replace":true}"#,
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    let body = json!({"addr":"127.0.0.1","backup": v["backup"]}).to_string();
+    let (code, v) = req(a, "POST", "/api/ps4/users/restore", body.as_bytes()).await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["after"]["account_id"], "1111111111111111");
+    let (code, _) = req(
+        a,
+        "POST",
+        "/api/ps4/users/restore",
+        br#"{"addr":"127.0.0.1","backup":"../../etc"}"#,
+    )
+    .await;
+    assert_eq!(code, 400);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_console_backup_copies_saves_users_and_writes_a_checklist() {
+    let node = TestNode::start().await;
+    node.put(
+        "/user/home/10000001/savedata/CUSA00001/sdimg_SAVE0",
+        b"img".to_vec(),
+    );
+    node.put(
+        "/user/home/10000001/savedata/CUSA00001/SAVE0.bin",
+        b"key".to_vec(),
+    );
+    node.put(
+        "/system_data/priv/home/10000001/config.dat",
+        b"cfg".to_vec(),
+    );
+    let dir = TempDir::new("console-backup");
+    let mut st = state(Some(node.client.clone()));
+    st.data_dir = Some(dir.0.clone());
+    let a = start(st).await;
+    let (code, v) = req(a, "POST", "/api/ps4/backup", br#"{"addr":"127.0.0.1"}"#).await;
+    assert_eq!(code, 202, "{v}");
+    let id = v["id"].as_str().unwrap().to_string();
+    let mut last = v;
+    for _ in 0..200 {
+        let (_, v) = req(a, "GET", &format!("/api/ps4/backup/{id}"), b"").await;
+        last = v;
+        if last["state"] != "running" {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert_eq!(last["state"], "done", "{last}");
+    let folder = std::path::PathBuf::from(last["folder"].as_str().unwrap());
+    let restore = std::fs::read_to_string(folder.join("RESTORE.md")).unwrap();
+    assert!(restore.contains("User1 (slot 1)"), "{restore}");
+    assert!(folder.join("users.json").exists());
+    assert!(folder.join("registry.json").exists());
+    assert_eq!(
+        std::fs::read(folder.join("system/system_data/priv/home/10000001/config.dat")).unwrap(),
+        b"cfg"
+    );
+    let saves: Vec<_> = std::fs::read_dir(folder.join("saves/CUSA00001"))
+        .unwrap()
+        .collect();
+    assert_eq!(saves.len(), 1);
+    let (code, _) = req(a, "GET", "/api/ps4/backup/nope", b"").await;
+    assert_eq!(code, 404);
+}

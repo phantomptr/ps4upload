@@ -1,0 +1,346 @@
+//! The PS4's local users and offline account activation (`user.list`, `profile.activate`).
+//!
+//! Activation writes three registry keys of one user (the account id, `NP/env` = "np",
+//! `login_flag` = 6), as the public PS4 offline activators do (see the helper's accounts.h). The
+//! engine keeps a backup of what was there first, in its data folder, before anything is
+//! written; the helper reads each write back and puts the old values back when one does not
+//! stick; and a backup can be put back (`/restore`). A user that already has an account id is
+//! left alone unless `replace` is asked for, so a real PSN account is never overwritten by
+//! accident.
+
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use axum::extract::{Query, State};
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+use axum::Json;
+use ps4upload_ava1::gen;
+use serde::Deserialize;
+use serde_json::{json, Value};
+
+use crate::{api_err, AppState};
+
+const DIR: &str = "account-backups";
+
+#[derive(Deserialize)]
+pub struct AddrQuery {
+    #[serde(alias = "host", alias = "console")]
+    pub addr: Option<String>,
+}
+
+/// `GET /api/ps4/users?addr=` → `{ok:true, users:[{slot, user_id, name, state:{account_id,
+/// np_env, login_flag}, activated}]}`: the PS4's local users (registry slots 1-16), read only.
+pub async fn list(State(st): State<AppState>, Query(q): Query<AddrQuery>) -> Response {
+    crate::api::text_call_pub(&st, q.addr, gen::METHOD_USER_LIST, json!({})).await
+}
+
+/// 16 lowercase hex digits (the 64-bit id), or None.
+pub fn id_ok(hex: &str) -> bool {
+    hex.len() == 16 && hex.bytes().all(|b| b.is_ascii_hexdigit()) && hex.bytes().any(|b| b != b'0')
+}
+
+/// A new account id: random, never zero.
+pub fn new_id() -> Option<String> {
+    let b: [u8; 8] = ava1::keys::random_bytes().ok()?;
+    let v = u64::from_le_bytes(b) | 1;
+    Some(format!("{v:016x}"))
+}
+
+/// Where this PS4's backups go: `<data>/account-backups/<addr>` (the address made a safe name).
+fn backup_dir(st: &AppState, addr: &str) -> Option<PathBuf> {
+    let safe: String = addr
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '.' || c == '-' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    st.data_dir.as_deref().map(|d| d.join(DIR).join(safe))
+}
+
+fn now_ms() -> u128 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0)
+}
+
+fn write_json(path: &Path, v: &Value) -> std::io::Result<()> {
+    if let Some(d) = path.parent() {
+        std::fs::create_dir_all(d)?;
+    }
+    let tmp = path.with_extension("json.tmp");
+    std::fs::write(&tmp, serde_json::to_vec_pretty(v).unwrap_or_default())?;
+    std::fs::rename(&tmp, path)
+}
+
+/// A backup's file name: `<unix ms>-slot<N>.json`, nothing else.
+pub fn backup_name_ok(name: &str) -> bool {
+    let Some(stem) = name.strip_suffix(".json") else {
+        return false;
+    };
+    let Some((ms, slot)) = stem.split_once("-slot") else {
+        return false;
+    };
+    !ms.is_empty()
+        && ms.bytes().all(|b| b.is_ascii_digit())
+        && slot.parse::<u32>().is_ok_and(|s| (1..=16).contains(&s))
+}
+
+#[derive(Deserialize)]
+pub struct ActivateBody {
+    #[serde(alias = "host", alias = "console")]
+    pub addr: Option<String>,
+    pub slot: Option<u32>,
+    /// 16 hex digits; a new random one when left out.
+    pub account_id: Option<String>,
+    /// Write over an account id the user already has (a PSN account's own: it stops working).
+    #[serde(default)]
+    pub replace: bool,
+}
+
+/// `POST /api/ps4/users/activate {addr, slot, account_id?, replace?}` → `{ok:true, slot, user_id,
+/// before, after, backup}`: offline activation of one local user. What the three keys held is
+/// saved first as `backup` (in the engine's data folder; no data folder: 503). A user that
+/// already has an account id: 409 `already_activated` unless `replace`. No user in that slot:
+/// 404 `not_found`. A write the PS4 refused or that did not read back: 409 `refused` and the
+/// old values put back.
+pub async fn activate(State(st): State<AppState>, Json(b): Json<ActivateBody>) -> Response {
+    let Some(addr) = crate::need_addr(b.addr.clone()) else {
+        return api_err(StatusCode::BAD_REQUEST, "bad_request", "addr is the PS4");
+    };
+    let Some(slot) = b.slot.filter(|s| (1..=16).contains(s)) else {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "slot is the user's slot, 1 to 16",
+        );
+    };
+    let id = match b.account_id.as_deref().map(str::trim) {
+        Some(h) if id_ok(h) => h.to_ascii_lowercase(),
+        Some(_) => {
+            return api_err(
+                StatusCode::BAD_REQUEST,
+                "bad_request",
+                "account_id is 16 hex digits, not all zero",
+            )
+        }
+        None => match new_id() {
+            Some(h) => h,
+            None => {
+                return api_err(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "internal",
+                    "no random source",
+                )
+            }
+        },
+    };
+    let Some(dir) = backup_dir(&st, &addr) else {
+        return api_err(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "internal",
+            "the engine has no data folder for the backup taken before any change",
+        );
+    };
+    // What the PS4 has now: the user must be there, and is left alone when already activated.
+    let users = match crate::api::text_call_value(
+        &st,
+        Some(addr.clone()),
+        gen::METHOD_USER_LIST,
+        json!({}),
+    )
+    .await
+    {
+        Ok(v) => v,
+        Err(r) => return *r,
+    };
+    let Some(user) = users
+        .get("users")
+        .and_then(Value::as_array)
+        .and_then(|l| {
+            l.iter()
+                .find(|u| u["slot"].as_u64() == Some(u64::from(slot)))
+        })
+        .cloned()
+    else {
+        return api_err(
+            StatusCode::NOT_FOUND,
+            "not_found",
+            "no user in that slot on the PS4",
+        );
+    };
+    let had = user["state"]["account_id"].as_str().filter(|h| id_ok(h));
+    if had.is_some() && !b.replace {
+        return api_err(
+            StatusCode::CONFLICT,
+            "already_activated",
+            "this user already has an account id (maybe a PSN account's): nothing was changed",
+        );
+    }
+    let file = dir.join(format!("{}-slot{slot}.json", now_ms()));
+    let mut backup = json!({
+        "addr": addr,
+        "slot": slot,
+        "user": user,
+        "account_id_written": id,
+        "taken_unix_ms": now_ms() as u64,
+    });
+    if let Err(e) = write_json(&file, &backup) {
+        return api_err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "internal",
+            format!("the backup could not be written, so nothing was changed: {e}"),
+        );
+    }
+    ps4upload_core::clog!(
+        Info,
+        "accounts",
+        "activate slot {slot} on {addr} (backup {})",
+        file.display()
+    );
+    let v = match crate::api::text_call_value(
+        &st,
+        Some(addr.clone()),
+        gen::METHOD_PROFILE_ACTIVATE,
+        json!({ "op": "activate", "slot": slot, "account_id": id }),
+    )
+    .await
+    {
+        Ok(v) => v,
+        Err(r) => return *r,
+    };
+    backup["before"] = v["before"].clone();
+    backup["after"] = v["after"].clone();
+    let _ = write_json(&file, &backup);
+    let mut out = v;
+    out["backup"] = json!(file
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or_default());
+    Json(out).into_response()
+}
+
+#[derive(Deserialize)]
+pub struct RestoreBody {
+    #[serde(alias = "host", alias = "console")]
+    pub addr: Option<String>,
+    /// A backup's name from `/api/ps4/users/backups`.
+    pub backup: Option<String>,
+}
+
+/// `POST /api/ps4/users/restore {addr, backup}` → the helper's `{ok:true, slot, before, after}`:
+/// puts back what the three keys held when the backup was taken (only those that could be read
+/// then: a key the PS4 did not have stays as it is now). No such backup: 404 `not_found`.
+pub async fn restore(State(st): State<AppState>, Json(b): Json<RestoreBody>) -> Response {
+    let Some(addr) = crate::need_addr(b.addr.clone()) else {
+        return api_err(StatusCode::BAD_REQUEST, "bad_request", "addr is the PS4");
+    };
+    let name = b.backup.unwrap_or_default();
+    let Some(dir) = backup_dir(&st, &addr).filter(|_| backup_name_ok(&name)) else {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "backup is a name from the list",
+        );
+    };
+    let Ok(raw) = std::fs::read(dir.join(&name)) else {
+        return api_err(
+            StatusCode::NOT_FOUND,
+            "not_found",
+            "no such backup of this PS4",
+        );
+    };
+    let Ok(saved) = serde_json::from_slice::<Value>(&raw) else {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "that backup is not readable",
+        );
+    };
+    let slot = saved["slot"].as_u64().unwrap_or(0);
+    let state = if saved["before"].is_object() {
+        &saved["before"]
+    } else {
+        &saved["user"]["state"]
+    };
+    let mut body = json!({ "op": "restore", "slot": slot });
+    if let Some(h) = state["account_id"].as_str().filter(|h| id_ok(h)) {
+        body["account_id"] = json!(h);
+    }
+    if let Some(e) = state["np_env"].as_str() {
+        body["np_env"] = json!(e);
+    }
+    if let Some(f) = state["login_flag"].as_i64() {
+        body["login_flag"] = json!(f);
+    }
+    if body.as_object().map_or(0, |o| o.len()) <= 2 {
+        return api_err(
+            StatusCode::CONFLICT,
+            "nothing_to_restore",
+            "the backup holds no value the PS4 had then: nothing to put back",
+        );
+    }
+    ps4upload_core::clog!(
+        Info,
+        "accounts",
+        "restore slot {slot} on {addr} from {name}"
+    );
+    crate::api::text_call_pub(&st, Some(addr), gen::METHOD_PROFILE_ACTIVATE, body).await
+}
+
+/// `GET /api/ps4/users/backups?addr=` → `{backups:[{name, slot, user, taken_unix_ms,
+/// account_id_written}]}`, newest first: the account backups the engine keeps for this PS4.
+pub async fn backups(State(st): State<AppState>, Query(q): Query<AddrQuery>) -> Response {
+    let Some(addr) = crate::need_addr(q.addr) else {
+        return api_err(StatusCode::BAD_REQUEST, "bad_request", "addr is the PS4");
+    };
+    let mut out = Vec::new();
+    if let Some(dir) = backup_dir(&st, &addr) {
+        for e in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
+            let name = e.file_name().to_string_lossy().into_owned();
+            if !backup_name_ok(&name) {
+                continue;
+            }
+            let Some(v) = std::fs::read(e.path())
+                .ok()
+                .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
+            else {
+                continue;
+            };
+            out.push(json!({
+                "name": name,
+                "slot": v["slot"],
+                "user": v["user"]["name"],
+                "taken_unix_ms": v["taken_unix_ms"],
+                "account_id_written": v["account_id_written"],
+                "before": if v["before"].is_object() { v["before"].clone() } else { v["user"]["state"].clone() },
+            }));
+        }
+    }
+    out.sort_by_key(|v| std::cmp::Reverse(v["taken_unix_ms"].as_u64().unwrap_or(0)));
+    Json(json!({ "backups": out })).into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ids_and_names() {
+        assert!(id_ok("0123456789abcdef"));
+        assert!(!id_ok("0000000000000000"));
+        assert!(!id_ok("0123"));
+        assert!(!id_ok("0123456789abcdeg"));
+        let n = new_id().unwrap();
+        assert!(id_ok(&n), "{n}");
+        assert!(backup_name_ok("1765000000000-slot1.json"));
+        assert!(!backup_name_ok("../x-slot1.json"));
+        assert!(!backup_name_ok("1-slot17.json"));
+        assert!(!backup_name_ok("1-slot1.txt"));
+    }
+}

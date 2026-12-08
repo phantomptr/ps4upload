@@ -25,6 +25,7 @@ const SIDEBAR = [
   "Payloads",
   "Hardware",
   "Processes",
+  "Users",
   "Logs",
   "Bug Report",
   "Settings",
@@ -283,6 +284,34 @@ test("Files unpacks a .zip on the PS4 as a job", async ({ page }) => {
   await dialog.getByRole("button", { name: "Unpack", exact: true }).click();
   await expect(page.getByText("mods.zip was unpacked.")).toBeVisible();
   expect(asked).toContain("/api/ps4/fs/extract");
+  expect(errors).toEqual([]);
+});
+
+test("Users activates a local user offline after a warning", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const asked = await mockEngine(page);
+  await openScreen(page, "/users", "Users");
+  await page.getByRole("button", { name: "Activate offline: Player" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("A backup", { exact: false })).toBeVisible();
+  await dialog.getByRole("button", { name: "Activate offline", exact: true }).click();
+  await expect(page.getByText("0123456789abcdef", { exact: false }).first()).toBeVisible();
+  expect(asked).toContain("/api/ps4/users/activate");
+  expect(errors).toEqual([]);
+});
+
+test("a console backup runs to the end, and Games reports a game missing from the home screen", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const asked = await mockEngine(page);
+  await openScreen(page, "/users", "Users");
+  await page.getByRole("button", { name: "Back up this PS4" }).click();
+  await expect(page.getByText("Backed up: 12 files", { exact: false })).toBeVisible();
+  expect(asked).toContain("/api/ps4/backup");
+  await openScreen(page, "/games", "Games");
+  await page.getByRole("button", { name: "Look for missing games" }).click();
+  await expect(page.getByText("CUSA00002", { exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

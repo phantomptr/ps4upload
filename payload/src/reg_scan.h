@@ -1,6 +1,7 @@
 /* Read-only registry reads for automation and diagnosis: `reg.read` (protocol/ps4upload-ava1/MGMT_METHODS.md), carried over
  * from PS5Upload's helper with the PS4's own calls (sceRegMgrGetInt/Str/Bin, linked as rp_account.c
- * uses them) and the PS4's account-id slot (0x0400 in a user's block) redacted too.
+ * uses them). The PS4's per-user layout matches (account id at 0x0500, the same as the PS5's: see
+ * accounts.h for the PS4 sources); 0x0400 in a user's block is kept hidden too.
  *
  * The engine asks for a list of keys and key ranges in one compact string, the helper reads each
  * one through sceRegMgrGet* (sys_registry.c) and answers the keys that exist with their values.
