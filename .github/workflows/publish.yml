@@ -512,7 +512,7 @@ jobs:
   # Android. Not a release gate, like the APK: a failure warns and the release ships.
   build-ios:
     name: build-ios
-    runs-on: xcode-27
+    runs-on: macos-15
     # Above the helper wait plus the timed steps below (10 + 40) and ~10 of setup.
     timeout-minutes: 110
     # Same reasoning as build-android: continue-on-error covers a failed job, and the long steps

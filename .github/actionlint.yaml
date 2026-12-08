@@ -1,6 +1,0 @@
-# actionlint's settings. xcode-27 is the GitHub-hosted macOS runner the iPhone builds use
-# (publish.yml build-ios, ios.yml), the same one PS5Upload's iPhone build runs on; actionlint's
-# built-in list does not have it yet.
-self-hosted-runner:
-  labels:
-    - xcode-27
