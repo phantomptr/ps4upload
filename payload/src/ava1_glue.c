@@ -96,11 +96,13 @@ static int node_info(uint8_t *out, size_t cap, size_t *out_len) {
 
 /* node.status: PS5Upload's NodeStatus. `ps5_kernel` (the schema's name) carries the PS4 firmware
  * ("9.00"); the `caps` extension says which console this is and what this helper serves. */
+int sceKernelIsAuthenticNeo(void);
+
 static int node_status(uint8_t *out, size_t cap, size_t *out_len) {
     static const char version[] = PS4UPLOAD_VERSION;
     ava1_node_status_t st;
     ava1_w_t w;
-    char caps[96];
+    char caps[128];
     memset(&st, 0, sizeof st);
     st.version = (const uint8_t *)version;
     st.version_len = (uint16_t)(sizeof version - 1);
@@ -112,7 +114,9 @@ static int node_status(uint8_t *out, size_t cap, size_t *out_len) {
     st.startup_reason = G.startup_reason;
     st.ucred_elevated = (uint8_t)(G.elevated ? 1 : 0);
     st.max_transfer_streams = 4;
-    snprintf(caps, sizeof caps, "{\"platform\":\"ps4\",\"fw\":\"%s\",\"data\":%d}", G.firmware, g_data_on);
+    /* model: "pro" on PS4 Pro hardware (sceKernelIsAuthenticNeo), else "ps4" (base or slim). */
+    snprintf(caps, sizeof caps, "{\"platform\":\"ps4\",\"fw\":\"%s\",\"data\":%d,\"model\":\"%s\"}", G.firmware,
+             g_data_on, sceKernelIsAuthenticNeo() ? "pro" : "ps4");
     st.has_caps = 1;
     st.caps = (const uint8_t *)caps;
     st.caps_len = (uint16_t)strlen(caps);

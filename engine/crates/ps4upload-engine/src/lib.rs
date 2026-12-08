@@ -347,8 +347,9 @@ async fn ps4_status(State(st): State<AppState>, Query(q): Query<AddrQuery>) -> R
 }
 
 /// The PS4 helper sends ps5upload's typed reply: its firmware ("9.00") is in the field named
-/// `ps5_kernel`, and `caps` is JSON (`{"platform":"ps4","fw":"9.00","data":1}`), passed on as an
-/// object (as text if it does not parse).
+/// `ps5_kernel`, and `caps` is JSON (`{"platform":"ps4","fw":"9.00","data":1,"model":"pro"}`),
+/// passed on as an object (as text if it does not parse); `model` is lifted to the top ("pro" or
+/// "ps4"; absent from an older helper).
 pub(crate) fn status_json(s: &gen::NodeStatus) -> serde_json::Value {
     let caps = s
         .caps
@@ -360,12 +361,18 @@ pub(crate) fn status_json(s: &gen::NodeStatus) -> serde_json::Value {
         .and_then(|p| p.as_str())
         .unwrap_or("ps4")
         .to_string();
+    let model = caps
+        .as_ref()
+        .and_then(|c| c.get("model"))
+        .and_then(|p| p.as_str())
+        .map(str::to_string);
     json!({
         "ok": true,
         // A status answer means this engine is trusted by the helper.
         "paired": true,
         "connected": true,
         "platform": platform,
+        "model": model,
         "version": s.version,
         "firmware": s.ps5_kernel,
         "instance_id": s.instance_id,
