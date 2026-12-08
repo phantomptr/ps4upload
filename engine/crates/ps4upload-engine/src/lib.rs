@@ -13,6 +13,7 @@ pub mod api;
 pub mod bugreport;
 pub mod captures;
 pub mod cheats;
+pub mod cleanup;
 pub mod disk_usage;
 pub mod ftp_fetch;
 pub mod games;
@@ -266,6 +267,13 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/captures", get(captures::list))
         .route("/api/ps4/captures/file", get(captures::file))
         .route("/api/ps4/captures/thumb", get(captures::thumb))
+        .route("/api/ps4/cleanup/scan", post(cleanup::scan))
+        .route("/api/ps4/cleanup/scan/{id}", get(cleanup::scan_status))
+        .route(
+            "/api/ps4/cleanup/scan/{id}/cancel",
+            post(cleanup::scan_cancel),
+        )
+        .route("/api/ps4/cleanup/delete", post(cleanup::delete))
         .route("/api/ps4/disk-usage", post(disk_usage::start))
         .route("/api/ps4/disk-usage/{id}", get(disk_usage::status))
         .route("/api/ps4/disk-usage/{id}/cancel", post(disk_usage::cancel))

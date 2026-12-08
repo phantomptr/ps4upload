@@ -84,6 +84,16 @@ pub fn may_delete(p: &str) -> bool {
     may_write(p) && !tree_op_refused(p) && !in_saves(p)
 }
 
+/// Cleanup's own rules, on top of [`may_delete`]: only inside the data folder, never the
+/// helper's own folder there. So never `/system*`, installed games (`/user/app`, `/user/patch`,
+/// `/user/addcont`) or save data either: they are not in /data.
+pub fn cleanup_may_delete(p: &str) -> bool {
+    may_delete(p)
+        && (under(p, "/data", true) || under(p, "/user/data", true))
+        && !under(p, "/data/ps4upload", false)
+        && !under(p, "/user/data/ps4upload", false)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -160,6 +170,41 @@ mod tests {
         // The helper's logs beside the store are its own files, not the store.
         assert!(!tree_op_refused("/data/ps4upload/startup.log"));
         assert!(!tree_op_refused("/data/ps4upload2"));
+    }
+
+    #[test]
+    fn cleanup_stays_in_the_data_folder() {
+        for ok in [
+            "/data/pkg/game.pkg",
+            "/data/x.ava-part",
+            "/data/empty",
+            "/user/data/old.pkg",
+            "/data/ps4uploader/x",
+        ] {
+            assert!(cleanup_may_delete(ok), "{ok}");
+        }
+        for no in [
+            "/data",
+            "/data/ps4upload",
+            "/data/ps4upload/startup.log",
+            "/data/ps4upload/ava/identity",
+            "/user/data/ps4upload/x",
+            "/mnt/usb0/game.pkg",
+            "/mnt/ext0/x",
+            "/system/common/lib",
+            "/system_data/priv/mms/app.db",
+            "/system_ex/app/NPXS20001",
+            "/user/app/CUSA00001/app.pkg",
+            "/user/patch/CUSA00001/patch.pkg",
+            "/user/addcont/CUSA00001/x/ac.pkg",
+            "/user/home/10c8cf6e/savedata/CUSA00001/sdimg_x",
+            "/user/av_contents/photo/a.jpg",
+            "/data/../user/app/CUSA00001",
+            "/data//x",
+            "data/x",
+        ] {
+            assert!(!cleanup_may_delete(no), "{no}");
+        }
     }
 
     #[test]

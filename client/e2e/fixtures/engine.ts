@@ -62,6 +62,27 @@ export function defaultAnswer(path: string): Answer {
           },
         },
       };
+    case "/api/ps4/cleanup/scan":
+      return {
+        body: {
+          id: "0000000000000002",
+          kind: "cleanup",
+          path: "/data",
+          state: "done",
+          dirs_scanned: 3,
+          files: 2,
+          bytes: 5120,
+          skipped: 1,
+          elapsed_ms: 90,
+          items: [
+            { path: "/data/pkg/game.pkg", kind: "package", size: 4096, mtime: 1767225600 },
+            { path: "/data/empty", kind: "empty_folder", size: 0, mtime: 1767225600 },
+          ],
+          total_bytes: 4096,
+        },
+      };
+    case "/api/ps4/cleanup/delete":
+      return { body: { jobs: [], refused: [] } };
     case "/api/ps4/captures":
       return {
         body: {

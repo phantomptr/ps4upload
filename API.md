@@ -206,6 +206,23 @@ or 32 folders deep (`partial`: `folder_limit`, `time_limit`; `note`: `too_deep`,
 walk per PS4 (disk usage or the cleanup scan): the same start again joins it. A walk nobody asks
 about for a minute stops. Not tried on a PS4 yet.
 
+## Cleanup
+
+| Route | Answer |
+|---|---|
+| `POST /api/ps4/cleanup/scan` `{"addr"}` | the scan's status (as disk usage's), with its `id`; another walk on this PS4: 409 `busy` |
+| `GET /api/ps4/cleanup/scan/{id}` | the status; once done also `"items":[{"path","kind":"package"\|"partial"\|"empty_folder","size","mtime"}],"total_bytes"` |
+| `POST /api/ps4/cleanup/scan/{id}/cancel` | the status, with what was found so far |
+| `POST /api/ps4/cleanup/delete` `{"addr","paths":[...]}` | `{"jobs":[{"path","job"}],"refused":[{"path","reason":"not_allowed"}]}`: one delete job each (see Jobs) |
+
+The scan walks `/data` (12 folders deep, 50,000 folders, 5 minutes at most) and lists `.pkg` files
+(installing copies the game, so the file is not needed afterwards), unfinished uploads (a
+`<name>.ava-part` file or folder, sized as one) and empty folders (`/data/pkg` and GoldHEN's folders
+are kept). It never enters the helper's own folder `/data/ps4upload`. The delete takes only paths
+strictly inside `/data` (or `/user/data`) that the helper's own rules allow, never
+`/data/ps4upload`: so never `/system*`, `/user/app`, `/user/patch`, `/user/addcont` or save data.
+Every path is checked again whoever asks. Not tried on a PS4 yet.
+
 ## Cheats and patches (GoldHEN)
 
 | Route | Answer |
@@ -295,7 +312,7 @@ assistant connected to it can do whatever you can on your PS4.
 | Jobs on the PS4 | `jobs_list`, `jobs_wait`, `jobs_cancel` |
 | Installs and games | `install_pkg`, `install_status`, `install_wait`, `library_scan`, `games_list`, `games_running`, `games_uninstall` |
 | Saves and cheats | `saves_list`, `saves_backup`, `saves_restore`, `cheats_list`, `cheats_add` |
-| Storage | `disk_usage_start`, `disk_usage_status`, `disk_usage_cancel` |
+| Storage | `disk_usage_start`, `disk_usage_status`, `disk_usage_cancel`, `cleanup_scan`, `cleanup_scan_status`, `cleanup_cancel`, `cleanup_apply` |
 | Payloads | `payloads_send`, `payloads_send_helper`, `payloads_stop_helper` |
 | Temperatures and power | `hw_temps`, `power_control` |
 | Anything else | `api_catalog` (find a route), `api_describe` (one route from the OpenAPI document), `api_request` (call it) |
@@ -315,6 +332,7 @@ follows the annotations asks you first; keep them on "ask" in your assistant:
 | `upload_file`, `upload_dir` | Replace files of the same name on the PS4 |
 | `games_uninstall` | Uninstall a game, its update and add-ons |
 | `saves_restore` | Replace the PS4's saves of a title with a backup (it backs them up first) |
+| `cleanup_apply` | Delete leftovers (package files, unfinished uploads, empty folders) in the PS4's data folder |
 | `power_control` | Rest mode, reboot or power off (a reboot ends the jailbreak) |
 | `payloads_send` | Run a program on the PS4 |
 | `payloads_send_helper`, `payloads_stop_helper` | Restart or stop the helper, ending what it is doing |

@@ -1,0 +1,481 @@
+//! Cleanup: leftovers in the PS4's data folder the user can safely remove.
+//!
+//! * `POST /api/ps4/cleanup/scan` `{addr}` → the scan's status (with its `id`)
+//! * `GET  /api/ps4/cleanup/scan/{id}` → `{id, path, state, ..., items?, total_bytes?}`
+//! * `POST /api/ps4/cleanup/scan/{id}/cancel` → the status
+//! * `POST /api/ps4/cleanup/delete` `{addr, paths}` → `{jobs:[{path, job}], refused:[{path,
+//!   reason}]}`
+//!
+//! The scan walks `/data` (scan_jobs.rs: one walk per PS4) and lists three kinds of leftovers:
+//!
+//! * `package`: a `.pkg` file. Installing one from the PS4 (or an upload) leaves it in `/data`;
+//!   the PS4's installer copies the game, so the file is not needed once it is installed.
+//! * `partial`: an upload that never finished: the `<name>.ava-part` file or folder the upload
+//!   writes into until the last byte is in (the `ava1` crate's receiver, and the helper's own).
+//! * `empty_folder`: a folder with nothing in it. `/data/pkg` and GoldHEN's folders stay, even
+//!   empty: they are where things are put.
+//!
+//! Never offered and never deleted ([`path_policy::cleanup_may_delete`], the helper's own rules
+//! and more): anything outside `/data`, the helper's own folder (`/data/ps4upload`), and so
+//! never `/system*`, installed games (`/user/app`, `/user/patch`, `/user/addcont`) or save data.
+//! The delete route checks every path again, whatever asked for it.
+
+use std::collections::HashMap;
+use std::time::Duration;
+
+use axum::extract::{Path as UrlPath, State};
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+use axum::Json;
+use ps4upload_ava1::gen;
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+
+use crate::path_policy::{cleanup_may_delete, in_protected, under};
+use crate::scan_jobs::{unknown, Done};
+use crate::walk::{join, walk, Folder, Limits, Listing};
+use crate::{api_err, ava1_err, missing_addr, need_addr, no_client, AppState};
+
+pub const KIND: &str = "cleanup";
+/// Where leftovers are looked for.
+pub const ROOT: &str = "/data";
+/// What an unfinished upload writes into.
+pub const PART_SUFFIX: &str = ".ava-part";
+const WORKERS: usize = 3;
+const MAX_DIRS: u64 = 50_000;
+const MAX_WALL: Duration = Duration::from_secs(5 * 60);
+const MAX_DEPTH: usize = 12;
+/// At most this many paths in one delete.
+const MAX_DELETE: usize = 1000;
+/// Folders kept even when empty: where things are put.
+const KEEP_EMPTY: &[&str] = &["/data/pkg", "/data/GoldHEN"];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Kind {
+    Package,
+    Partial,
+    EmptyFolder,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Item {
+    pub path: String,
+    pub kind: Kind,
+    pub size: u64,
+    pub mtime: u64,
+}
+
+/// The walk's folders the scan does not enter: the helper's own folder and its trust store.
+pub fn skip_rule(path: &str) -> Option<&'static str> {
+    if in_protected(path) || under(path, "/data/ps4upload", false) {
+        Some("system")
+    } else {
+        None
+    }
+}
+
+fn ends_with_ci(name: &str, suffix: &str) -> bool {
+    name.len() >= suffix.len()
+        && name.is_char_boundary(name.len() - suffix.len())
+        && name[name.len() - suffix.len()..].eq_ignore_ascii_case(suffix)
+}
+
+/// A folder kept even when empty.
+fn keep_empty(path: &str) -> bool {
+    KEEP_EMPTY
+        .iter()
+        .any(|k| path == *k || (k.ends_with("GoldHEN") && under(path, k, false)))
+}
+
+#[derive(Default)]
+struct Node {
+    path: String,
+    parent: Option<usize>,
+    /// A `.ava-part` folder, or inside one.
+    partial: bool,
+    inside_partial: bool,
+    own_bytes: u64,
+    empty: bool,
+}
+
+/// Collects leftovers as the walk tells its folders.
+#[derive(Default)]
+pub struct Finder {
+    nodes: Vec<Option<Node>>,
+    /// A folder's time, from its parent's listing.
+    dir_mtime: HashMap<String, u64>,
+    items: Vec<Item>,
+}
+
+impl Finder {
+    pub fn visit(&mut self, f: Folder) {
+        if self.nodes.len() <= f.idx {
+            self.nodes.resize_with(f.idx + 1, || None);
+        }
+        let parent_partial = f
+            .parent
+            .and_then(|p| self.nodes.get(p))
+            .and_then(Option::as_ref)
+            .is_some_and(|p| p.partial || p.inside_partial);
+        let mut node = Node {
+            path: f.path.to_string(),
+            parent: f.parent,
+            partial: f.idx != 0 && ends_with_ci(f.name, PART_SUFFIX),
+            inside_partial: parent_partial,
+            ..Node::default()
+        };
+        if let Listing::Listed(entries) = f.listing {
+            node.empty = entries.is_empty();
+            let quiet = node.partial || node.inside_partial;
+            for e in entries {
+                let path = join(f.path, &e.name);
+                if e.is_dir() {
+                    self.dir_mtime.insert(path, e.mtime);
+                    continue;
+                }
+                if !e.is_file() {
+                    continue;
+                }
+                node.own_bytes += e.size;
+                if quiet {
+                    continue;
+                }
+                let kind = if ends_with_ci(&e.name, PART_SUFFIX) {
+                    Kind::Partial
+                } else if ends_with_ci(&e.name, ".pkg") {
+                    Kind::Package
+                } else {
+                    continue;
+                };
+                self.items.push(Item {
+                    path,
+                    kind,
+                    size: e.size,
+                    mtime: e.mtime,
+                });
+            }
+        }
+        self.nodes[f.idx] = Some(node);
+    }
+
+    /// The leftovers, every one allowed by the cleanup rules: packages and unfinished uploads
+    /// largest first, then empty folders by name.
+    pub fn finish(mut self) -> Vec<Item> {
+        // Totals bottom-up (a folder's number is above its parent's).
+        let mut total = vec![0u64; self.nodes.len()];
+        for i in (0..self.nodes.len()).rev() {
+            let Some(n) = &self.nodes[i] else {
+                continue;
+            };
+            total[i] += n.own_bytes;
+            if let Some(p) = n.parent {
+                total[p] += total[i];
+            }
+        }
+        for (i, n) in self.nodes.iter().enumerate() {
+            let Some(n) = n else {
+                continue;
+            };
+            let mtime = self.dir_mtime.get(&n.path).copied().unwrap_or(0);
+            if n.partial && !n.inside_partial {
+                self.items.push(Item {
+                    path: n.path.clone(),
+                    kind: Kind::Partial,
+                    size: total[i],
+                    mtime,
+                });
+            } else if i != 0 && n.empty && !n.inside_partial && !keep_empty(&n.path) {
+                self.items.push(Item {
+                    path: n.path.clone(),
+                    kind: Kind::EmptyFolder,
+                    size: 0,
+                    mtime,
+                });
+            }
+        }
+        let mut items: Vec<Item> = self
+            .items
+            .into_iter()
+            .filter(|i| cleanup_may_delete(&i.path))
+            .collect();
+        items.sort_by(|a, b| {
+            let rank = |k: Kind| match k {
+                Kind::Package => 0,
+                Kind::Partial => 1,
+                Kind::EmptyFolder => 2,
+            };
+            rank(a.kind)
+                .cmp(&rank(b.kind))
+                .then_with(|| b.size.cmp(&a.size))
+                .then_with(|| a.path.cmp(&b.path))
+        });
+        items
+    }
+}
+
+#[derive(Deserialize)]
+pub struct CleanupScanBody {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+}
+
+/// `POST /api/ps4/cleanup/scan {addr}`: starts looking for leftovers in /data (or joins that
+/// scan) and answers its status; another walk running on this PS4: 409 `busy`.
+pub async fn scan(State(st): State<AppState>, Json(b): Json<CleanupScanBody>) -> Response {
+    let Some(addr) = need_addr(b.addr) else {
+        return missing_addr();
+    };
+    let Some(c) = st.client.clone() else {
+        return no_client();
+    };
+    let scan = match st.scans.start(KIND, &addr, ROOT) {
+        Ok(s) => s,
+        Err(r) => return *r,
+    };
+    let job = scan.clone();
+    tokio::spawn(async move {
+        let limits = Limits {
+            workers: WORKERS,
+            max_dirs: MAX_DIRS,
+            max_wall: MAX_WALL,
+            max_depth: MAX_DEPTH,
+        };
+        let mut finder = Finder::default();
+        let r = walk(
+            c,
+            &job.addr,
+            &job.path,
+            &limits,
+            skip_rule,
+            &job.progress,
+            || job.should_stop(),
+            |f| finder.visit(f),
+        )
+        .await;
+        let result = match r {
+            Ok(partial) => {
+                let items = finder.finish();
+                let total: u64 = items.iter().map(|i| i.size).sum();
+                ps4upload_core::clog!(
+                    Info,
+                    "cleanup",
+                    "{} on {}: {} leftovers, {} bytes{}",
+                    job.path,
+                    job.addr,
+                    items.len(),
+                    total,
+                    partial
+                        .map(|p| format!(" (partial: {p})"))
+                        .unwrap_or_default()
+                );
+                Ok(Done {
+                    key: "items",
+                    json: format!(
+                        "{},\"total_bytes\":{total}",
+                        serde_json::to_string(&items).unwrap_or_else(|_| "[]".into())
+                    ),
+                    partial,
+                })
+            }
+            Err(e) => Err(ps4upload_ava1::classify(&e).message),
+        };
+        job.finish(result);
+    });
+    scan.status()
+}
+
+/// `GET /api/ps4/cleanup/scan/{id}`
+pub async fn scan_status(State(st): State<AppState>, UrlPath(id): UrlPath<String>) -> Response {
+    match st.scans.find(KIND, &id) {
+        Some(s) => s.status(),
+        None => unknown(),
+    }
+}
+
+/// `POST /api/ps4/cleanup/scan/{id}/cancel`
+pub async fn scan_cancel(State(st): State<AppState>, UrlPath(id): UrlPath<String>) -> Response {
+    match st.scans.find(KIND, &id) {
+        Some(s) => {
+            s.cancel();
+            s.status()
+        }
+        None => unknown(),
+    }
+}
+
+#[derive(Deserialize)]
+pub struct CleanupDeleteBody {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+    /// The leftovers to delete (paths from the scan's `items`).
+    paths: Option<Vec<String>>,
+}
+
+/// `POST /api/ps4/cleanup/delete {addr, paths}`: one delete job on the PS4 for each path the
+/// cleanup rules allow (`jobs`, followed in `GET /api/ps4/jobs`); the others are `refused`.
+pub async fn delete(State(st): State<AppState>, Json(b): Json<CleanupDeleteBody>) -> Response {
+    let Some(addr) = need_addr(b.addr) else {
+        return missing_addr();
+    };
+    let paths = b.paths.unwrap_or_default();
+    if paths.is_empty() || paths.len() > MAX_DELETE {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            format!("paths is a list of 1 to {MAX_DELETE} leftovers to delete"),
+        );
+    }
+    let Some(c) = st.client.clone() else {
+        return no_client();
+    };
+    let mut jobs = Vec::new();
+    let mut refused = Vec::new();
+    for path in paths {
+        let path = path.trim().to_string();
+        if !cleanup_may_delete(&path) {
+            refused.push(json!({ "path": path, "reason": "not_allowed" }));
+            continue;
+        }
+        let args = json!({ "path": path }).to_string();
+        match c.job_run(&addr, gen::JOB_OP_DELETE, args.as_bytes()).await {
+            Ok(id) => {
+                let id = ava1::hex::encode(&id);
+                crate::api::started_jobs()
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .insert(id.clone(), "delete");
+                ps4upload_core::clog!(Info, "cleanup", "delete {path}: job {id}");
+                jobs.push(json!({ "path": path, "job": id }));
+            }
+            // The PS4 answers nothing at all: no point asking for the rest.
+            Err(e) if jobs.is_empty() && refused.is_empty() => return ava1_err(&e),
+            Err(e) => {
+                let f = ps4upload_ava1::classify(&e);
+                refused.push(json!({ "path": path, "reason": f.reason, "error": f.message }));
+            }
+        }
+    }
+    Json(json!({ "jobs": jobs, "refused": refused })).into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::walk::Entry;
+
+    fn file(name: &str, size: u64) -> Entry {
+        Entry {
+            name: name.into(),
+            kind: gen::ENTRY_FILE,
+            size,
+            mtime: 7,
+        }
+    }
+
+    fn dir(name: &str) -> Entry {
+        Entry {
+            name: name.into(),
+            kind: gen::ENTRY_DIR,
+            size: 512,
+            mtime: 9,
+        }
+    }
+
+    fn folder<'a>(
+        idx: usize,
+        parent: Option<usize>,
+        name: &'a str,
+        path: &'a str,
+        listing: Listing<'a>,
+    ) -> Folder<'a> {
+        Folder {
+            idx,
+            parent,
+            name,
+            path,
+            depth: 0,
+            listing,
+        }
+    }
+
+    #[test]
+    fn leftovers_are_found_and_kept_to_the_rules() {
+        let root = [
+            file("game.PKG", 5000),
+            file("notes.txt", 1),
+            file("movie.mkv.ava-part", 300),
+            dir("pkg"),
+            dir("up.ava-part"),
+            dir("empty"),
+            dir("GoldHEN"),
+        ];
+        let staged = [file("inside.pkg", 40), dir("sub")];
+        let staged_sub = [file("more", 2)];
+        let goldhen = [dir("plugins")];
+        let mut f = Finder::default();
+        f.visit(folder(0, None, "data", "/data", Listing::Listed(&root)));
+        f.visit(folder(1, Some(0), "pkg", "/data/pkg", Listing::Listed(&[])));
+        f.visit(folder(
+            2,
+            Some(0),
+            "up.ava-part",
+            "/data/up.ava-part",
+            Listing::Listed(&staged),
+        ));
+        f.visit(folder(
+            3,
+            Some(0),
+            "empty",
+            "/data/empty",
+            Listing::Listed(&[]),
+        ));
+        f.visit(folder(
+            4,
+            Some(0),
+            "GoldHEN",
+            "/data/GoldHEN",
+            Listing::Listed(&goldhen),
+        ));
+        f.visit(folder(
+            5,
+            Some(2),
+            "sub",
+            "/data/up.ava-part/sub",
+            Listing::Listed(&staged_sub),
+        ));
+        f.visit(folder(
+            6,
+            Some(4),
+            "plugins",
+            "/data/GoldHEN/plugins",
+            Listing::Listed(&[]),
+        ));
+        let items = f.finish();
+        let got: Vec<(&str, Kind, u64)> = items
+            .iter()
+            .map(|i| (i.path.as_str(), i.kind, i.size))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                ("/data/game.PKG", Kind::Package, 5000),
+                ("/data/movie.mkv.ava-part", Kind::Partial, 300),
+                // The staged folder, with everything in it, as one.
+                ("/data/up.ava-part", Kind::Partial, 42),
+                ("/data/empty", Kind::EmptyFolder, 0),
+            ]
+        );
+        assert_eq!(items[3].mtime, 9);
+    }
+
+    #[test]
+    fn the_helpers_own_folder_is_never_walked() {
+        assert_eq!(skip_rule("/data/ps4upload"), Some("system"));
+        assert_eq!(skip_rule("/data/ps4upload/ava"), Some("system"));
+        assert_eq!(skip_rule("/data/pkg"), None);
+        assert!(ends_with_ci("A.PKG", ".pkg") && !ends_with_ci("pkg", ".pkg"));
+        assert!(keep_empty("/data/pkg") && keep_empty("/data/GoldHEN/cheats"));
+        assert!(!keep_empty("/data/pkg/old") && !keep_empty("/data/GoldHENx"));
+    }
+}

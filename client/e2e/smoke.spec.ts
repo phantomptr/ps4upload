@@ -17,6 +17,7 @@ const SIDEBAR = [
   "Saves",
   "Screenshots & clips",
   "Disk usage",
+  "Cleanup",
   "Cheats",
   "Payloads",
   "Hardware",

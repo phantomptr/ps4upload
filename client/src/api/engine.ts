@@ -1699,6 +1699,85 @@ export async function cancelDiskUsage(id: string, opts?: RequestOptions): Promis
   return parseDiskUsage(await request(`/api/ps4/disk-usage/${q(id)}/cancel`, { method: "POST", ...opts }));
 }
 
+// ---------------------------------------------------------------- Cleanup
+
+export type CleanupKind = "package" | "partial" | "empty_folder";
+
+/** A leftover in the PS4's data folder. */
+export interface CleanupItem {
+  path: string;
+  kind: CleanupKind;
+  size: number;
+  mtime: number;
+}
+
+export interface CleanupScan extends ScanStatus {
+  /** Once the scan is done (or stopped): what it found. */
+  items?: CleanupItem[];
+  totalBytes?: number;
+}
+
+export function parseCleanupItem(v: unknown): CleanupItem | null {
+  const o = obj(v);
+  const path = str(o, "path");
+  const kind = o.kind;
+  if (!path || (kind !== "package" && kind !== "partial" && kind !== "empty_folder")) return null;
+  return { path, kind, size: num(o.size), mtime: num(o.mtime) };
+}
+
+function parseCleanupScan(v: unknown): CleanupScan {
+  const o = obj(v);
+  const scan: CleanupScan = parseScan(o);
+  if (Array.isArray(o.items)) {
+    scan.items = o.items.map(parseCleanupItem).filter((i): i is CleanupItem => i !== null);
+    scan.totalBytes = num(o.total_bytes);
+  }
+  return scan;
+}
+
+/** Starts looking for leftovers in the PS4's data folder (or joins that scan). Another walk on
+ *  this PS4: an EngineError with reason "busy". */
+export async function startCleanupScan(addr: string, opts?: RequestOptions): Promise<CleanupScan> {
+  return parseCleanupScan(
+    await request("/api/ps4/cleanup/scan", { method: "POST", json: { addr }, timeoutMs: 15000, ...opts }),
+  );
+}
+
+export async function cleanupScanStatus(id: string, opts?: RequestOptions): Promise<CleanupScan> {
+  return parseCleanupScan(await request(`/api/ps4/cleanup/scan/${q(id)}`, { timeoutMs: 30000, ...opts }));
+}
+
+export async function cancelCleanupScan(id: string, opts?: RequestOptions): Promise<CleanupScan> {
+  return parseCleanupScan(await request(`/api/ps4/cleanup/scan/${q(id)}/cancel`, { method: "POST", ...opts }));
+}
+
+export interface LeftoversDeleted {
+  /** One delete job on the PS4 for each path the cleanup rules allow. */
+  jobs: { path: string; job: string }[];
+  refused: { path: string; reason: string }[];
+}
+
+/** Deletes leftovers: the engine checks each path against the cleanup rules again. */
+export async function deleteLeftovers(addr: string, paths: string[], opts?: RequestOptions): Promise<LeftoversDeleted> {
+  const json = obj(
+    await request("/api/ps4/cleanup/delete", { method: "POST", json: { addr, paths }, timeoutMs: 60000, ...opts }),
+  );
+  const jobs: LeftoversDeleted["jobs"] = [];
+  for (const j of Array.isArray(json.jobs) ? json.jobs : []) {
+    const o = obj(j);
+    const path = str(o, "path");
+    const job = str(o, "job");
+    if (path && job) jobs.push({ path, job });
+  }
+  const refused: LeftoversDeleted["refused"] = [];
+  for (const r of Array.isArray(json.refused) ? json.refused : []) {
+    const o = obj(r);
+    const path = str(o, "path");
+    if (path) refused.push({ path, reason: str(o, "reason") ?? "" });
+  }
+  return { jobs, refused };
+}
+
 /** Waits for a job on the PS4 (a delete) to end: its final state, or "gone" when the PS4 no
  *  longer lists it (it ended a while ago). */
 export async function waitForJob(

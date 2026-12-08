@@ -225,3 +225,125 @@ async fn one_scan_per_ps4_and_a_cancel_stops_it() {
     assert!(v["state"] == "cancelled" || v["state"] == "done", "{v}");
     assert!(v["tree"].is_object(), "{v}");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn cleanup_finds_leftovers_and_deletes_only_what_the_rules_allow() {
+    let node = TestNode::start().await;
+    node.put("/data/pkg/game.pkg", data(9_000));
+    node.put("/data/old.PKG", data(4_000));
+    node.put("/data/movie.mkv.ava-part", data(300));
+    node.put("/data/staged.ava-part/inside.pkg", data(20));
+    node.put("/data/keep/notes.txt", data(3));
+    node.put("/data/ps4upload/startup.log", data(5));
+    node.put("/data/ps4upload/left.pkg", data(5));
+    std::fs::create_dir_all(node.local_path("/data/empty")).unwrap();
+    std::fs::create_dir_all(node.local_path("/data/ps4upload/emptyhere")).unwrap();
+    std::fs::create_dir_all(node.local_path("/data/GoldHEN/plugins")).unwrap();
+    node.put("/user/app/CUSA00001/app.pkg", data(5));
+    let a = start(state(Some(node.client.clone()))).await;
+
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/cleanup/scan",
+        &body(json!({"addr": "127.0.0.1"})),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["path"], "/data");
+    let v = scan_done(a, "/api/ps4/cleanup/scan", v["id"].as_str().unwrap()).await;
+    assert_eq!(v["state"], "done", "{v}");
+    let found: Vec<(&str, &str, u64)> = v["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| {
+            (
+                i["path"].as_str().unwrap(),
+                i["kind"].as_str().unwrap(),
+                i["size"].as_u64().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        found,
+        [
+            ("/data/pkg/game.pkg", "package", 9_000),
+            ("/data/old.PKG", "package", 4_000),
+            ("/data/movie.mkv.ava-part", "partial", 300),
+            ("/data/staged.ava-part", "partial", 20),
+            ("/data/empty", "empty_folder", 0),
+        ],
+        "{v}"
+    );
+    assert_eq!(v["total_bytes"], 13_320);
+
+    // A disk usage walk's id is not a cleanup scan's.
+    let (code, _) = req(
+        a,
+        "GET",
+        &format!("/api/ps4/disk-usage/{}", v["id"].as_str().unwrap()),
+        b"",
+    )
+    .await;
+    assert_eq!(code, 404);
+
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/cleanup/delete",
+        &body(json!({"addr": "127.0.0.1", "paths": [
+            "/data/old.PKG",
+            "/data/empty",
+            "/data/staged.ava-part",
+            "/data/ps4upload/startup.log",
+            "/data/ps4upload",
+            "/data",
+            "/user/app/CUSA00001",
+            "/user/app/CUSA00001/app.pkg",
+            "/data/../user/app/CUSA00001",
+            "/system/common"
+        ]})),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    let jobs: Vec<&str> = v["jobs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|j| j["path"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        jobs,
+        ["/data/old.PKG", "/data/empty", "/data/staged.ava-part"]
+    );
+    assert_eq!(v["refused"].as_array().unwrap().len(), 7, "{v}");
+    assert!(v["refused"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|r| r["reason"] == "not_allowed"));
+    for job in v["jobs"].as_array().unwrap() {
+        assert_eq!(job["job"].as_str().unwrap().len(), 32);
+    }
+    let gone = |p: &str| !node.local_path(p).exists();
+    for _ in 0..200 {
+        if gone("/data/old.PKG") && gone("/data/empty") && gone("/data/staged.ava-part") {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    assert!(gone("/data/old.PKG") && gone("/data/empty") && gone("/data/staged.ava-part"));
+    // What the rules refuse is all still there.
+    assert!(!gone("/data/ps4upload/startup.log"));
+    assert!(!gone("/user/app/CUSA00001/app.pkg"));
+    assert!(!gone("/data/pkg/game.pkg"));
+
+    for bad in [
+        json!({"addr": "127.0.0.1", "paths": []}),
+        json!({"addr": "127.0.0.1"}),
+    ] {
+        let (code, _) = req(a, "POST", "/api/ps4/cleanup/delete", &body(bad)).await;
+        assert_eq!(code, 400);
+    }
+}
