@@ -47,9 +47,11 @@ pub fn new_id() -> Option<String> {
     Some(format!("{v:016x}"))
 }
 
-/// Where this PS4's backups go: `<data>/account-backups/<addr>` (the address made a safe name).
-fn backup_dir(st: &AppState, addr: &str) -> Option<PathBuf> {
-    let safe: String = addr
+/// A PS4's address as one folder name: letters, digits, '.' and '-' kept, anything else '_', and
+/// leading dots made '_' too, so "." or ".." (or any name starting with a dot) never names a
+/// folder above or hidden in the one it is joined to. Never empty.
+pub(crate) fn addr_dir_name(addr: &str) -> String {
+    let mut safe: String = addr
         .chars()
         .map(|c| {
             if c.is_ascii_alphanumeric() || c == '.' || c == '-' {
@@ -59,7 +61,28 @@ fn backup_dir(st: &AppState, addr: &str) -> Option<PathBuf> {
             }
         })
         .collect();
-    st.data_dir.as_deref().map(|d| d.join(DIR).join(safe))
+    let dots = safe.len() - safe.trim_start_matches('.').len();
+    safe.replace_range(..dots, &"_".repeat(dots));
+    if safe.is_empty() {
+        safe.push('_');
+    }
+    safe
+}
+
+/// `root`/`name`, only when `name` is one plain folder or file name (no separator, not "." or
+/// "..").
+pub(crate) fn join_plain(root: &Path, name: &str) -> Option<PathBuf> {
+    let mut parts = Path::new(name).components();
+    match (parts.next(), parts.next()) {
+        (Some(std::path::Component::Normal(n)), None) => Some(root.join(n)),
+        _ => None,
+    }
+}
+
+/// Where this PS4's backups go: `<data>/account-backups/<addr>` (the address made a safe name).
+fn backup_dir(st: &AppState, addr: &str) -> Option<PathBuf> {
+    let root = st.data_dir.as_deref()?.join(DIR);
+    join_plain(&root, &addr_dir_name(addr))
 }
 
 fn now_ms() -> u128 {
@@ -248,7 +271,7 @@ pub async fn restore(State(st): State<AppState>, Json(b): Json<RestoreBody>) -> 
             "backup is a name from the list",
         );
     };
-    let Ok(raw) = std::fs::read(dir.join(&name)) else {
+    let Some(Ok(raw)) = join_plain(&dir, &name).map(std::fs::read) else {
         return api_err(
             StatusCode::NOT_FOUND,
             "not_found",
@@ -342,5 +365,24 @@ mod tests {
         assert!(!backup_name_ok("../x-slot1.json"));
         assert!(!backup_name_ok("1-slot17.json"));
         assert!(!backup_name_ok("1-slot1.txt"));
+    }
+
+    #[test]
+    fn an_address_never_names_a_folder_outside() {
+        assert_eq!(addr_dir_name("192.168.1.20"), "192.168.1.20");
+        assert_eq!(addr_dir_name(".."), "__");
+        assert_eq!(addr_dir_name("."), "_");
+        assert_eq!(addr_dir_name("../../etc"), "___.._etc");
+        assert_eq!(addr_dir_name(""), "_");
+        assert_eq!(addr_dir_name(".hidden"), "_hidden");
+        assert_eq!(addr_dir_name("ps4.local:9130"), "ps4.local_9130");
+        let root = Path::new("/data/account-backups");
+        for a in ["..", ".", "../x", "a/b", "a\\b", "/etc", ""] {
+            let p = join_plain(root, &addr_dir_name(a)).unwrap();
+            assert_eq!(p.parent(), Some(root), "{a}");
+        }
+        assert!(join_plain(root, "..").is_none());
+        assert!(join_plain(root, "a/b").is_none());
+        assert!(join_plain(root, "/etc").is_none());
     }
 }

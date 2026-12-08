@@ -279,17 +279,8 @@ fn now_ms() -> u128 {
 
 /// Where this PS4's sign-in backups go: `<data>/np-backups/<addr>` (the address made a safe name).
 fn backup_dir(st: &AppState, addr: &str) -> Option<PathBuf> {
-    let safe: String = addr
-        .chars()
-        .map(|c| {
-            if c.is_ascii_alphanumeric() || c == '.' || c == '-' {
-                c
-            } else {
-                '_'
-            }
-        })
-        .collect();
-    st.data_dir.as_deref().map(|d| d.join(DIR).join(safe))
+    let root = st.data_dir.as_deref()?.join(DIR);
+    crate::accounts::join_plain(&root, &crate::accounts::addr_dir_name(addr))
 }
 
 /// `POST /api/ps4/np/signin {addr, slot, path, port?}` → `{ok, slot, user_id, backup:{created,
