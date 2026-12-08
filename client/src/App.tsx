@@ -5,6 +5,8 @@ import Activity from "./screens/Activity";
 import Connection from "./screens/Connection";
 import BugReport from "./screens/BugReport";
 import Changelog from "./screens/Changelog";
+import Collection from "./screens/Collection";
+import GameHub from "./screens/GameHub";
 import Games from "./screens/Games";
 import Home from "./screens/Home";
 import Hardware from "./screens/Hardware";
@@ -41,6 +43,8 @@ export default function App() {
         <Route path="/transfers" element={<Transfers />} />
         <Route path="/activity" element={<Activity />} />
         <Route path="/upload" element={<Navigate to="/transfers" replace />} />
+        <Route path="/collection" element={<Collection />} />
+        <Route path="/collection/:titleId" element={<GameHub />} />
         <Route path="/library" element={<Library />} />
         <Route path="/make-package" element={<MakePackage />} />
         <Route path="/install" element={<Install />} />

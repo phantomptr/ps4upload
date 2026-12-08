@@ -6,6 +6,16 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Collection: every game you have, in one place.** A new screen shows each PS4 game from your
+  folders on this computer, your network sources (Network sources › Add folder to Collection) and
+  your PS4 as one card, with its updates and add-ons together, its picture (from the package or the
+  PS4, or looked up online once if you leave that on), and what the PS4 has of it: up to date, an
+  update to install, not installed, or only on the PS4. A game's page lists every copy and what to
+  do next: install the newest of what you have in one click (the game first, then its update and
+  add-ons), make one package of a game and its update, rename the files, or see a package's details.
+  Extra copies (the same package twice, or an older version of one you have newer) on this computer
+  can be found and moved to the trash, and the whole list saved as CSV or JSON. It starts from the
+  Library's folders. Not tried on a PS4 yet.
 - **Upload an archive, extracted on the way.** In Files, pick a `.zip`, `.7z` or `.rar` (for a
   multi-part `.rar`, its first part) and its files land already unpacked in the folder you are in,
   with the archive's own folders. It is unpacked on your computer while it uploads, so the archive

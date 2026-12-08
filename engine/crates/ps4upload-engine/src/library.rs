@@ -22,9 +22,9 @@ use serde_json::json;
 use crate::pkg_host::{parse_header, HEADER_NEED};
 use crate::{api_err, AppState};
 
-const MAX_FILES: usize = 5000;
+pub(crate) const MAX_FILES: usize = 5000;
 /// Files a scan of a network source walks at most (packages and everything else).
-const MAX_WALK: usize = 50_000;
+pub(crate) const MAX_WALK: usize = 50_000;
 const MAX_DEPTH: usize = 6;
 const SFO_ID: u32 = 0x1000;
 const SFO_MAX: u32 = 64 << 10;
@@ -407,7 +407,8 @@ pub fn cached_package(cache: &LibraryCache, p: &Path) -> Result<Package, String>
     })
 }
 
-fn find_pkgs(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
+/// The .pkg files under `dir` (hidden names skipped), up to [`MAX_FILES`] in all.
+pub(crate) fn find_pkgs(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
     if depth > MAX_DEPTH || out.len() >= MAX_FILES {
         return;
     }

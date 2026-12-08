@@ -466,6 +466,78 @@
         ],
         "type": "object"
       },
+      "Extra": {
+        "description": "Why a copy is extra.",
+        "enum": [
+          "same",
+          "older"
+        ],
+        "type": "string"
+      },
+      "ExtraCopy": {
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "size": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "version",
+          "size"
+        ],
+        "type": "object"
+      },
+      "ExtraSet": {
+        "description": "One set of extra copies: the copy kept and the ones that could go.",
+        "properties": {
+          "bytes": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "extra": {
+            "items": {
+              "$ref": "#/components/schemas/ExtraCopy"
+            },
+            "type": "array"
+          },
+          "keep": {
+            "type": "string"
+          },
+          "keep_version": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/Extra"
+          },
+          "title_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title_id",
+          "name",
+          "kind",
+          "reason",
+          "keep",
+          "keep_version",
+          "extra",
+          "bytes"
+        ],
+        "type": "object"
+      },
       "FetchBody": {
         "properties": {
           "dest_dir": {
@@ -993,6 +1065,21 @@
         ],
         "type": "object"
       },
+      "RemoveReq": {
+        "properties": {
+          "for_good": {
+            "description": "Delete them for good instead of moving them to the trash.",
+            "type": "boolean"
+          },
+          "paths": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "RenameItem": {
         "description": "One package's rename.",
         "properties": {
@@ -1211,6 +1298,47 @@
             "minimum": 0,
             "type": [
               "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "Settings": {
+        "description": "What the Collection keeps between runs.",
+        "properties": {
+          "folders": {
+            "description": "Folders on this computer to look for packages in (and their subfolders).",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "online_covers": {
+            "description": "Look up a cover online for a title that has none here.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "folders",
+          "online_covers"
+        ],
+        "type": "object"
+      },
+      "SettingsReq": {
+        "properties": {
+          "folders": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "online_covers": {
+            "type": [
+              "boolean",
               "null"
             ]
           }
@@ -1744,6 +1872,537 @@
         "x-ps4upload": {
           "access": "loopback",
           "response_schema": "literal"
+        }
+      }
+    },
+    "/api/collection/export": {
+      "get": {
+        "description": "`GET /api/collection/export?format=csv|json[&addr=<PS4>]` → the list as a file to save\n(`ps4-games.csv` or `ps4-games.json`).",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The list (Content-Disposition: attachment)."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The collection as a file to save: CSV (one line per game) or JSON",
+        "tags": [
+          "collection"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "none"
+        }
+      }
+    },
+    "/api/collection/extras": {
+      "get": {
+        "description": "`GET /api/collection/extras` → `{sets, same_bytes, older_bytes, trash}`: the copies that are\nthe same package as another (`same`) or an older version of one kept (`older`), per copy kept.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "older_bytes": {},
+                    "same_bytes": {},
+                    "sets": {
+                      "items": {
+                        "$ref": "#/components/schemas/ExtraSet"
+                      },
+                      "type": "array"
+                    },
+                    "trash": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Extra copies: the same package twice, or an older version of one you have newer",
+        "tags": [
+          "collection"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/collection/extras/remove": {
+      "post": {
+        "description": "`POST /api/collection/extras/remove` `{paths, for_good?}` → `{mode, removed, failed, freed}`:\nmoves extra copies to this computer's trash (or deletes them, with `for_good`). Only copies the\nextras list names now: never the copy kept, and a same-package copy only while it is the same\nfile as the one kept.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoveReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "failed": {},
+                    "freed": {
+                      "type": "integer"
+                    },
+                    "mode": {
+                      "type": "string"
+                    },
+                    "removed": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Move extra copies to this computer's trash, or delete them for good (only copies the extras list names)",
+        "tags": [
+          "collection"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/collection/games/{id}": {
+      "get": {
+        "description": "`GET /api/collection/games/{id}[?addr=<PS4>]` → one title, as in the library.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "One game of the collection: its copies, updates, add-ons and what the PS4 has",
+        "tags": [
+          "collection"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/collection/games/{id}/cover": {
+      "get": {
+        "description": "`GET /api/collection/games/{id}/cover[?addr=<PS4>]` → the title's picture: a package's icon,\nelse the PS4's icon for it (with `addr`), else one looked up online (when that setting is on),\nelse 404.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "contentEncoding": "binary",
+                  "type": "string"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "contentEncoding": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The picture (PNG or JPEG)."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "A game's picture: from a package, else the PS4, else looked up online (when that is on)",
+        "tags": [
+          "collection"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "none"
+        }
+      }
+    },
+    "/api/collection/library": {
+      "get": {
+        "description": "`GET /api/collection/library[?addr=<PS4>]` → `{folders, titles, unreadable, truncated,\nmissing_folders, ps4, ps4_error, totals}`.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "folders": {},
+                    "missing_folders": {},
+                    "ps4": {},
+                    "ps4_error": {},
+                    "source_errors": {},
+                    "titles": {},
+                    "totals": {
+                      "properties": {
+                        "not_installed": {},
+                        "on_ps4_only": {},
+                        "packages": {},
+                        "reclaimable": {},
+                        "size": {},
+                        "titles": {
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "update_available": {}
+                      },
+                      "type": "object"
+                    },
+                    "truncated": {},
+                    "unreadable": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Every PS4 game you have: the packages in the watched folders and the games on the PS4, grouped by game",
+        "tags": [
+          "collection"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/collection/settings": {
+      "get": {
+        "description": "`GET /api/collection/settings` → `{folders, online_covers, trash}`; `trash`: extra copies go\nto this computer's trash (false: only removing them for good is possible here).",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The folders the collection watches, and its online covers switch",
+        "tags": [
+          "collection"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "struct"
+        }
+      },
+      "put": {
+        "description": "`PUT /api/collection/settings` `{folders?, online_covers?}` → the settings as kept. A folder\nthat is not there now is kept (a drive or share may be away); the scan says so.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Change the folders the collection watches, or its online covers switch",
+        "tags": [
+          "collection"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "struct"
         }
       }
     },
@@ -8890,6 +9549,10 @@
     {
       "description": "GoldHEN cheat and patch files.",
       "name": "cheats"
+    },
+    {
+      "description": "Every PS4 game you have, on this computer and on the PS4, grouped by game.",
+      "name": "collection"
     },
     {
       "description": "Files, folders and drives on the PS4.",

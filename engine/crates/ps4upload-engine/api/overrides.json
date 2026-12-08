@@ -2,6 +2,7 @@
  "families": {
   "/api/bugreport": "engine",
   "/api/cheats": "cheats",
+  "/api/collection": "collection",
   "/api/consoles": "consoles",
   "/api/fpkg": "packages",
   "/api/library": "library",
@@ -46,6 +47,18 @@
   "DELETE /mcp": { "summary": "End an MCP session (there is none to end: always 204)" },
   "GET /api/cheats/repos": {"summary": "The community cheat repositories the app reads"},
   "GET /api/cheats/repos/search": {"summary": "Find PS4 cheat files in the community repositories by title ID or game name"},
+  "GET /api/collection/export": {
+   "summary": "The collection as a file to save: CSV (one line per game) or JSON",
+   "responses": { "200": { "description": "The list (Content-Disposition: attachment).", "content": { "text/csv": { "schema": { "type": "string" } }, "application/json": { "schema": { "type": "object" } } } } }
+  },
+  "GET /api/collection/extras": { "summary": "Extra copies: the same package twice, or an older version of one you have newer" },
+  "GET /api/collection/games/{id}": { "summary": "One game of the collection: its copies, updates, add-ons and what the PS4 has" },
+  "GET /api/collection/games/{id}/cover": {
+   "summary": "A game's picture: from a package, else the PS4, else looked up online (when that is on)",
+   "responses": { "200": { "description": "The picture (PNG or JPEG).", "content": { "image/png": { "schema": { "type": "string", "contentEncoding": "binary" } }, "image/jpeg": { "schema": { "type": "string", "contentEncoding": "binary" } } } } }
+  },
+  "GET /api/collection/library": { "summary": "Every PS4 game you have: the packages in the watched folders and the games on the PS4, grouped by game" },
+  "GET /api/collection/settings": { "summary": "The folders the collection watches, and its online covers switch" },
   "GET /api/consoles/discover": { "summary": "Find the PS4s on the local network" },
   "GET /api/fpkg/builds": { "summary": "The package builds this engine knows of, newest first" },
   "GET /api/fpkg/builds/{id}": { "summary": "How a package build stands" },
@@ -110,6 +123,7 @@
   "GET /api/version": { "summary": "The engine's version" },
   "GET /mcp": { "summary": "No server-initiated stream here: always 405" },
   "POST /api/bugreport": { "summary": "Make a bug report zip" },
+  "POST /api/collection/extras/remove": { "summary": "Move extra copies to this computer's trash, or delete them for good (only copies the extras list names)" },
   "POST /api/fpkg/build": { "summary": "Make a PS4 package of a game folder or package, optionally with its update merged in (a background build)" },
   "POST /api/fpkg/builds/{id}/cancel": { "summary": "Stop a package build; its unfinished file is removed" },
   "POST /api/fpkg/inspect": { "summary": "What a game folder or package is, and whether a PS4 package can be made of it" },
@@ -165,6 +179,7 @@
   "POST /api/transfers/{id}/retry": { "summary": "Start a failed or cancelled upload again, resuming" },
   "POST /mcp": { "summary": "The MCP server: one JSON-RPC message, or a batch" },
   "PUT /api/mcp/access": { "summary": "Let AI assistants change things, or only look" },
+  "PUT /api/collection/settings": { "summary": "Change the folders the collection watches, or its online covers switch" },
   "PUT /api/settings/experimental": { "summary": "Turn experimental features on or off (the owner's; agents cannot)" },
   "PUT /api/sources/{id}": {"summary": "Change a saved source (no password keeps the saved one)"}
  },
@@ -172,6 +187,7 @@
  "tags": {
   "captures": "Screenshots and video clips.",
   "cheats": "GoldHEN cheat and patch files.",
+  "collection": "Every PS4 game you have, on this computer and on the PS4, grouped by game.",
   "console-files": "Files, folders and drives on the PS4.",
   "consoles": "Finding PS4s, the helper's status, pairing.",
   "engine": "The engine itself: version, update check, logs, bug report, this description.",

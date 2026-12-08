@@ -16,6 +16,7 @@ pub mod captures;
 pub mod cheat_repos;
 pub mod cheats;
 pub mod cleanup;
+pub mod collection;
 pub mod disk_usage;
 pub mod experimental;
 pub mod fpkg;
@@ -302,6 +303,22 @@ pub fn router(state: AppState) -> Router {
         .route("/api/library/package", get(library::package))
         .route("/api/library/package/icon", get(library::package_icon))
         .route("/api/library/rename", post(pkg_rename::rename))
+        .route(
+            "/api/collection/settings",
+            get(collection::get_settings).put(collection::put_settings),
+        )
+        .route("/api/collection/library", get(collection::get_library))
+        .route("/api/collection/games/{id}", get(collection::get_game))
+        .route(
+            "/api/collection/games/{id}/cover",
+            get(collection::get_cover),
+        )
+        .route("/api/collection/extras", get(collection::get_extras))
+        .route(
+            "/api/collection/extras/remove",
+            post(collection::post_remove),
+        )
+        .route("/api/collection/export", get(collection::get_export))
         .route("/api/fpkg/inspect", post(fpkg::inspect))
         .route("/api/fpkg/build", post(fpkg::build))
         .route("/api/fpkg/builds", get(fpkg::list))
