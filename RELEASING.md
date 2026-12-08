@@ -76,6 +76,13 @@ git show v0.0.1:CHANGELOG.md > CHANGELOG.md          # the release's notes under
 `release-tag` refuses the next version until main's CHANGELOG has the last release's section, so
 the old notes never ship twice.
 
+## Before tagging: a dry run
+
+`gh workflow run publish.yml --ref main -f dry_run=true` builds the helper and every desktop app
+from main and publishes nothing (about 25 minutes). Run it when the build itself changed (Tauri,
+plugins, bundling): a tag cannot be moved, so a failed publish costs a version number (v0.0.1's
+publish failed on a Tauri package mismatch; `scripts/check-tauri-versions.mjs` now guards that).
+
 ## When something fails
 
 - **release-tag says ci did not pass:** fix it or re-run a flake (`gh run rerun <id> --failed`),
