@@ -44,7 +44,7 @@ drafts left out; 10 s timeout) and keeps the answer for an hour (a failure for t
 
 | Route | Answer |
 |---|---|
-| `GET /api/consoles/discover?timeout_ms=` | `{"consoles":[{"addr","name","firmware","status":"on"\|"standby"}]}` |
+| `GET /api/consoles/discover?timeout_ms=&subnets=` | `{"consoles":[{"addr","name","firmware","status":"on"\|"standby"}],"swept":["192.168.1.0/24"]}`. Asks by broadcast and, paced, every address of the engine's private /24 networks plus `subnets` (comma-separated private /24s; a public one is a 400). The sweep is what finds a PS4 from an iPhone, where an app's broadcast is dropped. |
 | `GET /api/ps4/status?addr=` | `{"ok":true,"version","firmware","platform":"ps4","model":"pro"\|"ps4","caps":{...},"paired":true}`; helper down: 502 `helper_not_running` |
 | `POST /api/payload/send?host=&port=9021` | body = ELF, or empty for the bundled helper. `{"ok":true,"bytes":n}` |
 | `POST /api/ps4/shutdown?addr=` | `{"ok":true}` (stops the helper, not the console) |

@@ -46,7 +46,10 @@ test("a saved source is tested, browsed, and its package goes on the Install lis
   await expect(page.getByText("Signed in and read the start folder.")).toBeVisible();
 
   await page.getByRole("button", { name: "Browse", exact: true }).click();
-  await expect(page.getByText("Game One.pkg", { exact: true })).toBeVisible();
+  // The listing, on the screen itself: adding to the Install list starts the install, and its
+  // end (here a failure, nothing answers for it) shows a job message with the same name.
+  const screen = page.getByRole("main");
+  await expect(screen.getByText("Game One.pkg", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Install Game One.pkg" }).click();
   await expect(page.getByText("Game One.pkg is on the Install list.")).toBeVisible();
 
@@ -54,7 +57,7 @@ test("a saved source is tested, browsed, and its package goes on the Install lis
   await page.getByRole("button", { name: "PS4", exact: true }).click();
   await expect(page.getByText("This folder is empty.")).toBeVisible();
   await page.getByRole("button", { name: "Up one folder" }).click();
-  await expect(page.getByText("Game One.pkg", { exact: true })).toBeVisible();
+  await expect(screen.getByText("Game One.pkg", { exact: true })).toBeVisible();
 
   expect(asked).toContain("/api/sources/browse");
   expect(errors).toEqual([]);

@@ -2,9 +2,10 @@
 //! stopped when it exits. The page talks to the engine over HTTP (127.0.0.1:19123); its only
 //! Tauri commands of our own turn a file picked on a phone into a real path (`picked_files.rs`)
 //! and keep the app running in the tray when asked (`tray.rs`).
-//! Three plugins: file dialogs (pick what to upload, where to save a
+//! Four plugins: file dialogs (pick what to upload, where to save a
 //! download), file writes (only to a path the user picked in the save dialog: the dialog adds it to
-//! the fs scope) and "Show in folder".
+//! the fs scope), "Show in folder", and system notifications (a job finished or failed while the
+//! app was in the background).
 //!
 //! Phones (Android, iOS): an app cannot start a second program there, so the engine is linked
 //! into the app as a library and serves on the same 127.0.0.1:19123 from a task of this process
@@ -47,6 +48,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_notification::init())
         .invoke_handler(tauri::generate_handler![
             picked_files::picked_stage,
             picked_files::picked_cancel,

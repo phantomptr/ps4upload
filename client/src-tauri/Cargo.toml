@@ -24,6 +24,9 @@ tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-dialog = "2.9.0"
 tauri-plugin-fs = "2.8.0"
 tauri-plugin-opener = "2.7.2"
+# System notifications when a job finishes or fails while the app is in the background. Same
+# major.minor as @tauri-apps/plugin-notification in package.json (they move together).
+tauri-plugin-notification = "2.8.1"
 # The replies and progress events of our own commands (picked_files.rs).
 serde = { version = "1", features = ["derive"] }
 # The engine sidecar: spawn, readiness probe over a plain TCP GET (no HTTP client crate), stop.

@@ -17,6 +17,8 @@ export const THEME_CHOICES: readonly ThemeChoice[] = ["system", "dark", "light"]
 export interface Settings {
   /** A message in the app when a job finishes or fails. */
   toasts: boolean;
+  /** A system notification when a job finishes or fails while the app is in the background. */
+  systemNotify: boolean;
   theme: ThemeChoice;
   /** The PS4 folder Files opens in (and so where uploads go first); "" for the last one open. */
   startFolder: string;
@@ -34,6 +36,7 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   toasts: true,
+  systemNotify: true,
   theme: "dark",
   startFolder: "",
   uiScale: 1,
@@ -90,6 +93,7 @@ export function parseSettings(raw: string | null): Settings {
   }
   return {
     toasts: bool(o.toasts, DEFAULT_SETTINGS.toasts),
+    systemNotify: bool(o.systemNotify, DEFAULT_SETTINGS.systemNotify),
     theme: (THEME_CHOICES as readonly unknown[]).includes(o.theme) ? (o.theme as ThemeChoice) : DEFAULT_SETTINGS.theme,
     startFolder: typeof o.startFolder === "string" ? cleanStartFolder(o.startFolder) : DEFAULT_SETTINGS.startFolder,
     uiScale: cleanUiScale(o.uiScale),

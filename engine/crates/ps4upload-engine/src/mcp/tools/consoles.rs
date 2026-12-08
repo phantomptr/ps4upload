@@ -22,6 +22,13 @@ pub(super) fn tools() -> Vec<ToolDef> {
                         "maximum": 5000,
                         "description": "How long to listen for answers, in ms. Default 1500.",
                     },
+                    "subnets": {
+                        "type": "string",
+                        "description": "More private /24 networks to ask every address of, \
+                                        comma-separated, like 192.168.1.0/24. The engine's own \
+                                        networks are always asked; this is for an engine not on \
+                                        the PS4's network itself.",
+                    },
                 }),
                 &[],
             ),
@@ -56,10 +63,13 @@ pub(super) fn tools() -> Vec<ToolDef> {
 }
 
 async fn discover(ctx: ToolCtx, args: Args) -> ToolResult {
-    let query: Vec<(&str, String)> = args
+    let mut query: Vec<(&str, String)> = args
         .number("timeout_ms")
         .map(|ms| vec![("timeout_ms", ms.to_string())])
         .unwrap_or_default();
+    if let Some(nets) = args.text("subnets") {
+        query.push(("subnets", nets.to_string()));
+    }
     let answer = ctx.get("/api/consoles/discover", &query).await?;
     let found = answer
         .get("consoles")
