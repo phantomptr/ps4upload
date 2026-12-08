@@ -1,0 +1,96 @@
+# The PS4 helper: payload/ps4upload.elf, an ELF for the loader on 9021 (PS4 Payload SDK).
+# PS4_PAYLOAD_SDK and LLVM_CONFIG come from the root Makefile (`make payload`); run by hand with
+#   PS4_PAYLOAD_SDK=/opt/ps4-payload-sdk make -C payload
+
+ifdef PS4_PAYLOAD_SDK
+    include $(PS4_PAYLOAD_SDK)/toolchain/orbis.mk
+else
+    $(error PS4_PAYLOAD_SDK is undefined)
+endif
+
+ELF := ps4upload.elf
+VERSION := $(shell cat ../VERSION)
+
+# AVA1 (github.com/phantomptr/ava1) is the ../third_party/ava1 submodule; BLAKE3 and Monocypher
+# come with it. Its platform file for this console is ours (src/platform_ps4.c), not the submodule's.
+AVA1 := ../third_party/ava1/c
+BLAKE3_DIR := $(AVA1)/third_party/blake3
+MONO_DIR := $(AVA1)/third_party/monocypher
+
+AVA1_LIB := ava1_wire.c ava1_frame.c ava1_keys.c ava1_noise.c ava1_conn.c \
+            ava1_store.c ava1_pairlimit.c ava1_server.c ava1_trust.c \
+            ava1_aead.c ava1_chacha_avx2.c ava1_b3.c ava1_ranges.c \
+            ava1_journal.c ava1_tune.c ava1_thread.c ava1_manifest.c \
+            ava1_job.c ava1_data.c ava1_apply.c ava1_recv.c ava1_send.c \
+            ava1_copy.c ava1_calibrate.c ava1_op.c ava1_parked.c ava1_events.c gen/ava1_gen.c
+
+# BLAKE3: the C dispatcher picks SSE2/SSE4.1 at run time (the PS4's Jaguar has AVX but no AVX2;
+# the AVX2/AVX-512 kernels are linked but never chosen there).
+BLAKE3_C := blake3.c blake3_portable.c blake3_dispatch.c
+BLAKE3_S := blake3_sse2_x86-64_unix.S blake3_sse41_x86-64_unix.S \
+            blake3_avx2_x86-64_unix.S blake3_avx512_x86-64_unix.S
+
+SRCS := src/main.c src/start_trace.c src/notify.c src/life_port.c src/takeover.c \
+        src/elevate.c src/path_policy.c src/mgmt_fs.c src/fs_delete.c src/ava1_glue.c
+
+INCLUDES := -Isrc -Igen -I$(AVA1) -I$(AVA1)/gen -I$(BLAKE3_DIR) -I$(MONO_DIR)
+CFLAGS := -Wall -Wextra -Werror -g $(INCLUDES) -DPS4UPLOAD_VERSION='"$(VERSION)"'
+# AVA1 seals and hashes every byte of a transfer: built at -O2, still under -Werror.
+AVA1_CFLAGS = $(CFLAGS) -O2 \
+    -DAVA1_TIMING_FLAG='"/data/ps4upload/debug/ava1-timing"' \
+    -DAVA1_LOG_SMALL_OFF_FLAG='"/data/ps4upload/debug/ava1-log-small-off"' \
+    -DAVA1_PREALLOC_REOPEN_OFF_FLAG='"/data/ps4upload/debug/ava1-prealloc-reopen-off"'
+# Third-party code is not held to our -Werror policy.
+THIRD_CFLAGS := -O2 -g0 -I$(BLAKE3_DIR) -I$(MONO_DIR)
+
+LIBS := -lpthread
+
+AVA1_OBJS := $(patsubst %.c,build/ava1/%.o,$(AVA1_LIB)) build/ava1/platform_ps4.o build/ava1/ava1_app_gen.o
+BLAKE3_OBJS := $(patsubst %.c,build/blake3/%.o,$(BLAKE3_C)) $(patsubst %.S,build/blake3/%.o,$(BLAKE3_S))
+MONO_OBJ := build/monocypher.o
+OBJS := $(patsubst src/%.c,build/%.o,$(SRCS))
+
+HEADERS := $(wildcard src/*.h) $(wildcard gen/*.h) $(wildcard $(AVA1)/*.h) $(wildcard $(AVA1)/gen/*.h)
+
+.PHONY: all clean
+
+all: $(ELF)
+
+$(ELF): $(OBJS) $(AVA1_OBJS) $(BLAKE3_OBJS) $(MONO_OBJ) Makefile
+	$(CC) $(CFLAGS) -o $@ $(OBJS) $(AVA1_OBJS) $(BLAKE3_OBJS) $(MONO_OBJ) $(LIBS)
+
+# ../VERSION is baked into every object (PS4UPLOAD_VERSION): a bump rebuilds them all.
+build/%.o: src/%.c $(HEADERS) Makefile ../VERSION
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c -o $@ $<
+
+build/ava1/%.o: $(AVA1)/%.c $(HEADERS) Makefile ../VERSION
+	@mkdir -p $(dir $@)
+	$(CC) $(AVA1_CFLAGS) -c -o $@ $<
+
+build/ava1/ava1_chacha_avx2.o: $(AVA1)/ava1_chacha_avx2.c $(HEADERS) Makefile
+	@mkdir -p $(dir $@)
+	$(CC) $(AVA1_CFLAGS) -mavx2 -c -o $@ $<
+
+build/ava1/platform_ps4.o: src/platform_ps4.c $(HEADERS) Makefile ../VERSION
+	@mkdir -p $(dir $@)
+	$(CC) $(AVA1_CFLAGS) -c -o $@ $<
+
+build/ava1/ava1_app_gen.o: gen/ava1_app_gen.c $(HEADERS) Makefile
+	@mkdir -p $(dir $@)
+	$(CC) $(AVA1_CFLAGS) -c -o $@ $<
+
+build/blake3/%.o: $(BLAKE3_DIR)/%.c Makefile
+	@mkdir -p $(dir $@)
+	$(CC) $(THIRD_CFLAGS) -c -o $@ $<
+
+build/blake3/%.o: $(BLAKE3_DIR)/%.S Makefile
+	@mkdir -p $(dir $@)
+	$(CC) $(THIRD_CFLAGS) -c -o $@ $<
+
+$(MONO_OBJ): $(MONO_DIR)/monocypher.c $(MONO_DIR)/monocypher.h Makefile
+	@mkdir -p $(dir $@)
+	$(CC) $(THIRD_CFLAGS) -c -o $@ $<
+
+clean:
+	rm -rf build $(ELF)

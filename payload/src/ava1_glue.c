@@ -1,0 +1,267 @@
+/* AVA1 on the PS4 (ava1_glue.h), after PS5Upload's ava1_glue.c.
+ *
+ * Trust: the identity and paired devices live in /data/ps4upload/ava. The engine that sent this
+ * ELF stamps its key (and a launch token) into the ELF's AVA1TRUST slot; that key is added to the
+ * peers file, so the launching computer needs no pairing code. Any other device pairs with the
+ * code shown as a notification, and pairing opens by itself for 5 minutes only while nothing is
+ * paired yet. (PS5Upload's mesh, where any device that reaches the helper is trusted, is not
+ * carried over: TODO when multi-device comes to PS4Upload.)
+ *
+ * Methods: the AVA1 core (node.info, pairing.open, the data plane: uploads, downloads, job.copy,
+ * job.status/cancel/list/parked/discard, job.run), node.status, node.shutdown, fs.list, fs.stat,
+ * fs.mkdir, fs.freespace, and job.run DELETE. Everything else answers ERR_UNKNOWN_METHOD with the
+ * cause "unsupported". */
+#include "ava1_glue.h"
+
+#include <errno.h>
+#include <pthread.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <time.h>
+#include <unistd.h>
+
+#include "ava1_app_gen.h"
+#include "ava1_data.h"
+#include "ava1_events.h"
+#include "ava1_server.h"
+#include "ava1_store.h"
+#include "ava1_trust.h"
+#include "config.h"
+#include "fs_delete.h"
+#include "mgmt_fs.h"
+#include "monocypher.h"
+#include "notify.h"
+#include "path_policy.h"
+#include "start_trace.h"
+
+static glue_cfg_t G;
+static int g_data_on;
+static uint64_t g_calls;
+
+static int may_write(const char *p) {
+    int ok = path_may_write(p) && !path_tree_op_refused(p);
+    if (!ok) fprintf(stderr, "[ava1] write refused: %s\n", p);
+    return ok;
+}
+
+static int may_read(const char *p, int unsafe_read) { return path_may_read(p, unsafe_read); }
+
+/* 1 same device, 0 crosses, -1 unknown (never "same"): a rename across drives is refused. */
+static int same_device(const char *from, const char *to_dir) {
+    struct stat a, b;
+    if (lstat(from, &a) != 0 || stat(to_dir, &b) != 0) return -1;
+    return a.st_dev == b.st_dev ? 1 : 0;
+}
+
+static void on_pair_request(const char *peer_name, uint32_t code) {
+    /* The code exists only on this screen: the user types it into the app. */
+    notifyf("PS4Upload pairing: enter %06u in the app (%s)", (unsigned)code, peer_name);
+}
+
+static void on_log(const char *msg) { fprintf(stderr, "%s\n", msg); }
+
+static void on_end(const ava1_end_t *e) {
+    char line[320];
+    (void)ava1_end_format(e, line, sizeof line);
+    fprintf(stderr, "[ava1] connection ended: %s\n", line);
+}
+
+static int node_info(uint8_t *out, size_t cap, size_t *out_len) {
+    static const char version[] = PS4UPLOAD_VERSION;
+    ava1_node_info_t ni;
+    ava1_w_t w;
+    memset(&ni, 0, sizeof ni);
+    ni.version = (const uint8_t *)version;
+    ni.version_len = (uint16_t)(sizeof version - 1);
+    ni.platform = (const uint8_t *)"ps4";
+    ni.platform_len = 3;
+    ni.name = (const uint8_t *)"PS4";
+    ni.name_len = 3;
+    if (G.firmware[0]) {
+        ni.has_firmware = 1;
+        ni.firmware = (const uint8_t *)G.firmware;
+        ni.firmware_len = (uint16_t)strlen(G.firmware);
+    }
+    ava1_w_init(&w, out, cap);
+    if (ava1_node_info_encode(&ni, &w) != 0) return mgmt_error(out, cap, out_len, AVA1_ERR_INTERNAL, "reply truncated");
+    *out_len = w.len;
+    return AVA1_STATUS_OK;
+}
+
+/* node.status: PS5Upload's NodeStatus. `ps5_kernel` (the schema's name) carries the PS4 firmware
+ * ("9.00"); the `caps` extension says which console this is and what this helper serves. */
+static int node_status(uint8_t *out, size_t cap, size_t *out_len) {
+    static const char version[] = PS4UPLOAD_VERSION;
+    ava1_node_status_t st;
+    ava1_w_t w;
+    char caps[96];
+    memset(&st, 0, sizeof st);
+    st.version = (const uint8_t *)version;
+    st.version_len = (uint16_t)(sizeof version - 1);
+    st.ps5_kernel = (const uint8_t *)G.firmware;
+    st.ps5_kernel_len = (uint16_t)strlen(G.firmware);
+    st.instance_id = G.instance_id;
+    st.started_at_unix = G.started_at_unix;
+    st.command_count = __atomic_load_n(&g_calls, __ATOMIC_RELAXED);
+    st.startup_reason = G.startup_reason;
+    st.ucred_elevated = (uint8_t)(G.elevated ? 1 : 0);
+    st.max_transfer_streams = 4;
+    snprintf(caps, sizeof caps, "{\"platform\":\"ps4\",\"fw\":\"%s\",\"data\":%d}", G.firmware, g_data_on);
+    st.has_caps = 1;
+    st.caps = (const uint8_t *)caps;
+    st.caps_len = (uint16_t)strlen(caps);
+    ava1_w_init(&w, out, cap);
+    if (ava1_node_status_encode(&st, &w) != 0) return mgmt_error(out, cap, out_len, AVA1_ERR_INTERNAL, "reply truncated");
+    *out_len = w.len;
+    return AVA1_STATUS_OK;
+}
+
+static void *shutdown_main(void *arg) {
+    (void)arg;
+    usleep(300 * 1000); /* the reply goes out first */
+    if (G.request_stop) G.request_stop();
+    return NULL;
+}
+
+static int node_shutdown(uint8_t *out, size_t cap, size_t *out_len) {
+    pthread_t t;
+    pthread_attr_t a;
+    (void)out;
+    (void)cap;
+    *out_len = 0;
+    pthread_attr_init(&a);
+    pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED);
+    if (pthread_create(&t, &a, shutdown_main, NULL) != 0) {
+        pthread_attr_destroy(&a);
+        return mgmt_error(out, cap, out_len, AVA1_ERR_INTERNAL, "no thread for the shutdown");
+    }
+    pthread_attr_destroy(&a);
+    start_trace("SHUTDOWN requested over AVA1");
+    return AVA1_STATUS_OK;
+}
+
+static int rpc(uint16_t method, const uint8_t *body, uint32_t body_len, uint8_t *out, size_t cap, size_t *out_len) {
+    __atomic_add_fetch(&g_calls, 1, __ATOMIC_RELAXED);
+    /* The data plane first: its methods (job.*, disk.calibrate, c2c.*) win. -1: not one of them. */
+    if (g_data_on) {
+        int rc = ava1_data_rpc(method, body, body_len, out, cap, out_len);
+        if (rc != -1) return rc;
+    }
+    switch (method) {
+    case AVA1_METHOD_NODE_INFO: return node_info(out, cap, out_len);
+    case AVA1_METHOD_NODE_STATUS: return node_status(out, cap, out_len);
+    case AVA1_METHOD_NODE_SHUTDOWN: return node_shutdown(out, cap, out_len);
+    case AVA1_METHOD_FS_LIST: return mgmt_fs_list(body, body_len, out, cap, out_len);
+    case AVA1_METHOD_FS_STAT: return mgmt_fs_stat(body, body_len, out, cap, out_len);
+    case AVA1_METHOD_FS_MKDIR: return mgmt_fs_mkdir(body, body_len, out, cap, out_len);
+    case AVA1_METHOD_FS_FREESPACE: return mgmt_fs_freespace(body, body_len, out, cap, out_len);
+    default: return mgmt_error(out, cap, out_len, AVA1_ERR_UNKNOWN_METHOD, "unsupported");
+    }
+}
+
+/* The engine that sent this ELF: trusted, and proven to in each Welcome by its launch token. */
+static void trust_launcher(ava1_server_cfg_t *cfg) {
+    uint8_t launcher[32], token[16];
+    ava1_peers_t *peers;
+    if (ava1_trust_slot_key(launcher) != 0) {
+        start_trace("TRUST no launcher key stamped: pairing by code only");
+        return;
+    }
+    if (!(peers = malloc(sizeof *peers))) { /* a few KB: not on this stack */
+        on_log("ava1: launcher not trusted: out of memory");
+        return;
+    }
+    if (ava1_peers_load(peers, cfg->peers_path) != 0)
+        on_log("ava1: launcher not trusted: the peers file could not be read");
+    else if (!ava1_peers_contains(peers, launcher) &&
+             ava1_peers_add(peers, launcher, "launcher", (uint64_t)time(NULL), cfg->peers_path) != 0)
+        on_log("ava1: launcher not trusted: cannot write " PS4UPLOAD_AVA1_DIR "/peers");
+    else
+        start_trace("TRUST launcher key trusted");
+    free(peers);
+    if (ava1_trust_slot_token(token) == 0) {
+        cfg->has_launch = 1;
+        memcpy(cfg->launch_key, launcher, 32);
+        memcpy(cfg->launch_token, token, 16);
+        crypto_wipe(token, sizeof token);
+    }
+}
+
+static void start_data_layer(ava1_server_cfg_t *cfg) {
+    ava1_data_cfg_t dc;
+    int rc;
+    memset(&dc, 0, sizeof dc);
+    snprintf(dc.jobs_dir, sizeof dc.jobs_dir, "%s", PS4UPLOAD_JOBS_DIR);
+    dc.may_write = may_write;
+    dc.may_read = may_read;
+    dc.refuse_link = path_tree_op_refused;
+    dc.same_device = same_device;
+    if (mkdir(PS4UPLOAD_JOBS_DIR, 0777) != 0 && errno != EEXIST) {
+        start_tracef("DATA no jobs folder (errno %d): transfers are unavailable", errno);
+        return;
+    }
+    ava1_events_set_path(PS4UPLOAD_EVENTS_LOG);
+    ava1_log_event("payload start: data layer up");
+    rc = ava1_jobs_gc(PS4UPLOAD_JOBS_DIR, (int64_t)time(NULL), 7 * 86400);
+    if (rc < 0) start_tracef("DATA idle-job GC failed (%d); starting anyway", rc);
+    if ((rc = ava1_data_start(&dc)) != 0) {
+        start_tracef("DATA did not start (%d): transfers are unavailable", rc);
+        return;
+    }
+    cfg->data = ava1_data_hooks();
+    cfg->caps = AVA1_CAP_DATA_PLANE | AVA1_CAP_SHARED_JOBS | AVA1_CAP_READBACK | AVA1_CAP_JOB_RECOVERY;
+    g_data_on = 1;
+    fs_delete_register(); /* job.run DELETE */
+    start_trace("DATA layer up");
+}
+
+int ava1_payload_start(const glue_cfg_t *gc) {
+    ava1_server_cfg_t cfg;
+    int rc;
+    G = *gc;
+    memset(&cfg, 0, sizeof cfg);
+    if (mkdir(PS4UPLOAD_AVA1_DIR, 0700) != 0 && errno != EEXIST) return -errno;
+    if (ava1_identity_load_or_create(PS4UPLOAD_AVA1_DIR "/identity", &cfg.identity) != 0) return -EIO;
+    snprintf(cfg.peers_path, sizeof cfg.peers_path, "%s", PS4UPLOAD_AVA1_DIR "/peers");
+    snprintf(cfg.name, sizeof cfg.name, "%s", "PS4");
+    cfg.port = AVA1_DEFAULT_PORT;
+    cfg.ping_every_ms = 2000;
+    cfg.dead_after_ms = 12000;
+    cfg.handshake_ms = 10000;
+    cfg.pairing_window_s = 300; /* only while nothing is paired (the library's rule) */
+    cfg.on_pair_request = on_pair_request;
+    cfg.rpc = rpc;
+    cfg.log = on_log;
+    cfg.on_end = on_end;
+    start_data_layer(&cfg);
+    cfg.caps |= AVA1_CAP_MGMT;
+    trust_launcher(&cfg);
+    rc = ava1_server_start(&cfg);
+    /* The server keeps its own copy: no private key left on this stack. */
+    crypto_wipe(&cfg.identity, sizeof cfg.identity);
+    crypto_wipe(cfg.launch_token, sizeof cfg.launch_token);
+    return rc;
+}
+
+static long long mono_ms(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (long long)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+}
+
+void ava1_payload_stop(int wait_ms) {
+    long long end;
+    ava1_server_stop();
+    end = mono_ms() + wait_ms;
+    while ((ava1_server_conns() > 0 || ava1_server_rpc_inflight() > 0) && mono_ms() < end) usleep(10000);
+    if (!g_data_on) return;
+    if (ava1_server_rpc_inflight() > 0) {
+        /* a worker may still be in the data layer: tearing it down under it is a use-after-free */
+        start_tracef("STOP %d RPC worker(s) still running; data layer left to the exit", ava1_server_rpc_inflight());
+        ava1_data_flush_for_exit();
+        return;
+    }
+    ava1_data_stop();
+}
