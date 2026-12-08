@@ -596,11 +596,23 @@ async fn text_call(st: &AppState, addr: Option<String>, method: u16, body: Value
             "that title is not installed",
         ),
         "refused" => {
-            let mut r = api_err(
-                StatusCode::CONFLICT,
-                "refused",
-                format!("the PS4 refused it (code {code})"),
-            );
+            // The PS4's code, and for an install the package's ids, so the app can offer
+            // "uninstall and install again" without guessing from the file name.
+            let mut body = json!({
+                "error": format!("the PS4 refused it (code {code})"),
+                "reason": "refused",
+                "code": code,
+            });
+            if let Some(cid) = v.get("content_id").and_then(Value::as_str) {
+                body["content_id"] = json!(cid);
+                if cid.len() == 36 {
+                    body["title_id"] = json!(&cid[7..16]);
+                }
+            }
+            if let Some(a) = v.get("already_installed") {
+                body["already_installed"] = a.clone();
+            }
+            let mut r = (StatusCode::CONFLICT, Json(body)).into_response();
             r.headers_mut().insert(
                 "x-ps4-code",
                 axum::http::HeaderValue::from_str(code)

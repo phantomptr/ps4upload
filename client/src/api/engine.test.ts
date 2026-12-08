@@ -51,7 +51,10 @@ async function failure(p: Promise<unknown>): Promise<EngineError> {
 function answering(status: number, body: string) {
   const calls: { url: string; method?: string; body?: unknown }[] = [];
   const fetchImpl = async (url: string, init?: RequestInit) => {
-    const call: { url: string; method?: string; body?: unknown } = { url, method: init?.method };
+    const call: { url: string; method?: string; body?: unknown } = {
+      url,
+      method: init?.method,
+    };
     if (typeof init?.body === "string") call.body = JSON.parse(init.body);
     calls.push(call);
     return new Response(body, { status });
@@ -62,7 +65,9 @@ function answering(status: number, body: string) {
 describe("request", () => {
   it("parses a JSON answer", async () => {
     const { calls, fetchImpl } = answering(200, '{"version":"0.1.0"}');
-    await expect(getEngineVersion({ fetchImpl })).resolves.toEqual({ version: "0.1.0" });
+    await expect(getEngineVersion({ fetchImpl })).resolves.toEqual({
+      version: "0.1.0",
+    });
     expect(calls[0].url).toBe(`${ENGINE_URL}/api/version`);
   });
 
@@ -76,7 +81,10 @@ describe("request", () => {
   });
 
   it("an HTTP error carries the engine's own words and the status", async () => {
-    const { fetchImpl } = answering(502, '{"error":"connect to 192.168.1.50:9130 refused"}');
+    const { fetchImpl } = answering(
+      502,
+      '{"error":"connect to 192.168.1.50:9130 refused"}',
+    );
     const err = await failure(request("/api/ps4/status", { fetchImpl }));
     expect(err.kind).toBe("http");
     expect(err.status).toBe(502);
@@ -105,7 +113,9 @@ describe("request", () => {
   it("a call that never answers times out", async () => {
     const fetchImpl = (_url: string, init?: RequestInit) =>
       new Promise<Response>((_resolve, reject) => {
-        init?.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+        init?.signal?.addEventListener("abort", () =>
+          reject(new Error("aborted")),
+        );
       });
     const err = await failure(request("/x", { fetchImpl, timeoutMs: 10 }));
     expect(err.kind).toBe("timeout");
@@ -119,15 +129,24 @@ describe("request", () => {
 
 describe("calls", () => {
   it("status puts the address in the query and reads the helper's fields", async () => {
-    const { calls, fetchImpl } = answering(200, '{"ok":true,"fw":"9.00","model":"CUH-7216B"}');
+    const { calls, fetchImpl } = answering(
+      200,
+      '{"ok":true,"fw":"9.00","model":"CUH-7216B"}',
+    );
     const s = await getConsoleStatus("192.168.1.50", { fetchImpl });
     expect(calls[0].url).toBe(`${ENGINE_URL}/api/ps4/status?addr=192.168.1.50`);
-    expect(s).toMatchObject({ helperUp: true, firmware: "9.00", model: "CUH-7216B" });
+    expect(s).toMatchObject({
+      helperUp: true,
+      firmware: "9.00",
+      model: "CUH-7216B",
+    });
   });
 
   it("status with ok:false is a console whose helper is not running", async () => {
     const { fetchImpl } = answering(200, '{"ok":false,"error":"no helper"}');
-    await expect(getConsoleStatus("10.0.0.2", { fetchImpl })).resolves.toMatchObject({
+    await expect(
+      getConsoleStatus("10.0.0.2", { fetchImpl }),
+    ).resolves.toMatchObject({
       helperUp: false,
       detail: "no helper",
     });
@@ -136,7 +155,10 @@ describe("calls", () => {
   it("send helper is a POST with the host", async () => {
     const { calls, fetchImpl } = answering(200, "");
     await sendHelper("10.0.0.2", { fetchImpl });
-    expect(calls[0]).toEqual({ url: `${ENGINE_URL}/api/payload/send?host=10.0.0.2`, method: "POST" });
+    expect(calls[0]).toEqual({
+      url: `${ENGINE_URL}/api/payload/send?host=10.0.0.2`,
+      method: "POST",
+    });
   });
 
   it("discover reads a list of objects or strings, without repeats", async () => {
@@ -153,7 +175,10 @@ describe("calls", () => {
 
 describe("reasons", () => {
   it("keeps the engine's reason token and words it", async () => {
-    const { fetchImpl } = answering(409, '{"error":"pair first","reason":"not_paired"}');
+    const { fetchImpl } = answering(
+      409,
+      '{"error":"pair first","reason":"not_paired"}',
+    );
     const err = await failure(request("/x", { fetchImpl }));
     expect(err.reason).toBe("not_paired");
     expect(err.message).toBe("pair first");
@@ -172,13 +197,23 @@ describe("reasons", () => {
   });
 
   it("status: a helper that isn't running is an answer, not a failure", async () => {
-    const { fetchImpl } = answering(502, '{"error":"no helper","reason":"helper_not_running"}');
-    await expect(getConsoleStatus("10.0.0.2", { fetchImpl })).resolves.toMatchObject({ helperUp: false });
+    const { fetchImpl } = answering(
+      502,
+      '{"error":"no helper","reason":"helper_not_running"}',
+    );
+    await expect(
+      getConsoleStatus("10.0.0.2", { fetchImpl }),
+    ).resolves.toMatchObject({ helperUp: false });
   });
 
   it("status reads paired and the helper version", async () => {
-    const { fetchImpl } = answering(200, '{"ok":true,"version":"0.1.0","firmware":"9.00","paired":false}');
-    await expect(getConsoleStatus("10.0.0.2", { fetchImpl })).resolves.toMatchObject({
+    const { fetchImpl } = answering(
+      200,
+      '{"ok":true,"version":"0.1.0","firmware":"9.00","paired":false}',
+    );
+    await expect(
+      getConsoleStatus("10.0.0.2", { fetchImpl }),
+    ).resolves.toMatchObject({
       helperUp: true,
       helperVersion: "0.1.0",
       firmware: "9.00",
@@ -188,7 +223,9 @@ describe("reasons", () => {
 
   it("tells the failure listener about each failed call", async () => {
     const seen: string[] = [];
-    onEngineFailure((method, path, err) => seen.push(`${method} ${path} ${err.reason}`));
+    onEngineFailure((method, path, err) =>
+      seen.push(`${method} ${path} ${err.reason}`),
+    );
     const { fetchImpl } = answering(503, '{"error":"busy","reason":"busy"}');
     await failure(request("/api/x", { method: "POST", fetchImpl }));
     onEngineFailure(null);
@@ -202,7 +239,11 @@ describe("v0.1 routes", () => {
   it("pair posts addr and code", async () => {
     const { calls, fetchImpl } = answering(200, '{"ok":true}');
     await pairConsole(A, "1234", { fetchImpl });
-    expect(calls[0]).toEqual({ url: `${ENGINE_URL}/api/ps4/pair`, method: "POST", body: { addr: A, code: "1234" } });
+    expect(calls[0]).toEqual({
+      url: `${ENGINE_URL}/api/ps4/pair`,
+      method: "POST",
+      body: { addr: A, code: "1234" },
+    });
   });
 
   it("list encodes the path and reads entries and more", async () => {
@@ -211,7 +252,9 @@ describe("v0.1 routes", () => {
       '{"path":"/data/a b","entries":[{"name":"x.pkg","kind":"file","size":10,"mtime":5},{"name":"d","kind":"dir"},{"kind":"file"}],"more":true}',
     );
     const res = await listDir(A, "/data/a b", 200, 100, { fetchImpl });
-    expect(calls[0].url).toBe(`${ENGINE_URL}/api/ps4/fs/list?addr=${A}&path=%2Fdata%2Fa%20b&offset=200&limit=100`);
+    expect(calls[0].url).toBe(
+      `${ENGINE_URL}/api/ps4/fs/list?addr=${A}&path=%2Fdata%2Fa%20b&offset=200&limit=100`,
+    );
     expect(res).toEqual({
       path: "/data/a b",
       entries: [
@@ -224,48 +267,87 @@ describe("v0.1 routes", () => {
 
   it("stat and free space", async () => {
     const s = answering(200, '{"name":"x","kind":"link","size":1,"mtime":2}');
-    await expect(statPath(A, "/x", { fetchImpl: s.fetchImpl })).resolves.toEqual({ name: "x", kind: "link", size: 1, mtime: 2 });
-    expect(s.calls[0].url).toBe(`${ENGINE_URL}/api/ps4/fs/stat?addr=${A}&path=%2Fx`);
+    await expect(
+      statPath(A, "/x", { fetchImpl: s.fetchImpl }),
+    ).resolves.toEqual({ name: "x", kind: "link", size: 1, mtime: 2 });
+    expect(s.calls[0].url).toBe(
+      `${ENGINE_URL}/api/ps4/fs/stat?addr=${A}&path=%2Fx`,
+    );
     const f = answering(200, '{"free":100,"total":1000}');
-    await expect(freeSpace(A, "/data", { fetchImpl: f.fetchImpl })).resolves.toEqual({ free: 100, total: 1000 });
-    expect(f.calls[0].url).toBe(`${ENGINE_URL}/api/ps4/fs/freespace?addr=${A}&path=%2Fdata`);
+    await expect(
+      freeSpace(A, "/data", { fetchImpl: f.fetchImpl }),
+    ).resolves.toEqual({ free: 100, total: 1000 });
+    expect(f.calls[0].url).toBe(
+      `${ENGINE_URL}/api/ps4/fs/freespace?addr=${A}&path=%2Fdata`,
+    );
   });
 
   it("mkdir, rename and delete post JSON; delete returns the job", async () => {
     const m = answering(200, '{"ok":true}');
     await makeDir(A, "/data/new", { fetchImpl: m.fetchImpl });
-    expect(m.calls[0]).toEqual({ url: `${ENGINE_URL}/api/ps4/fs/mkdir`, method: "POST", body: { addr: A, path: "/data/new" } });
+    expect(m.calls[0]).toEqual({
+      url: `${ENGINE_URL}/api/ps4/fs/mkdir`,
+      method: "POST",
+      body: { addr: A, path: "/data/new" },
+    });
     const r = answering(200, '{"ok":true}');
     await renamePath(A, "/a", "/b", { fetchImpl: r.fetchImpl });
-    expect(r.calls[0]).toEqual({ url: `${ENGINE_URL}/api/ps4/fs/rename`, method: "POST", body: { addr: A, from: "/a", to: "/b" } });
+    expect(r.calls[0]).toEqual({
+      url: `${ENGINE_URL}/api/ps4/fs/rename`,
+      method: "POST",
+      body: { addr: A, from: "/a", to: "/b" },
+    });
     const d = answering(200, '{"job":"j7"}');
-    await expect(deletePath(A, "/a", { fetchImpl: d.fetchImpl })).resolves.toBe("j7");
+    await expect(deletePath(A, "/a", { fetchImpl: d.fetchImpl })).resolves.toBe(
+      "j7",
+    );
     expect(d.calls[0].body).toEqual({ addr: A, path: "/a" });
   });
 
   it("delete without a job id is a bad answer", async () => {
     const { fetchImpl } = answering(200, "{}");
-    expect((await failure(deletePath(A, "/a", { fetchImpl }))).kind).toBe("bad_response");
+    expect((await failure(deletePath(A, "/a", { fetchImpl }))).kind).toBe(
+      "bad_response",
+    );
   });
 
   it("download URL", () => {
-    expect(downloadUrl(A, "/data/a b.txt")).toBe(`${ENGINE_URL}/api/ps4/fs/download?addr=${A}&path=%2Fdata%2Fa%20b.txt`);
+    expect(downloadUrl(A, "/data/a b.txt")).toBe(
+      `${ENGINE_URL}/api/ps4/fs/download?addr=${A}&path=%2Fdata%2Fa%20b.txt`,
+    );
   });
 
   it("jobs list and cancel", async () => {
-    const l = answering(200, '{"jobs":[{"id":"j1","kind":"delete","state":"running","done":3,"total":9},{"state":"x"}]}');
+    const l = answering(
+      200,
+      '{"jobs":[{"id":"j1","kind":"delete","state":"running","done":3,"total":9},{"state":"x"}]}',
+    );
     await expect(listJobs(A, { fetchImpl: l.fetchImpl })).resolves.toEqual([
-      { id: "j1", kind: "delete", state: "running", done: 3, total: 9, error: undefined },
+      {
+        id: "j1",
+        kind: "delete",
+        state: "running",
+        done: 3,
+        total: 9,
+        error: undefined,
+      },
     ]);
     expect(l.calls[0].url).toBe(`${ENGINE_URL}/api/ps4/jobs?addr=${A}`);
     const c = answering(200, '{"ok":true}');
     await cancelJob(A, "j1", { fetchImpl: c.fetchImpl });
-    expect(c.calls[0]).toEqual({ url: `${ENGINE_URL}/api/ps4/jobs/j1/cancel?addr=${A}`, method: "POST" });
+    expect(c.calls[0]).toEqual({
+      url: `${ENGINE_URL}/api/ps4/jobs/j1/cancel?addr=${A}`,
+      method: "POST",
+    });
   });
 
   it("transfers: create, list, cancel, retry", async () => {
     const c = answering(200, '{"id":"t1"}');
-    await expect(createTransfer(A, "/Users/me/game", "/data/pkg", { fetchImpl: c.fetchImpl })).resolves.toBe("t1");
+    await expect(
+      createTransfer(A, "/Users/me/game", "/data/pkg", {
+        fetchImpl: c.fetchImpl,
+      }),
+    ).resolves.toBe("t1");
     expect(c.calls[0]).toEqual({
       url: `${ENGINE_URL}/api/transfers`,
       method: "POST",
@@ -300,16 +382,28 @@ describe("v0.1 routes", () => {
   });
 
   it("bug report sends only what it has, in the engine's field names", async () => {
-    const { calls, fetchImpl } = answering(200, '{"path":"/Users/me/Downloads/r.zip","name":"r.zip","bytes":42}');
-    const r = await createBugReport({ addr: A, whatHappened: "it froze", appLog: ["{}"] }, { fetchImpl });
-    expect(r).toEqual({ path: "/Users/me/Downloads/r.zip", name: "r.zip", bytes: 42 });
+    const { calls, fetchImpl } = answering(
+      200,
+      '{"path":"/Users/me/Downloads/r.zip","name":"r.zip","bytes":42}',
+    );
+    const r = await createBugReport(
+      { addr: A, whatHappened: "it froze", appLog: ["{}"] },
+      { fetchImpl },
+    );
+    expect(r).toEqual({
+      path: "/Users/me/Downloads/r.zip",
+      name: "r.zip",
+      bytes: 42,
+    });
     expect(calls[0]).toEqual({
       url: `${ENGINE_URL}/api/bugreport`,
       method: "POST",
       body: { addr: A, what_happened: "it froze", app_log: ["{}"] },
     });
     const b = answering(200, '{"path":"C:\\\\x\\\\y.zip"}');
-    await expect(createBugReport({}, { fetchImpl: b.fetchImpl })).resolves.toMatchObject({ name: "y.zip" });
+    await expect(
+      createBugReport({}, { fetchImpl: b.fetchImpl }),
+    ).resolves.toMatchObject({ name: "y.zip" });
     expect(b.calls[0].body).toEqual({});
   });
 
@@ -320,8 +414,18 @@ describe("v0.1 routes", () => {
     );
     const lines = await getRecentLogs(300, { fetchImpl });
     expect(calls[0].url).toBe(`${ENGINE_URL}/api/logs/recent?limit=300`);
-    expect(lines[0]).toEqual({ ts: 5, level: "warn", source: "ava1", message: "slow" });
-    expect(lines[1]).toEqual({ ts: 6, level: "info", source: "", message: "x" });
+    expect(lines[0]).toEqual({
+      ts: 5,
+      level: "warn",
+      source: "ava1",
+      message: "slow",
+    });
+    expect(lines[1]).toEqual({
+      ts: 6,
+      level: "info",
+      source: "",
+      message: "x",
+    });
     expect(lines).toHaveLength(3);
   });
 
@@ -331,7 +435,9 @@ describe("v0.1 routes", () => {
       '{"file":"stderr","path":"/data/ps4upload/stderr.log","size":900,"text":"a\\nb\\n","truncated":true}',
     );
     const log = await getHelperLog(A, "stderr", 100, { fetchImpl });
-    expect(calls[0].url).toBe(`${ENGINE_URL}/api/ps4/logs?addr=${A}&file=stderr&tail=100`);
+    expect(calls[0].url).toBe(
+      `${ENGINE_URL}/api/ps4/logs?addr=${A}&file=stderr&tail=100`,
+    );
     expect(log).toEqual({
       file: "stderr",
       path: "/data/ps4upload/stderr.log",
@@ -339,8 +445,13 @@ describe("v0.1 routes", () => {
       text: "a\nb\n",
       truncated: true,
     });
-    const down = answering(502, '{"error":"no helper","reason":"helper_not_running"}');
-    const err = await failure(getHelperLog(A, "startup", undefined, { fetchImpl: down.fetchImpl }));
+    const down = answering(
+      502,
+      '{"error":"no helper","reason":"helper_not_running"}',
+    );
+    const err = await failure(
+      getHelperLog(A, "startup", undefined, { fetchImpl: down.fetchImpl }),
+    );
     expect(err.reason).toBe("helper_not_running");
     expect(down.calls[0].url).toContain("tail=65536");
   });
@@ -365,7 +476,10 @@ describe("games", () => {
             size: 12345,
             installed_at: "2026-01-15 08:12:34",
             location: "extended",
-            add_ons: [{ content_id: "EP0000-CUSA07211_00-DLC0", title: "Extra" }, {}],
+            add_ons: [
+              { content_id: "EP0000-CUSA07211_00-DLC0", title: "Extra" },
+              {},
+            ],
           },
           { title_id: "CUSA00001", kind: "app" },
           { name: "no id" },
@@ -387,25 +501,39 @@ describe("games", () => {
       location: "extended",
       addOns: [{ contentId: "EP0000-CUSA07211_00-DLC0", title: "Extra" }],
     });
-    expect(games[1]).toMatchObject({ titleId: "CUSA00001", name: "CUSA00001", kind: "app", location: "internal" });
+    expect(games[1]).toMatchObject({
+      titleId: "CUSA00001",
+      name: "CUSA00001",
+      kind: "app",
+      location: "internal",
+    });
   });
 
   it("refresh asks the PS4 again", async () => {
     const { calls, fetchImpl } = answering(200, '{"count":0,"games":[]}');
     await expect(listGames(A, true, { fetchImpl })).resolves.toEqual([]);
-    expect(calls[0].url).toBe(`${ENGINE_URL}/api/ps4/games?addr=${A}&refresh=1`);
+    expect(calls[0].url).toBe(
+      `${ENGINE_URL}/api/ps4/games?addr=${A}&refresh=1`,
+    );
   });
 
   it("a helper that isn't running keeps its reason", async () => {
-    const { fetchImpl } = answering(502, '{"error":"no helper","reason":"helper_not_running"}');
+    const { fetchImpl } = answering(
+      502,
+      '{"error":"no helper","reason":"helper_not_running"}',
+    );
     const err = await failure(listGames(A, false, { fetchImpl }));
     expect(err.reason).toBe("helper_not_running");
     expect(needsNewerHelper(err)).toBe(false);
   });
 
   it("icon URL", () => {
-    expect(gameIconUrl(A, "CUSA07211")).toBe(`${ENGINE_URL}/api/ps4/games/icon?addr=${A}&title_id=CUSA07211`);
-    expect(gameIconUrl("a b", "x&y", "http://h")).toBe("http://h/api/ps4/games/icon?addr=a%20b&title_id=x%26y");
+    expect(gameIconUrl(A, "CUSA07211")).toBe(
+      `${ENGINE_URL}/api/ps4/games/icon?addr=${A}&title_id=CUSA07211`,
+    );
+    expect(gameIconUrl("a b", "x&y", "http://h")).toBe(
+      "http://h/api/ps4/games/icon?addr=a%20b&title_id=x%26y",
+    );
   });
 
   it("launch and stop are POSTs with JSON", async () => {
@@ -418,7 +546,11 @@ describe("games", () => {
     });
     const s = answering(200, '{"ok":true}');
     await stopApp(A, { fetchImpl: s.fetchImpl });
-    expect(s.calls[0]).toEqual({ url: `${ENGINE_URL}/api/ps4/apps/stop`, method: "POST", body: { addr: A } });
+    expect(s.calls[0]).toEqual({
+      url: `${ENGINE_URL}/api/ps4/apps/stop`,
+      method: "POST",
+      body: { addr: A },
+    });
   });
 
   it("an engine or helper without launch/stop needs a newer helper", async () => {
@@ -472,23 +604,35 @@ describe("installing packages", () => {
       body: { addr: A, path: "/data/pkg/u.pkg" },
     });
     // No title_id in the answer: taken from the content ID.
-    expect(info).toMatchObject({ task: "3", titleId: "CUSA00001", size: 1024, patch: true });
+    expect(info).toMatchObject({
+      task: "3",
+      titleId: "CUSA00001",
+      size: 1024,
+      patch: true,
+    });
   });
 
   it("an unknown type reads as null; no task is a bad answer", async () => {
     const a = answering(200, '{"ok":true,"task":1,"type":"PS4XX"}');
-    await expect(streamInstall(A, "/x.pkg", { fetchImpl: a.fetchImpl })).resolves.toMatchObject({ type: null });
+    await expect(
+      streamInstall(A, "/x.pkg", { fetchImpl: a.fetchImpl }),
+    ).resolves.toMatchObject({ type: null });
     const b = answering(200, '{"ok":true}');
-    const err = await failure(streamInstall(A, "/x.pkg", { fetchImpl: b.fetchImpl }));
+    const err = await failure(
+      streamInstall(A, "/x.pkg", { fetchImpl: b.fetchImpl }),
+    );
     expect(err.kind).toBe("bad_response");
   });
 
   it("the PS4 saying no keeps its code from the x-ps4-code header", async () => {
     const fetchImpl = async () =>
-      new Response('{"error":"the PS4 refused it (code 0x80990088)","reason":"refused"}', {
-        status: 409,
-        headers: { "x-ps4-code": "0x80990088" },
-      });
+      new Response(
+        '{"error":"the PS4 refused it (code 0x80990088)","reason":"refused"}',
+        {
+          status: 409,
+          headers: { "x-ps4-code": "0x80990088" },
+        },
+      );
     const err = await failure(streamInstall(A, "/x.pkg", { fetchImpl }));
     expect(err.status).toBe(409);
     expect(err.reason).toBe("refused");
@@ -496,7 +640,10 @@ describe("installing packages", () => {
   });
 
   it("not a package keeps its reason", async () => {
-    const { fetchImpl } = answering(400, '{"error":"this is not a PS4 package","reason":"not_a_package"}');
+    const { fetchImpl } = answering(
+      400,
+      '{"error":"this is not a PS4 package","reason":"not_a_package"}',
+    );
     const err = await failure(streamInstall(A, "/x.pkg", { fetchImpl }));
     expect(err.reason).toBe("not_a_package");
     expect(err.code).toBeUndefined();
@@ -508,7 +655,9 @@ describe("installing packages", () => {
       '{"ok":true,"task":7,"transferred":500,"length":1000,"error":"0x00000000","rest_sec":12,"preparing":false,"local_copy":true}',
     );
     const s = await installStatus(A, "7", { fetchImpl });
-    expect(calls[0].url).toBe(`${ENGINE_URL}/api/ps4/install/status?addr=${A}&task=7`);
+    expect(calls[0].url).toBe(
+      `${ENGINE_URL}/api/ps4/install/status?addr=${A}&task=7`,
+    );
     expect(s).toEqual({
       task: "7",
       transferred: 500,
@@ -543,12 +692,44 @@ describe("installing packages", () => {
     });
     const p = answering(200, '{"ok":true}');
     await uninstall(A, "CUSA33878", "patch", { fetchImpl: p.fetchImpl });
-    expect(p.calls[0].body).toEqual({ addr: A, title_id: "CUSA33878", what: "patch" });
+    expect(p.calls[0].body).toEqual({
+      addr: A,
+      title_id: "CUSA33878",
+      what: "patch",
+    });
   });
 
   it("uninstalling what isn't installed is not_found", async () => {
-    const { fetchImpl } = answering(404, '{"error":"that title is not installed","reason":"not_found"}');
+    const { fetchImpl } = answering(
+      404,
+      '{"error":"that title is not installed","reason":"not_found"}',
+    );
     const err = await failure(uninstall(A, "CUSA00001", "game", { fetchImpl }));
     expect(err.reason).toBe("not_found");
+  });
+});
+
+describe("refusal code from the body", () => {
+  it("reads the PS4's code and title ID from the JSON when the header is hidden", async () => {
+    const { request, EngineError } = await import("./engine");
+    const fetchImpl = async () =>
+      new Response(
+        JSON.stringify({
+          error: "the PS4 refused it (code 0x80990015)",
+          reason: "refused",
+          code: "0x80990015",
+          title_id: "CUSA33878",
+        }),
+        { status: 409 },
+      );
+    const err = await request("/api/ps4/install/stream", {
+      method: "POST",
+      json: {},
+      fetchImpl,
+      baseUrl: "http://x",
+    }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(EngineError);
+    expect((err as InstanceType<typeof EngineError>).code).toBe("0x80990015");
+    expect((err as InstanceType<typeof EngineError>).titleId).toBe("CUSA33878");
   });
 });

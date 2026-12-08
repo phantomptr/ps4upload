@@ -8,7 +8,8 @@ export const ENGINE_URL = "http://127.0.0.1:19123";
 
 const DEFAULT_TIMEOUT_MS = 8000;
 
-export type EngineErrorKind = "unreachable" | "timeout" | "http" | "bad_response";
+export type EngineErrorKind =
+  "unreachable" | "timeout" | "http" | "bad_response";
 
 /** The engine's `reason` tokens the app acts on (docs/API.md). */
 export type EngineReason =
@@ -30,7 +31,15 @@ export class EngineError extends Error {
   readonly reason?: string;
   /** The PS4's own code (header `x-ps4-code`) when the PS4 said no (reason `refused`). */
   readonly code?: string;
-  constructor(kind: EngineErrorKind, message: string, status?: number, reason?: string, code?: string) {
+  /** The package's title ID when an install was refused (the engine reads it from the package). */
+  titleId?: string;
+  constructor(
+    kind: EngineErrorKind,
+    message: string,
+    status?: number,
+    reason?: string,
+    code?: string,
+  ) {
     super(message);
     this.name = "EngineError";
     this.kind = kind;
@@ -61,18 +70,28 @@ export interface RequestOptions {
 
 /** The engine's own words for a failed call: `{ "error": "..." }`, `{ "message": "..." }`, or the
  *  plain text of the body, and its `reason` token when it sent one. */
-function errorParts(body: string): { text: string; reason?: string } {
+function errorParts(body: string): {
+  text: string;
+  reason?: string;
+  titleId?: string;
+  code?: string;
+} {
   const trimmed = body.trim();
   if (!trimmed) return { text: "" };
   try {
     const json: unknown = JSON.parse(trimmed);
     if (json && typeof json === "object") {
       const o = json as Record<string, unknown>;
-      const reason = typeof o.reason === "string" && o.reason ? o.reason : undefined;
+      const reason =
+        typeof o.reason === "string" && o.reason ? o.reason : undefined;
+      const titleId =
+        typeof o.title_id === "string" && o.title_id ? o.title_id : undefined;
+      const code = typeof o.code === "string" && o.code ? o.code : undefined;
       for (const k of ["error", "message", "detail"]) {
-        if (typeof o[k] === "string" && o[k]) return { text: o[k] as string, reason };
+        if (typeof o[k] === "string" && o[k])
+          return { text: o[k] as string, reason, titleId, code };
       }
-      return { text: "", reason };
+      return { text: "", reason, titleId, code };
     }
   } catch {
     // Not JSON: the text itself.
@@ -80,7 +99,10 @@ function errorParts(body: string): { text: string; reason?: string } {
   return { text: trimmed.slice(0, 300) };
 }
 
-export async function request<T = unknown>(path: string, opts: RequestOptions = {}): Promise<T> {
+export async function request<T = unknown>(
+  path: string,
+  opts: RequestOptions = {},
+): Promise<T> {
   try {
     return await requestOnce<T>(path, opts);
   } catch (e) {
@@ -96,7 +118,8 @@ export async function request<T = unknown>(path: string, opts: RequestOptions = 
 }
 
 async function requestOnce<T>(path: string, opts: RequestOptions): Promise<T> {
-  const fetchImpl: FetchLike = opts.fetchImpl ?? ((input, init) => fetch(input, init));
+  const fetchImpl: FetchLike =
+    opts.fetchImpl ?? ((input, init) => fetch(input, init));
   const url = `${opts.baseUrl ?? ENGINE_URL}${path}`;
   const controller = new AbortController();
   let timedOut = false;
@@ -106,15 +129,22 @@ async function requestOnce<T>(path: string, opts: RequestOptions): Promise<T> {
   }, opts.timeoutMs ?? DEFAULT_TIMEOUT_MS);
   let res: Response;
   try {
-    const init: RequestInit = { method: opts.method ?? "GET", signal: controller.signal };
+    const init: RequestInit = {
+      method: opts.method ?? "GET",
+      signal: controller.signal,
+    };
     if (opts.json !== undefined) {
       init.headers = { "Content-Type": "application/json" };
       init.body = JSON.stringify(opts.json);
     }
     res = await fetchImpl(url, init);
   } catch (e) {
-    if (timedOut) throw new EngineError("timeout", `${path}: no answer in time`);
-    throw new EngineError("unreachable", `${path}: ${e instanceof Error ? e.message : String(e)}`);
+    if (timedOut)
+      throw new EngineError("timeout", `${path}: no answer in time`);
+    throw new EngineError(
+      "unreachable",
+      `${path}: ${e instanceof Error ? e.message : String(e)}`,
+    );
   } finally {
     clearTimeout(timer);
   }
@@ -122,12 +152,24 @@ async function requestOnce<T>(path: string, opts: RequestOptions): Promise<T> {
   try {
     body = await res.text();
   } catch (e) {
-    throw new EngineError("bad_response", `${path}: ${e instanceof Error ? e.message : String(e)}`);
+    throw new EngineError(
+      "bad_response",
+      `${path}: ${e instanceof Error ? e.message : String(e)}`,
+    );
   }
   if (!res.ok) {
-    const { text, reason } = errorParts(body);
-    const code = res.headers?.get("x-ps4-code") || undefined;
-    throw new EngineError("http", text || `HTTP ${res.status}`, res.status, reason, code);
+    const { text, reason, titleId, code: bodyCode } = errorParts(body);
+    // The body's copy first: a page on another origin cannot always read the header.
+    const code = bodyCode || res.headers?.get("x-ps4-code") || undefined;
+    const err = new EngineError(
+      "http",
+      text || `HTTP ${res.status}`,
+      res.status,
+      reason,
+      code,
+    );
+    if (titleId) err.titleId = titleId;
+    throw err;
   }
   if (!body.trim()) return {} as T;
   try {
@@ -168,7 +210,10 @@ export function engineErrorKey(err: unknown): string {
   return "err_request_failed";
 }
 
-function str(o: Record<string, unknown>, ...keys: string[]): string | undefined {
+function str(
+  o: Record<string, unknown>,
+  ...keys: string[]
+): string | undefined {
   for (const k of keys) {
     const v = o[k];
     if (typeof v === "string" && v) return v;
@@ -178,14 +223,18 @@ function str(o: Record<string, unknown>, ...keys: string[]): string | undefined 
 }
 
 function obj(v: unknown): Record<string, unknown> {
-  return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+  return v && typeof v === "object" && !Array.isArray(v)
+    ? (v as Record<string, unknown>)
+    : {};
 }
 
 export interface EngineVersion {
   version: string;
 }
 
-export async function getEngineVersion(opts?: RequestOptions): Promise<EngineVersion> {
+export async function getEngineVersion(
+  opts?: RequestOptions,
+): Promise<EngineVersion> {
   const json = obj(await request("/api/version", { timeoutMs: 3000, ...opts }));
   return { version: str(json, "version", "engine_version") ?? "" };
 }
@@ -204,10 +253,15 @@ export interface ConsoleStatus {
 
 /** The PS4's helper state. A helper that isn't running (502 `helper_not_running`) is an answer,
  *  not a failure; anything else (the engine down, the PS4 not answering) throws. */
-export async function getConsoleStatus(addr: string, opts?: RequestOptions): Promise<ConsoleStatus> {
+export async function getConsoleStatus(
+  addr: string,
+  opts?: RequestOptions,
+): Promise<ConsoleStatus> {
   let json: Record<string, unknown>;
   try {
-    json = obj(await request(`/api/ps4/status?addr=${encodeURIComponent(addr)}`, opts));
+    json = obj(
+      await request(`/api/ps4/status?addr=${encodeURIComponent(addr)}`, opts),
+    );
   } catch (e) {
     if (e instanceof EngineError && e.reason === "helper_not_running") {
       return { helperUp: false, detail: e.message };
@@ -231,12 +285,24 @@ export async function getConsoleStatus(addr: string, opts?: RequestOptions): Pro
 }
 
 /** Pair with a helper this engine didn't send, using the code the PS4 shows on the TV. */
-export async function pairConsole(addr: string, code: string, opts?: RequestOptions): Promise<void> {
-  await request("/api/ps4/pair", { method: "POST", json: { addr, code }, timeoutMs: 15000, ...opts });
+export async function pairConsole(
+  addr: string,
+  code: string,
+  opts?: RequestOptions,
+): Promise<void> {
+  await request("/api/ps4/pair", {
+    method: "POST",
+    json: { addr, code },
+    timeoutMs: 15000,
+    ...opts,
+  });
 }
 
 /** Send the helper to the PS4's payload loader. Long timeout: the loader can be slow to answer. */
-export async function sendHelper(host: string, opts?: RequestOptions): Promise<void> {
+export async function sendHelper(
+  host: string,
+  opts?: RequestOptions,
+): Promise<void> {
   await request(`/api/payload/send?host=${encodeURIComponent(host)}`, {
     method: "POST",
     timeoutMs: 30000,
@@ -250,8 +316,13 @@ export interface FoundConsole {
 }
 
 /** Look for PS4s on the local network. */
-export async function discoverConsoles(opts?: RequestOptions): Promise<FoundConsole[]> {
-  const json = await request("/api/consoles/discover", { timeoutMs: 20000, ...opts });
+export async function discoverConsoles(
+  opts?: RequestOptions,
+): Promise<FoundConsole[]> {
+  const json = await request("/api/consoles/discover", {
+    timeoutMs: 20000,
+    ...opts,
+  });
   const list = Array.isArray(json)
     ? json
     : Array.isArray(obj(json).consoles)
@@ -298,7 +369,8 @@ function entry(v: unknown): FsEntry | null {
   const o = obj(v);
   const name = str(o, "name");
   if (!name) return null;
-  const kind: EntryKind = o.kind === "dir" || o.kind === "link" ? o.kind : "file";
+  const kind: EntryKind =
+    o.kind === "dir" || o.kind === "link" ? o.kind : "file";
   return { name, kind, size: num(o.size), mtime: num(o.mtime) };
 }
 
@@ -323,8 +395,15 @@ export async function listDir(
   return { path: str(json, "path") ?? path, entries, more: json.more === true };
 }
 
-export async function statPath(addr: string, path: string, opts?: RequestOptions): Promise<FsEntry> {
-  const json = await request(`/api/ps4/fs/stat?addr=${q(addr)}&path=${q(path)}`, opts);
+export async function statPath(
+  addr: string,
+  path: string,
+  opts?: RequestOptions,
+): Promise<FsEntry> {
+  const json = await request(
+    `/api/ps4/fs/stat?addr=${q(addr)}&path=${q(path)}`,
+    opts,
+  );
   return entry(json) ?? { name: path, kind: "file", size: 0, mtime: 0 };
 }
 
@@ -333,13 +412,30 @@ export interface FreeSpace {
   total: number;
 }
 
-export async function freeSpace(addr: string, path: string, opts?: RequestOptions): Promise<FreeSpace> {
-  const json = obj(await request(`/api/ps4/fs/freespace?addr=${q(addr)}&path=${q(path)}`, opts));
+export async function freeSpace(
+  addr: string,
+  path: string,
+  opts?: RequestOptions,
+): Promise<FreeSpace> {
+  const json = obj(
+    await request(
+      `/api/ps4/fs/freespace?addr=${q(addr)}&path=${q(path)}`,
+      opts,
+    ),
+  );
   return { free: num(json.free), total: num(json.total) };
 }
 
-export async function makeDir(addr: string, path: string, opts?: RequestOptions): Promise<void> {
-  await request("/api/ps4/fs/mkdir", { method: "POST", json: { addr, path }, ...opts });
+export async function makeDir(
+  addr: string,
+  path: string,
+  opts?: RequestOptions,
+): Promise<void> {
+  await request("/api/ps4/fs/mkdir", {
+    method: "POST",
+    json: { addr, path },
+    ...opts,
+  });
 }
 
 export async function renamePath(
@@ -348,19 +444,38 @@ export async function renamePath(
   to: string,
   opts?: RequestOptions,
 ): Promise<void> {
-  await request("/api/ps4/fs/rename", { method: "POST", json: { addr, from, to }, ...opts });
+  await request("/api/ps4/fs/rename", {
+    method: "POST",
+    json: { addr, from, to },
+    ...opts,
+  });
 }
 
 /** Starts deleting `path` (a folder can take a while); follow the job with `listJobs`. */
-export async function deletePath(addr: string, path: string, opts?: RequestOptions): Promise<string> {
-  const json = obj(await request("/api/ps4/fs/delete", { method: "POST", json: { addr, path }, ...opts }));
+export async function deletePath(
+  addr: string,
+  path: string,
+  opts?: RequestOptions,
+): Promise<string> {
+  const json = obj(
+    await request("/api/ps4/fs/delete", {
+      method: "POST",
+      json: { addr, path },
+      ...opts,
+    }),
+  );
   const id = str(json, "job", "id");
-  if (!id) throw new EngineError("bad_response", "/api/ps4/fs/delete: no job id");
+  if (!id)
+    throw new EngineError("bad_response", "/api/ps4/fs/delete: no job id");
   return id;
 }
 
 /** The URL that answers with the file's bytes (a browser download link, or fetched on desktop). */
-export function downloadUrl(addr: string, path: string, baseUrl = ENGINE_URL): string {
+export function downloadUrl(
+  addr: string,
+  path: string,
+  baseUrl = ENGINE_URL,
+): string {
   return `${baseUrl}/api/ps4/fs/download?addr=${q(addr)}&path=${q(path)}`;
 }
 
@@ -376,7 +491,10 @@ export interface Job {
   error?: string;
 }
 
-export async function listJobs(addr: string, opts?: RequestOptions): Promise<Job[]> {
+export async function listJobs(
+  addr: string,
+  opts?: RequestOptions,
+): Promise<Job[]> {
   const json = obj(await request(`/api/ps4/jobs?addr=${q(addr)}`, opts));
   const list = Array.isArray(json.jobs) ? json.jobs : [];
   const out: Job[] = [];
@@ -396,13 +514,21 @@ export async function listJobs(addr: string, opts?: RequestOptions): Promise<Job
   return out;
 }
 
-export async function cancelJob(addr: string, id: string, opts?: RequestOptions): Promise<void> {
-  await request(`/api/ps4/jobs/${q(id)}/cancel?addr=${q(addr)}`, { method: "POST", ...opts });
+export async function cancelJob(
+  addr: string,
+  id: string,
+  opts?: RequestOptions,
+): Promise<void> {
+  await request(`/api/ps4/jobs/${q(id)}/cancel?addr=${q(addr)}`, {
+    method: "POST",
+    ...opts,
+  });
 }
 
 // ---------------------------------------------------------------- Transfers (computer → PS4)
 
-export type TransferState = "queued" | "running" | "done" | "failed" | "cancelled";
+export type TransferState =
+  "queued" | "running" | "done" | "failed" | "cancelled";
 
 export interface Transfer {
   id: string;
@@ -418,13 +544,22 @@ export interface Transfer {
   error?: string;
 }
 
-const TRANSFER_STATES: readonly string[] = ["queued", "running", "done", "failed", "cancelled"];
+const TRANSFER_STATES: readonly string[] = [
+  "queued",
+  "running",
+  "done",
+  "failed",
+  "cancelled",
+];
 
 export function parseTransfer(v: unknown): Transfer | null {
   const o = obj(v);
   const id = str(o, "id");
   if (!id) return null;
-  const state = typeof o.state === "string" && TRANSFER_STATES.includes(o.state) ? o.state : "queued";
+  const state =
+    typeof o.state === "string" && TRANSFER_STATES.includes(o.state)
+      ? o.state
+      : "queued";
   return {
     id,
     addr: str(o, "addr") ?? "",
@@ -447,23 +582,37 @@ export async function createTransfer(
   dest: string,
   opts?: RequestOptions,
 ): Promise<string> {
-  const json = obj(await request("/api/transfers", { method: "POST", json: { addr, src, dest }, ...opts }));
+  const json = obj(
+    await request("/api/transfers", {
+      method: "POST",
+      json: { addr, src, dest },
+      ...opts,
+    }),
+  );
   const id = str(json, "id");
   if (!id) throw new EngineError("bad_response", "/api/transfers: no id");
   return id;
 }
 
-export async function listTransfers(opts?: RequestOptions): Promise<Transfer[]> {
+export async function listTransfers(
+  opts?: RequestOptions,
+): Promise<Transfer[]> {
   const json = obj(await request("/api/transfers", opts));
   const list = Array.isArray(json.transfers) ? json.transfers : [];
   return list.map(parseTransfer).filter((t): t is Transfer => t !== null);
 }
 
-export async function cancelTransfer(id: string, opts?: RequestOptions): Promise<void> {
+export async function cancelTransfer(
+  id: string,
+  opts?: RequestOptions,
+): Promise<void> {
   await request(`/api/transfers/${q(id)}/cancel`, { method: "POST", ...opts });
 }
 
-export async function retryTransfer(id: string, opts?: RequestOptions): Promise<void> {
+export async function retryTransfer(
+  id: string,
+  opts?: RequestOptions,
+): Promise<void> {
   await request(`/api/transfers/${q(id)}/retry`, { method: "POST", ...opts });
 }
 
@@ -485,17 +634,34 @@ export async function createBugReport(
   if (input.whatHappened) body.what_happened = input.whatHappened;
   if (input.appLog) body.app_log = input.appLog;
   // Reaching the PS4 for its logs can take a while.
-  const json = obj(await request("/api/bugreport", { method: "POST", json: body, timeoutMs: 60000, ...opts }));
+  const json = obj(
+    await request("/api/bugreport", {
+      method: "POST",
+      json: body,
+      timeoutMs: 60000,
+      ...opts,
+    }),
+  );
   const path = str(json, "path");
   if (!path) throw new EngineError("bad_response", "/api/bugreport: no path");
-  return { path, name: str(json, "name") ?? path.replace(/^.*[\\/]/, ""), bytes: num(json.bytes) };
+  return {
+    path,
+    name: str(json, "name") ?? path.replace(/^.*[\\/]/, ""),
+    bytes: num(json.bytes),
+  };
 }
 
 // ---------------------------------------------------------------- Logs
 
 export type LogLevel = "error" | "warn" | "info" | "debug" | "trace";
 
-const LOG_LEVELS: readonly string[] = ["error", "warn", "info", "debug", "trace"];
+const LOG_LEVELS: readonly string[] = [
+  "error",
+  "warn",
+  "info",
+  "debug",
+  "trace",
+];
 
 export interface EngineLogLine {
   /** Milliseconds since 1970. */
@@ -506,13 +672,24 @@ export interface EngineLogLine {
 }
 
 /** The engine's own recent log lines, oldest first. */
-export async function getRecentLogs(limit = 500, opts?: RequestOptions): Promise<EngineLogLine[]> {
-  const json = obj(await request(`/api/logs/recent?limit=${limit}`, { timeoutMs: 4000, ...opts }));
+export async function getRecentLogs(
+  limit = 500,
+  opts?: RequestOptions,
+): Promise<EngineLogLine[]> {
+  const json = obj(
+    await request(`/api/logs/recent?limit=${limit}`, {
+      timeoutMs: 4000,
+      ...opts,
+    }),
+  );
   const list = Array.isArray(json.lines) ? json.lines : [];
   const out: EngineLogLine[] = [];
   for (const item of list) {
     const o = obj(item);
-    const level = typeof o.level === "string" && LOG_LEVELS.includes(o.level) ? o.level : "info";
+    const level =
+      typeof o.level === "string" && LOG_LEVELS.includes(o.level)
+        ? o.level
+        : "info";
     out.push({
       ts: num(o.ts),
       level: level as LogLevel,
@@ -545,7 +722,10 @@ export async function getHelperLog(
   opts?: RequestOptions,
 ): Promise<HelperLog> {
   const json = obj(
-    await request(`/api/ps4/logs?addr=${q(addr)}&file=${file}&tail=${tail}`, { timeoutMs: 15000, ...opts }),
+    await request(`/api/ps4/logs?addr=${q(addr)}&file=${file}&tail=${tail}`, {
+      timeoutMs: 15000,
+      ...opts,
+    }),
   );
   return {
     file,
@@ -607,23 +787,38 @@ export function parseGame(v: unknown): Game | null {
 
 /** The games and apps installed on the PS4, newest install first. `refresh` reads the PS4's
  *  lists again instead of the engine's copy. */
-export async function listGames(addr: string, refresh = false, opts?: RequestOptions): Promise<Game[]> {
+export async function listGames(
+  addr: string,
+  refresh = false,
+  opts?: RequestOptions,
+): Promise<Game[]> {
   const json = obj(
-    await request(`/api/ps4/games?addr=${q(addr)}${refresh ? "&refresh=1" : ""}`, {
-      timeoutMs: 30000,
-      ...opts,
-    }),
+    await request(
+      `/api/ps4/games?addr=${q(addr)}${refresh ? "&refresh=1" : ""}`,
+      {
+        timeoutMs: 30000,
+        ...opts,
+      },
+    ),
   );
   const list = Array.isArray(json.games) ? json.games : [];
   return list.map(parseGame).filter((g): g is Game => g !== null);
 }
 
 /** The title's icon (PNG); the engine answers 404 when it has none. */
-export function gameIconUrl(addr: string, titleId: string, baseUrl = ENGINE_URL): string {
+export function gameIconUrl(
+  addr: string,
+  titleId: string,
+  baseUrl = ENGINE_URL,
+): string {
   return `${baseUrl}/api/ps4/games/icon?addr=${q(addr)}&title_id=${q(titleId)}`;
 }
 
-export async function launchApp(addr: string, titleId: string, opts?: RequestOptions): Promise<void> {
+export async function launchApp(
+  addr: string,
+  titleId: string,
+  opts?: RequestOptions,
+): Promise<void> {
   await request("/api/ps4/apps/launch", {
     method: "POST",
     json: { addr, title_id: titleId },
@@ -633,8 +828,16 @@ export async function launchApp(addr: string, titleId: string, opts?: RequestOpt
 }
 
 /** Close the game or app running on the PS4 (unsaved progress is lost). */
-export async function stopApp(addr: string, opts?: RequestOptions): Promise<void> {
-  await request("/api/ps4/apps/stop", { method: "POST", json: { addr }, timeoutMs: 20000, ...opts });
+export async function stopApp(
+  addr: string,
+  opts?: RequestOptions,
+): Promise<void> {
+  await request("/api/ps4/apps/stop", {
+    method: "POST",
+    json: { addr },
+    timeoutMs: 20000,
+    ...opts,
+  });
 }
 
 /** The engine or the helper can't do this yet: a route the engine doesn't know (404 with no
@@ -684,11 +887,15 @@ function parseInstallStarted(route: string, v: unknown): InstallStarted {
   if (!task) throw new EngineError("bad_response", `${route}: no task`);
   const contentId = str(o, "content_id") ?? "";
   const type =
-    typeof o.type === "string" && PACKAGE_TYPES.includes(o.type) ? (o.type as PackageType) : null;
+    typeof o.type === "string" && PACKAGE_TYPES.includes(o.type)
+      ? (o.type as PackageType)
+      : null;
   return {
     task,
     contentId,
-    titleId: str(o, "title_id") ?? (contentId.length >= 16 ? contentId.slice(7, 16) : ""),
+    titleId:
+      str(o, "title_id") ??
+      (contentId.length >= 16 ? contentId.slice(7, 16) : ""),
     type,
     size: numLike(o.size),
     patch: flag(o.patch),
@@ -706,7 +913,12 @@ export async function streamInstall(
   const route = "/api/ps4/install/stream";
   return parseInstallStarted(
     route,
-    await request(route, { method: "POST", json: { addr, src }, timeoutMs: 60000, ...opts }),
+    await request(route, {
+      method: "POST",
+      json: { addr, src },
+      timeoutMs: 60000,
+      ...opts,
+    }),
   );
 }
 
@@ -719,7 +931,12 @@ export async function installFromConsole(
   const route = "/api/ps4/install";
   return parseInstallStarted(
     route,
-    await request(route, { method: "POST", json: { addr, path }, timeoutMs: 60000, ...opts }),
+    await request(route, {
+      method: "POST",
+      json: { addr, path },
+      timeoutMs: 60000,
+      ...opts,
+    }),
   );
 }
 

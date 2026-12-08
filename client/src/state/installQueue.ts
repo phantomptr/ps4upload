@@ -42,7 +42,8 @@ interface InstallQueueStore {
 export const useInstallQueue = create<InstallQueueStore>((set, get) => ({
   items: [],
   gamesChanged: 0,
-  dispatch: (action) => set((s) => ({ items: installReducer({ items: s.items }, action).items })),
+  dispatch: (action) =>
+    set((s) => ({ items: installReducer({ items: s.items }, action).items })),
   add: (addr, source, paths) => {
     if (paths.length === 0) return;
     get().dispatch({ type: "add", items: newItems(addr, source, paths) });
@@ -91,7 +92,11 @@ async function runOne(item: InstallItem): Promise<void> {
     } catch (e) {
       // Already gone is what we wanted.
       if (!(e instanceof EngineError && e.reason === "not_found")) {
-        dispatch({ type: "failed", id, problem: { key: "install_err_uninstall", also: engineErrorKey(e) } });
+        dispatch({
+          type: "failed",
+          id,
+          problem: { key: "install_err_uninstall", also: engineErrorKey(e) },
+        });
         return;
       }
     }
@@ -109,9 +114,16 @@ async function runOne(item: InstallItem): Promise<void> {
     dispatch({ type: "started", id, info });
   } catch (e) {
     const r = startFailure(e);
-    if (r === "already") dispatch({ type: "already", id });
+    if (r === "already")
+      dispatch({
+        type: "already",
+        id,
+        titleId: e instanceof EngineError ? e.titleId : undefined,
+      });
     else dispatch({ type: "failed", id, problem: r });
-    logAction(`install: ${item.name}: ${r === "already" ? "already installed" : r.key}`);
+    logAction(
+      `install: ${item.name}: ${r === "already" ? "already installed" : r.key}`,
+    );
     return;
   }
 
@@ -119,9 +131,17 @@ async function runOne(item: InstallItem): Promise<void> {
     await sleep(POLL_MS);
     if (current(id)?.state !== "installing") break;
     try {
-      dispatch({ type: "progress", id, status: await installStatus(item.addr, task) });
+      dispatch({
+        type: "progress",
+        id,
+        status: await installStatus(item.addr, task),
+      });
     } catch (e) {
-      dispatch({ type: "poll_failed", id, problem: { key: engineErrorKey(e) } });
+      dispatch({
+        type: "poll_failed",
+        id,
+        problem: { key: engineErrorKey(e) },
+      });
     }
   }
 
@@ -130,7 +150,9 @@ async function runOne(item: InstallItem): Promise<void> {
   if (end?.state === "done") {
     // The Games screen shows it without a manual refresh.
     void listGames(item.addr, true)
-      .then(() => useInstallQueue.setState((s) => ({ gamesChanged: s.gamesChanged + 1 })))
+      .then(() =>
+        useInstallQueue.setState((s) => ({ gamesChanged: s.gamesChanged + 1 })),
+      )
       .catch(() => {
         // The list is read again the next time Games opens.
       });

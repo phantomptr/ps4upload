@@ -35,7 +35,10 @@ function status(p: Partial<InstallStatus>): InstallStatus {
 }
 
 function queue(...paths: string[]): InstallQueueState {
-  return installReducer({ items: [] }, { type: "add", items: newItems(A, "computer", paths) });
+  return installReducer(
+    { items: [] },
+    { type: "add", items: newItems(A, "computer", paths) },
+  );
 }
 
 describe("names and paths", () => {
@@ -109,19 +112,33 @@ describe("a failed start in words", () => {
       key: "install_err_refused",
       params: { code: "0x80990001" },
     });
-    expect(startFailure(http(409, "refused"))).toEqual({ key: "install_err_refused_no_code" });
+    expect(startFailure(http(409, "refused"))).toEqual({
+      key: "install_err_refused_no_code",
+    });
   });
 
   it("not a package, a kind that can't be installed, an old helper", () => {
-    expect(startFailure(http(400, "not_a_package"))).toEqual({ key: "install_err_not_a_package" });
-    expect(startFailure(http(400, "unsupported"))).toEqual({ key: "install_err_unsupported" });
-    expect(startFailure(http(502, "unsupported"))).toEqual({ key: "err_unsupported" });
+    expect(startFailure(http(400, "not_a_package"))).toEqual({
+      key: "install_err_not_a_package",
+    });
+    expect(startFailure(http(400, "unsupported"))).toEqual({
+      key: "install_err_unsupported",
+    });
+    expect(startFailure(http(502, "unsupported"))).toEqual({
+      key: "err_unsupported",
+    });
   });
 
   it("the helper or PS4 not answering uses the shared words", () => {
-    expect(startFailure(http(502, "helper_not_running"))).toEqual({ key: "err_helper_not_running" });
-    expect(startFailure(http(502, "unreachable"))).toEqual({ key: "err_console_unreachable" });
-    expect(startFailure(new EngineError("unreachable", "down"))).toEqual({ key: "err_engine_unreachable" });
+    expect(startFailure(http(502, "helper_not_running"))).toEqual({
+      key: "err_helper_not_running",
+    });
+    expect(startFailure(http(502, "unreachable"))).toEqual({
+      key: "err_console_unreachable",
+    });
+    expect(startFailure(new EngineError("unreachable", "down"))).toEqual({
+      key: "err_engine_unreachable",
+    });
   });
 });
 
@@ -152,12 +169,37 @@ describe("the install list", () => {
     s = installReducer(s, {
       type: "started",
       id,
-      info: { task: "7", contentId: CID, titleId: "CUSA33878", type: "PS4GD", size: 1000, patch: false },
+      info: {
+        task: "7",
+        contentId: CID,
+        titleId: "CUSA33878",
+        type: "PS4GD",
+        size: 1000,
+        patch: false,
+      },
     });
-    expect(s.items[0]).toMatchObject({ state: "installing", task: "7", contentId: CID, size: 1000 });
-    s = installReducer(s, { type: "progress", id, status: status({ transferred: 400, length: 1000, restSec: 9 }) });
-    expect(s.items[0]).toMatchObject({ state: "installing", transferred: 400, length: 1000, restSec: 9 });
-    s = installReducer(s, { type: "progress", id, status: status({ transferred: 1000, length: 1000 }) });
+    expect(s.items[0]).toMatchObject({
+      state: "installing",
+      task: "7",
+      contentId: CID,
+      size: 1000,
+    });
+    s = installReducer(s, {
+      type: "progress",
+      id,
+      status: status({ transferred: 400, length: 1000, restSec: 9 }),
+    });
+    expect(s.items[0]).toMatchObject({
+      state: "installing",
+      transferred: 400,
+      length: 1000,
+      restSec: 9,
+    });
+    s = installReducer(s, {
+      type: "progress",
+      id,
+      status: status({ transferred: 1000, length: 1000 }),
+    });
     expect(s.items[0].state).toBe("done");
   });
 
@@ -167,11 +209,25 @@ describe("the install list", () => {
     s = installReducer(s, {
       type: "started",
       id,
-      info: { task: "7", contentId: "", titleId: "", type: null, size: 0, patch: false },
+      info: {
+        task: "7",
+        contentId: "",
+        titleId: "",
+        type: null,
+        size: 0,
+        patch: false,
+      },
     });
-    s = installReducer(s, { type: "progress", id, status: status({ error: "0x80990001", length: 10 }) });
+    s = installReducer(s, {
+      type: "progress",
+      id,
+      status: status({ error: "0x80990001", length: 10 }),
+    });
     expect(s.items[0].state).toBe("failed");
-    expect(s.items[0].problem).toEqual({ key: "install_failed_code", params: { code: "0x80990001" } });
+    expect(s.items[0].problem).toEqual({
+      key: "install_failed_code",
+      params: { code: "0x80990001" },
+    });
   });
 
   it("status calls failing in a row: a warning, then lost", () => {
@@ -180,18 +236,44 @@ describe("the install list", () => {
     s = installReducer(s, {
       type: "started",
       id,
-      info: { task: "7", contentId: "", titleId: "", type: null, size: 0, patch: false },
+      info: {
+        task: "7",
+        contentId: "",
+        titleId: "",
+        type: null,
+        size: 0,
+        patch: false,
+      },
     });
-    s = installReducer(s, { type: "poll_failed", id, problem: { key: "err_timeout" } });
-    expect(s.items[0]).toMatchObject({ state: "installing", pollFailures: 1, problem: { key: "err_timeout" } });
+    s = installReducer(s, {
+      type: "poll_failed",
+      id,
+      problem: { key: "err_timeout" },
+    });
+    expect(s.items[0]).toMatchObject({
+      state: "installing",
+      pollFailures: 1,
+      problem: { key: "err_timeout" },
+    });
     // A good answer clears it.
-    s = installReducer(s, { type: "progress", id, status: status({ transferred: 1, length: 10 }) });
+    s = installReducer(s, {
+      type: "progress",
+      id,
+      status: status({ transferred: 1, length: 10 }),
+    });
     expect(s.items[0]).toMatchObject({ pollFailures: 0, problem: undefined });
     for (let n = 0; n < MAX_POLL_FAILURES; n++) {
-      s = installReducer(s, { type: "poll_failed", id, problem: { key: "err_timeout" } });
+      s = installReducer(s, {
+        type: "poll_failed",
+        id,
+        problem: { key: "err_timeout" },
+      });
     }
     expect(s.items[0].state).toBe("failed");
-    expect(s.items[0].problem).toEqual({ key: "install_err_lost", also: "err_timeout" });
+    expect(s.items[0].problem).toEqual({
+      key: "install_err_lost",
+      also: "err_timeout",
+    });
   });
 
   it("remove: waiting and finished rows only", () => {
@@ -218,7 +300,14 @@ describe("the install list", () => {
     s = installReducer(s, {
       type: "started",
       id: a.id,
-      info: { task: "8", contentId: CID, titleId: "CUSA33878", type: "PS4GD", size: 1, patch: false },
+      info: {
+        task: "8",
+        contentId: CID,
+        titleId: "CUSA33878",
+        type: "PS4GD",
+        size: 1,
+        patch: false,
+      },
     });
     expect(s.items[0].reinstall).toBe(false);
   });
@@ -229,12 +318,49 @@ describe("the install list", () => {
     s = installReducer(s, {
       type: "started",
       id: a.id,
-      info: { task: "1", contentId: "", titleId: "", type: null, size: 0, patch: false },
+      info: {
+        task: "1",
+        contentId: "",
+        titleId: "",
+        type: null,
+        size: 0,
+        patch: false,
+      },
     });
-    s = installReducer(s, { type: "progress", id: a.id, status: status({ transferred: 5, length: 5 }) });
-    s = installReducer(s, { type: "failed", id: b.id, problem: { key: "err_timeout" } });
-    expect(installSummary(s.items)).toEqual({ waiting: 1, busy: 0, done: 1, failed: 1 });
+    s = installReducer(s, {
+      type: "progress",
+      id: a.id,
+      status: status({ transferred: 5, length: 5 }),
+    });
+    s = installReducer(s, {
+      type: "failed",
+      id: b.id,
+      problem: { key: "err_timeout" },
+    });
+    expect(installSummary(s.items)).toEqual({
+      waiting: 1,
+      busy: 0,
+      done: 1,
+      failed: 1,
+    });
     s = installReducer(s, { type: "clear_finished" });
     expect(s.items.map((i) => i.name)).toEqual(["b.pkg", "c.pkg"]);
+  });
+});
+
+describe("already installed: the engine's title ID", () => {
+  it("replaces the guess from the file name", async () => {
+    const { installReducer, newItems } = await import("./install");
+    const [item] = newItems("1.2.3.4", "computer", ["/x/re2.pkg"]);
+    expect(item.titleId).toBe("");
+    const s0 = installReducer({ items: [] }, { type: "add", items: [item] });
+    const s1 = installReducer(s0, {
+      type: "already",
+      id: item.id,
+      titleId: "CUSA33878",
+    });
+    expect(s1.items[0].titleId).toBe("CUSA33878");
+    const s2 = installReducer(s0, { type: "already", id: item.id });
+    expect(s2.items[0].titleId).toBe("");
   });
 });

@@ -253,6 +253,8 @@ fn cors() -> tower_http::cors::CorsLayer {
         )
         .allow_methods([Method::GET, Method::POST])
         .allow_headers([header::CONTENT_TYPE])
+        // The app reads the PS4's refusal code from it (also in the JSON body).
+        .expose_headers([header::HeaderName::from_static("x-ps4-code")])
 }
 
 /// Serves the API on `listener` until the task is dropped.
