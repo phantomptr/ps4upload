@@ -36,8 +36,6 @@ int sceAppInstUtilInitialize(void);
 int sceAppInstUtilAppUnInstall(const char *title_id);
 int sceAppInstUtilAppUnInstallPat(const char *title_id);
 int sceAppInstUtilAppExists(const char *title_id, int *exists);
-int sceUserServiceInitialize(void *params);
-int sceUserServiceGetForegroundUser(int32_t *user_id);
 
 typedef struct bgft_init_params {
     void *heap;
@@ -205,8 +203,7 @@ static int start_local(const char *body, size_t len, uint8_t *out, size_t cap, s
         pthread_mutex_unlock(&B.mu);
         return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"unavailable\",\"why\":\"%s\"}", B.why);
     }
-    (void)sceUserServiceInitialize(NULL);
-    if (sceUserServiceGetForegroundUser(&user) != 0) user = -1;
+    if (apps_foreground_user(&user) != 0) user = -1;
     memset(&p, 0, sizeof p);
     p.param.user_id = user > 0 ? user : 0;
     p.param.entitlement_type = 5;
@@ -263,8 +260,7 @@ static int start_url(const char *body, size_t len, uint8_t *out, size_t cap, siz
         return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"unavailable\",\"why\":\"%s\"}",
                      B.state == 1 ? "the installer cannot take this from the network" : B.why);
     }
-    (void)sceUserServiceInitialize(NULL);
-    if (sceUserServiceGetForegroundUser(&user) != 0) user = -1;
+    if (apps_foreground_user(&user) != 0) user = -1;
     memset(&p, 0, sizeof p);
     p.param.user_id = user > 0 ? user : 0;
     p.param.entitlement_type = 5;

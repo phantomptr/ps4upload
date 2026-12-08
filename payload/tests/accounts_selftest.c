@@ -23,6 +23,9 @@ static struct {
     uint8_t b[8];
 } reg[NK];
 static int nreg, fail_set_key, lie_key, lie_armed, writes;
+static int once_key;     /* the first write of this key sticks, every later one is refused */
+static int once_done;
+static int int_lie_key;  /* reads of this int key always come back one higher */
 
 static int find(uint32_t key) {
     int i;
@@ -41,6 +44,7 @@ static int g_int(uint32_t k, int32_t *v) {
     int i = find(k);
     if (i < 0 || reg[i].type != 0) return (int)0x800d0203;
     *v = reg[i].i;
+    if (k == (uint32_t)int_lie_key) (*v)++;
     return 0;
 }
 static int g_str(uint32_t k, char *b, uint32_t n) {
@@ -64,6 +68,7 @@ static int s_int(uint32_t k, int32_t v) {
 }
 static int s_str(uint32_t k, const char *s, uint32_t n) {
     if (k == (uint32_t)fail_set_key) return (int)0x800d0201;
+    if (k == (uint32_t)once_key && once_done++) return (int)0x800d0201;
     CHECK(n == strlen(s) + 1);
     snprintf(reg[add(k, 1)].s, sizeof reg[0].s, "%s", s);
     writes++;
@@ -71,6 +76,7 @@ static int s_str(uint32_t k, const char *s, uint32_t n) {
 }
 static int s_bin(uint32_t k, const void *b, uint32_t n) {
     if (k == (uint32_t)fail_set_key) return (int)0x800d0201;
+    if (k == (uint32_t)once_key && once_done++) return (int)0x800d0201;
     CHECK(n == 8);
     if (k == (uint32_t)lie_key) lie_armed = 1;
     memcpy(reg[add(k, 2)].b, b, 8);
@@ -129,8 +135,51 @@ int main(void) {
     fail_set_key = 0x0782B007;
     CHECK(call("{\"op\":\"activate\",\"slot\":3,\"account_id\":\"00000000000000aa\"}", out) == 0);
     CHECK(strstr(out, "\"err\":\"refused\"") && strstr(out, "\"key\":\"0x0782b007\""));
+    CHECK(strstr(out, "\"before\":{\"account_id\":\"1111111111111111\",\"np_env\":\"np\",\"login_flag\":6}"));
+    CHECK(strstr(out, "\"rolled_back\":true"));
     CHECK(reg[find(0x07820500u)].b[0] == 0x11 && reg[find(0x07820500u)].b[7] == 0x11);
     fail_set_key = 0;
+
+    /* The flag write fails and the account id cannot be put back: the answer says so, with the
+     * values from before for the engine's undo. */
+    once_key = 0x07820500;
+    once_done = 0;
+    fail_set_key = 0x07820800;
+    CHECK(call("{\"op\":\"activate\",\"slot\":3,\"account_id\":\"00000000000000aa\"}", out) == 0);
+    CHECK(strstr(out, "\"ok\":false,\"err\":\"refused\",\"key\":\"0x07820800\""));
+    CHECK(strstr(out, "\"slot\":3,\"user_id\":268435459,\"before\":{\"account_id\":\"1111111111111111\",\"np_env\":\"np\",\"login_flag\":6}"));
+    CHECK(strstr(out, "\"rolled_back\":false"));
+    CHECK(reg[find(0x07820500u)].b[0] == 0xaa);   /* the new id stayed */
+    CHECK(strcmp(reg[find(0x0782B007u)].s, "np") == 0);
+    once_key = 0;
+    fail_set_key = 0;
+    memset(reg[find(0x07820500u)].b, 0x11, 8);
+
+    /* The env put back is the registry's own bytes, not the answer's JSON-safe copy. */
+    snprintf(reg[find(0x0782B007u)].s, 32, "n\"p");
+    fail_set_key = 0x07820800;
+    CHECK(call("{\"op\":\"activate\",\"slot\":3,\"account_id\":\"00000000000000aa\"}", out) == 0);
+    CHECK(strstr(out, "\"np_env\":\"n?p\"") && strstr(out, "\"rolled_back\":true"));
+    CHECK(strcmp(reg[find(0x0782B007u)].s, "n\"p") == 0);
+    fail_set_key = 0;
+    snprintf(reg[find(0x0782B007u)].s, 32, "np");
+
+    /* A restore without np_env: the env is never written, so never put back either. */
+    int_lie_key = 0x07820800;
+    writes = 0;
+    CHECK(call("{\"op\":\"restore\",\"slot\":3,\"account_id\":\"00000000000000bb\",\"login_flag\":5}", out) == 0);
+    CHECK(strstr(out, "readback_mismatch") && strstr(out, "\"key\":\"0x07820800\""));
+    CHECK(writes == 4); /* id, flag, then the flag and the id put back: not the env */
+    CHECK(reg[find(0x07820500u)].b[0] == 0x11);
+    int_lie_key = 0;
+    reg[find(0x07820800u)].i = 6;
+
+    /* Another user in the slot than the one listed: refused, nothing written. */
+    writes = 0;
+    CHECK(call("{\"op\":\"activate\",\"slot\":3,\"user_id\":268435457,\"account_id\":\"00000000000000aa\"}", out) == 0);
+    CHECK(strstr(out, "\"err\":\"changed\"") && writes == 0);
+    CHECK(call("{\"op\":\"activate\",\"slot\":3,\"user_id\":268435459,\"account_id\":\"1111111111111111\"}", out) == 0);
+    CHECK(strstr(out, "\"ok\":true") && writes == 3);
     /* A read-back that does not match: put back too. */
     lie_key = 0x07820500;
     CHECK(call("{\"op\":\"activate\",\"slot\":3,\"account_id\":\"00000000000000aa\"}", out) == 0 && strstr(out, "readback_mismatch"));

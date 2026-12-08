@@ -7,7 +7,6 @@
 #include <string.h>
 
 #ifndef REG_SCAN_HOST_TEST
-#include <pthread.h>
 #include <time.h>
 #endif
 
@@ -429,11 +428,12 @@ int reg_scan_json(const reg_scan_ops_t *ops, const char *body, size_t n, char *o
 
 #ifndef REG_SCAN_HOST_TEST
 /* libSceRegMgr, linked (rp_account.c reads the same way). Reads only: no set is declared here. */
+#include "accounts.h"
+
 int sceRegMgrGetInt(uint32_t key, int32_t *val);
 int sceRegMgrGetStr(uint32_t key, char *buf, uint32_t size);
 int sceRegMgrGetBin(uint32_t key, void *buf, uint32_t size);
 
-static pthread_mutex_t g_reg = PTHREAD_MUTEX_INITIALIZER;
 
 static int con_get_int(uint32_t key, int *val, uint32_t *rc) {
     int32_t v = 0;
@@ -460,11 +460,12 @@ static int con_get_bin(uint32_t key, void *buf, size_t size, uint32_t *rc) {
     *rc = (uint32_t)r;
     return r == 0 ? 0 : -1;
 }
+/* The helper's one registry lock (accounts.c): a scan never reads half of an activation. */
 static void con_lock(void) {
-    pthread_mutex_lock(&g_reg);
+    acc_reg_lock();
 }
 static void con_unlock(void) {
-    pthread_mutex_unlock(&g_reg);
+    acc_reg_unlock();
 }
 static long long con_now_ms(void) {
     struct timespec ts;

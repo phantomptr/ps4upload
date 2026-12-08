@@ -10,25 +10,22 @@
  * Pro (9.00): slot 1 holds the foreground user and its account id reads (empty slots say -1). */
 #include "rp_account.h"
 
-#include <pthread.h>
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
+#include "accounts.h"
+#include "apps.h"
 #include "start_trace.h"
 
 int sceRegMgrGetInt(uint32_t key, int32_t *val);
 int sceRegMgrGetBin(uint32_t key, void *buf, uint32_t size);
-int sceUserServiceInitialize(void *params);
-int sceUserServiceGetForegroundUser(int32_t *user_id);
 
 #define USER_ID_BASE 125829376u
 #define ACCOUNT_ID_BASE 125830400u
 #define SLOT_STRIDE 65536u
 #define SLOTS 16
-
-static pthread_mutex_t g_mu = PTHREAD_MUTEX_INITIALIZER;
 
 static void b64(const uint8_t *in, size_t n, char *out) {
     static const char t[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -53,9 +50,9 @@ int rp_readiness(uint8_t *out, size_t cap, size_t *out_len) {
     char acct[16] = "", slots[512];
     size_t at = 0;
 
-    pthread_mutex_lock(&g_mu);
-    (void)sceUserServiceInitialize(NULL);
-    if (sceUserServiceGetForegroundUser(&fg) != 0) fg = -1;
+    /* The user service's lock, then the registry's: never both at once. */
+    if (apps_foreground_user(&fg) != 0) fg = -1;
+    acc_reg_lock();
     slots[0] = 0;
     for (s = 1; s <= SLOTS; s++) {
         uid = 0;
@@ -77,7 +74,7 @@ int rp_readiness(uint8_t *out, size_t cap, size_t *out_len) {
     } else {
         start_tracef("RP readiness: foreground %d not found in the registry slots", fg);
     }
-    pthread_mutex_unlock(&g_mu);
+    acc_reg_unlock();
     n = snprintf((char *)out, cap, "{\"ok\":true,\"foreground\":%d,\"slot\":%d,\"account_id\":\"%s\",\"slots\":[%s]}", fg,
                  slot, acct, slots);
     if (n < 0 || (size_t)n >= cap) return -1;

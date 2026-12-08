@@ -54,7 +54,8 @@ static int put(char *out, size_t cap, size_t *at, const char *fmt, ...) {
 typedef struct {
     uint8_t id[8];
     int id_rc;
-    char env[ACC_ENV_SIZE + 1];
+    char env[ACC_ENV_SIZE + 1];     /* JSON-safe (clean()): what the answer shows */
+    char env_raw[ACC_ENV_SIZE + 1]; /* as the registry had it: what a put-back writes */
     int env_rc;
     int32_t flag;
     int flag_rc;
@@ -63,8 +64,9 @@ typedef struct {
 static void read_state(const acc_ops_t *ops, unsigned slot, acc_state_t *s) {
     memset(s, 0, sizeof *s);
     s->id_rc = ops->get_bin(acc_key(ACC_ACCOUNT_ID, slot), s->id, sizeof s->id);
-    s->env_rc = ops->get_str(acc_key(ACC_NP_ENV, slot), s->env, ACC_ENV_SIZE);
-    s->env[ACC_ENV_SIZE] = 0;
+    s->env_rc = ops->get_str(acc_key(ACC_NP_ENV, slot), s->env_raw, ACC_ENV_SIZE);
+    s->env_raw[ACC_ENV_SIZE] = 0;
+    memcpy(s->env, s->env_raw, sizeof s->env);
     clean(s->env);
     s->flag_rc = ops->get_int(acc_key(ACC_LOGIN_FLAG, slot), &s->flag);
 }
@@ -126,29 +128,64 @@ static int refuse(char *out, size_t cap, size_t *out_len, const char *err, uint3
     return 0;
 }
 
-/* Writes the three values, each read back; on a failure or a mismatch what was there before is
- * put back (best effort). 0, or the refusal already written into out (returns 1). */
-static int write_three(const acc_ops_t *ops, unsigned slot, const acc_state_t *before, const uint8_t id[8],
+#define W_ID 1u
+#define W_ENV 2u
+#define W_FLAG 4u
+
+/* Puts back what was read before, for each key in `wrote` (written, so changed), each write
+ * checked and read back. 1 when every one is as it was, 0 when one could not be put back (it was
+ * unreadable before, or the PS4 refused or did not keep the put-back). */
+static int put_back(const acc_ops_t *ops, unsigned slot, const acc_state_t *b, unsigned wrote) {
+    uint32_t kid = acc_key(ACC_ACCOUNT_ID, slot), kenv = acc_key(ACC_NP_ENV, slot), kflag = acc_key(ACC_LOGIN_FLAG, slot);
+    int ok = 1;
+    if (wrote & W_FLAG) {
+        int32_t v = 0;
+        if (b->flag_rc != 0 || ops->set_int(kflag, b->flag) != 0 || ops->get_int(kflag, &v) != 0 || v != b->flag) ok = 0;
+    }
+    if (wrote & W_ENV) {
+        char eb[ACC_ENV_SIZE + 1];
+        memset(eb, 0, sizeof eb);
+        if (b->env_rc != 0 || ops->set_str(kenv, b->env_raw, (uint32_t)strlen(b->env_raw) + 1) != 0 ||
+            ops->get_str(kenv, eb, ACC_ENV_SIZE) != 0 || strcmp(eb, b->env_raw) != 0)
+            ok = 0;
+    }
+    if (wrote & W_ID) {
+        uint8_t ib[8];
+        memset(ib, 0, sizeof ib);
+        if (b->id_rc != 0 || ops->set_bin(kid, b->id, 8) != 0 || ops->get_bin(kid, ib, sizeof ib) != 0 ||
+            memcmp(ib, b->id, 8) != 0)
+            ok = 0;
+    }
+    return ok;
+}
+
+/* Writes the values asked for, each read back; on a failure or a mismatch what was there before is
+ * put back, for the keys written. 0, or the refusal already written into out (returns 1):
+ * {ok:false, err, key, code, slot, user_id, before:{...}, rolled_back} (the engine keeps `before`
+ * as the undo; rolled_back false: a key could not be put back). */
+static int write_three(const acc_ops_t *ops, unsigned slot, int32_t uid, const acc_state_t *before, const uint8_t id[8],
                        const char *env, int has_env, int32_t flag, int has_flag, char *out, size_t cap,
                        size_t *out_len) {
     uint32_t kid = acc_key(ACC_ACCOUNT_ID, slot), kenv = acc_key(ACC_NP_ENV, slot), kflag = acc_key(ACC_LOGIN_FLAG, slot);
     uint8_t back[8];
     char eback[ACC_ENV_SIZE + 1];
     int32_t fback = 0;
-    int rc, done = 0; /* how many were written: what to put back */
+    int rc = 0, rolled;
+    unsigned wrote = 0; /* the keys written: only those are put back */
     const char *err = NULL;
     uint32_t bad_key = 0;
-    if (!id) {
-        done = 1; /* nothing to write or to put back for the id */
-    } else if ((rc = ops->set_bin(kid, id, 8)) != 0) {
-        err = "refused";
-        bad_key = kid;
-    } else {
-        done = 1;
-        memset(back, 0, sizeof back);
-        if ((rc = ops->get_bin(kid, back, sizeof back)) != 0 || memcmp(back, id, 8) != 0) {
-            err = "readback_mismatch";
+    size_t at = 0;
+    if (id) {
+        if ((rc = ops->set_bin(kid, id, 8)) != 0) {
+            err = "refused";
             bad_key = kid;
+        } else {
+            wrote |= W_ID;
+            memset(back, 0, sizeof back);
+            if ((rc = ops->get_bin(kid, back, sizeof back)) != 0 || memcmp(back, id, 8) != 0) {
+                err = "readback_mismatch";
+                bad_key = kid;
+            }
         }
     }
     if (!err && has_env) {
@@ -156,7 +193,7 @@ static int write_three(const acc_ops_t *ops, unsigned slot, const acc_state_t *b
             err = "refused";
             bad_key = kenv;
         } else {
-            done = 2;
+            wrote |= W_ENV;
             memset(eback, 0, sizeof eback);
             if ((rc = ops->get_str(kenv, eback, ACC_ENV_SIZE)) != 0 || strcmp(eback, env) != 0) {
                 err = "readback_mismatch";
@@ -169,7 +206,7 @@ static int write_three(const acc_ops_t *ops, unsigned slot, const acc_state_t *b
             err = "refused";
             bad_key = kflag;
         } else {
-            done = 3;
+            wrote |= W_FLAG;
             if ((rc = ops->get_int(kflag, &fback)) != 0 || fback != flag) {
                 err = "readback_mismatch";
                 bad_key = kflag;
@@ -177,18 +214,20 @@ static int write_three(const acc_ops_t *ops, unsigned slot, const acc_state_t *b
         }
     }
     if (!err) return 0;
-    /* Put back what was read before, for what was already written. */
-    if (done >= 3 && before->flag_rc == 0) (void)ops->set_int(kflag, before->flag);
-    if (done >= 2 && before->env_rc == 0) (void)ops->set_str(kenv, before->env, (uint32_t)strlen(before->env) + 1);
-    if (done >= 1 && id && before->id_rc == 0) (void)ops->set_bin(kid, before->id, 8);
-    fprintf(stderr, "[accounts] slot %u: %s at 0x%08x (0x%08x); earlier values put back\n", slot, err, bad_key, (unsigned)rc);
-    if (refuse(out, cap, out_len, err, bad_key, rc) != 0) return -1;
+    rolled = put_back(ops, slot, before, wrote);
+    fprintf(stderr, "[accounts] slot %u: %s at 0x%08x (0x%08x); %s\n", slot, err, bad_key, (unsigned)rc,
+            !wrote ? "nothing was changed" : rolled ? "earlier values put back" : "earlier values NOT all put back");
+    if (put(out, cap, &at, "{\"ok\":false,\"err\":\"%s\",\"key\":\"0x%08x\",\"code\":\"0x%08x\",\"slot\":%u,\"user_id\":%d,\"before\":",
+            err, bad_key, (unsigned)rc, slot, (int)uid) != 0 ||
+        put_state(out, cap, &at, before) != 0 || put(out, cap, &at, ",\"rolled_back\":%s}", rolled ? "true" : "false") != 0)
+        return -1;
+    *out_len = at;
     return 1;
 }
 
 int acc_activate_json(const acc_ops_t *ops, const char *body, size_t len, char *out, size_t cap, size_t *out_len) {
     char op[12], hex[24], env[ACC_ENV_SIZE + 1];
-    long long slot_l = 0, flag_l = 0;
+    long long slot_l = 0, flag_l = 0, want_uid = 0;
     unsigned slot;
     int32_t uid = 0;
     uint8_t id[8];
@@ -221,8 +260,11 @@ int acc_activate_json(const acc_ops_t *ops, const char *body, size_t len, char *
     }
     if (ops->get_int(acc_key(ACC_USER_ID, slot), &uid) != 0 || uid <= 0)
         return refuse(out, cap, out_len, "no_user", acc_key(ACC_USER_ID, slot), 0);
+    /* The user the caller listed: another one in the slot now (deleted and added since) is refused. */
+    if (apps_json_int(body, len, "user_id", &want_uid) == 0 && want_uid != (long long)uid)
+        return refuse(out, cap, out_len, "changed", acc_key(ACC_USER_ID, slot), 0);
     read_state(ops, slot, &before);
-    r = write_three(ops, slot, &before, has_id ? id : NULL, env, has_env, (int32_t)flag_l, has_flag, out, cap, out_len);
+    r = write_three(ops, slot, uid, &before, has_id ? id : NULL, env, has_env, (int32_t)flag_l, has_flag, out, cap, out_len);
     if (r != 0) return r < 0 ? -1 : 0;
     read_state(ops, slot, &after);
     fprintf(stderr, "[accounts] slot %u (user %d): %s done\n", slot, (int)uid, op);
@@ -249,8 +291,13 @@ static const acc_ops_t CONSOLE = { sceRegMgrGetInt, sceRegMgrGetStr, sceRegMgrGe
 
 const acc_ops_t *acc_console_ops(void) { return &CONSOLE; }
 
-/* One registry user at a time: a list never reads half of an activation. */
+/* The helper's one registry lock: every writer (activation here, the sign-in backup and restore in
+ * np_signin.c) and the readers (the user list, reg_scan.c, rp_account.c) take it, so writes,
+ * read-backs and put-backs of the same keys never interleave and a read never sees half of one. */
 static pthread_mutex_t g_acc = PTHREAD_MUTEX_INITIALIZER;
+
+void acc_reg_lock(void) { pthread_mutex_lock(&g_acc); }
+void acc_reg_unlock(void) { pthread_mutex_unlock(&g_acc); }
 
 int acc_users_rpc(uint8_t *out, size_t cap, size_t *out_len) {
     int rc;
