@@ -8,6 +8,7 @@ const SIDEBAR = [
   "Connection",
   "Files",
   "Transfers",
+  "Activity",
   "Library",
   "Install",
   "Games",
