@@ -7,6 +7,8 @@ name: publish
 #     `push: tags` workflow, so it is dispatched explicitly);
 #   - a tag pushed by hand fires it through `push: tags`;
 #   - by hand, again for a tag that exists: gh workflow run publish.yml --ref vX.Y.Z -f tag=vX.Y.Z
+#   - as a dry run from a branch, building everything and publishing nothing:
+#       gh workflow run publish.yml --ref main -f dry_run=true
 #
 # Jobs: build-payload (the helper ELF, PS4 Payload SDK) -> build-desktop (engine + Tauri app per
 # system; the engine is the app's sidecar, the helper ELF a resource) -> create-release (names,
@@ -25,8 +27,12 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to build and publish (e.g. v0.0.1). The tag must already exist."
-        required: true
+        description: "Release tag to build and publish (e.g. v0.0.1). The tag must already exist. Leave empty for a dry run."
+        required: false
+      dry_run:
+        description: "Dry run: build every file from the branch this runs on (--ref), publish nothing. Proves a release would build before a tag is cut."
+        type: boolean
+        default: false
       prerelease:
         description: "Publish as a pre-release (promote by hand after a PS4 test). Off: the latest release at once."
         type: boolean
@@ -58,6 +64,7 @@ jobs:
       # Every file takes its version from VERSION: a tag that says otherwise would ship files named
       # for one version that report another. Checked first, so nothing is built for a bad tag.
       - name: Tag must match VERSION
+        if: ${{ !inputs.dry_run }}
         env:
           INPUT_TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
@@ -76,6 +83,7 @@ jobs:
       # The release step always takes this run's pre-release flag: re-running over a promoted
       # release would pull it from the people already on it.
       - name: Refuse to rebuild a promoted release
+        if: ${{ !inputs.dry_run }}
         env:
           GH_TOKEN: ${{ github.token }}
           INPUT_TAG: ${{ github.event.inputs.tag || github.ref_name }}
@@ -309,6 +317,7 @@ jobs:
   create-release:
     name: create-release
     needs: [build-payload, build-desktop]
+    if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
