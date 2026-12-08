@@ -1121,6 +1121,52 @@ export async function backupSaves(
   };
 }
 
+export interface SaveRestore {
+  titleId: string;
+  /** The folder on this computer that keeps the PS4's saves as they were before the restore. */
+  safetyBackup: string;
+  /** The uploads that put the saves back: follow them with `listTransfers`. */
+  transfers: string[];
+  /** The PS4 users whose saves are being put back. */
+  users: string[];
+  /** Users in the backup that were left out, and why (the engine's words). */
+  skipped: { user: string; why: string }[];
+}
+
+/** Put a backup's saves back on the PS4, over the game's saves there now; a copy of those is kept
+ *  first (`safetyBackup`). `folder` is one backup made by the app. A game running: 409
+ *  `game_running`; no saves that fit a user on the PS4: 400 `nothing_to_restore`. */
+export async function restoreSaves(
+  addr: string,
+  titleId: string,
+  folder: string,
+  opts?: RequestOptions,
+): Promise<SaveRestore> {
+  const json = obj(
+    await request("/api/ps4/saves/restore", {
+      method: "POST",
+      json: { addr, title_id: titleId, folder },
+      timeoutMs: 600000,
+      ...opts,
+    }),
+  );
+  const strings = (v: unknown): string[] =>
+    Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x !== "") : [];
+  const skipped: { user: string; why: string }[] = [];
+  for (const v of Array.isArray(json.skipped) ? json.skipped : []) {
+    const o = obj(v);
+    const user = str(o, "user");
+    if (user) skipped.push({ user, why: str(o, "why") ?? "" });
+  }
+  return {
+    titleId: str(json, "title_id") ?? titleId,
+    safetyBackup: str(json, "safety_backup") ?? "",
+    transfers: strings(json.transfers),
+    users: strings(json.users),
+    skipped,
+  };
+}
+
 // ---------------------------------------------------------------- Temperatures
 
 /** Celsius; null when the PS4 does not say. */

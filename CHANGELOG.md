@@ -24,9 +24,11 @@ firmware are not tested yet.
 - **About.** Versions, links and what's new.
 - **Saves and temperatures.** A Saves screen lists the games with save data and backs up one game
   or all of them to a folder on your computer, copied as they are (they go back to the same PS4
-  and user; restoring comes later). Connection and About show the PS4's CPU and SoC temperatures.
+  and user). Connection and About show the PS4's CPU and SoC temperatures.
   Tested on a PS4 Pro.
 - **Cheats.** A Cheats screen shows which of your games have GoldHEN cheat or patch files, and
   whether a cheat is for the version you have installed. Pick or drop .json, .shn, .mc4 or .xml
   files to add them; a name GoldHEN would not read is explained. GoldHEN turns them on from its
   own in-game menu. Tested on a PS4 Pro.
+- Restore saves from a backup (a copy of the PS4's saves is kept first). Checked on a PS4 Pro
+  (engine); the button is not tried in the app on a PS4 yet.

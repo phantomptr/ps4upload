@@ -22,6 +22,7 @@ import {
   backupSaves,
   listCheats,
   listSaves,
+  restoreSaves,
   installFromConsole,
   installStatus,
   launchApp,
@@ -866,6 +867,48 @@ describe("save data", () => {
     expect(calls[0].body).toEqual({ addr: "10.0.0.2", title_id: "CUSA00001" });
     expect(err.status).toBe(404);
     expect(err.reason).toBe("not_found");
+  });
+
+  it("restoreSaves posts the game and the backup folder, and reads the uploads and the safety copy", async () => {
+    const { calls, fetchImpl } = answering(
+      200,
+      JSON.stringify({
+        ok: true,
+        title_id: "CUSA07211",
+        safety_backup: "/data/save-backups/CUSA07211/20261208-101500-before-restore",
+        transfers: ["t1", "t2", 3, ""],
+        users: ["10c8cf6e"],
+        skipped: [{ user: "1a2b3c4d", why: "no saves yet" }, { why: "no user" }],
+      }),
+    );
+    const r = await restoreSaves("10.0.0.2", "CUSA07211", "/home/me/saves/CUSA07211/20261208-101500", {
+      fetchImpl,
+    });
+    expect(calls[0]).toEqual({
+      url: `${ENGINE_URL}/api/ps4/saves/restore`,
+      method: "POST",
+      body: {
+        addr: "10.0.0.2",
+        title_id: "CUSA07211",
+        folder: "/home/me/saves/CUSA07211/20261208-101500",
+      },
+    });
+    expect(r).toEqual({
+      titleId: "CUSA07211",
+      safetyBackup: "/data/save-backups/CUSA07211/20261208-101500-before-restore",
+      transfers: ["t1", "t2"],
+      users: ["10c8cf6e"],
+      skipped: [{ user: "1a2b3c4d", why: "no saves yet" }],
+    });
+  });
+
+  it("restoreSaves: a running game and a backup with nothing that fits come back as reasons", async () => {
+    const running = answering(409, '{"error":"close the game first","reason":"game_running"}');
+    const e1 = await failure(restoreSaves("10.0.0.2", "CUSA07211", "/b", { fetchImpl: running.fetchImpl }));
+    expect([e1.status, e1.reason]).toEqual([409, "game_running"]);
+    const none = answering(400, '{"error":"nothing fits","reason":"nothing_to_restore"}');
+    const e2 = await failure(restoreSaves("10.0.0.2", "CUSA07211", "/b", { fetchImpl: none.fetchImpl }));
+    expect([e2.status, e2.reason]).toEqual([400, "nothing_to_restore"]);
   });
 });
 

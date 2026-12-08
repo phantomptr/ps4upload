@@ -1,17 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import clsx from "clsx";
-import { FolderOpen, HardDriveDownload, Loader2, RefreshCw } from "lucide-react";
+import { ArchiveRestore, FolderOpen, HardDriveDownload, Loader2, RefreshCw } from "lucide-react";
 import {
   backupSaves,
   EngineError,
   gameIconUrl,
   listGames,
   listSaves,
+  listTransfers,
+  restoreSaves,
   type Game,
+  type Transfer,
 } from "../api/engine";
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
+import { Dialog } from "../components/Dialog";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { logAction } from "../lib/appLog";
 import { isDesktopApp, pickSaveFolder, showInFolder } from "../lib/desktop";
@@ -19,12 +23,22 @@ import { errorText, needsConnection } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
 import { initials } from "../lib/games";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
-import { groupSaves, type SaveGroup } from "../lib/saves";
+import {
+  groupSaves,
+  lastBackupKey,
+  restoreProgress,
+  restoreStartFolder,
+  type SaveGroup,
+} from "../lib/saves";
 import { useTr, type Translator } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
 
 /** The last folder backups went to on this computer. */
 const LAST_FOLDER_KEY = "ps4upload.saves.backupFolder";
+/** How often a restore's uploads are looked at. */
+const RESTORE_POLL_MS = 1000;
+/** The transfer list failing this many times in a row ends the wait. */
+const RESTORE_POLL_TRIES = 5;
 
 type ListState =
   | { state: "loading" }
@@ -34,7 +48,20 @@ type ListState =
 type RowState =
   | { state: "working" }
   | { state: "done"; folder: string }
-  | { state: "error"; text: string };
+  | { state: "restoring"; done: number; total: number }
+  | { state: "restored"; safety: string; skipped: string[] }
+  /** `safety`: a restore failed after the copy of the PS4's saves was made. */
+  | { state: "error"; text: string; safety?: string; skipped?: string[] };
+
+/** A restore waiting for the user's yes. */
+interface RestoreAsk {
+  titleId: string;
+  name: string;
+  /** The backup folder; "" in a browser until the user types it. */
+  folder: string;
+}
+
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export default function Saves() {
   const tr = useTr();
@@ -70,6 +97,24 @@ function backupError(tr: Translator, e: unknown): string {
   return errorText(tr, e);
 }
 
+function restoreError(tr: Translator, e: unknown): string {
+  if (e instanceof EngineError && e.reason === "game_running") return tr("saves_restore_game_running");
+  if (e instanceof EngineError && e.reason === "nothing_to_restore") return tr("saves_restore_nothing");
+  return errorText(tr, e);
+}
+
+/** The engine's transfer list, asked again a few times when it fails. */
+async function transfersNow(): Promise<Transfer[]> {
+  for (let tries = 1; ; tries++) {
+    try {
+      return await listTransfers();
+    } catch (e) {
+      if (tries >= RESTORE_POLL_TRIES) throw e;
+      await wait(RESTORE_POLL_MS);
+    }
+  }
+}
+
 function SavesView({ addr }: { addr: string }) {
   const tr = useTr();
   const [list, setList] = useState<ListState>({ state: "loading" });
@@ -78,8 +123,17 @@ function SavesView({ addr }: { addr: string }) {
   const [rows, setRows] = useState<Record<string, RowState>>({});
   const [running, setRunning] = useState(false);
   const [summary, setSummary] = useState("");
+  const [ask, setAsk] = useState<RestoreAsk | null>(null);
   // A newer load wins over an older one still on its way.
   const seq = useRef(0);
+  // A restore stops following its uploads once the screen is gone.
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
 
   const load = useCallback(async () => {
     const mine = ++seq.current;
@@ -113,6 +167,7 @@ function SavesView({ addr }: { addr: string }) {
       logAction(`saves: back up ${id}`);
       try {
         const b = await backupSaves(addr, id, dest);
+        if (b.folder) safeSetItem(lastBackupKey(id), b.folder);
         setRows((r) => ({ ...r, [id]: { state: "done", folder: b.folder } }));
         done++;
       } catch (e) {
@@ -131,6 +186,59 @@ function SavesView({ addr }: { addr: string }) {
       if (titleIds.length > 1) setSummary(tr("saves_all_done", { done, total: titleIds.length }));
     } finally {
       setRunning(false);
+    }
+  };
+
+  /** Ask which backup to put back: the folder window on the desktop (opening at this game's last
+   *  backup), a typed path in a browser. Then the confirmation. */
+  const askRestore = async (titleId: string) => {
+    const name = games.get(titleId)?.name ?? titleId;
+    if (!isDesktopApp()) {
+      setAsk({ titleId, name, folder: "" });
+      return;
+    }
+    const start = restoreStartFolder(titleId, safeGetItem(lastBackupKey(titleId)), safeGetItem(LAST_FOLDER_KEY));
+    const picked = await pickSaveFolder(tr("saves_restore_pick"), start).catch(() => null);
+    if (picked) setAsk({ titleId, name, folder: picked });
+  };
+
+  const restore = async (titleId: string, folder: string) => {
+    setAsk(null);
+    setRunning(true);
+    setSummary("");
+    setRows((r) => ({ ...r, [titleId]: { state: "restoring", done: 0, total: 0 } }));
+    logAction(`saves: restore ${titleId}`);
+    let safety: string | undefined;
+    let skipped: string[] = [];
+    try {
+      const res = await restoreSaves(addr, titleId, folder);
+      safety = res.safetyBackup;
+      skipped = res.skipped.map((s) => s.user);
+      for (;;) {
+        const p = restoreProgress(res.transfers, await transfersNow());
+        if (!alive.current) return;
+        if (p.state === "running") {
+          setRows((r) => ({ ...r, [titleId]: { state: "restoring", done: p.done, total: p.total } }));
+          await wait(RESTORE_POLL_MS);
+          continue;
+        }
+        if (p.state === "done") {
+          setRows((r) => ({ ...r, [titleId]: { state: "restored", safety: res.safetyBackup, skipped } }));
+          void load();
+        } else {
+          const why = p.errors.length ? ` (${p.errors.join("; ")})` : "";
+          setRows((r) => ({
+            ...r,
+            [titleId]: { state: "error", text: tr("saves_restore_failed") + why, safety, skipped },
+          }));
+        }
+        return;
+      }
+    } catch (e) {
+      if (!alive.current) return;
+      setRows((r) => ({ ...r, [titleId]: { state: "error", text: restoreError(tr, e), safety, skipped } }));
+    } finally {
+      if (alive.current) setRunning(false);
     }
   };
 
@@ -201,9 +309,17 @@ function SavesView({ addr }: { addr: string }) {
               row={rows[g.titleId]}
               disabled={running}
               onBackUp={() => void run([g.titleId])}
+              onRestore={() => void askRestore(g.titleId)}
             />
           ))}
         </ul>
+      )}
+      {ask && (
+        <RestoreDialog
+          ask={ask}
+          onCancel={() => setAsk(null)}
+          onConfirm={(folder) => void restore(ask.titleId, folder)}
+        />
       )}
     </Card>
   );
@@ -216,6 +332,7 @@ function SaveRow({
   row,
   disabled,
   onBackUp,
+  onRestore,
 }: {
   addr: string;
   group: SaveGroup;
@@ -223,6 +340,7 @@ function SaveRow({
   row?: RowState;
   disabled: boolean;
   onBackUp: () => void;
+  onRestore: () => void;
 }) {
   const tr = useTr();
   const name = game?.name ?? group.titleId;
@@ -252,6 +370,14 @@ function SaveRow({
             <HardDriveDownload className="h-4 w-4" aria-hidden />
           )}
           {row?.state === "working" ? tr("saves_backing_up") : tr("saves_backup")}
+        </Button>
+        <Button onClick={onRestore} disabled={disabled}>
+          {row?.state === "restoring" ? (
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+          ) : (
+            <ArchiveRestore className="h-4 w-4" aria-hidden />
+          )}
+          {row?.state === "restoring" ? tr("saves_restoring") : tr("saves_restore")}
         </Button>
       </div>
 
@@ -292,12 +418,98 @@ function SaveRow({
           )}
         </div>
       )}
+      {row?.state === "restoring" && row.total > 0 && (
+        <p role="status" className="ms-13 text-sm text-[var(--color-muted)]">
+          {tr("saves_restore_progress", { done: row.done, total: row.total })}
+        </p>
+      )}
+      {row?.state === "restored" && (
+        <p role="status" className="ms-13 text-sm text-[var(--color-good)]">
+          {tr("saves_restored", { folder: row.safety })}
+        </p>
+      )}
       {row?.state === "error" && (
         <p role="alert" className="ms-13 text-sm text-[var(--color-bad)]">
           {row.text}
         </p>
       )}
+      {row?.state === "error" && row.safety && (
+        <p className="ms-13 text-sm">{tr("saves_restore_kept", { folder: row.safety })}</p>
+      )}
+      {(row?.state === "restored" || row?.state === "error") &&
+        row.skipped?.map((user) => (
+          <p key={user} className="ms-13 text-sm text-[var(--color-warn)]">
+            {tr("saves_restore_skipped", { user })}
+          </p>
+        ))}
+      {(row?.state === "restored" || row?.state === "error") && row.safety && isDesktopApp() && (
+        <div className="ms-13">
+          <Button variant="ghost" onClick={() => void showInFolder(row.safety ?? "").catch(() => undefined)}>
+            <FolderOpen className="h-4 w-4" aria-hidden />
+            {tr("saves_show_in_folder")}
+          </Button>
+        </div>
+      )}
     </li>
+  );
+}
+
+/** "Put this backup's saves back?": names the game and the backup. In a browser the backup's
+ *  folder is typed here (a path on the computer running the app). */
+function RestoreDialog({
+  ask,
+  onCancel,
+  onConfirm,
+}: {
+  ask: RestoreAsk;
+  onCancel: () => void;
+  onConfirm: (folder: string) => void;
+}) {
+  const tr = useTr();
+  const [folder, setFolder] = useState(ask.folder);
+  const label = ask.name === ask.titleId ? ask.titleId : `${ask.name} (${ask.titleId})`;
+  const ready = folder.trim() !== "";
+  return (
+    <Dialog title={tr("saves_restore_title")} onClose={onCancel}>
+      <form
+        className="flex flex-col gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (ready) onConfirm(folder.trim());
+        }}
+      >
+        <p className="text-sm">{tr("saves_restore_confirm", { name: label })}</p>
+        <p className="text-sm text-[var(--color-muted)]">{tr("saves_restore_note")}</p>
+        {ask.folder ? (
+          <p className="text-sm break-all">
+            {tr("saves_restore_from")}{" "}
+            <span className="font-mono" dir="ltr">
+              {ask.folder}
+            </span>
+          </p>
+        ) : (
+          <label className="flex flex-col gap-1 text-sm">
+            {tr("saves_restore_path")}
+            <input
+              className="min-h-10 w-full rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm"
+              value={folder}
+              onChange={(e) => setFolder(e.target.value)}
+              autoComplete="off"
+              spellCheck={false}
+              dir="ltr"
+            />
+          </label>
+        )}
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button type="button" onClick={onCancel}>
+            {tr("cancel")}
+          </Button>
+          <Button type="submit" variant="danger" disabled={!ready}>
+            {tr("saves_restore_yes")}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
   );
 }
 
