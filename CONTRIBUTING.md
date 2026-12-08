@@ -28,4 +28,7 @@ make payload     # needs PS4_PAYLOAD_SDK
 
 Anything that talks to a real PS4 can't be checked in CI: say in the pull request how you tested
 it on hardware. Strings the user sees go in `client/src/i18n/locales/en.ts` and every other
-locale file. By contributing, you agree your work is licensed under the [GPLv3](LICENSE).
+locale file. Questions: [#ps4upload-chat](https://discord.com/channels/1464735724434624524/1579734397119238214) on the [UndefinedLab Discord](https://discord.gg/fzK3xddtrM), or a
+GitHub issue.
+
+By contributing, you agree your work is licensed under the [GPLv3](LICENSE).

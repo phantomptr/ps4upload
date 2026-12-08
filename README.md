@@ -1,6 +1,8 @@
 # PS4Upload
 
 Fast, resumable uploads and package installs for a jailbroken PS4, from a computer or a phone.
+[![UndefinedLab on Discord](https://img.shields.io/badge/discord-UndefinedLab-5865F2?logo=discord&logoColor=white)](https://discord.gg/fzK3xddtrM)
+
 The PS4 sibling of [PS5Upload](https://github.com/phantomptr/ps5upload), built the same way:
 
 - **payload/**: the PS4Upload helper, a payload that runs on the PS4 and serves the
@@ -27,6 +29,15 @@ make engine                       # engine/target/debug/ps4upload-engine
 make client                       # the app's web UI; make run-client for the desktop dev app
 make test                         # engine + client checks
 ```
+
+## Help and news
+
+PS4Upload has its own channels on the [UndefinedLab Discord](https://discord.gg/fzK3xddtrM):
+
+- [#ps4upload-chat](https://discord.com/channels/1464735724434624524/1579734397119238214): questions, help and news.
+- [#ps4upload-bugs](https://discord.com/channels/1464735724434624524/1579734427922075748): bug reports (a screenshot or log lines, and your PS4Upload version).
+
+Join the server first with [this invite](https://discord.gg/fzK3xddtrM); the channel links open once you're in.
 
 ## License
 

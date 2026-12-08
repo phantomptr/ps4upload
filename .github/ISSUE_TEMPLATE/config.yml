@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Questions and help
+  - name: Questions and help (Discord, #ps4upload-chat)
+    url: https://discord.com/channels/1464735724434624524/1579734397119238214
+    about: Ask in #ps4upload-chat on the UndefinedLab Discord (join first with https://discord.gg/fzK3xddtrM).
+  - name: Join the UndefinedLab Discord
     url: https://discord.gg/fzK3xddtrM
-    about: Ask on the UndefinedLab Discord.
+    about: The server invite; PS4Upload's channels are in the PS4Upload category.
