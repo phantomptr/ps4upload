@@ -17,7 +17,7 @@
 //! - **Stalled**: a running transfer whose bytes have not moved for [`STALL_AFTER`] says so
 //!   (`stalled`, `stalled_s`); it keeps trying.
 //!
-//! An archive transfer (`add_archive`) extracts a `.zip`, `.7z` or `.rar` on this computer while
+//! An archive transfer (`add_archive`) extracts a `.zip`, `.7z`, `.rar` or tar on this computer while
 //! its files stream into the PS4 folder (`ps4upload_ava1::upload_archive`); it queues, pauses,
 //! resumes and cancels like any other.
 
@@ -28,7 +28,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use ava1::send::Progress;
-use ps4upload_ava1::archive::Format;
+use ps4upload_ava1::archive::{Format, OpenOptions};
 use ps4upload_ava1::{upload, upload_archive, Client, Tuning};
 use serde::{Deserialize, Serialize};
 
@@ -110,8 +110,9 @@ struct Item {
     send_now_at: Option<u64>,
     /// A pause asked of the running upload: it ends paused instead of cancelled.
     pausing: Option<PausedBy>,
-    /// A `.rar`'s password, kept in memory for a retry; never logged or shown.
-    password: Option<String>,
+    /// An archive's `.rar` password (kept in memory for a retry; never logged or shown) and
+    /// exclusions.
+    opts: OpenOptions,
 }
 
 /// What a press on a transfer found.
@@ -254,7 +255,15 @@ impl Transfers {
         dest: String,
         job_id: Option<[u8; 16]>,
     ) -> std::io::Result<String> {
-        self.push(client, addr, src, dest, job_id, None, None)
+        self.push(
+            client,
+            addr,
+            src,
+            dest,
+            job_id,
+            None,
+            OpenOptions::default(),
+        )
     }
 
     /// Adds an archive transfer: `archive` is extracted on the way into the PS4 folder `dest`.
@@ -264,10 +273,10 @@ impl Transfers {
         addr: String,
         archive: PathBuf,
         format: Format,
-        password: Option<String>,
+        opts: OpenOptions,
         dest: String,
     ) -> std::io::Result<String> {
-        self.push(client, addr, archive, dest, None, Some(format), password)
+        self.push(client, addr, archive, dest, None, Some(format), opts)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -279,7 +288,7 @@ impl Transfers {
         dest: String,
         job_id: Option<[u8; 16]>,
         format: Option<Format>,
-        password: Option<String>,
+        opts: OpenOptions,
     ) -> std::io::Result<String> {
         let job_id: [u8; 16] = match job_id {
             Some(j) => j,
@@ -314,7 +323,7 @@ impl Transfers {
             run: 1,
             send_now_at: None,
             pausing: None,
-            password,
+            opts,
         });
         ps4upload_core::clog!(Info, "transfer", "{id} queued");
         self.pump(&addr);
@@ -547,7 +556,7 @@ impl Transfers {
                 i.job_id,
                 i.cancel.clone(),
                 i.run,
-                i.view.archive.is_some().then(|| i.password.clone()),
+                i.view.archive.is_some().then(|| i.opts.clone()),
             )
         };
         let me = self.clone();
@@ -577,8 +586,8 @@ impl Transfers {
         job_id: [u8; 16],
         cancel: Arc<AtomicBool>,
         run: u64,
-        // Some for an archive: its password, if it has one.
-        archive: Option<Option<String>>,
+        // Some for an archive: its password and exclusions.
+        archive: Option<OpenOptions>,
     ) {
         ps4upload_core::clog!(
             Info,
@@ -596,13 +605,13 @@ impl Transfers {
         let stall_after = self.stall_after.unwrap_or(STALL_AFTER);
         let fut = async {
             match archive {
-                Some(password) => {
+                Some(opts) => {
                     upload_archive(
                         client,
                         addr,
                         job_id,
                         src,
-                        password,
+                        opts,
                         dest,
                         progress.clone(),
                         cancel.clone(),

@@ -129,6 +129,13 @@
               "null"
             ]
           },
+          "excludes": {
+            "description": "Files to leave out: patterns over the archive's paths (`.DS_Store`, `*.esbak`, `.git/**`),\nor an allow-list (`!*.pkg`: only what matches).",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "password": {
             "description": "A `.rar`'s password, when it has one. Never logged.",
             "type": [
@@ -12817,7 +12824,7 @@
     },
     "/api/transfers/archive": {
       "post": {
-        "description": "`POST /api/transfers/archive {addr, archive, dest, password?}`: queues an upload that\nextracts `archive` on this computer on the way, so its files land unpacked in the PS4 folder\n`dest` (keeping the archive's own folders, replacing files with the same names). Refused\nwith 507 `no_room` when it does not fit. Answers `{id}`: follow it in `GET /api/transfers`.",
+        "description": "`POST /api/transfers/archive {addr, archive, dest, password?, excludes?}`: queues an upload that\nextracts `archive` on this computer on the way, so its files land unpacked in the PS4 folder\n`dest` (keeping the archive's own folders, replacing files with the same names). Refused\nwith 507 `no_room` when it does not fit. Answers `{id}`: follow it in `GET /api/transfers`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -12894,7 +12901,7 @@
     },
     "/api/transfers/archive/check": {
       "post": {
-        "description": "`POST /api/transfers/archive/check {addr, archive, dest, password?}`: what the archive holds\n(files, size once extracted) and whether it fits in `dest` on the PS4. Reads the archive's\nheaders only; changes nothing.",
+        "description": "`POST /api/transfers/archive/check {addr, archive, dest, password?, excludes?}`: what the archive holds\n(files, size once extracted) and whether it fits in `dest` on the PS4. Reads the archive's\nheaders only; changes nothing.",
         "requestBody": {
           "content": {
             "application/json": {

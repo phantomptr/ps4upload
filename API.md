@@ -585,10 +585,10 @@ helper's `stderr.log`.
 
 | Route | Answer |
 |---|---|
-| `POST /api/transfers/archive` `{"addr","archive":"<local .zip, .7z or .rar>","dest":"<PS4 folder>","password"?}` | `{"id"}`; it does not fit: 507 `no_room` |
-| `POST /api/transfers/archive/check` `{"addr","archive","dest","password"?}` | `{"format":"zip"\|"7z"\|"rar","files","bytes","free_bytes":n\|null,"fits":bool\|null}` (reads headers only; changes nothing) |
+| `POST /api/transfers/archive` `{"addr","archive":"<local .zip, .7z, .rar or tar>","dest":"<PS4 folder>","password"?,"excludes"?:[..]}` | `{"id"}`; it does not fit: 507 `no_room` |
+| `POST /api/transfers/archive/check` `{"addr","archive","dest","password"?,"excludes"?:[..]}` | `{"format":"zip"\|"7z"\|"rar"\|"tar","files","left_out","bytes","free_bytes":n\|null,"fits":bool\|null}` (changes nothing; a compressed tar is decoded once to list it) |
 | `POST /api/transfers` `{"addr","src":"<local file or folder>","dest":"<PS4 folder>","job_id"?}` | `{"id"}`; an earlier transfer's `job_id` resumes it |
-| `GET /api/transfers` | `{"transfers":[{"id","addr","src","dest","state":"queued"\|"running"\|"paused"\|"done"\|"failed"\|"cancelled","bytes_done","bytes_total","files_done","files_total","speed_bps","error","reason","paused_by":"user"\|"send_now"\|null,"send_now","stalled","stalled_s","job_id","placed","archive":"zip"\|"7z"\|"rar"\|null}],"bandwidth_cap_mbps"}` |
+| `GET /api/transfers` | `{"transfers":[{"id","addr","src","dest","state":"queued"\|"running"\|"paused"\|"done"\|"failed"\|"cancelled","bytes_done","bytes_total","files_done","files_total","speed_bps","error","reason","paused_by":"user"\|"send_now"\|null,"send_now","stalled","stalled_s","job_id","placed","archive":"zip"\|"7z"\|"rar"\|"tar"\|null}],"bandwidth_cap_mbps"}` |
 | `POST /api/transfers/{id}/cancel` | `{"ok":true}` |
 | `POST /api/transfers/{id}/retry` | `{"ok":true}` (resumes from what is already on the PS4) |
 | `POST /api/transfers/{id}/pause` | `{"ok":true}`; a finished one: 409 `busy` |
@@ -599,18 +599,28 @@ helper's `stderr.log`.
 
 Uploads go through AVA1's own upload jobs (resume, read-back check), never `fs.write`.
 
-**Archives, extracted on the way.** `POST /api/transfers/archive` extracts a `.zip` (stored or
-deflate), `.7z` or `.rar` on this computer while its files stream to the PS4: they land unpacked
+**Archives, extracted on the way.** `POST /api/transfers/archive` extracts a `.zip` (stored,
+deflate or zstd), `.7z`, `.rar` or tar (`.tar`, `.tar.gz`/`.tgz`, `.tar.xz`/`.txz`,
+`.tar.zst`/`.tzst`, `.tar.bz2`/`.tbz2`/`.tbz`; the first bytes say how it is compressed) on this
+computer while its files stream to the PS4: they land unpacked
 in `dest`, keeping the archive's own folders and replacing files with the same names; the archive
 itself never travels and the helper is unchanged. For a multi-part `.rar` give its first part,
 with every part in one folder. Before anything is sent, every entry is checked: one that climbs
 out of the folder (`..`), is absolute (`/x`, `C:\x`) or holds a NUL refuses the whole archive
 (400 `archive_unsafe`). The free space of `dest` (or its nearest existing folder) on the PS4 is
 checked first, too. `bytes_done` counts extracted bytes the PS4 holds. A retry resumes: a `.zip`
-sends only what the PS4 lacks, a `.7z` or solid `.rar` decodes again from the earliest file still
-missing and drops what the PS4 has. A `.rar`'s password is kept in memory for a retry and never
+or plain `.tar` sends only what the PS4 lacks; a normal `.rar` starts again at the first file the
+PS4 lacks, passing the ones before by their headers; a `.7z` starts at the block of that file; a
+solid `.rar` or compressed tar decodes again from the start and drops what the PS4 has. In a tar,
+links, devices and FIFOs are left out (counted in `left_out`), a sparse file refuses the archive,
+and a path that appears twice keeps its last copy. A zstd window (`zstd --long`) over 2 GiB (128
+MiB on a phone; `PS4UPLOAD_ZSTD_MAX_WINDOW_MB` changes it) is refused before anything is
+allocated. `excludes` leaves files out by pattern: a name (`.DS_Store`), `*.esbak`, `eboot.*`, a
+folder (`.git/**`); with any `!` pattern (`!*.pkg`) only what matches one is kept, and folders
+left holding nothing are not made. A `.rar`'s password is kept in memory for a retry and never
 logged. Reasons (on both routes, and as a failed transfer's `reason`): `archive_unsupported` (not a
-.zip/.7z/.rar, or a compression it cannot read), `archive_damaged`, `archive_unsafe`,
+.zip/.7z/.rar/tar, or a compression it cannot read), `archive_damaged`, `archive_unsafe`,
+`archive_empty` (no files, or every file left out),
 `archive_encrypted` (a password-protected .zip or .7z: not supported), `archive_password_required`,
 `archive_password_wrong`, `archive_part_missing` (the message names the part), and
 `archive_rar_missing` (501: `.rar` is read by the separate `ps4upload-unrar` program next to the
@@ -645,8 +655,9 @@ that waits, else the first one added that waits.
 An item is `{"id","console","addr","kind","label","status","request","added_at_ms","started_at_ms"?,
 "finished_at_ms"?,"phase"?,"job"?,"runs","error"?,"code"?,"ps4_code"?,"title_id"?,"info"?,"progress"?,
 "position"?}`. `request` is the route's body without the PS4: an upload is `{"src","dest"}` (it
-gets its own `job_id`), an archive `{"archive","dest","password"?}` (`POST /api/transfers/archive`;
-the password stays in memory only, so after a restart such an item comes back `interrupted` with
+gets its own `job_id`), an archive `{"archive","dest","password"?,"excludes"?,"left_out"?}`
+(`POST /api/transfers/archive`, with the same `excludes`; `left_out` is what the archive check
+said they leave out, kept to show; the password stays in memory only, so after a restart such an item comes back `interrupted` with
 `code` `secret_not_kept`), an install `{"src"}` (a .pkg on this computer, a `remote://` package on
 a saved network source, or an http(s) link: `POST /api/ps4/install/stream`) or `{"path"}` (a .pkg
 on the PS4). `status` is `queued`, `running`, `paused`, `done`, `failed`, `cancelled` or

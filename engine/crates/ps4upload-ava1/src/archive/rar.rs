@@ -3,11 +3,15 @@
 //! ps5upload-ava1's `rar_source.rs`, essentials only.
 //!
 //! UnRAR reads forward only. One `pass` walks the archive once on the decode thread and
-//! delivers the entries the sender wants. Resume is per entry: a normal archive skips what the
-//! PS4 already holds by its headers; a solid one decodes and discards it.
+//! delivers the entries the sender wants. Resume is per entry, as in ps5upload's `rar_source.rs`:
+//! a normal archive restarts at the file the PS4 still lacks (each file is a restart point; the
+//! ones before it are passed by their headers, never decoded), and a solid one restarts at the
+//! beginning and decodes and drops what the PS4 already has. Files the exclusions leave out are
+//! passed by (or, solid, decoded and dropped) the same way.
 //!
 //! The password lives in this struct for the job's lifetime (every resume pass needs it) and is
 //! never logged, formatted or put in an error.
+use std::collections::HashMap;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -17,8 +21,8 @@ use ava1::seq::{EntrySink, Keep, Restart, SeqSource};
 
 use super::rar_helper::{self, Code, Header, Piece, RarError};
 use super::{
-    fault, safe_path, DAMAGED, PART_MISSING, PASSWORD_REQUIRED, PASSWORD_WRONG, RAR_MISSING,
-    UNSAFE, UNSUPPORTED,
+    fault, safe_path, OpenOptions, DAMAGED, PART_MISSING, PASSWORD_REQUIRED, PASSWORD_WRONG,
+    RAR_MISSING, UNSAFE, UNSUPPORTED,
 };
 use crate::gen;
 
@@ -31,8 +35,11 @@ pub struct RarSource {
     path: PathBuf,
     password: Option<String>,
     solid: bool,
-    /// The files in archive order: (path, size).
-    order: Vec<(String, u64)>,
+    /// Every file in archive order (its ordinal is its restart point): path, size, and whether
+    /// the exclusions leave it out.
+    order: Vec<(String, u64, bool)>,
+    /// Per manifest entry: the ordinal of its file (0 for a folder).
+    ordinal_of: Vec<u64>,
     skipped: AtomicU64,
 }
 
@@ -141,12 +148,16 @@ fn entry_path(h: &Header) -> io::Result<String> {
 
 impl RarSource {
     /// Lists the archive (headers only). Blocking: it runs the helper program.
-    pub fn open(path: &Path, password: Option<&str>) -> io::Result<(Manifest, Self)> {
+    /// Lists the archive (headers only); also answers how many files the exclusions left out.
+    /// Blocking: it runs the helper program.
+    pub fn open(path: &Path, opts: &OpenOptions) -> io::Result<(Manifest, Self, u64)> {
+        let password = opts.password.as_deref();
         let path_str = path.to_string_lossy().into_owned();
         let listing = rar_helper::list(&path_str, password).map_err(|e| map_err(path, e))?;
         let solid = listing.is_solid();
         let mut dirs = Vec::new();
         let mut files: Vec<Entry> = Vec::new();
+        let mut order: Vec<(String, u64, bool)> = Vec::new();
         for h in listing {
             let h = h.map_err(|e| map_err(path, e))?;
             let rel = entry_path(&h)?;
@@ -170,6 +181,11 @@ impl RarSource {
                     format!("{rel}: this .rar does not say how big the file is; extract it first"),
                 ));
             }
+            let excluded = opts.excluded(&rel);
+            order.push((rel.clone(), h.unpacked_size, excluded));
+            if excluded {
+                continue;
+            }
             files.push(Entry {
                 kind: gen::ENTRY_FILE,
                 mode: 0o644,
@@ -179,8 +195,20 @@ impl RarSource {
                 root: None,
             });
         }
-        let order = files.iter().map(|e| (e.path.clone(), e.size)).collect();
+        let left_out = order.iter().filter(|o| o.2).count() as u64;
+        let dirs = opts.kept_dirs(dirs, &files);
         let manifest = super::manifest_of(dirs, files)?;
+        let by_path: HashMap<&str, u64> = order
+            .iter()
+            .enumerate()
+            .filter(|(_, o)| !o.2)
+            .map(|(i, o)| (o.0.as_str(), i as u64))
+            .collect();
+        let ordinal_of = manifest
+            .entries
+            .iter()
+            .map(|e| by_path.get(e.path.as_str()).copied().unwrap_or(0))
+            .collect();
         Ok((
             manifest,
             Self {
@@ -188,8 +216,10 @@ impl RarSource {
                 password: password.map(str::to_owned),
                 solid,
                 order,
+                ordinal_of,
                 skipped: AtomicU64::new(0),
             },
+            left_out,
         ))
     }
 
@@ -205,11 +235,14 @@ fn stopped() -> io::Error {
 impl SeqSource for RarSource {
     fn pass(
         &self,
-        _restart: Restart,
+        restart: Restart,
         want: &mut dyn FnMut(&str, u64) -> Keep,
         sink: &mut dyn EntrySink,
         cancel: &AtomicBool,
     ) -> io::Result<()> {
+        // A solid archive cannot start midway: its files decode from the beginning.
+        let start = if self.solid { 0 } else { restart.0 };
+        let mut ordinal = 0u64;
         let path_str = self.path.to_string_lossy().into_owned();
         let mut walk = rar_helper::walk(&path_str, self.password.as_deref())
             .map_err(|e| map_err(&self.path, e))?;
@@ -226,7 +259,29 @@ impl SeqSource for RarSource {
                 continue;
             }
             let size = h.unpacked_size;
-            let keep = want(&rel, size);
+            let n = ordinal;
+            ordinal += 1;
+            // The walk must meet the files in the order the listing gave them: a restart point
+            // is an ordinal, and an archive that lists one order and extracts another cannot
+            // be resumed by it.
+            match self.order.get(n as usize) {
+                Some((p, _, _)) if *p == rel => {}
+                _ => {
+                    return Err(fault(
+                        UNSUPPORTED,
+                        format!(
+                            "this .rar lists its files in a different order than it extracts \
+                             them ({rel}): extract it first"
+                        ),
+                    ))
+                }
+            }
+            let excluded = self.order[n as usize].2;
+            let keep = if n < start || excluded {
+                Keep::Skip
+            } else {
+                want(&rel, size)
+            };
             if matches!(keep, Keep::Skip) {
                 if !self.solid {
                     walk.skip().map_err(|e| map_err(&self.path, e))?;
@@ -277,8 +332,12 @@ impl SeqSource for RarSource {
         }
     }
 
-    fn restart_for(&self, _file_id: u32) -> Restart {
-        Restart::START
+    /// A normal archive: the file's own place in the archive. A solid one: the beginning.
+    fn restart_for(&self, file_id: u32) -> Restart {
+        if self.solid {
+            return Restart::START;
+        }
+        Restart(self.ordinal_of.get(file_id as usize).copied().unwrap_or(0))
     }
 
     fn bytes_skipped(&self) -> u64 {
@@ -298,7 +357,7 @@ impl SeqSource for RarSource {
         let skips: Vec<bool> = self
             .order
             .iter()
-            .map(|(p, s)| matches!(want(p, *s), Keep::Skip))
+            .map(|(p, s, excluded)| *excluded || matches!(want(p, *s), Keep::Skip))
             .collect();
         let Some(last) = skips.iter().rposition(|s| !s) else {
             return Some(0);
@@ -308,7 +367,7 @@ impl SeqSource for RarSource {
                 .iter()
                 .zip(&skips)
                 .filter(|(_, s)| **s)
-                .fold(0u64, |n, ((_, size), _)| n.saturating_add(*size)),
+                .fold(0u64, |n, ((_, size, _), _)| n.saturating_add(*size)),
         )
     }
 }
@@ -340,6 +399,13 @@ mod tests {
             eprintln!("skipped: build ps4upload-unrar first (cargo build -p ps4upload-unrar)");
         }
         ok
+    }
+
+    fn pw(p: &str) -> OpenOptions {
+        OpenOptions {
+            password: Some(p.to_string()),
+            ..OpenOptions::default()
+        }
     }
 
     #[derive(Default)]
@@ -375,14 +441,14 @@ mod tests {
             return;
         }
         let p = fixture("crypted.rar");
-        let e = RarSource::open(&p, None).unwrap_err();
+        let e = RarSource::open(&p, &OpenOptions::default()).unwrap_err();
         assert_eq!(
             fault_of(&e).map(|f| f.reason),
             Some(PASSWORD_REQUIRED),
             "{e}"
         );
 
-        let (m, src) = RarSource::open(&p, Some("unrar")).unwrap();
+        let (m, src, _) = RarSource::open(&p, &pw("unrar")).unwrap();
         assert!(m.entries.iter().any(|e| e.path == ".gitignore"));
         let mut got = Collect::default();
         src.pass(
@@ -411,15 +477,15 @@ mod tests {
         }
         // Header-encrypted: even the names need the password.
         let p = fixture("comment-hpw-password.rar");
-        let e = RarSource::open(&p, None).unwrap_err();
+        let e = RarSource::open(&p, &OpenOptions::default()).unwrap_err();
         assert_eq!(
             fault_of(&e).map(|f| f.reason),
             Some(PASSWORD_REQUIRED),
             "{e}"
         );
-        let e = RarSource::open(&p, Some("nope")).unwrap_err();
+        let e = RarSource::open(&p, &pw("nope")).unwrap_err();
         assert_eq!(fault_of(&e).map(|f| f.reason), Some(PASSWORD_WRONG), "{e}");
-        assert!(RarSource::open(&p, Some("password")).is_ok());
+        assert!(RarSource::open(&p, &pw("password")).is_ok());
     }
 
     #[test]
@@ -428,7 +494,7 @@ mod tests {
             return;
         }
         let p = fixture("archive.part1.rar");
-        let outcome = RarSource::open(&p, None).and_then(|(_, src)| {
+        let outcome = RarSource::open(&p, &OpenOptions::default()).and_then(|(_, src, _)| {
             src.pass(
                 Restart::START,
                 &mut |_, _| Keep::All,
@@ -452,5 +518,99 @@ mod tests {
             },
         );
         assert_eq!(fault_of(&e).map(|f| f.reason), Some(RAR_MISSING));
+    }
+
+    #[test]
+    fn a_resume_starts_at_the_file_the_ps4_lacks() {
+        if !helper_built() {
+            return;
+        }
+        // The fixtures hold one file each (no tool here writes a .rar), so the restart point is
+        // shown on that one: its own place is 0, and a pass from past it offers nothing.
+        let p = fixture("crypted.rar");
+        let (m, src, _) = RarSource::open(&p, &pw("unrar")).unwrap();
+        assert!(!src.is_solid());
+        let id = m
+            .entries
+            .iter()
+            .position(|e| e.path == ".gitignore")
+            .unwrap() as u32;
+        assert_eq!(src.restart_for(id), Restart(0));
+        let run = |from: u64| {
+            let mut asked = Vec::new();
+            let mut got = Collect::default();
+            src.pass(
+                Restart(from),
+                &mut |p, _| {
+                    asked.push(p.to_string());
+                    Keep::All
+                },
+                &mut got,
+                &AtomicBool::new(false),
+            )
+            .unwrap();
+            (asked, got.files.len())
+        };
+        assert_eq!(run(0), (vec![".gitignore".to_string()], 1));
+        assert_eq!(
+            run(1),
+            (vec![], 0),
+            "nothing before the restart point is offered"
+        );
+    }
+
+    #[test]
+    fn a_walk_in_another_order_than_the_listing_is_refused() {
+        if !helper_built() {
+            return;
+        }
+        let p = fixture("crypted.rar");
+        let (_, mut src, _) = RarSource::open(&p, &pw("unrar")).unwrap();
+        src.order[0].0 = "something else".into();
+        let e = src
+            .pass(
+                Restart::START,
+                &mut |_, _| Keep::All,
+                &mut Collect::default(),
+                &AtomicBool::new(false),
+            )
+            .unwrap_err();
+        assert_eq!(fault_of(&e).map(|f| f.reason), Some(UNSUPPORTED), "{e}");
+    }
+
+    #[test]
+    fn excluded_files_are_passed_by() {
+        if !helper_built() {
+            return;
+        }
+        let p = fixture("crypted.rar");
+        // Leaving out the only file leaves nothing to send.
+        let opts = OpenOptions {
+            password: Some("unrar".into()),
+            excludes: vec![".gitignore".into()],
+            ..OpenOptions::default()
+        };
+        let e = RarSource::open(&p, &opts).unwrap_err();
+        assert_eq!(
+            fault_of(&e).map(|f| f.reason),
+            Some(super::super::EMPTY),
+            "{e}"
+        );
+        // A pass never offers or decodes an excluded file.
+        let (_, mut src, _) = RarSource::open(&p, &pw("unrar")).unwrap();
+        src.order[0].2 = true;
+        let mut asked = 0;
+        let mut got = Collect::default();
+        src.pass(
+            Restart::START,
+            &mut |_, _| {
+                asked += 1;
+                Keep::All
+            },
+            &mut got,
+            &AtomicBool::new(false),
+        )
+        .unwrap();
+        assert_eq!((asked, got.files.len()), (0, 0));
     }
 }

@@ -12,7 +12,7 @@ use ava1::manifest::{Entry, Manifest};
 use ava1::seq::{EntrySink, Keep, Restart, SeqSource};
 use sevenz_rust2::{Archive, BlockDecoder, Error as SzError, Password};
 
-use super::{fault, fault_of, safe_path, DAMAGED, ENCRYPTED, UNSAFE, UNSUPPORTED};
+use super::{fault, fault_of, safe_path, OpenOptions, DAMAGED, ENCRYPTED, UNSAFE, UNSUPPORTED};
 use crate::gen;
 
 /// 7z AES coder method id.
@@ -130,7 +130,8 @@ struct Member {
     /// The archive's own name, checked against the decoder's entry (a drifted walk must fail,
     /// never write bytes under another path).
     raw: String,
-    path: String,
+    /// `None` for a file the exclusions leave out: decoded and dropped when its block is.
+    path: Option<String>,
     size: u64,
 }
 
@@ -147,7 +148,8 @@ pub struct SevenzSource {
 }
 
 impl SevenzSource {
-    pub fn open(path: &Path) -> io::Result<(Manifest, Self)> {
+    /// Lists the archive; also answers how many files the exclusions left out.
+    pub fn open(path: &Path, opts: &OpenOptions) -> io::Result<(Manifest, Self, u64)> {
         let mut f = BufReader::new(File::open(path)?);
         let archive = Archive::read(&mut f, &Password::empty()).map_err(map_open_error)?;
         if archive
@@ -164,6 +166,7 @@ impl SevenzSource {
         let mut empties = Vec::new();
         let mut dirs = Vec::new();
         let mut files: Vec<(Entry, Option<usize>)> = Vec::new();
+        let mut left_out = 0u64;
         for (fi, e) in archive.files.iter().enumerate() {
             let block = archive
                 .stream_map
@@ -191,13 +194,19 @@ impl SevenzSource {
                 continue;
             }
             let size = e.size();
+            let excluded = opts.excluded(&rel);
             match block {
                 Some(b) => blocks[b].push(Member {
                     raw: e.name().to_string(),
-                    path: rel.clone(),
+                    path: (!excluded).then(|| rel.clone()),
                     size,
                 }),
-                None => empties.push(rel.clone()),
+                None if !excluded => empties.push(rel.clone()),
+                None => {}
+            }
+            if excluded {
+                left_out += 1;
+                continue;
             }
             let mtime = if e.has_last_modified_date {
                 super::time::nt_to_unix(u64::from(e.last_modified_date()))
@@ -218,7 +227,9 @@ impl SevenzSource {
         }
         let block_of: std::collections::HashMap<String, Option<usize>> =
             files.iter().map(|(e, b)| (e.path.clone(), *b)).collect();
-        let manifest = super::manifest_of(dirs, files.into_iter().map(|(e, _)| e).collect())?;
+        let entries: Vec<Entry> = files.into_iter().map(|(e, _)| e).collect();
+        let dirs = opts.kept_dirs(dirs, &entries);
+        let manifest = super::manifest_of(dirs, entries)?;
         let restarts = manifest
             .entries
             .iter()
@@ -237,6 +248,7 @@ impl SevenzSource {
                 restarts,
                 skipped: AtomicU64::new(0),
             },
+            left_out,
         ))
     }
 
@@ -249,9 +261,9 @@ impl SevenzSource {
         cancel: &AtomicBool,
         buf: &mut [u8],
     ) -> io::Result<()> {
-        let skipping = matches!(keep, Keep::Skip);
-        if !skipping {
-            sink.begin(&member.path)?;
+        let skipping = matches!(keep, Keep::Skip) || member.path.is_none();
+        if let (false, Some(p)) = (skipping, &member.path) {
+            sink.begin(p)?;
         }
         let mut total = 0u64;
         loop {
@@ -279,7 +291,7 @@ impl SevenzSource {
         if total != member.size {
             return Err(damaged(format!(
                 "{} ended after {total} of {} bytes: the archive is incomplete or damaged",
-                member.path, member.size
+                member.raw, member.size
             )));
         }
         if !skipping {
@@ -324,7 +336,13 @@ impl SeqSource for SevenzSource {
                 return Err(stopped());
             }
             let members = &self.blocks[b];
-            let keeps: Vec<Keep> = members.iter().map(|m| want(&m.path, m.size)).collect();
+            let keeps: Vec<Keep> = members
+                .iter()
+                .map(|m| match &m.path {
+                    Some(p) => want(p, m.size),
+                    None => Keep::Skip,
+                })
+                .collect();
             let Some(last) = keeps.iter().rposition(|k| !matches!(k, Keep::Skip)) else {
                 continue; // nothing wanted: the block is never opened
             };
@@ -401,7 +419,10 @@ impl SeqSource for SevenzSource {
         for members in self.blocks.iter().skip(first) {
             let skips: Vec<bool> = members
                 .iter()
-                .map(|m| matches!(want(&m.path, m.size), Keep::Skip))
+                .map(|m| match &m.path {
+                    Some(p) => matches!(want(p, m.size), Keep::Skip),
+                    None => true,
+                })
                 .collect();
             let Some(last) = skips.iter().rposition(|s| !s) else {
                 continue;
@@ -465,7 +486,7 @@ mod tests {
             &p,
             &[("Game/eboot.bin", &big), ("Game/sce_sys/param.sfo", b"sfo")],
         );
-        let (m, src) = SevenzSource::open(&p).unwrap();
+        let (m, src, _) = SevenzSource::open(&p, &OpenOptions::default()).unwrap();
         let paths: Vec<_> = m.entries.iter().map(|e| e.path.as_str()).collect();
         assert_eq!(
             paths,
@@ -521,7 +542,9 @@ mod tests {
             let s = Scratch::new("7z-bad");
             let p = s.0.join("bad.7z");
             write_7z(&p, &[("ok.txt", b"ok"), (bad, b"x")]);
-            let e = SevenzSource::open(&p).err().expect(bad);
+            let e = SevenzSource::open(&p, &OpenOptions::default())
+                .err()
+                .expect(bad);
             assert_eq!(fault_of(&e).map(|f| f.reason), Some(UNSAFE), "{bad}: {e}");
         }
     }
@@ -533,7 +556,9 @@ mod tests {
         write_7z(&p, &[("a.bin", &data(100_000))]);
         let bytes = std::fs::read(&p).unwrap();
         std::fs::write(&p, &bytes[..bytes.len() / 2]).unwrap();
-        let e = SevenzSource::open(&p).err().expect("refused");
+        let e = SevenzSource::open(&p, &OpenOptions::default())
+            .err()
+            .expect("refused");
         assert_eq!(fault_of(&e).map(|f| f.reason), Some(DAMAGED), "{e}");
     }
 
@@ -542,7 +567,7 @@ mod tests {
         let s = Scratch::new("7z-cancel");
         let p = s.0.join("c.7z");
         write_7z(&p, &[("a.bin", &data(100_000))]);
-        let (_, src) = SevenzSource::open(&p).unwrap();
+        let (_, src, _) = SevenzSource::open(&p, &OpenOptions::default()).unwrap();
         let e = src
             .pass(
                 Restart::START,
@@ -552,5 +577,30 @@ mod tests {
             )
             .unwrap_err();
         assert_eq!(e.kind(), io::ErrorKind::Interrupted);
+    }
+
+    #[test]
+    fn an_excluded_file_is_decoded_and_dropped() {
+        let s = Scratch::new("7z-ex");
+        let p = s.0.join("g.7z");
+        write_7z(
+            &p,
+            &[("a/.DS_Store", b"junk"), ("a/keep.bin", &data(50_000))],
+        );
+        let opts = OpenOptions {
+            excludes: vec![".DS_Store".into()],
+            ..OpenOptions::default()
+        };
+        let (m, src, left) = SevenzSource::open(&p, &opts).unwrap();
+        assert_eq!((m.files(), left), (1, 1));
+        let mut got = Collect::default();
+        src.pass(
+            Restart::START,
+            &mut |_, _| Keep::All,
+            &mut got,
+            &AtomicBool::new(false),
+        )
+        .unwrap();
+        assert_eq!(got.files, [("a/keep.bin".to_string(), data(50_000))]);
     }
 }

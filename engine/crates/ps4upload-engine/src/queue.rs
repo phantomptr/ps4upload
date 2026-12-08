@@ -62,8 +62,9 @@ pub enum Kind {
     /// A package: `{src}` on this computer, on a saved source (`remote://...`) or an http(s)
     /// link (Stream & install), or `{path}` on the PS4.
     Install,
-    /// A `.zip`, `.7z` or `.rar` on this computer extracted into a PS4 folder on the way:
-    /// `{archive, dest, password?}`.
+    /// A `.zip`, `.7z`, `.rar` or tar on this computer extracted into a PS4 folder on the way:
+    /// `{archive, dest, password?, excludes?, left_out?}` (`excludes`: the patterns of files to
+    /// leave out; `left_out`: what the archive check said they leave out, kept to show).
     Archive,
 }
 
@@ -1291,6 +1292,25 @@ fn check_request(kind: Kind, request: Value) -> Result<(Value, String), String> 
                     kept["password"] = json!(pw);
                 }
             }
+            match fields.get("excludes") {
+                None | Some(Value::Null) => {}
+                Some(Value::Array(list)) => {
+                    let mut patterns = Vec::with_capacity(list.len());
+                    for p in list {
+                        let Some(p) = p.as_str() else {
+                            return Err("excludes must be a list of patterns (text)".into());
+                        };
+                        if !p.trim().is_empty() {
+                            patterns.push(p.trim().to_string());
+                        }
+                    }
+                    kept["excludes"] = json!(patterns);
+                }
+                Some(_) => return Err("excludes must be a list of patterns (text)".into()),
+            }
+            if let Some(n) = fields.get("left_out").and_then(Value::as_u64) {
+                kept["left_out"] = json!(n);
+            }
             let label = last_part(&archive);
             Ok((kept, label))
         }
@@ -1763,6 +1783,20 @@ mod tests {
             (r["password"].as_str(), label.as_str()),
             (Some("pw"), "ps4u-queue-check.zip")
         );
+        // The leave-out list travels with the item (blank patterns dropped), and so does what
+        // the check said it leaves out.
+        let (r, _) = check_request(
+            Kind::Archive,
+            json!({"archive": zip, "dest": "/data", "excludes": [".DS_Store", " ", "!*.pkg"], "left_out": 3}),
+        )
+        .unwrap();
+        assert_eq!(r["excludes"], json!([".DS_Store", "!*.pkg"]));
+        assert_eq!(r["left_out"], 3);
+        assert!(check_request(
+            Kind::Archive,
+            json!({"archive": zip, "dest": "/data", "excludes": ".DS_Store"})
+        )
+        .is_err());
         assert!(check_request(Kind::Archive, json!({"archive": zip, "dest": "data"})).is_err());
         assert!(
             check_request(Kind::Archive, json!({"archive": "/none.zip", "dest": "/d"})).is_err()

@@ -13,8 +13,9 @@ The PS4 sibling of [PS5Upload](https://github.com/phantomptr/ps5upload), built t
   (port 19123, so it can run next to PS5Upload's engine on the same computer).
 - **client/**: the desktop and phone app (Tauri 2, React, Vite).
 
-**Archives, unpacked on the way.** Upload a `.zip`, `.7z` or `.rar` and PS4Upload unpacks it as it
-sends: the PS4 gets the files, not the archive. `.rar` works in the desktop app and the Docker
+**Archives, unpacked on the way.** Upload a `.zip`, `.7z`, `.rar` or tar (`.tar`, `.tar.gz`, `.tar.xz`,
+`.tar.zst`, `.tar.bz2`) and PS4Upload unpacks it as it sends: the PS4 gets the files, not the
+archive, minus any you choose to leave out. `.rar` works in the desktop app and the Docker
 images, not on a phone.
 
 > Early development. Nothing here is released yet. The engine's API is described in [API.md](API.md).
@@ -229,6 +230,10 @@ PS4Upload builds on these open-source projects (their licence texts are in [LICE
 * [sevenz-rust2](https://github.com/hasenbanck/sevenz-rust2) — `.7z` reading, in
   [`third_party/sevenz-rust2`](third_party/sevenz-rust2) with a fix for archives over 4 GB on
   32-bit phones; [zip](https://crates.io/crates/zip) — `.zip` reading
+* [tar](https://crates.io/crates/tar), [zstd](https://crates.io/crates/zstd) (Zstandard),
+  [flate2](https://crates.io/crates/flate2), [lzma-rust2](https://crates.io/crates/lzma-rust2) and
+  [bzip2](https://crates.io/crates/bzip2) (libbz2-rs-sys) — reading tar archives and zstd-packed
+  `.zip` entries
 * [unrar](https://crates.io/crates/unrar) — the Rust wrapper for `.rar` extraction, in
   [`third_party/unrar`](third_party/unrar) with a fix for an out-of-bounds read on multi-volume
   archives

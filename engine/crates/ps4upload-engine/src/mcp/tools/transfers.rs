@@ -43,13 +43,21 @@ fn archive_schema() -> Value {
         json!({
             "console": console(),
             "archive": text(
-                "The .zip, .7z or .rar on the engine's computer: its full path. For a multi-part \
-                 .rar, its first part, with every part in the same folder.",
+                "The .zip, .7z, .rar or tar (.tar, .tar.gz, .tar.xz, .tar.zst, .tar.bz2) on the \
+                 engine's computer: its full path. For a multi-part .rar, its first part, with \
+                 every part in the same folder.",
             ),
             "dest": text(
                 "The folder on the PS4 the archive's files land in, absolute, like /data/games.",
             ),
             "password": text("A .rar's password, if it has one. Never logged."),
+            "excludes": {
+                "type": "array",
+                "items": { "type": "string" },
+                "description": "Files to leave out, as patterns over the archive's paths: a name \
+                                (`.DS_Store`), `*.esbak`, `eboot.*`, a folder (`.git/**`). With \
+                                any `!` pattern (`!*.pkg`) only what matches one is kept.",
+            },
         }),
         &["console", "archive", "dest"],
     )
@@ -99,7 +107,7 @@ pub(super) fn tools() -> Vec<ToolDef> {
         ToolDef {
             name: "upload_archive",
             title: "Upload an archive, extracted",
-            description: "Extracts a .zip, .7z or .rar on the computer the engine runs on while \
+            description: "Extracts a .zip, .7z, .rar or tar on the computer the engine runs on while \
                           sending its files to a PS4, so they land already unpacked in `dest` \
                           (keeping the archive's own folders). Files of the same names there are \
                           replaced, so confirm with the user first. Refused before anything is \
@@ -118,8 +126,8 @@ pub(super) fn tools() -> Vec<ToolDef> {
         ToolDef {
             name: "upload_archive_check",
             title: "Check an archive before uploading it",
-            description: "What a .zip, .7z or .rar on the engine's computer holds (`files`, \
-                          `bytes` once extracted) and whether it fits in `dest` on the PS4 \
+            description: "What a .zip, .7z, .rar or tar on the engine's computer holds (`files`, \
+                          `bytes` once extracted, `left_out` by `excludes`) and whether it fits in `dest` on the PS4 \
                           (`free_bytes`, `fits`; null when the PS4 could not say). Reads the \
                           archive's headers only and changes nothing. An error says why it \
                           cannot be uploaded: a password is needed or wrong, an entry would \

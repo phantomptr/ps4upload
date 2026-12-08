@@ -75,4 +75,6 @@ mime_guess = { version = "2", optional = true }
 trash = "5.2"
 
 [dev-dependencies]
+# Writes the small tar the route tests send (the same pin as ps4upload-ava1's reader).
+tar = { version = "0.4.46", default-features = false }
 ps4upload-ava1 = { path = "../ps4upload-ava1", features = ["test-node"] }
