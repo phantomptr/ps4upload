@@ -182,13 +182,20 @@ async function main() {
     // The big file: cancel at ~40%, then retry; it must resume, not start over.
     const big = path.join(tmp, 'big.bin');
     const bytes = BIG_MB * 1_000_000;
+    let bigHash;
     {
-      const fh = await fs.open(big, 'w');
+      // Hashed as it is written: the file is never read back here.
+      const fh = await fs.open(big, 'wx');
+      const h = crypto.createHash('sha256');
       const chunk = 4 << 20;
-      for (let off = 0; off < bytes; off += chunk) await fh.write(crypto.randomBytes(Math.min(chunk, bytes - off)));
+      for (let off = 0; off < bytes; off += chunk) {
+        const b = crypto.randomBytes(Math.min(chunk, bytes - off));
+        h.update(b);
+        await fh.write(b);
+      }
       await fh.close();
+      bigHash = h.digest('hex');
     }
-    const bigHash = crypto.createHash('sha256').update(await fs.readFile(big)).digest('hex');
     let bigId;
     await check(`upload ${BIG_MB} MB, cancel half-way`, async () => {
       ({ id: bigId } = await api('POST', '/api/transfers', { addr: PS4, src: big, dest: DEST }));

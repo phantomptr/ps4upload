@@ -82,7 +82,7 @@ int plog_on(int lv, int cat) {
 }
 
 void plog_write(int lv, int cat, const char *fmt, ...) {
-    char line[512], ts[32];
+    char line[512], ts[96];
     struct timespec now;
     struct tm tm;
     va_list ap;
