@@ -179,6 +179,43 @@
         },
         "type": "object"
       },
+      "AvatarBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "image_base64": {
+            "description": "The picture (PNG or JPEG), base64.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mode": {
+            "description": "\"fit\": the whole picture on a clear square; else the middle square of it.",
+            "type": "string"
+          },
+          "name": {
+            "description": "The user's name, for a new set's online.json.",
+            "type": "string"
+          },
+          "user_id": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "BackupBody": {
         "properties": {
           "addr": {
@@ -549,6 +586,35 @@
         },
         "type": "object"
       },
+      "DeleteBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "slot": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "user_id": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "Destination": {
         "description": "A saved destination as the API shows it (never the key).",
         "properties": {
@@ -799,24 +865,35 @@
       "ExperimentalChange": {
         "additionalProperties": false,
         "properties": {
+          "delete_users": {
+            "description": "Deleting users on the PS4 (left out: as it is).",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
           "launch_games": {
-            "description": "Launching and closing games: `true` turns it on.",
-            "type": "boolean"
+            "description": "Launching and closing games: `true` turns it on (left out: as it is).",
+            "type": [
+              "boolean",
+              "null"
+            ]
           }
         },
-        "required": [
-          "launch_games"
-        ],
         "type": "object"
       },
       "ExperimentalState": {
         "properties": {
+          "delete_users": {
+            "type": "boolean"
+          },
           "launch_games": {
             "type": "boolean"
           }
         },
         "required": [
-          "launch_games"
+          "launch_games",
+          "delete_users"
         ],
         "type": "object"
       },
@@ -3294,6 +3371,63 @@
         "required": [
           "bandwidth_cap_mbps"
         ],
+        "type": "object"
+      },
+      "engine.users_manage.RenameBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "slot": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "user_id": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "engine.users_manage.RestoreBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "backup": {
+            "description": "A name from `/avatar/backups`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       }
     }
@@ -13864,6 +13998,287 @@
         }
       }
     },
+    "/api/ps4/users/avatar": {
+      "get": {
+        "description": "`GET /api/ps4/users/avatar?addr=&user_id=` → the helper's `{ok, user_id, dir, dir_exists,\nfiles:[{name, size}]}`: the picture files the PS4 keeps for the user (read only).",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          {
+            "in": "query",
+            "name": "user_id",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "A user's picture files on the PS4 (read only)",
+        "tags": [
+          "users"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "json-unknown"
+        }
+      },
+      "post": {
+        "description": "`POST /api/ps4/users/avatar {addr, user_id, image_base64, mode?, name?}` → `{ok, user_id,\nfiles:[names], backup}`: the user's picture files on the PS4 are copied to this computer\n(`backup`, for Undo), then the same files are made from the picture (each at the size the PS4\nhas it; a new set when it has none) and the helper puts them in place. The PS4 shows it after a\nrestart. A .dds in a format this does not know: 409 `unknown_format`, nothing changed.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AvatarBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error",
+            "description": "Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Set a user's picture (the old files kept on this computer first)",
+        "tags": [
+          "users"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/ps4/users/avatar/backups": {
+      "get": {
+        "description": "`GET /api/ps4/users/avatar/backups?addr=` → `{\"backups\":[{name, user_id, files, taken_unix_ms}]}`,\nnewest first.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          {
+            "in": "query",
+            "name": "user_id",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "backups": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The picture backups the engine keeps for a PS4",
+        "tags": [
+          "users"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/users/avatar/restore": {
+      "post": {
+        "description": "`POST /api/ps4/users/avatar/restore {addr, backup}` → `{ok, user_id, copied, removed}`: the\npicture files the backup holds go back, and the ones it did not have are removed.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.users_manage.RestoreBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Put a user's old picture files back",
+        "tags": [
+          "users"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "json-unknown"
+        }
+      }
+    },
     "/api/ps4/users/backups": {
       "get": {
         "description": "`GET /api/ps4/users/backups?addr=` → `{backups:[{name, slot, user, taken_unix_ms,\naccount_id_written}]}`, newest first: the account backups the engine keeps for this PS4.",
@@ -13927,6 +14342,144 @@
             "required": false
           },
           "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/users/create": {
+      "post": {
+        "description": "`POST /api/ps4/users/create` → 501 `create_on_ps4`: the PS4 has no call for an app to add a\nuser; the answer says how to on the PS4.",
+        "responses": {
+          "200": {
+            "description": "Success. The handler builds this answer in a way the generator cannot read."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "501": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not implemented"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Adding a user is done on the PS4: says how",
+        "tags": [
+          "users"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "none"
+        }
+      }
+    },
+    "/api/ps4/users/delete": {
+      "post": {
+        "description": "`POST /api/ps4/users/delete {addr, slot, user_id}` → `{ok, slot, user_id, slot_now_empty}`:\nremoves the user and their saves from the PS4. Off unless Settings › Experimental turned it on\n(403 `experimental_off`). Never the user using the PS4 nor one signed in (409\n`user_signed_in`), nor when the PS4 cannot say who is (409 `user_state_unknown`).",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Forbidden"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Delete a local user and their saves (Settings › Experimental)",
+        "tags": [
+          "users"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/ps4/users/rename": {
+      "post": {
+        "description": "`POST /api/ps4/users/rename {addr, slot, user_id, name}` → `{ok, slot, user_id, before,\nafter}`: the name read back after the change (one that did not stick: 409 `refused`, the old\nname put back). The slot holds someone else now: 409 `changed`. A PS4 without the call: 501\n`not_available`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.users_manage.RenameBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Rename a local user on the PS4 (read back after)",
+        "tags": [
+          "users"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "json-unknown"
         }
       }
     },

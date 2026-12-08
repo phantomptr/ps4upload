@@ -13,6 +13,14 @@ What's new in PS4Upload, written for humans.
   puts them back. Remote Play has a Set up list (also on Home) that ticks each step it can read
   from the PS4: helper, user, activated, signed in, Remote Play turned on (ticked by hand), paired.
   Not tried on a PS4 yet.
+- **Rename a user, change their picture, delete a user.** Users can rename a PS4 user (the new
+  name is checked after) and set their picture from an image on your computer: the app makes the
+  same picture files the PS4 already keeps for that user, at the same sizes, and copies the old
+  ones to your computer first, so Undo puts them back. Deleting a user removes them and their
+  saves; it is off until you turn it on in Settings › Experimental, never touches the user in
+  front or one signed in, and suggests a backup first. Adding a user is done on the PS4 (Switch
+  User › New User). If the PS4 lacks one of these, the app says so and changes nothing. Not tried
+  on a PS4 yet.
 - **More archives, and leaving files out.** Uploading an archive now also takes tar files
   (`.tar`, `.tar.gz`, `.tar.xz`, `.tar.zst`, `.tar.bz2` and their short names) and `.zip` files
   packed with zstd. A "Leave out" list skips files you don't want on the PS4 (`.DS_Store`,

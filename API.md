@@ -190,6 +190,13 @@ Not tried on a PS4 yet. An older helper answers these with 501 `unsupported`.
 | `POST /api/ps4/users/activate` `{"addr","slot","account_id"?,"replace"?}` | `{"ok":true,"slot","user_id","before","after","backup"}`: offline activation of one user. Three registry keys of that slot are written, as the public PS4 offline activators write them (charlyzard's PS4OfflineAccountActivator, for 9.00; apollo-ps4 `offline_act.c`; ps4-web-activator; p5-manager's offact-ps4): `0x07800500` account id (8 bytes; random unless given), `0x0780B007` NP/env `"np"`, `0x07800800` login_flag `6` (each + `(slot-1)*0x10000`). Before any write the engine saves what the slot holds to `account-backups/` in its data folder (no data folder: 503, nothing changed); the helper reads each write back and puts the old values back when one does not stick (409 `refused`). A user that already has an account id (maybe a real PSN account): 409 `already_activated` unless `replace`. No user there: 404 `not_found`. The PS4 may need a restart. Not tried on a PS4 yet |
 | `POST /api/ps4/users/restore` `{"addr","backup"}` | the helper's `{"ok":true,"slot","before","after"}`: puts back what the backup recorded (only the values the PS4 had then; a key it did not have stays: 409 `nothing_to_restore` when there is nothing) |
 | `GET /api/ps4/users/backups?addr=` | `{"backups":[{"name","slot","user","taken_unix_ms","account_id_written","before"}]}`, newest first |
+| `POST /api/ps4/users/rename` `{"addr","slot","user_id","name"}` | `{"ok","slot","user_id","before","after"}`: 1 to 16 printable ASCII characters (no `"` or `\`), read back after; one that did not stick: 409 `refused`, the old name put back. The slot holds someone else now: 409 `changed`. A PS4 without the call: 501 `not_available` |
+| `POST /api/ps4/users/delete` `{"addr","slot","user_id"}` | `{"ok","slot","user_id","slot_now_empty"}`: removes the user and their saves. 403 `experimental_off` unless Settings › Experimental turned it on; never the user in front or one signed in (409 `user_signed_in`), nor when the PS4 cannot say who is (409 `user_state_unknown`); 501 `not_available` without the call |
+| `POST /api/ps4/users/create` | 501 `create_on_ps4`: the PS4 has no call for an app to add a user; add them on the PS4 (Switch User › New User) |
+| `GET /api/ps4/users/avatar?addr=&user_id=` | `{"ok","user_id","dir","dir_exists","files":[{"name","size"}]}`: the user's picture files in `/system_data/priv/cache/profile/0x<UID>/` (only `avatar*`/`picture*` `.png`/`.dds`, `online.json`, `version.json`) |
+| `POST /api/ps4/users/avatar` `{"addr","user_id","image_base64","mode"?:"fit","name"?}` | `{"ok","user_id","files","copied","backup"}`: the files there now are copied to `<data folder>/avatar-backups/<addr>/0x<UID>-<ms>/` first; then every picture file the PS4 has is made again from the image at the same size (DXT5 `.dds` of the size in its name, PNG), `online.json`/`version.json` only when missing (a user with none gets 64/128/260/440 `.dds`, two PNGs and both `.json`). A `.dds` that is not a plain DXT5 of its size: 409 `unknown_format`, nothing changed. Shows after a restart |
+| `GET /api/ps4/users/avatar/backups?addr=` | `{"backups":[{"name","user_id","files","taken_unix_ms"}]}`, newest first |
+| `POST /api/ps4/users/avatar/restore` `{"addr","backup"}` | `{"ok","user_id","copied","removed"}`: the backup's files go back; picture files it did not have are removed |
 
 ## Offline PlayStation Network sign-in
 
@@ -920,7 +927,7 @@ assistant connected to it can do whatever you can on your PS4.
 | Stopping an install | `install_cancel_on_console` |
 | The registry (read only) | `registry_read`, `registry_snapshot`, `registry_snapshots`, `registry_diff` |
 | Kernel log and clock | `logs_kernel`, `hw_clock` |
-| Users | `users_list`, `profile_activate`, `profile_restore`, `profile_backups` |
+| Users | `users_list`, `profile_activate`, `profile_restore`, `profile_backups`, `profile_set_local_username`, `profile_apply_avatar`, `profile_avatar_backups`, `profile_avatar_restore`, `user_delete` |
 | Backup before a reset | `console_backup_start`, `console_backup_status`, `console_backup_cancel`, `games_missing` |
 | Fan | `hw_fan_threshold` |
 | Go live (stream the Remote Play picture to YouTube, Twitch or a server of your own) | `golive_status`, `golive_start`, `golive_stop`, `golive_destination_remove` |
@@ -956,6 +963,9 @@ follows the annotations asks you first; keep them on "ask" in your assistant:
 | `power_control` | Rest mode, reboot or power off (a reboot ends the jailbreak) |
 | `hw_fan_threshold` | Change the temperature at which the PS4's fan speeds up (hardware behaviour) |
 | `profile_activate`, `profile_restore` | Write a user's account keys in the PS4's registry (offline activation, or putting the old ones back) |
+| `profile_set_local_username` | Rename a user on the PS4 |
+| `profile_apply_avatar`, `profile_avatar_restore` | Write a user's picture files in the PS4's system data (or put the old ones back) |
+| `user_delete` | Remove a user and their saves from the PS4; cannot be undone (Settings › Experimental) |
 | `processes_kill` | Stop a game, app or homebrew payload on the PS4 (anything unsaved in it is lost) |
 | `files_move` | Move a file or folder on the PS4 (the old path is gone) |
 | `files_write` | Write a text file on the PS4 (with `overwrite`, replaces one) |

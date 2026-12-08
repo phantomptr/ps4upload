@@ -66,6 +66,7 @@ pub mod sources;
 pub mod transfer_controls;
 pub mod transfers;
 pub mod update;
+pub mod users_manage;
 pub mod walk;
 #[cfg(feature = "webui")]
 pub mod webui;
@@ -337,6 +338,21 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/np/check", post(np_signin::check))
         .route("/api/ps4/np/signin", post(np_signin::signin))
         .route("/api/ps4/np/restore", post(np_signin::restore))
+        .route("/api/ps4/users/rename", post(users_manage::rename))
+        .route("/api/ps4/users/delete", post(users_manage::delete))
+        .route("/api/ps4/users/create", post(users_manage::create))
+        .route(
+            "/api/ps4/users/avatar",
+            get(users_manage::avatar_files).post(users_manage::avatar_apply),
+        )
+        .route(
+            "/api/ps4/users/avatar/backups",
+            get(users_manage::avatar_backups),
+        )
+        .route(
+            "/api/ps4/users/avatar/restore",
+            post(users_manage::avatar_restore),
+        )
         .route("/api/ps4/fs/download", get(api::fs_download))
         .route(
             "/api/transfers",

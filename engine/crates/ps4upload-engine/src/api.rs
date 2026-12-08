@@ -722,6 +722,26 @@ pub(crate) async fn text_call_value(
             "io",
             "the PS4 could not read or write part of it; its backup is kept as it was",
         ),
+        "not_available" => api_err(
+            StatusCode::NOT_IMPLEMENTED,
+            "not_available",
+            "this PS4 does not have that (its system does not offer the call): nothing was changed",
+        ),
+        "user_signed_in" => api_err(
+            StatusCode::CONFLICT,
+            "user_signed_in",
+            "that user is signed in on the PS4: sign them out or switch user first",
+        ),
+        "user_state_unknown" => api_err(
+            StatusCode::CONFLICT,
+            "user_state_unknown",
+            "the PS4 could not say who is signed in, so nothing was deleted",
+        ),
+        "no_stage" => api_err(
+            StatusCode::CONFLICT,
+            "io",
+            "the picture's files did not reach the PS4: nothing was changed",
+        ),
         "readback_mismatch" => api_err(
             StatusCode::CONFLICT,
             "refused",
