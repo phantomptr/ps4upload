@@ -41,6 +41,7 @@ pub mod minion;
 pub mod missing_games;
 pub mod net;
 pub mod net_doctor;
+pub mod np_signin;
 mod openapi;
 pub mod path_policy;
 pub mod payload_catalog;
@@ -331,6 +332,11 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/users/activate", post(accounts::activate))
         .route("/api/ps4/users/restore", post(accounts::restore))
         .route("/api/ps4/users/backups", get(accounts::backups))
+        .route("/api/ps4/np/state", get(np_signin::state))
+        .route("/api/ps4/np/fetch", post(np_signin::fetch))
+        .route("/api/ps4/np/check", post(np_signin::check))
+        .route("/api/ps4/np/signin", post(np_signin::signin))
+        .route("/api/ps4/np/restore", post(np_signin::restore))
         .route("/api/ps4/fs/download", get(api::fs_download))
         .route(
             "/api/transfers",

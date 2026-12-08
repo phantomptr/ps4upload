@@ -283,6 +283,11 @@ PS4Upload builds on these open-source projects (their licence texts are in [LICE
   [p5-manager](https://github.com/quatrixone/p5-manager) (quatrixone) — which registry keys a PS4
   user's offline activation writes (account id, NP/env, login flag), which
   `payload/src/accounts.c` writes itself; no code is taken from them
+* Offline PlayStation Network sign-in: [np-fake-signin](https://git.etawen.dev/earthonion/np-fake-signin)
+  (earthonion) — the payload Users › Sign in offline sends. It is not bundled: the app downloads
+  its PS4 build from the project's releases when you ask. Its repository publishes no licence, so
+  all rights stay with its author. `payload/src/np_signin.c` backs up and puts back what it
+  writes, from reading its source; no code is taken from it
 * PS4 fan control: [ps4fancontrol](https://github.com/Ps3itaTeam/ps4fancontrol) (Ps3itaTeam,
   GPL-3.0) and its fork by [JKeyRandom](https://github.com/JKeyRandom/ps4fancontrol) (GPL-3.0),
   [payload-fan-control-ps4](https://github.com/grimstatic/payload-fan-control-ps4) (grimstatic) and

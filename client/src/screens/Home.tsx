@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { EngineError, getRunningApp, modelNameKey, needsNewerHelper, sendHelper, type RunningApp } from "../api/engine";
 import { Button } from "../components/Button";
+import { RpSetupHomeCard } from "../components/RpSetup";
 import { Card, PageHeader, StatusDot } from "../components/Card";
 import { DriveSpace } from "../components/DriveSpace";
 import { NeedConsole } from "../components/NeedConsole";
@@ -191,6 +192,8 @@ function HomeView({ ps4 }: { ps4: SavedConsole }) {
       </Card>
 
       <QuickActions />
+
+      {reads && <RpSetupHomeCard addr={ps4.addr} />}
 
       <RunningNow />
 

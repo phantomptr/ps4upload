@@ -71,6 +71,28 @@ export function defaultAnswer(path: string): Answer {
       return { body: { ok: true, slot: 1, before: {}, after: { account_id: "0123456789abcdef", np_env: "np", login_flag: 6 }, backup: "1765000000000-slot1.json" } };
     case "/api/ps4/users/backups":
       return { body: { backups: [] } };
+    case "/api/ps4/rp/readiness":
+      return { body: { ok: true, foreground: 268435457, slot: 1, account_id: "", slots: [{ slot: 1, user_id: 268435457 }] } };
+    case "/api/ps4/np/state":
+      return {
+        body: {
+          ok: true, slot: 1, user_id: 268435457, activated: true, signed_in: false, online_id: "", dob: "",
+          sub_account: 0, offline_adult: null, age: null, login_flag: 6,
+          files: { auth_dat: false, config_dat: true, account_dat: false, token_dat: false }, backup: false, backup_slot: 0,
+        },
+      };
+    case "/api/ps4/np/fetch":
+      return {
+        body: {
+          tag: "v1.4", file: "np-fake-signin-ps4.elf", path: "/tmp/payloads/np-fake-signin/v1.4/np-fake-signin-ps4.elf", size: 118336,
+          sha256: "d375e0ad450ef6b030baa4390e8450b29517e6e7144cdcdf834dc2bb4f9bc126",
+          info: { file: "np-fake-signin-ps4.elf", size: 118336, sha256: "d375e0ad450ef6b030baa4390e8450b29517e6e7144cdcdf834dc2bb4f9bc126", elf: true, known_good: true, wrong: null },
+        },
+      };
+    case "/api/ps4/np/signin":
+      return { body: { ok: true, slot: 1, user_id: 268435457, backup: { created: true, copy: "0x10000001-1765000000000.txt" }, sent: { bytes: 118336, port: 9021 }, sha256: "d375e0ad" } };
+    case "/api/ps4/np/restore":
+      return { body: { ok: true, slot: 1, user_id: 268435457, written: 30, failed: 0, skipped: 0 } };
     case "/api/ps4/backup":
       return { body: { id: "b1", state: "running", step: "saves", files: 3, bytes: 4096, folder: "/tmp/console-backups/x", skipped: [] } };
     case "/api/ps4/backup/b1":

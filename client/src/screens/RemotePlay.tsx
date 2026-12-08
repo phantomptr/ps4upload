@@ -13,6 +13,7 @@ import {
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
+import { RpSetupCard } from "../components/RpSetup";
 import { logAction } from "../lib/appLog";
 import { saveBinaryFile } from "../lib/desktop";
 import { remotePlayErrorText, rpEndText } from "../lib/errorText";
@@ -47,6 +48,7 @@ function askFullScreen(): void {
 
 export default function RemotePlay() {
   const tr = useTr();
+  const tv = useTvMode();
   const ps4 = useSelectedConsole();
   return (
     <div className="app-page flex flex-col gap-4">
@@ -54,6 +56,8 @@ export default function RemotePlay() {
       {ps4 ? (
         <>
           <ConsoleLine name={ps4.name} addr={ps4.addr} />
+          {/* TV mode keeps the screen to the stream: the setup list is for the full app. */}
+          {!tv && <RpSetupCard key={`s-${ps4.addr}`} addr={ps4.addr} />}
           <RemotePlayView key={ps4.addr} addr={ps4.addr} />
         </>
       ) : (

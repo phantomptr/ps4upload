@@ -49,6 +49,11 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
   changed: "err_changed",
   too_large: "err_too_large",
   already_activated: "err_already_activated",
+  // The offline PlayStation Network sign-in (Users).
+  wrong_build: "err_wrong_build",
+  not_foreground: "err_not_foreground",
+  not_activated: "err_not_activated",
+  io: "err_np_io",
   // Launching or closing a game while Settings › Experimental has it off.
   experimental_off: "err_experimental_off",
   // Remote Play pairing and sessions (the engine's rp.rs).

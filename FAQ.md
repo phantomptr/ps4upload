@@ -139,6 +139,31 @@ again in one click.
 
 Sending your own payloads has not been tested on a PS4 yet.
 
+## How do I set up Remote Play?
+
+**Remote Play › Set up** lists the steps and ticks each one it can read from the PS4. Home shows how far you are.
+
+- The helper is running: send it from Home after the jailbreak.
+- A user is using the PS4.
+- That user is activated: Users › Activate (offline), or use a real PSN account.
+- That user is signed in: **Users › Sign in to PlayStation Network (offline)**, then restart the PS4.
+- Remote Play is on: on the PS4, Settings › Remote Play Connection Settings › Enable Remote Play. The app cannot read this one, so tick it yourself.
+- This app is paired: on the PS4, Settings › Remote Play Connection Settings › Add Device shows a PIN. Enter it on the Remote Play screen.
+
+Not tested on a PS4 yet.
+
+## What does the offline sign-in change, and how do I undo it?
+
+**Users › Sign in to PlayStation Network (offline)** makes the PS4 treat the user using it now as signed in, without a real sign-in. The user must be activated first. It uses a separate payload by earthonion. The app downloads its newest PS4 build when you start, keeps it under Payloads, and shows its version, size and SHA-256 before anything is sent. On the desktop app you can also pick a file yourself.
+
+Before it is sent, the PS4 saves everything the sign-in changes: its account settings for that user and for the first user's slot (the sign-in writes there too), and four files in the user's folders. The app keeps a copy of that backup on this computer.
+
+Afterwards: restart the PS4, run the jailbreak again, send the helper again, then press Check again on Users.
+
+Undo sign-in puts the saved settings and files back. Settings that could not be read before the sign-in are left as it wrote them; the app says how many. You can also sign out on the PS4: Settings › Account Management › Sign Out.
+
+Its author does not list which PS4 firmware it supports. Not tested on a PS4 yet.
+
 ## How do I know a newer version is out?
 
 Open **What's new**: the app asks GitHub whether a newer release is out. On a computer, press

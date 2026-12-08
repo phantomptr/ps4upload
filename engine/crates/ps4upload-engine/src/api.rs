@@ -702,6 +702,26 @@ pub(crate) async fn text_call_value(
             "not_found",
             "no user in that slot on the PS4",
         ),
+        "not_foreground" => api_err(
+            StatusCode::CONFLICT,
+            "not_foreground",
+            "that user is not the one using the PS4 now: switch to them on the PS4 first",
+        ),
+        "not_activated" => api_err(
+            StatusCode::CONFLICT,
+            "not_activated",
+            "that user has no account id yet: activate them first",
+        ),
+        "no_backup" => api_err(
+            StatusCode::NOT_FOUND,
+            "not_found",
+            "the PS4 has no backup of that user's sign-in to put back",
+        ),
+        "io" => api_err(
+            StatusCode::CONFLICT,
+            "io",
+            "the PS4 could not read or write part of it; its backup is kept as it was",
+        ),
         "readback_mismatch" => api_err(
             StatusCode::CONFLICT,
             "refused",

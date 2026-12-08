@@ -47,6 +47,9 @@ export type ActivityKind =
   /** A user activated offline on the PS4, or its old account keys put back (Users). */
   | "account_activate"
   | "account_restore"
+  /** The offline PlayStation Network sign-in sent, or undone (Users). */
+  | "np_signin"
+  | "np_restore"
   /** A copy of the PS4 on this computer before a reset (Users). */
   | "console_backup"
   /** An install stopped on the PS4 (Install), a USB drive ejected (Hardware). */
@@ -77,6 +80,8 @@ export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   "unzip",
   "account_activate",
   "account_restore",
+  "np_signin",
+  "np_restore",
   "console_backup",
   "install_cancel",
   "eject",
@@ -167,6 +172,8 @@ const KIND_GROUP: Record<ActivityKind, Exclude<KindFilter, "all">> = {
   unzip: "files",
   account_activate: "console",
   account_restore: "console",
+  np_signin: "console",
+  np_restore: "console",
   console_backup: "saves",
   install_cancel: "install",
   eject: "console",

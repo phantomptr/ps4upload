@@ -12,6 +12,7 @@ import {
 } from "../api/engine";
 import { Button } from "../components/Button";
 import { ConsoleBackup } from "../components/ConsoleBackup";
+import { NpSigninCard } from "../components/NpSignin";
 import { Card, PageHeader } from "../components/Card";
 import { Dialog } from "../components/Dialog";
 import { Toggle } from "../components/Toggle";
@@ -142,6 +143,8 @@ function UsersView({ ps4 }: { ps4: SavedConsole }) {
           </div>
         )}
       </Card>
+
+      {!unsupported && <NpSigninCard addr={ps4.addr} users={users} />}
 
       {backups.length > 0 && (
         <Card title={tr("users_backups_title")}>

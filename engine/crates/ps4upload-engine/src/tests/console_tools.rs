@@ -667,3 +667,121 @@ async fn a_console_backup_copies_saves_users_and_writes_a_checklist() {
     let (code, _) = req(a, "GET", "/api/ps4/backup/nope", b"").await;
     assert_eq!(code, 404);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_offline_signin_backs_up_first_sends_and_undoes() {
+    let node = TestNode::start().await;
+    let dir = TempDir::new("np-signin");
+    let mut st = state(Some(node.client.clone()));
+    st.data_dir = Some(dir.0.clone());
+    let a = start(st).await;
+
+    let (code, v) = req(a, "GET", "/api/ps4/np/state?addr=127.0.0.1&slot=2", b"").await;
+    assert_eq!((code, v["activated"].as_bool()), (200, Some(true)), "{v}");
+    assert_eq!(v["backup"], false);
+    let (code, _) = req(a, "GET", "/api/ps4/np/state?addr=127.0.0.1&slot=0", b"").await;
+    assert_eq!(code, 400);
+
+    // A stand-in for the sign-in file (never the real one in tests).
+    let image = b"\x7FELF a stand-in sign-in build".to_vec();
+    let elf = dir.file("np-fake-signin-ps4.elf", &image);
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/np/check",
+        &body(json!({ "path": elf })),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["size"], image.len());
+    assert_eq!(v["sha256"].as_str().map(str::len), Some(64));
+    assert!(v["wrong"].is_null(), "{v}");
+
+    // A PS5 build is refused before anything reaches the PS4.
+    let ps5 = dir.file("np-fake-signin-ps5.elf", &image);
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/np/signin",
+        &body(json!({ "addr": "127.0.0.1", "slot": 2, "path": ps5, "port": closed_port() })),
+    )
+    .await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (400, Some("wrong_build")),
+        "{v}"
+    );
+    assert_eq!(v["wrong"]["why"], "ps5_build");
+    // Not an ELF.
+    let junk = dir.file("junk.elf", b"MZ");
+    let (code, _) = req(
+        a,
+        "POST",
+        "/api/ps4/np/signin",
+        &body(json!({ "addr": "127.0.0.1", "slot": 2, "path": junk, "port": closed_port() })),
+    )
+    .await;
+    assert_eq!(code, 400);
+    // Not the user using the PS4: the helper refuses the backup, nothing is sent.
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/np/signin",
+        &body(json!({ "addr": "127.0.0.1", "slot": 1, "path": elf, "port": closed_port() })),
+    )
+    .await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (409, Some("not_foreground")),
+        "{v}"
+    );
+    // Nothing to undo yet.
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/np/restore",
+        br#"{"addr":"127.0.0.1","slot":2}"#,
+    )
+    .await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (404, Some("not_found")),
+        "{v}"
+    );
+
+    // The sign-in: the backup first (a copy kept here), then the file to the loader.
+    let (port, loader) = fake_loader();
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/np/signin",
+        &body(json!({ "addr": "127.0.0.1", "slot": 2, "path": elf, "port": port })),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["backup"]["created"], true);
+    assert_eq!(v["sent"]["bytes"], image.len());
+    assert_eq!(loader.join().unwrap(), image);
+    let copy = v["backup"]["copy"].as_str().unwrap().to_string();
+    assert!(
+        copy.starts_with("0x10000002-") && copy.ends_with(".txt"),
+        "{copy}"
+    );
+    let kept =
+        std::fs::read_to_string(dir.0.join("np-backups").join("127.0.0.1").join(&copy)).unwrap();
+    assert!(kept.starts_with("ps4upload-np-backup 1\n"), "{kept}");
+    let (_, v) = req(a, "GET", "/api/ps4/np/state?addr=127.0.0.1&slot=2", b"").await;
+    assert_eq!(v["backup"], true, "{v}");
+
+    // Undo puts the backup back.
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/np/restore",
+        br#"{"addr":"127.0.0.1","slot":2}"#,
+    )
+    .await;
+    assert_eq!((code, v["written"].as_u64()), (200, Some(9)), "{v}");
+    let (_, v) = req(a, "GET", "/api/ps4/np/state?addr=127.0.0.1&slot=2", b"").await;
+    assert_eq!(v["backup"], false, "{v}");
+}

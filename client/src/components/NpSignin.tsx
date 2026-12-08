@@ -1,0 +1,277 @@
+import { useCallback, useEffect, useState } from "react";
+import { LogIn, RefreshCw, Undo2 } from "lucide-react";
+import { needsNewerHelper, type Ps4User } from "../api/engine";
+import { foregroundSlot, npCheck, npFetch, npRestore, npSignin, npState, type NpFileInfo, type NpState } from "../api/npSignin";
+import { Button } from "./Button";
+import { Card } from "./Card";
+import { Dialog } from "./Dialog";
+import { logAction } from "../lib/appLog";
+import { isDesktopApp, pickPayload } from "../lib/desktop";
+import { errorText } from "../lib/errorText";
+import { usePayloadsStore } from "../lib/payloads";
+import { errorWords, useActivity } from "../state/activity";
+import { useTr } from "../state/lang";
+
+/** Users › Sign in to PlayStation Network (offline): the user using the PS4 now, with the
+ * PS4 keeping a backup of everything the sign-in changes first, and an undo. */
+export function NpSigninCard({ addr, users }: { addr: string; users: Ps4User[] | null }) {
+  const tr = useTr();
+  const [slot, setSlot] = useState<number | null>(null);
+  const [state, setState] = useState<NpState | null>(null);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [unsupported, setUnsupported] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [undoing, setUndoing] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    setError("");
+    try {
+      const s = await foregroundSlot(addr);
+      setSlot(s);
+      setState(s > 0 ? await npState(addr, s) : null);
+    } catch (e) {
+      if (needsNewerHelper(e)) setUnsupported(true);
+      else setError(errorText(tr, e));
+    }
+  }, [addr, tr]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const name = users?.find((u) => u.slot === slot)?.name ?? "";
+  const undo = async () => {
+    if (!slot) return;
+    setUndoing(false);
+    setBusy(true);
+    setError("");
+    logAction(`np: undo sign-in slot ${slot}`);
+    const { start, finish } = useActivity.getState();
+    const act = start("np_restore", name || `slot ${slot}`, { addr });
+    try {
+      const r = await npRestore(addr, slot);
+      finish(act, "done");
+      setNotice(r.skipped > 0 ? tr("np_undone_skipped", { n: r.skipped }) : tr("np_undone"));
+    } catch (e) {
+      finish(act, "failed", { error: errorWords(e) });
+      setError(errorText(tr, e));
+    } finally {
+      setBusy(false);
+      void load();
+    }
+  };
+
+  return (
+    <Card
+      title={tr("np_title")}
+      actions={
+        <Button variant="ghost" onClick={() => void load()}>
+          <RefreshCw className="h-4 w-4" aria-hidden />
+          {tr("np_check_again")}
+        </Button>
+      }
+    >
+      <div className="flex flex-col gap-3 text-sm">
+        <p className="text-[var(--color-muted)]">{tr("np_intro")}</p>
+        {unsupported && <p className="text-[var(--color-muted)]">{tr("users_unsupported")}</p>}
+        {notice && <p className="text-[var(--color-good)]">{notice}</p>}
+        {error && (
+          <p role="alert" className="error-text text-[var(--color-bad)]">
+            {error}
+          </p>
+        )}
+        {!unsupported && slot === 0 && <p className="text-[var(--color-muted)]">{tr("np_no_foreground")}</p>}
+        {state && (
+          <ul className="flex flex-col gap-1">
+            <li>{tr("np_user", { name: name || tr("users_slot", { slot: state.slot }) })}</li>
+            <li className={state.activated ? "text-[var(--color-good)]" : "text-[var(--color-bad)]"}>
+              {state.activated ? tr("np_activated_yes") : tr("np_activated_no")}
+            </li>
+            <li className={state.signedIn ? "text-[var(--color-good)]" : "text-[var(--color-muted)]"}>
+              {state.signedIn ? tr("np_signed_in_yes", { id: state.onlineId }) : tr("np_signed_in_no")}
+            </li>
+            <li className="text-[var(--color-muted)]">{state.backup ? tr("np_backup_yes") : tr("np_backup_no")}</li>
+          </ul>
+        )}
+        <p className="text-xs text-[var(--color-muted)]">{tr("np_untested")}</p>
+        {state && (
+          <div className="flex flex-wrap gap-2">
+            <Button disabled={busy || !state.activated} onClick={() => setAsking(true)}>
+              <LogIn className="h-4 w-4" aria-hidden />
+              {tr("np_signin")}
+            </Button>
+            {state.backup && (
+              <Button variant="ghost" disabled={busy} onClick={() => setUndoing(true)}>
+                <Undo2 className="h-4 w-4" aria-hidden />
+                {tr("np_undo")}
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+      {asking && state && (
+        <SigninDialog
+          addr={addr}
+          slot={state.slot}
+          name={name}
+          onClose={() => setAsking(false)}
+          onSent={() => {
+            setAsking(false);
+            setNotice(tr("np_sent"));
+            void load();
+          }}
+        />
+      )}
+      {undoing && (
+        <Dialog title={tr("np_undo_title")} onClose={() => setUndoing(false)}>
+          <p className="text-sm">{tr("np_undo_confirm")}</p>
+          <div className="mt-4 flex justify-end gap-2">
+            <Button onClick={() => setUndoing(false)}>{tr("cancel")}</Button>
+            <Button variant="danger" onClick={() => void undo()}>
+              {tr("np_undo")}
+            </Button>
+          </div>
+        </Dialog>
+      )}
+    </Card>
+  );
+}
+
+/** A technical name, the same in every language. */
+const SHA_LABEL = "SHA-256";
+
+type Picked = { path: string; tag: string; info: NpFileInfo };
+
+function SigninDialog({
+  addr,
+  slot,
+  name,
+  onClose,
+  onSent,
+}: {
+  addr: string;
+  slot: number;
+  name: string;
+  onClose: () => void;
+  onSent: () => void;
+}) {
+  const tr = useTr();
+  const port = usePayloadsStore((s) => s.ports[addr] ?? null);
+  const [picked, setPicked] = useState<Picked | null>(null);
+  const [phase, setPhase] = useState<"fetching" | "ready" | "sending" | "sent">("fetching");
+  const [error, setError] = useState("");
+
+  const fetchNewest = useCallback(async () => {
+    setPhase("fetching");
+    setError("");
+    try {
+      const f = await npFetch();
+      setPicked({ path: f.path, tag: f.tag, info: f.info });
+    } catch (e) {
+      setError(errorText(tr, e));
+    }
+    setPhase("ready");
+  }, [tr]);
+
+  useEffect(() => {
+    void fetchNewest();
+  }, [fetchNewest]);
+
+  const pickFile = async () => {
+    const path = await pickPayload(tr("np_pick_title"), tr("np_pick_filter"));
+    if (!path) return;
+    setError("");
+    try {
+      setPicked({ path, tag: "", info: await npCheck(path) });
+    } catch (e) {
+      setError(errorText(tr, e));
+    }
+  };
+
+  const go = async () => {
+    if (!picked) return;
+    setPhase("sending");
+    setError("");
+    logAction(`np: sign in slot ${slot}`);
+    const { start, finish } = useActivity.getState();
+    const act = start("np_signin", name || `slot ${slot}`, { addr });
+    try {
+      await npSignin(addr, slot, picked.path, port);
+      finish(act, "done");
+      setPhase("sent");
+    } catch (e) {
+      finish(act, "failed", { error: errorWords(e) });
+      setError(errorText(tr, e));
+      setPhase("ready");
+    }
+  };
+
+  const wrong = picked?.info.wrong ?? null;
+  return (
+    <Dialog title={tr("np_dialog_title", { name: name || tr("users_slot", { slot }) })} onClose={phase === "sending" ? () => {} : phase === "sent" ? onSent : onClose}>
+      <div className="flex flex-col gap-3 text-sm">
+        {phase === "sent" ? (
+          <>
+            <p className="text-[var(--color-good)]">{tr("np_sent")}</p>
+            <ol className="list-decimal ps-5">
+              <li>{tr("np_after_restart")}</li>
+              <li>{tr("np_after_jailbreak")}</li>
+              <li>{tr("np_after_helper")}</li>
+              <li>{tr("np_after_check")}</li>
+            </ol>
+            <div className="flex justify-end">
+              <Button onClick={onSent}>{tr("close")}</Button>
+            </div>
+          </>
+        ) : (
+          <>
+            <p>{tr("np_confirm")}</p>
+            {phase === "fetching" && <p className="text-[var(--color-muted)]">{tr("np_fetching")}</p>}
+            {picked && (
+              <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+                <dt className="text-[var(--color-muted)]">{tr("np_file")}</dt>
+                <dd className="break-all font-mono" dir="ltr">
+                  {picked.info.file}
+                  {picked.tag ? ` (${picked.tag})` : ""}
+                </dd>
+                <dt className="text-[var(--color-muted)]">{tr("np_size")}</dt>
+                <dd dir="ltr">{tr("np_bytes", { n: picked.info.size.toLocaleString() })}</dd>
+                <dt className="text-[var(--color-muted)]">{SHA_LABEL}</dt>
+                <dd className="break-all font-mono" dir="ltr">
+                  {picked.info.sha256}
+                </dd>
+              </dl>
+            )}
+            {wrong && (
+              <p role="alert" className="text-[var(--color-bad)]">
+                {wrong.why === "ps5_build" ? tr("np_wrong_ps5") : tr("np_wrong_outdated", { version: wrong.version ?? "" })}
+              </p>
+            )}
+            {picked && !wrong && !picked.info.knownGood && <p className="text-[var(--color-warn)]">{tr("np_not_known")}</p>}
+            <p className="text-xs text-[var(--color-muted)]">{tr("np_caveats")}</p>
+            {error && (
+              <p role="alert" className="error-text text-[var(--color-bad)]">
+                {error}
+              </p>
+            )}
+            <div className="flex flex-wrap justify-end gap-2">
+              {isDesktopApp() && (
+                <Button variant="ghost" disabled={phase !== "ready"} onClick={() => void pickFile()}>
+                  {tr("np_use_file")}
+                </Button>
+              )}
+              <Button onClick={onClose} disabled={phase === "sending"}>
+                {tr("cancel")}
+              </Button>
+              <Button variant="danger" disabled={phase !== "ready" || !picked || !!wrong} onClick={() => void go()}>
+                {phase === "sending" ? tr("np_sending") : tr("np_signin")}
+              </Button>
+            </div>
+          </>
+        )}
+      </div>
+    </Dialog>
+  );
+}
