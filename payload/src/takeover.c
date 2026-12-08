@@ -102,12 +102,17 @@ typedef struct {
     void (*on_replaced)(void);
 } watch_t;
 
+static volatile int g_watch_stop;
+
+void takeover_watch_stop(void) { g_watch_stop = 1; }
+
 static void *watch_main(void *p) {
     watch_t w = *(watch_t *)p;
     free(p);
-    for (;;) {
+    while (!g_watch_stop) {
         uint64_t id;
         sleep(1);
+        if (g_watch_stop) break;
         if (flag_read(&id) && id != w.my_id) {
             start_tracef("TAKEOVER newer helper %" PRIu64 " asked this one to stop", id);
             w.on_replaced();

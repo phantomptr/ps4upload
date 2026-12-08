@@ -16,6 +16,9 @@
 #define LIFE_PORT_TRY_MS 90000
 #define LIFE_PORT_STEP_MS 500
 
+static volatile int g_stop;
+static volatile int g_fd = -1;
+
 static int life_port_bind(void) {
     struct sockaddr_in a;
     int one = 1, fd = socket(AF_INET, SOCK_STREAM, 0);
@@ -39,7 +42,7 @@ static int life_port_bind(void) {
 static void *life_port_main(void *arg) {
     int fd = -1, waited;
     (void)arg;
-    for (waited = 0; waited <= LIFE_PORT_TRY_MS; waited += LIFE_PORT_STEP_MS) {
+    for (waited = 0; waited <= LIFE_PORT_TRY_MS && !g_stop; waited += LIFE_PORT_STEP_MS) {
         fd = life_port_bind();
         if (fd >= 0) break;
         usleep(LIFE_PORT_STEP_MS * 1000);
@@ -48,9 +51,15 @@ static void *life_port_main(void *arg) {
         start_tracef("LIFE_PORT_FAILED port=%d errno=%d", LIFE_PORT, errno);
         return NULL;
     }
+    g_fd = fd;
+    if (g_stop) { /* stopped while binding */
+        g_fd = -1;
+        close(fd);
+        return NULL;
+    }
     start_tracef("LIFE_PORT_OPEN port=%d", LIFE_PORT);
     /* Accept and drop at once, so a full queue never looks like a closed port. */
-    for (;;) {
+    while (!g_stop) {
         int c = accept(fd, NULL, NULL);
         if (c >= 0) close(c);
         else if (errno != EINTR && errno != ECONNABORTED) usleep(100 * 1000);
@@ -65,4 +74,15 @@ void life_port_start(void) {
     pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
     if (pthread_create(&t, &attr, life_port_main, NULL) != 0) start_trace("LIFE_PORT_NO_THREAD");
     pthread_attr_destroy(&attr);
+}
+
+void life_port_stop(void) {
+    int fd = g_fd;
+    g_stop = 1;
+    if (fd >= 0) {
+        g_fd = -1;
+        (void)shutdown(fd, SHUT_RDWR); /* wakes the accept */
+        close(fd);
+        start_tracef("LIFE_PORT_CLOSED port=%d", LIFE_PORT);
+    }
 }
