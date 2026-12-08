@@ -70,9 +70,10 @@ The list is `scripts/release/expected-assets.sh`; `publish.yml` and `verify-rele
 |---|---|
 | `PS4Upload-X.Y.Z-mac-arm64.dmg`, `-mac-x64.dmg` | Mac app (Apple silicon, Intel), ad-hoc signed |
 | `PS4Upload-X.Y.Z-win-x64-setup.exe` | Windows installer (installs WebView2 when missing) |
-| `PS4Upload-X.Y.Z-win-x64.zip` | Windows, no install: the app, its engine and the helper side by side |
+| `PS4Upload-X.Y.Z-win-x64.zip` | Windows, no install: the app, its engine, the RAR helper and the PS4 helper side by side |
 | `PS4Upload-X.Y.Z-linux-{x64,arm64}.AppImage`, `.deb` | Linux |
 | `ps4upload-engine-X.Y.Z-<system>` | the engine on its own (macos-arm64/x64, linux-x64/arm64, windows-x64) |
+| `ps4upload-unrar-X.Y.Z-<system>` | the engine's RAR helper, for the same systems: kept next to the engine as `ps4upload-unrar[.exe]` |
 | `ps4upload-X.Y.Z.elf` | the PS4 helper on its own |
 | `LICENSE`, `SHA256SUMS` | |
 
@@ -85,12 +86,13 @@ are not gates.
 | `PS4Upload-X.Y.Z-ios-unsigned.ipa` | iPhone, unsigned: the sideloading app signs it with the user's Apple ID |
 | `altstore.json` | the iOS source (AltStore, SideStore), made from the IPA by `gen-altstore-source.py` |
 
-Inside the desktop app, the engine is a Tauri sidecar (`externalBin`, next to the app's own
-program) and the helper is a resource (`ps4upload.elf`). Both are added by
+Inside the desktop app, the engine and its RAR helper `ps4upload-unrar` are Tauri sidecars
+(`externalBin`, next to the app's own program, where the engine looks for the RAR helper) and the
+PS4 helper is a resource (`ps4upload.elf`). All are added by
 `client/src-tauri/tauri.release.conf.json`, which only release builds pass (`tauri build --config
-...`), so `tauri dev` and CI's `cargo check` do not need them. The sidecar file must be named
-`client/src-tauri/binaries/ps4upload-engine-<target triple>[.exe]`; `publish.yml` and `make dist`
-put it there.
+...`), so `tauri dev` and CI's `cargo check` do not need them. The sidecar files must be named
+`client/src-tauri/binaries/ps4upload-{engine,unrar}-<target triple>[.exe]`; `publish.yml` and
+`make dist` put them there.
 
 ### What publish checks
 

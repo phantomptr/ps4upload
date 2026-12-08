@@ -60,6 +60,12 @@ if [ "${SMOKE_EXPECT_HELPER:-0}" = 1 ]; then
   echo "ok: the helper is built in"
 fi
 
+# RAR archives are read by the separate ps4upload-unrar program next to the engine (UnRAR is
+# never linked into the engine): an image without it cannot open a .rar.
+docker run --rm --entrypoint /ps4upload-unrar "$image" --version | grep -q '^ps4upload-unrar ' \
+  || fail "the RAR helper /ps4upload-unrar is missing or does not run"
+echo "ok: the RAR helper is next to the engine"
+
 # A page on another site is refused even from an allowed computer.
 code="$(curl -sS -m 5 -o /dev/null -w '%{http_code}' -X POST -H 'Origin: https://evil.example' \
   "$base/api/ps4/shutdown?addr=192.0.2.1")"

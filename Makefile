@@ -101,11 +101,13 @@ smoke-ps4: engine
 	@test -n "$(PS4_HOST)" || { echo "usage: make smoke-ps4 PS4_HOST=<ps4 ip> [SMOKE_ARGS=--stop]"; exit 1; }
 	node tests/smoke-ps4.mjs --ps4=$(PS4_HOST) $(SMOKE_ARGS)
 
+# The engine and its RAR helper ps4upload-unrar, which it looks for next to itself (UnRAR is never
+# linked into the engine: LICENSES/UnRAR-exception.md).
 engine:
-	cd engine && cargo build -p ps4upload-engine
+	cd engine && cargo build -p ps4upload-engine -p ps4upload-unrar
 
 engine-release:
-	cd engine && cargo build --release -p ps4upload-engine
+	cd engine && cargo build --release -p ps4upload-engine -p ps4upload-unrar
 
 client:
 	cd client && npm run build
@@ -116,7 +118,7 @@ run-client:
 test: test-engine test-client
 
 test-engine:
-	cd engine && cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace
+	cd engine && cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo build -p ps4upload-unrar && cargo test --workspace
 
 test-client:
 	cd client && npm run typecheck && npm run lint && npm test
@@ -161,14 +163,16 @@ test-scripts:
 security:
 	bash scripts/security-scan.sh
 
-# A desktop bundle for this computer, like publish.yml builds: the engine as the app's sidecar
-# (client/src-tauri/binaries/ps4upload-engine-<host triple>) and the helper ELF as a resource.
+# A desktop bundle for this computer, like publish.yml builds: the engine and its RAR helper as
+# the app's sidecars (client/src-tauri/binaries/ps4upload-{engine,unrar}-<host triple>) and the
+# helper ELF as a resource.
 # Heavy: a full release build of the engine and the app.
 HOST_TRIPLE = $(shell rustc -vV | sed -n 's/^host: //p')
 EXE_EXT = $(if $(findstring windows,$(HOST_TRIPLE)),.exe,)
 dist: payload engine-release
 	mkdir -p client/src-tauri/binaries
 	cp engine/target/release/ps4upload-engine$(EXE_EXT) client/src-tauri/binaries/ps4upload-engine-$(HOST_TRIPLE)$(EXE_EXT)
+	cp engine/target/release/ps4upload-unrar$(EXE_EXT) client/src-tauri/binaries/ps4upload-unrar-$(HOST_TRIPLE)$(EXE_EXT)
 	cd client && npm run build:vite && npx tauri build --config src-tauri/tauri.release.conf.json
 	@echo "Bundles: client/src-tauri/target/release/bundle/"
 

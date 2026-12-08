@@ -236,7 +236,9 @@ jobs:
 
       # The engine, built for this target and put where Tauri's externalBin looks for it:
       # client/src-tauri/binaries/ps4upload-engine-<target triple>[.exe] (tauri.release.conf.json).
-      # The bundle installs it next to the app's own program as ps4upload-engine[.exe].
+      # The bundle installs it next to the app's own program as ps4upload-engine[.exe]. The RAR
+      # helper ps4upload-unrar goes the same way, so the engine finds it next to itself (UnRAR is
+      # never linked into the engine: LICENSES/UnRAR-exception.md).
       - name: Build the engine sidecar
         shell: bash
         env:
@@ -245,12 +247,17 @@ jobs:
         run: |
           set -euo pipefail
           test -s payload/ps4upload.elf
-          (cd engine && cargo build --locked --release -p ps4upload-engine --target "$RUST_TARGET")
+          (cd engine && cargo build --locked --release -p ps4upload-engine -p ps4upload-unrar --target "$RUST_TARGET")
           ext=""; [ "$RUNNER_OS" = Windows ] && ext=".exe"
           src="engine/target/$RUST_TARGET/release/ps4upload-engine$ext"
           test -s "$src"
           mkdir -p client/src-tauri/binaries
           cp -v "$src" "client/src-tauri/binaries/ps4upload-engine-$RUST_TARGET$ext"
+          unrar="engine/target/$RUST_TARGET/release/ps4upload-unrar$ext"
+          test -s "$unrar"
+          # Not a stub: it answers --version (not on macOS x64, cross-built on Apple silicon).
+          "$unrar" --version || [ "$RUST_TARGET" = x86_64-apple-darwin ]
+          cp -v "$unrar" "client/src-tauri/binaries/ps4upload-unrar-$RUST_TARGET$ext"
 
       # Tauri downloads these itself with no checksum (the AppImage plugin from a moving
       # "continuous" release, which broke the x64 bundle once). Pinned URLs and SHA-256s, put in
@@ -326,25 +333,29 @@ jobs:
             macos)
               cp -v "$(one '*.dmg')" "$out/PS4Upload.dmg"
               cp -v "engine/target/$RUST_TARGET/release/ps4upload-engine" "$out/ps4upload-engine"
+              cp -v "engine/target/$RUST_TARGET/release/ps4upload-unrar" "$out/ps4upload-unrar"
               ;;
             linux)
               cp -v "$(one '*.AppImage')" "$out/PS4Upload.AppImage"
               chmod +x "$out/PS4Upload.AppImage"
               cp -v "$(one '*.deb')" "$out/PS4Upload.deb"
               cp -v "engine/target/$RUST_TARGET/release/ps4upload-engine" "$out/ps4upload-engine"
+              cp -v "engine/target/$RUST_TARGET/release/ps4upload-unrar" "$out/ps4upload-unrar"
               ;;
             windows)
               cp -v "$(one '*-setup.exe')" "$out/PS4Upload-setup.exe"
-              # The no-install zip: the app, its engine and the helper side by side (the app finds
-              # the engine next to itself, the engine the helper next to itself).
+              # The no-install zip: the app, its engine, the RAR helper and the PS4 helper side by
+              # side (the app finds the engine next to itself, the engine the others next to itself).
               stage="$RUNNER_TEMP/zip"
               mkdir -p "$stage"
               cp -v "$release_dir/ps4upload-desktop.exe" "$stage/PS4Upload.exe"
               cp -v "engine/target/$RUST_TARGET/release/ps4upload-engine.exe" "$stage/ps4upload-engine.exe"
+              cp -v "engine/target/$RUST_TARGET/release/ps4upload-unrar.exe" "$stage/ps4upload-unrar.exe"
               cp -v payload/ps4upload.elf "$stage/ps4upload.elf"
               cp -v LICENSE "$stage/LICENSE"
-              (cd "$stage" && 7z a -tzip -mx=9 "$out/PS4Upload.zip" PS4Upload.exe ps4upload-engine.exe ps4upload.elf LICENSE)
+              (cd "$stage" && 7z a -tzip -mx=9 "$out/PS4Upload.zip" PS4Upload.exe ps4upload-engine.exe ps4upload-unrar.exe ps4upload.elf LICENSE)
               cp -v "engine/target/$RUST_TARGET/release/ps4upload-engine.exe" "$out/ps4upload-engine.exe"
+              cp -v "engine/target/$RUST_TARGET/release/ps4upload-unrar.exe" "$out/ps4upload-unrar.exe"
               ;;
           esac
           ls -la "$out"
@@ -754,6 +765,7 @@ jobs:
           | iPhone | `PS4Upload-@V@-ios-unsigned.ipa`, sideloaded with AltStore or SideStore (see the README) |
           | The PS4 helper on its own | `ps4upload-@V@.elf` (the app sends it for you) |
           | Engine only (advanced) | `ps4upload-engine-@V@-<system>`: not the app, it has no window |
+          | RAR helper for the engine only | `ps4upload-unrar-@V@-<system>`: keep it next to the engine, renamed `ps4upload-unrar` (`.exe` on Windows) |
 
           The desktop apps are not code-signed: see the [FAQ](https://github.com/phantomptr/ps4upload/blob/main/FAQ.md) for the first start on a Mac or on Windows. `SHA256SUMS` lists every file's checksum.
 
@@ -772,15 +784,18 @@ jobs:
           for arch in arm64 x64; do
             cp -v "$a/ps4upload-macos-$arch/PS4Upload.dmg" "release/PS4Upload-$V-mac-$arch.dmg"
             cp -v "$a/ps4upload-macos-$arch/ps4upload-engine" "release/ps4upload-engine-$V-macos-$arch"
+            cp -v "$a/ps4upload-macos-$arch/ps4upload-unrar" "release/ps4upload-unrar-$V-macos-$arch"
           done
           for arch in x64 arm64; do
             cp -v "$a/ps4upload-linux-$arch/PS4Upload.AppImage" "release/PS4Upload-$V-linux-$arch.AppImage"
             cp -v "$a/ps4upload-linux-$arch/PS4Upload.deb" "release/PS4Upload-$V-linux-$arch.deb"
             cp -v "$a/ps4upload-linux-$arch/ps4upload-engine" "release/ps4upload-engine-$V-linux-$arch"
+            cp -v "$a/ps4upload-linux-$arch/ps4upload-unrar" "release/ps4upload-unrar-$V-linux-$arch"
           done
           cp -v "$a/ps4upload-windows-x64/PS4Upload-setup.exe" "release/PS4Upload-$V-win-x64-setup.exe"
           cp -v "$a/ps4upload-windows-x64/PS4Upload.zip" "release/PS4Upload-$V-win-x64.zip"
           cp -v "$a/ps4upload-windows-x64/ps4upload-engine.exe" "release/ps4upload-engine-$V-windows-x64.exe"
+          cp -v "$a/ps4upload-windows-x64/ps4upload-unrar.exe" "release/ps4upload-unrar-$V-windows-x64.exe"
           cp -v "$a/ps4upload-payload/ps4upload.elf" "release/ps4upload-$V.elf"
           cp -v LICENSE release/LICENSE
           # The phone apps, when their builds succeeded (they are not gates).

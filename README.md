@@ -13,6 +13,10 @@ The PS4 sibling of [PS5Upload](https://github.com/phantomptr/ps5upload), built t
   (port 19123, so it can run next to PS5Upload's engine on the same computer).
 - **client/**: the desktop and phone app (Tauri 2, React, Vite).
 
+**Archives, unpacked on the way.** Upload a `.zip`, `.7z` or `.rar` and PS4Upload unpacks it as it
+sends: the PS4 gets the files, not the archive. `.rar` works in the desktop app and the Docker
+images, not on a phone.
+
 > Early development. Nothing here is released yet. The engine's API is described in [API.md](API.md).
 
 ## What you need on the PS4
@@ -56,7 +60,7 @@ be picked on a phone: pick the files. Not tested on a phone with a PS4 yet.
 scripts/install-ps4-sdk.sh        # PS4 Payload SDK (and, on macOS, an LLVM folder with ld.lld)
 make help                         # every target
 make payload                      # payload/ps4upload.elf
-make engine                       # engine/target/debug/ps4upload-engine
+make engine                       # engine/target/debug/ps4upload-engine (and ps4upload-unrar)
 make client                       # the app's web UI; make run-client for the desktop dev app
 make test                         # engine + client checks
 make android-init                 # the Android project (needs the Android SDK, an NDK, JDK 17)
@@ -204,6 +208,16 @@ PS4Upload builds on these open-source projects (their licence texts are in [LICE
   AGPL-3.0-only) — Remote Play streaming: session, control, Takion, crypto, FEC, video and audio,
   ported to Rust in `engine/crates/ps4upload-rp`
 * [AVA1](https://github.com/phantomptr/ava1) — the transfer protocol between the app and the PS4
+* [UnRAR](https://www.rarlab.com/) (Alexander Roshal) — `.rar` extraction on **desktop and
+  Docker**, compiled from the source the `unrar_sys` crate bundles into its own program,
+  `ps4upload-unrar`, which holds only PS4Upload's own code and UnRAR and which the engine runs over
+  pipes (UnRAR is never linked into the engine); used to *extract only*, never to compress
+* [sevenz-rust2](https://github.com/hasenbanck/sevenz-rust2) — `.7z` reading, in
+  [`third_party/sevenz-rust2`](third_party/sevenz-rust2) with a fix for archives over 4 GB on
+  32-bit phones; [zip](https://crates.io/crates/zip) — `.zip` reading
+* [unrar](https://crates.io/crates/unrar) — the Rust wrapper for `.rar` extraction, in
+  [`third_party/unrar`](third_party/unrar) with a fix for an out-of-bounds read on multi-volume
+  archives
 * The [PS4 Payload SDK](https://github.com/ps4-payload-dev/sdk) — the toolchain the PS4 helper is
   built with
 
@@ -223,6 +237,14 @@ lives alongside deserve the same thanks. **Please support them too.**
 GPLv3 (GPL-3.0-or-later), see [LICENSE](LICENSE). The Remote Play streaming code in
 `engine/crates/ps4upload-rp` is AGPL-3.0-only (its files say so): see
 [LICENSES/AGPL-3.0.txt](LICENSES/AGPL-3.0.txt).
+
+**`.rar` support / UnRAR:** the desktop and Docker builds ship the UnRAR source compiled into a
+separate program, `ps4upload-unrar`, that contains only PS4Upload's own code and UnRAR (used only
+to *extract* RAR, never to compress or build a RAR-compatible archiver). The engine starts it and
+talks to it over pipes; it does not link UnRAR. A GPLv3 §7 exception covers combining PS4Upload's
+code with UnRAR in that program, and UnRAR's own license is reproduced as required. See
+[`LICENSES/UnRAR-exception.md`](LICENSES/UnRAR-exception.md) and
+[`LICENSES/UnRAR-license.txt`](LICENSES/UnRAR-license.txt).
 
 ## Support
 

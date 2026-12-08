@@ -47,6 +47,11 @@ ps4upload-engine-$v-macos-x64
 ps4upload-engine-$v-linux-x64
 ps4upload-engine-$v-linux-arm64
 ps4upload-engine-$v-windows-x64.exe
+ps4upload-unrar-$v-macos-arm64
+ps4upload-unrar-$v-macos-x64
+ps4upload-unrar-$v-linux-x64
+ps4upload-unrar-$v-linux-arm64
+ps4upload-unrar-$v-windows-x64.exe
 ps4upload-$v.elf
 LICENSE
 SHA256SUMS
