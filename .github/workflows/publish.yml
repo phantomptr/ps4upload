@@ -13,9 +13,10 @@ name: publish
 # Jobs: build-payload (the helper ELF, PS4 Payload SDK) and build-desktop (engine + Tauri app per
 # system; the engine is the app's sidecar, the helper ELF a resource) start together: each desktop
 # build does its setup, then waits for the helper ELF (scripts/release/wait-for-artifact.mjs).
-# build-android (signed APKs) and build-ios (an unsigned IPA for sideloading) start with them too;
-# they link the engine into the app and are not release gates: a failed phone build warns and the
-# release ships without it (expected-assets.sh --optional). virus-scan scans each build's files with ClamAV as they are uploaded. create-release (names,
+# build-android (signed APKs) starts with them too, build-ios (an unsigned IPA for sideloading)
+# once the desktop builds are done (macOS runners are scarce; the Mac desktop builds are gates).
+# They link the engine into the app and are not release gates: a failed or cancelled phone build
+# warns and the release ships without it (expected-assets.sh --optional). virus-scan scans each build's files with ClamAV as they are uploaded. create-release (names,
 # SHA256SUMS, a scan of anything virus-scan missed, notes from CHANGELOG.md, a signed build
 # provenance record per file) -> verify (every expected file is on the release, SHA256SUMS and the
 # provenance check out). A failed run asks rerun-failed.yml to re-run its failed jobs, up to twice.
@@ -615,6 +616,13 @@ jobs:
   # Android. Not a release gate, like the APK: a failure warns and the release ships.
   build-ios:
     name: build-ios
+    # After the desktop builds: macOS runners are the scarce ones (the Mac legs of run 48145387868
+    # started 12 and 27 minutes after they were queued, one at a time), and the two Mac desktop
+    # builds are release gates while this is not, so they get the runners first. Runs whatever
+    # the desktop builds did (a dry run still shows the iPhone build), unless the run was
+    # cancelled.
+    needs: build-desktop
+    if: ${{ !cancelled() }}
     runs-on: macos-15
     # Above the helper wait plus the timed steps below (10 + 40) and ~10 of setup.
     timeout-minutes: 110
@@ -785,9 +793,18 @@ jobs:
 
   create-release:
     name: create-release
-    # build-android and build-ios are continue-on-error: a failed one still lets this run.
+    # build-android and build-ios are continue-on-error: a failed one still lets this run. A
+    # cancelled one did not: GitHub cancels a job no runner picked up in about 15 minutes ("The
+    # job was not acquired by Runner of type hosted", build-ios on a busy macOS pool, run
+    # 48145387868), and a plain `needs` then skips this job. So only the gates decide: the helper
+    # and every desktop build must have passed; the phone builds and virus-scan may have failed
+    # or been cancelled (create-release scans what virus-scan did not, and a missing phone file
+    # is a warning). Not when the run itself was cancelled.
     needs: [build-payload, build-desktop, build-android, build-ios, virus-scan]
-    if: ${{ !inputs.dry_run }}
+    if: >-
+      ${{ !cancelled() && !inputs.dry_run
+          && needs.build-payload.result == 'success'
+          && needs.build-desktop.result == 'success' }}
     runs-on: ubuntu-24.04
     # Release work plus a ClamAV scan of what virus-scan did not cover, with room for a slow
     # mirror's retries (scripts/ci-apt.sh).
