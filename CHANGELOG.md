@@ -20,6 +20,10 @@ What's new in PS4Upload, written for humans.
   does its version match the app, is there enough free space, is GoldHEN's folder there, and is a
   loader port saved. Each problem says how to fix it, with a link. No fan control: it is not safe
   on the PS4 yet. Not tried on a PS4 yet.
+- **Screenshots & clips.** See the screenshots and video clips on the PS4 and on its USB drives,
+  sorted by game, with small pictures of the screenshots. Download one or many to your computer
+  or phone, and delete copies on a USB drive (the PS4's own copies are deleted in its Capture
+  Gallery). Not tried on a PS4 yet.
 - **Payloads.** Send a .elf or .bin file from your computer to the PS4's loader (port 9021, 9090
   or another one, saved for each PS4). The files you send stay in a list, so after each PS4
   start you can send them again in one click. Not tested on a PS4 yet.

@@ -11,6 +11,7 @@
 
 pub mod api;
 pub mod bugreport;
+pub mod captures;
 pub mod cheats;
 pub mod ftp_fetch;
 pub mod games;
@@ -19,12 +20,14 @@ pub mod logs;
 mod mcp;
 pub mod net;
 mod openapi;
+pub mod path_policy;
 pub mod payloads;
 pub mod pkg_host;
 pub mod saves;
 pub mod search;
 pub mod transfers;
 pub mod update;
+pub mod walk;
 #[cfg(feature = "webui")]
 pub mod webui;
 
@@ -255,6 +258,9 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/search/{id}", get(search::status))
         .route("/api/ps4/search/{id}/cancel", post(search::cancel))
         .route("/api/ps4/saves", get(saves::list))
+        .route("/api/ps4/captures", get(captures::list))
+        .route("/api/ps4/captures/file", get(captures::file))
+        .route("/api/ps4/captures/thumb", get(captures::thumb))
         .route("/api/ps4/cheats", get(cheats::list))
         .route("/api/ps4/cheats/add", post(cheats::add))
         .route("/api/ps4/saves/backup", post(saves::backup))

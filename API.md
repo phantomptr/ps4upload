@@ -170,6 +170,23 @@ for it, and never while a game runs. The helper writes under `/user/home` only i
 existing save folder; the Files operations (delete, rename, new folder) never touch saves. Checked
 on a PS4 Pro (9.00): a save restored over itself came back byte-identical.
 
+## Screenshots and video clips
+
+| Route | Answer |
+|---|---|
+| `GET /api/ps4/captures?addr=` | `{"items":[{"path","name","kind":"photo"\|"video","game","size","mtime","location":"internal"\|"usb","deletable":bool}],"truncated":bool}`, newest first (at most 10,000) |
+| `GET /api/ps4/captures/file?addr=&path=[&download=1]` | the capture's bytes (`image/jpeg`, `image/png`, `video/mp4`); `download=1` sends it as an attachment |
+| `GET /api/ps4/captures/thumb?addr=&path=` | a screenshot to show small (the picture itself), kept on this computer while it is unchanged on the PS4 |
+
+The engine looks in `/user/av_contents/photo` and `/user/av_contents/video` (the Capture
+Gallery, a folder per game) and in `PS4/SHARE/Screenshots` and `PS4/SHARE/Video Clips` on each USB
+drive (where "Copy to USB Storage Device" puts them), four folders deep, and reads them
+read-only. `file` and `thumb` take only a picture or clip inside those folders (400
+`bad_request` otherwise). `deletable` is true for copies on a USB drive: delete them with
+`POST /api/ps4/fs/delete`. The helper does not write to the PS4's own storage, so captures there
+are deleted in the PS4's Capture Gallery. These folders are what is known about the PS4: not tried
+on a PS4 yet.
+
 ## Cheats and patches (GoldHEN)
 
 | Route | Answer |

@@ -39,6 +39,24 @@ export function defaultAnswer(path: string): Answer {
       return { body: { transfers: [] } };
     case "/api/ps4/games":
       return { body: { games: [] } };
+    case "/api/ps4/captures":
+      return {
+        body: {
+          items: [
+            {
+              path: "/user/av_contents/video/Game/clip.mp4",
+              name: "clip.mp4",
+              kind: "video",
+              game: "Game",
+              size: 1048576,
+              mtime: 1767225600,
+              location: "internal",
+              deletable: false,
+            },
+          ],
+          truncated: false,
+        },
+      };
     case "/api/update/check":
       return { body: { current: VERSION, latest: VERSION, newer: false } };
     case "/api/mcp/access":

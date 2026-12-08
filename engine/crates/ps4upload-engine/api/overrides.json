@@ -9,6 +9,7 @@
   "/api/payload": "payloads",
   "/api/ps4": "consoles",
   "/api/ps4/apps": "games",
+  "/api/ps4/captures": "captures",
   "/api/ps4/cheats": "cheats",
   "/api/ps4/fs": "console-files",
   "/api/ps4/games": "games",
@@ -42,6 +43,15 @@
    "responses": { "200": { "description": "This document.", "content": { "application/json": { "schema": { "type": "object" } } } } }
   },
   "GET /api/ps4/apps/running": { "summary": "Whether a game or app runs on the PS4" },
+  "GET /api/ps4/captures": { "summary": "The screenshots and video clips on the PS4, newest first" },
+  "GET /api/ps4/captures/file": {
+   "summary": "One screenshot or video clip's bytes",
+   "responses": { "200": { "description": "The picture (image/jpeg, image/png) or clip (video/mp4).", "content": { "application/octet-stream": { "schema": { "type": "string", "contentEncoding": "binary" } } } } }
+  },
+  "GET /api/ps4/captures/thumb": {
+   "summary": "A screenshot to show small, kept on this computer",
+   "responses": { "200": { "description": "The picture (image/jpeg or image/png).", "content": { "application/octet-stream": { "schema": { "type": "string", "contentEncoding": "binary" } } } } }
+  },
   "GET /api/ps4/cheats": { "summary": "The installed games that have GoldHEN cheat or patch files" },
   "GET /api/ps4/fs/download": {
    "summary": "Download a file from the PS4",
@@ -95,6 +105,7 @@
  },
  "schemas": {},
  "tags": {
+  "captures": "Screenshots and video clips.",
   "cheats": "GoldHEN cheat and patch files.",
   "console-files": "Files, folders and drives on the PS4.",
   "consoles": "Finding PS4s, the helper's status, pairing.",

@@ -1540,3 +1540,79 @@ export async function scanLibrary(
     ps4: json.ps4 === true,
   };
 }
+
+// ---------------------------------------------------------------- Screenshots and video clips
+
+export type CaptureKind = "photo" | "video";
+
+export interface Capture {
+  path: string;
+  name: string;
+  kind: CaptureKind;
+  /** The folder it is in on the PS4 (the game's name); "" when there is none. */
+  game: string;
+  size: number;
+  mtime: number;
+  location: "internal" | "usb";
+  /** A copy on a USB drive: the app can delete it. One in the PS4's own storage is not. */
+  deletable: boolean;
+}
+
+export interface CaptureList {
+  items: Capture[];
+  truncated: boolean;
+}
+
+export function parseCapture(v: unknown): Capture | null {
+  const o = obj(v);
+  const path = str(o, "path");
+  const kind = o.kind;
+  if (!path || (kind !== "photo" && kind !== "video")) return null;
+  return {
+    path,
+    name: str(o, "name") ?? path.slice(path.lastIndexOf("/") + 1),
+    kind,
+    game: str(o, "game") ?? "",
+    size: num(o.size),
+    mtime: num(o.mtime),
+    location: o.location === "usb" ? "usb" : "internal",
+    deletable: o.deletable === true,
+  };
+}
+
+/** The screenshots and video clips on the PS4, newest first. */
+export async function listCaptures(addr: string, opts?: RequestOptions): Promise<CaptureList> {
+  const json = obj(await request(`/api/ps4/captures?addr=${q(addr)}`, { timeoutMs: 60000, ...opts }));
+  const list = Array.isArray(json.items) ? json.items : [];
+  return {
+    items: list.map(parseCapture).filter((c): c is Capture => c !== null),
+    truncated: json.truncated === true,
+  };
+}
+
+/** A capture's bytes: shown in place, or as a download (`download`). */
+export function captureFileUrl(addr: string, path: string, download = false, baseUrl = ENGINE_URL): string {
+  return `${baseUrl}/api/ps4/captures/file?addr=${q(addr)}&path=${q(path)}${download ? "&download=1" : ""}`;
+}
+
+/** A screenshot to show small (kept on the engine's computer once read). */
+export function captureThumbUrl(addr: string, path: string, baseUrl = ENGINE_URL): string {
+  return `${baseUrl}/api/ps4/captures/thumb?addr=${q(addr)}&path=${q(path)}`;
+}
+
+/** Waits for a job on the PS4 (a delete) to end: its final state, or "gone" when the PS4 no
+ *  longer lists it (it ended a while ago). */
+export async function waitForJob(
+  addr: string,
+  id: string,
+  opts: { pollMs?: number; signal?: AbortSignal } = {},
+): Promise<Job | "gone"> {
+  for (;;) {
+    if (opts.signal?.aborted) throw new EngineError("http", "stopped", undefined, "cancelled");
+    const jobs = await listJobs(addr, { quiet: true });
+    const job = jobs.find((j) => j.id === id);
+    if (!job) return "gone";
+    if (job.state === "done" || job.state === "failed" || job.state === "cancelled") return job;
+    await new Promise<void>((r) => setTimeout(r, opts.pollMs ?? 500));
+  }
+}

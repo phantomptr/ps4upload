@@ -15,6 +15,7 @@ const SIDEBAR = [
   "Install",
   "Games",
   "Saves",
+  "Screenshots & clips",
   "Cheats",
   "Payloads",
   "Hardware",
