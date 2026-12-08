@@ -168,6 +168,34 @@ test("Settings: two tabs, the sidebar arranged, the size and rest mode kept", as
   expect(errors).toEqual([]);
 });
 
+test("the command palette opens a screen and ? lists the shortcuts", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await mockEngine(page);
+  await openScreen(page, "/home", "Home");
+
+  await page.keyboard.press("ControlOrMeta+k");
+  const palette = page.getByRole("dialog", { name: "Command palette" });
+  await expect(palette).toBeVisible();
+  await page.getByRole("combobox", { name: "Type a screen or an action…" }).fill("hardw");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { level: 1, name: "Hardware", exact: true })).toBeVisible();
+  await expect(palette).toHaveCount(0);
+
+  // The search button in the sidebar opens it too; Escape closes it.
+  await page.getByRole("button", { name: "Search screens and actions" }).click();
+  await expect(palette).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(palette).toHaveCount(0);
+
+  await page.keyboard.press("Shift+?");
+  const list = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+  await expect(list).toContainText("Open the command palette");
+  await page.keyboard.press("Escape");
+  await expect(list).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test("a failure is shown in plain words, with its code on a details line", async ({ page }) => {
   const { errors, allow } = watchErrors(page);
   // The browser logs the made-up 502 as a failed resource: that is the point of this test.

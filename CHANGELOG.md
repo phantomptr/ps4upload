@@ -30,6 +30,9 @@ What's new in PS4Upload, written for humans.
   note Home shows after an update. On This PS4 you can have the app put the PS4 in rest mode once
   its uploads and installs have finished. Rest mode after the jobs and the tray are not tested on
   a PS4 or on every system yet.
+- **Command palette and keyboard shortcuts.** Press Ctrl+K (⌘K on a Mac), or the search button at
+  the top of the sidebar, and type to open any screen, switch to another saved PS4, send the
+  helper, switch between light and dark, or pin a screen. Press ? to see every shortcut.
 - **Home.** Once a PS4 is added the app opens on Home: the PS4's name, model and firmware, whether
   the helper runs (with Send or Update right there), free space on each drive, temperatures,
   whether a game is open, what is running now, your last few Activity entries, and one-click ways

@@ -3,6 +3,9 @@ import { useTr } from "../state/lang";
 import { PickedFilesBar } from "../components/PickedFilesBar";
 import { ThanksButton } from "../components/SupportButton";
 import { Toaster } from "../components/Toaster";
+import { CommandPalette, openCommandPalette } from "../components/CommandPalette";
+import { ShortcutsOverlay } from "../components/ShortcutsOverlay";
+import { Search } from "lucide-react";
 import { PhoneRunningPill, SidebarRunning, useRunning } from "../components/RunningJobs";
 import { HELP_ITEMS, NAV_ITEMS, PHONE_NAV_ITEMS } from "./navItems";
 import { arrangeNav } from "./navPrefs";
@@ -24,7 +27,17 @@ export default function AppShell() {
       <aside className="shell-sidebar hidden w-60 shrink-0 flex-col md:flex">
         <div className="flex h-16 items-center gap-3 px-5">
           <img src="./logo-square.png" alt="" className="h-8 w-8 rounded-lg" />
-          <span className="text-base font-semibold">PS4Upload</span>
+          <span className="flex-1 text-base font-semibold">PS4Upload</span>
+          <button
+            type="button"
+            onClick={openCommandPalette}
+            aria-label={tr("cmd_open")}
+            title={tr("cmd_open")}
+            aria-keyshortcuts="Meta+K Control+K"
+            className="rounded-full p-1.5 text-[var(--color-muted)] hover:bg-[var(--color-surface-2)] hover:text-[var(--color-text)]"
+          >
+            <Search className="h-4 w-4" aria-hidden />
+          </button>
         </div>
         <nav aria-label={tr("nav_label")} className="min-h-0 flex-1 overflow-y-auto px-3">
           {[sidebarItems, HELP_ITEMS].map((items, n) => (
@@ -73,6 +86,8 @@ export default function AppShell() {
 
       <PhoneRunningPill />
       <Toaster />
+      <CommandPalette />
+      <ShortcutsOverlay />
       <PickedFilesBar />
 
       <nav
