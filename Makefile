@@ -30,6 +30,10 @@ help:
 	@echo "  make test            engine fmt/clippy/tests + client typecheck/lint/tests"
 	@echo "  make fmt / lint      format / lint everything"
 	@echo "  make clean"
+	@echo "  make release-check   version sync, i18n coverage, release scripts' tests (RELEASING.md)"
+	@echo "  make sync-version [V=x.y.z]   sync every version file to VERSION (or set it first)"
+	@echo "  make dist            a desktop bundle for this computer (heavy)"
+	@echo "  make fast-release V=x.y.z     PR, gate, merge, tag, publish, verify"
 
 install-sdk:
 	scripts/install-ps4-sdk.sh
@@ -87,3 +91,35 @@ ava1-app-gen:
 	cargo run -q --manifest-path third_party/ava1/Cargo.toml -p ava1-gen -- --ext app \
 		--schema protocol/ps4upload-ava1/app.toml --rust engine/crates/ps4upload-ava1/src/app_gen.rs \
 		--c-dir payload/gen --source protocol/ps4upload-ava1/app.toml --regenerate 'run `make ava1-app-gen`' $(ARGS)
+
+# Release tooling (RELEASING.md).
+.PHONY: sync-version release-check test-scripts dist fast-release
+
+# Sync every version file to VERSION; `make sync-version V=0.0.2` sets VERSION first.
+sync-version:
+	node scripts/update-version.js $(V)
+
+# The checks a release PR must pass before release-tag will take it (seconds, no builds).
+release-check: test-scripts
+	node scripts/update-version.js --check
+	node scripts/i18n-coverage.mjs
+	@if command -v shellcheck >/dev/null; then shellcheck scripts/release/*.sh; else echo "shellcheck not installed: skipped"; fi
+
+test-scripts:
+	node --test scripts/*.test.mjs scripts/release/*.test.mjs
+
+# A desktop bundle for this computer, like publish.yml builds: the engine as the app's sidecar
+# (client/src-tauri/binaries/ps4upload-engine-<host triple>) and the helper ELF as a resource.
+# Heavy: a full release build of the engine and the app.
+HOST_TRIPLE = $(shell rustc -vV | sed -n 's/^host: //p')
+EXE_EXT = $(if $(findstring windows,$(HOST_TRIPLE)),.exe,)
+dist: payload engine-release
+	mkdir -p client/src-tauri/binaries
+	cp engine/target/release/ps4upload-engine$(EXE_EXT) client/src-tauri/binaries/ps4upload-engine-$(HOST_TRIPLE)$(EXE_EXT)
+	cd client && npm run build:vite && npx tauri build --config src-tauri/tauri.release.conf.json
+	@echo "Bundles: client/src-tauri/target/release/bundle/"
+
+# PR, gate, merge, tag, publish, verify: `make fast-release V=0.0.2` (NOGATE=1 merges at once).
+fast-release:
+	@test -n "$(V)" || { echo "usage: make fast-release V=X.Y.Z [NOGATE=1]"; exit 1; }
+	scripts/release/fast-release.sh $(V) $(if $(NOGATE),--no-gate,)

@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+#
+# Check a published GitHub release, and optionally promote it.
+#
+#   scripts/release/verify-release.sh vX.Y.Z            # check only
+#   scripts/release/verify-release.sh vX.Y.Z --promote  # check, then make it the latest release
+#
+# Checks that the release exists, is not a draft, and carries every file in
+# scripts/release/expected-assets.sh, none of them empty. Files on the release that the list does
+# not name are printed and left alone. publish.yml's verify job runs this after every release.
+#
+# --promote runs `gh release edit vX.Y.Z --prerelease=false --latest` once every check passes, and
+# refuses a version older than the current latest release (that would move everyone back).
+# Promote only after the release was tried on a real PS4 (TESTING.md, "On a PS4").
+
+set -euo pipefail
+
+usage() { echo "usage: $0 vX.Y.Z [--promote]" >&2; exit 2; }
+tag="${1:-}"
+[[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || usage
+promote=0
+case "${2:-}" in
+  "") ;;
+  --promote) promote=1 ;;
+  *) usage ;;
+esac
+[ "$#" -le 2 ] || usage
+version="${tag#v}"
+here="$(cd "$(dirname "$0")" && pwd)"
+
+expected="$("$here/expected-assets.sh" "$version")"
+
+json="$(gh release view "$tag" --json isPrerelease,isDraft,url,assets 2>&1)" || {
+  echo "verify-release: no release $tag ($json)" >&2
+  exit 1
+}
+
+fail=0
+if [[ "$(jq -r .isDraft <<<"$json")" == true ]]; then
+  echo "FAIL  $tag is a draft"; fail=1
+fi
+if [[ "$(jq -r .isPrerelease <<<"$json")" != true ]]; then
+  echo "note  $tag is not a pre-release (already promoted?)"
+fi
+
+# name<TAB>size for every file on the release.
+assets="$(jq -r '.assets[] | "\(.name)\t\(.size)"' <<<"$json")"
+human() { awk -v b="$1" 'BEGIN { split("B KiB MiB GiB", u); i=1; while (b >= 1024 && i < 4) { b /= 1024; i++ } printf (i == 1 ? "%d %s" : "%.1f %s"), b, u[i] }'; }
+
+n=0
+while IFS= read -r name; do
+  [[ -n "$name" ]] || continue
+  n=$((n + 1))
+  size="$(awk -F'\t' -v n="$name" '$1 == n { print $2 }' <<<"$assets")"
+  if [[ -z "$size" ]]; then
+    echo "FAIL  missing: $name"; fail=1
+  elif [[ "$size" == 0 ]]; then
+    echo "FAIL  empty: $name"; fail=1
+  else
+    printf 'ok    %10s  %s\n' "$(human "$size")" "$name"
+  fi
+done <<<"$expected"
+
+extra="$(cut -f1 <<<"$assets" | grep -vxF -f <(printf '%s\n' "$expected") || true)"
+if [[ -n "$extra" ]]; then
+  echo "note  not in expected-assets.sh (left alone):"
+  while IFS= read -r x; do echo "        $x"; done <<<"$extra"
+fi
+
+total="$(grep -c . <<<"$assets" || true)"
+echo "---"
+echo "$tag: $total files on the release, $n expected ($(jq -r .url <<<"$json"))"
+if (( fail )); then
+  echo "verify-release: $tag is NOT complete" >&2
+  exit 1
+fi
+echo "verify-release: complete"
+
+if (( promote )); then
+  latest_err="$(mktemp)"
+  trap 'rm -f "$latest_err"' EXIT
+  if latest_tag="$(gh api "repos/{owner}/{repo}/releases/latest" --jq .tag_name 2>"$latest_err")"; then
+    latest="${latest_tag#v}"
+    if [[ "$latest" != "$version" ]] \
+        && [[ "$(printf '%s\n%s\n' "$version" "$latest" | sort -V | head -n 1)" == "$version" ]]; then
+      echo "verify-release: NOT promoted: $tag is older than the latest release, $latest_tag." >&2
+      echo "  To publish it without moving latest: gh release edit $tag --prerelease=false --latest=false" >&2
+      exit 1
+    fi
+  elif ! grep -q 'HTTP 404' "$latest_err"; then
+    # No answer is not "there is no latest release": do not guess.
+    cat "$latest_err" >&2
+    echo "verify-release: NOT promoted: could not read the latest release (above)" >&2
+    exit 1
+  fi
+  gh release edit "$tag" --prerelease=false --latest
+  echo "promoted $tag to the latest release"
+fi

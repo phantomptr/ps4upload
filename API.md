@@ -1,4 +1,4 @@
-# PS4Upload engine API (v0.1 contract)
+# PS4Upload engine API (v0.0.1 contract)
 
 The engine serves this on `http://127.0.0.1:19123` (`PS4UPLOAD_ENGINE_PORT`). No auth; loopback
 only. JSON in and out unless noted. Errors: HTTP 4xx/5xx with `{"error": "<plain message>",
@@ -10,7 +10,7 @@ only. JSON in and out unless noted. Errors: HTTP 4xx/5xx with `{"error": "<plain
 
 | Route | Answer |
 |---|---|
-| `GET /api/version` | `{"name":"ps4upload-engine","version":"0.1.0"}` |
+| `GET /api/version` | `{"name":"ps4upload-engine","version":"0.0.1"}` |
 | `GET /api/logs/recent?limit=200` | `{"lines":[{"ts":ms,"level":"info","source":"payload","message":"..."}]}` |
 
 ## Consoles and helper

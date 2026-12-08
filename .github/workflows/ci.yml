@@ -103,10 +103,38 @@ jobs:
       - name: cargo check
         run: cd client/src-tauri && cargo check --locked
 
+  i18n:
+    name: i18n coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+      - name: Every locale translates every English string
+        run: node scripts/i18n-coverage.mjs
+
+  version-sync:
+    name: version sync and release scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+      - name: Every version file matches VERSION
+        run: node scripts/update-version.js --check
+      - name: Release scripts' tests
+        run: node --test scripts/*.test.mjs scripts/release/*.test.mjs
+      - name: shellcheck the release scripts
+        run: shellcheck scripts/release/*.sh
+
   gate:
     name: PR gate
     if: always()
-    needs: [payload, engine, client, desktop]
+    needs: [payload, engine, client, desktop, i18n, version-sync]
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed

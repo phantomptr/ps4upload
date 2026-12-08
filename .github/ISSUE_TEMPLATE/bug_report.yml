@@ -32,7 +32,7 @@ body:
     id: version
     attributes:
       label: PS4Upload version
-      placeholder: "e.g. 0.1.0 (Settings)"
+      placeholder: "e.g. 0.0.1 (Settings)"
     validations:
       required: true
   - type: input

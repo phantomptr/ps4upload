@@ -1,0 +1,450 @@
+name: publish
+
+# Builds every release file for a vX.Y.Z tag and creates the GitHub release (a pre-release unless
+# told otherwise; promote it by hand after a PS4 test: scripts/release/verify-release.sh --promote).
+#
+#   - release-tag.yml dispatches this at the tag it pushed (a tag pushed with GITHUB_TOKEN fires no
+#     `push: tags` workflow, so it is dispatched explicitly);
+#   - a tag pushed by hand fires it through `push: tags`;
+#   - by hand, again for a tag that exists: gh workflow run publish.yml --ref vX.Y.Z -f tag=vX.Y.Z
+#
+# Jobs: build-payload (the helper ELF, PS4 Payload SDK) -> build-desktop (engine + Tauri app per
+# system; the engine is the app's sidecar, the helper ELF a resource) -> create-release (names,
+# SHA256SUMS, notes from CHANGELOG.md) -> verify (every expected file is on the release).
+# The list of files is scripts/release/expected-assets.sh.
+#
+# Nothing is code-signed (no paid signing): the Mac app is ad-hoc signed, Windows is unsigned.
+# FAQ.md tells people what Gatekeeper and SmartScreen show and how to open the app.
+#
+# The tag reaches shell commands only through env (INPUT_TAG), and is checked against a pattern
+# before anything uses it.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build and publish (e.g. v0.0.1). The tag must already exist."
+        required: true
+      prerelease:
+        description: "Publish as a pre-release (promote by hand after a PS4 test). Off: the latest release at once."
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  build-payload:
+    name: build-payload
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: recursive
+          ref: ${{ github.event.inputs.tag || github.ref_name }}
+
+      # Every file takes its version from VERSION: a tag that says otherwise would ship files named
+      # for one version that report another. Checked first, so nothing is built for a bad tag.
+      - name: Tag must match VERSION
+        env:
+          INPUT_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          if ! printf '%s' "$INPUT_TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::'$INPUT_TAG' is not a vX.Y.Z tag"
+            exit 1
+          fi
+          expected="$(tr -d '[:space:]' < VERSION)"
+          if [ "v$expected" != "$INPUT_TAG" ]; then
+            echo "::error::VERSION says '$expected' but the tag is '$INPUT_TAG'. A pushed tag cannot be moved: cut the next version."
+            exit 1
+          fi
+          node scripts/update-version.js --check
+
+      # The release step always takes this run's pre-release flag: re-running over a promoted
+      # release would pull it from the people already on it.
+      - name: Refuse to rebuild a promoted release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          err="$RUNNER_TEMP/release-lookup.err"
+          for attempt in 1 2 3; do
+            if prerelease="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$INPUT_TAG" --jq .prerelease 2>"$err")"; then
+              if [ "$prerelease" = false ]; then
+                echo "::error::$INPUT_TAG is already promoted. Cut the next version, or first: gh release edit $INPUT_TAG --prerelease"
+                exit 1
+              fi
+              echo "$INPUT_TAG exists as a pre-release; rebuilding it."
+              exit 0
+            fi
+            if grep -q 'HTTP 404' "$err"; then
+              echo "No release for $INPUT_TAG yet."
+              exit 0
+            fi
+            cat "$err" >&2
+            sleep $((attempt * 10))
+          done
+          echo "::error::could not tell whether $INPUT_TAG is promoted (GitHub API error above)"
+          exit 1
+
+      - name: Install the PS4 Payload SDK
+        run: |
+          set -euo pipefail
+          sudo apt-get update -q
+          sudo apt-get install -y -q clang lld llvm
+          sudo -E USE_SUDO=1 bash scripts/install-ps4-sdk.sh
+
+      - name: Build the helper
+        run: make payload PS4_PAYLOAD_SDK=/opt/ps4-payload-sdk
+
+      - name: Check the helper
+        run: |
+          set -euo pipefail
+          elf=payload/ps4upload.elf
+          test -s "$elf"
+          file "$elf" | tee /dev/stderr | grep -q 'ELF 64-bit LSB'
+          strings "$elf" | grep -F "$(cat VERSION)" >/dev/null || {
+            echo "::error::the helper does not carry VERSION $(cat VERSION)"
+            exit 1
+          }
+          ls -la "$elf"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ps4upload-payload
+          path: payload/ps4upload.elf
+          if-no-files-found: error
+          retention-days: 14
+
+  build-desktop:
+    name: build-desktop-${{ matrix.platform }}-${{ matrix.arch }}
+    needs: build-payload
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            platform: macos
+            arch: arm64
+            rust_target: aarch64-apple-darwin
+            bundles: dmg
+          # Cross-built on the Apple-silicon runner: same toolchain, x86_64 target.
+          - os: macos-15
+            platform: macos
+            arch: x64
+            rust_target: x86_64-apple-darwin
+            bundles: dmg
+          - os: ubuntu-24.04
+            platform: linux
+            arch: x64
+            rust_target: x86_64-unknown-linux-gnu
+            bundles: appimage,deb
+          - os: ubuntu-24.04-arm
+            platform: linux
+            arch: arm64
+            rust_target: aarch64-unknown-linux-gnu
+            bundles: appimage,deb
+          - os: windows-2022
+            platform: windows
+            arch: x64
+            rust_target: x86_64-pc-windows-msvc
+            bundles: nsis
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: recursive
+          ref: ${{ github.event.inputs.tag || github.ref_name }}
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+          check-latest: true
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: 1.100.1 # rust-toolchain.toml
+          targets: ${{ matrix.rust_target }}
+
+      - name: Install Linux Tauri prerequisites
+        if: matrix.platform == 'linux'
+        run: |
+          set -euo pipefail
+          sudo apt-get update -q
+          sudo apt-get install -y -q libgtk-3-dev libwebkit2gtk-4.1-dev libappindicator3-dev \
+            librsvg2-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libfuse2 patchelf \
+            build-essential file xdg-utils
+
+      - name: Install client deps
+        working-directory: client
+        run: npm ci --no-audit --no-fund
+
+      - name: Restore the helper ELF
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: ps4upload-payload
+          path: payload
+
+      # The engine, built for this target and put where Tauri's externalBin looks for it:
+      # client/src-tauri/binaries/ps4upload-engine-<target triple>[.exe] (tauri.release.conf.json).
+      # The bundle installs it next to the app's own program as ps4upload-engine[.exe].
+      - name: Build the engine sidecar
+        shell: bash
+        env:
+          RUST_TARGET: ${{ matrix.rust_target }}
+          MACOSX_DEPLOYMENT_TARGET: "11.0"
+        run: |
+          set -euo pipefail
+          test -s payload/ps4upload.elf
+          (cd engine && cargo build --locked --release -p ps4upload-engine --target "$RUST_TARGET")
+          ext=""; [ "$RUNNER_OS" = Windows ] && ext=".exe"
+          src="engine/target/$RUST_TARGET/release/ps4upload-engine$ext"
+          test -s "$src"
+          mkdir -p client/src-tauri/binaries
+          cp -v "$src" "client/src-tauri/binaries/ps4upload-engine-$RUST_TARGET$ext"
+
+      - name: Build the desktop app
+        working-directory: client
+        shell: bash
+        env:
+          RUST_TARGET: ${{ matrix.rust_target }}
+          BUNDLES: ${{ matrix.bundles }}
+          PLATFORM: ${{ matrix.platform }}
+          MACOSX_DEPLOYMENT_TARGET: "11.0"
+          # No signing certificate: "-" is an ad-hoc signature (Apple silicon will not run an
+          # unsigned app at all). FAQ.md covers what Gatekeeper says.
+          APPLE_SIGNING_IDENTITY: "-"
+          # The runners have no FUSE for linuxdeploy's own AppImage; and its strip breaks on newer
+          # system libraries.
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+          NO_STRIP: "true"
+        run: |
+          set -euo pipefail
+          build=(npx tauri build --ci --target "$RUST_TARGET" --bundles "$BUNDLES"
+                 --config src-tauri/tauri.release.conf.json)
+          # Bundling leans on downloads (linuxdeploy, the NSIS tools) and the runner's disk images:
+          # a try costs little once the compile is done. A real error fails three times.
+          for try in 1 2 3; do
+            if "${build[@]}"; then exit 0; fi
+            [ "$try" = 3 ] && break
+            echo "::warning::tauri build failed (try $try of 3), trying again"
+            if [ "$PLATFORM" = macos ]; then
+              for v in /Volumes/PS4Upload* /Volumes/dmg.*; do
+                [ -e "$v" ] && hdiutil detach "$v" -force || true
+              done
+            fi
+            sleep $((try * 30))
+          done
+          exit 1
+
+      - name: Collect the files
+        shell: bash
+        env:
+          RUST_TARGET: ${{ matrix.rust_target }}
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          set -euo pipefail
+          out="$PWD/dist"
+          mkdir -p "$out"
+          release_dir="client/src-tauri/target/$RUST_TARGET/release"
+          bundle="$release_dir/bundle"
+          one() { # the one file matching a name pattern under the bundle folder
+            local f
+            f="$(find "$bundle" -type f -name "$1" | head -n 1)"
+            [ -n "$f" ] || { echo "::error::no $1 under $bundle"; ls -R "$bundle" || true; exit 1; }
+            printf '%s' "$f"
+          }
+          case "$PLATFORM" in
+            macos)
+              cp -v "$(one '*.dmg')" "$out/PS4Upload.dmg"
+              cp -v "engine/target/$RUST_TARGET/release/ps4upload-engine" "$out/ps4upload-engine"
+              ;;
+            linux)
+              cp -v "$(one '*.AppImage')" "$out/PS4Upload.AppImage"
+              chmod +x "$out/PS4Upload.AppImage"
+              cp -v "$(one '*.deb')" "$out/PS4Upload.deb"
+              cp -v "engine/target/$RUST_TARGET/release/ps4upload-engine" "$out/ps4upload-engine"
+              ;;
+            windows)
+              cp -v "$(one '*-setup.exe')" "$out/PS4Upload-setup.exe"
+              # The no-install zip: the app, its engine and the helper side by side (the app finds
+              # the engine next to itself, the engine the helper next to itself).
+              stage="$RUNNER_TEMP/zip"
+              mkdir -p "$stage"
+              cp -v "$release_dir/ps4upload-desktop.exe" "$stage/PS4Upload.exe"
+              cp -v "engine/target/$RUST_TARGET/release/ps4upload-engine.exe" "$stage/ps4upload-engine.exe"
+              cp -v payload/ps4upload.elf "$stage/ps4upload.elf"
+              cp -v LICENSE "$stage/LICENSE"
+              (cd "$stage" && 7z a -tzip -mx=9 "$out/PS4Upload.zip" PS4Upload.exe ps4upload-engine.exe ps4upload.elf LICENSE)
+              cp -v "engine/target/$RUST_TARGET/release/ps4upload-engine.exe" "$out/ps4upload-engine.exe"
+              ;;
+          esac
+          ls -la "$out"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ps4upload-${{ matrix.platform }}-${{ matrix.arch }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
+
+  create-release:
+    name: create-release
+    needs: [build-payload, build-desktop]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.inputs.tag || github.ref_name }}
+
+      - name: Resolve the tag
+        id: tag
+        env:
+          INPUT_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          if ! printf '%s' "$INPUT_TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::'$INPUT_TAG' is not a vX.Y.Z tag"
+            exit 1
+          fi
+          version="${INPUT_TAG#v}"
+          if [ "$(tr -d '[:space:]' < VERSION)" != "$version" ]; then
+            echo "::error::VERSION does not match $INPUT_TAG"
+            exit 1
+          fi
+          echo "tag=$INPUT_TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          path: artifacts
+
+      - name: Name the release files
+        env:
+          V: ${{ steps.tag.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          a=artifacts
+          for arch in arm64 x64; do
+            cp -v "$a/ps4upload-macos-$arch/PS4Upload.dmg" "release/PS4Upload-$V-mac-$arch.dmg"
+            cp -v "$a/ps4upload-macos-$arch/ps4upload-engine" "release/ps4upload-engine-$V-macos-$arch"
+          done
+          for arch in x64 arm64; do
+            cp -v "$a/ps4upload-linux-$arch/PS4Upload.AppImage" "release/PS4Upload-$V-linux-$arch.AppImage"
+            cp -v "$a/ps4upload-linux-$arch/PS4Upload.deb" "release/PS4Upload-$V-linux-$arch.deb"
+            cp -v "$a/ps4upload-linux-$arch/ps4upload-engine" "release/ps4upload-engine-$V-linux-$arch"
+          done
+          cp -v "$a/ps4upload-windows-x64/PS4Upload-setup.exe" "release/PS4Upload-$V-win-x64-setup.exe"
+          cp -v "$a/ps4upload-windows-x64/PS4Upload.zip" "release/PS4Upload-$V-win-x64.zip"
+          cp -v "$a/ps4upload-windows-x64/ps4upload-engine.exe" "release/ps4upload-engine-$V-windows-x64.exe"
+          cp -v "$a/ps4upload-payload/ps4upload.elf" "release/ps4upload-$V.elf"
+          cp -v LICENSE release/LICENSE
+          (cd release && sha256sum -- * > SHA256SUMS)
+          cat release/SHA256SUMS
+
+      - name: Every expected file is there
+        env:
+          V: ${{ steps.tag.outputs.version }}
+        run: |
+          set -euo pipefail
+          missing=0
+          while IFS= read -r name; do
+            if [ ! -s "release/$name" ]; then
+              echo "::error::release file missing or empty: $name"
+              missing=$((missing + 1))
+            fi
+          done < <(scripts/release/expected-assets.sh "$V")
+          extra="$(comm -13 <(scripts/release/expected-assets.sh "$V" | sort) <(find release -maxdepth 1 -type f -printf '%f\n' | sort))"
+          if [ -n "$extra" ]; then
+            echo "::error::files not in scripts/release/expected-assets.sh: $extra"
+            missing=$((missing + 1))
+          fi
+          [ "$missing" = 0 ] || exit 1
+          echo "all $(scripts/release/expected-assets.sh "$V" | wc -l) files present"
+
+      - name: Release notes from CHANGELOG.md
+        env:
+          V: ${{ steps.tag.outputs.version }}
+        run: |
+          set -euo pipefail
+          notes="$RUNNER_TEMP/notes.md"
+          awk -v ver="$V" '
+            $0 == "## " ver { found=1; next }
+            found && $0 ~ "^## " { exit }
+            found && $0 ~ "^---$" { exit }
+            found { print }
+          ' CHANGELOG.md > "$RUNNER_TEMP/changes.md"
+          if [ -z "$(tr -d '[:space:]' < "$RUNNER_TEMP/changes.md")" ]; then
+            echo "::error::CHANGELOG.md has no '## $V' section with text. A pushed tag cannot be moved: cut the next version."
+            exit 1
+          fi
+          {
+            sed "s/@V@/$V/g" <<'EOF'
+          | For | Download |
+          |---|---|
+          | Windows | `PS4Upload-@V@-win-x64-setup.exe` (no install: `PS4Upload-@V@-win-x64.zip`) |
+          | Mac | `PS4Upload-@V@-mac-arm64.dmg` (Apple silicon) or `PS4Upload-@V@-mac-x64.dmg` (Intel) |
+          | Linux | `PS4Upload-@V@-linux-x64.AppImage` or `.deb` (Debian, Ubuntu); ARM: the `linux-arm64` files |
+          | The PS4 helper on its own | `ps4upload-@V@.elf` (the app sends it for you) |
+          | Engine only (advanced) | `ps4upload-engine-@V@-<system>`: not the app, it has no window |
+
+          The apps are not code-signed: see the [FAQ](https://github.com/phantomptr/ps4upload/blob/main/FAQ.md) for the first start on a Mac or on Windows. `SHA256SUMS` lists every file's checksum.
+
+          EOF
+            cat "$RUNNER_TEMP/changes.md"
+          } > "$notes"
+          cat "$notes"
+
+      - name: Create the GitHub release
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
+        with:
+          tag_name: ${{ steps.tag.outputs.tag }}
+          name: ${{ steps.tag.outputs.tag }}
+          body_path: ${{ runner.temp }}/notes.md
+          draft: false
+          prerelease: ${{ github.event.inputs.prerelease != 'false' }}
+          make_latest: ${{ github.event.inputs.prerelease == 'false' && 'true' || 'false' }}
+          files: release/*
+          fail_on_unmatched_files: true
+
+  verify:
+    name: verify
+    needs: create-release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.inputs.tag || github.ref_name }}
+      - name: Every expected file is on the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.create-release.outputs.tag }}
+        run: scripts/release/verify-release.sh "$TAG"

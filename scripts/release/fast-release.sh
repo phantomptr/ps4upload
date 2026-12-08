@@ -1,0 +1,175 @@
+#!/usr/bin/env bash
+#
+# Release from a branch in one command: PR, gate, merge, tag, publish, verify. Always a
+# PRE-RELEASE: promote it by hand after a PS4 test (verify-release.sh --promote).
+#
+#   scripts/release/fast-release.sh <X.Y.Z>             # merge only when the PR gate passes
+#   scripts/release/fast-release.sh <X.Y.Z> --no-gate   # merge at once, tag without waiting for ci
+#   make fast-release V=<X.Y.Z>                         # NOGATE=1 for --no-gate
+#
+# In order, stopping at the first failure:
+#   1. Setup: gh is on phantomptr, you are on a branch (not main), the tree is clean, the branch
+#      contains origin/main, vX.Y.Z does not exist yet.
+#   2. Catch-up with the last release when nobody did (RELEASING.md, "After a release"): version
+#      files to that release, CHANGELOG.md from its tag with this branch's "## Unreleased" on top.
+#   3. Bare checks (seconds to minutes): version sync, i18n coverage, the CHANGELOG is ready,
+#      the scripts' tests when scripts/ changed, engine fmt when Rust changed, client typecheck
+#      and lint when the client changed.
+#   4. Push, open a PR, then scripts/release/merge-when-green.sh: waits for `PR gate` and merges
+#      ONLY on a pass (--no-gate: squash-merge with --admin at once).
+#   5. Dispatches release-tag (prerelease=true; force=true only with --no-gate), waits for the
+#      tag, then for publish, then runs verify-release.sh.
+#
+# It never switches the branch you are on: after it, `git switch main && git pull` yourself.
+
+set -euo pipefail
+
+V="${1:-}"
+GATE=1
+case "${2:-}" in
+  "" | --gate) ;;
+  --no-gate) GATE=0 ;;
+  *) V="" ;;
+esac
+if [[ ! "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || [ "$#" -gt 2 ]; then
+  echo "usage: scripts/release/fast-release.sh X.Y.Z [--no-gate]" >&2
+  exit 2
+fi
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT"
+REPO=phantomptr/ps4upload
+
+step() { printf '\n== %s\n' "$*"; }
+fail() { printf 'fast-release: %s\n' "$*" >&2; exit 1; }
+check() { # name, command...: prints ok/FAILED, keeps the log on failure
+  local name="$1"; shift
+  local log; log="$(mktemp -t "fast-release-${name}.XXXXXX")"
+  if "$@" >"$log" 2>&1; then
+    echo "ok      $name"; rm -f "$log"
+  else
+    echo "FAILED  $name (log: $log)"; tail -20 "$log" >&2; exit 1
+  fi
+}
+
+step "1. Setup"
+[ "$(gh api user --jq .login)" = "phantomptr" ] || fail "gh is not on phantomptr: gh auth switch --user phantomptr"
+BRANCH="$(git rev-parse --abbrev-ref HEAD)"
+[ "$BRANCH" != "main" ] && [ "$BRANCH" != "HEAD" ] || fail "commit the change on a branch, not main"
+if [ -n "$(git status --porcelain --untracked-files=no | grep -v '^.. third_party/' || true)" ]; then
+  fail "the tree has uncommitted changes: commit them first"
+fi
+git fetch -q origin main --tags
+git merge-base --is-ancestor origin/main HEAD || fail "the branch is behind origin/main: git rebase origin/main"
+git rev-parse -q --verify "refs/tags/v$V" >/dev/null && fail "v$V already exists"
+LAST="$(git tag --list 'v[0-9]*' --sort=-v:refname | head -1)"; LAST="${LAST#v}"
+echo "branch $BRANCH, last release ${LAST:-none}, releasing $V"
+
+if [ -n "$LAST" ]; then
+  step "2. Catch up with $LAST"
+  if [ "$(tr -d '[:space:]' < VERSION)" != "$LAST" ]; then
+    node scripts/update-version.js "$LAST" >/dev/null
+    echo "version files synced to $LAST"
+  fi
+  if ! grep -q "^## $LAST\$" CHANGELOG.md; then
+    # The released CHANGELOG (the release renamed "Unreleased"), with this branch's new notes on
+    # top. Lines the release already shipped are dropped from them.
+    NOTES="$(awk '/^## Unreleased$/{f=1;next} /^## /{if(f)exit} /^---$/{if(f)exit} f' CHANGELOG.md)"
+    git show "v$LAST:CHANGELOG.md" > CHANGELOG.md
+    RELEASED="$(awk -v h="## $LAST" '$0==h{f=1;next} /^## /{if(f)exit} f' CHANGELOG.md)"
+    NEW="$(printf '%s\n' "$NOTES" | grep -vxF -f <(printf '%s\n' "$RELEASED" | grep -v '^[[:space:]]*$') || true)"
+    if [ -n "$(printf '%s' "$NEW" | tr -d '[:space:]')" ]; then
+      # shellcheck disable=SC2016 # JavaScript template strings, not shell
+      NEW="$NEW" LAST="$LAST" node -e '
+        const fs = require("fs");
+        const s = fs.readFileSync("CHANGELOG.md", "utf8");
+        const head = `## ${process.env.LAST}\n`;
+        const body = process.env.NEW.replace(/^\n+|\n+$/g, "");
+        fs.writeFileSync("CHANGELOG.md", s.replace(head, `## Unreleased\n\n${body}\n\n---\n\n${head}`));
+      '
+    fi
+    echo "CHANGELOG.md taken from v$LAST"
+  fi
+  if [ -n "$(git status --porcelain --untracked-files=no | grep -v '^.. third_party/' || true)" ]; then
+    git add -A -- . ':!third_party'
+    git commit -q -m "Catch up with v$LAST: version files and CHANGELOG"
+    echo "committed the catch-up"
+  fi
+fi
+awk '/^## /{print; exit}' CHANGELOG.md | grep -q '^## Unreleased$' \
+  || fail "CHANGELOG.md needs this release's notes under '## Unreleased' at the top"
+
+step "3. Bare checks"
+CHANGED="$(git diff --name-only origin/main...HEAD)"
+has() { printf '%s\n' "$CHANGED" | grep -qE "$1"; }
+check version-sync node scripts/update-version.js --check
+check changelog node scripts/release/changelog-release.mjs "$V" --previous "$LAST" --check
+check i18n node scripts/i18n-coverage.mjs
+if has '^scripts/'; then
+  check scripts-tests bash -c 'node --test scripts/*.test.mjs scripts/release/*.test.mjs'
+fi
+if has '\.rs$'; then
+  check engine-fmt bash -c "cd engine && cargo fmt --all --check"
+fi
+if has '^client/'; then
+  check client-typecheck bash -c "cd client && npm run typecheck"
+  check client-lint bash -c "cd client && npm run lint"
+fi
+
+step "4. PR and merge"
+git push -q -u origin "$BRANCH"
+PR="$(gh pr list -R "$REPO" --head "$BRANCH" --state open --json number --jq '.[0].number // empty')"
+if [ -z "$PR" ]; then
+  BODY="$(mktemp -t fast-release-body.XXXXXX)"
+  {
+    echo "Release v$V (scripts/release/fast-release.sh)."
+    echo
+    awk '/^## Unreleased$/{f=1;next} /^## /{if(f)exit} /^---$/{if(f)exit} f' CHANGELOG.md
+  } > "$BODY"
+  gh pr create -R "$REPO" --base main --head "$BRANCH" --title "Release v$V" --body-file "$BODY" >/dev/null
+  rm -f "$BODY"
+  PR="$(gh pr list -R "$REPO" --head "$BRANCH" --state open --json number --jq '.[0].number')"
+fi
+if [ "$GATE" = 1 ]; then
+  # Its exit status is the verdict: no pipe here.
+  scripts/release/merge-when-green.sh "$PR" || fail "PR #$PR was not merged: nothing was tagged"
+  FORCE=false
+else
+  gh pr merge -R "$REPO" "$PR" --squash --admin >/dev/null
+  FORCE=true
+fi
+echo "PR #$PR merged"
+
+step "5. Tag v$V (pre-release) and publish"
+# This dispatch's own run: run ids only grow, so the first one newer than the newest before it.
+BEFORE="$(gh run list -R "$REPO" --workflow release-tag.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0')"
+[[ "$BEFORE" =~ ^[0-9]+$ ]] || fail "could not read the release-tag runs"
+gh workflow run -R "$REPO" release-tag.yml --ref main -f version="$V" -f prerelease=true -f force="$FORCE" \
+  || fail "could not dispatch release-tag"
+TAG_RUN=""
+for _ in $(seq 1 30); do
+  sleep 5
+  TAG_RUN="$(gh run list -R "$REPO" --workflow release-tag.yml --limit 5 --json databaseId \
+    --jq "[.[] | select(.databaseId > $BEFORE)] | min_by(.databaseId) | .databaseId // empty" || true)"
+  [ -n "$TAG_RUN" ] && break
+done
+[ -n "$TAG_RUN" ] || fail "no release-tag run appeared: gh run list -R $REPO --workflow release-tag.yml"
+echo "release-tag run $TAG_RUN"
+gh run watch -R "$REPO" "$TAG_RUN" --exit-status --interval 15 >/dev/null \
+  || fail "release-tag failed: gh run view -R $REPO $TAG_RUN --log-failed"
+echo "tagged v$V"
+PUB=""
+for _ in $(seq 1 30); do
+  PUB="$(gh run list -R "$REPO" --workflow publish.yml --limit 5 --json databaseId,headBranch \
+    --jq "[.[] | select(.headBranch==\"v$V\")][0].databaseId // empty")"
+  [ -n "$PUB" ] && break
+  sleep 10
+done
+[ -n "$PUB" ] || fail "no publish run for v$V appeared"
+echo "publish run $PUB (about 30 minutes)"
+gh run watch -R "$REPO" "$PUB" --exit-status --interval 60 >/dev/null \
+  || fail "publish failed: gh run view -R $REPO $PUB --log-failed"
+scripts/release/verify-release.sh "v$V"
+echo
+echo "v$V is out as a pre-release: https://github.com/$REPO/releases/tag/v$V"
+echo "Try it on the PS4 (TESTING.md, \"On a PS4\"), then: scripts/release/verify-release.sh v$V --promote"
+echo "This checkout is still on $BRANCH: git switch main && git pull --ff-only"

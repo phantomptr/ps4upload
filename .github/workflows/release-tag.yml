@@ -1,0 +1,194 @@
+# Cuts a release from GitHub: takes the version, commits the version bump on top of main's head,
+# tags that commit vX.Y.Z and pushes ONLY the tag, then dispatches publish.yml at it.
+#
+#   gh workflow run release-tag.yml --ref main -f version=0.0.1
+#   gh workflow run release-tag.yml --ref main -f version=0.0.2 -f prerelease=false   # latest at once
+#
+# The bump commit (VERSION, the files scripts/update-version.js syncs, and CHANGELOG.md's
+# "## Unreleased" renamed to "## X.Y.Z") is reachable from the tag only; it is never pushed to
+# main (main's ruleset lets only an admin update it, and this token is not one). main catches up
+# in the next PR (RELEASING.md, "After a release"). The tag ruleset forbids deleting or moving a
+# v* tag, which keeps that commit alive.
+#
+# Everything that can refuse runs before the tag, because a tag cannot be moved: the version
+# (X.Y.Z, newer than every release, not yet tagged), the CHANGELOG section, the lockfiles still
+# resolving with --locked, and a passing `ci` run on the commit the bump goes on.
+# Emergencies only, skipping the ci wait: -f force=true.
+name: release-tag
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, X.Y.Z (e.g. 0.0.1). CHANGELOG.md needs its text under '## Unreleased' (or '## X.Y.Z')."
+        required: true
+        type: string
+      prerelease:
+        description: "Publish as a pre-release, promoted by hand after a PS4 test. Off: the latest release at once."
+        type: boolean
+        default: true
+      force:
+        description: "Emergency only: tag even though ci has not passed on this commit"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-tag
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    permissions:
+      contents: write
+      actions: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Dispatched on main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::dispatch this on main (gh workflow run release-tag.yml --ref main -f version=X.Y.Z)"
+          exit 1
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: 1.100.1 # rust-toolchain.toml
+
+      - name: Check the version and that its tag is new
+        id: version
+        env:
+          VERSION_INPUT: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          version="$VERSION_INPUT"
+          if ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::version '$version' is not X.Y.Z (no leading v)"
+            exit 1
+          fi
+          tag="v$version"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
+            echo "::error::$tag already exists"
+            exit 1
+          fi
+          previous="$(git ls-remote --tags --refs origin 'refs/tags/v*' | sed 's#.*refs/tags/v##' \
+            | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)"
+          if [ -n "$previous" ] && [ "$(printf '%s\n%s\n' "$previous" "$version" | sort -V | tail -n 1)" != "$version" ]; then
+            echo "::error::$version is not newer than the last release, $previous"
+            exit 1
+          fi
+          echo "releasing $version (last release: ${previous:-none}) on top of $GITHUB_SHA"
+          {
+            echo "version=$version"
+            echo "tag=$tag"
+            echo "previous=$previous"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Bump the version files and name the CHANGELOG section
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          PREVIOUS: ${{ steps.version.outputs.previous }}
+        run: |
+          set -euo pipefail
+          node scripts/update-version.js "$VERSION"
+          node scripts/release/changelog-release.mjs "$VERSION" --previous "$PREVIOUS"
+          node scripts/update-version.js --check
+          allowed=" VERSION client/package.json client/package-lock.json client/src-tauri/tauri.conf.json"
+          allowed="$allowed client/src-tauri/Cargo.toml client/src-tauri/Cargo.lock engine/Cargo.toml"
+          allowed="$allowed engine/Cargo.lock CHANGELOG.md "
+          changed="$(git status --porcelain --untracked-files=all | cut -c4-)"
+          for f in $changed; do
+            case "$allowed" in
+              *" $f "*) ;;
+              *) echo "::error::the bump changed $f, which is not a version file"; exit 1 ;;
+            esac
+          done
+          printf 'bump changes:\n%s\n' "$changed"
+
+      # publish.yml builds with --locked: a lockfile the bump left behind would fail it later.
+      - name: The lockfiles still resolve with --locked
+        run: |
+          set -euo pipefail
+          (cd engine && cargo metadata --locked --format-version 1 >/dev/null)
+          (cd client/src-tauri && cargo metadata --locked --format-version 1 >/dev/null)
+
+      # The bump goes on GITHUB_SHA (main's head when dispatched): a `ci` run on that commit must
+      # have passed. A run still going is waited for; a failed one stops the release.
+      - name: Wait for ci to pass on the commit the bump goes on
+        if: ${{ !inputs.force }}
+        timeout-minutes: 60
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          absent=0
+          while :; do
+            runs="$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --limit 20 \
+              --json databaseId,status,conclusion 2>/dev/null || echo '[]')"
+            if [ "$(jq '[.[] | select(.conclusion == "success")] | length' <<<"$runs")" -gt 0 ]; then
+              echo "ci passed on $GITHUB_SHA"
+              exit 0
+            fi
+            total="$(jq length <<<"$runs")"
+            pending="$(jq '[.[] | select(.status != "completed")] | length' <<<"$runs")"
+            if [ "$total" = 0 ]; then
+              absent=$((absent + 1))
+              if [ "$absent" -ge 10 ]; then
+                echo "::error::no ci run for $GITHUB_SHA after 5 minutes: gh workflow run ci.yml --ref main, then dispatch again. Nothing was tagged."
+                exit 1
+              fi
+              echo "no ci run yet"
+            elif [ "$pending" = 0 ]; then
+              echo "::error::ci did not pass on $GITHUB_SHA. Fix it, or re-run a flake (gh run rerun <id> --failed), then dispatch again. Nothing was tagged."
+              exit 1
+            else
+              echo "ci still running ($pending of $total runs)"
+            fi
+            sleep 30
+          done
+
+      - name: Commit the bump, tag it, push the tag
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -n "$(git status --porcelain)" ]; then
+            git add -A -- VERSION CHANGELOG.md client/package.json client/package-lock.json \
+              client/src-tauri/tauri.conf.json client/src-tauri/Cargo.toml client/src-tauri/Cargo.lock \
+              engine/Cargo.toml engine/Cargo.lock
+            git commit -q -m "$VERSION"
+          fi
+          commit="$(git rev-parse HEAD)"
+          git tag -a "$TAG" -m "$TAG" "$commit"
+          # Only the tag: the commit travels with it. Nothing is pushed to main.
+          git push origin "refs/tags/$TAG"
+          echo "Tagged $commit (on top of $GITHUB_SHA) as $TAG"
+          {
+            echo "### $TAG"
+            echo
+            echo "- tagged commit: \`$commit\`, on top of main's \`$GITHUB_SHA\`"
+            echo "- main keeps its version files until the next PR (RELEASING.md, After a release)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Dispatch publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          set -euo pipefail
+          gh workflow run publish.yml --ref "$TAG" -f tag="$TAG" -f prerelease="$PRERELEASE"
+          echo "- publish dispatched (pre-release: $PRERELEASE)" >> "$GITHUB_STEP_SUMMARY"
