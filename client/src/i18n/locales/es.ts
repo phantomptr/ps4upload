@@ -2546,6 +2546,7 @@ const es: Translations = {
   about_pitch: "Gestiona tu PS4 con jailbreak desde cualquier pantalla: juegos, instalaciones, partidas, archivos y Remote Play en una app gratuita.",
   payloads_tab_running: "En ejecución",
   console_chip_helper: "Ayudante {version} · coincide con esta app",
+  rp_setup_button: "Configurar",
 };
 
 export default es;

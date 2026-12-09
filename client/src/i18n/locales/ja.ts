@@ -2546,6 +2546,7 @@ const ja: Translations = {
   about_pitch: "脱獄した PS4 をどの画面からでも管理：ゲーム、インストール、セーブ、ファイル、リモートプレイを 1 つの無料アプリで。",
   payloads_tab_running: "実行中",
   console_chip_helper: "ヘルパー {version} · このアプリと一致",
+  rp_setup_button: "設定",
 };
 
 export default ja;

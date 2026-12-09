@@ -2546,6 +2546,7 @@ const zhTW: Translations = {
   about_pitch: "在任何螢幕上管理你已破解的 PS4：遊戲、安裝、存檔、檔案和遠端遊玩，盡在一個免費應用程式。",
   payloads_tab_running: "進行中",
   console_chip_helper: "助手 {version} · 與此應用程式一致",
+  rp_setup_button: "設定",
 };
 
 export default zhTW;

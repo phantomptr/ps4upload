@@ -52,7 +52,7 @@ const HOW: Record<StepId, string> = {
 };
 
 /** Reads what it can from the PS4; every failure leaves that step "not known". */
-function useSetup(addr: string): { steps: SetupStep[]; reload: () => void; tick: (on: boolean) => void; ticked: boolean } {
+export function useSetup(addr: string): { steps: SetupStep[]; reload: () => void; tick: (on: boolean) => void; ticked: boolean } {
   const [input, setInput] = useState<Omit<SetupInput, "rpEnabledByHand">>({
     helperUp: null,
     foregroundSlot: null,
@@ -214,5 +214,11 @@ export function RpPlayCard({ addr, name }: { addr: string; name: string }) {
       </div>
     </section>
   );
+}
+
+/** Whether every Remote Play setup step before Play is done. */
+export function setupDone(steps: SetupStep[]): boolean {
+  const next = nextStep(steps);
+  return !next || next.id === "play";
 }
 

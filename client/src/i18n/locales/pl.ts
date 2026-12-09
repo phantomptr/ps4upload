@@ -2546,6 +2546,7 @@ const pl: Translations = {
   about_pitch: "Zarządzaj swoją PS4 po jailbreaku z każdego ekranu: gry, instalacje, zapisy, pliki i Remote Play w jednej darmowej aplikacji.",
   payloads_tab_running: "W toku",
   console_chip_helper: "Pomocnik {version} · zgodny z tą aplikacją",
+  rp_setup_button: "Konfiguruj",
 };
 
 export default pl;

@@ -2546,6 +2546,7 @@ const ru: Translations = {
   about_pitch: "Управляйте взломанной PS4 с любого экрана: игры, установки, сохранения, файлы и Remote Play в одном бесплатном приложении.",
   payloads_tab_running: "Выполняется",
   console_chip_helper: "Помощник {version} · совпадает с приложением",
+  rp_setup_button: "Настройка",
 };
 
 export default ru;

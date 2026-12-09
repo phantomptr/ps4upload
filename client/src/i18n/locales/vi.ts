@@ -2546,6 +2546,7 @@ const vi: Translations = {
   about_pitch: "Quản lý PS4 đã jailbreak từ mọi màn hình: trò chơi, cài đặt, bản lưu, tệp và Remote Play trong một ứng dụng miễn phí.",
   payloads_tab_running: "Đang chạy",
   console_chip_helper: "Trình trợ giúp {version} · khớp với ứng dụng này",
+  rp_setup_button: "Thiết lập",
 };
 
 export default vi;

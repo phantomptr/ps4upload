@@ -2546,6 +2546,7 @@ const th: Translations = {
   about_pitch: "จัดการ PS4 ที่เจลเบรกแล้วจากหน้าจอใดก็ได้ ทั้งเกม การติดตั้ง เซฟ ไฟล์ และ Remote Play ในแอปฟรีแอปเดียว",
   payloads_tab_running: "กำลังทำงาน",
   console_chip_helper: "ตัวช่วย {version} · ตรงกับแอปนี้",
+  rp_setup_button: "ตั้งค่า",
 };
 
 export default th;

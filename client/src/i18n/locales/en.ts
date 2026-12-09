@@ -2553,6 +2553,7 @@ const en: Translations = {
   about_pitch: "Manage your jailbroken PS4 from any screen: games, installs, saves, files and Remote Play in one free app.",
   payloads_tab_running: "Running",
   console_chip_helper: "Helper {version} · matches this app",
+  rp_setup_button: "Set up",
 };
 
 export default en;

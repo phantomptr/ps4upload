@@ -2546,6 +2546,7 @@ const ar: Translations = {
   about_pitch: "أدِر جهاز PS4 المكسور حمايته من أي شاشة: الألعاب والتثبيت وحفظ اللعب والملفات والتشغيل عن بُعد في تطبيق مجاني واحد.",
   payloads_tab_running: "قيد التشغيل",
   console_chip_helper: "المساعد {version} · يطابق هذا التطبيق",
+  rp_setup_button: "إعداد",
 };
 
 export default ar;

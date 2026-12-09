@@ -2546,6 +2546,7 @@ const zhCN: Translations = {
   about_pitch: "在任意屏幕上管理你已破解的 PS4：游戏、安装、存档、文件和远程游玩，尽在一个免费应用。",
   payloads_tab_running: "进行中",
   console_chip_helper: "助手 {version} · 与此应用一致",
+  rp_setup_button: "设置",
 };
 
 export default zhCN;

@@ -2546,6 +2546,7 @@ const ptBR: Translations = {
   about_pitch: "Gerencie seu PS4 desbloqueado de qualquer tela: jogos, instalações, saves, arquivos e Remote Play em um app gratuito.",
   payloads_tab_running: "Executando",
   console_chip_helper: "Auxiliar {version} · igual ao deste app",
+  rp_setup_button: "Configurar",
 };
 
 export default ptBR;

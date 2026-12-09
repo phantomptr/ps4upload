@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type PointerEvent } from "react";
 import { useSearchParams } from "react-router";
-import { Camera, Gamepad2, Keyboard, Loader2, Maximize, PictureInPicture2, Play, Power, Radio, Square, Trash2 } from "lucide-react";
+import { Camera, Gamepad2, Keyboard, ListChecks, Loader2, Maximize, PictureInPicture2, Play, Power, Radio, Square, Trash2 } from "lucide-react";
 import {
   rpForget,
   rpRegister,
@@ -14,7 +14,7 @@ import {
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
-import { RpSetupCard } from "../components/RpSetup";
+import { RpSetupCard, setupDone, useSetup } from "../components/RpSetup";
 import { logAction } from "../lib/appLog";
 import { saveBinaryFile } from "../lib/desktop";
 import { remotePlayErrorText, rpEndText } from "../lib/errorText";
@@ -54,20 +54,51 @@ export default function RemotePlay() {
   const ps4 = useSelectedConsole();
   return (
     <div className="app-page flex flex-col gap-4">
-      <PageHeader title={tr("nav_remote_play")} description={tr("rp_intro")} />
       {ps4 ? (
-        <>
-          <ConsoleLine name={ps4.name} addr={ps4.addr} />
-          {/* TV mode keeps the screen to the stream: the setup list is for the full app. */}
-          {!tv && <RpSetupCard key={`s-${ps4.addr}`} addr={ps4.addr} />}
-          <RemotePlayView key={ps4.addr} addr={ps4.addr} />
-        </>
+        <RemotePlayWithSetup key={ps4.addr} name={ps4.name} addr={ps4.addr} />
       ) : (
-        <NeedConsole />
+        <>
+          <PageHeader title={tr("nav_remote_play")} description={tr("rp_intro")} />
+          <NeedConsole />
+        </>
       )}
       {/* Go live sends what Play shows; TV mode keeps the screen to the stream. */}
       {!tv && <GoLiveSection />}
     </div>
+  );
+}
+
+/** The header, then the setup checklist while setup is not done (after it, behind Set up in the
+ *  header, like Play on the sibling app), then the stream. */
+function RemotePlayWithSetup({ name, addr }: { name?: string; addr: string }) {
+  const tr = useTr();
+  const tv = useTvMode();
+  const { steps } = useSetup(addr);
+  const done = setupDone(steps);
+  const [showSetup, setShowSetup] = useState(false);
+  return (
+    <>
+      <PageHeader
+        title={tr("nav_remote_play")}
+        description={tr("rp_intro")}
+        right={
+          done && !tv ? (
+            <Button
+              variant="ghost"
+              aria-expanded={showSetup}
+              leftIcon={<ListChecks className="h-4 w-4" aria-hidden />}
+              onClick={() => setShowSetup((v) => !v)}
+            >
+              {tr("rp_setup_button")}
+            </Button>
+          ) : undefined
+        }
+      />
+      <ConsoleLine name={name} addr={addr} />
+      {/* TV mode keeps the screen to the stream: the setup list is for the full app. */}
+      {!tv && (!done || showSetup) && <RpSetupCard addr={addr} />}
+      <RemotePlayView addr={addr} />
+    </>
   );
 }
 

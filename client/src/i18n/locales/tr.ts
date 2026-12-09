@@ -2546,6 +2546,7 @@ const tr: Translations = {
   about_pitch: "Jailbreak'li PS4'ünü her ekrandan yönet: oyunlar, kurulumlar, kayıtlar, dosyalar ve Remote Play tek bir ücretsiz uygulamada.",
   payloads_tab_running: "Çalışıyor",
   console_chip_helper: "Yardımcı {version} · bu uygulamayla eşleşiyor",
+  rp_setup_button: "Kurulum",
 };
 
 export default tr;

@@ -2546,6 +2546,7 @@ const hu: Translations = {
   about_pitch: "Kezeld a jailbreakelt PS4-edet bármely képernyőről: játékok, telepítések, mentések, fájlok és Remote Play egy ingyenes alkalmazásban.",
   payloads_tab_running: "Fut",
   console_chip_helper: "Segédprogram {version} · egyezik az alkalmazással",
+  rp_setup_button: "Beállítás",
 };
 
 export default hu;

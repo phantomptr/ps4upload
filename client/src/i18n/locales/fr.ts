@@ -2546,6 +2546,7 @@ const fr: Translations = {
   about_pitch: "Gérez votre PS4 jailbreakée depuis n'importe quel écran : jeux, installations, sauvegardes, fichiers et Remote Play dans une seule app gratuite.",
   payloads_tab_running: "En cours",
   console_chip_helper: "Assistant {version} · correspond à cette app",
+  rp_setup_button: "Configurer",
 };
 
 export default fr;
