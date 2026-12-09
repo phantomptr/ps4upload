@@ -166,6 +166,8 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("POST", "/api/ps4/log-level"),
     ("GET", "/api/ps4/logs"),
     ("GET", "/api/ps4/net/ports"),
+    ("GET", "/api/ps4/nexhen"),
+    ("POST", "/api/ps4/nexhen/autoload"),
     ("POST", "/api/ps4/notif/clear"),
     ("GET", "/api/ps4/notif/list"),
     ("POST", "/api/ps4/np/check"),

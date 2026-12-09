@@ -1408,3 +1408,24 @@ test("Connection removes PS4Upload from a PS4 after asking, keeping the sign-in 
   expect(bodies).toEqual([{ addr: "192.0.2.10", keep_np_backup: true }]);
   expect(errors).toEqual([]);
 });
+
+test("Connection offers to start the helper with nexHEN when nexHEN is there", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const sets: unknown[] = [];
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/ps4/nexhen") return { body: { installed: true, running: true, autoload: false, helper_file: false } };
+    if (path === "/api/ps4/nexhen/autoload") {
+      sets.push(req.postDataJSON());
+      return { body: { installed: true, running: true, autoload: true, helper_file: true } };
+    }
+    return undefined;
+  });
+  await openScreen(page, "/connection", "Connection");
+  const line = page.getByTestId("nexhen-line");
+  await expect(line).toContainText("nexHEN is running on this PS4");
+  await page.getByTestId("nexhen-autoload").check();
+  await expect(page.getByTestId("nexhen-autoload")).toBeChecked();
+  expect(sets).toEqual([{ addr: "192.0.2.10", on: true }]);
+  expect(errors).toEqual([]);
+});

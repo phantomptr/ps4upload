@@ -17,6 +17,7 @@ import {
   type Volume,
 } from "../api/engine";
 import { Badge, Button, useConfirm } from "../components";
+import { NexhenLine } from "../components/NexhenLine";
 import { Card, PageHeader, StatusDot } from "../components/Card";
 import { ConsoleNameEditor } from "../components/ConsoleNameEditor";
 import { StopHelperButton } from "../components/StopHelper";
@@ -349,6 +350,12 @@ function ConsoleCard({
   const [status, setStatus] = useState<StatusState>({ state: "checking" });
   const [sending, setSending] = useState(false);
   const [sendResult, setSendResult] = useState<{ ok: boolean; text: string } | null>(null);
+  // "Helper sent" (and other successes) go by themselves after a moment; an error stays.
+  useEffect(() => {
+    if (!sendResult?.ok) return;
+    const t = setTimeout(() => setSendResult(null), 6000);
+    return () => clearTimeout(t);
+  }, [sendResult]);
   const [volumes, setVolumes] = useState<Volume[] | null>(null);
 
   const refresh = useCallback(async () => {
@@ -581,6 +588,8 @@ function ConsoleCard({
         )}
 
         {needsPairing && <PairForm addr={c.addr} onPaired={() => void refresh()} />}
+
+        <NexhenLine addr={c.addr} ready={helperUp && !needsPairing} />
 
         {helperUp && !needsPairing && (
           <StopHelperButton

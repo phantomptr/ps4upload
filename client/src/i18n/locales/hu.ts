@@ -2753,6 +2753,10 @@ const hu: Translations = {
   remove_ps4u_done: "A PS4Upload eltávolítva erről a PS4-ről ({removed} elem törölve), a segéd leállt. Újbóli használathoz küldd el a segédet a Kapcsolatból.",
   remove_ps4u_partly: "{removed} elem eltávolítva; {failed} nem törölhető. A segéd leállt. Próbáld újra, vagy töröld a maradékot FTP-n.",
   auto_backup_share_hint: "Ha NAS-on vagy másik gépen tartanád a mentéseket, előbb csatlakoztasd a megosztást ezen a gépen (Finder › Csatlakozás szerverhez, Fájlkezelő › Hálózati meghajtó csatlakoztatása), majd válassz benne mappát.",
+  nexhen_running: "A nexHEN fut ezen a PS4-en",
+  nexhen_installed: "A nexHEN be van állítva ezen a PS4-en (most nem fut)",
+  nexhen_autoload: "A PS4Upload segédjének indítása a nexHEN-nel",
+  nexhen_autoload_hint: "A nexHEN a PS4 minden indításakor elindítja a segédet, így nem kell elküldeni. A segéd a /data/nexHEN/payloads mappába kerül, és elsőként szerepel a payloads.ini-ben; a többi payload a helyén marad.",
 };
 
 export default hu;

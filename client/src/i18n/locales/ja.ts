@@ -2753,6 +2753,10 @@ const ja: Translations = {
   remove_ps4u_done: "この PS4 から PS4Upload を削除し（{removed} 件削除）、ヘルパーを止めました。再び使うには接続からヘルパーを送ってください。",
   remove_ps4u_partly: "{removed} 件を削除しました。{failed} 件は削除できませんでした。ヘルパーは停止しました。再試行するか、残りを FTP で削除してください。",
   auto_backup_share_hint: "NAS や別のコンピューターに保存するには、先にこのコンピューターで共有に接続し（Finder › サーバへ接続、エクスプローラー › ネットワークドライブの割り当て）、その中のフォルダーを選んでください。",
+  nexhen_running: "この PS4 で nexHEN が動いています",
+  nexhen_installed: "この PS4 には nexHEN が設定されています（今は動いていません）",
+  nexhen_autoload: "nexHEN と一緒に PS4Upload のヘルパーを起動",
+  nexhen_autoload_hint: "PS4 の起動のたびに nexHEN がヘルパーを起動するので、送る必要がなくなります。ヘルパーは /data/nexHEN/payloads に置かれ、payloads.ini の先頭に入ります。ほかのペイロードの順番はそのままです。",
 };
 
 export default ja;

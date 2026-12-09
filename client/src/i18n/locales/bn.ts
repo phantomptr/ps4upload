@@ -2753,6 +2753,10 @@ const bn: Translations = {
   remove_ps4u_done: "এই PS4 থেকে PS4Upload সরানো হয়েছে ({removed}টি আইটেম মোছা) এবং হেল্পার থেমেছে। আবার ব্যবহার করতে কানেকশন থেকে হেল্পার পাঠান।",
   remove_ps4u_partly: "{removed}টি আইটেম সরানো হয়েছে; {failed}টি মোছা যায়নি। হেল্পার থেমেছে। আবার চেষ্টা করুন, বা বাকিটা FTP দিয়ে মুছুন।",
   auto_backup_share_hint: "NAS বা অন্য কম্পিউটারে ব্যাকআপ রাখতে আগে এই কম্পিউটারে শেয়ারটি যুক্ত করুন (Finder › Connect to Server, File Explorer › Map network drive), তারপর তার ভেতরের একটি ফোল্ডার বেছে নিন।",
+  nexhen_running: "এই PS4-এ nexHEN চলছে",
+  nexhen_installed: "এই PS4-এ nexHEN সেট আপ করা আছে (এখন চলছে না)",
+  nexhen_autoload: "nexHEN-এর সঙ্গে PS4Upload-এর হেল্পার চালু করুন",
+  nexhen_autoload_hint: "প্রতিবার PS4 চালু হলে nexHEN হেল্পার চালু করে, তাই আর পাঠাতে হয় না। হেল্পার /data/nexHEN/payloads-এ যায় এবং payloads.ini-তে প্রথমে থাকে; আপনার অন্য পেলোড নিজ জায়গায় থাকে।",
 };
 
 export default bn;

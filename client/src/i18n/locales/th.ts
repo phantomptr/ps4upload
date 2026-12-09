@@ -2753,6 +2753,10 @@ const th: Translations = {
   remove_ps4u_done: "ลบ PS4Upload ออกจาก PS4 นี้แล้ว (ลบ {removed} รายการ) และตัวช่วยหยุดแล้ว ส่งตัวช่วยจากการเชื่อมต่อเพื่อใช้อีกครั้ง",
   remove_ps4u_partly: "ลบแล้ว {removed} รายการ ลบไม่ได้ {failed} รายการ ตัวช่วยหยุดแล้ว ลองอีกครั้ง หรือลบที่เหลือผ่าน FTP",
   auto_backup_share_hint: "หากต้องการเก็บสำรองบน NAS หรือคอมพิวเตอร์อื่น ให้เชื่อมต่อแชร์บนคอมพิวเตอร์นี้ก่อน (Finder › Connect to Server, File Explorer › Map network drive) แล้วเลือกโฟลเดอร์ในนั้น",
+  nexhen_running: "nexHEN กำลังทำงานบน PS4 นี้",
+  nexhen_installed: "ตั้งค่า nexHEN บน PS4 นี้แล้ว (ตอนนี้ไม่ได้ทำงาน)",
+  nexhen_autoload: "เริ่มตัวช่วยของ PS4Upload พร้อม nexHEN",
+  nexhen_autoload_hint: "nexHEN จะเริ่มตัวช่วยทุกครั้งที่ PS4 เปิด จึงไม่ต้องส่งอีก ตัวช่วยจะอยู่ใน /data/nexHEN/payloads และอยู่ลำดับแรกใน payloads.ini เพย์โหลดอื่นยังอยู่ที่เดิม",
 };
 
 export default th;

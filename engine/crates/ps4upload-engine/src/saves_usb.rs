@@ -114,6 +114,39 @@ fn saves_base(st: &AppState) -> PathBuf {
         .join("save-backups")
 }
 
+/// The USB drives mounted now, from the helper's volume list: `/mnt/usbN` is always there as a
+/// folder, plugged in or not, so listing it tells nothing (seen on a PS4 Pro 9.00).
+async fn mounted_usb(c: &ps4upload_ava1::Client, addr: &str) -> Vec<&'static str> {
+    let Ok(raw) = c
+        .call(
+            addr,
+            ps4upload_ava1::gen::METHOD_FS_VOLUMES,
+            b"{}",
+            ps4upload_ava1::CALL_TIMEOUT,
+        )
+        .await
+    else {
+        return Vec::new();
+    };
+    let v: serde_json::Value = serde_json::from_slice(&raw).unwrap_or_default();
+    mounted_from(&v)
+}
+
+/// The USB drives in a `fs.volumes` answer.
+pub fn mounted_from(v: &serde_json::Value) -> Vec<&'static str> {
+    let paths: Vec<&str> = v["volumes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|x| x["path"].as_str())
+        .collect();
+    USB_DRIVES
+        .iter()
+        .copied()
+        .filter(|d| paths.iter().any(|p| p.trim_end_matches('/') == *d))
+        .collect()
+}
+
 /// The save sets on one drive.
 async fn usb_sets(c: &ps4upload_ava1::Client, addr: &str, usb: &str) -> Vec<UsbSet> {
     let root = format!("{usb}/{USB_SAVES}");
@@ -173,11 +206,7 @@ pub async fn list(State(st): State<AppState>, Query(q): Query<AddrQuery>) -> Res
         return no_client();
     };
     let mut drives = Vec::new();
-    for usb in USB_DRIVES {
-        // A drive that is not there does not list: skipped.
-        if list_dir(&c, &addr, usb).await.is_err() {
-            continue;
-        }
+    for usb in mounted_usb(&c, &addr).await {
         let titles = usb_sets(&c, &addr, usb).await;
         drives.push(json!({ "usb": usb, "titles": titles }));
     }
@@ -370,7 +399,7 @@ pub async fn export(State(st): State<AppState>, Json(b): Json<ExportBody>) -> Re
     let Some(c) = st.client.clone() else {
         return no_client();
     };
-    if list_dir(&c, &addr, usb).await.is_err() {
+    if !mounted_usb(&c, &addr).await.contains(&usb) {
         return api_err(StatusCode::NOT_FOUND, "not_found", "no USB drive there");
     }
     let users = match users_of(&c, &addr).await {
@@ -580,6 +609,15 @@ mod tests {
         assert_eq!(usb_ok("/mnt/usb0/"), Some("/mnt/usb0"));
         assert_eq!(usb_ok("/mnt/usb9"), None);
         assert_eq!(usb_ok("/data"), None);
+    }
+
+    #[test]
+    fn only_mounted_drives_count() {
+        let v = serde_json::json!({"ok":true,"volumes":[
+            {"path":"/user"},{"path":"/data"},{"path":"/mnt/usb0","total":4009132032u64}
+        ]});
+        assert_eq!(mounted_from(&v), vec!["/mnt/usb0"]);
+        assert!(mounted_from(&serde_json::json!({})).is_empty());
     }
 
     #[test]

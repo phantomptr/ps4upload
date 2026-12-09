@@ -2753,6 +2753,10 @@ const hi: Translations = {
   remove_ps4u_done: "इस PS4 से PS4Upload हटाया गया ({removed} चीज़ें हटीं) और हेल्पर रुका। वहाँ फिर इस्तेमाल के लिए कनेक्शन से हेल्पर भेजें।",
   remove_ps4u_partly: "{removed} चीज़ें हटीं; {failed} नहीं हटीं। हेल्पर रुका। फिर कोशिश करें, या बाकी FTP से हटाएँ।",
   auto_backup_share_hint: "NAS या दूसरे कंप्यूटर पर बैकअप रखने के लिए पहले इस कंप्यूटर पर शेयर जोड़ें (Finder › Connect to Server, File Explorer › Map network drive), फिर उसमें एक फ़ोल्डर चुनें।",
+  nexhen_running: "इस PS4 पर nexHEN चल रहा है",
+  nexhen_installed: "इस PS4 पर nexHEN सेट है (अभी नहीं चल रहा)",
+  nexhen_autoload: "nexHEN के साथ PS4Upload का हेल्पर शुरू करें",
+  nexhen_autoload_hint: "हर बार PS4 शुरू होने पर nexHEN हेल्पर चलाता है, अब उसे भेजना नहीं पड़ता। हेल्पर /data/nexHEN/payloads में जाता है और payloads.ini में सबसे पहले आता है; आपके दूसरे पेलोड अपनी जगह रहते हैं।",
 };
 
 export default hi;
