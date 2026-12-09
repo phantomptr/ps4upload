@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
-import { BadgeCheck, RefreshCw, Undo2, UserRound } from "lucide-react";
+import { BadgeCheck, RefreshCw, Undo2, UserRound, Check, Copy } from "lucide-react";
 import {
   activateUser,
   listAccountBackups,
@@ -124,10 +124,18 @@ function UsersView({ ps4 }: { ps4: SavedConsole }) {
             )}
             {users && users.length === 0 && <p className="text-[var(--color-muted)]">{tr("users_none")}</p>}
             {users && users.length > 0 && (
-              <ul className="flex flex-col divide-y divide-[var(--color-border)]">
+              <ul className="flex flex-col gap-2">
                 {users.map((u) => (
-                  <li key={u.slot} className="flex flex-wrap items-center gap-3 py-2">
-                    <UserRound className="h-5 w-5 text-[var(--color-muted)]" aria-hidden />
+                  <li
+                    key={u.slot}
+                    className="flex flex-wrap items-center gap-3 rounded-[var(--radius-card)] border border-[var(--glass-edge)] bg-[var(--color-surface)] px-3 py-2.5"
+                  >
+                    <span
+                      aria-hidden
+                      className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[var(--color-accent-soft)] text-base font-semibold text-[var(--color-accent-bright)]"
+                    >
+                      {(u.name || "?").slice(0, 1).toUpperCase() || <UserRound className="h-5 w-5" />}
+                    </span>
                     <div className="min-w-0 flex-1">
                       <p className="font-medium" dir="auto">
                         {u.name || tr("users_no_name")}
@@ -140,6 +148,7 @@ function UsersView({ ps4 }: { ps4: SavedConsole }) {
                             <span className="font-mono" dir="ltr">
                               {u.accountId}
                             </span>
+                            <CopyId value={u.accountId} />
                           </>
                         )}
                       </p>
@@ -318,3 +327,29 @@ function ActivateDialog({
     </Dialog>
   );
 }
+
+/** Copies an account ID (the PS4's own words for it stay on screen to copy by hand). */
+function CopyId({ value }: { value: string }) {
+  const tr = useTr();
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      onClick={() =>
+        void navigator.clipboard.writeText(value).then(
+          () => {
+            setCopied(true);
+            window.setTimeout(() => setCopied(false), 1500);
+          },
+          () => undefined,
+        )
+      }
+      aria-label={tr("thanks_copy")}
+      title={tr("thanks_copy")}
+      className="ms-1 inline-flex align-middle text-[var(--color-muted)] hover:text-[var(--color-text)]"
+    >
+      {copied ? <Check className="h-3.5 w-3.5 text-[var(--color-good)]" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />}
+    </button>
+  );
+}
+
