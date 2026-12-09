@@ -2709,6 +2709,7 @@ const bn: Translations = {
   rp_ctrl_mouse_aim: "মাউস দিয়ে লক্ষ্য",
   rp_ctrl_mouse_aim_hint: "ছবিতে ক্লিক করে মাউস আটকান: সরালে ডান স্টিক ঘোরে, বাম বোতাম R2 এবং ডান বোতাম L2। Esc চাপলে মাউস ছাড়া পায়। এখনও PS4-এ পরীক্ষা করা হয়নি।",
   rp_ctrl_mouse_speed: "মাউসের গতি",
+  helper_newer_than_app: "আপনার PS4 হেল্পার v{helper} চালাচ্ছে, যা এই অ্যাপের (v{app}) চেয়ে নতুন। মেলাতে এই অ্যাপটি আপডেট করুন।",
 };
 
 export default bn;

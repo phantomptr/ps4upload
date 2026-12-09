@@ -2709,6 +2709,7 @@ const hu: Translations = {
   rp_ctrl_mouse_aim: "Célzás egérrel",
   rp_ctrl_mouse_aim_hint: "Kattints a képre az egér rögzítéséhez: mozgatva a jobb kart forgatja, a bal gomb R2, a jobb L2. Az Esc elengedi az egeret. PS4-en még nincs kipróbálva.",
   rp_ctrl_mouse_speed: "Egérsebesség",
+  helper_newer_than_app: "A PS4-öd a v{helper} segédprogramot futtatja, amely újabb ennél az alkalmazásnál (v{app}). Frissítsd az alkalmazást, hogy egyezzen vele.",
 };
 
 export default hu;

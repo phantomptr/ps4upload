@@ -2709,6 +2709,7 @@ const fr: Translations = {
   rp_ctrl_mouse_aim: "La souris vise",
   rp_ctrl_mouse_aim_hint: "Cliquez sur l'image pour y verrouiller la souris : la bouger tourne le stick droit, le bouton gauche est R2 et le droit L2. Échap libère la souris. Pas encore essayé sur une PS4.",
   rp_ctrl_mouse_speed: "Vitesse de la souris",
+  helper_newer_than_app: "Votre PS4 exécute l'assistant v{helper}, plus récent que cette application (v{app}). Mettez à jour cette application pour qu'elle corresponde.",
 };
 
 export default fr;

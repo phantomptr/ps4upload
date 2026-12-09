@@ -2709,6 +2709,7 @@ const ru: Translations = {
   rp_ctrl_mouse_aim: "Мышь целится",
   rp_ctrl_mouse_aim_hint: "Щёлкните по картинке, чтобы захватить мышь: движение крутит правый стик, левая кнопка — R2, правая — L2. Esc отпускает мышь. На PS4 ещё не проверено.",
   rp_ctrl_mouse_speed: "Скорость мыши",
+  helper_newer_than_app: "На PS4 работает помощник v{helper}, новее этого приложения (v{app}). Обновите приложение до той же версии.",
 };
 
 export default ru;

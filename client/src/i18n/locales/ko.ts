@@ -2709,6 +2709,7 @@ const ko: Translations = {
   rp_ctrl_mouse_aim: "마우스로 조준",
   rp_ctrl_mouse_aim_hint: "그림을 클릭하면 마우스가 고정됩니다: 움직이면 오른쪽 스틱, 왼쪽 버튼은 R2, 오른쪽은 L2. Esc로 풀립니다. 아직 PS4에서 시험하지 않았습니다.",
   rp_ctrl_mouse_speed: "마우스 속도",
+  helper_newer_than_app: "PS4에서 이 앱(v{app})보다 최신인 헬퍼 v{helper}이(가) 실행 중입니다. 이 앱을 업데이트해 맞추세요.",
 };
 
 export default ko;

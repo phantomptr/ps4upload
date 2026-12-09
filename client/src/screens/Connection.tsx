@@ -415,6 +415,12 @@ function ConsoleCard({
     !!helperVersion &&
     !!engineVersion &&
     (compareVersions(helperVersion, engineVersion) ?? 0) < 0;
+  // A helper newer than this app (sent by a newer copy): the app should be updated to match.
+  const helperNewer =
+    helperUp &&
+    !!helperVersion &&
+    !!engineVersion &&
+    (compareVersions(helperVersion, engineVersion) ?? 0) > 0;
   const modelKey = status.state === "done" ? modelNameKey(status.status.model) : undefined;
   const temps = useTemps(c.addr, helperUp && !needsPairing);
   return (
@@ -491,6 +497,11 @@ function ConsoleCard({
           )}
           {status.state === "done" && helperOld && (
             <StatusDot tone="warn" label={tr("helper_old", { version: helperVersion ?? "" })} />
+          )}
+          {status.state === "done" && helperNewer && (
+            <p className="text-xs text-[var(--color-warn)]" data-testid="helper-newer">
+              {tr("helper_newer_than_app", { helper: helperVersion ?? "", app: engineVersion ?? "" })}
+            </p>
           )}
           {status.state === "done" && !helperUp && (
             <StatusDot tone="warn" label={tr("helper_not_running")} />

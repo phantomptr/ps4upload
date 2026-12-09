@@ -2709,6 +2709,7 @@ const zhTW: Translations = {
   rp_ctrl_mouse_aim: "滑鼠瞄準",
   rp_ctrl_mouse_aim_hint: "點擊畫面鎖定滑鼠：移動滑鼠即右搖桿，左鍵為 R2，右鍵為 L2。按 Esc 釋放滑鼠。尚未在 PS4 上測試。",
   rp_ctrl_mouse_speed: "滑鼠速度",
+  helper_newer_than_app: "你的 PS4 執行的助手是 v{helper}，比此應用程式（v{app}）更新。請更新此應用程式以與之配合。",
 };
 
 export default zhTW;

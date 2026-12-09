@@ -1345,3 +1345,14 @@ test("Home's Power card asks before a restart and sends it", async ({ page }) =>
   expect(ops).toEqual(["reboot"]);
   expect(errors).toEqual([]);
 });
+
+test("Connection says when the PS4's helper is newer than the app", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await mockEngine(page, (path) =>
+    path === "/api/ps4/status" ? { body: { ok: true, firmware: "9.00", model: "CUH-7215B", version: "99.0.0", paired: true } } : undefined,
+  );
+  await openScreen(page, "/connection", "Connection");
+  await expect(page.getByTestId("helper-newer")).toContainText("runs helper v99.0.0, newer than this app");
+  expect(errors).toEqual([]);
+});

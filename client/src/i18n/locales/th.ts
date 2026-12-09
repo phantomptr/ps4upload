@@ -2709,6 +2709,7 @@ const th: Translations = {
   rp_ctrl_mouse_aim: "ใช้เมาส์เล็ง",
   rp_ctrl_mouse_aim_hint: "คลิกภาพเพื่อล็อกเมาส์: ขยับเมาส์จะหมุนสติ๊กขวา ปุ่มซ้ายคือ R2 ปุ่มขวาคือ L2 กด Esc เพื่อปล่อยเมาส์ ยังไม่ได้ลองบน PS4",
   rp_ctrl_mouse_speed: "ความเร็วเมาส์",
+  helper_newer_than_app: "PS4 ของคุณใช้ตัวช่วย v{helper} ซึ่งใหม่กว่าแอปนี้ (v{app}) อัปเดตแอปนี้ให้ตรงกัน",
 };
 
 export default th;

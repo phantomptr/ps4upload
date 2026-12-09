@@ -2709,6 +2709,7 @@ const zhCN: Translations = {
   rp_ctrl_mouse_aim: "鼠标瞄准",
   rp_ctrl_mouse_aim_hint: "点击画面锁定鼠标：移动鼠标即右摇杆，左键为 R2，右键为 L2。按 Esc 释放鼠标。尚未在 PS4 上测试。",
   rp_ctrl_mouse_speed: "鼠标速度",
+  helper_newer_than_app: "你的 PS4 运行的助手是 v{helper}，比此应用（v{app}）更新。请更新此应用以与之匹配。",
 };
 
 export default zhCN;

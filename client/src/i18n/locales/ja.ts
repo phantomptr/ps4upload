@@ -2709,6 +2709,7 @@ const ja: Translations = {
   rp_ctrl_mouse_aim: "マウスで狙う",
   rp_ctrl_mouse_aim_hint: "画像をクリックするとマウスが固定されます。動かすと右スティック、左ボタンは R2、右ボタンは L2。Esc で解除。PS4 ではまだ試していません。",
   rp_ctrl_mouse_speed: "マウスの速さ",
+  helper_newer_than_app: "PS4 ではこのアプリ（v{app}）より新しいヘルパー v{helper} が動いています。合わせてこのアプリを更新してください。",
 };
 
 export default ja;

@@ -2709,6 +2709,7 @@ const hi: Translations = {
   rp_ctrl_mouse_aim: "माउस से निशाना",
   rp_ctrl_mouse_aim_hint: "माउस को चित्र पर लॉक करने के लिए क्लिक करें: हिलाने से दायाँ स्टिक घूमता है, बायाँ बटन R2 और दायाँ L2 है। Esc से माउस छूटता है। अभी PS4 पर आज़माया नहीं गया।",
   rp_ctrl_mouse_speed: "माउस की गति",
+  helper_newer_than_app: "आपका PS4 हेल्पर v{helper} चला रहा है, जो इस ऐप (v{app}) से नया है। उससे मेल खाने के लिए इस ऐप को अपडेट करें।",
 };
 
 export default hi;

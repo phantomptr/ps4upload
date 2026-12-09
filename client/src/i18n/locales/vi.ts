@@ -2709,6 +2709,7 @@ const vi: Translations = {
   rp_ctrl_mouse_aim: "Chuột để ngắm",
   rp_ctrl_mouse_aim_hint: "Nhấp vào hình để khóa chuột: di chuột xoay cần phải, nút trái là R2, nút phải là L2. Esc thả chuột. Chưa thử trên PS4.",
   rp_ctrl_mouse_speed: "Tốc độ chuột",
+  helper_newer_than_app: "PS4 của bạn đang chạy trình trợ giúp v{helper}, mới hơn ứng dụng này (v{app}). Hãy cập nhật ứng dụng này cho khớp.",
 };
 
 export default vi;

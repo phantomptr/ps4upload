@@ -2709,6 +2709,7 @@ const tr: Translations = {
   rp_ctrl_mouse_aim: "Fareyle nişan al",
   rp_ctrl_mouse_aim_hint: "Fareyi resme kilitlemek için resme tıkla: hareket sağ çubuğu çevirir, sol tuş R2, sağ tuş L2'dir. Esc fareyi bırakır. Henüz bir PS4'te denenmedi.",
   rp_ctrl_mouse_speed: "Fare hızı",
+  helper_newer_than_app: "PS4'iniz bu uygulamadan (v{app}) daha yeni olan v{helper} yardımcısını çalıştırıyor. Uyması için bu uygulamayı güncelleyin.",
 };
 
 export default tr;

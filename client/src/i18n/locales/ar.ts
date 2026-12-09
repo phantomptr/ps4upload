@@ -2709,6 +2709,7 @@ const ar: Translations = {
   rp_ctrl_mouse_aim: "الفأرة للتصويب",
   rp_ctrl_mouse_aim_hint: "انقر الصورة لتثبيت الفأرة عليها: تحريكها يحرك العصا اليمنى، والزر الأيسر R2 والأيمن L2. Esc يحرر الفأرة. لم يُجرَّب على PS4 بعد.",
   rp_ctrl_mouse_speed: "سرعة الفأرة",
+  helper_newer_than_app: "يشغّل PS4 المساعد v{helper}، وهو أحدث من هذا التطبيق (v{app}). حدّث هذا التطبيق ليتوافق معه.",
 };
 
 export default ar;

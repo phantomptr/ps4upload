@@ -2709,6 +2709,7 @@ const es: Translations = {
   rp_ctrl_mouse_aim: "El ratón apunta",
   rp_ctrl_mouse_aim_hint: "Haz clic en la imagen para fijar el ratón: moverlo mueve el stick derecho, el botón izquierdo es R2 y el derecho L2. Esc suelta el ratón. Aún no probado en una PS4.",
   rp_ctrl_mouse_speed: "Velocidad del ratón",
+  helper_newer_than_app: "Tu PS4 ejecuta el ayudante v{helper}, más nuevo que esta app (v{app}). Actualiza esta app para que coincida.",
 };
 
 export default es;

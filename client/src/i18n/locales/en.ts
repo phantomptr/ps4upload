@@ -2716,6 +2716,7 @@ const en: Translations = {
   rp_ctrl_mouse_aim: "The mouse aims",
   rp_ctrl_mouse_aim_hint: "Click the picture to lock the mouse to it: moving it turns the right stick, the left button is R2 and the right button L2. Esc lets the mouse go. Not tried on a PS4 yet.",
   rp_ctrl_mouse_speed: "Mouse speed",
+  helper_newer_than_app: "Your PS4 runs helper v{helper}, newer than this app (v{app}). Update this app to match it.",
 };
 
 export default en;

@@ -2709,6 +2709,7 @@ const de: Translations = {
   rp_ctrl_mouse_aim: "Mit der Maus zielen",
   rp_ctrl_mouse_aim_hint: "Klick auf das Bild, um die Maus daran zu binden: Bewegen dreht den rechten Stick, die linke Taste ist R2, die rechte L2. Esc gibt die Maus frei. Noch nicht auf einer PS4 getestet.",
   rp_ctrl_mouse_speed: "Mausgeschwindigkeit",
+  helper_newer_than_app: "Deine PS4 nutzt Helfer v{helper}, neuer als diese App (v{app}). Aktualisiere diese App passend dazu.",
 };
 
 export default de;

@@ -2709,6 +2709,7 @@ const it: Translations = {
   rp_ctrl_mouse_aim: "Il mouse mira",
   rp_ctrl_mouse_aim_hint: "Fai clic sull'immagine per bloccarvi il mouse: muoverlo gira la levetta destra, il tasto sinistro è R2 e il destro L2. Esc rilascia il mouse. Non ancora provato su una PS4.",
   rp_ctrl_mouse_speed: "Velocità del mouse",
+  helper_newer_than_app: "La tua PS4 usa l'helper v{helper}, più recente di questa app (v{app}). Aggiorna questa app per allinearla.",
 };
 
 export default it;

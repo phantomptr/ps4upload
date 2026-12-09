@@ -2709,6 +2709,7 @@ const id: Translations = {
   rp_ctrl_mouse_aim: "Mouse untuk membidik",
   rp_ctrl_mouse_aim_hint: "Klik gambar untuk mengunci mouse: menggerakkannya memutar stik kanan, tombol kiri R2 dan kanan L2. Esc melepas mouse. Belum dicoba di PS4.",
   rp_ctrl_mouse_speed: "Kecepatan mouse",
+  helper_newer_than_app: "PS4 Anda menjalankan helper v{helper}, lebih baru dari aplikasi ini (v{app}). Perbarui aplikasi ini agar sesuai.",
 };
 
 export default id;

@@ -2709,6 +2709,7 @@ const pl: Translations = {
   rp_ctrl_mouse_aim: "Mysz celuje",
   rp_ctrl_mouse_aim_hint: "Kliknij obraz, by przypiąć do niego mysz: ruch obraca prawą gałkę, lewy przycisk to R2, prawy L2. Esc zwalnia mysz. Jeszcze nie testowane na PS4.",
   rp_ctrl_mouse_speed: "Szybkość myszy",
+  helper_newer_than_app: "Twoje PS4 ma pomocnika v{helper}, nowszego niż ta aplikacja (v{app}). Zaktualizuj aplikację, aby pasowała.",
 };
 
 export default pl;
