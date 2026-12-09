@@ -17,6 +17,11 @@ What's new in PS4Upload, written for humans.
 - **Remote Play.** Start and the picture choice sit in one row above a stage that says Press
   Start. Once this app is paired, the setup checklist waits behind Set up.
 - **Menu bar.** With closing to the menu bar on, hiding the app (Cmd+H) goes there too.
+- **Notifications screen.** Everything the app told you, the messages on the PS4's screen, and
+  the notification settings, in one place. The bell's See all opens it.
+- **Bug Report.** Pick when the problem happened (the last 15 minutes up to the last 7 days); the
+  report's logs cover from then until now.
+- **Remote Play.** A volume slider and mute, and a frame-rate count while you play.
 
 These changes were not tested on a PS4.
 
