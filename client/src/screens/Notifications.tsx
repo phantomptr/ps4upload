@@ -107,7 +107,7 @@ export default function Notifications() {
   ];
   return (
     <div className="app-page flex flex-col gap-4">
-      <PageHeader title={tr("notifications_screen")} />
+      <PageHeader title={tr("notifications_screen")} description={tr("notifications_intro")} />
       <div className="flex flex-wrap gap-2" role="tablist" aria-label={tr("notifications_screen")}>
         {tabs.map((t) => (
           <button

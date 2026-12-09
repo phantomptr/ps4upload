@@ -46,7 +46,12 @@ describe("controller settings", () => {
       deadzone: MAX_STICK_DEADZONE,
       buttonMap: { cross: "circle" },
       mouseTouchpad: true,
+      mouseAim: false,
+      mouseSensitivity: 1,
     });
+    // One mouse mode at a time; the speed stays in range.
+    expect(readControllerPrefs({ mouseAim: true, mouseSensitivity: 9 })).toMatchObject({ mouseAim: true, mouseSensitivity: 3 });
+    expect(readControllerPrefs({ mouseAim: true, mouseTouchpad: true }).mouseAim).toBe(false);
     expect(readControllerPrefs({ deadzone: -1 }).deadzone).toBe(0);
     expect(readControllerPrefs({ deadzone: "x" }).deadzone).toBe(DEFAULT_CONTROLLER_PREFS.deadzone);
   });
@@ -61,8 +66,9 @@ describe("controller settings", () => {
     });
     try {
       expect(loadControllerPrefs()).toEqual(DEFAULT_CONTROLLER_PREFS);
-      saveControllerPrefs({ deadzone: 0.15, buttonMap: { share: "touchpad" }, mouseTouchpad: true });
-      expect(loadControllerPrefs()).toEqual({ deadzone: 0.15, buttonMap: { share: "touchpad" }, mouseTouchpad: true });
+      const saved = { deadzone: 0.15, buttonMap: { share: "touchpad" as const }, mouseTouchpad: true, mouseAim: false, mouseSensitivity: 1.5 };
+      saveControllerPrefs(saved);
+      expect(loadControllerPrefs()).toEqual(saved);
       store.set(CONTROLLER_PREFS_KEY, "not json");
       expect(loadControllerPrefs()).toEqual(DEFAULT_CONTROLLER_PREFS);
     } finally {

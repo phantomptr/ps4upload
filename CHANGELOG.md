@@ -22,13 +22,20 @@ What's new in PS4Upload, written for humans.
 - **Bug Report.** Pick when the problem happened (the last 15 minutes up to the last 7 days); the
   report's logs cover from then until now.
 - **Remote Play.** A volume slider and mute, a frame-rate count while you play, and picture
-  tools: fit, fill or stretch, and brightness, contrast and colour.
+  tools: fit, fill or stretch, and brightness, contrast and colour. The mouse can aim: locked to
+  the picture it moves the right stick, and its buttons are R2 and L2. Not tried on a PS4 yet.
 - **Organize packages.** Rename files can also put each game's packages in its own folder
   (`CUSA33878 - Resident Evil 2`), and Undo puts everything back.
 - **Install several packages from Files.** Pick .pkg files on the PS4 and Install puts them all
   on the install list.
 - **Payload playlists.** Pick recent payloads in order and send them one after another, with a
   wait between (desktop app).
+- **Audit log.** Logs › Audit log lists every change made through the app's engine: when, on which
+  PS4, whether this app, an AI assistant, the install list or a schedule asked, and how it ended.
+- **Restart and shut down.** Home's Power card can also restart the PS4 or shut it down, after
+  asking. A restart ends the jailbreak. Not tried on a PS4 yet.
+- **This computer beside the PS4.** Files can show this computer's folders next to the PS4's:
+  pick files or folders and upload them into the PS4 folder that is open.
 - **Collection as a table.** Games › Collection can show a table instead of covers: name, title
   ID, what is on the PS4, copies and size.
 - **Slow uploads.** An upload running under 5 MB/s links to the network check in Hardware.

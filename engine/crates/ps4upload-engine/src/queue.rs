@@ -656,7 +656,8 @@ impl Queue {
         let mut b = Request::builder()
             .method(method)
             .uri(path)
-            .header(header::HOST, "127.0.0.1");
+            .header(header::HOST, "127.0.0.1")
+            .header(crate::audit::VIA_HEADER, "queue");
         let req_body = match body {
             Some(j) => {
                 b = b.header(header::CONTENT_TYPE, "application/json");

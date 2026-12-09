@@ -1975,6 +1975,25 @@
         },
         "type": "object"
       },
+      "Root": {
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "name",
+          "kind"
+        ],
+        "type": "object"
+      },
       "RunBody": {
         "properties": {
           "addr": {
@@ -2999,6 +3018,46 @@
         },
         "type": "object"
       },
+      "engine.audit.Entry": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "at_ms": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "method": {
+            "type": "string"
+          },
+          "ms": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "path": {
+            "type": "string"
+          },
+          "status": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "via": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "at_ms",
+          "method",
+          "path",
+          "via",
+          "status",
+          "ms"
+        ],
+        "type": "object"
+      },
       "engine.cheat_repos.DownloadBody": {
         "properties": {
           "addr": {
@@ -3024,6 +3083,41 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "engine.cheat_repos.Entry": {
+        "description": "One file a repository has.",
+        "properties": {
+          "filename": {
+            "type": "string"
+          },
+          "format": {
+            "description": "\"json\" | \"shn\" | \"mc4\"",
+            "type": "string"
+          },
+          "game_title": {
+            "description": "The game's name from the index (\"\" for a repository listed through its tree).",
+            "type": "string"
+          },
+          "game_version": {
+            "description": "The game version the file is for (\"01.07\"); \"\" when its name does not say.",
+            "type": "string"
+          },
+          "repo_id": {
+            "type": "string"
+          },
+          "title_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "filename",
+          "game_title",
+          "format",
+          "repo_id",
+          "title_id",
+          "game_version"
+        ],
         "type": "object"
       },
       "engine.cheats.AddBody": {
@@ -3523,6 +3617,61 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/audit": {
+      "get": {
+        "description": "`GET /api/audit?limit=`",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "entries": {
+                      "items": {
+                        "$ref": "#/components/schemas/engine.audit.Entry"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "What the API changed lately: route, PS4, who asked, result",
+        "tags": [
+          "audit"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/bugreport": {
       "post": {
         "description": "`POST /api/bugreport {addr?, what_happened?, app_log?, screenshots?: [{name?, data_base64}]}`",
@@ -4937,6 +5086,148 @@
             "name": "addr",
             "required": false
           },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/local/list": {
+      "get": {
+        "description": "`GET /api/local/list?path=&hidden=`",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "path",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "hidden",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "entries": {
+                      "maxItems": 2,
+                      "minItems": 2,
+                      "prefixItems": [
+                        {
+                          "items": {
+                            "$ref": "#/components/schemas/engine.cheat_repos.Entry"
+                          },
+                          "type": "array"
+                        },
+                        {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        }
+                      ],
+                      "type": "array"
+                    },
+                    "parent": {
+                      "type": "string"
+                    },
+                    "path": {
+                      "type": "string"
+                    },
+                    "truncated": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "One folder on the engine's computer: names, sizes, times",
+        "tags": [
+          "local"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/local/roots": {
+      "get": {
+        "description": "`GET /api/local/roots`",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "roots": {
+                      "items": {
+                        "$ref": "#/components/schemas/Root"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Places on the engine's computer: home, Downloads, Desktop, drives",
+        "tags": [
+          "local"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
           "response_schema": "literal"
         }
       }
@@ -17897,6 +18188,9 @@
   ],
   "tags": [
     {
+      "name": "audit"
+    },
+    {
       "description": "A copy of a PS4 on this computer before a reset, with a restore checklist.",
       "name": "backup"
     },
@@ -17946,6 +18240,9 @@
     {
       "description": "Package files on this computer.",
       "name": "library"
+    },
+    {
+      "name": "local"
     },
     {
       "description": "The helper's logs and log levels.",

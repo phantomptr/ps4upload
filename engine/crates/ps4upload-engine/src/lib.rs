@@ -12,6 +12,7 @@
 pub mod accounts;
 pub mod api;
 pub mod archives;
+pub mod audit;
 pub mod browser_upload;
 pub mod bugreport;
 pub mod captures;
@@ -35,6 +36,7 @@ pub(crate) mod golive_dest;
 pub(crate) mod golive_ffmpeg;
 pub mod library;
 pub mod link;
+pub mod local_fs;
 pub mod logs;
 mod mcp;
 pub mod messages;
@@ -323,6 +325,8 @@ pub fn router(state: AppState) -> Router {
             "/api/upload/stage/{id}",
             axum::routing::delete(browser_upload::remove),
         )
+        .route("/api/local/roots", get(local_fs::roots_handler))
+        .route("/api/local/list", get(local_fs::list_handler))
         .route("/api/ps4/fs/list", get(fs_list))
         .route("/api/ps4/fs/stat", get(api::fs_stat))
         .route("/api/ps4/fs/freespace", get(api::fs_freespace))
@@ -584,6 +588,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/queue/{id}/resume", post(queue::resume))
         .route("/api/queue/{id}/remove", post(queue::remove))
         .route("/api/queue/{id}/move", post(queue::move_item))
+        .route("/api/audit", get(audit::list))
         .with_state(state);
     // Network sources (sources/): saved servers to browse and install from.
     let api = api
@@ -619,6 +624,9 @@ pub fn router(state: AppState) -> Router {
             "/api/sources/fetch/{id}/cancel",
             post(sources::fetch::cancel),
         );
+    // Every change through the API goes in the audit log, whoever asked (audit.rs).
+    audit::install(data_dir.as_deref());
+    let api = api.layer(axum::middleware::from_fn(audit::record));
     // The queue's items call the API as it stands here (attached once, by the first router).
     queue.attach(api.clone(), transfers);
     schedules.attach(api.clone());

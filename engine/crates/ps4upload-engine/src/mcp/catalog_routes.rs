@@ -73,6 +73,7 @@ fn reaches(path: &str, route: &str) -> bool {
 /// MCP endpoint itself and the owner's switch for agents (`/mcp`, `/api/mcp/access`) are not in
 /// it: they are not for a tool to call.
 pub(crate) const ROUTES: &[(&str, &str)] = &[
+    ("GET", "/api/audit"),
     ("POST", "/api/bugreport"),
     ("GET", "/api/cheats/repos"),
     ("GET", "/api/cheats/repos/search"),
@@ -95,6 +96,8 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("POST", "/api/library/rename"),
     ("POST", "/api/library/rename/undo"),
     ("GET", "/api/library/scan"),
+    ("GET", "/api/local/list"),
+    ("GET", "/api/local/roots"),
     ("GET", "/api/logs/recent"),
     ("GET", "/api/minion/activity"),
     ("GET", "/api/net/doctor"),

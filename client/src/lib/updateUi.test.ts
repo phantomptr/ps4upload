@@ -143,3 +143,13 @@ describe("activity report", () => {
     expect(csv.split("\r\n").filter(Boolean)).toHaveLength(4);
   });
 });
+
+import { localJoin } from "../components/LocalPane";
+describe("This computer paths", () => {
+  it("joins in the computer's own spelling", () => {
+    expect(localJoin("/Users/me", "game.pkg")).toBe("/Users/me/game.pkg");
+    expect(localJoin("/", "Volumes")).toBe("/Volumes");
+    expect(localJoin("C:\\", "Games")).toBe("C:\\Games");
+    expect(localJoin("C:\\Games", "a.pkg")).toBe("C:\\Games\\a.pkg");
+  });
+});

@@ -713,6 +713,25 @@ connection, helper, pairing, transfer, install, cleanup, files, games, ui. A lev
 ends after `until_s` seconds (at most a day); then everything is back at info. Lines go to the
 helper's `stderr.log`.
 
+## Audit log
+
+Every request that changes something (not a GET, not Remote Play's input stream) is kept: when,
+the route, the PS4, who asked and the answer. Never a request's body or a file's contents. Kept in
+memory (the last 2000) and in `<data>/audit.jsonl`.
+
+| Route | Answer |
+|---|---|
+| `GET /api/audit?limit=` | `{"entries":[{"at_ms","method","path","addr"?,"via":"app"\|"mcp"\|"queue"\|"schedule","status","ms"}]}`, newest first |
+
+## This computer (Files' second pane)
+
+Only names, sizes and times are read, never a file's contents.
+
+| Route | Answer |
+|---|---|
+| `GET /api/local/roots` | `{"roots":[{"path","name","kind":"home"\|"folder"\|"drive"}]}`: home, Downloads, Desktop, mounted drives |
+| `GET /api/local/list?path=<absolute folder>&hidden=1` | `{"path","parent","entries":[{"name","kind":"dir"\|"file"\|"link","size","mtime"}],"truncated"}`: folders first, at most 5000; a relative path: 400; missing: 404 `not_found`; not readable: 403 `not_allowed` |
+
 ## Files from a browser (the web UI)
 
 A browser has no path to give, so the web UI sends a picked file to the engine first and then
