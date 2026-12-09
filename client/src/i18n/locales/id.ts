@@ -2641,6 +2641,10 @@ const id: Translations = {
   update_install_on_quit_armed: "Atau keluar dari PS4Upload: v{version} dipasang saat itu, dan aplikasi tetap tertutup.",
   update_install_on_quit_hint: "Dengan pemeriksaan otomatis aktif, rilis baru diunduh di latar belakang dan dipasang saat Anda keluar dari PS4Upload; aplikasi tetap tertutup. Keluar menghentikan unggahan yang berjalan, jadi keluarlah setelah selesai.",
   collection_also_on: "Pasang juga di",
+  rename_folders_label: "Taruh setiap game di foldernya sendiri",
+  rename_folders_hint: "Folder bernama seperti CUSA33878 - Resident Evil 2 dibuat di samping paket, dan paket tiap game dipindah ke sana. Tidak ada yang disalin atau ditimpa, dan Urungkan mengembalikan semuanya.",
+  rename_undo: "Urungkan",
+  rename_undone: "Dikembalikan: {count}",
 };
 
 export default id;

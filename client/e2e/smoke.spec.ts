@@ -1037,3 +1037,73 @@ test("a game's next packages can go to another saved PS4 too", async ({ page }) 
   await expect.poll(() => [...queued].sort()).toEqual(["192.0.2.10", "192.0.2.11"]);
   expect(errors).toEqual([]);
 });
+
+test("Rename files can put each game in its own folder, and Undo puts it back", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const path = "/games/re2.pkg";
+  const moved = "/games/CUSA33878 - Resident Evil 2/Resident Evil 2 [CUSA33878] [v01.00] [Game].pkg";
+  const title = {
+    title_id: "CUSA33878",
+    name: "Resident Evil 2",
+    state: "installed",
+    newest_version: "01.00",
+    copies: [
+      {
+        path,
+        file: "re2.pkg",
+        size: 100,
+        content_id: "UP0102-CUSA33878_00-RE2",
+        title_id: "CUSA33878",
+        title: "Resident Evil 2",
+        kind: "game",
+        version: "01.00",
+        on_ps4: "installed",
+        origin: "folder",
+        place: "/games",
+        newest: true,
+      },
+    ],
+    add_ons: [],
+    missing_add_ons: 0,
+    size: 100,
+    reclaimable: 0,
+    install_next: [],
+    install_next_size: 0,
+  };
+  const bodies: { folders?: boolean; apply?: boolean }[] = [];
+  const undone: unknown[] = [];
+  await mockEngine(page, (p, req) => {
+    if (p === "/api/collection/games/CUSA33878") return { body: { ...title, ps4: true } };
+    if (p === "/api/library/rename") {
+      const b = req.postDataJSON() as { folders?: boolean; apply?: boolean };
+      bodies.push(b);
+      const state = b.apply ? "renamed" : "rename";
+      const to = b.folders ? moved : "/games/Resident Evil 2 [CUSA33878] [v01.00] [Game].pkg";
+      return {
+        body: {
+          pattern: "x",
+          apply: !!b.apply,
+          renamed: b.apply ? 1 : 0,
+          items: [{ path, from: "re2.pkg", to: to.split("/").pop(), new_path: to, state }],
+        },
+      };
+    }
+    if (p === "/api/library/rename/undo") {
+      undone.push(req.postDataJSON());
+      return { body: { undone: 1, failed: [] } };
+    }
+    return undefined;
+  });
+  await page.goto("/#/games/CUSA33878");
+  await page.getByRole("button", { name: "Rename files" }).click();
+  const dialog = page.getByRole("dialog", { name: "Rename package files" });
+  await dialog.getByRole("checkbox", { name: "Put each game in its own folder" }).check();
+  await expect.poll(() => bodies.some((b) => b.folders === true && !b.apply)).toBe(true);
+  await dialog.getByRole("button", { name: "Rename 1" }).click();
+  await expect.poll(() => bodies.some((b) => b.folders === true && b.apply === true)).toBe(true);
+  await dialog.getByTestId("rename-undo").click();
+  await expect(dialog.getByText("Put back: 1")).toBeVisible();
+  expect(undone).toEqual([{ moves: [{ from: moved, to: path }] }]);
+  expect(errors).toEqual([]);
+});

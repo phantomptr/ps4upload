@@ -2641,6 +2641,10 @@ const ar: Translations = {
   update_install_on_quit_armed: "أو اخرج من PS4Upload: يُثبَّت الإصدار v{version} حينها ويبقى التطبيق مغلقًا.",
   update_install_on_quit_hint: "عند تشغيل الفحص التلقائي، يُنزَّل الإصدار الجديد في الخلفية ويُثبَّت عند إغلاق PS4Upload، ويبقى التطبيق مغلقًا. الإغلاق يوقف عمليات الرفع الجارية، لذا أغلقه بعد انتهائها.",
   collection_also_on: "ثبّت أيضًا على",
+  rename_folders_label: "ضع كل لعبة في مجلدها الخاص",
+  rename_folders_hint: "يُنشأ مجلد باسم مثل CUSA33878 - Resident Evil 2 بجانب الحزم، وتنتقل حزم كل لعبة إليه. لا يُنسخ شيء ولا يُستبدل، و«تراجع» يعيد كل شيء.",
+  rename_undo: "تراجع",
+  rename_undone: "أُعيد: {count}",
 };
 
 export default ar;

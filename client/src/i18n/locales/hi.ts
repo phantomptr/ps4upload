@@ -2641,6 +2641,10 @@ const hi: Translations = {
   update_install_on_quit_armed: "या PS4Upload बंद करें: तब v{version} इंस्टॉल होगा और ऐप बंद रहेगा।",
   update_install_on_quit_hint: "स्वचालित जाँच चालू होने पर नई रिलीज़ बैकग्राउंड में डाउनलोड होती है और PS4Upload बंद करते समय इंस्टॉल होती है; ऐप बंद ही रहता है। बंद करने से चल रहे अपलोड रुक जाते हैं, इसलिए उनके पूरा होने पर बंद करें।",
   collection_also_on: "इन पर भी इंस्टॉल करें",
+  rename_folders_label: "हर गेम को उसके अपने फ़ोल्डर में रखें",
+  rename_folders_hint: "पैकेज के पास CUSA33878 - Resident Evil 2 जैसे नाम का फ़ोल्डर बनता है और हर गेम के पैकेज उसमें चले जाते हैं। कुछ भी कॉपी या बदला नहीं जाता, और पूर्ववत सब वापस रखता है।",
+  rename_undo: "पूर्ववत करें",
+  rename_undone: "वापस रखे गए: {count}",
 };
 
 export default hi;

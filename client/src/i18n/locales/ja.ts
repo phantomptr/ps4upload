@@ -2641,6 +2641,10 @@ const ja: Translations = {
   update_install_on_quit_armed: "または PS4Upload を終了してください：そのときに v{version} がインストールされ、アプリは閉じたままです。",
   update_install_on_quit_hint: "自動確認がオンなら、新しいリリースをバックグラウンドでダウンロードし、PS4Upload の終了時にインストールします。アプリは閉じたままです。終了すると実行中のアップロードは止まるので、終わってから終了してください。",
   collection_also_on: "ほかにもインストール",
+  rename_folders_label: "ゲームごとにフォルダーへ分ける",
+  rename_folders_hint: "パッケージの隣に CUSA33878 - Resident Evil 2 のような名前のフォルダーを作り、各ゲームのパッケージをそこへ移します。コピーや上書きはせず、元に戻すですべて戻せます。",
+  rename_undo: "元に戻す",
+  rename_undone: "元に戻しました: {count}",
 };
 
 export default ja;

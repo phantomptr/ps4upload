@@ -2641,6 +2641,10 @@ const vi: Translations = {
   update_install_on_quit_armed: "Hoặc thoát PS4Upload: khi đó v{version} được cài và ứng dụng vẫn đóng.",
   update_install_on_quit_hint: "Khi bật tự kiểm tra, bản mới được tải ở chế độ nền và cài khi bạn thoát PS4Upload; ứng dụng vẫn đóng. Thoát sẽ dừng các lượt tải lên đang chạy, nên hãy thoát khi chúng xong.",
   collection_also_on: "Cài thêm trên",
+  rename_folders_label: "Đưa mỗi trò chơi vào thư mục riêng",
+  rename_folders_hint: "Một thư mục có tên như CUSA33878 - Resident Evil 2 được tạo cạnh các gói, và gói của từng trò chơi được chuyển vào đó. Không sao chép hay ghi đè gì, và Hoàn tác đưa mọi thứ về chỗ cũ.",
+  rename_undo: "Hoàn tác",
+  rename_undone: "Đã đưa về: {count}",
 };
 
 export default vi;

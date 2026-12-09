@@ -2641,6 +2641,10 @@ const th: Translations = {
   update_install_on_quit_armed: "หรือออกจาก PS4Upload: v{version} จะติดตั้งตอนนั้น และแอปจะปิดอยู่",
   update_install_on_quit_hint: "เมื่อเปิดการตรวจสอบอัตโนมัติ รุ่นใหม่จะดาวน์โหลดเบื้องหลังและติดตั้งเมื่อคุณออกจาก PS4Upload แอปจะปิดอยู่ การออกจะหยุดการอัปโหลดที่กำลังทำ ให้ออกเมื่อเสร็จแล้ว",
   collection_also_on: "ติดตั้งบนเครื่องเหล่านี้ด้วย",
+  rename_folders_label: "แยกแต่ละเกมไว้ในโฟลเดอร์ของตัวเอง",
+  rename_folders_hint: "จะสร้างโฟลเดอร์ชื่ออย่าง CUSA33878 - Resident Evil 2 ข้างแพ็กเกจ แล้วย้ายแพ็กเกจของแต่ละเกมเข้าไป ไม่มีการคัดลอกหรือเขียนทับ และเลิกทำจะคืนทุกอย่าง",
+  rename_undo: "เลิกทำ",
+  rename_undone: "คืนแล้ว: {count}",
 };
 
 export default th;

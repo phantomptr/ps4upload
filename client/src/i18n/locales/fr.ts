@@ -2641,6 +2641,10 @@ const fr: Translations = {
   update_install_on_quit_armed: "Ou quittez PS4Upload : la v{version} est alors installée et l'app reste fermée.",
   update_install_on_quit_hint: "Avec la vérification automatique, une nouvelle version se télécharge en arrière-plan et s'installe quand vous quittez PS4Upload ; l'app reste fermée. Quitter arrête les envois en cours : quittez une fois qu'ils sont finis.",
   collection_also_on: "Installer aussi sur",
+  rename_folders_label: "Mettre chaque jeu dans son propre dossier",
+  rename_folders_hint: "Un dossier nommé comme CUSA33878 - Resident Evil 2 est créé à côté des paquets, et les paquets de chaque jeu y vont. Rien n'est copié ni remplacé, et Annuler remet tout en place.",
+  rename_undo: "Annuler",
+  rename_undone: "Remis en place : {count}",
 };
 
 export default fr;

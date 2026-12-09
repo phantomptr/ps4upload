@@ -2641,6 +2641,10 @@ const pl: Translations = {
   update_install_on_quit_armed: "Albo zamknij PS4Upload: wtedy zainstaluje się v{version}, a aplikacja pozostanie zamknięta.",
   update_install_on_quit_hint: "Przy automatycznym sprawdzaniu nowa wersja pobiera się w tle i instaluje przy zamknięciu PS4Upload; aplikacja pozostaje zamknięta. Zamknięcie przerywa trwające wysyłanie, więc zamknij ją po jego końcu.",
   collection_also_on: "Zainstaluj też na",
+  rename_folders_label: "Każda gra we własnym folderze",
+  rename_folders_hint: "Obok pakietów powstaje folder o nazwie np. CUSA33878 - Resident Evil 2, a pakiety każdej gry trafiają do niego. Nic nie jest kopiowane ani zastępowane, a Cofnij przywraca wszystko.",
+  rename_undo: "Cofnij",
+  rename_undone: "Przywrócono: {count}",
 };
 
 export default pl;

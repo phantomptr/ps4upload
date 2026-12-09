@@ -446,6 +446,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/library/package", get(library::package))
         .route("/api/library/package/icon", get(library::package_icon))
         .route("/api/library/rename", post(pkg_rename::rename))
+        .route("/api/library/rename/undo", post(pkg_rename::undo))
         .route(
             "/api/collection/settings",
             get(collection::get_settings).put(collection::put_settings),

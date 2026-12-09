@@ -2641,6 +2641,10 @@ const ko: Translations = {
   update_install_on_quit_armed: "또는 PS4Upload를 종료하세요. 그때 v{version}이(가) 설치되고 앱은 닫힌 채로 있습니다.",
   update_install_on_quit_hint: "자동 확인이 켜져 있으면 새 릴리스를 백그라운드에서 내려받아 PS4Upload를 종료할 때 설치하며, 앱은 닫힌 채로 있습니다. 종료하면 진행 중인 업로드가 멈추므로 끝난 뒤 종료하세요.",
   collection_also_on: "여기에도 설치",
+  rename_folders_label: "게임마다 자체 폴더에 넣기",
+  rename_folders_hint: "패키지 옆에 CUSA33878 - Resident Evil 2 같은 이름의 폴더를 만들고 각 게임의 패키지를 그 안으로 옮깁니다. 복사하거나 덮어쓰지 않으며, 실행 취소로 모두 되돌릴 수 있습니다.",
+  rename_undo: "실행 취소",
+  rename_undone: "되돌림: {count}",
 };
 
 export default ko;

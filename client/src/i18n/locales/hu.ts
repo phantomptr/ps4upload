@@ -2641,6 +2641,10 @@ const hu: Translations = {
   update_install_on_quit_armed: "Vagy lépj ki a PS4Uploadból: ekkor települ a v{version}, és az alkalmazás zárva marad.",
   update_install_on_quit_hint: "Automatikus ellenőrzéssel az új kiadás a háttérben letöltődik, és a PS4Upload bezárásakor települ; az alkalmazás zárva marad. A kilépés leállítja a futó feltöltéseket, ezért azok végeztével lépj ki.",
   collection_also_on: "Telepítés ezekre is",
+  rename_folders_label: "Minden játék saját mappába",
+  rename_folders_hint: "A csomagok mellett létrejön egy mappa, például CUSA33878 - Resident Evil 2, és minden játék csomagjai abba kerülnek. Semmi sem másolódik vagy íródik felül, a Visszavonás mindent visszatesz.",
+  rename_undo: "Visszavonás",
+  rename_undone: "Visszatéve: {count}",
 };
 
 export default hu;

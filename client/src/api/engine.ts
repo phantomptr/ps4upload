@@ -2138,12 +2138,12 @@ export async function renamePackages(
   paths: string[],
   pattern: string,
   apply: boolean,
-  opts?: RequestOptions,
+  opts?: RequestOptions & { folders?: boolean },
 ): Promise<RenameResult> {
   const json = obj(
     await request("/api/library/rename", {
       method: "POST",
-      json: { paths, pattern, apply },
+      json: opts?.folders ? { paths, pattern, apply, folders: true } : { paths, pattern, apply },
       timeoutMs: 180000,
       ...opts,
     }),
@@ -3599,6 +3599,17 @@ export async function listHelperNotifications(addr: string, opts?: RequestOption
 export async function clearHelperNotifications(addr: string, opts?: RequestOptions): Promise<number> {
   const json = obj(await request("/api/ps4/notif/clear", { method: "POST", json: { addr }, ...opts }));
   return num(json.removed);
+}
+
+/** Puts renamed or organized packages back (`from`: where each is now, `to`: where it was). */
+export async function undoRename(
+  moves: { from: string; to: string }[],
+  opts?: RequestOptions,
+): Promise<{ undone: number; failed: number }> {
+  const json = obj(
+    await request("/api/library/rename/undo", { method: "POST", json: { moves }, timeoutMs: 180000, ...opts }),
+  );
+  return { undone: num(json.undone), failed: Array.isArray(json.failed) ? json.failed.length : 0 };
 }
 
 // ---------------------------------------------------------------- Copy, move, permissions, text files

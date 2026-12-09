@@ -2641,6 +2641,10 @@ const de: Translations = {
   update_install_on_quit_armed: "Oder beende PS4Upload: v{version} wird dann installiert, und die App bleibt geschlossen.",
   update_install_on_quit_hint: "Mit automatischer Prüfung lädt eine neue Version im Hintergrund und wird beim Beenden von PS4Upload installiert; die App bleibt geschlossen. Beenden stoppt laufende Uploads, also beende erst, wenn sie fertig sind.",
   collection_also_on: "Auch installieren auf",
+  rename_folders_label: "Jedes Spiel in einen eigenen Ordner",
+  rename_folders_hint: "Neben den Paketen entsteht ein Ordner wie CUSA33878 - Resident Evil 2, und die Pakete jedes Spiels wandern hinein. Nichts wird kopiert oder ersetzt, und Rückgängig stellt alles wieder her.",
+  rename_undo: "Rückgängig",
+  rename_undone: "Zurückgelegt: {count}",
 };
 
 export default de;

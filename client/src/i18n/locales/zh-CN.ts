@@ -2641,6 +2641,10 @@ const zhCN: Translations = {
   update_install_on_quit_armed: "或者退出 PS4Upload：届时会安装 v{version}，应用保持关闭。",
   update_install_on_quit_hint: "开启自动检查后，新版本会在后台下载，并在你退出 PS4Upload 时安装，应用保持关闭。退出会停止正在进行的上传，请在完成后再退出。",
   collection_also_on: "同时安装到",
+  rename_folders_label: "每个游戏放进自己的文件夹",
+  rename_folders_hint: "会在包旁边新建一个类似 CUSA33878 - Resident Evil 2 的文件夹，并把每个游戏的包移进去。不会复制或覆盖任何文件，“撤销”可全部恢复。",
+  rename_undo: "撤销",
+  rename_undone: "已恢复：{count}",
 };
 
 export default zhCN;

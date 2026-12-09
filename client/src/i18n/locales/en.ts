@@ -2648,6 +2648,10 @@ const en: Translations = {
   update_install_on_quit_armed: "Or quit PS4Upload: v{version} is installed then, and the app stays closed.",
   update_install_on_quit_hint: "With automatic checks on, a new release downloads in the background and installs as you quit PS4Upload; the app stays closed. Quitting stops running uploads, so quit when they are done.",
   collection_also_on: "Also install on",
+  rename_folders_label: "Put each game in its own folder",
+  rename_folders_hint: "A folder named like CUSA33878 - Resident Evil 2 is made next to the packages, and each game's packages move into it. Nothing is copied or replaced, and Undo puts everything back.",
+  rename_undo: "Undo",
+  rename_undone: "Put back: {count}",
 };
 
 export default en;

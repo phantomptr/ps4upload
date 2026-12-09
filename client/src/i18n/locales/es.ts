@@ -2641,6 +2641,10 @@ const es: Translations = {
   update_install_on_quit_armed: "O sal de PS4Upload: v{version} se instala entonces y la app queda cerrada.",
   update_install_on_quit_hint: "Con la comprobación automática activada, una nueva versión se descarga en segundo plano y se instala al salir de PS4Upload; la app queda cerrada. Salir detiene las subidas en curso, así que sal cuando terminen.",
   collection_also_on: "Instalar también en",
+  rename_folders_label: "Poner cada juego en su propia carpeta",
+  rename_folders_hint: "Se crea una carpeta con un nombre como CUSA33878 - Resident Evil 2 junto a los paquetes y los paquetes de cada juego pasan a ella. No se copia ni reemplaza nada, y Deshacer lo devuelve todo.",
+  rename_undo: "Deshacer",
+  rename_undone: "Devueltos: {count}",
 };
 
 export default es;

@@ -2641,6 +2641,10 @@ const tr: Translations = {
   update_install_on_quit_armed: "Ya da PS4Upload'dan çıkın: v{version} o zaman kurulur ve uygulama kapalı kalır.",
   update_install_on_quit_hint: "Otomatik denetim açıkken yeni sürüm arka planda iner ve PS4Upload'dan çıkarken kurulur; uygulama kapalı kalır. Çıkmak süren yüklemeleri durdurur, bu yüzden bitince çık.",
   collection_also_on: "Şunlara da kur",
+  rename_folders_label: "Her oyunu kendi klasörüne koy",
+  rename_folders_hint: "Paketlerin yanında CUSA33878 - Resident Evil 2 gibi adlı bir klasör açılır ve her oyunun paketleri oraya taşınır. Hiçbir şey kopyalanmaz ya da değiştirilmez; Geri al her şeyi eski yerine koyar.",
+  rename_undo: "Geri al",
+  rename_undone: "Geri konuldu: {count}",
 };
 
 export default tr;

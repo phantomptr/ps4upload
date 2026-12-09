@@ -2641,6 +2641,10 @@ const fa: Translations = {
   update_install_on_quit_armed: "یا از PS4Upload خارج شوید: آن‌گاه v{version} نصب می‌شود و برنامه بسته می‌ماند.",
   update_install_on_quit_hint: "با روشن بودن بررسی خودکار، نسخهٔ جدید در پس‌زمینه دانلود و هنگام بستن PS4Upload نصب می‌شود و برنامه بسته می‌ماند. بستن، آپلودهای در حال اجرا را متوقف می‌کند؛ پس بعد از پایانشان ببندید.",
   collection_also_on: "نصب روی این‌ها هم",
+  rename_folders_label: "هر بازی در پوشهٔ خودش",
+  rename_folders_hint: "پوشه‌ای با نامی مانند CUSA33878 - Resident Evil 2 کنار بسته‌ها ساخته می‌شود و بسته‌های هر بازی به آن منتقل می‌شوند. چیزی کپی یا جایگزین نمی‌شود و «واگرد» همه را برمی‌گرداند.",
+  rename_undo: "واگرد",
+  rename_undone: "برگردانده شد: {count}",
 };
 
 export default fa;
