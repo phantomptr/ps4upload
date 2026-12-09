@@ -653,7 +653,7 @@ function TitleIcon({
   iconPkg?: LibraryPackage;
 }) {
   const [failed, setFailed] = useState(false);
-  const box = "h-10 w-10 shrink-0 overflow-hidden rounded-[var(--radius-control)] bg-[var(--color-surface-3)]";
+  const box = "h-10 w-10 shrink-0 overflow-hidden rounded-[var(--radius-field)] bg-[var(--color-surface-3)]";
   if (failed || !addr || !titleId) {
     if (iconPkg) return <PackageIcon path={iconPkg.path} hasIcon name={name} size="h-10 w-10" />;
     return (

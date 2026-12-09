@@ -396,7 +396,7 @@ function CheatRow({ addr, game }: { addr: string; game: CheatGame }) {
 /** The game's icon, or its initials when it has none. */
 function TitleIcon({ addr, titleId, name }: { addr: string; titleId: string; name: string }) {
   const [failed, setFailed] = useState(false);
-  const box = "h-10 w-10 shrink-0 overflow-hidden rounded-[var(--radius-control)] bg-[var(--color-surface-3)]";
+  const box = "h-10 w-10 shrink-0 overflow-hidden rounded-[var(--radius-field)] bg-[var(--color-surface-3)]";
   if (failed) {
     return (
       <span

@@ -763,7 +763,7 @@ function TitleIcon({
 }) {
   const [failed, setFailed] = useState(false);
   const box =
-    "h-10 w-10 shrink-0 overflow-hidden rounded-[var(--radius-control)] bg-[var(--color-surface-3)]";
+    "h-10 w-10 shrink-0 overflow-hidden rounded-[var(--radius-field)] bg-[var(--color-surface-3)]";
   if (failed) {
     return (
       <span
