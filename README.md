@@ -150,6 +150,12 @@ docker run -d --name ps4upload --network host --restart unless-stopped \
 - `/data` keeps the engine's own files (its key for the helper, its log, bug reports): keep it on
   a volume. Behind a reverse proxy at a path, set `PS4UPLOAD_BASE_URL=/ps4`; the proxy must pass
   the original `Host` (or `X-Forwarded-Host`). `PS4UPLOAD_ENGINE_PORT` moves the port.
+- **The names it answers to.** The engine answers to its address, `localhost`, one-word names and
+  names such as `nas.local`, `nas.lan` or a Tailscale name. Behind a reverse proxy on your own
+  domain, add it with `PS4UPLOAD_ALLOW_HOST=ps4.example.com` (comma-separated; `*.example.com`
+  for everything below it); any other name gets a 403, so a web page cannot reach the engine by
+  pointing its own name at it. `X-Forwarded-Host` counts only from a proxy whose address is in
+  `PS4UPLOAD_ALLOW_IP` (`127.0.0.1` for a proxy on the same computer).
 
 - **Minion with the NAS image:** open the web UI, select your PS4 on Connection, and turn on
   Settings › Minion. The PS4's browser then opens `http://<server address>:19123/minion` (with

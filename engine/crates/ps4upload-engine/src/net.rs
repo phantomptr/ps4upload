@@ -9,22 +9,128 @@
 //!   setting. Loopback is always allowed.
 //! - `PS4UPLOAD_BASE_URL`: a path the engine answers under (`/ps4`), for a reverse proxy that
 //!   hosts it below a path. Unset: the root.
+//! - `PS4UPLOAD_ALLOW_HOST`: more names the engine answers to (`ps4.example.com`,
+//!   `*.example.com`), for a reverse proxy on a public name. See below.
 //!
 //! Whatever the address, a request a web page on another site makes (its `Origin` is neither
 //! this engine nor the app's own) is refused, so a page someone visits cannot drive the engine
 //! from their browser.
+//!
+//! A page can get past that through DNS rebinding: `evil.example` re-points its own name at
+//! 127.0.0.1, and its requests then carry a matching `Origin` and `Host`. They do carry that name,
+//! so every request's `Host` is checked: loopback names (`localhost`, `*.localhost`), IP literals
+//! (nothing can re-point an address; this covers the address in `PS4UPLOAD_BIND`), names public
+//! DNS never answers (one label such as `nas`, or below `.local`, `.lan`, `.home.arpa`,
+//! `.internal`, `ts.net` and the like), and the names in `PS4UPLOAD_ALLOW_HOST`. Any other name
+//! gets a 403 that names it and the setting. `X-Forwarded-Host` (what a reverse proxy was reached
+//! by) counts only from a peer listed in `PS4UPLOAD_ALLOW_IP`, and its name is checked the same
+//! way.
 
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::Arc;
 
 use axum::extract::{ConnectInfo, Request, State};
-use axum::http::{header, HeaderMap, StatusCode};
+use axum::http::{header, HeaderMap, StatusCode, Uri};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 
 pub const BIND_ENV: &str = "PS4UPLOAD_BIND";
 pub const ALLOW_IP_ENV: &str = "PS4UPLOAD_ALLOW_IP";
 pub const BASE_URL_ENV: &str = "PS4UPLOAD_BASE_URL";
+pub const ALLOW_HOST_ENV: &str = "PS4UPLOAD_ALLOW_HOST";
+
+/// Names public DNS does not hand out, so an outside page cannot re-point one at this engine.
+/// (`ts.net`: Tailscale's names, whose addresses Tailscale sets, not their owner.)
+const LOCAL_SUFFIXES: &[&str] = &[
+    "local",
+    "lan",
+    "home",
+    "home.arpa",
+    "internal",
+    "intranet",
+    "localdomain",
+    "ts.net",
+];
+
+/// `PS4UPLOAD_ALLOW_HOST`: a comma-separated list of names (`ps4.example.com`), of
+/// `*.example.com` for a name and everything below it, or `*` for any name.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct HostRules {
+    any: bool,
+    names: Vec<String>,
+    suffixes: Vec<String>,
+}
+
+impl HostRules {
+    pub fn parse(raw: &str) -> Self {
+        let mut rules = Self::default();
+        for entry in raw.split(',') {
+            let entry = name_of(entry.trim());
+            if entry.is_empty() {
+                continue;
+            }
+            if entry == "*" {
+                rules.any = true;
+            } else if let Some(suffix) = entry.strip_prefix("*.") {
+                rules.suffixes.push(suffix.to_string());
+            } else {
+                rules.names.push(entry);
+            }
+        }
+        rules
+    }
+
+    /// The operator listed this name.
+    fn names(&self, name: &str) -> bool {
+        self.any
+            || self.names.iter().any(|n| n == name)
+            || self.suffixes.iter().any(|s| name == s || is_below(name, s))
+    }
+}
+
+fn is_below(name: &str, suffix: &str) -> bool {
+    name.strip_suffix(suffix)
+        .is_some_and(|rest| rest.ends_with('.'))
+}
+
+/// The name in a `Host` value or a list entry: no port, no brackets, lower case, no final dot. A
+/// bare IPv6 address (more than one colon, no brackets) has no port.
+pub fn name_of(authority: &str) -> String {
+    let authority = authority.trim();
+    let name = if let Some(rest) = authority.strip_prefix('[') {
+        rest.split_once(']').map_or(rest, |(name, _)| name)
+    } else if authority.matches(':').count() > 1 {
+        authority
+    } else {
+        authority
+            .rsplit_once(':')
+            .map_or(authority, |(name, _)| name)
+    };
+    name.trim_end_matches('.').to_ascii_lowercase()
+}
+
+/// A name public DNS never answers: one label (`nas`), or one under [`LOCAL_SUFFIXES`]
+/// (`nas.local`, `box.tailnet.ts.net`). A web page cannot re-point one at this computer. Not an
+/// IP literal.
+fn is_private_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.parse::<IpAddr>().is_err()
+        && (!name.contains('.') || LOCAL_SUFFIXES.iter().any(|s| is_below(name, s)))
+}
+
+/// The engine answers to `host` (a `Host` value). See the module comment for why each kind of
+/// name is safe.
+pub fn host_allowed(host: &str, rules: &HostRules) -> bool {
+    let name = name_of(host);
+    if name.is_empty() {
+        return false;
+    }
+    name == "localhost"
+        || name.ends_with(".localhost")
+        || name.parse::<IpAddr>().is_ok()
+        || is_private_name(&name)
+        || rules.names(&name)
+}
 
 /// One `PS4UPLOAD_ALLOW_IP` entry: an address (`192.168.1.20`) or a range (`192.168.1.0/24`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -134,6 +240,8 @@ pub struct NetConfig {
     pub allow: Arc<[AllowRule]>,
     /// `""` or a prefix such as `/ps4`.
     pub base: String,
+    /// More names the engine answers to (`PS4UPLOAD_ALLOW_HOST`).
+    pub hosts: Arc<HostRules>,
 }
 
 impl NetConfig {
@@ -156,13 +264,53 @@ impl NetConfig {
             ));
             String::new()
         });
+        let hosts = HostRules::parse(&std::env::var(ALLOW_HOST_ENV).unwrap_or_default());
         (
             NetConfig {
                 allow: parse_allow_ips(&allow_raw).into(),
                 base,
+                hosts: Arc::new(hosts),
             },
             warnings,
         )
+    }
+
+    /// `peer` is listed in `PS4UPLOAD_ALLOW_IP` itself (loopback is not, unless listed): the only
+    /// peers whose `X-Forwarded-Host` counts. A page that re-pointed its name at 127.0.0.1 can set
+    /// that header on its own requests, so a loopback peer is not enough.
+    pub fn listed(&self, peer: IpAddr) -> bool {
+        let peer = match peer {
+            IpAddr::V6(v6) => v6.to_ipv4_mapped().map(IpAddr::V4).unwrap_or(peer),
+            v4 => v4,
+        };
+        self.allow.iter().any(|r| r.contains(peer))
+    }
+
+    /// The name this engine does not answer to, if the request carries one: its `Host` (or, with
+    /// no `Host` header, the URI's authority), and `X-Forwarded-Host` from a listed proxy. A
+    /// request with no name at all is no browser's, and passes.
+    pub fn refused_host(&self, peer: IpAddr, uri: &Uri, headers: &HeaderMap) -> Option<String> {
+        let host = headers
+            .get(header::HOST)
+            .map(|h| h.to_str().unwrap_or("(unreadable)").to_string())
+            .or_else(|| uri.authority().map(|a| a.as_str().to_string()));
+        if let Some(host) = host {
+            if !host_allowed(&host, &self.hosts) {
+                return Some(shown_name(&host));
+            }
+        }
+        if let Some(fwd) = forwarded_host(headers).filter(|_| self.listed(peer)) {
+            if !host_allowed(fwd, &self.hosts) {
+                return Some(shown_name(fwd));
+            }
+        }
+        None
+    }
+
+    /// Whether a browser request may go through ([`origin_allowed`]), with `X-Forwarded-Host`
+    /// counted only from a listed peer.
+    pub fn origin_ok(&self, peer: IpAddr, headers: &HeaderMap) -> bool {
+        origin_allowed(headers, self.listed(peer))
     }
 
     /// Whether `peer` may use the engine.
@@ -181,10 +329,44 @@ fn origin_authority(origin: &str) -> Option<String> {
     Some(rest.split('/').next().unwrap_or("").to_ascii_lowercase())
 }
 
+/// A name as the refusal shows it: no port, at most 100 characters.
+fn shown_name(host: &str) -> String {
+    let name = name_of(host);
+    let name = if name.is_empty() { host.trim() } else { &name };
+    name.chars().take(100).collect()
+}
+
+/// The first `X-Forwarded-Host` value (`a, b`: `a` is what the client asked for).
+fn forwarded_host(headers: &HeaderMap) -> Option<&str> {
+    headers
+        .get("x-forwarded-host")?
+        .to_str()
+        .ok()?
+        .split(',')
+        .next()
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+}
+
+/// The 403 for a name the engine does not answer to: the name, and the one setting that admits it.
+pub fn host_refusal(name: &str) -> Response {
+    crate::api_err(
+        StatusCode::FORBIDDEN,
+        "host_not_allowed",
+        format!(
+            "this engine does not answer to the name {name}. If {name} is your own server (a \
+             reverse proxy), restart the engine with {ALLOW_HOST_ENV}={name}. Other names on the \
+             internet are refused so that a web page cannot reach the engine by pointing its own \
+             name at it. Addresses, localhost, .local names and one-word names work without it."
+        ),
+    )
+}
+
 /// Whether a browser request may go through: no `Origin` (not a cross-site fetch, or not a
 /// browser), the app's own (`crate::ALLOWED_ORIGINS`), or the engine's own page (the `Origin`
-/// names the `Host` the request was sent to).
-pub fn origin_allowed(headers: &HeaderMap) -> bool {
+/// names the `Host` the request was sent to, or the `X-Forwarded-Host` of a trusted proxy when
+/// `trust_forwarded`). The `Host` itself is checked by [`NetConfig::refused_host`].
+pub fn origin_allowed(headers: &HeaderMap, trust_forwarded: bool) -> bool {
     let Some(origin) = headers.get(header::ORIGIN) else {
         return true;
     };
@@ -197,18 +379,14 @@ pub fn origin_allowed(headers: &HeaderMap) -> bool {
     let Some(o) = origin_authority(origin).filter(|o| !o.is_empty()) else {
         return false;
     };
-    // `X-Forwarded-Host`: the name a reverse proxy was reached by. A page cannot set it on a
-    // request to another site (a custom header needs a CORS preflight, which fails).
-    [header::HOST.as_str(), "x-forwarded-host"]
-        .iter()
-        .filter_map(|n| headers.get(*n).and_then(|h| h.to_str().ok()))
-        .any(|h| {
-            h.split(',')
-                .next()
-                .unwrap_or("")
-                .trim()
-                .eq_ignore_ascii_case(&o)
-        })
+    // `X-Forwarded-Host`: the name a reverse proxy was reached by, believed from a proxy listed
+    // in `PS4UPLOAD_ALLOW_IP` only (a page on a re-pointed name can set it itself).
+    let host = headers.get(header::HOST).and_then(|h| h.to_str().ok());
+    let fwd = forwarded_host(headers).filter(|_| trust_forwarded);
+    [host, fwd]
+        .into_iter()
+        .flatten()
+        .any(|h| h.trim().eq_ignore_ascii_case(&o))
 }
 
 /// The layer in front of every route. See the module comment.
@@ -236,7 +414,16 @@ pub(crate) async fn guard(
             ),
         );
     }
-    if !origin_allowed(req.headers()) {
+    if let Some(name) = cfg.refused_host(peer.ip(), req.uri(), req.headers()) {
+        ps4upload_core::clog!(
+            Warn,
+            "net",
+            "refused {} for the name {name}: not in {ALLOW_HOST_ENV}",
+            req.uri().path()
+        );
+        return host_refusal(&name);
+    }
+    if !cfg.origin_ok(peer.ip(), req.headers()) {
         return crate::api_err(
             StatusCode::FORBIDDEN,
             "not_allowed",
@@ -309,6 +496,7 @@ mod tests {
         let lan = NetConfig {
             allow: parse_allow_ips("192.168.1.0/24").into(),
             base: String::new(),
+            ..Default::default()
         };
         assert!(lan.peer_allowed("192.168.1.20".parse().unwrap()));
         assert!(!lan.peer_allowed("10.0.0.2".parse().unwrap()));
@@ -353,26 +541,118 @@ mod tests {
 
     #[test]
     fn only_the_engines_own_page_and_the_app_may_call_from_a_browser() {
-        assert!(origin_allowed(&headers(None, "127.0.0.1:19123")));
-        assert!(origin_allowed(&headers(
-            Some("tauri://localhost"),
-            "127.0.0.1:19123"
-        )));
-        assert!(origin_allowed(&headers(
-            Some("http://nas.local:19123"),
-            "NAS.local:19123"
-        )));
-        assert!(!origin_allowed(&headers(
-            Some("https://evil.example"),
-            "127.0.0.1:19123"
-        )));
-        assert!(!origin_allowed(&headers(Some("null"), "127.0.0.1:19123")));
-        assert!(!origin_allowed(&headers(
-            Some("http://nas.local:8080"),
-            "nas.local:19123"
-        )));
+        let ok = |o: Option<&str>, h: &str| origin_allowed(&headers(o, h), false);
+        assert!(ok(None, "127.0.0.1:19123"));
+        assert!(ok(Some("tauri://localhost"), "127.0.0.1:19123"));
+        assert!(ok(Some("http://tauri.localhost"), "127.0.0.1:19123"));
+        assert!(ok(Some("http://nas.local:19123"), "NAS.local:19123"));
+        assert!(!ok(Some("https://evil.example"), "127.0.0.1:19123"));
+        assert!(!ok(Some("null"), "127.0.0.1:19123"));
+        assert!(!ok(Some("http://nas.local:8080"), "nas.local:19123"));
         let mut proxied = headers(Some("https://ps4.example"), "127.0.0.1:19123");
         proxied.insert("x-forwarded-host", HeaderValue::from_static("ps4.example"));
-        assert!(origin_allowed(&proxied));
+        assert!(origin_allowed(&proxied, true));
+        // From a peer that is not a listed proxy the header counts for nothing.
+        assert!(!origin_allowed(&proxied, false));
+    }
+
+    fn cfg(allow: &str, hosts: &str) -> NetConfig {
+        NetConfig {
+            allow: parse_allow_ips(allow).into(),
+            base: String::new(),
+            hosts: Arc::new(HostRules::parse(hosts)),
+        }
+    }
+
+    fn refused(c: &NetConfig, peer: &str, h: &HeaderMap) -> Option<String> {
+        c.refused_host(peer.parse().unwrap(), &Uri::from_static("/api/version"), h)
+    }
+
+    #[test]
+    fn names_a_page_cannot_re_point_are_answered() {
+        let rules = HostRules::default();
+        for host in [
+            // The desktop app and phone builds (the engine by address), the dev server.
+            "127.0.0.1:19123",
+            "localhost:19123",
+            "app.localhost",
+            "[::1]:19123",
+            // The web UI or Minion by the computer's LAN address, PS4UPLOAD_BIND's address.
+            "192.168.1.10:19123",
+            "[fe80::1]:19123",
+            "0.0.0.0:19123",
+            // Names public DNS never answers.
+            "nas",
+            "NAS.local.",
+            "nas.lan:19123",
+            "box.home.arpa",
+            "pc.tailnet.ts.net",
+        ] {
+            assert!(host_allowed(host, &rules), "{host}");
+        }
+        for host in [
+            "evil.example",
+            "evil.example:19123",
+            "127.0.0.1.evil.example",
+            "localhost.evil.example",
+            "ts.net",
+            "",
+            ":19123",
+        ] {
+            assert!(!host_allowed(host, &rules), "{host}");
+        }
+        let rules = HostRules::parse(" ps4.example.com , *.home.example ,");
+        assert!(host_allowed("PS4.example.com:443", &rules));
+        assert!(host_allowed("home.example", &rules));
+        assert!(host_allowed("a.b.home.example", &rules));
+        assert!(!host_allowed("xhome.example", &rules));
+        assert!(!host_allowed("example.com", &rules));
+        assert!(host_allowed("anything.example", &HostRules::parse("*")));
+    }
+
+    #[test]
+    fn a_page_that_re_pointed_its_name_at_this_computer_is_refused() {
+        let c = NetConfig::default();
+        // Same origin to the browser: only the name gives it away.
+        let rebound = headers(Some("http://evil.example:19123"), "evil.example:19123");
+        assert!(origin_allowed(&rebound, false));
+        assert_eq!(
+            refused(&c, "127.0.0.1", &rebound).as_deref(),
+            Some("evil.example")
+        );
+        // Without an Origin as well (a form post, an image).
+        assert!(refused(&c, "127.0.0.1", &headers(None, "evil.example")).is_some());
+        // The app's own window and a script with no Host header pass.
+        let app = headers(Some("tauri://localhost"), "127.0.0.1:19123");
+        assert_eq!(refused(&c, "127.0.0.1", &app), None);
+        assert_eq!(refused(&c, "127.0.0.1", &HeaderMap::new()), None);
+        // Listed, the name is the owner's.
+        let own = cfg("", "evil.example");
+        assert_eq!(refused(&own, "127.0.0.1", &rebound), None);
+    }
+
+    #[test]
+    fn forwarded_host_counts_only_from_a_listed_proxy() {
+        let mut h = headers(Some("https://ps4.example.com"), "127.0.0.1:19123");
+        h.insert(
+            "x-forwarded-host",
+            HeaderValue::from_static("ps4.example.com"),
+        );
+        // The proxy on 10.0.0.2, listed; its public name listed too.
+        let c = cfg("10.0.0.2", "ps4.example.com");
+        assert_eq!(refused(&c, "10.0.0.2", &h), None);
+        assert!(c.origin_ok("10.0.0.2".parse().unwrap(), &h));
+        // A page on this computer that set the header itself: ignored, so its Origin no longer
+        // matches anything.
+        assert!(!c.origin_ok("127.0.0.1".parse().unwrap(), &h));
+        // A listed proxy reached by a name nobody listed (rebinding through the proxy).
+        let mut evil = headers(Some("http://evil.example"), "127.0.0.1:19123");
+        evil.insert("x-forwarded-host", HeaderValue::from_static("evil.example"));
+        assert_eq!(
+            refused(&c, "10.0.0.2", &evil).as_deref(),
+            Some("evil.example")
+        );
+        assert_eq!(refused(&c, "127.0.0.1", &evil), None);
+        assert!(!c.origin_ok("127.0.0.1".parse().unwrap(), &evil));
     }
 }

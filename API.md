@@ -3,7 +3,13 @@
 The engine serves this on `http://127.0.0.1:19123` (`PS4UPLOAD_ENGINE_PORT`). No auth; loopback
 only, unless a self-hosted engine listens on the network (`PS4UPLOAD_BIND`) and lets other
 computers in (`PS4UPLOAD_ALLOW_IP`); anyone else gets 403 `not_allowed`, and so does a browser
-request from another site. `PS4UPLOAD_BASE_URL=/ps4` puts every route below `/ps4`. The Docker
+request from another site. Every request must also name the engine by a name a web page cannot
+point at it: an address, `localhost`, a one-word name or one under `.local`, `.lan`,
+`.home.arpa`, `.internal` or `ts.net`, or a name in `PS4UPLOAD_ALLOW_HOST` (comma-separated:
+`ps4.example.com`, `*.example.com`, `*`). Any other name gets 403 `host_not_allowed`. Behind a
+reverse proxy on your own domain, list that domain there; `X-Forwarded-Host` counts only from a
+proxy whose address is in `PS4UPLOAD_ALLOW_IP` (list `127.0.0.1` for a proxy on the same
+computer). `PS4UPLOAD_BASE_URL=/ps4` puts every route below `/ps4`. The Docker
 web UI image also serves the app at `/` (README, "Docker / web UI"). JSON in and out unless noted. Errors: HTTP 4xx/5xx with `{"error": "<plain message>",
 "reason": "<token>"}`. `reason` tokens the app acts on: `helper_not_running`, `not_paired`,
 `unsupported` (HTTP 501: the helper doesn't have it), `busy`, `bad_request`, `not_found`,
@@ -84,7 +90,7 @@ the app. A source is a GitHub repository (releases from `api.github.com`) or a G
 (any other host, `/api/v1/repos/<owner>/<repo>/releases`; `http://host:port/owner/repo` for one
 on the local network without TLS). A release's file is the asset whose name holds `asset_hint`
 (the catalog's names the PS4 build, like `ftpsrv-ps4.elf`), else the first `.elf`, else `.bin`; the
-newest full release first. Downloads go to the data folder's `payloads/<id>/<tag>/`, the last 3 of
+newest full release first. Downloads go to the data folder's `payloads/<id>/<tag>-<hash>/` (the tag made safe for a folder name, and 8 hex digits of its SHA-256), the last 3 of
 each source kept; repository failures are 502 `repos_unreachable`. Not tried on a PS4 yet.
 
 ## Files on the PS4
@@ -543,9 +549,9 @@ a 5 GB game installed in about 40 s; an installed package answers 0x80990088.
 | Route | Answer |
 |---|---|
 | `GET /api/ps4/saves?addr=` | `{"titles":[{"user":"10c8cf6e","title_id","size","saves":[{"name","size","complete"}]}]}` |
-| `POST /api/ps4/saves/backup` `{"addr","title_id","dest"?}` | `{"ok":true,"title_id","folder","files","bytes"}`: every save of the title into `<dest or data folder/save-backups>/<title>/<YYYYMMDD-HHMMSS>/<user>/` plus `backup.json` |
+| `POST /api/ps4/saves/backup` `{"addr","title_id","dest"?}` | `{"ok":true,"title_id","folder","files","bytes"}`: every save of the title into `<dest or data folder/save-backups>/<title>/<YYYYMMDD-HHMMSS>/<user>/` plus `backup.json`. A half of a save the PS4 does not have leaves no file |
 
-| `POST /api/ps4/saves/restore` `{"addr","title_id","folder":"<a backup folder>"}` | `{"ok":true,"title_id","safety_backup","transfers":[ids],"users":[..],"skipped":[{"user","why"}]}`; a game running: 409 `game_running`; nothing that fits: 400 `nothing_to_restore` |
+| `POST /api/ps4/saves/restore` `{"addr","title_id","folder":"<a backup folder>"}` | `{"ok":true,"title_id","safety_backup","transfers":[ids],"users":[..],"skipped":[{"user","why"}]}`; a game running: 409 `game_running`; nothing that fits: 400 `nothing_to_restore`; a backup of another game (its `backup.json`, else the folder it is in, names the title): 400 `wrong_title` |
 
 Saves are `/user/home/<user>/savedata/<title>/sdimg_<name>` (the encrypted image) and
 `<name>.bin` (its key). A backup copies them as they are, read-only on the PS4; it goes back to the
@@ -616,9 +622,9 @@ about for a minute stops. Not tried on a PS4 yet.
 | Route | Answer |
 |---|---|
 | `POST /api/ps4/cleanup/scan` `{"addr"}` | the scan's status (as disk usage's), with its `id`; another walk on this PS4: 409 `busy` |
-| `GET /api/ps4/cleanup/scan/{id}` | the status; once done also `"items":[{"path","kind":"package"\|"partial"\|"empty_folder","size","mtime"}],"total_bytes"` |
+| `GET /api/ps4/cleanup/scan/{id}` | the status; once done also `"items":[{"path","kind":"package"\|"partial"\|"empty_folder","size","mtime"}],"total_bytes"`. An `.ava-part` that an upload from this engine is still writing, waits to write or will resume into is not listed |
 | `POST /api/ps4/cleanup/scan/{id}/cancel` | the status, with what was found so far |
-| `POST /api/ps4/cleanup/delete` `{"addr","paths":[...]}` | `{"jobs":[{"path","job"}],"refused":[{"path","reason":"not_allowed"}]}`: one delete job each (see Jobs) |
+| `POST /api/ps4/cleanup/delete` `{"addr","paths":[...]}` | `{"jobs":[{"path","job"}],"refused":[{"path","reason":"not_allowed"\|"busy"}]}`: one delete job each (see Jobs); `busy` is an `.ava-part` an upload is still using |
 
 The scan walks `/data` (12 folders deep, 50,000 folders, 5 minutes at most) and lists `.pkg` files
 (installing copies the game, so the file is not needed afterwards), unfinished uploads (a

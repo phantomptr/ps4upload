@@ -33,6 +33,9 @@ services:
       # PS4UPLOAD_ENGINE_PORT: "19123"
       # Behind a reverse proxy at a path, such as https://home.example/ps4/:
       # PS4UPLOAD_BASE_URL: "/ps4"
+      # A reverse proxy on your own domain: the names the engine answers to besides its address,
+      # localhost and local names such as nas.local (comma-separated, *.example.com for all below).
+      # PS4UPLOAD_ALLOW_HOST: "home.example"
       # Minion (the PS4's own browser): turn it on in the web UI under Settings, then open
       # http://<this server's LAN address>:19123/minion on the PS4.
 

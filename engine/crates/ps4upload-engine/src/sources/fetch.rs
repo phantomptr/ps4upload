@@ -63,6 +63,21 @@ struct Job {
     view: Mutex<View>,
     done: AtomicU64,
     cancel: AtomicBool,
+    /// When it ended (done, failed or cancelled): kept [`KEEP_FINISHED`] after that.
+    ended: Mutex<Option<std::time::Instant>>,
+}
+
+/// How long a fetch that ended can still be asked about.
+const KEEP_FINISHED: std::time::Duration = std::time::Duration::from_secs(60 * 60);
+
+/// Forgets the fetches that ended more than `keep` ago.
+fn prune(map: &mut HashMap<String, Arc<Job>>, keep: std::time::Duration) {
+    map.retain(|_, j| {
+        j.ended
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .is_none_or(|at| at.elapsed() < keep)
+    });
 }
 
 fn jobs() -> &'static Mutex<HashMap<String, Arc<Job>>> {
@@ -294,11 +309,13 @@ pub async fn start(Json(b): Json<FetchBody>) -> Response {
         }),
         done: AtomicU64::new(0),
         cancel: AtomicBool::new(false),
+        ended: Mutex::new(None),
     });
-    jobs()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .insert(id.clone(), Arc::clone(&j));
+    {
+        let mut all = jobs().lock().unwrap_or_else(|e| e.into_inner());
+        prune(&mut all, KEEP_FINISHED);
+        all.insert(id.clone(), Arc::clone(&j));
+    }
     ps4upload_core::clog!(
         Info,
         "sources",
@@ -331,6 +348,7 @@ pub async fn start(Json(b): Json<FetchBody>) -> Response {
                 v.error = Some(e);
             }
         }
+        *job.ended.lock().unwrap_or_else(|e| e.into_inner()) = Some(std::time::Instant::now());
     });
     let v = view_of(&j);
     Json(json!({ "id": v.id, "dest": v.dest, "local_path": v.local_path })).into_response()
@@ -498,6 +516,43 @@ mod tests {
         assert!(!releases(Some(T::Failed)));
         assert!(!releases(Some(T::Running)));
         assert!(!releases(Some(T::Queued)));
+    }
+
+    #[test]
+    fn fetches_that_ended_long_ago_are_forgotten() {
+        let job = |ended: Option<std::time::Duration>| {
+            Arc::new(Job {
+                view: Mutex::new(View {
+                    id: String::new(),
+                    src: String::new(),
+                    dest: String::new(),
+                    local_path: String::new(),
+                    state: State::Running,
+                    bytes_done: 0,
+                    bytes_total: 0,
+                    files_done: 0,
+                    files_total: 0,
+                    error: None,
+                }),
+                done: AtomicU64::new(0),
+                cancel: AtomicBool::new(false),
+                ended: Mutex::new(ended.and_then(|ago| std::time::Instant::now().checked_sub(ago))),
+            })
+        };
+        let mut map = HashMap::new();
+        map.insert("running".to_string(), job(None));
+        map.insert(
+            "recent".to_string(),
+            job(Some(std::time::Duration::from_secs(5))),
+        );
+        map.insert(
+            "old".to_string(),
+            job(Some(std::time::Duration::from_secs(7200))),
+        );
+        prune(&mut map, KEEP_FINISHED);
+        let mut left: Vec<_> = map.keys().cloned().collect();
+        left.sort();
+        assert_eq!(left, ["recent", "running"]);
     }
 
     #[test]

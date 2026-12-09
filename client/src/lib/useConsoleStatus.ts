@@ -41,6 +41,22 @@ export function helperState(
   return { up, needsPairing, old, version };
 }
 
+/** Hands out one ticket per request; only the newest one still counts. A reply for a console
+ *  that is no longer selected, or slower than a newer request, is dropped by its ticket. */
+export function latestOnly(): { begin: () => () => boolean; drop: () => void } {
+  let seq = 0;
+  return {
+    begin: () => {
+      const mine = ++seq;
+      return () => mine === seq;
+    },
+    /** Makes every ticket handed out so far stale (the console changed). */
+    drop: () => {
+      seq++;
+    },
+  };
+}
+
 /** The PS4's helper state and drives, asked again every `everyMs` while the page is visible.
  *  `volumes` is null until a running helper answers (and for one without the call). */
 export function useConsoleStatus(
@@ -49,28 +65,41 @@ export function useConsoleStatus(
 ): { status: StatusState; volumes: Volume[] | null; refresh: () => Promise<void> } {
   const [status, setStatus] = useState<StatusState>({ state: "checking" });
   const [volumes, setVolumes] = useState<Volume[] | null>(null);
+  // A slow reply for the previous console (or an older request) must not land on this one.
+  const [latest] = useState(latestOnly);
 
   const read = useCallback(
     async (quiet: boolean) => {
       if (!addr) return;
+      const current = latest.begin();
       if (!quiet) setStatus({ state: "checking" });
       try {
         const s = await getConsoleStatus(addr, { quiet });
+        if (!current()) return;
         setStatus({ state: "done", status: s });
         if (s.helperUp && s.paired !== false) {
-          getVolumes(addr, { quiet }).then(setVolumes, () => setVolumes(null));
+          getVolumes(addr, { quiet }).then(
+            (v) => {
+              if (current()) setVolumes(v);
+            },
+            () => {
+              if (current()) setVolumes(null);
+            },
+          );
         } else {
           setVolumes(null);
         }
       } catch (e) {
+        if (!current()) return;
         setVolumes(null);
         setStatus({ state: "error", error: statusError(e) });
       }
     },
-    [addr],
+    [addr, latest],
   );
 
   useEffect(() => {
+    latest.drop();
     setStatus({ state: "checking" });
     setVolumes(null);
     if (!addr) return;
@@ -82,8 +111,9 @@ export function useConsoleStatus(
     return () => {
       stopped = true;
       clearInterval(timer);
+      latest.drop();
     };
-  }, [addr, everyMs, read]);
+  }, [addr, everyMs, read, latest]);
 
   const refresh = useCallback(() => read(false), [read]);
   return { status, volumes, refresh };

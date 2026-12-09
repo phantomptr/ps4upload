@@ -26,7 +26,7 @@ import { pressesPad, touchAt } from "../lib/rpTouch";
 import { useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
 import { useTvMode } from "../state/tvMode";
-import { ControllerSetup, KeyboardBox, PairAttempts, PasscodeBox } from "./RemotePlayParts";
+import { ControllerSetup, KeyboardBox, PairAttempts, PasscodeBox, StatusFailed } from "./RemotePlayParts";
 
 const fieldClass =
   "min-h-10 rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm placeholder:text-[var(--color-muted)]";
@@ -72,6 +72,10 @@ function RemotePlayView({ addr }: { addr: string }) {
   const tv = useTvMode();
   const [status, setStatus] = useState<RpStatus | null>(null);
   const [error, setError] = useState("");
+  // Reading the state failed: kept apart from an action's error, and cleared by the next read
+  // that works, so a poll that failed once does not stay on screen after the PS4 answers again.
+  const [loadError, setLoadError] = useState("");
+  const [retrying, setRetrying] = useState(false);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState<"" | "pair" | "wake" | "start" | "stop" | "forget">("");
   const [pin, setPin] = useState("");
@@ -84,12 +88,22 @@ function RemotePlayView({ addr }: { addr: string }) {
     try {
       const s = await rpStatus(addr);
       setStatus(s);
+      setLoadError("");
       return s;
     } catch (e) {
-      setError(remotePlayErrorText(tr, e));
+      setLoadError(remotePlayErrorText(tr, e));
       return null;
     }
   }, [addr, tr]);
+
+  const retry = async () => {
+    setRetrying(true);
+    try {
+      await load();
+    } finally {
+      setRetrying(false);
+    }
+  };
 
   useEffect(() => {
     void load();
@@ -190,8 +204,8 @@ function RemotePlayView({ addr }: { addr: string }) {
   if (!status) {
     return (
       <Card>
-        {error ? (
-          <p role="alert" className="text-sm text-[var(--color-bad)]">{error}</p>
+        {loadError || error ? (
+          <StatusFailed error={loadError || error} retrying={retrying} onRetry={() => void retry()} />
         ) : (
           <p className="inline-flex items-center gap-2 text-sm text-[var(--color-muted)]">
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
@@ -204,9 +218,9 @@ function RemotePlayView({ addr }: { addr: string }) {
 
   const messages = (
     <>
-      {error && (
+      {(error || loadError) && (
         <p role="alert" className="whitespace-pre-line text-sm text-[var(--color-bad)]">
-          {error}
+          {[error, loadError].filter(Boolean).join("\n")}
         </p>
       )}
       {notice && <p className="text-sm text-[var(--color-good)]">{notice}</p>}

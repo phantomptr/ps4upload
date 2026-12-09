@@ -80,7 +80,7 @@ fn browser_allowed(headers: &HeaderMap) -> bool {
     if headers.get(header::ORIGIN).is_none() {
         return true;
     }
-    crate::net::origin_allowed(headers) && host_is_local(headers)
+    crate::net::origin_allowed(headers, false) && host_is_local(headers)
 }
 
 /// The request names this computer as its host: localhost, 127.x.x.x or [::1], any port.
@@ -444,8 +444,16 @@ mod tests {
             ("host", "evil.example:19123"),
             ("origin", "http://evil.example:19123"),
         ]);
-        assert!(crate::net::origin_allowed(&rebound));
+        assert!(crate::net::origin_allowed(&rebound, false));
         assert!(!browser_allowed(&rebound));
+        // The engine's guard in front of every route refuses the name too.
+        let cfg = crate::net::NetConfig::default();
+        let uri: axum::http::Uri = "/mcp".parse().unwrap();
+        let peer = std::net::IpAddr::from([127, 0, 0, 1]);
+        assert_eq!(
+            cfg.refused_host(peer, &uri, &rebound).as_deref(),
+            Some("evil.example")
+        );
     }
 
     #[test]

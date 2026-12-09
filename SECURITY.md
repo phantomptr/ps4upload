@@ -40,7 +40,9 @@ pairing, or bugs in the helper's message handling, are in scope.
 
 **The engine.** The engine has no password. It listens on this computer only (127.0.0.1:19123)
 unless `PS4UPLOAD_BIND` says otherwise (the Docker images); then only the addresses in
-`PS4UPLOAD_ALLOW_IP` may use it, and requests from other websites are refused. The package
+`PS4UPLOAD_ALLOW_IP` may use it, and requests from other websites are refused. Every request must
+name the engine by an address, `localhost`, a local-only name (`nas.local`) or a name in
+`PS4UPLOAD_ALLOW_HOST`, so a page that points its own name at the engine is refused too. The package
 server for Stream & install (port 19124) is on the network so the PS4 can download from it; it
 answers only for packages you started installing, each at its own random address. A way past
 those checks is in scope. Anyone they let through can use all of the engine.

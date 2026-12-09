@@ -214,6 +214,48 @@ impl Finder {
     }
 }
 
+/// The folders this engine's uploads to `addr` write into now, or will when they run or resume:
+/// queued, running and paused ones. Their `.ava-part` is not a leftover.
+fn upload_dests(transfers: &crate::transfers::Transfers, addr: &str) -> Vec<String> {
+    use crate::transfers::State;
+    let host = ps4upload_ava1::client::host_of(addr);
+    transfers
+        .list()
+        .into_iter()
+        .filter(|t| matches!(t.state, State::Queued | State::Running | State::Paused))
+        .filter(|t| ps4upload_ava1::client::host_of(&t.addr) == host)
+        .map(|t| {
+            let d = t.dest.trim_end_matches('/');
+            if d.is_empty() {
+                "/".to_string()
+            } else {
+                d.to_string()
+            }
+        })
+        .collect()
+}
+
+/// `items` without the unfinished uploads an upload in `dests` is still writing (or will resume
+/// into): `<dest>.ava-part`, anything inside `dest`, and a staged folder `dest` itself is in.
+fn without_uploads_in_progress(items: Vec<Item>, dests: &[String]) -> Vec<Item> {
+    items
+        .into_iter()
+        .filter(|i| {
+            if i.kind != Kind::Partial {
+                return true;
+            }
+            let base = if ends_with_ci(&i.path, PART_SUFFIX) {
+                &i.path[..i.path.len() - PART_SUFFIX.len()]
+            } else {
+                i.path.as_str()
+            };
+            !dests
+                .iter()
+                .any(|d| d == "/" || under(base, d, false) || under(d, base, false))
+        })
+        .collect()
+}
+
 #[derive(Deserialize)]
 pub struct CleanupScanBody {
     #[serde(alias = "host", alias = "console")]
@@ -234,6 +276,7 @@ pub async fn scan(State(st): State<AppState>, Json(b): Json<CleanupScanBody>) ->
         Err(r) => return *r,
     };
     let job = scan.clone();
+    let transfers = st.transfers.clone();
     tokio::spawn(async move {
         let limits = Limits {
             workers: WORKERS,
@@ -255,7 +298,9 @@ pub async fn scan(State(st): State<AppState>, Json(b): Json<CleanupScanBody>) ->
         .await;
         let result = match r {
             Ok(partial) => {
-                let items = finder.finish();
+                // Uploads that run, wait or are paused now, as the scan ends.
+                let dests = upload_dests(&transfers, &job.addr);
+                let items = without_uploads_in_progress(finder.finish(), &dests);
                 let total: u64 = items.iter().map(|i| i.size).sum();
                 ps4upload_core::clog!(
                     Info,
@@ -331,10 +376,24 @@ pub async fn delete(State(st): State<AppState>, Json(b): Json<CleanupDeleteBody>
     };
     let mut jobs = Vec::new();
     let mut refused = Vec::new();
+    let dests = upload_dests(&st.transfers, &addr);
     for path in paths {
         let path = path.trim().to_string();
         if !cleanup_may_delete(&path) {
             refused.push(json!({ "path": path, "reason": "not_allowed" }));
+            continue;
+        }
+        // An unfinished upload this engine is still writing (or will resume) since the scan.
+        let partial = Item {
+            path: path.clone(),
+            kind: Kind::Partial,
+            size: 0,
+            mtime: 0,
+        };
+        if ends_with_ci(&path, PART_SUFFIX)
+            && without_uploads_in_progress(vec![partial], &dests).is_empty()
+        {
+            refused.push(json!({ "path": path, "reason": "busy" }));
             continue;
         }
         let args = json!({ "path": path }).to_string();
@@ -467,6 +526,36 @@ mod tests {
             ]
         );
         assert_eq!(items[3].mtime, 9);
+    }
+
+    #[test]
+    fn an_upload_still_writing_is_no_leftover() {
+        let item = |path: &str, kind| Item {
+            path: path.into(),
+            kind,
+            size: 1,
+            mtime: 0,
+        };
+        let items = vec![
+            item("/data/games/Movie.mkv.ava-part", Kind::Partial),
+            item("/data/games/Big.ava-part", Kind::Partial),
+            item("/data/old/Stale.bin.ava-part", Kind::Partial),
+            item("/data/games/Old.pkg", Kind::Package),
+        ];
+        let dests = vec!["/data/games/Big".to_string(), "/data/games".to_string()];
+        let left: Vec<String> = without_uploads_in_progress(items.clone(), &dests)
+            .into_iter()
+            .map(|i| i.path)
+            .collect();
+        assert_eq!(
+            left,
+            ["/data/old/Stale.bin.ava-part", "/data/games/Old.pkg"]
+        );
+        // A staged folder the upload's destination is inside.
+        let left = without_uploads_in_progress(items.clone(), &["/data/games/Big/sub".into()]);
+        assert!(!left.iter().any(|i| i.path == "/data/games/Big.ava-part"));
+        // No upload: every leftover shows.
+        assert_eq!(without_uploads_in_progress(items.clone(), &[]), items);
     }
 
     #[test]

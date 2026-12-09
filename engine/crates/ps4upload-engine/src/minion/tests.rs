@@ -192,10 +192,10 @@ async fn send(
     headers: &[(&str, &str)],
     form: Option<&str>,
 ) -> Got {
-    let mut b = axum::http::Request::builder()
-        .method(method)
-        .uri(uri)
-        .header(header::HOST, "127.0.0.1:19123");
+    let mut b = axum::http::Request::builder().method(method).uri(uri);
+    if !headers.iter().any(|(k, _)| k.eq_ignore_ascii_case("host")) {
+        b = b.header(header::HOST, "127.0.0.1:19123");
+    }
     for (k, v) in headers {
         b = b.header(*k, *v);
     }
@@ -280,6 +280,7 @@ async fn only_this_computer_until_minion_is_on() {
         NetConfig {
             allow: parse_allow_ips("192.168.1.0/24").into(),
             base: String::new(),
+            ..Default::default()
         },
     );
     let ok = send(
@@ -310,6 +311,41 @@ async fn a_page_on_another_site_is_refused() {
 }
 
 #[tokio::test]
+async fn a_page_that_re_pointed_its_name_here_is_refused() {
+    let t = on();
+    // Minion's PS4 opens the pages by the computer's address.
+    let ps4 = send(
+        &t.app,
+        Method::GET,
+        "/minion",
+        PS4,
+        &[("host", "192.168.1.10:19123")],
+        None,
+    )
+    .await;
+    assert_eq!(ps4.status, StatusCode::OK);
+    // A page on this computer whose own name now points here.
+    let rebound = send(
+        &t.app,
+        Method::POST,
+        "/minion/power/confirm",
+        LOCAL,
+        &[
+            ("host", "evil.example:19123"),
+            ("origin", "http://evil.example:19123"),
+        ],
+        Some("op=rest"),
+    )
+    .await;
+    assert_eq!(rebound.status, StatusCode::FORBIDDEN);
+    assert!(
+        rebound.text.contains("PS4UPLOAD_ALLOW_HOST"),
+        "{}",
+        rebound.text
+    );
+}
+
+#[tokio::test]
 async fn minions_ps4_reaches_the_pages_and_never_the_api() {
     let mut st = crate::tests::state(None);
     st.minion = Arc::new(minion_on(PS4));
@@ -333,6 +369,7 @@ async fn pages_follow_the_url_prefix() {
         NetConfig {
             allow: Vec::new().into(),
             base: "/ps4".into(),
+            ..Default::default()
         },
     );
     let r = get(&t, "/ps4/minion/power").await;
@@ -1022,6 +1059,7 @@ async fn the_whole_engine_below_a_prefix_serves_both() {
     let cfg = NetConfig {
         allow: Vec::new().into(),
         base: "/ps4".into(),
+        ..Default::default()
     };
     let app = crate::app(st, &cfg);
     let page = send(&app, Method::GET, "/ps4/minion/language", LOCAL, &[], None).await;

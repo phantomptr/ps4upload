@@ -1,6 +1,8 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { activateFocusTrap, initialFocus } from "../lib/focusTrap";
 
-/** A small modal: a title, its content, Escape or the backdrop closes it. */
+/** A small modal: a title, its content, Escape or the backdrop closes it. Tab and Shift+Tab stay
+ *  inside it (lib/focusTrap), and focus goes back to what had it when it closes. */
 export function Dialog({
   title,
   onClose,
@@ -18,17 +20,14 @@ export function Dialog({
   }, [onClose]);
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
-    const first = ref.current?.querySelector<HTMLElement>(
-      "input, textarea, button",
-    );
-    first?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeRef.current();
-    };
-    document.addEventListener("keydown", onKey);
+    if (ref.current) initialFocus(ref.current).focus({ preventScroll: true });
+    // Only the topmost dialog acts on Tab and Escape: one opened from inside another closes alone.
+    const release = activateFocusTrap(() => ref.current, document, {
+      onEscape: () => closeRef.current(),
+    });
     return () => {
-      document.removeEventListener("keydown", onKey);
-      prev?.focus?.();
+      release();
+      prev?.focus?.({ preventScroll: true });
     };
   }, []);
   return (
@@ -43,7 +42,8 @@ export function Dialog({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="surface-panel surface-float w-full max-w-md p-5 shadow-[var(--shadow-2)]"
+        tabIndex={-1}
+        className="surface-panel surface-float w-full max-w-md p-5 shadow-[var(--shadow-2)] outline-none"
       >
         <h2 className="mb-3 text-base font-semibold">{title}</h2>
         {children}

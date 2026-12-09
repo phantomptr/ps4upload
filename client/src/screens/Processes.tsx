@@ -17,7 +17,7 @@ import { Toggle } from "../components/Toggle";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { logAction } from "../lib/appLog";
 import { errorText, needsConnection } from "../lib/errorText";
-import { guardKey, stopWarningKey, visibleProcesses, type ProcessSort } from "../lib/processes";
+import { guardKey, stopThenReload, stopWarningKey, visibleProcesses, type ProcessSort } from "../lib/processes";
 import { errorWords, useActivity } from "../state/activity";
 import type { SavedConsole } from "../state/consoles";
 import { useTr } from "../state/lang";
@@ -103,21 +103,25 @@ function ProcessList({ ps4 }: { ps4: SavedConsole }) {
     logAction(`processes: stop ${p.pid} (${p.name})`);
     const { start, finish } = useActivity.getState();
     const act = start("process_kill", p.name || String(p.pid), { addr: ps4.addr, detail: `pid ${p.pid}` });
-    try {
-      await killProcess(ps4.addr, p.pid, p.name);
-      finish(act, "done");
-      setNotice(tr("proc_stopped", { name: p.name, pid: p.pid }));
-    } catch (e) {
+    // The list reloads first (which clears its own error), then the stop's outcome is shown: a
+    // failed stop used to be wiped by that reload.
+    const out = await stopThenReload(
+      () => killProcess(ps4.addr, p.pid, p.name),
+      load,
       // Already gone is what was asked for.
-      if (e instanceof EngineError && e.reason === "not_found") {
-        finish(act, "done");
-        setNotice(tr("proc_already_gone", { name: p.name }));
-      } else {
-        finish(act, "failed", { error: errorWords(e) });
-        setError(failure(tr, e));
-      }
+      (e) => e instanceof EngineError && e.reason === "not_found",
+    );
+    if (out.kind === "failed") {
+      finish(act, "failed", { error: errorWords(out.error) });
+      setError(failure(tr, out.error));
+    } else {
+      finish(act, "done");
+      setNotice(
+        out.kind === "gone"
+          ? tr("proc_already_gone", { name: p.name })
+          : tr("proc_stopped", { name: p.name, pid: p.pid }),
+      );
     }
-    void load();
   };
 
   const shown = procs ? visibleProcesses(procs, { showSystem, filter, sort }) : [];

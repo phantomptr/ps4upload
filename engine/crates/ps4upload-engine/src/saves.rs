@@ -169,24 +169,44 @@ pub struct BackupBody {
     dest: Option<String>,
 }
 
-/// Copies one console file to `to`, in pieces; returns the bytes written.
+/// Copies one console file to `to`, in pieces; returns the bytes written. `to` is made only once
+/// the first piece was read, and removed again when a later one fails: a half of a save the PS4
+/// does not have must leave no empty file that a restore would then upload.
 async fn copy_file(c: &Client, addr: &str, from: &str, to: &Path) -> Result<u64, String> {
-    let mut f = tokio::fs::File::create(to)
-        .await
-        .map_err(|e| format!("{}: {e}", to.display()))?;
+    let mut f: Option<tokio::fs::File> = None;
     let mut off = 0u64;
-    loop {
-        let r = c
-            .fs_read_flags(addr, from, off, gen::FS_READ_MAX, gen::FSR_UNSAFE)
-            .await
-            .map_err(|e| format!("{from}: {e}"))?;
-        f.write_all(&r.data).await.map_err(|e| e.to_string())?;
-        off += r.data.len() as u64;
-        if r.eof != 0 || r.data.is_empty() {
-            break;
+    let copied = async {
+        loop {
+            let r = c
+                .fs_read_flags(addr, from, off, gen::FS_READ_MAX, gen::FSR_UNSAFE)
+                .await
+                .map_err(|e| format!("{from}: {e}"))?;
+            let file = match &mut f {
+                Some(file) => file,
+                None => f.insert(
+                    tokio::fs::File::create(to)
+                        .await
+                        .map_err(|e| format!("{}: {e}", to.display()))?,
+                ),
+            };
+            file.write_all(&r.data).await.map_err(|e| e.to_string())?;
+            off += r.data.len() as u64;
+            if r.eof != 0 || r.data.is_empty() {
+                break;
+            }
+        }
+        match &mut f {
+            Some(file) => file.flush().await.map_err(|e| e.to_string()),
+            None => Ok(()),
         }
     }
-    f.flush().await.map_err(|e| e.to_string())?;
+    .await;
+    if let Err(e) = copied {
+        if f.take().is_some() {
+            let _ = tokio::fs::remove_file(to).await;
+        }
+        return Err(e);
+    }
     Ok(off)
 }
 
@@ -307,6 +327,24 @@ pub struct RestoreBody {
     folder: Option<String>,
 }
 
+/// The game a backup folder holds saves of: `title_id` in its `backup.json`, else the name of the
+/// folder it is in (`<title>/<date-time>/`, as backups are laid out). None when neither says.
+pub fn backup_title(folder: &Path) -> Option<String> {
+    let from_manifest = std::fs::read(folder.join("backup.json"))
+        .ok()
+        .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+        .and_then(|m| m.get("title_id")?.as_str().map(str::to_string))
+        .filter(|t| crate::games::title_id_ok(t));
+    from_manifest.or_else(|| {
+        folder
+            .parent()?
+            .file_name()?
+            .to_str()
+            .filter(|t| crate::games::title_id_ok(t))
+            .map(str::to_string)
+    })
+}
+
 /// The save files of one user folder in a backup: `sdimg_<name>` and `<name>.bin`, nothing else.
 pub fn restorable_files(dir: &Path) -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = std::fs::read_dir(dir)
@@ -348,6 +386,24 @@ pub async fn restore(State(st): State<AppState>, Json(b): Json<RestoreBody>) -> 
             "folder is a backup folder on this computer",
         );
     };
+    // Another game's saves would go into this game's save folder.
+    match backup_title(&folder) {
+        Some(t) if t.eq_ignore_ascii_case(&tid) => {}
+        Some(t) => {
+            return api_err(
+                StatusCode::BAD_REQUEST,
+                "wrong_title",
+                format!("this backup holds saves of {t}, not {tid}"),
+            )
+        }
+        None => {
+            return api_err(
+                StatusCode::BAD_REQUEST,
+                "wrong_title",
+                format!("this folder is not a save backup of {tid}"),
+            )
+        }
+    }
     let Some(c) = st.client.clone() else {
         return no_client();
     };
