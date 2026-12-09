@@ -2535,6 +2535,7 @@ const id: Translations = {
   theme_oled_hint: "Gelap di atas hitam murni, agar piksel layar OLED tetap mati.",
   ui_scale_default_word: "bawaan",
   theme_system_hint: "Terang atau gelap, mengikuti perangkat ini.",
+  install_drop_title: "Letakkan atau pilih paket PS4 (.pkg)",
 };
 
 export default id;

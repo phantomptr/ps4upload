@@ -2535,6 +2535,7 @@ const ko: Translations = {
   theme_oled_hint: "완전한 검정 위의 다크 테마로, OLED 화면의 픽셀이 꺼진 상태로 유지됩니다.",
   ui_scale_default_word: "기본값",
   theme_system_hint: "이 기기에 맞춰 밝게 또는 어둡게.",
+  install_drop_title: "PS4 패키지(.pkg)를 끌어다 놓거나 선택하세요",
 };
 
 export default ko;

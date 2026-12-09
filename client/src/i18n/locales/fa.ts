@@ -2535,6 +2535,7 @@ const fa: Translations = {
   theme_oled_hint: "تیره روی سیاه خالص، تا پیکسل‌های صفحهٔ OLED خاموش بمانند.",
   ui_scale_default_word: "پیش‌فرض",
   theme_system_hint: "روشن یا تیره، مطابق این دستگاه.",
+  install_drop_title: "بسته‌های PS4 (‎.pkg) را اینجا رها کنید یا انتخاب کنید",
 };
 
 export default fa;

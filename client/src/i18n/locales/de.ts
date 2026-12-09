@@ -2535,6 +2535,7 @@ const de: Translations = {
   theme_oled_hint: "Dunkel auf reinem Schwarz, damit die Pixel eines OLED-Bildschirms aus bleiben.",
   ui_scale_default_word: "Standard",
   theme_system_hint: "Hell oder dunkel, wie dieses Gerät.",
+  install_drop_title: "PS4-Pakete (.pkg) hier ablegen oder auswählen",
 };
 
 export default de;

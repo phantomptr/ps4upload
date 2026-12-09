@@ -2535,6 +2535,7 @@ const th: Translations = {
   theme_oled_hint: "ธีมมืดบนพื้นดำสนิท เพื่อให้พิกเซลของจอ OLED ดับอยู่",
   ui_scale_default_word: "ค่าเริ่มต้น",
   theme_system_hint: "สว่างหรือมืด ตามอุปกรณ์นี้",
+  install_drop_title: "วางหรือเลือกแพ็กเกจ PS4 (.pkg)",
 };
 
 export default th;

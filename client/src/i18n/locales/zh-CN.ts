@@ -2535,6 +2535,7 @@ const zhCN: Translations = {
   theme_oled_hint: "纯黑背景上的深色主题，让 OLED 屏幕的像素保持关闭。",
   ui_scale_default_word: "默认",
   theme_system_hint: "浅色或深色，跟随此设备。",
+  install_drop_title: "拖放或选择 PS4 安装包（.pkg）",
 };
 
 export default zhCN;

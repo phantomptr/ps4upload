@@ -2535,6 +2535,7 @@ const hi: Translations = {
   theme_oled_hint: "शुद्ध काले पर गहरा थीम, ताकि OLED स्क्रीन के पिक्सेल बंद रहें।",
   ui_scale_default_word: "डिफ़ॉल्ट",
   theme_system_hint: "इस डिवाइस के अनुसार हल्का या गहरा।",
+  install_drop_title: "PS4 पैकेज (.pkg) यहाँ छोड़ें या चुनें",
 };
 
 export default hi;

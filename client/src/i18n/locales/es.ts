@@ -2535,6 +2535,7 @@ const es: Translations = {
   theme_oled_hint: "Oscuro sobre negro puro, para que los píxeles de una pantalla OLED queden apagados.",
   ui_scale_default_word: "predeterminado",
   theme_system_hint: "Claro u oscuro, según este dispositivo.",
+  install_drop_title: "Suelta o elige paquetes de PS4 (.pkg)",
 };
 
 export default es;

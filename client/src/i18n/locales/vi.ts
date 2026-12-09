@@ -2535,6 +2535,7 @@ const vi: Translations = {
   theme_oled_hint: "Tối trên nền đen tuyệt đối, để các điểm ảnh của màn hình OLED luôn tắt.",
   ui_scale_default_word: "mặc định",
   theme_system_hint: "Sáng hoặc tối, theo thiết bị này.",
+  install_drop_title: "Thả hoặc chọn gói PS4 (.pkg)",
 };
 
 export default vi;

@@ -2535,6 +2535,7 @@ const ru: Translations = {
   theme_oled_hint: "Тёмная тема на чистом чёрном, чтобы пиксели OLED-экрана оставались выключенными.",
   ui_scale_default_word: "по умолчанию",
   theme_system_hint: "Светлая или тёмная, как на этом устройстве.",
+  install_drop_title: "Перетащите или выберите пакеты PS4 (.pkg)",
 };
 
 export default ru;

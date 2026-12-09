@@ -2535,6 +2535,7 @@ const bn: Translations = {
   theme_oled_hint: "খাঁটি কালোর উপর গাঢ় থিম, যাতে OLED স্ক্রিনের পিক্সেল বন্ধ থাকে।",
   ui_scale_default_word: "ডিফল্ট",
   theme_system_hint: "এই ডিভাইসের মতো হালকা বা গাঢ়।",
+  install_drop_title: "PS4 প্যাকেজ (.pkg) এখানে ছাড়ুন বা বেছে নিন",
 };
 
 export default bn;

@@ -2535,6 +2535,7 @@ const hu: Translations = {
   theme_oled_hint: "Sötét tiszta feketén, így az OLED-kijelző képpontjai kikapcsolva maradnak.",
   ui_scale_default_word: "alapértelmezett",
   theme_system_hint: "Világos vagy sötét, az eszközt követve.",
+  install_drop_title: "Húzz ide vagy válassz PS4-csomagokat (.pkg)",
 };
 
 export default hu;

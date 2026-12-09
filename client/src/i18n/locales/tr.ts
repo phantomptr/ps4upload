@@ -2535,6 +2535,7 @@ const tr: Translations = {
   theme_oled_hint: "Saf siyah üzerinde koyu tema; böylece OLED ekranın pikselleri kapalı kalır.",
   ui_scale_default_word: "varsayılan",
   theme_system_hint: "Bu cihaza göre açık ya da koyu.",
+  install_drop_title: "PS4 paketlerini (.pkg) bırakın ya da seçin",
 };
 
 export default tr;

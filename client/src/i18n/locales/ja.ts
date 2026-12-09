@@ -2535,6 +2535,7 @@ const ja: Translations = {
   theme_oled_hint: "純粋な黒の上のダークテーマ。OLED画面のピクセルを消灯したままにします。",
   ui_scale_default_word: "既定",
   theme_system_hint: "このデバイスに合わせてライトかダーク。",
+  install_drop_title: "PS4 パッケージ（.pkg）をドロップまたは選択",
 };
 
 export default ja;

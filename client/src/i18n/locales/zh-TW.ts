@@ -2535,6 +2535,7 @@ const zhTW: Translations = {
   theme_oled_hint: "純黑背景上的深色主題，讓 OLED 螢幕的像素保持關閉。",
   ui_scale_default_word: "預設",
   theme_system_hint: "淺色或深色，跟隨此裝置。",
+  install_drop_title: "拖放或選擇 PS4 安裝包（.pkg）",
 };
 
 export default zhTW;

@@ -2535,6 +2535,7 @@ const ptBR: Translations = {
   theme_oled_hint: "Escuro sobre preto puro, para os pixels de uma tela OLED ficarem apagados.",
   ui_scale_default_word: "padrão",
   theme_system_hint: "Claro ou escuro, seguindo este aparelho.",
+  install_drop_title: "Solte ou escolha pacotes de PS4 (.pkg)",
 };
 
 export default ptBR;

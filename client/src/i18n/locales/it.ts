@@ -2535,6 +2535,7 @@ const it: Translations = {
   theme_oled_hint: "Scuro su nero puro, così i pixel di uno schermo OLED restano spenti.",
   ui_scale_default_word: "predefinita",
   theme_system_hint: "Chiaro o scuro, come questo dispositivo.",
+  install_drop_title: "Trascina o scegli pacchetti PS4 (.pkg)",
 };
 
 export default it;

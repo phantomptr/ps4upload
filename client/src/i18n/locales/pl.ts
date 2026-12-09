@@ -2535,6 +2535,7 @@ const pl: Translations = {
   theme_oled_hint: "Ciemny na czystej czerni, więc piksele ekranu OLED pozostają wyłączone.",
   ui_scale_default_word: "domyślny",
   theme_system_hint: "Jasny lub ciemny, jak to urządzenie.",
+  install_drop_title: "Upuść lub wybierz pakiety PS4 (.pkg)",
 };
 
 export default pl;

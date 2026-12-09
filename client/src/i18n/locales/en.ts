@@ -2542,6 +2542,7 @@ const en: Translations = {
   theme_oled_hint: "Dark on pure black, so an OLED screen's pixels stay off.",
   ui_scale_default_word: "default",
   theme_system_hint: "Light or dark, following this device.",
+  install_drop_title: "Drop or choose PS4 packages (.pkg)",
 };
 
 export default en;
