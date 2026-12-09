@@ -2627,6 +2627,12 @@ const zhTW: Translations = {
   notif_tab_app: "此應用程式",
   notif_tab_ps4: "PS4 上",
   notifications_clear: "全部清除",
+  br_range_title: "什麼時候發生的？日誌涵蓋從那時到現在。",
+  br_range_15m: "最近 15 分鐘",
+  br_range_1h: "最近 1 小時",
+  br_range_6h: "最近 6 小時",
+  br_range_24h: "最近 24 小時",
+  br_range_7d: "最近 7 天",
 };
 
 export default zhTW;

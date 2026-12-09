@@ -850,7 +850,7 @@ folder.
 
 | Route | Answer |
 |---|---|
-| `POST /api/bugreport` `{"addr"?: "...", "what_happened"?: "...", "app_log"?: [..lines..]}` | `{"path":"<zip path>","name":"ps4upload-report-YYYYMMDD-HHMMSS.zip","bytes":n}` |
+| `POST /api/bugreport` `{"addr"?: "...", "what_happened"?: "...", "app_log"?: [..lines..], "since_ms"?: <unix ms: engine log lines from then on>}` | `{"path":"<zip path>","name":"ps4upload-report-YYYYMMDD-HHMMSS.zip","bytes":n}` |
 
 The zip holds `report.json` (app/engine versions, OS, console status, firmware), `report.md`
 (readable summary), `logs/engine.log`, `logs/app.jsonl`, and from the PS4 when reachable

@@ -2627,6 +2627,12 @@ const ja: Translations = {
   notif_tab_app: "このアプリ",
   notif_tab_ps4: "PS4 上",
   notifications_clear: "すべてクリア",
+  br_range_title: "いつ起きましたか？その時点から現在までのログが含まれます。",
+  br_range_15m: "過去 15 分",
+  br_range_1h: "過去 1 時間",
+  br_range_6h: "過去 6 時間",
+  br_range_24h: "過去 24 時間",
+  br_range_7d: "過去 7 日",
 };
 
 export default ja;

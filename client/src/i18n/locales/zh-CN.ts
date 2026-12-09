@@ -2627,6 +2627,12 @@ const zhCN: Translations = {
   notif_tab_app: "此应用",
   notif_tab_ps4: "PS4 上",
   notifications_clear: "全部清除",
+  br_range_title: "什么时候发生的？日志涵盖从那时到现在。",
+  br_range_15m: "最近 15 分钟",
+  br_range_1h: "最近 1 小时",
+  br_range_6h: "最近 6 小时",
+  br_range_24h: "最近 24 小时",
+  br_range_7d: "最近 7 天",
 };
 
 export default zhCN;

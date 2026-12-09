@@ -975,10 +975,13 @@ export async function createBugReport(
     appLog?: string[];
     /** Pictures to put in the zip (PNG, JPEG, WebP or GIF), base64 without a data: header. */
     screenshots?: { name: string; base64: string }[];
+    /** Unix ms: only engine log lines from then on. */
+    sinceMs?: number;
   },
   opts?: RequestOptions,
 ): Promise<BugReport> {
   const body: Record<string, unknown> = {};
+  if (input.sinceMs !== undefined) body.since_ms = Math.floor(input.sinceMs);
   if (input.addr) body.addr = input.addr;
   if (input.whatHappened) body.what_happened = input.whatHappened;
   if (input.appLog) body.app_log = input.appLog;

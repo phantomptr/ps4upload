@@ -2627,6 +2627,12 @@ const ar: Translations = {
   notif_tab_app: "هذا التطبيق",
   notif_tab_ps4: "على PS4",
   notifications_clear: "مسح الكل",
+  br_range_title: "متى حدث ذلك؟ تغطي السجلات الفترة من حينها حتى الآن.",
+  br_range_15m: "آخر 15 دقيقة",
+  br_range_1h: "آخر ساعة",
+  br_range_6h: "آخر 6 ساعات",
+  br_range_24h: "آخر 24 ساعة",
+  br_range_7d: "آخر 7 أيام",
 };
 
 export default ar;

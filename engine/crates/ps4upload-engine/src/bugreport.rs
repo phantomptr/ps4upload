@@ -287,6 +287,29 @@ pub struct Request {
     /// Pictures the person added (PNG, JPEG, WebP or GIF), base64; at most [`SCREENSHOTS_MAX`],
     /// each at most [`SCREENSHOT_MAX_BYTES`]. Anything else is left out.
     pub screenshots: Option<Vec<Screenshot>>,
+    /// Unix milliseconds: keep only engine log lines from then on ("when did it happen?").
+    /// Left out: the end of the log, as before.
+    pub since_ms: Option<u64>,
+}
+
+/// The lines of an engine log from `since_ms` on. A line starts with its Unix milliseconds; a
+/// line without one (a continuation) goes with the line before it.
+pub fn log_since(text: &str, since_ms: u64) -> String {
+    let mut keep = false;
+    let mut out = String::new();
+    for line in text.split_inclusive('\n') {
+        let stamp = line
+            .split_once(' ')
+            .and_then(|(t, _)| t.parse::<u64>().ok())
+            .filter(|t| *t > 1_000_000_000_000);
+        if let Some(t) = stamp {
+            keep = t >= since_ms;
+        }
+        if keep {
+            out.push_str(line);
+        }
+    }
+    out
 }
 
 /// One picture for the report.
@@ -449,6 +472,7 @@ pub async fn build(
         "os": std::env::consts::OS,
         "arch": std::env::consts::ARCH,
         "created_unix": now,
+        "logs_since_ms": req.since_ms,
         "console": {
             "asked": req.addr.is_some(),
             "reachable": status.is_some(),
@@ -485,7 +509,12 @@ pub async fn build(
             .unwrap_or("unknown"),
         if what.is_empty() { "(not given)" } else { &what },
     );
-    let engine_log = red.text(&crate::logs::tail_text(ENGINE_LOG_MAX));
+    let since_ms = req.since_ms;
+    let engine_log = crate::logs::tail_text(ENGINE_LOG_MAX);
+    let engine_log = red.text(&match since_ms {
+        Some(ms) => log_since(&engine_log, ms),
+        None => engine_log,
+    });
     let app_log: String = req
         .app_log
         .unwrap_or_default()
@@ -553,6 +582,15 @@ pub async fn build(
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn the_log_keeps_only_lines_from_the_chosen_time() {
+        let log = "1796800000000 [info] a: old\n  more of old\n1796800005000 [info] b: new\n  more of new\n";
+        let kept = super::log_since(log, 1796800001000);
+        assert_eq!(kept, "1796800005000 [info] b: new\n  more of new\n");
+        assert_eq!(super::log_since(log, 0), log);
+    }
+
     use super::*;
 
     #[test]

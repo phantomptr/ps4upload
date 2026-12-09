@@ -1958,6 +1958,14 @@
               "null"
             ]
           },
+          "since_ms": {
+            "description": "Unix milliseconds: keep only engine log lines from then on (\"when did it happen?\").\nLeft out: the end of the log, as before.",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "what_happened": {
             "type": [
               "string",

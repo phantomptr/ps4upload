@@ -2627,6 +2627,12 @@ const ru: Translations = {
   notif_tab_app: "Это приложение",
   notif_tab_ps4: "На PS4",
   notifications_clear: "Очистить всё",
+  br_range_title: "Когда это случилось? Логи охватывают время с тех пор до сейчас.",
+  br_range_15m: "Последние 15 минут",
+  br_range_1h: "Последний час",
+  br_range_6h: "Последние 6 часов",
+  br_range_24h: "Последние 24 часа",
+  br_range_7d: "Последние 7 дней",
 };
 
 export default ru;

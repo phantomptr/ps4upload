@@ -2627,6 +2627,12 @@ const tr: Translations = {
   notif_tab_app: "Bu uygulama",
   notif_tab_ps4: "PS4'te",
   notifications_clear: "Tümünü temizle",
+  br_range_title: "Ne zaman oldu? Günlükler o andan şimdiye kadarını kapsar.",
+  br_range_15m: "Son 15 dakika",
+  br_range_1h: "Son 1 saat",
+  br_range_6h: "Son 6 saat",
+  br_range_24h: "Son 24 saat",
+  br_range_7d: "Son 7 gün",
 };
 
 export default tr;

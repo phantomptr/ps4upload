@@ -2627,6 +2627,12 @@ const ptBR: Translations = {
   notif_tab_app: "Este app",
   notif_tab_ps4: "No PS4",
   notifications_clear: "Limpar tudo",
+  br_range_title: "Quando aconteceu? Os logs vão de então até agora.",
+  br_range_15m: "Últimos 15 minutos",
+  br_range_1h: "Última hora",
+  br_range_6h: "Últimas 6 horas",
+  br_range_24h: "Últimas 24 horas",
+  br_range_7d: "Últimos 7 dias",
 };
 
 export default ptBR;

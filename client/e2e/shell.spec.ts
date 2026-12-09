@@ -45,6 +45,13 @@ test("Bug Report keeps what was written and says what goes in", async ({ page })
   await openScreen(page, "/home", "Home");
   await openScreen(page, "/bug-report", "Bug Report");
   await expect(page.getByLabel("What happened?")).toHaveValue("It froze on Install");
+  // "When did it happen?": the report asks for the engine's log from then on.
+  await page.getByTestId("bug-range").getByRole("button", { name: "Last 6 hours" }).click();
+  const sent = page.waitForRequest((r) => r.url().includes("/api/bugreport") && r.method() === "POST");
+  await page.getByRole("button", { name: "Create report" }).click();
+  const body = (await sent).postDataJSON() as { since_ms?: number };
+  expect(Date.now() - (body.since_ms ?? 0)).toBeGreaterThan(5.9 * 3600_000);
+  expect(Date.now() - (body.since_ms ?? 0)).toBeLessThan(6.1 * 3600_000);
   expect(errors).toEqual([]);
 });
 

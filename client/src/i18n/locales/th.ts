@@ -2627,6 +2627,12 @@ const th: Translations = {
   notif_tab_app: "แอปนี้",
   notif_tab_ps4: "บน PS4",
   notifications_clear: "ล้างทั้งหมด",
+  br_range_title: "เกิดขึ้นเมื่อไร? บันทึกจะครอบคลุมตั้งแต่ตอนนั้นจนถึงตอนนี้",
+  br_range_15m: "15 นาทีล่าสุด",
+  br_range_1h: "1 ชั่วโมงล่าสุด",
+  br_range_6h: "6 ชั่วโมงล่าสุด",
+  br_range_24h: "24 ชั่วโมงล่าสุด",
+  br_range_7d: "7 วันล่าสุด",
 };
 
 export default th;

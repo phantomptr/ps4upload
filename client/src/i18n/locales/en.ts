@@ -2634,6 +2634,12 @@ const en: Translations = {
   notif_tab_app: "This app",
   notif_tab_ps4: "On the PS4",
   notifications_clear: "Clear all",
+  br_range_title: "When did it happen? The logs cover from then until now.",
+  br_range_15m: "Last 15 minutes",
+  br_range_1h: "Last hour",
+  br_range_6h: "Last 6 hours",
+  br_range_24h: "Last 24 hours",
+  br_range_7d: "Last 7 days",
 };
 
 export default en;

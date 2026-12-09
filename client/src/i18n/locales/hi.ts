@@ -2627,6 +2627,12 @@ const hi: Translations = {
   notif_tab_app: "यह ऐप",
   notif_tab_ps4: "PS4 पर",
   notifications_clear: "सभी साफ़ करें",
+  br_range_title: "यह कब हुआ? लॉग तब से अब तक का समय कवर करते हैं।",
+  br_range_15m: "पिछले 15 मिनट",
+  br_range_1h: "पिछला 1 घंटा",
+  br_range_6h: "पिछले 6 घंटे",
+  br_range_24h: "पिछले 24 घंटे",
+  br_range_7d: "पिछले 7 दिन",
 };
 
 export default hi;

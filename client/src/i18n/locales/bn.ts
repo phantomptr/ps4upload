@@ -2627,6 +2627,12 @@ const bn: Translations = {
   notif_tab_app: "এই অ্যাপ",
   notif_tab_ps4: "PS4-এ",
   notifications_clear: "সব মুছুন",
+  br_range_title: "এটা কখন ঘটেছিল? লগগুলো তখন থেকে এখন পর্যন্ত সময় জুড়ে থাকে।",
+  br_range_15m: "শেষ ১৫ মিনিট",
+  br_range_1h: "শেষ ১ ঘণ্টা",
+  br_range_6h: "শেষ ৬ ঘণ্টা",
+  br_range_24h: "শেষ ২৪ ঘণ্টা",
+  br_range_7d: "শেষ ৭ দিন",
 };
 
 export default bn;

@@ -2627,6 +2627,12 @@ const vi: Translations = {
   notif_tab_app: "Ứng dụng này",
   notif_tab_ps4: "Trên PS4",
   notifications_clear: "Xóa tất cả",
+  br_range_title: "Chuyện xảy ra khi nào? Nhật ký tính từ lúc đó đến bây giờ.",
+  br_range_15m: "15 phút qua",
+  br_range_1h: "1 giờ qua",
+  br_range_6h: "6 giờ qua",
+  br_range_24h: "24 giờ qua",
+  br_range_7d: "7 ngày qua",
 };
 
 export default vi;

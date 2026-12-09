@@ -2627,6 +2627,12 @@ const hu: Translations = {
   notif_tab_app: "Ez az alkalmazás",
   notif_tab_ps4: "A PS4-ön",
   notifications_clear: "Összes törlése",
+  br_range_title: "Mikor történt? A naplók onnantól mostanáig tartanak.",
+  br_range_15m: "Utolsó 15 perc",
+  br_range_1h: "Utolsó óra",
+  br_range_6h: "Utolsó 6 óra",
+  br_range_24h: "Utolsó 24 óra",
+  br_range_7d: "Utolsó 7 nap",
 };
 
 export default hu;

@@ -2627,6 +2627,12 @@ const id: Translations = {
   notif_tab_app: "Aplikasi ini",
   notif_tab_ps4: "Di PS4",
   notifications_clear: "Hapus semua",
+  br_range_title: "Kapan terjadinya? Log mencakup sejak saat itu hingga sekarang.",
+  br_range_15m: "15 menit terakhir",
+  br_range_1h: "1 jam terakhir",
+  br_range_6h: "6 jam terakhir",
+  br_range_24h: "24 jam terakhir",
+  br_range_7d: "7 hari terakhir",
 };
 
 export default id;

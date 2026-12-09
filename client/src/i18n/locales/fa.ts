@@ -2627,6 +2627,12 @@ const fa: Translations = {
   notif_tab_app: "این برنامه",
   notif_tab_ps4: "روی PS4",
   notifications_clear: "پاک کردن همه",
+  br_range_title: "چه زمانی اتفاق افتاد؟ گزارش‌ها از آن زمان تا اکنون را پوشش می‌دهند.",
+  br_range_15m: "۱۵ دقیقه گذشته",
+  br_range_1h: "یک ساعت گذشته",
+  br_range_6h: "۶ ساعت گذشته",
+  br_range_24h: "۲۴ ساعت گذشته",
+  br_range_7d: "۷ روز گذشته",
 };
 
 export default fa;

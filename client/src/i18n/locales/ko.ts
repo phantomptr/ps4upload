@@ -2627,6 +2627,12 @@ const ko: Translations = {
   notif_tab_app: "이 앱",
   notif_tab_ps4: "PS4에서",
   notifications_clear: "모두 지우기",
+  br_range_title: "언제 발생했나요? 그때부터 지금까지의 로그가 포함됩니다.",
+  br_range_15m: "최근 15분",
+  br_range_1h: "최근 1시간",
+  br_range_6h: "최근 6시간",
+  br_range_24h: "최근 24시간",
+  br_range_7d: "최근 7일",
 };
 
 export default ko;
