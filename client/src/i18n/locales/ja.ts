@@ -2681,6 +2681,14 @@ const ja: Translations = {
   prop_measuring: "計測中… これまでに {files} 個のファイルで {size}",
   prop_size_files: "{files} 個のファイルで {size}",
   prop_size_partial: "一部のフォルダーは読めませんでした",
+  playlists_title: "プレイリスト",
+  playlist_stop: "実行を停止",
+  playlist_intro: "送る順に最近のペイロードを選びます。前のものの後に、起動を待つ間を空けて順に送ります。",
+  playlist_gap: "間隔",
+  playlist_gap_seconds: "{n} 秒",
+  playlist_send: "{count} 個を順に送る",
+  playlist_clear: "クリア",
+  playlist_sending: "{count} 個中 {n} 個目を送信中: {name}",
 };
 
 export default ja;

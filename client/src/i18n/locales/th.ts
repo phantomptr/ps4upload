@@ -2681,6 +2681,14 @@ const th: Translations = {
   prop_measuring: "กำลังวัด… ตอนนี้ {size} ใน {files} ไฟล์",
   prop_size_files: "{size} ใน {files} ไฟล์",
   prop_size_partial: "อ่านบางโฟลเดอร์ไม่ได้",
+  playlists_title: "เพลย์ลิสต์",
+  playlist_stop: "หยุดการรัน",
+  playlist_intro: "เลือกเพย์โหลดล่าสุดตามลำดับที่จะส่ง แต่ละตัวจะส่งหลังตัวก่อนหน้า โดยเว้นช่วงให้เริ่มทำงานก่อน",
+  playlist_gap: "รอระหว่างกัน",
+  playlist_gap_seconds: "{n} วิ",
+  playlist_send: "ส่ง {count} ตามลำดับ",
+  playlist_clear: "ล้าง",
+  playlist_sending: "กำลังส่ง {n} จาก {count}: {name}",
 };
 
 export default th;

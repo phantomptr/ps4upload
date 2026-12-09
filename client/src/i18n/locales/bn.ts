@@ -2681,6 +2681,14 @@ const bn: Translations = {
   prop_measuring: "মাপা হচ্ছে… এখন পর্যন্ত {files}টি ফাইলে {size}",
   prop_size_files: "{files}টি ফাইলে {size}",
   prop_size_partial: "কিছু ফোল্ডার পড়া যায়নি",
+  playlists_title: "প্লেলিস্ট",
+  playlist_stop: "রান থামান",
+  playlist_intro: "যে ক্রমে পাঠাতে চান সেই ক্রমে সাম্প্রতিক পেলোড বেছে নিন। প্রতিটি আগেরটির পরে পাঠানো হয়, মাঝে অপেক্ষা থাকে যাতে সেটি চালু হয়।",
+  playlist_gap: "মাঝের অপেক্ষা",
+  playlist_gap_seconds: "{n} সে",
+  playlist_send: "ক্রমে {count}টি পাঠান",
+  playlist_clear: "মুছুন",
+  playlist_sending: "{count}টির মধ্যে {n} পাঠানো হচ্ছে: {name}",
 };
 
 export default bn;

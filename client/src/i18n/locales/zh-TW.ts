@@ -2681,6 +2681,14 @@ const zhTW: Translations = {
   prop_measuring: "正在計算… 目前 {files} 個檔案，共 {size}",
   prop_size_files: "{files} 個檔案，共 {size}",
   prop_size_partial: "部分資料夾無法讀取",
+  playlists_title: "影音列表",
+  playlist_stop: "停止運行",
+  playlist_intro: "依傳送順序選擇最近的酬載。每個在前一個之後傳送，中間稍等讓它啟動。",
+  playlist_gap: "間隔",
+  playlist_gap_seconds: "{n} 秒",
+  playlist_send: "依序傳送 {count} 個",
+  playlist_clear: "清除",
+  playlist_sending: "正在傳送第 {n}/{count} 個：{name}",
 };
 
 export default zhTW;

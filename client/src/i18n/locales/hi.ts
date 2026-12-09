@@ -2681,6 +2681,14 @@ const hi: Translations = {
   prop_measuring: "मापा जा रहा है… अब तक {files} फ़ाइलों में {size}",
   prop_size_files: "{files} फ़ाइलों में {size}",
   prop_size_partial: "कुछ फ़ोल्डर पढ़े नहीं जा सके",
+  playlists_title: "प्लेलिस्ट",
+  playlist_stop: "रन रोकें",
+  playlist_intro: "हाल के पेलोड उसी क्रम में चुनें जिसमें भेजने हैं। हर एक पिछले के बाद भेजा जाता है, बीच में रुककर ताकि वह शुरू हो जाए।",
+  playlist_gap: "बीच में रुकना",
+  playlist_gap_seconds: "{n} से",
+  playlist_send: "क्रम से {count} भेजें",
+  playlist_clear: "साफ़ करें",
+  playlist_sending: "{count} में से {n} भेजा जा रहा है: {name}",
 };
 
 export default hi;

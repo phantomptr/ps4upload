@@ -2681,6 +2681,14 @@ const it: Translations = {
   prop_measuring: "Misurazione… finora {size} in {files} file",
   prop_size_files: "{size} in {files} file",
   prop_size_partial: "alcune cartelle non erano leggibili",
+  playlists_title: "Playlist",
+  playlist_stop: "Interrompi esecuzione",
+  playlist_intro: "Scegli i payload recenti nell'ordine di invio. Ognuno parte dopo il precedente, con un'attesa perché sia avviato.",
+  playlist_gap: "Attesa tra",
+  playlist_gap_seconds: "{n} s",
+  playlist_send: "Invia {count} in ordine",
+  playlist_clear: "Svuota",
+  playlist_sending: "Invio {n} di {count}: {name}",
 };
 
 export default it;

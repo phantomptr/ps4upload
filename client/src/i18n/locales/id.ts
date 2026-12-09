@@ -2681,6 +2681,14 @@ const id: Translations = {
   prop_measuring: "Mengukur… sejauh ini {size} dalam {files} file",
   prop_size_files: "{size} dalam {files} file",
   prop_size_partial: "beberapa folder tidak bisa dibaca",
+  playlists_title: "Daftar Putar",
+  playlist_stop: "Hentikan proses",
+  playlist_intro: "Pilih payload terbaru sesuai urutan pengiriman. Masing-masing dikirim setelah yang sebelumnya, dengan jeda agar sudah berjalan.",
+  playlist_gap: "Jeda di antara",
+  playlist_gap_seconds: "{n} dtk",
+  playlist_send: "Kirim {count} berurutan",
+  playlist_clear: "Kosongkan",
+  playlist_sending: "Mengirim {n} dari {count}: {name}",
 };
 
 export default id;

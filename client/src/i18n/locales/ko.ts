@@ -2681,6 +2681,14 @@ const ko: Translations = {
   prop_measuring: "측정 중… 지금까지 파일 {files}개, {size}",
   prop_size_files: "파일 {files}개, {size}",
   prop_size_partial: "일부 폴더를 읽지 못했습니다",
+  playlists_title: "재생 목록",
+  playlist_stop: "실행 중지",
+  playlist_intro: "보낼 순서대로 최근 페이로드를 고르세요. 앞의 것이 시작되도록 잠시 기다린 뒤 하나씩 보냅니다.",
+  playlist_gap: "사이 대기",
+  playlist_gap_seconds: "{n}초",
+  playlist_send: "{count}개 차례로 보내기",
+  playlist_clear: "비우기",
+  playlist_sending: "{count}개 중 {n}번째 보내는 중: {name}",
 };
 
 export default ko;

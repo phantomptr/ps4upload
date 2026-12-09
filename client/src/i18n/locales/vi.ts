@@ -2681,6 +2681,14 @@ const vi: Translations = {
   prop_measuring: "Đang đo… đến giờ {size} trong {files} tệp",
   prop_size_files: "{size} trong {files} tệp",
   prop_size_partial: "không đọc được một số thư mục",
+  playlists_title: "Danh sách phát",
+  playlist_stop: "Dừng chạy",
+  playlist_intro: "Chọn payload gần đây theo thứ tự gửi. Mỗi cái được gửi sau cái trước, có chờ để nó kịp chạy.",
+  playlist_gap: "Chờ giữa các lần",
+  playlist_gap_seconds: "{n} giây",
+  playlist_send: "Gửi {count} theo thứ tự",
+  playlist_clear: "Xóa",
+  playlist_sending: "Đang gửi {n}/{count}: {name}",
 };
 
 export default vi;

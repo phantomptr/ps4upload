@@ -2681,6 +2681,14 @@ const pl: Translations = {
   prop_measuring: "Mierzenie… dotąd {size} w {files} plikach",
   prop_size_files: "{size} w {files} plikach",
   prop_size_partial: "niektórych folderów nie dało się odczytać",
+  playlists_title: "Listy odtwarzania",
+  playlist_stop: "Zatrzymaj przebieg",
+  playlist_intro: "Wybierz ostatnie payloady w kolejności wysyłania. Każdy idzie po poprzednim, z przerwą, by zdążył się uruchomić.",
+  playlist_gap: "Przerwa między",
+  playlist_gap_seconds: "{n} s",
+  playlist_send: "Wyślij {count} po kolei",
+  playlist_clear: "Wyczyść",
+  playlist_sending: "Wysyłanie {n} z {count}: {name}",
 };
 
 export default pl;

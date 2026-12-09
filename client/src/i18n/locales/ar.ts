@@ -2681,6 +2681,14 @@ const ar: Translations = {
   prop_measuring: "جارٍ القياس… {size} في {files} ملف حتى الآن",
   prop_size_files: "{size} في {files} ملف",
   prop_size_partial: "تعذّرت قراءة بعض المجلدات",
+  playlists_title: "قوائم التشغيل",
+  playlist_stop: "إيقاف التنفيذ",
+  playlist_intro: "اختر الحمولات الأخيرة بالترتيب الذي تريد إرسالها به. تُرسل كل واحدة بعد السابقة مع انتظار بينهما حتى تبدأ.",
+  playlist_gap: "الانتظار بينها",
+  playlist_gap_seconds: "{n} ث",
+  playlist_send: "أرسل {count} بالترتيب",
+  playlist_clear: "مسح",
+  playlist_sending: "إرسال {n} من {count}: {name}",
 };
 
 export default ar;

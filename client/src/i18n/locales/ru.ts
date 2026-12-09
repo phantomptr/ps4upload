@@ -2681,6 +2681,14 @@ const ru: Translations = {
   prop_measuring: "Измерение… пока {size} в {files} файлах",
   prop_size_files: "{size} в {files} файлах",
   prop_size_partial: "некоторые папки не удалось прочитать",
+  playlists_title: "Плейлисты",
+  playlist_stop: "Остановить выполнение",
+  playlist_intro: "Выберите недавние пейлоады в порядке отправки. Каждый отправляется после предыдущего, с паузой, чтобы тот успел запуститься.",
+  playlist_gap: "Пауза между",
+  playlist_gap_seconds: "{n} с",
+  playlist_send: "Отправить {count} по порядку",
+  playlist_clear: "Очистить",
+  playlist_sending: "Отправка {n} из {count}: {name}",
 };
 
 export default ru;

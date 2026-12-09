@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { FilePlus, Loader2, PackageOpen, Send, TriangleAlert, Upload, X, Layers, Library, Rocket, Server, type LucideIcon } from "lucide-react";
 import { EngineError, sendPayloadFile } from "../api/engine";
+import { PayloadPlaylist } from "../components/PayloadPlaylist";
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
 import { EmptyState, Tabs, tabId } from "../components";
@@ -99,8 +100,8 @@ function PayloadsView({ addr }: { addr: string }) {
     else if (validPort(customPort)) setPort(addr, customPort);
   };
 
-  const send = async (path: string) => {
-    if (!portOk || sending) return;
+  const send = async (path: string): Promise<boolean> => {
+    if (!portOk || sending) return false;
     setSending(path);
     setNotice(null);
     logAction(`payload: send ${fileName(path)} to port ${port}`);
@@ -114,10 +115,12 @@ function PayloadsView({ addr }: { addr: string }) {
       );
       if (!copy) record({ ...entry, ok: true, bytes: sent.bytes });
       setNotice({ ok: true, text: tr("payloads_sent", { size: formatBytes(sent.bytes), port: sent.port }) });
+      return true;
     } catch (e) {
       const text = sendError(tr, e, port);
       if (!copy) record({ ...entry, ok: false, error: text });
       setNotice({ ok: false, text });
+      return false;
     } finally {
       setSending(null);
       releaseCopy(path);
@@ -304,6 +307,7 @@ function PayloadsView({ addr }: { addr: string }) {
           </ul>
         )}
       </Card>
+      <PayloadPlaylist recent={recent.map((r) => r.path)} canSend={desktop && portOk && !sending} send={send} />
 
       </>
       )}

@@ -1204,3 +1204,30 @@ test("a folder's Properties can measure its size on the PS4", async ({ page }) =
   expect(polls).toBeGreaterThan(0);
   expect(errors).toEqual([]);
 });
+
+test("a payload playlist keeps the picked order", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await page.addInitScript(() => {
+    window.localStorage.setItem(
+      "ps4upload.payloads.v1",
+      JSON.stringify({
+        recent: [
+          { path: "/p/ftp.elf", lastSent: 2, port: 9021, ok: true },
+          { path: "/p/hen.bin", lastSent: 1, port: 9021, ok: true },
+        ],
+        ports: {},
+      }),
+    );
+  });
+  await mockEngine(page);
+  await page.goto("/#/payloads");
+  const list = page.getByTestId("payload-playlist");
+  await list.getByRole("button", { name: "hen.bin" }).click();
+  await list.getByRole("button", { name: "ftp.elf" }).click();
+  await expect(list.getByRole("button", { name: "1. hen.bin" })).toHaveAttribute("aria-pressed", "true");
+  await expect(list.getByRole("button", { name: "2. ftp.elf" })).toBeVisible();
+  // Sending is the desktop app's: here the button stays off.
+  await expect(list.getByRole("button", { name: "Send 2 in order" })).toBeDisabled();
+  expect(errors).toEqual([]);
+});

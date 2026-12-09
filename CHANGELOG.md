@@ -27,6 +27,8 @@ What's new in PS4Upload, written for humans.
   (`CUSA33878 - Resident Evil 2`), and Undo puts everything back.
 - **Install several packages from Files.** Pick .pkg files on the PS4 and Install puts them all
   on the install list.
+- **Payload playlists.** Pick recent payloads in order and send them one after another, with a
+  wait between (desktop app).
 - **Folder sizes.** A folder's Properties in Files can measure how big it is on the PS4.
 - **Uploads ask before replacing.** When something with the same name is already in the PS4
   folder, Files asks whether to replace it or leave it out.

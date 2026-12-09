@@ -2681,6 +2681,14 @@ const ptBR: Translations = {
   prop_measuring: "Medindo… {size} em {files} arquivos até agora",
   prop_size_files: "{size} em {files} arquivos",
   prop_size_partial: "algumas pastas não puderam ser lidas",
+  playlists_title: "Listas de reprodução",
+  playlist_stop: "Parar execução",
+  playlist_intro: "Escolha payloads recentes na ordem de envio. Cada um é enviado depois do anterior, com uma espera para ele iniciar.",
+  playlist_gap: "Espera entre eles",
+  playlist_gap_seconds: "{n} s",
+  playlist_send: "Enviar {count} em ordem",
+  playlist_clear: "Limpar",
+  playlist_sending: "Enviando {n} de {count}: {name}",
 };
 
 export default ptBR;

@@ -2681,6 +2681,14 @@ const hu: Translations = {
   prop_measuring: "Mérés… eddig {size} {files} fájlban",
   prop_size_files: "{size} {files} fájlban",
   prop_size_partial: "néhány mappa nem volt olvasható",
+  playlists_title: "Lejátszási listák",
+  playlist_stop: "Futtatás leállítása",
+  playlist_intro: "Válaszd ki a legutóbbi payloadokat a küldés sorrendjében. Mindegyik az előző után megy, közte várakozással, hogy elinduljon.",
+  playlist_gap: "Várakozás közte",
+  playlist_gap_seconds: "{n} mp",
+  playlist_send: "{count} küldése sorban",
+  playlist_clear: "Törlés",
+  playlist_sending: "Küldés: {n}/{count}: {name}",
 };
 
 export default hu;

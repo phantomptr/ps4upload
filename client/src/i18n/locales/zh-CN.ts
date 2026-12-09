@@ -2681,6 +2681,14 @@ const zhCN: Translations = {
   prop_measuring: "正在计算… 目前 {files} 个文件，共 {size}",
   prop_size_files: "{files} 个文件，共 {size}",
   prop_size_partial: "部分文件夹无法读取",
+  playlists_title: "播放列表",
+  playlist_stop: "停止运行",
+  playlist_intro: "按发送顺序选择最近的载荷。每个在前一个之后发送，中间稍等让其启动。",
+  playlist_gap: "间隔",
+  playlist_gap_seconds: "{n} 秒",
+  playlist_send: "按顺序发送 {count} 个",
+  playlist_clear: "清空",
+  playlist_sending: "正在发送第 {n}/{count} 个：{name}",
 };
 
 export default zhCN;

@@ -2681,6 +2681,14 @@ const fa: Translations = {
   prop_measuring: "در حال اندازه‌گیری… تاکنون {size} در {files} فایل",
   prop_size_files: "{size} در {files} فایل",
   prop_size_partial: "برخی پوشه‌ها خوانده نشدند",
+  playlists_title: "پلی‌لیست‌ها",
+  playlist_stop: "توقف اجرا",
+  playlist_intro: "پی‌لودهای اخیر را به ترتیب ارسال انتخاب کنید. هر کدام پس از قبلی، با کمی مکث برای شروع شدن، ارسال می‌شود.",
+  playlist_gap: "مکث بین",
+  playlist_gap_seconds: "{n} ث",
+  playlist_send: "ارسال {count} به ترتیب",
+  playlist_clear: "پاک کردن",
+  playlist_sending: "در حال ارسال {n} از {count}: {name}",
 };
 
 export default fa;

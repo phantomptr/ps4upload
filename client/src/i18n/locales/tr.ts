@@ -2681,6 +2681,14 @@ const tr: Translations = {
   prop_measuring: "Ölçülüyor… şimdiye dek {files} dosyada {size}",
   prop_size_files: "{files} dosyada {size}",
   prop_size_partial: "bazı klasörler okunamadı",
+  playlists_title: "Oynatma Listeleri",
+  playlist_stop: "Çalıştırmayı durdur",
+  playlist_intro: "Son payload'ları gönderme sırasına göre seç. Her biri, öncekinin başlaması için beklendikten sonra gönderilir.",
+  playlist_gap: "Aradaki bekleme",
+  playlist_gap_seconds: "{n} sn",
+  playlist_send: "{count} tanesini sırayla gönder",
+  playlist_clear: "Temizle",
+  playlist_sending: "{count} içinden {n}. gönderiliyor: {name}",
 };
 
 export default tr;

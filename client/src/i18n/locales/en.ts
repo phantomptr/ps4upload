@@ -2688,6 +2688,14 @@ const en: Translations = {
   prop_measuring: "Measuring… {size} in {files} files so far",
   prop_size_files: "{size} in {files} files",
   prop_size_partial: "some folders could not be read",
+  playlists_title: "Playlists",
+  playlist_stop: "Stop run",
+  playlist_intro: "Pick recent payloads in the order to send them. Each is sent after the one before it, with a wait between so it has started.",
+  playlist_gap: "Wait between",
+  playlist_gap_seconds: "{n} s",
+  playlist_send: "Send {count} in order",
+  playlist_clear: "Clear",
+  playlist_sending: "Sending {n} of {count}: {name}",
 };
 
 export default en;
