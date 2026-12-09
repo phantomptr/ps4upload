@@ -2614,6 +2614,7 @@ const ar: Translations = {
   accounts_backup_button: "تنزيل معلومات المستخدمين (.txt)",
   accounts_backup_saved: "تم الحفظ: {path}",
   accounts_backup_failed: "تعذّر نسخ معلومات المستخدمين احتياطيًا: {error}",
+  rp_stage_empty: "اضغط «ابدأ» لتلعب على هذا PS4 هنا.",
 };
 
 export default ar;

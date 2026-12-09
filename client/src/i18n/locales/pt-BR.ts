@@ -2614,6 +2614,7 @@ const ptBR: Translations = {
   accounts_backup_button: "Baixar informações de usuário (.txt)",
   accounts_backup_saved: "Salvo: {path}",
   accounts_backup_failed: "Não foi possível fazer o backup das informações de usuário: {error}",
+  rp_stage_empty: "Pressione Iniciar para jogar este PS4 aqui.",
 };
 
 export default ptBR;

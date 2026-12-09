@@ -2614,6 +2614,7 @@ const vi: Translations = {
   accounts_backup_button: "Tải thông tin người dùng (.txt)",
   accounts_backup_saved: "Đã lưu: {path}",
   accounts_backup_failed: "Không thể sao lưu thông tin người dùng: {error}",
+  rp_stage_empty: "Nhấn Bắt đầu để chơi PS4 này tại đây.",
 };
 
 export default vi;

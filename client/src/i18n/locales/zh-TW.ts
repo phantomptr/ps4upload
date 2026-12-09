@@ -2614,6 +2614,7 @@ const zhTW: Translations = {
   accounts_backup_button: "下載使用者資訊（.txt）",
   accounts_backup_saved: "已儲存：{path}",
   accounts_backup_failed: "無法備份使用者資訊：{error}",
+  rp_stage_empty: "按「開始」即可在這裡玩這台 PS4。",
 };
 
 export default zhTW;

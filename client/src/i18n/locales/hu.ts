@@ -2614,6 +2614,7 @@ const hu: Translations = {
   accounts_backup_button: "Felhasználói adatok letöltése (.txt)",
   accounts_backup_saved: "Mentve: {path}",
   accounts_backup_failed: "Nem sikerült menteni a felhasználói adatokat: {error}",
+  rp_stage_empty: "Nyomd meg az Indítás gombot, hogy itt játssz ezen a PS4-ön.",
 };
 
 export default hu;

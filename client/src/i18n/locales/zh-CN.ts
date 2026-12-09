@@ -2614,6 +2614,7 @@ const zhCN: Translations = {
   accounts_backup_button: "下载用户信息（.txt）",
   accounts_backup_saved: "已保存：{path}",
   accounts_backup_failed: "无法备份用户信息：{error}",
+  rp_stage_empty: "按“开始”即可在这里玩这台 PS4。",
 };
 
 export default zhCN;

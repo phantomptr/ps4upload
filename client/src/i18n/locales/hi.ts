@@ -2614,6 +2614,7 @@ const hi: Translations = {
   accounts_backup_button: "उपयोगकर्ता जानकारी डाउनलोड करें (.txt)",
   accounts_backup_saved: "सहेजा गया: {path}",
   accounts_backup_failed: "उपयोगकर्ता जानकारी का बैकअप नहीं बन सका: {error}",
+  rp_stage_empty: "इस PS4 को यहाँ खेलने के लिए स्टार्ट दबाएँ।",
 };
 
 export default hi;

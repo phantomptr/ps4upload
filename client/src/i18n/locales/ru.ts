@@ -2614,6 +2614,7 @@ const ru: Translations = {
   accounts_backup_button: "Скачать данные пользователей (.txt)",
   accounts_backup_saved: "Сохранено: {path}",
   accounts_backup_failed: "Не удалось сделать резервную копию данных пользователей: {error}",
+  rp_stage_empty: "Нажмите «Старт», чтобы играть на этой PS4 здесь.",
 };
 
 export default ru;

@@ -2614,6 +2614,7 @@ const th: Translations = {
   accounts_backup_button: "ดาวน์โหลดข้อมูลผู้ใช้ (.txt)",
   accounts_backup_saved: "บันทึกแล้ว: {path}",
   accounts_backup_failed: "สำรองข้อมูลผู้ใช้ไม่ได้: {error}",
+  rp_stage_empty: "กดเริ่มเพื่อเล่น PS4 เครื่องนี้ที่นี่",
 };
 
 export default th;

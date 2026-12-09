@@ -2614,6 +2614,7 @@ const tr: Translations = {
   accounts_backup_button: "Kullanıcı bilgilerini indir (.txt)",
   accounts_backup_saved: "Kaydedildi: {path}",
   accounts_backup_failed: "Kullanıcı bilgileri yedeklenemedi: {error}",
+  rp_stage_empty: "Bu PS4'i burada oynamak için Başlat'a bas.",
 };
 
 export default tr;

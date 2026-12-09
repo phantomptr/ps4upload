@@ -2614,6 +2614,7 @@ const ja: Translations = {
   accounts_backup_button: "ユーザー情報をダウンロード（.txt）",
   accounts_backup_saved: "保存しました：{path}",
   accounts_backup_failed: "ユーザー情報をバックアップできませんでした：{error}",
+  rp_stage_empty: "開始を押すと、この PS4 をここでプレイできます。",
 };
 
 export default ja;

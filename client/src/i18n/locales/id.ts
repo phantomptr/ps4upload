@@ -2614,6 +2614,7 @@ const id: Translations = {
   accounts_backup_button: "Unduh info pengguna (.txt)",
   accounts_backup_saved: "Disimpan: {path}",
   accounts_backup_failed: "Tidak bisa mencadangkan info pengguna: {error}",
+  rp_stage_empty: "Tekan Mulai untuk memainkan PS4 ini di sini.",
 };
 
 export default id;

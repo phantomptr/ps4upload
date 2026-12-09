@@ -2614,6 +2614,7 @@ const de: Translations = {
   accounts_backup_button: "Benutzerinformationen herunterladen (.txt)",
   accounts_backup_saved: "Gespeichert: {path}",
   accounts_backup_failed: "Benutzerinformationen konnten nicht gesichert werden: {error}",
+  rp_stage_empty: "Drücke Start, um diese PS4 hier zu spielen.",
 };
 
 export default de;

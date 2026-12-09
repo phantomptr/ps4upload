@@ -2614,6 +2614,7 @@ const ko: Translations = {
   accounts_backup_button: "사용자 정보 다운로드(.txt)",
   accounts_backup_saved: "저장됨: {path}",
   accounts_backup_failed: "사용자 정보를 백업하지 못했습니다: {error}",
+  rp_stage_empty: "시작을 누르면 이 PS4를 여기서 플레이합니다.",
 };
 
 export default ko;

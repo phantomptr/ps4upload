@@ -2614,6 +2614,7 @@ const bn: Translations = {
   accounts_backup_button: "ব্যবহারকারীর তথ্য ডাউনলোড করুন (.txt)",
   accounts_backup_saved: "সংরক্ষিত: {path}",
   accounts_backup_failed: "ব্যবহারকারীর তথ্যের ব্যাকআপ নেওয়া যায়নি: {error}",
+  rp_stage_empty: "এই PS4 এখানে খেলতে স্টার্ট চাপুন।",
 };
 
 export default bn;
