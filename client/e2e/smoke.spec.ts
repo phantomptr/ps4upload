@@ -1298,3 +1298,32 @@ test("the Collection can be a table, and a row opens the game", async ({ page })
   await expect(page.getByTestId("collection-table")).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("Files shows this computer beside the PS4 and uploads picked files into the open folder", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const sent: { src: string; dest: string }[] = [];
+  page.on("request", (r) => {
+    if (r.url().endsWith("/api/transfers") && r.method() === "POST") sent.push(r.postDataJSON() as { src: string; dest: string });
+  });
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/ps4/fs/list") return { body: { path: "/data", entries: [], more: false } };
+    if (path === "/api/local/roots") return { body: { roots: [{ path: "/Users/me", name: "me", kind: "home" }] } };
+    if (path === "/api/local/list") {
+      const p = new URL(req.url()).searchParams.get("path");
+      return p === "/Users/me"
+        ? { body: { path: "/Users/me", parent: "/Users", entries: [{ name: "Games", kind: "dir", size: 0, mtime: 0 }] } }
+        : { body: { path: "/Users/me/Games", parent: "/Users/me", entries: [{ name: "re2.pkg", kind: "file", size: 1000, mtime: 0 }] } };
+    }
+    if (path === "/api/transfers") return { body: { id: "t1" } };
+    return undefined;
+  });
+  await page.goto("/#/files?path=%2Fdata");
+  await page.getByTestId("files-two-pane").click();
+  const pane = page.getByTestId("local-pane");
+  await pane.getByRole("button", { name: "Games" }).click();
+  await pane.getByRole("checkbox", { name: "Select re2.pkg" }).check();
+  await pane.getByRole("button", { name: "Upload 1 to /data" }).click();
+  await expect.poll(() => sent).toEqual([{ addr: "192.0.2.10", src: "/Users/me/Games/re2.pkg", dest: "/data" }]);
+  expect(errors).toEqual([]);
+});

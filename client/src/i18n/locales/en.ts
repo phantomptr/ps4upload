@@ -2703,6 +2703,8 @@ const en: Translations = {
   collection_col_id: "Title ID",
   collection_col_on_ps4: "On the PS4",
   collection_col_copies: "Copies",
+  files_this_computer: "This computer",
+  files_upload_to: "Upload {count} to {dest}",
 };
 
 export default en;

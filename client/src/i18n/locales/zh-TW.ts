@@ -2696,6 +2696,8 @@ const zhTW: Translations = {
   collection_col_id: "遊戲 ID",
   collection_col_on_ps4: "在 PS4 上",
   collection_col_copies: "副本",
+  files_this_computer: "此電腦",
+  files_upload_to: "上傳 {count} 項到 {dest}",
 };
 
 export default zhTW;

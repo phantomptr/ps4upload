@@ -2696,6 +2696,8 @@ const fa: Translations = {
   collection_col_id: "شناسه عنوان",
   collection_col_on_ps4: "روی PS4",
   collection_col_copies: "نسخه‌ها",
+  files_this_computer: "این رایانه",
+  files_upload_to: "آپلود {count} به {dest}",
 };
 
 export default fa;

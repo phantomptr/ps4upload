@@ -2696,6 +2696,8 @@ const hi: Translations = {
   collection_col_id: "टाइटल ID",
   collection_col_on_ps4: "PS4 पर",
   collection_col_copies: "कॉपियाँ",
+  files_this_computer: "यह कंप्यूटर",
+  files_upload_to: "{count} को {dest} पर अपलोड करें",
 };
 
 export default hi;

@@ -29,8 +29,7 @@ import {
   Scissors,
   Search as SearchIcon,
   Trash2,
-  X,
-} from "lucide-react";
+  X, Columns2 } from "lucide-react";
 import {
   EngineError,
   cancelJob,
@@ -55,6 +54,7 @@ import { driveRows, type DriveRow } from "../lib/drives";
 import { loadRecent, saveRecent, withRecent } from "../lib/recentPaths";
 import { Button, EmptyState, ErrorCard, OverflowMenu, RateFigures, useConfirm, type OverflowMenuItem } from "../components";
 import { BrowserPick } from "../components/BrowserPick";
+import { LocalPane } from "../components/LocalPane";
 import { Card, PageHeader } from "../components/Card";
 import { Dialog } from "../components/Dialog";
 import {
@@ -152,6 +152,8 @@ interface ArchiveAsk {
   dest: string;
 }
 
+const TWO_PANE_KEY = "ps4upload.files.twoPane.v1";
+
 export default function Files() {
   const tr = useTr();
   const ps4 = useSelectedConsole();
@@ -210,6 +212,12 @@ function Browser({ addr }: { addr: string }) {
   const addInstall = useInstallQueue((s) => s.add);
   const { confirm, dialog: confirmDialog } = useConfirm();
   const listedRef = useRef<{ path: string; names: Set<string> }>({ path: "", names: new Set() });
+  // "This computer" beside the PS4 (the engine's computer), as on the sibling app; kept.
+  const [twoPane, setTwoPaneState] = useState(() => safeGetItem(TWO_PANE_KEY) === "1");
+  const setTwoPane = (on: boolean) => {
+    setTwoPaneState(on);
+    safeSetItem(TWO_PANE_KEY, on ? "1" : "0");
+  };
   const [sort, setSortState] = useState<SortOrder>(() => parseSort(safeGetItem(SORT_KEY)));
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [anchor, setAnchor] = useState<string | null>(null);
@@ -795,7 +803,7 @@ function Browser({ addr }: { addr: string }) {
     }
   };
 
-  return (
+  const ps4Pane = (
     <div className="relative flex flex-col gap-4">
       {confirmDialog}
       {dragOver && (
@@ -807,6 +815,18 @@ function Browser({ addr }: { addr: string }) {
       )}
 
       <div className="flex flex-wrap items-center gap-2 max-md:-mx-1 max-md:flex-nowrap max-md:overflow-x-auto max-md:px-1 max-md:pb-1 [&>*]:shrink-0" role="toolbar" aria-label={tr("files_toolbar")}>
+        {!phone && (
+          <button
+            type="button"
+            className="chip min-h-9 gap-2 px-4 text-sm"
+            aria-pressed={twoPane}
+            onClick={() => setTwoPane(!twoPane)}
+            data-testid="files-two-pane"
+          >
+            <Columns2 size={14} aria-hidden />
+            {tr("files_this_computer")}
+          </button>
+        )}
         <Link to="/search" className="chip min-h-9 gap-2 px-4 text-sm text-[var(--color-muted)]" data-testid="files-search">
           <SearchIcon size={14} aria-hidden />
           {tr("files_search_drives")}
@@ -1341,6 +1361,13 @@ function Browser({ addr }: { addr: string }) {
           onStart={(password, excludes) => startArchive(archive, password, excludes)}
         />
       )}
+    </div>
+  );
+  if (!twoPane) return ps4Pane;
+  return (
+    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
+      <LocalPane dest={path} onUpload={(paths) => void upload(paths)} />
+      {ps4Pane}
     </div>
   );
 }

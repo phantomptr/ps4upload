@@ -2696,6 +2696,8 @@ const bn: Translations = {
   collection_col_id: "টাইটেল আইডি",
   collection_col_on_ps4: "PS4-এ",
   collection_col_copies: "কপি",
+  files_this_computer: "এই কম্পিউটার",
+  files_upload_to: "{count}টি {dest}-এ আপলোড করুন",
 };
 
 export default bn;

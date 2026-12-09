@@ -2696,6 +2696,8 @@ const it: Translations = {
   collection_col_id: "ID titolo",
   collection_col_on_ps4: "Sulla PS4",
   collection_col_copies: "Copie",
+  files_this_computer: "Questo computer",
+  files_upload_to: "Carica {count} in {dest}",
 };
 
 export default it;

@@ -2696,6 +2696,8 @@ const hu: Translations = {
   collection_col_id: "Címazonosító",
   collection_col_on_ps4: "A PS4-en",
   collection_col_copies: "Másolatok",
+  files_this_computer: "Ez a számítógép",
+  files_upload_to: "{count} feltöltése ide: {dest}",
 };
 
 export default hu;

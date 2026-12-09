@@ -810,6 +810,41 @@
         },
         "type": "object"
       },
+      "Entry": {
+        "description": "One file a repository has.",
+        "properties": {
+          "filename": {
+            "type": "string"
+          },
+          "format": {
+            "description": "\"json\" | \"shn\" | \"mc4\"",
+            "type": "string"
+          },
+          "game_title": {
+            "description": "The game's name from the index (\"\" for a repository listed through its tree).",
+            "type": "string"
+          },
+          "game_version": {
+            "description": "The game version the file is for (\"01.07\"); \"\" when its name does not say.",
+            "type": "string"
+          },
+          "repo_id": {
+            "type": "string"
+          },
+          "title_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "filename",
+          "game_title",
+          "format",
+          "repo_id",
+          "title_id",
+          "game_version"
+        ],
+        "type": "object"
+      },
       "Error": {
         "description": "Every failure of an /api/ route.",
         "properties": {
@@ -1973,6 +2008,25 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "Root": {
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "name",
+          "kind"
+        ],
         "type": "object"
       },
       "RunBody": {
@@ -4937,6 +4991,148 @@
             "name": "addr",
             "required": false
           },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/local/list": {
+      "get": {
+        "description": "`GET /api/local/list?path=&hidden=`",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "path",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "hidden",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "entries": {
+                      "maxItems": 2,
+                      "minItems": 2,
+                      "prefixItems": [
+                        {
+                          "items": {
+                            "$ref": "#/components/schemas/Entry"
+                          },
+                          "type": "array"
+                        },
+                        {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        }
+                      ],
+                      "type": "array"
+                    },
+                    "parent": {
+                      "type": "string"
+                    },
+                    "path": {
+                      "type": "string"
+                    },
+                    "truncated": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "One folder on the engine's computer: names, sizes, times",
+        "tags": [
+          "local"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/local/roots": {
+      "get": {
+        "description": "`GET /api/local/roots`",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "roots": {
+                      "items": {
+                        "$ref": "#/components/schemas/Root"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Places on the engine's computer: home, Downloads, Desktop, drives",
+        "tags": [
+          "local"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
           "response_schema": "literal"
         }
       }
@@ -17946,6 +18142,9 @@
     {
       "description": "Package files on this computer.",
       "name": "library"
+    },
+    {
+      "name": "local"
     },
     {
       "description": "The helper's logs and log levels.",

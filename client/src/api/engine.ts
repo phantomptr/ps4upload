@@ -3612,6 +3612,53 @@ export async function undoRename(
   return { undone: num(json.undone), failed: Array.isArray(json.failed) ? json.failed.length : 0 };
 }
 
+/** A place on the engine's computer Files offers first. */
+export interface LocalRoot {
+  path: string;
+  name: string;
+  kind: "home" | "folder" | "drive";
+}
+
+export interface LocalEntry {
+  name: string;
+  kind: "dir" | "file" | "link";
+  size: number;
+  /** Unix seconds. */
+  mtime: number;
+}
+
+export async function listLocalRoots(opts?: RequestOptions): Promise<LocalRoot[]> {
+  const json = obj(await request("/api/local/roots", opts));
+  const out: LocalRoot[] = [];
+  for (const v of Array.isArray(json.roots) ? json.roots : []) {
+    const o = obj(v);
+    const path = str(o, "path");
+    if (!path) continue;
+    const kind = o.kind === "home" || o.kind === "drive" ? o.kind : "folder";
+    out.push({ path, name: str(o, "name") ?? path, kind });
+  }
+  return out;
+}
+
+/** One folder on the engine's computer: names, sizes and times (folders first). */
+export async function listLocalDir(
+  path: string,
+  hidden = false,
+  opts?: RequestOptions,
+): Promise<{ path: string; parent: string | null; entries: LocalEntry[]; truncated: boolean }> {
+  const q2 = new URLSearchParams({ path, ...(hidden ? { hidden: "1" } : {}) });
+  const json = obj(await request(`/api/local/list?${q2}`, opts));
+  const entries: LocalEntry[] = [];
+  for (const v of Array.isArray(json.entries) ? json.entries : []) {
+    const o = obj(v);
+    const name = str(o, "name");
+    if (!name) continue;
+    const kind = o.kind === "dir" || o.kind === "link" ? o.kind : "file";
+    entries.push({ name, kind, size: num(o.size), mtime: num(o.mtime) });
+  }
+  return { path: str(json, "path") ?? path, parent: str(json, "parent") ?? null, entries, truncated: json.truncated === true };
+}
+
 // ---------------------------------------------------------------- Copy, move, permissions, text files
 
 /** A copy (or a move to another drive) runs as a job on the PS4 (`listJobs` follows it); a move

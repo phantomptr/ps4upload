@@ -2696,6 +2696,8 @@ const ru: Translations = {
   collection_col_id: "ID игры",
   collection_col_on_ps4: "На PS4",
   collection_col_copies: "Копии",
+  files_this_computer: "Этот компьютер",
+  files_upload_to: "Загрузить {count} в {dest}",
 };
 
 export default ru;

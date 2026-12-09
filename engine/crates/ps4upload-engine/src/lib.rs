@@ -35,6 +35,7 @@ pub(crate) mod golive_dest;
 pub(crate) mod golive_ffmpeg;
 pub mod library;
 pub mod link;
+pub mod local_fs;
 pub mod logs;
 mod mcp;
 pub mod messages;
@@ -323,6 +324,8 @@ pub fn router(state: AppState) -> Router {
             "/api/upload/stage/{id}",
             axum::routing::delete(browser_upload::remove),
         )
+        .route("/api/local/roots", get(local_fs::roots_handler))
+        .route("/api/local/list", get(local_fs::list_handler))
         .route("/api/ps4/fs/list", get(fs_list))
         .route("/api/ps4/fs/stat", get(api::fs_stat))
         .route("/api/ps4/fs/freespace", get(api::fs_freespace))

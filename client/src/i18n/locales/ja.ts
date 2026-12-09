@@ -2696,6 +2696,8 @@ const ja: Translations = {
   collection_col_id: "タイトル ID",
   collection_col_on_ps4: "PS4 上",
   collection_col_copies: "コピー",
+  files_this_computer: "このコンピューター",
+  files_upload_to: "{count} 個を {dest} にアップロード",
 };
 
 export default ja;

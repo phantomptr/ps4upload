@@ -2696,6 +2696,8 @@ const th: Translations = {
   collection_col_id: "รหัสเกม",
   collection_col_on_ps4: "บน PS4",
   collection_col_copies: "สำเนา",
+  files_this_computer: "คอมพิวเตอร์เครื่องนี้",
+  files_upload_to: "อัปโหลด {count} ไปที่ {dest}",
 };
 
 export default th;

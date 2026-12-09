@@ -2696,6 +2696,8 @@ const ko: Translations = {
   collection_col_id: "타이틀 ID",
   collection_col_on_ps4: "PS4에서",
   collection_col_copies: "사본",
+  files_this_computer: "이 컴퓨터",
+  files_upload_to: "{count}개를 {dest}에 업로드",
 };
 
 export default ko;

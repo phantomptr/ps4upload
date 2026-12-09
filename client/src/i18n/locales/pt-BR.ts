@@ -2696,6 +2696,8 @@ const ptBR: Translations = {
   collection_col_id: "ID do título",
   collection_col_on_ps4: "No PS4",
   collection_col_copies: "Cópias",
+  files_this_computer: "Este computador",
+  files_upload_to: "Enviar {count} para {dest}",
 };
 
 export default ptBR;

@@ -2696,6 +2696,8 @@ const id: Translations = {
   collection_col_id: "ID judul",
   collection_col_on_ps4: "Di PS4",
   collection_col_copies: "Salinan",
+  files_this_computer: "Komputer ini",
+  files_upload_to: "Unggah {count} ke {dest}",
 };
 
 export default id;

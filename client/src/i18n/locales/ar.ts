@@ -2696,6 +2696,8 @@ const ar: Translations = {
   collection_col_id: "معرّف اللعبة",
   collection_col_on_ps4: "على PS4",
   collection_col_copies: "النسخ",
+  files_this_computer: "هذا الحاسوب",
+  files_upload_to: "ارفع {count} إلى {dest}",
 };
 
 export default ar;

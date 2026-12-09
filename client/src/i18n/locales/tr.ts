@@ -2696,6 +2696,8 @@ const tr: Translations = {
   collection_col_id: "Oyun kimliği",
   collection_col_on_ps4: "PS4'te",
   collection_col_copies: "Kopyalar",
+  files_this_computer: "Bu bilgisayar",
+  files_upload_to: "{count} öğeyi {dest} konumuna yükle",
 };
 
 export default tr;

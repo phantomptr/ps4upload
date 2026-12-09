@@ -2696,6 +2696,8 @@ const vi: Translations = {
   collection_col_id: "Mã trò chơi",
   collection_col_on_ps4: "Trên PS4",
   collection_col_copies: "Bản sao",
+  files_this_computer: "Máy tính này",
+  files_upload_to: "Tải {count} lên {dest}",
 };
 
 export default vi;
