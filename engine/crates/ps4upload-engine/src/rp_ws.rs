@@ -23,7 +23,9 @@
 //! Page → engine: text JSON `{"pad": {buttons, l2, r2, lx, ly, rx, ry, touch?}}`,
 //! `{"keyframe": true}`, `{"stop": true}`, `{"ping": t}`, `{"passcode": "1234"}` or
 //! `{"passcode_cancel": true}` (only while the PS4 asks; passed on, never kept or logged),
-//! `{"keyboard_text": "…"}`, `{"keyboard_accept": true}`, `{"keyboard_reject": true}`; binary pad
+//! `{"keyboard_text": "…"}`, `{"keyboard_accept": true}`, `{"keyboard_reject": true}`,
+//! `{"mic": true|false}` (a session started with `mic: true`); binary `['M'][one Opus packet]`
+//! (the microphone: 48 kHz stereo, 10 ms frames, 40-byte packets); binary pad
 //! state, 20 bytes: `['P'][u32 LE buttons][u8 l2][u8 r2][i16 LE lx, ly, rx, ry][u8 touching]
 //! [u16 LE x][u16 LE y]`; or binary `[9][u32 BE meta length][meta JSON][image]`, the answer to a
 //! snapshot request (rp_auto.rs).
@@ -45,7 +47,7 @@ use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use futures_util::SinkExt;
 use ps4upload_rp::rp_stream::{
-    valid_passcode, KeyboardEvent, KeyboardInput, Passcode, PASSCODE_WAIT,
+    valid_passcode, KeyboardEvent, KeyboardInput, MicInput, Passcode, PASSCODE_WAIT,
 };
 use ps4upload_rp::{ControllerState, LiveStats, Progress, StreamSink};
 use serde_json::{json, Value};
@@ -129,6 +131,10 @@ pub struct Shared {
     /// The PS4's keyboard is open, with this text as last known.
     keyboard_open: Mutex<Option<String>>,
     keyboard_input: Mutex<VecDeque<KeyboardInput>>,
+    /// The session was set up for the microphone (StreamConfig::mic).
+    mic_on: AtomicBool,
+    /// The page's microphone: on/off and Opus packets, oldest first.
+    mic_input: Mutex<VecDeque<MicInput>>,
     /// The last second of the stream.
     stats: Mutex<Option<LiveStats>>,
     /// Video and audio frames since the start.
@@ -162,6 +168,8 @@ impl Shared {
             keyboard_on: AtomicBool::new(false),
             keyboard_open: Mutex::new(None),
             keyboard_input: Mutex::new(VecDeque::new()),
+            mic_on: AtomicBool::new(false),
+            mic_input: Mutex::new(VecDeque::new()),
             stats: Mutex::new(None),
             frames: AtomicU64::new(0),
             audio_frames: AtomicU64::new(0),
@@ -281,6 +289,37 @@ impl Shared {
 
     pub fn keyboard_enabled(&self) -> bool {
         self.keyboard_on.load(Ordering::Relaxed)
+    }
+
+    /// The session was set up for the microphone.
+    pub fn enable_mic(&self, on: bool) {
+        self.mic_on.store(on, Ordering::Relaxed);
+    }
+
+    pub fn mic_enabled(&self) -> bool {
+        self.mic_on.load(Ordering::Relaxed)
+    }
+
+    /// The page's microphone, for the stream thread. Dropped when the session was started
+    /// without it; the oldest frames go first when the stream falls behind (a second's worth).
+    pub fn mic_send(&self, input: MicInput) -> bool {
+        if !self.mic_enabled() {
+            return false;
+        }
+        let Ok(mut q) = self.mic_input.lock() else {
+            return false;
+        };
+        // Only audio is dropped to keep up, oldest first: an on or off always gets through.
+        if matches!(input, MicInput::Frame(_)) {
+            while q.iter().filter(|m| matches!(m, MicInput::Frame(_))).count() >= MIC_QUEUE {
+                let Some(i) = q.iter().position(|m| matches!(m, MicInput::Frame(_))) else {
+                    break;
+                };
+                q.remove(i);
+            }
+        }
+        q.push_back(input);
+        true
     }
 
     /// The PS4's keyboard text, while it is open.
@@ -491,7 +530,14 @@ pub enum ClientMsg {
     /// The four digits, or None: the user cancelled.
     Passcode(Option<Secret>),
     Keyboard(KeyboardInput),
+    /// The page's microphone on or off.
+    Mic(bool),
 }
+
+/// Mic packets waiting at most: 100 × 10 ms.
+const MIC_QUEUE: usize = 100;
+/// A binary mic record: `['M'][one Opus packet]`.
+pub const KIND_MIC: u8 = b'M';
 
 /// A page's text message, or None when it is nothing we know.
 pub fn parse_client_text(s: &str) -> Option<ClientMsg> {
@@ -524,6 +570,9 @@ pub fn parse_client_text(s: &str) -> Option<ClientMsg> {
     }
     if v.get("keyboard_reject") == Some(&Value::Bool(true)) {
         return Some(ClientMsg::Keyboard(KeyboardInput::Reject));
+    }
+    if let Some(on) = v.get("mic").and_then(Value::as_bool) {
+        return Some(ClientMsg::Mic(on));
     }
     v.get("ping").map(|t| ClientMsg::Ping(t.clone()))
 }
@@ -632,6 +681,10 @@ impl StreamSink for WsSink {
 
     fn keyboard(&mut self, ev: KeyboardEvent) {
         self.shared.keyboard_event(ev);
+    }
+
+    fn mic(&mut self) -> Option<MicInput> {
+        self.shared.mic_input.lock().ok()?.pop_front()
     }
 
     fn keyboard_input(&mut self) -> Option<KeyboardInput> {
@@ -775,12 +828,17 @@ async fn serve_page(
                         Some(ClientMsg::Keyboard(k)) => {
                             shared.keyboard_send(k);
                         }
+                        Some(ClientMsg::Mic(on)) => {
+                            shared.mic_send(if on { MicInput::On } else { MicInput::Off });
+                        }
                         None => {}
                     }
                 }
                 Some(Ok(Message::Binary(b))) => {
                     if b.first() == Some(&KIND_SNAPSHOT) {
                         shared.auto.page_answered(viewer, b.slice(1..));
+                    } else if b.first() == Some(&KIND_MIC) && b.len() > 1 && b.len() <= 1 + 1275 {
+                        shared.mic_send(MicInput::Frame(b[1..].to_vec()));
                     } else if let Some(p) = parse_pad_binary(&b) {
                         session.page_pad(p);
                     }
@@ -802,6 +860,30 @@ async fn send(socket: &mut WebSocket, o: Out) -> Result<(), axum::Error> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn the_mic_goes_through_only_for_a_session_set_up_for_it() {
+        assert_eq!(
+            parse_client_text(r#"{"mic":true}"#),
+            Some(ClientMsg::Mic(true))
+        );
+        assert_eq!(
+            parse_client_text(r#"{"mic":false}"#),
+            Some(ClientMsg::Mic(false))
+        );
+        let sh = Shared::new();
+        assert!(!sh.mic_send(MicInput::On));
+        sh.enable_mic(true);
+        assert!(sh.mic_send(MicInput::On));
+        for _ in 0..(MIC_QUEUE + 20) {
+            assert!(sh.mic_send(MicInput::Frame(vec![0; 40])));
+        }
+        // The on is kept, then the newest frames: never more than a second's worth.
+        let q = sh.mic_input.lock().unwrap();
+        assert!(matches!(q.front(), Some(MicInput::On)));
+        assert_eq!(q.len(), MIC_QUEUE + 1);
+    }
+
     use super::*;
 
     #[test]

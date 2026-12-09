@@ -1,0 +1,639 @@
+//! Saves on a USB drive in the PS4's own layout, and saves moved from one PS4 to another.
+//!
+//! The PS4's "Copy to USB Storage Device" (Settings › Application Saved Data Management) writes
+//! `/PS4/SAVEDATA/<account id>/<title folder>/` on the drive, where the account id is the user's
+//! 64-bit account id in 16 hex digits and each save is a pair: the encrypted image `<name>` and
+//! its sealed key `<name>.bin`. On the console the same pair is `sdimg_<name>` + `<name>.bin`
+//! under `/user/home/<user id>/savedata/<title id>/` (saves.rs). The sealed key is not tied to one
+//! console; the account the save belongs to is written inside it, so a save loads for the same
+//! account (moving it to another account needs it resigned, which this does not do). Layout and
+//! portability as read in Apollo Save Tool's sources (github.com/bucanero/apollo-ps4: saves.c,
+//! exec_cmd.c, sd.c).
+//!
+//! - `GET /api/ps4/saves/usb?addr=` → `{"drives":[{"usb","titles":[{account, folder, title_id,
+//!   size, saves:[{name,size,complete}]}]}]}`.
+//! - `POST /api/ps4/saves/usb/import {addr, usb, account, folder, to_user?}` → the restore's
+//!   answer: the set is read to the computer as a backup folder (under `save-backups`), then
+//!   restored the usual way (`saves/restore`: never while a game runs, a safety backup first, only
+//!   into a user that already has saves for the game). The user is the one on this PS4 with that
+//!   account, or `to_user`.
+//! - `POST /api/ps4/saves/usb/export {addr, usb, title_id}` → `{ok, folder, transfers, skipped}`:
+//!   the game's saves are backed up to the computer, then uploaded to the drive in that layout
+//!   (follow them in `/api/transfers`); a user without an account id is skipped.
+//! - `POST /api/ps4/saves/copy-to {addr, to, title_id}` → the restore's answer on `to`: backed up
+//!   from `addr`, each user matched to the user on `to` with the same account id, restored there.
+//!
+//! None of this was tried on a PS4 yet.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use axum::extract::{Query, State};
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+use axum::Json;
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+
+use crate::saves::{
+    backup_titles, chrono_like_stamp, collect, copy_file, is_user_dir, list_dir, restorable_files,
+    restore, save_name_ok, RestoreBody, Save, TitleSaves,
+};
+use crate::{api_err, ava1_err, missing_addr, need_addr, no_client, AppState};
+
+/// Where the PS4's own USB copy puts saves, below a drive.
+pub const USB_SAVES: &str = "PS4/SAVEDATA";
+/// The USB drives the helper may write to.
+pub const USB_DRIVES: [&str; 8] = [
+    "/mnt/usb0",
+    "/mnt/usb1",
+    "/mnt/usb2",
+    "/mnt/usb3",
+    "/mnt/usb4",
+    "/mnt/usb5",
+    "/mnt/usb6",
+    "/mnt/usb7",
+];
+
+/// A drive the request named, when it is one of [`USB_DRIVES`].
+pub fn usb_ok(usb: &str) -> Option<&'static str> {
+    USB_DRIVES
+        .iter()
+        .copied()
+        .find(|d| *d == usb.trim_end_matches('/'))
+}
+
+/// The title id a USB title folder starts with (`CUSA12345`, `CUSA12345_00`...).
+pub fn folder_title(folder: &str) -> Option<String> {
+    let head = folder.get(..9)?;
+    crate::games::title_id_ok(head).then(|| head.to_string())
+}
+
+/// One folder name: no separators, not "." or "..", nothing that leaves the folder.
+fn plain(name: &str) -> bool {
+    !name.is_empty() && name != "." && name != ".." && !name.contains(['/', '\\', '\0'])
+}
+
+/// The saves in a USB title folder: each `<name>` that has a `<name>.bin` beside it.
+pub fn usb_pairs(files: &[(String, u64)]) -> Vec<Save> {
+    let mut out: Vec<Save> = files
+        .iter()
+        .filter(|(n, _)| !n.ends_with(".bin") && save_name_ok(n))
+        .filter_map(|(n, size)| {
+            let key = files.iter().find(|(k, _)| *k == format!("{n}.bin"))?;
+            Some(Save {
+                name: n.clone(),
+                size: size + key.1,
+                complete: true,
+            })
+        })
+        .collect();
+    out.sort_by(|a, b| a.name.cmp(&b.name));
+    out
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct UsbSet {
+    /// The account id folder (16 hex digits).
+    pub account: String,
+    /// The title folder as named on the drive.
+    pub folder: String,
+    pub title_id: String,
+    pub size: u64,
+    pub saves: Vec<Save>,
+}
+
+fn bad(msg: &str) -> Response {
+    api_err(StatusCode::BAD_REQUEST, "bad_request", msg)
+}
+
+fn saves_base(st: &AppState) -> PathBuf {
+    st.data_dir
+        .clone()
+        .unwrap_or_else(std::env::temp_dir)
+        .join("save-backups")
+}
+
+/// The save sets on one drive.
+async fn usb_sets(c: &ps4upload_ava1::Client, addr: &str, usb: &str) -> Vec<UsbSet> {
+    let root = format!("{usb}/{USB_SAVES}");
+    let Ok(accounts) = list_dir(c, addr, &root).await else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for (account, kind, _) in accounts {
+        let account = account.to_lowercase();
+        if kind != "dir" || !crate::accounts::id_ok(&account) {
+            continue;
+        }
+        let Ok(folders) = list_dir(c, addr, &format!("{root}/{account}")).await else {
+            continue;
+        };
+        for (folder, kind, _) in folders {
+            let Some(tid) = folder_title(&folder).filter(|_| kind == "dir" && plain(&folder))
+            else {
+                continue;
+            };
+            let Ok(files) = list_dir(c, addr, &format!("{root}/{account}/{folder}")).await else {
+                continue;
+            };
+            let files: Vec<(String, u64)> = files
+                .into_iter()
+                .filter(|(_, k, _)| *k == "file")
+                .map(|(n, _, s)| (n, s))
+                .collect();
+            let saves = usb_pairs(&files);
+            if saves.is_empty() {
+                continue;
+            }
+            out.push(UsbSet {
+                size: saves.iter().map(|s| s.size).sum(),
+                account: account.clone(),
+                folder,
+                title_id: tid,
+                saves,
+            });
+        }
+    }
+    out
+}
+
+#[derive(Deserialize)]
+pub struct AddrQuery {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+}
+
+/// `GET /api/ps4/saves/usb?addr=`
+pub async fn list(State(st): State<AppState>, Query(q): Query<AddrQuery>) -> Response {
+    let Some(addr) = need_addr(q.addr) else {
+        return missing_addr();
+    };
+    let Some(c) = st.client.clone() else {
+        return no_client();
+    };
+    let mut drives = Vec::new();
+    for usb in USB_DRIVES {
+        // A drive that is not there does not list: skipped.
+        if list_dir(&c, &addr, usb).await.is_err() {
+            continue;
+        }
+        let titles = usb_sets(&c, &addr, usb).await;
+        drives.push(json!({ "usb": usb, "titles": titles }));
+    }
+    Json(json!({ "drives": drives })).into_response()
+}
+
+/// The PS4's users as (folder, account id), from the helper's user list.
+async fn users_of(
+    c: &ps4upload_ava1::Client,
+    addr: &str,
+) -> Result<Vec<(String, Option<String>)>, Box<Response>> {
+    let raw = c
+        .call(
+            addr,
+            ps4upload_ava1::gen::METHOD_USER_LIST,
+            b"{}",
+            ps4upload_ava1::CALL_TIMEOUT,
+        )
+        .await
+        .map_err(|e| Box::new(ava1_err(&e)))?;
+    let v: serde_json::Value = serde_json::from_slice(&raw).unwrap_or_default();
+    Ok(users_from(&v))
+}
+
+/// (folder, account id) of each user in the helper's `user.list` answer.
+pub fn users_from(v: &serde_json::Value) -> Vec<(String, Option<String>)> {
+    v["users"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|u| {
+            let id = u["user_id"].as_i64()?;
+            let acct = u["state"]["account_id"]
+                .as_str()
+                .map(str::to_lowercase)
+                .filter(|a| crate::accounts::id_ok(a));
+            Some((format!("{:08x}", id as u32), acct))
+        })
+        .collect()
+}
+
+/// Writes `backup.json` the way saves/backup does, so the folder restores like any backup.
+fn write_manifest(
+    folder: &Path,
+    tid: &str,
+    addr: &str,
+    stamp: &str,
+    note: &str,
+) -> std::io::Result<()> {
+    let manifest = json!({ "title_id": tid, "console": addr, "created": stamp, "note": note });
+    std::fs::write(
+        folder.join("backup.json"),
+        serde_json::to_vec_pretty(&manifest)?,
+    )
+}
+
+#[derive(Deserialize)]
+pub struct ImportBody {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+    usb: Option<String>,
+    account: Option<String>,
+    folder: Option<String>,
+    /// The user on this PS4 to put the saves in; default: the user with that account id.
+    to_user: Option<String>,
+}
+
+/// `POST /api/ps4/saves/usb/import`
+pub async fn import(State(st): State<AppState>, Json(b): Json<ImportBody>) -> Response {
+    let Some(addr) = need_addr(b.addr) else {
+        return missing_addr();
+    };
+    let Some(usb) = b.usb.as_deref().and_then(usb_ok) else {
+        return bad("usb is one of /mnt/usb0 to /mnt/usb7");
+    };
+    let account = b.account.unwrap_or_default().to_lowercase();
+    let folder_name = b.folder.unwrap_or_default();
+    let Some(tid) = folder_title(&folder_name).filter(|_| plain(&folder_name)) else {
+        return bad("folder is a title folder on the drive (CUSA12345...)");
+    };
+    if !crate::accounts::id_ok(&account) {
+        return bad("account is the 16-digit account id folder on the drive");
+    }
+    let Some(c) = st.client.clone() else {
+        return no_client();
+    };
+    let to_user =
+        match b.to_user.filter(|u| !u.is_empty()) {
+            Some(u) if is_user_dir(&u) => u,
+            Some(_) => return bad("to_user is a PS4 user folder (8 hex digits)"),
+            None => match users_of(&c, &addr).await {
+                Ok(users) => match users
+                    .into_iter()
+                    .find(|(_, a)| a.as_deref() == Some(account.as_str()))
+                {
+                    Some((u, _)) => u,
+                    None => return api_err(
+                        StatusCode::CONFLICT,
+                        "no_matching_user",
+                        "no user on this PS4 has that account: pick the user to put the saves in",
+                    ),
+                },
+                Err(r) => return *r,
+            },
+        };
+    let sets = usb_sets(&c, &addr, usb).await;
+    let Some(set) = sets
+        .into_iter()
+        .find(|s| s.account == account && s.folder == folder_name)
+    else {
+        return api_err(
+            StatusCode::NOT_FOUND,
+            "not_found",
+            "no such save set on that drive",
+        );
+    };
+    let stamp = chrono_like_stamp();
+    let folder = saves_base(&st).join(&tid).join(format!("{stamp}-from-usb"));
+    let dir = folder.join(&to_user);
+    if let Err(e) = std::fs::create_dir_all(&dir) {
+        return api_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", e.to_string());
+    }
+    // On the drive the image has no sdimg_ prefix; in a backup folder (and on the console) it does.
+    for s in &set.saves {
+        for (from_name, to_name) in [
+            (s.name.clone(), format!("sdimg_{}", s.name)),
+            (format!("{}.bin", s.name), format!("{}.bin", s.name)),
+        ] {
+            let from = format!("{usb}/{USB_SAVES}/{account}/{folder_name}/{from_name}");
+            if let Err(e) = copy_file(&c, &addr, &from, &dir.join(&to_name), false, None).await {
+                let _ = std::fs::remove_dir_all(&folder);
+                return api_err(StatusCode::BAD_GATEWAY, "unreachable", e);
+            }
+        }
+    }
+    if let Err(e) = write_manifest(
+        &folder,
+        &tid,
+        &addr,
+        &stamp,
+        "Read from a USB drive's PS4/SAVEDATA.",
+    ) {
+        return api_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", e.to_string());
+    }
+    ps4upload_core::clog!(
+        Info,
+        "saves",
+        "usb import {tid} {account} -> {to_user} from {usb}"
+    );
+    restore(
+        State(st),
+        Json(RestoreBody {
+            addr: Some(addr),
+            title_id: Some(tid),
+            folder: Some(folder.display().to_string()),
+        }),
+    )
+    .await
+}
+
+#[derive(Deserialize)]
+pub struct ExportBody {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+    usb: Option<String>,
+    title_id: Option<String>,
+}
+
+/// Makes each folder below `base` on the PS4, one by one (one that is there already is fine).
+async fn mkdirs(c: &ps4upload_ava1::Client, addr: &str, base: &str, rel: &[&str]) {
+    let mut p = base.to_string();
+    for part in rel {
+        p = format!("{p}/{part}");
+        let _ = c.fs_mkdir(addr, &p).await;
+    }
+}
+
+/// `POST /api/ps4/saves/usb/export`
+pub async fn export(State(st): State<AppState>, Json(b): Json<ExportBody>) -> Response {
+    let Some(addr) = need_addr(b.addr) else {
+        return missing_addr();
+    };
+    let Some(usb) = b.usb.as_deref().and_then(usb_ok) else {
+        return bad("usb is one of /mnt/usb0 to /mnt/usb7");
+    };
+    let tid = b.title_id.unwrap_or_default();
+    if !crate::games::title_id_ok(&tid) {
+        return bad("title_id is like CUSA12345");
+    }
+    let Some(c) = st.client.clone() else {
+        return no_client();
+    };
+    if list_dir(&c, &addr, usb).await.is_err() {
+        return api_err(StatusCode::NOT_FOUND, "not_found", "no USB drive there");
+    }
+    let users = match users_of(&c, &addr).await {
+        Ok(u) => u,
+        Err(r) => return *r,
+    };
+    let titles = match collect(&c, &addr, Some(&tid)).await {
+        Ok(t) => t,
+        Err(e) => return ava1_err(&e),
+    };
+    if titles.is_empty() {
+        return api_err(
+            StatusCode::NOT_FOUND,
+            "not_found",
+            "this title has no saves on the PS4",
+        );
+    }
+    let stamp = chrono_like_stamp();
+    let folder = saves_base(&st).join(&tid).join(format!("{stamp}-to-usb"));
+    if let Err((code, reason, msg)) = backup_titles(&c, &addr, &tid, &titles, &folder, &stamp).await
+    {
+        return api_err(code, reason, msg);
+    }
+    let mut ids = Vec::new();
+    let mut skipped = Vec::new();
+    for t in &titles {
+        let Some(account) = users
+            .iter()
+            .find(|(u, _)| *u == t.user)
+            .and_then(|(_, a)| a.clone())
+        else {
+            skipped.push(
+                json!({ "user": t.user, "why": "this user has no account id (not activated)" }),
+            );
+            continue;
+        };
+        // On the drive the image is named without its sdimg_ prefix: a copy under that name.
+        let out = folder.join(format!("{}-usb", t.user));
+        if std::fs::create_dir_all(&out).is_err() {
+            continue;
+        }
+        for f in restorable_files(&folder.join(&t.user)) {
+            let name = f
+                .file_name()
+                .map(|n| n.to_string_lossy().to_string())
+                .unwrap_or_default();
+            let usb_name = name.strip_prefix("sdimg_").unwrap_or(&name).to_string();
+            if std::fs::copy(&f, out.join(&usb_name)).is_err() {
+                continue;
+            }
+        }
+        mkdirs(&c, &addr, usb, &["PS4", "SAVEDATA", &account, &tid]).await;
+        let dest = format!("{usb}/{USB_SAVES}/{account}/{tid}");
+        for f in std::fs::read_dir(&out).into_iter().flatten().flatten() {
+            match st
+                .transfers
+                .add(Arc::clone(&c), addr.clone(), f.path(), dest.clone())
+            {
+                Ok(id) => ids.push(id),
+                Err(e) => {
+                    return api_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", e.to_string())
+                }
+            }
+        }
+    }
+    ps4upload_core::clog!(
+        Info,
+        "saves",
+        "usb export {tid} to {usb}: {} uploads",
+        ids.len()
+    );
+    Json(json!({
+        "ok": true,
+        "folder": folder.display().to_string(),
+        "transfers": ids,
+        "skipped": skipped,
+    }))
+    .into_response()
+}
+
+#[derive(Deserialize)]
+pub struct CopyBody {
+    #[serde(alias = "host", alias = "console", alias = "from")]
+    addr: Option<String>,
+    to: Option<String>,
+    title_id: Option<String>,
+}
+
+/// Each user folder of `from` paired with the folder on `to` that has the same account id.
+pub fn match_users(
+    from: &[(String, Option<String>)],
+    to: &[(String, Option<String>)],
+) -> Vec<(String, Option<String>)> {
+    from.iter()
+        .map(|(u, acct)| {
+            let other = acct.as_ref().and_then(|a| {
+                to.iter()
+                    .find(|(_, b)| b.as_deref() == Some(a.as_str()))
+                    .map(|(v, _)| v.clone())
+            });
+            (u.clone(), other)
+        })
+        .collect()
+}
+
+/// `POST /api/ps4/saves/copy-to`
+pub async fn copy_to(State(st): State<AppState>, Json(b): Json<CopyBody>) -> Response {
+    let Some(addr) = need_addr(b.addr) else {
+        return missing_addr();
+    };
+    let Some(to) = need_addr(b.to) else {
+        return bad("to is the other PS4's address");
+    };
+    if to == addr {
+        return bad("to is another PS4");
+    }
+    let tid = b.title_id.unwrap_or_default();
+    if !crate::games::title_id_ok(&tid) {
+        return bad("title_id is like CUSA12345");
+    }
+    let Some(c) = st.client.clone() else {
+        return no_client();
+    };
+    let from_users = match users_of(&c, &addr).await {
+        Ok(u) => u,
+        Err(r) => return *r,
+    };
+    let to_users = match users_of(&c, &to).await {
+        Ok(u) => u,
+        Err(r) => return *r,
+    };
+    let pairs = match_users(&from_users, &to_users);
+    let titles: Vec<TitleSaves> = match collect(&c, &addr, Some(&tid)).await {
+        Ok(t) => t,
+        Err(e) => return ava1_err(&e),
+    };
+    if titles.is_empty() {
+        return api_err(
+            StatusCode::NOT_FOUND,
+            "not_found",
+            "this title has no saves on that PS4",
+        );
+    }
+    let stamp = chrono_like_stamp();
+    let folder = saves_base(&st).join(&tid).join(format!(
+        "{stamp}-from-{}",
+        crate::accounts::addr_dir_name(&addr)
+    ));
+    if let Err((code, reason, msg)) = backup_titles(&c, &addr, &tid, &titles, &folder, &stamp).await
+    {
+        return api_err(code, reason, msg);
+    }
+    // Each user's folder takes the name of the matching user on the other PS4 (through a
+    // ".tmp" name, so two renames never meet); one without a match is left out.
+    let mut matched = 0;
+    for (from_user, other) in &pairs {
+        let src = folder.join(from_user);
+        if !src.is_dir() {
+            continue;
+        }
+        match other {
+            Some(o) => {
+                if std::fs::rename(&src, folder.join(format!("{o}.tmp"))).is_ok() {
+                    matched += 1;
+                }
+            }
+            None => {
+                let _ = std::fs::remove_dir_all(&src);
+            }
+        }
+    }
+    for e in std::fs::read_dir(&folder).into_iter().flatten().flatten() {
+        let name = e.file_name().to_string_lossy().to_string();
+        if let Some(u) = name.strip_suffix(".tmp") {
+            let _ = std::fs::rename(e.path(), folder.join(u));
+        }
+    }
+    if matched == 0 {
+        return api_err(
+            StatusCode::CONFLICT,
+            "no_matching_user",
+            "no user on the other PS4 has the same account as a user with these saves",
+        );
+    }
+    ps4upload_core::clog!(
+        Info,
+        "saves",
+        "copy {tid} from {addr} to {to}: {matched} user(s)"
+    );
+    restore(
+        State(st),
+        Json(RestoreBody {
+            addr: Some(to),
+            title_id: Some(tid),
+            folder: Some(folder.display().to_string()),
+        }),
+    )
+    .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_helpers_usb_drives() {
+        assert_eq!(usb_ok("/mnt/usb0/"), Some("/mnt/usb0"));
+        assert_eq!(usb_ok("/mnt/usb9"), None);
+        assert_eq!(usb_ok("/data"), None);
+    }
+
+    #[test]
+    fn a_usb_title_folder_starts_with_its_title_id() {
+        assert_eq!(folder_title("CUSA12345").as_deref(), Some("CUSA12345"));
+        assert_eq!(folder_title("CUSA12345_00").as_deref(), Some("CUSA12345"));
+        assert_eq!(folder_title("APOLLO"), None);
+    }
+
+    #[test]
+    fn a_usb_save_is_a_name_and_its_key() {
+        let files = vec![
+            ("SAVEDATA00".to_string(), 1000),
+            ("SAVEDATA00.bin".to_string(), 96),
+            ("lonely".to_string(), 5),
+        ];
+        assert_eq!(
+            usb_pairs(&files),
+            vec![Save {
+                name: "SAVEDATA00".into(),
+                size: 1096,
+                complete: true
+            }]
+        );
+    }
+
+    #[test]
+    fn users_are_read_from_the_helpers_list() {
+        let v = serde_json::json!({"users":[
+            {"slot":1,"user_id":268435457,"state":{"account_id":"1234567890ABCDEF"}},
+            {"slot":2,"user_id":268435458,"state":{"account_id":"0000000000000000"}}
+        ]});
+        assert_eq!(
+            users_from(&v),
+            vec![
+                ("10000001".to_string(), Some("1234567890abcdef".to_string())),
+                ("10000002".to_string(), None)
+            ]
+        );
+    }
+
+    #[test]
+    fn users_are_matched_by_account() {
+        let from = vec![
+            ("10000001".to_string(), Some("aa".to_string())),
+            ("10000002".to_string(), None),
+        ];
+        let to = vec![("1000000a".to_string(), Some("aa".to_string()))];
+        assert_eq!(
+            match_users(&from, &to),
+            vec![
+                ("10000001".to_string(), Some("1000000a".to_string())),
+                ("10000002".to_string(), None)
+            ]
+        );
+    }
+}

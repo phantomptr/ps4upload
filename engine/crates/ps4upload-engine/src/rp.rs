@@ -741,6 +741,9 @@ pub struct StartBody {
     /// Set the session up for typing into the PS4's on-screen keyboard.
     #[serde(default)]
     keyboard: bool,
+    /// Set the session up for the page's microphone (voice chat). Not tried on a PS4 yet.
+    #[serde(default)]
+    mic: bool,
     /// With no page attached, end the session this long after the last call (at most 600 s).
     keep_alive_s: Option<u64>,
     /// Answer once the picture comes, the PS4 asks for the passcode, or the start fails (at most
@@ -815,9 +818,11 @@ pub async fn start(State(st): State<AppState>, Json(b): Json<StartBody>) -> Resp
     };
     let mut cfg = StreamConfig::preset(height, fps);
     cfg.keyboard = b.keyboard;
+    cfg.mic = b.mic;
     let (tx, rx) = mpsc::channel();
     let shared = Arc::new(Shared::new());
     shared.enable_keyboard(b.keyboard);
+    shared.enable_mic(b.mic);
     let session = Arc::new(Session::new(
         st.rp.next_id(),
         &addr,

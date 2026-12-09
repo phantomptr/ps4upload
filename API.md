@@ -54,6 +54,7 @@ drafts left out; 10 s timeout) and keeps the answer for an hour (a failure for t
 | `GET /api/ps4/status?addr=` | `{"ok":true,"version","firmware","platform":"ps4","model":"pro"\|"ps4","caps":{...},"paired":true}`; helper down: 502 `helper_not_running` |
 | `POST /api/payload/send?host=&port=9021` | body = ELF, or empty for the bundled helper. `{"ok":true,"bytes":n}` |
 | `POST /api/ps4/shutdown?addr=` | `{"ok":true}` (stops the helper, not the console) |
+| `POST /api/ps4/remove-helper` `{"addr","keep_np_backup"?:true}` | `{"ok","removed":[paths],"kept":[paths],"failed":[{"path","why"}],"helper_stopped"}`: deletes PS4Upload's own files in /data/ps4upload one by one (never the pairing keys `ava`; `np-backup` unless `keep_np_backup` is false), then stops the helper. Nothing outside /data/ps4upload. Not tried on a PS4 yet |
 | `POST /api/ps4/pair` `{"addr","code"}` | `{"ok":true}`: pairs with a helper this engine didn't send (code shown on the TV) |
 | `GET /api/ps4/logs?addr=&file=startup\|stderr\|events&tail=65536` | `{"file","path","size","text","truncated":bool}`: the end of one of the helper's logs in `/data/ps4upload` (`startup.log`, `stderr.log`, `ava1_events.log`), at most `tail` bytes (max 1048576); a cut start begins at the next whole line. Not there yet: 404 `not_found` |
 
@@ -310,7 +311,7 @@ for; with no session running they answer 404 `no_session`.
 | `GET /api/ps4/rp/status?addr=` | `{"registered":bool,"nickname"?,"mac"?,"session":"idle"\|"starting"\|"streaming"\|"ending","session_id"?,"passcode"?,"code"?,"error"?}` (`error`: why the last session ended, when it was not our stop; `code`: the same as a word, below; `passcode`: true while the PS4 waits for the user's sign-in passcode) |
 | `POST /api/ps4/rp/forget` `{"addr"}`, `DELETE /api/ps4/rp/forget?addr=` | `{"ok":true,"forgotten":bool}` (a running session is stopped first) |
 | `POST /api/ps4/rp/wake` `{"addr"}` | `{"ok":true}`: a wake message (DDP on UDP 987) with the stored pairing; not paired: 409 `not_registered` |
-| `POST /api/ps4/rp/start` `{"addr","height":720\|1080,"fps":30\|60,"keyboard"?,"keep_alive_s"?,"wait_s"?,"join"?}` | `{"ok":true,"started":bool,"session":"starting"\|…,"session_id","playing","passcode","width","height","fps"}` (defaults 720 and 30; 1080 needs a PS4 Pro). `keyboard`: set the session up for typing into the PS4's on-screen keyboard. `keep_alive_s` (1-600): with no app page attached, the session ends that long after the last call to these routes, so a script that dies does not hold the PS4's one slot; left out, it runs until stopped. `wait_s` (0-60): answer once the picture comes, the PS4 asks for the passcode, or the start fails (502 `start_failed` with `code`). `join`: a session already running is answered as it is (`started: false`) instead of 409 `busy`. Not paired: 409 `not_registered`. A PS4 in rest mode is woken first. Failures later (the PS4 refused, its one Remote Play slot is still held) show in `status.error` and on the WebSocket |
+| `POST /api/ps4/rp/start` `{"addr","height":720\|1080,"fps":30\|60,"keyboard"?, "mic"?,"keep_alive_s"?,"wait_s"?,"join"?}` | `{"ok":true,"started":bool,"session":"starting"\|…,"session_id","playing","passcode","width","height","fps"}` (defaults 720 and 30; 1080 needs a PS4 Pro). `keyboard`: set the session up for typing into the PS4's on-screen keyboard. `keep_alive_s` (1-600): with no app page attached, the session ends that long after the last call to these routes, so a script that dies does not hold the PS4's one slot; left out, it runs until stopped. `wait_s` (0-60): answer once the picture comes, the PS4 asks for the passcode, or the start fails (502 `start_failed` with `code`). `join`: a session already running is answered as it is (`started: false`) instead of 409 `busy`. Not paired: 409 `not_registered`. A PS4 in rest mode is woken first. Failures later (the PS4 refused, its one Remote Play slot is still held) show in `status.error` and on the WebSocket |
 | `POST /api/ps4/rp/stop` `{"addr","session"?}` | `{"ok":true,"stopped":bool}` (false: nothing was running) |
 | `GET /api/ps4/rp/session[?addr=]` | The running session (the newest when no `addr`): `{"addr","session":<id>,"phase","playing","attached","pages","passcode","passcode_retry","keyboard":{"enabled","open","text"},"width","height","fps","bitrate_kbps","started_at_ms","frames","audio_frames","stats","keep_alive_s","last_session"}`; nothing running: `{"addr":null,"session":null,"phase":"idle","last_session"}`. `last_session` is how the last one ended: `{"addr","session","started_at_ms","ended_at_ms","frames","audio_frames","code","error"}` |
 | `POST /api/ps4/rp/passcode` `{"addr","session"?,"digits"\|"cancel":true}` | `{"ok":true,"session"}`: the user's sign-in passcode (four digits) while the session says `passcode: true`; `cancel` ends the start. Passed to the PS4, never kept or logged. Not asked: 409 `no_passcode_asked`; not four digits: 400 `bad_request` |
@@ -561,6 +562,19 @@ the backup's files over the PS4's own saves of that title, only for users who al
 for it, and never while a game runs. The helper writes under `/user/home` only into such an
 existing save folder; the Files operations (delete, rename, new folder) never touch saves. Checked
 on a PS4 Pro (9.00): a save restored over itself came back byte-identical.
+
+### Saves on a USB drive, and to another PS4
+
+The PS4's own Copy to USB layout: `<drive>/PS4/SAVEDATA/<account id, 16 hex>/<title folder>/` with
+`<name>` + `<name>.bin` per save (on the console: `sdimg_<name>` + `<name>.bin`). A save belongs to
+an account: it loads for the same account. Not tried on a PS4 yet.
+
+| Route | Answer |
+|---|---|
+| `GET /api/ps4/saves/usb?addr=` | `{"drives":[{"usb":"/mnt/usb0","titles":[{"account","folder","title_id","size","saves":[..]}]}]}` |
+| `POST /api/ps4/saves/usb/import` `{"addr","usb","account","folder","to_user"?}` | the restore's answer (read to a backup folder, then `saves/restore`); no user with that account and no `to_user`: 409 `no_matching_user` |
+| `POST /api/ps4/saves/usb/export` `{"addr","usb","title_id"}` | `{"ok":true,"folder","transfers":[ids],"skipped":[{"user","why"}]}` (a user without an account id is skipped) |
+| `POST /api/ps4/saves/copy-to` `{"addr","to","title_id"}` | the restore's answer on `to`; users matched by account id; none matched: 409 `no_matching_user` |
 
 ### Automatic save backups
 

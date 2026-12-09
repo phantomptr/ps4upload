@@ -111,3 +111,23 @@ test("the passcode, the PS4's keyboard and the controller setup", async ({ page 
   ).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test("the microphone switch starts the session with the mic set up", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const starts: { mic?: boolean }[] = [];
+  page.on("request", (r) => {
+    if (r.url().endsWith("/api/ps4/rp/start") && r.method() === "POST") starts.push(r.postDataJSON() as { mic?: boolean });
+  });
+  await mockEngine(page, (path) => {
+    if (path === "/api/ps4/rp/status") return { body: { registered: true, nickname: "PS4-123", session: "idle" } };
+    if (path === "/api/ps4/rp/start") return { body: { ok: true, width: 1280, height: 720, fps: 30 } };
+    return undefined;
+  });
+  await page.routeWebSocket(/\/api\/ps4\/rp\/ws/, (ws) => ws.send(JSON.stringify({ stage: "starting" })));
+  await openScreen(page, "/play", "Remote Play");
+  await page.getByTestId("rp-mic-setting").check();
+  await page.getByTestId("rp-start").click();
+  await expect.poll(() => starts.map((s) => s.mic)).toEqual([true]);
+  expect(errors).toEqual([]);
+});

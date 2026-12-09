@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Talk to other players through your PS4 while you use Remote Play.</string>
 	<!-- The app's languages. Without this list the system tells the web view the device speaks
 	     English whatever its settings say, so the app could not open in the device's language. -->
 	<key>CFBundleLocalizations</key>

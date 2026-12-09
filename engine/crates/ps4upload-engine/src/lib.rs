@@ -54,6 +54,7 @@ pub mod pkg_rename;
 pub mod preflight;
 pub mod queue;
 pub mod registry;
+pub mod remove_helper;
 pub mod rp;
 pub mod rp_auto;
 pub(crate) mod rp_golive;
@@ -62,6 +63,7 @@ pub(crate) mod rp_live_ts;
 pub mod rp_ws;
 pub mod saves;
 pub mod saves_auto;
+pub mod saves_usb;
 pub mod scan_jobs;
 pub mod schedules;
 pub mod search;
@@ -316,6 +318,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/consoles/discover", get(discover))
         .route("/api/ps4/status", get(ps4_status))
         .route("/api/ps4/shutdown", post(ps4_shutdown))
+        .route("/api/ps4/remove-helper", post(remove_helper::remove))
         .route("/api/ps4/pair", post(api::pair))
         .route(
             "/api/upload/stage",
@@ -497,6 +500,10 @@ pub fn router(state: AppState) -> Router {
             "/api/ps4/saves/backup/progress",
             get(saves::backup_progress),
         )
+        .route("/api/ps4/saves/usb", get(saves_usb::list))
+        .route("/api/ps4/saves/usb/import", post(saves_usb::import))
+        .route("/api/ps4/saves/usb/export", post(saves_usb::export))
+        .route("/api/ps4/saves/copy-to", post(saves_usb::copy_to))
         .route("/api/ps4/saves/restore", post(saves::restore))
         .route("/api/ps4/install/status", get(api::install_status))
         .route(

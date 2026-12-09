@@ -6,6 +6,22 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Saves on a USB drive.** Saves lists the saves on a USB drive plugged into the PS4 (the layout
+  the PS4's own Copy to USB uses), restores one, and copies a game's saves onto the drive.
+- **Remote Play microphone.** Turn on Microphone before Start, then Mic while you play to talk
+  through the PS4 (voice chat).
+- **Remove PS4Upload from a PS4.** Connection can delete PS4Upload's own files on the PS4 and stop
+  the helper. Games, saves, GoldHEN and other payloads stay; so do the helper's pairing keys and,
+  unless you tick the box, the PlayStation Network sign-in backup.
+- **Saves to another PS4.** Copy a game's saves to another saved PS4; each user's saves go to the
+  user there with the same account.
+
+These changes were not tested on a PS4.
+
+---
+
+## 0.0.6
+
 - **Upload from a browser.** In the web UI (Docker), Choose files and Choose a folder send what
   you pick to the app's engine first and then to the PS4, with progress. Before, you had to type a
   path on the engine's computer; that still works too.
