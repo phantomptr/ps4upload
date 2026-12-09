@@ -2757,6 +2757,10 @@ const ko: Translations = {
   nexhen_installed: "이 PS4에 nexHEN이 설정되어 있습니다(지금은 실행 중 아님)",
   nexhen_autoload: "nexHEN과 함께 PS4Upload 헬퍼 시작",
   nexhen_autoload_hint: "PS4가 켜질 때마다 nexHEN이 헬퍼를 시작하므로 더 이상 보낼 필요가 없습니다. 헬퍼는 /data/nexHEN/payloads에 들어가고 payloads.ini 맨 앞에 등록되며, 다른 페이로드는 그대로입니다.",
+  whats_new_in: "v{version}의 새로운 기능",
+  whats_new_since: "v{version} 이후 새로운 기능",
+  whats_new_full_changelog: "GitHub에서 전체 변경 기록 보기",
+  whats_new_view_github: "GitHub에서 보기",
 };
 
 export default ko;

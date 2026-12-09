@@ -2757,6 +2757,10 @@ const hi: Translations = {
   nexhen_installed: "इस PS4 पर nexHEN सेट है (अभी नहीं चल रहा)",
   nexhen_autoload: "nexHEN के साथ PS4Upload का हेल्पर शुरू करें",
   nexhen_autoload_hint: "हर बार PS4 शुरू होने पर nexHEN हेल्पर चलाता है, अब उसे भेजना नहीं पड़ता। हेल्पर /data/nexHEN/payloads में जाता है और payloads.ini में सबसे पहले आता है; आपके दूसरे पेलोड अपनी जगह रहते हैं।",
+  whats_new_in: "v{version} में नया",
+  whats_new_since: "v{version} के बाद क्या नया है",
+  whats_new_full_changelog: "GitHub पर पूरा बदलाव लॉग",
+  whats_new_view_github: "GitHub पर देखें",
 };
 
 export default hi;

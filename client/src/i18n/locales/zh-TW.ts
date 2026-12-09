@@ -2757,6 +2757,10 @@ const zhTW: Translations = {
   nexhen_installed: "這台 PS4 上已設定 nexHEN（目前未執行）",
   nexhen_autoload: "隨 nexHEN 啟動 PS4Upload 助手",
   nexhen_autoload_hint: "每次 PS4 開機時 nexHEN 都會啟動助手，無需再傳送。助手放在 /data/nexHEN/payloads，並排在 payloads.ini 第一位；其他酬載位置不變。",
+  whats_new_in: "v{version} 的新內容",
+  whats_new_since: "自 v{version} 以來的新內容",
+  whats_new_full_changelog: "在 GitHub 上查看完整更新記錄",
+  whats_new_view_github: "在 GitHub 上檢視",
 };
 
 export default zhTW;

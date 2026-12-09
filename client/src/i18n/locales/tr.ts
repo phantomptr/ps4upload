@@ -2757,6 +2757,10 @@ const tr: Translations = {
   nexhen_installed: "Bu PS4'te nexHEN kurulu (şu an çalışmıyor)",
   nexhen_autoload: "PS4Upload yardımcısını nexHEN ile başlat",
   nexhen_autoload_hint: "nexHEN, PS4 her açıldığında yardımcıyı başlatır; artık göndermen gerekmez. Yardımcı /data/nexHEN/payloads içine konur ve payloads.ini'de ilk sırada olur; diğer payload'ların yerinde kalır.",
+  whats_new_in: "v{version}'deki yenilikler",
+  whats_new_since: "v{version} sürümünden bu yana yenilikler",
+  whats_new_full_changelog: "GitHub'da tüm değişiklik günlüğü",
+  whats_new_view_github: "GitHub'da görüntüle",
 };
 
 export default tr;

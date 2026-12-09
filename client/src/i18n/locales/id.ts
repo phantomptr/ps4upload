@@ -2757,6 +2757,10 @@ const id: Translations = {
   nexhen_installed: "nexHEN terpasang di PS4 ini (tidak berjalan sekarang)",
   nexhen_autoload: "Jalankan helper PS4Upload bersama nexHEN",
   nexhen_autoload_hint: "nexHEN menjalankan helper setiap kali PS4 menyala, jadi tak perlu dikirim lagi. Helper ditaruh di /data/nexHEN/payloads dan tercantum pertama di payloads.ini; payload lain tetap di tempatnya.",
+  whats_new_in: "Apa yang baru di v{version}",
+  whats_new_since: "Yang baru sejak v{version}",
+  whats_new_full_changelog: "Log perubahan lengkap di GitHub",
+  whats_new_view_github: "Lihat di GitHub",
 };
 
 export default id;

@@ -2757,6 +2757,10 @@ const fa: Translations = {
   nexhen_installed: "nexHEN روی این PS4 تنظیم شده است (اکنون اجرا نمی‌شود)",
   nexhen_autoload: "اجرای دستیار PS4Upload همراه nexHEN",
   nexhen_autoload_hint: "nexHEN هر بار که PS4 روشن می‌شود دستیار را اجرا می‌کند، پس دیگر لازم نیست آن را بفرستید. دستیار در ‎/data/nexHEN/payloads قرار می‌گیرد و اول payloads.ini می‌آید؛ پی‌لودهای دیگرتان سر جایشان می‌مانند.",
+  whats_new_in: "چه چیز جدیدی در v{version}",
+  whats_new_since: "تازه‌ها از v{version}",
+  whats_new_full_changelog: "فهرست کامل تغییرات در GitHub",
+  whats_new_view_github: "مشاهده در GitHub",
 };
 
 export default fa;
