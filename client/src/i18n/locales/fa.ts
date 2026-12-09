@@ -2677,6 +2677,10 @@ const fa: Translations = {
   stats_no_uploads: "هنوز آپلودی تمام نشده است.",
   stats_window_note: "شمارش‌ها فعالیتی را که برنامه نگه می‌دارد (کارهای اخیر) پوشش می‌دهند، نه همه چیز.",
   activity_view_stats: "آمار",
+  prop_measure: "اندازه بگیر",
+  prop_measuring: "در حال اندازه‌گیری… تاکنون {size} در {files} فایل",
+  prop_size_files: "{size} در {files} فایل",
+  prop_size_partial: "برخی پوشه‌ها خوانده نشدند",
 };
 
 export default fa;

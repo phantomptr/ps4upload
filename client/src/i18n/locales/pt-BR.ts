@@ -2677,6 +2677,10 @@ const ptBR: Translations = {
   stats_no_uploads: "Nenhum envio concluído ainda.",
   stats_window_note: "Os números cobrem a atividade que o app guarda (as tarefas recentes), não tudo.",
   activity_view_stats: "Estatísticas",
+  prop_measure: "Medir",
+  prop_measuring: "Medindo… {size} em {files} arquivos até agora",
+  prop_size_files: "{size} em {files} arquivos",
+  prop_size_partial: "algumas pastas não puderam ser lidas",
 };
 
 export default ptBR;

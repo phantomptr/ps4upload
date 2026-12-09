@@ -2677,6 +2677,10 @@ const hi: Translations = {
   stats_no_uploads: "अभी तक कोई अपलोड पूरा नहीं हुआ।",
   stats_window_note: "गिनती में ऐप की रखी गतिविधि (हाल के काम) है, सब कुछ नहीं।",
   activity_view_stats: "आँकड़े",
+  prop_measure: "मापें",
+  prop_measuring: "मापा जा रहा है… अब तक {files} फ़ाइलों में {size}",
+  prop_size_files: "{files} फ़ाइलों में {size}",
+  prop_size_partial: "कुछ फ़ोल्डर पढ़े नहीं जा सके",
 };
 
 export default hi;

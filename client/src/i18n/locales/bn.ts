@@ -2677,6 +2677,10 @@ const bn: Translations = {
   stats_no_uploads: "এখনও কোনো আপলোড শেষ হয়নি।",
   stats_window_note: "গণনা অ্যাপ যে কার্যকলাপ রাখে (সাম্প্রতিক কাজ) তা নিয়ে, সব কিছু নয়।",
   activity_view_stats: "পরিসংখ্যান",
+  prop_measure: "মাপুন",
+  prop_measuring: "মাপা হচ্ছে… এখন পর্যন্ত {files}টি ফাইলে {size}",
+  prop_size_files: "{files}টি ফাইলে {size}",
+  prop_size_partial: "কিছু ফোল্ডার পড়া যায়নি",
 };
 
 export default bn;

@@ -2677,6 +2677,10 @@ const fr: Translations = {
   stats_no_uploads: "Aucun envoi terminé pour l'instant.",
   stats_window_note: "Les chiffres portent sur l'activité gardée par l'app (les tâches récentes), pas sur tout l'historique.",
   activity_view_stats: "Statistiques",
+  prop_measure: "Mesurer",
+  prop_measuring: "Mesure… {size} dans {files} fichiers pour l'instant",
+  prop_size_files: "{size} dans {files} fichiers",
+  prop_size_partial: "certains dossiers n'ont pas pu être lus",
 };
 
 export default fr;

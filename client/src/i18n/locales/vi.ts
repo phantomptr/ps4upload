@@ -2677,6 +2677,10 @@ const vi: Translations = {
   stats_no_uploads: "Chưa có lượt tải lên nào xong.",
   stats_window_note: "Số liệu tính trên hoạt động ứng dụng còn giữ (các việc gần đây), không phải tất cả.",
   activity_view_stats: "Thống kê",
+  prop_measure: "Đo",
+  prop_measuring: "Đang đo… đến giờ {size} trong {files} tệp",
+  prop_size_files: "{size} trong {files} tệp",
+  prop_size_partial: "không đọc được một số thư mục",
 };
 
 export default vi;

@@ -2677,6 +2677,10 @@ const tr: Translations = {
   stats_no_uploads: "Henüz biten yükleme yok.",
   stats_window_note: "Sayılar uygulamanın tuttuğu etkinliği (son işler) kapsar, her şeyi değil.",
   activity_view_stats: "İstatistik",
+  prop_measure: "Ölç",
+  prop_measuring: "Ölçülüyor… şimdiye dek {files} dosyada {size}",
+  prop_size_files: "{files} dosyada {size}",
+  prop_size_partial: "bazı klasörler okunamadı",
 };
 
 export default tr;

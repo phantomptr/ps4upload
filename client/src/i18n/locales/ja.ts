@@ -2677,6 +2677,10 @@ const ja: Translations = {
   stats_no_uploads: "完了したアップロードはまだありません。",
   stats_window_note: "集計はアプリが保持する履歴（最近の作業）が対象で、すべてではありません。",
   activity_view_stats: "統計",
+  prop_measure: "計測する",
+  prop_measuring: "計測中… これまでに {files} 個のファイルで {size}",
+  prop_size_files: "{files} 個のファイルで {size}",
+  prop_size_partial: "一部のフォルダーは読めませんでした",
 };
 
 export default ja;

@@ -2677,6 +2677,10 @@ const id: Translations = {
   stats_no_uploads: "Belum ada unggahan yang selesai.",
   stats_window_note: "Hitungan mencakup aktivitas yang disimpan aplikasi (tugas terbaru), bukan semuanya.",
   activity_view_stats: "Statistik",
+  prop_measure: "Ukur",
+  prop_measuring: "Mengukur… sejauh ini {size} dalam {files} file",
+  prop_size_files: "{size} dalam {files} file",
+  prop_size_partial: "beberapa folder tidak bisa dibaca",
 };
 
 export default id;

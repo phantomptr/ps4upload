@@ -2677,6 +2677,10 @@ const pl: Translations = {
   stats_no_uploads: "Brak zakończonych wysyłek.",
   stats_window_note: "Liczby obejmują aktywność, którą zachowuje aplikacja (ostatnie zadania), nie wszystko.",
   activity_view_stats: "Statystyki",
+  prop_measure: "Zmierz",
+  prop_measuring: "Mierzenie… dotąd {size} w {files} plikach",
+  prop_size_files: "{size} w {files} plikach",
+  prop_size_partial: "niektórych folderów nie dało się odczytać",
 };
 
 export default pl;

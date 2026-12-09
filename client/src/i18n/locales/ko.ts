@@ -2677,6 +2677,10 @@ const ko: Translations = {
   stats_no_uploads: "아직 끝난 업로드가 없습니다.",
   stats_window_note: "집계는 앱이 보관하는 활동(최근 작업)만 다루며 전체가 아닙니다.",
   activity_view_stats: "통계",
+  prop_measure: "측정",
+  prop_measuring: "측정 중… 지금까지 파일 {files}개, {size}",
+  prop_size_files: "파일 {files}개, {size}",
+  prop_size_partial: "일부 폴더를 읽지 못했습니다",
 };
 
 export default ko;

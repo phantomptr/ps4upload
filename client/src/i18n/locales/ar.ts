@@ -2677,6 +2677,10 @@ const ar: Translations = {
   stats_no_uploads: "لا توجد عمليات رفع مكتملة بعد.",
   stats_window_note: "تشمل الأعداد النشاط الذي يحتفظ به التطبيق (أحدث المهام)، لا كل ما أُنجز.",
   activity_view_stats: "إحصاءات",
+  prop_measure: "قِس",
+  prop_measuring: "جارٍ القياس… {size} في {files} ملف حتى الآن",
+  prop_size_files: "{size} في {files} ملف",
+  prop_size_partial: "تعذّرت قراءة بعض المجلدات",
 };
 
 export default ar;

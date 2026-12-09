@@ -2677,6 +2677,10 @@ const th: Translations = {
   stats_no_uploads: "ยังไม่มีการอัปโหลดที่เสร็จ",
   stats_window_note: "ตัวเลขนับเฉพาะกิจกรรมที่แอปเก็บไว้ (งานล่าสุด) ไม่ใช่ทั้งหมด",
   activity_view_stats: "สถิติ",
+  prop_measure: "วัดขนาด",
+  prop_measuring: "กำลังวัด… ตอนนี้ {size} ใน {files} ไฟล์",
+  prop_size_files: "{size} ใน {files} ไฟล์",
+  prop_size_partial: "อ่านบางโฟลเดอร์ไม่ได้",
 };
 
 export default th;

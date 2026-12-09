@@ -2677,6 +2677,10 @@ const zhCN: Translations = {
   stats_no_uploads: "还没有完成的上传。",
   stats_window_note: "统计范围是应用保留的活动（最近的任务），而非全部。",
   activity_view_stats: "统计",
+  prop_measure: "计算",
+  prop_measuring: "正在计算… 目前 {files} 个文件，共 {size}",
+  prop_size_files: "{files} 个文件，共 {size}",
+  prop_size_partial: "部分文件夹无法读取",
 };
 
 export default zhCN;

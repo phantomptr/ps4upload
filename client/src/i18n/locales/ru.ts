@@ -2677,6 +2677,10 @@ const ru: Translations = {
   stats_no_uploads: "Завершённых загрузок пока нет.",
   stats_window_note: "Счёт ведётся по активности, которую хранит приложение (последние задачи), а не по всей истории.",
   activity_view_stats: "Статистика",
+  prop_measure: "Измерить",
+  prop_measuring: "Измерение… пока {size} в {files} файлах",
+  prop_size_files: "{size} в {files} файлах",
+  prop_size_partial: "некоторые папки не удалось прочитать",
 };
 
 export default ru;

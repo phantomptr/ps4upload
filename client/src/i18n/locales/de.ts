@@ -2677,6 +2677,10 @@ const de: Translations = {
   stats_no_uploads: "Noch keine fertigen Uploads.",
   stats_window_note: "Die Zahlen umfassen, was die App aufbewahrt (die letzten Aufträge), nicht alles je Erledigte.",
   activity_view_stats: "Statistik",
+  prop_measure: "Messen",
+  prop_measuring: "Wird gemessen … bisher {size} in {files} Dateien",
+  prop_size_files: "{size} in {files} Dateien",
+  prop_size_partial: "einige Ordner waren nicht lesbar",
 };
 
 export default de;

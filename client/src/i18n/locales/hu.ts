@@ -2677,6 +2677,10 @@ const hu: Translations = {
   stats_no_uploads: "Még nincs befejezett feltöltés.",
   stats_window_note: "A számok az alkalmazás által megőrzött tevékenységre (a legutóbbi feladatokra) vonatkoznak, nem mindenre.",
   activity_view_stats: "Statisztika",
+  prop_measure: "Mérés",
+  prop_measuring: "Mérés… eddig {size} {files} fájlban",
+  prop_size_files: "{size} {files} fájlban",
+  prop_size_partial: "néhány mappa nem volt olvasható",
 };
 
 export default hu;

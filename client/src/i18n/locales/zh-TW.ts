@@ -2677,6 +2677,10 @@ const zhTW: Translations = {
   stats_no_uploads: "還沒有完成的上傳。",
   stats_window_note: "統計範圍是應用程式保留的活動（最近的工作），而非全部。",
   activity_view_stats: "統計",
+  prop_measure: "計算",
+  prop_measuring: "正在計算… 目前 {files} 個檔案，共 {size}",
+  prop_size_files: "{files} 個檔案，共 {size}",
+  prop_size_partial: "部分資料夾無法讀取",
 };
 
 export default zhTW;

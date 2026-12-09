@@ -2677,6 +2677,10 @@ const es: Translations = {
   stats_no_uploads: "Aún no hay subidas terminadas.",
   stats_window_note: "Las cifras cubren la actividad que guarda la app (las tareas más recientes), no todo lo hecho.",
   activity_view_stats: "Estadísticas",
+  prop_measure: "Medir",
+  prop_measuring: "Midiendo… {size} en {files} archivos hasta ahora",
+  prop_size_files: "{size} en {files} archivos",
+  prop_size_partial: "algunas carpetas no se pudieron leer",
 };
 
 export default es;

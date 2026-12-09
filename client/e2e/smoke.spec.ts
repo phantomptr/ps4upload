@@ -1179,3 +1179,28 @@ test("an upload asks before replacing a file already in the folder", async ({ pa
   await expect.poll(() => sent).toEqual(["/home/me/game.pkg"]);
   expect(errors).toEqual([]);
 });
+
+test("a folder's Properties can measure its size on the PS4", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  let polls = 0;
+  await mockEngine(page, (path) => {
+    if (path === "/api/ps4/fs/list")
+      return { body: { path: "/data", entries: [{ name: "games", kind: "dir", size: 0, mtime: 1765000000 }], more: false } };
+    if (path === "/api/ps4/disk-usage")
+      return { body: { id: "du1", path: "/data/games", state: "running", files: 3, bytes: 3_000_000, skipped: 0 } };
+    if (path === "/api/ps4/disk-usage/du1") {
+      polls++;
+      return { body: { id: "du1", path: "/data/games", state: "done", files: 12, bytes: 5_000_000_000, skipped: 0 } };
+    }
+    return undefined;
+  });
+  await page.goto("/#/files?path=%2Fdata");
+  await page.getByRole("button", { name: "More for games" }).click();
+  await page.getByRole("menuitem", { name: "Properties" }).click();
+  const size = page.getByTestId("folder-size");
+  await size.getByRole("button", { name: "Measure" }).click();
+  await expect(size).toContainText("in 12 files");
+  expect(polls).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
+});

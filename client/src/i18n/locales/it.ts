@@ -2677,6 +2677,10 @@ const it: Translations = {
   stats_no_uploads: "Nessun caricamento completato finora.",
   stats_window_note: "I conteggi coprono l'attività conservata dall'app (le operazioni recenti), non tutto.",
   activity_view_stats: "Statistiche",
+  prop_measure: "Misura",
+  prop_measuring: "Misurazione… finora {size} in {files} file",
+  prop_size_files: "{size} in {files} file",
+  prop_size_partial: "alcune cartelle non erano leggibili",
 };
 
 export default it;
