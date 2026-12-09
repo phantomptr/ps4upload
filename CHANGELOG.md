@@ -4,7 +4,7 @@ What's new in PS4Upload, written for humans.
 
 ---
 
-## Unreleased
+## 0.0.5
 
 - **A new look.** Back and Forward, a tab for each PS4 and search sit
   above every screen, with reload, notifications and a light/dark switch. The sidebar shows the
