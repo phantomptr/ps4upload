@@ -50,6 +50,18 @@ test("the passcode, the PS4's keyboard and the controller setup", async ({ page 
   await expect(stream).toHaveCSS("border-radius", "15.75px");
   await expect.poll(() => connected).toBe(true);
 
+  // Picture tools: fill crops the edges, brightness goes on the picture, Reset puts it back.
+  await page.getByTestId("rp-picture").click();
+  const panel = page.getByTestId("rp-picture-panel");
+  await panel.getByRole("button", { name: "Fill (crop the edges)" }).click();
+  const canvas = page.getByTestId("rp-canvas");
+  await expect(canvas).toHaveCSS("object-fit", "cover");
+  await panel.getByRole("slider", { name: /Brightness/ }).fill("120");
+  await expect(canvas).toHaveCSS("filter", "brightness(1.2)");
+  await panel.getByRole("button", { name: "Reset the picture" }).click();
+  await expect(canvas).toHaveCSS("object-fit", "contain");
+  await expect(canvas).toHaveCSS("filter", "none");
+
   // The PS4 asks for the passcode: the box takes four digits and sends them on.
   send(JSON.stringify({ stage: "passcode", retry: false, wait_s: 180 }));
   const box = page.getByTestId("rp-passcode");

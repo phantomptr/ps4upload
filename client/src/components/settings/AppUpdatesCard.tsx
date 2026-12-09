@@ -15,7 +15,8 @@ const DOCKER_UPDATE_COMMANDS = "docker compose pull\ndocker compose up -d";
 
 export function AppUpdatesCard() {
   const tr = useTr();
-  const { autoCheck, check, install, channel, setChannel, setAutoCheck, checkNow, installNow } = useAppUpdates();
+  const { autoCheck, check, install, channel, setChannel, setAutoCheck, checkNow, installNow, installOnQuit, setInstallOnQuit } =
+    useAppUpdates();
   const [platform, setPlatform] = useState<MobileUpdatePlatform>();
   const [linkFailed, setLinkFailed] = useState(false);
   const desktopInstall = canInstallUpdates();
@@ -130,6 +131,14 @@ export function AppUpdatesCard() {
       )}
       <div className="mt-4 flex flex-col gap-3 border-t border-[var(--color-border)] pt-4">
         <Toggle checked={autoCheck} onChange={setAutoCheck} label={tr("update_autocheck_label")} />
+        {canInstallUpdates() && (
+          <Toggle
+            checked={installOnQuit}
+            onChange={setInstallOnQuit}
+            label={tr("update_install_on_quit_label")}
+            hint={tr("update_install_on_quit_hint")}
+          />
+        )}
         {!web && (
           <Toggle
             checked={channel === "prerelease"}

@@ -403,7 +403,8 @@ live feed with this ffmpeg (the next keyframe, at most one a second); without ff
 | `GET /api/library/scan?dir=<folder>[&addr=<PS4>]` | `{"dir","packages":[{"path","file","size","content_id","title_id","title","kind":"game"\|"update"\|"addon"\|"other","version","category","app_ver","pkg_ver","system_ver","content_type","has_icon","on_ps4"?}],"unreadable":[{"path","why"}],"truncated","ps4"}` |
 | `GET /api/library/package?path=<.pkg>[&addr=<PS4>]` | One package, the same fields, with `"ps4"` and, with a PS4, `"on_ps4"` and `"installed_version"` (its game's version there, `""` when it is not installed); not a package: 400 `not_a_package` |
 | `GET /api/library/package/icon?path=<.pkg>` | The package's icon0.png; 404 `not_found` when it carries none that can be read |
-| `POST /api/library/rename` `{"paths":["<.pkg>",…],"pattern"?,"apply"?}` | `{"pattern","apply","renamed","items":[{"path","from","to","new_path","state","why"?}]}`; a bad pattern: 400 `bad_request` |
+| `POST /api/library/rename` `{"paths":["<.pkg>",…],"pattern"?,"apply"?, "folders"?}` | `{"pattern","apply","renamed","items":[{"path","from","to","new_path","state","why"?}]}`; a bad pattern: 400 `bad_request` |
+| `POST /api/library/rename/undo` `{"moves":[{"from":"<where it is now>","to":"<where it was>"}]}` | `{"undone":n,"failed":[{"from","why"}]}`: puts renamed or organized packages back; a game folder left empty is removed; a file at `to` is never replaced |
 
 Finds the .pkg files in the folder and its subfolders (up to 5000), reads each one's header and
 param.sfo (two small reads, fine on a network share; kept while the file is unchanged). With a
@@ -850,7 +851,7 @@ folder.
 
 | Route | Answer |
 |---|---|
-| `POST /api/bugreport` `{"addr"?: "...", "what_happened"?: "...", "app_log"?: [..lines..]}` | `{"path":"<zip path>","name":"ps4upload-report-YYYYMMDD-HHMMSS.zip","bytes":n}` |
+| `POST /api/bugreport` `{"addr"?: "...", "what_happened"?: "...", "app_log"?: [..lines..], "since_ms"?: <unix ms: engine log lines from then on>}` | `{"path":"<zip path>","name":"ps4upload-report-YYYYMMDD-HHMMSS.zip","bytes":n}` |
 
 The zip holds `report.json` (app/engine versions, OS, console status, firmware), `report.md`
 (readable summary), `logs/engine.log`, `logs/app.jsonl`, and from the PS4 when reachable

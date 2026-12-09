@@ -29,7 +29,7 @@ export function unreadCount(entries: readonly ActivityEntry[], seenAt: number): 
   return entries.filter((e) => e.outcome !== "running" && (e.endedAt ?? 0) > seenAt).length;
 }
 
-function OutcomeIcon({ e }: { e: ActivityEntry }) {
+export function OutcomeIcon({ e }: { e: ActivityEntry }) {
   if (e.outcome === "running")
     return <Loader2 size={16} className="shrink-0 animate-spin text-[var(--color-accent-bright)]" aria-hidden />;
   if (e.outcome === "done") return <CircleCheck size={16} className="shrink-0 text-[var(--color-good)]" aria-hidden />;
@@ -119,7 +119,7 @@ export function NotificationInbox() {
           <div className="flex items-center justify-between px-2 pb-2 pt-1">
             <h2 className="text-sm font-semibold">{tr("inbox_title")}</h2>
             <Link
-              to="/activity"
+              to="/notifications"
               onClick={() => setOpen(false)}
               className="text-xs font-medium text-[var(--color-accent-bright)] hover:underline"
             >

@@ -33,9 +33,19 @@ export function recentAppLog(): AppLogLine[] {
 }
 
 /** The kept lines as JSON lines, for a bug report. */
-export function appLogForReport(): string[] {
-  return lines.map((l) => JSON.stringify(l));
+export function appLogForReport(sinceMs?: number): string[] {
+  return lines.filter((l) => sinceMs === undefined || l.ts >= sinceMs).map((l) => JSON.stringify(l));
 }
+
+/** Bug Report's "when did it happen?" choices: how far back the logs go. */
+export const REPORT_RANGES = [
+  { key: "br_range_15m", ms: 15 * 60_000 },
+  { key: "br_range_1h", ms: 60 * 60_000 },
+  { key: "br_range_6h", ms: 6 * 3600_000 },
+  { key: "br_range_24h", ms: 24 * 3600_000 },
+  { key: "br_range_7d", ms: 7 * 24 * 3600_000 },
+] as const;
+export type ReportRange = (typeof REPORT_RANGES)[number]["key"];
 
 /** For tests. */
 export function clearAppLog(): void {

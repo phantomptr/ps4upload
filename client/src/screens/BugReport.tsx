@@ -21,7 +21,7 @@ import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { createBugReport, type BugReport as Report } from "../api/engine";
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
-import { appLogForReport, logAction } from "../lib/appLog";
+import { appLogForReport, logAction, REPORT_RANGES, type ReportRange } from "../lib/appLog";
 import { isDesktopApp, openExternal, showInFolder } from "../lib/desktop";
 import { errorText } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
@@ -36,6 +36,7 @@ export default function BugReport() {
   // What the person wrote is kept as they type, so leaving the screen or closing the app loses
   // nothing; it goes once the report is made, or with Clear.
   const [doing, setDoing] = useState<string | null>(null);
+  const [range, setRange] = useState<ReportRange>("br_range_1h");
   const [what, setWhatState] = useState(() => parseDraft(safeGetItem(BUG_DRAFT_KEY)));
   const setWhat = (v: string) => {
     setWhatState(v);
@@ -59,7 +60,10 @@ export default function BugReport() {
           addr: ps4?.addr,
           whatHappened:
             [doing ? `${tr("bug_doing")} ${tr(doing)}` : "", what.trim()].filter(Boolean).join("\n\n") || undefined,
-          appLog: appLogForReport(),
+          ...(() => {
+            const sinceMs = Date.now() - (REPORT_RANGES.find((r) => r.key === range)?.ms ?? 3600_000);
+            return { appLog: appLogForReport(sinceMs), sinceMs };
+          })(),
           screenshots: shots.map((s) => ({ name: s.name, base64: s.base64 })),
         }),
       );
@@ -104,6 +108,20 @@ export default function BugReport() {
               className="chip min-h-9 px-4 text-sm"
             >
               {tr(k)}
+            </button>
+          ))}
+        </div>
+        <h3 className="mb-2 text-sm font-medium">{tr("br_range_title")}</h3>
+        <div role="group" aria-label={tr("br_range_title")} className="mb-4 flex flex-wrap gap-2" data-testid="bug-range">
+          {REPORT_RANGES.map((r) => (
+            <button
+              key={r.key}
+              type="button"
+              aria-pressed={range === r.key}
+              onClick={() => setRange(r.key)}
+              className="chip min-h-9 px-4 text-sm"
+            >
+              {tr(r.key)}
             </button>
           ))}
         </div>

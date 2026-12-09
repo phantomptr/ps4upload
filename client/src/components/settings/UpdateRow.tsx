@@ -26,7 +26,7 @@ export function UpdateRow() {
   const state = useAppUpdates();
   const version = updateWaiting(state);
   if (!version) return null;
-  const { install, installNow, skipVersion } = state;
+  const { install, installNow, skipVersion, armed } = state;
   const installing = installingUpdate(install);
   const failed = install.state === "failed";
   const canInstall = canInstallUpdates();
@@ -44,6 +44,9 @@ export function UpdateRow() {
           — v{version}
         </span>
         {install.state === "busy" && <span className="text-[var(--color-muted)]"> · {tr("update_install_restart_hint")}</span>}
+        {armed === version && install.state === "idle" && (
+          <span className="text-[var(--color-muted)]" data-testid="update-on-quit"> · {tr("update_install_on_quit_armed", { version })}</span>
+        )}
       </span>
       <button type="button" className={QUIET} onClick={() => void openExternal(releasePageUrl(version))}>
         {tr("update_toast_details")}

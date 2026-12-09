@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
-import { Download, File, Folder, FolderOpen, Loader2, Search as SearchIcon, Square } from "lucide-react";
+import { Download, File, FileDown, Folder, FolderOpen, Loader2, Search as SearchIcon, Square } from "lucide-react";
 import {
   cancelSearch,
   downloadUrl,
@@ -16,7 +16,8 @@ import { Card, PageHeader } from "../components/Card";
 import { EmptyState } from "../components";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { logAction } from "../lib/appLog";
-import { downloadToPath, isDesktopApp, pickSavePath } from "../lib/desktop";
+import { downloadToPath, isDesktopApp, pickSavePath, saveTextFile } from "../lib/desktop";
+import { toCsv } from "../lib/csv";
 import { errorText, explainReason, plainText, withDetails } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
 import { parent } from "../lib/ps4Path";
@@ -64,6 +65,21 @@ function FileSearch({ addr }: { addr: string }) {
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  // The results as a CSV file: path, name, kind, size in bytes, modified (ISO time).
+  const exportCsv = async () => {
+    if (!result) return;
+    const rows: (string | number)[][] = [["path", "name", "kind", "size", "modified"]];
+    for (const h of result.hits)
+      rows.push([h.path, h.name, h.kind, h.size, h.mtime ? new Date(h.mtime * 1000).toISOString() : ""]);
+    try {
+      const where = await saveTextFile("ps4-search.csv", tr("search_export_csv"), toCsv(rows));
+      if (where === null) return;
+      logAction(`search: ${result.hits.length} result(s) saved as CSV`);
+      setNotice({ ok: true, text: where ? tr("file_saved_to", { path: where }) : tr("file_saved_downloads") });
+    } catch (e) {
+      setNotice({ ok: false, text: withDetails(tr, "dialog_failed", e) });
+    }
+  };
   const current = useRef<string | null>(null);
 
   // A search still running when the screen closes is stopped.
@@ -263,6 +279,13 @@ function FileSearch({ addr }: { addr: string }) {
           )}
           {result.hits.length === 0 && result.state !== "running" && result.state !== "failed" && (
             <EmptyState icon={SearchIcon} title={tr("search_none")} body={tr("search_none_hint")} />
+          )}
+          {result.hits.length > 0 && result.state !== "running" && (
+            <div>
+              <Button onClick={() => void exportCsv()} leftIcon={<FileDown className="h-4 w-4" aria-hidden />}>
+                {tr("search_export_csv")}
+              </Button>
+            </div>
           )}
           {result.hits.length > 0 && (
             <ul className="flex flex-col divide-y divide-[var(--color-border)]">

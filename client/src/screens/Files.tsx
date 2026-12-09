@@ -209,6 +209,7 @@ function Browser({ addr }: { addr: string }) {
   const [fileJob, setFileJob] = useState<FileJob | null>(null);
   const addInstall = useInstallQueue((s) => s.add);
   const { confirm, dialog: confirmDialog } = useConfirm();
+  const listedRef = useRef<{ path: string; names: Set<string> }>({ path: "", names: new Set() });
   const [sort, setSortState] = useState<SortOrder>(() => parseSort(safeGetItem(SORT_KEY)));
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [anchor, setAnchor] = useState<string | null>(null);
@@ -279,9 +280,27 @@ function Browser({ addr }: { addr: string }) {
   // ------------------------------------------------------------ uploads
 
   const upload = useCallback(
-    async (sources: string[]) => {
-      if (sources.length === 0) return;
+    async (all: string[]) => {
+      if (all.length === 0) return;
       const dest = pathRef.current;
+      // Names already in this folder: ask before replacing them (or leave them out).
+      const here = listedRef.current.path === dest ? listedRef.current.names : new Set<string>();
+      const clashes = all.filter((src) => here.has(localBaseName(src)));
+      let sources = all;
+      if (clashes.length > 0) {
+        const replace = await confirm({
+          title: tr("upload_replace_title", { count: clashes.length }),
+          body: tr("upload_replace_body"),
+          details: clashes.map(localBaseName),
+          confirmLabel: tr("upload_replace"),
+          cancelLabel: tr("upload_skip_these"),
+        });
+        if (!replace) {
+          sources = all.filter((src) => !clashes.includes(src));
+          for (const src of clashes) releaseCopy(src);
+        }
+        if (sources.length === 0) return;
+      }
       let added = 0;
       let firstError: unknown = null;
       const { start, finish } = useActivity.getState();
@@ -309,7 +328,7 @@ function Browser({ addr }: { addr: string }) {
         setNotice({ tone: "good", text: tr("upload_added", { count: added }), toTransfers: true });
       }
     },
-    [addr, tr],
+    [addr, tr, confirm],
   );
 
   // Files dropped on the window (desktop app): their paths become uploads into this folder.
@@ -499,6 +518,10 @@ function Browser({ addr }: { addr: string }) {
   // ------------------------------------------------------------ delete, paste
 
   const entries = useMemo(() => (listing.state === "ok" ? sortFiles(listing.entries, sort) : []), [listing, sort]);
+  // What this folder holds, for the upload's "already there" question.
+  useEffect(() => {
+    if (listing.state === "ok") listedRef.current = { path, names: new Set(listing.entries.map((e) => e.name)) };
+  }, [listing, path]);
 
   const startDelete = async (dir: string, name: string) => {
     const target = join(dir, name);
@@ -599,6 +622,7 @@ function Browser({ addr }: { addr: string }) {
   const picked = entries.filter((e) => selectedHere.has(e.name));
   const pickedNames = picked.map((e) => e.name);
   const onlyOne = picked.length === 1 ? picked[0] : null;
+  const pickedPkgs = picked.filter((e) => e.kind === "file" && isPackagePath(e.name));
   const allSelected = entries.length > 0 && picked.length === entries.length;
 
   const openEntry = (e: FsEntry) => {
@@ -694,6 +718,19 @@ function Browser({ addr }: { addr: string }) {
         ]
       : []),
     ...(onlyOne ? [{ label: tr("rename"), icon: Pencil, onClick: () => setAsk({ kind: "rename", entry: onlyOne }) }] : []),
+    // Every picked package goes on the install list, in the order shown.
+    ...(pickedPkgs.length > 0
+      ? [
+          {
+            label: tr("files_install_picked", { count: pickedPkgs.length }),
+            icon: PackagePlus,
+            onClick: () => {
+              addInstall(addr, "console", pickedPkgs.map((e) => join(path, e.name)));
+              setNotice({ tone: "good", text: tr("install_added_count", { count: pickedPkgs.length }), toInstall: true });
+            },
+          },
+        ]
+      : []),
     { label: tr("fileops_copy"), icon: Copy, onClick: () => toClip("copy", pickedNames) },
     { label: tr("files_cut"), icon: Scissors, onClick: () => toClip("cut", pickedNames) },
     { label: tr("delete"), icon: Trash2, onClick: () => void askDelete(pickedNames), disabled: !!delJob, danger: true },

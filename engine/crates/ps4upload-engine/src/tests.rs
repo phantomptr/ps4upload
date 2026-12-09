@@ -976,7 +976,9 @@ async fn wait_for<F: Fn(&serde_json::Value) -> bool>(
     id: &str,
     ok: F,
 ) -> serde_json::Value {
-    for _ in 0..400 {
+    // Up to about 40 s: a shared CI runner building another feature set at the same time has
+    // taken more than 10 s here (tests::a_paused_upload_resumes_where_it_stopped...).
+    for _ in 0..1600 {
         let (_, v) = req(a, "GET", "/api/transfers", b"").await;
         let t = v["transfers"]
             .as_array()

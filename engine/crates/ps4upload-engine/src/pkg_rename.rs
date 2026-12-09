@@ -179,11 +179,39 @@ fn same_file(a: &Path, b: &Path) -> bool {
     }
 }
 
+/// The folder a game's packages go to when organizing: `CUSA33878 - Resident Evil 2`.
+pub fn game_folder(p: &Package) -> String {
+    let title = p.title.trim();
+    let raw = if title.is_empty() {
+        p.title_id.clone()
+    } else {
+        format!("{} - {}", p.title_id, title)
+    };
+    let stem = clean_stem(&raw);
+    if stem.is_empty() {
+        clean_stem(&p.content_id)
+    } else {
+        stem
+    }
+}
+
 /// What renaming `paths` by `pattern` would do. `in_use`: the PS4 is reading the file now.
 pub fn plan(
     cache: &LibraryCache,
     paths: &[PathBuf],
     pattern: &str,
+    in_use: &dyn Fn(&Path) -> bool,
+) -> Vec<RenameItem> {
+    plan_with(cache, paths, pattern, false, in_use)
+}
+
+/// `plan`, and with `folders` each package also moves into its game's folder
+/// ([`game_folder`]) in the folder it is in (not again when it is in that folder already).
+pub fn plan_with(
+    cache: &LibraryCache,
+    paths: &[PathBuf],
+    pattern: &str,
+    folders: bool,
     in_use: &dyn Fn(&Path) -> bool,
 ) -> Vec<RenameItem> {
     let mut out: Vec<RenameItem> = Vec::new();
@@ -224,11 +252,24 @@ pub fn plan(
             }
         };
         let to = file_name(pattern, &pkg);
-        let new_path = path.with_file_name(&to);
+        let new_path = match (folders, path.parent()) {
+            (true, Some(dir)) => {
+                let folder = game_folder(&pkg);
+                let already = dir
+                    .file_name()
+                    .is_some_and(|n| n.to_string_lossy().eq_ignore_ascii_case(&folder));
+                if already {
+                    path.with_file_name(&to)
+                } else {
+                    dir.join(folder).join(&to)
+                }
+            }
+            _ => path.with_file_name(&to),
+        };
         item.to = to;
         item.new_path = new_path.display().to_string();
         let key = item.new_path.to_lowercase();
-        item.state = if item.to == item.from {
+        item.state = if new_path == *path {
             "same"
         } else if in_use(path) {
             "in_use"
@@ -289,6 +330,14 @@ pub fn rename_no_overwrite(from: &Path, to: &Path) -> std::io::Result<()> {
 /// Does what `plan` said for each item marked `rename`.
 pub fn apply(items: &mut [RenameItem]) {
     for item in items.iter_mut().filter(|i| i.state == "rename") {
+        // Organizing: the game's folder is made first (an existing one is used as it is).
+        if let Some(dir) = Path::new(&item.new_path).parent() {
+            if let Err(e) = std::fs::create_dir_all(dir) {
+                item.state = "failed";
+                item.why = e.to_string();
+                continue;
+            }
+        }
         match rename_no_overwrite(Path::new(&item.path), Path::new(&item.new_path)) {
             Ok(()) => item.state = "renamed",
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => item.state = "exists",
@@ -308,6 +357,9 @@ pub struct RenameBody {
     pattern: Option<String>,
     /// false (the default): only say what would happen. true: rename.
     apply: Option<bool>,
+    /// true: also move each package into its game's folder (`CUSA33878 - Title`), in the folder
+    /// it is in. Packages on network sources keep their folder.
+    folders: Option<bool>,
 }
 
 /// `POST /api/library/rename {paths:[<.pkg on this computer>], pattern?, apply?}` →
@@ -366,9 +418,10 @@ pub async fn rename(State(st): State<AppState>, Json(b): Json<RenameBody>) -> Re
     let cache = st.library.clone();
     let host = st.pkg_host.clone();
     let pattern2 = pattern.clone();
+    let folders = b.folders == Some(true);
     let done = tokio::task::spawn_blocking(move || {
         let in_use = |p: &Path| host.served_within(p, IN_USE_FOR);
-        let mut items = plan(&cache, &paths, &pattern2, &in_use);
+        let mut items = plan_with(&cache, &paths, &pattern2, folders, &in_use);
         if apply_it {
             apply(&mut items);
         }
@@ -403,8 +456,116 @@ pub async fn rename(State(st): State<AppState>, Json(b): Json<RenameBody>) -> Re
     .into_response()
 }
 
+#[derive(Deserialize)]
+pub struct UndoMove {
+    /// Where the package is now (an earlier answer's `new_path`).
+    from: String,
+    /// Where it was (that answer's `path`).
+    to: String,
+}
+
+#[derive(Deserialize)]
+pub struct UndoBody {
+    moves: Option<Vec<UndoMove>>,
+}
+
+/// Puts one package back; a folder it leaves empty goes too. Never replaces a file.
+pub fn undo_one(from: &Path, to: &Path) -> Result<(), String> {
+    let pkg = |p: &Path| {
+        p.is_absolute()
+            && p.extension()
+                .and_then(|e| e.to_str())
+                .is_some_and(|e| e.eq_ignore_ascii_case("pkg"))
+    };
+    if !pkg(from) || !pkg(to) {
+        return Err("only .pkg files on this computer move back".into());
+    }
+    if !to.parent().is_some_and(Path::is_dir) {
+        return Err("the folder it came from is gone".into());
+    }
+    rename_no_overwrite(from, to).map_err(|e| e.to_string())?;
+    if let Some(dir) = from.parent() {
+        // Only when empty: anything else in it stays.
+        let _ = std::fs::remove_dir(dir);
+    }
+    Ok(())
+}
+
+/// `POST /api/library/rename/undo {moves:[{from, to}]}` → `{undone, failed:[{from, why}]}`:
+/// moves packages back where an earlier rename or organize put them from, and removes a game
+/// folder that is left empty. A file already at `to` is never replaced.
+pub async fn undo(Json(b): Json<UndoBody>) -> Response {
+    let moves = b.moves.unwrap_or_default();
+    if moves.is_empty() || moves.len() > MAX_PATHS {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            format!("moves lists 1 to {MAX_PATHS} packages to put back"),
+        );
+    }
+    let done = tokio::task::spawn_blocking(move || {
+        let mut undone = 0usize;
+        let mut failed = Vec::new();
+        for m in moves {
+            match undo_one(Path::new(m.from.trim()), Path::new(m.to.trim())) {
+                Ok(()) => undone += 1,
+                Err(why) => failed.push(json!({ "from": m.from, "why": why })),
+            }
+        }
+        (undone, failed)
+    })
+    .await;
+    let Ok((undone, failed)) = done else {
+        return api_err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "internal",
+            "the undo stopped",
+        );
+    };
+    if undone > 0 {
+        ps4upload_core::clog!(Info, "library", "put back {undone} package file(s)");
+    }
+    Json(json!({ "undone": undone, "failed": failed })).into_response()
+}
+
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn organizing_moves_each_game_into_its_folder_and_undo_puts_it_back() {
+        let dir = fixture::temp_dir("rename-folders");
+        let game = fixture::write(&dir, "re2-base.pkg", &Pkg::default());
+        let cache = LibraryCache::default();
+        let mut items = plan_with(
+            &cache,
+            std::slice::from_ref(&game),
+            DEFAULT_PATTERN,
+            true,
+            &|_| false,
+        );
+        assert_eq!(items[0].state, "rename");
+        let moved = PathBuf::from(&items[0].new_path);
+        assert_eq!(
+            moved.parent().unwrap().file_name().unwrap(),
+            "CUSA33878 - Resident Evil 2"
+        );
+        apply(&mut items);
+        assert_eq!(items[0].state, "renamed");
+        assert!(moved.is_file() && !game.exists());
+        // Run again: already in its folder with its name.
+        let again = plan_with(
+            &cache,
+            std::slice::from_ref(&moved),
+            DEFAULT_PATTERN,
+            true,
+            &|_| false,
+        );
+        assert_eq!(again[0].state, "same");
+        undo_one(&moved, &game).unwrap();
+        assert!(game.is_file() && !moved.parent().unwrap().exists());
+        assert!(undo_one(&game, &dir.join("x.txt")).is_err());
+    }
+
     use super::*;
     use crate::library::fixture::{self, sfo_with, Pkg};
 

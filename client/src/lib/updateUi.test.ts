@@ -68,3 +68,47 @@ describe("user information backup", () => {
     expect(userInfoFileName("Living room", new Date("2026-12-09T10:00:00Z"))).toBe("ps4upload-users-Living-room-2026-12-09.txt");
   });
 });
+
+import { wantsArming } from "../state/appUpdates";
+describe("install on quit", () => {
+  const done = (latest: string, prerelease = false) =>
+    ({ state: "done", result: { newer: true, latest, prerelease } }) as unknown as Parameters<typeof wantsArming>[0]["check"];
+  const base = { skipped: null, installOnQuit: true, armed: null, channel: "stable" as const };
+  it("downloads a newer stable release on a computer", () => {
+    expect(wantsArming({ ...base, check: done("0.0.6") }, true)).toBe("0.0.6");
+  });
+  it("does nothing off a computer, with the setting off, for a skipped, a test or an armed version", () => {
+    expect(wantsArming({ ...base, check: done("0.0.6") }, false)).toBeNull();
+    expect(wantsArming({ ...base, installOnQuit: false, check: done("0.0.6") }, true)).toBeNull();
+    expect(wantsArming({ ...base, skipped: "0.0.6", check: done("0.0.6") }, true)).toBeNull();
+    expect(wantsArming({ ...base, check: done("0.0.6", true) }, true)).toBeNull();
+    expect(wantsArming({ ...base, channel: "prerelease", check: done("0.0.6") }, true)).toBeNull();
+    expect(wantsArming({ ...base, armed: "0.0.6", check: done("0.0.6") }, true)).toBeNull();
+  });
+});
+
+import { parsePicture, pictureFilter, pictureFit } from "./rpPicture";
+describe("Remote Play picture settings", () => {
+  it("reads saved settings and keeps each in range", () => {
+    expect(parsePicture(null)).toEqual({ fit: "fit", brightness: 100, contrast: 100, saturation: 100 });
+    expect(parsePicture('{"fit":"fill","brightness":400,"contrast":"x","saturation":-5}')).toEqual({
+      fit: "fill",
+      brightness: 150,
+      contrast: 100,
+      saturation: 0,
+    });
+    expect(parsePicture("not json").fit).toBe("fit");
+  });
+  it("draws as sent by default", () => {
+    expect(pictureFilter(parsePicture(null))).toBe("");
+    expect(pictureFilter({ fit: "fit", brightness: 120, contrast: 100, saturation: 80 })).toBe("brightness(120%) saturate(80%)");
+    expect(pictureFit({ fit: "stretch", brightness: 100, contrast: 100, saturation: 100 })).toBe("fill");
+  });
+});
+
+import { toCsv } from "./csv";
+describe("CSV", () => {
+  it("quotes what needs it and keeps formulas from running", () => {
+    expect(toCsv([["path", "size"], ['/a,"b".pkg', 10], ["=cmd", "-1"]])).toBe('path,size\r\n"/a,""b"".pkg",10\r\n\'=cmd,\'-1\r\n');
+  });
+});

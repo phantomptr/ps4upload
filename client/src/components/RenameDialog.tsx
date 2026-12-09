@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import clsx from "clsx";
-import { ArrowRight, Loader2 } from "lucide-react";
-import { renamePackages, type RenameItem } from "../api/engine";
+import { ArrowRight, Loader2, Undo2 } from "lucide-react";
+import { Toggle } from "./Toggle";
+import { renamePackages, undoRename, type RenameItem } from "../api/engine";
 import { logAction } from "../lib/appLog";
 import { errorText } from "../lib/errorText";
 import {
@@ -50,6 +51,9 @@ export function RenameDialog({
   const [skipped, setSkipped] = useState<Set<string>>(new Set());
   const [phase, setPhase] = useState<Phase>({ state: "preview" });
   const [failure, setFailure] = useState<unknown>(null);
+  // Organize: each package also goes into its game's folder ("CUSA33878 - Title").
+  const [folders, setFolders] = useState(false);
+  const [undo, setUndo] = useState<{ state: "idle" | "busy" } | { state: "done"; undone: number }>({ state: "idle" });
 
   const pattern = choice === "custom" ? custom : RENAME_PATTERNS[choice];
   const problem = patternProblem(pattern);
@@ -64,7 +68,7 @@ export function RenameDialog({
     const t = setTimeout(
       () => {
         setPreview({ state: "loading" });
-        renamePackages(paths, pattern, false).then(
+        renamePackages(paths, pattern, false, { folders }).then(
           (r) => {
             if (!gone) setPreview({ state: "done", items: r.items });
           },
@@ -79,7 +83,7 @@ export function RenameDialog({
       gone = true;
       clearTimeout(t);
     };
-  }, [paths, pattern, problem, choice]);
+  }, [paths, pattern, problem, choice, folders]);
 
   const items = phase.state === "done" ? phase.items : preview.state === "done" ? preview.items : [];
   const send = useMemo(() => (preview.state === "done" ? toRename(preview.items, skipped) : []), [preview, skipped]);
@@ -90,13 +94,30 @@ export function RenameDialog({
     setPhase({ state: "renaming" });
     setFailure(null);
     try {
-      const r = await renamePackages(send, pattern, true);
+      const r = await renamePackages(send, pattern, true, { folders });
       logAction(`library: renamed ${r.renamed} package file(s)`);
       setPhase({ state: "done", items: r.items, renamed: r.renamed });
       onRenamed();
     } catch (e) {
       setFailure(e);
       setPhase({ state: "preview" });
+    }
+  };
+
+  const undoAll = async () => {
+    if (phase.state !== "done") return;
+    const moves = phase.items.filter((i) => i.state === "renamed").map((i) => ({ from: i.newPath, to: i.path }));
+    if (moves.length === 0) return;
+    setUndo({ state: "busy" });
+    setFailure(null);
+    try {
+      const r = await undoRename(moves);
+      logAction(`library: put back ${r.undone} package file(s)`);
+      setUndo({ state: "done", undone: r.undone });
+      onRenamed();
+    } catch (e) {
+      setFailure(e);
+      setUndo({ state: "idle" });
     }
   };
 
@@ -114,6 +135,12 @@ export function RenameDialog({
         <p className="text-sm text-[var(--color-muted)]">{tr("rename_intro")}</p>
         {phase.state !== "done" && (
           <>
+            <Toggle
+              checked={folders}
+              onChange={setFolders}
+              label={tr("rename_folders_label")}
+              hint={tr("rename_folders_hint")}
+            />
             <label className="flex flex-col gap-1 text-sm">
               <span className="text-[var(--color-muted)]">{tr("rename_pattern")}</span>
               <select
@@ -215,7 +242,7 @@ export function RenameDialog({
 
         {phase.state === "done" ? (
           <p role="status" className="text-sm">
-            {tr("rename_done", { count: phase.renamed })}
+            {undo.state === "done" ? tr("rename_undone", { count: undo.undone }) : tr("rename_done", { count: phase.renamed })}
           </p>
         ) : (
           preview.state === "done" && (
@@ -226,6 +253,12 @@ export function RenameDialog({
         )}
 
         <div className="flex flex-wrap justify-end gap-2">
+          {phase.state === "done" && phase.renamed > 0 && undo.state !== "done" && (
+            <Button onClick={() => void undoAll()} disabled={undo.state === "busy"} data-testid="rename-undo">
+              {undo.state === "busy" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Undo2 className="h-4 w-4" aria-hidden />}
+              {tr("rename_undo")}
+            </Button>
+          )}
           <Button onClick={onClose}>{tr(phase.state === "done" ? "close" : "cancel")}</Button>
           {phase.state !== "done" && (
             <Button variant="primary" onClick={() => void run()} disabled={send.length === 0 || phase.state === "renaming"}>

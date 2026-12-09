@@ -17,6 +17,26 @@ What's new in PS4Upload, written for humans.
 - **Remote Play.** Start and the picture choice sit in one row above a stage that says Press
   Start. Once this app is paired, the setup checklist waits behind Set up.
 - **Menu bar.** With closing to the menu bar on, hiding the app (Cmd+H) goes there too.
+- **Notifications screen.** Everything the app told you, the messages on the PS4's screen, and
+  the notification settings, in one place. The bell's See all opens it.
+- **Bug Report.** Pick when the problem happened (the last 15 minutes up to the last 7 days); the
+  report's logs cover from then until now.
+- **Remote Play.** A volume slider and mute, a frame-rate count while you play, and picture
+  tools: fit, fill or stretch, and brightness, contrast and colour.
+- **Organize packages.** Rename files can also put each game's packages in its own folder
+  (`CUSA33878 - Resident Evil 2`), and Undo puts everything back.
+- **Install several packages from Files.** Pick .pkg files on the PS4 and Install puts them all
+  on the install list.
+- **Uploads ask before replacing.** When something with the same name is already in the PS4
+  folder, Files asks whether to replace it or leave it out.
+- **Search results as CSV.** Export CSV saves what a search found: path, name, kind, size and
+  when it changed.
+- **More than one PS4.** A game's page can add its next packages to other saved PS4s too, each
+  on its own install list.
+- **Updates install when you quit.** On a computer, a new release now downloads in the
+  background and installs as you quit PS4Upload (Settings › Updates can turn this off). Install
+  and restart still works any time. This can only be tried for real with the release after this
+  one.
 
 These changes were not tested on a PS4.
 

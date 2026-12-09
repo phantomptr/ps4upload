@@ -1,5 +1,6 @@
 // The app's screens in a real browser, against a made-up engine (fixtures/engine.ts): each one
 // renders, shows its title and logs no error. No engine runs and no console is contacted.
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { TEST_PS4, mockEngine, openScreen, seedConsole, watchErrors } from "./fixtures/engine";
 
@@ -111,6 +112,13 @@ test("a search on the PS4 finds a file and opens its folder in Files", async ({ 
   await expect(page.getByText("Game One.pkg", { exact: true })).toBeVisible();
   await expect(page.getByText("1 found. Looked at 40 names in 6 folders.")).toBeVisible();
   expect(asked).toContain("/api/ps4/search");
+  // The results as CSV (a download in the browser).
+  const file = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export CSV" }).click();
+  const csv = readFileSync(await (await file).path(), "utf8");
+  expect(csv.split("\r\n")[0]).toBe("path,name,kind,size,modified");
+  expect(csv).toContain("Game One.pkg");
+  await expect(page.getByText("Saved to your downloads.")).toBeVisible();
   await page.getByRole("button", { name: "Open Game One.pkg in Files" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Files", exact: true })).toBeVisible();
   await expect(page).toHaveURL(/files\?path=%2Fdata%2Fpkg$/);
@@ -988,5 +996,186 @@ test("Hardware: the network check and a speed test give plain advice", async ({ 
   await page.getByRole("button", { name: "Run a speed test" }).click();
   await expect(page.getByText("To the PS4: 3.00 MiB/s", { exact: false })).toBeVisible();
   await expect(page.getByText("slow for a home network", { exact: false })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("a game's next packages can go to another saved PS4 too", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await page.addInitScript(() => {
+    window.localStorage.setItem(
+      "ps4upload.consoles.v1",
+      JSON.stringify({
+        consoles: [
+          { addr: "192.0.2.10", name: "Living room" },
+          { addr: "192.0.2.11", name: "Bedroom" },
+        ],
+        selected: "192.0.2.10",
+      }),
+    );
+  });
+  const title = {
+    title_id: "CUSA33878",
+    name: "Resident Evil 2",
+    state: "update_available",
+    installed: { version: "01.04", location: "internal", size: 30, add_ons: 0 },
+    newest_version: "01.09",
+    copies: [],
+    add_ons: [],
+    missing_add_ons: 0,
+    size: 12,
+    reclaimable: 0,
+    install_next: ["/games/re2-u9.pkg"],
+    install_next_size: 12,
+  };
+  const queued: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().endsWith("/api/queue") && r.method() === "POST") queued.push((r.postDataJSON() as { addr: string }).addr);
+  });
+  await mockEngine(page, (path) => {
+    if (path === "/api/collection/games/CUSA33878") return { body: { ...title, ps4: true } };
+    if (path === "/api/ps4/install/preflight") return { body: { ok: true, items: [{ path: "/games/re2-u9.pkg", ok: true, checks: [] }] } };
+    if (path === "/api/queue") return { body: { id: "q1", addr: "192.0.2.10", kind: "install", state: "waiting", request: {} } };
+    return undefined;
+  });
+  await page.goto("/#/games/CUSA33878");
+  const also = page.getByTestId("also-on");
+  await also.getByRole("button", { name: "Bedroom" }).click();
+  await expect(also.getByRole("button", { name: "Bedroom" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Install (1)" }).click();
+  await expect.poll(() => [...queued].sort()).toEqual(["192.0.2.10", "192.0.2.11"]);
+  expect(errors).toEqual([]);
+});
+
+test("Rename files can put each game in its own folder, and Undo puts it back", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const path = "/games/re2.pkg";
+  const moved = "/games/CUSA33878 - Resident Evil 2/Resident Evil 2 [CUSA33878] [v01.00] [Game].pkg";
+  const title = {
+    title_id: "CUSA33878",
+    name: "Resident Evil 2",
+    state: "installed",
+    newest_version: "01.00",
+    copies: [
+      {
+        path,
+        file: "re2.pkg",
+        size: 100,
+        content_id: "UP0102-CUSA33878_00-RE2",
+        title_id: "CUSA33878",
+        title: "Resident Evil 2",
+        kind: "game",
+        version: "01.00",
+        on_ps4: "installed",
+        origin: "folder",
+        place: "/games",
+        newest: true,
+      },
+    ],
+    add_ons: [],
+    missing_add_ons: 0,
+    size: 100,
+    reclaimable: 0,
+    install_next: [],
+    install_next_size: 0,
+  };
+  const bodies: { folders?: boolean; apply?: boolean }[] = [];
+  const undone: unknown[] = [];
+  await mockEngine(page, (p, req) => {
+    if (p === "/api/collection/games/CUSA33878") return { body: { ...title, ps4: true } };
+    if (p === "/api/library/rename") {
+      const b = req.postDataJSON() as { folders?: boolean; apply?: boolean };
+      bodies.push(b);
+      const state = b.apply ? "renamed" : "rename";
+      const to = b.folders ? moved : "/games/Resident Evil 2 [CUSA33878] [v01.00] [Game].pkg";
+      return {
+        body: {
+          pattern: "x",
+          apply: !!b.apply,
+          renamed: b.apply ? 1 : 0,
+          items: [{ path, from: "re2.pkg", to: to.split("/").pop(), new_path: to, state }],
+        },
+      };
+    }
+    if (p === "/api/library/rename/undo") {
+      undone.push(req.postDataJSON());
+      return { body: { undone: 1, failed: [] } };
+    }
+    return undefined;
+  });
+  await page.goto("/#/games/CUSA33878");
+  await page.getByRole("button", { name: "Rename files" }).click();
+  const dialog = page.getByRole("dialog", { name: "Rename package files" });
+  await dialog.getByRole("checkbox", { name: "Put each game in its own folder" }).check();
+  await expect.poll(() => bodies.some((b) => b.folders === true && !b.apply)).toBe(true);
+  await dialog.getByRole("button", { name: "Rename 1" }).click();
+  await expect.poll(() => bodies.some((b) => b.folders === true && b.apply === true)).toBe(true);
+  await dialog.getByTestId("rename-undo").click();
+  await expect(dialog.getByText("Put back: 1")).toBeVisible();
+  expect(undone).toEqual([{ moves: [{ from: moved, to: path }] }]);
+  expect(errors).toEqual([]);
+});
+
+test("Files installs every picked package at once", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const queued: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().endsWith("/api/queue") && r.method() === "POST")
+      queued.push((r.postDataJSON() as { request: { path: string } }).request.path);
+  });
+  await mockEngine(page, (path) => {
+    if (path === "/api/ps4/fs/list")
+      return {
+        body: {
+          path: "/data/pkg",
+          entries: [
+            { name: "a.pkg", kind: "file", size: 10, mtime: 1765000000 },
+            { name: "b.pkg", kind: "file", size: 10, mtime: 1765000000 },
+            { name: "notes.txt", kind: "file", size: 1, mtime: 1765000000 },
+          ],
+          more: false,
+        },
+      };
+    if (path === "/api/queue") return { body: { id: "q1", addr: "192.0.2.10", kind: "install", state: "waiting", request: {} } };
+    return undefined;
+  });
+  await page.goto("/#/files?path=%2Fdata%2Fpkg");
+  await page.getByRole("checkbox", { name: "Select all" }).check();
+  await page.getByRole("button", { name: "Install (2)" }).click();
+  await expect(page.getByText("Packages on the install list: 2.")).toBeVisible();
+  await expect.poll(() => queued).toEqual(["/data/pkg/a.pkg", "/data/pkg/b.pkg"]);
+  expect(errors).toEqual([]);
+});
+
+test("an upload asks before replacing a file already in the folder", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const sent: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().endsWith("/api/transfers") && r.method() === "POST") sent.push((r.postDataJSON() as { src: string }).src);
+  });
+  await mockEngine(page, (path) => {
+    if (path === "/api/ps4/fs/list")
+      return { body: { path: "/data", entries: [{ name: "game.pkg", kind: "file", size: 10, mtime: 1765000000 }], more: false } };
+    if (path === "/api/transfers") return { body: { id: "t1" } };
+    return undefined;
+  });
+  await page.goto("/#/files?path=%2Fdata");
+  await expect(page.getByText("game.pkg")).toBeVisible();
+  await page.getByText("Or type a path on the engine's computer").click();
+  const field = page.getByLabel("Upload from a path on the computer running the app");
+  // Left out: nothing is sent.
+  await field.fill("/home/me/game.pkg");
+  await page.getByRole("button", { name: "Upload here" }).click();
+  const ask = page.getByRole("alertdialog", { name: "Already in this folder: 1" });
+  await expect(ask).toBeVisible();
+  await ask.getByRole("button", { name: "Leave these out" }).click();
+  expect(sent).toEqual([]);
+  // Replaced: sent.
+  await field.fill("/home/me/game.pkg");
+  await page.getByRole("button", { name: "Upload here" }).click();
+  await page.getByRole("alertdialog", { name: "Already in this folder: 1" }).getByRole("button", { name: "Replace" }).click();
+  await expect.poll(() => sent).toEqual(["/home/me/game.pkg"]);
   expect(errors).toEqual([]);
 });

@@ -30,8 +30,7 @@ import {
   Sparkles,
   Thermometer,
   Users,
-  Wand2,
-} from "lucide-react";
+  Wand2, Bell } from "lucide-react";
 
 export interface NavItem {
   to: string;
@@ -82,6 +81,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { to: "/connection", key: "nav_connection", icon: Cable, section: "nav_section_connect" },
 
   { to: "/activity", key: "nav_activity_logs", icon: Activity, section: "nav_section_diagnostics" },
+  { to: "/notifications", key: "nav_notifications", icon: Bell },
 
   { to: "/settings", key: "nav_settings", icon: Settings, section: "nav_section_app" },
   { to: "/mcp-api", key: "nav_mcp_api", icon: Plug },

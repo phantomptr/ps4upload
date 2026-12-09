@@ -1958,6 +1958,14 @@
               "null"
             ]
           },
+          "since_ms": {
+            "description": "Unix milliseconds: keep only engine log lines from then on (\"when did it happen?\").\nLeft out: the end of the log, as before.",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "what_happened": {
             "type": [
               "string",
@@ -2704,6 +2712,37 @@
         },
         "type": "object"
       },
+      "UndoBody": {
+        "properties": {
+          "moves": {
+            "items": {
+              "$ref": "#/components/schemas/UndoMove"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "UndoMove": {
+        "properties": {
+          "from": {
+            "description": "Where the package is now (an earlier answer's `new_path`).",
+            "type": "string"
+          },
+          "to": {
+            "description": "Where it was (that answer's `path`).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ],
+        "type": "object"
+      },
       "UninstallBody": {
         "properties": {
           "addr": {
@@ -3136,6 +3175,13 @@
         "properties": {
           "apply": {
             "description": "false (the default): only say what would happen. true: rename.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "folders": {
+            "description": "true: also move each package into its game's folder (`CUSA33878 - Title`), in the folder\nit is in. Packages on network sources keep their folder.",
             "type": [
               "boolean",
               "null"
@@ -4731,6 +4777,63 @@
           }
         },
         "summary": "Give packages on this computer readable file names (a preview unless apply is true; never replaces a file)",
+        "tags": [
+          "library"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/library/rename/undo": {
+      "post": {
+        "description": "`POST /api/library/rename/undo {moves:[{from, to}]}` → `{undone, failed:[{from, why}]}`:\nmoves packages back where an earlier rename or organize put them from, and removes a game\nfolder that is left empty. A file already at `to` is never replaced.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UndoBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "failed": {},
+                    "undone": {
+                      "type": "integer"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Put renamed or organized packages back",
         "tags": [
           "library"
         ],

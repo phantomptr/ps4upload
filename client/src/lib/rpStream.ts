@@ -67,6 +67,8 @@ export class RpStream {
   private sawPicture = false;
   private audio: AudioDecoder | null = null;
   private audioCtx: AudioContext | null = null;
+  private gain: GainNode | null = null;
+  private volume = 1;
   private audioAt = 0;
   private soundOff = false;
   private inputTimer: ReturnType<typeof setInterval> | null = null;
@@ -84,6 +86,8 @@ export class RpStream {
   private frameSeq = 0;
   private frameAt = 0;
   private frameWaiters: Array<() => void> = [];
+  /** When each picture of the last second was drawn (performance.now()). */
+  private drawnAt: number[] = [];
   private pipVideo: HTMLVideoElement | null = null;
   private readonly ctx2d: CanvasRenderingContext2D | null;
 
@@ -120,6 +124,19 @@ export class RpStream {
   }
 
   /** Keys drive the pad only while this is on (the stream has the focus). */
+  /** The stream's sound, 0 (off) to 1 (as the PS4 sends it). */
+  setVolume(v: number): void {
+    this.volume = Math.min(1, Math.max(0, v));
+    if (this.gain) this.gain.gain.value = this.volume;
+  }
+
+  /** Pictures drawn per second over the last second or so (0 before the first ones). */
+  framesPerSecond(): number {
+    const now = performance.now();
+    while (this.drawnAt.length > 0 && now - this.drawnAt[0] > 1000) this.drawnAt.shift();
+    return this.drawnAt.length;
+  }
+
   setKeyboard(on: boolean): void {
     this.keyboard = on;
     if (!on) this.held.clear();
@@ -382,6 +399,8 @@ export class RpStream {
         this.canvas.height = h;
       }
       this.ctx2d?.drawImage(frame, 0, 0, w, h);
+      this.drawnAt.push(performance.now());
+      if (this.drawnAt.length > 240) this.drawnAt.splice(0, this.drawnAt.length - 240);
       this.frameSeq += 1;
       this.frameAt = Date.now();
       if (this.frameWaiters.length) for (const wake of this.frameWaiters.splice(0)) wake();
@@ -411,6 +430,9 @@ export class RpStream {
       return;
     }
     this.audioCtx = new AudioContext({ sampleRate: h.rate, latencyHint: "interactive" });
+    this.gain = this.audioCtx.createGain();
+    this.gain.gain.value = this.volume;
+    this.gain.connect(this.audioCtx.destination);
     this.audio = new AudioDecoder({
       output: (data) => this.play(data),
       error: () => {
@@ -446,7 +468,7 @@ export class RpStream {
       if (this.audioAt < now || this.audioAt > now + AUDIO_LATE_S) this.audioAt = now + AUDIO_LEAD_S;
       const src = ctx.createBufferSource();
       src.buffer = buf;
-      src.connect(ctx.destination);
+      src.connect(this.gain ?? ctx.destination);
       src.start(this.audioAt);
       this.audioAt += buf.duration;
     } finally {
