@@ -2753,6 +2753,10 @@ const id: Translations = {
   remove_ps4u_done: "PS4Upload dihapus dari PS4 ini ({removed} item dihapus) dan helper berhenti. Kirim helper dari Koneksi untuk memakainya lagi.",
   remove_ps4u_partly: "{removed} item dihapus; {failed} tidak bisa dihapus. Helper berhenti. Coba lagi, atau hapus sisanya lewat FTP.",
   auto_backup_share_hint: "Untuk menyimpan cadangan di NAS atau komputer lain, sambungkan dulu share-nya di komputer ini (Finder › Connect to Server, File Explorer › Map network drive), lalu pilih folder di dalamnya.",
+  nexhen_running: "nexHEN berjalan di PS4 ini",
+  nexhen_installed: "nexHEN terpasang di PS4 ini (tidak berjalan sekarang)",
+  nexhen_autoload: "Jalankan helper PS4Upload bersama nexHEN",
+  nexhen_autoload_hint: "nexHEN menjalankan helper setiap kali PS4 menyala, jadi tak perlu dikirim lagi. Helper ditaruh di /data/nexHEN/payloads dan tercantum pertama di payloads.ini; payload lain tetap di tempatnya.",
 };
 
 export default id;

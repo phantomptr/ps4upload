@@ -44,6 +44,7 @@ pub mod minion;
 pub mod missing_games;
 pub mod net;
 pub mod net_doctor;
+pub mod nexhen;
 pub mod np_signin;
 mod openapi;
 pub mod path_policy;
@@ -319,6 +320,8 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/status", get(ps4_status))
         .route("/api/ps4/shutdown", post(ps4_shutdown))
         .route("/api/ps4/remove-helper", post(remove_helper::remove))
+        .route("/api/ps4/nexhen", get(nexhen::status))
+        .route("/api/ps4/nexhen/autoload", post(nexhen::autoload))
         .route("/api/ps4/pair", post(api::pair))
         .route(
             "/api/upload/stage",

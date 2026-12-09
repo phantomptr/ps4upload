@@ -2753,6 +2753,10 @@ const it: Translations = {
   remove_ps4u_done: "PS4Upload è stato rimosso da questa PS4 ({removed} elementi eliminati) e l'helper si è fermato. Invia l'helper da Connessione per usarlo di nuovo.",
   remove_ps4u_partly: "Rimossi {removed} elementi; {failed} non eliminabili. L'helper si è fermato. Riprova o elimina il resto via FTP.",
   auto_backup_share_hint: "Per tenere i backup su un NAS o un altro computer, collega prima la condivisione a questo computer (Finder › Connessione al server, Esplora file › Connetti unità di rete), poi scegli una cartella al suo interno.",
+  nexhen_running: "nexHEN è in esecuzione su questa PS4",
+  nexhen_installed: "nexHEN è configurato su questa PS4 (ora non è in esecuzione)",
+  nexhen_autoload: "Avvia l'helper di PS4Upload con nexHEN",
+  nexhen_autoload_hint: "nexHEN avvia l'helper a ogni accensione della PS4, quindi non serve più inviarlo. L'helper va in /data/nexHEN/payloads ed è il primo in payloads.ini; gli altri payload restano al loro posto.",
 };
 
 export default it;

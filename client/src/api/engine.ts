@@ -346,6 +346,28 @@ export async function removeHelperFromPs4(
   };
 }
 
+/** nexHEN on the PS4: its folder is there, it runs now, and it starts the helper at boot. */
+export interface NexhenState {
+  installed: boolean;
+  running: boolean;
+  autoload: boolean;
+}
+
+function parseNexhen(json: Record<string, unknown>): NexhenState {
+  return { installed: json.installed === true, running: json.running === true, autoload: json.autoload === true };
+}
+
+export async function getNexhen(addr: string, opts?: RequestOptions): Promise<NexhenState> {
+  return parseNexhen(obj(await request(`/api/ps4/nexhen?addr=${encodeURIComponent(addr)}`, opts)));
+}
+
+/** Starts the helper with nexHEN at every boot (on), or stops that (off). */
+export async function setNexhenAutoload(addr: string, on: boolean, opts?: RequestOptions): Promise<NexhenState> {
+  return parseNexhen(
+    obj(await request("/api/ps4/nexhen/autoload", { method: "POST", json: { addr, on }, timeoutMs: 120000, ...opts })),
+  );
+}
+
 export async function stopHelper(addr: string, opts?: RequestOptions): Promise<void> {
   await request(`/api/ps4/shutdown?addr=${encodeURIComponent(addr)}`, { method: "POST", ...opts });
 }

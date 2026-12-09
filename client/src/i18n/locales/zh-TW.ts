@@ -2753,6 +2753,10 @@ const zhTW: Translations = {
   remove_ps4u_done: "已從這台 PS4 移除 PS4Upload（刪除 {removed} 項），助手已停止。如需再用，請在「連線」中傳送助手。",
   remove_ps4u_partly: "已移除 {removed} 項；{failed} 項無法刪除。助手已停止。請重試，或透過 FTP 刪除剩餘部分。",
   auto_backup_share_hint: "要把備份放在 NAS 或另一台電腦上，請先在這台電腦上連接共享（Finder › 連接伺服器，檔案總管 › 連線網路磁碟機），再選擇其中的資料夾。",
+  nexhen_running: "這台 PS4 正在執行 nexHEN",
+  nexhen_installed: "這台 PS4 上已設定 nexHEN（目前未執行）",
+  nexhen_autoload: "隨 nexHEN 啟動 PS4Upload 助手",
+  nexhen_autoload_hint: "每次 PS4 開機時 nexHEN 都會啟動助手，無需再傳送。助手放在 /data/nexHEN/payloads，並排在 payloads.ini 第一位；其他酬載位置不變。",
 };
 
 export default zhTW;

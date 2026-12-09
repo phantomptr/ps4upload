@@ -2753,6 +2753,10 @@ const de: Translations = {
   remove_ps4u_done: "PS4Upload ist von dieser PS4 entfernt ({removed} Einträge gelöscht), der Helfer ist gestoppt. Zum erneuten Nutzen den Helfer unter Verbindung senden.",
   remove_ps4u_partly: "{removed} Einträge entfernt; {failed} ließen sich nicht löschen. Der Helfer ist gestoppt. Erneut versuchen oder den Rest per FTP löschen.",
   auto_backup_share_hint: "Für Sicherungen auf einem NAS oder anderen Computer die Freigabe zuerst auf diesem Computer verbinden (Finder › Mit Server verbinden, Explorer › Netzlaufwerk verbinden), dann darin einen Ordner wählen.",
+  nexhen_running: "nexHEN läuft auf dieser PS4",
+  nexhen_installed: "nexHEN ist auf dieser PS4 eingerichtet (läuft gerade nicht)",
+  nexhen_autoload: "Den Helfer von PS4Upload mit nexHEN starten",
+  nexhen_autoload_hint: "nexHEN startet den Helfer bei jedem Start der PS4, du musst ihn nicht mehr senden. Der Helfer liegt in /data/nexHEN/payloads und steht in payloads.ini an erster Stelle; deine anderen Payloads behalten ihren Platz.",
 };
 
 export default de;

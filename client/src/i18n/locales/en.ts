@@ -2760,6 +2760,10 @@ const en: Translations = {
   remove_ps4u_done: "PS4Upload is removed from this PS4 ({removed} items deleted) and the helper stopped. Send the helper from Connection to use it there again.",
   remove_ps4u_partly: "Removed {removed} items; {failed} could not be deleted. The helper stopped. Try again, or delete what is left over FTP.",
   auto_backup_share_hint: "To keep backups on a NAS or another computer, connect the share on this computer first (Finder › Connect to Server, File Explorer › Map network drive), then choose a folder in it.",
+  nexhen_running: "nexHEN is running on this PS4",
+  nexhen_installed: "nexHEN is set up on this PS4 (not running now)",
+  nexhen_autoload: "Start PS4Upload's helper with nexHEN",
+  nexhen_autoload_hint: "nexHEN starts the helper every time the PS4 boots, so you no longer send it. The helper goes in /data/nexHEN/payloads and is listed first in payloads.ini; your other payloads keep their places.",
 };
 
 export default en;

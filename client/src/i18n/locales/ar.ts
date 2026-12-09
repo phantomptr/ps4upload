@@ -2753,6 +2753,10 @@ const ar: Translations = {
   remove_ps4u_done: "أُزيل PS4Upload من جهاز PS4 هذا (حُذف {removed} عنصر) وتوقف المساعد. أرسل المساعد من الاتصال لاستخدامه هناك مجددًا.",
   remove_ps4u_partly: "أُزيل {removed} عنصر؛ تعذّر حذف {failed}. توقف المساعد. أعد المحاولة أو احذف ما تبقى عبر FTP.",
   auto_backup_share_hint: "لحفظ النسخ على NAS أو حاسوب آخر، اربط المشاركة بهذا الحاسوب أولًا (Finder › الاتصال بالخادم، مستكشف الملفات › تعيين محرك أقراص شبكة)، ثم اختر مجلدًا فيها.",
+  nexhen_running: "يعمل nexHEN على جهاز PS4 هذا",
+  nexhen_installed: "nexHEN مُعدّ على جهاز PS4 هذا (لا يعمل الآن)",
+  nexhen_autoload: "شغّل مساعد PS4Upload مع nexHEN",
+  nexhen_autoload_hint: "يشغّل nexHEN المساعد في كل مرة يبدأ فيها PS4، فلا داعي لإرساله. يوضع المساعد في ‎/data/nexHEN/payloads ويُدرج أولًا في payloads.ini؛ وتبقى حمولاتك الأخرى في أماكنها.",
 };
 
 export default ar;

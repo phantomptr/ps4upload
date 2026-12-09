@@ -2753,6 +2753,10 @@ const zhCN: Translations = {
   remove_ps4u_done: "已从这台 PS4 移除 PS4Upload（删除 {removed} 项），助手已停止。如需再用，请在“连接”中发送助手。",
   remove_ps4u_partly: "已移除 {removed} 项；{failed} 项无法删除。助手已停止。请重试，或通过 FTP 删除剩余部分。",
   auto_backup_share_hint: "要把备份放在 NAS 或另一台电脑上，请先在这台电脑上连接共享（访达 › 连接服务器，文件资源管理器 › 映射网络驱动器），再选择其中的文件夹。",
+  nexhen_running: "这台 PS4 正在运行 nexHEN",
+  nexhen_installed: "这台 PS4 上已设置 nexHEN（当前未运行）",
+  nexhen_autoload: "随 nexHEN 启动 PS4Upload 助手",
+  nexhen_autoload_hint: "每次 PS4 启动时 nexHEN 都会启动助手，无需再发送。助手放在 /data/nexHEN/payloads，并排在 payloads.ini 第一位；其他载荷位置不变。",
 };
 
 export default zhCN;

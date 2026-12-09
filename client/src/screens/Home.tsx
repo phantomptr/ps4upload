@@ -107,6 +107,12 @@ function HomeView({ ps4 }: { ps4: SavedConsole }) {
   const running = useRunningApp(ps4.addr, reads);
   const [sending, setSending] = useState(false);
   const [sendResult, setSendResult] = useState<{ ok: boolean; text: string } | null>(null);
+  // "Helper sent" (and other successes) go by themselves after a moment; an error stays.
+  useEffect(() => {
+    if (!sendResult?.ok) return;
+    const t = setTimeout(() => setSendResult(null), 6000);
+    return () => clearTimeout(t);
+  }, [sendResult]);
 
   const send = async () => {
     setSending(true);

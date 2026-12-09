@@ -2753,6 +2753,10 @@ const fr: Translations = {
   remove_ps4u_done: "PS4Upload est retiré de cette PS4 ({removed} éléments supprimés) et l'assistant est arrêté. Envoyez l'assistant depuis Connexion pour l'utiliser à nouveau.",
   remove_ps4u_partly: "{removed} éléments retirés ; {failed} n'ont pas pu être supprimés. L'assistant est arrêté. Réessayez, ou supprimez le reste par FTP.",
   auto_backup_share_hint: "Pour garder les sauvegardes sur un NAS ou un autre ordinateur, connectez d'abord le partage sur cet ordinateur (Finder › Se connecter au serveur, Explorateur › Connecter un lecteur réseau), puis choisissez-y un dossier.",
+  nexhen_running: "nexHEN tourne sur cette PS4",
+  nexhen_installed: "nexHEN est installé sur cette PS4 (il ne tourne pas en ce moment)",
+  nexhen_autoload: "Lancer l'assistant de PS4Upload avec nexHEN",
+  nexhen_autoload_hint: "nexHEN lance l'assistant à chaque démarrage de la PS4 : plus besoin de l'envoyer. L'assistant va dans /data/nexHEN/payloads et passe en premier dans payloads.ini ; vos autres payloads gardent leur place.",
 };
 
 export default fr;

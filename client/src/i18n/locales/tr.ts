@@ -2753,6 +2753,10 @@ const tr: Translations = {
   remove_ps4u_done: "PS4Upload bu PS4'ten kaldırıldı ({removed} öğe silindi) ve yardımcı durdu. Yeniden kullanmak için Bağlantı'dan yardımcıyı gönder.",
   remove_ps4u_partly: "{removed} öğe kaldırıldı; {failed} silinemedi. Yardımcı durdu. Yeniden dene ya da kalanı FTP ile sil.",
   auto_backup_share_hint: "Yedekleri NAS'ta ya da başka bir bilgisayarda tutmak için önce paylaşımı bu bilgisayara bağla (Finder › Sunucuya Bağlan, Dosya Gezgini › Ağ sürücüsüne bağlan), sonra içinden bir klasör seç.",
+  nexhen_running: "Bu PS4'te nexHEN çalışıyor",
+  nexhen_installed: "Bu PS4'te nexHEN kurulu (şu an çalışmıyor)",
+  nexhen_autoload: "PS4Upload yardımcısını nexHEN ile başlat",
+  nexhen_autoload_hint: "nexHEN, PS4 her açıldığında yardımcıyı başlatır; artık göndermen gerekmez. Yardımcı /data/nexHEN/payloads içine konur ve payloads.ini'de ilk sırada olur; diğer payload'ların yerinde kalır.",
 };
 
 export default tr;

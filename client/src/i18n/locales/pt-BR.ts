@@ -2753,6 +2753,10 @@ const ptBR: Translations = {
   remove_ps4u_done: "O PS4Upload foi removido deste PS4 ({removed} itens apagados) e o ajudante parou. Envie o ajudante em Conexão para usar de novo.",
   remove_ps4u_partly: "{removed} itens removidos; {failed} não puderam ser apagados. O ajudante parou. Tente de novo ou apague o resto por FTP.",
   auto_backup_share_hint: "Para guardar backups num NAS ou outro computador, conecte primeiro o compartilhamento neste computador (Finder › Conectar ao Servidor, Explorador › Mapear unidade de rede) e escolha uma pasta nele.",
+  nexhen_running: "O nexHEN está rodando neste PS4",
+  nexhen_installed: "O nexHEN está configurado neste PS4 (não está rodando agora)",
+  nexhen_autoload: "Iniciar o ajudante do PS4Upload com o nexHEN",
+  nexhen_autoload_hint: "O nexHEN inicia o ajudante sempre que o PS4 liga, então não é mais preciso enviá-lo. O ajudante vai para /data/nexHEN/payloads e fica em primeiro no payloads.ini; seus outros payloads ficam onde estão.",
 };
 
 export default ptBR;

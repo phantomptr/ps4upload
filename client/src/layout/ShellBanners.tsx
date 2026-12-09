@@ -45,6 +45,9 @@ function useEngine(): { engine: EngineState; recheck: () => Promise<void> } {
   return { engine, recheck };
 }
 
+/** How long "Helper sent" stays before it goes by itself. */
+const SENT_NOTE_MS = 6000;
+
 export function ShellBanners() {
   const { engine, recheck } = useEngine();
   const ps4 = useSelectedConsole();
@@ -98,6 +101,13 @@ export function HelperUpdatePrompt({ engineVersion }: { engineVersion: string })
   const [dismissedFor, setDismissedFor] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+  // A success says so for a moment and goes (the helper's line then shows it running); an error
+  // stays until dismissed.
+  useEffect(() => {
+    if (!result?.ok) return;
+    const t = setTimeout(() => setResult(null), SENT_NOTE_MS);
+    return () => clearTimeout(t);
+  }, [result]);
 
   const read = useCallback(async () => {
     if (!addr || document.visibilityState === "hidden") return;

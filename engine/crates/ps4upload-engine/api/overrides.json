@@ -162,6 +162,8 @@
   "GET /api/transfers/settings": { "summary": "The upload speed limit" },
   "GET /api/update/check": { "summary": "Whether a newer PS4Upload is out" },
   "GET /api/version": { "summary": "The engine's version" },
+  "GET /api/ps4/nexhen": { "summary": "nexHEN on the PS4: installed, running, the helper at startup" },
+  "POST /api/ps4/nexhen/autoload": { "summary": "Start the helper with nexHEN at every boot, or stop that" },
   "POST /api/ps4/remove-helper": { "summary": "Remove PS4Upload's own files from the PS4, then stop the helper" },
   "GET /api/ps4/saves/usb": { "summary": "Save sets on the PS4's USB drives (PS4/SAVEDATA)" },
   "POST /api/ps4/saves/usb/import": { "summary": "Restore a save set from a USB drive" },

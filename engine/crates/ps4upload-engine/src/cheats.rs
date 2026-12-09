@@ -2,8 +2,11 @@
 //!
 //! GoldHEN reads cheat files from `/data/GoldHEN/cheats/{json,shn,mc4}/<TITLE>_<VERSION>[_n].<ext>`
 //! (for example CUSA00004_01.07.json) and game patches from `/data/GoldHEN/patches/xml/<TITLE>.xml`;
-//! its own in-game menu turns them on. The app only puts files there and says which installed
-//! games have them, for the version that is installed (a cheat file is for one game version).
+//! its own in-game menu turns them on. nexHEN reads the same cheat files, by the same names, all
+//! in one folder: `/data/nexHEN/cheats/<TITLE>_<VERSION>.<ext>` (its daemon/source/cheats.cpp); it
+//! has no patch files. With a `/data/nexHEN` folder on the PS4 a cheat goes to both places, and
+//! the list shows both. The app only puts files there and says which installed games have them,
+//! for the version that is installed (a cheat file is for one game version).
 
 use std::sync::Arc;
 
@@ -18,6 +21,9 @@ use serde_json::json;
 use crate::{api_err, ava1_err, missing_addr, need_addr, no_client, AppState};
 
 pub const ROOT: &str = "/data/GoldHEN";
+/// nexHEN's own folder, and where it reads cheat files (all formats in one folder).
+pub const NEXHEN_ROOT: &str = "/data/nexHEN";
+pub const NEXHEN_CHEATS: &str = "/data/nexHEN/cheats";
 pub const FORMATS: [&str; 3] = ["json", "shn", "mc4"];
 
 /// What a cheat or patch file name says.
@@ -110,12 +116,15 @@ pub async fn list(State(st): State<AppState>, Query(q): Query<CheatsQuery>) -> R
     let Some(c) = st.client.clone() else {
         return no_client();
     };
-    // No GoldHEN folder: nothing to show (the helper answering is checked by the games list).
-    if c.fs_stat(&addr, ROOT).await.is_err() {
+    // No GoldHEN or nexHEN folder: nothing to show (the helper answering is checked by the games
+    // list).
+    let goldhen = c.fs_stat(&addr, ROOT).await.is_ok();
+    let nexhen = c.fs_stat(&addr, NEXHEN_ROOT).await.is_ok();
+    if !goldhen && !nexhen {
         if let Err(e) = c.fs_stat(&addr, "/data").await {
             return ava1_err(&e);
         }
-        return Json(json!({ "goldhen": false, "games": [] })).into_response();
+        return Json(json!({ "goldhen": false, "nexhen": false, "games": [] })).into_response();
     }
     // The installed games, from the games list (its cache when fresh).
     let games = match crate::games::installed(&st, &c, &addr).await {
@@ -128,6 +137,15 @@ pub async fn list(State(st): State<AppState>, Query(q): Query<CheatsQuery>) -> R
             if let Some(p) = parse_name(&n) {
                 files.push((p, n));
             }
+        }
+    }
+    // nexHEN's own folder: the same names; one shown once when both have it.
+    for n in names_in(&c, &addr, NEXHEN_CHEATS).await {
+        if files.iter().any(|(_, have)| *have == n) {
+            continue;
+        }
+        if let Some(p) = parse_name(&n).filter(|p| p.format != "xml") {
+            files.push((p, n));
         }
     }
     let mut patches = std::collections::HashSet::new();
@@ -162,7 +180,7 @@ pub async fn list(State(st): State<AppState>, Query(q): Query<CheatsQuery>) -> R
             "patch": patch,
         }));
     }
-    Json(json!({ "goldhen": true, "games": out })).into_response()
+    Json(json!({ "goldhen": goldhen, "nexhen": nexhen, "games": out })).into_response()
 }
 
 #[derive(Deserialize)]
@@ -220,12 +238,28 @@ pub async fn queue(st: &AppState, addr: String, src: std::path::PathBuf) -> Resp
         );
     }
     let dest = folder_for(&f);
+    // nexHEN reads cheats (not patches) from its own folder: a copy there too when it is set up.
+    let also = if f.format != "xml" && c.fs_stat(&addr, NEXHEN_ROOT).await.is_ok() {
+        let _ = c.fs_mkdir(&addr, NEXHEN_CHEATS).await;
+        st.transfers
+            .add(
+                Arc::clone(&c),
+                addr.clone(),
+                src.clone(),
+                NEXHEN_CHEATS.to_string(),
+            )
+            .ok()
+    } else {
+        None
+    };
     match st.transfers.add(Arc::clone(&c), addr, src, dest.clone()) {
         Ok(id) => {
             ps4upload_core::clog!(Info, "cheats", "add {name} -> {dest}");
             Json(json!({
                 "id": id,
                 "dest": dest,
+                "nexhen_id": also,
+                "nexhen_dest": also.as_ref().map(|_| NEXHEN_CHEATS),
                 "title_id": f.title_id,
                 "version": f.version,
                 "format": f.format,

@@ -186,6 +186,27 @@
         },
         "type": "object"
       },
+      "AutoloadBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "on": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "AvatarBody": {
         "properties": {
           "addr": {
@@ -7144,6 +7165,9 @@
                         },
                         "goldhen": {
                           "type": "boolean"
+                        },
+                        "nexhen": {
+                          "type": "boolean"
                         }
                       },
                       "type": "object"
@@ -7152,6 +7176,9 @@
                       "properties": {
                         "games": {},
                         "goldhen": {
+                          "type": "boolean"
+                        },
+                        "nexhen": {
                           "type": "boolean"
                         }
                       },
@@ -7223,6 +7250,8 @@
                     },
                     "format": {},
                     "id": {},
+                    "nexhen_dest": {},
+                    "nexhen_id": {},
                     "title_id": {},
                     "version": {}
                   },
@@ -7363,6 +7392,8 @@
                     },
                     "format": {},
                     "id": {},
+                    "nexhen_dest": {},
+                    "nexhen_id": {},
                     "title_id": {},
                     "version": {}
                   },
@@ -10241,6 +10272,125 @@
             "required": false
           },
           "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/nexhen": {
+      "get": {
+        "description": "`GET /api/ps4/nexhen?addr=`",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "nexHEN on the PS4: installed, running, the helper at startup",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/ps4/nexhen/autoload": {
+      "post": {
+        "description": "`POST /api/ps4/nexhen/autoload`",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutoloadBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error",
+            "description": "Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Start the helper with nexHEN at every boot, or stop that",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "json-unknown"
         }
       }
     },

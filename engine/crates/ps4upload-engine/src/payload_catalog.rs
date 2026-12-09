@@ -47,10 +47,23 @@ pub struct CatalogEntry {
     pub homepage: &'static str,
 }
 
-/// The curated PS4 list. Each was checked to publish a PS4 build in its releases (the asset
-/// hint names it), except GoldHEN, whose releases are an archive to set up by hand: its entry is
-/// a link only.
+/// The curated PS4 list, PS4 builds only. Each was checked to publish a PS4 build in its releases
+/// (the asset hint names it, and never matches the project's PS5 build), except GoldHEN, whose
+/// releases are an archive to set up by hand: its entry is a link only. Checked 2026-12-09:
+/// nexHEN v1.00 (nexHEN-PS4.elf), elfldr v0.7, ftpsrv v0.22, klogsrv v0.9, nanoDNS 0.4,
+/// np-fake-signin v1.4.
 pub const CATALOG: &[CatalogEntry] = &[
+    CatalogEntry {
+        id: "nexhen",
+        name: "nexHEN",
+        role: "Homebrew enabler: ELF loader on 9021, BIN loader on 9090, FTP, cheats, plugins, payloads at startup",
+        host: "github.com",
+        owner: "ItsJokerZz",
+        repo: "nexHEN",
+        // Its releases carry nexHEN-PS4.elf, nexHEN-PS4.bin and nexHEN-PS5.elf: the PS4 ELF.
+        asset_hint: "nexhen-ps4.elf",
+        homepage: "https://github.com/ItsJokerZz/nexHEN",
+    },
     CatalogEntry {
         id: "goldhen",
         name: "GoldHEN",
@@ -931,6 +944,28 @@ mod tests {
         assert!(src.join("versions.json").is_file());
         assert!(src.join("legacy.elf").is_file());
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn nexhen_sends_its_ps4_elf_and_never_the_ps5_one() {
+        let assets: Vec<serde_json::Value> = ["nexHEN-PS4.bin", "nexHEN-PS4.elf", "nexHEN-PS5.elf"]
+            .iter()
+            .map(|n| serde_json::json!({ "name": n }))
+            .collect();
+        let hint = CATALOG
+            .iter()
+            .find(|c| c.id == "nexhen")
+            .unwrap()
+            .asset_hint;
+        assert_eq!(pick_asset(&assets, hint).unwrap()["name"], "nexHEN-PS4.elf");
+        // No catalog entry sends a PS5 build.
+        for c in CATALOG {
+            assert!(
+                !c.asset_hint.to_ascii_lowercase().contains("ps5"),
+                "{}",
+                c.id
+            );
+        }
     }
 
     #[test]
