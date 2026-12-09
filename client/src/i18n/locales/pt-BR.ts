@@ -2541,6 +2541,9 @@ const ptBR: Translations = {
   files_toolbar: "Ações de arquivos",
   files_root: "Pasta raiz (/)",
   files_items_count: "Itens: {count}",
+  about_website: "Site",
+  about_discord_button: "UndefinedLab no Discord",
+  about_pitch: "Gerencie seu PS4 desbloqueado de qualquer tela: jogos, instalações, saves, arquivos e Remote Play em um app gratuito.",
 };
 
 export default ptBR;

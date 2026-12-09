@@ -2541,6 +2541,9 @@ const zhTW: Translations = {
   files_toolbar: "檔案操作",
   files_root: "根資料夾（/）",
   files_items_count: "項目數：{count}",
+  about_website: "官網",
+  about_discord_button: "Discord 上的 UndefinedLab",
+  about_pitch: "在任何螢幕上管理你已破解的 PS4：遊戲、安裝、存檔、檔案和遠端遊玩，盡在一個免費應用程式。",
 };
 
 export default zhTW;

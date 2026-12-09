@@ -2541,6 +2541,9 @@ const vi: Translations = {
   files_toolbar: "Thao tác với tệp",
   files_root: "Thư mục gốc (/)",
   files_items_count: "Số mục: {count}",
+  about_website: "Trang web",
+  about_discord_button: "UndefinedLab trên Discord",
+  about_pitch: "Quản lý PS4 đã jailbreak từ mọi màn hình: trò chơi, cài đặt, bản lưu, tệp và Remote Play trong một ứng dụng miễn phí.",
 };
 
 export default vi;

@@ -2541,6 +2541,9 @@ const ru: Translations = {
   files_toolbar: "Действия с файлами",
   files_root: "Корневая папка (/)",
   files_items_count: "Элементов: {count}",
+  about_website: "Сайт",
+  about_discord_button: "UndefinedLab в Discord",
+  about_pitch: "Управляйте взломанной PS4 с любого экрана: игры, установки, сохранения, файлы и Remote Play в одном бесплатном приложении.",
 };
 
 export default ru;

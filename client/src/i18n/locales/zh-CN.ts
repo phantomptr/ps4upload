@@ -2541,6 +2541,9 @@ const zhCN: Translations = {
   files_toolbar: "文件操作",
   files_root: "根文件夹（/）",
   files_items_count: "项目数：{count}",
+  about_website: "官网",
+  about_discord_button: "Discord 上的 UndefinedLab",
+  about_pitch: "在任意屏幕上管理你已破解的 PS4：游戏、安装、存档、文件和远程游玩，尽在一个免费应用。",
 };
 
 export default zhCN;

@@ -2541,6 +2541,9 @@ const ja: Translations = {
   files_toolbar: "ファイルの操作",
   files_root: "ルートフォルダー（/）",
   files_items_count: "項目数: {count}",
+  about_website: "ウェブサイト",
+  about_discord_button: "Discord の UndefinedLab",
+  about_pitch: "脱獄した PS4 をどの画面からでも管理：ゲーム、インストール、セーブ、ファイル、リモートプレイを 1 つの無料アプリで。",
 };
 
 export default ja;

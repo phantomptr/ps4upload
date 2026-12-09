@@ -2541,6 +2541,9 @@ const hu: Translations = {
   files_toolbar: "Fájlműveletek",
   files_root: "Gyökérmappa (/)",
   files_items_count: "Elemek: {count}",
+  about_website: "Weboldal",
+  about_discord_button: "UndefinedLab a Discordon",
+  about_pitch: "Kezeld a jailbreakelt PS4-edet bármely képernyőről: játékok, telepítések, mentések, fájlok és Remote Play egy ingyenes alkalmazásban.",
 };
 
 export default hu;

@@ -2541,6 +2541,9 @@ const bn: Translations = {
   files_toolbar: "ফাইলের কাজ",
   files_root: "রুট ফোল্ডার (/)",
   files_items_count: "আইটেম: {count}",
+  about_website: "ওয়েবসাইট",
+  about_discord_button: "Discord-এ UndefinedLab",
+  about_pitch: "যেকোনো স্ক্রিন থেকে আপনার জেলব্রোকেন PS4 চালান: গেম, ইনস্টল, সেভ, ফাইল আর রিমোট প্লে, এক বিনামূল্যের অ্যাপে।",
 };
 
 export default bn;

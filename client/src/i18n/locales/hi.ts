@@ -2541,6 +2541,9 @@ const hi: Translations = {
   files_toolbar: "फ़ाइल कार्य",
   files_root: "रूट फ़ोल्डर (/)",
   files_items_count: "आइटम: {count}",
+  about_website: "वेबसाइट",
+  about_discord_button: "Discord पर UndefinedLab",
+  about_pitch: "किसी भी स्क्रीन से अपने जेलब्रेक PS4 को संभालें: गेम, इंस्टॉल, सेव, फ़ाइलें और रिमोट प्ले, एक मुफ़्त ऐप में।",
 };
 
 export default hi;

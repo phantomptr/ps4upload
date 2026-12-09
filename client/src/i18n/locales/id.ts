@@ -2541,6 +2541,9 @@ const id: Translations = {
   files_toolbar: "Tindakan file",
   files_root: "Folder akar (/)",
   files_items_count: "Item: {count}",
+  about_website: "Situs web",
+  about_discord_button: "UndefinedLab di Discord",
+  about_pitch: "Kelola PS4 jailbreak Anda dari layar mana pun: game, instalasi, simpanan, file, dan Remote Play dalam satu aplikasi gratis.",
 };
 
 export default id;

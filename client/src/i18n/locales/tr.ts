@@ -2541,6 +2541,9 @@ const tr: Translations = {
   files_toolbar: "Dosya işlemleri",
   files_root: "Kök klasör (/)",
   files_items_count: "Öğe: {count}",
+  about_website: "Web sitesi",
+  about_discord_button: "Discord'da UndefinedLab",
+  about_pitch: "Jailbreak'li PS4'ünü her ekrandan yönet: oyunlar, kurulumlar, kayıtlar, dosyalar ve Remote Play tek bir ücretsiz uygulamada.",
 };
 
 export default tr;

@@ -2541,6 +2541,9 @@ const ko: Translations = {
   files_toolbar: "파일 작업",
   files_root: "루트 폴더(/)",
   files_items_count: "항목: {count}",
+  about_website: "웹사이트",
+  about_discord_button: "Discord의 UndefinedLab",
+  about_pitch: "탈옥한 PS4를 어느 화면에서나 관리하세요: 게임, 설치, 세이브, 파일, 리모트 플레이를 하나의 무료 앱으로.",
 };
 
 export default ko;

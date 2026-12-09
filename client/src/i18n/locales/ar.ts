@@ -2541,6 +2541,9 @@ const ar: Translations = {
   files_toolbar: "إجراءات الملفات",
   files_root: "المجلد الجذر (/)",
   files_items_count: "العناصر: {count}",
+  about_website: "الموقع",
+  about_discord_button: "UndefinedLab على Discord",
+  about_pitch: "أدِر جهاز PS4 المكسور حمايته من أي شاشة: الألعاب والتثبيت وحفظ اللعب والملفات والتشغيل عن بُعد في تطبيق مجاني واحد.",
 };
 
 export default ar;

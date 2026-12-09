@@ -2541,6 +2541,9 @@ const th: Translations = {
   files_toolbar: "การทำงานกับไฟล์",
   files_root: "โฟลเดอร์ราก (/)",
   files_items_count: "รายการ: {count}",
+  about_website: "เว็บไซต์",
+  about_discord_button: "UndefinedLab บน Discord",
+  about_pitch: "จัดการ PS4 ที่เจลเบรกแล้วจากหน้าจอใดก็ได้ ทั้งเกม การติดตั้ง เซฟ ไฟล์ และ Remote Play ในแอปฟรีแอปเดียว",
 };
 
 export default th;

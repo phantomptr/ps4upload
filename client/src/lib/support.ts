@@ -8,6 +8,8 @@ export const X_URL = "https://x.com/phantomptr";
 /** The author on X, the same in every language. */
 export const X_HANDLE = "@phantomptr";
 export const GITHUB_URL = "https://github.com/phantomptr/ps4upload";
+/** The website (GitHub Pages, site/). */
+export const SITE_URL = "https://ps4upload.phantomptr.com";
 
 export interface CryptoAddress {
   /** Ticker, the same in every language. */

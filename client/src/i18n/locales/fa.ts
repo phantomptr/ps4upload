@@ -2541,6 +2541,9 @@ const fa: Translations = {
   files_toolbar: "کارهای فایل",
   files_root: "پوشهٔ ریشه (/)",
   files_items_count: "موردها: {count}",
+  about_website: "وب‌سایت",
+  about_discord_button: "UndefinedLab در Discord",
+  about_pitch: "PS4 جیلبریک‌شدهٔ خود را از هر صفحه‌ای مدیریت کنید: بازی‌ها، نصب‌ها، ذخیره‌ها، فایل‌ها و Remote Play در یک برنامهٔ رایگان.",
 };
 
 export default fa;

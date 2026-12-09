@@ -2541,6 +2541,9 @@ const it: Translations = {
   files_toolbar: "Azioni sui file",
   files_root: "Cartella radice (/)",
   files_items_count: "Elementi: {count}",
+  about_website: "Sito web",
+  about_discord_button: "UndefinedLab su Discord",
+  about_pitch: "Gestisci la tua PS4 con jailbreak da qualsiasi schermo: giochi, installazioni, salvataggi, file e Riproduzione remota in un'unica app gratuita.",
 };
 
 export default it;
