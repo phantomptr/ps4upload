@@ -14,7 +14,8 @@ import {
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
-import { RpSetupCard, setupDone, useSetup } from "../components/RpSetup";
+import { OverflowMenu } from "../components/OverflowMenu";
+import { pairedStep, RpSetupCard, setupDone, useSetup } from "../components/RpSetup";
 import { logAction } from "../lib/appLog";
 import { saveBinaryFile } from "../lib/desktop";
 import { remotePlayErrorText, rpEndText } from "../lib/errorText";
@@ -74,7 +75,7 @@ function RemotePlayWithSetup({ name, addr }: { name?: string; addr: string }) {
   const tr = useTr();
   const tv = useTvMode();
   const { steps } = useSetup(addr);
-  const done = setupDone(steps);
+  const done = setupDone(steps) || pairedStep(steps);
   const [showSetup, setShowSetup] = useState(false);
   return (
     <>
@@ -346,69 +347,81 @@ function RemotePlayView({ addr }: { addr: string }) {
   const running = session !== "idle";
   return (
     <>
-      <Card title={tr("rp_paired_with", { name: status.nickname || tr("ps4_default_name") })}>
-        <div className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-end gap-2">
-            <label className="flex flex-col gap-1 text-sm">
-              <span>{tr("rp_quality")}</span>
-              <select
-                className={fieldClass}
-                value={quality}
-                disabled={running}
-                onChange={(e) => setQuality(e.target.value)}
-              >
-                {QUALITIES.map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {tr(x.label)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {!running && (
-              <Button variant="primary" onClick={() => void start()} disabled={busy !== ""} data-testid="rp-start">
-                {busy === "start" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Play className="h-4 w-4" aria-hidden />}
-                {tr("rp_start")}
-              </Button>
-            )}
-            {running && !playing && (
-              <Button variant="primary" onClick={show}>
-                <Play className="h-4 w-4" aria-hidden />
-                {tr("rp_show")}
-              </Button>
-            )}
-            {running && (
-              <Button onClick={() => void stop()} disabled={busy !== "" || session === "ending"}>
-                <Square className="h-4 w-4" aria-hidden />
-                {tr("rp_stop")}
-              </Button>
-            )}
-            <Button onClick={() => void wake()} disabled={busy !== ""}>
-              <Power className="h-4 w-4" aria-hidden />
-              {tr("rp_wake")}
+      <section className="flex flex-col gap-3" aria-label={tr("rp_paired_with", { name: status.nickname || tr("ps4_default_name") })}>
+        <div className="flex flex-wrap items-end gap-3">
+          {!running && (
+            <Button variant="primary" size="lg" onClick={() => void start()} disabled={busy !== ""} data-testid="rp-start">
+              {busy === "start" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Play className="h-4 w-4" aria-hidden />}
+              {tr("rp_start")}
             </Button>
-            {!confirmForget ? (
-              <Button variant="danger" onClick={() => setConfirmForget(true)} disabled={busy !== ""}>
-                <Trash2 className="h-4 w-4" aria-hidden />
-                {tr("rp_forget")}
+          )}
+          {running && !playing && (
+            <Button variant="primary" size="lg" onClick={show}>
+              <Play className="h-4 w-4" aria-hidden />
+              {tr("rp_show")}
+            </Button>
+          )}
+          {running && (
+            <Button onClick={() => void stop()} disabled={busy !== "" || session === "ending"}>
+              <Square className="h-4 w-4" aria-hidden />
+              {tr("rp_stop")}
+            </Button>
+          )}
+          <label className="flex flex-col gap-1 text-xs font-medium">
+            <span>{tr("rp_quality")}</span>
+            <select
+              className="min-h-10 rounded-full border border-[var(--glass-edge)] bg-[var(--color-surface-raised)] px-4 text-sm"
+              value={quality}
+              disabled={running}
+              onChange={(e) => setQuality(e.target.value)}
+            >
+              {QUALITIES.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {tr(x.label)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <Button variant="ghost" onClick={() => void wake()} disabled={busy !== ""}>
+            <Power className="h-4 w-4" aria-hidden />
+            {tr("rp_wake")}
+          </Button>
+          {!confirmForget ? (
+            <OverflowMenu
+              ariaLabel={tr("more_actions")}
+              items={[{ label: tr("rp_forget"), icon: <Trash2 className="h-4 w-4" aria-hidden />, destructive: true, onSelect: () => setConfirmForget(true) }]}
+            />
+          ) : (
+            <span className="inline-flex flex-wrap items-center gap-2 text-sm">
+              {tr("rp_forget_confirm")}
+              <Button variant="danger" onClick={() => void forget()}>
+                {tr("rp_forget_yes")}
               </Button>
-            ) : (
-              <span className="inline-flex flex-wrap items-center gap-2 text-sm">
-                {tr("rp_forget_confirm")}
-                <Button variant="danger" onClick={() => void forget()}>
-                  {tr("rp_forget_yes")}
-                </Button>
-                <Button variant="ghost" onClick={() => setConfirmForget(false)}>
-                  {tr("cancel")}
-                </Button>
-              </span>
-            )}
-          </div>
-          <p className="text-xs text-[var(--color-muted)]">{tr("rp_quality_note")}</p>
-          {running && <p className="text-sm">{tr(status.passcode ? "rp_stage_passcode" : `rp_stage_${session}`)}</p>}
-          {messages}
+              <Button variant="ghost" onClick={() => setConfirmForget(false)}>
+                {tr("cancel")}
+              </Button>
+            </span>
+          )}
         </div>
-      </Card>
-      {playing && <StreamView addr={addr} tv={tv} onEnded={ended} onStop={() => void stop()} />}
+        <p className="text-xs text-[var(--color-muted)]">
+          {tr("rp_paired_with", { name: status.nickname || tr("ps4_default_name") })} · {tr("rp_quality_note")}
+        </p>
+        {running && <p className="text-sm">{tr(status.passcode ? "rp_stage_passcode" : `rp_stage_${session}`)}</p>}
+        {messages}
+      </section>
+      {playing ? (
+        <StreamView addr={addr} tv={tv} onEnded={ended} onStop={() => void stop()} />
+      ) : (
+        <div
+          className="grid aspect-video w-full place-items-center rounded-[var(--radius-panel)] border border-[var(--glass-edge)] bg-black text-center text-sm text-white/70"
+          data-testid="rp-stage-empty"
+        >
+          <span className="flex flex-col items-center gap-2">
+            <Gamepad2 className="h-7 w-7" aria-hidden />
+            {tr("rp_stage_empty")}
+          </span>
+        </div>
+      )}
     </>
   );
 }

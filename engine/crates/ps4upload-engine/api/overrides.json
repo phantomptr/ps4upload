@@ -162,6 +162,8 @@
   "GET /api/transfers/settings": { "summary": "The upload speed limit" },
   "GET /api/update/check": { "summary": "Whether a newer PS4Upload is out" },
   "GET /api/version": { "summary": "The engine's version" },
+  "POST /api/upload/stage": { "summary": "Keep files picked in a browser on the engine's computer" },
+  "DELETE /api/upload/stage/{id}": { "summary": "Remove files a browser sent" },
   "GET /mcp": { "summary": "No server-initiated stream here: always 405" },
   "POST /api/bugreport": { "summary": "Make a bug report zip" },
   "POST /api/collection/extras/remove": { "summary": "Move extra copies to this computer's trash, or delete them for good (only copies the extras list names)" },

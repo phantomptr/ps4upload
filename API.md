@@ -712,6 +712,17 @@ connection, helper, pairing, transfer, install, cleanup, files, games, ui. A lev
 ends after `until_s` seconds (at most a day); then everything is back at info. Lines go to the
 helper's `stderr.log`.
 
+## Files from a browser (the web UI)
+
+A browser has no path to give, so the web UI sends a picked file to the engine first and then
+uploads or installs the engine's copy. Copies live in `<data>/uploads/<id>/`; uploads older than
+a week are removed when the next one starts.
+
+| Route | Answer |
+|---|---|
+| `POST /api/upload/stage` (multipart, one or more files) | `{"upload_id":"<32 hex>","files":[{"name","path"}],"root":null\|"<path>"}`. `?upload_id=` adds to an earlier upload; `?relpath=Game/sce_sys/param.sfo` puts the file at its place in a folder sent one file per request (`root` is that folder). A request bigger than the free space answers 507 `no_space`; a bad id or a relpath that climbs out answers 400. |
+| `DELETE /api/upload/stage/{id}` | `{"removed":"<id>"}`: the upload's folder is gone. |
+
 ## Transfers (computer → PS4, resumable)
 
 | Route | Answer |

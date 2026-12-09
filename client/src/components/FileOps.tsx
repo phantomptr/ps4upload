@@ -19,7 +19,7 @@ import { Toggle } from "./Toggle";
 import { logAction } from "../lib/appLog";
 import { errorText } from "../lib/errorText";
 import { destProblem, modeLetters, parseMode, textFits } from "../lib/fileOps";
-import { percent } from "../lib/format";
+import { formatBytes, percent } from "../lib/format";
 import { join, validName } from "../lib/ps4Path";
 import { errorWords, useActivity } from "../state/activity";
 import { useTr } from "../state/lang";
@@ -80,6 +80,7 @@ export function CopyMoveDialog({
   onClose,
   onStarted,
   onMoved,
+  places = [],
 }: {
   addr: string;
   dir: string;
@@ -88,6 +89,8 @@ export function CopyMoveDialog({
   onClose: () => void;
   onStarted: (job: FileJob) => void;
   onMoved: (to: string) => void;
+  /** Folders to pick from without typing (the drives, recent folders), like the sibling's Move to. */
+  places?: string[];
 }) {
   const tr = useTr();
   const from = join(dir, entry.name);
@@ -135,6 +138,27 @@ export function CopyMoveDialog({
             dir="ltr"
           />
         </label>
+        {places.filter((pl) => pl !== dir).length > 0 && (
+          <div className="flex flex-col gap-1.5">
+            <span className="text-xs text-[var(--color-muted)]">{tr("fileops_pick_place")}</span>
+            <div className="flex flex-wrap gap-1.5" data-testid="fileops-places">
+              {places
+                .filter((pl) => pl !== dir)
+                .map((pl) => (
+                  <button
+                    key={pl}
+                    type="button"
+                    onClick={() => setTo(join(pl, entry.name))}
+                    aria-pressed={to === join(pl, entry.name)}
+                    className="chip min-h-8 max-w-full gap-1.5 px-3 font-mono text-xs"
+                    dir="ltr"
+                  >
+                    <span className="truncate">{pl}</span>
+                  </button>
+                ))}
+            </div>
+          </div>
+        )}
         <p className="text-xs text-[var(--color-muted)]">
           {tr(op === "copy" ? "fileops_copy_hint" : "fileops_move_hint")}
         </p>
@@ -463,3 +487,59 @@ export function UnzipDialog({
     </Dialog>
   );
 }
+
+/** What the sibling app's Properties shows of one entry: its name, full path (copyable), kind,
+ *  size and when it changed. */
+export function PropertiesDialog({ dir, entry, lang, onClose }: { dir: string; entry: FsEntry; lang: string; onClose: () => void }) {
+  const tr = useTr();
+  const full = join(dir, entry.name);
+  const [copied, setCopied] = useState(false);
+  const kind = entry.kind === "dir" ? tr("kind_folder") : entry.kind === "link" ? tr("kind_link") : tr("kind_file");
+  let changed = "—";
+  if (entry.mtime > 0) {
+    try {
+      changed = new Date(entry.mtime * 1000).toLocaleString(lang, { dateStyle: "medium", timeStyle: "short" });
+    } catch {
+      changed = new Date(entry.mtime * 1000).toLocaleString();
+    }
+  }
+  return (
+    <Dialog title={tr("fileops_properties_title", { name: entry.name })} onClose={onClose}>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm" data-testid="file-properties">
+        <dt className="text-[var(--color-muted)]">{tr("files_col_name")}</dt>
+        <dd className="min-w-0 break-all" dir="auto">{entry.name}</dd>
+        <dt className="text-[var(--color-muted)]">{tr("prop_path")}</dt>
+        <dd className="flex min-w-0 items-start gap-2">
+          <span className="min-w-0 break-all font-mono text-xs" dir="ltr">{full}</span>
+          <button
+            type="button"
+            onClick={() =>
+              void navigator.clipboard.writeText(full).then(
+                () => setCopied(true),
+                () => undefined,
+              )
+            }
+            className="inline-flex shrink-0 items-center gap-1 text-xs text-[var(--color-accent-bright)] hover:underline"
+          >
+            <Copy className="h-3.5 w-3.5" aria-hidden />
+            {copied ? tr("thanks_copied") : tr("thanks_copy")}
+          </button>
+        </dd>
+        <dt className="text-[var(--color-muted)]">{tr("prop_type")}</dt>
+        <dd>{kind}</dd>
+        {entry.kind === "file" && (
+          <>
+            <dt className="text-[var(--color-muted)]">{tr("files_col_size")}</dt>
+            <dd dir="ltr" className="text-start">{formatBytes(entry.size)}</dd>
+          </>
+        )}
+        <dt className="text-[var(--color-muted)]">{tr("files_col_date")}</dt>
+        <dd>{changed}</dd>
+      </dl>
+      <div className="mt-4 flex justify-end">
+        <Button onClick={onClose}>{tr("close")}</Button>
+      </div>
+    </Dialog>
+  );
+}
+

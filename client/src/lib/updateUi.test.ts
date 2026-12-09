@@ -38,3 +38,33 @@ describe("reload keys", () => {
     expect(isReloadKey({ key: "k", ctrlKey: true, metaKey: false })).toBe(false);
   });
 });
+
+import { RECENT_MAX, withRecent } from "./recentPaths";
+describe("recent folders", () => {
+  it("puts the newest first, once, without the root, up to the limit", () => {
+    expect(withRecent(["/a", "/b"], "/b")).toEqual(["/b", "/a"]);
+    expect(withRecent(["/a"], "/")).toEqual(["/a"]);
+    const many = Array.from({ length: RECENT_MAX }, (_, i) => `/d${i}`);
+    expect(withRecent(many, "/new")).toHaveLength(RECENT_MAX);
+    expect(withRecent(many, "/new")[0]).toBe("/new");
+  });
+});
+
+import { userInfoFileName, userInfoText } from "./userInfo";
+describe("user information backup", () => {
+  const tr = (k: string, v?: Record<string, string | number>) => (v ? `${k}(${Object.values(v).join(",")})` : k);
+  it("lists every user with its account ID and the restore steps", () => {
+    const text = userInfoText(tr, {
+      at: new Date("2026-12-09T10:00:00Z"),
+      appVersion: "0.0.5",
+      consoleName: "Living room",
+      addr: "192.0.2.10",
+      users: [{ slot: 1, userId: 1, name: "Player", accountId: "1234abcd5678ef00", activated: true }],
+    });
+    expect(text).toContain("Player · users_slot(1) · 0x1234abcd5678ef00 · users_activated");
+    expect(text).toContain("4. user_info_restore_step4");
+  });
+  it("names the file after the PS4 and the day", () => {
+    expect(userInfoFileName("Living room", new Date("2026-12-09T10:00:00Z"))).toBe("ps4upload-users-Living-room-2026-12-09.txt");
+  });
+});

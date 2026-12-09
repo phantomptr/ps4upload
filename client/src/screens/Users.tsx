@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
-import { BadgeCheck, RefreshCw, Undo2, UserRound, Check, Copy } from "lucide-react";
+import { BadgeCheck, RefreshCw, Undo2, UserRound, Check, Copy, Download, FileText } from "lucide-react";
 import {
   activateUser,
   listAccountBackups,
+  getConsoleStatus,
   listUsers,
   needsNewerHelper,
   restoreAccountBackup,
@@ -22,6 +23,8 @@ import { logAction } from "../lib/appLog";
 import { errorText, needsConnection } from "../lib/errorText";
 import { errorWords, useActivity } from "../state/activity";
 import type { SavedConsole } from "../state/consoles";
+import { userInfoFileName, userInfoText } from "../lib/userInfo";
+import { saveTextFile } from "../lib/desktop";
 import { useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
 
@@ -39,6 +42,7 @@ export default function Users() {
         <>
           <ConsoleLine name={ps4.name} addr={ps4.addr} />
           <UsersView key={ps4.addr} ps4={ps4} />
+          <UserInfoBackup key={`i-${ps4.addr}`} ps4={ps4} />
           <ConsoleBackup key={`b-${ps4.addr}`} addr={ps4.addr} />
         </>
       ) : (
@@ -350,6 +354,44 @@ function CopyId({ value }: { value: string }) {
     >
       {copied ? <Check className="h-3.5 w-3.5 text-[var(--color-good)]" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />}
     </button>
+  );
+}
+
+/** Back up the PS4's user information: a text file with every user and account ID, and how to
+ *  give a new user an old account ID (its saves follow the ID). Like the sibling app's. */
+function UserInfoBackup({ ps4 }: { ps4: SavedConsole }) {
+  const tr = useTr();
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const backUp = async () => {
+    setBusy(true);
+    setResult(null);
+    try {
+      const users = await listUsers(ps4.addr);
+      const status = await getConsoleStatus(ps4.addr, { quiet: true }).catch(() => null);
+      const at = new Date();
+      const name = ps4.name || tr("ps4_default_name");
+      const text = userInfoText(tr, { at, appVersion: __APP_VERSION__, consoleName: name, addr: ps4.addr, firmware: status?.firmware, users });
+      const path = await saveTextFile(userInfoFileName(name, at), tr("accounts_backup_title"), text);
+      if (path !== null) setResult({ ok: true, text: path ? tr("accounts_backup_saved", { path }) : tr("accounts_backup_title") });
+    } catch (e) {
+      setResult({ ok: false, text: tr("accounts_backup_failed", { error: errorText(tr, e) }) });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card title={tr("accounts_backup_title")} icon={FileText}>
+      <p className="mb-3 text-sm text-[var(--color-muted)]">{tr("user_info_private")}</p>
+      <Button loading={busy} leftIcon={<Download className="h-4 w-4" aria-hidden />} onClick={() => void backUp()}>
+        {tr("accounts_backup_button")}
+      </Button>
+      {result && (
+        <p role={result.ok ? "status" : "alert"} className={`error-text mt-2 break-all text-sm ${result.ok ? "text-[var(--color-good)]" : "text-[var(--color-bad)]"}`}>
+          {result.text}
+        </p>
+      )}
+    </Card>
   );
 }
 

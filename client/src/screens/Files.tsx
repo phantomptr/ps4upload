@@ -17,6 +17,8 @@ import {
   FolderOpen,
   FolderPlus,
   HardDrive,
+  History,
+  Info,
   House,
   KeyRound,
   Link2,
@@ -50,12 +52,15 @@ import {
   type FsEntry,
 } from "../api/engine";
 import { driveRows, type DriveRow } from "../lib/drives";
+import { loadRecent, saveRecent, withRecent } from "../lib/recentPaths";
 import { Button, EmptyState, ErrorCard, OverflowMenu, RateFigures, useConfirm, type OverflowMenuItem } from "../components";
+import { BrowserPick } from "../components/BrowserPick";
 import { Card, PageHeader } from "../components/Card";
 import { Dialog } from "../components/Dialog";
 import {
   ChmodDialog,
   CopyMoveDialog,
+  PropertiesDialog,
   FileJobCard,
   TextFileDialog,
   UnzipDialog,
@@ -120,7 +125,8 @@ type Ask =
   | { kind: "rename"; entry: FsEntry }
   | { kind: "copy" | "move"; entry: FsEntry }
   | { kind: "chmod"; entry: FsEntry }
-  | { kind: "unzip"; entry: FsEntry };
+  | { kind: "unzip"; entry: FsEntry }
+  | { kind: "props"; entry: FsEntry };
 
 interface DeleteJob {
   id: string;
@@ -216,9 +222,15 @@ function Browser({ addr }: { addr: string }) {
     pathRef.current = path;
   }, [path]);
 
+  const [recent, setRecent] = useState<string[]>(() => loadRecent(addr));
   const setPath = (p: string) => {
     const n = normalize(p);
     safeSetItem(pathKey(addr), n);
+    setRecent((list) => {
+      const next = withRecent(list, n);
+      saveRecent(addr, next);
+      return next;
+    });
     setPathState(n);
     setSelected(new Set());
     setAnchor(null);
@@ -725,6 +737,7 @@ function Browser({ addr }: { addr: string }) {
       { label: tr("fileops_copy"), icon: <Copy className={menuIcon} />, onSelect: () => setAsk({ kind: "copy", entry: e }), disabled: !!fileJob },
       { label: tr("fileops_move"), icon: <FolderInput className={menuIcon} />, onSelect: () => setAsk({ kind: "move", entry: e }), disabled: !!fileJob },
       { label: tr("fileops_chmod"), icon: <KeyRound className={menuIcon} />, onSelect: () => setAsk({ kind: "chmod", entry: e }) },
+      { label: tr("fileops_properties"), icon: <Info className={menuIcon} />, onSelect: () => setAsk({ kind: "props", entry: e }) },
       {
         label: tr("delete"),
         icon: <Trash2 className={menuIcon} />,
@@ -854,13 +867,34 @@ function Browser({ addr }: { addr: string }) {
             {tr("free_space", { free: formatBytes(space.free), total: formatBytes(space.total) })}
           </span>
         )}
+        {recent.filter((r) => r !== path).length > 0 && (
+          <OverflowMenu
+            ariaLabel={tr("files_recent_tooltip")}
+            buttonTitle={tr("files_recent_tooltip")}
+            align="right"
+            size="sm"
+            triggerVariant="ghost"
+            triggerLabel={tr("files_recent")}
+            triggerIcon={<History size={12} aria-hidden />}
+            triggerClassName={space ? "ms-1" : "ms-auto"}
+            items={recent
+              .filter((r) => r !== path)
+              .map((r) => ({ label: r, onSelect: () => setPath(r), icon: <Folder size={13} aria-hidden /> }))}
+          />
+        )}
       </div>
 
       {desktop ? (
         <p className="text-xs text-[var(--color-muted)]">{tr(phone ? "picked_copy_hint" : "upload_drop_hint")}</p>
       ) : (
         <Card>
-          <UploadByPath onUpload={(p) => void upload([p])} onArchive={askArchive} />
+          <BrowserPick folder onStaged={(st) => void upload(st.root ? [st.root] : st.paths)} />
+          <details className="mt-3">
+            <summary className="cursor-pointer text-xs text-[var(--color-muted)]">{tr("browser_pick_by_path")}</summary>
+            <div className="mt-2">
+              <UploadByPath onUpload={(p) => void upload([p])} onArchive={askArchive} />
+            </div>
+          </details>
         </Card>
       )}
 
@@ -1224,6 +1258,7 @@ function Browser({ addr }: { addr: string }) {
           dir={path}
           entry={ask.entry}
           op={ask.kind}
+          places={[...new Set([...drives.map((d) => d.path), ...recent])]}
           onClose={() => setAsk(null)}
           onStarted={(job) => {
             setAsk(null);
@@ -1236,6 +1271,7 @@ function Browser({ addr }: { addr: string }) {
           }}
         />
       )}
+      {ask?.kind === "props" && <PropertiesDialog dir={path} entry={ask.entry} lang={lang} onClose={() => setAsk(null)} />}
       {ask?.kind === "unzip" && (
         <UnzipDialog
           addr={addr}

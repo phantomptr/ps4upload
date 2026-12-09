@@ -21,6 +21,7 @@ import {
 import { EngineError, getRunningApp, modelNameKey, needsNewerHelper, sendHelper, type RunningApp } from "../api/engine";
 import { Button } from "../components/Button";
 import { RpPlayCard } from "../components/RpSetup";
+import { PowerCard } from "../components/PowerCard";
 import { Badge } from "../components/Badge";
 import { ThanksButton } from "../components/SupportButton";
 import { Card, StatusDot } from "../components/Card";
@@ -157,6 +158,7 @@ function HomeView({ ps4 }: { ps4: SavedConsole }) {
               ))}
             </section>
             {reads && <RecentGames addr={ps4.addr} />}
+            <PowerCard addr={ps4.addr} name={ps4.name || tr("ps4_default_name")} up={reads} />
             <HealthCard
               addr={ps4.addr}
               helper={status.state === "done" ? helper : status.state === "error" ? { up: false, needsPairing: false } : null}

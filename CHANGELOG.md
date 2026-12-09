@@ -6,6 +6,24 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Upload from a browser.** In the web UI (Docker), Choose files and Choose a folder send what
+  you pick to the app's engine first and then to the PS4, with progress. Before, you had to type a
+  path on the engine's computer; that still works too.
+- **More on Home, Files and Cleanup.** Home has a Power card to put the PS4 in rest mode. Files
+  remembers recent folders, lets you pick a drive or recent folder when you copy or move, and
+  shows an item's properties. Cleanup points at games that were never seen running.
+- **Users.** Save every user and account ID to a text file, with how to give a new user an old
+  account ID so its saves follow.
+- **Remote Play.** Start and the picture choice sit in one row above a stage that says Press
+  Start. Once this app is paired, the setup checklist waits behind Set up.
+- **Menu bar.** With closing to the menu bar on, hiding the app (Cmd+H) goes there too.
+
+These changes were not tested on a PS4.
+
+---
+
+## 0.0.5
+
 - **A new look.** Back and Forward, a tab for each PS4 and search sit
   above every screen, with reload, notifications and a light/dark switch. The sidebar shows the
   PS4 you are using, folds its sections and can shrink to icons; a status line along the bottom

@@ -222,3 +222,9 @@ export function setupDone(steps: SetupStep[]): boolean {
   return !next || next.id === "play";
 }
 
+/** Whether this app is paired with the PS4: then Remote Play's stage comes first and the
+ *  checklist waits behind Set up, as on the sibling app. */
+export function pairedStep(steps: SetupStep[]): boolean {
+  return steps.some((s) => s.id === "paired" && s.state === "done");
+}
+

@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { ArrowLeft, Copy, Info, PackageCheck, PackagePlus, PencilLine } from "lucide-react";
+import { ArrowLeft, Copy, Info, PackageCheck, PackagePlus, PencilLine, Images } from "lucide-react";
 import { getCollectionTitle, type CollectionCopy, type CollectionTitle } from "../api/collection";
 import { Button, ErrorCard, Spinner } from "../components";
 import { Card, PageHeader } from "../components/Card";
@@ -136,28 +136,35 @@ function Hub({
 
   return (
     <>
-      <div className="flex flex-wrap items-start gap-4">
-        <CollectionCover
-          titleId={t.titleId}
-          name={t.name}
-          addr={t.installed ? addr : undefined}
-          className="w-32 shrink-0 rounded-[var(--radius-field)]"
-        />
+      <section className="elev-1 flex flex-wrap items-center gap-6 rounded-[var(--radius-panel)] border border-[var(--glass-edge)] bg-[var(--color-surface-raised)] p-5" data-testid="game-hero">
+        <div className="shrink-0 rounded-[var(--radius-card)] border border-[var(--glass-edge)] p-1.5">
+          <CollectionCover
+            titleId={t.titleId}
+            name={t.name}
+            addr={t.installed ? addr : undefined}
+            className="w-36 shrink-0 rounded-[var(--radius-field)]"
+          />
+        </div>
         <div className="min-w-0 flex-1">
-          <PageHeader title={t.name} />
-          <p className="-mt-4 flex flex-wrap items-center gap-2 text-sm text-[var(--color-muted)]">
-            <span className="font-mono" dir="ltr">
+          <PageHeader title={t.name} icon={null} compact />
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+            <span className="chip min-h-8 px-3 font-mono text-xs" dir="ltr">
               {t.titleId}
             </span>
+            <Link to={`/captures?game=${encodeURIComponent(t.titleId)}`} className="chip min-h-8 gap-1.5 px-3 text-xs">
+              <Images className="h-3.5 w-3.5" aria-hidden />
+              {tr("nav_captures")}
+            </Link>
             {badge && <Badge tone={badge.tone}>{tr(badge.key, badge.params)}</Badge>}
+          </div>
+          <p className="mt-3 text-sm text-[var(--color-muted)]">
+            {t.installed
+              ? tr("game_summary_installed", { name: name || tr("ps4_default_name"), version: t.installed.version })
+              : tr("game_summary_not_installed", { name: name || tr("ps4_default_name") })}
           </p>
-          {addr && (
-            <div className="mt-3">
-              <ConsoleLine name={name} addr={addr} />
-            </div>
-          )}
+          {addr && <ConsoleLine name={name} addr={addr} />}
         </div>
-      </div>
+      </section>
 
       {added > 0 && (
         <p role="status" className="rounded-[var(--radius-field)] bg-[var(--color-good-soft)] px-4 py-3 text-sm text-[var(--color-good)]">
