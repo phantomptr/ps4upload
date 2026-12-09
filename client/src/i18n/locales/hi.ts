@@ -2656,6 +2656,10 @@ const hi: Translations = {
   rp_picture_reset: "तस्वीर रीसेट करें",
   files_install_picked: "इंस्टॉल करें ({count})",
   install_added_count: "इंस्टॉल सूची में पैकेज: {count}।",
+  upload_replace_title: "इस फ़ोल्डर में पहले से: {count}",
+  upload_replace_body: "उसी नाम की फ़ाइल बदल दी जाती है। फ़ोल्डर मिला दिया जाता है: उसी नाम की फ़ाइलें बदलती हैं, बाकी रहती हैं।",
+  upload_replace: "बदलें",
+  upload_skip_these: "इन्हें छोड़ दें",
 };
 
 export default hi;

@@ -2663,6 +2663,10 @@ const en: Translations = {
   rp_picture_reset: "Reset the picture",
   files_install_picked: "Install ({count})",
   install_added_count: "Packages on the install list: {count}.",
+  upload_replace_title: "Already in this folder: {count}",
+  upload_replace_body: "A file with the same name is replaced. A folder is merged: its files with the same names are replaced, and the rest stay.",
+  upload_replace: "Replace",
+  upload_skip_these: "Leave these out",
 };
 
 export default en;

@@ -2656,6 +2656,10 @@ const id: Translations = {
   rp_picture_reset: "Atur ulang gambar",
   files_install_picked: "Pasang ({count})",
   install_added_count: "Paket di daftar pemasangan: {count}.",
+  upload_replace_title: "Sudah ada di folder ini: {count}",
+  upload_replace_body: "File dengan nama sama diganti. Folder digabung: file dengan nama sama diganti, sisanya tetap.",
+  upload_replace: "Ganti",
+  upload_skip_these: "Lewati yang ini",
 };
 
 export default id;

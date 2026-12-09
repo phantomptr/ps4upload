@@ -2656,6 +2656,10 @@ const th: Translations = {
   rp_picture_reset: "รีเซ็ตภาพ",
   files_install_picked: "ติดตั้ง ({count})",
   install_added_count: "แพ็กเกจในรายการติดตั้ง: {count}",
+  upload_replace_title: "มีอยู่ในโฟลเดอร์นี้แล้ว: {count}",
+  upload_replace_body: "ไฟล์ชื่อเดียวกันจะถูกแทนที่ โฟลเดอร์จะถูกรวม: ไฟล์ชื่อเดียวกันถูกแทนที่ ที่เหลือยังอยู่",
+  upload_replace: "แทนที่",
+  upload_skip_these: "ข้ามรายการเหล่านี้",
 };
 
 export default th;

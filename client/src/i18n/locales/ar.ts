@@ -2656,6 +2656,10 @@ const ar: Translations = {
   rp_picture_reset: "إعادة ضبط الصورة",
   files_install_picked: "تثبيت ({count})",
   install_added_count: "الحزم في قائمة التثبيت: {count}.",
+  upload_replace_title: "موجود في هذا المجلد: {count}",
+  upload_replace_body: "يُستبدل الملف الذي يحمل الاسم نفسه. يُدمج المجلد: تُستبدل ملفاته ذات الأسماء نفسها ويبقى الباقي.",
+  upload_replace: "استبدال",
+  upload_skip_these: "استبعد هذه",
 };
 
 export default ar;

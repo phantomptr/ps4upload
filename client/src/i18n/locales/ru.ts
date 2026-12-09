@@ -2656,6 +2656,10 @@ const ru: Translations = {
   rp_picture_reset: "Сбросить изображение",
   files_install_picked: "Установить ({count})",
   install_added_count: "Пакетов в списке установки: {count}.",
+  upload_replace_title: "Уже в этой папке: {count}",
+  upload_replace_body: "Файл с тем же именем будет заменён. Папка объединяется: файлы с теми же именами заменяются, остальные остаются.",
+  upload_replace: "Заменить",
+  upload_skip_these: "Пропустить эти",
 };
 
 export default ru;

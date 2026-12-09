@@ -2656,6 +2656,10 @@ const bn: Translations = {
   rp_picture_reset: "ছবি রিসেট করুন",
   files_install_picked: "ইনস্টল ({count})",
   install_added_count: "ইনস্টল তালিকায় প্যাকেজ: {count}।",
+  upload_replace_title: "এই ফোল্ডারে আগে থেকেই আছে: {count}",
+  upload_replace_body: "একই নামের ফাইল প্রতিস্থাপিত হয়। ফোল্ডার একত্র হয়: একই নামের ফাইল প্রতিস্থাপিত হয়, বাকিগুলো থাকে।",
+  upload_replace: "প্রতিস্থাপন",
+  upload_skip_these: "এগুলো বাদ দিন",
 };
 
 export default bn;

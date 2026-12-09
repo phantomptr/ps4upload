@@ -2656,6 +2656,10 @@ const fr: Translations = {
   rp_picture_reset: "Réinitialiser l'image",
   files_install_picked: "Installer ({count})",
   install_added_count: "Paquets dans la liste d'installation : {count}.",
+  upload_replace_title: "Déjà dans ce dossier : {count}",
+  upload_replace_body: "Un fichier du même nom est remplacé. Un dossier est fusionné : ses fichiers du même nom sont remplacés, le reste demeure.",
+  upload_replace: "Remplacer",
+  upload_skip_these: "Les laisser de côté",
 };
 
 export default fr;

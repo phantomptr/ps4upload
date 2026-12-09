@@ -2656,6 +2656,10 @@ const zhTW: Translations = {
   rp_picture_reset: "重設畫面",
   files_install_picked: "安裝（{count}）",
   install_added_count: "安裝清單中的套件：{count}。",
+  upload_replace_title: "此資料夾中已有：{count}",
+  upload_replace_body: "同名檔案會被取代。資料夾會合併：其中同名檔案被取代，其餘保留。",
+  upload_replace: "取代",
+  upload_skip_these: "略過這些",
 };
 
 export default zhTW;

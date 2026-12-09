@@ -2656,6 +2656,10 @@ const vi: Translations = {
   rp_picture_reset: "Đặt lại hình ảnh",
   files_install_picked: "Cài đặt ({count})",
   install_added_count: "Gói trong danh sách cài đặt: {count}.",
+  upload_replace_title: "Đã có trong thư mục này: {count}",
+  upload_replace_body: "Tệp cùng tên sẽ bị thay. Thư mục được gộp: tệp cùng tên bị thay, phần còn lại giữ nguyên.",
+  upload_replace: "Thay thế",
+  upload_skip_these: "Bỏ qua những mục này",
 };
 
 export default vi;

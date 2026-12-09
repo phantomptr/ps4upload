@@ -2656,6 +2656,10 @@ const fa: Translations = {
   rp_picture_reset: "بازنشانی تصویر",
   files_install_picked: "نصب ({count})",
   install_added_count: "بسته‌ها در فهرست نصب: {count}.",
+  upload_replace_title: "از قبل در این پوشه: {count}",
+  upload_replace_body: "فایلی با همین نام جایگزین می‌شود. پوشه ادغام می‌شود: فایل‌های هم‌نام جایگزین و بقیه حفظ می‌شوند.",
+  upload_replace: "جایگزین کن",
+  upload_skip_these: "این‌ها را کنار بگذار",
 };
 
 export default fa;

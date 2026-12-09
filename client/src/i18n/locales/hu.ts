@@ -2656,6 +2656,10 @@ const hu: Translations = {
   rp_picture_reset: "Kép visszaállítása",
   files_install_picked: "Telepítés ({count})",
   install_added_count: "Csomagok a telepítési listán: {count}.",
+  upload_replace_title: "Már ebben a mappában: {count}",
+  upload_replace_body: "Az azonos nevű fájl lecserélődik. A mappa összeolvad: az azonos nevű fájlok lecserélődnek, a többi marad.",
+  upload_replace: "Csere",
+  upload_skip_these: "Ezeket kihagyni",
 };
 
 export default hu;

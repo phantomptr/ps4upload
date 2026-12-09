@@ -2656,6 +2656,10 @@ const zhCN: Translations = {
   rp_picture_reset: "重置画面",
   files_install_picked: "安装（{count}）",
   install_added_count: "安装列表中的包：{count}。",
+  upload_replace_title: "此文件夹中已有：{count}",
+  upload_replace_body: "同名文件会被替换。文件夹会合并：其中同名文件被替换，其余保留。",
+  upload_replace: "替换",
+  upload_skip_these: "跳过这些",
 };
 
 export default zhCN;

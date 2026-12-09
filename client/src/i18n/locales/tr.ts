@@ -2656,6 +2656,10 @@ const tr: Translations = {
   rp_picture_reset: "Görüntüyü sıfırla",
   files_install_picked: "Kur ({count})",
   install_added_count: "Kurulum listesindeki paketler: {count}.",
+  upload_replace_title: "Bu klasörde zaten var: {count}",
+  upload_replace_body: "Aynı adlı dosya değiştirilir. Klasör birleştirilir: aynı adlı dosyaları değiştirilir, gerisi kalır.",
+  upload_replace: "Değiştir",
+  upload_skip_these: "Bunları dışarıda bırak",
 };
 
 export default tr;

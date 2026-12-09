@@ -1139,3 +1139,35 @@ test("Files installs every picked package at once", async ({ page }) => {
   await expect.poll(() => queued).toEqual(["/data/pkg/a.pkg", "/data/pkg/b.pkg"]);
   expect(errors).toEqual([]);
 });
+
+test("an upload asks before replacing a file already in the folder", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const sent: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().endsWith("/api/transfers") && r.method() === "POST") sent.push((r.postDataJSON() as { src: string }).src);
+  });
+  await mockEngine(page, (path) => {
+    if (path === "/api/ps4/fs/list")
+      return { body: { path: "/data", entries: [{ name: "game.pkg", kind: "file", size: 10, mtime: 1765000000 }], more: false } };
+    if (path === "/api/transfers") return { body: { id: "t1" } };
+    return undefined;
+  });
+  await page.goto("/#/files?path=%2Fdata");
+  await expect(page.getByText("game.pkg")).toBeVisible();
+  await page.getByText("Or type a path on the engine's computer").click();
+  const field = page.getByLabel("Upload from a path on the computer running the app");
+  // Left out: nothing is sent.
+  await field.fill("/home/me/game.pkg");
+  await page.getByRole("button", { name: "Upload here" }).click();
+  const ask = page.getByRole("alertdialog", { name: "Already in this folder: 1" });
+  await expect(ask).toBeVisible();
+  await ask.getByRole("button", { name: "Leave these out" }).click();
+  expect(sent).toEqual([]);
+  // Replaced: sent.
+  await field.fill("/home/me/game.pkg");
+  await page.getByRole("button", { name: "Upload here" }).click();
+  await page.getByRole("alertdialog", { name: "Already in this folder: 1" }).getByRole("button", { name: "Replace" }).click();
+  await expect.poll(() => sent).toEqual(["/home/me/game.pkg"]);
+  expect(errors).toEqual([]);
+});

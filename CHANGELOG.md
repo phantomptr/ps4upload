@@ -27,6 +27,8 @@ What's new in PS4Upload, written for humans.
   (`CUSA33878 - Resident Evil 2`), and Undo puts everything back.
 - **Install several packages from Files.** Pick .pkg files on the PS4 and Install puts them all
   on the install list.
+- **Uploads ask before replacing.** When something with the same name is already in the PS4
+  folder, Files asks whether to replace it or leave it out.
 - **More than one PS4.** A game's page can add its next packages to other saved PS4s too, each
   on its own install list.
 - **Updates install when you quit.** On a computer, a new release now downloads in the

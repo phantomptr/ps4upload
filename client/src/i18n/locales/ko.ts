@@ -2656,6 +2656,10 @@ const ko: Translations = {
   rp_picture_reset: "화면 초기화",
   files_install_picked: "설치({count})",
   install_added_count: "설치 목록의 패키지: {count}",
+  upload_replace_title: "이미 이 폴더에 있음: {count}",
+  upload_replace_body: "같은 이름의 파일은 바뀝니다. 폴더는 합쳐집니다: 같은 이름의 파일은 바뀌고 나머지는 남습니다.",
+  upload_replace: "바꾸기",
+  upload_skip_these: "이것들은 빼기",
 };
 
 export default ko;
