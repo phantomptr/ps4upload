@@ -212,7 +212,7 @@ function SavesView({ addr }: { addr: string }) {
     } finally {
       if (seq.current === mine) setBusy(false);
     }
-  }, [addr, tr]);
+  }, [addr]);
 
   useEffect(() => {
     void load();

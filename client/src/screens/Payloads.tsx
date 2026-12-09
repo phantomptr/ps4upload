@@ -125,9 +125,11 @@ function PayloadsView({ addr }: { addr: string }) {
 
   // A .elf or .bin dropped on the window (desktop app, Send tab) is sent at once.
   const sendRef = useRef(send);
-  sendRef.current = send;
   const trRef = useRef(tr);
-  trRef.current = tr;
+  useEffect(() => {
+    sendRef.current = send;
+    trRef.current = tr;
+  });
   useEffect(() => {
     if (!desktop || tab !== "send") return;
     let unlisten: (() => void) | undefined;

@@ -1,11 +1,36 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { Link, useSearchParams } from "react-router";
 import clsx from "clsx";
-import { ArrowUp, ChevronRight, Download, File as FileIcon, FileArchive, FilePen, FilePlus, Folder, FolderInput, FolderPlus, Link2, Loader2, MoreHorizontal, PackagePlus, Pencil, RefreshCw, Trash2, X } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronRight,
+  ClipboardPaste,
+  Copy,
+  Download,
+  File as FileIcon,
+  FileArchive,
+  FilePen,
+  FilePlus,
+  Folder,
+  FolderInput,
+  FolderOpen,
+  FolderPlus,
+  KeyRound,
+  Link2,
+  Loader2,
+  PackagePlus,
+  Pencil,
+  RefreshCw,
+  Scissors,
+  Trash2,
+  X,
+} from "lucide-react";
 import {
   EngineError,
   cancelJob,
   checkArchive,
+  copyPath,
   createArchiveTransfer,
   createTransfer,
   deletePath,
@@ -14,18 +39,18 @@ import {
   listDir,
   listJobs,
   makeDir,
+  movePath,
   renamePath,
   type ArchiveCheck,
   type FreeSpace,
   type FsEntry,
 } from "../api/engine";
-import { Button } from "../components/Button";
+import { Button, EmptyState, ErrorCard, OverflowMenu, RateFigures, useConfirm, type OverflowMenuItem } from "../components";
 import { Card, PageHeader } from "../components/Card";
 import { Dialog } from "../components/Dialog";
 import {
   ChmodDialog,
   CopyMoveDialog,
-  FileActionsDialog,
   FileJobCard,
   TextFileDialog,
   UnzipDialog,
@@ -47,7 +72,7 @@ import {
 import { errorText, failedWith, needsConnection, withDetails } from "../lib/errorText";
 import { formatBytes, percent } from "../lib/format";
 import { isPhoneApp, releaseAfterTransfer, releaseCopy } from "../lib/pickedFiles";
-import { crumbs, join, localBaseName, normalize, parent, sortEntries, validName } from "../lib/ps4Path";
+import { crumbs, join, localBaseName, normalize, parent, validName } from "../lib/ps4Path";
 import { isPackagePath } from "../lib/install";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { errorWords, followTransfers, setStopper, useActivity } from "../state/activity";
@@ -55,6 +80,20 @@ import { useInstallQueue } from "../state/installQueue";
 import { useLangStore, useTr } from "../state/lang";
 import { useSettings } from "../state/settings";
 import { useSelectedConsole } from "../state/selectedConsole";
+import {
+  filesKeyAction,
+  nextSort,
+  parseSort,
+  pressesControl,
+  pruneSelection,
+  sortFiles,
+  toggleSelection,
+  typingIn,
+  type FilesClip,
+  type SortKey,
+  type SortOrder,
+} from "./files/filesView";
+import { SelectionBar, type SelectionAction } from "./files/SelectionBar";
 
 const PAGE = 200;
 const JOB_POLL_MS = 700;
@@ -62,18 +101,18 @@ const fieldClass =
   "min-h-10 w-full rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm placeholder:text-[var(--color-muted)]";
 
 const pathKey = (addr: string) => `ps4upload.files.path.${addr}`;
+const SORT_KEY = "ps4upload.files.sort";
+const MAC = typeof navigator !== "undefined" && /Macintosh|Mac OS X/.test(navigator.userAgent);
 
 type Listing =
   | { state: "loading" }
-  | { state: "error"; text: string; connection: boolean }
+  | { state: "error"; error: unknown; connection: boolean }
   | { state: "ok"; entries: FsEntry[]; more: boolean; loadingMore: boolean };
 
 type Ask =
   | { kind: "mkdir" }
   | { kind: "text" }
   | { kind: "rename"; entry: FsEntry }
-  | { kind: "delete"; entry: FsEntry }
-  | { kind: "more"; entry: FsEntry }
   | { kind: "copy" | "move"; entry: FsEntry }
   | { kind: "chmod"; entry: FsEntry }
   | { kind: "unzip"; entry: FsEntry };
@@ -147,6 +186,15 @@ function Browser({ addr }: { addr: string }) {
   const [archive, setArchive] = useState<ArchiveAsk | null>(null);
   const [fileJob, setFileJob] = useState<FileJob | null>(null);
   const addInstall = useInstallQueue((s) => s.add);
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const [sort, setSortState] = useState<SortOrder>(() => parseSort(safeGetItem(SORT_KEY)));
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const [anchor, setAnchor] = useState<string | null>(null);
+  const [clip, setClip] = useState<FilesClip | null>(null);
+  /** Several deletes run one after another: the folder and the names still to go. */
+  const delBatch = useRef<{ dir: string; rest: string[]; count: number } | null>(null);
+  /** A paste runs one copy or move after another: what is left of it. */
+  const pasteBatch = useRef<{ clip: FilesClip; dest: string; rest: string[] } | null>(null);
   const pathRef = useRef(path);
   useEffect(() => {
     pathRef.current = path;
@@ -156,6 +204,8 @@ function Browser({ addr }: { addr: string }) {
     const n = normalize(p);
     safeSetItem(pathKey(addr), n);
     setPathState(n);
+    setSelected(new Set());
+    setAnchor(null);
   };
 
   const load = useCallback(
@@ -167,7 +217,7 @@ function Browser({ addr }: { addr: string }) {
         setListing({ state: "ok", entries: res.entries, more: res.more, loadingMore: false });
       } catch (e) {
         if (pathRef.current !== p) return;
-        setListing({ state: "error", text: errorText(tr, e), connection: needsConnection(e) });
+        setListing({ state: "error", error: e, connection: needsConnection(e) });
       }
       try {
         const fs = await freeSpace(addr, p);
@@ -176,7 +226,7 @@ function Browser({ addr }: { addr: string }) {
         if (pathRef.current === p) setSpace(null);
       }
     },
-    [addr, tr],
+    [addr],
   );
 
   useEffect(() => {
@@ -332,17 +382,34 @@ function Browser({ addr }: { addr: string }) {
           timer = setTimeout(tick, JOB_POLL_MS);
           return;
         }
+        const batch = delBatch.current;
+        if (job?.state !== "failed" && job?.state !== "cancelled" && batch && batch.rest.length > 0) {
+          const next = batch.rest.shift() as string;
+          try {
+            await startDelete(batch.dir, next);
+          } catch (e) {
+            delBatch.current = null;
+            setDelJob(null);
+            setNotice({ tone: "bad", text: errorText(tr, e) });
+            void load(pathRef.current);
+          }
+          return;
+        }
+        delBatch.current = null;
         setDelJob(null);
         if (job?.state === "failed") {
           setNotice({ tone: "bad", text: failedWith(tr, "delete_failed", job.error) });
         } else if (job?.state === "cancelled") {
           setNotice({ tone: "bad", text: tr("delete_cancelled") });
+        } else if (batch && batch.count > 1) {
+          setNotice({ tone: "good", text: tr("files_deleted_count", { count: batch.count }) });
         } else {
           setNotice({ tone: "good", text: tr("deleted_name", { name: delJob.name }) });
         }
         void load(pathRef.current);
       } catch (e) {
         if (stopped) return;
+        delBatch.current = null;
         setDelJob(null);
         setNotice({ tone: "bad", text: errorText(tr, e) });
         void load(pathRef.current);
@@ -401,9 +468,258 @@ function Browser({ addr }: { addr: string }) {
     }
   };
 
+  // ------------------------------------------------------------ delete, paste
+
+  const entries = useMemo(() => (listing.state === "ok" ? sortFiles(listing.entries, sort) : []), [listing, sort]);
+
+  const startDelete = async (dir: string, name: string) => {
+    const target = join(dir, name);
+    const id = await deletePath(addr, target);
+    logAction(`delete: ${target} (job ${id})`);
+    setDelJob({ id, name, done: 0, total: 0 });
+  };
+
+  /** Asks, then deletes the named rows of this folder one after another. */
+  const askDelete = async (names: string[]) => {
+    if (names.length === 0 || delJob) return;
+    const one = names.length === 1 ? entries.find((e) => e.name === names[0]) : undefined;
+    const ok = await confirm({
+      title: one ? tr("delete_name", { name: one.name }) : tr("files_delete_count", { count: names.length }),
+      body: one
+        ? tr(one.kind === "dir" ? "delete_folder_confirm" : "delete_file_confirm")
+        : tr("files_delete_many_confirm"),
+      details: one ? undefined : names,
+      danger: true,
+      confirmLabel: tr("delete"),
+    });
+    if (!ok) return;
+    const dir = pathRef.current;
+    delBatch.current = { dir, rest: names.slice(1), count: names.length };
+    setSelected(new Set());
+    try {
+      await startDelete(dir, names[0]);
+    } catch (e) {
+      delBatch.current = null;
+      setNotice({ tone: "bad", text: errorText(tr, e) });
+    }
+  };
+
+  const finishPaste = () => {
+    const b = pasteBatch.current;
+    pasteBatch.current = null;
+    if (!b) return;
+    if (b.clip.op === "cut") setClip(null);
+    const count = b.clip.names.length;
+    setNotice({ tone: "good", text: tr(b.clip.op === "cut" ? "files_moved_count" : "files_copied_count", { count }) });
+    void load(pathRef.current);
+  };
+
+  /** The next copy or move of the paste; one that runs as a job on the PS4 goes on when it ends. */
+  const pasteNext = async () => {
+    const b = pasteBatch.current;
+    if (!b) return;
+    const op = b.clip.op === "cut" ? "move" : "copy";
+    while (b.rest.length > 0) {
+      const name = b.rest.shift() as string;
+      const from = join(b.clip.dir, name);
+      const to =
+        op === "copy" && b.clip.dir === b.dest ? join(b.dest, tr("fileops_copy_name", { name })) : join(b.dest, name);
+      if (b.dest === from || b.dest.startsWith(`${from}/`)) {
+        pasteBatch.current = null;
+        setNotice({ tone: "bad", text: `${tr("files_paste_failed_name", { name })} ${tr("fileops_dest_inside")}` });
+        void load(pathRef.current);
+        return;
+      }
+      const { start, finish } = useActivity.getState();
+      const act = start(op, name, { addr, detail: to });
+      try {
+        const r = op === "copy" ? await copyPath(addr, from, to, false) : await movePath(addr, from, to, false);
+        logAction(`${op}: ${from} -> ${to}${r.job ? ` (job ${r.job})` : ""}`);
+        if (r.job) {
+          setFileJob({ id: r.job, op, name, act });
+          return;
+        }
+        finish(act, "done");
+      } catch (e) {
+        finish(act, "failed", { error: errorWords(e) });
+        pasteBatch.current = null;
+        setNotice({ tone: "bad", text: `${tr("files_paste_failed_name", { name })} ${errorText(tr, e)}` });
+        void load(pathRef.current);
+        return;
+      }
+    }
+    finishPaste();
+  };
+
+  const canPaste = !!clip && !fileJob && !(clip.op === "cut" && clip.dir === path);
+  const paste = () => {
+    if (!clip || !canPaste) return;
+    pasteBatch.current = { clip, dest: pathRef.current, rest: [...clip.names] };
+    void pasteNext();
+  };
+
+  const toClip = (op: FilesClip["op"], picks: string[]) => {
+    if (picks.length === 0) return;
+    setClip({ op, dir: path, names: picks });
+    setSelected(new Set());
+  };
+
   // ------------------------------------------------------------ rendering
 
-  const entries = listing.state === "ok" ? sortEntries(listing.entries) : [];
+  const names = entries.map((e) => e.name);
+  const selectedHere = pruneSelection(selected, names);
+  const picked = entries.filter((e) => selectedHere.has(e.name));
+  const pickedNames = picked.map((e) => e.name);
+  const onlyOne = picked.length === 1 ? picked[0] : null;
+  const allSelected = entries.length > 0 && picked.length === entries.length;
+
+  const openEntry = (e: FsEntry) => {
+    if (e.kind !== "file") setPath(join(path, e.name));
+  };
+  const clickBox = (name: string, ev: MouseEvent) => {
+    setSelected(toggleSelection(selectedHere, names, name, { shift: ev.shiftKey, anchor }));
+    setAnchor(name);
+  };
+  const changeSort = (key: SortKey) => {
+    const next = nextSort(sort, key);
+    safeSetItem(SORT_KEY, `${next.key}:${next.dir}`);
+    setSortState(next);
+  };
+  const browserDownload = (e: FsEntry) => {
+    const a = document.createElement("a");
+    a.href = downloadUrl(addr, join(path, e.name));
+    a.download = e.name;
+    a.click();
+  };
+
+  // The list's keys, read through a ref so the listener is added once.
+  const onKey = (ev: KeyboardEvent) => {
+    if (ev.defaultPrevented || typingIn(ev.target)) return;
+    if (ask || archive || document.querySelector('[role="dialog"], [role="menu"]')) return;
+    const action = filesKeyAction(ev, MAC);
+    if (!action) return;
+    if (action === "open" && pressesControl(ev.target)) return;
+    // Text picked on the page is copied as text.
+    if ((action === "copy" || action === "cut") && window.getSelection()?.toString()) return;
+    switch (action) {
+      case "select-all":
+        if (listing.state !== "ok") return;
+        setSelected(new Set(names));
+        break;
+      case "copy":
+      case "cut":
+        if (picked.length === 0) return;
+        toClip(action, pickedNames);
+        break;
+      case "paste":
+        if (!canPaste) return;
+        paste();
+        break;
+      case "delete":
+        if (picked.length === 0 || delJob) return;
+        void askDelete(pickedNames);
+        break;
+      case "rename":
+        if (!onlyOne) return;
+        setAsk({ kind: "rename", entry: onlyOne });
+        break;
+      case "refresh":
+        void load(path);
+        break;
+      case "up":
+        if (path === "/") return;
+        setPath(parent(path));
+        break;
+      case "open":
+        if (!onlyOne || onlyOne.kind === "file") return;
+        openEntry(onlyOne);
+        break;
+      case "clear":
+        if (picked.length === 0) return;
+        setSelected(new Set());
+        break;
+    }
+    ev.preventDefault();
+  };
+  const keyRef = useRef(onKey);
+  useEffect(() => {
+    keyRef.current = onKey;
+  });
+  useEffect(() => {
+    const fn = (ev: KeyboardEvent) => keyRef.current(ev);
+    window.addEventListener("keydown", fn);
+    return () => window.removeEventListener("keydown", fn);
+  }, []);
+
+  const selectionActions: SelectionAction[] = [
+    ...(onlyOne && onlyOne.kind !== "file"
+      ? [{ label: tr("files_open"), icon: FolderOpen, onClick: () => openEntry(onlyOne) }]
+      : []),
+    ...(onlyOne && onlyOne.kind !== "dir" && desktop
+      ? [
+          {
+            label: tr("download"),
+            icon: Download,
+            onClick: () => void saveFile(onlyOne),
+            disabled: !!download && !download.finished,
+          },
+        ]
+      : []),
+    ...(onlyOne ? [{ label: tr("rename"), icon: Pencil, onClick: () => setAsk({ kind: "rename", entry: onlyOne }) }] : []),
+    { label: tr("fileops_copy"), icon: Copy, onClick: () => toClip("copy", pickedNames) },
+    { label: tr("files_cut"), icon: Scissors, onClick: () => toClip("cut", pickedNames) },
+    { label: tr("delete"), icon: Trash2, onClick: () => void askDelete(pickedNames), disabled: !!delJob, danger: true },
+  ];
+
+  const menuIcon = "h-3.5 w-3.5";
+  const rowMenu = (e: FsEntry): OverflowMenuItem[] => {
+    const full = join(path, e.name);
+    const items: OverflowMenuItem[] = [];
+    if (e.kind !== "file") items.push({ label: tr("files_open"), icon: <FolderOpen className={menuIcon} />, onSelect: () => openEntry(e) });
+    if (e.kind !== "dir")
+      items.push({
+        label: tr("download"),
+        icon: <Download className={menuIcon} />,
+        onSelect: () => (desktop ? void saveFile(e) : browserDownload(e)),
+        disabled: desktop && !!download && !download.finished,
+      });
+    if (e.kind === "file" && /\.zip$/i.test(e.name))
+      items.push({
+        label: tr("unzip"),
+        icon: <FileArchive className={menuIcon} />,
+        onSelect: () => setAsk({ kind: "unzip", entry: e }),
+        disabled: !!fileJob,
+      });
+    if (e.kind === "file" && isPackagePath(e.name))
+      items.push({
+        label: tr("install_this"),
+        icon: <PackagePlus className={menuIcon} />,
+        onSelect: () => {
+          addInstall(addr, "console", [full]);
+          setNotice({ tone: "good", text: tr("install_added_name", { name: e.name }), toInstall: true });
+        },
+      });
+    items.push(
+      {
+        label: tr("rename"),
+        icon: <Pencil className={menuIcon} />,
+        onSelect: () => setAsk({ kind: "rename", entry: e }),
+        separator: items.length > 0,
+      },
+      { label: tr("fileops_copy"), icon: <Copy className={menuIcon} />, onSelect: () => setAsk({ kind: "copy", entry: e }), disabled: !!fileJob },
+      { label: tr("fileops_move"), icon: <FolderInput className={menuIcon} />, onSelect: () => setAsk({ kind: "move", entry: e }), disabled: !!fileJob },
+      { label: tr("fileops_chmod"), icon: <KeyRound className={menuIcon} />, onSelect: () => setAsk({ kind: "chmod", entry: e }) },
+      {
+        label: tr("delete"),
+        icon: <Trash2 className={menuIcon} />,
+        onSelect: () => void askDelete([e.name]),
+        disabled: !!delJob,
+        destructive: true,
+        separator: true,
+      },
+    );
+    return items;
+  };
   const dateFmt = (mtime: number) => {
     if (!mtime) return "";
     try {
@@ -415,6 +731,7 @@ function Browser({ addr }: { addr: string }) {
 
   return (
     <div className="relative flex flex-col gap-4">
+      {confirmDialog}
       {dragOver && (
         <div className="pointer-events-none fixed inset-0 z-30 flex items-center justify-center bg-black/40">
           <div className="surface-panel px-6 py-4 text-base font-semibold">
@@ -551,6 +868,13 @@ function Browser({ addr }: { addr: string }) {
           job={fileJob}
           onEnd={(outcome, error) => {
             setFileJob(null);
+            if (pasteBatch.current) {
+              if (outcome === "done") {
+                void pasteNext();
+                return;
+              }
+              pasteBatch.current = null;
+            }
             const name = fileJob.name;
             const op = fileJob.op;
             const keys = {
@@ -578,6 +902,15 @@ function Browser({ addr }: { addr: string }) {
                     : tr("downloading_name", { name: download.name })}
                 {!download.error && ` · ${formatBytes(download.done)}`}
                 {!download.error && download.total > 0 && ` / ${formatBytes(download.total)}`}
+                {!download.error && !download.finished && (
+                  <RateFigures
+                    id={download.path}
+                    done={download.done}
+                    total={download.total}
+                    prefix=" · "
+                    className="text-[var(--color-muted)]"
+                  />
+                )}
               </span>
               <span className="flex gap-2">
                 {download.finished && !download.error && (
@@ -605,7 +938,33 @@ function Browser({ addr }: { addr: string }) {
         </Card>
       )}
 
-      <section className="surface-panel overflow-hidden" aria-label={tr("files_list")}>
+      {picked.length > 0 && (
+        <SelectionBar
+          barLabel={tr("files_selection")}
+          countLabel={tr("files_selected_count", { count: picked.length })}
+          clearLabel={tr("files_clear_selection")}
+          onClear={() => setSelected(new Set())}
+          actions={selectionActions}
+        />
+      )}
+      {clip && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center gap-2 rounded-[var(--radius-field)] border border-[var(--color-border)] px-3 py-2 text-sm"
+        >
+          <span className="min-w-0 flex-1">
+            {tr(clip.op === "cut" ? "files_clip_cut" : "files_clip_copy", { count: clip.names.length })}
+          </span>
+          <Button size="sm" onClick={paste} disabled={!canPaste} leftIcon={<ClipboardPaste className="h-4 w-4" aria-hidden />}>
+            {tr("files_paste_here")}
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setClip(null)}>
+            {tr("cancel")}
+          </Button>
+        </div>
+      )}
+
+      <section className="surface-panel overflow-hidden max-md:mb-28" aria-label={tr("files_list")}>
         {listing.state === "loading" && (
           <p className="flex items-center gap-2 p-4 text-sm text-[var(--color-muted)]">
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
@@ -613,17 +972,45 @@ function Browser({ addr }: { addr: string }) {
           </p>
         )}
         {listing.state === "error" && (
-          <div className="flex flex-col gap-2 p-4 text-sm">
-            <p className="text-[var(--color-bad)]">{listing.text}</p>
-            {listing.connection && (
-              <Link to="/connection" className="font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline">
-                {tr("open_connection")}
-              </Link>
-            )}
+          <div className="p-3">
+            <ErrorCard
+              error={listing.error}
+              onRetry={() => void load(path)}
+              action={
+                listing.connection ? (
+                  <Link to="/connection" className="text-sm font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline">
+                    {tr("open_connection")}
+                  </Link>
+                ) : undefined
+              }
+            />
           </div>
         )}
         {listing.state === "ok" && entries.length === 0 && (
-          <p className="p-4 text-sm text-[var(--color-muted)]">{tr("folder_empty")}</p>
+          <div className="p-3">
+            <EmptyState icon={Folder} title={tr("folder_empty")} />
+          </div>
+        )}
+        {listing.state === "ok" && entries.length > 0 && (
+          <div
+            className="flex items-center gap-3 border-b border-[var(--color-border)] px-3 py-1.5 text-xs text-[var(--color-muted)] sm:px-4"
+          >
+            <input
+              type="checkbox"
+              className="h-4 w-4 shrink-0"
+              checked={allSelected}
+              ref={(el) => {
+                if (el) el.indeterminate = picked.length > 0 && !allSelected;
+              }}
+              onChange={() => setSelected(allSelected ? new Set() : new Set(names))}
+              aria-label={tr("files_select_all")}
+            />
+            <span className="w-5 shrink-0" aria-hidden />
+            <SortHeader label={tr("files_col_name")} col="name" sort={sort} onSort={changeSort} className="min-w-0 flex-1" />
+            <SortHeader label={tr("files_col_size")} col="size" sort={sort} onSort={changeSort} className="w-24 justify-end max-sm:hidden" />
+            <SortHeader label={tr("files_col_date")} col="date" sort={sort} onSort={changeSort} className="w-44 max-md:hidden" />
+            <span className="w-20 shrink-0" aria-hidden />
+          </div>
         )}
         {listing.state === "ok" && entries.length > 0 && (
           <ul className="divide-y divide-[var(--color-border)]">
@@ -631,8 +1018,24 @@ function Browser({ addr }: { addr: string }) {
               const full = join(path, e.name);
               const Icon = e.kind === "dir" ? Folder : e.kind === "link" ? Link2 : FileIcon;
               const opens = e.kind !== "file";
+              const isPicked = selectedHere.has(e.name);
               return (
-                <li key={e.name} className="flex items-center gap-3 px-3 py-2 sm:px-4">
+                <li
+                  key={e.name}
+                  data-selected={isPicked || undefined}
+                  className={clsx(
+                    "flex items-center gap-3 px-3 py-2 sm:px-4",
+                    isPicked && "bg-[var(--color-accent-soft)]",
+                  )}
+                >
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 shrink-0"
+                    checked={isPicked}
+                    onClick={(ev) => clickBox(e.name, ev)}
+                    onChange={() => undefined}
+                    aria-label={tr("files_select_name", { name: e.name })}
+                  />
                   <Icon
                     className={clsx(
                       "h-5 w-5 shrink-0",
@@ -655,16 +1058,21 @@ function Browser({ addr }: { addr: string }) {
                         {e.name}
                       </span>
                     )}
-                    <span className="block text-xs text-[var(--color-muted)]">
+                    <span className="block text-xs text-[var(--color-muted)] sm:hidden">
                       {e.kind === "file" ? formatBytes(e.size) : e.kind === "dir" ? tr("kind_folder") : tr("kind_link")}
-                      {e.mtime > 0 && <span className="max-sm:hidden"> · {dateFmt(e.mtime)}</span>}
                     </span>
                   </div>
-                  <div className="flex shrink-0 items-center">
+                  <span className="w-24 shrink-0 text-end text-xs text-[var(--color-muted)] max-sm:hidden" dir="ltr">
+                    {e.kind === "file" ? formatBytes(e.size) : e.kind === "dir" ? tr("kind_folder") : tr("kind_link")}
+                  </span>
+                  <span className="w-44 shrink-0 truncate text-xs text-[var(--color-muted)] max-md:hidden">
+                    {dateFmt(e.mtime)}
+                  </span>
+                  <div className="flex w-20 shrink-0 items-center justify-end">
                     {e.kind === "file" && /\.zip$/i.test(e.name) && (
                       <Button
                         variant="ghost"
-                        className="px-2"
+                        className="px-2 max-sm:hidden"
                         onClick={() => setAsk({ kind: "unzip", entry: e })}
                         disabled={!!fileJob}
                         aria-label={tr("unzip_name", { name: e.name })}
@@ -676,7 +1084,7 @@ function Browser({ addr }: { addr: string }) {
                     {e.kind === "file" && isPackagePath(e.name) && (
                       <Button
                         variant="ghost"
-                        className="px-2"
+                        className="px-2 max-sm:hidden"
                         onClick={() => {
                           addInstall(addr, "console", [full]);
                           setNotice({ tone: "good", text: tr("install_added_name", { name: e.name }), toInstall: true });
@@ -687,57 +1095,12 @@ function Browser({ addr }: { addr: string }) {
                         <PackagePlus className="h-4 w-4" aria-hidden />
                       </Button>
                     )}
-                    {e.kind !== "dir" &&
-                      (desktop ? (
-                        <Button
-                          variant="ghost"
-                          className="px-2"
-                          onClick={() => void saveFile(e)}
-                          disabled={!!download && !download.finished}
-                          aria-label={tr("download_name", { name: e.name })}
-                          title={tr("download")}
-                        >
-                          <Download className="h-4 w-4" aria-hidden />
-                        </Button>
-                      ) : (
-                        <a
-                          href={downloadUrl(addr, full)}
-                          download={e.name}
-                          className="inline-flex min-h-9 items-center rounded-[var(--radius-control)] px-2 hover:bg-[var(--color-surface-2)]"
-                          aria-label={tr("download_name", { name: e.name })}
-                          title={tr("download")}
-                        >
-                          <Download className="h-4 w-4" aria-hidden />
-                        </a>
-                      ))}
-                    <Button
-                      variant="ghost"
-                      className="px-2"
-                      onClick={() => setAsk({ kind: "rename", entry: e })}
-                      aria-label={tr("rename_name", { name: e.name })}
-                      title={tr("rename")}
-                    >
-                      <Pencil className="h-4 w-4" aria-hidden />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      className="px-2"
-                      onClick={() => setAsk({ kind: "more", entry: e })}
-                      aria-label={tr("fileops_more_name", { name: e.name })}
-                      title={tr("fileops_more")}
-                    >
-                      <MoreHorizontal className="h-4 w-4" aria-hidden />
-                    </Button>
-                    <Button
-                      variant="danger"
-                      className="px-2"
-                      onClick={() => setAsk({ kind: "delete", entry: e })}
-                      disabled={!!delJob}
-                      aria-label={tr("delete_name", { name: e.name })}
-                      title={tr("delete")}
-                    >
-                      <Trash2 className="h-4 w-4" aria-hidden />
-                    </Button>
+                    <OverflowMenu
+                      items={rowMenu(e)}
+                      ariaLabel={tr("fileops_more_name", { name: e.name })}
+                      buttonTitle={tr("fileops_more")}
+                      align="right"
+                    />
                   </div>
                 </li>
               );
@@ -789,19 +1152,6 @@ function Browser({ addr }: { addr: string }) {
           }}
         />
       )}
-      {ask?.kind === "delete" && (
-        <ConfirmDelete
-          entry={ask.entry}
-          onClose={() => setAsk(null)}
-          onConfirm={async () => {
-            const target = join(path, ask.entry.name);
-            const id = await deletePath(addr, target);
-            logAction(`delete: ${target} (job ${id})`);
-            setAsk(null);
-            setDelJob({ id, name: ask.entry.name, done: 0, total: 0 });
-          }}
-        />
-      )}
       {ask?.kind === "text" && (
         <TextFileDialog
           addr={addr}
@@ -812,13 +1162,6 @@ function Browser({ addr }: { addr: string }) {
             setNotice({ tone: "good", text: tr("fileops_written_name", { name }) });
             void load(path);
           }}
-        />
-      )}
-      {ask?.kind === "more" && (
-        <FileActionsDialog
-          entry={ask.entry}
-          onClose={() => setAsk(null)}
-          onPick={(a) => setAsk({ kind: a, entry: ask.entry })}
         />
       )}
       {(ask?.kind === "copy" || ask?.kind === "move") && (
@@ -1199,45 +1542,33 @@ function NameDialog({
   );
 }
 
-function ConfirmDelete({
-  entry,
-  onClose,
-  onConfirm,
+/** A column's title that sorts the list by it; a second click turns the order around. */
+function SortHeader({
+  label,
+  col,
+  sort,
+  onSort,
+  className,
 }: {
-  entry: FsEntry;
-  onClose: () => void;
-  onConfirm: () => Promise<void>;
+  label: string;
+  col: SortKey;
+  sort: SortOrder;
+  onSort: (key: SortKey) => void;
+  className?: string;
 }) {
-  const tr = useTr();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const go = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      await onConfirm();
-    } catch (err) {
-      setError(errorText(tr, err));
-      setBusy(false);
-    }
-  };
+  const active = sort.key === col;
+  const Arrow = sort.dir === "asc" ? ArrowUp : ArrowDown;
   return (
-    <Dialog title={tr("delete_name", { name: entry.name })} onClose={onClose}>
-      <p className="text-sm">
-        {entry.kind === "dir" ? tr("delete_folder_confirm") : tr("delete_file_confirm")}
-      </p>
-      {error && (
-        <p role="alert" className="mt-2 text-sm text-[var(--color-bad)]">
-          {error}
-        </p>
-      )}
-      <div className="mt-4 flex justify-end gap-2">
-        <Button onClick={onClose}>{tr("cancel")}</Button>
-        <Button variant="danger" onClick={() => void go()} disabled={busy}>
-          {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
-          {tr("delete")}
-        </Button>
-      </div>
-    </Dialog>
+    <span className={clsx("flex shrink-0", className)}>
+      <button
+        type="button"
+        onClick={() => onSort(col)}
+        aria-pressed={active}
+        className={clsx("inline-flex items-center gap-1 rounded px-1 hover:text-[var(--color-text)]", active && "font-semibold text-[var(--color-text)]")}
+      >
+        {label}
+        {active && <Arrow className="h-3 w-3" aria-hidden />}
+      </button>
+    </span>
   );
 }

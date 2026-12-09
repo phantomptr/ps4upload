@@ -30,6 +30,20 @@ export const SHORTCUTS: { section: string; items: { keys: string; key: string }[
       { keys: "Tab", key: "shortcuts_next" },
     ],
   },
+  {
+    section: "shortcuts_sec_files",
+    items: [
+      { keys: `${MOD} + A`, key: "shortcuts_files_select_all" },
+      { keys: `${MOD} + C / ${MOD} + X`, key: "shortcuts_files_copy_cut" },
+      { keys: `${MOD} + V`, key: "shortcuts_files_paste" },
+      { keys: `Del / ${MOD} + ⌫`, key: "shortcuts_files_delete" },
+      { keys: "F2", key: "shortcuts_files_rename" },
+      { keys: `${MOD} + R`, key: "shortcuts_files_refresh" },
+      { keys: "⌫", key: "shortcuts_files_up" },
+      { keys: "Enter", key: "shortcuts_files_open" },
+      { keys: "Esc", key: "shortcuts_files_clear" },
+    ],
+  },
 ];
 
 /** A typed `?` here is text, not a shortcut. */
