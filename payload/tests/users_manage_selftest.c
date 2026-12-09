@@ -192,7 +192,27 @@ int main(void) {
     put_file(p, "new128");
     snprintf(p, sizeof p, "%s/0x10000001/evil.sh", stage);
     put_file(p, "x");
+    /* A link and a folder with avatar names: left alone, not copied, not a failure. */
+    {
+        char l[400];
+        snprintf(l, sizeof l, "%s/0x10000001/picture.png", stage);
+        CHECK(symlink("/etc/hosts", l) == 0);
+        snprintf(l, sizeof l, "%s/0x10000001/online.json", stage);
+        CHECK(mkdir(l, 0700) == 0);
+    }
     CHECK(call(um_avatar_json, "{\"op\":\"apply\",\"user_id\":268435457}") == 0 && strstr(out, "\"copied\":2,\"removed\":0"));
+    {
+        char got[64] = {0};
+        FILE *f;
+        snprintf(p, sizeof p, "%s/0x10000001/picture.png", prof);
+        f = fopen(p, "r");
+        CHECK(f && fread(got, 1, sizeof got - 1, f) == 6 && strcmp(got, "oldpng") == 0);
+        if (f) fclose(f);
+    }
+    snprintf(p, sizeof p, "%s/0x10000001/online.json", stage);
+    rmdir(p);
+    snprintf(p, sizeof p, "%s/0x10000001/picture.png", stage);
+    unlink(p);
     CHECK(call(um_avatar_json, "{\"op\":\"list\",\"user_id\":268435457}") == 0 && strstr(out, "avatar128.dds"));
     snprintf(p, sizeof p, "%s/0x10000001/evil.sh", prof);
     CHECK(!exists(p));

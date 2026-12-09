@@ -164,14 +164,21 @@ static void profile_dir(const um_env_t *env, int32_t uid, char *out, size_t cap)
     snprintf(out, cap, "%s/0x%08X", env->profile_root, (unsigned)uid);
 }
 
+/* 0 copied, -1 failed, -2 `src` is not a regular file (a link, folder or other: left alone). The
+ * check is on the opened file, so what is copied is what was checked. */
 static int copy_into(const char *src, const char *dir, const char *name) {
     char dst[600], tmp[620];
     int in, o, ok = 1;
     char *buf;
+    struct stat st;
     snprintf(dst, sizeof dst, "%s/%s", dir, name);
     snprintf(tmp, sizeof tmp, "%s.ps4upload-tmp", dst);
-    in = open(src, O_RDONLY | O_NOFOLLOW);
-    if (in < 0) return -1;
+    in = open(src, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+    if (in < 0) return errno == ELOOP || errno == EMLINK ? -2 : -1;
+    if (fstat(in, &st) != 0 || !S_ISREG(st.st_mode)) {
+        close(in);
+        return -2;
+    }
     (void)unlink(tmp);
     o = open(tmp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0644);
     buf = malloc(65536);
@@ -291,8 +298,7 @@ static int avatar_apply(const um_env_t *env, int32_t uid, const char *body, size
     char dir[300], stage[300], p[600], remove[1024];
     DIR *d;
     struct dirent *e;
-    struct stat st;
-    int copied = 0, removed = 0, failed = 0;
+    int copied = 0, removed = 0, failed = 0, rc;
     size_t at = 0;
     char *tok, *save = NULL;
     snprintf(stage, sizeof stage, "%s/0x%08X", env->stage_root, (unsigned)uid);
@@ -306,11 +312,11 @@ static int avatar_apply(const um_env_t *env, int32_t uid, const char *body, size
     while (d && (e = readdir(d)) != NULL) {
         if (!um_avatar_name_ok(e->d_name)) continue;
         snprintf(p, sizeof p, "%s/%s", stage, e->d_name);
-        if (lstat(p, &st) != 0 || !S_ISREG(st.st_mode)) continue;
-        if (copy_into(p, dir, e->d_name) == 0) {
+        rc = copy_into(p, dir, e->d_name);
+        if (rc == 0) {
             copied++;
             (void)unlink(p);
-        } else {
+        } else if (rc == -1) {
             failed++;
         }
     }

@@ -196,6 +196,19 @@ static void write_rows(const np_env_t *env, FILE *f, unsigned slot) {
     }
 }
 
+/* A new private file (0600: the backup holds sign-in data) for writing: a stale one is removed
+ * first, and a link in its place is never followed. */
+static FILE *create_private(const char *path) {
+    FILE *f;
+    int fd;
+    (void)unlink(path);
+    fd = open(path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600);
+    if (fd < 0) return NULL;
+    f = fdopen(fd, "w");
+    if (!f) close(fd);
+    return f;
+}
+
 static int close_synced(FILE *f) {
     int ok = fflush(f) == 0 && fsync(fileno(f)) == 0;
     return (fclose(f) == 0 && ok) ? 0 : -1;
@@ -211,7 +224,7 @@ static int add_slot(const np_env_t *env, const char *path, unsigned slot) {
     in = fopen(path, "r");
     if (!in) return -1;
     snprintf(tmp, sizeof tmp, "%s.tmp", path);
-    outf = fopen(tmp, "w");
+    outf = create_private(tmp);
     line = malloc(LINE_MAX_BYTES);
     if (!outf || !line) {
         if (outf) fclose(outf);
@@ -250,9 +263,8 @@ static int take_backup(const np_env_t *env, unsigned slot, uint32_t uid, int *cr
     if (stat(path, &st) == 0) return add_slot(env, path, slot);
     mkdir(env->backup_dir, 0700);
     snprintf(tmp, sizeof tmp, "%s.tmp", path);
-    f = fopen(tmp, "w");
+    f = create_private(tmp);
     if (!f) return -1;
-    (void)chmod(tmp, 0600);
     fprintf(f, HEADER "\nuid %u\nslot 1\n", (unsigned)uid);
     write_rows(env, f, 1);
     if (slot > 1) {
