@@ -50,14 +50,16 @@ export default function Cleanup() {
   const ps4 = useSelectedConsole();
   return (
     <div className="app-page flex flex-col gap-4">
-      <PageHeader title={tr("nav_cleanup")} description={tr("cleanup_intro")} />
       {ps4 ? (
         <>
-          <ConsoleLine name={ps4.name} addr={ps4.addr} />
           <Leftovers key={ps4.addr} addr={ps4.addr} />
+          <ConsoleLine name={ps4.name} addr={ps4.addr} />
         </>
       ) : (
-        <NeedConsole />
+        <>
+          <PageHeader title={tr("nav_cleanup")} description={tr("cleanup_intro")} />
+          <NeedConsole />
+        </>
       )}
     </div>
   );
@@ -207,9 +209,11 @@ function Leftovers({ addr }: { addr: string }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <Card>
-        <div className="flex flex-wrap items-center gap-2">
-          {running ? (
+      <PageHeader
+        title={tr("nav_cleanup")}
+        description={tr("cleanup_intro")}
+        right={
+          running ? (
             <Button onClick={() => void stop()}>
               <Square className="h-4 w-4" aria-hidden />
               {tr("du_stop")}
@@ -219,7 +223,11 @@ function Leftovers({ addr }: { addr: string }) {
               {starting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Search className="h-4 w-4" aria-hidden />}
               {tr(scan ? "cleanup_look_again" : "cleanup_look")}
             </Button>
-          )}
+          )
+        }
+      />
+      <Card>
+        <div className="flex flex-wrap items-center gap-2">
           <Button variant="danger" disabled={!total.count || running || removing} onClick={() => setAsk(true)}>
             <Trash2 className="h-4 w-4" aria-hidden />
             {tr("cleanup_delete_picked", { n: total.count, size: formatBytes(total.bytes) })}
