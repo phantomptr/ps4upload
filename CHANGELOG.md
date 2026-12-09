@@ -14,16 +14,17 @@ What's new in PS4Upload, written for humans.
   shows an item's properties. Cleanup points at games that were never seen running.
 - **Users.** Save every user and account ID to a text file, with how to give a new user an old
   account ID so its saves follow.
-- **Remote Play.** Start and the picture choice sit in one row above a stage that says Press
-  Start. Once this app is paired, the setup checklist waits behind Set up.
+- **Newer helper.** Connection says when the PS4 runs a helper newer than this app.
 - **Menu bar.** With closing to the menu bar on, hiding the app (Cmd+H) goes there too.
 - **Notifications screen.** Everything the app told you, the messages on the PS4's screen, and
   the notification settings, in one place. The bell's See all opens it.
 - **Bug Report.** Pick when the problem happened (the last 15 minutes up to the last 7 days); the
   report's logs cover from then until now.
-- **Remote Play.** A volume slider and mute, a frame-rate count while you play, and picture
-  tools: fit, fill or stretch, and brightness, contrast and colour. The mouse can aim: locked to
-  the picture it moves the right stick, and its buttons are R2 and L2. Not tried on a PS4 yet.
+- **Remote Play.** Start and the picture choice sit in one row above a stage that says Press
+  Start; once paired, the setup checklist waits behind Set up. A volume slider and mute, a
+  frame-rate count while you play, and picture tools: fit, fill or stretch, and brightness,
+  contrast and colour. The mouse can aim: locked to the picture it moves the right stick, and its
+  buttons are R2 and L2. Not tried on a PS4 yet.
 - **Organize packages.** Rename files can also put each game's packages in its own folder
   (`CUSA33878 - Resident Evil 2`), and Undo puts everything back.
 - **Install several packages from Files.** Pick .pkg files on the PS4 and Install puts them all
