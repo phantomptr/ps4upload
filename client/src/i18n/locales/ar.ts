@@ -2545,6 +2545,7 @@ const ar: Translations = {
   about_discord_button: "UndefinedLab على Discord",
   about_pitch: "أدِر جهاز PS4 المكسور حمايته من أي شاشة: الألعاب والتثبيت وحفظ اللعب والملفات والتشغيل عن بُعد في تطبيق مجاني واحد.",
   payloads_tab_running: "قيد التشغيل",
+  console_chip_helper: "المساعد {version} · يطابق هذا التطبيق",
 };
 
 export default ar;

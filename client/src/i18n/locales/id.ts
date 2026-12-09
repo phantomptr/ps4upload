@@ -2545,6 +2545,7 @@ const id: Translations = {
   about_discord_button: "UndefinedLab di Discord",
   about_pitch: "Kelola PS4 jailbreak Anda dari layar mana pun: game, instalasi, simpanan, file, dan Remote Play dalam satu aplikasi gratis.",
   payloads_tab_running: "Berjalan",
+  console_chip_helper: "Helper {version} · cocok dengan aplikasi ini",
 };
 
 export default id;

@@ -2545,6 +2545,7 @@ const de: Translations = {
   about_discord_button: "UndefinedLab auf Discord",
   about_pitch: "Verwalte deine gejailbreakte PS4 von jedem Bildschirm: Spiele, Installationen, Spielstände, Dateien und Remote Play in einer kostenlosen App.",
   payloads_tab_running: "Läuft",
+  console_chip_helper: "Helfer {version} · passt zu dieser App",
 };
 
 export default de;

@@ -2545,6 +2545,7 @@ const hi: Translations = {
   about_discord_button: "Discord पर UndefinedLab",
   about_pitch: "किसी भी स्क्रीन से अपने जेलब्रेक PS4 को संभालें: गेम, इंस्टॉल, सेव, फ़ाइलें और रिमोट प्ले, एक मुफ़्त ऐप में।",
   payloads_tab_running: "चल रहा है",
+  console_chip_helper: "हेल्पर {version} · इस ऐप से मेल खाता है",
 };
 
 export default hi;

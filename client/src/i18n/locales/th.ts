@@ -2545,6 +2545,7 @@ const th: Translations = {
   about_discord_button: "UndefinedLab บน Discord",
   about_pitch: "จัดการ PS4 ที่เจลเบรกแล้วจากหน้าจอใดก็ได้ ทั้งเกม การติดตั้ง เซฟ ไฟล์ และ Remote Play ในแอปฟรีแอปเดียว",
   payloads_tab_running: "กำลังทำงาน",
+  console_chip_helper: "ตัวช่วย {version} · ตรงกับแอปนี้",
 };
 
 export default th;

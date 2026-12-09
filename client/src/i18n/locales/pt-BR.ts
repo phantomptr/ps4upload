@@ -2545,6 +2545,7 @@ const ptBR: Translations = {
   about_discord_button: "UndefinedLab no Discord",
   about_pitch: "Gerencie seu PS4 desbloqueado de qualquer tela: jogos, instalações, saves, arquivos e Remote Play em um app gratuito.",
   payloads_tab_running: "Executando",
+  console_chip_helper: "Auxiliar {version} · igual ao deste app",
 };
 
 export default ptBR;

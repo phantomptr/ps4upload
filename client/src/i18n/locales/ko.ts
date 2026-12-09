@@ -2545,6 +2545,7 @@ const ko: Translations = {
   about_discord_button: "Discord의 UndefinedLab",
   about_pitch: "탈옥한 PS4를 어느 화면에서나 관리하세요: 게임, 설치, 세이브, 파일, 리모트 플레이를 하나의 무료 앱으로.",
   payloads_tab_running: "실행 중",
+  console_chip_helper: "헬퍼 {version} · 이 앱과 일치",
 };
 
 export default ko;

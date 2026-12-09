@@ -2545,6 +2545,7 @@ const ru: Translations = {
   about_discord_button: "UndefinedLab в Discord",
   about_pitch: "Управляйте взломанной PS4 с любого экрана: игры, установки, сохранения, файлы и Remote Play в одном бесплатном приложении.",
   payloads_tab_running: "Выполняется",
+  console_chip_helper: "Помощник {version} · совпадает с приложением",
 };
 
 export default ru;

@@ -2545,6 +2545,7 @@ const bn: Translations = {
   about_discord_button: "Discord-এ UndefinedLab",
   about_pitch: "যেকোনো স্ক্রিন থেকে আপনার জেলব্রোকেন PS4 চালান: গেম, ইনস্টল, সেভ, ফাইল আর রিমোট প্লে, এক বিনামূল্যের অ্যাপে।",
   payloads_tab_running: "চলমান",
+  console_chip_helper: "হেল্পার {version} · এই অ্যাপের সাথে মেলে",
 };
 
 export default bn;

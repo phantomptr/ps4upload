@@ -2545,6 +2545,7 @@ const hu: Translations = {
   about_discord_button: "UndefinedLab a Discordon",
   about_pitch: "Kezeld a jailbreakelt PS4-edet bármely képernyőről: játékok, telepítések, mentések, fájlok és Remote Play egy ingyenes alkalmazásban.",
   payloads_tab_running: "Fut",
+  console_chip_helper: "Segédprogram {version} · egyezik az alkalmazással",
 };
 
 export default hu;
