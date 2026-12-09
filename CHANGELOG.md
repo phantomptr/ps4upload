@@ -4,7 +4,7 @@ What's new in PS4Upload, written for humans.
 
 ---
 
-## Unreleased
+## 0.0.3
 
 - **A clearer layout.** Games has On PS4, Collection and Library tabs, plus package tools in
   Workshop. Files and captures make it easier to select several items and see transfer progress.
