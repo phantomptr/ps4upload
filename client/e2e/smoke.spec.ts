@@ -11,7 +11,7 @@ const SIDEBAR: (string | [string, string])[] = [
   "Games",
   "Install",
   "Transfers",
-  ["Workshop", "Make package"],
+  "Workshop",
   "Saves",
   "Cheats",
   "Screenshots & clips",
@@ -456,7 +456,7 @@ test("adding a PS4 on Connection", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test("Settings: two tabs, the sidebar arranged, the size and rest mode kept", async ({ page }) => {
+test("Settings: arrange the sidebar and keep size and rest mode preferences", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);
   await mockEngine(page);
@@ -559,6 +559,7 @@ test("Launch and Close stay hidden until Settings › Experimental turns them on
   await page.keyboard.press("Escape");
 
   await openScreen(page, "/settings", "Settings");
+  await page.getByRole("tab", { name: "Experimental", exact: true }).click();
   const toggle = page.getByTestId("experimental-launch");
   await expect(toggle).toBeEnabled();
   // Checked once the engine said yes.

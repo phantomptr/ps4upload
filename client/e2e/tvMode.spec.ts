@@ -41,6 +41,7 @@ test("Settings turns TV mode on", async ({ page }) => {
   await seedConsole(page);
   await mockEngine(page);
   await page.goto("/#/settings");
+  await page.getByRole("tab", { name: "Sidebar & TV mode", exact: true }).click();
   const toggle = page.getByTestId("settings-tv-mode");
   await expect(toggle).not.toBeChecked();
   // A click, not check(): turning it on goes straight to TV home, so the switch is gone before
