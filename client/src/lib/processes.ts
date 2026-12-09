@@ -36,9 +36,14 @@ export function guardKey(p: Ps4Process): string | null {
   return null;
 }
 
-/** The warning a stop shows before it asks (only games, apps and payloads are ever stopped). */
-export function stopWarningKey(p: Ps4Process): string {
-  return p.kind === "app" ? "proc_stop_warn_app" : "proc_stop_warn_payload";
+/** What a stop risks for this kind of process, said before it asks: a game loses what it didn't
+ *  save, a payload takes what it provides with it (a loader's games may stop starting), and a
+ *  system process can freeze the PS4 (those are guarded, but the words are there if one ever
+ *  gets through). */
+export function stopWarningKeys(p: Ps4Process): string[] {
+  if (p.kind === "app") return ["proc_stop_warn_app"];
+  if (p.kind === "system") return ["proc_stop_warn_system"];
+  return ["proc_stop_warn_payload", "proc_stop_warn_payload_needed"];
 }
 
 /** How a stop ended: stopped, already gone (what was asked for), or failed with its error. */
