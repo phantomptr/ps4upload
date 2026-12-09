@@ -2593,6 +2593,11 @@ const ja: Translations = {
   cleanup_not_played_title: "インストール済みのゲームやアプリ {count} 本は、起動しているのを一度も確認できていません",
   cleanup_not_played_body: "遊ばないゲームや homebrew がいちばん容量を使っていることがよくあります。見直して、不要なものはアンインストールしてください。",
   cleanup_not_played_review: "見直す",
+  prop_path: "パス",
+  prop_type: "種類",
+  kind_file: "ファイル",
+  fileops_properties: "プロパティ",
+  fileops_properties_title: "{name} のプロパティ",
 };
 
 export default ja;

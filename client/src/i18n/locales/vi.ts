@@ -2593,6 +2593,11 @@ const vi: Translations = {
   cleanup_not_played_title: "{count} trò chơi hoặc ứng dụng đã cài chưa từng thấy chạy",
   cleanup_not_played_body: "Trò chơi và homebrew bạn không bao giờ dùng thường chiếm nhiều chỗ nhất. Hãy xem lại và gỡ những cái không cần.",
   cleanup_not_played_review: "Xem lại",
+  prop_path: "Đường dẫn",
+  prop_type: "Loại",
+  kind_file: "Tệp",
+  fileops_properties: "Thuộc tính",
+  fileops_properties_title: "Thuộc tính của {name}",
 };
 
 export default vi;

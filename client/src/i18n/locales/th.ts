@@ -2593,6 +2593,11 @@ const th: Translations = {
   cleanup_not_played_title: "เกมหรือแอปที่ติดตั้งไว้ {count} รายการไม่เคยเห็นว่ามีการเปิดใช้",
   cleanup_not_played_body: "เกมและโฮมบรูว์ที่ไม่เคยเล่นมักกินพื้นที่มากที่สุด ลองดูแล้วถอนการติดตั้งตัวที่ไม่ต้องการ",
   cleanup_not_played_review: "ตรวจดู",
+  prop_path: "เส้นทาง",
+  prop_type: "ประเภท",
+  kind_file: "ไฟล์",
+  fileops_properties: "คุณสมบัติ",
+  fileops_properties_title: "คุณสมบัติของ {name}",
 };
 
 export default th;

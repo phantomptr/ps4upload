@@ -2593,6 +2593,11 @@ const fr: Translations = {
   cleanup_not_played_title: "{count} jeux ou applis installés n'ont jamais été vus en cours d'exécution",
   cleanup_not_played_body: "Les jeux et homebrews que tu ne lances jamais sont souvent ce qui prend le plus de place. Passe-les en revue et désinstalle ceux dont tu n'as pas besoin.",
   cleanup_not_played_review: "Les passer en revue",
+  prop_path: "Chemin",
+  prop_type: "Type",
+  kind_file: "Fichier",
+  fileops_properties: "Propriétés",
+  fileops_properties_title: "Propriétés de {name}",
 };
 
 export default fr;

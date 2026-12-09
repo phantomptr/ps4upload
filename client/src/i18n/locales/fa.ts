@@ -2593,6 +2593,11 @@ const fa: Translations = {
   cleanup_not_played_title: "{count} بازی یا برنامهٔ نصب‌شده هرگز در حال اجرا دیده نشده‌اند",
   cleanup_not_played_body: "بازی‌ها و homebrewهایی که هیچ‌وقت اجرا نمی‌کنید اغلب بیشترین فضا را می‌گیرند. مرورشان کنید و آن‌هایی را که لازم ندارید حذف کنید.",
   cleanup_not_played_review: "مرور",
+  prop_path: "مسیر",
+  prop_type: "نوع",
+  kind_file: "فایل",
+  fileops_properties: "ویژگی‌ها",
+  fileops_properties_title: "ویژگی‌های {name}",
 };
 
 export default fa;

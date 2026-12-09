@@ -2593,6 +2593,11 @@ const hi: Translations = {
   cleanup_not_played_title: "इंस्टॉल किए गए {count} गेम या ऐप कभी चलते हुए नहीं दिखे",
   cleanup_not_played_body: "जिन गेम और होमब्रू को आप कभी नहीं चलाते, वही अक्सर सबसे ज़्यादा जगह लेते हैं। उन्हें देखें और जिनकी ज़रूरत नहीं, उन्हें अनइंस्टॉल करें।",
   cleanup_not_played_review: "देखें",
+  prop_path: "पथ",
+  prop_type: "प्रकार",
+  kind_file: "फ़ाइल",
+  fileops_properties: "गुण",
+  fileops_properties_title: "{name} के गुण",
 };
 
 export default hi;

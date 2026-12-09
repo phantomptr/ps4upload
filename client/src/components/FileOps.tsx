@@ -19,7 +19,7 @@ import { Toggle } from "./Toggle";
 import { logAction } from "../lib/appLog";
 import { errorText } from "../lib/errorText";
 import { destProblem, modeLetters, parseMode, textFits } from "../lib/fileOps";
-import { percent } from "../lib/format";
+import { formatBytes, percent } from "../lib/format";
 import { join, validName } from "../lib/ps4Path";
 import { errorWords, useActivity } from "../state/activity";
 import { useTr } from "../state/lang";
@@ -487,3 +487,59 @@ export function UnzipDialog({
     </Dialog>
   );
 }
+
+/** What the sibling app's Properties shows of one entry: its name, full path (copyable), kind,
+ *  size and when it changed. */
+export function PropertiesDialog({ dir, entry, lang, onClose }: { dir: string; entry: FsEntry; lang: string; onClose: () => void }) {
+  const tr = useTr();
+  const full = join(dir, entry.name);
+  const [copied, setCopied] = useState(false);
+  const kind = entry.kind === "dir" ? tr("kind_folder") : entry.kind === "link" ? tr("kind_link") : tr("kind_file");
+  let changed = "—";
+  if (entry.mtime > 0) {
+    try {
+      changed = new Date(entry.mtime * 1000).toLocaleString(lang, { dateStyle: "medium", timeStyle: "short" });
+    } catch {
+      changed = new Date(entry.mtime * 1000).toLocaleString();
+    }
+  }
+  return (
+    <Dialog title={tr("fileops_properties_title", { name: entry.name })} onClose={onClose}>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm" data-testid="file-properties">
+        <dt className="text-[var(--color-muted)]">{tr("files_col_name")}</dt>
+        <dd className="min-w-0 break-all" dir="auto">{entry.name}</dd>
+        <dt className="text-[var(--color-muted)]">{tr("prop_path")}</dt>
+        <dd className="flex min-w-0 items-start gap-2">
+          <span className="min-w-0 break-all font-mono text-xs" dir="ltr">{full}</span>
+          <button
+            type="button"
+            onClick={() =>
+              void navigator.clipboard.writeText(full).then(
+                () => setCopied(true),
+                () => undefined,
+              )
+            }
+            className="inline-flex shrink-0 items-center gap-1 text-xs text-[var(--color-accent-bright)] hover:underline"
+          >
+            <Copy className="h-3.5 w-3.5" aria-hidden />
+            {copied ? tr("thanks_copied") : tr("thanks_copy")}
+          </button>
+        </dd>
+        <dt className="text-[var(--color-muted)]">{tr("prop_type")}</dt>
+        <dd>{kind}</dd>
+        {entry.kind === "file" && (
+          <>
+            <dt className="text-[var(--color-muted)]">{tr("files_col_size")}</dt>
+            <dd dir="ltr" className="text-start">{formatBytes(entry.size)}</dd>
+          </>
+        )}
+        <dt className="text-[var(--color-muted)]">{tr("files_col_date")}</dt>
+        <dd>{changed}</dd>
+      </dl>
+      <div className="mt-4 flex justify-end">
+        <Button onClick={onClose}>{tr("close")}</Button>
+      </div>
+    </Dialog>
+  );
+}
+

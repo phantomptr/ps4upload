@@ -2593,6 +2593,11 @@ const ru: Translations = {
   cleanup_not_played_title: "{count} установленных игр или приложений ни разу не были замечены запущенными",
   cleanup_not_played_body: "Игры и homebrew, в которые вы не играете, часто занимают больше всего места. Просмотрите их и удалите ненужные.",
   cleanup_not_played_review: "Просмотреть",
+  prop_path: "Путь",
+  prop_type: "Тип",
+  kind_file: "Файл",
+  fileops_properties: "Свойства",
+  fileops_properties_title: "Свойства: {name}",
 };
 
 export default ru;

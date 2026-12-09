@@ -2600,6 +2600,11 @@ const en: Translations = {
   cleanup_not_played_title: "{count} installed games or apps were never seen running",
   cleanup_not_played_body: "Games and homebrew you never play are often the biggest things on the drive. Review them and uninstall the ones you don't need.",
   cleanup_not_played_review: "Review them",
+  prop_path: "Path",
+  prop_type: "Type",
+  kind_file: "File",
+  fileops_properties: "Properties",
+  fileops_properties_title: "Properties of {name}",
 };
 
 export default en;

@@ -2593,6 +2593,11 @@ const hu: Translations = {
   cleanup_not_played_title: "{count} telepített játékot vagy alkalmazást sosem láttunk futni",
   cleanup_not_played_body: "A soha nem használt játékok és homebrew-k foglalják gyakran a legtöbb helyet. Nézd át őket, és távolítsd el, amire nincs szükséged.",
   cleanup_not_played_review: "Áttekintés",
+  prop_path: "Útvonal",
+  prop_type: "Típus",
+  kind_file: "Fájl",
+  fileops_properties: "Tulajdonságok",
+  fileops_properties_title: "{name} tulajdonságai",
 };
 
 export default hu;

@@ -2593,6 +2593,11 @@ const ko: Translations = {
   cleanup_not_played_title: "설치된 게임이나 앱 {count}개가 실행되는 것을 한 번도 보지 못했습니다",
   cleanup_not_played_body: "플레이하지 않는 게임과 홈브루가 가장 큰 공간을 차지하는 경우가 많습니다. 살펴보고 필요 없는 것은 제거하세요.",
   cleanup_not_played_review: "살펴보기",
+  prop_path: "경로",
+  prop_type: "종류",
+  kind_file: "파일",
+  fileops_properties: "속성",
+  fileops_properties_title: "{name} 속성",
 };
 
 export default ko;

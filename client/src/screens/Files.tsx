@@ -18,6 +18,7 @@ import {
   FolderPlus,
   HardDrive,
   History,
+  Info,
   House,
   KeyRound,
   Link2,
@@ -58,6 +59,7 @@ import { Dialog } from "../components/Dialog";
 import {
   ChmodDialog,
   CopyMoveDialog,
+  PropertiesDialog,
   FileJobCard,
   TextFileDialog,
   UnzipDialog,
@@ -122,7 +124,8 @@ type Ask =
   | { kind: "rename"; entry: FsEntry }
   | { kind: "copy" | "move"; entry: FsEntry }
   | { kind: "chmod"; entry: FsEntry }
-  | { kind: "unzip"; entry: FsEntry };
+  | { kind: "unzip"; entry: FsEntry }
+  | { kind: "props"; entry: FsEntry };
 
 interface DeleteJob {
   id: string;
@@ -733,6 +736,7 @@ function Browser({ addr }: { addr: string }) {
       { label: tr("fileops_copy"), icon: <Copy className={menuIcon} />, onSelect: () => setAsk({ kind: "copy", entry: e }), disabled: !!fileJob },
       { label: tr("fileops_move"), icon: <FolderInput className={menuIcon} />, onSelect: () => setAsk({ kind: "move", entry: e }), disabled: !!fileJob },
       { label: tr("fileops_chmod"), icon: <KeyRound className={menuIcon} />, onSelect: () => setAsk({ kind: "chmod", entry: e }) },
+      { label: tr("fileops_properties"), icon: <Info className={menuIcon} />, onSelect: () => setAsk({ kind: "props", entry: e }) },
       {
         label: tr("delete"),
         icon: <Trash2 className={menuIcon} />,
@@ -1260,6 +1264,7 @@ function Browser({ addr }: { addr: string }) {
           }}
         />
       )}
+      {ask?.kind === "props" && <PropertiesDialog dir={path} entry={ask.entry} lang={lang} onClose={() => setAsk(null)} />}
       {ask?.kind === "unzip" && (
         <UnzipDialog
           addr={addr}

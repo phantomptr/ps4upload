@@ -2593,6 +2593,11 @@ const zhTW: Translations = {
   cleanup_not_played_title: "有 {count} 個已安裝的遊戲或應用程式從未被看到執行過",
   cleanup_not_played_body: "從不玩的遊戲和自製程式往往最佔空間。檢查一下，解除安裝不需要的。",
   cleanup_not_played_review: "去看看",
+  prop_path: "路徑",
+  prop_type: "類型",
+  kind_file: "檔案",
+  fileops_properties: "內容",
+  fileops_properties_title: "{name} 的內容",
 };
 
 export default zhTW;

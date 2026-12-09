@@ -2593,6 +2593,11 @@ const zhCN: Translations = {
   cleanup_not_played_title: "有 {count} 个已安装的游戏或应用从未被看到运行过",
   cleanup_not_played_body: "从不玩的游戏和自制程序往往最占空间。检查一下，卸载不需要的。",
   cleanup_not_played_review: "去看看",
+  prop_path: "路径",
+  prop_type: "类型",
+  kind_file: "文件",
+  fileops_properties: "属性",
+  fileops_properties_title: "{name} 的属性",
 };
 
 export default zhCN;

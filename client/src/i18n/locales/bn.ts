@@ -2593,6 +2593,11 @@ const bn: Translations = {
   cleanup_not_played_title: "ইনস্টল করা {count}টি গেম বা অ্যাপ কখনো চলতে দেখা যায়নি",
   cleanup_not_played_body: "যে গেম ও হোমব্রু আপনি কখনো চালান না, সেগুলোই প্রায়ই সবচেয়ে বেশি জায়গা নেয়। দেখে নিন, যেগুলো দরকার নেই আনইনস্টল করুন।",
   cleanup_not_played_review: "দেখুন",
+  prop_path: "পথ",
+  prop_type: "ধরন",
+  kind_file: "ফাইল",
+  fileops_properties: "বৈশিষ্ট্য",
+  fileops_properties_title: "{name} এর বৈশিষ্ট্য",
 };
 
 export default bn;

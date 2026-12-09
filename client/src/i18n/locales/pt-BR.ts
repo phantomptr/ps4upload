@@ -2593,6 +2593,11 @@ const ptBR: Translations = {
   cleanup_not_played_title: "{count} jogos ou apps instalados nunca foram vistos rodando",
   cleanup_not_played_body: "Jogos e homebrew que você nunca usa costumam ocupar mais espaço. Revise-os e desinstale os que não precisa.",
   cleanup_not_played_review: "Revisar",
+  prop_path: "Caminho",
+  prop_type: "Tipo",
+  kind_file: "Arquivo",
+  fileops_properties: "Propriedades",
+  fileops_properties_title: "Propriedades de {name}",
 };
 
 export default ptBR;

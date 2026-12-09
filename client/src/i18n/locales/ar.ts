@@ -2593,6 +2593,11 @@ const ar: Translations = {
   cleanup_not_played_title: "لم يُرَ {count} من الألعاب أو التطبيقات المثبّتة قيد التشغيل قط",
   cleanup_not_played_body: "غالبًا ما تكون الألعاب وبرامج homebrew التي لا تستخدمها أكبر ما على القرص. راجعها وألغِ تثبيت ما لا تحتاجه.",
   cleanup_not_played_review: "مراجعتها",
+  prop_path: "المسار",
+  prop_type: "النوع",
+  kind_file: "الملف",
+  fileops_properties: "الخصائص",
+  fileops_properties_title: "خصائص {name}",
 };
 
 export default ar;

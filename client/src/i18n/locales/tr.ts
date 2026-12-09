@@ -2593,6 +2593,11 @@ const tr: Translations = {
   cleanup_not_played_title: "{count} yüklü oyun veya uygulama hiç çalışırken görülmedi",
   cleanup_not_played_body: "Hiç oynamadığınız oyunlar ve homebrew'lar genellikle en çok yer kaplar. Gözden geçirin, ihtiyacınız olmayanları kaldırın.",
   cleanup_not_played_review: "Gözden geçir",
+  prop_path: "Yol",
+  prop_type: "Tür",
+  kind_file: "Dosya",
+  fileops_properties: "Özellikler",
+  fileops_properties_title: "{name} özellikleri",
 };
 
 export default tr;

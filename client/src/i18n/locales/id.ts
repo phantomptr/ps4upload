@@ -2593,6 +2593,11 @@ const id: Translations = {
   cleanup_not_played_title: "{count} game atau aplikasi terpasang tidak pernah terlihat berjalan",
   cleanup_not_played_body: "Game dan homebrew yang tidak pernah dimainkan sering kali paling banyak memakan ruang. Tinjau dan copot yang tidak diperlukan.",
   cleanup_not_played_review: "Tinjau",
+  prop_path: "Jalur",
+  prop_type: "Tipe",
+  kind_file: "File",
+  fileops_properties: "Properti",
+  fileops_properties_title: "Properti {name}",
 };
 
 export default id;
