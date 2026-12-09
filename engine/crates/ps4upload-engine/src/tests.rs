@@ -2704,7 +2704,9 @@ async fn a_save_backup_counts_its_files_and_bytes_as_it_goes() {
         a,
         "POST",
         "/api/ps4/saves/backup",
-        &body(json!({"addr": "127.0.0.1", "title_id": "CUSA00001", "dest": node.scratch().join("b")})),
+        &body(
+            json!({"addr": "127.0.0.1", "title_id": "CUSA00001", "dest": node.scratch().join("b")}),
+        ),
     )
     .await;
     assert_eq!(code, 200, "{v}");

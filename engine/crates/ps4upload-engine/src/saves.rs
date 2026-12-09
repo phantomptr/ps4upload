@@ -378,7 +378,8 @@ pub async fn backup_progress(Query(q): Query<ProgressQuery>) -> Response {
         .lock()
         .ok()
         .and_then(|m| m.get(&run_key(&addr, &tid)).cloned());
-    let n = |f: fn(&Progress) -> &AtomicU64| p.as_deref().map_or(0, |p| f(p).load(Ordering::Relaxed));
+    let n =
+        |f: fn(&Progress) -> &AtomicU64| p.as_deref().map_or(0, |p| f(p).load(Ordering::Relaxed));
     Json(json!({
         "running": p.is_some(),
         "files_done": n(|p| &p.files_done),

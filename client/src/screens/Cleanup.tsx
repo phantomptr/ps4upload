@@ -294,7 +294,7 @@ function Leftovers({ addr }: { addr: string }) {
       )}
 
       {done && groups.length === 0 && <EmptyState icon={Sparkles} title={tr("cleanup_nothing")} />}
-      {!scan && !error && <EmptyState icon={Search} title={tr("cleanup_before")} />}
+      {!scan && !error && <EmptyState icon={Search} title={tr("cleanup_before", { button: tr("cleanup_look") })} />}
 
       {groups.map((g) => {
         const keys = KIND_KEYS[g.kind];

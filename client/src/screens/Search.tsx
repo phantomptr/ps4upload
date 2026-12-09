@@ -236,7 +236,7 @@ function FileSearch({ addr }: { addr: string }) {
 
       {!result && !error && !starting && (
         <div className="mt-4">
-          <EmptyState icon={SearchIcon} title={tr("search_before")} />
+          <EmptyState icon={SearchIcon} title={tr("search_before", { button: tr("search_start") })} />
         </div>
       )}
 

@@ -157,7 +157,7 @@ function Sizer({ addr }: { addr: string }) {
         )}
       </Card>
 
-      {!scan && !error && <EmptyState icon={HardDrive} title={tr("du_empty")} />}
+      {!scan && !error && <EmptyState icon={HardDrive} title={tr("du_empty", { button: tr("du_start") })} />}
 
       {scan && (
         <Card>
