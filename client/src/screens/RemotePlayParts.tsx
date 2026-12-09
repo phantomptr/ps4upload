@@ -37,6 +37,22 @@ function useControlName() {
   );
 }
 
+/** Remote Play's state could not be read: why, and a Retry, so the screen is never stuck on the
+ *  error alone. */
+export function StatusFailed({ error, retrying, onRetry }: { error: string; retrying: boolean; onRetry: () => void }) {
+  const tr = useTr();
+  return (
+    <div className="flex flex-col items-start gap-3">
+      <p role="alert" className="whitespace-pre-line text-sm text-[var(--color-bad)]">
+        {error}
+      </p>
+      <Button onClick={onRetry} disabled={retrying}>
+        {tr("retry")}
+      </Button>
+    </div>
+  );
+}
+
 /** The PS4 asks for the user's sign-in passcode before it starts the session. */
 export function PasscodeBox({
   retry,

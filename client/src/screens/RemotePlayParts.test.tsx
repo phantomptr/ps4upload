@@ -6,9 +6,22 @@ vi.mock("../state/lang", async (orig) => ({
   useTr: () => (key: string, vars?: Record<string, string | number>) => (vars ? `${key} ${JSON.stringify(vars)}` : key),
 }));
 
-const { ControllerSetup, KeyboardBox, PasscodeBox, heldNames } = await import("./RemotePlayParts");
+const { ControllerSetup, KeyboardBox, PasscodeBox, StatusFailed, heldNames } = await import("./RemotePlayParts");
 const { PadButton } = await import("../lib/rpPad");
 const { DEFAULT_CONTROLLER_PREFS } = await import("../lib/rpControllerPrefs");
+
+describe("a state that could not be read", () => {
+  it("says why and offers Retry, which waits while a retry runs", () => {
+    const html = renderToStaticMarkup(<StatusFailed error="no answer" retrying={false} onRetry={() => {}} />);
+    expect(html).toContain('role="alert"');
+    expect(html).toContain("no answer");
+    const button = (h: string) => h.slice(h.indexOf("<button"), h.indexOf(">", h.indexOf("<button")) + 1);
+    expect(html.slice(html.indexOf("<button"))).toContain("retry");
+    expect(button(html)).not.toContain(` disabled=""`);
+    const busy = renderToStaticMarkup(<StatusFailed error="no answer" retrying onRetry={() => {}} />);
+    expect(button(busy)).toContain(` disabled=""`);
+  });
+});
 
 describe("the passcode box", () => {
   it("asks for four digits, and says when the last ones were wrong", () => {
