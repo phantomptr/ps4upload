@@ -17,6 +17,7 @@ export const FAQ_ENTRIES: FaqEntry[] = [
   { id: "connect" },
   { id: "pairing" },
   { id: "install" },
+  { id: "install_errors" },
   { id: "payloads" },
   { id: "remote_play" },
   { id: "signin" },

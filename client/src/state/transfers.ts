@@ -112,16 +112,29 @@ export function transfersSummary(items: Transfer[]): {
   active: number;
   failed: number;
   speedBps: number;
+  /** The running uploads' ids joined: the speed figures start again when that set changes. */
+  runningKey: string;
+  /** Bytes sent and to send of the running uploads, for the speed and time left of them all. */
+  done: number;
+  total: number;
 } {
   let active = 0;
   let failed = 0;
   let speedBps = 0;
+  let done = 0;
+  let total = 0;
+  const running: string[] = [];
   for (const t of items) {
     if (isActive(t)) active++;
     if (t.state === "failed") failed++;
-    if (t.state === "running") speedBps += t.speedBps;
+    if (t.state === "running") {
+      speedBps += t.speedBps;
+      running.push(t.id);
+      done += t.bytesDone;
+      total += t.bytesTotal;
+    }
   }
-  return { active, failed, speedBps };
+  return { active, failed, speedBps, runningKey: running.sort().join(","), done, total };
 }
 
 const PRESS: Record<PendingAction, (id: string) => Promise<void>> = {

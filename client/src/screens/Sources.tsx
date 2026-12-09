@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import clsx from "clsx";
-import { ArrowUp, File, Folder, FolderSearch, LayoutGrid, Library, Loader2, PackagePlus, Pencil, Plus, Send, ShieldCheck, Trash2, X } from "lucide-react";
+import { ArrowUp, File, Folder, FolderSearch, LayoutGrid, Library, Loader2, PackagePlus, Pencil, Plus, Send, Server, ShieldCheck, Trash2, X } from "lucide-react";
 import {
   acceptSourceKey,
   addSource,
@@ -21,12 +21,13 @@ import {
   type SourceTest,
 } from "../api/engine";
 import { getCollectionSettings, putCollectionSettings } from "../api/collection";
-import { Button } from "../components/Button";
+import { Button, EmptyState, ErrorCard, Spinner } from "../components";
 import { Card, PageHeader } from "../components/Card";
 import { Dialog } from "../components/Dialog";
 import { logAction } from "../lib/appLog";
 import { errorText } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
+import { gamesTabLink } from "../lib/gamesTab";
 import { isPackagePath } from "../lib/install";
 import { parseFolders, uniqueFolders } from "../lib/library";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
@@ -126,13 +127,14 @@ export default function Sources() {
         }
       >
         {loadError !== null ? (
-          <p role="alert" className="whitespace-pre-line text-sm text-[var(--color-bad)]">
-            {errorText(tr, loadError)}
-          </p>
+          <ErrorCard error={loadError} onRetry={() => void load()} />
         ) : sources === null ? (
-          <Loader2 className="h-4 w-4 animate-spin" aria-label={tr("loading")} />
+          <p aria-busy="true" className="flex items-center gap-2 text-sm text-[var(--color-muted)]">
+            <Spinner />
+            {tr("loading")}
+          </p>
         ) : sources.length === 0 ? (
-          <p className="text-sm text-[var(--color-muted)]">{tr("sources_empty")}</p>
+          <EmptyState icon={Server} title={tr("sources_empty_title")} body={tr("sources_empty")} />
         ) : (
           <ul className="flex flex-col gap-3">
             {sources.map((s) => (
@@ -615,6 +617,8 @@ function Browser({
   const [loadingMore, setLoadingMore] = useState(false);
   const [sending, setSending] = useState<string | null>(null);
   const [dest, setDest] = useState("/data/pkg");
+  /** Goes up on Retry: the folder is read again. */
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let gone = false;
@@ -632,7 +636,7 @@ function Browser({
     return () => {
       gone = true;
     };
-  }, [source.id, dir]);
+  }, [source.id, dir, attempt]);
 
   const more = async () => {
     setLoadingMore(true);
@@ -658,7 +662,7 @@ function Browser({
     const folders = uniqueFolders([...parseFolders(safeGetItem(LIBRARY_FOLDERS_KEY)), remote]);
     safeSetItem(LIBRARY_FOLDERS_KEY, JSON.stringify(folders));
     logAction(`sources: ${remote} added to Library`);
-    void navigate("/library");
+    void navigate(gamesTabLink("library"));
   };
 
   /** The Collection watches this folder too (its folders are kept by the engine). */
@@ -668,7 +672,7 @@ function Browser({
       const saved = await getCollectionSettings();
       await putCollectionSettings({ folders: uniqueFolders([...saved.folders, remote]) });
       logAction(`sources: ${remote} added to Collection`);
-      void navigate("/collection");
+      void navigate(gamesTabLink("collection"));
     } catch (e) {
       onNotice({ tone: "bad", text: errorText(tr, e) });
     }
@@ -715,13 +719,14 @@ function Browser({
       </div>
       {!addr && <p className="mb-2 text-xs text-[var(--color-muted)]">{tr("sources_need_ps4")}</p>}
       {error !== null ? (
-        <p role="alert" className="whitespace-pre-line text-sm text-[var(--color-bad)]">
-          {errorText(tr, error)}
-        </p>
+        <ErrorCard error={error} onRetry={() => setAttempt((n) => n + 1)} />
       ) : entries === null ? (
-        <Loader2 className="h-4 w-4 animate-spin" aria-label={tr("loading")} />
+        <p aria-busy="true" className="flex items-center gap-2 text-sm text-[var(--color-muted)]">
+          <Spinner />
+          {tr("loading")}
+        </p>
       ) : entries.length === 0 ? (
-        <p className="text-sm text-[var(--color-muted)]">{tr("sources_folder_empty")}</p>
+        <EmptyState icon={Folder} body={tr("sources_folder_empty")} />
       ) : (
         <ul className="flex flex-col divide-y divide-[var(--color-border)]">
           {entries.map((e) => {
