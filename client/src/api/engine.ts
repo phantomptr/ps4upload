@@ -1416,6 +1416,33 @@ export async function backupSaves(
   };
 }
 
+/** How far a running backup of a game has got. */
+export interface SaveBackupProgress {
+  running: boolean;
+  filesDone: number;
+  filesTotal: number;
+  bytesDone: number;
+  bytesTotal: number;
+}
+
+/** How far the backup `backupSaves` started for this game has got (`running: false` once over).
+ *  An engine without the route answers 404: treat that as "no figures". */
+export async function backupSavesProgress(
+  addr: string,
+  titleId: string,
+  opts?: RequestOptions,
+): Promise<SaveBackupProgress> {
+  const q = new URLSearchParams({ addr, title_id: titleId });
+  const json = obj(await request(`/api/ps4/saves/backup/progress?${q}`, { ...opts }));
+  return {
+    running: json.running === true,
+    filesDone: num(json.files_done),
+    filesTotal: num(json.files_total),
+    bytesDone: num(json.bytes_done),
+    bytesTotal: num(json.bytes_total),
+  };
+}
+
 export interface SaveRestore {
   titleId: string;
   /** The folder on this computer that keeps the PS4's saves as they were before the restore. */

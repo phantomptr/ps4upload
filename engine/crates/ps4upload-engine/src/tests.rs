@@ -2670,6 +2670,64 @@ async fn a_save_backup_keeps_only_what_it_read_and_restores_only_its_own_game() 
     assert_eq!((code, v["reason"].as_str()), (400, Some("wrong_title")));
 }
 
+/// A backup counts its files and bytes as it goes, for the Saves screen's progress line; the
+/// progress route says nothing runs once it is over.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_save_backup_counts_its_files_and_bytes_as_it_goes() {
+    use std::sync::atomic::Ordering::Relaxed;
+    let node = TestNode::start().await;
+    let save = "/user/home/10c8cf6e/savedata/CUSA00001";
+    node.put(&format!("{save}/sdimg_SAVE0"), data(3000));
+    node.put(&format!("{save}/SAVE0.bin"), data(96));
+    let titles = crate::saves::collect_all(&node.client, "127.0.0.1")
+        .await
+        .unwrap();
+    let p = crate::saves::Progress::default();
+    let dir = node.scratch().join("counted");
+    let (files, bytes) = crate::saves::backup_titles_counted(
+        &node.client,
+        "127.0.0.1",
+        "CUSA00001",
+        &titles,
+        &dir,
+        "20261208-000000",
+        Some(&p),
+    )
+    .await
+    .unwrap();
+    assert_eq!((files, bytes), (2, 3096));
+    assert_eq!(p.files_done.load(Relaxed), 2);
+    assert_eq!(p.bytes_done.load(Relaxed), 3096);
+
+    let a = start(state(Some(node.client.clone()))).await;
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/saves/backup",
+        &body(json!({"addr": "127.0.0.1", "title_id": "CUSA00001", "dest": node.scratch().join("b")})),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    let (code, v) = req(
+        a,
+        "GET",
+        "/api/ps4/saves/backup/progress?addr=127.0.0.1&title_id=CUSA00001",
+        b"",
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["running"], false, "{v}");
+    assert_eq!(v["bytes_done"], 0, "{v}");
+    let (code, _) = req(
+        a,
+        "GET",
+        "/api/ps4/saves/backup/progress?addr=127.0.0.1&title_id=nope",
+        b"",
+    )
+    .await;
+    assert_eq!(code, 400);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn saves_are_backed_up_when_they_change_keeping_a_few_versions() {
     let node = TestNode::start().await;

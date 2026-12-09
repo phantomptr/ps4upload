@@ -479,6 +479,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/cheats", get(cheats::list))
         .route("/api/ps4/cheats/add", post(cheats::add))
         .route("/api/ps4/saves/backup", post(saves::backup))
+        .route("/api/ps4/saves/backup/progress", get(saves::backup_progress))
         .route("/api/ps4/saves/restore", post(saves::restore))
         .route("/api/ps4/install/status", get(api::install_status))
         .route(
