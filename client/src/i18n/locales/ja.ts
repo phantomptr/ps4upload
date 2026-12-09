@@ -2569,6 +2569,11 @@ const ja: Translations = {
   update_download_page: "ダウンロードページ",
   update_skip_version: "このバージョンをスキップ",
   update_downloading_pct: "ダウンロード中… {percent}%",
+  activity_logs_title: "アクティビティとログ",
+  nav_activity_logs: "アクティビティとログ",
+  activity_tab_tasks: "タスク",
+  activity_view_now: "実行中",
+  activity_view_history: "履歴",
 };
 
 export default ja;

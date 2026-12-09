@@ -2569,6 +2569,11 @@ const id: Translations = {
   update_download_page: "Halaman unduhan",
   update_skip_version: "Lewati versi ini",
   update_downloading_pct: "Mengunduh… {percent}%",
+  activity_logs_title: "Aktivitas & log",
+  nav_activity_logs: "Aktivitas & log",
+  activity_tab_tasks: "Tugas",
+  activity_view_now: "Sekarang",
+  activity_view_history: "Riwayat",
 };
 
 export default id;

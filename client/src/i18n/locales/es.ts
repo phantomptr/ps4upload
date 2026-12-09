@@ -2569,6 +2569,11 @@ const es: Translations = {
   update_download_page: "Página de descarga",
   update_skip_version: "Omitir esta versión",
   update_downloading_pct: "Descargando… {percent}%",
+  activity_logs_title: "Actividad y registros",
+  nav_activity_logs: "Actividad y registros",
+  activity_tab_tasks: "Tareas",
+  activity_view_now: "Ahora",
+  activity_view_history: "Historial",
 };
 
 export default es;

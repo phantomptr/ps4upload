@@ -1707,3 +1707,8 @@ select option {
   outline: 4px solid var(--color-accent);
   outline-offset: 3px;
 }
+
+/* A screen shown as a tab of another (Activity & Logs) sits in the host's page frame. */
+.app-page .app-page {
+  padding: 0;
+}

@@ -2569,6 +2569,11 @@ const th: Translations = {
   update_download_page: "หน้าดาวน์โหลด",
   update_skip_version: "ข้ามเวอร์ชันนี้",
   update_downloading_pct: "กำลังดาวน์โหลด… {percent}%",
+  activity_logs_title: "กิจกรรมและบันทึก",
+  nav_activity_logs: "กิจกรรมและบันทึก",
+  activity_tab_tasks: "งาน",
+  activity_view_now: "ตอนนี้",
+  activity_view_history: "ประวัติ",
 };
 
 export default th;

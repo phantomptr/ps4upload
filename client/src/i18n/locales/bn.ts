@@ -2569,6 +2569,11 @@ const bn: Translations = {
   update_download_page: "ডাউনলোড পেজ",
   update_skip_version: "এই ভার্সনটি বাদ দিন",
   update_downloading_pct: "ডাউনলোড হচ্ছে… {percent}%",
+  activity_logs_title: "কার্যকলাপ ও লগ",
+  nav_activity_logs: "কার্যকলাপ ও লগ",
+  activity_tab_tasks: "কাজ",
+  activity_view_now: "এখন",
+  activity_view_history: "ইতিহাস",
 };
 
 export default bn;

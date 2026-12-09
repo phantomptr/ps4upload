@@ -3,7 +3,7 @@ import { Navigate, Route, Routes, useLocation, useParams } from "react-router";
 import { RootErrorBoundary, SectionErrorBoundary } from "./components/ErrorBoundary";
 import AppShell from "./layout/AppShell";
 import About from "./screens/About";
-import Activity from "./screens/Activity";
+import ActivityLogs from "./screens/ActivityLogs";
 import Connection from "./screens/Connection";
 import BugReport from "./screens/BugReport";
 import Changelog from "./screens/Changelog";
@@ -23,7 +23,6 @@ import Files from "./screens/Files";
 import DiskUsage from "./screens/DiskUsage";
 import FAQ from "./screens/FAQ";
 import FirstRun from "./screens/FirstRun";
-import Logs from "./screens/Logs";
 import McpApi from "./screens/McpApi";
 import More from "./screens/More";
 import Payloads from "./screens/Payloads";
@@ -31,7 +30,6 @@ import Processes from "./screens/Processes";
 import Settings from "./screens/Settings";
 import Sources from "./screens/Sources";
 import Thanks from "./screens/Thanks";
-import Transfers from "./screens/Transfers";
 import Users from "./screens/Users";
 import TvHome from "./screens/Tv";
 import { gamePageLink } from "./lib/gamesTab";
@@ -47,8 +45,8 @@ export default function App() {
           <Route path="/connection" element={<Screen path="/connection"><Connection /></Screen>} />
           <Route path="/files" element={<Screen path="/files"><Files /></Screen>} />
           <Route path="/search" element={<Screen path="/search"><Search /></Screen>} />
-          <Route path="/transfers" element={<Screen path="/transfers"><Transfers /></Screen>} />
-          <Route path="/activity" element={<Screen path="/activity"><Activity /></Screen>} />
+          <Route path="/transfers" element={<Screen path="/transfers"><ActivityLogs /></Screen>} />
+          <Route path="/activity" element={<Screen path="/activity"><ActivityLogs /></Screen>} />
           <Route path="/upload" element={<Navigate to="/transfers" replace />} />
           {/* Collection and Library are tabs of Games, and a game's page is under it; Make package
               is the Workshop. The old addresses still open them (saved links, old pins). */}
@@ -72,7 +70,7 @@ export default function App() {
           <Route path="/hardware" element={<Screen path="/hardware"><Hardware /></Screen>} />
           <Route path="/processes" element={<Screen path="/processes"><Processes /></Screen>} />
           <Route path="/users" element={<Screen path="/users"><Users /></Screen>} />
-          <Route path="/logs" element={<Screen path="/logs"><Logs /></Screen>} />
+          <Route path="/logs" element={<Screen path="/logs"><ActivityLogs /></Screen>} />
           <Route path="/bug-report" element={<Screen path="/bug-report"><BugReport /></Screen>} />
           <Route path="/settings" element={<Screen path="/settings"><Settings /></Screen>} />
           <Route path="/mcp-api" element={<Screen path="/mcp-api"><McpApi /></Screen>} />

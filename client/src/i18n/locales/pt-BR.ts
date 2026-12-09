@@ -2569,6 +2569,11 @@ const ptBR: Translations = {
   update_download_page: "Página de download",
   update_skip_version: "Pular esta versão",
   update_downloading_pct: "Baixando… {percent}%",
+  activity_logs_title: "Atividade e logs",
+  nav_activity_logs: "Atividade e logs",
+  activity_tab_tasks: "Tarefas",
+  activity_view_now: "Agora",
+  activity_view_history: "Histórico",
 };
 
 export default ptBR;

@@ -2569,6 +2569,11 @@ const zhCN: Translations = {
   update_download_page: "下载页面",
   update_skip_version: "跳过此版本",
   update_downloading_pct: "正在下载… {percent}%",
+  activity_logs_title: "活动与日志",
+  nav_activity_logs: "活动与日志",
+  activity_tab_tasks: "任务",
+  activity_view_now: "正在进行",
+  activity_view_history: "历史记录",
 };
 
 export default zhCN;

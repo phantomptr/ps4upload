@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { createElement, type ReactNode } from "react";
+import { createContext, createElement, useContext, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 import { CircleHelp, Loader2, type LucideIcon } from "lucide-react";
 import { ALL_NAV_ITEMS, HELP_ITEMS, navMoved } from "../layout/navItems";
@@ -43,6 +43,10 @@ export function Card({
   );
 }
 
+/** True inside a screen shown as a tab of another (Activity & Logs): its own header gives way to
+ *  the host screen's. */
+export const EmbeddedScreen = createContext(false);
+
 /** The nav entry (and so the icon) of the screen at `pathname`: the longest address it starts
  *  with, so /games/CUSA00001 is Games. */
 function navIconFor(pathname: string): LucideIcon | undefined {
@@ -84,7 +88,9 @@ export function PageHeader({
   className?: string;
 }) {
   const { pathname } = useLocation();
+  const embedded = useContext(EmbeddedScreen);
   const Icon = icon === null ? undefined : (icon ?? navIconFor(pathname));
+  if (embedded) return null;
   return (
     <header className={clsx(compact ? "mb-1" : "mb-7", className)}>
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">

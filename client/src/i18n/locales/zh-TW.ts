@@ -2569,6 +2569,11 @@ const zhTW: Translations = {
   update_download_page: "下載頁面",
   update_skip_version: "略過此版本",
   update_downloading_pct: "正在下載… {percent}%",
+  activity_logs_title: "活動與記錄",
+  nav_activity_logs: "活動與記錄",
+  activity_tab_tasks: "工作",
+  activity_view_now: "進行中",
+  activity_view_history: "歷史記錄",
 };
 
 export default zhTW;

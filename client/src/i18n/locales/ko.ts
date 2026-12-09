@@ -2569,6 +2569,11 @@ const ko: Translations = {
   update_download_page: "다운로드 페이지",
   update_skip_version: "이 버전 건너뛰기",
   update_downloading_pct: "다운로드 중… {percent}%",
+  activity_logs_title: "활동 및 로그",
+  nav_activity_logs: "활동 및 로그",
+  activity_tab_tasks: "작업",
+  activity_view_now: "진행 중",
+  activity_view_history: "기록",
 };
 
 export default ko;

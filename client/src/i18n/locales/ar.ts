@@ -2569,6 +2569,11 @@ const ar: Translations = {
   update_download_page: "صفحة التنزيل",
   update_skip_version: "تخطَّ هذا الإصدار",
   update_downloading_pct: "جارٍ التنزيل… {percent}%",
+  activity_logs_title: "النشاط والسجلات",
+  nav_activity_logs: "النشاط والسجلات",
+  activity_tab_tasks: "المهام",
+  activity_view_now: "الآن",
+  activity_view_history: "السجل",
 };
 
 export default ar;

@@ -2569,6 +2569,11 @@ const ru: Translations = {
   update_download_page: "Страница загрузки",
   update_skip_version: "Пропустить эту версию",
   update_downloading_pct: "Загрузка… {percent}%",
+  activity_logs_title: "Активность и журналы",
+  nav_activity_logs: "Активность и журналы",
+  activity_tab_tasks: "Задачи",
+  activity_view_now: "Сейчас",
+  activity_view_history: "История",
 };
 
 export default ru;

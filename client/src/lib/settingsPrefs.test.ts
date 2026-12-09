@@ -38,15 +38,16 @@ describe("settings", () => {
     );
     // Workshop holds only Make package; Games holds Collection and Library too, so it stays.
     expect(s.hiddenNav).toEqual(["/workshop"]);
-    expect(s.pinnedNav).toEqual(["/games", "/logs"]);
+    // Logs is a tab of Activity & Logs now: its pin carries over.
+    expect(s.pinnedNav).toEqual(["/games", "/activity"]);
     expect(parseSettings(JSON.stringify({ hiddenNav: ["/collection", "/library"] })).hiddenNav).toEqual(["/games"]);
     expect(parseSettings(JSON.stringify({ hiddenNav: ["/workshop", "/nope"] })).hiddenNav).toEqual(["/workshop"]);
   });
 
   it("reads the new settings with their defaults", () => {
-    const s = parseSettings(JSON.stringify({ restAfterJobs: true, hiddenNav: ["/logs"], uiScale: 1.1 }));
+    const s = parseSettings(JSON.stringify({ restAfterJobs: true, hiddenNav: ["/cheats"], uiScale: 1.1 }));
     expect(s.restAfterJobs).toBe(true);
-    expect(s.hiddenNav).toEqual(["/logs"]);
+    expect(s.hiddenNav).toEqual(["/cheats"]);
     expect(s.uiScale).toBe(1.1);
     expect(s.whatsNewNotice).toBe(true);
     expect(parseSettings(null).restAfterJobs).toBe(false);
@@ -85,10 +86,10 @@ describe("sidebar", () => {
     const full = NAV_ITEMS.map((i) => i.to)
       .filter((to) => to !== "/settings")
       .slice(0, MAX_PINNED);
-    expect(togglePin(full, "/logs")).toEqual(full);
+    expect(togglePin(full, "/faq")).toEqual(full);
     expect(togglePin(full, full[0])).not.toContain(full[0]);
-    expect(toggleHidden([], ["/logs"], "/logs")).toEqual({ hidden: ["/logs"], pinned: [] });
-    expect(toggleHidden(["/logs"], [], "/logs")).toEqual({ hidden: [], pinned: [] });
+    expect(toggleHidden([], ["/cheats"], "/cheats")).toEqual({ hidden: ["/cheats"], pinned: [] });
+    expect(toggleHidden(["/cheats"], [], "/cheats")).toEqual({ hidden: [], pinned: [] });
   });
 });
 

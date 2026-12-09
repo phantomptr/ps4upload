@@ -2569,6 +2569,11 @@ const vi: Translations = {
   update_download_page: "Trang tải về",
   update_skip_version: "Bỏ qua phiên bản này",
   update_downloading_pct: "Đang tải xuống… {percent}%",
+  activity_logs_title: "Hoạt động & nhật ký",
+  nav_activity_logs: "Hoạt động & nhật ký",
+  activity_tab_tasks: "Tác vụ",
+  activity_view_now: "Đang chạy",
+  activity_view_history: "Lịch sử",
 };
 
 export default vi;

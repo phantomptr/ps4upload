@@ -2569,6 +2569,11 @@ const hi: Translations = {
   update_download_page: "डाउनलोड पेज",
   update_skip_version: "यह वर्ज़न छोड़ें",
   update_downloading_pct: "डाउनलोड हो रहा है… {percent}%",
+  activity_logs_title: "गतिविधि और लॉग",
+  nav_activity_logs: "गतिविधि और लॉग",
+  activity_tab_tasks: "कार्य",
+  activity_view_now: "अभी",
+  activity_view_history: "इतिहास",
 };
 
 export default hi;

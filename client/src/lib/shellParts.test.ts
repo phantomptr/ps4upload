@@ -39,7 +39,9 @@ describe("navigation", () => {
   it("sends an old address to the screen that holds it now", () => {
     expect(navMoved("/make-package")).toBe("/workshop");
     expect(navMoved("/library")).toBe("/games");
-    expect(navMoved("/logs")).toBe("/logs");
+    expect(navMoved("/logs")).toBe("/activity");
+    expect(navMoved("/transfers")).toBe("/activity");
+    expect(navMoved("/cheats")).toBe("/cheats");
   });
 
   it("finds a screen by its name here or in English", () => {

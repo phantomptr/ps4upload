@@ -2569,6 +2569,11 @@ const fa: Translations = {
   update_download_page: "صفحهٔ دانلود",
   update_skip_version: "از این نسخه بگذر",
   update_downloading_pct: "در حال دانلود… {percent}٪",
+  activity_logs_title: "فعالیت و گزارش‌ها",
+  nav_activity_logs: "فعالیت و گزارش‌ها",
+  activity_tab_tasks: "کارها",
+  activity_view_now: "اکنون",
+  activity_view_history: "تاریخچه",
 };
 
 export default fa;

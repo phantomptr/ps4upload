@@ -2569,6 +2569,11 @@ const tr: Translations = {
   update_download_page: "İndirme sayfası",
   update_skip_version: "Bu sürümü atla",
   update_downloading_pct: "İndiriliyor… %{percent}",
+  activity_logs_title: "Etkinlik ve günlükler",
+  nav_activity_logs: "Etkinlik ve günlükler",
+  activity_tab_tasks: "Görevler",
+  activity_view_now: "Şimdi",
+  activity_view_history: "Geçmiş",
 };
 
 export default tr;

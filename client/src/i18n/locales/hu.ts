@@ -2569,6 +2569,11 @@ const hu: Translations = {
   update_download_page: "Letöltési oldal",
   update_skip_version: "Ennek a verziónak a kihagyása",
   update_downloading_pct: "Letöltés… {percent}%",
+  activity_logs_title: "Tevékenység és naplók",
+  nav_activity_logs: "Tevékenység és naplók",
+  activity_tab_tasks: "Feladatok",
+  activity_view_now: "Most",
+  activity_view_history: "Előzmények",
 };
 
 export default hu;
