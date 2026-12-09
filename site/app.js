@@ -200,21 +200,6 @@ const mb = (n) => {
 const date = (iso) =>
   iso ? new Date(iso).toLocaleDateString(lang, { year: "numeric", month: "short", day: "numeric" }) : "";
 
-function normalize(list) {
-  return (list || [])
-    .filter((r) => !r.draft)
-    .map((r) => ({
-      tag: r.tag_name,
-      prerelease: !!r.prerelease,
-      published: r.published_at,
-      // A "Which file do I download?" table in a release's notes is for GitHub; this page lists
-      // the downloads itself.
-      body: (r.body || "").replace(/<!-- downloads -->[\s\S]*?<!-- \/downloads -->\s*/, ""),
-      url: r.html_url,
-      assets: (r.assets || []).map((a) => ({ name: a.name, url: a.browser_download_url, size: a.size })),
-    }));
-}
-
 async function loadReleases() {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 6000);
@@ -222,19 +207,19 @@ async function loadReleases() {
   try {
     const res = await fetch(API, { signal: ctl.signal, headers });
     if (!res.ok) throw new Error(String(res.status));
-    const list = normalize(await res.json());
+    const list = normalizeReleases(await res.json(), REPO);
     if (!list.length) throw new Error("empty");
     // A run of pre-releases can push the stable one out of the newest twelve.
     if (list.every((r) => r.prerelease)) {
       const more = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { signal: ctl.signal, headers })
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null);
-      if (more) list.push(...normalize([more]));
+      if (more) list.push(...normalizeReleases([more], REPO));
     }
     return list;
   } catch {
     const res = await fetch("releases.json", { cache: "no-cache" });
-    return normalize(await res.json());
+    return normalizeReleases(await res.json(), REPO);
   } finally {
     clearTimeout(timer);
   }

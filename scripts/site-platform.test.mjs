@@ -6,10 +6,31 @@ import vm from "node:vm";
 const context = {};
 vm.createContext(context);
 vm.runInContext(readFileSync(new URL("../site/platform.js", import.meta.url), "utf8"), context);
-const { chooseReleases, detectPlatform, pickFiles } = context;
+const { chooseReleases, detectPlatform, normalizeReleases, pickFiles } = context;
 
 // vm results come from another realm, so compare plain copies.
 const plain = (v) => JSON.parse(JSON.stringify(v));
+
+test("release metadata cannot supply its own links or path components", () => {
+  const releases = normalizeReleases([
+    { tag_name: "../other" },
+    {
+      tag_name: "v0.0.2",
+      html_url: "javascript:bad",
+      assets: [
+        { name: "../bad.zip" },
+        { name: "PS4Upload-0.0.2-win-x64.zip", browser_download_url: "javascript:bad", size: 42 },
+      ],
+    },
+  ], "phantomptr/ps4upload");
+  assert.equal(releases.length, 1);
+  assert.equal(releases[0].url, "https://github.com/phantomptr/ps4upload/releases/tag/v0.0.2");
+  assert.deepEqual(plain(releases[0].assets), [{
+    name: "PS4Upload-0.0.2-win-x64.zip",
+    url: "https://github.com/phantomptr/ps4upload/releases/download/v0.0.2/PS4Upload-0.0.2-win-x64.zip",
+    size: 42,
+  }]);
+});
 
 const names = [
   "PS4Upload-11.0.8-mac-arm64.dmg",

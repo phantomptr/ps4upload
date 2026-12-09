@@ -391,7 +391,6 @@ impl AutoBackup {
                     prune(&dir.join(&tid), &key, keep);
                 }
                 Err((_, reason, msg)) => {
-                    let _ = std::fs::remove_dir_all(&folder);
                     out.waiting
                         .push(json!({ "title_id": tid, "why": reason, "error": msg }));
                 }

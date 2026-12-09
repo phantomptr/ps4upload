@@ -23,9 +23,8 @@ const slim = (list, count) =>
       tag_name: r.tag_name,
       prerelease: r.prerelease,
       published_at: r.published_at,
-      html_url: r.html_url,
       body: r.body,
-      assets: r.assets.map((a) => ({ name: a.name, browser_download_url: a.browser_download_url, size: a.size })),
+      assets: r.assets.map((a) => ({ name: a.name, size: a.size })),
     }));
 
 async function fetchReleases(which = "?per_page=12") {

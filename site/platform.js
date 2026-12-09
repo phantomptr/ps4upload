@@ -2,6 +2,30 @@
 // access, so scripts/site-platform.test.mjs can run them; app.js calls them.
 "use strict";
 
+/** Build download links for this repository from either the live feed or the cached JSON. */
+function normalizeReleases(list, repo) {
+  const base = `https://github.com/${repo}/releases`;
+  return (Array.isArray(list) ? list : [])
+    .filter((r) => !r?.draft && typeof r?.tag_name === "string" && /^v\d+\.\d+\.\d+$/.test(r.tag_name))
+    .map((r) => ({
+      tag: r.tag_name,
+      prerelease: !!r.prerelease,
+      published: r.published_at,
+      // The website lists downloads separately from the notes.
+      body: typeof r.body === "string"
+        ? r.body.replace(/<!-- downloads -->[\s\S]*?<!-- \/downloads -->\s*/, "")
+        : "",
+      url: `${base}/tag/${r.tag_name}`,
+      assets: (Array.isArray(r.assets) ? r.assets : [])
+        .filter((a) => typeof a?.name === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(a.name))
+        .map((a) => ({
+          name: a.name,
+          url: `${base}/download/${r.tag_name}/${a.name}`,
+          size: a.size,
+        })),
+    }));
+}
+
 /** The release to offer first: the newest stable one (pre-releases are still being checked on
  *  real hardware), and the newer pre-release when there is one. A stable release with no files
  *  yet (it is being published right now) is passed over for the one before it, so the download
