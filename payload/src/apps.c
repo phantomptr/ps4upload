@@ -108,6 +108,18 @@ static int foreground_user(void) {
     return (u > 0 && (uint32_t)u != 0xFFFFFFFFu) ? u : -1;
 }
 
+void apps_sony_lock(void) { pthread_mutex_lock(&g_sony); }
+void apps_sony_unlock(void) { pthread_mutex_unlock(&g_sony); }
+
+int apps_foreground_user(int32_t *user) {
+    int u;
+    pthread_mutex_lock(&g_sony);
+    u = foreground_user();
+    pthread_mutex_unlock(&g_sony);
+    *user = u;
+    return u > 0 ? 0 : -1;
+}
+
 int apps_launch(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len) {
     char tid[16];
     lnc_param_t p;

@@ -7,7 +7,6 @@
 #include <string.h>
 
 #ifndef REG_SCAN_HOST_TEST
-#include <pthread.h>
 #include <time.h>
 #endif
 
@@ -230,15 +229,6 @@ static void put(buf_t *b, const char *fmt, ...) {
     b->at += (size_t)k;
 }
 
-static uint32_t fnv1a(const uint8_t *p, size_t n) {
-    uint32_t h = 2166136261u;
-    for (size_t i = 0; i < n; i++) {
-        h ^= p[i];
-        h *= 16777619u;
-    }
-    return h;
-}
-
 /* A string value as JSON: printable ASCII as is, quotes and backslashes escaped, anything else
  * \u00XX (registry strings are short UTF-8 or ASCII; the engine shows them, nothing parses them). */
 static void put_json_string(buf_t *b, const char *s, size_t n) {
@@ -392,10 +382,9 @@ int reg_scan_json(const reg_scan_ops_t *ops, const char *body, size_t n, char *o
             put(&b, "%s{\"key\":%u,\"type\":\"%s\"", found ? "," : "", (unsigned)key,
                 type == 'i' ? "int" : type == 's' ? "str" : "bin");
             if (reg_scan_redacted(key, type == 'i')) {
-                uint32_t h = type == 'i' ? fnv1a((const uint8_t *)&ival, sizeof ival)
-                                         : fnv1a((const uint8_t *)val, vlen);
-                put(&b, ",\"redacted\":true,\"size\":%u,\"hash\":\"%08x\"}",
-                    (unsigned)(type == 'i' ? 4 : vlen), (unsigned)h);
+                /* Nothing derived from the value either: a hash of a few-digit passcode is the
+                 * passcode. */
+                put(&b, ",\"redacted\":true,\"size\":%u}", (unsigned)(type == 'i' ? 4 : vlen));
             } else if (type == 'i') {
                 put(&b, ",\"value\":%d}", ival);
             } else if (type == 's') {
@@ -429,11 +418,12 @@ int reg_scan_json(const reg_scan_ops_t *ops, const char *body, size_t n, char *o
 
 #ifndef REG_SCAN_HOST_TEST
 /* libSceRegMgr, linked (rp_account.c reads the same way). Reads only: no set is declared here. */
+#include "accounts.h"
+
 int sceRegMgrGetInt(uint32_t key, int32_t *val);
 int sceRegMgrGetStr(uint32_t key, char *buf, uint32_t size);
 int sceRegMgrGetBin(uint32_t key, void *buf, uint32_t size);
 
-static pthread_mutex_t g_reg = PTHREAD_MUTEX_INITIALIZER;
 
 static int con_get_int(uint32_t key, int *val, uint32_t *rc) {
     int32_t v = 0;
@@ -460,11 +450,12 @@ static int con_get_bin(uint32_t key, void *buf, size_t size, uint32_t *rc) {
     *rc = (uint32_t)r;
     return r == 0 ? 0 : -1;
 }
+/* The helper's one registry lock (accounts.c): a scan never reads half of an activation. */
 static void con_lock(void) {
-    pthread_mutex_lock(&g_reg);
+    acc_reg_lock();
 }
 static void con_unlock(void) {
-    pthread_mutex_unlock(&g_reg);
+    acc_reg_unlock();
 }
 static long long con_now_ms(void) {
     struct timespec ts;

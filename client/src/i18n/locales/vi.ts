@@ -1841,7 +1841,7 @@ const vi: Translations = {
   install_cancel_unknown: "Trình hỗ trợ không còn biết lần cài này (nó đã khởi động lại). Hãy hủy trên PS4 trong Notifications › Downloads.",
   // The registry, read only
   reg_title: "Tìm một cài đặt trong registry",
-  reg_hint: "Để tìm khóa registry nào chứa một cài đặt của PS4: đọc cài đặt, đổi một cài đặt trên PS4, rồi xem những gì đã đổi. Chỉ đọc: không có gì trên PS4 bị thay đổi. Mật khẩu, ID tài khoản và khóa chỉ hiện dưới dạng một mã ngắn.",
+  reg_hint: "Để tìm khóa registry nào chứa một cài đặt của PS4: đọc cài đặt, đổi một cài đặt trên PS4, rồi xem những gì đã đổi. Chỉ đọc: không có gì trên PS4 bị thay đổi. Mật khẩu, ID tài khoản và khóa không bao giờ được hiện, nên thay đổi của chúng cũng không hiện ở đây.",
   reg_snapshot: "Đọc cài đặt",
   reg_diff: "Những gì đã đổi",
   reg_reading: "Đang đọc cài đặt của PS4… việc này có thể mất một hai phút.",
@@ -2094,6 +2094,8 @@ const vi: Translations = {
   users_undo_confirm: "ID tài khoản của người dùng và hai cài đặt còn lại trở về như trong bản sao lưu.",
   users_undone: "Đã khôi phục cài đặt tài khoản cũ.",
   err_already_activated: "Người dùng này đã có ID tài khoản (có thể của tài khoản PSN). Không có gì thay đổi.",
+  err_user_changed: "Hiện có người dùng khác ở ô đó. Hãy làm mới danh sách và thử lại. Không có gì thay đổi.",
+  err_rollback_failed: "PS4 không nhận thay đổi, và không thể đặt lại toàn bộ cài đặt tài khoản cũ. Dùng Hoàn tác trên bản sao lưu mới nhất của người dùng này để đặt lại.",
   activity_kind_account_activate: "Đã kích hoạt người dùng",
   activity_kind_account_restore: "Đã khôi phục cài đặt tài khoản",
   // Console backup and missing games

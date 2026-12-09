@@ -1841,7 +1841,7 @@ const it: Translations = {
   install_cancel_unknown: "L'assistente non conosce più questa installazione (è stato riavviato). Annullala sulla PS4 in Notifiche › Download.",
   // The registry, read only
   reg_title: "Trova un'impostazione nel registro",
-  reg_hint: "Per scoprire quale chiave del registro contiene un'impostazione della PS4: leggi le impostazioni, cambia un'impostazione sulla PS4, poi guarda cosa è cambiato. Solo lettura: sulla PS4 non viene cambiato nulla. Password, ID account e chiavi appaiono solo come un codice breve.",
+  reg_hint: "Per scoprire quale chiave del registro contiene un'impostazione della PS4: leggi le impostazioni, cambia un'impostazione sulla PS4, poi guarda cosa è cambiato. Solo lettura: sulla PS4 non viene cambiato nulla. Password, ID account e chiavi non vengono mai mostrati, quindi anche le loro modifiche non compaiono qui.",
   reg_snapshot: "Leggi le impostazioni",
   reg_diff: "Cosa è cambiato",
   reg_reading: "Lettura delle impostazioni della PS4… può richiedere un paio di minuti.",
@@ -2094,6 +2094,8 @@ const it: Translations = {
   users_undo_confirm: "L'ID account dell'utente e le sue altre due impostazioni tornano a quanto contenuto nel backup.",
   users_undone: "Le vecchie impostazioni dell'account sono state ripristinate.",
   err_already_activated: "Questo utente ha già un ID account (forse quello di un account PSN). Non è stato cambiato nulla.",
+  err_user_changed: "Ora in quello slot c’è un altro utente. Aggiorna l’elenco e riprova. Non è stato cambiato nulla.",
+  err_rollback_failed: "La PS4 non ha accettato la modifica e non è stato possibile ripristinare tutte le vecchie impostazioni dell’account. Usa Annulla sul backup più recente di questo utente per ripristinarle.",
   activity_kind_account_activate: "Utente attivato",
   activity_kind_account_restore: "Impostazioni account ripristinate",
   // Console backup and missing games

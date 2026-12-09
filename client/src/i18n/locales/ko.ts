@@ -1841,7 +1841,7 @@ const ko: Translations = {
   install_cancel_unknown: "헬퍼가 이 설치를 더 이상 알지 못합니다(다시 시작됨). PS4의 알림 › 다운로드에서 취소하세요.",
   // The registry, read only
   reg_title: "레지스트리에서 설정 찾기",
-  reg_hint: "PS4 설정이 어느 레지스트리 키에 있는지 찾으려면: 설정을 읽고, PS4에서 설정 하나를 바꾼 다음, 무엇이 바뀌었는지 확인하세요. 읽기만 합니다: PS4에서는 아무것도 바뀌지 않습니다. 비밀번호, 계정 ID, 키는 짧은 코드로만 표시됩니다.",
+  reg_hint: "PS4 설정이 어느 레지스트리 키에 있는지 찾으려면: 설정을 읽고, PS4에서 설정 하나를 바꾼 다음, 무엇이 바뀌었는지 확인하세요. 읽기만 합니다: PS4에서는 아무것도 바뀌지 않습니다. 비밀번호, 계정 ID, 키는 표시하지 않으므로 그 변경도 여기에 나타나지 않습니다.",
   reg_snapshot: "설정 읽기",
   reg_diff: "바뀐 항목",
   reg_reading: "PS4 설정을 읽는 중… 1~2분 걸릴 수 있습니다.",
@@ -2094,6 +2094,8 @@ const ko: Translations = {
   users_undo_confirm: "사용자의 계정 ID와 다른 두 설정이 백업에 있는 값으로 돌아갑니다.",
   users_undone: "이전 계정 설정으로 되돌렸습니다.",
   err_already_activated: "이 사용자에게는 이미 계정 ID가 있습니다(PSN 계정의 ID일 수 있음). 아무것도 바꾸지 않았습니다.",
+  err_user_changed: "이제 그 슬롯에는 다른 사용자가 있습니다. 목록을 새로 고친 뒤 다시 시도하세요. 아무것도 바꾸지 않았습니다.",
+  err_rollback_failed: "PS4가 변경을 받아들이지 않았고, 이전 계정 설정을 모두 되돌리지 못했습니다. 이 사용자의 가장 최근 백업에서 “되돌리기”를 사용해 되돌리세요.",
   activity_kind_account_activate: "사용자 활성화됨",
   activity_kind_account_restore: "계정 설정 되돌림",
   // Console backup and missing games

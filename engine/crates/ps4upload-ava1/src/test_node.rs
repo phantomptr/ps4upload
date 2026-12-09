@@ -456,7 +456,7 @@ fn handle_text(method: u16, body: &[u8], state: &Mutex<NodeState>) -> Option<Rpc
                     entries.push(
                         json!({ "key": 0x0780_0100u32, "type": "int", "value": 268_435_456 }),
                     );
-                    entries.push(json!({ "key": 0x0780_0400u32, "type": "bin", "redacted": true, "size": 8, "hash": "0badf00d" }));
+                    entries.push(json!({ "key": 0x0780_0400u32, "type": "bin", "redacted": true, "size": 8 }));
                 }
             }
             let next = if skip == 0 && q.contains(":0x7800000") {
@@ -492,9 +492,26 @@ fn handle_text(method: u16, body: &[u8], state: &Mutex<NodeState>) -> Option<Rpc
                     json!({ "ok": false, "err": "no_user", "key": "0x07800100", "code": "0x00000000" }),
                 ));
             }
+            if b["user_id"]
+                .as_u64()
+                .is_some_and(|u| u != 0x1000_0000 + slot as u64)
+            {
+                return Some(text(
+                    json!({ "ok": false, "err": "changed", "key": "0x07800100", "code": "0x00000000" }),
+                ));
+            }
             let before = view(&acc[slot - 1]);
             let a = &mut acc[slot - 1];
             match b["op"].as_str() {
+                // This id: the PS4 refuses the flag and the id written first cannot be put back.
+                Some("activate") if b["account_id"] == "00000000000000ff" => {
+                    a.0 = Some("00000000000000ff".into());
+                    return Some(text(
+                        json!({ "ok": false, "err": "refused", "key": "0x07800800",
+                        "code": "0x800d0201", "slot": slot, "user_id": 0x1000_0000 + slot,
+                        "before": before, "rolled_back": false }),
+                    ));
+                }
                 Some("activate") => {
                     a.0 = b["account_id"].as_str().map(String::from);
                     a.1 = Some("np".into());

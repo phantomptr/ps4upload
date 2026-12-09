@@ -174,6 +174,9 @@ int main(void) {
     memset(reg[add(0x07810500u, 2)].b, 0x22, 8);
     reg[add(0x07820100u, 0)].i = 0x10000003;
     snprintf(reg[add(125874188u, 1)].s, 80, "SlotOne");      /* slot 1's online id */
+    /* slot 1's sign-in id: its backup row is longer than a short line buffer, and a piece of it
+     * starts with 'f' (the 25th byte, 'o' = 0x6f): the backup's slot must still be found. */
+    snprintf(reg[add(125830656u, 1)].s, 80, "abcdefghijklmnopqrstuvwxoz@example.com");
     add(125874188u + 0x10000u, 1);                           /* slot 2's: readable, empty */
     reg[add(125874185u + 0x10000u, 0)].i = 0;                /* slot 2's sub account */
     reg[add(125830144u + 0x10000u, 0)].i = 7;                /* slot 2's auto login */

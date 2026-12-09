@@ -2,8 +2,10 @@
 #include "path_policy.h"
 
 #include <limits.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
 #include "config.h"
 
@@ -18,6 +20,15 @@ static const char *const WRITE_ROOTS[] = {
 };
 
 #define COUNT(a) (sizeof(a) / sizeof((a)[0]))
+
+#ifdef PATH_POLICY_HOST_TEST
+/* One more write root for the host test: a temporary folder where it makes links. */
+static const char *g_test_root;
+void path_policy_test_root(const char *root) { g_test_root = root; }
+#endif
+
+/* 1 when p is inside a writable root (never the root itself), on its spelling alone. */
+static int in_write_root(const char *p);
 
 /* 1 when p is `root` or below it, compared on whole components (trailing slashes of p ignored). */
 static int under(const char *p, const char *root, int strictly) {
@@ -79,6 +90,35 @@ static int real_of(const char *p, char *real) {
     }
 }
 
+/* Where `p` really leads, links resolved: its realpath, or for a path that does not exist yet the
+ * realpath of its deepest existing ancestor joined with the rest. 0, or -1 when it cannot be
+ * judged: the last name is a link to nothing (a write through it lands wherever it points), or
+ * the result does not fit. */
+static int canonical_of(const char *p, char *out, size_t cap) {
+    char tmp[PATH_MAX], res[PATH_MAX];
+    struct stat st;
+    size_t n = strlen(p);
+    int w;
+    if (n >= sizeof tmp) return -1;
+    if (realpath(p, res)) {
+        w = snprintf(out, cap, "%s", res);
+        return w < 0 || (size_t)w >= cap ? -1 : 0;
+    }
+    if (lstat(p, &st) == 0 && S_ISLNK(st.st_mode)) return -1;
+    memcpy(tmp, p, n + 1);
+    for (;;) {
+        char *slash = strrchr(tmp, '/');
+        if (!slash || slash == tmp) { /* nothing below "/" exists: the path is its own answer */
+            w = snprintf(out, cap, "%s", p);
+            return w < 0 || (size_t)w >= cap ? -1 : 0;
+        }
+        *slash = 0;
+        if (realpath(tmp, res)) break;
+    }
+    w = strcmp(res, "/") == 0 ? snprintf(out, cap, "%s", p + strlen(tmp)) : snprintf(out, cap, "%s%s", res, p + strlen(tmp));
+    return w < 0 || (size_t)w >= cap ? -1 : 0;
+}
+
 /* The trust store reached through a link: the real path lies inside it. */
 static int real_inside_store(const char *p) {
     char real[PATH_MAX];
@@ -101,8 +141,9 @@ static int tree_refused_raw(const char *p) {
 int path_tree_op_refused(const char *p) {
     char real[PATH_MAX];
     if (tree_refused_raw(p)) return 1;
-    /* the same question about where `p` really leads, when it exists */
-    return realpath(p, real) != NULL && tree_refused_raw(real);
+    /* the same question about where `p` really leads (through its parent's links for a new name);
+     * a link to nothing cannot be judged: refused */
+    return canonical_of(p, real, sizeof real) != 0 || tree_refused_raw(real);
 }
 
 /* /user/home/<8 hex>/savedata/<4 capitals><5 digits>: 1 for that folder, 2 for a name directly
@@ -136,13 +177,24 @@ int path_in_saves(const char *p) {
     return p && strncmp(p, "/user/home/", 11) == 0 && strstr(p, "/savedata") != NULL;
 }
 
-int path_may_write(const char *p) {
+static int in_write_root(const char *p) {
     size_t i;
+#ifdef PATH_POLICY_HOST_TEST
+    if (g_test_root && under(p, g_test_root, 1)) return 1;
+#endif
+    for (i = 0; i < COUNT(WRITE_ROOTS); i++)
+        if (under(p, WRITE_ROOTS[i], 1)) return 1;
+    return 0;
+}
+
+int path_may_write(const char *p) {
+    char real[PATH_MAX];
     if (!path_is_clean(p) || path_in_protected(p)) return 0;
     if (path_save_target(p)) return 1;
-    for (i = 0; i < COUNT(WRITE_ROOTS); i++)
-        if (under(p, WRITE_ROOTS[i], 1)) return !real_inside_store(p);
-    return 0;
+    if (!in_write_root(p)) return 0;
+    /* Where it really leads must be inside a writable root too: an existing link (the name itself
+     * or a folder above it) cannot take a write out of them, or into the trust store. */
+    return canonical_of(p, real, sizeof real) == 0 && in_write_root(real) && !path_in_protected(real);
 }
 
 int path_may_read(const char *p, int unsafe_read) {

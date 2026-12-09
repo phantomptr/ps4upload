@@ -1841,7 +1841,7 @@ const pl: Translations = {
   install_cancel_unknown: "Pomocnik nie zna już tej instalacji (został uruchomiony ponownie). Anuluj ją na PS4 w Powiadomienia › Pobierane.",
   // The registry, read only
   reg_title: "Znajdź ustawienie w rejestrze",
-  reg_hint: "Aby sprawdzić, który klucz rejestru przechowuje ustawienie PS4: odczytaj ustawienia, zmień jedno ustawienie na PS4, a potem zobacz, co się zmieniło. Tylko odczyt: na PS4 nic nie jest zmieniane. Hasła, identyfikatory kont i klucze są pokazywane tylko jako krótki kod.",
+  reg_hint: "Aby sprawdzić, który klucz rejestru przechowuje ustawienie PS4: odczytaj ustawienia, zmień jedno ustawienie na PS4, a potem zobacz, co się zmieniło. Tylko odczyt: na PS4 nic nie jest zmieniane. Hasła, identyfikatory kont i klucze nigdy nie są pokazywane, więc ich zmiany też się tu nie pojawiają.",
   reg_snapshot: "Odczytaj ustawienia",
   reg_diff: "Co się zmieniło",
   reg_reading: "Odczytywanie ustawień PS4… może to potrwać minutę lub dwie.",
@@ -2094,6 +2094,8 @@ const pl: Translations = {
   users_undo_confirm: "ID konta użytkownika i dwa pozostałe ustawienia wracają do stanu z kopii zapasowej.",
   users_undone: "Stare ustawienia konta zostały przywrócone.",
   err_already_activated: "Ten użytkownik ma już ID konta (może z konta PSN). Nic nie zostało zmienione.",
+  err_user_changed: "W tym miejscu jest teraz inny użytkownik. Odśwież listę i spróbuj ponownie. Nic nie zostało zmienione.",
+  err_rollback_failed: "PS4 nie przyjęło zmiany i nie udało się przywrócić wszystkich starych ustawień konta. Użyj Cofnij przy najnowszej kopii tego użytkownika, aby je przywrócić.",
   activity_kind_account_activate: "Użytkownik aktywowany",
   activity_kind_account_restore: "Ustawienia konta przywrócone",
   // Console backup and missing games

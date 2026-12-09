@@ -37,7 +37,9 @@ SRCS := src/main.c src/start_trace.c src/notify.c src/notify_ring.c src/notify_r
         src/elevate.c src/proc_self.c src/heap.c src/plog.c src/apps.c src/apps_json.c src/install.c src/pkg_header.c src/rp_account.c src/proc_rules.c src/proc_list.c src/usb_eject.c src/reg_scan.c src/sys_log.c src/fan.c src/inflate.c src/zip_index.c src/zip_extract.c src/accounts.c src/np_signin.c src/users_manage.c src/path_policy.c src/mgmt_fs.c src/fs_commit.c src/fs_delete.c src/ava1_glue.c
 
 INCLUDES := -Isrc -Igen -I$(AVA1) -I$(AVA1)/gen -I$(BLAKE3_DIR) -I$(MONO_DIR)
-CFLAGS := -Wall -Wextra -Werror -g $(INCLUDES) -DPS4UPLOAD_VERSION='"$(VERSION)"'
+# NDEBUG: a release build. An assert (AVA1's, BLAKE3's) that fired would abort the whole process,
+# and in GoldHEN's shared process that ends every other payload too.
+CFLAGS := -Wall -Wextra -Werror -g -DNDEBUG $(INCLUDES) -DPS4UPLOAD_VERSION='"$(VERSION)"'
 # The helper's and AVA1's allocations go to the helper's own pool (src/heap.h); heap.c itself calls libc's.
 HEAP_RENAMES := -Dmalloc=heap_malloc -Dcalloc=heap_calloc -Drealloc=heap_realloc -Dfree=heap_free \
                 -Dposix_memalign=heap_posix_memalign
@@ -47,7 +49,7 @@ AVA1_CFLAGS = $(CFLAGS) $(HEAP_RENAMES) -O2 \
     -DAVA1_LOG_SMALL_OFF_FLAG='"/data/ps4upload/debug/ava1-log-small-off"' \
     -DAVA1_PREALLOC_REOPEN_OFF_FLAG='"/data/ps4upload/debug/ava1-prealloc-reopen-off"'
 # Third-party code is not held to our -Werror policy.
-THIRD_CFLAGS := -O2 -g0 -I$(BLAKE3_DIR) -I$(MONO_DIR)
+THIRD_CFLAGS := -O2 -g0 -DNDEBUG -I$(BLAKE3_DIR) -I$(MONO_DIR)
 
 LIBS := -lpthread -lSceSystemService -lSceUserService -lSceAppInstUtil -lSceRegMgr
 
@@ -112,7 +114,7 @@ $(HELLO): hello/hello.c src/notify.c src/notify_ring.c src/proc_self.c src/notif
 HOST_CC ?= cc
 host-test:
 	@mkdir -p build/host
-	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o build/host/path_policy_test tests/path_policy_test.c src/path_policy.c
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -DPATH_POLICY_HOST_TEST -o build/host/path_policy_test tests/path_policy_test.c src/path_policy.c
 	./build/host/path_policy_test
 	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o build/host/plog_selftest tests/plog_selftest.c src/plog.c
 	./build/host/plog_selftest

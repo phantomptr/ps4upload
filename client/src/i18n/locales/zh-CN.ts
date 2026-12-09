@@ -1841,7 +1841,7 @@ const zhCN: Translations = {
   install_cancel_unknown: "助手已不知道这次安装（它已重新启动）。请在 PS4 的“通知 › 下载”中取消。",
   // The registry, read only
   reg_title: "在注册表中查找设置",
-  reg_hint: "用来找出 PS4 的某项设置保存在哪个注册表键中：先读取设置，在 PS4 上更改一项设置，然后查看有什么变化。只读：不会更改 PS4 上的任何内容。密码、账户 ID 和密钥只显示为一个简短代码。",
+  reg_hint: "用来找出 PS4 的某项设置保存在哪个注册表键中：先读取设置，在 PS4 上更改一项设置，然后查看有什么变化。只读：不会更改 PS4 上的任何内容。密码、账户 ID 和密钥从不显示，因此它们的变化也不会出现在这里。",
   reg_snapshot: "读取设置",
   reg_diff: "有什么变化",
   reg_reading: "正在读取 PS4 的设置… 可能需要一两分钟。",
@@ -2094,6 +2094,8 @@ const zhCN: Translations = {
   users_undo_confirm: "该用户的账号 ID 和另外两项设置会恢复为备份中的内容。",
   users_undone: "旧的账号设置已恢复。",
   err_already_activated: "这个用户已经有账号 ID（可能是 PSN 账号的）。没有做任何更改。",
+  err_user_changed: "现在该位置是另一个用户。请刷新列表后重试。没有做任何更改。",
+  err_rollback_failed: "PS4 没有接受这次更改，旧的账号设置也没能全部恢复。请对该用户最新的备份使用“撤销”来恢复。",
   activity_kind_account_activate: "已激活用户",
   activity_kind_account_restore: "已恢复账号设置",
   // Console backup and missing games

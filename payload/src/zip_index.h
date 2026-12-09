@@ -8,6 +8,10 @@
 #include <stdint.h>
 
 #define ZIP_NAME_MAX 512
+/* Caps on what one extract takes on: more entries, or more bytes in all, is refused before
+ * anything is written. */
+#define ZIP_MAX_ENTRIES (1ull << 20)
+#define ZIP_MAX_TOTAL (1ull << 44) /* 16 TiB */
 
 /* Reads exactly n bytes at `off`: 0, or -1. */
 typedef int (*zip_read_fn)(void *ctx, uint64_t off, void *buf, size_t n);
@@ -52,5 +56,13 @@ const char *zip_entry_refusal(const zip_entry_t *e);
  * zip_name_ok or the result does not fit. Every path the extract writes is made here, in both
  * passes, so a zip that changes between the check and the write is checked again. */
 int zip_entry_path(const char *dest, const char *name, char *out, size_t cap);
+
+/* Adds an entry's size to *total: 0, or -1 (total left as it was) when the sum would wrap or pass
+ * ZIP_MAX_TOTAL. */
+int zip_total_add(uint64_t *total, uint64_t add);
+
+/* 1 when n more bytes fit an entry that declared `limit` bytes and already has `written`. The
+ * extract stops an entry whose data inflates past what it declared. */
+int zip_out_fits(uint64_t written, uint64_t n, uint64_t limit);
 
 #endif

@@ -1841,7 +1841,7 @@ const tr: Translations = {
   install_cancel_unknown: "Yardımcı bu yüklemeyi artık tanımıyor (yeniden başlatıldı). PS4'te Bildirimler › İndirmeler altından iptal et.",
   // The registry, read only
   reg_title: "Kayıt defterinde bir ayar bul",
-  reg_hint: "Bir PS4 ayarının hangi kayıt defteri anahtarında tutulduğunu bulmak için: ayarları oku, PS4'te bir ayarı değiştir, sonra neyin değiştiğine bak. Yalnızca okur: PS4'te hiçbir şey değiştirilmez. Parolalar, hesap kimlikleri ve anahtarlar yalnızca kısa bir kod olarak görünür.",
+  reg_hint: "Bir PS4 ayarının hangi kayıt defteri anahtarında tutulduğunu bulmak için: ayarları oku, PS4'te bir ayarı değiştir, sonra neyin değiştiğine bak. Yalnızca okur: PS4'te hiçbir şey değiştirilmez. Parolalar, hesap kimlikleri ve anahtarlar hiç gösterilmez, bu yüzden onlardaki değişiklikler de burada görünmez.",
   reg_snapshot: "Ayarları oku",
   reg_diff: "Ne değişti",
   reg_reading: "PS4'ün ayarları okunuyor… bu bir iki dakika sürebilir.",
@@ -2094,6 +2094,8 @@ const tr: Translations = {
   users_undo_confirm: "Kullanıcının hesap kimliği ve diğer iki ayarı yedekteki haline döner.",
   users_undone: "Eski hesap ayarları geri getirildi.",
   err_already_activated: "Bu kullanıcının zaten bir hesap kimliği var (belki bir PSN hesabına ait). Hiçbir şey değiştirilmedi.",
+  err_user_changed: "O yuvada artık başka bir kullanıcı var. Listeyi yenileyip tekrar dene. Hiçbir şey değiştirilmedi.",
+  err_rollback_failed: "PS4 değişikliği kabul etmedi ve eski hesap ayarlarının hepsi geri konamadı. Geri koymak için bu kullanıcının en yeni yedeğinde “Geri al” düğmesini kullan.",
   activity_kind_account_activate: "Kullanıcı etkinleştirildi",
   activity_kind_account_restore: "Hesap ayarları geri getirildi",
   // Console backup and missing games

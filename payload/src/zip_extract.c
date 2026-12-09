@@ -35,6 +35,7 @@ typedef struct {
     uint64_t in_off;
     uint32_t crc;
     uint64_t written;
+    uint64_t limit; /* the entry's declared size: inflating past it stops the entry (EFBIG) */
     int write_errno;
     inflate_t inf; /* 97 KiB: the job's, from the pool */
     uint8_t buf[COPY_BUF];
@@ -102,6 +103,10 @@ static int flush(void *ctx, const uint8_t *p, size_t n) {
     x_t *x = ctx;
     size_t done = 0;
     if (ava1_op_cancelled(x->c)) return 1;
+    if (!zip_out_fits(x->written, n, x->limit)) { /* more data than the entry declared: a zip bomb */
+        x->write_errno = EFBIG;
+        return 1;
+    }
     while (done < n) {
         ssize_t w = write(x->out_fd, p + done, n - done);
         if (w < 0 && errno == EINTR) continue;
@@ -141,6 +146,7 @@ static int write_entry(x_t *x, const zip_entry_t *e, const char *path) {
     x->in_left = e->csize;
     x->crc = 0;
     x->written = 0;
+    x->limit = e->usize;
     x->write_errno = 0;
     if (e->method == 0) {
         while (x->in_left > 0 && rc == AVA1_STATUS_OK) {
@@ -167,7 +173,10 @@ static int write_entry(x_t *x, const zip_entry_t *e, const char *path) {
         rc = AVA1_ERR_IO;
     }
     if (rc == AVA1_STATUS_OK && fsync(x->out_fd) != 0 && errno != EINVAL && errno != EOPNOTSUPP) x->write_errno = errno;
-    if (x->write_errno) {
+    if (x->write_errno == EFBIG) {
+        ava1_op_message(x->c, "zip_damaged: %s", e->name);
+        rc = AVA1_ERR_IO;
+    } else if (x->write_errno) {
         ava1_op_message(x->c, "zip_write_failed: %s: %s", e->name, strerror(x->write_errno));
         rc = (x->write_errno == ENOSPC || x->write_errno == EDQUOT) ? AVA1_ERR_NO_SPACE : AVA1_ERR_IO;
     }
@@ -194,6 +203,10 @@ static int check_all(x_t *x, const zip_dir_t *dir, uint64_t *files, uint64_t *by
     zip_entry_t e;
     char path[X_PATH_MAX + 260];
     *files = *bytes = 0;
+    if (dir->entries > ZIP_MAX_ENTRIES) {
+        ava1_op_message(x->c, "zip_too_many_files: %llu", (unsigned long long)dir->entries);
+        return AVA1_ERR_PROTOCOL;
+    }
     for (i = 0; i < dir->entries; i++) {
         const char *why;
         struct stat st;
@@ -214,8 +227,11 @@ static int check_all(x_t *x, const zip_dir_t *dir, uint64_t *files, uint64_t *by
             ava1_op_message(x->c, "zip_exists: %s", e.name);
             return AVA1_ERR_EXISTS;
         }
+        if (zip_total_add(bytes, e.usize) != 0) {
+            ava1_op_message(x->c, "zip_too_big: %s", e.name);
+            return AVA1_ERR_PROTOCOL;
+        }
         (*files)++;
-        *bytes += e.usize;
     }
     return AVA1_STATUS_OK;
 }
@@ -226,7 +242,7 @@ static int op_extract(void *arg, ava1_op_ctx_t *c, const uint8_t *args, size_t n
     zip_dir_t dir;
     struct stat st;
     struct statvfs vfs;
-    uint64_t files, bytes, pos, end, i, room, reserve;
+    uint64_t files, bytes, pos, end, i, room, reserve, left;
     zip_entry_t e;
     int rc = AVA1_STATUS_OK, r;
     size_t len;
@@ -282,7 +298,7 @@ static int op_extract(void *arg, ava1_op_ctx_t *c, const uint8_t *args, size_t n
         uint64_t total = (uint64_t)vfs.f_blocks * bs;
         room = (int64_t)vfs.f_bavail > 0 ? (uint64_t)vfs.f_bavail * bs : 0;
         reserve = total / 64 < RESERVE_CAP ? total / 64 : RESERVE_CAP;
-        if (bytes + reserve > room) {
+        if (reserve > room || bytes > room - reserve) {
             ava1_op_message(c, "zip_no_space: needs %llu bytes, %llu free", (unsigned long long)bytes,
                             (unsigned long long)room);
             rc = AVA1_ERR_NO_SPACE;
@@ -293,6 +309,7 @@ static int op_extract(void *arg, ava1_op_ctx_t *c, const uint8_t *args, size_t n
     ava1_op_message(c, "extracting");
     pos = dir.cd_offset;
     end = dir.cd_offset + dir.cd_size;
+    left = bytes; /* a zip changed after the check pass cannot write more than was checked */
     for (i = 0; i < dir.entries && rc == AVA1_STATUS_OK; i++) {
         char path[X_PATH_MAX + 260];
         if (ava1_op_cancelled(c)) {
@@ -312,6 +329,12 @@ static int op_extract(void *arg, ava1_op_ctx_t *c, const uint8_t *args, size_t n
             }
             continue;
         }
+        if (e.usize > left) {
+            ava1_op_message(c, "zip_damaged: %s", e.name);
+            rc = AVA1_ERR_IO;
+            break;
+        }
+        left -= e.usize;
         rc = write_entry(x, &e, path);
         if (rc == AVA1_STATUS_OK) ava1_op_add(c, 1, 0);
     }

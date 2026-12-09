@@ -1841,7 +1841,7 @@ const ptBR: Translations = {
   install_cancel_unknown: "O assistente não conhece mais esta instalação (ele foi reiniciado). Cancele no PS4 em Notificações › Downloads.",
   // The registry, read only
   reg_title: "Encontrar uma configuração no registro",
-  reg_hint: "Para descobrir qual chave do registro guarda uma configuração do PS4: leia as configurações, mude uma configuração no PS4 e depois veja o que mudou. Só leitura: nada é alterado no PS4. Senhas, IDs de conta e chaves aparecem só como um código curto.",
+  reg_hint: "Para descobrir qual chave do registro guarda uma configuração do PS4: leia as configurações, mude uma configuração no PS4 e depois veja o que mudou. Só leitura: nada é alterado no PS4. Senhas, IDs de conta e chaves nunca são mostrados, então as mudanças neles também não aparecem aqui.",
   reg_snapshot: "Ler as configurações",
   reg_diff: "O que mudou",
   reg_reading: "Lendo as configurações do PS4… isso pode levar um ou dois minutos.",
@@ -2094,6 +2094,8 @@ const ptBR: Translations = {
   users_undo_confirm: "O ID de conta do usuário e suas outras duas configurações voltam ao que está no backup.",
   users_undone: "As configurações antigas da conta voltaram.",
   err_already_activated: "Este usuário já tem um ID de conta (talvez de uma conta PSN). Nada foi alterado.",
+  err_user_changed: "Agora há outro usuário nesse slot. Atualize a lista e tente de novo. Nada foi alterado.",
+  err_rollback_failed: "O PS4 não aceitou a mudança, e não foi possível restaurar todas as configurações antigas da conta. Use Desfazer no backup mais recente deste usuário para restaurá-las.",
   activity_kind_account_activate: "Usuário ativado",
   activity_kind_account_restore: "Configurações da conta restauradas",
   // Console backup and missing games

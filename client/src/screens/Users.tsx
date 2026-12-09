@@ -188,7 +188,11 @@ function UsersView({ ps4 }: { ps4: SavedConsole }) {
         <ActivateDialog
           addr={ps4.addr}
           user={ask}
-          onClose={() => setAsk(null)}
+          onClose={() => {
+            setAsk(null);
+            // A failed try may have left a backup to undo with: show it.
+            void load();
+          }}
           onDone={(text) => {
             setAsk(null);
             setNotice(text);
@@ -255,7 +259,7 @@ function ActivateDialog({
     const { start, finish } = useActivity.getState();
     const act = start("account_activate", user.name || `slot ${user.slot}`, { addr });
     try {
-      const r = await activateUser(addr, user.slot, id.trim() || undefined, replace);
+      const r = await activateUser(addr, user.slot, id.trim() || undefined, replace, undefined, user.userId);
       finish(act, "done");
       onDone(tr("users_activated_done", { name: user.name, id: r.accountId }));
     } catch (e) {

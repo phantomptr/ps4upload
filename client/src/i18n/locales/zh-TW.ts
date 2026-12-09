@@ -1841,7 +1841,7 @@ const zhTW: Translations = {
   install_cancel_unknown: "小幫手已不知道這次安裝（它已重新啟動）。請在 PS4 的「通知 › 下載」中取消。",
   // The registry, read only
   reg_title: "在登錄檔中尋找設定",
-  reg_hint: "用來找出 PS4 的某項設定存放在哪個登錄檔機碼中：先讀取設定，在 PS4 上變更一項設定，然後查看有什麼變化。只會讀取：不會變更 PS4 上的任何內容。密碼、帳戶 ID 和金鑰只會顯示為一個簡短代碼。",
+  reg_hint: "用來找出 PS4 的某項設定存放在哪個登錄檔機碼中：先讀取設定，在 PS4 上變更一項設定，然後查看有什麼變化。只會讀取：不會變更 PS4 上的任何內容。密碼、帳戶 ID 和金鑰從不顯示，因此它們的變化也不會出現在這裡。",
   reg_snapshot: "讀取設定",
   reg_diff: "有什麼變化",
   reg_reading: "正在讀取 PS4 的設定… 可能需要一兩分鐘。",
@@ -2094,6 +2094,8 @@ const zhTW: Translations = {
   users_undo_confirm: "該使用者的帳號 ID 和另外兩項設定會還原為備份中的內容。",
   users_undone: "舊的帳號設定已還原。",
   err_already_activated: "這個使用者已經有帳號 ID（可能是 PSN 帳號的）。沒有做任何變更。",
+  err_user_changed: "現在該位置是另一個使用者。請重新整理清單後再試一次。沒有做任何變更。",
+  err_rollback_failed: "PS4 沒有接受這次變更，舊的帳號設定也沒能全部還原。請對該使用者最新的備份使用「復原」來還原。",
   activity_kind_account_activate: "已啟用使用者",
   activity_kind_account_restore: "已還原帳號設定",
   // Console backup and missing games

@@ -4,7 +4,7 @@
 //! `login_flag` = 6), as the public PS4 offline activators do (see the helper's accounts.h). The
 //! engine keeps a backup of what was there first, in its data folder, before anything is
 //! written; the helper reads each write back and puts the old values back when one does not
-//! stick; and a backup can be put back (`/restore`). A user that already has an account id is
+//! stick (and says when it could not); and a backup can be put back (`/restore`). A user that already has an account id is
 //! left alone unless `replace` is asked for, so a real PSN account is never overwritten by
 //! accident.
 
@@ -124,14 +124,19 @@ pub struct ActivateBody {
     /// Write over an account id the user already has (a PSN account's own: it stops working).
     #[serde(default)]
     pub replace: bool,
+    /// The user the app listed in that slot: another one there now is refused (409
+    /// `user_changed`).
+    pub user_id: Option<i64>,
 }
 
-/// `POST /api/ps4/users/activate {addr, slot, account_id?, replace?}` → `{ok:true, slot, user_id,
-/// before, after, backup}`: offline activation of one local user. What the three keys held is
+/// `POST /api/ps4/users/activate {addr, slot, account_id?, replace?, user_id?}` → `{ok:true, slot,
+/// user_id, before, after, backup}`: offline activation of one local user. What the three keys held is
 /// saved first as `backup` (in the engine's data folder; no data folder: 503). A user that
 /// already has an account id: 409 `already_activated` unless `replace`. No user in that slot:
-/// 404 `not_found`. A write the PS4 refused or that did not read back: 409 `refused` and the
-/// old values put back.
+/// 404 `not_found`; another user than `user_id`: 409 `user_changed`. A write the PS4 refused or
+/// that did not read back: 409 `refused` and the old values put back; when the helper could not
+/// put them all back, 409 `rollback_failed` with `backup` (Undo with it). Either way the backup
+/// keeps what the helper read before (`before`) and whether it was put back (`rolled_back`).
 pub async fn activate(State(st): State<AppState>, Json(b): Json<ActivateBody>) -> Response {
     let Some(addr) = crate::need_addr(b.addr.clone()) else {
         return api_err(StatusCode::BAD_REQUEST, "bad_request", "addr is the PS4");
@@ -197,6 +202,15 @@ pub async fn activate(State(st): State<AppState>, Json(b): Json<ActivateBody>) -
             "no user in that slot on the PS4",
         );
     };
+    if b.user_id
+        .is_some_and(|want| user["user_id"].as_i64() != Some(want))
+    {
+        return api_err(
+            StatusCode::CONFLICT,
+            "user_changed",
+            "another user is in that slot now: look at the list again. Nothing was changed",
+        );
+    }
     let had = user["state"]["account_id"].as_str().filter(|h| id_ok(h));
     if had.is_some() && !b.replace {
         return api_err(
@@ -226,26 +240,99 @@ pub async fn activate(State(st): State<AppState>, Json(b): Json<ActivateBody>) -
         "activate slot {slot} on {addr} (backup {})",
         file.display()
     );
-    let v = match crate::api::text_call_value(
+    let mut call = json!({ "op": "activate", "slot": slot, "account_id": id });
+    if let Some(uid) = user["user_id"].as_i64() {
+        call["user_id"] = json!(uid);
+    }
+    let v = match crate::api::text_call_raw(
         &st,
         Some(addr.clone()),
         gen::METHOD_PROFILE_ACTIVATE,
-        json!({ "op": "activate", "slot": slot, "account_id": id }),
+        call,
     )
     .await
     {
         Ok(v) => v,
         Err(r) => return *r,
     };
+    let name = file
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or_default()
+        .to_string();
+    if v.get("ok") != Some(&Value::Bool(true)) {
+        return activate_failed(&file, &name, backup, &v);
+    }
     backup["before"] = v["before"].clone();
     backup["after"] = v["after"].clone();
     let _ = write_json(&file, &backup);
     let mut out = v;
-    out["backup"] = json!(file
-        .file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or_default());
+    out["backup"] = json!(name);
     Json(out).into_response()
+}
+
+/// The helper's refusal of an activation: what it read before goes into the backup (the undo),
+/// and the answer says plainly when the old values could not all be put back.
+fn activate_failed(file: &Path, name: &str, mut backup: Value, v: &Value) -> Response {
+    let err = v["err"].as_str().unwrap_or("");
+    let code = v["code"].as_str().unwrap_or("");
+    if v["before"].is_object() {
+        backup["before"] = v["before"].clone();
+        backup["failed"] = json!(err);
+        backup["rolled_back"] = v["rolled_back"].clone();
+        let _ = write_json(file, &backup);
+    }
+    ps4upload_core::clog!(
+        Warn,
+        "accounts",
+        "activate refused ({err} {code}), rolled back: {}",
+        v["rolled_back"]
+    );
+    if v["rolled_back"] == Value::Bool(false) {
+        return (
+            StatusCode::CONFLICT,
+            Json(json!({
+                "error": format!("the PS4 did not take the change (code {code}), and what was there before could not all be put back: use Undo with this backup"),
+                "reason": "rollback_failed",
+                "code": code,
+                "backup": name,
+                "before": v["before"],
+            })),
+        )
+            .into_response();
+    }
+    match err {
+        "bad_request" => api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "the helper did not take that request",
+        ),
+        "no_user" => api_err(
+            StatusCode::NOT_FOUND,
+            "not_found",
+            "no user in that slot on the PS4",
+        ),
+        "changed" => api_err(
+            StatusCode::CONFLICT,
+            "user_changed",
+            "another user is in that slot now: look at the list again. Nothing was changed",
+        ),
+        "refused" | "readback_mismatch" => (
+            StatusCode::CONFLICT,
+            Json(json!({
+                "error": format!("the PS4 did not keep the change (code {code}): what was there before was put back"),
+                "reason": "refused",
+                "code": code,
+                "backup": name,
+            })),
+        )
+            .into_response(),
+        _ => api_err(
+            StatusCode::BAD_GATEWAY,
+            "unsupported",
+            format!("the helper said: {err}"),
+        ),
+    }
 }
 
 #[derive(Deserialize)]

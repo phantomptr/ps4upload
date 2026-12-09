@@ -44,7 +44,7 @@ int zip_find_dir(zip_read_fn rd, void *ctx, uint64_t file_size, zip_dir_t *dir) 
             if (u32(loc) != SIG_Z64_LOC) return -1;
             if (u32(loc + 16) > 1) return -2;
             zoff = u64(loc + 8);
-            if (zoff + sizeof z > file_size) return -1;
+            if (zoff > file_size || sizeof z > file_size - zoff) return -1;
             if (rd(ctx, zoff, z, sizeof z) != 0) return -3;
             if (u32(z) != SIG_Z64_EOCD) return -1;
             if (u32(z + 16) != 0 || u32(z + 20) != 0) return -2;
@@ -167,3 +167,11 @@ int zip_entry_path(const char *dest, const char *name, char *out, size_t cap) {
     while (n > 1 && out[n - 1] == '/') out[--n] = 0;
     return 0;
 }
+
+int zip_total_add(uint64_t *total, uint64_t add) {
+    if (add > ZIP_MAX_TOTAL || *total > ZIP_MAX_TOTAL - add) return -1;
+    *total += add;
+    return 0;
+}
+
+int zip_out_fits(uint64_t written, uint64_t n, uint64_t limit) { return written <= limit && n <= limit - written; }

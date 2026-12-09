@@ -1841,7 +1841,7 @@ const ja: Translations = {
   install_cancel_unknown: "ヘルパーがこのインストールを把握していません（再起動されたため）。PS4 の お知らせ › ダウンロード でキャンセルしてください。",
   // The registry, read only
   reg_title: "レジストリで設定を探す",
-  reg_hint: "PS4 の設定がどのレジストリキーに入っているかを調べるには、設定を読み取り、PS4 で設定を 1 つ変えてから、何が変わったかを見てください。読み取りのみで、PS4 では何も変更しません。パスワード、アカウント ID、キーは短いコードでのみ表示されます。",
+  reg_hint: "PS4 の設定がどのレジストリキーに入っているかを調べるには、設定を読み取り、PS4 で設定を 1 つ変えてから、何が変わったかを見てください。読み取りのみで、PS4 では何も変更しません。パスワード、アカウント ID、キーは表示しないため、それらの変更もここには表示されません。",
   reg_snapshot: "設定を読み取る",
   reg_diff: "変わった項目",
   reg_reading: "PS4 の設定を読み取っています… 1〜2 分かかることがあります。",
@@ -2094,6 +2094,8 @@ const ja: Translations = {
   users_undo_confirm: "ユーザーのアカウント ID と残り 2 つの設定が、バックアップの内容に戻ります。",
   users_undone: "元のアカウント設定に戻しました。",
   err_already_activated: "このユーザーにはすでにアカウント ID があります (PSN アカウントのものかもしれません)。何も変更していません。",
+  err_user_changed: "そのスロットには今は別のユーザーがいます。一覧を更新してもう一度お試しください。何も変更していません。",
+  err_rollback_failed: "PS4 が変更を受け付けず、以前のアカウント設定をすべては戻せませんでした。このユーザーの最新のバックアップで「元に戻す」を使って戻してください。",
   activity_kind_account_activate: "ユーザーをアクティベート",
   activity_kind_account_restore: "アカウント設定を元に戻した",
   // Console backup and missing games

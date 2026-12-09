@@ -1841,7 +1841,7 @@ const de: Translations = {
   install_cancel_unknown: "Der Helfer kennt diese Installation nicht mehr (er wurde neu gestartet). Brich sie auf der PS4 unter Benachrichtigungen › Downloads ab.",
   // The registry, read only
   reg_title: "Eine Einstellung in der Registry finden",
-  reg_hint: "Um herauszufinden, welcher Registry-Schlüssel eine PS4-Einstellung enthält: Lies die Einstellungen, ändere eine Einstellung auf der PS4 und sieh dir dann an, was sich geändert hat. Nur lesen: Auf der PS4 wird nichts geändert. Passwörter, Konto-IDs und Schlüssel erscheinen nur als kurzer Code.",
+  reg_hint: "Um herauszufinden, welcher Registry-Schlüssel eine PS4-Einstellung enthält: Lies die Einstellungen, ändere eine Einstellung auf der PS4 und sieh dir dann an, was sich geändert hat. Nur lesen: Auf der PS4 wird nichts geändert. Passwörter, Konto-IDs und Schlüssel werden nie angezeigt, daher erscheinen auch ihre Änderungen hier nicht.",
   reg_snapshot: "Einstellungen lesen",
   reg_diff: "Was hat sich geändert",
   reg_reading: "Die Einstellungen der PS4 werden gelesen… das kann ein bis zwei Minuten dauern.",
@@ -2094,6 +2094,8 @@ const de: Translations = {
   users_undo_confirm: "Die Konto-ID des Benutzers und seine zwei anderen Einstellungen werden auf den Stand der Sicherung zurückgesetzt.",
   users_undone: "Die alten Kontoeinstellungen sind wiederhergestellt.",
   err_already_activated: "Dieser Benutzer hat schon eine Konto-ID (vielleicht die eines PSN-Kontos). Es wurde nichts geändert.",
+  err_user_changed: "In diesem Platz ist jetzt ein anderer Benutzer. Aktualisiere die Liste und versuche es erneut. Es wurde nichts geändert.",
+  err_rollback_failed: "Die PS4 hat die Änderung nicht übernommen, und die alten Kontoeinstellungen konnten nicht alle zurückgesetzt werden. Nutze „Rückgängig“ bei der neuesten Sicherung dieses Benutzers, um sie zurückzuholen.",
   activity_kind_account_activate: "Benutzer aktiviert",
   activity_kind_account_restore: "Kontoeinstellungen wiederhergestellt",
   // Console backup and missing games

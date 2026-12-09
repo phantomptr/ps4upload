@@ -617,6 +617,48 @@ async fn a_user_is_activated_offline_with_a_backup_and_put_back() {
     )
     .await;
     assert_eq!(code, 400);
+
+    // The app listed another user in that slot: refused, nothing written.
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/users/activate",
+        br#"{"addr":"127.0.0.1","slot":2,"replace":true,"user_id":5}"#,
+    )
+    .await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (409, Some("user_changed")),
+        "{v}"
+    );
+    // A write the PS4 refused and could not all put back: said plainly, and the backup keeps
+    // what was there before, so Undo puts it back.
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/users/activate",
+        br#"{"addr":"127.0.0.1","slot":2,"account_id":"00000000000000ff","replace":true,"user_id":268435458}"#,
+    )
+    .await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (409, Some("rollback_failed")),
+        "{v}"
+    );
+    let backup = v["backup"].as_str().unwrap().to_string();
+    let (_, l) = req(a, "GET", "/api/ps4/users/backups?addr=127.0.0.1", b"").await;
+    let kept = l["backups"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|b| b["name"] == backup.as_str())
+        .cloned()
+        .unwrap();
+    assert_eq!(kept["before"]["account_id"], "1111111111111111", "{kept}");
+    let body = json!({"addr":"127.0.0.1","backup": backup}).to_string();
+    let (code, v) = req(a, "POST", "/api/ps4/users/restore", body.as_bytes()).await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["after"]["account_id"], "1111111111111111");
 }
 
 #[tokio::test(flavor = "multi_thread")]

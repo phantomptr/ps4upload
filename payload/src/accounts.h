@@ -2,10 +2,13 @@
  *
  *   user.list (94)        {} -> {ok, users:[{slot, user_id, name, account_id, login_flag, np_env,
  *                               activated}]}   (slots 1..16 with a user; read only)
- *   profile.activate (90) {"op":"activate","slot":n,"account_id":"<16 hex>"}
- *                         {"op":"restore","slot":n,"account_id"?:"<16 hex>","np_env"?:"..","login_flag"?:n}
+ *   profile.activate (90) {"op":"activate","slot":n,"account_id":"<16 hex>","user_id"?:n}
+ *                         {"op":"restore","slot":n,"user_id"?:n,"account_id"?:"<16 hex>","np_env"?:"..","login_flag"?:n}
  *                           -> {ok, slot, before:{account_id, np_env, login_flag}, after:{...}}
- *                            | {ok:false, err: bad_request|no_user|refused|readback_mismatch, key, code}
+ *                            | {ok:false, err: bad_request|no_user|changed, key, code}
+ *                            | {ok:false, err: refused|readback_mismatch, key, code, slot, user_id, before,
+ *                               rolled_back}
+ *   user_id, when given, must be the slot's user now (else `changed`, nothing written).
  *
  * The keys, as every public PS4 offline activator writes them (PS4OfflineAccountActivator by
  * charlyzard, for 9.00; apollo-ps4's offline_act.c; ps4-web-activator; p5-manager's offact-ps4;
@@ -18,9 +21,11 @@
  *   0x07800500 account_id  bin 8  <- the account id
  *   0x0780B007 NP/env      str    <- "np"
  *   0x07800800 login_flag  int    <- 6
- * Before writing, the three are read (the answer's `before`, which the engine keeps as the undo);
- * each write is read back, and a mismatch puts back what was read before. A slot without a user
- * is refused. Nothing else in the registry is written. */
+ * Before writing, the three are read (the answer's `before`, which the engine keeps as the undo,
+ * in a failure's answer too); each write is read back, and a mismatch puts back what was read
+ * before (raw, as the registry had it) for the keys written, each put-back checked: rolled_back
+ * false when one could not be. A slot without a user is refused. Nothing else in the registry is
+ * written. */
 #ifndef PS4UPLOAD_ACCOUNTS_H
 #define PS4UPLOAD_ACCOUNTS_H
 
@@ -59,5 +64,10 @@ int acc_activate_json(const acc_ops_t *ops, const char *body, size_t len, char *
 /* The two methods on the console (one lock); 0, or -1 when the reply does not fit. */
 int acc_users_rpc(uint8_t *out, size_t cap, size_t *out_len);
 int acc_activate_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len);
+
+/* The helper's one registry lock (console only): taken by every registry writer and reader
+ * (accounts.c, np_signin.c, reg_scan.c, rp_account.c). Not recursive. */
+void acc_reg_lock(void);
+void acc_reg_unlock(void);
 
 #endif

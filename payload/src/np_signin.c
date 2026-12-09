@@ -290,11 +290,15 @@ static int backup_info(const np_env_t *env, uint32_t uid, unsigned *slot) {
     char path[200], line[64];
     FILE *f;
     unsigned s;
+    int bol = 1; /* the chunk starts a line: a long row comes in several, only its start counts */
     *slot = 0;
     backup_path(env, path, sizeof path, uid);
     f = fopen(path, "r");
     if (!f) return 0;
     while (fgets(line, sizeof line, f)) {
+        int start = bol;
+        bol = strchr(line, '\n') != NULL;
+        if (!start) continue;
         if (line[0] == 'f') break;
         if (sscanf(line, "slot %u", &s) == 1) *slot = s;
     }
@@ -529,31 +533,30 @@ int np_state_json(const np_env_t *env, const char *body, size_t len, char *out, 
 }
 
 #ifndef NP_SIGNIN_HOST_TEST
-#include <pthread.h>
-
-int sceUserServiceGetForegroundUser(int32_t *user_id);
 
 static const np_env_t *console_env(void) {
     static np_env_t env;
     env.reg = acc_console_ops();
-    env.foreground = sceUserServiceGetForegroundUser;
+    env.foreground = apps_foreground_user;
     env.sys_home = "/system_data/priv/home";
     env.user_home = "/user/home";
     env.backup_dir = "/data/ps4upload/np-backup";
     return &env;
 }
 
-/* One at a time: a state read never sees half of a restore. */
-static pthread_mutex_t g_np = PTHREAD_MUTEX_INITIALIZER;
+/* One at a time, under the helper's one registry lock (accounts.c): a state read never sees half
+ * of a restore, and a restore never interleaves with an activation writing the same keys. The
+ * foreground check inside takes the user service's lock (registry, then user service: nothing
+ * takes them the other way round). */
 
 typedef int (*np_fn)(const np_env_t *, const char *, size_t, char *, size_t, size_t *);
 
 static int locked(np_fn fn, const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len) {
     int rc;
     if (len > 256) return -1;
-    pthread_mutex_lock(&g_np);
+    acc_reg_lock();
     rc = fn(console_env(), body, len, (char *)out, cap, out_len);
-    pthread_mutex_unlock(&g_np);
+    acc_reg_unlock();
     return rc;
 }
 

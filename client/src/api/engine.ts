@@ -3766,11 +3766,19 @@ export async function activateUser(
   accountId?: string,
   replace = false,
   opts?: RequestOptions,
+  userId?: number,
 ): Promise<{ accountId: string; backup: string }> {
   const json = obj(
     await request("/api/ps4/users/activate", {
       method: "POST",
-      json: { addr, slot, ...(accountId ? { account_id: accountId } : {}), replace },
+      json: {
+        addr,
+        slot,
+        ...(accountId ? { account_id: accountId } : {}),
+        replace,
+        // The user listed in that slot: the engine refuses when another one is there now.
+        ...(userId ? { user_id: userId } : {}),
+      },
       ...opts,
     }),
   );

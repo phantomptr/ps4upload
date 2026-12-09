@@ -1760,7 +1760,7 @@ const en: Translations = {
   install_cancel_unknown: "The helper doesn't know this install any more (it was restarted). Cancel it on the PS4 under Notifications › Downloads.",
   // The registry, read only
   reg_title: "Find a setting in the registry",
-  reg_hint: "For finding which registry key holds a PS4 setting: read the settings, change one setting on the PS4, then see what changed. Only reads: nothing on the PS4 is changed. Passwords, account IDs and keys show only as a short code.",
+  reg_hint: "For finding which registry key holds a PS4 setting: read the settings, change one setting on the PS4, then see what changed. Only reads: nothing on the PS4 is changed. Passwords, account IDs and keys are never shown, so changes to them do not show up here either.",
   reg_snapshot: "Read the settings",
   reg_diff: "What changed",
   reg_reading: "Reading the PS4's settings… this can take a minute or two.",
@@ -2012,6 +2012,8 @@ const en: Translations = {
   users_undo_confirm: "The user's account ID and its two other settings go back to what the backup holds.",
   users_undone: "The old account settings are back.",
   err_already_activated: "This user already has an account ID (maybe a PSN account's). Nothing was changed.",
+  err_user_changed: "Another user is in that slot now. Refresh the list and try again. Nothing was changed.",
+  err_rollback_failed: "The PS4 did not take the change, and the old account settings could not all be put back. Use Undo on the newest backup for this user to put them back.",
   activity_kind_account_activate: "User activated",
   activity_kind_account_restore: "Account settings put back",
   // Console backup and missing games

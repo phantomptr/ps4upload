@@ -1841,7 +1841,7 @@ const es: Translations = {
   install_cancel_unknown: "El asistente ya no conoce esta instalación (se reinició). Cancélala en la PS4 en Notificaciones › Descargas.",
   // The registry, read only
   reg_title: "Buscar un ajuste en el registro",
-  reg_hint: "Para saber qué clave del registro guarda un ajuste de la PS4: lee los ajustes, cambia un ajuste en la PS4 y luego mira qué cambió. Solo lectura: no se cambia nada en la PS4. Las contraseñas, los ID de cuenta y las claves solo aparecen como un código corto.",
+  reg_hint: "Para saber qué clave del registro guarda un ajuste de la PS4: lee los ajustes, cambia un ajuste en la PS4 y luego mira qué cambió. Solo lectura: no se cambia nada en la PS4. Las contraseñas, los ID de cuenta y las claves nunca se muestran, así que sus cambios tampoco aparecen aquí.",
   reg_snapshot: "Leer los ajustes",
   reg_diff: "Qué cambió",
   reg_reading: "Leyendo los ajustes de la PS4… puede tardar uno o dos minutos.",
@@ -2094,6 +2094,8 @@ const es: Translations = {
   users_undo_confirm: "El ID de cuenta del usuario y sus otros dos ajustes vuelven a lo que guarda la copia.",
   users_undone: "Se restauraron los ajustes anteriores de la cuenta.",
   err_already_activated: "Este usuario ya tiene un ID de cuenta (quizá el de una cuenta de PSN). No se cambió nada.",
+  err_user_changed: "Ahora hay otro usuario en esa posición. Actualiza la lista e inténtalo de nuevo. No se cambió nada.",
+  err_rollback_failed: "La PS4 no aceptó el cambio y no se pudieron restaurar todos los ajustes de cuenta anteriores. Usa Deshacer en la copia más reciente de este usuario para recuperarlos.",
   activity_kind_account_activate: "Usuario activado",
   activity_kind_account_restore: "Ajustes de cuenta restaurados",
   // Console backup and missing games

@@ -1841,7 +1841,7 @@ const id: Translations = {
   install_cancel_unknown: "Helper tidak lagi mengenali instalasi ini (helper dimulai ulang). Batalkan di PS4 lewat Notifikasi › Unduhan.",
   // The registry, read only
   reg_title: "Cari pengaturan di registri",
-  reg_hint: "Untuk mencari kunci registri mana yang menyimpan suatu pengaturan PS4: baca pengaturannya, ubah satu pengaturan di PS4, lalu lihat apa yang berubah. Hanya membaca: tidak ada yang diubah di PS4. Kata sandi, ID akun, dan kunci hanya tampil sebagai kode pendek.",
+  reg_hint: "Untuk mencari kunci registri mana yang menyimpan suatu pengaturan PS4: baca pengaturannya, ubah satu pengaturan di PS4, lalu lihat apa yang berubah. Hanya membaca: tidak ada yang diubah di PS4. Kata sandi, ID akun, dan kunci tidak pernah ditampilkan, jadi perubahannya juga tidak muncul di sini.",
   reg_snapshot: "Baca pengaturan",
   reg_diff: "Apa yang berubah",
   reg_reading: "Membaca pengaturan PS4… ini bisa memakan waktu satu atau dua menit.",
@@ -2094,6 +2094,8 @@ const id: Translations = {
   users_undo_confirm: "ID akun pengguna dan dua pengaturan lainnya kembali ke isi cadangan.",
   users_undone: "Pengaturan akun lama sudah kembali.",
   err_already_activated: "Pengguna ini sudah punya ID akun (mungkin dari akun PSN). Tidak ada yang diubah.",
+  err_user_changed: "Sekarang ada pengguna lain di slot itu. Muat ulang daftar dan coba lagi. Tidak ada yang diubah.",
+  err_rollback_failed: "PS4 tidak menerima perubahan, dan pengaturan akun lama tidak bisa dikembalikan semuanya. Gunakan Urungkan pada cadangan terbaru pengguna ini untuk mengembalikannya.",
   activity_kind_account_activate: "Pengguna diaktifkan",
   activity_kind_account_restore: "Pengaturan akun dikembalikan",
   // Console backup and missing games

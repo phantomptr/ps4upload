@@ -26,13 +26,14 @@
  *       "entries":[{"key":K,"type":"int","value":V}
  *                 |{"key":K,"type":"str","value":"..."}
  *                 |{"key":K,"type":"bin","size":S,"hex":"..."}
- *                 |{"key":K,"type":"str"|"bin"|"int","redacted":true,"size":S,"hash":"<fnv1a32>"}],
+ *                 |{"key":K,"type":"str"|"bin"|"int","redacted":true,"size":S}],
  *       "miss":{"i:0x...":n,"s:0x...":n,"b:0x...":n}}       (with "misses":true: Sony's answers to keys not found)
  *   refused: {"ok":false,"err":"bad_request"|"too_many"|"no_registry"}
  *
  * Secrets never leave the console: a value that could be a password, token, account id, email,
- * Wi-Fi key or Remote Play key is answered as "redacted" with a short hash, so a diff still sees
- * it change (reg_scan_redacted).
+ * Wi-Fi key or Remote Play key is answered as "redacted" with its size only: nothing derived from
+ * the value (a hash of a few-digit passcode gives the passcode back), so a diff does not see such
+ * a value change (reg_scan_redacted).
  *
  * The Sony calls run under sony_api_lock, taken for at most REG_SCAN_LOCK_CHUNK probes at a time,
  * so a long scan never holds other Sony calls off for long. The calls are behind reg_scan_ops_t so

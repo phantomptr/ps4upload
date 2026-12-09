@@ -626,8 +626,9 @@ async fn text_call(st: &AppState, addr: Option<String>, method: u16, body: Value
     }
 }
 
-/// [`text_call`], with the helper's `{ok:true, ...}` answer as a value for the caller to use.
-pub(crate) async fn text_call_value(
+/// The helper's JSON answer as it came, `{ok:false, ...}` included (for a caller that keeps
+/// something from a refusal, as activation keeps `before`). Unreachable or unreadable: the error.
+pub(crate) async fn text_call_raw(
     st: &AppState,
     addr: Option<String>,
     method: u16,
@@ -642,13 +643,23 @@ pub(crate) async fn text_call_value(
         Ok(r) => r,
         Err(e) => return Err(Box::new(ava1_err(&e))),
     };
-    let Ok(v) = serde_json::from_slice::<Value>(&reply) else {
-        return Err(Box::new(api_err(
+    serde_json::from_slice::<Value>(&reply).map_err(|_| {
+        Box::new(api_err(
             StatusCode::BAD_GATEWAY,
             "unsupported",
             "the helper's answer was not readable",
-        )));
-    };
+        ))
+    })
+}
+
+/// [`text_call`], with the helper's `{ok:true, ...}` answer as a value for the caller to use.
+pub(crate) async fn text_call_value(
+    st: &AppState,
+    addr: Option<String>,
+    method: u16,
+    body: Value,
+) -> Result<Value, Box<Response>> {
+    let v = text_call_raw(st, addr, method, body).await?;
     if v.get("ok") == Some(&Value::Bool(true)) {
         return Ok(v);
     }

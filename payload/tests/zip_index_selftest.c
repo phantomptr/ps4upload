@@ -113,6 +113,32 @@ int main(void) {
         CHECK(zip_entry_path("/data/x", "", out, sizeof out) == -1);
         CHECK(zip_entry_path("/data/x", "a-name-that-is-far-too-long.bin", out, sizeof out) == -1);
     }
+    { /* the declared total cannot wrap or pass the cap; inflated output stops at the declared size */
+        uint64_t t = 0;
+        CHECK(zip_total_add(&t, 10) == 0 && t == 10);
+        CHECK(zip_total_add(&t, UINT64_MAX) == -1 && t == 10);
+        CHECK(zip_total_add(&t, UINT64_MAX - 5) == -1 && t == 10);
+        CHECK(zip_total_add(&t, ZIP_MAX_TOTAL - 10) == 0 && t == ZIP_MAX_TOTAL);
+        CHECK(zip_total_add(&t, 1) == -1 && t == ZIP_MAX_TOTAL);
+        CHECK(zip_total_add(&t, 0) == 0);
+        CHECK(zip_out_fits(0, 5, 5) && zip_out_fits(3, 2, 5) && !zip_out_fits(3, 3, 5));
+        CHECK(!zip_out_fits(0, 1, 0) && zip_out_fits(0, 0, 0) && !zip_out_fits(6, 0, 5));
+        CHECK(!zip_out_fits(1, UINT64_MAX, UINT64_MAX));
+    }
+    { /* a zip64 locator pointing near the top of the offset range is refused, not wrapped */
+        uint8_t save[1 << 16];
+        size_t keep = zlen;
+        memcpy(save, zbuf, zlen);
+        zlen = 0;
+        put32(0x06064b50u); put64(44); put16(45); put16(45); put32(0); put32(0);
+        put64(0); put64(0); put64(0); put64(0);
+        put32(0x07064b50u); put32(0); put64(UINT64_MAX - 10); put32(1);
+        put32(0x06054b50u); put16(0); put16(0); put16(0xffff); put16(0xffff);
+        put32(0xffffffffu); put32(0xffffffffu); put16(0);
+        CHECK(zip_find_dir(rd, NULL, zlen, &dir) == -1);
+        memcpy(zbuf, save, keep);
+        zlen = keep;
+    }
     if (failures) {
         fprintf(stderr, "%d failure(s)\n", failures);
         return 1;
