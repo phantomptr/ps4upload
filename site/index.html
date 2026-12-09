@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title data-i18n="meta.title">PS4Upload</title>
+  <meta name="description" data-i18n-attr="content:meta.description" content="An app for your computer that sends games, apps and homebrew to a jailbroken PS4 over your home network. Uploads are fast and pick up where they stopped if something goes wrong." />
+  <meta property="og:title" content="PS4Upload" />
+  <meta property="og:description" data-i18n-attr="content:meta.description" content="An app for your computer that sends games, apps and homebrew to a jailbroken PS4 over your home network. Uploads are fast and pick up where they stopped if something goes wrong." />
+  <meta property="og:image" content="https://ps4upload.phantomptr.com/assets/logo.png" />
+  <meta property="og:image:width" content="512" />
+  <meta property="og:image:height" content="512" />
+  <meta property="og:image:alt" content="The PS4Upload icon: a PS4 Pro drawn in black on a white tile." />
+  <meta property="og:url" content="https://ps4upload.phantomptr.com/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="PS4Upload" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="color-scheme" content="light dark" />
+  <link rel="canonical" id="canonical" href="https://ps4upload.phantomptr.com/" />
+  <link rel="icon" href="assets/favicon.png" />
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+  <link rel="stylesheet" href="style.css" />
+  <!-- The language, decided before anything is drawn (the same list as app.js): the page waits
+       for its words instead of flashing English, and right-to-left languages lay out that way
+       from the start. -->
+  <script>
+    (function () {
+      var codes = ["en","zh-CN","zh-TW","hi","es","ar","bn","pl","pt-BR","ru","ja","de","fr","ko","tr","vi","id","it","th","hu","fa"];
+      // The same rules as the app's matcher (client/src/lib/pickLanguage.ts).
+      var pick = function (c) {
+        if (!c) return null;
+        c = String(c).toLowerCase().split(/[.@]/)[0].replace(/_/g, "-");
+        var i;
+        for (i = 0; i < codes.length; i++) if (codes[i].toLowerCase() === c) return codes[i];
+        var p = c.split("-")[0];
+        if (p === "zh") {
+          var trad = /-(tw|hk|mo)(-|$)/.test(c);
+          if (/-hant(-|$)/.test(c)) trad = true;
+          else if (/-hans(-|$)/.test(c)) trad = false;
+          return trad ? "zh-TW" : "zh-CN";
+        }
+        for (i = 0; i < codes.length; i++) if (codes[i].toLowerCase() === p) return codes[i];
+        for (i = 0; i < codes.length; i++) if (codes[i].toLowerCase().split("-")[0] === p) return codes[i];
+        return null;
+      };
+      var lang = null;
+      try { lang = pick(new URLSearchParams(location.search).get("lang")) || pick(localStorage.getItem("ps4upload.site.lang")); } catch (e) {}
+      if (!lang) {
+        var nav = [].concat(navigator.languages || [], [navigator.language]);
+        for (var j = 0; j < nav.length && !lang; j++) lang = pick(nav[j]);
+      }
+      lang = lang || "en";
+      var root = document.documentElement;
+      root.lang = lang;
+      root.dir = lang === "ar" || lang === "fa" ? "rtl" : "ltr";
+      // Each language's address is its own page to a search engine (the hreflang list below).
+      if (/[?&]lang=/.test(location.search)) {
+        document.getElementById("canonical").href = "https://ps4upload.phantomptr.com/?lang=" + lang;
+      }
+      if (lang !== "en") {
+        root.classList.add("i18n-wait");
+        setTimeout(function () { root.classList.remove("i18n-wait"); }, 2500);
+      }
+    })();
+  </script>
+  <link rel="alternate" hreflang="x-default" href="https://ps4upload.phantomptr.com/" />
+  <link rel="alternate" hreflang="en" href="https://ps4upload.phantomptr.com/?lang=en" />
+  <link rel="alternate" hreflang="zh-Hans" href="https://ps4upload.phantomptr.com/?lang=zh-CN" />
+  <link rel="alternate" hreflang="zh-Hant" href="https://ps4upload.phantomptr.com/?lang=zh-TW" />
+  <link rel="alternate" hreflang="hi" href="https://ps4upload.phantomptr.com/?lang=hi" />
+  <link rel="alternate" hreflang="es" href="https://ps4upload.phantomptr.com/?lang=es" />
+  <link rel="alternate" hreflang="ar" href="https://ps4upload.phantomptr.com/?lang=ar" />
+  <link rel="alternate" hreflang="bn" href="https://ps4upload.phantomptr.com/?lang=bn" />
+  <link rel="alternate" hreflang="pl" href="https://ps4upload.phantomptr.com/?lang=pl" />
+  <link rel="alternate" hreflang="pt-BR" href="https://ps4upload.phantomptr.com/?lang=pt-BR" />
+  <link rel="alternate" hreflang="ru" href="https://ps4upload.phantomptr.com/?lang=ru" />
+  <link rel="alternate" hreflang="ja" href="https://ps4upload.phantomptr.com/?lang=ja" />
+  <link rel="alternate" hreflang="de" href="https://ps4upload.phantomptr.com/?lang=de" />
+  <link rel="alternate" hreflang="fr" href="https://ps4upload.phantomptr.com/?lang=fr" />
+  <link rel="alternate" hreflang="ko" href="https://ps4upload.phantomptr.com/?lang=ko" />
+  <link rel="alternate" hreflang="tr" href="https://ps4upload.phantomptr.com/?lang=tr" />
+  <link rel="alternate" hreflang="vi" href="https://ps4upload.phantomptr.com/?lang=vi" />
+  <link rel="alternate" hreflang="id" href="https://ps4upload.phantomptr.com/?lang=id" />
+  <link rel="alternate" hreflang="it" href="https://ps4upload.phantomptr.com/?lang=it" />
+  <link rel="alternate" hreflang="th" href="https://ps4upload.phantomptr.com/?lang=th" />
+  <link rel="alternate" hreflang="hu" href="https://ps4upload.phantomptr.com/?lang=hu" />
+  <link rel="alternate" hreflang="fa" href="https://ps4upload.phantomptr.com/?lang=fa" />
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="nav.skip">Skip to content</a>
+
+  <header class="top">
+    <div class="wrap top-row">
+      <a class="brand" href="#">
+        <img src="assets/logo.png" alt="" width="34" height="34" />
+        <span>PS4Upload</span>
+      </a>
+      <nav class="nav" data-i18n-attr="aria-label:nav.sections" aria-label="Sections">
+        <a href="#features" data-i18n="nav.features">All features</a>
+        <a href="#guide" data-i18n="nav.guide">Guide</a>
+        <a href="#download" data-i18n="nav.download">Download</a>
+        <a href="#docker" data-i18n="nav.docker">Docker</a>
+        <a href="#phones" data-i18n="nav.phones">Use it from a phone</a>
+        <a href="faq/" data-i18n="nav.faq">FAQ</a>
+        <a href="#news" data-i18n="nav.news">News</a>
+        <a href="#thanks" data-i18n="nav.thanks">Thanks &amp; Support</a>
+      </nav>
+      <div class="top-actions">
+        <a class="btn small coffee" href="#thanks" data-i18n-attr="title:nav.coffee_title" title="PS4Upload is free. A coffee for me, or tokens for the AI that writes the code, keeps it going.">☕ <span data-i18n="nav.coffee">Coffee or tokens</span></a>
+        <label class="lang" data-i18n-attr="title:nav.language" title="Language">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm-9-9h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3Z"/></svg>
+          <select id="lang" data-i18n-attr="aria-label:nav.language" aria-label="Language"></select>
+        </label>
+        <a class="icon-btn" href="https://github.com/phantomptr/ps4upload" data-i18n-attr="aria-label:nav.github" aria-label="PS4Upload on GitHub" title="GitHub">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.56-.29-5.25-1.28-5.25-5.69 0-1.26.45-2.29 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.09 0 4.42-2.7 5.39-5.27 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>
+        </a>
+        <button class="icon-btn" id="theme" type="button" data-i18n-attr="aria-label:nav.theme_label;title:nav.theme_title" aria-label="Switch light or dark" title="Light or dark">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="hero-glow" aria-hidden="true"></div>
+      <div class="wrap hero-row">
+        <div class="hero-text">
+          <p class="eyebrow" id="hero-version" data-i18n="hero.eyebrow">Free and open source</p>
+          <h1 data-i18n="hero.title">PS4Upload</h1>
+          <p class="lead" data-i18n="hero.lead">An app for your computer that sends games, apps and homebrew to a jailbroken PS4 over your home network. Uploads are fast and pick up where they stopped if something goes wrong.</p>
+          <div class="hero-cta">
+            <a class="btn primary" id="hero-download" href="https://github.com/phantomptr/ps4upload/releases">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg>
+              <span id="hero-download-label" data-i18n="hero.download">Download</span>
+            </a>
+            <a class="btn" href="#guide" data-i18n="hero.start">Get started</a>
+          </div>
+          <p class="fine" id="hero-fine">macOS · Windows · Linux · Docker</p>
+        </div>
+        <div class="hero-stage hero-icon">
+          <img src="assets/logo.png" alt="" width="512" height="512" />
+        </div>
+      </div>
+      <ul class="wrap badges" data-i18n-attr="aria-label:badges.label" aria-label="At a glance">
+        <li data-i18n="badges.firmware">Early version. Tested on a PS4 Pro with firmware 9.00 only.</li>
+        <li data-i18n="badges.languages"><b>21</b> languages</li>
+        <li data-i18n="badges.cost"><b>0</b> cost: free and open source</li>
+      </ul>
+    </section>
+
+    <section class="section" id="features" aria-labelledby="features-title">
+      <div class="wrap">
+        <h2 id="features-title" data-i18n="feat.title">Fill it, sort it, keep it</h2>
+        <div class="grid features">
+          <div class="card">
+            <h3 data-i18n="feat.upload.title">Transfers</h3>
+            <p data-i18n="feat.upload.text">Uploads from this device to your PS4. A stopped upload continues from where it left off.</p>
+          </div>
+          <div class="card">
+            <h3 data-i18n="feat.archive.title">Archives</h3>
+            <p data-i18n="feat.archive.text">Upload an archive (extract on the PS4)</p>
+          </div>
+          <div class="card">
+            <h3 data-i18n="feat.install.title">Upload &amp; Install</h3>
+            <p data-i18n="feat.install.text">Install PS4 packages (.pkg) from this computer. The PS4 downloads each one straight from this app, one at a time, in order.</p>
+          </div>
+          <div class="card">
+            <h3 data-i18n="feat.games.title">Games</h3>
+            <p data-i18n="feat.games.text">The games and apps installed on your PS4. Choose one to see its details. Copies the saves as they are and puts a backup back. A backup goes back to the same PS4 and user. Browse your PS4's files, download them, or upload files and folders from this device.</p>
+          </div>
+          <div class="card">
+            <h3 data-i18n="feat.extras.title">Cheats · Payloads</h3>
+            <p data-i18n="feat.extras.text">GoldHEN applies cheats and patches from its own menu during a game. Here you see which of your games have them, and add new files.</p>
+          </div>
+          <div class="card">
+            <h3 data-i18n="feat.users.title">Users</h3>
+            <p data-i18n="feat.users.text">The PS4's local users. Activating a user offline gives it an account ID, which the PS4 needs for Remote Play without PSN.</p>
+          </div>
+          <div class="card">
+            <h3 data-i18n="feat.hw.title">Hardware</h3>
+            <p data-i18n="feat.hw.text">The PS4's temperatures, free space on its drives, and a quick health check with what to do about each problem.</p>
+          </div>
+          <div class="card">
+            <h3 data-i18n="feat.minion.title">PS4Upload Minion</h3>
+            <p data-i18n="feat.minion.text">A page made for the controller, opened in your PS4's own Internet Browser: install packages, games, cheats, payloads, saves and power, with no computer in your hands. Off unless you turn it on. Only the PS4 below may open the page.</p>
+          </div>
+        </div>
+        <p class="muted note" data-i18n="feat.note">Tested on a PS4 Pro with firmware 9.00. Other models and firmware are not tested yet.</p>
+      </div>
+    </section>
+
+    <section class="section alt" id="guide" aria-labelledby="guide-title">
+      <div class="wrap">
+        <p class="kicker" data-i18n="guide.kicker">Guide</p>
+        <h2 id="guide-title" data-i18n="guide.title">Get started in five steps</h2>
+        <p class="section-lead" data-i18n="guide.lead_ps4">From a jailbroken PS4 to a working connection, one step at a time. Nothing is sent to the PS4 until you send the helper.</p>
+        <ol class="steps">
+          <li class="step">
+            <span class="num">1</span>
+            <div>
+              <h3 data-i18n="guide.jailbreak.title">Set up a PS4</h3>
+              <p data-i18n="guide.jailbreak.text">PS4Upload works with a jailbroken PS4 running GoldHEN. It is tested on firmware 9.00. The app cannot jailbreak the PS4 or help set a jailbreak up.</p>
+            </div>
+          </li>
+          <li class="step">
+            <span class="num">2</span>
+            <div>
+              <h3 data-i18n="guide.loader.title">Pick the payload loader</h3>
+              <p data-i18n="guide.loader.text">The helper is sent to a payload loader on the PS4. Use the ELF loader on port 9021 if you can: have GoldHEN start it after the jailbreak. GoldHEN's own loader on port 9090 works too, but there every payload shares one process.</p>
+            </div>
+          </li>
+          <li class="step">
+            <span class="num">3</span>
+            <div>
+              <h3 data-i18n="guide.app.title">Install the app</h3>
+              <p data-i18n="guide.app.text">Download it for your computer or phone below. On a NAS or server, run the Docker image and open it in a browser instead.</p>
+            </div>
+          </li>
+          <li class="step">
+            <span class="num">4</span>
+            <div>
+              <h3 data-i18n="guide.connect.title">Connect</h3>
+              <p data-i18n="guide.connect.text">Type the console's address on the Connection screen, or let the app find it on your network. The status at the bottom turns green when it's there.</p>
+            </div>
+          </li>
+          <li class="step">
+            <span class="num">5</span>
+            <div>
+              <h3 data-i18n="guide.helper.title">Send the helper</h3>
+              <p data-i18n="guide.helper.text">Start the payload loader on your PS4, then send the helper. Send it once, then wait for it to answer.</p>
+              <p class="muted" data-i18n="guide.pair">That is pairing. When the helper on the PS4 was started by another computer, it shows a code on the TV. Type that code in the app to let this computer use it. You only do this once per computer.</p>
+            </div>
+          </li>
+        </ol>
+      </div>
+
+      <div class="wrap">
+        <h3 class="guides-title" data-i18n="howto.title">How do I…</h3>
+        <div class="guides">
+          <details class="guide" open>
+            <summary data-i18n="howto.install.title">Install a game or an update</summary>
+            <div>
+              <ol>
+                <li data-i18n="howto.ps4install.s1">Drop .pkg files to install them</li>
+                <li data-i18n="howto.ps4install.s2">Your computer has to let the PS4 reach it on port 19124: if your firewall asks, allow PS4Upload. Only the packages you chose are served there, each under its own random address.</li>
+                <li data-i18n="howto.ps4install.s3">This is already installed on the PS4. Uninstall it first to install it again. Its game isn't installed on the PS4. Install the game first, then this update.</li>
+              </ol>
+            </div>
+          </details>
+          <details class="guide">
+            <summary data-i18n="howto.help.title">Something isn't working</summary>
+            <div>
+              <ol>
+                <li data-i18n="howto.help.s1">Open <b>Bug Report</b> in the sidebar: it builds a report with the app's logs.</li>
+                <li data-i18n="howto.help.s2">Attach it to an issue on GitHub, or ask on Discord.</li>
+              </ol>
+              <p class="muted" data-i18n="howto.help.note_ps4">The in-app <b>Help</b> screen answers most questions. Its FAQ is in English, and it is also <a href="faq/">on this site</a>, with a search.</p>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="download" aria-labelledby="download-title">
+      <div class="wrap">
+        <div class="section-head">
+          <div>
+            <h2 id="download-title" data-i18n="download.title">Download</h2>
+            <p class="section-lead" id="download-lead" data-i18n="download.lead">The newest release for every platform.</p>
+          </div>
+          <a class="btn small" id="release-link" href="https://github.com/phantomptr/ps4upload/releases" data-i18n="download.notes">Release notes</a>
+        </div>
+        <div class="grid downloads" id="downloads">
+          <p class="muted" data-i18n="download.loading">Loading the latest release…</p>
+        </div>
+        <p class="muted note" data-i18n="download.signing">PS4Upload is not signed with a paid Apple certificate, so macOS warns about it the first time. <a href="faq/">FAQ</a> · <code>SHA256SUMS</code>.</p>
+        <details class="more">
+          <summary data-i18n="download.extras2">The engine on its own</summary>
+          <div id="extras" class="extras"></div>
+        </details>
+      </div>
+    </section>
+
+    <section class="section alt" id="docker" aria-labelledby="docker-title">
+      <div class="wrap">
+        <h2 id="docker-title" data-i18n="download.docker.title">Docker (the app as a web page on your NAS or server)</h2>
+        <p class="section-lead" data-i18n="docker.lead">Run the Docker image on your NAS or server (the command is below).</p>
+        <div class="card docker">
+          <div>
+            <p class="muted" data-i18n="docker.text">Open port 19123 on that machine in a browser. <a href="https://github.com/phantomptr/ps4upload/blob/main/engine/compose.yaml">engine/compose.yaml</a></p>
+          </div>
+          <div class="copy">
+            <code id="docker-cmd">docker run -d --name ps4upload --network host --restart unless-stopped -v ps4upload-data:/data -v /srv/ps4/pkgs:/pkgs:ro -e PS4UPLOAD_ALLOW_IP=192.168.1.0/24 ghcr.io/phantomptr/ps4upload-engine-webui:latest</code>
+            <button class="btn small" type="button" data-copy="docker-cmd" data-i18n="download.copy">Copy</button>
+          </div>
+        </div>
+        <ul class="points">
+          <li data-i18n="docker.password">It only answers this computer until you list others in PS4UPLOAD_ALLOW_IP. There is no password, so never expose the engine to the internet.</li>
+          <li data-i18n="docker.host">Run this on Linux with <code>--network host</code>.</li>
+          <li data-i18n="docker.files">Use container paths for server files, such as <code>/pkgs/game.pkg</code>.</li>
+          <li data-i18n="docker.minion">A page made for the controller, opened in your PS4's own Internet Browser: install packages, games, cheats, payloads, saves and power, with no computer in your hands.</li>
+        </ul>
+        <p class="muted note" data-i18n="note.untested_ps4">Not tested with a PS4 yet.</p>
+      </div>
+    </section>
+
+    <section class="section" id="phones" aria-labelledby="phones-title">
+      <div class="wrap">
+        <h2 id="phones-title" data-i18n="phones.title">Use it from a phone</h2>
+        <p class="section-lead" data-i18n="phones.lead">Keep your phone and PS4 on the same network.</p>
+        <div class="grid features">
+          <div class="card">
+            <h3>Android</h3>
+            <p data-i18n="phones.android">Open the <code>.apk</code> from <a href="#download">Download</a>. Allow app installation and local network access when prompted. Older 32-bit devices need <code>android-armv7</code>.</p>
+          </div>
+          <div class="card">
+            <h3>iPhone</h3>
+            <p data-i18n="phones.ios">Requires iOS 15 or later. Sideload the <code>.ipa</code> with your Apple ID, then enable Developer Mode and allow <b>Local Network</b>. A free Apple ID requires refreshing the app every seven days.</p>
+            <p class="muted" data-i18n="phones.source">To get updates, add this address under <b>Sources</b> using <b>+</b>.</p>
+            <div class="copy">
+              <code id="ios-source-url">https://github.com/phantomptr/ps4upload/releases/latest/download/altstore.json</code>
+              <button class="btn small" type="button" data-copy="ios-source-url" data-i18n="download.copy">Copy</button>
+            </div>
+          </div>
+        </div>
+        <p class="muted note" data-i18n="phones.note">Not tested with a PS4 yet.</p>
+      </div>
+    </section>
+
+    <section class="section alt" id="agents" aria-labelledby="agents-title">
+      <div class="wrap">
+        <h2 id="agents-title" data-i18n="agents.title">Let scripts and AI agents drive it</h2>
+        <p class="section-lead" data-i18n="agents.lead_ps4">MCP lets an AI agent drive your PS4 with tools it understands: send files, install games, check temperatures, and more. Add it once, then just ask.</p>
+        <div class="grid community">
+          <a class="card link-card" href="https://github.com/phantomptr/ps4upload#use-with-an-ai-assistant-mcp">
+            <h3 data-i18n="agents.mcp.title">MCP for AI agents</h3>
+            <p data-i18n="agents.mcp.text">Start a new session in your agent to load it. Keep PS4Upload open while the agent works: the MCP server is part of its engine.</p>
+          </a>
+          <a class="card link-card" href="https://github.com/phantomptr/ps4upload/blob/main/API.md">
+            <h3 data-i18n="agents.api.title">An HTTP API for scripts</h3>
+            <p data-i18n="agents.api.text_ps4">Every route is described in an OpenAPI document the engine serves itself, and a guide covers errors, long calls and events.</p>
+          </a>
+          <a class="card link-card" href="https://github.com/phantomptr/ps4upload#use-with-an-ai-assistant-mcp">
+            <h3 data-i18n="agents.safe.title">It stays yours</h3>
+            <p data-i18n="agents.safe.text">There is no password, so by default it answers only the computer it runs on. You choose who else can reach it. Keep it off the internet.</p>
+          </a>
+        </div>
+        <p class="muted note" data-i18n="agents.note">Not tested with a PS4 yet.</p>
+      </div>
+    </section>
+
+    <section class="section" id="news" aria-labelledby="news-title">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="news-title" data-i18n="news.title">News</h2>
+          <a class="btn small" href="https://github.com/phantomptr/ps4upload/blob/main/CHANGELOG.md" data-i18n="news.changelog">Full changelog</a>
+        </div>
+        <div id="news-list" class="news">
+          <p class="muted" data-i18n="news.loading">Loading releases…</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section alt" id="thanks" aria-labelledby="thanks-title">
+      <div class="wrap">
+        <div class="thanks-hero">
+          <span class="thanks-heart" aria-hidden="true">♥</span>
+          <h2 id="thanks-title" data-i18n="thanks.title">Thank you</h2>
+          <p class="section-lead" data-i18n="thanks.intro_ps4">PS4Upload is free. It is built on other people's open-source work and kept going by everyone who tests it, reports bugs and supports it. Thank you, all of you.</p>
+        </div>
+
+        <h3 class="thanks-sub" data-i18n="thanks.support">Support PS4Upload</h3>
+        <div class="thanks-ways">
+          <div class="card thanks-kofi">
+            <div class="thanks-way-head">
+              <span class="thanks-icon kofi" aria-hidden="true">☕</span>
+              <div>
+                <h3>Ko-fi</h3>
+                <p class="muted" data-i18n="thanks.kofi_sub">Card or PayPal, once or monthly</p>
+              </div>
+            </div>
+            <p data-i18n="thanks.kofi_body_ps4">The easiest way: a coffee, or whatever you like. It pays for test hardware and the time each release takes.</p>
+            <a class="btn coffee-btn" href="https://ko-fi.com/B0B81S0WUA">♥ <span data-i18n="nav.coffee">Coffee or tokens</span></a>
+          </div>
+          <div class="card thanks-crypto">
+            <div class="thanks-way-head">
+              <div>
+                <h3 data-i18n="thanks.crypto_title">Crypto</h3>
+                <p class="muted" data-i18n="thanks.crypto_sub">Straight to my hardware wallet</p>
+              </div>
+              <div class="coin-tabs" role="tablist" id="coin-tabs" data-i18n-attr="aria-label:thanks.coin_tabs" aria-label="Choose a coin"></div>
+            </div>
+            <div class="coin-panel" role="tabpanel" id="coin-panel">
+              <img id="coin-qr" class="coin-qr" src="assets/donate/btc.svg" width="148" height="148" alt="QR code">
+              <div class="coin-info">
+                <p class="coin-name" id="coin-name">Bitcoin</p>
+                <p class="muted small" id="coin-network">Network: Bitcoin</p>
+                <div class="coin-address-row">
+                  <code id="coin-address" class="coin-address">bc1q36gxkvd3wfxy9azm8hft3rru9m6m9hjvn7u20n</code>
+                  <button type="button" class="btn small" id="coin-copy" data-i18n="thanks.copy">Copy</button>
+                </div>
+                <p class="coin-warn" id="coin-warn">Send only BTC on the Bitcoin network. Anything else can't be recovered.</p>
+                <p class="muted small" id="coin-note" hidden data-i18n="thanks.xrp_no_tag">No destination tag needed: this is my own wallet, not an exchange.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <p class="muted small thanks-note" data-i18n="thanks.voluntary">Support is voluntary: a donation is a gift that buys nothing, unlocks nothing, creates no obligation and isn't refundable. Ko-fi and the crypto networks handle payments under their own terms.</p>
+
+        <h3 class="thanks-sub" data-i18n="thanks.with">Built on</h3>
+        <ul class="points">
+          <li data-i18n="thanks.goldhen"><a href="https://github.com/GoldHEN/GoldHEN">GoldHEN</a> (SiSTRo) · The homebrew enabler you run on the PS4: its loader starts the helper, and its menu turns on the cheats you add.</li>
+          <li data-i18n="thanks.testers">Thank you to everyone who tests PS4Upload, reports bugs and shares what they find on the UndefinedLab Discord. Every report makes the next version better.</li>
+          <li data-i18n="thanks.credits">The full credits and licences are in the README on GitHub.</li>
+        </ul>
+        <p class="muted thanks-note" data-i18n="thanks.others">PS4Upload is one tool among many. The PS4 homebrew scene is full of great work, most of it made by people in their spare time. If something here saves you time, the people behind the tools it lives alongside deserve the same thanks. Please support them too.</p>
+      </div>
+    </section>
+
+    <section class="section" id="community" aria-labelledby="community-title">
+      <div class="wrap">
+        <h2 id="community-title" data-i18n="community.title">Community</h2>
+        <div class="grid community">
+          <a class="card link-card" href="https://discord.gg/fzK3xddtrM">
+            <h3>UndefinedLab on Discord</h3>
+            <p data-i18n="community.discord_ps4">Help, setup questions and ideas. Release announcements land here first.</p>
+          </a>
+          <a class="card link-card" href="https://github.com/phantomptr/ps4upload/issues">
+            <h3 data-i18n="community.bug.title">Report a bug</h3>
+            <p data-i18n="community.bug.text">Open an issue on GitHub. The app's Bug Report screen builds a report with logs to attach.</p>
+          </a>
+          <a class="card link-card" href="https://x.com/phantomptr">
+            <h3>X</h3>
+            <p data-i18n="community.x">Follow @phantomptr for releases.</p>
+          </a>
+          <a class="card link-card" href="#thanks">
+            <h3 data-i18n="community.coffee.title">Coffee or tokens</h3>
+            <p data-i18n="community.coffee.text">PS4Upload is free. If it saves you time, a coffee for me or AI tokens for the code keeps it going, and please support the people behind the other tools you use too.</p>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot-row">
+      <a href="faq/" data-i18n="nav.faq">FAQ</a>
+      <span data-i18n="foot.made">Made by <a href="https://phantomptr.com/">PhantomPtr</a>. PS4Upload is free software under the GPL-3.0.</span>
+      <span class="muted" data-i18n="foot.sony">Not affiliated with Sony Interactive Entertainment.</span>
+      <span class="muted" data-i18n="foot.terms">Free, with no warranty: use it at your own risk, and only with content you own. <a href="https://github.com/phantomptr/ps4upload/blob/main/DISCLAIMER.md">Terms, privacy and contact</a></span>
+      <span class="muted" data-i18n="foot.privacy_ps4">This site uses no cookies or visit tracking.</span>
+    </div>
+  </footer>
+
+  <script src="platform.js" defer></script>
+  <script src="app.js" defer></script>
+</body>
+</html>
