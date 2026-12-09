@@ -2605,6 +2605,22 @@ const en: Translations = {
   kind_file: "File",
   fileops_properties: "Properties",
   fileops_properties_title: "Properties of {name}",
+  user_info_title: "PS4Upload: user information backup",
+  user_info_private: "Keep this file private: an account ID identifies your account.",
+  user_info_users: "USERS",
+  user_info_no_users: "No users were found on this console.",
+  user_info_restoring: "RESTORING",
+  user_info_restore_tied: "Saves, trophies and licences are tied to the account ID, not to the user's name.",
+  user_info_restore_when: "After a console reset, a crash that lost a user, or on a new user:",
+  user_info_restore_step1: "Add the user on the PS4 (Switch User > Add User) and sign in to it once.",
+  user_info_restore_step2: "In PS4Upload, open Users and find that user.",
+  user_info_restore_step3: "Set its Account ID to the hex value above, for example 0x1234abcd, and activate it.",
+  user_info_restore_step4: "Restore its saves from a backup (Saves > Restore).",
+  user_info_restore_same: "A save restores only to the same account ID and the same game.",
+  accounts_backup_title: "Back up user information",
+  accounts_backup_button: "Download user information (.txt)",
+  accounts_backup_saved: "Saved: {path}",
+  accounts_backup_failed: "Could not back up the user information: {error}",
 };
 
 export default en;

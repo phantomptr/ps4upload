@@ -2598,6 +2598,22 @@ const zhTW: Translations = {
   kind_file: "檔案",
   fileops_properties: "內容",
   fileops_properties_title: "{name} 的內容",
+  user_info_title: "PS4Upload：使用者資訊備份",
+  user_info_private: "請妥善保管此檔案：帳號 ID 可以識別你的帳號。",
+  user_info_users: "使用者",
+  user_info_no_users: "此主機上找不到使用者。",
+  user_info_restoring: "還原",
+  user_info_restore_tied: "存檔、獎盃和授權綁定的是帳號 ID，而不是使用者名稱。",
+  user_info_restore_when: "在主機重設後、遺失使用者的當機後，或在新使用者上：",
+  user_info_restore_step1: "在 PS4 上新增該使用者（切換使用者 > 新增使用者）並登入一次。",
+  user_info_restore_step2: "在 PS4Upload 中開啟「使用者」，找到該使用者。",
+  user_info_restore_step3: "將其帳號 ID 設為上面的十六進位值，例如 0x1234abcd，然後啟用。",
+  user_info_restore_step4: "從備份還原其存檔（存檔 > 還原）。",
+  user_info_restore_same: "存檔只能還原到相同的帳號 ID 和相同的遊戲。",
+  accounts_backup_title: "備份使用者資訊",
+  accounts_backup_button: "下載使用者資訊（.txt）",
+  accounts_backup_saved: "已儲存：{path}",
+  accounts_backup_failed: "無法備份使用者資訊：{error}",
 };
 
 export default zhTW;

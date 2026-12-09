@@ -2598,6 +2598,22 @@ const zhCN: Translations = {
   kind_file: "文件",
   fileops_properties: "属性",
   fileops_properties_title: "{name} 的属性",
+  user_info_title: "PS4Upload：用户信息备份",
+  user_info_private: "请妥善保管此文件：账户 ID 可以识别你的账户。",
+  user_info_users: "用户",
+  user_info_no_users: "此主机上未找到用户。",
+  user_info_restoring: "恢复",
+  user_info_restore_tied: "存档、奖杯和许可证绑定的是账户 ID，而不是用户名。",
+  user_info_restore_when: "在主机重置后、丢失用户的崩溃后，或在新用户上：",
+  user_info_restore_step1: "在 PS4 上添加该用户（切换用户 > 添加用户）并登录一次。",
+  user_info_restore_step2: "在 PS4Upload 中打开“用户”，找到该用户。",
+  user_info_restore_step3: "将其账户 ID 设为上面的十六进制值，例如 0x1234abcd，然后激活。",
+  user_info_restore_step4: "从备份恢复其存档（存档 > 恢复）。",
+  user_info_restore_same: "存档只能恢复到相同的账户 ID 和相同的游戏。",
+  accounts_backup_title: "备份用户信息",
+  accounts_backup_button: "下载用户信息（.txt）",
+  accounts_backup_saved: "已保存：{path}",
+  accounts_backup_failed: "无法备份用户信息：{error}",
 };
 
 export default zhCN;

@@ -2598,6 +2598,22 @@ const fa: Translations = {
   kind_file: "فایل",
   fileops_properties: "ویژگی‌ها",
   fileops_properties_title: "ویژگی‌های {name}",
+  user_info_title: "PS4Upload: پشتیبان اطلاعات کاربر",
+  user_info_private: "این فایل را خصوصی نگه دارید: شناسهٔ حساب، حساب شما را مشخص می‌کند.",
+  user_info_users: "کاربران",
+  user_info_no_users: "کاربری روی این کنسول پیدا نشد.",
+  user_info_restoring: "بازیابی",
+  user_info_restore_tied: "ذخیره‌ها، جام‌ها و مجوزها به شناسهٔ حساب وابسته‌اند، نه به نام کاربر.",
+  user_info_restore_when: "پس از بازنشانی کنسول، پس از خرابی‌ای که کاربری را از بین برد، یا روی کاربر جدید:",
+  user_info_restore_step1: "کاربر را روی PS4 اضافه کنید (تعویض کاربر > افزودن کاربر) و یک بار با آن وارد شوید.",
+  user_info_restore_step2: "در PS4Upload، کاربران را باز کنید و آن کاربر را پیدا کنید.",
+  user_info_restore_step3: "شناسهٔ حساب او را روی مقدار هگز بالا تنظیم کنید، مثلاً 0x1234abcd، و فعالش کنید.",
+  user_info_restore_step4: "ذخیره‌هایش را از پشتیبان بازگردانید (ذخیره‌ها > بازگردانی).",
+  user_info_restore_same: "ذخیره فقط به همان شناسهٔ حساب و همان بازی بازیابی می‌شود.",
+  accounts_backup_title: "پشتیبان‌گیری از اطلاعات کاربران",
+  accounts_backup_button: "دانلود اطلاعات کاربران (.txt)",
+  accounts_backup_saved: "ذخیره شد: {path}",
+  accounts_backup_failed: "پشتیبان‌گیری از اطلاعات کاربران ممکن نشد: {error}",
 };
 
 export default fa;

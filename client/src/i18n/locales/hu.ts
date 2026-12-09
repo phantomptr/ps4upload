@@ -2598,6 +2598,22 @@ const hu: Translations = {
   kind_file: "Fájl",
   fileops_properties: "Tulajdonságok",
   fileops_properties_title: "{name} tulajdonságai",
+  user_info_title: "PS4Upload: felhasználói adatok biztonsági mentése",
+  user_info_private: "Tartsd titokban ezt a fájlt: a fiókazonosító azonosítja a fiókodat.",
+  user_info_users: "FELHASZNÁLÓK",
+  user_info_no_users: "Ezen a konzolon nem található felhasználó.",
+  user_info_restoring: "VISSZAÁLLÍTÁS",
+  user_info_restore_tied: "A mentések, trófeák és licencek a fiókazonosítóhoz kötődnek, nem a felhasználó nevéhez.",
+  user_info_restore_when: "A konzol visszaállítása után, felhasználót elveszítő összeomlás után, vagy új felhasználónál:",
+  user_info_restore_step1: "Add hozzá a felhasználót a PS4-ön (Felhasználóváltás > Felhasználó hozzáadása), és jelentkezz be vele egyszer.",
+  user_info_restore_step2: "A PS4Uploadban nyisd meg a Felhasználókat, és keresd meg azt a felhasználót.",
+  user_info_restore_step3: "Állítsd a fiókazonosítóját a fenti hexadecimális értékre, például 0x1234abcd, és aktiváld.",
+  user_info_restore_step4: "Állítsd vissza a mentéseit egy biztonsági másolatból (Mentések > Visszaállítás).",
+  user_info_restore_same: "Egy mentés csak ugyanarra a fiókazonosítóra és ugyanahhoz a játékhoz állítható vissza.",
+  accounts_backup_title: "Felhasználói adatok mentése",
+  accounts_backup_button: "Felhasználói adatok letöltése (.txt)",
+  accounts_backup_saved: "Mentve: {path}",
+  accounts_backup_failed: "Nem sikerült menteni a felhasználói adatokat: {error}",
 };
 
 export default hu;

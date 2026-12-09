@@ -2598,6 +2598,22 @@ const pl: Translations = {
   kind_file: "Plik",
   fileops_properties: "Właściwości",
   fileops_properties_title: "Właściwości: {name}",
+  user_info_title: "PS4Upload: kopia informacji o użytkownikach",
+  user_info_private: "Zachowaj ten plik dla siebie: ID konta identyfikuje Twoje konto.",
+  user_info_users: "UŻYTKOWNICY",
+  user_info_no_users: "Na tej konsoli nie znaleziono użytkowników.",
+  user_info_restoring: "PRZYWRACANIE",
+  user_info_restore_tied: "Zapisy, trofea i licencje są powiązane z ID konta, a nie z nazwą użytkownika.",
+  user_info_restore_when: "Po zresetowaniu konsoli, po awarii, która usunęła użytkownika, lub na nowym użytkowniku:",
+  user_info_restore_step1: "Dodaj użytkownika na PS4 (Przełącz użytkownika > Dodaj użytkownika) i zaloguj się na nie raz.",
+  user_info_restore_step2: "W PS4Upload otwórz Użytkownicy i znajdź tego użytkownika.",
+  user_info_restore_step3: "Ustaw jego ID konta na wartość szesnastkową podaną wyżej, na przykład 0x1234abcd, i aktywuj je.",
+  user_info_restore_step4: "Przywróć jego zapisy z kopii (Zapisy > Przywróć).",
+  user_info_restore_same: "Zapis można przywrócić tylko na to samo ID konta i do tej samej gry.",
+  accounts_backup_title: "Kopia informacji o użytkownikach",
+  accounts_backup_button: "Pobierz informacje o użytkownikach (.txt)",
+  accounts_backup_saved: "Zapisano: {path}",
+  accounts_backup_failed: "Nie udało się zrobić kopii informacji o użytkownikach: {error}",
 };
 
 export default pl;

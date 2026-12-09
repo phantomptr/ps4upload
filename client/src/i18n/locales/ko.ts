@@ -2598,6 +2598,22 @@ const ko: Translations = {
   kind_file: "파일",
   fileops_properties: "속성",
   fileops_properties_title: "{name} 속성",
+  user_info_title: "PS4Upload: 사용자 정보 백업",
+  user_info_private: "이 파일은 공개하지 마세요. 계정 ID로 내 계정을 식별할 수 있습니다.",
+  user_info_users: "사용자",
+  user_info_no_users: "이 콘솔에서 사용자를 찾지 못했습니다.",
+  user_info_restoring: "복원",
+  user_info_restore_tied: "세이브, 트로피, 라이선스는 사용자 이름이 아니라 계정 ID에 묶여 있습니다.",
+  user_info_restore_when: "콘솔 초기화 후, 사용자를 잃어버린 충돌 후, 또는 새 사용자에서:",
+  user_info_restore_step1: "PS4에서 사용자를 추가하고(사용자 전환 > 사용자 추가) 한 번 로그인하세요.",
+  user_info_restore_step2: "PS4Upload에서 사용자를 열고 그 사용자를 찾으세요.",
+  user_info_restore_step3: "계정 ID를 위의 16진수 값(예: 0x1234abcd)으로 설정하고 활성화하세요.",
+  user_info_restore_step4: "백업에서 세이브를 복원하세요(세이브 > 복원).",
+  user_info_restore_same: "세이브는 같은 계정 ID와 같은 게임에만 복원됩니다.",
+  accounts_backup_title: "사용자 정보 백업",
+  accounts_backup_button: "사용자 정보 다운로드(.txt)",
+  accounts_backup_saved: "저장됨: {path}",
+  accounts_backup_failed: "사용자 정보를 백업하지 못했습니다: {error}",
 };
 
 export default ko;

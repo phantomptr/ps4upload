@@ -2598,6 +2598,22 @@ const id: Translations = {
   kind_file: "File",
   fileops_properties: "Properti",
   fileops_properties_title: "Properti {name}",
+  user_info_title: "PS4Upload: cadangan informasi pengguna",
+  user_info_private: "Simpan file ini secara pribadi: ID akun mengenali akun Anda.",
+  user_info_users: "PENGGUNA",
+  user_info_no_users: "Tidak ada pengguna di konsol ini.",
+  user_info_restoring: "MEMULIHKAN",
+  user_info_restore_tied: "Simpanan, trofi, dan lisensi terikat pada ID akun, bukan pada nama pengguna.",
+  user_info_restore_when: "Setelah konsol direset, crash yang menghilangkan pengguna, atau pada pengguna baru:",
+  user_info_restore_step1: "Tambahkan pengguna di PS4 (Ganti Pengguna > Tambah Pengguna) dan masuk sekali.",
+  user_info_restore_step2: "Di PS4Upload, buka Pengguna dan cari pengguna itu.",
+  user_info_restore_step3: "Atur ID Akun-nya ke nilai heksadesimal di atas, misalnya 0x1234abcd, lalu aktifkan.",
+  user_info_restore_step4: "Pulihkan simpanannya dari cadangan (Simpanan > Pulihkan).",
+  user_info_restore_same: "Simpanan hanya bisa dipulihkan ke ID akun dan game yang sama.",
+  accounts_backup_title: "Cadangkan info pengguna",
+  accounts_backup_button: "Unduh info pengguna (.txt)",
+  accounts_backup_saved: "Disimpan: {path}",
+  accounts_backup_failed: "Tidak bisa mencadangkan info pengguna: {error}",
 };
 
 export default id;

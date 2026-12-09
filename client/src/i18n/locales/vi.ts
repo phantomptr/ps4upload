@@ -2598,6 +2598,22 @@ const vi: Translations = {
   kind_file: "Tệp",
   fileops_properties: "Thuộc tính",
   fileops_properties_title: "Thuộc tính của {name}",
+  user_info_title: "PS4Upload: bản sao lưu thông tin người dùng",
+  user_info_private: "Hãy giữ riêng tệp này: ID tài khoản xác định tài khoản của bạn.",
+  user_info_users: "NGƯỜI DÙNG",
+  user_info_no_users: "Không tìm thấy người dùng nào trên máy này.",
+  user_info_restoring: "KHÔI PHỤC",
+  user_info_restore_tied: "Dữ liệu lưu, danh hiệu và giấy phép gắn với ID tài khoản, không phải tên người dùng.",
+  user_info_restore_when: "Sau khi đặt lại máy, sau sự cố làm mất người dùng, hoặc trên người dùng mới:",
+  user_info_restore_step1: "Thêm người dùng trên PS4 (Chuyển người dùng > Thêm người dùng) và đăng nhập một lần.",
+  user_info_restore_step2: "Trong PS4Upload, mở Người dùng và tìm người dùng đó.",
+  user_info_restore_step3: "Đặt ID tài khoản thành giá trị thập lục phân ở trên, ví dụ 0x1234abcd, rồi kích hoạt.",
+  user_info_restore_step4: "Khôi phục bản lưu từ bản sao (Bản lưu > Khôi phục).",
+  user_info_restore_same: "Dữ liệu lưu chỉ khôi phục được về cùng ID tài khoản và cùng game.",
+  accounts_backup_title: "Sao lưu thông tin người dùng",
+  accounts_backup_button: "Tải thông tin người dùng (.txt)",
+  accounts_backup_saved: "Đã lưu: {path}",
+  accounts_backup_failed: "Không thể sao lưu thông tin người dùng: {error}",
 };
 
 export default vi;

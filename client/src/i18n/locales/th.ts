@@ -2598,6 +2598,22 @@ const th: Translations = {
   kind_file: "ไฟล์",
   fileops_properties: "คุณสมบัติ",
   fileops_properties_title: "คุณสมบัติของ {name}",
+  user_info_title: "PS4Upload: ข้อมูลผู้ใช้สำรอง",
+  user_info_private: "เก็บไฟล์นี้เป็นส่วนตัว: ID บัญชีระบุตัวบัญชีของคุณได้",
+  user_info_users: "ผู้ใช้",
+  user_info_no_users: "ไม่พบผู้ใช้บนคอนโซลนี้",
+  user_info_restoring: "การกู้คืน",
+  user_info_restore_tied: "เซฟ ถ้วยรางวัล และใบอนุญาตผูกกับ ID บัญชี ไม่ใช่ชื่อผู้ใช้",
+  user_info_restore_when: "หลังรีเซ็ตคอนโซล หลังการขัดข้องที่ทำให้ผู้ใช้หาย หรือกับผู้ใช้ใหม่:",
+  user_info_restore_step1: "เพิ่มผู้ใช้บน PS4 (สลับผู้ใช้ > เพิ่มผู้ใช้) แล้วลงชื่อเข้าใช้หนึ่งครั้ง",
+  user_info_restore_step2: "ใน PS4Upload เปิดผู้ใช้แล้วหาผู้ใช้นั้น",
+  user_info_restore_step3: "ตั้ง ID บัญชีเป็นค่าฐานสิบหกด้านบน เช่น 0x1234abcd แล้วเปิดใช้งาน",
+  user_info_restore_step4: "กู้เซฟจากข้อมูลสำรอง (เซฟ > กู้คืน)",
+  user_info_restore_same: "เซฟกู้คืนได้เฉพาะกับ ID บัญชีเดิมและเกมเดิมเท่านั้น",
+  accounts_backup_title: "สำรองข้อมูลผู้ใช้",
+  accounts_backup_button: "ดาวน์โหลดข้อมูลผู้ใช้ (.txt)",
+  accounts_backup_saved: "บันทึกแล้ว: {path}",
+  accounts_backup_failed: "สำรองข้อมูลผู้ใช้ไม่ได้: {error}",
 };
 
 export default th;

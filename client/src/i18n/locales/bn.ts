@@ -2598,6 +2598,22 @@ const bn: Translations = {
   kind_file: "ফাইল",
   fileops_properties: "বৈশিষ্ট্য",
   fileops_properties_title: "{name} এর বৈশিষ্ট্য",
+  user_info_title: "PS4Upload: ব্যবহারকারীর তথ্যের ব্যাকআপ",
+  user_info_private: "এই ফাইলটি গোপন রাখুন: অ্যাকাউন্ট ID আপনার অ্যাকাউন্ট শনাক্ত করে।",
+  user_info_users: "ব্যবহারকারী",
+  user_info_no_users: "এই কনসোলে কোনো ব্যবহারকারী পাওয়া যায়নি।",
+  user_info_restoring: "পুনরুদ্ধার",
+  user_info_restore_tied: "সেভ, ট্রফি ও লাইসেন্স ব্যবহারকারীর নামের সঙ্গে নয়, অ্যাকাউন্ট ID-র সঙ্গে যুক্ত।",
+  user_info_restore_when: "কনসোল রিসেটের পরে, ব্যবহারকারী হারানো ক্র্যাশের পরে, অথবা নতুন ব্যবহারকারীতে:",
+  user_info_restore_step1: "PS4-এ ব্যবহারকারী যোগ করুন (ব্যবহারকারী বদলান > ব্যবহারকারী যোগ করুন) এবং একবার সাইন ইন করুন।",
+  user_info_restore_step2: "PS4Upload-এ ব্যবহারকারী খুলে সেই ব্যবহারকারীকে খুঁজুন।",
+  user_info_restore_step3: "তার অ্যাকাউন্ট ID ওপরের হেক্স মানে সেট করুন, যেমন 0x1234abcd, এবং সক্রিয় করুন।",
+  user_info_restore_step4: "ব্যাকআপ থেকে এর সেভ ফিরিয়ে আনুন (সেভ > পুনরুদ্ধার)।",
+  user_info_restore_same: "সেভ শুধু একই অ্যাকাউন্ট ID ও একই গেমে পুনরুদ্ধার হয়।",
+  accounts_backup_title: "ব্যবহারকারীর তথ্যের ব্যাকআপ",
+  accounts_backup_button: "ব্যবহারকারীর তথ্য ডাউনলোড করুন (.txt)",
+  accounts_backup_saved: "সংরক্ষিত: {path}",
+  accounts_backup_failed: "ব্যবহারকারীর তথ্যের ব্যাকআপ নেওয়া যায়নি: {error}",
 };
 
 export default bn;

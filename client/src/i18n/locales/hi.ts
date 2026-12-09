@@ -2598,6 +2598,22 @@ const hi: Translations = {
   kind_file: "फ़ाइल",
   fileops_properties: "गुण",
   fileops_properties_title: "{name} के गुण",
+  user_info_title: "PS4Upload: उपयोगकर्ता जानकारी का बैकअप",
+  user_info_private: "इस फ़ाइल को निजी रखें: अकाउंट ID आपके अकाउंट की पहचान है।",
+  user_info_users: "उपयोगकर्ता",
+  user_info_no_users: "इस कंसोल पर कोई उपयोगकर्ता नहीं मिला।",
+  user_info_restoring: "रिस्टोर करना",
+  user_info_restore_tied: "सेव, ट्रॉफ़ी और लाइसेंस अकाउंट ID से जुड़े होते हैं, उपयोगकर्ता के नाम से नहीं।",
+  user_info_restore_when: "कंसोल रीसेट के बाद, ऐसे क्रैश के बाद जिसमें उपयोगकर्ता खो गया, या नए उपयोगकर्ता पर:",
+  user_info_restore_step1: "PS4 पर उपयोगकर्ता जोड़ें (उपयोगकर्ता बदलें > उपयोगकर्ता जोड़ें) और एक बार साइन इन करें।",
+  user_info_restore_step2: "PS4Upload में उपयोगकर्ता खोलें और वह उपयोगकर्ता ढूँढें।",
+  user_info_restore_step3: "उसके अकाउंट ID को ऊपर दिए हेक्स मान पर सेट करें, जैसे 0x1234abcd, और सक्रिय करें।",
+  user_info_restore_step4: "बैकअप से इसके सेव वापस लाएँ (सेव > पुनर्स्थापित करें)।",
+  user_info_restore_same: "सेव केवल उसी अकाउंट ID और उसी गेम में रिस्टोर होता है।",
+  accounts_backup_title: "उपयोगकर्ता जानकारी का बैकअप",
+  accounts_backup_button: "उपयोगकर्ता जानकारी डाउनलोड करें (.txt)",
+  accounts_backup_saved: "सहेजा गया: {path}",
+  accounts_backup_failed: "उपयोगकर्ता जानकारी का बैकअप नहीं बन सका: {error}",
 };
 
 export default hi;

@@ -2598,6 +2598,22 @@ const ru: Translations = {
   kind_file: "Файл",
   fileops_properties: "Свойства",
   fileops_properties_title: "Свойства: {name}",
+  user_info_title: "PS4Upload: резервная копия сведений о пользователях",
+  user_info_private: "Храните этот файл в тайне: ID аккаунта указывает на ваш аккаунт.",
+  user_info_users: "ПОЛЬЗОВАТЕЛИ",
+  user_info_no_users: "На этой консоли не найдено пользователей.",
+  user_info_restoring: "ВОССТАНОВЛЕНИЕ",
+  user_info_restore_tied: "Сохранения, трофеи и лицензии привязаны к ID аккаунта, а не к имени пользователя.",
+  user_info_restore_when: "После сброса консоли, сбоя, из-за которого пропал пользователь, или для нового пользователя:",
+  user_info_restore_step1: "Добавьте пользователя на PS4 («Сменить пользователя» > «Добавить пользователя») и один раз войдите под ним.",
+  user_info_restore_step2: "В PS4Upload откройте «Пользователи» и найдите этого пользователя.",
+  user_info_restore_step3: "Укажите в его ID аккаунта шестнадцатеричное значение выше, например 0x1234abcd, и активируйте его.",
+  user_info_restore_step4: "Восстановите его сохранения из копии («Сохранения» > «Восстановить»).",
+  user_info_restore_same: "Сохранение восстанавливается только для того же ID аккаунта и той же игры.",
+  accounts_backup_title: "Резервная копия данных пользователей",
+  accounts_backup_button: "Скачать данные пользователей (.txt)",
+  accounts_backup_saved: "Сохранено: {path}",
+  accounts_backup_failed: "Не удалось сделать резервную копию данных пользователей: {error}",
 };
 
 export default ru;

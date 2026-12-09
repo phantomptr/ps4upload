@@ -2598,6 +2598,22 @@ const ja: Translations = {
   kind_file: "ファイル",
   fileops_properties: "プロパティ",
   fileops_properties_title: "{name} のプロパティ",
+  user_info_title: "PS4Upload: ユーザー情報のバックアップ",
+  user_info_private: "このファイルは他人に見せないでください。アカウント ID はあなたのアカウントを特定できます。",
+  user_info_users: "ユーザー",
+  user_info_no_users: "この本体にユーザーは見つかりませんでした。",
+  user_info_restoring: "復元",
+  user_info_restore_tied: "セーブ、トロフィー、ライセンスはユーザー名ではなくアカウント ID に結びついています。",
+  user_info_restore_when: "本体のリセット後、ユーザーを失ったクラッシュの後、または新しいユーザーの場合:",
+  user_info_restore_step1: "PS4 にユーザーを追加し(ユーザーを切り替える > ユーザーを追加)、一度サインインします。",
+  user_info_restore_step2: "PS4Upload で「ユーザー」を開き、そのユーザーを探します。",
+  user_info_restore_step3: "アカウント ID を上の 16 進数の値(例: 0x1234abcd)に設定して有効にします。",
+  user_info_restore_step4: "バックアップからセーブを戻します（セーブ > 復元）。",
+  user_info_restore_same: "セーブを復元できるのは、同じアカウント ID の同じゲームに対してだけです。",
+  accounts_backup_title: "ユーザー情報をバックアップ",
+  accounts_backup_button: "ユーザー情報をダウンロード（.txt）",
+  accounts_backup_saved: "保存しました：{path}",
+  accounts_backup_failed: "ユーザー情報をバックアップできませんでした：{error}",
 };
 
 export default ja;

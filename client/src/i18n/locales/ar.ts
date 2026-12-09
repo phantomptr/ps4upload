@@ -2598,6 +2598,22 @@ const ar: Translations = {
   kind_file: "الملف",
   fileops_properties: "الخصائص",
   fileops_properties_title: "خصائص {name}",
+  user_info_title: "PS4Upload: نسخة احتياطية لمعلومات المستخدم",
+  user_info_private: "احتفظ بهذا الملف لنفسك: معرّف الحساب يحدّد حسابك.",
+  user_info_users: "المستخدمون",
+  user_info_no_users: "لم يُعثر على مستخدمين على هذا الجهاز.",
+  user_info_restoring: "الاستعادة",
+  user_info_restore_tied: "ترتبط عمليات الحفظ والجوائز والتراخيص بمعرّف الحساب، لا باسم المستخدم.",
+  user_info_restore_when: "بعد إعادة ضبط الجهاز، أو عطل فقد فيه مستخدم، أو على مستخدم جديد:",
+  user_info_restore_step1: "أضف المستخدم على PS4 (تبديل المستخدم > إضافة مستخدم) وسجّل الدخول به مرة واحدة.",
+  user_info_restore_step2: "في PS4Upload، افتح المستخدمين وابحث عن ذلك المستخدم.",
+  user_info_restore_step3: "اضبط معرّف حسابه على القيمة الست عشرية أعلاه، مثل 0x1234abcd، ثم فعّله.",
+  user_info_restore_step4: "استعد حفظ اللعب من نسخة احتياطية (حفظ اللعب > استعادة).",
+  user_info_restore_same: "لا يُستعاد الحفظ إلا إلى معرّف الحساب نفسه واللعبة نفسها.",
+  accounts_backup_title: "نسخ معلومات المستخدمين احتياطيًا",
+  accounts_backup_button: "تنزيل معلومات المستخدمين (.txt)",
+  accounts_backup_saved: "تم الحفظ: {path}",
+  accounts_backup_failed: "تعذّر نسخ معلومات المستخدمين احتياطيًا: {error}",
 };
 
 export default ar;

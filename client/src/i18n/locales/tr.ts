@@ -2598,6 +2598,22 @@ const tr: Translations = {
   kind_file: "Dosya",
   fileops_properties: "Özellikler",
   fileops_properties_title: "{name} özellikleri",
+  user_info_title: "PS4Upload: kullanıcı bilgileri yedeği",
+  user_info_private: "Bu dosyayı gizli tutun: hesap kimliği hesabınızı tanımlar.",
+  user_info_users: "KULLANICILAR",
+  user_info_no_users: "Bu konsolda kullanıcı bulunamadı.",
+  user_info_restoring: "GERİ YÜKLEME",
+  user_info_restore_tied: "Kayıtlar, kupalar ve lisanslar kullanıcının adına değil, hesap kimliğine bağlıdır.",
+  user_info_restore_when: "Konsol sıfırlandıktan sonra, kullanıcı kaybettiren bir kilitlenmeden sonra veya yeni bir kullanıcıda:",
+  user_info_restore_step1: "Kullanıcıyı PS4'e ekleyin (Kullanıcı Değiştir > Kullanıcı Ekle) ve bir kez oturum açın.",
+  user_info_restore_step2: "PS4Upload'da Kullanıcılar'ı aç ve o kullanıcıyı bul.",
+  user_info_restore_step3: "Hesap kimliğini yukarıdaki onaltılık değere ayarlayın, örneğin 0x1234abcd, ve etkinleştirin.",
+  user_info_restore_step4: "Kayıtlarını bir yedekten geri yükle (Kayıtlar > Geri yükle).",
+  user_info_restore_same: "Bir kayıt yalnızca aynı hesap kimliğine ve aynı oyuna geri yüklenir.",
+  accounts_backup_title: "Kullanıcı bilgilerini yedekle",
+  accounts_backup_button: "Kullanıcı bilgilerini indir (.txt)",
+  accounts_backup_saved: "Kaydedildi: {path}",
+  accounts_backup_failed: "Kullanıcı bilgileri yedeklenemedi: {error}",
 };
 
 export default tr;

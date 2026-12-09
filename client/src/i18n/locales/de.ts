@@ -2598,6 +2598,22 @@ const de: Translations = {
   kind_file: "Datei",
   fileops_properties: "Eigenschaften",
   fileops_properties_title: "Eigenschaften von {name}",
+  user_info_title: "PS4Upload: Sicherung der Benutzerinformationen",
+  user_info_private: "Halte diese Datei privat: Eine Konto-ID identifiziert dein Konto.",
+  user_info_users: "BENUTZER",
+  user_info_no_users: "Auf dieser Konsole wurden keine Benutzer gefunden.",
+  user_info_restoring: "WIEDERHERSTELLEN",
+  user_info_restore_tied: "Spielstände, Trophäen und Lizenzen sind an die Konto-ID gebunden, nicht an den Benutzernamen.",
+  user_info_restore_when: "Nach einem Zurücksetzen der Konsole, einem Absturz, der einen Benutzer gelöscht hat, oder bei einem neuen Benutzer:",
+  user_info_restore_step1: "Füge den Benutzer auf der PS4 hinzu (Benutzer wechseln > Benutzer hinzufügen) und melde dich einmal an.",
+  user_info_restore_step2: "Öffne in PS4Upload Benutzer und such diesen Benutzer.",
+  user_info_restore_step3: "Setze seine Konto-ID auf den Hex-Wert oben, zum Beispiel 0x1234abcd, und aktiviere sie.",
+  user_info_restore_step4: "Stelle seine Spielstände aus einer Sicherung wieder her (Spielstände > Wiederherstellen).",
+  user_info_restore_same: "Ein Spielstand lässt sich nur für dieselbe Konto-ID und dasselbe Spiel wiederherstellen.",
+  accounts_backup_title: "Benutzerinformationen sichern",
+  accounts_backup_button: "Benutzerinformationen herunterladen (.txt)",
+  accounts_backup_saved: "Gespeichert: {path}",
+  accounts_backup_failed: "Benutzerinformationen konnten nicht gesichert werden: {error}",
 };
 
 export default de;
