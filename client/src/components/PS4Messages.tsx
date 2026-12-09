@@ -10,6 +10,7 @@ import {
 } from "../api/engine";
 import { Button } from "./Button";
 import { Card } from "./Card";
+import { useConfirm } from "./ConfirmDialog";
 import { logAction } from "../lib/appLog";
 import { errorText } from "../lib/errorText";
 import { useTr } from "../state/lang";
@@ -26,6 +27,7 @@ export function PS4Messages({ addr }: { addr: string }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [unsupported, setUnsupported] = useState(false);
+  const { confirm, dialog } = useConfirm();
 
   const fail = useCallback(
     (e: unknown) => {
@@ -68,6 +70,13 @@ export function PS4Messages({ addr }: { addr: string }) {
   };
 
   const clear = async () => {
+    const ok = await confirm({
+      title: tr("msg_clear_title"),
+      body: tr("msg_clear_body", { n: list?.length ?? 0 }),
+      danger: true,
+      confirmLabel: tr("msg_clear"),
+    });
+    if (!ok) return;
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -147,6 +156,7 @@ export function PS4Messages({ addr }: { addr: string }) {
           )}
         </div>
       )}
+      {dialog}
     </Card>
   );
 }

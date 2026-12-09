@@ -14,7 +14,6 @@ import Home from "./screens/Home";
 import Hardware from "./screens/Hardware";
 import Install from "./screens/Install";
 import Library from "./screens/Library";
-import GoLive from "./screens/GoLive";
 import RemotePlay from "./screens/RemotePlay";
 import MakePackage from "./screens/MakePackage";
 import Saves from "./screens/Saves";
@@ -61,7 +60,8 @@ export default function App() {
           <Route path="/install" element={<Screen path="/install"><Install /></Screen>} />
           <Route path="/games" element={<Screen path="/games"><Games /></Screen>} />
           <Route path="/play" element={<Screen path="/play"><RemotePlay /></Screen>} />
-          <Route path="/go-live" element={<Screen path="/go-live"><GoLive /></Screen>} />
+          {/* Go live is a panel of Play now; old links and the palette still land on it. */}
+          <Route path="/go-live" element={<Navigate to="/play?panel=go-live" replace />} />
           <Route path="/saves" element={<Screen path="/saves"><Saves /></Screen>} />
           <Route path="/captures" element={<Screen path="/captures"><Captures /></Screen>} />
           <Route path="/disk-usage" element={<Screen path="/disk-usage"><DiskUsage /></Screen>} />

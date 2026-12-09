@@ -11,6 +11,7 @@ import { LayoutGrid, Search } from "lucide-react";
 import { PhoneRunningPill, SidebarRunning, useRunning } from "../components/RunningJobs";
 import { ALL_NAV_ITEMS, FIXED_NAV_ITEMS, MORE_ROUTE, PHONE_NAV_ROUTES, type NavItem } from "./navItems";
 import { arrangeNav } from "./navPrefs";
+import { ConsoleSwitcher } from "./ConsoleSwitcher";
 import { useSettings } from "../state/settings";
 import { useTrayApply } from "../components/settings/TraySettings";
 import { ShellBanners } from "./ShellBanners";
@@ -93,6 +94,7 @@ export default function AppShell() {
             <Search className="h-4 w-4" aria-hidden />
           </button>
         </div>
+        <ConsoleSwitcher />
         <nav aria-label={tr("nav_label")} className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
           <ul className="flex flex-col gap-1">
             {FIXED_NAV_ITEMS.map((item) => (

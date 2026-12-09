@@ -10,14 +10,13 @@ import {
   type PortsInUse,
   type Ps4Process,
 } from "../api/engine";
-import { Button } from "../components/Button";
+import { Button, useConfirm } from "../components";
 import { Card, PageHeader } from "../components/Card";
-import { Dialog } from "../components/Dialog";
 import { Toggle } from "../components/Toggle";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { logAction } from "../lib/appLog";
 import { errorText, needsConnection } from "../lib/errorText";
-import { guardKey, stopThenReload, stopWarningKey, visibleProcesses, type ProcessSort } from "../lib/processes";
+import { guardKey, stopThenReload, stopWarningKeys, visibleProcesses, type ProcessSort } from "../lib/processes";
 import { errorWords, useActivity } from "../state/activity";
 import type { SavedConsole } from "../state/consoles";
 import { useTr } from "../state/lang";
@@ -77,7 +76,7 @@ function ProcessList({ ps4 }: { ps4: SavedConsole }) {
   const [showSystem, setShowSystem] = useState(false);
   const [filter, setFilter] = useState("");
   const [sort, setSort] = useState<ProcessSort>("memory");
-  const [ask, setAsk] = useState<Ps4Process | null>(null);
+  const { confirm, dialog } = useConfirm();
   const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -98,7 +97,20 @@ function ProcessList({ ps4 }: { ps4: SavedConsole }) {
   }, [load]);
 
   const stop = async (p: Ps4Process) => {
-    setAsk(null);
+    const ok = await confirm({
+      title: tr("proc_stop_title", { name: p.name }),
+      body: (
+        <div className="flex flex-col gap-2">
+          {stopWarningKeys(p).map((k) => (
+            <p key={k}>{tr(k)}</p>
+          ))}
+        </div>
+      ),
+      details: [`${tr("proc_pid", { pid: p.pid })}${p.titleId ? ` · ${p.titleId}` : ""}`],
+      danger: true,
+      confirmLabel: tr("proc_stop"),
+    });
+    if (!ok) return;
     setNotice(null);
     logAction(`processes: stop ${p.pid} (${p.name})`);
     const { start, finish } = useActivity.getState();
@@ -170,7 +182,7 @@ function ProcessList({ ps4 }: { ps4: SavedConsole }) {
           ) : (
             <ul className="flex flex-col divide-y divide-[var(--color-border)]">
               {shown.map((p) => (
-                <ProcessRow key={p.pid} p={p} onStop={() => setAsk(p)} />
+                <ProcessRow key={p.pid} p={p} onStop={() => void stop(p)} />
               ))}
             </ul>
           )}
@@ -179,21 +191,7 @@ function ProcessList({ ps4 }: { ps4: SavedConsole }) {
           )}
         </div>
       )}
-      {ask && (
-        <Dialog title={tr("proc_stop_title", { name: ask.name })} onClose={() => setAsk(null)}>
-          <p className="text-sm">{tr(stopWarningKey(ask))}</p>
-          <p className="mt-2 text-xs text-[var(--color-muted)]" dir="ltr">
-            {tr("proc_pid", { pid: ask.pid })}
-            {ask.titleId ? ` · ${ask.titleId}` : ""}
-          </p>
-          <div className="mt-4 flex justify-end gap-2">
-            <Button onClick={() => setAsk(null)}>{tr("cancel")}</Button>
-            <Button variant="danger" onClick={() => void stop(ask)}>
-              {tr("proc_stop")}
-            </Button>
-          </div>
-        </Dialog>
-      )}
+      {dialog}
     </Card>
   );
 }

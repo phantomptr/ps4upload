@@ -324,6 +324,11 @@ export async function pairConsole(
   });
 }
 
+/** Turns the helper on this PS4 off (it stays off until it is sent again). */
+export async function stopHelper(addr: string, opts?: RequestOptions): Promise<void> {
+  await request(`/api/ps4/shutdown?addr=${encodeURIComponent(addr)}`, { method: "POST", ...opts });
+}
+
 /** Send the helper to the PS4's payload loader (on `port`; the engine's default, 9021, when left
  *  out). Long timeout: the loader can be slow to answer. */
 export async function sendHelper(
