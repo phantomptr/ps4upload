@@ -2596,6 +2596,7 @@ const en: Translations = {
   power_wake_ps4_hint: "Wake it with the PS4's power or PS button.",
   files_recent: "Recent",
   files_recent_tooltip: "Recent destinations",
+  fileops_pick_place: "Or pick a drive or a recent folder:",
 };
 
 export default en;

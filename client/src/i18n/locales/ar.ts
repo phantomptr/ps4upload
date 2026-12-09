@@ -2589,6 +2589,7 @@ const ar: Translations = {
   power_wake_ps4_hint: "أيقظ PS4 بزر الطاقة أو زر PS.",
   files_recent: "السجل الحديث",
   files_recent_tooltip: "الوجهات الأخيرة",
+  fileops_pick_place: "أو اختر قرصًا أو مجلدًا حديثًا:",
 };
 
 export default ar;

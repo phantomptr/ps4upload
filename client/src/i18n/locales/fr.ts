@@ -2589,6 +2589,7 @@ const fr: Translations = {
   power_wake_ps4_hint: "Réveillez la PS4 avec le bouton d'alimentation ou le bouton PS.",
   files_recent: "Récents",
   files_recent_tooltip: "Destinations récentes",
+  fileops_pick_place: "Ou choisissez un disque ou un dossier récent :",
 };
 
 export default fr;

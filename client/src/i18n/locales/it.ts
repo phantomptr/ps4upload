@@ -2589,6 +2589,7 @@ const it: Translations = {
   power_wake_ps4_hint: "Riattiva la PS4 con il tasto di accensione o il tasto PS.",
   files_recent: "Recenti",
   files_recent_tooltip: "Destinazioni recenti",
+  fileops_pick_place: "Oppure scegli un'unità o una cartella recente:",
 };
 
 export default it;

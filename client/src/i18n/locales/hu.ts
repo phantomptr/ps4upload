@@ -2589,6 +2589,7 @@ const hu: Translations = {
   power_wake_ps4_hint: "A PS4 bekapcsoló- vagy PS-gombjával ébresztheted.",
   files_recent: "Legutóbbi",
   files_recent_tooltip: "Legutóbbi célok",
+  fileops_pick_place: "Vagy válassz egy meghajtót vagy egy legutóbbi mappát:",
 };
 
 export default hu;

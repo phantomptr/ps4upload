@@ -2589,6 +2589,7 @@ const ptBR: Translations = {
   power_wake_ps4_hint: "Acorde o PS4 com o botão liga/desliga ou o botão PS.",
   files_recent: "Recentes",
   files_recent_tooltip: "Destinos recentes",
+  fileops_pick_place: "Ou escolha uma unidade ou uma pasta recente:",
 };
 
 export default ptBR;

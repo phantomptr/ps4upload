@@ -2589,6 +2589,7 @@ const hi: Translations = {
   power_wake_ps4_hint: "PS4 के पावर या PS बटन से इसे जगाएँ।",
   files_recent: "हाल का",
   files_recent_tooltip: "हाल के गंतव्य",
+  fileops_pick_place: "या कोई ड्राइव या हाल का फ़ोल्डर चुनें:",
 };
 
 export default hi;

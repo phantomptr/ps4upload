@@ -2589,6 +2589,7 @@ const id: Translations = {
   power_wake_ps4_hint: "Bangunkan dengan tombol daya atau tombol PS di PS4.",
   files_recent: "Terbaru",
   files_recent_tooltip: "Tujuan terbaru",
+  fileops_pick_place: "Atau pilih drive atau folder terbaru:",
 };
 
 export default id;

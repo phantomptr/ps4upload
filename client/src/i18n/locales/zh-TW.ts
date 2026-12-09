@@ -2589,6 +2589,7 @@ const zhTW: Translations = {
   power_wake_ps4_hint: "用 PS4 的電源鍵或 PS 鍵喚醒它。",
   files_recent: "最近",
   files_recent_tooltip: "最近的目的地",
+  fileops_pick_place: "或選擇一個磁碟或最近的資料夾：",
 };
 
 export default zhTW;

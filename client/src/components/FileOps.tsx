@@ -80,6 +80,7 @@ export function CopyMoveDialog({
   onClose,
   onStarted,
   onMoved,
+  places = [],
 }: {
   addr: string;
   dir: string;
@@ -88,6 +89,8 @@ export function CopyMoveDialog({
   onClose: () => void;
   onStarted: (job: FileJob) => void;
   onMoved: (to: string) => void;
+  /** Folders to pick from without typing (the drives, recent folders), like the sibling's Move to. */
+  places?: string[];
 }) {
   const tr = useTr();
   const from = join(dir, entry.name);
@@ -135,6 +138,27 @@ export function CopyMoveDialog({
             dir="ltr"
           />
         </label>
+        {places.filter((pl) => pl !== dir).length > 0 && (
+          <div className="flex flex-col gap-1.5">
+            <span className="text-xs text-[var(--color-muted)]">{tr("fileops_pick_place")}</span>
+            <div className="flex flex-wrap gap-1.5" data-testid="fileops-places">
+              {places
+                .filter((pl) => pl !== dir)
+                .map((pl) => (
+                  <button
+                    key={pl}
+                    type="button"
+                    onClick={() => setTo(join(pl, entry.name))}
+                    aria-pressed={to === join(pl, entry.name)}
+                    className="chip min-h-8 max-w-full gap-1.5 px-3 font-mono text-xs"
+                    dir="ltr"
+                  >
+                    <span className="truncate">{pl}</span>
+                  </button>
+                ))}
+            </div>
+          </div>
+        )}
         <p className="text-xs text-[var(--color-muted)]">
           {tr(op === "copy" ? "fileops_copy_hint" : "fileops_move_hint")}
         </p>

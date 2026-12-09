@@ -2589,6 +2589,7 @@ const pl: Translations = {
   power_wake_ps4_hint: "Wybudzisz PS4 przyciskiem zasilania lub przyciskiem PS.",
   files_recent: "Ostatnie",
   files_recent_tooltip: "Ostatnie miejsca docelowe",
+  fileops_pick_place: "Albo wybierz dysk lub ostatni folder:",
 };
 
 export default pl;

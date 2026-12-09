@@ -2589,6 +2589,7 @@ const ja: Translations = {
   power_wake_ps4_hint: "PS4 の電源ボタンか PS ボタンで起こせます。",
   files_recent: "最近",
   files_recent_tooltip: "最近の保存先",
+  fileops_pick_place: "またはドライブか最近のフォルダーを選択:",
 };
 
 export default ja;

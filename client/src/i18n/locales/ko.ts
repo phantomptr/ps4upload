@@ -2589,6 +2589,7 @@ const ko: Translations = {
   power_wake_ps4_hint: "PS4의 전원 버튼이나 PS 버튼으로 깨우세요.",
   files_recent: "최근",
   files_recent_tooltip: "최근 대상 위치",
+  fileops_pick_place: "또는 드라이브나 최근 폴더를 고르세요:",
 };
 
 export default ko;

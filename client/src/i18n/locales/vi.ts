@@ -2589,6 +2589,7 @@ const vi: Translations = {
   power_wake_ps4_hint: "Đánh thức bằng nút nguồn hoặc nút PS của PS4.",
   files_recent: "Gần đây",
   files_recent_tooltip: "Đích đến gần đây",
+  fileops_pick_place: "Hoặc chọn một ổ hay thư mục gần đây:",
 };
 
 export default vi;

@@ -2589,6 +2589,7 @@ const zhCN: Translations = {
   power_wake_ps4_hint: "用 PS4 的电源键或 PS 键唤醒它。",
   files_recent: "最近",
   files_recent_tooltip: "最近的目标位置",
+  fileops_pick_place: "或选择一个磁盘或最近的文件夹：",
 };
 
 export default zhCN;

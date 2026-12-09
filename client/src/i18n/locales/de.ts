@@ -2589,6 +2589,7 @@ const de: Translations = {
   power_wake_ps4_hint: "Wecke sie mit der Ein-/Aus- oder PS-Taste der PS4.",
   files_recent: "Zuletzt verwendet",
   files_recent_tooltip: "Letzte Ziele",
+  fileops_pick_place: "Oder wähle ein Laufwerk oder einen zuletzt genutzten Ordner:",
 };
 
 export default de;

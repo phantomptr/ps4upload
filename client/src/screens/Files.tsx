@@ -1247,6 +1247,7 @@ function Browser({ addr }: { addr: string }) {
           dir={path}
           entry={ask.entry}
           op={ask.kind}
+          places={[...new Set([...drives.map((d) => d.path), ...recent])]}
           onClose={() => setAsk(null)}
           onStarted={(job) => {
             setAsk(null);

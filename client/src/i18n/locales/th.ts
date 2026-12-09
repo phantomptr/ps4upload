@@ -2589,6 +2589,7 @@ const th: Translations = {
   power_wake_ps4_hint: "ปลุกด้วยปุ่มเปิดปิดหรือปุ่ม PS ของ PS4",
   files_recent: "ล่าสุด",
   files_recent_tooltip: "ปลายทางล่าสุด",
+  fileops_pick_place: "หรือเลือกไดรฟ์หรือโฟลเดอร์ล่าสุด:",
 };
 
 export default th;

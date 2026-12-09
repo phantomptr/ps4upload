@@ -2589,6 +2589,7 @@ const fa: Translations = {
   power_wake_ps4_hint: "PS4 را با دکمهٔ روشن/خاموش یا دکمهٔ PS بیدار کنید.",
   files_recent: "اخیر",
   files_recent_tooltip: "مقصدهای اخیر",
+  fileops_pick_place: "یا یک درایو یا پوشهٔ اخیر را انتخاب کنید:",
 };
 
 export default fa;

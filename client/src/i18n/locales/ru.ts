@@ -2589,6 +2589,7 @@ const ru: Translations = {
   power_wake_ps4_hint: "Разбудите PS4 кнопкой питания или кнопкой PS.",
   files_recent: "Недавние",
   files_recent_tooltip: "Недавние места назначения",
+  fileops_pick_place: "Или выберите диск или недавнюю папку:",
 };
 
 export default ru;

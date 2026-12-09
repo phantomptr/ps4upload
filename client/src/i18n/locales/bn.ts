@@ -2589,6 +2589,7 @@ const bn: Translations = {
   power_wake_ps4_hint: "PS4-এর পাওয়ার বা PS বোতাম দিয়ে জাগান।",
   files_recent: "সাম্প্রতিক",
   files_recent_tooltip: "সাম্প্রতিক গন্তব্য",
+  fileops_pick_place: "অথবা একটি ড্রাইভ বা সাম্প্রতিক ফোল্ডার বেছে নিন:",
 };
 
 export default bn;

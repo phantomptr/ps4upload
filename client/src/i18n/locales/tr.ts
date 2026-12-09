@@ -2589,6 +2589,7 @@ const tr: Translations = {
   power_wake_ps4_hint: "PS4'ün güç ya da PS düğmesiyle uyandır.",
   files_recent: "Son kullanılanlar",
   files_recent_tooltip: "Son hedefler",
+  fileops_pick_place: "Ya da bir sürücü veya son klasör seç:",
 };
 
 export default tr;
