@@ -2698,6 +2698,12 @@ const es: Translations = {
   collection_col_copies: "Copias",
   files_this_computer: "Este equipo",
   files_upload_to: "Subir {count} a {dest}",
+  power_action_reboot: "Reiniciar",
+  power_action_shutdown: "Apagar",
+  power_confirm_reboot_ps4: "¿Reiniciar {name} ahora? Reiniciar termina el jailbreak: vuelve a ejecutarlo en la PS4 y luego envía el ayudante. Aún no probado en una PS4.",
+  power_confirm_off_ps4: "¿Apagar {name}? Se vuelve a encender con su botón de encendido. Aún no probado en una PS4.",
+  power_reboot_sent: "La PS4 se está reiniciando. Cuando vuelva, ejecuta el jailbreak y envía el ayudante.",
+  power_off_sent: "La PS4 se está apagando.",
 };
 
 export default es;

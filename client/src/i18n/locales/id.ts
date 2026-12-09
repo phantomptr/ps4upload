@@ -2698,6 +2698,12 @@ const id: Translations = {
   collection_col_copies: "Salinan",
   files_this_computer: "Komputer ini",
   files_upload_to: "Unggah {count} ke {dest}",
+  power_action_reboot: "Mulai ulang",
+  power_action_shutdown: "Matikan",
+  power_confirm_reboot_ps4: "Mulai ulang {name} sekarang? Memulai ulang mengakhiri jailbreak: jalankan lagi di PS4, lalu kirim helper. Belum dicoba di PS4.",
+  power_confirm_off_ps4: "Matikan {name}? Nyalakan lagi dengan tombol daya. Belum dicoba di PS4.",
+  power_reboot_sent: "PS4 sedang memulai ulang. Setelah kembali, jalankan jailbreak lalu kirim helper.",
+  power_off_sent: "PS4 sedang dimatikan.",
 };
 
 export default id;

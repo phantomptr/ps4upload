@@ -2698,6 +2698,12 @@ const vi: Translations = {
   collection_col_copies: "Bản sao",
   files_this_computer: "Máy tính này",
   files_upload_to: "Tải {count} lên {dest}",
+  power_action_reboot: "Khởi động lại",
+  power_action_shutdown: "Tắt máy",
+  power_confirm_reboot_ps4: "Khởi động lại {name} ngay? Khởi động lại sẽ kết thúc jailbreak: chạy lại trên PS4 rồi gửi trình trợ giúp. Chưa thử trên PS4.",
+  power_confirm_off_ps4: "Tắt {name}? Bật lại bằng nút nguồn. Chưa thử trên PS4.",
+  power_reboot_sent: "PS4 đang khởi động lại. Khi xong, chạy jailbreak rồi gửi trình trợ giúp.",
+  power_off_sent: "PS4 đang tắt.",
 };
 
 export default vi;

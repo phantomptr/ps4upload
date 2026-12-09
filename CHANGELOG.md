@@ -29,6 +29,8 @@ What's new in PS4Upload, written for humans.
   on the install list.
 - **Payload playlists.** Pick recent payloads in order and send them one after another, with a
   wait between (desktop app).
+- **Restart and shut down.** Home's Power card can also restart the PS4 or shut it down, after
+  asking. A restart ends the jailbreak. Not tried on a PS4 yet.
 - **This computer beside the PS4.** Files can show this computer's folders next to the PS4's:
   pick files or folders and upload them into the PS4 folder that is open.
 - **Collection as a table.** Games › Collection can show a table instead of covers: name, title

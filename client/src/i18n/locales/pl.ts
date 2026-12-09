@@ -2698,6 +2698,12 @@ const pl: Translations = {
   collection_col_copies: "Kopie",
   files_this_computer: "Ten komputer",
   files_upload_to: "Wyślij {count} do {dest}",
+  power_action_reboot: "Uruchom ponownie",
+  power_action_shutdown: "Wyłącz",
+  power_confirm_reboot_ps4: "Uruchomić ponownie {name}? Restart kończy jailbreak: uruchom go ponownie na PS4, a potem wyślij pomocnika. Jeszcze nie testowane na PS4.",
+  power_confirm_off_ps4: "Wyłączyć {name}? Włącza się ją ponownie przyciskiem zasilania. Jeszcze nie testowane na PS4.",
+  power_reboot_sent: "PS4 uruchamia się ponownie. Gdy wróci, uruchom jailbreak i wyślij pomocnika.",
+  power_off_sent: "PS4 się wyłącza.",
 };
 
 export default pl;

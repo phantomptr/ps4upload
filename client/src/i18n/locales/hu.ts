@@ -2698,6 +2698,12 @@ const hu: Translations = {
   collection_col_copies: "Másolatok",
   files_this_computer: "Ez a számítógép",
   files_upload_to: "{count} feltöltése ide: {dest}",
+  power_action_reboot: "Újraindítás",
+  power_action_shutdown: "Leállítás",
+  power_confirm_reboot_ps4: "Újraindítod most: {name}? Az újraindítás megszünteti a jailbreaket: futtasd újra a PS4-en, majd küldd el a segédet. PS4-en még nincs kipróbálva.",
+  power_confirm_off_ps4: "Kikapcsolod: {name}? A bekapcsoló gombbal lehet újra bekapcsolni. PS4-en még nincs kipróbálva.",
+  power_reboot_sent: "A PS4 újraindul. Ha visszajött, futtasd a jailbreaket, és küldd el a segédet.",
+  power_off_sent: "A PS4 kikapcsol.",
 };
 
 export default hu;

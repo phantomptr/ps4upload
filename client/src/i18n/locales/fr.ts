@@ -2698,6 +2698,12 @@ const fr: Translations = {
   collection_col_copies: "Copies",
   files_this_computer: "Cet ordinateur",
   files_upload_to: "Envoyer {count} dans {dest}",
+  power_action_reboot: "Redémarrer",
+  power_action_shutdown: "Éteindre",
+  power_confirm_reboot_ps4: "Redémarrer {name} maintenant ? Un redémarrage met fin au jailbreak : relancez-le sur la PS4, puis envoyez l'assistant. Pas encore essayé sur une PS4.",
+  power_confirm_off_ps4: "Éteindre {name} ? Elle se rallume avec son bouton d'alimentation. Pas encore essayé sur une PS4.",
+  power_reboot_sent: "La PS4 redémarre. Quand elle est revenue, lancez le jailbreak et envoyez l'assistant.",
+  power_off_sent: "La PS4 s'éteint.",
 };
 
 export default fr;

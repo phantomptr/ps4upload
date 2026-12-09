@@ -1327,3 +1327,21 @@ test("Files shows this computer beside the PS4 and uploads picked files into the
   await expect.poll(() => sent).toEqual([{ addr: "192.0.2.10", src: "/Users/me/Games/re2.pkg", dest: "/data" }]);
   expect(errors).toEqual([]);
 });
+
+test("Home's Power card asks before a restart and sends it", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const ops: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().endsWith("/api/ps4/power") && r.method() === "POST") ops.push((r.postDataJSON() as { op: string }).op);
+  });
+  await mockEngine(page, (path) => (path === "/api/ps4/power" ? { body: { ok: true } } : undefined));
+  await openScreen(page, "/home", "Home");
+  await page.getByRole("button", { name: "Restart" }).click();
+  const ask = page.getByRole("alertdialog", { name: "Confirm Restart" });
+  await expect(ask).toContainText("A restart ends the jailbreak");
+  await ask.getByRole("button", { name: "Restart" }).click();
+  await expect(page.getByText("The PS4 is restarting.", { exact: false })).toBeVisible();
+  expect(ops).toEqual(["reboot"]);
+  expect(errors).toEqual([]);
+});

@@ -2705,6 +2705,12 @@ const en: Translations = {
   collection_col_copies: "Copies",
   files_this_computer: "This computer",
   files_upload_to: "Upload {count} to {dest}",
+  power_action_reboot: "Restart",
+  power_action_shutdown: "Shut down",
+  power_confirm_reboot_ps4: "Restart {name} now? A restart ends the jailbreak: run it again on the PS4, then send the helper. Not tried on a PS4 yet.",
+  power_confirm_off_ps4: "Shut down {name}? It is turned on again with its power button. Not tried on a PS4 yet.",
+  power_reboot_sent: "The PS4 is restarting. When it is back, run the jailbreak and send the helper.",
+  power_off_sent: "The PS4 is shutting down.",
 };
 
 export default en;

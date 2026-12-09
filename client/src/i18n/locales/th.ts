@@ -2698,6 +2698,12 @@ const th: Translations = {
   collection_col_copies: "สำเนา",
   files_this_computer: "คอมพิวเตอร์เครื่องนี้",
   files_upload_to: "อัปโหลด {count} ไปที่ {dest}",
+  power_action_reboot: "รีสตาร์ท",
+  power_action_shutdown: "ปิดเครื่อง",
+  power_confirm_reboot_ps4: "รีสตาร์ท {name} ตอนนี้? การรีสตาร์ทจะจบเจลเบรก: รันอีกครั้งบน PS4 แล้วส่งตัวช่วย ยังไม่ได้ลองบน PS4",
+  power_confirm_off_ps4: "ปิด {name}? เปิดอีกครั้งด้วยปุ่มเปิด/ปิด ยังไม่ได้ลองบน PS4",
+  power_reboot_sent: "PS4 กำลังรีสตาร์ท เมื่อกลับมาแล้ว ให้รันเจลเบรกแล้วส่งตัวช่วย",
+  power_off_sent: "PS4 กำลังปิด",
 };
 
 export default th;

@@ -2698,6 +2698,12 @@ const zhTW: Translations = {
   collection_col_copies: "副本",
   files_this_computer: "此電腦",
   files_upload_to: "上傳 {count} 項到 {dest}",
+  power_action_reboot: "重新啟動",
+  power_action_shutdown: "關機",
+  power_confirm_reboot_ps4: "現在重新啟動 {name}？重新啟動會結束越獄：請在 PS4 上重新執行，然後傳送助手。尚未在 PS4 上測試。",
+  power_confirm_off_ps4: "關閉 {name}？需用電源鍵重新開機。尚未在 PS4 上測試。",
+  power_reboot_sent: "PS4 正在重新啟動。恢復後請執行越獄並傳送助手。",
+  power_off_sent: "PS4 正在關機。",
 };
 
 export default zhTW;

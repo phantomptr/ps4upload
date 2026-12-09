@@ -2698,6 +2698,12 @@ const ko: Translations = {
   collection_col_copies: "사본",
   files_this_computer: "이 컴퓨터",
   files_upload_to: "{count}개를 {dest}에 업로드",
+  power_action_reboot: "다시 시작",
+  power_action_shutdown: "전원 끄기",
+  power_confirm_reboot_ps4: "지금 {name}을(를) 다시 시작할까요? 다시 시작하면 탈옥이 풀립니다: PS4에서 다시 실행한 뒤 헬퍼를 보내세요. 아직 PS4에서 시험하지 않았습니다.",
+  power_confirm_off_ps4: "{name}을(를) 끌까요? 전원 버튼으로 다시 켭니다. 아직 PS4에서 시험하지 않았습니다.",
+  power_reboot_sent: "PS4가 다시 시작하는 중입니다. 돌아오면 탈옥을 실행하고 헬퍼를 보내세요.",
+  power_off_sent: "PS4가 꺼지는 중입니다.",
 };
 
 export default ko;

@@ -2698,6 +2698,12 @@ const ru: Translations = {
   collection_col_copies: "Копии",
   files_this_computer: "Этот компьютер",
   files_upload_to: "Загрузить {count} в {dest}",
+  power_action_reboot: "Перезагрузить",
+  power_action_shutdown: "Выключить",
+  power_confirm_reboot_ps4: "Перезагрузить {name} сейчас? Перезагрузка снимает джейлбрейк: запустите его снова на PS4, затем отправьте помощника. На PS4 ещё не проверено.",
+  power_confirm_off_ps4: "Выключить {name}? Снова включается кнопкой питания. На PS4 ещё не проверено.",
+  power_reboot_sent: "PS4 перезагружается. Когда вернётся, запустите джейлбрейк и отправьте помощника.",
+  power_off_sent: "PS4 выключается.",
 };
 
 export default ru;

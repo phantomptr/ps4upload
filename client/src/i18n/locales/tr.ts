@@ -2698,6 +2698,12 @@ const tr: Translations = {
   collection_col_copies: "Kopyalar",
   files_this_computer: "Bu bilgisayar",
   files_upload_to: "{count} öğeyi {dest} konumuna yükle",
+  power_action_reboot: "Yeniden başlat",
+  power_action_shutdown: "Kapat",
+  power_confirm_reboot_ps4: "{name} şimdi yeniden başlatılsın mı? Yeniden başlatma jailbreak'i bitirir: PS4'te yeniden çalıştır, sonra yardımcıyı gönder. Henüz bir PS4'te denenmedi.",
+  power_confirm_off_ps4: "{name} kapatılsın mı? Güç düğmesiyle yeniden açılır. Henüz bir PS4'te denenmedi.",
+  power_reboot_sent: "PS4 yeniden başlıyor. Geri gelince jailbreak'i çalıştır ve yardımcıyı gönder.",
+  power_off_sent: "PS4 kapanıyor.",
 };
 
 export default tr;

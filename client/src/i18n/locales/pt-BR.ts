@@ -2698,6 +2698,12 @@ const ptBR: Translations = {
   collection_col_copies: "Cópias",
   files_this_computer: "Este computador",
   files_upload_to: "Enviar {count} para {dest}",
+  power_action_reboot: "Reiniciar",
+  power_action_shutdown: "Desligar",
+  power_confirm_reboot_ps4: "Reiniciar {name} agora? Reiniciar encerra o jailbreak: execute-o de novo no PS4 e depois envie o ajudante. Ainda não testado em um PS4.",
+  power_confirm_off_ps4: "Desligar {name}? Ele é ligado de novo pelo botão liga/desliga. Ainda não testado em um PS4.",
+  power_reboot_sent: "O PS4 está reiniciando. Quando voltar, execute o jailbreak e envie o ajudante.",
+  power_off_sent: "O PS4 está desligando.",
 };
 
 export default ptBR;

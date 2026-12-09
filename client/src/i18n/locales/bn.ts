@@ -2698,6 +2698,12 @@ const bn: Translations = {
   collection_col_copies: "কপি",
   files_this_computer: "এই কম্পিউটার",
   files_upload_to: "{count}টি {dest}-এ আপলোড করুন",
+  power_action_reboot: "রিস্টার্ট",
+  power_action_shutdown: "বন্ধ করুন",
+  power_confirm_reboot_ps4: "{name} এখন রিস্টার্ট করবেন? রিস্টার্টে জেলব্রেক শেষ হয়: PS4-এ আবার চালান, তারপর হেল্পার পাঠান। এখনও PS4-এ পরীক্ষা করা হয়নি।",
+  power_confirm_off_ps4: "{name} বন্ধ করবেন? পাওয়ার বোতাম দিয়ে আবার চালু করতে হবে। এখনও PS4-এ পরীক্ষা করা হয়নি।",
+  power_reboot_sent: "PS4 রিস্টার্ট হচ্ছে। ফিরে এলে জেলব্রেক চালিয়ে হেল্পার পাঠান।",
+  power_off_sent: "PS4 বন্ধ হচ্ছে।",
 };
 
 export default bn;

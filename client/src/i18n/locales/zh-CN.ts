@@ -2698,6 +2698,12 @@ const zhCN: Translations = {
   collection_col_copies: "副本",
   files_this_computer: "此电脑",
   files_upload_to: "上传 {count} 项到 {dest}",
+  power_action_reboot: "重启",
+  power_action_shutdown: "关机",
+  power_confirm_reboot_ps4: "现在重启 {name}？重启会结束越狱：请在 PS4 上重新运行，然后发送助手。尚未在 PS4 上测试。",
+  power_confirm_off_ps4: "关闭 {name}？需用电源键重新开机。尚未在 PS4 上测试。",
+  power_reboot_sent: "PS4 正在重启。恢复后请运行越狱并发送助手。",
+  power_off_sent: "PS4 正在关机。",
 };
 
 export default zhCN;

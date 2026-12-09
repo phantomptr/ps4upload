@@ -2698,6 +2698,12 @@ const ja: Translations = {
   collection_col_copies: "コピー",
   files_this_computer: "このコンピューター",
   files_upload_to: "{count} 個を {dest} にアップロード",
+  power_action_reboot: "再起動",
+  power_action_shutdown: "電源を切る",
+  power_confirm_reboot_ps4: "{name} を今すぐ再起動しますか？再起動でジェイルブレイクは解除されます。PS4 で再度実行し、ヘルパーを送ってください。PS4 ではまだ試していません。",
+  power_confirm_off_ps4: "{name} の電源を切りますか？電源ボタンで再度入れます。PS4 ではまだ試していません。",
+  power_reboot_sent: "PS4 を再起動しています。戻ったらジェイルブレイクを実行し、ヘルパーを送ってください。",
+  power_off_sent: "PS4 の電源を切っています。",
 };
 
 export default ja;

@@ -2698,6 +2698,12 @@ const de: Translations = {
   collection_col_copies: "Kopien",
   files_this_computer: "Dieser Computer",
   files_upload_to: "{count} nach {dest} hochladen",
+  power_action_reboot: "Neu starten",
+  power_action_shutdown: "Herunterfahren",
+  power_confirm_reboot_ps4: "{name} jetzt neu starten? Ein Neustart beendet den Jailbreak: führe ihn auf der PS4 erneut aus und sende dann den Helper. Noch nicht auf einer PS4 getestet.",
+  power_confirm_off_ps4: "{name} ausschalten? Eingeschaltet wird sie wieder mit dem Ein-/Ausschalter. Noch nicht auf einer PS4 getestet.",
+  power_reboot_sent: "Die PS4 startet neu. Wenn sie wieder da ist, Jailbreak ausführen und den Helper senden.",
+  power_off_sent: "Die PS4 schaltet sich aus.",
 };
 
 export default de;

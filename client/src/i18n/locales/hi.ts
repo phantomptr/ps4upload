@@ -2698,6 +2698,12 @@ const hi: Translations = {
   collection_col_copies: "कॉपियाँ",
   files_this_computer: "यह कंप्यूटर",
   files_upload_to: "{count} को {dest} पर अपलोड करें",
+  power_action_reboot: "रीस्टार्ट",
+  power_action_shutdown: "बंद करें",
+  power_confirm_reboot_ps4: "{name} को अभी रीस्टार्ट करें? रीस्टार्ट से जेलब्रेक खत्म होता है: PS4 पर फिर चलाएँ, फिर हेल्पर भेजें। अभी PS4 पर आज़माया नहीं गया।",
+  power_confirm_off_ps4: "{name} बंद करें? इसे पावर बटन से फिर चालू करना होगा। अभी PS4 पर आज़माया नहीं गया।",
+  power_reboot_sent: "PS4 रीस्टार्ट हो रहा है। वापस आने पर जेलब्रेक चलाएँ और हेल्पर भेजें।",
+  power_off_sent: "PS4 बंद हो रहा है।",
 };
 
 export default hi;

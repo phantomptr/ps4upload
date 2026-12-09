@@ -2698,6 +2698,12 @@ const fa: Translations = {
   collection_col_copies: "نسخه‌ها",
   files_this_computer: "این رایانه",
   files_upload_to: "آپلود {count} به {dest}",
+  power_action_reboot: "راه‌اندازی دوباره",
+  power_action_shutdown: "خاموش کردن",
+  power_confirm_reboot_ps4: "{name} اکنون راه‌اندازی دوباره شود؟ راه‌اندازی دوباره جیلبریک را پایان می‌دهد: آن را دوباره روی PS4 اجرا و سپس دستیار را ارسال کنید. هنوز روی PS4 آزمایش نشده است.",
+  power_confirm_off_ps4: "{name} خاموش شود؟ با دکمهٔ روشن/خاموش دوباره روشن می‌شود. هنوز روی PS4 آزمایش نشده است.",
+  power_reboot_sent: "PS4 در حال راه‌اندازی دوباره است. پس از بازگشت، جیلبریک را اجرا و دستیار را ارسال کنید.",
+  power_off_sent: "PS4 در حال خاموش شدن است.",
 };
 
 export default fa;
