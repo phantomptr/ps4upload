@@ -2629,6 +2629,11 @@ const en: Translations = {
   browser_pick_by_path: "Or type a path on the engine's computer",
   game_summary_installed: "Installed on {name} ({version})",
   game_summary_not_installed: "Not on {name}",
+  notifications_screen: "Notifications",
+  nav_notifications: "Notifications",
+  notif_tab_app: "This app",
+  notif_tab_ps4: "On the PS4",
+  notifications_clear: "Clear all",
 };
 
 export default en;

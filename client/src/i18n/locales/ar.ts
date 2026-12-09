@@ -2622,6 +2622,11 @@ const ar: Translations = {
   browser_pick_by_path: "أو اكتب مسارًا على حاسوب المحرك",
   game_summary_installed: "مثبّت على {name} ({version})",
   game_summary_not_installed: "غير موجود على {name}",
+  notifications_screen: "الإشعارات",
+  nav_notifications: "الإشعارات",
+  notif_tab_app: "هذا التطبيق",
+  notif_tab_ps4: "على PS4",
+  notifications_clear: "مسح الكل",
 };
 
 export default ar;

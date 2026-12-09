@@ -2622,6 +2622,11 @@ const hu: Translations = {
   browser_pick_by_path: "Vagy írj be egy elérési utat a motor gépén",
   game_summary_installed: "Telepítve: {name} ({version})",
   game_summary_not_installed: "Nincs a(z) {name} konzolon",
+  notifications_screen: "Értesítések",
+  nav_notifications: "Értesítések",
+  notif_tab_app: "Ez az alkalmazás",
+  notif_tab_ps4: "A PS4-ön",
+  notifications_clear: "Összes törlése",
 };
 
 export default hu;

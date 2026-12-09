@@ -2622,6 +2622,11 @@ const ja: Translations = {
   browser_pick_by_path: "またはエンジンのコンピューター上のパスを入力",
   game_summary_installed: "{name} にインストール済み（{version}）",
   game_summary_not_installed: "{name} にはありません",
+  notifications_screen: "通知",
+  nav_notifications: "通知",
+  notif_tab_app: "このアプリ",
+  notif_tab_ps4: "PS4 上",
+  notifications_clear: "すべてクリア",
 };
 
 export default ja;

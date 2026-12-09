@@ -2622,6 +2622,11 @@ const ru: Translations = {
   browser_pick_by_path: "Или введите путь на компьютере движка",
   game_summary_installed: "Установлено на {name} ({version})",
   game_summary_not_installed: "Нет на {name}",
+  notifications_screen: "Уведомления",
+  nav_notifications: "Уведомления",
+  notif_tab_app: "Это приложение",
+  notif_tab_ps4: "На PS4",
+  notifications_clear: "Очистить всё",
 };
 
 export default ru;

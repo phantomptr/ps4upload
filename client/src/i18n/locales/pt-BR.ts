@@ -2622,6 +2622,11 @@ const ptBR: Translations = {
   browser_pick_by_path: "Ou digite um caminho no computador do motor",
   game_summary_installed: "Instalado no {name} ({version})",
   game_summary_not_installed: "Não está no {name}",
+  notifications_screen: "Notificações",
+  nav_notifications: "Notificações",
+  notif_tab_app: "Este app",
+  notif_tab_ps4: "No PS4",
+  notifications_clear: "Limpar tudo",
 };
 
 export default ptBR;

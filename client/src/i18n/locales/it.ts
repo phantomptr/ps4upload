@@ -2622,6 +2622,11 @@ const it: Translations = {
   browser_pick_by_path: "Oppure scrivi un percorso sul computer del motore",
   game_summary_installed: "Installato su {name} ({version})",
   game_summary_not_installed: "Non su {name}",
+  notifications_screen: "Notifiche",
+  nav_notifications: "Notifiche",
+  notif_tab_app: "Questa app",
+  notif_tab_ps4: "Sulla PS4",
+  notifications_clear: "Cancella tutto",
 };
 
 export default it;

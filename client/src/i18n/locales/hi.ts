@@ -2622,6 +2622,11 @@ const hi: Translations = {
   browser_pick_by_path: "या इंजन के कंप्यूटर पर कोई पाथ लिखें",
   game_summary_installed: "{name} पर इंस्टॉल ({version})",
   game_summary_not_installed: "{name} पर नहीं",
+  notifications_screen: "सूचनाएँ",
+  nav_notifications: "सूचनाएँ",
+  notif_tab_app: "यह ऐप",
+  notif_tab_ps4: "PS4 पर",
+  notifications_clear: "सभी साफ़ करें",
 };
 
 export default hi;

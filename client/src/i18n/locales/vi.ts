@@ -2622,6 +2622,11 @@ const vi: Translations = {
   browser_pick_by_path: "Hoặc nhập đường dẫn trên máy chạy bộ máy",
   game_summary_installed: "Đã cài trên {name} ({version})",
   game_summary_not_installed: "Không có trên {name}",
+  notifications_screen: "Thông báo",
+  nav_notifications: "Thông báo",
+  notif_tab_app: "Ứng dụng này",
+  notif_tab_ps4: "Trên PS4",
+  notifications_clear: "Xóa tất cả",
 };
 
 export default vi;

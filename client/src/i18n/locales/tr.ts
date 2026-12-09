@@ -2622,6 +2622,11 @@ const tr: Translations = {
   browser_pick_by_path: "Ya da motorun bilgisayarındaki bir yolu yaz",
   game_summary_installed: "{name} üzerinde kurulu ({version})",
   game_summary_not_installed: "{name} üzerinde yok",
+  notifications_screen: "Bildirimler",
+  nav_notifications: "Bildirimler",
+  notif_tab_app: "Bu uygulama",
+  notif_tab_ps4: "PS4'te",
+  notifications_clear: "Tümünü temizle",
 };
 
 export default tr;

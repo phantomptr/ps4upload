@@ -2622,6 +2622,11 @@ const id: Translations = {
   browser_pick_by_path: "Atau ketik jalur di komputer mesin",
   game_summary_installed: "Terpasang di {name} ({version})",
   game_summary_not_installed: "Tidak ada di {name}",
+  notifications_screen: "Notifikasi",
+  nav_notifications: "Notifikasi",
+  notif_tab_app: "Aplikasi ini",
+  notif_tab_ps4: "Di PS4",
+  notifications_clear: "Hapus semua",
 };
 
 export default id;

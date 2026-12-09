@@ -2622,6 +2622,11 @@ const bn: Translations = {
   browser_pick_by_path: "অথবা ইঞ্জিনের কম্পিউটারে একটি পাথ লিখুন",
   game_summary_installed: "{name}-এ ইনস্টল করা ({version})",
   game_summary_not_installed: "{name}-এ নেই",
+  notifications_screen: "বিজ্ঞপ্তি",
+  nav_notifications: "বিজ্ঞপ্তি",
+  notif_tab_app: "এই অ্যাপ",
+  notif_tab_ps4: "PS4-এ",
+  notifications_clear: "সব মুছুন",
 };
 
 export default bn;

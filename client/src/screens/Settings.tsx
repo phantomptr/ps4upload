@@ -267,7 +267,7 @@ function ScaleCard() {
   );
 }
 
-function NotificationsCard() {
+export function NotificationsCard() {
   const tr = useTr();
   const toasts = useSettings((s) => s.toasts);
   const systemNotify = useSettings((s) => s.systemNotify);

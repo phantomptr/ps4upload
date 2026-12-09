@@ -2622,6 +2622,11 @@ const ko: Translations = {
   browser_pick_by_path: "또는 엔진 컴퓨터의 경로를 입력하세요",
   game_summary_installed: "{name}에 설치됨({version})",
   game_summary_not_installed: "{name}에 없음",
+  notifications_screen: "알림",
+  nav_notifications: "알림",
+  notif_tab_app: "이 앱",
+  notif_tab_ps4: "PS4에서",
+  notifications_clear: "모두 지우기",
 };
 
 export default ko;

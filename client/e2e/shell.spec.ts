@@ -47,3 +47,20 @@ test("Bug Report keeps what was written and says what goes in", async ({ page })
   await expect(page.getByLabel("What happened?")).toHaveValue("It froze on Install");
   expect(errors).toEqual([]);
 });
+
+test("the bell's See all opens Notifications, with its three tabs", async ({ page }) => {
+  const errors = watchErrors(page);
+  await mockEngine(page);
+  await seedConsole(page);
+  await page.goto("/#/home");
+  await page.getByTestId("inbox-bell").locator("visible=true").first().click();
+  await page.getByRole("dialog", { name: "Notifications" }).getByRole("link", { name: "See all" }).click();
+  await expect(page).toHaveURL(/#\/notifications$/);
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { name: "Notifications", level: 1 })).toBeVisible();
+  await main.getByRole("tab", { name: "Settings" }).click();
+  await expect(page).toHaveURL(/tab=settings/);
+  await main.getByRole("tab", { name: "On the PS4" }).click();
+  await expect(page).toHaveURL(/tab=ps4/);
+  expect(errors.errors).toEqual([]);
+});

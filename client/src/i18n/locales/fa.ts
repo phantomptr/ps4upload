@@ -2622,6 +2622,11 @@ const fa: Translations = {
   browser_pick_by_path: "یا مسیری روی رایانهٔ موتور بنویسید",
   game_summary_installed: "نصب‌شده روی {name} ({version})",
   game_summary_not_installed: "روی {name} نیست",
+  notifications_screen: "اعلان‌ها",
+  nav_notifications: "اعلان‌ها",
+  notif_tab_app: "این برنامه",
+  notif_tab_ps4: "روی PS4",
+  notifications_clear: "پاک کردن همه",
 };
 
 export default fa;

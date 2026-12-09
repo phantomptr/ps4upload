@@ -4,6 +4,7 @@ import { RootErrorBoundary, SectionErrorBoundary } from "./components/ErrorBound
 import AppShell from "./layout/AppShell";
 import About from "./screens/About";
 import ActivityLogs from "./screens/ActivityLogs";
+import Notifications from "./screens/Notifications";
 import Connection from "./screens/Connection";
 import BugReport from "./screens/BugReport";
 import Changelog from "./screens/Changelog";
@@ -47,6 +48,7 @@ export default function App() {
           <Route path="/search" element={<Screen path="/search"><Search /></Screen>} />
           <Route path="/transfers" element={<Screen path="/transfers"><ActivityLogs /></Screen>} />
           <Route path="/activity" element={<Screen path="/activity"><ActivityLogs /></Screen>} />
+          <Route path="/notifications" element={<Screen path="/notifications"><Notifications /></Screen>} />
           <Route path="/upload" element={<Navigate to="/transfers" replace />} />
           {/* Collection and Library are tabs of Games, and a game's page is under it; Make package
               is the Workshop. The old addresses still open them (saved links, old pins). */}

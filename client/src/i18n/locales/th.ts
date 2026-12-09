@@ -2622,6 +2622,11 @@ const th: Translations = {
   browser_pick_by_path: "หรือพิมพ์พาธบนคอมพิวเตอร์ของเอนจิน",
   game_summary_installed: "ติดตั้งบน {name} แล้ว ({version})",
   game_summary_not_installed: "ไม่มีบน {name}",
+  notifications_screen: "การแจ้งเตือน",
+  nav_notifications: "การแจ้งเตือน",
+  notif_tab_app: "แอปนี้",
+  notif_tab_ps4: "บน PS4",
+  notifications_clear: "ล้างทั้งหมด",
 };
 
 export default th;

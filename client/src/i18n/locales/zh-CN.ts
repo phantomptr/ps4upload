@@ -2622,6 +2622,11 @@ const zhCN: Translations = {
   browser_pick_by_path: "或输入引擎所在电脑上的路径",
   game_summary_installed: "已安装在 {name}（{version}）",
   game_summary_not_installed: "不在 {name} 上",
+  notifications_screen: "通知",
+  nav_notifications: "通知",
+  notif_tab_app: "此应用",
+  notif_tab_ps4: "PS4 上",
+  notifications_clear: "全部清除",
 };
 
 export default zhCN;
