@@ -157,7 +157,7 @@ release-check:
 	scripts/release/release-check.sh $(if $(FULL),--full,)
 
 test-scripts:
-	node --test scripts/*.test.mjs scripts/release/*.test.mjs .github/scripts/*.test.mjs
+	node --test scripts/*.test.mjs scripts/release/*.test.mjs scripts/stats/*.test.mjs .github/scripts/*.test.mjs
 
 # cargo audit, cargo deny, npm audit, pinned workflow actions, gitleaks (CI's security-scan job).
 security:

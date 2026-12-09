@@ -323,11 +323,11 @@ jobs:
       - name: Every version file matches VERSION
         run: node scripts/update-version.js --check
       - name: Scripts' tests (release, CI, issue triage)
-        run: node --test scripts/*.test.mjs scripts/release/*.test.mjs .github/scripts/*.test.mjs
+        run: node --test scripts/*.test.mjs scripts/release/*.test.mjs scripts/stats/*.test.mjs .github/scripts/*.test.mjs
       - name: shellcheck
         run: |
           shellcheck scripts/release/*.sh
-          shellcheck -S warning scripts/*.sh
+          shellcheck -S warning scripts/*.sh scripts/stats/*.sh
       - name: The Linux launcher starts the app (shipped in the Linux zip)
         run: sh scripts/release/linux-launcher-selftest.sh
 
