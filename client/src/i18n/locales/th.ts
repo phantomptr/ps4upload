@@ -2704,6 +2704,8 @@ const th: Translations = {
   power_confirm_off_ps4: "ปิด {name}? เปิดอีกครั้งด้วยปุ่มเปิด/ปิด ยังไม่ได้ลองบน PS4",
   power_reboot_sent: "PS4 กำลังรีสตาร์ท เมื่อกลับมาแล้ว ให้รันเจลเบรกแล้วส่งตัวช่วย",
   power_off_sent: "PS4 กำลังปิด",
+  files_pick_to_upload: "เลือกไฟล์หรือโฟลเดอร์ที่จะอัปโหลด",
+  notifications_intro: "สิ่งที่แอปแจ้ง ข้อความที่แสดงบนหน้าจอ PS4 และวิธีแจ้งเตือนคุณ",
 };
 
 export default th;

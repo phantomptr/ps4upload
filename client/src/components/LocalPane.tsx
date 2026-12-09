@@ -190,7 +190,7 @@ export function LocalPane({ dest, onUpload }: { dest: string; onUpload: (paths: 
             leftIcon={<Upload className="h-4 w-4" aria-hidden />}
             data-testid="local-upload"
           >
-            {tr("files_upload_to", { count: picked.size, dest })}
+            {picked.size === 0 ? tr("files_pick_to_upload") : tr("files_upload_to", { count: picked.size, dest })}
           </Button>
         </>
       )}

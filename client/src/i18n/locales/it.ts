@@ -2704,6 +2704,8 @@ const it: Translations = {
   power_confirm_off_ps4: "Spegnere {name}? Si riaccende con il tasto di accensione. Non ancora provato su una PS4.",
   power_reboot_sent: "La PS4 si sta riavviando. Quando è pronta, esegui il jailbreak e invia l'helper.",
   power_off_sent: "La PS4 si sta spegnendo.",
+  files_pick_to_upload: "Scegli file o cartelle da caricare",
+  notifications_intro: "Cosa ti ha segnalato l'app, i messaggi mostrati sullo schermo della PS4 e come vieni avvisato.",
 };
 
 export default it;

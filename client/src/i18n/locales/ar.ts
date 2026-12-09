@@ -2704,6 +2704,8 @@ const ar: Translations = {
   power_confirm_off_ps4: "إيقاف تشغيل {name}؟ يُشغَّل مجددًا بزر الطاقة. لم يُجرَّب على PS4 بعد.",
   power_reboot_sent: "يُعاد تشغيل PS4. عند عودته، شغّل كسر الحماية وأرسل المساعد.",
   power_off_sent: "يجري إيقاف تشغيل PS4.",
+  files_pick_to_upload: "اختر ملفات أو مجلدات لرفعها",
+  notifications_intro: "ما أخبرك به التطبيق، والرسائل التي وضعها على شاشة PS4، وكيف تُبلَّغ.",
 };
 
 export default ar;

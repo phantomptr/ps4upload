@@ -2704,6 +2704,8 @@ const hi: Translations = {
   power_confirm_off_ps4: "{name} बंद करें? इसे पावर बटन से फिर चालू करना होगा। अभी PS4 पर आज़माया नहीं गया।",
   power_reboot_sent: "PS4 रीस्टार्ट हो रहा है। वापस आने पर जेलब्रेक चलाएँ और हेल्पर भेजें।",
   power_off_sent: "PS4 बंद हो रहा है।",
+  files_pick_to_upload: "अपलोड के लिए फ़ाइलें या फ़ोल्डर चुनें",
+  notifications_intro: "ऐप ने आपको क्या बताया, PS4 की स्क्रीन पर कौन-से संदेश दिखाए, और आपको कैसे बताया जाता है।",
 };
 
 export default hi;

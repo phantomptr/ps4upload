@@ -2704,6 +2704,8 @@ const bn: Translations = {
   power_confirm_off_ps4: "{name} বন্ধ করবেন? পাওয়ার বোতাম দিয়ে আবার চালু করতে হবে। এখনও PS4-এ পরীক্ষা করা হয়নি।",
   power_reboot_sent: "PS4 রিস্টার্ট হচ্ছে। ফিরে এলে জেলব্রেক চালিয়ে হেল্পার পাঠান।",
   power_off_sent: "PS4 বন্ধ হচ্ছে।",
+  files_pick_to_upload: "আপলোডের জন্য ফাইল বা ফোল্ডার বেছে নিন",
+  notifications_intro: "অ্যাপ আপনাকে যা জানিয়েছে, PS4-এর পর্দায় যে বার্তা দেখিয়েছে, এবং কীভাবে জানানো হয়।",
 };
 
 export default bn;

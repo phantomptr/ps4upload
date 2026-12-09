@@ -2704,6 +2704,8 @@ const zhTW: Translations = {
   power_confirm_off_ps4: "關閉 {name}？需用電源鍵重新開機。尚未在 PS4 上測試。",
   power_reboot_sent: "PS4 正在重新啟動。恢復後請執行越獄並傳送助手。",
   power_off_sent: "PS4 正在關機。",
+  files_pick_to_upload: "選擇要上傳的檔案或資料夾",
+  notifications_intro: "應用程式告訴你的事、在 PS4 螢幕上顯示的訊息，以及通知方式。",
 };
 
 export default zhTW;

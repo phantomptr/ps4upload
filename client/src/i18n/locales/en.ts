@@ -2711,6 +2711,8 @@ const en: Translations = {
   power_confirm_off_ps4: "Shut down {name}? It is turned on again with its power button. Not tried on a PS4 yet.",
   power_reboot_sent: "The PS4 is restarting. When it is back, run the jailbreak and send the helper.",
   power_off_sent: "The PS4 is shutting down.",
+  files_pick_to_upload: "Pick files or folders to upload",
+  notifications_intro: "What the app told you, the messages it put on the PS4's screen, and how you are told.",
 };
 
 export default en;

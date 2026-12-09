@@ -2704,6 +2704,8 @@ const zhCN: Translations = {
   power_confirm_off_ps4: "关闭 {name}？需用电源键重新开机。尚未在 PS4 上测试。",
   power_reboot_sent: "PS4 正在重启。恢复后请运行越狱并发送助手。",
   power_off_sent: "PS4 正在关机。",
+  files_pick_to_upload: "选择要上传的文件或文件夹",
+  notifications_intro: "应用告诉你的事、在 PS4 屏幕上显示的消息，以及通知方式。",
 };
 
 export default zhCN;

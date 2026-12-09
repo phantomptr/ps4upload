@@ -2704,6 +2704,8 @@ const de: Translations = {
   power_confirm_off_ps4: "{name} ausschalten? Eingeschaltet wird sie wieder mit dem Ein-/Ausschalter. Noch nicht auf einer PS4 getestet.",
   power_reboot_sent: "Die PS4 startet neu. Wenn sie wieder da ist, Jailbreak ausführen und den Helper senden.",
   power_off_sent: "Die PS4 schaltet sich aus.",
+  files_pick_to_upload: "Dateien oder Ordner zum Hochladen auswählen",
+  notifications_intro: "Was die App dir mitgeteilt hat, die Meldungen auf dem PS4-Bildschirm und wie du benachrichtigt wirst.",
 };
 
 export default de;

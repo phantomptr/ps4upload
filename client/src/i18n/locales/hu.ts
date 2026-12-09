@@ -2704,6 +2704,8 @@ const hu: Translations = {
   power_confirm_off_ps4: "Kikapcsolod: {name}? A bekapcsoló gombbal lehet újra bekapcsolni. PS4-en még nincs kipróbálva.",
   power_reboot_sent: "A PS4 újraindul. Ha visszajött, futtasd a jailbreaket, és küldd el a segédet.",
   power_off_sent: "A PS4 kikapcsol.",
+  files_pick_to_upload: "Válassz feltöltendő fájlokat vagy mappákat",
+  notifications_intro: "Amit az alkalmazás jelzett, a PS4 képernyőjén megjelent üzenetek, és hogyan kapsz értesítést.",
 };
 
 export default hu;

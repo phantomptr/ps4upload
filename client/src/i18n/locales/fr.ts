@@ -2704,6 +2704,8 @@ const fr: Translations = {
   power_confirm_off_ps4: "Éteindre {name} ? Elle se rallume avec son bouton d'alimentation. Pas encore essayé sur une PS4.",
   power_reboot_sent: "La PS4 redémarre. Quand elle est revenue, lancez le jailbreak et envoyez l'assistant.",
   power_off_sent: "La PS4 s'éteint.",
+  files_pick_to_upload: "Choisissez des fichiers ou dossiers à envoyer",
+  notifications_intro: "Ce que l'app vous a signalé, les messages affichés sur l'écran de la PS4 et la façon d'être prévenu.",
 };
 
 export default fr;

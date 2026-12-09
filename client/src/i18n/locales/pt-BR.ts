@@ -2704,6 +2704,8 @@ const ptBR: Translations = {
   power_confirm_off_ps4: "Desligar {name}? Ele é ligado de novo pelo botão liga/desliga. Ainda não testado em um PS4.",
   power_reboot_sent: "O PS4 está reiniciando. Quando voltar, execute o jailbreak e envie o ajudante.",
   power_off_sent: "O PS4 está desligando.",
+  files_pick_to_upload: "Escolha arquivos ou pastas para enviar",
+  notifications_intro: "O que o app avisou, as mensagens que ele mostrou na tela do PS4 e como você é avisado.",
 };
 
 export default ptBR;

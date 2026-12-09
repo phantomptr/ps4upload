@@ -2704,6 +2704,8 @@ const pl: Translations = {
   power_confirm_off_ps4: "Wyłączyć {name}? Włącza się ją ponownie przyciskiem zasilania. Jeszcze nie testowane na PS4.",
   power_reboot_sent: "PS4 uruchamia się ponownie. Gdy wróci, uruchom jailbreak i wyślij pomocnika.",
   power_off_sent: "PS4 się wyłącza.",
+  files_pick_to_upload: "Wybierz pliki lub foldery do wysłania",
+  notifications_intro: "Co aplikacja ci przekazała, komunikaty na ekranie PS4 i sposób powiadamiania.",
 };
 
 export default pl;

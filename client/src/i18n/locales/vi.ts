@@ -2704,6 +2704,8 @@ const vi: Translations = {
   power_confirm_off_ps4: "Tắt {name}? Bật lại bằng nút nguồn. Chưa thử trên PS4.",
   power_reboot_sent: "PS4 đang khởi động lại. Khi xong, chạy jailbreak rồi gửi trình trợ giúp.",
   power_off_sent: "PS4 đang tắt.",
+  files_pick_to_upload: "Chọn tệp hoặc thư mục để tải lên",
+  notifications_intro: "Những gì ứng dụng báo, các thông báo trên màn hình PS4 và cách bạn được báo.",
 };
 
 export default vi;

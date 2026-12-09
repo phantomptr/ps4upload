@@ -2704,6 +2704,8 @@ const ko: Translations = {
   power_confirm_off_ps4: "{name}을(를) 끌까요? 전원 버튼으로 다시 켭니다. 아직 PS4에서 시험하지 않았습니다.",
   power_reboot_sent: "PS4가 다시 시작하는 중입니다. 돌아오면 탈옥을 실행하고 헬퍼를 보내세요.",
   power_off_sent: "PS4가 꺼지는 중입니다.",
+  files_pick_to_upload: "업로드할 파일이나 폴더를 고르세요",
+  notifications_intro: "앱이 알려 준 내용, PS4 화면에 띄운 메시지, 알림 받는 방법.",
 };
 
 export default ko;

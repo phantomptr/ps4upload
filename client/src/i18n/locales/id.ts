@@ -2704,6 +2704,8 @@ const id: Translations = {
   power_confirm_off_ps4: "Matikan {name}? Nyalakan lagi dengan tombol daya. Belum dicoba di PS4.",
   power_reboot_sent: "PS4 sedang memulai ulang. Setelah kembali, jalankan jailbreak lalu kirim helper.",
   power_off_sent: "PS4 sedang dimatikan.",
+  files_pick_to_upload: "Pilih file atau folder untuk diunggah",
+  notifications_intro: "Apa yang diberitahukan aplikasi, pesan yang ditampilkan di layar PS4, dan cara Anda diberi tahu.",
 };
 
 export default id;

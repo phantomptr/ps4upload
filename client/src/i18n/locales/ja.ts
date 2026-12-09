@@ -2704,6 +2704,8 @@ const ja: Translations = {
   power_confirm_off_ps4: "{name} の電源を切りますか？電源ボタンで再度入れます。PS4 ではまだ試していません。",
   power_reboot_sent: "PS4 を再起動しています。戻ったらジェイルブレイクを実行し、ヘルパーを送ってください。",
   power_off_sent: "PS4 の電源を切っています。",
+  files_pick_to_upload: "アップロードするファイルかフォルダーを選んでください",
+  notifications_intro: "アプリからのお知らせ、PS4 の画面に出したメッセージ、通知の受け取り方。",
 };
 
 export default ja;
