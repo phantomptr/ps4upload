@@ -2580,6 +2580,13 @@ const de: Translations = {
   cheats_step1: "Wähle unten eines deiner Spiele.",
   cheats_step2: "Lade einen Cheat für die Version deines Spiels herunter.",
   cheats_step3: "Starte das Spiel auf der PS4 und schalte die Cheats dann im GoldHEN-Menü ein.",
+  power_confirm_title: "{kind} bestätigen",
+  power_action_standby: "Ruhemodus",
+  power_control_title_ps4: "PS4 Strom",
+  power_confirm_standby_ps4: "{name} in den Ruhemodus versetzen? Der Helfer stoppt; er wird nach dem Aufwachen der PS4 erneut gesendet.",
+  power_busy_ps4: "Auf dieser PS4 läuft gerade etwas; es wird abgebrochen.",
+  power_rest_sent: "Die PS4 wechselt in den Ruhemodus.",
+  power_wake_ps4_hint: "Wecke sie mit der Ein-/Aus- oder PS-Taste der PS4.",
 };
 
 export default de;

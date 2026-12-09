@@ -2580,6 +2580,13 @@ const th: Translations = {
   cheats_step1: "เลือกเกมของคุณด้านล่าง",
   cheats_step2: "ดาวน์โหลดสูตรโกงที่ทำมาสำหรับเวอร์ชันเกมของคุณ",
   cheats_step3: "เริ่มเกมบน PS4 แล้วเปิดสูตรโกงในเมนูของ GoldHEN",
+  power_confirm_title: "ยืนยัน{kind}",
+  power_action_standby: "โหมดพัก",
+  power_control_title_ps4: "พลังงาน PS4",
+  power_confirm_standby_ps4: "ให้ {name} เข้าโหมดพักไหม ตัวช่วยจะหยุด และจะส่งใหม่หลัง PS4 ตื่น",
+  power_busy_ps4: "ตอนนี้มีงานกำลังทำบน PS4 เครื่องนี้ งานนั้นจะหยุด",
+  power_rest_sent: "PS4 กำลังเข้าโหมดพัก",
+  power_wake_ps4_hint: "ปลุกด้วยปุ่มเปิดปิดหรือปุ่ม PS ของ PS4",
 };
 
 export default th;

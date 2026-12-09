@@ -2580,6 +2580,13 @@ const zhCN: Translations = {
   cheats_step1: "在下方选择一款你的游戏。",
   cheats_step2: "下载适用于你游戏版本的金手指。",
   cheats_step3: "在 PS4 上启动游戏，然后在 GoldHEN 菜单里打开作弊。",
+  power_confirm_title: "确认{kind}",
+  power_action_standby: "待机模式",
+  power_control_title_ps4: "PS4 电源",
+  power_confirm_standby_ps4: "让 {name} 进入待机模式？助手程序会停止，PS4 唤醒后会重新发送。",
+  power_busy_ps4: "这台 PS4 上现在有任务在运行，它会停止。",
+  power_rest_sent: "PS4 正在进入待机模式。",
+  power_wake_ps4_hint: "用 PS4 的电源键或 PS 键唤醒它。",
 };
 
 export default zhCN;

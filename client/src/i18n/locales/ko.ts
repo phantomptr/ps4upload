@@ -2580,6 +2580,13 @@ const ko: Translations = {
   cheats_step1: "아래에서 게임을 하나 고르세요.",
   cheats_step2: "게임 버전에 맞는 치트를 내려받으세요.",
   cheats_step3: "PS4에서 게임을 시작한 뒤 GoldHEN 메뉴에서 치트를 켜세요.",
+  power_confirm_title: "{kind} 확인",
+  power_action_standby: "휴식 모드",
+  power_control_title_ps4: "PS4 전원",
+  power_confirm_standby_ps4: "{name}을(를) 휴식 모드로 전환할까요? 헬퍼가 멈추며, PS4가 깨어나면 다시 전송됩니다.",
+  power_busy_ps4: "지금 이 PS4에서 작업이 실행 중입니다. 중단됩니다.",
+  power_rest_sent: "PS4가 휴식 모드로 전환됩니다.",
+  power_wake_ps4_hint: "PS4의 전원 버튼이나 PS 버튼으로 깨우세요.",
 };
 
 export default ko;

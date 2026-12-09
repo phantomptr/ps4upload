@@ -2580,6 +2580,13 @@ const it: Translations = {
   cheats_step1: "Scegli uno dei tuoi giochi qui sotto.",
   cheats_step2: "Scarica un cheat fatto per la versione del tuo gioco.",
   cheats_step3: "Avvia il gioco sulla PS4, poi attiva i trucchi dal menu di GoldHEN.",
+  power_confirm_title: "Conferma {kind}",
+  power_action_standby: "Modalità riposo",
+  power_control_title_ps4: "Alim. PS4",
+  power_confirm_standby_ps4: "Mettere {name} in modalità riposo? L'helper si ferma; viene inviato di nuovo quando la PS4 si risveglia.",
+  power_busy_ps4: "Ora c'è qualcosa in corso su questa PS4; si fermerà.",
+  power_rest_sent: "La PS4 sta entrando in modalità riposo.",
+  power_wake_ps4_hint: "Riattiva la PS4 con il tasto di accensione o il tasto PS.",
 };
 
 export default it;

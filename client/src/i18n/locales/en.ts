@@ -2587,6 +2587,13 @@ const en: Translations = {
   cheats_step1: "Pick one of your games below.",
   cheats_step2: "Download a cheat made for your game's version.",
   cheats_step3: "Start the game on the PS4, then turn the cheats on in GoldHEN's menu.",
+  power_confirm_title: "Confirm {kind}",
+  power_action_standby: "Rest mode",
+  power_control_title_ps4: "PS4 power",
+  power_confirm_standby_ps4: "Put {name} in rest mode? The helper stops; it is sent again after the PS4 wakes.",
+  power_busy_ps4: "Something is running on this PS4 now; it stops.",
+  power_rest_sent: "The PS4 is going into rest mode.",
+  power_wake_ps4_hint: "Wake it with the PS4's power or PS button.",
 };
 
 export default en;

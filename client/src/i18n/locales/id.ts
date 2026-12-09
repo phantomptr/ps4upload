@@ -2580,6 +2580,13 @@ const id: Translations = {
   cheats_step1: "Pilih salah satu game-mu di bawah.",
   cheats_step2: "Unduh cheat untuk versi game-mu.",
   cheats_step3: "Jalankan game di PS4, lalu aktifkan cheat di menu GoldHEN.",
+  power_confirm_title: "Konfirmasi {kind}",
+  power_action_standby: "Mode istirahat",
+  power_control_title_ps4: "Daya PS4",
+  power_confirm_standby_ps4: "Masukkan {name} ke mode istirahat? Helper berhenti; dikirim lagi setelah PS4 bangun.",
+  power_busy_ps4: "Ada yang sedang berjalan di PS4 ini; itu akan berhenti.",
+  power_rest_sent: "PS4 sedang masuk mode istirahat.",
+  power_wake_ps4_hint: "Bangunkan dengan tombol daya atau tombol PS di PS4.",
 };
 
 export default id;

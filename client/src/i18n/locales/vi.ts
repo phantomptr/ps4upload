@@ -2580,6 +2580,13 @@ const vi: Translations = {
   cheats_step1: "Chọn một trò chơi của bạn bên dưới.",
   cheats_step2: "Tải cheat dành cho phiên bản trò chơi của bạn.",
   cheats_step3: "Mở trò chơi trên PS4, rồi bật cheat trong menu của GoldHEN.",
+  power_confirm_title: "Xác nhận {kind}",
+  power_action_standby: "Chế độ nghỉ",
+  power_control_title_ps4: "Nguồn PS4",
+  power_confirm_standby_ps4: "Đưa {name} vào chế độ nghỉ? Trình trợ giúp sẽ dừng; nó được gửi lại sau khi PS4 thức dậy.",
+  power_busy_ps4: "Đang có việc chạy trên PS4 này; việc đó sẽ dừng.",
+  power_rest_sent: "PS4 đang vào chế độ nghỉ.",
+  power_wake_ps4_hint: "Đánh thức bằng nút nguồn hoặc nút PS của PS4.",
 };
 
 export default vi;

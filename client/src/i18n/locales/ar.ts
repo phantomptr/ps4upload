@@ -2580,6 +2580,13 @@ const ar: Translations = {
   cheats_step1: "اختر إحدى ألعابك أدناه.",
   cheats_step2: "نزّل غشًا مصنوعًا لإصدار لعبتك.",
   cheats_step3: "شغّل اللعبة على PS4، ثم فعّل الغشّ من قائمة GoldHEN.",
+  power_confirm_title: "تأكيد {kind}",
+  power_action_standby: "وضع الراحة",
+  power_control_title_ps4: "طاقة PS4",
+  power_confirm_standby_ps4: "وضع {name} في وضع الراحة؟ يتوقف المساعد، ويُرسل مجددًا بعد استيقاظ PS4.",
+  power_busy_ps4: "هناك عمل جارٍ على هذا الـ PS4 الآن؛ سيتوقف.",
+  power_rest_sent: "يدخل PS4 الآن في وضع الراحة.",
+  power_wake_ps4_hint: "أيقظ PS4 بزر الطاقة أو زر PS.",
 };
 
 export default ar;

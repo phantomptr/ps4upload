@@ -2580,6 +2580,13 @@ const hu: Translations = {
   cheats_step1: "Válaszd ki az egyik játékodat lent.",
   cheats_step2: "Tölts le egy csalást a játékod verziójához.",
   cheats_step3: "Indítsd el a játékot a PS4-en, majd kapcsold be a csalásokat a GoldHEN menüjében.",
+  power_confirm_title: "{kind} megerősítése",
+  power_action_standby: "Pihenő mód",
+  power_control_title_ps4: "PS4 tápellátás",
+  power_confirm_standby_ps4: "Pihenő módba teszed a(z) {name} konzolt? A segéd leáll; a PS4 felébredése után újra elküldjük.",
+  power_busy_ps4: "Most fut valami ezen a PS4-en; leáll.",
+  power_rest_sent: "A PS4 pihenő módba lép.",
+  power_wake_ps4_hint: "A PS4 bekapcsoló- vagy PS-gombjával ébresztheted.",
 };
 
 export default hu;

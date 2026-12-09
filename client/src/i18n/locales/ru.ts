@@ -2580,6 +2580,13 @@ const ru: Translations = {
   cheats_step1: "Выберите одну из своих игр ниже.",
   cheats_step2: "Скачайте чит для версии вашей игры.",
   cheats_step3: "Запустите игру на PS4, затем включите читы в меню GoldHEN.",
+  power_confirm_title: "Подтвердите: {kind}",
+  power_action_standby: "Режим покоя",
+  power_control_title_ps4: "Питание PS4",
+  power_confirm_standby_ps4: "Перевести {name} в режим покоя? Помощник остановится; его отправят снова после пробуждения PS4.",
+  power_busy_ps4: "Сейчас на этой PS4 что-то выполняется; это остановится.",
+  power_rest_sent: "PS4 переходит в режим покоя.",
+  power_wake_ps4_hint: "Разбудите PS4 кнопкой питания или кнопкой PS.",
 };
 
 export default ru;

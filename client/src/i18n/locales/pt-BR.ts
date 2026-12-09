@@ -2580,6 +2580,13 @@ const ptBR: Translations = {
   cheats_step1: "Escolha um dos seus jogos abaixo.",
   cheats_step2: "Baixe um cheat feito para a versão do seu jogo.",
   cheats_step3: "Inicie o jogo no PS4 e ative os cheats no menu do GoldHEN.",
+  power_confirm_title: "Confirmar {kind}",
+  power_action_standby: "Modo de repouso",
+  power_control_title_ps4: "Energia do PS4",
+  power_confirm_standby_ps4: "Colocar {name} em modo de repouso? O ajudante para; ele é enviado de novo quando o PS4 acordar.",
+  power_busy_ps4: "Há algo em andamento neste PS4 agora; vai parar.",
+  power_rest_sent: "O PS4 está entrando em modo de repouso.",
+  power_wake_ps4_hint: "Acorde o PS4 com o botão liga/desliga ou o botão PS.",
 };
 
 export default ptBR;

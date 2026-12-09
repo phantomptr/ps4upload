@@ -2580,6 +2580,13 @@ const tr: Translations = {
   cheats_step1: "Aşağıdan oyunlarından birini seç.",
   cheats_step2: "Oyunun sürümüne uygun bir hile indir.",
   cheats_step3: "Oyunu PS4'te başlat, sonra hileleri GoldHEN menüsünden aç.",
+  power_confirm_title: "{kind} onayla",
+  power_action_standby: "Dinlenme modu",
+  power_control_title_ps4: "PS4 gücü",
+  power_confirm_standby_ps4: "{name} dinlenme moduna alınsın mı? Yardımcı durur; PS4 uyandıktan sonra yeniden gönderilir.",
+  power_busy_ps4: "Bu PS4'te şu an çalışan bir iş var; duracak.",
+  power_rest_sent: "PS4 dinlenme moduna geçiyor.",
+  power_wake_ps4_hint: "PS4'ün güç ya da PS düğmesiyle uyandır.",
 };
 
 export default tr;

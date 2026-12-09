@@ -2580,6 +2580,13 @@ const ja: Translations = {
   cheats_step1: "下のゲームから 1 つ選びます。",
   cheats_step2: "ゲームのバージョンに合ったチートをダウンロードします。",
   cheats_step3: "PS4 でゲームを起動し、GoldHEN のメニューでチートをオンにします。",
+  power_confirm_title: "{kind}の確認",
+  power_action_standby: "レストモード",
+  power_control_title_ps4: "PS4 の電源",
+  power_confirm_standby_ps4: "{name} をレストモードにしますか？ヘルパーは止まり、PS4 が起きたあとにもう一度送られます。",
+  power_busy_ps4: "この PS4 では今処理が実行中です。止まります。",
+  power_rest_sent: "PS4 はレストモードに入ります。",
+  power_wake_ps4_hint: "PS4 の電源ボタンか PS ボタンで起こせます。",
 };
 
 export default ja;

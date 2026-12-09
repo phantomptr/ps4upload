@@ -2580,6 +2580,13 @@ const es: Translations = {
   cheats_step1: "Elige uno de tus juegos abajo.",
   cheats_step2: "Descarga un truco hecho para la versión de tu juego.",
   cheats_step3: "Inicia el juego en la PS4 y activa los trucos en el menú de GoldHEN.",
+  power_confirm_title: "Confirmar {kind}",
+  power_action_standby: "Modo reposo",
+  power_control_title_ps4: "Energía PS4",
+  power_confirm_standby_ps4: "¿Poner {name} en modo reposo? El ayudante se detiene; se vuelve a enviar cuando la PS4 despierte.",
+  power_busy_ps4: "Ahora hay algo en curso en esta PS4; se detendrá.",
+  power_rest_sent: "La PS4 está entrando en modo reposo.",
+  power_wake_ps4_hint: "Despiértala con el botón de encendido o el botón PS de la PS4.",
 };
 
 export default es;

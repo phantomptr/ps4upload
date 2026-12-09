@@ -2580,6 +2580,13 @@ const pl: Translations = {
   cheats_step1: "Wybierz jedną ze swoich gier poniżej.",
   cheats_step2: "Pobierz cheat zrobiony dla wersji twojej gry.",
   cheats_step3: "Uruchom grę na PS4, a potem włącz kody w menu GoldHEN.",
+  power_confirm_title: "Potwierdź {kind}",
+  power_action_standby: "Tryb spoczynku",
+  power_control_title_ps4: "Zasilanie PS4",
+  power_confirm_standby_ps4: "Przełączyć {name} w tryb odpoczynku? Pomocnik się zatrzyma; zostanie wysłany ponownie po wybudzeniu PS4.",
+  power_busy_ps4: "Na tej PS4 coś teraz działa; zostanie przerwane.",
+  power_rest_sent: "PS4 przechodzi w tryb odpoczynku.",
+  power_wake_ps4_hint: "Wybudzisz PS4 przyciskiem zasilania lub przyciskiem PS.",
 };
 
 export default pl;

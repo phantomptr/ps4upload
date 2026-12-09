@@ -2580,6 +2580,13 @@ const fa: Translations = {
   cheats_step1: "یکی از بازی‌های خود را در زیر انتخاب کنید.",
   cheats_step2: "یک تقلب ساخته‌شده برای نسخه‌ی بازی خود دانلود کنید.",
   cheats_step3: "بازی را روی PS4 اجرا کنید، سپس تقلب‌ها را از منوی GoldHEN روشن کنید.",
+  power_confirm_title: "تأیید {kind}",
+  power_action_standby: "حالت استراحت",
+  power_control_title_ps4: "برق PS4",
+  power_confirm_standby_ps4: "{name} به حالت استراحت برود؟ دستیار متوقف می‌شود و پس از بیدار شدن PS4 دوباره فرستاده می‌شود.",
+  power_busy_ps4: "اکنون کاری روی این PS4 در حال اجراست؛ متوقف می‌شود.",
+  power_rest_sent: "PS4 در حال رفتن به حالت استراحت است.",
+  power_wake_ps4_hint: "PS4 را با دکمهٔ روشن/خاموش یا دکمهٔ PS بیدار کنید.",
 };
 
 export default fa;

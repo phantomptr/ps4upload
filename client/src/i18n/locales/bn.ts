@@ -2580,6 +2580,13 @@ const bn: Translations = {
   cheats_step1: "নিচে আপনার একটি গেম বাছুন।",
   cheats_step2: "আপনার গেমের সংস্করণের জন্য তৈরি একটি চিট ডাউনলোড করুন।",
   cheats_step3: "PS4-এ গেমটি চালু করুন, তারপর GoldHEN-এর মেনু থেকে চিট চালু করুন।",
+  power_confirm_title: "{kind} নিশ্চিত করুন",
+  power_action_standby: "রেস্ট মোড",
+  power_control_title_ps4: "PS4 পাওয়ার",
+  power_confirm_standby_ps4: "{name} কে রেস্ট মোডে রাখবেন? হেল্পার বন্ধ হবে; PS4 জাগার পর আবার পাঠানো হবে।",
+  power_busy_ps4: "এই PS4-এ এখন কিছু চলছে; সেটি থেমে যাবে।",
+  power_rest_sent: "PS4 রেস্ট মোডে যাচ্ছে।",
+  power_wake_ps4_hint: "PS4-এর পাওয়ার বা PS বোতাম দিয়ে জাগান।",
 };
 
 export default bn;

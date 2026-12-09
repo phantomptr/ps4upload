@@ -2580,6 +2580,13 @@ const hi: Translations = {
   cheats_step1: "नीचे अपने गेम में से एक चुनें।",
   cheats_step2: "अपने गेम के वर्ज़न के लिए बना चीट डाउनलोड करें।",
   cheats_step3: "PS4 पर गेम शुरू करें, फिर GoldHEN के मेनू में चीट चालू करें।",
+  power_confirm_title: "{kind} की पुष्टि करें",
+  power_action_standby: "रेस्ट मोड",
+  power_control_title_ps4: "PS4 पावर",
+  power_confirm_standby_ps4: "{name} को रेस्ट मोड में डालें? हेल्पर रुक जाएगा; PS4 जागने के बाद फिर से भेजा जाएगा।",
+  power_busy_ps4: "इस PS4 पर अभी कुछ चल रहा है; वह रुक जाएगा।",
+  power_rest_sent: "PS4 रेस्ट मोड में जा रहा है।",
+  power_wake_ps4_hint: "PS4 के पावर या PS बटन से इसे जगाएँ।",
 };
 
 export default hi;
