@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { Check, ChevronDown, Link2, Search } from "lucide-react";
-import { Card, EmptyState, PageHeader } from "../components";
+import { EmptyState, PageHeader } from "../components";
 import { HelpTabs } from "../components/HelpTabs";
 import { Tabs, tabId } from "../components/Tabs";
 import {
@@ -18,7 +18,7 @@ import {
 import { useTr } from "../state/lang";
 
 const fieldClass =
-  "min-h-10 w-full rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] ps-9 pe-3 text-sm placeholder:text-[var(--color-muted)]";
+  "min-h-11 w-full rounded-full border border-[var(--glass-edge)] bg-[var(--color-surface-raised)] ps-10 pe-4 text-sm placeholder:text-[var(--color-muted)]";
 
 /**
  * Help: the app's FAQ (the same questions as FAQ.md), translated, in topics. `/faq?item=<id>`
@@ -50,7 +50,7 @@ export default function FAQ() {
       <label className="relative block max-w-md">
         <span className="sr-only">{tr("faq_search")}</span>
         <Search
-          className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-muted)]"
+          className="pointer-events-none absolute start-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-muted)]"
           aria-hidden
         />
         <input
@@ -83,13 +83,11 @@ export default function FAQ() {
         {shown.length === 0 ? (
           <EmptyState icon={Search} title={tr("faq_no_match")} />
         ) : (
-          <Card>
-            <ul className="flex flex-col divide-y divide-[var(--color-border)]">
-              {shown.map((e) => (
-                <Question key={e.id} entry={e} open={searching || e.id === item} />
-              ))}
-            </ul>
-          </Card>
+          <ul className="flex flex-col gap-2">
+            {shown.map((e) => (
+              <Question key={e.id} entry={e} open={searching || e.id === item} />
+            ))}
+          </ul>
         )}
       </div>
     </div>
@@ -113,7 +111,7 @@ function Question({ entry, open }: { entry: FaqEntry; open: boolean }) {
   return (
     <li id={`faq-${entry.id}`} data-faq-item={entry.id}>
       {/* A search opens every match; `key` resets the toggle when it does. */}
-      <details key={String(open)} open={open} className="group py-1">
+      <details key={String(open)} open={open} className="group rounded-[var(--radius-card)] border border-[var(--glass-edge)] bg-[var(--color-surface-raised)] px-4 py-1 shadow-[var(--edge-highlight),var(--shadow-1)]">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-2 text-sm font-medium">
           <span>{tr(faqQuestionKey(entry.id))}</span>
           <ChevronDown className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" aria-hidden />
