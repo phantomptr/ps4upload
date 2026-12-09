@@ -2575,6 +2575,8 @@ const ar: Translations = {
   activity_view_now: "الآن",
   activity_view_history: "السجل",
   thanks_qr: "رمز QR",
+  games_recently_played: "لُعبت مؤخرًا",
+  games_reset_play_time: "إعادة تعيين وقت اللعب",
 };
 
 export default ar;

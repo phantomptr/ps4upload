@@ -2575,6 +2575,8 @@ const tr: Translations = {
   activity_view_now: "Şimdi",
   activity_view_history: "Geçmiş",
   thanks_qr: "QR kodu",
+  games_recently_played: "Son oynananlar",
+  games_reset_play_time: "Oyun süresini sıfırla",
 };
 
 export default tr;

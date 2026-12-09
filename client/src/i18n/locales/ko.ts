@@ -2575,6 +2575,8 @@ const ko: Translations = {
   activity_view_now: "진행 중",
   activity_view_history: "기록",
   thanks_qr: "QR 코드",
+  games_recently_played: "최근 플레이",
+  games_reset_play_time: "플레이 시간 초기화",
 };
 
 export default ko;

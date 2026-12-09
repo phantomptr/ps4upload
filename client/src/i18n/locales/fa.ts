@@ -2575,6 +2575,8 @@ const fa: Translations = {
   activity_view_now: "اکنون",
   activity_view_history: "تاریخچه",
   thanks_qr: "کد QR",
+  games_recently_played: "اخیراً بازی‌شده",
+  games_reset_play_time: "بازنشانی زمان بازی",
 };
 
 export default fa;

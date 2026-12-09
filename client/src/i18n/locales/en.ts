@@ -2582,6 +2582,8 @@ const en: Translations = {
   activity_view_now: "Now",
   activity_view_history: "History",
   thanks_qr: "QR code",
+  games_recently_played: "Recently played",
+  games_reset_play_time: "Reset play time",
 };
 
 export default en;

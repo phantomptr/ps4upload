@@ -2575,6 +2575,8 @@ const zhCN: Translations = {
   activity_view_now: "正在进行",
   activity_view_history: "历史记录",
   thanks_qr: "二维码",
+  games_recently_played: "最近玩过",
+  games_reset_play_time: "重置游戏时长",
 };
 
 export default zhCN;

@@ -2575,6 +2575,8 @@ const hu: Translations = {
   activity_view_now: "Most",
   activity_view_history: "Előzmények",
   thanks_qr: "QR-kód",
+  games_recently_played: "Nemrég játszott",
+  games_reset_play_time: "Játékidő nullázása",
 };
 
 export default hu;

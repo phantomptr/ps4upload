@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import clsx from "clsx";
-import { Loader2, Play, RefreshCw, Search, Square, Trash2 } from "lucide-react";
+import { Loader2, Play, RefreshCw, Search, Square, Trash2, History } from "lucide-react";
 import {
   EngineError,
   gameIconUrl,
@@ -29,6 +29,7 @@ import {
   type GameSort,
 } from "../lib/games";
 import { useExperimental } from "../state/experimental";
+import { recentlyPlayed, usePlayTime } from "../state/playTime";
 import { useInstallQueue } from "../state/installQueue";
 import { useLangStore, useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
@@ -149,6 +150,7 @@ function GamesView({ addr }: { addr: string }) {
           {tr("refresh")}
         </Button>
       </div>
+      <RecentlyPlayed addr={addr} games={games} />
       {list.state === "ok" && games.length > 0 && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3" data-testid="games-stats">
           {[
@@ -591,3 +593,59 @@ function GameDetails({
     </Dialog>
   );
 }
+
+/** Hours and minutes played ("5h 19m", "12m"). */
+function playedFor(seconds: number): string {
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  return h > 0 ? `${h}h ${m}m` : `${m}m`;
+}
+
+/** The games played last on this PS4 (state/playTime), with their play time and when. */
+function RecentlyPlayed({ addr, games }: { addr: string; games: Game[] }) {
+  const tr = useTr();
+  const lang = useLangStore((s) => s.lang);
+  const list = usePlayTime((s) => s.byConsole[addr]);
+  const reset = usePlayTime((s) => s.reset);
+  const [now] = useState(() => Date.now());
+  const recent = recentlyPlayed(list);
+  if (recent.length === 0) return null;
+  const when = (ms: number) => {
+    const days = Math.round((ms - now) / 86_400_000);
+    try {
+      return new Intl.RelativeTimeFormat(lang, { numeric: "auto" }).format(days, "day");
+    } catch {
+      return new Date(ms).toLocaleDateString();
+    }
+  };
+  return (
+    <section aria-labelledby="games-recent" className="flex flex-col gap-2" data-testid="games-recent">
+      <div className="flex items-center justify-between gap-2">
+        <h2 id="games-recent" className="flex items-center gap-1.5 text-[0.6875rem] font-medium uppercase tracking-[0.08em] text-[var(--color-muted)]">
+          <History size={12} aria-hidden />
+          {tr("games_recently_played")}
+        </h2>
+        <button type="button" onClick={() => reset(addr)} className="text-xs text-[var(--color-muted)] hover:text-[var(--color-text)]">
+          {tr("games_reset_play_time")}
+        </button>
+      </div>
+      <ul className="flex flex-wrap gap-2">
+        {recent.map(({ titleId, played }) => {
+          const g = games.find((x) => x.titleId === titleId);
+          return (
+            <li key={titleId} className="flex min-w-0 max-w-[16rem] items-center gap-3 rounded-[var(--radius-card)] border border-[var(--glass-edge)] bg-[var(--color-surface-raised)] p-2 pe-4">
+              {g ? <GameIcon addr={addr} game={g} className="h-10 w-10 shrink-0" /> : <span className="h-10 w-10 shrink-0 rounded-[var(--radius-field)] bg-[var(--color-surface-3)]" />}
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-medium" dir="auto">{g?.name ?? titleId}</span>
+                <span className="block truncate text-xs text-[var(--color-muted)]">
+                  <span dir="ltr">{playedFor(played.seconds)}</span> · {when(played.lastSeen)}
+                </span>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+

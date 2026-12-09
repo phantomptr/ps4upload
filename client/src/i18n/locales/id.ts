@@ -2575,6 +2575,8 @@ const id: Translations = {
   activity_view_now: "Sekarang",
   activity_view_history: "Riwayat",
   thanks_qr: "Kode QR",
+  games_recently_played: "Baru dimainkan",
+  games_reset_play_time: "Atur ulang waktu bermain",
 };
 
 export default id;

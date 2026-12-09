@@ -2575,6 +2575,8 @@ const hi: Translations = {
   activity_view_now: "अभी",
   activity_view_history: "इतिहास",
   thanks_qr: "QR कोड",
+  games_recently_played: "हाल में खेले गए",
+  games_reset_play_time: "खेलने का समय रीसेट करें",
 };
 
 export default hi;

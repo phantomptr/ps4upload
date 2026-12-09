@@ -2575,6 +2575,8 @@ const bn: Translations = {
   activity_view_now: "এখন",
   activity_view_history: "ইতিহাস",
   thanks_qr: "QR কোড",
+  games_recently_played: "সম্প্রতি খেলা",
+  games_reset_play_time: "খেলার সময় রিসেট করুন",
 };
 
 export default bn;

@@ -2575,6 +2575,8 @@ const th: Translations = {
   activity_view_now: "ตอนนี้",
   activity_view_history: "ประวัติ",
   thanks_qr: "คิวอาร์โค้ด",
+  games_recently_played: "เล่นล่าสุด",
+  games_reset_play_time: "รีเซ็ตเวลาเล่น",
 };
 
 export default th;

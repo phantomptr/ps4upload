@@ -2575,6 +2575,8 @@ const vi: Translations = {
   activity_view_now: "Đang chạy",
   activity_view_history: "Lịch sử",
   thanks_qr: "Mã QR",
+  games_recently_played: "Chơi gần đây",
+  games_reset_play_time: "Đặt lại thời gian chơi",
 };
 
 export default vi;

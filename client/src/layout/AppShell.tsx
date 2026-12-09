@@ -21,6 +21,7 @@ import { DesktopTopRow, PhoneTopBar } from "./TopBar";
 import { StatusBar } from "./StatusBar";
 import { WhatsNewOnLaunch } from "./WhatsNewOnLaunch";
 import { useConsoleStatusPolling } from "../state/consoleStatus";
+import { usePlayTimeTracking } from "../state/playTime";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 
 const COLLAPSED_KEY = "ps4upload.sidebar.collapsed.v1";
@@ -330,6 +331,7 @@ export default function AppShell() {
   useTrayApply();
   useConsoleStatusPolling();
   useUpdateChecks();
+  usePlayTimeTracking();
   const tvFrame = useTvFrame();
   if (tvFrame) {
     return (

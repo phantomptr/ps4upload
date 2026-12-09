@@ -2575,6 +2575,8 @@ const ptBR: Translations = {
   activity_view_now: "Agora",
   activity_view_history: "Histórico",
   thanks_qr: "Código QR",
+  games_recently_played: "Jogados recentemente",
+  games_reset_play_time: "Redefinir tempo de jogo",
 };
 
 export default ptBR;

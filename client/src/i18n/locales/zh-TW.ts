@@ -2575,6 +2575,8 @@ const zhTW: Translations = {
   activity_view_now: "進行中",
   activity_view_history: "歷史記錄",
   thanks_qr: "QR 碼",
+  games_recently_played: "最近玩過",
+  games_reset_play_time: "重設遊戲時數",
 };
 
 export default zhTW;

@@ -2575,6 +2575,8 @@ const ja: Translations = {
   activity_view_now: "実行中",
   activity_view_history: "履歴",
   thanks_qr: "QR コード",
+  games_recently_played: "最近プレイ",
+  games_reset_play_time: "プレイ時間をリセット",
 };
 
 export default ja;

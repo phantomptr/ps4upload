@@ -2575,6 +2575,8 @@ const it: Translations = {
   activity_view_now: "Ora",
   activity_view_history: "Cronologia",
   thanks_qr: "Codice QR",
+  games_recently_played: "Giocati di recente",
+  games_reset_play_time: "Azzera il tempo di gioco",
 };
 
 export default it;

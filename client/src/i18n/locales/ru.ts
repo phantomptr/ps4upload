@@ -2575,6 +2575,8 @@ const ru: Translations = {
   activity_view_now: "Сейчас",
   activity_view_history: "История",
   thanks_qr: "QR-код",
+  games_recently_played: "Недавно запущенные",
+  games_reset_play_time: "Сбросить время игры",
 };
 
 export default ru;
