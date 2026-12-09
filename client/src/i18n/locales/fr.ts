@@ -2740,6 +2740,12 @@ const fr: Translations = {
   saves_copy_to: "Vers",
   saves_copy_go: "Copier les sauvegardes",
   saves_copy_started: "Copie des sauvegardes de {game} vers {name} : progression dans Activité.",
+  rp_mic_setting: "Micro (chat vocal)",
+  rp_mic_setting_hint: "Prépare la prochaine session pour le micro de cet ordinateur, puis activez-le avec Micro pendant la partie. Pas encore essayé sur une PS4.",
+  rp_mic_on: "Micro activé",
+  rp_mic_off: "Micro coupé",
+  rp_mic_denied: "Cet ordinateur n'a pas autorisé l'app à utiliser le micro. Autorisez-le dans les réglages du système, puis réessayez.",
+  rp_mic_failed: "Le micro n'a pas pu démarrer ici.",
 };
 
 export default fr;

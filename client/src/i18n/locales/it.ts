@@ -2740,6 +2740,12 @@ const it: Translations = {
   saves_copy_to: "A",
   saves_copy_go: "Copia salvataggi",
   saves_copy_started: "Copia dei salvataggi di {game} su {name}: avanzamento in Attività.",
+  rp_mic_setting: "Microfono (chat vocale)",
+  rp_mic_setting_hint: "Prepara la prossima sessione per il microfono di questo computer, poi attivalo con Mic mentre giochi. Non ancora provato su una PS4.",
+  rp_mic_on: "Mic attivo",
+  rp_mic_off: "Mic spento",
+  rp_mic_denied: "Questo computer non ha permesso all'app di usare il microfono. Consentilo nelle impostazioni di sistema e riprova.",
+  rp_mic_failed: "Il microfono non è riuscito ad avviarsi qui.",
 };
 
 export default it;

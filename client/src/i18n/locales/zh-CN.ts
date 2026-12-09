@@ -2740,6 +2740,12 @@ const zhCN: Translations = {
   saves_copy_to: "目标",
   saves_copy_go: "复制存档",
   saves_copy_started: "正在把 {game} 的存档复制到 {name}：进度见“活动”。",
+  rp_mic_setting: "麦克风（语音聊天）",
+  rp_mic_setting_hint: "为下一次会话准备好这台电脑的麦克风，游玩时用“麦克风”按钮打开。尚未在 PS4 上测试。",
+  rp_mic_on: "麦克风开",
+  rp_mic_off: "麦克风关",
+  rp_mic_denied: "这台电脑不允许应用使用麦克风。请在系统设置中允许后重试。",
+  rp_mic_failed: "麦克风无法在此启动。",
 };
 
 export default zhCN;

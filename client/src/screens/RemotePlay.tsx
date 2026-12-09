@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type PointerEvent } from "react";
 import { useSearchParams } from "react-router";
-import { Camera, Gamepad2, Keyboard, ListChecks, Loader2, Maximize, PictureInPicture2, Play, Power, Radio, Square, Trash2, Volume2, VolumeX, SlidersHorizontal } from "lucide-react";
+import { Camera, Gamepad2, Keyboard, ListChecks, Loader2, Maximize, PictureInPicture2, Play, Power, Radio, Square, Trash2, Volume2, VolumeX, SlidersHorizontal, Mic, MicOff } from "lucide-react";
 import {
   rpForget,
   rpRegister,
@@ -15,6 +15,7 @@ import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { OverflowMenu } from "../components/OverflowMenu";
+import { Toggle } from "../components/Toggle";
 import { pairedStep, RpSetupCard, setupDone, useSetup } from "../components/RpSetup";
 import { logAction } from "../lib/appLog";
 import { saveBinaryFile } from "../lib/desktop";
@@ -26,6 +27,7 @@ import { KEY_HELP } from "../lib/rpPad";
 import { RpStream, canDecodeVideo } from "../lib/rpStream";
 import { pressesPad, touchAt } from "../lib/rpTouch";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
+import { canUseMic } from "../lib/rpMic";
 import { DEFAULT_PICTURE, loadPicture, pictureFilter, pictureFit, savePicture as savePictureSettings, type Fit, type PictureSettings } from "../lib/rpPicture";
 import { useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
@@ -36,6 +38,8 @@ import { ControllerSetup, KeyboardBox, PairAttempts, PasscodeBox, StatusFailed }
 /** Remote Play's sound level, 0 to 1, kept between sessions. */
 /** The frame-rate unit, the same in every language. */
 const FPS_UNIT = "fps";
+/** Whether sessions start with the microphone set up (voice chat). */
+const RP_MIC_KEY = "ps4upload.rp.mic.v1";
 const RP_VOLUME_KEY = "ps4upload.rp.volume.v1";
 
 const fieldClass =
@@ -172,6 +176,12 @@ function RemotePlayView({ addr }: { addr: string }) {
   const [busy, setBusy] = useState<"" | "pair" | "wake" | "start" | "stop" | "forget">("");
   const [pin, setPin] = useState("");
   const [quality, setQuality] = useState("720_30");
+  // Voice chat: the session is set up for the microphone only when this is on.
+  const [micWanted, setMicWantedState] = useState(() => safeGetItem(RP_MIC_KEY) === "1");
+  const setMicWanted = (on: boolean) => {
+    setMicWantedState(on);
+    safeSetItem(RP_MIC_KEY, on ? "1" : "0");
+  };
   const [confirmForget, setConfirmForget] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [tries, setTries] = useState(0);
@@ -247,7 +257,7 @@ function RemotePlayView({ addr }: { addr: string }) {
     return run("start", async () => {
       const q = QUALITIES.find((x) => x.id === quality)?.q ?? QUALITIES[0].q;
       logAction(`remote play: start ${q.height}p${q.fps}`);
-      await rpStart(addr, q);
+      await rpStart(addr, q, { mic: micWanted && canUseMic() });
       setPlaying(true);
       await load();
     });
@@ -413,11 +423,23 @@ function RemotePlayView({ addr }: { addr: string }) {
         <p className="text-xs text-[var(--color-muted)]">
           {tr("rp_paired_with", { name: status.nickname || tr("ps4_default_name") })} · {tr("rp_quality_note")}
         </p>
+        {canUseMic() && (
+          <div className="max-w-xl">
+            <Toggle
+              checked={micWanted}
+              onChange={setMicWanted}
+              disabled={running}
+              label={tr("rp_mic_setting")}
+              hint={tr("rp_mic_setting_hint")}
+              testId="rp-mic-setting"
+            />
+          </div>
+        )}
         {running && <p className="text-sm">{tr(status.passcode ? "rp_stage_passcode" : `rp_stage_${session}`)}</p>}
         {messages}
       </section>
       {playing ? (
-        <StreamView addr={addr} tv={tv} onEnded={ended} onStop={() => void stop()} />
+        <StreamView addr={addr} tv={tv} mic={micWanted && canUseMic()} onEnded={ended} onStop={() => void stop()} />
       ) : (
         <div
           className="grid aspect-video w-full place-items-center rounded-[var(--radius-panel)] border border-[var(--glass-edge)] bg-black text-center text-sm text-white/70"
@@ -436,11 +458,14 @@ function RemotePlayView({ addr }: { addr: string }) {
 function StreamView({
   addr,
   tv,
+  mic,
   onEnded,
   onStop,
 }: {
   addr: string;
   tv: boolean;
+  /** The session was started with the microphone set up. */
+  mic: boolean;
   onEnded: (why?: string) => void;
   onStop: () => void;
 }) {
@@ -464,6 +489,17 @@ function StreamView({
   });
   const [fps, setFps] = useState(0);
   const [pictureOpen, setPictureOpen] = useState(false);
+  const [micOn, setMicOn] = useState(false);
+  const [micError, setMicError] = useState("");
+  const toggleMic = async () => {
+    setMicError("");
+    try {
+      await stream.current?.setMic(!micOn);
+      setMicOn(!micOn);
+    } catch (e) {
+      setMicError(e instanceof Error && e.name === "NotAllowedError" ? tr("rp_mic_denied") : tr("rp_mic_failed"));
+    }
+  };
   const [look, setLookState] = useState<PictureSettings>(loadPicture);
   const setLook = (p: Partial<PictureSettings>) =>
     setLookState((old) => {
@@ -627,6 +663,13 @@ function StreamView({
         <Gamepad2 className="h-4 w-4" aria-hidden />
         {tr("rp_controller")}
       </Button>
+      {mic && (
+        <Button onClick={() => void toggleMic()} aria-pressed={micOn} data-testid="rp-mic">
+          {micOn ? <Mic className="h-4 w-4" aria-hidden /> : <MicOff className="h-4 w-4" aria-hidden />}
+          {tr(micOn ? "rp_mic_on" : "rp_mic_off")}
+        </Button>
+      )}
+      {micError && <span className="text-xs text-[var(--color-bad)]">{micError}</span>}
       <Button onClick={() => setPictureOpen((v) => !v)} aria-expanded={pictureOpen} data-testid="rp-picture">
         <SlidersHorizontal className="h-4 w-4" aria-hidden />
         {tr("rp_picture_tools")}

@@ -2740,6 +2740,12 @@ const zhTW: Translations = {
   saves_copy_to: "目標",
   saves_copy_go: "複製存檔",
   saves_copy_started: "正在把 {game} 的存檔複製到 {name}：進度見「活動」。",
+  rp_mic_setting: "麥克風（語音聊天）",
+  rp_mic_setting_hint: "為下一次工作階段準備好這台電腦的麥克風，遊玩時用「麥克風」按鈕開啟。尚未在 PS4 上測試。",
+  rp_mic_on: "麥克風開",
+  rp_mic_off: "麥克風關",
+  rp_mic_denied: "這台電腦不允許應用程式使用麥克風。請在系統設定中允許後重試。",
+  rp_mic_failed: "麥克風無法在此啟動。",
 };
 
 export default zhTW;

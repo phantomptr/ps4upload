@@ -2740,6 +2740,12 @@ const vi: Translations = {
   saves_copy_to: "Đến",
   saves_copy_go: "Chép bản lưu",
   saves_copy_started: "Đang chép bản lưu của {game} sang {name}: xem tiến độ ở Hoạt động.",
+  rp_mic_setting: "Micrô (trò chuyện thoại)",
+  rp_mic_setting_hint: "Chuẩn bị phiên tiếp theo cho micrô của máy này, rồi bật bằng nút Micrô khi chơi. Chưa thử trên PS4.",
+  rp_mic_on: "Micrô bật",
+  rp_mic_off: "Micrô tắt",
+  rp_mic_denied: "Máy này không cho ứng dụng dùng micrô. Hãy cho phép trong cài đặt hệ thống rồi thử lại.",
+  rp_mic_failed: "Không thể bật micrô ở đây.",
 };
 
 export default vi;

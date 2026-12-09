@@ -24,6 +24,7 @@ import {
   type RpStage,
 } from "./rpFrames";
 import { MouseAim } from "./rpMouse";
+import { MicCapture, micRecord } from "./rpMic";
 import { DEFAULT_KEYMAP as KEYS, IDLE_PAD, PadButton, clampAxis, encodePad, mergePads, padFromGamepads, padFromKeys, samePad, type PadState } from "./rpPad";
 
 /** How often the controller is read. */
@@ -132,6 +133,29 @@ export class RpStream {
   }
 
   /** Keys drive the pad only while this is on (the stream has the focus). */
+  /** The microphone, while on (a session started with mic). */
+  private mic: MicCapture | null = null;
+
+  /** Turns this computer's microphone on or off for the PS4 (voice chat). */
+  async setMic(on: boolean): Promise<void> {
+    if (on && !this.mic) {
+      const m = new MicCapture((p) => this.send(micRecord(p)));
+      this.mic = m;
+      try {
+        await m.start();
+      } catch (e) {
+        m.stop();
+        this.mic = null;
+        throw e;
+      }
+      this.send(JSON.stringify({ mic: true }));
+    } else if (!on && this.mic) {
+      this.send(JSON.stringify({ mic: false }));
+      this.mic.stop();
+      this.mic = null;
+    }
+  }
+
   /** The stream's sound, 0 (off) to 1 (as the PS4 sends it). */
   setVolume(v: number): void {
     this.volume = Math.min(1, Math.max(0, v));
@@ -244,6 +268,8 @@ export class RpStream {
   close(): void {
     if (this.closed) return;
     this.closed = true;
+    this.mic?.stop();
+    this.mic = null;
     this.sendPad(IDLE_PAD, true);
     this.stopInput();
     window.removeEventListener("keydown", this.onKeyDown);

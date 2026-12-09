@@ -2740,6 +2740,12 @@ const ptBR: Translations = {
   saves_copy_to: "Para",
   saves_copy_go: "Copiar saves",
   saves_copy_started: "Copiando os saves de {game} para {name}: veja o progresso em Atividade.",
+  rp_mic_setting: "Microfone (chat de voz)",
+  rp_mic_setting_hint: "Prepare a próxima sessão para o microfone deste computador e ligue-o com Mic durante o jogo. Ainda não testado em um PS4.",
+  rp_mic_on: "Mic ligado",
+  rp_mic_off: "Mic desligado",
+  rp_mic_denied: "Este computador não deixou o app usar o microfone. Permita nas configurações do sistema e tente de novo.",
+  rp_mic_failed: "O microfone não pôde iniciar aqui.",
 };
 
 export default ptBR;

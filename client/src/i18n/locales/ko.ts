@@ -2740,6 +2740,12 @@ const ko: Translations = {
   saves_copy_to: "대상",
   saves_copy_go: "세이브 복사",
   saves_copy_started: "{game}의 세이브를 {name}에 복사하는 중: 진행 상황은 활동에서 보세요.",
+  rp_mic_setting: "마이크(음성 채팅)",
+  rp_mic_setting_hint: "다음 세션을 이 컴퓨터의 마이크용으로 준비하고, 플레이 중 마이크로 켭니다. 아직 PS4에서 시험하지 않았습니다.",
+  rp_mic_on: "마이크 켜짐",
+  rp_mic_off: "마이크 꺼짐",
+  rp_mic_denied: "이 컴퓨터가 앱의 마이크 사용을 허용하지 않았습니다. 시스템 설정에서 허용한 뒤 다시 시도하세요.",
+  rp_mic_failed: "여기서는 마이크를 시작할 수 없습니다.",
 };
 
 export default ko;

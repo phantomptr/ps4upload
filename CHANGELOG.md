@@ -8,6 +8,8 @@ What's new in PS4Upload, written for humans.
 
 - **Saves on a USB drive.** Saves lists the saves on a USB drive plugged into the PS4 (the layout
   the PS4's own Copy to USB uses), restores one, and copies a game's saves onto the drive.
+- **Remote Play microphone.** Turn on Microphone before Start, then Mic while you play to talk
+  through the PS4 (voice chat).
 - **Saves to another PS4.** Copy a game's saves to another saved PS4; each user's saves go to the
   user there with the same account.
 

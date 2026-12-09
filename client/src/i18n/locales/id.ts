@@ -2740,6 +2740,12 @@ const id: Translations = {
   saves_copy_to: "Ke",
   saves_copy_go: "Salin simpanan",
   saves_copy_started: "Menyalin simpanan {game} ke {name}: lihat Aktivitas untuk progres.",
+  rp_mic_setting: "Mikrofon (obrolan suara)",
+  rp_mic_setting_hint: "Siapkan sesi berikutnya untuk mikrofon komputer ini, lalu nyalakan dengan Mik saat bermain. Belum dicoba di PS4.",
+  rp_mic_on: "Mik nyala",
+  rp_mic_off: "Mik mati",
+  rp_mic_denied: "Komputer ini tidak mengizinkan aplikasi memakai mikrofon. Izinkan di pengaturan sistem, lalu coba lagi.",
+  rp_mic_failed: "Mikrofon tidak bisa dimulai di sini.",
 };
 
 export default id;

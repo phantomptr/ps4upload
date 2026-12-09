@@ -2740,6 +2740,12 @@ const de: Translations = {
   saves_copy_to: "Nach",
   saves_copy_go: "Spielstände kopieren",
   saves_copy_started: "Spielstände von {game} werden auf {name} kopiert: Fortschritt unter Aktivität.",
+  rp_mic_setting: "Mikrofon (Sprachchat)",
+  rp_mic_setting_hint: "Die nächste Sitzung für das Mikrofon dieses Computers einrichten, dann beim Spielen mit Mikro einschalten. Noch nicht auf einer PS4 getestet.",
+  rp_mic_on: "Mikro an",
+  rp_mic_off: "Mikro aus",
+  rp_mic_denied: "Dieser Computer erlaubt der App das Mikrofon nicht. In den Systemeinstellungen erlauben und erneut versuchen.",
+  rp_mic_failed: "Das Mikrofon konnte hier nicht starten.",
 };
 
 export default de;

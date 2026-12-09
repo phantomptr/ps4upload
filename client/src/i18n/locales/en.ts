@@ -2747,6 +2747,12 @@ const en: Translations = {
   saves_copy_to: "To",
   saves_copy_go: "Copy saves",
   saves_copy_started: "Copying {game}'s saves to {name}: see Activity for progress.",
+  rp_mic_setting: "Microphone (voice chat)",
+  rp_mic_setting_hint: "Set the next session up for this computer's microphone, then turn it on with Mic while you play. Not tried on a PS4 yet.",
+  rp_mic_on: "Mic on",
+  rp_mic_off: "Mic off",
+  rp_mic_denied: "This computer did not let the app use the microphone. Allow it in the system settings, then try again.",
+  rp_mic_failed: "The microphone could not start here.",
 };
 
 export default en;

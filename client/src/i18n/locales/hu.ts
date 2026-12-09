@@ -2740,6 +2740,12 @@ const hu: Translations = {
   saves_copy_to: "Ide",
   saves_copy_go: "Mentések másolása",
   saves_copy_started: "{game} mentéseinek másolása ide: {name}; a haladás a Tevékenységben.",
+  rp_mic_setting: "Mikrofon (hangcsevegés)",
+  rp_mic_setting_hint: "A következő munkamenetet felkészíti a gép mikrofonjára, játék közben a Mikrofon gombbal kapcsold be. PS4-en még nincs kipróbálva.",
+  rp_mic_on: "Mikrofon be",
+  rp_mic_off: "Mikrofon ki",
+  rp_mic_denied: "Ez a gép nem engedte a mikrofont az alkalmazásnak. Engedélyezd a rendszerbeállításokban, majd próbáld újra.",
+  rp_mic_failed: "A mikrofon itt nem tudott elindulni.",
 };
 
 export default hu;

@@ -2740,6 +2740,12 @@ const tr: Translations = {
   saves_copy_to: "Nereye",
   saves_copy_go: "Kayıtları kopyala",
   saves_copy_started: "{game} kayıtları {name} cihazına kopyalanıyor: ilerleme Etkinlik'te.",
+  rp_mic_setting: "Mikrofon (sesli sohbet)",
+  rp_mic_setting_hint: "Sonraki oturumu bu bilgisayarın mikrofonu için hazırla, oynarken Mikrofon ile aç. Henüz bir PS4'te denenmedi.",
+  rp_mic_on: "Mikrofon açık",
+  rp_mic_off: "Mikrofon kapalı",
+  rp_mic_denied: "Bu bilgisayar uygulamanın mikrofonu kullanmasına izin vermedi. Sistem ayarlarından izin verip yeniden dene.",
+  rp_mic_failed: "Mikrofon burada başlatılamadı.",
 };
 
 export default tr;

@@ -2740,6 +2740,12 @@ const ja: Translations = {
   saves_copy_to: "コピー先",
   saves_copy_go: "セーブをコピー",
   saves_copy_started: "{game} のセーブを {name} にコピー中です。進み具合はアクティビティで確認できます。",
+  rp_mic_setting: "マイク（ボイスチャット）",
+  rp_mic_setting_hint: "次のセッションをこのコンピューターのマイク用に準備し、プレイ中にマイクでオンにします。PS4 ではまだ試していません。",
+  rp_mic_on: "マイク オン",
+  rp_mic_off: "マイク オフ",
+  rp_mic_denied: "このコンピューターがアプリのマイク使用を許可しませんでした。システム設定で許可してから再試行してください。",
+  rp_mic_failed: "ここではマイクを開始できませんでした。",
 };
 
 export default ja;

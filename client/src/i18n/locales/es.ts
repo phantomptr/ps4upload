@@ -2740,6 +2740,12 @@ const es: Translations = {
   saves_copy_to: "A",
   saves_copy_go: "Copiar partidas",
   saves_copy_started: "Copiando las partidas de {game} a {name}: el progreso, en Actividad.",
+  rp_mic_setting: "Micrófono (chat de voz)",
+  rp_mic_setting_hint: "Prepara la próxima sesión para el micrófono de este equipo y actívalo con Micro mientras juegas. Aún no probado en una PS4.",
+  rp_mic_on: "Micro activo",
+  rp_mic_off: "Micro apagado",
+  rp_mic_denied: "Este equipo no dejó a la app usar el micrófono. Permítelo en los ajustes del sistema y vuelve a intentarlo.",
+  rp_mic_failed: "El micrófono no pudo iniciarse aquí.",
 };
 
 export default es;
