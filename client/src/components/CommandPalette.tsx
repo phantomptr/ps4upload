@@ -38,7 +38,7 @@ const NAV_KEYWORDS: Record<string, string[]> = {
   "/activity": ["history", "stats", "schedules", "missed"],
   "/transfers": ["upload", "download", "queue"],
   "/install": ["pkg", "package", "link", "url", "http", "download"],
-  "/games": ["apps", "installed", "uninstall"],
+  "/games": ["apps", "installed", "uninstall", "collection", "library"],
   "/saves": ["backup", "restore", "save data"],
   "/payloads": ["elf", "bin", "send", "9021", "9090", "catalog", "update", "rollback", "release", "github"],
   "/sources": ["nas", "server", "smb", "share", "ftp", "sftp", "webdav", "network", "remote"],
@@ -92,6 +92,21 @@ function useCommands(close: () => void): PaletteCommand[] {
         keywords: ["setup", "wizard", "first", "goldhen", "jailbreak", "helper"],
         group: "screens",
         run: go("/first-run"),
+      },
+      // Games' tabs, by the names they had as screens of their own.
+      {
+        id: "nav:/games?tab=collection",
+        label: tr("nav_collection"),
+        keywords: ["games", "covers", "extra copies", "duplicates", "export", "csv"],
+        group: "screens",
+        run: go("/games?tab=collection"),
+      },
+      {
+        id: "nav:/games?tab=library",
+        label: tr("nav_library"),
+        keywords: ["games", "pkg", "folders", "packages"],
+        group: "screens",
+        run: go("/games?tab=library"),
       },
       {
         id: "nav:/settings?tab=ps4",

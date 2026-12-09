@@ -16,6 +16,7 @@ import {
 import { Badge } from "./Badge";
 import { Button } from "./Button";
 import { Card } from "./Card";
+import { useConfirm } from "./ConfirmDialog";
 import { Dialog } from "./Dialog";
 import { Toggle } from "./Toggle";
 import { logAction } from "../lib/appLog";
@@ -196,6 +197,7 @@ export function ExtrasDialog({
   const [loaded, setLoaded] = useState<Loaded>({ state: "loading" });
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [forGood, setForGood] = useState(false);
+  const { confirm, dialog } = useConfirm();
   useEffect(() => {
     let gone = false;
     getExtras().then(
@@ -227,6 +229,18 @@ export function ExtrasDialog({
 
   const remove = async () => {
     if (!extras || picked.size === 0) return;
+    // Deleting for good can't be undone: say how many and how much first.
+    if (
+      forGood &&
+      !(await confirm({
+        title: tr("collection_extras_confirm_title", { count: picked.size, size: formatBytes(bytes) }),
+        body: tr("collection_extras_confirm_body"),
+        details: [...picked],
+        danger: true,
+        confirmLabel: tr("collection_extras_delete", { count: picked.size, size: formatBytes(bytes) }),
+      }))
+    )
+      return;
     setLoaded({ state: "removing", extras });
     try {
       const result = await removeExtras([...picked], forGood);
@@ -239,6 +253,7 @@ export function ExtrasDialog({
   };
 
   return (
+    <>
     <Dialog title={tr("collection_extras_title")} onClose={onClose}>
       <div className="flex max-h-[70vh] flex-col gap-3 overflow-y-auto">
         {loaded.state === "loading" && (
@@ -350,5 +365,7 @@ export function ExtrasDialog({
         )}
       </div>
     </Dialog>
+    {dialog}
+    </>
   );
 }

@@ -127,6 +127,26 @@ game, then **Uninstall**) if you want to install it again.
 Updates need their game installed first. Not every firmware has been tried: this was tested on a
 PS4 Pro with firmware 9.00.
 
+## An install failed. What does the code mean?
+
+**Install** shows the PS4's reason under the package, with buttons that can help: **Try again**,
+**Free up space**, **Find the game**, **Check the network**.
+
+- `0x80990039`, `0x80a30002`, `0x80990085`: not enough free space on the PS4. Delete games or apps
+  you don't need, then try again.
+- `0x80990088`, `0x80990015`: already installed. Uninstall it first to install it again.
+- `0x80a30004`, `0x80a3000a`, `0x80020002`: the game this update or add-on belongs to isn't
+  installed. Install the game first.
+- `0x80990086`: an earlier download of this is stuck in the PS4's notifications. Delete it under
+  Notifications > Downloads.
+- `0x80990036`, `0x80990038`: the package was made for another account or region.
+- `0x80a30008`, `0x80a30009`: the package is damaged or isn't a kind the PS4 takes. Copy it again.
+- `0x80a3000d`: the package needs newer PS4 system software.
+- `0x80a3000c`: a game is running. Close it, then try again.
+
+If the install stays at 0% or the PS4 stops answering, the PS4 may not reach this computer: allow
+PS4Upload through your firewall (port 19124) and check that both are on the same network.
+
 ## Can I send other payloads to the PS4?
 
 Yes: open **Payloads** (desktop app), pick a `.elf` or `.bin` file on your computer and it goes to

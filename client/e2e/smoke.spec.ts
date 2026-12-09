@@ -733,11 +733,14 @@ test("Collection groups a game, opens its page and finds its extra copy", async 
         return undefined;
     }
   });
-  await openScreen(page, "/collection", "Collection");
+  // The old address opens Games on its Collection tab.
+  await openScreen(page, "/collection", "Games");
+  await expect(page.getByRole("tab", { name: "Collection", selected: true })).toBeVisible();
   await expect(page.getByText("Update to 01.09")).toBeVisible();
   await expect(page.getByRole("button", { name: "Install what Resident Evil 2 is missing" })).toBeVisible();
   await page.getByRole("button", { name: "Open Resident Evil 2" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Resident Evil 2", exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/#\/games\/CUSA33878$/);
   await expect(page.getByText("Copies on this computer: 3")).toBeVisible();
   await expect(page.getByRole("button", { name: "Make one package" })).toBeVisible();
   await page.getByRole("button", { name: "Extra copies" }).click();
@@ -746,6 +749,14 @@ test("Collection groups a game, opens its page and finds its extra copy", async 
   // The same package kept elsewhere is picked for removal at first.
   await expect(dialog.getByRole("checkbox").first()).toBeChecked();
   await expect(dialog.getByRole("button", { name: /Move to the trash \(1,/ })).toBeVisible();
+  // Deleting for good asks first, with how many and how much; Cancel deletes nothing.
+  await dialog.getByLabel("Delete for good instead of moving to the trash").check();
+  await dialog.getByRole("button", { name: /Delete for good \(1,/ }).click();
+  const sure = page.getByRole("alertdialog", { name: /Delete 1 copies .* for good\?/ });
+  await expect(sure.getByText("/backup/re2.pkg")).toBeVisible();
+  await sure.getByRole("button", { name: "Cancel" }).click();
+  await expect(sure).toBeHidden();
+  expect(asked.some((p) => p.includes("/api/collection/extras/remove"))).toBe(false);
   expect(asked).toContain("/api/collection/games/CUSA33878");
   expect(errors).toEqual([]);
 });

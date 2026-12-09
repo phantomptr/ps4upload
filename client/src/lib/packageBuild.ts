@@ -66,7 +66,7 @@ export function makePackageLink(source: string, update?: string): string {
   if (source) p.set("source", source);
   if (update) p.set("update", update);
   const qs = p.toString();
-  return qs ? `/make-package?${qs}` : "/make-package";
+  return qs ? `/workshop?${qs}` : "/workshop";
 }
 
 /** What Library's "Make package" opens for a package of a title's group: a game as the source;
