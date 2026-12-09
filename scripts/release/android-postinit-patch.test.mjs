@@ -59,6 +59,7 @@ function project() {
   execFileSync("git", ["init", "-q"], { cwd: root });
   mkdirSync(join(root, "scripts/release"), { recursive: true });
   cpSync(join(here, "android-postinit-patch.sh"), join(root, "scripts/release/android-postinit-patch.sh"));
+  cpSync(join(here, "android"), join(root, "scripts/release/android"), { recursive: true });
   cpSync(join(repo, "client/src-tauri/icons/android"), join(root, "client/src-tauri/icons/android"), {
     recursive: true,
   });
@@ -75,6 +76,7 @@ function project() {
     main,
     manifest: join(main, "AndroidManifest.xml"),
     activity: join(pkg, "MainActivity.kt"),
+    updater: join(pkg, "AppUpdater.kt"),
     props: join(android, "gradle.properties"),
   };
   return [root, paths, () => rmSync(root, { recursive: true, force: true })];
@@ -95,6 +97,8 @@ test("the manifest reaches the engine on loopback, asks for the local network, a
     assert.equal(count(manifest, 'android:allowBackup="false"'), 1);
     assert.ok(!manifest.includes('android:allowBackup="true"'));
     assert.equal(count(manifest, '<uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />'), 1);
+    assert.equal(count(manifest, '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />'), 1);
+    assert.equal(count(manifest, '<receiver android:name=".UpdateInstallReceiver" android:exported="false" />'), 1);
     const nsc = readFileSync(join(p.main, "res/xml/network_security_config.xml"), "utf8");
     assert.match(nsc, /cleartextTrafficPermitted="true"/);
     assert.match(nsc, /<domain includeSubdomains="false">127\.0\.0\.1<\/domain>/);
@@ -114,6 +118,8 @@ test("MainActivity pins the text size and asks for the local network at launch",
     assert.match(kt, /super\.onCreate\(savedInstanceState\)\n {4}requestLocalNetwork\(\)\n/);
     assert.equal(count(kt, "private fun requestLocalNetwork()"), 1);
     assert.match(kt, /SDK_INT < 37\) return/);
+    assert.equal(count(kt, '}, "PS4UploadUpdater")'), 1);
+    assert.deepEqual(readFileSync(p.updater), readFileSync(join(here, "android/AppUpdater.kt")));
   } finally {
     done();
   }
