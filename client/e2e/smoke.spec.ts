@@ -7,7 +7,7 @@ import { TEST_PS4, mockEngine, openScreen, seedConsole, watchErrors } from "./fi
 /** The sidebar's screens, by their link (and title, when it differs). */
 const SIDEBAR: (string | [string, string])[] = [
   "Home",
-  "Remote Play",
+  "Play",
   "Bug Report",
   "Games",
   "Install",
@@ -161,11 +161,11 @@ test("Processes lists what runs, stops a game after asking, and finds the ports 
   expect(errors).toEqual([]);
 });
 
-test("Go live opens as a panel of Remote Play", async ({ page }) => {
+test("Go live opens as a panel of Play", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);
   const asked = await mockEngine(page);
-  await openScreen(page, "/go-live", "Remote Play");
+  await openScreen(page, "/go-live", "Play");
   await expect(page).toHaveURL(/\/play\?panel=go-live$/);
   const panel = page.getByRole("region", { name: "Go live" });
   await expect(panel.getByRole("button", { name: "Hide" })).toHaveAttribute("aria-expanded", "true");
@@ -407,11 +407,11 @@ test("Users signs in offline after showing the file, then says to restart", asyn
   expect(errors).toEqual([]);
 });
 
-test("Remote Play lists its setup steps, ticked from the PS4", async ({ page }) => {
+test("Play lists its setup steps, ticked from the PS4", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);
   await mockEngine(page);
-  await openScreen(page, "/play", "Remote Play");
+  await openScreen(page, "/play", "Play");
   await expect(page.getByText("Set up Remote Play")).toBeVisible();
   await expect(page.getByText("The user is activated")).toBeVisible();
   await page.getByLabel("I turned it on").check();

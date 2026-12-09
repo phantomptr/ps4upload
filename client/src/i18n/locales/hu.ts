@@ -612,7 +612,7 @@ const hu: Translations = {
   library_confirm_missing: "Hozzáadsz {count} csomagot, ami nincs a PS4-en ({size}), a telepítési listához? Egymás után települnek, minden játék a frissítései és kiegészítői előtt.",
   library_confirm_yes: "Hozzáadás",
   // Remote Play
-  nav_remote_play: "Távoli lejátszás",
+  nav_remote_play: "Játék",
   rp_intro: "Játssz a PS4-eden ezen a számítógépen: a kép és a hang itt, a kontrollered vagy a billentyűzeted a PS4-en. Készülőben: PS4-en még nincs kipróbálva.",
   rp_pair_title: "Párosítás a PS4-gyel",
   rp_pair_steps: "A PS4-en: Beállítások › Távoli lejátszás kapcsolati beállításai › Eszköz hozzáadása. Írd be a megjelenő 8 jegyű számot körülbelül 5 percen belül.",
@@ -803,8 +803,8 @@ const hu: Translations = {
   golive_err_already_live: "Már élőben vagy: előbb állítsd le.",
   tv_mode: "TV-mód",
   tv_mode_label: "TV-mód használata",
-  tv_mode_hint: "Egyszerű képernyő távirányítóhoz vagy kontrollerhez: a PS4-ed és egy nagy Távoli lejátszás gomb. A nyílbillentyűk gombról gombra lépnek, az Esc visszalép. A teljes alkalmazás egy gombnyomásra van.",
-  tv_mode_hint_tv: "Egyszerű képernyő távirányítóhoz vagy kontrollerhez: a PS4-ed és egy nagy Távoli lejátszás gomb. Ezen a TV-n magától bekapcsol. A teljes alkalmazás egy gombnyomásra van.",
+  tv_mode_hint: "Egyszerű képernyő távirányítóhoz vagy kontrollerhez: a PS4-ed és egy nagy Játék gomb. A nyílbillentyűk gombról gombra lépnek, az Esc visszalép. A teljes alkalmazás egy gombnyomásra van.",
+  tv_mode_hint_tv: "Egyszerű képernyő távirányítóhoz vagy kontrollerhez: a PS4-ed és egy nagy Játék gomb. Ezen a TV-n magától bekapcsol. A teljes alkalmazás egy gombnyomásra van.",
   tv_full_app: "Teljes alkalmazás",
   tv_back_home: "TV-kezdőlap",
   tv_return_body: "Ez a teljes alkalmazás. A TV-mód a PS4-edet és a Távoli lejátszást egy képernyőn mutatja.",
@@ -2376,10 +2376,10 @@ const hu: Translations = {
   rps_progress: "{total} lépésből {done} kész.",
   rps_ready: "Minden kész a távoli lejátszáshoz.",
   rps_next: "Következő: {step}",
-  rps_open_setup: "Távoli lejátszás megnyitása",
+  rps_open_setup: "Játék megnyitása",
   // FAQ: Remote Play setup and offline sign-in
   faq_remote_play_q: "Hogyan állítom be a távoli lejátszást?",
-  faq_remote_play_a: "Távoli lejátszás › Beállítás felsorolja a lépéseket, és kipipálja azokat, amelyeket ki tud olvasni a PS4-ből. A Kezdőlap megmutatja, meddig jutottál.\n\n- A segéd fut: küldd el a Kezdőlapról a jailbreak után.\n- Egy felhasználó használja a PS4-et.\n- Az a felhasználó aktiválva van: Felhasználók › Aktiválás (offline), vagy használj valódi PSN-fiókot.\n- Az a felhasználó be van jelentkezve: Felhasználók › Bejelentkezés a PlayStation Networkbe (offline), aztán indítsd újra a PS4-et.\n- A távoli lejátszás be van kapcsolva: a PS4-en Settings › Remote Play Connection Settings › Enable Remote Play. Az alkalmazás ezt nem tudja kiolvasni, ezért pipáld ki magad.\n- Ez az alkalmazás párosítva van: a PS4-en a Settings › Remote Play Connection Settings › Add Device egy PIN-kódot mutat. Add meg a Távoli lejátszás képernyőn.\n\nPS4-en még nincs kipróbálva.",
+  faq_remote_play_a: "Játék › Beállítás felsorolja a lépéseket, és kipipálja azokat, amelyeket ki tud olvasni a PS4-ből. A Kezdőlap megmutatja, meddig jutottál.\n\n- A segéd fut: küldd el a Kezdőlapról a jailbreak után.\n- Egy felhasználó használja a PS4-et.\n- Az a felhasználó aktiválva van: Felhasználók › Aktiválás (offline), vagy használj valódi PSN-fiókot.\n- Az a felhasználó be van jelentkezve: Felhasználók › Bejelentkezés a PlayStation Networkbe (offline), aztán indítsd újra a PS4-et.\n- A távoli lejátszás be van kapcsolva: a PS4-en Settings › Remote Play Connection Settings › Enable Remote Play. Az alkalmazás ezt nem tudja kiolvasni, ezért pipáld ki magad.\n- Ez az alkalmazás párosítva van: a PS4-en a Settings › Remote Play Connection Settings › Add Device egy PIN-kódot mutat. Add meg a Játék képernyőn.\n\nPS4-en még nincs kipróbálva.",
   faq_signin_q: "Mit változtat az offline bejelentkezés, és hogyan vonom vissza?",
   faq_signin_a: "A Felhasználók › Bejelentkezés a PlayStation Networkbe (offline) eléri, hogy a PS4 a most használó felhasználót bejelentkezettnek tekintse, valódi bejelentkezés nélkül. A felhasználót előbb aktiválni kell. Külön payloadot használ, az earthonion készítette. Az alkalmazás induláskor letölti a legújabb PS4-es változatát, a Payloadok alatt tartja, és küldés előtt megmutatja a verzióját, méretét és SHA-256 értékét. Az asztali alkalmazásban magad is választhatsz fájlt.\n\nMielőtt elküldi, a PS4 elmenti mindazt, amit a bejelentkezés módosít: az adott felhasználó és az első felhasználó helyének fiókbeállításait (a bejelentkezés oda is ír), valamint négy fájlt a felhasználó mappáiban. Az alkalmazás ennek a mentésnek egy másolatát megtartja ezen a számítógépen.\n\nUtána: indítsd újra a PS4-et, futtasd újra a jailbreaket, küldd el újra a segédet, majd nyomd meg az Ellenőrzés újra gombot a Felhasználók oldalon.\n\nA Bejelentkezés visszavonása visszateszi a mentett beállításokat és fájlokat. Azok a beállítások, amelyeket a bejelentkezés előtt nem lehetett beolvasni, úgy maradnak, ahogy a bejelentkezés írta őket; az alkalmazás megmondja, hányról van szó. A PS4-en ki is jelentkezhetsz: Settings › Account Management › Sign Out.\n\nA szerzője nem írja, mely PS4-firmware-eket támogatja. PS4-en még nincs kipróbálva.",
   // Managing users

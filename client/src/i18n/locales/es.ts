@@ -612,7 +612,7 @@ const es: Translations = {
   library_confirm_missing: "¿Añadir {count} paquetes que no están en la PS4 ({size}) a la lista de instalación? Se instalan uno tras otro, cada juego antes que sus actualizaciones y complementos.",
   library_confirm_yes: "Añadirlos",
   // Remote Play
-  nav_remote_play: "Juego remoto",
+  nav_remote_play: "Jugar",
   rp_intro: "Juega a tu PS4 en este ordenador: su imagen y sonido aquí, tu mando o tu teclado en la PS4. En desarrollo: aún no se ha probado en una PS4.",
   rp_pair_title: "Vincular con la PS4",
   rp_pair_steps: "En la PS4: Ajustes › Ajustes de conexión de Juego remoto › Añadir dispositivo. Escribe el número de 8 cifras que aparece en unos 5 minutos.",
@@ -803,8 +803,8 @@ const es: Translations = {
   golive_err_already_live: "Ya estás en directo: detén la transmisión primero.",
   tv_mode: "Modo TV",
   tv_mode_label: "Usar el modo TV",
-  tv_mode_hint: "Una pantalla sencilla para un mando a distancia o un mando de juego: tu PS4 y un botón grande de Juego remoto. Las flechas se mueven entre botones y Esc vuelve atrás. La aplicación completa está a un botón de distancia.",
-  tv_mode_hint_tv: "Una pantalla sencilla para un mando a distancia o un mando de juego: tu PS4 y un botón grande de Juego remoto. Se activa solo en esta tele. La aplicación completa está a un botón de distancia.",
+  tv_mode_hint: "Una pantalla sencilla para un mando a distancia o un mando de juego: tu PS4 y un botón grande de Jugar. Las flechas se mueven entre botones y Esc vuelve atrás. La aplicación completa está a un botón de distancia.",
+  tv_mode_hint_tv: "Una pantalla sencilla para un mando a distancia o un mando de juego: tu PS4 y un botón grande de Jugar. Se activa solo en esta tele. La aplicación completa está a un botón de distancia.",
   tv_full_app: "Aplicación completa",
   tv_back_home: "Inicio de TV",
   tv_return_body: "Esta es la aplicación completa. El modo TV reúne tu PS4 y el Juego remoto en una sola pantalla.",
@@ -2376,10 +2376,10 @@ const es: Translations = {
   rps_progress: "{done} de {total} pasos hechos.",
   rps_ready: "Todo está listo para el Juego remoto.",
   rps_next: "Siguiente: {step}",
-  rps_open_setup: "Abrir Juego remoto",
+  rps_open_setup: "Abrir Jugar",
   // FAQ: Remote Play setup and offline sign-in
   faq_remote_play_q: "¿Cómo configuro el Juego remoto?",
-  faq_remote_play_a: "Juego remoto › Configurar enumera los pasos y marca cada uno que puede leer de la PS4. Inicio muestra cuánto llevas.\n\n- El asistente está en marcha: envíalo desde Inicio tras el jailbreak.\n- Un usuario está usando la PS4.\n- Ese usuario está activado: Usuarios › Activar sin conexión, o usa una cuenta PSN real.\n- Ese usuario tiene la sesión iniciada: Usuarios › Iniciar sesión en PlayStation Network (sin conexión), y luego reinicia la PS4.\n- El Juego remoto está activado: en la PS4, Ajustes › Ajustes de conexión de Juego remoto › Activar Juego remoto. La app no puede leer este paso, así que márcalo tú.\n- Esta app está vinculada: en la PS4, Ajustes › Ajustes de conexión de Juego remoto › Añadir dispositivo muestra un PIN. Introdúcelo en la pantalla de Juego remoto.\n\nTodavía no se ha probado en una PS4.",
+  faq_remote_play_a: "Jugar › Configurar enumera los pasos y marca cada uno que puede leer de la PS4. Inicio muestra cuánto llevas.\n\n- El asistente está en marcha: envíalo desde Inicio tras el jailbreak.\n- Un usuario está usando la PS4.\n- Ese usuario está activado: Usuarios › Activar sin conexión, o usa una cuenta PSN real.\n- Ese usuario tiene la sesión iniciada: Usuarios › Iniciar sesión en PlayStation Network (sin conexión), y luego reinicia la PS4.\n- El Juego remoto está activado: en la PS4, Ajustes › Ajustes de conexión de Juego remoto › Activar Juego remoto. La app no puede leer este paso, así que márcalo tú.\n- Esta app está vinculada: en la PS4, Ajustes › Ajustes de conexión de Juego remoto › Añadir dispositivo muestra un PIN. Introdúcelo en la pantalla Jugar.\n\nTodavía no se ha probado en una PS4.",
   faq_signin_q: "¿Qué cambia el inicio de sesión sin conexión y cómo lo deshago?",
   faq_signin_a: "Usuarios › Iniciar sesión en PlayStation Network (sin conexión) hace que la PS4 trate al usuario que la está usando como si tuviera la sesión iniciada, sin un inicio de sesión real. Antes hay que activar al usuario. Usa un payload aparte de earthonion. La app descarga su versión más reciente para PS4 al empezar, la guarda en Payloads y muestra su versión, tamaño y SHA-256 antes de enviar nada. En la app de escritorio también puedes elegir un archivo tú mismo.\n\nAntes de enviarlo, la PS4 guarda todo lo que cambia el inicio de sesión: los ajustes de cuenta de ese usuario y del hueco del primer usuario (el inicio de sesión también escribe ahí), y cuatro archivos en las carpetas del usuario. La app guarda una copia de esa copia de seguridad en este ordenador.\n\nDespués: reinicia la PS4, vuelve a ejecutar el jailbreak, vuelve a enviar el asistente y pulsa Comprobar de nuevo en Usuarios.\n\nDeshacer inicio de sesión restaura los ajustes y archivos guardados. Los ajustes que no se pudieron leer antes del inicio de sesión quedan como los escribió; la app dice cuántos son. También puedes cerrar la sesión en la PS4: Ajustes › Gestión de cuentas › Cerrar sesión.\n\nSu autor no indica qué firmware de PS4 admite. Todavía no se ha probado en una PS4.",
   // Managing users

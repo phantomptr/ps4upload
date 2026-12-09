@@ -612,7 +612,7 @@ const ptBR: Translations = {
   library_confirm_missing: "Adicionar {count} pacotes que não estão no PS4 ({size}) à lista de instalação? Eles são instalados um após o outro, cada jogo antes das suas atualizações e conteúdos adicionais.",
   library_confirm_yes: "Adicionar",
   // Remote Play
-  nav_remote_play: "Reprodução Remota",
+  nav_remote_play: "Jogar",
   rp_intro: "Jogue seu PS4 neste computador: a imagem e o som aqui, seu controle ou teclado no PS4. Em andamento: ainda não testado em um PS4.",
   rp_pair_title: "Parear com o PS4",
   rp_pair_steps: "No PS4: Configurações › Configurações de conexão da Reprodução Remota › Adicionar dispositivo. Digite o número de 8 dígitos exibido em cerca de 5 minutos.",
@@ -803,8 +803,8 @@ const ptBR: Translations = {
   golive_err_already_live: "Já está ao vivo: pare primeiro.",
   tv_mode: "Modo TV",
   tv_mode_label: "Usar o modo TV",
-  tv_mode_hint: "Uma tela simples para controle remoto ou controle de jogo: seu PS4 e um botão grande da Reprodução Remota. As setas movem entre os botões, Esc volta. O app completo está a um botão de distância.",
-  tv_mode_hint_tv: "Uma tela simples para controle remoto ou controle de jogo: seu PS4 e um botão grande da Reprodução Remota. Liga sozinho nesta TV. O app completo está a um botão de distância.",
+  tv_mode_hint: "Uma tela simples para controle remoto ou controle de jogo: seu PS4 e um botão grande Jogar. As setas movem entre os botões, Esc volta. O app completo está a um botão de distância.",
+  tv_mode_hint_tv: "Uma tela simples para controle remoto ou controle de jogo: seu PS4 e um botão grande Jogar. Liga sozinho nesta TV. O app completo está a um botão de distância.",
   tv_full_app: "App completo",
   tv_back_home: "Início da TV",
   tv_return_body: "Este é o app completo. O modo TV reúne seu PS4 e a Reprodução Remota em uma só tela.",
@@ -2376,10 +2376,10 @@ const ptBR: Translations = {
   rps_progress: "{done} de {total} passos feitos.",
   rps_ready: "Tudo pronto para a Reprodução Remota.",
   rps_next: "Próximo: {step}",
-  rps_open_setup: "Abrir a Reprodução Remota",
+  rps_open_setup: "Abrir Jogar",
   // FAQ: Remote Play setup and offline sign-in
   faq_remote_play_q: "Como configuro a Reprodução Remota?",
-  faq_remote_play_a: "Reprodução Remota › Configurar lista os passos e marca cada um que consegue ler do PS4. Início mostra até onde você chegou.\n\n- O assistente está rodando: envie-o pelo Início depois do jailbreak.\n- Um usuário está usando o PS4.\n- Esse usuário está ativado: Usuários › Ativar (offline), ou use uma conta PSN de verdade.\n- Esse usuário está conectado: Usuários › Entrar na PlayStation Network (offline), depois reinicie o PS4.\n- A Reprodução Remota está ligada: no PS4, Configurações › Configurações de conexão da Reprodução Remota › Ativar Reprodução Remota. O app não consegue ler este passo, então marque você mesmo.\n- Este app está pareado: no PS4, Configurações › Configurações de conexão da Reprodução Remota › Adicionar dispositivo mostra um PIN. Digite-o na tela da Reprodução Remota.\n\nAinda não testado em um PS4.",
+  faq_remote_play_a: "Jogar › Configurar lista os passos e marca cada um que consegue ler do PS4. Início mostra até onde você chegou.\n\n- O assistente está rodando: envie-o pelo Início depois do jailbreak.\n- Um usuário está usando o PS4.\n- Esse usuário está ativado: Usuários › Ativar (offline), ou use uma conta PSN de verdade.\n- Esse usuário está conectado: Usuários › Entrar na PlayStation Network (offline), depois reinicie o PS4.\n- A Reprodução Remota está ligada: no PS4, Configurações › Configurações de conexão da Reprodução Remota › Ativar Reprodução Remota. O app não consegue ler este passo, então marque você mesmo.\n- Este app está pareado: no PS4, Configurações › Configurações de conexão da Reprodução Remota › Adicionar dispositivo mostra um PIN. Digite-o na tela Jogar.\n\nAinda não testado em um PS4.",
   faq_signin_q: "O que o login offline muda e como desfaço?",
   faq_signin_a: "Usuários › Entrar na PlayStation Network (offline) faz o PS4 tratar o usuário que o está usando como conectado, sem um login de verdade. O usuário precisa estar ativado antes. Usa um payload separado do earthonion. O app baixa a versão mais recente para PS4 ao começar, guarda em Payloads e mostra a versão, o tamanho e o SHA-256 antes de enviar qualquer coisa. No app para computador você também pode escolher um arquivo você mesmo.\n\nAntes de enviar, o PS4 guarda tudo o que o login muda: as configurações de conta desse usuário e do espaço do primeiro usuário (o login também grava lá) e quatro arquivos nas pastas do usuário. O app mantém uma cópia desse backup neste computador.\n\nDepois: reinicie o PS4, execute o jailbreak de novo, envie o assistente de novo e aperte Verificar de novo em Usuários.\n\nDesfazer login coloca de volta as configurações e os arquivos guardados. As configurações que não puderam ser lidas antes do login ficam como o login as gravou; o app diz quantas são. Você também pode sair da conta no PS4: Configurações › Gerenciamento de contas › Sair.\n\nO autor não informa quais firmwares de PS4 ele suporta. Ainda não testado em um PS4.",
   // Managing users

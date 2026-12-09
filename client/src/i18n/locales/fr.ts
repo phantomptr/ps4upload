@@ -612,7 +612,7 @@ const fr: Translations = {
   library_confirm_missing: "Ajouter {count} paquets absents de la PS4 ({size}) à la liste d’installation ? Ils s’installent l’un après l’autre, chaque jeu avant ses mises à jour et contenus additionnels.",
   library_confirm_yes: "Les ajouter",
   // Remote Play
-  nav_remote_play: "Remote Play",
+  nav_remote_play: "Jouer",
   rp_intro: "Jouez à votre PS4 sur cet ordinateur : son image et son son ici, votre manette ou votre clavier sur la PS4. En cours : pas encore essayé sur une PS4.",
   rp_pair_title: "Associer la PS4",
   rp_pair_steps: "Sur la PS4 : Paramètres › Paramètres de connexion de la Lecture à distance › Ajouter un appareil. Saisissez le nombre à 8 chiffres affiché dans les 5 minutes environ.",
@@ -803,8 +803,8 @@ const fr: Translations = {
   golive_err_already_live: "Déjà en direct : arrêtez d'abord.",
   tv_mode: "Mode TV",
   tv_mode_label: "Utiliser le mode TV",
-  tv_mode_hint: "Un écran simple pour une télécommande ou une manette : votre PS4 et un grand bouton Remote Play. Les flèches passent d’un bouton à l’autre, Échap revient en arrière. L’application complète est à un bouton.",
-  tv_mode_hint_tv: "Un écran simple pour une télécommande ou une manette : votre PS4 et un grand bouton Remote Play. Activé tout seul sur cette TV. L’application complète est à un bouton.",
+  tv_mode_hint: "Un écran simple pour une télécommande ou une manette : votre PS4 et un grand bouton Jouer. Les flèches passent d’un bouton à l’autre, Échap revient en arrière. L’application complète est à un bouton.",
+  tv_mode_hint_tv: "Un écran simple pour une télécommande ou une manette : votre PS4 et un grand bouton Jouer. Activé tout seul sur cette TV. L’application complète est à un bouton.",
   tv_full_app: "Application complète",
   tv_back_home: "Accueil TV",
   tv_return_body: "Ceci est l’application complète. Le mode TV réunit votre PS4 et Remote Play sur un seul écran.",
@@ -2376,10 +2376,10 @@ const fr: Translations = {
   rps_progress: "{done} étapes sur {total} faites.",
   rps_ready: "Tout est prêt pour Remote Play.",
   rps_next: "Ensuite : {step}",
-  rps_open_setup: "Ouvrir Remote Play",
+  rps_open_setup: "Ouvrir Jouer",
   // FAQ: Remote Play setup and offline sign-in
   faq_remote_play_q: "Comment configurer Remote Play ?",
-  faq_remote_play_a: "Remote Play › Configurer liste les étapes et coche chacune de celles qu’il peut lire depuis la PS4. Accueil montre où vous en êtes.\n\n- L’assistant tourne : envoyez-le depuis Accueil après le jailbreak.\n- Un utilisateur se sert de la PS4.\n- Cet utilisateur est activé : Utilisateurs › Activer (hors ligne), ou utilisez un vrai compte PSN.\n- Cet utilisateur est connecté : Utilisateurs › Se connecter à PlayStation Network (hors ligne), puis redémarrez la PS4.\n- Remote Play est activé : sur la PS4, Paramètres › Paramètres de connexion Remote Play › Activer Remote Play. L’application ne peut pas lire celui-ci, cochez-le vous-même.\n- Cette application est associée : sur la PS4, Paramètres › Paramètres de connexion Remote Play › Ajouter un appareil affiche un PIN. Saisissez-le sur l’écran Remote Play.\n\nPas encore testé sur une PS4.",
+  faq_remote_play_a: "Jouer › Configurer liste les étapes et coche chacune de celles qu’il peut lire depuis la PS4. Accueil montre où vous en êtes.\n\n- L’assistant tourne : envoyez-le depuis Accueil après le jailbreak.\n- Un utilisateur se sert de la PS4.\n- Cet utilisateur est activé : Utilisateurs › Activer (hors ligne), ou utilisez un vrai compte PSN.\n- Cet utilisateur est connecté : Utilisateurs › Se connecter à PlayStation Network (hors ligne), puis redémarrez la PS4.\n- Remote Play est activé : sur la PS4, Paramètres › Paramètres de connexion Remote Play › Activer Remote Play. L’application ne peut pas lire celui-ci, cochez-le vous-même.\n- Cette application est associée : sur la PS4, Paramètres › Paramètres de connexion Remote Play › Ajouter un appareil affiche un PIN. Saisissez-le sur l’écran Jouer.\n\nPas encore testé sur une PS4.",
   faq_signin_q: "Que change la connexion hors ligne, et comment l’annuler ?",
   faq_signin_a: "Utilisateurs › Se connecter à PlayStation Network (hors ligne) fait considérer par la PS4 l’utilisateur qui s’en sert comme connecté, sans vraie connexion. L’utilisateur doit d’abord être activé. Cela utilise un payload séparé, d’earthonion. L’application télécharge sa dernière version PS4 au démarrage, la garde sous Payloads et affiche sa version, sa taille et son SHA-256 avant tout envoi. Dans l’application de bureau, vous pouvez aussi choisir un fichier vous-même.\n\nAvant l’envoi, la PS4 garde une copie de tout ce que la connexion change : les réglages de compte de cet utilisateur et de l’emplacement du premier utilisateur (la connexion y écrit aussi), et quatre fichiers dans les dossiers de l’utilisateur. L’application garde une copie de cette sauvegarde sur cet ordinateur.\n\nEnsuite : redémarrez la PS4, relancez le jailbreak, renvoyez l’assistant, puis appuyez sur Vérifier à nouveau dans Utilisateurs.\n\nAnnuler la connexion remet les réglages et fichiers sauvegardés. Les réglages qui n’avaient pas pu être lus avant la connexion restent comme elle les a écrits ; l’application indique combien. Vous pouvez aussi vous déconnecter sur la PS4 : Paramètres › Gestion du compte › Se déconnecter.\n\nSon auteur n’indique pas quels firmwares PS4 sont pris en charge. Pas encore testé sur une PS4.",
   // Managing users

@@ -612,7 +612,7 @@ const zhCN: Translations = {
   library_confirm_missing: "将 PS4 上没有的 {count} 个包（{size}）加入安装列表？它们会依次安装，每个游戏先于其更新和追加内容。",
   library_confirm_yes: "加入",
   // Remote Play
-  nav_remote_play: "遥控游戏",
+  nav_remote_play: "畅玩",
   rp_intro: "在这台电脑上玩 PS4：画面和声音在这里，手柄或键盘操作 PS4。开发中：尚未在 PS4 上试过。",
   rp_pair_title: "与 PS4 配对",
   rp_pair_steps: "在 PS4 上：设定 › 遥控游戏连接设定 › 登录装置。请在约 5 分钟内输入显示的 8 位数字。",
@@ -803,8 +803,8 @@ const zhCN: Translations = {
   golive_err_already_live: "已经在直播：请先停止。",
   tv_mode: "电视模式",
   tv_mode_label: "使用电视模式",
-  tv_mode_hint: "为遥控器或手柄准备的简单界面：你的 PS4 和一个大的遥控游戏按钮。方向键在按钮间移动，Esc 返回。完整应用只需按一个按钮。",
-  tv_mode_hint_tv: "为遥控器或手柄准备的简单界面：你的 PS4 和一个大的遥控游戏按钮。在这台电视上会自动开启。完整应用只需按一个按钮。",
+  tv_mode_hint: "为遥控器或手柄准备的简单界面：你的 PS4 和一个大的畅玩按钮。方向键在按钮间移动，Esc 返回。完整应用只需按一个按钮。",
+  tv_mode_hint_tv: "为遥控器或手柄准备的简单界面：你的 PS4 和一个大的畅玩按钮。在这台电视上会自动开启。完整应用只需按一个按钮。",
   tv_full_app: "完整应用",
   tv_back_home: "电视主页",
   tv_return_body: "这里是完整应用。电视模式把你的 PS4 和遥控游戏放在一个界面上。",
@@ -2376,10 +2376,10 @@ const zhCN: Translations = {
   rps_progress: "已完成 {done}/{total} 步。",
   rps_ready: "Remote Play 已全部就绪。",
   rps_next: "下一步:{step}",
-  rps_open_setup: "打开 Remote Play",
+  rps_open_setup: "打开畅玩",
   // FAQ: Remote Play setup and offline sign-in
   faq_remote_play_q: "怎么设置 Remote Play?",
-  faq_remote_play_a: "遥控游戏 › 设置 会列出各个步骤,并勾选能从 PS4 读取到的项目。主页会显示你进行到哪一步。\n\n- 助手正在运行:越狱后从主页发送。\n- 有用户正在使用 PS4。\n- 该用户已激活:用户 › 激活(离线),或使用真实的 PSN 账号。\n- 该用户已登录:用户 › 登录 PlayStation Network(离线),然后重启 PS4。\n- Remote Play 已开启:在 PS4 上进入 Settings › Remote Play Connection Settings › Enable Remote Play。应用读不到这一项,请自己勾选。\n- 本应用已配对:在 PS4 上,Settings › Remote Play Connection Settings › Add Device 会显示一个 PIN。在遥控游戏页面输入它。\n\n尚未在 PS4 上测试。",
+  faq_remote_play_a: "畅玩 › 设置 会列出各个步骤,并勾选能从 PS4 读取到的项目。主页会显示你进行到哪一步。\n\n- 助手正在运行:越狱后从主页发送。\n- 有用户正在使用 PS4。\n- 该用户已激活:用户 › 激活(离线),或使用真实的 PSN 账号。\n- 该用户已登录:用户 › 登录 PlayStation Network(离线),然后重启 PS4。\n- Remote Play 已开启:在 PS4 上进入 Settings › Remote Play Connection Settings › Enable Remote Play。应用读不到这一项,请自己勾选。\n- 本应用已配对:在 PS4 上,Settings › Remote Play Connection Settings › Add Device 会显示一个 PIN。在畅玩页面输入它。\n\n尚未在 PS4 上测试。",
   faq_signin_q: "离线登录会改动什么?怎么撤销?",
   faq_signin_a: "用户 › 登录 PlayStation Network(离线)无需真正登录,就让 PS4 把当前使用的用户视为已登录。必须先激活该用户。它使用 earthonion 制作的单独载荷。应用在开始时下载其最新的 PS4 版本,保存在 Payload 下,并在发送前显示其版本、大小和 SHA-256。在桌面应用中,你也可以自己选择文件。\n\n发送之前,PS4 会保存登录改动的所有内容:该用户以及第一个用户位置(登录也会写入那里)的账号设置,还有用户文件夹里的四个文件。应用会在这台电脑上保留一份该备份的副本。\n\n之后:重启 PS4,再次运行越狱,再次发送助手,然后在用户页面点“重新检查”。\n\n“撤销登录”会把保存的设置和文件放回去。登录前无法读取的设置会保持登录写入的样子,应用会告诉你有几个。你也可以在 PS4 上退出登录:Settings › Account Management › Sign Out。\n\n其作者没有列出它支持哪些 PS4 固件。尚未在 PS4 上测试。",
   // Managing users

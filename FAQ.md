@@ -164,14 +164,14 @@ Sending your own payloads has not been tested on a PS4 yet.
 
 ## How do I set up Remote Play?
 
-**Remote Play › Set up** lists the steps and ticks each one it can read from the PS4. Home shows how far you are.
+**Play › Set up** lists the steps and ticks each one it can read from the PS4. Home shows how far you are.
 
 - The helper is running: send it from Home after the jailbreak.
 - A user is using the PS4.
 - That user is activated: Users › Activate (offline), or use a real PSN account.
 - That user is signed in: **Users › Sign in to PlayStation Network (offline)**, then restart the PS4.
 - Remote Play is on: on the PS4, Settings › Remote Play Connection Settings › Enable Remote Play. The app cannot read this one, so tick it yourself.
-- This app is paired: on the PS4, Settings › Remote Play Connection Settings › Add Device shows a PIN. Enter it on the Remote Play screen.
+- This app is paired: on the PS4, Settings › Remote Play Connection Settings › Add Device shows a PIN. Enter it on the Play screen.
 
 Not tested on a PS4 yet.
 

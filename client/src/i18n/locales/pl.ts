@@ -612,7 +612,7 @@ const pl: Translations = {
   library_confirm_missing: "Dodać {count} pakietów, których nie ma na PS4 ({size}), do listy instalacji? Zainstalują się jeden po drugim, każda gra przed swoimi aktualizacjami i dodatkami.",
   library_confirm_yes: "Dodaj je",
   // Remote Play
-  nav_remote_play: "Odtwarzanie zdalne",
+  nav_remote_play: "Graj",
   rp_intro: "Graj na PS4 na tym komputerze: obraz i dźwięk tutaj, twój kontroler lub klawiatura na PS4. W przygotowaniu: jeszcze nie wypróbowane na PS4.",
   rp_pair_title: "Sparuj z PS4",
   rp_pair_steps: "Na PS4: Ustawienia › Ustawienia połączenia Odtwarzania zdalnego › Dodaj urządzenie. Wpisz wyświetloną 8-cyfrową liczbę w ciągu około 5 minut.",
@@ -803,8 +803,8 @@ const pl: Translations = {
   golive_err_already_live: "Transmisja już trwa: najpierw ją zatrzymaj.",
   tv_mode: "Tryb TV",
   tv_mode_label: "Użyj trybu TV",
-  tv_mode_hint: "Prosty ekran dla pilota lub kontrolera: twoja PS4 i duży przycisk Odtwarzania zdalnego. Strzałki przechodzą między przyciskami, Esc cofa. Pełna aplikacja jest o jeden przycisk dalej.",
-  tv_mode_hint_tv: "Prosty ekran dla pilota lub kontrolera: twoja PS4 i duży przycisk Odtwarzania zdalnego. Na tym telewizorze włącza się sam. Pełna aplikacja jest o jeden przycisk dalej.",
+  tv_mode_hint: "Prosty ekran dla pilota lub kontrolera: twoja PS4 i duży przycisk Graj. Strzałki przechodzą między przyciskami, Esc cofa. Pełna aplikacja jest o jeden przycisk dalej.",
+  tv_mode_hint_tv: "Prosty ekran dla pilota lub kontrolera: twoja PS4 i duży przycisk Graj. Na tym telewizorze włącza się sam. Pełna aplikacja jest o jeden przycisk dalej.",
   tv_full_app: "Pełna aplikacja",
   tv_back_home: "Ekran główny TV",
   tv_return_body: "To jest pełna aplikacja. Tryb TV pokazuje twoją PS4 i Odtwarzanie zdalne na jednym ekranie.",
@@ -2376,10 +2376,10 @@ const pl: Translations = {
   rps_progress: "Wykonano {done} z {total} kroków.",
   rps_ready: "Wszystko gotowe do Odtwarzania zdalnego.",
   rps_next: "Dalej: {step}",
-  rps_open_setup: "Otwórz Odtwarzanie zdalne",
+  rps_open_setup: "Otwórz Graj",
   // FAQ: Remote Play setup and offline sign-in
   faq_remote_play_q: "Jak skonfigurować Odtwarzanie zdalne?",
-  faq_remote_play_a: "Odtwarzanie zdalne › Konfiguracja wymienia kroki i zaznacza każdy, który potrafi odczytać z PS4. Start pokazuje, jak daleko jesteś.\n\n- Pomocnik działa: wyślij go ze Startu po jailbreaku.\n- Użytkownik korzysta z PS4.\n- Ten użytkownik jest aktywowany: Użytkownicy › Aktywuj (offline) albo użyj prawdziwego konta PSN.\n- Ten użytkownik jest zalogowany: Użytkownicy › Zaloguj do PlayStation Network (offline), potem uruchom ponownie PS4.\n- Odtwarzanie zdalne jest włączone: na PS4 Settings › Remote Play Connection Settings › Enable Remote Play. Aplikacja nie może tego odczytać, więc zaznacz to sam.\n- Ta aplikacja jest sparowana: na PS4 Settings › Remote Play Connection Settings › Add Device pokazuje PIN. Wpisz go na ekranie Odtwarzania zdalnego.\n\nJeszcze nie testowano na PS4.",
+  faq_remote_play_a: "Graj › Konfiguracja wymienia kroki i zaznacza każdy, który potrafi odczytać z PS4. Start pokazuje, jak daleko jesteś.\n\n- Pomocnik działa: wyślij go ze Startu po jailbreaku.\n- Użytkownik korzysta z PS4.\n- Ten użytkownik jest aktywowany: Użytkownicy › Aktywuj (offline) albo użyj prawdziwego konta PSN.\n- Ten użytkownik jest zalogowany: Użytkownicy › Zaloguj do PlayStation Network (offline), potem uruchom ponownie PS4.\n- Odtwarzanie zdalne jest włączone: na PS4 Settings › Remote Play Connection Settings › Enable Remote Play. Aplikacja nie może tego odczytać, więc zaznacz to sam.\n- Ta aplikacja jest sparowana: na PS4 Settings › Remote Play Connection Settings › Add Device pokazuje PIN. Wpisz go na ekranie Graj.\n\nJeszcze nie testowano na PS4.",
   faq_signin_q: "Co zmienia logowanie offline i jak je cofnąć?",
   faq_signin_a: "Użytkownicy › Zaloguj do PlayStation Network (offline) sprawia, że PS4 traktuje użytkownika, który teraz z niej korzysta, jak zalogowanego, bez prawdziwego logowania. Użytkownik musi być wcześniej aktywowany. Używa osobnego payloadu autorstwa earthonion. Aplikacja przy starcie pobiera jego najnowszą wersję na PS4, trzyma ją w Payloady i pokazuje wersję, rozmiar i SHA-256, zanim cokolwiek zostanie wysłane. W aplikacji na komputer możesz też sam wybrać plik.\n\nZanim zostanie wysłany, PS4 zapisuje wszystko, co zmienia logowanie: ustawienia konta tego użytkownika i miejsca pierwszego użytkownika (logowanie zapisuje także tam) oraz cztery pliki w folderach użytkownika. Aplikacja trzyma kopię tej kopii zapasowej na tym komputerze.\n\nPotem: uruchom ponownie PS4, uruchom jailbreak jeszcze raz, wyślij pomocnika jeszcze raz i naciśnij Sprawdź ponownie w Użytkownicy.\n\nCofnij logowanie przywraca zapisane ustawienia i pliki. Ustawienia, których nie dało się odczytać przed logowaniem, zostają takie, jak je zapisało logowanie; aplikacja podaje ich liczbę. Możesz też wylogować się na PS4: Settings › Account Management › Sign Out.\n\nJego autor nie podaje, które firmware PS4 obsługuje. Jeszcze nie testowano na PS4.",
   // Managing users

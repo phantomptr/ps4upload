@@ -16,7 +16,7 @@ test("the pairing screen lists the recent pairing tries", async ({ page }) => {
         }
       : undefined,
   );
-  await openScreen(page, "/play", "Remote Play");
+  await openScreen(page, "/play", "Play");
   const tries = page.getByTestId("rp-pair-attempts");
   await expect(tries).toContainText("Did not pair");
   await expect(tries).toContainText("the number was wrong or had expired");
@@ -43,7 +43,7 @@ test("the passcode, the PS4's keyboard and the controller setup", async ({ page 
     });
     ws.send(JSON.stringify({ stage: "starting" }));
   });
-  await openScreen(page, "/play", "Remote Play");
+  await openScreen(page, "/play", "Play");
   await page.getByRole("button", { name: "Show the stream" }).click();
   const stream = page.getByTestId("rp-stream");
   await expect(stream).toBeVisible();
@@ -125,7 +125,7 @@ test("the microphone switch starts the session with the mic set up", async ({ pa
     return undefined;
   });
   await page.routeWebSocket(/\/api\/ps4\/rp\/ws/, (ws) => ws.send(JSON.stringify({ stage: "starting" })));
-  await openScreen(page, "/play", "Remote Play");
+  await openScreen(page, "/play", "Play");
   await page.getByTestId("rp-mic-setting").check();
   await page.getByTestId("rp-start").click();
   await expect.poll(() => starts.map((s) => s.mic)).toEqual([true]);

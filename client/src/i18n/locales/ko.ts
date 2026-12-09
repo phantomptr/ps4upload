@@ -612,7 +612,7 @@ const ko: Translations = {
   library_confirm_missing: "PS4에 없는 패키지 {count}개({size})를 설치 목록에 추가할까요? 하나씩 차례로 설치되며, 각 게임이 그 업데이트와 추가 콘텐츠보다 먼저 설치됩니다.",
   library_confirm_yes: "추가",
   // Remote Play
-  nav_remote_play: "리모트 플레이",
+  nav_remote_play: "플레이",
   rp_intro: "이 컴퓨터에서 PS4를 플레이하세요: 화면과 소리는 여기에, 컨트롤러나 키보드 입력은 PS4로. 개발 중: 아직 PS4에서 시험하지 않았습니다.",
   rp_pair_title: "PS4와 등록",
   rp_pair_steps: "PS4에서: 설정 › 리모트 플레이 연결 설정 › 기기 추가. 표시되는 8자리 숫자를 약 5분 안에 입력하세요.",
@@ -803,8 +803,8 @@ const ko: Translations = {
   golive_err_already_live: "이미 방송 중입니다. 먼저 중지하세요.",
   tv_mode: "TV 모드",
   tv_mode_label: "TV 모드 사용",
-  tv_mode_hint: "리모컨이나 컨트롤러용 간단한 화면: PS4와 큰 리모트 플레이 버튼만 보입니다. 방향 키로 버튼 사이를 이동하고 Esc로 돌아갑니다. 전체 앱은 버튼 하나로 열 수 있습니다.",
-  tv_mode_hint_tv: "리모컨이나 컨트롤러용 간단한 화면: PS4와 큰 리모트 플레이 버튼만 보입니다. 이 TV에서는 자동으로 켜집니다. 전체 앱은 버튼 하나로 열 수 있습니다.",
+  tv_mode_hint: "리모컨이나 컨트롤러용 간단한 화면: PS4와 큰 플레이 버튼만 보입니다. 방향 키로 버튼 사이를 이동하고 Esc로 돌아갑니다. 전체 앱은 버튼 하나로 열 수 있습니다.",
+  tv_mode_hint_tv: "리모컨이나 컨트롤러용 간단한 화면: PS4와 큰 플레이 버튼만 보입니다. 이 TV에서는 자동으로 켜집니다. 전체 앱은 버튼 하나로 열 수 있습니다.",
   tv_full_app: "전체 앱",
   tv_back_home: "TV 홈",
   tv_return_body: "여기는 전체 앱입니다. TV 모드는 PS4와 리모트 플레이를 한 화면에 모아 보여 줍니다.",
@@ -2376,10 +2376,10 @@ const ko: Translations = {
   rps_progress: "{total}단계 중 {done}단계 완료.",
   rps_ready: "Remote Play 준비가 모두 끝났습니다.",
   rps_next: "다음: {step}",
-  rps_open_setup: "Remote Play 열기",
+  rps_open_setup: "플레이 열기",
   // FAQ: Remote Play setup and offline sign-in
   faq_remote_play_q: "Remote Play는 어떻게 설정하나요?",
-  faq_remote_play_a: "리모트 플레이 › 설정에 단계가 나열되고, PS4에서 읽을 수 있는 단계는 자동으로 체크됩니다. 홈에서 진행 상황을 볼 수 있습니다.\n\n- 헬퍼가 실행 중: 탈옥 후 홈에서 보내세요.\n- 사용자가 PS4를 쓰는 중.\n- 그 사용자가 활성화됨: 사용자 › 활성화(오프라인), 또는 실제 PSN 계정을 사용하세요.\n- 그 사용자가 로그인됨: 사용자 › PlayStation Network에 로그인(오프라인) 후 PS4를 다시 시작하세요.\n- Remote Play가 켜져 있음: PS4에서 Settings › Remote Play Connection Settings › Enable Remote Play. 앱이 이것은 읽을 수 없으니 직접 체크하세요.\n- 이 앱이 페어링됨: PS4에서 Settings › Remote Play Connection Settings › Add Device 를 열면 PIN이 표시됩니다. 리모트 플레이 화면에 입력하세요.\n\n아직 PS4에서 테스트하지 않았습니다.",
+  faq_remote_play_a: "플레이 › 설정에 단계가 나열되고, PS4에서 읽을 수 있는 단계는 자동으로 체크됩니다. 홈에서 진행 상황을 볼 수 있습니다.\n\n- 헬퍼가 실행 중: 탈옥 후 홈에서 보내세요.\n- 사용자가 PS4를 쓰는 중.\n- 그 사용자가 활성화됨: 사용자 › 활성화(오프라인), 또는 실제 PSN 계정을 사용하세요.\n- 그 사용자가 로그인됨: 사용자 › PlayStation Network에 로그인(오프라인) 후 PS4를 다시 시작하세요.\n- Remote Play가 켜져 있음: PS4에서 Settings › Remote Play Connection Settings › Enable Remote Play. 앱이 이것은 읽을 수 없으니 직접 체크하세요.\n- 이 앱이 페어링됨: PS4에서 Settings › Remote Play Connection Settings › Add Device 를 열면 PIN이 표시됩니다. 플레이 화면에 입력하세요.\n\n아직 PS4에서 테스트하지 않았습니다.",
   faq_signin_q: "오프라인 로그인은 무엇을 바꾸고, 어떻게 되돌리나요?",
   faq_signin_a: "사용자 › PlayStation Network에 로그인(오프라인)은 실제 로그인 없이, 지금 PS4를 쓰는 사용자를 로그인한 것으로 처리하게 합니다. 먼저 사용자를 활성화해야 합니다. earthonion이 만든 별도의 페이로드를 사용합니다. 앱은 시작할 때 최신 PS4용 빌드를 내려받아 페이로드에 보관하고, 보내기 전에 버전, 크기, SHA-256을 보여 줍니다. 데스크톱 앱에서는 파일을 직접 고를 수도 있습니다.\n\n보내기 전에 PS4는 로그인으로 바뀌는 모든 것을 저장합니다. 그 사용자와 첫 번째 사용자 칸(로그인이 그곳에도 기록합니다)의 계정 설정, 그리고 사용자 폴더 안의 파일 4개입니다. 앱은 그 백업의 사본을 이 컴퓨터에 보관합니다.\n\n그 후: PS4를 다시 시작하고, 탈옥을 다시 실행하고, 헬퍼를 다시 보낸 다음, 사용자 화면에서 다시 확인을 누르세요.\n\n로그인 되돌리기는 저장해 둔 설정과 파일을 되돌립니다. 로그인 전에 읽지 못한 설정은 로그인이 쓴 그대로 남습니다. 몇 개인지는 앱이 알려 줍니다. PS4에서 직접 로그아웃할 수도 있습니다: Settings › Account Management › Sign Out.\n\n제작자는 지원하는 PS4 펌웨어를 밝히지 않았습니다. 아직 PS4에서 테스트하지 않았습니다.",
   // Managing users

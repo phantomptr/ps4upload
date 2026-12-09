@@ -612,7 +612,7 @@ const id: Translations = {
   library_confirm_missing: "Tambahkan {count} paket yang tidak ada di PS4 ({size}) ke daftar instal? Semuanya diinstal satu per satu, tiap game sebelum pembaruan dan konten tambahannya.",
   library_confirm_yes: "Tambahkan",
   // Remote Play
-  nav_remote_play: "Remote Play",
+  nav_remote_play: "Main",
   rp_intro: "Mainkan PS4 di komputer ini: gambar dan suaranya di sini, kontroler atau keyboard Anda di PS4. Sedang dikerjakan: belum dicoba di PS4.",
   rp_pair_title: "Pasangkan dengan PS4",
   rp_pair_steps: "Di PS4: Pengaturan › Pengaturan Koneksi Remote Play › Tambah Perangkat. Ketik angka 8 digit yang muncul dalam waktu sekitar 5 menit.",
@@ -803,8 +803,8 @@ const id: Translations = {
   golive_err_already_live: "Sudah siaran langsung: hentikan dulu.",
   tv_mode: "Mode TV",
   tv_mode_label: "Pakai mode TV",
-  tv_mode_hint: "Layar sederhana untuk remote atau kontroler: PS4 Anda dan tombol Remote Play yang besar. Tombol panah berpindah antar tombol, Esc kembali. Aplikasi lengkap hanya satu tombol jauhnya.",
-  tv_mode_hint_tv: "Layar sederhana untuk remote atau kontroler: PS4 Anda dan tombol Remote Play yang besar. Aktif sendiri di TV ini. Aplikasi lengkap hanya satu tombol jauhnya.",
+  tv_mode_hint: "Layar sederhana untuk remote atau kontroler: PS4 Anda dan tombol Main yang besar. Tombol panah berpindah antar tombol, Esc kembali. Aplikasi lengkap hanya satu tombol jauhnya.",
+  tv_mode_hint_tv: "Layar sederhana untuk remote atau kontroler: PS4 Anda dan tombol Main yang besar. Aktif sendiri di TV ini. Aplikasi lengkap hanya satu tombol jauhnya.",
   tv_full_app: "Aplikasi lengkap",
   tv_back_home: "Beranda TV",
   tv_return_body: "Ini aplikasi lengkap. Mode TV menampilkan PS4 dan Remote Play Anda dalam satu layar.",
@@ -2376,10 +2376,10 @@ const id: Translations = {
   rps_progress: "{done} dari {total} langkah selesai.",
   rps_ready: "Semuanya siap untuk Remote Play.",
   rps_next: "Berikutnya: {step}",
-  rps_open_setup: "Buka Remote Play",
+  rps_open_setup: "Buka Main",
   // FAQ: Remote Play setup and offline sign-in
   faq_remote_play_q: "Bagaimana cara menyiapkan Remote Play?",
-  faq_remote_play_a: "Remote Play › Siapkan menampilkan langkah-langkahnya dan mencentang setiap langkah yang bisa dibaca dari PS4. Beranda menunjukkan sudah sampai mana.\n\n- Helper sedang berjalan: kirim dari Beranda setelah jailbreak.\n- Ada pengguna yang memakai PS4.\n- Pengguna itu sudah diaktifkan: Pengguna › Aktifkan (offline), atau pakai akun PSN sungguhan.\n- Pengguna itu sudah masuk: Pengguna › Masuk ke PlayStation Network (offline), lalu mulai ulang PS4.\n- Remote Play menyala: di PS4, Settings › Remote Play Connection Settings › Enable Remote Play. Aplikasi tidak bisa membaca yang ini, jadi centang sendiri.\n- Aplikasi ini sudah dipasangkan: di PS4, Settings › Remote Play Connection Settings › Add Device menampilkan sebuah PIN. Masukkan di layar Remote Play.\n\nBelum diuji di PS4.",
+  faq_remote_play_a: "Main › Siapkan menampilkan langkah-langkahnya dan mencentang setiap langkah yang bisa dibaca dari PS4. Beranda menunjukkan sudah sampai mana.\n\n- Helper sedang berjalan: kirim dari Beranda setelah jailbreak.\n- Ada pengguna yang memakai PS4.\n- Pengguna itu sudah diaktifkan: Pengguna › Aktifkan (offline), atau pakai akun PSN sungguhan.\n- Pengguna itu sudah masuk: Pengguna › Masuk ke PlayStation Network (offline), lalu mulai ulang PS4.\n- Remote Play menyala: di PS4, Settings › Remote Play Connection Settings › Enable Remote Play. Aplikasi tidak bisa membaca yang ini, jadi centang sendiri.\n- Aplikasi ini sudah dipasangkan: di PS4, Settings › Remote Play Connection Settings › Add Device menampilkan sebuah PIN. Masukkan di layar Main.\n\nBelum diuji di PS4.",
   faq_signin_q: "Apa yang diubah oleh masuk offline, dan bagaimana mengurungkannya?",
   faq_signin_a: "Pengguna › Masuk ke PlayStation Network (offline) membuat PS4 menganggap pengguna yang sedang memakainya sudah masuk, tanpa masuk sungguhan. Pengguna harus diaktifkan lebih dulu. Ini memakai payload terpisah buatan earthonion. Aplikasi mengunduh versi PS4 terbarunya saat Anda mulai, menyimpannya di Payload, dan menampilkan versi, ukuran, dan SHA-256 sebelum apa pun dikirim. Di aplikasi desktop, Anda juga bisa memilih berkas sendiri.\n\nSebelum dikirim, PS4 menyimpan semua yang diubah oleh proses masuk: pengaturan akun pengguna itu dan slot pengguna pertama (proses masuk menulis ke sana juga), serta empat berkas di folder pengguna. Aplikasi menyimpan salinan cadangan itu di komputer ini.\n\nSetelahnya: mulai ulang PS4, jalankan jailbreak lagi, kirim helper lagi, lalu tekan Periksa lagi di Pengguna.\n\nUrungkan masuk mengembalikan pengaturan dan berkas yang disimpan. Pengaturan yang tidak bisa dibaca sebelum masuk dibiarkan seperti yang ditulis proses masuk; aplikasi menyebutkan jumlahnya. Anda juga bisa keluar di PS4: Settings › Account Management › Sign Out.\n\nPembuatnya tidak mencantumkan firmware PS4 mana yang didukung. Belum diuji di PS4.",
   // Managing users

@@ -612,7 +612,7 @@ const zhTW: Translations = {
   library_confirm_missing: "將 PS4 上沒有的 {count} 個套件（{size}）加入安裝清單？它們會依序安裝，每個遊戲先於其更新與追加內容。",
   library_confirm_yes: "加入",
   // Remote Play
-  nav_remote_play: "遙控遊玩",
+  nav_remote_play: "暢玩",
   rp_intro: "在這台電腦上玩 PS4：畫面和聲音在這裡，控制器或鍵盤操作 PS4。開發中：尚未在 PS4 上試過。",
   rp_pair_title: "與 PS4 配對",
   rp_pair_steps: "在 PS4 上：設定 › 遙控遊玩連線設定 › 登錄裝置。請在約 5 分鐘內輸入顯示的 8 位數字。",
@@ -803,8 +803,8 @@ const zhTW: Translations = {
   golive_err_already_live: "已經在直播：請先停止。",
   tv_mode: "電視模式",
   tv_mode_label: "使用電視模式",
-  tv_mode_hint: "為遙控器或控制器準備的簡單畫面：你的 PS4 和一個大的遙控遊玩按鈕。方向鍵在按鈕間移動，Esc 返回。完整應用程式只需按一個按鈕。",
-  tv_mode_hint_tv: "為遙控器或控制器準備的簡單畫面：你的 PS4 和一個大的遙控遊玩按鈕。在這台電視上會自動開啟。完整應用程式只需按一個按鈕。",
+  tv_mode_hint: "為遙控器或控制器準備的簡單畫面：你的 PS4 和一個大的暢玩按鈕。方向鍵在按鈕間移動，Esc 返回。完整應用程式只需按一個按鈕。",
+  tv_mode_hint_tv: "為遙控器或控制器準備的簡單畫面：你的 PS4 和一個大的暢玩按鈕。在這台電視上會自動開啟。完整應用程式只需按一個按鈕。",
   tv_full_app: "完整應用程式",
   tv_back_home: "電視首頁",
   tv_return_body: "這裡是完整應用程式。電視模式把你的 PS4 和遙控遊玩放在同一個畫面上。",
@@ -2376,10 +2376,10 @@ const zhTW: Translations = {
   rps_progress: "已完成 {done}/{total} 步。",
   rps_ready: "Remote Play 已全部就緒。",
   rps_next: "下一步:{step}",
-  rps_open_setup: "開啟 Remote Play",
+  rps_open_setup: "開啟暢玩",
   // FAQ: Remote Play setup and offline sign-in
   faq_remote_play_q: "要怎麼設定 Remote Play?",
-  faq_remote_play_a: "遙控遊玩 › 設定 會列出各個步驟,並勾選能從 PS4 讀取到的項目。首頁會顯示你進行到哪一步。\n\n- 小幫手正在執行:越獄後從首頁傳送。\n- 有使用者正在使用 PS4。\n- 該使用者已啟用:使用者 › 啟用(離線),或使用真正的 PSN 帳號。\n- 該使用者已登入:使用者 › 登入 PlayStation Network(離線),然後重新啟動 PS4。\n- Remote Play 已開啟:在 PS4 上進入 Settings › Remote Play Connection Settings › Enable Remote Play。應用程式讀不到這一項,請自己勾選。\n- 本應用程式已配對:在 PS4 上,Settings › Remote Play Connection Settings › Add Device 會顯示一組 PIN。在遙控遊玩頁面輸入它。\n\n尚未在 PS4 上測試。",
+  faq_remote_play_a: "暢玩 › 設定 會列出各個步驟,並勾選能從 PS4 讀取到的項目。首頁會顯示你進行到哪一步。\n\n- 小幫手正在執行:越獄後從首頁傳送。\n- 有使用者正在使用 PS4。\n- 該使用者已啟用:使用者 › 啟用(離線),或使用真正的 PSN 帳號。\n- 該使用者已登入:使用者 › 登入 PlayStation Network(離線),然後重新啟動 PS4。\n- Remote Play 已開啟:在 PS4 上進入 Settings › Remote Play Connection Settings › Enable Remote Play。應用程式讀不到這一項,請自己勾選。\n- 本應用程式已配對:在 PS4 上,Settings › Remote Play Connection Settings › Add Device 會顯示一組 PIN。在暢玩頁面輸入它。\n\n尚未在 PS4 上測試。",
   faq_signin_q: "離線登入會變更什麼?要怎麼復原?",
   faq_signin_a: "使用者 › 登入 PlayStation Network(離線)不需真正登入,就讓 PS4 把目前使用的使用者視為已登入。必須先啟用該使用者。它使用 earthonion 製作的獨立 payload。應用程式在開始時下載其最新的 PS4 版本,存放在 Payload 之下,並在傳送前顯示其版本、大小和 SHA-256。在桌面版應用程式中,你也可以自己選擇檔案。\n\n傳送之前,PS4 會儲存登入變更的所有內容:該使用者以及第一位使用者位置(登入也會寫入那裡)的帳號設定,還有使用者資料夾裡的四個檔案。應用程式會在這台電腦上保留一份該備份的副本。\n\n之後:重新啟動 PS4,再次執行越獄,再次傳送小幫手,然後在使用者頁面按「重新檢查」。\n\n「復原登入」會把儲存的設定和檔案放回去。登入前無法讀取的設定會保持登入寫入的樣子,應用程式會告訴你有幾個。你也可以在 PS4 上登出:Settings › Account Management › Sign Out。\n\n其作者沒有列出它支援哪些 PS4 韌體。尚未在 PS4 上測試。",
   // Managing users

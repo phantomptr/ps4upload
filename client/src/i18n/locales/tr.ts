@@ -612,7 +612,7 @@ const tr: Translations = {
   library_confirm_missing: "PS4'te olmayan {count} paket ({size}) yükleme listesine eklensin mi? Sırayla yüklenirler; her oyun, güncellemelerinden ve eklentilerinden önce.",
   library_confirm_yes: "Ekle",
   // Remote Play
-  nav_remote_play: "Uzaktan Oynatma",
+  nav_remote_play: "Oyna",
   rp_intro: "PS4'ünü bu bilgisayarda oyna: görüntüsü ve sesi burada, kumandan ya da klavyen PS4'te. Geliştiriliyor: henüz bir PS4'te denenmedi.",
   rp_pair_title: "PS4 ile eşleştir",
   rp_pair_steps: "PS4'te: Ayarlar › Uzaktan Oynatma Bağlantı Ayarları › Cihaz Ekle. Gösterilen 8 haneli sayıyı yaklaşık 5 dakika içinde yaz.",
@@ -803,8 +803,8 @@ const tr: Translations = {
   golive_err_already_live: "Zaten canlı: önce durdurun.",
   tv_mode: "TV modu",
   tv_mode_label: "TV modunu kullan",
-  tv_mode_hint: "Uzaktan kumanda ya da oyun kumandası için sade bir ekran: PS4'ün ve büyük bir Uzaktan Oynatma düğmesi. Ok tuşları düğmeler arasında gezdirir, Esc geri döner. Tam uygulama bir düğme uzakta.",
-  tv_mode_hint_tv: "Uzaktan kumanda ya da oyun kumandası için sade bir ekran: PS4'ün ve büyük bir Uzaktan Oynatma düğmesi. Bu TV'de kendiliğinden açıktır. Tam uygulama bir düğme uzakta.",
+  tv_mode_hint: "Uzaktan kumanda ya da oyun kumandası için sade bir ekran: PS4'ün ve büyük bir Oyna düğmesi. Ok tuşları düğmeler arasında gezdirir, Esc geri döner. Tam uygulama bir düğme uzakta.",
+  tv_mode_hint_tv: "Uzaktan kumanda ya da oyun kumandası için sade bir ekran: PS4'ün ve büyük bir Oyna düğmesi. Bu TV'de kendiliğinden açıktır. Tam uygulama bir düğme uzakta.",
   tv_full_app: "Tam uygulama",
   tv_back_home: "TV ana ekranı",
   tv_return_body: "Burası tam uygulama. TV modunda PS4'ün ve Uzaktan Oynatma tek ekranda.",
@@ -2376,10 +2376,10 @@ const tr: Translations = {
   rps_progress: "{total} adımın {done} tanesi tamam.",
   rps_ready: "Remote Play için her şey hazır.",
   rps_next: "Sıradaki: {step}",
-  rps_open_setup: "Remote Play'i aç",
+  rps_open_setup: "Oyna'yı aç",
   // FAQ: Remote Play setup and offline sign-in
   faq_remote_play_q: "Remote Play'i nasıl kurarım?",
-  faq_remote_play_a: "Uzaktan Oynatma › Kurulum adımları listeler ve PS4'ten okuyabildiği her adımı işaretler. Ana sayfa ne kadar ilerlediğini gösterir.\n\n- Yardımcı çalışıyor: Jailbreak'ten sonra Ana sayfa'dan gönder.\n- Bir kullanıcı PS4'ü kullanıyor.\n- O kullanıcı etkin: Kullanıcılar › Çevrimdışı etkinleştir, ya da gerçek bir PSN hesabı kullan.\n- O kullanıcı giriş yapmış: Kullanıcılar › PlayStation Network'e giriş yap (çevrimdışı), sonra PS4'ü yeniden başlat.\n- Remote Play açık: PS4'te Settings › Remote Play Connection Settings › Enable Remote Play. Uygulama bunu okuyamaz, o yüzden kendin işaretle.\n- Bu uygulama eşleşmiş: PS4'te Settings › Remote Play Connection Settings › Add Device bir PIN gösterir. Onu Uzaktan Oynatma ekranına gir.\n\nHenüz bir PS4'te denenmedi.",
+  faq_remote_play_a: "Oyna › Kurulum adımları listeler ve PS4'ten okuyabildiği her adımı işaretler. Ana sayfa ne kadar ilerlediğini gösterir.\n\n- Yardımcı çalışıyor: Jailbreak'ten sonra Ana sayfa'dan gönder.\n- Bir kullanıcı PS4'ü kullanıyor.\n- O kullanıcı etkin: Kullanıcılar › Çevrimdışı etkinleştir, ya da gerçek bir PSN hesabı kullan.\n- O kullanıcı giriş yapmış: Kullanıcılar › PlayStation Network'e giriş yap (çevrimdışı), sonra PS4'ü yeniden başlat.\n- Remote Play açık: PS4'te Settings › Remote Play Connection Settings › Enable Remote Play. Uygulama bunu okuyamaz, o yüzden kendin işaretle.\n- Bu uygulama eşleşmiş: PS4'te Settings › Remote Play Connection Settings › Add Device bir PIN gösterir. Onu Oyna ekranına gir.\n\nHenüz bir PS4'te denenmedi.",
   faq_signin_q: "Çevrimdışı giriş neyi değiştirir ve nasıl geri alırım?",
   faq_signin_a: "Kullanıcılar › PlayStation Network'e giriş yap (çevrimdışı), PS4'ün şu an onu kullanan kullanıcıyı gerçek giriş olmadan giriş yapmış saymasını sağlar. Önce kullanıcının etkinleştirilmesi gerekir. earthonion'un ayrı bir payload'ını kullanır. Uygulama başlarken onun en yeni PS4 sürümünü indirir, Payload'lar altında saklar ve bir şey göndermeden önce sürümünü, boyutunu ve SHA-256'sını gösterir. Masaüstü uygulamasında kendin de bir dosya seçebilirsin.\n\nGönderilmeden önce PS4, girişin değiştirdiği her şeyi kaydeder: o kullanıcının ve ilk kullanıcının yuvasının hesap ayarlarını (giriş oraya da yazar) ve kullanıcı klasörlerindeki dört dosyayı. Uygulama bu yedeğin bir kopyasını bu bilgisayarda tutar.\n\nSonrasında: PS4'ü yeniden başlat, jailbreak'i yeniden çalıştır, yardımcıyı yeniden gönder, sonra Kullanıcılar'da Yeniden kontrol et'e bas.\n\nGirişi geri al, kaydedilen ayarları ve dosyaları yerine koyar. Girişten önce okunamayan ayarlar girişin yazdığı gibi kalır; uygulama kaç tane olduğunu söyler. PS4'te de çıkış yapabilirsin: Settings › Account Management › Sign Out.\n\nYazarı hangi PS4 yazılımı sürümlerini desteklediğini belirtmiyor. Henüz bir PS4'te denenmedi.",
   // Managing users

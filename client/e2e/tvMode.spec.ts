@@ -4,7 +4,7 @@
 import { expect, test } from "@playwright/test";
 import { TEST_PS4, mockEngine, seedConsole, watchErrors } from "./fixtures/engine";
 
-test("TV mode opens on a big Remote Play button, the arrows move between buttons and Esc goes back", async ({ page }) => {
+test("TV mode opens on a big Play button, the arrows move between buttons and Esc goes back", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);
   await page.addInitScript(() => window.localStorage.setItem("ps4upload.tv_mode.v1", "on"));
@@ -15,7 +15,7 @@ test("TV mode opens on a big Remote Play button, the arrows move between buttons
   await expect(page.getByTestId("tv-home")).toBeVisible();
   await expect(page.getByTestId("tv-console-name")).toHaveText(TEST_PS4.name);
   const play = page.getByTestId("tv-play");
-  await expect(play).toHaveText("Remote Play");
+  await expect(play).toHaveText("Play");
   await expect(play).toBeFocused();
   // No sidebar in TV mode.
   await expect(page.getByRole("link", { name: "Hardware", exact: true })).toHaveCount(0);
@@ -24,7 +24,7 @@ test("TV mode opens on a big Remote Play button, the arrows move between buttons
   await page.keyboard.press("ArrowUp");
   await expect(play).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { level: 1, name: "Remote Play", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Play", exact: true })).toBeVisible();
   await expect(page.getByTestId("tv-back-home")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("tv-home")).toBeVisible();

@@ -612,7 +612,7 @@ const de: Translations = {
   library_confirm_missing: "{count} Pakete, die nicht auf der PS4 sind ({size}), zur Installationsliste hinzufügen? Sie werden nacheinander installiert, jedes Spiel vor seinen Updates und Zusatzinhalten.",
   library_confirm_yes: "Hinzufügen",
   // Remote Play
-  nav_remote_play: "Remote Play",
+  nav_remote_play: "Spielen",
   rp_intro: "Spiele deine PS4 auf diesem Computer: Bild und Ton hier, dein Controller oder deine Tastatur steuert die PS4. In Arbeit: noch nicht auf einer PS4 ausprobiert.",
   rp_pair_title: "Mit der PS4 koppeln",
   rp_pair_steps: "Auf der PS4: Einstellungen › Remote Play-Verbindungseinstellungen › Gerät hinzufügen. Gib die 8-stellige Zahl, die dort angezeigt wird, innerhalb von etwa 5 Minuten ein.",
@@ -803,8 +803,8 @@ const de: Translations = {
   golive_err_already_live: "Du bist bereits live: Beende zuerst den Stream.",
   tv_mode: "TV-Modus",
   tv_mode_label: "TV-Modus verwenden",
-  tv_mode_hint: "Ein einfacher Bildschirm für Fernbedienung oder Controller: deine PS4 und ein großer Remote-Play-Knopf. Mit den Pfeiltasten wechselst du zwischen den Knöpfen, Esc geht zurück. Die ganze App ist einen Knopf entfernt.",
-  tv_mode_hint_tv: "Ein einfacher Bildschirm für Fernbedienung oder Controller: deine PS4 und ein großer Remote-Play-Knopf. Auf diesem Fernseher schaltet er sich von selbst ein. Die ganze App ist einen Knopf entfernt.",
+  tv_mode_hint: "Ein einfacher Bildschirm für Fernbedienung oder Controller: deine PS4 und ein großer Spielen-Knopf. Mit den Pfeiltasten wechselst du zwischen den Knöpfen, Esc geht zurück. Die ganze App ist einen Knopf entfernt.",
+  tv_mode_hint_tv: "Ein einfacher Bildschirm für Fernbedienung oder Controller: deine PS4 und ein großer Spielen-Knopf. Auf diesem Fernseher schaltet er sich von selbst ein. Die ganze App ist einen Knopf entfernt.",
   tv_full_app: "Ganze App",
   tv_back_home: "TV-Start",
   tv_return_body: "Das ist die ganze App. Der TV-Modus zeigt deine PS4 und Remote Play auf einem Bildschirm.",
@@ -2376,10 +2376,10 @@ const de: Translations = {
   rps_progress: "{done} von {total} Schritten erledigt.",
   rps_ready: "Alles ist bereit für Remote Play.",
   rps_next: "Als Nächstes: {step}",
-  rps_open_setup: "Remote Play öffnen",
+  rps_open_setup: "Spielen öffnen",
   // FAQ: Remote Play setup and offline sign-in
   faq_remote_play_q: "Wie richte ich Remote Play ein?",
-  faq_remote_play_a: "Remote Play › Einrichten listet die Schritte auf und hakt jeden ab, den es von der PS4 lesen kann. Start zeigt, wie weit du bist.\n\n- Der Helfer läuft: Sende ihn nach dem Jailbreak über Start.\n- Ein Benutzer nutzt die PS4.\n- Dieser Benutzer ist aktiviert: Benutzer › Offline aktivieren, oder nutze ein echtes PSN-Konto.\n- Dieser Benutzer ist angemeldet: Benutzer › Offline bei PlayStation Network anmelden, dann die PS4 neu starten.\n- Remote Play ist an: an der PS4 Einstellungen › Remote Play-Verbindungseinstellungen › Remote Play aktivieren. Die App kann das nicht lesen, hake es also selbst ab.\n- Diese App ist gekoppelt: an der PS4 zeigt Einstellungen › Remote Play-Verbindungseinstellungen › Gerät hinzufügen eine PIN. Gib sie auf dem Remote-Play-Bildschirm ein.\n\nNoch nicht auf einer PS4 getestet.",
+  faq_remote_play_a: "Spielen › Einrichten listet die Schritte auf und hakt jeden ab, den es von der PS4 lesen kann. Start zeigt, wie weit du bist.\n\n- Der Helfer läuft: Sende ihn nach dem Jailbreak über Start.\n- Ein Benutzer nutzt die PS4.\n- Dieser Benutzer ist aktiviert: Benutzer › Offline aktivieren, oder nutze ein echtes PSN-Konto.\n- Dieser Benutzer ist angemeldet: Benutzer › Offline bei PlayStation Network anmelden, dann die PS4 neu starten.\n- Remote Play ist an: an der PS4 Einstellungen › Remote Play-Verbindungseinstellungen › Remote Play aktivieren. Die App kann das nicht lesen, hake es also selbst ab.\n- Diese App ist gekoppelt: an der PS4 zeigt Einstellungen › Remote Play-Verbindungseinstellungen › Gerät hinzufügen eine PIN. Gib sie auf dem Spielen-Bildschirm ein.\n\nNoch nicht auf einer PS4 getestet.",
   faq_signin_q: "Was ändert die Offline-Anmeldung, und wie mache ich sie rückgängig?",
   faq_signin_a: "Benutzer › Offline bei PlayStation Network anmelden lässt die PS4 den Benutzer, der sie gerade nutzt, als angemeldet behandeln, ohne echte Anmeldung. Der Benutzer muss vorher aktiviert sein. Es nutzt einen eigenen Payload von earthonion. Die App lädt beim Start die neueste PS4-Version, legt sie unter Payloads ab und zeigt Version, Größe und SHA-256, bevor etwas gesendet wird. In der Desktop-App kannst du auch selbst eine Datei wählen.\n\nBevor sie gesendet wird, sichert die PS4 alles, was die Anmeldung ändert: die Kontoeinstellungen dieses Benutzers und des Platzes des ersten Benutzers (die Anmeldung schreibt auch dorthin) sowie vier Dateien in den Ordnern des Benutzers. Die App behält eine Kopie dieser Sicherung auf diesem Computer.\n\nDanach: PS4 neu starten, den Jailbreak erneut ausführen, den Helfer erneut senden und dann bei Benutzer auf „Erneut prüfen“ drücken.\n\n„Anmeldung rückgängig“ stellt die gesicherten Einstellungen und Dateien wieder her. Einstellungen, die vor der Anmeldung nicht gelesen werden konnten, bleiben so, wie die Anmeldung sie geschrieben hat; die App sagt, wie viele das sind. Du kannst dich auch an der PS4 abmelden: Einstellungen › Kontoverwaltung › Abmelden.\n\nDer Autor nennt nicht, welche PS4-Firmware unterstützt wird. Noch nicht auf einer PS4 getestet.",
   // Managing users

@@ -612,7 +612,7 @@ const vi: Translations = {
   library_confirm_missing: "Thêm {count} gói chưa có trên PS4 ({size}) vào danh sách cài đặt? Chúng được cài lần lượt, mỗi trò chơi trước các bản cập nhật và nội dung bổ sung của nó.",
   library_confirm_yes: "Thêm",
   // Remote Play
-  nav_remote_play: "Chơi từ xa",
+  nav_remote_play: "Chơi",
   rp_intro: "Chơi PS4 trên máy tính này: hình và tiếng ở đây, tay cầm hoặc bàn phím của bạn điều khiển PS4. Đang phát triển: chưa thử trên PS4.",
   rp_pair_title: "Ghép đôi với PS4",
   rp_pair_steps: "Trên PS4: Cài đặt › Cài đặt kết nối Chơi từ xa › Thêm thiết bị. Nhập số 8 chữ số hiện ra trong khoảng 5 phút.",
@@ -803,8 +803,8 @@ const vi: Translations = {
   golive_err_already_live: "Đang phát rồi: hãy dừng trước.",
   tv_mode: "Chế độ TV",
   tv_mode_label: "Dùng chế độ TV",
-  tv_mode_hint: "Màn hình đơn giản cho điều khiển từ xa hoặc tay cầm: PS4 của bạn và một nút Chơi từ xa lớn. Phím mũi tên di chuyển giữa các nút, Esc để quay lại. Ứng dụng đầy đủ chỉ cách một nút.",
-  tv_mode_hint_tv: "Màn hình đơn giản cho điều khiển từ xa hoặc tay cầm: PS4 của bạn và một nút Chơi từ xa lớn. Tự bật trên TV này. Ứng dụng đầy đủ chỉ cách một nút.",
+  tv_mode_hint: "Màn hình đơn giản cho điều khiển từ xa hoặc tay cầm: PS4 của bạn và một nút Chơi lớn. Phím mũi tên di chuyển giữa các nút, Esc để quay lại. Ứng dụng đầy đủ chỉ cách một nút.",
+  tv_mode_hint_tv: "Màn hình đơn giản cho điều khiển từ xa hoặc tay cầm: PS4 của bạn và một nút Chơi lớn. Tự bật trên TV này. Ứng dụng đầy đủ chỉ cách một nút.",
   tv_full_app: "Ứng dụng đầy đủ",
   tv_back_home: "Trang chủ TV",
   tv_return_body: "Đây là ứng dụng đầy đủ. Chế độ TV gộp PS4 và Chơi từ xa trên một màn hình.",
@@ -2376,10 +2376,10 @@ const vi: Translations = {
   rps_progress: "Đã xong {done}/{total} bước.",
   rps_ready: "Mọi thứ đã sẵn sàng cho Remote Play.",
   rps_next: "Tiếp theo: {step}",
-  rps_open_setup: "Mở Remote Play",
+  rps_open_setup: "Mở Chơi",
   // FAQ: Remote Play setup and offline sign-in
   faq_remote_play_q: "Làm sao để thiết lập Remote Play?",
-  faq_remote_play_a: "Chơi từ xa › Thiết lập liệt kê các bước và đánh dấu từng bước mà nó đọc được từ PS4. Trang chủ cho biết bạn đã đến đâu.\n\n- Trình hỗ trợ đang chạy: gửi nó từ Trang chủ sau khi jailbreak.\n- Có người dùng đang dùng PS4.\n- Người dùng đó đã được kích hoạt: Người dùng › Kích hoạt (ngoại tuyến), hoặc dùng tài khoản PSN thật.\n- Người dùng đó đã đăng nhập: Người dùng › Đăng nhập PlayStation Network (ngoại tuyến), rồi khởi động lại PS4.\n- Remote Play đã bật: trên PS4, Settings › Remote Play Connection Settings › Enable Remote Play. Ứng dụng không đọc được mục này, nên hãy tự đánh dấu.\n- Ứng dụng này đã ghép nối: trên PS4, Settings › Remote Play Connection Settings › Add Device sẽ hiện một mã PIN. Nhập nó ở màn hình Chơi từ xa.\n\nChưa thử trên PS4.",
+  faq_remote_play_a: "Chơi › Thiết lập liệt kê các bước và đánh dấu từng bước mà nó đọc được từ PS4. Trang chủ cho biết bạn đã đến đâu.\n\n- Trình hỗ trợ đang chạy: gửi nó từ Trang chủ sau khi jailbreak.\n- Có người dùng đang dùng PS4.\n- Người dùng đó đã được kích hoạt: Người dùng › Kích hoạt (ngoại tuyến), hoặc dùng tài khoản PSN thật.\n- Người dùng đó đã đăng nhập: Người dùng › Đăng nhập PlayStation Network (ngoại tuyến), rồi khởi động lại PS4.\n- Remote Play đã bật: trên PS4, Settings › Remote Play Connection Settings › Enable Remote Play. Ứng dụng không đọc được mục này, nên hãy tự đánh dấu.\n- Ứng dụng này đã ghép nối: trên PS4, Settings › Remote Play Connection Settings › Add Device sẽ hiện một mã PIN. Nhập nó ở màn hình Chơi.\n\nChưa thử trên PS4.",
   faq_signin_q: "Đăng nhập ngoại tuyến thay đổi những gì, và hoàn tác thế nào?",
   faq_signin_a: "Người dùng › Đăng nhập PlayStation Network (ngoại tuyến) làm cho PS4 coi người dùng đang dùng máy là đã đăng nhập, mà không cần đăng nhập thật. Phải kích hoạt người dùng trước. Nó dùng một payload riêng của earthonion. Ứng dụng tải bản PS4 mới nhất khi bạn bắt đầu, lưu trong Payload, và hiện phiên bản, kích thước và SHA-256 của nó trước khi gửi bất cứ thứ gì. Trên ứng dụng máy tính, bạn cũng có thể tự chọn một tệp.\n\nTrước khi gửi, PS4 lưu mọi thứ mà việc đăng nhập thay đổi: cài đặt tài khoản của người dùng đó và của vị trí người dùng đầu tiên (việc đăng nhập cũng ghi vào đó), cùng bốn tệp trong thư mục của người dùng. Ứng dụng giữ một bản sao của bản sao lưu đó trên máy tính này.\n\nSau đó: khởi động lại PS4, chạy lại jailbreak, gửi lại trình hỗ trợ, rồi nhấn Kiểm tra lại ở màn hình Người dùng.\n\nHoàn tác đăng nhập sẽ khôi phục các cài đặt và tệp đã lưu. Những cài đặt không đọc được trước khi đăng nhập sẽ giữ nguyên như lúc nó ghi; ứng dụng cho biết có bao nhiêu. Bạn cũng có thể đăng xuất trên PS4: Settings › Account Management › Sign Out.\n\nTác giả không nêu rõ nó hỗ trợ firmware PS4 nào. Chưa thử trên PS4.",
   // Managing users

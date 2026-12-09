@@ -612,7 +612,7 @@ const it: Translations = {
   library_confirm_missing: "Aggiungere {count} pacchetti che non sono sulla PS4 ({size}) alla lista di installazione? Si installano uno dopo l’altro, ogni gioco prima dei suoi aggiornamenti e contenuti aggiuntivi.",
   library_confirm_yes: "Aggiungili",
   // Remote Play
-  nav_remote_play: "Riproduzione remota",
+  nav_remote_play: "Gioca",
   rp_intro: "Gioca alla tua PS4 su questo computer: immagine e audio qui, il tuo controller o la tastiera sulla PS4. In lavorazione: non ancora provato su una PS4.",
   rp_pair_title: "Associa la PS4",
   rp_pair_steps: "Sulla PS4: Impostazioni › Impostazioni connessione Riproduzione remota › Aggiungi dispositivo. Digita il numero di 8 cifre che compare entro circa 5 minuti.",
@@ -803,8 +803,8 @@ const it: Translations = {
   golive_err_already_live: "Già in diretta: interrompi prima.",
   tv_mode: "Modalità TV",
   tv_mode_label: "Usa la modalità TV",
-  tv_mode_hint: "Una schermata semplice per telecomando o controller: la tua PS4 e un grande pulsante Riproduzione remota. Le frecce passano da un pulsante all’altro, Esc torna indietro. L’app completa è a un pulsante di distanza.",
-  tv_mode_hint_tv: "Una schermata semplice per telecomando o controller: la tua PS4 e un grande pulsante Riproduzione remota. Si attiva da sola su questa TV. L’app completa è a un pulsante di distanza.",
+  tv_mode_hint: "Una schermata semplice per telecomando o controller: la tua PS4 e un grande pulsante Gioca. Le frecce passano da un pulsante all’altro, Esc torna indietro. L’app completa è a un pulsante di distanza.",
+  tv_mode_hint_tv: "Una schermata semplice per telecomando o controller: la tua PS4 e un grande pulsante Gioca. Si attiva da sola su questa TV. L’app completa è a un pulsante di distanza.",
   tv_full_app: "App completa",
   tv_back_home: "Home TV",
   tv_return_body: "Questa è l’app completa. La modalità TV riunisce la tua PS4 e Riproduzione remota in una schermata.",
@@ -2376,10 +2376,10 @@ const it: Translations = {
   rps_progress: "{done} passaggi su {total} completati.",
   rps_ready: "Tutto è pronto per la Riproduzione remota.",
   rps_next: "Prossimo: {step}",
-  rps_open_setup: "Apri la Riproduzione remota",
+  rps_open_setup: "Apri Gioca",
   // FAQ: Remote Play setup and offline sign-in
   faq_remote_play_q: "Come configuro la Riproduzione remota?",
-  faq_remote_play_a: "Riproduzione remota › Configura elenca i passaggi e spunta ognuno di quelli che riesce a leggere dalla PS4. Home mostra a che punto sei.\n\n- L'assistente è in esecuzione: invialo da Home dopo il jailbreak.\n- Un utente sta usando la PS4.\n- Quell'utente è attivato: Utenti › Attiva offline, oppure usa un vero account PSN.\n- Quell'utente ha eseguito l'accesso: Utenti › Accedi a PlayStation Network (offline), poi riavvia la PS4.\n- La Riproduzione remota è attiva: sulla PS4, Impostazioni › Impostazioni di connessione Riproduzione remota › Abilita Riproduzione remota. L'app non riesce a leggere questo passaggio, quindi spuntalo tu.\n- Questa app è associata: sulla PS4, Impostazioni › Impostazioni di connessione Riproduzione remota › Aggiungi dispositivo mostra un PIN. Inseriscilo nella schermata Riproduzione remota.\n\nNon ancora provato su una PS4.",
+  faq_remote_play_a: "Gioca › Configura elenca i passaggi e spunta ognuno di quelli che riesce a leggere dalla PS4. Home mostra a che punto sei.\n\n- L'assistente è in esecuzione: invialo da Home dopo il jailbreak.\n- Un utente sta usando la PS4.\n- Quell'utente è attivato: Utenti › Attiva offline, oppure usa un vero account PSN.\n- Quell'utente ha eseguito l'accesso: Utenti › Accedi a PlayStation Network (offline), poi riavvia la PS4.\n- La Riproduzione remota è attiva: sulla PS4, Impostazioni › Impostazioni di connessione Riproduzione remota › Abilita Riproduzione remota. L'app non riesce a leggere questo passaggio, quindi spuntalo tu.\n- Questa app è associata: sulla PS4, Impostazioni › Impostazioni di connessione Riproduzione remota › Aggiungi dispositivo mostra un PIN. Inseriscilo nella schermata Gioca.\n\nNon ancora provato su una PS4.",
   faq_signin_q: "Cosa cambia l'accesso offline e come lo annullo?",
   faq_signin_a: "Utenti › Accedi a PlayStation Network (offline) fa sì che la PS4 consideri l'utente che la sta usando come connesso, senza un vero accesso. L'utente deve essere prima attivato. Usa un payload separato di earthonion. L'app scarica la sua ultima versione per PS4 all'avvio, la tiene in Payload e mostra versione, dimensione e SHA-256 prima di inviare qualsiasi cosa. Nell'app desktop puoi anche scegliere tu un file.\n\nPrima dell'invio, la PS4 salva tutto ciò che l'accesso modifica: le impostazioni dell'account di quell'utente e dello slot del primo utente (anche l'accesso scrive lì) e quattro file nelle cartelle dell'utente. L'app tiene una copia di quel backup su questo computer.\n\nDopo: riavvia la PS4, esegui di nuovo il jailbreak, invia di nuovo l'assistente, poi premi Controlla di nuovo in Utenti.\n\nAnnulla l'accesso rimette a posto le impostazioni e i file salvati. Le impostazioni che non si potevano leggere prima dell'accesso restano come le ha scritte l'accesso; l'app dice quante sono. Puoi anche uscire dalla PS4: Impostazioni › Gestione account › Esci.\n\nIl suo autore non indica quali firmware PS4 supporta. Non ancora provato su una PS4.",
   // Managing users

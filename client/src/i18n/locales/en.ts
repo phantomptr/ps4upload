@@ -614,7 +614,7 @@ const en: Translations = {
   library_confirm_missing: "Add {count} packages that aren't on the PS4 ({size}) to the install list? They install one after another, each game before its updates and add-ons.",
   library_confirm_yes: "Add them",
   // Remote Play
-  nav_remote_play: "Remote Play",
+  nav_remote_play: "Play",
   rp_intro: "Play your PS4 on this computer: its picture and sound here, your controller or keyboard on the PS4. In progress: not tried on a PS4 yet.",
   rp_pair_title: "Pair with the PS4",
   rp_pair_steps: "On the PS4: Settings › Remote Play Connection Settings › Add Device. Type the 8-digit number it shows within about 5 minutes.",
@@ -806,8 +806,8 @@ const en: Translations = {
   // TV mode
   tv_mode: "TV mode",
   tv_mode_label: "Use TV mode",
-  tv_mode_hint: "A simple screen for a remote or a controller: your PS4 and a big Remote Play button. Arrow keys move between buttons, Esc goes back. The full app is one button away.",
-  tv_mode_hint_tv: "A simple screen for a remote or a controller: your PS4 and a big Remote Play button. On by itself on this TV. The full app is one button away.",
+  tv_mode_hint: "A simple screen for a remote or a controller: your PS4 and a big Play button. Arrow keys move between buttons, Esc goes back. The full app is one button away.",
+  tv_mode_hint_tv: "A simple screen for a remote or a controller: your PS4 and a big Play button. On by itself on this TV. The full app is one button away.",
   tv_full_app: "Full app",
   tv_back_home: "TV home",
   tv_return_body: "This is the full app. TV mode has your PS4 and Remote Play on one screen.",
@@ -2383,10 +2383,10 @@ const en: Translations = {
   rps_progress: "{done} of {total} steps done.",
   rps_ready: "Everything is ready for Remote Play.",
   rps_next: "Next: {step}",
-  rps_open_setup: "Open Remote Play",
+  rps_open_setup: "Open Play",
   // FAQ: Remote Play setup and offline sign-in
   faq_remote_play_q: "How do I set up Remote Play?",
-  faq_remote_play_a: "Remote Play › Set up lists the steps and ticks each one it can read from the PS4. Home shows how far you are.\n\n- The helper is running: send it from Home after the jailbreak.\n- A user is using the PS4.\n- That user is activated: Users › Activate (offline), or use a real PSN account.\n- That user is signed in: Users › Sign in to PlayStation Network (offline), then restart the PS4.\n- Remote Play is on: on the PS4, Settings › Remote Play Connection Settings › Enable Remote Play. The app cannot read this one, so tick it yourself.\n- This app is paired: on the PS4, Settings › Remote Play Connection Settings › Add Device shows a PIN. Enter it on the Remote Play screen.\n\nNot tested on a PS4 yet.",
+  faq_remote_play_a: "Play › Set up lists the steps and ticks each one it can read from the PS4. Home shows how far you are.\n\n- The helper is running: send it from Home after the jailbreak.\n- A user is using the PS4.\n- That user is activated: Users › Activate (offline), or use a real PSN account.\n- That user is signed in: Users › Sign in to PlayStation Network (offline), then restart the PS4.\n- Remote Play is on: on the PS4, Settings › Remote Play Connection Settings › Enable Remote Play. The app cannot read this one, so tick it yourself.\n- This app is paired: on the PS4, Settings › Remote Play Connection Settings › Add Device shows a PIN. Enter it on the Play screen.\n\nNot tested on a PS4 yet.",
   faq_signin_q: "What does the offline sign-in change, and how do I undo it?",
   faq_signin_a: "Users › Sign in to PlayStation Network (offline) makes the PS4 treat the user using it now as signed in, without a real sign-in. The user must be activated first. It uses a separate payload by earthonion. The app downloads its newest PS4 build when you start, keeps it under Payloads, and shows its version, size and SHA-256 before anything is sent. On the desktop app you can also pick a file yourself.\n\nBefore it is sent, the PS4 saves everything the sign-in changes: its account settings for that user and for the first user's slot (the sign-in writes there too), and four files in the user's folders. The app keeps a copy of that backup on this computer.\n\nAfterwards: restart the PS4, run the jailbreak again, send the helper again, then press Check again on Users.\n\nUndo sign-in puts the saved settings and files back. Settings that could not be read before the sign-in are left as it wrote them; the app says how many. You can also sign out on the PS4: Settings › Account Management › Sign Out.\n\nIts author does not list which PS4 firmware it supports. Not tested on a PS4 yet.",
   // Managing users
