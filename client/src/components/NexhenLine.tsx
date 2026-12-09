@@ -31,12 +31,16 @@ export function NexhenLine({ addr, ready }: { addr: string; ready: boolean }) {
   if (!state?.installed) return null;
 
   const change = async (on: boolean) => {
+    const before = state;
+    // The switch moves at once; it goes back if the PS4 says no.
+    setState({ ...state, autoload: on });
     setBusy(true);
     setError("");
     logAction(`nexHEN autoload of the helper: ${on}`);
     try {
       setState(await setNexhenAutoload(addr, on));
     } catch (e) {
+      setState(before);
       setError(errorText(tr, e));
     } finally {
       setBusy(false);
