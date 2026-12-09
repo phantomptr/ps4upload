@@ -2574,6 +2574,7 @@ const fr: Translations = {
   activity_tab_tasks: "Tâches",
   activity_view_now: "En cours",
   activity_view_history: "Historique",
+  thanks_qr: "Code QR",
 };
 
 export default fr;

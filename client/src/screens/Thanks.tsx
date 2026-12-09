@@ -2,13 +2,14 @@
 // thank-you to the projects and people PS4Upload builds on, and the ways to support it (Ko-fi,
 // or crypto straight to the owner's wallet).
 
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { AtSign, Check, Code2, Coffee, Copy, Heart, MessageCircle, ShieldAlert, Users, Wallet } from "lucide-react";
 import { Card } from "../components/Card";
 import { HelpTabs } from "../components/HelpTabs";
 import { SupportButton } from "../components/SupportButton";
 import { openExternal } from "../lib/desktop";
-import { CRYPTO, DISCORD_URL, GITHUB_URL, X_HANDLE, X_URL, type CryptoAddress } from "../lib/support";
+import qrcode from "qrcode-generator";
+import { CRYPTO, DISCORD_URL, GITHUB_URL, X_HANDLE, X_URL } from "../lib/support";
 import { useTr } from "../state/lang";
 
 /** Names, the same in every language. */
@@ -67,21 +68,7 @@ export default function Thanks() {
               <SupportButton className="min-h-10 px-5 text-sm" />
             </div>
           </Card>
-          <Card className="flex flex-col gap-3">
-            <div>
-              <h3 className="text-sm font-semibold">{tr("thanks_crypto_title")}</h3>
-              <p className="text-xs text-[var(--color-muted)]">{tr("thanks_crypto_sub")}</p>
-            </div>
-            <ul className="flex flex-col gap-3" data-testid="thanks-crypto">
-              {CRYPTO.map((c) => (
-                <CryptoRow key={c.coin} c={c} />
-              ))}
-            </ul>
-            <p className="flex items-start gap-1.5 text-xs text-[var(--color-warn)]">
-              <ShieldAlert size={14} className="mt-px shrink-0" aria-hidden />
-              {tr("thanks_network_only")}
-            </p>
-          </Card>
+          <CryptoCard />
         </div>
         <p className="text-xs text-[var(--color-muted)]" data-testid="thanks-voluntary">
           {tr("thanks_voluntary")}
@@ -171,12 +158,68 @@ function LinkPill({ url, icon, children }: { url: string; icon: ReactNode; child
 }
 
 /** One coin: its network and address, and Copy (which takes the address exactly). */
-function CryptoRow({ c }: { c: CryptoAddress }) {
+/** Crypto like the sibling app: a tab per coin, its QR code and its address in groups of four. */
+function CryptoCard() {
+  const tr = useTr();
+  const [pick, setPick] = useState(CRYPTO[0].coin);
+  const c = CRYPTO.find((x) => x.coin === pick) ?? CRYPTO[0];
+  return (
+    <Card className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 className="text-sm font-semibold">{tr("thanks_crypto_title")}</h3>
+          <p className="text-xs text-[var(--color-muted)]">{tr("thanks_crypto_sub")}</p>
+        </div>
+        <div role="tablist" aria-label={tr("thanks_crypto_title")} className="flex gap-1 rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] p-1">
+          {CRYPTO.map((x) => {
+            const on = x.coin === pick;
+            return (
+              <button
+                key={x.coin}
+                type="button"
+                role="tab"
+                aria-selected={on}
+                onClick={() => setPick(x.coin)}
+                className="rounded-full px-3 py-1 text-xs font-semibold transition-colors"
+                style={on ? { background: x.color, color: "#fff", boxShadow: `0 4px 14px -6px ${x.color}` } : { color: "var(--color-muted)" }}
+              >
+                <span dir="ltr">{x.coin}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-start" role="tabpanel" data-testid="thanks-crypto">
+        <div className="shrink-0 rounded-2xl p-1.5" style={{ background: `linear-gradient(135deg, ${c.color}, color-mix(in srgb, ${c.color} 40%, transparent))` }}>
+          <Qr text={c.address} label={`${c.network} ${tr("thanks_qr")}`} />
+        </div>
+        <div className="min-w-0 flex-1 space-y-3">
+          <p className="text-xs text-[var(--color-muted)]">
+            <span className="font-semibold text-[var(--color-text)]" dir="ltr">
+              {c.coin}
+            </span>{" "}
+            {tr("thanks_network", { network: c.network })}
+          </p>
+          <Address value={c.address} />
+          <p className="flex items-start gap-1.5 text-xs text-[var(--color-warn)]">
+            <ShieldAlert size={14} className="mt-px shrink-0" aria-hidden />
+            {tr("thanks_network_only")}
+          </p>
+          {c.noTag && <p className="text-xs text-[var(--color-muted)]">{tr("thanks_xrp_no_tag")}</p>}
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+/** The address in groups of four (easier to check by eye); Copy takes it exactly. */
+function Address({ value }: { value: string }) {
   const tr = useTr();
   const [copied, setCopied] = useState(false);
+  const groups = value.match(/.{1,4}/g) ?? [value];
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(c.address);
+      await navigator.clipboard.writeText(value);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1500);
     } catch {
@@ -184,31 +227,45 @@ function CryptoRow({ c }: { c: CryptoAddress }) {
     }
   };
   return (
-    <li className="flex flex-col gap-1">
-      <span className="text-xs">
-        <span className="font-semibold" dir="ltr">
-          {c.coin}
-        </span>{" "}
-        <span className="text-[var(--color-muted)]">{tr("thanks_network", { network: c.network })}</span>
-      </span>
-      <div className="flex items-stretch gap-2">
-        <code
-          dir="ltr"
-          className="min-w-0 flex-1 select-all break-all rounded-[var(--radius-field)] border border-[var(--color-border)] px-3 py-2 font-mono text-[13px]"
-          data-testid="thanks-address"
-        >
-          {c.address}
-        </code>
-        <button
-          type="button"
-          onClick={() => void copy()}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-[var(--radius-field)] border border-[var(--color-border)] px-3 text-xs font-medium hover:bg-[var(--color-surface-raised)]"
-        >
-          {copied ? <Check size={14} className="text-[var(--color-good)]" aria-hidden /> : <Copy size={14} aria-hidden />}
-          {copied ? tr("thanks_copied") : tr("thanks_copy")}
-        </button>
-      </div>
-      {c.noTag && <span className="text-xs text-[var(--color-muted)]">{tr("thanks_xrp_no_tag")}</span>}
-    </li>
+    <div className="flex items-stretch gap-2">
+      <code
+        dir="ltr"
+        className="min-w-0 flex-1 select-all break-all rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 font-mono text-[13px] leading-relaxed"
+        data-testid="thanks-address"
+        aria-label={value}
+      >
+        {groups.map((g, i) => (
+          <span key={i} className={i % 2 ? "text-[var(--color-muted)]" : undefined}>
+            {g}
+          </span>
+        ))}
+      </code>
+      <button
+        type="button"
+        onClick={() => void copy()}
+        className="inline-flex shrink-0 items-center gap-1.5 rounded-[var(--radius-field)] border border-[var(--color-border)] px-3 text-xs font-medium hover:bg-[var(--color-surface-raised)]"
+      >
+        {copied ? <Check size={14} className="text-[var(--color-good)]" aria-hidden /> : <Copy size={14} aria-hidden />}
+        {copied ? tr("thanks_copied") : tr("thanks_copy")}
+      </button>
+    </div>
+  );
+}
+
+/** A QR code, dark on white (wallet cameras read it in either theme). */
+function Qr({ text, label }: { text: string; label: string }) {
+  const { path, n } = useMemo(() => {
+    const qr = qrcode(0, "M");
+    qr.addData(text);
+    qr.make();
+    const count = qr.getModuleCount();
+    let d = "";
+    for (let y = 0; y < count; y++) for (let x = 0; x < count; x++) if (qr.isDark(y, x)) d += `M${x + 3} ${y + 3}h1v1h-1z`;
+    return { path: d, n: count + 6 };
+  }, [text]);
+  return (
+    <svg viewBox={`0 0 ${n} ${n}`} role="img" aria-label={label} className="block h-36 w-36 rounded-xl bg-white" shapeRendering="crispEdges">
+      <path d={path} fill="#111" />
+    </svg>
   );
 }

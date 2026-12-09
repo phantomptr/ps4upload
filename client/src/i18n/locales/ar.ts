@@ -2574,6 +2574,7 @@ const ar: Translations = {
   activity_tab_tasks: "المهام",
   activity_view_now: "الآن",
   activity_view_history: "السجل",
+  thanks_qr: "رمز QR",
 };
 
 export default ar;

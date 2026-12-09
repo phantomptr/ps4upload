@@ -2574,6 +2574,7 @@ const ru: Translations = {
   activity_tab_tasks: "Задачи",
   activity_view_now: "Сейчас",
   activity_view_history: "История",
+  thanks_qr: "QR-код",
 };
 
 export default ru;

@@ -2574,6 +2574,7 @@ const ja: Translations = {
   activity_tab_tasks: "タスク",
   activity_view_now: "実行中",
   activity_view_history: "履歴",
+  thanks_qr: "QR コード",
 };
 
 export default ja;

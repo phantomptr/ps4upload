@@ -2574,6 +2574,7 @@ const bn: Translations = {
   activity_tab_tasks: "কাজ",
   activity_view_now: "এখন",
   activity_view_history: "ইতিহাস",
+  thanks_qr: "QR কোড",
 };
 
 export default bn;

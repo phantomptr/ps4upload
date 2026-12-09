@@ -2574,6 +2574,7 @@ const hi: Translations = {
   activity_tab_tasks: "कार्य",
   activity_view_now: "अभी",
   activity_view_history: "इतिहास",
+  thanks_qr: "QR कोड",
 };
 
 export default hi;

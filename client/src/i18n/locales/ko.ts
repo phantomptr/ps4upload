@@ -2574,6 +2574,7 @@ const ko: Translations = {
   activity_tab_tasks: "작업",
   activity_view_now: "진행 중",
   activity_view_history: "기록",
+  thanks_qr: "QR 코드",
 };
 
 export default ko;

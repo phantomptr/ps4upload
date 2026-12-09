@@ -2574,6 +2574,7 @@ const zhTW: Translations = {
   activity_tab_tasks: "工作",
   activity_view_now: "進行中",
   activity_view_history: "歷史記錄",
+  thanks_qr: "QR 碼",
 };
 
 export default zhTW;

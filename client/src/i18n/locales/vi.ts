@@ -2574,6 +2574,7 @@ const vi: Translations = {
   activity_tab_tasks: "Tác vụ",
   activity_view_now: "Đang chạy",
   activity_view_history: "Lịch sử",
+  thanks_qr: "Mã QR",
 };
 
 export default vi;

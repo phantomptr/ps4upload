@@ -2574,6 +2574,7 @@ const ptBR: Translations = {
   activity_tab_tasks: "Tarefas",
   activity_view_now: "Agora",
   activity_view_history: "Histórico",
+  thanks_qr: "Código QR",
 };
 
 export default ptBR;

@@ -2574,6 +2574,7 @@ const tr: Translations = {
   activity_tab_tasks: "Görevler",
   activity_view_now: "Şimdi",
   activity_view_history: "Geçmiş",
+  thanks_qr: "QR kodu",
 };
 
 export default tr;

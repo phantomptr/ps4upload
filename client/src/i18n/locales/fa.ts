@@ -2574,6 +2574,7 @@ const fa: Translations = {
   activity_tab_tasks: "کارها",
   activity_view_now: "اکنون",
   activity_view_history: "تاریخچه",
+  thanks_qr: "کد QR",
 };
 
 export default fa;

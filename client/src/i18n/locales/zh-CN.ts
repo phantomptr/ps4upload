@@ -2574,6 +2574,7 @@ const zhCN: Translations = {
   activity_tab_tasks: "任务",
   activity_view_now: "正在进行",
   activity_view_history: "历史记录",
+  thanks_qr: "二维码",
 };
 
 export default zhCN;

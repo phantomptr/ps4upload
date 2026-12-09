@@ -2574,6 +2574,7 @@ const hu: Translations = {
   activity_tab_tasks: "Feladatok",
   activity_view_now: "Most",
   activity_view_history: "Előzmények",
+  thanks_qr: "QR-kód",
 };
 
 export default hu;

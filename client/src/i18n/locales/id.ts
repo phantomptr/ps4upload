@@ -2574,6 +2574,7 @@ const id: Translations = {
   activity_tab_tasks: "Tugas",
   activity_view_now: "Sekarang",
   activity_view_history: "Riwayat",
+  thanks_qr: "Kode QR",
 };
 
 export default id;

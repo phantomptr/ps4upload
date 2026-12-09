@@ -2574,6 +2574,7 @@ const it: Translations = {
   activity_tab_tasks: "Attività",
   activity_view_now: "Ora",
   activity_view_history: "Cronologia",
+  thanks_qr: "Codice QR",
 };
 
 export default it;

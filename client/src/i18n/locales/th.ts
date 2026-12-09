@@ -2574,6 +2574,7 @@ const th: Translations = {
   activity_tab_tasks: "งาน",
   activity_view_now: "ตอนนี้",
   activity_view_history: "ประวัติ",
+  thanks_qr: "คิวอาร์โค้ด",
 };
 
 export default th;
