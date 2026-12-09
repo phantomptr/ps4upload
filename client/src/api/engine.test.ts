@@ -50,6 +50,7 @@ import {
   sendHelper,
   statPath,
   stopApp,
+  stopHelper,
   storageSummary,
   streamInstall,
   uninstall,
@@ -267,6 +268,13 @@ describe("v0.1 routes", () => {
       method: "POST",
       body: { addr: A, code: "1234" },
     });
+  });
+
+  it("stopping the helper posts to shutdown with the address", async () => {
+    const { calls, fetchImpl } = answering(200, '{"ok":true}');
+    await stopHelper(A, { fetchImpl });
+    expect(calls[0].url).toBe(`${ENGINE_URL}/api/ps4/shutdown?addr=${encodeURIComponent(A)}`);
+    expect(calls[0].method).toBe("POST");
   });
 
   it("list encodes the path and reads entries and more", async () => {
