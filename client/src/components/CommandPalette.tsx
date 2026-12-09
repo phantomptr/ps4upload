@@ -51,6 +51,7 @@ const NAV_KEYWORDS: Record<string, string[]> = {
   "/about": ["version", "license"],
   "/thanks": ["support", "donate"],
   "/changelog": ["changelog", "release notes", "version"],
+  "/settings?tab=app": ["check for updates", "update", "version", "release"],
 };
 
 function useCommands(close: () => void): PaletteCommand[] {
@@ -75,6 +76,7 @@ function useCommands(close: () => void): PaletteCommand[] {
       { to: "/library", key: "nav_library" },
       { to: "/go-live", key: "nav_go_live" },
       { to: "/more", key: "nav_more" },
+      { to: "/settings?tab=app", key: "update_title" },
     ];
     const screens = [...ALL_NAV_ITEMS, ...HELP_ITEMS.filter((i) => i.to !== "/faq"), ...others].map(
       (i): PaletteCommand => ({

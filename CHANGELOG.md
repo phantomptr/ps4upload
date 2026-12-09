@@ -6,6 +6,21 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Remote Play and captures.** The video and capture cards have smaller corners so the picture
+  and capture details stay visible. Game and package artwork keeps its rectangular shape.
+- **Connecting a PS4.** Setup explains that the ELF loader should be running on TCP port 9021
+  before you send the helper.
+- **Updates in Settings.** Check for a new version from the sidebar or More. The desktop app
+  verifies the download before installing it and waits for your work to finish. Pre-releases are
+  opt-in. Android can open its installer after downloading the update, iPhone links to the
+  matching download, and the web UI shows how to update Docker.
+
+These changes were not tested on a PS4.
+
+---
+
+## 0.0.3
+
 - **A clearer layout.** Games has On PS4, Collection and Library tabs, plus package tools in
   Workshop. Files and captures make it easier to select several items and see transfer progress.
   Remote Play has Go live, Settings has search, and phones group secondary screens under More.

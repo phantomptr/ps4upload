@@ -1,9 +1,7 @@
 //! `GET /api/update/check`: is a newer PS4Upload release out on GitHub?
 //!
-//! The engine asks GitHub's releases list (pre-releases included: every release is one for now)
-//! with a short timeout, and keeps the answer for an hour (a failure for two minutes), so opening
-//! the screen again does not ask again: GitHub allows 60 unsigned requests an hour per address.
-//! Nothing is downloaded or installed; the app links to the release page.
+//! Stable checks use GitHub's Latest release, the same source as the signed updater manifest.
+//! The release list remains available for clients checking prereleases. Each source is cached.
 
 use std::cmp::Ordering;
 use std::sync::Mutex;
@@ -34,8 +32,12 @@ const MAX_BODY: u64 = 2 << 20;
 /// The releases URL and the last answer.
 pub struct Updates {
     url: String,
-    last: Mutex<Option<(Instant, Result<Value, String>)>>,
+    stable_url: String,
+    last: UpdateCache,
+    stable: UpdateCache,
 }
+
+type UpdateCache = Mutex<Option<(Instant, Result<Value, String>)>>;
 
 impl Default for Updates {
     fn default() -> Self {
@@ -46,9 +48,12 @@ impl Default for Updates {
 impl Updates {
     /// A check against `url` (tests: a stand-in on loopback).
     pub fn new(url: &str) -> Updates {
+        let base = url.split('?').next().unwrap_or(url).trim_end_matches('/');
         Updates {
             url: url.to_string(),
+            stable_url: format!("{base}/latest"),
             last: Mutex::new(None),
+            stable: Mutex::new(None),
         }
     }
 }
@@ -153,20 +158,27 @@ pub fn newest_release(list: &Value) -> Option<Value> {
                 "url": page,
                 "prerelease": r["prerelease"].as_bool().unwrap_or(false),
                 "published_at": r["published_at"],
+                "assets": r["assets"].as_array().into_iter().flatten()
+                    .filter_map(|asset| asset["name"].as_str())
+                    .collect::<Vec<_>>(),
             })
         })
 }
 
-fn fetch(url: &str) -> Result<Value, String> {
+fn fetch(url: &str, stable: bool) -> Result<Value, String> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(TIMEOUT))
         .build()
         .into();
-    let text = agent
+    let response = agent
         .get(url)
         .header("Accept", "application/vnd.github+json")
         .header("User-Agent", &format!("ps4upload-engine/{VERSION}"))
-        .call()
+        .call();
+    if stable && matches!(response, Err(ureq::Error::StatusCode(404))) {
+        return Ok(json!([]));
+    }
+    let text = response
         .map_err(|e| format!("asking GitHub for the releases: {e}"))?
         .body_mut()
         .with_config()
@@ -175,49 +187,52 @@ fn fetch(url: &str) -> Result<Value, String> {
         .map_err(|e| format!("reading GitHub's answer: {e}"))?;
     let list: Value =
         serde_json::from_str(&text).map_err(|e| format!("reading GitHub's answer: {e}"))?;
-    if !list.is_array() {
-        return Err("GitHub's answer is not a list of releases".into());
+    match (stable, list) {
+        (true, r) if r.is_object() && r["prerelease"] == false => Ok(json!([r])),
+        (false, r) if r.is_array() => Ok(r),
+        _ => Err("GitHub's answer does not match the requested release channel".into()),
     }
-    Ok(list)
 }
 
 #[derive(Deserialize)]
 pub struct CheckQuery {
     /// Ask GitHub again unless the last answer is under 30 s old.
     refresh: Option<String>,
+    channel: Option<String>,
 }
 
-/// `GET /api/update/check[?refresh=1]` → `{ok, current, latest, newer, url, prerelease,
+/// `GET /api/update/check` with optional `refresh=1` and `channel=stable` → `{ok, current, latest, newer, url, prerelease,
 /// published_at, checked_at}` (`latest` null when nothing is published); GitHub unreachable:
 /// 502 `unreachable`.
 pub async fn check(State(st): State<AppState>, Query(q): Query<CheckQuery>) -> Response {
     let refresh = q.refresh.is_some_and(|v| v == "1" || v == "true");
+    let stable = q.channel.as_deref() == Some("stable");
     let updates = st.updates.clone();
-    let cached = updates
-        .last
-        .lock()
-        .ok()
-        .and_then(|g| g.clone())
-        .filter(|(at, r)| {
-            let keep = match (refresh, r.is_ok()) {
-                (true, _) => REFRESH_MIN,
-                (false, true) => KEEP_OK,
-                (false, false) => KEEP_FAILED,
-            };
-            at.elapsed() < keep
-        });
+    let (url, cache) = if stable {
+        (&updates.stable_url, &updates.stable)
+    } else {
+        (&updates.url, &updates.last)
+    };
+    let cached = cache.lock().ok().and_then(|g| g.clone()).filter(|(at, r)| {
+        let keep = match (refresh, r.is_ok()) {
+            (true, _) => REFRESH_MIN,
+            (false, true) => KEEP_OK,
+            (false, false) => KEEP_FAILED,
+        };
+        at.elapsed() < keep
+    });
     let (at, result) = match cached {
         Some(c) => c,
         None => {
-            let url = updates.url.clone();
-            let r = tokio::task::spawn_blocking(move || fetch(&url))
+            let url = url.clone();
+            let r = tokio::task::spawn_blocking(move || fetch(&url, stable))
                 .await
                 .unwrap_or_else(|e| Err(e.to_string()));
             if let Err(e) = &r {
                 ps4upload_core::clog!(Warn, "update", "update check failed: {e}");
             }
             let now = Instant::now();
-            if let Ok(mut g) = updates.last.lock() {
+            if let Ok(mut g) = cache.lock() {
                 *g = Some((now, r.clone()));
             }
             (now, r)
@@ -240,11 +255,12 @@ pub async fn check(State(st): State<AppState>, Query(q): Query<CheckQuery>) -> R
         "url": RELEASES_PAGE,
         "prerelease": false,
         "published_at": null,
+        "assets": [],
         "checked_at": checked_at,
     });
     if let Some(r) = newest_release(&list) {
         let newer = r["latest"].as_str().is_some_and(|l| is_newer(VERSION, l));
-        for k in ["latest", "url", "prerelease", "published_at"] {
+        for k in ["latest", "url", "prerelease", "published_at", "assets"] {
             out[k] = r[k].clone();
         }
         out["newer"] = json!(newer);

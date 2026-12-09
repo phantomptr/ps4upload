@@ -3935,7 +3935,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-ava1"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "ava1",
  "bzip2",
@@ -3954,7 +3954,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-core"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "anyhow",
  "if-addrs",
@@ -3964,13 +3964,14 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-desktop"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "libc",
  "ps4upload-core",
  "ps4upload-engine",
  "serde",
  "serde_json",
+ "sha2",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
@@ -3979,11 +3980,12 @@ dependencies = [
  "tauri-plugin-opener",
  "tauri-plugin-updater",
  "tokio",
+ "ureq",
 ]
 
 [[package]]
 name = "ps4upload-engine"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "aes-gcm",
  "anyhow",
@@ -4023,7 +4025,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-fpkg"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "aes",
  "flate2",
@@ -4038,7 +4040,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-rp"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "aes",
  "aes-gcm",

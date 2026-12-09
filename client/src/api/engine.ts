@@ -378,19 +378,33 @@ export interface UpdateCheck {
   newer: boolean;
   /** Its release page (always under the project's GitHub releases). */
   url: string;
+  prerelease?: boolean;
+  assets?: string[];
 }
+
+export type UpdateChannel = "stable" | "prerelease";
 
 /** Whether a newer PS4Upload release is out (the engine asks GitHub and keeps the answer for an
  *  hour; `refresh` asks again unless it asked in the last 30 s). */
-export async function checkForUpdate(refresh = false, opts?: RequestOptions): Promise<UpdateCheck> {
+export async function checkForUpdate(
+  refresh = false,
+  opts?: RequestOptions,
+  channel: UpdateChannel = "stable",
+): Promise<UpdateCheck> {
+  const query = new URLSearchParams({ channel });
+  if (refresh) query.set("refresh", "1");
   const json = obj(
-    await request(`/api/update/check${refresh ? "?refresh=1" : ""}`, { timeoutMs: 20000, ...opts }),
+    await request(`/api/update/check?${query}`, { timeoutMs: 20000, ...opts }),
   );
+  const prerelease = json.prerelease === true;
+  const allowed = channel === "prerelease" || !prerelease;
   return {
     current: typeof json.current === "string" ? json.current : "",
-    latest: typeof json.latest === "string" && json.latest ? json.latest : null,
-    newer: json.newer === true,
+    latest: allowed && typeof json.latest === "string" && json.latest ? json.latest : null,
+    newer: allowed && json.newer === true,
     url: typeof json.url === "string" ? json.url : "",
+    prerelease,
+    assets: Array.isArray(json.assets) ? json.assets.filter((name): name is string => typeof name === "string") : [],
   };
 }
 

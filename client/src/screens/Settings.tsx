@@ -5,6 +5,7 @@ import { Card, EmptyState, PageHeader } from "../components";
 import { Tabs, tabId } from "../components/Tabs";
 import { Toggle } from "../components/Toggle";
 import { AccessibilitySettings } from "../components/settings/AccessibilitySettings";
+import { AppUpdatesCard } from "../components/settings/AppUpdatesCard";
 import { BackupSettings } from "../components/settings/BackupSettings";
 import { ExperimentalSettings } from "../components/settings/ExperimentalSettings";
 import { MinionSettings } from "../components/settings/MinionSettings";
@@ -116,6 +117,7 @@ export default function Settings() {
 function useEntries(): Entry[] {
   const desktop = isDesktopApp();
   return [
+    { id: "updates", tab: "app", titleKey: "update_title", words: ["update", "version", "release"], node: <AppUpdatesCard /> },
     { id: "language", tab: "app", titleKey: "language", words: ["language"], node: <LanguageCard /> },
     { id: "theme", tab: "app", titleKey: "theme_title", words: ["dark", "light", "theme"], node: <ThemeCard /> },
     { id: "scale", tab: "app", titleKey: "ui_scale_title", words: ["size", "zoom", "font"], node: <ScaleCard /> },

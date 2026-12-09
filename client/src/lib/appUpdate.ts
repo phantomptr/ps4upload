@@ -1,9 +1,7 @@
 /**
  * Installing an update from inside the app, on a computer. Tauri's updater plugin reads
- * https://github.com/phantomptr/ps4upload/releases/latest/download/latest.json (only a release
- * marked as the latest is there, never a test version still being tried) and installs only a file
- * signed with PS4Upload's key (plugins.updater.pubkey in tauri.conf.json). The engine's check
- * (What's new) says whether a newer version exists; this is what installs it.
+ * the manifest of GitHub's Latest release or the selected preview tag. The same plugin verifies
+ * the package with PS4Upload's key (plugins.updater.pubkey in tauri.conf.json) on both channels.
  *
  * Phones and the browser page have no updater: `canInstallUpdates()` is false there and the page
  * links to the release instead.
@@ -15,11 +13,12 @@ import { isPhoneApp } from "./pickedFiles";
 export type InstallProgress =
   | { state: "checking" }
   | { state: "downloading"; percent: number | null }
-  | { state: "restarting" };
+  | { state: "restarting" }
+  | { state: "android-confirm" };
 
 /** The outcome of `installUpdate`: "none" when latest.json offers no newer version (the newer
  *  release is a test version, or this copy has no file in it). */
-export type InstallResult = "none" | "installed";
+export type InstallResult = "none" | "busy" | "installed";
 
 type DownloadEvent =
   | { event: "Started"; data: { contentLength?: number } }
@@ -28,16 +27,24 @@ type DownloadEvent =
 
 interface FoundUpdate {
   version: string;
-  downloadAndInstall(onEvent?: (e: DownloadEvent) => void): Promise<void>;
+  download(onEvent?: (e: DownloadEvent) => void): Promise<void>;
+  install(): Promise<void>;
+  close(): Promise<void>;
 }
 
 export interface UpdateDeps {
-  check(): Promise<FoundUpdate | null>;
+  check(preview?: string): Promise<FoundUpdate | null>;
   relaunch(): Promise<void>;
 }
 
 const tauriDeps: UpdateDeps = {
-  check: async () => (await import("@tauri-apps/plugin-updater")).check({ timeout: 30000 }),
+  check: async (preview) => {
+    const { check, Update } = await import("@tauri-apps/plugin-updater");
+    if (!preview) return check({ timeout: 30000 });
+    const { invoke } = await import("@tauri-apps/api/core");
+    const metadata = await invoke<ConstructorParameters<typeof Update>[0] | null>("check_preview", { version: preview });
+    return metadata ? new Update(metadata) : null;
+  },
   relaunch: async () => (await import("@tauri-apps/api/core")).invoke("app_relaunch"),
 };
 
@@ -66,7 +73,7 @@ export function progressTracker(report: (p: InstallProgress) => void): (e: Downl
         report({ state: "downloading", percent });
       }
     } else {
-      report({ state: "downloading", percent: 100 });
+      if (last !== 100 && total > 0) report({ state: "downloading", percent: 100 });
     }
   };
 }
@@ -77,11 +84,19 @@ export function progressTracker(report: (p: InstallProgress) => void): (e: Downl
 export async function installUpdate(
   report: (p: InstallProgress) => void,
   deps: UpdateDeps = tauriDeps,
+  release?: { version: string; prerelease: boolean; idle: () => boolean | Promise<boolean> },
 ): Promise<InstallResult> {
   report({ state: "checking" });
-  const update = await deps.check();
+  const update = await deps.check(release?.prerelease ? release.version : undefined);
   if (!update) return "none";
-  await update.downloadAndInstall(progressTracker(report));
+  try {
+    if (release && update.version !== release.version) return "none";
+    await update.download(progressTracker(report));
+    if (release && !(await release.idle())) return "busy";
+    await update.install();
+  } finally {
+    await update.close().catch(() => {});
+  }
   report({ state: "restarting" });
   await deps.relaunch();
   return "installed";

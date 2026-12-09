@@ -8,6 +8,8 @@ release (TAG_VERSION, when set), has another home-screen name, or its binary is 
 usage: verify-ios-ipa.py <destination.ipa>
        verify-ios-ipa.py --self-test        (scripts/release/mobile-scripts.test.mjs)
 """
+from __future__ import annotations
+
 import os
 import plistlib
 import shutil
