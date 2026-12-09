@@ -500,7 +500,7 @@ function CaptureCard({
   return (
     <li
       className={clsx(
-        "flex flex-col overflow-hidden rounded-[var(--radius-control)] border bg-[var(--color-surface)]",
+        "flex flex-col overflow-hidden rounded-[var(--radius-card)] border bg-[var(--color-surface)]",
         picked ? "border-[var(--color-accent-bright)]" : "border-[var(--color-border)]",
       )}
     >
@@ -620,7 +620,7 @@ function CaptureViewer({
   return (
     <Dialog title={cap.name} onClose={onClose} wide>
       <div className="flex flex-col gap-3" data-testid="capture-viewer">
-        <div className="flex max-h-[70dvh] items-center justify-center overflow-hidden rounded-[var(--radius-control)] bg-black">
+        <div className="flex max-h-[70dvh] items-center justify-center overflow-hidden rounded-[var(--radius-card)] bg-black">
           {cap.kind === "video" ? (
             <video key={cap.path} src={captureFileUrl(addr, cap.path)} controls className="max-h-[70dvh] w-full" />
           ) : broken ? (

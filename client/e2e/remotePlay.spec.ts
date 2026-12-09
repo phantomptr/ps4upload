@@ -45,7 +45,9 @@ test("the passcode, the PS4's keyboard and the controller setup", async ({ page 
   });
   await openScreen(page, "/play", "Remote Play");
   await page.getByRole("button", { name: "Show the stream" }).click();
-  await expect(page.getByTestId("rp-stream")).toBeVisible();
+  const stream = page.getByTestId("rp-stream");
+  await expect(stream).toBeVisible();
+  await expect(stream).toHaveCSS("border-radius", "14px");
   await expect.poll(() => connected).toBe(true);
 
   // The PS4 asks for the passcode: the box takes four digits and sends them on.

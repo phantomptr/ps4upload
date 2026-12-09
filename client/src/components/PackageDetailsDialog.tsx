@@ -124,7 +124,7 @@ function DetailsBody({ d, firmware }: { d: PackageDetails; firmware?: string }) 
 /** The icon inside the package, else the title's initials. */
 export function PackageIcon({ path, hasIcon, name, size = "h-16 w-16" }: { path: string; hasIcon: boolean; name: string; size?: string }) {
   const [failed, setFailed] = useState(false);
-  const box = clsx(size, "shrink-0 overflow-hidden rounded-[var(--radius-control)] bg-[var(--color-surface-3)]");
+  const box = clsx(size, "shrink-0 overflow-hidden rounded-[var(--radius-field)] bg-[var(--color-surface-3)]");
   if (!hasIcon || failed) {
     return (
       <span className={clsx(box, "flex items-center justify-center text-xs font-semibold text-[var(--color-muted)]")} aria-hidden>

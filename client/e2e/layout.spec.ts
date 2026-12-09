@@ -25,3 +25,20 @@ for (const theme of ["dark", "light"] as const) {
     await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
   });
 }
+
+for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844 }]) {
+  test(`capture cards and previews keep their corners at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await seedConsole(page);
+    await mockEngine(page);
+    await openScreen(page, "/captures", "Screenshots & clips");
+
+    await page.getByRole("button", { name: "Video clips" }).click();
+    const open = page.getByRole("button", { name: "Open clip.mp4" });
+    const card = page.getByRole("listitem").filter({ has: open });
+    await expect(card).toHaveCSS("border-radius", "14px");
+    await open.click();
+    const preview = page.getByTestId("capture-viewer").locator("div:has(> video)");
+    await expect(preview).toHaveCSS("border-radius", "14px");
+  });
+}

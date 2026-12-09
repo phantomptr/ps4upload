@@ -582,7 +582,7 @@ function StreamView({
             onContextMenu={(e) => {
               if (prefs.mouseTouchpad) e.preventDefault();
             }}
-            className="relative w-full overflow-hidden rounded-[var(--radius-control)] bg-black outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent-bright)]"
+            className="relative w-full overflow-hidden rounded-[var(--radius-card)] bg-black outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent-bright)] fullscreen:rounded-none"
           >
             <canvas
               ref={canvas}

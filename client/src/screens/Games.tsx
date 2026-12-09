@@ -221,7 +221,7 @@ function GamesView({ addr }: { addr: string }) {
               <button
                 type="button"
                 onClick={() => setOpen(g)}
-                className="flex w-full flex-col gap-2 rounded-[var(--radius-control)] p-2 text-start transition-colors hover:bg-[var(--color-surface-2)] focus-visible:bg-[var(--color-surface-2)]"
+                className="flex w-full flex-col gap-2 rounded-[var(--radius-card)] p-2 text-start transition-colors hover:bg-[var(--color-surface-2)] focus-visible:bg-[var(--color-surface-2)]"
               >
                 <GameIcon
                   addr={addr}
@@ -273,7 +273,7 @@ function GameIcon({
 }) {
   const [failed, setFailed] = useState(false);
   const box = clsx(
-    "overflow-hidden rounded-[var(--radius-control)] bg-[var(--color-surface-3)]",
+    "overflow-hidden rounded-[var(--radius-field)] bg-[var(--color-surface-3)]",
     className,
   );
   if (failed) {
