@@ -2633,6 +2633,10 @@ const vi: Translations = {
   br_range_6h: "6 giờ qua",
   br_range_24h: "24 giờ qua",
   br_range_7d: "7 ngày qua",
+  rp_volume: "Âm lượng",
+  rp_mute: "Tắt tiếng",
+  rp_unmute: "Bật âm thanh",
+  rp_fps_label: "{fps} hình mỗi giây",
 };
 
 export default vi;

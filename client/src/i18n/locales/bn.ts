@@ -2633,6 +2633,10 @@ const bn: Translations = {
   br_range_6h: "শেষ ৬ ঘণ্টা",
   br_range_24h: "শেষ ২৪ ঘণ্টা",
   br_range_7d: "শেষ ৭ দিন",
+  rp_volume: "ভলিউম",
+  rp_mute: "মিউট",
+  rp_unmute: "শব্দ চালু করুন",
+  rp_fps_label: "প্রতি সেকেন্ডে {fps}টি ছবি",
 };
 
 export default bn;

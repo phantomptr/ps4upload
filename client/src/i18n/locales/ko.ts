@@ -2633,6 +2633,10 @@ const ko: Translations = {
   br_range_6h: "최근 6시간",
   br_range_24h: "최근 24시간",
   br_range_7d: "최근 7일",
+  rp_volume: "볼륨",
+  rp_mute: "음소거",
+  rp_unmute: "소리 켜기",
+  rp_fps_label: "초당 {fps}장",
 };
 
 export default ko;

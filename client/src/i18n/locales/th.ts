@@ -2633,6 +2633,10 @@ const th: Translations = {
   br_range_6h: "6 ชั่วโมงล่าสุด",
   br_range_24h: "24 ชั่วโมงล่าสุด",
   br_range_7d: "7 วันล่าสุด",
+  rp_volume: "ระดับเสียง",
+  rp_mute: "ปิดเสียง",
+  rp_unmute: "เปิดเสียง",
+  rp_fps_label: "{fps} ภาพต่อวินาที",
 };
 
 export default th;

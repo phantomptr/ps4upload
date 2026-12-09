@@ -2633,6 +2633,10 @@ const ru: Translations = {
   br_range_6h: "Последние 6 часов",
   br_range_24h: "Последние 24 часа",
   br_range_7d: "Последние 7 дней",
+  rp_volume: "Громкость",
+  rp_mute: "Выключить звук",
+  rp_unmute: "Включить звук",
+  rp_fps_label: "{fps} кадров в секунду",
 };
 
 export default ru;

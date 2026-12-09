@@ -2633,6 +2633,10 @@ const ja: Translations = {
   br_range_6h: "過去 6 時間",
   br_range_24h: "過去 24 時間",
   br_range_7d: "過去 7 日",
+  rp_volume: "音量",
+  rp_mute: "ミュート",
+  rp_unmute: "音を出す",
+  rp_fps_label: "毎秒 {fps} 枚",
 };
 
 export default ja;

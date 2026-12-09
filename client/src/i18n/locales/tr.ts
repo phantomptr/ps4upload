@@ -2633,6 +2633,10 @@ const tr: Translations = {
   br_range_6h: "Son 6 saat",
   br_range_24h: "Son 24 saat",
   br_range_7d: "Son 7 gün",
+  rp_volume: "Ses düzeyi",
+  rp_mute: "Sesi kapat",
+  rp_unmute: "Sesi aç",
+  rp_fps_label: "Saniyede {fps} kare",
 };
 
 export default tr;

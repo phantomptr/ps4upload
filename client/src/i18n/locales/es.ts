@@ -2633,6 +2633,10 @@ const es: Translations = {
   br_range_6h: "Últimas 6 horas",
   br_range_24h: "Últimas 24 horas",
   br_range_7d: "Últimos 7 días",
+  rp_volume: "Volumen",
+  rp_mute: "Silenciar",
+  rp_unmute: "Activar el sonido",
+  rp_fps_label: "{fps} imágenes por segundo",
 };
 
 export default es;

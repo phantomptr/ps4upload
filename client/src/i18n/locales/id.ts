@@ -2633,6 +2633,10 @@ const id: Translations = {
   br_range_6h: "6 jam terakhir",
   br_range_24h: "24 jam terakhir",
   br_range_7d: "7 hari terakhir",
+  rp_volume: "Volume",
+  rp_mute: "Bisukan",
+  rp_unmute: "Nyalakan suara",
+  rp_fps_label: "{fps} gambar per detik",
 };
 
 export default id;

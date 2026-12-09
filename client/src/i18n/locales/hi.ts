@@ -2633,6 +2633,10 @@ const hi: Translations = {
   br_range_6h: "पिछले 6 घंटे",
   br_range_24h: "पिछले 24 घंटे",
   br_range_7d: "पिछले 7 दिन",
+  rp_volume: "वॉल्यूम",
+  rp_mute: "म्यूट करें",
+  rp_unmute: "आवाज़ चालू करें",
+  rp_fps_label: "प्रति सेकंड {fps} चित्र",
 };
 
 export default hi;

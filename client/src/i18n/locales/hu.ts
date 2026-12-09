@@ -2633,6 +2633,10 @@ const hu: Translations = {
   br_range_6h: "Utolsó 6 óra",
   br_range_24h: "Utolsó 24 óra",
   br_range_7d: "Utolsó 7 nap",
+  rp_volume: "Hangerő",
+  rp_mute: "Némítás",
+  rp_unmute: "Hang bekapcsolása",
+  rp_fps_label: "{fps} kép másodpercenként",
 };
 
 export default hu;

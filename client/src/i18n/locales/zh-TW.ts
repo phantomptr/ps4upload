@@ -2633,6 +2633,10 @@ const zhTW: Translations = {
   br_range_6h: "最近 6 小時",
   br_range_24h: "最近 24 小時",
   br_range_7d: "最近 7 天",
+  rp_volume: "音量",
+  rp_mute: "靜音",
+  rp_unmute: "開啟聲音",
+  rp_fps_label: "每秒 {fps} 幀",
 };
 
 export default zhTW;

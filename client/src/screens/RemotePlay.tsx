@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type PointerEvent } from "react";
 import { useSearchParams } from "react-router";
-import { Camera, Gamepad2, Keyboard, ListChecks, Loader2, Maximize, PictureInPicture2, Play, Power, Radio, Square, Trash2 } from "lucide-react";
+import { Camera, Gamepad2, Keyboard, ListChecks, Loader2, Maximize, PictureInPicture2, Play, Power, Radio, Square, Trash2, Volume2, VolumeX } from "lucide-react";
 import {
   rpForget,
   rpRegister,
@@ -25,11 +25,17 @@ import { nextKeyboard, type RpKeyboardState } from "../lib/rpKeyboard";
 import { KEY_HELP } from "../lib/rpPad";
 import { RpStream, canDecodeVideo } from "../lib/rpStream";
 import { pressesPad, touchAt } from "../lib/rpTouch";
+import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
 import { useTvMode } from "../state/tvMode";
 import { GoLivePanel } from "./GoLive";
 import { ControllerSetup, KeyboardBox, PairAttempts, PasscodeBox, StatusFailed } from "./RemotePlayParts";
+
+/** Remote Play's sound level, 0 to 1, kept between sessions. */
+/** The frame-rate unit, the same in every language. */
+const FPS_UNIT = "fps";
+const RP_VOLUME_KEY = "ps4upload.rp.volume.v1";
 
 const fieldClass =
   "min-h-10 rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm placeholder:text-[var(--color-muted)]";
@@ -451,6 +457,22 @@ function StreamView({
   const [keyboard, setKeyboard] = useState<RpKeyboardState | null>(null);
   const [prefs, setPrefs] = useState<ControllerPrefs>(loadControllerPrefs);
   const [note, setNote] = useState("");
+  const [volume, setVolumeState] = useState(() => {
+    const v = Number(safeGetItem(RP_VOLUME_KEY));
+    return Number.isFinite(v) && safeGetItem(RP_VOLUME_KEY) !== null ? Math.min(1, Math.max(0, v)) : 1;
+  });
+  const [fps, setFps] = useState(0);
+  const setVolume = (v: number) => {
+    setVolumeState(v);
+    safeSetItem(RP_VOLUME_KEY, String(v));
+    stream.current?.setVolume(v);
+  };
+  // The frame-rate readout, once a second while the picture shows.
+  useEffect(() => {
+    if (!picture) return;
+    const t = setInterval(() => setFps(stream.current?.framesPerSecond() ?? 0), 1000);
+    return () => clearInterval(t);
+  }, [picture]);
   const endedRef = useRef(onEnded);
   useEffect(() => {
     endedRef.current = onEnded;
@@ -476,6 +498,8 @@ function StreamView({
     });
     stream.current = s;
     s.setControllerPrefs(loadControllerPrefs());
+    const saved = safeGetItem(RP_VOLUME_KEY);
+    if (saved !== null && Number.isFinite(Number(saved))) s.setVolume(Number(saved));
     s.open();
     return () => {
       s.close();
@@ -603,6 +627,33 @@ function StreamView({
           <Square className="h-4 w-4" aria-hidden />
           {tr("rp_stop")}
         </Button>
+      )}
+      <label className="inline-flex items-center gap-2 text-xs" title={tr("rp_volume")}>
+        <button
+          type="button"
+          className="icon-orb-button h-8 w-8"
+          aria-label={volume > 0 ? tr("rp_mute") : tr("rp_unmute")}
+          aria-pressed={volume === 0}
+          onClick={() => setVolume(volume > 0 ? 0 : 1)}
+        >
+          {volume > 0 ? <Volume2 className="h-4 w-4" aria-hidden /> : <VolumeX className="h-4 w-4" aria-hidden />}
+        </button>
+        <input
+          type="range"
+          min={0}
+          max={100}
+          step={5}
+          value={Math.round(volume * 100)}
+          onChange={(e) => setVolume(Number(e.target.value) / 100)}
+          aria-label={tr("rp_volume")}
+          className="w-24 accent-[var(--color-accent)]"
+          data-testid="rp-volume"
+        />
+      </label>
+      {picture && (
+        <span className="chip min-h-8 px-3 font-mono text-xs" data-testid="rp-fps" aria-label={tr("rp_fps_label", { fps })}>
+          {`${fps} ${FPS_UNIT}`}
+        </span>
       )}
       <span className="text-xs text-[var(--color-muted)]">{tr("rp_input_note")}</span>
     </div>

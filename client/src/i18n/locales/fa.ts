@@ -2633,6 +2633,10 @@ const fa: Translations = {
   br_range_6h: "۶ ساعت گذشته",
   br_range_24h: "۲۴ ساعت گذشته",
   br_range_7d: "۷ روز گذشته",
+  rp_volume: "صدا",
+  rp_mute: "بی‌صدا",
+  rp_unmute: "روشن کردن صدا",
+  rp_fps_label: "{fps} تصویر در ثانیه",
 };
 
 export default fa;

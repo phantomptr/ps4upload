@@ -2633,6 +2633,10 @@ const ptBR: Translations = {
   br_range_6h: "Últimas 6 horas",
   br_range_24h: "Últimas 24 horas",
   br_range_7d: "Últimos 7 dias",
+  rp_volume: "Volume",
+  rp_mute: "Silenciar",
+  rp_unmute: "Ligar o som",
+  rp_fps_label: "{fps} imagens por segundo",
 };
 
 export default ptBR;
