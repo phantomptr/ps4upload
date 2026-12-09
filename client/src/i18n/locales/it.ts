@@ -2706,6 +2706,9 @@ const it: Translations = {
   power_off_sent: "La PS4 si sta spegnendo.",
   files_pick_to_upload: "Scegli file o cartelle da caricare",
   notifications_intro: "Cosa ti ha segnalato l'app, i messaggi mostrati sullo schermo della PS4 e come vieni avvisato.",
+  rp_ctrl_mouse_aim: "Il mouse mira",
+  rp_ctrl_mouse_aim_hint: "Fai clic sull'immagine per bloccarvi il mouse: muoverlo gira la levetta destra, il tasto sinistro è R2 e il destro L2. Esc rilascia il mouse. Non ancora provato su una PS4.",
+  rp_ctrl_mouse_speed: "Velocità del mouse",
 };
 
 export default it;

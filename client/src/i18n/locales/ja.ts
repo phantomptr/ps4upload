@@ -2706,6 +2706,9 @@ const ja: Translations = {
   power_off_sent: "PS4 の電源を切っています。",
   files_pick_to_upload: "アップロードするファイルかフォルダーを選んでください",
   notifications_intro: "アプリからのお知らせ、PS4 の画面に出したメッセージ、通知の受け取り方。",
+  rp_ctrl_mouse_aim: "マウスで狙う",
+  rp_ctrl_mouse_aim_hint: "画像をクリックするとマウスが固定されます。動かすと右スティック、左ボタンは R2、右ボタンは L2。Esc で解除。PS4 ではまだ試していません。",
+  rp_ctrl_mouse_speed: "マウスの速さ",
 };
 
 export default ja;

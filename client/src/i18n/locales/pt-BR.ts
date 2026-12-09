@@ -2706,6 +2706,9 @@ const ptBR: Translations = {
   power_off_sent: "O PS4 está desligando.",
   files_pick_to_upload: "Escolha arquivos ou pastas para enviar",
   notifications_intro: "O que o app avisou, as mensagens que ele mostrou na tela do PS4 e como você é avisado.",
+  rp_ctrl_mouse_aim: "O mouse mira",
+  rp_ctrl_mouse_aim_hint: "Clique na imagem para prender o mouse: movê-lo gira o analógico direito, o botão esquerdo é R2 e o direito L2. Esc solta o mouse. Ainda não testado em um PS4.",
+  rp_ctrl_mouse_speed: "Velocidade do mouse",
 };
 
 export default ptBR;

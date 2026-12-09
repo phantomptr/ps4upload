@@ -2706,6 +2706,9 @@ const ar: Translations = {
   power_off_sent: "يجري إيقاف تشغيل PS4.",
   files_pick_to_upload: "اختر ملفات أو مجلدات لرفعها",
   notifications_intro: "ما أخبرك به التطبيق، والرسائل التي وضعها على شاشة PS4، وكيف تُبلَّغ.",
+  rp_ctrl_mouse_aim: "الفأرة للتصويب",
+  rp_ctrl_mouse_aim_hint: "انقر الصورة لتثبيت الفأرة عليها: تحريكها يحرك العصا اليمنى، والزر الأيسر R2 والأيمن L2. Esc يحرر الفأرة. لم يُجرَّب على PS4 بعد.",
+  rp_ctrl_mouse_speed: "سرعة الفأرة",
 };
 
 export default ar;

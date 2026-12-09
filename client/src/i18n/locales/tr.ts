@@ -2706,6 +2706,9 @@ const tr: Translations = {
   power_off_sent: "PS4 kapanıyor.",
   files_pick_to_upload: "Yüklenecek dosya ya da klasör seç",
   notifications_intro: "Uygulamanın sana söyledikleri, PS4 ekranına koyduğu mesajlar ve nasıl bildirim alacağın.",
+  rp_ctrl_mouse_aim: "Fareyle nişan al",
+  rp_ctrl_mouse_aim_hint: "Fareyi resme kilitlemek için resme tıkla: hareket sağ çubuğu çevirir, sol tuş R2, sağ tuş L2'dir. Esc fareyi bırakır. Henüz bir PS4'te denenmedi.",
+  rp_ctrl_mouse_speed: "Fare hızı",
 };
 
 export default tr;

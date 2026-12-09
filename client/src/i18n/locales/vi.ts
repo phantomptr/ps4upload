@@ -2706,6 +2706,9 @@ const vi: Translations = {
   power_off_sent: "PS4 đang tắt.",
   files_pick_to_upload: "Chọn tệp hoặc thư mục để tải lên",
   notifications_intro: "Những gì ứng dụng báo, các thông báo trên màn hình PS4 và cách bạn được báo.",
+  rp_ctrl_mouse_aim: "Chuột để ngắm",
+  rp_ctrl_mouse_aim_hint: "Nhấp vào hình để khóa chuột: di chuột xoay cần phải, nút trái là R2, nút phải là L2. Esc thả chuột. Chưa thử trên PS4.",
+  rp_ctrl_mouse_speed: "Tốc độ chuột",
 };
 
 export default vi;

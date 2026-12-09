@@ -2706,6 +2706,9 @@ const th: Translations = {
   power_off_sent: "PS4 กำลังปิด",
   files_pick_to_upload: "เลือกไฟล์หรือโฟลเดอร์ที่จะอัปโหลด",
   notifications_intro: "สิ่งที่แอปแจ้ง ข้อความที่แสดงบนหน้าจอ PS4 และวิธีแจ้งเตือนคุณ",
+  rp_ctrl_mouse_aim: "ใช้เมาส์เล็ง",
+  rp_ctrl_mouse_aim_hint: "คลิกภาพเพื่อล็อกเมาส์: ขยับเมาส์จะหมุนสติ๊กขวา ปุ่มซ้ายคือ R2 ปุ่มขวาคือ L2 กด Esc เพื่อปล่อยเมาส์ ยังไม่ได้ลองบน PS4",
+  rp_ctrl_mouse_speed: "ความเร็วเมาส์",
 };
 
 export default th;

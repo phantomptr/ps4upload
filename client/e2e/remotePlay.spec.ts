@@ -102,5 +102,12 @@ test("the passcode, the PS4's keyboard and the controller setup", async ({ page 
   expect(
     await page.evaluate(() => JSON.parse(window.localStorage.getItem("ps4upload.rp.controller.v1") ?? "{}").mouseTouchpad),
   ).toBe(true);
+  // Mouse aim: one mouse mode at a time, with its speed.
+  await page.getByTestId("rp-mouse-aim").check();
+  await expect(page.getByTestId("rp-mouse-touchpad")).not.toBeChecked();
+  await expect(setup.getByText("Mouse speed")).toBeVisible();
+  expect(
+    await page.evaluate(() => JSON.parse(window.localStorage.getItem("ps4upload.rp.controller.v1") ?? "{}").mouseAim),
+  ).toBe(true);
   expect(errors).toEqual([]);
 });

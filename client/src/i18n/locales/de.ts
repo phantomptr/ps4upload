@@ -2706,6 +2706,9 @@ const de: Translations = {
   power_off_sent: "Die PS4 schaltet sich aus.",
   files_pick_to_upload: "Dateien oder Ordner zum Hochladen auswählen",
   notifications_intro: "Was die App dir mitgeteilt hat, die Meldungen auf dem PS4-Bildschirm und wie du benachrichtigt wirst.",
+  rp_ctrl_mouse_aim: "Mit der Maus zielen",
+  rp_ctrl_mouse_aim_hint: "Klick auf das Bild, um die Maus daran zu binden: Bewegen dreht den rechten Stick, die linke Taste ist R2, die rechte L2. Esc gibt die Maus frei. Noch nicht auf einer PS4 getestet.",
+  rp_ctrl_mouse_speed: "Mausgeschwindigkeit",
 };
 
 export default de;

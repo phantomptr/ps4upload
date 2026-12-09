@@ -2706,6 +2706,9 @@ const zhTW: Translations = {
   power_off_sent: "PS4 正在關機。",
   files_pick_to_upload: "選擇要上傳的檔案或資料夾",
   notifications_intro: "應用程式告訴你的事、在 PS4 螢幕上顯示的訊息，以及通知方式。",
+  rp_ctrl_mouse_aim: "滑鼠瞄準",
+  rp_ctrl_mouse_aim_hint: "點擊畫面鎖定滑鼠：移動滑鼠即右搖桿，左鍵為 R2，右鍵為 L2。按 Esc 釋放滑鼠。尚未在 PS4 上測試。",
+  rp_ctrl_mouse_speed: "滑鼠速度",
 };
 
 export default zhTW;

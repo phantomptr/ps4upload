@@ -2706,6 +2706,9 @@ const zhCN: Translations = {
   power_off_sent: "PS4 正在关机。",
   files_pick_to_upload: "选择要上传的文件或文件夹",
   notifications_intro: "应用告诉你的事、在 PS4 屏幕上显示的消息，以及通知方式。",
+  rp_ctrl_mouse_aim: "鼠标瞄准",
+  rp_ctrl_mouse_aim_hint: "点击画面锁定鼠标：移动鼠标即右摇杆，左键为 R2，右键为 L2。按 Esc 释放鼠标。尚未在 PS4 上测试。",
+  rp_ctrl_mouse_speed: "鼠标速度",
 };
 
 export default zhCN;

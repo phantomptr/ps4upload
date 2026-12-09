@@ -2706,6 +2706,9 @@ const fr: Translations = {
   power_off_sent: "La PS4 s'éteint.",
   files_pick_to_upload: "Choisissez des fichiers ou dossiers à envoyer",
   notifications_intro: "Ce que l'app vous a signalé, les messages affichés sur l'écran de la PS4 et la façon d'être prévenu.",
+  rp_ctrl_mouse_aim: "La souris vise",
+  rp_ctrl_mouse_aim_hint: "Cliquez sur l'image pour y verrouiller la souris : la bouger tourne le stick droit, le bouton gauche est R2 et le droit L2. Échap libère la souris. Pas encore essayé sur une PS4.",
+  rp_ctrl_mouse_speed: "Vitesse de la souris",
 };
 
 export default fr;

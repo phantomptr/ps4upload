@@ -2706,6 +2706,9 @@ const hi: Translations = {
   power_off_sent: "PS4 बंद हो रहा है।",
   files_pick_to_upload: "अपलोड के लिए फ़ाइलें या फ़ोल्डर चुनें",
   notifications_intro: "ऐप ने आपको क्या बताया, PS4 की स्क्रीन पर कौन-से संदेश दिखाए, और आपको कैसे बताया जाता है।",
+  rp_ctrl_mouse_aim: "माउस से निशाना",
+  rp_ctrl_mouse_aim_hint: "माउस को चित्र पर लॉक करने के लिए क्लिक करें: हिलाने से दायाँ स्टिक घूमता है, बायाँ बटन R2 और दायाँ L2 है। Esc से माउस छूटता है। अभी PS4 पर आज़माया नहीं गया।",
+  rp_ctrl_mouse_speed: "माउस की गति",
 };
 
 export default hi;

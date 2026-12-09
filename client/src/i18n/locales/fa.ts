@@ -2706,6 +2706,9 @@ const fa: Translations = {
   power_off_sent: "PS4 در حال خاموش شدن است.",
   files_pick_to_upload: "فایل یا پوشه‌ای برای آپلود انتخاب کنید",
   notifications_intro: "آنچه برنامه به شما گفت، پیام‌هایی که روی صفحهٔ PS4 نشان داد، و نحوهٔ اطلاع‌رسانی.",
+  rp_ctrl_mouse_aim: "نشانه‌گیری با ماوس",
+  rp_ctrl_mouse_aim_hint: "برای قفل کردن ماوس روی تصویر کلیک کنید: حرکت آن استیک راست را می‌چرخاند، دکمهٔ چپ R2 و راست L2 است. Esc ماوس را آزاد می‌کند. هنوز روی PS4 آزمایش نشده است.",
+  rp_ctrl_mouse_speed: "سرعت ماوس",
 };
 
 export default fa;

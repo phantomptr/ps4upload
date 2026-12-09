@@ -263,11 +263,35 @@ export function ControllerSetup({ prefs, onChange }: { prefs: ControllerPrefs; o
       </label>
       <Toggle
         checked={prefs.mouseTouchpad}
-        onChange={(on) => change({ ...prefs, mouseTouchpad: on })}
+        onChange={(on) => change({ ...prefs, mouseTouchpad: on, mouseAim: on ? false : prefs.mouseAim })}
         label={tr("rp_ctrl_mouse_touchpad")}
         hint={tr("rp_ctrl_mouse_touchpad_hint")}
         testId="rp-mouse-touchpad"
       />
+      <Toggle
+        checked={prefs.mouseAim}
+        onChange={(on) => change({ ...prefs, mouseAim: on, mouseTouchpad: on ? false : prefs.mouseTouchpad })}
+        label={tr("rp_ctrl_mouse_aim")}
+        hint={tr("rp_ctrl_mouse_aim_hint")}
+        testId="rp-mouse-aim"
+      />
+      {prefs.mouseAim && (
+        <label className="flex max-w-xs flex-col gap-1 text-xs font-medium">
+          <span className="flex justify-between">
+            {tr("rp_ctrl_mouse_speed")}
+            <span className="font-mono text-[var(--color-muted)]">{prefs.mouseSensitivity.toFixed(1)}×</span>
+          </span>
+          <input
+            type="range"
+            min={0.2}
+            max={3}
+            step={0.1}
+            value={prefs.mouseSensitivity}
+            onChange={(e) => change({ ...prefs, mouseSensitivity: Number(e.target.value) })}
+            className="accent-[var(--color-accent)]"
+          />
+        </label>
+      )}
       <div className="flex flex-col gap-2">
         <div>
           <h4 className="font-semibold">{tr("rp_ctrl_remap")}</h4>

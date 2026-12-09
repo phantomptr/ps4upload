@@ -2706,6 +2706,9 @@ const es: Translations = {
   power_off_sent: "La PS4 se está apagando.",
   files_pick_to_upload: "Elige archivos o carpetas para subir",
   notifications_intro: "Lo que te avisó la app, los mensajes que mostró en la pantalla de la PS4 y cómo se te avisa.",
+  rp_ctrl_mouse_aim: "El ratón apunta",
+  rp_ctrl_mouse_aim_hint: "Haz clic en la imagen para fijar el ratón: moverlo mueve el stick derecho, el botón izquierdo es R2 y el derecho L2. Esc suelta el ratón. Aún no probado en una PS4.",
+  rp_ctrl_mouse_speed: "Velocidad del ratón",
 };
 
 export default es;

@@ -23,7 +23,8 @@ import {
   type AudioHeader,
   type RpStage,
 } from "./rpFrames";
-import { DEFAULT_KEYMAP as KEYS, IDLE_PAD, PadButton, encodePad, mergePads, padFromGamepads, padFromKeys, samePad, type PadState } from "./rpPad";
+import { MouseAim } from "./rpMouse";
+import { DEFAULT_KEYMAP as KEYS, IDLE_PAD, PadButton, clampAxis, encodePad, mergePads, padFromGamepads, padFromKeys, samePad, type PadState } from "./rpPad";
 
 /** How often the controller is read. */
 const INPUT_MS = 8;
@@ -81,6 +82,9 @@ export class RpStream {
   /** Why the pad is held idle now (a passcode or keyboard box is open). */
   private paused = new Set<string>();
   private touch: [number, number] | null = null;
+  /** Mouse aim (prefs.mouseAim): movement while the pointer is locked to the picture. */
+  private readonly aim = new MouseAim();
+  private aimButtons = 0;
   private touchPress = false;
   /** Pictures drawn so far, when the last one was, and who waits for the next. */
   private frameSeq = 0;
@@ -121,6 +125,10 @@ export class RpStream {
     window.addEventListener("keydown", this.onKeyDown);
     window.addEventListener("keyup", this.onKeyUp);
     window.addEventListener("blur", this.onBlur);
+    window.addEventListener("mousemove", this.onMouseMove);
+    window.addEventListener("mousedown", this.onMouseButton);
+    window.addEventListener("mouseup", this.onMouseButton);
+    document.addEventListener("pointerlockchange", this.onLockChange);
   }
 
   /** Keys drive the pad only while this is on (the stream has the focus). */
@@ -146,6 +154,8 @@ export class RpStream {
   setControllerPrefs(p: ControllerPrefs): void {
     this.prefs = p;
     if (!p.mouseTouchpad) this.setTouch(null, false);
+    this.aim.setSensitivity(p.mouseSensitivity);
+    if (!p.mouseAim && document.pointerLockElement === this.canvas) void Promise.resolve(document.exitPointerLock?.()).catch(() => undefined);
   }
 
   /** Hold the pad idle while `reason` is on (a box over the picture takes the keys). */
@@ -239,6 +249,11 @@ export class RpStream {
     window.removeEventListener("keydown", this.onKeyDown);
     window.removeEventListener("keyup", this.onKeyUp);
     window.removeEventListener("blur", this.onBlur);
+    window.removeEventListener("mousemove", this.onMouseMove);
+    window.removeEventListener("mousedown", this.onMouseButton);
+    window.removeEventListener("mouseup", this.onMouseButton);
+    document.removeEventListener("pointerlockchange", this.onLockChange);
+    if (document.pointerLockElement === this.canvas) void Promise.resolve(document.exitPointerLock?.()).catch(() => undefined);
     try {
       this.ws?.close();
     } catch {
@@ -491,7 +506,33 @@ export class RpStream {
 
   private readonly onBlur = (): void => {
     this.held.clear();
+    this.aimButtons = 0;
+    this.aim.reset();
   };
+
+  /** Mouse aim: the movement and buttons while the pointer is locked to the picture. */
+  private readonly onMouseMove = (e: MouseEvent): void => {
+    if (this.prefs.mouseAim && document.pointerLockElement === this.canvas) this.aim.move(e.movementX, e.movementY);
+  };
+  private readonly onMouseButton = (e: MouseEvent): void => {
+    if (!this.prefs.mouseAim || document.pointerLockElement !== this.canvas) return;
+    const bit = e.button === 0 ? 1 : e.button === 2 ? 2 : 0;
+    if (!bit) return;
+    e.preventDefault();
+    this.aimButtons = e.type === "mousedown" ? this.aimButtons | bit : this.aimButtons & ~bit;
+  };
+  private readonly onLockChange = (): void => {
+    if (document.pointerLockElement !== this.canvas) {
+      this.aimButtons = 0;
+      this.aim.reset();
+    }
+  };
+
+  /** Mouse aim: locks the pointer to the picture (a click on it, while mouse aim is on). */
+  lockPointer(): void {
+    if (!this.prefs.mouseAim || document.pointerLockElement === this.canvas) return;
+    void Promise.resolve(this.canvas.requestPointerLock?.()).catch(() => undefined);
+  }
 
   private pollInput(): void {
     if (this.paused.size > 0) {
@@ -501,6 +542,13 @@ export class RpStream {
     const pads = typeof navigator.getGamepads === "function" ? Array.from(navigator.getGamepads()) : [];
     const fromPads = remapPad(padFromGamepads(pads, this.prefs.deadzone), this.prefs.buttonMap);
     const p = mergePads(fromPads, padFromKeys(this.held));
+    if (this.prefs.mouseAim && document.pointerLockElement === this.canvas) {
+      const [rx, ry] = this.aim.stick();
+      p.rx = clampAxis(p.rx + rx);
+      p.ry = clampAxis(p.ry + ry);
+      if (this.aimButtons & 1) p.r2 = 255;
+      if (this.aimButtons & 2) p.l2 = 255;
+    }
     if (this.prefs.mouseTouchpad && (this.touch || this.touchPress)) {
       p.touch = p.touch ?? this.touch;
       if (this.touchPress) p.buttons |= PadButton.TOUCHPAD;

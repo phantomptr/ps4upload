@@ -2713,6 +2713,9 @@ const en: Translations = {
   power_off_sent: "The PS4 is shutting down.",
   files_pick_to_upload: "Pick files or folders to upload",
   notifications_intro: "What the app told you, the messages it put on the PS4's screen, and how you are told.",
+  rp_ctrl_mouse_aim: "The mouse aims",
+  rp_ctrl_mouse_aim_hint: "Click the picture to lock the mouse to it: moving it turns the right stick, the left button is R2 and the right button L2. Esc lets the mouse go. Not tried on a PS4 yet.",
+  rp_ctrl_mouse_speed: "Mouse speed",
 };
 
 export default en;

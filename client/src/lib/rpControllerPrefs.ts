@@ -14,12 +14,18 @@ export interface ControllerPrefs {
   buttonMap: ButtonMap;
   /** The mouse (or a trackpad) on the picture works the PS4's touch pad. */
   mouseTouchpad: boolean;
+  /** The mouse aims: locked to the picture, it moves the right stick; clicks are R2 / L2. */
+  mouseAim: boolean;
+  /** How far a mouse move turns, 0.2 to 3. */
+  mouseSensitivity: number;
 }
 
 export const DEFAULT_CONTROLLER_PREFS: ControllerPrefs = {
   deadzone: STICK_DEADZONE,
   buttonMap: {},
   mouseTouchpad: false,
+  mouseAim: false,
+  mouseSensitivity: 1,
 };
 
 /** Stored settings, checked: anything unknown or out of range falls back to the default. */
@@ -34,6 +40,12 @@ export function readControllerPrefs(v: unknown): ControllerPrefs {
     deadzone: Math.round(dz * 100) / 100,
     buttonMap: readButtonMap(o.buttonMap),
     mouseTouchpad: o.mouseTouchpad === true,
+    // One mouse mode at a time: the touch pad wins when both were saved.
+    mouseAim: o.mouseAim === true && o.mouseTouchpad !== true,
+    mouseSensitivity:
+      typeof o.mouseSensitivity === "number" && Number.isFinite(o.mouseSensitivity)
+        ? Math.min(3, Math.max(0.2, Math.round(o.mouseSensitivity * 10) / 10))
+        : 1,
   };
 }
 

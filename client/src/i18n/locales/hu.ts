@@ -2706,6 +2706,9 @@ const hu: Translations = {
   power_off_sent: "A PS4 kikapcsol.",
   files_pick_to_upload: "Válassz feltöltendő fájlokat vagy mappákat",
   notifications_intro: "Amit az alkalmazás jelzett, a PS4 képernyőjén megjelent üzenetek, és hogyan kapsz értesítést.",
+  rp_ctrl_mouse_aim: "Célzás egérrel",
+  rp_ctrl_mouse_aim_hint: "Kattints a képre az egér rögzítéséhez: mozgatva a jobb kart forgatja, a bal gomb R2, a jobb L2. Az Esc elengedi az egeret. PS4-en még nincs kipróbálva.",
+  rp_ctrl_mouse_speed: "Egérsebesség",
 };
 
 export default hu;

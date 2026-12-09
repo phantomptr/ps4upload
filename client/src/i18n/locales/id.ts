@@ -2706,6 +2706,9 @@ const id: Translations = {
   power_off_sent: "PS4 sedang dimatikan.",
   files_pick_to_upload: "Pilih file atau folder untuk diunggah",
   notifications_intro: "Apa yang diberitahukan aplikasi, pesan yang ditampilkan di layar PS4, dan cara Anda diberi tahu.",
+  rp_ctrl_mouse_aim: "Mouse untuk membidik",
+  rp_ctrl_mouse_aim_hint: "Klik gambar untuk mengunci mouse: menggerakkannya memutar stik kanan, tombol kiri R2 dan kanan L2. Esc melepas mouse. Belum dicoba di PS4.",
+  rp_ctrl_mouse_speed: "Kecepatan mouse",
 };
 
 export default id;

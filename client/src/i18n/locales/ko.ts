@@ -2706,6 +2706,9 @@ const ko: Translations = {
   power_off_sent: "PS4가 꺼지는 중입니다.",
   files_pick_to_upload: "업로드할 파일이나 폴더를 고르세요",
   notifications_intro: "앱이 알려 준 내용, PS4 화면에 띄운 메시지, 알림 받는 방법.",
+  rp_ctrl_mouse_aim: "마우스로 조준",
+  rp_ctrl_mouse_aim_hint: "그림을 클릭하면 마우스가 고정됩니다: 움직이면 오른쪽 스틱, 왼쪽 버튼은 R2, 오른쪽은 L2. Esc로 풀립니다. 아직 PS4에서 시험하지 않았습니다.",
+  rp_ctrl_mouse_speed: "마우스 속도",
 };
 
 export default ko;

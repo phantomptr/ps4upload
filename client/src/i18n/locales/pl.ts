@@ -2706,6 +2706,9 @@ const pl: Translations = {
   power_off_sent: "PS4 się wyłącza.",
   files_pick_to_upload: "Wybierz pliki lub foldery do wysłania",
   notifications_intro: "Co aplikacja ci przekazała, komunikaty na ekranie PS4 i sposób powiadamiania.",
+  rp_ctrl_mouse_aim: "Mysz celuje",
+  rp_ctrl_mouse_aim_hint: "Kliknij obraz, by przypiąć do niego mysz: ruch obraca prawą gałkę, lewy przycisk to R2, prawy L2. Esc zwalnia mysz. Jeszcze nie testowane na PS4.",
+  rp_ctrl_mouse_speed: "Szybkość myszy",
 };
 
 export default pl;

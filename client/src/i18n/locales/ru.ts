@@ -2706,6 +2706,9 @@ const ru: Translations = {
   power_off_sent: "PS4 выключается.",
   files_pick_to_upload: "Выберите файлы или папки для загрузки",
   notifications_intro: "Что сообщило приложение, сообщения на экране PS4 и как вас уведомлять.",
+  rp_ctrl_mouse_aim: "Мышь целится",
+  rp_ctrl_mouse_aim_hint: "Щёлкните по картинке, чтобы захватить мышь: движение крутит правый стик, левая кнопка — R2, правая — L2. Esc отпускает мышь. На PS4 ещё не проверено.",
+  rp_ctrl_mouse_speed: "Скорость мыши",
 };
 
 export default ru;
