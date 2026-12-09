@@ -10,7 +10,8 @@ What's new in PS4Upload, written for humans.
   and capture details stay visible. Game and package artwork keeps its rectangular shape.
 - **Connecting a PS4.** Setup explains that the ELF loader should be running on TCP port 9021
   before you send the helper.
-- **Updates in Settings.** Check for a new version from the sidebar or More. The desktop app
+- **Updates in Settings.** The sidebar shows the app version under its name. Check for a new
+  version from the sidebar or More. The desktop app
   verifies the download before installing it and waits for your work to finish. Pre-releases are
   opt-in. Android can open its installer after downloading the update, iPhone links to the
   matching download, and the web UI shows how to update Docker.
