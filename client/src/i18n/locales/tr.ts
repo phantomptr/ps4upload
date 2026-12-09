@@ -2663,6 +2663,20 @@ const tr: Translations = {
   search_export_csv: "CSV olarak dışa aktar",
   file_saved_to: "{path} konumuna kaydedildi.",
   file_saved_downloads: "İndirilenlere kaydedildi.",
+  stats_avg_duration: "Ort. süre",
+  stats_breakdown: "İşlem dağılımı",
+  stats_daily: "Günlük işlem sayısı (son 30)",
+  stats_export_csv: "CSV olarak dışa aktar",
+  stats_top_transfers: "En hızlı aktarımlar",
+  stats_uploaded: "Yüklenen",
+  stats_empty: "Henüz bir şey bitmedi. İstatistikler ilk yükleme, kurulum ya da başka bir işten sonra görünür.",
+  stats_total: "Biten",
+  stats_done: "Tamamlanan",
+  stats_failed: "Başarısız",
+  stats_kind_counts: "{done} tamam · {failed} başarısız",
+  stats_no_uploads: "Henüz biten yükleme yok.",
+  stats_window_note: "Sayılar uygulamanın tuttuğu etkinliği (son işler) kapsar, her şeyi değil.",
+  activity_view_stats: "İstatistik",
 };
 
 export default tr;

@@ -2663,6 +2663,20 @@ const bn: Translations = {
   search_export_csv: "CSV রপ্তানি করুন",
   file_saved_to: "{path}-এ সংরক্ষিত।",
   file_saved_downloads: "ডাউনলোডে সংরক্ষিত।",
+  stats_avg_duration: "গড় সময়কাল",
+  stats_breakdown: "কাজের বিভাজন",
+  stats_daily: "প্রতিদিনের কাজ (শেষ ৩০ দিন)",
+  stats_export_csv: "CSV রপ্তানি করুন",
+  stats_top_transfers: "দ্রুততম স্থানান্তর",
+  stats_uploaded: "আপলোড হয়েছে",
+  stats_empty: "এখনও কিছু শেষ হয়নি। প্রথম আপলোড, ইনস্টল বা অন্য কাজের পরে পরিসংখ্যান দেখা যাবে।",
+  stats_total: "শেষ",
+  stats_done: "সম্পন্ন",
+  stats_failed: "ব্যর্থ",
+  stats_kind_counts: "{done} সম্পন্ন · {failed} ব্যর্থ",
+  stats_no_uploads: "এখনও কোনো আপলোড শেষ হয়নি।",
+  stats_window_note: "গণনা অ্যাপ যে কার্যকলাপ রাখে (সাম্প্রতিক কাজ) তা নিয়ে, সব কিছু নয়।",
+  activity_view_stats: "পরিসংখ্যান",
 };
 
 export default bn;

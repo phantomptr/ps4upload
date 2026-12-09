@@ -29,6 +29,8 @@ What's new in PS4Upload, written for humans.
   on the install list.
 - **Uploads ask before replacing.** When something with the same name is already in the PS4
   folder, Files asks whether to replace it or leave it out.
+- **Activity stats.** Activity & Logs › Tasks › Stats: what ended, done and failed, how much was
+  uploaded, a 30-day chart, the fastest uploads, and the list as CSV.
 - **Search results as CSV.** Export CSV saves what a search found: path, name, kind, size and
   when it changed.
 - **More than one PS4.** A game's page can add its next packages to other saved PS4s too, each

@@ -2663,6 +2663,20 @@ const fa: Translations = {
   search_export_csv: "خروجی CSV",
   file_saved_to: "در {path} ذخیره شد.",
   file_saved_downloads: "در دانلودها ذخیره شد.",
+  stats_avg_duration: "میانگین مدت",
+  stats_breakdown: "تفکیک عملیات",
+  stats_daily: "عملیات در روز (۳۰ روز اخیر)",
+  stats_export_csv: "خروجی CSV",
+  stats_top_transfers: "سریع‌ترین انتقال‌ها",
+  stats_uploaded: "بارگذاری‌شده",
+  stats_empty: "هنوز چیزی تمام نشده است. آمار پس از اولین آپلود، نصب یا کار دیگر نمایش داده می‌شود.",
+  stats_total: "تمام‌شده",
+  stats_done: "انجام‌شده",
+  stats_failed: "ناموفق",
+  stats_kind_counts: "{done} انجام‌شده · {failed} ناموفق",
+  stats_no_uploads: "هنوز آپلودی تمام نشده است.",
+  stats_window_note: "شمارش‌ها فعالیتی را که برنامه نگه می‌دارد (کارهای اخیر) پوشش می‌دهند، نه همه چیز.",
+  activity_view_stats: "آمار",
 };
 
 export default fa;

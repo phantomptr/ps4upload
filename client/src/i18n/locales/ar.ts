@@ -2663,6 +2663,20 @@ const ar: Translations = {
   search_export_csv: "تصدير CSV",
   file_saved_to: "حُفظ في {path}.",
   file_saved_downloads: "حُفظ في التنزيلات.",
+  stats_avg_duration: "متوسط المدة",
+  stats_breakdown: "تفصيل العمليات",
+  stats_daily: "العمليات في اليوم (آخر 30)",
+  stats_export_csv: "تصدير CSV",
+  stats_top_transfers: "أسرع عمليات النقل",
+  stats_uploaded: "تم الرفع",
+  stats_empty: "لم ينتهِ شيء بعد. تظهر الإحصاءات بعد أول رفع أو تثبيت أو مهمة أخرى.",
+  stats_total: "انتهى",
+  stats_done: "تم",
+  stats_failed: "فشل",
+  stats_kind_counts: "{done} تم · {failed} فشل",
+  stats_no_uploads: "لا توجد عمليات رفع مكتملة بعد.",
+  stats_window_note: "تشمل الأعداد النشاط الذي يحتفظ به التطبيق (أحدث المهام)، لا كل ما أُنجز.",
+  activity_view_stats: "إحصاءات",
 };
 
 export default ar;

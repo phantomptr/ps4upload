@@ -2663,6 +2663,20 @@ const ja: Translations = {
   search_export_csv: "CSV をエクスポート",
   file_saved_to: "{path} に保存しました。",
   file_saved_downloads: "ダウンロードに保存しました。",
+  stats_avg_duration: "平均所要時間",
+  stats_breakdown: "操作の内訳",
+  stats_daily: "1 日あたりの操作数（直近 30 日）",
+  stats_export_csv: "CSV をエクスポート",
+  stats_top_transfers: "最速の転送",
+  stats_uploaded: "アップロード量",
+  stats_empty: "まだ終わったものはありません。最初のアップロードやインストールなどの後に統計が表示されます。",
+  stats_total: "終了",
+  stats_done: "成功",
+  stats_failed: "失敗",
+  stats_kind_counts: "成功 {done} · 失敗 {failed}",
+  stats_no_uploads: "完了したアップロードはまだありません。",
+  stats_window_note: "集計はアプリが保持する履歴（最近の作業）が対象で、すべてではありません。",
+  activity_view_stats: "統計",
 };
 
 export default ja;

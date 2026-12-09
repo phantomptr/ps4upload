@@ -2663,6 +2663,20 @@ const zhTW: Translations = {
   search_export_csv: "匯出 CSV",
   file_saved_to: "已儲存到 {path}。",
   file_saved_downloads: "已儲存到下載資料夾。",
+  stats_avg_duration: "平均耗時",
+  stats_breakdown: "操作分類",
+  stats_daily: "每日操作數（最近 30 天）",
+  stats_export_csv: "匯出 CSV",
+  stats_top_transfers: "最快的傳輸",
+  stats_uploaded: "已上傳",
+  stats_empty: "還沒有完成的工作。首次上傳、安裝或其他工作後會顯示統計。",
+  stats_total: "已結束",
+  stats_done: "成功",
+  stats_failed: "失敗",
+  stats_kind_counts: "成功 {done} · 失敗 {failed}",
+  stats_no_uploads: "還沒有完成的上傳。",
+  stats_window_note: "統計範圍是應用程式保留的活動（最近的工作），而非全部。",
+  activity_view_stats: "統計",
 };
 
 export default zhTW;

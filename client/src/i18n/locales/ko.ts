@@ -2663,6 +2663,20 @@ const ko: Translations = {
   search_export_csv: "CSV 내보내기",
   file_saved_to: "{path}에 저장했습니다.",
   file_saved_downloads: "다운로드에 저장했습니다.",
+  stats_avg_duration: "평균 소요 시간",
+  stats_breakdown: "작업 분류",
+  stats_daily: "일별 작업 수(최근 30일)",
+  stats_export_csv: "CSV 내보내기",
+  stats_top_transfers: "가장 빠른 전송",
+  stats_uploaded: "업로드",
+  stats_empty: "아직 끝난 작업이 없습니다. 첫 업로드, 설치 또는 다른 작업 후에 통계가 나타납니다.",
+  stats_total: "끝남",
+  stats_done: "완료",
+  stats_failed: "실패",
+  stats_kind_counts: "완료 {done} · 실패 {failed}",
+  stats_no_uploads: "아직 끝난 업로드가 없습니다.",
+  stats_window_note: "집계는 앱이 보관하는 활동(최근 작업)만 다루며 전체가 아닙니다.",
+  activity_view_stats: "통계",
 };
 
 export default ko;

@@ -2670,6 +2670,20 @@ const en: Translations = {
   search_export_csv: "Export CSV",
   file_saved_to: "Saved to {path}.",
   file_saved_downloads: "Saved to your downloads.",
+  stats_avg_duration: "Avg duration",
+  stats_breakdown: "Operation breakdown",
+  stats_daily: "Operations per day (last 30)",
+  stats_export_csv: "Export CSV",
+  stats_top_transfers: "Fastest transfers",
+  stats_uploaded: "Uploaded",
+  stats_empty: "Nothing has ended yet. Stats appear after your first upload, install or other job.",
+  stats_total: "Ended",
+  stats_done: "Done",
+  stats_failed: "Failed",
+  stats_kind_counts: "{done} done · {failed} failed",
+  stats_no_uploads: "No finished uploads yet.",
+  stats_window_note: "Counts cover the activity the app keeps (the most recent jobs), not everything ever done.",
+  activity_view_stats: "Stats",
 };
 
 export default en;

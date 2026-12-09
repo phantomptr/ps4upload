@@ -2663,6 +2663,20 @@ const hi: Translations = {
   search_export_csv: "CSV निर्यात करें",
   file_saved_to: "{path} में सहेजा गया।",
   file_saved_downloads: "आपके डाउनलोड में सहेजा गया।",
+  stats_avg_duration: "औसत अवधि",
+  stats_breakdown: "कार्रवाइयों का विश्लेषण",
+  stats_daily: "प्रतिदिन कार्रवाइयाँ (पिछले 30)",
+  stats_export_csv: "CSV निर्यात करें",
+  stats_top_transfers: "सबसे तेज़ स्थानांतरण",
+  stats_uploaded: "अपलोड किया",
+  stats_empty: "अभी कुछ पूरा नहीं हुआ। पहले अपलोड, इंस्टॉल या किसी और काम के बाद आँकड़े दिखेंगे।",
+  stats_total: "पूरे हुए",
+  stats_done: "सफल",
+  stats_failed: "विफल",
+  stats_kind_counts: "{done} सफल · {failed} विफल",
+  stats_no_uploads: "अभी तक कोई अपलोड पूरा नहीं हुआ।",
+  stats_window_note: "गिनती में ऐप की रखी गतिविधि (हाल के काम) है, सब कुछ नहीं।",
+  activity_view_stats: "आँकड़े",
 };
 
 export default hi;

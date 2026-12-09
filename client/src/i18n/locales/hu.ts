@@ -2663,6 +2663,20 @@ const hu: Translations = {
   search_export_csv: "CSV exportálása",
   file_saved_to: "Mentve ide: {path}.",
   file_saved_downloads: "Mentve a letöltések közé.",
+  stats_avg_duration: "Átlagos időtartam",
+  stats_breakdown: "Műveletek lebontása",
+  stats_daily: "Műveletek naponta (utolsó 30)",
+  stats_export_csv: "CSV exportálása",
+  stats_top_transfers: "Leggyorsabb átvitelek",
+  stats_uploaded: "Feltöltve",
+  stats_empty: "Még semmi sem fejeződött be. A statisztika az első feltöltés, telepítés vagy más feladat után jelenik meg.",
+  stats_total: "Befejezett",
+  stats_done: "Kész",
+  stats_failed: "Sikertelen",
+  stats_kind_counts: "{done} kész · {failed} sikertelen",
+  stats_no_uploads: "Még nincs befejezett feltöltés.",
+  stats_window_note: "A számok az alkalmazás által megőrzött tevékenységre (a legutóbbi feladatokra) vonatkoznak, nem mindenre.",
+  activity_view_stats: "Statisztika",
 };
 
 export default hu;

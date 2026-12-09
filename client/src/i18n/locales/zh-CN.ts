@@ -2663,6 +2663,20 @@ const zhCN: Translations = {
   search_export_csv: "导出 CSV",
   file_saved_to: "已保存到 {path}。",
   file_saved_downloads: "已保存到下载文件夹。",
+  stats_avg_duration: "平均耗时",
+  stats_breakdown: "操作分类",
+  stats_daily: "每日操作数（最近 30 天）",
+  stats_export_csv: "导出 CSV",
+  stats_top_transfers: "最快的传输",
+  stats_uploaded: "已上传",
+  stats_empty: "还没有完成的任务。首次上传、安装或其他任务后会显示统计。",
+  stats_total: "已结束",
+  stats_done: "成功",
+  stats_failed: "失败",
+  stats_kind_counts: "成功 {done} · 失败 {failed}",
+  stats_no_uploads: "还没有完成的上传。",
+  stats_window_note: "统计范围是应用保留的活动（最近的任务），而非全部。",
+  activity_view_stats: "统计",
 };
 
 export default zhCN;

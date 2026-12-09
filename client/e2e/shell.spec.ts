@@ -71,3 +71,27 @@ test("the bell's See all opens Notifications, with its three tabs", async ({ pag
   await expect(page).toHaveURL(/tab=ps4/);
   expect(errors.errors).toEqual([]);
 });
+
+test("Activity › Stats sums up what ended and saves it as CSV", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await page.addInitScript(() => {
+    const now = Date.now();
+    window.localStorage.setItem(
+      "ps4upload.activity.v1",
+      JSON.stringify([
+        { id: "a", kind: "upload", label: "game.pkg", startedAt: now - 20_000, endedAt: now - 10_000, outcome: "done", bytes: 50_000_000 },
+        { id: "b", kind: "install", label: "game.pkg", startedAt: now - 9_000, endedAt: now - 5_000, outcome: "failed" },
+      ]),
+    );
+  });
+  await mockEngine(page);
+  await page.goto("/#/activity?tab=tasks&view=stats");
+  const stats = page.getByTestId("activity-stats");
+  await expect(stats.getByText("Ended")).toBeVisible();
+  await expect(stats.getByText("game.pkg")).toBeVisible();
+  const file = page.waitForEvent("download");
+  await stats.getByRole("button", { name: "Export CSV" }).click();
+  expect((await file).suggestedFilename()).toBe("ps4upload-activity.csv");
+  expect(errors).toEqual([]);
+});

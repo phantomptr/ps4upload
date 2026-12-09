@@ -2663,6 +2663,20 @@ const pl: Translations = {
   search_export_csv: "Eksportuj CSV",
   file_saved_to: "Zapisano w {path}.",
   file_saved_downloads: "Zapisano w pobranych.",
+  stats_avg_duration: "Średni czas trwania",
+  stats_breakdown: "Podział operacji",
+  stats_daily: "Operacje na dzień (ostatnie 30)",
+  stats_export_csv: "Eksportuj do CSV",
+  stats_top_transfers: "Najszybsze transfery",
+  stats_uploaded: "Przesłano",
+  stats_empty: "Nic się jeszcze nie zakończyło. Statystyki pojawią się po pierwszym wysłaniu, instalacji lub innym zadaniu.",
+  stats_total: "Zakończone",
+  stats_done: "Gotowe",
+  stats_failed: "Nieudane",
+  stats_kind_counts: "{done} gotowe · {failed} nieudane",
+  stats_no_uploads: "Brak zakończonych wysyłek.",
+  stats_window_note: "Liczby obejmują aktywność, którą zachowuje aplikacja (ostatnie zadania), nie wszystko.",
+  activity_view_stats: "Statystyki",
 };
 
 export default pl;

@@ -2663,6 +2663,20 @@ const ru: Translations = {
   search_export_csv: "Экспорт в CSV",
   file_saved_to: "Сохранено в {path}.",
   file_saved_downloads: "Сохранено в загрузки.",
+  stats_avg_duration: "Средняя длительность",
+  stats_breakdown: "Разбивка по операциям",
+  stats_daily: "Операций в день (последние 30)",
+  stats_export_csv: "Экспорт в CSV",
+  stats_top_transfers: "Самые быстрые передачи",
+  stats_uploaded: "Загружено",
+  stats_empty: "Пока ничего не завершилось. Статистика появится после первой загрузки, установки или другой задачи.",
+  stats_total: "Завершено",
+  stats_done: "Успешно",
+  stats_failed: "С ошибкой",
+  stats_kind_counts: "{done} успешно · {failed} с ошибкой",
+  stats_no_uploads: "Завершённых загрузок пока нет.",
+  stats_window_note: "Счёт ведётся по активности, которую хранит приложение (последние задачи), а не по всей истории.",
+  activity_view_stats: "Статистика",
 };
 
 export default ru;

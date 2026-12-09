@@ -112,3 +112,34 @@ describe("CSV", () => {
     expect(toCsv([["path", "size"], ['/a,"b".pkg', 10], ["=cmd", "-1"]])).toBe('path,size\r\n"/a,""b"".pkg",10\r\n\'=cmd,\'-1\r\n');
   });
 });
+
+import { activityCsv, activityReport } from "./activityReport";
+import type { ActivityEntry } from "./activity";
+describe("activity report", () => {
+  const now = new Date(2026, 11, 9, 12).getTime();
+  const e = (p: Partial<ActivityEntry>): ActivityEntry =>
+    ({ id: Math.random().toString(), kind: "upload", label: "x", startedAt: now - 10_000, endedAt: now, outcome: "done", ...p }) as ActivityEntry;
+  const list = [
+    e({ label: "fast.pkg", bytes: 100_000_000, startedAt: now - 10_000 }),
+    e({ label: "slow.pkg", bytes: 100_000_000, startedAt: now - 100_000 }),
+    e({ kind: "install", outcome: "failed", endedAt: now - 86_400_000, startedAt: now - 86_400_000 - 2000 }),
+    e({ outcome: "running", endedAt: null }),
+  ];
+  it("counts what ended, by kind and by day, and ranks the fastest uploads", () => {
+    const s = activityReport(list, now);
+    expect(s.total).toBe(3);
+    expect(s.done).toBe(2);
+    expect(s.failed).toBe(1);
+    expect(s.uploaded).toBe(200_000_000);
+    expect(s.byKind[0]).toEqual({ kind: "upload", done: 2, failed: 0, stopped: 0 });
+    expect(s.daily).toHaveLength(30);
+    expect(s.daily[29].count).toBe(2);
+    expect(s.daily[28].count).toBe(1);
+    expect(s.fastest.map((f) => f.label)).toEqual(["fast.pkg", "slow.pkg"]);
+  });
+  it("writes the ended entries as CSV", () => {
+    const csv = activityCsv(list);
+    expect(csv.split("\r\n")[0]).toBe("kind,label,detail,outcome,started,ended,seconds,bytes");
+    expect(csv.split("\r\n").filter(Boolean)).toHaveLength(4);
+  });
+});

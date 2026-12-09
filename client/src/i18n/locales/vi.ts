@@ -2663,6 +2663,20 @@ const vi: Translations = {
   search_export_csv: "Xuất CSV",
   file_saved_to: "Đã lưu vào {path}.",
   file_saved_downloads: "Đã lưu vào thư mục tải xuống.",
+  stats_avg_duration: "Thời lượng trung bình",
+  stats_breakdown: "Phân tích thao tác",
+  stats_daily: "Số thao tác mỗi ngày (30 ngày qua)",
+  stats_export_csv: "Xuất CSV",
+  stats_top_transfers: "Lượt truyền nhanh nhất",
+  stats_uploaded: "Đã tải lên",
+  stats_empty: "Chưa có gì hoàn tất. Số liệu xuất hiện sau lần tải lên, cài đặt hay việc đầu tiên.",
+  stats_total: "Đã kết thúc",
+  stats_done: "Xong",
+  stats_failed: "Thất bại",
+  stats_kind_counts: "{done} xong · {failed} thất bại",
+  stats_no_uploads: "Chưa có lượt tải lên nào xong.",
+  stats_window_note: "Số liệu tính trên hoạt động ứng dụng còn giữ (các việc gần đây), không phải tất cả.",
+  activity_view_stats: "Thống kê",
 };
 
 export default vi;

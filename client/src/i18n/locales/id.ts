@@ -2663,6 +2663,20 @@ const id: Translations = {
   search_export_csv: "Ekspor CSV",
   file_saved_to: "Disimpan ke {path}.",
   file_saved_downloads: "Disimpan ke unduhan Anda.",
+  stats_avg_duration: "Durasi rata-rata",
+  stats_breakdown: "Rincian operasi",
+  stats_daily: "Operasi per hari (30 terakhir)",
+  stats_export_csv: "Ekspor CSV",
+  stats_top_transfers: "Transfer tercepat",
+  stats_uploaded: "Diunggah",
+  stats_empty: "Belum ada yang selesai. Statistik muncul setelah unggahan, pemasangan, atau tugas pertama Anda.",
+  stats_total: "Selesai",
+  stats_done: "Berhasil",
+  stats_failed: "Gagal",
+  stats_kind_counts: "{done} berhasil · {failed} gagal",
+  stats_no_uploads: "Belum ada unggahan yang selesai.",
+  stats_window_note: "Hitungan mencakup aktivitas yang disimpan aplikasi (tugas terbaru), bukan semuanya.",
+  activity_view_stats: "Statistik",
 };
 
 export default id;
