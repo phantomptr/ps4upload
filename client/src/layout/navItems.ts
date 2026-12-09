@@ -58,6 +58,7 @@ export const FIXED_NAV_ITEMS: readonly NavItem[] = [
   // Go live is a panel of Remote Play (its own address, /go-live, still opens it).
   { to: "/play", key: "nav_remote_play", icon: MonitorPlay },
   { to: "/bug-report", key: "nav_bug_report", icon: Bug },
+  { to: "/thanks", key: "thanks_nav", icon: Heart },
 ];
 
 /** The sections, grouped by what someone is trying to do. */
@@ -106,7 +107,7 @@ export const HELP_ITEMS: readonly NavItem[] = [
 export const MORE_ROUTE = "/more";
 
 /** The phone's bottom bar, before its More button. */
-export const PHONE_NAV_ROUTES: readonly string[] = ["/home", "/games", "/install", "/files"];
+export const PHONE_NAV_ROUTES: readonly string[] = ["/home", "/games", "/play", "/files", "/install"];
 
 /** Never hidden or moved: the fixed screens, and Settings (where a hidden screen comes back). */
 export const FIXED_NAV: readonly string[] = [...FIXED_NAV_ITEMS.map((i) => i.to), "/settings"];

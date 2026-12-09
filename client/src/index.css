@@ -1,34 +1,81 @@
 @import "tailwindcss";
 
+/* `phone:` — the phone layout: narrower than `sm`, or a touch screen held sideways (about
+ * 390-430 px tall; same height test as PHONE_LANDSCAPE_QUERY in screens/Play/immersive.ts).
+ * `roomy:` is exactly the rest. A sideways phone is wider than `sm`, so `sm:` / `max-sm:` alone
+ * gave it the desktop row with every action as a button and no room for the name (#931). */
+@custom-variant phone {
+  @media not all and (min-width: 40rem), (pointer: coarse) and (max-height: 520px) {
+    @slot;
+  }
+}
+@custom-variant roomy {
+  @media (min-width: 40rem) {
+    @media not all and (pointer: coarse) and (max-height: 520px) {
+      @slot;
+    }
+  }
+}
+
 /*
- * PS4Upload's look, from PS5Upload's design system: a calm dark window, a translucent sidebar
- * that runs to the window edge, glass cards a step lighter than the window, and one blue accent.
+ * ─── PS4Upload design system (shared with its PS5 sibling) — "Sense" ───────────────────────────────────
  *
- * Theme tokens are used everywhere through `var(--color-*)` in Tailwind's arbitrary values
- * (`bg-[var(--color-surface)]`). They live on :root, not in Tailwind's @theme, so Tailwind never
- * inlines them and a later theme switch reaches every class. Dark by default; the light colours
- * below apply with `data-theme="light"` on <html> (state/settings.ts).
+ * Theme tokens are referenced everywhere via `var(--color-*)` through
+ * Tailwind's arbitrary-value syntax (e.g. `bg-[var(--color-surface)]`).
+ * Switching themes only needs to redefine the tokens; no component has
+ * to know which theme is active.
+ *
+ * Four themes on two sides. Dark is the attribute-less default; the theme
+ * store sets `data-theme` on <html> for the others (state/theme.ts). OLED
+ * is dark with a pure-black window and Peach is light with warm colours, so
+ * each only overrides what differs and every light rule matches Peach too.
+ *
+ * The look follows macOS 27: a calm neutral window, a translucent sidebar
+ * that runs to the window edge, content cards a step lighter than the
+ * window, and one system-blue accent (the blue of the app's logo). Corners
+ * are concentric and modest; only standout buttons are capsules. Type is the
+ * system face, so the app reads as native on every platform and every script.
+ *
+ * The colour tokens live on :root, NOT in Tailwind's @theme. Tailwind inlines
+ * @theme values into arbitrary values it can resolve at build time (it turned
+ * `bg-[color-mix(in_oklab,var(--color-surface-2)_94%,…)]` into the dark
+ * theme's literal colours), which painted dark bands into the light theme.
+ * Plain custom properties are never inlined, so every theme switch reaches
+ * every class.
+ *
+ * Contrast (WCAG): body text ≥ 12:1 and muted text ≥ 5:1 on every surface in
+ * both modes; accent text ≥ 4.5:1; white on the primary fill ≥ 4.6:1.
  */
 
 @theme {
+  /* The system face: San Francisco on Apple, Segoe on Windows, Roboto on
+   * Android, and the right face for every script without bundling a font. */
   --font-sans:
     system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
     "Noto Sans", Helvetica, Arial, sans-serif;
+  /* Monospace gets a proper stack (paths, content-ids, kernel strings are
+   * everywhere in this app) instead of the browser default. */
   --font-mono:
     ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas,
     "Liberation Mono", monospace;
 }
 
+/* ── Dark ─────────────────────────────────────────────────────────────── */
 :root {
   color-scheme: dark;
 
+  /* Surfaces, from the deepest well to the most raised. */
   --color-surface: rgb(255 255 255 / 0.04);
   --color-surface-2: rgb(255 255 255 / 0.06);
   --color-surface-3: rgb(255 255 255 / 0.1);
   --color-surface-raised: rgb(255 255 255 / 0.07);
+  /* Floating layers (menus, dialogs): nearly opaque, so what is behind them
+   * never competes with their text. */
   --color-float: rgb(44 44 46 / 0.96);
+  /* The sidebar material. */
   --color-canvas: rgb(255 255 255 / 0.035);
   --glass-edge: rgb(255 255 255 / 0.1);
+  /* The selected sidebar row / chip. */
   --color-pill: rgb(255 255 255 / 0.12);
 
   --color-border: rgb(255 255 255 / 0.1);
@@ -37,9 +84,13 @@
   --color-text: #f5f5f7;
   --color-accent: #4da3ff;
   --color-accent-contrast: #ffffff;
+  /* Soft accent for hover/selected chip backgrounds that should read
+   * as "accent-adjacent" without competing with the primary accent. */
   --color-accent-soft: rgb(10 132 255 / 0.18);
   --color-accent-bright: #3b9bff;
+  --color-accent-pink: #3b9bff;
   --accent-fill: linear-gradient(#0a72e8, #0a72e8);
+  --accent-glow: 0 1px 2px rgb(0 0 0 / 0.3);
 
   --color-good: #32d074;
   --color-good-soft: rgb(50 208 116 / 0.14);
@@ -47,27 +98,47 @@
   --color-warn-soft: rgb(255 179 64 / 0.14);
   --color-bad: #ff6961;
   --color-bad-soft: rgb(255 105 97 / 0.14);
+  /* Platform badge colors (Installed Apps): PS4 = blue, PS5 = violet. */
+  --color-ps4: #8fb0ff;
+  --color-ps4-soft: rgb(143 176 255 / 0.15);
+  --color-ps5: #c3a2ff;
+  --color-ps5-soft: rgb(195 162 255 / 0.15);
 
+  /* Hero logo drop shadow (About screen). */
+  --shadow-logo: 0 12px 40px -10px rgb(0 0 0 / 0.5);
+  /* Raised panel (cards): barely there. */
   --shadow-1: 0 1px 2px rgb(0 0 0 / 0.18);
+  /* Floating chrome (menus, popovers). */
   --shadow-2: 0 10px 30px -10px rgb(0 0 0 / 0.55), 0 0 0 0.5px rgb(0 0 0 / 0.4);
+  /* Modal layer. */
+  --shadow-3: 0 24px 70px -20px rgb(0 0 0 / 0.7), 0 0 0 0.5px rgb(0 0 0 / 0.4);
+  /* The bright top edge of a panel. */
   --edge-highlight: inset 0 1px 0 rgb(255 255 255 / 0.05);
+  --overlay-scrim: rgb(0 0 0 / 0.45);
 
+  /* The window background: flat and neutral. */
   --atmosphere-base: #1e1e20;
+  --atmosphere: none;
+  --dot-color: transparent;
+
   --glass-blur: 24px;
 
+  /* Product shell — one shared rhythm for every screen. Concentric: each
+   * radius is the one outside it minus the padding between them. */
+  --color-accent-glow: rgb(10 132 255 / 0.25);
   --radius-control: 999px;
   --radius-field: 0.5rem;
   --radius-card: 0.875rem;
   --radius-panel: 1rem;
-
-  /* System insets (notch, gesture bar) on phones; 0 on desktop. */
-  --safe-bottom: env(safe-area-inset-bottom, 0px);
-  --safe-top: env(safe-area-inset-top, 0px);
-  --safe-left: env(safe-area-inset-left, 0px);
-  --safe-right: env(safe-area-inset-right, 0px);
+  --radius-canvas: 0px;
+  /* No cap: every screen uses the whole window (the user asked for this repeatedly). Running
+   * text keeps its own readable width (PageHeader descriptions, .readable); lists flow into
+   * more columns instead of stretching one row across a wide window (.card-flow). */
+  --content-max: none;
 }
 
-:root[data-theme="light"] {
+/* ── Light ────────────────────────────────────────────────────────────── */
+:root:is([data-theme="light"], [data-theme="peach"]) {
   color-scheme: light;
 
   --color-surface: rgb(0 0 0 / 0.03);
@@ -87,7 +158,9 @@
   --color-accent-contrast: #ffffff;
   --color-accent-soft: rgb(0 113 227 / 0.12);
   --color-accent-bright: #0071e3;
+  --color-accent-pink: #0071e3;
   --accent-fill: linear-gradient(#0071e3, #0071e3);
+  --accent-glow: 0 1px 2px rgb(0 0 0 / 0.12);
 
   --color-good: #1a7f43;
   --color-good-soft: rgb(26 127 67 / 0.12);
@@ -95,56 +168,286 @@
   --color-warn-soft: rgb(214 140 30 / 0.16);
   --color-bad: #c4252f;
   --color-bad-soft: rgb(215 0 21 / 0.1);
+  --color-ps4: #2a55b8;
+  --color-ps4-soft: rgb(42 85 184 / 0.12);
+  --color-ps5: #6b3fc4;
+  --color-ps5-soft: rgb(107 63 196 / 0.12);
 
+  --shadow-logo: 0 12px 40px -10px rgb(0 0 0 / 0.2);
   --shadow-1: 0 1px 2px rgb(0 0 0 / 0.05);
   --shadow-2: 0 10px 30px -10px rgb(0 0 0 / 0.22), 0 0 0 0.5px rgb(0 0 0 / 0.12);
+  --shadow-3: 0 24px 70px -20px rgb(0 0 0 / 0.3), 0 0 0 0.5px rgb(0 0 0 / 0.12);
   --edge-highlight: inset 0 0 0 0 transparent;
+  --overlay-scrim: rgb(0 0 0 / 0.2);
 
   --atmosphere-base: #f5f5f7;
+  --atmosphere: none;
+  --dot-color: transparent;
+
+  --color-accent-glow: rgb(0 113 227 / 0.22);
 }
 
-* {
-  box-sizing: border-box;
+/* ── Peach ────────────────────────────────────────────────────────────── */
+/* Light, warmed: a cream window, brown text, and a burnt-peach accent.
+ * Status and PS4/PS5 colours stay light's so they keep their meaning.
+ * Contrast on the window: text 14.9:1, muted 6.5:1, accent 5.2:1; white on
+ * the fill 5.2:1. */
+:root[data-theme="peach"] {
+  --color-surface: rgb(120 60 20 / 0.04);
+  --color-surface-3: rgb(120 60 20 / 0.08);
+  --color-float: rgb(255 252 249 / 0.97);
+  --color-canvas: rgb(120 60 20 / 0.03);
+  --glass-edge: rgb(90 45 15 / 0.1);
+  --color-pill: rgb(194 65 12 / 0.1);
+
+  --color-border: rgb(90 45 15 / 0.12);
+  --color-border-strong: rgb(90 45 15 / 0.24);
+  --color-muted: #6e5244;
+  --color-text: #2b1d16;
+  --color-accent: #b93d0a;
+  --color-accent-soft: rgb(234 88 12 / 0.12);
+  --color-accent-bright: #c2410c;
+  --color-accent-pink: #c2410c;
+  --accent-fill: linear-gradient(#c2410c, #c2410c);
+  --color-accent-glow: rgb(234 88 12 / 0.22);
+
+  --shadow-logo: 0 12px 40px -10px rgb(90 45 15 / 0.22);
+  --shadow-1: 0 1px 2px rgb(90 45 15 / 0.06);
+  --shadow-2: 0 10px 30px -10px rgb(90 45 15 / 0.22), 0 0 0 0.5px rgb(90 45 15 / 0.12);
+  --shadow-3: 0 24px 70px -20px rgb(90 45 15 / 0.3), 0 0 0 0.5px rgb(90 45 15 / 0.12);
+  --overlay-scrim: rgb(60 30 10 / 0.22);
+
+  --atmosphere-base: #fbf4ee;
 }
 
-html {
-  background-color: var(--atmosphere-base);
-  /* Settings › Size (state/settings.ts): rem-based sizes follow the root, so this scales them. */
-  font-size: calc(100% * var(--ui-scale, 1));
+/* ── OLED ─────────────────────────────────────────────────────────────── */
+/* Dark on pure black: the window and sidebar are #000 so those pixels stay
+ * off, cards are a faint lift off black, and nothing glows. Text, accent
+ * and status colours are dark's. */
+:root[data-theme="oled"] {
+  --color-surface: rgb(255 255 255 / 0.05);
+  --color-surface-2: rgb(255 255 255 / 0.07);
+  --color-surface-raised: rgb(255 255 255 / 0.08);
+  --color-float: rgb(20 20 22 / 0.98);
+  --color-canvas: transparent;
+
+  --shadow-logo: none;
+  --shadow-1: none;
+  --shadow-2: 0 0 0 0.5px rgb(255 255 255 / 0.14);
+  --shadow-3: 0 0 0 0.5px rgb(255 255 255 / 0.16);
+  --edge-highlight: inset 0 0 0 0 transparent;
+  --overlay-scrim: rgb(0 0 0 / 0.7);
+
+  --atmosphere-base: #000000;
+  --glass-blur: 0px;
 }
 
-body {
-  margin: 0;
-  position: relative;
-  overscroll-behavior-y: contain;
+/* High contrast: opaque surfaces, no blur, stronger lines, unmuted text. */
+:root[data-contrast="high"] {
+  --color-surface: #1c1c1e;
+  --color-surface-2: #232325;
+  --color-surface-3: #3a3a3c;
+  --color-surface-raised: #2c2c2e;
+  --color-float: #2c2c2e;
+  --color-canvas: #161618;
+  --glass-edge: rgb(255 255 255 / 0.4);
+  --glass-blur: 0px;
+}
+:root:is([data-theme="light"], [data-theme="peach"])[data-contrast="high"] {
+  --color-surface: #ffffff;
+  --color-surface-2: #ffffff;
+  --color-surface-3: #e5e5ea;
+  --color-surface-raised: #ffffff;
+  --color-float: #ffffff;
+  --color-canvas: #f5f5f7;
+  --glass-edge: rgb(0 0 0 / 0.45);
+  --color-border: rgb(0 0 0 / 0.35);
+  --color-border-strong: rgb(0 0 0 / 0.6);
+}
+:root[data-theme="oled"][data-contrast="high"] {
+  --color-surface: #000000;
+  --color-surface-2: #121214;
+  --color-surface-raised: #1a1a1c;
+  --color-float: #1a1a1c;
+  --color-canvas: #000000;
 }
 
+/* No blur when the system asks for less transparency, or when motion is cut
+ * down (blur repaints are the heaviest thing on the screen). The glass then
+ * gets more opaque so text keeps its contrast without the frosting. */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-blur: 0px;
+    --color-surface-2: rgb(44 44 46 / 0.96);
+    --color-surface-raised: rgb(50 50 52 / 0.96);
+    --color-canvas: rgb(30 30 32 / 0.96);
+  }
+  :root:is([data-theme="light"], [data-theme="peach"]) {
+    --color-surface-2: rgb(255 255 255 / 0.9);
+    --color-surface-raised: rgb(255 255 255 / 0.92);
+    --color-canvas: rgb(255 255 255 / 0.75);
+  }
+  :root[data-theme="oled"] {
+    --color-surface-2: rgb(18 18 20 / 0.98);
+    --color-surface-raised: rgb(26 26 28 / 0.98);
+    --color-canvas: transparent;
+  }
+}
+/* The same, chosen in Settings → Accessibility → Reduce transparency (the setting's "auto"
+ * follows the OS query above; "reduced" sets this attribute on <html>). */
+  :root[data-transparency="reduced"] {
+    --glass-blur: 0px;
+    --color-surface-2: rgb(44 44 46 / 0.96);
+    --color-surface-raised: rgb(50 50 52 / 0.96);
+    --color-canvas: rgb(30 30 32 / 0.96);
+  }
+  :root[data-transparency="reduced"]:is([data-theme="light"], [data-theme="peach"]) {
+    --color-surface-2: rgb(255 255 255 / 0.9);
+    --color-surface-raised: rgb(255 255 255 / 0.92);
+    --color-canvas: rgb(255 255 255 / 0.75);
+  }
+  :root[data-transparency="reduced"][data-theme="oled"] {
+    --color-surface-2: rgb(18 18 20 / 0.98);
+    --color-surface-raised: rgb(26 26 28 / 0.98);
+    --color-canvas: transparent;
+  }
+:root[data-motion="reduced"],
+:root[data-motion="none"] {
+  --glass-blur: 0px;
+}
+
+html,
+body,
 #root {
   height: 100%;
   height: 100dvh;
+  margin: 0;
   color: var(--color-text);
   font-family: var(--font-sans);
-  /* Base size for the whole app: every Tailwind class is rem-based. */
+  /* Base size that scales the whole app: every Tailwind text/spacing class
+   * is rem-based, so this one value proportionally enlarges text AND layout.
+   * 18px (up from the 16px OS baseline) for comfortable, human-friendly
+   * readability. Verified not to overflow dense data tables at phone width.
+   *
+   * Driven by the `--ui-base-size` custom property so the in-app "Text size"
+   * setting (state/uiScale.ts) can rescale the entire UI — the durable,
+   * cross-platform fix for Android's system Font/Display-size inflation
+   * clipping list rows. Default mirrors BASE_PX in uiScale.ts; keep in sync. */
   font-size: calc(18px * var(--ui-scale, 1));
-  /* Android WebView's text autosizing would inflate some blocks; keep sizes as set. */
+  /* Pin text to its specified size on mobile WebViews. Android System
+   * WebView enables "font boosting" (text autosizing) by default, which
+   * inflates the font size of text blocks based on their container width —
+   * independently of our rem layout. That made e.g. a Library folder name
+   * render huge and clip to "PPS…". `text-size-adjust: 100%` disables the
+   * inflation so text matches the size we set. No-op on desktop (which is
+   * why the bug only showed on Android). */
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   -webkit-font-smoothing: antialiased;
+  /* Stable digit widths app-wide: this UI is full of live counters (bytes,
+   * MiB/s, ETAs, temperatures) and proportional digits make them jitter
+   * horizontally every tick. Tabular numerals pin each digit to one width. */
   font-variant-numeric: tabular-nums;
   overflow: hidden;
 }
 
-/* Arabic and Persian read best a little larger. */
-:root:is(:lang(ar), :lang(fa)) #root {
-  font-size: calc(19px * var(--ui-scale, 1));
+/* The pages a browser opens on their own (Rooms, the guest page, the controller page: their
+ * index.html sets `data-page-scroll`) are ordinary documents: taller than the window, they
+ * scroll. The app's shell above is one window high and scrolls inside itself; a page with no
+ * scroller of its own was cut off at the first screen, its lower buttons out of reach on a
+ * phone. Sideways the body still cuts off what sticks out (#856, below). Before the rule for
+ * the game's full screen, which wins while it is on. */
+html[data-page-scroll],
+html[data-page-scroll] body,
+html[data-page-scroll] #root {
+  height: auto;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow: visible;
+}
+html[data-page-scroll] body {
+  overflow-x: hidden;
+  overflow-x: clip;
 }
 
+/* The guest pages' full screen in a phone browser without the Fullscreen API (iPhone;
+ * lib/pageFill useCollapseBars): the page one window and a bit tall, so it can be scrolled down
+ * and Safari can fold its bars away (minimal UI). The game is fixed over the visible window and
+ * keeps every touch, so nothing scrolls under a finger. */
+html[data-collapse-bars],
+html[data-collapse-bars] body {
+  height: auto;
+  overflow: visible;
+}
+html[data-collapse-bars] #root {
+  height: auto;
+  min-height: calc(100vh + 1px);
+  min-height: calc(100lvh + 1px);
+}
+
+/* Nothing may stick out past the page (#856). An absolutely placed element with no placed
+ * ancestor (a screen-reader-only label in a sideways-scrolling row of chips, say) is measured
+ * from the page itself, so one sitting past the right edge made the document wider than the
+ * screen. Android's WebView then grows its viewport to fit it: the floating tab bar went off
+ * the bottom of the screen and the app was drawn shrunk into the top-left corner. Placed, the
+ * body holds such elements and its overflow: hidden cuts them off instead. */
+body {
+  position: relative;
+}
+
+/* The atmosphere: painted once on <html> and fixed, so every glass surface
+ * above it frosts the same wash. */
+html {
+  background-color: var(--atmosphere-base);
+  background-image: var(--atmosphere);
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+}
+
+body,
+#root {
+  background: transparent;
+}
+
+/* v5 §6.3 (mobile): kill the browser's pull-to-refresh globally. Also
+ * prevents scroll chaining (a scroll reaching the edge propagating to
+ * body). */
+body {
+  overscroll-behavior-y: contain;
+}
+
+/* Shared content frame. Screens can opt into this without inheriting a
+ * rigid layout, while the shell gets a consistent readable line length. */
 .app-page {
   width: 100%;
+  max-width: var(--content-max);
   margin-inline: auto;
-  padding: 1.75rem clamp(1rem, 2.5vw, 3rem) 2.5rem;
+  padding: 1.75rem clamp(2rem, 2.5vw, 3rem) 2.5rem;
 }
 
+/* A list of cards that fills the width: one column on a narrow window, as many ~44rem columns
+ * as fit on a wide one. */
+.card-flow {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 44rem), 1fr));
+  align-items: start;
+}
+
+/* A screen's view switcher, above that view's own .app-page (Connection's tabs). */
+.app-page-tabs {
+  width: 100%;
+  max-width: var(--content-max);
+  margin-inline: auto;
+  padding: 1.25rem clamp(2rem, 2.5vw, 3rem) 0;
+}
+
+/* ── Glass ────────────────────────────────────────────────────────────────
+ * Frosted panels. `.glass` is the heavy one (backdrop blur) for the few big
+ * or floating surfaces; `.surface-panel` is the card treatment without blur,
+ * which looks the same over the wash and costs nothing to scroll (long lists
+ * of cards, Android WebView). */
 .glass {
   background: var(--color-surface-2);
   border: 1px solid var(--glass-edge);
@@ -153,10 +456,22 @@ body {
   backdrop-filter: blur(var(--glass-blur)) saturate(1.4);
 }
 
-.glass-bar {
+.glass-float {
   background: var(--color-float);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--edge-highlight), var(--shadow-2);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.4);
   backdrop-filter: blur(var(--glass-blur)) saturate(1.4);
+}
+
+/* A floating layer opened inside another glass surface (the bell in the Files header on a
+ * phone). The blur of `.glass-float` stops at that surface there, so what is under the layer
+ * would read through its near-opaque tint sharp: this one is fully opaque. */
+.float-solid {
+  background:
+    linear-gradient(var(--color-float), var(--color-float)),
+    var(--atmosphere-base);
+  border: 1px solid var(--glass-edge);
 }
 
 .surface-panel {
@@ -166,27 +481,223 @@ body {
   box-shadow: var(--edge-highlight), var(--shadow-1);
 }
 
-/* Floating layers (dialogs): nearly opaque, so what is behind them never reads through. */
-.surface-float {
-  background: var(--color-float);
-  -webkit-backdrop-filter: blur(24px);
-  backdrop-filter: blur(24px);
+/* The faint dotted texture of the reference, fading out from the centre. */
+.dot-texture {
+  background-image: radial-gradient(var(--dot-color) 1.2px, transparent 1.6px);
+  background-size: 12px 12px;
+  -webkit-mask-image: radial-gradient(closest-side, #000 30%, transparent 100%);
+  mask-image: radial-gradient(closest-side, #000 30%, transparent 100%);
 }
 
+/* A sideways-scrolling strip that fades out at an edge with more content past
+ * it, instead of cutting a pill in half. The two widths come from
+ * lib/edgeFade.ts (0 when nothing is hidden on that side) and follow the
+ * reading direction, hence the mirrored gradient for right-to-left. */
+.fade-x {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--fade-start, 0px),
+    #000 calc(100% - var(--fade-end, 0px)),
+    transparent
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--fade-start, 0px),
+    #000 calc(100% - var(--fade-end, 0px)),
+    transparent
+  );
+}
+[dir="rtl"] .fade-x {
+  -webkit-mask-image: linear-gradient(
+    to left,
+    transparent,
+    #000 var(--fade-start, 0px),
+    #000 calc(100% - var(--fade-end, 0px)),
+    transparent
+  );
+  mask-image: linear-gradient(
+    to left,
+    transparent,
+    #000 var(--fade-start, 0px),
+    #000 calc(100% - var(--fade-end, 0px)),
+    transparent
+  );
+}
+
+/* White circular icon button (the bell / avatar of the reference). */
+.icon-orb-button {
+  display: inline-grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: none;
+  border-radius: 9999px;
+  border: 1px solid var(--glass-edge);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  box-shadow: var(--edge-highlight), var(--shadow-1);
+  transition:
+    transform 140ms ease,
+    background-color 140ms ease,
+    box-shadow 140ms ease;
+}
+.icon-orb-button:hover {
+  background: var(--color-float);
+  transform: translateY(-1px);
+}
+
+/* A main action on Home: a plain glass tile with an icon, a label and a
+ * status line. */
+.action-tile {
+  display: block;
+  container-type: inline-size;
+  min-height: 5.5rem;
+  padding: 1rem 1.125rem;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--glass-edge);
+  background: var(--color-surface-raised);
+  box-shadow: var(--edge-highlight), var(--shadow-1);
+  transition:
+    transform 160ms ease,
+    background-color 160ms ease,
+    box-shadow 160ms ease;
+}
+.action-tile:not([aria-disabled="true"]):hover {
+  background: var(--color-float);
+  transform: translateY(-2px);
+  box-shadow: var(--edge-highlight), var(--shadow-2);
+}
+.action-tile[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.action-tile-inner {
+  display: flex;
+  min-height: 3.5rem;
+  align-items: center;
+  gap: 0.875rem;
+}
+/* A tile too narrow for icon + label side by side (two tiles across on a phone, or three
+ * across at a large Text size) stacks them, and the chevron goes. Labels used to break
+ * mid-word ("Uplo|ad") and, at a large Text size, one letter per line. The limit is in rem
+ * so it scales with the text. */
+@container (max-width: 15rem) {
+  .action-tile-inner {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.625rem;
+    min-height: 0;
+  }
+  .action-tile-inner .action-tile-chevron {
+    display: none;
+  }
+}
+@media (max-width: 639px) {
+  .action-tile {
+    min-height: 0;
+    padding: 0.875rem;
+  }
+}
+
+.metric-row {
+  display: flex;
+  min-height: 2.25rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border-bottom: 1px solid var(--color-border);
+  font-size: 0.8125rem;
+}
+
+.metric-row:last-child {
+  border-bottom: 0;
+}
+
+/* A panel header's icon: a small accent-tinted disc, the same language as
+ * the Home tiles' icon buttons. */
+.icon-disc {
+  display: inline-grid;
+  width: 2rem;
+  height: 2rem;
+  flex: none;
+  place-items: center;
+  border-radius: 9999px;
+  background: var(--color-accent-soft);
+  color: var(--color-accent-bright);
+}
+
+/* Chip: a pill filter. Active = white filled, inactive = hairline outline.
+ * Colour and shape only: size comes from the caller's utilities (this sheet
+ * is unlayered, so anything set here would beat them). */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9999px;
+  border: 1px solid var(--color-border-strong);
+  color: var(--color-text);
+  white-space: nowrap;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    box-shadow 140ms ease;
+}
+.chip:hover {
+  background: var(--color-surface);
+}
+.chip[aria-pressed="true"],
+.chip[aria-checked="true"],
+.chip[aria-selected="true"],
+.chip.is-active {
+  border-color: transparent;
+  background: var(--color-pill);
+  font-weight: 600;
+}
+
+/* The desktop sidebar: a translucent material that runs to the window edge,
+ * with a hairline between it and the content. */
 @media (min-width: 768px) {
   .shell-sidebar {
     background: var(--color-canvas);
     border-inline-end: 1px solid var(--color-border);
-    padding-top: var(--safe-top);
   }
 }
 
+/* The shell clear of the system's insets where the sidebar layout shows on a device that has
+ * them: an iPad's status bar, a phone held sideways (notch on the side, a 3-button nav bar on
+ * the side). `.shell-safe-x` wraps the sidebar and the content. */
+.shell-safe-x {
+  padding-left: var(--safe-left);
+  padding-right: var(--safe-right);
+}
+@media (min-width: 768px) {
+  .shell-sidebar {
+    padding-top: var(--safe-top);
+  }
+}
+/* A phone held sideways is about 390 px tall: no room for the status bar and the sidebar's tall
+ * header. Same test as PHONE_LANDSCAPE_QUERY (screens/Play/immersive.ts). */
+@media (min-width: 768px) and (pointer: coarse) and (orientation: landscape) and (max-height: 520px) {
+  .shell-statusbar {
+    display: none !important;
+  }
+  .shell-safe-x {
+    padding-bottom: var(--safe-bottom);
+  }
+  .shell-sidebar > :first-child {
+    height: 3.5rem;
+  }
+}
+
+/* Sidebar nav item: a pill. Selected = a tinted row with an accent icon. */
 .nav-pill {
   color: var(--color-text);
 }
 .nav-pill:hover {
   background: var(--color-surface);
 }
+.nav-pill.active,
 .nav-pill[aria-current="page"] {
   background: var(--color-pill);
   font-weight: 600;
@@ -194,23 +705,13 @@ body {
 .nav-pill .nav-pill-icon {
   color: var(--color-muted);
 }
+.nav-pill.active .nav-pill-icon,
 .nav-pill[aria-current="page"] .nav-pill-icon {
   color: var(--color-accent-bright);
 }
 
-.safe-top { padding-top: var(--safe-top); }
-.safe-bottom { padding-bottom: var(--safe-bottom); }
-
-/* Room under a phone's page for the floating bottom bar (and the running-jobs pill above it). */
-:root { --float-bottom: 0px; }
-@media (max-width: 767.98px) {
-  :root { --float-bottom: calc(88px + var(--safe-bottom)); }
-  .has-run-pill { --float-bottom: calc(88px + 3.25rem + var(--safe-bottom)); }
-}
-
-/* An error's details sit on their own line (lib/errorText.ts puts a "\n" before them). */
-:where([role="alert"], [role="status"], .error-text) {
-  white-space: pre-line;
+* {
+  box-sizing: border-box;
 }
 
 ::selection {
@@ -218,46 +719,306 @@ body {
   color: var(--color-accent-contrast);
 }
 
-:where(a, button, [role="button"], [tabindex]):focus-visible {
+/* ── Universal keyboard focus ─────────────────────────────────────────────
+ * Every interactive element gets a visible focus ring for keyboard users —
+ * previously only the shared <Button> had one, leaving raw buttons, inputs,
+ * nav links and menu items invisible to keyboard navigation. `:where()`
+ * keeps specificity at zero so any component can still override; being
+ * un-layered, this still beats Tailwind's `outline-none` utility (layered),
+ * so focus can never be accidentally removed. `:focus-visible` keeps mouse
+ * clicks ring-free. */
+:where(a, button, [role="button"], [role="menuitem"], [role="tab"], [tabindex]):focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
+
 :where(input, select, textarea):focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 1px;
 }
 
-/* A TV (lib/tvNav): the remote moves focus, so the focused control is the only cursor there is.
- * A thicker ring, read from across the room, on any focus. */
-:root[data-tv="1"] :where(a, button, input, select, textarea, summary, [role="button"], [role="tab"], [tabindex]):focus {
+/* Android TV (lib/tvNav): the remote moves focus, so the focused control is the
+ * only cursor there is. A thicker ring, read from across the room, on any focus. */
+:root[data-tv="1"] :where(a, button, input, select, textarea, summary, [role="button"], [role="menuitem"], [role="tab"], [tabindex]):focus {
   outline: 3px solid var(--color-accent);
   outline-offset: 3px;
 }
 
-/* TV mode's own screens (layout/TvModeFrame) on any device: the arrows move focus there, so the
- * same ring, thicker. The Remote Play picture keeps its own (it is the game, not a control). */
-:root[data-tv-mode="1"] :where(a, button, input, select, textarea, summary, [role="button"], [role="tab"], [tabindex]:not([data-own-arrows])):focus {
+/* TV mode's own screens (#976, layout/TvModeFrame) on any device: the arrows move focus there,
+ * so the same ring, thicker, to read on a TV across the room. The picture keeps its own (the
+ * stage is the game, not a control). */
+:root[data-tv-mode="1"] :where(a, button, input, select, textarea, summary, [role="button"], [role="menuitem"], [role="tab"], [tabindex]:not([data-testid="rp-stage"])):focus {
   outline: 4px solid var(--color-accent);
   outline-offset: 4px;
 }
 
+/* Play Together's guest screens (the /join page, the joined game; #926): black, maybe on a TV
+ * across the room. A thick white ring, clear of the button by a dark gap. */
+[data-join-ui] :where(a, button, input, select, textarea, summary, [role="button"], [tabindex]):focus-visible,
+:root[data-tv="1"] [data-join-ui] :where(a, button, input, select, textarea, summary, [role="button"], [tabindex]):focus {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+:root[data-tv="1"] [data-join-ui] :where(a, button, input, select, textarea, summary, [role="button"], [tabindex]):focus {
+  outline-width: 4px;
+}
+/* The game's own focus spot (JoinView): the keys play there, nothing to ring. */
+[data-join-game]:focus,
+[data-join-game]:focus-visible {
+  outline: none !important;
+}
+
+/* Fields that already show focus their own way don't also get the heavy
+ * ring: `.input` / `.select` turn accent-edged with a soft halo, and a
+ * `.field-quiet` field sits in a `.field-shell` that lights up instead (the
+ * command palette's search row). Keyboard focus stays visible everywhere. */
+.input:focus-visible,
+.select:focus-visible,
+.field-quiet:focus-visible {
+  outline: none;
+}
+.field-shell {
+  transition: box-shadow 140ms ease, background-color 140ms ease;
+}
+.field-shell:has(.field-quiet:focus-visible) {
+  box-shadow: inset 0 -2px 0 var(--color-accent);
+}
+.field-shell.rounded-full:has(.field-quiet:focus-visible),
+.field-shell-ring:has(.field-quiet:focus-visible) {
+  box-shadow: 0 0 0 2px var(--color-accent), 0 0 0 5px var(--color-accent-soft);
+}
+
+/* Modal / palette backdrop: the scrim colour plus a light frost, so what is
+ * behind a dialog recedes instead of competing with it. */
+.scrim {
+  background: var(--overlay-scrim);
+  -webkit-backdrop-filter: blur(calc(var(--glass-blur) / 4));
+  backdrop-filter: blur(calc(var(--glass-blur) / 4));
+}
+
+/* Sticky bars (table headers, a form's action footer) over scrolling
+ * content: the same frosted glass as a panel, so rows sliding under them
+ * blur instead of showing through. */
+.glass-bar {
+  background: var(--color-float);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.4);
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.4);
+}
+
+/* ── Themed scrollbars ────────────────────────────────────────────────────
+ * Slim, surface-matched rails instead of OS-default chrome — this app is
+ * wall-to-wall scrolling lists (library, logs, file system). */
 * {
   scrollbar-width: thin;
   scrollbar-color: var(--color-border-strong) transparent;
 }
 
-@keyframes ps-rise-in {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: none; }
-}
-.anim-screen {
-  animation: ps-rise-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-@media (prefers-reduced-motion: reduce) {
-  .anim-screen { animation: none; }
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
 }
 
-/* Support (components/SupportButton.tsx): warm, with a heart that beats now and then. */
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--color-border-strong);
+  border-radius: 8px;
+  /* Padding trick: transparent border shrinks the visible thumb inside the
+   * 10px rail so it reads as a slim 6px pill. */
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--color-muted);
+  background-clip: padding-box;
+}
+
+/* ── Motion system ────────────────────────────────────────────────────────
+ * A small set of named entrances used by overlays, popovers, route content
+ * and progress surfaces. All are opt-in classes, all are disabled wholesale
+ * under prefers-reduced-motion. Timing follows one curve — fast out, soft
+ * landing — so the whole app moves like one machine. */
+
+@keyframes ps-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ps-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ps-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ps-drawer-in {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes ps-sheet-in {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes ps-side-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes ps-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes ps-soft-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* Overlay scrim fade. */
+.anim-scrim {
+  animation: ps-fade-in 150ms ease-out both;
+}
+
+/* Modal / dialog entrance. */
+.anim-pop {
+  animation: ps-pop-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* Popover / menu entrance (smaller travel than modals). */
+.anim-rise {
+  animation: ps-rise-in 140ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* Route content entrance — applied to the screen container on navigation.
+ * fill-mode is `backwards` (NOT `both`): with `both`, the element keeps the
+ * final keyframe's `transform: translateY(0)` forever, and a non-none transform
+ * makes the element a containing block for `position: fixed` descendants — so a
+ * `fixed inset-0` modal rendered inside a screen would size/position to this
+ * scrolled container instead of the viewport (it rendered off-screen on small
+ * Android viewports, so opening it looked like nothing happened). `backwards`
+ * still applies the start keyframe before the first frame (no entrance flash)
+ * but leaves no transform once the 200ms animation ends. */
+.anim-screen {
+  animation: ps-rise-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+/* Mobile sidebar drawer. */
+.anim-drawer {
+  animation: ps-drawer-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* Mobile bottom sheet. */
+.anim-sheet {
+  animation: ps-sheet-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* A panel at the right edge (Remote Play's settings over the stream). */
+.anim-side {
+  animation: ps-side-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* Bottom-sheet-up: variant used by Modal variant="sheet" for its panel
+ * entrance. Same keyframes as anim-sheet; kept as a separate class so the
+ * modal's panel animation can be themed/killed independently from
+ * anim-sheet if needed. */
+.anim-sheet-up {
+  animation: ps-sheet-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* Skeleton shimmer: a moving light band over the glass. */
+.anim-skeleton {
+  background: linear-gradient(
+    100deg,
+    var(--color-surface-3) 40%,
+    var(--color-surface-raised) 50%,
+    var(--color-surface-3) 60%
+  );
+  background-size: 200% 100%;
+  /* 2.2s (was 1.6s) — a slower, gentler sweep reads as "loading" rather than
+   * a fast strobe across a tall stack of placeholder rows. */
+  animation: ps-shimmer 2.2s linear infinite;
+}
+
+/* Gentle status pulse — calmer than Tailwind's animate-pulse, for live
+ * status dots that shouldn't read as alarms. */
+.anim-status-pulse {
+  animation: ps-soft-pulse 2.4s ease-in-out infinite;
+}
+
+/* Raised panel: the v3 card treatment. Pair with bg-[var(--color-surface-2)]
+ * and a border utility; this adds the elevation + machined top edge. */
+.elev-1 {
+  box-shadow: var(--edge-highlight), var(--shadow-1);
+}
+
+@media (max-width: 767px) {
+  .app-page {
+    padding: 1rem;
+  }
+  .app-page-tabs {
+    padding: 1rem 1rem 0;
+  }
+}
+
+.elev-2 {
+  box-shadow: var(--edge-highlight), var(--shadow-2);
+}
+
+.elev-3 {
+  box-shadow: var(--edge-highlight), var(--shadow-3);
+}
+
+/* The support button (components/SupportButton): warm, with a heart that beats now and then.
+ * Fixed colours on purpose: it should look the same, and as inviting, in every theme. */
 .support-button {
   color: #fff;
   background-image: linear-gradient(135deg, #ff3d6e 0%, #ff6a4d 55%, #ff9a3c 100%);
@@ -286,11 +1047,135 @@ body {
   82% { transform: scale(1); }
   88% { transform: scale(1.14); }
 }
-@media (prefers-reduced-motion: reduce) {
-  .support-heart { animation: none; }
-  .support-button, .support-button:hover { transition: none; transform: none; }
+:root[data-motion="none"] .support-heart { animation: none; }
+
+/* Files: the folder just come back out of, for a moment (lib/revealChild.ts). Without motion it
+ * stays lit until the class goes; with motion it fades out over the same time. */
+.fs-reveal {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -1px;
+  box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--color-accent) 16%, transparent);
+}
+@keyframes fs-reveal {
+  0%,
+  45% {
+    outline-color: var(--color-accent);
+    box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--color-accent) 16%, transparent);
+  }
+  100% {
+    outline-color: transparent;
+    box-shadow: inset 0 0 0 999px transparent;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="none"]) .fs-reveal {
+    animation: fs-reveal 2s ease-out forwards;
+  }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .anim-scrim,
+  .anim-pop,
+  .support-heart,
+  .anim-rise,
+  .anim-screen,
+  .anim-drawer,
+  .anim-sheet,
+  .anim-sheet-up,
+  .anim-side,
+  .anim-skeleton,
+  .anim-status-pulse {
+    animation: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+/* ── v5 Accessibility data-attribute modes (§7, §6.3, §8.2, §17) ────────
+ * Driven by the accessibility store (state/accessibility.ts), which sets
+ * data-motion / data-contrast / data-dyslexia on <html>.
+ * These are progressive overrides on top of the theme + reduced-motion
+ * media query above. */
+
+/* Motion: "reduced" halves durations, kills route entrance + parallax. */
+:root[data-motion="reduced"] .anim-pop {
+  animation-duration: 90ms;
+}
+:root[data-motion="reduced"] .anim-screen {
+  animation: none;
+}
+
+/* Motion: "none" kills all animation + transitions entirely. */
+:root[data-motion="none"] .anim-scrim,
+:root[data-motion="none"] .anim-pop,
+:root[data-motion="none"] .anim-rise,
+:root[data-motion="none"] .anim-screen,
+:root[data-motion="none"] .anim-drawer,
+:root[data-motion="none"] .anim-sheet,
+:root[data-motion="none"] .anim-sheet-up,
+:root[data-motion="none"] .anim-side,
+:root[data-motion="none"] .anim-skeleton,
+:root[data-motion="none"] .anim-status-pulse {
+  animation: none;
+}
+:root[data-motion="none"] *,
+:root[data-motion="none"] *::before,
+:root[data-motion="none"] *::after {
+  transition-duration: 0.01ms !important;
+}
+
+/* High contrast: stronger borders, unmute secondary text, wider focus. */
+:root[data-contrast="high"] {
+  --color-border: var(--color-border-strong);
+  --color-muted: var(--color-text);
+}
+:root[data-contrast="high"] :where(a, button, [role="button"], [role="menuitem"], [role="tab"], [tabindex]):focus-visible {
+  outline-width: 3px;
+  outline-offset: 4px;
+}
+
+/* Arabic and Persian: name the platforms' Arabic UI faces rather than leave
+ * it to whatever the browser's last resort is. No font is downloaded or
+ * bundled. `system-ui` gives SF Arabic in the macOS/iOS webview and Segoe UI
+ * on Windows; Chromium on macOS cannot reach SF Arabic and lands on Geeza Pro.
+ *
+ * The script is joined and has no capitals, so the small-caps-style eyebrow
+ * labels lose both of their tricks: letter-spacing pulls the joins apart, and
+ * what is left of an 11px `uppercase` label is just very small text. Spacing
+ * goes back to normal everywhere but monospace runs and form fields (IDs, the
+ * pairing code), and those labels get a readable size. */
+:root:is(:lang(ar), :lang(fa)) {
+  --font-sans:
+    system-ui, "SF Arabic", "Noto Sans Arabic", "Geeza Pro",
+    "Segoe UI", Tahoma, sans-serif;
+}
+:root:is(:lang(ar), :lang(fa)) :not(.font-mono, code, kbd, pre, input, textarea) {
+  letter-spacing: normal;
+}
+:root:is(:lang(ar), :lang(fa)) .uppercase {
+  text-transform: none;
+  font-size: 0.8125rem;
+}
+
+/* Dyslexia-friendly font: swap to Atkinson Hyperlegible / OpenDyslexic
+ * if installed, with slightly increased spacing for readability. */
+/* #root too: it sets the app font itself, so the body alone was overridden. */
+:root[data-dyslexia="true"] body,
+:root[data-dyslexia="true"] #root {
+  font-family: "Atkinson Hyperlegible", "OpenDyslexic", system-ui, -apple-system, sans-serif;
+  letter-spacing: 0.01em;
+  line-height: 1.5;
+}
+
+/* ── Screen-reader-only utility (v5 §19.28) ────────────────────────────
+ * Standard visually-hidden pattern. Used by LiveRegion, SkipNav, and
+ * anywhere text is for AT only. */
 .sr-only {
   position: absolute;
   width: 1px;
@@ -303,90 +1188,522 @@ body {
   border: 0;
 }
 
-/* "Skip to main content" (components/SkipNav): off screen until Tab reaches it. */
+/* ── Skip-nav (v5 §19.19) ──────────────────────────────────────────────
+ * Visually hidden until focused (Tab from URL bar). Then appears
+ * top-left as a visible link so keyboard users can jump to #main. */
 .skip-link {
-  position: fixed;
-  top: -100px;
-  inset-inline-start: 0.75rem;
+  position: absolute;
+  top: -100%;
+  left: 0;
   z-index: 100;
   padding: 0.5rem 1rem;
-  border-radius: var(--radius-control);
   background: var(--color-accent);
   color: var(--color-accent-contrast);
   font-size: 0.875rem;
   font-weight: 500;
+  border-radius: 0 0 0.375rem 0;
+  transition: top 0.15s ease;
 }
 .skip-link:focus {
-  top: calc(0.75rem + var(--safe-top));
-}
-#main:focus {
-  outline: none;
-}
-
-/* Pop-ups (the command palette, the shortcuts list) grow in a little. */
-@keyframes ps-pop-in {
-  from { opacity: 0; transform: scale(0.97); }
-  to { opacity: 1; transform: none; }
-}
-.anim-pop {
-  animation: ps-pop-in 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  top: 0;
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
 }
 
-/* ── Settings › Accessibility (state/accessibility.ts sets these on <html>) ─────────────── */
+/* ── Safe-area utilities (v5 §6.2 mobile) ───────────────────────────────
+ * Tailwind v4 doesn't generate env(safe-area-inset-*) utilities, so we
+ * provide shorthand classes. The `max()` pattern guarantees a minimum
+ * even when the device reports 0 (older Android). Use these on any edge
+ * that touches the viewport bezel: top bars, bottom navs, drawer sides,
+ * modal sheets, full-bleed lists. */
+.safe-top { padding-top: var(--safe-top); }
+/* The bottom safe area. env() where the browser reports it; otherwise the
+   value the Android shell hands the page (lib/androidInsets.ts). Android
+   WebView reports safe-area-inset-bottom as 0 for the navigation bar even when
+   the app draws edge-to-edge — measured: top 49px, bottom 0px — which put the
+   bottom tab bar under the gesture bar. */
+:root {
+  --safe-bottom: max(env(safe-area-inset-bottom), var(--nav-inset-bottom, 0px));
+  --safe-top: max(env(safe-area-inset-top), var(--sys-inset-top, 0px));
+  --safe-left: max(env(safe-area-inset-left), var(--sys-inset-left, 0px));
+  --safe-right: max(env(safe-area-inset-right), var(--sys-inset-right, 0px));
+}
+.safe-bottom { padding-bottom: var(--safe-bottom); }
+/* What floats over the bottom of the page on a phone: the tab bar and, while it shows, the
+   activity pill above it (ActivityBar sets `data-activity-pill` and the pill's height). The page
+   keeps this much room under its content (the shell's scroll area) and a bar that sticks to the
+   bottom of a screen stays clear of it (Upload's actions): until 12.6.32 such a bar stuck 8px
+   from the screen's edge, behind the tab bar. 0 where nothing floats (`md` and wider). */
+:root { --float-bottom: 0px; }
+@media (max-width: 767.98px) {
+  :root { --float-bottom: calc(88px + var(--safe-bottom)); }
+  html[data-activity-pill] {
+    --float-bottom: calc(5.1rem + var(--safe-bottom) + var(--activity-pill-h, 2.75rem) + 0.375rem);
+  }
+  /* What is scrolled into view (a field that takes focus, a line that appears) stops above the
+     floating bars and one row of sticky actions, not under them. */
+  .tab-room { scroll-padding-bottom: calc(var(--float-bottom) + 4.5rem); }
+}
+/* Keyboard up in the Android app (lib/androidInsets.ts): the page has been resized to what is left
+   of the screen, and these fixed bars would take up a good part of it. */
+html[data-keyboard] [data-bottom-nav],
+html[data-keyboard] [data-testid="activity-pill"] { display: none !important; }
+/* Selecting in Files on a phone (#936): the selection's actions take the bottom bar's place. The
+   same query as the `phone:` variant, where that bar of actions shows. */
+@media not all and (min-width: 40rem), (pointer: coarse) and (max-height: 520px) {
+  html[data-selection-bar] [data-bottom-nav] { display: none !important; }
+  /* The app's top bar in the phone layout (#936): its bell at the 44px a finger needs, no more,
+     so the bar takes as little of the screen as it can. */
+  [data-top-bar] .icon-orb-button { width: 44px; height: 44px; }
+}
+/* A screen whose own header carries the bell on a phone (Files, #936) takes the top bar's place:
+   only the room the system keeps at the top is left of it. Below `md`, where that bar shows
+   (PHONE_TOP_BAR_QUERY in lib/phoneLayout.ts). */
+/* A phone held sideways (the sidebar's layout, about 390 px tall; PHONE_LANDSCAPE_QUERY): the
+   row over the page gives way the same way. Its search, reload and theme buttons go, the bell is
+   in the screen's header, and only the console tabs stay. With the Files header under it, two
+   rows left room for about two files. */
+@media (min-width: 768px) and (pointer: coarse) and (orientation: landscape) and (max-height: 520px) {
+  html[data-screen-bar] [data-top-row] {
+    padding-top: var(--safe-top);
+  }
+  html[data-screen-bar] [data-top-row] > :not([data-keep]) { display: none; }
+}
+@media (max-width: 767.98px) {
+  html[data-screen-bar] [data-top-bar] {
+    min-height: 0;
+    padding-top: var(--safe-top);
+    padding-bottom: 0;
+  }
+  html[data-screen-bar] [data-top-bar] > * { display: none; }
+}
+/* The tabs down a column the system leaves empty (an iPhone Duo folded, TabNav.tsx useSideRail):
+   under its icons, at the bottom where a thumb reaches, and the page gets its height back. */
+.tab-rail-probe {
+  position: fixed;
+  visibility: hidden;
+  pointer-events: none;
+  padding-left: var(--safe-left);
+  padding-right: var(--safe-right);
+}
+@media (max-width: 767px) {
+  [data-bottom-nav][data-rail] {
+    top: max(calc(var(--safe-top) + 9.75rem), calc(100dvh - var(--safe-bottom) - 0.6rem - 24rem));
+    height: auto;
+    flex-direction: column;
+    border-radius: 2rem;
+    gap: 0;
+  }
+  [data-bottom-nav][data-rail="right"] {
+    left: auto;
+    right: 0.375rem;
+    width: calc(var(--safe-right) - 0.75rem);
+  }
+  [data-bottom-nav][data-rail="left"] {
+    right: auto;
+    left: 0.375rem;
+    width: calc(var(--safe-left) - 0.75rem);
+  }
+  html[data-tab-rail] [data-testid="activity-pill"] {
+    bottom: calc(var(--safe-bottom) + 0.6rem);
+  }
+  html[data-tab-rail] { --float-bottom: calc(1rem + var(--safe-bottom)); }
+  html[data-tab-rail][data-activity-pill] {
+    --float-bottom: calc(0.6rem + var(--safe-bottom) + var(--activity-pill-h, 2.75rem) + 0.375rem);
+  }
+}
+.safe-left { padding-left: var(--safe-left); }
+.safe-right { padding-right: var(--safe-right); }
+.safe-pad {
+  padding-top: var(--safe-top);
+  padding-bottom: var(--safe-bottom);
+  padding-left: var(--safe-left);
+  padding-right: var(--safe-right);
+}
+/* Fixed-height chrome that needs to account for the inset in its height
+ * (bottom nav = 56px + inset, top bar = 44px + inset). */
+.h-bottom-nav { height: calc(56px + var(--safe-bottom)); }
+/* min-height, not height: the buttons inside are taller than 44px less the bar's padding, and on a
+   screen with no top inset (an iPhone Duo folded and held sideways) they stuck out past the top. */
+.h-top-bar {
+  min-height: calc(44px + var(--safe-top));
+  padding-left: calc(var(--safe-left) + 1rem);
+  padding-right: calc(var(--safe-right) + 1rem);
+}
 
-/* Less motion: no screen or pop-up animation, the heart stays still. */
-:root[data-motion="reduced"] :is(.anim-screen, .anim-pop, .support-heart) {
-  animation: none;
-}
-:root[data-motion="reduced"] .support-button,
-:root[data-motion="reduced"] .support-button:hover {
-  transform: none;
-}
-/* No motion: nothing moves, spinners included. */
-:root[data-motion="none"] *,
-:root[data-motion="none"] *::before,
-:root[data-motion="none"] *::after {
-  animation-duration: 0.01ms !important;
-  animation-iteration-count: 1 !important;
-  transition-duration: 0.01ms !important;
-  scroll-behavior: auto !important;
+/* A panel held under the top bar on a phone: 8px from each side, clear of the system's insets. */
+@media (max-width: 767.98px) {
+  .panel-sheet-x {
+    left: max(0.5rem, var(--safe-left));
+    right: max(0.5rem, var(--safe-right));
+  }
 }
 
-/* Less transparency: solid colours instead of frosted glass. */
-:root[data-transparency="reduced"] :is(.glass, .glass-bar, .surface-float) {
+/* A dialog's sides, clear of what the system keeps there (an iPhone Duo's column of system icons).
+   On a phone a sheet still reaches the edges unless an inset says otherwise. */
+.modal-safe-x {
+  padding-left: max(1rem, var(--safe-left));
+  padding-right: max(1rem, var(--safe-right));
+}
+@media (max-width: 639.98px) {
+  .modal-safe-x:has(> .anim-sheet-up) {
+    padding-left: var(--safe-left);
+    padding-right: var(--safe-right);
+  }
+}
+
+/* ── Responsive width safety net ──────────────────────────────────────────
+ * Hard requirement: content must always fit the viewport WIDTH (vertical
+ * scrolling is fine). Three rules, validated on a real Android device (Pixel,
+ * 448 CSS-px wide) via CDP — they take an overflowing page from 105 clipped
+ * elements to 0 with no horizontal scroll:
+ *
+ * 1. `min-width: 0` on everything. Flex AND grid items default to
+ *    `min-width: auto`, which refuses to shrink below their content's
+ *    min-content size — so a single wide child (a long path, or a <select>
+ *    whose widest option is a CJK language name) blows out a whole grid track
+ *    or flex row and pushes the page wider than the screen. Resetting to 0
+ *    lets them shrink. This is specificity (0,0,0), so any intentional
+ *    Tailwind `min-w-[Npx]` (e.g. tables inside `overflow-x-auto`, which are
+ *    SUPPOSED to scroll within their own block) still wins.
+ * 2. `overflow-wrap: break-word` (inherited from body) lets long unbreakable
+ *    tokens — PS5 paths, content-ids, kernel build strings, MACs — wrap
+ *    instead of forcing width. CRITICAL: this is `break-word`, NOT `anywhere`.
+ *    `anywhere` additionally collapses an element's min-content intrinsic
+ *    width to a single CHARACTER, so any flex/grid item under width pressure
+ *    (min-width:0 above) shrinks to ~1 char and its text wraps vertically —
+ *    one letter per line ("J-u-g-a-r", "R-e-g-i-s-t-e-r"). `break-word` wraps
+ *    the same long tokens but keeps the min-content at the widest WORD, so
+ *    short labels (buttons, menu items, status chips) stay intact and only
+ *    genuinely-too-long tokens break. (Regression introduced in the v3.0.0
+ *    responsive pass; reported as "the update enlarged the text / nothing is
+ *    visible" on both Android and desktop.)
+ * 3. media + form controls never exceed their container.
+ *
+ * `flex-shrink: 0` (Tailwind `shrink-0`, e.g. icons) still pins size, so this
+ * doesn't squish things that must keep their dimensions. */
+
+/* IMPORTANT: these live in @layer base, NOT un-layered. Un-layered author
+ * CSS outranks every @layer rule regardless of specificity, so an
+ * un-layered `* { min-width: 0 }` was silently defeating ALL `min-w-*`
+ * utilities app-wide (Tailwind v4 emits utilities in @layer utilities).
+ * In the base layer the safety net still applies everywhere by default,
+ * but an explicit `min-w-[14rem]` on an element wins again — which is
+ * exactly what the note above promises. */
+@layer base {
+  *,
+  *::before,
+  *::after {
+    min-width: 0;
+  }
+
+  body {
+    overflow-wrap: break-word;
+  }
+
+  img,
+  svg,
+  video,
+  canvas,
+  select,
+  input,
+  textarea {
+    max-width: 100%;
+  }
+}
+
+/* ── Touch-target sizing ──────────────────────────────────────────────────
+ * On touch devices (phones/tablets — `pointer: coarse`), make interactive
+ * controls at least ~44px tall so they're comfortable to tap for an average
+ * finger (Apple HIG 44pt / Material 48dp). Desktop (`pointer: fine`, a mouse)
+ * is untouched, keeping its denser layout. Body text stays at the 18px root,
+ * which is already very legible on a phone — the gap was tap size, not read
+ * size. Checkboxes/radios keep their intrinsic size.
+ *
+ * role="switch" (the Toggle component) is excluded because it's a visual
+ * slider whose dimensions are fixed by the component — the 44px rule
+ * distorts it into a tall rectangle. The Toggle already meets 44px width.
+ * Similarly, tightly-packed segmented controls inside [role="tablist"],
+ * [role="menu"], and [role="radiogroup"] get per-item targets via their
+ * child [role="tab"/"menuitem"/"radio"] selectors below. */
+@media (pointer: coarse) {
+  button:not([role="switch"]),
+  [role="button"]:not([role="switch"]),
+  [role="tab"],
+  [role="menuitem"],
+  [role="menuitemcheckbox"],
+  [role="menuitemradio"],
+  [role="option"],
+  [role="treeitem"],
+  select,
+  textarea,
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]) {
+    min-height: 44px;
+  }
+}
+
+/* Checkboxes & radios render at the browser's tiny intrinsic size, which
+ * looks cramped at the app's 18px root — and many call sites don't set an
+ * explicit size. Bump them a bit and theme the check to the accent colour.
+ * A plain attribute selector outweighs Tailwind's h-* / w-* utility classes,
+ * so this uniformly resizes EVERY checkbox/radio (settings + everywhere).
+ * On touch they grow a touch more for comfortable tapping. */
+input[type="checkbox"],
+input[type="radio"] {
+  width: 1.15rem;
+  height: 1.15rem;
+  accent-color: var(--color-accent);
+  cursor: pointer;
+}
+@media (pointer: coarse) {
+  input[type="checkbox"],
+  input[type="radio"] {
+    width: 1.4rem;
+    height: 1.4rem;
+  }
+}
+
+/* ── Shared form + badge utility classes ──────────────────────────────────
+ * Used by v4.3+ screens as a shorthand for the standard input/chip styling.
+ * Keeps the Tailwind utility soup out of every form field while respecting
+ * the theme system (all colors are CSS vars). */
+/* Fields are rounded glass: a white-edged well that turns accent-edged on
+ * focus. Single-line fields are pills; a textarea keeps a large radius
+ * (`textarea.input` below) so its corners don't eat the text. */
+.input {
+  width: 100%;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--glass-edge);
+  background: var(--color-surface-raised);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.06);
+  color: var(--color-text);
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+/* Size only, in a layer so a utility on the field wins: unlayered rules outrank every @layer rule,
+ * which left `text-xs` or `py-1` on an <Input> or <Select> silently doing nothing. */
+@layer components {
+  .input,
+  .select {
+    padding: 0.45rem 0.9rem;
+    font-size: 0.875rem;
+  }
+  .input-sm {
+    padding: 0.25rem 0.7rem;
+    font-size: 0.75rem;
+  }
+}
+:root:is([data-theme="light"], [data-theme="peach"]) .input,
+:root:is([data-theme="light"], [data-theme="peach"]) .select {
+  border-color: rgb(0 0 0 / 0.14);
+}
+textarea.input {
+  border-radius: var(--radius-field);
+}
+.input:focus,
+.select:focus {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px var(--color-accent-soft);
+}
+.input::placeholder {
+  color: var(--color-muted);
+}
+/* Right-to-left languages: what is written left to right whatever the language (a path, an
+ * address, an ID, a size with its unit: the app's monospace and tabular text) keeps its own
+ * order. Without this "/data/games" read "data/games/" and "512 B" read "B 512". Text in the
+ * language itself is untouched: each element takes the direction of its first letter. */
+:root[dir="rtl"] :where(.font-mono, code, kbd, samp, pre, .tabular-nums) {
+  unicode-bidi: plaintext;
+}
+
+/* A hint longer than its field ends in "…", not mid-word ("…content ID o" on a phone). Only
+ * while the hint shows: typed text is never touched. */
+:where(input, textarea):placeholder-shown {
+  text-overflow: ellipsis;
+}
+
+/* Touch-target floor for form controls (docs/v5-mobile-design.md §4.1).
+ *
+ * Unlayered, so a smaller height or padding utility on one field can't take
+ * it below the floor.
+ *
+ * 767px is the md breakpoint — the boundary the rest of the app already
+ * uses to mean "mobile". Desktop density is untouched. */
+@media (max-width: 767px) {
+  .input,
+  .input-sm,
+  .select {
+    min-height: 2.75rem;
+  }
+}
+.select {
+  width: 100%;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--glass-edge);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+/* Every drop-down draws its own chevron. Left to the system, WebKit paints
+ * its native pop-up button and ignores the field's shape and height, so a
+ * select never lined up with the text field beside it. */
+select:not([multiple]) {
+  -webkit-appearance: none;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238e8e93' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  padding-inline-end: 2rem;
+}
+[dir="rtl"] select:not([multiple]) {
+  background-position: left 0.75rem center;
+}
+/* Native option lists are drawn by the OS on an opaque sheet; glass tokens
+ * would leave them transparent. */
+.select option,
+select option {
+  background: var(--color-float);
+  color: var(--color-text);
+}
+.radio {
+  accent-color: var(--color-accent);
+  cursor: pointer;
+}
+
+.checkbox {
+  accent-color: var(--color-accent);
+  cursor: pointer;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border-radius: 9999px;
+  padding: 0.15rem 0.6rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1;
+}
+.badge-sm {
+  padding: 0.0625rem 0.375rem;
+  font-size: 0.6875rem;
+}
+.badge-success {
+  background: var(--color-good-soft);
+  color: var(--color-good);
+}
+.badge-warn {
+  background: var(--color-warn-soft);
+  color: var(--color-warn);
+}
+.badge-bad {
+  background: var(--color-bad-soft);
+  color: var(--color-bad);
+}
+
+/* ── No content-visibility on long lists ───────────────────────────────
+ *
+ * Files rows had `content-visibility: auto` to skip layout and paint off-screen. Files now
+ * renders only the rows near the screen (lib/useWindowedRows), which sizes the rows it does not
+ * render from the measured height of the ones it does, so every row must be its real height.
+ * A skipped row is its placeholder height instead: a jump to the end mounted rows that had never
+ * been shown, measured them at the placeholder, and the list grew under the scroll bar, leaving
+ * the view three quarters down instead of at the last entry.
+ *
+ * Cover-art lists must not use it either: their `loading="lazy"` images never load in a skipped
+ * row (5.9.2 blanked every cover), and dropping the lazy flag fetches them all at once.
+ */
+
+/* Remote Play picture (the stream's canvas), sized by the browser as a video player is: against
+ * its place (rp-place, a size container; every place the canvas is put in must be one) by its fit (data-fit) and the picture's shape
+ * (--rp-shape, width / height). Fit: the whole picture, black bars where the shapes differ.
+ * Fill: covers the place, its edges cut. Stretch: the place, the picture squeezed to it.
+ * Where container units are missing (Safari before 16), object-fit does it instead. */
+.rp-place {
+  container-type: size;
+}
+
+/* The Remote Play mini player (layout/RemotePlayMini.tsx), in the corner it was dragged to.
+ * Phones: 40% of the width, clear of the top bar, the bottom tab bar and the system's insets.
+ * Wider windows: 320 px, clear of the top bar and the status bar. */
+.rp-mini {
+  --mini-top: calc(var(--safe-top) + 4.25rem);
+  --mini-bottom: calc(var(--safe-bottom) + 5.5rem);
+  --mini-left: calc(var(--safe-left) + 0.75rem);
+  --mini-right: calc(var(--safe-right) + 0.75rem);
+  width: min(max(140px, 40vw), calc(100vw - 1.5rem));
+}
+@media (min-width: 768px) {
+  .rp-mini {
+    --mini-top: 5rem;
+    --mini-bottom: 3rem;
+    --mini-left: 1rem;
+    --mini-right: 1rem;
+    width: min(320px, calc(100vw - 2rem));
+  }
+}
+.rp-mini[data-corner="tl"] { top: var(--mini-top); left: var(--mini-left); }
+.rp-mini[data-corner="tr"] { top: var(--mini-top); right: var(--mini-right); }
+.rp-mini[data-corner="bl"] { bottom: var(--mini-bottom); left: var(--mini-left); }
+.rp-mini[data-corner="br"] { bottom: var(--mini-bottom); right: var(--mini-right); }
+.rp-picture {
+  display: block;
+  flex: none;
+  width: 100%;
+  height: 100%;
+  /* Not the base canvas cap (max-width: 100%): Fill is bigger than its place. */
+  max-width: none;
+  max-height: none;
+}
+@supports (width: 1cqw) {
+  .rp-picture {
+    object-fit: fill;
+  }
+  .rp-picture[data-fit="fit"] {
+    width: min(100cqw, 100cqh * var(--rp-shape));
+    height: min(100cqh, 100cqw / var(--rp-shape));
+  }
+  .rp-picture[data-fit="fill"] {
+    width: max(100cqw, 100cqh * var(--rp-shape));
+    height: max(100cqh, 100cqw / var(--rp-shape));
+  }
+  .rp-picture[data-fit="stretch"] {
+    width: 100cqw;
+    height: 100cqh;
+  }
+}
+
+/* ── PS4Upload additions ─────────────────────────────────────────────────── */
+
+/* Floating layers (dialogs): nearly opaque, so what is behind them never reads through. */
+.surface-float {
+  background: var(--color-float);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--edge-highlight), var(--shadow-3);
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+}
+:root[data-transparency="reduced"] .surface-float {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
-:root[data-transparency="reduced"] {
-  --color-float: rgb(44 44 46);
-}
-:root[data-transparency="reduced"][data-theme="light"] {
-  --color-float: rgb(255 255 255);
+
+/* Room under a phone's page for the running-jobs pill above the floating bottom bar. */
+@media (max-width: 767.98px) {
+  .has-run-pill { --float-bottom: calc(88px + 3.25rem + var(--safe-bottom)); }
 }
 
-/* High contrast: stronger text, borders and focus outlines. */
-:root[data-contrast="high"] {
-  --color-muted: #d4d4da;
-  --color-border: rgb(255 255 255 / 0.32);
-  --color-border-strong: rgb(255 255 255 / 0.5);
-  --glass-edge: rgb(255 255 255 / 0.3);
-  --color-accent-bright: #7cbcff;
-}
-:root[data-contrast="high"][data-theme="light"] {
-  --color-muted: #3a3a40;
-  --color-border: rgb(0 0 0 / 0.35);
-  --color-border-strong: rgb(0 0 0 / 0.55);
-  --glass-edge: rgb(0 0 0 / 0.3);
-  --color-accent-bright: #0050a8;
-}
-:root[data-contrast="high"] :where(a, button, [role="button"], [role="tab"], [tabindex], input, select, textarea):focus-visible {
-  outline-width: 3px;
+/* An error's details sit on their own line (lib/errorText.ts puts a "\n" before them). */
+:where([role="alert"], [role="status"], .error-text) {
+  white-space: pre-line;
 }
 
-/* An easier-to-read font when one is installed (none is bundled), with a little more room. */
-:root[data-dyslexia="true"] #root {
-  font-family: "Atkinson Hyperlegible", "OpenDyslexic", var(--font-sans);
-  letter-spacing: 0.01em;
-  line-height: 1.55;
-  word-spacing: 0.06em;
+/* TV mode's own screens (layout/TvModeFrame) on any device: the arrows move focus there. */
+:root[data-tv-mode="1"] :where(a, button, input, select, textarea, summary, [role="button"], [role="tab"], [tabindex]:not([data-own-arrows])):focus {
+  outline: 4px solid var(--color-accent);
+  outline-offset: 3px;
 }

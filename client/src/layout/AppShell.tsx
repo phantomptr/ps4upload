@@ -1,73 +1,333 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
+import { ChevronDown, ChevronLeft, ChevronRight, EyeOff, LayoutGrid, Pin, PinOff } from "lucide-react";
 import { useTr } from "../state/lang";
 import { PickedFilesBar } from "../components/PickedFilesBar";
-import { ThanksButton } from "../components/SupportButton";
 import { Toaster } from "../components/Toaster";
-import { CommandPalette, openCommandPalette } from "../components/CommandPalette";
+import { CommandPalette } from "../components/CommandPalette";
 import { ShortcutsOverlay } from "../components/ShortcutsOverlay";
 import { LiveAnnouncer } from "../components/LiveAnnouncer";
 import { SkipNav } from "../components/SkipNav";
-import { CloudDownload, LayoutGrid, Search } from "lucide-react";
-import { PhoneRunningPill, SidebarRunning, useRunning } from "../components/RunningJobs";
+import { PhoneRunningPill, useRunning } from "../components/RunningJobs";
 import { ALL_NAV_ITEMS, FIXED_NAV_ITEMS, MORE_ROUTE, PHONE_NAV_ROUTES, type NavItem } from "./navItems";
-import { arrangeNav } from "./navPrefs";
+import { arrangeNav, isArrangeable, MAX_PINNED, togglePin, toggleHidden } from "./navPrefs";
 import { ConsoleSwitcher } from "./ConsoleSwitcher";
 import { useSettings } from "../state/settings";
 import { useAppUpdates } from "../state/appUpdates";
 import { useTrayApply } from "../components/settings/TraySettings";
 import { ShellBanners } from "./ShellBanners";
 import { TvHomeButton, TvModeReturnBar, useTvFrame } from "./TvModeFrame";
+import { DesktopTopRow, PhoneTopBar } from "./TopBar";
+import { StatusBar } from "./StatusBar";
+import { useConsoleStatusPolling } from "../state/consoleStatus";
+import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 
-function SidebarLink({ item }: { item: NavItem }) {
+const COLLAPSED_KEY = "ps4upload.sidebar.collapsed.v1";
+const CLOSED_SECTIONS_KEY = "ps4upload.sidebar.closed.v1";
+
+function readClosed(): string[] {
+  try {
+    const v = JSON.parse(safeGetItem(CLOSED_SECTIONS_KEY) ?? "[]") as unknown;
+    return Array.isArray(v) ? v.filter((s): s is string => typeof s === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Room at a row's end for its hover buttons (one is 28 px, 8 px from the edge). */
+const ROOM_FOR_ONE = "group-hover:pe-11 group-focus-within:pe-11";
+const ROOM_FOR_TWO = "group-hover:pe-[4.75rem] group-focus-within:pe-[4.75rem]";
+
+/**
+ * Desktop: a labelled sidebar the person can collapse to icons. The brand and version on top,
+ * the PS4 on show as a card, then Home, Remote Play, Bug Report and Thanks, the pinned screens,
+ * and the sections (each folds away). A row's pin and hide buttons show on hover; the arrow key
+ * toward them reaches them from the keyboard. More at the foot lists every screen.
+ */
+function Sidebar() {
   const tr = useTr();
-  const Icon = item.icon;
+  const [collapsed, setCollapsed] = useState(() => {
+    const saved = safeGetItem(COLLAPSED_KEY);
+    if (saved === "1" || saved === "0") return saved === "1";
+    return typeof window !== "undefined" && window.innerWidth < 1024;
+  });
+  const [closed, setClosed] = useState<string[]>(readClosed);
+  const hiddenNav = useSettings((s) => s.hiddenNav);
+  const pinnedNav = useSettings((s) => s.pinnedNav);
+  const setSettings = useSettings((s) => s.set);
+  const hasUpdate = useAppUpdates((s) => s.check.state === "done" && s.check.result.newer);
+  const arranged = arrangeNav(hiddenNav, pinnedNav);
+  const hiddenCount = hiddenNav.filter((to) => isArrangeable(to)).length;
+  const pinFull = arranged.pinned.length >= MAX_PINNED;
+
+  const toggleCollapsed = () =>
+    setCollapsed((c) => {
+      safeSetItem(COLLAPSED_KEY, c ? "0" : "1");
+      return !c;
+    });
+  const toggleSection = (key: string) =>
+    setClosed((list) => {
+      const next = list.includes(key) ? list.filter((k) => k !== key) : [...list, key];
+      safeSetItem(CLOSED_SECTIONS_KEY, JSON.stringify(next));
+      return next;
+    });
+
+  const endKey = () => (document.documentElement.dir === "rtl" ? "ArrowLeft" : "ArrowRight");
+  const startKey = () => (document.documentElement.dir === "rtl" ? "ArrowRight" : "ArrowLeft");
+  const rowButtons = (el: HTMLElement) =>
+    Array.from(el.closest("li")?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? []);
+  const towardButtons = (e: KeyboardEvent<HTMLAnchorElement>) => {
+    if (e.key !== endKey()) return;
+    const b = rowButtons(e.currentTarget)[0];
+    if (!b) return;
+    e.preventDefault();
+    b.focus();
+  };
+  const betweenButtons = (e: KeyboardEvent<HTMLButtonElement>) => {
+    const buttons = rowButtons(e.currentTarget);
+    const at = buttons.indexOf(e.currentTarget);
+    if (e.key === endKey()) {
+      e.preventDefault();
+      buttons[at + 1]?.focus();
+      return;
+    }
+    if (e.key !== startKey() && e.key !== "Escape") return;
+    e.preventDefault();
+    if (e.key === startKey() && at > 0) buttons[at - 1].focus();
+    else e.currentTarget.closest("li")?.querySelector<HTMLElement>("a")?.focus();
+  };
+
+  const renderItem = (item: NavItem, kind: "fixed" | "section" | "pinned") => {
+    const Icon = item.icon;
+    const label = tr(item.key);
+    const hasButtons = kind !== "fixed" && !collapsed && isArrangeable(item.to);
+    const isPinned = pinnedNav.includes(item.to);
+    const pinLabel = isPinned ? tr("nav_unpin_item", { name: label }) : tr("nav_pin_item", { name: label });
+    const pinDisabled = !isPinned && pinFull;
+    const showUpdate = item.to === "/settings" && hasUpdate;
+    const buttonClass =
+      "flex h-7 w-7 items-center justify-center rounded-full bg-[var(--color-float)] text-[var(--color-muted)] opacity-0 hover:text-[var(--color-text)] focus-visible:opacity-100 group-hover:opacity-100 disabled:cursor-not-allowed";
+    return (
+      <li key={`${kind}-${item.to}`} className="group relative">
+        <NavLink
+          to={item.to}
+          title={collapsed ? label : undefined}
+          aria-label={collapsed ? label : undefined}
+          onKeyDown={hasButtons ? towardButtons : undefined}
+          data-testid="sidebar-link"
+          className={[
+            "nav-pill relative flex min-h-9 items-center rounded-[var(--radius-field)] text-[0.875rem] transition-[background-color,color,box-shadow]",
+            collapsed ? "justify-center px-2" : "gap-3 px-4",
+            hasButtons ? (kind === "section" ? ROOM_FOR_TWO : ROOM_FOR_ONE) : "",
+          ].join(" ")}
+        >
+          <Icon size={19} strokeWidth={1.7} className="nav-pill-icon shrink-0" aria-hidden />
+          {!collapsed && <span className="min-w-0 flex-1 truncate">{label}</span>}
+          {showUpdate && (
+            <span
+              className={collapsed ? "absolute end-1 top-1 h-2 w-2 rounded-full bg-[var(--color-accent)]" : "h-2 w-2 shrink-0 rounded-full bg-[var(--color-accent)]"}
+              aria-label={tr("update_available_short")}
+            />
+          )}
+        </NavLink>
+        {hasButtons && (
+          <span className="absolute end-2 top-1/2 flex -translate-y-1/2 items-center gap-1">
+            <button
+              type="button"
+              tabIndex={-1}
+              disabled={pinDisabled}
+              onKeyDown={betweenButtons}
+              onClick={() => setSettings({ pinnedNav: togglePin(pinnedNav, item.to) })}
+              aria-pressed={kind === "section" ? isPinned : undefined}
+              aria-label={pinLabel}
+              title={pinDisabled ? tr("nav_pin_full", { max: MAX_PINNED }) : pinLabel}
+              className={buttonClass}
+            >
+              {isPinned ? <PinOff size={14} aria-hidden /> : <Pin size={14} aria-hidden />}
+            </button>
+            {kind === "section" && (
+              <button
+                type="button"
+                tabIndex={-1}
+                onKeyDown={betweenButtons}
+                onClick={() => {
+                  const next = toggleHidden(hiddenNav, pinnedNav, item.to);
+                  setSettings({ hiddenNav: next.hidden, pinnedNav: next.pinned });
+                }}
+                aria-label={tr("nav_hide_item", { name: label })}
+                title={tr("nav_hide")}
+                className={buttonClass}
+              >
+                <EyeOff size={14} aria-hidden />
+              </button>
+            )}
+          </span>
+        )}
+      </li>
+    );
+  };
+
   return (
-    <li>
-      <NavLink to={item.to} className="nav-pill flex items-center gap-3 rounded-[var(--radius-field)] px-3 py-2 text-sm">
-        <Icon className="nav-pill-icon h-[18px] w-[18px]" aria-hidden />
-        <span>{tr(item.key)}</span>
-      </NavLink>
-    </li>
+    <aside
+      data-testid="desktop-sidebar"
+      data-collapsed={collapsed ? "true" : "false"}
+      className={`shell-sidebar hidden min-h-0 shrink-0 flex-col transition-[width] duration-200 md:flex ${collapsed ? "w-[5rem]" : "w-[17rem]"}`}
+    >
+      <div className={`flex h-[5.5rem] shrink-0 items-center ${collapsed ? "justify-center px-2" : "gap-2 ps-6 pe-3"}`}>
+        <Link
+          to="/about"
+          aria-label={collapsed ? tr("app_version_short", { version: __APP_VERSION__ }) : undefined}
+          title={tr("about")}
+          className={`flex min-w-0 items-center gap-3 rounded-full ${collapsed ? "justify-center" : "flex-1"}`}
+        >
+          <img src="./logo-square.png" alt="" className={`shrink-0 rounded-[22%] ${collapsed ? "h-[34px] w-[34px]" : "h-[38px] w-[38px]"}`} />
+          {!collapsed && (
+            <span className="min-w-0">
+              <span className="block truncate text-[1.25rem] leading-tight font-semibold tracking-[-0.02em]">PS4Upload</span>
+              <span className="block truncate text-[0.6875rem] font-medium tabular-nums tracking-[0.01em] text-[var(--color-muted)]" dir="ltr" aria-hidden>
+                v{__APP_VERSION__}
+              </span>
+              <span className="sr-only">{tr("app_version_short", { version: __APP_VERSION__ })}</span>
+            </span>
+          )}
+        </Link>
+        {!collapsed && (
+          <button
+            type="button"
+            onClick={toggleCollapsed}
+            aria-label={tr("sidebar_collapse")}
+            title={tr("sidebar_collapse")}
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--color-muted)] hover:bg-[var(--color-surface)] hover:text-[var(--color-text)]"
+          >
+            <ChevronLeft size={18} aria-hidden className="rtl:rotate-180" />
+          </button>
+        )}
+      </div>
+
+      {!collapsed && <ConsoleSwitcher />}
+
+      <nav aria-label={tr("nav_label")} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 py-3 [overscroll-behavior:contain]">
+        <ul className="space-y-1">{FIXED_NAV_ITEMS.map((item) => renderItem(item, "fixed"))}</ul>
+        {arranged.pinned.length > 0 && (
+          <section data-testid="nav-pinned" className="mt-5">
+            {collapsed ? (
+              <div aria-hidden className="mx-3 mb-3 border-t border-[var(--color-border)]" />
+            ) : (
+              <h2 className="px-2 pb-2 text-[0.6875rem] font-medium uppercase tracking-[0.08em] text-[var(--color-muted)]">
+                {tr("nav_section_pinned")}
+              </h2>
+            )}
+            <ul className="space-y-1">{arranged.pinned.map((item) => renderItem(item, "pinned"))}</ul>
+          </section>
+        )}
+        {arranged.groups.map((group) => {
+          const open = collapsed || !closed.includes(group.section);
+          return (
+            <section key={group.section} className="mt-5">
+              {collapsed ? (
+                <div aria-hidden className="mx-3 mb-3 border-t border-[var(--color-border)]" />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => toggleSection(group.section)}
+                  aria-expanded={open}
+                  className="flex w-full items-center gap-1 rounded-full px-2 pb-2 text-start text-[0.6875rem] font-medium uppercase tracking-[0.08em] text-[var(--color-muted)] hover:text-[var(--color-text)]"
+                >
+                  <span className="min-w-0 flex-1 truncate">{tr(group.section)}</span>
+                  {open ? <ChevronDown size={12} aria-hidden /> : <ChevronRight size={12} aria-hidden className="rtl:rotate-180" />}
+                </button>
+              )}
+              {open && <ul className="space-y-1">{group.items.map((item) => renderItem(item, "section"))}</ul>}
+            </section>
+          );
+        })}
+        {hiddenCount > 0 && !collapsed && (
+          <NavLink
+            to={MORE_ROUTE}
+            className="mt-4 block rounded-full px-4 py-2 text-[0.6875rem] text-[var(--color-muted)] hover:bg-[var(--color-surface)] hover:text-[var(--color-text)]"
+          >
+            {tr("nav_hidden_count", { count: hiddenCount })}
+          </NavLink>
+        )}
+      </nav>
+
+      <div className={`flex shrink-0 items-center px-4 pb-4 pt-2 ${collapsed ? "flex-col gap-1" : "gap-1"}`}>
+        <NavLink
+          to={MORE_ROUTE}
+          title={tr("more_intro")}
+          aria-label={collapsed ? tr("nav_more") : undefined}
+          className={`flex h-9 items-center rounded-[var(--radius-field)] text-[0.875rem] text-[var(--color-text)] hover:bg-[var(--color-surface)] ${
+            collapsed ? "w-11 justify-center" : "min-w-0 flex-1 gap-3 px-4"
+          }`}
+        >
+          <LayoutGrid size={19} strokeWidth={1.7} className="text-[var(--color-muted)]" aria-hidden />
+          {!collapsed && <span className="truncate">{tr("nav_more")}</span>}
+        </NavLink>
+        {collapsed && (
+          <button
+            type="button"
+            onClick={toggleCollapsed}
+            aria-label={tr("sidebar_expand")}
+            title={tr("sidebar_expand")}
+            className="flex h-10 w-10 items-center justify-center rounded-full text-[var(--color-muted)] hover:bg-[var(--color-surface)] hover:text-[var(--color-text)]"
+          >
+            <ChevronRight size={18} aria-hidden className="rtl:rotate-180" />
+          </button>
+        )}
+      </div>
+    </aside>
   );
 }
 
-function SidebarGroup({ id, label, items }: { id: string; label: string; items: NavItem[] }) {
+/** A phone's floating bar: five screens and More. */
+function PhoneNav() {
+  const tr = useTr();
+  const hiddenNav = useSettings((s) => s.hiddenNav);
+  const hasUpdate = useAppUpdates((s) => s.check.state === "done" && s.check.result.newer);
+  const items = PHONE_NAV_ROUTES.filter((to) => !hiddenNav.includes(to))
+    .map((to) => ALL_NAV_ITEMS.find((i) => i.to === to))
+    .filter((i): i is NavItem => !!i);
   return (
-    <div className="mt-3">
-      <p id={id} className="px-3 pb-1 text-[11px] font-semibold tracking-wide text-[var(--color-muted)] uppercase">
-        {label}
-      </p>
-      <ul aria-labelledby={id} className="flex flex-col gap-1">
-        {items.map((item) => (
-          <SidebarLink key={item.to} item={item} />
-        ))}
-      </ul>
-    </div>
+    <nav
+      aria-label={tr("nav_label")}
+      data-bottom-nav
+      className="glass-float elev-2 fixed inset-x-3 bottom-[calc(var(--safe-bottom)_+_0.6rem)] z-40 flex h-16 items-stretch justify-around gap-0.5 rounded-full p-1.5 md:hidden"
+    >
+      {[...items, { to: MORE_ROUTE, key: "nav_more", icon: LayoutGrid }].map((item) => {
+        const Icon = item.icon;
+        const dot = item.to === MORE_ROUTE && hasUpdate;
+        return (
+          <NavLink
+            key={item.to}
+            to={item.to}
+            className="nav-pill relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[0.6875rem] font-medium [container-type:inline-size]"
+          >
+            <span className="relative" aria-hidden>
+              <Icon size={21} strokeWidth={1.8} className="nav-pill-icon" />
+              {dot && <span className="absolute end-0 top-0 h-2 w-2 rounded-full bg-[var(--color-accent)] ring-2 ring-[var(--color-float)]" />}
+            </span>
+            <span className="max-w-full truncate text-[min(0.6875rem,17.5cqw)] tracking-tight">{tr(item.to === "/play" ? "nav_play_short" : item.key)}</span>
+          </NavLink>
+        );
+      })}
+    </nav>
   );
 }
 
-/** Desktop: a sidebar beside the page (Home, Remote Play and Bug Report on top, then the pinned
- *  screens, then the sections), with Thanks & Support and the version (About) at its foot.
- *  Phone (narrower than md): the page with a floating bottom bar; its More button lists every
- *  screen. */
+/**
+ * The window: the sidebar beside the screen on a desktop, with the console tabs and the top
+ * bar's buttons above the screen and the status line under it. On a phone: a bar with the
+ * app's name and the console tabs on top, and a floating bar of screens at the bottom.
+ */
 export default function AppShell() {
-  const tr = useTr();
   const anyRunning = useRunning().length > 0;
   const { pathname } = useLocation();
   const main = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     if (main.current) main.current.scrollTop = 0;
   }, [pathname]);
-  const hasUpdate = useAppUpdates((s) => s.check.state === "done" && s.check.result.newer);
   useTrayApply();
-  const hiddenNav = useSettings((s) => s.hiddenNav);
-  const pinnedNav = useSettings((s) => s.pinnedNav);
-  const arranged = arrangeNav(hiddenNav, pinnedNav);
-  const phoneItems = PHONE_NAV_ROUTES.filter((to) => !hiddenNav.includes(to))
-    .map((to) => ALL_NAV_ITEMS.find((i) => i.to === to))
-    .filter((i): i is NavItem => !!i);
-  // TV mode on its own screens: only the screen, no sidebar or tab bar (layout/TvModeFrame).
+  useConsoleStatusPolling();
   const tvFrame = useTvFrame();
   if (tvFrame) {
     return (
@@ -85,108 +345,35 @@ export default function AppShell() {
     );
   }
   return (
-    <div className={anyRunning ? "has-run-pill flex h-full" : "flex h-full"}>
+    <div className={`${anyRunning ? "has-run-pill " : ""}flex h-full flex-col text-[var(--color-text)]`}>
       <SkipNav />
-      <aside className="shell-sidebar hidden w-60 shrink-0 flex-col md:flex">
-        <div className="flex h-16 items-center gap-3 px-5">
-          <Link to="/about" title={tr("about")} className="flex min-w-0 flex-1 items-center gap-3 rounded-lg">
-            <img src="./logo-square.png" alt="" className="h-9 w-9 shrink-0 rounded-lg" />
-            <span className="flex min-w-0 flex-col">
-              <span className="text-base font-semibold leading-tight">PS4Upload</span>
-              <span className="text-xs text-[var(--color-muted)]" dir="ltr" aria-hidden>
-                v{__APP_VERSION__}
-              </span>
-              <span className="sr-only">{tr("app_version_short", { version: __APP_VERSION__ })}</span>
-            </span>
-          </Link>
-          <button
-            type="button"
-            onClick={openCommandPalette}
-            aria-label={tr("cmd_open")}
-            title={tr("cmd_open")}
-            aria-keyshortcuts="Meta+K Control+K"
-            className="rounded-full p-1.5 text-[var(--color-muted)] hover:bg-[var(--color-surface-2)] hover:text-[var(--color-text)]"
+      <PhoneTopBar />
+      <div className="flex min-h-0 flex-1">
+        <Sidebar />
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+          <DesktopTopRow />
+          <ShellBanners />
+          <TvModeReturnBar />
+          <main
+            ref={main}
+            id="main"
+            tabIndex={-1}
+            data-scroll-root
+            className="anim-screen min-h-0 flex-1 overflow-y-auto overflow-x-hidden outline-none [overscroll-behavior:contain]"
+            style={{ paddingBottom: "var(--float-bottom)" }}
           >
-            <Search className="h-4 w-4" aria-hidden />
-          </button>
+            <Outlet />
+          </main>
         </div>
-        <ConsoleSwitcher />
-        <nav aria-label={tr("nav_label")} className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
-          <ul className="flex flex-col gap-1">
-            {FIXED_NAV_ITEMS.map((item) => (
-              <SidebarLink key={item.to} item={item} />
-            ))}
-          </ul>
-          {arranged.pinned.length > 0 && (
-            <SidebarGroup id="nav-section-pinned" label={tr("nav_section_pinned")} items={arranged.pinned} />
-          )}
-          {arranged.groups.map((g) => (
-            <SidebarGroup key={g.section} id={`nav-${g.section}`} label={tr(g.section)} items={g.items} />
-          ))}
-        </nav>
-        <SidebarRunning />
-        <div className="flex items-center justify-between gap-2 px-5 py-3">
-          <ThanksButton />
-          <Link
-            to="/settings"
-            aria-label={tr("update_title")}
-            title={tr("update_title")}
-            className={`rounded-full p-2 hover:bg-[var(--color-surface-2)] ${hasUpdate ? "text-[var(--color-accent-bright)]" : "text-[var(--color-muted)]"}`}
-          >
-            <CloudDownload className="h-4 w-4" aria-hidden />
-          </Link>
-        </div>
-      </aside>
-
-      <main
-        ref={main}
-        id="main"
-        tabIndex={-1}
-        data-scroll-root
-        className="min-w-0 flex-1 overflow-y-auto safe-top"
-        style={{ paddingBottom: "var(--float-bottom)" }}
-      >
-        <ShellBanners />
-        <TvModeReturnBar />
-        <div className="anim-screen">
-          <Outlet />
-        </div>
-      </main>
-
+      </div>
+      <StatusBar />
       <PhoneRunningPill />
       <Toaster />
       <CommandPalette />
       <ShortcutsOverlay />
       <LiveAnnouncer />
       <PickedFilesBar />
-
-      <nav
-        aria-label={tr("nav_label")}
-        data-bottom-nav
-        className="glass-bar fixed inset-x-3 bottom-[calc(0.75rem+var(--safe-bottom))] z-20 rounded-[1.5rem] border border-[var(--glass-edge)] shadow-[var(--shadow-2)] md:hidden"
-      >
-        <ul className="grid" style={{ gridTemplateColumns: `repeat(${phoneItems.length + 1}, minmax(0, 1fr))` }}>
-          {[...phoneItems, { to: MORE_ROUTE, key: "nav_more", icon: LayoutGrid }].map((item) => {
-            const Icon = item.icon;
-            return (
-              <li key={item.to}>
-                <NavLink
-                  to={item.to}
-                  className="flex min-h-16 flex-col items-center justify-center gap-1 px-1 text-[11px] text-[var(--color-muted)] aria-[current=page]:text-[var(--color-accent-bright)]"
-                >
-                  <span className="relative" aria-hidden>
-                    <Icon className="h-5 w-5" />
-                    {item.to === MORE_ROUTE && hasUpdate && (
-                      <span className="absolute -end-1 -top-1 h-2 w-2 rounded-full bg-[var(--color-accent-bright)]" />
-                    )}
-                  </span>
-                  <span className="max-w-full truncate">{tr(item.key)}</span>
-                </NavLink>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
+      <PhoneNav />
     </div>
   );
 }

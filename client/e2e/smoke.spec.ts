@@ -70,7 +70,7 @@ test("every screen renders with a PS4 whose helper answers", async ({ page }) =>
   await seedConsole(page);
   const asked = await mockEngine(page);
   await openScreen(page, "/connection", "Connection");
-  await expect(page.getByText("Helper running", { exact: false }).first()).toBeVisible();
+  await expect(page.getByRole("main").getByText("Helper running", { exact: false }).first()).toBeVisible();
   await clickThrough(page);
   expect(errors).toEqual([]);
   // The screens asked the made-up engine, and only it.
@@ -88,8 +88,8 @@ test("the app opens on Home once a PS4 is added, and on the setup steps before",
   await seedConsole(page);
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1, name: "Home", exact: true })).toBeVisible();
-  await expect(page.getByText(TEST_PS4.name).first()).toBeVisible();
-  await expect(page.getByText("Helper running", { exact: false }).first()).toBeVisible();
+  await expect(page.getByRole("main").getByText(TEST_PS4.name).first()).toBeVisible();
+  await expect(page.getByRole("main").getByText("Helper running", { exact: false }).first()).toBeVisible();
   await expect(page.getByText("CPU 54 °C", { exact: false })).toBeVisible();
   await expect(page.getByText("No game is open on the PS4")).toBeVisible();
   await expect(page.getByText("Internal storage").first()).toBeVisible();
@@ -170,7 +170,7 @@ test("Connection renames a saved PS4, stops its helper after asking, and forgets
   await seedConsole(page);
   const asked = await mockEngine(page);
   await openScreen(page, "/connection", "Connection");
-  await expect(page.getByText("Helper running", { exact: false }).first()).toBeVisible();
+  await expect(page.getByRole("main").getByText("Helper running", { exact: false }).first()).toBeVisible();
 
   await page.getByRole("button", { name: `Rename ${TEST_PS4.name}` }).click();
   const field = page.getByRole("textbox", { name: `New name for ${TEST_PS4.name}` });
@@ -205,10 +205,16 @@ test("the sidebar switches between saved PS4s", async ({ page }) => {
   }, TEST_PS4);
   await mockEngine(page);
   await openScreen(page, "/hardware", "Hardware");
-  const chip = page.getByTestId("console-switcher");
-  await expect(chip).toHaveValue(TEST_PS4.addr);
-  await chip.selectOption("192.0.2.11");
-  await expect(page.getByText("PS4: Office", { exact: false })).toBeVisible();
+  // The console card under the brand opens a menu of the saved PS4s.
+  const card = page.getByTestId("console-switcher");
+  await expect(card).toContainText(TEST_PS4.name);
+  await card.click();
+  await page.getByRole("menuitemradio", { name: /Office/ }).click();
+  await expect(card).toContainText("Office");
+  // The console tabs above the screen follow: Office is the one on show.
+  await expect(page.locator('[data-top-row] [aria-current="page"]')).toContainText("Office");
+  await page.locator('[data-top-row]').getByRole("button", { name: new RegExp(TEST_PS4.name) }).click();
+  await expect(card).toContainText(TEST_PS4.name);
   expect(errors).toEqual([]);
 });
 
@@ -447,8 +453,8 @@ test("adding a PS4 on Connection", async ({ page }) => {
   await page.getByLabel("PS4 IP address").fill(TEST_PS4.addr);
   await page.getByLabel("Name (optional)").fill(TEST_PS4.name);
   await page.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(page.getByText(TEST_PS4.name).first()).toBeVisible();
-  await expect(page.getByText("Helper running", { exact: false }).first()).toBeVisible();
+  await expect(page.getByRole("main").getByText(TEST_PS4.name).first()).toBeVisible();
+  await expect(page.getByRole("main").getByText("Helper running", { exact: false }).first()).toBeVisible();
 
   // It is kept for the next start.
   const saved = await page.evaluate(() => window.localStorage.getItem("ps4upload.consoles.v1"));
@@ -463,13 +469,13 @@ test("Settings: arrange the sidebar and keep size and rest mode preferences", as
   await openScreen(page, "/settings", "Settings");
   await expect(page.getByRole("tab", { name: "This app" })).toHaveAttribute("aria-selected", "true");
 
-  // Hide Cheats and pin Logs: the sidebar follows (Logs right under the fixed three).
+  // Hide Cheats and pin Logs: the sidebar follows (Logs right under the fixed four).
   const nav = page.getByRole("navigation", { name: "Main" });
   await page.getByRole("tab", { name: "Sidebar & TV mode" }).click();
   await page.getByLabel("Show Cheats in the sidebar").uncheck();
   await expect(nav.getByRole("link", { name: "Cheats", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Pin Logs to the top" }).click();
-  await expect(nav.getByRole("link").nth(3)).toHaveText("Logs");
+  await expect(nav.getByRole("link").nth(4)).toHaveText("Logs");
   await expect(nav.getByText("Pinned", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Reset the sidebar" }).click();
   await expect(nav.getByRole("link", { name: "Cheats", exact: true })).toBeVisible();
