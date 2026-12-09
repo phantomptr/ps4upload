@@ -26,6 +26,7 @@ const ENGINE_EVERY_MS = 10000;
 const HELPER_EVERY_MS = 60000;
 /** Wait after the app opens before asking GitHub (through the engine) about a newer version. */
 const UPDATE_DELAY_MS = 5000;
+const UPDATE_POLL_MS = 5 * 60 * 1000;
 const UPDATE_DISMISSED_KEY = "ps4upload.updateBannerDismissed.v1";
 
 type EngineState = { state: "checking" } | { state: "up"; version: string } | { state: "down" };
@@ -99,8 +100,17 @@ export function UpdateBanner() {
   const checkNow = useAppUpdates((s) => s.checkNow);
   const [dismissed, setDismissed] = useState(() => safeGetItem(UPDATE_DISMISSED_KEY));
   useEffect(() => {
-    const id = setTimeout(() => void checkNow(), UPDATE_DELAY_MS);
-    return () => clearTimeout(id);
+    const checkWhenVisible = () => {
+      if (document.visibilityState !== "hidden") void checkNow();
+    };
+    const start = setTimeout(checkWhenVisible, UPDATE_DELAY_MS);
+    const poll = setInterval(checkWhenVisible, UPDATE_POLL_MS);
+    document.addEventListener("visibilitychange", checkWhenVisible);
+    return () => {
+      clearTimeout(start);
+      clearInterval(poll);
+      document.removeEventListener("visibilitychange", checkWhenVisible);
+    };
   }, [checkNow]);
   const version = updateToShow(check.state === "done" ? check.result : null, dismissed);
   if (!version || pathname === "/changelog" || pathname === "/settings") return null;

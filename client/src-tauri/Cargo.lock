@@ -3971,6 +3971,7 @@ dependencies = [
  "ps4upload-engine",
  "serde",
  "serde_json",
+ "sha2",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
@@ -3979,6 +3980,7 @@ dependencies = [
  "tauri-plugin-opener",
  "tauri-plugin-updater",
  "tokio",
+ "ureq",
 ]
 
 [[package]]

@@ -13,7 +13,8 @@ import { isPhoneApp } from "./pickedFiles";
 export type InstallProgress =
   | { state: "checking" }
   | { state: "downloading"; percent: number | null }
-  | { state: "restarting" };
+  | { state: "restarting" }
+  | { state: "android-confirm" };
 
 /** The outcome of `installUpdate`: "none" when latest.json offers no newer version (the newer
  *  release is a test version, or this copy has no file in it). */
@@ -83,7 +84,7 @@ export function progressTracker(report: (p: InstallProgress) => void): (e: Downl
 export async function installUpdate(
   report: (p: InstallProgress) => void,
   deps: UpdateDeps = tauriDeps,
-  release?: { version: string; prerelease: boolean; idle: () => boolean },
+  release?: { version: string; prerelease: boolean; idle: () => boolean | Promise<boolean> },
 ): Promise<InstallResult> {
   report({ state: "checking" });
   const update = await deps.check(release?.prerelease ? release.version : undefined);
@@ -91,7 +92,7 @@ export async function installUpdate(
   try {
     if (release && update.version !== release.version) return "none";
     await update.download(progressTracker(report));
-    if (release && !release.idle()) return "busy";
+    if (release && !(await release.idle())) return "busy";
     await update.install();
   } finally {
     await update.close().catch(() => {});

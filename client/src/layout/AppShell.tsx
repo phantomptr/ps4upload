@@ -175,7 +175,12 @@ export default function AppShell() {
                   to={item.to}
                   className="flex min-h-16 flex-col items-center justify-center gap-1 px-1 text-[11px] text-[var(--color-muted)] aria-[current=page]:text-[var(--color-accent-bright)]"
                 >
-                  <Icon className="h-5 w-5" aria-hidden />
+                  <span className="relative" aria-hidden>
+                    <Icon className="h-5 w-5" />
+                    {item.to === MORE_ROUTE && hasUpdate && (
+                      <span className="absolute -end-1 -top-1 h-2 w-2 rounded-full bg-[var(--color-accent-bright)]" />
+                    )}
+                  </span>
                   <span className="max-w-full truncate">{tr(item.key)}</span>
                 </NavLink>
               </li>

@@ -19,7 +19,7 @@ pub async fn check_preview(
     webview: tauri::Webview,
     version: String,
 ) -> Result<Option<serde_json::Value>, String> {
-    if version.len() > 32 || !numeric_release(&version) {
+    if !crate::numeric_release(&version) {
         return Err("Invalid release version".into());
     }
     let endpoint =
@@ -46,15 +46,6 @@ pub async fn check_preview(
                 "rawJson": {},
             })
         }))
-}
-
-fn numeric_release(version: &str) -> bool {
-    let mut parts = version.split('.');
-    (0..3).all(|_| {
-        parts
-            .next()
-            .is_some_and(|part| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit()))
-    }) && parts.next().is_none()
 }
 
 /// Stops the engine and starts the app again (after an update was installed).

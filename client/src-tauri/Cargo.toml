@@ -45,6 +45,10 @@ libc = "0.2"
 ps4upload-engine = { path = "../../engine/crates/ps4upload-engine" }
 ps4upload-core = { path = "../../engine/crates/ps4upload-core" }
 
+[target.'cfg(target_os = "android")'.dependencies]
+sha2 = "0.11"
+ureq = { version = "3.5", features = ["rustls"] }
+
 # In-app updates on a computer (updater.rs): checks
 # https://github.com/phantomptr/ps4upload/releases/latest/download/latest.json and installs only a
 # file signed with the key whose public half is plugins.updater.pubkey in tauri.conf.json. Same

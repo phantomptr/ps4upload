@@ -12,7 +12,8 @@ What's new in PS4Upload, written for humans.
   before you send the helper.
 - **Updates in Settings.** Check for a new version from the sidebar or More. The desktop app
   verifies the download before installing it and waits for your work to finish. Pre-releases are
-  opt-in. Phones link to the matching download, and the web UI shows how to update Docker.
+  opt-in. Android can open its installer after downloading the update, iPhone links to the
+  matching download, and the web UI shows how to update Docker.
 
 These changes were not tested on a PS4.
 

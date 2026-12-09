@@ -43,6 +43,8 @@ mod tray {
 }
 #[cfg(desktop)]
 mod updater;
+#[cfg(target_os = "android")]
+mod updater_android;
 
 #[cfg(mobile)]
 #[tauri::command]
@@ -54,6 +56,18 @@ fn app_update_platform() -> &'static str {
     } else {
         "android"
     }
+}
+
+#[cfg(any(desktop, target_os = "android"))]
+fn numeric_release(version: &str) -> bool {
+    let mut parts = version.split('.');
+    version.len() <= 32
+        && (0..3).all(|_| {
+            parts.next().is_some_and(|part| {
+                !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit())
+            })
+        })
+        && parts.next().is_none()
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -74,7 +88,16 @@ pub fn run() {
             updater::app_relaunch,
             updater::check_preview
         ]);
-    #[cfg(mobile)]
+    #[cfg(target_os = "android")]
+    let builder = builder.invoke_handler(tauri::generate_handler![
+        app_update_platform,
+        updater_android::download_apk,
+        picked_files::picked_stage,
+        picked_files::picked_cancel,
+        picked_files::picked_release,
+        tray::tray_configure
+    ]);
+    #[cfg(target_os = "ios")]
     let builder = builder.invoke_handler(tauri::generate_handler![
         app_update_platform,
         picked_files::picked_stage,

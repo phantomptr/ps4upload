@@ -27,6 +27,8 @@
 #    permission: without it every connection to the PS4 fails. Declared, and asked for at launch.
 #
 # 5) No Gradle or Kotlin daemon left running after a build (gradle.properties).
+#
+# 6) Hand verified updates to Android's package installer.
 
 set -euo pipefail
 
@@ -205,5 +207,56 @@ if [ -f "$props" ]; then
   done
   echo "gradle: no daemon, Kotlin in-process"
 fi
+
+# --- (6) install verified updates through Android's installer ----------------
+if [ -n "$mainactivity" ]; then
+  cp "$root/scripts/release/android/AppUpdater.kt" "$(dirname "$mainactivity")/AppUpdater.kt"
+  python3 - "$mainactivity" <<'PY'
+import sys
+path = sys.argv[1]
+src = open(path, encoding="utf-8").read()
+if '"PS4UploadUpdater"' in src:
+    print("MainActivity.kt already exposes PS4UploadUpdater — skipping")
+    sys.exit(0)
+anchor = "    super.onWebViewCreate(webView)\n"
+if anchor not in src:
+    sys.exit("::error::onWebViewCreate not found in MainActivity.kt (step 3 must run first)")
+src = src.replace(anchor, anchor + '''    // In-app updates: the page downloads the APK, AppUpdater hands it to Android.
+    webView.addJavascriptInterface(object {
+      @android.webkit.JavascriptInterface
+      fun canInstall(): Boolean = AppUpdater.canInstall(this@MainActivity)
+      @android.webkit.JavascriptInterface
+      fun openInstallSettings() { runOnUiThread { AppUpdater.openInstallSettings(this@MainActivity) } }
+      @android.webkit.JavascriptInterface
+      fun install(path: String): String = AppUpdater.install(this@MainActivity, path)
+      @android.webkit.JavascriptInterface
+      fun status(): String = AppUpdater.status()
+    }, "PS4UploadUpdater")
+''', 1)
+open(path, "w", encoding="utf-8").write(src)
+print("patched MainActivity.kt to expose PS4UploadUpdater")
+PY
+fi
+
+python3 - "$manifest" <<'PY'
+import re, sys
+path = sys.argv[1]
+src = open(path, encoding="utf-8").read()
+perm = "android.permission.REQUEST_INSTALL_PACKAGES"
+if f'android:name="{perm}"' not in src:
+    new = re.sub(r"(<manifest\b[^>]*>)", r'\1\n    <uses-permission android:name="' + perm + '" />', src, count=1)
+    if new == src:
+        sys.exit("::error::could not find <manifest> tag to add REQUEST_INSTALL_PACKAGES")
+    src = new
+    print("added REQUEST_INSTALL_PACKAGES")
+if ".UpdateInstallReceiver" not in src:
+    receiver = '        <receiver android:name=".UpdateInstallReceiver" android:exported="false" />\n'
+    new = src.replace("    </application>", receiver + "    </application>", 1)
+    if new == src:
+        sys.exit("::error::could not find </application> to declare UpdateInstallReceiver")
+    src = new
+    print("declared UpdateInstallReceiver")
+open(path, "w", encoding="utf-8").write(src)
+PY
 
 echo "android post-init patches applied"

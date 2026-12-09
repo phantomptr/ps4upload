@@ -1,61 +1,90 @@
 import { create } from "zustand";
-import { checkForUpdate, type UpdateChannel, type UpdateCheck } from "../api/engine";
+import { checkForUpdate, listQueue, listTransfers, type UpdateChannel, type UpdateCheck } from "../api/engine";
 import { installUpdate, type InstallProgress } from "../lib/appUpdate";
+import { androidUpdater, installApkUpdate } from "../lib/apkUpdate";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { useActivity } from "./activity";
 
 type Check = { state: "idle" | "checking" | "error" } | { state: "done"; result: UpdateCheck };
-type Install = { state: "idle" | "none" | "failed" | "busy" } | InstallProgress;
+type Install = { state: "idle" | "none" | "failed" | "busy" | "android-permission" | "android-signature" } | InstallProgress;
 const CHANNEL_KEY = "ps4upload.update.channel";
+const AUTO_CHECK_KEY = "ps4upload.update.autoCheck";
+const CHECK_INTERVAL = 24 * 60 * 60 * 1000;
+const CHECK_RETRY = 5 * 60 * 1000;
 let request = 0;
 
 interface AppUpdates {
   check: Check;
   install: Install;
   channel: UpdateChannel;
+  autoCheck: boolean;
+  checkedAt: number;
   setChannel: (channel: UpdateChannel) => void;
+  setAutoCheck: (enabled: boolean) => void;
   checkNow: (refresh?: boolean) => Promise<void>;
   installNow: () => Promise<void>;
 }
 
 export function installingUpdate(install: Install): boolean {
-  return install.state === "checking" || install.state === "downloading" || install.state === "restarting";
+  return install.state === "checking" || install.state === "downloading" ||
+    install.state === "restarting" || install.state === "android-confirm";
 }
 
 export const useAppUpdates = create<AppUpdates>((set, get) => ({
   check: { state: "idle" },
   install: { state: "idle" },
   channel: safeGetItem(CHANNEL_KEY) === "prerelease" ? "prerelease" : "stable",
+  autoCheck: safeGetItem(AUTO_CHECK_KEY) !== "0",
+  checkedAt: 0,
   setChannel: (channel) => {
     if (channel === get().channel || installingUpdate(get().install)) return;
     safeSetItem(CHANNEL_KEY, channel);
     set({ channel, check: { state: "idle" }, install: { state: "idle" } });
-    void get().checkNow();
+    void get().checkNow(true);
+  },
+  setAutoCheck: (enabled) => {
+    safeSetItem(AUTO_CHECK_KEY, enabled ? "1" : "0");
+    set({ autoCheck: enabled });
+    if (enabled) void get().checkNow();
   },
   checkNow: async (refresh = false) => {
-    const { channel, check, install } = get();
+    const { autoCheck, channel, check, checkedAt, install } = get();
     if (check.state === "checking" || installingUpdate(install)) return;
-    if (!refresh && check.state === "done") return;
+    const ttl = check.state === "error" ? CHECK_RETRY : CHECK_INTERVAL;
+    const age = Date.now() - checkedAt;
+    if (!refresh && (!autoCheck || (check.state !== "idle" && age >= 0 && age < ttl))) return;
     const id = ++request;
     set({ check: { state: "checking" }, install: { state: "idle" } });
     try {
       const result = await checkForUpdate(refresh, { quiet: !refresh }, channel);
-      if (id === request) set({ check: { state: "done", result } });
+      if (id === request) set({ check: { state: "done", result }, checkedAt: Date.now() });
     } catch {
-      if (id === request) set({ check: { state: "error" } });
+      if (id === request) set({ check: { state: "error" }, checkedAt: Date.now() });
     }
   },
   installNow: async () => {
     const { check, install } = get();
     if (check.state !== "done" || !check.result.newer || !check.result.latest || installingUpdate(install)) return;
-    const idle = () => !useActivity.getState().entries.some((entry) => entry.outcome === "running");
-    if (!idle()) {
-      set({ install: { state: "busy" } });
-      return;
-    }
+    const idle = async () => {
+      const [transfers, queue] = await Promise.all([listTransfers({ quiet: true }), listQueue(undefined, { quiet: true })]);
+      return !transfers.some(({ state }) => state === "queued" || state === "running")
+        && !queue.items.some(({ status }) => status === "queued" || status === "running")
+        && !useActivity.getState().entries.some((entry) => entry.outcome === "running");
+    };
     set({ install: { state: "checking" } });
+    const report = (progress: InstallProgress) => set({ install: progress });
     try {
-      const result = await installUpdate((progress) => set({ install: progress }), undefined, {
+      if (!(await idle())) {
+        set({ install: { state: "busy" } });
+        return;
+      }
+      const bridge = androidUpdater();
+      if (bridge) {
+        const state = await installApkUpdate(bridge, check.result.latest, report, idle);
+        set({ install: { state } });
+        return;
+      }
+      const result = await installUpdate(report, undefined, {
         version: check.result.latest,
         prerelease: check.result.prerelease === true,
         idle,

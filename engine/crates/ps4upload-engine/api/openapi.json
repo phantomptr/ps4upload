@@ -17413,12 +17413,23 @@
     },
     "/api/update/check": {
       "get": {
-        "description": "`GET /api/update/check[?refresh=1]` → `{ok, current, latest, newer, url, prerelease,\npublished_at, checked_at}` (`latest` null when nothing is published); GitHub unreachable:\n502 `unreachable`.",
+        "description": "`GET /api/update/check` with optional `refresh=1` and `channel=stable` → `{ok, current, latest, newer, url, prerelease,\npublished_at, checked_at}` (`latest` null when nothing is published); GitHub unreachable:\n502 `unreachable`.",
         "parameters": [
           {
             "description": "Ask GitHub again unless the last answer is under 30 s old.",
             "in": "query",
             "name": "refresh",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "channel",
             "required": false,
             "schema": {
               "type": [
@@ -17434,6 +17445,9 @@
               "application/json": {
                 "schema": {
                   "properties": {
+                    "assets": {
+                      "type": "array"
+                    },
                     "checked_at": {},
                     "current": {},
                     "latest": {

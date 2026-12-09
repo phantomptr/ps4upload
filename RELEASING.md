@@ -269,8 +269,10 @@ signature and installs it (`tauri-plugin-updater` and `@tauri-apps/plugin-update
 major.minor; `client/src/lib/appUpdate.ts`, `client/src-tauri/src/updater.rs`). The app reads
 `https://github.com/phantomptr/ps4upload/releases/latest/download/latest.json`, and
 `releases/latest` only follows promoted releases. Turning on pre-releases lets the desktop app
-fetch the signed manifest from the specific release tag it offers. Phones open the matching APK
-or unsigned IPA when the release includes it. The iOS source follows the latest promoted release.
+fetch the signed manifest from the specific release tag it offers. On Android, the app checks the
+APK against the published checksum and hands it to Android's installer for confirmation. Phones
+also link to the matching APK or unsigned IPA when the release includes it. The iOS source
+follows the latest promoted release.
 
 **The key is set up.** The public key is `plugins.updater.pubkey` in
 `client/src-tauri/tauri.conf.json` (public, committed); the app installs only files signed with its
