@@ -205,13 +205,27 @@ int main(void) {
     CHECK(call(np_restore_json, "{\"slot\":2}") == 0 && strstr(out, "\"err\":\"no_backup\""));
     CHECK(writes == 0);
 
-    /* The backup: slot 1's rows and slot 2's, and the four file rows. */
-    CHECK(call(np_backup_json, "{\"slot\":2}") == 0);
+    /* The backup: slot 1's rows and slot 2's, and the four file rows. A link left where its
+     * temporary copy goes is not followed. */
+    {
+        char decoy[400], link_at[420];
+        snprintf(decoy, sizeof decoy, "%s/decoy", root);
+        put_file(decoy, "keep");
+        mkdir(backup_dir, 0700);
+        snprintf(link_at, sizeof link_at, "%s/0x%08X.txt.tmp", backup_dir, uid2);
+        CHECK(symlink(decoy, link_at) == 0);
+        CHECK(call(np_backup_json, "{\"slot\":2}") == 0);
+        CHECK(read_file(decoy, p, sizeof p) == 4 && memcmp(p, "keep", 4) == 0);
+    }
     CHECK(strstr(out, "\"ok\":true,\"slot\":2,\"user_id\":268435458,\"created\":true,\"text\":\"ps4upload-np-backup 1\\nuid 268435458\\nslot 1\\n"));
     CHECK(strstr(out, "\\nslot 2\\n") && strstr(out, "\\nf 3 1 6f6c6420746f6b656e\\n") && strstr(out, "\\nf 0 0 \\n"));
     CHECK(writes == 0);
     snprintf(p, sizeof p, "%s/0x%08X.txt", backup_dir, uid2);
     CHECK(exists(p));
+    {
+        struct stat st; /* sign-in data: only the helper reads it */
+        CHECK(stat(p, &st) == 0 && (st.st_mode & 0777) == 0600);
+    }
     CHECK(call(np_state_json, "{\"slot\":2}") == 0 && strstr(out, "\"backup\":true,\"backup_slot\":2"));
 
     /* The sign-in runs; a second backup keeps the first. */
