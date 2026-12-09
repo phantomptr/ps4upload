@@ -80,6 +80,7 @@ export default function App() {
           <Route path="/about" element={<Screen path="/about"><About /></Screen>} />
           <Route path="/faq" element={<Screen path="/faq"><FAQ /></Screen>} />
           <Route path="/changelog" element={<Screen path="/changelog"><Changelog /></Screen>} />
+          <Route path="/whats-new" element={<Navigate to="/changelog" replace />} />
           <Route path="/thanks" element={<Screen path="/thanks"><Thanks /></Screen>} />
           <Route path="/first-run" element={<Screen path="/first-run"><FirstRun /></Screen>} />
           <Route path="/sources" element={<Screen path="/sources"><Sources /></Screen>} />
