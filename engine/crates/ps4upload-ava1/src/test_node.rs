@@ -10,7 +10,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 
 use ava1::conn::Frame;
 use ava1::host::FolderHost;
@@ -493,6 +493,40 @@ fn handle_text(method: u16, body: &[u8], state: &Mutex<NodeState>) -> Option<Rpc
     })
 }
 
+/// Holds `fs.list` replies while closed (TestNode::hold_lists), so a test can look at a walk
+/// that is certainly still running. The node's methods run on blocking threads (ava1's server
+/// calls them in `spawn_blocking`), so a held list blocks only its own thread.
+#[derive(Default)]
+struct ListGate {
+    held: Mutex<bool>,
+    opened: Condvar,
+}
+
+impl ListGate {
+    fn set(&self, held: bool) {
+        *self.held.lock().unwrap_or_else(|e| e.into_inner()) = held;
+        if !held {
+            self.opened.notify_all();
+        }
+    }
+
+    fn wait(&self) {
+        let mut held = self.held.lock().unwrap_or_else(|e| e.into_inner());
+        while *held {
+            held = self.opened.wait(held).unwrap_or_else(|e| e.into_inner());
+        }
+    }
+}
+
+/// `fs.list` replies are held until this is dropped (TestNode::hold_lists).
+pub struct ListHold(Arc<ListGate>);
+
+impl Drop for ListHold {
+    fn drop(&mut self) {
+        self.0.set(false);
+    }
+}
+
 pub struct TestNode {
     pub client: Arc<Client>,
     pub port: u16,
@@ -500,6 +534,7 @@ pub struct TestNode {
     /// The node's server context (pairing window, codes).
     pub ctx: Arc<ServerCtx>,
     state: Arc<Mutex<NodeState>>,
+    lists: Arc<ListGate>,
     root: PathBuf,
     scratch: PathBuf,
     _server: tokio::task::JoinHandle<()>,
@@ -872,9 +907,16 @@ impl TestNode {
             .expect("trust the node");
         let shutdowns = Arc::new(AtomicU64::new(0));
         let state: Arc<Mutex<NodeState>> = Arc::default();
+        let lists: Arc<ListGate> = Arc::default();
         let rpc: RpcHandler = {
             let (root, state, shutdowns) = (root.clone(), state.clone(), shutdowns.clone());
-            Box::new(move |m, b| handle(m, b, &root, &state, &shutdowns))
+            let lists = lists.clone();
+            Box::new(move |m, b| {
+                if m == gen::METHOD_FS_LIST {
+                    lists.wait();
+                }
+                handle(m, b, &root, &state, &shutdowns)
+            })
         };
         let host = Arc::new(ConsoleHost(FolderHost {
             root: root.clone(),
@@ -896,6 +938,7 @@ impl TestNode {
             shutdowns,
             ctx,
             state,
+            lists,
             root,
             scratch,
             _server: server,
@@ -907,6 +950,13 @@ impl TestNode {
         Client::open(&self.scratch.join(name))
             .expect("client identity")
             .with_port(self.port)
+    }
+
+    /// Holds every `fs.list` reply until the returned guard is dropped (a folder walk then stays
+    /// running for certain, with no timing). Drop it before waiting for the walk to end.
+    pub fn hold_lists(&self) -> ListHold {
+        self.lists.set(true);
+        ListHold(self.lists.clone())
     }
 
     /// How many fan threshold sets the stand-in took.
@@ -954,6 +1004,8 @@ impl TestNode {
 
 impl Drop for TestNode {
     fn drop(&mut self) {
+        // A held list would keep its blocking thread, and the test's runtime, from finishing.
+        self.lists.set(false);
         self._server.abort();
         let _ = std::fs::remove_dir_all(&self.scratch);
     }

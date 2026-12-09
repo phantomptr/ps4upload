@@ -63,7 +63,7 @@ such a failure once itself while it waits to merge.
 
 | Workflow | When | What |
 |---|---|---|
-| `codeql.yml` | PRs, main, weekly | code scanning for the C, Rust, TypeScript and the workflows |
+| `codeql.yml` | PRs, main, weekly | code scanning for the C, Rust, TypeScript and the workflows; a new alert (high or higher, or an error) blocks the merge (`CodeQL` check, main ruleset) |
 | `scorecard.yml` | main, weekly | OpenSSF Scorecard (supply-chain checks), results in code scanning |
 | `coverage.yml` | weekly, by hand | the engine's test coverage as a downloadable report; not a gate |
 | `issue-triage.yml` | new bug reports | closes a report with no description, version or evidence, saying what to add; reopens it when the author adds it (`scripts/issue-evidence.mjs`) |

@@ -183,6 +183,15 @@ test("--no-rerun: an infra failure is final", () => {
   assert.deepEqual([r.status, r.reruns.length, r.merges.length], [1, 0, 0]);
 });
 
+test("new CodeQL alerts (exit 3): not merged, nothing re-run, exit 1", () => {
+  const r = run({ gate: [3] });
+  assert.equal(r.status, 1, r.out);
+  assert.deepEqual(r.merges, []);
+  assert.deepEqual(r.reruns, []);
+  assert.equal(r.waits.length, 1);
+  assert.match(r.out, /NOT MERGED: PR #123: CodeQL found new code scanning alerts/);
+});
+
 test("the wait timing out (exit 2) is not a pass", () => {
   const r = run({ gate: [2] });
   assert.equal(r.status, 2);

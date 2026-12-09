@@ -55,7 +55,9 @@ scripts/release/verify-release.sh v0.0.1 --promote
 `ghcr.io/phantomptr/ps4upload-engine-webui` on amd64 and arm64, runs each one
 (`scripts/docker-smoke.sh`) and pushes `:0.0.1`. Promoting the release moves `:latest` and `:0.0`
 to it (the workflow's `promote` job, on the `released` event); a release published as the latest
-at once moves them in the same run. Again by hand:
+at once moves them in the same run. A failed run re-runs its failed jobs by itself, up to twice
+(`rerun-failed.yml`, as publish does). It refuses to rebuild the images of a release that was
+already promoted. Again by hand:
 `gh workflow run docker-engine.yml --ref v0.0.1 -f tag=v0.0.1`.
 
 The first push creates both packages as **private**. Once, in the owner's GitHub account:

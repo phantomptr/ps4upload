@@ -36,7 +36,9 @@ From the [Releases](https://github.com/phantomptr/ps4upload/releases) page:
 | Mac | `PS4Upload-<ver>-mac-arm64.dmg` (Apple silicon) or `-mac-x64.dmg` (Intel) |
 | Linux | `PS4Upload-<ver>-linux-x64.AppImage`, `.deb` (Debian, Ubuntu) or `.rpm` (Fedora, Bazzite); to run without installing: `-linux-x64.zip` (start `PS4Upload.sh` in it). ARM: the `linux-arm64` files |
 
-The apps are not code-signed: the [FAQ](FAQ.md) says how to open them the first time. Once
+The Mac app is signed with PS4Upload's own certificate (not a paid Apple one, and not notarized);
+the Windows files are signed only when a release's notes say so. macOS and Windows may still warn
+the first time: the [FAQ](FAQ.md) says how to open them. Once
 installed, What's new › **Install the update** updates the app in place (it installs only updates
 signed by PS4Upload). `SHA256SUMS` on each release lists every file's checksum.
 
@@ -299,6 +301,9 @@ PS4Upload builds on these open-source projects (their licence texts are in [LICE
   [LibOrbisPkg](https://github.com/maxton/LibOrbisPkg) (maxton, LGPL-3.0) — how a PS4 fake package
   is read and written, which `engine/crates/ps4upload-fpkg` follows (by way of PS5Upload's package
   code, the same author's)
+* [LibProsperoPKG](https://github.com/SvenGDK/LibProsperoPKG) (SvenGDK, GPL-3.0) — the public
+  debug packaging key values built into `engine/crates/ps4upload-fpkg/src/keys.rs` (values only,
+  no code), and the reference packages its license entries were checked against
 
 ## Thanks
 
