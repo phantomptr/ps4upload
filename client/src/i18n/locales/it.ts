@@ -2240,6 +2240,23 @@ const it: Translations = {
   activity_kind_user_picture: "Immagine utente cambiata",
   activity_kind_user_picture_restore: "Vecchia immagine utente rimessa",
   activity_kind_user_delete: "Utente eliminato",
+  // Shared building blocks (components/index.ts)
+  skip_to_main: "Vai al contenuto principale",
+  more_actions: "Altre azioni",
+  confirm: "Conferma",
+  task_stalled: "Bloccato",
+  eta_sec: "{n} s",
+  eta_min: "{n} min",
+  eta_h: "{n} h",
+  eta_h_min: "{h} h {m} min",
+  errorboundary_try_again: "Riprova",
+  errorboundary_reload_window: "Ricarica finestra",
+  errorboundary_section_failed: "Questa schermata ha avuto un problema ed è stata messa da parte. Il resto dell'app funziona ancora.",
+  errorboundary_something_wrong: "Qualcosa è andato storto in questa schermata.",
+  errorboundary_show_details: "Mostra dettagli",
+  errorboundary_report: "Segnala questo problema",
+  errorboundary_saved_in_log: "È stato salvato nel registro dell'app. «Segnala questo problema» apre Segnala un problema, che include il registro.",
+  confirm_type_name: "Digita {name} per confermare",
 };
 
 export default it;

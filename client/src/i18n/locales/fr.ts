@@ -2240,6 +2240,23 @@ const fr: Translations = {
   activity_kind_user_picture: "Image d'utilisateur modifiée",
   activity_kind_user_picture_restore: "Ancienne image d'utilisateur remise",
   activity_kind_user_delete: "Utilisateur supprimé",
+  // Shared building blocks (components/index.ts)
+  skip_to_main: "Aller au contenu principal",
+  more_actions: "Plus d’actions",
+  confirm: "Confirmer",
+  task_stalled: "Bloqué",
+  eta_sec: "{n} s",
+  eta_min: "{n} min",
+  eta_h: "{n} h",
+  eta_h_min: "{h} h {m} min",
+  errorboundary_try_again: "Réessayer",
+  errorboundary_reload_window: "Recharger la fenêtre",
+  errorboundary_section_failed: "Cet écran a rencontré un problème et a été mis de côté. Le reste de l'app fonctionne toujours.",
+  errorboundary_something_wrong: "Un problème est survenu sur cet écran.",
+  errorboundary_show_details: "Afficher les détails",
+  errorboundary_report: "Signaler ce problème",
+  errorboundary_saved_in_log: "Ceci a été enregistré dans le journal de l'app. « Signaler ce problème » ouvre Signaler un bug, qui joint le journal.",
+  confirm_type_name: "Saisissez {name} pour confirmer",
 };
 
 export default fr;

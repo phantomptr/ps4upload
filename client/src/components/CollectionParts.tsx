@@ -13,6 +13,7 @@ import {
   type Extras,
   type RemoveResult,
 } from "../api/collection";
+import { Badge } from "./Badge";
 import { Button } from "./Button";
 import { Card } from "./Card";
 import { Dialog } from "./Dialog";
@@ -23,7 +24,6 @@ import { isDesktopApp, pickFolder } from "../lib/desktop";
 import { errorText, withDetails } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
 import { initials } from "../lib/games";
-import type { BadgeTone } from "../lib/library";
 import { useTr } from "../state/lang";
 
 export const fieldClass =
@@ -64,22 +64,6 @@ export function CollectionCover({
       onError={() => setFailed(true)}
       className={clsx(box, "object-cover")}
     />
-  );
-}
-
-export function Pill({ tone, children }: { tone: BadgeTone; children: string }) {
-  return (
-    <span
-      className={clsx(
-        "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium",
-        tone === "good" && "bg-[var(--color-good-soft)] text-[var(--color-good)]",
-        tone === "muted" && "bg-[var(--color-surface-3)] text-[var(--color-muted)]",
-        tone === "accent" && "bg-[var(--color-accent-soft)] text-[var(--color-accent-bright)]",
-        tone === "warn" && "bg-[var(--color-surface-3)] text-[var(--color-warn)]",
-      )}
-    >
-      {children}
-    </span>
   );
 }
 
@@ -279,9 +263,9 @@ export function ExtrasDialog({
                 <li key={`${s.reason}:${s.keep}`} className="flex flex-col gap-1 text-sm">
                   <span className="font-medium">
                     {s.name}{" "}
-                    <Pill tone={s.reason === "same" ? "good" : "warn"}>
+                    <Badge tone={s.reason === "same" ? "good" : "warn"}>
                       {tr(s.reason === "same" ? "collection_extra_same" : "collection_extra_older")}
-                    </Pill>
+                    </Badge>
                   </span>
                   <span className="truncate text-xs text-[var(--color-muted)]" dir="ltr" title={s.keep}>
                     {tr("collection_extras_kept", { file: s.keep })}

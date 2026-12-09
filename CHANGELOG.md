@@ -6,6 +6,9 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **A screen that breaks no longer takes the app with it.** If one screen hits a problem, a short
+  message with Try again shows in its place and the sidebar and other screens keep working. A
+  "Skip to main content" link is the first thing Tab reaches.
 - **Safer engine on your computer.** A web page can no longer reach the engine by pointing its
   own name at your computer. The engine answers to its address, `localhost` and local names such
   as `nas.local`; behind a reverse proxy on your own domain, add that name with

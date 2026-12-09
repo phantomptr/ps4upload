@@ -2240,6 +2240,23 @@ const ru: Translations = {
   activity_kind_user_picture: "Картинка пользователя изменена",
   activity_kind_user_picture_restore: "Старая картинка пользователя возвращена",
   activity_kind_user_delete: "Пользователь удалён",
+  // Shared building blocks (components/index.ts)
+  skip_to_main: "Перейти к основному содержимому",
+  more_actions: "Другие действия",
+  confirm: "Подтвердить",
+  task_stalled: "Застряло",
+  eta_sec: "{n} с",
+  eta_min: "{n} мин",
+  eta_h: "{n} ч",
+  eta_h_min: "{h} ч {m} мин",
+  errorboundary_try_again: "Повторить",
+  errorboundary_reload_window: "Перезагрузить окно",
+  errorboundary_section_failed: "На этом экране возникла проблема, и он отложен. Остальная часть приложения работает.",
+  errorboundary_something_wrong: "На этом экране что-то пошло не так.",
+  errorboundary_show_details: "Показать подробности",
+  errorboundary_report: "Сообщить об этой проблеме",
+  errorboundary_saved_in_log: "Это сохранено в журнале приложения. «Сообщить об этой проблеме» открывает Отчёт об ошибке, куда журнал прикладывается.",
+  confirm_type_name: "Введите {name} для подтверждения",
 };
 
 export default ru;

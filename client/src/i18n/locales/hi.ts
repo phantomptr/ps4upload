@@ -2240,6 +2240,23 @@ const hi: Translations = {
   activity_kind_user_picture: "यूज़र की तस्वीर बदली गई",
   activity_kind_user_picture_restore: "यूज़र की पुरानी तस्वीर वापस लगाई गई",
   activity_kind_user_delete: "यूज़र हटाया गया",
+  // Shared building blocks (components/index.ts)
+  skip_to_main: "मुख्य सामग्री पर जाएँ",
+  more_actions: "और कार्रवाइयाँ",
+  confirm: "पुष्टि करें",
+  task_stalled: "रुका हुआ",
+  eta_sec: "{n} से",
+  eta_min: "{n} मि",
+  eta_h: "{n} घं",
+  eta_h_min: "{h} घं {m} मि",
+  errorboundary_try_again: "फिर से कोशिश करें",
+  errorboundary_reload_window: "विंडो फिर से लोड करें",
+  errorboundary_section_failed: "इस स्क्रीन में एक समस्या आई और इसे अलग रख दिया गया। ऐप का बाकी हिस्सा अब भी काम करता है।",
+  errorboundary_something_wrong: "इस स्क्रीन पर कुछ गलत हो गया।",
+  errorboundary_show_details: "विवरण दिखाएँ",
+  errorboundary_report: "इस समस्या की रिपोर्ट करें",
+  errorboundary_saved_in_log: "यह ऐप के लॉग में सहेजा गया। “इस समस्या की रिपोर्ट करें” बग रिपोर्ट खोलता है, जिसमें लॉग शामिल होता है।",
+  confirm_type_name: "पुष्टि के लिए {name} टाइप करें",
 };
 
 export default hi;

@@ -1,0 +1,178 @@
+import { useCallback, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { AlertTriangle } from "lucide-react";
+import { useTr } from "../state/lang";
+import { Button } from "./Button";
+import { Dialog } from "./Dialog";
+
+/**
+ * Every "are you sure?" in the app, written one way:
+ *
+ *   const { confirm, dialog } = useConfirm();
+ *   …
+ *   const ok = await confirm({ title, body, danger: true, confirmLabel: tr("delete") });
+ *   if (!ok) return;
+ *   …
+ *   return <>{…}{dialog}</>;
+ *
+ * `danger` paints the confirm button red and opens on Cancel, so an Enter still held from the
+ * click that asked can't delete anything. `typeToConfirm` asks for a name to be typed first (for
+ * the few actions that wipe a lot); `checkbox` adds a box, `required` ones must be ticked first.
+ * `ask()` is `confirm()` that also says whether the box was ticked.
+ */
+export interface ConfirmOptions {
+  title: string;
+  body?: ReactNode;
+  /** What it acts on (file names), listed and scrolled when long. */
+  details?: string[];
+  danger?: boolean;
+  /** "Confirm" by default; prefer the verb ("Delete", "Restore"). */
+  confirmLabel?: string;
+  /** "Cancel" by default. */
+  cancelLabel?: string;
+  /** The user types this (a game's name) before Confirm works. */
+  typeToConfirm?: string;
+  checkbox?: { label: string; required?: boolean; initial?: boolean };
+}
+
+export interface ConfirmResult {
+  confirmed: boolean;
+  /** The checkbox's state when confirmed (false without one). */
+  checked: boolean;
+}
+
+/** Whether Confirm may be pressed yet. */
+export function canConfirm(opts: Pick<ConfirmOptions, "typeToConfirm" | "checkbox">, typed: string, checked: boolean): boolean {
+  if (opts.typeToConfirm !== undefined && typed.trim() !== opts.typeToConfirm.trim()) return false;
+  if (opts.checkbox?.required && !checked) return false;
+  return true;
+}
+
+/** Which control a confirm opens on: Cancel for a dangerous action, the name field when one is
+ *  asked for, else Confirm (so Enter confirms). */
+export function confirmInitialFocus(opts: Pick<ConfirmOptions, "danger" | "typeToConfirm">): "cancel" | "input" | "confirm" {
+  if (opts.danger) return opts.typeToConfirm !== undefined ? "input" : "cancel";
+  return opts.typeToConfirm !== undefined ? "input" : "confirm";
+}
+
+interface Pending extends ConfirmOptions {
+  id: number;
+  resolve: (r: ConfirmResult) => void;
+}
+
+export function useConfirm(): {
+  confirm: (opts: ConfirmOptions) => Promise<boolean>;
+  ask: (opts: ConfirmOptions) => Promise<ConfirmResult>;
+  dialog: ReactNode;
+} {
+  const [pending, setPending] = useState<Pending | null>(null);
+  const nextId = useRef(0);
+  // One question at a time: a second ask while one is open answers the first with Cancel.
+  const ask = useCallback(
+    (opts: ConfirmOptions) =>
+      new Promise<ConfirmResult>((resolve) => {
+        setPending((prev) => {
+          prev?.resolve({ confirmed: false, checked: false });
+          return { ...opts, id: ++nextId.current, resolve };
+        });
+      }),
+    [],
+  );
+  const confirm = useCallback((opts: ConfirmOptions) => ask(opts).then((r) => r.confirmed), [ask]);
+  const settle = (r: ConfirmResult) => {
+    pending?.resolve(r);
+    setPending(null);
+  };
+  const dialog = pending ? <ConfirmBody key={pending.id} opts={pending} onSettle={settle} /> : null;
+  return { confirm, ask, dialog };
+}
+
+function ConfirmBody({ opts, onSettle }: { opts: ConfirmOptions; onSettle: (r: ConfirmResult) => void }) {
+  const tr = useTr();
+  const bodyId = useId();
+  const [typed, setTyped] = useState("");
+  const [checked, setChecked] = useState(!!opts.checkbox?.initial);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const start = confirmInitialFocus(opts);
+  const ok = canConfirm(opts, typed, checked);
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (ok) onSettle({ confirmed: true, checked: !!opts.checkbox && checked });
+  };
+  return (
+    <Dialog
+      title={opts.title}
+      role="alertdialog"
+      describedBy={opts.body ? bodyId : undefined}
+      onClose={() => onSettle({ confirmed: false, checked: false })}
+      initialFocusRef={start === "cancel" ? cancelRef : start === "input" ? inputRef : confirmRef}
+    >
+      <form onSubmit={submit} className="flex flex-col gap-4" data-testid="confirm-dialog">
+        {opts.body && (
+          <div id={bodyId} className="flex gap-2 whitespace-pre-line text-sm text-[var(--color-muted)]">
+            {opts.danger && <AlertTriangle size={16} className="mt-0.5 shrink-0 text-[var(--color-bad)]" aria-hidden />}
+            <div className="min-w-0">{opts.body}</div>
+          </div>
+        )}
+        {opts.details && opts.details.length > 0 && (
+          <ul
+            className="max-h-48 overflow-auto rounded-[var(--radius-field)] border border-[var(--color-border)] px-3 py-2 font-mono text-xs"
+            data-testid="confirm-details"
+          >
+            {opts.details.map((line, i) => (
+              <li key={`${i}-${line}`} className="break-all">
+                {line}
+              </li>
+            ))}
+          </ul>
+        )}
+        {opts.typeToConfirm !== undefined && (
+          <label className="flex flex-col gap-1.5 text-sm">
+            <span>{tr("confirm_type_name", { name: opts.typeToConfirm })}</span>
+            <input
+              ref={inputRef}
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              autoComplete="off"
+              spellCheck={false}
+              data-testid="confirm-type"
+              className="min-h-10 rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm"
+            />
+          </label>
+        )}
+        {opts.checkbox && (
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={checked}
+              onChange={(e) => setChecked(e.target.checked)}
+              className="mt-0.5"
+              data-testid="confirm-check"
+            />
+            <span>{opts.checkbox.label}</span>
+          </label>
+        )}
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button
+            ref={cancelRef}
+            variant="ghost"
+            onClick={() => onSettle({ confirmed: false, checked: false })}
+            data-testid="confirm-cancel"
+          >
+            {opts.cancelLabel ?? tr("cancel")}
+          </Button>
+          <Button
+            ref={confirmRef}
+            type="submit"
+            variant={opts.danger ? "danger" : "primary"}
+            disabled={!ok}
+            data-testid="confirm-ok"
+          >
+            {opts.confirmLabel ?? tr("confirm")}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}

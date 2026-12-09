@@ -2240,6 +2240,23 @@ const fa: Translations = {
   activity_kind_user_picture: "تصویر کاربر تغییر کرد",
   activity_kind_user_picture_restore: "تصویر قدیمی کاربر برگردانده شد",
   activity_kind_user_delete: "کاربر حذف شد",
+  // Shared building blocks (components/index.ts)
+  skip_to_main: "پرش به محتوای اصلی",
+  more_actions: "کارهای بیشتر",
+  confirm: "تأیید",
+  task_stalled: "متوقف",
+  eta_sec: "{n} ثانیه",
+  eta_min: "{n} دقیقه",
+  eta_h: "{n} ساعت",
+  eta_h_min: "{h} ساعت {m} دقیقه",
+  errorboundary_try_again: "تلاش دوباره",
+  errorboundary_reload_window: "بارگذاری مجدد پنجره",
+  errorboundary_section_failed: "این صفحه با مشکلی روبه‌رو شد و کنار گذاشته شد. بقیهٔ برنامه همچنان کار می‌کند.",
+  errorboundary_something_wrong: "در این صفحه مشکلی پیش آمد.",
+  errorboundary_show_details: "نمایش جزئیات",
+  errorboundary_report: "گزارش این مشکل",
+  errorboundary_saved_in_log: "این مورد در گزارش برنامه ذخیره شد. «گزارش این مشکل» صفحهٔ گزارش اشکال را باز می‌کند که گزارش را هم ضمیمه می‌کند.",
+  confirm_type_name: "برای تأیید، {name} را تایپ کنید",
 };
 
 export default fa;

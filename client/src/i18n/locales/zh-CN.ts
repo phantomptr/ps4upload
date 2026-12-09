@@ -2240,6 +2240,23 @@ const zhCN: Translations = {
   activity_kind_user_picture: "用户图片已更改",
   activity_kind_user_picture_restore: "旧用户图片已恢复",
   activity_kind_user_delete: "用户已删除",
+  // Shared building blocks (components/index.ts)
+  skip_to_main: "跳到主要内容",
+  more_actions: "更多操作",
+  confirm: "确认",
+  task_stalled: "停滞",
+  eta_sec: "{n} 秒",
+  eta_min: "{n} 分钟",
+  eta_h: "{n} 小时",
+  eta_h_min: "{h} 小时 {m} 分钟",
+  errorboundary_try_again: "重试",
+  errorboundary_reload_window: "重新加载窗口",
+  errorboundary_section_failed: "此界面出现问题，已暂时搁置。应用的其他部分仍可正常使用。",
+  errorboundary_something_wrong: "此界面出现了问题。",
+  errorboundary_show_details: "显示详细信息",
+  errorboundary_report: "报告此问题",
+  errorboundary_saved_in_log: "此问题已记录到应用日志中。“报告此问题”会打开问题报告，并附上日志。",
+  confirm_type_name: "输入 {name} 以确认",
 };
 
 export default zhCN;

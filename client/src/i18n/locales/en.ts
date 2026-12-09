@@ -2246,6 +2246,23 @@ const en: Translations = {
   activity_kind_user_picture: "User picture changed",
   activity_kind_user_picture_restore: "Old user picture put back",
   activity_kind_user_delete: "User deleted",
+  // Shared building blocks (components/index.ts)
+  skip_to_main: "Skip to main content",
+  more_actions: "More actions",
+  confirm: "Confirm",
+  task_stalled: "Stalled",
+  eta_sec: "{n} sec",
+  eta_min: "{n} min",
+  eta_h: "{n} h",
+  eta_h_min: "{h} h {m} min",
+  errorboundary_try_again: "Try again",
+  errorboundary_reload_window: "Reload window",
+  errorboundary_section_failed: "This screen hit a problem and was set aside. The rest of the app still works.",
+  errorboundary_something_wrong: "Something went wrong on this screen.",
+  errorboundary_show_details: "Show details",
+  errorboundary_report: "Report this problem",
+  errorboundary_saved_in_log: "This was saved to the app's log. “Report this problem” opens Bug Report, which includes the log.",
+  confirm_type_name: "Type {name} to confirm",
 };
 
 export default en;

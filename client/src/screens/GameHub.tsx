@@ -9,7 +9,8 @@ import { ArrowLeft, Copy, Info, Loader2, PackageCheck, PackagePlus, PencilLine }
 import { getCollectionTitle, type CollectionCopy, type CollectionTitle } from "../api/collection";
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
-import { CollectionCover, ExtrasDialog, Pill } from "../components/CollectionParts";
+import { Badge } from "../components/Badge";
+import { CollectionCover, ExtrasDialog } from "../components/CollectionParts";
 import { ConsoleLine } from "../components/NeedConsole";
 import { PackageDetailsDialog } from "../components/PackageDetailsDialog";
 import { PreflightDialog } from "../components/PreflightDialog";
@@ -144,7 +145,7 @@ function Hub({
             <span className="font-mono" dir="ltr">
               {t.titleId}
             </span>
-            {badge && <Pill tone={badge.tone}>{tr(badge.key, badge.params)}</Pill>}
+            {badge && <Badge tone={badge.tone}>{tr(badge.key, badge.params)}</Badge>}
           </p>
           {addr && (
             <div className="mt-3">
@@ -295,9 +296,9 @@ function Hub({
                   </span>
                 </span>
                 <span className="flex gap-1">
-                  {a.owned && <Pill tone="muted">{tr("collection_addon_here")}</Pill>}
-                  {a.installed === true && <Pill tone="muted">{tr("library_badge_on_ps4")}</Pill>}
-                  {a.installed === false && <Pill tone="accent">{tr("library_badge_not_on_ps4")}</Pill>}
+                  {a.owned && <Badge tone="muted">{tr("collection_addon_here")}</Badge>}
+                  {a.installed === true && <Badge tone="muted">{tr("library_badge_on_ps4")}</Badge>}
+                  {a.installed === false && <Badge tone="accent">{tr("library_badge_not_on_ps4")}</Badge>}
                 </span>
               </li>
             ))}
@@ -371,9 +372,9 @@ function CopyRow({
           {c.place}
         </p>
         <p className="mt-1 flex flex-wrap gap-1">
-          {c.newest && c.kind !== "other" && <Pill tone="muted">{tr("collection_newest")}</Pill>}
-          {badge && <Pill tone={badge.tone}>{tr(badge.key, badge.params)}</Pill>}
-          {extra && <Pill tone="warn">{tr(extra)}</Pill>}
+          {c.newest && c.kind !== "other" && <Badge tone="muted">{tr("collection_newest")}</Badge>}
+          {badge && <Badge tone={badge.tone}>{tr(badge.key, badge.params)}</Badge>}
+          {extra && <Badge tone="warn">{tr(extra)}</Badge>}
         </p>
       </div>
       <div className="flex flex-wrap gap-2">

@@ -303,6 +303,26 @@ body {
   border: 0;
 }
 
+/* "Skip to main content" (components/SkipNav): off screen until Tab reaches it. */
+.skip-link {
+  position: fixed;
+  top: -100px;
+  inset-inline-start: 0.75rem;
+  z-index: 100;
+  padding: 0.5rem 1rem;
+  border-radius: var(--radius-control);
+  background: var(--color-accent);
+  color: var(--color-accent-contrast);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.skip-link:focus {
+  top: calc(0.75rem + var(--safe-top));
+}
+#main:focus {
+  outline: none;
+}
+
 /* Pop-ups (the command palette, the shortcuts list) grow in a little. */
 @keyframes ps-pop-in {
   from { opacity: 0; transform: scale(0.97); }

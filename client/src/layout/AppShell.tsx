@@ -6,6 +6,7 @@ import { Toaster } from "../components/Toaster";
 import { CommandPalette, openCommandPalette } from "../components/CommandPalette";
 import { ShortcutsOverlay } from "../components/ShortcutsOverlay";
 import { LiveAnnouncer } from "../components/LiveAnnouncer";
+import { SkipNav } from "../components/SkipNav";
 import { Search } from "lucide-react";
 import { PhoneRunningPill, SidebarRunning, useRunning } from "../components/RunningJobs";
 import { HELP_ITEMS, NAV_ITEMS, PHONE_NAV_ITEMS } from "./navItems";
@@ -29,7 +30,8 @@ export default function AppShell() {
   if (tvFrame) {
     return (
       <div className="flex h-full flex-col" data-tv-frame>
-        <main className="min-w-0 flex-1 overflow-y-auto safe-top">
+        <SkipNav />
+        <main id="main" tabIndex={-1} data-scroll-root className="min-w-0 flex-1 overflow-y-auto safe-top">
           <div className="px-4 pt-4 sm:px-10">
             <TvHomeButton />
           </div>
@@ -42,6 +44,7 @@ export default function AppShell() {
   }
   return (
     <div className={anyRunning ? "has-run-pill flex h-full" : "flex h-full"}>
+      <SkipNav />
       <aside className="shell-sidebar hidden w-60 shrink-0 flex-col md:flex">
         <div className="flex h-16 items-center gap-3 px-5">
           <img src="./logo-square.png" alt="" className="h-8 w-8 rounded-lg" />
@@ -94,6 +97,9 @@ export default function AppShell() {
       </aside>
 
       <main
+        id="main"
+        tabIndex={-1}
+        data-scroll-root
         className="min-w-0 flex-1 overflow-y-auto safe-top"
         style={{ paddingBottom: "var(--float-bottom)" }}
       >

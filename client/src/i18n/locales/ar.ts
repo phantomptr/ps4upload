@@ -2240,6 +2240,23 @@ const ar: Translations = {
   activity_kind_user_picture: "تم تغيير صورة المستخدم",
   activity_kind_user_picture_restore: "أُعيدت صورة المستخدم القديمة",
   activity_kind_user_delete: "حُذف المستخدم",
+  // Shared building blocks (components/index.ts)
+  skip_to_main: "تخطَّ إلى المحتوى الرئيسي",
+  more_actions: "إجراءات أخرى",
+  confirm: "تأكيد",
+  task_stalled: "متوقف",
+  eta_sec: "{n} ث",
+  eta_min: "{n} د",
+  eta_h: "{n} س",
+  eta_h_min: "{h} س {m} د",
+  errorboundary_try_again: "أعد المحاولة",
+  errorboundary_reload_window: "إعادة تحميل النافذة",
+  errorboundary_section_failed: "واجهت هذه الشاشة مشكلة فتم إيقافها. بقية التطبيق لا يزال يعمل.",
+  errorboundary_something_wrong: "حدث خطأ في هذه الشاشة.",
+  errorboundary_show_details: "عرض التفاصيل",
+  errorboundary_report: "الإبلاغ عن هذه المشكلة",
+  errorboundary_saved_in_log: "حُفظ هذا في سجل التطبيق. يفتح «الإبلاغ عن هذه المشكلة» شاشة الإبلاغ عن خطأ، وهي تضيف السجل.",
+  confirm_type_name: "اكتب {name} للتأكيد",
 };
 
 export default ar;

@@ -2240,6 +2240,23 @@ const id: Translations = {
   activity_kind_user_picture: "Gambar pengguna diubah",
   activity_kind_user_picture_restore: "Gambar pengguna lama dikembalikan",
   activity_kind_user_delete: "Pengguna dihapus",
+  // Shared building blocks (components/index.ts)
+  skip_to_main: "Lompat ke konten utama",
+  more_actions: "Tindakan lain",
+  confirm: "Konfirmasi",
+  task_stalled: "Macet",
+  eta_sec: "{n} dtk",
+  eta_min: "{n} mnt",
+  eta_h: "{n} jam",
+  eta_h_min: "{h} jam {m} mnt",
+  errorboundary_try_again: "Coba lagi",
+  errorboundary_reload_window: "Muat ulang jendela",
+  errorboundary_section_failed: "Layar ini mengalami masalah dan disisihkan. Bagian lain aplikasi tetap berjalan.",
+  errorboundary_something_wrong: "Terjadi kesalahan di layar ini.",
+  errorboundary_show_details: "Tampilkan detail",
+  errorboundary_report: "Laporkan masalah ini",
+  errorboundary_saved_in_log: "Ini sudah disimpan di log aplikasi. “Laporkan masalah ini” membuka Laporan Bug, yang menyertakan log tersebut.",
+  confirm_type_name: "Ketik {name} untuk mengonfirmasi",
 };
 
 export default id;

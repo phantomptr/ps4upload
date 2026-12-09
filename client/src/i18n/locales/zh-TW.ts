@@ -2240,6 +2240,23 @@ const zhTW: Translations = {
   activity_kind_user_picture: "使用者圖片已變更",
   activity_kind_user_picture_restore: "舊使用者圖片已還原",
   activity_kind_user_delete: "使用者已刪除",
+  // Shared building blocks (components/index.ts)
+  skip_to_main: "跳至主要內容",
+  more_actions: "更多動作",
+  confirm: "確認",
+  task_stalled: "停滯",
+  eta_sec: "{n} 秒",
+  eta_min: "{n} 分鐘",
+  eta_h: "{n} 小時",
+  eta_h_min: "{h} 小時 {m} 分鐘",
+  errorboundary_try_again: "重試",
+  errorboundary_reload_window: "重新載入視窗",
+  errorboundary_section_failed: "此畫面發生問題，已暫時擱置。App 的其他部分仍可正常使用。",
+  errorboundary_something_wrong: "此畫面發生了問題。",
+  errorboundary_show_details: "顯示詳細資訊",
+  errorboundary_report: "回報此問題",
+  errorboundary_saved_in_log: "此問題已記錄到 App 的記錄檔中。「回報此問題」會開啟問題回報，並附上記錄檔。",
+  confirm_type_name: "輸入 {name} 以確認",
 };
 
 export default zhTW;

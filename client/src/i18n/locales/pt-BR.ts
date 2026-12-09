@@ -2240,6 +2240,23 @@ const ptBR: Translations = {
   activity_kind_user_picture: "Imagem de usuário alterada",
   activity_kind_user_picture_restore: "Imagem antiga do usuário restaurada",
   activity_kind_user_delete: "Usuário excluído",
+  // Shared building blocks (components/index.ts)
+  skip_to_main: "Ir para o conteúdo principal",
+  more_actions: "Mais ações",
+  confirm: "Confirmar",
+  task_stalled: "Parado",
+  eta_sec: "{n} s",
+  eta_min: "{n} min",
+  eta_h: "{n} h",
+  eta_h_min: "{h} h {m} min",
+  errorboundary_try_again: "Tentar novamente",
+  errorboundary_reload_window: "Recarregar janela",
+  errorboundary_section_failed: "Esta tela teve um problema e foi deixada de lado. O resto do app continua funcionando.",
+  errorboundary_something_wrong: "Algo deu errado nesta tela.",
+  errorboundary_show_details: "Mostrar detalhes",
+  errorboundary_report: "Relatar este problema",
+  errorboundary_saved_in_log: "Isso foi salvo no registro do app. “Relatar este problema” abre Relatório de erro, que inclui o registro.",
+  confirm_type_name: "Digite {name} para confirmar",
 };
 
 export default ptBR;

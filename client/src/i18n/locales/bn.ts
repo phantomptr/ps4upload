@@ -2240,6 +2240,23 @@ const bn: Translations = {
   activity_kind_user_picture: "ইউজারের ছবি বদলানো হয়েছে",
   activity_kind_user_picture_restore: "ইউজারের পুরনো ছবি ফিরিয়ে আনা হয়েছে",
   activity_kind_user_delete: "ইউজার মুছে ফেলা হয়েছে",
+  // Shared building blocks (components/index.ts)
+  skip_to_main: "মূল বিষয়বস্তুতে যান",
+  more_actions: "আরও কাজ",
+  confirm: "নিশ্চিত করুন",
+  task_stalled: "থেমে আছে",
+  eta_sec: "{n} সে",
+  eta_min: "{n} মি",
+  eta_h: "{n} ঘ",
+  eta_h_min: "{h} ঘ {m} মি",
+  errorboundary_try_again: "আবার চেষ্টা করুন",
+  errorboundary_reload_window: "উইন্ডো পুনরায় লোড করুন",
+  errorboundary_section_failed: "এই স্ক্রিনে একটি সমস্যা হয়েছে, তাই এটি সরিয়ে রাখা হয়েছে। অ্যাপের বাকি অংশ এখনও কাজ করছে।",
+  errorboundary_something_wrong: "এই স্ক্রিনে কিছু একটা ভুল হয়েছে।",
+  errorboundary_show_details: "বিস্তারিত দেখান",
+  errorboundary_report: "এই সমস্যাটি জানান",
+  errorboundary_saved_in_log: "এটি অ্যাপের লগে সংরক্ষিত হয়েছে। «এই সমস্যাটি জানান» বাগ রিপোর্ট খোলে, যেখানে লগটি যুক্ত থাকে।",
+  confirm_type_name: "নিশ্চিত করতে {name} লিখুন",
 };
 
 export default bn;

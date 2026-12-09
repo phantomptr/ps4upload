@@ -18,7 +18,8 @@ import {
 } from "../api/collection";
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
-import { CollectionCover, CollectionFolders, ExtrasDialog, Pill, fieldClass } from "../components/CollectionParts";
+import { Badge } from "../components/Badge";
+import { CollectionCover, CollectionFolders, ExtrasDialog, fieldClass } from "../components/CollectionParts";
 import { ConsoleLine } from "../components/NeedConsole";
 import { PreflightDialog } from "../components/PreflightDialog";
 import { logAction } from "../lib/appLog";
@@ -431,9 +432,9 @@ function TitleCard({
           {t.titleId && <span className="font-mono text-xs text-[var(--color-muted)]">{t.titleId}</span>}
           {versions.length > 0 && <span className="text-xs text-[var(--color-muted)]">{versions.join(" · ")}</span>}
           <span className="flex flex-wrap gap-1">
-            {badge && <Pill tone={badge.tone}>{tr(badge.key, badge.params)}</Pill>}
-            {t.missingAddOns > 0 && <Pill tone="good">{tr("collection_addons_missing", { count: t.missingAddOns })}</Pill>}
-            {t.copies.some((c) => c.extra) && <Pill tone="warn">{tr("collection_has_extras")}</Pill>}
+            {badge && <Badge tone={badge.tone}>{tr(badge.key, badge.params)}</Badge>}
+            {t.missingAddOns > 0 && <Badge tone="good">{tr("collection_addons_missing", { count: t.missingAddOns })}</Badge>}
+            {t.copies.some((c) => c.extra) && <Badge tone="warn">{tr("collection_has_extras")}</Badge>}
           </span>
         </span>
       </button>
