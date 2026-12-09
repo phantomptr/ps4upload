@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
-import { CheckCircle2, CircleDashed, RefreshCw, Thermometer, TriangleAlert, XCircle } from "lucide-react";
+import { CheckCircle2, CircleDashed, RefreshCw, Thermometer, TriangleAlert, XCircle, HardDrive, Stethoscope } from "lucide-react";
 import { EngineError, ejectUsb, getConsoleClock, getTemps, needsNewerHelper, statPath } from "../api/engine";
 import { Button, EmptyState, Spinner } from "../components";
 import { Card, PageHeader } from "../components/Card";
@@ -105,7 +105,7 @@ function HardwareView({ ps4 }: { ps4: SavedConsole }) {
     <div className="grid gap-4 lg:grid-cols-2">
       <Temperatures addr={ps4.addr} enabled={reads} />
 
-      <Card title={tr("storage")}>
+      <Card title={tr("storage")} icon={HardDrive}>
         <p className="mb-3 text-xs text-[var(--color-muted)]">{tr("hw_storage_about")}</p>
         {reads && volumes ? (
           <DriveSpace volumes={volumes} onEject={(path, label) => setEject({ path, label })} />
@@ -135,6 +135,7 @@ function HardwareView({ ps4 }: { ps4: SavedConsole }) {
 
       <Card
         className="lg:col-span-2"
+        icon={Stethoscope}
         title={tr("hw_health_title")}
         actions={
           <Button
@@ -293,7 +294,7 @@ function Temperatures({ addr, enabled }: { addr: string; enabled: boolean }) {
   const last = history[history.length - 1];
   const range = tempRange(history);
   return (
-    <Card title={tr("hw_temps_title")}>
+    <Card title={tr("hw_temps_title")} icon={Thermometer}>
       <p className="mb-3 text-xs text-[var(--color-muted)]">{tr("hw_temps_about")}</p>
       {!enabled ? (
         <p className="text-sm text-[var(--color-muted)]">{tr("home_needs_helper")}</p>
