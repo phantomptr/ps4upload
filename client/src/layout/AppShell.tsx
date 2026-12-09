@@ -7,25 +7,58 @@ import { CommandPalette, openCommandPalette } from "../components/CommandPalette
 import { ShortcutsOverlay } from "../components/ShortcutsOverlay";
 import { LiveAnnouncer } from "../components/LiveAnnouncer";
 import { SkipNav } from "../components/SkipNav";
-import { Search } from "lucide-react";
+import { LayoutGrid, Search } from "lucide-react";
 import { PhoneRunningPill, SidebarRunning, useRunning } from "../components/RunningJobs";
-import { HELP_ITEMS, NAV_ITEMS, PHONE_NAV_ITEMS } from "./navItems";
+import { ALL_NAV_ITEMS, FIXED_NAV_ITEMS, MORE_ROUTE, PHONE_NAV_ROUTES, type NavItem } from "./navItems";
 import { arrangeNav } from "./navPrefs";
 import { ConsoleSwitcher } from "./ConsoleSwitcher";
 import { useSettings } from "../state/settings";
 import { useTrayApply } from "../components/settings/TraySettings";
+import { ShellBanners } from "./ShellBanners";
 import { TvHomeButton, TvModeReturnBar, useTvFrame } from "./TvModeFrame";
 
-/** Desktop: a sidebar beside the page, with Thanks & Support and the version (About) at its foot. Phone (narrower than md): the page with a floating
- *  bottom bar holding the same screens but Bug Report (reached from Settings there). */
+function SidebarLink({ item }: { item: NavItem }) {
+  const tr = useTr();
+  const Icon = item.icon;
+  return (
+    <li>
+      <NavLink to={item.to} className="nav-pill flex items-center gap-3 rounded-[var(--radius-field)] px-3 py-2 text-sm">
+        <Icon className="nav-pill-icon h-[18px] w-[18px]" aria-hidden />
+        <span>{tr(item.key)}</span>
+      </NavLink>
+    </li>
+  );
+}
+
+function SidebarGroup({ id, label, items }: { id: string; label: string; items: NavItem[] }) {
+  return (
+    <div className="mt-3">
+      <p id={id} className="px-3 pb-1 text-[11px] font-semibold tracking-wide text-[var(--color-muted)] uppercase">
+        {label}
+      </p>
+      <ul aria-labelledby={id} className="flex flex-col gap-1">
+        {items.map((item) => (
+          <SidebarLink key={item.to} item={item} />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Desktop: a sidebar beside the page (Home, Remote Play and Bug Report on top, then the pinned
+ *  screens, then the sections), with Thanks & Support and the version (About) at its foot.
+ *  Phone (narrower than md): the page with a floating bottom bar; its More button lists every
+ *  screen. */
 export default function AppShell() {
   const tr = useTr();
   const anyRunning = useRunning().length > 0;
   useTrayApply();
   const hiddenNav = useSettings((s) => s.hiddenNav);
   const pinnedNav = useSettings((s) => s.pinnedNav);
-  const sidebarItems = arrangeNav(NAV_ITEMS, hiddenNav, pinnedNav);
-  const phoneItems = arrangeNav(PHONE_NAV_ITEMS, hiddenNav, []);
+  const arranged = arrangeNav(hiddenNav, pinnedNav);
+  const phoneItems = PHONE_NAV_ROUTES.filter((to) => !hiddenNav.includes(to))
+    .map((to) => ALL_NAV_ITEMS.find((i) => i.to === to))
+    .filter((i): i is NavItem => !!i);
   // TV mode on its own screens: only the screen, no sidebar or tab bar (layout/TvModeFrame).
   const tvFrame = useTvFrame();
   if (tvFrame) {
@@ -62,27 +95,17 @@ export default function AppShell() {
           </button>
         </div>
         <ConsoleSwitcher />
-        <nav aria-label={tr("nav_label")} className="min-h-0 flex-1 overflow-y-auto px-3">
-          {[sidebarItems, HELP_ITEMS].map((items, n) => (
-            <ul
-              key={n}
-              className={n ? "mt-2 flex flex-col gap-1 border-t border-[var(--color-border)] pt-2" : "flex flex-col gap-1"}
-            >
-              {items.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <li key={item.to}>
-                    <NavLink
-                      to={item.to}
-                      className="nav-pill flex items-center gap-3 rounded-[var(--radius-field)] px-3 py-2 text-sm"
-                    >
-                      <Icon className="nav-pill-icon h-[18px] w-[18px]" aria-hidden />
-                      <span>{tr(item.key)}</span>
-                    </NavLink>
-                  </li>
-                );
-              })}
-            </ul>
+        <nav aria-label={tr("nav_label")} className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+          <ul className="flex flex-col gap-1">
+            {FIXED_NAV_ITEMS.map((item) => (
+              <SidebarLink key={item.to} item={item} />
+            ))}
+          </ul>
+          {arranged.pinned.length > 0 && (
+            <SidebarGroup id="nav-section-pinned" label={tr("nav_section_pinned")} items={arranged.pinned} />
+          )}
+          {arranged.groups.map((g) => (
+            <SidebarGroup key={g.section} id={`nav-${g.section}`} label={tr(g.section)} items={g.items} />
           ))}
         </nav>
         <SidebarRunning />
@@ -105,6 +128,7 @@ export default function AppShell() {
         className="min-w-0 flex-1 overflow-y-auto safe-top"
         style={{ paddingBottom: "var(--float-bottom)" }}
       >
+        <ShellBanners />
         <TvModeReturnBar />
         <div className="anim-screen">
           <Outlet />
@@ -123,8 +147,8 @@ export default function AppShell() {
         data-bottom-nav
         className="glass-bar fixed inset-x-3 bottom-[calc(0.75rem+var(--safe-bottom))] z-20 rounded-[1.5rem] border border-[var(--glass-edge)] shadow-[var(--shadow-2)] md:hidden"
       >
-        <ul className="grid" style={{ gridTemplateColumns: `repeat(${phoneItems.length}, minmax(0, 1fr))` }}>
-          {phoneItems.map((item) => {
+        <ul className="grid" style={{ gridTemplateColumns: `repeat(${phoneItems.length + 1}, minmax(0, 1fr))` }}>
+          {[...phoneItems, { to: MORE_ROUTE, key: "nav_more", icon: LayoutGrid }].map((item) => {
             const Icon = item.icon;
             return (
               <li key={item.to}>

@@ -1,5 +1,8 @@
-import { useState } from "react";
-import { FileArchive, FolderOpen, Loader2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { FileArchive, FolderOpen, ImagePlus, Loader2, X } from "lucide-react";
+import { Badge } from "../components/Badge";
+import { BUG_DRAFT_KEY, draftJson, includedParts, parseDraft, shotProblem } from "../lib/bugDraft";
+import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { createBugReport, type BugReport as Report } from "../api/engine";
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
@@ -15,7 +18,14 @@ export const ISSUES_URL = "https://github.com/phantomptr/ps4upload/issues";
 export default function BugReport() {
   const tr = useTr();
   const ps4 = useSelectedConsole();
-  const [what, setWhat] = useState("");
+  // What the person wrote is kept as they type, so leaving the screen or closing the app loses
+  // nothing; it goes once the report is made, or with Clear.
+  const [what, setWhatState] = useState(() => parseDraft(safeGetItem(BUG_DRAFT_KEY)));
+  const setWhat = (v: string) => {
+    setWhatState(v);
+    safeSetItem(BUG_DRAFT_KEY, draftJson(v));
+  };
+  const [shots, setShots] = useState<Shot[]>([]);
   const [busy, setBusy] = useState(false);
   const [report, setReport] = useState<Report | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -33,8 +43,11 @@ export default function BugReport() {
           addr: ps4?.addr,
           whatHappened: what.trim() || undefined,
           appLog: appLogForReport(),
+          screenshots: shots.map((s) => ({ name: s.name, base64: s.base64 })),
         }),
       );
+      setWhat("");
+      setShots([]);
     } catch (e) {
       setError(errorText(tr, e));
     } finally {
@@ -44,7 +57,7 @@ export default function BugReport() {
 
   return (
     <div className="app-page flex flex-col gap-4">
-      <PageHeader title={tr("nav_bug_report")} description={tr("bug_report_intro")} />
+      <PageHeader title={tr("nav_bug_report")} description={tr("bug_report_intro")} help="logs" />
 
       <Card title={tr("bug_what_happened")}>
         <textarea
@@ -56,6 +69,28 @@ export default function BugReport() {
           dir="auto"
           aria-label={tr("bug_what_happened")}
         />
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--color-muted)]">
+          <span>{what.trim() ? tr("bug_draft_saved") : ""}</span>
+          {what && (
+            <button type="button" className="underline" onClick={() => setWhat("")}>
+              {tr("bug_draft_clear")}
+            </button>
+          )}
+        </div>
+
+        <h3 className="mt-4 text-sm font-medium">{tr("bug_shots_title")}</h3>
+        <Screenshots shots={shots} setShots={setShots} />
+
+        <h3 className="mt-4 text-sm font-medium">{tr("bug_included_title")}</h3>
+        <ul className="mt-2 flex flex-wrap gap-1.5" data-testid="bug-included">
+          {includedParts(!!ps4, shots.length).map((k) => (
+            <li key={k}>
+              <Badge tone="neutral" size="sm">
+                {tr(k, { n: shots.length })}
+              </Badge>
+            </li>
+          ))}
+        </ul>
         <p className="mt-2 text-xs text-[var(--color-muted)]">
           {ps4 ? tr("bug_includes_console", { name: ps4.name || tr("ps4_default_name") }) : tr("bug_includes_no_console")}
         </p>
@@ -119,6 +154,137 @@ export default function BugReport() {
             <p className="text-xs text-[var(--color-muted)]">{tr("bug_privacy_note")}</p>
           </div>
         </Card>
+      )}
+    </div>
+  );
+}
+
+interface Shot {
+  name: string;
+  base64: string;
+  preview: string;
+}
+
+function fileToBase64(f: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).replace(/^data:[^,]*,/, ""));
+    r.onerror = () => reject(r.error ?? new Error("read failed"));
+    r.readAsDataURL(f);
+  });
+}
+
+/** Pictures for the report: picked, dropped, or pasted anywhere on the screen. */
+function Screenshots({ shots, setShots }: { shots: Shot[]; setShots: (fn: (s: Shot[]) => Shot[]) => void }) {
+  const tr = useTr();
+  const input = useRef<HTMLInputElement>(null);
+  const [over, setOver] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const count = useRef(shots.length);
+  useEffect(() => {
+    count.current = shots.length;
+  }, [shots.length]);
+
+  const add = async (files: Iterable<File>) => {
+    setProblem(null);
+    let have = count.current;
+    const ok: File[] = [];
+    for (const f of files) {
+      const why = shotProblem(f, have);
+      if (why) {
+        setProblem(tr(`bug_shot_${why}`, { name: f.name }));
+        continue;
+      }
+      ok.push(f);
+      have++;
+    }
+    count.current = have;
+    const read = await Promise.all(
+      ok.map(async (f, i) => {
+        const base64 = await fileToBase64(f);
+        const name = f.name && f.name !== "image.png" ? f.name : `pasted-${Date.now()}-${i}.png`;
+        return { name, base64, preview: `data:${f.type};base64,${base64}` };
+      }),
+    ).catch(() => [] as Shot[]);
+    if (read.length) setShots((s) => [...s, ...read]);
+  };
+  const addRef = useRef(add);
+  useEffect(() => {
+    addRef.current = add;
+  });
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      if (e.clipboardData?.files.length) void addRef.current(e.clipboardData.files);
+    };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, []);
+
+  return (
+    <div className="mt-2 flex flex-col gap-3">
+      {shots.length > 0 && (
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-3" data-testid="bug-shots">
+          {shots.map((s, i) => (
+            <li key={`${i}-${s.name}`} className="relative">
+              <img
+                src={s.preview}
+                alt={s.name}
+                className="aspect-video w-full rounded-[var(--radius-field)] border border-[var(--color-border)] object-cover"
+              />
+              <button
+                type="button"
+                aria-label={tr("bug_shot_remove", { name: s.name })}
+                onClick={() => setShots((all) => all.filter((x) => x !== s))}
+                className="absolute end-1.5 top-1.5 rounded-full bg-[var(--color-surface-raised)] p-1 text-[var(--color-text)] shadow"
+              >
+                <X className="h-3 w-3" aria-hidden />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div
+        onDragOver={(e) => {
+          e.preventDefault();
+          setOver(true);
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setOver(false);
+          void add(e.dataTransfer.files);
+        }}
+        className={
+          "flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[var(--radius-field)] border border-dashed px-4 py-3 " +
+          (over ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)]" : "border-[var(--color-border)]")
+        }
+      >
+        <Button
+          size="sm"
+          variant="secondary"
+          leftIcon={<ImagePlus className="h-4 w-4" aria-hidden />}
+          onClick={() => input.current?.click()}
+        >
+          {tr("bug_shots_add")}
+        </Button>
+        <span className="text-xs text-[var(--color-muted)]">{tr("bug_shots_hint")}</span>
+        <input
+          ref={input}
+          type="file"
+          accept="image/png,image/jpeg,image/webp,image/gif"
+          multiple
+          hidden
+          aria-label={tr("bug_shots_add")}
+          onChange={(e) => {
+            if (e.target.files) void add(e.target.files);
+            e.target.value = "";
+          }}
+        />
+      </div>
+      {problem && (
+        <p role="alert" className="text-xs text-[var(--color-bad)]">
+          {problem}
+        </p>
       )}
     </div>
   );

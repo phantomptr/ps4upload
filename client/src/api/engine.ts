@@ -955,13 +955,21 @@ export interface BugReport {
 }
 
 export async function createBugReport(
-  input: { addr?: string; whatHappened?: string; appLog?: string[] },
+  input: {
+    addr?: string;
+    whatHappened?: string;
+    appLog?: string[];
+    /** Pictures to put in the zip (PNG, JPEG, WebP or GIF), base64 without a data: header. */
+    screenshots?: { name: string; base64: string }[];
+  },
   opts?: RequestOptions,
 ): Promise<BugReport> {
   const body: Record<string, unknown> = {};
   if (input.addr) body.addr = input.addr;
   if (input.whatHappened) body.what_happened = input.whatHappened;
   if (input.appLog) body.app_log = input.appLog;
+  if (input.screenshots?.length)
+    body.screenshots = input.screenshots.map((s) => ({ name: s.name, data_base64: s.base64 }));
   // Reaching the PS4 for its logs can take a while.
   const json = obj(
     await request("/api/bugreport", {

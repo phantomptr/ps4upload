@@ -5,6 +5,7 @@ import { checkForUpdate, type UpdateCheck } from "../api/engine";
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
 import { ChangelogView } from "../components/ChangelogView";
+import { HelpTabs } from "../components/HelpTabs";
 import { canInstallUpdates, installUpdate, type InstallProgress } from "../lib/appUpdate";
 import { parseChangelog } from "../lib/changelog";
 import { openExternal } from "../lib/desktop";
@@ -66,6 +67,7 @@ export default function Changelog() {
   return (
     <div className="app-page flex flex-col gap-4">
       <PageHeader title={tr("whats_new")} description={tr("changelog_intro")} />
+      <HelpTabs />
 
       <Card
         title={tr("update_title")}

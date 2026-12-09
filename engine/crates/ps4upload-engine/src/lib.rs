@@ -493,7 +493,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/jobs/{id}/cancel", post(api::job_cancel))
         .route(
             "/api/bugreport",
-            post(api::bugreport).layer(DefaultBodyLimit::max(16 << 20)),
+            post(api::bugreport).layer(DefaultBodyLimit::max(24 << 20)),
         )
         .route(
             "/api/payload/send",

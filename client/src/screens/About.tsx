@@ -4,6 +4,7 @@ import { ExternalLink, Heart, Sparkles } from "lucide-react";
 import { getConsoleStatus, modelNameKey, type ConsoleStatus } from "../api/engine";
 import { Card, PageHeader } from "../components/Card";
 import { SupportButton } from "../components/SupportButton";
+import { HelpTabs } from "../components/HelpTabs";
 import { openExternal } from "../lib/desktop";
 import { useEngineVersion } from "../lib/useEngineVersion";
 import { tempsText, useTemps } from "../lib/useTemps";
@@ -60,6 +61,7 @@ export default function About() {
   return (
     <div className="app-page flex flex-col gap-4">
       <PageHeader title={tr("about")} description={tr("about_intro")} />
+      <HelpTabs />
 
       <Card title={tr("about_versions")}>
         <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">

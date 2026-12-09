@@ -32,6 +32,17 @@ describe("settings", () => {
     expect(cleanNavList("x")).toEqual([]);
   });
 
+  it("carries a pin or a hiding of a screen folded into another over to it", () => {
+    const s = parseSettings(
+      JSON.stringify({ hiddenNav: ["/make-package", "/collection", "/go-live"], pinnedNav: ["/library", "/games", "/logs"] }),
+    );
+    // Workshop holds only Make package; Games holds Collection and Library too, so it stays.
+    expect(s.hiddenNav).toEqual(["/workshop"]);
+    expect(s.pinnedNav).toEqual(["/games", "/logs"]);
+    expect(parseSettings(JSON.stringify({ hiddenNav: ["/collection", "/library"] })).hiddenNav).toEqual(["/games"]);
+    expect(parseSettings(JSON.stringify({ hiddenNav: ["/workshop", "/nope"] })).hiddenNav).toEqual(["/workshop"]);
+  });
+
   it("reads the new settings with their defaults", () => {
     const s = parseSettings(JSON.stringify({ restAfterJobs: true, hiddenNav: ["/logs"], uiScale: 1.1 }));
     expect(s.restAfterJobs).toBe(true);
@@ -43,24 +54,39 @@ describe("settings", () => {
 });
 
 describe("sidebar", () => {
-  it("puts Home first, then the pins in order, and leaves hidden screens out", () => {
-    const out = arrangeNav(NAV_ITEMS, ["/logs"], ["/cheats", "/games"]).map((i) => i.to);
-    expect(out.slice(0, 3)).toEqual(["/home", "/cheats", "/games"]);
-    expect(out).not.toContain("/logs");
-    expect(out).toContain("/settings");
-    expect(out.filter((t) => t === "/games")).toHaveLength(1);
+  it("puts the pins first in order, then the sections without the pinned and hidden screens", () => {
+    const { pinned, groups } = arrangeNav(["/logs"], ["/cheats", "/games"]);
+    expect(pinned.map((i) => i.to)).toEqual(["/cheats", "/games"]);
+    const rest = groups.flatMap((g) => g.items.map((i) => i.to));
+    expect(rest).not.toContain("/logs");
+    expect(rest).not.toContain("/cheats");
+    expect(rest).toContain("/settings");
+    // Games opened its section: with it pinned, the section's name rides on Install now.
+    expect(groups[0].section).toBe("nav_section_games");
+    expect(groups[0].items[0].to).toBe("/install");
   });
 
-  it("never hides or pins Home and Settings", () => {
-    expect(arrangeNav(NAV_ITEMS, ["/home", "/settings"], []).map((i) => i.to)).toContain("/settings");
-    expect(togglePin([], "/home")).toEqual([]);
-    expect(toggleHidden([], [], "/settings").hidden).toEqual([]);
+  it("drops a section with every screen hidden", () => {
+    const { groups } = arrangeNav(["/connection"], []);
+    expect(groups.map((g) => g.section)).not.toContain("nav_section_connect");
+    expect(groups.map((g) => g.section)).toContain("nav_section_diagnostics");
+  });
+
+  it("never hides or pins Home, Remote Play, Bug Report and Settings", () => {
+    const all = arrangeNav(["/settings"], []).groups.flatMap((g) => g.items.map((i) => i.to));
+    expect(all).toContain("/settings");
+    for (const to of ["/home", "/play", "/bug-report", "/settings"]) {
+      expect(togglePin([], to)).toEqual([]);
+      expect(toggleHidden([], [], to).hidden).toEqual([]);
+    }
   });
 
   it("caps the pins and unpins a screen that is hidden", () => {
-    const full = ["/a", "/b", "/c", "/d", "/e", "/f"].slice(0, MAX_PINNED);
-    expect(togglePin(full, "/g")).toEqual(full);
-    expect(togglePin(full, "/a")).not.toContain("/a");
+    const full = NAV_ITEMS.map((i) => i.to)
+      .filter((to) => to !== "/settings")
+      .slice(0, MAX_PINNED);
+    expect(togglePin(full, "/logs")).toEqual(full);
+    expect(togglePin(full, full[0])).not.toContain(full[0]);
     expect(toggleHidden([], ["/logs"], "/logs")).toEqual({ hidden: ["/logs"], pinned: [] });
     expect(toggleHidden(["/logs"], [], "/logs")).toEqual({ hidden: [], pinned: [] });
   });

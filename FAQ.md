@@ -133,7 +133,7 @@ PS4 Pro with firmware 9.00.
 **Free up space**, **Find the game**, **Check the network**.
 
 - `0x80990039`, `0x80a30002`, `0x80990085`: not enough free space on the PS4. Delete games or apps
-  you don't need, then try again.
+  you don't need, or check Cleanup and Disk usage, then try again.
 - `0x80990088`, `0x80990015`: already installed. Uninstall it first to install it again.
 - `0x80a30004`, `0x80a3000a`, `0x80020002`: the game this update or add-on belongs to isn't
   installed. Install the game first.
@@ -146,6 +146,7 @@ PS4 Pro with firmware 9.00.
 
 If the install stays at 0% or the PS4 stops answering, the PS4 may not reach this computer: allow
 PS4Upload through your firewall (port 19124) and check that both are on the same network.
+If the install still fails, use Bug Report to save the logs for your report.
 
 ## Can I send other payloads to the PS4?
 
@@ -194,3 +195,59 @@ one.
 ## Can I start a game from the app?
 
 Not yet. Starting and closing games is being checked on the console first.
+
+## How do cheats work?
+
+GoldHEN applies cheats and patches from its own menu while a game runs. **Cheats** shows which of
+your games have cheat files on the PS4, adds cheat files you pick, and downloads them from cheat
+repositories you add. GoldHEN has to be running, and it needs its folder `/data/GoldHEN` (GoldHEN
+makes it the first time it starts). Turn a cheat on in GoldHEN's menu on the PS4.
+
+## How do I back up and restore saves?
+
+**Saves** copies a game's saves from the PS4 to this computer as they are, and puts a backup
+back. A backup goes back to the same PS4 and the same user it came from. The app can also back up
+saves on a schedule: **Settings › This PS4 › Scheduled tasks**. Close the game before you put its
+saves back.
+
+## What does activating a user offline do?
+
+**Users › Activate offline** gives a local user an account ID without PlayStation Network. The
+PS4 needs one for Remote Play and for the offline sign-in. A backup of what was there is saved on
+this computer first, and Undo puts it back. Restart the PS4 if Remote Play does not see the user
+yet. Not tested on a PS4 yet.
+
+## Can I make the PS4's fan speed up sooner?
+
+Yes: **Hardware › Fan** sets the temperature at which the fan speeds up. A lower number makes the
+fan louder and the PS4 cooler; the PS4 still protects itself from overheating. The PS4 forgets the
+setting when it loses power, so the app sets it again each time the helper starts. "Back to the
+PS4's own" undoes it. Not tested on a PS4 yet.
+
+## Can I use PS4Upload from the PS4's own browser?
+
+Yes, with **Minion**: a page made for the controller that you open in the PS4's Internet Browser.
+Turn it on in **Settings › Backup & Minion** (off by default), with your PS4 selected on
+Connection; Settings then shows the address to type on the PS4. See the README for more. Not
+tested on a PS4 yet.
+
+## Can PS4Upload run on a server or NAS (Docker, web UI)?
+
+Yes: each release has a Docker image with the app in your browser
+(`ghcr.io/phantomptr/ps4upload-engine-webui`) and one with the engine alone. Use host networking
+(Linux only), list the computers that may use it in `PS4UPLOAD_ALLOW_IP`, and keep `/data` on a
+volume. The README's "Docker / web UI" part has the commands. Not tested with a PS4 yet.
+
+## Behind my reverse proxy the engine answers 403 "host not allowed"
+
+The engine answers only to names a web page cannot point at it: its address, `localhost`,
+one-word names and local names such as `nas.local`, `nas.lan` or a Tailscale name. Behind a
+reverse proxy on your own domain, add that domain:
+
+```
+PS4UPLOAD_ALLOW_HOST=ps4.example.com
+```
+
+(comma-separated; `*.example.com` for every name below it). The proxy must pass the original
+`Host` header; `X-Forwarded-Host` counts only from a proxy whose address is in
+`PS4UPLOAD_ALLOW_IP` (`127.0.0.1` for a proxy on the same computer).

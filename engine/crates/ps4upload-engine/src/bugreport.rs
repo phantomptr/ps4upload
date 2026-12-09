@@ -5,6 +5,7 @@
 //!   firmware when it answers.
 //! - `report.md`: the same, readable, with what the person wrote.
 //! - `logs/engine.log`: the end of the engine's log; `logs/app.jsonl`: the app's lines.
+//! - `screenshots/1.png`...: pictures the person added (real image files only, at most 5).
 //! - `console/startup.log`, `console/startup.log.old`, `console/stderr.log`,
 //!   `console/stderr.log.old`, `console/ava1_events.log`: from the PS4's helper when it answers,
 //!   else from the PS4's FTP server (port 2121) when one runs (`console_logs_via`: helper | ftp)
@@ -283,6 +284,59 @@ pub struct Request {
     pub what_happened: Option<String>,
     pub app_log: Option<Vec<Value>>,
     pub app_version: Option<String>,
+    /// Pictures the person added (PNG, JPEG, WebP or GIF), base64; at most [`SCREENSHOTS_MAX`],
+    /// each at most [`SCREENSHOT_MAX_BYTES`]. Anything else is left out.
+    pub screenshots: Option<Vec<Screenshot>>,
+}
+
+/// One picture for the report.
+#[derive(Debug, Default, serde::Deserialize)]
+pub struct Screenshot {
+    pub name: Option<String>,
+    pub data_base64: String,
+}
+
+/// The most pictures a report keeps.
+pub const SCREENSHOTS_MAX: usize = 5;
+/// The largest picture a report keeps (the request body is capped at 24 MiB).
+pub const SCREENSHOT_MAX_BYTES: usize = 3 << 20;
+
+/// The pictures to put in the zip, as `screenshots/<n>.<ext>`: only real image files (by their
+/// first bytes, whatever their name says), the first [`SCREENSHOTS_MAX`], none too big. Their
+/// names are never used as paths.
+pub fn screenshot_files(list: &[Screenshot]) -> Vec<(String, Vec<u8>)> {
+    use base64::Engine;
+    let mut out = Vec::new();
+    for s in list {
+        if out.len() >= SCREENSHOTS_MAX {
+            break;
+        }
+        let b64 = s.data_base64.trim();
+        // A data: URL's header is allowed.
+        let b64 = b64.split_once("base64,").map(|(_, d)| d).unwrap_or(b64);
+        if b64.len() > SCREENSHOT_MAX_BYTES.div_ceil(3) * 4 {
+            continue;
+        }
+        let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(b64) else {
+            continue;
+        };
+        if bytes.is_empty() || bytes.len() > SCREENSHOT_MAX_BYTES {
+            continue;
+        }
+        let ext = if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+            "png"
+        } else if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
+            "jpg"
+        } else if bytes.starts_with(b"GIF8") {
+            "gif"
+        } else if bytes.len() > 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+            "webp"
+        } else {
+            continue;
+        };
+        out.push((format!("screenshots/{}.{ext}", out.len() + 1), bytes));
+    }
+    out
 }
 
 /// The finished report.
@@ -336,6 +390,7 @@ pub async fn build(
     let mut red = Redactor::default();
     let now = crate::logs::now_ms() / 1000;
     let mut files: Vec<(String, Vec<u8>)> = Vec::new();
+    let mut shots = screenshot_files(req.screenshots.as_deref().unwrap_or_default());
     let mut console_files = Vec::new();
     let mut logs_via = None;
     if let (Some(c), Some(addr)) = (client, req.addr.as_deref()) {
@@ -401,6 +456,7 @@ pub async fn build(
             "status": status,
         },
         "console_logs": console_files,
+        "screenshots": shots.len(),
         // "helper" (over AVA1), "ftp" (the helper did not answer), or null.
         "console_logs_via": logs_via,
         // Go live: each site as its service and host only, never a key or a label.
@@ -458,6 +514,8 @@ pub async fn build(
         ),
     ];
     all.append(&mut files);
+    // The pictures go in as they are: they are not text, so nothing in them can be masked.
+    all.append(&mut shots);
 
     std::fs::create_dir_all(dir).map_err(|e| format!("cannot use {}: {e}", dir.display()))?;
     let base = format!("ps4upload-report-{}", stamp(now));
@@ -506,6 +564,34 @@ mod tests {
             r.text("again 192.168.1.20, [fe80::1], aa:bb:cc:dd:ee:ff, /home/eve/x PIN: 12345678");
         assert_eq!(t, "again <ip-1>, [<ip-2>], <mac>, ~/x PIN: <removed>");
         assert_eq!(r.text("version 0.1.0"), "version 0.1.0");
+    }
+
+    #[test]
+    fn only_real_pictures_go_in_numbered_and_capped() {
+        use base64::Engine;
+        let enc = |b: &[u8]| base64::engine::general_purpose::STANDARD.encode(b);
+        let png = b"\x89PNG\r\n\x1a\nrest".to_vec();
+        let jpg = vec![0xFF, 0xD8, 0xFF, 0xE0, 1, 2];
+        let shot = |name: &str, data: String| Screenshot {
+            name: Some(name.to_string()),
+            data_base64: data,
+        };
+        let list = vec![
+            shot("../../evil.png", enc(&png)),
+            shot("text.png", enc(b"not a picture")),
+            shot("bad", "%%%".to_string()),
+            shot("j.jpg", format!("data:image/jpeg;base64,{}", enc(&jpg))),
+            shot(
+                "big.png",
+                enc(&[png.clone(), vec![0; SCREENSHOT_MAX_BYTES]].concat()),
+            ),
+        ];
+        let out = screenshot_files(&list);
+        let names: Vec<_> = out.iter().map(|(n, _)| n.as_str()).collect();
+        assert_eq!(names, ["screenshots/1.png", "screenshots/2.jpg"]);
+        assert_eq!(out[0].1, png);
+        let many: Vec<_> = (0..9).map(|_| shot("p", enc(&png))).collect();
+        assert_eq!(screenshot_files(&many).len(), SCREENSHOTS_MAX);
     }
 
     #[test]

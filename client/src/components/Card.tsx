@@ -1,5 +1,8 @@
 import clsx from "clsx";
 import type { ReactNode } from "react";
+import { Link } from "react-router";
+import { CircleHelp } from "lucide-react";
+import { useTr } from "../state/lang";
 
 export function Card({
   title,
@@ -25,14 +28,33 @@ export function Card({
   );
 }
 
-export function PageHeader({ title, description }: { title: string; description?: string }) {
+/** A screen's title and what it is for. `help` is a FAQ question's id (lib/faq FAQ_ENTRIES): a
+ *  Help link beside the title opens that answer (`/faq?item=<id>`). */
+export function PageHeader({ title, description, help }: { title: string; description?: string; help?: string }) {
   return (
     <header className="mb-5">
-      <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+        {help && <HelpLink item={help} />}
+      </div>
       {description && (
         <p className="mt-1 max-w-[60ch] text-sm text-[var(--color-muted)]">{description}</p>
       )}
     </header>
+  );
+}
+
+function HelpLink({ item }: { item: string }) {
+  const tr = useTr();
+  return (
+    <Link
+      to={`/faq?item=${encodeURIComponent(item)}`}
+      className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium text-[var(--color-accent-bright)] hover:bg-[var(--color-surface-2)]"
+      data-testid="page-help"
+    >
+      <CircleHelp className="h-3.5 w-3.5" aria-hidden />
+      {tr("page_help")}
+    </Link>
   );
 }
 

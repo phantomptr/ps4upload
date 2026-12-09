@@ -24,6 +24,8 @@ export interface TabsProps {
   /** The id of the panel the tabs control (the caller renders it with role="tabpanel"). */
   panelId?: string;
   size?: "sm" | "md";
+  /** A column (Settings' rail on a computer): Up and Down move too. */
+  vertical?: boolean;
   className?: string;
 }
 
@@ -60,7 +62,7 @@ export function tabId(prefix: string, id: string): string {
  * and only the chosen one is in the Tab order. Use it for sections of one screen (Settings: This
  * app / This PS4). For a view switch inside a card (list or grid) use SegmentedControl.
  */
-export function Tabs({ tabs, value, onChange, ariaLabel, idPrefix, panelId, size = "md", className }: TabsProps) {
+export function Tabs({ tabs, value, onChange, ariaLabel, idPrefix, panelId, size = "md", vertical, className }: TabsProps) {
   const generated = useId();
   const prefix = idPrefix ?? generated;
   const current = Math.max(
@@ -68,14 +70,22 @@ export function Tabs({ tabs, value, onChange, ariaLabel, idPrefix, panelId, size
     tabs.findIndex((t) => t.id === value),
   );
   const onKeyDown = (e: KeyboardEvent) => {
-    const next = rovingIndex(e.key, current, tabs.length, (i) => !!tabs[i].disabled);
+    const arrows: Record<string, string> = { ArrowDown: "ArrowRight", ArrowUp: "ArrowLeft" };
+    const key = vertical ? (arrows[e.key] ?? e.key) : e.key;
+    const next = rovingIndex(key, current, tabs.length, (i) => !!tabs[i].disabled);
     if (next < 0) return;
     e.preventDefault();
     onChange(tabs[next].id);
     document.getElementById(tabId(prefix, tabs[next].id))?.focus();
   };
   return (
-    <div role="tablist" aria-label={ariaLabel} onKeyDown={onKeyDown} className={clsx("flex flex-wrap gap-1", className)}>
+    <div
+      role="tablist"
+      aria-label={ariaLabel}
+      aria-orientation={vertical ? "vertical" : undefined}
+      onKeyDown={onKeyDown}
+      className={clsx("flex flex-wrap gap-1", className)}
+    >
       {tabs.map((tab) => {
         const active = tab.id === value;
         const Icon = tab.icon;
