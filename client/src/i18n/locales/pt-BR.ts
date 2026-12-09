@@ -2689,6 +2689,7 @@ const ptBR: Translations = {
   playlist_send: "Enviar {count} em ordem",
   playlist_clear: "Limpar",
   playlist_sending: "Enviando {n} de {count}: {name}",
+  transfer_why_slow: "Por que tão lento? Verifique a rede",
 };
 
 export default ptBR;

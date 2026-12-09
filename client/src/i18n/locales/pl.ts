@@ -2689,6 +2689,7 @@ const pl: Translations = {
   playlist_send: "Wyślij {count} po kolei",
   playlist_clear: "Wyczyść",
   playlist_sending: "Wysyłanie {n} z {count}: {name}",
+  transfer_why_slow: "Dlaczego tak wolno? Sprawdź sieć",
 };
 
 export default pl;

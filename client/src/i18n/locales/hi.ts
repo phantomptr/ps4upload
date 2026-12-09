@@ -2689,6 +2689,7 @@ const hi: Translations = {
   playlist_send: "क्रम से {count} भेजें",
   playlist_clear: "साफ़ करें",
   playlist_sending: "{count} में से {n} भेजा जा रहा है: {name}",
+  transfer_why_slow: "इतना धीमा क्यों? नेटवर्क जाँचें",
 };
 
 export default hi;

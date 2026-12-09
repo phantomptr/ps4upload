@@ -29,6 +29,7 @@ What's new in PS4Upload, written for humans.
   on the install list.
 - **Payload playlists.** Pick recent payloads in order and send them one after another, with a
   wait between (desktop app).
+- **Slow uploads.** An upload running under 5 MB/s links to the network check in Hardware.
 - **Folder sizes.** A folder's Properties in Files can measure how big it is on the PS4.
 - **Uploads ask before replacing.** When something with the same name is already in the PS4
   folder, Files asks whether to replace it or leave it out.

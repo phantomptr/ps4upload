@@ -2689,6 +2689,7 @@ const th: Translations = {
   playlist_send: "ส่ง {count} ตามลำดับ",
   playlist_clear: "ล้าง",
   playlist_sending: "กำลังส่ง {n} จาก {count}: {name}",
+  transfer_why_slow: "ทำไมช้า? ตรวจเครือข่าย",
 };
 
 export default th;

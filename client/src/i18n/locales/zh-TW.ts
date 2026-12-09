@@ -2689,6 +2689,7 @@ const zhTW: Translations = {
   playlist_send: "依序傳送 {count} 個",
   playlist_clear: "清除",
   playlist_sending: "正在傳送第 {n}/{count} 個：{name}",
+  transfer_why_slow: "為什麼這麼慢？檢查網路",
 };
 
 export default zhTW;

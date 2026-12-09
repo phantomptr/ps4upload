@@ -1231,3 +1231,34 @@ test("a payload playlist keeps the picked order", async ({ page }) => {
   await expect(list.getByRole("button", { name: "Send 2 in order" })).toBeDisabled();
   expect(errors).toEqual([]);
 });
+
+test("a slow upload links to the network check", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await mockEngine(page, (path) =>
+    path === "/api/transfers"
+      ? {
+          body: {
+            transfers: [
+              {
+                id: "t1",
+                addr: "192.0.2.10",
+                src: "/home/me/game.pkg",
+                dest: "/data",
+                state: "running",
+                bytes_done: 10_000_000,
+                bytes_total: 100_000_000,
+                files_done: 0,
+                files_total: 1,
+                speed_bps: 1_000_000,
+              },
+            ],
+          },
+        }
+      : undefined,
+  );
+  await page.goto("/#/activity?tab=tasks&view=now");
+  await page.getByRole("link", { name: "Why so slow? Check the network" }).click();
+  await expect(page).toHaveURL(/#\/hardware\?focus=network$/);
+  expect(errors).toEqual([]);
+});

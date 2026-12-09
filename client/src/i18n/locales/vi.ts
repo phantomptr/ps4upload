@@ -2689,6 +2689,7 @@ const vi: Translations = {
   playlist_send: "Gửi {count} theo thứ tự",
   playlist_clear: "Xóa",
   playlist_sending: "Đang gửi {n}/{count}: {name}",
+  transfer_why_slow: "Sao chậm vậy? Kiểm tra mạng",
 };
 
 export default vi;

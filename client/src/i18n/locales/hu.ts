@@ -2689,6 +2689,7 @@ const hu: Translations = {
   playlist_send: "{count} küldése sorban",
   playlist_clear: "Törlés",
   playlist_sending: "Küldés: {n}/{count}: {name}",
+  transfer_why_slow: "Miért ilyen lassú? Hálózat ellenőrzése",
 };
 
 export default hu;

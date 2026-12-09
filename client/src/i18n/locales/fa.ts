@@ -2689,6 +2689,7 @@ const fa: Translations = {
   playlist_send: "ارسال {count} به ترتیب",
   playlist_clear: "پاک کردن",
   playlist_sending: "در حال ارسال {n} از {count}: {name}",
+  transfer_why_slow: "چرا کند است؟ شبکه را بررسی کنید",
 };
 
 export default fa;

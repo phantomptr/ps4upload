@@ -2689,6 +2689,7 @@ const zhCN: Translations = {
   playlist_send: "按顺序发送 {count} 个",
   playlist_clear: "清空",
   playlist_sending: "正在发送第 {n}/{count} 个：{name}",
+  transfer_why_slow: "为什么这么慢？检查网络",
 };
 
 export default zhCN;

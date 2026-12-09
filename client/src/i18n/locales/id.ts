@@ -2689,6 +2689,7 @@ const id: Translations = {
   playlist_send: "Kirim {count} berurutan",
   playlist_clear: "Kosongkan",
   playlist_sending: "Mengirim {n} dari {count}: {name}",
+  transfer_why_slow: "Kenapa lambat? Periksa jaringan",
 };
 
 export default id;

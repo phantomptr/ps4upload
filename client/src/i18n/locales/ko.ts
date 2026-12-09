@@ -2689,6 +2689,7 @@ const ko: Translations = {
   playlist_send: "{count}개 차례로 보내기",
   playlist_clear: "비우기",
   playlist_sending: "{count}개 중 {n}번째 보내는 중: {name}",
+  transfer_why_slow: "왜 느릴까요? 네트워크 확인",
 };
 
 export default ko;

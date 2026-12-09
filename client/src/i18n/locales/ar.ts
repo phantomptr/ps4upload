@@ -2689,6 +2689,7 @@ const ar: Translations = {
   playlist_send: "أرسل {count} بالترتيب",
   playlist_clear: "مسح",
   playlist_sending: "إرسال {n} من {count}: {name}",
+  transfer_why_slow: "لماذا هو بطيء؟ افحص الشبكة",
 };
 
 export default ar;

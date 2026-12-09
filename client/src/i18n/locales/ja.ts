@@ -2689,6 +2689,7 @@ const ja: Translations = {
   playlist_send: "{count} 個を順に送る",
   playlist_clear: "クリア",
   playlist_sending: "{count} 個中 {n} 個目を送信中: {name}",
+  transfer_why_slow: "遅い理由は？ネットワークを確認",
 };
 
 export default ja;

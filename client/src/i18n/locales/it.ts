@@ -2689,6 +2689,7 @@ const it: Translations = {
   playlist_send: "Invia {count} in ordine",
   playlist_clear: "Svuota",
   playlist_sending: "Invio {n} di {count}: {name}",
+  transfer_why_slow: "Perché così lento? Controlla la rete",
 };
 
 export default it;

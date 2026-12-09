@@ -2689,6 +2689,7 @@ const bn: Translations = {
   playlist_send: "ক্রমে {count}টি পাঠান",
   playlist_clear: "মুছুন",
   playlist_sending: "{count}টির মধ্যে {n} পাঠানো হচ্ছে: {name}",
+  transfer_why_slow: "এত ধীর কেন? নেটওয়ার্ক যাচাই করুন",
 };
 
 export default bn;

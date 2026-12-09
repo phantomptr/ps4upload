@@ -159,7 +159,9 @@ function HardwareView({ ps4 }: { ps4: SavedConsole }) {
         </ul>
       </Card>
 
-      <NetworkCard addr={ps4.addr} ready={reads} />
+      <div id="network-card" className="scroll-mt-4 lg:col-span-2">
+        <NetworkCard addr={ps4.addr} ready={reads} />
+      </div>
 
       {reads && <FanThreshold addr={ps4.addr} />}
       {reads && <RegistryCompare addr={ps4.addr} />}

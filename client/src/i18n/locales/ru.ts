@@ -2689,6 +2689,7 @@ const ru: Translations = {
   playlist_send: "Отправить {count} по порядку",
   playlist_clear: "Очистить",
   playlist_sending: "Отправка {n} из {count}: {name}",
+  transfer_why_slow: "Почему так медленно? Проверить сеть",
 };
 
 export default ru;

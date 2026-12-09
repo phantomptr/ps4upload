@@ -2689,6 +2689,7 @@ const tr: Translations = {
   playlist_send: "{count} tanesini sırayla gönder",
   playlist_clear: "Temizle",
   playlist_sending: "{count} içinden {n}. gönderiliyor: {name}",
+  transfer_why_slow: "Neden bu kadar yavaş? Ağı denetle",
 };
 
 export default tr;

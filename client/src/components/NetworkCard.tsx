@@ -1,3 +1,4 @@
+import { useSearchParams } from "react-router";
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, Gauge, Info, Loader2, Network, Square, TriangleAlert, XCircle } from "lucide-react";
 import {
@@ -40,6 +41,14 @@ const PHASE_KEY: Record<SpeedTest["phase"], string> = {
 /** "Why is it slow?": this computer's link, the PS4's reply time and a real speed test, with plain
  *  advice. */
 export function NetworkCard({ addr, ready }: { addr: string; ready: boolean }) {
+  // Opened from a slow upload's "Why so slow?": brought into view.
+  const [params] = useSearchParams();
+  const focus = params.get("focus") === "network";
+  useEffect(() => {
+    if (!focus) return;
+    const t = setTimeout(() => document.getElementById("network-card")?.scrollIntoView({ block: "start" }), 50);
+    return () => clearTimeout(t);
+  }, [focus]);
   const tr = useTr();
   const [doctor, setDoctor] = useState<NetDoctor | null>(null);
   const [test, setTest] = useState<SpeedTest | null>(null);
