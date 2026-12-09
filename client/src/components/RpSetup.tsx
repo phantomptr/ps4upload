@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router";
-import { CheckCircle2, Circle, HelpCircle, RefreshCw } from "lucide-react";
+import { Link, useNavigate } from "react-router";
+import { CheckCircle2, Circle, HelpCircle, MonitorPlay, Play, RefreshCw, Wrench } from "lucide-react";
 import { foregroundSlot, npState } from "../api/npSignin";
 import { rpStatus } from "../api/remotePlay";
 import { Button } from "./Button";
@@ -169,3 +169,50 @@ export function RpSetupHomeCard({ addr }: { addr: string }) {
     </Card>
   );
 }
+
+/**
+ * Home's Remote Play card, first on the page like Play on the sibling app: Play when every setup
+ * step is done, else how far the setup is and its next step, with the way to it.
+ */
+export function RpPlayCard({ addr, name }: { addr: string; name: string }) {
+  const tr = useTr();
+  const navigate = useNavigate();
+  const { steps } = useSetup(addr);
+  const done = steps.filter((s) => s.state === "done" && s.id !== "play").length;
+  const total = steps.length - 1;
+  const next = nextStep(steps);
+  const ready = !next || next.id === "play";
+  return (
+    <section className="surface-panel relative overflow-hidden p-5" aria-label={tr("nav_remote_play")} data-testid="home-play">
+      <div className="flex flex-wrap items-center gap-4">
+        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[var(--color-accent-soft)] text-[var(--color-accent-bright)]">
+          <MonitorPlay size={24} aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-lg font-semibold">{tr("nav_remote_play")}</h2>
+          <p className="text-sm text-[var(--color-muted)]">
+            {ready ? tr("home_play_ready", { name }) : tr("home_play_pitch")}
+          </p>
+        </div>
+      </div>
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        {ready ? (
+          <Button variant="primary" size="lg" leftIcon={<Play size={16} aria-hidden />} onClick={() => navigate("/play")} data-testid="home-play-start">
+            {tr("nav_play_short")}
+          </Button>
+        ) : (
+          <>
+            <Button variant="primary" leftIcon={<Wrench size={15} aria-hidden />} onClick={() => navigate("/play")}>
+              {tr("rps_open_setup")}
+            </Button>
+            <span className="text-sm text-[var(--color-muted)]">
+              {tr("rps_progress", { done, total })}
+              {next ? ` · ${tr("rps_next", { step: tr(LABEL[next.id]) })}` : ""}
+            </span>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
