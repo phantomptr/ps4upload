@@ -3690,6 +3690,33 @@ export async function getKernelLog(addr: string, opts?: RequestOptions): Promise
   return typeof json.text === "string" ? json.text : "";
 }
 
+/** How much the helper writes to its logs: 1 errors only … 3 normal … 5 everything. A level above
+ *  3 goes back to 3 after `untilS` seconds (0: no end set). */
+export interface HelperLogLevel {
+  level: number;
+  untilS: number;
+}
+
+function helperLogLevel(json: Record<string, unknown>): HelperLogLevel {
+  return { level: num(json.level) || 3, untilS: num(json.until_s) };
+}
+
+export async function getHelperLogLevel(addr: string, opts?: RequestOptions): Promise<HelperLogLevel> {
+  return helperLogLevel(obj(await request(`/api/ps4/log-level?addr=${q(addr)}`, opts)));
+}
+
+/** Sets the helper's log level; above 3 it ends after `untilS` seconds (at most a day). */
+export async function setHelperLogLevel(
+  addr: string,
+  level: number,
+  untilS?: number,
+  opts?: RequestOptions,
+): Promise<HelperLogLevel> {
+  const json: Record<string, unknown> = { addr, level };
+  if (untilS !== undefined) json.until_s = untilS;
+  return helperLogLevel(obj(await request("/api/ps4/log-level", { method: "POST", json, ...opts })));
+}
+
 export interface ConsoleClock {
   /** Seconds the PS4 is ahead of this computer (negative: behind). */
   offsetS: number;

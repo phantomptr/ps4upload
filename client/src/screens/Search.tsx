@@ -13,6 +13,7 @@ import {
 } from "../api/engine";
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
+import { EmptyState } from "../components";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { logAction } from "../lib/appLog";
 import { downloadToPath, isDesktopApp, pickSavePath } from "../lib/desktop";
@@ -233,6 +234,12 @@ function FileSearch({ addr }: { addr: string }) {
         </p>
       )}
 
+      {!result && !error && !starting && (
+        <div className="mt-4">
+          <EmptyState icon={SearchIcon} title={tr("search_before")} />
+        </div>
+      )}
+
       {result && (
         <div className="mt-4 flex flex-col gap-2">
           <p role="status" className="text-sm text-[var(--color-muted)]">
@@ -255,7 +262,7 @@ function FileSearch({ addr }: { addr: string }) {
             </p>
           )}
           {result.hits.length === 0 && result.state !== "running" && result.state !== "failed" && (
-            <p className="text-sm">{tr("search_none")}</p>
+            <EmptyState icon={SearchIcon} title={tr("search_none")} body={tr("search_none_hint")} />
           )}
           {result.hits.length > 0 && (
             <ul className="flex flex-col divide-y divide-[var(--color-border)]">
