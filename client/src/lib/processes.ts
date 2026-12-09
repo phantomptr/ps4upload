@@ -40,3 +40,31 @@ export function guardKey(p: Ps4Process): string | null {
 export function stopWarningKey(p: Ps4Process): string {
   return p.kind === "app" ? "proc_stop_warn_app" : "proc_stop_warn_payload";
 }
+
+/** How a stop ended: stopped, already gone (what was asked for), or failed with its error. */
+export type StopOutcome = { kind: "stopped" } | { kind: "gone" } | { kind: "failed"; error: unknown };
+
+/**
+ * Stops a process, then reloads the list, and only then answers how the stop went. The list's
+ * reload clears its own error; an outcome applied after it is the last word, so a failed stop
+ * stays on screen.
+ */
+export async function stopThenReload(
+  kill: () => Promise<unknown>,
+  reload: () => Promise<unknown>,
+  isGone: (e: unknown) => boolean,
+): Promise<StopOutcome> {
+  let outcome: StopOutcome;
+  try {
+    await kill();
+    outcome = { kind: "stopped" };
+  } catch (e) {
+    outcome = isGone(e) ? { kind: "gone" } : { kind: "failed", error: e };
+  }
+  try {
+    await reload();
+  } catch {
+    // The reload shows its own error.
+  }
+  return outcome;
+}
