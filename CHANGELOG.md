@@ -6,6 +6,15 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Safer engine on your computer.** A web page can no longer reach the engine by pointing its
+  own name at your computer. The engine answers to its address, `localhost` and local names such
+  as `nas.local`; behind a reverse proxy on your own domain, add that name with
+  `PS4UPLOAD_ALLOW_HOST`. The app, the web UI by address, phones and Minion work as before.
+- **Fixes.** A failed process stop now stays on screen. Dialogs keep the keyboard inside them.
+  Switching PS4s no longer shows the old one's status for a moment. Remote Play has a Retry when
+  it could not read its state. Save backups leave no empty file for a missing half, and a backup
+  only goes back to its own game. Cleanup no longer offers an upload that is still running.
+  Payload downloads keep each release in its own folder. Not tried on a PS4 yet.
 - **Sign in to PlayStation Network offline, and a Remote Play setup list.** Users has a new card
   for the user using the PS4: it downloads the sign-in payload's newest PS4 build, shows its
   version, size and SHA-256, and refuses PS5 and old builds. Before anything is sent, the PS4
