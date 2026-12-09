@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Download, ExternalLink, Loader2, Plus, RefreshCw, RotateCcw, Send, Trash2 } from "lucide-react";
+import { Download, ExternalLink, Library, Loader2, Plus, RefreshCw, RotateCcw, Send, Trash2 } from "lucide-react";
 import {
   addPayloadSource,
   checkPayloadUpdates,
@@ -15,9 +15,11 @@ import {
 } from "../api/engine";
 import { Button } from "./Button";
 import { Card } from "./Card";
+import { useConfirm } from "./ConfirmDialog";
+import { EmptyState } from "./EmptyState";
+import { ErrorCard } from "./ErrorCard";
 import { logAction } from "../lib/appLog";
 import { openExternal } from "../lib/desktop";
-import { errorText } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
 import { track } from "../state/activity";
 import { useTr } from "../state/lang";
@@ -43,10 +45,20 @@ function Ext({ url, children }: { url: string; children: ReactNode }) {
   );
 }
 
-/** Known PS4 payloads (links), the sources the user added (GitHub/Gitea releases), their updates
- *  and kept versions. A downloaded version goes out through the screen's own send. */
-export function PayloadLibrary({ onSend, canSend }: { onSend: (path: string) => void; canSend: boolean }) {
+/** Known PS4 payloads (links: `show="library"`), or the sources the user added (GitHub/Gitea
+ *  releases), their updates and kept versions (`show="sources"`). A downloaded version goes out
+ *  through the screen's own send. */
+export function PayloadLibrary({
+  show,
+  onSend,
+  canSend,
+}: {
+  show: "library" | "sources";
+  onSend: (path: string) => void;
+  canSend: boolean;
+}) {
   const tr = useTr();
+  const { confirm, dialog } = useConfirm();
   const [catalog, setCatalog] = useState<CatalogPayload[]>([]);
   const [sources, setSources] = useState<PayloadSource[] | null>(null);
   const [updates, setUpdates] = useState<PayloadUpdate[]>([]);
@@ -115,11 +127,26 @@ export function PayloadLibrary({ onSend, canSend }: { onSend: (path: string) => 
       setCheckedAt(r.checkedAt);
     }, false);
 
+  const remove = async (s: PayloadSource) => {
+    const yes = await confirm({
+      title: tr("payload_lib_remove_title", { name: s.name }),
+      body: tr("payload_lib_remove_body"),
+      danger: true,
+      confirmLabel: tr("payload_lib_remove_yes"),
+    });
+    if (yes) void run(`rm:${s.id}`, () => removePayloadSource(s.id));
+  };
+
   const added = new Set((sources ?? []).map((s) => s.id));
   const updateOf = (id: string) => updates.find((u) => u.id === id);
 
+  const failed = error !== null && (
+    <ErrorCard error={error} onRetry={() => void run("retry", () => Promise.resolve())} retrying={busy === "retry"} />
+  );
   return (
     <>
+      {dialog}
+      {show === "sources" && (
       <Card
         title={tr("payload_lib_sources")}
         actions={
@@ -130,11 +157,7 @@ export function PayloadLibrary({ onSend, canSend }: { onSend: (path: string) => 
         }
       >
         <p className="mb-3 text-sm text-[var(--color-muted)]">{tr("payload_lib_sources_intro")}</p>
-        {error !== null && (
-          <p role="alert" className="mb-3 whitespace-pre-line text-sm text-[var(--color-bad)]">
-            {errorText(tr, error)}
-          </p>
-        )}
+        {failed && <div className="mb-3">{failed}</div>}
         {checkedAt !== null && (
           <p className="mb-2 text-xs text-[var(--color-muted)]">
             {tr("payload_lib_checked", { when: new Date(checkedAt * 1000).toLocaleString() })}
@@ -143,7 +166,7 @@ export function PayloadLibrary({ onSend, canSend }: { onSend: (path: string) => 
         {sources === null ? (
           <Loader2 className="h-4 w-4 animate-spin" aria-label={tr("loading")} />
         ) : sources.length === 0 ? (
-          <p className="text-sm text-[var(--color-muted)]">{tr("payload_lib_no_sources")}</p>
+          <EmptyState icon={Library} title={tr("payload_lib_no_sources")} />
         ) : (
           <ul className="flex flex-col divide-y divide-[var(--color-border)]">
             {sources.map((s) => {
@@ -202,7 +225,7 @@ export function PayloadLibrary({ onSend, canSend }: { onSend: (path: string) => 
                       )}
                       <Button
                         variant="danger"
-                        onClick={() => void run(`rm:${s.id}`, () => removePayloadSource(s.id))}
+                        onClick={() => void remove(s)}
                         disabled={busy !== ""}
                         aria-label={tr("payload_lib_remove_name", { name: s.name })}
                       >
@@ -238,9 +261,12 @@ export function PayloadLibrary({ onSend, canSend }: { onSend: (path: string) => 
           </Button>
         </form>
       </Card>
+      )}
 
+      {show === "library" && (
       <Card title={tr("payload_lib_catalog")}>
         <p className="mb-3 text-sm text-[var(--color-muted)]">{tr("payload_lib_catalog_intro")}</p>
+        {failed && <div className="mb-3">{failed}</div>}
         <ul className="flex flex-col divide-y divide-[var(--color-border)]">
           {catalog.map((c) => (
             <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
@@ -268,6 +294,7 @@ export function PayloadLibrary({ onSend, canSend }: { onSend: (path: string) => 
           ))}
         </ul>
       </Card>
+      )}
     </>
   );
 }
