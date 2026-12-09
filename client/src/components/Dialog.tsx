@@ -13,6 +13,7 @@ export function Dialog({
   role = "dialog",
   describedBy,
   initialFocusRef,
+  wide = false,
 }: {
   title: string;
   onClose: () => void;
@@ -23,6 +24,8 @@ export function Dialog({
   describedBy?: string;
   /** What gets focus when it opens; the first control by default. */
   initialFocusRef?: RefObject<HTMLElement | null>;
+  /** A wide box, for a picture or a video. */
+  wide?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -61,7 +64,7 @@ export function Dialog({
         aria-labelledby={titleId}
         aria-describedby={describedBy}
         tabIndex={-1}
-        className="surface-panel surface-float max-h-[calc(100dvh-1.5rem)] w-full max-w-md overflow-y-auto p-5 shadow-[var(--shadow-2)] outline-none"
+        className={(wide ? "max-w-5xl " : "max-w-md ") + "surface-panel surface-float max-h-[calc(100dvh-1.5rem)] w-full overflow-y-auto p-5 shadow-[var(--shadow-2)] outline-none"}
       >
         <h2 id={titleId} className="mb-3 text-base font-semibold">
           {title}
