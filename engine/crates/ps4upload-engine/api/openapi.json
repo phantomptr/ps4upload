@@ -17580,6 +17580,7 @@
             "description": "Any other failure, in the same shape."
           }
         },
+        "summary": "Keep files picked in a browser on the engine's computer",
         "tags": [
           "upload"
         ],
@@ -17633,6 +17634,7 @@
             "description": "Any other failure, in the same shape."
           }
         },
+        "summary": "Remove files a browser sent",
         "tags": [
           "upload"
         ],
