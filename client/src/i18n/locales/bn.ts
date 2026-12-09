@@ -2587,6 +2587,8 @@ const bn: Translations = {
   power_busy_ps4: "এই PS4-এ এখন কিছু চলছে; সেটি থেমে যাবে।",
   power_rest_sent: "PS4 রেস্ট মোডে যাচ্ছে।",
   power_wake_ps4_hint: "PS4-এর পাওয়ার বা PS বোতাম দিয়ে জাগান।",
+  files_recent: "সাম্প্রতিক",
+  files_recent_tooltip: "সাম্প্রতিক গন্তব্য",
 };
 
 export default bn;

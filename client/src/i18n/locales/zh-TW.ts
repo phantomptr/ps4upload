@@ -2587,6 +2587,8 @@ const zhTW: Translations = {
   power_busy_ps4: "這台 PS4 上現在有工作在執行，它會停止。",
   power_rest_sent: "PS4 正在進入待機模式。",
   power_wake_ps4_hint: "用 PS4 的電源鍵或 PS 鍵喚醒它。",
+  files_recent: "最近",
+  files_recent_tooltip: "最近的目的地",
 };
 
 export default zhTW;

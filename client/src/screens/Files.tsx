@@ -17,6 +17,7 @@ import {
   FolderOpen,
   FolderPlus,
   HardDrive,
+  History,
   House,
   KeyRound,
   Link2,
@@ -50,6 +51,7 @@ import {
   type FsEntry,
 } from "../api/engine";
 import { driveRows, type DriveRow } from "../lib/drives";
+import { loadRecent, saveRecent, withRecent } from "../lib/recentPaths";
 import { Button, EmptyState, ErrorCard, OverflowMenu, RateFigures, useConfirm, type OverflowMenuItem } from "../components";
 import { Card, PageHeader } from "../components/Card";
 import { Dialog } from "../components/Dialog";
@@ -216,9 +218,15 @@ function Browser({ addr }: { addr: string }) {
     pathRef.current = path;
   }, [path]);
 
+  const [recent, setRecent] = useState<string[]>(() => loadRecent(addr));
   const setPath = (p: string) => {
     const n = normalize(p);
     safeSetItem(pathKey(addr), n);
+    setRecent((list) => {
+      const next = withRecent(list, n);
+      saveRecent(addr, next);
+      return next;
+    });
     setPathState(n);
     setSelected(new Set());
     setAnchor(null);
@@ -853,6 +861,21 @@ function Browser({ addr }: { addr: string }) {
           <span className="ms-auto text-xs text-[var(--color-muted)]">
             {tr("free_space", { free: formatBytes(space.free), total: formatBytes(space.total) })}
           </span>
+        )}
+        {recent.filter((r) => r !== path).length > 0 && (
+          <OverflowMenu
+            ariaLabel={tr("files_recent_tooltip")}
+            buttonTitle={tr("files_recent_tooltip")}
+            align="right"
+            size="sm"
+            triggerVariant="ghost"
+            triggerLabel={tr("files_recent")}
+            triggerIcon={<History size={12} aria-hidden />}
+            triggerClassName={space ? "ms-1" : "ms-auto"}
+            items={recent
+              .filter((r) => r !== path)
+              .map((r) => ({ label: r, onSelect: () => setPath(r), icon: <Folder size={13} aria-hidden /> }))}
+          />
         )}
       </div>
 

@@ -2587,6 +2587,8 @@ const ja: Translations = {
   power_busy_ps4: "この PS4 では今処理が実行中です。止まります。",
   power_rest_sent: "PS4 はレストモードに入ります。",
   power_wake_ps4_hint: "PS4 の電源ボタンか PS ボタンで起こせます。",
+  files_recent: "最近",
+  files_recent_tooltip: "最近の保存先",
 };
 
 export default ja;

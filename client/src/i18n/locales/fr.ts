@@ -2587,6 +2587,8 @@ const fr: Translations = {
   power_busy_ps4: "Une tâche est en cours sur cette PS4 ; elle s'arrêtera.",
   power_rest_sent: "La PS4 passe en mode repos.",
   power_wake_ps4_hint: "Réveillez la PS4 avec le bouton d'alimentation ou le bouton PS.",
+  files_recent: "Récents",
+  files_recent_tooltip: "Destinations récentes",
 };
 
 export default fr;

@@ -2587,6 +2587,8 @@ const ko: Translations = {
   power_busy_ps4: "지금 이 PS4에서 작업이 실행 중입니다. 중단됩니다.",
   power_rest_sent: "PS4가 휴식 모드로 전환됩니다.",
   power_wake_ps4_hint: "PS4의 전원 버튼이나 PS 버튼으로 깨우세요.",
+  files_recent: "최근",
+  files_recent_tooltip: "최근 대상 위치",
 };
 
 export default ko;

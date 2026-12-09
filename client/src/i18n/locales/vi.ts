@@ -2587,6 +2587,8 @@ const vi: Translations = {
   power_busy_ps4: "Đang có việc chạy trên PS4 này; việc đó sẽ dừng.",
   power_rest_sent: "PS4 đang vào chế độ nghỉ.",
   power_wake_ps4_hint: "Đánh thức bằng nút nguồn hoặc nút PS của PS4.",
+  files_recent: "Gần đây",
+  files_recent_tooltip: "Đích đến gần đây",
 };
 
 export default vi;

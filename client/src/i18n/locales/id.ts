@@ -2587,6 +2587,8 @@ const id: Translations = {
   power_busy_ps4: "Ada yang sedang berjalan di PS4 ini; itu akan berhenti.",
   power_rest_sent: "PS4 sedang masuk mode istirahat.",
   power_wake_ps4_hint: "Bangunkan dengan tombol daya atau tombol PS di PS4.",
+  files_recent: "Terbaru",
+  files_recent_tooltip: "Tujuan terbaru",
 };
 
 export default id;

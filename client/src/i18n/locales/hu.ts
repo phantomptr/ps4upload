@@ -2587,6 +2587,8 @@ const hu: Translations = {
   power_busy_ps4: "Most fut valami ezen a PS4-en; leáll.",
   power_rest_sent: "A PS4 pihenő módba lép.",
   power_wake_ps4_hint: "A PS4 bekapcsoló- vagy PS-gombjával ébresztheted.",
+  files_recent: "Legutóbbi",
+  files_recent_tooltip: "Legutóbbi célok",
 };
 
 export default hu;

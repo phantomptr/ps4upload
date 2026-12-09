@@ -2594,6 +2594,8 @@ const en: Translations = {
   power_busy_ps4: "Something is running on this PS4 now; it stops.",
   power_rest_sent: "The PS4 is going into rest mode.",
   power_wake_ps4_hint: "Wake it with the PS4's power or PS button.",
+  files_recent: "Recent",
+  files_recent_tooltip: "Recent destinations",
 };
 
 export default en;

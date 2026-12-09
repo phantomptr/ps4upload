@@ -2587,6 +2587,8 @@ const fa: Translations = {
   power_busy_ps4: "اکنون کاری روی این PS4 در حال اجراست؛ متوقف می‌شود.",
   power_rest_sent: "PS4 در حال رفتن به حالت استراحت است.",
   power_wake_ps4_hint: "PS4 را با دکمهٔ روشن/خاموش یا دکمهٔ PS بیدار کنید.",
+  files_recent: "اخیر",
+  files_recent_tooltip: "مقصدهای اخیر",
 };
 
 export default fa;

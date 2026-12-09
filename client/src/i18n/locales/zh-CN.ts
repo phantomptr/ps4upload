@@ -2587,6 +2587,8 @@ const zhCN: Translations = {
   power_busy_ps4: "这台 PS4 上现在有任务在运行，它会停止。",
   power_rest_sent: "PS4 正在进入待机模式。",
   power_wake_ps4_hint: "用 PS4 的电源键或 PS 键唤醒它。",
+  files_recent: "最近",
+  files_recent_tooltip: "最近的目标位置",
 };
 
 export default zhCN;

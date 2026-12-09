@@ -2587,6 +2587,8 @@ const hi: Translations = {
   power_busy_ps4: "इस PS4 पर अभी कुछ चल रहा है; वह रुक जाएगा।",
   power_rest_sent: "PS4 रेस्ट मोड में जा रहा है।",
   power_wake_ps4_hint: "PS4 के पावर या PS बटन से इसे जगाएँ।",
+  files_recent: "हाल का",
+  files_recent_tooltip: "हाल के गंतव्य",
 };
 
 export default hi;

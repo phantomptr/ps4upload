@@ -2587,6 +2587,8 @@ const ptBR: Translations = {
   power_busy_ps4: "Há algo em andamento neste PS4 agora; vai parar.",
   power_rest_sent: "O PS4 está entrando em modo de repouso.",
   power_wake_ps4_hint: "Acorde o PS4 com o botão liga/desliga ou o botão PS.",
+  files_recent: "Recentes",
+  files_recent_tooltip: "Destinos recentes",
 };
 
 export default ptBR;

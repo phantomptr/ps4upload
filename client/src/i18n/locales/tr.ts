@@ -2587,6 +2587,8 @@ const tr: Translations = {
   power_busy_ps4: "Bu PS4'te şu an çalışan bir iş var; duracak.",
   power_rest_sent: "PS4 dinlenme moduna geçiyor.",
   power_wake_ps4_hint: "PS4'ün güç ya da PS düğmesiyle uyandır.",
+  files_recent: "Son kullanılanlar",
+  files_recent_tooltip: "Son hedefler",
 };
 
 export default tr;

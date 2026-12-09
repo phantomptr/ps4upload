@@ -2587,6 +2587,8 @@ const de: Translations = {
   power_busy_ps4: "Auf dieser PS4 läuft gerade etwas; es wird abgebrochen.",
   power_rest_sent: "Die PS4 wechselt in den Ruhemodus.",
   power_wake_ps4_hint: "Wecke sie mit der Ein-/Aus- oder PS-Taste der PS4.",
+  files_recent: "Zuletzt verwendet",
+  files_recent_tooltip: "Letzte Ziele",
 };
 
 export default de;

@@ -38,3 +38,14 @@ describe("reload keys", () => {
     expect(isReloadKey({ key: "k", ctrlKey: true, metaKey: false })).toBe(false);
   });
 });
+
+import { RECENT_MAX, withRecent } from "./recentPaths";
+describe("recent folders", () => {
+  it("puts the newest first, once, without the root, up to the limit", () => {
+    expect(withRecent(["/a", "/b"], "/b")).toEqual(["/b", "/a"]);
+    expect(withRecent(["/a"], "/")).toEqual(["/a"]);
+    const many = Array.from({ length: RECENT_MAX }, (_, i) => `/d${i}`);
+    expect(withRecent(many, "/new")).toHaveLength(RECENT_MAX);
+    expect(withRecent(many, "/new")[0]).toBe("/new");
+  });
+});

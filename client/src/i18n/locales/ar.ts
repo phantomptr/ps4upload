@@ -2587,6 +2587,8 @@ const ar: Translations = {
   power_busy_ps4: "هناك عمل جارٍ على هذا الـ PS4 الآن؛ سيتوقف.",
   power_rest_sent: "يدخل PS4 الآن في وضع الراحة.",
   power_wake_ps4_hint: "أيقظ PS4 بزر الطاقة أو زر PS.",
+  files_recent: "السجل الحديث",
+  files_recent_tooltip: "الوجهات الأخيرة",
 };
 
 export default ar;

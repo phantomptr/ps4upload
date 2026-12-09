@@ -2587,6 +2587,8 @@ const pl: Translations = {
   power_busy_ps4: "Na tej PS4 coś teraz działa; zostanie przerwane.",
   power_rest_sent: "PS4 przechodzi w tryb odpoczynku.",
   power_wake_ps4_hint: "Wybudzisz PS4 przyciskiem zasilania lub przyciskiem PS.",
+  files_recent: "Ostatnie",
+  files_recent_tooltip: "Ostatnie miejsca docelowe",
 };
 
 export default pl;

@@ -2587,6 +2587,8 @@ const ru: Translations = {
   power_busy_ps4: "Сейчас на этой PS4 что-то выполняется; это остановится.",
   power_rest_sent: "PS4 переходит в режим покоя.",
   power_wake_ps4_hint: "Разбудите PS4 кнопкой питания или кнопкой PS.",
+  files_recent: "Недавние",
+  files_recent_tooltip: "Недавние места назначения",
 };
 
 export default ru;

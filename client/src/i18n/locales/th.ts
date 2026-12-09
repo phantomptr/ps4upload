@@ -2587,6 +2587,8 @@ const th: Translations = {
   power_busy_ps4: "ตอนนี้มีงานกำลังทำบน PS4 เครื่องนี้ งานนั้นจะหยุด",
   power_rest_sent: "PS4 กำลังเข้าโหมดพัก",
   power_wake_ps4_hint: "ปลุกด้วยปุ่มเปิดปิดหรือปุ่ม PS ของ PS4",
+  files_recent: "ล่าสุด",
+  files_recent_tooltip: "ปลายทางล่าสุด",
 };
 
 export default th;
