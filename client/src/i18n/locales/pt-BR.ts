@@ -2654,6 +2654,8 @@ const ptBR: Translations = {
   rp_picture_contrast: "Contraste",
   rp_picture_saturation: "Cor",
   rp_picture_reset: "Restaurar a imagem",
+  files_install_picked: "Instalar ({count})",
+  install_added_count: "Pacotes na lista de instalação: {count}.",
 };
 
 export default ptBR;

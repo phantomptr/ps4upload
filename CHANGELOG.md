@@ -25,6 +25,8 @@ What's new in PS4Upload, written for humans.
   tools: fit, fill or stretch, and brightness, contrast and colour.
 - **Organize packages.** Rename files can also put each game's packages in its own folder
   (`CUSA33878 - Resident Evil 2`), and Undo puts everything back.
+- **Install several packages from Files.** Pick .pkg files on the PS4 and Install puts them all
+  on the install list.
 - **More than one PS4.** A game's page can add its next packages to other saved PS4s too, each
   on its own install list.
 - **Updates install when you quit.** On a computer, a new release now downloads in the

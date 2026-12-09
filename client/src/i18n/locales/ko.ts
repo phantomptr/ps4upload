@@ -2654,6 +2654,8 @@ const ko: Translations = {
   rp_picture_contrast: "대비",
   rp_picture_saturation: "색",
   rp_picture_reset: "화면 초기화",
+  files_install_picked: "설치({count})",
+  install_added_count: "설치 목록의 패키지: {count}",
 };
 
 export default ko;

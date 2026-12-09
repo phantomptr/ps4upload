@@ -2654,6 +2654,8 @@ const th: Translations = {
   rp_picture_contrast: "คอนทราสต์",
   rp_picture_saturation: "สี",
   rp_picture_reset: "รีเซ็ตภาพ",
+  files_install_picked: "ติดตั้ง ({count})",
+  install_added_count: "แพ็กเกจในรายการติดตั้ง: {count}",
 };
 
 export default th;

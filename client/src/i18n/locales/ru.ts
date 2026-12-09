@@ -2654,6 +2654,8 @@ const ru: Translations = {
   rp_picture_contrast: "Контраст",
   rp_picture_saturation: "Цвет",
   rp_picture_reset: "Сбросить изображение",
+  files_install_picked: "Установить ({count})",
+  install_added_count: "Пакетов в списке установки: {count}.",
 };
 
 export default ru;

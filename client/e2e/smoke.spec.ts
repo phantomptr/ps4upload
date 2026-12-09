@@ -1107,3 +1107,35 @@ test("Rename files can put each game in its own folder, and Undo puts it back", 
   expect(undone).toEqual([{ moves: [{ from: moved, to: path }] }]);
   expect(errors).toEqual([]);
 });
+
+test("Files installs every picked package at once", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const queued: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().endsWith("/api/queue") && r.method() === "POST")
+      queued.push((r.postDataJSON() as { request: { path: string } }).request.path);
+  });
+  await mockEngine(page, (path) => {
+    if (path === "/api/ps4/fs/list")
+      return {
+        body: {
+          path: "/data/pkg",
+          entries: [
+            { name: "a.pkg", kind: "file", size: 10, mtime: 1765000000 },
+            { name: "b.pkg", kind: "file", size: 10, mtime: 1765000000 },
+            { name: "notes.txt", kind: "file", size: 1, mtime: 1765000000 },
+          ],
+          more: false,
+        },
+      };
+    if (path === "/api/queue") return { body: { id: "q1", addr: "192.0.2.10", kind: "install", state: "waiting", request: {} } };
+    return undefined;
+  });
+  await page.goto("/#/files?path=%2Fdata%2Fpkg");
+  await page.getByRole("checkbox", { name: "Select all" }).check();
+  await page.getByRole("button", { name: "Install (2)" }).click();
+  await expect(page.getByText("Packages on the install list: 2.")).toBeVisible();
+  await expect.poll(() => queued).toEqual(["/data/pkg/a.pkg", "/data/pkg/b.pkg"]);
+  expect(errors).toEqual([]);
+});

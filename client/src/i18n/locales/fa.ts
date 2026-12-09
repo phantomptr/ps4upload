@@ -2654,6 +2654,8 @@ const fa: Translations = {
   rp_picture_contrast: "کنتراست",
   rp_picture_saturation: "رنگ",
   rp_picture_reset: "بازنشانی تصویر",
+  files_install_picked: "نصب ({count})",
+  install_added_count: "بسته‌ها در فهرست نصب: {count}.",
 };
 
 export default fa;

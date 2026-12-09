@@ -2654,6 +2654,8 @@ const vi: Translations = {
   rp_picture_contrast: "Độ tương phản",
   rp_picture_saturation: "Màu sắc",
   rp_picture_reset: "Đặt lại hình ảnh",
+  files_install_picked: "Cài đặt ({count})",
+  install_added_count: "Gói trong danh sách cài đặt: {count}.",
 };
 
 export default vi;

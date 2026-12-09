@@ -2654,6 +2654,8 @@ const zhTW: Translations = {
   rp_picture_contrast: "對比",
   rp_picture_saturation: "色彩",
   rp_picture_reset: "重設畫面",
+  files_install_picked: "安裝（{count}）",
+  install_added_count: "安裝清單中的套件：{count}。",
 };
 
 export default zhTW;

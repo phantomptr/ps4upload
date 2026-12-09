@@ -2654,6 +2654,8 @@ const bn: Translations = {
   rp_picture_contrast: "কনট্রাস্ট",
   rp_picture_saturation: "রং",
   rp_picture_reset: "ছবি রিসেট করুন",
+  files_install_picked: "ইনস্টল ({count})",
+  install_added_count: "ইনস্টল তালিকায় প্যাকেজ: {count}।",
 };
 
 export default bn;

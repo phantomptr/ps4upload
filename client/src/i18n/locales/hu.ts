@@ -2654,6 +2654,8 @@ const hu: Translations = {
   rp_picture_contrast: "Kontraszt",
   rp_picture_saturation: "Szín",
   rp_picture_reset: "Kép visszaállítása",
+  files_install_picked: "Telepítés ({count})",
+  install_added_count: "Csomagok a telepítési listán: {count}.",
 };
 
 export default hu;

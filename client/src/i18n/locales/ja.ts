@@ -2654,6 +2654,8 @@ const ja: Translations = {
   rp_picture_contrast: "コントラスト",
   rp_picture_saturation: "色",
   rp_picture_reset: "画質を元に戻す",
+  files_install_picked: "インストール（{count}）",
+  install_added_count: "インストール一覧のパッケージ: {count}",
 };
 
 export default ja;

@@ -2654,6 +2654,8 @@ const hi: Translations = {
   rp_picture_contrast: "कंट्रास्ट",
   rp_picture_saturation: "रंग",
   rp_picture_reset: "तस्वीर रीसेट करें",
+  files_install_picked: "इंस्टॉल करें ({count})",
+  install_added_count: "इंस्टॉल सूची में पैकेज: {count}।",
 };
 
 export default hi;

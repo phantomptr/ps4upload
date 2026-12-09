@@ -2654,6 +2654,8 @@ const es: Translations = {
   rp_picture_contrast: "Contraste",
   rp_picture_saturation: "Color",
   rp_picture_reset: "Restablecer la imagen",
+  files_install_picked: "Instalar ({count})",
+  install_added_count: "Paquetes en la lista de instalación: {count}.",
 };
 
 export default es;

@@ -2661,6 +2661,8 @@ const en: Translations = {
   rp_picture_contrast: "Contrast",
   rp_picture_saturation: "Colour",
   rp_picture_reset: "Reset the picture",
+  files_install_picked: "Install ({count})",
+  install_added_count: "Packages on the install list: {count}.",
 };
 
 export default en;

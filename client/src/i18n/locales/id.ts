@@ -2654,6 +2654,8 @@ const id: Translations = {
   rp_picture_contrast: "Kontras",
   rp_picture_saturation: "Warna",
   rp_picture_reset: "Atur ulang gambar",
+  files_install_picked: "Pasang ({count})",
+  install_added_count: "Paket di daftar pemasangan: {count}.",
 };
 
 export default id;

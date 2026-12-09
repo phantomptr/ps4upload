@@ -2654,6 +2654,8 @@ const tr: Translations = {
   rp_picture_contrast: "Kontrast",
   rp_picture_saturation: "Renk",
   rp_picture_reset: "Görüntüyü sıfırla",
+  files_install_picked: "Kur ({count})",
+  install_added_count: "Kurulum listesindeki paketler: {count}.",
 };
 
 export default tr;

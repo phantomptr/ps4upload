@@ -2654,6 +2654,8 @@ const zhCN: Translations = {
   rp_picture_contrast: "对比度",
   rp_picture_saturation: "色彩",
   rp_picture_reset: "重置画面",
+  files_install_picked: "安装（{count}）",
+  install_added_count: "安装列表中的包：{count}。",
 };
 
 export default zhCN;

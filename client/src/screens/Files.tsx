@@ -599,6 +599,7 @@ function Browser({ addr }: { addr: string }) {
   const picked = entries.filter((e) => selectedHere.has(e.name));
   const pickedNames = picked.map((e) => e.name);
   const onlyOne = picked.length === 1 ? picked[0] : null;
+  const pickedPkgs = picked.filter((e) => e.kind === "file" && isPackagePath(e.name));
   const allSelected = entries.length > 0 && picked.length === entries.length;
 
   const openEntry = (e: FsEntry) => {
@@ -694,6 +695,19 @@ function Browser({ addr }: { addr: string }) {
         ]
       : []),
     ...(onlyOne ? [{ label: tr("rename"), icon: Pencil, onClick: () => setAsk({ kind: "rename", entry: onlyOne }) }] : []),
+    // Every picked package goes on the install list, in the order shown.
+    ...(pickedPkgs.length > 0
+      ? [
+          {
+            label: tr("files_install_picked", { count: pickedPkgs.length }),
+            icon: PackagePlus,
+            onClick: () => {
+              addInstall(addr, "console", pickedPkgs.map((e) => join(path, e.name)));
+              setNotice({ tone: "good", text: tr("install_added_count", { count: pickedPkgs.length }), toInstall: true });
+            },
+          },
+        ]
+      : []),
     { label: tr("fileops_copy"), icon: Copy, onClick: () => toClip("copy", pickedNames) },
     { label: tr("files_cut"), icon: Scissors, onClick: () => toClip("cut", pickedNames) },
     { label: tr("delete"), icon: Trash2, onClick: () => void askDelete(pickedNames), disabled: !!delJob, danger: true },

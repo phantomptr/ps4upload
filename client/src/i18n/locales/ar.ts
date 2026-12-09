@@ -2654,6 +2654,8 @@ const ar: Translations = {
   rp_picture_contrast: "التباين",
   rp_picture_saturation: "الألوان",
   rp_picture_reset: "إعادة ضبط الصورة",
+  files_install_picked: "تثبيت ({count})",
+  install_added_count: "الحزم في قائمة التثبيت: {count}.",
 };
 
 export default ar;
