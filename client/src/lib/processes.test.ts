@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseProcess, type Ps4Process } from "../api/engine";
-import { guardKey, stopThenReload, stopWarningKey, visibleProcesses } from "./processes";
+import { guardKey, stopThenReload, stopWarningKeys, visibleProcesses } from "./processes";
 
 const p = (pid: number, name: string, kind: Ps4Process["kind"], extra: Partial<Ps4Process> = {}): Ps4Process => ({
   pid,
@@ -45,8 +45,9 @@ describe("processes", () => {
     expect(guardKey(ALL[4])).toBeNull();
     // A system process an older helper did not mark is still never offered a Stop.
     expect(guardKey(p(5, "SceVdecProxy.elf", "system"))).toBe("proc_guard_core");
-    expect(stopWarningKey(ALL[2])).toBe("proc_stop_warn_app");
-    expect(stopWarningKey(ALL[4])).toBe("proc_stop_warn_payload");
+    expect(stopWarningKeys(ALL[2])).toEqual(["proc_stop_warn_app"]);
+    expect(stopWarningKeys(ALL[4])).toEqual(["proc_stop_warn_payload", "proc_stop_warn_payload_needed"]);
+    expect(stopWarningKeys(ALL[1])).toEqual(["proc_stop_warn_system"]);
   });
 
   it("reads the engine's process entries", () => {

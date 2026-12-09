@@ -17,7 +17,7 @@ const SIDEBAR = [
   "Install",
   "Games",
   "Remote Play",
-  "Go live",
+  // Go live is a panel of Remote Play now (its own test below).
   "Saves",
   "Screenshots & clips",
   "Disk usage",
@@ -131,13 +131,75 @@ test("Processes lists what runs, stops a game after asking, and finds the ports 
   await expect(page.getByText("The helper itself", { exact: true })).toBeVisible();
   await expect(page.getByText("SceShellUI", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Stop eboot.bin" }).click();
-  const dialog = page.getByRole("dialog", { name: "Stop eboot.bin?" });
+  const dialog = page.getByRole("alertdialog", { name: "Stop eboot.bin?" });
   await expect(dialog.getByText("without saving", { exact: false })).toBeVisible();
   await dialog.getByRole("button", { name: "Stop", exact: true }).click();
   await expect(page.getByText("eboot.bin (process 80) was stopped.")).toBeVisible();
   expect(asked).toContain("/api/ps4/process/kill");
   await page.getByRole("button", { name: "Find ports in use" }).click();
   await expect(page.getByText("9130/tcp", { exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("Go live opens as a panel of Remote Play", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const asked = await mockEngine(page);
+  await openScreen(page, "/go-live", "Remote Play");
+  await expect(page).toHaveURL(/\/play\?panel=go-live$/);
+  const panel = page.getByRole("region", { name: "Go live" });
+  await expect(panel.getByRole("button", { name: "Hide" })).toHaveAttribute("aria-expanded", "true");
+  await expect(panel.getByText("Start Remote Play first", { exact: false })).toBeVisible();
+  expect(asked).toContain("/api/stream/status");
+  await panel.getByRole("button", { name: "Hide" }).click();
+  await expect(page).toHaveURL(/\/play$/);
+  expect(errors).toEqual([]);
+});
+
+test("Connection renames a saved PS4, stops its helper after asking, and forgets it after asking", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const asked = await mockEngine(page);
+  await openScreen(page, "/connection", "Connection");
+  await expect(page.getByText("Helper running", { exact: false }).first()).toBeVisible();
+
+  await page.getByRole("button", { name: `Rename ${TEST_PS4.name}` }).click();
+  const field = page.getByRole("textbox", { name: `New name for ${TEST_PS4.name}` });
+  await field.fill("Bedroom");
+  await field.press("Enter");
+  await expect(page.getByRole("button", { name: "Rename Bedroom" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Stop helper" }).click();
+  const stop = page.getByRole("alertdialog", { name: "Stop the helper?" });
+  await stop.getByRole("button", { name: "Stop helper" }).click();
+  await expect(page.getByText("The helper is stopped.", { exact: false })).toBeVisible();
+  expect(asked).toContain("/api/ps4/shutdown");
+
+  await page.getByRole("button", { name: "Forget Bedroom?" }).click();
+  const forget = page.getByRole("alertdialog", { name: "Forget Bedroom?" });
+  await expect(forget.getByText("Nothing changes on the PS4", { exact: false })).toBeVisible();
+  await forget.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("button", { name: "Rename Bedroom" })).toBeVisible();
+  await page.getByRole("button", { name: "Forget Bedroom?" }).click();
+  await page.getByRole("alertdialog", { name: "Forget Bedroom?" }).getByRole("button", { name: "Forget" }).click();
+  await expect(page.getByRole("button", { name: "Rename Bedroom" })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("the sidebar switches between saved PS4s", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await page.addInitScript((ps4) => {
+    window.localStorage.setItem(
+      "ps4upload.consoles.v1",
+      JSON.stringify({ consoles: [ps4, { addr: "192.0.2.11", name: "Office" }], selected: ps4.addr }),
+    );
+  }, TEST_PS4);
+  await mockEngine(page);
+  await openScreen(page, "/hardware", "Hardware");
+  const chip = page.getByTestId("console-switcher");
+  await expect(chip).toHaveValue(TEST_PS4.addr);
+  await chip.selectOption("192.0.2.11");
+  await expect(page.getByText("PS4: Office", { exact: false })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

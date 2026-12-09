@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
-import { CheckCircle2, CircleDashed, RefreshCw, TriangleAlert, XCircle } from "lucide-react";
+import { CheckCircle2, CircleDashed, RefreshCw, Thermometer, TriangleAlert, XCircle } from "lucide-react";
 import { EngineError, ejectUsb, getConsoleClock, getTemps, needsNewerHelper, statPath } from "../api/engine";
-import { Button } from "../components/Button";
+import { Button, EmptyState, Spinner } from "../components";
 import { Card, PageHeader } from "../components/Card";
 import { Dialog } from "../components/Dialog";
 import { DriveSpace } from "../components/DriveSpace";
@@ -106,6 +106,7 @@ function HardwareView({ ps4 }: { ps4: SavedConsole }) {
       <Temperatures addr={ps4.addr} enabled={reads} />
 
       <Card title={tr("storage")}>
+        <p className="mb-3 text-xs text-[var(--color-muted)]">{tr("hw_storage_about")}</p>
         {reads && volumes ? (
           <DriveSpace volumes={volumes} onEject={(path, label) => setEject({ path, label })} />
         ) : (
@@ -149,6 +150,7 @@ function HardwareView({ ps4 }: { ps4: SavedConsole }) {
           </Button>
         }
       >
+        <p className="text-xs text-[var(--color-muted)]">{tr("hw_health_about")}</p>
         <ul className="flex flex-col divide-y divide-[var(--color-border)]">
           {checks.map((c) => (
             <CheckRow key={c.id} check={c} />
@@ -251,10 +253,13 @@ function Temperatures({ addr, enabled }: { addr: string; enabled: boolean }) {
   const tr = useTr();
   const [history, setHistory] = useState<TempSample[]>([]);
   const [unsupported, setUnsupported] = useState(false);
+  // The helper answered, but with no temperature at all (this PS4 doesn't report them).
+  const [noTemps, setNoTemps] = useState(false);
 
   useEffect(() => {
     setHistory([]);
     setUnsupported(false);
+    setNoTemps(false);
     if (!enabled) return;
     let stopped = false;
     let busy = false;
@@ -263,7 +268,10 @@ function Temperatures({ addr, enabled }: { addr: string; enabled: boolean }) {
       busy = true;
       try {
         const t = await getTemps(addr, { quiet: true });
-        if (!stopped && (t.cpu !== null || t.soc !== null)) setHistory((h) => pushSample(h, Date.now(), t));
+        if (stopped) return;
+        const any = t.cpu !== null || t.soc !== null;
+        setNoTemps(!any);
+        if (any) setHistory((h) => pushSample(h, Date.now(), t));
       } catch (e) {
         if (!stopped && needsNewerHelper(e)) {
           setUnsupported(true);
@@ -286,12 +294,20 @@ function Temperatures({ addr, enabled }: { addr: string; enabled: boolean }) {
   const range = tempRange(history);
   return (
     <Card title={tr("hw_temps_title")}>
+      <p className="mb-3 text-xs text-[var(--color-muted)]">{tr("hw_temps_about")}</p>
       {!enabled ? (
         <p className="text-sm text-[var(--color-muted)]">{tr("home_needs_helper")}</p>
-      ) : unsupported ? (
-        <p className="text-sm text-[var(--color-muted)]">{tr("hw_temps_unsupported")}</p>
+      ) : unsupported || (noTemps && !last) ? (
+        <EmptyState
+          icon={Thermometer}
+          title={tr("hw_temps_none_title")}
+          body={unsupported ? tr("hw_temps_unsupported") : tr("hw_temps_none_body")}
+        />
       ) : !last ? (
-        <p className="text-sm text-[var(--color-muted)]">{tr("checking")}</p>
+        <p className="flex items-center gap-2 text-sm text-[var(--color-muted)]" aria-busy="true">
+          <Spinner size={16} />
+          {tr("checking")}
+        </p>
       ) : (
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap gap-6">

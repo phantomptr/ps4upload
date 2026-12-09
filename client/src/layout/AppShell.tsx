@@ -11,6 +11,7 @@ import { Search } from "lucide-react";
 import { PhoneRunningPill, SidebarRunning, useRunning } from "../components/RunningJobs";
 import { HELP_ITEMS, NAV_ITEMS, PHONE_NAV_ITEMS } from "./navItems";
 import { arrangeNav } from "./navPrefs";
+import { ConsoleSwitcher } from "./ConsoleSwitcher";
 import { useSettings } from "../state/settings";
 import { useTrayApply } from "../components/settings/TraySettings";
 import { TvHomeButton, TvModeReturnBar, useTvFrame } from "./TvModeFrame";
@@ -60,6 +61,7 @@ export default function AppShell() {
             <Search className="h-4 w-4" aria-hidden />
           </button>
         </div>
+        <ConsoleSwitcher />
         <nav aria-label={tr("nav_label")} className="min-h-0 flex-1 overflow-y-auto px-3">
           {[sidebarItems, HELP_ITEMS].map((items, n) => (
             <ul

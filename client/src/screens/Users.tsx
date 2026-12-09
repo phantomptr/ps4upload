@@ -10,7 +10,7 @@ import {
   type AccountBackup,
   type Ps4User,
 } from "../api/engine";
-import { Button } from "../components/Button";
+import { Button, ErrorCard, Spinner } from "../components";
 import { ConsoleBackup } from "../components/ConsoleBackup";
 import { NpSigninCard } from "../components/NpSignin";
 import { AvatarBackups, UserActions } from "../components/UserManage";
@@ -48,7 +48,7 @@ export default function Users() {
   );
 }
 
-type Failure = { text: string; connection: boolean };
+type Failure = { error: unknown; connection: boolean };
 
 function UsersView({ ps4 }: { ps4: SavedConsole }) {
   const tr = useTr();
@@ -60,17 +60,21 @@ function UsersView({ ps4 }: { ps4: SavedConsole }) {
   const [ask, setAsk] = useState<Ps4User | null>(null);
   const [undo, setUndo] = useState<AccountBackup | null>(null);
   const [pictures, setPictures] = useState(0);
+  const [loading, setLoading] = useState(false);
 
   const load = useCallback(async () => {
     setError(null);
+    setLoading(true);
     try {
       setUsers(await listUsers(ps4.addr));
       setBackups(await listAccountBackups(ps4.addr).catch(() => []));
     } catch (e) {
       if (needsNewerHelper(e)) setUnsupported(true);
-      else setError({ text: errorText(tr, e), connection: needsConnection(e) });
+      else setError({ error: e, connection: needsConnection(e) });
+    } finally {
+      setLoading(false);
     }
-  }, [ps4.addr, tr]);
+  }, [ps4.addr]);
 
   useEffect(() => {
     void load();
@@ -81,8 +85,12 @@ function UsersView({ ps4 }: { ps4: SavedConsole }) {
       <Card
         title={tr("users_title")}
         actions={
-          <Button variant="ghost" onClick={() => void load()}>
-            <RefreshCw className="h-4 w-4" aria-hidden />
+          <Button
+            variant="ghost"
+            onClick={() => void load()}
+            loading={loading}
+            leftIcon={<RefreshCw className="h-4 w-4" aria-hidden />}
+          >
             {tr("refresh")}
           </Button>
         }
@@ -95,18 +103,25 @@ function UsersView({ ps4 }: { ps4: SavedConsole }) {
             <p className="text-[var(--color-muted)]">{tr("um_add_hint")}</p>
             {notice && <p className="text-[var(--color-good)]">{notice}</p>}
             {error && (
-              <div className="flex flex-col gap-2">
-                <p role="alert" className="error-text text-[var(--color-bad)]">
-                  {error.text}
-                </p>
-                {error.connection && (
-                  <Link to="/connection" className="font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline">
-                    {tr("open_connection")}
-                  </Link>
-                )}
-              </div>
+              <ErrorCard
+                error={error.error}
+                onRetry={() => void load()}
+                retrying={loading}
+                action={
+                  error.connection ? (
+                    <Link to="/connection" className="text-sm font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline">
+                      {tr("open_connection")}
+                    </Link>
+                  ) : undefined
+                }
+              />
             )}
-            {users === null && !error && <p className="text-[var(--color-muted)]">{tr("checking")}</p>}
+            {users === null && !error && (
+              <p className="flex items-center gap-2 text-[var(--color-muted)]" aria-busy="true">
+                <Spinner size={16} />
+                {tr("checking")}
+              </p>
+            )}
             {users && users.length === 0 && <p className="text-[var(--color-muted)]">{tr("users_none")}</p>}
             {users && users.length > 0 && (
               <ul className="flex flex-col divide-y divide-[var(--color-border)]">
@@ -220,7 +235,7 @@ function UsersView({ ps4 }: { ps4: SavedConsole }) {
                   })
                   .catch((e) => {
                     finish(act, "failed", { error: errorWords(e) });
-                    setError({ text: errorText(tr, e), connection: needsConnection(e) });
+                    setError({ error: e, connection: needsConnection(e) });
                   })
                   .finally(() => void load());
               }}
