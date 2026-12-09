@@ -2529,6 +2529,12 @@ const ar: Translations = {
   home_play_pitch: "العب على PS4 هنا مباشرة: شاشته تُبث إلى هذا الجهاز، وتلعب بوحدة تحكم أو لوحة مفاتيح أو باللمس.",
   home_needs_helper_short: "يحتاج إلى المساعد",
   home_play_ready: "{name} جاهز. العب عليه من هنا بيد تحكم أو بلوحة المفاتيح.",
+  theme_light_hint: "ألوان نهارية بوضوح قراءة عالٍ.",
+  theme_dark_hint: "افتراضية. ارتفاع طفيف للأسطح وتباين متوازن.",
+  theme_peach_hint: "فاتح أدفأ: نافذة كريمية ولون تمييز خوخي محروق.",
+  theme_oled_hint: "داكن على أسود خالص، فتبقى بكسلات شاشة OLED مطفأة.",
+  ui_scale_default_word: "افتراضي",
+  theme_system_hint: "فاتح أو داكن، حسب إعداد هذا الجهاز.",
 };
 
 export default ar;

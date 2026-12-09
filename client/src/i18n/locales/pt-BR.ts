@@ -2529,6 +2529,12 @@ const ptBR: Translations = {
   home_play_pitch: "Jogue seu PS4 bem aqui: a tela dele transmitida para este aparelho, jogada com controle, teclado ou toque.",
   home_needs_helper_short: "Precisa do ajudante",
   home_play_ready: "{name} está pronto. Jogue aqui, com um controle ou o teclado.",
+  theme_light_hint: "Cores diurnas, alta legibilidade.",
+  theme_dark_hint: "Padrão. Leve elevação das superfícies, contraste equilibrado.",
+  theme_peach_hint: "Um claro mais quente: janela creme e destaque pêssego queimado.",
+  theme_oled_hint: "Escuro sobre preto puro, para os pixels de uma tela OLED ficarem apagados.",
+  ui_scale_default_word: "padrão",
+  theme_system_hint: "Claro ou escuro, seguindo este aparelho.",
 };
 
 export default ptBR;

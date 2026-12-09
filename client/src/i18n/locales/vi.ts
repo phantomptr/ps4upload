@@ -2529,6 +2529,12 @@ const vi: Translations = {
   home_play_pitch: "Chơi PS4 ngay tại đây: màn hình của máy được truyền tới thiết bị này, chơi bằng tay cầm, bàn phím hoặc cảm ứng.",
   home_needs_helper_short: "Cần trình trợ giúp",
   home_play_ready: "{name} đã sẵn sàng. Chơi ngay tại đây bằng tay cầm hoặc bàn phím.",
+  theme_light_hint: "Màu ban ngày, dễ đọc.",
+  theme_dark_hint: "Mặc định. Nâng nhẹ các bề mặt, độ tương phản cân bằng.",
+  theme_peach_hint: "Sáng ấm hơn: cửa sổ màu kem, màu nhấn đào cháy.",
+  theme_oled_hint: "Tối trên nền đen tuyệt đối, để các điểm ảnh của màn hình OLED luôn tắt.",
+  ui_scale_default_word: "mặc định",
+  theme_system_hint: "Sáng hoặc tối, theo thiết bị này.",
 };
 
 export default vi;

@@ -2529,6 +2529,12 @@ const ko: Translations = {
   home_play_pitch: "PS4를 바로 여기서 플레이하세요: 화면을 이 기기로 스트리밍하고 컨트롤러, 키보드, 터치로 즐깁니다.",
   home_needs_helper_short: "헬퍼가 필요합니다",
   home_play_ready: "{name} 준비가 끝났습니다. 여기서 컨트롤러나 키보드로 플레이하세요.",
+  theme_light_hint: "주간용 색상, 높은 가독성.",
+  theme_dark_hint: "기본값. 표면을 살짝 띄우고 대비를 균형 있게 맞춥니다.",
+  theme_peach_hint: "더 따뜻한 라이트: 크림색 창과 번트 피치 강조색.",
+  theme_oled_hint: "완전한 검정 위의 다크 테마로, OLED 화면의 픽셀이 꺼진 상태로 유지됩니다.",
+  ui_scale_default_word: "기본값",
+  theme_system_hint: "이 기기에 맞춰 밝게 또는 어둡게.",
 };
 
 export default ko;

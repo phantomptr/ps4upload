@@ -2536,6 +2536,12 @@ const en: Translations = {
   home_play_pitch: "Play your PS4 right here: its screen streamed to this device, played with a controller, the keyboard or touch.",
   home_needs_helper_short: "Needs the helper",
   home_play_ready: "{name} is ready. Play it here, with a controller or the keyboard.",
+  theme_light_hint: "Daytime colours, high readability.",
+  theme_dark_hint: "Default. Slight surface elevation, balanced contrast.",
+  theme_peach_hint: "A warmer light: cream window, burnt-peach accent.",
+  theme_oled_hint: "Dark on pure black, so an OLED screen's pixels stay off.",
+  ui_scale_default_word: "default",
+  theme_system_hint: "Light or dark, following this device.",
 };
 
 export default en;

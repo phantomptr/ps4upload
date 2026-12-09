@@ -84,7 +84,7 @@ export function Tabs({ tabs, value, onChange, ariaLabel, idPrefix, panelId, size
       aria-label={ariaLabel}
       aria-orientation={vertical ? "vertical" : undefined}
       onKeyDown={onKeyDown}
-      className={clsx("flex flex-wrap gap-1", className)}
+      className={clsx("flex flex-wrap", vertical ? "gap-1" : "gap-2", className)}
     >
       {tabs.map((tab) => {
         const active = tab.id === value;
@@ -101,11 +101,15 @@ export function Tabs({ tabs, value, onChange, ariaLabel, idPrefix, panelId, size
             disabled={tab.disabled}
             onClick={() => onChange(tab.id)}
             className={clsx(
-              "inline-flex items-center gap-1.5 rounded-[var(--radius-control)] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50",
-              size === "md" ? "px-3 py-1.5 text-sm" : "px-2.5 py-1 text-xs",
-              active
-                ? "bg-[var(--color-surface-3)] text-[var(--color-text)]"
-                : "text-[var(--color-muted)] hover:bg-[var(--color-surface-2)]",
+              "disabled:cursor-not-allowed disabled:opacity-50",
+              vertical
+                ? clsx(
+                    "inline-flex items-center gap-1.5 rounded-[var(--radius-control)] px-3 py-1.5 text-sm font-medium transition-colors",
+                    active ? "bg-[var(--color-surface-3)] text-[var(--color-text)]" : "text-[var(--color-muted)] hover:bg-[var(--color-surface-2)]",
+                  )
+                : size === "md"
+                  ? "chip min-h-9 gap-1.5 px-4 text-sm max-md:min-h-11"
+                  : "chip min-h-8 gap-1 px-3 text-xs",
             )}
           >
             {Icon && <Icon size={size === "md" ? 14 : 12} aria-hidden="true" />}

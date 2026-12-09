@@ -2529,6 +2529,12 @@ const id: Translations = {
   home_play_pitch: "Mainkan PS4-mu di sini: layarnya di-stream ke perangkat ini, dimainkan dengan kontroler, keyboard, atau sentuh.",
   home_needs_helper_short: "Perlu helper",
   home_play_ready: "{name} siap. Mainkan di sini dengan kontroler atau keyboard.",
+  theme_light_hint: "Warna siang hari, keterbacaan tinggi.",
+  theme_dark_hint: "Baku. Sedikit elevasi permukaan, kontras seimbang.",
+  theme_peach_hint: "Terang yang lebih hangat: jendela krem, aksen peach gelap.",
+  theme_oled_hint: "Gelap di atas hitam murni, agar piksel layar OLED tetap mati.",
+  ui_scale_default_word: "bawaan",
+  theme_system_hint: "Terang atau gelap, mengikuti perangkat ini.",
 };
 
 export default id;

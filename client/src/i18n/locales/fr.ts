@@ -2529,6 +2529,12 @@ const fr: Translations = {
   home_play_pitch: "Joue à ta PS4 ici même : son écran diffusé sur cet appareil, joué à la manette, au clavier ou au toucher.",
   home_needs_helper_short: "Nécessite l'assistant",
   home_play_ready: "{name} est prête. Jouez ici, avec une manette ou le clavier.",
+  theme_light_hint: "Couleurs de jour, lisibilité élevée.",
+  theme_dark_hint: "Par défaut. Légère élévation des surfaces, contraste équilibré.",
+  theme_peach_hint: "Un clair plus chaud : fenêtre crème, accent pêche brûlée.",
+  theme_oled_hint: "Sombre sur noir pur, pour que les pixels d'un écran OLED restent éteints.",
+  ui_scale_default_word: "par défaut",
+  theme_system_hint: "Clair ou sombre, comme cet appareil.",
 };
 
 export default fr;

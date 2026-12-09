@@ -2529,6 +2529,12 @@ const tr: Translations = {
   home_play_pitch: "PS4'ini tam burada oyna: ekranı bu cihaza yayınlanır, kumanda, klavye veya dokunmayla oynanır.",
   home_needs_helper_short: "Yardımcı gerekli",
   home_play_ready: "{name} hazır. Burada bir kumanda ya da klavyeyle oyna.",
+  theme_light_hint: "Gündüz renkleri, yüksek okunabilirlik.",
+  theme_dark_hint: "Varsayılan. Hafif yüzey yükseltmesi, dengeli kontrast.",
+  theme_peach_hint: "Daha sıcak bir açık tema: krem pencere, yanık şeftali vurgu.",
+  theme_oled_hint: "Saf siyah üzerinde koyu tema; böylece OLED ekranın pikselleri kapalı kalır.",
+  ui_scale_default_word: "varsayılan",
+  theme_system_hint: "Bu cihaza göre açık ya da koyu.",
 };
 
 export default tr;

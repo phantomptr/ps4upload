@@ -2529,6 +2529,12 @@ const de: Translations = {
   home_play_pitch: "Spiele deine PS4 direkt hier: ihr Bild auf dieses Gerät gestreamt, gespielt mit Controller, Tastatur oder Touch.",
   home_needs_helper_short: "Braucht den Helfer",
   home_play_ready: "{name} ist bereit. Spiele hier, mit einem Controller oder der Tastatur.",
+  theme_light_hint: "Tageslichtfarben, hohe Lesbarkeit.",
+  theme_dark_hint: "Standard. Leichte Flächenanhebung, ausgewogener Kontrast.",
+  theme_peach_hint: "Ein wärmeres Hell: cremefarbenes Fenster, gebrannter Pfirsich als Akzent.",
+  theme_oled_hint: "Dunkel auf reinem Schwarz, damit die Pixel eines OLED-Bildschirms aus bleiben.",
+  ui_scale_default_word: "Standard",
+  theme_system_hint: "Hell oder dunkel, wie dieses Gerät.",
 };
 
 export default de;

@@ -2529,6 +2529,12 @@ const hi: Translations = {
   home_play_pitch: "अपना PS4 यहीं खेलें: उसकी स्क्रीन इस डिवाइस पर स्ट्रीम होती है, कंट्रोलर, कीबोर्ड या टच से खेलें।",
   home_needs_helper_short: "हेल्पर चाहिए",
   home_play_ready: "{name} तैयार है। यहीं कंट्रोलर या कीबोर्ड से खेलें।",
+  theme_light_hint: "दिन के रंग, उच्च पठनीयता।",
+  theme_dark_hint: "डिफ़ॉल्ट। सतहों की हल्की ऊँचाई, संतुलित कंट्रास्ट।",
+  theme_peach_hint: "ज़्यादा गर्म हल्का थीम: क्रीम विंडो, गहरा पीच एक्सेंट।",
+  theme_oled_hint: "शुद्ध काले पर गहरा थीम, ताकि OLED स्क्रीन के पिक्सेल बंद रहें।",
+  ui_scale_default_word: "डिफ़ॉल्ट",
+  theme_system_hint: "इस डिवाइस के अनुसार हल्का या गहरा।",
 };
 
 export default hi;

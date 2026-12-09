@@ -2529,6 +2529,12 @@ const hu: Translations = {
   home_play_pitch: "Játssz a PS4-öddel itt: a képe erre az eszközre streamelve, kontrollerrel, billentyűzettel vagy érintéssel.",
   home_needs_helper_short: "Kell hozzá a segéd",
   home_play_ready: "{name} készen áll. Játssz itt, kontrollerrel vagy billentyűzettel.",
+  theme_light_hint: "Nappali színek, magas olvashatóság.",
+  theme_dark_hint: "Alapértelmezett. Enyhe felületi kiemelés, kiegyensúlyozott kontraszt.",
+  theme_peach_hint: "Melegebb világos: krémszínű ablak, égetett barack kiemelőszín.",
+  theme_oled_hint: "Sötét tiszta feketén, így az OLED-kijelző képpontjai kikapcsolva maradnak.",
+  ui_scale_default_word: "alapértelmezett",
+  theme_system_hint: "Világos vagy sötét, az eszközt követve.",
 };
 
 export default hu;

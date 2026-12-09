@@ -5,23 +5,37 @@ import { CircleHelp, Loader2, type LucideIcon } from "lucide-react";
 import { ALL_NAV_ITEMS, HELP_ITEMS, navMoved } from "../layout/navItems";
 import { useTr } from "../state/lang";
 
+/** A panel: the raised glass surface every screen's content sits on, with a title (and an
+ *  optional icon) and the card's own actions on the right. */
 export function Card({
   title,
+  icon,
   actions,
   children,
   className,
 }: {
   title?: ReactNode;
+  icon?: LucideIcon;
   actions?: ReactNode;
   children: ReactNode;
   className?: string;
 }) {
   return (
-    <section className={clsx("surface-panel p-4 sm:p-5", className)}>
+    <section
+      className={clsx(
+        "elev-1 rounded-[var(--radius-panel)] border border-[var(--glass-edge)] bg-[var(--color-surface-raised)] p-4 sm:p-5",
+        className,
+      )}
+    >
       {(title || actions) && (
         <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          {title && <h2 className="text-base font-semibold">{title}</h2>}
-          {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+          {title && (
+            <h2 className="flex min-w-0 items-center gap-2 text-[0.9375rem] font-semibold tracking-[-0.01em]">
+              {icon && createElement(icon, { size: 16, "aria-hidden": true, className: "shrink-0 text-[var(--color-accent-bright)]" })}
+              <span className="min-w-0">{title}</span>
+            </h2>
+          )}
+          {actions && <div className="ms-auto flex max-w-full flex-wrap items-center gap-2">{actions}</div>}
         </header>
       )}
       {children}

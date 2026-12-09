@@ -2529,6 +2529,12 @@ const zhTW: Translations = {
   home_play_pitch: "就在這裡玩你的 PS4：畫面串流到這台裝置，用控制器、鍵盤或觸控來玩。",
   home_needs_helper_short: "需要助手程式",
   home_play_ready: "{name} 已就緒。在這裡用控制器或鍵盤遊玩。",
+  theme_light_hint: "日間配色，可讀性高。",
+  theme_dark_hint: "預設。表面略有層次，對比度均衡。",
+  theme_peach_hint: "更溫暖的淺色：奶油色視窗，焦桃色強調色。",
+  theme_oled_hint: "純黑背景上的深色主題，讓 OLED 螢幕的像素保持關閉。",
+  ui_scale_default_word: "預設",
+  theme_system_hint: "淺色或深色，跟隨此裝置。",
 };
 
 export default zhTW;

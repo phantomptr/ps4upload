@@ -487,8 +487,8 @@ test("Settings: arrange the sidebar and keep size and rest mode preferences", as
   await page.getByRole("tab", { name: "This app" }).click();
 
   // A bigger size grows the root font.
-  await page.getByTestId("ui-scale").selectOption("1.25");
-  expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe("20px");
+  await page.getByTestId("ui-scale").getByRole("button", { name: "125%" }).click();
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe("22.5px");
 
   await page.getByRole("tab", { name: "This PS4" }).click();
   await page.getByTestId("rest-after-jobs").check();

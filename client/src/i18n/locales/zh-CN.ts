@@ -2529,6 +2529,12 @@ const zhCN: Translations = {
   home_play_pitch: "就在这里玩你的 PS4：画面串流到这台设备，用手柄、键盘或触控来玩。",
   home_needs_helper_short: "需要助手程序",
   home_play_ready: "{name} 已就绪。在这里用手柄或键盘游玩。",
+  theme_light_hint: "日间配色，可读性高。",
+  theme_dark_hint: "默认。表面略有层次，对比度均衡。",
+  theme_peach_hint: "更温暖的浅色：奶油色窗口，焦桃色强调色。",
+  theme_oled_hint: "纯黑背景上的深色主题，让 OLED 屏幕的像素保持关闭。",
+  ui_scale_default_word: "默认",
+  theme_system_hint: "浅色或深色，跟随此设备。",
 };
 
 export default zhCN;

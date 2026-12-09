@@ -2529,6 +2529,12 @@ const ja: Translations = {
   home_play_pitch: "PS4 をここでプレイ：画面をこの端末に配信し、コントローラー、キーボード、タッチで遊べます。",
   home_needs_helper_short: "ヘルパーが必要です",
   home_play_ready: "{name} の準備ができました。ここでコントローラーかキーボードで遊べます。",
+  theme_light_hint: "日中向けの配色で、高い可読性。",
+  theme_dark_hint: "既定。わずかな面の立ち上がりとバランスの取れたコントラスト。",
+  theme_peach_hint: "より暖かいライト：クリーム色のウィンドウとバーントピーチのアクセント。",
+  theme_oled_hint: "純粋な黒の上のダークテーマ。OLED画面のピクセルを消灯したままにします。",
+  ui_scale_default_word: "既定",
+  theme_system_hint: "このデバイスに合わせてライトかダーク。",
 };
 
 export default ja;
