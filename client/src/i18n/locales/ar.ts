@@ -2723,6 +2723,23 @@ const ar: Translations = {
   audit_col_ps4: "PS4",
   audit_col_who: "بطلب من",
   audit_col_result: "النتيجة",
+  saves_usb_title: "محرك USB",
+  saves_usb_intro: "حفظ اللعب على محرك USB متصل بجهاز PS4، بالترتيب الذي يستخدمه النسخ إلى USB في PS4 نفسه (PS4/SAVEDATA). استعد واحدًا أو انسخ حفظ لعبة إلى المحرك. لم يُجرَّب على PS4 بعد.",
+  saves_usb_none: "لا يوجد محرك USB متصل بجهاز PS4.",
+  saves_usb_empty: "لا توجد حفظات في PS4/SAVEDATA على هذا المحرك.",
+  saves_usb_set: "{count} حفظ · {size}",
+  saves_usb_restore: "استعادة",
+  saves_usb_copy: "انسخ إلى {usb}",
+  saves_usb_restore_started: "تجري استعادة حفظ {game} من المحرك: راجع النشاط للتقدم.",
+  saves_usb_copy_started: "يجري نسخ حفظ {game} إلى {usb}: راجع النشاط للتقدم.",
+  saves_usb_skipped: "استُبعد المستخدمون بلا معرّف حساب: {count}.",
+  saves_pick_game: "اللعبة",
+  saves_account_note: "الحفظات مرتبطة بحساب: تعمل للحساب نفسه.",
+  saves_copy_title: "جهاز PS4 آخر",
+  saves_copy_intro: "انسخ حفظ لعبة إلى جهاز PS4 محفوظ آخر. يذهب حفظ كل مستخدم إلى المستخدم هناك بالحساب نفسه؛ ويحتاج ذلك المستخدم إلى حفظ للعبة مسبقًا. لم يُجرَّب على PS4 بعد.",
+  saves_copy_to: "إلى",
+  saves_copy_go: "انسخ الحفظ",
+  saves_copy_started: "يجري نسخ حفظ {game} إلى {name}: راجع النشاط للتقدم.",
 };
 
 export default ar;

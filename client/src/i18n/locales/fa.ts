@@ -2723,6 +2723,23 @@ const fa: Translations = {
   audit_col_ps4: "PS4",
   audit_col_who: "درخواست‌کننده",
   audit_col_result: "نتیجه",
+  saves_usb_title: "درایو USB",
+  saves_usb_intro: "ذخیره‌ها روی درایو USB وصل به PS4، با چیدمانی که کپی به USB خود PS4 استفاده می‌کند (PS4/SAVEDATA). یکی را بازگردانید یا ذخیره‌های یک بازی را روی درایو کپی کنید. هنوز روی PS4 آزمایش نشده است.",
+  saves_usb_none: "هیچ درایو USB به PS4 وصل نیست.",
+  saves_usb_empty: "در PS4/SAVEDATA این درایو ذخیره‌ای نیست.",
+  saves_usb_set: "{count} ذخیره · {size}",
+  saves_usb_restore: "بازگردانی",
+  saves_usb_copy: "کپی به {usb}",
+  saves_usb_restore_started: "ذخیره‌های {game} از درایو بازگردانده می‌شوند: پیشرفت را در فعالیت ببینید.",
+  saves_usb_copy_started: "ذخیره‌های {game} به {usb} کپی می‌شوند: پیشرفت را در فعالیت ببینید.",
+  saves_usb_skipped: "کاربران بدون شناسه حساب کنار گذاشته شدند: {count}.",
+  saves_pick_game: "بازی",
+  saves_account_note: "ذخیره‌ها متعلق به یک حساب‌اند: برای همان حساب بارگذاری می‌شوند.",
+  saves_copy_title: "یک PS4 دیگر",
+  saves_copy_intro: "ذخیره‌های یک بازی را به PS4 ذخیره‌شدهٔ دیگری کپی کنید. ذخیره‌های هر کاربر به کاربری با همان حساب در آنجا می‌رود؛ آن کاربر باید از قبل ذخیره‌ای از بازی داشته باشد. هنوز روی PS4 آزمایش نشده است.",
+  saves_copy_to: "به",
+  saves_copy_go: "کپی ذخیره‌ها",
+  saves_copy_started: "ذخیره‌های {game} به {name} کپی می‌شوند: پیشرفت را در فعالیت ببینید.",
 };
 
 export default fa;

@@ -562,6 +562,19 @@ for it, and never while a game runs. The helper writes under `/user/home` only i
 existing save folder; the Files operations (delete, rename, new folder) never touch saves. Checked
 on a PS4 Pro (9.00): a save restored over itself came back byte-identical.
 
+### Saves on a USB drive, and to another PS4
+
+The PS4's own Copy to USB layout: `<drive>/PS4/SAVEDATA/<account id, 16 hex>/<title folder>/` with
+`<name>` + `<name>.bin` per save (on the console: `sdimg_<name>` + `<name>.bin`). A save belongs to
+an account: it loads for the same account. Not tried on a PS4 yet.
+
+| Route | Answer |
+|---|---|
+| `GET /api/ps4/saves/usb?addr=` | `{"drives":[{"usb":"/mnt/usb0","titles":[{"account","folder","title_id","size","saves":[..]}]}]}` |
+| `POST /api/ps4/saves/usb/import` `{"addr","usb","account","folder","to_user"?}` | the restore's answer (read to a backup folder, then `saves/restore`); no user with that account and no `to_user`: 409 `no_matching_user` |
+| `POST /api/ps4/saves/usb/export` `{"addr","usb","title_id"}` | `{"ok":true,"folder","transfers":[ids],"skipped":[{"user","why"}]}` (a user without an account id is skipped) |
+| `POST /api/ps4/saves/copy-to` `{"addr","to","title_id"}` | the restore's answer on `to`; users matched by account id; none matched: 409 `no_matching_user` |
+
 ### Automatic save backups
 
 | Route | Answer |

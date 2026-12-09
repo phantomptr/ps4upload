@@ -2723,6 +2723,23 @@ const bn: Translations = {
   audit_col_ps4: "PS4",
   audit_col_who: "যে চেয়েছে",
   audit_col_result: "ফল",
+  saves_usb_title: "USB ড্রাইভ",
+  saves_usb_intro: "PS4-এ লাগানো USB ড্রাইভে সেভ, PS4-এর নিজস্ব USB-তে কপির বিন্যাসে (PS4/SAVEDATA)। একটি ফিরিয়ে আনুন, বা একটি গেমের সেভ ড্রাইভে কপি করুন। এখনও PS4-এ পরীক্ষা করা হয়নি।",
+  saves_usb_none: "PS4-এ কোনো USB ড্রাইভ লাগানো নেই।",
+  saves_usb_empty: "এই ড্রাইভের PS4/SAVEDATA-তে কোনো সেভ নেই।",
+  saves_usb_set: "{count}টি সেভ · {size}",
+  saves_usb_restore: "ফিরিয়ে আনুন",
+  saves_usb_copy: "{usb}-এ কপি করুন",
+  saves_usb_restore_started: "ড্রাইভ থেকে {game}-এর সেভ ফিরিয়ে আনা হচ্ছে: অগ্রগতি অ্যাক্টিভিটিতে দেখুন।",
+  saves_usb_copy_started: "{game}-এর সেভ {usb}-এ কপি হচ্ছে: অগ্রগতি অ্যাক্টিভিটিতে দেখুন।",
+  saves_usb_skipped: "অ্যাকাউন্ট আইডি ছাড়া ব্যবহারকারী বাদ: {count}।",
+  saves_pick_game: "গেম",
+  saves_account_note: "সেভ একটি অ্যাকাউন্টের: একই অ্যাকাউন্টে লোড হয়।",
+  saves_copy_title: "আরেকটি PS4",
+  saves_copy_intro: "একটি গেমের সেভ আরেকটি সংরক্ষিত PS4-এ কপি করুন। প্রতিটি ব্যবহারকারীর সেভ সেখানে একই অ্যাকাউন্টের ব্যবহারকারীর কাছে যায়; তার আগে থেকেই গেমের একটি সেভ লাগবে। এখনও PS4-এ পরীক্ষা করা হয়নি।",
+  saves_copy_to: "যেখানে",
+  saves_copy_go: "সেভ কপি করুন",
+  saves_copy_started: "{game}-এর সেভ {name}-এ কপি হচ্ছে: অগ্রগতি অ্যাক্টিভিটিতে দেখুন।",
 };
 
 export default bn;

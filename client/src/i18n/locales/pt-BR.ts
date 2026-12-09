@@ -2723,6 +2723,23 @@ const ptBR: Translations = {
   audit_col_ps4: "PS4",
   audit_col_who: "Pedido por",
   audit_col_result: "Resultado",
+  saves_usb_title: "Unidade USB",
+  saves_usb_intro: "Saves num pendrive ligado ao PS4, no formato da cópia para USB do próprio PS4 (PS4/SAVEDATA). Restaure um ou copie os saves de um jogo para o pendrive. Ainda não testado em um PS4.",
+  saves_usb_none: "Nenhum pendrive está ligado ao PS4.",
+  saves_usb_empty: "Não há saves em PS4/SAVEDATA neste pendrive.",
+  saves_usb_set: "{count} saves · {size}",
+  saves_usb_restore: "Restaurar",
+  saves_usb_copy: "Copiar para {usb}",
+  saves_usb_restore_started: "Restaurando os saves de {game} do pendrive: veja o progresso em Atividade.",
+  saves_usb_copy_started: "Copiando os saves de {game} para {usb}: veja o progresso em Atividade.",
+  saves_usb_skipped: "Usuários sem ID de conta ficaram de fora: {count}.",
+  saves_pick_game: "Jogo",
+  saves_account_note: "Os saves pertencem a uma conta: carregam para a mesma conta.",
+  saves_copy_title: "Outro PS4",
+  saves_copy_intro: "Copie os saves de um jogo para outro PS4 salvo. Os de cada usuário vão para o usuário de lá com a mesma conta; esse usuário já precisa ter um save do jogo. Ainda não testado em um PS4.",
+  saves_copy_to: "Para",
+  saves_copy_go: "Copiar saves",
+  saves_copy_started: "Copiando os saves de {game} para {name}: veja o progresso em Atividade.",
 };
 
 export default ptBR;

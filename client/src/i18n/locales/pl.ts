@@ -2723,6 +2723,23 @@ const pl: Translations = {
   audit_col_ps4: "PS4",
   audit_col_who: "Zlecił",
   audit_col_result: "Wynik",
+  saves_usb_title: "Dysk USB",
+  saves_usb_intro: "Zapisy na dysku USB podłączonym do PS4, w układzie kopii na USB samej PS4 (PS4/SAVEDATA). Przywróć jeden albo skopiuj zapisy gry na dysk. Jeszcze nie testowane na PS4.",
+  saves_usb_none: "Do PS4 nie podłączono dysku USB.",
+  saves_usb_empty: "Brak zapisów w PS4/SAVEDATA na tym dysku.",
+  saves_usb_set: "{count} zapisów · {size}",
+  saves_usb_restore: "Przywróć",
+  saves_usb_copy: "Kopiuj do {usb}",
+  saves_usb_restore_started: "Przywracanie zapisów {game} z dysku: postęp w Aktywności.",
+  saves_usb_copy_started: "Kopiowanie zapisów {game} do {usb}: postęp w Aktywności.",
+  saves_usb_skipped: "Pominięto użytkowników bez ID konta: {count}.",
+  saves_pick_game: "Gra",
+  saves_account_note: "Zapisy należą do konta: wczytują się dla tego samego konta.",
+  saves_copy_title: "Inna PS4",
+  saves_copy_intro: "Skopiuj zapisy gry na inną zapisaną PS4. Zapisy każdego użytkownika trafiają do użytkownika z tym samym kontem; musi on mieć już zapis tej gry. Jeszcze nie testowane na PS4.",
+  saves_copy_to: "Do",
+  saves_copy_go: "Kopiuj zapisy",
+  saves_copy_started: "Kopiowanie zapisów {game} na {name}: postęp w Aktywności.",
 };
 
 export default pl;

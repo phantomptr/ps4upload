@@ -2723,6 +2723,23 @@ const fr: Translations = {
   audit_col_ps4: "PS4",
   audit_col_who: "Demandé par",
   audit_col_result: "Résultat",
+  saves_usb_title: "Clé USB",
+  saves_usb_intro: "Les sauvegardes d'une clé USB branchée à la PS4, rangées comme le fait la copie sur USB de la PS4 (PS4/SAVEDATA). Restaurez-en une ou copiez les sauvegardes d'un jeu sur la clé. Pas encore essayé sur une PS4.",
+  saves_usb_none: "Aucune clé USB n'est branchée à la PS4.",
+  saves_usb_empty: "Aucune sauvegarde dans PS4/SAVEDATA sur cette clé.",
+  saves_usb_set: "{count} sauvegardes · {size}",
+  saves_usb_restore: "Restaurer",
+  saves_usb_copy: "Copier vers {usb}",
+  saves_usb_restore_started: "Restauration des sauvegardes de {game} depuis la clé : progression dans Activité.",
+  saves_usb_copy_started: "Copie des sauvegardes de {game} vers {usb} : progression dans Activité.",
+  saves_usb_skipped: "Utilisateurs sans ID de compte laissés de côté : {count}.",
+  saves_pick_game: "Jeu",
+  saves_account_note: "Les sauvegardes appartiennent à un compte : elles se chargent pour le même compte.",
+  saves_copy_title: "Une autre PS4",
+  saves_copy_intro: "Copiez les sauvegardes d'un jeu vers une autre PS4 enregistrée. Celles de chaque utilisateur vont à l'utilisateur de là-bas ayant le même compte ; il doit déjà avoir une sauvegarde du jeu. Pas encore essayé sur une PS4.",
+  saves_copy_to: "Vers",
+  saves_copy_go: "Copier les sauvegardes",
+  saves_copy_started: "Copie des sauvegardes de {game} vers {name} : progression dans Activité.",
 };
 
 export default fr;

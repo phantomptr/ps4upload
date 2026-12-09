@@ -2723,6 +2723,23 @@ const it: Translations = {
   audit_col_ps4: "PS4",
   audit_col_who: "Chiesto da",
   audit_col_result: "Esito",
+  saves_usb_title: "Unità USB",
+  saves_usb_intro: "I salvataggi su un'unità USB collegata alla PS4, nella struttura che usa la copia su USB della PS4 (PS4/SAVEDATA). Ripristinane uno o copia i salvataggi di un gioco sull'unità. Non ancora provato su una PS4.",
+  saves_usb_none: "Nessuna unità USB collegata alla PS4.",
+  saves_usb_empty: "Nessun salvataggio in PS4/SAVEDATA su questa unità.",
+  saves_usb_set: "{count} salvataggi · {size}",
+  saves_usb_restore: "Ripristina",
+  saves_usb_copy: "Copia in {usb}",
+  saves_usb_restore_started: "Ripristino dei salvataggi di {game} dall'unità: avanzamento in Attività.",
+  saves_usb_copy_started: "Copia dei salvataggi di {game} in {usb}: avanzamento in Attività.",
+  saves_usb_skipped: "Utenti senza ID account esclusi: {count}.",
+  saves_pick_game: "Gioco",
+  saves_account_note: "I salvataggi appartengono a un account: si caricano per lo stesso account.",
+  saves_copy_title: "Un'altra PS4",
+  saves_copy_intro: "Copia i salvataggi di un gioco su un'altra PS4 salvata. Quelli di ogni utente vanno all'utente con lo stesso account; quell'utente deve avere già un salvataggio del gioco. Non ancora provato su una PS4.",
+  saves_copy_to: "A",
+  saves_copy_go: "Copia salvataggi",
+  saves_copy_started: "Copia dei salvataggi di {game} su {name}: avanzamento in Attività.",
 };
 
 export default it;

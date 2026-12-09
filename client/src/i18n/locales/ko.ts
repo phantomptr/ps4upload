@@ -2723,6 +2723,23 @@ const ko: Translations = {
   audit_col_ps4: "PS4",
   audit_col_who: "요청",
   audit_col_result: "결과",
+  saves_usb_title: "USB 드라이브",
+  saves_usb_intro: "PS4에 꽂은 USB 드라이브의 세이브(PS4 자체 USB 복사와 같은 PS4/SAVEDATA 구조). 하나를 복원하거나 게임의 세이브를 드라이브에 복사하세요. 아직 PS4에서 시험하지 않았습니다.",
+  saves_usb_none: "PS4에 꽂힌 USB 드라이브가 없습니다.",
+  saves_usb_empty: "이 드라이브의 PS4/SAVEDATA에 세이브가 없습니다.",
+  saves_usb_set: "세이브 {count}개 · {size}",
+  saves_usb_restore: "복원",
+  saves_usb_copy: "{usb}에 복사",
+  saves_usb_restore_started: "드라이브에서 {game}의 세이브를 복원하는 중: 진행 상황은 활동에서 보세요.",
+  saves_usb_copy_started: "{game}의 세이브를 {usb}에 복사하는 중: 진행 상황은 활동에서 보세요.",
+  saves_usb_skipped: "계정 ID 없는 사용자 제외: {count}",
+  saves_pick_game: "게임",
+  saves_account_note: "세이브는 계정에 속합니다: 같은 계정에서 불러옵니다.",
+  saves_copy_title: "다른 PS4",
+  saves_copy_intro: "게임의 세이브를 저장된 다른 PS4로 복사합니다. 각 사용자의 세이브는 그쪽의 같은 계정 사용자에게 가며, 그 사용자에게 이미 게임 세이브가 있어야 합니다. 아직 PS4에서 시험하지 않았습니다.",
+  saves_copy_to: "대상",
+  saves_copy_go: "세이브 복사",
+  saves_copy_started: "{game}의 세이브를 {name}에 복사하는 중: 진행 상황은 활동에서 보세요.",
 };
 
 export default ko;

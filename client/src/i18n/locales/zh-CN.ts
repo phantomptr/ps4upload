@@ -2723,6 +2723,23 @@ const zhCN: Translations = {
   audit_col_ps4: "PS4",
   audit_col_who: "发起方",
   audit_col_result: "结果",
+  saves_usb_title: "USB 驱动器",
+  saves_usb_intro: "插在 PS4 上的 USB 驱动器里的存档，采用 PS4 自带“复制到 USB”的结构（PS4/SAVEDATA）。可恢复其中一个，或把某个游戏的存档复制到驱动器。尚未在 PS4 上测试。",
+  saves_usb_none: "PS4 上没有插 USB 驱动器。",
+  saves_usb_empty: "此驱动器的 PS4/SAVEDATA 中没有存档。",
+  saves_usb_set: "{count} 个存档 · {size}",
+  saves_usb_restore: "恢复",
+  saves_usb_copy: "复制到 {usb}",
+  saves_usb_restore_started: "正在从驱动器恢复 {game} 的存档：进度见“活动”。",
+  saves_usb_copy_started: "正在把 {game} 的存档复制到 {usb}：进度见“活动”。",
+  saves_usb_skipped: "已跳过没有账户 ID 的用户：{count}。",
+  saves_pick_game: "游戏",
+  saves_account_note: "存档属于某个账户：同一账户才能读取。",
+  saves_copy_title: "另一台 PS4",
+  saves_copy_intro: "把某游戏的存档复制到另一台已保存的 PS4。每个用户的存档会到那边同一账户的用户；该用户需已有这个游戏的存档。尚未在 PS4 上测试。",
+  saves_copy_to: "目标",
+  saves_copy_go: "复制存档",
+  saves_copy_started: "正在把 {game} 的存档复制到 {name}：进度见“活动”。",
 };
 
 export default zhCN;

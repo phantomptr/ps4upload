@@ -2723,6 +2723,23 @@ const vi: Translations = {
   audit_col_ps4: "PS4",
   audit_col_who: "Ai yêu cầu",
   audit_col_result: "Kết quả",
+  saves_usb_title: "Ổ USB",
+  saves_usb_intro: "Bản lưu trên ổ USB cắm vào PS4, theo cấu trúc chức năng sao chép sang USB của chính PS4 (PS4/SAVEDATA). Khôi phục một bản, hoặc chép bản lưu của trò chơi sang ổ. Chưa thử trên PS4.",
+  saves_usb_none: "Không có ổ USB nào cắm vào PS4.",
+  saves_usb_empty: "Không có bản lưu trong PS4/SAVEDATA trên ổ này.",
+  saves_usb_set: "{count} bản lưu · {size}",
+  saves_usb_restore: "Khôi phục",
+  saves_usb_copy: "Chép sang {usb}",
+  saves_usb_restore_started: "Đang khôi phục bản lưu của {game} từ ổ: xem tiến độ ở Hoạt động.",
+  saves_usb_copy_started: "Đang chép bản lưu của {game} sang {usb}: xem tiến độ ở Hoạt động.",
+  saves_usb_skipped: "Đã bỏ qua người dùng không có ID tài khoản: {count}.",
+  saves_pick_game: "Trò chơi",
+  saves_account_note: "Bản lưu thuộc về một tài khoản: tải được với cùng tài khoản.",
+  saves_copy_title: "PS4 khác",
+  saves_copy_intro: "Chép bản lưu của trò chơi sang PS4 đã lưu khác. Bản lưu của mỗi người dùng đến người dùng bên kia có cùng tài khoản; người đó phải có sẵn bản lưu của trò chơi. Chưa thử trên PS4.",
+  saves_copy_to: "Đến",
+  saves_copy_go: "Chép bản lưu",
+  saves_copy_started: "Đang chép bản lưu của {game} sang {name}: xem tiến độ ở Hoạt động.",
 };
 
 export default vi;

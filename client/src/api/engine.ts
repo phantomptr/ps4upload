@@ -1502,6 +1502,11 @@ export async function restoreSaves(
       ...opts,
     }),
   );
+  return parseRestore(json, titleId);
+}
+
+/** A restore's answer (saves/restore, saves/usb/import, saves/copy-to). */
+function parseRestore(json: Record<string, unknown>, titleId: string): SaveRestore {
   const strings = (v: unknown): string[] =>
     Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x !== "") : [];
   const skipped: { user: string; why: string }[] = [];
@@ -3690,6 +3695,91 @@ export async function getAuditLog(limit = 500, opts?: RequestOptions): Promise<A
     });
   }
   return out;
+}
+
+/** A save set on a USB drive in the PS4's own layout (PS4/SAVEDATA/<account>/<folder>). */
+export interface UsbSaveSet {
+  account: string;
+  folder: string;
+  titleId: string;
+  size: number;
+  saves: number;
+}
+
+export async function listUsbSaves(addr: string, opts?: RequestOptions): Promise<{ usb: string; sets: UsbSaveSet[] }[]> {
+  const json = obj(await request(`/api/ps4/saves/usb?addr=${q(addr)}`, { timeoutMs: 60000, ...opts }));
+  const out: { usb: string; sets: UsbSaveSet[] }[] = [];
+  for (const d of Array.isArray(json.drives) ? json.drives : []) {
+    const o = obj(d);
+    const usb = str(o, "usb");
+    if (!usb) continue;
+    const sets: UsbSaveSet[] = [];
+    for (const t of Array.isArray(o.titles) ? o.titles : []) {
+      const x = obj(t);
+      const account = str(x, "account");
+      const folder = str(x, "folder");
+      if (!account || !folder) continue;
+      sets.push({
+        account,
+        folder,
+        titleId: str(x, "title_id") ?? folder.slice(0, 9),
+        size: num(x.size),
+        saves: Array.isArray(x.saves) ? x.saves.length : 0,
+      });
+    }
+    out.push({ usb, sets });
+  }
+  return out;
+}
+
+/** Restores a USB save set onto this PS4 (the user with that account, or `toUser`). */
+export async function importUsbSave(
+  addr: string,
+  set: { usb: string; account: string; folder: string; titleId: string },
+  toUser?: string,
+  opts?: RequestOptions,
+): Promise<SaveRestore> {
+  const json = obj(
+    await request("/api/ps4/saves/usb/import", {
+      method: "POST",
+      json: { addr, usb: set.usb, account: set.account, folder: set.folder, ...(toUser ? { to_user: toUser } : {}) },
+      timeoutMs: 600000,
+      ...opts,
+    }),
+  );
+  return parseRestore(json, set.titleId);
+}
+
+/** Copies a game's saves to a USB drive in the PS4's layout; the uploads to follow. */
+export async function exportSavesToUsb(
+  addr: string,
+  usb: string,
+  titleId: string,
+  opts?: RequestOptions,
+): Promise<{ transfers: string[]; skipped: number }> {
+  const json = obj(
+    await request("/api/ps4/saves/usb/export", {
+      method: "POST",
+      json: { addr, usb, title_id: titleId },
+      timeoutMs: 600000,
+      ...opts,
+    }),
+  );
+  const transfers = Array.isArray(json.transfers) ? json.transfers.filter((x): x is string => typeof x === "string") : [];
+  return { transfers, skipped: Array.isArray(json.skipped) ? json.skipped.length : 0 };
+}
+
+/** Copies a game's saves from `addr` to the PS4 at `to`, users matched by account. */
+export async function copySavesTo(addr: string, to: string, titleId: string, opts?: RequestOptions): Promise<SaveRestore> {
+  const json = obj(
+    await request("/api/ps4/saves/copy-to", {
+      method: "POST",
+      json: { addr, to, title_id: titleId },
+      timeoutMs: 600000,
+      ...opts,
+    }),
+  );
+  return parseRestore(json, titleId);
 }
 
 // ---------------------------------------------------------------- Copy, move, permissions, text files

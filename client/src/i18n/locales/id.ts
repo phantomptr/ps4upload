@@ -2723,6 +2723,23 @@ const id: Translations = {
   audit_col_ps4: "PS4",
   audit_col_who: "Diminta oleh",
   audit_col_result: "Hasil",
+  saves_usb_title: "Drive USB",
+  saves_usb_intro: "Simpanan di drive USB yang tercolok ke PS4, dengan susunan salin ke USB milik PS4 (PS4/SAVEDATA). Pulihkan satu, atau salin simpanan game ke drive. Belum dicoba di PS4.",
+  saves_usb_none: "Tidak ada drive USB yang tercolok ke PS4.",
+  saves_usb_empty: "Tidak ada simpanan di PS4/SAVEDATA pada drive ini.",
+  saves_usb_set: "{count} simpanan · {size}",
+  saves_usb_restore: "Pulihkan",
+  saves_usb_copy: "Salin ke {usb}",
+  saves_usb_restore_started: "Memulihkan simpanan {game} dari drive: lihat Aktivitas untuk progres.",
+  saves_usb_copy_started: "Menyalin simpanan {game} ke {usb}: lihat Aktivitas untuk progres.",
+  saves_usb_skipped: "Pengguna tanpa ID akun dilewati: {count}.",
+  saves_pick_game: "Game",
+  saves_account_note: "Simpanan milik satu akun: dimuat untuk akun yang sama.",
+  saves_copy_title: "PS4 lain",
+  saves_copy_intro: "Salin simpanan game ke PS4 tersimpan lain. Simpanan tiap pengguna masuk ke pengguna di sana dengan akun yang sama; pengguna itu harus sudah punya simpanan game tersebut. Belum dicoba di PS4.",
+  saves_copy_to: "Ke",
+  saves_copy_go: "Salin simpanan",
+  saves_copy_started: "Menyalin simpanan {game} ke {name}: lihat Aktivitas untuk progres.",
 };
 
 export default id;

@@ -2723,6 +2723,23 @@ const zhTW: Translations = {
   audit_col_ps4: "PS4",
   audit_col_who: "發起方",
   audit_col_result: "結果",
+  saves_usb_title: "USB 磁碟",
+  saves_usb_intro: "插在 PS4 上的 USB 磁碟裡的存檔，採用 PS4 內建「複製到 USB」的結構（PS4/SAVEDATA）。可還原其中一個，或把某個遊戲的存檔複製到磁碟。尚未在 PS4 上測試。",
+  saves_usb_none: "PS4 上沒有插 USB 磁碟。",
+  saves_usb_empty: "此磁碟的 PS4/SAVEDATA 中沒有存檔。",
+  saves_usb_set: "{count} 個存檔 · {size}",
+  saves_usb_restore: "還原",
+  saves_usb_copy: "複製到 {usb}",
+  saves_usb_restore_started: "正在從磁碟還原 {game} 的存檔：進度見「活動」。",
+  saves_usb_copy_started: "正在把 {game} 的存檔複製到 {usb}：進度見「活動」。",
+  saves_usb_skipped: "已略過沒有帳號 ID 的使用者：{count}。",
+  saves_pick_game: "遊戲",
+  saves_account_note: "存檔屬於某個帳號：同一帳號才能讀取。",
+  saves_copy_title: "另一台 PS4",
+  saves_copy_intro: "把某遊戲的存檔複製到另一台已儲存的 PS4。每個使用者的存檔會到那邊同一帳號的使用者；該使用者需已有這個遊戲的存檔。尚未在 PS4 上測試。",
+  saves_copy_to: "目標",
+  saves_copy_go: "複製存檔",
+  saves_copy_started: "正在把 {game} 的存檔複製到 {name}：進度見「活動」。",
 };
 
 export default zhTW;

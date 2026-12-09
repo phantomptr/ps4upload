@@ -48,7 +48,7 @@ pub fn is_user_dir(name: &str) -> bool {
 }
 
 /// A save name becomes part of two file names on the computer running the engine.
-fn save_name_ok(name: &str) -> bool {
+pub(crate) fn save_name_ok(name: &str) -> bool {
     if name.is_empty()
         || name.ends_with(['.', ' '])
         || name
@@ -99,7 +99,7 @@ pub fn group_saves(files: &[(String, u64)]) -> Vec<Save> {
     out
 }
 
-async fn list_dir(
+pub(crate) async fn list_dir(
     c: &Client,
     addr: &str,
     path: &str,
@@ -118,7 +118,7 @@ async fn list_dir(
     }
 }
 
-async fn collect(
+pub(crate) async fn collect(
     c: &Client,
     addr: &str,
     only: Option<&str>,
@@ -195,7 +195,7 @@ pub struct BackupBody {
 }
 
 /// Copies one console file to `to`. A half missing from the PS4 leaves no empty file.
-async fn copy_file(
+pub(crate) async fn copy_file(
     c: &Client,
     addr: &str,
     from: &str,
@@ -505,10 +505,10 @@ async fn write_backup(
 #[derive(Deserialize)]
 pub struct RestoreBody {
     #[serde(alias = "host", alias = "console")]
-    addr: Option<String>,
-    title_id: Option<String>,
+    pub(crate) addr: Option<String>,
+    pub(crate) title_id: Option<String>,
     /// A backup folder made by `saves/backup` (holding `<user>/sdimg_*` and `<user>/*.bin`).
-    folder: Option<String>,
+    pub(crate) folder: Option<String>,
 }
 
 /// The game a backup folder holds saves of: `title_id` in its `backup.json`, else the name of the

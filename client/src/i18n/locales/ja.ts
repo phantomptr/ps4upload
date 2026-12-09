@@ -2723,6 +2723,23 @@ const ja: Translations = {
   audit_col_ps4: "PS4",
   audit_col_who: "依頼元",
   audit_col_result: "結果",
+  saves_usb_title: "USB ドライブ",
+  saves_usb_intro: "PS4 に挿した USB ドライブのセーブ（PS4 本体の USB コピーと同じ PS4/SAVEDATA 構成）。復元するか、ゲームのセーブをドライブにコピーします。PS4 ではまだ試していません。",
+  saves_usb_none: "PS4 に USB ドライブが挿さっていません。",
+  saves_usb_empty: "このドライブの PS4/SAVEDATA にセーブはありません。",
+  saves_usb_set: "セーブ {count} 件 · {size}",
+  saves_usb_restore: "復元",
+  saves_usb_copy: "{usb} にコピー",
+  saves_usb_restore_started: "ドライブから {game} のセーブを復元中です。進み具合はアクティビティで確認できます。",
+  saves_usb_copy_started: "{game} のセーブを {usb} にコピー中です。進み具合はアクティビティで確認できます。",
+  saves_usb_skipped: "アカウント ID のないユーザーは除外: {count}",
+  saves_pick_game: "ゲーム",
+  saves_account_note: "セーブはアカウントに紐づきます。同じアカウントで読み込めます。",
+  saves_copy_title: "別の PS4",
+  saves_copy_intro: "ゲームのセーブを保存済みの別の PS4 にコピーします。各ユーザーのセーブは向こうの同じアカウントのユーザーへ。そのユーザーにはゲームのセーブが既に必要です。PS4 ではまだ試していません。",
+  saves_copy_to: "コピー先",
+  saves_copy_go: "セーブをコピー",
+  saves_copy_started: "{game} のセーブを {name} にコピー中です。進み具合はアクティビティで確認できます。",
 };
 
 export default ja;

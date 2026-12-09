@@ -2723,6 +2723,23 @@ const hi: Translations = {
   audit_col_ps4: "PS4",
   audit_col_who: "किसने कहा",
   audit_col_result: "नतीजा",
+  saves_usb_title: "USB ड्राइव",
+  saves_usb_intro: "PS4 में लगी USB ड्राइव पर सेव, PS4 की अपनी USB कॉपी वाली व्यवस्था में (PS4/SAVEDATA)। कोई एक वापस लाएँ, या किसी गेम के सेव ड्राइव पर कॉपी करें। अभी PS4 पर आज़माया नहीं गया।",
+  saves_usb_none: "PS4 में कोई USB ड्राइव नहीं लगी है।",
+  saves_usb_empty: "इस ड्राइव के PS4/SAVEDATA में कोई सेव नहीं।",
+  saves_usb_set: "{count} सेव · {size}",
+  saves_usb_restore: "पुनर्स्थापित करें",
+  saves_usb_copy: "{usb} पर कॉपी करें",
+  saves_usb_restore_started: "ड्राइव से {game} के सेव वापस लाए जा रहे हैं: प्रगति गतिविधि में देखें।",
+  saves_usb_copy_started: "{game} के सेव {usb} पर कॉपी हो रहे हैं: प्रगति गतिविधि में देखें।",
+  saves_usb_skipped: "बिना अकाउंट ID वाले उपयोगकर्ता छोड़े गए: {count}।",
+  saves_pick_game: "गेम",
+  saves_account_note: "सेव किसी अकाउंट के होते हैं: उसी अकाउंट के लिए लोड होते हैं।",
+  saves_copy_title: "दूसरा PS4",
+  saves_copy_intro: "किसी गेम के सेव दूसरे सहेजे गए PS4 पर कॉपी करें। हर उपयोगकर्ता के सेव वहाँ उसी अकाउंट वाले उपयोगकर्ता को जाते हैं; उसके पास पहले से गेम का सेव होना चाहिए। अभी PS4 पर आज़माया नहीं गया।",
+  saves_copy_to: "कहाँ",
+  saves_copy_go: "सेव कॉपी करें",
+  saves_copy_started: "{game} के सेव {name} पर कॉपी हो रहे हैं: प्रगति गतिविधि में देखें।",
 };
 
 export default hi;

@@ -45,6 +45,7 @@ import {
   restoreStartFolder,
   type SaveGroup,
 } from "../lib/saves";
+import { SavesCopyCard, SavesUsbCard } from "../components/SavesElsewhere";
 import { useTr, type Translator } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
 
@@ -92,6 +93,8 @@ export default function Saves() {
           <ConsoleLine name={ps4.name} addr={ps4.addr} />
           <AutoBackupCard key={`auto-${ps4.addr}`} addr={ps4.addr} />
           <SavesView key={ps4.addr} addr={ps4.addr} />
+          <SavesUsbCard key={`usb-${ps4.addr}`} addr={ps4.addr} />
+          <SavesCopyCard key={`copy-${ps4.addr}`} addr={ps4.addr} />
         </>
       ) : (
         <NeedConsole />

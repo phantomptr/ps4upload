@@ -2723,6 +2723,23 @@ const ru: Translations = {
   audit_col_ps4: "PS4",
   audit_col_who: "Кто",
   audit_col_result: "Итог",
+  saves_usb_title: "USB-накопитель",
+  saves_usb_intro: "Сохранения на USB-накопителе, подключённом к PS4, в структуре копирования на USB самой PS4 (PS4/SAVEDATA). Восстановите одно или скопируйте сохранения игры на накопитель. На PS4 ещё не проверено.",
+  saves_usb_none: "К PS4 не подключён USB-накопитель.",
+  saves_usb_empty: "На этом накопителе нет сохранений в PS4/SAVEDATA.",
+  saves_usb_set: "{count} сохр. · {size}",
+  saves_usb_restore: "Восстановить",
+  saves_usb_copy: "Копировать в {usb}",
+  saves_usb_restore_started: "Восстанавливаем сохранения {game} с накопителя: ход — в «Активности».",
+  saves_usb_copy_started: "Копируем сохранения {game} в {usb}: ход — в «Активности».",
+  saves_usb_skipped: "Пропущено пользователей без ID аккаунта: {count}.",
+  saves_pick_game: "Игра",
+  saves_account_note: "Сохранения привязаны к аккаунту: загружаются для того же аккаунта.",
+  saves_copy_title: "Другая PS4",
+  saves_copy_intro: "Скопируйте сохранения игры на другую сохранённую PS4. Сохранения каждого пользователя попадут к пользователю с тем же аккаунтом; у него уже должно быть сохранение этой игры. На PS4 ещё не проверено.",
+  saves_copy_to: "Куда",
+  saves_copy_go: "Копировать сохранения",
+  saves_copy_started: "Копируем сохранения {game} на {name}: ход — в «Активности».",
 };
 
 export default ru;

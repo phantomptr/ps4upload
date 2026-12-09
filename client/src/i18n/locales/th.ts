@@ -2723,6 +2723,23 @@ const th: Translations = {
   audit_col_ps4: "PS4",
   audit_col_who: "ผู้สั่ง",
   audit_col_result: "ผลลัพธ์",
+  saves_usb_title: "ไดรฟ์ USB",
+  saves_usb_intro: "เซฟบนไดรฟ์ USB ที่เสียบกับ PS4 ในรูปแบบเดียวกับการคัดลอกไป USB ของ PS4 เอง (PS4/SAVEDATA) กู้คืนชุดหนึ่ง หรือคัดลอกเซฟของเกมลงไดรฟ์ ยังไม่ได้ลองบน PS4",
+  saves_usb_none: "ไม่มีไดรฟ์ USB เสียบอยู่กับ PS4",
+  saves_usb_empty: "ไม่มีเซฟใน PS4/SAVEDATA บนไดรฟ์นี้",
+  saves_usb_set: "{count} เซฟ · {size}",
+  saves_usb_restore: "กู้คืน",
+  saves_usb_copy: "คัดลอกไป {usb}",
+  saves_usb_restore_started: "กำลังกู้คืนเซฟของ {game} จากไดรฟ์: ดูความคืบหน้าในกิจกรรม",
+  saves_usb_copy_started: "กำลังคัดลอกเซฟของ {game} ไป {usb}: ดูความคืบหน้าในกิจกรรม",
+  saves_usb_skipped: "ข้ามผู้ใช้ที่ไม่มีรหัสบัญชี: {count}",
+  saves_pick_game: "เกม",
+  saves_account_note: "เซฟผูกกับบัญชี: โหลดได้กับบัญชีเดียวกัน",
+  saves_copy_title: "PS4 อีกเครื่อง",
+  saves_copy_intro: "คัดลอกเซฟของเกมไปยัง PS4 ที่บันทึกไว้อีกเครื่อง เซฟของแต่ละผู้ใช้จะไปยังผู้ใช้ที่มีบัญชีเดียวกัน ผู้ใช้นั้นต้องมีเซฟของเกมอยู่แล้ว ยังไม่ได้ลองบน PS4",
+  saves_copy_to: "ไปยัง",
+  saves_copy_go: "คัดลอกเซฟ",
+  saves_copy_started: "กำลังคัดลอกเซฟของ {game} ไปยัง {name}: ดูความคืบหน้าในกิจกรรม",
 };
 
 export default th;

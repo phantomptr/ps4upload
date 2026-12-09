@@ -2730,6 +2730,23 @@ const en: Translations = {
   audit_col_ps4: "PS4",
   audit_col_who: "Asked by",
   audit_col_result: "Result",
+  saves_usb_title: "USB drive",
+  saves_usb_intro: "Saves on a USB drive plugged into the PS4, in the layout the PS4's own Copy to USB uses (PS4/SAVEDATA). Restore one, or copy a game's saves onto the drive. Not tried on a PS4 yet.",
+  saves_usb_none: "No USB drive is plugged into the PS4.",
+  saves_usb_empty: "No saves in PS4/SAVEDATA on this drive.",
+  saves_usb_set: "{count} saves · {size}",
+  saves_usb_restore: "Restore",
+  saves_usb_copy: "Copy to {usb}",
+  saves_usb_restore_started: "Restoring {game}'s saves from the drive: see Activity for progress.",
+  saves_usb_copy_started: "Copying {game}'s saves to {usb}: see Activity for progress.",
+  saves_usb_skipped: "Users without an account ID were left out: {count}.",
+  saves_pick_game: "Game",
+  saves_account_note: "Saves belong to an account: they load for the same account.",
+  saves_copy_title: "Another PS4",
+  saves_copy_intro: "Copy a game's saves to another saved PS4. Each user's saves go to the user there with the same account; that user needs a save of the game already. Not tried on a PS4 yet.",
+  saves_copy_to: "To",
+  saves_copy_go: "Copy saves",
+  saves_copy_started: "Copying {game}'s saves to {name}: see Activity for progress.",
 };
 
 export default en;

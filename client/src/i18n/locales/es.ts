@@ -2723,6 +2723,23 @@ const es: Translations = {
   audit_col_ps4: "PS4",
   audit_col_who: "Pedido por",
   audit_col_result: "Resultado",
+  saves_usb_title: "Unidad USB",
+  saves_usb_intro: "Partidas en una unidad USB conectada a la PS4, con la estructura que usa la copia a USB de la propia PS4 (PS4/SAVEDATA). Restaura una o copia las partidas de un juego a la unidad. Aún no probado en una PS4.",
+  saves_usb_none: "No hay ninguna unidad USB conectada a la PS4.",
+  saves_usb_empty: "No hay partidas en PS4/SAVEDATA en esta unidad.",
+  saves_usb_set: "{count} partidas · {size}",
+  saves_usb_restore: "Restaurar",
+  saves_usb_copy: "Copiar a {usb}",
+  saves_usb_restore_started: "Restaurando las partidas de {game} desde la unidad: el progreso, en Actividad.",
+  saves_usb_copy_started: "Copiando las partidas de {game} a {usb}: el progreso, en Actividad.",
+  saves_usb_skipped: "Usuarios sin ID de cuenta omitidos: {count}.",
+  saves_pick_game: "Juego",
+  saves_account_note: "Las partidas pertenecen a una cuenta: cargan para la misma cuenta.",
+  saves_copy_title: "Otra PS4",
+  saves_copy_intro: "Copia las partidas de un juego a otra PS4 guardada. Las de cada usuario van al usuario de allí con la misma cuenta; ese usuario necesita ya una partida del juego. Aún no probado en una PS4.",
+  saves_copy_to: "A",
+  saves_copy_go: "Copiar partidas",
+  saves_copy_started: "Copiando las partidas de {game} a {name}: el progreso, en Actividad.",
 };
 
 export default es;

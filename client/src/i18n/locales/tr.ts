@@ -2723,6 +2723,23 @@ const tr: Translations = {
   audit_col_ps4: "PS4",
   audit_col_who: "İsteyen",
   audit_col_result: "Sonuç",
+  saves_usb_title: "USB sürücü",
+  saves_usb_intro: "PS4'e takılı USB sürücüdeki kayıtlar, PS4'ün kendi USB'ye kopyalamasının düzeninde (PS4/SAVEDATA). Birini geri yükle ya da bir oyunun kayıtlarını sürücüye kopyala. Henüz bir PS4'te denenmedi.",
+  saves_usb_none: "PS4'e takılı USB sürücü yok.",
+  saves_usb_empty: "Bu sürücüde PS4/SAVEDATA içinde kayıt yok.",
+  saves_usb_set: "{count} kayıt · {size}",
+  saves_usb_restore: "Geri yükle",
+  saves_usb_copy: "{usb} konumuna kopyala",
+  saves_usb_restore_started: "{game} kayıtları sürücüden geri yükleniyor: ilerleme Etkinlik'te.",
+  saves_usb_copy_started: "{game} kayıtları {usb} konumuna kopyalanıyor: ilerleme Etkinlik'te.",
+  saves_usb_skipped: "Hesap kimliği olmayan kullanıcılar atlandı: {count}.",
+  saves_pick_game: "Oyun",
+  saves_account_note: "Kayıtlar bir hesaba aittir: aynı hesapta yüklenir.",
+  saves_copy_title: "Başka bir PS4",
+  saves_copy_intro: "Bir oyunun kayıtlarını kayıtlı başka bir PS4'e kopyala. Her kullanıcının kayıtları oradaki aynı hesaplı kullanıcıya gider; onun zaten oyunun bir kaydı olmalı. Henüz bir PS4'te denenmedi.",
+  saves_copy_to: "Nereye",
+  saves_copy_go: "Kayıtları kopyala",
+  saves_copy_started: "{game} kayıtları {name} cihazına kopyalanıyor: ilerleme Etkinlik'te.",
 };
 
 export default tr;

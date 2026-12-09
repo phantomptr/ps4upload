@@ -2723,6 +2723,23 @@ const de: Translations = {
   audit_col_ps4: "PS4",
   audit_col_who: "Ausgelöst von",
   audit_col_result: "Ergebnis",
+  saves_usb_title: "USB-Laufwerk",
+  saves_usb_intro: "Spielstände auf einem an der PS4 angeschlossenen USB-Laufwerk, im Aufbau der PS4-eigenen Kopie auf USB (PS4/SAVEDATA). Einen wiederherstellen oder die Spielstände eines Spiels auf das Laufwerk kopieren. Noch nicht auf einer PS4 getestet.",
+  saves_usb_none: "An der PS4 ist kein USB-Laufwerk angeschlossen.",
+  saves_usb_empty: "Keine Spielstände in PS4/SAVEDATA auf diesem Laufwerk.",
+  saves_usb_set: "{count} Spielstände · {size}",
+  saves_usb_restore: "Wiederherstellen",
+  saves_usb_copy: "Nach {usb} kopieren",
+  saves_usb_restore_started: "Spielstände von {game} werden vom Laufwerk wiederhergestellt: Fortschritt unter Aktivität.",
+  saves_usb_copy_started: "Spielstände von {game} werden nach {usb} kopiert: Fortschritt unter Aktivität.",
+  saves_usb_skipped: "Benutzer ohne Konto-ID ausgelassen: {count}.",
+  saves_pick_game: "Spiel",
+  saves_account_note: "Spielstände gehören zu einem Konto: Sie laden für dasselbe Konto.",
+  saves_copy_title: "Eine andere PS4",
+  saves_copy_intro: "Spielstände eines Spiels auf eine andere gespeicherte PS4 kopieren. Die Spielstände jedes Benutzers gehen an den Benutzer dort mit demselben Konto; dieser braucht schon einen Spielstand des Spiels. Noch nicht auf einer PS4 getestet.",
+  saves_copy_to: "Nach",
+  saves_copy_go: "Spielstände kopieren",
+  saves_copy_started: "Spielstände von {game} werden auf {name} kopiert: Fortschritt unter Aktivität.",
 };
 
 export default de;
