@@ -2544,6 +2544,7 @@ const vi: Translations = {
   about_website: "Trang web",
   about_discord_button: "UndefinedLab trên Discord",
   about_pitch: "Quản lý PS4 đã jailbreak từ mọi màn hình: trò chơi, cài đặt, bản lưu, tệp và Remote Play trong một ứng dụng miễn phí.",
+  payloads_tab_running: "Đang chạy",
 };
 
 export default vi;

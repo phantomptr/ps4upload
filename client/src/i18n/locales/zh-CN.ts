@@ -2544,6 +2544,7 @@ const zhCN: Translations = {
   about_website: "官网",
   about_discord_button: "Discord 上的 UndefinedLab",
   about_pitch: "在任意屏幕上管理你已破解的 PS4：游戏、安装、存档、文件和远程游玩，尽在一个免费应用。",
+  payloads_tab_running: "进行中",
 };
 
 export default zhCN;

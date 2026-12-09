@@ -2544,6 +2544,7 @@ const pl: Translations = {
   about_website: "Strona",
   about_discord_button: "UndefinedLab na Discordzie",
   about_pitch: "Zarządzaj swoją PS4 po jailbreaku z każdego ekranu: gry, instalacje, zapisy, pliki i Remote Play w jednej darmowej aplikacji.",
+  payloads_tab_running: "W toku",
 };
 
 export default pl;

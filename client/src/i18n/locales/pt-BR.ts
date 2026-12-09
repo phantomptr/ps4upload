@@ -2544,6 +2544,7 @@ const ptBR: Translations = {
   about_website: "Site",
   about_discord_button: "UndefinedLab no Discord",
   about_pitch: "Gerencie seu PS4 desbloqueado de qualquer tela: jogos, instalações, saves, arquivos e Remote Play em um app gratuito.",
+  payloads_tab_running: "Executando",
 };
 
 export default ptBR;

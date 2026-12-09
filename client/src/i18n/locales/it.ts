@@ -2544,6 +2544,7 @@ const it: Translations = {
   about_website: "Sito web",
   about_discord_button: "UndefinedLab su Discord",
   about_pitch: "Gestisci la tua PS4 con jailbreak da qualsiasi schermo: giochi, installazioni, salvataggi, file e Riproduzione remota in un'unica app gratuita.",
+  payloads_tab_running: "In corso",
 };
 
 export default it;

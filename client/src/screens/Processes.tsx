@@ -67,7 +67,7 @@ function FailureLine({ error }: { error: Failure }) {
   );
 }
 
-function ProcessList({ ps4 }: { ps4: SavedConsole }) {
+export function ProcessList({ ps4 }: { ps4: SavedConsole }) {
   const tr = useTr();
   const [procs, setProcs] = useState<Ps4Process[] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -226,7 +226,7 @@ function ProcessRow({ p, onStop }: { p: Ps4Process; onStop: () => void }) {
   );
 }
 
-function PortList({ ps4 }: { ps4: SavedConsole }) {
+export function PortList({ ps4 }: { ps4: SavedConsole }) {
   const tr = useTr();
   const [ports, setPorts] = useState<PortsInUse | null>(null);
   const [busy, setBusy] = useState(false);

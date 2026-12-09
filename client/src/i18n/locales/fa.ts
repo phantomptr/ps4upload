@@ -2544,6 +2544,7 @@ const fa: Translations = {
   about_website: "وب‌سایت",
   about_discord_button: "UndefinedLab در Discord",
   about_pitch: "PS4 جیلبریک‌شدهٔ خود را از هر صفحه‌ای مدیریت کنید: بازی‌ها، نصب‌ها، ذخیره‌ها، فایل‌ها و Remote Play در یک برنامهٔ رایگان.",
+  payloads_tab_running: "در حال اجرا",
 };
 
 export default fa;

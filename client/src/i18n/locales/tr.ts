@@ -2544,6 +2544,7 @@ const tr: Translations = {
   about_website: "Web sitesi",
   about_discord_button: "Discord'da UndefinedLab",
   about_pitch: "Jailbreak'li PS4'ünü her ekrandan yönet: oyunlar, kurulumlar, kayıtlar, dosyalar ve Remote Play tek bir ücretsiz uygulamada.",
+  payloads_tab_running: "Çalışıyor",
 };
 
 export default tr;

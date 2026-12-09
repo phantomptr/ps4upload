@@ -2544,6 +2544,7 @@ const de: Translations = {
   about_website: "Website",
   about_discord_button: "UndefinedLab auf Discord",
   about_pitch: "Verwalte deine gejailbreakte PS4 von jedem Bildschirm: Spiele, Installationen, Spielstände, Dateien und Remote Play in einer kostenlosen App.",
+  payloads_tab_running: "Läuft",
 };
 
 export default de;

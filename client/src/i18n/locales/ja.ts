@@ -2544,6 +2544,7 @@ const ja: Translations = {
   about_website: "ウェブサイト",
   about_discord_button: "Discord の UndefinedLab",
   about_pitch: "脱獄した PS4 をどの画面からでも管理：ゲーム、インストール、セーブ、ファイル、リモートプレイを 1 つの無料アプリで。",
+  payloads_tab_running: "実行中",
 };
 
 export default ja;
