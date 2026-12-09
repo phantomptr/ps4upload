@@ -38,6 +38,12 @@ tokio = { version = "1", features = ["rt", "rt-multi-thread", "process", "time",
 # (engine_mobile.rs); a computer starts it as a sidecar program instead, so this is phone-only.
 # `cfg(mobile)` is not a cfg Cargo knows, so the target systems are named.
 # Linux: whether the tray's AppIndicator library is there before the tray code loads it (tray.rs).
+# macOS: Cmd+H with closing to the menu bar on hides to the menu bar too (tray.rs: the
+# app-hidden notification's block). Already in the tree through wry and objc2's AppKit crates.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+block2 = "0.6"
+
 [target.'cfg(target_os = "linux")'.dependencies]
 libc = "0.2"
 
