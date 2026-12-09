@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { RefreshCw, Sparkles } from "lucide-react";
-import { checkForUpdate, getConsoleStatus, getEngineVersion, sendHelper, type UpdateCheck } from "../api/engine";
+import { getConsoleStatus, getEngineVersion, sendHelper } from "../api/engine";
 import { Button } from "../components/Button";
 import { Callout } from "../components/Callout";
 import { logAction } from "../lib/appLog";
@@ -15,6 +15,7 @@ import { usePayloadsStore } from "../lib/payloads";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { helperPromptShows, updateToShow } from "../lib/shellBanners";
 import { track, useActivity } from "../state/activity";
+import { useAppUpdates } from "../state/appUpdates";
 import { busyOn } from "../lib/stopHelper";
 import { useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
@@ -94,22 +95,15 @@ export function EngineDownBanner({ onRecheck }: { onRecheck: () => Promise<void>
 export function UpdateBanner() {
   const tr = useTr();
   const { pathname } = useLocation();
-  const [check, setCheck] = useState<UpdateCheck | null>(null);
+  const check = useAppUpdates((s) => s.check);
+  const checkNow = useAppUpdates((s) => s.checkNow);
   const [dismissed, setDismissed] = useState(() => safeGetItem(UPDATE_DISMISSED_KEY));
   useEffect(() => {
-    let gone = false;
-    const id = setTimeout(() => {
-      checkForUpdate(false, { quiet: true })
-        .then((c) => !gone && setCheck(c))
-        .catch(() => {});
-    }, UPDATE_DELAY_MS);
-    return () => {
-      gone = true;
-      clearTimeout(id);
-    };
-  }, []);
-  const version = updateToShow(check, dismissed);
-  if (!version || pathname === "/changelog") return null;
+    const id = setTimeout(() => void checkNow(), UPDATE_DELAY_MS);
+    return () => clearTimeout(id);
+  }, [checkNow]);
+  const version = updateToShow(check.state === "done" ? check.result : null, dismissed);
+  if (!version || pathname === "/changelog" || pathname === "/settings") return null;
   return (
     <Callout
       tone="info"
@@ -121,11 +115,11 @@ export function UpdateBanner() {
       }}
       action={
         <Link
-          to="/changelog"
+          to="/settings"
           className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline"
         >
           <Sparkles className="h-4 w-4" aria-hidden />
-          {tr("whats_new")}
+          {tr("update_title")}
         </Link>
       }
     />

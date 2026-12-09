@@ -1,4 +1,5 @@
-import { Link, NavLink, Outlet } from "react-router";
+import { useLayoutEffect, useRef } from "react";
+import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { useTr } from "../state/lang";
 import { PickedFilesBar } from "../components/PickedFilesBar";
 import { ThanksButton } from "../components/SupportButton";
@@ -7,12 +8,13 @@ import { CommandPalette, openCommandPalette } from "../components/CommandPalette
 import { ShortcutsOverlay } from "../components/ShortcutsOverlay";
 import { LiveAnnouncer } from "../components/LiveAnnouncer";
 import { SkipNav } from "../components/SkipNav";
-import { LayoutGrid, Search } from "lucide-react";
+import { CloudDownload, LayoutGrid, Search } from "lucide-react";
 import { PhoneRunningPill, SidebarRunning, useRunning } from "../components/RunningJobs";
 import { ALL_NAV_ITEMS, FIXED_NAV_ITEMS, MORE_ROUTE, PHONE_NAV_ROUTES, type NavItem } from "./navItems";
 import { arrangeNav } from "./navPrefs";
 import { ConsoleSwitcher } from "./ConsoleSwitcher";
 import { useSettings } from "../state/settings";
+import { useAppUpdates } from "../state/appUpdates";
 import { useTrayApply } from "../components/settings/TraySettings";
 import { ShellBanners } from "./ShellBanners";
 import { TvHomeButton, TvModeReturnBar, useTvFrame } from "./TvModeFrame";
@@ -52,6 +54,12 @@ function SidebarGroup({ id, label, items }: { id: string; label: string; items: 
 export default function AppShell() {
   const tr = useTr();
   const anyRunning = useRunning().length > 0;
+  const { pathname } = useLocation();
+  const main = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (main.current) main.current.scrollTop = 0;
+  }, [pathname]);
+  const hasUpdate = useAppUpdates((s) => s.check.state === "done" && s.check.result.newer);
   useTrayApply();
   const hiddenNav = useSettings((s) => s.hiddenNav);
   const pinnedNav = useSettings((s) => s.pinnedNav);
@@ -112,16 +120,27 @@ export default function AppShell() {
         <div className="px-5 pt-4">
           <ThanksButton />
         </div>
-        <Link
-          to="/about"
-          title={tr("about")}
-          className="px-5 py-4 text-xs text-[var(--color-muted)] underline-offset-2 hover:text-[var(--color-text)] hover:underline"
-        >
-          {tr("app_version_short", { version: __APP_VERSION__ })}
-        </Link>
+        <div className="flex items-center justify-between gap-2 px-5 py-3">
+          <Link
+            to="/about"
+            title={tr("about")}
+            className="text-xs text-[var(--color-muted)] underline-offset-2 hover:text-[var(--color-text)] hover:underline"
+          >
+            {tr("app_version_short", { version: __APP_VERSION__ })}
+          </Link>
+          <Link
+            to="/settings"
+            aria-label={tr("update_title")}
+            title={tr("update_title")}
+            className={`rounded-full p-2 hover:bg-[var(--color-surface-2)] ${hasUpdate ? "text-[var(--color-accent-bright)]" : "text-[var(--color-muted)]"}`}
+          >
+            <CloudDownload className="h-4 w-4" aria-hidden />
+          </Link>
+        </div>
       </aside>
 
       <main
+        ref={main}
         id="main"
         tabIndex={-1}
         data-scroll-root

@@ -14,7 +14,6 @@ describe("progressTracker", () => {
       { state: "downloading", percent: 0 },
       { state: "downloading", percent: 50 },
       { state: "downloading", percent: 100 },
-      { state: "downloading", percent: 100 },
     ]);
   });
 
@@ -34,10 +33,12 @@ describe("installUpdate", () => {
     const result = await installUpdate((p) => seen.push(p.state), {
       check: async () => ({
         version: "9.9.9",
-        downloadAndInstall: async (on) => {
+        download: async (on) => {
           on?.({ event: "Started", data: { contentLength: 10 } });
           on?.({ event: "Finished" });
         },
+        install: async () => {},
+        close: async () => {},
       }),
       relaunch,
     });
@@ -45,6 +46,24 @@ describe("installUpdate", () => {
     expect(relaunch).toHaveBeenCalledOnce();
     expect(seen[0]).toBe("checking");
     expect(seen[seen.length - 1]).toBe("restarting");
+  });
+
+  it("pins preview installs to the offered version and waits for active work", async () => {
+    const download = vi.fn(async () => {});
+    const install = vi.fn(async () => {});
+    const close = vi.fn(async () => {});
+    const relaunch = vi.fn(async () => {});
+    const check = vi.fn(async () => ({ version: "9.9.9", download, install, close }));
+    const release = { version: "9.9.9", prerelease: true, idle: () => false };
+    expect(await installUpdate(() => {}, { check, relaunch }, release)).toBe("busy");
+    expect(check).toHaveBeenCalledWith("9.9.9");
+    expect(download).toHaveBeenCalledOnce();
+    expect(close).toHaveBeenCalledOnce();
+    expect(install).not.toHaveBeenCalled();
+    expect(relaunch).not.toHaveBeenCalled();
+
+    expect(await installUpdate(() => {}, { check, relaunch }, { ...release, version: "9.9.8" })).toBe("none");
+    expect(download).toHaveBeenCalledOnce();
   });
 
   it("returns none when latest.json offers nothing newer, and does not restart", async () => {
@@ -57,7 +76,12 @@ describe("installUpdate", () => {
     const relaunch = vi.fn(async () => {});
     await expect(
       installUpdate(() => {}, {
-        check: async () => ({ version: "9.9.9", downloadAndInstall: async () => Promise.reject(new Error("signature")) }),
+        check: async () => ({
+          version: "9.9.9",
+          download: async () => { throw new Error("signature"); },
+          install: async () => {},
+          close: async () => {},
+        }),
         relaunch,
       }),
     ).rejects.toThrow("signature");

@@ -100,12 +100,30 @@ if (( deep )) && (( ! fail )); then
   if ! gh release download "$tag" --dir "$work" --pattern SHA256SUMS --pattern "$elf" --pattern latest.json >/dev/null 2>&1; then
     echo "FAIL  could not download SHA256SUMS, $elf and latest.json"; fail=1
   else
-    # The in-app updater's manifest: this version, and a signed file for every computer.
-    if jq -e --arg v "$version" '.version == $v and
-        ((["darwin-aarch64", "darwin-x86_64", "windows-x86_64", "windows-aarch64",
-           "linux-x86_64", "linux-aarch64"]
-          - [.platforms | to_entries[] | select(.value.url != "" and .value.signature != "") | .key])
-         | length == 0)' "$work/latest.json" >/dev/null 2>&1; then
+    # The in-app updater's manifest: this version and signed files for every install format.
+    if jq -e --arg v "$version" --arg prefix "https://github.com/phantomptr/ps4upload/releases/download/$tag/PS4Upload-$version-" '
+        .version == $v and (.platforms as $platforms |
+        {
+          "darwin-aarch64": "mac-arm64.app.tar.gz",
+          "darwin-aarch64-app": "mac-arm64.app.tar.gz",
+          "darwin-x86_64": "mac-x64.app.tar.gz",
+          "darwin-x86_64-app": "mac-x64.app.tar.gz",
+          "windows-x86_64": "win-x64-setup.exe",
+          "windows-x86_64-nsis": "win-x64-setup.exe",
+          "windows-aarch64": "win-arm64-setup.exe",
+          "windows-aarch64-nsis": "win-arm64-setup.exe",
+          "linux-x86_64": "linux-x64.AppImage",
+          "linux-x86_64-appimage": "linux-x64.AppImage",
+          "linux-x86_64-deb": "linux-x64.deb",
+          "linux-x86_64-rpm": "linux-x64.rpm",
+          "linux-aarch64": "linux-arm64.AppImage",
+          "linux-aarch64-appimage": "linux-arm64.AppImage",
+          "linux-aarch64-deb": "linux-arm64.deb",
+          "linux-aarch64-rpm": "linux-arm64.rpm"
+        } | all(to_entries[]; . as $required |
+          $platforms[$required.key] |
+          .url == ($prefix + $required.value) and (.signature | type == "string" and length > 0)
+        ))' "$work/latest.json" >/dev/null 2>&1; then
       echo "ok    latest.json is for $version and signs every computer"
     else
       echo "FAIL  latest.json is not for $version, or lacks a signed file for a computer"; fail=1

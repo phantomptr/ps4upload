@@ -663,6 +663,13 @@ async fn one_payload_send_at_a_time_per_console() {
 /// A stand-in for GitHub's releases list on loopback: answers every request with `body`; the
 /// URL to ask and how many requests came.
 fn fake_releases(body: &'static str) -> (String, Arc<std::sync::atomic::AtomicUsize>) {
+    fake_release_endpoints(body, None)
+}
+
+fn fake_release_endpoints(
+    releases: &'static str,
+    stable: Option<&'static str>,
+) -> (String, Arc<std::sync::atomic::AtomicUsize>) {
     use std::io::Write;
     let l = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}/releases", l.local_addr().unwrap());
@@ -677,14 +684,47 @@ fn fake_releases(body: &'static str) -> (String, Arc<std::sync::atomic::AtomicUs
             while !head.ends_with(b"\r\n\r\n") && s.read(&mut b).map(|n| n == 1).unwrap_or(false) {
                 head.push(b[0]);
             }
+            let (status, body) = if head.starts_with(b"GET /releases/latest ") {
+                stable.map_or(("404 Not Found", "{}"), |body| ("200 OK", body))
+            } else {
+                ("200 OK", releases)
+            };
             let _ = write!(
                 s,
-                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
                 body.len()
             );
         }
     });
     (url, hits)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn stable_updates_and_previews_use_separate_cached_releases() {
+    let (url, hits) = fake_release_endpoints(
+        r#"[{"tag_name":"v99.0.1","prerelease":true}]"#,
+        Some(r#"{"tag_name":"v99.0.0","prerelease":false}"#),
+    );
+    let mut st = state(None);
+    st.updates = Arc::new(update::Updates::new(&format!("{url}?per_page=20")));
+    let a = start(st).await;
+    for (channel, version) in [
+        ("stable", "99.0.0"),
+        ("prerelease", "99.0.1"),
+        ("stable", "99.0.0"),
+    ] {
+        let (code, v) = req(
+            a,
+            "GET",
+            &format!("/api/update/check?channel={channel}"),
+            b"",
+        )
+        .await;
+        assert_eq!(code, 200, "{v}");
+        assert_eq!(v["latest"], version);
+        assert_eq!(v["prerelease"], channel == "prerelease");
+    }
+    assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 2);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -727,6 +767,9 @@ async fn the_update_check_with_nothing_published_or_no_answer() {
     assert_eq!(v["latest"], serde_json::Value::Null);
     assert_eq!(v["newer"], false);
     assert_eq!(v["url"], update::RELEASES_PAGE);
+    let (code, v) = req(a, "GET", "/api/update/check?channel=stable", b"").await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["latest"], serde_json::Value::Null);
 
     let mut st = state(None);
     st.updates = Arc::new(update::Updates::new(&format!(

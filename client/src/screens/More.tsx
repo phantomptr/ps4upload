@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
-import { ChevronRight, Search } from "lucide-react";
+import { ChevronRight, CloudDownload, Search } from "lucide-react";
 import { EmptyState, PageHeader } from "../components";
 import { t } from "../i18n";
 import { FIXED_NAV_ITEMS, HELP_ITEMS, NAV_ITEMS, filterNavItems, groupNavItems, type NavItem } from "../layout/navItems";
@@ -8,6 +8,8 @@ import { useTr } from "../state/lang";
 
 const fieldClass =
   "min-h-11 w-full rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] ps-9 pe-3 text-sm placeholder:text-[var(--color-muted)]";
+
+const updates: NavItem = { to: "/settings?tab=app", key: "update_title", icon: CloudDownload };
 
 function Row({ item }: { item: NavItem }) {
   const tr = useTr();
@@ -32,7 +34,7 @@ export default function More() {
   const tr = useTr();
   const [query, setQuery] = useState("");
   // Help's own screens (What's new, About, Thanks) are here too; FAQ is Help itself.
-  const extras = useMemo(() => HELP_ITEMS.filter((i) => i.to !== "/faq"), []);
+  const extras = useMemo(() => [updates, ...HELP_ITEMS.filter((i) => i.to !== "/faq")], []);
   const all = useMemo(() => [...FIXED_NAV_ITEMS, ...NAV_ITEMS, ...extras], [extras]);
   const found = useMemo(() => filterNavItems(all, query, tr, (k) => t("en", k)), [all, query, tr]);
   const searching = query.trim() !== "";

@@ -44,6 +44,18 @@ mod tray {
 #[cfg(desktop)]
 mod updater;
 
+#[cfg(mobile)]
+#[tauri::command]
+fn app_update_platform() -> &'static str {
+    if cfg!(target_os = "ios") {
+        "ios"
+    } else if cfg!(target_arch = "arm") {
+        "android-armv7"
+    } else {
+        "android"
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default()
@@ -59,10 +71,12 @@ pub fn run() {
             picked_files::picked_cancel,
             picked_files::picked_release,
             tray::tray_configure,
-            updater::app_relaunch
+            updater::app_relaunch,
+            updater::check_preview
         ]);
     #[cfg(mobile)]
     let builder = builder.invoke_handler(tauri::generate_handler![
+        app_update_platform,
         picked_files::picked_stage,
         picked_files::picked_cancel,
         picked_files::picked_release,

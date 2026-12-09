@@ -264,12 +264,13 @@ it the steps are skipped. Not tried with a real account yet.
 
 ## The in-app updater
 
-On a computer, What's new › **Install the update** downloads the new version, checks its
+On a computer, Settings › Updates › **Install the update** downloads the new version, checks its
 signature and installs it (`tauri-plugin-updater` and `@tauri-apps/plugin-updater`, same
 major.minor; `client/src/lib/appUpdate.ts`, `client/src-tauri/src/updater.rs`). The app reads
 `https://github.com/phantomptr/ps4upload/releases/latest/download/latest.json`, and
-`releases/latest` only follows promoted releases, so a pre-release never reaches people this way.
-Phones have no updater: they link to the release page.
+`releases/latest` only follows promoted releases. Turning on pre-releases lets the desktop app
+fetch the signed manifest from the specific release tag it offers. Phones open the matching APK
+or unsigned IPA when the release includes it. The iOS source follows the latest promoted release.
 
 **The key is set up.** The public key is `plugins.updater.pubkey` in
 `client/src-tauri/tauri.conf.json` (public, committed); the app installs only files signed with its
