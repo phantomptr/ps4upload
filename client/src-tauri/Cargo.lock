@@ -3979,7 +3979,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-ava1"
-version = "0.0.3"
+version = "0.0.6"
 dependencies = [
  "ava1",
  "bzip2",
@@ -3998,7 +3998,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-core"
-version = "0.0.3"
+version = "0.0.6"
 dependencies = [
  "anyhow",
  "if-addrs",
@@ -4008,7 +4008,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-desktop"
-version = "0.0.3"
+version = "0.0.6"
 dependencies = [
  "block2",
  "libc",
@@ -4031,7 +4031,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-engine"
-version = "0.0.3"
+version = "0.0.6"
 dependencies = [
  "aes-gcm",
  "anyhow",
@@ -4071,7 +4071,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-fpkg"
-version = "0.0.3"
+version = "0.0.6"
 dependencies = [
  "aes",
  "flate2",
@@ -4086,7 +4086,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-rp"
-version = "0.0.3"
+version = "0.0.6"
 dependencies = [
  "aes",
  "aes-gcm",

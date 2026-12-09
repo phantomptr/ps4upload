@@ -4,7 +4,7 @@ What's new in PS4Upload, written for humans.
 
 ---
 
-## Unreleased
+## 0.0.6
 
 - **Upload from a browser.** In the web UI (Docker), Choose files and Choose a folder send what
   you pick to the app's engine first and then to the PS4, with progress. Before, you had to type a
