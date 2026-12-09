@@ -1,5 +1,6 @@
 import clsx from "clsx";
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { ChevronDown, MoreHorizontal } from "lucide-react";
 import { useTr } from "../state/lang";
 import { Button, type ButtonSize, type ButtonVariant } from "./Button";
@@ -54,7 +55,8 @@ export function nextEnabled(items: readonly Pick<OverflowMenuItem, "disabled" | 
  * A "More actions" button (⋯) with a small menu of the less common actions, so a row shows one
  * main button and not seven. Arrow keys move through the items, Home and End jump, Escape or a
  * click outside closes it, and focus goes back to the trigger. The menu opens upward when the
- * trigger sits near the bottom of the window.
+ * trigger sits near the bottom of the window. It is rendered outside the list so a scrolling
+ * panel cannot clip it or leave it behind a status message.
  */
 export function OverflowMenu({
   items,
@@ -70,7 +72,7 @@ export function OverflowMenu({
   const tr = useTr();
   const label = ariaLabel ?? tr("more_actions");
   const [open, setOpen] = useState(false);
-  const [dropUp, setDropUp] = useState(false);
+  const [position, setPosition] = useState<CSSProperties>({});
   const wrapRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -88,10 +90,18 @@ export function OverflowMenu({
   // Open upward when there is little room below, and start on the first enabled item.
   useLayoutEffect(() => {
     if (!open) return;
-    const rect = wrapRef.current?.getBoundingClientRect();
+    const rect = triggerRef.current?.getBoundingClientRect();
     if (rect) {
       const below = window.innerHeight - rect.bottom;
-      setDropUp(below < 220 && rect.top > below);
+      const up = below < 220 && rect.top > below;
+      const width = menuRef.current?.getBoundingClientRect().width ?? 192;
+      const left = align === "right" ? rect.right - width : rect.left;
+      setPosition({
+        left: Math.max(8, Math.min(left, window.innerWidth - width - 8)),
+        ...(up ? { bottom: window.innerHeight - rect.top + 4 } : { top: rect.bottom + 4 }),
+        maxHeight: Math.max(48, Math.min(320, (up ? rect.top : below) - 12)),
+        maxWidth: "calc(100vw - 16px)",
+      });
     }
     const first = nextEnabled(items, -1, 1);
     if (first >= 0) focusItem(first);
@@ -102,10 +112,20 @@ export function OverflowMenu({
   useEffect(() => {
     if (!open) return;
     const onPointer = (e: Event) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
+      if (!wrapRef.current?.contains(e.target as Node) && !menuRef.current?.contains(e.target as Node)) setOpen(false);
     };
+    const onScroll = (e: Event) => {
+      if (!menuRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onResize = () => setOpen(false);
     document.addEventListener("pointerdown", onPointer);
-    return () => document.removeEventListener("pointerdown", onPointer);
+    document.addEventListener("scroll", onScroll, true);
+    window.addEventListener("resize", onResize);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("scroll", onScroll, true);
+      window.removeEventListener("resize", onResize);
+    };
   }, [open]);
 
   if (items.length === 0) return null;
@@ -154,7 +174,7 @@ export function OverflowMenu({
       ) : (
         <Button {...triggerProps} leftIcon={<MoreHorizontal size={16} aria-hidden />} />
       )}
-      {open && (
+      {open && createPortal(
         <div
           ref={menuRef}
           id={menuId}
@@ -162,11 +182,8 @@ export function OverflowMenu({
           aria-label={label}
           data-own-arrows
           onKeyDown={onMenuKey}
-          className={clsx(
-            "surface-panel surface-float anim-pop absolute z-30 flex max-h-80 min-w-48 flex-col overflow-y-auto p-1 shadow-[var(--shadow-2)]",
-            align === "right" ? "right-0" : "left-0",
-            dropUp ? "bottom-full mb-1" : "top-full mt-1",
-          )}
+          style={position}
+          className="surface-panel surface-float anim-pop fixed z-50 flex min-w-48 flex-col overflow-y-auto p-1 shadow-[var(--shadow-2)]"
         >
           {items.map((item, i) => (
             <div key={`${item.label}-${i}`} role="none">
@@ -197,7 +214,8 @@ export function OverflowMenu({
               </button>
             </div>
           ))}
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

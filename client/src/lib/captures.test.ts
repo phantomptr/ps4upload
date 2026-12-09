@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseCapture, type Capture } from "../api/engine";
-import { captureGames, downloadNames, filterCaptures, joinLocal, safeFileName } from "./captures";
+import { captureGames, downloadNames, filterCaptures, joinLocal, safeFileName, sortCaptures, stepIndex } from "./captures";
 
 const cap = (path: string, kind: "photo" | "video", game: string): Capture => ({
   path,
@@ -58,5 +58,29 @@ describe("captures", () => {
     expect(joinLocal("/Users/me/Pictures", "a.jpg")).toBe("/Users/me/Pictures/a.jpg");
     expect(joinLocal("/Users/me/Pictures/", "a.jpg")).toBe("/Users/me/Pictures/a.jpg");
     expect(joinLocal("C:\\Users\\me", "a.jpg")).toBe("C:\\Users\\me\\a.jpg");
+  });
+});
+
+describe("sortCaptures", () => {
+  const a = { ...cap("/p/a2.jpg", "photo", "A"), mtime: 30, size: 5 };
+  const b = { ...cap("/p/a10.jpg", "photo", "A"), mtime: 10, size: 50 };
+  const c = { ...cap("/p/b.jpg", "photo", "A"), mtime: 20, size: 5 };
+  const names = (l: Capture[]) => l.map((x) => x.name);
+  it("orders by date, size or name, and leaves the list as it was", () => {
+    const list = [a, b, c];
+    expect(names(sortCaptures(list, "newest"))).toEqual(["a2.jpg", "b.jpg", "a10.jpg"]);
+    expect(names(sortCaptures(list, "oldest"))).toEqual(["a10.jpg", "b.jpg", "a2.jpg"]);
+    expect(names(sortCaptures(list, "largest"))).toEqual(["a10.jpg", "a2.jpg", "b.jpg"]);
+    expect(names(sortCaptures(list, "name"))).toEqual(["a2.jpg", "a10.jpg", "b.jpg"]);
+    expect(names(list)).toEqual(["a2.jpg", "a10.jpg", "b.jpg"]);
+  });
+});
+
+describe("stepIndex", () => {
+  it("goes round at both ends", () => {
+    expect(stepIndex(0, 1, 3)).toBe(1);
+    expect(stepIndex(2, 1, 3)).toBe(0);
+    expect(stepIndex(0, -1, 3)).toBe(2);
+    expect(stepIndex(0, 1, 0)).toBe(-1);
   });
 });

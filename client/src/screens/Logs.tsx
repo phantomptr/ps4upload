@@ -5,6 +5,8 @@ import { Check, Copy, Loader2, RefreshCw } from "lucide-react";
 import {
   EngineError,
   getHelperLog,
+  getHelperLogLevel,
+  setHelperLogLevel,
   getKernelLog,
   getRecentLogs,
   type EngineLogLine,
@@ -14,9 +16,9 @@ import {
 } from "../api/engine";
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
+import { EmptyState, ErrorCard } from "../components";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { PS4Messages } from "../components/PS4Messages";
-import { errorText } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
 import { useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
@@ -91,7 +93,10 @@ export default function Logs() {
           ) : tab === "kernel" ? (
             <KernelLogView key={ps4.addr} addr={ps4.addr} />
           ) : (
-            <HelperLogView key={`${ps4.addr}/${tab}`} addr={ps4.addr} file={tab} />
+            <>
+              <HelperLogView key={`${ps4.addr}/${tab}`} addr={ps4.addr} file={tab} />
+              <LogLevelCard key={`level-${ps4.addr}`} addr={ps4.addr} />
+            </>
           )}
         </>
       ) : (
@@ -152,8 +157,10 @@ function LogBox({ children, version }: { children: ReactNode; version: unknown }
 function EngineLog() {
   const tr = useTr();
   const [lines, setLines] = useState<EngineLogLine[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [filter, setFilter] = useState<Filter>("all");
+  /** Bumped by Retry: reads the log again now. */
+  const [nudge, setNudge] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -165,7 +172,7 @@ function EngineLog() {
           setLines(l);
           setError(null);
         })
-        .catch((e: unknown) => !cancelled && setError(errorText(tr, e)));
+        .catch((e: unknown) => !cancelled && setError(e ?? new Error("failed")));
     };
     load();
     const id = setInterval(load, ENGINE_REFRESH_MS);
@@ -175,7 +182,7 @@ function EngineLog() {
       clearInterval(id);
       document.removeEventListener("visibilitychange", load);
     };
-  }, [tr]);
+  }, [nudge]);
 
   const visible = lines ? shown(lines, filter) : [];
   const text = visible.map(engineLineText).join("\n");
@@ -202,12 +209,12 @@ function EngineLog() {
       }
     >
       <p className="mb-3 text-xs text-[var(--color-muted)]">{tr("logs_engine_hint")}</p>
-      {error && (
-        <p role="alert" className="mb-2 text-sm text-[var(--color-bad)]">
-          {error}
-        </p>
+      {error !== null && (
+        <div className="mb-2">
+          <ErrorCard error={error} onRetry={() => setNudge((n) => n + 1)} />
+        </div>
       )}
-      {lines === null && !error ? (
+      {lines === null && error === null ? (
         <p className="flex items-center gap-2 text-sm text-[var(--color-muted)]">
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
           {tr("checking")}
@@ -241,7 +248,7 @@ type HelperState =
   | { state: "ok"; log: HelperLog }
   | { state: "not_running" }
   | { state: "missing" }
-  | { state: "error"; text: string };
+  | { state: "error"; error: unknown };
 
 function HelperLogView({ addr, file }: { addr: string; file: HelperLogFile }) {
   const tr = useTr();
@@ -255,11 +262,11 @@ function HelperLogView({ addr, file }: { addr: string; file: HelperLogFile }) {
     } catch (e) {
       if (e instanceof EngineError && e.reason === "helper_not_running") setS({ state: "not_running" });
       else if (e instanceof EngineError && e.reason === "not_found") setS({ state: "missing" });
-      else setS({ state: "error", text: errorText(tr, e) });
+      else setS({ state: "error", error: e });
     } finally {
       setLoading(false);
     }
-  }, [addr, file, tr]);
+  }, [addr, file]);
 
   useEffect(() => {
     void load();
@@ -312,12 +319,8 @@ function HelperLogView({ addr, file }: { addr: string; file: HelperLogFile }) {
           </Link>
         </div>
       )}
-      {s.state === "missing" && <p className="text-sm text-[var(--color-muted)]">{tr("logs_not_there")}</p>}
-      {s.state === "error" && (
-        <p role="alert" className="text-sm text-[var(--color-bad)]">
-          {s.text}
-        </p>
-      )}
+      {s.state === "missing" && <EmptyState title={tr("logs_not_there")} />}
+      {s.state === "error" && <ErrorCard error={s.error} onRetry={() => void load()} retrying={loading} />}
       {s.state === "ok" && (
         <LogBox version={s.log}>
           {s.log.text ? s.log.text : <span className="text-[var(--color-muted)]">{tr("logs_empty")}</span>}
@@ -332,7 +335,7 @@ function HelperLogView({ addr, file }: { addr: string; file: HelperLogFile }) {
 function KernelLogView({ addr }: { addr: string }) {
   const tr = useTr();
   const [text, setText] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(false);
   const load = useCallback(async () => {
     setLoading(true);
@@ -340,11 +343,11 @@ function KernelLogView({ addr }: { addr: string }) {
     try {
       setText(await getKernelLog(addr));
     } catch (e) {
-      setError(errorText(tr, e));
+      setError(e ?? new Error("failed"));
     } finally {
       setLoading(false);
     }
-  }, [addr, tr]);
+  }, [addr]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -362,14 +365,85 @@ function KernelLogView({ addr }: { addr: string }) {
       }
     >
       <p className="mb-3 text-xs text-[var(--color-muted)]">{tr("logs_kernel_hint")}</p>
-      {error && (
-        <p role="alert" className="error-text text-sm text-[var(--color-bad)]">
-          {error}
-        </p>
-      )}
-      {text === null && !error && <p className="text-sm text-[var(--color-muted)]">{tr("checking")}</p>}
+      {error !== null && <ErrorCard error={error} onRetry={() => void load()} retrying={loading} />}
+      {text === null && error === null && <p className="text-sm text-[var(--color-muted)]">{tr("checking")}</p>}
       {text !== null && (
         <LogBox version={text}>{text ? text : <span className="text-[var(--color-muted)]">{tr("logs_empty")}</span>}</LogBox>
+      )}
+    </Card>
+  );
+}
+
+/** The helper's log levels, from 1 (errors only) to 5 (everything). */
+const LEVELS = [1, 2, 3, 4, 5] as const;
+/** A level above normal goes back to normal after this long, so the logs do not fill up. */
+const DETAIL_FOR_S = 3600;
+
+/** How much the helper writes to its logs. More detail is for chasing a problem: it goes back to
+ *  normal after an hour by itself. */
+function LogLevelCard({ addr }: { addr: string }) {
+  const tr = useTr();
+  const [level, setLevel] = useState<number | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const load = useCallback(async () => {
+    setError(null);
+    try {
+      setLevel((await getHelperLogLevel(addr)).level);
+    } catch (e) {
+      setError(e ?? new Error("failed"));
+    }
+  }, [addr]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  const choose = async (next: number) => {
+    setBusy(true);
+    setSaved(false);
+    setError(null);
+    try {
+      const r = await setHelperLogLevel(addr, next, next > 3 ? DETAIL_FOR_S : undefined);
+      setLevel(r.level);
+      setSaved(true);
+    } catch (e) {
+      setError(e ?? new Error("failed"));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card title={tr("logs_level_card")}>
+      <p className="mb-3 text-sm text-[var(--color-muted)]">{tr("logs_level_card_intro")}</p>
+      {error !== null && (
+        <div className="mb-3">
+          <ErrorCard error={error} onRetry={() => void load()} />
+        </div>
+      )}
+      <label className="flex flex-wrap items-center gap-2 text-sm">
+        <span>{tr("logs_level_detail")}</span>
+        <select
+          className="min-h-9 rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-2 text-sm"
+          value={level ?? ""}
+          disabled={level === null || busy}
+          onChange={(e) => void choose(Number(e.target.value))}
+        >
+          {level === null && <option value="">{tr("checking")}</option>}
+          {LEVELS.map((l) => (
+            <option key={l} value={l}>
+              {tr(`logs_helper_level_${l}`)}
+            </option>
+          ))}
+        </select>
+        {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+      </label>
+      {level !== null && level > 3 && (
+        <p className="mt-2 text-xs text-[var(--color-muted)]">{tr("logs_level_back_normal")}</p>
+      )}
+      {saved && (
+        <p role="status" className="mt-2 text-xs text-[var(--color-good)]">
+          {tr("logs_level_saved")}
+        </p>
       )}
     </Card>
   );

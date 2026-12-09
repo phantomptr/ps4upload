@@ -1,8 +1,10 @@
-import { useState } from "react";
-import { FilePlus, Loader2, Send, TriangleAlert, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router";
+import { FilePlus, Loader2, PackageOpen, Send, TriangleAlert, Upload, X } from "lucide-react";
 import { EngineError, sendPayloadFile } from "../api/engine";
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
+import { EmptyState, Tabs, tabId } from "../components";
 import { PayloadLibrary } from "../components/PayloadLibrary";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { logAction } from "../lib/appLog";
@@ -12,12 +14,16 @@ import { errorText, withDetails } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
 import { isPhoneCopy, releaseCopy } from "../lib/pickedFiles";
 import {
+  droppedPayload,
   ELF_LOADER_PORT,
   fileName,
+  PAYLOAD_TABS,
+  payloadTab,
   GOLDHEN_PORT,
   portChoice,
   usePayloadsStore,
   validPort,
+  type PayloadTab,
   type RecentPayload,
 } from "../lib/payloads";
 import { useLangStore, useTr, type Translator } from "../state/lang";
@@ -67,6 +73,19 @@ function PayloadsView({ addr }: { addr: string }) {
   const [custom, setCustom] = useState(choice === "custom" ? String(savedPort) : "");
   const [sending, setSending] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const [params, setParams] = useSearchParams();
+  const tab = payloadTab(params.get("tab"));
+  const setTab = (next: string) =>
+    setParams(
+      (p) => {
+        const q = new URLSearchParams(p);
+        if (next === "send") q.delete("tab");
+        else q.set("tab", next);
+        return q;
+      },
+      { replace: true },
+    );
+  const [dragOver, setDragOver] = useState(false);
 
   const customPort = Number(custom);
   const port = choice === "9021" ? ELF_LOADER_PORT : choice === "9090" ? GOLDHEN_PORT : customPort;
@@ -104,13 +123,78 @@ function PayloadsView({ addr }: { addr: string }) {
     }
   };
 
+  // A .elf or .bin dropped on the window (desktop app, Send tab) is sent at once.
+  const sendRef = useRef(send);
+  const trRef = useRef(tr);
+  useEffect(() => {
+    sendRef.current = send;
+    trRef.current = tr;
+  });
+  useEffect(() => {
+    if (!desktop || tab !== "send") return;
+    let unlisten: (() => void) | undefined;
+    let gone = false;
+    void import("@tauri-apps/api/webview")
+      .then(({ getCurrentWebview }) =>
+        getCurrentWebview().onDragDropEvent((event) => {
+          const p = event.payload;
+          if (p.type === "enter" || p.type === "over") setDragOver(true);
+          else if (p.type === "leave") setDragOver(false);
+          else if (p.type === "drop") {
+            setDragOver(false);
+            const path = droppedPayload(p.paths);
+            if (path) void sendRef.current(path);
+            else setNotice({ ok: false, text: trRef.current("payloads_drop_wrong") });
+          }
+        }),
+      )
+      .then((fn) => {
+        if (gone) fn();
+        else unlisten = fn;
+      })
+      .catch(() => {
+        // No drag and drop then; the button still works.
+      });
+    return () => {
+      gone = true;
+      unlisten?.();
+      setDragOver(false);
+    };
+  }, [desktop, tab]);
+
   const chooseAndSend = async () => {
     const path = await pickPayload(tr("payloads_pick_title"), tr("payloads_filter_name"));
     if (path) await send(path);
   };
 
+  const tabLabels: Record<PayloadTab, string> = {
+    send: tr("payloads_tab_send"),
+    library: tr("payloads_tab_library"),
+    sources: tr("payloads_tab_sources"),
+  };
   return (
     <>
+      <Tabs
+        tabs={PAYLOAD_TABS.map((id) => ({ id, label: tabLabels[id] }))}
+        value={tab}
+        onChange={setTab}
+        ariaLabel={tr("payloads_tabs")}
+        idPrefix="payloads"
+        panelId="payloads-panel"
+      />
+      <div
+        id="payloads-panel"
+        role="tabpanel"
+        aria-labelledby={tabId("payloads", tab)}
+        className="flex flex-col gap-4"
+      >
+      {tab === "send" && (
+      <>
+      {dragOver && (
+        <div className="pointer-events-none fixed inset-0 z-30 flex items-center justify-center bg-black/40">
+          <div className="surface-panel px-6 py-4 text-base font-semibold">{tr("payloads_drop_here")}</div>
+        </div>
+      )}
       <Card title={tr("payloads_warn_title")}>
         <ul className="flex list-disc flex-col gap-1.5 ps-5 text-sm">
           <li>{tr("payloads_warn_one")}</li>
@@ -181,6 +265,12 @@ function PayloadsView({ addr }: { addr: string }) {
         }
       >
         {!desktop && <p className="mb-3 text-sm text-[var(--color-muted)]">{tr("payloads_desktop_only")}</p>}
+        {desktop && (
+          <p className="mb-3 flex items-center gap-2 text-sm text-[var(--color-muted)]">
+            <Upload className="h-4 w-4 shrink-0" aria-hidden />
+            {tr("payloads_drop_hint")}
+          </p>
+        )}
         {notice && (
           <p
             role="status"
@@ -194,7 +284,7 @@ function PayloadsView({ addr }: { addr: string }) {
           </p>
         )}
         {recent.length === 0 ? (
-          <p className="text-sm text-[var(--color-muted)]">{tr("payloads_recent_empty")}</p>
+          <EmptyState icon={PackageOpen} title={tr("payloads_recent_empty")} />
         ) : (
           <ul className="flex flex-col divide-y divide-[var(--color-border)]">
             {recent.map((r) => (
@@ -211,7 +301,17 @@ function PayloadsView({ addr }: { addr: string }) {
         )}
       </Card>
 
-      <PayloadLibrary onSend={(path) => void send(path)} canSend={portOk && !sending} />
+      </>
+      )}
+      {tab !== "send" && notice && (
+        <p role="status" className={notice.ok ? "text-sm text-[var(--color-good)]" : "text-sm text-[var(--color-bad)]"}>
+          {notice.text}
+        </p>
+      )}
+      {tab !== "send" && (
+        <PayloadLibrary show={tab} onSend={(path) => void send(path)} canSend={portOk && !sending} />
+      )}
+      </div>
     </>
   );
 }

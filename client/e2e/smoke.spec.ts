@@ -231,7 +231,7 @@ test("Files copies a folder as a job, sets permissions and writes a text file", 
   });
   await page.goto("/#/files?path=%2Fdata");
   await page.getByRole("button", { name: "More for saves" }).click();
-  await page.getByRole("button", { name: "Copy", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Copy", exact: true }).click();
   const copy = page.getByRole("dialog", { name: "Copy saves" });
   await expect(copy.getByRole("textbox")).toHaveValue("/data/saves copy");
   await copy.getByRole("button", { name: "Copy", exact: true }).click();
@@ -239,7 +239,7 @@ test("Files copies a folder as a job, sets permissions and writes a text file", 
   expect(asked).toContain("/api/ps4/fs/copy");
 
   await page.getByRole("button", { name: "More for saves" }).click();
-  await page.getByRole("button", { name: "Permissions", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Permissions", exact: true }).click();
   const perms = page.getByRole("dialog", { name: "Permissions of saves" });
   await expect(perms.getByText("rwxr-xr-x")).toBeVisible();
   await perms.getByRole("button", { name: "Apply" }).click();

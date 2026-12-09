@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
-import { ArrowUp, ChevronRight, File as FileIcon, Folder, Loader2, Play, Square } from "lucide-react";
+import { ArrowUp, ChevronRight, File as FileIcon, Folder, HardDrive, Loader2, Play, Square } from "lucide-react";
 import {
   cancelDiskUsage,
   diskUsageStatus,
@@ -12,11 +12,12 @@ import {
 } from "../api/engine";
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
+import { EmptyState, ErrorCard } from "../components";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { ProgressBar } from "../components/ProgressBar";
 import { logAction } from "../lib/appLog";
 import { driveChoices, folderAt, noteKey, partialKey, share, trailPath } from "../lib/diskUsage";
-import { errorText, needsConnection } from "../lib/errorText";
+import { needsConnection } from "../lib/errorText";
 import { formatBytes, formatDuration } from "../lib/format";
 import { useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
@@ -48,7 +49,7 @@ function Sizer({ addr }: { addr: string }) {
   const [volumes, setVolumes] = useState<Volume[]>([]);
   const [path, setPath] = useState("/user");
   const [scan, setScan] = useState<DiskUsageScan | null>(null);
-  const [error, setError] = useState<{ text: string; connection: boolean } | null>(null);
+  const [error, setError] = useState<{ error: unknown; connection: boolean } | null>(null);
   const [trail, setTrail] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
 
@@ -75,14 +76,14 @@ function Sizer({ addr }: { addr: string }) {
         .catch((e: unknown) => {
           if (!live) return;
           setScan((s) => (s ? { ...s, state: "failed" } : s));
-          setError({ text: errorText(tr, e), connection: needsConnection(e) });
+          setError({ error: e, connection: needsConnection(e) });
         });
     }, POLL_MS);
     return () => {
       live = false;
       clearTimeout(timer);
     };
-  }, [scan, tr]);
+  }, [scan]);
 
   const start = async () => {
     setBusy(true);
@@ -92,7 +93,7 @@ function Sizer({ addr }: { addr: string }) {
     try {
       setScan(await startDiskUsage(addr, path));
     } catch (e) {
-      setError({ text: errorText(tr, e), connection: needsConnection(e) });
+      setError({ error: e, connection: needsConnection(e) });
     } finally {
       setBusy(false);
     }
@@ -103,7 +104,7 @@ function Sizer({ addr }: { addr: string }) {
     try {
       setScan(await cancelDiskUsage(scan.id));
     } catch (e) {
-      setError({ text: errorText(tr, e), connection: needsConnection(e) });
+      setError({ error: e, connection: needsConnection(e) });
     }
   };
 
@@ -139,18 +140,24 @@ function Sizer({ addr }: { addr: string }) {
         </div>
         <p className="mt-3 text-xs text-[var(--color-muted)]">{tr("du_hint")}</p>
         {error && (
-          <div className="mt-3 flex flex-col gap-2 text-sm">
-            <p role="alert" className="error-text text-[var(--color-bad)]">
-              {error.text}
-            </p>
-            {error.connection && (
-              <Link to="/connection" className="font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline">
-                {tr("open_connection")}
-              </Link>
-            )}
+          <div className="mt-3">
+            <ErrorCard
+              error={error.error}
+              onRetry={running ? undefined : () => void start()}
+              retrying={busy}
+              action={
+                error.connection ? (
+                  <Link to="/connection" className="text-sm font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline">
+                    {tr("open_connection")}
+                  </Link>
+                ) : undefined
+              }
+            />
           </div>
         )}
       </Card>
+
+      {!scan && !error && <EmptyState icon={HardDrive} title={tr("du_empty", { button: tr("du_start") })} />}
 
       {scan && (
         <Card>
@@ -172,9 +179,12 @@ function Sizer({ addr }: { addr: string }) {
             </p>
             {running && <ProgressBar value={null} label={tr("du_reading", { path: scan.path })} />}
             {scan.state === "failed" && scan.error && (
-              <p role="alert" className="error-text text-[var(--color-bad)]">
-                {`${tr("err_request_failed")}\n${tr("err_details", { details: scan.error })}`}
-              </p>
+              <ErrorCard
+                title={tr("err_request_failed")}
+                detail={tr("err_details", { details: scan.error })}
+                onRetry={() => void start()}
+                retrying={busy}
+              />
             )}
             {partial && <p className="text-[var(--color-warn)]">{tr(partial)}</p>}
             {scan.skipped > 0 && !running && (

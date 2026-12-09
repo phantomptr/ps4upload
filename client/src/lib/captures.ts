@@ -19,6 +19,28 @@ export function filterCaptures(items: Capture[], kind: CaptureKind, game: string
   return items.filter((c) => c.kind === kind && (game === null || c.game === game));
 }
 
+/** How the captures are ordered. */
+export type CaptureSort = "newest" | "oldest" | "largest" | "name";
+export const CAPTURE_SORTS: readonly CaptureSort[] = ["newest", "oldest", "largest", "name"];
+
+/** `items` in `sort` order (a copy); ties go by name. */
+export function sortCaptures(items: readonly Capture[], sort: CaptureSort): Capture[] {
+  const byName = (a: Capture, b: Capture) => a.name.localeCompare(b.name, undefined, { numeric: true });
+  const cmp: Record<CaptureSort, (a: Capture, b: Capture) => number> = {
+    newest: (a, b) => b.mtime - a.mtime || byName(a, b),
+    oldest: (a, b) => a.mtime - b.mtime || byName(a, b),
+    largest: (a, b) => b.size - a.size || byName(a, b),
+    name: byName,
+  };
+  return [...items].sort(cmp[sort]);
+}
+
+/** The index `step` (+1 next, -1 previous) from `at` in a list of `count`, wrapping round. */
+export function stepIndex(at: number, step: number, count: number): number {
+  if (count <= 0) return -1;
+  return (((at + step) % count) + count) % count;
+}
+
 /** A name every computer accepts for a file: no folder separators or characters Windows refuses. */
 export function safeFileName(name: string): string {
   // eslint-disable-next-line no-control-regex

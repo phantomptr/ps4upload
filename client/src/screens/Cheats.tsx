@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import clsx from "clsx";
-import { FilePlus, Loader2, RefreshCw, Search } from "lucide-react";
+import { FilePlus, Loader2, RefreshCw, Search, Sparkles } from "lucide-react";
 import {
   addCheatFile,
   EngineError,
@@ -12,6 +12,7 @@ import {
 } from "../api/engine";
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
+import { EmptyState, ErrorCard } from "../components";
 import { CheatRepoBrowser } from "../components/CheatRepoBrowser";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { logAction } from "../lib/appLog";
@@ -29,7 +30,7 @@ const fieldClass =
 type ListState =
   | { state: "loading" }
   | { state: "ok"; goldhen: boolean; games: CheatGame[] }
-  | { state: "error"; text: string; connection: boolean };
+  | { state: "error"; error: unknown; connection: boolean };
 
 /** One file being added, and how it went. */
 interface AddRow {
@@ -85,11 +86,11 @@ function CheatsView({ addr }: { addr: string }) {
       const l = await listCheats(addr);
       if (seq.current === mine) setList({ state: "ok", goldhen: l.goldhen, games: l.games });
     } catch (e) {
-      if (seq.current === mine) setList({ state: "error", text: errorText(tr, e), connection: needsConnection(e) });
+      if (seq.current === mine) setList({ state: "error", error: e, connection: needsConnection(e) });
     } finally {
       if (seq.current === mine) setBusy(false);
     }
-  }, [addr, tr]);
+  }, [addr]);
 
   useEffect(() => {
     void load();
@@ -256,25 +257,23 @@ function CheatsView({ addr }: { addr: string }) {
           </p>
         )}
         {list.state === "error" && (
-          <div className="flex flex-col gap-2 text-sm">
-            <p role="alert" className="text-[var(--color-bad)]">
-              {list.text}
-            </p>
-            {list.connection && (
-              <Link
-                to="/connection"
-                className="font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline"
-              >
-                {tr("open_connection")}
-              </Link>
-            )}
-          </div>
+          <ErrorCard
+            error={list.error}
+            onRetry={() => void load()}
+            action={
+              list.connection ? (
+                <Link to="/connection" className="text-sm font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline">
+                  {tr("open_connection")}
+                </Link>
+              ) : undefined
+            }
+          />
         )}
         {list.state === "ok" && !list.goldhen && (
           <p className="text-sm text-[var(--color-warn)]">{tr("cheats_no_goldhen")}</p>
         )}
         {list.state === "ok" && list.goldhen && games.length === 0 && (
-          <p className="text-sm text-[var(--color-muted)]">{tr("cheats_empty")}</p>
+          <EmptyState icon={Sparkles} title={tr("cheats_empty")} />
         )}
 
         {games.length > 0 && (

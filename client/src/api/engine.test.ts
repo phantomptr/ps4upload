@@ -24,6 +24,7 @@ import {
   getTemps,
   addCheatFile,
   backupSaves,
+  backupSavesProgress,
   listCheats,
   listSaves,
   restoreSaves,
@@ -985,6 +986,18 @@ describe("save data", () => {
     expect(calls[0].body).toEqual({ addr: "10.0.0.2", title_id: "CUSA00001" });
     expect(err.status).toBe(404);
     expect(err.reason).toBe("not_found");
+  });
+
+  it("backupSavesProgress asks for one game's running backup and reads its figures", async () => {
+    const { calls, fetchImpl } = answering(
+      200,
+      '{"running":true,"files_done":1,"files_total":4,"bytes_done":1000,"bytes_total":3000}',
+    );
+    const p = await backupSavesProgress("10.0.0.2", "CUSA07211", { fetchImpl });
+    expect(calls[0].url).toBe(
+      `${ENGINE_URL}/api/ps4/saves/backup/progress?addr=10.0.0.2&title_id=CUSA07211`,
+    );
+    expect(p).toEqual({ running: true, filesDone: 1, filesTotal: 4, bytesDone: 1000, bytesTotal: 3000 });
   });
 
   it("restoreSaves posts the game and the backup folder, and reads the uploads and the safety copy", async () => {
