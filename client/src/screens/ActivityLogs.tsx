@@ -4,23 +4,24 @@
  * is the screen it used to be, shown as a tab; the old addresses (/transfers, /logs) open their
  * tab. A bug report is one click away in the header.
  */
-import { Activity as ActivityIcon, Bug, History, ListTodo, Radio, ScrollText } from "lucide-react";
+import { Activity as ActivityIcon, BarChart3, Bug, History, ListTodo, Radio, ScrollText } from "lucide-react";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { EmbeddedScreen, PageHeader } from "../components/Card";
 import { Tabs, tabId } from "../components/Tabs";
+import { ActivityStats } from "../components/ActivityStats";
 import { useTr } from "../state/lang";
 import Activity from "./Activity";
 import Logs from "./Logs";
 import Transfers from "./Transfers";
 
 type Top = "tasks" | "logs";
-type View = "now" | "history";
+type View = "now" | "history" | "stats";
 
 /** The tab an address and its `?tab=` / `?view=` ask for: /logs is Logs, /transfers is Tasks › Now,
  *  /activity is Tasks › History unless the query says otherwise. */
 export function activityTabs(pathname: string, tab: string | null, view: string | null): { top: Top; view: View } {
   const top: Top = tab === "logs" || tab === "tasks" ? tab : pathname.startsWith("/logs") ? "logs" : "tasks";
-  const v: View = view === "now" || view === "history" ? view : pathname.startsWith("/transfers") ? "now" : "history";
+  const v: View = view === "now" || view === "history" || view === "stats" ? view : pathname.startsWith("/transfers") ? "now" : "history";
   return { top, view: v };
 }
 
@@ -69,6 +70,7 @@ export default function ActivityLogs() {
               tabs={[
                 { id: "now", label: tr("activity_view_now"), icon: Radio },
                 { id: "history", label: tr("activity_view_history"), icon: History },
+                { id: "stats", label: tr("activity_view_stats"), icon: BarChart3 },
               ]}
               value={view}
               onChange={(id) => set({ tab: "tasks", view: id })}
@@ -77,7 +79,9 @@ export default function ActivityLogs() {
               panelId="activity-view-panel"
             />
             <div id="activity-view-panel" role="tabpanel" aria-labelledby={tabId("activity-view", view)}>
-              <EmbeddedScreen.Provider value={true}>{view === "now" ? <Transfers /> : <Activity />}</EmbeddedScreen.Provider>
+              <EmbeddedScreen.Provider value={true}>
+                {view === "now" ? <Transfers /> : view === "stats" ? <ActivityStats /> : <Activity />}
+              </EmbeddedScreen.Provider>
             </div>
           </>
         )}

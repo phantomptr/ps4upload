@@ -1,5 +1,8 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
+
+/** Below this an upload on a home network is slow: Transfers links to the network check. */
+const SLOW_BPS = 5 * 1024 * 1024;
 import clsx from "clsx";
 import { ChevronsUp, Loader2, Pause, Play, RotateCcw, X } from "lucide-react";
 import type { Transfer } from "../api/engine";
@@ -190,6 +193,13 @@ export default function Transfers() {
                 {left !== null && <span>{tr("time_left", { time: formatDuration(left) })}</span>}
               </div>
 
+              {t.state === "running" && !t.stalled && t.speedBps > 0 && t.speedBps < SLOW_BPS && (
+                <p className="text-xs text-[var(--color-muted)]">
+                  <Link to="/hardware?focus=network" className="text-[var(--color-accent-bright)] hover:underline">
+                    {tr("transfer_why_slow")}
+                  </Link>
+                </p>
+              )}
               {t.state === "running" && t.stalled && (
                 <p role="status" className="text-sm text-[var(--color-warn)]">
                   {tr("transfer_stalled", { time: formatDuration(t.stalledS ?? 0) })}

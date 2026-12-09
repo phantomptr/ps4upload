@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import clsx from "clsx";
-import { Copy, Download, PackagePlus, PackageSearch, RefreshCw, Search } from "lucide-react";
+import { Copy, Download, PackagePlus, PackageSearch, RefreshCw, Search, LayoutGrid, Rows3 } from "lucide-react";
 import {
   exportCollection,
   getCollection,
@@ -86,6 +86,14 @@ function CollectionView({ addr }: { addr?: string }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<CollectionFilter>("all");
   const [sort, setSort] = useState<CollectionSort>("name");
+  // Covers or a table, as on the sibling app; kept between visits.
+  const [view, setViewState] = useState<"covers" | "table">(() =>
+    safeGetItem(VIEW_KEY) === "table" ? "table" : "covers",
+  );
+  const setView = (v: "covers" | "table") => {
+    setViewState(v);
+    safeSetItem(VIEW_KEY, v);
+  };
   const [extras, setExtras] = useState(false);
   const [notice, setNotice] = useState("");
   const [pending, setPending] = useState<string[] | null>(null);
@@ -358,6 +366,26 @@ function CollectionView({ addr }: { addr?: string }) {
                     <option value="name">{tr("collection_sort_name")}</option>
                     <option value="size">{tr("collection_sort_size")}</option>
                   </select>
+                  <div role="group" aria-label={tr("collection_view")} className="flex gap-1">
+                    {(
+                      [
+                        ["covers", LayoutGrid, "collection_view_covers"],
+                        ["table", Rows3, "collection_view_table"],
+                      ] as const
+                    ).map(([v, Icon, label]) => (
+                      <button
+                        key={v}
+                        type="button"
+                        aria-pressed={view === v}
+                        onClick={() => setView(v)}
+                        className="chip min-h-10 gap-1.5 px-3 text-xs"
+                        title={tr(label)}
+                      >
+                        <Icon className="h-4 w-4" aria-hidden />
+                        <span className="max-sm:sr-only">{tr(label)}</span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
                 {shown.length === 0 ? (
                   <EmptyState
@@ -375,6 +403,8 @@ function CollectionView({ addr }: { addr?: string }) {
                       </Button>
                     }
                   />
+                ) : view === "table" ? (
+                  <CollectionTable titles={shown} />
                 ) : (
                   <ul className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-3">
                     {shown.map((t) => (
@@ -490,3 +520,64 @@ function TitleCard({
     </li>
   );
 }
+
+const VIEW_KEY = "ps4upload.collection.view.v1";
+
+/** The collection as a table: one row per game; a row opens the game's page. */
+function CollectionTable({ titles }: { titles: CollectionTitle[] }) {
+  const tr = useTr();
+  const navigate = useNavigate();
+  return (
+    <div className="overflow-x-auto rounded-[var(--radius-card)] border border-[var(--glass-edge)]" data-testid="collection-table">
+      <table className="w-full text-sm">
+        <thead className="bg-[var(--color-surface-raised)] text-start text-xs text-[var(--color-muted)]">
+          <tr>
+            <th className="px-3 py-2 text-start font-medium">{tr("files_col_name")}</th>
+            <th className="px-3 py-2 text-start font-medium">{tr("collection_col_id")}</th>
+            <th className="px-3 py-2 text-start font-medium">{tr("collection_col_on_ps4")}</th>
+            <th className="px-3 py-2 text-start font-medium">{tr("collection_col_copies")}</th>
+            <th className="px-3 py-2 text-end font-medium">{tr("files_col_size")}</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-[var(--color-border)]">
+          {titles.map((t) => {
+            const badge = stateBadge(t);
+            const open = t.titleId ? () => void navigate(gamePageLink(t.titleId)) : undefined;
+            return (
+              <tr key={t.titleId || t.copies[0]?.path || t.name} className={open ? "cursor-pointer hover:bg-[var(--color-surface-3)]" : ""} onClick={open}>
+                <td className="max-w-[18rem] px-3 py-2">
+                  {open ? (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        open();
+                      }}
+                      className="truncate text-start font-medium hover:underline"
+                      title={t.name}
+                    >
+                      {t.name}
+                    </button>
+                  ) : (
+                    <span className="truncate font-medium">{t.name}</span>
+                  )}
+                </td>
+                <td className="px-3 py-2 font-mono text-xs text-[var(--color-muted)]" dir="ltr">
+                  {t.titleId}
+                </td>
+                <td className="px-3 py-2 text-xs">
+                  {badge ? <Badge tone={badge.tone}>{tr(badge.key, badge.params)}</Badge> : t.installed?.version ?? "—"}
+                </td>
+                <td className="px-3 py-2 tabular-nums">{t.copies.length}</td>
+                <td className="px-3 py-2 text-end tabular-nums" dir="ltr">
+                  {formatBytes(t.size)}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+

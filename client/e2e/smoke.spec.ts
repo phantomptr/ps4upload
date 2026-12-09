@@ -1179,3 +1179,122 @@ test("an upload asks before replacing a file already in the folder", async ({ pa
   await expect.poll(() => sent).toEqual(["/home/me/game.pkg"]);
   expect(errors).toEqual([]);
 });
+
+test("a folder's Properties can measure its size on the PS4", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  let polls = 0;
+  await mockEngine(page, (path) => {
+    if (path === "/api/ps4/fs/list")
+      return { body: { path: "/data", entries: [{ name: "games", kind: "dir", size: 0, mtime: 1765000000 }], more: false } };
+    if (path === "/api/ps4/disk-usage")
+      return { body: { id: "du1", path: "/data/games", state: "running", files: 3, bytes: 3_000_000, skipped: 0 } };
+    if (path === "/api/ps4/disk-usage/du1") {
+      polls++;
+      return { body: { id: "du1", path: "/data/games", state: "done", files: 12, bytes: 5_000_000_000, skipped: 0 } };
+    }
+    return undefined;
+  });
+  await page.goto("/#/files?path=%2Fdata");
+  await page.getByRole("button", { name: "More for games" }).click();
+  await page.getByRole("menuitem", { name: "Properties" }).click();
+  const size = page.getByTestId("folder-size");
+  await size.getByRole("button", { name: "Measure" }).click();
+  await expect(size).toContainText("in 12 files");
+  expect(polls).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
+});
+
+test("a payload playlist keeps the picked order", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await page.addInitScript(() => {
+    window.localStorage.setItem(
+      "ps4upload.payloads.v1",
+      JSON.stringify({
+        recent: [
+          { path: "/p/ftp.elf", lastSent: 2, port: 9021, ok: true },
+          { path: "/p/hen.bin", lastSent: 1, port: 9021, ok: true },
+        ],
+        ports: {},
+      }),
+    );
+  });
+  await mockEngine(page);
+  await page.goto("/#/payloads");
+  const list = page.getByTestId("payload-playlist");
+  await list.getByRole("button", { name: "hen.bin" }).click();
+  await list.getByRole("button", { name: "ftp.elf" }).click();
+  await expect(list.getByRole("button", { name: "1. hen.bin" })).toHaveAttribute("aria-pressed", "true");
+  await expect(list.getByRole("button", { name: "2. ftp.elf" })).toBeVisible();
+  // Sending is the desktop app's: here the button stays off.
+  await expect(list.getByRole("button", { name: "Send 2 in order" })).toBeDisabled();
+  expect(errors).toEqual([]);
+});
+
+test("a slow upload links to the network check", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await mockEngine(page, (path) =>
+    path === "/api/transfers"
+      ? {
+          body: {
+            transfers: [
+              {
+                id: "t1",
+                addr: "192.0.2.10",
+                src: "/home/me/game.pkg",
+                dest: "/data",
+                state: "running",
+                bytes_done: 10_000_000,
+                bytes_total: 100_000_000,
+                files_done: 0,
+                files_total: 1,
+                speed_bps: 1_000_000,
+              },
+            ],
+          },
+        }
+      : undefined,
+  );
+  await page.goto("/#/activity?tab=tasks&view=now");
+  await page.getByRole("link", { name: "Why so slow? Check the network" }).click();
+  await expect(page).toHaveURL(/#\/hardware\?focus=network$/);
+  expect(errors).toEqual([]);
+});
+
+test("the Collection can be a table, and a row opens the game", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const title = {
+    title_id: "CUSA33878",
+    name: "Resident Evil 2",
+    state: "installed",
+    installed: { version: "01.00", location: "internal", size: 30, add_ons: 0 },
+    newest_version: "01.00",
+    copies: [],
+    add_ons: [],
+    missing_add_ons: 0,
+    size: 2_000_000_000,
+    reclaimable: 0,
+    install_next: [],
+    install_next_size: 0,
+  };
+  await mockEngine(page, (path) => {
+    if (path === "/api/collection/settings") return { body: { folders: ["/games"], online_covers: false, trash: true } };
+    if (path === "/api/collection/library")
+      return { body: { folders: ["/games"], titles: [title], ps4: true, totals: { titles: 1, packages: 0, size: 0, reclaimable: 0, update_available: 0 } } };
+    if (path === "/api/collection/games/CUSA33878") return { body: { ...title, ps4: true } };
+    return undefined;
+  });
+  await openScreen(page, "/collection", "Games");
+  await page.getByRole("button", { name: "Table" }).click();
+  const table = page.getByTestId("collection-table");
+  await expect(table.getByRole("cell", { name: "CUSA33878" })).toBeVisible();
+  await table.getByRole("button", { name: "Resident Evil 2" }).click();
+  await expect(page).toHaveURL(/#\/games\/CUSA33878$/);
+  // The choice is kept.
+  await page.goBack();
+  await expect(page.getByTestId("collection-table")).toBeVisible();
+  expect(errors).toEqual([]);
+});

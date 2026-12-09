@@ -2,7 +2,10 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Copy, FileArchive, FilePen, FolderInput, KeyRound, Loader2 } from "lucide-react";
 import {
   TEXT_FILE_MAX,
+  cancelDiskUsage,
   cancelJob,
+  diskUsageStatus,
+  startDiskUsage,
   chmodPath,
   copyPath,
   extractZip,
@@ -490,10 +493,52 @@ export function UnzipDialog({
 
 /** What the sibling app's Properties shows of one entry: its name, full path (copyable), kind,
  *  size and when it changed. */
-export function PropertiesDialog({ dir, entry, lang, onClose }: { dir: string; entry: FsEntry; lang: string; onClose: () => void }) {
+export function PropertiesDialog({
+  dir,
+  entry,
+  lang,
+  onClose,
+  addr,
+}: {
+  dir: string;
+  entry: FsEntry;
+  lang: string;
+  onClose: () => void;
+  /** The PS4: a folder's size can be measured on it. */
+  addr?: string;
+}) {
   const tr = useTr();
   const full = join(dir, entry.name);
   const [copied, setCopied] = useState(false);
+  type Measured = { state: "idle" } | { state: "running"; files: number; bytes: number } | { state: "done"; files: number; bytes: number; partial: boolean } | { state: "failed"; text: string };
+  const [size, setSize] = useState<Measured>({ state: "idle" });
+  const walk = useRef<string | null>(null);
+  useEffect(
+    () => () => {
+      if (walk.current) void cancelDiskUsage(walk.current, { quiet: true }).catch(() => undefined);
+    },
+    [],
+  );
+  const measure = async () => {
+    if (!addr) return;
+    setSize({ state: "running", files: 0, bytes: 0 });
+    try {
+      let s = await startDiskUsage(addr, full);
+      walk.current = s.id;
+      while (s.state === "running") {
+        setSize({ state: "running", files: s.files, bytes: s.bytes });
+        await new Promise((r) => setTimeout(r, 700));
+        if (walk.current !== s.id) return;
+        s = await diskUsageStatus(s.id, { quiet: true });
+      }
+      walk.current = null;
+      if (s.state === "failed") setSize({ state: "failed", text: s.error ?? "" });
+      else setSize({ state: "done", files: s.files, bytes: s.bytes, partial: !!s.partial || s.skipped > 0 });
+    } catch (e) {
+      walk.current = null;
+      setSize({ state: "failed", text: errorText(tr, e) });
+    }
+  };
   const kind = entry.kind === "dir" ? tr("kind_folder") : entry.kind === "link" ? tr("kind_link") : tr("kind_file");
   let changed = "—";
   if (entry.mtime > 0) {
@@ -531,6 +576,31 @@ export function PropertiesDialog({ dir, entry, lang, onClose }: { dir: string; e
           <>
             <dt className="text-[var(--color-muted)]">{tr("files_col_size")}</dt>
             <dd dir="ltr" className="text-start">{formatBytes(entry.size)}</dd>
+          </>
+        )}
+        {entry.kind === "dir" && addr && (
+          <>
+            <dt className="text-[var(--color-muted)]">{tr("files_col_size")}</dt>
+            <dd className="flex flex-wrap items-center gap-2" data-testid="folder-size">
+              {size.state === "idle" && (
+                <button type="button" onClick={() => void measure()} className="text-xs text-[var(--color-accent-bright)] hover:underline">
+                  {tr("prop_measure")}
+                </button>
+              )}
+              {size.state === "running" && (
+                <span className="inline-flex items-center gap-1.5 text-xs text-[var(--color-muted)]">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                  {tr("prop_measuring", { size: formatBytes(size.bytes), files: size.files })}
+                </span>
+              )}
+              {size.state === "done" && (
+                <span>
+                  {tr("prop_size_files", { size: formatBytes(size.bytes), files: size.files })}
+                  {size.partial && <span className="text-xs text-[var(--color-muted)]"> · {tr("prop_size_partial")}</span>}
+                </span>
+              )}
+              {size.state === "failed" && <span className="error-text text-xs text-[var(--color-bad)]">{size.text}</span>}
+            </dd>
           </>
         )}
         <dt className="text-[var(--color-muted)]">{tr("files_col_date")}</dt>
