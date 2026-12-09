@@ -14,7 +14,6 @@ import {
 } from "../api/engine";
 import { Button } from "../components/Button";
 import { MissingGames } from "../components/MissingGames";
-import { Card } from "../components/Card";
 import { Dialog } from "../components/Dialog";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { logAction } from "../lib/appLog";
@@ -130,51 +129,73 @@ function GamesView({ addr }: { addr: string }) {
     setUnavailable((prev) => new Set(prev).add(a));
   }, []);
 
+  const counts = {
+    all: games.length,
+    game: games.filter((g) => g.kind === "game").length,
+    app: games.filter((g) => g.kind === "app").length,
+  };
+  const totalSize = games.reduce((n, g) => n + (g.size || 0), 0);
+  const kinds: { id: GameKindFilter; key: string }[] = [
+    { id: "all", key: "games_filter_all" },
+    { id: "game", key: "games_filter_games" },
+    { id: "app", key: "games_filter_apps" },
+  ];
+
   return (
-    <Card
-      title={
-        list.state === "ok"
-          ? tr("games_count", { shown: shown.length, total: games.length })
-          : tr("games_list")
-      }
-      actions={
-        <Button onClick={() => void load(true)} disabled={busy}>
-          {busy ? (
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-          ) : (
-            <RefreshCw className="h-4 w-4" aria-hidden />
-          )}
+    <section className="flex flex-col gap-4" aria-label={tr("games_list")}>
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <Button variant="primary" onClick={() => void load(true)} disabled={busy}>
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <RefreshCw className="h-4 w-4" aria-hidden />}
           {tr("refresh")}
         </Button>
-      }
-    >
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <label className="relative min-w-48 flex-1">
+      </div>
+      {list.state === "ok" && games.length > 0 && (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3" data-testid="games-stats">
+          {[
+            { label: tr("games_filter_games"), value: String(counts.game) },
+            { label: tr("games_filter_apps"), value: String(counts.app) },
+            { label: tr("files_col_size"), value: formatBytes(totalSize) },
+          ].map((t) => (
+            <div key={t.label} className="rounded-[var(--radius-card)] border border-[var(--glass-edge)] bg-[var(--color-surface-raised)] px-4 py-3 shadow-[var(--edge-highlight),var(--shadow-1)]">
+              <p className="text-[0.6875rem] font-medium uppercase tracking-[0.08em] text-[var(--color-muted)]">{t.label}</p>
+              <p className="mt-1 text-xl font-semibold tabular-nums" dir="ltr">
+                {t.value}
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="relative min-w-48 flex-1 sm:max-w-sm">
           <span className="sr-only">{tr("games_search")}</span>
           <Search
-            className="pointer-events-none absolute start-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-muted)]"
+            className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-muted)]"
             aria-hidden
           />
           <input
             type="search"
-            className={clsx(fieldClass, "w-full ps-8")}
+            className="min-h-10 w-full rounded-full border border-[var(--glass-edge)] bg-[var(--color-surface-raised)] ps-10 pe-4 text-sm placeholder:text-[var(--color-muted)]"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={tr("games_search")}
           />
         </label>
+        <div role="group" aria-label={tr("games_show")} className="flex flex-wrap gap-2">
+          {kinds.map((k) => (
+            <button
+              key={k.id}
+              type="button"
+              aria-pressed={kind === k.id}
+              onClick={() => setKind(k.id)}
+              className="chip min-h-9 gap-1.5 px-4 text-sm"
+            >
+              {tr(k.key)}
+              {list.state === "ok" && <span className="text-xs text-[var(--color-muted)] tabular-nums">{counts[k.id]}</span>}
+            </button>
+          ))}
+        </div>
         <select
-          className={fieldClass}
-          value={kind}
-          onChange={(e) => setKind(e.target.value as GameKindFilter)}
-          aria-label={tr("games_show")}
-        >
-          <option value="all">{tr("games_filter_all")}</option>
-          <option value="game">{tr("games_filter_games")}</option>
-          <option value="app">{tr("games_filter_apps")}</option>
-        </select>
-        <select
-          className={fieldClass}
+          className={clsx(fieldClass, "ms-auto rounded-full")}
           value={sort}
           onChange={(e) => setSort(e.target.value as GameSort)}
           aria-label={tr("games_sort")}
@@ -184,6 +205,7 @@ function GamesView({ addr }: { addr: string }) {
           <option value="size">{tr("games_sort_size")}</option>
         </select>
       </div>
+      {list.state === "ok" && <p className="text-xs text-[var(--color-muted)]">{tr("games_count", { shown: shown.length, total: games.length })}</p>}
 
       {list.state === "loading" && (
         <p className="flex items-center gap-2 text-sm text-[var(--color-muted)]">
@@ -215,27 +237,27 @@ function GamesView({ addr }: { addr: string }) {
         </p>
       )}
       {shown.length > 0 && (
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-3">
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-3">
           {shown.map((g) => (
             <li key={g.titleId}>
               <button
                 type="button"
                 onClick={() => setOpen(g)}
-                className="flex w-full flex-col gap-2 rounded-[var(--radius-card)] p-2 text-start transition-colors hover:bg-[var(--color-surface-2)] focus-visible:bg-[var(--color-surface-2)]"
+                className="group flex w-full flex-col overflow-hidden rounded-[var(--radius-card)] border border-[var(--glass-edge)] bg-[var(--color-surface-raised)] text-start shadow-[var(--edge-highlight),var(--shadow-1)] transition-[transform,box-shadow] hover:-translate-y-0.5 hover:shadow-[var(--edge-highlight),var(--shadow-2)]"
               >
-                <GameIcon
-                  addr={addr}
-                  game={g}
-                  className="aspect-square w-full"
-                />
-                <span
-                  className="line-clamp-2 text-sm font-medium leading-snug"
-                  title={g.name}
-                >
-                  {g.name}
+                <span className="relative block">
+                  <GameIcon addr={addr} game={g} className="aspect-square w-full !rounded-none" />
+                  <span className="absolute start-2 top-2 rounded-full bg-[var(--color-ps4-soft)] px-2 py-0.5 text-[0.625rem] font-semibold text-[var(--color-ps4)] backdrop-blur">
+                    {g.kind === "app" ? tr("games_kind_app") : "PS4"}
+                  </span>
                 </span>
-                <span className="text-xs text-[var(--color-muted)]" dir="ltr">
-                  {[g.version, formatBytes(g.size)].filter(Boolean).join(" · ")}
+                <span className="flex flex-col gap-0.5 p-3">
+                  <span className="line-clamp-2 text-sm font-medium leading-snug" title={g.name}>
+                    {g.name}
+                  </span>
+                  <span className="text-xs text-[var(--color-muted)]" dir="ltr">
+                    {[g.version, formatBytes(g.size)].filter(Boolean).join(" · ")}
+                  </span>
                 </span>
               </button>
             </li>
@@ -257,7 +279,7 @@ function GamesView({ addr }: { addr: string }) {
           }}
         />
       )}
-    </Card>
+    </section>
   );
 }
 
