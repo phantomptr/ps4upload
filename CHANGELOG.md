@@ -6,6 +6,11 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **A clearer layout.** Games has On PS4, Collection and Library tabs, plus package tools in
+  Workshop. Files and captures make it easier to select several items and see transfer progress.
+  Remote Play has Go live, Settings has search, and phones group secondary screens under More.
+- **Safer save backups.** Backups use a new folder and refuse unsafe save names. Existing backups
+  are kept if a new backup picks the same timestamp. Not tested on a PS4 yet.
 - **A screen that breaks no longer takes the app with it.** If one screen hits a problem, a short
   message with Try again shows in its place and the sidebar and other screens keep working. A
   "Skip to main content" link is the first thing Tab reaches.

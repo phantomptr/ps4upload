@@ -2699,6 +2699,37 @@ async fn a_save_backup_counts_its_files_and_bytes_as_it_goes() {
     assert_eq!(p.files_done.load(Relaxed), 2);
     assert_eq!(p.bytes_done.load(Relaxed), 3096);
 
+    let copied_image = dir.join("10c8cf6e/sdimg_SAVE0");
+    std::fs::write(&copied_image, b"existing backup").unwrap();
+    assert!(crate::saves::backup_titles(
+        &node.client,
+        "127.0.0.1",
+        "CUSA00001",
+        &titles,
+        &dir,
+        "20261208-000000"
+    )
+    .await
+    .is_err());
+    assert_eq!(std::fs::read(copied_image).unwrap(), b"existing backup");
+
+    #[cfg(unix)]
+    {
+        let link = node.scratch().join("linked-title");
+        std::os::unix::fs::symlink(&dir, &link).unwrap();
+        assert!(crate::saves::backup_titles(
+            &node.client,
+            "127.0.0.1",
+            "CUSA00001",
+            &titles,
+            &link.join("20261208-000001"),
+            "20261208-000001"
+        )
+        .await
+        .is_err());
+        assert!(!dir.join("20261208-000001").exists());
+    }
+
     let a = start(state(Some(node.client.clone()))).await;
     let (code, v) = req(
         a,

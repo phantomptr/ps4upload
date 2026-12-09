@@ -47,12 +47,34 @@ pub fn is_user_dir(name: &str) -> bool {
     name.len() == 8 && name.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
+/// A save name becomes part of two file names on the computer running the engine.
+fn save_name_ok(name: &str) -> bool {
+    if name.is_empty()
+        || name.ends_with(['.', ' '])
+        || name
+            .chars()
+            .any(|c| c.is_control() || "/\\:<>|\"?*".contains(c))
+    {
+        return false;
+    }
+    let stem = name.split('.').next().unwrap_or_default().trim_end();
+    let stem = stem.to_ascii_uppercase();
+    !matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        && !stem
+            .strip_prefix("COM")
+            .or_else(|| stem.strip_prefix("LPT"))
+            .is_some_and(|suffix| suffix.chars().count() == 1 && "123456789¹²³".contains(suffix))
+}
+
 /// Groups a title folder's file names and sizes into saves.
 pub fn group_saves(files: &[(String, u64)]) -> Vec<Save> {
     let mut out: Vec<Save> = Vec::new();
     let size_of = |n: &str| files.iter().find(|(f, _)| f == n).map(|(_, s)| *s);
     for (f, s) in files {
         if let Some(name) = f.strip_prefix("sdimg_") {
+            if !save_name_ok(name) {
+                continue;
+            }
             let key = size_of(&format!("{name}.bin"));
             out.push(Save {
                 name: name.to_string(),
@@ -64,7 +86,7 @@ pub fn group_saves(files: &[(String, u64)]) -> Vec<Save> {
     // A key with no image: listed, so a broken save is visible.
     for (f, s) in files {
         if let Some(name) = f.strip_suffix(".bin") {
-            if size_of(&format!("sdimg_{name}")).is_none() {
+            if save_name_ok(name) && size_of(&format!("sdimg_{name}")).is_none() {
                 out.push(Save {
                     name: name.to_string(),
                     size: *s,
@@ -172,55 +194,45 @@ pub struct BackupBody {
     dest: Option<String>,
 }
 
-/// Copies one console file to `to`, in pieces; returns the bytes written. `to` is made only once
-/// the first piece was read, and removed again when a later one fails: a half of a save the PS4
-/// does not have must leave no empty file that a restore would then upload.
+/// Copies one console file to `to`. A half missing from the PS4 leaves no empty file.
 async fn copy_file(
     c: &Client,
     addr: &str,
     from: &str,
     to: &Path,
+    incomplete: bool,
     progress: Option<&Progress>,
-) -> Result<u64, String> {
+) -> Result<Option<u64>, String> {
     let mut f: Option<tokio::fs::File> = None;
     let mut off = 0u64;
-    let copied = async {
-        loop {
-            let r = c
-                .fs_read_flags(addr, from, off, gen::FS_READ_MAX, gen::FSR_UNSAFE)
-                .await
-                .map_err(|e| format!("{from}: {e}"))?;
-            let file = match &mut f {
-                Some(file) => file,
-                None => f.insert(
-                    tokio::fs::File::create(to)
-                        .await
-                        .map_err(|e| format!("{}: {e}", to.display()))?,
-                ),
-            };
-            file.write_all(&r.data).await.map_err(|e| e.to_string())?;
-            off += r.data.len() as u64;
-            if let Some(p) = progress {
-                p.bytes_done
-                    .fetch_add(r.data.len() as u64, Ordering::Relaxed);
-            }
-            if r.eof != 0 || r.data.is_empty() {
-                break;
-            }
+    loop {
+        let r = match c
+            .fs_read_flags(addr, from, off, gen::FS_READ_MAX, gen::FSR_UNSAFE)
+            .await
+        {
+            Ok(r) => r,
+            Err(_) if incomplete && f.is_none() => return Ok(None),
+            Err(e) => return Err(format!("{from}: {e}")),
+        };
+        let file = match &mut f {
+            Some(file) => file,
+            None => f.insert(
+                tokio::fs::File::create_new(to)
+                    .await
+                    .map_err(|e| format!("{}: {e}", to.display()))?,
+            ),
+        };
+        file.write_all(&r.data).await.map_err(|e| e.to_string())?;
+        off += r.data.len() as u64;
+        if let Some(p) = progress {
+            p.bytes_done
+                .fetch_add(r.data.len() as u64, Ordering::Relaxed);
         }
-        match &mut f {
-            Some(file) => file.flush().await.map_err(|e| e.to_string()),
-            None => Ok(()),
+        if r.eof != 0 || r.data.is_empty() {
+            file.flush().await.map_err(|e| e.to_string())?;
+            return Ok(Some(off));
         }
     }
-    .await;
-    if let Err(e) = copied {
-        if f.take().is_some() {
-            let _ = tokio::fs::remove_file(to).await;
-        }
-        return Err(e);
-    }
-    Ok(off)
 }
 
 /// `POST /api/ps4/saves/backup {addr, title_id, dest?}` → `{ok, title_id, folder, files, bytes}`:
@@ -400,28 +412,72 @@ pub(crate) async fn backup_titles_counted(
     stamp: &str,
     progress: Option<&Progress>,
 ) -> Result<(u32, u64), Fail> {
+    if titles
+        .iter()
+        .any(|t| !is_user_dir(&t.user) || t.saves.iter().any(|s| !save_name_ok(&s.name)))
+    {
+        return Err((
+            StatusCode::BAD_GATEWAY,
+            "invalid_save",
+            "invalid PS4 save name or user".into(),
+        ));
+    }
+    let parent = folder.parent().filter(|p| !p.as_os_str().is_empty());
+    if let Some(parent) = parent {
+        std::fs::create_dir_all(parent).map_err(|e| backup_io(parent, e))?;
+        if !std::fs::symlink_metadata(parent)
+            .map_err(|e| backup_io(parent, e))?
+            .is_dir()
+        {
+            return Err(backup_io(
+                parent,
+                std::io::Error::other("backup parent must be a directory"),
+            ));
+        }
+    }
+    // Claim this backup before writing anything. An existing backup or link belongs to someone
+    // else, including when two requests choose the same timestamp.
+    std::fs::create_dir(folder).map_err(|e| backup_io(folder, e))?;
+    let result = write_backup(c, addr, tid, titles, folder, stamp, progress).await;
+    if result.is_err() {
+        let _ = std::fs::remove_dir_all(folder);
+    }
+    result
+}
+
+fn backup_io(path: &Path, error: std::io::Error) -> Fail {
+    (
+        StatusCode::INTERNAL_SERVER_ERROR,
+        "internal",
+        format!("{}: {error}", path.display()),
+    )
+}
+
+async fn write_backup(
+    c: &Client,
+    addr: &str,
+    tid: &str,
+    titles: &[TitleSaves],
+    folder: &Path,
+    stamp: &str,
+    progress: Option<&Progress>,
+) -> Result<(u32, u64), Fail> {
     let (mut files, mut bytes) = (0u32, 0u64);
     for t in titles {
         let dir = folder.join(&t.user);
-        std::fs::create_dir_all(&dir).map_err(|e| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "internal",
-                format!("{}: {e}", dir.display()),
-            )
-        })?;
+        std::fs::create_dir(&dir).map_err(|e| backup_io(&dir, e))?;
         for s in &t.saves {
             for name in [format!("sdimg_{}", s.name), format!("{}.bin", s.name)] {
                 let from = format!("{HOME}/{}/savedata/{tid}/{name}", t.user);
-                match copy_file(c, addr, &from, &dir.join(&name), progress).await {
-                    Ok(n) => {
+                match copy_file(c, addr, &from, &dir.join(&name), !s.complete, progress).await {
+                    Ok(Some(n)) => {
                         files += 1;
                         bytes += n;
                         if let Some(p) = progress {
                             p.files_done.fetch_add(1, Ordering::Relaxed);
                         }
                     }
-                    Err(_) if !s.complete => {} // the half that is missing
+                    Ok(None) => {}
                     Err(e) => return Err((StatusCode::BAD_GATEWAY, "unreachable", e)),
                 }
             }
@@ -434,10 +490,15 @@ pub(crate) async fn backup_titles_counted(
         "titles": titles,
         "note": "PS4 save data as stored on the console (encrypted image + key). It goes back to the same PS4 and user.",
     });
-    let _ = std::fs::write(
-        folder.join("backup.json"),
-        serde_json::to_vec_pretty(&manifest).unwrap_or_default(),
-    );
+    let path = folder.join("backup.json");
+    let mut file = tokio::fs::File::create_new(&path)
+        .await
+        .map_err(|e| backup_io(&path, e))?;
+    let manifest = serde_json::to_vec_pretty(&manifest).map_err(|e| backup_io(&path, e.into()))?;
+    file.write_all(&manifest)
+        .await
+        .map_err(|e| backup_io(&path, e))?;
+    file.flush().await.map_err(|e| backup_io(&path, e))?;
     Ok((files, bytes))
 }
 
@@ -474,11 +535,12 @@ pub fn restorable_files(dir: &Path) -> Vec<PathBuf> {
         .into_iter()
         .flatten()
         .flatten()
+        .filter(|e| e.file_type().is_ok_and(|kind| kind.is_file()))
         .map(|e| e.path())
-        .filter(|p| p.is_file())
         .filter(|p| {
             let n = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
-            (n.starts_with("sdimg_") && n.len() > 6) || (n.ends_with(".bin") && n.len() > 4)
+            n.strip_prefix("sdimg_").is_some_and(save_name_ok)
+                || n.strip_suffix(".bin").is_some_and(save_name_ok)
         })
         .collect();
     out.sort();
@@ -561,7 +623,7 @@ pub async fn restore(State(st): State<AppState>, Json(b): Json<RestoreBody>) -> 
     let mut plan: Vec<(String, Vec<PathBuf>)> = Vec::new();
     for e in std::fs::read_dir(&folder).into_iter().flatten().flatten() {
         let user = e.file_name().to_string_lossy().to_string();
-        if !e.path().is_dir() || !is_user_dir(&user) {
+        if !e.file_type().is_ok_and(|kind| kind.is_dir()) || !is_user_dir(&user) {
             continue;
         }
         let files = restorable_files(&e.path());
@@ -699,6 +761,23 @@ mod tests {
                 },
             ]
         );
+    }
+
+    #[test]
+    fn rejects_unsafe_save_names() {
+        for name in [
+            "",
+            "../other",
+            "sub\\key",
+            "save:stream",
+            "CON",
+            "LPT².txt",
+            "trim.",
+        ] {
+            assert!(!save_name_ok(name), "{name}");
+        }
+        assert!(save_name_ok("Save 01 v1.2"));
+        assert!(group_saves(&[("sdimg_sub\\key".into(), 9), ("CON.bin".into(), 2)]).is_empty());
     }
 
     #[test]
