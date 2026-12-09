@@ -2660,6 +2660,9 @@ const zhCN: Translations = {
   upload_replace_body: "同名文件会被替换。文件夹会合并：其中同名文件被替换，其余保留。",
   upload_replace: "替换",
   upload_skip_these: "跳过这些",
+  search_export_csv: "导出 CSV",
+  file_saved_to: "已保存到 {path}。",
+  file_saved_downloads: "已保存到下载文件夹。",
 };
 
 export default zhCN;

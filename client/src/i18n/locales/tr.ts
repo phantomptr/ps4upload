@@ -2660,6 +2660,9 @@ const tr: Translations = {
   upload_replace_body: "Aynı adlı dosya değiştirilir. Klasör birleştirilir: aynı adlı dosyaları değiştirilir, gerisi kalır.",
   upload_replace: "Değiştir",
   upload_skip_these: "Bunları dışarıda bırak",
+  search_export_csv: "CSV olarak dışa aktar",
+  file_saved_to: "{path} konumuna kaydedildi.",
+  file_saved_downloads: "İndirilenlere kaydedildi.",
 };
 
 export default tr;

@@ -2667,6 +2667,9 @@ const en: Translations = {
   upload_replace_body: "A file with the same name is replaced. A folder is merged: its files with the same names are replaced, and the rest stay.",
   upload_replace: "Replace",
   upload_skip_these: "Leave these out",
+  search_export_csv: "Export CSV",
+  file_saved_to: "Saved to {path}.",
+  file_saved_downloads: "Saved to your downloads.",
 };
 
 export default en;

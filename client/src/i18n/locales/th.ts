@@ -2660,6 +2660,9 @@ const th: Translations = {
   upload_replace_body: "ไฟล์ชื่อเดียวกันจะถูกแทนที่ โฟลเดอร์จะถูกรวม: ไฟล์ชื่อเดียวกันถูกแทนที่ ที่เหลือยังอยู่",
   upload_replace: "แทนที่",
   upload_skip_these: "ข้ามรายการเหล่านี้",
+  search_export_csv: "ส่งออก CSV",
+  file_saved_to: "บันทึกไว้ที่ {path}",
+  file_saved_downloads: "บันทึกไว้ในดาวน์โหลดแล้ว",
 };
 
 export default th;

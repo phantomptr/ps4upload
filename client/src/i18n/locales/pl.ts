@@ -2660,6 +2660,9 @@ const pl: Translations = {
   upload_replace_body: "Plik o tej samej nazwie zostanie zastąpiony. Folder zostanie scalony: pliki o tych samych nazwach zostaną zastąpione, reszta zostaje.",
   upload_replace: "Zastąp",
   upload_skip_these: "Pomiń te",
+  search_export_csv: "Eksportuj CSV",
+  file_saved_to: "Zapisano w {path}.",
+  file_saved_downloads: "Zapisano w pobranych.",
 };
 
 export default pl;

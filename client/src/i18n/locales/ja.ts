@@ -2660,6 +2660,9 @@ const ja: Translations = {
   upload_replace_body: "同じ名前のファイルは置き換えられます。フォルダーは結合され、同じ名前のファイルは置き換え、ほかは残ります。",
   upload_replace: "置き換える",
   upload_skip_these: "これらは送らない",
+  search_export_csv: "CSV をエクスポート",
+  file_saved_to: "{path} に保存しました。",
+  file_saved_downloads: "ダウンロードに保存しました。",
 };
 
 export default ja;

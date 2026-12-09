@@ -105,3 +105,10 @@ describe("Remote Play picture settings", () => {
     expect(pictureFit({ fit: "stretch", brightness: 100, contrast: 100, saturation: 100 })).toBe("fill");
   });
 });
+
+import { toCsv } from "./csv";
+describe("CSV", () => {
+  it("quotes what needs it and keeps formulas from running", () => {
+    expect(toCsv([["path", "size"], ['/a,"b".pkg', 10], ["=cmd", "-1"]])).toBe('path,size\r\n"/a,""b"".pkg",10\r\n\'=cmd,\'-1\r\n');
+  });
+});

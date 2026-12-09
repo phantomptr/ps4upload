@@ -2660,6 +2660,9 @@ const fa: Translations = {
   upload_replace_body: "فایلی با همین نام جایگزین می‌شود. پوشه ادغام می‌شود: فایل‌های هم‌نام جایگزین و بقیه حفظ می‌شوند.",
   upload_replace: "جایگزین کن",
   upload_skip_these: "این‌ها را کنار بگذار",
+  search_export_csv: "خروجی CSV",
+  file_saved_to: "در {path} ذخیره شد.",
+  file_saved_downloads: "در دانلودها ذخیره شد.",
 };
 
 export default fa;

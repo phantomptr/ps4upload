@@ -2660,6 +2660,9 @@ const ru: Translations = {
   upload_replace_body: "Файл с тем же именем будет заменён. Папка объединяется: файлы с теми же именами заменяются, остальные остаются.",
   upload_replace: "Заменить",
   upload_skip_these: "Пропустить эти",
+  search_export_csv: "Экспорт в CSV",
+  file_saved_to: "Сохранено в {path}.",
+  file_saved_downloads: "Сохранено в загрузки.",
 };
 
 export default ru;

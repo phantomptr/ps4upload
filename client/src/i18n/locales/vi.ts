@@ -2660,6 +2660,9 @@ const vi: Translations = {
   upload_replace_body: "Tệp cùng tên sẽ bị thay. Thư mục được gộp: tệp cùng tên bị thay, phần còn lại giữ nguyên.",
   upload_replace: "Thay thế",
   upload_skip_these: "Bỏ qua những mục này",
+  search_export_csv: "Xuất CSV",
+  file_saved_to: "Đã lưu vào {path}.",
+  file_saved_downloads: "Đã lưu vào thư mục tải xuống.",
 };
 
 export default vi;

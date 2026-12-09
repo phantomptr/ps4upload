@@ -2660,6 +2660,9 @@ const ko: Translations = {
   upload_replace_body: "같은 이름의 파일은 바뀝니다. 폴더는 합쳐집니다: 같은 이름의 파일은 바뀌고 나머지는 남습니다.",
   upload_replace: "바꾸기",
   upload_skip_these: "이것들은 빼기",
+  search_export_csv: "CSV 내보내기",
+  file_saved_to: "{path}에 저장했습니다.",
+  file_saved_downloads: "다운로드에 저장했습니다.",
 };
 
 export default ko;

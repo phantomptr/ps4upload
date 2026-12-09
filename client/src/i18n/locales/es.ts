@@ -2660,6 +2660,9 @@ const es: Translations = {
   upload_replace_body: "Un archivo con el mismo nombre se reemplaza. Una carpeta se combina: sus archivos con el mismo nombre se reemplazan y el resto se queda.",
   upload_replace: "Reemplazar",
   upload_skip_these: "Dejar estos fuera",
+  search_export_csv: "Exportar CSV",
+  file_saved_to: "Guardado en {path}.",
+  file_saved_downloads: "Guardado en tus descargas.",
 };
 
 export default es;

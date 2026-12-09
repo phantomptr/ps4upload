@@ -2660,6 +2660,9 @@ const hu: Translations = {
   upload_replace_body: "Az azonos nevű fájl lecserélődik. A mappa összeolvad: az azonos nevű fájlok lecserélődnek, a többi marad.",
   upload_replace: "Csere",
   upload_skip_these: "Ezeket kihagyni",
+  search_export_csv: "CSV exportálása",
+  file_saved_to: "Mentve ide: {path}.",
+  file_saved_downloads: "Mentve a letöltések közé.",
 };
 
 export default hu;

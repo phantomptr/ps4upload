@@ -1,5 +1,6 @@
 // The app's screens in a real browser, against a made-up engine (fixtures/engine.ts): each one
 // renders, shows its title and logs no error. No engine runs and no console is contacted.
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { TEST_PS4, mockEngine, openScreen, seedConsole, watchErrors } from "./fixtures/engine";
 
@@ -111,6 +112,13 @@ test("a search on the PS4 finds a file and opens its folder in Files", async ({ 
   await expect(page.getByText("Game One.pkg", { exact: true })).toBeVisible();
   await expect(page.getByText("1 found. Looked at 40 names in 6 folders.")).toBeVisible();
   expect(asked).toContain("/api/ps4/search");
+  // The results as CSV (a download in the browser).
+  const file = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export CSV" }).click();
+  const csv = readFileSync(await (await file).path(), "utf8");
+  expect(csv.split("\r\n")[0]).toBe("path,name,kind,size,modified");
+  expect(csv).toContain("Game One.pkg");
+  await expect(page.getByText("Saved to your downloads.")).toBeVisible();
   await page.getByRole("button", { name: "Open Game One.pkg in Files" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Files", exact: true })).toBeVisible();
   await expect(page).toHaveURL(/files\?path=%2Fdata%2Fpkg$/);

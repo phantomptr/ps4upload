@@ -2660,6 +2660,9 @@ const ptBR: Translations = {
   upload_replace_body: "Um arquivo com o mesmo nome é substituído. Uma pasta é mesclada: os arquivos com o mesmo nome são substituídos e o resto fica.",
   upload_replace: "Substituir",
   upload_skip_these: "Deixar estes de fora",
+  search_export_csv: "Exportar CSV",
+  file_saved_to: "Salvo em {path}.",
+  file_saved_downloads: "Salvo nos seus downloads.",
 };
 
 export default ptBR;

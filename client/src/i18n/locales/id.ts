@@ -2660,6 +2660,9 @@ const id: Translations = {
   upload_replace_body: "File dengan nama sama diganti. Folder digabung: file dengan nama sama diganti, sisanya tetap.",
   upload_replace: "Ganti",
   upload_skip_these: "Lewati yang ini",
+  search_export_csv: "Ekspor CSV",
+  file_saved_to: "Disimpan ke {path}.",
+  file_saved_downloads: "Disimpan ke unduhan Anda.",
 };
 
 export default id;

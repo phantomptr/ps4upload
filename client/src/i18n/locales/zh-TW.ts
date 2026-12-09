@@ -2660,6 +2660,9 @@ const zhTW: Translations = {
   upload_replace_body: "同名檔案會被取代。資料夾會合併：其中同名檔案被取代，其餘保留。",
   upload_replace: "取代",
   upload_skip_these: "略過這些",
+  search_export_csv: "匯出 CSV",
+  file_saved_to: "已儲存到 {path}。",
+  file_saved_downloads: "已儲存到下載資料夾。",
 };
 
 export default zhTW;

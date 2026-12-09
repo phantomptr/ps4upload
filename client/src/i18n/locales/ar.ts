@@ -2660,6 +2660,9 @@ const ar: Translations = {
   upload_replace_body: "يُستبدل الملف الذي يحمل الاسم نفسه. يُدمج المجلد: تُستبدل ملفاته ذات الأسماء نفسها ويبقى الباقي.",
   upload_replace: "استبدال",
   upload_skip_these: "استبعد هذه",
+  search_export_csv: "تصدير CSV",
+  file_saved_to: "حُفظ في {path}.",
+  file_saved_downloads: "حُفظ في التنزيلات.",
 };
 
 export default ar;

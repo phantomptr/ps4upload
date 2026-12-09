@@ -2660,6 +2660,9 @@ const bn: Translations = {
   upload_replace_body: "একই নামের ফাইল প্রতিস্থাপিত হয়। ফোল্ডার একত্র হয়: একই নামের ফাইল প্রতিস্থাপিত হয়, বাকিগুলো থাকে।",
   upload_replace: "প্রতিস্থাপন",
   upload_skip_these: "এগুলো বাদ দিন",
+  search_export_csv: "CSV রপ্তানি করুন",
+  file_saved_to: "{path}-এ সংরক্ষিত।",
+  file_saved_downloads: "ডাউনলোডে সংরক্ষিত।",
 };
 
 export default bn;

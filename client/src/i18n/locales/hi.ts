@@ -2660,6 +2660,9 @@ const hi: Translations = {
   upload_replace_body: "उसी नाम की फ़ाइल बदल दी जाती है। फ़ोल्डर मिला दिया जाता है: उसी नाम की फ़ाइलें बदलती हैं, बाकी रहती हैं।",
   upload_replace: "बदलें",
   upload_skip_these: "इन्हें छोड़ दें",
+  search_export_csv: "CSV निर्यात करें",
+  file_saved_to: "{path} में सहेजा गया।",
+  file_saved_downloads: "आपके डाउनलोड में सहेजा गया।",
 };
 
 export default hi;
