@@ -49,12 +49,12 @@ describe("make package", () => {
   });
 
   it("links from Library: a game alone, an update with its newest game", () => {
-    expect(makePackageLink("")).toBe("/make-package");
+    expect(makePackageLink("")).toBe("/workshop");
     const game = pkg({ path: "/g/game 1.00.pkg", version: "01.00" });
     const newer = pkg({ path: "/g/game 1.10.pkg", version: "01.10" });
     const update = pkg({ path: "/g/u&1.pkg", kind: "update", version: "01.05" });
     const other = pkg({ path: "/g/other.pkg", titleId: "CUSA99999" });
-    expect(packageLinkFor(game, [game])).toBe(`/make-package?source=${encodeURIComponent(game.path).replace(/%20/g, "+")}`);
+    expect(packageLinkFor(game, [game])).toBe(`/workshop?source=${encodeURIComponent(game.path).replace(/%20/g, "+")}`);
     const link = packageLinkFor(update, [game, update, newer, other])!;
     const q = new URLSearchParams(link.split("?")[1]);
     expect(q.get("source")).toBe(newer.path);

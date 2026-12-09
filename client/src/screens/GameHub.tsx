@@ -5,9 +5,9 @@
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { ArrowLeft, Copy, Info, Loader2, PackageCheck, PackagePlus, PencilLine } from "lucide-react";
+import { ArrowLeft, Copy, Info, PackageCheck, PackagePlus, PencilLine } from "lucide-react";
 import { getCollectionTitle, type CollectionCopy, type CollectionTitle } from "../api/collection";
-import { Button } from "../components/Button";
+import { Button, ErrorCard, Spinner } from "../components";
 import { Card, PageHeader } from "../components/Card";
 import { Badge } from "../components/Badge";
 import { CollectionCover, ExtrasDialog } from "../components/CollectionParts";
@@ -17,8 +17,8 @@ import { PreflightDialog } from "../components/PreflightDialog";
 import { RenameDialog } from "../components/RenameDialog";
 import { logAction } from "../lib/appLog";
 import { extraKey, nextToInstall, stateBadge } from "../lib/collection";
-import { errorText } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
+import { gamesTabLink } from "../lib/gamesTab";
 import { isBusy } from "../lib/install";
 import { installOffer, kindKey, libraryBadge } from "../lib/library";
 import { makePackageLink, packageLinkFor } from "../lib/packageBuild";
@@ -55,7 +55,7 @@ export default function GameHub() {
   }, [load, gamesChanged]);
 
   const back = (
-    <Link to="/collection" className={`${linkClass} -mb-2 inline-flex items-center gap-1 text-sm`}>
+    <Link to={gamesTabLink("collection")} className={`${linkClass} -mb-2 inline-flex items-center gap-1 text-sm`}>
       <ArrowLeft className="h-4 w-4 rtl:rotate-180" aria-hidden />
       {tr("collection_back")}
     </Link>
@@ -67,14 +67,18 @@ export default function GameHub() {
         {back}
         <PageHeader title={titleId} />
         {loaded.state === "loading" ? (
-          <p className="flex items-center gap-2 text-sm text-[var(--color-muted)]">
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+          <p aria-busy="true" className="flex items-center gap-2 text-sm text-[var(--color-muted)]">
+            <Spinner />
             {tr("library_scanning")}
           </p>
         ) : (
-          <p role="alert" className="text-sm text-[var(--color-bad)]">
-            {errorText(tr, loaded.err)}
-          </p>
+          <ErrorCard
+            error={loaded.err}
+            onRetry={() => {
+              setLoaded({ state: "loading" });
+              void load();
+            }}
+          />
         )}
       </div>
     );

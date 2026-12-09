@@ -14,7 +14,7 @@ import {
 } from "../api/engine";
 import { Button } from "../components/Button";
 import { MissingGames } from "../components/MissingGames";
-import { Card, PageHeader } from "../components/Card";
+import { Card } from "../components/Card";
 import { Dialog } from "../components/Dialog";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { logAction } from "../lib/appLog";
@@ -39,7 +39,7 @@ const fieldClass =
 
 // Launch / Close the running game show only with Settings › Experimental › "Launch and close games"
 // on (state/experimental.ts): a past launch crashed the PS4's shell (payload/src/apps.c).
-function useShowLaunch(): boolean {
+export function useShowLaunch(): boolean {
   const on = useExperimental((s) => s.launchGames === true);
   useEffect(() => {
     void useExperimental.getState().load();
@@ -55,16 +55,11 @@ type ListState =
 /** Launch / Stop that the engine or helper said it can't do yet. */
 type Action = "launch" | "stop";
 
+/** The PS4's games: the Games screen's first tab (screens/GamesScreen.tsx). */
 export default function Games() {
-  const tr = useTr();
   const ps4 = useSelectedConsole();
-  const showLaunch = useShowLaunch();
   return (
-    <div className="app-page flex flex-col gap-4">
-      <PageHeader
-        title={tr("nav_games")}
-        description={tr(showLaunch ? "games_intro" : "games_intro_view")}
-      />
+    <div className="flex flex-col gap-4">
       {ps4 ? (
         <>
           <ConsoleLine name={ps4.name} addr={ps4.addr} />

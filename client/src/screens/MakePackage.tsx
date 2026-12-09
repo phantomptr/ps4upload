@@ -1,4 +1,4 @@
-// Make package (/make-package, also from Library's "Make package"): a game folder or a PS4 fake
+// Workshop (/workshop, was Make package; also from Library's "Make package"): a game folder or a PS4 fake
 // package on this computer made into a PS4 package the PS4's installer takes, optionally with
 // its update merged in. The engine checks the pair and the room first, then builds in the
 // background; Activity follows the build with Stop (state/packageBuilds.ts).
@@ -46,7 +46,7 @@ export default function MakePackage() {
   const tr = useTr();
   return (
     <div className="app-page flex flex-col gap-4">
-      <PageHeader title={tr("nav_make_package")} description={tr("mkpkg_intro")} />
+      <PageHeader title={tr("nav_workshop")} description={tr("mkpkg_intro")} />
       <Maker />
     </div>
   );

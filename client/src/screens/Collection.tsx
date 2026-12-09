@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import clsx from "clsx";
-import { Copy, Download, Loader2, PackagePlus, RefreshCw, Search } from "lucide-react";
+import { Copy, Download, PackagePlus, PackageSearch, RefreshCw, Search } from "lucide-react";
 import {
   exportCollection,
   getCollection,
@@ -16,8 +16,9 @@ import {
   type CollectionSettings,
   type CollectionTitle,
 } from "../api/collection";
-import { Button } from "../components/Button";
-import { Card, PageHeader } from "../components/Card";
+import { Button, EmptyState, ErrorCard, Spinner } from "../components";
+import { MOD_KEY } from "../components/ShortcutsOverlay";
+import { Card } from "../components/Card";
 import { Badge } from "../components/Badge";
 import { CollectionCover, CollectionFolders, ExtrasDialog, fieldClass } from "../components/CollectionParts";
 import { ConsoleLine } from "../components/NeedConsole";
@@ -25,6 +26,7 @@ import { PreflightDialog } from "../components/PreflightDialog";
 import { logAction } from "../lib/appLog";
 import {
   filterTitles,
+  isScanAgainKey,
   nextToInstall,
   seedFolders,
   stateBadge,
@@ -34,6 +36,7 @@ import {
 import { saveTextFile } from "../lib/desktop";
 import { errorText, withDetails } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
+import { gamePageLink } from "../lib/gamesTab";
 import { isBusy } from "../lib/install";
 import { parseFolders } from "../lib/library";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
@@ -52,16 +55,16 @@ type Loaded =
   | { state: "error"; err: unknown }
   | { state: "ready"; lib: CollectionLibrary; again?: boolean };
 
+/** The Collection: the Games screen's second tab (screens/GamesScreen.tsx). */
 export default function Collection() {
   const tr = useTr();
   const ps4 = useSelectedConsole();
   return (
-    <div className="app-page flex flex-col gap-4">
-      <PageHeader title={tr("nav_collection")} description={tr("collection_intro")} />
+    <div className="flex flex-col gap-4">
       {ps4 ? (
         <ConsoleLine name={ps4.name} addr={ps4.addr} />
       ) : (
-        <p className="-mt-3 mb-4 text-sm text-[var(--color-muted)]">
+        <p className="text-sm text-[var(--color-muted)]">
           {tr("collection_no_ps4")}{" "}
           <Link to="/connection" className={linkClass}>
             {tr("open_connection")}
@@ -91,6 +94,8 @@ function CollectionView({ addr }: { addr?: string }) {
   const add = useInstallQueue((s) => s.add);
   const gamesChanged = useInstallQueue((s) => s.gamesChanged);
   const seq = useRef(0);
+  /** Goes up on Retry after the settings could not be read. */
+  const [settingsTry, setSettingsTry] = useState(0);
 
   // The settings, and the Library's folders the first time.
   useEffect(() => {
@@ -113,7 +118,7 @@ function CollectionView({ addr }: { addr?: string }) {
     return () => {
       gone = true;
     };
-  }, []);
+  }, [settingsTry]);
 
   const run = useCallback(async () => {
     const mine = ++seq.current;
@@ -129,6 +134,18 @@ function CollectionView({ addr }: { addr?: string }) {
   useEffect(() => {
     if (settings) void run();
   }, [settings, run, gamesChanged]);
+
+  // Cmd/Ctrl+R scans the folders again (listed in the shortcuts overlay).
+  const ready = !!settings;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!isScanAgainKey(e)) return;
+      e.preventDefault();
+      if (ready) void run();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [ready, run]);
 
   const change = async (next: { folders?: string[]; onlineCovers?: boolean }) => {
     setSaving(true);
@@ -173,17 +190,19 @@ function CollectionView({ addr }: { addr?: string }) {
 
   if (settingsErr) {
     return (
-      <Card>
-        <p role="alert" className="text-sm text-[var(--color-bad)]">
-          {errorText(tr, settingsErr)}
-        </p>
-      </Card>
+      <ErrorCard
+        error={settingsErr}
+        onRetry={() => {
+          setSettingsErr(null);
+          setSettingsTry((n) => n + 1);
+        }}
+      />
     );
   }
   if (!settings) {
     return (
-      <p className="flex items-center gap-2 text-sm text-[var(--color-muted)]">
-        <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+      <p aria-busy="true" className="flex items-center gap-2 text-sm text-[var(--color-muted)]">
+        <Spinner />
         {tr("collection_loading")}
       </p>
     );
@@ -221,8 +240,13 @@ function CollectionView({ addr }: { addr?: string }) {
         }
         actions={
           <>
-            <Button onClick={() => void run()} disabled={scanning}>
-              {scanning ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <RefreshCw className="h-4 w-4" aria-hidden />}
+            <Button
+              onClick={() => void run()}
+              loading={scanning}
+              leftIcon={<RefreshCw className="h-4 w-4" aria-hidden />}
+              aria-keyshortcuts="Meta+R Control+R"
+              title={tr("collection_scan_hint", { keys: `${MOD_KEY}+R` })}
+            >
               {tr("library_scan_again")}
             </Button>
             {lib && lib.titles.length > 0 && (
@@ -245,16 +269,12 @@ function CollectionView({ addr }: { addr?: string }) {
         }
       >
         {loaded.state === "loading" && (
-          <p className="flex items-center gap-2 text-sm text-[var(--color-muted)]">
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+          <p aria-busy="true" className="flex items-center gap-2 text-sm text-[var(--color-muted)]">
+            <Spinner />
             {tr("library_scanning")}
           </p>
         )}
-        {loaded.state === "error" && (
-          <p role="alert" className="text-sm text-[var(--color-bad)]">
-            {errorText(tr, loaded.err)}
-          </p>
-        )}
+        {loaded.state === "error" && <ErrorCard error={loaded.err} onRetry={() => void run()} />}
         {lib && (
           <div className="flex flex-col gap-4">
             {lib.ps4Error && addr && (
@@ -295,9 +315,11 @@ function CollectionView({ addr }: { addr?: string }) {
               </p>
             )}
             {lib.titles.length === 0 ? (
-              <p className="text-sm text-[var(--color-muted)]">
-                {tr(settings.folders.length ? "collection_empty" : "collection_no_folders")}
-              </p>
+              <EmptyState
+                icon={PackageSearch}
+                title={tr("collection_empty_title")}
+                body={tr(settings.folders.length ? "collection_empty" : "collection_no_folders")}
+              />
             ) : (
               <>
                 <div className="flex flex-wrap items-center gap-2">
@@ -338,7 +360,21 @@ function CollectionView({ addr }: { addr?: string }) {
                   </select>
                 </div>
                 {shown.length === 0 ? (
-                  <p className="text-sm text-[var(--color-muted)]">{tr("library_no_match")}</p>
+                  <EmptyState
+                    icon={Search}
+                    body={tr("library_no_match")}
+                    action={
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          setQuery("");
+                          setFilter("all");
+                        }}
+                      >
+                        {tr("games_clear_filters")}
+                      </Button>
+                    }
+                  />
                 ) : (
                   <ul className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-3">
                     {shown.map((t) => (
@@ -410,7 +446,7 @@ function TitleCard({
   const navigate = useNavigate();
   const badge = stateBadge(t);
   const next = nextToInstall(t, active);
-  const open = t.titleId ? () => void navigate(`/collection/${encodeURIComponent(t.titleId)}`) : undefined;
+  const open = t.titleId ? () => void navigate(gamePageLink(t.titleId)) : undefined;
   const versions = [
     t.installed?.version && tr("collection_on_ps4_version", { version: t.installed.version }),
     t.newestVersion && t.copies.length > 0 && tr("collection_newest_here", { version: t.newestVersion }),

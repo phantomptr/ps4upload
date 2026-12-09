@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import clsx from "clsx";
 import { ChevronsUp, Loader2, Pause, Play, RotateCcw, X } from "lucide-react";
 import type { Transfer } from "../api/engine";
-import { Button } from "../components/Button";
+import { Button, RateFigures, Spinner } from "../components";
 import { Card, PageHeader, StatusDot } from "../components/Card";
 import { ProgressBar } from "../components/ProgressBar";
 import { SpeedLimitCard } from "../components/SpeedLimitCard";
@@ -82,8 +82,8 @@ export default function Transfers() {
       )}
 
       {!state.loaded && (
-        <p className="flex items-center gap-2 text-sm text-[var(--color-muted)]">
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+        <p aria-busy="true" className="flex items-center gap-2 text-sm text-[var(--color-muted)]">
+          <Spinner />
           {tr("loading")}
         </p>
       )}
@@ -106,9 +106,16 @@ export default function Transfers() {
 
       {items.length > 0 && (
         <p className="text-sm text-[var(--color-muted)]">
-          {sum.active > 0
-            ? tr("transfers_summary_active", { count: sum.active, speed: formatSpeed(sum.speedBps) })
-            : tr("transfers_summary_idle")}
+          {sum.active > 0 ? (
+            <>
+              {tr("transfers_summary_count", { count: sum.active })}
+              {sum.runningKey && (
+                <RateFigures id={`transfers:${sum.runningKey}`} done={sum.done} total={sum.total} prefix=" · " />
+              )}
+            </>
+          ) : (
+            tr("transfers_summary_idle")
+          )}
         </p>
       )}
 
