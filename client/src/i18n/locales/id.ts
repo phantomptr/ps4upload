@@ -2645,6 +2645,15 @@ const id: Translations = {
   rename_folders_hint: "Folder bernama seperti CUSA33878 - Resident Evil 2 dibuat di samping paket, dan paket tiap game dipindah ke sana. Tidak ada yang disalin atau ditimpa, dan Urungkan mengembalikan semuanya.",
   rename_undo: "Urungkan",
   rename_undone: "Dikembalikan: {count}",
+  rp_picture_tools: "Alat gambar",
+  rp_fit: "Ukuran gambar",
+  rp_fit_fit: "Pas (seluruh gambar)",
+  rp_fit_fill: "Penuhi (tepi terpotong)",
+  rp_fit_stretch: "Regangkan",
+  rp_picture_brightness: "Kecerahan",
+  rp_picture_contrast: "Kontras",
+  rp_picture_saturation: "Warna",
+  rp_picture_reset: "Atur ulang gambar",
 };
 
 export default id;

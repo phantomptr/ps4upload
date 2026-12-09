@@ -2645,6 +2645,15 @@ const zhCN: Translations = {
   rename_folders_hint: "会在包旁边新建一个类似 CUSA33878 - Resident Evil 2 的文件夹，并把每个游戏的包移进去。不会复制或覆盖任何文件，“撤销”可全部恢复。",
   rename_undo: "撤销",
   rename_undone: "已恢复：{count}",
+  rp_picture_tools: "画面工具",
+  rp_fit: "画面大小",
+  rp_fit_fit: "适应（完整画面）",
+  rp_fit_fill: "填充（裁剪边缘）",
+  rp_fit_stretch: "拉伸",
+  rp_picture_brightness: "亮度",
+  rp_picture_contrast: "对比度",
+  rp_picture_saturation: "色彩",
+  rp_picture_reset: "重置画面",
 };
 
 export default zhCN;

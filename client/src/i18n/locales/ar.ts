@@ -2645,6 +2645,15 @@ const ar: Translations = {
   rename_folders_hint: "يُنشأ مجلد باسم مثل CUSA33878 - Resident Evil 2 بجانب الحزم، وتنتقل حزم كل لعبة إليه. لا يُنسخ شيء ولا يُستبدل، و«تراجع» يعيد كل شيء.",
   rename_undo: "تراجع",
   rename_undone: "أُعيد: {count}",
+  rp_picture_tools: "أدوات الصورة",
+  rp_fit: "حجم الصورة",
+  rp_fit_fit: "ملاءمة (الصورة كاملة)",
+  rp_fit_fill: "ملء (قص الحواف)",
+  rp_fit_stretch: "تمديد",
+  rp_picture_brightness: "السطوع",
+  rp_picture_contrast: "التباين",
+  rp_picture_saturation: "الألوان",
+  rp_picture_reset: "إعادة ضبط الصورة",
 };
 
 export default ar;

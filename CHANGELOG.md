@@ -21,7 +21,8 @@ What's new in PS4Upload, written for humans.
   the notification settings, in one place. The bell's See all opens it.
 - **Bug Report.** Pick when the problem happened (the last 15 minutes up to the last 7 days); the
   report's logs cover from then until now.
-- **Remote Play.** A volume slider and mute, and a frame-rate count while you play.
+- **Remote Play.** A volume slider and mute, a frame-rate count while you play, and picture
+  tools: fit, fill or stretch, and brightness, contrast and colour.
 - **Organize packages.** Rename files can also put each game's packages in its own folder
   (`CUSA33878 - Resident Evil 2`), and Undo puts everything back.
 - **More than one PS4.** A game's page can add its next packages to other saved PS4s too, each

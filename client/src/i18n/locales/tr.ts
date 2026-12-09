@@ -2645,6 +2645,15 @@ const tr: Translations = {
   rename_folders_hint: "Paketlerin yanında CUSA33878 - Resident Evil 2 gibi adlı bir klasör açılır ve her oyunun paketleri oraya taşınır. Hiçbir şey kopyalanmaz ya da değiştirilmez; Geri al her şeyi eski yerine koyar.",
   rename_undo: "Geri al",
   rename_undone: "Geri konuldu: {count}",
+  rp_picture_tools: "Görüntü araçları",
+  rp_fit: "Görüntü boyutu",
+  rp_fit_fit: "Sığdır (tüm görüntü)",
+  rp_fit_fill: "Doldur (kenarlar kırpılır)",
+  rp_fit_stretch: "Uzat",
+  rp_picture_brightness: "Parlaklık",
+  rp_picture_contrast: "Kontrast",
+  rp_picture_saturation: "Renk",
+  rp_picture_reset: "Görüntüyü sıfırla",
 };
 
 export default tr;

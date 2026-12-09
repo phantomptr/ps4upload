@@ -2645,6 +2645,15 @@ const ru: Translations = {
   rename_folders_hint: "Рядом с пакетами создаётся папка вроде CUSA33878 - Resident Evil 2, и пакеты каждой игры переносятся в неё. Ничего не копируется и не заменяется, а «Отменить» всё вернёт.",
   rename_undo: "Отменить",
   rename_undone: "Возвращено: {count}",
+  rp_picture_tools: "Инструменты изображения",
+  rp_fit: "Размер изображения",
+  rp_fit_fit: "Вписать (всё изображение)",
+  rp_fit_fill: "Заполнить (края обрезаются)",
+  rp_fit_stretch: "Растянуть",
+  rp_picture_brightness: "Яркость",
+  rp_picture_contrast: "Контраст",
+  rp_picture_saturation: "Цвет",
+  rp_picture_reset: "Сбросить изображение",
 };
 
 export default ru;

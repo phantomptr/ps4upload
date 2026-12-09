@@ -2645,6 +2645,15 @@ const hi: Translations = {
   rename_folders_hint: "पैकेज के पास CUSA33878 - Resident Evil 2 जैसे नाम का फ़ोल्डर बनता है और हर गेम के पैकेज उसमें चले जाते हैं। कुछ भी कॉपी या बदला नहीं जाता, और पूर्ववत सब वापस रखता है।",
   rename_undo: "पूर्ववत करें",
   rename_undone: "वापस रखे गए: {count}",
+  rp_picture_tools: "चित्र के टूल",
+  rp_fit: "चित्र का आकार",
+  rp_fit_fit: "फ़िट (पूरा चित्र)",
+  rp_fit_fill: "भरें (किनारे कटेंगे)",
+  rp_fit_stretch: "खींचें",
+  rp_picture_brightness: "चमक",
+  rp_picture_contrast: "कंट्रास्ट",
+  rp_picture_saturation: "रंग",
+  rp_picture_reset: "तस्वीर रीसेट करें",
 };
 
 export default hi;

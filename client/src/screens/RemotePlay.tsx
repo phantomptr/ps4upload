@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type PointerEvent } from "react";
 import { useSearchParams } from "react-router";
-import { Camera, Gamepad2, Keyboard, ListChecks, Loader2, Maximize, PictureInPicture2, Play, Power, Radio, Square, Trash2, Volume2, VolumeX } from "lucide-react";
+import { Camera, Gamepad2, Keyboard, ListChecks, Loader2, Maximize, PictureInPicture2, Play, Power, Radio, Square, Trash2, Volume2, VolumeX, SlidersHorizontal } from "lucide-react";
 import {
   rpForget,
   rpRegister,
@@ -26,6 +26,7 @@ import { KEY_HELP } from "../lib/rpPad";
 import { RpStream, canDecodeVideo } from "../lib/rpStream";
 import { pressesPad, touchAt } from "../lib/rpTouch";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
+import { DEFAULT_PICTURE, loadPicture, pictureFilter, pictureFit, savePicture as savePictureSettings, type Fit, type PictureSettings } from "../lib/rpPicture";
 import { useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
 import { useTvMode } from "../state/tvMode";
@@ -462,6 +463,14 @@ function StreamView({
     return Number.isFinite(v) && safeGetItem(RP_VOLUME_KEY) !== null ? Math.min(1, Math.max(0, v)) : 1;
   });
   const [fps, setFps] = useState(0);
+  const [pictureOpen, setPictureOpen] = useState(false);
+  const [look, setLookState] = useState<PictureSettings>(loadPicture);
+  const setLook = (p: Partial<PictureSettings>) =>
+    setLookState((old) => {
+      const next = { ...old, ...p };
+      savePictureSettings(next);
+      return next;
+    });
   const setVolume = (v: number) => {
     setVolumeState(v);
     safeSetItem(RP_VOLUME_KEY, String(v));
@@ -618,6 +627,10 @@ function StreamView({
         <Gamepad2 className="h-4 w-4" aria-hidden />
         {tr("rp_controller")}
       </Button>
+      <Button onClick={() => setPictureOpen((v) => !v)} aria-expanded={pictureOpen} data-testid="rp-picture">
+        <SlidersHorizontal className="h-4 w-4" aria-hidden />
+        {tr("rp_picture_tools")}
+      </Button>
       <Button onClick={() => setHelp((h) => !h)} aria-expanded={help}>
         <Keyboard className="h-4 w-4" aria-hidden />
         {tr("rp_keys")}
@@ -681,7 +694,9 @@ function StreamView({
           >
             <canvas
               ref={canvas}
-              className={`block h-auto w-full object-contain ${tv ? "max-h-[calc(100vh-5rem)]" : "max-h-[100vh]"} aspect-video`}
+              style={{ objectFit: pictureFit(look), filter: pictureFilter(look) || undefined }}
+              className={`block h-auto w-full ${tv ? "max-h-[calc(100vh-5rem)]" : "max-h-[100vh]"} aspect-video`}
+              data-testid="rp-canvas"
             />
             {!picture && !overlay && (
               <div className="absolute inset-0 flex items-center justify-center p-4 text-center text-sm text-white/80">
@@ -694,6 +709,7 @@ function StreamView({
           {note && <p className="whitespace-pre-line text-sm">{note}</p>}
           {noSound && <p className="text-sm text-[var(--color-warn)]">{tr("rp_no_sound")}</p>}
           {setup && <ControllerSetup prefs={prefs} onChange={setPrefs} />}
+          {pictureOpen && <PicturePanel look={look} onChange={setLook} />}
           {help && (
             <div className="surface-panel max-w-md p-3 text-sm">
               <p className="mb-2 text-[var(--color-muted)]">{tr("rp_keys_intro")}</p>
@@ -716,3 +732,61 @@ function StreamView({
     </div>
   );
 }
+
+/** Remote Play's picture panel: how the picture fills its box, and brightness, contrast and colour. */
+function PicturePanel({ look, onChange }: { look: PictureSettings; onChange: (p: Partial<PictureSettings>) => void }) {
+  const tr = useTr();
+  const slider = (field: "brightness" | "contrast" | "saturation", label: string, min: number, max: number) => (
+    <label className="flex flex-col gap-1 text-xs font-medium">
+      <span className="flex justify-between">
+        {label}
+        <span className="font-mono text-[var(--color-muted)]">{look[field]}%</span>
+      </span>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={5}
+        value={look[field]}
+        onChange={(e) => onChange({ [field]: Number(e.target.value) } as Partial<PictureSettings>)}
+        className="accent-[var(--color-accent)]"
+      />
+    </label>
+  );
+  const fits: { id: Fit; key: string }[] = [
+    { id: "fit", key: "rp_fit_fit" },
+    { id: "fill", key: "rp_fit_fill" },
+    { id: "stretch", key: "rp_fit_stretch" },
+  ];
+  return (
+    <section className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-[var(--glass-edge)] p-3" data-testid="rp-picture-panel">
+      <div className="flex flex-col gap-1.5">
+        <span className="text-xs font-medium">{tr("rp_fit")}</span>
+        <div role="group" aria-label={tr("rp_fit")} className="flex flex-wrap gap-2">
+          {fits.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              aria-pressed={look.fit === f.id}
+              onClick={() => onChange({ fit: f.id })}
+              className="chip min-h-8 px-3 text-xs"
+            >
+              {tr(f.key)}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {slider("brightness", tr("rp_picture_brightness"), 50, 150)}
+        {slider("contrast", tr("rp_picture_contrast"), 50, 150)}
+        {slider("saturation", tr("rp_picture_saturation"), 0, 200)}
+      </div>
+      <div>
+        <Button variant="ghost" onClick={() => onChange({ ...DEFAULT_PICTURE })}>
+          {tr("rp_picture_reset")}
+        </Button>
+      </div>
+    </section>
+  );
+}
+

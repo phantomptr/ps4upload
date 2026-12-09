@@ -2645,6 +2645,15 @@ const ptBR: Translations = {
   rename_folders_hint: "Uma pasta com nome como CUSA33878 - Resident Evil 2 é criada ao lado dos pacotes, e os pacotes de cada jogo vão para ela. Nada é copiado nem substituído, e Desfazer devolve tudo.",
   rename_undo: "Desfazer",
   rename_undone: "Devolvidos: {count}",
+  rp_picture_tools: "Ferramentas de imagem",
+  rp_fit: "Tamanho da imagem",
+  rp_fit_fit: "Ajustar (imagem inteira)",
+  rp_fit_fill: "Preencher (corta as bordas)",
+  rp_fit_stretch: "Esticar",
+  rp_picture_brightness: "Brilho",
+  rp_picture_contrast: "Contraste",
+  rp_picture_saturation: "Cor",
+  rp_picture_reset: "Restaurar a imagem",
 };
 
 export default ptBR;

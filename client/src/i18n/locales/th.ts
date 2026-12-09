@@ -2645,6 +2645,15 @@ const th: Translations = {
   rename_folders_hint: "จะสร้างโฟลเดอร์ชื่ออย่าง CUSA33878 - Resident Evil 2 ข้างแพ็กเกจ แล้วย้ายแพ็กเกจของแต่ละเกมเข้าไป ไม่มีการคัดลอกหรือเขียนทับ และเลิกทำจะคืนทุกอย่าง",
   rename_undo: "เลิกทำ",
   rename_undone: "คืนแล้ว: {count}",
+  rp_picture_tools: "เครื่องมือภาพ",
+  rp_fit: "ขนาดภาพ",
+  rp_fit_fit: "พอดี (ทั้งภาพ)",
+  rp_fit_fill: "เต็มจอ (ตัดขอบ)",
+  rp_fit_stretch: "ยืด",
+  rp_picture_brightness: "ความสว่าง",
+  rp_picture_contrast: "คอนทราสต์",
+  rp_picture_saturation: "สี",
+  rp_picture_reset: "รีเซ็ตภาพ",
 };
 
 export default th;

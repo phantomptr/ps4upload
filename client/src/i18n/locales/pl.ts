@@ -2645,6 +2645,15 @@ const pl: Translations = {
   rename_folders_hint: "Obok pakietów powstaje folder o nazwie np. CUSA33878 - Resident Evil 2, a pakiety każdej gry trafiają do niego. Nic nie jest kopiowane ani zastępowane, a Cofnij przywraca wszystko.",
   rename_undo: "Cofnij",
   rename_undone: "Przywrócono: {count}",
+  rp_picture_tools: "Narzędzia obrazu",
+  rp_fit: "Rozmiar obrazu",
+  rp_fit_fit: "Dopasuj (cały obraz)",
+  rp_fit_fill: "Wypełnij (przycina krawędzie)",
+  rp_fit_stretch: "Rozciągnij",
+  rp_picture_brightness: "Jasność",
+  rp_picture_contrast: "Kontrast",
+  rp_picture_saturation: "Kolor",
+  rp_picture_reset: "Przywróć obraz",
 };
 
 export default pl;

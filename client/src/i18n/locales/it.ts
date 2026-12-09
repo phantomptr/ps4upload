@@ -2645,6 +2645,15 @@ const it: Translations = {
   rename_folders_hint: "Accanto ai pacchetti viene creata una cartella come CUSA33878 - Resident Evil 2 e i pacchetti di ogni gioco ci vengono spostati. Niente viene copiato o sostituito, e Annulla rimette tutto a posto.",
   rename_undo: "Annulla",
   rename_undone: "Rimessi a posto: {count}",
+  rp_picture_tools: "Strumenti immagine",
+  rp_fit: "Dimensione immagine",
+  rp_fit_fit: "Adatta (immagine intera)",
+  rp_fit_fill: "Riempi (bordi tagliati)",
+  rp_fit_stretch: "Allunga",
+  rp_picture_brightness: "Luminosità",
+  rp_picture_contrast: "Contrasto",
+  rp_picture_saturation: "Colore",
+  rp_picture_reset: "Ripristina l'immagine",
 };
 
 export default it;

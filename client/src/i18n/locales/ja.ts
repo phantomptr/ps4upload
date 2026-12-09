@@ -2645,6 +2645,15 @@ const ja: Translations = {
   rename_folders_hint: "パッケージの隣に CUSA33878 - Resident Evil 2 のような名前のフォルダーを作り、各ゲームのパッケージをそこへ移します。コピーや上書きはせず、元に戻すですべて戻せます。",
   rename_undo: "元に戻す",
   rename_undone: "元に戻しました: {count}",
+  rp_picture_tools: "映像ツール",
+  rp_fit: "画面サイズ",
+  rp_fit_fit: "全体を表示",
+  rp_fit_fill: "全面に表示（端を切り取る）",
+  rp_fit_stretch: "引き伸ばし",
+  rp_picture_brightness: "明るさ",
+  rp_picture_contrast: "コントラスト",
+  rp_picture_saturation: "色",
+  rp_picture_reset: "画質を元に戻す",
 };
 
 export default ja;

@@ -2645,6 +2645,15 @@ const fr: Translations = {
   rename_folders_hint: "Un dossier nommé comme CUSA33878 - Resident Evil 2 est créé à côté des paquets, et les paquets de chaque jeu y vont. Rien n'est copié ni remplacé, et Annuler remet tout en place.",
   rename_undo: "Annuler",
   rename_undone: "Remis en place : {count}",
+  rp_picture_tools: "Outils d'image",
+  rp_fit: "Taille de l'image",
+  rp_fit_fit: "Ajuster (image entière)",
+  rp_fit_fill: "Remplir (bords rognés)",
+  rp_fit_stretch: "Étirer",
+  rp_picture_brightness: "Luminosité",
+  rp_picture_contrast: "Contraste",
+  rp_picture_saturation: "Couleur",
+  rp_picture_reset: "Réinitialiser l'image",
 };
 
 export default fr;

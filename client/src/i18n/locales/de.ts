@@ -2645,6 +2645,15 @@ const de: Translations = {
   rename_folders_hint: "Neben den Paketen entsteht ein Ordner wie CUSA33878 - Resident Evil 2, und die Pakete jedes Spiels wandern hinein. Nichts wird kopiert oder ersetzt, und Rückgängig stellt alles wieder her.",
   rename_undo: "Rückgängig",
   rename_undone: "Zurückgelegt: {count}",
+  rp_picture_tools: "Bildwerkzeuge",
+  rp_fit: "Bildgröße",
+  rp_fit_fit: "Einpassen (ganzes Bild)",
+  rp_fit_fill: "Füllen (Ränder abschneiden)",
+  rp_fit_stretch: "Strecken",
+  rp_picture_brightness: "Helligkeit",
+  rp_picture_contrast: "Kontrast",
+  rp_picture_saturation: "Farbe",
+  rp_picture_reset: "Bild zurücksetzen",
 };
 
 export default de;

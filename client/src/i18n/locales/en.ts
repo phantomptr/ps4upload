@@ -2652,6 +2652,15 @@ const en: Translations = {
   rename_folders_hint: "A folder named like CUSA33878 - Resident Evil 2 is made next to the packages, and each game's packages move into it. Nothing is copied or replaced, and Undo puts everything back.",
   rename_undo: "Undo",
   rename_undone: "Put back: {count}",
+  rp_picture_tools: "Picture tools",
+  rp_fit: "Picture size",
+  rp_fit_fit: "Fit (whole picture)",
+  rp_fit_fill: "Fill (crop the edges)",
+  rp_fit_stretch: "Stretch",
+  rp_picture_brightness: "Brightness",
+  rp_picture_contrast: "Contrast",
+  rp_picture_saturation: "Colour",
+  rp_picture_reset: "Reset the picture",
 };
 
 export default en;

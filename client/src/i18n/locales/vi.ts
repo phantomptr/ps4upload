@@ -2645,6 +2645,15 @@ const vi: Translations = {
   rename_folders_hint: "Một thư mục có tên như CUSA33878 - Resident Evil 2 được tạo cạnh các gói, và gói của từng trò chơi được chuyển vào đó. Không sao chép hay ghi đè gì, và Hoàn tác đưa mọi thứ về chỗ cũ.",
   rename_undo: "Hoàn tác",
   rename_undone: "Đã đưa về: {count}",
+  rp_picture_tools: "Công cụ hình ảnh",
+  rp_fit: "Kích thước hình",
+  rp_fit_fit: "Vừa khung (toàn bộ hình)",
+  rp_fit_fill: "Lấp đầy (cắt mép)",
+  rp_fit_stretch: "Kéo giãn",
+  rp_picture_brightness: "Độ sáng",
+  rp_picture_contrast: "Độ tương phản",
+  rp_picture_saturation: "Màu sắc",
+  rp_picture_reset: "Đặt lại hình ảnh",
 };
 
 export default vi;

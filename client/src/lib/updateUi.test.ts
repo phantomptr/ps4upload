@@ -86,3 +86,22 @@ describe("install on quit", () => {
     expect(wantsArming({ ...base, armed: "0.0.6", check: done("0.0.6") }, true)).toBeNull();
   });
 });
+
+import { parsePicture, pictureFilter, pictureFit } from "./rpPicture";
+describe("Remote Play picture settings", () => {
+  it("reads saved settings and keeps each in range", () => {
+    expect(parsePicture(null)).toEqual({ fit: "fit", brightness: 100, contrast: 100, saturation: 100 });
+    expect(parsePicture('{"fit":"fill","brightness":400,"contrast":"x","saturation":-5}')).toEqual({
+      fit: "fill",
+      brightness: 150,
+      contrast: 100,
+      saturation: 0,
+    });
+    expect(parsePicture("not json").fit).toBe("fit");
+  });
+  it("draws as sent by default", () => {
+    expect(pictureFilter(parsePicture(null))).toBe("");
+    expect(pictureFilter({ fit: "fit", brightness: 120, contrast: 100, saturation: 80 })).toBe("brightness(120%) saturate(80%)");
+    expect(pictureFit({ fit: "stretch", brightness: 100, contrast: 100, saturation: 100 })).toBe("fill");
+  });
+});

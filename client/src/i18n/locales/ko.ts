@@ -2645,6 +2645,15 @@ const ko: Translations = {
   rename_folders_hint: "패키지 옆에 CUSA33878 - Resident Evil 2 같은 이름의 폴더를 만들고 각 게임의 패키지를 그 안으로 옮깁니다. 복사하거나 덮어쓰지 않으며, 실행 취소로 모두 되돌릴 수 있습니다.",
   rename_undo: "실행 취소",
   rename_undone: "되돌림: {count}",
+  rp_picture_tools: "화면 도구",
+  rp_fit: "화면 크기",
+  rp_fit_fit: "맞춤 (전체 화면)",
+  rp_fit_fill: "채우기 (가장자리 잘림)",
+  rp_fit_stretch: "늘이기",
+  rp_picture_brightness: "밝기",
+  rp_picture_contrast: "대비",
+  rp_picture_saturation: "색",
+  rp_picture_reset: "화면 초기화",
 };
 
 export default ko;

@@ -2645,6 +2645,15 @@ const hu: Translations = {
   rename_folders_hint: "A csomagok mellett létrejön egy mappa, például CUSA33878 - Resident Evil 2, és minden játék csomagjai abba kerülnek. Semmi sem másolódik vagy íródik felül, a Visszavonás mindent visszatesz.",
   rename_undo: "Visszavonás",
   rename_undone: "Visszatéve: {count}",
+  rp_picture_tools: "Képeszközök",
+  rp_fit: "Képméret",
+  rp_fit_fit: "Illesztés (teljes kép)",
+  rp_fit_fill: "Kitöltés (a szélek levágva)",
+  rp_fit_stretch: "Nyújtás",
+  rp_picture_brightness: "Fényerő",
+  rp_picture_contrast: "Kontraszt",
+  rp_picture_saturation: "Szín",
+  rp_picture_reset: "Kép visszaállítása",
 };
 
 export default hu;

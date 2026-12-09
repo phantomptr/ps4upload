@@ -2645,6 +2645,15 @@ const fa: Translations = {
   rename_folders_hint: "پوشه‌ای با نامی مانند CUSA33878 - Resident Evil 2 کنار بسته‌ها ساخته می‌شود و بسته‌های هر بازی به آن منتقل می‌شوند. چیزی کپی یا جایگزین نمی‌شود و «واگرد» همه را برمی‌گرداند.",
   rename_undo: "واگرد",
   rename_undone: "برگردانده شد: {count}",
+  rp_picture_tools: "ابزارهای تصویر",
+  rp_fit: "اندازهٔ تصویر",
+  rp_fit_fit: "جا دادن (کل تصویر)",
+  rp_fit_fill: "پر کردن (برش لبه‌ها)",
+  rp_fit_stretch: "کشیدن",
+  rp_picture_brightness: "روشنایی",
+  rp_picture_contrast: "کنتراست",
+  rp_picture_saturation: "رنگ",
+  rp_picture_reset: "بازنشانی تصویر",
 };
 
 export default fa;

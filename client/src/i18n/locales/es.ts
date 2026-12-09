@@ -2645,6 +2645,15 @@ const es: Translations = {
   rename_folders_hint: "Se crea una carpeta con un nombre como CUSA33878 - Resident Evil 2 junto a los paquetes y los paquetes de cada juego pasan a ella. No se copia ni reemplaza nada, y Deshacer lo devuelve todo.",
   rename_undo: "Deshacer",
   rename_undone: "Devueltos: {count}",
+  rp_picture_tools: "Herramientas de imagen",
+  rp_fit: "Tamaño de la imagen",
+  rp_fit_fit: "Ajustar (imagen completa)",
+  rp_fit_fill: "Rellenar (recorta los bordes)",
+  rp_fit_stretch: "Estirar",
+  rp_picture_brightness: "Brillo",
+  rp_picture_contrast: "Contraste",
+  rp_picture_saturation: "Color",
+  rp_picture_reset: "Restablecer la imagen",
 };
 
 export default es;

@@ -2645,6 +2645,15 @@ const zhTW: Translations = {
   rename_folders_hint: "會在套件旁邊新建一個類似 CUSA33878 - Resident Evil 2 的資料夾，並把每個遊戲的套件移進去。不會複製或覆寫任何檔案，「復原」可全部還原。",
   rename_undo: "復原",
   rename_undone: "已還原：{count}",
+  rp_picture_tools: "畫面工具",
+  rp_fit: "畫面大小",
+  rp_fit_fit: "符合（完整畫面）",
+  rp_fit_fill: "填滿（裁切邊緣）",
+  rp_fit_stretch: "延展",
+  rp_picture_brightness: "亮度",
+  rp_picture_contrast: "對比",
+  rp_picture_saturation: "色彩",
+  rp_picture_reset: "重設畫面",
 };
 
 export default zhTW;
