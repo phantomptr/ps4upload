@@ -2242,6 +2242,23 @@ const tr: Translations = {
   activity_kind_user_picture: "Kullanıcı resmi değiştirildi",
   activity_kind_user_picture_restore: "Eski kullanıcı resmi geri konuldu",
   activity_kind_user_delete: "Kullanıcı silindi",
+  // Shared building blocks (components/index.ts)
+  skip_to_main: "Ana içeriğe atla",
+  more_actions: "Diğer işlemler",
+  confirm: "Onayla",
+  task_stalled: "Durdu",
+  eta_sec: "{n} sn",
+  eta_min: "{n} dk",
+  eta_h: "{n} sa",
+  eta_h_min: "{h} sa {m} dk",
+  errorboundary_try_again: "Tekrar dene",
+  errorboundary_reload_window: "Pencereyi yeniden yükle",
+  errorboundary_section_failed: "Bu ekranda bir sorun oluştu ve kenara alındı. Uygulamanın geri kalanı çalışmaya devam ediyor.",
+  errorboundary_something_wrong: "Bu ekranda bir şeyler ters gitti.",
+  errorboundary_show_details: "Ayrıntıları göster",
+  errorboundary_report: "Bu sorunu bildir",
+  errorboundary_saved_in_log: "Bu, uygulamanın günlüğüne kaydedildi. “Bu sorunu bildir” Hata Bildir ekranını açar; günlük de eklenir.",
+  confirm_type_name: "Onaylamak için {name} yazın",
 };
 
 export default tr;

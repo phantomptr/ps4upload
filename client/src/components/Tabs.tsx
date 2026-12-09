@@ -1,0 +1,109 @@
+import clsx from "clsx";
+import { useId, type KeyboardEvent } from "react";
+import type { LucideIcon } from "lucide-react";
+import { Badge } from "./Badge";
+
+export interface Tab {
+  id: string;
+  label: string;
+  icon?: LucideIcon;
+  /** A count or short word after the label. */
+  badge?: string | number;
+  disabled?: boolean;
+}
+
+export interface TabsProps {
+  tabs: Tab[];
+  value: string;
+  onChange: (id: string) => void;
+  /** Names the strip for screen readers ("Settings sections"). */
+  ariaLabel?: string;
+  /** Tab ids are `${idPrefix}-tab-${tab.id}`, so the panel can say which tab labels it
+   *  (`aria-labelledby`). A generated prefix when not given. */
+  idPrefix?: string;
+  /** The id of the panel the tabs control (the caller renders it with role="tabpanel"). */
+  panelId?: string;
+  size?: "sm" | "md";
+  className?: string;
+}
+
+/** Where Left, Right, Home and End go in a row of `count` items from `current` (wrapping, and
+ *  over the ones `isDisabled` says are off); -1 for any other key. */
+export function rovingIndex(
+  key: string,
+  current: number,
+  count: number,
+  isDisabled: (i: number) => boolean = () => false,
+): number {
+  if (count <= 0) return -1;
+  let step: number;
+  let at: number;
+  if (key === "ArrowRight") [at, step] = [current + 1, 1];
+  else if (key === "ArrowLeft") [at, step] = [current - 1, -1];
+  else if (key === "Home") [at, step] = [0, 1];
+  else if (key === "End") [at, step] = [count - 1, -1];
+  else return -1;
+  for (let n = 0; n < count; n++) {
+    const i = (((at + n * step) % count) + count) % count;
+    if (!isDisabled(i)) return i;
+  }
+  return -1;
+}
+
+/** The id `Tabs` gives a tab, for the panel's `aria-labelledby`. */
+export function tabId(prefix: string, id: string): string {
+  return `${prefix}-tab-${id}`;
+}
+
+/**
+ * A row of tabs (WAI-ARIA Tabs): Left and Right move between them, Home and End jump to the ends,
+ * and only the chosen one is in the Tab order. Use it for sections of one screen (Settings: This
+ * app / This PS4). For a view switch inside a card (list or grid) use SegmentedControl.
+ */
+export function Tabs({ tabs, value, onChange, ariaLabel, idPrefix, panelId, size = "md", className }: TabsProps) {
+  const generated = useId();
+  const prefix = idPrefix ?? generated;
+  const current = Math.max(
+    0,
+    tabs.findIndex((t) => t.id === value),
+  );
+  const onKeyDown = (e: KeyboardEvent) => {
+    const next = rovingIndex(e.key, current, tabs.length, (i) => !!tabs[i].disabled);
+    if (next < 0) return;
+    e.preventDefault();
+    onChange(tabs[next].id);
+    document.getElementById(tabId(prefix, tabs[next].id))?.focus();
+  };
+  return (
+    <div role="tablist" aria-label={ariaLabel} onKeyDown={onKeyDown} className={clsx("flex flex-wrap gap-1", className)}>
+      {tabs.map((tab) => {
+        const active = tab.id === value;
+        const Icon = tab.icon;
+        return (
+          <button
+            key={tab.id}
+            id={tabId(prefix, tab.id)}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            aria-controls={panelId}
+            tabIndex={active ? 0 : -1}
+            disabled={tab.disabled}
+            onClick={() => onChange(tab.id)}
+            className={clsx(
+              "inline-flex items-center gap-1.5 rounded-[var(--radius-control)] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+              size === "md" ? "px-3 py-1.5 text-sm" : "px-2.5 py-1 text-xs",
+              active
+                ? "bg-[var(--color-surface-3)] text-[var(--color-text)]"
+                : "text-[var(--color-muted)] hover:bg-[var(--color-surface-2)]",
+            )}
+          >
+            {Icon && <Icon size={size === "md" ? 14 : 12} aria-hidden="true" />}
+            {tab.label}
+            {tab.badge !== undefined && <Badge size="sm">{tab.badge}</Badge>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}

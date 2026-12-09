@@ -2242,6 +2242,23 @@ const hu: Translations = {
   activity_kind_user_picture: "Felhasználó képe módosítva",
   activity_kind_user_picture_restore: "Felhasználó régi képe visszaállítva",
   activity_kind_user_delete: "Felhasználó törölve",
+  // Shared building blocks (components/index.ts)
+  skip_to_main: "Ugrás a fő tartalomra",
+  more_actions: "További műveletek",
+  confirm: "Megerősítés",
+  task_stalled: "Elakadt",
+  eta_sec: "{n} mp",
+  eta_min: "{n} perc",
+  eta_h: "{n} óra",
+  eta_h_min: "{h} óra {m} perc",
+  errorboundary_try_again: "Próbáld újra",
+  errorboundary_reload_window: "Ablak újratöltése",
+  errorboundary_section_failed: "Ezen a képernyőn hiba történt, ezért félre lett téve. Az alkalmazás többi része továbbra is működik.",
+  errorboundary_something_wrong: "Hiba történt ezen a képernyőn.",
+  errorboundary_show_details: "Részletek megjelenítése",
+  errorboundary_report: "Probléma jelentése",
+  errorboundary_saved_in_log: "Ez bekerült az alkalmazás naplójába. A „Probléma jelentése” megnyitja ezt: Hibajelentés, amely a naplót is csatolja.",
+  confirm_type_name: "A megerősítéshez írd be: {name}",
 };
 
 export default hu;

@@ -2242,6 +2242,23 @@ const th: Translations = {
   activity_kind_user_picture: "เปลี่ยนรูปภาพผู้ใช้แล้ว",
   activity_kind_user_picture_restore: "นำรูปภาพผู้ใช้เดิมกลับมาแล้ว",
   activity_kind_user_delete: "ลบผู้ใช้แล้ว",
+  // Shared building blocks (components/index.ts)
+  skip_to_main: "ข้ามไปยังเนื้อหาหลัก",
+  more_actions: "การทำงานเพิ่มเติม",
+  confirm: "ยืนยัน",
+  task_stalled: "หยุดชะงัก",
+  eta_sec: "{n} วิ",
+  eta_min: "{n} นาที",
+  eta_h: "{n} ชม.",
+  eta_h_min: "{h} ชม. {m} นาที",
+  errorboundary_try_again: "ลองอีกครั้ง",
+  errorboundary_reload_window: "โหลดหน้าต่างใหม่",
+  errorboundary_section_failed: "หน้าจอนี้พบปัญหาจึงถูกพักไว้ ส่วนอื่นของแอปยังใช้งานได้ตามปกติ",
+  errorboundary_something_wrong: "เกิดข้อผิดพลาดในหน้าจอนี้",
+  errorboundary_show_details: "แสดงรายละเอียด",
+  errorboundary_report: "รายงานปัญหานี้",
+  errorboundary_saved_in_log: "บันทึกสิ่งนี้ไว้ในบันทึกของแอปแล้ว “รายงานปัญหานี้” จะเปิด รายงานปัญหา ซึ่งแนบบันทึกไปด้วย",
+  confirm_type_name: "พิมพ์ {name} เพื่อยืนยัน",
 };
 
 export default th;

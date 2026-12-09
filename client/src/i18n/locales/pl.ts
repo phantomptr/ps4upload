@@ -2242,6 +2242,23 @@ const pl: Translations = {
   activity_kind_user_picture: "Zmieniono obraz użytkownika",
   activity_kind_user_picture_restore: "Przywrócono stary obraz użytkownika",
   activity_kind_user_delete: "Usunięto użytkownika",
+  // Shared building blocks (components/index.ts)
+  skip_to_main: "Przejdź do treści głównej",
+  more_actions: "Więcej działań",
+  confirm: "Potwierdź",
+  task_stalled: "Wstrzymane",
+  eta_sec: "{n} s",
+  eta_min: "{n} min",
+  eta_h: "{n} godz.",
+  eta_h_min: "{h} godz. {m} min",
+  errorboundary_try_again: "Spróbuj ponownie",
+  errorboundary_reload_window: "Przeładuj okno",
+  errorboundary_section_failed: "Na tym ekranie wystąpił problem, więc został odłożony. Reszta aplikacji nadal działa.",
+  errorboundary_something_wrong: "Na tym ekranie coś poszło nie tak.",
+  errorboundary_show_details: "Pokaż szczegóły",
+  errorboundary_report: "Zgłoś ten problem",
+  errorboundary_saved_in_log: "Zapisano to w dzienniku aplikacji. „Zgłoś ten problem” otwiera Zgłoszenie błędu, gdzie dziennik jest dołączany.",
+  confirm_type_name: "Wpisz {name}, aby potwierdzić",
 };
 
 export default pl;

@@ -1,18 +1,32 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode, type RefObject } from "react";
 import { activateFocusTrap, initialFocus } from "../lib/focusTrap";
+import { useScrollLock } from "../lib/useScrollLock";
 
 /** A small modal: a title, its content, Escape or the backdrop closes it. Tab and Shift+Tab stay
- *  inside it (lib/focusTrap), and focus goes back to what had it when it closes. */
+ *  inside it (lib/focusTrap), the page behind it doesn't scroll (lib/useScrollLock), and focus
+ *  goes back to what had it when it closes. Screen readers read the title as its name. For a
+ *  yes/no question use useConfirm() (components/ConfirmDialog) instead of building one here. */
 export function Dialog({
   title,
   onClose,
   children,
+  role = "dialog",
+  describedBy,
+  initialFocusRef,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
+  /** alertdialog for a question that needs an answer before going on (a confirm). */
+  role?: "dialog" | "alertdialog";
+  /** The id of the text that says what the dialog is about, read after the title. */
+  describedBy?: string;
+  /** What gets focus when it opens; the first control by default. */
+  initialFocusRef?: RefObject<HTMLElement | null>;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  useScrollLock(true);
   // The latest onClose, so a parent's re-render doesn't re-run the focus effect.
   const closeRef = useRef(onClose);
   useEffect(() => {
@@ -20,7 +34,8 @@ export function Dialog({
   }, [onClose]);
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
-    if (ref.current) initialFocus(ref.current).focus({ preventScroll: true });
+    const start = initialFocusRef?.current ?? (ref.current ? initialFocus(ref.current) : null);
+    start?.focus({ preventScroll: true });
     // Only the topmost dialog acts on Tab and Escape: one opened from inside another closes alone.
     const release = activateFocusTrap(() => ref.current, document, {
       onEscape: () => closeRef.current(),
@@ -29,6 +44,8 @@ export function Dialog({
       release();
       prev?.focus?.({ preventScroll: true });
     };
+    // Once per opening.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
     <div
@@ -39,13 +56,16 @@ export function Dialog({
     >
       <div
         ref={ref}
-        role="dialog"
+        role={role}
         aria-modal="true"
-        aria-label={title}
+        aria-labelledby={titleId}
+        aria-describedby={describedBy}
         tabIndex={-1}
-        className="surface-panel surface-float w-full max-w-md p-5 shadow-[var(--shadow-2)] outline-none"
+        className="surface-panel surface-float max-h-[calc(100dvh-1.5rem)] w-full max-w-md overflow-y-auto p-5 shadow-[var(--shadow-2)] outline-none"
       >
-        <h2 className="mb-3 text-base font-semibold">{title}</h2>
+        <h2 id={titleId} className="mb-3 text-base font-semibold">
+          {title}
+        </h2>
         {children}
       </div>
     </div>

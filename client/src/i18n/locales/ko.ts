@@ -2242,6 +2242,23 @@ const ko: Translations = {
   activity_kind_user_picture: "사용자 사진 변경됨",
   activity_kind_user_picture_restore: "이전 사용자 사진 복원됨",
   activity_kind_user_delete: "사용자 삭제됨",
+  // Shared building blocks (components/index.ts)
+  skip_to_main: "본문으로 건너뛰기",
+  more_actions: "추가 작업",
+  confirm: "확인",
+  task_stalled: "멈춤",
+  eta_sec: "{n}초",
+  eta_min: "{n}분",
+  eta_h: "{n}시간",
+  eta_h_min: "{h}시간 {m}분",
+  errorboundary_try_again: "다시 시도",
+  errorboundary_reload_window: "창 다시 불러오기",
+  errorboundary_section_failed: "이 화면에 문제가 생겨 잠시 멈췄습니다. 앱의 나머지 부분은 계속 작동합니다.",
+  errorboundary_something_wrong: "이 화면에서 문제가 발생했습니다.",
+  errorboundary_show_details: "자세히 보기",
+  errorboundary_report: "이 문제 보고",
+  errorboundary_saved_in_log: "앱 로그에 저장되었습니다. '이 문제 보고'을(를) 누르면 버그 신고이(가) 열리고 로그가 함께 첨부됩니다.",
+  confirm_type_name: "확인하려면 {name}을(를) 입력하세요",
 };
 
 export default ko;

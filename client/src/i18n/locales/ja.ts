@@ -2242,6 +2242,23 @@ const ja: Translations = {
   activity_kind_user_picture: "ユーザーの画像を変更しました",
   activity_kind_user_picture_restore: "ユーザーの元の画像に戻しました",
   activity_kind_user_delete: "ユーザーを削除しました",
+  // Shared building blocks (components/index.ts)
+  skip_to_main: "メインコンテンツへスキップ",
+  more_actions: "その他の操作",
+  confirm: "確認",
+  task_stalled: "停止中",
+  eta_sec: "{n} 秒",
+  eta_min: "{n} 分",
+  eta_h: "{n} 時間",
+  eta_h_min: "{h} 時間 {m} 分",
+  errorboundary_try_again: "再試行",
+  errorboundary_reload_window: "ウィンドウを再読み込み",
+  errorboundary_section_failed: "この画面で問題が起きたため、いったん止めました。アプリのほかの部分はそのまま使えます。",
+  errorboundary_something_wrong: "この画面で問題が発生しました。",
+  errorboundary_show_details: "詳細を表示",
+  errorboundary_report: "この問題を報告",
+  errorboundary_saved_in_log: "これはアプリのログに保存されました。「この問題を報告」で不具合の報告が開き、ログも添付されます。",
+  confirm_type_name: "確認のため {name} と入力してください",
 };
 
 export default ja;

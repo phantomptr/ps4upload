@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import clsx from "clsx";
 import { Activity, Bug, CircleHelp, Heart, Info, Sparkles } from "lucide-react";
 import { Card, PageHeader } from "../components/Card";
+import { Tabs, tabId } from "../components/Tabs";
 import { Toggle } from "../components/Toggle";
 import { AccessibilitySettings } from "../components/settings/AccessibilitySettings";
 import { BackupSettings } from "../components/settings/BackupSettings";
@@ -38,28 +38,15 @@ export default function Settings() {
   return (
     <div className="app-page flex flex-col gap-4">
       <PageHeader title={tr("nav_settings")} />
-      <div role="tablist" aria-label={tr("settings_tabs_label")} className="flex flex-wrap gap-1">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            id={`settings-tab-${t.id}`}
-            aria-selected={tab === t.id}
-            aria-controls="settings-panel"
-            onClick={() => setParams(t.id === "app" ? {} : { tab: t.id }, { replace: true })}
-            className={clsx(
-              "rounded-[var(--radius-control)] px-3 py-1.5 text-sm font-medium transition-colors",
-              tab === t.id
-                ? "bg-[var(--color-surface-3)] text-[var(--color-text)]"
-                : "text-[var(--color-muted)] hover:bg-[var(--color-surface-2)]",
-            )}
-          >
-            {tr(t.key)}
-          </button>
-        ))}
-      </div>
-      <div id="settings-panel" role="tabpanel" aria-labelledby={`settings-tab-${tab}`} className="flex flex-col gap-4">
+      <Tabs
+        tabs={tabs.map((t) => ({ id: t.id, label: tr(t.key) }))}
+        value={tab}
+        onChange={(id) => setParams(id === "app" ? {} : { tab: id }, { replace: true })}
+        ariaLabel={tr("settings_tabs_label")}
+        idPrefix="settings"
+        panelId="settings-panel"
+      />
+      <div id="settings-panel" role="tabpanel" aria-labelledby={tabId("settings", tab)} className="flex flex-col gap-4">
         {tab === "app" ? <AppSettings /> : <Ps4Settings />}
       </div>
     </div>

@@ -2242,6 +2242,23 @@ const vi: Translations = {
   activity_kind_user_picture: "Đã đổi ảnh người dùng",
   activity_kind_user_picture_restore: "Đã khôi phục ảnh người dùng cũ",
   activity_kind_user_delete: "Đã xóa người dùng",
+  // Shared building blocks (components/index.ts)
+  skip_to_main: "Chuyển tới nội dung chính",
+  more_actions: "Thao tác khác",
+  confirm: "Xác nhận",
+  task_stalled: "Bị đứng",
+  eta_sec: "{n} giây",
+  eta_min: "{n} phút",
+  eta_h: "{n} giờ",
+  eta_h_min: "{h} giờ {m} phút",
+  errorboundary_try_again: "Thử lại",
+  errorboundary_reload_window: "Tải lại cửa sổ",
+  errorboundary_section_failed: "Màn hình này gặp sự cố và đã được tạm gác lại. Phần còn lại của ứng dụng vẫn hoạt động.",
+  errorboundary_something_wrong: "Đã xảy ra lỗi trên màn hình này.",
+  errorboundary_show_details: "Hiện chi tiết",
+  errorboundary_report: "Báo cáo sự cố này",
+  errorboundary_saved_in_log: "Lỗi này đã được lưu vào nhật ký của ứng dụng. “Báo cáo sự cố này” mở Báo lỗi, nơi nhật ký được đính kèm.",
+  confirm_type_name: "Nhập {name} để xác nhận",
 };
 
 export default vi;

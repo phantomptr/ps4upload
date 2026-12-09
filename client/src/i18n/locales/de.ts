@@ -2242,6 +2242,23 @@ const de: Translations = {
   activity_kind_user_picture: "Benutzerbild geändert",
   activity_kind_user_picture_restore: "Altes Benutzerbild zurückgesetzt",
   activity_kind_user_delete: "Benutzer gelöscht",
+  // Shared building blocks (components/index.ts)
+  skip_to_main: "Zum Hauptinhalt springen",
+  more_actions: "Weitere Aktionen",
+  confirm: "Bestätigen",
+  task_stalled: "Stockt",
+  eta_sec: "{n} Sek.",
+  eta_min: "{n} Min.",
+  eta_h: "{n} Std.",
+  eta_h_min: "{h} Std. {m} Min.",
+  errorboundary_try_again: "Erneut versuchen",
+  errorboundary_reload_window: "Fenster neu laden",
+  errorboundary_section_failed: "Dieser Bildschirm hatte ein Problem und wurde beiseitegelegt. Der Rest der App funktioniert weiter.",
+  errorboundary_something_wrong: "Auf diesem Bildschirm ist etwas schiefgelaufen.",
+  errorboundary_show_details: "Details anzeigen",
+  errorboundary_report: "Dieses Problem melden",
+  errorboundary_saved_in_log: "Das wurde im Protokoll der App gespeichert. „Dieses Problem melden“ öffnet Fehlerbericht, wo das Protokoll mitgeschickt wird.",
+  confirm_type_name: "Zum Bestätigen {name} eingeben",
 };
 
 export default de;
