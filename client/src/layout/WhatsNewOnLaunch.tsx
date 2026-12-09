@@ -15,10 +15,15 @@ import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { useSettings } from "../state/settings";
 import { useTr } from "../state/lang";
 
+/** `s` as a regular expression that matches exactly it. */
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 /** The blocks under the changelog heading for `version` (up to the next heading of that level). */
 export function releaseNotes(blocks: Block[], version: string): Block[] {
   const v = version.replace(/^v/, "");
-  const start = blocks.findIndex((b) => b.kind === "heading" && b.level <= 2 && new RegExp(`(^|[^\\d.])v?${v.replace(/\./g, "\\.")}([^\\d.]|$)`).test(b.text));
+  const start = blocks.findIndex((b) => b.kind === "heading" && b.level <= 2 && new RegExp(`(^|[^\\d.])v?${escapeRegExp(v)}([^\\d.]|$)`).test(b.text));
   if (start < 0) return [];
   const level = (blocks[start] as { level: number }).level;
   const end = blocks.findIndex((b, i) => i > start && b.kind === "heading" && b.level <= level);
