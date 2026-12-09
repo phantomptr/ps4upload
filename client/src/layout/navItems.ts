@@ -124,6 +124,7 @@ export const NAV_MOVED: Readonly<Record<string, string>> = {
   "/go-live": "/play",
   "/transfers": "/activity",
   "/logs": "/activity",
+  "/whats-new": "/changelog",
 };
 
 /** The address a screen lives at now: its new home if it was folded into another, else itself. */
