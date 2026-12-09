@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import { ExternalLink, Heart, Sparkles } from "lucide-react";
+import { AtSign, ExternalLink, GitBranch, Globe, Heart, MessageCircle, Sparkles } from "lucide-react";
 import { getConsoleStatus, modelNameKey, type ConsoleStatus } from "../api/engine";
 import { Card, PageHeader } from "../components/Card";
 import { SupportButton } from "../components/SupportButton";
@@ -8,7 +8,7 @@ import { HelpTabs } from "../components/HelpTabs";
 import { openExternal } from "../lib/desktop";
 import { useEngineVersion } from "../lib/useEngineVersion";
 import { tempsText, useTemps } from "../lib/useTemps";
-import { DISCORD_URL, GITHUB_URL, X_HANDLE, X_URL } from "../lib/support";
+import { DISCORD_URL, GITHUB_URL, SITE_URL, X_HANDLE, X_URL } from "../lib/support";
 import { useConsolesStore } from "../state/consoles";
 import { useTr } from "../state/lang";
 
@@ -62,6 +62,33 @@ export default function About() {
     <div className="app-page flex flex-col gap-4">
       <PageHeader title={tr("about")} description={tr("about_intro")} />
       <HelpTabs />
+
+      <section className="flex flex-col items-center gap-3 py-6 text-center" data-testid="about-hero">
+        <img src="./logo-square.png" alt="" className="h-24 w-24 rounded-[22%] shadow-[var(--shadow-logo)]" />
+        <h2 className="text-[2rem] leading-tight font-bold tracking-[-0.03em]">PS4Upload</h2>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <span dir="ltr" className="rounded-full border border-[var(--color-border-strong)] px-2.5 py-0.5 font-mono text-xs">
+            v{__APP_VERSION__}
+          </span>
+          <span dir="ltr" className="rounded-full bg-[var(--color-good-soft)] px-2.5 py-0.5 font-mono text-xs text-[var(--color-good)]">
+            {LICENSE}
+          </span>
+        </div>
+        <p className="max-w-xl text-base text-[var(--color-muted)]">{tr("about_pitch")}</p>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {[
+            { url: SITE_URL, icon: Globe, label: tr("about_website") },
+            { url: GITHUB_URL, icon: GitBranch, label: "GitHub" },
+            { url: X_URL, icon: AtSign, label: X_HANDLE },
+            { url: DISCORD_URL, icon: MessageCircle, label: tr("about_discord_button") },
+          ].map((l) => (
+            <button key={l.url} type="button" onClick={() => void openExternal(l.url)} className="chip min-h-10 gap-2 px-4 text-sm font-medium">
+              <l.icon size={15} aria-hidden />
+              <span dir="auto">{l.label}</span>
+            </button>
+          ))}
+        </div>
+      </section>
 
       <Card title={tr("about_versions")}>
         <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">

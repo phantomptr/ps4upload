@@ -12,8 +12,10 @@ const STORAGE_KEY = "ps4upload.settings.v1";
 export const SETTINGS_STORAGE_KEY = STORAGE_KEY;
 
 /** "system" follows the computer's or phone's light or dark setting. */
-export type ThemeChoice = "system" | "dark" | "light";
-export const THEME_CHOICES: readonly ThemeChoice[] = ["system", "dark", "light"];
+export type ThemeChoice = "system" | "dark" | "light" | "peach" | "oled";
+export const THEME_CHOICES: readonly ThemeChoice[] = ["system", "dark", "light", "peach", "oled"];
+/** A theme as shown: "system" resolved to dark or light. */
+export type ShownTheme = Exclude<ThemeChoice, "system">;
 
 export interface Settings {
   /** A message in the app when a job finishes or fails. */
@@ -106,7 +108,7 @@ export function parseSettings(raw: string | null): Settings {
 }
 
 /** The theme to show: "system" asks the device. */
-export function resolveTheme(choice: ThemeChoice, systemLight: boolean): "dark" | "light" {
+export function resolveTheme(choice: ThemeChoice, systemLight: boolean): ShownTheme {
   return choice === "system" ? (systemLight ? "light" : "dark") : choice;
 }
 
@@ -128,7 +130,7 @@ export const useSettings = create<SettingsState>((set, get) => ({
 // ------------------------------------------------------------------ theme and size
 
 /** The window colour of each theme (`--atmosphere-base` in index.css), for a phone's bars. */
-const WINDOW_COLOR = { dark: "#1e1e20", light: "#f5f5f7" } as const;
+const WINDOW_COLOR = { dark: "#1e1e20", light: "#f5f5f7", peach: "#fbf4ee", oled: "#000000" } as const;
 
 function systemQuery(): MediaQueryList | null {
   try {
@@ -140,13 +142,13 @@ function systemQuery(): MediaQueryList | null {
   }
 }
 
-/** Sets the theme on <html> (index.css keys the light colours off `data-theme="light"`). */
+/** Sets the theme on <html> (index.css keys each theme's colours off `data-theme`; dark has none). */
 export function applyTheme(): void {
   if (typeof document === "undefined") return;
   const theme = resolveTheme(useSettings.getState().theme, systemQuery()?.matches ?? false);
   const root = document.documentElement;
-  if (theme === "light") root.dataset.theme = "light";
-  else delete root.dataset.theme;
+  if (theme === "dark") delete root.dataset.theme;
+  else root.dataset.theme = theme;
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", WINDOW_COLOR[theme]);
 }
 
@@ -163,3 +165,13 @@ export function applyUiScale(): void {
 applyTheme();
 applyUiScale();
 systemQuery()?.addEventListener?.("change", applyTheme);
+
+/** Whether a shown theme is one of the dark ones (the top bar's switch shows a sun on those). */
+export function isDarkTheme(theme: ShownTheme): boolean {
+  return theme === "dark" || theme === "oled";
+}
+
+/** The theme on show now ("system" resolved). */
+export function shownTheme(): ShownTheme {
+  return resolveTheme(useSettings.getState().theme, systemQuery()?.matches ?? false);
+}

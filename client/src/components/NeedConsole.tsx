@@ -18,15 +18,14 @@ export function NeedConsole() {
   );
 }
 
-/** The PS4 a screen works with, under its title. */
+/** The PS4 a screen works with. The console tabs above every screen name it now (the one on
+ *  show is the filled pill), so a screen no longer repeats it under its title; a screen reader
+ *  still hears it. */
 export function ConsoleLine({ name, addr }: { name?: string; addr: string }) {
   const tr = useTr();
   return (
-    <p className="-mt-3 mb-4 text-sm text-[var(--color-muted)]">
-      {tr("working_with", { name: name || tr("ps4_default_name") })}{" "}
-      <span className="font-mono" dir="ltr">
-        {addr}
-      </span>
+    <p className="sr-only">
+      {tr("working_with", { name: name || tr("ps4_default_name") })} {addr}
     </p>
   );
 }

@@ -3,8 +3,8 @@
  * does not answer, a newer PS4Upload is out, or the PS4's helper is older than this app.
  */
 import { useCallback, useEffect, useState } from "react";
-import { Link, useLocation } from "react-router";
-import { RefreshCw, Sparkles } from "lucide-react";
+import { useLocation } from "react-router";
+import { RefreshCw } from "lucide-react";
 import { getConsoleStatus, getEngineVersion, sendHelper } from "../api/engine";
 import { Button } from "../components/Button";
 import { Callout } from "../components/Callout";
@@ -12,10 +12,8 @@ import { logAction } from "../lib/appLog";
 import { isDesktopApp } from "../lib/desktop";
 import { errorText } from "../lib/errorText";
 import { usePayloadsStore } from "../lib/payloads";
-import { safeGetItem, safeSetItem } from "../lib/safeStorage";
-import { helperPromptShows, updateToShow } from "../lib/shellBanners";
+import { helperPromptShows } from "../lib/shellBanners";
 import { track, useActivity } from "../state/activity";
-import { useAppUpdates } from "../state/appUpdates";
 import { busyOn } from "../lib/stopHelper";
 import { useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
@@ -25,9 +23,6 @@ const ENGINE_EVERY_MS = 10000;
 /** How often the PS4's helper version is asked (screens ask for their own needs more often). */
 const HELPER_EVERY_MS = 60000;
 /** Wait after the app opens before asking GitHub (through the engine) about a newer version. */
-const UPDATE_DELAY_MS = 5000;
-const UPDATE_POLL_MS = 5 * 60 * 1000;
-const UPDATE_DISMISSED_KEY = "ps4upload.updateBannerDismissed.v1";
 
 type EngineState = { state: "checking" } | { state: "up"; version: string } | { state: "down" };
 
@@ -56,7 +51,6 @@ export function ShellBanners() {
   if (engine.state === "down") return <EngineDownBanner onRecheck={recheck} />;
   return (
     <>
-      <UpdateBanner />
       {engine.state === "up" && <HelperUpdatePrompt key={ps4?.addr ?? "none"} engineVersion={engine.version} />}
     </>
   );
@@ -88,51 +82,6 @@ export function EngineDownBanner({ onRecheck }: { onRecheck: () => Promise<void>
     >
       {isDesktopApp() ? tr("engine_down_body_app") : tr("engine_down_body_web")}
     </Callout>
-  );
-}
-
-/** A newer PS4Upload is out: What's new installs it (on a computer) or links to it. Closed once
- *  per version. */
-export function UpdateBanner() {
-  const tr = useTr();
-  const { pathname } = useLocation();
-  const check = useAppUpdates((s) => s.check);
-  const checkNow = useAppUpdates((s) => s.checkNow);
-  const [dismissed, setDismissed] = useState(() => safeGetItem(UPDATE_DISMISSED_KEY));
-  useEffect(() => {
-    const checkWhenVisible = () => {
-      if (document.visibilityState !== "hidden") void checkNow();
-    };
-    const start = setTimeout(checkWhenVisible, UPDATE_DELAY_MS);
-    const poll = setInterval(checkWhenVisible, UPDATE_POLL_MS);
-    document.addEventListener("visibilitychange", checkWhenVisible);
-    return () => {
-      clearTimeout(start);
-      clearInterval(poll);
-      document.removeEventListener("visibilitychange", checkWhenVisible);
-    };
-  }, [checkNow]);
-  const version = updateToShow(check.state === "done" ? check.result : null, dismissed);
-  if (!version || pathname === "/changelog" || pathname === "/settings") return null;
-  return (
-    <Callout
-      tone="info"
-      className="mx-3 mt-3 md:mx-6"
-      title={tr("update_banner_title", { version })}
-      onDismiss={() => {
-        safeSetItem(UPDATE_DISMISSED_KEY, version);
-        setDismissed(version);
-      }}
-      action={
-        <Link
-          to="/settings"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline"
-        >
-          <Sparkles className="h-4 w-4" aria-hidden />
-          {tr("update_title")}
-        </Link>
-      }
-    />
   );
 }
 

@@ -10,7 +10,6 @@ const SIDEBAR: (string | [string, string])[] = [
   "Bug Report",
   "Games",
   "Install",
-  "Transfers",
   "Workshop",
   "Saves",
   "Cheats",
@@ -25,8 +24,7 @@ const SIDEBAR: (string | [string, string])[] = [
   "Payloads",
   "Users",
   "Connection",
-  "Activity",
-  "Logs",
+  "Activity & Logs",
   "Settings",
   "MCP & API",
   "Help",
@@ -70,8 +68,10 @@ test("every screen renders with a PS4 whose helper answers", async ({ page }) =>
   await seedConsole(page);
   const asked = await mockEngine(page);
   await openScreen(page, "/connection", "Connection");
-  await expect(page.getByText("Helper running", { exact: false }).first()).toBeVisible();
+  await expect(page.getByRole("main").getByText("Helper running", { exact: false }).first()).toBeVisible();
   await clickThrough(page);
+  // Transfers is Activity & Logs › Tasks › Now.
+  await openScreen(page, "/transfers", "Activity & Logs");
   expect(errors).toEqual([]);
   // The screens asked the made-up engine, and only it.
   expect(asked).toContain("/api/ps4/status");
@@ -88,8 +88,11 @@ test("the app opens on Home once a PS4 is added, and on the setup steps before",
   await seedConsole(page);
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1, name: "Home", exact: true })).toBeVisible();
-  await expect(page.getByText(TEST_PS4.name).first()).toBeVisible();
-  await expect(page.getByText("Helper running", { exact: false }).first()).toBeVisible();
+  // The console panel: ready, with the PS4's address and the helper's version.
+  const panel = page.getByTestId("home-console");
+  await expect(panel.getByText("Your PS4 is ready")).toBeVisible();
+  await expect(panel.getByText(TEST_PS4.addr)).toBeVisible();
+  await expect(page.getByTestId("home-connection-badge")).toHaveText("Connected");
   await expect(page.getByText("CPU 54 °C", { exact: false })).toBeVisible();
   await expect(page.getByText("No game is open on the PS4")).toBeVisible();
   await expect(page.getByText("Internal storage").first()).toBeVisible();
@@ -170,7 +173,7 @@ test("Connection renames a saved PS4, stops its helper after asking, and forgets
   await seedConsole(page);
   const asked = await mockEngine(page);
   await openScreen(page, "/connection", "Connection");
-  await expect(page.getByText("Helper running", { exact: false }).first()).toBeVisible();
+  await expect(page.getByRole("main").getByText("Helper running", { exact: false }).first()).toBeVisible();
 
   await page.getByRole("button", { name: `Rename ${TEST_PS4.name}` }).click();
   const field = page.getByRole("textbox", { name: `New name for ${TEST_PS4.name}` });
@@ -205,10 +208,16 @@ test("the sidebar switches between saved PS4s", async ({ page }) => {
   }, TEST_PS4);
   await mockEngine(page);
   await openScreen(page, "/hardware", "Hardware");
-  const chip = page.getByTestId("console-switcher");
-  await expect(chip).toHaveValue(TEST_PS4.addr);
-  await chip.selectOption("192.0.2.11");
-  await expect(page.getByText("PS4: Office", { exact: false })).toBeVisible();
+  // The console card under the brand opens a menu of the saved PS4s.
+  const card = page.getByTestId("console-switcher");
+  await expect(card).toContainText(TEST_PS4.name);
+  await card.click();
+  await page.getByRole("menuitemradio", { name: /Office/ }).click();
+  await expect(card).toContainText("Office");
+  // The console tabs above the screen follow: Office is the one on show.
+  await expect(page.locator('[data-top-row] [aria-current="page"]')).toContainText("Office");
+  await page.locator('[data-top-row]').getByRole("button", { name: new RegExp(TEST_PS4.name) }).click();
+  await expect(card).toContainText(TEST_PS4.name);
   expect(errors).toEqual([]);
 });
 
@@ -216,7 +225,7 @@ test("Logs › Messages sends a message to the PS4 and lists what the helper sho
   const { errors } = watchErrors(page);
   await seedConsole(page);
   const asked = await mockEngine(page);
-  await openScreen(page, "/logs", "Logs");
+  await openScreen(page, "/logs", "Activity & Logs");
   await page.getByRole("tab", { name: "Messages on the PS4" }).click();
   await expect(page.getByText("PS4Upload 0.0.2 ready")).toBeVisible();
   await page.getByRole("textbox", { name: "A message for the PS4's screen" }).fill("Dinner is ready");
@@ -312,7 +321,7 @@ test("Hardware says the PS4's clock is off, and Logs shows the kernel's log", as
   await mockEngine(page);
   await openScreen(page, "/hardware", "Hardware");
   await expect(page.getByText("The PS4's clock is 10 minutes ahead of this computer's.")).toBeVisible();
-  await openScreen(page, "/logs", "Logs");
+  await openScreen(page, "/logs", "Activity & Logs");
   await page.getByRole("tab", { name: "PS4 kernel" }).click();
   await expect(page.getByText("hello from the kernel", { exact: false })).toBeVisible();
   expect(errors).toEqual([]);
@@ -447,8 +456,8 @@ test("adding a PS4 on Connection", async ({ page }) => {
   await page.getByLabel("PS4 IP address").fill(TEST_PS4.addr);
   await page.getByLabel("Name (optional)").fill(TEST_PS4.name);
   await page.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(page.getByText(TEST_PS4.name).first()).toBeVisible();
-  await expect(page.getByText("Helper running", { exact: false }).first()).toBeVisible();
+  await expect(page.getByRole("main").getByText(TEST_PS4.name).first()).toBeVisible();
+  await expect(page.getByRole("main").getByText("Helper running", { exact: false }).first()).toBeVisible();
 
   // It is kept for the next start.
   const saved = await page.evaluate(() => window.localStorage.getItem("ps4upload.consoles.v1"));
@@ -463,13 +472,13 @@ test("Settings: arrange the sidebar and keep size and rest mode preferences", as
   await openScreen(page, "/settings", "Settings");
   await expect(page.getByRole("tab", { name: "This app" })).toHaveAttribute("aria-selected", "true");
 
-  // Hide Cheats and pin Logs: the sidebar follows (Logs right under the fixed three).
+  // Hide Cheats and pin Activity & Logs: the sidebar follows (it is right under the fixed four).
   const nav = page.getByRole("navigation", { name: "Main" });
   await page.getByRole("tab", { name: "Sidebar & TV mode" }).click();
   await page.getByLabel("Show Cheats in the sidebar").uncheck();
   await expect(nav.getByRole("link", { name: "Cheats", exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "Pin Logs to the top" }).click();
-  await expect(nav.getByRole("link").nth(3)).toHaveText("Logs");
+  await page.getByRole("button", { name: "Pin Activity & Logs to the top" }).click();
+  await expect(nav.getByRole("link").nth(4)).toHaveText("Activity & Logs");
   await expect(nav.getByText("Pinned", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Reset the sidebar" }).click();
   await expect(nav.getByRole("link", { name: "Cheats", exact: true })).toBeVisible();
@@ -481,8 +490,8 @@ test("Settings: arrange the sidebar and keep size and rest mode preferences", as
   await page.getByRole("tab", { name: "This app" }).click();
 
   // A bigger size grows the root font.
-  await page.getByTestId("ui-scale").selectOption("1.25");
-  expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe("20px");
+  await page.getByTestId("ui-scale").getByRole("button", { name: "125%" }).click();
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe("22.5px");
 
   await page.getByRole("tab", { name: "This PS4" }).click();
   await page.getByTestId("rest-after-jobs").check();
@@ -785,7 +794,7 @@ test("Transfers: pause, resume, send now, a stalled upload and the speed limit",
     if (/^\/api\/transfers\/t\d\/(pause|resume|send-now)$/.test(path)) return { body: { ok: true } };
     return undefined;
   });
-  await openScreen(page, "/transfers", "Transfers");
+  await openScreen(page, "/transfers", "Activity & Logs");
   await expect(page.getByText("Nothing has moved for 1:15", { exact: false })).toBeVisible();
   await expect(page.getByText("Paused. Resume goes on from what is already on the PS4.")).toBeVisible();
   await page.getByRole("button", { name: "Send now" }).first().click();
@@ -839,7 +848,7 @@ test("Install shows the engine's queue; Uninstall and install again asks the eng
   expect(posted.find((p) => p.path === "/api/queue/q1/resume")?.body).toEqual({ reinstall: true });
 
   // The same queue on Transfers, with the upload waiting too.
-  await openScreen(page, "/transfers", "Transfers");
+  await openScreen(page, "/transfers", "Activity & Logs");
   const queue = page.locator("section").filter({ has: page.getByRole("heading", { name: "Queue", exact: true }) });
   await expect(queue.getByText("Later.pkg")).toBeVisible();
   await expect(queue.getByText("Saves")).toBeVisible();

@@ -6,7 +6,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
   Activity,
-  ArrowUpDown,
   BrushCleaning,
   Bug,
   Cable,
@@ -25,7 +24,6 @@ import {
   MonitorPlay,
   PackagePlus,
   Plug,
-  ScrollText,
   Search,
   Server,
   Settings,
@@ -58,13 +56,13 @@ export const FIXED_NAV_ITEMS: readonly NavItem[] = [
   // Go live is a panel of Remote Play (its own address, /go-live, still opens it).
   { to: "/play", key: "nav_remote_play", icon: MonitorPlay },
   { to: "/bug-report", key: "nav_bug_report", icon: Bug },
+  { to: "/thanks", key: "thanks_nav", icon: Heart },
 ];
 
 /** The sections, grouped by what someone is trying to do. */
 export const NAV_ITEMS: readonly NavItem[] = [
   { to: "/games", key: "nav_games", icon: Gamepad2, section: "nav_section_games" },
   { to: "/install", key: "nav_install", icon: PackagePlus },
-  { to: "/transfers", key: "nav_transfers", icon: ArrowUpDown },
   { to: "/workshop", key: "nav_workshop", icon: Hammer },
   { to: "/saves", key: "nav_saves", icon: HardDriveDownload },
   { to: "/cheats", key: "nav_cheats", icon: Wand2 },
@@ -83,8 +81,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
 
   { to: "/connection", key: "nav_connection", icon: Cable, section: "nav_section_connect" },
 
-  { to: "/activity", key: "nav_activity", icon: Activity, section: "nav_section_diagnostics" },
-  { to: "/logs", key: "nav_logs", icon: ScrollText },
+  { to: "/activity", key: "nav_activity_logs", icon: Activity, section: "nav_section_diagnostics" },
 
   { to: "/settings", key: "nav_settings", icon: Settings, section: "nav_section_app" },
   { to: "/mcp-api", key: "nav_mcp_api", icon: Plug },
@@ -106,7 +103,7 @@ export const HELP_ITEMS: readonly NavItem[] = [
 export const MORE_ROUTE = "/more";
 
 /** The phone's bottom bar, before its More button. */
-export const PHONE_NAV_ROUTES: readonly string[] = ["/home", "/games", "/install", "/files"];
+export const PHONE_NAV_ROUTES: readonly string[] = ["/home", "/games", "/play", "/files", "/install"];
 
 /** Never hidden or moved: the fixed screens, and Settings (where a hidden screen comes back). */
 export const FIXED_NAV: readonly string[] = [...FIXED_NAV_ITEMS.map((i) => i.to), "/settings"];
@@ -125,6 +122,8 @@ export const NAV_MOVED: Readonly<Record<string, string>> = {
   "/library": "/games",
   "/make-package": "/workshop",
   "/go-live": "/play",
+  "/transfers": "/activity",
+  "/logs": "/activity",
 };
 
 /** The address a screen lives at now: its new home if it was folded into another, else itself. */

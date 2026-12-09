@@ -262,10 +262,8 @@ function Gallery({ addr }: { addr: string }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <Card>
-        <div className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <div role="group" aria-label={tr("captures_kind")} className="inline-flex rounded-[var(--radius-control)] bg-[var(--color-surface-2)] p-1">
+      <div className="flex flex-col gap-3">
+          <div role="group" aria-label={tr("captures_kind")} className="flex flex-wrap gap-2">
               {(["photo", "video"] as const).map((k) => {
                 const Icon = k === "photo" ? Images : Film;
                 const count = items.filter((c) => c.kind === k).length;
@@ -275,10 +273,7 @@ function Gallery({ addr }: { addr: string }) {
                     type="button"
                     aria-pressed={kind === k}
                     onClick={() => switchKind(k)}
-                    className={clsx(
-                      "inline-flex min-h-8 items-center gap-2 rounded-[calc(var(--radius-control)-2px)] px-3 text-sm font-medium",
-                      kind === k ? "bg-[var(--color-surface)] shadow-sm" : "text-[var(--color-muted)]",
-                    )}
+                    className="chip min-h-9 gap-2 px-4 text-sm"
                   >
                     <Icon className="h-4 w-4" aria-hidden />
                     {tr(k === "photo" ? "captures_screenshots" : "captures_videos")}
@@ -286,7 +281,8 @@ function Gallery({ addr }: { addr: string }) {
                   </button>
                 );
               })}
-            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
             <label className="flex items-center gap-2 text-sm">
               <span className="text-[var(--color-muted)]">{tr("captures_game")}</span>
               <select
@@ -315,10 +311,10 @@ function Gallery({ addr }: { addr: string }) {
                 ))}
               </select>
             </label>
-            <Button onClick={() => void load()} disabled={list.state === "loading"} title={tr("refresh")}>
-              <RefreshCw className="h-4 w-4" aria-hidden />
+            <button type="button" className="chip ms-auto min-h-9 gap-2 px-4 text-sm" onClick={() => void load()} disabled={list.state === "loading"} title={tr("refresh")}>
+              <RefreshCw size={15} aria-hidden />
               <span className="max-sm:sr-only">{tr("refresh")}</span>
-            </Button>
+            </button>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -340,8 +336,7 @@ function Gallery({ addr }: { addr: string }) {
           </div>
           {hasInternal && <p className="text-xs text-[var(--color-muted)]">{tr("captures_internal_note")}</p>}
           <p className="text-xs text-[var(--color-muted)]">{tr("captures_untested")}</p>
-        </div>
-      </Card>
+      </div>
 
       {work && (
         <Card>

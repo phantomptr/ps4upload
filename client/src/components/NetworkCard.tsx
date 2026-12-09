@@ -93,7 +93,7 @@ export function NetworkCard({ addr, ready }: { addr: string; ready: boolean }) {
   const findings = netAdvice(doctor, test, limit);
 
   return (
-    <Card className="lg:col-span-2" title={tr("net_title")}>
+    <Card className="lg:col-span-2" title={tr("net_title")} icon={Network}>
       <div className="flex flex-col gap-3 text-sm">
         <p className="text-xs text-[var(--color-muted)]">{tr("net_intro")}</p>
         <div className="flex flex-wrap items-end gap-2">

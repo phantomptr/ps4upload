@@ -15,7 +15,7 @@ import {
   type FoundConsole,
   type Volume,
 } from "../api/engine";
-import { Button, useConfirm } from "../components";
+import { Badge, Button, useConfirm } from "../components";
 import { Card, PageHeader, StatusDot } from "../components/Card";
 import { ConsoleNameEditor } from "../components/ConsoleNameEditor";
 import { StopHelperButton } from "../components/StopHelper";
@@ -44,7 +44,38 @@ export default function Connection() {
 
   return (
     <div className="app-page flex flex-col gap-4">
-      <PageHeader title={tr("nav_connection")} description={tr("connection_intro")} />
+      <PageHeader
+        title={tr("nav_connection")}
+        description={tr("connection_intro")}
+        right={
+          <Button
+            variant="primary"
+            leftIcon={<Plus className="h-4 w-4" aria-hidden />}
+            onClick={() => {
+              const el = document.getElementById("add-console");
+              el?.scrollIntoView({ behavior: "smooth", block: "start" });
+              el?.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true });
+            }}
+          >
+            {tr("console_card_add")}
+          </Button>
+        }
+      />
+
+      {consoles.length === 0 && <FirstRunGuide />}
+
+      {consoles.length > 0 && (
+        <section className="flex flex-col gap-3" aria-label={tr("saved_consoles")}>
+          {consoles.map((c) => (
+            <ConsoleCard key={c.addr} console={c} engineVersion={engine.state === "up" ? engine.version : undefined} />
+          ))}
+        </section>
+      )}
+
+      <div id="add-console" className="grid items-start gap-4 xl:grid-cols-2">
+        <AddConsole onAdd={add} />
+        <FindConsoles onAdd={add} saved={consoles} />
+      </div>
 
       <Card title={tr("engine_title")}>
         {engine.state === "checking" && <StatusDot tone="idle" label={tr("checking")} />}
@@ -66,26 +97,6 @@ export default function Connection() {
         )}
       </Card>
 
-      {consoles.length === 0 && <FirstRunGuide />}
-
-      <AddConsole onAdd={add} />
-
-      <FindConsoles onAdd={add} saved={consoles} />
-
-      <section className="flex flex-col gap-3" aria-label={tr("saved_consoles")}>
-        <h2 className="text-base font-semibold">{tr("saved_consoles")}</h2>
-        {consoles.length === 0 ? (
-          <p className="text-sm text-[var(--color-muted)]">{tr("no_consoles")}</p>
-        ) : (
-          consoles.map((c) => (
-            <ConsoleCard
-              key={c.addr}
-              console={c}
-              engineVersion={engine.state === "up" ? engine.version : undefined}
-            />
-          ))
-        )}
-      </section>
     </div>
   );
 }
@@ -406,17 +417,6 @@ function ConsoleCard({
     (compareVersions(helperVersion, engineVersion) ?? 0) < 0;
   const modelKey = status.state === "done" ? modelNameKey(status.status.model) : undefined;
   const temps = useTemps(c.addr, helperUp && !needsPairing);
-  const details =
-    status.state === "done"
-      ? [
-          modelKey ? tr(modelKey) : status.status.model,
-          status.status.firmware ? tr("firmware_version", { version: status.status.firmware }) : "",
-          helperUp ? tempsText(tr, temps) : "",
-        ]
-          .filter(Boolean)
-          .join(" · ")
-      : "";
-
   return (
     <Card
       className={clsx(selected && "ring-1 ring-[var(--color-accent)]")}
@@ -505,7 +505,18 @@ function ConsoleCard({
               )}
             </>
           )}
-          {details && <p className="text-sm text-[var(--color-muted)]">{details}</p>}
+          {status.state === "done" && (
+            <div className="flex flex-wrap items-center gap-1.5 pt-1" data-testid="console-chips">
+              {helperUp && helperVersion && (
+                <Badge tone={helperOld ? "warn" : "good"} size="sm">
+                  {helperOld ? tr("helper_old", { version: helperVersion }) : tr("console_chip_helper", { version: `v${helperVersion}` })}
+                </Badge>
+              )}
+              {status.status.firmware && <Badge size="sm">{tr("firmware_version", { version: status.status.firmware })}</Badge>}
+              {(modelKey || status.status.model) && <Badge size="sm">{modelKey ? tr(modelKey) : status.status.model}</Badge>}
+              {helperUp && tempsText(tr, temps) && <Badge size="sm">{tempsText(tr, temps)}</Badge>}
+            </div>
+          )}
         </div>
 
         {helperUp && volumes && <Storage volumes={volumes} />}

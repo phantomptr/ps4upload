@@ -80,9 +80,9 @@ export function withRecent(list: RecentPayload[], entry: RecentPayload): RecentP
 
 /** The file name of a path on this computer (either slash). */
 /** The Payloads screen's tabs: send a file, the known payloads, the sources added and their
- *  updates. */
-export type PayloadTab = "send" | "library" | "sources";
-export const PAYLOAD_TABS: readonly PayloadTab[] = ["send", "library", "sources"];
+ *  updates, and what runs on the PS4 now (its processes and ports). */
+export type PayloadTab = "send" | "library" | "sources" | "running";
+export const PAYLOAD_TABS: readonly PayloadTab[] = ["send", "library", "sources", "running"];
 
 /** The tab a `?tab=` asks for, else Send. */
 export function payloadTab(value: string | null | undefined): PayloadTab {

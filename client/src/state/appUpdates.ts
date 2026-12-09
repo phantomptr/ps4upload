@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { create } from "zustand";
 import { checkForUpdate, listQueue, listTransfers, type UpdateChannel, type UpdateCheck } from "../api/engine";
 import { installUpdate, type InstallProgress } from "../lib/appUpdate";
@@ -9,6 +10,7 @@ type Check = { state: "idle" | "checking" | "error" } | { state: "done"; result:
 type Install = { state: "idle" | "none" | "failed" | "busy" | "android-permission" | "android-signature" } | InstallProgress;
 const CHANNEL_KEY = "ps4upload.update.channel";
 const AUTO_CHECK_KEY = "ps4upload.update.autoCheck";
+const SKIPPED_KEY = "ps4upload.update.skipped";
 const CHECK_INTERVAL = 24 * 60 * 60 * 1000;
 const CHECK_RETRY = 5 * 60 * 1000;
 let request = 0;
@@ -19,6 +21,10 @@ interface AppUpdates {
   channel: UpdateChannel;
   autoCheck: boolean;
   checkedAt: number;
+  /** A release the person chose to skip: no row, dot or bell entry for it (Settings › Updates
+   *  still shows it). */
+  skipped: string | null;
+  skipVersion: () => void;
   setChannel: (channel: UpdateChannel) => void;
   setAutoCheck: (enabled: boolean) => void;
   checkNow: (refresh?: boolean) => Promise<void>;
@@ -36,6 +42,13 @@ export const useAppUpdates = create<AppUpdates>((set, get) => ({
   channel: safeGetItem(CHANNEL_KEY) === "prerelease" ? "prerelease" : "stable",
   autoCheck: safeGetItem(AUTO_CHECK_KEY) !== "0",
   checkedAt: 0,
+  skipped: safeGetItem(SKIPPED_KEY),
+  skipVersion: () => {
+    const { check } = get();
+    if (check.state !== "done" || !check.result.latest) return;
+    safeSetItem(SKIPPED_KEY, check.result.latest);
+    set({ skipped: check.result.latest });
+  },
   setChannel: (channel) => {
     if (channel === get().channel || installingUpdate(get().install)) return;
     safeSetItem(CHANNEL_KEY, channel);
@@ -95,3 +108,37 @@ export const useAppUpdates = create<AppUpdates>((set, get) => ({
     }
   },
 }));
+
+/** The newer release the person has not skipped, or null: what the update button, the Settings
+ *  row, the dot on Settings and the bell show. */
+export function updateWaiting(s: Pick<AppUpdates, "check" | "skipped">): string | null {
+  if (s.check.state !== "done" || !s.check.result.newer || !s.check.result.latest) return null;
+  return s.check.result.latest === s.skipped ? null : s.check.result.latest;
+}
+
+export function useUpdateWaiting(): string | null {
+  return useAppUpdates((s) => updateWaiting(s));
+}
+
+/** How soon after the start, and then how often, the app looks for a newer release by itself
+ *  (when Settings lets it). */
+const CHECK_DELAY_MS = 5000;
+const CHECK_POLL_MS = 5 * 60 * 1000;
+
+/** Mounted once by the shell: the checks the app makes by itself. A routine update is quiet: a
+ *  row at the top of Settings, a dot on Settings and the bell; no banner over every screen. */
+export function useUpdateChecks(): void {
+  useEffect(() => {
+    const check = () => {
+      if (document.visibilityState !== "hidden") void useAppUpdates.getState().checkNow();
+    };
+    const start = setTimeout(check, CHECK_DELAY_MS);
+    const poll = setInterval(check, CHECK_POLL_MS);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      clearTimeout(start);
+      clearInterval(poll);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, []);
+}

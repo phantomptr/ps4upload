@@ -1,11 +1,12 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
-import { Activity, Bug, CircleHelp, Heart, Info, Search, Sparkles } from "lucide-react";
+import { ALargeSmall, Activity, Bug, CheckCircle2, CircleHelp, Heart, Info, MonitorSmartphone, Moon, MoonStar, Search, Sparkles, Sun, Sunrise, type LucideIcon } from "lucide-react";
 import { Card, EmptyState, PageHeader } from "../components";
 import { Tabs, tabId } from "../components/Tabs";
 import { Toggle } from "../components/Toggle";
 import { AccessibilitySettings } from "../components/settings/AccessibilitySettings";
 import { AppUpdatesCard } from "../components/settings/AppUpdatesCard";
+import { UpdateRow } from "../components/settings/UpdateRow";
 import { BackupSettings } from "../components/settings/BackupSettings";
 import { ExperimentalSettings } from "../components/settings/ExperimentalSettings";
 import { MinionSettings } from "../components/settings/MinionSettings";
@@ -19,7 +20,7 @@ import { ensureOsNotifyPermission } from "../lib/osNotify";
 import { SETTINGS_TABS, settingsMatches, settingsTabOf, type SettingsTab } from "../lib/settingsSearch";
 import { useEngineVersion } from "../lib/useEngineVersion";
 import { LANGUAGES, useLangStore, useTr } from "../state/lang";
-import { THEME_CHOICES, UI_SCALE_STEPS, cleanStartFolder, useSettings, type ThemeChoice } from "../state/settings";
+import { UI_SCALE_STEPS, cleanStartFolder, useSettings, type ThemeChoice } from "../state/settings";
 import type { LanguageCode } from "../i18n";
 
 const fieldClass =
@@ -56,6 +57,7 @@ export default function Settings() {
   return (
     <div className="app-page flex flex-col gap-4">
       <PageHeader title={tr("nav_settings")} description={tr("settings_intro")} />
+      <UpdateRow />
       <label className="relative block max-w-md">
         <span className="sr-only">{tr("settings_search")}</span>
         <Search
@@ -84,7 +86,7 @@ export default function Settings() {
           )}
         </div>
       ) : (
-        <div className="flex flex-col gap-4 md:flex-row md:items-start">
+        <div className="flex flex-col gap-4">
           <Tabs
             tabs={SETTINGS_TABS.map((id) => ({ id, label: tr(`settings_tab_${id}`) }))}
             value={tab}
@@ -92,14 +94,12 @@ export default function Settings() {
             ariaLabel={tr("settings_tabs_label")}
             idPrefix="settings"
             panelId="settings-panel"
-            vertical
-            className="md:sticky md:top-4 md:w-48 md:shrink-0 md:flex-col md:flex-nowrap"
           />
           <div
             id="settings-panel"
             role="tabpanel"
             aria-labelledby={tabId("settings", tab)}
-            className="flex min-w-0 flex-1 flex-col gap-4"
+            className="grid min-w-0 items-start gap-4 xl:grid-cols-2"
           >
             {entries
               .filter((e) => e.tab === tab)
@@ -178,22 +178,58 @@ function LanguageCard() {
   );
 }
 
+/** Window, card and accent of each theme: literal colours, so every card previews its own theme
+ *  whichever is showing. */
+const THEME_OPTIONS: { value: ThemeChoice; icon: LucideIcon; swatch: string[] }[] = [
+  { value: "light", icon: Sun, swatch: ["#f5f5f7", "#ffffff", "#0064d2"] },
+  { value: "dark", icon: Moon, swatch: ["#1e1e20", "#2a2a2c", "#4da3ff"] },
+  { value: "peach", icon: Sunrise, swatch: ["#fbf4ee", "#ffffff", "#c2410c"] },
+  { value: "oled", icon: MoonStar, swatch: ["#000000", "#0e0e10", "#4da3ff"] },
+  { value: "system", icon: MonitorSmartphone, swatch: ["#f5f5f7", "#1e1e20", "#4da3ff"] },
+];
+
 function ThemeCard() {
   const tr = useTr();
   const theme = useSettings((s) => s.theme);
   const setSettings = useSettings((s) => s.set);
   return (
     <Card title={tr("theme_title")}>
-      <label className="flex max-w-sm flex-col gap-1 text-sm">
-        <span className="text-[var(--color-muted)]">{tr("theme_hint")}</span>
-        <select className={fieldClass} value={theme} onChange={(e) => setSettings({ theme: e.target.value as ThemeChoice })}>
-          {THEME_CHOICES.map((c) => (
-            <option key={c} value={c}>
-              {tr(`theme_${c}`)}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="grid gap-2 sm:grid-cols-2" role="group" aria-label={tr("theme_hint")}>
+        {THEME_OPTIONS.map((o) => {
+          const on = theme === o.value;
+          const Icon = o.icon;
+          return (
+            <button
+              key={o.value}
+              type="button"
+              onClick={() => setSettings({ theme: o.value })}
+              aria-pressed={on}
+              data-testid={`theme-${o.value}`}
+              className={`flex w-full items-start gap-2 rounded-[var(--radius-card)] border p-3 text-start transition-colors ${
+                on
+                  ? "border-[var(--glass-edge)] bg-[var(--color-pill)] shadow-[var(--edge-highlight),var(--shadow-1)]"
+                  : "border-[var(--color-border-strong)] hover:bg-[var(--color-surface)]"
+              }`}
+            >
+              <span className="icon-disc !h-7 !w-7" aria-hidden>
+                <Icon size={14} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-2 text-sm font-medium">
+                  {tr(`theme_${o.value}`)}
+                  <span className="inline-flex overflow-hidden rounded-full border border-[var(--color-border-strong)]" aria-hidden>
+                    {o.swatch.map((c, i) => (
+                      <span key={i} className="h-3 w-3" style={{ background: c }} />
+                    ))}
+                  </span>
+                </span>
+                <span className="block text-xs text-[var(--color-muted)]">{tr(`theme_${o.value}_hint`)}</span>
+              </span>
+              {on && <CheckCircle2 size={14} aria-hidden className="shrink-0 text-[var(--color-accent-bright)]" />}
+            </button>
+          );
+        })}
+      </div>
     </Card>
   );
 }
@@ -204,24 +240,29 @@ function ScaleCard() {
   const setSettings = useSettings((s) => s.set);
   return (
     <Card title={tr("ui_scale_title")}>
-      <label className="flex max-w-sm flex-col gap-1 text-sm">
-        <span className="text-[var(--color-muted)]">{tr("ui_scale_hint")}</span>
-        <select
-          className={fieldClass}
-          value={String(uiScale)}
-          data-testid="ui-scale"
-          onChange={(e) => setSettings({ uiScale: Number(e.target.value) })}
-        >
-          {UI_SCALE_STEPS.map((s) => {
-            const pct = `${Math.round(s * 100)}%`;
+      <div className="space-y-2">
+        <p className="flex items-center gap-2 text-xs text-[var(--color-muted)]">
+          <ALargeSmall size={14} aria-hidden />
+          {tr("ui_scale_hint")}
+        </p>
+        <div className="flex flex-wrap gap-2" role="group" aria-label={tr("ui_scale_title")} data-testid="ui-scale">
+          {UI_SCALE_STEPS.map((step) => {
+            const on = Math.abs(step - uiScale) < 0.001;
             return (
-              <option key={s} value={String(s)}>
-                {s === 1 ? tr("ui_scale_default", { pct }) : pct}
-              </option>
+              <button
+                key={step}
+                type="button"
+                onClick={() => setSettings({ uiScale: step })}
+                aria-pressed={on}
+                className="chip min-h-8 min-w-[3rem] justify-center px-3 py-1.5 text-[13px] max-md:min-h-11"
+              >
+                {Math.round(step * 100)}%
+                {step === 1 && <span className="ms-1 text-xs text-[var(--color-muted)]">{tr("ui_scale_default_word")}</span>}
+              </button>
             );
           })}
-        </select>
-      </label>
+        </div>
+      </div>
     </Card>
   );
 }

@@ -62,7 +62,7 @@ export function FanThreshold({ addr }: { addr: string }) {
   const min = state?.min ?? 60;
   const max = state?.max ?? 79;
   return (
-    <Card className="lg:col-span-2" title={tr("fan_title")}>
+    <Card className="lg:col-span-2" title={tr("fan_title")} icon={Fan}>
       {unsupported ? (
         <p className="text-sm text-[var(--color-muted)]">{tr("fan_unsupported")}</p>
       ) : (

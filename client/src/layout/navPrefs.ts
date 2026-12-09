@@ -8,7 +8,7 @@ import { groupNavItems, isArrangeable, NAV_ITEMS, type NavGroup, type NavItem } 
 export { isArrangeable };
 
 /** How many screens can be pinned: past this the sidebar's top is all pins. */
-export const MAX_PINNED = 6;
+export const MAX_PINNED = 12;
 
 export interface ArrangedNav {
   pinned: NavItem[];

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
-import { FilePlus, Loader2, PackageOpen, Send, TriangleAlert, Upload, X } from "lucide-react";
+import { FilePlus, Loader2, PackageOpen, Send, TriangleAlert, Upload, X, Layers, Library, Rocket, Server, type LucideIcon } from "lucide-react";
 import { EngineError, sendPayloadFile } from "../api/engine";
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
@@ -28,6 +28,7 @@ import {
 } from "../lib/payloads";
 import { useLangStore, useTr, type Translator } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
+import { PortList, ProcessList } from "./Processes";
 
 const fieldClass =
   "min-h-10 rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm";
@@ -171,11 +172,13 @@ function PayloadsView({ addr }: { addr: string }) {
     send: tr("payloads_tab_send"),
     library: tr("payloads_tab_library"),
     sources: tr("payloads_tab_sources"),
+    running: tr("payloads_tab_running"),
   };
+  const tabIcons: Record<PayloadTab, LucideIcon> = { send: Rocket, library: Library, sources: Server, running: Layers };
   return (
     <>
       <Tabs
-        tabs={PAYLOAD_TABS.map((id) => ({ id, label: tabLabels[id] }))}
+        tabs={PAYLOAD_TABS.map((id) => ({ id, label: tabLabels[id], icon: tabIcons[id] }))}
         value={tab}
         onChange={setTab}
         ariaLabel={tr("payloads_tabs")}
@@ -188,6 +191,7 @@ function PayloadsView({ addr }: { addr: string }) {
         aria-labelledby={tabId("payloads", tab)}
         className="flex flex-col gap-4"
       >
+      {tab === "running" && <RunningTab addr={addr} />}
       {tab === "send" && (
       <>
       {dragOver && (
@@ -303,12 +307,12 @@ function PayloadsView({ addr }: { addr: string }) {
 
       </>
       )}
-      {tab !== "send" && notice && (
+      {(tab === "library" || tab === "sources") && notice && (
         <p role="status" className={notice.ok ? "text-sm text-[var(--color-good)]" : "text-sm text-[var(--color-bad)]"}>
           {notice.text}
         </p>
       )}
-      {tab !== "send" && (
+      {(tab === "library" || tab === "sources") && (
         <PayloadLibrary show={tab} onSend={(path) => void send(path)} canSend={portOk && !sending} />
       )}
       </div>
@@ -365,5 +369,17 @@ function RecentRow({
         <X className="h-4 w-4" aria-hidden />
       </Button>
     </li>
+  );
+}
+
+/** Payloads › Running: what runs on the PS4 now and the ports it holds (the Processes screen). */
+function RunningTab({ addr }: { addr: string }) {
+  const ps4 = useSelectedConsole();
+  if (!ps4 || ps4.addr !== addr) return null;
+  return (
+    <>
+      <ProcessList ps4={ps4} />
+      <PortList ps4={ps4} />
+    </>
   );
 }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import clsx from "clsx";
-import { CircleHelp, FilePlus, Info, Loader2, OctagonX, Play, RotateCcw, Trash2, X } from "lucide-react";
+import { CircleHelp, FilePlus, Info, Link2, Loader2, OctagonX, Play, RotateCcw, Trash2, Upload, X } from "lucide-react";
 import { EngineError, cancelInstall, listGames, resumeQueueItem } from "../api/engine";
 import { Button, RateFigures, Spinner } from "../components";
 import { InstallStageRail } from "../components/InstallStageRail";
@@ -154,29 +154,41 @@ function InstallView({ addr }: { addr: string }) {
         </div>
       )}
 
-      <Card title={tr("install_add_title")}>
-        <div className="flex flex-col gap-3">
+      <section
+        aria-label={tr("install_add_title")}
+        className={clsx(
+          "rounded-[var(--radius-panel)] border-2 border-dashed p-6 text-center transition-colors",
+          dragOver ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)]" : "border-[var(--color-border-strong)]",
+        )}
+        data-testid="install-drop-zone"
+      >
+        <div className="flex flex-col items-center gap-4">
+          <div className="flex items-center gap-3">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-[var(--glass-edge)] bg-[var(--color-surface-raised)] text-[var(--color-accent-bright)] shadow-[var(--edge-highlight),var(--shadow-1)]">
+              <Upload size={18} aria-hidden />
+            </span>
+            <h2 className="text-start text-base font-semibold sm:text-lg">{tr(desktop ? "install_drop_title" : "install_add_title")}</h2>
+          </div>
           {desktop ? (
             <>
-              <div className="flex flex-wrap gap-2">
-                <Button variant="primary" onClick={() => void pick()}>
-                  <FilePlus className="h-4 w-4" aria-hidden />
-                  {tr("install_pick")}
-                </Button>
-              </div>
-              <p className="text-xs text-[var(--color-muted)]">
-                {tr(isPhoneApp() ? "picked_copy_hint" : "install_drop_hint")}
-              </p>
+              <Button variant="primary" size="lg" leftIcon={<FilePlus className="h-4 w-4" aria-hidden />} onClick={() => void pick()}>
+                {tr("install_pick")}
+              </Button>
+              <p className="max-w-xl text-xs text-[var(--color-muted)]">{tr(isPhoneApp() ? "picked_copy_hint" : "install_drop_hint")}</p>
             </>
           ) : (
-            <AddByPath onAdd={(p) => addLocal([p])} />
+            <div className="w-full max-w-2xl text-start">
+              <AddByPath onAdd={(p) => addLocal([p])} />
+            </div>
           )}
-          <p className="text-xs text-[var(--color-muted)]">{tr("install_keep_open")}</p>
-          <p className="text-xs text-[var(--color-muted)]">{tr("install_queue_shared")}</p>
+          <ul className="max-w-2xl list-disc space-y-1 ps-5 text-start text-xs text-[var(--color-muted)]">
+            <li>{tr("install_keep_open")}</li>
+            <li>{tr("install_queue_shared")}</li>
+          </ul>
         </div>
-      </Card>
+      </section>
 
-      <Card title={tr("install_link_title")}>
+      <Card title={tr("install_link_title")} icon={Link2}>
         <AddByLink onAdd={(url) => setPending((prev) => [...(prev ?? []), url])} />
       </Card>
       {listError && (

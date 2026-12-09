@@ -6,6 +6,29 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **A new look.** Back and Forward, a tab for each PS4 and search sit
+  above every screen, with reload, notifications and a light/dark switch. The sidebar shows the
+  PS4 you are using, folds its sections and can shrink to icons; a status line along the bottom
+  says what is running. Text and controls are a little larger, and there are two new themes,
+  Peach and OLED.
+- **Screens rearranged.** Home greets you, starts with Remote Play and shows the PS4's status on
+  the side. Files has a toolbar, drive buttons and a path bar. Games shows totals, filters and
+  covers, and remembers what you played recently. Install has a drop area. Connection, Settings,
+  About, Hardware, Payloads, Bug Report, Help, Thanks and Users have the new layout too.
+- **Activity & Logs.** Transfers, Activity and Logs are one screen with tabs. Old links still
+  open the right tab.
+- **Quieter updates.** A new version shows as a row at the top of Settings, a dot and a
+  notification, not a banner on every screen. Check for updates from the top bar, skip a
+  version, and see what's new once after updating.
+- **No accidental reloads.** In the desktop app, right-click Reload, Ctrl/Cmd+R and F5 no longer
+  restart the window and hide running work.
+
+These changes were not tested on a PS4.
+
+---
+
+## 0.0.4
+
 - **Remote Play and captures.** The video and capture cards have smaller corners so the picture
   and capture details stay visible. Game and package artwork keeps its rectangular shape.
 - **Connecting a PS4.** Setup explains that the ELF loader should be running on TCP port 9021

@@ -64,7 +64,7 @@ export default function Logs() {
   return (
     <div className="app-page flex flex-col gap-4">
       <PageHeader title={tr("nav_logs")} description={tr("logs_intro")} />
-      <div role="tablist" aria-label={tr("nav_logs")} className="flex flex-wrap gap-1">
+      <div role="tablist" aria-label={tr("nav_logs")} className="flex flex-wrap gap-2">
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -72,12 +72,7 @@ export default function Logs() {
             role="tab"
             aria-selected={tab === t.id}
             onClick={() => setTab(t.id)}
-            className={clsx(
-              "rounded-[var(--radius-control)] px-3 py-1.5 text-sm font-medium transition-colors",
-              tab === t.id
-                ? "bg-[var(--color-surface-3)] text-[var(--color-text)]"
-                : "text-[var(--color-muted)] hover:bg-[var(--color-surface-2)]",
-            )}
+            className="chip min-h-8 px-3 text-xs"
           >
             {tr(t.key)}
           </button>

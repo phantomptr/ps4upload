@@ -14,7 +14,7 @@ test("a Help link opens its answer in its topic", async ({ page }) => {
   await page.getByPlaceholder("Search the questions").fill("SmartScreen");
   await expect(page.locator("[data-faq-item]")).toHaveCount(1);
   // A screen's Help link lands on its answer.
-  await openScreen(page, "/activity", "Activity");
+  await openScreen(page, "/activity", "Activity & Logs");
   await page.getByTestId("page-help").click();
   await expect(page.locator('[data-faq-item="logs"] details')).toHaveAttribute("open", "");
   expect(errors).toEqual([]);
