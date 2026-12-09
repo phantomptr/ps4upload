@@ -4,6 +4,7 @@ import clsx from "clsx";
 import { CircleHelp, FilePlus, Info, Link2, Loader2, OctagonX, Play, RotateCcw, Trash2, Upload, X } from "lucide-react";
 import { EngineError, cancelInstall, listGames, resumeQueueItem } from "../api/engine";
 import { Button, RateFigures, Spinner } from "../components";
+import { BrowserPick } from "../components/BrowserPick";
 import { InstallStageRail } from "../components/InstallStageRail";
 import { Card, PageHeader, StatusDot } from "../components/Card";
 import { Dialog } from "../components/Dialog";
@@ -177,9 +178,15 @@ function InstallView({ addr }: { addr: string }) {
               <p className="max-w-xl text-xs text-[var(--color-muted)]">{tr(isPhoneApp() ? "picked_copy_hint" : "install_drop_hint")}</p>
             </>
           ) : (
-            <div className="w-full max-w-2xl text-start">
-              <AddByPath onAdd={(p) => addLocal([p])} />
-            </div>
+            <>
+              <BrowserPick accept=".pkg,.PKG" onStaged={(st) => addLocal(st.paths)} />
+              <details className="w-full max-w-2xl text-start">
+                <summary className="cursor-pointer text-xs text-[var(--color-muted)]">{tr("browser_pick_by_path")}</summary>
+                <div className="mt-2">
+                  <AddByPath onAdd={(p) => addLocal([p])} />
+                </div>
+              </details>
+            </>
           )}
           <ul className="max-w-2xl list-disc space-y-1 ps-5 text-start text-xs text-[var(--color-muted)]">
             <li>{tr("install_keep_open")}</li>

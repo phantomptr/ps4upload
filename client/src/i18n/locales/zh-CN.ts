@@ -2615,6 +2615,11 @@ const zhCN: Translations = {
   accounts_backup_saved: "已保存：{path}",
   accounts_backup_failed: "无法备份用户信息：{error}",
   rp_stage_empty: "按“开始”即可在这里玩这台 PS4。",
+  browser_pick_files: "选择文件",
+  browser_pick_folder: "选择文件夹",
+  browser_pick_sending: "正在发送到应用引擎…",
+  browser_pick_hint: "文件会先发送到应用引擎，再发送到 PS4。发送完成前请保持此页面打开。",
+  browser_pick_by_path: "或输入引擎所在电脑上的路径",
 };
 
 export default zhCN;

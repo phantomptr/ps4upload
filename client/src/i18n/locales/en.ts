@@ -2622,6 +2622,11 @@ const en: Translations = {
   accounts_backup_saved: "Saved: {path}",
   accounts_backup_failed: "Could not back up the user information: {error}",
   rp_stage_empty: "Press Start to play this PS4 here.",
+  browser_pick_files: "Choose files",
+  browser_pick_folder: "Choose a folder",
+  browser_pick_sending: "Sending to the app's engine…",
+  browser_pick_hint: "Files go to the app's engine first, then to the PS4. Keep this page open until they are sent.",
+  browser_pick_by_path: "Or type a path on the engine's computer",
 };
 
 export default en;

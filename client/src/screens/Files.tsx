@@ -54,6 +54,7 @@ import {
 import { driveRows, type DriveRow } from "../lib/drives";
 import { loadRecent, saveRecent, withRecent } from "../lib/recentPaths";
 import { Button, EmptyState, ErrorCard, OverflowMenu, RateFigures, useConfirm, type OverflowMenuItem } from "../components";
+import { BrowserPick } from "../components/BrowserPick";
 import { Card, PageHeader } from "../components/Card";
 import { Dialog } from "../components/Dialog";
 import {
@@ -887,7 +888,13 @@ function Browser({ addr }: { addr: string }) {
         <p className="text-xs text-[var(--color-muted)]">{tr(phone ? "picked_copy_hint" : "upload_drop_hint")}</p>
       ) : (
         <Card>
-          <UploadByPath onUpload={(p) => void upload([p])} onArchive={askArchive} />
+          <BrowserPick folder onStaged={(st) => void upload(st.root ? [st.root] : st.paths)} />
+          <details className="mt-3">
+            <summary className="cursor-pointer text-xs text-[var(--color-muted)]">{tr("browser_pick_by_path")}</summary>
+            <div className="mt-2">
+              <UploadByPath onUpload={(p) => void upload([p])} onArchive={askArchive} />
+            </div>
+          </details>
         </Card>
       )}
 

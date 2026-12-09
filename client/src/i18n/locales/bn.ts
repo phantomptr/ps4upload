@@ -2615,6 +2615,11 @@ const bn: Translations = {
   accounts_backup_saved: "সংরক্ষিত: {path}",
   accounts_backup_failed: "ব্যবহারকারীর তথ্যের ব্যাকআপ নেওয়া যায়নি: {error}",
   rp_stage_empty: "এই PS4 এখানে খেলতে স্টার্ট চাপুন।",
+  browser_pick_files: "ফাইল বেছে নিন",
+  browser_pick_folder: "একটি ফোল্ডার বেছে নিন",
+  browser_pick_sending: "অ্যাপের ইঞ্জিনে পাঠানো হচ্ছে…",
+  browser_pick_hint: "ফাইল আগে অ্যাপের ইঞ্জিনে যায়, তারপর PS4-এ। পাঠানো শেষ না হওয়া পর্যন্ত এই পেজ খোলা রাখুন।",
+  browser_pick_by_path: "অথবা ইঞ্জিনের কম্পিউটারে একটি পাথ লিখুন",
 };
 
 export default bn;

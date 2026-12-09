@@ -23,7 +23,7 @@ webui = ["dep:rust-embed", "dep:mime_guess"]
 anyhow.workspace = true
 ava1.workspace = true
 # "ws": Remote Play's picture, sound and pad over one WebSocket (rp_ws.rs).
-axum = { workspace = true, features = ["ws"] }
+axum = { workspace = true, features = ["ws", "multipart"] }
 ps4upload-ava1 = { path = "../ps4upload-ava1" }
 ps4upload-core = { path = "../ps4upload-core" }
 ps4upload-fpkg = { path = "../ps4upload-fpkg" }

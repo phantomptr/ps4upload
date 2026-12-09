@@ -2615,6 +2615,11 @@ const ar: Translations = {
   accounts_backup_saved: "تم الحفظ: {path}",
   accounts_backup_failed: "تعذّر نسخ معلومات المستخدمين احتياطيًا: {error}",
   rp_stage_empty: "اضغط «ابدأ» لتلعب على هذا PS4 هنا.",
+  browser_pick_files: "اختر ملفات",
+  browser_pick_folder: "اختر مجلدًا",
+  browser_pick_sending: "جارٍ الإرسال إلى محرك التطبيق…",
+  browser_pick_hint: "تذهب الملفات أولًا إلى محرك التطبيق ثم إلى PS4. أبقِ هذه الصفحة مفتوحة حتى تُرسل.",
+  browser_pick_by_path: "أو اكتب مسارًا على حاسوب المحرك",
 };
 
 export default ar;

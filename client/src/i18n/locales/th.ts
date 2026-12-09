@@ -2615,6 +2615,11 @@ const th: Translations = {
   accounts_backup_saved: "บันทึกแล้ว: {path}",
   accounts_backup_failed: "สำรองข้อมูลผู้ใช้ไม่ได้: {error}",
   rp_stage_empty: "กดเริ่มเพื่อเล่น PS4 เครื่องนี้ที่นี่",
+  browser_pick_files: "เลือกไฟล์",
+  browser_pick_folder: "เลือกโฟลเดอร์",
+  browser_pick_sending: "กำลังส่งไปยังเอนจินของแอป…",
+  browser_pick_hint: "ไฟล์จะไปที่เอนจินของแอปก่อน แล้วจึงไป PS4 เปิดหน้านี้ไว้จนกว่าจะส่งเสร็จ",
+  browser_pick_by_path: "หรือพิมพ์พาธบนคอมพิวเตอร์ของเอนจิน",
 };
 
 export default th;

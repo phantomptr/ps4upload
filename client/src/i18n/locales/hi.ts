@@ -2615,6 +2615,11 @@ const hi: Translations = {
   accounts_backup_saved: "सहेजा गया: {path}",
   accounts_backup_failed: "उपयोगकर्ता जानकारी का बैकअप नहीं बन सका: {error}",
   rp_stage_empty: "इस PS4 को यहाँ खेलने के लिए स्टार्ट दबाएँ।",
+  browser_pick_files: "फ़ाइलें चुनें",
+  browser_pick_folder: "फ़ोल्डर चुनें",
+  browser_pick_sending: "ऐप के इंजन को भेजा जा रहा है…",
+  browser_pick_hint: "फ़ाइलें पहले ऐप के इंजन पर जाती हैं, फिर PS4 पर। भेजे जाने तक यह पेज खुला रखें।",
+  browser_pick_by_path: "या इंजन के कंप्यूटर पर कोई पाथ लिखें",
 };
 
 export default hi;

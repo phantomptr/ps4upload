@@ -3236,3 +3236,83 @@ async fn the_network_check_reads_this_computers_link_and_the_reply_time() {
 }
 
 mod console_tools;
+
+/// A file picked in a browser lands in the engine's upload folder, at its place in a folder sent
+/// file by file; a path that climbs out and a made-up id are refused; DELETE removes it.
+#[tokio::test]
+async fn a_browser_upload_is_staged_for_the_engine() {
+    let data = std::env::temp_dir().join(format!("ps4u-stage-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&data);
+    std::fs::create_dir_all(&data).unwrap();
+    let mut st = state(None);
+    st.data_dir = Some(data.clone());
+    let a = start(st).await;
+
+    async fn post(
+        a: SocketAddr,
+        path: &str,
+        name: &str,
+        content: &[u8],
+    ) -> (u16, serde_json::Value) {
+        let b = "XBOUNDARYX";
+        let mut body = format!(
+            "--{b}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{name}\"\r\nContent-Type: application/octet-stream\r\n\r\n"
+        )
+        .into_bytes();
+        body.extend_from_slice(content);
+        body.extend_from_slice(format!("\r\n--{b}--\r\n").as_bytes());
+        let mut s = tokio::net::TcpStream::connect(a).await.unwrap();
+        let head = format!(
+            "POST {path} HTTP/1.1\r\nHost: {a}\r\nConnection: close\r\nContent-Type: multipart/form-data; boundary={b}\r\nContent-Length: {}\r\n\r\n",
+            body.len()
+        );
+        s.write_all(head.as_bytes()).await.unwrap();
+        s.write_all(&body).await.unwrap();
+        let mut out = Vec::new();
+        s.read_to_end(&mut out).await.unwrap();
+        let split = out.windows(4).position(|w| w == b"\r\n\r\n").unwrap();
+        let code = String::from_utf8_lossy(&out[9..12]).parse().unwrap();
+        (
+            code,
+            serde_json::from_slice(&out[split + 4..]).unwrap_or(serde_json::Value::Null),
+        )
+    }
+
+    let (code, v) = post(a, "/api/upload/stage", "../game.pkg", b"PKG").await;
+    assert_eq!(code, 200, "{v}");
+    let id = v["upload_id"].as_str().unwrap().to_string();
+    let path = v["files"][0]["path"].as_str().unwrap();
+    assert!(path.ends_with("game.pkg") && path.starts_with(data.join("uploads").to_str().unwrap()));
+    assert_eq!(std::fs::read(path).unwrap(), b"PKG");
+
+    let (code, v) = post(
+        a,
+        &format!("/api/upload/stage?upload_id={id}&relpath=Game/sce_sys/param.sfo"),
+        "param.sfo",
+        b"SFO",
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert!(v["root"].as_str().unwrap().ends_with("Game"));
+    assert!(data
+        .join("uploads")
+        .join(&id)
+        .join("Game/sce_sys/param.sfo")
+        .is_file());
+
+    let (code, _) = post(
+        a,
+        &format!("/api/upload/stage?upload_id={id}&relpath=../../x"),
+        "x",
+        b"x",
+    )
+    .await;
+    assert_eq!(code, 400);
+    let (code, _) = post(a, "/api/upload/stage?upload_id=nothere", "x", b"x").await;
+    assert_eq!(code, 400);
+
+    let (code, _) = req(a, "DELETE", &format!("/api/upload/stage/{id}"), b"").await;
+    assert_eq!(code, 200);
+    assert!(!data.join("uploads").join(&id).exists());
+    let _ = std::fs::remove_dir_all(&data);
+}

@@ -2615,6 +2615,11 @@ const ru: Translations = {
   accounts_backup_saved: "Сохранено: {path}",
   accounts_backup_failed: "Не удалось сделать резервную копию данных пользователей: {error}",
   rp_stage_empty: "Нажмите «Старт», чтобы играть на этой PS4 здесь.",
+  browser_pick_files: "Выбрать файлы",
+  browser_pick_folder: "Выбрать папку",
+  browser_pick_sending: "Отправка в движок приложения…",
+  browser_pick_hint: "Файлы сначала попадают в движок приложения, затем на PS4. Не закрывайте страницу, пока они не отправятся.",
+  browser_pick_by_path: "Или введите путь на компьютере движка",
 };
 
 export default ru;

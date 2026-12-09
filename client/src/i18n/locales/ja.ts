@@ -2615,6 +2615,11 @@ const ja: Translations = {
   accounts_backup_saved: "保存しました：{path}",
   accounts_backup_failed: "ユーザー情報をバックアップできませんでした：{error}",
   rp_stage_empty: "開始を押すと、この PS4 をここでプレイできます。",
+  browser_pick_files: "ファイルを選択",
+  browser_pick_folder: "フォルダーを選択",
+  browser_pick_sending: "アプリのエンジンに送信中…",
+  browser_pick_hint: "ファイルはまずアプリのエンジンへ、次に PS4 へ送られます。送信が終わるまでこのページを開いたままにしてください。",
+  browser_pick_by_path: "またはエンジンのコンピューター上のパスを入力",
 };
 
 export default ja;

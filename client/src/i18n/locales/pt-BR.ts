@@ -2615,6 +2615,11 @@ const ptBR: Translations = {
   accounts_backup_saved: "Salvo: {path}",
   accounts_backup_failed: "Não foi possível fazer o backup das informações de usuário: {error}",
   rp_stage_empty: "Pressione Iniciar para jogar este PS4 aqui.",
+  browser_pick_files: "Escolher arquivos",
+  browser_pick_folder: "Escolher uma pasta",
+  browser_pick_sending: "Enviando para o motor do app…",
+  browser_pick_hint: "Os arquivos vão primeiro para o motor do app e depois para o PS4. Mantenha esta página aberta até o envio terminar.",
+  browser_pick_by_path: "Ou digite um caminho no computador do motor",
 };
 
 export default ptBR;

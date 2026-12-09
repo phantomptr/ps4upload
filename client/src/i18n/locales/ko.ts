@@ -2615,6 +2615,11 @@ const ko: Translations = {
   accounts_backup_saved: "저장됨: {path}",
   accounts_backup_failed: "사용자 정보를 백업하지 못했습니다: {error}",
   rp_stage_empty: "시작을 누르면 이 PS4를 여기서 플레이합니다.",
+  browser_pick_files: "파일 선택",
+  browser_pick_folder: "폴더 선택",
+  browser_pick_sending: "앱 엔진으로 보내는 중…",
+  browser_pick_hint: "파일은 먼저 앱 엔진으로, 그다음 PS4로 갑니다. 전송이 끝날 때까지 이 페이지를 열어 두세요.",
+  browser_pick_by_path: "또는 엔진 컴퓨터의 경로를 입력하세요",
 };
 
 export default ko;

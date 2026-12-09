@@ -12,6 +12,7 @@
 pub mod accounts;
 pub mod api;
 pub mod archives;
+pub mod browser_upload;
 pub mod bugreport;
 pub mod captures;
 pub mod cheat_repos;
@@ -314,6 +315,14 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/status", get(ps4_status))
         .route("/api/ps4/shutdown", post(ps4_shutdown))
         .route("/api/ps4/pair", post(api::pair))
+        .route(
+            "/api/upload/stage",
+            post(browser_upload::stage).layer(axum::extract::DefaultBodyLimit::disable()),
+        )
+        .route(
+            "/api/upload/stage/{id}",
+            axum::routing::delete(browser_upload::remove),
+        )
         .route("/api/ps4/fs/list", get(fs_list))
         .route("/api/ps4/fs/stat", get(api::fs_stat))
         .route("/api/ps4/fs/freespace", get(api::fs_freespace))

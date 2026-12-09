@@ -1,0 +1,329 @@
+//! Files picked in a browser (the web UI, Docker), put where the engine can read them: a browser
+//! has no path to give, so the app sends the file here first and then uploads or installs the
+//! engine's copy, the same as a file picked in the desktop app. As the sibling engine does.
+//!
+//! `POST /api/upload/stage` (multipart, one or more files) starts an upload and answers its
+//! `upload_id` and each file's `path`. `?upload_id=` adds a file to an earlier upload, and
+//! `?relpath=Game/sce_sys/param.sfo` puts it at its place in a folder sent one file per request
+//! (the answer's `root` is then that folder). `DELETE /api/upload/stage/{id}` removes an upload.
+//!
+//! Uploads live in `<data>/uploads/<id>/`. Anything there older than a week is removed when the
+//! next upload starts. A request bigger than the free space is refused before the first byte; a
+//! browser that goes away mid-file leaves nothing behind.
+
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
+
+use axum::extract::{Multipart, Path as UrlPath, Query, State};
+use axum::http::{header, HeaderMap, StatusCode};
+use axum::response::{IntoResponse, Response};
+use axum::Json;
+use serde::Deserialize;
+use tokio::io::AsyncWriteExt;
+
+use crate::{api_err, AppState};
+
+/// Uploads older than this are removed.
+const KEEP: Duration = Duration::from_secs(7 * 24 * 3600);
+
+#[derive(Debug, Default, Deserialize)]
+pub struct StageQuery {
+    #[serde(default)]
+    upload_id: Option<String>,
+    #[serde(default)]
+    relpath: Option<String>,
+}
+
+fn uploads_dir(st: &AppState) -> Option<PathBuf> {
+    st.data_dir.as_ref().map(|d| d.join("uploads"))
+}
+
+/// An upload id is 32 lowercase hex digits: nothing else names a folder here.
+pub fn valid_id(id: &str) -> bool {
+    id.len() == 32
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+fn new_id() -> String {
+    let mut b = [0u8; 16];
+    getrandom::fill(&mut b).expect("system random");
+    b.iter().map(|x| format!("{x:02x}")).collect()
+}
+
+/// A file's own name, safe to be one path segment: separators, control characters and
+/// leading dots go; an empty result is `file`.
+pub fn safe_name(name: &str) -> String {
+    let base = name.rsplit(['/', '\\']).next().unwrap_or("");
+    let cleaned: String = base
+        .chars()
+        .filter(|c| !c.is_control() && *c != ':')
+        .collect::<String>()
+        .trim()
+        .trim_start_matches('.')
+        .to_string();
+    if cleaned.is_empty() {
+        "file".into()
+    } else {
+        cleaned.chars().take(240).collect()
+    }
+}
+
+/// A path inside an upload: its names, each safe, or `None` for one that climbs out or names
+/// nothing.
+pub fn safe_relpath(rel: &str) -> Option<Vec<String>> {
+    let mut out = Vec::new();
+    for seg in rel.split(['/', '\\']) {
+        if seg.is_empty() || seg == "." {
+            continue;
+        }
+        let cleaned: String = seg.chars().filter(|c| !c.is_control()).collect();
+        if cleaned.is_empty() || cleaned.chars().all(|c| c == '.') || cleaned.contains(':') {
+            return None;
+        }
+        out.push(cleaned);
+    }
+    (!out.is_empty()).then_some(out)
+}
+
+/// Removes uploads older than KEEP (only folders named like an upload).
+fn remove_stale(dir: &Path) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    let now = SystemTime::now();
+    for e in entries.flatten() {
+        let name = e.file_name();
+        let Some(name) = name.to_str() else { continue };
+        if !valid_id(name) {
+            continue;
+        }
+        let old = e
+            .metadata()
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| now.duration_since(t).ok())
+            .is_some_and(|age| age > KEEP);
+        if old {
+            let _ = std::fs::remove_dir_all(e.path());
+        }
+    }
+}
+
+/// Removes what it holds when dropped: a request the browser abandons is dropped at an await.
+struct RemoveOnDrop(Option<(PathBuf, bool)>);
+
+impl Drop for RemoveOnDrop {
+    fn drop(&mut self) {
+        if let Some((p, dir)) = self.0.take() {
+            if dir {
+                let _ = std::fs::remove_dir_all(p);
+            } else {
+                let _ = std::fs::remove_file(p);
+            }
+        }
+    }
+}
+
+fn bad(msg: &str) -> Response {
+    api_err(StatusCode::BAD_REQUEST, "bad_request", msg)
+}
+
+/// `POST /api/upload/stage`
+pub async fn stage(
+    State(st): State<AppState>,
+    Query(q): Query<StageQuery>,
+    headers: HeaderMap,
+    mut form: Multipart,
+) -> Response {
+    let Some(base) = uploads_dir(&st) else {
+        return api_err(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "internal",
+            "the engine has no data folder for uploads",
+        );
+    };
+    let rel = match q
+        .relpath
+        .as_deref()
+        .map(str::trim)
+        .filter(|r| !r.is_empty())
+    {
+        Some(r) => match safe_relpath(r) {
+            Some(segs) => Some(segs),
+            None => return bad("invalid relpath"),
+        },
+        None => None,
+    };
+    {
+        let b = base.clone();
+        let _ = tokio::task::spawn_blocking(move || remove_stale(&b)).await;
+    }
+    let (id, dir, fresh) = match q.upload_id.as_deref().filter(|s| !s.is_empty()) {
+        Some(existing) => {
+            if !valid_id(existing) {
+                return bad("invalid upload id");
+            }
+            let dir = base.join(existing);
+            if !tokio::fs::metadata(&dir).await.is_ok_and(|m| m.is_dir()) {
+                return api_err(StatusCode::NOT_FOUND, "not_found", "no such upload");
+            }
+            (existing.to_string(), dir, false)
+        }
+        None => {
+            let id = new_id();
+            let dir = base.join(&id);
+            (id, dir, true)
+        }
+    };
+    if let Err(e) = tokio::fs::create_dir_all(&dir).await {
+        return api_err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "internal",
+            format!("could not make the upload folder: {e}"),
+        );
+    }
+    // The size is known before the first byte: refuse now rather than half-way.
+    if let Some(want) = headers
+        .get(header::CONTENT_LENGTH)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.trim().parse::<u64>().ok())
+    {
+        let room = dir.clone();
+        let free = tokio::task::spawn_blocking(move || ps4upload_fpkg::space::free_bytes(&room))
+            .await
+            .ok()
+            .flatten();
+        if free.is_some_and(|f| f < want) {
+            if fresh {
+                let _ = tokio::fs::remove_dir_all(&dir).await;
+            }
+            return api_err(
+                StatusCode::INSUFFICIENT_STORAGE,
+                "no_space",
+                "Not enough free space on the computer running the engine for this file.",
+            );
+        }
+    }
+    let mut guard = RemoveOnDrop(fresh.then(|| (dir.clone(), true)));
+    let mut files = Vec::new();
+    let mut root: Option<PathBuf> = None;
+    loop {
+        let mut field = match form.next_field().await {
+            Ok(Some(f)) => f,
+            Ok(None) => break,
+            Err(e) => return bad(&format!("malformed upload: {e}")),
+        };
+        let name = safe_name(field.file_name().unwrap_or("file"));
+        let dest = match &rel {
+            Some(segs) => {
+                root = Some(dir.join(&segs[0]));
+                segs.iter().fold(dir.clone(), |p, s| p.join(s))
+            }
+            None => dir.join(&name),
+        };
+        if let Some(parent) = dest.parent() {
+            if let Err(e) = tokio::fs::create_dir_all(parent).await {
+                return api_err(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "internal",
+                    format!("could not make a folder: {e}"),
+                );
+            }
+        }
+        let mut file = match tokio::fs::File::create(&dest).await {
+            Ok(f) => f,
+            Err(e) => {
+                return api_err(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "internal",
+                    format!("could not write the file: {e}"),
+                )
+            }
+        };
+        let mut part = RemoveOnDrop((!fresh).then(|| (dest.clone(), false)));
+        loop {
+            match field.chunk().await {
+                Ok(Some(bytes)) => {
+                    if let Err(e) = file.write_all(&bytes).await {
+                        return api_err(
+                            StatusCode::INTERNAL_SERVER_ERROR,
+                            "internal",
+                            format!("could not write the file: {e}"),
+                        );
+                    }
+                }
+                Ok(None) => break,
+                Err(e) => return bad(&format!("upload stopped: {e}")),
+            }
+        }
+        if let Err(e) = file.flush().await {
+            return api_err(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "internal",
+                format!("could not write the file: {e}"),
+            );
+        }
+        part.0 = None;
+        files.push(serde_json::json!({ "name": name, "path": dest.to_string_lossy() }));
+    }
+    if files.is_empty() {
+        return bad("no file in the upload");
+    }
+    guard.0 = None;
+    Json(serde_json::json!({
+        "upload_id": id,
+        "files": files,
+        "root": root.map(|r| r.to_string_lossy().into_owned()),
+    }))
+    .into_response()
+}
+
+/// `DELETE /api/upload/stage/{id}`
+pub async fn remove(State(st): State<AppState>, UrlPath(id): UrlPath<String>) -> Response {
+    let Some(base) = uploads_dir(&st) else {
+        return api_err(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "internal",
+            "the engine has no data folder for uploads",
+        );
+    };
+    if !valid_id(&id) {
+        return bad("invalid upload id");
+    }
+    let _ = tokio::fs::remove_dir_all(base.join(&id)).await;
+    Json(serde_json::json!({ "removed": id })).into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ids_are_32_lowercase_hex_digits() {
+        assert!(valid_id(&new_id()));
+        assert!(!valid_id("../etc"));
+        assert!(!valid_id("ABCDEF0123456789abcdef0123456789"));
+        assert!(!valid_id(""));
+    }
+
+    #[test]
+    fn a_name_stays_one_safe_segment() {
+        assert_eq!(safe_name("../../game.pkg"), "game.pkg");
+        assert_eq!(safe_name("C:\\x\\a.pkg"), "a.pkg");
+        assert_eq!(safe_name(".hidden"), "hidden");
+        assert_eq!(safe_name(""), "file");
+    }
+
+    #[test]
+    fn a_relpath_never_climbs_out() {
+        assert_eq!(
+            safe_relpath("Game/sce_sys/param.sfo").unwrap(),
+            vec!["Game", "sce_sys", "param.sfo"]
+        );
+        assert!(safe_relpath("Game/../../x").is_none());
+        assert!(safe_relpath("C:/x").is_none());
+        assert!(safe_relpath("//").is_none());
+    }
+}

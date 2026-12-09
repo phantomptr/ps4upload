@@ -2615,6 +2615,11 @@ const pl: Translations = {
   accounts_backup_saved: "Zapisano: {path}",
   accounts_backup_failed: "Nie udało się zrobić kopii informacji o użytkownikach: {error}",
   rp_stage_empty: "Naciśnij Start, by grać tutaj na tej PS4.",
+  browser_pick_files: "Wybierz pliki",
+  browser_pick_folder: "Wybierz folder",
+  browser_pick_sending: "Wysyłanie do silnika aplikacji…",
+  browser_pick_hint: "Pliki trafiają najpierw do silnika aplikacji, potem na PS4. Nie zamykaj tej strony, dopóki nie zostaną wysłane.",
+  browser_pick_by_path: "Albo wpisz ścieżkę na komputerze silnika",
 };
 
 export default pl;

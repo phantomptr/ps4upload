@@ -2615,6 +2615,11 @@ const tr: Translations = {
   accounts_backup_saved: "Kaydedildi: {path}",
   accounts_backup_failed: "Kullanıcı bilgileri yedeklenemedi: {error}",
   rp_stage_empty: "Bu PS4'i burada oynamak için Başlat'a bas.",
+  browser_pick_files: "Dosya seç",
+  browser_pick_folder: "Klasör seç",
+  browser_pick_sending: "Uygulamanın motoruna gönderiliyor…",
+  browser_pick_hint: "Dosyalar önce uygulamanın motoruna, sonra PS4'e gider. Gönderilene kadar bu sayfayı açık tut.",
+  browser_pick_by_path: "Ya da motorun bilgisayarındaki bir yolu yaz",
 };
 
 export default tr;

@@ -2615,6 +2615,11 @@ const id: Translations = {
   accounts_backup_saved: "Disimpan: {path}",
   accounts_backup_failed: "Tidak bisa mencadangkan info pengguna: {error}",
   rp_stage_empty: "Tekan Mulai untuk memainkan PS4 ini di sini.",
+  browser_pick_files: "Pilih file",
+  browser_pick_folder: "Pilih folder",
+  browser_pick_sending: "Mengirim ke mesin aplikasi…",
+  browser_pick_hint: "File dikirim ke mesin aplikasi dulu, lalu ke PS4. Biarkan halaman ini terbuka sampai selesai terkirim.",
+  browser_pick_by_path: "Atau ketik jalur di komputer mesin",
 };
 
 export default id;

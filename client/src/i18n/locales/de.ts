@@ -2615,6 +2615,11 @@ const de: Translations = {
   accounts_backup_saved: "Gespeichert: {path}",
   accounts_backup_failed: "Benutzerinformationen konnten nicht gesichert werden: {error}",
   rp_stage_empty: "Drücke Start, um diese PS4 hier zu spielen.",
+  browser_pick_files: "Dateien auswählen",
+  browser_pick_folder: "Ordner auswählen",
+  browser_pick_sending: "Wird an die Engine der App gesendet …",
+  browser_pick_hint: "Dateien gehen zuerst an die Engine der App, dann an die PS4. Lass diese Seite offen, bis sie gesendet sind.",
+  browser_pick_by_path: "Oder einen Pfad auf dem Computer der Engine eingeben",
 };
 
 export default de;

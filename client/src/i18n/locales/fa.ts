@@ -2615,6 +2615,11 @@ const fa: Translations = {
   accounts_backup_saved: "ذخیره شد: {path}",
   accounts_backup_failed: "پشتیبان‌گیری از اطلاعات کاربران ممکن نشد: {error}",
   rp_stage_empty: "برای بازی با این PS4 در اینجا «شروع» را بزنید.",
+  browser_pick_files: "انتخاب فایل‌ها",
+  browser_pick_folder: "انتخاب پوشه",
+  browser_pick_sending: "در حال ارسال به موتور برنامه…",
+  browser_pick_hint: "فایل‌ها ابتدا به موتور برنامه و سپس به PS4 می‌روند. تا ارسال کامل این صفحه را باز نگه دارید.",
+  browser_pick_by_path: "یا مسیری روی رایانهٔ موتور بنویسید",
 };
 
 export default fa;
