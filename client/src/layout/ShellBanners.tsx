@@ -14,7 +14,8 @@ import { errorText } from "../lib/errorText";
 import { usePayloadsStore } from "../lib/payloads";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { helperPromptShows, updateToShow } from "../lib/shellBanners";
-import { track } from "../state/activity";
+import { track, useActivity } from "../state/activity";
+import { busyOn } from "../lib/stopHelper";
 import { useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
 
@@ -49,11 +50,12 @@ function useEngine(): { engine: EngineState; recheck: () => Promise<void> } {
 
 export function ShellBanners() {
   const { engine, recheck } = useEngine();
+  const ps4 = useSelectedConsole();
   if (engine.state === "down") return <EngineDownBanner onRecheck={recheck} />;
   return (
     <>
       <UpdateBanner />
-      {engine.state === "up" && <HelperUpdatePrompt engineVersion={engine.version} />}
+      {engine.state === "up" && <HelperUpdatePrompt key={ps4?.addr ?? "none"} engineVersion={engine.version} />}
     </>
   );
 }
@@ -169,6 +171,10 @@ export function HelperUpdatePrompt({ engineVersion }: { engineVersion: string })
   if (!shows && !result) return null;
 
   const update = async () => {
+    if (busyOn(useActivity.getState().entries, addr)) {
+      setResult({ ok: false, text: tr("helper_stop_busy") });
+      return;
+    }
     setSending(true);
     setResult(null);
     try {

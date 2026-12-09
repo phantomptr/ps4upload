@@ -298,7 +298,7 @@ pub struct Screenshot {
 
 /// The most pictures a report keeps.
 pub const SCREENSHOTS_MAX: usize = 5;
-/// The largest picture a report keeps (the request body is capped at 16 MiB).
+/// The largest picture a report keeps (the request body is capped at 24 MiB).
 pub const SCREENSHOT_MAX_BYTES: usize = 3 << 20;
 
 /// The pictures to put in the zip, as `screenshots/<n>.<ext>`: only real image files (by their
@@ -314,6 +314,9 @@ pub fn screenshot_files(list: &[Screenshot]) -> Vec<(String, Vec<u8>)> {
         let b64 = s.data_base64.trim();
         // A data: URL's header is allowed.
         let b64 = b64.split_once("base64,").map(|(_, d)| d).unwrap_or(b64);
+        if b64.len() > SCREENSHOT_MAX_BYTES.div_ceil(3) * 4 {
+            continue;
+        }
         let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(b64) else {
             continue;
         };
