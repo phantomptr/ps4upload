@@ -251,6 +251,27 @@
         },
         "type": "object"
       },
+      "Body": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "keep_np_backup": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "BuildBody": {
         "allOf": [
           {
@@ -1093,6 +1114,12 @@
       },
       "ImportBody": {
         "properties": {
+          "account": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "addr": {
             "type": [
               "string",
@@ -1103,26 +1130,20 @@
               "console"
             ]
           },
-          "title_id": {
+          "folder": {
             "type": [
               "string",
               "null"
             ]
           },
           "to_user": {
-            "description": "Another user on this PS4 to put the saves in.",
+            "description": "The user on this PS4 to put the saves in; default: the user with that account id.",
             "type": [
               "string",
               "null"
             ]
           },
           "usb": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "user": {
             "type": [
               "string",
               "null"
@@ -3486,6 +3507,10 @@
           },
           "keyboard": {
             "description": "Set the session up for typing into the PS4's on-screen keyboard.",
+            "type": "boolean"
+          },
+          "mic": {
+            "description": "Set the session up for the page's microphone (voice chat). Not tried on a PS4 yet.",
             "type": "boolean"
           },
           "wait_s": {
@@ -11403,6 +11428,69 @@
         }
       }
     },
+    "/api/ps4/remove-helper": {
+      "post": {
+        "description": "`POST /api/ps4/remove-helper`",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "failed": {},
+                    "helper_stopped": {
+                      "type": "boolean"
+                    },
+                    "kept": {},
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "removed": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Remove PS4Upload's own files from the PS4, then stop the helper",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/ps4/rp/controller": {
       "get": {
         "description": "`GET /api/ps4/rp/controller[?addr=]` → what the PS4 is sent: the pages' controller, the\nautomation one, both merged (`sent`), and the trigger peaks since the session started.",
@@ -13869,6 +13957,7 @@
                     "ok": {
                       "type": "boolean"
                     },
+                    "skipped": {},
                     "transfers": {}
                   },
                   "type": "object"

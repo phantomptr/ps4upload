@@ -162,6 +162,7 @@
   "GET /api/transfers/settings": { "summary": "The upload speed limit" },
   "GET /api/update/check": { "summary": "Whether a newer PS4Upload is out" },
   "GET /api/version": { "summary": "The engine's version" },
+  "POST /api/ps4/remove-helper": { "summary": "Remove PS4Upload's own files from the PS4, then stop the helper" },
   "GET /api/ps4/saves/usb": { "summary": "Save sets on the PS4's USB drives (PS4/SAVEDATA)" },
   "POST /api/ps4/saves/usb/import": { "summary": "Restore a save set from a USB drive" },
   "POST /api/ps4/saves/usb/export": { "summary": "Copy a game's saves to a USB drive in the PS4's layout" },

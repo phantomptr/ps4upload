@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import clsx from "clsx";
 import { Link } from "react-router";
-import { HardDrive, KeyRound, Loader2, Pencil, Plus, RefreshCw, Search, Send, Trash2, Usb, Wand2, X } from "lucide-react";
+import { HardDrive, KeyRound, Loader2, Pencil, Plus, RefreshCw, Search, Send, Trash2, Usb, Wand2, X, PackageX } from "lucide-react";
 import {
   discoverConsoles,
   EngineError,
@@ -9,6 +9,7 @@ import {
   getVolumes,
   modelNameKey,
   pairConsole,
+  removeHelperFromPs4,
   sendHelper,
   storageSummary,
   type ConsoleStatus,
@@ -344,7 +345,7 @@ function ConsoleCard({
   const remove = useConsolesStore((s) => s.remove);
   const rename = useConsolesStore((s) => s.rename);
   const [renaming, setRenaming] = useState(false);
-  const { confirm, dialog } = useConfirm();
+  const { confirm, ask, dialog } = useConfirm();
   const [status, setStatus] = useState<StatusState>({ state: "checking" });
   const [sending, setSending] = useState(false);
   const [sendResult, setSendResult] = useState<{ ok: boolean; text: string } | null>(null);
@@ -405,6 +406,33 @@ function ConsoleCard({
     if (!ok) return;
     logAction("forget a saved PS4");
     remove(c.addr);
+  };
+
+  // Remove PS4Upload from this PS4: its own files (never the pairing keys; the sign-in backup
+  // unless asked), then the helper stops.
+  const [removeNote, setRemoveNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const removeHelper = async () => {
+    const r = await ask({
+      title: tr("remove_ps4u_title", { name: shownName }),
+      body: tr("remove_ps4u_body"),
+      danger: true,
+      confirmLabel: tr("remove_ps4u_go"),
+      checkbox: { label: tr("remove_ps4u_drop_np"), initial: false },
+    });
+    if (!r.confirmed) return;
+    logAction("remove PS4Upload from a PS4");
+    setRemoveNote(null);
+    try {
+      const res = await removeHelperFromPs4(c.addr, !r.checked);
+      setRemoveNote(
+        res.failed > 0
+          ? { ok: false, text: tr("remove_ps4u_partly", { removed: res.removed, failed: res.failed }) }
+          : { ok: true, text: tr("remove_ps4u_done", { removed: res.removed }) },
+      );
+      void refresh();
+    } catch (e) {
+      setRemoveNote({ ok: false, text: errorText(tr, e) });
+    }
   };
 
   const helperUp = status.state === "done" && status.status.helperUp;
@@ -471,6 +499,17 @@ function ConsoleCard({
           >
             <RefreshCw className="h-4 w-4" aria-hidden />
           </Button>
+          {helperUp && (
+            <Button
+              variant="ghost"
+              onClick={() => void removeHelper()}
+              aria-label={tr("remove_ps4u_title", { name: shownName })}
+              title={tr("remove_ps4u_title", { name: shownName })}
+              data-testid="remove-ps4upload"
+            >
+              <PackageX className="h-4 w-4" aria-hidden />
+            </Button>
+          )}
           <Button
             variant="danger"
             onClick={() => void forget()}
@@ -483,6 +522,11 @@ function ConsoleCard({
       }
     >
       <div className="flex flex-col gap-3">
+        {removeNote && (
+          <p role={removeNote.ok ? "status" : "alert"} className={`error-text text-sm ${removeNote.ok ? "text-[var(--color-good)]" : "text-[var(--color-bad)]"}`}>
+            {removeNote.text}
+          </p>
+        )}
         <div className="flex flex-col gap-1">
           {status.state === "checking" && <StatusDot tone="idle" label={tr("checking")} />}
           {status.state === "done" && helperUp && !helperOld && (

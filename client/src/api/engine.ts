@@ -325,6 +325,27 @@ export async function pairConsole(
 }
 
 /** Turns the helper on this PS4 off (it stays off until it is sent again). */
+/** Removes PS4Upload's own files from the PS4 (not its pairing keys; the sign-in backup only when
+ *  `keepNpBackup` is false), then stops the helper. */
+export async function removeHelperFromPs4(
+  addr: string,
+  keepNpBackup: boolean,
+  opts?: RequestOptions,
+): Promise<{ removed: number; failed: number }> {
+  const json = obj(
+    await request("/api/ps4/remove-helper", {
+      method: "POST",
+      json: { addr, keep_np_backup: keepNpBackup },
+      timeoutMs: 600000,
+      ...opts,
+    }),
+  );
+  return {
+    removed: Array.isArray(json.removed) ? json.removed.length : 0,
+    failed: Array.isArray(json.failed) ? json.failed.length : 0,
+  };
+}
+
 export async function stopHelper(addr: string, opts?: RequestOptions): Promise<void> {
   await request(`/api/ps4/shutdown?addr=${encodeURIComponent(addr)}`, { method: "POST", ...opts });
 }

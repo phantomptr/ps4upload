@@ -2746,6 +2746,12 @@ const es: Translations = {
   rp_mic_off: "Micro apagado",
   rp_mic_denied: "Este equipo no dejó a la app usar el micrófono. Permítelo en los ajustes del sistema y vuelve a intentarlo.",
   rp_mic_failed: "El micrófono no pudo iniciarse aquí.",
+  remove_ps4u_title: "Quitar PS4Upload de {name}",
+  remove_ps4u_body: "Se borran los archivos propios de PS4Upload en /data/ps4upload de esta PS4 (registros, el archivo de la prueba de velocidad, paquetes temporales) y el ayudante se detiene. Los juegos, las partidas, GoldHEN y otros payloads se quedan. Las claves de emparejamiento del ayudante (/data/ps4upload/ava) se quedan: el ayudante nunca las borra; quita esa carpeta por FTP si quieres. Aún no probado en una PS4.",
+  remove_ps4u_drop_np: "Borrar también la copia del inicio de sesión de PlayStation Network (la única copia de lo que cambió el inicio de sesión sin conexión)",
+  remove_ps4u_go: "Quitar",
+  remove_ps4u_done: "PS4Upload se quitó de esta PS4 ({removed} elementos borrados) y el ayudante se detuvo. Para usarlo de nuevo, envía el ayudante desde Conexión.",
+  remove_ps4u_partly: "Se quitaron {removed} elementos; {failed} no se pudieron borrar. El ayudante se detuvo. Vuelve a intentarlo o borra lo que quede por FTP.",
 };
 
 export default es;

@@ -2746,6 +2746,12 @@ const vi: Translations = {
   rp_mic_off: "Micrô tắt",
   rp_mic_denied: "Máy này không cho ứng dụng dùng micrô. Hãy cho phép trong cài đặt hệ thống rồi thử lại.",
   rp_mic_failed: "Không thể bật micrô ở đây.",
+  remove_ps4u_title: "Gỡ PS4Upload khỏi {name}",
+  remove_ps4u_body: "Các tệp riêng của PS4Upload trong /data/ps4upload trên PS4 này bị xóa (nhật ký, tệp kiểm tra tốc độ, gói tạm), rồi trình trợ giúp dừng. Trò chơi, bản lưu, GoldHEN và payload khác vẫn giữ. Khóa ghép đôi của trình trợ giúp (/data/ps4upload/ava) vẫn giữ: trình trợ giúp không bao giờ xóa chúng; hãy xóa thư mục đó qua FTP nếu muốn. Chưa thử trên PS4.",
+  remove_ps4u_drop_np: "Xóa luôn bản sao lưu đăng nhập PlayStation Network (bản duy nhất của những gì đăng nhập ngoại tuyến đã đổi)",
+  remove_ps4u_go: "Gỡ",
+  remove_ps4u_done: "Đã gỡ PS4Upload khỏi PS4 này (xóa {removed} mục) và dừng trình trợ giúp. Gửi trình trợ giúp từ Kết nối để dùng lại.",
+  remove_ps4u_partly: "Đã gỡ {removed} mục; {failed} mục không xóa được. Trình trợ giúp đã dừng. Thử lại, hoặc xóa phần còn lại qua FTP.",
 };
 
 export default vi;

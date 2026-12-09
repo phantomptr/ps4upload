@@ -182,6 +182,7 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("POST", "/api/ps4/registry/read"),
     ("POST", "/api/ps4/registry/snapshot"),
     ("GET", "/api/ps4/registry/snapshots"),
+    ("POST", "/api/ps4/remove-helper"),
     ("GET", "/api/ps4/rp/controller"),
     ("DELETE", "/api/ps4/rp/forget"),
     ("POST", "/api/ps4/rp/forget"),

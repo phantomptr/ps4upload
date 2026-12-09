@@ -2746,6 +2746,12 @@ const tr: Translations = {
   rp_mic_off: "Mikrofon kapalı",
   rp_mic_denied: "Bu bilgisayar uygulamanın mikrofonu kullanmasına izin vermedi. Sistem ayarlarından izin verip yeniden dene.",
   rp_mic_failed: "Mikrofon burada başlatılamadı.",
+  remove_ps4u_title: "PS4Upload'ı {name} cihazından kaldır",
+  remove_ps4u_body: "Bu PS4'teki /data/ps4upload içindeki PS4Upload'a ait dosyalar silinir (günlükler, hız testi dosyası, geçici paketler), sonra yardımcı durur. Oyunlar, kayıtlar, GoldHEN ve diğer payload'lar kalır. Yardımcının eşleştirme anahtarları (/data/ps4upload/ava) kalır: yardımcı onları asla silmez; istersen o klasörü FTP ile sil. Henüz bir PS4'te denenmedi.",
+  remove_ps4u_drop_np: "PlayStation Network oturum açma yedeğini de sil (çevrimdışı oturum açmanın değiştirdiklerinin tek kopyası)",
+  remove_ps4u_go: "Kaldır",
+  remove_ps4u_done: "PS4Upload bu PS4'ten kaldırıldı ({removed} öğe silindi) ve yardımcı durdu. Yeniden kullanmak için Bağlantı'dan yardımcıyı gönder.",
+  remove_ps4u_partly: "{removed} öğe kaldırıldı; {failed} silinemedi. Yardımcı durdu. Yeniden dene ya da kalanı FTP ile sil.",
 };
 
 export default tr;

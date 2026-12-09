@@ -2746,6 +2746,12 @@ const ja: Translations = {
   rp_mic_off: "マイク オフ",
   rp_mic_denied: "このコンピューターがアプリのマイク使用を許可しませんでした。システム設定で許可してから再試行してください。",
   rp_mic_failed: "ここではマイクを開始できませんでした。",
+  remove_ps4u_title: "{name} から PS4Upload を削除",
+  remove_ps4u_body: "この PS4 の /data/ps4upload にある PS4Upload 自身のファイル（ログ、速度テストのファイル、一時パッケージ）を削除し、ヘルパーを止めます。ゲーム、セーブ、GoldHEN、ほかのペイロードは残ります。ヘルパーのペアリング鍵（/data/ps4upload/ava）は残ります（ヘルパーは削除しません）。不要なら FTP でそのフォルダーを削除してください。PS4 ではまだ試していません。",
+  remove_ps4u_drop_np: "PlayStation Network サインインのバックアップも削除する（オフラインサインインで変更した内容の唯一のコピー）",
+  remove_ps4u_go: "削除",
+  remove_ps4u_done: "この PS4 から PS4Upload を削除し（{removed} 件削除）、ヘルパーを止めました。再び使うには接続からヘルパーを送ってください。",
+  remove_ps4u_partly: "{removed} 件を削除しました。{failed} 件は削除できませんでした。ヘルパーは停止しました。再試行するか、残りを FTP で削除してください。",
 };
 
 export default ja;

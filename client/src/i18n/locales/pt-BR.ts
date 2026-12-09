@@ -2746,6 +2746,12 @@ const ptBR: Translations = {
   rp_mic_off: "Mic desligado",
   rp_mic_denied: "Este computador não deixou o app usar o microfone. Permita nas configurações do sistema e tente de novo.",
   rp_mic_failed: "O microfone não pôde iniciar aqui.",
+  remove_ps4u_title: "Remover o PS4Upload de {name}",
+  remove_ps4u_body: "Os arquivos do próprio PS4Upload em /data/ps4upload neste PS4 são apagados (registros, o arquivo do teste de velocidade, pacotes temporários) e o ajudante para. Jogos, saves, GoldHEN e outros payloads ficam. As chaves de pareamento do ajudante (/data/ps4upload/ava) ficam: o ajudante nunca as apaga; remova essa pasta por FTP se quiser. Ainda não testado em um PS4.",
+  remove_ps4u_drop_np: "Apagar também o backup de login da PlayStation Network (a única cópia do que o login offline mudou)",
+  remove_ps4u_go: "Remover",
+  remove_ps4u_done: "O PS4Upload foi removido deste PS4 ({removed} itens apagados) e o ajudante parou. Envie o ajudante em Conexão para usar de novo.",
+  remove_ps4u_partly: "{removed} itens removidos; {failed} não puderam ser apagados. O ajudante parou. Tente de novo ou apague o resto por FTP.",
 };
 
 export default ptBR;

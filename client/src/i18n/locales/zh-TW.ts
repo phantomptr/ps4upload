@@ -2746,6 +2746,12 @@ const zhTW: Translations = {
   rp_mic_off: "麥克風關",
   rp_mic_denied: "這台電腦不允許應用程式使用麥克風。請在系統設定中允許後重試。",
   rp_mic_failed: "麥克風無法在此啟動。",
+  remove_ps4u_title: "從 {name} 移除 PS4Upload",
+  remove_ps4u_body: "刪除這台 PS4 上 /data/ps4upload 中 PS4Upload 自己的檔案（記錄、測速檔案、暫存套件），然後停止助手。遊戲、存檔、GoldHEN 和其他酬載都會保留。助手的配對金鑰（/data/ps4upload/ava）會保留：助手從不刪除它們，如需刪除請透過 FTP 刪除該資料夾。尚未在 PS4 上測試。",
+  remove_ps4u_drop_np: "同時刪除 PlayStation Network 登入備份（離線登入所改內容的唯一副本）",
+  remove_ps4u_go: "移除",
+  remove_ps4u_done: "已從這台 PS4 移除 PS4Upload（刪除 {removed} 項），助手已停止。如需再用，請在「連線」中傳送助手。",
+  remove_ps4u_partly: "已移除 {removed} 項；{failed} 項無法刪除。助手已停止。請重試，或透過 FTP 刪除剩餘部分。",
 };
 
 export default zhTW;

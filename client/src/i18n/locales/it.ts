@@ -2746,6 +2746,12 @@ const it: Translations = {
   rp_mic_off: "Mic spento",
   rp_mic_denied: "Questo computer non ha permesso all'app di usare il microfono. Consentilo nelle impostazioni di sistema e riprova.",
   rp_mic_failed: "Il microfono non è riuscito ad avviarsi qui.",
+  remove_ps4u_title: "Rimuovi PS4Upload da {name}",
+  remove_ps4u_body: "Vengono eliminati i file di PS4Upload in /data/ps4upload su questa PS4 (log, file del test di velocità, pacchetti temporanei), poi l'helper si ferma. Giochi, salvataggi, GoldHEN e altri payload restano. Le chiavi di abbinamento dell'helper (/data/ps4upload/ava) restano: l'helper non le elimina mai; rimuovi quella cartella via FTP se vuoi. Non ancora provato su una PS4.",
+  remove_ps4u_drop_np: "Elimina anche il backup dell'accesso a PlayStation Network (l'unica copia di ciò che l'accesso offline ha cambiato)",
+  remove_ps4u_go: "Rimuovi",
+  remove_ps4u_done: "PS4Upload è stato rimosso da questa PS4 ({removed} elementi eliminati) e l'helper si è fermato. Invia l'helper da Connessione per usarlo di nuovo.",
+  remove_ps4u_partly: "Rimossi {removed} elementi; {failed} non eliminabili. L'helper si è fermato. Riprova o elimina il resto via FTP.",
 };
 
 export default it;

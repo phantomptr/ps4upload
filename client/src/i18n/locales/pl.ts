@@ -2746,6 +2746,12 @@ const pl: Translations = {
   rp_mic_off: "Mikrofon wył.",
   rp_mic_denied: "Ten komputer nie pozwolił aplikacji użyć mikrofonu. Zezwól w ustawieniach systemu i spróbuj ponownie.",
   rp_mic_failed: "Nie udało się tu uruchomić mikrofonu.",
+  remove_ps4u_title: "Usuń PS4Upload z {name}",
+  remove_ps4u_body: "Własne pliki PS4Upload w /data/ps4upload na tej PS4 zostaną usunięte (logi, plik testu prędkości, pakiety tymczasowe), potem pomocnik się zatrzyma. Gry, zapisy, GoldHEN i inne payloady zostają. Klucze parowania pomocnika (/data/ps4upload/ava) zostają: pomocnik nigdy ich nie usuwa; usuń ten folder przez FTP, jeśli chcesz. Jeszcze nie testowane na PS4.",
+  remove_ps4u_drop_np: "Usuń też kopię logowania do PlayStation Network (jedyną kopię tego, co zmieniło logowanie offline)",
+  remove_ps4u_go: "Usuń",
+  remove_ps4u_done: "PS4Upload usunięto z tej PS4 (usunięto elementów: {removed}), pomocnik zatrzymany. Aby znów używać, wyślij pomocnika z Połączenia.",
+  remove_ps4u_partly: "Usunięto {removed}; {failed} nie dało się usunąć. Pomocnik zatrzymany. Spróbuj ponownie lub usuń resztę przez FTP.",
 };
 
 export default pl;

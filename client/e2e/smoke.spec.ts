@@ -1387,3 +1387,24 @@ test("Saves lists a USB drive's saves and restores one", async ({ page }) => {
   expect(imported).toEqual([{ addr: "192.0.2.10", usb: "/mnt/usb0", account: "1234567890abcdef", folder: "CUSA33878" }]);
   expect(errors).toEqual([]);
 });
+
+test("Connection removes PS4Upload from a PS4 after asking, keeping the sign-in backup", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const bodies: { keep_np_backup?: boolean }[] = [];
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/ps4/remove-helper") {
+      bodies.push(req.postDataJSON() as { keep_np_backup?: boolean });
+      return { body: { ok: true, removed: ["/data/ps4upload/startup.log"], kept: ["/data/ps4upload/ava"], failed: [], helper_stopped: true } };
+    }
+    return undefined;
+  });
+  await openScreen(page, "/connection", "Connection");
+  await page.getByTestId("remove-ps4upload").click();
+  const ask = page.getByRole("alertdialog");
+  await expect(ask).toContainText("pairing keys (/data/ps4upload/ava) stay");
+  await ask.getByRole("button", { name: "Remove" }).click();
+  await expect(page.getByText("PS4Upload is removed from this PS4", { exact: false })).toBeVisible();
+  expect(bodies).toEqual([{ addr: "192.0.2.10", keep_np_backup: true }]);
+  expect(errors).toEqual([]);
+});

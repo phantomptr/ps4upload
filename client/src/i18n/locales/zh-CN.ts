@@ -2746,6 +2746,12 @@ const zhCN: Translations = {
   rp_mic_off: "麦克风关",
   rp_mic_denied: "这台电脑不允许应用使用麦克风。请在系统设置中允许后重试。",
   rp_mic_failed: "麦克风无法在此启动。",
+  remove_ps4u_title: "从 {name} 移除 PS4Upload",
+  remove_ps4u_body: "删除这台 PS4 上 /data/ps4upload 中 PS4Upload 自己的文件（日志、测速文件、临时包），然后停止助手。游戏、存档、GoldHEN 和其他载荷都会保留。助手的配对密钥（/data/ps4upload/ava）会保留：助手从不删除它们，如需删除请通过 FTP 删除该文件夹。尚未在 PS4 上测试。",
+  remove_ps4u_drop_np: "同时删除 PlayStation Network 登录备份（离线登录所改内容的唯一副本）",
+  remove_ps4u_go: "移除",
+  remove_ps4u_done: "已从这台 PS4 移除 PS4Upload（删除 {removed} 项），助手已停止。如需再用，请在“连接”中发送助手。",
+  remove_ps4u_partly: "已移除 {removed} 项；{failed} 项无法删除。助手已停止。请重试，或通过 FTP 删除剩余部分。",
 };
 
 export default zhCN;

@@ -2753,6 +2753,12 @@ const en: Translations = {
   rp_mic_off: "Mic off",
   rp_mic_denied: "This computer did not let the app use the microphone. Allow it in the system settings, then try again.",
   rp_mic_failed: "The microphone could not start here.",
+  remove_ps4u_title: "Remove PS4Upload from {name}",
+  remove_ps4u_body: "PS4Upload's own files in /data/ps4upload on this PS4 are deleted (logs, the speed test file, temporary packages), then the helper stops. Games, saves, GoldHEN and other payloads stay. The helper's pairing keys (/data/ps4upload/ava) stay: the helper never deletes them, so remove that folder over FTP if you want it gone. Not tried on a PS4 yet.",
+  remove_ps4u_drop_np: "Also delete the PlayStation Network sign-in backup (the only copy of what offline sign-in changed)",
+  remove_ps4u_go: "Remove",
+  remove_ps4u_done: "PS4Upload is removed from this PS4 ({removed} items deleted) and the helper stopped. Send the helper from Connection to use it there again.",
+  remove_ps4u_partly: "Removed {removed} items; {failed} could not be deleted. The helper stopped. Try again, or delete what is left over FTP.",
 };
 
 export default en;

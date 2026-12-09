@@ -2746,6 +2746,12 @@ const de: Translations = {
   rp_mic_off: "Mikro aus",
   rp_mic_denied: "Dieser Computer erlaubt der App das Mikrofon nicht. In den Systemeinstellungen erlauben und erneut versuchen.",
   rp_mic_failed: "Das Mikrofon konnte hier nicht starten.",
+  remove_ps4u_title: "PS4Upload von {name} entfernen",
+  remove_ps4u_body: "Die eigenen Dateien von PS4Upload in /data/ps4upload auf dieser PS4 werden gelöscht (Logs, die Speedtest-Datei, temporäre Pakete), dann stoppt der Helfer. Spiele, Spielstände, GoldHEN und andere Payloads bleiben. Die Kopplungsschlüssel des Helfers (/data/ps4upload/ava) bleiben: Der Helfer löscht sie nie; lösche den Ordner per FTP, wenn er weg soll. Noch nicht auf einer PS4 getestet.",
+  remove_ps4u_drop_np: "Auch die PlayStation-Network-Anmeldesicherung löschen (die einzige Kopie dessen, was die Offline-Anmeldung geändert hat)",
+  remove_ps4u_go: "Entfernen",
+  remove_ps4u_done: "PS4Upload ist von dieser PS4 entfernt ({removed} Einträge gelöscht), der Helfer ist gestoppt. Zum erneuten Nutzen den Helfer unter Verbindung senden.",
+  remove_ps4u_partly: "{removed} Einträge entfernt; {failed} ließen sich nicht löschen. Der Helfer ist gestoppt. Erneut versuchen oder den Rest per FTP löschen.",
 };
 
 export default de;

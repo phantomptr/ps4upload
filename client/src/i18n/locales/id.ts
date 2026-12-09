@@ -2746,6 +2746,12 @@ const id: Translations = {
   rp_mic_off: "Mik mati",
   rp_mic_denied: "Komputer ini tidak mengizinkan aplikasi memakai mikrofon. Izinkan di pengaturan sistem, lalu coba lagi.",
   rp_mic_failed: "Mikrofon tidak bisa dimulai di sini.",
+  remove_ps4u_title: "Hapus PS4Upload dari {name}",
+  remove_ps4u_body: "File milik PS4Upload di /data/ps4upload pada PS4 ini dihapus (log, file uji kecepatan, paket sementara), lalu helper berhenti. Game, simpanan, GoldHEN, dan payload lain tetap ada. Kunci pemasangan helper (/data/ps4upload/ava) tetap: helper tidak pernah menghapusnya, jadi hapus folder itu lewat FTP bila perlu. Belum dicoba di PS4.",
+  remove_ps4u_drop_np: "Hapus juga cadangan masuk PlayStation Network (satu-satunya salinan dari yang diubah masuk offline)",
+  remove_ps4u_go: "Hapus",
+  remove_ps4u_done: "PS4Upload dihapus dari PS4 ini ({removed} item dihapus) dan helper berhenti. Kirim helper dari Koneksi untuk memakainya lagi.",
+  remove_ps4u_partly: "{removed} item dihapus; {failed} tidak bisa dihapus. Helper berhenti. Coba lagi, atau hapus sisanya lewat FTP.",
 };
 
 export default id;

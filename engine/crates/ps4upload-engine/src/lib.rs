@@ -54,6 +54,7 @@ pub mod pkg_rename;
 pub mod preflight;
 pub mod queue;
 pub mod registry;
+pub mod remove_helper;
 pub mod rp;
 pub mod rp_auto;
 pub(crate) mod rp_golive;
@@ -317,6 +318,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/consoles/discover", get(discover))
         .route("/api/ps4/status", get(ps4_status))
         .route("/api/ps4/shutdown", post(ps4_shutdown))
+        .route("/api/ps4/remove-helper", post(remove_helper::remove))
         .route("/api/ps4/pair", post(api::pair))
         .route(
             "/api/upload/stage",

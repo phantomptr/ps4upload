@@ -2746,6 +2746,12 @@ const fr: Translations = {
   rp_mic_off: "Micro coupé",
   rp_mic_denied: "Cet ordinateur n'a pas autorisé l'app à utiliser le micro. Autorisez-le dans les réglages du système, puis réessayez.",
   rp_mic_failed: "Le micro n'a pas pu démarrer ici.",
+  remove_ps4u_title: "Retirer PS4Upload de {name}",
+  remove_ps4u_body: "Les fichiers propres à PS4Upload dans /data/ps4upload sur cette PS4 sont supprimés (journaux, fichier du test de débit, paquets temporaires), puis l'assistant s'arrête. Les jeux, sauvegardes, GoldHEN et autres payloads restent. Les clés d'appairage de l'assistant (/data/ps4upload/ava) restent : l'assistant ne les supprime jamais ; retirez ce dossier par FTP si vous le souhaitez. Pas encore essayé sur une PS4.",
+  remove_ps4u_drop_np: "Supprimer aussi la sauvegarde de connexion PlayStation Network (la seule copie de ce que la connexion hors ligne a modifié)",
+  remove_ps4u_go: "Retirer",
+  remove_ps4u_done: "PS4Upload est retiré de cette PS4 ({removed} éléments supprimés) et l'assistant est arrêté. Envoyez l'assistant depuis Connexion pour l'utiliser à nouveau.",
+  remove_ps4u_partly: "{removed} éléments retirés ; {failed} n'ont pas pu être supprimés. L'assistant est arrêté. Réessayez, ou supprimez le reste par FTP.",
 };
 
 export default fr;

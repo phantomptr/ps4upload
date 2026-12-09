@@ -2746,6 +2746,12 @@ const ko: Translations = {
   rp_mic_off: "마이크 꺼짐",
   rp_mic_denied: "이 컴퓨터가 앱의 마이크 사용을 허용하지 않았습니다. 시스템 설정에서 허용한 뒤 다시 시도하세요.",
   rp_mic_failed: "여기서는 마이크를 시작할 수 없습니다.",
+  remove_ps4u_title: "{name}에서 PS4Upload 제거",
+  remove_ps4u_body: "이 PS4의 /data/ps4upload에 있는 PS4Upload 자체 파일(로그, 속도 테스트 파일, 임시 패키지)을 지운 뒤 헬퍼를 멈춥니다. 게임, 세이브, GoldHEN, 다른 페이로드는 남습니다. 헬퍼의 페어링 키(/data/ps4upload/ava)는 남습니다: 헬퍼는 절대 지우지 않으니, 원하면 FTP로 그 폴더를 지우세요. 아직 PS4에서 시험하지 않았습니다.",
+  remove_ps4u_drop_np: "PlayStation Network 로그인 백업도 삭제(오프라인 로그인이 바꾼 내용의 유일한 사본)",
+  remove_ps4u_go: "제거",
+  remove_ps4u_done: "이 PS4에서 PS4Upload를 제거했고({removed}개 삭제) 헬퍼가 멈췄습니다. 다시 쓰려면 연결에서 헬퍼를 보내세요.",
+  remove_ps4u_partly: "{removed}개를 제거했고 {failed}개는 지우지 못했습니다. 헬퍼는 멈췄습니다. 다시 시도하거나 남은 것을 FTP로 지우세요.",
 };
 
 export default ko;

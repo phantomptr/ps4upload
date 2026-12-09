@@ -2746,6 +2746,12 @@ const hu: Translations = {
   rp_mic_off: "Mikrofon ki",
   rp_mic_denied: "Ez a gép nem engedte a mikrofont az alkalmazásnak. Engedélyezd a rendszerbeállításokban, majd próbáld újra.",
   rp_mic_failed: "A mikrofon itt nem tudott elindulni.",
+  remove_ps4u_title: "PS4Upload eltávolítása innen: {name}",
+  remove_ps4u_body: "A PS4Upload saját fájljai törlődnek a PS4 /data/ps4upload mappájából (naplók, a sebességteszt fájlja, ideiglenes csomagok), majd a segéd leáll. A játékok, mentések, a GoldHEN és más payloadok maradnak. A segéd párosítási kulcsai (/data/ps4upload/ava) maradnak: a segéd sosem törli őket, FTP-n töröld a mappát, ha kell. PS4-en még nincs kipróbálva.",
+  remove_ps4u_drop_np: "A PlayStation Network bejelentkezési mentés törlése is (az offline bejelentkezés által módosítottak egyetlen másolata)",
+  remove_ps4u_go: "Eltávolítás",
+  remove_ps4u_done: "A PS4Upload eltávolítva erről a PS4-ről ({removed} elem törölve), a segéd leállt. Újbóli használathoz küldd el a segédet a Kapcsolatból.",
+  remove_ps4u_partly: "{removed} elem eltávolítva; {failed} nem törölhető. A segéd leállt. Próbáld újra, vagy töröld a maradékot FTP-n.",
 };
 
 export default hu;
