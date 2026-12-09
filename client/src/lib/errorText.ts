@@ -54,6 +54,13 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
   not_foreground: "err_not_foreground",
   not_activated: "err_not_activated",
   io: "err_np_io",
+  // Managing users (Users).
+  not_available: "err_not_available",
+  user_signed_in: "err_user_signed_in",
+  user_state_unknown: "err_user_state_unknown",
+  create_on_ps4: "err_create_on_ps4",
+  unknown_format: "err_unknown_picture_format",
+  bad_image: "err_bad_image",
   // Launching or closing a game while Settings › Experimental has it off.
   experimental_off: "err_experimental_off",
   // Remote Play pairing and sessions (the engine's rp.rs).

@@ -71,6 +71,10 @@ export function defaultAnswer(path: string): Answer {
       return { body: { ok: true, slot: 1, before: {}, after: { account_id: "0123456789abcdef", np_env: "np", login_flag: 6 }, backup: "1765000000000-slot1.json" } };
     case "/api/ps4/users/backups":
       return { body: { backups: [] } };
+    case "/api/ps4/users/rename":
+      return { body: { ok: true, slot: 1, user_id: 268435457, before: "Player", after: "Robin" } };
+    case "/api/ps4/users/avatar/backups":
+      return { body: { backups: [] } };
     case "/api/ps4/rp/readiness":
       return { body: { ok: true, foreground: 268435457, slot: 1, account_id: "", slots: [{ slot: 1, user_id: 268435457 }] } };
     case "/api/ps4/np/state":
@@ -235,7 +239,7 @@ export function defaultAnswer(path: string): Answer {
     case "/api/update/check":
       return { body: { current: VERSION, latest: VERSION, newer: false } };
     case "/api/settings/experimental":
-      return { body: { launch_games: false } };
+      return { body: { launch_games: false, delete_users: false } };
     case "/api/mcp/access":
       return { body: { read_only: false, setting: false, locked: false } };
     case "/api/openapi.json":

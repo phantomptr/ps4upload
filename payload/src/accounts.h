@@ -8,7 +8,10 @@
  *                            | {ok:false, err: bad_request|no_user|refused|readback_mismatch, key, code}
  *
  * The keys, as every public PS4 offline activator writes them (PS4OfflineAccountActivator by
- * charlyzard, for 9.00; apollo-ps4's offline_act.c; ps4-web-activator; p5-manager's offact-ps4),
+ * charlyzard, for 9.00; apollo-ps4's offline_act.c; ps4-web-activator; p5-manager's offact-ps4;
+ * and on the PS5 ps5-payload-dev/offact, GPL-3.0: user name read from 125829632 = 0x07800200,
+ * account id 125830400, type 125874183 "np", flags 125831168, OffAct_GetEntityNumber(account, 16,
+ * 65536, base) for the slot: the same keys and stride),
  * per user slot s (1..16), key = base + (s - 1) * 0x10000:
  *   0x07800100 user_id     int   (read only here)
  *   0x07800200 user_name   str 17 (read only here)

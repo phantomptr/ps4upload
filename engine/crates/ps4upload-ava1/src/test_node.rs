@@ -58,6 +58,9 @@ struct NodeState {
     accounts: Option<[AccountKeys; 2]>,
     /// The offline sign-in's backup on the stand-in PS4 (slot 2 is the foreground user).
     np_backup: bool,
+    /// Users `user.delete` removed, and avatar applies.
+    deleted_users: u64,
+    avatar_applies: u64,
 }
 
 /// The stand-in PS4's processes: (pid, name, kind, protected).
@@ -165,6 +168,7 @@ fn handle_files(
     root: &Path,
     state: &Mutex<NodeState>,
 ) -> Option<RpcReply> {
+    use serde_json::json;
     Some(match method {
         gen::METHOD_JOB_COPY => {
             let Ok(q) = gen::JobCopy::decode(body) else {
@@ -211,6 +215,119 @@ fn handle_files(
                 None => err(gen::ERR_PATH, "fs_chmod_path_not_allowed"),
                 Some(l) if !l.exists() => err(gen::ERR_IO, "fs_chmod_failed_errno_2"),
                 Some(_) => ok(Vec::new()),
+            }
+        }
+        gen::METHOD_PROFILE_SET_LOCAL_USERNAME | gen::METHOD_USER_DELETE => {
+            // Users 1 and 2 (ids 0x10000001, 0x10000002); user 1 is the one using the PS4.
+            let b: serde_json::Value = serde_json::from_slice(body).unwrap_or_default();
+            let slot = b["slot"].as_u64().unwrap_or(0);
+            if !(1..=2).contains(&slot) {
+                return Some(text(
+                    json!({ "ok": false, "err": "no_user", "code": "0x00000000" }),
+                ));
+            }
+            if b["user_id"].as_u64() != Some(0x1000_0000 + slot) {
+                return Some(text(
+                    json!({ "ok": false, "err": "changed", "code": "0x00000000" }),
+                ));
+            }
+            if method == gen::METHOD_USER_DELETE {
+                if slot == 1 {
+                    return Some(text(
+                        json!({ "ok": false, "err": "user_signed_in", "code": "0x00000000" }),
+                    ));
+                }
+                state.lock().unwrap().deleted_users += 1;
+                return Some(text(
+                    json!({ "ok": true, "slot": 2, "user_id": 0x1000_0002u32, "slot_now_empty": true }),
+                ));
+            }
+            let name = b["name"].as_str().unwrap_or("");
+            if name.is_empty() || name.len() > 16 {
+                return Some(text(
+                    json!({ "ok": false, "err": "bad_request", "code": "0x00000000" }),
+                ));
+            }
+            text(
+                json!({ "ok": true, "slot": slot, "user_id": 0x1000_0000 + slot, "before": format!("User{slot}"), "after": name }),
+            )
+        }
+        gen::METHOD_PROFILE_APPLY_AVATAR => {
+            // The profile cache and the stage, as folders under the stand-in's root.
+            let b: serde_json::Value = serde_json::from_slice(body).unwrap_or_default();
+            let uid = b["user_id"].as_u64().unwrap_or(0);
+            if uid != 0x1000_0001 && uid != 0x1000_0002 {
+                return Some(text(
+                    json!({ "ok": false, "err": "no_user", "code": "0x00000000" }),
+                ));
+            }
+            let dir = root.join(format!("system_data/priv/cache/profile/0x{uid:08X}"));
+            let stage = root.join(format!("data/ps4upload/avatar-stage/0x{uid:08X}"));
+            let names = |d: &Path| -> Vec<(String, u64)> {
+                let mut v: Vec<_> = std::fs::read_dir(d)
+                    .map(|r| {
+                        r.flatten()
+                            .filter_map(|e| {
+                                Some((e.file_name().into_string().ok()?, e.metadata().ok()?.len()))
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                v.sort();
+                v
+            };
+            match b["op"].as_str() {
+                Some("list") => {
+                    let files: Vec<_> = names(&dir)
+                        .into_iter()
+                        .map(|(n, s)| json!({ "name": n, "size": s }))
+                        .collect();
+                    text(
+                        json!({ "ok": true, "user_id": uid, "dir": format!("/system_data/priv/cache/profile/0x{uid:08X}"),
+                                 "dir_exists": dir.is_dir(), "files": files }),
+                    )
+                }
+                Some("read") => {
+                    let name = b["name"].as_str().unwrap_or("");
+                    let off = b["offset"].as_u64().unwrap_or(0) as usize;
+                    match std::fs::read(dir.join(name)) {
+                        Ok(all) => {
+                            let end = (off + 65536).min(all.len());
+                            let part = &all[off.min(end)..end];
+                            let hex: String = part.iter().map(|x| format!("{x:02x}")).collect();
+                            text(
+                                json!({ "ok": true, "name": name, "size": all.len(), "offset": off, "hex": hex }),
+                            )
+                        }
+                        Err(_) => {
+                            text(json!({ "ok": false, "err": "not_found", "code": "0x00000002" }))
+                        }
+                    }
+                }
+                Some("apply") => {
+                    let staged = names(&stage);
+                    let remove = b["remove"].as_str().unwrap_or("").to_string();
+                    if staged.is_empty() && remove.is_empty() {
+                        return Some(text(
+                            json!({ "ok": false, "err": "no_stage", "code": "0x00000000" }),
+                        ));
+                    }
+                    let _ = std::fs::create_dir_all(&dir);
+                    for (n, _) in &staged {
+                        let _ = std::fs::rename(stage.join(n), dir.join(n));
+                    }
+                    let mut removed = 0;
+                    for n in remove.split('/').filter(|n| !n.is_empty()) {
+                        if std::fs::remove_file(dir.join(n)).is_ok() {
+                            removed += 1;
+                        }
+                    }
+                    state.lock().unwrap().avatar_applies += 1;
+                    text(
+                        json!({ "ok": true, "user_id": uid, "copied": staged.len(), "removed": removed }),
+                    )
+                }
+                _ => text(json!({ "ok": false, "err": "bad_request", "code": "0x00000000" })),
             }
         }
         gen::METHOD_FS_WRITE => {

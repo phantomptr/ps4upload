@@ -13,6 +13,7 @@ import {
 import { Button } from "../components/Button";
 import { ConsoleBackup } from "../components/ConsoleBackup";
 import { NpSigninCard } from "../components/NpSignin";
+import { AvatarBackups, UserActions } from "../components/UserManage";
 import { Card, PageHeader } from "../components/Card";
 import { Dialog } from "../components/Dialog";
 import { Toggle } from "../components/Toggle";
@@ -58,6 +59,7 @@ function UsersView({ ps4 }: { ps4: SavedConsole }) {
   const [unsupported, setUnsupported] = useState(false);
   const [ask, setAsk] = useState<Ps4User | null>(null);
   const [undo, setUndo] = useState<AccountBackup | null>(null);
+  const [pictures, setPictures] = useState(0);
 
   const load = useCallback(async () => {
     setError(null);
@@ -90,6 +92,7 @@ function UsersView({ ps4 }: { ps4: SavedConsole }) {
         ) : (
           <div className="flex flex-col gap-3 text-sm">
             <p className="text-[var(--color-muted)]">{tr("users_hint")}</p>
+            <p className="text-[var(--color-muted)]">{tr("um_add_hint")}</p>
             {notice && <p className="text-[var(--color-good)]">{notice}</p>}
             {error && (
               <div className="flex flex-col gap-2">
@@ -126,6 +129,15 @@ function UsersView({ ps4 }: { ps4: SavedConsole }) {
                         )}
                       </p>
                     </div>
+                    <UserActions
+                      addr={ps4.addr}
+                      user={u}
+                      onDone={(text) => {
+                        setNotice(text);
+                        setPictures((n) => n + 1);
+                        void load();
+                      }}
+                    />
                     {u.activated ? (
                       <span className="flex items-center gap-1 text-xs text-[var(--color-good)]">
                         <BadgeCheck className="h-4 w-4" aria-hidden />
@@ -145,6 +157,7 @@ function UsersView({ ps4 }: { ps4: SavedConsole }) {
       </Card>
 
       {!unsupported && <NpSigninCard addr={ps4.addr} users={users} />}
+      <AvatarBackups addr={ps4.addr} users={users} reloadKey={pictures} />
 
       {backups.length > 0 && (
         <Card title={tr("users_backups_title")}>

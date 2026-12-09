@@ -281,8 +281,10 @@ PS4Upload builds on these open-source projects (their licence texts are in [LICE
   built with
 * Offline account activation: [PS4OfflineAccountActivator](https://github.com/charlyzard/PS4OfflineAccountActivator)
   (charlyzard), [apollo-ps4](https://github.com/bucanero/apollo-ps4) (bucanero, GPL-3.0),
-  [ps4-web-activator](https://github.com/sleirsgoevy/ps4-web-activator) (sleirsgoevy) and
-  [p5-manager](https://github.com/quatrixone/p5-manager) (quatrixone) — which registry keys a PS4
+  [ps4-web-activator](https://github.com/sleirsgoevy/ps4-web-activator) (sleirsgoevy),
+  [p5-manager](https://github.com/quatrixone/p5-manager) (quatrixone) and
+  [offact](https://github.com/ps5-payload-dev/offact) (ps5-payload-dev, GPL-3.0; the same keys
+  and slot layout on the PS5) — which registry keys a PS4
   user's offline activation writes (account id, NP/env, login flag), which
   `payload/src/accounts.c` writes itself; no code is taken from them
 * Offline PlayStation Network sign-in: [np-fake-signin](https://git.etawen.dev/earthonion/np-fake-signin)
@@ -290,6 +292,8 @@ PS4Upload builds on these open-source projects (their licence texts are in [LICE
   its PS4 build from the project's releases when you ask. Its repository publishes no licence, so
   all rights stay with its author. `payload/src/np_signin.c` backs up and puts back what it
   writes, from reading its source; no code is taken from it
+* User pictures: PS5Upload's profile picture code (the same author's) — the DXT5 encoder and the
+  file set, which `engine/crates/ps4upload-engine/src/users_manage.rs` follows
 * PS4 fan control: [ps4fancontrol](https://github.com/Ps3itaTeam/ps4fancontrol) (Ps3itaTeam,
   GPL-3.0) and its fork by [JKeyRandom](https://github.com/JKeyRandom/ps4fancontrol) (GPL-3.0),
   [payload-fan-control-ps4](https://github.com/grimstatic/payload-fan-control-ps4) (grimstatic) and

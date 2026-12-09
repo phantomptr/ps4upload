@@ -785,3 +785,170 @@ async fn the_offline_signin_backs_up_first_sends_and_undoes() {
     let (_, v) = req(a, "GET", "/api/ps4/np/state?addr=127.0.0.1&slot=2", b"").await;
     assert_eq!(v["backup"], false, "{v}");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn users_are_renamed_given_a_picture_with_an_undo_and_deleted_only_when_allowed() {
+    let node = TestNode::start().await;
+    let dir = TempDir::new("users-manage");
+    let mut st = state(Some(node.client.clone()));
+    st.data_dir = Some(dir.0.clone());
+    let exp = st.experimental.clone();
+    let a = start(st).await;
+
+    // Rename: the name read back.
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/users/rename",
+        br#"{"addr":"127.0.0.1","slot":2,"user_id":268435458,"name":"Robert"}"#,
+    )
+    .await;
+    assert_eq!((code, v["after"].as_str()), (200, Some("Robert")), "{v}");
+    for body in [
+        &br#"{"addr":"127.0.0.1","slot":2,"user_id":268435458,"name":""}"#[..],
+        br#"{"addr":"127.0.0.1","slot":2,"user_id":268435458,"name":"a\"b"}"#,
+        br#"{"addr":"127.0.0.1","slot":2,"name":"Robert"}"#,
+    ] {
+        let (code, v) = req(a, "POST", "/api/ps4/users/rename", body).await;
+        assert_eq!(code, 400, "{v}");
+    }
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/users/rename",
+        br#"{"addr":"127.0.0.1","slot":2,"user_id":268435457,"name":"X"}"#,
+    )
+    .await;
+    assert_eq!((code, v["reason"].as_str()), (409, Some("changed")), "{v}");
+
+    // Create: done on the PS4.
+    let (code, v) = req(a, "POST", "/api/ps4/users/create", b"{}").await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (501, Some("create_on_ps4")),
+        "{v}"
+    );
+
+    // Delete: off until Settings › Experimental; never the user in front.
+    let del = br#"{"addr":"127.0.0.1","slot":2,"user_id":268435458}"#;
+    let (code, v) = req(a, "POST", "/api/ps4/users/delete", del).await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (403, Some("experimental_off")),
+        "{v}"
+    );
+    exp.set(crate::experimental::ExperimentalState {
+        launch_games: false,
+        delete_users: true,
+    })
+    .unwrap();
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/users/delete",
+        br#"{"addr":"127.0.0.1","slot":1,"user_id":268435457}"#,
+    )
+    .await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (409, Some("user_signed_in")),
+        "{v}"
+    );
+    let (code, v) = req(a, "POST", "/api/ps4/users/delete", del).await;
+    assert_eq!((code, v["ok"].as_bool()), (200, Some(true)), "{v}");
+
+    // A picture: the PS4 has a 64 .dds and a PNG; both made again, the old ones kept here first.
+    let prof = node.local_path("/system_data/priv/cache/profile/0x10000001");
+    std::fs::create_dir_all(&prof).unwrap();
+    let old_dds = vec![7u8; crate::users_manage::dds_len(64) as usize];
+    std::fs::write(prof.join("avatar64.dds"), &old_dds).unwrap();
+    std::fs::write(prof.join("picture.png"), b"old png").unwrap();
+    std::fs::write(prof.join("online.json"), b"{}").unwrap();
+    let (code, v) = req(
+        a,
+        "GET",
+        "/api/ps4/users/avatar?addr=127.0.0.1&user_id=268435457",
+        b"",
+    )
+    .await;
+    assert_eq!(
+        (code, v["files"].as_array().map(Vec::len)),
+        (200, Some(3)),
+        "{v}"
+    );
+
+    let mut img = image::RgbaImage::new(8, 8);
+    img.put_pixel(1, 1, image::Rgba([0, 255, 0, 255]));
+    let mut png = Vec::new();
+    img.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+        .unwrap();
+    use base64::Engine as _;
+    let b64 = base64::engine::general_purpose::STANDARD.encode(&png);
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/users/avatar",
+        &body(json!({ "addr": "127.0.0.1", "user_id": 268435457u32, "image_base64": b64, "name": "Alice" })),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    let backup = v["backup"].as_str().unwrap().to_string();
+    let made: Vec<_> = v["files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|n| n.as_str())
+        .collect();
+    assert_eq!(made, ["avatar64.dds", "picture.png", "version.json"]);
+    let new_dds = std::fs::read(prof.join("avatar64.dds")).unwrap();
+    assert_eq!(new_dds.len(), old_dds.len());
+    assert_eq!(&new_dds[84..88], b"DXT5");
+    assert!(prof.join("version.json").exists());
+    let kept = dir.0.join("avatar-backups").join("127.0.0.1").join(&backup);
+    assert_eq!(std::fs::read(kept.join("avatar64.dds")).unwrap(), old_dds);
+
+    let (_, v) = req(
+        a,
+        "GET",
+        "/api/ps4/users/avatar/backups?addr=127.0.0.1",
+        b"",
+    )
+    .await;
+    assert_eq!(v["backups"][0]["name"], backup.as_str(), "{v}");
+
+    // Undo: the old files back, the new one (version.json) removed.
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/users/avatar/restore",
+        &body(json!({ "addr": "127.0.0.1", "backup": backup })),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(std::fs::read(prof.join("avatar64.dds")).unwrap(), old_dds);
+    assert_eq!(std::fs::read(prof.join("picture.png")).unwrap(), b"old png");
+    assert!(!prof.join("version.json").exists());
+    let (code, _) = req(
+        a,
+        "POST",
+        "/api/ps4/users/avatar/restore",
+        br#"{"addr":"127.0.0.1","backup":"../x"}"#,
+    )
+    .await;
+    assert_eq!(code, 400);
+
+    // A .dds this does not know: nothing changed.
+    std::fs::write(prof.join("avatar128.dds"), b"odd").unwrap();
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/users/avatar",
+        &body(json!({ "addr": "127.0.0.1", "user_id": 268435457u32, "image_base64": base64::engine::general_purpose::STANDARD.encode(&png) })),
+    )
+    .await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (409, Some("unknown_format")),
+        "{v}"
+    );
+}

@@ -5,6 +5,9 @@
 //!   PS4's shell (payload/src/apps.c), so with the switch off both routes answer 403
 //!   `experimental_off`.
 //!
+//! * `delete_users`: deleting a user on the PS4 (`POST /api/ps4/users/delete`, users_manage.rs),
+//!   which removes the user and their saves. Off: 403 `experimental_off`.
+//!
 //! Kept in `experimental.json` in the engine's data folder.
 //!
 //! * `GET /api/settings/experimental` -> `{launch_games}`.
@@ -39,12 +42,15 @@ pub const LAUNCH_OFF: &str = "Launching and closing games is turned off: it can 
 pub struct ExperimentalState {
     #[serde(default)]
     pub launch_games: bool,
+    #[serde(default)]
+    pub delete_users: bool,
 }
 
 /// The switches and where they are kept.
 #[derive(Default)]
 pub struct Experimental {
     launch_games: AtomicBool,
+    delete_users: AtomicBool,
     /// Where they are kept; `None` keeps them in memory (tests, no data folder).
     file: Option<PathBuf>,
     /// Writes one at a time.
@@ -61,6 +67,7 @@ impl Experimental {
         }
         Self {
             launch_games: AtomicBool::new(saved.launch_games),
+            delete_users: AtomicBool::new(saved.delete_users),
             file,
             write: Mutex::new(()),
         }
@@ -70,9 +77,14 @@ impl Experimental {
         self.launch_games.load(Ordering::SeqCst)
     }
 
+    pub fn delete_users(&self) -> bool {
+        self.delete_users.load(Ordering::SeqCst)
+    }
+
     pub fn state(&self) -> ExperimentalState {
         ExperimentalState {
             launch_games: self.launch_games(),
+            delete_users: self.delete_users(),
         }
     }
 
@@ -84,6 +96,7 @@ impl Experimental {
                 .map_err(|e| format!("Could not keep the setting in {}: {e}", file.display()))?;
         }
         self.launch_games.store(next.launch_games, Ordering::SeqCst);
+        self.delete_users.store(next.delete_users, Ordering::SeqCst);
         ps4upload_core::clog!(
             Info,
             "settings",
@@ -147,8 +160,12 @@ pub async fn get(State(exp): State<Arc<Experimental>>) -> Json<ExperimentalState
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ExperimentalChange {
-    /// Launching and closing games: `true` turns it on.
-    launch_games: bool,
+    /// Launching and closing games: `true` turns it on (left out: as it is).
+    #[serde(default)]
+    launch_games: Option<bool>,
+    /// Deleting users on the PS4 (left out: as it is).
+    #[serde(default)]
+    delete_users: Option<bool>,
 }
 
 /// `PUT /api/settings/experimental` `{launch_games}`: the app's switch.
@@ -156,8 +173,10 @@ pub async fn put(
     State(exp): State<Arc<Experimental>>,
     Json(change): Json<ExperimentalChange>,
 ) -> Response {
+    let now = exp.state();
     let next = ExperimentalState {
-        launch_games: change.launch_games,
+        launch_games: change.launch_games.unwrap_or(now.launch_games),
+        delete_users: change.delete_users.unwrap_or(now.delete_users),
     };
     let e = exp.clone();
     match tokio::task::spawn_blocking(move || e.set(next)).await {
@@ -185,7 +204,11 @@ mod tests {
         ));
         let exp = Experimental::load(Some(&dir));
         assert!(!exp.launch_games());
-        exp.set(ExperimentalState { launch_games: true }).unwrap();
+        exp.set(ExperimentalState {
+            launch_games: true,
+            delete_users: false,
+        })
+        .unwrap();
         assert!(exp.launch_games());
         assert!(Experimental::load(Some(&dir)).launch_games());
         exp.set(ExperimentalState::default()).unwrap();
@@ -198,7 +221,11 @@ mod tests {
     #[test]
     fn in_memory_without_a_data_folder() {
         let exp = Experimental::load(None);
-        exp.set(ExperimentalState { launch_games: true }).unwrap();
+        exp.set(ExperimentalState {
+            launch_games: true,
+            delete_users: false,
+        })
+        .unwrap();
         assert!(exp.launch_games());
     }
 }

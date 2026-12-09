@@ -331,6 +331,22 @@ test("Remote Play lists its setup steps, ticked from the PS4", async ({ page }) 
   expect(errors).toEqual([]);
 });
 
+test("Users renames a user, and Delete stays hidden until Settings › Experimental", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const asked = await mockEngine(page);
+  await openScreen(page, "/users", "Users");
+  await expect(page.getByText("Switch User › New User", { exact: false })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Delete Player" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Rename Player" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("New name").fill("Robin");
+  await dialog.getByRole("button", { name: "Rename", exact: true }).click();
+  await expect(page.getByText("Renamed to Robin", { exact: false })).toBeVisible();
+  expect(asked).toContain("/api/ps4/users/rename");
+  expect(errors).toEqual([]);
+});
+
 test("a console backup runs to the end, and Games reports a game missing from the home screen", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);
