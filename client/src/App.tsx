@@ -28,6 +28,7 @@ import FAQ from "./screens/FAQ";
 import FirstRun from "./screens/FirstRun";
 import Logs from "./screens/Logs";
 import McpApi from "./screens/McpApi";
+import More from "./screens/More";
 import Payloads from "./screens/Payloads";
 import Processes from "./screens/Processes";
 import Settings from "./screens/Settings";
@@ -55,6 +56,8 @@ export default function App() {
           <Route path="/collection/:titleId" element={<Screen path="/collection/:titleId"><GameHub /></Screen>} />
           <Route path="/library" element={<Screen path="/library"><Library /></Screen>} />
           <Route path="/make-package" element={<Screen path="/make-package"><MakePackage /></Screen>} />
+          {/* Make package becomes the Workshop (its own screen lands with the Games merge). */}
+          <Route path="/workshop" element={<Screen path="/workshop"><MakePackage /></Screen>} />
           <Route path="/install" element={<Screen path="/install"><Install /></Screen>} />
           <Route path="/games" element={<Screen path="/games"><Games /></Screen>} />
           <Route path="/play" element={<Screen path="/play"><RemotePlay /></Screen>} />
@@ -72,6 +75,7 @@ export default function App() {
           <Route path="/bug-report" element={<Screen path="/bug-report"><BugReport /></Screen>} />
           <Route path="/settings" element={<Screen path="/settings"><Settings /></Screen>} />
           <Route path="/mcp-api" element={<Screen path="/mcp-api"><McpApi /></Screen>} />
+          <Route path="/more" element={<Screen path="/more"><More /></Screen>} />
           <Route path="/about" element={<Screen path="/about"><About /></Screen>} />
           <Route path="/faq" element={<Screen path="/faq"><FAQ /></Screen>} />
           <Route path="/changelog" element={<Screen path="/changelog"><Changelog /></Screen>} />

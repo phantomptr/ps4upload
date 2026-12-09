@@ -1,30 +1,40 @@
 /**
- * The sidebar as the person arranged it in Settings: Home first, then the pinned screens in pin
- * order, then the rest in their usual order; hidden screens left out. Home and Settings are never
- * hidden or moved (state/settings.ts FIXED_NAV).
+ * The sidebar as the person arranged it in Settings: the fixed screens (Home, Remote Play, Bug
+ * Report) first, then the pinned screens in pin order, then the sections without the pinned and
+ * hidden screens. The fixed screens and Settings are never hidden or moved (navItems FIXED_NAV).
  */
-import { FIXED_NAV } from "../state/settings";
-import type { NavItem } from "./navItems";
+import { groupNavItems, isArrangeable, NAV_ITEMS, type NavGroup, type NavItem } from "./navItems";
+
+export { isArrangeable };
 
 /** How many screens can be pinned: past this the sidebar's top is all pins. */
 export const MAX_PINNED = 6;
 
-/** Whether a screen can be pinned or hidden. */
-export function isArrangeable(to: string): boolean {
-  return !FIXED_NAV.includes(to);
+export interface ArrangedNav {
+  pinned: NavItem[];
+  groups: NavGroup[];
 }
 
-export function arrangeNav(items: readonly NavItem[], hidden: readonly string[], pinned: readonly string[]): NavItem[] {
+/**
+ * The sections as shown. Grouped before the hidden and pinned screens are taken out: a section's
+ * name rides on its first screen, so taking that one out first would fold the rest into the
+ * section above. A section with nothing left goes.
+ */
+export function arrangeNav(
+  hidden: readonly string[],
+  pinned: readonly string[],
+  items: readonly NavItem[] = NAV_ITEMS,
+): ArrangedNav {
   const byRoute = new Map(items.map((i) => [i.to, i]));
-  const home = items.filter((i) => i.to === "/home");
   const pins = pinned
     .filter((to) => isArrangeable(to) && !hidden.includes(to))
     .map((to) => byRoute.get(to))
     .filter((i): i is NavItem => !!i);
-  const rest = items.filter(
-    (i) => i.to !== "/home" && !pins.includes(i) && (!isArrangeable(i.to) || !hidden.includes(i.to)),
-  );
-  return [...home, ...pins, ...rest];
+  const shown = (i: NavItem) => !pins.includes(i) && (!isArrangeable(i.to) || !hidden.includes(i.to));
+  const groups = groupNavItems(items)
+    .map((g) => ({ section: g.section, items: g.items.filter(shown) }))
+    .filter((g) => g.items.length > 0);
+  return { pinned: pins, groups };
 }
 
 /** Pins or unpins a screen; a pin past MAX_PINNED is refused (the list comes back unchanged). */

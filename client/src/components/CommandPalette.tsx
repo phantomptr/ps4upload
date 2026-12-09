@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboa
 import { useNavigate } from "react-router";
 import { ArrowRight, Search } from "lucide-react";
 import { sendHelper } from "../api/engine";
-import { HELP_ITEMS, NAV_ITEMS } from "../layout/navItems";
+import { ALL_NAV_ITEMS, HELP_ITEMS, NAV_ITEMS } from "../layout/navItems";
 import { MAX_PINNED, isArrangeable, togglePin } from "../layout/navPrefs";
 import { logAction } from "../lib/appLog";
 import { filterCommands, groupCommands, type PaletteCommand } from "../lib/commands";
@@ -28,8 +28,14 @@ const NAV_KEYWORDS: Record<string, string[]> = {
   "/home": ["dashboard", "overview"],
   "/connection": ["ip", "address", "add", "pair", "connect", "goldhen", "loader"],
   "/files": ["browse", "folders", "archive", "zip", "7z", "rar", "extract", "unpack"],
-  "/make-package": ["fpkg", "pkg", "package", "build", "merge", "update", "fake", "dump"],
-  "/play": ["remote play", "stream", "controller"],
+  "/workshop": ["make package", "fpkg", "pkg", "package", "build", "merge", "update", "fake", "dump"],
+  "/play": ["remote play", "stream", "controller", "go live", "twitch", "youtube"],
+  "/collection": ["games", "library", "folder", "computer"],
+  "/library": ["games", "packages", "computer"],
+  "/go-live": ["stream", "twitch", "youtube", "broadcast"],
+  "/more": ["menu", "all screens"],
+  "/faq": ["faq", "help", "questions"],
+  "/activity": ["history", "stats", "schedules", "missed"],
   "/transfers": ["upload", "download", "queue"],
   "/install": ["pkg", "package", "link", "url", "http", "download"],
   "/games": ["apps", "installed", "uninstall"],
@@ -42,6 +48,8 @@ const NAV_KEYWORDS: Record<string, string[]> = {
   "/processes": ["process", "kill", "task manager", "ports", "network"],
   "/bug-report": ["report", "problem", "issue"],
   "/mcp-api": ["mcp", "api", "agent", "automation"],
+  "/about": ["version", "license"],
+  "/thanks": ["support", "donate"],
   "/changelog": ["changelog", "release notes", "version"],
 };
 
@@ -60,7 +68,15 @@ function useCommands(close: () => void): PaletteCommand[] {
       navigate(to);
       close();
     };
-    const screens = [...NAV_ITEMS, ...HELP_ITEMS].map(
+    // Every sidebar screen, Help's own screens, and the old addresses that still open a screen
+    // of their own (until it is folded into the one that holds it now).
+    const others = [
+      { to: "/collection", key: "nav_collection" },
+      { to: "/library", key: "nav_library" },
+      { to: "/go-live", key: "nav_go_live" },
+      { to: "/more", key: "nav_more" },
+    ];
+    const screens = [...ALL_NAV_ITEMS, ...HELP_ITEMS.filter((i) => i.to !== "/faq"), ...others].map(
       (i): PaletteCommand => ({
         id: `nav:${i.to}`,
         label: tr(i.key),
@@ -77,8 +93,6 @@ function useCommands(close: () => void): PaletteCommand[] {
         group: "screens",
         run: go("/first-run"),
       },
-      { id: "nav:/about", label: tr("about"), keywords: ["version", "license"], group: "screens", run: go("/about") },
-      { id: "nav:/thanks", label: tr("thanks_nav"), keywords: ["support", "donate"], group: "screens", run: go("/thanks") },
       {
         id: "nav:/settings?tab=ps4",
         label: tr("cmd_settings_ps4"),

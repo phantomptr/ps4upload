@@ -1086,7 +1086,7 @@ pub async fn helper_log(State(st): State<AppState>, Query(q): Query<HelperLogQue
     .into_response()
 }
 
-/// `POST /api/bugreport {addr?, what_happened?, app_log?}`
+/// `POST /api/bugreport {addr?, what_happened?, app_log?, screenshots?: [{name?, data_base64}]}`
 pub async fn bugreport(
     State(st): State<AppState>,
     body: Option<Json<crate::bugreport::Request>>,

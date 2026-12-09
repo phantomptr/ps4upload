@@ -15,6 +15,7 @@ import {
 } from "../lib/activity";
 import { formatBytes, formatDuration } from "../lib/format";
 import { useActivity } from "../state/activity";
+import { MissedSchedules, StatsCard } from "./ActivityParts";
 import { useConsolesStore } from "../state/consoles";
 import { useLangStore, useTr } from "../state/lang";
 
@@ -39,7 +40,11 @@ export default function Activity() {
 
   return (
     <div className="app-page flex flex-col gap-4">
-      <PageHeader title={tr("nav_activity")} description={tr("activity_intro")} />
+      <PageHeader title={tr("nav_activity")} description={tr("activity_intro")} help="logs" />
+
+      <MissedSchedules />
+
+      <StatsCard entries={entries} />
 
       {running.length > 0 && (
         <Card title={tr("activity_running_title")}>

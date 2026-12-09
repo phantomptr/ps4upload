@@ -3,43 +3,52 @@
 import { expect, test, type Page } from "@playwright/test";
 import { TEST_PS4, mockEngine, openScreen, seedConsole, watchErrors } from "./fixtures/engine";
 
-/** The sidebar's screens, by their link and title. */
-const SIDEBAR = [
+/** The sidebar's screens, by their link (and title, when it differs). */
+const SIDEBAR: (string | [string, string])[] = [
   "Home",
-  "Connection",
+  "Remote Play",
+  "Bug Report",
+  "Games",
+  "Install",
+  "Transfers",
+  ["Workshop", "Make package"],
+  "Saves",
+  "Cheats",
+  "Screenshots & clips",
   "Files",
   "Search",
-  "Transfers",
-  "Activity",
-  "Collection",
-  "Library",
-  "Make package",
-  "Install",
-  "Games",
-  "Remote Play",
-  "Go live",
-  "Saves",
-  "Screenshots & clips",
+  "Network sources",
   "Disk usage",
   "Cleanup",
-  "Cheats",
-  "Payloads",
   "Hardware",
   "Processes",
+  "Payloads",
   "Users",
+  "Connection",
+  "Activity",
   "Logs",
-  "Bug Report",
   "Settings",
   "MCP & API",
-  "FAQ",
-  "What's new",
+  "Help",
+];
+
+/** Screens reached from Help's tabs. */
+const HELP_TABS: [string, string][] = [
+  ["What's new", "What's new"],
+  ["FAQ", "Help"],
 ];
 
 async function clickThrough(page: Page): Promise<void> {
   const nav = page.getByRole("navigation", { name: "Main" });
-  for (const name of SIDEBAR) {
-    await nav.getByRole("link", { name, exact: true }).click();
-    await expect(page.getByRole("heading", { level: 1, name, exact: true })).toBeVisible();
+  for (const entry of SIDEBAR) {
+    const [link, title] = typeof entry === "string" ? [entry, entry] : entry;
+    await nav.getByRole("link", { name: link, exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1, name: title, exact: true })).toBeVisible();
+  }
+  const help = page.getByRole("navigation", { name: "Help" });
+  for (const [link, title] of HELP_TABS) {
+    await help.getByRole("link", { name: link, exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1, name: title, exact: true })).toBeVisible();
   }
   // About is the version line under the sidebar; Thanks is linked from About.
   await page.getByTitle("About", { exact: true }).click();
@@ -392,14 +401,22 @@ test("Settings: two tabs, the sidebar arranged, the size and rest mode kept", as
   await openScreen(page, "/settings", "Settings");
   await expect(page.getByRole("tab", { name: "This app" })).toHaveAttribute("aria-selected", "true");
 
-  // Hide Cheats and pin Logs: the sidebar follows.
+  // Hide Cheats and pin Logs: the sidebar follows (Logs right under the fixed three).
   const nav = page.getByRole("navigation", { name: "Main" });
+  await page.getByRole("tab", { name: "Sidebar & TV mode" }).click();
   await page.getByLabel("Show Cheats in the sidebar").uncheck();
   await expect(nav.getByRole("link", { name: "Cheats", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Pin Logs to the top" }).click();
-  await expect(nav.getByRole("link").nth(1)).toHaveText("Logs");
+  await expect(nav.getByRole("link").nth(3)).toHaveText("Logs");
+  await expect(nav.getByText("Pinned", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Reset the sidebar" }).click();
   await expect(nav.getByRole("link", { name: "Cheats", exact: true })).toBeVisible();
+
+  // The search finds a card in any section.
+  await page.getByPlaceholder("Search settings").fill("dark");
+  await expect(page.getByTestId("settings-results").getByRole("heading", { name: "Appearance" })).toBeVisible();
+  await page.getByPlaceholder("Search settings").fill("");
+  await page.getByRole("tab", { name: "This app" }).click();
 
   // A bigger size grows the root font.
   await page.getByTestId("ui-scale").selectOption("1.25");

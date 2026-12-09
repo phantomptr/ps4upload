@@ -1948,6 +1948,16 @@
               "null"
             ]
           },
+          "screenshots": {
+            "description": "Pictures the person added (PNG, JPEG, WebP or GIF), base64; at most [`SCREENSHOTS_MAX`],\neach at most [`SCREENSHOT_MAX_BYTES`]. Anything else is left out.",
+            "items": {
+              "$ref": "#/components/schemas/Screenshot"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "what_happened": {
             "type": [
               "string",
@@ -2024,6 +2034,24 @@
           "name",
           "size",
           "complete"
+        ],
+        "type": "object"
+      },
+      "Screenshot": {
+        "description": "One picture for the report.",
+        "properties": {
+          "data_base64": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "data_base64"
         ],
         "type": "object"
       },
@@ -3451,7 +3479,7 @@
   "paths": {
     "/api/bugreport": {
       "post": {
-        "description": "`POST /api/bugreport {addr?, what_happened?, app_log?}`",
+        "description": "`POST /api/bugreport {addr?, what_happened?, app_log?, screenshots?: [{name?, data_base64}]}`",
         "requestBody": {
           "content": {
             "application/json": {

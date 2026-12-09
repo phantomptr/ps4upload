@@ -2,6 +2,7 @@
  * The app's own settings (the language is in state/lang.ts), kept in localStorage.
  */
 import { create } from "zustand";
+import { cleanHidden, cleanPinned, FIXED_NAV } from "../layout/navItems";
 import { normalize } from "../lib/ps4Path";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 
@@ -56,11 +57,10 @@ export function cleanUiScale(v: unknown): number {
   return UI_SCALE_STEPS.reduce((best, s) => (Math.abs(s - v) < Math.abs(best - v) ? s : best), 1);
 }
 
-/** The screens that can never be hidden or pinned: Home leads the sidebar, and Settings is where
- *  a hidden screen is brought back. */
-export const FIXED_NAV: readonly string[] = ["/home", "/settings"];
+export { FIXED_NAV };
 
-/** A stored list of screens as kept: routes starting with "/", no repeats, no fixed screens. */
+/** A stored list of screens as kept: routes starting with "/", no repeats, no fixed screens (the
+ *  ones above the sidebar's sections, and Settings, where a hidden screen is brought back). */
 export function cleanNavList(v: unknown): string[] {
   if (!Array.isArray(v)) return [];
   const out: string[] = [];
@@ -97,8 +97,9 @@ export function parseSettings(raw: string | null): Settings {
     theme: (THEME_CHOICES as readonly unknown[]).includes(o.theme) ? (o.theme as ThemeChoice) : DEFAULT_SETTINGS.theme,
     startFolder: typeof o.startFolder === "string" ? cleanStartFolder(o.startFolder) : DEFAULT_SETTINGS.startFolder,
     uiScale: cleanUiScale(o.uiScale),
-    hiddenNav: cleanNavList(o.hiddenNav),
-    pinnedNav: cleanNavList(o.pinnedNav),
+    // A screen folded into another one carries its pin or its hiding over (layout/navItems).
+    hiddenNav: cleanHidden(cleanNavList(o.hiddenNav)),
+    pinnedNav: cleanPinned(cleanNavList(o.pinnedNav)),
     restAfterJobs: bool(o.restAfterJobs, DEFAULT_SETTINGS.restAfterJobs),
     whatsNewNotice: bool(o.whatsNewNotice, DEFAULT_SETTINGS.whatsNewNotice),
   };

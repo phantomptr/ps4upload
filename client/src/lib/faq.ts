@@ -4,30 +4,56 @@
  * split by a blank line, lines that start with "- " are a list.
  */
 
+/** The FAQ's tabs, in order (`faq_topic_<id>` names each). */
+export const FAQ_TOPICS = ["start", "games", "console", "app"] as const;
+export type FaqTopic = (typeof FAQ_TOPICS)[number];
+
 export interface FaqEntry {
   id: string;
+  topic: FaqTopic;
   /** A command shown under the answer, as it is (never translated). */
   code?: string;
 }
 
 export const FAQ_ENTRIES: FaqEntry[] = [
-  { id: "what" },
-  { id: "need" },
-  { id: "download" },
-  { id: "connect" },
-  { id: "pairing" },
-  { id: "install" },
-  { id: "payloads" },
-  { id: "remote_play" },
-  { id: "signin" },
-  { id: "updates" },
-  { id: "launch" },
-  { id: "logs" },
-  { id: "mac", code: "xattr -dr com.apple.quarantine /Applications/PS4Upload.app" },
-  { id: "windows" },
-  { id: "linux" },
-  { id: "ps5" },
+  { id: "what", topic: "start" },
+  { id: "need", topic: "start" },
+  { id: "download", topic: "start" },
+  { id: "connect", topic: "start" },
+  { id: "pairing", topic: "start" },
+  { id: "ps5", topic: "start" },
+  { id: "install", topic: "games" },
+  { id: "install_errors", topic: "games" },
+  { id: "launch", topic: "games" },
+  { id: "saves", topic: "games" },
+  { id: "cheats", topic: "games" },
+  { id: "payloads", topic: "console" },
+  { id: "users", topic: "console" },
+  { id: "signin", topic: "console" },
+  { id: "remote_play", topic: "console" },
+  { id: "fan", topic: "console" },
+  { id: "updates", topic: "app" },
+  { id: "logs", topic: "app" },
+  { id: "minion", topic: "app" },
+  { id: "docker", topic: "app" },
+  { id: "allow_host", topic: "app", code: "PS4UPLOAD_ALLOW_HOST=ps4.example.com" },
+  { id: "mac", topic: "app", code: "xattr -dr com.apple.quarantine /Applications/PS4Upload.app" },
+  { id: "windows", topic: "app" },
+  { id: "linux", topic: "app" },
 ];
+
+/** The address of one answer, opened (a Help link, a copied link). */
+export function faqLink(id: string): string {
+  return `/faq?item=${encodeURIComponent(id)}`;
+}
+
+/** The topic an address opens: the one of `?item=` when it names a question, else `?topic=`,
+ *  else the first. */
+export function faqTopicFor(item: string | null, topic: string | null): FaqTopic {
+  const e = FAQ_ENTRIES.find((x) => x.id === item);
+  if (e) return e.topic;
+  return (FAQ_TOPICS as readonly string[]).includes(topic ?? "") ? (topic as FaqTopic) : FAQ_TOPICS[0];
+}
 
 export const faqQuestionKey = (id: string) => `faq_${id}_q`;
 export const faqAnswerKey = (id: string) => `faq_${id}_a`;

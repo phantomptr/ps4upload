@@ -34,6 +34,7 @@ import { useTr } from "../state/lang";
 import { usePayloadsStore } from "../lib/payloads";
 import { useSelectedConsole } from "../state/selectedConsole";
 import { Row as ActivityRow } from "./Activity";
+import { HealthCard, LowSpaceCard, RecentGames } from "./HomeCards";
 
 /** Finished Activity entries Home shows. */
 const RECENT = 5;
@@ -46,7 +47,7 @@ export default function Home() {
   const ps4 = useSelectedConsole();
   return (
     <div className="app-page flex flex-col gap-4">
-      <PageHeader title={tr("nav_home")} description={tr("home_intro")} />
+      <PageHeader title={tr("nav_home")} description={tr("home_intro")} help="connect" />
       <WhatsNewNotice />
       {ps4 ? <HomeView key={ps4.addr} ps4={ps4} /> : <NeedConsole />}
     </div>
@@ -100,6 +101,7 @@ function HomeView({ ps4 }: { ps4: SavedConsole }) {
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
+      {reads && volumes && <LowSpaceCard volumes={volumes} />}
       <Card
         className="lg:col-span-2"
         title={
@@ -191,7 +193,16 @@ function HomeView({ ps4 }: { ps4: SavedConsole }) {
         )}
       </Card>
 
+      <HealthCard
+        addr={ps4.addr}
+        helper={status.state === "done" ? helper : status.state === "error" ? { up: false, needsPairing: false } : null}
+        engineVersion={engineVersion}
+        volumes={reads ? volumes : null}
+      />
+
       <QuickActions />
+
+      {reads && <RecentGames addr={ps4.addr} />}
 
       {reads && <RpSetupHomeCard addr={ps4.addr} />}
 
