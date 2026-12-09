@@ -88,8 +88,11 @@ test("the app opens on Home once a PS4 is added, and on the setup steps before",
   await seedConsole(page);
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1, name: "Home", exact: true })).toBeVisible();
-  await expect(page.getByRole("main").getByText(TEST_PS4.name).first()).toBeVisible();
-  await expect(page.getByRole("main").getByText("Helper running", { exact: false }).first()).toBeVisible();
+  // The console panel: ready, with the PS4's address and the helper's version.
+  const panel = page.getByTestId("home-console");
+  await expect(panel.getByText("Your PS4 is ready")).toBeVisible();
+  await expect(panel.getByText(TEST_PS4.addr)).toBeVisible();
+  await expect(page.getByTestId("home-connection-badge")).toHaveText("Connected");
   await expect(page.getByText("CPU 54 °C", { exact: false })).toBeVisible();
   await expect(page.getByText("No game is open on the PS4")).toBeVisible();
   await expect(page.getByText("Internal storage").first()).toBeVisible();
