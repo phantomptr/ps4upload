@@ -2577,6 +2577,9 @@ const hu: Translations = {
   thanks_qr: "QR-kód",
   games_recently_played: "Nemrég játszott",
   games_reset_play_time: "Játékidő nullázása",
+  cheats_step1: "Válaszd ki az egyik játékodat lent.",
+  cheats_step2: "Tölts le egy csalást a játékod verziójához.",
+  cheats_step3: "Indítsd el a játékot a PS4-en, majd kapcsold be a csalásokat a GoldHEN menüjében.",
 };
 
 export default hu;

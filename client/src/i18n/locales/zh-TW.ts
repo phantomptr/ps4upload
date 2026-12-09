@@ -2577,6 +2577,9 @@ const zhTW: Translations = {
   thanks_qr: "QR 碼",
   games_recently_played: "最近玩過",
   games_reset_play_time: "重設遊戲時數",
+  cheats_step1: "在下方選擇一款你的遊戲。",
+  cheats_step2: "下載適用你遊戲版本的金手指。",
+  cheats_step3: "在 PS4 上啟動遊戲，然後在 GoldHEN 選單裡開啟作弊。",
 };
 
 export default zhTW;

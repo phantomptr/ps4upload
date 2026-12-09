@@ -2577,6 +2577,9 @@ const ru: Translations = {
   thanks_qr: "QR-код",
   games_recently_played: "Недавно запущенные",
   games_reset_play_time: "Сбросить время игры",
+  cheats_step1: "Выберите одну из своих игр ниже.",
+  cheats_step2: "Скачайте чит для версии вашей игры.",
+  cheats_step3: "Запустите игру на PS4, затем включите читы в меню GoldHEN.",
 };
 
 export default ru;

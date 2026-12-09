@@ -2577,6 +2577,9 @@ const id: Translations = {
   thanks_qr: "Kode QR",
   games_recently_played: "Baru dimainkan",
   games_reset_play_time: "Atur ulang waktu bermain",
+  cheats_step1: "Pilih salah satu game-mu di bawah.",
+  cheats_step2: "Unduh cheat untuk versi game-mu.",
+  cheats_step3: "Jalankan game di PS4, lalu aktifkan cheat di menu GoldHEN.",
 };
 
 export default id;

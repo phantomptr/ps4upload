@@ -2577,6 +2577,9 @@ const ko: Translations = {
   thanks_qr: "QR 코드",
   games_recently_played: "최근 플레이",
   games_reset_play_time: "플레이 시간 초기화",
+  cheats_step1: "아래에서 게임을 하나 고르세요.",
+  cheats_step2: "게임 버전에 맞는 치트를 내려받으세요.",
+  cheats_step3: "PS4에서 게임을 시작한 뒤 GoldHEN 메뉴에서 치트를 켜세요.",
 };
 
 export default ko;

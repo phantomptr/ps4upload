@@ -2577,6 +2577,9 @@ const tr: Translations = {
   thanks_qr: "QR kodu",
   games_recently_played: "Son oynananlar",
   games_reset_play_time: "Oyun süresini sıfırla",
+  cheats_step1: "Aşağıdan oyunlarından birini seç.",
+  cheats_step2: "Oyunun sürümüne uygun bir hile indir.",
+  cheats_step3: "Oyunu PS4'te başlat, sonra hileleri GoldHEN menüsünden aç.",
 };
 
 export default tr;

@@ -2577,6 +2577,9 @@ const de: Translations = {
   thanks_qr: "QR-Code",
   games_recently_played: "Zuletzt gespielt",
   games_reset_play_time: "Spielzeit zurücksetzen",
+  cheats_step1: "Wähle unten eines deiner Spiele.",
+  cheats_step2: "Lade einen Cheat für die Version deines Spiels herunter.",
+  cheats_step3: "Starte das Spiel auf der PS4 und schalte die Cheats dann im GoldHEN-Menü ein.",
 };
 
 export default de;

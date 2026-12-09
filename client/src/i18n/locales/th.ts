@@ -2577,6 +2577,9 @@ const th: Translations = {
   thanks_qr: "คิวอาร์โค้ด",
   games_recently_played: "เล่นล่าสุด",
   games_reset_play_time: "รีเซ็ตเวลาเล่น",
+  cheats_step1: "เลือกเกมของคุณด้านล่าง",
+  cheats_step2: "ดาวน์โหลดสูตรโกงที่ทำมาสำหรับเวอร์ชันเกมของคุณ",
+  cheats_step3: "เริ่มเกมบน PS4 แล้วเปิดสูตรโกงในเมนูของ GoldHEN",
 };
 
 export default th;

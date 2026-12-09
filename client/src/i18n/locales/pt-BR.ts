@@ -2577,6 +2577,9 @@ const ptBR: Translations = {
   thanks_qr: "Código QR",
   games_recently_played: "Jogados recentemente",
   games_reset_play_time: "Redefinir tempo de jogo",
+  cheats_step1: "Escolha um dos seus jogos abaixo.",
+  cheats_step2: "Baixe um cheat feito para a versão do seu jogo.",
+  cheats_step3: "Inicie o jogo no PS4 e ative os cheats no menu do GoldHEN.",
 };
 
 export default ptBR;

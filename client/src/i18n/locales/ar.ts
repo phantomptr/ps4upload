@@ -2577,6 +2577,9 @@ const ar: Translations = {
   thanks_qr: "رمز QR",
   games_recently_played: "لُعبت مؤخرًا",
   games_reset_play_time: "إعادة تعيين وقت اللعب",
+  cheats_step1: "اختر إحدى ألعابك أدناه.",
+  cheats_step2: "نزّل غشًا مصنوعًا لإصدار لعبتك.",
+  cheats_step3: "شغّل اللعبة على PS4، ثم فعّل الغشّ من قائمة GoldHEN.",
 };
 
 export default ar;

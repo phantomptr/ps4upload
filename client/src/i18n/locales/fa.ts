@@ -2577,6 +2577,9 @@ const fa: Translations = {
   thanks_qr: "کد QR",
   games_recently_played: "اخیراً بازی‌شده",
   games_reset_play_time: "بازنشانی زمان بازی",
+  cheats_step1: "یکی از بازی‌های خود را در زیر انتخاب کنید.",
+  cheats_step2: "یک تقلب ساخته‌شده برای نسخه‌ی بازی خود دانلود کنید.",
+  cheats_step3: "بازی را روی PS4 اجرا کنید، سپس تقلب‌ها را از منوی GoldHEN روشن کنید.",
 };
 
 export default fa;

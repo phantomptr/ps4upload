@@ -2577,6 +2577,9 @@ const ja: Translations = {
   thanks_qr: "QR コード",
   games_recently_played: "最近プレイ",
   games_reset_play_time: "プレイ時間をリセット",
+  cheats_step1: "下のゲームから 1 つ選びます。",
+  cheats_step2: "ゲームのバージョンに合ったチートをダウンロードします。",
+  cheats_step3: "PS4 でゲームを起動し、GoldHEN のメニューでチートをオンにします。",
 };
 
 export default ja;

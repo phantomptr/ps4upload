@@ -2577,6 +2577,9 @@ const vi: Translations = {
   thanks_qr: "Mã QR",
   games_recently_played: "Chơi gần đây",
   games_reset_play_time: "Đặt lại thời gian chơi",
+  cheats_step1: "Chọn một trò chơi của bạn bên dưới.",
+  cheats_step2: "Tải cheat dành cho phiên bản trò chơi của bạn.",
+  cheats_step3: "Mở trò chơi trên PS4, rồi bật cheat trong menu của GoldHEN.",
 };
 
 export default vi;

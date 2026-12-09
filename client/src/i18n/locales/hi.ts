@@ -2577,6 +2577,9 @@ const hi: Translations = {
   thanks_qr: "QR कोड",
   games_recently_played: "हाल में खेले गए",
   games_reset_play_time: "खेलने का समय रीसेट करें",
+  cheats_step1: "नीचे अपने गेम में से एक चुनें।",
+  cheats_step2: "अपने गेम के वर्ज़न के लिए बना चीट डाउनलोड करें।",
+  cheats_step3: "PS4 पर गेम शुरू करें, फिर GoldHEN के मेनू में चीट चालू करें।",
 };
 
 export default hi;

@@ -2577,6 +2577,9 @@ const pl: Translations = {
   thanks_qr: "Kod QR",
   games_recently_played: "Ostatnio grane",
   games_reset_play_time: "Wyzeruj czas gry",
+  cheats_step1: "Wybierz jedną ze swoich gier poniżej.",
+  cheats_step2: "Pobierz cheat zrobiony dla wersji twojej gry.",
+  cheats_step3: "Uruchom grę na PS4, a potem włącz kody w menu GoldHEN.",
 };
 
 export default pl;

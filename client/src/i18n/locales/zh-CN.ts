@@ -2577,6 +2577,9 @@ const zhCN: Translations = {
   thanks_qr: "二维码",
   games_recently_played: "最近玩过",
   games_reset_play_time: "重置游戏时长",
+  cheats_step1: "在下方选择一款你的游戏。",
+  cheats_step2: "下载适用于你游戏版本的金手指。",
+  cheats_step3: "在 PS4 上启动游戏，然后在 GoldHEN 菜单里打开作弊。",
 };
 
 export default zhCN;

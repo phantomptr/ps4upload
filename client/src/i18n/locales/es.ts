@@ -2577,6 +2577,9 @@ const es: Translations = {
   thanks_qr: "Código QR",
   games_recently_played: "Jugado recientemente",
   games_reset_play_time: "Restablecer tiempo de juego",
+  cheats_step1: "Elige uno de tus juegos abajo.",
+  cheats_step2: "Descarga un truco hecho para la versión de tu juego.",
+  cheats_step3: "Inicia el juego en la PS4 y activa los trucos en el menú de GoldHEN.",
 };
 
 export default es;
