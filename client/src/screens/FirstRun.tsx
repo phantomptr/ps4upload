@@ -138,7 +138,9 @@ export default function FirstRun() {
       </Step>
 
       <Step n={2} title={tr("firstrun_loader_title")} state={step < 2 ? "later" : addr ? "done" : "current"}>
-        <p className="text-sm text-[var(--color-muted)]">{tr("firstrun_loader_text")}</p>
+        <p className="text-sm text-[var(--color-muted)]">
+          {tr(port === ELF_LOADER_PORT ? "guide_step_loader" : "firstrun_loader_text")}
+        </p>
         <fieldset className="mt-3 flex flex-col gap-2 text-sm" disabled={step < 2 || addr !== null}>
           <legend className="sr-only">{tr("firstrun_loader_title")}</legend>
           {[ELF_LOADER_PORT, GOLDHEN_PORT].map((p) => (

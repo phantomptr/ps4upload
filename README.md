@@ -23,8 +23,8 @@ images, not on a phone.
 ## What you need on the PS4
 
 - A jailbroken PS4 (tested target: FW 9.00 with GoldHEN; aimed at 9.00–12.02).
-- The PS4 ELF loader (elfldr) on port 9021, for example started by GoldHEN after the jailbreak.
-  GoldHEN's own loader on port 9090 also works.
+- Load `elfldr.elf` on the PS4 after the jailbreak. For the standard PS4Upload setup, keep the
+  ELF loader running on **TCP port 9021** before you select **Send helper**.
 
 ## On a computer (Mac, Windows, Linux)
 

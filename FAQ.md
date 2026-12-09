@@ -14,10 +14,9 @@ PS4Upload is free and open source (GPLv3).
 
 - A **jailbroken PS4**. It is tested on firmware 9.00; firmware up to 12.02 is the aim, but not
   every version has been tried.
-- The **PS4 ELF loader** (elfldr) running on the PS4, on **port 9021**. The easiest way is to
-  have GoldHEN start it after the jailbreak (send `elfldr.elf` from GoldHEN's payload loader, or
-  set it to load automatically). The app sends the helper to port 9021.
-- Only GoldHEN's own loader (port 9090)? The helper starts there too: pick port 9090 when sending.
+- Load `elfldr.elf` on the PS4 after the jailbreak. The standard setup sends the helper to the
+  ELF loader on **TCP port 9021**. Keep the loader running and make sure PS4Upload can reach
+  that port before sending the helper.
 - The PS4 and the computer on the **same network**.
 
 PS4Upload does not jailbreak your PS4 and cannot help with setting a jailbreak up.
@@ -37,10 +36,13 @@ You can check a download against `SHA256SUMS` on the same page.
 
 ## How do I connect the first time?
 
-1. Start the jailbreak and the ELF loader (port 9021) on the PS4.
+1. Load `elfldr.elf` on the jailbroken PS4 and make sure the ELF loader is listening on **TCP port 9021**.
 2. Open PS4Upload. On the **Connection** screen, press **Find PS4s**, or type the PS4's IP address
    (on the PS4: Settings > Network > View Connection Status).
 3. Press **Send helper** once. After a few seconds the app shows **Helper running**.
+
+If port 9021 is closed, check that the ELF loader is running on the PS4 and that PS4Upload
+can reach that port from the device running the app or Docker engine.
 
 Send the helper only once per PS4 start. If it does not answer, wait a minute before trying again.
 Sending it again and again while it is starting can make the PS4 stop answering.
