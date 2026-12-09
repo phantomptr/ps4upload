@@ -134,6 +134,46 @@ async fn state_of(
     }))
 }
 
+/// After a helper send: when nexHEN starts the helper at boot (the switch is on), its copy in
+/// nexHEN's payloads is replaced by the helper just sent, so the next boot starts the same one
+/// (a copy from another app version would otherwise come back after each boot). Waits for the new
+/// helper to answer first; does nothing when the switch is off or nexHEN is not there.
+pub fn refresh_autoload_copy(
+    client: Option<std::sync::Arc<ps4upload_ava1::Client>>,
+    addr: String,
+    image: Vec<u8>,
+) {
+    let Some(c) = client else { return };
+    tokio::spawn(async move {
+        for _ in 0..20 {
+            tokio::time::sleep(Duration::from_secs(2)).await;
+            if c.fs_stat(&addr, "/data").await.is_ok() {
+                break;
+            }
+        }
+        let file = format!("{PAYLOADS}/{HELPER_FILE}");
+        if c.fs_stat(&addr, &file).await.is_err() {
+            return;
+        }
+        let ini = read_text(&c, &addr, PAYLOADS_INI).await.unwrap_or_default();
+        if !has_autoload(&ini) {
+            return;
+        }
+        match c.fs_write(&addr, &file, &image, false).await {
+            Ok(()) => ps4upload_core::clog!(
+                Info,
+                "payload",
+                "nexHEN's copy of the helper on {addr} updated to the one just sent"
+            ),
+            Err(e) => ps4upload_core::clog!(
+                Warn,
+                "payload",
+                "nexHEN's copy of the helper on {addr} not updated: {e}"
+            ),
+        }
+    });
+}
+
 #[derive(Deserialize)]
 pub struct AddrQuery {
     #[serde(alias = "host", alias = "console")]

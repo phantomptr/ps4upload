@@ -978,6 +978,7 @@ async fn wait_for<F: Fn(&serde_json::Value) -> bool>(
 ) -> serde_json::Value {
     // Up to about 40 s: a shared CI runner building another feature set at the same time has
     // taken more than 10 s here (tests::a_paused_upload_resumes_where_it_stopped...).
+    let mut last = serde_json::Value::Null;
     for _ in 0..1600 {
         let (_, v) = req(a, "GET", "/api/transfers", b"").await;
         let t = v["transfers"]
@@ -990,9 +991,11 @@ async fn wait_for<F: Fn(&serde_json::Value) -> bool>(
         if ok(&t) {
             return t;
         }
+        last = t;
         tokio::time::sleep(Duration::from_millis(25)).await;
     }
-    panic!("transfer {id} never got there");
+    // The last state seen says why (still queued, failed, already done...).
+    panic!("transfer {id} never got there; last seen: {last}");
 }
 
 fn body(v: serde_json::Value) -> Vec<u8> {
