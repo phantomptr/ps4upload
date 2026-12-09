@@ -2557,6 +2557,18 @@ const zhTW: Translations = {
   bug_doing_launching: "啟動遊戲",
   bug_doing_payloads: "Payload",
   bug_doing_other: "其他",
+  update_up_to_date_toast: "已是最新版本(v{version})",
+  update_available_button: "有可用更新:v{version}",
+  update_check_button_title: "檢查更新(目前 v{version})",
+  update_toast_title: "有可用更新",
+  update_toast_ready: "v{version} 已就緒",
+  update_install_failed_title: "更新未安裝",
+  update_toast_details: "詳細資料",
+  update_try_again: "重試",
+  update_install_restart: "安裝並重新啟動",
+  update_download_page: "下載頁面",
+  update_skip_version: "略過此版本",
+  update_downloading_pct: "正在下載… {percent}%",
 };
 
 export default zhTW;

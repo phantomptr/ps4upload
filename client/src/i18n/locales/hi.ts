@@ -2557,6 +2557,18 @@ const hi: Translations = {
   bug_doing_launching: "गेम चलाना",
   bug_doing_payloads: "पेलोड",
   bug_doing_other: "अन्य",
+  update_up_to_date_toast: "आपके पास नवीनतम संस्करण है (v{version})",
+  update_available_button: "अपडेट उपलब्ध: v{version}",
+  update_check_button_title: "अपडेट जाँचें (आपके पास v{version} है)",
+  update_toast_title: "अपडेट उपलब्ध",
+  update_toast_ready: "v{version} तैयार",
+  update_install_failed_title: "अपडेट इंस्टॉल नहीं हुआ",
+  update_toast_details: "विवरण",
+  update_try_again: "फिर से कोशिश करें",
+  update_install_restart: "इंस्टॉल करें और फिर से शुरू करें",
+  update_download_page: "डाउनलोड पेज",
+  update_skip_version: "यह वर्ज़न छोड़ें",
+  update_downloading_pct: "डाउनलोड हो रहा है… {percent}%",
 };
 
 export default hi;

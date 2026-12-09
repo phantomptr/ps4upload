@@ -2557,6 +2557,18 @@ const hu: Translations = {
   bug_doing_launching: "Játék indítása",
   bug_doing_payloads: "Payloadok",
   bug_doing_other: "Egyéb",
+  update_up_to_date_toast: "A legújabb verzió fut (v{version})",
+  update_available_button: "Frissítés érhető el: v{version}",
+  update_check_button_title: "Frissítések keresése (jelenleg: v{version})",
+  update_toast_title: "Elérhető frissítés",
+  update_toast_ready: "v{version} kész",
+  update_install_failed_title: "A frissítés nem települt",
+  update_toast_details: "Részletek",
+  update_try_again: "Újra",
+  update_install_restart: "Telepítés és újraindítás",
+  update_download_page: "Letöltési oldal",
+  update_skip_version: "Ennek a verziónak a kihagyása",
+  update_downloading_pct: "Letöltés… {percent}%",
 };
 
 export default hu;

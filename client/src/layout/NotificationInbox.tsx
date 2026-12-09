@@ -5,7 +5,8 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
-import { Bell, CircleAlert, CircleCheck, CircleSlash, Loader2 } from "lucide-react";
+import { Bell, CircleAlert, CircleCheck, CircleSlash, Loader2, Sparkles } from "lucide-react";
+import { useUpdateWaiting } from "../state/appUpdates";
 import { useTr } from "../state/lang";
 import { useActivity } from "../state/activity";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
@@ -44,7 +45,8 @@ export function NotificationInbox() {
   const wrapper = useRef<HTMLDivElement | null>(null);
   const button = useRef<HTMLButtonElement | null>(null);
   const shown = useMemo(() => inboxEntries(entries), [entries]);
-  const unread = unreadCount(entries, seenAt);
+  const waiting = useUpdateWaiting();
+  const unread = unreadCount(entries, seenAt) + (waiting ? 1 : 0);
 
   const markSeen = () => {
     const now = Date.now();
@@ -124,7 +126,18 @@ export function NotificationInbox() {
               {tr("home_see_all")}
             </Link>
           </div>
-          {shown.length === 0 ? (
+          {waiting && (
+            <Link
+              to="/settings"
+              onClick={() => setOpen(false)}
+              data-testid="inbox-update"
+              className="mb-1 flex items-center gap-2.5 rounded-[var(--radius-field)] bg-[var(--color-accent-soft)] px-2 py-2 text-sm hover:bg-[var(--color-surface-3)]"
+            >
+              <Sparkles size={16} aria-hidden className="shrink-0 text-[var(--color-accent)]" />
+              <span className="min-w-0 flex-1 truncate">{tr("update_available_button", { version: waiting })}</span>
+            </Link>
+          )}
+          {shown.length === 0 && !waiting ? (
             <p className="px-2 py-6 text-center text-sm text-[var(--color-muted)]">{tr("inbox_empty")}</p>
           ) : (
             <ul className="space-y-0.5">

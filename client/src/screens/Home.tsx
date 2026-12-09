@@ -26,7 +26,6 @@ import { ThanksButton } from "../components/SupportButton";
 import { Card, StatusDot } from "../components/Card";
 import { DriveSpace } from "../components/DriveSpace";
 import { NeedConsole } from "../components/NeedConsole";
-import { WhatsNewNotice } from "../components/WhatsNewNotice";
 import { RunningRow, useRunning } from "../components/RunningJobs";
 import { logAction } from "../lib/appLog";
 import { errorText, withDetails } from "../lib/errorText";
@@ -57,7 +56,6 @@ export default function Home() {
   const ps4 = useSelectedConsole();
   return (
     <div className="app-page">
-      <WhatsNewNotice />
       {ps4 ? (
         <HomeView key={ps4.addr} ps4={ps4} />
       ) : (

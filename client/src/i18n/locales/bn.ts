@@ -2557,6 +2557,18 @@ const bn: Translations = {
   bug_doing_launching: "গেম চালু করা",
   bug_doing_payloads: "পেলোড",
   bug_doing_other: "অন্যান্য",
+  update_up_to_date_toast: "আপনি সর্বশেষ সংস্করণে আছেন (v{version})",
+  update_available_button: "আপডেট পাওয়া যাচ্ছে: v{version}",
+  update_check_button_title: "আপডেট দেখুন (আপনার আছে v{version})",
+  update_toast_title: "আপডেট উপলব্ধ",
+  update_toast_ready: "v{version} প্রস্তুত",
+  update_install_failed_title: "আপডেট ইনস্টল হয়নি",
+  update_toast_details: "বিস্তারিত",
+  update_try_again: "আবার চেষ্টা করুন",
+  update_install_restart: "ইনস্টল করে আবার চালু করুন",
+  update_download_page: "ডাউনলোড পেজ",
+  update_skip_version: "এই ভার্সনটি বাদ দিন",
+  update_downloading_pct: "ডাউনলোড হচ্ছে… {percent}%",
 };
 
 export default bn;

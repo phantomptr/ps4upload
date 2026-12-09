@@ -3,6 +3,8 @@
  * jobs that get an in-app message, state/toasts.ts). Settings › This app can turn it off; on by
  * default. Shown by lib/osNotify.ts.
  */
+import { useAppUpdates, updateWaiting } from "./appUpdates";
+import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import type { ActivityEntry } from "../lib/activity";
 import { appIsForeground, ensureOsNotifyPermission, sendOsNotification } from "../lib/osNotify";
 import { onActivityFinished } from "./activity";
@@ -36,3 +38,16 @@ onActivityFinished((entry) => {
 
 // The system asks for permission at start (when the switch is on), not in the middle of a job.
 if (useSettings.getState().systemNotify) void ensureOsNotifyPermission();
+
+const UPDATE_NOTIFIED_KEY = "ps4upload.update.notified";
+
+/** A newer release found by the app's own check: one system notification per version (only in
+ *  the background, and only when Settings lets the app send them). */
+useAppUpdates.subscribe((s, before) => {
+  const version = updateWaiting(s);
+  if (!version || version === updateWaiting(before)) return;
+  if (safeGetItem(UPDATE_NOTIFIED_KEY) === version) return;
+  safeSetItem(UPDATE_NOTIFIED_KEY, version);
+  if (!useSettings.getState().systemNotify || appIsForeground()) return;
+  void sendOsNotification(tr("update_toast_title"), tr("update_available_button", { version }));
+});

@@ -2557,6 +2557,18 @@ const zhCN: Translations = {
   bug_doing_launching: "启动游戏",
   bug_doing_payloads: "载荷",
   bug_doing_other: "其他",
+  update_up_to_date_toast: "已是最新版本(v{version})",
+  update_available_button: "有可用更新:v{version}",
+  update_check_button_title: "检查更新(当前 v{version})",
+  update_toast_title: "有可用更新",
+  update_toast_ready: "v{version} 已就绪",
+  update_install_failed_title: "更新未安装",
+  update_toast_details: "详细信息",
+  update_try_again: "重试",
+  update_install_restart: "安装并重启",
+  update_download_page: "下载页面",
+  update_skip_version: "跳过此版本",
+  update_downloading_pct: "正在下载… {percent}%",
 };
 
 export default zhCN;

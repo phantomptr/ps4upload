@@ -2557,6 +2557,18 @@ const fa: Translations = {
   bug_doing_launching: "اجرای بازی",
   bug_doing_payloads: "پی‌لودها",
   bug_doing_other: "دیگر",
+  update_up_to_date_toast: "آخرین نسخه را دارید (v{version})",
+  update_available_button: "به‌روزرسانی موجود است: v{version}",
+  update_check_button_title: "بررسی به‌روزرسانی (نسخهٔ شما v{version})",
+  update_toast_title: "به‌روزرسانی موجود است",
+  update_toast_ready: "v{version} آماده است",
+  update_install_failed_title: "به‌روزرسانی نصب نشد",
+  update_toast_details: "جزئیات",
+  update_try_again: "دوباره امتحان کنید",
+  update_install_restart: "نصب و راه‌اندازی دوباره",
+  update_download_page: "صفحهٔ دانلود",
+  update_skip_version: "از این نسخه بگذر",
+  update_downloading_pct: "در حال دانلود… {percent}٪",
 };
 
 export default fa;

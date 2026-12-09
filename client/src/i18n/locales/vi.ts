@@ -2557,6 +2557,18 @@ const vi: Translations = {
   bug_doing_launching: "Mở trò chơi",
   bug_doing_payloads: "Payload",
   bug_doing_other: "Khác",
+  update_up_to_date_toast: "Bạn đang dùng bản mới nhất (v{version})",
+  update_available_button: "Có bản cập nhật: v{version}",
+  update_check_button_title: "Kiểm tra cập nhật (bạn đang dùng v{version})",
+  update_toast_title: "Có bản cập nhật",
+  update_toast_ready: "v{version} đã sẵn sàng",
+  update_install_failed_title: "Bản cập nhật chưa được cài",
+  update_toast_details: "Chi tiết",
+  update_try_again: "Thử lại",
+  update_install_restart: "Cài đặt và khởi động lại",
+  update_download_page: "Trang tải về",
+  update_skip_version: "Bỏ qua phiên bản này",
+  update_downloading_pct: "Đang tải xuống… {percent}%",
 };
 
 export default vi;

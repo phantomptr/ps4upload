@@ -2557,6 +2557,18 @@ const ru: Translations = {
   bug_doing_launching: "Запуск игры",
   bug_doing_payloads: "Payload'ы",
   bug_doing_other: "Другое",
+  update_up_to_date_toast: "У вас последняя версия (v{version})",
+  update_available_button: "Доступно обновление: v{version}",
+  update_check_button_title: "Проверить обновления (у вас v{version})",
+  update_toast_title: "Доступно обновление",
+  update_toast_ready: "v{version} готова",
+  update_install_failed_title: "Обновление не установилось",
+  update_toast_details: "Подробности",
+  update_try_again: "Повторить",
+  update_install_restart: "Установить и перезапустить",
+  update_download_page: "Страница загрузки",
+  update_skip_version: "Пропустить эту версию",
+  update_downloading_pct: "Загрузка… {percent}%",
 };
 
 export default ru;

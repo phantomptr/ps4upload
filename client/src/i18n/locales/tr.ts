@@ -2557,6 +2557,18 @@ const tr: Translations = {
   bug_doing_launching: "Bir oyun başlatma",
   bug_doing_payloads: "Payload'lar",
   bug_doing_other: "Diğer",
+  update_up_to_date_toast: "En son sürümü kullanıyorsunuz (v{version})",
+  update_available_button: "Güncelleme var: v{version}",
+  update_check_button_title: "Güncellemeleri denetle (sizdeki: v{version})",
+  update_toast_title: "Güncelleme mevcut",
+  update_toast_ready: "v{version} hazır",
+  update_install_failed_title: "Güncelleme yüklenmedi",
+  update_toast_details: "Ayrıntılar",
+  update_try_again: "Tekrar dene",
+  update_install_restart: "Yükle ve yeniden başlat",
+  update_download_page: "İndirme sayfası",
+  update_skip_version: "Bu sürümü atla",
+  update_downloading_pct: "İndiriliyor… %{percent}",
 };
 
 export default tr;

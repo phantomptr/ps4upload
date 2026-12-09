@@ -2557,6 +2557,18 @@ const th: Translations = {
   bug_doing_launching: "กำลังเปิดเกม",
   bug_doing_payloads: "เพย์โหลด",
   bug_doing_other: "อื่นๆ",
+  update_up_to_date_toast: "คุณใช้เวอร์ชันล่าสุดแล้ว (v{version})",
+  update_available_button: "มีอัปเดต: v{version}",
+  update_check_button_title: "ตรวจหาอัปเดต (คุณใช้ v{version})",
+  update_toast_title: "มีอัปเดตพร้อมใช้งาน",
+  update_toast_ready: "v{version} พร้อมแล้ว",
+  update_install_failed_title: "ติดตั้งอัปเดตไม่สำเร็จ",
+  update_toast_details: "รายละเอียด",
+  update_try_again: "ลองอีกครั้ง",
+  update_install_restart: "ติดตั้งและเริ่มใหม่",
+  update_download_page: "หน้าดาวน์โหลด",
+  update_skip_version: "ข้ามเวอร์ชันนี้",
+  update_downloading_pct: "กำลังดาวน์โหลด… {percent}%",
 };
 
 export default th;

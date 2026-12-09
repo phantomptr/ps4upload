@@ -13,12 +13,13 @@ import { ALL_NAV_ITEMS, FIXED_NAV_ITEMS, MORE_ROUTE, PHONE_NAV_ROUTES, type NavI
 import { arrangeNav, isArrangeable, MAX_PINNED, togglePin, toggleHidden } from "./navPrefs";
 import { ConsoleSwitcher } from "./ConsoleSwitcher";
 import { useSettings } from "../state/settings";
-import { useAppUpdates } from "../state/appUpdates";
+import { useUpdateChecks, useUpdateWaiting } from "../state/appUpdates";
 import { useTrayApply } from "../components/settings/TraySettings";
 import { ShellBanners } from "./ShellBanners";
 import { TvHomeButton, TvModeReturnBar, useTvFrame } from "./TvModeFrame";
 import { DesktopTopRow, PhoneTopBar } from "./TopBar";
 import { StatusBar } from "./StatusBar";
+import { WhatsNewOnLaunch } from "./WhatsNewOnLaunch";
 import { useConsoleStatusPolling } from "../state/consoleStatus";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 
@@ -55,7 +56,7 @@ function Sidebar() {
   const hiddenNav = useSettings((s) => s.hiddenNav);
   const pinnedNav = useSettings((s) => s.pinnedNav);
   const setSettings = useSettings((s) => s.set);
-  const hasUpdate = useAppUpdates((s) => s.check.state === "done" && s.check.result.newer);
+  const hasUpdate = !!useUpdateWaiting();
   const arranged = arrangeNav(hiddenNav, pinnedNav);
   const hiddenCount = hiddenNav.filter((to) => isArrangeable(to)).length;
   const pinFull = arranged.pinned.length >= MAX_PINNED;
@@ -283,7 +284,7 @@ function Sidebar() {
 function PhoneNav() {
   const tr = useTr();
   const hiddenNav = useSettings((s) => s.hiddenNav);
-  const hasUpdate = useAppUpdates((s) => s.check.state === "done" && s.check.result.newer);
+  const hasUpdate = !!useUpdateWaiting();
   const items = PHONE_NAV_ROUTES.filter((to) => !hiddenNav.includes(to))
     .map((to) => ALL_NAV_ITEMS.find((i) => i.to === to))
     .filter((i): i is NavItem => !!i);
@@ -328,6 +329,7 @@ export default function AppShell() {
   }, [pathname]);
   useTrayApply();
   useConsoleStatusPolling();
+  useUpdateChecks();
   const tvFrame = useTvFrame();
   if (tvFrame) {
     return (
@@ -377,6 +379,7 @@ export default function AppShell() {
       <ShortcutsOverlay />
       <LiveAnnouncer />
       <PickedFilesBar />
+      <WhatsNewOnLaunch />
       <PhoneNav />
     </div>
   );

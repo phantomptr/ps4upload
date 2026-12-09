@@ -2557,6 +2557,18 @@ const ar: Translations = {
   bug_doing_launching: "تشغيل لعبة",
   bug_doing_payloads: "الحمولات",
   bug_doing_other: "أخرى",
+  update_up_to_date_toast: "لديك أحدث إصدار (v{version})",
+  update_available_button: "يتوفر تحديث: v{version}",
+  update_check_button_title: "التحقق من التحديثات (لديك v{version})",
+  update_toast_title: "يتوفر تحديث",
+  update_toast_ready: "v{version} جاهز",
+  update_install_failed_title: "لم يُثبَّت التحديث",
+  update_toast_details: "التفاصيل",
+  update_try_again: "حاول مجددًا",
+  update_install_restart: "تثبيت وإعادة التشغيل",
+  update_download_page: "صفحة التنزيل",
+  update_skip_version: "تخطَّ هذا الإصدار",
+  update_downloading_pct: "جارٍ التنزيل… {percent}%",
 };
 
 export default ar;

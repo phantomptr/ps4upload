@@ -2557,6 +2557,18 @@ const ptBR: Translations = {
   bug_doing_launching: "Abrindo um jogo",
   bug_doing_payloads: "Payloads",
   bug_doing_other: "Outro",
+  update_up_to_date_toast: "Você está na versão mais recente (v{version})",
+  update_available_button: "Atualização disponível: v{version}",
+  update_check_button_title: "Verificar atualizações (você tem a v{version})",
+  update_toast_title: "Atualização disponível",
+  update_toast_ready: "v{version} pronta",
+  update_install_failed_title: "A atualização não foi instalada",
+  update_toast_details: "Detalhes",
+  update_try_again: "Tentar de novo",
+  update_install_restart: "Instalar e reiniciar",
+  update_download_page: "Página de download",
+  update_skip_version: "Pular esta versão",
+  update_downloading_pct: "Baixando… {percent}%",
 };
 
 export default ptBR;

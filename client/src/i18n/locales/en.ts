@@ -2564,6 +2564,18 @@ const en: Translations = {
   bug_doing_launching: "Launching a game",
   bug_doing_payloads: "Payloads",
   bug_doing_other: "Other",
+  update_up_to_date_toast: "You're on the latest version (v{version})",
+  update_available_button: "Update available: v{version}",
+  update_check_button_title: "Check for updates (you have v{version})",
+  update_toast_title: "Update available",
+  update_toast_ready: "v{version} ready",
+  update_install_failed_title: "Update didn't install",
+  update_toast_details: "Details",
+  update_try_again: "Try again",
+  update_install_restart: "Install and restart",
+  update_download_page: "Download page",
+  update_skip_version: "Skip this version",
+  update_downloading_pct: "Downloading… {percent}%",
 };
 
 export default en;

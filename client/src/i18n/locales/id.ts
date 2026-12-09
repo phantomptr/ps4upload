@@ -2557,6 +2557,18 @@ const id: Translations = {
   bug_doing_launching: "Membuka game",
   bug_doing_payloads: "Payload",
   bug_doing_other: "Lainnya",
+  update_up_to_date_toast: "Anda memakai versi terbaru (v{version})",
+  update_available_button: "Pembaruan tersedia: v{version}",
+  update_check_button_title: "Periksa pembaruan (versi Anda v{version})",
+  update_toast_title: "Pembaruan tersedia",
+  update_toast_ready: "v{version} siap",
+  update_install_failed_title: "Pembaruan tidak terpasang",
+  update_toast_details: "Detail",
+  update_try_again: "Coba lagi",
+  update_install_restart: "Instal dan mulai ulang",
+  update_download_page: "Halaman unduhan",
+  update_skip_version: "Lewati versi ini",
+  update_downloading_pct: "Mengunduh… {percent}%",
 };
 
 export default id;

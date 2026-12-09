@@ -2557,6 +2557,18 @@ const ko: Translations = {
   bug_doing_launching: "게임 실행",
   bug_doing_payloads: "페이로드",
   bug_doing_other: "기타",
+  update_up_to_date_toast: "최신 버전입니다 (v{version})",
+  update_available_button: "업데이트 있음: v{version}",
+  update_check_button_title: "업데이트 확인 (현재 v{version})",
+  update_toast_title: "업데이트 사용 가능",
+  update_toast_ready: "v{version} 준비됨",
+  update_install_failed_title: "업데이트가 설치되지 않았습니다",
+  update_toast_details: "세부 정보",
+  update_try_again: "다시 시도",
+  update_install_restart: "설치 후 다시 시작",
+  update_download_page: "다운로드 페이지",
+  update_skip_version: "이 버전 건너뛰기",
+  update_downloading_pct: "다운로드 중… {percent}%",
 };
 
 export default ko;

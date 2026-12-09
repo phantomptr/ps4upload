@@ -2557,6 +2557,18 @@ const ja: Translations = {
   bug_doing_launching: "ゲームの起動",
   bug_doing_payloads: "ペイロード",
   bug_doing_other: "その他",
+  update_up_to_date_toast: "最新バージョンです(v{version})",
+  update_available_button: "アップデートがあります: v{version}",
+  update_check_button_title: "アップデートを確認(現在 v{version})",
+  update_toast_title: "アップデートがあります",
+  update_toast_ready: "v{version} の準備完了",
+  update_install_failed_title: "アップデートをインストールできませんでした",
+  update_toast_details: "詳細",
+  update_try_again: "再試行",
+  update_install_restart: "インストールして再起動",
+  update_download_page: "ダウンロードページ",
+  update_skip_version: "このバージョンをスキップ",
+  update_downloading_pct: "ダウンロード中… {percent}%",
 };
 
 export default ja;

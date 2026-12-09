@@ -34,6 +34,7 @@ import { openCommandPalette } from "../components/CommandPalette";
 import { useConfirm } from "../components/ConfirmDialog";
 import { ConsoleNameEditor } from "../components/ConsoleNameEditor";
 import { NotificationInbox } from "./NotificationInbox";
+import { UpdateCheckButton } from "./UpdateCheckButton";
 
 function historyIndex(): number | null {
   const v = (window.history.state as { idx?: unknown } | null)?.idx;
@@ -491,6 +492,7 @@ export function TopBarActions() {
         </kbd>
       </button>
       <ReloadButton />
+      <UpdateCheckButton />
       <NotificationInbox />
       <ThemeButton />
     </div>

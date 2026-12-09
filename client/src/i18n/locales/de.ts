@@ -2557,6 +2557,18 @@ const de: Translations = {
   bug_doing_launching: "Ein Spiel starten",
   bug_doing_payloads: "Payloads",
   bug_doing_other: "Anderes",
+  update_up_to_date_toast: "Du hast die neueste Version (v{version})",
+  update_available_button: "Update verfügbar: v{version}",
+  update_check_button_title: "Nach Updates suchen (installiert: v{version})",
+  update_toast_title: "Update verfügbar",
+  update_toast_ready: "v{version} bereit",
+  update_install_failed_title: "Update nicht installiert",
+  update_toast_details: "Details",
+  update_try_again: "Erneut versuchen",
+  update_install_restart: "Installieren und neu starten",
+  update_download_page: "Downloadseite",
+  update_skip_version: "Diese Version überspringen",
+  update_downloading_pct: "Wird heruntergeladen… {percent}%",
 };
 
 export default de;

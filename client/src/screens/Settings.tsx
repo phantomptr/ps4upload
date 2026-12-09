@@ -6,6 +6,7 @@ import { Tabs, tabId } from "../components/Tabs";
 import { Toggle } from "../components/Toggle";
 import { AccessibilitySettings } from "../components/settings/AccessibilitySettings";
 import { AppUpdatesCard } from "../components/settings/AppUpdatesCard";
+import { UpdateRow } from "../components/settings/UpdateRow";
 import { BackupSettings } from "../components/settings/BackupSettings";
 import { ExperimentalSettings } from "../components/settings/ExperimentalSettings";
 import { MinionSettings } from "../components/settings/MinionSettings";
@@ -56,6 +57,7 @@ export default function Settings() {
   return (
     <div className="app-page flex flex-col gap-4">
       <PageHeader title={tr("nav_settings")} description={tr("settings_intro")} />
+      <UpdateRow />
       <label className="relative block max-w-md">
         <span className="sr-only">{tr("settings_search")}</span>
         <Search
