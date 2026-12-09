@@ -2536,6 +2536,11 @@ const tr: Translations = {
   ui_scale_default_word: "varsayılan",
   theme_system_hint: "Bu cihaza göre açık ya da koyu.",
   install_drop_title: "PS4 paketlerini (.pkg) bırakın ya da seçin",
+  files_search_drives: "Tüm sürücülerde ara (*.pkg)",
+  files_drives: "Sürücüler",
+  files_toolbar: "Dosya işlemleri",
+  files_root: "Kök klasör (/)",
+  files_items_count: "Öğe: {count}",
 };
 
 export default tr;

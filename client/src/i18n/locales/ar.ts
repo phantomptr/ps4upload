@@ -2536,6 +2536,11 @@ const ar: Translations = {
   ui_scale_default_word: "افتراضي",
   theme_system_hint: "فاتح أو داكن، حسب إعداد هذا الجهاز.",
   install_drop_title: "أفلت حزم PS4 (‎.pkg) هنا أو اخترها",
+  files_search_drives: "البحث في كل الأقراص (*.pkg)",
+  files_drives: "الأقراص",
+  files_toolbar: "إجراءات الملفات",
+  files_root: "المجلد الجذر (/)",
+  files_items_count: "العناصر: {count}",
 };
 
 export default ar;

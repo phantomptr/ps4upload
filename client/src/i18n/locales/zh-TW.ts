@@ -2536,6 +2536,11 @@ const zhTW: Translations = {
   ui_scale_default_word: "預設",
   theme_system_hint: "淺色或深色，跟隨此裝置。",
   install_drop_title: "拖放或選擇 PS4 安裝包（.pkg）",
+  files_search_drives: "搜尋所有磁碟 (*.pkg)",
+  files_drives: "磁碟機",
+  files_toolbar: "檔案操作",
+  files_root: "根資料夾（/）",
+  files_items_count: "項目數：{count}",
 };
 
 export default zhTW;

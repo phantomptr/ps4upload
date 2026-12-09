@@ -2536,6 +2536,11 @@ const de: Translations = {
   ui_scale_default_word: "Standard",
   theme_system_hint: "Hell oder dunkel, wie dieses Gerät.",
   install_drop_title: "PS4-Pakete (.pkg) hier ablegen oder auswählen",
+  files_search_drives: "Alle Laufwerke durchsuchen (*.pkg)",
+  files_drives: "Laufwerke",
+  files_toolbar: "Dateiaktionen",
+  files_root: "Stammordner (/)",
+  files_items_count: "Elemente: {count}",
 };
 
 export default de;

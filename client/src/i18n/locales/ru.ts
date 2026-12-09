@@ -2536,6 +2536,11 @@ const ru: Translations = {
   ui_scale_default_word: "по умолчанию",
   theme_system_hint: "Светлая или тёмная, как на этом устройстве.",
   install_drop_title: "Перетащите или выберите пакеты PS4 (.pkg)",
+  files_search_drives: "Поиск по всем дискам (*.pkg)",
+  files_drives: "Диски",
+  files_toolbar: "Действия с файлами",
+  files_root: "Корневая папка (/)",
+  files_items_count: "Элементов: {count}",
 };
 
 export default ru;

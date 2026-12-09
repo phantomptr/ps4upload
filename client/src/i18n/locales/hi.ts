@@ -2536,6 +2536,11 @@ const hi: Translations = {
   ui_scale_default_word: "डिफ़ॉल्ट",
   theme_system_hint: "इस डिवाइस के अनुसार हल्का या गहरा।",
   install_drop_title: "PS4 पैकेज (.pkg) यहाँ छोड़ें या चुनें",
+  files_search_drives: "सभी ड्राइव में खोजें (*.pkg)",
+  files_drives: "ड्राइव",
+  files_toolbar: "फ़ाइल कार्य",
+  files_root: "रूट फ़ोल्डर (/)",
+  files_items_count: "आइटम: {count}",
 };
 
 export default hi;

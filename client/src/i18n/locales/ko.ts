@@ -2536,6 +2536,11 @@ const ko: Translations = {
   ui_scale_default_word: "기본값",
   theme_system_hint: "이 기기에 맞춰 밝게 또는 어둡게.",
   install_drop_title: "PS4 패키지(.pkg)를 끌어다 놓거나 선택하세요",
+  files_search_drives: "모든 드라이브 검색 (*.pkg)",
+  files_drives: "드라이브",
+  files_toolbar: "파일 작업",
+  files_root: "루트 폴더(/)",
+  files_items_count: "항목: {count}",
 };
 
 export default ko;

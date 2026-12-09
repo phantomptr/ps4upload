@@ -2536,6 +2536,11 @@ const fa: Translations = {
   ui_scale_default_word: "پیش‌فرض",
   theme_system_hint: "روشن یا تیره، مطابق این دستگاه.",
   install_drop_title: "بسته‌های PS4 (‎.pkg) را اینجا رها کنید یا انتخاب کنید",
+  files_search_drives: "جستجو در همه درایوها (*.pkg)",
+  files_drives: "درایوها",
+  files_toolbar: "کارهای فایل",
+  files_root: "پوشهٔ ریشه (/)",
+  files_items_count: "موردها: {count}",
 };
 
 export default fa;

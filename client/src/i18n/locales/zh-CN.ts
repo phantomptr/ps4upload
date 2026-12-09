@@ -2536,6 +2536,11 @@ const zhCN: Translations = {
   ui_scale_default_word: "默认",
   theme_system_hint: "浅色或深色，跟随此设备。",
   install_drop_title: "拖放或选择 PS4 安装包（.pkg）",
+  files_search_drives: "搜索所有驱动器 (*.pkg)",
+  files_drives: "驱动器",
+  files_toolbar: "文件操作",
+  files_root: "根文件夹（/）",
+  files_items_count: "项目数：{count}",
 };
 
 export default zhCN;

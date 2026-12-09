@@ -2536,6 +2536,11 @@ const ptBR: Translations = {
   ui_scale_default_word: "padrão",
   theme_system_hint: "Claro ou escuro, seguindo este aparelho.",
   install_drop_title: "Solte ou escolha pacotes de PS4 (.pkg)",
+  files_search_drives: "Pesquisar em todas as unidades (*.pkg)",
+  files_drives: "Unidades",
+  files_toolbar: "Ações de arquivos",
+  files_root: "Pasta raiz (/)",
+  files_items_count: "Itens: {count}",
 };
 
 export default ptBR;

@@ -2536,6 +2536,11 @@ const id: Translations = {
   ui_scale_default_word: "bawaan",
   theme_system_hint: "Terang atau gelap, mengikuti perangkat ini.",
   install_drop_title: "Letakkan atau pilih paket PS4 (.pkg)",
+  files_search_drives: "Cari di semua drive (*.pkg)",
+  files_drives: "Drive",
+  files_toolbar: "Tindakan file",
+  files_root: "Folder akar (/)",
+  files_items_count: "Item: {count}",
 };
 
 export default id;

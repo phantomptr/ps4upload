@@ -2536,6 +2536,11 @@ const vi: Translations = {
   ui_scale_default_word: "mặc định",
   theme_system_hint: "Sáng hoặc tối, theo thiết bị này.",
   install_drop_title: "Thả hoặc chọn gói PS4 (.pkg)",
+  files_search_drives: "Tìm trên mọi ổ đĩa (*.pkg)",
+  files_drives: "Ổ đĩa",
+  files_toolbar: "Thao tác với tệp",
+  files_root: "Thư mục gốc (/)",
+  files_items_count: "Số mục: {count}",
 };
 
 export default vi;

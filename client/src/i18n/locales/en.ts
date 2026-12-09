@@ -2543,6 +2543,11 @@ const en: Translations = {
   ui_scale_default_word: "default",
   theme_system_hint: "Light or dark, following this device.",
   install_drop_title: "Drop or choose PS4 packages (.pkg)",
+  files_search_drives: "Search all drives (*.pkg)",
+  files_drives: "Drives",
+  files_toolbar: "File actions",
+  files_root: "Root folder (/)",
+  files_items_count: "Items: {count}",
 };
 
 export default en;

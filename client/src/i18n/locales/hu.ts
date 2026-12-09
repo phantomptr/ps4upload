@@ -2536,6 +2536,11 @@ const hu: Translations = {
   ui_scale_default_word: "alapértelmezett",
   theme_system_hint: "Világos vagy sötét, az eszközt követve.",
   install_drop_title: "Húzz ide vagy válassz PS4-csomagokat (.pkg)",
+  files_search_drives: "Keresés minden meghajtón (*.pkg)",
+  files_drives: "Meghajtók",
+  files_toolbar: "Fájlműveletek",
+  files_root: "Gyökérmappa (/)",
+  files_items_count: "Elemek: {count}",
 };
 
 export default hu;

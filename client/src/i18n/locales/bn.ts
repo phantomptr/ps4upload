@@ -2536,6 +2536,11 @@ const bn: Translations = {
   ui_scale_default_word: "ডিফল্ট",
   theme_system_hint: "এই ডিভাইসের মতো হালকা বা গাঢ়।",
   install_drop_title: "PS4 প্যাকেজ (.pkg) এখানে ছাড়ুন বা বেছে নিন",
+  files_search_drives: "সব ড্রাইভে খুঁজুন (*.pkg)",
+  files_drives: "ড্রাইভ",
+  files_toolbar: "ফাইলের কাজ",
+  files_root: "রুট ফোল্ডার (/)",
+  files_items_count: "আইটেম: {count}",
 };
 
 export default bn;

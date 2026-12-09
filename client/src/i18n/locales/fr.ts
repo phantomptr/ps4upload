@@ -2536,6 +2536,11 @@ const fr: Translations = {
   ui_scale_default_word: "par défaut",
   theme_system_hint: "Clair ou sombre, comme cet appareil.",
   install_drop_title: "Déposez ou choisissez des paquets PS4 (.pkg)",
+  files_search_drives: "Rechercher sur tous les disques (*.pkg)",
+  files_drives: "Disques",
+  files_toolbar: "Actions sur les fichiers",
+  files_root: "Dossier racine (/)",
+  files_items_count: "Éléments : {count}",
 };
 
 export default fr;

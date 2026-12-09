@@ -16,6 +16,8 @@ import {
   FolderInput,
   FolderOpen,
   FolderPlus,
+  HardDrive,
+  House,
   KeyRound,
   Link2,
   Loader2,
@@ -23,6 +25,7 @@ import {
   Pencil,
   RefreshCw,
   Scissors,
+  Search as SearchIcon,
   Trash2,
   X,
 } from "lucide-react";
@@ -36,6 +39,7 @@ import {
   deletePath,
   downloadUrl,
   freeSpace,
+  getVolumes,
   listDir,
   listJobs,
   makeDir,
@@ -45,6 +49,7 @@ import {
   type FreeSpace,
   type FsEntry,
 } from "../api/engine";
+import { driveRows, type DriveRow } from "../lib/drives";
 import { Button, EmptyState, ErrorCard, OverflowMenu, RateFigures, useConfirm, type OverflowMenuItem } from "../components";
 import { Card, PageHeader } from "../components/Card";
 import { Dialog } from "../components/Dialog";
@@ -178,6 +183,17 @@ function Browser({ addr }: { addr: string }) {
   );
   const [listing, setListing] = useState<Listing>({ state: "loading" });
   const [space, setSpace] = useState<FreeSpace | null>(null);
+  const [drives, setDrives] = useState<DriveRow[]>([]);
+  useEffect(() => {
+    let gone = false;
+    getVolumes(addr, { quiet: true }).then(
+      (v) => !gone && setDrives(driveRows(v)),
+      () => !gone && setDrives([]),
+    );
+    return () => {
+      gone = true;
+    };
+  }, [addr]);
   const [ask, setAsk] = useState<Ask | null>(null);
   const [delJob, setDelJob] = useState<DeleteJob | null>(null);
   const [download, setDownload] = useState<DownloadState | null>(null);
@@ -740,76 +756,113 @@ function Browser({ addr }: { addr: string }) {
         </div>
       )}
 
-      <Card>
-        <div className="flex flex-col gap-3">
-          <nav aria-label={tr("files_location")} className="flex min-w-0 flex-wrap items-center gap-1 text-sm" dir="ltr">
-            {crumbs(path).map((c, i, all) => (
-              <span key={c.path} className="flex items-center gap-1">
-                {i > 1 && (
-                  <ChevronRight className="h-3.5 w-3.5 text-[var(--color-muted)]" aria-hidden />
-                )}
-                <button
-                  type="button"
-                  onClick={() => setPath(c.path)}
-                  aria-current={i === all.length - 1 ? "location" : undefined}
-                  className={clsx(
-                    "rounded px-1.5 py-0.5 font-mono hover:bg-[var(--color-surface-2)]",
-                    i === all.length - 1 && "font-semibold",
-                  )}
-                >
-                  {c.name}
-                </button>
-              </span>
-            ))}
-          </nav>
-          {space && (
-            <p className="text-xs text-[var(--color-muted)]">
-              {tr("free_space", { free: formatBytes(space.free), total: formatBytes(space.total) })}
-            </p>
-          )}
-          <div className="flex flex-wrap gap-2">
-            <Button onClick={() => setPath(parent(path))} disabled={path === "/"} title={tr("up_one_level")}>
-              <ArrowUp className="h-4 w-4" aria-hidden />
-              <span className="max-sm:sr-only">{tr("up_one_level")}</span>
-            </Button>
-            <Button onClick={() => void load(path)} title={tr("refresh")}>
-              <RefreshCw className="h-4 w-4" aria-hidden />
-              <span className="max-sm:sr-only">{tr("refresh")}</span>
-            </Button>
-            <Button onClick={() => setAsk({ kind: "mkdir" })}>
-              <FolderPlus className="h-4 w-4" aria-hidden />
-              {tr("new_folder")}
-            </Button>
-            <Button onClick={() => setAsk({ kind: "text" })}>
-              <FilePen className="h-4 w-4" aria-hidden />
-              {tr("fileops_new_text")}
-            </Button>
-            {desktop && (
-              <>
-                <Button variant="primary" onClick={() => void pick(false)}>
-                  <FilePlus className="h-4 w-4" aria-hidden />
-                  {tr("upload_files_here")}
-                </Button>
-                {!phone && (
-                  <Button variant="primary" onClick={() => void pick(true)}>
-                    <FolderInput className="h-4 w-4" aria-hidden />
-                    {tr("upload_folder_here")}
-                  </Button>
-                )}
-                <Button variant="primary" onClick={() => void chooseArchive()}>
-                  <FileArchive className="h-4 w-4" aria-hidden />
-                  {tr("upload_archive_here")}
-                </Button>
-              </>
+      <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label={tr("files_toolbar")}>
+        <Link to="/search" className="chip min-h-9 gap-2 px-4 text-sm text-[var(--color-muted)]" data-testid="files-search">
+          <SearchIcon size={14} aria-hidden />
+          {tr("files_search_drives")}
+        </Link>
+        {desktop && (
+          <>
+            <button type="button" className="chip min-h-9 gap-2 px-4 text-sm font-medium" onClick={() => void pick(false)}>
+              <FilePlus size={15} aria-hidden />
+              {tr("upload_files_here")}
+            </button>
+            {!phone && (
+              <button type="button" className="chip min-h-9 gap-2 px-4 text-sm font-medium" onClick={() => void pick(true)}>
+                <FolderInput size={15} aria-hidden />
+                {tr("upload_folder_here")}
+              </button>
             )}
-          </div>
-          {desktop ? (
-            <p className="text-xs text-[var(--color-muted)]">{tr(phone ? "picked_copy_hint" : "upload_drop_hint")}</p>
-          ) : (
-            <UploadByPath onUpload={(p) => void upload([p])} onArchive={askArchive} />
-          )}
+            <button type="button" className="chip min-h-9 gap-2 px-4 text-sm" onClick={() => void chooseArchive()}>
+              <FileArchive size={15} aria-hidden />
+              {tr("upload_archive_here")}
+            </button>
+          </>
+        )}
+        <button type="button" className="chip min-h-9 gap-2 px-4 text-sm" onClick={() => setAsk({ kind: "mkdir" })}>
+          <FolderPlus size={15} aria-hidden />
+          {tr("new_folder")}
+        </button>
+        <button type="button" className="chip min-h-9 gap-2 px-4 text-sm" onClick={() => setAsk({ kind: "text" })}>
+          <FilePen size={15} aria-hidden />
+          {tr("fileops_new_text")}
+        </button>
+        <button type="button" className="chip min-h-9 gap-2 px-4 text-sm" onClick={() => void load(path)} title={tr("refresh")}>
+          <RefreshCw size={15} aria-hidden />
+          {tr("refresh")}
+        </button>
+      </div>
+
+      {drives.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2" data-testid="files-drives">
+          <span className="flex items-center gap-1.5 text-xs text-[var(--color-muted)]">
+            <HardDrive size={13} aria-hidden />
+            {tr("files_drives")}
+          </span>
+          {drives.map((d) => {
+            const on = path === d.path || path.startsWith(`${d.path}/`);
+            return (
+              <button
+                key={d.path}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setPath(d.path)}
+                className="chip min-h-8 gap-1.5 px-3 font-mono text-xs"
+                dir="ltr"
+                title={tr("free_space", { free: formatBytes(d.free), total: formatBytes(d.total) })}
+              >
+                <span className="font-semibold">{d.path}</span>
+                <span className="text-[var(--color-muted)]">· {formatBytes(d.free)}</span>
+              </button>
+            );
+          })}
         </div>
-      </Card>
+      )}
+
+      <div className="flex min-h-11 flex-wrap items-center gap-1 rounded-full border border-[var(--glass-edge)] bg-[var(--color-surface-raised)] py-1 ps-1.5 pe-4 shadow-[var(--edge-highlight),var(--shadow-1)]">
+        <button
+          type="button"
+          onClick={() => setPath(parent(path))}
+          disabled={path === "/"}
+          aria-label={tr("up_one_level")}
+          title={tr("up_one_level")}
+          className="grid h-8 w-8 place-items-center rounded-full text-[var(--color-muted)] hover:bg-[var(--color-surface-3)] hover:text-[var(--color-text)] disabled:opacity-35"
+        >
+          <ArrowUp size={15} aria-hidden />
+        </button>
+        <nav aria-label={tr("files_location")} className="flex min-w-0 flex-1 flex-wrap items-center gap-0.5 text-sm" dir="ltr">
+          {crumbs(path).map((c, i, all) => (
+            <span key={c.path} className="flex items-center gap-0.5">
+              {i > 1 && <ChevronRight className="h-3.5 w-3.5 text-[var(--color-muted)]" aria-hidden />}
+              <button
+                type="button"
+                onClick={() => setPath(c.path)}
+                aria-current={i === all.length - 1 ? "location" : undefined}
+                aria-label={i === 0 ? tr("files_root") : undefined}
+                className={clsx(
+                  "rounded-full px-2 py-0.5 font-mono hover:bg-[var(--color-surface-3)]",
+                  i === all.length - 1 && "font-semibold",
+                )}
+              >
+                {i === 0 ? <House size={14} aria-hidden className="text-[var(--color-muted)]" /> : c.name}
+              </button>
+            </span>
+          ))}
+        </nav>
+        {space && (
+          <span className="ms-auto text-xs text-[var(--color-muted)]">
+            {tr("free_space", { free: formatBytes(space.free), total: formatBytes(space.total) })}
+          </span>
+        )}
+      </div>
+
+      {desktop ? (
+        <p className="text-xs text-[var(--color-muted)]">{tr(phone ? "picked_copy_hint" : "upload_drop_hint")}</p>
+      ) : (
+        <Card>
+          <UploadByPath onUpload={(p) => void upload([p])} onArchive={askArchive} />
+        </Card>
+      )}
 
       {notice && (
         <div
@@ -964,7 +1017,7 @@ function Browser({ addr }: { addr: string }) {
         </div>
       )}
 
-      <section className="surface-panel overflow-hidden max-md:mb-28" aria-label={tr("files_list")}>
+      <section className="flex flex-col gap-2 max-md:mb-28" aria-label={tr("files_list")}>
         {listing.state === "loading" && (
           <p className="flex items-center gap-2 p-4 text-sm text-[var(--color-muted)]">
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
@@ -992,9 +1045,7 @@ function Browser({ addr }: { addr: string }) {
           </div>
         )}
         {listing.state === "ok" && entries.length > 0 && (
-          <div
-            className="flex items-center gap-3 border-b border-[var(--color-border)] px-3 py-1.5 text-xs text-[var(--color-muted)] sm:px-4"
-          >
+          <div className="flex flex-wrap items-center gap-3 px-3 text-xs text-[var(--color-muted)] sm:px-4">
             <input
               type="checkbox"
               className="h-4 w-4 shrink-0"
@@ -1005,15 +1056,16 @@ function Browser({ addr }: { addr: string }) {
               onChange={() => setSelected(allSelected ? new Set() : new Set(names))}
               aria-label={tr("files_select_all")}
             />
-            <span className="w-5 shrink-0" aria-hidden />
-            <SortHeader label={tr("files_col_name")} col="name" sort={sort} onSort={changeSort} className="min-w-0 flex-1" />
-            <SortHeader label={tr("files_col_size")} col="size" sort={sort} onSort={changeSort} className="w-24 justify-end max-sm:hidden" />
-            <SortHeader label={tr("files_col_date")} col="date" sort={sort} onSort={changeSort} className="w-44 max-md:hidden" />
-            <span className="w-20 shrink-0" aria-hidden />
+            <span className="min-w-0 flex-1">{tr("files_items_count", { count: entries.length })}</span>
+            <span className="flex flex-wrap items-center gap-1.5">
+              <SortHeader label={tr("files_col_name")} col="name" sort={sort} onSort={changeSort} />
+              <SortHeader label={tr("files_col_size")} col="size" sort={sort} onSort={changeSort} />
+              <SortHeader label={tr("files_col_date")} col="date" sort={sort} onSort={changeSort} />
+            </span>
           </div>
         )}
         {listing.state === "ok" && entries.length > 0 && (
-          <ul className="divide-y divide-[var(--color-border)]">
+          <ul className="flex flex-col gap-1.5">
             {entries.map((e) => {
               const full = join(path, e.name);
               const Icon = e.kind === "dir" ? Folder : e.kind === "link" ? Link2 : FileIcon;
@@ -1024,8 +1076,10 @@ function Browser({ addr }: { addr: string }) {
                   key={e.name}
                   data-selected={isPicked || undefined}
                   className={clsx(
-                    "flex items-center gap-3 px-3 py-2 sm:px-4",
-                    isPicked && "bg-[var(--color-accent-soft)]",
+                    "flex items-center gap-3 rounded-[var(--radius-card)] border px-3 py-2 sm:px-4",
+                    isPicked
+                      ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)]"
+                      : "border-[var(--glass-edge)] bg-[var(--color-surface-raised)] hover:bg-[var(--color-float)]",
                   )}
                 >
                   <input
@@ -1564,7 +1618,7 @@ function SortHeader({
         type="button"
         onClick={() => onSort(col)}
         aria-pressed={active}
-        className={clsx("inline-flex items-center gap-1 rounded px-1 hover:text-[var(--color-text)]", active && "font-semibold text-[var(--color-text)]")}
+        className="chip min-h-7 gap-1 px-3 text-xs"
       >
         {label}
         {active && <Arrow className="h-3 w-3" aria-hidden />}

@@ -2536,6 +2536,11 @@ const th: Translations = {
   ui_scale_default_word: "ค่าเริ่มต้น",
   theme_system_hint: "สว่างหรือมืด ตามอุปกรณ์นี้",
   install_drop_title: "วางหรือเลือกแพ็กเกจ PS4 (.pkg)",
+  files_search_drives: "ค้นหาทุกไดรฟ์ (*.pkg)",
+  files_drives: "ไดรฟ์",
+  files_toolbar: "การทำงานกับไฟล์",
+  files_root: "โฟลเดอร์ราก (/)",
+  files_items_count: "รายการ: {count}",
 };
 
 export default th;

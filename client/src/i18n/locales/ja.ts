@@ -2536,6 +2536,11 @@ const ja: Translations = {
   ui_scale_default_word: "既定",
   theme_system_hint: "このデバイスに合わせてライトかダーク。",
   install_drop_title: "PS4 パッケージ（.pkg）をドロップまたは選択",
+  files_search_drives: "すべてのドライブを検索 (*.pkg)",
+  files_drives: "ドライブ",
+  files_toolbar: "ファイルの操作",
+  files_root: "ルートフォルダー（/）",
+  files_items_count: "項目数: {count}",
 };
 
 export default ja;
