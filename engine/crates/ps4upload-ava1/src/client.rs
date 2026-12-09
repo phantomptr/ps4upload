@@ -802,7 +802,16 @@ mod tests {
             .await
             .unwrap_err();
         assert_eq!(classify(&e).reason, NOT_PAIRED, "{e}");
-        let code = node.ctx.code_for_test(&stranger.public_key()).unwrap();
+        // The new code may show a moment after the refusal (a busy CI runner): wait for it.
+        let mut code = None;
+        for _ in 0..200 {
+            code = node.ctx.code_for_test(&stranger.public_key());
+            if code.is_some() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        let code = code.expect("a new code after a wrong one");
         stranger.pair(&con, code).await.unwrap();
         assert!(stranger.node_status(&con).await.is_ok());
     }
