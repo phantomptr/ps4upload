@@ -30,6 +30,8 @@ What's new in PS4Upload, written for humans.
   on the install list.
 - **Payload playlists.** Pick recent payloads in order and send them one after another, with a
   wait between (desktop app).
+- **Audit log.** Logs › Audit log lists every change made through the app's engine: when, on which
+  PS4, whether this app, an AI assistant, the install list or a schedule asked, and how it ended.
 - **Restart and shut down.** Home's Power card can also restart the PS4 or shut it down, after
   asking. A restart ends the jailbreak. Not tried on a PS4 yet.
 - **This computer beside the PS4.** Files can show this computer's folders next to the PS4's:

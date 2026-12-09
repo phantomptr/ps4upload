@@ -2710,6 +2710,19 @@ const ko: Translations = {
   rp_ctrl_mouse_aim_hint: "그림을 클릭하면 마우스가 고정됩니다: 움직이면 오른쪽 스틱, 왼쪽 버튼은 R2, 오른쪽은 L2. Esc로 풀립니다. 아직 PS4에서 시험하지 않았습니다.",
   rp_ctrl_mouse_speed: "마우스 속도",
   helper_newer_than_app: "PS4에서 이 앱(v{app})보다 최신인 헬퍼 v{helper}이(가) 실행 중입니다. 이 앱을 업데이트해 맞추세요.",
+  logs_tab_audit: "감사 로그",
+  audit_intro: "앱 엔진을 통한 모든 변경(업로드, 설치, 삭제, 전원, 설정)을 시간, PS4, 요청한 쪽, 결과와 함께 남깁니다. 작업만 기록하며 파일 내용은 남기지 않습니다.",
+  audit_empty: "아직 기록된 변경이 없습니다.",
+  audit_via_all: "전체",
+  audit_via_app: "이 앱",
+  audit_via_mcp: "AI 도우미",
+  audit_via_queue: "설치 목록",
+  audit_via_schedule: "예약",
+  audit_col_when: "시간",
+  audit_col_what: "작업",
+  audit_col_ps4: "PS4",
+  audit_col_who: "요청",
+  audit_col_result: "결과",
 };
 
 export default ko;

@@ -2710,6 +2710,19 @@ const zhCN: Translations = {
   rp_ctrl_mouse_aim_hint: "点击画面锁定鼠标：移动鼠标即右摇杆，左键为 R2，右键为 L2。按 Esc 释放鼠标。尚未在 PS4 上测试。",
   rp_ctrl_mouse_speed: "鼠标速度",
   helper_newer_than_app: "你的 PS4 运行的助手是 v{helper}，比此应用（v{app}）更新。请更新此应用以与之匹配。",
+  logs_tab_audit: "审计日志",
+  audit_intro: "通过应用引擎做出的每项更改：上传、安装、删除、电源和设置，以及时间、哪台 PS4、由谁发起和结果。只记录操作，不记录文件内容。",
+  audit_empty: "尚未记录任何更改。",
+  audit_via_all: "全部",
+  audit_via_app: "本应用",
+  audit_via_mcp: "AI 助手",
+  audit_via_queue: "安装列表",
+  audit_via_schedule: "计划任务",
+  audit_col_when: "时间",
+  audit_col_what: "操作",
+  audit_col_ps4: "PS4",
+  audit_col_who: "发起方",
+  audit_col_result: "结果",
 };
 
 export default zhCN;

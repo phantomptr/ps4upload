@@ -95,3 +95,29 @@ test("Activity › Stats sums up what ended and saves it as CSV", async ({ page 
   expect((await file).suggestedFilename()).toBe("ps4upload-activity.csv");
   expect(errors).toEqual([]);
 });
+
+test("Logs › Audit log lists changes and filters by who asked", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const now = Date.now();
+  await mockEngine(page, (path) =>
+    path === "/api/audit"
+      ? {
+          body: {
+            entries: [
+              { at_ms: now, method: "POST", path: "/api/ps4/fs/delete", addr: "192.0.2.10", via: "mcp", status: 200, ms: 40 },
+              { at_ms: now - 1000, method: "POST", path: "/api/queue", addr: "192.0.2.10", via: "app", status: 200, ms: 5 },
+            ],
+          },
+        }
+      : undefined,
+  );
+  await page.goto("/#/activity?tab=logs");
+  await page.getByRole("tab", { name: "Audit log" }).click();
+  const log = page.getByTestId("audit-log");
+  await expect(log.getByText("POST /api/ps4/fs/delete")).toBeVisible();
+  await log.getByRole("button", { name: "AI assistant" }).click();
+  await expect(log.getByText("POST /api/queue")).toBeHidden();
+  await expect(log.getByText("POST /api/ps4/fs/delete")).toBeVisible();
+  expect(errors).toEqual([]);
+});

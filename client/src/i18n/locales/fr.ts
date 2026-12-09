@@ -2710,6 +2710,19 @@ const fr: Translations = {
   rp_ctrl_mouse_aim_hint: "Cliquez sur l'image pour y verrouiller la souris : la bouger tourne le stick droit, le bouton gauche est R2 et le droit L2. Échap libère la souris. Pas encore essayé sur une PS4.",
   rp_ctrl_mouse_speed: "Vitesse de la souris",
   helper_newer_than_app: "Votre PS4 exécute l'assistant v{helper}, plus récent que cette application (v{app}). Mettez à jour cette application pour qu'elle corresponde.",
+  logs_tab_audit: "Journal d'audit",
+  audit_intro: "Chaque changement fait via le moteur de l'app : envois, installations, suppressions, alimentation et réglages, avec quand, sur quelle PS4, à la demande de qui et le résultat. Seule l'action est gardée, jamais le contenu d'un fichier.",
+  audit_empty: "Aucun changement enregistré pour l'instant.",
+  audit_via_all: "Tout",
+  audit_via_app: "Cette app",
+  audit_via_mcp: "Assistant IA",
+  audit_via_queue: "Liste d'installation",
+  audit_via_schedule: "Planification",
+  audit_col_when: "Quand",
+  audit_col_what: "Quoi",
+  audit_col_ps4: "PS4",
+  audit_col_who: "Demandé par",
+  audit_col_result: "Résultat",
 };
 
 export default fr;

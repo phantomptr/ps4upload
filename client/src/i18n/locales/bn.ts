@@ -2710,6 +2710,19 @@ const bn: Translations = {
   rp_ctrl_mouse_aim_hint: "ছবিতে ক্লিক করে মাউস আটকান: সরালে ডান স্টিক ঘোরে, বাম বোতাম R2 এবং ডান বোতাম L2। Esc চাপলে মাউস ছাড়া পায়। এখনও PS4-এ পরীক্ষা করা হয়নি।",
   rp_ctrl_mouse_speed: "মাউসের গতি",
   helper_newer_than_app: "আপনার PS4 হেল্পার v{helper} চালাচ্ছে, যা এই অ্যাপের (v{app}) চেয়ে নতুন। মেলাতে এই অ্যাপটি আপডেট করুন।",
+  logs_tab_audit: "অডিট লগ",
+  audit_intro: "অ্যাপের ইঞ্জিনের মাধ্যমে করা প্রতিটি পরিবর্তন: আপলোড, ইনস্টল, মুছে ফেলা, পাওয়ার ও সেটিংস, কখন, কোন PS4-এ, কে চেয়েছিল এবং কীভাবে শেষ হল। কেবল কাজটি রাখা হয়, ফাইলের বিষয়বস্তু নয়।",
+  audit_empty: "এখনও কোনো পরিবর্তন রেকর্ড হয়নি।",
+  audit_via_all: "সব",
+  audit_via_app: "এই অ্যাপ",
+  audit_via_mcp: "এআই সহকারী",
+  audit_via_queue: "ইনস্টল তালিকা",
+  audit_via_schedule: "সময়সূচি",
+  audit_col_when: "কখন",
+  audit_col_what: "কী",
+  audit_col_ps4: "PS4",
+  audit_col_who: "যে চেয়েছে",
+  audit_col_result: "ফল",
 };
 
 export default bn;

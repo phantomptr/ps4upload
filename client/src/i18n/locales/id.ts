@@ -2710,6 +2710,19 @@ const id: Translations = {
   rp_ctrl_mouse_aim_hint: "Klik gambar untuk mengunci mouse: menggerakkannya memutar stik kanan, tombol kiri R2 dan kanan L2. Esc melepas mouse. Belum dicoba di PS4.",
   rp_ctrl_mouse_speed: "Kecepatan mouse",
   helper_newer_than_app: "PS4 Anda menjalankan helper v{helper}, lebih baru dari aplikasi ini (v{app}). Perbarui aplikasi ini agar sesuai.",
+  logs_tab_audit: "Log audit",
+  audit_intro: "Setiap perubahan lewat mesin aplikasi: unggahan, pemasangan, penghapusan, daya, dan pengaturan, beserta waktu, PS4, siapa yang meminta, dan hasilnya. Hanya tindakannya yang disimpan, bukan isi file.",
+  audit_empty: "Belum ada perubahan tercatat.",
+  audit_via_all: "Semua",
+  audit_via_app: "Aplikasi ini",
+  audit_via_mcp: "Asisten AI",
+  audit_via_queue: "Daftar pemasangan",
+  audit_via_schedule: "Jadwal",
+  audit_col_when: "Kapan",
+  audit_col_what: "Apa",
+  audit_col_ps4: "PS4",
+  audit_col_who: "Diminta oleh",
+  audit_col_result: "Hasil",
 };
 
 export default id;

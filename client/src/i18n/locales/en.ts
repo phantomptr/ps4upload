@@ -2717,6 +2717,19 @@ const en: Translations = {
   rp_ctrl_mouse_aim_hint: "Click the picture to lock the mouse to it: moving it turns the right stick, the left button is R2 and the right button L2. Esc lets the mouse go. Not tried on a PS4 yet.",
   rp_ctrl_mouse_speed: "Mouse speed",
   helper_newer_than_app: "Your PS4 runs helper v{helper}, newer than this app (v{app}). Update this app to match it.",
+  logs_tab_audit: "Audit log",
+  audit_intro: "Every change made through the app's engine: uploads, installs, deletes, power and settings, with when, on which PS4, who asked and how it ended. Only the action is kept, never what was in a file.",
+  audit_empty: "No changes recorded yet.",
+  audit_via_all: "All",
+  audit_via_app: "This app",
+  audit_via_mcp: "AI assistant",
+  audit_via_queue: "Install list",
+  audit_via_schedule: "Schedule",
+  audit_col_when: "When",
+  audit_col_what: "What",
+  audit_col_ps4: "PS4",
+  audit_col_who: "Asked by",
+  audit_col_result: "Result",
 };
 
 export default en;

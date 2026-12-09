@@ -2710,6 +2710,19 @@ const hi: Translations = {
   rp_ctrl_mouse_aim_hint: "माउस को चित्र पर लॉक करने के लिए क्लिक करें: हिलाने से दायाँ स्टिक घूमता है, बायाँ बटन R2 और दायाँ L2 है। Esc से माउस छूटता है। अभी PS4 पर आज़माया नहीं गया।",
   rp_ctrl_mouse_speed: "माउस की गति",
   helper_newer_than_app: "आपका PS4 हेल्पर v{helper} चला रहा है, जो इस ऐप (v{app}) से नया है। उससे मेल खाने के लिए इस ऐप को अपडेट करें।",
+  logs_tab_audit: "ऑडिट लॉग",
+  audit_intro: "ऐप के इंजन से किया गया हर बदलाव: अपलोड, इंस्टॉल, हटाना, पावर और सेटिंग्स, कब, किस PS4 पर, किसने कहा और नतीजा क्या रहा। केवल काम रखा जाता है, फ़ाइल की सामग्री नहीं।",
+  audit_empty: "अभी तक कोई बदलाव दर्ज नहीं।",
+  audit_via_all: "सभी",
+  audit_via_app: "यह ऐप",
+  audit_via_mcp: "AI सहायक",
+  audit_via_queue: "इंस्टॉल सूची",
+  audit_via_schedule: "शेड्यूल",
+  audit_col_when: "कब",
+  audit_col_what: "क्या",
+  audit_col_ps4: "PS4",
+  audit_col_who: "किसने कहा",
+  audit_col_result: "नतीजा",
 };
 
 export default hi;

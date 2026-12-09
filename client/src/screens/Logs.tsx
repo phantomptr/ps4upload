@@ -19,14 +19,16 @@ import { Card, PageHeader } from "../components/Card";
 import { EmptyState, ErrorCard } from "../components";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { PS4Messages } from "../components/PS4Messages";
+import { AuditLog } from "../components/AuditLog";
 import { formatBytes } from "../lib/format";
 import { useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
 
-type Tab = "engine" | HelperLogFile | "kernel" | "messages";
+type Tab = "engine" | "audit" | HelperLogFile | "kernel" | "messages";
 
 const TABS: { id: Tab; key: string }[] = [
   { id: "engine", key: "logs_tab_engine" },
+  { id: "audit", key: "logs_tab_audit" },
   { id: "startup", key: "logs_tab_startup" },
   { id: "stderr", key: "logs_tab_stderr" },
   { id: "events", key: "logs_tab_events" },
@@ -80,6 +82,8 @@ export default function Logs() {
       </div>
       {tab === "engine" ? (
         <EngineLog />
+      ) : tab === "audit" ? (
+        <AuditLog />
       ) : ps4 ? (
         <>
           <ConsoleLine name={ps4.name} addr={ps4.addr} />

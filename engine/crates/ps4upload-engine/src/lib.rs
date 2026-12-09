@@ -12,6 +12,7 @@
 pub mod accounts;
 pub mod api;
 pub mod archives;
+pub mod audit;
 pub mod browser_upload;
 pub mod bugreport;
 pub mod captures;
@@ -587,6 +588,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/queue/{id}/resume", post(queue::resume))
         .route("/api/queue/{id}/remove", post(queue::remove))
         .route("/api/queue/{id}/move", post(queue::move_item))
+        .route("/api/audit", get(audit::list))
         .with_state(state);
     // Network sources (sources/): saved servers to browse and install from.
     let api = api
@@ -622,6 +624,9 @@ pub fn router(state: AppState) -> Router {
             "/api/sources/fetch/{id}/cancel",
             post(sources::fetch::cancel),
         );
+    // Every change through the API goes in the audit log, whoever asked (audit.rs).
+    audit::install(data_dir.as_deref());
+    let api = api.layer(axum::middleware::from_fn(audit::record));
     // The queue's items call the API as it stands here (attached once, by the first router).
     queue.attach(api.clone(), transfers);
     schedules.attach(api.clone());

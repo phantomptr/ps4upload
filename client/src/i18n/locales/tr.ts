@@ -2710,6 +2710,19 @@ const tr: Translations = {
   rp_ctrl_mouse_aim_hint: "Fareyi resme kilitlemek için resme tıkla: hareket sağ çubuğu çevirir, sol tuş R2, sağ tuş L2'dir. Esc fareyi bırakır. Henüz bir PS4'te denenmedi.",
   rp_ctrl_mouse_speed: "Fare hızı",
   helper_newer_than_app: "PS4'iniz bu uygulamadan (v{app}) daha yeni olan v{helper} yardımcısını çalıştırıyor. Uyması için bu uygulamayı güncelleyin.",
+  logs_tab_audit: "Denetim günlüğü",
+  audit_intro: "Uygulamanın motoruyla yapılan her değişiklik: yüklemeler, kurulumlar, silmeler, güç ve ayarlar; ne zaman, hangi PS4'te, kimin istediği ve nasıl bittiği. Yalnızca işlem tutulur, dosya içeriği asla.",
+  audit_empty: "Henüz kaydedilmiş değişiklik yok.",
+  audit_via_all: "Tümü",
+  audit_via_app: "Bu uygulama",
+  audit_via_mcp: "Yapay zekâ asistanı",
+  audit_via_queue: "Kurulum listesi",
+  audit_via_schedule: "Zamanlama",
+  audit_col_when: "Ne zaman",
+  audit_col_what: "Ne",
+  audit_col_ps4: "PS4",
+  audit_col_who: "İsteyen",
+  audit_col_result: "Sonuç",
 };
 
 export default tr;

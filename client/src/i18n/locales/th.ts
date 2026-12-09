@@ -2710,6 +2710,19 @@ const th: Translations = {
   rp_ctrl_mouse_aim_hint: "คลิกภาพเพื่อล็อกเมาส์: ขยับเมาส์จะหมุนสติ๊กขวา ปุ่มซ้ายคือ R2 ปุ่มขวาคือ L2 กด Esc เพื่อปล่อยเมาส์ ยังไม่ได้ลองบน PS4",
   rp_ctrl_mouse_speed: "ความเร็วเมาส์",
   helper_newer_than_app: "PS4 ของคุณใช้ตัวช่วย v{helper} ซึ่งใหม่กว่าแอปนี้ (v{app}) อัปเดตแอปนี้ให้ตรงกัน",
+  logs_tab_audit: "บันทึกการตรวจสอบ",
+  audit_intro: "ทุกการเปลี่ยนแปลงผ่านเอนจินของแอป: อัปโหลด ติดตั้ง ลบ พลังงาน และการตั้งค่า พร้อมเวลา PS4 ผู้สั่ง และผลลัพธ์ เก็บเฉพาะการกระทำ ไม่เก็บเนื้อหาไฟล์",
+  audit_empty: "ยังไม่มีการเปลี่ยนแปลงที่บันทึก",
+  audit_via_all: "ทั้งหมด",
+  audit_via_app: "แอปนี้",
+  audit_via_mcp: "ผู้ช่วย AI",
+  audit_via_queue: "รายการติดตั้ง",
+  audit_via_schedule: "กำหนดเวลา",
+  audit_col_when: "เมื่อ",
+  audit_col_what: "อะไร",
+  audit_col_ps4: "PS4",
+  audit_col_who: "ผู้สั่ง",
+  audit_col_result: "ผลลัพธ์",
 };
 
 export default th;

@@ -2710,6 +2710,19 @@ const fa: Translations = {
   rp_ctrl_mouse_aim_hint: "برای قفل کردن ماوس روی تصویر کلیک کنید: حرکت آن استیک راست را می‌چرخاند، دکمهٔ چپ R2 و راست L2 است. Esc ماوس را آزاد می‌کند. هنوز روی PS4 آزمایش نشده است.",
   rp_ctrl_mouse_speed: "سرعت ماوس",
   helper_newer_than_app: "PS4 شما کمک‌یار v{helper} را اجرا می‌کند که از این برنامه (v{app}) جدیدتر است. این برنامه را به‌روزرسانی کنید تا با آن هماهنگ شود.",
+  logs_tab_audit: "گزارش تغییرات",
+  audit_intro: "هر تغییری که از طریق موتور برنامه انجام شد: آپلود، نصب، حذف، روشن/خاموش و تنظیمات، با زمان، PS4، درخواست‌کننده و نتیجه. فقط خود کار ذخیره می‌شود، نه محتوای فایل‌ها.",
+  audit_empty: "هنوز تغییری ثبت نشده است.",
+  audit_via_all: "همه",
+  audit_via_app: "این برنامه",
+  audit_via_mcp: "دستیار هوش مصنوعی",
+  audit_via_queue: "فهرست نصب",
+  audit_via_schedule: "زمان‌بندی",
+  audit_col_when: "زمان",
+  audit_col_what: "چه",
+  audit_col_ps4: "PS4",
+  audit_col_who: "درخواست‌کننده",
+  audit_col_result: "نتیجه",
 };
 
 export default fa;

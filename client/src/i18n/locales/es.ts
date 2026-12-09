@@ -2710,6 +2710,19 @@ const es: Translations = {
   rp_ctrl_mouse_aim_hint: "Haz clic en la imagen para fijar el ratón: moverlo mueve el stick derecho, el botón izquierdo es R2 y el derecho L2. Esc suelta el ratón. Aún no probado en una PS4.",
   rp_ctrl_mouse_speed: "Velocidad del ratón",
   helper_newer_than_app: "Tu PS4 ejecuta el ayudante v{helper}, más nuevo que esta app (v{app}). Actualiza esta app para que coincida.",
+  logs_tab_audit: "Registro de auditoría",
+  audit_intro: "Cada cambio hecho a través del motor de la app: subidas, instalaciones, borrados, energía y ajustes, con cuándo, en qué PS4, quién lo pidió y cómo terminó. Solo se guarda la acción, nunca el contenido de un archivo.",
+  audit_empty: "Aún no hay cambios registrados.",
+  audit_via_all: "Todo",
+  audit_via_app: "Esta app",
+  audit_via_mcp: "Asistente de IA",
+  audit_via_queue: "Lista de instalación",
+  audit_via_schedule: "Programación",
+  audit_col_when: "Cuándo",
+  audit_col_what: "Qué",
+  audit_col_ps4: "PS4",
+  audit_col_who: "Pedido por",
+  audit_col_result: "Resultado",
 };
 
 export default es;

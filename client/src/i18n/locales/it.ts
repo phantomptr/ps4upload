@@ -2710,6 +2710,19 @@ const it: Translations = {
   rp_ctrl_mouse_aim_hint: "Fai clic sull'immagine per bloccarvi il mouse: muoverlo gira la levetta destra, il tasto sinistro è R2 e il destro L2. Esc rilascia il mouse. Non ancora provato su una PS4.",
   rp_ctrl_mouse_speed: "Velocità del mouse",
   helper_newer_than_app: "La tua PS4 usa l'helper v{helper}, più recente di questa app (v{app}). Aggiorna questa app per allinearla.",
+  logs_tab_audit: "Registro modifiche",
+  audit_intro: "Ogni modifica fatta tramite il motore dell'app: caricamenti, installazioni, eliminazioni, alimentazione e impostazioni, con quando, su quale PS4, chi l'ha chiesta e com'è finita. Si tiene solo l'azione, mai il contenuto di un file.",
+  audit_empty: "Nessuna modifica registrata finora.",
+  audit_via_all: "Tutto",
+  audit_via_app: "Questa app",
+  audit_via_mcp: "Assistente IA",
+  audit_via_queue: "Elenco installazioni",
+  audit_via_schedule: "Pianificazione",
+  audit_col_when: "Quando",
+  audit_col_what: "Cosa",
+  audit_col_ps4: "PS4",
+  audit_col_who: "Chiesto da",
+  audit_col_result: "Esito",
 };
 
 export default it;

@@ -2710,6 +2710,19 @@ const ja: Translations = {
   rp_ctrl_mouse_aim_hint: "画像をクリックするとマウスが固定されます。動かすと右スティック、左ボタンは R2、右ボタンは L2。Esc で解除。PS4 ではまだ試していません。",
   rp_ctrl_mouse_speed: "マウスの速さ",
   helper_newer_than_app: "PS4 ではこのアプリ（v{app}）より新しいヘルパー v{helper} が動いています。合わせてこのアプリを更新してください。",
+  logs_tab_audit: "監査ログ",
+  audit_intro: "アプリのエンジン経由の変更（アップロード、インストール、削除、電源、設定）を、日時・PS4・依頼元・結果とともに記録します。記録するのは操作だけで、ファイルの中身は残しません。",
+  audit_empty: "記録された変更はまだありません。",
+  audit_via_all: "すべて",
+  audit_via_app: "このアプリ",
+  audit_via_mcp: "AI アシスタント",
+  audit_via_queue: "インストール一覧",
+  audit_via_schedule: "スケジュール",
+  audit_col_when: "日時",
+  audit_col_what: "操作",
+  audit_col_ps4: "PS4",
+  audit_col_who: "依頼元",
+  audit_col_result: "結果",
 };
 
 export default ja;

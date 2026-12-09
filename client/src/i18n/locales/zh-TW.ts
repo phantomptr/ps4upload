@@ -2710,6 +2710,19 @@ const zhTW: Translations = {
   rp_ctrl_mouse_aim_hint: "點擊畫面鎖定滑鼠：移動滑鼠即右搖桿，左鍵為 R2，右鍵為 L2。按 Esc 釋放滑鼠。尚未在 PS4 上測試。",
   rp_ctrl_mouse_speed: "滑鼠速度",
   helper_newer_than_app: "你的 PS4 執行的助手是 v{helper}，比此應用程式（v{app}）更新。請更新此應用程式以與之配合。",
+  logs_tab_audit: "稽核記錄",
+  audit_intro: "透過應用程式引擎做出的每項變更：上傳、安裝、刪除、電源和設定，以及時間、哪台 PS4、由誰發起和結果。只記錄操作，不記錄檔案內容。",
+  audit_empty: "尚未記錄任何變更。",
+  audit_via_all: "全部",
+  audit_via_app: "本應用程式",
+  audit_via_mcp: "AI 助理",
+  audit_via_queue: "安裝清單",
+  audit_via_schedule: "排程",
+  audit_col_when: "時間",
+  audit_col_what: "操作",
+  audit_col_ps4: "PS4",
+  audit_col_who: "發起方",
+  audit_col_result: "結果",
 };
 
 export default zhTW;

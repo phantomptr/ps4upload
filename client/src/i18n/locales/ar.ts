@@ -2710,6 +2710,19 @@ const ar: Translations = {
   rp_ctrl_mouse_aim_hint: "انقر الصورة لتثبيت الفأرة عليها: تحريكها يحرك العصا اليمنى، والزر الأيسر R2 والأيمن L2. Esc يحرر الفأرة. لم يُجرَّب على PS4 بعد.",
   rp_ctrl_mouse_speed: "سرعة الفأرة",
   helper_newer_than_app: "يشغّل PS4 المساعد v{helper}، وهو أحدث من هذا التطبيق (v{app}). حدّث هذا التطبيق ليتوافق معه.",
+  logs_tab_audit: "سجل التدقيق",
+  audit_intro: "كل تغيير أُجري عبر محرك التطبيق: الرفع والتثبيت والحذف والطاقة والإعدادات، مع الوقت وجهاز PS4 ومن طلبه وكيف انتهى. يُحفظ الإجراء فقط، لا محتوى الملفات.",
+  audit_empty: "لم تُسجَّل تغييرات بعد.",
+  audit_via_all: "الكل",
+  audit_via_app: "هذا التطبيق",
+  audit_via_mcp: "مساعد ذكاء اصطناعي",
+  audit_via_queue: "قائمة التثبيت",
+  audit_via_schedule: "جدول",
+  audit_col_when: "متى",
+  audit_col_what: "ماذا",
+  audit_col_ps4: "PS4",
+  audit_col_who: "بطلب من",
+  audit_col_result: "النتيجة",
 };
 
 export default ar;

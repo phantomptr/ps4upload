@@ -3302,19 +3302,44 @@ async fn a_browser_upload_is_staged_for_the_engine() {
         .join("Game/sce_sys/param.sfo")
         .is_file());
 
-    let (code, _) = post(
-        a,
-        &format!("/api/upload/stage?upload_id={id}&relpath=../../x"),
-        "x",
-        b"x",
-    )
-    .await;
-    assert_eq!(code, 400);
-    let (code, _) = post(a, "/api/upload/stage?upload_id=nothere", "x", b"x").await;
-    assert_eq!(code, 400);
+    // Refused before any of the body is read: sent without one, so the early answer is not lost
+    // to a reset over unread bytes.
+    for path in [
+        format!("/api/upload/stage?upload_id={id}&relpath=../../x"),
+        "/api/upload/stage?upload_id=nothere".to_string(),
+    ] {
+        let (code, _, _) = raw(a, "POST", &path, b"").await;
+        assert_eq!(code, 400, "{path}");
+    }
 
     let (code, _) = req(a, "DELETE", &format!("/api/upload/stage/{id}"), b"").await;
     assert_eq!(code, 200);
     assert!(!data.join("uploads").join(&id).exists());
     let _ = std::fs::remove_dir_all(&data);
+}
+
+/// A change through the API lands in the audit log with its PS4 and who asked; a read does not.
+#[tokio::test]
+async fn changes_are_kept_in_the_audit_log() {
+    let a = start(state(None)).await;
+    let _ = req(
+        a,
+        "POST",
+        "/api/ps4/fs/mkdir",
+        br#"{"addr":"192.0.2.77","path":"/data/audit-test"}"#,
+    )
+    .await;
+    let _ = req(a, "GET", "/api/ps4/fs/list?addr=192.0.2.77&path=/data", b"").await;
+    let (code, v) = req(a, "GET", "/api/audit?limit=2000", b"").await;
+    assert_eq!(code, 200);
+    let mine: Vec<&serde_json::Value> = v["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["addr"] == "192.0.2.77")
+        .collect();
+    assert_eq!(mine.len(), 1, "{v}");
+    assert_eq!(mine[0]["path"], "/api/ps4/fs/mkdir");
+    assert_eq!(mine[0]["method"], "POST");
+    assert_eq!(mine[0]["via"], "app");
 }

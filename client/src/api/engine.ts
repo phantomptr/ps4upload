@@ -3659,6 +3659,39 @@ export async function listLocalDir(
   return { path: str(json, "path") ?? path, parent: str(json, "parent") ?? null, entries, truncated: json.truncated === true };
 }
 
+/** One change the API made: when, what, on which PS4, who asked, how it ended. */
+export interface AuditEntry {
+  atMs: number;
+  method: string;
+  path: string;
+  addr?: string;
+  /** "app", "mcp" (an AI assistant), "queue" or "schedule". */
+  via: string;
+  status: number;
+  ms: number;
+}
+
+/** The audit log, newest first. */
+export async function getAuditLog(limit = 500, opts?: RequestOptions): Promise<AuditEntry[]> {
+  const json = obj(await request(`/api/audit?limit=${limit}`, opts));
+  const out: AuditEntry[] = [];
+  for (const v of Array.isArray(json.entries) ? json.entries : []) {
+    const o = obj(v);
+    const path = str(o, "path");
+    if (!path) continue;
+    out.push({
+      atMs: num(o.at_ms),
+      method: str(o, "method") ?? "",
+      path,
+      addr: str(o, "addr"),
+      via: str(o, "via") ?? "app",
+      status: num(o.status),
+      ms: num(o.ms),
+    });
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------- Copy, move, permissions, text files
 
 /** A copy (or a move to another drive) runs as a job on the PS4 (`listJobs` follows it); a move

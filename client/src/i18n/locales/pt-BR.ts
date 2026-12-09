@@ -2710,6 +2710,19 @@ const ptBR: Translations = {
   rp_ctrl_mouse_aim_hint: "Clique na imagem para prender o mouse: movê-lo gira o analógico direito, o botão esquerdo é R2 e o direito L2. Esc solta o mouse. Ainda não testado em um PS4.",
   rp_ctrl_mouse_speed: "Velocidade do mouse",
   helper_newer_than_app: "Seu PS4 executa o auxiliar v{helper}, mais novo que este app (v{app}). Atualize este app para combinar.",
+  logs_tab_audit: "Registro de auditoria",
+  audit_intro: "Cada mudança feita pelo motor do app: envios, instalações, exclusões, energia e configurações, com quando, em qual PS4, quem pediu e como terminou. Só a ação é guardada, nunca o conteúdo de um arquivo.",
+  audit_empty: "Nenhuma mudança registrada ainda.",
+  audit_via_all: "Tudo",
+  audit_via_app: "Este app",
+  audit_via_mcp: "Assistente de IA",
+  audit_via_queue: "Lista de instalação",
+  audit_via_schedule: "Agendamento",
+  audit_col_when: "Quando",
+  audit_col_what: "O quê",
+  audit_col_ps4: "PS4",
+  audit_col_who: "Pedido por",
+  audit_col_result: "Resultado",
 };
 
 export default ptBR;

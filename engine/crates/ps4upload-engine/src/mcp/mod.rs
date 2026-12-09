@@ -122,7 +122,8 @@ impl McpState {
         let mut builder = Request::builder()
             .method(method)
             .uri(with_query(path, query))
-            .header(header::HOST, caller.host.clone());
+            .header(header::HOST, caller.host.clone())
+            .header(crate::audit::VIA_HEADER, "mcp");
         let request_body = match body {
             Some(json) => {
                 builder = builder.header(header::CONTENT_TYPE, "application/json");

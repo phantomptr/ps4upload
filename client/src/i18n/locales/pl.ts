@@ -2710,6 +2710,19 @@ const pl: Translations = {
   rp_ctrl_mouse_aim_hint: "Kliknij obraz, by przypiąć do niego mysz: ruch obraca prawą gałkę, lewy przycisk to R2, prawy L2. Esc zwalnia mysz. Jeszcze nie testowane na PS4.",
   rp_ctrl_mouse_speed: "Szybkość myszy",
   helper_newer_than_app: "Twoje PS4 ma pomocnika v{helper}, nowszego niż ta aplikacja (v{app}). Zaktualizuj aplikację, aby pasowała.",
+  logs_tab_audit: "Dziennik zmian",
+  audit_intro: "Każda zmiana wykonana przez silnik aplikacji: wysyłanie, instalacje, usuwanie, zasilanie i ustawienia, z czasem, PS4, zlecającym i wynikiem. Zapisywana jest tylko czynność, nigdy zawartość pliku.",
+  audit_empty: "Nie zapisano jeszcze zmian.",
+  audit_via_all: "Wszystko",
+  audit_via_app: "Ta aplikacja",
+  audit_via_mcp: "Asystent AI",
+  audit_via_queue: "Lista instalacji",
+  audit_via_schedule: "Harmonogram",
+  audit_col_when: "Kiedy",
+  audit_col_what: "Co",
+  audit_col_ps4: "PS4",
+  audit_col_who: "Zlecił",
+  audit_col_result: "Wynik",
 };
 
 export default pl;

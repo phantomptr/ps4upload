@@ -2710,6 +2710,19 @@ const de: Translations = {
   rp_ctrl_mouse_aim_hint: "Klick auf das Bild, um die Maus daran zu binden: Bewegen dreht den rechten Stick, die linke Taste ist R2, die rechte L2. Esc gibt die Maus frei. Noch nicht auf einer PS4 getestet.",
   rp_ctrl_mouse_speed: "Mausgeschwindigkeit",
   helper_newer_than_app: "Deine PS4 nutzt Helfer v{helper}, neuer als diese App (v{app}). Aktualisiere diese App passend dazu.",
+  logs_tab_audit: "Änderungsprotokoll",
+  audit_intro: "Jede Änderung über die Engine der App: Uploads, Installationen, Löschungen, Energie und Einstellungen, mit Zeit, PS4, Auftraggeber und Ergebnis. Nur die Aktion wird gespeichert, nie Dateiinhalte.",
+  audit_empty: "Noch keine Änderungen erfasst.",
+  audit_via_all: "Alle",
+  audit_via_app: "Diese App",
+  audit_via_mcp: "KI-Assistent",
+  audit_via_queue: "Installationsliste",
+  audit_via_schedule: "Zeitplan",
+  audit_col_when: "Wann",
+  audit_col_what: "Was",
+  audit_col_ps4: "PS4",
+  audit_col_who: "Ausgelöst von",
+  audit_col_result: "Ergebnis",
 };
 
 export default de;

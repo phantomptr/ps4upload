@@ -2710,6 +2710,19 @@ const hu: Translations = {
   rp_ctrl_mouse_aim_hint: "Kattints a képre az egér rögzítéséhez: mozgatva a jobb kart forgatja, a bal gomb R2, a jobb L2. Az Esc elengedi az egeret. PS4-en még nincs kipróbálva.",
   rp_ctrl_mouse_speed: "Egérsebesség",
   helper_newer_than_app: "A PS4-öd a v{helper} segédprogramot futtatja, amely újabb ennél az alkalmazásnál (v{app}). Frissítsd az alkalmazást, hogy egyezzen vele.",
+  logs_tab_audit: "Változásnapló",
+  audit_intro: "Minden változás, amit az alkalmazás motorja végzett: feltöltés, telepítés, törlés, energia és beállítások, mikor, melyik PS4-en, ki kérte és hogyan végződött. Csak a művelet marad meg, fájltartalom soha.",
+  audit_empty: "Még nincs rögzített változás.",
+  audit_via_all: "Mind",
+  audit_via_app: "Ez az alkalmazás",
+  audit_via_mcp: "MI-asszisztens",
+  audit_via_queue: "Telepítési lista",
+  audit_via_schedule: "Ütemezés",
+  audit_col_when: "Mikor",
+  audit_col_what: "Mi",
+  audit_col_ps4: "PS4",
+  audit_col_who: "Kérte",
+  audit_col_result: "Eredmény",
 };
 
 export default hu;
