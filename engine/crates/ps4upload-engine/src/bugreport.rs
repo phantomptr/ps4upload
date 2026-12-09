@@ -581,7 +581,10 @@ mod tests {
             shot("text.png", enc(b"not a picture")),
             shot("bad", "%%%".to_string()),
             shot("j.jpg", format!("data:image/jpeg;base64,{}", enc(&jpg))),
-            shot("big.png", enc(&[png.clone(), vec![0; SCREENSHOT_MAX_BYTES]].concat())),
+            shot(
+                "big.png",
+                enc(&[png.clone(), vec![0; SCREENSHOT_MAX_BYTES]].concat()),
+            ),
         ];
         let out = screenshot_files(&list);
         let names: Vec<_> = out.iter().map(|(n, _)| n.as_str()).collect();
