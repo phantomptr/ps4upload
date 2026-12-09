@@ -2637,6 +2637,9 @@ const ko: Translations = {
   rp_mute: "음소거",
   rp_unmute: "소리 켜기",
   rp_fps_label: "초당 {fps}장",
+  update_install_on_quit_label: "종료할 때 업데이트 설치",
+  update_install_on_quit_armed: "또는 PS4Upload를 종료하세요. 그때 v{version}이(가) 설치되고 앱은 닫힌 채로 있습니다.",
+  update_install_on_quit_hint: "자동 확인이 켜져 있으면 새 릴리스를 백그라운드에서 내려받아 PS4Upload를 종료할 때 설치하며, 앱은 닫힌 채로 있습니다. 종료하면 진행 중인 업로드가 멈추므로 끝난 뒤 종료하세요.",
 };
 
 export default ko;

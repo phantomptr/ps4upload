@@ -11,6 +11,8 @@ type Install = { state: "idle" | "none" | "failed" | "busy" | "android-permissio
 const CHANNEL_KEY = "ps4upload.update.channel";
 const AUTO_CHECK_KEY = "ps4upload.update.autoCheck";
 const SKIPPED_KEY = "ps4upload.update.skipped";
+// Download an update in the background and install it when the app quits. On unless turned off.
+const ON_QUIT_KEY = "ps4upload.update.installOnQuit";
 const CHECK_INTERVAL = 24 * 60 * 60 * 1000;
 const CHECK_RETRY = 5 * 60 * 1000;
 let request = 0;
@@ -29,6 +31,23 @@ interface AppUpdates {
   setAutoCheck: (enabled: boolean) => void;
   checkNow: (refresh?: boolean) => Promise<void>;
   installNow: () => Promise<void>;
+  /** Install a downloaded update when the app quits (desktop, Latest releases). */
+  installOnQuit: boolean;
+  setInstallOnQuit: (on: boolean) => void;
+  /** The version downloaded and waiting for the app to quit, or null. */
+  armed: string | null;
+}
+
+/** Whether to download `latest` now to install it on quit: a newer stable release, not skipped,
+ *  on a computer, with the setting on and nothing armed for it yet. */
+export function wantsArming(
+  s: Pick<AppUpdates, "check" | "skipped" | "installOnQuit" | "armed" | "channel">,
+  canInstall: boolean,
+): string | null {
+  if (!canInstall || !s.installOnQuit || s.channel !== "stable") return null;
+  if (s.check.state !== "done" || s.check.result.prerelease) return null;
+  const v = updateWaiting(s);
+  return v && v !== s.armed ? v : null;
 }
 
 export function installingUpdate(install: Install): boolean {
@@ -43,11 +62,20 @@ export const useAppUpdates = create<AppUpdates>((set, get) => ({
   autoCheck: safeGetItem(AUTO_CHECK_KEY) !== "0",
   checkedAt: 0,
   skipped: safeGetItem(SKIPPED_KEY),
+  installOnQuit: safeGetItem(ON_QUIT_KEY) !== "0",
+  armed: null,
+  setInstallOnQuit: (on) => {
+    safeSetItem(ON_QUIT_KEY, on ? "1" : "0");
+    set({ installOnQuit: on });
+    if (on) void armIfWanted();
+    else void disarm();
+  },
   skipVersion: () => {
     const { check } = get();
     if (check.state !== "done" || !check.result.latest) return;
     safeSetItem(SKIPPED_KEY, check.result.latest);
     set({ skipped: check.result.latest });
+    if (get().armed === check.result.latest) void disarm();
   },
   setChannel: (channel) => {
     if (channel === get().channel || installingUpdate(get().install)) return;
@@ -70,7 +98,10 @@ export const useAppUpdates = create<AppUpdates>((set, get) => ({
     set({ check: { state: "checking" }, install: { state: "idle" } });
     try {
       const result = await checkForUpdate(refresh, { quiet: !refresh }, channel);
-      if (id === request) set({ check: { state: "done", result }, checkedAt: Date.now() });
+      if (id === request) {
+        set({ check: { state: "done", result }, checkedAt: Date.now() });
+        void armIfWanted();
+      }
     } catch {
       if (id === request) set({ check: { state: "error" }, checkedAt: Date.now() });
     }
@@ -141,4 +172,31 @@ export function useUpdateChecks(): void {
       document.removeEventListener("visibilitychange", check);
     };
   }, []);
+}
+
+/** Downloads a waiting update to install on quit (the desktop shell keeps it). Quiet on failure:
+ *  the row's Install and restart still works. */
+async function armIfWanted(): Promise<void> {
+  const { canInstallUpdates } = await import("../lib/appUpdate");
+  const version = wantsArming(useAppUpdates.getState(), canInstallUpdates());
+  if (!version) return;
+  try {
+    const { invoke } = await import("@tauri-apps/api/core");
+    const ok = await invoke<boolean>("update_arm_on_quit", { version });
+    if (ok) useAppUpdates.setState({ armed: version });
+  } catch {
+    // Offline or not signed for this copy: nothing armed.
+  }
+}
+
+async function disarm(): Promise<void> {
+  useAppUpdates.setState({ armed: null });
+  const { canInstallUpdates } = await import("../lib/appUpdate");
+  if (!canInstallUpdates()) return;
+  try {
+    const { invoke } = await import("@tauri-apps/api/core");
+    await invoke("update_disarm_on_quit");
+  } catch {
+    // Nothing held.
+  }
 }

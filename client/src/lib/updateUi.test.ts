@@ -68,3 +68,21 @@ describe("user information backup", () => {
     expect(userInfoFileName("Living room", new Date("2026-12-09T10:00:00Z"))).toBe("ps4upload-users-Living-room-2026-12-09.txt");
   });
 });
+
+import { wantsArming } from "../state/appUpdates";
+describe("install on quit", () => {
+  const done = (latest: string, prerelease = false) =>
+    ({ state: "done", result: { newer: true, latest, prerelease } }) as unknown as Parameters<typeof wantsArming>[0]["check"];
+  const base = { skipped: null, installOnQuit: true, armed: null, channel: "stable" as const };
+  it("downloads a newer stable release on a computer", () => {
+    expect(wantsArming({ ...base, check: done("0.0.6") }, true)).toBe("0.0.6");
+  });
+  it("does nothing off a computer, with the setting off, for a skipped, a test or an armed version", () => {
+    expect(wantsArming({ ...base, check: done("0.0.6") }, false)).toBeNull();
+    expect(wantsArming({ ...base, installOnQuit: false, check: done("0.0.6") }, true)).toBeNull();
+    expect(wantsArming({ ...base, skipped: "0.0.6", check: done("0.0.6") }, true)).toBeNull();
+    expect(wantsArming({ ...base, check: done("0.0.6", true) }, true)).toBeNull();
+    expect(wantsArming({ ...base, channel: "prerelease", check: done("0.0.6") }, true)).toBeNull();
+    expect(wantsArming({ ...base, armed: "0.0.6", check: done("0.0.6") }, true)).toBeNull();
+  });
+});

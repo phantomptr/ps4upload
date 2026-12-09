@@ -2637,6 +2637,9 @@ const de: Translations = {
   rp_mute: "Stummschalten",
   rp_unmute: "Ton einschalten",
   rp_fps_label: "{fps} Bilder pro Sekunde",
+  update_install_on_quit_label: "Updates beim Beenden installieren",
+  update_install_on_quit_armed: "Oder beende PS4Upload: v{version} wird dann installiert, und die App bleibt geschlossen.",
+  update_install_on_quit_hint: "Mit automatischer Prüfung lädt eine neue Version im Hintergrund und wird beim Beenden von PS4Upload installiert; die App bleibt geschlossen. Beenden stoppt laufende Uploads, also beende erst, wenn sie fertig sind.",
 };
 
 export default de;

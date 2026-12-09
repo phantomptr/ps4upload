@@ -2637,6 +2637,9 @@ const ja: Translations = {
   rp_mute: "ミュート",
   rp_unmute: "音を出す",
   rp_fps_label: "毎秒 {fps} 枚",
+  update_install_on_quit_label: "終了時にアップデートをインストール",
+  update_install_on_quit_armed: "または PS4Upload を終了してください：そのときに v{version} がインストールされ、アプリは閉じたままです。",
+  update_install_on_quit_hint: "自動確認がオンなら、新しいリリースをバックグラウンドでダウンロードし、PS4Upload の終了時にインストールします。アプリは閉じたままです。終了すると実行中のアップロードは止まるので、終わってから終了してください。",
 };
 
 export default ja;

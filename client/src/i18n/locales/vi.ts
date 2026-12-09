@@ -2637,6 +2637,9 @@ const vi: Translations = {
   rp_mute: "Tắt tiếng",
   rp_unmute: "Bật âm thanh",
   rp_fps_label: "{fps} hình mỗi giây",
+  update_install_on_quit_label: "Cài bản cập nhật khi thoát",
+  update_install_on_quit_armed: "Hoặc thoát PS4Upload: khi đó v{version} được cài và ứng dụng vẫn đóng.",
+  update_install_on_quit_hint: "Khi bật tự kiểm tra, bản mới được tải ở chế độ nền và cài khi bạn thoát PS4Upload; ứng dụng vẫn đóng. Thoát sẽ dừng các lượt tải lên đang chạy, nên hãy thoát khi chúng xong.",
 };
 
 export default vi;

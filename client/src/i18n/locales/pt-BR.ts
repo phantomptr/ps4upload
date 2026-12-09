@@ -2637,6 +2637,9 @@ const ptBR: Translations = {
   rp_mute: "Silenciar",
   rp_unmute: "Ligar o som",
   rp_fps_label: "{fps} imagens por segundo",
+  update_install_on_quit_label: "Instalar atualizações ao sair",
+  update_install_on_quit_armed: "Ou saia do PS4Upload: a v{version} é instalada então, e o app continua fechado.",
+  update_install_on_quit_hint: "Com a verificação automática ligada, uma nova versão é baixada em segundo plano e instalada quando você fecha o PS4Upload; o app continua fechado. Fechar interrompe os envios em andamento, então feche quando terminarem.",
 };
 
 export default ptBR;

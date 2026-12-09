@@ -2637,6 +2637,9 @@ const fr: Translations = {
   rp_mute: "Couper le son",
   rp_unmute: "Remettre le son",
   rp_fps_label: "{fps} images par seconde",
+  update_install_on_quit_label: "Installer les mises à jour en quittant",
+  update_install_on_quit_armed: "Ou quittez PS4Upload : la v{version} est alors installée et l'app reste fermée.",
+  update_install_on_quit_hint: "Avec la vérification automatique, une nouvelle version se télécharge en arrière-plan et s'installe quand vous quittez PS4Upload ; l'app reste fermée. Quitter arrête les envois en cours : quittez une fois qu'ils sont finis.",
 };
 
 export default fr;

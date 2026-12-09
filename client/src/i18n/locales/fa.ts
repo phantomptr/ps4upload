@@ -2637,6 +2637,9 @@ const fa: Translations = {
   rp_mute: "بی‌صدا",
   rp_unmute: "روشن کردن صدا",
   rp_fps_label: "{fps} تصویر در ثانیه",
+  update_install_on_quit_label: "نصب به‌روزرسانی‌ها هنگام خروج",
+  update_install_on_quit_armed: "یا از PS4Upload خارج شوید: آن‌گاه v{version} نصب می‌شود و برنامه بسته می‌ماند.",
+  update_install_on_quit_hint: "با روشن بودن بررسی خودکار، نسخهٔ جدید در پس‌زمینه دانلود و هنگام بستن PS4Upload نصب می‌شود و برنامه بسته می‌ماند. بستن، آپلودهای در حال اجرا را متوقف می‌کند؛ پس بعد از پایانشان ببندید.",
 };
 
 export default fa;

@@ -2637,6 +2637,9 @@ const pl: Translations = {
   rp_mute: "Wycisz",
   rp_unmute: "Włącz dźwięk",
   rp_fps_label: "{fps} klatek na sekundę",
+  update_install_on_quit_label: "Instaluj aktualizacje przy zamykaniu",
+  update_install_on_quit_armed: "Albo zamknij PS4Upload: wtedy zainstaluje się v{version}, a aplikacja pozostanie zamknięta.",
+  update_install_on_quit_hint: "Przy automatycznym sprawdzaniu nowa wersja pobiera się w tle i instaluje przy zamknięciu PS4Upload; aplikacja pozostaje zamknięta. Zamknięcie przerywa trwające wysyłanie, więc zamknij ją po jego końcu.",
 };
 
 export default pl;

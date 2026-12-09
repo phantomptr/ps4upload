@@ -2637,6 +2637,9 @@ const ar: Translations = {
   rp_mute: "كتم الصوت",
   rp_unmute: "تشغيل الصوت",
   rp_fps_label: "{fps} صورة في الثانية",
+  update_install_on_quit_label: "ثبّت التحديثات عند الخروج",
+  update_install_on_quit_armed: "أو اخرج من PS4Upload: يُثبَّت الإصدار v{version} حينها ويبقى التطبيق مغلقًا.",
+  update_install_on_quit_hint: "عند تشغيل الفحص التلقائي، يُنزَّل الإصدار الجديد في الخلفية ويُثبَّت عند إغلاق PS4Upload، ويبقى التطبيق مغلقًا. الإغلاق يوقف عمليات الرفع الجارية، لذا أغلقه بعد انتهائها.",
 };
 
 export default ar;

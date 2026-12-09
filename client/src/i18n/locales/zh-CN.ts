@@ -2637,6 +2637,9 @@ const zhCN: Translations = {
   rp_mute: "静音",
   rp_unmute: "打开声音",
   rp_fps_label: "每秒 {fps} 帧",
+  update_install_on_quit_label: "退出时安装更新",
+  update_install_on_quit_armed: "或者退出 PS4Upload：届时会安装 v{version}，应用保持关闭。",
+  update_install_on_quit_hint: "开启自动检查后，新版本会在后台下载，并在你退出 PS4Upload 时安装，应用保持关闭。退出会停止正在进行的上传，请在完成后再退出。",
 };
 
 export default zhCN;

@@ -86,7 +86,9 @@ pub fn run() {
             picked_files::picked_release,
             tray::tray_configure,
             updater::app_relaunch,
-            updater::check_preview
+            updater::check_preview,
+            updater::update_arm_on_quit,
+            updater::update_disarm_on_quit
         ]);
     #[cfg(target_os = "android")]
     let builder = builder.invoke_handler(tauri::generate_handler![
@@ -162,7 +164,11 @@ pub fn run() {
         }
         if let tauri::RunEvent::Exit = event {
             #[cfg(desktop)]
-            tauri::async_runtime::block_on(engine::stop());
+            {
+                tauri::async_runtime::block_on(engine::stop());
+                // A downloaded update set to install when the app quits.
+                updater::install_on_quit();
+            }
         }
     });
 }

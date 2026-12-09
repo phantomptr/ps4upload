@@ -22,6 +22,10 @@ What's new in PS4Upload, written for humans.
 - **Bug Report.** Pick when the problem happened (the last 15 minutes up to the last 7 days); the
   report's logs cover from then until now.
 - **Remote Play.** A volume slider and mute, and a frame-rate count while you play.
+- **Updates install when you quit.** On a computer, a new release now downloads in the
+  background and installs as you quit PS4Upload (Settings › Updates can turn this off). Install
+  and restart still works any time. This can only be tried for real with the release after this
+  one.
 
 These changes were not tested on a PS4.
 
