@@ -2640,6 +2640,7 @@ const ar: Translations = {
   update_install_on_quit_label: "ثبّت التحديثات عند الخروج",
   update_install_on_quit_armed: "أو اخرج من PS4Upload: يُثبَّت الإصدار v{version} حينها ويبقى التطبيق مغلقًا.",
   update_install_on_quit_hint: "عند تشغيل الفحص التلقائي، يُنزَّل الإصدار الجديد في الخلفية ويُثبَّت عند إغلاق PS4Upload، ويبقى التطبيق مغلقًا. الإغلاق يوقف عمليات الرفع الجارية، لذا أغلقه بعد انتهائها.",
+  collection_also_on: "ثبّت أيضًا على",
 };
 
 export default ar;

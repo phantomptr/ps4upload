@@ -22,6 +22,7 @@ import { gamesTabLink } from "../lib/gamesTab";
 import { isBusy } from "../lib/install";
 import { installOffer, kindKey, libraryBadge } from "../lib/library";
 import { makePackageLink, packageLinkFor } from "../lib/packageBuild";
+import { useConsolesStore } from "../state/consoles";
 import { useInstallQueue } from "../state/installQueue";
 import { useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
@@ -115,6 +116,10 @@ function Hub({
   const [details, setDetails] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<{ paths: string[]; held: number } | null>(null);
   const [extras, setExtras] = useState(false);
+  // Other saved PS4s this game's packages also go to (the selected one always does).
+  const consoles = useConsolesStore((s) => s.consoles);
+  const others = consoles.filter((c) => c.addr !== addr);
+  const [alsoOn, setAlsoOn] = useState<string[]>([]);
 
   const active = useMemo(
     () => new Set(items.filter((i) => i.addr === addr && (i.state === "waiting" || isBusy(i))).map((i) => i.path)),
@@ -220,6 +225,24 @@ function Hub({
                   );
                 })}
               </ul>
+              {others.length > 0 && (
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-xs font-medium">{tr("collection_also_on")}</span>
+                  <div role="group" aria-label={tr("collection_also_on")} className="flex flex-wrap gap-2" data-testid="also-on">
+                    {others.map((c) => (
+                      <button
+                        key={c.addr}
+                        type="button"
+                        aria-pressed={alsoOn.includes(c.addr)}
+                        onClick={() => setAlsoOn((a) => (a.includes(c.addr) ? a.filter((x) => x !== c.addr) : [...a, c.addr]))}
+                        className="chip min-h-8 px-3 text-xs"
+                      >
+                        {c.name || c.addr}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               <div>
                 <Button variant="primary" onClick={() => setPending(next.paths)}>
                   <PackagePlus className="h-4 w-4" aria-hidden />
@@ -335,7 +358,9 @@ function Hub({
           onAdd={(paths) => {
             if (!paths.length) return;
             add(addr, "computer", paths);
-            logAction(`collection: ${paths.length} package(s) of ${t.titleId} to the install list`);
+            // The same packages for each other PS4 picked; each runs on its own list.
+            for (const other of alsoOn) add(other, "computer", paths);
+            logAction(`collection: ${paths.length} package(s) of ${t.titleId} to ${1 + alsoOn.length} install list(s)`);
             setAdded(paths.length);
           }}
           onClose={() => setPending(null)}

@@ -2640,6 +2640,7 @@ const tr: Translations = {
   update_install_on_quit_label: "Güncellemeleri çıkarken kur",
   update_install_on_quit_armed: "Ya da PS4Upload'dan çıkın: v{version} o zaman kurulur ve uygulama kapalı kalır.",
   update_install_on_quit_hint: "Otomatik denetim açıkken yeni sürüm arka planda iner ve PS4Upload'dan çıkarken kurulur; uygulama kapalı kalır. Çıkmak süren yüklemeleri durdurur, bu yüzden bitince çık.",
+  collection_also_on: "Şunlara da kur",
 };
 
 export default tr;

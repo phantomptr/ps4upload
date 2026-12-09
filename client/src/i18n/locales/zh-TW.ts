@@ -2640,6 +2640,7 @@ const zhTW: Translations = {
   update_install_on_quit_label: "結束時安裝更新",
   update_install_on_quit_armed: "或者結束 PS4Upload：屆時會安裝 v{version}，應用程式保持關閉。",
   update_install_on_quit_hint: "開啟自動檢查後，新版本會在背景下載，並在你結束 PS4Upload 時安裝，應用程式保持關閉。結束會停止進行中的上傳，請在完成後再結束。",
+  collection_also_on: "同時安裝到",
 };
 
 export default zhTW;

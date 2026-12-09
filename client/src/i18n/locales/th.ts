@@ -2640,6 +2640,7 @@ const th: Translations = {
   update_install_on_quit_label: "ติดตั้งอัปเดตเมื่อออกจากแอป",
   update_install_on_quit_armed: "หรือออกจาก PS4Upload: v{version} จะติดตั้งตอนนั้น และแอปจะปิดอยู่",
   update_install_on_quit_hint: "เมื่อเปิดการตรวจสอบอัตโนมัติ รุ่นใหม่จะดาวน์โหลดเบื้องหลังและติดตั้งเมื่อคุณออกจาก PS4Upload แอปจะปิดอยู่ การออกจะหยุดการอัปโหลดที่กำลังทำ ให้ออกเมื่อเสร็จแล้ว",
+  collection_also_on: "ติดตั้งบนเครื่องเหล่านี้ด้วย",
 };
 
 export default th;

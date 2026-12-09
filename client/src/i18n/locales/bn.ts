@@ -2640,6 +2640,7 @@ const bn: Translations = {
   update_install_on_quit_label: "বন্ধ করার সময় আপডেট ইনস্টল করুন",
   update_install_on_quit_armed: "অথবা PS4Upload বন্ধ করুন: তখন v{version} ইনস্টল হবে এবং অ্যাপ বন্ধ থাকবে।",
   update_install_on_quit_hint: "স্বয়ংক্রিয় যাচাই চালু থাকলে নতুন রিলিজ পটভূমিতে ডাউনলোড হয় এবং PS4Upload বন্ধ করার সময় ইনস্টল হয়; অ্যাপ বন্ধই থাকে। বন্ধ করলে চলমান আপলোড থেমে যায়, তাই সেগুলো শেষ হলে বন্ধ করুন।",
+  collection_also_on: "এগুলোতেও ইনস্টল করুন",
 };
 
 export default bn;

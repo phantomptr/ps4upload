@@ -2640,6 +2640,7 @@ const ru: Translations = {
   update_install_on_quit_label: "Устанавливать обновления при выходе",
   update_install_on_quit_armed: "Или закройте PS4Upload: тогда установится v{version}, и приложение останется закрытым.",
   update_install_on_quit_hint: "При автопроверке новая версия скачивается в фоне и устанавливается при выходе из PS4Upload; приложение остаётся закрытым. Выход останавливает текущие загрузки, поэтому выходите после их завершения.",
+  collection_also_on: "Установить также на",
 };
 
 export default ru;

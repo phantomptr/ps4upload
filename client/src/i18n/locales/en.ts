@@ -2647,6 +2647,7 @@ const en: Translations = {
   update_install_on_quit_label: "Install updates when I quit",
   update_install_on_quit_armed: "Or quit PS4Upload: v{version} is installed then, and the app stays closed.",
   update_install_on_quit_hint: "With automatic checks on, a new release downloads in the background and installs as you quit PS4Upload; the app stays closed. Quitting stops running uploads, so quit when they are done.",
+  collection_also_on: "Also install on",
 };
 
 export default en;

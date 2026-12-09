@@ -2640,6 +2640,7 @@ const id: Translations = {
   update_install_on_quit_label: "Pasang pembaruan saat keluar",
   update_install_on_quit_armed: "Atau keluar dari PS4Upload: v{version} dipasang saat itu, dan aplikasi tetap tertutup.",
   update_install_on_quit_hint: "Dengan pemeriksaan otomatis aktif, rilis baru diunduh di latar belakang dan dipasang saat Anda keluar dari PS4Upload; aplikasi tetap tertutup. Keluar menghentikan unggahan yang berjalan, jadi keluarlah setelah selesai.",
+  collection_also_on: "Pasang juga di",
 };
 
 export default id;

@@ -2640,6 +2640,7 @@ const fr: Translations = {
   update_install_on_quit_label: "Installer les mises à jour en quittant",
   update_install_on_quit_armed: "Ou quittez PS4Upload : la v{version} est alors installée et l'app reste fermée.",
   update_install_on_quit_hint: "Avec la vérification automatique, une nouvelle version se télécharge en arrière-plan et s'installe quand vous quittez PS4Upload ; l'app reste fermée. Quitter arrête les envois en cours : quittez une fois qu'ils sont finis.",
+  collection_also_on: "Installer aussi sur",
 };
 
 export default fr;

@@ -990,3 +990,50 @@ test("Hardware: the network check and a speed test give plain advice", async ({ 
   await expect(page.getByText("slow for a home network", { exact: false })).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("a game's next packages can go to another saved PS4 too", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await page.addInitScript(() => {
+    window.localStorage.setItem(
+      "ps4upload.consoles.v1",
+      JSON.stringify({
+        consoles: [
+          { addr: "192.0.2.10", name: "Living room" },
+          { addr: "192.0.2.11", name: "Bedroom" },
+        ],
+        selected: "192.0.2.10",
+      }),
+    );
+  });
+  const title = {
+    title_id: "CUSA33878",
+    name: "Resident Evil 2",
+    state: "update_available",
+    installed: { version: "01.04", location: "internal", size: 30, add_ons: 0 },
+    newest_version: "01.09",
+    copies: [],
+    add_ons: [],
+    missing_add_ons: 0,
+    size: 12,
+    reclaimable: 0,
+    install_next: ["/games/re2-u9.pkg"],
+    install_next_size: 12,
+  };
+  const queued: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().endsWith("/api/queue") && r.method() === "POST") queued.push((r.postDataJSON() as { addr: string }).addr);
+  });
+  await mockEngine(page, (path) => {
+    if (path === "/api/collection/games/CUSA33878") return { body: { ...title, ps4: true } };
+    if (path === "/api/ps4/install/preflight") return { body: { ok: true, items: [{ path: "/games/re2-u9.pkg", ok: true, checks: [] }] } };
+    if (path === "/api/queue") return { body: { id: "q1", addr: "192.0.2.10", kind: "install", state: "waiting", request: {} } };
+    return undefined;
+  });
+  await page.goto("/#/games/CUSA33878");
+  const also = page.getByTestId("also-on");
+  await also.getByRole("button", { name: "Bedroom" }).click();
+  await expect(also.getByRole("button", { name: "Bedroom" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Install (1)" }).click();
+  await expect.poll(() => [...queued].sort()).toEqual(["192.0.2.10", "192.0.2.11"]);
+  expect(errors).toEqual([]);
+});

@@ -2640,6 +2640,7 @@ const hi: Translations = {
   update_install_on_quit_label: "बंद करते समय अपडेट इंस्टॉल करें",
   update_install_on_quit_armed: "या PS4Upload बंद करें: तब v{version} इंस्टॉल होगा और ऐप बंद रहेगा।",
   update_install_on_quit_hint: "स्वचालित जाँच चालू होने पर नई रिलीज़ बैकग्राउंड में डाउनलोड होती है और PS4Upload बंद करते समय इंस्टॉल होती है; ऐप बंद ही रहता है। बंद करने से चल रहे अपलोड रुक जाते हैं, इसलिए उनके पूरा होने पर बंद करें।",
+  collection_also_on: "इन पर भी इंस्टॉल करें",
 };
 
 export default hi;
