@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Navigate, Route, Routes, useLocation } from "react-router";
+import { Navigate, Route, Routes, useLocation, useParams } from "react-router";
 import { RootErrorBoundary, SectionErrorBoundary } from "./components/ErrorBoundary";
 import AppShell from "./layout/AppShell";
 import About from "./screens/About";
@@ -7,13 +7,11 @@ import Activity from "./screens/Activity";
 import Connection from "./screens/Connection";
 import BugReport from "./screens/BugReport";
 import Changelog from "./screens/Changelog";
-import Collection from "./screens/Collection";
 import GameHub from "./screens/GameHub";
-import Games from "./screens/Games";
+import GamesScreen from "./screens/GamesScreen";
 import Home from "./screens/Home";
 import Hardware from "./screens/Hardware";
 import Install from "./screens/Install";
-import Library from "./screens/Library";
 import RemotePlay from "./screens/RemotePlay";
 import MakePackage from "./screens/MakePackage";
 import Saves from "./screens/Saves";
@@ -35,6 +33,7 @@ import Thanks from "./screens/Thanks";
 import Transfers from "./screens/Transfers";
 import Users from "./screens/Users";
 import TvHome from "./screens/Tv";
+import { gamePageLink } from "./lib/gamesTab";
 import { useConsolesStore } from "./state/consoles";
 import { useTvMode } from "./state/tvMode";
 
@@ -50,12 +49,16 @@ export default function App() {
           <Route path="/transfers" element={<Screen path="/transfers"><Transfers /></Screen>} />
           <Route path="/activity" element={<Screen path="/activity"><Activity /></Screen>} />
           <Route path="/upload" element={<Navigate to="/transfers" replace />} />
-          <Route path="/collection" element={<Screen path="/collection"><Collection /></Screen>} />
-          <Route path="/collection/:titleId" element={<Screen path="/collection/:titleId"><GameHub /></Screen>} />
-          <Route path="/library" element={<Screen path="/library"><Library /></Screen>} />
-          <Route path="/make-package" element={<Screen path="/make-package"><MakePackage /></Screen>} />
+          {/* Collection and Library are tabs of Games, and a game's page is under it; Make package
+              is the Workshop. The old addresses still open them (saved links, old pins). */}
+          <Route path="/collection" element={<MovedTo to="/games" tab="collection" />} />
+          <Route path="/collection/:titleId" element={<ToGamePage />} />
+          <Route path="/library" element={<MovedTo to="/games" tab="library" />} />
+          <Route path="/workshop" element={<Screen path="/workshop"><MakePackage /></Screen>} />
+          <Route path="/make-package" element={<MovedTo to="/workshop" />} />
           <Route path="/install" element={<Screen path="/install"><Install /></Screen>} />
-          <Route path="/games" element={<Screen path="/games"><Games /></Screen>} />
+          <Route path="/games" element={<Screen path="/games"><GamesScreen /></Screen>} />
+          <Route path="/games/:titleId" element={<Screen path="/games/:titleId"><GameHub /></Screen>} />
           <Route path="/play" element={<Screen path="/play"><RemotePlay /></Screen>} />
           {/* Go live is a panel of Play now; old links and the palette still land on it. */}
           <Route path="/go-live" element={<Navigate to="/play?panel=go-live" replace />} />
@@ -95,6 +98,22 @@ function Screen({ path, children }: { path: string; children: ReactNode }) {
       {children}
     </SectionErrorBoundary>
   );
+}
+
+/** An old address of a screen that moved: the new one, with the old query kept (and `tab` set
+ *  when the screen became a tab). */
+function MovedTo({ to, tab }: { to: string; tab?: string }) {
+  const { search, hash } = useLocation();
+  const params = new URLSearchParams(search);
+  if (tab) params.set("tab", tab);
+  const query = params.toString();
+  return <Navigate to={{ pathname: to, search: query ? `?${query}` : "", hash }} replace />;
+}
+
+/** An old `/collection/<title ID>` link: the game's page under Games. */
+function ToGamePage() {
+  const { titleId = "" } = useParams();
+  return <Navigate to={gamePageLink(titleId)} replace />;
 }
 
 /** Where the app opens: TV mode's home when it is on, else Home once a PS4 is added, the setup

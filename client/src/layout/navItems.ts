@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Activity, ArrowUpDown, BrushCleaning, Bug, Cable, ChartPie, CircleHelp, Cpu, FolderTree, Gamepad2, HardDriveDownload, House, Images, LayoutGrid, Library, ListTree, MonitorPlay, PackageCheck, PackagePlus, Plug, Radio, ScrollText, Search, Server, Settings, Sparkles, Thermometer, Users, Wand2 } from "lucide-react";
+import { Activity, ArrowUpDown, BrushCleaning, Bug, Cable, ChartPie, CircleHelp, Cpu, FolderTree, Gamepad2, HardDriveDownload, House, Images, ListTree, MonitorPlay, PackageCheck, PackagePlus, Plug, Radio, ScrollText, Search, Server, Settings, Sparkles, Thermometer, Users, Wand2 } from "lucide-react";
 
 export interface NavItem {
   to: string;
@@ -21,9 +21,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: "/search", key: "nav_search", icon: Search, desktopOnly: true },
   { to: "/transfers", key: "nav_transfers", icon: ArrowUpDown },
   { to: "/activity", key: "nav_activity", icon: Activity, desktopOnly: true },
-  { to: "/collection", key: "nav_collection", icon: LayoutGrid, desktopOnly: true },
-  { to: "/library", key: "nav_library", icon: Library, desktopOnly: true },
-  { to: "/make-package", key: "nav_make_package", icon: PackageCheck, desktopOnly: true },
+  { to: "/workshop", key: "nav_workshop", icon: PackageCheck, desktopOnly: true },
   { to: "/sources", key: "nav_sources", icon: Server, desktopOnly: true },
   { to: "/install", key: "nav_install", icon: PackagePlus },
   { to: "/games", key: "nav_games", icon: Gamepad2 },
@@ -43,6 +41,15 @@ export const NAV_ITEMS: NavItem[] = [
   { to: "/settings", key: "nav_settings", icon: Settings },
   { to: "/mcp-api", key: "nav_mcp_api", icon: Plug, desktopOnly: true },
 ];
+
+/** Screens that moved: old sidebar address → where it lives now. A hidden or pinned old address
+ *  (saved in Settings) stands for the new one. Collection and Library are tabs of Games now;
+ *  Make package is the Workshop. */
+export const NAV_MOVED: Readonly<Record<string, string>> = {
+  "/collection": "/games",
+  "/library": "/games",
+  "/make-package": "/workshop",
+};
 
 export const PHONE_NAV_ITEMS: NavItem[] = NAV_ITEMS.filter((i) => !i.desktopOnly);
 

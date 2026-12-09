@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import clsx from "clsx";
-import { FolderPlus, Info, Loader2, PackageCheck, PencilLine, RefreshCw, Search, X } from "lucide-react";
+import { FolderPlus, Info, PackageCheck, PackageSearch, PencilLine, RefreshCw, Search, X } from "lucide-react";
 import { gameIconUrl, listGames, scanLibrary, type Game, type LibraryPackage, type LibraryScan } from "../api/engine";
-import { Button } from "../components/Button";
-import { Card, PageHeader } from "../components/Card";
+import { Button, EmptyState, ErrorCard, Spinner } from "../components";
+import { Card } from "../components/Card";
 import { Dialog } from "../components/Dialog";
 import { PackageDetailsDialog, PackageIcon } from "../components/PackageDetailsDialog";
 import { PreflightDialog } from "../components/PreflightDialog";
@@ -12,7 +12,7 @@ import { RenameDialog } from "../components/RenameDialog";
 import { ConsoleLine } from "../components/NeedConsole";
 import { logAction } from "../lib/appLog";
 import { isDesktopApp, pickFolder } from "../lib/desktop";
-import { errorText, withDetails } from "../lib/errorText";
+import { withDetails } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
 import { initials } from "../lib/games";
 import { isBusy } from "../lib/install";
@@ -56,16 +56,16 @@ interface BulkAsk {
   size: number;
 }
 
+/** The Library: the Games screen's third tab (screens/GamesScreen.tsx). */
 export default function Library() {
   const tr = useTr();
   const ps4 = useSelectedConsole();
   return (
-    <div className="app-page flex flex-col gap-4">
-      <PageHeader title={tr("nav_library")} description={tr("library_intro")} />
+    <div className="flex flex-col gap-4">
       {ps4 ? (
         <ConsoleLine name={ps4.name} addr={ps4.addr} />
       ) : (
-        <p className="-mt-3 mb-4 text-sm text-[var(--color-muted)]">
+        <p className="text-sm text-[var(--color-muted)]">
           {tr("library_no_ps4")}{" "}
           <Link to="/connection" className={linkClass}>
             {tr("open_connection")}
@@ -206,8 +206,7 @@ function LibraryView({ addr }: { addr?: string }) {
         title={tr("library_folders_title")}
         actions={
           folders.length > 0 && (
-            <Button onClick={() => void run()} disabled={scanning}>
-              {scanning ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <RefreshCw className="h-4 w-4" aria-hidden />}
+            <Button onClick={() => void run()} loading={scanning} leftIcon={<RefreshCw className="h-4 w-4" aria-hidden />}>
               {tr("library_scan_again")}
             </Button>
           )
@@ -237,7 +236,7 @@ function LibraryView({ addr }: { addr?: string }) {
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-[var(--color-muted)]">{tr("library_no_folders")}</p>
+            <EmptyState icon={FolderPlus} title={tr("library_no_folders_title")} body={tr("library_no_folders")} />
           )}
           {desktop ? (
             <div className="flex flex-wrap gap-2">
@@ -283,17 +282,21 @@ function LibraryView({ addr }: { addr?: string }) {
           }
         >
           {scan.state === "scanning" && (
-            <p className="flex items-center gap-2 text-sm text-[var(--color-muted)]">
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+            <p aria-busy="true" className="flex items-center gap-2 text-sm text-[var(--color-muted)]">
+              <Spinner />
               {tr("library_scanning")}
             </p>
           )}
           {scan.state === "done" && (
             <div className="flex flex-col gap-4">
               {scan.errors.map((e) => (
-                <p key={e.folder} role="alert" className="text-sm text-[var(--color-bad)]">
-                  {tr("library_scan_failed", { folder: e.folder, error: errorText(tr, e.err) })}
-                </p>
+                <ErrorCard
+                  key={e.folder}
+                  title={tr("library_scan_failed_title", { folder: e.folder })}
+                  error={e.err}
+                  onRetry={() => void run()}
+                  retrying={scanning}
+                />
               ))}
               {merged.truncated.map((f) => (
                 <p key={f} className="text-sm text-[var(--color-warn)]">
@@ -301,7 +304,7 @@ function LibraryView({ addr }: { addr?: string }) {
                 </p>
               ))}
               {merged.packages.length === 0 && scan.errors.length < folders.length && (
-                <p className="text-sm text-[var(--color-muted)]">{tr("library_empty")}</p>
+                <EmptyState icon={PackageSearch} title={tr("collection_empty_title")} body={tr("library_empty")} />
               )}
 
               {merged.packages.length > 0 && (
@@ -355,7 +358,21 @@ function LibraryView({ addr }: { addr?: string }) {
                     </div>
                   )}
                   {shown.length === 0 ? (
-                    <p className="text-sm text-[var(--color-muted)]">{tr("library_no_match")}</p>
+                    <EmptyState
+                      icon={Search}
+                      body={tr("library_no_match")}
+                      action={
+                        <Button
+                          size="sm"
+                          onClick={() => {
+                            setQuery("");
+                            setFilter("all");
+                          }}
+                        >
+                          {tr("games_clear_filters")}
+                        </Button>
+                      }
+                    />
                   ) : (
                     <ul className="flex flex-col divide-y divide-[var(--color-border)]">
                       {shown.map((g) => (

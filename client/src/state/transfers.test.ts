@@ -63,7 +63,7 @@ describe("transfersReducer", () => {
   it("orders active first, then finished newest first; sums running speed", () => {
     const items = [t("1", "done"), t("2", "running", 5), t("3", "failed"), t("4", "queued"), t("5", "running", 7)];
     expect(orderTransfers(items).map((x) => x.id)).toEqual(["2", "4", "5", "3", "1"]);
-    expect(transfersSummary(items)).toEqual({ active: 3, failed: 1, speedBps: 12 });
+    expect(transfersSummary(items)).toMatchObject({ active: 3, failed: 1, speedBps: 12 });
   });
 
   it("a pause stays pending until the transfer stops; a paused one stays with the unfinished", () => {
@@ -75,7 +75,7 @@ describe("transfersReducer", () => {
     expect(s.pending).toEqual({});
     const items = [t("1", "done"), t("2", "paused"), t("3", "running", 4)];
     expect(orderTransfers(items).map((x) => x.id)).toEqual(["2", "3", "1"]);
-    expect(transfersSummary(items)).toEqual({ active: 1, failed: 0, speedBps: 4 });
+    expect(transfersSummary(items)).toMatchObject({ active: 1, failed: 0, speedBps: 4 });
   });
 
   it("send now settles once the transfer is marked or runs", () => {

@@ -3,12 +3,31 @@ import { parseExtras, parseLibrary, parseTitle, type CollectionTitle } from "../
 import {
   defaultPicks,
   filterTitles,
+  isScanAgainKey,
   matchesCollectionFilter,
   nextToInstall,
   pickedBytes,
   seedFolders,
   stateBadge,
 } from "./collection";
+
+describe("isScanAgainKey", () => {
+  const key = (k: string, mods: Partial<Record<"metaKey" | "ctrlKey" | "altKey" | "shiftKey", boolean>>) => ({
+    key: k,
+    metaKey: false,
+    ctrlKey: false,
+    altKey: false,
+    shiftKey: false,
+    ...mods,
+  });
+  it("is Cmd+R or Ctrl+R only", () => {
+    expect(isScanAgainKey(key("r", { metaKey: true }))).toBe(true);
+    expect(isScanAgainKey(key("R", { ctrlKey: true }))).toBe(true);
+    expect(isScanAgainKey(key("r", {}))).toBe(false);
+    expect(isScanAgainKey(key("r", { metaKey: true, shiftKey: true }))).toBe(false);
+    expect(isScanAgainKey(key("k", { metaKey: true }))).toBe(false);
+  });
+});
 
 /** A title as the engine sends it (API.md, "Collection"). */
 const RAW = {

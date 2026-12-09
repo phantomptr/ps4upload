@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import clsx from "clsx";
-import { FilePlus, Info, Loader2, OctagonX, Play, RotateCcw, Trash2, X } from "lucide-react";
+import { CircleHelp, FilePlus, Info, Loader2, OctagonX, Play, RotateCcw, Trash2, X } from "lucide-react";
 import { EngineError, cancelInstall, listGames, resumeQueueItem } from "../api/engine";
-import { Button } from "../components/Button";
+import { Button, RateFigures, Spinner } from "../components";
+import { InstallStageRail } from "../components/InstallStageRail";
 import { Card, PageHeader, StatusDot } from "../components/Card";
 import { Dialog } from "../components/Dialog";
 import { PackageDetailsDialog } from "../components/PackageDetailsDialog";
@@ -11,8 +12,11 @@ import { PreflightDialog } from "../components/PreflightDialog";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { ProgressBar } from "../components/ProgressBar";
 import { isDesktopApp, pickPackages } from "../lib/desktop";
-import { formatBytes, formatDuration, percent } from "../lib/format";
 import { isPhoneApp } from "../lib/pickedFiles";
+import { formatBytes, percent } from "../lib/format";
+import { gamesTabLink } from "../lib/gamesTab";
+import { faqLink, installFixes, type InstallFix } from "../lib/installFix";
+import { installStages } from "../lib/installStages";
 import {
   canRemove,
   installSummary,
@@ -402,13 +406,12 @@ function InstallRow({
             {formatBytes(item.transferred)} / {formatBytes(item.length)} ({pct}%)
           </span>
         )}
-        {item.state === "installing" && item.restSec > 0 && (
-          <span>{tr("time_left", { time: formatDuration(item.restSec) })}</span>
+        {item.state === "installing" && item.length > 0 && !item.paused && (
+          <RateFigures id={item.id} done={item.transferred} total={item.length} />
         )}
-        {(item.state === "uninstalling" || item.state === "starting") && (
-          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
-        )}
+        {(item.state === "uninstalling" || item.state === "starting") && <Spinner size={12} />}
       </div>
+      <InstallStageRail stages={installStages(item)} pct={item.length > 0 ? pct : null} />
 
       {item.state === "already" && (
         <p className="text-sm text-[var(--color-muted)]">
@@ -423,6 +426,7 @@ function InstallRow({
           {problemText(tr, item.problem)}
         </p>
       )}
+      <InstallFixActions item={item} onRetry={onResume} />
       {item.state === "done" && (
         <Link
           to="/games"
@@ -450,6 +454,53 @@ function InstallRow({
         </Dialog>
       )}
     </li>
+  );
+}
+
+const FIX_LINK: Record<Exclude<InstallFix, "retry">, { to: string; key: string }> = {
+  free_space: { to: "/cleanup", key: "install_fix_free_space" },
+  find_game: { to: gamesTabLink("collection"), key: "install_fix_find_game" },
+  check_games: { to: "/games", key: "install_fix_check_games" },
+  check_network: { to: "/hardware", key: "install_fix_check_network" },
+};
+
+/** Under a failed install: what can help (try again, free up space, find the game, check the
+ *  network) and the FAQ's answer for it. */
+function InstallFixActions({ item, onRetry }: { item: InstallItem; onRetry: () => void }) {
+  const tr = useTr();
+  const navigate = useNavigate();
+  const { fixes, faq } = installFixes(item);
+  if (!fixes.length && !faq) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-1.5" data-testid="install-fixes">
+      {fixes.map((f) =>
+        f === "retry" ? (
+          <Button
+            key={f}
+            size="sm"
+            variant="secondary"
+            onClick={onRetry}
+            leftIcon={<RotateCcw className="h-3.5 w-3.5" aria-hidden />}
+            aria-label={tr("install_retry_name", { name: item.name })}
+          >
+            {tr("install_retry")}
+          </Button>
+        ) : (
+          <Button key={f} size="sm" variant="secondary" onClick={() => void navigate(FIX_LINK[f].to)}>
+            {tr(FIX_LINK[f].key)}
+          </Button>
+        ),
+      )}
+      {faq && (
+        <Link
+          to={faqLink(faq)}
+          className="inline-flex items-center gap-1 text-xs font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline"
+        >
+          <CircleHelp className="h-3.5 w-3.5" aria-hidden />
+          {tr("install_fix_faq")}
+        </Link>
+      )}
+    </div>
   );
 }
 

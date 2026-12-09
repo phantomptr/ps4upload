@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { ChevronDown, Search } from "lucide-react";
+import { useSearchParams } from "react-router";
 import { Card, PageHeader } from "../components/Card";
 import { FAQ_ENTRIES, faqAnswerKey, faqBlocks, faqQuestionKey, searchFaq, type FaqEntry } from "../lib/faq";
 import { useTr } from "../state/lang";
@@ -10,7 +11,9 @@ const fieldClass =
 /** The app's FAQ (the same questions as FAQ.md), translated, each answer opened on request. */
 export default function FAQ() {
   const tr = useTr();
-  const [query, setQuery] = useState("");
+  // `/faq?q=…` opens with that search (an install error links its answer this way).
+  const [params] = useSearchParams();
+  const [query, setQuery] = useState(() => params.get("q") ?? "");
   const shown = useMemo(() => searchFaq(FAQ_ENTRIES, (k) => tr(k), query), [tr, query]);
   return (
     <div className="app-page flex flex-col gap-4">

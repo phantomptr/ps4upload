@@ -10,7 +10,10 @@ export function openShortcuts(): void {
   window.dispatchEvent(new Event(OPEN_SHORTCUTS_EVENT));
 }
 
-const MOD = typeof navigator !== "undefined" && /Macintosh|Mac OS X/.test(navigator.userAgent) ? "⌘" : "Ctrl";
+/** ⌘ on a Mac, Ctrl elsewhere: for a shortcut shown in a hint. */
+export const MOD_KEY = typeof navigator !== "undefined" && /Macintosh|Mac OS X/.test(navigator.userAgent) ? "⌘" : "Ctrl";
+
+const MOD = MOD_KEY;
 
 /** The keys the app knows, by section (i18n keys). Kept by hand: the list is short. */
 export const SHORTCUTS: { section: string; items: { keys: string; key: string }[] }[] = [
@@ -43,6 +46,10 @@ export const SHORTCUTS: { section: string; items: { keys: string; key: string }[
       { keys: "Enter", key: "shortcuts_files_open" },
       { keys: "Esc", key: "shortcuts_files_clear" },
     ],
+  },
+  {
+    section: "shortcuts_sec_collection",
+    items: [{ keys: `${MOD} + R`, key: "shortcuts_collection_scan" }],
   },
 ];
 

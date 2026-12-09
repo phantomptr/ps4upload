@@ -99,6 +99,12 @@ export function seedFolders(collection: string[], library: string[], seededBefor
 }
 
 /** What "Install what's missing" would add, without the ones already on the install list. */
+/** Cmd+R (Mac) or Ctrl+R: the Collection scans its folders again. Not with Alt or Shift (those
+ *  stay the system's). */
+export function isScanAgainKey(e: Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKey" | "altKey" | "shiftKey">): boolean {
+  return (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "r";
+}
+
 export function nextToInstall(t: CollectionTitle, active: Set<string>): { paths: string[]; size: number } {
   const paths = t.installNext.filter((p) => !active.has(p));
   const size = t.copies.filter((c) => paths.includes(c.path)).reduce((n, c) => n + c.size, 0);
