@@ -2690,6 +2690,12 @@ const bn: Translations = {
   playlist_clear: "মুছুন",
   playlist_sending: "{count}টির মধ্যে {n} পাঠানো হচ্ছে: {name}",
   transfer_why_slow: "এত ধীর কেন? নেটওয়ার্ক যাচাই করুন",
+  collection_view: "দৃশ্য",
+  collection_view_covers: "কভার",
+  collection_view_table: "টেবিল",
+  collection_col_id: "টাইটেল আইডি",
+  collection_col_on_ps4: "PS4-এ",
+  collection_col_copies: "কপি",
 };
 
 export default bn;

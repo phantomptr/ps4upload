@@ -2690,6 +2690,12 @@ const tr: Translations = {
   playlist_clear: "Temizle",
   playlist_sending: "{count} içinden {n}. gönderiliyor: {name}",
   transfer_why_slow: "Neden bu kadar yavaş? Ağı denetle",
+  collection_view: "Görünüm",
+  collection_view_covers: "Kapaklar",
+  collection_view_table: "Tablo",
+  collection_col_id: "Oyun kimliği",
+  collection_col_on_ps4: "PS4'te",
+  collection_col_copies: "Kopyalar",
 };
 
 export default tr;

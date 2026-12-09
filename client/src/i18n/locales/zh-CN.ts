@@ -2690,6 +2690,12 @@ const zhCN: Translations = {
   playlist_clear: "清空",
   playlist_sending: "正在发送第 {n}/{count} 个：{name}",
   transfer_why_slow: "为什么这么慢？检查网络",
+  collection_view: "视图",
+  collection_view_covers: "封面",
+  collection_view_table: "表格",
+  collection_col_id: "游戏 ID",
+  collection_col_on_ps4: "在 PS4 上",
+  collection_col_copies: "副本",
 };
 
 export default zhCN;

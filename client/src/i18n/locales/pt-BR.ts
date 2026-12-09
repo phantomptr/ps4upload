@@ -2690,6 +2690,12 @@ const ptBR: Translations = {
   playlist_clear: "Limpar",
   playlist_sending: "Enviando {n} de {count}: {name}",
   transfer_why_slow: "Por que tão lento? Verifique a rede",
+  collection_view: "Exibição",
+  collection_view_covers: "Capas",
+  collection_view_table: "Tabela",
+  collection_col_id: "ID do título",
+  collection_col_on_ps4: "No PS4",
+  collection_col_copies: "Cópias",
 };
 
 export default ptBR;

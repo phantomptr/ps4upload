@@ -2690,6 +2690,12 @@ const fr: Translations = {
   playlist_clear: "Vider",
   playlist_sending: "Envoi {n} sur {count} : {name}",
   transfer_why_slow: "Pourquoi si lent ? Vérifier le réseau",
+  collection_view: "Affichage",
+  collection_view_covers: "Jaquettes",
+  collection_view_table: "Tableau",
+  collection_col_id: "ID du titre",
+  collection_col_on_ps4: "Sur la PS4",
+  collection_col_copies: "Copies",
 };
 
 export default fr;

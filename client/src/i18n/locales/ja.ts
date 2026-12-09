@@ -2690,6 +2690,12 @@ const ja: Translations = {
   playlist_clear: "クリア",
   playlist_sending: "{count} 個中 {n} 個目を送信中: {name}",
   transfer_why_slow: "遅い理由は？ネットワークを確認",
+  collection_view: "表示",
+  collection_view_covers: "カバー",
+  collection_view_table: "表",
+  collection_col_id: "タイトル ID",
+  collection_col_on_ps4: "PS4 上",
+  collection_col_copies: "コピー",
 };
 
 export default ja;

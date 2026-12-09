@@ -2690,6 +2690,12 @@ const hi: Translations = {
   playlist_clear: "साफ़ करें",
   playlist_sending: "{count} में से {n} भेजा जा रहा है: {name}",
   transfer_why_slow: "इतना धीमा क्यों? नेटवर्क जाँचें",
+  collection_view: "दृश्य",
+  collection_view_covers: "कवर",
+  collection_view_table: "तालिका",
+  collection_col_id: "टाइटल ID",
+  collection_col_on_ps4: "PS4 पर",
+  collection_col_copies: "कॉपियाँ",
 };
 
 export default hi;

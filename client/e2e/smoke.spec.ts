@@ -1262,3 +1262,39 @@ test("a slow upload links to the network check", async ({ page }) => {
   await expect(page).toHaveURL(/#\/hardware\?focus=network$/);
   expect(errors).toEqual([]);
 });
+
+test("the Collection can be a table, and a row opens the game", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const title = {
+    title_id: "CUSA33878",
+    name: "Resident Evil 2",
+    state: "installed",
+    installed: { version: "01.00", location: "internal", size: 30, add_ons: 0 },
+    newest_version: "01.00",
+    copies: [],
+    add_ons: [],
+    missing_add_ons: 0,
+    size: 2_000_000_000,
+    reclaimable: 0,
+    install_next: [],
+    install_next_size: 0,
+  };
+  await mockEngine(page, (path) => {
+    if (path === "/api/collection/settings") return { body: { folders: ["/games"], online_covers: false, trash: true } };
+    if (path === "/api/collection/library")
+      return { body: { folders: ["/games"], titles: [title], ps4: true, totals: { titles: 1, packages: 0, size: 0, reclaimable: 0, update_available: 0 } } };
+    if (path === "/api/collection/games/CUSA33878") return { body: { ...title, ps4: true } };
+    return undefined;
+  });
+  await openScreen(page, "/collection", "Games");
+  await page.getByRole("button", { name: "Table" }).click();
+  const table = page.getByTestId("collection-table");
+  await expect(table.getByRole("cell", { name: "CUSA33878" })).toBeVisible();
+  await table.getByRole("button", { name: "Resident Evil 2" }).click();
+  await expect(page).toHaveURL(/#\/games\/CUSA33878$/);
+  // The choice is kept.
+  await page.goBack();
+  await expect(page.getByTestId("collection-table")).toBeVisible();
+  expect(errors).toEqual([]);
+});

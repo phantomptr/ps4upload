@@ -2690,6 +2690,12 @@ const ru: Translations = {
   playlist_clear: "Очистить",
   playlist_sending: "Отправка {n} из {count}: {name}",
   transfer_why_slow: "Почему так медленно? Проверить сеть",
+  collection_view: "Вид",
+  collection_view_covers: "Обложки",
+  collection_view_table: "Таблица",
+  collection_col_id: "ID игры",
+  collection_col_on_ps4: "На PS4",
+  collection_col_copies: "Копии",
 };
 
 export default ru;

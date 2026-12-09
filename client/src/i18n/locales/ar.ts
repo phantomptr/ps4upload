@@ -2690,6 +2690,12 @@ const ar: Translations = {
   playlist_clear: "مسح",
   playlist_sending: "إرسال {n} من {count}: {name}",
   transfer_why_slow: "لماذا هو بطيء؟ افحص الشبكة",
+  collection_view: "العرض",
+  collection_view_covers: "الأغلفة",
+  collection_view_table: "جدول",
+  collection_col_id: "معرّف اللعبة",
+  collection_col_on_ps4: "على PS4",
+  collection_col_copies: "النسخ",
 };
 
 export default ar;

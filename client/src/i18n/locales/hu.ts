@@ -2690,6 +2690,12 @@ const hu: Translations = {
   playlist_clear: "Törlés",
   playlist_sending: "Küldés: {n}/{count}: {name}",
   transfer_why_slow: "Miért ilyen lassú? Hálózat ellenőrzése",
+  collection_view: "Nézet",
+  collection_view_covers: "Borítók",
+  collection_view_table: "Táblázat",
+  collection_col_id: "Címazonosító",
+  collection_col_on_ps4: "A PS4-en",
+  collection_col_copies: "Másolatok",
 };
 
 export default hu;

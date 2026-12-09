@@ -2690,6 +2690,12 @@ const id: Translations = {
   playlist_clear: "Kosongkan",
   playlist_sending: "Mengirim {n} dari {count}: {name}",
   transfer_why_slow: "Kenapa lambat? Periksa jaringan",
+  collection_view: "Tampilan",
+  collection_view_covers: "Sampul",
+  collection_view_table: "Tabel",
+  collection_col_id: "ID judul",
+  collection_col_on_ps4: "Di PS4",
+  collection_col_copies: "Salinan",
 };
 
 export default id;

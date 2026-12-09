@@ -2690,6 +2690,12 @@ const vi: Translations = {
   playlist_clear: "Xóa",
   playlist_sending: "Đang gửi {n}/{count}: {name}",
   transfer_why_slow: "Sao chậm vậy? Kiểm tra mạng",
+  collection_view: "Chế độ xem",
+  collection_view_covers: "Ảnh bìa",
+  collection_view_table: "Bảng",
+  collection_col_id: "Mã trò chơi",
+  collection_col_on_ps4: "Trên PS4",
+  collection_col_copies: "Bản sao",
 };
 
 export default vi;

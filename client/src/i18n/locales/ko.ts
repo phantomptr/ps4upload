@@ -2690,6 +2690,12 @@ const ko: Translations = {
   playlist_clear: "비우기",
   playlist_sending: "{count}개 중 {n}번째 보내는 중: {name}",
   transfer_why_slow: "왜 느릴까요? 네트워크 확인",
+  collection_view: "보기",
+  collection_view_covers: "표지",
+  collection_view_table: "표",
+  collection_col_id: "타이틀 ID",
+  collection_col_on_ps4: "PS4에서",
+  collection_col_copies: "사본",
 };
 
 export default ko;

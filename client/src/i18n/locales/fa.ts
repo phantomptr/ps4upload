@@ -2690,6 +2690,12 @@ const fa: Translations = {
   playlist_clear: "پاک کردن",
   playlist_sending: "در حال ارسال {n} از {count}: {name}",
   transfer_why_slow: "چرا کند است؟ شبکه را بررسی کنید",
+  collection_view: "نما",
+  collection_view_covers: "جلدها",
+  collection_view_table: "جدول",
+  collection_col_id: "شناسه عنوان",
+  collection_col_on_ps4: "روی PS4",
+  collection_col_copies: "نسخه‌ها",
 };
 
 export default fa;
