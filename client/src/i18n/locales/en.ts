@@ -2597,6 +2597,9 @@ const en: Translations = {
   files_recent: "Recent",
   files_recent_tooltip: "Recent destinations",
   fileops_pick_place: "Or pick a drive or a recent folder:",
+  cleanup_not_played_title: "{count} installed games or apps were never seen running",
+  cleanup_not_played_body: "Games and homebrew you never play are often the biggest things on the drive. Review them and uninstall the ones you don't need.",
+  cleanup_not_played_review: "Review them",
 };
 
 export default en;

@@ -2590,6 +2590,9 @@ const vi: Translations = {
   files_recent: "Gần đây",
   files_recent_tooltip: "Đích đến gần đây",
   fileops_pick_place: "Hoặc chọn một ổ hay thư mục gần đây:",
+  cleanup_not_played_title: "{count} trò chơi hoặc ứng dụng đã cài chưa từng thấy chạy",
+  cleanup_not_played_body: "Trò chơi và homebrew bạn không bao giờ dùng thường chiếm nhiều chỗ nhất. Hãy xem lại và gỡ những cái không cần.",
+  cleanup_not_played_review: "Xem lại",
 };
 
 export default vi;

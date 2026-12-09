@@ -2590,6 +2590,9 @@ const bn: Translations = {
   files_recent: "সাম্প্রতিক",
   files_recent_tooltip: "সাম্প্রতিক গন্তব্য",
   fileops_pick_place: "অথবা একটি ড্রাইভ বা সাম্প্রতিক ফোল্ডার বেছে নিন:",
+  cleanup_not_played_title: "ইনস্টল করা {count}টি গেম বা অ্যাপ কখনো চলতে দেখা যায়নি",
+  cleanup_not_played_body: "যে গেম ও হোমব্রু আপনি কখনো চালান না, সেগুলোই প্রায়ই সবচেয়ে বেশি জায়গা নেয়। দেখে নিন, যেগুলো দরকার নেই আনইনস্টল করুন।",
+  cleanup_not_played_review: "দেখুন",
 };
 
 export default bn;

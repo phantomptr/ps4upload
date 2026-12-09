@@ -2590,6 +2590,9 @@ const hi: Translations = {
   files_recent: "हाल का",
   files_recent_tooltip: "हाल के गंतव्य",
   fileops_pick_place: "या कोई ड्राइव या हाल का फ़ोल्डर चुनें:",
+  cleanup_not_played_title: "इंस्टॉल किए गए {count} गेम या ऐप कभी चलते हुए नहीं दिखे",
+  cleanup_not_played_body: "जिन गेम और होमब्रू को आप कभी नहीं चलाते, वही अक्सर सबसे ज़्यादा जगह लेते हैं। उन्हें देखें और जिनकी ज़रूरत नहीं, उन्हें अनइंस्टॉल करें।",
+  cleanup_not_played_review: "देखें",
 };
 
 export default hi;

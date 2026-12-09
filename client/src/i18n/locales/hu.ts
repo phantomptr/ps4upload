@@ -2590,6 +2590,9 @@ const hu: Translations = {
   files_recent: "Legutóbbi",
   files_recent_tooltip: "Legutóbbi célok",
   fileops_pick_place: "Vagy válassz egy meghajtót vagy egy legutóbbi mappát:",
+  cleanup_not_played_title: "{count} telepített játékot vagy alkalmazást sosem láttunk futni",
+  cleanup_not_played_body: "A soha nem használt játékok és homebrew-k foglalják gyakran a legtöbb helyet. Nézd át őket, és távolítsd el, amire nincs szükséged.",
+  cleanup_not_played_review: "Áttekintés",
 };
 
 export default hu;

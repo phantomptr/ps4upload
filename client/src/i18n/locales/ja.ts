@@ -2590,6 +2590,9 @@ const ja: Translations = {
   files_recent: "最近",
   files_recent_tooltip: "最近の保存先",
   fileops_pick_place: "またはドライブか最近のフォルダーを選択:",
+  cleanup_not_played_title: "インストール済みのゲームやアプリ {count} 本は、起動しているのを一度も確認できていません",
+  cleanup_not_played_body: "遊ばないゲームや homebrew がいちばん容量を使っていることがよくあります。見直して、不要なものはアンインストールしてください。",
+  cleanup_not_played_review: "見直す",
 };
 
 export default ja;

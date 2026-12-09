@@ -2590,6 +2590,9 @@ const zhCN: Translations = {
   files_recent: "最近",
   files_recent_tooltip: "最近的目标位置",
   fileops_pick_place: "或选择一个磁盘或最近的文件夹：",
+  cleanup_not_played_title: "有 {count} 个已安装的游戏或应用从未被看到运行过",
+  cleanup_not_played_body: "从不玩的游戏和自制程序往往最占空间。检查一下，卸载不需要的。",
+  cleanup_not_played_review: "去看看",
 };
 
 export default zhCN;

@@ -2590,6 +2590,9 @@ const ptBR: Translations = {
   files_recent: "Recentes",
   files_recent_tooltip: "Destinos recentes",
   fileops_pick_place: "Ou escolha uma unidade ou uma pasta recente:",
+  cleanup_not_played_title: "{count} jogos ou apps instalados nunca foram vistos rodando",
+  cleanup_not_played_body: "Jogos e homebrew que você nunca usa costumam ocupar mais espaço. Revise-os e desinstale os que não precisa.",
+  cleanup_not_played_review: "Revisar",
 };
 
 export default ptBR;

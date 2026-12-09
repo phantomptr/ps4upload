@@ -2590,6 +2590,9 @@ const th: Translations = {
   files_recent: "ล่าสุด",
   files_recent_tooltip: "ปลายทางล่าสุด",
   fileops_pick_place: "หรือเลือกไดรฟ์หรือโฟลเดอร์ล่าสุด:",
+  cleanup_not_played_title: "เกมหรือแอปที่ติดตั้งไว้ {count} รายการไม่เคยเห็นว่ามีการเปิดใช้",
+  cleanup_not_played_body: "เกมและโฮมบรูว์ที่ไม่เคยเล่นมักกินพื้นที่มากที่สุด ลองดูแล้วถอนการติดตั้งตัวที่ไม่ต้องการ",
+  cleanup_not_played_review: "ตรวจดู",
 };
 
 export default th;

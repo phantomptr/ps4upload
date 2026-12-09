@@ -2590,6 +2590,9 @@ const fr: Translations = {
   files_recent: "Récents",
   files_recent_tooltip: "Destinations récentes",
   fileops_pick_place: "Ou choisissez un disque ou un dossier récent :",
+  cleanup_not_played_title: "{count} jeux ou applis installés n'ont jamais été vus en cours d'exécution",
+  cleanup_not_played_body: "Les jeux et homebrews que tu ne lances jamais sont souvent ce qui prend le plus de place. Passe-les en revue et désinstalle ceux dont tu n'as pas besoin.",
+  cleanup_not_played_review: "Les passer en revue",
 };
 
 export default fr;

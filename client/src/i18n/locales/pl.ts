@@ -2590,6 +2590,9 @@ const pl: Translations = {
   files_recent: "Ostatnie",
   files_recent_tooltip: "Ostatnie miejsca docelowe",
   fileops_pick_place: "Albo wybierz dysk lub ostatni folder:",
+  cleanup_not_played_title: "{count} zainstalowanych gier lub aplikacji nigdy nie widziano uruchomionych",
+  cleanup_not_played_body: "Gry i homebrew, w które nigdy nie grasz, często zajmują najwięcej miejsca. Przejrzyj je i odinstaluj niepotrzebne.",
+  cleanup_not_played_review: "Przejrzyj",
 };
 
 export default pl;

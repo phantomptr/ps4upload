@@ -2590,6 +2590,9 @@ const tr: Translations = {
   files_recent: "Son kullanılanlar",
   files_recent_tooltip: "Son hedefler",
   fileops_pick_place: "Ya da bir sürücü veya son klasör seç:",
+  cleanup_not_played_title: "{count} yüklü oyun veya uygulama hiç çalışırken görülmedi",
+  cleanup_not_played_body: "Hiç oynamadığınız oyunlar ve homebrew'lar genellikle en çok yer kaplar. Gözden geçirin, ihtiyacınız olmayanları kaldırın.",
+  cleanup_not_played_review: "Gözden geçir",
 };
 
 export default tr;

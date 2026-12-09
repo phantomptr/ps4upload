@@ -2590,6 +2590,9 @@ const id: Translations = {
   files_recent: "Terbaru",
   files_recent_tooltip: "Tujuan terbaru",
   fileops_pick_place: "Atau pilih drive atau folder terbaru:",
+  cleanup_not_played_title: "{count} game atau aplikasi terpasang tidak pernah terlihat berjalan",
+  cleanup_not_played_body: "Game dan homebrew yang tidak pernah dimainkan sering kali paling banyak memakan ruang. Tinjau dan copot yang tidak diperlukan.",
+  cleanup_not_played_review: "Tinjau",
 };
 
 export default id;

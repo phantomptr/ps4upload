@@ -15,6 +15,7 @@ import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
 import { EmptyState, ErrorCard } from "../components";
 import { Dialog } from "../components/Dialog";
+import { NotPlayedCard } from "../components/NotPlayedCard";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { ProgressBar } from "../components/ProgressBar";
 import { logAction } from "../lib/appLog";
@@ -226,6 +227,7 @@ function Leftovers({ addr }: { addr: string }) {
           )
         }
       />
+      <NotPlayedCard addr={addr} />
       <Card>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="danger" disabled={!total.count || running || removing} onClick={() => setAsk(true)}>

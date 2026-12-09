@@ -2590,6 +2590,9 @@ const ar: Translations = {
   files_recent: "السجل الحديث",
   files_recent_tooltip: "الوجهات الأخيرة",
   fileops_pick_place: "أو اختر قرصًا أو مجلدًا حديثًا:",
+  cleanup_not_played_title: "لم يُرَ {count} من الألعاب أو التطبيقات المثبّتة قيد التشغيل قط",
+  cleanup_not_played_body: "غالبًا ما تكون الألعاب وبرامج homebrew التي لا تستخدمها أكبر ما على القرص. راجعها وألغِ تثبيت ما لا تحتاجه.",
+  cleanup_not_played_review: "مراجعتها",
 };
 
 export default ar;

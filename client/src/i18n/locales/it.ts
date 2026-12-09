@@ -2590,6 +2590,9 @@ const it: Translations = {
   files_recent: "Recenti",
   files_recent_tooltip: "Destinazioni recenti",
   fileops_pick_place: "Oppure scegli un'unità o una cartella recente:",
+  cleanup_not_played_title: "{count} giochi o app installati non sono mai stati visti in esecuzione",
+  cleanup_not_played_body: "Giochi e homebrew che non usi mai sono spesso ciò che occupa più spazio. Controllali e disinstalla quelli che non ti servono.",
+  cleanup_not_played_review: "Controllali",
 };
 
 export default it;

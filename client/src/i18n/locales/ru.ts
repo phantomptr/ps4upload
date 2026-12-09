@@ -2590,6 +2590,9 @@ const ru: Translations = {
   files_recent: "Недавние",
   files_recent_tooltip: "Недавние места назначения",
   fileops_pick_place: "Или выберите диск или недавнюю папку:",
+  cleanup_not_played_title: "{count} установленных игр или приложений ни разу не были замечены запущенными",
+  cleanup_not_played_body: "Игры и homebrew, в которые вы не играете, часто занимают больше всего места. Просмотрите их и удалите ненужные.",
+  cleanup_not_played_review: "Просмотреть",
 };
 
 export default ru;

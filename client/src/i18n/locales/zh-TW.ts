@@ -2590,6 +2590,9 @@ const zhTW: Translations = {
   files_recent: "最近",
   files_recent_tooltip: "最近的目的地",
   fileops_pick_place: "或選擇一個磁碟或最近的資料夾：",
+  cleanup_not_played_title: "有 {count} 個已安裝的遊戲或應用程式從未被看到執行過",
+  cleanup_not_played_body: "從不玩的遊戲和自製程式往往最佔空間。檢查一下，解除安裝不需要的。",
+  cleanup_not_played_review: "去看看",
 };
 
 export default zhTW;

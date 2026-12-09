@@ -2590,6 +2590,9 @@ const fa: Translations = {
   files_recent: "اخیر",
   files_recent_tooltip: "مقصدهای اخیر",
   fileops_pick_place: "یا یک درایو یا پوشهٔ اخیر را انتخاب کنید:",
+  cleanup_not_played_title: "{count} بازی یا برنامهٔ نصب‌شده هرگز در حال اجرا دیده نشده‌اند",
+  cleanup_not_played_body: "بازی‌ها و homebrewهایی که هیچ‌وقت اجرا نمی‌کنید اغلب بیشترین فضا را می‌گیرند. مرورشان کنید و آن‌هایی را که لازم ندارید حذف کنید.",
+  cleanup_not_played_review: "مرور",
 };
 
 export default fa;
