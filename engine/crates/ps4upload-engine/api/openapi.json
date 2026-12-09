@@ -12976,6 +12976,101 @@
         }
       }
     },
+    "/api/ps4/saves/backup/progress": {
+      "get": {
+        "description": "`GET /api/ps4/saves/backup/progress?addr=&title_id=` → `{running, files_done, files_total,\nbytes_done, bytes_total}`: how far a backup of that title, started with `POST\n/api/ps4/saves/backup`, has got. `running:false` and zeros when none runs.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          {
+            "in": "query",
+            "name": "title_id",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "bytes_done": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "bytes_total": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "files_done": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "files_total": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "running": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "How far a save backup has got",
+        "tags": [
+          "saves"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/ps4/saves/backups": {
       "get": {
         "description": "`GET /api/ps4/saves/backups?title_id=` → `{dir, backups:[{title_id, folder, created, auto,\nbefore_restore, console, users, files, bytes}]}`: the backups in the backup folder (automatic,\nmade by hand, and the copies made before a restore), newest first. Nothing here touches a PS4.",

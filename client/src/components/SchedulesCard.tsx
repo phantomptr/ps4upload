@@ -12,6 +12,7 @@ import {
 } from "../api/engine";
 import { Button } from "./Button";
 import { Card } from "./Card";
+import { useConfirm } from "./ConfirmDialog";
 import { errorText, plainText } from "../lib/errorText";
 import { logAction } from "../lib/appLog";
 import { ACTIONS, actionKey, formProblem, localInputToMs, runWords, WEEKDAY_KEYS, whenWords } from "../lib/schedules";
@@ -26,6 +27,7 @@ const fieldClass =
  *  reminders. */
 export function SchedulesCard() {
   const tr = useTr();
+  const { confirm, dialog } = useConfirm();
   const lang = useLangStore((s) => s.lang);
   const consoles = useConsolesStore((s) => s.consoles);
   const [tasks, setTasks] = useState<ScheduledTask[] | null>(null);
@@ -84,6 +86,8 @@ export function SchedulesCard() {
     addr ? consoles.find((c) => c.addr === addr)?.name || addr : "";
 
   return (
+    <>
+    {dialog}
     <Card
       title={tr("schedules_title")}
       actions={
@@ -152,7 +156,16 @@ export function SchedulesCard() {
                     <Button
                       variant="ghost"
                       disabled={busy}
-                      onClick={() => void act(() => removeSchedule(t.id), "remove")}
+                      onClick={() =>
+                        void confirm({
+                          title: tr("schedule_remove_title", { name: t.label }),
+                          body: tr("schedule_remove_body"),
+                          danger: true,
+                          confirmLabel: tr("schedule_remove_yes"),
+                        }).then((yes) => {
+                          if (yes) void act(() => removeSchedule(t.id), "remove");
+                        })
+                      }
                       aria-label={tr("schedule_remove_name", { name: t.label })}
                     >
                       <Trash2 className="h-4 w-4" aria-hidden />
@@ -188,6 +201,7 @@ export function SchedulesCard() {
         )}
       </div>
     </Card>
+    </>
   );
 }
 

@@ -52,8 +52,10 @@ test("a catalog payload is added, updated, sent and rolled back", async ({ page 
     return undefined;
   });
   await openScreen(page, "/payloads", "Payloads");
+  await page.getByRole("tab", { name: "Library" }).click();
   await expect(page.getByText("Set up from its page")).toBeVisible();
   await page.getByRole("button", { name: "Add ftpsrv as a source" }).click();
+  await page.getByRole("tab", { name: "Sources & updates" }).click();
   await expect(page.getByText("Version v0.22 on this computer", { exact: false })).toBeVisible();
 
   await page.getByRole("button", { name: "Check for updates" }).click();

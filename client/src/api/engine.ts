@@ -1429,6 +1429,33 @@ export async function backupSaves(
   };
 }
 
+/** How far a running backup of a game has got. */
+export interface SaveBackupProgress {
+  running: boolean;
+  filesDone: number;
+  filesTotal: number;
+  bytesDone: number;
+  bytesTotal: number;
+}
+
+/** How far the backup `backupSaves` started for this game has got (`running: false` once over).
+ *  An engine without the route answers 404: treat that as "no figures". */
+export async function backupSavesProgress(
+  addr: string,
+  titleId: string,
+  opts?: RequestOptions,
+): Promise<SaveBackupProgress> {
+  const q = new URLSearchParams({ addr, title_id: titleId });
+  const json = obj(await request(`/api/ps4/saves/backup/progress?${q}`, { ...opts }));
+  return {
+    running: json.running === true,
+    filesDone: num(json.files_done),
+    filesTotal: num(json.files_total),
+    bytesDone: num(json.bytes_done),
+    bytesTotal: num(json.bytes_total),
+  };
+}
+
 export interface SaveRestore {
   titleId: string;
   /** The folder on this computer that keeps the PS4's saves as they were before the restore. */
@@ -3674,6 +3701,33 @@ export async function registryDiff(addr: string, name: string, update = false, o
 export async function getKernelLog(addr: string, opts?: RequestOptions): Promise<string> {
   const json = obj(await request(`/api/ps4/syslog?addr=${q(addr)}`, opts));
   return typeof json.text === "string" ? json.text : "";
+}
+
+/** How much the helper writes to its logs: 1 errors only … 3 normal … 5 everything. A level above
+ *  3 goes back to 3 after `untilS` seconds (0: no end set). */
+export interface HelperLogLevel {
+  level: number;
+  untilS: number;
+}
+
+function helperLogLevel(json: Record<string, unknown>): HelperLogLevel {
+  return { level: num(json.level) || 3, untilS: num(json.until_s) };
+}
+
+export async function getHelperLogLevel(addr: string, opts?: RequestOptions): Promise<HelperLogLevel> {
+  return helperLogLevel(obj(await request(`/api/ps4/log-level?addr=${q(addr)}`, opts)));
+}
+
+/** Sets the helper's log level; above 3 it ends after `untilS` seconds (at most a day). */
+export async function setHelperLogLevel(
+  addr: string,
+  level: number,
+  untilS?: number,
+  opts?: RequestOptions,
+): Promise<HelperLogLevel> {
+  const json: Record<string, unknown> = { addr, level };
+  if (untilS !== undefined) json.until_s = untilS;
+  return helperLogLevel(obj(await request("/api/ps4/log-level", { method: "POST", json, ...opts })));
 }
 
 export interface ConsoleClock {

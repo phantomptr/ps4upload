@@ -6,7 +6,10 @@
 //! on the PS4 (`fs.read` with `FSR_UNSAFE`: the home folders are outside the ones the helper
 //! writes to). A copy made this way goes back to the same PS4 and user; it is not decrypted.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
@@ -172,7 +175,13 @@ pub struct BackupBody {
 /// Copies one console file to `to`, in pieces; returns the bytes written. `to` is made only once
 /// the first piece was read, and removed again when a later one fails: a half of a save the PS4
 /// does not have must leave no empty file that a restore would then upload.
-async fn copy_file(c: &Client, addr: &str, from: &str, to: &Path) -> Result<u64, String> {
+async fn copy_file(
+    c: &Client,
+    addr: &str,
+    from: &str,
+    to: &Path,
+    progress: Option<&Progress>,
+) -> Result<u64, String> {
     let mut f: Option<tokio::fs::File> = None;
     let mut off = 0u64;
     let copied = async {
@@ -191,6 +200,10 @@ async fn copy_file(c: &Client, addr: &str, from: &str, to: &Path) -> Result<u64,
             };
             file.write_all(&r.data).await.map_err(|e| e.to_string())?;
             off += r.data.len() as u64;
+            if let Some(p) = progress {
+                p.bytes_done
+                    .fetch_add(r.data.len() as u64, Ordering::Relaxed);
+            }
             if r.eof != 0 || r.data.is_empty() {
                 break;
             }
@@ -249,7 +262,11 @@ pub async fn backup(State(st): State<AppState>, Json(b): Json<BackupBody>) -> Re
     };
     let stamp = chrono_like_stamp();
     let folder = base.join(&tid).join(&stamp);
-    let (files, bytes) = match backup_titles(&c, &addr, &tid, &titles, &folder, &stamp).await {
+    let run = ProgressRun::start(&addr, &tid, &titles);
+    let counted =
+        backup_titles_counted(&c, &addr, &tid, &titles, &folder, &stamp, Some(&run.0)).await;
+    drop(run);
+    let (files, bytes) = match counted {
         Ok(v) => v,
         Err((code, reason, msg)) => return api_err(code, reason, msg),
     };
@@ -280,6 +297,109 @@ pub(crate) async fn backup_titles(
     folder: &Path,
     stamp: &str,
 ) -> Result<(u32, u64), Fail> {
+    backup_titles_counted(c, addr, tid, titles, folder, stamp, None).await
+}
+
+/// How far a backup the Saves screen started has got: `GET /api/ps4/saves/backup/progress`.
+#[derive(Debug, Default)]
+pub struct Progress {
+    pub files_done: AtomicU64,
+    pub files_total: AtomicU64,
+    pub bytes_done: AtomicU64,
+    pub bytes_total: AtomicU64,
+}
+
+fn runs() -> &'static Mutex<HashMap<String, Arc<Progress>>> {
+    static RUNS: OnceLock<Mutex<HashMap<String, Arc<Progress>>>> = OnceLock::new();
+    RUNS.get_or_init(Default::default)
+}
+
+fn run_key(addr: &str, tid: &str) -> String {
+    format!("{addr}|{}", tid.to_ascii_uppercase())
+}
+
+/// A backup's entry in the progress list while it runs; gone again when dropped.
+struct ProgressRun(Arc<Progress>, String);
+
+impl ProgressRun {
+    fn start(addr: &str, tid: &str, titles: &[TitleSaves]) -> Self {
+        let p = Progress::default();
+        let files: u64 = titles
+            .iter()
+            .flat_map(|t| &t.saves)
+            .map(|s| if s.complete { 2 } else { 1 })
+            .sum();
+        p.files_total.store(files, Ordering::Relaxed);
+        p.bytes_total
+            .store(titles.iter().map(|t| t.size).sum(), Ordering::Relaxed);
+        let p = Arc::new(p);
+        let key = run_key(addr, tid);
+        if let Ok(mut m) = runs().lock() {
+            m.insert(key.clone(), Arc::clone(&p));
+        }
+        Self(p, key)
+    }
+}
+
+impl Drop for ProgressRun {
+    fn drop(&mut self) {
+        if let Ok(mut m) = runs().lock() {
+            // Only this run's own entry: a newer backup of the same game keeps its own.
+            if m.get(&self.1).is_some_and(|p| Arc::ptr_eq(p, &self.0)) {
+                m.remove(&self.1);
+            }
+        }
+    }
+}
+
+#[derive(Deserialize)]
+pub struct ProgressQuery {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+    title_id: Option<String>,
+}
+
+/// `GET /api/ps4/saves/backup/progress?addr=&title_id=` → `{running, files_done, files_total,
+/// bytes_done, bytes_total}`: how far a backup of that title, started with `POST
+/// /api/ps4/saves/backup`, has got. `running:false` and zeros when none runs.
+pub async fn backup_progress(Query(q): Query<ProgressQuery>) -> Response {
+    let Some(addr) = need_addr(q.addr) else {
+        return missing_addr();
+    };
+    let tid = q.title_id.unwrap_or_default();
+    if !crate::games::title_id_ok(&tid) {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "title_id is like CUSA12345",
+        );
+    }
+    let p = runs()
+        .lock()
+        .ok()
+        .and_then(|m| m.get(&run_key(&addr, &tid)).cloned());
+    let n =
+        |f: fn(&Progress) -> &AtomicU64| p.as_deref().map_or(0, |p| f(p).load(Ordering::Relaxed));
+    Json(json!({
+        "running": p.is_some(),
+        "files_done": n(|p| &p.files_done),
+        "files_total": n(|p| &p.files_total),
+        "bytes_done": n(|p| &p.bytes_done),
+        "bytes_total": n(|p| &p.bytes_total),
+    }))
+    .into_response()
+}
+
+/// `backup_titles`, counting into `progress` as it goes.
+pub(crate) async fn backup_titles_counted(
+    c: &Client,
+    addr: &str,
+    tid: &str,
+    titles: &[TitleSaves],
+    folder: &Path,
+    stamp: &str,
+    progress: Option<&Progress>,
+) -> Result<(u32, u64), Fail> {
     let (mut files, mut bytes) = (0u32, 0u64);
     for t in titles {
         let dir = folder.join(&t.user);
@@ -293,10 +413,13 @@ pub(crate) async fn backup_titles(
         for s in &t.saves {
             for name in [format!("sdimg_{}", s.name), format!("{}.bin", s.name)] {
                 let from = format!("{HOME}/{}/savedata/{tid}/{name}", t.user);
-                match copy_file(c, addr, &from, &dir.join(&name)).await {
+                match copy_file(c, addr, &from, &dir.join(&name), progress).await {
                     Ok(n) => {
                         files += 1;
                         bytes += n;
+                        if let Some(p) = progress {
+                            p.files_done.fetch_add(1, Ordering::Relaxed);
+                        }
                     }
                     Err(_) if !s.complete => {} // the half that is missing
                     Err(e) => return Err((StatusCode::BAD_GATEWAY, "unreachable", e)),

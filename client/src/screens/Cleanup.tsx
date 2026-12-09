@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
-import { FileX, FolderX, Loader2, PackageX, Search, Square, SquareCheck, Trash2 } from "lucide-react";
+import { FileX, FolderX, Loader2, PackageX, Search, Sparkles, Square, SquareCheck, Trash2 } from "lucide-react";
 import {
   cancelCleanupScan,
   cleanupScanStatus,
@@ -13,6 +13,7 @@ import {
 } from "../api/engine";
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
+import { EmptyState, ErrorCard } from "../components";
 import { Dialog } from "../components/Dialog";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { ProgressBar } from "../components/ProgressBar";
@@ -68,7 +69,7 @@ function Leftovers({ addr }: { addr: string }) {
   const [scan, setScan] = useState<CleanupScan | null>(null);
   const [items, setItems] = useState<CleanupItem[]>([]);
   const [picked, setPicked] = useState<Set<string>>(new Set());
-  const [error, setError] = useState<{ text: string; connection: boolean } | null>(null);
+  const [error, setError] = useState<{ error: unknown; connection: boolean } | null>(null);
   const [starting, setStarting] = useState(false);
   const [ask, setAsk] = useState(false);
   const [removal, setRemoval] = useState<Removal | null>(null);
@@ -90,14 +91,14 @@ function Leftovers({ addr }: { addr: string }) {
         .catch((e: unknown) => {
           if (!live) return;
           setScan((s) => (s ? { ...s, state: "failed" } : s));
-          setError({ text: errorText(tr, e), connection: needsConnection(e) });
+          setError({ error: e, connection: needsConnection(e) });
         });
     }, POLL_MS);
     return () => {
       live = false;
       clearTimeout(timer);
     };
-  }, [scan, tr]);
+  }, [scan]);
 
   const look = async () => {
     setStarting(true);
@@ -111,7 +112,7 @@ function Leftovers({ addr }: { addr: string }) {
       setScan(s);
       if (s.items) setItems(s.items);
     } catch (e) {
-      setError({ text: errorText(tr, e), connection: needsConnection(e) });
+      setError({ error: e, connection: needsConnection(e) });
     } finally {
       setStarting(false);
     }
@@ -124,7 +125,7 @@ function Leftovers({ addr }: { addr: string }) {
       setScan(s);
       if (s.items) setItems(s.items);
     } catch (e) {
-      setError({ text: errorText(tr, e), connection: needsConnection(e) });
+      setError({ error: e, connection: needsConnection(e) });
     }
   };
 
@@ -234,21 +235,30 @@ function Leftovers({ addr }: { addr: string }) {
           </div>
         )}
         {scan?.state === "failed" && scan.error && (
-          <p role="alert" className="error-text mt-3 text-sm text-[var(--color-bad)]">
-            {`${tr("err_request_failed")}\n${tr("err_details", { details: scan.error })}`}
-          </p>
+          <div className="mt-3">
+            <ErrorCard
+              title={tr("err_request_failed")}
+              detail={tr("err_details", { details: scan.error })}
+              onRetry={() => void look()}
+              retrying={starting}
+            />
+          </div>
         )}
         {partial && <p className="mt-3 text-sm text-[var(--color-warn)]">{tr(partial)}</p>}
         {error && (
-          <div className="mt-3 flex flex-col gap-2 text-sm">
-            <p role="alert" className="error-text text-[var(--color-bad)]">
-              {error.text}
-            </p>
-            {error.connection && (
-              <Link to="/connection" className="font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline">
-                {tr("open_connection")}
-              </Link>
-            )}
+          <div className="mt-3">
+            <ErrorCard
+              error={error.error}
+              onRetry={running ? undefined : () => void look()}
+              retrying={starting}
+              action={
+                error.connection ? (
+                  <Link to="/connection" className="text-sm font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline">
+                    {tr("open_connection")}
+                  </Link>
+                ) : undefined
+              }
+            />
           </div>
         )}
       </Card>
@@ -283,11 +293,8 @@ function Leftovers({ addr }: { addr: string }) {
         </Card>
       )}
 
-      {done && groups.length === 0 && (
-        <Card>
-          <p className="text-sm text-[var(--color-muted)]">{tr("cleanup_nothing")}</p>
-        </Card>
-      )}
+      {done && groups.length === 0 && <EmptyState icon={Sparkles} title={tr("cleanup_nothing")} />}
+      {!scan && !error && <EmptyState icon={Search} title={tr("cleanup_before", { button: tr("cleanup_look") })} />}
 
       {groups.map((g) => {
         const keys = KIND_KEYS[g.kind];

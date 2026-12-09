@@ -41,13 +41,13 @@ describe("restoreProgress", () => {
       restoreProgress(
         ["t1", "t2", "t3"],
         [
-          { id: "t1", state: "done" },
-          { id: "t2", state: "running" },
+          { id: "t1", state: "done", bytesDone: 100, bytesTotal: 100 },
+          { id: "t2", state: "running", bytesDone: 40, bytesTotal: 200 },
           { id: "t3", state: "queued" },
-          { id: "other", state: "failed", error: "not ours" },
+          { id: "other", state: "failed", error: "not ours", bytesDone: 9, bytesTotal: 9 },
         ],
       ),
-    ).toEqual({ state: "running", done: 1, total: 3 });
+    ).toEqual({ state: "running", done: 1, total: 3, bytesDone: 140, bytesTotal: 300 });
   });
 
   it("is done when every upload is done", () => {

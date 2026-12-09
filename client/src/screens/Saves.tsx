@@ -4,6 +4,7 @@ import clsx from "clsx";
 import {
   ArchiveRestore,
   FolderOpen,
+  Gamepad2,
   HardDriveDownload,
   History,
   Loader2,
@@ -11,6 +12,7 @@ import {
 } from "lucide-react";
 import {
   backupSaves,
+  backupSavesProgress,
   EngineError,
   gameIconUrl,
   listGames,
@@ -18,11 +20,14 @@ import {
   listTransfers,
   restoreSaves,
   type Game,
+  type SaveBackupProgress,
   type Transfer,
 } from "../api/engine";
 import { Button } from "../components/Button";
+import { Callout, EmptyState, ErrorCard, RateFigures } from "../components";
 import { Card, PageHeader } from "../components/Card";
 import { Dialog } from "../components/Dialog";
+import { ProgressBar } from "../components/ProgressBar";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { AutoBackupCard } from "../components/AutoBackupCard";
 import { VersionsDialog } from "../components/VersionsDialog";
@@ -47,18 +52,20 @@ import { useSelectedConsole } from "../state/selectedConsole";
 const LAST_FOLDER_KEY = "ps4upload.saves.backupFolder";
 /** How often a restore's uploads are looked at. */
 const RESTORE_POLL_MS = 1000;
+/** How often a running backup's figures are asked for. */
+const BACKUP_POLL_MS = 1000;
 /** The transfer list failing this many times in a row ends the wait. */
 const RESTORE_POLL_TRIES = 5;
 
 type ListState =
   | { state: "loading" }
   | { state: "ok"; groups: SaveGroup[] }
-  | { state: "error"; text: string; connection: boolean };
+  | { state: "error"; error: unknown; connection: boolean };
 
 type RowState =
-  | { state: "working" }
+  | { state: "working"; progress?: SaveBackupProgress }
   | { state: "done"; folder: string }
-  | { state: "restoring"; done: number; total: number }
+  | { state: "restoring"; done: number; total: number; bytesDone?: number; bytesTotal?: number }
   | { state: "restored"; safety: string; skipped: string[] }
   /** `safety`: a restore failed after the copy of the PS4's saves was made. */
   | { state: "error"; text: string; safety?: string; skipped?: string[] };
@@ -120,6 +127,34 @@ function restoreError(tr: Translator, e: unknown): string {
   return errorText(tr, e);
 }
 
+/** Runs `work` (a backup of `titleId`) and, while it runs, hands the engine's figures for it to
+ *  `onProgress` every second. An engine without the figures (404) is simply not asked again. */
+async function followBackup<T>(
+  addr: string,
+  titleId: string,
+  onProgress: (p: SaveBackupProgress) => void,
+  work: Promise<T>,
+): Promise<T> {
+  let over = false;
+  void (async () => {
+    while (!over) {
+      await wait(BACKUP_POLL_MS);
+      if (over) return;
+      try {
+        const p = await backupSavesProgress(addr, titleId);
+        if (!over && p.running) onProgress(p);
+      } catch (e) {
+        if (e instanceof EngineError && e.status === 404) return;
+      }
+    }
+  })();
+  try {
+    return await work;
+  } finally {
+    over = true;
+  }
+}
+
 /** The engine's transfer list, asked again a few times when it fails. */
 async function transfersNow(): Promise<Transfer[]> {
   for (let tries = 1; ; tries++) {
@@ -171,13 +206,13 @@ function SavesView({ addr }: { addr: string }) {
       if (seq.current === mine)
         setList({
           state: "error",
-          text: errorText(tr, e),
+          error: e,
           connection: needsConnection(e),
         });
     } finally {
       if (seq.current === mine) setBusy(false);
     }
-  }, [addr, tr]);
+  }, [addr]);
 
   useEffect(() => {
     void load();
@@ -199,7 +234,16 @@ function SavesView({ addr }: { addr: string }) {
       const { start, finish } = useActivity.getState();
       const act = start("save_backup", games.get(id)?.name ?? id, { addr, detail: dest });
       try {
-        const b = await backupSaves(addr, id, dest);
+        const b = await followBackup(
+          addr,
+          id,
+          (progress) =>
+            alive.current &&
+            setRows((r) =>
+              r[id]?.state === "working" ? { ...r, [id]: { state: "working", progress } } : r,
+            ),
+          backupSaves(addr, id, dest),
+        );
         finish(act, "done", { detail: b.folder || dest });
         if (b.folder) safeSetItem(lastBackupKey(id), b.folder);
         setRows((r) => ({ ...r, [id]: { state: "done", folder: b.folder } }));
@@ -277,7 +321,13 @@ function SavesView({ addr }: { addr: string }) {
         if (p.state === "running") {
           setRows((r) => ({
             ...r,
-            [titleId]: { state: "restoring", done: p.done, total: p.total },
+            [titleId]: {
+              state: "restoring",
+              done: p.done,
+              total: p.total,
+              bytesDone: p.bytesDone,
+              bytesTotal: p.bytesTotal,
+            },
           }));
           await wait(RESTORE_POLL_MS);
           continue;
@@ -365,22 +415,24 @@ function SavesView({ addr }: { addr: string }) {
         </p>
       )}
       {list.state === "error" && (
-        <div className="flex flex-col gap-2 text-sm">
-          <p role="alert" className="text-[var(--color-bad)]">
-            {list.text}
-          </p>
-          {list.connection && (
-            <Link
-              to="/connection"
-              className="font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline"
-            >
-              {tr("open_connection")}
-            </Link>
-          )}
-        </div>
+        <ErrorCard
+          error={list.error}
+          onRetry={() => void load()}
+          retrying={busy}
+          action={
+            list.connection ? (
+              <Link
+                to="/connection"
+                className="text-sm font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline"
+              >
+                {tr("open_connection")}
+              </Link>
+            ) : undefined
+          }
+        />
       )}
       {list.state === "ok" && groups.length === 0 && (
-        <p className="text-sm text-[var(--color-muted)]">{tr("saves_empty")}</p>
+        <EmptyState icon={Gamepad2} title={tr("saves_empty")} />
       )}
 
       {groups.length > 0 && (
@@ -540,10 +592,24 @@ function SaveRow({
           )}
         </div>
       )}
+      {row?.state === "working" && row.progress && row.progress.filesTotal > 0 && (
+        <SaveProgress
+          id={`backup-${group.titleId}`}
+          label={tr("saves_backup_progress", {
+            done: row.progress.filesDone,
+            total: row.progress.filesTotal,
+          })}
+          bytesDone={row.progress.bytesDone}
+          bytesTotal={row.progress.bytesTotal}
+        />
+      )}
       {row?.state === "restoring" && row.total > 0 && (
-        <p role="status" className="ms-13 text-sm text-[var(--color-muted)]">
-          {tr("saves_restore_progress", { done: row.done, total: row.total })}
-        </p>
+        <SaveProgress
+          id={`restore-${group.titleId}`}
+          label={tr("saves_restore_progress", { done: row.done, total: row.total })}
+          bytesDone={row.bytesDone ?? 0}
+          bytesTotal={row.bytesTotal ?? 0}
+        />
       )}
       {row?.state === "restored" && (
         <p role="status" className="ms-13 text-sm text-[var(--color-good)]">
@@ -585,6 +651,42 @@ function SaveRow({
   );
 }
 
+/** A backup's or restore's line: files done, bytes done of all, speed and time left, and a bar. */
+function SaveProgress({
+  id,
+  label,
+  bytesDone,
+  bytesTotal,
+}: {
+  id: string;
+  label: string;
+  bytesDone: number;
+  bytesTotal: number;
+}) {
+  const tr = useTr();
+  const pct = bytesTotal > 0 ? Math.min(100, Math.round((bytesDone / bytesTotal) * 100)) : null;
+  return (
+    <div className="ms-13 flex flex-col gap-1" data-testid="save-progress">
+      <p role="status" className="text-sm text-[var(--color-muted)]">
+        {label}
+        {bytesTotal > 0 && (
+          <>
+            {" · "}
+            <span dir="ltr">
+              {tr("saves_bytes_of", {
+                done: formatBytes(bytesDone),
+                total: formatBytes(bytesTotal),
+              })}
+            </span>
+          </>
+        )}
+        <RateFigures id={id} done={bytesDone} total={bytesTotal} prefix=" · " />
+      </p>
+      <ProgressBar value={pct} label={label} />
+    </div>
+  );
+}
+
 /** "Put this backup's saves back?": names the game and the backup. In a browser the backup's
  *  folder is typed here (a path on the computer running the app). */
 function RestoreDialog({
@@ -613,9 +715,9 @@ function RestoreDialog({
         <p className="text-sm">
           {tr("saves_restore_confirm", { name: label })}
         </p>
-        <p className="text-sm text-[var(--color-muted)]">
-          {tr("saves_restore_note")}
-        </p>
+        <Callout tone="warn" title={tr("saves_restore_replaced")}>
+          {tr("saves_restore_close_game")}
+        </Callout>
         {ask.folder ? (
           <p className="text-sm break-all">
             {tr("saves_restore_from")}{" "}

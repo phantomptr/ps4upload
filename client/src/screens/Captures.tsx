@@ -1,7 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import clsx from "clsx";
-import { Download, Film, ImageOff, Images, Loader2, RefreshCw, Square, SquareCheck, Trash2, Usb } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  Film,
+  ImageOff,
+  Images,
+  Loader2,
+  RefreshCw,
+  Square,
+  SquareCheck,
+  Trash2,
+  Usb,
+} from "lucide-react";
 import {
   captureFileUrl,
   captureThumbUrl,
@@ -13,11 +26,21 @@ import {
 } from "../api/engine";
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
+import { EmptyState, ErrorCard, RateFigures } from "../components";
 import { Dialog } from "../components/Dialog";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { ProgressBar } from "../components/ProgressBar";
 import { logAction } from "../lib/appLog";
-import { captureGames, downloadNames, filterCaptures, joinLocal } from "../lib/captures";
+import {
+  CAPTURE_SORTS,
+  captureGames,
+  downloadNames,
+  filterCaptures,
+  joinLocal,
+  sortCaptures,
+  stepIndex,
+  type CaptureSort,
+} from "../lib/captures";
 import { downloadToPath, isDesktopApp, pickSaveFolder, pickSavePath, showInFolder } from "../lib/desktop";
 import { errorText, failedWith, needsConnection, withDetails } from "../lib/errorText";
 import { formatBytes, percent } from "../lib/format";
@@ -30,7 +53,7 @@ const selectClass =
 
 type ListState =
   | { state: "loading" }
-  | { state: "error"; text: string; connection: boolean }
+  | { state: "error"; error: unknown; connection: boolean }
   | { state: "ok"; items: Capture[]; truncated: boolean };
 
 /** A download or a delete of the selected captures. */
@@ -75,6 +98,9 @@ function Gallery({ addr }: { addr: string }) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [work, setWork] = useState<Work | null>(null);
   const [askDelete, setAskDelete] = useState<Capture[] | null>(null);
+  const [sort, setSort] = useState<CaptureSort>("newest");
+  /** The capture open in the viewer (its path). */
+  const [viewing, setViewing] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setList({ state: "loading" });
@@ -83,9 +109,9 @@ function Gallery({ addr }: { addr: string }) {
       setList({ state: "ok", items: r.items, truncated: r.truncated });
       setSelected(new Set());
     } catch (e) {
-      setList({ state: "error", text: errorText(tr, e), connection: needsConnection(e) });
+      setList({ state: "error", error: e, connection: needsConnection(e) });
     }
-  }, [addr, tr]);
+  }, [addr]);
 
   useEffect(() => {
     void load();
@@ -93,7 +119,7 @@ function Gallery({ addr }: { addr: string }) {
 
   const items = useMemo(() => (list.state === "ok" ? list.items : []), [list]);
   const games = useMemo(() => captureGames(items, kind), [items, kind]);
-  const shown = useMemo(() => filterCaptures(items, kind, game), [items, kind, game]);
+  const shown = useMemo(() => sortCaptures(filterCaptures(items, kind, game), sort), [items, kind, game, sort]);
   const picked = shown.filter((c) => selected.has(c.path));
   const pickedDeletable = picked.filter((c) => c.deletable);
   const running = !!work && !work.finished;
@@ -279,6 +305,16 @@ function Gallery({ addr }: { addr: string }) {
                 ))}
               </select>
             </label>
+            <label className="flex items-center gap-2 text-sm">
+              <span className="text-[var(--color-muted)]">{tr("captures_sort")}</span>
+              <select className={selectClass} value={sort} onChange={(e) => setSort(e.target.value as CaptureSort)}>
+                {CAPTURE_SORTS.map((k) => (
+                  <option key={k} value={k}>
+                    {tr(`captures_sort_${k}`)}
+                  </option>
+                ))}
+              </select>
+            </label>
             <Button onClick={() => void load()} disabled={list.state === "loading"} title={tr("refresh")}>
               <RefreshCw className="h-4 w-4" aria-hidden />
               <span className="max-sm:sr-only">{tr("refresh")}</span>
@@ -320,6 +356,15 @@ function Gallery({ addr }: { addr: string }) {
                     ? tr("captures_deleted", { n: work.done })
                     : tr("captures_deleting", { done: work.done, total: work.total })}
                 {work.kind === "download" && work.totalBytes > 0 && ` · ${formatBytes(work.bytes)} / ${formatBytes(work.totalBytes)}`}
+                {work.kind === "download" && !work.finished && (
+                  <RateFigures
+                    id={`captures-${work.dest ?? ""}`}
+                    done={work.bytes}
+                    total={work.totalBytes}
+                    prefix=" · "
+                    className="font-normal text-[var(--color-muted)]"
+                  />
+                )}
               </p>
               {work.finished && (
                 <div className="flex gap-2">
@@ -363,24 +408,26 @@ function Gallery({ addr }: { addr: string }) {
           </p>
         )}
         {list.state === "error" && (
-          <div className="flex flex-col gap-2 text-sm">
-            <p role="alert" className="error-text text-[var(--color-bad)]">
-              {list.text}
-            </p>
-            {list.connection && (
-              <Link to="/connection" className="font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline">
-                {tr("open_connection")}
-              </Link>
-            )}
-          </div>
+          <ErrorCard
+            error={list.error}
+            onRetry={() => void load()}
+            action={
+              list.connection ? (
+                <Link to="/connection" className="text-sm font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline">
+                  {tr("open_connection")}
+                </Link>
+              ) : undefined
+            }
+          />
         )}
         {list.state === "ok" && list.truncated && (
           <p className="mb-3 text-xs text-[var(--color-muted)]">{tr("captures_truncated")}</p>
         )}
         {list.state === "ok" && shown.length === 0 && (
-          <p className="text-sm text-[var(--color-muted)]">
-            {tr(kind === "photo" ? "captures_no_screenshots" : "captures_no_videos")}
-          </p>
+          <EmptyState
+            icon={kind === "photo" ? Images : Film}
+            title={tr(kind === "photo" ? "captures_no_screenshots" : "captures_no_videos")}
+          />
         )}
         {list.state === "ok" && shown.length > 0 && (
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
@@ -391,6 +438,7 @@ function Gallery({ addr }: { addr: string }) {
                 cap={c}
                 picked={selected.has(c.path)}
                 onToggle={() => toggle(c.path)}
+                onOpen={() => setViewing(c.path)}
                 onDownload={() => void download([c])}
                 busy={running}
                 date={dateFmt(c.mtime)}
@@ -399,6 +447,19 @@ function Gallery({ addr }: { addr: string }) {
           </ul>
         )}
       </section>
+
+      {viewing && shown.some((c) => c.path === viewing) && (
+        <CaptureViewer
+          addr={addr}
+          list={shown}
+          path={viewing}
+          onMove={setViewing}
+          onClose={() => setViewing(null)}
+          onDownload={(c) => void download([c])}
+          busy={running}
+          date={dateFmt}
+        />
+      )}
 
       {askDelete && (
         <Dialog title={tr("captures_delete_title", { n: askDelete.length })} onClose={() => setAskDelete(null)}>
@@ -420,6 +481,7 @@ function CaptureCard({
   cap,
   picked,
   onToggle,
+  onOpen,
   onDownload,
   busy,
   date,
@@ -428,6 +490,7 @@ function CaptureCard({
   cap: Capture;
   picked: boolean;
   onToggle: () => void;
+  onOpen: () => void;
   onDownload: () => void;
   busy: boolean;
   date: string;
@@ -441,12 +504,12 @@ function CaptureCard({
         picked ? "border-[var(--color-accent-bright)]" : "border-[var(--color-border)]",
       )}
     >
+      <div className="relative">
       <button
         type="button"
-        onClick={onToggle}
-        aria-pressed={picked}
-        aria-label={tr("captures_pick_name", { name: cap.name })}
-        className="relative flex aspect-video items-center justify-center bg-[var(--color-surface-2)]"
+        onClick={onOpen}
+        aria-label={tr("captures_open_name", { name: cap.name })}
+        className="relative flex aspect-video w-full items-center justify-center bg-[var(--color-surface-2)]"
       >
         {cap.kind === "photo" && !broken ? (
           <img
@@ -462,15 +525,22 @@ function CaptureCard({
         ) : (
           <Film className="h-8 w-8 text-[var(--color-muted)]" aria-hidden />
         )}
-        <span className="absolute start-2 top-2 rounded bg-black/50 p-0.5 text-white">
-          {picked ? <SquareCheck className="h-4 w-4" aria-hidden /> : <Square className="h-4 w-4" aria-hidden />}
-        </span>
         {cap.location === "usb" && (
           <span className="absolute end-2 top-2 rounded bg-black/50 p-0.5 text-white" title={tr("captures_on_usb")}>
             <Usb className="h-4 w-4" aria-hidden />
           </span>
         )}
       </button>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-pressed={picked}
+        aria-label={tr("captures_pick_name", { name: cap.name })}
+        className="absolute start-1 top-1 rounded bg-black/50 p-1.5 text-white"
+      >
+        {picked ? <SquareCheck className="h-4 w-4" aria-hidden /> : <Square className="h-4 w-4" aria-hidden />}
+      </button>
+      </div>
       <div className="flex items-start gap-2 p-2">
         <div className="min-w-0 flex-1 text-xs">
           <p className="truncate font-medium" dir="auto" title={cap.name}>
@@ -496,5 +566,102 @@ function CaptureCard({
         </Button>
       </div>
     </li>
+  );
+}
+
+/** One capture large: a screenshot, or a clip that plays. Left and Right (or the buttons) go to the
+ *  previous and next one of the list shown. */
+function CaptureViewer({
+  addr,
+  list,
+  path,
+  onMove,
+  onClose,
+  onDownload,
+  busy,
+  date,
+}: {
+  addr: string;
+  list: Capture[];
+  path: string;
+  onMove: (path: string) => void;
+  onClose: () => void;
+  onDownload: (c: Capture) => void;
+  busy: boolean;
+  date: (mtime: number) => string;
+}) {
+  const tr = useTr();
+  const at = Math.max(0, list.findIndex((c) => c.path === path));
+  const cap = list[at];
+  const [broken, setBroken] = useState(false);
+  const go = useCallback(
+    (step: number) => {
+      const i = stepIndex(at, step, list.length);
+      if (i >= 0 && list[i]) onMove(list[i].path);
+    },
+    [at, list, onMove],
+  );
+  useEffect(() => setBroken(false), [path]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "VIDEO" || t.tagName === "INPUT" || t.tagName === "SELECT")) return;
+      const rtl = document.documentElement.dir === "rtl";
+      if (e.key === "ArrowRight") go(rtl ? -1 : 1);
+      else if (e.key === "ArrowLeft") go(rtl ? 1 : -1);
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [go]);
+  if (!cap) return null;
+  const when = date(cap.mtime);
+  return (
+    <Dialog title={cap.name} onClose={onClose} wide>
+      <div className="flex flex-col gap-3" data-testid="capture-viewer">
+        <div className="flex max-h-[70dvh] items-center justify-center overflow-hidden rounded-[var(--radius-control)] bg-black">
+          {cap.kind === "video" ? (
+            <video key={cap.path} src={captureFileUrl(addr, cap.path)} controls className="max-h-[70dvh] w-full" />
+          ) : broken ? (
+            <ImageOff className="m-10 h-10 w-10 text-[var(--color-muted)]" aria-hidden />
+          ) : (
+            <img
+              key={cap.path}
+              src={captureFileUrl(addr, cap.path)}
+              alt={cap.name}
+              className="max-h-[70dvh] w-auto object-contain"
+              onError={() => setBroken(true)}
+            />
+          )}
+        </div>
+        <p className="text-xs text-[var(--color-muted)]" dir="auto">
+          {(cap.game || tr("captures_no_game")) + " · " + formatBytes(cap.size) + (when ? ` · ${when}` : "")}
+          {" · "}
+          {tr("captures_viewer_position", { n: at + 1, total: list.length })}
+        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex gap-2">
+            <Button onClick={() => go(-1)} disabled={list.length < 2} aria-label={tr("captures_previous")}>
+              <ChevronLeft className="h-4 w-4 rtl:rotate-180" aria-hidden />
+              <span className="max-sm:sr-only">{tr("captures_previous")}</span>
+            </Button>
+            <Button onClick={() => go(1)} disabled={list.length < 2} aria-label={tr("captures_next")}>
+              <span className="max-sm:sr-only">{tr("captures_next")}</span>
+              <ChevronRight className="h-4 w-4 rtl:rotate-180" aria-hidden />
+            </Button>
+          </div>
+          <div className="flex gap-2">
+            <Button onClick={() => onDownload(cap)} disabled={busy}>
+              <Download className="h-4 w-4" aria-hidden />
+              {tr("download")}
+            </Button>
+            <Button variant="ghost" onClick={onClose}>
+              {tr("close")}
+            </Button>
+          </div>
+        </div>
+      </div>
+    </Dialog>
   );
 }

@@ -43,7 +43,7 @@ export function restoreStartFolder(
 
 /** How a restore's uploads are going. */
 export type RestoreProgress =
-  | { state: "running"; done: number; total: number }
+  | { state: "running"; done: number; total: number; bytesDone: number; bytesTotal: number }
   | { state: "done" }
   | { state: "failed"; errors: string[] };
 
@@ -52,10 +52,13 @@ export type RestoreProgress =
  *  list. `errors` holds the transfers' own words, each once. */
 export function restoreProgress(
   ids: string[],
-  transfers: Pick<Transfer, "id" | "state" | "error">[],
+  transfers: (Pick<Transfer, "id" | "state" | "error"> &
+    Partial<Pick<Transfer, "bytesDone" | "bytesTotal">>)[],
 ): RestoreProgress {
   const byId = new Map(transfers.map((t) => [t.id, t]));
   let done = 0;
+  let bytesDone = 0;
+  let bytesTotal = 0;
   let failed = false;
   let open = false;
   const errors: string[] = [];
@@ -65,6 +68,8 @@ export function restoreProgress(
       failed = true;
       continue;
     }
+    bytesDone += t.bytesDone ?? 0;
+    bytesTotal += t.bytesTotal ?? 0;
     if (t.state === "done") done++;
     // A paused upload goes on when resumed.
     else if (t.state === "queued" || t.state === "running" || t.state === "paused") open = true;
@@ -73,6 +78,6 @@ export function restoreProgress(
       if (t.error && !errors.includes(t.error)) errors.push(t.error);
     }
   }
-  if (open) return { state: "running", done, total: ids.length };
+  if (open) return { state: "running", done, total: ids.length, bytesDone, bytesTotal };
   return failed ? { state: "failed", errors } : { state: "done" };
 }

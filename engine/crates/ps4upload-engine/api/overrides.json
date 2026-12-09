@@ -143,6 +143,7 @@
   "GET /api/ps4/rp/ws": { "summary": "WebSocket to the running Remote Play session: picture, sound and controller input" },
   "GET /api/ps4/saves": { "summary": "The save data on the PS4" },
   "GET /api/ps4/saves/auto": { "summary": "The automatic save backups and how each PS4's last pass went" },
+  "GET /api/ps4/saves/backup/progress": { "summary": "How far a save backup has got" },
   "GET /api/ps4/saves/backups": { "summary": "The save backups on this computer, newest first" },
   "GET /api/ps4/search/{id}": { "summary": "How a search on the PS4 stands, with its results so far" },
   "GET /api/ps4/status": { "summary": "Whether the helper runs on the PS4 and answers this engine" },

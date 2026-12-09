@@ -133,7 +133,7 @@ PS4 Pro with firmware 9.00.
 **Free up space**, **Find the game**, **Check the network**.
 
 - `0x80990039`, `0x80a30002`, `0x80990085`: not enough free space on the PS4. Delete games or apps
-  you don't need, then try again.
+  you don't need, or check Cleanup and Disk usage, then try again.
 - `0x80990088`, `0x80990015`: already installed. Uninstall it first to install it again.
 - `0x80a30004`, `0x80a3000a`, `0x80020002`: the game this update or add-on belongs to isn't
   installed. Install the game first.
@@ -146,6 +146,7 @@ PS4 Pro with firmware 9.00.
 
 If the install stays at 0% or the PS4 stops answering, the PS4 may not reach this computer: allow
 PS4Upload through your firewall (port 19124) and check that both are on the same network.
+If the install still fails, use Bug Report to save the logs for your report.
 
 ## Can I send other payloads to the PS4?
 
@@ -194,22 +195,6 @@ one.
 ## Can I start a game from the app?
 
 Not yet. Starting and closing games is being checked on the console first.
-
-## An install failed. What does the message mean?
-
-The app says what the PS4 answered, in plain words. The common ones:
-
-- **Already installed:** the PS4 has this exact package. Uninstall it first (Games) to install it
-  again.
-- **Not enough space:** make room (Cleanup, Disk usage, or uninstall a game), then try again.
-- **The game isn't installed:** an update or add-on needs its game first.
-- **Needs newer system software:** the package was made for a newer firmware.
-- **Damaged, or not a PS4 package:** copy it again or get a fresh copy.
-- **Stuck in the notifications:** delete the earlier download under Notifications > Downloads on
-  the PS4.
-
-The PS4 also has to reach this computer on port 19124: if your firewall asks, allow PS4Upload.
-Still stuck? Make a bug report and attach it.
 
 ## How do cheats work?
 
