@@ -2752,6 +2752,7 @@ const id: Translations = {
   remove_ps4u_go: "Hapus",
   remove_ps4u_done: "PS4Upload dihapus dari PS4 ini ({removed} item dihapus) dan helper berhenti. Kirim helper dari Koneksi untuk memakainya lagi.",
   remove_ps4u_partly: "{removed} item dihapus; {failed} tidak bisa dihapus. Helper berhenti. Coba lagi, atau hapus sisanya lewat FTP.",
+  auto_backup_share_hint: "Untuk menyimpan cadangan di NAS atau komputer lain, sambungkan dulu share-nya di komputer ini (Finder › Connect to Server, File Explorer › Map network drive), lalu pilih folder di dalamnya.",
 };
 
 export default id;

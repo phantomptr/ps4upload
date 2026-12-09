@@ -2752,6 +2752,7 @@ const fr: Translations = {
   remove_ps4u_go: "Retirer",
   remove_ps4u_done: "PS4Upload est retiré de cette PS4 ({removed} éléments supprimés) et l'assistant est arrêté. Envoyez l'assistant depuis Connexion pour l'utiliser à nouveau.",
   remove_ps4u_partly: "{removed} éléments retirés ; {failed} n'ont pas pu être supprimés. L'assistant est arrêté. Réessayez, ou supprimez le reste par FTP.",
+  auto_backup_share_hint: "Pour garder les sauvegardes sur un NAS ou un autre ordinateur, connectez d'abord le partage sur cet ordinateur (Finder › Se connecter au serveur, Explorateur › Connecter un lecteur réseau), puis choisissez-y un dossier.",
 };
 
 export default fr;

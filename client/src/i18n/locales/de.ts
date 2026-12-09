@@ -2752,6 +2752,7 @@ const de: Translations = {
   remove_ps4u_go: "Entfernen",
   remove_ps4u_done: "PS4Upload ist von dieser PS4 entfernt ({removed} Einträge gelöscht), der Helfer ist gestoppt. Zum erneuten Nutzen den Helfer unter Verbindung senden.",
   remove_ps4u_partly: "{removed} Einträge entfernt; {failed} ließen sich nicht löschen. Der Helfer ist gestoppt. Erneut versuchen oder den Rest per FTP löschen.",
+  auto_backup_share_hint: "Für Sicherungen auf einem NAS oder anderen Computer die Freigabe zuerst auf diesem Computer verbinden (Finder › Mit Server verbinden, Explorer › Netzlaufwerk verbinden), dann darin einen Ordner wählen.",
 };
 
 export default de;

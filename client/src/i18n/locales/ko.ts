@@ -2752,6 +2752,7 @@ const ko: Translations = {
   remove_ps4u_go: "제거",
   remove_ps4u_done: "이 PS4에서 PS4Upload를 제거했고({removed}개 삭제) 헬퍼가 멈췄습니다. 다시 쓰려면 연결에서 헬퍼를 보내세요.",
   remove_ps4u_partly: "{removed}개를 제거했고 {failed}개는 지우지 못했습니다. 헬퍼는 멈췄습니다. 다시 시도하거나 남은 것을 FTP로 지우세요.",
+  auto_backup_share_hint: "NAS나 다른 컴퓨터에 백업하려면 먼저 이 컴퓨터에서 공유를 연결한 뒤(Finder › 서버에 연결, 파일 탐색기 › 네트워크 드라이브 연결) 그 안의 폴더를 고르세요.",
 };
 
 export default ko;

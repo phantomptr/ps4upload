@@ -2752,6 +2752,7 @@ const bn: Translations = {
   remove_ps4u_go: "সরান",
   remove_ps4u_done: "এই PS4 থেকে PS4Upload সরানো হয়েছে ({removed}টি আইটেম মোছা) এবং হেল্পার থেমেছে। আবার ব্যবহার করতে কানেকশন থেকে হেল্পার পাঠান।",
   remove_ps4u_partly: "{removed}টি আইটেম সরানো হয়েছে; {failed}টি মোছা যায়নি। হেল্পার থেমেছে। আবার চেষ্টা করুন, বা বাকিটা FTP দিয়ে মুছুন।",
+  auto_backup_share_hint: "NAS বা অন্য কম্পিউটারে ব্যাকআপ রাখতে আগে এই কম্পিউটারে শেয়ারটি যুক্ত করুন (Finder › Connect to Server, File Explorer › Map network drive), তারপর তার ভেতরের একটি ফোল্ডার বেছে নিন।",
 };
 
 export default bn;

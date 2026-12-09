@@ -2752,6 +2752,7 @@ const fa: Translations = {
   remove_ps4u_go: "حذف",
   remove_ps4u_done: "PS4Upload از این PS4 حذف شد ({removed} مورد پاک شد) و دستیار متوقف شد. برای استفادهٔ دوباره، دستیار را از اتصال ارسال کنید.",
   remove_ps4u_partly: "{removed} مورد حذف شد؛ {failed} مورد پاک نشد. دستیار متوقف شد. دوباره تلاش کنید یا باقی‌مانده را با FTP پاک کنید.",
+  auto_backup_share_hint: "برای نگه‌داری پشتیبان روی NAS یا رایانهٔ دیگر، ابتدا اشتراک را روی این رایانه وصل کنید (Finder › اتصال به سرور، File Explorer › Map network drive) و سپس پوشه‌ای در آن انتخاب کنید.",
 };
 
 export default fa;

@@ -2752,6 +2752,7 @@ const hi: Translations = {
   remove_ps4u_go: "हटाएँ",
   remove_ps4u_done: "इस PS4 से PS4Upload हटाया गया ({removed} चीज़ें हटीं) और हेल्पर रुका। वहाँ फिर इस्तेमाल के लिए कनेक्शन से हेल्पर भेजें।",
   remove_ps4u_partly: "{removed} चीज़ें हटीं; {failed} नहीं हटीं। हेल्पर रुका। फिर कोशिश करें, या बाकी FTP से हटाएँ।",
+  auto_backup_share_hint: "NAS या दूसरे कंप्यूटर पर बैकअप रखने के लिए पहले इस कंप्यूटर पर शेयर जोड़ें (Finder › Connect to Server, File Explorer › Map network drive), फिर उसमें एक फ़ोल्डर चुनें।",
 };
 
 export default hi;

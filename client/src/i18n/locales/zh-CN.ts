@@ -2752,6 +2752,7 @@ const zhCN: Translations = {
   remove_ps4u_go: "移除",
   remove_ps4u_done: "已从这台 PS4 移除 PS4Upload（删除 {removed} 项），助手已停止。如需再用，请在“连接”中发送助手。",
   remove_ps4u_partly: "已移除 {removed} 项；{failed} 项无法删除。助手已停止。请重试，或通过 FTP 删除剩余部分。",
+  auto_backup_share_hint: "要把备份放在 NAS 或另一台电脑上，请先在这台电脑上连接共享（访达 › 连接服务器，文件资源管理器 › 映射网络驱动器），再选择其中的文件夹。",
 };
 
 export default zhCN;

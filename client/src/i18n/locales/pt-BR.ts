@@ -2752,6 +2752,7 @@ const ptBR: Translations = {
   remove_ps4u_go: "Remover",
   remove_ps4u_done: "O PS4Upload foi removido deste PS4 ({removed} itens apagados) e o ajudante parou. Envie o ajudante em Conexão para usar de novo.",
   remove_ps4u_partly: "{removed} itens removidos; {failed} não puderam ser apagados. O ajudante parou. Tente de novo ou apague o resto por FTP.",
+  auto_backup_share_hint: "Para guardar backups num NAS ou outro computador, conecte primeiro o compartilhamento neste computador (Finder › Conectar ao Servidor, Explorador › Mapear unidade de rede) e escolha uma pasta nele.",
 };
 
 export default ptBR;

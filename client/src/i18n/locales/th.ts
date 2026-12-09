@@ -2752,6 +2752,7 @@ const th: Translations = {
   remove_ps4u_go: "ลบ",
   remove_ps4u_done: "ลบ PS4Upload ออกจาก PS4 นี้แล้ว (ลบ {removed} รายการ) และตัวช่วยหยุดแล้ว ส่งตัวช่วยจากการเชื่อมต่อเพื่อใช้อีกครั้ง",
   remove_ps4u_partly: "ลบแล้ว {removed} รายการ ลบไม่ได้ {failed} รายการ ตัวช่วยหยุดแล้ว ลองอีกครั้ง หรือลบที่เหลือผ่าน FTP",
+  auto_backup_share_hint: "หากต้องการเก็บสำรองบน NAS หรือคอมพิวเตอร์อื่น ให้เชื่อมต่อแชร์บนคอมพิวเตอร์นี้ก่อน (Finder › Connect to Server, File Explorer › Map network drive) แล้วเลือกโฟลเดอร์ในนั้น",
 };
 
 export default th;

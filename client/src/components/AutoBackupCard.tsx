@@ -184,6 +184,7 @@ export function AutoBackupCard({ addr }: { addr: string }) {
 
         <form onSubmit={saveDir} className="flex flex-col gap-1">
           <span className="text-[var(--color-muted)]">{tr("auto_backup_folder")}</span>
+          <span className="text-xs text-[var(--color-muted)]">{tr("auto_backup_share_hint")}</span>
           <div className="flex flex-wrap items-center gap-2">
             <input
               className={`${fieldClass} min-w-0 flex-1`}

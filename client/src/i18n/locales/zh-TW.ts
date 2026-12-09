@@ -2752,6 +2752,7 @@ const zhTW: Translations = {
   remove_ps4u_go: "移除",
   remove_ps4u_done: "已從這台 PS4 移除 PS4Upload（刪除 {removed} 項），助手已停止。如需再用，請在「連線」中傳送助手。",
   remove_ps4u_partly: "已移除 {removed} 項；{failed} 項無法刪除。助手已停止。請重試，或透過 FTP 刪除剩餘部分。",
+  auto_backup_share_hint: "要把備份放在 NAS 或另一台電腦上，請先在這台電腦上連接共享（Finder › 連接伺服器，檔案總管 › 連線網路磁碟機），再選擇其中的資料夾。",
 };
 
 export default zhTW;

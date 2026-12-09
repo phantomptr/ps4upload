@@ -2752,6 +2752,7 @@ const vi: Translations = {
   remove_ps4u_go: "Gỡ",
   remove_ps4u_done: "Đã gỡ PS4Upload khỏi PS4 này (xóa {removed} mục) và dừng trình trợ giúp. Gửi trình trợ giúp từ Kết nối để dùng lại.",
   remove_ps4u_partly: "Đã gỡ {removed} mục; {failed} mục không xóa được. Trình trợ giúp đã dừng. Thử lại, hoặc xóa phần còn lại qua FTP.",
+  auto_backup_share_hint: "Để lưu bản sao trên NAS hay máy khác, hãy kết nối thư mục chia sẻ trên máy này trước (Finder › Connect to Server, File Explorer › Map network drive), rồi chọn một thư mục trong đó.",
 };
 
 export default vi;

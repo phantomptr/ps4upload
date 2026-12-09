@@ -2752,6 +2752,7 @@ const pl: Translations = {
   remove_ps4u_go: "Usuń",
   remove_ps4u_done: "PS4Upload usunięto z tej PS4 (usunięto elementów: {removed}), pomocnik zatrzymany. Aby znów używać, wyślij pomocnika z Połączenia.",
   remove_ps4u_partly: "Usunięto {removed}; {failed} nie dało się usunąć. Pomocnik zatrzymany. Spróbuj ponownie lub usuń resztę przez FTP.",
+  auto_backup_share_hint: "Aby trzymać kopie na NAS lub innym komputerze, najpierw podłącz udział na tym komputerze (Finder › Połącz z serwerem, Eksplorator › Mapuj dysk sieciowy), a potem wybierz w nim folder.",
 };
 
 export default pl;

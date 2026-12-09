@@ -2752,6 +2752,7 @@ const it: Translations = {
   remove_ps4u_go: "Rimuovi",
   remove_ps4u_done: "PS4Upload è stato rimosso da questa PS4 ({removed} elementi eliminati) e l'helper si è fermato. Invia l'helper da Connessione per usarlo di nuovo.",
   remove_ps4u_partly: "Rimossi {removed} elementi; {failed} non eliminabili. L'helper si è fermato. Riprova o elimina il resto via FTP.",
+  auto_backup_share_hint: "Per tenere i backup su un NAS o un altro computer, collega prima la condivisione a questo computer (Finder › Connessione al server, Esplora file › Connetti unità di rete), poi scegli una cartella al suo interno.",
 };
 
 export default it;

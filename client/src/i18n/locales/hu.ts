@@ -2752,6 +2752,7 @@ const hu: Translations = {
   remove_ps4u_go: "Eltávolítás",
   remove_ps4u_done: "A PS4Upload eltávolítva erről a PS4-ről ({removed} elem törölve), a segéd leállt. Újbóli használathoz küldd el a segédet a Kapcsolatból.",
   remove_ps4u_partly: "{removed} elem eltávolítva; {failed} nem törölhető. A segéd leállt. Próbáld újra, vagy töröld a maradékot FTP-n.",
+  auto_backup_share_hint: "Ha NAS-on vagy másik gépen tartanád a mentéseket, előbb csatlakoztasd a megosztást ezen a gépen (Finder › Csatlakozás szerverhez, Fájlkezelő › Hálózati meghajtó csatlakoztatása), majd válassz benne mappát.",
 };
 
 export default hu;

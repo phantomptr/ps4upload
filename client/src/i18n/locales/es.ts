@@ -2752,6 +2752,7 @@ const es: Translations = {
   remove_ps4u_go: "Quitar",
   remove_ps4u_done: "PS4Upload se quitó de esta PS4 ({removed} elementos borrados) y el ayudante se detuvo. Para usarlo de nuevo, envía el ayudante desde Conexión.",
   remove_ps4u_partly: "Se quitaron {removed} elementos; {failed} no se pudieron borrar. El ayudante se detuvo. Vuelve a intentarlo o borra lo que quede por FTP.",
+  auto_backup_share_hint: "Para guardar copias en un NAS u otro equipo, conecta primero la carpeta compartida en este equipo (Finder › Conectarse al servidor, Explorador › Conectar unidad de red) y elige una carpeta dentro.",
 };
 
 export default es;

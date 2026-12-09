@@ -2752,6 +2752,7 @@ const tr: Translations = {
   remove_ps4u_go: "Kaldır",
   remove_ps4u_done: "PS4Upload bu PS4'ten kaldırıldı ({removed} öğe silindi) ve yardımcı durdu. Yeniden kullanmak için Bağlantı'dan yardımcıyı gönder.",
   remove_ps4u_partly: "{removed} öğe kaldırıldı; {failed} silinemedi. Yardımcı durdu. Yeniden dene ya da kalanı FTP ile sil.",
+  auto_backup_share_hint: "Yedekleri NAS'ta ya da başka bir bilgisayarda tutmak için önce paylaşımı bu bilgisayara bağla (Finder › Sunucuya Bağlan, Dosya Gezgini › Ağ sürücüsüne bağlan), sonra içinden bir klasör seç.",
 };
 
 export default tr;
