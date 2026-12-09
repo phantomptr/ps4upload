@@ -14,6 +14,10 @@
  * *user, or -1 (*user -1) when nobody is signed in or the service did not say. Every
  * sceUserService call in the helper goes through here. */
 int apps_foreground_user(int32_t *user);
+/* That lock, for a user-service call made elsewhere (users_manage.c's looked-up calls). Not
+ * recursive: never call apps_foreground_user while holding it. */
+void apps_sony_lock(void);
+void apps_sony_unlock(void);
 int apps_launch(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len);
 int apps_lifecycle(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len);
 int apps_volumes(uint8_t *out, size_t cap, size_t *out_len);

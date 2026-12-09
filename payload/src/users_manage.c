@@ -347,7 +347,6 @@ int um_avatar_json(const um_env_t *env, const char *body, size_t len, char *out,
 }
 
 #ifndef USERS_MANAGE_HOST_TEST
-#include <pthread.h>
 
 int sceKernelLoadStartModule(const char *path, size_t argc, const void *argv, uint32_t flags, void *opt, int *res);
 int sceKernelDlsym(int handle, const char *symbol, void **addr);
@@ -392,12 +391,36 @@ static void resolve(void) {
 #undef LOOK
 }
 
+/* Every user-service call under the helper's one lock for it (apps.c). */
 static int c_login(int32_t ids[4]) {
     uss_login_list_t l;
     int rc, i;
     for (i = 0; i < 4; i++) l.ids[i] = -1;
+    apps_sony_lock();
     rc = U.login(&l);
+    apps_sony_unlock();
     for (i = 0; i < 4; i++) ids[i] = l.ids[i];
+    return rc;
+}
+static int c_get_name(int32_t uid, char *buf, size_t size) {
+    int rc;
+    apps_sony_lock();
+    rc = U.get_name(uid, buf, size);
+    apps_sony_unlock();
+    return rc;
+}
+static int c_set_name(int32_t uid, const char *name) {
+    int rc;
+    apps_sony_lock();
+    rc = U.set_name(uid, name);
+    apps_sony_unlock();
+    return rc;
+}
+static int c_destroy(int32_t uid) {
+    int rc;
+    apps_sony_lock();
+    rc = U.destroy(uid);
+    apps_sony_unlock();
     return rc;
 }
 
@@ -405,26 +428,28 @@ static const um_env_t *console_env(void) {
     static um_env_t env;
     resolve();
     env.reg = acc_console_ops();
-    env.get_name = U.get_name;
-    env.set_name = U.set_name;
-    env.destroy = U.destroy;
-    env.foreground = U.fg;
+    env.get_name = U.get_name ? c_get_name : NULL;
+    env.set_name = U.set_name ? c_set_name : NULL;
+    env.destroy = U.destroy ? c_destroy : NULL;
+    env.foreground = U.fg ? apps_foreground_user : NULL;
     env.login_list = U.login ? c_login : NULL;
     env.profile_root = "/system_data/priv/cache/profile";
     env.stage_root = "/data/ps4upload/avatar-stage";
     return &env;
 }
 
-static pthread_mutex_t g_um = PTHREAD_MUTEX_INITIALIZER;
+/* One at a time, under the helper's one registry lock (accounts.c): the slot checks read the same
+ * keys an activation or sign-in restore writes. The user-service calls inside take their own lock
+ * (registry, then user service, as everywhere). */
 
 typedef int (*um_fn)(const um_env_t *, const char *, size_t, char *, size_t, size_t *);
 
 static int locked(um_fn fn, const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len) {
     int rc;
     if (len > 2048) return -1;
-    pthread_mutex_lock(&g_um);
+    acc_reg_lock();
     rc = fn(console_env(), body, len, (char *)out, cap, out_len);
-    pthread_mutex_unlock(&g_um);
+    acc_reg_unlock();
     return rc;
 }
 

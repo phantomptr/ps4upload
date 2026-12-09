@@ -108,6 +108,9 @@ static int foreground_user(void) {
     return (u > 0 && (uint32_t)u != 0xFFFFFFFFu) ? u : -1;
 }
 
+void apps_sony_lock(void) { pthread_mutex_lock(&g_sony); }
+void apps_sony_unlock(void) { pthread_mutex_unlock(&g_sony); }
+
 int apps_foreground_user(int32_t *user) {
     int u;
     pthread_mutex_lock(&g_sony);
