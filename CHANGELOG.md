@@ -4,7 +4,7 @@ What's new in PS4Upload, written for humans.
 
 ---
 
-## Unreleased
+## 0.0.4
 
 - **Remote Play and captures.** The video and capture cards have smaller corners so the picture
   and capture details stay visible. Game and package artwork keeps its rectangular shape.
