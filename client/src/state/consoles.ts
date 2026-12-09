@@ -3,6 +3,9 @@ import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 
 const STORAGE_KEY = "ps4upload.consoles.v1";
 
+/** The longest name a saved PS4 keeps (the Add form's field allows the same). */
+export const CONSOLE_NAME_MAX = 40;
+
 export interface SavedConsole {
   addr: string;
   name?: string;
@@ -40,6 +43,8 @@ interface ConsolesState extends Stored {
   add: (addr: string, name?: string) => void;
   remove: (addr: string) => void;
   select: (addr: string) => void;
+  /** A saved PS4's name (an empty one goes back to the default "PS4"); the selection stays. */
+  rename: (addr: string, name: string) => void;
 }
 
 export const useConsolesStore = create<ConsolesState>((set, get) => ({
@@ -63,5 +68,12 @@ export const useConsolesStore = create<ConsolesState>((set, get) => ({
   select: (addr) => {
     save({ consoles: get().consoles, selected: addr });
     set({ selected: addr });
+  },
+  rename: (addr, name) => {
+    const trimmed = name.trim().slice(0, CONSOLE_NAME_MAX) || undefined;
+    if (!get().consoles.some((c) => c.addr === addr)) return;
+    const consoles = get().consoles.map((c) => (c.addr === addr ? { addr, name: trimmed } : c));
+    save({ consoles, selected: get().selected });
+    set({ consoles });
   },
 }));

@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Link } from "react-router";
-import { Copy, Download, Loader2, Plus, Radio, Square, Trash2 } from "lucide-react";
+import { Copy, Download, Plus, Radio, Square, Trash2 } from "lucide-react";
 import { ENGINE_URL } from "../api/engine";
 import { goLiveAdd, goLiveInstallFfmpeg, goLiveRemove, goLiveStart, goLiveStatus, goLiveStop, goLiveUpdate } from "../api/goLive";
-import { Button } from "../components/Button";
-import { Card, PageHeader } from "../components/Card";
+import { Button, ErrorCard, Spinner, useConfirm } from "../components";
+import { Card } from "../components/Card";
 import { ProgressBar } from "../components/ProgressBar";
 import { Toggle } from "../components/Toggle";
 import { logAction } from "../lib/appLog";
-import { errorText, goLiveCodeText, goLiveErrorText } from "../lib/errorText";
+import { goLiveCodeText, goLiveErrorText } from "../lib/errorText";
 import {
   PRESET_IDS,
   draftProblem,
@@ -56,21 +55,23 @@ function checkText(tr: Tr, c: LiveCheck, site: string): string {
   }
 }
 
-export default function GoLive() {
+/** Go live, as a panel of the Play screen (/go-live opens Play with it). */
+export function GoLivePanel() {
   const tr = useTr();
   const [status, setStatus] = useState<StreamStatus | null>(null);
-  const [loadError, setLoadError] = useState("");
+  const [loadErrorRaw, setLoadErrorRaw] = useState<unknown>(null);
+  const loadError = loadErrorRaw !== null;
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     try {
       setStatus(await goLiveStatus({ quiet: true }));
-      setLoadError("");
+      setLoadErrorRaw(null);
     } catch (e) {
-      setLoadError(errorText(tr, e));
+      setLoadErrorRaw(e);
     }
-  }, [tr]);
+  }, []);
 
   const running = isLive(status?.live);
   const installing = !!status?.ffmpeg.install.running;
@@ -96,19 +97,18 @@ export default function GoLive() {
   };
 
   return (
-    <div className="app-page flex flex-col gap-4">
-      <PageHeader title={tr("nav_go_live")} description={tr("golive_intro")} />
+    <div className="flex flex-col gap-4">
       {!status ? (
-        <Card>
-          {loadError ? (
-            <p role="alert" className="whitespace-pre-line text-sm text-[var(--color-bad)]">{loadError}</p>
-          ) : (
-            <p className="inline-flex items-center gap-2 text-sm text-[var(--color-muted)]">
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+        loadError ? (
+          <ErrorCard error={loadErrorRaw} onRetry={() => void load()} />
+        ) : (
+          <Card>
+            <p className="inline-flex items-center gap-2 text-sm text-[var(--color-muted)]" aria-busy="true">
+              <Spinner size={16} />
               {tr("checking")}
             </p>
-          )}
-        </Card>
+          </Card>
+        )
       ) : (
         <>
           <SessionCard status={status} />
@@ -149,12 +149,7 @@ function SessionCard({ status }: { status: StreamStatus }) {
   if (!s) {
     return (
       <Card>
-        <p className="text-sm">
-          {tr("golive_err_no_session")}{" "}
-          <Link to="/play" className="text-[var(--color-accent-bright)] underline">
-            {tr("nav_remote_play")}
-          </Link>
-        </p>
+        <p className="text-sm">{tr("golive_err_no_session")}</p>
       </Card>
     );
   }
@@ -293,7 +288,17 @@ export function DestinationsCard({
 }) {
   const tr = useTr();
   const [adding, setAdding] = useState<DestinationDraft | null>(null);
-  const [removing, setRemoving] = useState<string | null>(null);
+  const { confirm, dialog } = useConfirm();
+  const remove = async (d: LiveDestination, site: string) => {
+    const name = d.label || site;
+    const ok = await confirm({
+      title: tr("golive_remove", { name }),
+      body: tr("golive_remove_confirm"),
+      danger: true,
+      confirmLabel: tr("remove"),
+    });
+    if (ok) await run(`remove ${d.preset}`, () => goLiveRemove(d.id), site);
+  };
   const chosen = status.destinations.filter((d) => d.enabled && !d.key_lost);
   const canStart = !running && !!status.session && status.ffmpeg.installed && chosen.length > 0;
 
@@ -337,21 +342,15 @@ export function DestinationsCard({
                     label={tr("golive_use", { name: d.label || site })}
                     hint={d.key_lost ? tr("golive_err_key_lost") : d.key_hint ? tr("golive_key_end", { hint: d.key_hint }) : undefined}
                   />
-                  {removing === d.id ? (
-                    <span className="inline-flex flex-wrap items-center gap-2 text-sm">
-                      {tr("golive_remove_confirm")}
-                      <Button variant="danger" onClick={() => void run(`remove ${d.preset}`, async () => { setRemoving(null); await goLiveRemove(d.id); }, site)}>
-                        {tr("golive_remove", { name: d.label || site })}
-                      </Button>
-                      <Button variant="ghost" onClick={() => setRemoving(null)}>
-                        {tr("cancel")}
-                      </Button>
-                    </span>
-                  ) : (
-                    <Button variant="ghost" aria-label={tr("golive_remove", { name: d.label || site })} disabled={busy || running} onClick={() => setRemoving(d.id)}>
-                      <Trash2 className="h-4 w-4" aria-hidden />
-                    </Button>
-                  )}
+                  <Button
+                    variant="ghost"
+                    aria-label={tr("golive_remove", { name: d.label || site })}
+                    title={tr("golive_remove", { name: d.label || site })}
+                    disabled={busy || running}
+                    onClick={() => void remove(d, site)}
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden />
+                  </Button>
                 </div>
                 {d.preset === "twitch" && (
                   <Toggle
@@ -384,6 +383,7 @@ export function DestinationsCard({
           </div>
         )}
       </div>
+      {dialog}
     </Card>
   );
 }

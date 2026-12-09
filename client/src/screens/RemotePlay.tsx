@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type PointerEvent } from "react";
-import { Camera, Gamepad2, Keyboard, Loader2, Maximize, PictureInPicture2, Play, Power, Square, Trash2 } from "lucide-react";
+import { useSearchParams } from "react-router";
+import { Camera, Gamepad2, Keyboard, Loader2, Maximize, PictureInPicture2, Play, Power, Radio, Square, Trash2 } from "lucide-react";
 import {
   rpForget,
   rpRegister,
@@ -26,6 +27,7 @@ import { pressesPad, touchAt } from "../lib/rpTouch";
 import { useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
 import { useTvMode } from "../state/tvMode";
+import { GoLivePanel } from "./GoLive";
 import { ControllerSetup, KeyboardBox, PairAttempts, PasscodeBox, StatusFailed } from "./RemotePlayParts";
 
 const fieldClass =
@@ -63,7 +65,58 @@ export default function RemotePlay() {
       ) : (
         <NeedConsole />
       )}
+      {/* Go live sends what Play shows; TV mode keeps the screen to the stream. */}
+      {!tv && <GoLiveSection />}
     </div>
+  );
+}
+
+/** The search value that opens the Go live panel (/go-live leads here with it). */
+const GO_LIVE_PANEL = "go-live";
+
+/** Go live, a panel of this screen: closed until asked for (it reads its state only while open). */
+function GoLiveSection() {
+  const tr = useTr();
+  const [params, setParams] = useSearchParams();
+  const asked = params.get("panel") === GO_LIVE_PANEL;
+  const [open, setOpen] = useState(asked);
+  const ref = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!asked) return;
+    setOpen(true);
+    ref.current?.scrollIntoView?.({ block: "start" });
+  }, [asked]);
+  const toggle = () => {
+    const next = !open;
+    setOpen(next);
+    setParams(
+      (p) => {
+        const q = new URLSearchParams(p);
+        if (next) q.set("panel", GO_LIVE_PANEL);
+        else q.delete("panel");
+        return q;
+      },
+      { replace: true },
+    );
+  };
+  return (
+    <section ref={ref} id="go-live" aria-labelledby="go-live-heading" className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="go-live-heading" className="flex items-center gap-2 text-base font-semibold">
+          <Radio className="h-4 w-4" aria-hidden />
+          {tr("nav_go_live")}
+        </h2>
+        <Button variant="ghost" aria-expanded={open} aria-controls="go-live-panel" onClick={toggle}>
+          {open ? tr("golive_panel_hide") : tr("golive_panel_show")}
+        </Button>
+      </div>
+      <p className="text-sm text-[var(--color-muted)]">{tr("golive_intro")}</p>
+      {open && (
+        <div id="go-live-panel">
+          <GoLivePanel />
+        </div>
+      )}
+    </section>
   );
 }
 

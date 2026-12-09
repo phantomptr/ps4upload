@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import clsx from "clsx";
 import { Link } from "react-router";
-import { HardDrive, KeyRound, Loader2, Plus, RefreshCw, Search, Send, Trash2, Usb, Wand2, X } from "lucide-react";
+import { HardDrive, KeyRound, Loader2, Pencil, Plus, RefreshCw, Search, Send, Trash2, Usb, Wand2, X } from "lucide-react";
 import {
   discoverConsoles,
   EngineError,
@@ -15,8 +15,10 @@ import {
   type FoundConsole,
   type Volume,
 } from "../api/engine";
-import { Button } from "../components/Button";
+import { Button, useConfirm } from "../components";
 import { Card, PageHeader, StatusDot } from "../components/Card";
+import { ConsoleNameEditor } from "../components/ConsoleNameEditor";
+import { StopHelperButton } from "../components/StopHelper";
 import { logAction } from "../lib/appLog";
 import { track } from "../state/activity";
 import { checkConsoleAddress } from "../lib/consoleAddress";
@@ -329,6 +331,9 @@ function ConsoleCard({
   const selected = useConsolesStore((s) => s.selected === c.addr);
   const select = useConsolesStore((s) => s.select);
   const remove = useConsolesStore((s) => s.remove);
+  const rename = useConsolesStore((s) => s.rename);
+  const [renaming, setRenaming] = useState(false);
+  const { confirm, dialog } = useConfirm();
   const [status, setStatus] = useState<StatusState>({ state: "checking" });
   const [sending, setSending] = useState(false);
   const [sendResult, setSendResult] = useState<{ ok: boolean; text: string } | null>(null);
@@ -378,6 +383,19 @@ function ConsoleCard({
     }
   };
 
+  const shownName = c.name || tr("ps4_default_name");
+  const forget = async () => {
+    const ok = await confirm({
+      title: tr("console_forget_title", { name: shownName }),
+      body: tr("console_forget_body"),
+      danger: true,
+      confirmLabel: tr("console_forget"),
+    });
+    if (!ok) return;
+    logAction("forget a saved PS4");
+    remove(c.addr);
+  };
+
   const helperUp = status.state === "done" && status.status.helperUp;
   const needsPairing = helperUp && status.state === "done" && status.status.paired === false;
   const helperVersion = status.state === "done" ? status.status.helperVersion : undefined;
@@ -403,8 +421,30 @@ function ConsoleCard({
     <Card
       className={clsx(selected && "ring-1 ring-[var(--color-accent)]")}
       title={
-        <span className="flex flex-wrap items-baseline gap-2">
-          <span>{c.name || tr("ps4_default_name")}</span>
+        <span className="flex flex-wrap items-center gap-2">
+          {renaming ? (
+            <ConsoleNameEditor
+              name={c.name ?? ""}
+              onSave={(name) => {
+                rename(c.addr, name);
+                setRenaming(false);
+              }}
+              onCancel={() => setRenaming(false)}
+            />
+          ) : (
+            <>
+              <span dir="auto">{shownName}</span>
+              <button
+                type="button"
+                onClick={() => setRenaming(true)}
+                aria-label={tr("rename_name", { name: shownName })}
+                title={tr("rename_name", { name: shownName })}
+                className="grid h-7 w-7 place-items-center rounded-full text-[var(--color-muted)] hover:bg-[var(--color-surface-2)] hover:text-[var(--color-text)]"
+              >
+                <Pencil className="h-3.5 w-3.5" aria-hidden />
+              </button>
+            </>
+          )}
           <span className="font-mono text-sm font-normal text-[var(--color-muted)]" dir="ltr">
             {c.addr}
           </span>
@@ -427,9 +467,9 @@ function ConsoleCard({
           </Button>
           <Button
             variant="danger"
-            onClick={() => remove(c.addr)}
-            aria-label={tr("remove")}
-            title={tr("remove")}
+            onClick={() => void forget()}
+            aria-label={tr("console_forget_title", { name: shownName })}
+            title={tr("console_forget")}
           >
             <Trash2 className="h-4 w-4" aria-hidden />
           </Button>
@@ -476,6 +516,16 @@ function ConsoleCard({
 
         {needsPairing && <PairForm addr={c.addr} onPaired={() => void refresh()} />}
 
+        {helperUp && !needsPairing && (
+          <StopHelperButton
+            addr={c.addr}
+            onStopped={() => {
+              setSendResult({ ok: true, text: tr("helper_stopped") });
+              void refresh();
+            }}
+          />
+        )}
+
         {status.state !== "checking" && (!helperUp || helperOld) && (
           <div className="flex flex-col gap-2">
             <p className="text-sm text-[var(--color-muted)]">
@@ -505,6 +555,7 @@ function ConsoleCard({
           </p>
         )}
       </div>
+      {dialog}
     </Card>
   );
 }
