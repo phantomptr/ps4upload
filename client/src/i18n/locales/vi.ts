@@ -2620,6 +2620,8 @@ const vi: Translations = {
   browser_pick_sending: "Đang gửi tới bộ máy của ứng dụng…",
   browser_pick_hint: "Tệp được gửi tới bộ máy của ứng dụng trước, rồi tới PS4. Giữ trang này mở cho đến khi gửi xong.",
   browser_pick_by_path: "Hoặc nhập đường dẫn trên máy chạy bộ máy",
+  game_summary_installed: "Đã cài trên {name} ({version})",
+  game_summary_not_installed: "Không có trên {name}",
 };
 
 export default vi;

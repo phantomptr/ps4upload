@@ -2620,6 +2620,8 @@ const ru: Translations = {
   browser_pick_sending: "Отправка в движок приложения…",
   browser_pick_hint: "Файлы сначала попадают в движок приложения, затем на PS4. Не закрывайте страницу, пока они не отправятся.",
   browser_pick_by_path: "Или введите путь на компьютере движка",
+  game_summary_installed: "Установлено на {name} ({version})",
+  game_summary_not_installed: "Нет на {name}",
 };
 
 export default ru;

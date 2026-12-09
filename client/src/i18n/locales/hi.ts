@@ -2620,6 +2620,8 @@ const hi: Translations = {
   browser_pick_sending: "ऐप के इंजन को भेजा जा रहा है…",
   browser_pick_hint: "फ़ाइलें पहले ऐप के इंजन पर जाती हैं, फिर PS4 पर। भेजे जाने तक यह पेज खुला रखें।",
   browser_pick_by_path: "या इंजन के कंप्यूटर पर कोई पाथ लिखें",
+  game_summary_installed: "{name} पर इंस्टॉल ({version})",
+  game_summary_not_installed: "{name} पर नहीं",
 };
 
 export default hi;

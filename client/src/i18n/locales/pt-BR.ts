@@ -2620,6 +2620,8 @@ const ptBR: Translations = {
   browser_pick_sending: "Enviando para o motor do app…",
   browser_pick_hint: "Os arquivos vão primeiro para o motor do app e depois para o PS4. Mantenha esta página aberta até o envio terminar.",
   browser_pick_by_path: "Ou digite um caminho no computador do motor",
+  game_summary_installed: "Instalado no {name} ({version})",
+  game_summary_not_installed: "Não está no {name}",
 };
 
 export default ptBR;

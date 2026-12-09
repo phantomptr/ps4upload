@@ -2620,6 +2620,8 @@ const th: Translations = {
   browser_pick_sending: "กำลังส่งไปยังเอนจินของแอป…",
   browser_pick_hint: "ไฟล์จะไปที่เอนจินของแอปก่อน แล้วจึงไป PS4 เปิดหน้านี้ไว้จนกว่าจะส่งเสร็จ",
   browser_pick_by_path: "หรือพิมพ์พาธบนคอมพิวเตอร์ของเอนจิน",
+  game_summary_installed: "ติดตั้งบน {name} แล้ว ({version})",
+  game_summary_not_installed: "ไม่มีบน {name}",
 };
 
 export default th;

@@ -2620,6 +2620,8 @@ const ja: Translations = {
   browser_pick_sending: "アプリのエンジンに送信中…",
   browser_pick_hint: "ファイルはまずアプリのエンジンへ、次に PS4 へ送られます。送信が終わるまでこのページを開いたままにしてください。",
   browser_pick_by_path: "またはエンジンのコンピューター上のパスを入力",
+  game_summary_installed: "{name} にインストール済み（{version}）",
+  game_summary_not_installed: "{name} にはありません",
 };
 
 export default ja;

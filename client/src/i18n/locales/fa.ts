@@ -2620,6 +2620,8 @@ const fa: Translations = {
   browser_pick_sending: "در حال ارسال به موتور برنامه…",
   browser_pick_hint: "فایل‌ها ابتدا به موتور برنامه و سپس به PS4 می‌روند. تا ارسال کامل این صفحه را باز نگه دارید.",
   browser_pick_by_path: "یا مسیری روی رایانهٔ موتور بنویسید",
+  game_summary_installed: "نصب‌شده روی {name} ({version})",
+  game_summary_not_installed: "روی {name} نیست",
 };
 
 export default fa;

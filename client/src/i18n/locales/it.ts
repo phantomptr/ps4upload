@@ -2620,6 +2620,8 @@ const it: Translations = {
   browser_pick_sending: "Invio al motore dell'app…",
   browser_pick_hint: "I file vanno prima al motore dell'app, poi alla PS4. Tieni aperta questa pagina finché non sono inviati.",
   browser_pick_by_path: "Oppure scrivi un percorso sul computer del motore",
+  game_summary_installed: "Installato su {name} ({version})",
+  game_summary_not_installed: "Non su {name}",
 };
 
 export default it;

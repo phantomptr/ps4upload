@@ -2620,6 +2620,8 @@ const ko: Translations = {
   browser_pick_sending: "앱 엔진으로 보내는 중…",
   browser_pick_hint: "파일은 먼저 앱 엔진으로, 그다음 PS4로 갑니다. 전송이 끝날 때까지 이 페이지를 열어 두세요.",
   browser_pick_by_path: "또는 엔진 컴퓨터의 경로를 입력하세요",
+  game_summary_installed: "{name}에 설치됨({version})",
+  game_summary_not_installed: "{name}에 없음",
 };
 
 export default ko;

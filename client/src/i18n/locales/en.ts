@@ -2627,6 +2627,8 @@ const en: Translations = {
   browser_pick_sending: "Sending to the app's engine…",
   browser_pick_hint: "Files go to the app's engine first, then to the PS4. Keep this page open until they are sent.",
   browser_pick_by_path: "Or type a path on the engine's computer",
+  game_summary_installed: "Installed on {name} ({version})",
+  game_summary_not_installed: "Not on {name}",
 };
 
 export default en;

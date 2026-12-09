@@ -2620,6 +2620,8 @@ const bn: Translations = {
   browser_pick_sending: "অ্যাপের ইঞ্জিনে পাঠানো হচ্ছে…",
   browser_pick_hint: "ফাইল আগে অ্যাপের ইঞ্জিনে যায়, তারপর PS4-এ। পাঠানো শেষ না হওয়া পর্যন্ত এই পেজ খোলা রাখুন।",
   browser_pick_by_path: "অথবা ইঞ্জিনের কম্পিউটারে একটি পাথ লিখুন",
+  game_summary_installed: "{name}-এ ইনস্টল করা ({version})",
+  game_summary_not_installed: "{name}-এ নেই",
 };
 
 export default bn;

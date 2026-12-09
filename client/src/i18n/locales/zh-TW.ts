@@ -2620,6 +2620,8 @@ const zhTW: Translations = {
   browser_pick_sending: "正在傳送到應用程式引擎…",
   browser_pick_hint: "檔案會先傳到應用程式引擎，再傳到 PS4。傳送完成前請保持此頁面開啟。",
   browser_pick_by_path: "或輸入引擎所在電腦上的路徑",
+  game_summary_installed: "已安裝在 {name}（{version}）",
+  game_summary_not_installed: "不在 {name} 上",
 };
 
 export default zhTW;

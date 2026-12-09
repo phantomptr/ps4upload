@@ -2620,6 +2620,8 @@ const zhCN: Translations = {
   browser_pick_sending: "正在发送到应用引擎…",
   browser_pick_hint: "文件会先发送到应用引擎，再发送到 PS4。发送完成前请保持此页面打开。",
   browser_pick_by_path: "或输入引擎所在电脑上的路径",
+  game_summary_installed: "已安装在 {name}（{version}）",
+  game_summary_not_installed: "不在 {name} 上",
 };
 
 export default zhCN;

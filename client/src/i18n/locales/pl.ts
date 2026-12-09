@@ -2620,6 +2620,8 @@ const pl: Translations = {
   browser_pick_sending: "Wysyłanie do silnika aplikacji…",
   browser_pick_hint: "Pliki trafiają najpierw do silnika aplikacji, potem na PS4. Nie zamykaj tej strony, dopóki nie zostaną wysłane.",
   browser_pick_by_path: "Albo wpisz ścieżkę na komputerze silnika",
+  game_summary_installed: "Zainstalowano na {name} ({version})",
+  game_summary_not_installed: "Nie ma na {name}",
 };
 
 export default pl;

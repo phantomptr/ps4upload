@@ -2620,6 +2620,8 @@ const ar: Translations = {
   browser_pick_sending: "جارٍ الإرسال إلى محرك التطبيق…",
   browser_pick_hint: "تذهب الملفات أولًا إلى محرك التطبيق ثم إلى PS4. أبقِ هذه الصفحة مفتوحة حتى تُرسل.",
   browser_pick_by_path: "أو اكتب مسارًا على حاسوب المحرك",
+  game_summary_installed: "مثبّت على {name} ({version})",
+  game_summary_not_installed: "غير موجود على {name}",
 };
 
 export default ar;

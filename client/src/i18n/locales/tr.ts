@@ -2620,6 +2620,8 @@ const tr: Translations = {
   browser_pick_sending: "Uygulamanın motoruna gönderiliyor…",
   browser_pick_hint: "Dosyalar önce uygulamanın motoruna, sonra PS4'e gider. Gönderilene kadar bu sayfayı açık tut.",
   browser_pick_by_path: "Ya da motorun bilgisayarındaki bir yolu yaz",
+  game_summary_installed: "{name} üzerinde kurulu ({version})",
+  game_summary_not_installed: "{name} üzerinde yok",
 };
 
 export default tr;

@@ -2620,6 +2620,8 @@ const de: Translations = {
   browser_pick_sending: "Wird an die Engine der App gesendet …",
   browser_pick_hint: "Dateien gehen zuerst an die Engine der App, dann an die PS4. Lass diese Seite offen, bis sie gesendet sind.",
   browser_pick_by_path: "Oder einen Pfad auf dem Computer der Engine eingeben",
+  game_summary_installed: "Installiert auf {name} ({version})",
+  game_summary_not_installed: "Nicht auf {name}",
 };
 
 export default de;

@@ -2620,6 +2620,8 @@ const id: Translations = {
   browser_pick_sending: "Mengirim ke mesin aplikasi…",
   browser_pick_hint: "File dikirim ke mesin aplikasi dulu, lalu ke PS4. Biarkan halaman ini terbuka sampai selesai terkirim.",
   browser_pick_by_path: "Atau ketik jalur di komputer mesin",
+  game_summary_installed: "Terpasang di {name} ({version})",
+  game_summary_not_installed: "Tidak ada di {name}",
 };
 
 export default id;

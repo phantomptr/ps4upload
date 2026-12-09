@@ -2620,6 +2620,8 @@ const hu: Translations = {
   browser_pick_sending: "Küldés az alkalmazás motorjának…",
   browser_pick_hint: "A fájlok először az alkalmazás motorjához mennek, majd a PS4-re. Tartsd nyitva ezt az oldalt, amíg el nem küldi őket.",
   browser_pick_by_path: "Vagy írj be egy elérési utat a motor gépén",
+  game_summary_installed: "Telepítve: {name} ({version})",
+  game_summary_not_installed: "Nincs a(z) {name} konzolon",
 };
 
 export default hu;
