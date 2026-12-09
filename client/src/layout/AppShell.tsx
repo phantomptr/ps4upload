@@ -89,8 +89,16 @@ export default function AppShell() {
       <SkipNav />
       <aside className="shell-sidebar hidden w-60 shrink-0 flex-col md:flex">
         <div className="flex h-16 items-center gap-3 px-5">
-          <img src="./logo-square.png" alt="" className="h-8 w-8 rounded-lg" />
-          <span className="flex-1 text-base font-semibold">PS4Upload</span>
+          <Link to="/about" title={tr("about")} className="flex min-w-0 flex-1 items-center gap-3 rounded-lg">
+            <img src="./logo-square.png" alt="" className="h-9 w-9 shrink-0 rounded-lg" />
+            <span className="flex min-w-0 flex-col">
+              <span className="text-base font-semibold leading-tight">PS4Upload</span>
+              <span className="text-xs text-[var(--color-muted)]" dir="ltr" aria-hidden>
+                v{__APP_VERSION__}
+              </span>
+              <span className="sr-only">{tr("app_version_short", { version: __APP_VERSION__ })}</span>
+            </span>
+          </Link>
           <button
             type="button"
             onClick={openCommandPalette}
@@ -117,17 +125,8 @@ export default function AppShell() {
           ))}
         </nav>
         <SidebarRunning />
-        <div className="px-5 pt-4">
-          <ThanksButton />
-        </div>
         <div className="flex items-center justify-between gap-2 px-5 py-3">
-          <Link
-            to="/about"
-            title={tr("about")}
-            className="text-xs text-[var(--color-muted)] underline-offset-2 hover:text-[var(--color-text)] hover:underline"
-          >
-            {tr("app_version_short", { version: __APP_VERSION__ })}
-          </Link>
+          <ThanksButton />
           <Link
             to="/settings"
             aria-label={tr("update_title")}

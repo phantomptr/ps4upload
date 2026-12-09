@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { mockEngine, openScreen, seedConsole } from "./fixtures/engine";
+import { mockEngine, openScreen, seedConsole, VERSION } from "./fixtures/engine";
 
 for (const theme of ["dark", "light"] as const) {
   test(`the desktop sidebar and phone More can open Settings in ${theme} mode`, async ({ page }, testInfo) => {
@@ -10,6 +10,10 @@ for (const theme of ["dark", "light"] as const) {
     await seedConsole(page);
     await mockEngine(page);
     await openScreen(page, "/", "Home");
+
+    const brand = page.getByRole("link", { name: `PS4Upload Version ${VERSION}` });
+    await expect(brand.getByText(`v${VERSION}`, { exact: true })).toBeVisible();
+    await expect(brand).toHaveAttribute("href", /\/about$/);
 
     const nav = page.getByRole("navigation", { name: "Main" });
     await nav.getByRole("link", { name: "Settings", exact: true }).click();
