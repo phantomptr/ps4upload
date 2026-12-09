@@ -2547,6 +2547,16 @@ const hi: Translations = {
   payloads_tab_running: "चल रहा है",
   console_chip_helper: "हेल्पर {version} · इस ऐप से मेल खाता है",
   rp_setup_button: "सेट अप",
+  bug_where_title: "रिपोर्ट कहाँ जाती हैं",
+  bug_where_body: "इसे भरें और रिपोर्ट बनाएँ। फिर आप इसे GitHub issue के रूप में या Discord के #ps4upload-bugs चैनल में पोस्ट कर सकते हैं। दोनों पढ़े जाते हैं।",
+  bug_doing: "आप क्या कर रहे थे?",
+  bug_doing_connecting: "कनेक्ट करना",
+  bug_doing_uploading: "अपलोड करना",
+  bug_doing_installing: "इंस्टॉल करना",
+  bug_doing_browsing: "फ़ाइलें देखना",
+  bug_doing_launching: "गेम चलाना",
+  bug_doing_payloads: "पेलोड",
+  bug_doing_other: "अन्य",
 };
 
 export default hi;

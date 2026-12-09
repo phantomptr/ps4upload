@@ -359,10 +359,14 @@ export default function AppShell() {
             id="main"
             tabIndex={-1}
             data-scroll-root
-            className="anim-screen min-h-0 flex-1 overflow-y-auto overflow-x-hidden outline-none [overscroll-behavior:contain]"
+            className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden outline-none [overscroll-behavior:contain]"
             style={{ paddingBottom: "var(--float-bottom)" }}
           >
-            <Outlet />
+            {/* The entrance animation's transform stays off <main>: on the scroller it would make
+                every fixed menu and dialog inside a screen place itself against <main>. */}
+            <div className="anim-screen">
+              <Outlet />
+            </div>
           </main>
         </div>
       </div>

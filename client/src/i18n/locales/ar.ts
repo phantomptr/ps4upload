@@ -2547,6 +2547,16 @@ const ar: Translations = {
   payloads_tab_running: "قيد التشغيل",
   console_chip_helper: "المساعد {version} · يطابق هذا التطبيق",
   rp_setup_button: "إعداد",
+  bug_where_title: "أين تذهب التقارير",
+  bug_where_body: "املأ هذا وأنشئ التقرير. بعدها يمكنك نشره كمشكلة على GitHub أو في قناة Discord ‏#ps4upload-bugs. نقرأ كليهما.",
+  bug_doing: "ماذا كنت تفعل؟",
+  bug_doing_connecting: "الاتصال",
+  bug_doing_uploading: "الرفع",
+  bug_doing_installing: "التثبيت",
+  bug_doing_browsing: "تصفح الملفات",
+  bug_doing_launching: "تشغيل لعبة",
+  bug_doing_payloads: "الحمولات",
+  bug_doing_other: "أخرى",
 };
 
 export default ar;

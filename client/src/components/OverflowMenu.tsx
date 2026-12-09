@@ -114,7 +114,11 @@ export function OverflowMenu({
     const onPointer = (e: Event) => {
       if (!wrapRef.current?.contains(e.target as Node) && !menuRef.current?.contains(e.target as Node)) setOpen(false);
     };
+    // A scroll that brought the trigger into view arrives a frame after the menu opened: only a
+    // scroll after the menu has settled closes it.
+    const openedAt = performance.now();
     const onScroll = (e: Event) => {
+      if (performance.now() - openedAt < 250) return;
       if (!menuRef.current?.contains(e.target as Node)) setOpen(false);
     };
     const onResize = () => setOpen(false);

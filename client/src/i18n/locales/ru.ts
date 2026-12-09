@@ -2547,6 +2547,16 @@ const ru: Translations = {
   payloads_tab_running: "Выполняется",
   console_chip_helper: "Помощник {version} · совпадает с приложением",
   rp_setup_button: "Настройка",
+  bug_where_title: "Куда отправлять отчёты",
+  bug_where_body: "Заполните форму и создайте отчёт. Затем его можно опубликовать как issue на GitHub или в канале Discord #ps4upload-bugs. Читаем оба.",
+  bug_doing: "Что вы делали?",
+  bug_doing_connecting: "Подключение",
+  bug_doing_uploading: "Загрузка",
+  bug_doing_installing: "Установка",
+  bug_doing_browsing: "Просмотр файлов",
+  bug_doing_launching: "Запуск игры",
+  bug_doing_payloads: "Payload'ы",
+  bug_doing_other: "Другое",
 };
 
 export default ru;

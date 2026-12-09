@@ -2547,6 +2547,16 @@ const id: Translations = {
   payloads_tab_running: "Berjalan",
   console_chip_helper: "Helper {version} · cocok dengan aplikasi ini",
   rp_setup_button: "Siapkan",
+  bug_where_title: "Ke mana laporan dikirim",
+  bug_where_body: "Isi ini lalu buat laporannya. Setelah itu Anda bisa mempostingnya sebagai issue GitHub atau di kanal Discord #ps4upload-bugs. Keduanya dibaca.",
+  bug_doing: "Apa yang sedang kamu lakukan?",
+  bug_doing_connecting: "Menghubungkan",
+  bug_doing_uploading: "Mengunggah",
+  bug_doing_installing: "Menginstal",
+  bug_doing_browsing: "Menjelajah file",
+  bug_doing_launching: "Membuka game",
+  bug_doing_payloads: "Payload",
+  bug_doing_other: "Lainnya",
 };
 
 export default id;

@@ -1,5 +1,20 @@
 import { useEffect, useRef, useState } from "react";
-import { FileArchive, FolderOpen, ImagePlus, Loader2, X } from "lucide-react";
+import { ExternalLink, FileArchive, FolderOpen, ImagePlus, Loader2, MessageCircle, MessageSquare, Send, X } from "lucide-react";
+import { DISCORD_URL, GITHUB_URL } from "../lib/support";
+
+/** A name, not words to translate. */
+const BUGS_CHANNEL = "Discord #ps4upload-bugs";
+
+/** What the person was doing, as chips; the one picked leads the report's description. */
+const DOING = [
+  "bug_doing_connecting",
+  "bug_doing_uploading",
+  "bug_doing_installing",
+  "bug_doing_browsing",
+  "bug_doing_launching",
+  "bug_doing_payloads",
+  "bug_doing_other",
+] as const;
 import { Badge } from "../components/Badge";
 import { BUG_DRAFT_KEY, draftJson, includedParts, parseDraft, shotProblem } from "../lib/bugDraft";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
@@ -20,6 +35,7 @@ export default function BugReport() {
   const ps4 = useSelectedConsole();
   // What the person wrote is kept as they type, so leaving the screen or closing the app loses
   // nothing; it goes once the report is made, or with Clear.
+  const [doing, setDoing] = useState<string | null>(null);
   const [what, setWhatState] = useState(() => parseDraft(safeGetItem(BUG_DRAFT_KEY)));
   const setWhat = (v: string) => {
     setWhatState(v);
@@ -41,7 +57,8 @@ export default function BugReport() {
       setReport(
         await createBugReport({
           addr: ps4?.addr,
-          whatHappened: what.trim() || undefined,
+          whatHappened:
+            [doing ? `${tr("bug_doing")} ${tr(doing)}` : "", what.trim()].filter(Boolean).join("\n\n") || undefined,
           appLog: appLogForReport(),
           screenshots: shots.map((s) => ({ name: s.name, base64: s.base64 })),
         }),
@@ -59,7 +76,37 @@ export default function BugReport() {
     <div className="app-page flex flex-col gap-4">
       <PageHeader title={tr("nav_bug_report")} description={tr("bug_report_intro")} help="logs" />
 
-      <Card title={tr("bug_what_happened")}>
+      <Card title={tr("bug_where_title")} icon={Send}>
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="min-w-0 flex-1 text-sm text-[var(--color-muted)]">{tr("bug_where_body")}</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="chip min-h-9 gap-2 px-4 text-sm" onClick={() => void openExternal(`${GITHUB_URL}/issues`)}>
+              <ExternalLink size={14} aria-hidden />
+              GitHub
+            </button>
+            <button type="button" className="chip min-h-9 gap-2 px-4 text-sm" onClick={() => void openExternal(DISCORD_URL)}>
+              <MessageCircle size={14} aria-hidden />
+              <span dir="ltr">{BUGS_CHANNEL}</span>
+            </button>
+          </div>
+        </div>
+      </Card>
+
+      <Card title={tr("bug_what_happened")} icon={MessageSquare}>
+        <h3 className="mb-2 text-sm font-medium">{tr("bug_doing")}</h3>
+        <div role="group" aria-label={tr("bug_doing")} className="mb-4 flex flex-wrap gap-2" data-testid="bug-doing">
+          {DOING.map((k) => (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={doing === k}
+              onClick={() => setDoing((d) => (d === k ? null : k))}
+              className="chip min-h-9 px-4 text-sm"
+            >
+              {tr(k)}
+            </button>
+          ))}
+        </div>
         <textarea
           className="min-h-32 w-full rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] p-3 text-sm placeholder:text-[var(--color-muted)]"
           value={what}

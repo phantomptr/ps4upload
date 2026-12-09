@@ -2547,6 +2547,16 @@ const hu: Translations = {
   payloads_tab_running: "Fut",
   console_chip_helper: "Segédprogram {version} · egyezik az alkalmazással",
   rp_setup_button: "Beállítás",
+  bug_where_title: "Hová kerülnek a jelentések",
+  bug_where_body: "Töltsd ki, és készítsd el a jelentést. Utána közzéteheted GitHub issue-ként vagy a Discord #ps4upload-bugs csatornán. Mindkettőt olvassuk.",
+  bug_doing: "Mit csináltál épp?",
+  bug_doing_connecting: "Csatlakozás",
+  bug_doing_uploading: "Feltöltés",
+  bug_doing_installing: "Telepítés",
+  bug_doing_browsing: "Fájlok böngészése",
+  bug_doing_launching: "Játék indítása",
+  bug_doing_payloads: "Payloadok",
+  bug_doing_other: "Egyéb",
 };
 
 export default hu;

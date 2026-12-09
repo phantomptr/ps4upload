@@ -2547,6 +2547,16 @@ const vi: Translations = {
   payloads_tab_running: "Đang chạy",
   console_chip_helper: "Trình trợ giúp {version} · khớp với ứng dụng này",
   rp_setup_button: "Thiết lập",
+  bug_where_title: "Báo cáo được gửi đến đâu",
+  bug_where_body: "Điền thông tin và tạo báo cáo. Sau đó bạn có thể đăng nó thành issue trên GitHub hoặc vào kênh Discord #ps4upload-bugs. Cả hai đều được đọc.",
+  bug_doing: "Bạn đang làm gì?",
+  bug_doing_connecting: "Kết nối",
+  bug_doing_uploading: "Tải lên",
+  bug_doing_installing: "Cài đặt",
+  bug_doing_browsing: "Duyệt tệp",
+  bug_doing_launching: "Mở trò chơi",
+  bug_doing_payloads: "Payload",
+  bug_doing_other: "Khác",
 };
 
 export default vi;

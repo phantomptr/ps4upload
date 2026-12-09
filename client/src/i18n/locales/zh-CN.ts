@@ -2547,6 +2547,16 @@ const zhCN: Translations = {
   payloads_tab_running: "进行中",
   console_chip_helper: "助手 {version} · 与此应用一致",
   rp_setup_button: "设置",
+  bug_where_title: "报告提交到哪里",
+  bug_where_body: "填写并创建报告后，你可以将它发布为 GitHub issue，或发到 Discord 的 #ps4upload-bugs 频道。两边都有人看。",
+  bug_doing: "你当时在做什么？",
+  bug_doing_connecting: "连接",
+  bug_doing_uploading: "上传",
+  bug_doing_installing: "安装",
+  bug_doing_browsing: "浏览文件",
+  bug_doing_launching: "启动游戏",
+  bug_doing_payloads: "载荷",
+  bug_doing_other: "其他",
 };
 
 export default zhCN;

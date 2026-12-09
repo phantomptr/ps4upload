@@ -2547,6 +2547,16 @@ const ja: Translations = {
   payloads_tab_running: "実行中",
   console_chip_helper: "ヘルパー {version} · このアプリと一致",
   rp_setup_button: "設定",
+  bug_where_title: "レポートの送り先",
+  bug_where_body: "入力してレポートを作成してください。作成後、GitHub の issue または Discord の #ps4upload-bugs チャンネルに投稿できます。どちらも確認しています。",
+  bug_doing: "何をしていましたか？",
+  bug_doing_connecting: "接続",
+  bug_doing_uploading: "アップロード",
+  bug_doing_installing: "インストール",
+  bug_doing_browsing: "ファイルの閲覧",
+  bug_doing_launching: "ゲームの起動",
+  bug_doing_payloads: "ペイロード",
+  bug_doing_other: "その他",
 };
 
 export default ja;

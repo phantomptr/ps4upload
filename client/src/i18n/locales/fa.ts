@@ -2547,6 +2547,16 @@ const fa: Translations = {
   payloads_tab_running: "در حال اجرا",
   console_chip_helper: "کمک‌یار {version} · با این برنامه هماهنگ است",
   rp_setup_button: "راه‌اندازی",
+  bug_where_title: "گزارش‌ها کجا می‌روند",
+  bug_where_body: "این را پر کنید و گزارش را بسازید. سپس می‌توانید آن را به‌صورت issue در GitHub یا در کانال Discord ‏#ps4upload-bugs منتشر کنید. هر دو خوانده می‌شوند.",
+  bug_doing: "چه کار می‌کردید؟",
+  bug_doing_connecting: "اتصال",
+  bug_doing_uploading: "بارگذاری",
+  bug_doing_installing: "نصب",
+  bug_doing_browsing: "مرور فایل‌ها",
+  bug_doing_launching: "اجرای بازی",
+  bug_doing_payloads: "پی‌لودها",
+  bug_doing_other: "دیگر",
 };
 
 export default fa;

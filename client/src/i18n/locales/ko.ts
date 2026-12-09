@@ -2547,6 +2547,16 @@ const ko: Translations = {
   payloads_tab_running: "실행 중",
   console_chip_helper: "헬퍼 {version} · 이 앱과 일치",
   rp_setup_button: "설정",
+  bug_where_title: "보고서를 보내는 곳",
+  bug_where_body: "내용을 채우고 보고서를 만드세요. 그런 다음 GitHub 이슈나 Discord #ps4upload-bugs 채널에 올릴 수 있습니다. 둘 다 확인합니다.",
+  bug_doing: "무엇을 하고 있었나요?",
+  bug_doing_connecting: "연결",
+  bug_doing_uploading: "업로드",
+  bug_doing_installing: "설치",
+  bug_doing_browsing: "파일 둘러보기",
+  bug_doing_launching: "게임 실행",
+  bug_doing_payloads: "페이로드",
+  bug_doing_other: "기타",
 };
 
 export default ko;

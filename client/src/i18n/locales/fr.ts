@@ -2547,6 +2547,16 @@ const fr: Translations = {
   payloads_tab_running: "En cours",
   console_chip_helper: "Assistant {version} · correspond à cette app",
   rp_setup_button: "Configurer",
+  bug_where_title: "Où vont les rapports",
+  bug_where_body: "Remplissez ceci et créez le rapport. Vous pourrez ensuite le publier comme issue GitHub ou dans le salon Discord #ps4upload-bugs. Les deux sont lus.",
+  bug_doing: "Que faisais-tu ?",
+  bug_doing_connecting: "Connexion",
+  bug_doing_uploading: "Envoi",
+  bug_doing_installing: "Installation",
+  bug_doing_browsing: "Parcourir les fichiers",
+  bug_doing_launching: "Lancer un jeu",
+  bug_doing_payloads: "Payloads",
+  bug_doing_other: "Autre",
 };
 
 export default fr;

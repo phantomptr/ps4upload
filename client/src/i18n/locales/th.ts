@@ -2547,6 +2547,16 @@ const th: Translations = {
   payloads_tab_running: "กำลังทำงาน",
   console_chip_helper: "ตัวช่วย {version} · ตรงกับแอปนี้",
   rp_setup_button: "ตั้งค่า",
+  bug_where_title: "รายงานส่งไปที่ไหน",
+  bug_where_body: "กรอกข้อมูลนี้แล้วสร้างรายงาน จากนั้นโพสต์เป็น issue บน GitHub หรือในช่อง Discord #ps4upload-bugs ได้ ทั้งสองที่มีคนอ่าน",
+  bug_doing: "คุณกำลังทำอะไรอยู่",
+  bug_doing_connecting: "กำลังเชื่อมต่อ",
+  bug_doing_uploading: "กำลังอัปโหลด",
+  bug_doing_installing: "กำลังติดตั้ง",
+  bug_doing_browsing: "กำลังดูไฟล์",
+  bug_doing_launching: "กำลังเปิดเกม",
+  bug_doing_payloads: "เพย์โหลด",
+  bug_doing_other: "อื่นๆ",
 };
 
 export default th;

@@ -2547,6 +2547,16 @@ const tr: Translations = {
   payloads_tab_running: "Çalışıyor",
   console_chip_helper: "Yardımcı {version} · bu uygulamayla eşleşiyor",
   rp_setup_button: "Kurulum",
+  bug_where_title: "Raporlar nereye gider",
+  bug_where_body: "Bunu doldurup raporu oluşturun. Sonra GitHub issue olarak ya da Discord #ps4upload-bugs kanalında paylaşabilirsiniz. İkisi de okunur.",
+  bug_doing: "Ne yapıyordun?",
+  bug_doing_connecting: "Bağlanma",
+  bug_doing_uploading: "Yükleme",
+  bug_doing_installing: "Kurulum",
+  bug_doing_browsing: "Dosyalara göz atma",
+  bug_doing_launching: "Bir oyun başlatma",
+  bug_doing_payloads: "Payload'lar",
+  bug_doing_other: "Diğer",
 };
 
 export default tr;

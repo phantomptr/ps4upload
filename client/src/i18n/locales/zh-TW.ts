@@ -2547,6 +2547,16 @@ const zhTW: Translations = {
   payloads_tab_running: "進行中",
   console_chip_helper: "助手 {version} · 與此應用程式一致",
   rp_setup_button: "設定",
+  bug_where_title: "報告提交到哪裡",
+  bug_where_body: "填寫並建立報告後，你可以將它發佈為 GitHub issue，或發到 Discord 的 #ps4upload-bugs 頻道。兩邊都有人看。",
+  bug_doing: "你當時在做什麼？",
+  bug_doing_connecting: "連線",
+  bug_doing_uploading: "上傳",
+  bug_doing_installing: "安裝",
+  bug_doing_browsing: "瀏覽檔案",
+  bug_doing_launching: "啟動遊戲",
+  bug_doing_payloads: "Payload",
+  bug_doing_other: "其他",
 };
 
 export default zhTW;

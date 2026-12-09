@@ -2547,6 +2547,16 @@ const ptBR: Translations = {
   payloads_tab_running: "Executando",
   console_chip_helper: "Auxiliar {version} · igual ao deste app",
   rp_setup_button: "Configurar",
+  bug_where_title: "Para onde vão os relatórios",
+  bug_where_body: "Preencha e crie o relatório. Depois você pode publicá-lo como issue no GitHub ou no canal #ps4upload-bugs do Discord. Os dois são lidos.",
+  bug_doing: "O que você estava fazendo?",
+  bug_doing_connecting: "Conectando",
+  bug_doing_uploading: "Enviando",
+  bug_doing_installing: "Instalando",
+  bug_doing_browsing: "Navegando nos arquivos",
+  bug_doing_launching: "Abrindo um jogo",
+  bug_doing_payloads: "Payloads",
+  bug_doing_other: "Outro",
 };
 
 export default ptBR;

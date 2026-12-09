@@ -88,9 +88,6 @@ export default function About() {
             </button>
           ))}
         </div>
-        <Link to="/thanks" className="text-xs text-[var(--color-muted)] hover:text-[var(--color-text)]">
-          {tr("about_thanks_link")} →
-        </Link>
       </section>
 
       <Card title={tr("about_versions")}>

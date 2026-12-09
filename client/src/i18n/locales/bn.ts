@@ -2547,6 +2547,16 @@ const bn: Translations = {
   payloads_tab_running: "চলমান",
   console_chip_helper: "হেল্পার {version} · এই অ্যাপের সাথে মেলে",
   rp_setup_button: "সেট আপ",
+  bug_where_title: "রিপোর্ট কোথায় যায়",
+  bug_where_body: "এটি পূরণ করে রিপোর্ট তৈরি করুন। তারপর এটি GitHub issue হিসেবে বা Discord-এর #ps4upload-bugs চ্যানেলে পোস্ট করতে পারবেন। দুটোই পড়া হয়।",
+  bug_doing: "আপনি কী করছিলেন?",
+  bug_doing_connecting: "সংযোগ করা",
+  bug_doing_uploading: "আপলোড করা",
+  bug_doing_installing: "ইনস্টল করা",
+  bug_doing_browsing: "ফাইল দেখা",
+  bug_doing_launching: "গেম চালু করা",
+  bug_doing_payloads: "পেলোড",
+  bug_doing_other: "অন্যান্য",
 };
 
 export default bn;
