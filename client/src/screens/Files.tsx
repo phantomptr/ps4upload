@@ -151,7 +151,7 @@ export default function Files() {
   const ps4 = useSelectedConsole();
   return (
     <div className="app-page flex flex-col gap-4">
-      <PageHeader title={tr("nav_files")} description={tr("files_intro")} />
+      <PageHeader title={tr("nav_files")} description={tr("files_intro")} className="max-md:sr-only" />
       {ps4 ? (
         <>
           <ConsoleLine name={ps4.name} addr={ps4.addr} />
@@ -756,7 +756,7 @@ function Browser({ addr }: { addr: string }) {
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label={tr("files_toolbar")}>
+      <div className="flex flex-wrap items-center gap-2 max-md:-mx-1 max-md:flex-nowrap max-md:overflow-x-auto max-md:px-1 max-md:pb-1 [&>*]:shrink-0" role="toolbar" aria-label={tr("files_toolbar")}>
         <Link to="/search" className="chip min-h-9 gap-2 px-4 text-sm text-[var(--color-muted)]" data-testid="files-search">
           <SearchIcon size={14} aria-hidden />
           {tr("files_search_drives")}
