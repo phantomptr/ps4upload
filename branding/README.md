@@ -32,6 +32,7 @@ Edit `icon.svg`, `icon-dark.svg`, `mark.svg` or `mark-white.svg`, then run:
 ```sh
 python3 scripts/release/brand-assets.py    # the lockups and png/ (needs rsvg-convert, Pillow, fontTools)
 cd client && npx tauri icon ../branding/png/icon-1024.png -o src-tauri/icons
+cd .. && python3 scripts/release/phone-icons.py    # the Android and iPhone icons, so phones do not crop the logo
 ```
 
 A new social preview also has to be uploaded by hand: the repository's Settings › General › Social

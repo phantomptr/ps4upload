@@ -1466,11 +1466,14 @@ async fn a_cancelled_upload_resumes_on_retry_and_one_console_runs_one_at_a_time(
     let (_, v) = req(a, "POST", "/api/transfers", &add(&small)).await;
     let second = v["id"].as_str().unwrap().to_string();
 
+    // The speed needs two readings: the first megabytes can arrive before there is one.
     let t = wait_for(a, &id, |t| {
-        t["state"] == "running" && t["bytes_done"].as_u64().unwrap() >= 1 << 20
+        t["state"] == "running"
+            && t["bytes_done"].as_u64().unwrap() >= 1 << 20
+            && t["speed_bps"].as_u64().unwrap() > 0
     })
     .await;
-    assert!(t["speed_bps"].as_u64().unwrap() > 0, "{t}");
+    assert!(t["bytes_done"].as_u64().unwrap() < 16 << 20, "{t}");
     // The same console: the second waits its turn.
     let (_, v) = req(a, "GET", "/api/transfers", b"").await;
     let s = v["transfers"]

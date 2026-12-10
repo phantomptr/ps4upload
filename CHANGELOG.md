@@ -6,6 +6,10 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **The app icon on phones** is no longer cut off.
+
+## 0.0.7
+
 - **Share with a friend.** Send saves, screenshots, clips, cheats or a note by link. Nothing goes
   until you press Allow, and what a friend sends stays on your computer until you put it on the
   PS4. Your own saves are backed up first. A friend's save may not load on your account. Not tried
