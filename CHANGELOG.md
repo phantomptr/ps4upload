@@ -6,6 +6,8 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+## 0.0.8
+
 An audit of the whole app after 0.0.7: what did not work, what could lose data, and what was hard
 to read. None of it has been tried on a PS4 yet, apart from starting the helper.
 
