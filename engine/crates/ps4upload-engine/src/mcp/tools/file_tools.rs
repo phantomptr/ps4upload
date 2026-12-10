@@ -17,7 +17,7 @@ pub(super) fn tools() -> Vec<ToolDef> {
                           path, not the folder it goes into), as a job: the answer's `job` is \
                           followed with jobs_wait. With overwrite, files of the same name there \
                           are replaced: confirm with the user first.",
-            kind: Kind::Write { idempotent: false },
+            kind: Kind::Destructive { idempotent: false },
             schema: object(
                 json!({
                     "console": console(),
@@ -89,7 +89,7 @@ pub(super) fn tools() -> Vec<ToolDef> {
                           as a job followed with jobs_wait. Every name, the files already there and \
                           the free space are checked before anything is written; with overwrite, \
                           files of the same name are replaced: confirm with the user first.",
-            kind: Kind::Write { idempotent: false },
+            kind: Kind::Destructive { idempotent: false },
             schema: object(
                 json!({
                     "console": console(),
