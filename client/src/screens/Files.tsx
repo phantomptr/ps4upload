@@ -84,6 +84,7 @@ import {
   pickSavePath,
   showInFolder,
 } from "../lib/desktop";
+import { useEdgeFade } from "../lib/edgeFade";
 import { errorText, failedWith, needsConnection, withDetails } from "../lib/errorText";
 import { formatBytes, percent } from "../lib/format";
 import { isPhoneApp, releaseAfterTransfer, releaseCopy } from "../lib/pickedFiles";
@@ -931,6 +932,11 @@ function Browser({ addr }: { addr: string }) {
     return formatDate(mtime * 1000, "datetime", lang);
   };
 
+  // On a phone the toolbar is one sideways-scrolling row: its cut edge fades, so the half button
+  // there reads as "more this way".
+  const toolbarRef = useRef<HTMLDivElement | null>(null);
+  useEdgeFade(toolbarRef, `${listing.state}:${lang}`);
+
   const ps4Pane = (
     <div className="relative flex flex-col gap-4">
       {confirmDialog}
@@ -942,7 +948,7 @@ function Browser({ addr }: { addr: string }) {
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-2 max-md:-mx-1 max-md:flex-nowrap max-md:overflow-x-auto max-md:px-1 max-md:pb-1 [&>*]:shrink-0" role="toolbar" aria-label={tr("files_toolbar")}>
+      <div ref={toolbarRef} className="fade-x flex flex-wrap items-center gap-2 max-md:-mx-1 max-md:flex-nowrap max-md:overflow-x-auto max-md:px-1 max-md:pb-1 [&>*]:shrink-0" role="toolbar" aria-label={tr("files_toolbar")}>
         {!phone && (
           <button
             type="button"
@@ -1301,7 +1307,7 @@ function Browser({ addr }: { addr: string }) {
               onChange={() => setSelected(allSelected ? new Set() : new Set(names))}
               aria-label={tr("files_select_all")}
             />
-            <span className="min-w-0 flex-1">{tr("files_items_count", { count: entries.length })}</span>
+            <span className="flex-1 whitespace-nowrap">{tr("files_items_count", { count: entries.length })}</span>
             <span className="flex flex-wrap items-center gap-1.5">
               <SortHeader label={tr("files_col_name")} col="name" sort={sort} onSort={changeSort} />
               <SortHeader label={tr("files_col_size")} col="size" sort={sort} onSort={changeSort} />

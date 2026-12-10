@@ -94,10 +94,15 @@ export default function Saves() {
       {ps4 ? (
         <>
           <ConsoleLine name={ps4.name} addr={ps4.addr} />
-          <AutoBackupCard key={`auto-${ps4.addr}`} addr={ps4.addr} />
+          {/* On a phone the games come first: the settings card is three screens long there. */}
+          <div className="max-md:order-1">
+            <AutoBackupCard key={`auto-${ps4.addr}`} addr={ps4.addr} />
+          </div>
           <SavesView key={ps4.addr} addr={ps4.addr} />
-          <SavesUsbCard key={`usb-${ps4.addr}`} addr={ps4.addr} />
-          <SavesCopyCard key={`copy-${ps4.addr}`} addr={ps4.addr} />
+          <div className="flex flex-col gap-4 max-md:order-2">
+            <SavesUsbCard key={`usb-${ps4.addr}`} addr={ps4.addr} />
+            <SavesCopyCard key={`copy-${ps4.addr}`} addr={ps4.addr} />
+          </div>
         </>
       ) : (
         <NeedConsole />
