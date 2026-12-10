@@ -201,3 +201,29 @@ test("/rooms opens Play on its Rooms tab: public rooms, the Private tab, friends
   await expect(page.getByTestId("join-friend-miss")).toHaveAttribute("data-why", "bad");
   expect(errors).toEqual([]);
 });
+
+test("a home network's link the app can't open says so, with the link to copy", async ({ page }) => {
+  // A stand-in for the desktop app's bridge, which opens only the website's own pages.
+  await page.addInitScript(() => {
+    (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {
+      metadata: { currentWindow: { label: "main" }, currentWebview: { windowLabel: "main", label: "main" } },
+      transformCallback: () => 0,
+      unregisterCallback: () => {},
+      convertFileSrc: (p: string) => p,
+      invoke: async (cmd: string) => {
+        if (cmd === "plugin:opener|open_url") throw new Error("Not allowed to open url");
+        return null;
+      },
+    };
+  });
+  await seedConsole(page);
+  await mockEngine(page);
+  await page.goto("/#/play?mode=friend");
+  await page.getByTestId("join-friend-input").fill("http://192.0.2.20:19123/join#i=0f0f0f0f0f0f0f0f");
+  await page.getByTestId("join-friend-go").click();
+  const said = page.getByTestId("join-friend-opened");
+  await expect(said).toHaveAttribute("data-ok", "0");
+  await expect(said).toContainText("The app can't open this link itself.");
+  await expect(said).toContainText("http://192.0.2.20:19123/join#i=0f0f0f0f0f0f0f0f");
+  await expect(said.getByRole("button", { name: "Copy link" })).toBeVisible();
+});

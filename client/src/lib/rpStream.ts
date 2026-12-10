@@ -179,10 +179,10 @@ export class RpStream {
       const m = new MicCapture((p) => this.send(micRecord(p)));
       this.mic = m;
       try {
-        await m.start();
+        if (!(await m.start())) return;
       } catch (e) {
         m.stop();
-        this.mic = null;
+        if (this.mic === m) this.mic = null;
         throw e;
       }
       this.send(JSON.stringify({ mic: true }));

@@ -118,6 +118,21 @@ export const PHONE_NAV_ROUTES: readonly string[] = ["/home", "/games", "/play", 
 /** Never hidden or moved: the fixed screens, and Settings (where a hidden screen comes back). */
 export const FIXED_NAV: readonly string[] = [...FIXED_NAV_ITEMS.map((i) => i.to), "/settings"];
 
+/** Where an item's link goes: Rooms straight to Play's Rooms tab (its own address only leads
+ *  there). */
+export function navHref(to: string): string {
+  return to === "/rooms" ? ROOMS_ROUTE : to;
+}
+
+/** Whether an item is the screen on show: its address, or one under it. Rooms is Play's Rooms
+ *  tab, and Play is the rest of Play. */
+export function navIsCurrent(to: string, pathname: string, search: string): boolean {
+  const rooms = pathname === "/play" && new URLSearchParams(search).get("mode") === "rooms";
+  if (to === "/rooms") return rooms;
+  if (to === "/play" && rooms) return false;
+  return pathname === to || pathname.startsWith(`${to}/`);
+}
+
 /** Whether a screen can be pinned or hidden. */
 export function isArrangeable(to: string): boolean {
   return !FIXED_NAV.includes(to) && NAV_ITEMS.some((i) => i.to === to);

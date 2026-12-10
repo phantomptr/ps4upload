@@ -14,6 +14,19 @@ export function captureGames(items: Capture[], kind: CaptureKind): { game: strin
     .sort((a, b) => a.game.localeCompare(b.game));
 }
 
+/** Where a game's captures are: the folder's name is the game's, near enough (the PS4 leaves
+ *  signs like ® and : out of it). Screenshots before clips; null when there are none. */
+export function capturesOfGame(items: Capture[], name: string): { kind: CaptureKind; game: string } | null {
+  const plain = (s: string) => s.replace(/[™®©]/g, "").normalize("NFKD").replace(/[^\p{L}\p{N}]/gu, "").toLowerCase();
+  const want = plain(name);
+  if (!want) return null;
+  for (const kind of ["photo", "video"] as const) {
+    const found = items.find((c) => c.kind === kind && plain(c.game) === want);
+    if (found) return { kind, game: found.game };
+  }
+  return null;
+}
+
 /** The captures of `kind`, of one game when `game` is set (null: every game). */
 export function filterCaptures(items: Capture[], kind: CaptureKind, game: string | null): Capture[] {
   return items.filter((c) => c.kind === kind && (game === null || c.game === game));

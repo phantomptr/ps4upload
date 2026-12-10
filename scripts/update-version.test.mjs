@@ -6,7 +6,7 @@ import test from "node:test";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const { main, tomlSectionVersion, lockLocalCrates } = require("./update-version.js");
+const { main, patchers, tomlSectionVersion, lockLocalCrates } = require("./update-version.js");
 
 const lock = (v) => `version = 4
 
@@ -100,4 +100,15 @@ test("lock: vendored third-party crates keep their own version", () => {
   const r = lockLocalCrates(raw, "0.0.2");
   assert.equal(r.stale, 0);
   assert.equal(r.patched, raw);
+});
+
+test("release-tag.yml allows and commits every file a bump writes", () => {
+  const workflow = fs.readFileSync(new URL("../.github/workflows/release-tag.yml", import.meta.url), "utf8");
+  const words = (text) => text.split(/[\s\\"]+/).filter(Boolean).sort();
+  const wanted = [...new Set(["VERSION", "CHANGELOG.md", ...patchers("0.0.0").map((p) => p.path)])].sort();
+  const allowed = [...workflow.matchAll(/^ *allowed="(?:\$allowed)?([^"]*)"$/gm)].map((m) => m[1]).join(" ");
+  assert.deepEqual(words(allowed), wanted, "the bump step's allowed list");
+  const added = workflow.match(/git add -A -- ([\s\S]*?)\n\s*git commit/);
+  assert.ok(added, "the commit step's git add");
+  assert.deepEqual(words(added[1]), wanted, "the commit step's git add");
 });
