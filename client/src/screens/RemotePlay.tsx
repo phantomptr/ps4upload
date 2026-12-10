@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type PointerEvent, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
-import { Camera, DoorOpen, Gamepad2, LayoutGrid, LogIn, MonitorPlay, Users, ListChecks, Loader2, Maximize, PictureInPicture2, Play, Power, Radio, Square, Trash2, Volume2, VolumeX, Mic, MicOff, Settings2, Video } from "lucide-react";
+import { Camera, DoorOpen, Gamepad2, LayoutGrid, LogIn, MonitorPlay, Users, ListChecks, Loader2, Maximize, PictureInPicture2, Play, Power, Radio, Square, Trash2, Volume2, VolumeX, Mic, MicOff, Settings2, Smartphone, Video } from "lucide-react";
 import {
   rpForget,
   rpRegister,
@@ -39,7 +39,10 @@ import { RpReplayControls } from "../components/RpReplayControls";
 import { loadReplayWindow } from "../lib/rpReplay";
 import { GoLivePanel } from "./GoLive";
 import { JoinAFriend } from "./Play/JoinAFriend";
+import { PhonePads } from "./Play/PhonePads";
+import { usePadLink } from "./Play/padLink";
 import { PlayTogetherPanel } from "./Play/PlayTogether";
+import { PlayAppInstallCard, PlayAppPairingCard } from "./Play/PlayAppCards";
 import { RoomsTab } from "./Play/RoomsTab";
 import { QUALITIES, SETTINGS_OPENER, SettingsDrawer, type PlaySettingsValues } from "./PlaySettings";
 import { KeyboardBox, PairAttempts, PasscodeBox, StatusFailed } from "./RemotePlayParts";
@@ -86,7 +89,13 @@ export default function RemotePlay() {
           <div className="flex flex-col gap-4" hidden={roomMode} data-testid="play-stream-area">
             <RemotePlayWithSetup key={ps4.addr} name={ps4.name} addr={ps4.addr} modes={modes} />
           </div>
-          {mode === "together" && <PlayTogetherPanel key={ps4.addr} addr={ps4.addr} />}
+          {mode === "together" && (
+            <>
+              <PlayTogetherPanel key={ps4.addr} addr={ps4.addr} />
+              <PlayAppInstallCard key={`app-${ps4.addr}`} addr={ps4.addr} />
+              <PlayAppPairingCard />
+            </>
+          )}
         </>
       ) : (
         <>
@@ -282,6 +291,9 @@ function RemotePlayView({ addr }: { addr: string }) {
   const [confirmForget, setConfirmForget] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // A phone as a controller (or a device that watches): the panel with its QR code.
+  const [phonesOpen, setPhonesOpen] = useState(false);
+  const [padLink, setPadLink] = usePadLink(phonesOpen, addr);
   // The stream ended by itself: what ended it ("" when unknown), until the next start.
   const [endedWhy, setEndedWhy] = useState<string | null>(null);
   // Stop or Forget was pressed here: the stream's end is no surprise then.
@@ -555,6 +567,12 @@ function RemotePlayView({ addr }: { addr: string }) {
               {tr("rp_settings")}
             </Button>
           )}
+          {running && !tv && (
+            <Button variant="ghost" onClick={() => setPhonesOpen((o) => !o)} aria-expanded={phonesOpen} data-testid="rp-phones-open">
+              <Smartphone className="h-4 w-4" aria-hidden />
+              {tr("rp_phone_title")}
+            </Button>
+          )}
           <Button variant="ghost" onClick={() => void wake()} disabled={busy !== ""}>
             <Power className="h-4 w-4" aria-hidden />
             {tr("rp_wake")}
@@ -583,6 +601,7 @@ function RemotePlayView({ addr }: { addr: string }) {
         {messages}
         {endedWhy !== null && !running && <StreamEndedCard reason={endedWhy} busy={busy === "start"} onStart={() => void start()} />}
       </section>
+      {running && !tv && phonesOpen && <PhonePads addr={addr} link={padLink} onLink={setPadLink} onClose={() => setPhonesOpen(false)} />}
       {playing ? (
         <StreamView
           addr={addr}

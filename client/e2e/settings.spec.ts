@@ -3,7 +3,7 @@
 // no PS4 is contacted.
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { mockEngine, openScreen, seedConsole, watchErrors } from "./fixtures/engine";
+import { bodyOf, mockEngine, openScreen, seedConsole, watchErrors } from "./fixtures/engine";
 
 const settings = (page: Page) =>
   page.evaluate(() => JSON.parse(window.localStorage.getItem("ps4upload.settings.v1") ?? "{}") as Record<string, unknown>);
@@ -92,5 +92,36 @@ test("a file that isn't a settings backup is refused", async ({ page }) => {
   await page.getByTestId("backup-file").setInputFiles({ name: "other.json", mimeType: "application/json", buffer: Buffer.from('{"app":"other"}') });
   await expect(page.getByText("This file isn't a PS4Upload settings backup.")).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("Play Room settings: where invites work and the router's port are saved in the engine", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const saved: Record<string, unknown>[] = [];
+  const now = { internet_invites: true, invites: "anywhere", upnp: true, port: 50123, video_track: true, play_discovery: true };
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/join/settings") {
+      const b = bodyOf(req);
+      saved.push(b);
+      Object.assign(now, b);
+      return { body: { ok: true } };
+    }
+    if (path === "/api/join") return { body: { open: false, guests: [], settings: now } };
+    return undefined;
+  });
+  await openScreen(page, "/settings", "Settings");
+  const card = page.getByTestId("play-room-settings");
+  await card.getByRole("radio", { name: "Only on my Wi-Fi" }).click();
+  await expect(card.getByTestId("connection-check")).toHaveCount(0);
+  await card.getByTestId("play-room-port").fill("80");
+  await expect(card.getByRole("alert")).toHaveText("Use a number from 1024 to 65535.");
+  await card.getByTestId("play-room-port").fill("50200");
+  await card.getByRole("button", { name: "Save" }).click();
+  await expect(card.getByText("Saved. It takes effect the next time PS4Upload starts.")).toBeVisible();
+  expect(saved).toEqual([
+    { addr: "192.0.2.10", invites: "wifi", internet_invites: false },
+    { addr: "192.0.2.10", port: 50200 },
+  ]);
   expect(errors).toEqual([]);
 });

@@ -10,6 +10,7 @@ import { UpdateRow } from "../layout/UpdateToast";
 import { BackupSettings } from "../components/settings/BackupSettings";
 import { ExperimentalSettings } from "../components/settings/ExperimentalSettings";
 import { MinionSettings } from "../components/settings/MinionSettings";
+import { PlayRoomSettings } from "../components/settings/PlayRoomSettings";
 import { SidebarSettings } from "../components/settings/SidebarSettings";
 import { TvModeSettings } from "../components/settings/TvModeSettings";
 import { TraySettings } from "../components/settings/TraySettings";
@@ -128,6 +129,13 @@ function useEntries(): Entry[] {
       titleKey: "a11y_title",
       words: ["motion", "contrast", "accessibility"],
       node: <AccessibilitySettings />,
+    },
+    {
+      id: "playroom",
+      tab: "app",
+      titleKey: "room_title",
+      words: ["play", "room", "friends", "invite", "router", "upnp", "port", "connection check"],
+      node: <PlayRoomSettings />,
     },
     { id: "sidebar", tab: "sidebar", titleKey: "sidebar_title", words: ["pin", "hide", "menu"], node: <SidebarSettings /> },
     { id: "tv", tab: "sidebar", titleKey: "tv_mode", words: ["tv", "controller", "couch"], node: <TvModeSettings /> },
