@@ -6,6 +6,11 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **New ports.** PS4Upload now uses 19310 (the app and web UI), 19311 (packages the PS4 downloads),
+  19312 (HTTPS) and 19313 (Minion's spare), so it never meets PS5Upload's. After updating: open the
+  web UI at port 19310, use the new address Settings shows for Minion on the PS4, and set up your
+  AI assistant again from the MCP screen. In Docker, change a published port or a firewall rule
+  that names 19123 or 19124 (a port you set yourself stays). Update PS4Upload Play too.
 - **Website.** The home page now shows Play Rooms with a Find a room button and the rooms open now,
   your PS4s, Share, Play, Minion and a list of everything the app does, with new pictures in every
   language.

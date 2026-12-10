@@ -256,7 +256,7 @@ static int start_local(const char *body, size_t len, uint8_t *out, size_t cap, s
                  info.is_patch ? "true" : "false");
 }
 
-/* {"op":"start_url","url":"http://<computer>:19124/pkg-host/<token>/<content id>.pkg",
+/* {"op":"start_url","url":"http://<computer>:19311/pkg-host/<token>/<content id>.pkg",
  *  "content_id","type":"PS4GD","size":"<bytes>","patch":"0"|"1"}: the engine read the header
  * on the computer and serves the file; the PS4's installer downloads and installs it. */
 static int start_url(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len) {

@@ -13,8 +13,8 @@ const engine = {
     key: "0f".repeat(16),
     code: "4821",
     code_display: "4821",
-    url: `http://192.168.1.9:19123/join#i=${"0f".repeat(16)}`,
-    urls: [`http://192.168.1.9:19123/join#i=${"0f".repeat(16)}`],
+    url: `http://192.168.1.9:19310/join#i=${"0f".repeat(16)}`,
+    urls: [`http://192.168.1.9:19310/join#i=${"0f".repeat(16)}`],
     expires_in_s: 1800,
   },
   players_in: 2,
@@ -26,7 +26,7 @@ const engine = {
   pending: [{ id: 11, name: "Dee", state: "asking" }],
   settings: { block_system_buttons: false, max_players: 3 },
   max_guests: 3,
-  ws: "ws://192.168.1.9:19123/api/join/ws",
+  ws: "ws://192.168.1.9:19310/api/join/ws",
 };
 
 describe("Play Together host state", () => {
@@ -142,8 +142,8 @@ describe("Play Together host state", () => {
   });
 
   it("moves an invite to another address of this computer", () => {
-    expect(inviteOn("http://192.168.1.9:19123/join#i=abc", "http://10.0.0.4:19123")).toBe("http://10.0.0.4:19123/join#i=abc");
-    expect(inviteOn("http://192.168.1.9:19123/join#i=abc", "100.64.0.2")).toBe("http://100.64.0.2:19123/join#i=abc");
+    expect(inviteOn("http://192.168.1.9:19310/join#i=abc", "http://10.0.0.4:19310")).toBe("http://10.0.0.4:19310/join#i=abc");
+    expect(inviteOn("http://192.168.1.9:19310/join#i=abc", "100.64.0.2")).toBe("http://100.64.0.2:19310/join#i=abc");
   });
 
   it("says each status in words, with the reconnect countdown", () => {
@@ -166,7 +166,7 @@ describe("New link (#657)", () => {
       "fetch",
       vi.fn(async (url: string, init?: RequestInit) => {
         calls.push({ url, body: init?.body ? JSON.parse(String(init.body)) : null });
-        const json = url.includes("/api/join/invite") ? { key: "k2" } : { open: true, invite: { url: "http://192.0.2.1:19123/join#i=k2", code: "ABCD" } };
+        const json = url.includes("/api/join/invite") ? { key: "k2" } : { open: true, invite: { url: "http://192.0.2.1:19310/join#i=k2", code: "ABCD" } };
         return new Response(JSON.stringify(json), { status: 200 });
       }),
     );

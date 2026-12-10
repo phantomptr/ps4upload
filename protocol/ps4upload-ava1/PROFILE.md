@@ -23,8 +23,8 @@ operations PS4Upload uses, the paths and ports it chooses, and the conventions i
 | **9130** (TCP, on the PS4) | the helper's AVA1 server (`PS4UPLOAD_AVA1_PORT`, `payload/src/config.h`) |
 | **9131** (TCP, on the PS4) | the "still running" port (`life_port.c`): open while the helper lives, so a new send knows when the old helper has really gone |
 | 9021 (TCP, on the PS4) | the ELF loader the helper is sent to (one process per payload); GoldHEN's own 9090 also works but runs every payload in one shared process |
-| 19123 (TCP, this computer) | the engine's HTTP API (`PS4UPLOAD_ENGINE_PORT`), loopback by default |
-| 19124 (TCP, this computer) | the engine's package server for Stream & install (`/pkg-host/<token>/<name>.pkg`), on the network |
+| 19310 (TCP, this computer) | the engine's HTTP API (`PS4UPLOAD_ENGINE_PORT`), loopback by default |
+| 19311 (TCP, this computer) | the engine's package server for Stream & install (`/pkg-host/<token>/<name>.pkg`), on the network |
 
 PS5Upload's helper uses 9120/9121 and its engine 19113: the two apps never answer for each other,
 and both can run on one computer.
@@ -115,5 +115,5 @@ new helper trusts it without pairing; another device pairs with the code shown o
   engine uses, and `call` for any other (`POST /api/mgmt/call`).
 - Uploads (`transfers.rs`), the queue (`queue.rs`) and installs (`install_runs.rs`) send their state
   changes to the event feed (`GET /api/events`) and the event journal (`<data>/events/`).
-- Stream & install: the engine serves the package on 19124 and gives the PS4's installer the link
+- Stream & install: the engine serves the package on 19311 and gives the PS4's installer the link
   (`pkg.install` `start_url`); before that, the helper's `net.reach` checks the PS4 can connect to it.

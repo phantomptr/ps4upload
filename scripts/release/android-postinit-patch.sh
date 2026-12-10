@@ -10,7 +10,7 @@
 #    `npx tauri icon`) over the placeholder `tauri android init` seeds.
 #
 # 1) Loopback cleartext for the engine inside the app. The app links ps4upload-engine in-process
-#    (client/src-tauri/src/engine_mobile.rs) and the page fetches http://127.0.0.1:19123 as on a
+#    (client/src-tauri/src/engine_mobile.rs) and the page fetches http://127.0.0.1:19310 as on a
 #    computer. A release build forbids plain http, so the page could not reach its own engine.
 #    A network-security-config allows plain http to 127.0.0.1 and localhost only.
 #
@@ -73,7 +73,7 @@ mkdir -p "$xmldir"
 # --- (1) loopback-only cleartext ----------------------------------------
 cat >"$xmldir/network_security_config.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Loopback-only cleartext: the page fetches the engine inside the app at 127.0.0.1:19123 over
+<!-- Loopback-only cleartext: the page fetches the engine inside the app at 127.0.0.1:19310 over
      plain http. Every other connection from the web view stays https-only. -->
 <network-security-config>
     <domain-config cleartextTrafficPermitted="true">

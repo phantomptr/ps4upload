@@ -160,7 +160,7 @@ publish failed on a Tauri package mismatch; `scripts/check-tauri-versions.mjs` n
 ## Phone apps (Android, iPhone)
 
 A phone app cannot start the engine as a second program, so the Android and iPhone apps link
-`ps4upload-engine` in as a library and serve it on 127.0.0.1:19123 from inside the app
+`ps4upload-engine` in as a library and serve it on 127.0.0.1:19310 from inside the app
 (`client/src-tauri/src/engine_mobile.rs`), with the helper ELF built in. The phone projects
 (`client/src-tauri/gen/`) are not committed: `tauri android init` / `tauri ios init` make them
 and `android-postinit-patch.sh` / `ios-postinit-patch.sh` patch them, in CI and in

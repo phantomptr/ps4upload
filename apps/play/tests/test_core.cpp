@@ -85,8 +85,8 @@ void test_handshake()
     CHECK(status == 429);
     char req[512], k[32];
     std::uint8_t k16[16] = {};
-    CHECK(ws::handshake_request(req, sizeof req, "10.0.0.2:19123", "/api/join/ws", k16, k) > 0);
-    CHECK(std::strstr(req, "GET /api/join/ws HTTP/1.1\r\nHost: 10.0.0.2:19123\r\n"));
+    CHECK(ws::handshake_request(req, sizeof req, "10.0.0.2:19310", "/api/join/ws", k16, k) > 0);
+    CHECK(std::strstr(req, "GET /api/join/ws HTTP/1.1\r\nHost: 10.0.0.2:19310\r\n"));
     // The hub's client gate: Play names itself and its version.
     CHECK(std::strstr(req, "\r\nUser-Agent: PS4UploadPlay\r\nX-PS4Upload-Client: play/" PLAY_VERSION "\r\n\r\n"));
     CHECK(!std::strcmp(k, "AAAAAAAAAAAAAAAAAAAAAA=="));
@@ -314,8 +314,8 @@ void test_codes_and_discovery()
     proto::probe(p);
     CHECK(!std::memcmp(p, "PS4UPLOAD_PLAY_DISCOVER v1", 26) && p[511] == ' ');
     proto::Found f;
-    const char *ans = R"({"name":"Desk","port":19123,"version":"13.0.0","id":"ab12"})";
-    CHECK(proto::parse_found(ans, std::strlen(ans), f) && f.port == 19123 && !std::strcmp(f.name, "Desk"));
+    const char *ans = R"({"name":"Desk","port":19310,"version":"13.0.0","id":"ab12"})";
+    CHECK(proto::parse_found(ans, std::strlen(ans), f) && f.port == 19310 && !std::strcmp(f.name, "Desk"));
     CHECK(!proto::parse_found("{\"port\":0}", 10, f));
     CHECK(proto::version_number("13.0.0") == 13000000 && proto::version_number("12.6.44") == 12006044);
 }
@@ -554,9 +554,9 @@ void test_settings()
     Settings s;
     s.music = false;
     s.music_volume = 40;
-    Host *h = s.remember("192.168.1.5", 19123, "Desk|top");
+    Host *h = s.remember("192.168.1.5", 19310, "Desk|top");
     CHECK(h && !std::strcmp(h->name, "")); // a '|' never goes into the file
-    h = s.remember("192.168.1.5", 19123, "Desk");
+    h = s.remember("192.168.1.5", 19310, "Desk");
     std::strcpy(h->token, "abc123");
     s.remember("10.0.0.9", 9000, "Laptop");
     char text[2048];
@@ -582,16 +582,16 @@ void test_settings()
     {
         char a[32];
         std::snprintf(a, sizeof a, "10.1.1.%d", i);
-        t.remember(a, 19123, "");
+        t.remember(a, 19310, "");
     }
     CHECK(t.recent(list, 8) == 8 && !std::strcmp(list[0]->addr, "10.1.1.11"));
     char addr[64];
     std::uint16_t port;
-    CHECK(split_address("192.168.86.20:19200", addr, sizeof addr, &port, 19123) && port == 19200 &&
+    CHECK(split_address("192.168.86.20:19200", addr, sizeof addr, &port, 19310) && port == 19200 &&
           !std::strcmp(addr, "192.168.86.20"));
-    CHECK(split_address("192.168.86.20", addr, sizeof addr, &port, 19123) && port == 19123);
-    CHECK(!split_address("1.2.3.4:99999", addr, sizeof addr, &port, 19123));
-    CHECK(!split_address("bad/addr", addr, sizeof addr, &port, 19123));
+    CHECK(split_address("192.168.86.20", addr, sizeof addr, &port, 19310) && port == 19310);
+    CHECK(!split_address("1.2.3.4:99999", addr, sizeof addr, &port, 19310));
+    CHECK(!split_address("bad/addr", addr, sizeof addr, &port, 19310));
 }
 // A language file as tools/i18n.py writes it: two strings (the second left English), one run.
 void test_i18n()
@@ -639,15 +639,15 @@ void test_i18n()
 void test_invite_links()
 {
     invite::Invite inv;
-    CHECK(invite::add_link("http://192.168.1.20:19123/join#i=abcdefgh123&n=Desk%20PC&fp=AA", inv));
+    CHECK(invite::add_link("http://192.168.1.20:19310/join#i=abcdefgh123&n=Desk%20PC&fp=AA", inv));
     CHECK(!std::strcmp(inv.key, "abcdefgh123") && !std::strcmp(inv.name, "Desk PC") && !inv.internet);
     {
         // a name from a link: no control bytes, no hidden direction marks
         invite::Invite n2;
-        CHECK(invite::add_link("http://192.168.1.20:19123/join#i=abcdefgh123&n=Sa%0A%1Bm%E2%80%AE%E2%81%A6!&fp=AA", n2));
+        CHECK(invite::add_link("http://192.168.1.20:19310/join#i=abcdefgh123&n=Sa%0A%1Bm%E2%80%AE%E2%81%A6!&fp=AA", n2));
         CHECK(!std::strcmp(n2.name, "Sam!"));
     }
-    CHECK(inv.n_routes == 1 && !std::strcmp(inv.routes[0].addr, "192.168.1.20") && inv.routes[0].port == 19123 &&
+    CHECK(inv.n_routes == 1 && !std::strcmp(inv.routes[0].addr, "192.168.1.20") && inv.routes[0].port == 19310 &&
           !inv.routes[0].tailnet && !std::strcmp(inv.routes[0].path, "/api/join/ws"));
     // Under a prefix, and the default port.
     inv = invite::Invite{};
@@ -656,15 +656,15 @@ void test_invite_links()
     // The one link for everywhere: its key, and the home network's and Tailscale's pages.
     inv = invite::Invite{};
     CHECK(invite::add_link("https://ps4upload.phantomptr.com/join/#room=AbCdEfGhIjKlMnOpQrStUh&k=KEY12345678&fp=AA:BB"
-                           "&hub=ps4hub.phantomptr.com&lan=http%3A%2F%2F192.168.1.20%3A19123%2Fjoin"
-                           "&ts=http%3A%2F%2F100.101.2.3%3A19123%2Fjoin",
+                           "&hub=ps4hub.phantomptr.com&lan=http%3A%2F%2F192.168.1.20%3A19310%2Fjoin"
+                           "&ts=http%3A%2F%2F100.101.2.3%3A19310%2Fjoin",
                            inv));
     CHECK(inv.internet && !std::strcmp(inv.key, "KEY12345678") && inv.n_routes == 2);
     CHECK(!std::strcmp(inv.routes[0].addr, "192.168.1.20") && !inv.routes[0].tailnet);
     CHECK(!std::strcmp(inv.routes[1].addr, "100.101.2.3") && inv.routes[1].tailnet);
     // The room and the certificate for the bridge (docs/ROUTES.md §6), and the host's first page.
     CHECK(!std::strcmp(inv.room, "AbCdEfGhIjKlMnOpQrStUh") && !std::strcmp(inv.fp, "AA:BB"));
-    CHECK(!std::strcmp(inv.home_addr, "192.168.1.20") && inv.home_port == 19123);
+    CHECK(!std::strcmp(inv.home_addr, "192.168.1.20") && inv.home_port == 19310);
     // Internet only: no direct route; the bridge is its way.
     inv = invite::Invite{};
     CHECK(invite::add_link("https://ps4upload.phantomptr.com/join/#room=AbCdEfGhIjKlMnOpQrStUh&k=KEY12345678&fp=AA&hub=h", inv));
@@ -678,13 +678,13 @@ void test_invite_links()
     CHECK(invite::add_link("https://x/join/#room=AbCdEfGhIjKlMnOpQrStUh&k=KEY12345678&fp=ZZ:BB&hub=h", inv) && !inv.room[0]);
     // Public, https and loopback pages are not direct routes; bad keys and other pages are refused.
     inv = invite::Invite{};
-    CHECK(invite::add_link("http://8.8.8.8:19123/join#i=abcdefgh123", inv) && inv.n_routes == 0);
+    CHECK(invite::add_link("http://8.8.8.8:19310/join#i=abcdefgh123", inv) && inv.n_routes == 0);
     CHECK(invite::add_link("https://192.168.1.20/join#i=abcdefgh123", inv) && inv.n_routes == 0);
-    CHECK(invite::add_link("http://127.0.0.1:19123/join#i=abcdefgh123", inv) && inv.n_routes == 0);
+    CHECK(invite::add_link("http://127.0.0.1:19310/join#i=abcdefgh123", inv) && inv.n_routes == 0);
     inv = invite::Invite{};
-    CHECK(!invite::add_link("http://192.168.1.20:19123/join#i=short", inv));
-    CHECK(!invite::add_link("http://192.168.1.20:19123/join#i=abc/defgh123", inv));
-    CHECK(!invite::add_link("http://192.168.1.20:19123/other#i=abcdefgh123", inv));
+    CHECK(!invite::add_link("http://192.168.1.20:19310/join#i=short", inv));
+    CHECK(!invite::add_link("http://192.168.1.20:19310/join#i=abc/defgh123", inv));
+    CHECK(!invite::add_link("http://192.168.1.20:19310/other#i=abcdefgh123", inv));
     CHECK(!invite::add_link("ftp://192.168.1.20/join#i=abcdefgh123", inv));
     CHECK(!invite::add_link("javascript:alert(1)", inv));
     CHECK(!invite::add_link("http://192.168.1.20:99999/join#i=abcdefgh123", inv));
@@ -703,8 +703,8 @@ void test_invite_links()
     }
     // A second link with another key is not mixed in.
     inv = invite::Invite{};
-    CHECK(invite::add_link("http://192.168.1.20:19123/join#i=abcdefgh123", inv));
-    CHECK(!invite::add_link("http://192.168.1.21:19123/join#i=zzzzzzzz999", inv) && inv.n_routes == 1);
+    CHECK(invite::add_link("http://192.168.1.20:19310/join#i=abcdefgh123", inv));
+    CHECK(!invite::add_link("http://192.168.1.21:19310/join#i=zzzzzzzz999", inv) && inv.n_routes == 1);
     bool ts = false;
     CHECK(invite::private_v4("172.16.0.1", &ts) && !ts && invite::private_v4("100.64.0.1", &ts) && ts);
     CHECK(!invite::private_v4("172.32.0.1", nullptr) && !invite::private_v4("100.128.0.1", nullptr) &&
@@ -715,20 +715,20 @@ void test_invite_links()
 void test_handoff()
 {
     invite::Invite inv;
-    const char *ok = R"({"invite":{"link":"http://192.168.1.20:19123/join#i=abcdefgh123","links":["http://10.1.2.3:19123/join#i=abcdefgh123","http://10.9.9.9:19123/join#i=otherkey999"],"name":"Desk\u0001PC","t":"nonce123"}})";
+    const char *ok = R"({"invite":{"link":"http://192.168.1.20:19310/join#i=abcdefgh123","links":["http://10.1.2.3:19310/join#i=abcdefgh123","http://10.9.9.9:19310/join#i=otherkey999"],"name":"Desk\u0001PC","t":"nonce123"}})";
     CHECK(invite::parse_handoff(ok, std::strlen(ok), inv));
     CHECK(inv.n_routes == 2 && !std::strcmp(inv.routes[1].addr, "10.1.2.3")); // the other key's left out
     CHECK(!std::strcmp(inv.name, "DeskPC") && !std::strcmp(inv.nonce, "nonce123"));
     const char *bad[] = {
         R"({"invite":{"link":"http://example.com/x"}})",
-        R"({"invite":"http://192.168.1.20:19123/join#i=abcdefgh123"})",
+        R"({"invite":"http://192.168.1.20:19310/join#i=abcdefgh123"})",
         R"({"other":1})",
         "not json",
     };
     for (const char *b : bad)
         CHECK(!invite::parse_handoff(b, std::strlen(b), inv));
     // A nonce that isn't a word is dropped (the push then asks first).
-    const char *odd = R"({"invite":{"link":"http://192.168.1.20:19123/join#i=abcdefgh123","t":"a b"}})";
+    const char *odd = R"({"invite":{"link":"http://192.168.1.20:19310/join#i=abcdefgh123","t":"a b"}})";
     CHECK(invite::parse_handoff(odd, std::strlen(odd), inv) && !inv.nonce[0]);
     // Too large.
     char big[3000];
@@ -760,15 +760,15 @@ void test_handoff()
     CHECK(invite::parse_handoff(ok, std::strlen(ok), inv) && !inv.code[0] && !inv.password[0] && !inv.cc[0]);
 
     // 13.1.13: the console code ("cc", as typed) beside an invite or a room code
-    const char *cc1 = R"({"invite":{"link":"http://192.168.1.20:19123/join#i=abcdefgh123"},"cc":"7km-29p"})";
+    const char *cc1 = R"({"invite":{"link":"http://192.168.1.20:19310/join#i=abcdefgh123"},"cc":"7km-29p"})";
     CHECK(invite::parse_handoff(cc1, std::strlen(cc1), inv) && !std::strcmp(inv.cc, "7KM29P") && inv.key[0]);
     const char *cc2 = R"({"code":{"code":"K7M2QX"},"cc":"7KM29P"})";
     CHECK(invite::parse_handoff(cc2, std::strlen(cc2), inv) && !std::strcmp(inv.cc, "7KM29P") &&
           !std::strcmp(inv.code, "K7M2QX"));
     // a "cc" that is not a code is kept as one that matches nothing
-    const char *cc3 = R"({"invite":{"link":"http://192.168.1.20:19123/join#i=abcdefgh123"},"cc":"7KM29"})";
+    const char *cc3 = R"({"invite":{"link":"http://192.168.1.20:19310/join#i=abcdefgh123"},"cc":"7KM29"})";
     CHECK(invite::parse_handoff(cc3, std::strlen(cc3), inv) && !std::strcmp(inv.cc, "-"));
-    const char *cc4 = R"({"invite":{"link":"http://192.168.1.20:19123/join#i=abcdefgh123"},"cc":7})";
+    const char *cc4 = R"({"invite":{"link":"http://192.168.1.20:19310/join#i=abcdefgh123"},"cc":7})";
     CHECK(invite::parse_handoff(cc4, std::strlen(cc4), inv) && !std::strcmp(inv.cc, "-"));
     // a Play Room link with the password typed on the phone
     const char *lp = R"({"invite":{"link":"https://ps4upload.phantomptr.com/join/#lobby=BBBBBBBBBBBBBBBBBBBBBB&pw=1&n=Sam","password":"sesame"},"cc":"7KM29P"})";
@@ -868,8 +868,8 @@ void test_waiting_room_ids()
 void test_friends_and_hello()
 {
     Friends f;
-    CHECK(f.remember("192.168.1.20", 19123, false, "", "Desk", "pass1"));
-    CHECK(f.remember("100.101.2.3", 19123, true, "/p/api/join/ws", "Laptop", "pass2"));
+    CHECK(f.remember("192.168.1.20", 19310, false, "", "Desk", "pass1"));
+    CHECK(f.remember("100.101.2.3", 19310, true, "/p/api/join/ws", "Laptop", "pass2"));
     CHECK(!f.remember("1.2.3.4", 1, false, "", "x", "bad|pass"));
     CHECK(!f.remember("1.2.3.4", 1, false, "", "x", ""));
     char text[2048];
@@ -880,17 +880,17 @@ void test_friends_and_hello()
     CHECK(g.recent(r, Friends::kMax) == 2 && !std::strcmp(r[0]->name, "Laptop") && r[0]->tailnet &&
           !std::strcmp(r[0]->path, "/p/api/join/ws") && !std::strcmp(r[1]->pass, "pass1"));
     // The last internet invite kept with a host (Play again over the bridge) reads back with it.
-    CHECK(Friends::set_link(*g.find("100.101.2.3", 19123), "AbCdEfGhIjKlMnOpQrStUh", "AA:BB", "KEY12345678"));
-    CHECK(!Friends::set_link(*g.find("100.101.2.3", 19123), "AbCdEfGhIjKlMnOpQrStUh", "AA|BB", "KEY12345678"));
+    CHECK(Friends::set_link(*g.find("100.101.2.3", 19310), "AbCdEfGhIjKlMnOpQrStUh", "AA:BB", "KEY12345678"));
+    CHECK(!Friends::set_link(*g.find("100.101.2.3", 19310), "AbCdEfGhIjKlMnOpQrStUh", "AA|BB", "KEY12345678"));
     {
         char t2[4096];
         const std::size_t n2 = g.write(t2, sizeof t2);
         Friends h2;
         h2.parse(t2, n2);
-        const Friend *l = h2.find("100.101.2.3", 19123);
+        const Friend *l = h2.find("100.101.2.3", 19310);
         CHECK(l && !std::strcmp(l->room, "AbCdEfGhIjKlMnOpQrStUh") && !std::strcmp(l->fp, "AA:BB") &&
               !std::strcmp(l->key, "KEY12345678") && !std::strcmp(l->pass, "pass2"));
-        const Friend *d = h2.find("192.168.1.20", 19123);
+        const Friend *d = h2.find("192.168.1.20", 19310);
         CHECK(d && !d->room[0] && !d->key[0]);
         // A link line for a host not read is left out.
         const char *orphan = "friend=1.2.3.4|5|0|1||pp|n\nlink=9.9.9.9|5|AbCdEfGhIjKlMnOpQrStUh|AA|KEY12345678\n";
@@ -898,15 +898,15 @@ void test_friends_and_hello()
         CHECK(h2.find("1.2.3.4", 5) && !h2.find("1.2.3.4", 5)->room[0]);
     }
     // Refreshing keeps one entry; the oldest makes room when full.
-    CHECK(g.remember("192.168.1.20", 19123, false, "", "Desk", "pass3"));
+    CHECK(g.remember("192.168.1.20", 19310, false, "", "Desk", "pass3"));
     CHECK(g.recent(r, Friends::kMax) == 2 && !std::strcmp(r[0]->pass, "pass3"));
     for (int i = 0; i < 10; ++i)
     {
         char a[16];
         std::snprintf(a, sizeof a, "10.0.0.%d", i);
-        g.remember(a, 19123, false, "", "", "p");
+        g.remember(a, 19310, false, "", "", "p");
     }
-    CHECK(g.recent(r, Friends::kMax) == Friends::kMax && !g.find("192.168.1.20", 19123));
+    CHECK(g.recent(r, Friends::kMax) == Friends::kMax && !g.find("192.168.1.20", 19310));
     g.forget_all();
     CHECK(g.recent(r, Friends::kMax) == 0);
     // A broken file reads as nothing.
@@ -942,9 +942,9 @@ void test_friends_and_hello()
     const char *j = R"({"stage":"joined","player":2,"token":"t","hevc":true,"friend":"PASSPASS"})";
     CHECK(proto::parse_guest(j, std::strlen(j), e) && !std::strcmp(e.friend_pass, "PASSPASS"));
     proto::Found fd;
-    const char *ans = R"({"name":"Desk","port":19123,"version":"13.0.0","id":"x","together":2})";
+    const char *ans = R"({"name":"Desk","port":19310,"version":"13.0.0","id":"x","together":2})";
     CHECK(proto::parse_found(ans, std::strlen(ans), fd) && fd.together == 2);
-    const char *old = R"({"name":"Desk","port":19123,"version":"12.6.0","id":"x"})";
+    const char *old = R"({"name":"Desk","port":19310,"version":"12.6.0","id":"x"})";
     CHECK(proto::parse_found(old, std::strlen(old), fd) && fd.together == 0);
 }
 
@@ -954,7 +954,7 @@ void test_resume_record()
 {
     resume::Record r;
     std::snprintf(r.addr, sizeof r.addr, "%s", "192.168.1.20"); // this home's PS4Upload
-    r.port = 19123;
+    r.port = 19310;
     std::snprintf(r.token, sizeof r.token, "%s", "tok-AbC_123");
     std::snprintf(r.name, sizeof r.name, "%s", "Alex's PC");
     r.at = 1764300000;
@@ -962,7 +962,7 @@ void test_resume_record()
     r.way.kind = route::Kind::internet;
     r.way.way = route::Way::bridge;
     std::snprintf(r.way.addr, sizeof r.way.addr, "%s", "192.168.1.20");
-    r.way.port = 19123;
+    r.way.port = 19310;
     std::snprintf(r.way.room, sizeof r.way.room, "%s", "AAAAAAAAAAAAAAAAAAAAAh");
     std::snprintf(r.way.fp, sizeof r.way.fp, "%s", "AB:CD:EF");
     char text[512];
@@ -972,7 +972,7 @@ void test_resume_record()
     CHECK(resume::parse(text, back));
     CHECK(back.has_way && back.way.way == route::Way::bridge && back.way.kind == route::Kind::internet);
     CHECK(!std::strcmp(back.way.room, r.way.room) && !std::strcmp(back.way.fp, "AB:CD:EF"));
-    CHECK(!std::strcmp(back.way.addr, "192.168.1.20") && back.way.port == 19123 && !back.way.lobby);
+    CHECK(!std::strcmp(back.way.addr, "192.168.1.20") && back.way.port == 19310 && !back.way.lobby);
     CHECK(!std::strcmp(back.token, r.token) && !std::strcmp(back.name, "Alex's PC") && back.at == r.at);
     // over the internet from this PS5 alone: no start address, the way is the room (a lobby)
     {
@@ -998,18 +998,18 @@ void test_resume_record()
     r.way.kind = route::Kind::tailscale;
     r.way.way = route::Way::helper;
     std::snprintf(r.way.addr, sizeof r.way.addr, "%s", "100.101.102.103");
-    r.way.port = 19123;
+    r.way.port = 19310;
     std::snprintf(r.way.path, sizeof r.way.path, "%s", "/ps5/api/join/ws");
     CHECK(resume::write(r, text, sizeof text) && resume::parse(text, back));
     CHECK(back.has_way && back.way.way == route::Way::helper && !std::strcmp(back.way.path, "/ps5/api/join/ws"));
     // a file from before the way was kept: the game, no way (start()'s address, as before)
-    CHECK(resume::parse("10.0.0.5|19123|tok1||Desk|1764300000\n", back));
+    CHECK(resume::parse("10.0.0.5|19310|tok1||Desk|1764300000\n", back));
     CHECK(!back.has_way && !std::strcmp(back.addr, "10.0.0.5") && !std::strcmp(back.token, "tok1"));
     // a bridge way without its room is no way
-    CHECK(resume::parse("10.0.0.5|19123|tok1||Desk|1764300000|2|2|10.0.0.5|19123||||0\n", back));
+    CHECK(resume::parse("10.0.0.5|19310|tok1||Desk|1764300000|2|2|10.0.0.5|19310||||0\n", back));
     CHECK(!back.has_way);
     // not a game: no token, too few fields; nothing written with a '|' in a field
-    CHECK(!resume::parse("10.0.0.5|19123||||1764300000\n", back));
+    CHECK(!resume::parse("10.0.0.5|19310||||1764300000\n", back));
     CHECK(!resume::parse("garbage", back));
     std::snprintf(r.name, sizeof r.name, "%s", "A|B");
     CHECK(resume::write(r, text, sizeof text) == 0);
@@ -1320,7 +1320,7 @@ void test_hubs()
     CHECK(invite::add_link("https://x.example/join/#lobby=AAAAAAAAAAAAAAAAAAAAAh&hub=evil%20host", inv));
     CHECK(inv.lobby[0] && !inv.hub[0]); // not a host: as if it named none
     inv = invite::Invite{};
-    CHECK(invite::add_link("http://192.168.1.20:19123/join/#i=abcdefgh123", inv) && !inv.hub[0]);
+    CHECK(invite::add_link("http://192.168.1.20:19310/join/#i=abcdefgh123", inv) && !inv.hub[0]);
 }
 
 int main()

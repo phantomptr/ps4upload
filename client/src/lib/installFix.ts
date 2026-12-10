@@ -19,7 +19,7 @@ export interface InstallFixes {
 }
 
 /** The package server's port: the FAQ says it where it explains a PS4 that can't reach this computer. */
-export const PACKAGE_PORT_ANCHOR = "19124";
+export const PACKAGE_PORT_ANCHOR = "19311";
 
 const SPACE = new Set(["install_err_no_space", "install_err_space_in_one_piece"]);
 const NEEDS_GAME = new Set(["install_err_no_game", "install_err_file_missing"]);

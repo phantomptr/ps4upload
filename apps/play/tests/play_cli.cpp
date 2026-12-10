@@ -688,8 +688,8 @@ int helper_cmd(int argc, char **argv)
     std::printf("pin_get %d %s\n", helper::pin_get(pin), pin.state);
     std::printf("pin_cancel %d\n", helper::pin_cancel());
     std::uint16_t local = 0;
-    std::printf("forward %d %u\n", helper::forward("100.101.102.103", 19123, &local, err, sizeof err), local);
-    std::printf("forward_lan %d %s\n", helper::forward("192.168.1.20", 19123, &local, err, sizeof err), err);
+    std::printf("forward %d %u\n", helper::forward("100.101.102.103", 19310, &local, err, sizeof err), local);
+    std::printf("forward_lan %d %s\n", helper::forward("192.168.1.20", 19310, &local, err, sizeof err), err);
     helper::set_port(9);
     std::printf("absent %d\n", helper::rp(rp));
     // app API 2 (13.0.0): the version, the one-time grants, Minion's intent

@@ -1,7 +1,7 @@
 //! The `ps4upload-engine` sidecar: find it, start it, wait until `/api/version` answers, stop it
 //! when the app exits. The same lifecycle as PS5Upload's shell, trimmed to the essentials.
 //!
-//! The engine listens on 127.0.0.1:19123 (PS5Upload's is 19113, so both can run on one computer).
+//! The engine listens on 127.0.0.1:19310 (PS5Upload's is 19113, so both can run on one computer).
 //! An engine already answering there is used as it is and never stopped by this app: one the
 //! developer runs from `make engine`, say.
 

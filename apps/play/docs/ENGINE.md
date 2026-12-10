@@ -16,7 +16,7 @@ and [ROOM_CODES.md](ROOM_CODES.md). The code that writes and reads each one is n
 
 | What | PS4Upload Play | Where in the app |
 |---|---|---|
-| Engine HTTP and WebSocket port (default) | **19123** | `app.hpp` `port_`, `friends.cpp`, `settings.cpp`, `helper.hpp` |
+| Engine HTTP and WebSocket port (default) | **19310** | `app.hpp` `port_`, `friends.cpp`, `settings.cpp`, `helper.hpp` |
 | Discovery (UDP, the app broadcasts, the engine answers) | **19262** (the original uses 19261; both can run on one network) | `proto.hpp` `kDiscoveryPort` |
 | Discovery probe text (first bytes of the 512-byte probe) | `PS4UPLOAD_PLAY_DISCOVER v1` | `proto.hpp` `kProbe` |
 | Helper's app API on the console (loopback) | **127.0.0.1:9132** (next to the helper's 9130/9131) | `helper.hpp` `kPort` |
@@ -34,7 +34,7 @@ Kept as they are on purpose (key-derivation labels, never shown, shared with the
 `room_seal.rs` on `rooms-engine` and with the website): the knock seal's HKDF info
 `"ps5upload room knock v1"` and the hand-off's `"ps5upload play handoff v1"` (`src/net/seal.cpp`).
 
-## Routes on the engine (PS4Upload engine, port 19123)
+## Routes on the engine (PS4Upload engine, port 19310)
 
 | Route | Kind | Used for | App code |
 |---|---|---|---|

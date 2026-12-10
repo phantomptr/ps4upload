@@ -786,7 +786,7 @@ mod tests {
     #[test]
     fn the_token_is_read_from_a_package_link() {
         assert_eq!(
-            token_of("http://10.0.0.2:19124/pkg-host/abcd/UP0000.pkg"),
+            token_of("http://10.0.0.2:19311/pkg-host/abcd/UP0000.pkg"),
             Some("abcd")
         );
         assert_eq!(token_of("http://example.com/x.pkg"), None);
@@ -833,7 +833,7 @@ mod tests {
     fn only_a_failed_console_check_stops_an_install() {
         let mut r = Reach {
             host: "10.0.0.2".into(),
-            port: 19124,
+            port: 19311,
             engine_ok: true,
             console: "not_checked".into(),
             console_ms: None,

@@ -16,7 +16,7 @@ import {
   parseTools,
 } from "./model";
 
-const URL = "http://127.0.0.1:19123/mcp";
+const URL = "http://127.0.0.1:19310/mcp";
 
 describe("setup text", () => {
   it("gives each agent the command its CLI takes, under the name ps4upload", () => {
@@ -29,20 +29,20 @@ describe("setup text", () => {
   });
 
   it("quotes an address a shell would split", () => {
-    expect(addCommand("codex", "http://127.0.0.1:19123/my engine/mcp")).toBe(
-      `codex mcp add ps4upload --url "http://127.0.0.1:19123/my engine/mcp"`,
+    expect(addCommand("codex", "http://127.0.0.1:19310/my engine/mcp")).toBe(
+      `codex mcp add ps4upload --url "http://127.0.0.1:19310/my engine/mcp"`,
     );
   });
 
   it("builds the MCP address from the engine's, with or without a slash", () => {
-    expect(mcpUrl("http://127.0.0.1:19123")).toBe(URL);
-    expect(mcpUrl("http://127.0.0.1:19123/")).toBe(URL);
+    expect(mcpUrl("http://127.0.0.1:19310")).toBe(URL);
+    expect(mcpUrl("http://127.0.0.1:19310/")).toBe(URL);
   });
 
   it("tells the bridge the engine's address only when it isn't the default", () => {
     const server = (engine: string) => JSON.parse(claudeDesktopConfig("/x/ps4upload-engine", engine)).mcpServers.ps4upload;
-    expect(server("http://127.0.0.1:19123")).toEqual({ command: "/x/ps4upload-engine", args: ["mcp"] });
-    expect(server("http://127.0.0.1:19123/").args).toEqual(["mcp"]);
+    expect(server("http://127.0.0.1:19310")).toEqual({ command: "/x/ps4upload-engine", args: ["mcp"] });
+    expect(server("http://127.0.0.1:19310/").args).toEqual(["mcp"]);
     expect(server("http://127.0.0.1:50000").args).toEqual(["mcp", "--url", "http://127.0.0.1:50000"]);
   });
 
@@ -53,9 +53,9 @@ describe("setup text", () => {
   });
 
   it("knows this computer from another", () => {
-    expect(isLoopback("http://127.0.0.1:19123")).toBe(true);
-    expect(isLoopback("http://localhost:19123")).toBe(true);
-    expect(isLoopback("http://192.168.1.20:19123")).toBe(false);
+    expect(isLoopback("http://127.0.0.1:19310")).toBe(true);
+    expect(isLoopback("http://localhost:19310")).toBe(true);
+    expect(isLoopback("http://192.168.1.20:19310")).toBe(false);
     expect(isLoopback("not a url")).toBe(false);
   });
 });
@@ -138,11 +138,11 @@ describe("the route list", () => {
 
   it("writes a curl line to start from", () => {
     const [install, del, get] = parseRoutes(doc);
-    const base = "http://127.0.0.1:19123/";
+    const base = "http://127.0.0.1:19310/";
     expect(curlFor(install, base)).toBe(
-      `curl -s -X POST "http://127.0.0.1:19123/api/ps4/install" -H 'content-type: application/json' -d '{}'`,
+      `curl -s -X POST "http://127.0.0.1:19310/api/ps4/install" -H 'content-type: application/json' -d '{}'`,
     );
-    expect(curlFor(del, base)).toBe(`curl -s -X DELETE "http://127.0.0.1:19123/api/transfers"`);
-    expect(curlFor(get, base)).toBe(`curl -s "http://127.0.0.1:19123/api/transfers"`);
+    expect(curlFor(del, base)).toBe(`curl -s -X DELETE "http://127.0.0.1:19310/api/transfers"`);
+    expect(curlFor(get, base)).toBe(`curl -s "http://127.0.0.1:19310/api/transfers"`);
   });
 });

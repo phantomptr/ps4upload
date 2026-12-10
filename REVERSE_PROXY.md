@@ -19,7 +19,7 @@ The settings involved, and only these:
 ## Why HTTPS
 
 Remote Play in a browser needs the browser's video decoder, which browsers give a page only on
-`https://` (or on `localhost`). Over plain `http://<server>:19123` the rest of the app works; for
+`https://` (or on `localhost`). Over plain `http://<server>:19310` the rest of the app works; for
 Remote Play, use the desktop or phone app, or put the web UI behind a proxy with HTTPS.
 
 ## A name of its own (recommended)
@@ -40,7 +40,7 @@ server {
     ssl_certificate_key /etc/nginx/ps4upload.home.key;
 
     location / {
-        proxy_pass http://192.168.1.10:19123;
+        proxy_pass http://192.168.1.10:19310;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection $connection_upgrade;
@@ -69,7 +69,7 @@ What the lines are for:
 - `client_max_body_size 0` and `proxy_request_buffering off`: files picked in the browser are sent
   to the engine first, and the engine sets no size limit on them; nginx's default stops at 1 MiB.
 
-Caddy (`reverse_proxy 192.168.1.10:19123`) passes `Host` and WebSockets by itself.
+Caddy (`reverse_proxy 192.168.1.10:19310`) passes `Host` and WebSockets by itself.
 
 ### The names the engine answers to
 
@@ -102,7 +102,7 @@ the proxy says the request is from. List the proxy alone, never a range that oth
 in, and make sure the proxy sets the header on every request, as the sample does. A request whose
 header cannot be read as an address, or names the engine's own computer, is refused; a hop written
 with a port (`203.0.113.9:4711`) cannot be read. On the engine's own computer, open it at
-`http://127.0.0.1:19123`, without the proxy.
+`http://127.0.0.1:19310`, without the proxy.
 
 Either way, the proxy decides who gets in. Keep it on your home network, or add its own sign-in,
 and keep the engine's port itself unreachable from anywhere else.
@@ -123,7 +123,7 @@ Forward the path unchanged, with **no trailing slash** on nginx's `proxy_pass` a
 ```nginx
 location = /ps4 { return 308 /ps4/; }
 location /ps4/ {
-    proxy_pass http://192.168.1.10:19123;
+    proxy_pass http://192.168.1.10:19310;
     # The same proxy_set_header, buffering, size and timeout lines as above.
 }
 ```
@@ -133,7 +133,7 @@ check asks `/ps4/api/version`.
 
 ## Package downloads
 
-Stream & install has the PS4 download the package from the engine's second port, **19124**, on
+Stream & install has the PS4 download the package from the engine's second port, **19311**, on
 the server's own address. That port does not go through the proxy, needs no setting, and the PS4
 must be able to reach it directly. With Docker this is why the engine needs host networking (see
 [SELF_HOSTING.md](SELF_HOSTING.md)).

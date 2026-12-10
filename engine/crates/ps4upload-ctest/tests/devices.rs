@@ -83,7 +83,7 @@ async fn a_second_device_at_home_is_let_in_beside_the_first() {
         &phone,
         gen::METHOD_MESH_HELLO,
         json!({"name": "Pixel", "kind": "android", "os": "Android", "app": "0.0.9",
-               "play": {"port": 19123, "join_ws": "/a", "app_ws": "/b"}}),
+               "play": {"port": 19310, "join_ws": "/a", "app_ws": "/b"}}),
     )
     .await
     .unwrap();

@@ -513,7 +513,7 @@ def app(ws, args, state):
                     "session": {"state": "playing", "codec": "h265", "bitrate_kbps": 15000},
                     "together": {"open": True, "playing": True,
                                  "invite": {"code": "ABCDEF", "code_display": "ABC-DEF",
-                                            "url": "http://192.168.1.2:19123/join#i=key", "works": "wifi",
+                                            "url": "http://192.168.1.2:19310/join#i=key", "works": "wifi",
                                             "expires_in_s": 1700},
                                  "pending": [{"id": 7, "name": "Sam", "client_kind": "ps5", "codec_warning": None, "came": "nearby", "tag": "4F2A", "own": False}],
                                  "guests": [{"id": 3, "player": 2, "name": "Alex", "state": "playing", "rtt_ms": 4,
@@ -657,7 +657,7 @@ RP_RAW = {"service_enabled": 0, "has_per_user": 1, "user_enabled": 0, "account_u
           "account_type": "np"}
 helper_state = {"rp_on": False, "pin": "idle", "intent": "join",
                 "grants": [{"engine_id": "e1" * 32, "name": "Living room PC", "kind": "desktop", "addr": "127.0.0.1",
-                            "port": 19123, "app_ws": "/api/play/app", "grant": "g" * 64, "expires_s": 290}]}
+                            "port": 19310, "app_ws": "/api/play/app", "grant": "g" * 64, "expires_s": 290}]}
 
 
 def helper_api(conn, method, path, hdr, rest):

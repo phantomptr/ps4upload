@@ -1,4 +1,4 @@
-//! `ps4upload-engine mcp [--url http://127.0.0.1:19123]`: the stdio transport, for clients that
+//! `ps4upload-engine mcp [--url http://127.0.0.1:19310]`: the stdio transport, for clients that
 //! start a server as a child process.
 //!
 //! It is a pure bridge: each line of stdin is one JSON-RPC message, POSTed to the running engine's
@@ -20,7 +20,7 @@ use serde_json::{json, Value};
 use super::jsonrpc::{self, RpcError, INTERNAL_ERROR, PARSE_ERROR};
 
 /// The engine's default port, as `DEFAULT_PORT` in `lib.rs` has it.
-const DEFAULT_PORT: &str = "19123";
+const DEFAULT_PORT: &str = "19310";
 /// Requests in flight at once. Past this, the bridge stops reading stdin until one answers.
 const MAX_IN_FLIGHT: usize = 64;
 /// How long requests in flight get to answer after stdin ends.
@@ -33,11 +33,11 @@ const MAX_LINE_BYTES: u64 = 64 * 1024 * 1024;
 /// How much of a non-JSON answer goes into an error message.
 const MAX_QUOTED_ANSWER: usize = 400;
 
-const USAGE: &str = "usage: ps4upload-engine mcp [--url http://127.0.0.1:19123]
+const USAGE: &str = "usage: ps4upload-engine mcp [--url http://127.0.0.1:19310]
 
 Bridges an MCP client's stdio to a running PS4Upload engine.
 The engine's URL comes from --url, else PS4UPLOAD_ENGINE_URL, else http://127.0.0.1 with the port
-in PS4UPLOAD_ENGINE_PORT (19123 if unset).";
+in PS4UPLOAD_ENGINE_PORT (19310 if unset).";
 
 /// One answer from the engine.
 pub(crate) struct Reply {
@@ -593,7 +593,7 @@ mod tests {
         }
 
         fn url(&self) -> &str {
-            "http://127.0.0.1:19123"
+            "http://127.0.0.1:19310"
         }
     }
 
@@ -691,7 +691,7 @@ mod tests {
         assert_eq!(messages[0]["error"]["code"], INTERNAL_ERROR);
         assert_eq!(
             messages[0]["error"]["message"],
-            "PS4Upload's engine is not running at http://127.0.0.1:19123. Open the PS4Upload app, \
+            "PS4Upload's engine is not running at http://127.0.0.1:19310. Open the PS4Upload app, \
              or run ps4upload-engine, then try again."
         );
         // The detail goes to the log, for both.
@@ -938,7 +938,7 @@ mod tests {
     #[test]
     fn the_engine_url_comes_from_the_flag_then_the_environment() {
         let url = |args: &[&str], env: &[(&str, &str)]| url_of(args, env).unwrap().unwrap();
-        assert_eq!(url(&[], &[]), "http://127.0.0.1:19123");
+        assert_eq!(url(&[], &[]), "http://127.0.0.1:19310");
         assert_eq!(
             url(&[], &[("PS4UPLOAD_ENGINE_PORT", "20000")]),
             "http://127.0.0.1:20000"
@@ -957,11 +957,11 @@ mod tests {
             url(
                 &[],
                 &[
-                    ("PS4UPLOAD_ENGINE_URL", "http://nas:19123/"),
+                    ("PS4UPLOAD_ENGINE_URL", "http://nas:19310/"),
                     ("PS4UPLOAD_ENGINE_PORT", "20000")
                 ]
             ),
-            "http://nas:19123"
+            "http://nas:19310"
         );
         assert_eq!(
             url(
@@ -976,7 +976,7 @@ mod tests {
         // A blank variable counts as unset.
         assert_eq!(
             url(&[], &[("PS4UPLOAD_ENGINE_URL", "  ")]),
-            "http://127.0.0.1:19123"
+            "http://127.0.0.1:19310"
         );
     }
 
@@ -984,7 +984,7 @@ mod tests {
     fn a_bad_command_line_says_so() {
         assert!(url_of(&["--url"], &[]).is_err());
         assert!(url_of(&["--port", "1"], &[]).is_err());
-        assert!(url_of(&["--url", "127.0.0.1:19123"], &[]).is_err());
+        assert!(url_of(&["--url", "127.0.0.1:19310"], &[]).is_err());
         assert_eq!(url_of(&["--help"], &[]), Ok(None));
     }
 }

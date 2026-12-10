@@ -13,14 +13,14 @@ describe("Minion settings", () => {
   });
 
   it("tell the address to type: the engine's, or the web UI's own", () => {
-    const on = parseMinion({ enabled: true, console: "192.168.1.50", url: "http://192.168.1.10:19123/minion" });
-    expect(minionAddress(on, LOCAL_ENGINE_URL)).toBe("http://192.168.1.10:19123/minion");
-    expect(minionAddress(on, "http://nas.local:19123/ps4")).toBe("http://nas.local:19123/ps4/minion");
+    const on = parseMinion({ enabled: true, console: "192.168.1.50", url: "http://192.168.1.10:19310/minion" });
+    expect(minionAddress(on, LOCAL_ENGINE_URL)).toBe("http://192.168.1.10:19310/minion");
+    expect(minionAddress(on, "http://nas.local:19310/ps4")).toBe("http://nas.local:19310/ps4/minion");
     expect(minionAddress({ ...on, enabled: false }, LOCAL_ENGINE_URL)).toBeNull();
     // The web UI opened on the engine's own computer: "localhost" means nothing to the PS4.
-    expect(minionAddress(on, "http://localhost:19123")).toBe("http://192.168.1.10:19123/minion");
-    expect(minionAddress(on, "http://127.0.0.1:8080")).toBe("http://192.168.1.10:19123/minion");
-    expect(minionAddress(on, "http://[::1]:19123")).toBe("http://192.168.1.10:19123/minion");
+    expect(minionAddress(on, "http://localhost:19310")).toBe("http://192.168.1.10:19310/minion");
+    expect(minionAddress(on, "http://127.0.0.1:8080")).toBe("http://192.168.1.10:19310/minion");
+    expect(minionAddress(on, "http://[::1]:19310")).toBe("http://192.168.1.10:19310/minion");
   });
 
   it("are saved with a PUT, and a refusal comes back as an engine error", async () => {

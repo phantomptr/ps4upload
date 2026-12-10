@@ -1,5 +1,5 @@
 // "One invite": an internet link (`#room=…&k=…&fp=…&hub=…`) also names the host's own page on
-// their home network (`&lan=http%3A%2F%2F192.168.1.10%3A19123%2Fjoin`, engine join_net link_for).
+// their home network (`&lan=http%3A%2F%2F192.168.1.10%3A19310%2Fjoin`, engine join_net link_for).
 // When this page can't reach the invite service (the hub) within a few seconds, a friend who is on
 // the host's Wi-Fi can still play: "Open on this Wi-Fi" goes to that page. It is a top-level
 // navigation the friend taps: a secure page may not fetch a plain-http LAN address (mixed content,

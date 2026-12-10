@@ -800,7 +800,7 @@
             <div>
               <ol>
                 <li data-i18n="howto.ps4install.s1">Drop .pkg files to install them</li>
-                <li data-i18n="howto.ps4install.s2">Your computer has to let the PS4 reach it on port 19124: if your firewall asks, allow PS4Upload. Only the packages you chose are served there, each under its own random address.</li>
+                <li data-i18n="howto.ps4install.s2">Your computer has to let the PS4 reach it on port 19311: if your firewall asks, allow PS4Upload. Only the packages you chose are served there, each under its own random address.</li>
                 <li data-i18n="howto.ps4install.s3">This is already installed on the PS4. Uninstall it first to install it again. Its game isn't installed on the PS4. Install the game first, then this update.</li>
               </ol>
             </div>
@@ -876,7 +876,7 @@
         <p class="section-lead" data-i18n="docker.lead">Run the Docker image on your NAS or server (the command is below).</p>
         <div class="card docker">
           <div>
-            <p class="muted" data-i18n="docker.text">Open port 19123 on that machine in a browser. <a href="https://github.com/phantomptr/ps4upload/blob/main/engine/compose.yaml">engine/compose.yaml</a></p>
+            <p class="muted" data-i18n="docker.text">Open port 19310 on that machine in a browser. <a href="https://github.com/phantomptr/ps4upload/blob/main/engine/compose.yaml">engine/compose.yaml</a></p>
           </div>
           <div class="copy">
             <code id="docker-cmd">docker run -d --name ps4upload --network host --restart unless-stopped -v ps4upload-data:/data -v /srv/ps4/pkgs:/pkgs:ro -e PS4UPLOAD_ALLOW_IP=192.168.1.0/24 ghcr.io/phantomptr/ps4upload-engine-webui:latest</code>

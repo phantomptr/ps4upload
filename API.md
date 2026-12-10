@@ -1,6 +1,6 @@
 # PS4Upload engine API (v0.0.1 contract)
 
-The engine serves this on `http://127.0.0.1:19123` (`PS4UPLOAD_ENGINE_PORT`). No auth; loopback
+The engine serves this on `http://127.0.0.1:19310` (`PS4UPLOAD_ENGINE_PORT`). No auth; loopback
 only, unless a self-hosted engine listens on the network (`PS4UPLOAD_BIND`) and lets other
 computers in (`PS4UPLOAD_ALLOW_IP`); anyone else gets 403 `not_allowed`, and so does a browser
 request from another site (its `Origin`, or `Sec-Fetch-Site: cross-site` on `/api/`). Every request must also name the engine by a name a web page cannot
@@ -25,7 +25,7 @@ Each route's `x-ps4upload.access` in the OpenAPI document says who may call it:
 | `loopback` | This computer, and the addresses in `PS4UPLOAD_ALLOW_IP`, with the browser origin and host checks above. Most routes. |
 | `strict-local` | This computer only, whatever `PS4UPLOAD_ALLOW_IP` allows (403 `local_only`): `POST /api/mgmt/call`. |
 | `host-checked` | A route that checks the name it was reached by itself. |
-| `lan-open` | Served to the local network on purpose, each with its own gate: the PS4's package downloads (port 19124) and Minion's pages. |
+| `lan-open` | Served to the local network on purpose, each with its own gate: the PS4's package downloads (port 19311) and Minion's pages. |
 | `mcp` | The MCP endpoint `/mcp`: the same guard, and the owner's switch for what AI assistants may do. |
 
 Behind a reverse proxy, set `PS4UPLOAD_TRUSTED_PROXY` to the proxy's address (or range). Its
@@ -34,7 +34,7 @@ Behind a reverse proxy, set `PS4UPLOAD_TRUSTED_PROXY` to the proxy's address (or
 (403 `not_allowed`). Without the setting the header is ignored (anyone could write it), and a
 proxy on this computer counts as this computer.
 
-`PS4UPLOAD_HTTPS=1` also serves everything over HTTPS, on the engine's port + 2 (`19125`; + 1 is
+`PS4UPLOAD_HTTPS=1` also serves everything over HTTPS, on the engine's port + 2 (`19312`; + 1 is
 the package server), or on `PS4UPLOAD_HTTPS_PORT` (which also turns it on). The engine makes a
 self-signed certificate for this computer's names and addresses in `<data>/https/` (made again when
 an address is new or the certificate is near its end, after 800 days at most). The browser warns
@@ -44,7 +44,7 @@ private key never leaves that folder. Plain HTTP stays on as before.
 ## The API described for machines
 
 ```sh
-curl -s http://127.0.0.1:19123/api/openapi.json -o ps4upload-openapi.json
+curl -s http://127.0.0.1:19310/api/openapi.json -o ps4upload-openapi.json
 ```
 
 `GET /api/openapi.json` is an OpenAPI 3.1 document of every route: what each takes and answers,
@@ -499,7 +499,7 @@ yet: not tested on a PS4.
 Guests reach this engine two ways: an internet invite (WebRTC, signalled through the rooms hub,
 `wss://ps4hub.phantomptr.com/ws` unless the settings or `PS4UPLOAD_HUB_URL` say otherwise; the
 guest page comes from `https://ps4upload.phantomptr.com/join/`, or `PS4UPLOAD_PAGE_BASE`), or the
-home network (`http://<this computer>:19123/join#i=<key>`, only when the engine listens beyond
+home network (`http://<this computer>:19310/join#i=<key>`, only when the engine listens beyond
 this computer, `PS4UPLOAD_BIND`). On the network the guest page, its socket, the signalling, the
 checks socket and a room's preview answer anyone (each checks the invite, a token or a rate
 limit itself); every other route here is the host's: this computer, or `PS4UPLOAD_ALLOW_IP`.
@@ -624,7 +624,7 @@ publishes it. Only an SRT address goes to ffmpeg as it is. Log category `golive`
 
 | Route | Answer |
 |---|---|
-| `GET /api/ps4/rp/live.ts[?addr=]` | MPEG-TS (H.264 video, Opus sound) for as long as the reader stays, for example OBS's Media Source with input format `mpegts` at `http://127.0.0.1:19123/api/ps4/rp/live.ts`. It starts at a keyframe; while anyone reads, the PS4 is asked for one every 2 s; after a lost frame the damaged ones are held back until the next keyframe. No session (or another PS4's): 503 `no_session` at once, so a player's own reconnect picks it up later. Up to 8 readers (429 `too_many_readers`) |
+| `GET /api/ps4/rp/live.ts[?addr=]` | MPEG-TS (H.264 video, Opus sound) for as long as the reader stays, for example OBS's Media Source with input format `mpegts` at `http://127.0.0.1:19310/api/ps4/rp/live.ts`. It starts at a keyframe; while anyone reads, the PS4 is asked for one every 2 s; after a lost frame the damaged ones are held back until the next keyframe. No session (or another PS4's): 503 `no_session` at once, so a player's own reconnect picks it up later. Up to 8 readers (429 `too_many_readers`) |
 | `GET /api/ps4/rp/live/status[?addr=]` | `{"running":true,"host","session","consumers","go_live","codec":"h264","width","height","fps","bitrate_kbps","since_keyframe_s","frames_held_after_loss","losses","keyframe_every_s","readers":[…]}`; `{"running":false,"consumers":0}` when nothing streams |
 | `GET /api/stream/status` | `{"ffmpeg":{installed, supported, download size, install progress},"pipeline":"ffmpeg"\|"none","session","presets":[…],"destinations":[…],"store_error","live"}`: each site's checks against the session, and the live run (`phase`: `starting`, `live`, `reconnecting`, `waiting_for_play`, `stopping`, `ended`, `failed`; bitrate, fps, each destination's state, reconnects, errors) |
 | `POST /api/stream/start` `{"destinations":[{"key_id"}],"audio_kbps"?}` | `{"ok":true,"live":{…}}`. If Remote Play ends, the run waits up to two minutes for a new session and carries on |
@@ -794,7 +794,7 @@ and, for an update or add-on, `base_game`. `state` is `ok`, `warn` or `unknown` 
 PS4 could not be read). The app shows what is not `ok` and lets the person go ahead anyway.
 
 Stream & install: the engine reads the package's header on the computer and serves the file on
-the network from a second listener (port **19124**, started on the first stream install; the API
+the network from a second listener (port **19311**, started on the first stream install; the API
 itself stays on loopback). It answers only `/pkg-host/<random token>/<name>.pkg` for files
 registered this way, with Range; the PS4's installer downloads from it. Checked on a PS4 Pro
 (9.00): a 4.97 GB game from a network share installed in 81 s.
@@ -1310,7 +1310,7 @@ data folder (phone), returned as `path`.
 ## Minion (the PS4's browser)
 
 Minion is a set of plain pages, made for the controller, that the engine serves to the PS4's own
-Internet Browser at `http://<engine host>:19123/minion` (below `PS4UPLOAD_BASE_URL` when set). They
+Internet Browser at `http://<engine host>:19310/minion` (below `PS4UPLOAD_BASE_URL` when set). They
 show the PS4, install packages (network sources, Library and Collection folders, packages made
 here, a link) with the install checks onto the engine's queue (`/api/queue`, the same one the app
 shows, with its pause, resume, move and remove, and Stop install for an install the PS4 accepted:
@@ -1322,7 +1322,7 @@ above in-process; they are HTML, not part of the API, and not in the OpenAPI doc
 
 | Route | Answer |
 |---|---|
-| `GET /api/settings/minion` | `{"enabled":bool,"console":"192.168.1.50","allow":[],"lang":"de","library":["/pkgs"],"url":"http://192.168.1.10:19123/minion"\|null}`: the owner's switch, kept in `minion.json` in the data folder; `url` is what to type on the PS4 |
+| `GET /api/settings/minion` | `{"enabled":bool,"console":"192.168.1.50","allow":[],"lang":"de","library":["/pkgs"],"url":"http://192.168.1.10:19310/minion"\|null}`: the owner's switch, kept in `minion.json` in the data folder; `url` is what to type on the PS4 |
 | `GET /api/minion/activity?after=<id>` | `{"events":[{"id","at_ms","kind","label","addr","ok","error"?}]}`: what was done from the pages since event `after` (uninstall, payload, payload_download, cheat_download, save_backup, save_restore, helper, install_cancel, eject), oldest first, the last 100 in memory: the app writes them to Activity. Installs and uploads are queue items and are not repeated here |
 | `PUT /api/settings/minion` `{"enabled"?,"console"?,"allow"?,"lang"?,"library"?}` | the same, after the change; what is left out stays. On without a PS4: 400 `bad_request`. The MCP server refuses this route: an agent cannot let a device in |
 
@@ -1332,7 +1332,7 @@ above in-process; they are HTML, not part of the API, and not in the OpenAPI doc
   every `/api/` route and `/mcp` still answer it 403 `not_allowed`.
 - **Where.** An engine that listens on the network (the Docker images) serves the pages on its
   own address and port. The app's engine listens on loopback only, so with Minion on it also
-  listens on this computer's address toward the PS4, on the same port (19125 if that is taken),
+  listens on this computer's address toward the PS4, on the same port (19313 if that is taken),
   for the pages and nothing else.
 - **Changes.** Every change is a POST form carrying the session's token (from a cookie the pages
   set); without it nothing is done (403). Uninstall, putting saves back, sending a payload and
@@ -1350,7 +1350,7 @@ The engine has an [MCP](https://modelcontextprotocol.io) server built in, so an 
 drive your PS4 with tools it understands:
 
 ```
-http://127.0.0.1:19123/mcp
+http://127.0.0.1:19310/mcp
 ```
 
 It is part of the engine, so it is there whenever the app (or a Docker engine) runs, and never
@@ -1462,12 +1462,12 @@ directly, so this is a guard against an assistant's mistakes, not a lock.
 **The stdio bridge**, for an assistant that can only start a program:
 
 ```sh
-ps4upload-engine mcp [--url http://127.0.0.1:19123]
+ps4upload-engine mcp [--url http://127.0.0.1:19310]
 ```
 
 It passes each line of stdin to the running engine's `/mcp` and each answer back to stdout. The
 address comes from `--url`, else `PS4UPLOAD_ENGINE_URL`, else `http://127.0.0.1` with the port in
-`PS4UPLOAD_ENGINE_PORT` (19123) and the path in `PS4UPLOAD_BASE_URL`. With no engine running, the
+`PS4UPLOAD_ENGINE_PORT` (19310) and the path in `PS4UPLOAD_BASE_URL`. With no engine running, the
 assistant gets an error saying to open the app. The desktop app keeps `ps4upload-engine` next to
 its own program (on a Mac, inside `PS4Upload.app/Contents/MacOS`); in the Docker images it is
 `/ps4upload-engine`.

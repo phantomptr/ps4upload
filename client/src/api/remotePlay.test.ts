@@ -171,7 +171,7 @@ describe("remote play API", () => {
   });
 
   it("the WebSocket address follows the engine's", () => {
-    expect(remotePlayWsUrl("192.168.1.50")).toBe("ws://127.0.0.1:19123/api/ps4/rp/ws?addr=192.168.1.50");
+    expect(remotePlayWsUrl("192.168.1.50")).toBe("ws://127.0.0.1:19310/api/ps4/rp/ws?addr=192.168.1.50");
     expect(remotePlayWsUrl("a b", "https://x:1")).toBe("wss://x:1/api/ps4/rp/ws?addr=a%20b");
   });
 });

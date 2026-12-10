@@ -103,12 +103,12 @@ describe("the engine's /api/mcp/access", () => {
       new Response(JSON.stringify({ read_only: true, setting: false, locked: true })),
     );
     vi.stubGlobal("fetch", fetch);
-    await expect(readAgentAccess("http://127.0.0.1:19123/")).resolves.toEqual({
+    await expect(readAgentAccess("http://127.0.0.1:19310/")).resolves.toEqual({
       read_only: true,
       setting: false,
       locked: true,
     });
-    expect(fetch.mock.calls[0][0]).toBe("http://127.0.0.1:19123/api/mcp/access");
+    expect(fetch.mock.calls[0][0]).toBe("http://127.0.0.1:19310/api/mcp/access");
   });
 
   it("saves the switch as read_only, the opposite of 'can change things'", async () => {
@@ -117,10 +117,10 @@ describe("the engine's /api/mcp/access", () => {
       return new Response(JSON.stringify({ read_only: body.read_only, setting: body.read_only, locked: false }));
     });
     vi.stubGlobal("fetch", fetch);
-    const saved = await writeAgentAccess("http://127.0.0.1:19123", true);
+    const saved = await writeAgentAccess("http://127.0.0.1:19310", true);
     expect(saved.read_only).toBe(true);
     const [url, init] = fetch.mock.calls[0];
-    expect(url).toBe("http://127.0.0.1:19123/api/mcp/access");
+    expect(url).toBe("http://127.0.0.1:19310/api/mcp/access");
     expect(init?.method).toBe("PUT");
     expect(JSON.parse(String(init?.body))).toEqual({ read_only: true });
   });

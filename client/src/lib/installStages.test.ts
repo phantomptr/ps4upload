@@ -58,7 +58,7 @@ describe("installFixes", () => {
     ]);
     expect(installFixes({ state: "failed", problem: { key: "install_err_lost" } })).toEqual({
       fixes: ["check_games", "check_network", "retry"],
-      faq: "19124",
+      faq: "19311",
     });
     expect(
       installFixes({ state: "failed", problem: { key: "install_failed_code", params: { code: "0x80990001" } } }).faq,

@@ -411,7 +411,7 @@ mod tests {
 
     #[test]
     fn native_clients_send_no_origin_and_pass() {
-        assert!(browser_allowed(&headers(&[("host", "nas.local:19123")])));
+        assert!(browser_allowed(&headers(&[("host", "nas.local:19310")])));
     }
 
     #[test]
@@ -420,24 +420,24 @@ mod tests {
             "tauri://localhost",
             "http://tauri.localhost",
             "http://127.0.0.1:1430",
-            "http://127.0.0.1:19123",
+            "http://127.0.0.1:19310",
         ] {
             assert!(
-                browser_allowed(&headers(&[("host", "127.0.0.1:19123"), ("origin", origin)])),
+                browser_allowed(&headers(&[("host", "127.0.0.1:19310"), ("origin", origin)])),
                 "{origin}"
             );
         }
         assert!(browser_allowed(&headers(&[
-            ("host", "localhost:19123"),
-            ("origin", "http://localhost:19123"),
+            ("host", "localhost:19310"),
+            ("origin", "http://localhost:19310"),
         ])));
     }
 
     #[test]
     fn a_foreign_page_is_refused() {
-        for origin in ["https://evil.example", "null", "http://192.168.1.5:19123"] {
+        for origin in ["https://evil.example", "null", "http://192.168.1.5:19310"] {
             assert!(
-                !browser_allowed(&headers(&[("host", "127.0.0.1:19123"), ("origin", origin)])),
+                !browser_allowed(&headers(&[("host", "127.0.0.1:19310"), ("origin", origin)])),
                 "{origin}"
             );
         }
@@ -448,8 +448,8 @@ mod tests {
         // Same origin to the browser, which the engine's general rule allows: only its own name
         // gives it away.
         let rebound = headers(&[
-            ("host", "evil.example:19123"),
-            ("origin", "http://evil.example:19123"),
+            ("host", "evil.example:19310"),
+            ("origin", "http://evil.example:19310"),
         ]);
         assert!(crate::net::origin_allowed(&rebound, false));
         assert!(!browser_allowed(&rebound));
@@ -465,10 +465,10 @@ mod tests {
 
     #[test]
     fn local_hosts_are_recognised() {
-        for host in ["localhost", "localhost:19123", "127.0.0.1:1", "[::1]:19123"] {
+        for host in ["localhost", "localhost:19310", "127.0.0.1:1", "[::1]:19310"] {
             assert!(host_is_local(&headers(&[("host", host)])), "{host}");
         }
-        for host in ["nas:19123", "192.168.1.2", "[fe80::1]:1", "127.0.0.1.evil"] {
+        for host in ["nas:19310", "192.168.1.2", "[fe80::1]:1", "127.0.0.1.evil"] {
             assert!(!host_is_local(&headers(&[("host", host)])), "{host}");
         }
         assert!(!host_is_local(&HeaderMap::new()));

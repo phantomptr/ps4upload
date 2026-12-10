@@ -1,4 +1,4 @@
-//! PS4Upload's engine: a small HTTP API on 127.0.0.1:19123 (`PS4UPLOAD_ENGINE_PORT`) that the app
+//! PS4Upload's engine: a small HTTP API on 127.0.0.1:19310 (`PS4UPLOAD_ENGINE_PORT`) that the app
 //! talks to, and that talks to the PS4 (DDP discovery, the payload loader, the helper over AVA1).
 //!
 //! No authentication (the owner's choice): it listens on loopback only, unless a self-hosted
@@ -160,8 +160,9 @@ use ps4upload_core::payload::{self, Lifecycle, Shutdown};
 use serde::Deserialize;
 use serde_json::json;
 
-/// The engine's default port (PS5Upload's is 19113, so both run on one computer).
-pub const DEFAULT_PORT: u16 = 19123;
+/// The engine's default port. PS4Upload's own block is 19310 to 19319 (19311 packages, 19312 HTTPS,
+/// 19313 Minion's spare): PS5Upload uses 19113 to 19132, so both run on one computer or phone.
+pub const DEFAULT_PORT: u16 = 19310;
 pub const PORT_ENV: &str = "PS4UPLOAD_ENGINE_PORT";
 /// Where the helper ELF is when a send has no body: this file, else `ps4upload.elf` next to the
 /// engine's executable.
@@ -1702,14 +1703,14 @@ pub fn send_payload_cli(args: &[String]) -> i32 {
 }
 
 pub const USAGE: &str = "usage:
-  ps4upload-engine                       serve the API on 127.0.0.1:19123 (PS4UPLOAD_ENGINE_PORT)
+  ps4upload-engine                       serve the API on 127.0.0.1:19310 (PS4UPLOAD_ENGINE_PORT)
   ps4upload-engine send-payload --host <ip> [--port 9021] <file.elf>
   ps4upload-engine --healthcheck         exit 0 when the engine on this computer answers
   ps4upload-engine mcp [--url URL]       an MCP server on stdin/stdout for an AI assistant: it
                                          passes each message to the running engine's /mcp
 
 settings (environment):
-  PS4UPLOAD_ENGINE_PORT  the port (19123)
+  PS4UPLOAD_ENGINE_PORT  the port (19310)
   PS4UPLOAD_BIND         the address to listen on (127.0.0.1; 0.0.0.0 for every interface)
   PS4UPLOAD_ALLOW_IP     other computers that may use it: addresses or ranges, comma-separated
                          (192.168.1.0/24). The engine has no password: a network you trust only.

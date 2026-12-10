@@ -830,7 +830,7 @@ mod tests {
     #[test]
     fn the_hello_offers_play_only_on_a_port_a_ps4_can_reach() {
         assert!(hello_body(None, 0).get("play").is_none());
-        assert_eq!(hello_body(None, 19123)["play"]["port"], 19123);
+        assert_eq!(hello_body(None, 19310)["play"]["port"], 19310);
     }
 
     #[test]

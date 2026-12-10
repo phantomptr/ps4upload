@@ -2,7 +2,7 @@
 //!
 //! A phone app cannot start a second program, so the engine (`ps4upload-engine`) is linked into
 //! the app as a library and its HTTP server runs on a task of this process, on the same
-//! 127.0.0.1:19123 the desktop sidecar uses. The page calls it exactly as on a computer.
+//! 127.0.0.1:19310 the desktop sidecar uses. The page calls it exactly as on a computer.
 //!
 //! Its data folder (AVA1 identity, pairing, engine.log, bug reports) is this app's private data
 //! folder: a phone has no home folder for the engine's own lookup.

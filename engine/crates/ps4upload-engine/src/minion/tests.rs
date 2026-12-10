@@ -194,7 +194,7 @@ async fn send(
 ) -> Got {
     let mut b = axum::http::Request::builder().method(method).uri(uri);
     if !headers.iter().any(|(k, _)| k.eq_ignore_ascii_case("host")) {
-        b = b.header(header::HOST, "127.0.0.1:19123");
+        b = b.header(header::HOST, "127.0.0.1:19310");
     }
     for (k, v) in headers {
         b = b.header(*k, *v);
@@ -409,7 +409,7 @@ async fn a_page_that_re_pointed_its_name_here_is_refused() {
         Method::GET,
         "/minion",
         PS4,
-        &[("host", "192.168.1.10:19123")],
+        &[("host", "192.168.1.10:19310")],
         None,
     )
     .await;
@@ -421,8 +421,8 @@ async fn a_page_that_re_pointed_its_name_here_is_refused() {
         "/minion/power/confirm",
         LOCAL,
         &[
-            ("host", "evil.example:19123"),
-            ("origin", "http://evil.example:19123"),
+            ("host", "evil.example:19310"),
+            ("origin", "http://evil.example:19310"),
         ],
         Some("op=rest"),
     )
@@ -1267,10 +1267,10 @@ async fn the_switch_needs_a_ps4_and_keeps_what_it_is_given() {
 #[test]
 fn a_self_hosted_engine_tells_its_own_address() {
     let m = minion_on(PS4);
-    m.set_main_addr("192.168.1.10:19123".parse().unwrap());
-    assert_eq!(m.url().as_deref(), Some("http://192.168.1.10:19123/minion"));
+    m.set_main_addr("192.168.1.10:19310".parse().unwrap());
+    assert_eq!(m.url().as_deref(), Some("http://192.168.1.10:19310/minion"));
     let m = minion_on(PS4);
-    m.set_main_addr("127.0.0.1:19123".parse().unwrap());
+    m.set_main_addr("127.0.0.1:19310".parse().unwrap());
     // Loopback only and no own listener yet: nothing to type.
     assert_eq!(m.url(), None);
     let _ = HashMap::<String, String>::new();

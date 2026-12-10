@@ -30,7 +30,7 @@ use tokio::io::{AsyncReadExt, AsyncSeekExt};
 use crate::{api_err, AppState};
 
 /// The package server's port: PS4Upload's own (PS5Upload's engine serves on 19113).
-pub const LAN_PORT: u16 = 19124;
+pub const LAN_PORT: u16 = 19311;
 /// A registration nobody asked for in this long is dropped.
 pub const IDLE_LIMIT: Duration = Duration::from_secs(6 * 3600);
 const CHUNK: usize = 1 << 20;

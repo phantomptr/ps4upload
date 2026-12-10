@@ -66,7 +66,7 @@ make security        # cargo audit, cargo deny, npm audit, pinned actions, gitle
   `third_party/ava1` submodule and the `ava1` version in `engine/Cargo.toml` move to that release
   together.
 - The engine API has no password and listens on 127.0.0.1 by default: keep it that way, and keep
-  PS4Upload's ports (engine 19123, package server 19124, helper 9130 and 9131).
+  PS4Upload's ports (engine 19310, package server 19311, helper 9130 and 9131).
 - By contributing, you agree your work is licensed under the [GPLv3](LICENSE).
 
 ## More docs

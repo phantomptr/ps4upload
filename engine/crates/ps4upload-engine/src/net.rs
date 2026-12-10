@@ -784,12 +784,12 @@ mod tests {
     #[test]
     fn bind_is_loopback_unless_set() {
         assert_eq!(
-            bind_addr(None, 19123).unwrap().to_string(),
-            "127.0.0.1:19123"
+            bind_addr(None, 19310).unwrap().to_string(),
+            "127.0.0.1:19310"
         );
         assert_eq!(
-            bind_addr(Some("  "), 19123).unwrap().to_string(),
-            "127.0.0.1:19123"
+            bind_addr(Some("  "), 19310).unwrap().to_string(),
+            "127.0.0.1:19310"
         );
         assert_eq!(
             bind_addr(Some("0.0.0.0"), 1).unwrap().to_string(),
@@ -821,14 +821,14 @@ mod tests {
     #[test]
     fn only_the_engines_own_page_and_the_app_may_call_from_a_browser() {
         let ok = |o: Option<&str>, h: &str| origin_allowed(&headers(o, h), false);
-        assert!(ok(None, "127.0.0.1:19123"));
-        assert!(ok(Some("tauri://localhost"), "127.0.0.1:19123"));
-        assert!(ok(Some("http://tauri.localhost"), "127.0.0.1:19123"));
-        assert!(ok(Some("http://nas.local:19123"), "NAS.local:19123"));
-        assert!(!ok(Some("https://evil.example"), "127.0.0.1:19123"));
-        assert!(!ok(Some("null"), "127.0.0.1:19123"));
-        assert!(!ok(Some("http://nas.local:8080"), "nas.local:19123"));
-        let mut proxied = headers(Some("https://ps4.example"), "127.0.0.1:19123");
+        assert!(ok(None, "127.0.0.1:19310"));
+        assert!(ok(Some("tauri://localhost"), "127.0.0.1:19310"));
+        assert!(ok(Some("http://tauri.localhost"), "127.0.0.1:19310"));
+        assert!(ok(Some("http://nas.local:19310"), "NAS.local:19310"));
+        assert!(!ok(Some("https://evil.example"), "127.0.0.1:19310"));
+        assert!(!ok(Some("null"), "127.0.0.1:19310"));
+        assert!(!ok(Some("http://nas.local:8080"), "nas.local:19310"));
+        let mut proxied = headers(Some("https://ps4.example"), "127.0.0.1:19310");
         proxied.insert("x-forwarded-host", HeaderValue::from_static("ps4.example"));
         assert!(origin_allowed(&proxied, true));
         // From a peer that is not a listed proxy the header counts for nothing.
@@ -838,7 +838,7 @@ mod tests {
     #[test]
     fn a_page_of_another_site_cannot_ask_without_saying_so() {
         let sent = |pairs: &[(&'static str, &'static str)]| {
-            let mut h = headers(None, "127.0.0.1:19123");
+            let mut h = headers(None, "127.0.0.1:19310");
             for (k, v) in pairs {
                 h.insert(*k, HeaderValue::from_static(v));
             }
@@ -913,18 +913,18 @@ mod tests {
         let rules = HostRules::default();
         for host in [
             // The desktop app and phone builds (the engine by address), the dev server.
-            "127.0.0.1:19123",
-            "localhost:19123",
+            "127.0.0.1:19310",
+            "localhost:19310",
             "app.localhost",
-            "[::1]:19123",
+            "[::1]:19310",
             // The web UI or Minion by the computer's LAN address, PS4UPLOAD_BIND's address.
-            "192.168.1.10:19123",
-            "[fe80::1]:19123",
-            "0.0.0.0:19123",
+            "192.168.1.10:19310",
+            "[fe80::1]:19310",
+            "0.0.0.0:19310",
             // Names public DNS never answers.
             "nas",
             "NAS.local.",
-            "nas.lan:19123",
+            "nas.lan:19310",
             "box.home.arpa",
             "pc.tailnet.ts.net",
         ] {
@@ -932,12 +932,12 @@ mod tests {
         }
         for host in [
             "evil.example",
-            "evil.example:19123",
+            "evil.example:19310",
             "127.0.0.1.evil.example",
             "localhost.evil.example",
             "ts.net",
             "",
-            ":19123",
+            ":19310",
         ] {
             assert!(!host_allowed(host, &rules), "{host}");
         }
@@ -954,7 +954,7 @@ mod tests {
     fn a_page_that_re_pointed_its_name_at_this_computer_is_refused() {
         let c = NetConfig::default();
         // Same origin to the browser: only the name gives it away.
-        let rebound = headers(Some("http://evil.example:19123"), "evil.example:19123");
+        let rebound = headers(Some("http://evil.example:19310"), "evil.example:19310");
         assert!(origin_allowed(&rebound, false));
         assert_eq!(
             refused(&c, "127.0.0.1", &rebound).as_deref(),
@@ -963,7 +963,7 @@ mod tests {
         // Without an Origin as well (a form post, an image).
         assert!(refused(&c, "127.0.0.1", &headers(None, "evil.example")).is_some());
         // The app's own window and a script with no Host header pass.
-        let app = headers(Some("tauri://localhost"), "127.0.0.1:19123");
+        let app = headers(Some("tauri://localhost"), "127.0.0.1:19310");
         assert_eq!(refused(&c, "127.0.0.1", &app), None);
         assert_eq!(refused(&c, "127.0.0.1", &HeaderMap::new()), None);
         // Listed, the name is the owner's.
@@ -973,7 +973,7 @@ mod tests {
 
     #[test]
     fn forwarded_host_counts_only_from_a_listed_proxy() {
-        let mut h = headers(Some("https://ps4.example.com"), "127.0.0.1:19123");
+        let mut h = headers(Some("https://ps4.example.com"), "127.0.0.1:19310");
         h.insert(
             "x-forwarded-host",
             HeaderValue::from_static("ps4.example.com"),
@@ -986,7 +986,7 @@ mod tests {
         // matches anything.
         assert!(!c.origin_ok("127.0.0.1".parse().unwrap(), &h));
         // A listed proxy reached by a name nobody listed (rebinding through the proxy).
-        let mut evil = headers(Some("http://evil.example"), "127.0.0.1:19123");
+        let mut evil = headers(Some("http://evil.example"), "127.0.0.1:19310");
         evil.insert("x-forwarded-host", HeaderValue::from_static("evil.example"));
         assert_eq!(
             refused(&c, "10.0.0.2", &evil).as_deref(),

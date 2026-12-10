@@ -6,7 +6,7 @@ is nothing extra to install: it is there whenever the engine runs, in the deskto
 image.
 
 ```
-http://127.0.0.1:19123/mcp
+http://127.0.0.1:19310/mcp
 ```
 
 The agent acts on your PS4, so read [Safety](#safety) before you set one loose. It needs the
@@ -44,12 +44,12 @@ network (`consoles_discover`).
 **The easy way:** open **MCP & API** in the app's sidebar. **Connect an agent** has the commands
 below ready to copy with the engine's real address, and the switch that lets agents only look.
 
-If the engine isn't on port 19123, use its port in what follows.
+If the engine isn't on port 19310, use its port in what follows.
 
 ### Claude Code
 
 ```sh
-claude mcp add --scope user --transport http ps4upload http://127.0.0.1:19123/mcp
+claude mcp add --scope user --transport http ps4upload http://127.0.0.1:19310/mcp
 claude mcp list
 ```
 
@@ -58,21 +58,21 @@ claude mcp list
 ### Codex
 
 ```sh
-codex mcp add ps4upload --url http://127.0.0.1:19123/mcp
+codex mcp add ps4upload --url http://127.0.0.1:19310/mcp
 codex mcp list
 ```
 
 ### OpenCode
 
 ```sh
-opencode mcp add ps4upload --url http://127.0.0.1:19123/mcp
+opencode mcp add ps4upload --url http://127.0.0.1:19310/mcp
 opencode mcp list
 ```
 
 ### Gemini CLI
 
 ```sh
-gemini mcp add --scope user --transport http ps4upload http://127.0.0.1:19123/mcp
+gemini mcp add --scope user --transport http ps4upload http://127.0.0.1:19310/mcp
 ```
 
 ### Cursor
@@ -80,7 +80,7 @@ gemini mcp add --scope user --transport http ps4upload http://127.0.0.1:19123/mc
 In `~/.cursor/mcp.json` (everywhere) or `.cursor/mcp.json` (one project):
 
 ```json
-{ "mcpServers": { "ps4upload": { "url": "http://127.0.0.1:19123/mcp" } } }
+{ "mcpServers": { "ps4upload": { "url": "http://127.0.0.1:19310/mcp" } } }
 ```
 
 ### Claude Desktop
@@ -99,7 +99,7 @@ backslashes in JSON.
 ### Any other client, or plain curl
 
 ```sh
-curl -s -X POST http://127.0.0.1:19123/mcp -H 'content-type: application/json' \
+curl -s -X POST http://127.0.0.1:19310/mcp -H 'content-type: application/json' \
   -H 'MCP-Protocol-Version: 2025-06-18' \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 ```
@@ -117,12 +117,12 @@ open keeps its old list). If the engine's address changes, add it again with the
 ## The stdio bridge
 
 ```sh
-ps4upload-engine mcp [--url http://127.0.0.1:19123]
+ps4upload-engine mcp [--url http://127.0.0.1:19310]
 ```
 
 For a client that can only start a program. It passes each line of the client's stdin to the
 running engine's `/mcp`, and each answer back to stdout. The address comes from `--url`, else
-`PS4UPLOAD_ENGINE_URL`, else `http://127.0.0.1` with the port in `PS4UPLOAD_ENGINE_PORT` (19123 if
+`PS4UPLOAD_ENGINE_URL`, else `http://127.0.0.1` with the port in `PS4UPLOAD_ENGINE_PORT` (19310 if
 unset).
 
 It is only a bridge. If no engine answers, your client gets an error saying what to do. It never

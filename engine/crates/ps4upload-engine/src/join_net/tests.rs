@@ -814,13 +814,13 @@ fn a_custom_page_base_and_its_links() {
                 "K",
                 "AA:BB",
                 "play.example.com",
-                Some("http://192.168.1.10:19123/join"),
-                Some("http://100.101.2.3:19123/join"),
+                Some("http://192.168.1.10:19310/join"),
+                Some("http://100.101.2.3:19310/join"),
             ),
             format!(
                 "https://play.example.com/ps4/{page}/#room=R&k=K&fp=AA:BB&hub=play.example.com\
-                 &lan=http%3A%2F%2F192.168.1.10%3A19123%2Fjoin\
-                 &ts=http%3A%2F%2F100.101.2.3%3A19123%2Fjoin"
+                 &lan=http%3A%2F%2F192.168.1.10%3A19310%2Fjoin\
+                 &ts=http%3A%2F%2F100.101.2.3%3A19310%2Fjoin"
             )
         );
         // The default base is PS4Upload's website.

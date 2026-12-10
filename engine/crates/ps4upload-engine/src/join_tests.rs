@@ -2906,17 +2906,17 @@ fn the_host_api_is_this_computer_or_an_admitted_peer() {
     assert!(!host_allowed("10.9.9.9".parse().unwrap()));
     assert!(!host_allowed("192.168.1.20".parse().unwrap()));
     let peer: std::net::SocketAddr = "10.9.9.9:5555".parse().unwrap();
-    let r = guard(&peer, &h("nas.local:19123")).expect("refused");
+    let r = guard(&peer, &h("nas.local:19310")).expect("refused");
     assert_eq!(r.status(), StatusCode::FORBIDDEN);
     let lo: std::net::SocketAddr = "127.0.0.1:5555".parse().unwrap();
-    assert!(guard(&lo, &h("127.0.0.1:19123")).is_none());
-    let (port, web) = reach_from(&h("nas.local:19123"));
+    assert!(guard(&lo, &h("127.0.0.1:19310")).is_none());
+    let (port, web) = reach_from(&h("nas.local:19310"));
     assert_eq!(
         (port, web.as_deref()),
-        (19123, Some("http://nas.local:19123"))
+        (19310, Some("http://nas.local:19310"))
     );
-    assert_eq!(reach_from(&h("127.0.0.1:19123")).1, None);
-    assert_eq!(reach_from(&h("localhost:19123")).1, None);
+    assert_eq!(reach_from(&h("127.0.0.1:19310")).1, None);
+    assert_eq!(reach_from(&h("localhost:19310")).1, None);
     assert_eq!(reach_from(&h("bad host/x")).1, None);
 }
 

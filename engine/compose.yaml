@@ -1,7 +1,7 @@
 # PS4Upload's engine and web UI on a Linux server (home server, NAS, mini PC).
 #
 #   docker compose -f engine/compose.yaml up -d
-#   then open http://<this server's LAN address>:19123 in a browser on your network.
+#   then open http://<this server's LAN address>:19310 in a browser on your network.
 #
 # Change the two values marked EDIT first.
 
@@ -14,7 +14,7 @@ services:
     restart: unless-stopped
 
     # Host networking. Finding PS4s on the network is a UDP broadcast, and Stream & install has
-    # the PS4 download the package from this server (port 19124): neither gets through Docker's
+    # the PS4 download the package from this server (port 19311): neither gets through Docker's
     # default bridge network. Docker Desktop on macOS and Windows cannot do host networking.
     network_mode: host
 
@@ -29,15 +29,15 @@ services:
       # delete and read files on your PS4. Your home network's range is the usual choice.
       # Never open the engine to the internet.
       PS4UPLOAD_ALLOW_IP: "192.168.1.0/24"
-      # Another port for the engine and the web UI (19123):
-      # PS4UPLOAD_ENGINE_PORT: "19123"
+      # Another port for the engine and the web UI (19310):
+      # PS4UPLOAD_ENGINE_PORT: "19310"
       # Behind a reverse proxy at a path, such as https://home.example/ps4/:
       # PS4UPLOAD_BASE_URL: "/ps4"
       # A reverse proxy on your own domain: the names the engine answers to besides its address,
       # localhost and local names such as nas.local (comma-separated, *.example.com for all below).
       # PS4UPLOAD_ALLOW_HOST: "home.example"
       # Minion (the PS4's own browser): turn it on in the web UI under Settings, then open
-      # http://<this server's LAN address>:19123/minion on the PS4.
+      # http://<this server's LAN address>:19310/minion on the PS4.
 
     # The container runs as UID 65532. For a bind mount owned by someone else (common on a
     # NAS), run as the folder's owner (`ls -ln` on the host shows it):

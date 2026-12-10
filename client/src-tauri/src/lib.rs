@@ -1,5 +1,5 @@
 //! PS4Upload's app shell: one window, and on desktop the engine sidecar started with the app and
-//! stopped when it exits. The page talks to the engine over HTTP (127.0.0.1:19123); its only
+//! stopped when it exits. The page talks to the engine over HTTP (127.0.0.1:19310); its only
 //! Tauri commands of our own turn a file picked on a phone into a real path (`picked_files.rs`),
 //! keep the app running in the tray when asked (`tray.rs`), find, download and install updates
 //! (`updates.rs`, `self_install.rs`, `update_android.rs`) and, on a computer, restart the engine
@@ -11,7 +11,7 @@
 //! focuses the first and hands it its .pkg file or link (`opened_files.rs`).
 //!
 //! Phones (Android, iOS): an app cannot start a second program there, so the engine is linked
-//! into the app as a library and serves on the same 127.0.0.1:19123 from a task of this process
+//! into the app as a library and serves on the same 127.0.0.1:19310 from a task of this process
 //! (`engine_mobile.rs`).
 
 #[cfg(desktop)]

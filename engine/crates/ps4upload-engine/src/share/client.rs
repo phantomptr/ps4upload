@@ -47,7 +47,7 @@ pub(crate) struct ShareLink {
     pub fp: Option<String>,
     /// The hub's host (and port).
     pub hub: Option<String>,
-    /// The sender's page on the home network (`http://192.168.1.10:19123/share`).
+    /// The sender's page on the home network (`http://192.168.1.10:19310/share`).
     pub lan: Option<String>,
 }
 
@@ -69,7 +69,7 @@ fn pct_decode(s: &str) -> Option<String> {
 }
 
 /// Reads a Share link: the website's (`https://ps4upload.phantomptr.com/share/#room=…&fp=…&hub=…
-/// &lan=…`) or a home network's (`http://192.168.1.10:19123/share#room=…`).
+/// &lan=…`) or a home network's (`http://192.168.1.10:19310/share#room=…`).
 pub(crate) fn parse_link(s: &str) -> Result<ShareLink, &'static str> {
     let s = s.trim();
     let (base, frag) = s.split_once('#').ok_or("not a Share link")?;
@@ -648,16 +648,16 @@ mod tests {
     #[test]
     fn links_are_read_and_checked() {
         let l = parse_link(
-            "https://ps4upload.phantomptr.com/share/#room=AbCdEfGhIjKlMnOpQrStUv&fp=AA:BB:cc&hub=ps4hub.phantomptr.com&lan=http%3A%2F%2F192.168.1.10%3A19123%2Fshare",
+            "https://ps4upload.phantomptr.com/share/#room=AbCdEfGhIjKlMnOpQrStUv&fp=AA:BB:cc&hub=ps4hub.phantomptr.com&lan=http%3A%2F%2F192.168.1.10%3A19310%2Fshare",
         )
         .unwrap();
         assert_eq!(l.room, "AbCdEfGhIjKlMnOpQrStUv");
         assert_eq!(l.fp.as_deref(), Some("AA:BB:cc"));
         assert_eq!(l.hub.as_deref(), Some("ps4hub.phantomptr.com"));
-        assert_eq!(l.lan.as_deref(), Some("http://192.168.1.10:19123/share"));
+        assert_eq!(l.lan.as_deref(), Some("http://192.168.1.10:19310/share"));
         // The home network's own link.
-        let l = parse_link("http://192.168.1.10:19123/share#room=AbCdEfGhIjKlMnOpQrStUv").unwrap();
-        assert_eq!(l.lan.as_deref(), Some("http://192.168.1.10:19123/share"));
+        let l = parse_link("http://192.168.1.10:19310/share#room=AbCdEfGhIjKlMnOpQrStUv").unwrap();
+        assert_eq!(l.lan.as_deref(), Some("http://192.168.1.10:19310/share"));
         assert!(l.hub.is_none());
         for bad in [
             "",
@@ -684,11 +684,11 @@ mod tests {
     #[test]
     fn the_lan_socket_is_only_a_private_address() {
         assert_eq!(
-            lan_ws("http://192.168.1.10:19123/share").as_deref(),
-            Some("ws://192.168.1.10:19123/api/share/ws")
+            lan_ws("http://192.168.1.10:19310/share").as_deref(),
+            Some("ws://192.168.1.10:19310/api/share/ws")
         );
-        assert!(lan_ws("http://8.8.8.8:19123/share").is_none());
-        assert!(lan_ws("http://192.168.1.10:19123/other").is_none());
+        assert!(lan_ws("http://8.8.8.8:19310/share").is_none());
+        assert!(lan_ws("http://192.168.1.10:19310/other").is_none());
     }
 
     #[test]

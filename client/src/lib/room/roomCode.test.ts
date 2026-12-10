@@ -36,7 +36,7 @@ describe("room codes", () => {
     expect(roomCodeOf("K7P2Q9X")).toBeNull();
     expect(roomCodeOf("")).toBeNull();
     expect(roomCodeOf("K7P_2Q9")).toBeNull();
-    expect(roomCodeOf("http://192.168.1.20:19123/join#i=abc")).toBeNull();
+    expect(roomCodeOf("http://192.168.1.20:19310/join#i=abc")).toBeNull();
     expect(roomCodeOf("a.b/c9")).toBeNull();
   });
 
@@ -90,20 +90,20 @@ describe("room codes", () => {
 
   it("goes through the engine, and to the hub itself when the engine is older", async () => {
     const hub = { base: "https://hub.example", viaEngine: false };
-    const engine = { base: "http://127.0.0.1:19123", viaEngine: true, fallback: hub };
+    const engine = { base: "http://127.0.0.1:19310", viaEngine: true, fallback: hub };
     const seen: string[] = [];
     const f = fakeFetch(
       {
-        "http://127.0.0.1:19123/api/join/rooms/find": [404, ""],
+        "http://127.0.0.1:19310/api/join/rooms/find": [404, ""],
         "https://hub.example/rooms/find": [404, '{"why":"no_room"}'],
       },
       seen,
     );
     expect(await findRoom(engine, "K7P2Q9", { fetchImpl: f })).toEqual({ kind: "none" });
-    expect(seen).toEqual(["http://127.0.0.1:19123/api/join/rooms/find?k=Yyub1qYNLF81u2aNShnq3g", "https://hub.example/rooms/find?k=Yyub1qYNLF81u2aNShnq3g"]);
+    expect(seen).toEqual(["http://127.0.0.1:19310/api/join/rooms/find?k=Yyub1qYNLF81u2aNShnq3g", "https://hub.example/rooms/find?k=Yyub1qYNLF81u2aNShnq3g"]);
     // A newer engine passing the hub's "no room" on: not asked twice (each miss counts).
     const once: string[] = [];
-    const g = fakeFetch({ "http://127.0.0.1:19123/api/join/rooms/find": [404, '{"why":"no_room"}'] }, once);
+    const g = fakeFetch({ "http://127.0.0.1:19310/api/join/rooms/find": [404, '{"why":"no_room"}'] }, once);
     expect(await findRoom(engine, "K7P2Q9", { fetchImpl: g })).toEqual({ kind: "none" });
     expect(once.length).toBe(1);
   });
@@ -147,12 +147,12 @@ describe("room codes", () => {
 
   it("reads a wrong code and the host's own ways", () => {
     expect(readKnockReply({ knock: "no", why: "code" })).toMatchObject({ kind: "no", why: "code" });
-    expect(readKnockReply({ knock: "ok", token: "T", lan: "192.168.1.20:19123", ts: "100.101.102.103:19123" })).toEqual({
+    expect(readKnockReply({ knock: "ok", token: "T", lan: "192.168.1.20:19310", ts: "100.101.102.103:19310" })).toEqual({
       kind: "ok",
       token: "T",
       lobby: null,
-      lan: "192.168.1.20:19123",
-      ts: "100.101.102.103:19123",
+      lan: "192.168.1.20:19310",
+      ts: "100.101.102.103:19310",
     });
     expect(readKnockReply({ knock: "ok", lan: "http://x/y", ts: 5 })).toMatchObject({ lan: null, ts: null });
   });

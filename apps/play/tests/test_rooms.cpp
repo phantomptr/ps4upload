@@ -824,10 +824,10 @@ void test_notice()
 void test_engine_ids()
 {
     Settings s;
-    Host *a = s.remember_id("engA", "192.168.1.5", 19123, "Desk");
+    Host *a = s.remember_id("engA", "192.168.1.5", 19310, "Desk");
     std::strcpy(a->token, "tokA");
     // the computer moved: the same row, the token kept (no surprise re-pair)
-    Host *b = s.remember_id("engA", "192.168.1.9", 19123, "Desk");
+    Host *b = s.remember_id("engA", "192.168.1.9", 19310, "Desk");
     CHECK(a == b && !std::strcmp(b->addr, "192.168.1.9") && !std::strcmp(b->token, "tokA"));
     // two engines over Tailscale share one forward: never each other's token
     Host *t1 = s.remember_id("engT1", "127.0.0.1", 9182, "Laptop");
@@ -836,9 +836,9 @@ void test_engine_ids()
     CHECK(t1 != t2 && !t2->token[0] && !std::strcmp(t1->token, "tokT1"));
     CHECK(s.find_id("engT1") == t1 && s.find_id("engT2") == t2 && !s.find_id("nope"));
     // a row from before ids becomes the engine's once it answers there
-    Host *old = s.remember("10.0.0.3", 19123, "Old");
+    Host *old = s.remember("10.0.0.3", 19310, "Old");
     std::strcpy(old->token, "tokOld");
-    Host *now = s.remember_id("engOld", "10.0.0.3", 19123, nullptr);
+    Host *now = s.remember_id("engOld", "10.0.0.3", 19310, nullptr);
     CHECK(now == old && !std::strcmp(now->token, "tokOld") && !std::strcmp(now->id, "engOld"));
     s.notice = notice::kVersion;
     s.duck = 2;
@@ -1045,7 +1045,7 @@ void test_seal_handoff()
     char again[90];
     CHECK(seal::public_key(sk, again, sizeof again) && !std::strcmp(again, pk));
     const char *room = "QmC7v41CxdU7YX73vWnXjh";
-    const char *plain = R"({"invite":{"link":"http://192.168.1.20:19123/join#i=abcdefgh123"},"cc":"7KM29P"})";
+    const char *plain = R"({"invite":{"link":"http://192.168.1.20:19310/join#i=abcdefgh123"},"cc":"7KM29P"})";
     static char blob[3000], out[seal::kHandoffMax + 1];
     const std::size_t n = seal::seal_handoff(pk, room, plain, blob, sizeof blob);
     CHECK(n > 100 && std::strlen(blob) == n);
@@ -1186,30 +1186,30 @@ void test_knock_ways()
               !std::strstr(k, "K7P2Q9") && !std::strstr(k, "password"));
     }
     route::Candidate w[4];
-    int n = knock_ways("192.168.1.20:19123", "100.101.102.103:19123", w, 4);
+    int n = knock_ways("192.168.1.20:19310", "100.101.102.103:19310", w, 4);
     CHECK(n == 2);
     CHECK(w[0].kind == route::Kind::lan && w[0].way == route::Way::direct && !std::strcmp(w[0].addr, "192.168.1.20") &&
-          w[0].port == 19123);
+          w[0].port == 19310);
     CHECK(w[1].kind == route::Kind::tailscale && w[1].way == route::Way::helper &&
-          !std::strcmp(w[1].addr, "100.101.102.103") && w[1].port == 19123);
+          !std::strcmp(w[1].addr, "100.101.102.103") && w[1].port == 19310);
     // lan first whatever the order they were read in; either alone
     n = knock_ways("", "100.64.0.9:19200", w, 4);
     CHECK(n == 1 && w[0].kind == route::Kind::tailscale && w[0].port == 19200);
-    n = knock_ways("10.0.0.5:19123", nullptr, w, 4);
+    n = knock_ways("10.0.0.5:19310", nullptr, w, 4);
     CHECK(n == 1 && w[0].kind == route::Kind::lan);
     // a Tailscale name (MagicDNS)
-    n = knock_ways(nullptr, "den-pc.tail1234.ts.net:19123", w, 4);
+    n = knock_ways(nullptr, "den-pc.tail1234.ts.net:19310", w, 4);
     CHECK(n == 1 && w[0].kind == route::Kind::tailscale && !std::strcmp(w[0].addr, "den-pc.tail1234.ts.net"));
     // not ways: a public address, a Tailscale address said as lan, no port, a public address as
     // ts, rubbish
-    CHECK(knock_ways("8.8.8.8:19123", "8.8.4.4:19123", w, 4) == 0);
-    CHECK(knock_ways("100.101.102.103:19123", "", w, 4) == 0);
+    CHECK(knock_ways("8.8.8.8:19310", "8.8.4.4:19310", w, 4) == 0);
+    CHECK(knock_ways("100.101.102.103:19310", "", w, 4) == 0);
     CHECK(knock_ways("192.168.1.20", "100.101.102.103", w, 4) == 0);
     CHECK(knock_ways("192.168.1.20:0", "100.101.102.103:99999", w, 4) == 0);
     CHECK(knock_ways("192.168.1.20:x", "a b:1", w, 4) == 0);
     CHECK(knock_ways(nullptr, nullptr, w, 4) == 0);
     // room for one: the home network's
-    n = knock_ways("192.168.1.20:19123", "100.101.102.103:19123", w, 1);
+    n = knock_ways("192.168.1.20:19310", "100.101.102.103:19310", w, 1);
     CHECK(n == 1 && w[0].kind == route::Kind::lan);
     // the knock-only way (a build without WebRTC) is the same lobby, knocked on only
     route::Candidate k;
@@ -1226,18 +1226,18 @@ void test_route_candidates_by_id()
     net::resolve("192.168.1.20", &found[0].ip_be);
     std::snprintf(found[0].info.name, sizeof found[0].info.name, "%s", "Den PC");
     std::snprintf(found[0].info.id, sizeof found[0].info.id, "%s", "id-real");
-    found[0].info.port = 19123;
+    found[0].info.port = 19310;
     // another device answering with the same name (and its own id, or none)
     net::resolve("192.168.1.66", &found[1].ip_be);
     std::snprintf(found[1].info.name, sizeof found[1].info.name, "%s", "Den PC");
     std::snprintf(found[1].info.id, sizeof found[1].info.id, "%s", "id-other");
-    found[1].info.port = 19123;
+    found[1].info.port = 19310;
     net::resolve("192.168.1.67", &found[2].ip_be);
     std::snprintf(found[2].info.name, sizeof found[2].info.name, "%s", "Den PC");
-    found[2].info.port = 19123;
+    found[2].info.port = 19310;
     route::Candidate out[8];
     // a join with nothing to keep, picked at an address: by name when no id is known
-    CHECK(route_candidates(found, 3, "Den PC", "", "192.168.1.20", 19123, out, 8) == 3);
+    CHECK(route_candidates(found, 3, "Den PC", "", "192.168.1.20", 19310, out, 8) == 3);
     // a name alone (no id, no address: a room from the hub with no way of its own, audit D1): no
     // engine is taken by its name
     CHECK(route_candidates(found, 3, "Den PC", "", nullptr, 0, out, 8) == 0);
@@ -1250,7 +1250,7 @@ void test_route_candidates_by_id()
     CHECK(n == 1 && !std::strcmp(out[0].addr, "192.168.1.20"));
     // carrying a secret and no id remembered: nothing found is added, the handed address stays
     CHECK(route_candidates(found, 3, "Den PC", "", nullptr, 0, out, 8, true) == 0);
-    n = route_candidates(found, 3, "Den PC", "", "10.0.0.9", 19123, out, 8, true);
+    n = route_candidates(found, 3, "Den PC", "", "10.0.0.9", 19310, out, 8, true);
     CHECK(n == 1 && !std::strcmp(out[0].addr, "10.0.0.9"));
 }
 
@@ -1484,7 +1484,7 @@ void test_names_shown()
         CHECK(!std::strcmp(st.people[0].name, "0003Lee"));
     // a computer found nearby and the host's name in the answer to a join
     proto::Found f;
-    const char *found = R"({"ps4upload":1,"name":"Den)" RUN0 R"( PC","port":19123})";
+    const char *found = R"({"ps4upload":1,"name":"Den)" RUN0 R"( PC","port":19310})";
     if (proto::parse_found(found, std::strlen(found), f))
         CHECK(!std::strcmp(f.name, "Den0001 PC"));
 #undef RUN0
@@ -2793,18 +2793,18 @@ void test_can_watch_filter_and_reach()
         std::snprintf(inv.room, sizeof inv.room, "%s", "AbCdEfGhIjKlMnOpQrSt_-");
         std::snprintf(inv.fp, sizeof inv.fp, "%s", "AB:CD:EF");
         route::Candidate w[route::Selector::kMax];
-        int nw = invite_ways(inv, "192.168.1.9", 19123, w, route::Selector::kMax);
+        int nw = invite_ways(inv, "192.168.1.9", 19310, w, route::Selector::kMax);
         CHECK(nw == 2 && w[0].way == route::Way::rtc && w[0].kind == route::Kind::internet && !w[0].lobby &&
               !std::strcmp(w[0].room, inv.room) && !std::strcmp(w[0].fp, inv.fp) && w[1].way == route::Way::bridge);
         nw = invite_ways(inv, nullptr, 0, w, route::Selector::kMax);
         CHECK(nw == 1 && w[0].way == route::Way::rtc); // no PS4Upload here: still playable
         Friend fr;
         std::snprintf(fr.addr, sizeof fr.addr, "%s", "10.0.0.5");
-        fr.port = 19123;
+        fr.port = 19310;
         Friends::set_link(fr, inv.room, inv.fp, "key12");
         nw = again_ways(fr, false, nullptr, 0, w, route::Selector::kMax);
         CHECK(nw == 1 && w[0].way == route::Way::rtc && !std::strcmp(w[0].room, inv.room));
-        nw = again_ways(fr, true, "192.168.1.9", 19123, w, route::Selector::kMax);
+        nw = again_ways(fr, true, "192.168.1.9", 19310, w, route::Selector::kMax);
         CHECK(nw == 3 && w[0].way == route::Way::direct && w[1].way == route::Way::rtc && w[2].way == route::Way::bridge);
         route::Candidate c;
         CHECK(route_rtc(inv.room, "", true, c) && c.lobby && c.way == route::Way::rtc);
@@ -2817,13 +2817,13 @@ void test_can_watch_filter_and_reach()
     // this home's PS4Upload by its name (the badge's "Through <name>"), its address when it has none
     net::Answer a[2] = {};
     a[0].ip_be = htonl(0xC0A80105); // 192.168.1.5
-    a[0].info.port = 19123;
+    a[0].info.port = 19310;
     std::snprintf(a[0].info.version, sizeof a[0].info.version, "%s", "13.0.9");
     std::snprintf(a[0].info.name, sizeof a[0].info.name, "%s", "Living room phone");
     char addr[64], name[72];
     std::uint16_t port = 0;
     CHECK(own_engine(a, 1, addr, sizeof addr, &port, name, sizeof name) && !std::strcmp(name, "Living room phone") &&
-          !std::strcmp(addr, "192.168.1.5") && port == 19123);
+          !std::strcmp(addr, "192.168.1.5") && port == 19310);
     a[0].info.name[0] = 0;
     CHECK(own_engine(a, 1, addr, sizeof addr, &port, name, sizeof name) && !std::strcmp(name, "192.168.1.5"));
     CHECK(own_engine(a, 1, addr, sizeof addr, &port)); // no name asked
@@ -2851,7 +2851,7 @@ void test_handoff_role()
     std::snprintf(msg, sizeof msg, R"({"invite":{"link":"%s","role":"viewer"}})", plain);
     CHECK(invite::parse_handoff(msg, std::strlen(msg), inv) && inv.viewer && !inv.watch_ok);
     // an invite link (a key): the role is read the same way
-    const char *key = "http://192.168.1.20:19123/join#i=abcdefgh123&n=Desk";
+    const char *key = "http://192.168.1.20:19310/join#i=abcdefgh123&n=Desk";
     std::snprintf(msg, sizeof msg, R"({"invite":{"link":"%s","role":"viewer"}})", key);
     CHECK(invite::parse_handoff(msg, std::strlen(msg), inv) && inv.viewer && inv.key[0] && !inv.watch_ok);
 }

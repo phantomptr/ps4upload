@@ -5,7 +5,7 @@
  * Needs the helper running on the PS4 (make send-payload PS4_HOST=<ip>) and Node 20+.
  * Starts the debug engine itself when nothing answers on --engine-url.
  *
- *   node tests/smoke-ps4.mjs --ps4=192.168.86.98 [--engine-url=http://127.0.0.1:19123]
+ *   node tests/smoke-ps4.mjs --ps4=192.168.86.98 [--engine-url=http://127.0.0.1:19310]
  *        [--dest=/data/ps4upload/smoke] [--big-mb=200] [--keep] [--stop]
  *
  * Checks: status, list, free space, mkdir/rename, one big file up (with a cancel half-way and a
@@ -33,7 +33,7 @@ const args = Object.fromEntries(
   }),
 );
 const PS4 = args.ps4 || process.env.PS4_HOST;
-const ENGINE = (args['engine-url'] || 'http://127.0.0.1:19123').replace(/\/$/, '');
+const ENGINE = (args['engine-url'] || 'http://127.0.0.1:19310').replace(/\/$/, '');
 const DEST = args.dest || '/data/ps4upload/smoke';
 const BIG_MB = Number(args['big-mb'] || 200);
 if (!PS4) {

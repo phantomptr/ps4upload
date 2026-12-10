@@ -7,7 +7,7 @@ import { FAILED_500, INTERNAL, INTERNAL_TEXT, mockEngine, seedConsole, watchErro
 const LINES = {
   body: {
     lines: [
-      { ts: 1765000000000, level: "info", source: "engine", message: "listening on 127.0.0.1:19123" },
+      { ts: 1765000000000, level: "info", source: "engine", message: "listening on 127.0.0.1:19310" },
       { ts: 1765000001000, level: "warn", source: "transfer", message: "slow link" },
       { ts: 1765000002000, level: "error", source: "install", message: "install refused" },
     ],
@@ -19,7 +19,7 @@ test("the engine's log lists its lines, and Show keeps only the errors", async (
   const asked = await mockEngine(page, (path) => (path === "/api/logs/recent" ? LINES : undefined));
   await page.goto("/#/logs");
   await expect(page.getByRole("tab", { name: "App engine" })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByText("listening on 127.0.0.1:19123", { exact: false })).toBeVisible();
+  await expect(page.getByText("listening on 127.0.0.1:19310", { exact: false })).toBeVisible();
   await expect(page.getByText("slow link", { exact: false })).toBeVisible();
   await page.getByRole("combobox", { name: "Show" }).selectOption("error");
   await expect(page.getByText("install refused", { exact: false })).toBeVisible();
