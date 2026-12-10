@@ -359,6 +359,67 @@ touch pad click 16384, PS 32768. A page that leaves only detaches (the last one 
 of the pad); the session runs until stopped (or, started with `keep_alive_s`, until nobody used it
 for that long).
 
+## Play Together and Play Rooms
+
+Friends join the PS4's Remote Play from a browser: they see and hear the game, chat and talk, and
+take turns on the controller. Not tried on a PS4 yet.
+
+**One controller.** PS4 Remote Play carries exactly one controller, the session's own, and the
+PS4 helper makes no extra controllers. So one guest plays at a time (as Player 1, the session's
+user) and everyone else watches as a viewer until the host passes them the controller. A guest
+gets it when no app page of the host's shows the session, or when the host passes it (`POST
+/api/join/seat {"to":"pass"}`); while a guest has it the host's own page input is dropped, and a
+host page that comes back takes it back unless it was passed. A room's `max_players` is 1;
+viewers (`room.viewers`, up to 16) count on their own.
+
+Guests reach this engine two ways: an internet invite (WebRTC, signalled through the rooms hub,
+`wss://ps4hub.phantomptr.com/ws` unless the settings or `PS4UPLOAD_HUB_URL` say otherwise; the
+guest page comes from `https://ps4upload.phantomptr.com/join/`, or `PS4UPLOAD_PAGE_BASE`), or the
+home network (`http://<this computer>:19123/join#i=<key>`, only when the engine listens beyond
+this computer, `PS4UPLOAD_BIND`). On the network the guest page, its socket, the signalling, the
+checks socket and a room's preview answer anyone (each checks the invite, a token or a rate
+limit itself); every other route here is the host's: this computer, or `PS4UPLOAD_ALLOW_IP`.
+
+| Route | What it does |
+|---|---|
+| `GET /api/join?addr=` | The room on that PS4: `open`, `invite` (`url`, `key`, `code`, `expires_s`), `guests` (players), `viewers`, `pending` asks, `settings`, `room`, chat and voice modes. |
+| `POST /api/join/open` `{addr}` | Opens Play Together for the PS4 being played (409 `not_playing` without a running Remote Play session). |
+| `POST /api/join/close` `{addr}` | Closes it: every guest is told, asks are answered. |
+| `POST /api/join/invite` `{addr}` | A new invite link and code; the old ones stop working. |
+| `POST /api/join/decide` `{addr, id, allow: true\|false\|"watch"}` | Answers an ask: let them play, let them watch, or not. |
+| `POST /api/join/kick` `{addr, id\|player}` | Removes a guest or viewer (their token stops working). |
+| `POST /api/join/seat` `{addr, id\|player, to: "pass"\|"watch"\|"seat"}` | `pass`: the host passes the PS4's controller to this guest and watches; `watch`: back to watching (the host takes the controller back); `seat`: a viewer takes the controller when nobody has it. 409 `not_free` while another guest has it. |
+| `POST /api/join/viewer` `{addr, id, paused?, talk?, seat_ask?: false}` | Pauses or resumes a viewer, lets one talk, or says "not now" to their seat ask. |
+| `POST /api/join/room` `{addr, name?, visibility?: "private"\|"friends"\|"public", password?, viewers?, ...}` | Play Rooms settings; a public room is listed on the hub (never with an address). |
+| `POST /api/join/unblock` `{addr, ...}` | Unblocks someone the room blocked. |
+| `POST /api/join/ready` `{addr, ...}` | The ready check. |
+| `POST /api/join/playing` `{addr}` | The host plays again after the session ended: guests come back with their token. |
+| `POST /api/join/settings` `{hub_url?, page_base?, stun?, upnp?, port?, internet_invites?, video_track?, ...}` | Play Together settings, kept in the data folder. |
+| `POST /api/join/comms` · `/mute` · `/chat` · `/voice` | Who may chat and talk, a guest's mute, the host's chat line and microphone. |
+| `GET /api/join/history` · `POST /api/join/history/forget` | Recent players (names only, the host's list). |
+| `GET /api/join/friends` · `POST /api/join/friends/forget` | Play again: friends who may ask again with their pass (the host still decides). |
+| `GET /api/join/routes?addr=` | Each guest's way here (home network, direct, relayed) and its health. |
+| `GET /api/join/netcheck` | The connection check for internet play (read only). |
+| `GET /api/join/hub-status` | Whether the rooms hub answers and takes this engine. |
+| `GET /api/join/rooms` · `/rooms/status` · `/rooms/art` · `/rooms/find?k=` · `/rooms/{id}/preview` | The hub's room list and lookups, through this engine. |
+| `GET /api/join/preview` | A room's preview for a guest (what the host chose to show). |
+| `GET /api/join/test-guest` · `POST /api/join/test-guest` · `/act` · `/stop` | A test guest this engine runs for a local script or agent (this computer only): joins with a link, watches, asks for the controller, presses buttons, leaves. |
+| `GET /join` · `/join/lang/{name}` | The guest page and its languages. |
+| `GET /api/join/ws` | The guest's socket: `{"hello": {"invite"\|"code"\|"resume", "name", "role"?: "viewer"}}`, then `{"stage": "asking"\|"joined"\|"refused", ...}`, the session's picture and sound as binary `[kind][payload]` (0 video header, 1 H.264 access unit, 7 the same with the engine's time, 3 audio header, 4 Opus), `{"status": ...}` each second, and the guest's controller as binary pad frames. |
+| `GET /api/join/signal` · `/api/join/probe` · `/api/join/relay` | Signalling straight to this engine, the checks socket, and a relay for an app joining a friend's room. |
+
+**Phones as controllers** (`/pad`, `GET /api/pad/ws`): the host opens a link (`POST
+/api/ps4/rp/pad-link {open: true}`, `GET /api/ps4/rp/pad-link` for its QR link and the phones),
+lets each phone in (`/decide`), gives or takes the controller (`/control`), removes one (`/kick`),
+and may allow phones over the internet (`/internet`). A phone's controller is merged into the
+session's one controller. A PS4 session takes no keyboard or mouse from a phone
+(`{"kbm_caps": {"reason": "not_on_ps4"}}`).
+
+While friends are in, `POST /api/ps4/rp/stop` answers 409 `{"error": "friends_playing",
+"friends": [...]}` unless it carries `"confirm_friends": true` (or the header
+`X-Confirm-Friends: 1`); the app page's `{"stop": true}` gets `{"stage": "confirm_friends", ...}`
+and stops with `{"stop": true, "confirm_friends": true}`.
+
 ## Go live and the live feed
 
 **Not tried on a PS4 yet.** The running Remote Play session sent on: to OBS or any player as
