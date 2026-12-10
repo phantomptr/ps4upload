@@ -2864,6 +2864,38 @@ async fn a_save_backup_keeps_only_what_it_read_and_restores_only_its_own_game() 
     assert_eq!((code, v["reason"].as_str()), (400, Some("wrong_title")));
 }
 
+/// A user whose saves cannot be listed fails the backup, rather than being left out of one that
+/// says it went well; a user with no saves at all is fine.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_backup_never_leaves_a_user_out_quietly() {
+    let node = TestNode::start().await;
+    let save = "/user/home/10c8cf6e/savedata/CUSA00001";
+    node.put(&format!("{save}/sdimg_SAVE0"), data(3000));
+    node.put(&format!("{save}/SAVE0.bin"), data(96));
+    node.put("/user/home/10c8cf6f/nothing.txt", b"x".to_vec());
+    let a = start(state(Some(node.client.clone()))).await;
+    let backup = || {
+        let dest = node.scratch().join("b");
+        body(json!({"addr": "127.0.0.1", "title_id": "CUSA00001", "dest": dest}))
+    };
+    let (code, v) = req(a, "POST", "/api/ps4/saves/backup", &backup()).await;
+    assert_eq!(code, 200, "{v}");
+    // A list that fails (here: it is not a folder).
+    node.put("/user/home/10c8cf6a/savedata", b"x".to_vec());
+    let (code, v) = req(a, "POST", "/api/ps4/saves/backup", &backup()).await;
+    assert_eq!(code, 422, "{v}");
+    req(
+        a,
+        "POST",
+        "/api/ps4/saves/auto",
+        &body(json!({"dir": node.scratch().join("b"), "add_console": "127.0.0.1"})),
+    )
+    .await;
+    let last = auto_pass(a).await;
+    assert!(last["error"].is_string(), "{last}");
+    assert_eq!(last["backed_up"], json!([]));
+}
+
 /// A backup counts its files and bytes as it goes, for the Saves screen's progress line; the
 /// progress route says nothing runs once it is over.
 #[tokio::test(flavor = "multi_thread")]

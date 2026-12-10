@@ -618,8 +618,10 @@ async fn list_saves(
             continue;
         }
         let root = format!("{}/{}/savedata", saves::HOME, user.name);
-        let Ok(titles) = ls(c, addr, &root).await else {
-            continue;
+        let titles = match ls(c, addr, &root).await {
+            Ok(t) => t,
+            Err(e) if crate::is_missing(&e) => continue,
+            Err(e) => return Err(e),
         };
         for t in titles {
             if t.kind != ps4upload_ava1::gen::ENTRY_DIR || !crate::games::title_id_ok(&t.name) {
