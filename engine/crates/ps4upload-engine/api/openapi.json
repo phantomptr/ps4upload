@@ -1125,6 +1125,46 @@
         },
         "type": "object"
       },
+      "Entry": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "at_ms": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "method": {
+            "type": "string"
+          },
+          "ms": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "path": {
+            "type": "string"
+          },
+          "status": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "via": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "at_ms",
+          "method",
+          "path",
+          "via",
+          "status",
+          "ms"
+        ],
+        "type": "object"
+      },
       "Error": {
         "description": "Every failure of an /api/ route.",
         "properties": {
@@ -2237,6 +2277,36 @@
         "required": [
           "addr"
         ],
+        "type": "object"
+      },
+      "NameBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "drive_id": {
+            "description": "The drive's `drive_id`; empty for one without an id, with its `path`.",
+            "type": "string"
+          },
+          "name": {
+            "description": "The name (at most 40 characters); empty: forget it.",
+            "type": "string"
+          },
+          "path": {
+            "description": "Where it is mounted (`/mnt/usb0`), for a drive without an id.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "NewTransfer": {
@@ -3371,6 +3441,13 @@
               "string",
               "null"
             ]
+          },
+          "via": {
+            "description": "`nexhen`: the PS4's own installer could not be used, so nexHEN's did it.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -3438,6 +3515,14 @@
           "complete": {
             "description": "Both files are there.",
             "type": "boolean"
+          },
+          "mtime": {
+            "description": "When it last changed (Unix seconds): the newer of its two files. The key can keep the date\nthe save was first made.",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "name": {
             "description": "The save's name (`Settings` for `sdimg_Settings` + `Settings.bin`).",
@@ -4448,6 +4533,14 @@
       },
       "TitleSaves": {
         "properties": {
+          "mtime": {
+            "description": "When the newest of them last changed.",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "saves": {
             "items": {
               "$ref": "#/components/schemas/Save"
@@ -4958,46 +5051,6 @@
         },
         "type": "object"
       },
-      "engine.audit.Entry": {
-        "properties": {
-          "addr": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "at_ms": {
-            "minimum": 0,
-            "type": "integer"
-          },
-          "method": {
-            "type": "string"
-          },
-          "ms": {
-            "minimum": 0,
-            "type": "integer"
-          },
-          "path": {
-            "type": "string"
-          },
-          "status": {
-            "minimum": 0,
-            "type": "integer"
-          },
-          "via": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "at_ms",
-          "method",
-          "path",
-          "via",
-          "status",
-          "ms"
-        ],
-        "type": "object"
-      },
       "engine.cheat_repos.DownloadBody": {
         "properties": {
           "addr": {
@@ -5023,41 +5076,6 @@
             ]
           }
         },
-        "type": "object"
-      },
-      "engine.cheat_repos.Entry": {
-        "description": "One file a repository has.",
-        "properties": {
-          "filename": {
-            "type": "string"
-          },
-          "format": {
-            "description": "\"json\" | \"shn\" | \"mc4\"",
-            "type": "string"
-          },
-          "game_title": {
-            "description": "The game's name from the index (\"\" for a repository listed through its tree).",
-            "type": "string"
-          },
-          "game_version": {
-            "description": "The game version the file is for (\"01.07\"); \"\" when its name does not say.",
-            "type": "string"
-          },
-          "repo_id": {
-            "type": "string"
-          },
-          "title_id": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "filename",
-          "game_title",
-          "format",
-          "repo_id",
-          "title_id",
-          "game_version"
-        ],
         "type": "object"
       },
       "engine.cheats.AddBody": {
@@ -5780,6 +5798,12 @@
               "null"
             ]
           },
+          "notice": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
           "remove_console": {
             "type": [
               "string",
@@ -5988,7 +6012,7 @@
                   "properties": {
                     "entries": {
                       "items": {
-                        "$ref": "#/components/schemas/engine.audit.Entry"
+                        "$ref": "#/components/schemas/Entry"
                       },
                       "type": "array"
                     }
@@ -10221,25 +10245,7 @@
               "application/json": {
                 "schema": {
                   "properties": {
-                    "entries": {
-                      "maxItems": 2,
-                      "minItems": 2,
-                      "prefixItems": [
-                        {
-                          "items": {
-                            "$ref": "#/components/schemas/engine.cheat_repos.Entry"
-                          },
-                          "type": "array"
-                        },
-                        {
-                          "items": {
-                            "type": "string"
-                          },
-                          "type": "array"
-                        }
-                      ],
-                      "type": "array"
-                    },
+                    "entries": {},
                     "parent": {
                       "type": "string"
                     },
@@ -12675,6 +12681,73 @@
         }
       }
     },
+    "/api/ps4/addon/uninstall": {
+      "get": {
+        "description": "`GET /api/ps4/addon/uninstall?addr=` → `{available: false, why}`: whether one add-on can be\ndeleted from the PS4. Not yet on any: the PS4's installer library has a call for it, but what it\ntakes is not documented, and a wrong guess could delete more than was asked.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "available": {
+                      "type": "boolean"
+                    },
+                    "why": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Whether one add-on can be deleted from a PS4",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/ps4/apps/launch": {
       "post": {
         "description": "`POST /api/ps4/apps/launch {addr, title_id}` → `{ok:true, app_id}`; 403 `experimental_off`\nunless Settings › Experimental turned it on.",
@@ -14026,6 +14099,81 @@
         "x-ps4upload": {
           "access": "loopback",
           "response_schema": "none"
+        }
+      }
+    },
+    "/api/ps4/drive-name": {
+      "put": {
+        "description": "`PUT /api/ps4/drive-name {addr, drive_id, name, path?}` → `{ok:true, drive_id, name}`: names\nthe drive with that id (`drive_id` in `GET /api/ps4/volumes`); an empty `name` forgets it. For a\ndrive without an id send `drive_id` empty and its `path`: a small hidden file is put at the top\nof the drive, and the name is kept under what it holds.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NameBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "drive_id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error",
+            "description": "Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Name one of a PS4's drives",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
         }
       }
     },
@@ -16251,7 +16399,7 @@
     },
     "/api/ps4/install": {
       "post": {
-        "description": "`POST /api/ps4/install {addr, path}` → `{ok:true, task, content_id, title_id, type, size,\npatch}`; the PS4 says no: 409 `refused` (code 0x80990088: already installed).",
+        "description": "`POST /api/ps4/install {addr, path}` → `{ok:true, task, content_id, title_id, type, size,\npatch}`; the PS4 says no: 409 `refused` (code 0x80990088: already installed). A PS4 whose own\ninstaller cannot be used installs it through nexHEN's when that runs: the same answer, with\n`via: \"nexhen\"`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -16267,15 +16415,33 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "properties": {
-                    "op": {
-                      "type": "string"
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "op": {
+                          "type": "string"
+                        },
+                        "path": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
                     },
-                    "path": {
-                      "type": "string"
+                    {
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "task": {
+                          "type": "integer"
+                        },
+                        "via": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
                     }
-                  },
-                  "type": "object"
+                  ]
                 }
               }
             },
@@ -16369,10 +16535,28 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "properties": {
-                    "task": {}
-                  },
-                  "type": "object"
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "task": {}
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "task": {
+                          "type": "integer"
+                        },
+                        "unregistered": {
+                          "type": "boolean"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
                 }
               }
             },
@@ -16794,7 +16978,7 @@
     },
     "/api/ps4/install/status": {
       "get": {
-        "description": "`GET /api/ps4/install/status?addr=&task=` → `{ok:true, task, transferred, length, error,\nrest_sec, preparing, local_copy}`.",
+        "description": "`GET /api/ps4/install/status?addr=&task=` → `{ok:true, task, transferred, length, error,\nrest_sec, preparing, local_copy}`. An install nexHEN's installer took also says `via: \"nexhen\"`,\nand `message` when it failed.",
         "parameters": [
           {
             "in": "query",
@@ -16929,10 +17113,23 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "task": {
+                      "type": "integer"
+                    },
+                    "via": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
               }
             },
-            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+            "description": "Success."
           },
           "400": {
             "$ref": "#/components/responses/Error",
@@ -16946,9 +17143,17 @@
             "$ref": "#/components/responses/Error",
             "description": "Not found"
           },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Engine error"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not implemented"
           },
           "502": {
             "$ref": "#/components/responses/Error",
@@ -16974,7 +17179,7 @@
             "name": "addr",
             "required": true
           },
-          "response_schema": "json-unknown"
+          "response_schema": "literal"
         }
       }
     },
@@ -17445,7 +17650,7 @@
     },
     "/api/ps4/net/ports": {
       "get": {
-        "description": "`GET /api/ps4/net/ports?addr=` → `{ports:[{port, proto: \"tcp\"|\"udp\"}], checked:[ports],\ncomplete, elapsed_ms}`: which of a fixed list of ports that matter for PS4 homebrew and this\napp (FTP, SSH, web, Remote Play, the payload loaders, debug servers, the helper) something on\nthe PS4 holds, found by the helper trying to bind each one (nothing is connected to or sent).",
+        "description": "`GET /api/ps4/net/ports?addr=` → `{ports:[{port, proto: \"tcp\"|\"udp\"}], checked:[ports],\ncomplete, elapsed_ms, names}`: which of a fixed list of ports that matter for PS4 homebrew and this\napp (FTP, SSH, web, Remote Play, the payload loaders, debug servers, the helper) something on\nthe PS4 holds, found by the helper trying to bind each one (nothing is connected to or sent).\n`names` says what holds a port several tools use, by its number, when that can be told:\n`{\"9028\": \"nexHEN\"}` or `\"Homebrew enabler\"` (only nexHEN's installer, on 12800, is asked).",
         "parameters": [
           {
             "in": "query",
@@ -17474,6 +17679,7 @@
                       "type": "boolean"
                     },
                     "elapsed_ms": {},
+                    "names": {},
                     "ports": {}
                   },
                   "type": "object"
@@ -21534,7 +21740,7 @@
     },
     "/api/ps4/saves": {
       "get": {
-        "description": "`GET /api/ps4/saves?addr=` → `{\"titles\":[{user, title_id, size, saves:[{name, size, complete}]}]}`.",
+        "description": "`GET /api/ps4/saves?addr=` → `{\"titles\":[{user, title_id, size, mtime?, saves:[{name, size, complete,\nmtime?}]}]}` (`mtime`: when it last changed, Unix seconds).",
         "parameters": [
           {
             "in": "query",
@@ -21601,7 +21807,7 @@
     },
     "/api/ps4/saves/auto": {
       "get": {
-        "description": "`GET /api/ps4/saves/auto` → `{settings:{enabled, dir, keep, interval_minutes, when_seen,\nconsoles}, dir, consoles:[{addr, running, last_pass_ms, next_pass_ms, last:{at_ms, backed_up,\nunchanged, waiting, error?, reason?}, games_known}]}`: the automatic save backups and how the\nlast pass for each PS4 went.",
+        "description": "`GET /api/ps4/saves/auto` → `{settings:{enabled, dir, keep, interval_minutes, when_seen,\nnotice, consoles}, dir, consoles:[{addr, running, last_pass_ms, next_pass_ms, last:{at_ms, backed_up,\nunchanged, waiting, error?, reason?}, games_known}]}`: the automatic save backups and how the\nlast pass for each PS4 went.",
         "responses": {
           "200": {
             "content": {
@@ -21630,7 +21836,7 @@
         }
       },
       "post": {
-        "description": "`POST /api/ps4/saves/auto {enabled?, dir?, keep?, interval_minutes?, when_seen?, consoles?,\nadd_console?, remove_console?}` → the same as `GET`. Fields left out stay as they are. `keep` is\n1 to 50, `interval_minutes` 15 to 10080; a `dir` that can't be made: 400 `bad_request`.",
+        "description": "`POST /api/ps4/saves/auto {enabled?, dir?, keep?, interval_minutes?, when_seen?,\nnotice?, consoles?, add_console?, remove_console?}` → the same as `GET`. Fields left out stay as they are. `keep` is\n1 to 50, `interval_minutes` 15 to 10080; a `dir` that can't be made: 400 `bad_request`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -22779,7 +22985,7 @@
     },
     "/api/ps4/temps": {
       "get": {
-        "description": "`GET /api/ps4/temps?addr=` → `{ok:true, cpu, soc}` (Celsius; null when the PS4 does not say).",
+        "description": "`GET /api/ps4/temps?addr=` → `{ok:true, cpu, soc, cpu_usage_pct}`: Celsius, and how busy the\nprocessor was since the look before in percent (null when the PS4 does not say, and for the\nusage at the first look; a helper from before it leaves it out). Cheap: fine to poll.",
         "parameters": [
           {
             "in": "query",
@@ -24037,7 +24243,7 @@
     },
     "/api/ps4/volumes": {
       "get": {
-        "description": "`GET /api/ps4/volumes?addr=` → `{ok:true, volumes:[{path, fs, total, free, writable, device}]}`.",
+        "description": "`GET /api/ps4/volumes?addr=` → `{ok:true, volumes:[{path, fs, total, free, writable, device,\ndrive, drive_id, drive_id_why, drive_name?}]}`: every mounted partition. `drive` is the disk it is\non (`da1`: the same for the partitions of one drive), `drive_id` the drive's own id (empty when\nit can't be told apart), `drive_id_why` what the helper tried to find it (USB and extended\nstorage), `drive_name` the name the user gave it (`PUT /api/ps4/drive-name`). A helper from\nbefore them leaves the new fields out.",
         "parameters": [
           {
             "in": "query",
@@ -24070,10 +24276,13 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "properties": {},
+                  "type": "object"
+                }
               }
             },
-            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+            "description": "Success."
           },
           "400": {
             "$ref": "#/components/responses/Error",
@@ -24141,7 +24350,7 @@
             "name": "addr",
             "required": false
           },
-          "response_schema": "json-unknown"
+          "response_schema": "literal"
         }
       }
     },

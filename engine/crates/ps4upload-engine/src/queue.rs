@@ -1051,7 +1051,10 @@ impl Queue {
                 return End {
                     ps4_code: Some(code.to_string()),
                     ..End::failed(
-                        &format!("the PS4 stopped the install (code {code})"),
+                        &s.get("message").and_then(Value::as_str).map_or_else(
+                            || format!("the PS4 stopped the install (code {code})"),
+                            String::from,
+                        ),
                         "install_failed",
                     )
                 };

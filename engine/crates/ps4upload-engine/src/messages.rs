@@ -173,20 +173,25 @@ pub fn install_status_seen(st: &AppState, addr: &str, task: i64, status: &Value)
         return;
     };
     let addr = addr.to_string();
-    tokio::spawn(async move {
-        let body = json!({ "text": text }).to_string();
-        if let Err(e) = client
-            .call(
-                &addr,
-                gen::METHOD_TOAST_SEND,
-                body.as_bytes(),
-                ps4upload_ava1::CALL_TIMEOUT,
-            )
-            .await
-        {
-            ps4upload_core::clog!(Debug, "install", "end message not shown: {e}");
-        }
-    });
+    tokio::spawn(async move { show(&client, &addr, &text).await });
+}
+
+/// A notification on the PS4's screen from the engine itself. One that cannot be shown is only
+/// logged: the work it tells of is done either way.
+pub async fn show(client: &ps4upload_ava1::Client, addr: &str, text: &str) {
+    let Some(text) = toast_text(text) else { return };
+    let body = json!({ "text": text }).to_string();
+    if let Err(e) = client
+        .call(
+            addr,
+            gen::METHOD_TOAST_SEND,
+            body.as_bytes(),
+            ps4upload_ava1::CALL_TIMEOUT,
+        )
+        .await
+    {
+        ps4upload_core::clog!(Debug, "messages", "not shown on {addr}: {e}");
+    }
 }
 
 #[cfg(test)]

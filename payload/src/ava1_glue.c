@@ -439,11 +439,23 @@ static long long mono_ms(void) {
     return (long long)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
 }
 
+int ava1_payload_sony_busy(void) { return apps_sony_busy() || install_sony_busy(); }
+
 void ava1_payload_stop(int wait_ms) {
     long long end;
     ava1_server_stop();
     end = mono_ms() + wait_ms;
     while ((ava1_server_conns() > 0 || ava1_server_rpc_inflight() > 0) && mono_ms() < end) usleep(10000);
+    /* A console call in flight (a game launch, an installer call) is waited out: leaving in the
+     * middle of one can take the PS4 down. */
+    if (ava1_payload_sony_busy() && ava1_server_rpc_inflight() > 0) {
+        start_trace("STOP waits for a console call to finish");
+        end = mono_ms() + STOP_SONY_WAIT_MS;
+        while (ava1_server_rpc_inflight() > 0 && ava1_payload_sony_busy() && mono_ms() < end) usleep(10000);
+        /* its answer, then the worker is done */
+        end = mono_ms() + 500;
+        while (ava1_server_rpc_inflight() > 0 && mono_ms() < end) usleep(10000);
+    }
     vpad_console_stop(); /* every guest pad off the console before the helper goes */
     if (!g_data_on) return;
     if (ava1_server_rpc_inflight() > 0) {

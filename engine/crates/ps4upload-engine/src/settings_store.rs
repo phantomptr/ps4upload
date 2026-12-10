@@ -85,6 +85,10 @@ pub static MINION: Spec = Spec {
     what: "Minion settings",
     migrations: &[V1],
 };
+pub static DRIVE_NAMES: Spec = Spec {
+    what: "drive names",
+    migrations: &[V1],
+};
 pub static COLLECTION: Spec = Spec {
     what: "collection settings",
     migrations: &[V1],
@@ -145,13 +149,43 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
     written
 }
 
+/// Puts a file that cannot be read aside as `<file>.bad` (an older one there goes), so the
+/// settings start fresh, are saved again, and what was in it is not lost.
+pub fn set_aside(path: &Path, why: &str) {
+    let mut name = path.file_name().unwrap_or_default().to_os_string();
+    name.push(".bad");
+    let bad = path.with_file_name(name);
+    let _ = std::fs::remove_file(&bad); // Windows does not rename over a file
+    match std::fs::rename(path, &bad) {
+        Ok(()) => ps4upload_core::clog!(
+            Warn,
+            "settings",
+            "{} is damaged ({why}): kept as {}, starting fresh",
+            path.display(),
+            bad.display()
+        ),
+        Err(e) => ps4upload_core::clog!(
+            Warn,
+            "settings",
+            "{} is damaged ({why}) and could not be set aside: {e}",
+            path.display()
+        ),
+    }
+}
+
 /// The file's object as JSON bytes, at this build's version and without the version key. A file
-/// that is not a JSON object comes back as it is (its reader decides what to do with it). Errors
-/// are reading errors (a missing file is `NotFound`, as `std::fs::read`).
+/// that is not JSON (cut short, say) is set aside ([`set_aside`]) and reads as missing; JSON that
+/// is not an object comes back as it is (its reader decides what to do with it). Errors are
+/// reading errors (a missing file is `NotFound`, as `std::fs::read`).
 pub fn read(path: &Path, spec: &Spec) -> io::Result<Vec<u8>> {
     let bytes = std::fs::read(path)?;
-    let Ok(Value::Object(map)) = serde_json::from_slice::<Value>(&bytes) else {
-        return Ok(bytes);
+    let map = match serde_json::from_slice::<Value>(&bytes) {
+        Ok(Value::Object(map)) => map,
+        Ok(_) => return Ok(bytes),
+        Err(e) => {
+            set_aside(path, &e.to_string());
+            return Err(io::Error::from(io::ErrorKind::NotFound));
+        }
     };
     let (map, version, migrated) = match migrate(spec, map) {
         Ok(v) => v,
@@ -219,6 +253,7 @@ pub fn backed_up() -> Vec<(&'static str, &'static Spec)> {
         (crate::fan::FILE, &FAN),
         (crate::saves_auto::FILE, &SAVES_AUTO),
         (crate::collection::SETTINGS_FILE, &COLLECTION),
+        (crate::drive_names::FILE, &DRIVE_NAMES),
     ]
 }
 
@@ -398,8 +433,16 @@ mod tests {
         .is_err());
         let dir = tmp("damaged");
         let f = dir.join("y.json");
-        std::fs::write(&f, b"not json").unwrap();
-        assert_eq!(read(&f, &TWO).unwrap(), b"not json");
+        // A damaged one is set aside and reads as missing; nothing in it is lost.
+        std::fs::write(&f, b"{\"dir\":\"/ba").unwrap();
+        assert_eq!(read(&f, &TWO).unwrap_err().kind(), io::ErrorKind::NotFound);
+        assert!(!f.exists());
+        let mut bad = f.file_name().unwrap().to_os_string();
+        bad.push(".bad");
+        assert_eq!(
+            std::fs::read(f.with_file_name(bad)).unwrap(),
+            b"{\"dir\":\"/ba"
+        );
         assert_eq!(
             read(&dir.join("none.json"), &TWO).unwrap_err().kind(),
             io::ErrorKind::NotFound

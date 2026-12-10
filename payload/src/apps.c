@@ -18,17 +18,22 @@
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/mount.h>
 #include <sys/param.h>
 #include <sys/sysctl.h>
 #include <sys/time.h>
 #include <sys/ucred.h>
+#include <time.h>
 #include <unistd.h>
 
+#include "cpu_usage.h"
+#include "drive_ids.h"
 #include "path_policy.h"
 #include "plog.h"
 #include "start_trace.h"
+#include "wake.h"
 
 int sceUserServiceInitialize(void *params);
 int sceUserServiceGetForegroundUser(int32_t *user_id);
@@ -113,6 +118,12 @@ static int foreground_user(void) {
 void apps_sony_lock(void) { pthread_mutex_lock(&g_sony); }
 void apps_sony_unlock(void) { pthread_mutex_unlock(&g_sony); }
 
+int apps_sony_busy(void) {
+    if (pthread_mutex_trylock(&g_sony) != 0) return 1;
+    pthread_mutex_unlock(&g_sony);
+    return 0;
+}
+
 int apps_foreground_user(int32_t *user) {
     int u;
     pthread_mutex_lock(&g_sony);
@@ -192,34 +203,69 @@ static int volume_wanted(const char *on) {
            strncmp(on, "/mnt/ext", 8) == 0;
 }
 
+/* A kernel string as JSON-safe text. */
+static void json_plain(char *s) {
+    for (; *s; s++)
+        if (*s == '"' || *s == '\\' || (unsigned char)*s < 0x20) *s = '?';
+}
+
+#define VOLUMES_MAX 24
+
 int apps_volumes(uint8_t *out, size_t cap, size_t *out_len) {
-    struct statfs *m = NULL;
-    int n = getmntinfo(&m, MNT_NOWAIT), i;
+    struct statfs *all = NULL, *m;
+    drive_mount_t d[VOLUMES_MAX];
+    char (*ids)[DRIVE_ID_MAX];
+    char (*whys)[DRIVE_ID_WHY_MAX];
+    int n = getmntinfo(&all, MNT_NOWAIT), i, k = 0, rc = -1;
     size_t at;
     int w;
-    if (n <= 0 || !m) return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"errno %d\"}", errno);
+    if (n <= 0 || !all) return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"errno %d\"}", errno);
+    m = calloc(VOLUMES_MAX, sizeof *m);
+    ids = calloc(VOLUMES_MAX, sizeof *ids);
+    whys = calloc(VOLUMES_MAX, sizeof *whys);
+    if (!m || !ids || !whys) goto done;
+    for (i = 0; i < n && k < VOLUMES_MAX; i++)
+        if (volume_wanted(all[i].f_mntonname)) m[k++] = all[i];
+    n = k;
+    for (i = 0; i < n; i++) {
+        d[i].on = m[i].f_mntonname;
+        d[i].fstype = m[i].f_fstypename;
+        d[i].from = m[i].f_mntfromname;
+        d[i].fsid0 = (uint32_t)m[i].f_fsid.val[0];
+        d[i].fsid1 = (uint32_t)m[i].f_fsid.val[1];
+        d[i].blocks = (uint64_t)m[i].f_blocks;
+    }
+    drive_ids_for(d, n, ids, whys);
     w = snprintf((char *)out, cap, "{\"ok\":true,\"volumes\":[");
-    if (w < 0 || (size_t)w >= cap) return -1;
+    if (w < 0 || (size_t)w >= cap) goto done;
     at = (size_t)w;
     for (i = 0; i < n; i++) {
         const char *on = m[i].f_mntonname;
         uint64_t bs = (uint64_t)m[i].f_bsize;
-        char inside[MNAMELEN + 8];
-        if (!volume_wanted(on)) continue;
+        char inside[MNAMELEN + 8], disk[32], part[16];
         /* Files can go into it: the helper writes below a drive's root, never the root itself. */
         snprintf(inside, sizeof inside, "%s/x", on);
+        if (drive_id_split_dev(m[i].f_mntfromname, disk, sizeof disk, part, sizeof part) != 0) disk[0] = 0;
+        json_plain(whys[i]);
         w = snprintf((char *)out + at, cap - at,
-                     "%s{\"path\":\"%s\",\"fs\":\"%s\",\"total\":%llu,\"free\":%llu,\"writable\":%s,\"device\":\"%s\"}",
-                     at > 24 ? "," : "", on, m[i].f_fstypename, (unsigned long long)(bs * (uint64_t)m[i].f_blocks),
+                     "%s{\"path\":\"%s\",\"fs\":\"%s\",\"total\":%llu,\"free\":%llu,\"writable\":%s,\"device\":\"%s\","
+                     "\"drive\":\"%s\",\"drive_id\":\"%s\",\"drive_id_why\":\"%s\"}",
+                     i ? "," : "", on, m[i].f_fstypename, (unsigned long long)(bs * (uint64_t)m[i].f_blocks),
                      (unsigned long long)(bs * (uint64_t)m[i].f_bavail),
-                     (m[i].f_flags & MNT_RDONLY) || !path_may_write(inside) ? "false" : "true", m[i].f_mntfromname);
-        if (w < 0 || (size_t)w >= cap - at) return -1;
+                     (m[i].f_flags & MNT_RDONLY) || !path_may_write(inside) ? "false" : "true", m[i].f_mntfromname, disk,
+                     ids[i], whys[i]);
+        if (w < 0 || (size_t)w >= cap - at) goto done;
         at += (size_t)w;
     }
     w = snprintf((char *)out + at, cap - at, "]}");
-    if (w < 0 || (size_t)w >= cap - at) return -1;
+    if (w < 0 || (size_t)w >= cap - at) goto done;
     *out_len = at + (size_t)w;
-    return 0;
+    rc = 0;
+done:
+    free(m);
+    free(ids);
+    free(whys);
+    return rc;
 }
 
 int apps_power(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len) {
@@ -227,6 +273,7 @@ int apps_power(const char *body, size_t len, uint8_t *out, size_t cap, size_t *o
     int rc;
     if (apps_json_str(body, len, "op", op, sizeof op) != 0)
         return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"bad_request\"}");
+    if (strcmp(op, "rest") == 0) wake_note_rest();
     pthread_mutex_lock(&g_sony);
     start_tracef("SONY power %s begin", op);
     if (strcmp(op, "reboot") == 0) rc = sceSystemServiceRequestReboot();
@@ -295,10 +342,63 @@ int apps_hw_info(uint8_t *out, size_t cap, size_t *out_len) {
                  cpus, mem, sdk, up);
 }
 
-/* hw.temps {} -> {ok, cpu, soc} in degrees Celsius (null when the PS4 does not say). Read-only. */
+/* CPU usage (cpu_usage.h): the calls are looked up at run time, so a firmware without them only
+ * answers "unsupported". */
+int sceKernelDlsym(int handle, const char *symbol, void **addr);
+static int (*g_thread_times)(cpuu_thread_time_t *, int *);
+static int (*g_thread_name)(uint32_t, char *);
+
+static int usage_sample(void *ctx, cpuu_thread_time_t *t, int cap, int *count) {
+    (void)ctx;
+    *count = cap;
+    return g_thread_times(t, count);
+}
+static int usage_name(void *ctx, uint32_t tid, char *name) {
+    (void)ctx;
+    return g_thread_name(tid, name);
+}
+static int64_t usage_now_us(void *ctx) {
+    struct timespec ts;
+    (void)ctx;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (int64_t)ts.tv_sec * 1000000 + ts.tv_nsec / 1000;
+}
+/* 0x2001 is libkernel's module on a PS4. */
+static void usage_lookup(void) {
+    static const char *const names[2] = { "sceKernelGetCpuUsage", "sceKernelGetThreadName" };
+    void *p[2] = { NULL, NULL };
+    int i;
+    for (i = 0; i < 2; i++)
+        if (sceKernelDlsym(0x2001, names[i], &p[i]) != 0) p[i] = NULL;
+    memcpy(&g_thread_times, &p[0], sizeof p[0]);
+    memcpy(&g_thread_name, &p[1], sizeof p[1]);
+    start_tracef("SONY cpu usage calls %s", p[0] && p[1] ? "found" : "not found");
+}
+
+/* How busy the CPU was since the last look, in percent, or -1. */
+static int usage_read(void) {
+    static const cpuu_ops_t ops = { usage_sample, usage_name, usage_now_us, NULL };
+    static pthread_once_t once = PTHREAD_ONCE_INIT;
+    static int traced;
+    cpuu_result_t r;
+    int first;
+    (void)pthread_once(&once, usage_lookup);
+    if (!g_thread_times || !g_thread_name) return -1;
+    first = !__atomic_exchange_n(&traced, 1, __ATOMIC_RELAXED);
+    if (first) start_trace("SONY cpu usage begin");
+    (void)cpu_usage_read(&ops, &r);
+    if (first) start_tracef("SONY cpu usage end state=%d", r.state);
+    return r.state == CPUU_OK && r.avg_pct >= 0 && r.avg_pct <= 100 ? r.avg_pct : -1;
+}
+
+/* hw.temps {} -> {ok, cpu, soc, cpu_usage_pct}: degrees Celsius, and how busy the CPU was since the
+ * call before (null when the PS4 does not say, and for the usage the first time). Read-only. */
 int apps_temps(uint8_t *out, size_t cap, size_t *out_len) {
     int cpu = -1, soc = -1, rc_cpu, rc_soc;
     char cpu_s[12], soc_s[12];
+    char use_s[12] = "null";
+    int usage = usage_read(); /* before the lock: it touches nothing the lock guards */
+    if (usage >= 0) snprintf(use_s, sizeof use_s, "%d", usage);
     pthread_mutex_lock(&g_sony);
     rc_cpu = sceKernelGetCpuTemperature(&cpu);
     rc_soc = sceKernelGetSocSensorTemperature(0, &soc);
@@ -308,5 +408,5 @@ int apps_temps(uint8_t *out, size_t cap, size_t *out_len) {
     else snprintf(cpu_s, sizeof cpu_s, "null");
     if (rc_soc == 0 && soc > 0 && soc < 150) snprintf(soc_s, sizeof soc_s, "%d", soc);
     else snprintf(soc_s, sizeof soc_s, "null");
-    return reply(out, cap, out_len, "{\"ok\":true,\"cpu\":%s,\"soc\":%s}", cpu_s, soc_s);
+    return reply(out, cap, out_len, "{\"ok\":true,\"cpu\":%s,\"soc\":%s,\"cpu_usage_pct\":%s}", cpu_s, soc_s, use_s);
 }

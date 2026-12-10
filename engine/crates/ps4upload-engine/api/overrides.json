@@ -76,6 +76,8 @@
  },
  "routes": {
   "DELETE /api/payloads/sources/{id}": {"summary": "Forget a payload source and its downloaded copies"},
+  "PUT /api/ps4/drive-name": {"summary": "Name one of a PS4's drives"},
+  "GET /api/ps4/addon/uninstall": {"summary": "Whether one add-on can be deleted from a PS4"},
   "DELETE /api/ps4/rp/forget": { "summary": "Forget the Remote Play pairing with a PS4" },
   "DELETE /api/sources/{id}": {"summary": "Forget a saved source"},
   "DELETE /api/stream/destinations/{id}": { "summary": "Forget a Go live destination and its stream key" },

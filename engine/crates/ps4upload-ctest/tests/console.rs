@@ -140,6 +140,8 @@ async fn temperatures_and_their_absence() {
     assert_eq!(r["ok"], true, "{r}");
     assert_eq!(r["cpu"], 61);
     assert_eq!(r["soc"], 55);
+    // The fake PS4 has no usage calls: it says so, and the temperatures still read.
+    assert_eq!(r.get("cpu_usage_pct"), Some(&Value::Null), "{r}");
     unsafe { ffi::ctest_set_temps(0, 0, -1) };
     let r = text(&c, gen::METHOD_HW_TEMPS, Value::Null).await.unwrap();
     unsafe { ffi::ctest_set_temps(52, 48, 0) };
@@ -166,6 +168,18 @@ async fn volumes_lists_the_drives_a_user_cares_about() {
     assert_eq!(usb["free"], 3_000_000u64 * 32768);
     assert_eq!(usb["writable"], true);
     assert_eq!(usb["device"], "/dev/da1s1");
+    // Which drive it is: the partitions of one share `drive`. This computer has no such disk and
+    // no marker file, so it gets no id, and the helper says what it tried.
+    assert_eq!(usb["drive"], "da1");
+    assert_eq!(vols[0]["drive_id"], "internal");
+    assert_eq!(usb["drive_id"], "", "{usb}");
+    assert!(
+        usb["drive_id_why"].as_str().unwrap().contains("mark:"),
+        "{usb}"
+    );
+    // Asked again: only the marker is looked at, and the answer stands.
+    let again = text(&c, gen::METHOD_FS_VOLUMES, Value::Null).await.unwrap();
+    assert_eq!(again["volumes"][1]["drive_id_why"], usb["drive_id_why"]);
 }
 
 #[tokio::test(flavor = "multi_thread")]
