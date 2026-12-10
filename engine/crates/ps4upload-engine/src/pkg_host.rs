@@ -129,7 +129,7 @@ impl PkgHost {
     /// Registers a package from anywhere and returns its token.
     pub fn register_src(&self, src: Src, size: u64) -> String {
         let mut t = [0u8; 16];
-        getrandom_fill(&mut t);
+        getrandom::fill(&mut t).expect("system random");
         let token: String = t.iter().map(|b| format!("{b:02x}")).collect();
         let mut e = self.entries.lock().unwrap();
         e.retain(|_, v| v.last.elapsed() < IDLE_LIMIT);
@@ -192,29 +192,6 @@ impl PkgHost {
         ps4upload_core::clog!(Info, "install", "package server listening on port {p}");
         *port = Some(p);
         Ok(p)
-    }
-}
-
-fn getrandom_fill(buf: &mut [u8]) {
-    // /dev/urandom on macOS/Linux; elsewhere a time+address mix (Windows has no /dev/urandom).
-    use std::io::Read;
-    if let Ok(mut f) = std::fs::File::open("/dev/urandom") {
-        if f.read_exact(buf).is_ok() {
-            return;
-        }
-    }
-    let mut x = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0) as u64
-        ^ (buf.as_ptr() as u64);
-    for b in buf.iter_mut() {
-        // splitmix64
-        x = x.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        let mut z = x;
-        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        *b = (z ^ (z >> 31)) as u8;
     }
 }
 

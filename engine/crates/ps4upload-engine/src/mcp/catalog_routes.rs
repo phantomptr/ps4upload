@@ -61,6 +61,12 @@ pub(crate) fn reaches_minion_settings(path: &str) -> bool {
     reaches(path, crate::minion::ROUTE)
 }
 
+/// `path` names a route only this computer may call ([`crate::net::STRICT_LOCAL`]), however it is
+/// written.
+pub(crate) fn reaches_strict_local(path: &str) -> bool {
+    crate::net::STRICT_LOCAL.iter().any(|r| reaches(path, r))
+}
+
 fn reaches(path: &str, route: &str) -> bool {
     let plain = plain_path(path);
     plain == route

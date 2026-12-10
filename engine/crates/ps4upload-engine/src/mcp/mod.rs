@@ -119,6 +119,15 @@ impl McpState {
                  decide, in the app under Settings."
             ));
         }
+        // The engine's guard stands in front of `/mcp`, not of the API a tool calls: what it keeps
+        // to this computer is kept here too.
+        if catalog_routes::reaches_strict_local(path)
+            && !caller.peer.ip().to_canonical().is_loopback()
+        {
+            return Err(format!(
+                "{label} is refused: only the computer the engine runs on may use this route."
+            ));
+        }
         let mut builder = Request::builder()
             .method(method)
             .uri(with_query(path, query))

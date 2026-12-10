@@ -9544,7 +9544,7 @@
           },
           "403": {
             "$ref": "#/components/responses/Error",
-            "description": "Refused by the engine's address, Origin or Host guards."
+            "description": "Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/Error",
@@ -9632,7 +9632,7 @@
           },
           "403": {
             "$ref": "#/components/responses/Error",
-            "description": "Refused by the engine's address, Origin or Host guards."
+            "description": "Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/Error",
@@ -9852,7 +9852,7 @@
           },
           "403": {
             "$ref": "#/components/responses/Error",
-            "description": "Refused by the engine's address, Origin or Host guards."
+            "description": "Forbidden"
           },
           "500": {
             "$ref": "#/components/responses/Error",

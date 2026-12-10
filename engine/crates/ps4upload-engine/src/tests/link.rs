@@ -93,12 +93,35 @@ async fn a_link_goes_through_the_api_checks() {
     let w = web(true).await;
     let a = start(state(None)).await;
     let url = format!("http://{w}/re2.pkg");
+    // A picture on another site's page: only of a package the app looked at.
+    let picture = |path: String| async move {
+        let mut s = tokio::net::TcpStream::connect(a).await.unwrap();
+        s.write_all(
+            format!(
+                "GET {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nSec-Fetch-Site: cross-site\r\n\
+                 Sec-Fetch-Dest: image\r\nConnection: close\r\n\r\n"
+            )
+            .as_bytes(),
+        )
+        .await
+        .unwrap();
+        let mut out = Vec::new();
+        s.read_to_end(&mut out).await.unwrap();
+        String::from_utf8_lossy(&out[..out.len().min(15)]).into_owned()
+    };
+    let icon = format!("/api/library/package/icon?path={url}");
+    assert!(picture(icon.clone()).await.contains(" 403"));
+    assert!(picture(format!("/api/library/package?path={url}"))
+        .await
+        .contains(" 403"));
     let (code, v) = req(a, "GET", &format!("/api/library/package?path={url}"), b"").await;
     assert_eq!(
         (code, v["title"].as_str()),
         (200, Some("Resident Evil 2")),
         "{v}"
     );
+    let line = picture(icon).await;
+    assert!(!line.contains(" 403"), "{line}");
     let (code, v) = req(
         a,
         "POST",

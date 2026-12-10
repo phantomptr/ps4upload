@@ -260,9 +260,19 @@ async fn tree(
     Ok(Some(out))
 }
 
-/// The local path of PS4 path `p` below `base` (absolute names kept, made relative).
-fn local_of(base: &Path, p: &str) -> PathBuf {
-    base.join(p.trim_start_matches('/'))
+/// The local path of PS4 path `p` below `base` (absolute names kept, made relative); an error for
+/// one with a name this computer would read as a path of its own.
+fn local_of(base: &Path, p: &str) -> Result<PathBuf, String> {
+    let mut at = base.to_path_buf();
+    for name in p.split('/').filter(|n| !n.is_empty()) {
+        at = crate::sources::path::local_join(&at, name).map_err(|e| e.to_string())?;
+    }
+    Ok(at)
+}
+
+/// Copies PS4 file `from` to its place below `base`.
+async fn copy_to(c: &Client, addr: &str, from: &str, base: &Path) -> Result<u64, String> {
+    copy(c, addr, from, &local_of(base, from)?).await
 }
 
 async fn run(
@@ -352,7 +362,7 @@ async fn run(
     update(id, |j| j.step = "system");
     for f in SYSTEM_FILES {
         stop()?;
-        match copy(c, addr, f, &local_of(&folder.join("system"), f)).await {
+        match copy_to(c, addr, f, &folder.join("system")).await {
             Ok(n) => update(id, |j| {
                 j.files += 1;
                 j.bytes += n;
@@ -366,7 +376,7 @@ async fn run(
             Ok(Some(files)) => {
                 for (p, _) in files {
                     stop()?;
-                    match copy(c, addr, &p, &local_of(&folder.join("system"), &p)).await {
+                    match copy_to(c, addr, &p, &folder.join("system")).await {
                         Ok(n) => update(id, |j| {
                             j.files += 1;
                             j.bytes += n;
@@ -435,6 +445,16 @@ pub fn checklist(manifest: &Value) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_ps4_path_stays_in_the_backups_folder() {
+        let base = Path::new("backup");
+        assert_eq!(
+            local_of(base, "/system_data/priv/app.db").unwrap(),
+            base.join("system_data").join("priv").join("app.db")
+        );
+        assert!(local_of(base, "/user/../../x").is_err());
+    }
 
     #[test]
     fn backups_that_ended_long_ago_are_forgotten() {

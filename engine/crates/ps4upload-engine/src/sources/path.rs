@@ -93,10 +93,14 @@ fn valid_id(id: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
-/// A name: no `/` or NUL, and no `..` hidden behind a backslash (which a Windows server would
-/// read as a separator).
+/// A name: no `/` or NUL, no `..` hidden behind a backslash (which a Windows server would read as
+/// a separator), and not a whole Windows path (`C:\x`, `\\server\x`). A backslash or a colon
+/// inside a name stays a character of it.
 fn check_name(seg: &str) -> Result<(), RemoteError> {
-    if seg.contains(['/', '\0']) || seg.split('\\').any(|p| p == "..") {
+    let b = seg.as_bytes();
+    let whole_path = seg.starts_with('\\')
+        || (b.len() >= 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && b[2] == b'\\');
+    if whole_path || seg.contains(['/', '\0']) || seg.split('\\').any(|p| p == "..") {
         return Err(RemoteError::BadPath(format!("bad path segment {seg:?}")));
     }
     Ok(())
@@ -123,9 +127,59 @@ fn percent_decode(raw: &str) -> Result<String, RemoteError> {
     String::from_utf8(out).map_err(|_| RemoteError::BadPath(format!("{raw} is not UTF-8")))
 }
 
+/// `dir` + one name from a server, on this computer: the file it names is always directly in
+/// `dir`. What a server lists is its own to choose, and joining a whole path to a folder gives
+/// that path, not one in the folder.
+pub fn local_join(dir: &std::path::Path, name: &str) -> Result<std::path::PathBuf, RemoteError> {
+    if !local_name_ok(name, cfg!(windows)) {
+        return Err(RemoteError::BadPath(format!(
+            "{name:?} cannot be a file name on this computer"
+        )));
+    }
+    Ok(dir.join(name))
+}
+
+/// On Windows `\` separates and `:` ends a drive's letter (or names a file's hidden part).
+fn local_name_ok(name: &str, windows: bool) -> bool {
+    !matches!(name, "" | "." | "..")
+        && !name.contains(['/', '\0'])
+        && !(windows && name.contains(['\\', ':']))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_servers_name_never_leads_out_of_the_folder() {
+        for name in [
+            "C:\\Users\\Public\\x.bat",
+            "c:\\x",
+            "\\\\server\\share\\x",
+            "\\Windows\\x",
+        ] {
+            assert!(join("/games", name).is_err(), "{name}");
+            let there = format!("remote://nas-1/{}", encode_segment(name));
+            assert!(parse(&there).is_err(), "{name}");
+        }
+        // Names people have, also with what Windows would read otherwise.
+        for name in ["a\\b.pkg", "A: the game.pkg", "game (v1:02).pkg"] {
+            assert!(join("/games", name).is_ok(), "{name}");
+        }
+        // On this computer: one plain name.
+        for name in ["", ".", "..", "a/b", "a\0b"] {
+            assert!(!local_name_ok(name, false), "{name:?}");
+            assert!(!local_name_ok(name, true), "{name:?}");
+        }
+        for name in ["C:\\x", "C:x", "\\x", "a\\b.pkg", "a.pkg:hidden"] {
+            assert!(!local_name_ok(name, true), "{name}");
+        }
+        assert!(local_name_ok("a\\b.pkg", false));
+        assert!(local_name_ok("Game [v1].pkg", true));
+        let dir = std::path::Path::new("dl");
+        assert_eq!(local_join(dir, "a.pkg").unwrap(), dir.join("a.pkg"));
+        assert!(local_join(dir, "/etc/x").is_err());
+    }
 
     #[test]
     fn parses_and_normalises() {

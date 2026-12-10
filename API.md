@@ -3,7 +3,7 @@
 The engine serves this on `http://127.0.0.1:19123` (`PS4UPLOAD_ENGINE_PORT`). No auth; loopback
 only, unless a self-hosted engine listens on the network (`PS4UPLOAD_BIND`) and lets other
 computers in (`PS4UPLOAD_ALLOW_IP`); anyone else gets 403 `not_allowed`, and so does a browser
-request from another site. Every request must also name the engine by a name a web page cannot
+request from another site (its `Origin`, or `Sec-Fetch-Site: cross-site` on `/api/`). Every request must also name the engine by a name a web page cannot
 point at it: an address, `localhost`, a one-word name or one under `.local`, `.lan`,
 `.home.arpa`, `.internal` or `ts.net`, or a name in `PS4UPLOAD_ALLOW_HOST` (comma-separated:
 `ps4.example.com`, `*.example.com`, `*`). Any other name gets 403 `host_not_allowed`. Behind a
@@ -30,7 +30,8 @@ Each route's `x-ps4upload.access` in the OpenAPI document says who may call it:
 
 Behind a reverse proxy, set `PS4UPLOAD_TRUSTED_PROXY` to the proxy's address (or range). Its
 `X-Forwarded-For` is then believed: the address it forwards for is what `PS4UPLOAD_ALLOW_IP` and
-`strict-local` check. Without the setting the header is ignored (anyone could write it), and a
+`strict-local` check; a request whose header names no client, or names this computer, is refused
+(403 `not_allowed`). Without the setting the header is ignored (anyone could write it), and a
 proxy on this computer counts as this computer.
 
 `PS4UPLOAD_HTTPS=1` also serves everything over HTTPS, on the engine's port + 2 (`19125`; + 1 is
@@ -1231,8 +1232,9 @@ above in-process; they are HTML, not part of the API, and not in the OpenAPI doc
 | `GET /api/minion/activity?after=<id>` | `{"events":[{"id","at_ms","kind","label","addr","ok","error"?}]}`: what was done from the pages since event `after` (uninstall, payload, payload_download, cheat_download, save_backup, save_restore, helper, install_cancel, eject), oldest first, the last 100 in memory: the app writes them to Activity. Installs and uploads are queue items and are not repeated here |
 | `PUT /api/settings/minion` `{"enabled"?,"console"?,"allow"?,"lang"?,"library"?}` | the same, after the change; what is left out stays. On without a PS4: 400 `bad_request`. The MCP server refuses this route: an agent cannot let a device in |
 
-- **Off by default.** Who may open the pages: this computer, `PS4UPLOAD_ALLOW_IP`, and, with
-  Minion on, its PS4 (`console`) and any `allow` entries. The PS4 is let into the pages only:
+- **Off by default:** every page answers 404. With Minion on, who may open the pages: this
+  computer, `PS4UPLOAD_ALLOW_IP`, its PS4 (`console`) and any `allow` entries (behind a proxy in
+  `PS4UPLOAD_TRUSTED_PROXY`, the address the proxy speaks for). The PS4 is let into the pages only:
   every `/api/` route and `/mcp` still answer it 403 `not_allowed`.
 - **Where.** An engine that listens on the network (the Docker images) serves the pages on its
   own address and port. The app's engine listens on loopback only, so with Minion on it also
