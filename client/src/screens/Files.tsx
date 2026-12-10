@@ -82,6 +82,7 @@ import {
   pickFiles,
   pickFolder,
   pickSavePath,
+  canShowInFolder,
   showInFolder,
 } from "../lib/desktop";
 import { errorText, failedWith, needsConnection, withDetails } from "../lib/errorText";
@@ -309,22 +310,28 @@ function Browser({ addr }: { addr: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asked]);
 
+  // Each read of a folder has a number, and only the newest one is shown: two reads of one folder
+  // (Refresh while the first is on its way, a reload after a delete, a switch to another PS4 in
+  // the same folder) can answer out of order, and the older answer must not replace the newer.
+  const loadSeq = useRef(0);
   const load = useCallback(
     async (p: string) => {
+      const seq = ++loadSeq.current;
+      const current = () => loadSeq.current === seq && pathRef.current === p;
       setListing({ state: "loading" });
       try {
         const res = await listDir(addr, p, 0, PAGE);
-        if (pathRef.current !== p) return;
+        if (!current()) return;
         setListing({ state: "ok", entries: res.entries, more: res.more, loadingMore: false });
       } catch (e) {
-        if (pathRef.current !== p) return;
+        if (!current()) return;
         setListing({ state: "error", error: e, connection: needsConnection(e) });
       }
       try {
         const fs = await freeSpace(addr, p);
-        if (pathRef.current === p) setSpace(fs.total > 0 ? fs : null);
+        if (current()) setSpace(fs.total > 0 ? fs : null);
       } catch {
-        if (pathRef.current === p) setSpace(null);
+        if (current()) setSpace(null);
       }
     },
     [addr],
@@ -338,12 +345,16 @@ function Browser({ addr }: { addr: string }) {
     if (listing.state !== "ok") return;
     const p = path;
     const have = listing.entries;
+    // A next page belongs to the read it continues: after a refresh it would be added twice.
+    const seq = loadSeq.current;
+    const current = () => loadSeq.current === seq && pathRef.current === p;
     setListing({ ...listing, loadingMore: true });
     try {
       const res = await listDir(addr, p, have.length, PAGE);
-      if (pathRef.current !== p) return;
+      if (!current()) return;
       setListing({ state: "ok", entries: [...have, ...res.entries], more: res.more, loadingMore: false });
     } catch (e) {
+      if (!current()) return;
       setListing({ state: "ok", entries: have, more: true, loadingMore: false });
       setNotice({ tone: "bad", text: errorText(tr, e) });
     }
@@ -1209,7 +1220,7 @@ function Browser({ addr }: { addr: string }) {
                 )}
               </span>
               <span className="flex gap-2">
-                {download.finished && !download.error && (
+                {download.finished && !download.error && canShowInFolder() && (
                   <Button variant="ghost" onClick={() => void showInFolder(download.path).catch(() => undefined)}>
                     {tr("show_in_folder")}
                   </Button>
