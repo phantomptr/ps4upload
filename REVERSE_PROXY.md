@@ -14,7 +14,7 @@ The settings involved, and only these:
 | `PS4UPLOAD_ALLOW_IP` | Which computers may use the engine, by the address that connects to it (here: the proxy's) |
 | `PS4UPLOAD_ALLOW_HOST` | More names the engine answers to (`ps4.example.com`, `*.example.com`, or `*` for any) |
 | `PS4UPLOAD_BASE_URL` | A path the engine answers under (`/ps4`) |
-| `PS4UPLOAD_BIND` | Where the engine listens (the images: `0.0.0.0`; elsewhere 127.0.0.1) |
+| `PS4UPLOAD_BIND` | Where the engine listens (every interface; `127.0.0.1` for this computer only) |
 
 ## Why HTTPS
 

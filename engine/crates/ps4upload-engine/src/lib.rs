@@ -1,8 +1,9 @@
-//! PS4Upload's engine: a small HTTP API on 127.0.0.1:19310 (`PS4UPLOAD_ENGINE_PORT`) that the app
+//! PS4Upload's engine: a small HTTP API on port 19310 (`PS4UPLOAD_ENGINE_PORT`) that the app
 //! talks to, and that talks to the PS4 (DDP discovery, the payload loader, the helper over AVA1).
 //!
-//! No authentication (the owner's choice): it listens on loopback only, unless a self-hosted
-//! engine is told otherwise (`net` module: `PS4UPLOAD_BIND`, `PS4UPLOAD_ALLOW_IP`).
+//! No authentication (the owner's choice): only this computer may use it (and who
+//! `PS4UPLOAD_ALLOW_IP` names); a device on the network reaches the pages for friends, phones and
+//! PS4Upload Play, nothing else (`net` module).
 //!
 //! The routes are docs/API.md (the v0.1 contract). Errors are JSON: `{"error": "<message>",
 //! "reason": "<token>"}` (`helper_not_running`, `not_paired`, `unsupported`, `busy`,
@@ -1703,7 +1704,7 @@ pub fn send_payload_cli(args: &[String]) -> i32 {
 }
 
 pub const USAGE: &str = "usage:
-  ps4upload-engine                       serve the API on 127.0.0.1:19310 (PS4UPLOAD_ENGINE_PORT)
+  ps4upload-engine                       serve on port 19310 (PS4UPLOAD_ENGINE_PORT)
   ps4upload-engine send-payload --host <ip> [--port 9021] <file.elf>
   ps4upload-engine --healthcheck         exit 0 when the engine on this computer answers
   ps4upload-engine mcp [--url URL]       an MCP server on stdin/stdout for an AI assistant: it
@@ -1711,7 +1712,8 @@ pub const USAGE: &str = "usage:
 
 settings (environment):
   PS4UPLOAD_ENGINE_PORT  the port (19310)
-  PS4UPLOAD_BIND         the address to listen on (127.0.0.1; 0.0.0.0 for every interface)
+  PS4UPLOAD_BIND         the address to listen on (every interface; 127.0.0.1 for none but
+                         this computer's: friends, phones and PS4Upload Play then can't connect)
   PS4UPLOAD_ALLOW_IP     other computers that may use it: addresses or ranges, comma-separated
                          (192.168.1.0/24). The engine has no password: a network you trust only.
   PS4UPLOAD_TRUSTED_PROXY  reverse proxies whose X-Forwarded-For is believed (addresses or

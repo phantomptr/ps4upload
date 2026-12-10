@@ -261,3 +261,168 @@ async fn a_guest_on_the_network_reaches_no_remote_play_route() {
         assert_ne!(code, 403, "{peer}");
     }
 }
+
+/// Every path the engine answers, with the method it answers: the documented API, the pages, the
+/// MCP endpoint and Minion's pages.
+fn every_route() -> Vec<(String, String)> {
+    let mut all = crate::openapi::operations();
+    for (m, p) in [
+        ("GET", "/"),
+        ("GET", "/index.html"),
+        ("GET", "/assets/index.js"),
+        ("GET", "/health"),
+        ("GET", "/desc.xml"),
+        ("GET", "/scpd.xml"),
+        ("GET", "/ws"),
+        ("GET", "/mcp"),
+        ("POST", "/mcp"),
+        ("DELETE", "/mcp"),
+        ("GET", "/api/openapi.json"),
+    ] {
+        all.push((m.into(), p.into()));
+    }
+    all.into_iter()
+        .map(|(m, p)| {
+            // `{id}` as a real request has it.
+            let path = p
+                .split('/')
+                .map(|seg| if seg.starts_with('{') { "x1" } else { seg })
+                .collect::<Vec<_>>()
+                .join("/");
+            (m.to_ascii_uppercase(), path)
+        })
+        .collect()
+}
+
+/// The engine listens on every interface: a computer, phone or console on the network reaches the
+/// guest paths (each with a check of its own) and is refused everything else, however it says who
+/// it is and as a WebSocket too.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_network_reaches_only_the_guest_paths() {
+    let app = app(state(None), &net::NetConfig::default());
+    let routes = every_route();
+    assert!(routes.len() > 250, "{} routes", routes.len());
+
+    let open: std::collections::BTreeSet<&str> = routes
+        .iter()
+        .map(|(_, p)| p.as_str())
+        .filter(|p| net::guest_path(p, ""))
+        .collect();
+    let want = [
+        "/api/join/bridge",
+        "/api/join/preview",
+        "/api/join/probe",
+        "/api/join/signal",
+        "/api/join/ws",
+        "/api/pad/ws",
+        "/api/play/app",
+        "/api/share/ws",
+        "/api/support",
+    ];
+    // What the OpenAPI document lists of them; the pages are checked below.
+    for p in &open {
+        assert!(
+            want.contains(p)
+                || ["/join", "/pad", "/share"].contains(p)
+                || p.starts_with("/app-icon/")
+                || crate::join_lang::is_lang_path(p),
+            "{p} is open to the network: add it here on purpose, or take it off guest_path"
+        );
+    }
+    for p in want.iter().chain(&["/join", "/pad", "/share"]) {
+        assert!(net::guest_path(p, ""), "{p}");
+    }
+
+    // Who a request may claim to be.
+    let claims: &[&[(&str, &str)]] = &[
+        &[("host", "192.168.1.10:19310")],
+        &[("host", "127.0.0.1:19310")],
+        &[
+            ("host", "localhost:19310"),
+            ("origin", "tauri://localhost"),
+            ("x-forwarded-for", "127.0.0.1"),
+            ("x-forwarded-host", "localhost"),
+            ("x-real-ip", "127.0.0.1"),
+            ("forwarded", "for=127.0.0.1;host=localhost"),
+            ("via", "1.1 localhost"),
+        ],
+        &[
+            ("host", "192.168.1.10:19310"),
+            ("connection", "upgrade"),
+            ("upgrade", "websocket"),
+            ("sec-websocket-version", "13"),
+            ("sec-websocket-key", "dGhlIHNhbXBsZSBub25jZQ=="),
+        ],
+    ];
+    for peer in [
+        "192.168.1.77:4000",
+        "[::ffff:192.168.1.77]:4000",
+        "[fe80::1]:4000",
+        "203.0.113.9:4000",
+        "0.0.0.0:4000",
+    ] {
+        for claim in claims {
+            for (method, path) in &routes {
+                // A preflight is no way round either.
+                for method in [method.as_str(), "OPTIONS"] {
+                    if net::guest_path(path, "") {
+                        continue;
+                    }
+                    let mut req = axum::http::Request::builder().method(method).uri(path);
+                    for (k, v) in *claim {
+                        req = req.header(*k, *v);
+                    }
+                    let mut req = req.body(axum::body::Body::empty()).unwrap();
+                    req.extensions_mut()
+                        .insert(axum::extract::ConnectInfo::<SocketAddr>(
+                            peer.parse().unwrap(),
+                        ));
+                    let resp = app.clone().oneshot(req).await.unwrap();
+                    let code = resp.status().as_u16();
+                    let b = axum::body::to_bytes(resp.into_body(), 1 << 16)
+                        .await
+                        .unwrap();
+                    // A path no build mounts here is no route at all.
+                    let api = path.starts_with("/api/") || path == "/mcp";
+                    if !api && code == 404 {
+                        continue;
+                    }
+                    let v: serde_json::Value = serde_json::from_slice(&b).unwrap_or_default();
+                    assert_eq!(
+                        (code, v["reason"].as_str()),
+                        (403, Some("not_allowed")),
+                        "{peer} {method} {path} {claim:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    // Minion is off: its pages answer nobody on the network.
+    let (code, _) = call_as(app.clone(), "192.168.1.77:4000", "GET", "/minion", "").await;
+    assert!(matches!(code, 403 | 404), "{code}");
+    // This computer still uses all of it, by either of its own addresses.
+    for peer in ["127.0.0.1:4000", "[::1]:4000", "[::ffff:127.0.0.1]:4000"] {
+        let (code, v) = call_as(app.clone(), peer, "GET", "/api/version", "").await;
+        assert_eq!(code, 200, "{peer}: {v}");
+    }
+    // The pages made for the network answer it.
+    for path in ["/join", "/pad", "/share"] {
+        let (code, _) = call_as(app.clone(), "192.168.1.77:4000", "GET", path, "").await;
+        assert_eq!(code, 200, "{path}");
+    }
+}
+
+/// The same over a real connection: nothing a caller writes changes where it connects from.
+#[tokio::test(flavor = "multi_thread")]
+async fn every_interface_still_answers_this_computer() {
+    let l = net::listen("0.0.0.0:0".parse().unwrap()).await.unwrap();
+    let port = l.local_addr().unwrap().port();
+    let app = app(state(None), &net::NetConfig::default());
+    tokio::spawn(async move {
+        let _ = axum::serve(l, app.into_make_service_with_connect_info::<SocketAddr>()).await;
+    });
+    let a = SocketAddr::from(([127, 0, 0, 1], port));
+    let (code, v) = req(a, "GET", "/api/version", b"").await;
+    assert_eq!(code, 200, "{v}");
+}

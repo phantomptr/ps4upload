@@ -16,7 +16,7 @@ use std::sync::{Mutex, OnceLock};
 use tauri::async_runtime::JoinHandle;
 use tauri::{AppHandle, Manager};
 
-use crate::engine_probe::{probe, ENGINE_HOST, ENGINE_PORT};
+use crate::engine_probe::{probe, ENGINE_PORT};
 
 /// The engine's state, made once per process: a second start (Android can run setup again when
 /// its Activity is recreated) reuses it.
@@ -60,11 +60,13 @@ pub async fn check_listener(app: AppHandle) {
 
 fn spawn_server(state: ps4upload_engine::AppState) -> JoinHandle<()> {
     tauri::async_runtime::spawn(async move {
-        let addr = std::net::SocketAddr::from(([127, 0, 0, 1], ENGINE_PORT));
-        let listener = match tokio::net::TcpListener::bind(addr).await {
+        // Every interface, as the desktop engine: friends and PS4Upload Play reach their pages over
+        // the home network, and the engine's guard keeps the API to this phone.
+        let addr = std::net::SocketAddr::from(([0, 0, 0, 0], ENGINE_PORT));
+        let listener = match ps4upload_engine::net::listen(addr).await {
             Ok(l) => l,
             Err(e) => {
-                eprintln!("[engine] cannot listen on {ENGINE_HOST}:{ENGINE_PORT}: {e}");
+                eprintln!("[engine] cannot listen on {addr}: {e}");
                 return;
             }
         };
