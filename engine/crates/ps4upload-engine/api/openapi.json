@@ -14751,7 +14751,7 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "`{ok, removed:[paths]}`: deletes a game's cheat files (each place they are in), or only `file`",
+        "summary": "Delete a game's cheat files from the PS4",
         "tags": [
           "cheats"
         ],
@@ -23584,7 +23584,7 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "`{configured, backups:[{console, title_id, version, created}]}`: one game's save backups on the server automatic backups also go to, newest first",
+        "summary": "One game's save backups on the server, newest first",
         "tags": [
           "saves"
         ],
@@ -23657,7 +23657,7 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "`{ok, folder, files, bytes}`: copies one backup from the server into the backup folder here, for `saves/restore`",
+        "summary": "Copy a save backup from the server to this computer",
         "tags": [
           "saves"
         ],
