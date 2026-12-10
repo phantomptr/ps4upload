@@ -898,7 +898,7 @@ impl Queue {
                 (s, reply) => Err(End::refused(s, &reply)),
             };
         };
-        if let Err(r) = crate::pkg_host::check_source(src).await {
+        if let Err(r) = crate::pkg_host::check_source(src, &item.addr).await {
             let status = r.status();
             let bytes = to_bytes(r.into_body(), MAX_REPLY_BYTES)
                 .await

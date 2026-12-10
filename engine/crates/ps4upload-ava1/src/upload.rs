@@ -66,6 +66,62 @@ pub(crate) fn fail(reason: &'static str, message: impl Into<String>) -> UploadEr
     }
 }
 
+/// The reason of an upload refused because two of its names are one on the drive it goes to.
+pub const NAME_CLASH: &str = "name_clash";
+
+/// A PS4 folder on a USB drive (`/mnt/usb0` ... ): exFAT or FAT32, where `a.txt` and `A.TXT`
+/// are one file. The PS4's own storage tells them apart.
+pub fn ignores_case(ps4_path: &str) -> bool {
+    ps4_path
+        .strip_prefix("/mnt/usb")
+        .is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_digit()))
+}
+
+/// The first two paths of `paths` (path, is a folder) that differ only in capital letters and
+/// are not both folders: one name where capitals do not count, so the second written replaces
+/// the first. Two folders only merge, and their files are compared by their whole paths.
+pub fn case_clash<'a>(
+    paths: impl IntoIterator<Item = (&'a str, bool)>,
+) -> Option<(String, String)> {
+    let mut seen: std::collections::HashMap<String, (&str, bool)> = Default::default();
+    for (path, is_dir) in paths {
+        match seen.entry(path.to_lowercase()) {
+            std::collections::hash_map::Entry::Occupied(o) => {
+                let (other, other_dir) = *o.get();
+                if other != path && !(is_dir && other_dir) {
+                    return Some((other.to_string(), path.to_string()));
+                }
+            }
+            std::collections::hash_map::Entry::Vacant(v) => {
+                v.insert((path, is_dir));
+            }
+        }
+    }
+    None
+}
+
+/// [`case_clash`] for an upload of `manifest` into the PS4 folder `root`, when that is on a
+/// drive that ignores capitals.
+pub fn name_clash(manifest: &Manifest, root: &str) -> Option<(String, String)> {
+    if !ignores_case(root) {
+        return None;
+    }
+    case_clash(
+        manifest
+            .entries
+            .iter()
+            .map(|e| (e.path.as_str(), e.kind == gen::ENTRY_DIR)),
+    )
+}
+
+/// What a person is told about a clash.
+pub fn name_clash_message(a: &str, b: &str) -> String {
+    format!(
+        "{a} and {b} differ only in capital letters, and a USB drive keeps just one of them: \
+         nothing was sent. Rename one, or send to the PS4's own storage"
+    )
+}
+
 /// What a finished upload did.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Uploaded {
@@ -249,6 +305,11 @@ pub(crate) async fn send(
         root,
         flags,
     } = job;
+    // Before anything is written: on a USB drive the second of two such names would replace the
+    // first, and the upload would end as done with one file fewer.
+    if let Some((a, b)) = name_clash(&manifest, &root) {
+        return Err(fail(NAME_CLASH, name_clash_message(&a, &b)));
+    }
     let persist = client.dir().join("send").join(hex(&job_id));
     let first_wait = tuning.backoff.unwrap_or(Duration::from_millis(250));
     let mut wait = first_wait;
@@ -373,6 +434,57 @@ fn refused(status: u16, message: String) -> UploadError {
 mod tests {
     use super::*;
     use crate::test_node::TestNode;
+
+    #[test]
+    fn names_that_are_one_on_a_usb_drive_are_found_before_anything_is_sent() {
+        assert!(ignores_case("/mnt/usb0/games") && ignores_case("/mnt/usb7"));
+        for p in [
+            "/data/x",
+            "/user/app",
+            "/mnt/usbdrive",
+            "/mnt/ext0/x",
+            "/mnt/usb",
+        ] {
+            assert!(!ignores_case(p), "{p}");
+        }
+        let files = |l: &[&'static str]| case_clash(l.iter().map(|p| (*p, false)));
+        assert_eq!(
+            files(&["Game/a.txt", "Game/b.txt", "Game/A.TXT"]),
+            Some(("Game/a.txt".into(), "Game/A.TXT".into()))
+        );
+        // The folders differ, the files are one.
+        assert!(files(&["Data/x.bin", "data/x.bin"]).is_some());
+        assert_eq!(files(&["a/x", "b/x", "a/y"]), None);
+        // Two folders only merge; a folder and a file of one name do not fit together.
+        assert_eq!(case_clash([("Data", true), ("data", true)]), None);
+        assert!(case_clash([("Data", true), ("data", false)]).is_some());
+        // The same path twice is not a clash with itself.
+        assert_eq!(case_clash([("a", true), ("a", true), ("a/b", false)]), None);
+
+        let entry = |path: &str, kind: u8| manifest::Entry {
+            kind,
+            mode: 0o644,
+            size: 1,
+            mtime: 0,
+            path: path.to_string(),
+            root: None,
+        };
+        let m = Manifest {
+            entries: vec![
+                entry("save", gen::ENTRY_DIR),
+                entry("save/a.txt", gen::ENTRY_FILE),
+                entry("save/A.TXT", gen::ENTRY_FILE),
+            ],
+        };
+        // Only where capitals do not count: the PS4's own storage keeps both.
+        assert!(name_clash(&m, "/data/games/x").is_none());
+        let (a, b) = name_clash(&m, "/mnt/usb0/x").unwrap();
+        let said = name_clash_message(&a, &b);
+        assert!(
+            said.contains("save/a.txt") && said.contains("save/A.TXT"),
+            "{said}"
+        );
+    }
 
     fn data(len: usize) -> Vec<u8> {
         (0..len).map(|i| (i * 7 % 251) as u8).collect()

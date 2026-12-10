@@ -292,10 +292,12 @@ impl RemoteFs for SmbFs {
     ) -> Result<Vec<(String, Entry)>, RemoteError> {
         let mut out = Vec::new();
         let mut stack = vec![String::new()];
+        let mut bounds = super::WalkBounds::default();
         while let Some(rel) = stack.pop() {
             if cancel.load(std::sync::atomic::Ordering::Relaxed) {
                 return Err(super::walk_cancelled());
             }
+            bounds.enter(&rel)?;
             let dir = if rel.is_empty() {
                 path.to_string()
             } else {

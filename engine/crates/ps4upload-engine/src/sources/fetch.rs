@@ -296,6 +296,29 @@ pub async fn start(Json(b): Json<FetchBody>) -> Response {
             format!("{} is already there", local_path.display()),
         );
     }
+    // Before anything is written: on a disk where capitals do not count (most Mac and Windows
+    // disks) the second of two such names replaced the first, and the copy ended as done.
+    if entry.is_dir && ignores_case(&dest) {
+        let base = src.trim_end_matches('/');
+        let rels: Vec<String> = files
+            .iter()
+            .map(|(remote, _)| {
+                let rel = remote.strip_prefix(base).unwrap_or(remote);
+                path::decode_rel(rel.trim_start_matches('/'))
+            })
+            .collect();
+        let clash = ps4upload_ava1::upload::case_clash(rels.iter().map(|r| (r.as_str(), false)));
+        if let Some((a, b)) = clash {
+            return crate::api_err(
+                StatusCode::CONFLICT,
+                ps4upload_ava1::upload::NAME_CLASH,
+                format!(
+                    "{a} and {b} differ only in capital letters, and this computer's disk keeps \
+                     just one of them: nothing was copied. Rename one on the server"
+                ),
+            );
+        }
+    }
     let total: u64 = files.iter().map(|(_, e)| e.size).sum();
     let j = Arc::new(Job {
         view: Mutex::new(View {
@@ -355,6 +378,44 @@ pub async fn start(Json(b): Json<FetchBody>) -> Response {
     });
     let v = view_of(&j);
     Json(json!({ "id": v.id, "dest": v.dest, "local_path": v.local_path })).into_response()
+}
+
+/// Whether two names that differ only in capital letters are one file in `dir` (or, while it
+/// is not there yet, in the nearest folder above it that is): asked of the disk itself, by
+/// looking the folder up under its own name with the capitals swapped.
+pub(crate) fn ignores_case(dir: &Path) -> bool {
+    let mut at = Some(dir);
+    while let Some(p) = at {
+        let name = p.file_name().and_then(|n| n.to_str());
+        if let (Ok(meta), Some(name)) = (std::fs::metadata(p), name) {
+            let swapped: String = name
+                .chars()
+                .map(|c| match c {
+                    c if c.is_ascii_lowercase() => c.to_ascii_uppercase(),
+                    c => c.to_ascii_lowercase(),
+                })
+                .collect();
+            if swapped != name {
+                return std::fs::metadata(p.with_file_name(swapped))
+                    .is_ok_and(|other| same_file(&meta, &other));
+            }
+        }
+        at = p.parent();
+    }
+    // No folder on the way has a letter in its name: what such disks usually are.
+    cfg!(any(target_os = "macos", windows))
+}
+
+#[cfg(unix)]
+fn same_file(a: &std::fs::Metadata, b: &std::fs::Metadata) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    a.dev() == b.dev() && a.ino() == b.ino()
+}
+
+#[cfg(not(unix))]
+fn same_file(_: &std::fs::Metadata, _: &std::fs::Metadata) -> bool {
+    // Found under the swapped name too: the one folder, on Windows' disks.
+    true
 }
 
 async fn copy_all(
@@ -613,6 +674,54 @@ mod tests {
         .await;
         let done = wait(v["id"].as_str().unwrap()).await;
         assert_eq!(done["state"], "failed", "{done}");
+    }
+
+    #[tokio::test]
+    async fn two_names_that_are_one_on_this_disk_are_refused_before_anything_is_copied() {
+        let r = install_global(&[
+            ("/fetch/case/sub/a.txt", b"small"),
+            ("/fetch/case/sub/A.TXT", b"CAPITALS"),
+            ("/fetch/case/b.bin", b"b"),
+        ]);
+        let id = r
+            .store
+            .add(conn("NAS", Protocol::Smb), Secret::None)
+            .unwrap()
+            .conn
+            .id;
+        let dest = crate::sources::test_dir("fetch-case");
+        let (code, v) = body(
+            start(Json(FetchBody {
+                path: format!("remote://{id}/fetch/case"),
+                dest_dir: Some(dest.display().to_string()),
+            }))
+            .await,
+        )
+        .await;
+        if ignores_case(&dest) {
+            // Most Mac and Windows disks: one of the two would have replaced the other.
+            assert_eq!(code, StatusCode::CONFLICT, "{v}");
+            assert_eq!(v["reason"], "name_clash");
+            let said = v["error"].as_str().unwrap();
+            assert!(
+                said.contains("sub/a.txt") && said.contains("sub/A.TXT"),
+                "{said}"
+            );
+            assert!(!dest.join("case").exists());
+        } else {
+            // A disk that tells them apart keeps both.
+            assert_eq!(code, StatusCode::OK, "{v}");
+            let done = wait(v["id"].as_str().unwrap()).await;
+            assert_eq!(done["state"], "done", "{done}");
+            assert_eq!(
+                std::fs::read(dest.join("case/sub/a.txt")).unwrap(),
+                b"small"
+            );
+            assert_eq!(
+                std::fs::read(dest.join("case/sub/A.TXT")).unwrap(),
+                b"CAPITALS"
+            );
+        }
     }
 
     #[tokio::test]

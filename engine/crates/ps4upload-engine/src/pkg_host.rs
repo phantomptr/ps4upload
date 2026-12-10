@@ -381,7 +381,7 @@ pub async fn install_stream(State(st): State<AppState>, Json(b): Json<StreamBody
     };
     let run = crate::install_runs::RunHandle::begin(&st, &addr, source, src.trim());
     let r = if source == "link" {
-        match open_link(src.trim()).await {
+        match open_link(src.trim(), &addr).await {
             Ok(pkg) => install_link(&st, addr, src.trim(), &run, pkg).await,
             Err(r) => *r,
         }
@@ -545,7 +545,18 @@ async fn stream_steps(
 }
 
 /// The package behind a link, as [`open_source`] reads one.
-async fn open_link(url: &str) -> Result<LinkPkg, Box<Response>> {
+async fn open_link(url: &str, addr: &str) -> Result<LinkPkg, Box<Response>> {
+    // Refused before anything is asked of it: the PS4 would look for it on itself. (A "PS4" at
+    // this computer's own address, a stand-in on this computer, does reach it.)
+    if crate::link::names_this_device(url) && !crate::link::is_this_device(addr) {
+        return Err(Box::new(api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "this link points at the device that opens it (localhost). The PS4 downloads a link \
+             itself and would look for it on the PS4: use this computer's network address in \
+             the link, or pick the file from this computer instead",
+        )));
+    }
     let (file, probe) = match crate::link::open(url).await {
         Ok(v) => v,
         Err(e) => return Err(Box::new(crate::link::link_err(&e))),
@@ -589,9 +600,9 @@ async fn open_link(url: &str) -> Result<LinkPkg, Box<Response>> {
 
 /// Whether `src` (what an install route takes) is there and can be installed now: the answer the
 /// install would give when not.
-pub(crate) async fn check_source(src: &str) -> Result<(), Box<Response>> {
+pub(crate) async fn check_source(src: &str, addr: &str) -> Result<(), Box<Response>> {
     if crate::link::is_link(src) {
-        open_link(src.trim()).await.map(|_| ())
+        open_link(src.trim(), addr).await.map(|_| ())
     } else {
         open_source(src).await.map(|_| ())
     }

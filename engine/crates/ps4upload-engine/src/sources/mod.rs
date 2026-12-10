@@ -235,6 +235,38 @@ pub(crate) async fn create_dir_all(fs: &dyn RemoteFs, dir: &str) -> Result<(), R
     Ok(())
 }
 
+/// Folders one walk goes into at most, and how deep. A server's folders are its own to invent
+/// (a link back up, a share that lists itself, a hostile one that never ends): without these a
+/// walk of folders that hold no files never reached the file limit and never ended.
+pub(crate) const WALK_MAX_FOLDERS: usize = 50_000;
+pub(crate) const WALK_MAX_DEPTH: usize = 64;
+
+/// Counts the folders of one walk.
+#[derive(Default)]
+pub(crate) struct WalkBounds {
+    folders: usize,
+}
+
+impl WalkBounds {
+    /// Called for each folder about to be listed (`rel`: its path under the walk's start, ""
+    /// for the start itself).
+    pub(crate) fn enter(&mut self, rel: &str) -> Result<(), RemoteError> {
+        self.folders += 1;
+        if self.folders > WALK_MAX_FOLDERS {
+            return Err(RemoteError::Io(format!(
+                "this folder holds more than {WALK_MAX_FOLDERS} folders: pick a smaller one"
+            )));
+        }
+        if rel.split('/').filter(|s| !s.is_empty()).count() > WALK_MAX_DEPTH {
+            return Err(RemoteError::Io(format!(
+                "folders more than {WALK_MAX_DEPTH} deep (a folder that leads back into itself?): \
+                 {rel}"
+            )));
+        }
+        Ok(())
+    }
+}
+
 /// What a walk ends with when told to stop.
 pub(crate) fn walk_cancelled() -> RemoteError {
     RemoteError::Io("cancelled".to_string())
@@ -526,6 +558,20 @@ impl RemoteFs for MemFs {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_walk_stops_at_too_many_or_too_deep_folders() {
+        let mut b = WalkBounds::default();
+        assert!(b.enter("").is_ok());
+        assert!(b.enter(&vec!["d"; WALK_MAX_DEPTH].join("/")).is_ok());
+        let deep = b.enter(&vec!["d"; WALK_MAX_DEPTH + 1].join("/"));
+        assert!(matches!(deep, Err(RemoteError::Io(m)) if m.contains("deep")));
+        let mut b = WalkBounds::default();
+        for _ in 0..WALK_MAX_FOLDERS {
+            b.enter("a").unwrap();
+        }
+        assert!(matches!(b.enter("a"), Err(RemoteError::Io(m)) if m.contains("folders")));
+    }
 
     #[tokio::test]
     async fn pages_after_the_first_are_cut_from_one_listing() {

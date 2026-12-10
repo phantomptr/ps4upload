@@ -156,6 +156,17 @@ async fn a_link_goes_through_the_api_checks() {
         (404, Some("not_found")),
         "{v}"
     );
+    // A link to this computer itself, for a PS4 elsewhere: the PS4 would look for it on the
+    // PS4, so it is refused in words before the link is asked anything.
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/install/stream",
+        &body(json!({ "addr": "192.0.2.77", "src": format!("http://{w}/notes.txt") })),
+    )
+    .await;
+    assert_eq!(code, 400, "{v}");
+    assert!(v["error"].as_str().unwrap().contains("localhost"), "{v}");
     // A whole package: on to the helper (none here, so the engine says so).
     let (code, v) = req(
         a,
