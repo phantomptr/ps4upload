@@ -427,10 +427,10 @@ pub(crate) struct Settings {
     pub block_system_buttons: bool,
     /// Guests at most (1-3).
     pub max_players: u8,
-    /// A friend may get the stream's own controller (Player 1, signed in as the host's PS5 user)
-    /// while this device shows no picture and no phone plays on it (#687). Off unless the host
-    /// turns it on: a friend otherwise always gets their own controller and picks a user (#720).
-    #[serde(default)]
+    /// A friend may get the stream's own controller (Player 1, the session's user) while this
+    /// device shows no picture and no phone plays on it. On unless the host turns it off: on a
+    /// PS4 it is the only controller a friend can play on (settings read without it say on too).
+    #[serde(default = "yes")]
     pub stream_seat: bool,
     /// The host may make internet invites (a room on the signalling hub, WebRTC to the guest:
     /// crate::join_net). On unless the host turns it off.
@@ -2972,26 +2972,9 @@ impl Party {
             g.seat_input_at = None;
             if g.passed_from.take() == Some(0) {
                 // Passed the controller from watching (#1076): back to watching, no pad made.
-                g.player = 0;
-                g.playing = true;
-                g.cross_guard = false;
-                g.seat_move = SeatMove::No;
-                g.pause = None;
-                g.watch_since = Some(now);
-                g.stats.watch.paused.store(false, Ordering::Relaxed);
-                g.stats.watch.on.store(true, Ordering::Relaxed);
                 fx.push(Effect::SeatPad(g.id, None));
                 fx.push(Effect::Seat(None));
-                if let Some(c) = &g.conn {
-                    fx.push(Effect::Say(
-                        c.tx.clone(),
-                        Out::Text(serde_json::json!({
-                            "role": {"role": "viewer", "player": 0, "was": STREAM_SEAT},
-                            "viewer": g.viewer_json(),
-                        })),
-                    ));
-                }
-                fx.push(Effect::Role(g.id, true, g.may_talk, None));
+                fx.extend(watch_again(g, now));
                 fx.push(Effect::Log(format!(
                     "join: the host took the stream's controller on {console} back ({why}); guest {} watches again",
                     g.id
@@ -3625,6 +3608,16 @@ pub(crate) fn test_open_party(console: &str) {
     with_parties(|m| m.insert(host_key(console), p));
 }
 
+/// A party with one guest in (never connected), on the session's controller: its token.
+#[cfg(test)]
+pub(crate) fn test_party_guest_token(console: &str) -> String {
+    let mut p = Party::new(console, 1, "Desk".into(), Settings::default());
+    let player = p.next_player(&[], true).unwrap();
+    let token = p.admit("Jo", player, Instant::now()).unwrap().token.clone();
+    with_parties(|m| m.insert(host_key(console), p));
+    token
+}
+
 #[cfg(test)]
 pub(crate) fn test_close_party(console: &str) {
     with_parties(|m| m.remove(&host_key(console)));
@@ -3899,7 +3892,8 @@ enum SeatStep {
 
 /// A guest leaves the stream's controller for a helper pad of their own (the lowest free player,
 /// skipping busy slots): the console asks them who they are, as for any guest. With none free,
-/// or the helper unable, they are let go with `seat_taken`. True when they have a pad now.
+/// or the helper unable, they are let go with `seat_taken` (unless their page or app knows viewers:
+/// then they watch, the PS4's case with no pad to give). True when they have a pad, or watch, now.
 async fn move_off_seat(console: String, id: u64) -> bool {
     let key = host_key(&console);
     let mut tried = Vec::new();
@@ -3967,6 +3961,30 @@ async fn move_off_seat(console: String, id: u64) -> bool {
         return true;
     }
     let now = Instant::now();
+    // No pad to give (always on a PS4, which has only the session's controller): one whose page
+    // or app knows viewers watches, while the room has a viewer's place for them.
+    let watching = with_party(&key, |p| {
+        let room = p.viewers_in() < usize::from(p.viewers_max());
+        let g = p.guest_mut(id).filter(|g| {
+            g.active()
+                && g.seat_move == SeatMove::Running
+                && g.meta.caps.iter().any(|c| c == "viewers")
+        })?;
+        if !room {
+            return None;
+        }
+        Some(watch_again(g, now))
+    })
+    .flatten();
+    if let Some(fx) = watching {
+        apply(&console, fx);
+        crate::log_at!(
+            Info,
+            "together",
+            "join: no pad for the guest who had the stream's controller on {console}: guest {id} watches"
+        );
+        return true;
+    }
     let fx = with_party(&key, |p| {
         if let Some(g) = p.guest_mut(id).filter(|g| g.active()) {
             g.player = STREAM_SEAT; // the place they had, on the host's list
@@ -3981,6 +3999,31 @@ async fn move_off_seat(console: String, id: u64) -> bool {
         "join: no pad was free for the guest who had the stream's controller on {console}: let go"
     );
     false
+}
+
+/// A guest off the stream's controller (already let go of) watches, no pad made: their role,
+/// their socket told.
+fn watch_again(g: &mut Guest, now: Instant) -> Vec<Effect> {
+    let mut fx = Vec::new();
+    g.player = 0;
+    g.playing = true;
+    g.cross_guard = false;
+    g.seat_move = SeatMove::No;
+    g.pause = None;
+    g.watch_since = Some(now);
+    g.stats.watch.paused.store(false, Ordering::Relaxed);
+    g.stats.watch.on.store(true, Ordering::Relaxed);
+    if let Some(c) = &g.conn {
+        fx.push(Effect::Say(
+            c.tx.clone(),
+            Out::Text(serde_json::json!({
+                "role": {"role": "viewer", "player": 0, "was": STREAM_SEAT},
+                "viewer": g.viewer_json(),
+            })),
+        ));
+    }
+    fx.push(Effect::Role(g.id, true, g.may_talk, None));
+    fx
 }
 
 // ── Seams: the host's session and the helper ─────────────────────────────────────────────────────
@@ -4013,11 +4056,14 @@ fn seat_kept(console: &str) -> bool {
         if g.as_ref().is_some_and(|s| s.contains(&host_key(console))) {
             return false;
         }
+        // A faked session number with no stand-in session behind it: nobody on the host's side.
+        // With room_rp's stand-in, its page and phones decide, as a real session's do.
         if FAKE_LIVE
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .as_ref()
             .is_some_and(|m| m.contains_key(&host_key(console)))
+            && !crate::room_rp::test_live::running_for(console)
         {
             return true;
         }
@@ -6196,6 +6242,22 @@ async fn ask<S: GuestSocket>(
             }
             name = s;
         }
+        // The same device back without its token (a reload) is replaced by this ask once seated
+        // (`seat_guest`): its old place does not make the room full for it. On a PS4 the one
+        // player's own reload hit "full" every time.
+        let device = meta.who.tag_sha256.clone().filter(|_| meta.group.is_none());
+        let coming_back = p
+            .guests
+            .iter()
+            .filter(|g| g.active() && returning_from(g, device.as_ref()))
+            .filter(|g| {
+                if meta.viewer {
+                    g.watching()
+                } else {
+                    !g.viewer()
+                }
+            })
+            .count();
         let cfg = &p.settings.room;
         let now_room = crate::join_room::RoomNow {
             visibility: cfg.visibility,
@@ -6211,9 +6273,9 @@ async fn ask<S: GuestSocket>(
                 p.settings.max_players.clamp(1, MAX_GUESTS)
             },
             guests_in: if meta.viewer {
-                p.viewers_in() as u8
+                p.viewers_in().saturating_sub(coming_back) as u8
             } else {
-                p.guests_in() as u8
+                p.guests_in().saturating_sub(coming_back) as u8
             },
             pending: p.pending.len(),
             host_away: away,
@@ -6319,7 +6381,13 @@ async fn ask<S: GuestSocket>(
         // "Let them watch": they asked to play and the host gave them a viewer's place. Their
         // "joined" says `role: "viewer"` (the room's role, never the hello's), so their page
         // shows no controller; `decide_on` checked that it knows viewers.
-        Asked::In(Decision::Watch) => {
+        // On a PS4 the only controller is the session's (the host's own user), never one for
+        // someone from the public Rooms list: a stranger let in to play, whose page knows
+        // viewers, watches instead (before, the host's yes ended as "full").
+        Asked::In(d)
+            if d == Decision::Watch
+                || (meta.stranger() && meta.caps.iter().any(|c| c == "viewers")) =>
+        {
             meta.viewer = true;
             crate::log_at!(
                 Info,
@@ -6476,7 +6544,9 @@ async fn seat_guest(key: &str, console: &str, name: &str, meta: Meta, me: bool) 
     let device = meta.who.tag_sha256.clone().filter(|_| meta.group.is_none());
     loop {
         let now = Instant::now();
-        let seat_free = !stranger && crate::room_rp::stream_seat_free(&console);
+        let mut seat_free = !stranger && crate::room_rp::stream_seat_free(&console);
+        // Nobody on the host's side drives the controller (it may be a guest's).
+        let host_side_off = !stranger && crate::room_rp::stream_seat_kept_for_owner(&console);
         // "It's me": the host on another device of theirs takes Player 1 whenever nobody on the
         // host's side drives it, whatever "A friend on the stream's controller" says.
         let me_seat = me && !stranger && crate::room_rp::stream_seat_free_for_owner(&console);
@@ -6488,6 +6558,14 @@ async fn seat_guest(key: &str, console: &str, name: &str, meta: Meta, me: bool) 
                 .filter(|g| g.active() && returning_from(g, device.as_ref()))
                 .map(|g| g.id)
                 .collect();
+            // The controller was this device's own (a reload of the one playing): theirs again.
+            if host_side_off
+                && p.guests
+                    .iter()
+                    .any(|g| old.contains(&g.id) && g.player == STREAM_SEAT)
+            {
+                seat_free = true;
+            }
             // Back within the return window: the user the host gave them stays theirs.
             let kept_user = old.iter().find_map(|o| {
                 p.guests
@@ -7277,12 +7355,12 @@ async fn play<S: GuestSocket>(
 pub(crate) mod quickplay;
 #[path = "join_room_api.rs"]
 pub(crate) mod room_api;
-#[cfg(test)]
-use room_api::CloseBody;
 pub use room_api::{
     close, kick, preview, ready, room, rooms_art_proxy, rooms_find_proxy, rooms_preview_proxy,
     rooms_proxy, rooms_status_proxy, seat, unblock, viewer_set,
 };
+#[cfg(test)]
+use room_api::{CloseBody, KickBody};
 
 // ── Host API ─────────────────────────────────────────────────────────────────────────────────────
 

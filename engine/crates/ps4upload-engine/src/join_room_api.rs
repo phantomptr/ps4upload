@@ -959,6 +959,13 @@ pub(crate) fn to_viewer(addr: &str, who: Sel) -> Result<u8, &'static str> {
     let now = Instant::now();
     let (console, fx, id, talk) = with_party(&key, |p| {
         let g = who.pick(p).ok_or("no_guest")?;
+        if g.passed_viewer() {
+            // Passed the controller while watching: their viewer's place is still theirs, so a
+            // room whose viewers' places are all taken (theirs among them) takes them back.
+            let (id, talk, console) = (g.id, g.may_talk, p.console.clone());
+            let fx = p.give_back_seat("the host took it back");
+            return Ok((console, fx, id, talk));
+        }
         if g.viewer() {
             return Err("viewer");
         }
@@ -1825,6 +1832,27 @@ pub async fn rooms_find_proxy(
         return r;
     }
     hub_proxy(q.k.as_deref().and_then(find_path), Ask::Find).await
+}
+
+/// Tests: the lookup by code through this engine's proxy (status and body).
+#[cfg(test)]
+pub(crate) async fn rooms_find_proxy_for_test(k: &str) -> (u16, String) {
+    proxied_for_test(hub_proxy(find_path(k), Ask::Find).await).await
+}
+
+/// Tests: the art lookup through this engine's proxy (status and body).
+#[cfg(test)]
+pub(crate) async fn rooms_art_proxy_for_test(ids: &str) -> (u16, String) {
+    proxied_for_test(hub_proxy(art_path(ids), Ask::Rooms).await).await
+}
+
+#[cfg(test)]
+async fn proxied_for_test(r: Response) -> (u16, String) {
+    let code = r.status().as_u16();
+    let body = axum::body::to_bytes(r.into_body(), 64 * 1024)
+        .await
+        .unwrap_or_default();
+    (code, String::from_utf8_lossy(&body).into_owned())
 }
 
 /// `GET /api/join/rooms/{id}/preview`: the hub's relayed preview of one room.

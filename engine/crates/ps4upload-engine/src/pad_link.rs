@@ -2261,6 +2261,91 @@ mod tests {
             (ws, id)
         }
 
+        /// A phone flooding its pad states: they reach the console at the rate, the latest always
+        /// (the release after the presses), and the phone stays in.
+        #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+        async fn a_flooding_phone_is_held_to_the_rate_and_stays_in() {
+            let _turn = LIVE_TEST_LOCK.lock().await;
+            let live = test_live::Session::start("10.0.77.3");
+            let key = fresh_link();
+            let base = serve().await;
+            let (mut ws, _id) = holding(&format!("{base}?t={key}"), &live).await;
+            let before = live.sent().len();
+            let t0 = std::time::Instant::now();
+            const N: u32 = 3000;
+            for i in 0..N {
+                // ✕, then ✕ and ○, and so on; the last lets go of everything.
+                let b = if i + 1 == N { 0 } else { 1 + (i % 2) * 2 };
+                let m = format!(
+                    r#"{{"pad":{{"buttons":{b},"l2":0,"r2":0,"lx":0,"ly":0,"rx":0,"ry":0}}}}"#
+                );
+                ws.send(TMsg::Text(m.into())).await.unwrap();
+            }
+            until("let go", || live.merged().buttons == 0).await;
+            let secs = t0.elapsed().as_secs_f64();
+            // What reached the PS4's controller: at most the rate (and a burst).
+            let updates = live.sent().len() - before;
+            assert!(
+                (updates as f64) <= INPUT_RATE * (secs + 0.1) + INPUT_BURST + 1.0,
+                "{updates} in {secs:.2} s"
+            );
+            assert!(updates < N as usize, "{updates} of {N}");
+            hear(&mut ws, joined).await;
+            assert_eq!(pads(), 1);
+        }
+
+        /// Phones are merged into the session's one controller; one that leaves lets go of its
+        /// own buttons only.
+        #[tokio::test]
+        async fn a_source_that_leaves_lets_go_of_its_buttons() {
+            let _turn = LIVE_TEST_LOCK.lock().await;
+            let live = test_live::Session::start("10.0.77.4");
+            let st = |buttons: u32| ControllerState {
+                buttons,
+                ..Default::default()
+            };
+            crate::room_rp::push_pad(1, Some(st(1)));
+            crate::room_rp::push_pad(7, Some(st(2)));
+            assert_eq!(live.merged().buttons, 3);
+            crate::room_rp::push_pad(7, None);
+            assert_eq!(live.merged().buttons, 1);
+            crate::room_rp::push_pad(1, None);
+            assert_eq!(live.merged().buttons, 0);
+        }
+
+        /// The guest on the controller and a phone play as one controller: every press counts,
+        /// the harder trigger and the stick pushed further win, and one at rest cancels nothing.
+        #[tokio::test]
+        async fn merged_pad_takes_every_press_and_the_furthest_stick() {
+            let _turn = LIVE_TEST_LOCK.lock().await;
+            let host = "10.0.77.5";
+            let live = test_live::Session::start(host);
+            assert!(crate::room_rp::pass_seat(host, 42));
+            let guest = ControllerState {
+                buttons: 1, // ✕
+                ry: 3000,
+                ..Default::default()
+            };
+            crate::room_rp::push_guest_pad(host, 42, Some(guest));
+            let phone = ControllerState {
+                buttons: 4, // □
+                l2: 200,
+                lx: -20000,
+                ..Default::default()
+            };
+            crate::room_rp::push_pad(9, Some(phone));
+            let m = live.merged();
+            assert_eq!(m.buttons, 5);
+            assert_eq!(m.l2, 200);
+            assert_eq!(m.lx, -20000);
+            assert_eq!(m.ry, 3000);
+            // A controller at rest never cancels one in use.
+            crate::room_rp::push_guest_pad(host, 42, Some(ControllerState::default()));
+            assert_eq!(live.merged().lx, -20000);
+            crate::room_rp::push_pad(9, None);
+            assert_eq!(live.merged(), ControllerState::default());
+        }
+
         #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
         async fn disconnecting_a_phone_lets_go_at_once_and_keeps_it_out() {
             let _turn = LIVE_TEST_LOCK.lock().await;

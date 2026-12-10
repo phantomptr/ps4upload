@@ -539,6 +539,24 @@ fn conn() -> (mpsc::Sender<Out>, mpsc::Receiver<Out>) {
     mpsc::channel(16)
 }
 
+/// A guest let in on the free player's place (on a PS4: the session's controller).
+fn admit(p: &mut Party, name: &str, now: Instant) -> u64 {
+    let player = p.next_player(&[], true).unwrap();
+    p.admit(name, player, now).unwrap().id
+}
+
+/// The pad commands among `fx`.
+fn links(fx: &[Effect]) -> Vec<String> {
+    fx.iter()
+        .filter_map(|e| match e {
+            Effect::Link(link::Cmd::Close { slot, .. }) => Some(format!("close{slot}")),
+            Effect::Link(link::Cmd::Neutral { slot, .. }) => Some(format!("neutral{slot}")),
+            Effect::Link(_) => Some("other".into()),
+            _ => None,
+        })
+        .collect()
+}
+
 fn byes(fx: Vec<Effect>) -> Vec<&'static str> {
     fx.into_iter()
         .filter_map(|e| match e {
@@ -2461,6 +2479,27 @@ async fn serve() -> String {
     format!("ws://{addr}/api/join/ws")
 }
 
+/// A guest's socket, sending its hello at once (TCP_NODELAY, as the guests' pages do).
+async fn guest(url: &str, hello: serde_json::Value) -> Guest_ {
+    let (mut ws, _) = tokio_tungstenite::connect_async_with_config(url, None, true)
+        .await
+        .unwrap();
+    ws.send(TMsg::Text(hello.to_string().into())).await.unwrap();
+    ws
+}
+
+/// The next message that has `key` (other messages, such as a stage change racing ahead, are
+/// skipped).
+async fn next_with(ws: &mut Guest_, key: &str) -> serde_json::Value {
+    for _ in 0..20 {
+        let v = next(ws).await;
+        if v.get(key).is_some() {
+            return v;
+        }
+    }
+    panic!("no message with {key}");
+}
+
 /// The next text message that is not a status, within 5 s.
 async fn next(ws: &mut Guest_) -> serde_json::Value {
     // Only a bound for a message that never comes: a slow, busy runner gets there late.
@@ -2597,4 +2636,546 @@ mod internet {
 // The phone link over the internet (pad_link.rs on join_net): here for the settings and turns.
 mod pad_internet {
     include!("join_net/pad_tests.rs");
+}
+
+// ── PS4 versions of the room's own rules (one controller: Player 1, the session's) ──
+
+/// Lets go of the session's controller: its state put at rest, or the seat itself given up.
+fn seat_lets(fx: &[Effect]) -> (usize, usize) {
+    let pads = fx
+        .iter()
+        .filter(|e| matches!(e, Effect::SeatPad(_, None)))
+        .count();
+    let seats = fx
+        .iter()
+        .filter(|e| matches!(e, Effect::Seat(None)))
+        .count();
+    (pads, seats)
+}
+
+#[test]
+fn a_dropped_guest_keeps_their_player_for_the_window_then_is_let_go() {
+    let mut p = party();
+    let t = Instant::now();
+    let id = admit(&mut p, "A", t);
+    assert_eq!(p.guest_mut(id).unwrap().player, STREAM_SEAT);
+    let token = p.guest_mut(id).unwrap().token.clone();
+    let (tx, _rx) = conn();
+    assert!(p.attach(id, 1, tx).is_empty());
+    let fx = p.detach(id, 1, t);
+    assert_eq!(
+        seat_lets(&fx).0,
+        1,
+        "the controller lets go at once: nothing stays held while they are away"
+    );
+    assert!(links(&fx).is_empty(), "no helper pad on a PS4");
+    assert_eq!(p.guest_mut(id).unwrap().state(), "reconnecting");
+    assert_eq!(p.by_token(&token), Some(id), "the token still works");
+    assert_eq!(
+        p.guest_mut(id).unwrap().player,
+        STREAM_SEAT,
+        "the place is kept"
+    );
+    let (fx, keep) = p.tick(t + RESUME_WINDOW - Duration::from_secs(1), Some(1));
+    assert!(keep);
+    assert_eq!(seat_lets(&fx).1, 0, "still theirs within the window");
+    let (fx, _) = p.tick(t + RESUME_WINDOW, Some(1));
+    assert_eq!(
+        seat_lets(&fx).1,
+        1,
+        "the window passed: the controller is free"
+    );
+    assert_eq!(
+        p.by_token(&token),
+        None,
+        "the window passed: the token is void"
+    );
+    assert!(fx
+        .iter()
+        .any(|e| matches!(e, Effect::Log(l) if l.contains("left (timeout)"))));
+}
+
+#[test]
+fn a_kick_tells_them_frees_the_controller_and_voids_the_token() {
+    let mut p = party();
+    let t = Instant::now();
+    let id = admit(&mut p, "A", t);
+    let token = p.guest_mut(id).unwrap().token.clone();
+    let (tx, _rx) = conn();
+    p.attach(id, 1, tx);
+    let fx = p.leave(id, "kicked", t);
+    assert_eq!(seat_lets(&fx), (1, 1), "let go and given up");
+    assert!(links(&fx).is_empty());
+    assert_eq!(byes(fx), vec!["kicked"]);
+    assert_eq!(p.by_token(&token), None);
+    assert_eq!(p.guest_mut(id).unwrap().state(), "left");
+    // shown a while, then gone
+    p.tick(t + LEFT_SHOWN, Some(1));
+    assert!(p.guests.is_empty());
+}
+
+#[test]
+fn a_second_socket_replaces_the_first_and_a_stale_close_changes_nothing() {
+    let mut p = party();
+    let t = Instant::now();
+    let id = admit(&mut p, "A", t);
+    p.guest_mut(id).unwrap().playing = true;
+    let (a, _ra) = conn();
+    let (b, _rb) = conn();
+    p.attach(id, 1, a);
+    assert_eq!(byes(p.attach(id, 2, b)), vec!["replaced"]);
+    // the first socket's close is not the guest leaving
+    assert!(p.detach(id, 1, t).is_empty());
+    assert_eq!(p.guest_mut(id).unwrap().state(), "playing");
+}
+
+#[test]
+fn closing_answers_every_ask_and_lets_everyone_go() {
+    let mut p = party();
+    let t = Instant::now();
+    let id = admit(&mut p, "A", t);
+    let (tx, _rx) = conn();
+    p.attach(id, 1, tx);
+    let (atx, mut arx) = oneshot::channel();
+    p.pending.push(Ask {
+        id: 1,
+        name: "B".into(),
+        client: ClientInfo::default(),
+        answer: atx,
+        meta: Meta::default(),
+    });
+    p.invite(false, t);
+    let fx = p.close(t);
+    assert_eq!(seat_lets(&fx).1, 1, "the controller is the host's again");
+    assert_eq!(byes(fx), vec!["closed"]);
+    assert_eq!(arx.try_recv().unwrap(), Decision::Closed);
+    assert!(p.invite.is_none());
+}
+
+/// A guest a knock let in who left the hub without ever connecting gives its place back at
+/// once; one who connected once keeps the resume window.
+#[test]
+fn a_knocked_guest_that_never_came_gives_its_seat_back_at_once() {
+    let console = "10.77.0.248";
+    let mut p = Party::new(console, 1, "Desk".into(), Settings::default());
+    let t = Instant::now();
+    // One plays (the controller), one watches.
+    let came = admit(&mut p, "Came", t);
+    assert_eq!(
+        p.next_player(&[], true),
+        None,
+        "one controller: a second player has no place"
+    );
+    let (tx, _rx) = conn();
+    p.attach(came, 1, tx);
+    p.detach(came, 1, t);
+    let t_came = p.guest_mut(came).unwrap().token.clone();
+    with_parties(|m| m.insert(host_key(console), p));
+    assert!(
+        !release_unconnected(&t_came),
+        "it came once: the window stays"
+    );
+    // A second room on another console: the one who never came frees the controller.
+    let console2 = "10.77.0.249";
+    let mut p2 = Party::new(console2, 1, "Desk".into(), Settings::default());
+    let never = admit(&mut p2, "Never", t);
+    let t_never = p2.guest_mut(never).unwrap().token.clone();
+    with_parties(|m| m.insert(host_key(console2), p2));
+    assert!(release_unconnected(&t_never));
+    assert!(!release_unconnected(&t_never), "once");
+    assert!(!release_unconnected("no-such-token"));
+    let free = with_party(&host_key(console2), |p| {
+        p.next_player(&[], true) == Some(STREAM_SEAT)
+    })
+    .unwrap();
+    assert!(free, "the controller is free for the next one at once");
+    let left = with_party(&host_key(console), |p| {
+        p.guests
+            .iter()
+            .filter(|g| g.active())
+            .map(|g| g.name.clone())
+            .collect::<Vec<_>>()
+    })
+    .unwrap();
+    assert_eq!(left, ["Came"]);
+    with_parties(|m| {
+        m.remove(&host_key(console));
+        m.remove(&host_key(console2));
+    });
+}
+
+/// Two settings changes at once both land: each holds the settings from read to store.
+#[test]
+fn settings_changed_at_once_lose_neither_change() {
+    let cell: Mutex<Option<Settings>> = Mutex::new(None);
+    let d = crate::room_env::defaults();
+    std::thread::scope(|scope| {
+        for i in 0..8u16 {
+            let cell = &cell;
+            scope.spawn(move || {
+                for _ in 0..200 {
+                    let body = if i % 2 == 0 {
+                        r#"{"upnp": false}"#
+                    } else {
+                        r#"{"video_track": false}"#
+                    };
+                    let b: SettingsBody = serde_json::from_str(body).unwrap();
+                    update_settings(cell, &b, d).unwrap();
+                    // the other field put back: each must survive the other's update
+                    let back: SettingsBody = serde_json::from_str(if i % 2 == 0 {
+                        r#"{"upnp": true}"#
+                    } else {
+                        r#"{"video_track": true}"#
+                    })
+                    .unwrap();
+                    update_settings(cell, &back, d).unwrap();
+                }
+            });
+        }
+    });
+    let s = cell.lock().unwrap().clone().unwrap();
+    assert!(s.upnp && s.video_track);
+    // Without a race to show it, the plain rule: two different fields both land.
+    let cell: Mutex<Option<Settings>> = Mutex::new(None);
+    let b: SettingsBody = serde_json::from_str(r#"{"upnp": false}"#).unwrap();
+    update_settings(&cell, &b, d).unwrap();
+    let b: SettingsBody = serde_json::from_str(r#"{"stream_seat": false}"#).unwrap();
+    let (s, _) = update_settings(&cell, &b, d).unwrap();
+    assert!(!s.upnp && !s.stream_seat);
+    // One player on a PS4: more is held to one.
+    let b: SettingsBody = serde_json::from_str(r#"{"max_players": 3}"#).unwrap();
+    let (s, _) = update_settings(&cell, &b, d).unwrap();
+    assert_eq!(s.max_players, MAX_GUESTS);
+    // A refused value changes nothing, the fields before it in the body included.
+    let b: SettingsBody = serde_json::from_str(r#"{"upnp": true, "invites": "nowhere"}"#).unwrap();
+    assert_eq!(update_settings(&cell, &b, d).unwrap_err(), "invites");
+    assert!(!cell.lock().unwrap().as_ref().unwrap().upnp);
+}
+
+/// A bug report gets counts, stages and health, never the invite key or code, a guest's
+/// resume or pad token, or a guest's name.
+#[test]
+fn the_bug_report_summary_has_no_keys_tokens_or_names() {
+    let mut p = party();
+    let t = Instant::now();
+    let inv = p.invite(false, t).unwrap();
+    let id = admit(&mut p, "Zelda Friend", t);
+    p.guests[0].stats.rtt(42);
+    p.guests[0].stats.skipped.fetch_add(3, Ordering::Relaxed);
+    let (token, pad_token) = {
+        let g = p.guest_mut(id).unwrap();
+        (g.token.clone(), g.pad_token.clone())
+    };
+    let v = p.diag(t);
+    let text = v.to_string();
+    for secret in [
+        &inv.key,
+        &inv.code,
+        &code_display(&inv.code),
+        &token,
+        &pad_token,
+    ] {
+        assert!(
+            !text.contains(secret.as_str()),
+            "a key, code or token is in the summary"
+        );
+    }
+    assert!(!text.contains("Zelda"), "a guest's name in {text}");
+    assert!(!text.contains("Desk"), "the host's name in {text}");
+    assert_eq!(v["invite_open"], true);
+    assert_eq!(v["players_in"], 1);
+    assert_eq!(v["guests"][0]["rtt_ms"], 42);
+    assert_eq!(v["guests"][0]["skipped_pictures"], 3);
+}
+
+/// The host routes answer this computer (or an address the owner listed), never another device
+/// on the network; and the host page's own address is where guests are sent first.
+#[test]
+fn the_host_api_is_this_computer_or_an_admitted_peer() {
+    let h = |v: &str| {
+        let mut m = HeaderMap::new();
+        m.insert("host", v.parse().unwrap());
+        m
+    };
+    assert!(host_allowed("127.0.0.1".parse().unwrap()));
+    assert!(host_allowed("::1".parse().unwrap()));
+    assert!(host_allowed("::ffff:127.0.0.1".parse().unwrap()));
+    assert!(!host_allowed("10.9.9.9".parse().unwrap()));
+    assert!(!host_allowed("192.168.1.20".parse().unwrap()));
+    let peer: std::net::SocketAddr = "10.9.9.9:5555".parse().unwrap();
+    let r = guard(&peer, &h("nas.local:19123")).expect("refused");
+    assert_eq!(r.status(), StatusCode::FORBIDDEN);
+    let lo: std::net::SocketAddr = "127.0.0.1:5555".parse().unwrap();
+    assert!(guard(&lo, &h("127.0.0.1:19123")).is_none());
+    let (port, web) = reach_from(&h("nas.local:19123"));
+    assert_eq!(
+        (port, web.as_deref()),
+        (19123, Some("http://nas.local:19123"))
+    );
+    assert_eq!(reach_from(&h("127.0.0.1:19123")).1, None);
+    assert_eq!(reach_from(&h("localhost:19123")).1, None);
+    assert_eq!(reach_from(&h("bad host/x")).1, None);
+}
+
+/// A flaky guest comes back every few seconds: those tries must not lock them out of the
+/// place the engine is keeping for them.
+#[test]
+fn an_address_with_a_place_may_come_back_often() {
+    let table = ConnectLimit::new();
+    let ip: IpAddr = "192.0.2.91".parse().unwrap();
+    let t = Instant::now();
+    let mut p = party();
+    let id = admit(&mut p, "Ann", t);
+    p.guest_mut(id).unwrap().ip = Some(ip);
+    let key = "192.0.2.200-place".to_string();
+    with_parties(|m| m.insert(key.clone(), p));
+    for _ in 0..(CONNECTS_PER_MIN * 2) {
+        assert!(connect_allowed_in(&table, ip, t));
+    }
+    // Their place gone: the usual limit.
+    with_parties(|m| m.remove(&key));
+    assert!(!connect_allowed_in(&table, ip, t));
+}
+
+/// "A friend on the stream's controller" off: a pass does not need it (the host watches), and
+/// the controller stays with the friend while the host's page shows the picture.
+#[test]
+fn a_passed_controller_stays_with_the_friend_while_the_host_watches() {
+    let t = Instant::now();
+    let mut p = party();
+    p.settings.stream_seat = false;
+    let (id, _rx) = passed(&mut p, t, 0);
+    let s = p.session;
+    let (fx, _) = p.tick_seat(t, Some(s), false);
+    assert!(moves(&fx).is_empty(), "not taken back by the look");
+    assert_eq!(seat_claims(&fx), vec![true], "held for them");
+    let row = &p.snapshot(t, serde_json::Value::Null)["guests"][0];
+    assert_eq!(row["stream_seat"], true);
+    assert_eq!(row["passed"], true);
+    // PS & Share stay blocked (the host's own user is on it) unless the host allows them.
+    assert_eq!(p.strip_mask(id), Some((STREAM_SEAT, vpad::button::SYSTEM)));
+    p.settings.block_system_buttons = false;
+    assert_eq!(p.strip_mask(id), Some((STREAM_SEAT, 0)));
+}
+
+#[test]
+fn the_first_guest_takes_the_stream_controller_only_when_it_is_free() {
+    let now = Instant::now();
+    let mut p = party();
+    assert!(
+        p.settings.stream_seat,
+        "on: on a PS4 it is the only controller"
+    );
+    assert_eq!(
+        p.next_player(&[], false),
+        None,
+        "the host's page uses it: nowhere to play (they may watch)"
+    );
+    assert_eq!(p.next_player(&[], true), Some(STREAM_SEAT));
+    p.settings.stream_seat = false;
+    assert_eq!(
+        p.next_player(&[], true),
+        None,
+        "off: only the host's pass gives it"
+    );
+    p.settings.stream_seat = true;
+    p.admit("a", STREAM_SEAT, now);
+    assert_eq!(p.next_player(&[], true), None, "one guest has it");
+}
+
+#[test]
+fn a_session_swapped_between_looks_sends_guests_to_the_new_picture() {
+    let mut p = party();
+    let t = Instant::now();
+    let id = admit(&mut p, "A", t);
+    let (tx, _rx) = conn();
+    p.attach(id, 1, tx);
+    let (fx, keep) = p.tick(t, Some(5));
+    assert!(keep);
+    assert_eq!(byes(fx), vec!["host_stopped"]);
+    assert_eq!(p.session, 5);
+}
+
+/// The room push a guest gets every second names the room's lobby (null while it has none).
+#[test]
+fn the_guest_room_push_names_the_lobby() {
+    let mut p = party();
+    let t = Instant::now();
+    let id = admit(&mut p, "Sam", t);
+    let v = p.guest_status(id).unwrap();
+    let room = v["room"].as_object().expect("the room beside the status");
+    assert!(room.contains_key("lobby"), "{room:?}");
+    assert_eq!(
+        room["lobby"],
+        serde_json::json!(crate::join_net::lobby::lobby_id())
+    );
+}
+
+/// Nothing to pick on a PS4 (the session's user plays), so ✕ is never held back from the guest
+/// on the controller.
+#[test]
+fn a_guest_on_the_streams_controller_keeps_cross() {
+    let mut p = party();
+    let t = Instant::now();
+    let seat = admit(&mut p, "B", t);
+    p.guest_mut(seat).unwrap().playing = true;
+    let sys = vpad::button::SYSTEM;
+    assert_eq!(p.strip_mask(seat), Some((STREAM_SEAT, sys)));
+    assert_eq!(p.saw_input(seat, vpad::button::CROSS, t), None);
+    assert_eq!(
+        p.strip_mask(seat),
+        Some((STREAM_SEAT, sys)),
+        "✕ is never held"
+    );
+}
+
+/// The ready check: everyone in is asked (the player and the viewers), answers count once, it
+/// ends early when all are ready, one at a time and at most one a minute.
+#[test]
+fn the_ready_check() {
+    let mut p = party();
+    let t = Instant::now();
+    assert_eq!(p.room.ready_start(Vec::new(), t), Err("nobody"));
+    let a = admit(&mut p, "A", t);
+    let b = 77;
+    p.room.ready_start(vec![a, b], t).unwrap();
+    assert_eq!(p.room.ready_start(vec![a, b], t), Err("running"));
+    p.room.ready_answer(a, t);
+    p.room.ready_answer(a, t);
+    let v = p.room.ready_json(t);
+    assert_eq!(v["ready"], serde_json::json!([a]));
+    assert_eq!(v["all"], false);
+    assert!(p.room.is_ready(a, t) && !p.room.is_ready(b, t));
+    // B leaves: nobody else to wait for
+    p.room.ready_gone(b, t);
+    assert_eq!(p.room.ready_json(t)["all"], true);
+    let later = t + crate::join_room::READY_SHOWN + Duration::from_secs(1);
+    assert!(
+        p.room.ready_json(later).is_null(),
+        "shown a moment, then gone"
+    );
+    assert_eq!(p.room.ready_start(vec![a], later), Err("slow_down"));
+    let after = t + crate::join_room::READY_GAP;
+    p.room.ready_start(vec![a], after).unwrap();
+    assert!(p
+        .room
+        .ready_json(after + crate::join_room::READY_FOR + Duration::from_secs(1))
+        .is_null());
+}
+
+/// The ready check asks only those who can answer: connected, with a page or app that knows it.
+#[test]
+fn only_those_who_can_answer_are_asked_ready() {
+    let mut p = party();
+    let t = Instant::now();
+    let a = admit(&mut p, "A", t);
+    let (tx, _rx) = conn();
+    p.attach(a, 1, tx);
+    assert!(
+        !p.guest_mut(a).unwrap().can_answer_ready(),
+        "no caps: an older page"
+    );
+    p.guest_mut(a).unwrap().meta.caps = vec!["rooms".into(), "ready".into()];
+    assert!(p.guest_mut(a).unwrap().can_answer_ready());
+    p.guest_mut(a).unwrap().conn = None;
+    assert!(!p.guest_mut(a).unwrap().can_answer_ready(), "not connected");
+}
+
+/// The next guest gets the controller once the one who had it left (one controller on a PS4).
+#[test]
+fn the_next_guest_gets_the_controller_after_the_first_player_left() {
+    let mut p = party();
+    let t = Instant::now();
+    let a = admit(&mut p, "A", t);
+    assert_eq!(p.next_player(&[], true), None, "taken");
+    let fx = p.leave(a, "left", t);
+    assert_eq!(seat_lets(&fx).1, 1);
+    let b = admit(&mut p, "B", t);
+    assert_eq!(p.guest_mut(b).unwrap().player, STREAM_SEAT);
+}
+
+#[test]
+fn the_host_stopping_tells_everyone_then_closes_unless_they_play_again() {
+    let mut p = party();
+    let t = Instant::now();
+    let id = admit(&mut p, "A", t);
+    let (tx, _rx) = conn();
+    p.attach(id, 1, tx);
+    let (atx, mut arx) = oneshot::channel();
+    p.pending.push(Ask {
+        id: 99,
+        name: "B".into(),
+        client: ClientInfo::default(),
+        answer: atx,
+        meta: Meta::default(),
+    });
+    let (fx, keep) = p.tick(t, None);
+    assert!(keep);
+    assert!(links(&fx).is_empty(), "no helper pad on a PS4");
+    assert_eq!(byes(fx), vec!["host_stopped"]);
+    assert_eq!(arx.try_recv().unwrap(), Decision::HostStopped);
+    assert_eq!(p.guests_in(), 1, "still counted: they may come back");
+    // the guest is not timed out while the host is away (only the whole party is)
+    let (_, keep) = p.tick(t + RESUME_WINDOW - Duration::from_millis(1), None);
+    assert!(keep && p.guests_in() == 1);
+    // the host plays again: a new session, the guest may come back to the controller
+    let (_, keep) = p.tick(t + Duration::from_secs(50), Some(2));
+    assert!(keep);
+    assert_eq!(p.session, 2);
+    assert!(p.host_gone.is_none());
+    assert!(
+        p.guest_mut(id).unwrap().active(),
+        "their place in the room was kept"
+    );
+    // and if the host never comes back: closed
+    let mut q = party();
+    q.tick(t, None);
+    let (_, keep) = q.tick(t + HOST_RESTART_WINDOW, None);
+    assert!(!keep);
+}
+
+/// A guest on the controller mashing PS (taken while blocking is on) writes one line a second
+/// at most, each saying how many it stood for.
+#[test]
+fn a_guest_mashing_buttons_logs_one_line_a_second() {
+    let mut p = party();
+    let t = Instant::now();
+    let id = admit(&mut p, "A", t);
+    let (tx, _rx) = conn();
+    p.attach(id, 1, tx);
+    p.guest_mut(id).unwrap().playing = true;
+    let ps = vpad::button::PS;
+    let mut lines = Vec::new();
+    for i in 0..50u64 {
+        let at = t + Duration::from_millis(i * 40);
+        lines.extend(p.saw_input(id, ps, at));
+        lines.extend(p.saw_input(id, 0, at));
+    }
+    // 50 presses over 2 s: the first, then one at 1 s and one at 2 s at most.
+    assert!(lines.len() <= 3 && lines.len() >= 2, "{lines:?}");
+    assert!(lines[1].contains("pressed PS: taken") && lines[1].contains("more not logged)"));
+    let after = t + Duration::from_secs(5);
+    let line = p.saw_input(id, ps, after).unwrap();
+    let skipped: u32 = lines[1..]
+        .iter()
+        .chain(std::iter::once(&line))
+        .filter_map(|l| {
+            l.rsplit_once(" (")?
+                .1
+                .strip_suffix(" more not logged)")?
+                .parse::<u32>()
+                .ok()
+        })
+        .sum();
+    assert_eq!(skipped as usize + lines.len() + 1, 51, "{lines:?} {line}");
+}
+
+// Players on the PS4's one controller, end to end (join_guests_tests.rs).
+mod guests {
+    include!("join_guests_tests.rs");
+}
+
+// Voice and chat over real guest sockets while one guest plays (join_comms_net_tests.rs).
+mod comms_net {
+    include!("join_comms_net_tests.rs");
 }

@@ -1015,6 +1015,29 @@ pub(crate) fn mac_firewall(global: &str, block_all: &str, app: &str) -> &'static
 mod tests {
     use super::*;
 
+    /// The card's letter is one the hub keeps; an unknown word adds nothing to the card.
+    #[test]
+    fn the_card_carries_the_letter_the_hub_takes() {
+        let card = || {
+            serde_json::json!({"listed": true, "name": "Couch chaos", "host": "Sam", "tag": "4F2A",
+                "proto": 2, "ver": "0.0.6", "slots": [1, 2], "pw": false})
+        };
+        for (tier, letter) in [
+            (Tier::Open, Some("o")),
+            (Tier::Moderate, Some("m")),
+            (Tier::Strict, Some("s")),
+            (Tier::Unknown, None),
+        ] {
+            let mut ad = card();
+            card_net(&mut ad, tier);
+            assert_eq!(ad.get("net").and_then(|v| v.as_str()), letter);
+            let kept = ps4upload_hub::rooms::parse_card(&ad, &[]).expect("the hub takes it");
+            assert_eq!(kept.net, letter);
+            // At most ten bytes on the card.
+            assert!(ad.to_string().len() - card().to_string().len() <= 10);
+        }
+    }
+
     fn a(s: &str) -> SocketAddr {
         s.parse().unwrap()
     }

@@ -1332,4 +1332,47 @@ mod tests {
         assert_eq!(ok["lobby"], "lobbyA");
         assert_eq!(k.answer(&json!({"status": {}})), None);
     }
+
+    /// D3: a guest let in whose direct way failed knocks again over the hub with its seat's token:
+    /// let in again at once (the same seat, the host not asked), its offers then taken. A token
+    /// that holds no seat here is `expired`.
+    #[tokio::test]
+    async fn a_knock_with_a_held_seats_token_is_let_in_again_without_asking() {
+        let console = "10.77.0.249";
+        let token = crate::join::test_party_guest_token(console);
+        let (sig, mut rx) = mpsc::unbounded_channel();
+        let (cmd, _cmd_rx) = mpsc::unbounded_channel();
+        let mut knocks = HashMap::new();
+        on_signal(
+            "lobbyD3",
+            "g-d3",
+            json!({"knock": {"resume": "not-a-token"}}),
+            &mut knocks,
+            &sig,
+            &cmd,
+        );
+        let (to, a) = rx.recv().await.unwrap();
+        assert_eq!(
+            (to.as_str(), &a),
+            ("g-d3", &json!({"knock": "no", "why": "expired"}))
+        );
+        assert!(!may_offer("lobbyD3", "g-d3"));
+        {
+            on_signal(
+                "lobbyD3",
+                "g-d3",
+                json!({"knock": {"resume": token}}),
+                &mut knocks,
+                &sig,
+                &cmd,
+            );
+            let (_, a) = rx.recv().await.unwrap();
+            assert_eq!(a["knock"], "ok", "{a}");
+            assert_eq!(a["token"], json!(token));
+            assert_eq!(a["lobby"], "lobbyD3");
+            assert!(may_offer("lobbyD3", "g-d3"));
+            assert!(knocks.is_empty(), "no knock is left open");
+        }
+        crate::join::test_close_party(console);
+    }
 }

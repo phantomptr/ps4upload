@@ -3346,3 +3346,47 @@ async fn changes_are_kept_in_the_audit_log() {
     assert_eq!(mine[0]["method"], "POST");
     assert_eq!(mine[0]["via"], "app");
 }
+
+/// While friends play through Play Together, the routes that would end their play on a PS4
+/// (stopping Remote Play, closing the room) ask first, through the real router; a confirm lets
+/// them through, another console and an empty room are never asked.
+#[tokio::test(flavor = "multi_thread")]
+async fn stop_and_close_ask_while_friends_play() {
+    let a = start(state(None)).await;
+    let c = "192.0.2.61";
+    // Nobody in: no question (nothing runs, so nothing stopped).
+    let (code, v) = req(a, "POST", "/api/ps4/rp/stop", br#"{"addr":"192.0.2.61"}"#).await;
+    assert_eq!((code, &v["stopped"]), (200, &false.into()), "{v}");
+    crate::join::test_party_with_guest(c, "Mia");
+    let (code, v) = req(a, "POST", "/api/ps4/rp/stop", br#"{"addr":"192.0.2.61"}"#).await;
+    assert_eq!(code, 409, "{v}");
+    assert_eq!(v["error"], "friends_playing");
+    assert_eq!(v["friends"], serde_json::json!(["Mia"]));
+    assert_eq!(v["console"], c);
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/rp/stop",
+        br#"{"addr":"192.0.2.61","confirm_friends":true}"#,
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    // Another console: nobody there.
+    let (code, _) = req(a, "POST", "/api/ps4/rp/stop", br#"{"addr":"192.0.2.62"}"#).await;
+    assert_eq!(code, 200);
+    // Closing the room asks too, and closes once confirmed (by body or query).
+    let (code, v) = req(a, "POST", "/api/join/close", br#"{"addr":"192.0.2.61"}"#).await;
+    assert_eq!((code, &v["error"]), (409, &"friends_playing".into()), "{v}");
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/join/close?confirm_friends=1",
+        br#"{"addr":"192.0.2.61"}"#,
+    )
+    .await;
+    assert_eq!((code, &v["open"]), (200, &false.into()), "{v}");
+    // Closed: nobody in, no question.
+    let (code, v) = req(a, "POST", "/api/ps4/rp/stop", br#"{"addr":"192.0.2.61"}"#).await;
+    assert_eq!(code, 200, "{v}");
+    crate::join::test_close_party(c);
+}

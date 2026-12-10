@@ -983,6 +983,11 @@ pub(crate) mod test_live {
         sent: Mutex<Vec<ControllerState>>,
     }
 
+    /// A stand-in session runs for `host`.
+    pub(crate) fn running_for(host: &str) -> bool {
+        test_fan().is_some_and(|f| same_console(&f.host, host))
+    }
+
     impl Session {
         pub(crate) fn start(host: &str) -> Self {
             static NEXT: AtomicU64 = AtomicU64::new(1);
@@ -1028,6 +1033,11 @@ pub(crate) mod test_live {
         /// A picture (`kind` 1, an access unit) as the stream hands it to guests.
         pub(crate) fn picture(&self, au: &[u8], key: bool) {
             self.fan.deliver(1, au, key, Instant::now());
+        }
+
+        /// Whether a keyframe was asked of the PS4 since the last look (and forgets it).
+        pub(crate) fn took_key_ask(&self) -> bool {
+            self.fan.want_key.swap(false, Ordering::Relaxed)
         }
 
         /// Any kind of the stream's messages (0: the codec header, 1: a picture).
