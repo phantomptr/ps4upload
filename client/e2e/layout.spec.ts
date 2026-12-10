@@ -13,7 +13,7 @@ for (const theme of ["dark", "light"] as const) {
 
     const brand = page.getByRole("link", { name: `PS4Upload Version ${VERSION}` });
     await expect(brand.getByText(`v${VERSION}`, { exact: true })).toBeVisible();
-    await expect(brand).toHaveAttribute("href", /\/about$/);
+    await expect(brand).toHaveAttribute("href", /\/faq\?tab=about$/);
 
     const nav = page.getByRole("navigation", { name: "Main" });
     await nav.getByRole("link", { name: "Settings", exact: true }).click();

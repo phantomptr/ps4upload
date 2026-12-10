@@ -6,6 +6,9 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Checked like the apps run it.** The browser tests now also run the app under the desktop and
+  phone apps' security policy, and check phone layouts: nothing scrolls sideways, buttons are big
+  enough to tap, and long German and Russian labels are not cut.
 - **Open .pkg files with PS4Upload** (double-click or Open with): Install opens with the package's
   checks. Opening the app again brings back the open window, and ps4upload:// links open a screen
   (ps4upload://install?url=<a .pkg link> opens Install with it). Not tested on every system yet.
