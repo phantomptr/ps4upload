@@ -2761,6 +2761,18 @@ const tr: Translations = {
   whats_new_since: "v{version} sürümünden bu yana yenilikler",
   whats_new_full_changelog: "GitHub'da tüm değişiklik günlüğü",
   whats_new_view_github: "GitHub'da görüntüle",
+  connect_tab_consoles: "Konsollar",
+  connect_tab_health: "Durum Denetimi",
+  volumes: "Birimler",
+  volumes_read_only: "salt okunur",
+  volumes_mounted_rw: "okuma-yazma",
+  health_intro: "Uygulamanın PS4'ünde denetlediği yaygın sorunlar ve bu bilgisayarın ağ üzerinden ona ne kadar iyi ulaştığı.",
+  hw_health_moved: "Durum denetimi ve ağ denetimi Bağlantı'da:",
+  volumes_intro: "PS4'ünün sürücüleri: boş alan, dosya sistemi ve her birine yazılabilir mi. USB sürücüyü çıkarmadan önce Çıkar'a bas.",
+  volumes_details: "Ayrıntılar",
+  nav_console_backup: "Konsol yedeği",
+  cbackup_intro: "Sıfırlamadan ya da yeni sabit diskten önce PS4'ünün kayıtlarını, kullanıcılarını, ayarlarını ve ana ekran listelerini bu bilgisayara kopyala.",
+  users_backup_moved: "Sıfırlamadan önce tüm PS4'ü yedeklemek için aç:",
 };
 
 export default tr;

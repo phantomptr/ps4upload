@@ -2761,6 +2761,18 @@ const ar: Translations = {
   whats_new_since: "الجديد منذ v{version}",
   whats_new_full_changelog: "سجل التغييرات الكامل على GitHub",
   whats_new_view_github: "عرض على GitHub",
+  connect_tab_consoles: "أجهزة الكونسول",
+  connect_tab_health: "فحص السلامة",
+  volumes: "الأحجام",
+  volumes_read_only: "للقراءة فقط",
+  volumes_mounted_rw: "قراءة وكتابة",
+  health_intro: "المشكلات الشائعة التي يفحصها التطبيق على جهاز PS4، ومدى جودة وصول هذا الكمبيوتر إليه عبر الشبكة.",
+  hw_health_moved: "فحص الحالة وفحص الشبكة موجودان في الاتصال:",
+  volumes_intro: "أقراص PS4: المساحة الفارغة ونظام الملفات وهل يمكن الكتابة على كل منها. أخرج قرص USB قبل نزعه.",
+  volumes_details: "التفاصيل",
+  nav_console_backup: "نسخ احتياطي للجهاز",
+  cbackup_intro: "انسخ حفظ الألعاب والمستخدمين والإعدادات وقوائم الشاشة الرئيسية من PS4 إلى هذا الكمبيوتر قبل إعادة الضبط أو تركيب قرص جديد.",
+  users_backup_moved: "لنسخ PS4 بالكامل احتياطيًا قبل إعادة الضبط، افتح",
 };
 
 export default ar;

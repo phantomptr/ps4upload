@@ -2761,6 +2761,18 @@ const th: Translations = {
   whats_new_since: "มีอะไรใหม่ตั้งแต่ v{version}",
   whats_new_full_changelog: "บันทึกการเปลี่ยนแปลงทั้งหมดบน GitHub",
   whats_new_view_github: "ดูบน GitHub",
+  connect_tab_consoles: "คอนโซล",
+  connect_tab_health: "ตรวจสอบสุขภาพระบบ",
+  volumes: "ไดรฟ์",
+  volumes_read_only: "อ่านอย่างเดียว",
+  volumes_mounted_rw: "อ่าน-เขียน",
+  health_intro: "ปัญหาที่พบบ่อยที่แอปตรวจบน PS4 ของคุณ และคอมพิวเตอร์เครื่องนี้เชื่อมต่อถึง PS4 ผ่านเครือข่ายได้ดีแค่ไหน",
+  hw_health_moved: "การตรวจสุขภาพและการตรวจเครือข่ายอยู่ในหน้าการเชื่อมต่อ:",
+  volumes_intro: "ไดรฟ์ของ PS4: พื้นที่ว่าง ระบบไฟล์ และเขียนได้หรือไม่ ให้กดนำออกก่อนถอดไดรฟ์ USB",
+  volumes_details: "รายละเอียด",
+  nav_console_backup: "สำรองข้อมูลเครื่อง",
+  cbackup_intro: "คัดลอกเซฟ ผู้ใช้ การตั้งค่า และรายการหน้าหลักของ PS4 มาไว้ที่คอมพิวเตอร์นี้ก่อนรีเซ็ตหรือเปลี่ยนฮาร์ดดิสก์",
+  users_backup_moved: "หากต้องการสำรองข้อมูล PS4 ทั้งเครื่องก่อนรีเซ็ต ให้เปิด",
 };
 
 export default th;

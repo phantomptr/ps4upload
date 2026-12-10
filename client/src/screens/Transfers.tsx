@@ -195,7 +195,7 @@ export default function Transfers() {
 
               {t.state === "running" && !t.stalled && t.speedBps > 0 && t.speedBps < SLOW_BPS && (
                 <p className="text-xs text-[var(--color-muted)]">
-                  <Link to="/hardware?focus=network" className="text-[var(--color-accent-bright)] hover:underline">
+                  <Link to="/connection?tab=health&focus=network" className="text-[var(--color-accent-bright)] hover:underline">
                     {tr("transfer_why_slow")}
                   </Link>
                 </p>

@@ -4,7 +4,6 @@ import { AtSign, ExternalLink, GitBranch, Globe, Heart, MessageCircle, Sparkles 
 import { getConsoleStatus, modelNameKey, type ConsoleStatus } from "../api/engine";
 import { Card, PageHeader } from "../components/Card";
 import { SupportButton } from "../components/SupportButton";
-import { HelpTabs } from "../components/HelpTabs";
 import { openExternal } from "../lib/desktop";
 import { useEngineVersion } from "../lib/useEngineVersion";
 import { tempsText, useTemps } from "../lib/useTemps";
@@ -61,7 +60,6 @@ export default function About() {
   return (
     <div className="app-page flex flex-col gap-4">
       <PageHeader title={tr("about")} description={tr("about_intro")} />
-      <HelpTabs />
 
       <section className="flex flex-col items-center gap-3 py-6 text-center" data-testid="about-hero">
         <img src="./logo-square.png" alt="" className="h-24 w-24 rounded-[22%] shadow-[var(--shadow-logo)]" />
@@ -202,7 +200,7 @@ export default function About() {
 
       <Card title={tr("whats_new")}>
         <Link
-          to="/changelog"
+          to="/faq?tab=whats-new"
           className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline"
         >
           <Sparkles className="h-4 w-4" aria-hidden />

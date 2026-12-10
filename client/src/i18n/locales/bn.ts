@@ -2761,6 +2761,18 @@ const bn: Translations = {
   whats_new_since: "v{version} থেকে নতুন যা এসেছে",
   whats_new_full_changelog: "GitHub-এ সম্পূর্ণ পরিবর্তন লগ",
   whats_new_view_github: "GitHub-এ দেখুন",
+  connect_tab_consoles: "কনসোল",
+  connect_tab_health: "স্বাস্থ্য পরীক্ষা",
+  volumes: "ভলিউম",
+  volumes_read_only: "কেবল-পঠনযোগ্য",
+  volumes_mounted_rw: "পড়া-লেখা",
+  health_intro: "আপনার PS4-এ অ্যাপ যে সাধারণ সমস্যাগুলো দেখে, আর নেটওয়ার্কে এই কম্পিউটার PS4-এ কতটা ভালোভাবে পৌঁছায়।",
+  hw_health_moved: "স্বাস্থ্য পরীক্ষা আর নেটওয়ার্ক পরীক্ষা এখন সংযোগে:",
+  volumes_intro: "আপনার PS4-এর ড্রাইভ: খালি জায়গা, ফাইল সিস্টেম আর প্রতিটিতে লেখা যায় কিনা। USB ড্রাইভ খোলার আগে Eject করুন।",
+  volumes_details: "বিস্তারিত",
+  nav_console_backup: "কনসোল ব্যাকআপ",
+  cbackup_intro: "রিসেট বা নতুন হার্ড ড্রাইভের আগে আপনার PS4-এর সেভ, ব্যবহারকারী, সেটিংস আর হোম স্ক্রিনের তালিকা এই কম্পিউটারে কপি করুন।",
+  users_backup_moved: "রিসেটের আগে পুরো PS4 ব্যাকআপ নিতে খুলুন",
 };
 
 export default bn;

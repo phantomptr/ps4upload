@@ -2761,6 +2761,18 @@ const ru: Translations = {
   whats_new_since: "Что нового с v{version}",
   whats_new_full_changelog: "Полный список изменений на GitHub",
   whats_new_view_github: "Открыть на GitHub",
+  connect_tab_consoles: "Консоли",
+  connect_tab_health: "Проверка состояния",
+  volumes: "Тома",
+  volumes_read_only: "только для чтения",
+  volumes_mounted_rw: "чтение и запись",
+  health_intro: "Частые проблемы, которые приложение проверяет на PS4, и насколько хорошо этот компьютер достаёт до неё по сети.",
+  hw_health_moved: "Проверка состояния и проверка сети теперь в разделе «Подключение»:",
+  volumes_intro: "Накопители PS4: свободное место, файловая система и можно ли на них записывать. Извлеките USB-накопитель, прежде чем вынимать.",
+  volumes_details: "Подробности",
+  nav_console_backup: "Резервная копия консоли",
+  cbackup_intro: "Скопируйте сохранения, пользователей, настройки и списки главного экрана PS4 на этот компьютер перед сбросом или заменой диска.",
+  users_backup_moved: "Чтобы сохранить всю PS4 перед сбросом, откройте",
 };
 
 export default ru;

@@ -2761,6 +2761,18 @@ const hi: Translations = {
   whats_new_since: "v{version} के बाद क्या नया है",
   whats_new_full_changelog: "GitHub पर पूरा बदलाव लॉग",
   whats_new_view_github: "GitHub पर देखें",
+  connect_tab_consoles: "कंसोल",
+  connect_tab_health: "स्वास्थ्य जाँच",
+  volumes: "वॉल्यूम",
+  volumes_read_only: "केवल-पढ़ने योग्य",
+  volumes_mounted_rw: "पढ़ना-लिखना",
+  health_intro: "आपके PS4 पर ऐप जिन आम समस्याओं की जाँच करता है, और यह कंप्यूटर नेटवर्क पर उस तक कितनी अच्छी तरह पहुँचता है।",
+  hw_health_moved: "स्वास्थ्य जाँच और नेटवर्क जाँच अब कनेक्शन में हैं:",
+  volumes_intro: "आपके PS4 की ड्राइव: खाली जगह, फ़ाइल सिस्टम और क्या हर एक पर लिखा जा सकता है। USB ड्राइव निकालने से पहले Eject करें।",
+  volumes_details: "विवरण",
+  nav_console_backup: "कंसोल बैकअप",
+  cbackup_intro: "रीसेट या नई हार्ड ड्राइव से पहले अपने PS4 के सेव, उपयोगकर्ता, सेटिंग और होम स्क्रीन की सूचियाँ इस कंप्यूटर पर कॉपी करें।",
+  users_backup_moved: "रीसेट से पहले पूरे PS4 का बैकअप लेने के लिए खोलें",
 };
 
 export default hi;

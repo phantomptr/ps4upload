@@ -142,3 +142,42 @@ test("after an update, What's new opens once with the releases since the last ve
   await page.reload();
   await expect(page.getByTestId("whats-new-dialog")).toHaveCount(0);
 });
+
+test("Help is one screen: the old About and What's new addresses open its tabs", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await mockEngine(page);
+  await openScreen(page, "/about", "Help");
+  await expect(page.getByRole("tab", { name: "About", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByTestId("about-hero")).toBeVisible();
+  await page.goto("/#/changelog");
+  await expect(page.getByRole("tab", { name: "What's new", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page).toHaveURL(/#\/faq\?tab=whats-new$/);
+  expect(errors).toEqual([]);
+});
+
+test("Volumes lists the PS4's drives and ejects a USB drive after asking", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const asked = await mockEngine(page, (path) =>
+    path === "/api/ps4/volumes"
+      ? {
+          body: {
+            ok: true,
+            volumes: [
+              { path: "/user", fs: "ufs", total: 862e9, free: 412e9, writable: true },
+              { path: "/mnt/usb0", fs: "exfatfs", total: 64e9, free: 30e9, writable: true },
+            ],
+          },
+        }
+      : undefined,
+  );
+  await openScreen(page, "/volumes", "Volumes");
+  const details = page.getByTestId("volumes-details");
+  await expect(details.getByText("/mnt/usb0")).toBeVisible();
+  await expect(details.getByText("exfatfs")).toBeVisible();
+  await page.getByRole("button", { name: /^Eject / }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Eject", exact: true }).click();
+  await expect(page.getByText("can be pulled out now.", { exact: false })).toBeVisible();
+  expect(asked).toContain("/api/ps4/usb/eject");
+  expect(errors).toEqual([]);
+});

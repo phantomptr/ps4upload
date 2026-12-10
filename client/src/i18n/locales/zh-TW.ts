@@ -2761,6 +2761,18 @@ const zhTW: Translations = {
   whats_new_since: "自 v{version} 以來的新內容",
   whats_new_full_changelog: "在 GitHub 上查看完整更新記錄",
   whats_new_view_github: "在 GitHub 上檢視",
+  connect_tab_consoles: "主機",
+  connect_tab_health: "健康檢查",
+  volumes: "磁碟區",
+  volumes_read_only: "唯讀",
+  volumes_mounted_rw: "讀寫",
+  health_intro: "應用程式在你的 PS4 上檢查的常見問題，以及這台電腦透過網路連到 PS4 的狀況。",
+  hw_health_moved: "健康檢查和網路檢查在「連線」中：",
+  volumes_intro: "你的 PS4 的磁碟：剩餘空間、檔案系統以及是否可寫入。拔出 USB 磁碟前請先退出。",
+  volumes_details: "詳細資訊",
+  nav_console_backup: "主機備份",
+  cbackup_intro: "在重設或更換硬碟之前，把 PS4 的存檔、使用者、設定和主畫面清單複製到這台電腦。",
+  users_backup_moved: "要在重設前備份整台 PS4，請開啟",
 };
 
 export default zhTW;

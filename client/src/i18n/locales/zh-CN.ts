@@ -2761,6 +2761,18 @@ const zhCN: Translations = {
   whats_new_since: "自 v{version} 以来的新内容",
   whats_new_full_changelog: "在 GitHub 上查看完整更新日志",
   whats_new_view_github: "在 GitHub 上查看",
+  connect_tab_consoles: "主机",
+  connect_tab_health: "健康检查",
+  volumes: "卷",
+  volumes_read_only: "只读",
+  volumes_mounted_rw: "读写",
+  health_intro: "应用在你的 PS4 上检查的常见问题，以及这台电脑通过网络连接 PS4 的情况。",
+  hw_health_moved: "健康检查和网络检查在“连接”中：",
+  volumes_intro: "你的 PS4 的驱动器：剩余空间、文件系统以及是否可写。拔出 USB 驱动器前请先弹出。",
+  volumes_details: "详细信息",
+  nav_console_backup: "主机备份",
+  cbackup_intro: "在重置或换新硬盘之前，把 PS4 的存档、用户、设置和主屏幕列表复制到这台电脑。",
+  users_backup_moved: "要在重置前备份整台 PS4，请打开",
 };
 
 export default zhCN;

@@ -2761,6 +2761,18 @@ const ko: Translations = {
   whats_new_since: "v{version} 이후 새로운 기능",
   whats_new_full_changelog: "GitHub에서 전체 변경 기록 보기",
   whats_new_view_github: "GitHub에서 보기",
+  connect_tab_consoles: "콘솔",
+  connect_tab_health: "상태 점검",
+  volumes: "볼륨",
+  volumes_read_only: "읽기 전용",
+  volumes_mounted_rw: "읽기/쓰기",
+  health_intro: "앱이 PS4에서 확인하는 흔한 문제와, 이 컴퓨터가 네트워크로 PS4에 얼마나 잘 연결되는지.",
+  hw_health_moved: "상태 점검과 네트워크 점검은 연결에 있습니다:",
+  volumes_intro: "PS4의 드라이브: 남은 공간, 파일 시스템, 쓰기 가능 여부. USB 드라이브는 뽑기 전에 꺼내기를 누르세요.",
+  volumes_details: "세부 정보",
+  nav_console_backup: "본체 백업",
+  cbackup_intro: "초기화하거나 새 하드 드라이브로 바꾸기 전에 PS4의 세이브, 사용자, 설정, 홈 화면 목록을 이 컴퓨터로 복사하세요.",
+  users_backup_moved: "초기화 전에 PS4 전체를 백업하려면 여세요:",
 };
 
 export default ko;

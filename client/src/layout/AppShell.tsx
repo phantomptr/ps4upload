@@ -177,7 +177,7 @@ function Sidebar() {
     >
       <div className={`flex h-[5.5rem] shrink-0 items-center ${collapsed ? "justify-center px-2" : "gap-2 ps-6 pe-3"}`}>
         <Link
-          to="/about"
+          to="/faq?tab=about"
           aria-label={collapsed ? tr("app_version_short", { version: __APP_VERSION__ }) : undefined}
           title={tr("about")}
           className={`flex min-w-0 items-center gap-3 rounded-full ${collapsed ? "justify-center" : "flex-1"}`}

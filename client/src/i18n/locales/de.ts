@@ -2761,6 +2761,18 @@ const de: Translations = {
   whats_new_since: "Neu seit v{version}",
   whats_new_full_changelog: "Vollständiges Änderungsprotokoll auf GitHub",
   whats_new_view_github: "Auf GitHub ansehen",
+  connect_tab_consoles: "Konsolen",
+  connect_tab_health: "Systemprüfung",
+  volumes: "Datenträger",
+  volumes_read_only: "schreibgeschützt",
+  volumes_mounted_rw: "Lesen/Schreiben",
+  health_intro: "Häufige Probleme, die die App auf deiner PS4 prüft, und wie gut dieser Computer sie über das Netzwerk erreicht.",
+  hw_health_moved: "Die Systemprüfung und der Netzwerktest sind unter Verbindung:",
+  volumes_intro: "Die Laufwerke deiner PS4: freier Platz, Dateisystem und ob sie beschreibbar sind. Wirf ein USB-Laufwerk aus, bevor du es abziehst.",
+  volumes_details: "Details",
+  nav_console_backup: "Konsolen-Sicherung",
+  cbackup_intro: "Kopiere Spielstände, Benutzer, Einstellungen und Startbildschirm-Listen deiner PS4 vor einem Zurücksetzen oder einer neuen Festplatte auf diesen Computer.",
+  users_backup_moved: "Um vor dem Zurücksetzen die ganze PS4 zu sichern, öffne",
 };
 
 export default de;

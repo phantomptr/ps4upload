@@ -2761,6 +2761,18 @@ const vi: Translations = {
   whats_new_since: "Có gì mới kể từ v{version}",
   whats_new_full_changelog: "Toàn bộ nhật ký thay đổi trên GitHub",
   whats_new_view_github: "Xem trên GitHub",
+  connect_tab_consoles: "Máy",
+  connect_tab_health: "Kiểm tra tình trạng",
+  volumes: "Ổ đĩa",
+  volumes_read_only: "chỉ đọc",
+  volumes_mounted_rw: "đọc-ghi",
+  health_intro: "Các sự cố thường gặp mà ứng dụng kiểm tra trên PS4 của bạn, và máy tính này kết nối tới PS4 qua mạng tốt đến đâu.",
+  hw_health_moved: "Kiểm tra tình trạng và kiểm tra mạng nằm ở Kết nối:",
+  volumes_intro: "Các ổ đĩa của PS4: dung lượng trống, hệ thống tệp và có ghi được không. Hãy đẩy ổ USB ra trước khi rút.",
+  volumes_details: "Chi tiết",
+  nav_console_backup: "Sao lưu máy",
+  cbackup_intro: "Sao chép save, người dùng, cài đặt và danh sách màn hình chính của PS4 về máy tính này trước khi đặt lại hoặc thay ổ cứng.",
+  users_backup_moved: "Để sao lưu toàn bộ PS4 trước khi đặt lại, hãy mở",
 };
 
 export default vi;

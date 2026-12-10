@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { Check, ChevronDown, Link2, Search } from "lucide-react";
 import { EmptyState, PageHeader } from "../components";
-import { HelpTabs } from "../components/HelpTabs";
 import { Tabs, tabId } from "../components/Tabs";
 import {
   FAQ_ENTRIES,
@@ -53,7 +52,6 @@ export default function FAQ() {
   return (
     <div className="app-page flex flex-col gap-4">
       <PageHeader title={tr("nav_help")} description={tr("faq_intro")} />
-      <HelpTabs />
       <label className="relative block max-w-md">
         <span className="sr-only">{tr("faq_search")}</span>
         <Search

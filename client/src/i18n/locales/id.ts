@@ -2761,6 +2761,18 @@ const id: Translations = {
   whats_new_since: "Yang baru sejak v{version}",
   whats_new_full_changelog: "Log perubahan lengkap di GitHub",
   whats_new_view_github: "Lihat di GitHub",
+  connect_tab_consoles: "Konsol",
+  connect_tab_health: "Pemeriksaan Kesehatan",
+  volumes: "Volume",
+  volumes_read_only: "hanya-baca",
+  volumes_mounted_rw: "baca-tulis",
+  health_intro: "Masalah umum yang diperiksa aplikasi di PS4 Anda, dan seberapa baik komputer ini menjangkaunya lewat jaringan.",
+  hw_health_moved: "Pemeriksaan kesehatan dan pemeriksaan jaringan ada di Koneksi:",
+  volumes_intro: "Drive PS4 Anda: ruang kosong, sistem berkas, dan apakah bisa ditulis. Keluarkan drive USB sebelum mencabutnya.",
+  volumes_details: "Detail",
+  nav_console_backup: "Cadangan konsol",
+  cbackup_intro: "Salin simpanan, pengguna, pengaturan, dan daftar layar beranda PS4 ke komputer ini sebelum reset atau ganti hard disk.",
+  users_backup_moved: "Untuk mencadangkan seluruh PS4 sebelum reset, buka",
 };
 
 export default id;

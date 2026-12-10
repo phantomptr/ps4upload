@@ -2761,6 +2761,18 @@ const fa: Translations = {
   whats_new_since: "تازه‌ها از v{version}",
   whats_new_full_changelog: "فهرست کامل تغییرات در GitHub",
   whats_new_view_github: "مشاهده در GitHub",
+  connect_tab_consoles: "کنسول‌ها",
+  connect_tab_health: "بررسی سلامت",
+  volumes: "حجم‌ها",
+  volumes_read_only: "فقط‌خواندنی",
+  volumes_mounted_rw: "خواندن-نوشتن",
+  health_intro: "مشکلات رایجی که برنامه روی PS4 شما بررسی می‌کند، و اینکه این رایانه از طریق شبکه چقدر خوب به آن می‌رسد.",
+  hw_health_moved: "بررسی سلامت و بررسی شبکه در «اتصال» است:",
+  volumes_intro: "درایوهای PS4 شما: فضای خالی، سیستم فایل و اینکه آیا روی هر کدام می‌توان نوشت. پیش از جدا کردن درایو USB آن را خارج کنید.",
+  volumes_details: "جزئیات",
+  nav_console_backup: "پشتیبان کنسول",
+  cbackup_intro: "پیش از بازنشانی یا هارد جدید، ذخیره‌ها، کاربران، تنظیمات و فهرست‌های صفحه اصلی PS4 را روی این رایانه کپی کنید.",
+  users_backup_moved: "برای پشتیبان‌گیری از کل PS4 پیش از بازنشانی، باز کنید",
 };
 
 export default fa;

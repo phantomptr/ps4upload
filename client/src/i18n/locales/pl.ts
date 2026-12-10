@@ -2761,6 +2761,18 @@ const pl: Translations = {
   whats_new_since: "Nowości od v{version}",
   whats_new_full_changelog: "Pełna lista zmian na GitHubie",
   whats_new_view_github: "Zobacz na GitHub'ie",
+  connect_tab_consoles: "Konsole",
+  connect_tab_health: "Kontrola stanu",
+  volumes: "Woluminy",
+  volumes_read_only: "tylko do odczytu",
+  volumes_mounted_rw: "odczyt i zapis",
+  health_intro: "Typowe problemy, które aplikacja sprawdza na twoim PS4, i jak dobrze ten komputer łączy się z nim przez sieć.",
+  hw_health_moved: "Kontrola stanu i sprawdzenie sieci są w Połączeniu:",
+  volumes_intro: "Dyski twojego PS4: wolne miejsce, system plików i czy można na nich zapisywać. Wysuń dysk USB, zanim go wyjmiesz.",
+  volumes_details: "Szczegóły",
+  nav_console_backup: "Kopia konsoli",
+  cbackup_intro: "Skopiuj zapisy, użytkowników, ustawienia i listy ekranu głównego PS4 na ten komputer przed resetem lub nowym dyskiem.",
+  users_backup_moved: "Aby przed resetem zrobić kopię całego PS4, otwórz",
 };
 
 export default pl;

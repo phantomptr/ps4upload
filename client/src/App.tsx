@@ -6,6 +6,7 @@ import { KeptScreens, keepRecent } from "./layout/KeptScreens";
 import { lazyWithReload } from "./lib/lazyWithReload";
 import { recallRoute, rememberRoute, staysOnConsoleSwitch } from "./lib/consoleRoutes";
 import { gamePageLink } from "./lib/gamesTab";
+import { ConnectHub } from "./screens/ConnectHub";
 import { useConsolesStore } from "./state/consoles";
 import { ConsoleScope } from "./state/consoleScope";
 import { isTvRoute, useTvMode } from "./state/tvMode";
@@ -17,12 +18,13 @@ import { isTvRoute, useTvMode } from "./state/tvMode";
  */
 import Home from "./screens/Home";
 
-const About = lazyWithReload(() => import("./screens/About"));
 const ActivityLogs = lazyWithReload(() => import("./screens/ActivityLogs"));
 const Notifications = lazyWithReload(() => import("./screens/Notifications"));
 const Connection = lazyWithReload(() => import("./screens/Connection"));
+const Health = lazyWithReload(() => import("./screens/Health"));
+const Volumes = lazyWithReload(() => import("./screens/Volumes"));
+const ConsoleBackup = lazyWithReload(() => import("./screens/ConsoleBackup"));
 const BugReport = lazyWithReload(() => import("./screens/BugReport"));
-const Changelog = lazyWithReload(() => import("./screens/Changelog"));
 const GameHub = lazyWithReload(() => import("./screens/GameHub"));
 const GamesScreen = lazyWithReload(() => import("./screens/GamesScreen"));
 const Hardware = lazyWithReload(() => import("./screens/Hardware"));
@@ -36,7 +38,7 @@ const Cheats = lazyWithReload(() => import("./screens/Cheats"));
 const Cleanup = lazyWithReload(() => import("./screens/Cleanup"));
 const Files = lazyWithReload(() => import("./screens/Files"));
 const DiskUsage = lazyWithReload(() => import("./screens/DiskUsage"));
-const FAQ = lazyWithReload(() => import("./screens/FAQ"));
+const Help = lazyWithReload(() => import("./screens/Help"));
 const FirstRun = lazyWithReload(() => import("./screens/FirstRun"));
 const McpApi = lazyWithReload(() => import("./screens/McpApi"));
 const More = lazyWithReload(() => import("./screens/More"));
@@ -164,7 +166,11 @@ function AppRoutes({ location, active }: { location: Location; active: boolean }
     <Routes location={location}>
       <Route element={<KeptScreens active={active} className={SCREEN_CLASS} />}>
         <Route path="/home" element={<Home />} />
-        <Route path="/connection" element={<Connection />} />
+        {/* Connection: the consoles, and Health (the checks and the network) as a tab. */}
+        <Route path="/connection" element={<ConnectHub consoles={<Connection />} health={<Health />} />} />
+        <Route path="/health" element={<MovedTo to="/connection" tab="health" />} />
+        <Route path="/volumes" element={<Volumes />} />
+        <Route path="/console-backup" element={<ConsoleBackup />} />
         <Route path="/files" element={<Files />} />
         <Route path="/search" element={<Search />} />
         <Route path="/transfers" element={<ActivityLogs />} />
@@ -198,10 +204,11 @@ function AppRoutes({ location, active }: { location: Location; active: boolean }
         <Route path="/settings" element={<Settings />} />
         <Route path="/mcp-api" element={<McpApi />} />
         <Route path="/more" element={<More />} />
-        <Route path="/about" element={<About />} />
-        <Route path="/faq" element={<FAQ />} />
-        <Route path="/changelog" element={<Changelog />} />
-        <Route path="/whats-new" element={<Navigate to="/changelog" replace />} />
+        {/* Help is one screen: FAQ, About and What's new are its tabs. */}
+        <Route path="/faq" element={<Help />} />
+        <Route path="/about" element={<MovedTo to="/faq" tab="about" />} />
+        <Route path="/changelog" element={<MovedTo to="/faq" tab="whats-new" />} />
+        <Route path="/whats-new" element={<MovedTo to="/faq" tab="whats-new" />} />
         <Route path="/thanks" element={<Thanks />} />
         <Route path="/first-run" element={<FirstRun />} />
         <Route path="/sources" element={<Sources />} />

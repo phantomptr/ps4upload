@@ -6,6 +6,9 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Help is one screen** with FAQ, About and What's new as tabs. **Connection** has a Health Check
+  tab (the problem checks, the network check and the speed test, moved from Hardware). **Volumes**
+  lists the PS4's drives and ejects a USB drive, and **Console backup** is its own screen.
 - **Screens keep their place.** The last few screens you used stay as you left them (what you typed,
   the tab, the scroll), and each PS4 goes back to the screen you last used with it.
 - **Rest mode, restart and turn off** no longer say "connection lost" when they worked: the PS4

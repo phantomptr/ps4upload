@@ -2761,6 +2761,18 @@ const ptBR: Translations = {
   whats_new_since: "Novidades desde a v{version}",
   whats_new_full_changelog: "Registro de alterações completo no GitHub",
   whats_new_view_github: "Ver no GitHub",
+  connect_tab_consoles: "Consoles",
+  connect_tab_health: "Verificação de integridade",
+  volumes: "Volumes",
+  volumes_read_only: "somente leitura",
+  volumes_mounted_rw: "leitura e gravação",
+  health_intro: "Problemas comuns que o app verifica no seu PS4 e o quão bem este computador chega até ele pela rede.",
+  hw_health_moved: "A verificação e o teste de rede ficam em Conexão:",
+  volumes_intro: "As unidades do seu PS4: espaço livre, sistema de arquivos e se dá para gravar em cada uma. Ejete uma unidade USB antes de tirá-la.",
+  volumes_details: "Detalhes",
+  nav_console_backup: "Backup do console",
+  cbackup_intro: "Copie os saves, usuários, configurações e listas da tela inicial do seu PS4 para este computador antes de um reset ou de um HD novo.",
+  users_backup_moved: "Para fazer backup do PS4 inteiro antes de um reset, abra",
 };
 
 export default ptBR;

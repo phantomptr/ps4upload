@@ -2761,6 +2761,18 @@ const ja: Translations = {
   whats_new_since: "v{version} 以降の新着情報",
   whats_new_full_changelog: "GitHub の変更履歴をすべて見る",
   whats_new_view_github: "GitHubで見る",
+  connect_tab_consoles: "本体",
+  connect_tab_health: "ヘルスチェック",
+  volumes: "ボリューム",
+  volumes_read_only: "読み取り専用",
+  volumes_mounted_rw: "読み書き",
+  health_intro: "アプリが PS4 で確認するよくある問題と、このコンピューターからネットワーク経由で PS4 にどれだけ届いているか。",
+  hw_health_moved: "ヘルスチェックとネットワークの確認は「接続」にあります:",
+  volumes_intro: "PS4 のドライブ: 空き容量、ファイルシステム、書き込みできるかどうか。USB ドライブは抜く前に取り出してください。",
+  volumes_details: "詳細",
+  nav_console_backup: "本体のバックアップ",
+  cbackup_intro: "初期化や新しい HDD の前に、PS4 のセーブデータ、ユーザー、設定、ホーム画面のリストをこのコンピューターにコピーします。",
+  users_backup_moved: "初期化の前に PS4 全体をバックアップするには、こちらを開きます:",
 };
 
 export default ja;

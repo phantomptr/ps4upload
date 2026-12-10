@@ -2761,6 +2761,18 @@ const hu: Translations = {
   whats_new_since: "Újdonságok a v{version} óta",
   whats_new_full_changelog: "Teljes változásnapló a GitHubon",
   whats_new_view_github: "Megnyitás GitHubon",
+  connect_tab_consoles: "Konzolok",
+  connect_tab_health: "Állapotellenőrzés",
+  volumes: "Kötetek",
+  volumes_read_only: "írásvédett",
+  volumes_mounted_rw: "írható-olvasható",
+  health_intro: "Gyakori hibák, amelyeket az app ellenőriz a PS4-en, és hogy ez a számítógép milyen jól éri el a hálózaton.",
+  hw_health_moved: "Az állapotellenőrzés és a hálózatellenőrzés a Kapcsolat alatt van:",
+  volumes_intro: "A PS4 meghajtói: szabad hely, fájlrendszer, és írható-e mindegyik. Az USB-meghajtót kihúzás előtt add ki.",
+  volumes_details: "Részletek",
+  nav_console_backup: "Konzolmentés",
+  cbackup_intro: "Másold a PS4 mentéseit, felhasználóit, beállításait és kezdőképernyő-listáit erre a számítógépre visszaállítás vagy új merevlemez előtt.",
+  users_backup_moved: "A teljes PS4 mentéséhez visszaállítás előtt nyisd meg:",
 };
 
 export default hu;
