@@ -602,7 +602,7 @@ describe("knocks", () => {
     const eph = await subtle.importKey("raw", raw.slice(1, 66), { name: "ECDH", namedCurve: "P-256" }, false, []);
     const shared = await subtle.deriveBits({ name: "ECDH", public: eph }, room.privateKey, 256);
     const hk = await subtle.importKey("raw", shared, "HKDF", false, ["deriveKey"]);
-    const info = new TextEncoder().encode("ps4upload room knock v1");
+    const info = new TextEncoder().encode("ps5upload room knock v1");
     const key = await subtle.deriveKey(
       { name: "HKDF", hash: "SHA-256", salt: challenge, info },
       hk,

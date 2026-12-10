@@ -137,7 +137,7 @@ describe("room codes", () => {
       const eph = await subtle.importKey("raw", raw.slice(1, 66), { name: "ECDH", namedCurve: "P-256" }, false, []);
       const shared = await subtle.deriveBits({ name: "ECDH", public: eph }, room.privateKey, 256);
       const hk = await subtle.importKey("raw", shared, "HKDF", false, ["deriveKey"]);
-      const info = new TextEncoder().encode("ps4upload room knock v1");
+      const info = new TextEncoder().encode("ps5upload room knock v1");
       const key = await subtle.deriveKey({ name: "HKDF", hash: "SHA-256", salt: challenge, info }, hk, { name: "AES-GCM", length: 128 }, false, ["decrypt"]);
       return JSON.parse(new TextDecoder().decode(await subtle.decrypt({ name: "AES-GCM", iv: raw.slice(66, 78) }, key, raw.slice(78))));
     };
