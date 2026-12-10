@@ -34,6 +34,7 @@
 #include "notify.h"
 #include "proc_self.h"
 #include "start_trace.h"
+#include "tailnet_node.h"
 #include "takeover.h"
 
 /* `strings ps4upload.elf | grep 'PS4Upload helper'` shows which version an ELF is. */
@@ -232,6 +233,8 @@ int main(void) {
     }
     /* PS4Upload Play's app API (127.0.0.1:9132): optional, the helper runs on without it. */
     if (app_api_start() != 0) start_trace("APP_API did not start");
+    /* "Put this PS4 on Tailscale", when the owner turned it on (tailnet_node.h); never fatal. */
+    if (tailnet_node_boot() != 0) start_trace("TAILNET did not start");
     start_tracef("READY port %d instance %llu", (int)PS4UPLOAD_AVA1_PORT, (unsigned long long)id);
     notify(PS4UPLOAD_HELPER_VERSION " ready");
 
@@ -242,6 +245,7 @@ int main(void) {
     start_tracef("STOP_BEGIN (%s)", g_stop_why);
     takeover_watch_stop();
     app_api_stop();
+    tailnet_node_shutdown(); /* its threads end here, before this code can go away */
     {
         pthread_t t;
         struct timespec until;

@@ -99,6 +99,8 @@ jobs:
         run: make hello PS4_PAYLOAD_SDK=/opt/ps4-payload-sdk
       - name: Host tests
         run: make -C payload host-test
+      - name: Tailscale core tests (tailnet/, ASan + UBSan)
+        run: make -s -j4 -C tailnet test
 
   engine:
     name: engine (fmt, clippy, tests)
@@ -276,6 +278,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          submodules: recursive # the tailnet core (the engine links it) builds third_party/ava1
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
         with:
           toolchain: 1.100.1 # rust-toolchain.toml

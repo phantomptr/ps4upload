@@ -197,6 +197,9 @@
   "hero.new_text": "游戏房间、与朋友分享、主机版 PS4Upload Play",
   "hero.start": "开始使用",
   "hero.title2": "你的 PS4 所需的一切，尽在<span class=\"grad\">一个应用</span>。",
+  "howto.away.ts1": "在家时打开 <b>连接</b>，按 <b>将这台 PS4 加入 Tailscale</b>，然后登录你的 Tailscale 账号（免费账号即可）。",
+  "howto.away.ts2": "在你要带出门的手机或笔记本上，打开 <b>设置 › Tailscale</b> 并登录同一个账号。无需 Tailscale 应用。",
+  "howto.away.ts3": "不在家时，像平常一样连接和游玩。状态栏会显示 <i>通过 Tailscale</i>，以及直连或中继和延迟。",
   "howto.fast.p3": "打开 <b>连接 › 健康检查</b>：它会检查这台电脑如何连接 PS4，并测量双向的实际速度。",
   "howto.fast.s1": "应用以 MB/s 计速。千兆网络最高约 110 MB/s；约 11 MB/s 说明中间某处有 100 Mbit 的端口或网线。",
   "howto.fast.s2": "PS4 用网线连接，电脑也尽量用网线。Wi-Fi 最好也只有约 30 MB/s。",
@@ -387,5 +390,7 @@
   "tour.upload.t3": "更新和追加内容从各游戏页面安装",
   "tour.workshop.t2": "少占用这台电脑：只用一半处理器、以低优先级运行，让电脑保持流畅",
   "tour.workshop.text2": "用这台电脑上的游戏文件夹或 PS4 软件包，制作 PS4 安装程序能接受的 PS4 软件包。加上游戏的更新后，用这个软件包装好的游戏就直接是更新后的版本。",
-  "tour.workshop.title": "工坊"
+  "tour.workshop.title": "工坊",
+  "ts.lead": "通过你自己的 Tailscale 账号，随时随地玩你的 PS4。任何设备都无需安装 Tailscale 应用：应用和 PS4 会自动加入你的 tailnet。",
+  "ts.title": "Tailscale：随时随地玩你的 PS4"
 }

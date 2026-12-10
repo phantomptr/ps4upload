@@ -13,6 +13,7 @@
 #include <unistd.h>
 
 #include "start_trace.h"
+#include "tailnet_node.h"
 #include "wake.h"
 
 /* How long a start-up keeps trying to take the port from a helper that is still exiting. */
@@ -64,6 +65,7 @@ static void nap(int ms) {
     for (; ms > 0 && !stopping(); ms -= LIFE_PORT_POLL_MS) {
         usleep((useconds_t)(ms < LIFE_PORT_POLL_MS ? ms : LIFE_PORT_POLL_MS) * 1000u);
         (void)wake_look();
+        tailnet_node_tick();
     }
 }
 
@@ -103,6 +105,7 @@ static void *life_port_main(void *arg) {
         int r, c, failing = 0, wait_ms;
         if (now_ms() - looked >= LIFE_PORT_LOOK_MS) {
             (void)wake_look();
+            tailnet_node_tick();
             looked = now_ms();
         }
         /* After rest mode a listener can be deaf while the helper runs: bind it again, or the app

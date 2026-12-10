@@ -13,6 +13,7 @@ import { ExperimentalSettings } from "../components/settings/ExperimentalSetting
 import { MinionSettings } from "../components/settings/MinionSettings";
 import { PlayRoomSettings } from "../components/settings/PlayRoomSettings";
 import { SidebarSettings } from "../components/settings/SidebarSettings";
+import { TailscaleSettings } from "../components/tailscale/TailscaleSettings";
 import { TvModeSettings } from "../components/settings/TvModeSettings";
 import { KeepPs4AwakeSettings } from "../components/settings/KeepPs4AwakeSettings";
 import { KeepAwakeSettings } from "../components/settings/KeepAwakeSettings";
@@ -161,6 +162,15 @@ function useEntries(): Entry[] {
       : []),
     { id: "backup", tab: "backup", titleKey: "backup_title", words: ["backup", "restore", "export"], node: <BackupSettings /> },
     { id: "minion", tab: "backup", titleKey: "minion_settings_title", words: ["minion", "phone", "browser"], node: <MinionSettings /> },
+    {
+      id: "tailscale",
+      tab: "ps4",
+      titleKey: "tn_settings_title",
+      words: ["tailscale", "headscale", "vpn", "away", "remote"],
+      node: (
+        <TailscaleCard />
+      ),
+    },
     { id: "start", tab: "ps4", titleKey: "start_folder_title", words: ["folder", "files", "start"], node: <StartFolderCard /> },
     { id: "rest", tab: "ps4", titleKey: "rest_after_title", words: ["rest", "sleep", "power", "wake", "upload"], node: <RestCard /> },
     {
@@ -182,6 +192,15 @@ function useEntries(): Entry[] {
     { id: "bug", tab: "about", titleKey: "nav_bug_report", words: ["bug", "report", "logs"], node: <BugCard /> },
     { id: "about", tab: "about", titleKey: "about", words: ["version", "faq", "help", "thanks"], node: <AboutCard /> },
   ];
+}
+
+function TailscaleCard() {
+  const tr = useTr();
+  return (
+    <Card title={tr("tn_settings_title")}>
+      <TailscaleSettings />
+    </Card>
+  );
 }
 
 function LanguageCard() {

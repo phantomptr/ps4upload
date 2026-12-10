@@ -197,6 +197,9 @@
   "hero.new_text": "Salas de jogo, compartilhar com um amigo, PS4Upload Play para o console",
   "hero.start": "Começar",
   "hero.title2": "Tudo para o seu PS4, em <span class=\"grad\">um só app</span>.",
+  "howto.away.ts1": "Em casa, abra <b>Conexão</b>, toque em <b>Colocar este PS4 no Tailscale</b> e entre na sua conta do Tailscale (uma gratuita serve).",
+  "howto.away.ts2": "No celular ou notebook que você vai levar, abra <b>Configurações › Tailscale</b> e entre na mesma conta. Não precisa do app do Tailscale.",
+  "howto.away.ts3": "Longe de casa, conecte e jogue como sempre. A barra de status mostra <i>pelo Tailscale</i>, direto ou retransmitido, com o atraso.",
   "howto.fast.p3": "Abra <b>Conexão › Verificação</b>: ele confere como este computador chega ao PS4 e mede a velocidade real nos dois sentidos.",
   "howto.fast.s1": "O app mede em MB/s. Uma rede gigabit chega a cerca de 110 MB/s; cerca de 11 MB/s indica uma porta ou cabo de 100 Mbit em algum ponto do caminho.",
   "howto.fast.s2": "Use cabo de rede no PS4 e, se puder, no computador também. O Wi-Fi chega a uns 30 MB/s no máximo.",
@@ -387,5 +390,7 @@
   "tour.upload.t3": "Atualizações e complementos se instalam pela página de cada jogo",
   "tour.workshop.t2": "Use menos deste computador: metade do processador, em prioridade baixa, para ele continuar rápido",
   "tour.workshop.text2": "Crie um pacote de PS4 que o instalador do PS4 aceita, a partir de uma pasta de jogo ou de um pacote de PS4 neste computador. Adicione a atualização do jogo e o pacote instala o jogo já na versão da atualização.",
-  "tour.workshop.title": "Oficina"
+  "tour.workshop.title": "Oficina",
+  "ts.lead": "Jogue seu PS4 de qualquer lugar pela sua própria conta do Tailscale. Não há app do Tailscale para instalar em nenhum aparelho: o app e o PS4 entram sozinhos na sua tailnet.",
+  "ts.title": "Tailscale: seu PS4, de qualquer lugar"
 }

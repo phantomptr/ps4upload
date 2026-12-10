@@ -73,6 +73,9 @@ pub async fn send(State(st): State<AppState>, Json(b): Json<SendBody>) -> Respon
     let Some(addr) = need_addr(b.addr) else {
         return missing_addr();
     };
+    if let Some(r) = crate::tailnet_api::home_only(&addr, "Sending a payload").await {
+        return r;
+    }
     let Some(path) = b
         .path
         .map(|p| p.trim().to_string())

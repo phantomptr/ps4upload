@@ -43,6 +43,9 @@ COPY engine engine
 # engine/Cargo.toml patches `unrar` and `sevenz-rust2` to the vendored copies here (../third_party
 # from engine/): without them cargo fails with "unable to update /build/third_party/...".
 COPY third_party third_party
+# The Tailscale core (crates/ps4upload-tailnet builds it with third_party/ava1, a git submodule:
+# `git submodule update --init` before a build by hand).
+COPY tailnet tailnet
 WORKDIR /build/engine
 # --locked: the lockfile must already match Cargo.toml. ps4upload-unrar is the RAR helper the
 # engine starts (UnRAR is never linked into the engine: LICENSES/UnRAR-exception.md). It goes

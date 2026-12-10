@@ -170,6 +170,8 @@ pub(crate) fn make_did(regist_key: &[u8; KEY_SIZE]) -> [u8; 32] {
 
 /// How long the console has to answer a session init.
 const SESSION_INIT_WAIT: Duration = Duration::from_secs(10);
+/// The same through Tailscale.
+const SESSION_INIT_WAIT_TAILNET: Duration = Duration::from_secs(25);
 
 /// A session init whose reply did not come: said in plain words, not "os error 11".
 fn session_init_silence(e: &std::io::Error, wait: Duration) -> anyhow::Error {
@@ -205,9 +207,17 @@ fn session_init_request(host: &str, regist_key: &[u8; KEY_SIZE]) -> String {
     )
 }
 
+/// TCP 9295 on the console, or the engine's Tailscale way to it when away (core's route.rs).
+pub(crate) fn session_addr(host: &str) -> Result<std::net::SocketAddr> {
+    match ps4upload_core::route::dial(&crate::net::console_host(host), SESSION_PORT, false) {
+        Some(a) => Ok(a),
+        None => resolve(host, SESSION_PORT),
+    }
+}
+
 /// Stage 1: the unencrypted session request. Returns the 16-byte nonce.
 pub(crate) fn session_init(host: &str, regist_key: &[u8; KEY_SIZE]) -> Result<[u8; KEY_SIZE]> {
-    let addr = resolve(host, SESSION_PORT)?;
+    let addr = session_addr(host)?;
     session_init_at(&crate::net::console_host(host), addr, regist_key)
 }
 
@@ -234,7 +244,7 @@ fn session_init_at(
     // Our side stays open until the answer: ps5upload saw a PS5 treat an early FIN as the client
     // leaving and close the start with no answer.
 
-    let wait = SESSION_INIT_WAIT;
+    let wait = ps4upload_core::route::wait_for(host, SESSION_INIT_WAIT, SESSION_INIT_WAIT_TAILNET);
     let raw = read_http_head(&mut stream, wait).map_err(|(e, n)| {
         crate::core_debug!(
             "rp session init: {host}: reading the reply failed after {} ms ({n} bytes in): {e}",

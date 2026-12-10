@@ -34,6 +34,7 @@ on:
       - 'engine/**'
       - 'client/**'
       - 'third_party/**'
+      - 'tailnet/**'
       - '.dockerignore'
       - 'scripts/docker-smoke.sh'
       - '.github/workflows/docker-engine.yml'
@@ -262,6 +263,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          # The tailnet core builds third_party/ava1 (COPY third_party).
+          submodules: recursive
           ref: ${{ needs.resolve.outputs.tag }}
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8

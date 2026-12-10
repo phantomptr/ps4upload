@@ -127,6 +127,27 @@ until the first has ended. `POST /api/ps4/install` and `/api/ps4/install/stream`
 device installs there: 409 `install_in_use` with `"by_name","label","until"`; `"force":true`
 installs anyway. An install on the queue waits (`phase` `waiting`).
 
+## Tailscale
+
+This device can join the owner's Tailscale network (its own node, or the Tailscale app already
+here), and so can the PS4. A PS4 is reached at home first, and through Tailscale only when that
+does not answer. Over Tailscale: the helper, Remote Play, pairing and discovery. `POST
+/api/payload/send`, `/api/ps4/payloads/send` and `/api/ps4/install/stream` then answer 409
+`tailnet_home_only`. No route of this API is served to the Tailscale network but the sockets a
+friend's console uses (`/api/join/ws`, `/api/join/preview`, `/api/join/probe`, `/api/play/app`).
+AI agents never see `login_url`. Not tested on a PS4 yet.
+
+| Route | Answer |
+|---|---|
+| `GET /api/tailnet` | this device: `{"ok","enabled","signed_in","state","login_url","ip","name","backend":"builtin"\|"system"\|"none","system":{"detected","ip","choice"},"error","warning","peers":[...],"consoles":[{"host","ip","name","via","latency_ms","tested_at"}]}`; `state` is `off`, `connecting`, `needs-login` (open `login_url`), `wait-approval`, `running`, `paused`, `backoff` or `signed-out` |
+| `POST /api/tailnet` `{"op",...}` | the same. `op`: `enable` (`control_url`?, `hostname`?, `authkey`?), `disable` (keeps the sign-in), `logout`, `rename` (`hostname`), `renew`, `system_choice` (`choice`: `system`\|`own`), `remember` (`host`,`ip`,`name`?), `forget` (`host`), `test_path` (`host`,`secs`: go through Tailscale from home for a while) |
+| `GET /api/tailnet/via?addr=` | `{"via":"lan"\|"direct"\|"relayed"\|"system","latency_ms"}` |
+| `GET /api/tailnet/route?addr=` | why: `{"decision","via","backend","home":{"answers","age_ms"},"tailnet_ip","tailnet_online","testing","last_switch_ms"}` |
+| `GET /api/tailnet/check?addr=` | `{"home":[{"port","open","error"}],"tailnet":{"backend","ip","online","checks":[...]}\|null,"tailnet_not_tried","used","device":{...}}` |
+| `GET /api/tailnet/consoles?refresh=&all=&addr=` | the PS4s on this device's Tailscale network: `{"ok","backend","can_list","consoles":[{"name","tailnet_name","tailnet_ip","lan_host","id","reachable","via","online","paired","hosts","error","kind","os"}]}` |
+| `GET /api/ps4/tailnet?addr=` | the PS4's own: `{"ok","enabled","signed_in","state","login_url","ip","name","hostname","allow_mode":"listed"\|"all","allow","peers":[...],"blocked_recent":[...],"extra_ports":{...},"extra_endpoints":{...}}`; an older helper: 501 `unsupported` |
+| `POST /api/ps4/tailnet` `{"addr","op",...}` | the same. `op`: `enable`, `disable`, `logout`, `rename`, `renew`, `allow` (`allow_mode`,`allow`), `allow_add` (`ip`), `blocked_ignore` (`ip`), `ports` (`extra_ports`?,`all_ports`?,`ftp_pasv`?), `endpoints` (`extra_endpoints`) |
+
 ## Payloads (this computer → the PS4's loader)
 
 | Route | Answer |

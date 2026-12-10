@@ -530,6 +530,10 @@ pub async fn install_stream(State(st): State<AppState>, Json(b): Json<StreamBody
             "src is the .pkg on this computer",
         );
     };
+    // The PS4 fetches the package from this device, which Tailscale does not carry.
+    if let Some(r) = crate::tailnet_api::home_only(&addr, "Installing from this device").await {
+        return r;
+    }
     // Its steps and end are kept (install_runs.rs).
     let source = if crate::link::is_link(&src) {
         "link"

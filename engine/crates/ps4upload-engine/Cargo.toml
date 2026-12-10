@@ -32,6 +32,8 @@ ps4upload-fpkg = { path = "../ps4upload-fpkg" }
 # all the engine's already.
 ps4upload-hub = { path = "../ps4upload-hub" }
 ps4upload-rp = { path = "../ps4upload-rp" }
+# This device's own Tailscale node (tailnet_engine.rs): the C core in ../../../tailnet.
+ps4upload-tailnet = { path = "../ps4upload-tailnet" }
 serde.workspace = true
 tower-http.workspace = true
 serde_json.workspace = true

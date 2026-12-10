@@ -197,6 +197,9 @@
   "hero.new_text": "Phòng chơi, chia sẻ với bạn bè, PS4Upload Play cho máy chơi game",
   "hero.start": "Bắt đầu",
   "hero.title2": "Mọi thứ cho PS4 của bạn, trong <span class=\"grad\">một ứng dụng</span>.",
+  "howto.away.ts1": "Ở nhà, mở <b>Kết nối</b>, nhấn <b>Đưa PS4 này lên Tailscale</b> và đăng nhập tài khoản Tailscale của bạn (tài khoản miễn phí cũng được).",
+  "howto.away.ts2": "Trên điện thoại hoặc laptop bạn sẽ mang theo, mở <b>Cài đặt › Tailscale</b> và đăng nhập cùng tài khoản đó. Không cần ứng dụng Tailscale.",
+  "howto.away.ts3": "Khi ra ngoài, kết nối và chơi như bình thường. Thanh trạng thái hiện <i>qua Tailscale</i>, trực tiếp hoặc chuyển tiếp, kèm độ trễ.",
   "howto.fast.p3": "Mở <b>Kết nối › Kiểm tra tình trạng</b>: nó kiểm tra cách máy tính này kết nối tới PS4 và đo tốc độ thực theo cả hai chiều.",
   "howto.fast.s1": "Ứng dụng tính bằng MB/s. Mạng gigabit cho tối đa khoảng 110 MB/s; khoảng 11 MB/s nghĩa là có một cổng hoặc dây cáp 100 Mbit ở đâu đó ở giữa.",
   "howto.fast.s2": "Dùng cáp mạng cho PS4, và cho cả máy tính nếu được. Wi-Fi tốt nhất chỉ khoảng 30 MB/s.",
@@ -387,5 +390,7 @@
   "tour.upload.t3": "Bản cập nhật và nội dung bổ sung cài từ trang của mỗi game",
   "tour.workshop.t2": "Dùng ít tài nguyên máy hơn: một nửa bộ xử lý, ưu tiên thấp, để máy vẫn nhanh",
   "tour.workshop.text2": "Tạo gói PS4 mà trình cài đặt của PS4 nhận được, từ thư mục trò chơi hoặc gói PS4 trên máy tính này. Thêm bản cập nhật của trò chơi thì gói sẽ cài trò chơi ở sẵn phiên bản của bản cập nhật.",
-  "tour.workshop.title": "Xưởng"
+  "tour.workshop.title": "Xưởng",
+  "ts.lead": "Chơi PS4 từ bất cứ đâu qua tài khoản Tailscale của riêng bạn. Không cần cài ứng dụng Tailscale trên thiết bị nào: ứng dụng và PS4 tự vào tailnet của bạn.",
+  "ts.title": "Tailscale: PS4 của bạn, từ bất cứ đâu"
 }

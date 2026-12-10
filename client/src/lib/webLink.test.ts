@@ -33,6 +33,9 @@ describe("the pages the app may open", () => {
       DISCORD_URL,
       KOFI_URL,
       X_URL,
+      // Tailscale: the sign-in link the engine hands over, and the page that lists devices.
+      "https://login.tailscale.com/a/0123456789abcd",
+      "https://login.tailscale.com/admin/machines",
     ]) {
       expect(opens(url), url).toBe(true);
     }

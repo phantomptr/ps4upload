@@ -197,6 +197,9 @@
   "hero.new_text": "Room Bermain, berbagi dengan teman, PS4Upload Play untuk konsol",
   "hero.start": "Mulai",
   "hero.title2": "Semua untuk PS4 kamu, dalam <span class=\"grad\">satu aplikasi</span>.",
+  "howto.away.ts1": "Di rumah, buka <b>Koneksi</b>, tekan <b>Masukkan PS4 ini ke Tailscale</b> dan masuk ke akun Tailscale Anda (akun gratis pun bisa).",
+  "howto.away.ts2": "Di ponsel atau laptop yang akan Anda bawa, buka <b>Pengaturan › Tailscale</b> dan masuk ke akun yang sama. Tidak perlu aplikasi Tailscale.",
+  "howto.away.ts3": "Saat di luar rumah, sambungkan dan main seperti biasa. Bilah status menampilkan <i>lewat Tailscale</i>, langsung atau diteruskan, dengan jedanya.",
   "howto.fast.p3": "Buka <b>Koneksi › Pemeriksaan Kesehatan</b>: ia memeriksa bagaimana komputer ini menjangkau PS4 dan mengukur kecepatan nyata dua arah.",
   "howto.fast.s1": "Aplikasi menghitung dalam MB/s. Jaringan gigabit memberi hingga sekitar 110 MB/s; sekitar 11 MB/s berarti ada port atau kabel 100 Mbit di suatu tempat di antaranya.",
   "howto.fast.s2": "Gunakan kabel jaringan untuk PS4, dan untuk komputer jika bisa. Wi-Fi paling cepat sekitar 30 MB/s.",
@@ -387,5 +390,7 @@
   "tour.upload.t3": "Pembaruan dan add-on diinstal dari halaman tiap gim",
   "tour.workshop.t2": "Lebih ringan bagi komputer ini: separuh prosesor, prioritas rendah, jadi tetap cepat",
   "tour.workshop.text2": "Buat paket PS4 yang bisa diterima installer PS4-mu, dari folder game atau paket PS4 di komputer ini. Tambahkan pembaruan game-nya, dan paket itu langsung memasang game di versi pembaruan tersebut.",
-  "tour.workshop.title": "Bengkel"
+  "tour.workshop.title": "Bengkel",
+  "ts.lead": "Mainkan PS4 Anda dari mana saja lewat akun Tailscale Anda sendiri. Tidak ada aplikasi Tailscale yang perlu dipasang di perangkat mana pun: aplikasi dan PS4 masuk ke tailnet Anda dengan sendirinya.",
+  "ts.title": "Tailscale: PS4 Anda, dari mana saja"
 }

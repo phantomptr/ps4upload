@@ -853,3 +853,16 @@ int vpad_rpc(uint16_t method, const char *body, size_t len, uint8_t *out, size_t
 }
 
 void vpad_console_stop(void) {}
+
+/* ---- the console's Tailscale (tailnet_node.c is not built here): off, and turning it on fails - */
+
+int tailnet_node_call(const char *body, size_t len, char *out, size_t cap) {
+    (void)body;
+    (void)len;
+    return snprintf(out, cap, "{\"ok\":true,\"enabled\":false,\"state\":\"off\"}");
+}
+
+int tailnet_node_let_in(uint32_t ip_net) {
+    (void)ip_net;
+    return 0;
+}

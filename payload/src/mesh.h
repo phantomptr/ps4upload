@@ -62,6 +62,11 @@ int mesh_ip_private(uint32_t ip);
 /* Handshake admission for a key that is not trusted yet: 1 trust it, 0 the pairing rules (it has to
  * ask, see above), -1 refuse (blocked). */
 int mesh_admit(const uint8_t key[32], const char *name, uint32_t ip);
+/* The same for a device that came through this console's own Tailscale (tailnet_node.h), which let
+ * it in already: the owner's tailnet and the list of devices there. `ip` is its tailnet address. It
+ * counts as one on the home network: "Ask before a new device connects", and a device removed or
+ * blocked, hold for it too. */
+int mesh_admit_tailnet(const uint8_t key[32], const char *name, uint32_t ip);
 /* Nonzero when key is blocked. */
 int mesh_refused(const uint8_t key[32]);
 

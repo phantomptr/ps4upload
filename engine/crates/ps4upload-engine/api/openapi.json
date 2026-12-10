@@ -1230,6 +1230,47 @@
         },
         "type": "object"
       },
+      "EngineOpBody": {
+        "properties": {
+          "authkey": {
+            "type": "string"
+          },
+          "choice": {
+            "description": "op `system_choice`: \"system\" or \"own\".",
+            "type": "string"
+          },
+          "control_url": {
+            "type": "string"
+          },
+          "host": {
+            "description": "op `remember`, `forget`, `test_path`: the console's address as the app knows it.",
+            "type": "string"
+          },
+          "hostname": {
+            "type": "string"
+          },
+          "ip": {
+            "description": "op `remember`: the console's tailnet address.",
+            "type": "string"
+          },
+          "name": {
+            "description": "op `remember`: the console's name on the tailnet (optional).",
+            "type": "string"
+          },
+          "op": {
+            "type": "string"
+          },
+          "secs": {
+            "description": "op `test_path`: how long, 0 to end it.",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "op"
+        ],
+        "type": "object"
+      },
       "Entry": {
         "properties": {
           "addr": {
@@ -2484,6 +2525,69 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "OpBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "console",
+              "host"
+            ]
+          },
+          "all_ports": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "allow": {
+            "type": "string"
+          },
+          "allow_mode": {
+            "type": "string"
+          },
+          "authkey": {
+            "type": "string"
+          },
+          "control_url": {
+            "type": "string"
+          },
+          "extra_endpoints": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "extra_ports": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ftp_pasv": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "hostname": {
+            "type": "string"
+          },
+          "ip": {
+            "type": "string"
+          },
+          "op": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "op"
+        ],
         "type": "object"
       },
       "OpenBody": {
@@ -22877,7 +22981,8 @@
                   "properties": {
                     "ok": {
                       "type": "boolean"
-                    }
+                    },
+                    "tailnet_note": {}
                   },
                   "type": "object"
                 }
@@ -24386,6 +24491,119 @@
             "required": false
           },
           "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/tailnet": {
+      "get": {
+        "description": "`GET /api/ps4/tailnet?addr=` — the PS4's own Tailscale.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "console",
+              "host"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The PS4's own Tailscale: its state, and which devices may reach it",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "console",
+              "host"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "json-unknown"
+        }
+      },
+      "post": {
+        "description": "`POST /api/ps4/tailnet {addr, op, ...}` — \"Put this PS4 on Tailscale\": turns it on or off, signs\nit out, renames it, or says which devices may reach it; answers the status.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Put a PS4 on Tailscale, pause it, sign it out, or say which devices may reach it",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "console",
+              "host"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "json-unknown"
         }
       }
     },
@@ -28865,6 +29083,431 @@
         }
       }
     },
+    "/api/tailnet": {
+      "get": {
+        "description": "`GET /api/tailnet` — this device's Tailscale: its state, the sign-in link while one is needed,\nits peers, and the PS4s it knows there.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "This device's Tailscale: its state, its name and address, the other devices, and the PS4s it knows there",
+        "tags": [
+          "tailnet"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      },
+      "post": {
+        "description": "`POST /api/tailnet {op, ...}` — turns this device's Tailscale on or off, signs it out, renames\nit, or says how to use the Tailscale app on this device; answers the status.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EngineOpBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Turn this device's Tailscale on or off, sign it out, or rename it",
+        "tags": [
+          "tailnet"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/tailnet/check": {
+      "get": {
+        "description": "`GET /api/tailnet/check?addr=` — the Connection check by path: the home network first (the\nloader, the helper, Remote Play), then the same over Tailscale when nothing answered there.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "console",
+              "host"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Whether a PS4 answers at home, and over Tailscale when it does not",
+        "tags": [
+          "tailnet"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "console",
+              "host"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/tailnet/consoles": {
+      "get": {
+        "description": "`GET /api/tailnet/consoles[?refresh=1&all=1&addr=]` — the PS4Upload consoles on this device's\nTailscale network: `{ok, backend, can_list, cached, age_ms, consoles: [{name, tailnet_name,\ntailnet_ip, lan_host, id, reachable, via, online, paired, hosts, error, kind, os}]}`.\n\n* `kind` ([`peer_kind`]): `ps4` when its helper answered as the PS4 (or its Tailscale says\n  its OS is the PS4's), `device` for a phone or computer, `unknown` otherwise. Only `ps4` is\n  offered as a console: every PS4Upload device's node is named `…-ps4u`. `os`: what its\n  Tailscale reports, when this device's list carries it.\n\n* `backend`: how this device is on Tailscale (`builtin`, `system`, `none`). `can_list`: whether\n  a peer list could be read (false on a phone with only the system Tailscale app: type the\n  address instead, `addr=`).\n* Each console was asked on TCP 9130 through Tailscale: `reachable` when its helper answered,\n  `id` its AVA1 key (hex, the same at every address), `via` `builtin` or `system`, `error`\n  why not. Nothing is paired or pinned by asking, and no code shows on the PS4.\n* `lan_host`: its home address when this engine knows one; `hosts` every address it was met\n  at; `paired`: this engine met it before.\n* `addr=` probes that one address now (a 100.x address or a MagicDNS name) and answers\n  `{ok, console: {...}}`; 400 `not_tailnet` when it is neither.\n\nAnswered from the last minute's look unless `refresh=1`; nothing is looked for in the\nbackground.",
+        "parameters": [
+          {
+            "description": "One address to probe: a tailnet IPv4 or a MagicDNS name.",
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          {
+            "description": "Look again instead of answering from the last minute's list.",
+            "in": "query",
+            "name": "refresh",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "Probe every online peer, not only the ones named like a console.",
+            "in": "query",
+            "name": "all",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "console": {},
+                        "ok": {
+                          "type": "boolean"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "properties": {
+                        "age_ms": {},
+                        "backend": {},
+                        "cached": {
+                          "type": "boolean"
+                        },
+                        "can_list": {},
+                        "consoles": {},
+                        "ok": {
+                          "type": "boolean"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "age_ms": {
+                          "type": "integer"
+                        },
+                        "backend": {},
+                        "cached": {
+                          "type": "boolean"
+                        },
+                        "can_list": {},
+                        "consoles": {
+                          "items": {},
+                          "type": "array"
+                        },
+                        "ok": {
+                          "type": "boolean"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Find the PS4s on this device's Tailscale network",
+        "tags": [
+          "tailnet"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "mixed"
+        }
+      }
+    },
+    "/api/tailnet/route": {
+      "get": {
+        "description": "`GET /api/tailnet/route?addr=` — why the engine reaches that console the way it does now: the\nlast home probe and its age, the tailnet address, the way this device has, the last switch.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "console",
+              "host"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "How the engine reaches a PS4 now (home or Tailscale), and why",
+        "tags": [
+          "tailnet"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "console",
+              "host"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/tailnet/via": {
+      "get": {
+        "description": "`GET /api/tailnet/via?addr=` — the way that console is reached now.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "console",
+              "host"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "latency_ms": {},
+                    "via": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Whether a PS4 is reached at home or through Tailscale",
+        "tags": [
+          "tailnet"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "console",
+              "host"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/transfers": {
       "get": {
         "description": "`GET /api/transfers` → `{transfers, bandwidth_cap_mbps}`: every transfer (of those that ended,\nthe 500 newest), and the speed limit uploads use (null: none).",
@@ -30190,6 +30833,9 @@
     },
     {
       "name": "strict-local"
+    },
+    {
+      "name": "tailnet"
     },
     {
       "description": "Uploads from this computer to the PS4.",

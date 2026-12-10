@@ -256,11 +256,40 @@ impl std::error::Error for NotAnswering {}
 /// answered with `RES2`. A failure to bind 9295 locally is tolerated: some hosts will not allow
 /// it, and the console still answers a search from an ephemeral port.
 fn regist_search(host: &str, timeout: Duration) -> Result<()> {
-    let addr = resolve(host, REGIST_PORT)?;
-    search_at(addr, timeout)?;
+    let bare = crate::net::console_host(host);
+    let away = || ps4upload_core::route::dial(&bare, REGIST_PORT, true);
+    // Through Tailscale the search and its answer cross a relay that can take over a second each
+    // way: it waits longer there.
+    let away_wait = timeout.max(SEARCH_WAIT_TAILNET);
+    match away() {
+        Some(a) => search_at(a, away_wait)?,
+        None => match search_at(resolve(host, REGIST_PORT)?, timeout) {
+            Err(home) if home.downcast_ref::<NotAnswering>().is_some() => {
+                match ps4upload_core::route::home_failed(&bare, "pairing")
+                    .then(away)
+                    .flatten()
+                {
+                    Some(a) => search_at(a, away_wait)?,
+                    None => return Err(home),
+                }
+            }
+            r => r?,
+        },
+    }
     // Both reference clients wait a moment here: a PS4 does not take the request at once.
     std::thread::sleep(SEARCH_SETTLE);
     Ok(())
+}
+
+/// The search's wait through Tailscale.
+const SEARCH_WAIT_TAILNET: Duration = Duration::from_secs(10);
+
+/// Where pairing's TCP request goes: the console, or the router's way to it when away.
+fn regist_addr(host: &str) -> Result<std::net::SocketAddr> {
+    match ps4upload_core::route::dial(&crate::net::console_host(host), REGIST_PORT, false) {
+        Some(a) => Ok(a),
+        None => resolve(host, REGIST_PORT),
+    }
 }
 
 /// After the search's answer, before the request (`SEARCH_REQUEST_SLEEP_MS` in regist.c).
@@ -523,7 +552,7 @@ pub fn register(host: &str, account_id_b64: &str, pin: u32) -> Result<Registrati
     getrandom_bytes(&mut nonce)?;
     let req_built = build_request_body(account_id_b64.trim(), pin, &nonce);
 
-    let addr = resolve(host, REGIST_PORT)?;
+    let addr = regist_addr(host)?;
     let mut req = request_head(req_built.body.len()).into_bytes();
     req.extend_from_slice(&req_built.body);
 

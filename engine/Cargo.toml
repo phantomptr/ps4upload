@@ -8,6 +8,8 @@ members = [
   # The RAR helper program: the only binary that links UnRAR (LICENSES/UnRAR-exception.md).
   "crates/ps4upload-unrar",
   "crates/ps4upload-fpkg",
+  # The app's own Tailscale node: the C core in ../tailnet, linked in.
+  "crates/ps4upload-tailnet",
   # The helper's C built for this computer and driven by the Rust client (tests only).
   "crates/ps4upload-ctest",
   "crates/ps4upload-tests",

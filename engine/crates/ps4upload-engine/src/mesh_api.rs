@@ -138,6 +138,11 @@ fn name(data_dir: Option<&Path>) -> String {
     clean_name(&saved_name(data_dir).unwrap_or_else(default_name))
 }
 
+/// This device's name, as the PS4s list it (the one set in the app, else the computer's own).
+pub(crate) fn device_name() -> String {
+    name(ps4upload_core::state_dir::state_dir().as_deref())
+}
+
 /// The `mesh.hello` body: who this engine is and, when the PS4 can reach its HTTP port
 /// (`play_port`, 0: it cannot), where PS4Upload Play finds it.
 pub(crate) fn hello_body(data_dir: Option<&Path>, play_port: u16) -> Value {
@@ -407,6 +412,7 @@ pub(crate) fn spawn(st: AppState) {
                 if let Some(c) = weak.upgrade() {
                     // Best effort: an old helper or a dropped session is tried again later.
                     let _ = hello(&c, dir.as_deref(), &host).await;
+                    crate::tailnet_api::list_me_at_home(&c, &host).await;
                 }
             });
         });
