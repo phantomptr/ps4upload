@@ -36,6 +36,7 @@ import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { useInstallQueue } from "../state/installQueue";
 import { useLangStore, useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
+import { SHARED_EVENT } from "../state/sharedPrefs";
 
 const FOLDERS_KEY = "ps4upload.library.folders";
 
@@ -101,6 +102,19 @@ function LibraryView({ addr }: { addr?: string }) {
   const gamesChanged = useInstallQueue((s) => s.gamesChanged);
   // A newer scan wins over an older one still on its way.
   const seq = useRef(0);
+
+  // This screen is kept while others are used: a folder added meanwhile (Network sources, another
+  // browser of the same engine) is on the list when it is shown again.
+  useEffect(() => {
+    const read = () =>
+      setFolders((was) => {
+        const now = parseFolders(safeGetItem(FOLDERS_KEY));
+        return now.join("\n") === was.join("\n") ? was : now;
+      });
+    read();
+    window.addEventListener(SHARED_EVENT, read);
+    return () => window.removeEventListener(SHARED_EVENT, read);
+  }, []);
 
   const saveFolders = (next: string[]) => {
     const list = uniqueFolders(next);

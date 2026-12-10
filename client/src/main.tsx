@@ -18,6 +18,7 @@ import "./state/restAfterJobs";
 // A system notification when a job ends while the app is in the background.
 import "./state/systemNotify";
 import { startInstallQueue } from "./state/installQueue";
+import { startSharedPrefs } from "./state/sharedPrefs";
 import { startNotificationFeeds } from "./state/notificationFeeds";
 import { startEngineTimersWatch } from "./state/engineTimers";
 import { startMinionActivityWatch } from "./state/minionActivity";
@@ -52,10 +53,13 @@ installKeyboardScroll();
 
 // A hash router: the desktop app loads index.html from its own files and a phone's WebView
 // may not serve other paths, so the screen lives after the "#".
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <HashRouter>
-      <App />
-    </HashRouter>
-  </StrictMode>,
+// In a browser, after the settings every browser of this engine shares.
+void startSharedPrefs().finally(() =>
+  createRoot(document.getElementById("root")!).render(
+    <StrictMode>
+      <HashRouter>
+        <App />
+      </HashRouter>
+    </StrictMode>,
+  ),
 );

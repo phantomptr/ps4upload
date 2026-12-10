@@ -1096,6 +1096,8 @@ before this change fall back to their defaults (off, full access, off).
 |---|---|
 | `GET /api/settings/backup` | `{"format":"ps4upload-settings","version":1,"engine","created_at_ms","files":{"transfer-settings.json":{...},"fan-threshold.json":{...},"save-auto-backup.json":{...},"collection.json":{...}}}`: the files there are. Never the owner's switches (what AI assistants may do, experimental features, Minion) and nothing secret (saved sources, stream keys). No data folder: 503 |
 | `POST /api/settings/restore` (a backup's document) | `{"restored":[names],"skipped":[{"name","why"}],"restart":true}`: writes each file back, brought up to date as on reading, and keeps the one it replaces as `<name>.before-restore.bak`. `why`: `not_restorable` (not one of the files above), `not_an_object`, `from_a_newer_engine`. The running engine uses them at once (`restart` is there for clients that look for it). Not a backup document: 400 `bad_request` |
+| `GET /api/shared/prefs` | `{"rev":3,"keys":{"nav.pinned":{"v":"[\"/files\"]","at":1765000000000}}}`: the web UI's settings every browser of this engine shares (sidebar, start folder, payload list); `rev` 0 when never saved. Kept in `shared-prefs.json`. No data folder: 503 |
+| `PUT /api/shared/prefs {"base_rev","keys"}` | `{"rev"}`; another browser saved since `base_rev`: 409 `changed`. Up to 100 keys of up to 64 KB |
 
 ## Events (live) and the event journal
 

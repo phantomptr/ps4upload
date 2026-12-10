@@ -398,6 +398,8 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("DELETE", "/api/share/{id}"),
     ("GET", "/api/share/{id}"),
     ("POST", "/api/share/{id}/decide"),
+    ("GET", "/api/shared/prefs"),
+    ("PUT", "/api/shared/prefs"),
     ("GET", "/api/sources"),
     ("POST", "/api/sources"),
     ("POST", "/api/sources/browse"),

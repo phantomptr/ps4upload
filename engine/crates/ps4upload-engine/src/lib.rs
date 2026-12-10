@@ -131,6 +131,7 @@ pub mod schedules;
 pub mod search;
 pub mod settings_store;
 mod share;
+pub mod shared_prefs;
 pub mod sources;
 mod support_api;
 mod together_guard;
@@ -998,6 +999,17 @@ pub fn router(state: AppState) -> Router {
             get({
                 let st = later_state.clone();
                 move || settings_store::backup(State(st))
+            }),
+        )
+        .route(
+            "/api/shared/prefs",
+            get({
+                let st = later_state.clone();
+                move || shared_prefs::get(State(st))
+            })
+            .put({
+                let st = later_state.clone();
+                move |b| shared_prefs::put(State(st), b)
             }),
         )
         .route(

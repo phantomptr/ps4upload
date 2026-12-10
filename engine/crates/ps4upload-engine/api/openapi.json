@@ -4144,6 +4144,90 @@
         ],
         "type": "object"
       },
+      "SharedPref.request": {
+        "description": "One setting.",
+        "properties": {
+          "at": {
+            "description": "When it was changed, in milliseconds since 1970 by the browser's clock.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "v": {
+            "description": "Its value; null when it was taken away.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "at"
+        ],
+        "type": "object"
+      },
+      "SharedPref.response": {
+        "description": "One setting.",
+        "properties": {
+          "at": {
+            "description": "When it was changed, in milliseconds since 1970 by the browser's clock.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "v": {
+            "description": "Its value; null when it was taken away.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "v",
+          "at"
+        ],
+        "type": "object"
+      },
+      "SharedPrefs": {
+        "properties": {
+          "keys": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/SharedPref.response"
+            },
+            "type": "object"
+          },
+          "rev": {
+            "description": "0: never saved.",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rev",
+          "keys"
+        ],
+        "type": "object"
+      },
+      "SharedPrefsPut": {
+        "properties": {
+          "base_rev": {
+            "description": "The revision these were made from.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "keys": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/SharedPref.request"
+            },
+            "description": "Every setting kept, not only the changed ones.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "base_rev",
+          "keys"
+        ],
+        "type": "object"
+      },
       "SigninBody": {
         "properties": {
           "addr": {
@@ -26988,6 +27072,110 @@
         }
       }
     },
+    "/api/shared/prefs": {
+      "get": {
+        "description": "`GET /api/shared/prefs` — `{rev, keys:{name:{v, at}}}`; `rev` 0 when never saved.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedPrefs"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error",
+            "description": "Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The web UI's settings every browser of this engine shares",
+        "tags": [
+          "shared"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "struct"
+        }
+      },
+      "put": {
+        "description": "`PUT /api/shared/prefs {base_rev, keys}` — `{rev}`. Another browser saved since `base_rev`:\n409 `changed`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SharedPrefsPut"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "rev": {
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error",
+            "description": "Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Save the settings browsers share",
+        "tags": [
+          "shared"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/sources": {
       "get": {
         "description": "`GET /api/sources` → `{sources:[{id, name, protocol, host, port, share, user, start_path,\nfrom_root, host_key, insecure_tls, has_secret}]}`. Never a password.",
@@ -29471,6 +29659,9 @@
     },
     {
       "name": "share"
+    },
+    {
+      "name": "shared"
     },
     {
       "description": "Network sources (NAS and servers over SMB, FTP, SFTP, WebDAV, NFS): saved, browsed, read from for installs and uploads, and package files renamed where allowed.",
