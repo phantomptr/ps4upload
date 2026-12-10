@@ -130,6 +130,25 @@ document.getElementById("theme").addEventListener("click", () => {
   applyTheme(next);
 });
 
+// ── Everything it does ─────────────────────────────────────────────────────
+
+// Closed (a list of groups to pick from, keeping the page short); "Open all" opens every one.
+const allGroups = [...document.querySelectorAll(".all-group")];
+for (const d of allGroups) d.open = false;
+document.getElementById("all-open")?.addEventListener("click", () => allGroups.forEach((d) => (d.open = true)));
+document.getElementById("all-close")?.addEventListener("click", () => allGroups.forEach((d) => (d.open = false)));
+// A link to something folded away (#all-saves, #minion) opens what holds it.
+const openGroup = () => {
+  // No hash: "" is not an element.
+  const el = location.hash ? document.getElementById(location.hash.slice(1)) : null;
+  if (!el) return;
+  if (el.classList.contains("all-group")) el.open = true;
+  for (let d = el.parentElement?.closest("details"); d; d = d.parentElement?.closest("details")) d.open = true;
+  if (el.closest(".fold")) el.scrollIntoView();
+};
+window.addEventListener("hashchange", openGroup);
+openGroup();
+
 // ── Copy buttons ───────────────────────────────────────────────────────────
 
 document.addEventListener("click", async (e) => {
@@ -168,6 +187,10 @@ const KINDS = [
   { re: /-ios-unsigned\.ipa$/, os: "ios", label: () => t("dl.ios", "iPhone, sideload"), note: ".ipa" },
   // For the PS4 itself: the helper (the app sends it for you; this is for sending it by hand).
   { re: /^ps4upload-[\d.]+\.elf$/, os: "ps4", label: () => t("dl.payload_ps4", "PS4 helper (payload)"), note: ".elf" },
+  // PS4Upload Play, the console app (publish.yml: PS4Upload-Play-<version>-ps4.pkg and -ps5.pkg).
+  // The PS5 one has its own card: a PS4 package must never be installed on a PS5.
+  { re: /^PS4Upload-Play-[\d.]+-ps4\.pkg$/, os: "ps4", label: () => t("dl.play_ps4_pkg", "PS4Upload Play PS4, package"), note: ".pkg" },
+  { re: /^PS4Upload-Play-[\d.]+-ps5\.pkg$/, os: "ps5", label: () => t("dl.play_pkg", "PS4Upload Play PS5, package"), note: ".pkg" },
   { re: /^ps4upload-engine-/, os: "extra", label: null, note: "" },
 ];
 const OS = {
@@ -177,6 +200,7 @@ const OS = {
   android: "Android",
   ios: "iPhone",
   ps4: "PS4",
+  ps5: "PS5",
 };
 
 /** Chromium's exact CPU, which its user agent no longer tells. Never holds the page up. */
@@ -294,7 +318,7 @@ function markdown(md) {
 // ── Render ─────────────────────────────────────────────────────────────────
 
 function renderDownloads(rel, mine) {
-  const groups = { mac: [], windows: [], linux: [], android: [], ios: [], ps4: [], extra: [] };
+  const groups = { mac: [], windows: [], linux: [], android: [], ios: [], ps4: [], ps5: [], extra: [] };
   for (const a of rel.assets) {
     const i = KINDS.findIndex((k) => k.re.test(a.name));
     if (i < 0) continue;
@@ -303,7 +327,7 @@ function renderDownloads(rel, mine) {
   }
   // KINDS order (x64 before ARM64, installer before portable), not GitHub's alphabetical one.
   for (const g of Object.values(groups)) g.sort((a, b) => a.order - b.order);
-  const order = ["mac", "windows", "linux", "android", "ios", "ps4"].sort((a, b) => (a === mine ? -1 : b === mine ? 1 : 0));
+  const order = ["mac", "windows", "linux", "android", "ios", "ps4", "ps5"].sort((a, b) => (a === mine ? -1 : b === mine ? 1 : 0));
   const el = document.getElementById("downloads");
   el.innerHTML = order
     .filter((os) => groups[os].length)
@@ -494,11 +518,75 @@ async function loadSupporters() {
   }
 }
 
+// ── Rooms open now ─────────────────────────────────────────────────────────
+
+// The Play Rooms hub's list (engine/crates/ps4upload-hub/PROTOCOL.md, GET /rooms), asked straight
+// from here: the hub answers this site's origin. Two small asks, the public list's first page and
+// the Private tab's totals, as the apps' "Rooms open now" line does; again every minute while the
+// page is in view (the hub caches the list for 5 s). No headers of our own, so no preflight. A
+// failed or odd answer, or no rooms at all, leaves the line hidden.
+// PS4Upload's own hub, the one the app and the Rooms page use.
+const HUB = "https://ps4hub.phantomptr.com";
+
+async function hubRooms(query) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 5000);
+  try {
+    const res = await fetch(`${HUB}/rooms${query}`, { signal: ctl.signal, credentials: "omit" });
+    if (!res.ok) return null;
+    const body = await res.json();
+    return body && typeof body === "object" && !body.off && Array.isArray(body.rooms) ? body : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Whole numbers only; anything else from the hub is unknown. */
+const count = (v) => (Number.isInteger(v) && v >= 0 ? v : null);
+
+async function showRoomsOpen() {
+  const lines = document.querySelectorAll("[data-rooms-live]");
+  if (!lines.length) return;
+  const [pub, priv] = await Promise.all([hubRooms(""), hubRooms("?only=locked")]);
+  let text = "";
+  const open = pub ? pub.rooms.filter((r) => r && typeof r === "object" && !r.locked).length : 0;
+  const closed = priv ? count(priv.private?.rooms) : null;
+  if (pub && closed !== null && open + closed > 0) {
+    // A full first page has more behind it: "12+".
+    const shown = pub.next != null && open ? `${open}+` : String(open);
+    text = t("rooms.open_now", "Rooms open now: {public} public · {private} private", { public: shown, private: String(closed) });
+  }
+  for (const line of lines) {
+    line.querySelector("[data-rooms-live-text]").textContent = text;
+    line.hidden = !text;
+  }
+}
+
+function watchRoomsOpen() {
+  void showRoomsOpen();
+  let last = Date.now();
+  setInterval(() => {
+    if (document.visibilityState !== "visible") return;
+    last = Date.now();
+    void showRoomsOpen();
+  }, 60_000);
+  // Back in view after a while: fresh numbers at once.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && Date.now() - last > 60_000) {
+      last = Date.now();
+      void showRoomsOpen();
+    }
+  });
+}
+
 (async () => {
   await loadWords();
   translatePage();
   root.classList.remove("i18n-wait");
   setupThanks();
+  watchRoomsOpen();
   loadSupporters();
   try {
     const list = await loadReleases();

@@ -4,7 +4,7 @@
 //
 // What may be in a picture, checked on every change here:
 //   - games: invented titles with drawn covers, with ids in the CUSA9xxxx range;
-//   - people and consoles: none, or a made-up name;
+//   - people, rooms and consoles: none, or a made-up name; invite and share links are made up;
 //   - addresses: 192.168.1.x;
 //   - files: the owner's own backups, named after the game, never after a download or a release;
 //   - no serial numbers, keys or tokens, and nothing from the computer that takes the pictures.
@@ -13,7 +13,7 @@
 // SHOT_LANGS=de,fr takes only those.
 //
 //   cd client && npm run build:vite && npx playwright test -c site-shots.config.ts && node site-shots/to-webp.mjs
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page, type Request } from "@playwright/test";
 import { mockEngine, type Answer } from "../e2e/fixtures/engine";
 
 const ALL = "en,zh-CN,zh-TW,hi,es,ar,bn,pl,pt-BR,ru,ja,de,fr,ko,tr,vi,id,it,th,hu,fa";
@@ -96,7 +96,85 @@ const TRANSFERS = [
   move("t4", "Tidal Run", "done", 6.6e9, 6.6e9),
 ];
 
-function answer(path: string): Answer | undefined {
+/** Your room, open: a link, a QR code and a room code (all made up), one friend watching and one
+ *  asking. `open` turns true when the page presses Open room. */
+const room = { open: false };
+function roomState() {
+  return {
+    open: room.open,
+    console: PS4.addr,
+    playing: true,
+    invite: room.open
+      ? { key: "0f".repeat(16), code: "K7M2QX", url: "https://ps4upload.phantomptr.com/join/#room=Lm3TqXv9RkWz2HcYb7NdPa&k=example", urls: [], expires_in_s: 1800 }
+      : null,
+    guests: [],
+    viewers: room.open ? [{ id: 2, name: "Ben", state: "watching", can_play: true }] : [],
+    asks: room.open ? [{ id: 3, name: "Mia" }] : [],
+    settings: { max_players: 1, internet_invites: true, invites: "wifi" },
+    room: { name: "Friday games", visibility: "private", viewers_max: 4, chat: "on", voice: "off" },
+    room_saved: { name: "Friday games", name_default: "Sam's room", player: "Sam", player_default: "Sam", visibility: "private", size: 2 },
+  };
+}
+
+/** The public rooms list: made-up rooms, hosts and games. */
+const listed = (n: number, name: string, host: string, game: string, players: number, watching: number, age_s: number) => ({
+  room: String.fromCharCode(64 + n).repeat(22),
+  name,
+  host,
+  tag: ["4F2A", "9C1D", "B07E", "2A6F"][n - 1],
+  slots: [players, 2],
+  proto: 2,
+  caps: ["viewers"],
+  viewers: [watching, 4],
+  game: { title: game },
+  age_s,
+});
+const ROOMS = [
+  listed(1, "Friday games", "Sam", "Neon Drift", 1, 2, 1500),
+  listed(2, "Harbor run", "Mia", "Iron Harbor", 1, 1, 420),
+  listed(3, "Late night kites", "Ben", "Kite Season", 1, 0, 3900),
+  listed(4, "Knights only", "Ana", "Ember Knights", 1, 3, 780),
+];
+
+/** A share of one game's save and screenshots, with a friend asking for the save. */
+const SHARE = {
+  id: "s1",
+  state: "open",
+  title: "Neon Drift",
+  expires_in_s: 86_340,
+  url: "https://ps4upload.phantomptr.com/share/#room=Qw8ErT5yUi2OpAs4DfGh6J&fp=example&hub=ps4hub.phantomptr.com",
+  lan_url: null,
+  works: "anywhere",
+  items: [],
+  requests: [{ request: 1, name: "Mia", wants: ["i1"], wants_names: ["Neon Drift"], state: "asking", bytes_done: 0, bytes_total: 0, why: null }],
+};
+const shot = (n: number) => ({
+  path: `/user/av_contents/photo/Neon Drift/${n}.jpg`,
+  name: `${n}.jpg`,
+  kind: "photo",
+  game: "Neon Drift",
+  size: 2_400_000,
+  mtime: days(n),
+  location: "internal",
+  deletable: false,
+});
+
+function answer(path: string, req: Request): Answer | undefined {
+  if (path === "/api/join/open") room.open = true;
+  if (path === "/api/join/friends") return { body: { friends: [] } };
+  if (path === "/api/join/history") return { body: { players: [] } };
+  if (path === "/api/join" || path === "/api/join/open" || path === "/api/join/invite") return { body: roomState() };
+  if (path === "/api/join/hub-status") return { body: { state: "online", ms: 24, checked_at: NOW } };
+  if (path === "/api/join/rooms/status") return { body: { every_s: 60, rooms: {} } };
+  if (path === "/api/join/rooms") {
+    if (new URL(req.url()).searchParams.get("only") === "locked") {
+      return { body: { rooms: [], next: null, private: { rooms: 3, players: 5 }, proto: { min: 1, latest: 2 } } };
+    }
+    return { body: { rooms: ROOMS, next: null, proto: { min: 1, latest: 2 } } };
+  }
+  if (path.startsWith("/api/join")) return { body: { ok: true } };
+  if (path === "/api/share" && req.method() === "GET") return { body: { shares: [], receives: [], history: [] } };
+  if (path === "/api/share" || path.startsWith("/api/share/s1")) return { body: SHARE };
   switch (path) {
     case "/api/ps4/games":
       return { body: { games } };
@@ -108,20 +186,30 @@ function answer(path: string): Answer | undefined {
       return { body: { transfers: TRANSFERS } };
     case "/api/ps4/notif/list":
       return { body: { ok: true, notifications: [], next_seq: 0 } };
+    case "/api/ps4/rp/status":
+      return { body: { registered: true, nickname: "PS4", session: "idle" } };
+    case "/api/ps4/saves": {
+      const save = (title_id: string, size: number) => ({ user: "10000001", title_id, size, saves: [{ name: "SAVE0", size, complete: true }] });
+      return { body: { titles: [save("CUSA90001", 12_582_912), save("CUSA90003", 6_291_456), save("CUSA90007", 3_145_728)] } };
+    }
+    case "/api/ps4/captures":
+      return { body: { items: [shot(1), shot(2), shot(3)], truncated: false } };
     default:
       return undefined;
   }
 }
 
-async function open(page: Page, lang: string, theme: string, route: string) {
+async function open(page: Page, lang: string, theme: string, route: string, tv = false) {
+  room.open = false;
   await page.clock.setFixedTime(NOW);
   await page.addInitScript(
-    ({ ps4, lang, theme }) => {
+    ({ ps4, lang, theme, tv }) => {
       localStorage.setItem("ps4upload.consoles.v1", JSON.stringify({ consoles: [ps4], selected: ps4.addr }));
       localStorage.setItem("ps4upload.lang", lang);
       localStorage.setItem("ps4upload.settings.v1", JSON.stringify({ theme }));
+      if (tv) localStorage.setItem("ps4upload.tv_mode.v1", "on");
     },
-    { ps4: PS4, lang, theme },
+    { ps4: PS4, lang, theme, tv },
   );
   // Nothing outside this computer is asked.
   await page.route((url) => url.hostname !== "127.0.0.1", (r) => r.abort());
@@ -129,32 +217,93 @@ async function open(page: Page, lang: string, theme: string, route: string) {
   await page.route("**/api/ps4/games/icon*", (r) =>
     r.fulfill({ contentType: "image/svg+xml", body: cover(new URL(r.request().url()).searchParams.get("title_id") ?? "") }),
   );
-  await page.goto(`/#${route}`);
-  await expect(page.getByRole("heading", { level: 1 }).first()).toBeAttached();
+  await page.goto(tv ? "/" : `/#${route}`);
+  if (!tv) await expect(page.getByRole("heading", { level: 1 }).first()).toBeAttached();
 }
 
-/** Each picture: its name, the screen, and something that shows once it is ready. */
-const SHOTS: [string, string, (page: Page) => ReturnType<Page["getByText"]>][] = [
-  ["home", "/home", (p) => p.getByText("Neon Drift").first()],
-  ["games", "/games", (p) => p.getByText("Neon Drift").first()],
-  ["files", "/files?path=%2Fdata%2Fpkg", (p) => p.getByText("Neon Drift.pkg").first()],
-  ["transfers", "/transfers", (p) => p.getByText("Neon Drift.pkg").first()],
+/** A picture: its name, the screen, something that shows once it is ready, and what to press
+ *  first (by test id, so it works in every language). */
+interface Shot {
+  name: string;
+  route: string;
+  ready: (page: Page) => Locator;
+  before?: (page: Page) => Promise<void>;
+  tv?: boolean;
+}
+const SHOTS: Shot[] = [
+  { name: "home", route: "/home", ready: (p) => p.getByText("Neon Drift").first() },
+  { name: "games", route: "/games", ready: (p) => p.getByText("Neon Drift").first() },
+  { name: "files", route: "/files?path=%2Fdata%2Fpkg", ready: (p) => p.getByText("Neon Drift.pkg").first() },
+  { name: "transfers", route: "/transfers", ready: (p) => p.getByText("Neon Drift.pkg").first() },
+  // Play › Play Room › Your room, opened: the invite, a friend watching and one asking.
+  {
+    name: "room",
+    route: "/play?mode=together",
+    before: async (p) => {
+      await p.getByTestId("room-open").click();
+      await expect(p.getByTestId("room-qr")).toBeVisible();
+      // The room's panel, not the empty picture above it.
+      await p.getByTestId("pt-panel").evaluate((el) => el.scrollIntoView({ block: "start" }));
+    },
+    ready: (p) => p.getByTestId("room-qr"),
+  },
+  // Share, after the link is made: its QR code and a friend asking.
+  {
+    name: "share",
+    route: "/saves",
+    before: async (p) => {
+      await p.getByTestId("save-share").first().click();
+      await p.getByTestId("share-go").click();
+    },
+    ready: (p) => p.getByTestId("share-qr"),
+  },
+  // Play › Play Room › Rooms: the public rooms open now.
+  { name: "rooms", route: "/rooms", ready: (p) => p.getByText("Friday games").first() },
+  { name: "connection", route: "/connection", ready: (p) => p.getByText("192.168.1.60").first() },
+  { name: "workshop", route: "/workshop", ready: (p) => p.getByRole("heading", { level: 1 }).first() },
+  // Play › Set up: the checklist, with the steps the PS4 answers ticked.
+  {
+    name: "setup",
+    route: "/play",
+    before: (p) => p.locator("button:has(svg.lucide-list-checks)").click(),
+    ready: (p) => p.locator("button:has(svg.lucide-list-checks)[aria-expanded=true]"),
+  },
+  // TV mode's one screen: the PS4 and a big Play button.
+  { name: "tv", route: "/", tv: true, ready: (p) => p.getByTestId("tv-play") },
+];
+/** The same app on a phone (390 x 844 points). */
+const PHONE_SHOTS: Shot[] = [
+  { name: "m-home", route: "/home", ready: (p) => p.getByText("Neon Drift").first() },
+  { name: "m-games", route: "/games", ready: (p) => p.getByText("Neon Drift").first() },
+  { name: "m-transfers", route: "/transfers", ready: (p) => p.getByText("Neon Drift.pkg").first() },
+  { name: "m-files", route: "/files?path=%2Fdata%2Fpkg", ready: (p) => p.getByText("Neon Drift.pkg").first() },
 ];
 
-for (const lang of LANGS) {
+function take(lang: string, theme: "dark" | "light", s: Shot) {
   const out = lang === "en" ? OUT : `${OUT}/${lang}`;
+  test(`${lang} ${s.name} (${theme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+    await open(page, lang, theme, s.route, s.tv);
+    await s.before?.(page);
+    await expect(s.ready(page)).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("lang", lang);
+    // Every cover drawn, every font in.
+    await page.waitForLoadState("networkidle");
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    await page.screenshot({ path: `${out}/${s.name}-${theme}.png`, animations: "disabled", caret: "hide" });
+  });
+}
+
+for (const lang of LANGS) {
   for (const theme of ["dark", "light"] as const) {
-    for (const [name, route, ready] of SHOTS) {
-      test(`${lang} ${name} (${theme})`, async ({ page }) => {
-        await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
-        await open(page, lang, theme, route);
-        await expect(ready(page)).toBeVisible();
-        await expect(page.locator("html")).toHaveAttribute("lang", lang);
-        // Every cover drawn, every font in.
-        await page.waitForLoadState("networkidle");
-        await page.evaluate(() => document.fonts.ready.then(() => undefined));
-        await page.screenshot({ path: `${out}/${name}-${theme}.png`, animations: "disabled", caret: "hide" });
-      });
-    }
+    for (const s of SHOTS) take(lang, theme, s);
   }
 }
+test.describe("phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  for (const lang of LANGS) {
+    for (const theme of ["dark", "light"] as const) {
+      for (const s of PHONE_SHOTS) take(lang, theme, s);
+    }
+  }
+});
