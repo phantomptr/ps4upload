@@ -282,7 +282,7 @@ static int rpc(uint16_t method, const uint8_t *body, uint32_t body_len, uint8_t 
         return AVA1_STATUS_OK;
     }
     case AVA1_METHOD_PKG_INSTALL: return text_rc(install_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
-    case AVA1_METHOD_HW_TEMPS: return text_rc(apps_temps(out, cap, out_len), out, cap, out_len);
+    case AVA1_METHOD_HW_TEMPS: return text_rc(apps_temps((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
     case AVA1_METHOD_HW_INFO: return text_rc(apps_hw_info(out, cap, out_len), out, cap, out_len);
     case AVA1_METHOD_RP_READINESS: return text_rc(rp_readiness(out, cap, out_len), out, cap, out_len);
     case AVA1_METHOD_FS_VOLUMES: return text_rc(apps_volumes(out, cap, out_len), out, cap, out_len);
@@ -439,11 +439,23 @@ static long long mono_ms(void) {
     return (long long)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
 }
 
+int ava1_payload_sony_busy(void) { return apps_sony_busy() || install_sony_busy(); }
+
 void ava1_payload_stop(int wait_ms) {
     long long end;
     ava1_server_stop();
     end = mono_ms() + wait_ms;
     while ((ava1_server_conns() > 0 || ava1_server_rpc_inflight() > 0) && mono_ms() < end) usleep(10000);
+    /* A console call in flight (a game launch, an installer call) is waited out: leaving in the
+     * middle of one can take the PS4 down. */
+    if (ava1_payload_sony_busy() && ava1_server_rpc_inflight() > 0) {
+        start_trace("STOP waits for a console call to finish");
+        end = mono_ms() + STOP_SONY_WAIT_MS;
+        while (ava1_server_rpc_inflight() > 0 && ava1_payload_sony_busy() && mono_ms() < end) usleep(10000);
+        /* its answer, then the worker is done */
+        end = mono_ms() + 500;
+        while (ava1_server_rpc_inflight() > 0 && mono_ms() < end) usleep(10000);
+    }
     vpad_console_stop(); /* every guest pad off the console before the helper goes */
     if (!g_data_on) return;
     if (ava1_server_rpc_inflight() > 0) {

@@ -21,8 +21,12 @@ typedef struct {
 /* Starts the AVA1 server (and its data layer). 0, or a negative errno (-EADDRINUSE: another
  * process holds 9130). */
 int ava1_payload_start(const glue_cfg_t *cfg);
-/* Stops accepting, lets sessions and RPC workers finish (bounded), flushes and stops the data
- * layer. Safe to call once. */
+/* The longest a stop waits for a console call in flight (a game launch, an installer call). */
+#define STOP_SONY_WAIT_MS 60000
+/* Whether such a call runs right now. */
+int ava1_payload_sony_busy(void);
+/* Stops accepting, lets sessions and RPC workers finish (wait_ms, and up to STOP_SONY_WAIT_MS for
+ * one in a console call), flushes and stops the data layer. Safe to call once. */
 void ava1_payload_stop(int wait_ms);
 
 #endif

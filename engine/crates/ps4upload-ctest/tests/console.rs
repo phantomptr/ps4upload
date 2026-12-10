@@ -140,6 +140,14 @@ async fn temperatures_and_their_absence() {
     assert_eq!(r["ok"], true, "{r}");
     assert_eq!(r["cpu"], 61);
     assert_eq!(r["soc"], 55);
+    assert!(r.get("cpu_usage").is_none(), "only when asked: {r}");
+    // The fake PS4 has no usage calls: asked for, it says so (and the temperatures still read).
+    let r = text(&c, gen::METHOD_HW_TEMPS, json!({"usage": 1}))
+        .await
+        .unwrap();
+    assert_eq!(r["cpu"], 61);
+    assert!(r["cpu_usage"].is_null(), "{r}");
+    assert_eq!(r["cpu_usage_src"], "unsupported", "{r}");
     unsafe { ffi::ctest_set_temps(0, 0, -1) };
     let r = text(&c, gen::METHOD_HW_TEMPS, Value::Null).await.unwrap();
     unsafe { ffi::ctest_set_temps(52, 48, 0) };

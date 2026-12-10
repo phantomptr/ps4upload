@@ -115,6 +115,12 @@ static void *sym(int h, const char *name) {
     return p;
 }
 
+int install_sony_busy(void) {
+    if (pthread_mutex_trylock(&B.mu) != 0) return 1;
+    pthread_mutex_unlock(&B.mu);
+    return 0;
+}
+
 /* Under B.mu. */
 static int bgft_ready(void) {
     static const char *const paths[] = { "/system/common/lib/libSceBgft.sprx", "/system/priv/lib/libSceBgft.sprx" };

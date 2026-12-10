@@ -6,8 +6,9 @@
  *                  Reading it takes nothing away from anyone else.
  *   log.klog   (7) {"max_bytes"?:n} -> what /dev/klog has queued, read without waiting: plain
  *                  text. A read takes those lines from /dev/klog (another reader, such as a log
- *                  server, then misses them), and when another reader holds it the answer is
- *                  an error "klog_busy".
+ *                  server, then misses them). When another reader holds it, or it has nothing, a
+ *                  kernel log server on this PS4 (port 3232) is read instead (klog_relay.h);
+ *                  without one, a held /dev/klog is an error "klog_busy".
  *   time.get  (82) {} -> {"ok":true,"unix":s,"usec":us,"uptime_s":s} (the kernel's clock,
  *                  gettimeofday; nothing is set)
  * A failure answers ERR_IO with the cause. */

@@ -28,6 +28,7 @@
 #include "elevate.h"
 #include "heap.h"
 #include "app_api.h"
+#include "klog_relay.h"
 #include "life_port.h"
 #include "notify.h"
 #include "proc_self.h"
@@ -37,7 +38,8 @@
 /* `strings ps4upload.elf | grep 'PS4Upload helper'` shows which version an ELF is. */
 __attribute__((used)) const char ps4upload_helper_version[] = PS4UPLOAD_HELPER_VERSION;
 
-/* The stop must end even if a session or the data layer hangs. */
+/* The stop must end even if a session or the data layer hangs (a console call in flight is waited
+ * for longer: STOP_SONY_WAIT_MS). */
 #define STOP_WAIT_MS 5000
 #define STOP_WATCHDOG_S 15
 
@@ -242,19 +244,27 @@ int main(void) {
     {
         pthread_t t;
         struct timespec until;
+        int extra_s = 0;
         if (pthread_create(&t, NULL, stopper_main, NULL) == 0) {
             pthread_detach(t);
             clock_gettime(CLOCK_REALTIME, &until);
             until.tv_sec += STOP_WATCHDOG_S;
             pthread_mutex_lock(&g_stop_mu);
-            while (!g_stop_done && !timed_out)
+            while (!g_stop_done && !timed_out) {
                 timed_out = pthread_cond_timedwait(&g_stop_cv, &g_stop_mu, &until) == ETIMEDOUT;
+                if (timed_out && extra_s < STOP_SONY_WAIT_MS / 1000 && ava1_payload_sony_busy()) {
+                    until.tv_sec += 5;
+                    extra_s += 5;
+                    timed_out = 0;
+                }
+            }
             pthread_mutex_unlock(&g_stop_mu);
         } else {
             ava1_payload_stop(STOP_WAIT_MS);
         }
         if (timed_out) start_tracef("STOP_WATCHDOG: the stop still runs after %d s; returning anyway", STOP_WATCHDOG_S);
     }
+    klog_relay_stop();
     life_port_stop();
     release_signals(!timed_out);
     start_trace("STOP_END");

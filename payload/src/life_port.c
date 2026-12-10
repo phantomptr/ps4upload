@@ -4,26 +4,40 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <netinet/in.h>
+#include <poll.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "start_trace.h"
+#include "wake.h"
 
 /* How long a start-up keeps trying to take the port from a helper that is still exiting. */
 #define LIFE_PORT_TRY_MS 90000
 #define LIFE_PORT_STEP_MS 500
+#define LIFE_PORT_POLL_MS 200
+/* The clocks are looked at this often (wake.h). */
+#define LIFE_PORT_LOOK_MS 1000
+/* A listener failing this long is bound again. */
+#define LIFE_PORT_BROKEN_MS 3000
+/* How long a stop waits for the thread to close the port. */
+#define LIFE_PORT_STOP_MS 3000
 
-static volatile int g_stop;
-static volatile int g_fd = -1;
+static int g_stop, g_running; /* __atomic */
+
+static int stopping(void) { return __atomic_load_n(&g_stop, __ATOMIC_ACQUIRE); }
 
 static int life_port_bind(void) {
     struct sockaddr_in a;
-    int one = 1, fd = socket(AF_INET, SOCK_STREAM, 0);
+    int one = 1, fl, fd = socket(AF_INET, SOCK_STREAM, 0);
     if (fd < 0) return -1;
     (void)fcntl(fd, F_SETFD, FD_CLOEXEC);
+    /* accept after poll must never block: a connection can go away in between */
+    fl = fcntl(fd, F_GETFL, 0);
+    if (fl >= 0) (void)fcntl(fd, F_SETFL, fl | O_NONBLOCK);
     /* Never SO_REUSEPORT: two helpers must not hold it at once, that is the point. */
     (void)setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
     memset(&a, 0, sizeof a);
@@ -39,31 +53,97 @@ static int life_port_bind(void) {
     return fd;
 }
 
+static long long now_ms(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (long long)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+}
+
+/* A nap that keeps looking at the clocks and ends early on a stop. */
+static void nap(int ms) {
+    for (; ms > 0 && !stopping(); ms -= LIFE_PORT_POLL_MS) {
+        usleep((useconds_t)(ms < LIFE_PORT_POLL_MS ? ms : LIFE_PORT_POLL_MS) * 1000u);
+        (void)wake_look();
+    }
+}
+
+/* Takes the port: every LIFE_PORT_STEP_MS for LIFE_PORT_TRY_MS (a predecessor still exiting holds
+ * it), then every LIFE_PORT_RETRY_MS: a port that stays closed makes the app take a running helper
+ * for a stopped one. -1 only when the helper stops. */
+static int life_port_take(void) {
+    long long last_log = 0;
+    int waited = 0, fd;
+    while (!stopping()) {
+        if ((fd = life_port_bind()) >= 0) return fd;
+        if (waited < LIFE_PORT_TRY_MS) {
+            nap(LIFE_PORT_STEP_MS);
+            waited += LIFE_PORT_STEP_MS;
+            continue;
+        }
+        if (life_port_log_due(now_ms(), &last_log)) start_tracef("LIFE_PORT_FAILED port=%d errno=%d; trying again", LIFE_PORT, errno);
+        nap(LIFE_PORT_RETRY_MS);
+    }
+    return -1;
+}
+
 static void *life_port_main(void *arg) {
-    int fd = -1, waited;
+    unsigned wakes;
+    int fd, failing_ms = 0;
+    long long looked;
     (void)arg;
-    for (waited = 0; waited <= LIFE_PORT_TRY_MS && !g_stop; waited += LIFE_PORT_STEP_MS) {
-        fd = life_port_bind();
-        if (fd >= 0) break;
-        usleep(LIFE_PORT_STEP_MS * 1000);
-    }
-    if (fd < 0) {
-        start_tracef("LIFE_PORT_FAILED port=%d errno=%d", LIFE_PORT, errno);
-        return NULL;
-    }
-    g_fd = fd;
-    if (g_stop) { /* stopped while binding */
-        g_fd = -1;
-        close(fd);
-        return NULL;
-    }
-    start_tracef("LIFE_PORT_OPEN port=%d", LIFE_PORT);
+    (void)wake_look(); /* what the next looks compare with */
+    fd = life_port_take();
+    if (fd >= 0) start_tracef("LIFE_PORT_OPEN port=%d", LIFE_PORT);
+    wakes = wake_count();
+    looked = now_ms();
     /* Accept and drop at once, so a full queue never looks like a closed port. */
-    while (!g_stop) {
-        int c = accept(fd, NULL, NULL);
-        if (c >= 0) close(c);
-        else if (errno != EINTR && errno != ECONNABORTED) usleep(100 * 1000);
+    while (fd >= 0 && !stopping()) {
+        struct pollfd p;
+        unsigned w;
+        int r, c, failing = 0, wait_ms;
+        if (now_ms() - looked >= LIFE_PORT_LOOK_MS) {
+            (void)wake_look();
+            looked = now_ms();
+        }
+        /* After rest mode a listener can be deaf while the helper runs: bind it again, or the app
+         * would take this helper for gone. */
+        w = wake_count();
+        if (w != wakes || failing_ms >= LIFE_PORT_BROKEN_MS) {
+            fprintf(stderr, "[life] %s; binding :%d again\n",
+                    w != wakes ? "the console woke from rest" : "the listener keeps failing", LIFE_PORT);
+            wakes = w;
+            failing_ms = 0;
+            close(fd);
+            fd = life_port_take();
+            looked = now_ms();
+            continue;
+        }
+        p.fd = fd;
+        p.events = POLLIN;
+        p.revents = 0;
+        r = poll(&p, 1, LIFE_PORT_POLL_MS);
+        if (r == 0) {
+            failing_ms = 0;
+            continue;
+        }
+        if (r < 0 || (p.revents & (POLLERR | POLLNVAL))) {
+            if (r < 0 && errno == EINTR) continue;
+            failing_ms += 100;
+            usleep(100 * 1000);
+            continue;
+        }
+        c = accept(fd, NULL, NULL);
+        if (c >= 0) {
+            close(c);
+            failing_ms = 0;
+            continue;
+        }
+        wait_ms = life_port_accept_backoff_ms(errno, &failing);
+        if (failing) failing_ms += wait_ms;
+        if (wait_ms > 0) usleep((useconds_t)wait_ms * 1000u);
     }
+    if (fd >= 0) close(fd);
+    __atomic_store_n(&g_running, 0, __ATOMIC_RELEASE);
     return NULL;
 }
 
@@ -72,17 +152,19 @@ void life_port_start(void) {
     pthread_attr_t attr;
     pthread_attr_init(&attr);
     pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
-    if (pthread_create(&t, &attr, life_port_main, NULL) != 0) start_trace("LIFE_PORT_NO_THREAD");
+    __atomic_store_n(&g_running, 1, __ATOMIC_RELEASE);
+    if (pthread_create(&t, &attr, life_port_main, NULL) != 0) {
+        __atomic_store_n(&g_running, 0, __ATOMIC_RELEASE);
+        start_trace("LIFE_PORT_NO_THREAD");
+    }
     pthread_attr_destroy(&attr);
 }
 
 void life_port_stop(void) {
-    int fd = g_fd;
-    g_stop = 1;
-    if (fd >= 0) {
-        g_fd = -1;
-        (void)shutdown(fd, SHUT_RDWR); /* wakes the accept */
-        close(fd);
-        start_tracef("LIFE_PORT_CLOSED port=%d", LIFE_PORT);
-    }
+    int waited;
+    if (!__atomic_load_n(&g_running, __ATOMIC_ACQUIRE)) return;
+    __atomic_store_n(&g_stop, 1, __ATOMIC_RELEASE);
+    for (waited = 0; waited < LIFE_PORT_STOP_MS && __atomic_load_n(&g_running, __ATOMIC_ACQUIRE); waited += 20) usleep(20 * 1000);
+    start_tracef("LIFE_PORT_CLOSED port=%d%s", LIFE_PORT,
+                 __atomic_load_n(&g_running, __ATOMIC_ACQUIRE) ? " (its thread still runs)" : "");
 }

@@ -24,11 +24,14 @@
 #include <sys/sysctl.h>
 #include <sys/time.h>
 #include <sys/ucred.h>
+#include <time.h>
 #include <unistd.h>
 
+#include "cpu_usage.h"
 #include "path_policy.h"
 #include "plog.h"
 #include "start_trace.h"
+#include "wake.h"
 
 int sceUserServiceInitialize(void *params);
 int sceUserServiceGetForegroundUser(int32_t *user_id);
@@ -112,6 +115,12 @@ static int foreground_user(void) {
 
 void apps_sony_lock(void) { pthread_mutex_lock(&g_sony); }
 void apps_sony_unlock(void) { pthread_mutex_unlock(&g_sony); }
+
+int apps_sony_busy(void) {
+    if (pthread_mutex_trylock(&g_sony) != 0) return 1;
+    pthread_mutex_unlock(&g_sony);
+    return 0;
+}
 
 int apps_foreground_user(int32_t *user) {
     int u;
@@ -227,6 +236,7 @@ int apps_power(const char *body, size_t len, uint8_t *out, size_t cap, size_t *o
     int rc;
     if (apps_json_str(body, len, "op", op, sizeof op) != 0)
         return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"bad_request\"}");
+    if (strcmp(op, "rest") == 0) wake_note_rest();
     pthread_mutex_lock(&g_sony);
     start_tracef("SONY power %s begin", op);
     if (strcmp(op, "reboot") == 0) rc = sceSystemServiceRequestReboot();
@@ -295,10 +305,73 @@ int apps_hw_info(uint8_t *out, size_t cap, size_t *out_len) {
                  cpus, mem, sdk, up);
 }
 
-/* hw.temps {} -> {ok, cpu, soc} in degrees Celsius (null when the PS4 does not say). Read-only. */
-int apps_temps(uint8_t *out, size_t cap, size_t *out_len) {
+/* CPU usage (cpu_usage.h): the calls are looked up at run time, so a firmware without them only
+ * answers "unsupported". */
+int sceKernelDlsym(int handle, const char *symbol, void **addr);
+static int (*g_thread_times)(cpuu_thread_time_t *, int *);
+static int (*g_thread_name)(uint32_t, char *);
+
+static int usage_sample(void *ctx, cpuu_thread_time_t *t, int cap, int *count) {
+    (void)ctx;
+    *count = cap;
+    return g_thread_times(t, count);
+}
+static int usage_name(void *ctx, uint32_t tid, char *name) {
+    (void)ctx;
+    return g_thread_name(tid, name);
+}
+static int64_t usage_now_us(void *ctx) {
+    struct timespec ts;
+    (void)ctx;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (int64_t)ts.tv_sec * 1000000 + ts.tv_nsec / 1000;
+}
+static void usage_sleep_ms(void *ctx, int ms) {
+    (void)ctx;
+    usleep((useconds_t)ms * 1000u);
+}
+
+/* 0x2001 is libkernel's module on a PS4. */
+static void usage_lookup(void) {
+    static const char *const names[2] = { "sceKernelGetCpuUsage", "sceKernelGetThreadName" };
+    void *p[2] = { NULL, NULL };
+    int i;
+    for (i = 0; i < 2; i++)
+        if (sceKernelDlsym(0x2001, names[i], &p[i]) != 0) p[i] = NULL;
+    memcpy(&g_thread_times, &p[0], sizeof p[0]);
+    memcpy(&g_thread_name, &p[1], sizeof p[1]);
+    start_tracef("SONY cpu usage calls %s", p[0] && p[1] ? "found" : "not found");
+}
+
+/* The CPU's usage in percent, or -1; *src says where it came from ("idle", "none", "unsupported"). */
+static int usage_read(const char **src) {
+    static const cpuu_ops_t ops = { usage_sample, usage_name, usage_now_us, usage_sleep_ms, NULL };
+    static pthread_once_t once = PTHREAD_ONCE_INIT;
+    static int traced;
+    cpuu_result_t r;
+    int first;
+    (void)pthread_once(&once, usage_lookup);
+    *src = "unsupported";
+    if (!g_thread_times || !g_thread_name) return -1;
+    first = !__atomic_exchange_n(&traced, 1, __ATOMIC_RELAXED);
+    if (first) start_trace("SONY cpu usage begin");
+    (void)cpu_usage_read(&ops, &r);
+    if (first) start_tracef("SONY cpu usage end state=%d cpus=%d", r.state, r.cpus);
+    *src = r.state == CPUU_OK ? "idle" : r.state == CPUU_UNSUPPORTED ? "unsupported" : "none";
+    return r.state == CPUU_OK && r.avg_pct >= 0 && r.avg_pct <= 100 ? r.avg_pct : -1;
+}
+
+/* hw.temps {"usage"?:1} -> {ok, cpu, soc} in degrees Celsius (null when the PS4 does not say). With
+ * usage, also cpu_usage (percent, or null) and cpu_usage_src. Read-only. */
+int apps_temps(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len) {
     int cpu = -1, soc = -1, rc_cpu, rc_soc;
     char cpu_s[12], soc_s[12];
+    long long want = 0;
+    /* Before the lock: it takes a third of a second, and touches nothing the lock guards. */
+    const char *src = "";
+    int usage = -1;
+    if (apps_json_int(body, len, "usage", &want) != 0) want = 0;
+    if (want == 1) usage = usage_read(&src);
     pthread_mutex_lock(&g_sony);
     rc_cpu = sceKernelGetCpuTemperature(&cpu);
     rc_soc = sceKernelGetSocSensorTemperature(0, &soc);
@@ -308,5 +381,11 @@ int apps_temps(uint8_t *out, size_t cap, size_t *out_len) {
     else snprintf(cpu_s, sizeof cpu_s, "null");
     if (rc_soc == 0 && soc > 0 && soc < 150) snprintf(soc_s, sizeof soc_s, "%d", soc);
     else snprintf(soc_s, sizeof soc_s, "null");
+    if (want == 1) {
+        char use_s[12] = "null";
+        if (usage >= 0) snprintf(use_s, sizeof use_s, "%d", usage);
+        return reply(out, cap, out_len, "{\"ok\":true,\"cpu\":%s,\"soc\":%s,\"cpu_usage\":%s,\"cpu_usage_src\":\"%s\"}",
+                     cpu_s, soc_s, use_s, src);
+    }
     return reply(out, cap, out_len, "{\"ok\":true,\"cpu\":%s,\"soc\":%s}", cpu_s, soc_s);
 }

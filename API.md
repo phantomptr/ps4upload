@@ -207,7 +207,7 @@ Apps built into the firmware and home-screen folders are left out. Icons are kep
 | Route | Answer |
 |---|---|
 | `GET /api/ps4/volumes?addr=` | `{"ok":true,"volumes":[{"path":"/data","fs":"nullfs","total","free","writable":true,"device"}]}` (internal, USB, extended storage) |
-| `GET /api/ps4/temps?addr=` | `{"ok":true,"cpu":54,"soc":53}` (Celsius; `null` when the PS4 does not say) |
+| `GET /api/ps4/temps?addr=&usage=1` | `{"ok":true,"cpu":54,"soc":53}` (Celsius; `null` when the PS4 does not say); with `usage=1` also `"cpu_usage":23` (percent or `null`; takes a third of a second) and `"cpu_usage_src":"idle"` (`none`: nothing this time; `unsupported`: this PS4 does not allow it). A helper from before this leaves both out |
 | `GET /api/ps4/hw/info?addr=` | `{"ok":true,"model","cpus","memory","sdk_version","uptime_s"}`: the processor's name, its cores, memory in bytes, the system software as `0xMMmm0000` (9.00 is `0x09000000`) and seconds since it started, from the helper's sysctls; each `null` when the PS4 does not say. A helper from before this: 502 `unsupported`. Not tried on a PS4 yet |
 | `GET /api/ps4/apps/running?addr=` | `{"ok":true,"running":bool,"app_id":n}` |
 | `POST /api/ps4/apps/launch` `{"addr","title_id"}` | `{"ok":true,"app_id":n}`; the PS4 says no: 409 `refused` (`x-ps4-code`); 403 `experimental_off` until Settings › Experimental turns it on — **not safe yet** (2026-12-08: the system UI crashed after a launch) |

@@ -877,9 +877,26 @@ pub async fn rp_readiness(State(st): State<AppState>, Query(q): Query<PathQuery>
     text_call(&st, q.addr, gen::METHOD_RP_READINESS, json!({})).await
 }
 
-/// `GET /api/ps4/temps?addr=` → `{ok:true, cpu, soc}` (Celsius; null when the PS4 does not say).
-pub async fn temps(State(st): State<AppState>, Query(q): Query<PathQuery>) -> Response {
-    text_call(&st, q.addr, gen::METHOD_HW_TEMPS, json!({})).await
+#[derive(Deserialize)]
+pub struct TempsQuery {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+    /// `1` also reads the CPU's usage (about a third of a second).
+    usage: Option<String>,
+}
+
+/// `GET /api/ps4/temps?addr=&usage=1` → `{ok:true, cpu, soc}` (Celsius; null when the PS4 does not
+/// say). With `usage=1` also `cpu_usage` (percent, or null) and `cpu_usage_src`: `idle` (measured),
+/// `none` (nothing this time) or `unsupported` (this PS4 does not allow it); a helper from before it
+/// answers without both. Not tested on a PS4 yet.
+pub async fn temps(State(st): State<AppState>, Query(q): Query<TempsQuery>) -> Response {
+    let usage = matches!(q.usage.as_deref(), Some("1" | "true"));
+    let body = if usage {
+        json!({ "usage": 1 })
+    } else {
+        json!({})
+    };
+    text_call(&st, q.addr, gen::METHOD_HW_TEMPS, body).await
 }
 
 /// `GET /api/ps4/hw/info?addr=` → `{ok:true, model, cpus, memory, sdk_version, uptime_s}` (each
