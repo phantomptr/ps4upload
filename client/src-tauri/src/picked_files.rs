@@ -112,6 +112,12 @@ pub async fn picked_release<R: Runtime>(app: AppHandle<R>, path: String) -> Resu
 /// temporary folder is not this app's alone.
 #[cfg(any(target_os = "android", target_os = "ios"))]
 pub fn sweep<R: Runtime>(app: &AppHandle<R>, engine_data: Option<PathBuf>) {
+    // Once a process: Android can run the app's setup again when it makes the screen again
+    // (engine_mobile.rs), and by then the engine may be reading copies made in this run.
+    static SWEPT: AtomicBool = AtomicBool::new(false);
+    if SWEPT.swap(true, Ordering::Relaxed) {
+        return;
+    }
     let root = picked_root(app).ok();
     std::thread::spawn(move || {
         let keep = match engine_data {

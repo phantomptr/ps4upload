@@ -182,6 +182,8 @@ pub fn run() {
                 engine_mobile::start(_app.handle());
                 // After the engine's start: that is what names the engine's data folder.
                 picked_files::sweep(_app.handle(), engine_mobile::data_dir());
+                #[cfg(target_os = "android")]
+                updater_android::sweep(_app.handle());
             }
             #[cfg(desktop)]
             {
