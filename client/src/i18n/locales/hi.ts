@@ -2772,6 +2772,8 @@ const hi: Translations = {
   engine_restart: "इंजन फिर से शुरू करें",
   engine_restart_failed: "इंजन शुरू नहीं हुआ: {error}",
   engine_down_body_restart: "जब तक यह जवाब न दे, कुछ भी PS4 तक नहीं पहुँच सकता। इंजन फिर से शुरू करें दबाएँ। फिर भी जवाब न दे तो PS4Upload बंद करके फिर खोलें, और बार-बार हो तो GitHub या Discord पर हमें बताएँ।",
+  update_skipped_line: "आपने v{version} छोड़ दिया है।",
+  update_unskip: "फिर से दिखाएँ",
 };
 
 export default hi;

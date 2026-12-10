@@ -3,6 +3,7 @@
  * lib/shellBanners.test.ts covers them.
  */
 import type { UpdateCheck } from "../api/engine";
+import { safeGetItem, safeSetItem } from "./safeStorage";
 import { compareVersions } from "./version";
 
 /** The newer version to tell about, or null: none is out, or the person closed its banner. */
@@ -28,6 +29,28 @@ export function helperPromptShows(input: {
   if (HELPER_PROMPT_HIDDEN_ON.includes(pathname)) return false;
   if (dismissedFor === helperVersion) return false;
   return (compareVersions(helperVersion, engineVersion) ?? 0) < 0;
+}
+
+const HELPER_DISMISSED_KEY = "ps4upload.helperPrompt.dismissed.v1";
+
+function readDismissed(): Record<string, string> {
+  try {
+    const v: unknown = JSON.parse(safeGetItem(HELPER_DISMISSED_KEY) ?? "{}");
+    if (!v || typeof v !== "object" || Array.isArray(v)) return {};
+    return Object.fromEntries(Object.entries(v).filter(([, s]) => typeof s === "string")) as Record<string, string>;
+  } catch {
+    return {};
+  }
+}
+
+/** The helper version the person closed the "helper is older" prompt for on this PS4, or null.
+ *  Kept between starts: the prompt comes back only for another helper version. */
+export function helperDismissedFor(addr: string): string | null {
+  return readDismissed()[addr] ?? null;
+}
+
+export function dismissHelperPrompt(addr: string, helperVersion: string): void {
+  safeSetItem(HELPER_DISMISSED_KEY, JSON.stringify({ ...readDismissed(), [addr]: helperVersion }));
 }
 
 /** How long after the app opened an engine that has not answered yet is still "starting": longer

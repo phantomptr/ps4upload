@@ -2772,6 +2772,8 @@ const vi: Translations = {
   engine_restart: "Khởi động lại engine",
   engine_restart_failed: "Engine không khởi động: {error}",
   engine_down_body_restart: "Không gì tới được PS4 cho đến khi nó phản hồi. Nhấn Khởi động lại engine. Nếu vẫn không phản hồi, hãy đóng PS4Upload rồi mở lại, và báo cho chúng tôi trên GitHub hoặc Discord nếu cứ lặp lại.",
+  update_skipped_line: "Bạn đã bỏ qua v{version}.",
+  update_unskip: "Đề xuất lại",
 };
 
 export default vi;

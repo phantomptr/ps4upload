@@ -2772,6 +2772,8 @@ const bn: Translations = {
   engine_restart: "ইঞ্জিন আবার চালু করুন",
   engine_restart_failed: "ইঞ্জিন চালু হয়নি: {error}",
   engine_down_body_restart: "এটি সাড়া না দেওয়া পর্যন্ত কিছুই PS4-এ পৌঁছাতে পারে না। ইঞ্জিন রিস্টার্ট চাপুন। তবুও সাড়া না দিলে PS4Upload বন্ধ করে আবার খুলুন, আর বারবার হলে GitHub বা Discord-এ আমাদের জানান।",
+  update_skipped_line: "আপনি v{version} এড়িয়ে গেছেন।",
+  update_unskip: "আবার দেখান",
 };
 
 export default bn;

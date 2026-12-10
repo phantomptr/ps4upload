@@ -2772,6 +2772,8 @@ const zhTW: Translations = {
   engine_restart: "重新啟動引擎",
   engine_restart_failed: "引擎未能啟動：{error}",
   engine_down_body_restart: "在它回應之前，什麼都連不到 PS4。請按「重新啟動引擎」。如果仍無回應，請關閉 PS4Upload 再重新開啟；如果反覆發生，請在 GitHub 或 Discord 告訴我們。",
+  update_skipped_line: "你已略過 v{version}。",
+  update_unskip: "重新提示",
 };
 
 export default zhTW;

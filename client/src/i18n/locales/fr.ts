@@ -2772,6 +2772,8 @@ const fr: Translations = {
   engine_restart: "Redémarrer le moteur",
   engine_restart_failed: "Le moteur n'a pas démarré : {error}",
   engine_down_body_restart: "Rien ne peut joindre la PS4 tant qu'il ne répond pas. Appuie sur Redémarrer le moteur. S'il ne répond toujours pas, ferme PS4Upload et rouvre-le, et dis-le-nous sur GitHub ou Discord si cela se reproduit.",
+  update_skipped_line: "Tu as ignoré la v{version}.",
+  update_unskip: "La proposer à nouveau",
 };
 
 export default fr;

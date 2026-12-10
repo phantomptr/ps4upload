@@ -2772,6 +2772,8 @@ const th: Translations = {
   engine_restart: "เริ่มเอนจินใหม่",
   engine_restart_failed: "เอนจินไม่เริ่มทำงาน: {error}",
   engine_down_body_restart: "จะติดต่อ PS4 ไม่ได้จนกว่าเอนจินจะตอบ กด เริ่มเอนจินใหม่ ถ้ายังไม่ตอบ ให้ปิด PS4Upload แล้วเปิดใหม่ และแจ้งเราทาง GitHub หรือ Discord หากเกิดซ้ำ",
+  update_skipped_line: "คุณข้ามเวอร์ชัน v{version} ไว้",
+  update_unskip: "แสดงอีกครั้ง",
 };
 
 export default th;

@@ -2772,6 +2772,8 @@ const hu: Translations = {
   engine_restart: "Motor újraindítása",
   engine_restart_failed: "A motor nem indult el: {error}",
   engine_down_body_restart: "Amíg nem válaszol, semmi sem éri el a PS4-et. Nyomd meg a Motor újraindítása gombot. Ha még mindig nem válaszol, zárd be és nyisd meg újra a PS4Uploadot, és ha ismétlődik, szólj nekünk GitHubon vagy Discordon.",
+  update_skipped_line: "Kihagytad a v{version} verziót.",
+  update_unskip: "Ajánlja fel újra",
 };
 
 export default hu;

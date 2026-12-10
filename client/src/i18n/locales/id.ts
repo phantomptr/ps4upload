@@ -2772,6 +2772,8 @@ const id: Translations = {
   engine_restart: "Mulai ulang engine",
   engine_restart_failed: "Engine tidak berjalan: {error}",
   engine_down_body_restart: "Tidak ada yang bisa menjangkau PS4 sampai engine menjawab. Tekan Mulai ulang engine. Jika masih tidak menjawab, tutup PS4Upload lalu buka lagi, dan beri tahu kami di GitHub atau Discord jika terus terjadi.",
+  update_skipped_line: "Kamu melewati v{version}.",
+  update_unskip: "Tawarkan lagi",
 };
 
 export default id;

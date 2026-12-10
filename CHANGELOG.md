@@ -6,6 +6,9 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Updates and dates.** Settings › Updates can offer a skipped version again; closing the
+  "helper is out of date" prompt is remembered for that PS4 and helper version after a restart;
+  dates and times follow the app's language instead of the computer's.
 - **Engine not answering.** The red banner no longer shows while the app is still starting or
   after one slow answer, and the desktop app has a Restart engine button next to Check again.
 - **The bell keeps its notifications** between starts: jobs that ended, a newer version, a PS4

@@ -2772,6 +2772,8 @@ const tr: Translations = {
   engine_restart: "Motoru yeniden başlat",
   engine_restart_failed: "Motor başlamadı: {error}",
   engine_down_body_restart: "Yanıt verene kadar hiçbir şey PS4'e ulaşamaz. Motoru yeniden başlat'a bas. Hâlâ yanıt vermezse PS4Upload'u kapatıp yeniden aç, sürekli oluyorsa GitHub veya Discord'da bize söyle.",
+  update_skipped_line: "v{version} sürümünü atladın.",
+  update_unskip: "Yeniden öner",
 };
 
 export default tr;

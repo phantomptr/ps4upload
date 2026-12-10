@@ -12,7 +12,7 @@ import { logAction } from "../lib/appLog";
 import { isDesktopApp } from "../lib/desktop";
 import { errorText } from "../lib/errorText";
 import { usePayloadsStore } from "../lib/payloads";
-import { engineVerdict, helperPromptShows, type EngineView } from "../lib/shellBanners";
+import { dismissHelperPrompt, engineVerdict, helperDismissedFor, helperPromptShows, type EngineView } from "../lib/shellBanners";
 import { isPhoneApp } from "../lib/pickedFiles";
 import { track, useActivity } from "../state/activity";
 import { noteHelperVersion } from "../state/notificationFeeds";
@@ -177,8 +177,6 @@ export function EngineDownBanner({ onRecheck }: { onRecheck: () => Promise<void>
   );
 }
 
-/** Helper versions the person closed the prompt for, by PS4 (until the app restarts). */
-const helperDismissed = new Map<string, string>();
 
 /** The selected PS4's helper is older than this app: update it from any screen. */
 export function HelperUpdatePrompt({ engineVersion }: { engineVersion: string }) {
@@ -215,7 +213,7 @@ export function HelperUpdatePrompt({ engineVersion }: { engineVersion: string })
   useEffect(() => {
     setHelperVersion(undefined);
     setResult(null);
-    setDismissedFor(addr ? (helperDismissed.get(addr) ?? null) : null);
+    setDismissedFor(addr ? helperDismissedFor(addr) : null);
     if (!addr) return;
     void read();
     const id = setInterval(() => void read(), HELPER_EVERY_MS);
@@ -265,7 +263,7 @@ export function HelperUpdatePrompt({ engineVersion }: { engineVersion: string })
       className="mx-3 mt-3 md:mx-6"
       title={tr("helper_update_title")}
       onDismiss={() => {
-        if (helperVersion) helperDismissed.set(addr, helperVersion);
+        if (helperVersion) dismissHelperPrompt(addr, helperVersion);
         setDismissedFor(helperVersion ?? null);
         setResult(null);
       }}

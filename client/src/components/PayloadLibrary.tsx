@@ -23,6 +23,7 @@ import { openExternal } from "../lib/desktop";
 import { formatBytes } from "../lib/format";
 import { track } from "../state/activity";
 import { useTr } from "../state/lang";
+import { formatDate } from "../lib/formatDate";
 
 const fieldClass =
   "min-h-10 w-full rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm";
@@ -160,7 +161,7 @@ export function PayloadLibrary({
         {failed && <div className="mb-3">{failed}</div>}
         {checkedAt !== null && (
           <p className="mb-2 text-xs text-[var(--color-muted)]">
-            {tr("payload_lib_checked", { when: new Date(checkedAt * 1000).toLocaleString() })}
+            {tr("payload_lib_checked", { when: formatDate(checkedAt * 1000) })}
           </p>
         )}
         {sources === null ? (

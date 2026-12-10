@@ -2772,6 +2772,8 @@ const de: Translations = {
   engine_restart: "Engine neu starten",
   engine_restart_failed: "Die Engine ist nicht gestartet: {error}",
   engine_down_body_restart: "Bis sie antwortet, erreicht nichts die PS4. Drücke Engine neu starten. Antwortet sie dann noch nicht, schließe PS4Upload und öffne es wieder; passiert das öfter, sag uns auf GitHub oder Discord Bescheid.",
+  update_skipped_line: "Du hast v{version} übersprungen.",
+  update_unskip: "Wieder anbieten",
 };
 
 export default de;

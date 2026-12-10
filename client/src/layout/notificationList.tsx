@@ -11,6 +11,7 @@ import { AlertTriangle, ArrowRight, CheckCircle2, Info, X, XCircle } from "lucid
 import type { Translator } from "../state/lang";
 import { useTr } from "../state/lang";
 import type { AppNotification, NotificationLevel } from "../state/notifications";
+import { formatAgo, formatDate } from "../lib/formatDate";
 
 /** The ids to keep marked as new: those kept already plus the unread ones now. Returns `prev`
  *  itself when nothing is added, so a state update is a no-op. */
@@ -69,14 +70,6 @@ export function LevelIcon({ level, size = 16 }: { level: NotificationLevel; size
   return <Info size={size} aria-hidden className={`${cls} text-[var(--color-muted)]`} />;
 }
 
-function when(ms: number): string {
-  try {
-    return new Date(ms).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-  } catch {
-    return "";
-  }
-}
-
 /** One notification, in the bell panel (`compact`) or on the Notifications screen. */
 export function NotificationItem({
   n,
@@ -119,7 +112,7 @@ export function NotificationItem({
         {body && <span className="mt-0.5 block text-xs text-[var(--color-muted)]">{body}</span>}
         {error && <span className="error-text mt-0.5 block text-xs text-[var(--color-bad)]">{error}</span>}
         <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--color-muted)]">
-          <span>{[sub, when(n.ts)].filter(Boolean).join(" · ")}</span>
+          <span title={formatDate(n.ts)}>{[sub, formatAgo(n.ts)].filter(Boolean).join(" · ")}</span>
           {n.link && (
             <button
               type="button"

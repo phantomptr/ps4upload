@@ -2772,6 +2772,8 @@ const pl: Translations = {
   engine_restart: "Uruchom silnik ponownie",
   engine_restart_failed: "Silnik się nie uruchomił: {error}",
   engine_down_body_restart: "Dopóki nie odpowie, nic nie dotrze do PS4. Naciśnij Uruchom silnik ponownie. Jeśli nadal nie odpowiada, zamknij PS4Upload i otwórz go ponownie, a jeśli to się powtarza, daj nam znać na GitHubie lub Discordzie.",
+  update_skipped_line: "Pominięto v{version}.",
+  update_unskip: "Proponuj ponownie",
 };
 
 export default pl;

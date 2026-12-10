@@ -2772,6 +2772,8 @@ const zhCN: Translations = {
   engine_restart: "重启引擎",
   engine_restart_failed: "引擎未能启动：{error}",
   engine_down_body_restart: "在它响应之前，什么都连不到 PS4。请按“重启引擎”。如果仍无响应，请关闭 PS4Upload 再重新打开；如果反复出现，请在 GitHub 或 Discord 告诉我们。",
+  update_skipped_line: "你已跳过 v{version}。",
+  update_unskip: "重新提示",
 };
 
 export default zhCN;

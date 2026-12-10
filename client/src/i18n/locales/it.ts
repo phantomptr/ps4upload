@@ -2772,6 +2772,8 @@ const it: Translations = {
   engine_restart: "Riavvia motore",
   engine_restart_failed: "Il motore non si è avviato: {error}",
   engine_down_body_restart: "Niente raggiunge la PS4 finché non risponde. Premi Riavvia motore. Se ancora non risponde, chiudi PS4Upload e riaprilo, e diccelo su GitHub o Discord se succede di nuovo.",
+  update_skipped_line: "Hai saltato la v{version}.",
+  update_unskip: "Proponila di nuovo",
 };
 
 export default it;

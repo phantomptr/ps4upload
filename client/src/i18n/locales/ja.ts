@@ -2772,6 +2772,8 @@ const ja: Translations = {
   engine_restart: "エンジンを再起動",
   engine_restart_failed: "エンジンが起動しませんでした: {error}",
   engine_down_body_restart: "応答するまで PS4 には何も届きません。「エンジンを再起動」を押してください。それでも応答しない場合は PS4Upload を閉じて開き直し、繰り返すようなら GitHub か Discord で知らせてください。",
+  update_skipped_line: "v{version} はスキップしました。",
+  update_unskip: "もう一度案内する",
 };
 
 export default ja;

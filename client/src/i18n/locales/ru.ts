@@ -2772,6 +2772,8 @@ const ru: Translations = {
   engine_restart: "Перезапустить движок",
   engine_restart_failed: "Движок не запустился: {error}",
   engine_down_body_restart: "Пока он не ответит, до PS4 ничего не дойдёт. Нажмите «Перезапустить движок». Если ответа всё нет, закройте PS4Upload и откройте снова, а если это повторяется, напишите нам на GitHub или в Discord.",
+  update_skipped_line: "Вы пропустили v{version}.",
+  update_unskip: "Предлагать снова",
 };
 
 export default ru;

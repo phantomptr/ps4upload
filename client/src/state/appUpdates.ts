@@ -27,6 +27,8 @@ interface AppUpdates {
    *  still shows it). */
   skipped: string | null;
   skipVersion: () => void;
+  /** Takes the skip back: the skipped release is offered again. */
+  unskipVersion: () => void;
   setChannel: (channel: UpdateChannel) => void;
   setAutoCheck: (enabled: boolean) => void;
   checkNow: (refresh?: boolean) => Promise<void>;
@@ -61,7 +63,7 @@ export const useAppUpdates = create<AppUpdates>((set, get) => ({
   channel: safeGetItem(CHANNEL_KEY) === "prerelease" ? "prerelease" : "stable",
   autoCheck: safeGetItem(AUTO_CHECK_KEY) !== "0",
   checkedAt: 0,
-  skipped: safeGetItem(SKIPPED_KEY),
+  skipped: safeGetItem(SKIPPED_KEY) || null,
   installOnQuit: safeGetItem(ON_QUIT_KEY) !== "0",
   armed: null,
   setInstallOnQuit: (on) => {
@@ -76,6 +78,12 @@ export const useAppUpdates = create<AppUpdates>((set, get) => ({
     safeSetItem(SKIPPED_KEY, check.result.latest);
     set({ skipped: check.result.latest });
     if (get().armed === check.result.latest) void disarm();
+  },
+  unskipVersion: () => {
+    if (!get().skipped) return;
+    safeSetItem(SKIPPED_KEY, "");
+    set({ skipped: null });
+    void armIfWanted();
   },
   setChannel: (channel) => {
     if (channel === get().channel || installingUpdate(get().install)) return;

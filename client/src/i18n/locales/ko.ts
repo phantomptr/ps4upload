@@ -2772,6 +2772,8 @@ const ko: Translations = {
   engine_restart: "엔진 다시 시작",
   engine_restart_failed: "엔진이 시작되지 않았습니다: {error}",
   engine_down_body_restart: "응답할 때까지 PS4에 아무것도 닿지 않습니다. 엔진 다시 시작을 누르세요. 그래도 응답하지 않으면 PS4Upload를 닫았다가 다시 열고, 계속 그러면 GitHub나 Discord로 알려 주세요.",
+  update_skipped_line: "v{version}을(를) 건너뛰었습니다.",
+  update_unskip: "다시 알려 주기",
 };
 
 export default ko;

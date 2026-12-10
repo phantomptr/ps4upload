@@ -2779,6 +2779,8 @@ const en: Translations = {
   engine_restart: "Restart engine",
   engine_restart_failed: "The engine did not start: {error}",
   engine_down_body_restart: "Nothing can reach the PS4 until it answers. Press Restart engine. If it still does not answer, close PS4Upload and open it again, and tell us on GitHub or Discord if this keeps happening.",
+  update_skipped_line: "You skipped v{version}.",
+  update_unskip: "Offer it again",
 };
 
 export default en;

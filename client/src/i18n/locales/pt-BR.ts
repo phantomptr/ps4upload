@@ -2772,6 +2772,8 @@ const ptBR: Translations = {
   engine_restart: "Reiniciar engine",
   engine_restart_failed: "O engine não iniciou: {error}",
   engine_down_body_restart: "Nada chega ao PS4 até ele responder. Toque em Reiniciar engine. Se ainda não responder, feche o PS4Upload e abra de novo, e avise a gente no GitHub ou no Discord se continuar acontecendo.",
+  update_skipped_line: "Você pulou a v{version}.",
+  update_unskip: "Oferecer de novo",
 };
 
 export default ptBR;

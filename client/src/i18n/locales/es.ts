@@ -2772,6 +2772,8 @@ const es: Translations = {
   engine_restart: "Reiniciar motor",
   engine_restart_failed: "El motor no se inició: {error}",
   engine_down_body_restart: "Nada llega a la PS4 hasta que responda. Pulsa Reiniciar motor. Si sigue sin responder, cierra PS4Upload y vuelve a abrirlo, y avísanos en GitHub o Discord si se repite.",
+  update_skipped_line: "Omitiste la v{version}.",
+  update_unskip: "Volver a ofrecerla",
 };
 
 export default es;

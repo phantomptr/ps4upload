@@ -2772,6 +2772,8 @@ const fa: Translations = {
   engine_restart: "راه‌اندازی دوبارهٔ موتور",
   engine_restart_failed: "موتور اجرا نشد: {error}",
   engine_down_body_restart: "تا وقتی پاسخ ندهد هیچ چیز به PS4 نمی‌رسد. «راه‌اندازی دوبارهٔ موتور» را بزنید. اگر باز هم پاسخ نداد، PS4Upload را ببندید و دوباره باز کنید و اگر تکرار شد در GitHub یا Discord به ما بگویید.",
+  update_skipped_line: "نسخهٔ v{version} را رد کردید.",
+  update_unskip: "دوباره پیشنهاد شود",
 };
 
 export default fa;
