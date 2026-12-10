@@ -181,10 +181,20 @@ pub(crate) static PROBE: Limit = Limit::new(Rate {
     burst: 30.0,
     every_s: 2.0,
 });
+/// PS4Upload Play's channel (`/api/play/app`) and the bridge.
+pub(crate) static APP: Limit = Limit::new(Rate {
+    burst: 30.0,
+    every_s: 2.0,
+});
 /// The room preview, before its own per-address gap (join_room.rs `PreviewLimit`).
 pub(crate) static PREVIEW: Limit = Limit::new(Rate {
     burst: 10.0,
     every_s: 6.0,
+});
+/// The home-network discovery probe (UDP, play_discovery.rs): answers per client.
+pub(crate) static DISCOVERY: Limit = Limit::new(Rate {
+    burst: 20.0,
+    every_s: 1.0,
 });
 
 #[cfg(test)]

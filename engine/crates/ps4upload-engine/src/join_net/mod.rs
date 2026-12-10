@@ -38,6 +38,7 @@
 //! after a first `{"hello": {"t": key, "name", "d", "w"}}` (the LAN socket's query). A room's
 //! peers get only its own kind's session: a channel with the other label is ignored.
 
+pub(crate) mod bridge;
 pub(crate) mod chunk;
 pub(crate) mod crypto;
 pub(crate) mod hub;

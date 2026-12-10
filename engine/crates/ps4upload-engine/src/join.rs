@@ -3626,6 +3626,26 @@ pub(crate) fn test_open_party(console: &str) {
 }
 
 #[cfg(test)]
+pub(crate) fn test_party_with_ask(
+    console: &str,
+    id: u64,
+    name: &str,
+) -> oneshot::Receiver<Decision> {
+    let mut p = Party::new(console, 1, "Desk".into(), Settings::default());
+    p.invite(false, Instant::now());
+    let (tx, rx) = oneshot::channel();
+    p.pending.push(Ask {
+        id,
+        name: name.into(),
+        client: ClientInfo::default(),
+        answer: tx,
+        meta: Meta::default(),
+    });
+    with_parties(|m| m.insert(host_key(console), p));
+    rx
+}
+
+#[cfg(test)]
 pub(crate) fn test_close_party(console: &str) {
     with_parties(|m| m.remove(&host_key(console)));
 }
@@ -4211,9 +4231,9 @@ fn spawn_watch(key: String) {
 /// host's stream plays as, which "Who's using this controller?" lists too. Its name goes in that
 /// guest's status (`host_user`) so their page can say not to pick it.
 fn keep_front_user(key: &str, console: &str, now: Instant) {
-    // PS5Upload Play's host screens offer ending and loosening actions only to the stream's user
+    // PS4Upload Play's host screens offer ending and loosening actions only to the stream's user
     // (`session.user`): kept known while the TV app is paired, too.
-    let app = false;
+    let app = crate::play_app::is_paired(console);
     let due = with_party(key, |p| {
         let picking = p
             .guests
@@ -4517,6 +4537,23 @@ pub async fn relay(
         .max_message_size(max)
         .max_frame_size(max)
         .on_upgrade(move |s| async move { crate::pad_link::relay_to(s, &target).await })
+}
+
+/// `GET /api/join/bridge`: PS4Upload Play on a console (a native app, no WebRTC) joins a friend's
+/// Play Together over the internet through this engine: it sends the invite link's room and
+/// fingerprint, this engine joins the room on the hub as a WebRTC guest, checks the host engine's
+/// certificate against the fingerprint, and then passes the guest socket's messages through
+/// unchanged (join_net/bridge.rs). Reached from the home network: the console is another
+/// machine. It reaches only the hub in the Play Together settings and the engine that answers
+/// there, and at most two bridges per address run at once.
+pub async fn bridge(
+    upgrade: WebSocketUpgrade,
+    ConnectInfo(peer): ConnectInfo<std::net::SocketAddr>,
+) -> Response {
+    if let Some(r) = crate::public_limit::APP.gate(peer.ip()) {
+        return r;
+    }
+    crate::join_net::bridge::upgrade(upgrade, peer.ip())
 }
 
 /// The guest page (client/vite.join.config.ts), also served by the built-in hub.
@@ -5391,13 +5428,14 @@ pub(crate) async fn guest_session<S: GuestSocket>(mut socket: S, ip: IpAddr) {
     play(socket, console, id, ip, client, friend, media).await;
 }
 
-/// The host's own device: this computer itself, or a PS5 whose PS5Upload Play is paired with this
+/// The host's own device: this computer itself, or a console whose PS4Upload Play is paired with this
 /// engine (the same owner's). Its ask may be answered "It's me" (Player 1).
 pub(crate) fn own_device(client: &ClientInfo, ip: IpAddr) -> bool {
     // Behind a container's address rewriting (Docker Desktop: every guest arrives as loopback or
     // 192.168.65.x) loopback says nothing about who asks, so nobody is offered "It's me" by it.
-    let _ = client;
-    ip.is_loopback() && !crate::room_env::in_container()
+    (ip.is_loopback() && !crate::play_app::container_nat_peer(ip))
+        || (matches!(client.kind.as_deref(), Some("ps4" | "ps5"))
+            && crate::play_app::is_paired(&crate::play_app::console_of(ip)))
 }
 
 /// How a knock without an invite came: the word it says when it is one a knock may say, else
@@ -5937,10 +5975,10 @@ fn host_device_away(console: &str) -> bool {
 /// card is withdrawn).
 const HOST_AWAY_AFTER: Duration = Duration::from_secs(5 * 60);
 
-/// A PS5 this computer knows (its own household): "trusted household PS5s" may get in without
-/// asking when the host opted in.
+/// A console this computer knows (its own household: its PS4Upload Play is paired here):
+/// "trusted household consoles" may get in without asking when the host opted in.
 fn household_ps5(client: &ClientInfo, ip: IpAddr) -> bool {
-    client.kind.as_deref() == Some("ps5") && crate::room_env::is_known_console(ip)
+    matches!(client.kind.as_deref(), Some("ps4" | "ps5")) && crate::room_env::is_known_console(ip)
 }
 
 /// Asks waiting from one address at most (pending asks don't count against the room size; one
@@ -7484,6 +7522,196 @@ pub(crate) fn open_consoles() -> Vec<String> {
     with_parties(|m| m.values().map(|p| p.console.clone()).collect())
 }
 
+/// The PS4 user in front on `console` as its open room last read it (None: no room, or not read).
+pub(crate) fn front_user(console: &str) -> Option<String> {
+    with_party(&host_key(console), |p| p.front_user.clone()).flatten()
+}
+
+/// Play Togethers open here whose host is playing (the discovery answer's `together`).
+pub(crate) fn open_playing_count() -> usize {
+    let open: Vec<(String, bool)> = with_parties(|m| {
+        m.values()
+            .map(|p| (p.console.clone(), p.host_gone.is_none()))
+            .collect()
+    });
+    open.iter()
+        .filter(|(c, here)| *here && session_of(c).is_some())
+        .count()
+}
+
+/// PS4Upload Play's view of the room (its `room` intent), with `stream_end` as GET /api/join.
+pub(crate) fn app_view(console: &str, secrets: bool) -> serde_json::Value {
+    let mut v = app_view_base(console, secrets);
+    v["stream_end"] = stream_end_json(console, Instant::now());
+    v
+}
+
+/// Play Together on `console` as PS4Upload Play shows it (play_app.rs): open, the invite, who
+/// asks, who is in (with their app), the settings and their revision. `secrets` false leaves
+/// out what lets someone in (the code and the link), for the engine's event feed.
+///
+/// On a PS4 one friend plays at a time on the session's controller (`max_players` 1) and the
+/// rest watch; there is no user to give a player, so `ps5_users` is always null.
+fn app_view_base(console: &str, secrets: bool) -> serde_json::Value {
+    let now = Instant::now();
+    let s = settings();
+    let settings = serde_json::json!({
+        "block_system_buttons": s.block_system_buttons,
+        "max_players": s.max_players,
+        "stream_seat": s.stream_seat,
+        "invites": invites_word(s.internet_invites),
+        "rev": settings_rev(),
+    });
+    let party = with_party(&host_key(console), |p| {
+        let inv = p.current_invite(now);
+        let net = if secrets {
+            p.internet_json(inv.as_ref())
+        } else {
+            None
+        };
+        let codec = live_codec(&p.console);
+        let pending: Vec<_> = p
+            .pending
+            .iter()
+            .map(|a| {
+                serde_json::json!({
+                    "id": a.id,
+                    "name": a.name,
+                    "role": if a.meta.viewer { "viewer" } else { "player" },
+                    "client_kind": a.client.kind,
+                    "codec_warning": a.client.codec_warning(codec),
+                    "came": a.meta.via().word(),
+                    "tag": a.meta.tag,
+                    "password_ok": a.meta.password_ok,
+                    "rtt_hint": a.meta.rtt_hint,
+                    "from_rooms": a.meta.stranger(),
+                    "friend": a.meta.proof_json(&p.console),
+                    "like_friend": a.meta.like_friend,
+                    "group": a.meta.group,
+                    "players": p.ask_players(a),
+                    "own": a.meta.own,
+                })
+            })
+            .collect();
+        let row = |g: &Guest| {
+            let mut v = serde_json::json!({
+                "id": g.id,
+                "role": g.role(),
+                "player": g.player,
+                "name": g.name,
+                "state": g.state(),
+                "rtt_ms": g.stats.rtt_now(),
+                "via": if g.net.is_some() { "internet" } else { "lan" },
+                "route": g.route_tier(now).0,
+                "tier": g.route_tier(now).1,
+                "tier_from": g.route_tier(now).2,
+                "client_kind": g.client.kind,
+                "client_app": g.client.app,
+                "codec_warning": codec_warning_now(g, codec),
+                "came": g.meta.via().word(),
+                "tag": g.meta.tag,
+                "from_rooms": g.meta.stranger(),
+                "friend": g.meta.proof_json(&p.console),
+                "like_friend": g.meta.like_friend,
+                "group": p.group_of(g),
+                "own": g.meta.own,
+                "can_watch": p.may_watch(g),
+                "user": serde_json::Value::Null,
+                "wait_profile": g.awaits_seat,
+                "wait_why": g.awaits_seat.then(|| wait_why(g)),
+                "user_gone": g.user_gone,
+                "last_user": last_user(&p.console, g),
+                "stream_seat": g.on_seat(),
+            });
+            quickplay::merge(&mut v, p.pick_json(g, now));
+            v
+        };
+        let guests: Vec<_> = p
+            .guests
+            .iter()
+            .filter(|g| g.active() && !g.viewer())
+            .map(row)
+            .collect();
+        let viewers: Vec<_> = p
+            .guests
+            .iter()
+            .filter(|g| g.active() && g.viewer())
+            .map(|g| {
+                let mut v = row(g);
+                v["paused"] = g.pause.is_some().into();
+                v["pause"] = g.pause.map(Pause::word).into();
+                v["talk"] = g.may_talk.into();
+                v["can_play"] = g.meta.caps.iter().any(|c| c == "viewers").into();
+                let asks = g.asks_seat(now);
+                v["asks_seat"] = asks.is_some().into();
+                v["asks_seat_s"] = asks.map(|d| d.as_secs()).into();
+                v
+            })
+            .collect();
+        (
+            p.console.clone(),
+            p.reach.clone(),
+            inv,
+            net,
+            p.host_gone.is_none(),
+            pending,
+            guests,
+            viewers,
+            p.viewers_max(),
+        )
+    });
+    let Some((c, reach, inv, net, playing, pending, guests, viewers, viewers_max)) = party else {
+        return serde_json::json!({
+            "open": false,
+            "settings": settings,
+            "max_guests": MAX_GUESTS,
+        });
+    };
+    let invite = inv.map(|i| {
+        let expires_in_s = i.until.saturating_duration_since(now).as_secs();
+        if !secrets {
+            return serde_json::json!({ "expires_in_s": expires_in_s });
+        }
+        let code = i.code.clone();
+        let full = invite_json(&c, &reach, Some(i), net, now);
+        serde_json::json!({
+            "code": code,
+            "code_display": code_display(&code),
+            "url": full["share"]["url"],
+            "works": full["share"]["works"],
+            "expires_in_s": expires_in_s,
+        })
+    });
+    let room = with_party(&host_key(&c), |p| room_api::room_view(p, now));
+    let front = with_party(&host_key(&c), |p| p.front_user.clone()).flatten();
+    let mut v = serde_json::json!({
+        "open": true,
+        "playing": playing,
+        "invite": invite,
+        "pending": pending,
+        "guests": guests,
+        "viewers": viewers,
+        "viewers_max": viewers_max,
+        "settings": settings,
+        "max_guests": MAX_GUESTS,
+        "room": room,
+        "session": {"user": front},
+        "ps5_users": serde_json::Value::Null,
+    });
+    if let Some(extra) = with_party(&host_key(&c), |p| p.room_pick_json(now)) {
+        quickplay::merge(&mut v, extra);
+    }
+    crate::join_comms::extend_state(&c, &mut v);
+    if !secrets {
+        if let Some(r) = v.get_mut("room").and_then(|r| r.as_object_mut()) {
+            // The chat log stays with the host's own views (the paired app on the host's TV),
+            // never the event feed.
+            r.remove("chat_log");
+        }
+    }
+    v
+}
+
 #[derive(serde::Deserialize)]
 pub struct AddrQuery {
     #[serde(alias = "console", alias = "host")]
@@ -7500,7 +7728,10 @@ pub async fn get_state(
         return r;
     }
     touch_reach(&q.addr, &headers);
-    let v = state_json(&q.addr);
+    let mut v = state_json(&q.addr);
+    // PS4Upload Play apps on this network joining a friend's internet room through this engine
+    // now (join_net/bridge.rs).
+    v["bridges"] = crate::join_net::bridge::count().into();
     Json(v).into_response()
 }
 
@@ -8151,6 +8382,29 @@ pub async fn set_settings(
 /// change wins; the revision tells everyone which one that was.
 static SETTINGS_REV: AtomicU64 = AtomicU64::new(1);
 
+/// The settings' revision now ([`SETTINGS_REV`]).
+pub(crate) fn settings_rev() -> u64 {
+    SETTINGS_REV.load(Ordering::Relaxed)
+}
+
+/// The settings change PS4Upload Play may make: Block PS, players, the stream's controller,
+/// Invites work ("anywhere" or "wifi"). Answers as [`set_settings`] does.
+pub(crate) async fn app_settings(
+    block_system_buttons: Option<bool>,
+    max_players: Option<u8>,
+    stream_seat: Option<bool>,
+    invites: Option<String>,
+) -> Response {
+    apply_settings(SettingsBody {
+        block_system_buttons,
+        max_players,
+        stream_seat,
+        invites,
+        ..SettingsBody::default()
+    })
+    .await
+}
+
 /// [`set_settings`] once the request is checked.
 async fn apply_settings(mut b: SettingsBody) -> Response {
     // "Guests play as" (a user per player number, set ahead) is gone: the host gives each player
@@ -8222,6 +8476,7 @@ pub(crate) fn router<S: Clone + Send + Sync + 'static>() -> axum::Router<S> {
     axum::Router::new()
         .route("/join", get(page))
         .route("/api/join/ws", get(ws))
+        .route("/api/join/bridge", get(bridge))
         .route("/api/join/relay", get(relay))
         .route("/api/join/signal", get(signal))
         .route("/api/join/probe", get(crate::join_route::probe))

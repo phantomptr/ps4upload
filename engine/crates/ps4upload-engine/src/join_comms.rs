@@ -225,12 +225,13 @@ struct Person {
     mic_from: Option<Device>,
 }
 
-/// Which of the host's devices a socket is: the host page (`/api/ps4/rp/ws`) or PS5Upload Play on
+/// Which of the host's devices a socket is: the host page (`/api/ps4/rp/ws`) or PS4Upload Play on
 /// the TV (`/api/play/app`, play_app.rs). Guests are `Guest`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Device {
     Guest,
     Page,
+    Tv,
 }
 
 impl Device {
@@ -238,6 +239,7 @@ impl Device {
         match self {
             Device::Guest => "guest",
             Device::Page => "page",
+            Device::Tv => "tv",
         }
     }
 }
@@ -906,6 +908,18 @@ pub(crate) fn attach(console: &str, pid: u64, name: &str, player: Option<u8>, ho
     attach_as(console, pid, name, player, device)
 }
 
+/// The host's PS4Upload Play on the TV (play_app.rs): talks and hears as the host, as a host page
+/// does. One host voice at a time: the last of the host's devices to turn the mic on has it.
+pub(crate) fn attach_tv(console: &str) -> Link {
+    attach_as(
+        console,
+        HOST_PID,
+        &crate::room_env::device_name(),
+        None,
+        Device::Tv,
+    )
+}
+
 fn attach_as(console: &str, pid: u64, name: &str, player: Option<u8>, device: Device) -> Link {
     let host = device != Device::Guest;
     static GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
@@ -1282,6 +1296,21 @@ pub(crate) fn set_modes(console: &str, f: impl FnOnce(&mut Modes)) -> Modes {
         }
         r.modes
     })
+}
+
+/// Tests: a person's speaker id in the room on `console`.
+#[cfg(test)]
+pub(crate) fn sid_of(console: &str, pid: u64) -> Option<u8> {
+    with_room(console, |r| r.people.get(&pid).map(|p| p.sid)).flatten()
+}
+
+/// Tests: the host's mic is on in the room on `console`.
+#[cfg(test)]
+pub(crate) fn host_mic_on(console: &str) -> bool {
+    with_room(console, |r| {
+        r.people.get(&HOST_PID).is_some_and(|p| p.mic_on)
+    })
+    .unwrap_or(false)
 }
 
 /// The room's settings now (the defaults when none was made): for the room model's own views.
@@ -1686,6 +1715,32 @@ pub struct ChatBody {
     text: Option<String>,
     #[serde(default)]
     notice: Option<u32>,
+}
+
+/// The host's own chat line from PS4Upload Play's My room (the companion socket): as
+/// `POST /api/join/chat`; Err the refusal's word.
+pub(crate) fn host_says(
+    console: &str,
+    quick: Option<u8>,
+    text: Option<String>,
+    notice: Option<u32>,
+) -> Result<(), &'static str> {
+    if !party_open(console) {
+        return Err(Refusal::NotOpen.word());
+    }
+    let body = match (quick, text) {
+        (Some(n), _) => Body::Quick(n),
+        (None, Some(t)) => Body::Text(t),
+        _ => return Err(Refusal::Empty.word()),
+    };
+    let now = Instant::now();
+    with_host(console, |room| {
+        if let Some(n) = notice {
+            room.accept(HOST_PID, n, now)?;
+        }
+        room.chat_in(HOST_PID, body, now)
+    })
+    .map_err(|r| r.word())
 }
 
 pub async fn host_chat(

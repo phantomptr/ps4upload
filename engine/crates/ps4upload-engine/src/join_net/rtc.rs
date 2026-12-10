@@ -2939,6 +2939,17 @@ pub(crate) static ROUTER_TURN: tokio::sync::Mutex<()> = tokio::sync::Mutex::cons
 #[cfg(test)]
 #[path = "track_bench.rs"]
 mod track_bench;
+#[cfg(test)]
+pub(crate) use track_bench::{hold_room, release_room};
+
+/// The tests' state dumps: is a driver running now (its task not ended)?
+#[cfg(test)]
+pub(crate) fn test_driver_alive() -> bool {
+    NET.lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .is_some_and(|n| !n.cmd.is_closed())
+}
 
 #[cfg(test)]
 mod track_tests {

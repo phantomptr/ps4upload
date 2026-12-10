@@ -450,6 +450,13 @@ fn guest_path(path: &str, base: &str) -> bool {
             | "/api/join/signal"
             | "/api/join/probe"
             | "/api/join/preview"
+            // PS4Upload Play on a console: its socket (play_app.rs: a token or a code typed on
+            // this computer before it sees more than a minimal status), an internet room joined
+            // through this engine (join_net/bridge.rs: only the hub in the settings and the
+            // engine answering there, a few at once per address) and the public supporters list.
+            | "/api/play/app"
+            | "/api/join/bridge"
+            | "/api/support"
     ) || crate::join_lang::is_lang_path(path)
 }
 

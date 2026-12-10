@@ -86,6 +86,9 @@ pub mod payload_catalog;
 pub mod payloads;
 pub mod pkg_host;
 pub mod pkg_rename;
+mod play_app;
+mod play_app_install;
+mod play_discovery;
 pub mod preflight;
 mod public_limit;
 pub mod queue;
@@ -108,6 +111,7 @@ pub mod scan_jobs;
 pub mod schedules;
 pub mod search;
 pub mod sources;
+mod support_api;
 mod together_guard;
 pub mod transfer_controls;
 pub mod transfers;
@@ -530,6 +534,22 @@ pub fn router(state: AppState) -> Router {
         .route("/api/join/voice", post(join_comms::host_voice))
         .route("/api/join/friends", get(join_friends::list))
         .route("/api/join/friends/forget", post(join_friends::forget_route))
+        // PS4Upload Play, the console app (play_app.rs): its socket (reachable from the home
+        // network; everything past a minimal status needs the app's token), the host's pairing
+        // routes, installing the app on a PS4 (play_app_install.rs), joining an internet room
+        // through this engine (join_net/bridge.rs) and Thanks & Support (support_api.rs).
+        .route("/api/play/app", get(play_app::ws))
+        .route("/api/play/app/pair", post(play_app::pair))
+        .route("/api/play/app/unpair", post(play_app::unpair))
+        .route("/api/play/app/paired", get(play_app::paired))
+        .route("/api/play/app/moved", post(play_app::moved))
+        .route("/api/play/app/pair_confirm", post(play_app::pair_confirm))
+        .route("/api/play/app/installed", get(play_app_install::installed))
+        .route("/api/play/app/install", post(play_app_install::install))
+        .route("/api/play/app/remove", post(play_app_install::remove))
+        .route("/api/play/app/open", post(play_app_install::open))
+        .route("/api/join/bridge", get(join::bridge))
+        .route("/api/support", get(support_api::support))
         .route("/api/ps4/rp/session", get(rp::session))
         .route("/api/ps4/rp/controller", get(rp::controller))
         .route("/api/ps4/rp/pair/attempts", get(rp::pair_attempts))
@@ -812,6 +832,17 @@ pub async fn serve_with(
     }
     // Play Together's saved settings (join.rs).
     join::load_invites();
+    // PS4Upload Play: the engine's state for its channel's own work…
+    play_app::set_state(state.clone());
+    // …its paired apps' status pushed when it changes…
+    play_app::spawn_feed();
+    // …the grant each console's helper hands its app, renewed while the session lasts…
+    play_app::spawn_grants();
+    // …and a home-network responder so the app finds this engine without the helper (UDP 19262).
+    if let Ok(at) = listener.local_addr() {
+        play_app::set_listen(at);
+        play_discovery::start(at, cfg.allow.to_vec());
+    }
     let app = app(state, &cfg);
     // Minion on from an earlier run: its pages' own listener, when the engine has none on the
     // network (minion module).

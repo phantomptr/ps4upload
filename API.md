@@ -420,6 +420,37 @@ While friends are in, `POST /api/ps4/rp/stop` answers 409 `{"error": "friends_pl
 `X-Confirm-Friends: 1`); the app page's `{"stop": true}` gets `{"stage": "confirm_friends", ...}`
 and stops with `{"stop": true, "confirm_friends": true}`.
 
+### PS4Upload Play (the console app)
+
+PS4Upload Play runs on a PS4 or a PS5: a guest joins friends' rooms on its TV, and on the host's
+own console it shows and runs the room from the couch. Every message it speaks is listed in
+`apps/play/docs/ENGINE.md`. Not tried on a PS4 or a PS5 yet.
+
+**Finding this engine.** When the engine listens beyond this computer (`PS4UPLOAD_BIND`), it
+answers on UDP **19262**: a datagram starting `PS4UPLOAD_PLAY_DISCOVER v1`, padded to at least
+512 bytes, gets one JSON datagram, never larger than the probe: `{"name", "port", "version",
+"id", "together"}`, plus `"you": {"known", "name", "streaming", "together", "paired"}` for a
+console this engine Remote Plays, has a room open on, or whose app is paired here. Only home
+network sources (private, link-local, CGNAT, loopback, IPv6 unique-local) and
+`PS4UPLOAD_ALLOW_IP` are answered, a few times a second at most; `POST /api/join/settings
+{"play_discovery": false}` turns it off. The helper also lists this engine for the app on its
+loopback API (`127.0.0.1:9132/v1/mesh`) once the engine has said hello to it (AVA1 method 173).
+
+| Route | What it does |
+|---|---|
+| `GET /api/play/app` | The app's socket (WebSocket, reachable from the home network). First `{"hello": {"token"?, "grant"?, "app_id"?, "v"?}}`. Without a valid token only `{"doc": {"engine": true, "version", "paired": false}}` (and `{"auth": "invalid"\|"other_console"\|"revoked"\|"confirm_move"}`). `{"pair": {}}` → `{"pairing": {"code", "code_display", "expires_in_s"}}`, the code the TV shows; once it is typed here, `{"paired": {"id", "token"}}` (the engine keeps only the token's SHA-256). A one-time `grant` the helper handed the app (AVA1 method 204, `play.grant`, good 10 minutes) pairs it without a code. With a token: `{"doc": {"rev", "paired": true, "engine", "console", "session", "together", "remote_play", "helper", "keep_awake", "app"}}` whenever it changes, and the host's intents, each answered `{"done": kind, "req", "ok", "error"?}`: `decide`, `kick`, `unblock`, `seat`, `viewer`, `mute`, `chat`, `ready`, `room`, `invite`, `close` (`confirm_friends` while friends are in), `settings`, `app`, `voice_link` and `room_mic` (the room's voice as its host, one host voice at a time), `ping`. `host` `{"set"?: {room fields}}` applies the room's settings, starts Remote Play with no page (the session is kept while its room is open) and opens the room, telling each step: `{"hosting": {"stage": "starting"\|"passcode"\|"room"\|"open"\|"failed", "error"?}}`. A PS5 host's intents (`assign`, `take_back`, `give_back`, `retry_pick`, `take_back_all`, `users`, `keep_awake`) answer `"error": "unsupported"` on a PS4. |
+| `POST /api/play/app/pair` `{code}` | Pairs the app showing that code. 400 `code` (not a code) or `wrong_code` with `tries_left`; after 10 wrong codes 429 `locked` with `retry_s` (every code stops working for 10 minutes); 409 `app_gone`. |
+| `POST /api/play/app/pair_confirm` `{console}` | Pairs the app whose code waits on that console's TV, in one click (the app showed the code to compare). |
+| `GET /api/play/app/paired` | `{"apps": [{"id", "console", "name", "paired_unix", "last_seen_unix", "connected"}], "waiting": [{"console", "name", "code_display"}], "moves": [...], "locked_s"}`: the paired consoles, the codes waiting to be typed, and consoles that moved. Ask it again while a screen shows it: the engine has no event feed. |
+| `POST /api/play/app/unpair` `{id}` | Unpairs one app (its token stops working). |
+| `POST /api/play/app/moved` `{console_old?, addr, ok}` | A paired console showed up at a new address with no key to prove it: `ok` true moves its pairing there, false refuses it. |
+| `GET /api/play/app/installed?addr=` | `{"title_id": "FAKE99264", "bundled": {"version", "app_ver", "src", "local"}, "installed": {"version", "name", "location"} \| null, "action": "install"\|"update"\|"none"\|"newer_installed"\|"unavailable"}`: the PS4's games list against the package this engine installs (the release's `PS4Upload-Play-<version>-ps4.pkg`, or `PS4UPLOAD_PLAY_PKG`, a local package or link). |
+| `POST /api/play/app/install` `{addr, replace?}` | Installs or updates the app through Stream & install (the PS4 downloads the release's package itself; a local package is served from this computer). The answer is the install's (`task`, ...; progress at `GET /api/ps4/install/status`). 409 `not_newer` when that version or a newer one is installed (unless `replace`). |
+| `POST /api/play/app/remove` `{addr, delete_data?}` | The PS4's uninstall of the app; `delete_data` also deletes its settings in `/data/ps4upload-play`. 409 `friends_playing` while friends are in, unless confirmed. |
+| `POST /api/play/app/open` `{addr}` | Starts the app (the same launch as Games, so 403 `experimental_off` until Settings › Experimental allows it). 409 `friends_playing` while friends are in, unless confirmed: opening an app ends their game. |
+| `GET /api/join/bridge` | The app joins a friend's internet room through this engine (it speaks no WebRTC itself): `{"bridge": {"v": 2, "lobby", "knock": {...}}}`, then the room's `challenge` / `wait` / `no`, `{"knock": "<sealed>"}`, `{"bridge": "open"}` and from then on the guest socket's messages unchanged. Reachable from the home network; only the hub in the settings and the engine answering there, checked against the link's fingerprint; two at once per address. `GET /api/join` counts them (`bridges`). |
+| `GET /api/support` | `{"rev", "names", "anonymous", "links": {"kofi", "thanks_page", "crypto"}}`: the Thanks & Support list for the app (public, reachable from the home network). |
+
 ## Go live and the live feed
 
 **Not tried on a PS4 yet.** The running Remote Play session sent on: to OBS or any player as

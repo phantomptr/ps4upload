@@ -220,6 +220,12 @@ impl Client {
         ps4upload_core::payload::join_host_port(host, self.port)
     }
 
+    /// The key this engine pinned for `console` when it first met it there, if it did (the
+    /// console app's pairing follows a console that moved by it: play_app.rs).
+    pub fn pinned_key(&self, console: &str) -> Option<[u8; 32]> {
+        self.pinned(&host_of(console))
+    }
+
     fn pinned(&self, host: &str) -> Option<[u8; 32]> {
         let text = std::fs::read_to_string(self.dir.join("consoles")).ok()?;
         pinned_in(&text, host)

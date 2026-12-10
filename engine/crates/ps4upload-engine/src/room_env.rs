@@ -323,10 +323,10 @@ pub(crate) fn cover_blocking(_console: &str, _title_id: &str) -> Option<Vec<u8>>
     None
 }
 
-/// Whether a peer is a PS4 that this engine knows (a console joining a room itself): PS4Upload
-/// has no app on the PS4 that joins rooms, so never.
-pub(crate) fn is_known_console(_ip: IpAddr) -> bool {
-    false
+/// Whether a peer is a console that this engine knows (a console joining a room itself): one
+/// whose PS4Upload Play is paired here.
+pub(crate) fn is_known_console(ip: IpAddr) -> bool {
+    crate::play_app::is_paired(&crate::play_app::console_of(ip))
 }
 
 /// The UDP firewall's state on this computer, when it can be told (Windows only).

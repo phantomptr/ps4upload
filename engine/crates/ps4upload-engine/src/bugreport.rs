@@ -489,6 +489,9 @@ pub async fn build(
         // address.
         "play_together": crate::join::diag_summary(),
         "play_together_feeds": crate::room_rp::diag_summary(),
+        // PS4Upload Play: paired apps, sockets, grants (counts only), and the package it installs.
+        "play_app": crate::play_app::diag(),
+        "play_app_package": crate::play_app_install::summary(),
         "pad_link": crate::pad_link::diag_summary(),
     });
     let report_text = red.text(&serde_json::to_string_pretty(&report).unwrap_or_default());
