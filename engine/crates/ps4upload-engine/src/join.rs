@@ -6908,9 +6908,8 @@ fn controller_state(st: &PadState) -> ControllerState {
             .touch
             .first()
             .map(|t| [t.x, (u32::from(t.y) * u32::from(TOUCHPAD_H) / 1080) as u16]),
-        // The guest's motion is not passed on: none, which the PS4 reads as held still.
         turbo: 0,
-        // A guest's controller has no motion sensors here.
+        // The guest's motion is not passed on: none, which the PS4 reads as held still.
         motion: None,
     }
 }
