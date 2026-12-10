@@ -6,9 +6,9 @@
 #   scripts/release/expected-assets.sh 0.0.1              # every required file
 #   scripts/release/expected-assets.sh --optional 0.0.1   # files a release may lack
 #
-# Optional: the phone apps and the iOS source. build-android and build-ios are not release gates
-# (a failed phone build warns and the release ships without it), and the iOS source
-# (altstore.json) needs an .ipa or the previous release's file. A release may carry no file that
+# Optional: the phone apps, the iOS source and PS4Upload Play's two packages. build-android,
+# build-ios and build-play are not release gates (a failed build warns and the release ships
+# without it), and the iOS source (altstore.json) needs an .ipa or the previous release's file. A release may carry no file that
 # is on neither list.
 #
 # Required includes the in-app updater's files: latest.json (gen-updater-manifest.py) and the Mac
@@ -32,6 +32,8 @@ PS4Upload-$v-android.apk
 PS4Upload-$v-android-armv7.apk
 PS4Upload-$v-ios-unsigned.ipa
 altstore.json
+PS4Upload-Play-$v-ps4.pkg
+PS4Upload-Play-$v-ps5.pkg
 EOF
   exit 0
 fi

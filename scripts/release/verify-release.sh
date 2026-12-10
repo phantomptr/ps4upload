@@ -7,8 +7,8 @@
 #   scripts/release/verify-release.sh vX.Y.Z --promote  # check, then make it the latest release
 #
 # Checks that the release exists, is not a draft, and carries every file in
-# scripts/release/expected-assets.sh, none of them empty. The optional files (the phone apps and
-# the iOS source: expected-assets.sh --optional) are listed when present and noted when not; they
+# scripts/release/expected-assets.sh, none of them empty. The optional files (the phone apps,
+# the iOS source, PS4Upload Play: expected-assets.sh --optional) are listed when present and noted when not; they
 # do not fail the check. Files on the release that neither list names are printed and left alone.
 # publish.yml's verify job runs this with --deep after every release.
 #
@@ -79,7 +79,7 @@ while IFS= read -r name; do
   [[ -n "$name" ]] || continue
   size="$(awk -F'\t' -v n="$name" '$1 == n { print $2 }' <<<"$assets")"
   if [[ -z "$size" ]]; then
-    echo "note  no $name (optional: that phone build failed or was skipped)"
+    echo "note  no $name (optional: that build failed or was skipped)"
   elif [[ "$size" == 0 ]]; then
     echo "FAIL  empty: $name"; fail=1
   else
