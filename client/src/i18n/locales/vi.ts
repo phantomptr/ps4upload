@@ -3560,6 +3560,7 @@ const vi: Translations = {
   receive_path_internet: "Trực tiếp qua internet.",
   receive_declined: "{name} đã từ chối.",
   receive_cancelled: "Đã hủy.",
+  receive_gone: "Lượt nhận này không còn chạy nữa: engine của ứng dụng đã khởi động lại. Hãy mở lại liên kết.",
   receive_failed: "Không hoàn tất. {why}",
   receive_refused_expired: "Liên kết này đã hết hạn. Hãy xin liên kết mới.",
   receive_refused_used: "Liên kết này đã được dùng. Hãy xin liên kết mới.",

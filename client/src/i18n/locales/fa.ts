@@ -3560,6 +3560,7 @@ const fa: Translations = {
   receive_path_internet: "مستقیم از اینترنت.",
   receive_declined: "{name} رد کرد.",
   receive_cancelled: "لغو شد.",
+  receive_gone: "این دریافت دیگر در جریان نیست: موتور برنامه دوباره راه‌اندازی شد. پیوند را دوباره باز کنید.",
   receive_failed: "تمام نشد. {why}",
   receive_refused_expired: "این پیوند منقضی شده است. پیوند تازه‌ای بخواهید.",
   receive_refused_used: "این پیوند قبلاً استفاده شده است. پیوند تازه‌ای بخواهید.",

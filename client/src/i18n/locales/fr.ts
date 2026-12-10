@@ -3560,6 +3560,7 @@ const fr: Translations = {
   receive_path_internet: "Directement par Internet.",
   receive_declined: "{name} a refusé.",
   receive_cancelled: "Annulé.",
+  receive_gone: "Cette réception n'est plus en cours : le moteur de l'application a été redémarré. Ouvrez le lien à nouveau.",
   receive_failed: "Ça ne s'est pas terminé. {why}",
   receive_refused_expired: "Ce lien a expiré. Demandez-en un nouveau.",
   receive_refused_used: "Ce lien a déjà été utilisé. Demandez-en un nouveau.",

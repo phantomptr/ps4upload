@@ -3560,6 +3560,7 @@ const ar: Translations = {
   receive_path_internet: "مباشرةً عبر الإنترنت.",
   receive_declined: "رفض {name}.",
   receive_cancelled: "أُلغي.",
+  receive_gone: "هذا الاستلام لم يعد يعمل: أُعيد تشغيل محرك التطبيق. افتح الرابط مرة أخرى.",
   receive_failed: "لم يكتمل. {why}",
   receive_refused_expired: "انتهت صلاحية هذا الرابط. اطلب رابطًا جديدًا.",
   receive_refused_used: "استُخدم هذا الرابط بالفعل. اطلب رابطًا جديدًا.",

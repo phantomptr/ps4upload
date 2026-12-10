@@ -3560,6 +3560,7 @@ const hu: Translations = {
   receive_path_internet: "Közvetlenül az interneten.",
   receive_declined: "{name} elutasította.",
   receive_cancelled: "Megszakítva.",
+  receive_gone: "Ez a fogadás már nem fut: az alkalmazás motorja újraindult. Nyisd meg újra a linket.",
   receive_failed: "Nem fejeződött be. {why}",
   receive_refused_expired: "Ez a link lejárt. Kérj újat.",
   receive_refused_used: "Ezt a linket már felhasználták. Kérj újat.",

@@ -3560,6 +3560,7 @@ const zhTW: Translations = {
   receive_path_internet: "直接透過網際網路。",
   receive_declined: "{name} 拒絕了。",
   receive_cancelled: "已取消。",
+  receive_gone: "這次接收已不再進行：應用程式的引擎已重新啟動。請重新開啟連結。",
   receive_failed: "未能完成。{why}",
   receive_refused_expired: "此連結已過期。請要一個新連結。",
   receive_refused_used: "此連結已被使用。請要一個新連結。",

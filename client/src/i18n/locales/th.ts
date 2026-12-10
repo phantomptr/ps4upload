@@ -3560,6 +3560,7 @@ const th: Translations = {
   receive_path_internet: "ตรงผ่านอินเทอร์เน็ต",
   receive_declined: "{name} ปฏิเสธ",
   receive_cancelled: "ยกเลิกแล้ว",
+  receive_gone: "การรับนี้ไม่ได้ทำงานแล้ว: เอนจินของแอปถูกเริ่มใหม่ เปิดลิงก์อีกครั้ง",
   receive_failed: "ไม่เสร็จสมบูรณ์ {why}",
   receive_refused_expired: "ลิงก์นี้หมดอายุแล้ว ขอลิงก์ใหม่",
   receive_refused_used: "ลิงก์นี้ถูกใช้ไปแล้ว ขอลิงก์ใหม่",

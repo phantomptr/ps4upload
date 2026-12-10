@@ -3560,6 +3560,7 @@ const ja: Translations = {
   receive_path_internet: "インターネット経由で直接。",
   receive_declined: "{name} さんが拒否しました。",
   receive_cancelled: "キャンセルしました。",
+  receive_gone: "この受け取りはもう動いていません。アプリのエンジンが再起動されました。リンクをもう一度開いてください。",
   receive_failed: "完了しませんでした。{why}",
   receive_refused_expired: "このリンクは期限切れです。新しいリンクをもらってください。",
   receive_refused_used: "このリンクはすでに使われています。新しいリンクをもらってください。",

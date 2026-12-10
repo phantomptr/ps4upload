@@ -3560,6 +3560,7 @@ const ko: Translations = {
   receive_path_internet: "인터넷으로 바로.",
   receive_declined: "{name} 님이 거절했습니다.",
   receive_cancelled: "취소했습니다.",
+  receive_gone: "이 받기는 더 이상 진행되지 않습니다. 앱 엔진이 다시 시작되었습니다. 링크를 다시 여세요.",
   receive_failed: "완료되지 않았습니다. {why}",
   receive_refused_expired: "이 링크는 만료되었습니다. 새 링크를 요청하세요.",
   receive_refused_used: "이 링크는 이미 사용되었습니다. 새 링크를 요청하세요.",

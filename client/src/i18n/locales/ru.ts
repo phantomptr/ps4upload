@@ -3560,6 +3560,7 @@ const ru: Translations = {
   receive_path_internet: "Напрямую через интернет.",
   receive_declined: "{name}: отклонено.",
   receive_cancelled: "Отменено.",
+  receive_gone: "Этот приём больше не выполняется: движок приложения был перезапущен. Откройте ссылку ещё раз.",
   receive_failed: "Не завершилось. {why}",
   receive_refused_expired: "Срок действия ссылки истёк. Попросите новую.",
   receive_refused_used: "Эта ссылка уже использована. Попросите новую.",

@@ -3560,6 +3560,7 @@ const tr: Translations = {
   receive_path_internet: "Doğrudan internet üzerinden.",
   receive_declined: "{name} reddetti.",
   receive_cancelled: "İptal edildi.",
+  receive_gone: "Bu alma işlemi artık çalışmıyor: uygulamanın motoru yeniden başlatıldı. Bağlantıyı yeniden aç.",
   receive_failed: "Tamamlanmadı. {why}",
   receive_refused_expired: "Bu bağlantının süresi doldu. Yenisini iste.",
   receive_refused_used: "Bu bağlantı zaten kullanıldı. Yenisini iste.",

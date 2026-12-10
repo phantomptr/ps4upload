@@ -3560,6 +3560,7 @@ const ptBR: Translations = {
   receive_path_internet: "Direto pela internet.",
   receive_declined: "{name} recusou.",
   receive_cancelled: "Cancelado.",
+  receive_gone: "Este recebimento não está mais em andamento: o motor do app foi reiniciado. Abra o link de novo.",
   receive_failed: "Não terminou. {why}",
   receive_refused_expired: "Este link expirou. Peça um novo.",
   receive_refused_used: "Este link já foi usado. Peça um novo.",

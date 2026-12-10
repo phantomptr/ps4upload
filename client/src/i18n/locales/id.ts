@@ -3560,6 +3560,7 @@ const id: Translations = {
   receive_path_internet: "Langsung lewat internet.",
   receive_declined: "{name} menolak.",
   receive_cancelled: "Dibatalkan.",
+  receive_gone: "Penerimaan ini sudah tidak berjalan: mesin aplikasi dimulai ulang. Buka tautannya lagi.",
   receive_failed: "Tidak selesai. {why}",
   receive_refused_expired: "Tautan ini sudah kedaluwarsa. Minta yang baru.",
   receive_refused_used: "Tautan ini sudah dipakai. Minta yang baru.",

@@ -3560,6 +3560,7 @@ const zhCN: Translations = {
   receive_path_internet: "直接通过互联网。",
   receive_declined: "{name} 拒绝了。",
   receive_cancelled: "已取消。",
+  receive_gone: "这次接收已不再进行：应用的引擎已重新启动。请重新打开链接。",
   receive_failed: "未能完成。{why}",
   receive_refused_expired: "此链接已过期。请要一个新链接。",
   receive_refused_used: "此链接已被使用。请要一个新链接。",

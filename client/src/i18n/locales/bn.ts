@@ -3560,6 +3560,7 @@ const bn: Translations = {
   receive_path_internet: "সরাসরি ইন্টারনেট দিয়ে।",
   receive_declined: "{name} প্রত্যাখ্যান করেছেন।",
   receive_cancelled: "বাতিল হয়েছে।",
+  receive_gone: "এই গ্রহণ আর চলছে না: অ্যাপের ইঞ্জিন আবার চালু হয়েছে। লিংকটি আবার খুলুন।",
   receive_failed: "এটি শেষ হয়নি। {why}",
   receive_refused_expired: "এই লিংকের মেয়াদ শেষ। নতুন একটি চেয়ে নিন।",
   receive_refused_used: "এই লিংক আগেই ব্যবহার হয়েছে। নতুন একটি চেয়ে নিন।",

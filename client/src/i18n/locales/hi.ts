@@ -3560,6 +3560,7 @@ const hi: Translations = {
   receive_path_internet: "सीधे इंटरनेट से।",
   receive_declined: "{name} ने मना कर दिया।",
   receive_cancelled: "रद्द किया गया।",
+  receive_gone: "यह प्राप्ति अब नहीं चल रही: ऐप का इंजन दोबारा शुरू हुआ था। लिंक फिर से खोलें।",
   receive_failed: "यह पूरा नहीं हुआ। {why}",
   receive_refused_expired: "इस लिंक की अवधि खत्म हो गई है। नया लिंक माँगें।",
   receive_refused_used: "यह लिंक पहले ही इस्तेमाल हो चुका है। नया लिंक माँगें।",
