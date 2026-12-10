@@ -19,7 +19,7 @@ PS4_FTP_PORT ?= 2121
 PS4_BOOT_PAYLOADS ?=
 
 .PHONY: all help setup install-sdk payload preflight send-payload hello send-hello ps4-log ps4-restore smoke-ps4 engine engine-release client run-client \
-        test test-engine test-client fmt lint clean hub test-hub hub-lock
+        test test-engine test-client fmt lint clean hub test-hub hub-lock play play-ps4 play-pkg test-play
 
 all: payload engine client
 
@@ -38,6 +38,10 @@ help:
 	@echo "  make client          the app's web UI;    make run-client for the desktop dev app"
 	@echo "  make hub / test-hub  the Play Together hub (engine/crates/ps4upload-hub): build / fmt, clippy, tests"
 	@echo "  make hub-lock        refresh the hub's container lock from engine/Cargo.lock"
+	@echo "  make play            PS4Upload Play (apps/play): the PS4 package and the PS5 folder and zip (Docker)"
+	@echo "  make play-ps4        only the PS4 package: apps/play/dist/PS4Upload-Play-$(VERSION)-ps4.pkg"
+	@echo "  make play-pkg        both packages: apps/play/dist/PS4Upload-Play-$(VERSION)-ps4.pkg and -ps5.pkg"
+	@echo "  make test-play       PS4Upload Play's host tests (no Docker)"
 	@echo "  make android-init / ios-init   the phone projects (gen/, gitignored), patched as CI does"
 	@echo "  make test            engine fmt/clippy/tests + client typecheck/lint/tests"
 	@echo "  make fmt / lint      format / lint everything"
@@ -131,6 +135,21 @@ hub:
 
 test-hub:
 	cd engine && cargo fmt -p ps4upload-hub -- --check && cargo clippy -p ps4upload-hub --all-targets -- -D warnings && cargo test -p ps4upload-hub
+
+# PS4Upload Play (apps/play/README.md): the console app. The PS4 build is the main one; never
+# launch its package on a PS5 (apps/play/docs/PS4.md).
+play:
+	$(MAKE) -C apps/play ps4
+	$(MAKE) -C apps/play release
+
+play-ps4:
+	$(MAKE) -C apps/play ps4
+
+play-pkg: play
+	$(MAKE) -C apps/play pkg
+
+test-play:
+	$(MAKE) -C apps/play unit
 
 # The hub's container builds from deploy/Cargo.lock, pruned from engine/Cargo.lock: run after
 # the hub's dependencies or engine/Cargo.lock change (CI fails when it is stale).

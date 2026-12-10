@@ -16,7 +16,9 @@ name: publish
 # build-android (signed APKs) starts with them too, build-ios (an unsigned IPA for sideloading)
 # once the desktop builds are done (macOS runners are scarce; the Mac desktop builds are gates).
 # They link the engine into the app and are not release gates: a failed or cancelled phone build
-# warns and the release ships without it (expected-assets.sh --optional). virus-scan scans each build's files with ClamAV as they are uploaded. create-release (names,
+# warns and the release ships without it (expected-assets.sh --optional). build-play (PS4Upload
+# Play, the console app: PS4Upload-Play-<v>-ps4.pkg and -ps5.pkg, scripts/play-app-ci.sh) starts
+# with them and is not a gate either. virus-scan scans each build's files with ClamAV as they are uploaded. create-release (names,
 # SHA256SUMS, a scan of anything virus-scan missed, notes from CHANGELOG.md, a signed build
 # provenance record per file) -> verify (every expected file is on the release, SHA256SUMS and the
 # provenance check out). A failed run asks rerun-failed.yml to re-run its failed jobs, up to twice.
@@ -155,6 +157,62 @@ jobs:
         with:
           name: ps4upload-payload
           path: payload/ps4upload.elf
+          if-no-files-found: error
+          retention-days: 14
+
+  # PS4Upload Play (apps/play), the console app: the PS4 package (the main build: Docker for the
+  # compile, the pinned OpenOrbis toolchain, our PS4 package writer) and the PS5 package (Docker,
+  # the pinned PS5 package writer), each read back and checked against VERSION. Not a release
+  # gate (it needs the engine's Play Together, which is not released yet): a failed build warns
+  # and the release ships without the two packages (expected-assets.sh --optional).
+  build-play:
+    name: build-play
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: recursive
+          ref: ${{ github.event.inputs.tag || github.ref_name }}
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+          check-latest: true
+
+      - name: The app carries VERSION
+        run: node scripts/check-play-version.mjs
+
+      - name: Restore the app's toolchain
+        id: play-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            ${{ runner.temp }}/play-toolchain.tar
+            apps/play/.deps
+          key: ${{ runner.os }}-${{ runner.arch }}-play-toolchain-${{ hashFiles('apps/play/docker/**', 'apps/play/tooling/**', 'apps/play/tools/**', 'apps/play/Makefile') }}
+
+      - name: Load the app's toolchain image
+        if: steps.play-cache.outputs.cache-hit == 'true'
+        run: if [ -s "$RUNNER_TEMP/play-toolchain.tar" ]; then docker load -i "$RUNNER_TEMP/play-toolchain.tar"; fi
+
+      - name: PS4Upload Play for the PS4
+        timeout-minutes: 35
+        run: scripts/play-app-ci.sh ps4 payload/play
+
+      - name: PS4Upload Play for the PS5
+        timeout-minutes: 35
+        run: |
+          set -euo pipefail
+          scripts/play-app-ci.sh ps5 payload/play
+          ls -la payload/play
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ps4upload-play
+          path: payload/play/*.pkg
           if-no-files-found: error
           retention-days: 14
 
@@ -915,7 +973,7 @@ jobs:
     # and every desktop build must have passed; the phone builds and virus-scan may have failed
     # or been cancelled (create-release scans what virus-scan did not, and a missing phone file
     # is a warning). Not when the run itself was cancelled.
-    needs: [build-payload, build-desktop, build-android, build-ios, virus-scan]
+    needs: [build-payload, build-desktop, build-android, build-ios, build-play, virus-scan]
     if: >-
       ${{ !cancelled() && !inputs.dry_run
           && needs.build-payload.result == 'success'
@@ -1006,6 +1064,9 @@ jobs:
             fi
             printf '%s, and %s: see the [FAQ](https://github.com/phantomptr/ps4upload/blob/main/FAQ.md) for the first start on a Mac or on Windows (on a Mac, "Apple could not verify" the .dmg: System Settings > Privacy & Security > Open Anyway). %s\n\n' \
               "$mac" "$win" "\`SHA256SUMS\` lists every file's checksum."
+            if compgen -G "artifacts/ps4upload-play/*.pkg" >/dev/null; then
+              printf '%s\n\n' "PS4Upload Play, the console app (needs a PS4Upload with Play Together; not tested on a PS4 yet): \`PS4Upload-Play-$V-ps4.pkg\` for a PS4, \`PS4Upload-Play-$V-ps5.pkg\` for a PS5. Never install the PS4 package on a PS5."
+            fi
             cat "$RUNNER_TEMP/changes.md"
           } > "$notes"
           cat "$notes"
@@ -1054,6 +1115,12 @@ jobs:
           if [ -f "$a/ps4upload-android/PS4Upload-android-armv7.apk" ]; then
             cp -v "$a/ps4upload-android/PS4Upload-android-armv7.apk" "release/PS4Upload-$V-android-armv7.apk"
           fi
+          # PS4Upload Play, when its build succeeded (not a gate).
+          for console in ps4 ps5; do
+            if [ -f "$a/ps4upload-play/PS4Upload-Play-$V-$console.pkg" ]; then
+              cp -v "$a/ps4upload-play/PS4Upload-Play-$V-$console.pkg" "release/"
+            fi
+          done
           if [ -f "$a/ps4upload-ios/PS4Upload-ios-unsigned.ipa" ]; then
             cp -v "$a/ps4upload-ios/PS4Upload-ios-unsigned.ipa" "release/PS4Upload-$V-ios-unsigned.ipa"
           fi

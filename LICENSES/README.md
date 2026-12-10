@@ -19,6 +19,13 @@ License texts kept next to the code:
 | `third_party/ava1/LICENSE-MIT`, `LICENSE-APACHE` | MIT or Apache-2.0 |
 | `third_party/ava1/c/third_party/monocypher/LICENCE.md` | CC0-1.0 or BSD-2-Clause |
 | `third_party/ava1/c/third_party/blake3/LICENSE_*` | CC0-1.0 or Apache-2.0 (with or without LLVM exception) |
+| `third_party/bearssl/LICENSE.txt` | MIT (BearSSL, TLS in the PS4Upload Play console app) |
+| `apps/play/third_party/qrcodegen/` (in each file) | MIT (QR codes in PS4Upload Play) |
+| `apps/play/third_party/jetbrains-mono/OFL.txt`, `apps/play/third_party/noto/*-OFL.txt` | SIL Open Font License 1.1 (PS4Upload Play's fonts) |
+
+PS4Upload Play (`apps/play/`) lists everything it is built from, with the licence texts its
+packages carry, in `apps/play/NOTICE.md` (libopus, BearSSL, qrcodegen, the fonts, the OpenOrbis
+PS4 Toolchain's runtime files in the PS4 package).
 
 Not shipped, fetched at runtime: Go live downloads an FFmpeg GPL build (a pinned version, checked
 against its SHA-256) the first time it is used and runs it as its own program

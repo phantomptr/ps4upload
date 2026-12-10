@@ -21,6 +21,7 @@ export const JOB_LANES = {
   "client-e2e": "client",
   desktop: "desktop",
   docs: "docs_only",
+  "play-app": "play",
 };
 
 /**

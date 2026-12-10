@@ -18,6 +18,9 @@
  *   - engine/Cargo.lock,
  *     client/src-tauri/Cargo.lock         the version of each local crate (a [[package]] with no
  *                                         `source =` line); registry crates are never touched
+ *   - apps/play/sce_sys/param.json       "contentVersion" in the console's NN.NNN.NNN form (0.0.3 is
+ *                                         "00.000.003"); only that value is rewritten, the rest of the
+ *                                         file is the app's own (scripts/check-play-version.mjs gates it)
  *   - CHANGELOG.md                        read only: it must have a "## <version>" section or a
  *                                         "## Unreleased" one (the release names it, see
  *                                         scripts/release/changelog-release.mjs)
@@ -43,6 +46,7 @@ function patchers(version) {
     { kind: "toml", path: "engine/Cargo.toml", section: "workspace.package" },
     { kind: "lock", path: "engine/Cargo.lock" },
     { kind: "lock", path: "client/src-tauri/Cargo.lock" },
+    { kind: "play", path: "apps/play/sce_sys/param.json" },
   ].map((p) => ({ ...p, desired: version }));
 }
 
@@ -87,6 +91,18 @@ function tomlSectionVersion(raw, section, desired) {
 // crates and "sync" them to our version (unrar 0.5.8 -> 0.0.2), which Cargo then undoes. They keep
 // their own version (their vendored Cargo.toml). The same list as ps5upload's update-version.js.
 const VENDORED_THIRD_PARTY = new Set(["unrar", "sevenz-rust2"]);
+
+/**
+ * A version in the console's `contentVersion` form, NN.NNN.NNN (0.0.3 is "00.000.003"); a
+ * pre-release or build suffix is left out. Null when a part does not fit.
+ */
+function playContentVersion(v) {
+  const m = /^(\d+)\.(\d+)\.(\d+)/.exec(v);
+  if (!m) return null;
+  const [maj, min, pat] = [m[1], m[2], m[3]].map(Number);
+  if (maj > 99 || min > 999 || pat > 999) return null;
+  return `${String(maj).padStart(2, "0")}.${String(min).padStart(3, "0")}.${String(pat).padStart(3, "0")}`;
+}
 
 /** Local crates in a Cargo.lock: {stale, patched}. */
 function lockLocalCrates(raw, desired) {
@@ -163,6 +179,18 @@ function sync(root, version, check) {
       const ok = found.current === version;
       if (!ok && !check) write(p.path, found.patched);
       results.push({ path: label, ok, status: ok ? "ok" : check ? `DRIFT (has ${found.current})` : `updated (was ${found.current})` });
+    } else if (p.kind === "play") {
+      const want = playContentVersion(version);
+      const re = /("contentVersion"\s*:\s*")([^"]*)(")/;
+      const m = raw.match(re);
+      if (!want || !m) {
+        const why = want ? "no contentVersion" : `${version} has no NN.NNN.NNN form`;
+        results.push({ path: label, ok: false, broken: true, status: `ERROR (${why})` });
+        continue;
+      }
+      const ok = m[2] === want;
+      if (!ok && !check) write(p.path, raw.replace(re, `$1${want}$3`));
+      results.push({ path: label, ok, status: ok ? "ok" : check ? `DRIFT (has ${m[2]})` : `updated (was ${m[2]})` });
     } else if (p.kind === "lock") {
       const { stale, locals, patched } = lockLocalCrates(raw, version);
       if (locals === 0) {
