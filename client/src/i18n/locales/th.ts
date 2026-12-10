@@ -3923,7 +3923,7 @@ const th: Translations = {
   pa_confirm_yes: "ใช่ จับคู่",
   pa_waiting: "PS4 ที่ {addr} กำลังแสดงรหัส",
   pa_moved_q: "ตอนนี้ {name} ตอบที่ {addr} เป็น PS4 เครื่องเดิมไหม?",
-  pa_moved_yes: "ใช่ เครื่องเดิม",
+  pa_moved_yes: "ใช่ PS4 เครื่องเดิม",
   pa_moved_no: "ไม่ใช่",
   pa_moved_done: "จับคู่ {name} ที่ที่อยู่ใหม่แล้ว",
   pa_not_waiting: "ทีวีเครื่องนั้นไม่แสดงรหัสแล้ว เลือกจับคู่ใน PS4Upload Play อีกครั้ง",

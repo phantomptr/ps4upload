@@ -3923,7 +3923,7 @@ const hu: Translations = {
   pa_confirm_yes: "Igen, párosítás",
   pa_waiting: "Egy PS4 a(z) {addr} címen kódot mutat.",
   pa_moved_q: "A(z) {name} most a(z) {addr} címen válaszol. Ugyanaz a PS4?",
-  pa_moved_yes: "Igen, ugyanaz",
+  pa_moved_yes: "Igen, ugyanaz a PS4",
   pa_moved_no: "Nem",
   pa_moved_done: "A(z) {name} párosítva az új címén.",
   pa_not_waiting: "Az a tévé már nem mutat kódot. Válaszd újra a Párosítást a PS4Upload Playben.",

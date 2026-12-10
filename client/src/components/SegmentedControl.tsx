@@ -41,7 +41,7 @@ export function SegmentedControl({ segments, value, onChange, ariaLabel, classNa
       aria-label={ariaLabel}
       onKeyDown={onKeyDown}
       className={clsx(
-        "inline-flex flex-wrap items-center gap-1 rounded-[var(--radius-control)] bg-[var(--color-surface-2)] p-1",
+        "inline-flex flex-wrap items-center gap-1 rounded-[var(--radius-control)] bg-[var(--color-surface-3)] p-1",
         className,
       )}
     >
