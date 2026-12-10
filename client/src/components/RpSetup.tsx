@@ -106,7 +106,7 @@ function StepIcon({ step }: { step: SetupStep }) {
   return <Circle className="h-4 w-4 shrink-0 text-[var(--color-muted)]" aria-hidden />;
 }
 
-/** Remote Play › Set up: every step, each ticked from the PS4 where it can be read. */
+/** Play › Set up: every step, each ticked from the PS4 where it can be read. */
 export function RpSetupCard({ addr }: { addr: string }) {
   const tr = useTr();
   const { steps, reload, tick, ticked } = useSetup(addr);

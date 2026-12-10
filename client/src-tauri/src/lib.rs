@@ -1,11 +1,14 @@
 //! PS4Upload's app shell: one window, and on desktop the engine sidecar started with the app and
 //! stopped when it exits. The page talks to the engine over HTTP (127.0.0.1:19123); its only
-//! Tauri commands of our own turn a file picked on a phone into a real path (`picked_files.rs`)
-//! and keep the app running in the tray when asked (`tray.rs`).
-//! Four plugins: file dialogs (pick what to upload, where to save a
-//! download), file writes (only to a path the user picked in the save dialog: the dialog adds it to
-//! the fs scope), "Show in folder", and system notifications (a job finished or failed while the
-//! app was in the background); on a computer a fifth, the updater (`updater.rs`).
+//! Tauri commands of our own turn a file picked on a phone into a real path (`picked_files.rs`),
+//! keep the app running in the tray when asked (`tray.rs`) and, on a computer, restart the engine
+//! when it stops answering (`engine.rs`).
+//! Plugins: file dialogs (pick what to upload, where to save a download), file writes (only to a
+//! path the user picked in the save dialog: the dialog adds it to the fs scope), "Show in folder",
+//! system notifications (a job finished or failed while the app was in the background), and
+//! `ps4upload://` links (`open_links.rs`); on a computer also the updater (`updater.rs`) and
+//! single instance: a second launch focuses the first and hands it its .pkg file or link
+//! (`opened_files.rs`).
 //!
 //! Phones (Android, iOS): an app cannot start a second program there, so the engine is linked
 //! into the app as a library and serves on the same 127.0.0.1:19123 from a task of this process
@@ -16,6 +19,8 @@ mod engine;
 #[cfg(mobile)]
 mod engine_mobile;
 mod engine_probe;
+mod open_links;
+mod opened_files;
 mod picked_files;
 // Keep running in the background: minimize or close to the tray (desktop only).
 #[cfg(desktop)]
@@ -72,7 +77,25 @@ fn numeric_release(version: &str) -> bool {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let builder = tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // Single instance first, before any window or the engine: a second launch (another
+    // shortcut, a .pkg opened with the app, a ps4upload:// link on Windows and Linux) calls this in
+    // the running app with its arguments and then quits, so two apps never fight over the engine.
+    // A phone app is one instance by construction.
+    #[cfg(desktop)]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
+        if opened_files::push(opened_files::package_args(
+            &argv,
+            std::path::Path::new(&cwd),
+        )) {
+            use tauri::Emitter;
+            let _ = app.emit(opened_files::EVENT, ());
+        }
+        tray::show_main(app);
+    }));
+    let builder = builder
+        // ps4upload:// links, after single instance so a second launch's link reaches this one.
+        .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_opener::init())
@@ -81,6 +104,9 @@ pub fn run() {
     let builder = builder
         .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
+            open_links::open_links_take,
+            opened_files::opened_files_take,
+            engine::engine_restart,
             picked_files::picked_stage,
             picked_files::picked_cancel,
             picked_files::picked_release,
@@ -93,6 +119,8 @@ pub fn run() {
     #[cfg(target_os = "android")]
     let builder = builder.invoke_handler(tauri::generate_handler![
         app_update_platform,
+        open_links::open_links_take,
+        opened_files::opened_files_take,
         updater_android::download_apk,
         picked_files::picked_stage,
         picked_files::picked_cancel,
@@ -102,6 +130,8 @@ pub fn run() {
     #[cfg(target_os = "ios")]
     let builder = builder.invoke_handler(tauri::generate_handler![
         app_update_platform,
+        open_links::open_links_take,
+        opened_files::opened_files_take,
         picked_files::picked_stage,
         picked_files::picked_cancel,
         picked_files::picked_release,
@@ -113,6 +143,38 @@ pub fn run() {
             tray::on_window_event(_window, _event);
         })
         .setup(|_app| {
+            // A package this launch was asked to open (Windows and Linux pass it as an argument;
+            // macOS sends RunEvent::Opened below). The page takes it when it loads.
+            #[cfg(desktop)]
+            {
+                let argv: Vec<String> = std::env::args_os()
+                    .map(|a| a.to_string_lossy().into_owned())
+                    .collect();
+                let cwd = std::env::current_dir().unwrap_or_default();
+                opened_files::push(opened_files::package_args(&argv, &cwd));
+            }
+            // ps4upload:// links: the one this launch was opened with, and any that arrive later.
+            // Installers register the scheme (bundle config); Windows and Linux also register it
+            // at run time, for the portable zip and the AppImage.
+            {
+                use tauri_plugin_deep_link::DeepLinkExt;
+                #[cfg(any(windows, target_os = "linux"))]
+                if let Err(e) = _app.deep_link().register_all() {
+                    eprintln!("[tauri] could not register ps4upload:// links: {e}");
+                }
+                if let Ok(Some(urls)) = _app.deep_link().get_current() {
+                    open_links::push(&urls);
+                }
+                let handle = _app.handle().clone();
+                _app.deep_link().on_open_url(move |event| {
+                    if open_links::push(&event.urls()) {
+                        use tauri::Emitter;
+                        let _ = handle.emit(open_links::EVENT, ());
+                        #[cfg(desktop)]
+                        tray::show_main(&handle);
+                    }
+                });
+            }
             // Start the engine in the background; the page polls /api/version and shows its state,
             // so a failure here is logged and the window stays usable.
             #[cfg(mobile)]
@@ -158,6 +220,16 @@ pub fn run() {
         }
         // macOS: the Dock icon clicked or the app opened again while the window is in the menu
         // bar brings it back.
+        // macOS hands files opened with the app ("Open With", a double-click) to the running
+        // process as an event, at launch and later alike.
+        #[cfg(target_os = "macos")]
+        if let tauri::RunEvent::Opened { urls } = &event {
+            if opened_files::push(opened_files::package_urls(urls)) {
+                use tauri::Emitter;
+                let _ = _handle.emit(opened_files::EVENT, ());
+                tray::show_main(_handle);
+            }
+        }
         #[cfg(target_os = "macos")]
         if let tauri::RunEvent::Reopen { .. } = &event {
             tray::show_main(_handle);

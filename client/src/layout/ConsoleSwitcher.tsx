@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { useBackDismiss } from "../lib/systemBack";
 import { useNavigate } from "react-router";
 import { Cable, Check, ChevronDown, ListOrdered, Plus } from "lucide-react";
 import { useConsolesStore } from "../state/consoles";
@@ -34,6 +35,8 @@ export function ConsoleSwitcher({ className = "mx-4 mb-1" }: { className?: strin
   const active = consoles.find((c) => c.addr === selected) ?? null;
   const rt = useConsoleRuntime(active?.addr);
   const [open, setOpen] = useState(false);
+  // Android's Back closes the list first.
+  useBackDismiss(open, () => setOpen(false));
   const wrapper = useRef<HTMLDivElement | null>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
   const menuId = useId();

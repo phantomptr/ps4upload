@@ -116,7 +116,7 @@ export function healthChecks(i: HealthInput): HealthCheck[] {
       key: "health_version_new",
       params: { helper: h?.version ?? "", app: i.engineVersion ?? "" },
       fixKey: "health_fix_update_app",
-      fixTo: "/changelog",
+      fixTo: "/faq?tab=whats-new",
     });
   else out.push({ id: "helper_version", tone: "good", key: "health_version_ok", params: { version: h?.version ?? "" } });
 

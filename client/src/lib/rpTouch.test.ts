@@ -49,6 +49,20 @@ describe("controller settings", () => {
       mouseAim: false,
       mouseSensitivity: 1,
       motion: false,
+      touchControls: "auto",
+      touchSize: "m",
+      touchOpacity: 1,
+    });
+    // The on-screen controller's settings stay in range.
+    expect(readControllerPrefs({ touchControls: "on", touchSize: "l", touchOpacity: 0.1 })).toMatchObject({
+      touchControls: "on",
+      touchSize: "l",
+      touchOpacity: 0.25,
+    });
+    expect(readControllerPrefs({ touchControls: "x", touchSize: 3, touchOpacity: "1" })).toMatchObject({
+      touchControls: "auto",
+      touchSize: "m",
+      touchOpacity: 1,
     });
     // Motion is on only when stored as true.
     expect(readControllerPrefs({ motion: "yes" }).motion).toBe(false);
@@ -70,7 +84,7 @@ describe("controller settings", () => {
     });
     try {
       expect(loadControllerPrefs()).toEqual(DEFAULT_CONTROLLER_PREFS);
-      const saved = { deadzone: 0.15, buttonMap: { share: "touchpad" as const }, mouseTouchpad: true, mouseAim: false, mouseSensitivity: 1.5, motion: true };
+      const saved = { deadzone: 0.15, buttonMap: { share: "touchpad" as const }, mouseTouchpad: true, mouseAim: false, mouseSensitivity: 1.5, motion: true, touchControls: "on" as const, touchSize: "s" as const, touchOpacity: 0.6 };
       saveControllerPrefs(saved);
       expect(loadControllerPrefs()).toEqual(saved);
       store.set(CONTROLLER_PREFS_KEY, "not json");

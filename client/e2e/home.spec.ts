@@ -1,0 +1,127 @@
+// Home in a real browser, against the made-up engine (fixtures/engine.ts): a PS4 whose helper is
+// not running, low space, the games installed lately, the health card and the recent activity. No
+// engine runs and no PS4 is contacted.
+import { expect, test } from "@playwright/test";
+import { FAILED_500, INTERNAL, mockEngine, openScreen, seedConsole, watchErrors } from "./fixtures/engine";
+
+const GAMES = {
+  body: {
+    games: [
+      { title_id: "CUSA07211", name: "Game One", version: "01.03", kind: "game", size: 30e9, location: "internal" },
+      { title_id: "CUSA00002", name: "Game Two", version: "01.00", kind: "game", size: 10e9, location: "internal" },
+    ],
+  },
+};
+
+test("a helper that isn't running: Home says setup is needed and sends the helper", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  let sent = "";
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/ps4/status") return { body: { ok: false } };
+    if (path === "/api/payload/send") {
+      sent = req.url();
+      return { body: { ok: true, bytes: 200000 } };
+    }
+    return undefined;
+  });
+  await openScreen(page, "/home", "Home");
+  await expect(page.getByTestId("home-connection-badge")).toHaveText("Setup required");
+  const panel = page.getByTestId("home-console");
+  await expect(panel.getByText("Connect a PS4 to get started")).toBeVisible();
+  // Tiles that need the helper say so.
+  await expect(page.getByRole("region", { name: "Quick actions" }).getByText("Needs the helper").first()).toBeVisible();
+  await panel.getByRole("button", { name: "Send helper" }).click();
+  await expect(page.getByText("Helper sent. It can take a few seconds to start.")).toBeVisible();
+  expect(sent).toContain("host=192.0.2.10");
+  expect(errors).toEqual([]);
+});
+
+test("a helper send that fails is said plainly", async ({ page }) => {
+  const { errors, allow } = watchErrors(page);
+  allow(FAILED_500);
+  await seedConsole(page);
+  await mockEngine(page, (path) => {
+    if (path === "/api/ps4/status") return { body: { ok: false } };
+    if (path === "/api/payload/send") return INTERNAL;
+    return undefined;
+  });
+  await openScreen(page, "/home", "Home");
+  await page.getByTestId("home-console").getByRole("button", { name: "Send helper" }).click();
+  await expect(page.getByText("Couldn't send the helper.", { exact: false })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("low space on the PS4 shows a card that leads to Cleanup", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await mockEngine(page, (path) =>
+    path === "/api/ps4/volumes"
+      ? { body: { ok: true, volumes: [{ path: "/user", fs: "ufs", total: 862e9, free: 4e9, writable: true }] } }
+      : undefined,
+  );
+  await openScreen(page, "/home", "Home");
+  await expect(page.getByText("The PS4 is running out of space")).toBeVisible();
+  await expect(page.getByTestId("home-health-problems")).toContainText("less than 10 GiB free");
+  await page.getByRole("main").getByRole("link", { name: "Cleanup", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Cleanup", exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("the games installed lately are shown, and See all opens Games", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await mockEngine(page, (path) => (path === "/api/ps4/games" ? GAMES : undefined));
+  await openScreen(page, "/home", "Home");
+  const recent = page.getByTestId("recent-games");
+  await expect(recent.getByText("Game One")).toBeVisible();
+  await expect(recent.getByText("Game Two")).toBeVisible();
+  await expect(page.getByTestId("home-health-ok")).toHaveText("Everything looks fine.");
+  await page.getByRole("main").getByRole("link", { name: "See all" }).first().click();
+  await expect(page.getByRole("heading", { level: 1, name: "Games", exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("no games yet, and no activity yet, are each said so", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await mockEngine(page);
+  await openScreen(page, "/home", "Home");
+  await expect(page.getByText("No games or apps installed yet.")).toBeVisible();
+  await expect(page.getByText("Nothing yet. Uploads, installs and sends show up here.")).toBeVisible();
+  await expect(page.getByText("Nothing is running right now.")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("recent activity filters to the failed jobs", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await page.addInitScript(() => {
+    const now = Date.now();
+    window.localStorage.setItem(
+      "ps4upload.activity.v1",
+      JSON.stringify([
+        { id: "a", kind: "upload", label: "good.pkg", startedAt: now - 20_000, endedAt: now - 10_000, outcome: "done" },
+        { id: "b", kind: "install", label: "bad.pkg", startedAt: now - 9_000, endedAt: now - 5_000, outcome: "failed" },
+      ]),
+    );
+  });
+  await mockEngine(page);
+  await openScreen(page, "/home", "Home");
+  const main = page.getByRole("main");
+  await expect(main.getByText("good.pkg")).toBeVisible();
+  await page.getByRole("group", { name: "Show activity" }).getByRole("button", { name: "Failed" }).click();
+  await expect(main.getByText("bad.pkg")).toBeVisible();
+  await expect(main.getByText("good.pkg")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("a PS4 that doesn't answer: Home says so", async ({ page }) => {
+  const { errors, allow } = watchErrors(page);
+  allow(FAILED_500);
+  await seedConsole(page);
+  await mockEngine(page, (path) => (path === "/api/ps4/status" ? INTERNAL : undefined));
+  await openScreen(page, "/home", "Home");
+  await expect(page.getByTestId("home-connection-badge")).toHaveText("No answer from this PS4");
+  expect(errors).toEqual([]);
+});

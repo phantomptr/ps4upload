@@ -26,6 +26,7 @@ import { track } from "../state/activity";
 import { checkConsoleAddress } from "../lib/consoleAddress";
 import { errorText, explainError, withDetails, type PlainError } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
+import { rememberHostIds } from "../lib/movedConsole";
 import { isPhoneApp } from "../lib/pickedFiles";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { compareVersions } from "../lib/version";
@@ -251,7 +252,10 @@ function FindConsoles({
     setBusy(true);
     setError(null);
     try {
-      setFound(await discoverConsoles());
+      const found = await discoverConsoles();
+      // Which ID each saved PS4 has, so a later move to another address is recognised.
+      rememberHostIds(found, useConsolesStore.getState().consoles.map((c) => c.addr));
+      setFound(found);
     } catch (e) {
       setFound(null);
       setError(errorText(tr, e));

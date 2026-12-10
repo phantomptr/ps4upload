@@ -35,6 +35,7 @@ import { errorWords, useActivity } from "../state/activity";
 import { useInstallQueue } from "../state/installQueue";
 import { useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
+import { takeOpenedPackages, useOpenedPackages } from "../layout/OpenedWithApp";
 
 const fieldClass =
   "min-h-10 w-full rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm placeholder:text-[var(--color-muted)]";
@@ -106,6 +107,14 @@ function InstallView({ addr }: { addr: string }) {
     },
     [tr],
   );
+
+  // A .pkg (or a package link) the app was opened with: into the checks, as if picked here.
+  const opened = useOpenedPackages((s) => s.packages);
+  useEffect(() => {
+    if (opened.length === 0) return;
+    const taken = takeOpenedPackages();
+    if (taken.length > 0) setPending((prev) => [...(prev ?? []), ...taken.filter((p) => !(prev ?? []).includes(p))]);
+  }, [opened]);
 
   // Files dropped on the window (desktop app).
   useEffect(() => {
@@ -480,7 +489,7 @@ const FIX_LINK: Record<Exclude<InstallFix, "retry">, { to: string; key: string }
   free_space: { to: "/cleanup", key: "install_fix_free_space" },
   find_game: { to: gamesTabLink("collection"), key: "install_fix_find_game" },
   check_games: { to: "/games", key: "install_fix_check_games" },
-  check_network: { to: "/hardware", key: "install_fix_check_network" },
+  check_network: { to: "/connection?tab=health", key: "install_fix_check_network" },
 };
 
 /** Under a failed install: what can help (try again, free up space, find the game, check the

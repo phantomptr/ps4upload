@@ -454,6 +454,9 @@ export async function checkForUpdate(
 export interface FoundConsole {
   addr: string;
   name?: string;
+  /** The ID the PS4 gives itself on the network (from its network card), the same at any
+   *  address. */
+  hostId?: string;
 }
 
 /** Look for PS4s on the local network. */
@@ -478,7 +481,7 @@ export async function discoverConsoles(
     const o = obj(item);
     const addr = str(o, "addr", "host", "ip", "address");
     if (!addr || out.some((c) => c.addr === addr)) continue;
-    out.push({ addr, name: str(o, "name", "host_name", "hostname") });
+    out.push({ addr, name: str(o, "name", "host_name", "hostname"), hostId: str(o, "host_id", "hostId") || undefined });
   }
   return out;
 }

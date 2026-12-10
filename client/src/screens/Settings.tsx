@@ -21,6 +21,7 @@ import { SETTINGS_TABS, settingsMatches, settingsTabOf, type SettingsTab } from 
 import { useEngineVersion } from "../lib/useEngineVersion";
 import { LANGUAGES, useLangStore, useTr } from "../state/lang";
 import { UI_SCALE_STEPS, cleanStartFolder, useSettings, type ThemeChoice } from "../state/settings";
+import { MAX_PRUNE_DAYS, getNotifPruneDays, runNotificationAutoPrune, setNotifPruneDays } from "../state/notifications";
 import type { LanguageCode } from "../i18n";
 
 const fieldClass =
@@ -134,7 +135,7 @@ function useEntries(): Entry[] {
       id: "notify",
       tab: "messages",
       titleKey: "notifications_title",
-      words: ["toast", "notification", "message"],
+      words: ["toast", "notification", "message", "bell", "keep", "days"],
       node: <NotificationsCard />,
     },
     ...(desktop
@@ -299,8 +300,41 @@ export function NotificationsCard() {
           label={tr("whats_new_notice_label")}
           hint={tr("whats_new_notice_hint")}
         />
+        <NotifKeepDays />
       </div>
     </Card>
+  );
+}
+
+/** How many days the bell keeps a notification (0 keeps them all). Applied when the box is left. */
+function NotifKeepDays() {
+  const tr = useTr();
+  const [text, setText] = useState(() => String(getNotifPruneDays()));
+  const apply = () => {
+    const n = text.trim() === "" ? NaN : Number(text);
+    setText(String(setNotifPruneDays(n)));
+    runNotificationAutoPrune();
+  };
+  return (
+    <label className="flex max-w-sm flex-col gap-1 text-sm">
+      <span className="font-medium">{tr("notif_keep_days")}</span>
+      <span className="text-xs text-[var(--color-muted)]">{tr("notif_keep_days_hint", { max: MAX_PRUNE_DAYS })}</span>
+      <input
+        type="number"
+        inputMode="numeric"
+        min={0}
+        max={MAX_PRUNE_DAYS}
+        step={1}
+        className={`${fieldClass} w-28`}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={apply}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") apply();
+        }}
+        data-testid="notif-keep-days"
+      />
+    </label>
   );
 }
 
@@ -376,7 +410,7 @@ function AboutCard() {
         </dd>
       </dl>
       <p className="mt-3 text-sm text-[var(--color-muted)]">{tr("early_version_note")}</p>
-      <Link to="/about" className={linkClass}>
+      <Link to="/faq?tab=about" className={linkClass}>
         <Info className="h-4 w-4" aria-hidden />
         {tr("open_about")}
       </Link>
@@ -388,7 +422,7 @@ function AboutCard() {
         <CircleHelp className="h-4 w-4" aria-hidden />
         {tr("nav_faq")}
       </Link>
-      <Link to="/changelog" className={linkClass}>
+      <Link to="/faq?tab=whats-new" className={linkClass}>
         <Sparkles className="h-4 w-4" aria-hidden />
         {tr("about_whats_new_link")}
       </Link>

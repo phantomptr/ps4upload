@@ -87,6 +87,83 @@ type KeyTarget = {
  *  last one acts, or the one underneath would pull focus out of it on every Tab, and one Escape
  *  would close both. */
 const stack: symbol[] = [];
+const stackListeners = new Set<() => void>();
+/** What system Back closes, newest last: dialogs (by an Escape press) and the lighter surfaces
+ *  that are not modal but do cover the page, such as a sheet or a menu (lib/systemBack). */
+const backOrder: Array<() => void> = [];
+
+function stackChanged(): void {
+  for (const l of stackListeners) l();
+}
+
+function pressEscape(): void {
+  const from = document.activeElement ?? document;
+  from.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+}
+
+/** How many surfaces system Back would close. */
+export function openModalCount(): number {
+  return backOrder.length;
+}
+
+/** Called whenever a dialog or a sheet opens or closes; returns the undo. */
+export function onModalStackChange(listener: () => void): () => void {
+  stackListeners.add(listener);
+  return () => {
+    stackListeners.delete(listener);
+  };
+}
+
+/** Close what is on top, as an Escape press would: phones have no Escape key. False when nothing
+ *  is open. A surface that refuses Escape stays, and the press is still spent. */
+export function closeTopModal(): boolean {
+  const top = backOrder[backOrder.length - 1];
+  if (!top) return false;
+  top();
+  return true;
+}
+
+/** What system Back does on the screen itself once nothing covers it (go up a folder), newest
+ *  last. Kept apart from `backOrder`: these are steps of a screen, not surfaces over it. */
+const screenSteps: Array<() => void> = [];
+
+/** A step of the screen on show that system Back takes once no surface is open. Returns the undo. */
+export function registerScreenBack(step: () => void): () => void {
+  screenSteps.push(step);
+  stackChanged();
+  return () => {
+    const at = screenSteps.lastIndexOf(step);
+    if (at !== -1) screenSteps.splice(at, 1);
+    stackChanged();
+  };
+}
+
+/** How many presses of system Back the page would take before the history moves. */
+export function backStepCount(): number {
+  return backOrder.length + screenSteps.length;
+}
+
+/** One press of system Back: the top surface first, else the screen's newest step. False when
+ *  neither has anything, and the history should move. */
+export function takeBackStep(): boolean {
+  if (closeTopModal()) return true;
+  const step = screenSteps[screenSteps.length - 1];
+  if (!step) return false;
+  step();
+  return true;
+}
+
+/** A surface that is not modal (a sheet, a menu, a drawer) but that system Back should close
+ *  first. Returns the undo. Escape stays its own business. */
+export function registerBackDismiss(close: () => void): () => void {
+  backOrder.push(close);
+  stackChanged();
+  return () => {
+    const at = backOrder.lastIndexOf(close);
+    if (at !== -1) backOrder.splice(at, 1);
+    stackChanged();
+  };
+}
 
 export type FocusTrapOptions = {
   /** Called for an Escape press while this is the topmost dialog. Skipped when something inside
@@ -103,6 +180,10 @@ export function activateFocusTrap(
 ): () => void {
   const id = Symbol("focus-trap");
   stack.push(id);
+  // System Back on a phone closes it the way Escape does.
+  const back = () => pressEscape();
+  backOrder.push(back);
+  stackChanged();
   const handler = (e: KeyboardEvent) => {
     if (stack[stack.length - 1] !== id) return;
     if (e.key === "Escape") {
@@ -117,6 +198,9 @@ export function activateFocusTrap(
     target.removeEventListener("keydown", handler);
     const at = stack.indexOf(id);
     if (at !== -1) stack.splice(at, 1);
+    const inOrder = backOrder.lastIndexOf(back);
+    if (inOrder !== -1) backOrder.splice(inOrder, 1);
+    stackChanged();
   };
 }
 

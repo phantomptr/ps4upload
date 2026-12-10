@@ -13,14 +13,19 @@
 //   Other banners       Callout        tone error | warn | success | info (SuccessCard and
 //                                      WarningCard are shorthands).
 //   Still loading       Spinner        inside the busy region (mark it aria-busy). A button that
-//                                      is working: <Button loading>.
+//                                      is working: <Button loading>. A list that is still being
+//                       SkeletonRows   read: placeholder rows in its shape (after a short wait).
 //   A whole screen      SectionErrorBoundary is already around every screen (App.tsx); wrap a card
 //   crashing                           of its own only when it can fail alone (resetKey = what it
 //                                      shows).
 //   Are you sure?       useConfirm()   `const { confirm, dialog } = useConfirm()`, render {dialog},
 //                                      `if (!(await confirm({ title, body, danger, confirmLabel })))
-//                                      return;`. `typeToConfirm` / `checkbox` for big wipes. Never
-//                                      window.confirm (it does nothing in the app's window).
+//                                      return;`. `typeToConfirm` / `checkbox` for big wipes;
+//                                      `choose({ choices })` for one of a few; `cancelAfterMs` when
+//                                      nobody may be there. Never window.confirm (it does nothing in
+//                                      the app's window).
+//   A message / text    useAlert(), usePrompt()  the app's own, never window.alert / prompt.
+//   Android's Back      useBackDismiss(open, close) on a menu or sheet that is not a Dialog.
 //   Other modals        Dialog         title + content; focus trap, Escape, scroll lock built in.
 //   Speed / time left   RateFigures    `<RateFigures id={job.id} done={bytes} total={total} />`
 //                                      ("12 MiB/s · 3 min left", "Stalled"); lib/useRateEta for the
@@ -36,7 +41,16 @@ export { Badge, type BadgeProps, type BadgeTone } from "./Badge";
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from "./Button";
 export { Callout, type CalloutProps, type CalloutTone } from "./Callout";
 export { Card, PageHeader, StatusDot } from "./Card";
-export { useConfirm, type ConfirmOptions, type ConfirmResult } from "./ConfirmDialog";
+export {
+  useAlert,
+  useConfirm,
+  usePrompt,
+  type AlertOptions,
+  type ConfirmChoice,
+  type ConfirmOptions,
+  type ConfirmResult,
+  type PromptOptions,
+} from "./ConfirmDialog";
 export { Dialog } from "./Dialog";
 export { EmptyState, type EmptyStateProps } from "./EmptyState";
 export { ErrorCard, SuccessCard, WarningCard, type ErrorCardProps } from "./ErrorCard";
@@ -44,6 +58,7 @@ export { RootErrorBoundary, SectionErrorBoundary } from "./ErrorBoundary";
 export { OverflowMenu, type OverflowMenuItem, type OverflowMenuProps } from "./OverflowMenu";
 export { RateFigures } from "./RateFigures";
 export { SegmentedControl, type Segment, type SegmentedControlProps } from "./SegmentedControl";
+export { Skeleton, SkeletonRows } from "./Skeleton";
 export { SkipNav } from "./SkipNav";
 export { Spinner, type SpinnerProps } from "./Spinner";
 export { Tabs, tabId, type Tab, type TabsProps } from "./Tabs";

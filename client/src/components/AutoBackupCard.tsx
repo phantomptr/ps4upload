@@ -15,17 +15,14 @@ import { isDesktopApp, pickSaveFolder } from "../lib/desktop";
 import { errorText, plainText } from "../lib/errorText";
 import { logAction } from "../lib/appLog";
 import { useLangStore, useTr } from "../state/lang";
+import { formatDate } from "../lib/formatDate";
 
 const POLL_MS = 5000;
 const fieldClass =
   "min-h-10 rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm";
 
 function when(ms: number, lang: string): string {
-  try {
-    return new Date(ms).toLocaleString(lang, { dateStyle: "medium", timeStyle: "short" });
-  } catch {
-    return new Date(ms).toLocaleString();
-  }
+  return formatDate(ms, "datetime", lang);
 }
 
 /** The engine's automatic save backups, for the selected PS4. */

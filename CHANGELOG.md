@@ -22,6 +22,32 @@ What's new in PS4Upload, written for humans.
   Size column shows folders too; a "What takes space?" scan fills them in as well.
 - **About this PS4.** Hardware shows the system software, processor, memory and how long the PS4
   has been on (with the new helper). Not tried on a PS4 yet.
+- **Checked like the apps run it.** The browser tests now also run the app under the desktop and
+  phone apps' security policy, and check phone layouts: nothing scrolls sideways, buttons are big
+  enough to tap, and long German and Russian labels are not cut.
+- **Open .pkg files with PS4Upload** (double-click or Open with): Install opens with the package's
+  checks. Opening the app again brings back the open window, and ps4upload:// links open a screen
+  (ps4upload://install?url=<a .pkg link> opens Install with it). Not tested on every system yet.
+- **A PS4 at a new address.** When your PS4 stops answering because the router gave it another
+  address, a banner offers to switch to the new one (it has to have been found once on Connection).
+  Not tested on a PS4 yet.
+- **Back on Android** closes an open dialog, menu or list before it changes the screen. Lists show
+  placeholder rows while they load. Not tested on a phone yet.
+- **Help is one screen** with FAQ, About and What's new as tabs. **Connection** has a Health Check
+  tab (the problem checks, the network check and the speed test, moved from Hardware). **Volumes**
+  lists the PS4's drives and ejects a USB drive, and **Console backup** is its own screen.
+- **Screens keep their place.** The last few screens you used stay as you left them (what you typed,
+  the tab, the scroll), and each PS4 goes back to the screen you last used with it.
+- **Updates and dates.** Settings › Updates can offer a skipped version again; closing the
+  "helper is out of date" prompt is remembered for that PS4 and helper version after a restart;
+  dates and times follow the app's language instead of the computer's.
+- **Engine not answering.** The red banner no longer shows while the app is still starting or
+  after one slow answer, and the desktop app has a Restart engine button next to Check again.
+- **The bell keeps its notifications** between starts: jobs that ended, a newer version, a PS4
+  helper that doesn't match the app. Remove one, Clear all, or open See all; Settings ›
+  Notifications sets how many days they are kept (30 unless you change it).
+- **Messages in the corner** wait their turn: at most three show at once and none is lost; a
+  failed job's message stays a little longer than a finished one's.
 - **Rest mode, restart and turn off** no longer say "connection lost" when they worked: the PS4
   closes the connection as it goes.
 - **Windows and messages like PS5Upload's.** Every window has a close button in its title bar,
@@ -32,6 +58,18 @@ What's new in PS4Upload, written for humans.
   every boot, so you no longer send it. Cheats you add also go where nexHEN reads them, and
   nexHEN is in the payload catalog (its PS4 build).
 - **Helper sent** and other success notes now go away by themselves after a moment.
+- **Play.** The Remote Play screen is now called Play, in the sidebar, on phones and in TV mode.
+- **Play settings in one place.** Picture, Sound and Controls are tabs of one Settings drawer:
+  quality, picture size and colour, volume, microphone, controller and mouse, and the keys. The
+  game gets no presses while it is open.
+- **When a stream ends by itself**, Play says what ended it and has a Start again button.
+- **On-screen controller.** On a phone or tablet with no controller connected, Play draws a
+  controller over the picture (sticks, buttons, triggers, touch pad). Settings › Controls sets
+  when it shows, its size and how see-through it is. The stream bar also has a PS button.
+- **Choose your keys.** Settings › Controls lists what each keyboard key does on the controller,
+  and Set key changes it. Reset to defaults puts the usual keys back.
+- **Record a clip.** Record a clip on the stream bar records the picture and sound on this
+  computer and saves them as a video file when you stop (at most 10 minutes per clip).
 
 - **Saves on a USB drive.** Saves lists the saves on a USB drive plugged into the PS4 (the layout
   the PS4's own Copy to USB uses), restores one, and copies a game's saves onto the drive.

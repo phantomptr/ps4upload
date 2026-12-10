@@ -106,6 +106,7 @@ import {
 } from "./files/filesView";
 import { SelectionBar, type SelectionAction } from "./files/SelectionBar";
 import { useFolderSizes } from "../lib/useFolderSizes";
+import { formatDate } from "../lib/formatDate";
 
 const PAGE = 200;
 const JOB_POLL_MS = 700;
@@ -806,11 +807,7 @@ function Browser({ addr }: { addr: string }) {
   };
   const dateFmt = (mtime: number) => {
     if (!mtime) return "";
-    try {
-      return new Date(mtime * 1000).toLocaleString(lang, { dateStyle: "medium", timeStyle: "short" });
-    } catch {
-      return new Date(mtime * 1000).toLocaleString();
-    }
+    return formatDate(mtime * 1000, "datetime", lang);
   };
 
   const ps4Pane = (

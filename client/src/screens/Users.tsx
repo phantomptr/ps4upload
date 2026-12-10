@@ -12,7 +12,6 @@ import {
   type Ps4User,
 } from "../api/engine";
 import { Button, ErrorCard, Spinner } from "../components";
-import { ConsoleBackup } from "../components/ConsoleBackup";
 import { NpSigninCard } from "../components/NpSignin";
 import { AvatarBackups, UserActions } from "../components/UserManage";
 import { Card, PageHeader } from "../components/Card";
@@ -27,6 +26,7 @@ import { userInfoFileName, userInfoText } from "../lib/userInfo";
 import { saveTextFile } from "../lib/desktop";
 import { useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
+import { formatDate } from "../lib/formatDate";
 
 const fieldClass =
   "min-h-10 w-full rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm placeholder:text-[var(--color-muted)]";
@@ -43,7 +43,12 @@ export default function Users() {
           <ConsoleLine name={ps4.name} addr={ps4.addr} />
           <UsersView key={ps4.addr} ps4={ps4} />
           <UserInfoBackup key={`i-${ps4.addr}`} ps4={ps4} />
-          <ConsoleBackup key={`b-${ps4.addr}`} addr={ps4.addr} />
+          <p className="text-sm text-[var(--color-muted)]">
+            {tr("users_backup_moved")}{" "}
+            <Link to="/console-backup" className="font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline">
+              {tr("nav_console_backup")}
+            </Link>
+          </p>
         </>
       ) : (
         <NeedConsole />
@@ -196,7 +201,7 @@ function UsersView({ ps4 }: { ps4: SavedConsole }) {
                 <div className="min-w-0 flex-1">
                   <p>
                     {b.user || tr("users_slot", { slot: b.slot })} ·{" "}
-                    {b.takenUnixMs > 0 ? new Date(b.takenUnixMs).toLocaleString() : ""}
+                    {b.takenUnixMs > 0 ? formatDate(b.takenUnixMs) : ""}
                   </p>
                   <p className="font-mono text-xs text-[var(--color-muted)]" dir="ltr">
                     {b.before.accountId ?? "—"} → {b.accountIdWritten}
