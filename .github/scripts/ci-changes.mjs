@@ -76,6 +76,8 @@ export const RULES = [
   { pattern: "apps/play/supporters.json", lanes: ["play", "engine"] },
   { pattern: "apps/play/tools/ps4-build.sh", lanes: ["play", "engine"] },
   { pattern: "client/src/lib/support.ts", lanes: ["client", "desktop", "engine"] },
+  // room_seal.rs checks that the app seals a knock with the label the engine opens.
+  { pattern: "client/src/lib/room/knock.ts", lanes: ["client", "desktop", "engine"] },
   // The console app: its own Makefile, Docker image and host tests.
   { pattern: "apps/play/**", lanes: ["play"] },
   // The PS4 package writer packs the app's PS4 build (bin ps4-app-pkg).
