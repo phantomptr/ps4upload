@@ -187,7 +187,9 @@ fn env_says_yes(value: Option<&str>) -> bool {
 
 /// The saved switch; a missing or unreadable file is the default, full access.
 fn load(file: &Path) -> bool {
-    match crate::settings_store::read(file, &crate::settings_store::AGENT_ACCESS) {
+    // Plain file, no schema version: an older engine must still read the owner's read-only
+    // choice (it rejects unknown keys and would fall back to full access).
+    match std::fs::read(file) {
         Ok(bytes) => match serde_json::from_slice::<Saved>(&bytes) {
             Ok(saved) => saved.read_only,
             Err(e) => {
@@ -207,7 +209,7 @@ fn load(file: &Path) -> bool {
 /// Written whole through a temporary file, so a crash never leaves half of it.
 fn save(file: &Path, read_only: bool) -> std::io::Result<()> {
     let bytes = serde_json::to_vec(&Saved { read_only }).map_err(std::io::Error::other)?;
-    crate::settings_store::write(file, &crate::settings_store::AGENT_ACCESS, &bytes)
+    crate::settings_store::write_atomic(file, &bytes)
 }
 
 /// `GET /api/mcp/access`: what is in force, the app's switch, and whether the environment locks it.
