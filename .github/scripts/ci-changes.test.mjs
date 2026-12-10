@@ -54,6 +54,11 @@ test("engine: engine and desktop (the Tauri app links the engine crates); payloa
   assert.deepEqual(on(["payload/src/main.c", "payload/tests/test_paths.c"]), ["payload"]);
 });
 
+test("the Play Together hub: its own lane only (nothing else links it)", () => {
+  assert.deepEqual(on(["engine/crates/ps4upload-hub/src/rooms.rs", "engine/crates/ps4upload-hub/fly.toml"]), ["hub"]);
+  assert.equal(JOB_LANES.hub, "hub");
+});
+
 test("what every build reads runs everything", () => {
   for (const f of [
     ".github/workflows/ci.yml",
