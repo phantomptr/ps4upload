@@ -649,9 +649,7 @@ mod tests {
         std::fs::create_dir_all(tmp.join("app-Inbox")).unwrap();
         std::fs::write(tmp.join("app-Inbox/queued.pkg"), b"x").unwrap();
         std::fs::write(tmp.join("app-Inbox/old.pkg"), b"x").unwrap();
-        let item = |status: &str, key: &str, path: PathBuf| {
-            serde_json::json!({ "id": status, "status": status, "request": { key: path } })
-        };
+        let item = |status: &str, key: &str, path: PathBuf| serde_json::json!({ "id": status, "status": status, "request": { key: path } });
         let queue = base.join("engine-queue.json");
         let stored = serde_json::json!({ "version": 1, "items": [
             item("queued", "src", root.join("waiting/g.pkg")),
