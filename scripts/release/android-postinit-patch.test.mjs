@@ -117,9 +117,9 @@ test("MainActivity pins the text size and asks for the local network at launch",
   try {
     patch(root);
     const kt = readFileSync(p.activity, "utf8");
-    assert.ok(kt.startsWith("// ps4upload-patch-rev: 3\n"));
+    assert.ok(kt.startsWith("// ps4upload-patch-rev: 4\n"));
     assert.equal(count(kt, "webView.settings.textZoom = 100"), 1);
-    assert.match(kt, /super\.onCreate\(savedInstanceState\)\n {4}requestLocalNetwork\(\)\n/);
+    assert.match(kt, /super\.onCreate\(savedInstanceState\)\n {4}(padsWatch\(\)\n {4})?requestLocalNetwork\(\)\n/);
     assert.equal(count(kt, "private fun requestLocalNetwork(openSettings: Boolean = false)"), 1);
     assert.match(kt, /SDK_INT < 37 \|\|/);
     // The page can see that it is blocked, and ask again.
@@ -143,6 +143,52 @@ test("MainActivity pins the text size and asks for the local network at launch",
     assert.match(updater, /File\(ctx\.cacheDir, "updates"\)/);
     const rust = readFileSync(join(repo, "client/src-tauri/src/update_android.rs"), "utf8");
     assert.match(rust, /\.app_cache_dir\(\)[\s\S]{0,80}\.join\("updates"\)/);
+  } finally {
+    done();
+  }
+});
+
+test("work goes on in the background: the service, its permissions, and Rust's calls into it", () => {
+  const [root, p, done] = project();
+  try {
+    patch(root);
+    const manifest = readFileSync(p.manifest, "utf8");
+    // CHANGE_WIFI_MULTICAST_STATE: Android refuses the connectedDevice type without one like it.
+    for (const name of ["FOREGROUND_SERVICE", "FOREGROUND_SERVICE_CONNECTED_DEVICE", "FOREGROUND_SERVICE_DATA_SYNC", "CHANGE_WIFI_MULTICAST_STATE", "WAKE_LOCK"]) {
+      assert.equal(count(manifest, `<uses-permission android:name="android.permission.${name}" />`), 1, name);
+    }
+    assert.match(manifest, /<service android:name="\.TransferService" android:exported="false"\n\s*android:foregroundServiceType="connectedDevice\|dataSync" \/>/);
+    const service = readFileSync(join(p.activity, "../TransferService.kt"), "utf8");
+    const rust = readFileSync(join(repo, "client/src-tauri/src/android_bg.rs"), "utf8");
+    const calls = [...rust.matchAll(/class,\s*"(\w+)",\s*"\((.*?)\)V"/gs)];
+    assert.deepEqual(calls.map((c) => c[1]).sort(), ["start", "stop", "update"]);
+    const jvm = { Context: "Landroid/content/Context;", String: "Ljava/lang/String;", Int: "I" };
+    for (const [, name, signature] of calls) {
+      const args = service.match(new RegExp(`@JvmStatic\\s+fun ${name}\\(([^)]*)\\)`))[1];
+      assert.equal(args.split(",").map((a) => jvm[a.split(":")[1].trim()]).join(""), signature, name);
+    }
+    const keep = readFileSync(join(root, "client/src-tauri/gen/android/app/ps4upload-transfer.pro"), "utf8");
+    assert.match(keep, /-keep class com\.phantomptr\.ps4upload\.TransferService \{ \*; \}/);
+    assert.equal(count(readFileSync(p.activity, "utf8"), "TransferService.retryIfNeeded(this)"), 1);
+  } finally {
+    done();
+  }
+});
+
+test("the page gets the screen's edges and the controllers, under the names it uses", () => {
+  const [root, p, done] = project();
+  try {
+    patch(root);
+    const kt = readFileSync(p.activity, "utf8");
+    const page = (f) => readFileSync(join(repo, "client/src/lib", f), "utf8");
+    assert.equal(count(kt, '}, "PS4UploadInsets")'), 1);
+    assert.equal(count(kt, '}, "PS4UploadPad")'), 1);
+    assert.ok(kt.includes("new Event('ps4upload-insets')") && page("androidInsets.ts").includes('"ps4upload-insets"'));
+    assert.ok(kt.includes("window.__ps4uNativePad(") && page("nativePad.ts").includes("window.__ps4uNativePad ="));
+    assert.ok(kt.includes("window.__ps4uPadTouch(") && page("androidPadTouch.ts").includes("window.__ps4uPadTouch ="));
+    assert.ok(page("androidPadBridge.ts").includes("PS4UploadPad"));
+    assert.equal(count(readFileSync(p.manifest, "utf8"), 'android:windowSoftInputMode="adjustResize"'), 1);
+    assert.equal(count(kt, "{"), count(kt, "}"));
   } finally {
     done();
   }
@@ -204,7 +250,7 @@ test("patching twice changes nothing, and an older patch starts again from the t
     assert.equal(readFileSync(p.manifest, "utf8"), once.manifest);
     assert.equal(readFileSync(p.props, "utf8"), once.props);
     // What an older revision of the script left behind.
-    writeFileSync(p.activity, once.kt.replace("ps4upload-patch-rev: 3", "ps4upload-patch-rev: 1").replace("textZoom = 100", "textZoom = 90"));
+    writeFileSync(p.activity, once.kt.replace("ps4upload-patch-rev: 4", "ps4upload-patch-rev: 1").replace("textZoom = 100", "textZoom = 90"));
     patch(root);
     assert.equal(readFileSync(p.activity, "utf8"), once.kt);
   } finally {

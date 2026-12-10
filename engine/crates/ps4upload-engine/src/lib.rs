@@ -34,6 +34,7 @@ pub mod api;
 mod app_icon;
 pub mod archives;
 pub mod audit;
+pub mod background;
 pub mod browser_upload;
 pub mod bugreport;
 pub mod captures;

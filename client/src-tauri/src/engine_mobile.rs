@@ -16,7 +16,7 @@ use std::sync::{Mutex, OnceLock};
 use tauri::async_runtime::JoinHandle;
 use tauri::{AppHandle, Manager};
 
-use crate::engine_probe::{probe, ENGINE_HOST, ENGINE_PORT};
+use crate::engine_probe::{version_on, ENGINE_HOST, ENGINE_PORT};
 
 /// The engine's state, made once per process: a second start (Android can run setup again when
 /// its Activity is recreated) reuses it.
@@ -33,6 +33,8 @@ pub fn start(app: &AppHandle) {
             ps4upload_engine::AppState::from_env()
         })
         .clone();
+    #[cfg(target_os = "android")]
+    crate::bg_activity::spawn(app, state.clone());
     let Ok(mut server) = SERVER.lock() else {
         return;
     };
@@ -45,7 +47,7 @@ pub fn start(app: &AppHandle) {
 /// Back in front: if the engine no longer answers, stop what is left of its server and serve
 /// again.
 pub async fn check_listener(app: AppHandle) {
-    if probe().await {
+    if version_on(ENGINE_PORT).await.is_some() {
         return;
     }
     eprintln!("[engine] not answering after the app came back: serving again");

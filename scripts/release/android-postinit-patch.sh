@@ -46,6 +46,22 @@
 #    its banner (icons/android/drawable-xhdpi/tv_banner.png). The page asks PS4UploadTv.isTv()
 #    to turn TV mode on by itself and to move focus with the remote (client/src/lib/tvNav.ts);
 #    PS4UploadTv.leave() puts the app in the background from TV mode's home.
+#
+# 10) Work in the background. Android freezes an app that is not on screen, and the engine runs
+#     inside this one, so an upload stopped when the person switched apps. TransferService.kt, a
+#     foreground service, keeps the app running while something is under way; Rust
+#     (client/src-tauri/src/bg_activity.rs, android_bg.rs) starts, updates and stops it. Its
+#     permissions, its manifest entry and R8's keep rules.
+#
+# 11) The status bar's, navigation bar's, cutout's and keyboard's sizes to the page
+#     (PS4UploadInsets, client/src/lib/androidInsets.ts): the WebView reports only part of them,
+#     so the tab bar sat under the navigation bar and the keyboard covered the field being typed in.
+#
+# 12) Controllers to the page (PS4UploadPad, client/src/lib/nativePad.ts): a controller the
+#     WebView does not deliver, and no Back or Home from its buttons while a game is played.
+#
+# A WebView renderer crash is handled in wry's generated RustWebViewClient, which this script
+# cannot patch (it is written during the Rust build): see client/.cargo/config.toml.
 
 set -euo pipefail
 
@@ -140,7 +156,7 @@ fi
 # template and is patched again.
 python3 - "$mainactivity" <<'PY'
 import sys
-REV = "// ps4upload-patch-rev: 3\n"
+REV = "// ps4upload-patch-rev: 4\n"
 TEMPLATE = """package com.phantomptr.ps4upload
 
 import android.os.Bundle
@@ -412,5 +428,485 @@ open(path, "w", encoding="utf-8").write(src)
 print("patched MainActivity.kt to expose PS4UploadTv")
 PY
 fi
+
+# --- (10) work in the background: TransferService ------------------------------
+# connectedDevice needs one of a short list of permissions besides its own, or Android refuses
+# the type: CHANGE_WIFI_MULTICAST_STATE, which never asks the person anything, is one.
+cp "$root/scripts/release/android/TransferService.kt" "$(dirname "$mainactivity")/TransferService.kt"
+echo "copied TransferService.kt"
+
+# R8 would rename or drop the static methods only Rust calls (over JNI).
+cat >"$root/client/src-tauri/gen/android/app/ps4upload-transfer.pro" <<'PRO'
+# TransferService is driven from Rust over JNI (android_bg.rs); keep its names.
+-keep class com.phantomptr.ps4upload.TransferService { *; }
+-keep class com.phantomptr.ps4upload.TransferService$Companion { *; }
+PRO
+echo "wrote ps4upload-transfer.pro"
+
+python3 - "$manifest" <<'PY'
+import re, sys
+path = sys.argv[1]
+src = open(path, encoding="utf-8").read()
+perms = [
+    "android.permission.FOREGROUND_SERVICE",
+    "android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE",
+    "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
+    "android.permission.CHANGE_WIFI_MULTICAST_STATE",
+    "android.permission.WAKE_LOCK",
+]
+# The whole attribute: FOREGROUND_SERVICE is a prefix of the typed ones.
+missing = [p for p in perms if f'android:name="{p}"' not in src]
+if missing:
+    block = "".join(f'\n    <uses-permission android:name="{p}" />' for p in missing)
+    new = re.sub(r"(<manifest\b[^>]*>)", lambda m: m.group(1) + block, src, count=1)
+    if new == src:
+        sys.exit("::error::could not find <manifest> tag to add the service permissions")
+    src = new
+    print("added permissions:", ", ".join(missing))
+if ".TransferService" not in src:
+    service = ('        <service android:name=".TransferService" android:exported="false"\n'
+               '            android:foregroundServiceType="connectedDevice|dataSync" />\n')
+    new = src.replace("    </application>", service + "    </application>", 1)
+    if new == src:
+        sys.exit("::error::could not find </application> to declare TransferService")
+    src = new
+    print("declared TransferService")
+# adjustResize: with it Android reports the keyboard's height on every version (step 11).
+m = re.search(r'<activity\b[^>]*android:name="\.MainActivity"[^>]*>', src, re.S)
+if not m:
+    sys.exit("::error::MainActivity <activity> not found in AndroidManifest.xml")
+if "android:windowSoftInputMode=" not in m.group(0):
+    tag = m.group(0).replace("<activity", '<activity\n            android:windowSoftInputMode="adjustResize"', 1)
+    src = src.replace(m.group(0), tag, 1)
+    print("MainActivity: adjustResize")
+open(path, "w", encoding="utf-8").write(src)
+PY
+
+# --- (11) hand the page the system bar and cutout insets ---------------
+# The app draws edge-to-edge (enableEdgeToEdge), and the CSS pads the shell with the safe area.
+# Android WebView does not report all of it there: measured in the app on the emulator
+# (Chrome 134), safe-area-inset-top was 49px but safe-area-inset-bottom was 0px, so the bottom
+# tab bar sat under the gesture bar and its labels were covered. That is a cutout-only reading:
+# a device with no cutout would get top 0 as well, and a 3-button nav bar on the side of a phone
+# held sideways is not reported at all. Expose the real insets through a JS interface the page
+# reads; index.css takes the larger of the two on each side.
+#
+# Never install an insets listener on the WebView: it replaces the WebView's
+# own, and that is what computes the (correct) top inset. Idempotent via the
+# interface name.
+if [ -n "$mainactivity" ]; then
+  python3 - "$mainactivity" <<'PY'
+import sys
+path = sys.argv[1]
+src = open(path, encoding="utf-8").read()
+if "PS4UploadInsets" in src:
+    print("MainActivity.kt already exposes PS4UploadInsets, skipping")
+    sys.exit(0)
+anchor = "    super.onWebViewCreate(webView)\n"
+if anchor not in src:
+    sys.exit("::error::onWebViewCreate not found in MainActivity.kt (step 3 must run first)")
+hook = anchor + '''    // WebView reports only part of the safe area (measured: top 49px, bottom
+    // 0px), so give the page the real values: "top,right,bottom,left,keyboard".
+    webView.addJavascriptInterface(object {
+      @android.webkit.JavascriptInterface
+      fun systemInsetsPx(): String = systemInsetsPx
+    }, "PS4UploadInsets")
+    // Read the insets from the window root on each layout rather than
+    // installing an insets listener on the WebView. A listener REPLACES the
+    // WebView's own, which is what computes its safe-area-inset-top: the first
+    // version of this did that and the header slid under the status bar
+    // (measured top inset 49px -> 0px), even with the default handling
+    // re-invoked. A layout observer changes nothing about inset dispatch.
+    val root = window.decorView
+    root.viewTreeObserver.addOnGlobalLayoutListener {
+      val insets = androidx.core.view.ViewCompat.getRootWindowInsets(root)
+        ?: return@addOnGlobalLayoutListener
+      val type = androidx.core.view.WindowInsetsCompat.Type.systemBars() or
+        androidx.core.view.WindowInsetsCompat.Type.displayCutout()
+      val i = insets.getInsets(type)
+      // Edge-to-edge, Android does not resize anything for the keyboard (measured on Android 16,
+      // WebView 134: the page stayed 997 px tall with a 336 px keyboard over a field low on
+      // Settings). Shrink the WebView's parent: the page gets a real resize, which is what the
+      // viewport meta (interactive-widget=resizes-content) and appMain's scroll-into-view expect.
+      val ime = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime()).bottom
+      val content = findViewById<android.view.View>(android.R.id.content)
+      if (content.paddingBottom != ime) content.setPadding(0, 0, 0, ime)
+      // The keyboard covers the navigation bar.
+      val bottom = if (ime > 0) 0 else i.bottom
+      val now = "${i.top},${i.right},$bottom,${i.left},$ime"
+      if (now != systemInsetsPx) {
+        systemInsetsPx = now
+        webView.evaluateJavascript(
+          "window.dispatchEvent(new Event('ps4upload-insets'))", null)
+      }
+    }
+'''
+src = src.replace(anchor, hook, 1)
+field = '''
+  // System bars and cutout in physical pixels, "top,right,bottom,left,keyboard", read by the page
+  // through PS4UploadInsets. Written on the UI thread, read on WebView's binder thread.
+  @Volatile private var systemInsetsPx: String = "0,0,0,0,0"
+'''
+brace = src.index("{", src.index("class MainActivity"))
+src = src[:brace + 1] + field + src[brace + 1:]
+open(path, "w", encoding="utf-8").write(src)
+print("patched MainActivity.kt to expose the system insets")
+PY
+fi
+
+# --- (12) controllers to the page --------------------------------------
+# Remote Play reads controllers through the Gamepad API. Android WebView does
+# not always deliver them to the page (it depends on the WebView version and on
+# focus), so MainActivity also forwards each controller's keys and stick moves, in
+# the W3C standard layout, to window.__ps4uNativePad under its own slot; the page uses
+# that only when navigator.getGamepads() shows no controller (client/src/lib/nativePad.ts),
+# so a controller is never read twice. A controller that goes away is reported with
+# connected:false: without it the page kept its last state as a live, held-down controller.
+#
+# All of this runs only while the page says a stream or a controller screen is up, through
+# PS4UploadPad.setActive (client/src/lib/androidPadBridge.ts). Then pad keys also count as
+# handled: left unhandled, Android's default key map turns ○ (BUTTON_B) into Back, PS
+# (BUTTON_MODE) into Home and A/Start into D-pad centre (Generic.kcm), and a pad that is not
+# being used for a game keeps those. Events still go on to the WebView. Idempotent via the
+# function name.
+if [ -n "$mainactivity" ]; then
+  python3 - "$mainactivity" <<'PY'
+import sys
+path = sys.argv[1]
+src = open(path, encoding="utf-8").read()
+if "__ps4uNativePad" in src:
+    print("MainActivity.kt already forwards controllers, skipping")
+    sys.exit(0)
+anchor = "    super.onWebViewCreate(webView)\n"
+create_anchor = "    super.onCreate(savedInstanceState)\n"
+if anchor not in src or create_anchor not in src:
+    sys.exit("::error::onCreate/onWebViewCreate not found in MainActivity.kt (step 3 must run first)")
+src = src.replace(create_anchor, create_anchor + "    padsWatch()\n", 1)
+src = src.replace(anchor, anchor + '''    padWebView = webView
+    webView.addJavascriptInterface(object {
+      @android.webkit.JavascriptInterface
+      fun setActive(active: Boolean) { runOnUiThread { setPadsActive(active) } }
+    }, "PS4UploadPad")
+    // The controller's touchpad while the app holds the pointer (padCaptureUpdate).
+    if (android.os.Build.VERSION.SDK_INT >= 26) {
+      webView.setOnCapturedPointerListener { _, event -> padTouchEvent(event) }
+    }
+''', 1)
+members = '''
+  // Controllers forwarded to the page (step 12 of android-postinit-patch.sh). UI thread only.
+  private var padWebView: android.webkit.WebView? = null
+  private var padsActive = false
+  private val pads = HashMap<Int, Pad>()
+
+  private class Pad(val slot: Int, device: android.view.InputDevice?) {
+    val name: String = device?.name ?: "Controller"
+    val buttons = FloatArray(17)
+    val axes = FloatArray(4)
+    // Only an axis the device has may write its button: a pad that reports the D-pad or L2/R2 as
+    // keys has no such axis, and reading the missing axis as 0 released them on every stick move.
+    private fun has(device: android.view.InputDevice?, axis: Int) = device?.getMotionRange(axis) != null
+    val axisL2 = device.let {
+      has(it, android.view.MotionEvent.AXIS_LTRIGGER) || has(it, android.view.MotionEvent.AXIS_BRAKE)
+    }
+    val axisR2 = device.let {
+      has(it, android.view.MotionEvent.AXIS_RTRIGGER) || has(it, android.view.MotionEvent.AXIS_GAS)
+    }
+    val axisHat = device.let {
+      has(it, android.view.MotionEvent.AXIS_HAT_X) || has(it, android.view.MotionEvent.AXIS_HAT_Y)
+    }
+  }
+
+  private val padListener = object : android.hardware.input.InputManager.InputDeviceListener {
+    override fun onInputDeviceAdded(deviceId: Int) { padCaptureUpdate() }
+    override fun onInputDeviceChanged(deviceId: Int) { padCaptureUpdate() }
+    override fun onInputDeviceRemoved(deviceId: Int) {
+      padGone(deviceId)
+      padCaptureUpdate()
+    }
+  }
+
+  private fun padsWatch() {
+    (getSystemService(INPUT_SERVICE) as android.hardware.input.InputManager)
+      .registerInputDeviceListener(padListener, android.os.Handler(mainLooper))
+  }
+
+  override fun onDestroy() {
+    (getSystemService(INPUT_SERVICE) as android.hardware.input.InputManager)
+      .unregisterInputDeviceListener(padListener)
+    super.onDestroy()
+  }
+
+  // A controller may have gone while the app was in the background.
+  private fun padsOnResume() {
+    pads.keys.filter { android.view.InputDevice.getDevice(it) == null }.forEach { padGone(it) }
+  }
+
+  private fun padGone(deviceId: Int) {
+    val pad = pads.remove(deviceId) ?: return
+    padWebView?.evaluateJavascript(
+      "window.__ps4uNativePad&&window.__ps4uNativePad({slot:${pad.slot},connected:false})", null)
+  }
+
+  private fun setPadsActive(active: Boolean) {
+    if (active == padsActive) return
+    padsActive = active
+    if (!active) padTouchReset()
+    padCaptureUpdate()
+    // Nothing is tracked while inactive, so what the page holds would go stale.
+    if (!active) pads.keys.toList().forEach { padGone(it) }
+  }
+
+  private fun padFor(deviceId: Int): Pad = pads.getOrPut(deviceId) {
+    var slot = 0
+    while (pads.values.any { it.slot == slot }) slot += 1
+    Pad(slot, android.view.InputDevice.getDevice(deviceId))
+  }
+
+  private fun isPad(source: Int): Boolean =
+    (source and android.view.InputDevice.SOURCE_GAMEPAD) == android.view.InputDevice.SOURCE_GAMEPAD ||
+      (source and android.view.InputDevice.SOURCE_JOYSTICK) == android.view.InputDevice.SOURCE_JOYSTICK
+
+  // W3C standard layout: 0 bottom face, 1 right, 2 left, 3 top, 4/5 shoulders,
+  // 6/7 triggers, 8 select, 9 start, 10/11 stick clicks, 12-15 D-pad, 16 home.
+  private fun padIndex(keyCode: Int): Int = when (keyCode) {
+    android.view.KeyEvent.KEYCODE_BUTTON_A -> 0
+    android.view.KeyEvent.KEYCODE_BUTTON_B -> 1
+    android.view.KeyEvent.KEYCODE_BUTTON_X -> 2
+    android.view.KeyEvent.KEYCODE_BUTTON_Y -> 3
+    android.view.KeyEvent.KEYCODE_BUTTON_L1 -> 4
+    android.view.KeyEvent.KEYCODE_BUTTON_R1 -> 5
+    android.view.KeyEvent.KEYCODE_BUTTON_L2 -> 6
+    android.view.KeyEvent.KEYCODE_BUTTON_R2 -> 7
+    android.view.KeyEvent.KEYCODE_BUTTON_SELECT -> 8
+    android.view.KeyEvent.KEYCODE_BUTTON_START -> 9
+    android.view.KeyEvent.KEYCODE_BUTTON_THUMBL -> 10
+    android.view.KeyEvent.KEYCODE_BUTTON_THUMBR -> 11
+    android.view.KeyEvent.KEYCODE_DPAD_UP -> 12
+    android.view.KeyEvent.KEYCODE_DPAD_DOWN -> 13
+    android.view.KeyEvent.KEYCODE_DPAD_LEFT -> 14
+    android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> 15
+    android.view.KeyEvent.KEYCODE_BUTTON_MODE -> 16
+    else -> -1
+  }
+
+  private fun sendPad(pad: Pad) {
+    val w = padWebView ?: return
+    val name = org.json.JSONObject.quote(pad.name)
+    val b = pad.buttons.joinToString(",")
+    val a = pad.axes.joinToString(",")
+    w.evaluateJavascript(
+      "window.__ps4uNativePad&&window.__ps4uNativePad({id:$name,slot:${pad.slot},buttons:[$b],axes:[$a]})", null)
+  }
+
+  override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+    // A pad key the page did not use comes back from the WebView as Android's fallback for it
+    // (WebViewClient.onUnhandledKeyEvent; measured: BUTTON_B moved the page back here even when
+    // this function answered true for the key itself).
+    if (padsActive && isPad(event.source) && (event.flags and android.view.KeyEvent.FLAG_FALLBACK) != 0) {
+      return true
+    }
+    val i = padIndex(event.keyCode)
+    // A D-pad key from a keyboard or a TV remote is not a controller: only pads count.
+    if (!padsActive || i < 0 || !isPad(event.source)) return super.dispatchKeyEvent(event)
+    if (event.repeatCount == 0) {
+      val pad = padFor(event.deviceId)
+      // L2/R2 on a pad with trigger axes: the axis says how far it is pulled. Its key comes down
+      // early in the pull, and written as 1 it sent a half pull as a full one until the next move.
+      val analog = (i == 6 && pad.axisL2) || (i == 7 && pad.axisR2)
+      if (!analog) {
+        pad.buttons[i] = if (event.action == android.view.KeyEvent.ACTION_DOWN) 1f else 0f
+        sendPad(pad)
+      }
+    }
+    super.dispatchKeyEvent(event)
+    return true
+  }
+
+  override fun dispatchGenericMotionEvent(event: android.view.MotionEvent): Boolean {
+    if (padsActive && isPad(event.source) && event.action == android.view.MotionEvent.ACTION_MOVE) {
+      val pad = padFor(event.deviceId)
+      pad.axes[0] = event.getAxisValue(android.view.MotionEvent.AXIS_X)
+      pad.axes[1] = event.getAxisValue(android.view.MotionEvent.AXIS_Y)
+      pad.axes[2] = event.getAxisValue(android.view.MotionEvent.AXIS_Z)
+      pad.axes[3] = event.getAxisValue(android.view.MotionEvent.AXIS_RZ)
+      // Triggers: their own axes, or brake/gas on some pads.
+      if (pad.axisL2) {
+        pad.buttons[6] = maxOf(event.getAxisValue(android.view.MotionEvent.AXIS_LTRIGGER),
+          event.getAxisValue(android.view.MotionEvent.AXIS_BRAKE))
+      }
+      if (pad.axisR2) {
+        pad.buttons[7] = maxOf(event.getAxisValue(android.view.MotionEvent.AXIS_RTRIGGER),
+          event.getAxisValue(android.view.MotionEvent.AXIS_GAS))
+      }
+      // The D-pad as a hat, as most Bluetooth pads report it.
+      if (pad.axisHat) {
+        val hx = event.getAxisValue(android.view.MotionEvent.AXIS_HAT_X)
+        val hy = event.getAxisValue(android.view.MotionEvent.AXIS_HAT_Y)
+        pad.buttons[12] = if (hy < -0.5f) 1f else 0f
+        pad.buttons[13] = if (hy > 0.5f) 1f else 0f
+        pad.buttons[14] = if (hx < -0.5f) 1f else 0f
+        pad.buttons[15] = if (hx > 0.5f) 1f else 0f
+      }
+      sendPad(pad)
+    }
+    if (padTouchEvent(event)) return true
+    return super.dispatchGenericMotionEvent(event)
+  }
+
+  // A PlayStation controller's touchpad (DualShock 4, DualSense) is a device of its own on
+  // Android, a touchpad or mouse rather than part of the pad, so it never comes as pad input.
+  // While pads are forwarded, everything it sends goes to the page as the controller's touchpad
+  // (window.__ps4uPadTouch, lib/androidPadTouch.ts) and is never also a click, a cursor move or a
+  // mouse capture on the page (#1095): its press as {click}, and the fingers on it as
+  // {fingers:[{id,x,y}]} (x and y 0-1 across and down the pad, at most two) where Android says
+  // where they are. Android says that only while the app holds the pointer (View
+  // requestPointerCapture, Android 8+): otherwise the pad drives a cursor and gives no fingers.
+  // So the app holds it while pads are forwarded and the controller's touchpad is the only
+  // mouse or touchpad connected (a real mouse stays a mouse). Where none of this arrives, the
+  // touchpad does what it did before.
+  private var padTouchDown = false
+  private var padFingers = "[]"
+  private var padCaptured = false
+
+  private fun padTouchJs(body: String) {
+    padWebView?.evaluateJavascript("window.__ps4uPadTouch&&window.__ps4uPadTouch($body)", null)
+  }
+
+  private fun padTouchReset() {
+    if (padTouchDown) {
+      padTouchDown = false
+      padTouchJs("{click:false}")
+    }
+    if (padFingers != "[]") {
+      padFingers = "[]"
+      padTouchJs("{fingers:[]}")
+    }
+  }
+
+  private fun hasSource(sources: Int, source: Int) = (sources and source) == source
+
+  private fun padPointerSource(sources: Int): Boolean =
+    hasSource(sources, android.view.InputDevice.SOURCE_TOUCHPAD) ||
+      hasSource(sources, android.view.InputDevice.SOURCE_MOUSE) ||
+      hasSource(sources, android.view.InputDevice.SOURCE_MOUSE_RELATIVE) ||
+      hasSource(sources, android.view.InputDevice.SOURCE_TOUCH_NAVIGATION)
+
+  private val sonyVendor = 0x054c
+
+  // The app holds the pointer only when the controller's touchpad is the only pointing device.
+  private fun padCaptureWanted(): Boolean {
+    if (!padsActive || !hasWindowFocus() || padWebView == null) return false
+    var sony = false
+    for (id in android.view.InputDevice.getDeviceIds()) {
+      val d = android.view.InputDevice.getDevice(id) ?: continue
+      if (d.isVirtual) continue
+      val s = d.sources
+      val pointer = hasSource(s, android.view.InputDevice.SOURCE_MOUSE) ||
+        hasSource(s, android.view.InputDevice.SOURCE_TOUCHPAD) ||
+        hasSource(s, android.view.InputDevice.SOURCE_MOUSE_RELATIVE)
+      if (!pointer) continue
+      if (d.vendorId == sonyVendor) sony = true else return false
+    }
+    return sony
+  }
+
+  private fun padCaptureUpdate() {
+    if (android.os.Build.VERSION.SDK_INT < 26) return
+    val w = padWebView ?: return
+    if (padCaptureWanted()) {
+      if (!w.hasPointerCapture()) {
+        // Captured events go to the focused view.
+        w.requestFocus()
+        w.requestPointerCapture()
+      }
+      padCaptured = true
+    } else if (padCaptured) {
+      padCaptured = false
+      if (w.hasPointerCapture()) w.releasePointerCapture()
+    }
+  }
+
+  // Android lets the pointer go when the window loses focus: take it again on the way back.
+  override fun onWindowFocusChanged(hasFocus: Boolean) {
+    super.onWindowFocusChanged(hasFocus)
+    if (!hasFocus) padTouchReset()
+    padCaptureUpdate()
+  }
+
+  private fun padTouchEvent(event: android.view.MotionEvent): Boolean {
+    if (!padsActive) return false
+    val device = event.device ?: return false
+    if (device.vendorId != sonyVendor || isPad(event.source) || !padPointerSource(event.source)) return false
+    val down = (event.buttonState and android.view.MotionEvent.BUTTON_PRIMARY) != 0
+    if (down != padTouchDown) {
+      padTouchDown = down
+      padTouchJs("{click:$down}")
+    }
+    if (hasSource(event.source, android.view.InputDevice.SOURCE_TOUCHPAD) ||
+      hasSource(event.source, android.view.InputDevice.SOURCE_TOUCH_NAVIGATION)) {
+      padTouchFingers(event, device)
+    }
+    return true
+  }
+
+  private fun padTouchFingers(event: android.view.MotionEvent, device: android.view.InputDevice) {
+    val action = event.actionMasked
+    val gone = action == android.view.MotionEvent.ACTION_UP || action == android.view.MotionEvent.ACTION_CANCEL
+    if (!gone && action != android.view.MotionEvent.ACTION_DOWN && action != android.view.MotionEvent.ACTION_MOVE &&
+      action != android.view.MotionEvent.ACTION_POINTER_DOWN && action != android.view.MotionEvent.ACTION_POINTER_UP) return
+    val rx = device.getMotionRange(android.view.MotionEvent.AXIS_X, event.source)
+    val ry = device.getMotionRange(android.view.MotionEvent.AXIS_Y, event.source)
+    if (rx == null || ry == null || rx.range <= 0f || ry.range <= 0f) return
+    val out = StringBuilder("[")
+    var n = 0
+    if (!gone) {
+      for (i in 0 until event.pointerCount) {
+        if (action == android.view.MotionEvent.ACTION_POINTER_UP && i == event.actionIndex) continue
+        if (n == 2) break
+        val x = ((event.getX(i) - rx.min) / rx.range).coerceIn(0f, 1f)
+        val y = ((event.getY(i) - ry.min) / ry.range).coerceIn(0f, 1f)
+        if (n > 0) out.append(',')
+        out.append("{id:").append(event.getPointerId(i)).append(",x:").append(x).append(",y:").append(y).append('}')
+        n += 1
+      }
+    }
+    out.append(']')
+    val fingers = out.toString()
+    if (fingers == padFingers) return
+    padFingers = fingers
+    padTouchJs("{fingers:$fingers}")
+  }
+
+  override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
+    if (padTouchEvent(event)) return true
+    return super.dispatchTouchEvent(event)
+  }
+'''
+brace = src.index("{", src.index("class MainActivity"))
+src = src[:brace + 1] + members + src[brace + 1:]
+open(path, "w", encoding="utf-8").write(src)
+print("patched MainActivity.kt to forward controllers to the page")
+PY
+fi
+
+# The app in front again: bring back a service Android refused or stopped, and drop controllers
+# that went while it was away.
+python3 - "$mainactivity" <<'PY'
+import sys
+path = sys.argv[1]
+src = open(path, encoding="utf-8").read()
+if "retryIfNeeded" in src:
+    sys.exit(0)
+method = '''
+  override fun onResume() {
+    super.onResume()
+    TransferService.retryIfNeeded(this)
+    padsOnResume()
+  }
+'''
+idx = src.rstrip().rfind("}")
+src = src[:idx] + method + src[idx:]
+open(path, "w", encoding="utf-8").write(src)
+PY
 
 echo "android post-init patches applied"

@@ -123,7 +123,7 @@ describe("a controller forwarded by the Android app", () => {
     installNativePad();
     const nav = (pads: Array<Gamepad | null>) => ({ getGamepads: () => pads }) as unknown as Navigator;
     expect(gamepadsOf(nav([null]))).toEqual([null]); // nothing forwarded yet
-    window.__ps5uNativePad!({ id: "Backbone One", buttons: press(0), axes: [0, 0.5, 0, 0] });
+    window.__ps4uNativePad!({ id: "Backbone One", buttons: press(0), axes: [0, 0.5, 0, 0] });
     const [g] = gamepadsOf(nav([null]));
     expect(g?.id).toBe("Backbone One (app)");
     expect(padFromGamepads([g]).buttons).toBe(PadButton.CROSS);
@@ -144,7 +144,7 @@ describe("a controller forwarded by the Android app", () => {
     // Past half way the forwarded button reads as pressed: it still sends how far it is pulled.
     buttons[6] = 0.7;
     buttons[7] = 0.3;
-    window.__ps5uNativePad!({ id: "DualSense", buttons, axes: [0, 0, 0, 0] });
+    window.__ps4uNativePad!({ id: "DualSense", buttons, axes: [0, 0, 0, 0] });
     const p = padFromGamepads(gamepadsOf(nav));
     expect(p.l2).toBe(179);
     expect(p.r2).toBe(77);
@@ -165,7 +165,7 @@ describe("a controller forwarded by the Android app", () => {
       ...pad({ id: "Sony Interactive Entertainment DualSense Wireless Controller", buttons: held(0), axes: [0, -1, 0, 0] }),
       vibrationActuator: rumble,
     } as unknown as Gamepad;
-    const send = window.__ps5uNativePad!;
+    const send = window.__ps4uNativePad!;
     send({ slot: 0, id: "DualSense Wireless Controller", buttons: held(0, 12, 15), axes: [0, 0, 0, 0] });
     const list = gamepadsOf(nav([null, real]));
     expect(list.filter(Boolean)).toHaveLength(1); // never read twice
@@ -193,7 +193,7 @@ describe("a controller forwarded by the Android app", () => {
     const xbox = { ...pad({ id: "Xbox Wireless" }), vibrationActuator: rumble } as unknown as Gamepad;
     const other = pad({ id: "Flight Stick", buttons: held(1) });
     const nav = { getGamepads: () => [xbox, pad({ id: "DualSense" }), other] } as unknown as Navigator;
-    const send = window.__ps5uNativePad!;
+    const send = window.__ps4uNativePad!;
     send({ slot: 0, id: "DualSense", buttons: held(14), axes: [] });
     send({ slot: 1, id: "Xbox Wireless", buttons: held(), axes: [] });
     const list = gamepadsOf(nav);
@@ -215,7 +215,7 @@ describe("a controller forwarded by the Android app", () => {
     vi.stubGlobal("window", { dispatchEvent: (e: Event) => fired.push(e.type) });
     installNativePad();
     const nav = { getGamepads: () => [null] } as unknown as Navigator;
-    const send = window.__ps5uNativePad!;
+    const send = window.__ps4uNativePad!;
     send({ slot: 1, id: "Xbox", connected: true, buttons: press(1), axes: [0, 0, 0, 0] });
     send({ slot: 0, id: "DualSense", connected: true, buttons: press(0), axes: [0, 0, 0, 0] });
     send({ slot: 0, id: "DualSense", connected: true, buttons: press(3), axes: [0, 0, 0, 0] });
