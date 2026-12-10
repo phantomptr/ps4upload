@@ -2775,6 +2775,13 @@ const ru: Translations = {
   rp_replay_save_title: "Сохранить повтор",
   rp_replay_saved: "Повтор сохранён.",
   rp_replay_failed: "Не удалось сохранить повтор: {error}",
+  power_wake_login: "Разбудить и войти",
+  power_wake_login_hint: "Будит PS4 из режима покоя и выполняет вход пользователя, привязанного для дистанционного воспроизведения, без запуска трансляции. Ещё не проверено на PS4.",
+  power_wake_login_done: "PS4 проснулась, вход пользователя выполнен.",
+  power_wake_login_waits: "PS4 проснулась и ждёт код доступа пользователя на телевизоре.",
+  power_wake_login_passcode_title: "Введите код доступа пользователя",
+  power_wake_login_passcode_body: "PS4 запрашивает его для входа пользователя. Он отправляется на PS4 и не сохраняется.",
+  power_wake_login_failed: "Пробуждение и вход не завершились. {error}",
 };
 
 export default ru;

@@ -2775,6 +2775,13 @@ const bn: Translations = {
   rp_replay_save_title: "রিপ্লে সংরক্ষণ করুন",
   rp_replay_saved: "রিপ্লে সংরক্ষিত হয়েছে।",
   rp_replay_failed: "রিপ্লে সংরক্ষণ করা যায়নি: {error}",
+  power_wake_login: "জাগান ও সাইন ইন করুন",
+  power_wake_login_hint: "PS4-কে রেস্ট মোড থেকে জাগায় এবং Remote Play-এর জন্য যুক্ত ব্যবহারকারীকে সাইন ইন করায়, স্ট্রিম শুরু না করে। এখনও PS4-এ পরীক্ষা করা হয়নি।",
+  power_wake_login_done: "PS4 জেগে আছে এবং ব্যবহারকারী সাইন ইন করেছেন।",
+  power_wake_login_waits: "PS4 জেগে আছে এবং টিভিতে ব্যবহারকারীর পাসকোডের অপেক্ষা করছে।",
+  power_wake_login_passcode_title: "ব্যবহারকারীর পাসকোড লিখুন",
+  power_wake_login_passcode_body: "ব্যবহারকারীকে সাইন ইন করাতে PS4 এটি চায়। এটি PS4-এ পাঠানো হয় এবং সংরক্ষিত হয় না।",
+  power_wake_login_failed: "জাগানো ও সাইন ইন শেষ হয়নি। {error}",
 };
 
 export default bn;

@@ -66,8 +66,8 @@ pub use rp_regist::{
 };
 pub use rp_session::SessionCreds;
 pub use rp_stream::{
-    button, run_stream, start_stream, Codec, ControllerState, LiveStats, Progress, StreamConfig,
-    StreamHandle, StreamReport, StreamSink, TAKION_VERSION,
+    button, run_stream, sign_in, start_stream, Codec, ControllerState, LiveStats, Progress, SignIn,
+    StreamConfig, StreamHandle, StreamReport, StreamSink, TAKION_VERSION,
 };
 pub use wake::{wake, DDP_PORT};
 

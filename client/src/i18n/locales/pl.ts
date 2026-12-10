@@ -2775,6 +2775,13 @@ const pl: Translations = {
   rp_replay_save_title: "Zapisz powtórkę",
   rp_replay_saved: "Powtórka zapisana.",
   rp_replay_failed: "Nie udało się zapisać powtórki: {error}",
+  power_wake_login: "Wybudź i zaloguj",
+  power_wake_login_hint: "Wybudza PS4 z trybu odpoczynku i loguje użytkownika sparowanego do Remote Play, bez uruchamiania strumienia. Jeszcze nie testowane na PS4.",
+  power_wake_login_done: "PS4 jest wybudzona, a użytkownik zalogowany.",
+  power_wake_login_waits: "PS4 jest wybudzona i czeka na telewizorze na kod użytkownika.",
+  power_wake_login_passcode_title: "Wpisz kod użytkownika",
+  power_wake_login_passcode_body: "PS4 prosi o niego, aby zalogować użytkownika. Trafia do PS4 i nie jest zapisywany.",
+  power_wake_login_failed: "Wybudzanie i logowanie nie zakończyło się. {error}",
 };
 
 export default pl;

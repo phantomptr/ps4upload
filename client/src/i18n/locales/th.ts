@@ -2775,6 +2775,13 @@ const th: Translations = {
   rp_replay_save_title: "บันทึกรีเพลย์",
   rp_replay_saved: "บันทึกรีเพลย์แล้ว",
   rp_replay_failed: "บันทึกรีเพลย์ไม่ได้: {error}",
+  power_wake_login: "ปลุกและลงชื่อเข้าใช้",
+  power_wake_login_hint: "ปลุก PS4 จากโหมดพักและลงชื่อเข้าใช้ผู้ใช้ที่จับคู่ไว้สำหรับ Remote Play โดยไม่เริ่มสตรีม ยังไม่ได้ลองบน PS4",
+  power_wake_login_done: "PS4 ตื่นแล้วและผู้ใช้ลงชื่อเข้าใช้แล้ว",
+  power_wake_login_waits: "PS4 ตื่นแล้วและรอรหัสผ่านของผู้ใช้บนทีวี",
+  power_wake_login_passcode_title: "ใส่รหัสผ่านของผู้ใช้",
+  power_wake_login_passcode_body: "PS4 ขอรหัสนี้เพื่อให้ผู้ใช้ลงชื่อเข้าใช้ รหัสจะส่งไปยัง PS4 และไม่ถูกบันทึก",
+  power_wake_login_failed: "การปลุกและลงชื่อเข้าใช้ไม่สำเร็จ {error}",
 };
 
 export default th;

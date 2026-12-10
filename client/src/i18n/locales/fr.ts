@@ -2775,6 +2775,13 @@ const fr: Translations = {
   rp_replay_save_title: "Enregistrer le replay",
   rp_replay_saved: "Replay enregistré.",
   rp_replay_failed: "Impossible d'enregistrer le replay : {error}",
+  power_wake_login: "Réveiller et connecter",
+  power_wake_login_hint: "Sort la PS4 du mode repos et connecte l'utilisateur associé pour Remote Play, sans lancer de diffusion. Pas encore essayé sur une PS4.",
+  power_wake_login_done: "La PS4 est réveillée et son utilisateur est connecté.",
+  power_wake_login_waits: "La PS4 est réveillée et attend le code d'accès de l'utilisateur sur la télé.",
+  power_wake_login_passcode_title: "Saisis le code d'accès de l'utilisateur",
+  power_wake_login_passcode_body: "La PS4 le demande pour connecter l'utilisateur. Il est envoyé à la PS4 et n'est pas enregistré.",
+  power_wake_login_failed: "Réveiller et connecter n'a pas abouti. {error}",
 };
 
 export default fr;

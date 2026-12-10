@@ -2775,6 +2775,13 @@ const de: Translations = {
   rp_replay_save_title: "Wiederholung speichern",
   rp_replay_saved: "Wiederholung gespeichert.",
   rp_replay_failed: "Die Wiederholung konnte nicht gespeichert werden: {error}",
+  power_wake_login: "Wecken & anmelden",
+  power_wake_login_hint: "Weckt die PS4 aus dem Ruhemodus und meldet den für Remote Play gekoppelten Benutzer an, ohne einen Stream zu starten. Noch nicht auf einer PS4 getestet.",
+  power_wake_login_done: "Die PS4 ist wach und der Benutzer ist angemeldet.",
+  power_wake_login_waits: "Die PS4 ist wach und wartet am Fernseher auf den Passcode des Benutzers.",
+  power_wake_login_passcode_title: "Passcode des Benutzers eingeben",
+  power_wake_login_passcode_body: "Die PS4 fragt danach, um den Benutzer anzumelden. Er wird an die PS4 gesendet und nicht gespeichert.",
+  power_wake_login_failed: "Wecken & anmelden wurde nicht abgeschlossen. {error}",
 };
 
 export default de;

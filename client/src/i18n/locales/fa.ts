@@ -2775,6 +2775,13 @@ const fa: Translations = {
   rp_replay_save_title: "ذخیرهٔ بازپخش",
   rp_replay_saved: "بازپخش ذخیره شد.",
   rp_replay_failed: "بازپخش ذخیره نشد: {error}",
+  power_wake_login: "بیدار کردن و ورود",
+  power_wake_login_hint: "PS4 را از حالت استراحت بیدار می‌کند و کاربر جفت‌شده برای Remote Play را وارد می‌کند، بدون شروع پخش. هنوز روی PS4 امتحان نشده است.",
+  power_wake_login_done: "PS4 بیدار است و کاربر وارد شده است.",
+  power_wake_login_waits: "PS4 بیدار است و روی تلویزیون منتظر رمز ورود کاربر است.",
+  power_wake_login_passcode_title: "رمز ورود کاربر را وارد کنید",
+  power_wake_login_passcode_body: "PS4 برای ورود کاربر آن را می‌خواهد. به PS4 فرستاده می‌شود و ذخیره نمی‌شود.",
+  power_wake_login_failed: "بیدار کردن و ورود کامل نشد. {error}",
 };
 
 export default fa;

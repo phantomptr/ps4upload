@@ -2775,6 +2775,13 @@ const hu: Translations = {
   rp_replay_save_title: "Visszajátszás mentése",
   rp_replay_saved: "Visszajátszás mentve.",
   rp_replay_failed: "A visszajátszást nem sikerült menteni: {error}",
+  power_wake_login: "Ébresztés és bejelentkezés",
+  power_wake_login_hint: "Felébreszti a PS4-et pihenő módból, és bejelentkezteti a Remote Playhez párosított felhasználót, közvetítés indítása nélkül. PS4-en még nincs kipróbálva.",
+  power_wake_login_done: "A PS4 ébren van, és a felhasználó be van jelentkezve.",
+  power_wake_login_waits: "A PS4 ébren van, és a tévén várja a felhasználó jelkódját.",
+  power_wake_login_passcode_title: "Add meg a felhasználó jelkódját",
+  power_wake_login_passcode_body: "A PS4 a felhasználó bejelentkeztetéséhez kéri. A PS4-nek megy el, és nem mentjük.",
+  power_wake_login_failed: "Az ébresztés és bejelentkezés nem fejeződött be. {error}",
 };
 
 export default hu;

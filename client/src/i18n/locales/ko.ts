@@ -2775,6 +2775,13 @@ const ko: Translations = {
   rp_replay_save_title: "리플레이 저장",
   rp_replay_saved: "리플레이를 저장했습니다.",
   rp_replay_failed: "리플레이를 저장할 수 없습니다: {error}",
+  power_wake_login: "깨우고 로그인",
+  power_wake_login_hint: "PS4를 휴식 모드에서 깨우고 리모트 플레이용으로 페어링한 사용자로 로그인합니다. 스트림은 시작하지 않습니다. 아직 PS4에서 시험해 보지 않았습니다.",
+  power_wake_login_done: "PS4가 깨어났고 사용자가 로그인했습니다.",
+  power_wake_login_waits: "PS4가 깨어나 TV에서 사용자의 비밀번호를 기다리고 있습니다.",
+  power_wake_login_passcode_title: "사용자 비밀번호 입력",
+  power_wake_login_passcode_body: "사용자 로그인을 위해 PS4가 요청합니다. PS4로 전송되며 저장되지 않습니다.",
+  power_wake_login_failed: "깨우고 로그인하기를 마치지 못했습니다. {error}",
 };
 
 export default ko;

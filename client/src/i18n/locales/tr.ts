@@ -2775,6 +2775,13 @@ const tr: Translations = {
   rp_replay_save_title: "Tekrarı kaydet",
   rp_replay_saved: "Tekrar kaydedildi.",
   rp_replay_failed: "Tekrar kaydedilemedi: {error}",
+  power_wake_login: "Uyandır ve oturum aç",
+  power_wake_login_hint: "PS4'ü dinlenme modundan uyandırır ve Remote Play için eşleştirilen kullanıcının oturumunu açar, yayın başlatmadan. Henüz bir PS4'te denenmedi.",
+  power_wake_login_done: "PS4 uyandı ve kullanıcının oturumu açıldı.",
+  power_wake_login_waits: "PS4 uyandı ve TV'de kullanıcının parolasını bekliyor.",
+  power_wake_login_passcode_title: "Kullanıcının parolasını gir",
+  power_wake_login_passcode_body: "PS4 kullanıcının oturumunu açmak için bunu istiyor. PS4'e gönderilir ve kaydedilmez.",
+  power_wake_login_failed: "Uyandırma ve oturum açma tamamlanmadı. {error}",
 };
 
 export default tr;

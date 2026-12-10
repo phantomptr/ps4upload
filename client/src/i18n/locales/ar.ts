@@ -2775,6 +2775,13 @@ const ar: Translations = {
   rp_replay_save_title: "حفظ الإعادة",
   rp_replay_saved: "تم حفظ الإعادة.",
   rp_replay_failed: "تعذّر حفظ الإعادة: {error}",
+  power_wake_login: "إيقاظ وتسجيل الدخول",
+  power_wake_login_hint: "يوقظ PS4 من وضع الراحة ويسجّل دخول المستخدم المقترن للعب عن بُعد، دون بدء بث. لم يُجرَّب على PS4 بعد.",
+  power_wake_login_done: "PS4 مستيقظ وتم تسجيل دخول المستخدم.",
+  power_wake_login_waits: "PS4 مستيقظ وينتظر رمز مرور المستخدم على التلفاز.",
+  power_wake_login_passcode_title: "أدخل رمز مرور المستخدم",
+  power_wake_login_passcode_body: "يطلبه PS4 لتسجيل دخول المستخدم. يُرسل إلى PS4 ولا يُحفظ.",
+  power_wake_login_failed: "لم يكتمل الإيقاظ وتسجيل الدخول. {error}",
 };
 
 export default ar;

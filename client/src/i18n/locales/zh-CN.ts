@@ -2775,6 +2775,13 @@ const zhCN: Translations = {
   rp_replay_save_title: "保存回放",
   rp_replay_saved: "回放已保存。",
   rp_replay_failed: "无法保存回放：{error}",
+  power_wake_login: "唤醒并登录",
+  power_wake_login_hint: "将 PS4 从待机模式唤醒，并登录为远程游玩配对的用户，不开始串流。尚未在 PS4 上试过。",
+  power_wake_login_done: "PS4 已唤醒，用户已登录。",
+  power_wake_login_waits: "PS4 已唤醒，正在电视上等待用户的密码。",
+  power_wake_login_passcode_title: "输入用户的密码",
+  power_wake_login_passcode_body: "PS4 需要它来登录用户。它会发送到 PS4，不会被保存。",
+  power_wake_login_failed: "唤醒并登录未完成。{error}",
 };
 
 export default zhCN;

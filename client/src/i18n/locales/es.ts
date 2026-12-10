@@ -2775,6 +2775,13 @@ const es: Translations = {
   rp_replay_save_title: "Guardar la repetición",
   rp_replay_saved: "Repetición guardada.",
   rp_replay_failed: "No se pudo guardar la repetición: {error}",
+  power_wake_login: "Despertar e iniciar sesión",
+  power_wake_login_hint: "Despierta la PS4 del modo de reposo e inicia sesión con el usuario vinculado para Remote Play, sin empezar una transmisión. Aún no probado en una PS4.",
+  power_wake_login_done: "La PS4 está despierta y su usuario ha iniciado sesión.",
+  power_wake_login_waits: "La PS4 está despierta y espera el código de acceso del usuario en la tele.",
+  power_wake_login_passcode_title: "Escribe el código de acceso del usuario",
+  power_wake_login_passcode_body: "La PS4 lo pide para iniciar la sesión del usuario. Se envía a la PS4 y no se guarda.",
+  power_wake_login_failed: "Despertar e iniciar sesión no terminó. {error}",
 };
 
 export default es;

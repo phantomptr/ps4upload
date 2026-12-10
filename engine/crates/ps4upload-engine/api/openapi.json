@@ -1625,37 +1625,6 @@
         },
         "type": "object"
       },
-      "PasscodeBody": {
-        "properties": {
-          "addr": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "x-aliases": [
-              "host",
-              "console"
-            ]
-          },
-          "cancel": {
-            "type": "boolean"
-          },
-          "digits": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "session": {
-            "minimum": 0,
-            "type": [
-              "integer",
-              "null"
-            ]
-          }
-        },
-        "type": "object"
-      },
       "PathBody": {
         "properties": {
           "addr": {
@@ -2213,6 +2182,10 @@
           }
         },
         "type": "object"
+      },
+      "Secret": {
+        "description": "A passcode as the app sent it: never printed, not even in a debug dump.",
+        "type": "string"
       },
       "SendBody": {
         "properties": {
@@ -2979,6 +2952,25 @@
         ],
         "type": "object"
       },
+      "WakeLoginBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "ask_passcode": {
+            "description": "Someone is there to type the user's login passcode if the PS4 asks.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "WriteBody": {
         "properties": {
           "addr": {
@@ -3449,6 +3441,37 @@
         ],
         "type": "object"
       },
+      "engine.rp.PasscodeBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "cancel": {
+            "type": "boolean"
+          },
+          "digits": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "session": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "engine.rp.SettingsBody": {
         "properties": {
           "addr": {
@@ -3752,6 +3775,30 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "engine.wake_login.PasscodeBody": {
+        "properties": {
+          "cancel": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "passcode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Secret"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id"
+        ],
         "type": "object"
       }
     }
@@ -11141,6 +11188,207 @@
         }
       }
     },
+    "/api/ps4/power/wake-login": {
+      "post": {
+        "description": "`POST /api/ps4/power/wake-login {addr, ask_passcode?}`: see the module notes.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WakeLoginBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "retry": {},
+                        "state": {
+                          "type": "string"
+                        },
+                        "wait_s": {}
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "signed_in": {
+                          "type": "boolean"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "passcode_needed": {
+                          "type": "boolean"
+                        },
+                        "signed_in": {
+                          "type": "boolean"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error",
+            "description": "Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Wake the PS4 and sign its paired user in, without a stream; with ask_passcode, a login passcode is asked for (state passcode, id)",
+        "tags": [
+          "power"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/power/wake-login/passcode": {
+      "post": {
+        "description": "`POST /api/ps4/power/wake-login/passcode {id, passcode | cancel}`: the user's answer.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.wake_login.PasscodeBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "retry": {},
+                        "state": {
+                          "type": "string"
+                        },
+                        "wait_s": {}
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "signed_in": {
+                          "type": "boolean"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "passcode_needed": {
+                          "type": "boolean"
+                        },
+                        "signed_in": {
+                          "type": "boolean"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The user's login passcode (or cancel) for a held Wake & sign in",
+        "tags": [
+          "power"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/ps4/process/kill": {
       "post": {
         "description": "`POST /api/ps4/process/kill {addr, pid, name?}` → `{ok:true, pid, name}`. Only a game or app\n(a title id) or a homebrew payload: the helper refuses its own process, the kernel's and every\nother process of the PS4's (403 `protected`).\nGone: 404 `not_found`.",
@@ -12556,7 +12804,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PasscodeBody"
+                "$ref": "#/components/schemas/engine.rp.PasscodeBody"
               }
             }
           },

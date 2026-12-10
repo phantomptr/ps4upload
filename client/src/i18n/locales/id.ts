@@ -2775,6 +2775,13 @@ const id: Translations = {
   rp_replay_save_title: "Simpan tayangan ulang",
   rp_replay_saved: "Tayangan ulang tersimpan.",
   rp_replay_failed: "Tayangan ulang tidak bisa disimpan: {error}",
+  power_wake_login: "Bangunkan & masuk",
+  power_wake_login_hint: "Membangunkan PS4 dari mode istirahat dan memasukkan pengguna yang dipasangkan untuk Remote Play, tanpa memulai siaran. Belum dicoba di PS4.",
+  power_wake_login_done: "PS4 sudah bangun dan penggunanya sudah masuk.",
+  power_wake_login_waits: "PS4 sudah bangun dan menunggu kode sandi pengguna di TV.",
+  power_wake_login_passcode_title: "Masukkan kode sandi pengguna",
+  power_wake_login_passcode_body: "PS4 memintanya untuk memasukkan pengguna. Dikirim ke PS4 dan tidak disimpan.",
+  power_wake_login_failed: "Bangunkan & masuk tidak selesai. {error}",
 };
 
 export default id;

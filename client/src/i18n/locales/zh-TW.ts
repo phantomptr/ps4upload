@@ -2775,6 +2775,13 @@ const zhTW: Translations = {
   rp_replay_save_title: "儲存重播",
   rp_replay_saved: "重播已儲存。",
   rp_replay_failed: "無法儲存重播：{error}",
+  power_wake_login: "喚醒並登入",
+  power_wake_login_hint: "將 PS4 從待機模式喚醒，並登入為遠端遊玩配對的使用者，不開始串流。尚未在 PS4 上試過。",
+  power_wake_login_done: "PS4 已喚醒，使用者已登入。",
+  power_wake_login_waits: "PS4 已喚醒，正在電視上等待使用者的密碼。",
+  power_wake_login_passcode_title: "輸入使用者的密碼",
+  power_wake_login_passcode_body: "PS4 需要它來登入使用者。它會傳送到 PS4，不會被儲存。",
+  power_wake_login_failed: "喚醒並登入未完成。{error}",
 };
 
 export default zhTW;

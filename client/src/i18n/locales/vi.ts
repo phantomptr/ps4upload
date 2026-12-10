@@ -2775,6 +2775,13 @@ const vi: Translations = {
   rp_replay_save_title: "Lưu đoạn phát lại",
   rp_replay_saved: "Đã lưu đoạn phát lại.",
   rp_replay_failed: "Không lưu được đoạn phát lại: {error}",
+  power_wake_login: "Đánh thức và đăng nhập",
+  power_wake_login_hint: "Đánh thức PS4 khỏi chế độ nghỉ và đăng nhập người dùng đã ghép đôi cho Remote Play, không bắt đầu phát trực tiếp. Chưa thử trên PS4.",
+  power_wake_login_done: "PS4 đã thức và người dùng đã đăng nhập.",
+  power_wake_login_waits: "PS4 đã thức và đang chờ mật mã của người dùng trên TV.",
+  power_wake_login_passcode_title: "Nhập mật mã của người dùng",
+  power_wake_login_passcode_body: "PS4 yêu cầu mật mã để đăng nhập người dùng. Mật mã được gửi tới PS4 và không được lưu.",
+  power_wake_login_failed: "Đánh thức và đăng nhập chưa hoàn tất. {error}",
 };
 
 export default vi;

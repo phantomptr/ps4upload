@@ -74,6 +74,7 @@ pub mod transfer_controls;
 pub mod transfers;
 pub mod update;
 pub mod users_manage;
+pub mod wake_login;
 pub mod walk;
 #[cfg(feature = "webui")]
 pub mod webui;
@@ -449,6 +450,11 @@ pub fn router(state: AppState) -> Router {
             post(rp_golive::install_ffmpeg),
         )
         .route("/api/ps4/power", post(api::power))
+        .route("/api/ps4/power/wake-login", post(wake_login::wake_login))
+        .route(
+            "/api/ps4/power/wake-login/passcode",
+            post(wake_login::answer),
+        )
         .route("/api/ps4/install", post(api::install_start))
         .route("/api/ps4/install/probe", get(api::install_probe))
         .route("/api/ps4/install/stream", post(pkg_host::install_stream))

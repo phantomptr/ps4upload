@@ -2775,6 +2775,13 @@ const it: Translations = {
   rp_replay_save_title: "Salva il replay",
   rp_replay_saved: "Replay salvato.",
   rp_replay_failed: "Impossibile salvare il replay: {error}",
+  power_wake_login: "Riattiva e accedi",
+  power_wake_login_hint: "Riattiva la PS4 dalla modalità riposo e fa accedere l'utente associato per Remote Play, senza avviare uno stream. Non ancora provato su una PS4.",
+  power_wake_login_done: "La PS4 è attiva e il suo utente ha effettuato l'accesso.",
+  power_wake_login_waits: "La PS4 è attiva e attende il codice dell'utente sulla TV.",
+  power_wake_login_passcode_title: "Inserisci il codice dell'utente",
+  power_wake_login_passcode_body: "La PS4 lo chiede per far accedere l'utente. Viene inviato alla PS4 e non salvato.",
+  power_wake_login_failed: "Riattiva e accedi non è riuscito. {error}",
 };
 
 export default it;

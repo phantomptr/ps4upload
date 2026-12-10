@@ -2775,6 +2775,13 @@ const hi: Translations = {
   rp_replay_save_title: "रीप्ले सेव करें",
   rp_replay_saved: "रीप्ले सेव हो गया।",
   rp_replay_failed: "रीप्ले सेव नहीं हो सका: {error}",
+  power_wake_login: "जगाएँ और साइन इन करें",
+  power_wake_login_hint: "PS4 को रेस्ट मोड से जगाता है और Remote Play के लिए जोड़े गए यूज़र को साइन इन करता है, बिना स्ट्रीम शुरू किए। अभी PS4 पर आज़माया नहीं गया।",
+  power_wake_login_done: "PS4 जाग गया है और उसका यूज़र साइन इन है।",
+  power_wake_login_waits: "PS4 जाग गया है और टीवी पर यूज़र के पासकोड का इंतज़ार कर रहा है।",
+  power_wake_login_passcode_title: "यूज़र का पासकोड डालें",
+  power_wake_login_passcode_body: "यूज़र को साइन इन करने के लिए PS4 इसे माँगता है। यह PS4 को भेजा जाता है और सेव नहीं होता।",
+  power_wake_login_failed: "जगाना और साइन इन पूरा नहीं हुआ। {error}",
 };
 
 export default hi;

@@ -2775,6 +2775,13 @@ const ja: Translations = {
   rp_replay_save_title: "リプレイを保存",
   rp_replay_saved: "リプレイを保存しました。",
   rp_replay_failed: "リプレイを保存できませんでした: {error}",
+  power_wake_login: "起動してサインイン",
+  power_wake_login_hint: "PS4 をレストモードから起動し、リモートプレイ用にペアリングしたユーザーでサインインします。ストリームは始めません。PS4 ではまだ試していません。",
+  power_wake_login_done: "PS4 が起動し、ユーザーがサインインしました。",
+  power_wake_login_waits: "PS4 は起動しており、テレビでユーザーのパスコード入力を待っています。",
+  power_wake_login_passcode_title: "ユーザーのパスコードを入力",
+  power_wake_login_passcode_body: "ユーザーをサインインさせるために PS4 が求めています。PS4 に送られ、保存はされません。",
+  power_wake_login_failed: "起動してサインインが完了しませんでした。{error}",
 };
 
 export default ja;

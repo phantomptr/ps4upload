@@ -2782,6 +2782,13 @@ const en: Translations = {
   rp_replay_save_title: "Save the replay",
   rp_replay_saved: "Replay saved.",
   rp_replay_failed: "The replay could not be saved: {error}",
+  power_wake_login: "Wake & sign in",
+  power_wake_login_hint: "Wakes the PS4 from rest mode and signs in the user paired for Remote Play, without starting a stream. Not tried on a PS4 yet.",
+  power_wake_login_done: "The PS4 is awake and its user is signed in.",
+  power_wake_login_waits: "The PS4 is awake and waits for the user's passcode on the TV.",
+  power_wake_login_passcode_title: "Enter the user's passcode",
+  power_wake_login_passcode_body: "The PS4 asks for it to sign the user in. It is sent to the PS4 and not saved.",
+  power_wake_login_failed: "Wake & sign in did not finish. {error}",
 };
 
 export default en;

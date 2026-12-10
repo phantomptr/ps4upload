@@ -2775,6 +2775,13 @@ const ptBR: Translations = {
   rp_replay_save_title: "Salvar o replay",
   rp_replay_saved: "Replay salvo.",
   rp_replay_failed: "Não foi possível salvar o replay: {error}",
+  power_wake_login: "Acordar e entrar",
+  power_wake_login_hint: "Acorda o PS4 do modo de repouso e entra com o usuário pareado para o Remote Play, sem iniciar uma transmissão. Ainda não testado em um PS4.",
+  power_wake_login_done: "O PS4 está acordado e o usuário entrou.",
+  power_wake_login_waits: "O PS4 está acordado e espera a senha do usuário na TV.",
+  power_wake_login_passcode_title: "Digite a senha do usuário",
+  power_wake_login_passcode_body: "O PS4 pede para entrar com o usuário. Ela é enviada ao PS4 e não é salva.",
+  power_wake_login_failed: "Acordar e entrar não terminou. {error}",
 };
 
 export default ptBR;
