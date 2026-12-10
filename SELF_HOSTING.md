@@ -115,7 +115,40 @@ a PS4 unless `PS4UPLOAD_HELPER_ELF` points at one.
 
 ## The Play Together hub
 
-The app does not use an internet hub yet, so there is nothing else to host. The hub's own server
-program and its deployment notes are in
-[engine/crates/ps4upload-hub](engine/crates/ps4upload-hub/deploy/README.md), for when the app
-connects to it.
+Internet invites and Play Rooms use the hub at `ps4hub.phantomptr.com`, so there is nothing to
+host. To run your own: the hub's server program and how to set it up are in
+[engine/crates/ps4upload-hub](engine/crates/ps4upload-hub/deploy/README.md). Then:
+
+- **Your engine** uses it with `PS4UPLOAD_HUB_URL=wss://play.example.com/ws`, or in the app's Play
+  Together settings.
+- **PS4Upload Play** on the console: Settings › Rooms hub › Add a hub. Both consoles must use the
+  hub the room is on.
+- **The web pages** (your hub's list of public rooms, joining, and **Play on my PS4 / PS5**) can be
+  on your address too: copy `join`, `pad`, `rooms`, `share` and `app-icon` from this repository's
+  [site](site) folder, put a file `hub.json` with `{"hub": null}` in `join` and in `rooms`, set
+  `PS4UPLOAD_PAGE_BASE=https://play.example.com/` on the engine and
+  `HUB_ALLOWED_ORIGINS=https://play.example.com,tauri://localhost,http://tauri.localhost,https://tauri.localhost`
+  on the hub (the last three are the apps). `{"hub": "hub.example.com"}` names a hub on another
+  address. With Caddy in front of both (the files in `/srv/ps4upload-pages`):
+
+```
+play.example.com {
+	log {
+		output discard
+	}
+	@hub path /ws /ws/ /health /rooms /rooms/status /rooms/find /rooms/art /rooms/*/preview /consoles/find
+	handle @hub {
+		reverse_proxy 127.0.0.1:8787
+	}
+	@pages path /join/* /pad/* /rooms/* /share/* /app-icon/*
+	handle @pages {
+		root * /srv/ps4upload-pages
+		file_server
+	}
+	handle {
+		respond 404
+	}
+}
+```
+
+Your own pages are not tested with consoles yet.
