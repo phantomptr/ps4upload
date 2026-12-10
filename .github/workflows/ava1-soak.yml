@@ -1,0 +1,61 @@
+name: ava1-soak
+
+# Weekly host soak: whole jobs (many small files, a large upload cancelled and resumed, a .zip
+# extracted on the PS4, a delete, Files calls) against the PS4 helper's real C, built for this
+# runner with ASan + UBSan + LSan (engine/crates/ps4upload-ctest, tests/soak.rs), for an hour.
+# After every round the helper must be back at its baseline: no job running, its open descriptors
+# as before, its memory bounded. Not part of the PR gate: nothing waits for it.
+#
+#   gh workflow run ava1-soak.yml --ref main -f minutes=20
+
+on:
+  schedule:
+    - cron: '23 4 * * 0'
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: 'Minutes to soak'
+        default: '60'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ava1-soak-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  soak:
+    name: soak (ASan + UBSan + LSan)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: recursive
+
+      - name: Install Rust (rust-toolchain.toml)
+        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: 1.100.1 # rust-toolchain.toml
+
+      - name: Install clang + sanitizer runtimes
+        timeout-minutes: 20
+        run: bash scripts/ci-apt.sh clang libclang-rt-18-dev
+
+      - name: Soak
+        working-directory: engine
+        env:
+          CC: clang
+          AVA1_CTEST_SANITIZE: '1'
+          RUSTFLAGS: -Clinker=clang
+          ASAN_OPTIONS: detect_leaks=1
+          LSAN_OPTIONS: suppressions=${{ github.workspace }}/engine/crates/ps4upload-ctest/lsan.supp
+          AVA1_SOAK_MINUTES: ${{ github.event.inputs.minutes || '60' }}
+          AVA1_SOAK_RSS_MB: '1024'
+        run: cargo test -p ps4upload-ctest --test soak -- --ignored --test-threads=1 --nocapture

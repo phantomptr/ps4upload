@@ -89,6 +89,7 @@ such a failure once itself while it waits to merge.
 | `scorecard.yml` | main, weekly | OpenSSF Scorecard (supply-chain checks), results in code scanning |
 | `coverage.yml` | weekly, by hand | the engine's test coverage as a downloadable report; not a gate |
 | `fuzz.yml` | nightly, by hand | every fuzz target in `engine/fuzz` for 2 minutes (`make fuzz-smoke`); a crash's input is kept as an artifact; not a gate |
+| `ava1-soak.yml` | weekly, by hand | an hour of whole jobs against the helper's real C under ASan + UBSan + LSan (`ps4upload-ctest`'s `tests/soak.rs`); after every round no job runs, no descriptor is left open, memory stays bounded; not a gate |
 | `issue-triage.yml` | new bug reports | closes a report with no description, version or evidence, saying what to add; reopens it when the author adds it (`scripts/issue-evidence.mjs`) |
 
 The release workflows (`release-tag.yml`, `publish.yml`, `rerun-failed.yml`) are described in
