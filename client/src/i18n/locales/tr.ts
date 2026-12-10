@@ -405,6 +405,8 @@ const tr: Translations = {
   err_pairing_code: "Bu, TV'deki kod değil. PS4'ün şimdi gösterdiği yeni kodu yaz.",
   err_exists: "Orada bu adda bir şey zaten var. Başka bir ad seç ya da önce eskisini kaldır.",
   err_name_clash: "İki ad yalnızca büyük/küçük harf bakımından farklı ve hedef bunlardan yalnızca birini tutar. Hiçbir şey kopyalanmadı. Birinin adını değiştirip yeniden deneyin.",
+  err_restore_undone: "Kaydın ikinci dosyası ulaşmadı, bu yüzden PS4'e önceki kaydı geri gönderiliyor. O yükleme bitince yedeği yeniden geri yükleyin.",
+  err_restore_other_half: "Gönderilmedi: kaydın diğer dosyası ulaşmadı. Onu yeniden deneyin, bu da kendiliğinden ardından gider.",
   err_cross_device: "Bu başka bir sürücüye taşınamaz. Bunun yerine oraya kopyala.",
   err_not_allowed: "PS4 bu klasörde buna izin vermiyor. Başka bir klasör seç.",
   err_bad_name: "Bu ad kullanılamaz. Başka bir ad seç.",

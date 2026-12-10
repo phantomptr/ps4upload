@@ -405,6 +405,8 @@ const id: Translations = {
   err_pairing_code: "Itu bukan kode yang ada di TV. Ketik kode baru yang sekarang ditampilkan PS4.",
   err_exists: "Sudah ada sesuatu dengan nama itu. Pilih nama lain, atau hapus yang lama dulu.",
   err_name_clash: "Dua nama hanya berbeda pada huruf besar dan kecil, dan tempat tujuan hanya menyimpan salah satunya. Tidak ada yang disalin. Ganti nama salah satunya lalu coba lagi.",
+  err_restore_undone: "File kedua save tidak sampai, jadi PS4 mendapatkan kembali save yang dimilikinya sebelumnya. Setelah unggahan itu selesai, pulihkan cadangan sekali lagi.",
+  err_restore_other_half: "Tidak dikirim: file lain dari save ini tidak sampai. Coba lagi file itu, lalu file ini menyusul sendiri.",
   err_cross_device: "Itu tidak bisa dipindahkan ke drive lain. Salin saja ke sana.",
   err_not_allowed: "PS4 tidak mengizinkan itu di folder ini. Pilih folder lain.",
   err_bad_name: "Nama itu tidak bisa dipakai. Pilih nama lain.",

@@ -37,6 +37,8 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
   exists: "err_exists",
   // Two names that are one file where capitals do not count (a USB drive, most Mac and Windows disks).
   name_clash: "err_name_clash",
+  undone: "err_restore_undone",
+  other_half: "err_restore_other_half",
   cross_device: "err_cross_device",
   not_allowed: "err_not_allowed",
   not_a_package: "install_err_not_a_package",

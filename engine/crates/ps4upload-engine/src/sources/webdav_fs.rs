@@ -355,10 +355,49 @@ pub(crate) fn scheme_and_host(url: &str) -> Option<(&str, String)> {
     (!host.is_empty()).then(|| (scheme, host.to_ascii_lowercase()))
 }
 
-/// Where a read's redirect to `to` leads, when that is on the server at `base`
-/// (`https://nas:5006`): a path on it, or a full address with the same host name (its port may
-/// differ, as a NAS that serves files from another port does) that is not a step down from
-/// https to http. None for anywhere else.
+/// Whether `host` (lower case, no brackets) is a name on the internet: not this computer, not a
+/// home-network name or address. A read may be sent to such a host by a server that keeps its
+/// files elsewhere; it may never be sent to something only this computer's network can reach.
+fn public_host(host: &str) -> bool {
+    if let Ok(ip) = host.parse::<std::net::IpAddr>() {
+        return match ip {
+            std::net::IpAddr::V4(a) => {
+                let o = a.octets();
+                !(a.is_loopback()
+                    || a.is_private()
+                    || a.is_link_local()
+                    || a.is_unspecified()
+                    || a.is_broadcast()
+                    || a.is_multicast()
+                    || (o[0] == 100 && (64..128).contains(&o[1])))
+            }
+            std::net::IpAddr::V6(a) => {
+                let first = a.segments()[0];
+                !(a.is_loopback()
+                    || a.is_unspecified()
+                    || a.is_multicast()
+                    || a.to_ipv4_mapped().is_some()
+                    || first & 0xfe00 == 0xfc00
+                    || first & 0xffc0 == 0xfe80)
+            }
+        };
+    }
+    const LOCAL: [&str; 6] = [
+        ".local",
+        ".lan",
+        ".home",
+        ".internal",
+        ".localhost",
+        ".arpa",
+    ];
+    host.contains('.') && !host.ends_with('.') && !LOCAL.iter().any(|end| host.ends_with(end))
+}
+
+/// Where a read's redirect to `to` leads, when it may be followed: a path on the server at
+/// `base` (`https://nas:5006`), a full address with the same host name (its port may differ, as
+/// a NAS that serves files from another port does), or another host on the internet (a server
+/// that keeps its files elsewhere; the sign-in is never sent there). Never a step down from
+/// https to http, and never an address only this computer's own network reaches. None otherwise.
 fn redirect_target(base: &str, to: &str) -> Option<String> {
     let to = to.trim();
     if to.starts_with('/') && !to.starts_with("//") {
@@ -366,7 +405,8 @@ fn redirect_target(base: &str, to: &str) -> Option<String> {
     }
     let (ours, host) = scheme_and_host(base)?;
     let (theirs, their_host) = scheme_and_host(to)?;
-    (host == their_host && !(ours == "https" && theirs == "http")).then(|| to.to_string())
+    ((host == their_host || public_host(&their_host)) && !(ours == "https" && theirs == "http"))
+        .then(|| to.to_string())
 }
 
 /// Sends `make(url)`, and once more to where a redirect points when that is on the same
@@ -725,9 +765,10 @@ impl RemoteFile for WebdavFile {
             if resp.status().as_u16() == 401 && inner.auth.renew(challenges(&resp)) {
                 resp = send(&url, true)?;
             }
-            // A redirect is followed here, not by the HTTP library, and only on this server: a
-            // server could otherwise send the read to any address this computer can reach, and
-            // what that answered would be copied as the file.
+            // A redirect is followed here, not by the HTTP library: on this server, or to a
+            // host on the internet without the sign-in. A server could otherwise send the read
+            // to any address this computer's own network reaches, and what that answered would
+            // be copied as the file.
             let mut hops = 0;
             while matches!(resp.status().as_u16(), 301 | 302 | 303 | 307 | 308) {
                 let to = resp
@@ -742,9 +783,10 @@ impl RemoteFile for WebdavFile {
                     .flatten()
                     .ok_or_else(|| {
                         RemoteError::Io(format!(
-                            "{} sent this read to another address ({to}). A redirect is followed \
-                             only while it stays on the same server: use the address the files \
-                             are really served from for this source",
+                            "{} sent this read to an address that is not followed ({to}): one on \
+                             this computer or its own network, a step down from https, or too \
+                             many in a row. Use the address the files are really served from \
+                             for this source",
                             inner.host
                         ))
                     })?;
@@ -1368,17 +1410,30 @@ mod tests {
         for to in [
             "",
             "//evil.example/x",
-            "https://evil.example/x",
-            "https://nas.example.evil.example/x",
             "https://nas.example@evil.example/x",
             "http://nas.example:5006/x",
-            "http://127.0.0.1:19123/api/x",
+            "http://cdn.example/x",
+            "https://127.0.0.1:19123/api/x",
+            "https://localhost/x",
+            "https://router/x",
+            "https://nas.local/x",
+            "https://192.168.1.1/x",
+            "https://10.0.0.2/x",
+            "https://100.100.1.1/x",
+            "https://169.254.169.254/latest",
+            "https://[::1]/x",
+            "https://[fd00::2]/x",
+            "https://[fe80::1]/x",
+            "https://[::ffff:10.0.0.1]/x",
             "ftp://nas.example/x",
             "file:///etc/passwd",
             "x/y",
         ] {
             assert_eq!(ok(to), None, "{to}");
         }
+        // A server that keeps its files on another host on the internet.
+        assert!(ok("https://files.cdn-example.com/x?sig=1").is_some());
+        assert!(ok("https://203.0.113.7/x").is_some());
         // Plain http may go up to https on the same host; IPv6 hosts compare without brackets.
         assert!(redirect_target("http://nas:80", "https://nas/x").is_some());
         assert!(redirect_target("http://[fd00::1]:80", "http://[FD00::1]:81/x").is_some());
@@ -1452,7 +1507,7 @@ mod tests {
         let refused = file("/d/other").read_at(0, 4).await.unwrap_err();
         let said = refused.to_string();
         assert!(
-            said.contains("localhost") && said.contains("same server"),
+            said.contains("localhost") && said.contains("not followed"),
             "{said}"
         );
         let after = asked.lock().unwrap().clone();

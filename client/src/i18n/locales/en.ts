@@ -407,6 +407,8 @@ const en: Translations = {
   err_pairing_code: "That isn't the code on the TV. Type the new code the PS4 shows now.",
   err_exists: "Something with that name is already there. Pick another name, or remove the old one first.",
   err_name_clash: "Two names differ only in capital letters, and the place they go to keeps just one of them. Nothing was copied. Rename one and try again.",
+  err_restore_undone: "The save's second file didn't arrive, so the PS4 is getting back the save it had. When that upload is done, restore the backup again.",
+  err_restore_other_half: "Not sent: the save's other file didn't arrive. Retry that one and this one follows by itself.",
   err_cross_device: "That can't be moved to another drive. Copy it there instead.",
   err_not_allowed: "The PS4 doesn't allow that in this folder. Pick another folder.",
   err_bad_name: "That name can't be used. Pick another one.",

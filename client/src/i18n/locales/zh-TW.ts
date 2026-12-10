@@ -405,6 +405,8 @@ const zhTW: Translations = {
   err_pairing_code: "這不是電視上顯示的代碼。請輸入 PS4 現在顯示的新代碼。",
   err_exists: "已經有同名的項目。請換一個名稱，或先移除舊的。",
   err_name_clash: "有兩個名稱只有大小寫不同，而目的地只會保留其中一個。沒有複製任何內容。請重新命名其中一個後再試一次。",
+  err_restore_undone: "存檔的第二個檔案沒有送達，因此正在把 PS4 原本的存檔放回去。該上傳完成後，請再次還原備份。",
+  err_restore_other_half: "未傳送：存檔的另一個檔案沒有送達。重試那個檔案，這個檔案會自動跟上。",
   err_cross_device: "無法移動到另一個磁碟機。請改用複製。",
   err_not_allowed: "PS4 不允許在這個資料夾中這樣做。請選擇其他資料夾。",
   err_bad_name: "不能使用這個名稱。請換一個。",

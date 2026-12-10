@@ -405,6 +405,8 @@ const de: Translations = {
   err_pairing_code: "Das ist nicht der Code auf dem Fernseher. Gib den neuen Code ein, den die PS4 jetzt zeigt.",
   err_exists: "Etwas mit diesem Namen gibt es dort schon. Wähle einen anderen Namen oder entferne zuerst das Alte.",
   err_name_clash: "Zwei Namen unterscheiden sich nur in der Groß- und Kleinschreibung, und am Zielort bleibt nur einer davon erhalten. Es wurde nichts kopiert. Benenne einen um und versuche es erneut.",
+  err_restore_undone: "Die zweite Datei des Spielstands ist nicht angekommen, deshalb bekommt die PS4 den Spielstand zurück, den sie vorher hatte. Wenn dieser Upload fertig ist, stelle die Sicherung erneut wieder her.",
+  err_restore_other_half: "Nicht gesendet: Die andere Datei des Spielstands ist nicht angekommen. Wiederhole diese, dann folgt diese hier von selbst.",
   err_cross_device: "Das kann nicht auf ein anderes Laufwerk verschoben werden. Kopiere es stattdessen dorthin.",
   err_not_allowed: "Die PS4 erlaubt das in diesem Ordner nicht. Wähle einen anderen Ordner.",
   err_bad_name: "Dieser Name kann nicht verwendet werden. Wähle einen anderen.",

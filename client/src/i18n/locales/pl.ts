@@ -405,6 +405,8 @@ const pl: Translations = {
   err_pairing_code: "To nie jest kod z telewizora. Wpisz nowy kod, który teraz pokazuje PS4.",
   err_exists: "Coś o tej nazwie już tam jest. Wybierz inną nazwę albo najpierw usuń stare.",
   err_name_clash: "Dwie nazwy różnią się tylko wielkością liter, a w miejscu docelowym zostaje tylko jedna z nich. Nic nie zostało skopiowane. Zmień jedną nazwę i spróbuj ponownie.",
+  err_restore_undone: "Drugi plik zapisu nie dotarł, więc PS4 dostaje z powrotem zapis, który miało wcześniej. Gdy to wysyłanie się skończy, przywróć kopię zapasową jeszcze raz.",
+  err_restore_other_half: "Nie wysłano: drugi plik tego zapisu nie dotarł. Ponów tamten, a ten pójdzie za nim sam.",
   err_cross_device: "Tego nie da się przenieść na inny dysk. Zamiast tego skopiuj to tam.",
   err_not_allowed: "PS4 nie pozwala na to w tym folderze. Wybierz inny folder.",
   err_bad_name: "Tej nazwy nie można użyć. Wybierz inną.",

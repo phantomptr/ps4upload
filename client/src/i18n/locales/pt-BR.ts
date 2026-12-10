@@ -405,6 +405,8 @@ const ptBR: Translations = {
   err_pairing_code: "Esse não é o código da TV. Digite o novo código que o PS4 mostra agora.",
   err_exists: "Já existe algo com esse nome. Escolha outro nome ou remova o antigo primeiro.",
   err_name_clash: "Dois nomes diferem apenas nas letras maiúsculas, e o destino mantém só um deles. Nada foi copiado. Renomeie um e tente de novo.",
+  err_restore_undone: "O segundo arquivo do save não chegou, então o PS4 está recebendo de volta o save que tinha. Quando esse envio terminar, restaure o backup de novo.",
+  err_restore_other_half: "Não enviado: o outro arquivo do save não chegou. Tente aquele de novo e este vai em seguida sozinho.",
   err_cross_device: "Isso não pode ser movido para outra unidade. Copie para lá em vez disso.",
   err_not_allowed: "O PS4 não permite isso nesta pasta. Escolha outra pasta.",
   err_bad_name: "Esse nome não pode ser usado. Escolha outro.",

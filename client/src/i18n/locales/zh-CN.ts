@@ -405,6 +405,8 @@ const zhCN: Translations = {
   err_pairing_code: "这不是电视上显示的代码。请输入 PS4 现在显示的新代码。",
   err_exists: "已有同名的项目。请换一个名称，或先删除旧的。",
   err_name_clash: "有两个名称只在大小写上不同，而目标位置只会保留其中一个。没有复制任何内容。请重命名其中一个后重试。",
+  err_restore_undone: "存档的第二个文件没有送达，因此正在把 PS4 原来的存档放回去。该上传完成后，请再次恢复备份。",
+  err_restore_other_half: "未发送：存档的另一个文件没有送达。重试那个文件，这个文件会自动跟上。",
   err_cross_device: "无法移动到另一个驱动器。请改为复制过去。",
   err_not_allowed: "PS4 不允许在这个文件夹中这样做。请选择其他文件夹。",
   err_bad_name: "不能使用这个名称。请换一个。",

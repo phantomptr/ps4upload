@@ -43,6 +43,8 @@ describe("engine reasons", () => {
     ["unreachable", "err_console_unreachable"],
     ["exists", "err_exists"],
     ["name_clash", "err_name_clash"],
+    ["undone", "err_restore_undone"],
+    ["other_half", "err_restore_other_half"],
     ["cross_device", "err_cross_device"],
     ["not_allowed", "err_not_allowed"],
     ["not_a_package", "install_err_not_a_package"],

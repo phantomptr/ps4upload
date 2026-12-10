@@ -405,6 +405,8 @@ const it: Translations = {
   err_pairing_code: "Non è il codice mostrato sulla TV. Digita il nuovo codice che la PS4 mostra ora.",
   err_exists: "C'è già qualcosa con quel nome. Scegli un altro nome o rimuovi prima quello vecchio.",
   err_name_clash: "Due nomi differiscono solo per le maiuscole e la destinazione ne conserva uno solo. Non è stato copiato nulla. Rinominane uno e riprova.",
+  err_restore_undone: "Il secondo file del salvataggio non è arrivato, quindi alla PS4 viene restituito il salvataggio che aveva. Quando quel caricamento è finito, ripristina di nuovo il backup.",
+  err_restore_other_half: "Non inviato: l'altro file del salvataggio non è arrivato. Riprova quello e questo lo seguirà da solo.",
   err_cross_device: "Non si può spostare su un'altra unità. Copialo lì invece.",
   err_not_allowed: "La PS4 non lo consente in questa cartella. Scegli un'altra cartella.",
   err_bad_name: "Quel nome non si può usare. Scegline un altro.",

@@ -405,6 +405,8 @@ const fr: Translations = {
   err_pairing_code: "Ce n'est pas le code affiché sur la télé. Tapez le nouveau code que la PS4 affiche maintenant.",
   err_exists: "Il y a déjà quelque chose avec ce nom. Choisissez un autre nom ou supprimez d'abord l'ancien.",
   err_name_clash: "Deux noms ne diffèrent que par les majuscules, et la destination n'en garde qu'un. Rien n'a été copié. Renommez-en un et réessayez.",
+  err_restore_undone: "Le deuxième fichier de la sauvegarde n'est pas arrivé, la PS4 récupère donc la sauvegarde qu'elle avait. Quand cet envoi sera terminé, restaurez de nouveau la copie.",
+  err_restore_other_half: "Non envoyé : l'autre fichier de la sauvegarde n'est pas arrivé. Réessayez celui-là et celui-ci suivra tout seul.",
   err_cross_device: "Impossible de déplacer ça vers un autre disque. Copiez-le plutôt.",
   err_not_allowed: "La PS4 n'autorise pas ça dans ce dossier. Choisissez un autre dossier.",
   err_bad_name: "Ce nom ne peut pas être utilisé. Choisissez-en un autre.",

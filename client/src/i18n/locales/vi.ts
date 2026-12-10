@@ -405,6 +405,8 @@ const vi: Translations = {
   err_pairing_code: "Đó không phải mã trên TV. Hãy nhập mã mới mà PS4 đang hiện.",
   err_exists: "Đã có thứ khác mang tên này. Hãy chọn tên khác, hoặc xóa cái cũ trước.",
   err_name_clash: "Hai tên chỉ khác nhau ở chữ hoa và chữ thường, và nơi nhận chỉ giữ lại một trong hai. Chưa có gì được sao chép. Hãy đổi tên một mục rồi thử lại.",
+  err_restore_undone: "Tệp thứ hai của bản lưu không đến nơi, nên PS4 đang được trả lại bản lưu trước đó. Khi lượt tải lên đó xong, hãy khôi phục bản sao lưu lần nữa.",
+  err_restore_other_half: "Chưa gửi: tệp còn lại của bản lưu không đến nơi. Hãy thử lại tệp đó, tệp này sẽ tự gửi theo.",
   err_cross_device: "Không thể chuyển mục này sang ổ khác. Hãy sao chép sang đó thay vào.",
   err_not_allowed: "PS4 không cho phép việc đó trong thư mục này. Hãy chọn thư mục khác.",
   err_bad_name: "Không dùng được tên này. Hãy chọn tên khác.",

@@ -405,6 +405,8 @@ const hu: Translations = {
   err_pairing_code: "Ez nem a tévén látható kód. Írd be az új kódot, amelyet a PS4 most mutat.",
   err_exists: "Már van ott valami ezzel a névvel. Válassz másik nevet, vagy előbb töröld a régit.",
   err_name_clash: "Két név csak a kis- és nagybetűkben tér el, és a célhely csak az egyiket tartja meg. Semmi sem lett átmásolva. Nevezd át az egyiket, és próbáld újra.",
+  err_restore_undone: "A mentés második fájlja nem érkezett meg, ezért a PS4 visszakapja a korábbi mentését. Ha az a feltöltés kész, állítsd vissza újra a biztonsági mentést.",
+  err_restore_other_half: "Nincs elküldve: a mentés másik fájlja nem érkezett meg. Próbáld újra azt, és ez magától követi.",
   err_cross_device: "Ezt nem lehet másik meghajtóra áthelyezni. Inkább másold oda.",
   err_not_allowed: "A PS4 ezt nem engedi ebben a mappában. Válassz másik mappát.",
   err_bad_name: "Ez a név nem használható. Válassz másikat.",
