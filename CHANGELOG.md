@@ -4,7 +4,7 @@ What's new in PS4Upload, written for humans.
 
 ---
 
-## Unreleased
+## 0.0.9
 
 - **New ports.** PS4Upload now uses 19310 (the app and web UI), 19311 (packages the PS4 downloads),
   19312 (HTTPS) and 19313 (Minion's spare), so it never meets PS5Upload's. After updating: open the
