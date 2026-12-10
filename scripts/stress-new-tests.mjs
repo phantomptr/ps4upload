@@ -557,7 +557,7 @@ function rounds(label, opts, round) {
 function runC(files, opts, tally, problems, notes) {
   if (files.length === 0) return;
   const payload = path.join(repoRoot, "payload");
-  const dry = sh("make -n --no-print-directory host-test", { cwd: payload });
+  const dry = sh("make -n MAKE=: --no-print-directory host-test", { cwd: payload });
   if (dry.code !== 0) {
     problems.push(`C: could not read payload/Makefile's host-test commands:\n${dry.out.slice(-2000)}`);
     return;

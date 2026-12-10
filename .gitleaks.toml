@@ -19,3 +19,7 @@ paths = ['''^third_party/bearssl/test/''']
 [[allowlists]]
 description = "The Tailscale core's test vectors: public keys only, of test nodes that no longer exist"
 paths = ['''^tailnet/tests/(vectors_go\.h|fixtures/)''']
+
+[[allowlists]]
+description = "Vendored lwIP: a parameter's name in a header reads as a key"
+paths = ['''^third_party/lwip/src/include/lwip/apps/snmpv3\.h$''']
