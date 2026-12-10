@@ -1,5 +1,5 @@
 import { useState, type KeyboardEvent, type ReactNode } from "react";
-import { Link, NavLink } from "react-router";
+import { Link, NavLink, useLocation } from "react-router";
 import { ChevronDown, ChevronLeft, ChevronRight, EyeOff, LayoutGrid, Pin, PinOff } from "lucide-react";
 import { useTr } from "../state/lang";
 import { PickedFilesBar } from "../components/PickedFilesBar";
@@ -9,7 +9,7 @@ import { ShortcutsOverlay } from "../components/ShortcutsOverlay";
 import { LiveAnnouncer } from "../components/LiveAnnouncer";
 import { SkipNav } from "../components/SkipNav";
 import { PhoneRunningPill, useRunning } from "../components/RunningJobs";
-import { ALL_NAV_ITEMS, FIXED_NAV_ITEMS, MORE_ROUTE, PHONE_NAV_ROUTES, type NavItem } from "./navItems";
+import { ALL_NAV_ITEMS, FIXED_NAV_ITEMS, MORE_ROUTE, PHONE_NAV_ROUTES, navHref, navIsCurrent, type NavItem } from "./navItems";
 import { arrangeNav, isArrangeable, MAX_PINNED, togglePin, toggleHidden } from "./navPrefs";
 import { ConsoleSwitcher } from "./ConsoleSwitcher";
 import { useSettings } from "../state/settings";
@@ -63,6 +63,7 @@ function Sidebar() {
   const arranged = arrangeNav(hiddenNav, pinnedNav);
   const hiddenCount = hiddenNav.filter((to) => isArrangeable(to)).length;
   const pinFull = arranged.pinned.length >= MAX_PINNED;
+  const { pathname, search } = useLocation();
 
   const toggleCollapsed = () =>
     setCollapsed((c) => {
@@ -113,8 +114,9 @@ function Sidebar() {
       "flex h-7 w-7 items-center justify-center rounded-full bg-[var(--color-float)] text-[var(--color-muted)] opacity-0 hover:text-[var(--color-text)] focus-visible:opacity-100 group-hover:opacity-100 disabled:cursor-not-allowed";
     return (
       <li key={`${kind}-${item.to}`} className="group relative">
-        <NavLink
-          to={item.to}
+        <Link
+          to={navHref(item.to)}
+          aria-current={navIsCurrent(item.to, pathname, search) ? "page" : undefined}
           title={collapsed ? label : undefined}
           aria-label={collapsed ? label : undefined}
           onKeyDown={hasButtons ? towardButtons : undefined}
@@ -133,7 +135,7 @@ function Sidebar() {
               aria-label={tr("update_available_short")}
             />
           )}
-        </NavLink>
+        </Link>
         {hasButtons && (
           <span className="absolute end-2 top-1/2 flex -translate-y-1/2 items-center gap-1">
             <button
