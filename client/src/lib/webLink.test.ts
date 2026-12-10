@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import capabilities from "../../src-tauri/capabilities/default.json?raw";
 import catalog from "../../../engine/crates/ps4upload-engine/src/payload_catalog.rs?raw";
+import { AGENTS } from "../screens/McpApi/model";
 import { useToasts } from "../state/toasts";
 import { DISCORD_URL, GITHUB_URL, KOFI_URL, SITE_URL, X_URL } from "./support";
 
@@ -44,6 +45,10 @@ describe("the pages the app may open", () => {
       expect(opens(page), page).toBe(true);
       expect(opens(`${page}/releases`), `${page}/releases`).toBe(true);
     }
+  });
+
+  it("has the page of every agent that can be set up", () => {
+    for (const a of AGENTS) expect(opens(a.installUrl), a.installUrl).toBe(true);
   });
 
   it("has nothing else", () => {

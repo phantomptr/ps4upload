@@ -20,6 +20,7 @@ import { useUpdateChecks } from "./useUpdateChecks";
 import { useTrayApply } from "../components/settings/TraySettings";
 import { ShellBanners } from "./ShellBanners";
 import { DeviceDialogs } from "./DeviceDialogs";
+import { useAgentMcpNotice } from "./useAgentMcpNotice";
 import { useMeshSync } from "./useMeshSync";
 import { useMovedConsoleWatch } from "./MovedConsoleBanner";
 import { useOpenedWithApp } from "./OpenedWithApp";
@@ -336,6 +337,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   useConsoleStatusPolling();
   useMeshSync();
   useUpdateChecks();
+  useAgentMcpNotice();
   usePlayTimeTracking();
   // A saved PS4 that answers at a new address is offered (ShellBanners).
   useMovedConsoleWatch();

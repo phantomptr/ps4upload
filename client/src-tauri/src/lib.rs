@@ -3,8 +3,8 @@
 //! Tauri commands of our own turn a file picked on a phone into a real path (`picked_files.rs`),
 //! keep the app running in the tray when asked (`tray.rs`), find, download and install updates
 //! (`updates.rs`, `self_install.rs`, `update_android.rs`) and, on a computer, restart the engine
-//! when it stops answering (`engine.rs`) and keep the computer awake while a job runs
-//! (`keep_awake.rs`).
+//! when it stops answering (`engine.rs`), keep the computer awake while a job runs
+//! (`keep_awake.rs`) and add the engine to a coding agent (`agent_mcp.rs`).
 //! Plugins: file dialogs (pick what to upload, where to save a download), file writes (only to a
 //! path the user picked in the save dialog: the dialog adds it to the fs scope), "Show in folder",
 //! system notifications (a job finished or failed while the app was in the background), and
@@ -23,6 +23,9 @@ mod android_jni;
 #[cfg(any(mobile, test))]
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]
 mod bg_activity;
+// Adding the engine to the coding agents on this computer (desktop only).
+#[cfg(desktop)]
+mod agent_mcp;
 #[cfg(desktop)]
 mod engine;
 #[cfg(mobile)]
@@ -219,6 +222,10 @@ pub fn run() {
     #[cfg(desktop)]
     let builder = builder.invoke_handler(commands![
         engine::engine_restart,
+        agent_mcp::agent_mcp_status,
+        agent_mcp::agent_mcp_add,
+        agent_mcp::agent_mcp_remove,
+        agent_mcp::agent_mcp_bridge_path,
         keep_awake::keep_awake,
         keep_awake::keep_awake_supported
     ]);
