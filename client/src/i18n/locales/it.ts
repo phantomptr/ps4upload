@@ -2769,6 +2769,9 @@ const it: Translations = {
   notif_helper_newer_title: "L'helper della PS4 è più recente di questa app",
   notif_keep_days: "Conserva le notifiche per (giorni)",
   notif_keep_days_hint: "Da 0 a {max}. Le più vecchie vengono tolte all'avvio dell'app e ogni 6 ore. 0 le tiene tutte.",
+  engine_restart: "Riavvia motore",
+  engine_restart_failed: "Il motore non si è avviato: {error}",
+  engine_down_body_restart: "Niente raggiunge la PS4 finché non risponde. Premi Riavvia motore. Se ancora non risponde, chiudi PS4Upload e riaprilo, e diccelo su GitHub o Discord se succede di nuovo.",
 };
 
 export default it;

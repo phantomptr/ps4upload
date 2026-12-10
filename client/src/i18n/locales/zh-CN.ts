@@ -2769,6 +2769,9 @@ const zhCN: Translations = {
   notif_helper_newer_title: "PS4 上的辅助程序比本应用新",
   notif_keep_days: "通知保留天数",
   notif_keep_days_hint: "0 到 {max}。更早的通知会在应用启动时和每 6 小时删除。0 表示全部保留。",
+  engine_restart: "重启引擎",
+  engine_restart_failed: "引擎未能启动：{error}",
+  engine_down_body_restart: "在它响应之前，什么都连不到 PS4。请按“重启引擎”。如果仍无响应，请关闭 PS4Upload 再重新打开；如果反复出现，请在 GitHub 或 Discord 告诉我们。",
 };
 
 export default zhCN;

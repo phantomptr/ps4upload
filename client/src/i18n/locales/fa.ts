@@ -2769,6 +2769,9 @@ const fa: Translations = {
   notif_helper_newer_title: "دستیار PS4 از این برنامه جدیدتر است",
   notif_keep_days: "نگه‌داشتن اعلان‌ها (روز)",
   notif_keep_days_hint: "از 0 تا {max}. قدیمی‌ترها هنگام باز شدن برنامه و هر 6 ساعت حذف می‌شوند. 0 همه را نگه می‌دارد.",
+  engine_restart: "راه‌اندازی دوبارهٔ موتور",
+  engine_restart_failed: "موتور اجرا نشد: {error}",
+  engine_down_body_restart: "تا وقتی پاسخ ندهد هیچ چیز به PS4 نمی‌رسد. «راه‌اندازی دوبارهٔ موتور» را بزنید. اگر باز هم پاسخ نداد، PS4Upload را ببندید و دوباره باز کنید و اگر تکرار شد در GitHub یا Discord به ما بگویید.",
 };
 
 export default fa;

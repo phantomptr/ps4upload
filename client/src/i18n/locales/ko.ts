@@ -2769,6 +2769,9 @@ const ko: Translations = {
   notif_helper_newer_title: "PS4 헬퍼가 이 앱보다 새 버전입니다",
   notif_keep_days: "알림 보관 기간(일)",
   notif_keep_days_hint: "0~{max}. 오래된 알림은 앱을 시작할 때와 6시간마다 삭제됩니다. 0이면 모두 보관합니다.",
+  engine_restart: "엔진 다시 시작",
+  engine_restart_failed: "엔진이 시작되지 않았습니다: {error}",
+  engine_down_body_restart: "응답할 때까지 PS4에 아무것도 닿지 않습니다. 엔진 다시 시작을 누르세요. 그래도 응답하지 않으면 PS4Upload를 닫았다가 다시 열고, 계속 그러면 GitHub나 Discord로 알려 주세요.",
 };
 
 export default ko;

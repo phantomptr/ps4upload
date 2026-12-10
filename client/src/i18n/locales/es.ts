@@ -2769,6 +2769,9 @@ const es: Translations = {
   notif_helper_newer_title: "El ayudante de la PS4 es más nuevo que esta app",
   notif_keep_days: "Conservar las notificaciones (días)",
   notif_keep_days_hint: "De 0 a {max}. Las más antiguas se quitan al abrir la app y cada 6 horas. 0 las conserva todas.",
+  engine_restart: "Reiniciar motor",
+  engine_restart_failed: "El motor no se inició: {error}",
+  engine_down_body_restart: "Nada llega a la PS4 hasta que responda. Pulsa Reiniciar motor. Si sigue sin responder, cierra PS4Upload y vuelve a abrirlo, y avísanos en GitHub o Discord si se repite.",
 };
 
 export default es;

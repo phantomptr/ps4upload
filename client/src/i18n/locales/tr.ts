@@ -2769,6 +2769,9 @@ const tr: Translations = {
   notif_helper_newer_title: "PS4 yardımcısı bu uygulamadan daha yeni",
   notif_keep_days: "Bildirimleri sakla (gün)",
   notif_keep_days_hint: "0 ile {max} arası. Daha eskiler uygulama açılırken ve 6 saatte bir silinir. 0 hepsini saklar.",
+  engine_restart: "Motoru yeniden başlat",
+  engine_restart_failed: "Motor başlamadı: {error}",
+  engine_down_body_restart: "Yanıt verene kadar hiçbir şey PS4'e ulaşamaz. Motoru yeniden başlat'a bas. Hâlâ yanıt vermezse PS4Upload'u kapatıp yeniden aç, sürekli oluyorsa GitHub veya Discord'da bize söyle.",
 };
 
 export default tr;

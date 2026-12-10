@@ -2,9 +2,9 @@
  * The banners above every screen, only when the person has something to do: the app's engine
  * does not answer, a newer PS4Upload is out, or the PS4's helper is older than this app.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router";
-import { RefreshCw } from "lucide-react";
+import { Power, RefreshCw } from "lucide-react";
 import { getConsoleStatus, getEngineVersion, sendHelper } from "../api/engine";
 import { Button } from "../components/Button";
 import { Callout } from "../components/Callout";
@@ -12,7 +12,8 @@ import { logAction } from "../lib/appLog";
 import { isDesktopApp } from "../lib/desktop";
 import { errorText } from "../lib/errorText";
 import { usePayloadsStore } from "../lib/payloads";
-import { helperPromptShows } from "../lib/shellBanners";
+import { engineVerdict, helperPromptShows, type EngineView } from "../lib/shellBanners";
+import { isPhoneApp } from "../lib/pickedFiles";
 import { track, useActivity } from "../state/activity";
 import { noteHelperVersion } from "../state/notificationFeeds";
 import { busyOn } from "../lib/stopHelper";
@@ -21,29 +22,80 @@ import { useSelectedConsole } from "../state/selectedConsole";
 
 /** How often the engine is asked whether it is there. */
 const ENGINE_EVERY_MS = 10000;
+/** How soon it is asked again after a miss not confirmed yet, or while it starts. */
+const ENGINE_RETRY_MS = 1500;
 /** How often the PS4's helper version is asked (screens ask for their own needs more often). */
 const HELPER_EVERY_MS = 60000;
-/** Wait after the app opens before asking GitHub (through the engine) about a newer version. */
 
-type EngineState = { state: "checking" } | { state: "up"; version: string } | { state: "down" };
+/** When this page opened: the engine starts with the app and gets ENGINE_STARTUP_GRACE_MS. */
+const openedAt = Date.now();
 
-/** The engine's version, asked again every 10 s; `recheck` asks now. */
+type EngineState = { state: "checking" | "starting" | "down" } | { state: "up"; version: string };
+
+/** The engine's version, asked again every 10 s (sooner while it starts or after a miss);
+ *  `recheck` asks now. A miss during the start is "starting", and down needs two misses in a row
+ *  (lib/shellBanners engineVerdict). */
 function useEngine(): { engine: EngineState; recheck: () => Promise<void> } {
   const [engine, setEngine] = useState<EngineState>({ state: "checking" });
-  const recheck = useCallback(async () => {
+  const view = useRef<EngineView>("checking");
+  const misses = useRef(0);
+  const everUp = useRef(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const alive = useRef(true);
+
+  const check = useCallback(async (): Promise<EngineView> => {
+    let version: string | null;
     try {
-      const v = await getEngineVersion({ quiet: true });
-      setEngine({ state: "up", version: v.version });
+      version = (await getEngineVersion({ quiet: true })).version;
     } catch {
-      setEngine({ state: "down" });
+      version = null;
     }
+    const up = version !== null;
+    misses.current = up ? 0 : misses.current + 1;
+    if (up) everUp.current = true;
+    const next = engineVerdict({
+      up,
+      everUp: everUp.current,
+      misses: misses.current,
+      sinceOpenMs: Date.now() - openedAt,
+      before: view.current,
+    });
+    view.current = next;
+    if (alive.current) setEngine(next === "up" ? { state: "up", version: version ?? "" } : { state: next });
+    return next;
   }, []);
+
   useEffect(() => {
-    void recheck();
-    const id = setInterval(() => void recheck(), ENGINE_EVERY_MS);
-    return () => clearInterval(id);
-  }, [recheck]);
+    alive.current = true;
+    // This mount's own loop: one left from an earlier mount (StrictMode) stops at its next turn.
+    let stopped = false;
+    const loop = async () => {
+      const next = await check();
+      if (stopped) return;
+      // Soon again while it starts or a miss is not confirmed yet; else the usual pace.
+      const soon = next === "starting" || (misses.current > 0 && next !== "down");
+      timer.current = setTimeout(() => void loop(), soon ? ENGINE_RETRY_MS : ENGINE_EVERY_MS);
+    };
+    void loop();
+    return () => {
+      stopped = true;
+      alive.current = false;
+      if (timer.current) clearTimeout(timer.current);
+    };
+  }, [check]);
+
+  const recheck = useCallback(async () => {
+    // Asked by hand: one answer is enough to say it is back.
+    if (view.current === "down") misses.current = 0;
+    await check();
+  }, [check]);
   return { engine, recheck };
+}
+
+/** Asks the desktop app to stop and start its engine again (src-tauri engine.rs). */
+async function restartEngine(): Promise<void> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  await invoke("engine_restart");
 }
 
 /** How long "Helper sent" stays before it goes by itself. */
@@ -60,31 +112,67 @@ export function ShellBanners() {
   );
 }
 
-/** The engine does not answer: nothing on any screen works until it does. */
+/** The engine does not answer: nothing on any screen works until it does. The app on a computer
+ *  can restart it; elsewhere Check again asks once more. */
 export function EngineDownBanner({ onRecheck }: { onRecheck: () => Promise<void> }) {
   const tr = useTr();
   const [busy, setBusy] = useState(false);
+  const [restarting, setRestarting] = useState(false);
+  const [restartError, setRestartError] = useState<string | null>(null);
+  const canRestart = isDesktopApp() && !isPhoneApp();
+  const restart = async () => {
+    setRestarting(true);
+    setRestartError(null);
+    try {
+      await restartEngine();
+      logAction("restart engine");
+      await onRecheck();
+    } catch (e) {
+      setRestartError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setRestarting(false);
+    }
+  };
   return (
     <Callout
       tone="error"
       className="mx-3 mt-3 md:mx-6"
       title={tr("engine_down_title")}
       action={
-        <Button
-          size="sm"
-          variant="secondary"
-          loading={busy}
-          leftIcon={<RefreshCw className="h-3.5 w-3.5" aria-hidden />}
-          onClick={() => {
-            setBusy(true);
-            void onRecheck().finally(() => setBusy(false));
-          }}
-        >
-          {tr("check_again")}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {canRestart && (
+            <Button
+              size="sm"
+              variant="primary"
+              loading={restarting}
+              disabled={busy}
+              leftIcon={<Power className="h-3.5 w-3.5" aria-hidden />}
+              onClick={() => void restart()}
+              data-testid="engine-restart"
+            >
+              {tr("engine_restart")}
+            </Button>
+          )}
+          <Button
+            size="sm"
+            variant="secondary"
+            loading={busy}
+            disabled={restarting}
+            leftIcon={<RefreshCw className="h-3.5 w-3.5" aria-hidden />}
+            onClick={() => {
+              setBusy(true);
+              void onRecheck().finally(() => setBusy(false));
+            }}
+          >
+            {tr("check_again")}
+          </Button>
+        </div>
       }
     >
-      {isDesktopApp() ? tr("engine_down_body_app") : tr("engine_down_body_web")}
+      {canRestart ? tr("engine_down_body_restart") : isDesktopApp() ? tr("engine_down_body_app") : tr("engine_down_body_web")}
+      {restartError && (
+        <span className="error-text mt-1 block text-[var(--color-bad)]">{tr("engine_restart_failed", { error: restartError })}</span>
+      )}
     </Callout>
   );
 }

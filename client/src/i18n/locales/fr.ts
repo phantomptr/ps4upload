@@ -2769,6 +2769,9 @@ const fr: Translations = {
   notif_helper_newer_title: "L'assistant de la PS4 est plus récent que cette app",
   notif_keep_days: "Garder les notifications (jours)",
   notif_keep_days_hint: "De 0 à {max}. Les plus anciennes sont retirées au démarrage de l'app et toutes les 6 heures. 0 les garde toutes.",
+  engine_restart: "Redémarrer le moteur",
+  engine_restart_failed: "Le moteur n'a pas démarré : {error}",
+  engine_down_body_restart: "Rien ne peut joindre la PS4 tant qu'il ne répond pas. Appuie sur Redémarrer le moteur. S'il ne répond toujours pas, ferme PS4Upload et rouvre-le, et dis-le-nous sur GitHub ou Discord si cela se reproduit.",
 };
 
 export default fr;
