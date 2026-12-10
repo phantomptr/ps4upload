@@ -76,3 +76,32 @@ test("an engine that fails to list the uploads is said so", async ({ page }) => 
   await expect(page.getByText("No uploads yet")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test("Clear finished takes the uploads that are over off the list, and a failed one stays", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  // The engine counts its ids again when it starts: the same id is then another upload.
+  let job = "aa";
+  await mockEngine(page, (path) =>
+    path === "/api/transfers"
+      ? {
+          body: {
+            transfers: [
+              { ...base, id: "t1", job_id: job, src: "/pc/done.pkg", state: "done", bytes_done: 4096, bytes_total: 4096 },
+              { ...base, id: "t2", job_id: "cc", src: "/pc/broken.pkg", state: "failed", bytes_done: 1024, bytes_total: 4096, error: "x", reason: "no_room" },
+            ],
+          },
+        }
+      : undefined,
+  );
+  await openScreen(page, "/transfers", TITLE);
+  await page.getByTestId("transfers-clear").click();
+  await expect(page.getByText("done.pkg", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("broken.pkg", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("broken.pkg", { exact: true })).toBeVisible();
+  await expect(page.getByText("done.pkg", { exact: true })).toHaveCount(0);
+  job = "bb";
+  await expect(page.getByText("done.pkg", { exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});

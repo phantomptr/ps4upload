@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 
 /** Below this an upload on a home network is slow: Transfers links to the network check. */
@@ -14,6 +14,7 @@ import { SpeedLimitCard } from "../components/SpeedLimitCard";
 import { QueueCard } from "../components/QueueCard";
 import { formatBytes, formatDuration, formatSpeed, percent, secondsLeft } from "../lib/format";
 import { explainReason, plainText } from "../lib/errorText";
+import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { localBaseName } from "../lib/ps4Path";
 import { useConsolesStore } from "../state/consoles";
 import { useTr } from "../state/lang";
@@ -54,11 +55,43 @@ const PRESS_ICON: Record<TransferPress, ReactNode> = {
   retry: <RotateCcw className="h-4 w-4" aria-hidden />,
 };
 
+/** The finished uploads cleared off this device's list. */
+const CLEARED_KEY = "ps4upload.transfers.cleared.v1";
+
+function readCleared(): ReadonlySet<string> {
+  try {
+    const v: unknown = JSON.parse(safeGetItem(CLEARED_KEY) ?? "[]");
+    return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+  } catch {
+    return new Set();
+  }
+}
+
+/** A transfer's own name: the engine counts its ids again from t1 each time it starts. */
+function keyOf(t: Transfer): string {
+  return `${t.id}:${t.jobId ?? ""}`;
+}
+
+/** Over for good: done, or cancelled. A failed one stays for its Retry. */
+function isClearable(t: Transfer): boolean {
+  return t.state === "done" || t.state === "cancelled";
+}
+
 export default function Transfers() {
   const tr = useTr();
   const { state, cancel, retry, pause, resume, sendNow, refresh } = useTransfers();
   const consoles = useConsolesStore((s) => s.consoles);
-  const items = orderTransfers(state.items);
+  // Finished uploads cleared here: out of this device's list (the engine keeps its last ones, for
+  // a retry and for the jobs that still look at them).
+  const [cleared, setCleared] = useState<ReadonlySet<string>>(readCleared);
+  const items = orderTransfers(state.items).filter((t) => !(cleared.has(keyOf(t)) && isClearable(t)));
+  const clearable = items.filter(isClearable);
+  const clear = () => {
+    // Only the ones the engine still lists are worth keeping.
+    const next = [...state.items.filter((t) => cleared.has(keyOf(t)) && isClearable(t)), ...clearable].map(keyOf);
+    safeSetItem(CLEARED_KEY, JSON.stringify(next));
+    setCleared(new Set(next));
+  };
   const sum = transfersSummary(state.items);
 
   // A retried upload is a new entry in Activity.
@@ -112,6 +145,7 @@ export default function Transfers() {
       <SpeedLimitCard />
 
       {items.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-[var(--color-muted)]">
           {sum.active > 0 ? (
             <>
@@ -124,6 +158,12 @@ export default function Transfers() {
             tr("transfers_summary_idle")
           )}
         </p>
+        {clearable.length > 0 && (
+          <Button variant="ghost" size="sm" onClick={clear} data-testid="transfers-clear">
+            {tr("install_clear_done")}
+          </Button>
+        )}
+        </div>
       )}
 
       <ul className="flex flex-col gap-3">
