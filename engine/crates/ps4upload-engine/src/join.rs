@@ -7276,7 +7276,14 @@ async fn play<S: GuestSocket>(
                         // most once a KEY_ASK_GAP so a guest can't flood the host's stream.
                         if let Some(s) = &m.stats {
                             if let Some((was, now_on)) = stats.page_report(s, Instant::now()) {
-                                let tier = s.get("tier").and_then(|t| t.as_str()).unwrap_or("?");
+                                // Only a tier word this engine knows goes in the log: what the
+                                // guest typed there is theirs (new lines, text made to look like
+                                // the engine's own), and the log goes in bug reports.
+                                let tier = s
+                                    .get("tier")
+                                    .and_then(|t| t.as_str())
+                                    .and_then(crate::join_route::Tier::from_word)
+                                    .map_or("?", crate::join_route::Tier::word);
                                 match was {
                                     Some(was) => crate::log_at!(Info, "together",
                                         "join: Player {player} on {console} changed way: {was} -> {now_on} ({tier}, {} change(s) so far)",

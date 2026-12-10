@@ -471,23 +471,23 @@ pub(crate) fn room_name(raw: &str) -> Result<String, ps4upload_hub::names::NameE
     ps4upload_hub::names::clean_name(raw, 3, 32, &[])
 }
 
-/// A guest's name as the room keeps it: printable, 1–24 characters, the same rules as room names;
-/// a name that breaks them is kept only with its letters and digits (never refused: the host's
-/// app shows "Friend" for an empty one).
+/// A guest's name as the room keeps it: printable, 1–24 characters, the same rules as room names.
+/// A longer one is cut to 24 and checked again; one that breaks the rules is not kept (never
+/// refused: the host's app shows "Friend" for an empty one).
 pub(crate) fn guest_name(raw: &str) -> String {
     let raw: String = raw.chars().filter(|c| !c.is_control()).take(64).collect();
     if raw.trim().is_empty() {
         return String::new();
     }
-    match ps4upload_hub::names::clean_name(&raw, 1, crate::join_names::NAME_MAX, &[]) {
+    let max = crate::join_names::NAME_MAX;
+    match ps4upload_hub::names::clean_name(&raw, 1, max, &[]) {
         Ok(n) => n,
-        Err(ps4upload_hub::names::NameError::Length) => raw
-            .trim()
-            .chars()
-            .take(crate::join_names::NAME_MAX)
-            .collect::<String>()
-            .trim()
-            .to_string(),
+        // Too long: its first 24 characters, held to the same rules. (Kept as typed, a long name
+        // passed every check: a link, hidden characters or symbols in the host's "wants to play".)
+        Err(ps4upload_hub::names::NameError::Length) => {
+            let cut: String = raw.trim().chars().take(max).collect();
+            ps4upload_hub::names::clean_name(&cut, 1, max, &[]).unwrap_or_default()
+        }
         // Rude words, links and codes: not a name in this room.
         Err(_) => String::new(),
     }
@@ -2169,7 +2169,18 @@ mod tests {
         assert_eq!(guest_name("Sam"), "Sam");
         assert_eq!(guest_name("  "), "");
         assert_eq!(guest_name("visit www site"), "");
-        assert_eq!(guest_name(&"x".repeat(40)).chars().count(), 24);
+        // Too long: cut to 24, and the cut is held to the rules too.
+        assert_eq!(
+            guest_name("Alexander the Great of Macedonia"),
+            "Alexander the Great of M"
+        );
+        assert_eq!(guest_name("www.example.com/aaaaaaaaaaaaaaaaa"), "");
+        assert_eq!(guest_name("Sam @ http://x.yz says hello there"), "");
+        assert_eq!(
+            guest_name("Mia\u{3164}\u{2028}and a very long tail of words"),
+            "Mia and a very long tai"
+        );
+        assert_eq!(guest_name(&"x".repeat(40)), "");
         assert_eq!(default_name(&"N".repeat(40)).chars().count(), 31);
     }
 
