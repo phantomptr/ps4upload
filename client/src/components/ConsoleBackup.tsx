@@ -5,7 +5,7 @@ import { Button } from "./Button";
 import { Card } from "./Card";
 import { ProgressBar } from "./ProgressBar";
 import { logAction } from "../lib/appLog";
-import { showInFolder } from "../lib/desktop";
+import { canShowInFolder, showInFolder } from "../lib/desktop";
 import { errorText } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
 import { errorWords, useActivity } from "../state/activity";
@@ -92,7 +92,7 @@ export function ConsoleBackup({ addr }: { addr: string }) {
                 <span className="font-mono" dir="ltr">
                   {job.folder}
                 </span>
-                {job.state === "done" && (
+                {job.state === "done" && canShowInFolder() && (
                   <Button variant="ghost" className="min-h-7 px-2 py-0.5 text-xs" onClick={() => void showInFolder(job.folder).catch(() => undefined)}>
                     <FolderOpen className="h-3.5 w-3.5" aria-hidden />
                     {tr("show_in_folder")}

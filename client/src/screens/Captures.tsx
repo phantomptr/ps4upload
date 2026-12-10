@@ -43,7 +43,7 @@ import {
   stepIndex,
   type CaptureSort,
 } from "../lib/captures";
-import { downloadToPath, isDesktopApp, pickSaveFolder, pickSavePath, showInFolder } from "../lib/desktop";
+import { downloadToPath, isDesktopApp, pickSaveFolder, pickSavePath, canShowInFolder, showInFolder } from "../lib/desktop";
 import { errorText, failedWith, needsConnection, withDetails } from "../lib/errorText";
 import { formatBytes, percent } from "../lib/format";
 import { errorWords, setStopper, useActivity } from "../state/activity";
@@ -390,7 +390,7 @@ function Gallery({ addr }: { addr: string }) {
               </p>
               {work.finished && (
                 <div className="flex gap-2">
-                  {work.kind === "download" && work.dest && !work.error && (
+                  {work.kind === "download" && work.dest && !work.error && canShowInFolder() && (
                     <Button variant="ghost" onClick={() => void showInFolder(work.dest ?? "").catch(() => undefined)}>
                       {tr("show_in_folder")}
                     </Button>

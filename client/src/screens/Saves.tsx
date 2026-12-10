@@ -34,7 +34,7 @@ import { AutoBackupCard } from "../components/AutoBackupCard";
 import { VersionsDialog } from "../components/VersionsDialog";
 import { logAction } from "../lib/appLog";
 import { errorWords, followTransfers, useActivity } from "../state/activity";
-import { isDesktopApp, pickSaveFolder, showInFolder } from "../lib/desktop";
+import { isDesktopApp, pickSaveFolder, canShowInFolder, showInFolder } from "../lib/desktop";
 import { errorText, needsConnection } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
 import { initials } from "../lib/games";
@@ -598,7 +598,7 @@ function SaveRow({
           <p role="status" className="text-[var(--color-good)]">
             {tr("saves_saved_to", { folder: row.folder })}
           </p>
-          {isDesktopApp() && row.folder && (
+          {canShowInFolder() && row.folder && (
             <Button
               variant="ghost"
               onClick={() =>
@@ -653,7 +653,7 @@ function SaveRow({
         ))}
       {(row?.state === "restored" || row?.state === "error") &&
         row.safety &&
-        isDesktopApp() && (
+        canShowInFolder() && (
           <div className="ms-13">
             <Button
               variant="ghost"

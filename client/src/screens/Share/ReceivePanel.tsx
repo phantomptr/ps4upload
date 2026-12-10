@@ -19,7 +19,7 @@ import {
 } from "../../api/share";
 import { Button, Spinner, useConfirm } from "../../components";
 import { ProgressBar } from "../../components/ProgressBar";
-import { isDesktopApp, showInFolder } from "../../lib/desktop";
+import { canShowInFolder, showInFolder } from "../../lib/desktop";
 import { errorText } from "../../lib/errorText";
 import { formatBytes } from "../../lib/format";
 import { errorWords, followTransfers, useActivity } from "../../state/activity";
@@ -339,7 +339,7 @@ function ReceiveFlowOpen({ view, addr, onDone, onView }: ReceiveFlowProps) {
           })}
         </div>
         <div className="flex flex-wrap justify-end gap-2 border-t border-[var(--color-border)] pt-4">
-          {view.dest && isDesktopApp() && (
+          {view.dest && canShowInFolder() && (
             <Button leftIcon={<FolderOpen size={14} aria-hidden />} onClick={() => void showInFolder(view.dest ?? "").catch(() => undefined)}>
               {tr("show_in_folder")}
             </Button>

@@ -22,7 +22,7 @@ import { createBugReport, type BugReport as Report } from "../api/engine";
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
 import { appLogForReport, logAction, REPORT_RANGES, type ReportRange } from "../lib/appLog";
-import { isDesktopApp, showInFolder } from "../lib/desktop";
+import { canShowInFolder, showInFolder } from "../lib/desktop";
 import { openLink } from "../lib/webLink";
 import { errorText } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
@@ -189,7 +189,7 @@ export default function BugReport() {
             <p className="font-mono text-xs break-all text-[var(--color-muted)]" dir="ltr">
               {report.path}
             </p>
-            {isDesktopApp() && (
+            {canShowInFolder() && (
               <div>
                 <Button
                   onClick={() =>
