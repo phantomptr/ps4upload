@@ -148,7 +148,8 @@ to it can do whatever you can**, including deleting files on your PS4.
 They are marked `destructiveHint: true`, so a client that follows the MCP annotations asks you
 first: deleting, moving and overwriting files, uploads over existing files, uninstalling, restoring
 saves, power, the fan threshold, users and their account data, killing processes, sending a
-payload or stopping the helper, Go live, and the general `api_request`. The full table is in
+payload or stopping the helper, controller presses and typing through Remote Play, Go live, and
+the general `api_request`. The full table is in
 [API.md](API.md#ai-assistants-mcp). Most clients let you allow tools one by one: keep these on
 "ask".
 

@@ -771,11 +771,10 @@ impl StreamSink for WsSink {
     }
 }
 
-/// `GET /api/ps4/rp/ws?addr=`: attach to the session with that PS4 (see the module notes).
-///
-/// Which pages may: the rule every route has (`net::guard`: the app's own pages and the engine's
-/// own page, the web UI, also behind a reverse proxy). A rule of its own here took the app's
-/// origins only, so the web UI's Remote Play was refused 403 "only the app may open Remote Play".
+/// `GET /api/ps4/rp/ws?addr=`: attach to the session with that PS4 (see the module notes). From
+/// a browser: the app's pages and the engine's own page (the web UI), as for every route.
+// No Origin rule of its own: `net::guard` already held this request to the one every route has.
+// One here took the app's origins only, which refused the web UI's Remote Play (403).
 pub async fn ws(
     State(st): State<AppState>,
     Query(q): Query<AddrArg>,

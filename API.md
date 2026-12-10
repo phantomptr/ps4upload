@@ -1396,6 +1396,7 @@ follows the annotations asks you first; keep them on "ask" in your assistant:
 | `files_eject` | Eject a USB drive (the PS4 cannot use it until it is plugged in again) |
 | `games_launch`, `games_stop` | Start or close a game (experimental, off unless the owner turned it on; can crash the PS4) |
 | `payloads_send` | Run a program on the PS4 |
+| `rp_input`, `rp_sequence`, `rp_keyboard` | Press the controller's buttons or type on the PS4 through Remote Play: anything a person holding the controller can do there (buy, delete, sign out) |
 | `golive_start` | Stream the Remote Play picture in public to the saved sites |
 | `golive_destination_remove` | Forget a saved Go live site and its stream key |
 | `rp_stop` | End a Remote Play stream (for the app showing it too) |
