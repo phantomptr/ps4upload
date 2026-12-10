@@ -198,6 +198,17 @@ pub fn check_with(
     Ok(())
 }
 
+/// The helper went to `addr` within the cooldown, whether or not it answers yet: a send nobody
+/// asked for by name (host_helper.rs) waits that long.
+pub(crate) fn sent_lately(addr: &str) -> bool {
+    gate().cooldown_left(addr, cooldown()) > 0
+}
+
+#[cfg(test)]
+pub(crate) fn after_send_for_test(addr: &str) {
+    gate().sent(addr);
+}
+
 /// After a send: a helper starts the cooldown and the log mirror.
 pub fn after_send(st: &AppState, addr: &str, helper: bool) {
     if helper {
