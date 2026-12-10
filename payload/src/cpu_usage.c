@@ -102,48 +102,67 @@ static int cpuu_take(const cpuu_ops_t *ops, uint64_t idle_us[CPUU_CPUS], int see
     return any ? 0 : -1;
 }
 
+static int g_cpuu_prev;            /* the snapshot before is below */
+static uint64_t g_cpuu_prev_us[CPUU_CPUS];
+static int g_cpuu_prev_seen[CPUU_CPUS];
+static int64_t g_cpuu_prev_at;
+static int g_cpuu_has_last;        /* the last answer is below */
+static cpuu_result_t g_cpuu_last;
+
+static void cpuu_none(cpuu_result_t *out, int state) {
+    memset(out, 0, sizeof *out);
+    out->state = state;
+    out->avg_pct = -1;
+    for (int i = 0; i < CPUU_CPUS; i++) out->cpu_pct[i] = -1;
+}
+
+/* Takes a snapshot, answers from it and the one before, and keeps it for the next. CPUU_OK,
+ * CPUU_STARTED, or CPUU_FAILED. */
 static int cpuu_measure(const cpuu_ops_t *ops, cpuu_result_t *out) {
-    uint64_t a_us[CPUU_CPUS] = {0}, b_us[CPUU_CPUS] = {0};
-    int a_seen[CPUU_CPUS], b_seen[CPUU_CPUS];
-    int64_t a_at = 0, b_at = 0;
-    if (cpuu_take(ops, a_us, a_seen, &a_at) != 0) return -1;
-    ops->sleep_ms(ops->ctx, CPUU_WINDOW_MS);
-    if (cpuu_take(ops, b_us, b_seen, &b_at) != 0) return -1;
-    if (b_at <= a_at) return -1;
-    uint64_t elapsed = (uint64_t)(b_at - a_at);
-    int sum = 0;
-    for (int cpu = 0; cpu < CPUU_CPUS; cpu++) {
-        if (!a_seen[cpu] || !b_seen[cpu]) continue;
-        int pct = cpuu_busy_pct(a_us[cpu], b_us[cpu], elapsed);
-        if (pct < 0) continue;
-        out->cpu_pct[cpu] = pct;
-        sum += pct;
-        out->cpus++;
+    uint64_t now_us[CPUU_CPUS] = {0};
+    int seen[CPUU_CPUS];
+    int64_t at = 0;
+    int had = g_cpuu_prev, sum = 0;
+    uint64_t elapsed;
+    g_cpuu_prev = 0;
+    g_cpuu_has_last = 0;
+    if (cpuu_take(ops, now_us, seen, &at) != 0) return CPUU_FAILED;
+    g_cpuu_ever_ok = 1;
+    elapsed = had && at > g_cpuu_prev_at ? (uint64_t)(at - g_cpuu_prev_at) : 0;
+    if (elapsed >= CPUU_MIN_WINDOW_US && elapsed <= CPUU_MAX_WINDOW_US) {
+        for (int cpu = 0; cpu < CPUU_CPUS; cpu++) {
+            if (!g_cpuu_prev_seen[cpu] || !seen[cpu]) continue;
+            int pct = cpuu_busy_pct(g_cpuu_prev_us[cpu], now_us[cpu], elapsed);
+            if (pct < 0) continue;
+            out->cpu_pct[cpu] = pct;
+            sum += pct;
+            out->cpus++;
+        }
     }
-    if (out->cpus == 0) return -1;
+    memcpy(g_cpuu_prev_us, now_us, sizeof now_us);
+    memcpy(g_cpuu_prev_seen, seen, sizeof seen);
+    g_cpuu_prev_at = at;
+    g_cpuu_prev = 1;
+    if (out->cpus == 0) return CPUU_STARTED;
     out->avg_pct = (sum + out->cpus / 2) / out->cpus;
-    return 0;
+    g_cpuu_last = *out;
+    g_cpuu_has_last = 1;
+    return CPUU_OK;
 }
 
 int cpu_usage_read(const cpuu_ops_t *ops, cpuu_result_t *out) {
-    memset(out, 0, sizeof *out);
-    out->avg_pct = -1;
-    for (int i = 0; i < CPUU_CPUS; i++) out->cpu_pct[i] = -1;
-    if (pthread_mutex_trylock(&cpuu_lock) != 0) {
-        out->state = CPUU_BUSY;
-        return out->state;
-    }
+    cpuu_none(out, CPUU_BUSY);
+    if (pthread_mutex_trylock(&cpuu_lock) != 0) return out->state;
     if (g_cpuu_off) {
         out->state = CPUU_UNSUPPORTED;
-    } else if (cpuu_measure(ops, out) == 0) {
-        g_cpuu_ever_ok = 1;
-        out->state = CPUU_OK;
+    } else if (g_cpuu_prev && ops->now_us(ops->ctx) - g_cpuu_prev_at < CPUU_MIN_WINDOW_US) {
+        /* Asked again at once (another client, say): no new snapshot. */
+        if (g_cpuu_has_last) *out = g_cpuu_last;
+        out->state = g_cpuu_has_last ? CPUU_OK : CPUU_STARTED;
     } else {
-        out->avg_pct = -1;
-        out->cpus = 0;
-        for (int i = 0; i < CPUU_CPUS; i++) out->cpu_pct[i] = -1;
-        if (!g_cpuu_ever_ok) g_cpuu_off = 1;
-        out->state = g_cpuu_off ? CPUU_UNSUPPORTED : CPUU_FAILED;
+        out->state = cpuu_measure(ops, out);
+        if (out->state == CPUU_FAILED && !g_cpuu_ever_ok) g_cpuu_off = 1;
+        if (g_cpuu_off) out->state = CPUU_UNSUPPORTED;
     }
     pthread_mutex_unlock(&cpuu_lock);
     return out->state;
@@ -154,6 +173,8 @@ void cpu_usage_reset(void) {
     g_cpuu_off = 0;
     g_cpuu_ever_ok = 0;
     g_cpuu_known = 0;
+    g_cpuu_prev = 0;
+    g_cpuu_has_last = 0;
     memset(g_cpuu_have, 0, sizeof g_cpuu_have);
     memset(g_cpuu_tid, 0, sizeof g_cpuu_tid);
     pthread_mutex_unlock(&cpuu_lock);

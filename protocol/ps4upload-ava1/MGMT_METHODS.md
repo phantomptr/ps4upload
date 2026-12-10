@@ -52,7 +52,7 @@ PS4 yet.
 | 32 `fs.volumes` | {} -> {ok, volumes:[{path, fs, total, free, writable, device, drive, drive_id, drive_id_why}]} | `payload/src/apps.c` `apps_volumes` (`drive_ids.c`) | `api.rs` `/api/ps4/volumes`, `saves_usb.rs` | |
 | 50 `app.launch` | {title_id} -> {ok, app_id} or {ok:false, err, code} | `apps.c` `apps_launch` | `api.rs` `/api/ps4/apps/launch` (experimental) | |
 | 53 `app.lifecycle` | {op: running \| stop} -> {ok, running, app_id} or {ok, stopped} | `apps.c` `apps_lifecycle` | `api.rs`, `saves.rs`, `saves_auto.rs` | |
-| 73 `hw.temps` | {usage?:1} -> {ok, cpu, soc} (Celsius, null when unknown); with usage also cpu_usage (percent or null) and cpu_usage_src (`cpu_usage.c`) | `apps.c` `apps_temps` | `api.rs` `/api/ps4/temps` | |
+| 73 `hw.temps` | {} -> {ok, cpu, soc, cpu_usage_pct} (Celsius; the CPU's usage since the call before; null when unknown: `cpu_usage.c`) | `apps.c` `apps_temps` | `api.rs` `/api/ps4/temps` | |
 | 80 `power.control` | {op: reboot \| rest \| off} -> {ok} or {ok:false, err, code} | `apps.c` `apps_power` | `api.rs` `/api/ps4/power` | the PS4 often closes the connection before it answers: the engine counts that as done |
 | 139 `rp.readiness` | {} -> Remote Play's registry state | `payload/src/rp_account.c` `rp_readiness` | `api.rs`, `rp.rs`, `registry.rs` | read only |
 | 197 `log.level` | {level?: 1-5, cats?: {name: 1-5}, until_s?} (empty: read) -> {ok, level, cats, until_s} | `ava1_glue.c` `log_level` (`plog.c`) | `api.rs` `/api/ps4/log-level` | a level above info ends after `until_s`; `payload/tests/plog_selftest.c` |

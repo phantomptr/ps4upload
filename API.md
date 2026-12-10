@@ -80,7 +80,7 @@ drafts left out; 10 s timeout) and keeps the answer for an hour (a failure for t
 | `GET /api/ps4/status?addr=` | `{"ok":true,"version","firmware","platform":"ps4","model":"pro"\|"ps4","caps":{...},"paired":true}`; helper down: 502 `helper_not_running` |
 | `POST /api/payload/send?host=&port=9021` | body = ELF, or empty for the bundled helper. `{"ok":true,"bytes":n}` |
 | `POST /api/ps4/shutdown?addr=` | `{"ok":true}` (stops the helper, not the console) |
-| `GET /api/ps4/nexhen?addr=` | `{"installed","running","autoload","helper_file"}`: nexHEN's folder (/data/nexHEN) is there; it runs (its package installer answers on 12800); the helper is listed `?autoload` in its payloads.ini and its file is there |
+| `GET /api/ps4/nexhen?addr=` | `{"installed","running","autoload","helper_file","fan_target"}`: nexHEN's folder (/data/nexHEN) is there; it runs (its package installer answers on 12800); the helper is listed `?autoload` in its payloads.ini and its file is there; the fan target it holds in °C (null: none), which it puts back every few seconds, over the app's |
 | `POST /api/ps4/nexhen/autoload` `{"addr","on"}` | the same: on puts this engine's helper in /data/nexHEN/payloads/ps4upload.elf and lists it first in payloads.ini with `?autoload` (nexHEN starts it at every boot); off takes the line out. Other lines stay. No nexHEN folder: 404 `no_nexhen` |
 | `POST /api/ps4/remove-helper` `{"addr","keep_np_backup"?:true}` | `{"ok","removed":[paths],"kept":[paths],"failed":[{"path","why"}],"helper_stopped"}`: deletes PS4Upload's own files in /data/ps4upload one by one (never the pairing keys `ava`; `np-backup` unless `keep_np_backup` is false), then stops the helper. Nothing outside /data/ps4upload. Not tried on a PS4 yet |
 | `POST /api/ps4/pair` `{"addr","code"}` | `{"ok":true}`: pairs with a helper this engine didn't send (code shown on the TV) |
@@ -207,8 +207,9 @@ Apps built into the firmware and home-screen folders are left out. Icons are kep
 | Route | Answer |
 |---|---|
 | `GET /api/ps4/volumes?addr=` | `{"ok":true,"volumes":[{"path":"/data","fs":"nullfs","total","free","writable":true,"device","drive","drive_id","drive_id_why","drive_name"}]}`: every mounted partition (internal, USB, extended storage). `drive`: the disk it is on (`da1`, the same for a drive's partitions); `drive_id`: the drive's own id, the same wherever it is plugged in (`""`: it can't be told apart), and `drive_id_why` what the helper tried; `drive_name`: the name the user gave it (left out: none). A helper from before these leaves them out |
-| `POST /api/ps4/drive-name` `{"addr","drive_id","name","path"?}` | `{"ok":true,"drive_id","name"}`: names a drive (at most 40 characters; an empty `name` forgets it). For a drive with no `drive_id` send it empty with the drive's `path` (`/mnt/usb0`): a small hidden file, `.ps4upload-drive-id`, is put at its top to know it by. 400 `bad_request` says why one can't be named |
-| `GET /api/ps4/temps?addr=&usage=1` | `{"ok":true,"cpu":54,"soc":53}` (Celsius; `null` when the PS4 does not say); with `usage=1` also `"cpu_usage":23` (percent or `null`; takes a third of a second) and `"cpu_usage_src":"idle"` (`none`: nothing this time; `unsupported`: this PS4 does not allow it). A helper from before this leaves both out |
+| `PUT /api/ps4/drive-name` `{"addr","drive_id","name","path"?}` | `{"ok":true,"drive_id","name"}`: names a drive (at most 40 characters; an empty `name` forgets it). For a drive with no `drive_id` send it empty with the drive's `path` (`/mnt/usb0`): a small hidden file, `.ps4upload-drive-id`, is put at its top to know it by. 400 `bad_request` says why one can't be named |
+| `GET /api/ps4/addon/uninstall?addr=` | `{"available":false,"why"}`: whether one add-on can be deleted from the PS4; not yet on any |
+| `GET /api/ps4/temps?addr=` | `{"ok":true,"cpu":54,"soc":53,"cpu_usage_pct":23}`: Celsius, and how busy the processor was since the look before, in percent (`null` when the PS4 does not say, and for the usage at the first look; a helper from before it leaves it out). Cheap: fine to poll every few seconds |
 | `GET /api/ps4/hw/info?addr=` | `{"ok":true,"model","cpus","memory","sdk_version","uptime_s"}`: the processor's name, its cores, memory in bytes, the system software as `0xMMmm0000` (9.00 is `0x09000000`) and seconds since it started, from the helper's sysctls; each `null` when the PS4 does not say. A helper from before this: 502 `unsupported`. Not tried on a PS4 yet |
 | `GET /api/ps4/apps/running?addr=` | `{"ok":true,"running":bool,"app_id":n}` |
 | `POST /api/ps4/apps/launch` `{"addr","title_id"}` | `{"ok":true,"app_id":n}`; the PS4 says no: 409 `refused` (`x-ps4-code`); 403 `experimental_off` until Settings › Experimental turns it on — **not safe yet** (2026-12-08: the system UI crashed after a launch) |
@@ -318,7 +319,7 @@ Not tried on a PS4 yet.
 
 | Route | Answer |
 |---|---|
-| `GET /api/ps4/fan?addr=` | `{"saved":n\|null,"ps4":n\|null,"min":60,"max":79,"default":79,"nexhen_target":n\|null}`: the engine's saved setting for this PS4 (null: none), what the PS4's fan controller says now, and the fan target nexHEN holds there (it runs and puts its own back every few seconds; null: it does not) |
+| `GET /api/ps4/fan?addr=` | `{"saved":n\|null,"ps4":n\|null,"min":60,"max":79,"default":79}`: the engine's saved setting for this PS4 (null: none) and what the PS4's fan controller says now |
 | `POST /api/ps4/fan` `{"addr","celsius"}` | `{"ok":true,"celsius","before","read_back","saved"}`: the temperature at which the PS4's fan speeds up, 60 to 79 °C (else 400 `bad_request`; 79 is the PS4's own, so it never runs hotter than it does on its own). Saved per PS4 in `fan-threshold.json` in the data folder and set again the first time the engine sees a newly started helper on that PS4 (the PS4 forgets it when it loses power). The PS4 keeps its own overheating protection. A PS4 without the fan device: 501 `unsupported` |
 | `POST /api/ps4/fan/default` `{"addr"}` | the same answer with `celsius: 79` and `saved: null`: the PS4's own threshold again, nothing saved |
 
@@ -781,7 +782,7 @@ a 5 GB game installed in about 40 s; an installed package answers 0x80990088.
 
 | Route | Answer |
 |---|---|
-| `GET /api/ps4/saves?addr=` | `{"titles":[{"user":"10c8cf6e","title_id","size","saves":[{"name","size","complete"}]}]}` |
+| `GET /api/ps4/saves?addr=` | `{"titles":[{"user":"10c8cf6e","title_id","size","mtime","saves":[{"name","size","complete","mtime"}]}]}`; `mtime`: when it last changed (Unix seconds, left out when the PS4 does not say) |
 | `POST /api/ps4/saves/backup` `{"addr","title_id","dest"?}` | `{"ok":true,"title_id","folder","files","bytes"}`: every save of the title into `<dest or data folder/save-backups>/<title>/<YYYYMMDD-HHMMSS>/<user>/` plus `backup.json`. A half of a save the PS4 does not have leaves no file |
 
 | `POST /api/ps4/saves/restore` `{"addr","title_id","folder":"<a backup folder>"}` | `{"ok":true,"title_id","safety_backup","transfers":[ids],"users":[..],"skipped":[{"user","why"}]}`; a game running: 409 `game_running`; nothing that fits: 400 `nothing_to_restore`; a backup of another game (its `backup.json`, else the folder it is in, names the title): 400 `wrong_title` |
@@ -811,8 +812,8 @@ an account: it loads for the same account. Not tried on a PS4 yet.
 
 | Route | Answer |
 |---|---|
-| `GET /api/ps4/saves/auto` | `{"settings":{"enabled","dir","keep","interval_minutes","when_seen","consoles":[addr],"server"?:{"source","folder"}},"dir","consoles":[{"addr","running","last_pass_ms","next_pass_ms","last":{"at_ms","backed_up":[{"title_id","folder","files","bytes","server"?:{"ok","files"?,"bytes"?,"error"?}}],"unchanged","waiting":[{"title_id","why","error"?}],"error"?,"reason"?},"games_known"}]}` |
-| `POST /api/ps4/saves/auto` `{"enabled"?,"dir"?,"keep"?,"interval_minutes"?,"when_seen"?,"consoles"?,"add_console"?,"remove_console"?,"server"?}` | the same as `GET`; `keep` 1 to 50, `interval_minutes` 15 to 10080, `dir` absolute: else 400 `bad_request`. `server` `{"source","folder"}` (a saved server under `/api/sources`): each backup is also copied to `<folder>/<PS4>/<title id>/<date-time>-auto/` there, written under `.part` names, renamed into place and its size read back; a server that fails never fails the local backup (the game's `server.error`, or a `waiting` entry with `why` `server`, says why), and the next pass sends every version kept here that is not there yet. `null`: this computer only. An unknown `source`: 400. Not tried on a PS4 yet |
+| `GET /api/ps4/saves/auto` | `{"settings":{"enabled","dir","keep","interval_minutes","when_seen","notice","consoles":[addr],"server"?:{"source","folder"}},"dir","consoles":[{"addr","running","last_pass_ms","next_pass_ms","last":{"at_ms","backed_up":[{"title_id","folder","files","bytes","server"?:{"ok","files"?,"bytes"?,"error"?}}],"unchanged","waiting":[{"title_id","why","error"?}],"error"?,"reason"?},"games_known"}]}` |
+| `POST /api/ps4/saves/auto` `{"enabled"?,"dir"?,"keep"?,"interval_minutes"?,"when_seen"?,"notice"?,"consoles"?,"add_console"?,"remove_console"?,"server"?}` | the same as `GET`; `notice` (off by default): the PS4 shows a notice when a backup check ends; `keep` 1 to 50, `interval_minutes` 15 to 10080, `dir` absolute: else 400 `bad_request`. `server` `{"source","folder"}` (a saved server under `/api/sources`): each backup is also copied to `<folder>/<PS4>/<title id>/<date-time>-auto/` there, written under `.part` names, renamed into place and its size read back; a server that fails never fails the local backup (the game's `server.error`, or a `waiting` entry with `why` `server`, says why), and the next pass sends every version kept here that is not there yet. `null`: this computer only. An unknown `source`: 400. Not tried on a PS4 yet |
 | `POST /api/ps4/saves/auto/server-test` `{"source","folder"}` | `{"ok":true,"folder"}`: the folder made and a small test file written, read back and removed there. Unknown server: 404; a server type that can't be written (NFS): 409 `unsupported`; sign-in refused: 502 `source_auth`; unreachable: 502 `source_unreachable` |
 | `POST /api/ps4/saves/auto/run` `{"addr"}` | 202 `{"started":true}`; one running for that PS4: 409 `busy` |
 | `GET /api/ps4/saves/backups?title_id=` | `{"dir","backups":[{"title_id","folder","created","auto","before_restore","console","users","files","bytes"}]}`, newest first |
@@ -1083,7 +1084,7 @@ Only names, sizes and times are read, never a file's contents.
 | Route | Answer |
 |---|---|
 | `GET /api/local/roots` | `{"roots":[{"path","name","kind":"home"\|"folder"\|"drive"}]}`: home, Downloads, Desktop, mounted drives |
-| `GET /api/local/list?path=<absolute folder>&hidden=1` | `{"path","parent","entries":[{"name","kind":"dir"\|"file"\|"link","size","mtime"}],"truncated"}`: folders first, at most 5000; a relative path: 400; missing: 404 `not_found`; not readable: 403 `not_allowed` |
+| `GET /api/local/list?path=<absolute folder>&hidden=1` | `{"path","parent","entries":[{"name","kind":"dir"\|"file"\|"link","size","mtime"}],"truncated"}`: folders first, at most 5000, the engine's own settings folder (a dot folder) left out; a relative path: 400; missing: 404 `not_found`; not readable: 403 `not_allowed` |
 
 ## Files from a browser (the web UI)
 

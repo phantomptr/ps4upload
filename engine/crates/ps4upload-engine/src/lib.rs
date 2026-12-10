@@ -150,7 +150,7 @@ use axum::body::Bytes;
 use axum::extract::{DefaultBodyLimit, Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, post};
+use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use ps4upload_ava1::{classify, gen, Client};
 use ps4upload_core::payload::{self, Lifecycle, Shutdown};
@@ -501,7 +501,11 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/apps/stop", post(api::app_stop))
         .route("/api/ps4/apps/running", get(api::app_running))
         .route("/api/ps4/volumes", get(api::volumes))
-        .route("/api/ps4/drive-name", post(drive_names::set))
+        .route(
+            "/api/ps4/addon/uninstall",
+            get(console_tools::addon_uninstall),
+        )
+        .route("/api/ps4/drive-name", put(drive_names::set))
         .route("/api/ps4/temps", get(api::temps))
         .route("/api/ps4/hw/info", get(api::hw_info))
         .route("/api/ps4/process/list", get(console_tools::process_list))

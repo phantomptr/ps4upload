@@ -66,7 +66,7 @@ pub struct Settings {
     pub consoles: Vec<String>,
     /// Show a notice on the PS4 when a check finishes.
     #[serde(default)]
-    pub notify_console: bool,
+    pub notice: bool,
     /// Each backup also goes to this folder on a saved server (saves_server.rs).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub server: Option<crate::saves_server::ServerTarget>,
@@ -91,7 +91,7 @@ impl Default for Settings {
             interval_minutes: DEFAULT_INTERVAL_MINUTES,
             when_seen: true,
             consoles: Vec::new(),
-            notify_console: false,
+            notice: false,
             server: None,
         }
     }
@@ -357,7 +357,7 @@ impl AutoBackup {
         let me = self.clone();
         tokio::spawn(async move {
             let pass = me.pass(&st, &addr).await;
-            if me.settings().notify_console {
+            if me.settings().notice {
                 if let (Some(text), Some(c)) = (notice(&pass), &st.client) {
                     crate::messages::show(c, &addr, &text).await;
                 }
@@ -854,7 +854,7 @@ fn state_json(st: &AppState) -> Value {
 }
 
 /// `GET /api/ps4/saves/auto` → `{settings:{enabled, dir, keep, interval_minutes, when_seen,
-/// notify_console, consoles}, dir, consoles:[{addr, running, last_pass_ms, next_pass_ms, last:{at_ms, backed_up,
+/// notice, consoles}, dir, consoles:[{addr, running, last_pass_ms, next_pass_ms, last:{at_ms, backed_up,
 /// unchanged, waiting, error?, reason?}, games_known}]}`: the automatic save backups and how the
 /// last pass for each PS4 went.
 pub async fn get_state(State(st): State<AppState>) -> Response {
@@ -868,7 +868,7 @@ pub struct SettingsBody {
     keep: Option<u32>,
     interval_minutes: Option<u32>,
     when_seen: Option<bool>,
-    notify_console: Option<bool>,
+    notice: Option<bool>,
     /// The whole list of PS4s to back up.
     consoles: Option<Vec<String>>,
     /// Or one PS4 to add, or to take off the list.
@@ -890,7 +890,7 @@ where
 }
 
 /// `POST /api/ps4/saves/auto {enabled?, dir?, keep?, interval_minutes?, when_seen?,
-/// notify_console?, consoles?, add_console?, remove_console?}` → the same as `GET`. Fields left out stay as they are. `keep` is
+/// notice?, consoles?, add_console?, remove_console?}` → the same as `GET`. Fields left out stay as they are. `keep` is
 /// 1 to 50, `interval_minutes` 15 to 10080; a `dir` that can't be made: 400 `bad_request`.
 pub async fn set_settings(State(st): State<AppState>, Json(b): Json<SettingsBody>) -> Response {
     let mut s = st.saves_auto.settings();
@@ -937,8 +937,8 @@ pub async fn set_settings(State(st): State<AppState>, Json(b): Json<SettingsBody
     if let Some(w) = b.when_seen {
         s.when_seen = w;
     }
-    if let Some(n) = b.notify_console {
-        s.notify_console = n;
+    if let Some(n) = b.notice {
+        s.notice = n;
     }
     if let Some(server) = b.server {
         let server = server.and_then(crate::saves_server::ServerTarget::checked);

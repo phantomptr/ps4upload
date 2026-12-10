@@ -97,22 +97,14 @@ pub struct AddrQuery {
     pub addr: Option<String>,
 }
 
-/// `GET /api/ps4/fan?addr=` → `{saved, ps4, min, max, default, nexhen_target}`: the engine's saved setting
+/// `GET /api/ps4/fan?addr=` → `{saved, ps4, min, max, default}`: the engine's saved setting
 /// (null: none, the PS4 keeps its own) and what the PS4's fan controller says now (null when it
-/// did not say). `nexhen_target`: nexHEN runs there and holds this fan target, putting it back over
-/// the app's every few seconds (null: it does not).
+/// did not say).
 pub async fn get(State(st): State<AppState>, Query(q): Query<AddrQuery>) -> Response {
     let Some(addr) = crate::need_addr(q.addr) else {
         return api_err(StatusCode::BAD_REQUEST, "bad_request", "addr is the PS4");
     };
-    let nexhen = async {
-        match &st.client {
-            Some(c) => crate::nexhen::fan_target(c, &addr).await,
-            None => None,
-        }
-    };
-    let (ps4, nexhen) = tokio::join!(call(&st, &addr, json!({ "op": "get" })), nexhen);
-    let ps4 = match ps4 {
+    let ps4 = match call(&st, &addr, json!({ "op": "get" })).await {
         Ok(v) => v.get("celsius").cloned().unwrap_or(Value::Null),
         // A helper that cannot read it (or an older one) still lets the saved setting show.
         Err(r) if r.status() == StatusCode::NOT_IMPLEMENTED => return *r,
@@ -124,7 +116,6 @@ pub async fn get(State(st): State<AppState>, Query(q): Query<AddrQuery>) -> Resp
         "min": MIN_C,
         "max": MAX_C,
         "default": DEFAULT_C,
-        "nexhen_target": nexhen,
     }))
     .into_response()
 }

@@ -1,5 +1,5 @@
 /* Host test for cpu_usage.c with a fake kernel: the idle threads are found by name once, each CPU's
- * busy share is 1 - (idle run time / window), the getter is never told the array holds more than
+ * busy share is 1 - (idle run time / window) between two reads, a read never waits, the getter is never told the array holds more than
  * it does, a first read that finds no idle thread switches the method off for good (no more
  * getter calls), a later failure costs only that read, and a second reader is turned away. */
 #include <stdio.h>
@@ -19,12 +19,12 @@ static int fails;
 
 typedef struct {
     int64_t now_us;
-    int samples, names, sleeps;
+    int samples, names;
     int sample_rc;          /* what sample() answers */
     int bad_cap;            /* sample() was told a capacity other than CPUU_MAX_THREADS */
     int report_count;       /* if > 0, the count sample() claims (may exceed the cap) */
     int idle_cpus;          /* how many of the threads are idle threads (CPUs 0..idle_cpus-1) */
-    int busy_pct[CPUU_CPUS]; /* how busy each CPU is during a sleep */
+    int busy_pct[CPUU_CPUS]; /* how busy each CPU is as time passes */
     uint64_t idle_us[CPUU_CPUS];
     uint32_t tid_base;
     int name_rc;            /* if nonzero, what every thread_name() answers */
@@ -74,9 +74,8 @@ static int fake_name(void *ctx, uint32_t tid, char *name) {
 
 static int64_t fake_now(void *ctx) { return ((fake_t *)ctx)->now_us; }
 
-static void fake_sleep(void *ctx, int ms) {
-    fake_t *f = ctx;
-    f->sleeps++;
+/* Time passes: each CPU's idle thread runs for what its CPU was not busy. */
+static void pass_ms(fake_t *f, int ms) {
     uint64_t win = (uint64_t)ms * 1000u;
     f->now_us += (int64_t)win;
     for (int cpu = 0; cpu < CPUU_CPUS; cpu++)
@@ -84,7 +83,7 @@ static void fake_sleep(void *ctx, int ms) {
 }
 
 static cpuu_ops_t ops_for(fake_t *f) {
-    cpuu_ops_t o = {fake_sample, fake_name, fake_now, fake_sleep, f};
+    cpuu_ops_t o = {fake_sample, fake_name, fake_now, f};
     return o;
 }
 
@@ -112,13 +111,13 @@ static void test_parsers(void) {
     cpuu_thread_time_t bad = {0, 1, -5, 2000000, 1, 0}; /* negative seconds, usec past a second */
     CHECK(cpuu_thread_us(&bad) == 1000000u);
 
-    CHECK(cpuu_busy_pct(0, 300000, 300000) == 0);      /* idle the whole window */
-    CHECK(cpuu_busy_pct(0, 0, 300000) == 100);         /* never idle */
-    CHECK(cpuu_busy_pct(1000, 151000, 300000) == 50);
-    CHECK(cpuu_busy_pct(0, 310000, 300000) == 0);      /* a little over: clamped */
-    CHECK(cpuu_busy_pct(0, 400000, 300000) == -1);     /* far over: not a measurement */
-    CHECK(cpuu_busy_pct(500, 400, 300000) == -1);      /* went backwards */
-    CHECK(cpuu_busy_pct(0, 0, 50000) == -1);           /* window too short */
+    CHECK(cpuu_busy_pct(0, 3000000, 3000000) == 0);      /* idle the whole window */
+    CHECK(cpuu_busy_pct(0, 0, 3000000) == 100);         /* never idle */
+    CHECK(cpuu_busy_pct(1000, 1501000, 3000000) == 50);
+    CHECK(cpuu_busy_pct(0, 3100000, 3000000) == 0);      /* a little over: clamped */
+    CHECK(cpuu_busy_pct(0, 4000000, 3000000) == -1);     /* far over: not a measurement */
+    CHECK(cpuu_busy_pct(500, 400, 3000000) == -1);      /* went backwards */
+    CHECK(cpuu_busy_pct(0, 0, 500000) == -1);           /* window too short */
 }
 
 static void test_read_ok(void) {
@@ -128,20 +127,31 @@ static void test_read_ok(void) {
     for (int cpu = 0; cpu < CPUU_CPUS; cpu++) f.busy_pct[cpu] = cpu * 5; /* 0..75, mean 37.5 */
     cpuu_ops_t o = ops_for(&f);
     cpuu_result_t r;
+    /* The first read only starts the count, in one snapshot and without waiting. */
+    CHECK(cpu_usage_read(&o, &r) == CPUU_STARTED);
+    CHECK(r.avg_pct == -1 && f.samples == 1);
+    /* Again at once: not even a snapshot. */
+    pass_ms(&f, 200);
+    CHECK(cpu_usage_read(&o, &r) == CPUU_STARTED);
+    CHECK(f.samples == 1);
+    pass_ms(&f, 4800);
     CHECK(cpu_usage_read(&o, &r) == CPUU_OK);
-    CHECK(r.state == CPUU_OK);
     CHECK(r.cpus == CPUU_CPUS);
     CHECK(r.avg_pct == 38);
     for (int cpu = 0; cpu < CPUU_CPUS; cpu++) CHECK(r.cpu_pct[cpu] == cpu * 5);
-    CHECK(f.samples == 2 && f.sleeps == 1);
-    CHECK(!f.bad_cap);
+    CHECK(f.samples == 2 && !f.bad_cap);
     int names_after_first = f.names;
     CHECK(names_after_first == FAKE_THREADS); /* every thread named once, on the first snapshot */
 
-    /* Second read: the idle threads are remembered, no name lookups. */
+    /* A second client right after: the same answer, nothing read. */
     for (int cpu = 0; cpu < CPUU_CPUS; cpu++) f.busy_pct[cpu] = 20;
-    CHECK(cpu_usage_read(&o, &r) == CPUU_OK);
-    CHECK(r.avg_pct == 20);
+    pass_ms(&f, 100);
+    CHECK(cpu_usage_read(&o, &r) == CPUU_OK && r.avg_pct == 38 && f.samples == 2);
+    /* The next poll: a new window. The idle threads are remembered, no name lookups. */
+    pass_ms(&f, 100000); /* too long ago to be "now" */
+    CHECK(cpu_usage_read(&o, &r) == CPUU_STARTED && r.avg_pct == -1);
+    pass_ms(&f, 5000);
+    CHECK(cpu_usage_read(&o, &r) == CPUU_OK && r.avg_pct == 20);
     CHECK(f.names == names_after_first);
 }
 
@@ -155,6 +165,8 @@ static void test_some_cpus(void) {
     f.busy_pct[3] = 40;
     cpuu_ops_t o = ops_for(&f);
     cpuu_result_t r;
+    CHECK(cpu_usage_read(&o, &r) == CPUU_STARTED);
+    pass_ms(&f, 5000);
     CHECK(cpu_usage_read(&o, &r) == CPUU_OK);
     CHECK(r.cpus == 4);
     CHECK(r.avg_pct == 25);
@@ -168,6 +180,8 @@ static void test_count_past_cap(void) {
     f.report_count = CPUU_MAX_THREADS + 100000; /* the getter claims more than it was given */
     cpuu_ops_t o = ops_for(&f);
     cpuu_result_t r;
+    CHECK(cpu_usage_read(&o, &r) == CPUU_STARTED);
+    pass_ms(&f, 5000);
     CHECK(cpu_usage_read(&o, &r) == CPUU_OK); /* clamped, and the real entries still read */
     CHECK(r.avg_pct == 0);
 }
@@ -193,7 +207,8 @@ static void test_first_failure_switches_off(void) {
     CHECK(cpu_usage_read(&o, &r) == CPUU_UNSUPPORTED);
 }
 
-/* Names that cannot be read: the look-up stops after CPUU_NAME_MAX_MISSES failures in a row with no idle thread found, and the method is off for the session. */
+/* Names that cannot be read: the look-up stops after CPUU_NAME_MAX_MISSES failures in a row with no
+ * idle thread found, and the method is off for the session. */
 static void test_name_lookup_stops_early(void) {
     cpu_usage_reset();
     fake_t f;
@@ -214,17 +229,23 @@ static void test_later_failure_is_one_read(void) {
     fake_init(&f, CPUU_CPUS);
     cpuu_ops_t o = ops_for(&f);
     cpuu_result_t r;
-    CHECK(cpu_usage_read(&o, &r) == CPUU_OK);
+    CHECK(cpu_usage_read(&o, &r) == CPUU_STARTED);
+    pass_ms(&f, 5000);
     f.sample_rc = -1;
     CHECK(cpu_usage_read(&o, &r) == CPUU_FAILED);
     CHECK(r.avg_pct == -1 && r.cpus == 0 && r.cpu_pct[0] == -1);
     f.sample_rc = 0;
+    pass_ms(&f, 5000);
+    CHECK(cpu_usage_read(&o, &r) == CPUU_STARTED); /* nothing to compare with any more */
+    pass_ms(&f, 5000);
     CHECK(cpu_usage_read(&o, &r) == CPUU_OK);
 
     /* The idle threads come back with new ids: that read fails, the next finds them again. */
     f.tid_base = 9000;
+    pass_ms(&f, 5000);
     CHECK(cpu_usage_read(&o, &r) == CPUU_FAILED);
-    CHECK(cpu_usage_read(&o, &r) == CPUU_OK);
+    pass_ms(&f, 5000);
+    CHECK(cpu_usage_read(&o, &r) == CPUU_STARTED);
 }
 
 static void test_busy(void) {

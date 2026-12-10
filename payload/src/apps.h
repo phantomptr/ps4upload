@@ -25,9 +25,8 @@ int apps_launch(const char *body, size_t len, uint8_t *out, size_t cap, size_t *
 int apps_lifecycle(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len);
 int apps_volumes(uint8_t *out, size_t cap, size_t *out_len);
 int apps_power(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len);
-/* hw.temps {"usage"?:1} -> {ok, cpu, soc} (Celsius, null when unknown); with usage also cpu_usage
- * (percent or null; takes a third of a second) and cpu_usage_src ("idle", "none", "unsupported"). */
-int apps_temps(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len);
+/* hw.temps {} -> {ok, cpu, soc, cpu_usage_pct} (Celsius and percent, null when unknown). */
+int apps_temps(uint8_t *out, size_t cap, size_t *out_len);
 /* hw.info {} -> {ok, model, cpus, memory, sdk_version, uptime_s} from sysctl (null when the PS4
  * does not say). Read-only; no Sony call. */
 int apps_hw_info(uint8_t *out, size_t cap, size_t *out_len);

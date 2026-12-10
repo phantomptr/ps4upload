@@ -163,6 +163,20 @@ pub async fn install_cancel(State(st): State<AppState>, Json(b): Json<CancelBody
     }
 }
 
+/// `GET /api/ps4/addon/uninstall?addr=` → `{available: false, why}`: whether one add-on can be
+/// deleted from the PS4. Not yet on any: the PS4's installer library has a call for it, but what it
+/// takes is not documented, and a wrong guess could delete more than was asked.
+pub async fn addon_uninstall(Query(q): Query<AddrQuery>) -> Response {
+    if crate::need_addr(q.addr).is_none() {
+        return crate::missing_addr();
+    }
+    Json(json!({
+        "available": false,
+        "why": "the app cannot delete a single add-on yet: delete it on the PS4, in Settings › Storage",
+    }))
+    .into_response()
+}
+
 #[derive(Deserialize)]
 pub struct EjectBody {
     #[serde(alias = "host", alias = "console")]

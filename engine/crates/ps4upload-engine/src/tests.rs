@@ -3019,12 +3019,12 @@ async fn saves_are_backed_up_when_they_change_keeping_a_few_versions() {
         a,
         "POST",
         "/api/ps4/saves/auto",
-        &body(json!({"dir": dir, "keep": 2, "add_console": "127.0.0.1", "notify_console": true})),
+        &body(json!({"dir": dir, "keep": 2, "add_console": "127.0.0.1", "notice": true})),
     )
     .await;
     assert_eq!(code, 200, "{v}");
     assert_eq!(v["settings"]["consoles"], json!(["127.0.0.1"]));
-    assert_eq!(v["settings"]["notify_console"], true);
+    assert_eq!(v["settings"]["notice"], true);
     assert_eq!(v["settings"]["enabled"], false);
 
     // A pass by hand: every game the first time.

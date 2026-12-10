@@ -231,7 +231,7 @@ pub struct NameBody {
     pub path: Option<String>,
 }
 
-/// `POST /api/ps4/drive-name {addr, drive_id, name, path?}` → `{ok:true, drive_id, name}`: names
+/// `PUT /api/ps4/drive-name {addr, drive_id, name, path?}` → `{ok:true, drive_id, name}`: names
 /// the drive with that id (`drive_id` in `GET /api/ps4/volumes`); an empty `name` forgets it. For a
 /// drive without an id send `drive_id` empty and its `path`: a small hidden file is put at the top
 /// of the drive, and the name is kept under what it holds.

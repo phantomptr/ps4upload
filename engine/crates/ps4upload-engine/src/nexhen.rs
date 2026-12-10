@@ -10,7 +10,7 @@
 //!   writes there too).
 //!
 //! Routes:
-//! - `GET /api/ps4/nexhen?addr=` → `{"installed","running","autoload","helper_file"}`: its folder
+//! - `GET /api/ps4/nexhen?addr=` → `{"installed","running","autoload","helper_file","fan_target"}`: its folder
 //!   is there; its installer answers on 12800 (told from anything else by its answer); the
 //!   helper is listed with `?autoload` in payloads.ini; the helper's file is in its payloads.
 //! - `POST /api/ps4/nexhen/autoload {addr, on}` → the same: on puts this engine's helper in
@@ -19,8 +19,7 @@
 //!   The other lines of payloads.ini stay as they are.
 //!
 //! Also: a payload send waits for nexHEN while it starts (ps4upload_core::nexhen), and remembers
-//! which PS4s run it ([`before_send`], [`after_send`]); [`fan_target`] is the fan target it holds;
-//! and its package installer is the last fallback for an install ([`install_instead`]), whose
+//! which PS4s run it ([`before_send`], [`after_send`]); and its package installer is the last fallback for an install ([`install_instead`]), whose
 //! progress reads like any other install's ([`install_status`]).
 //!
 //! Not tried on a PS4 yet when written; the autoload's effect shows only after a reboot.
@@ -141,15 +140,6 @@ pub fn fan_target_of(ini: &str) -> Option<i64> {
         }
     }
     target.filter(|c| (50..=95).contains(c))
-}
-
-/// The fan target nexHEN holds on `addr` now: it runs there and one is set. It puts it back every
-/// few seconds, over whatever this app sets.
-pub async fn fan_target(c: &ps4upload_ava1::Client, addr: &str) -> Option<i64> {
-    if !running(addr).await {
-        return None;
-    }
-    fan_target_of(&read_text(c, addr, CONFIG_INI).await?)
 }
 
 // ── Its package installer ──────────────────────────────────────────────────────────────────────
@@ -411,7 +401,16 @@ async fn state_of(
         && c.fs_stat(addr, &format!("{PAYLOADS}/{HELPER_FILE}"))
             .await
             .is_ok();
+    // Held only while it runs.
+    let fan_target = if running && installed {
+        read_text(c, addr, CONFIG_INI)
+            .await
+            .and_then(|ini| fan_target_of(&ini))
+    } else {
+        None
+    };
     Ok(json!({
+        "fan_target": fan_target,
         "installed": installed,
         "running": running,
         "autoload": has_autoload(&ini) && helper_file,
