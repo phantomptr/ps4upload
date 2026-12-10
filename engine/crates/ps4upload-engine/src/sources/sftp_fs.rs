@@ -77,7 +77,11 @@ fn sftp_err(host: &str, e: russh_sftp::client::error::Error) -> RemoteError {
     if lower.contains("no such file") || lower.contains("nosuchfile") {
         RemoteError::NotFound(msg)
     } else if lower.contains("permission") {
-        RemoteError::Auth(msg)
+        // Signed in, and the server refuses this folder or file: not a failed sign-in (it was
+        // shown as "Sign-in failed: Permission denied", for a folder the account may not read
+        // or a backup folder it may not write). Not worth another try either, as a dropped
+        // connection is.
+        RemoteError::Unsupported(format!("{host}: SFTP permission denied: {msg}"))
     } else {
         RemoteError::Io(format!("{host}: {msg}"))
     }
@@ -497,6 +501,18 @@ impl RemoteFs for SftpFs {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_denied_request_is_not_a_failed_sign_in() {
+        let denied = russh_sftp::client::error::Error::IO("Permission denied".into());
+        let mapped = sftp_err("nas:22", denied);
+        assert!(!matches!(mapped, RemoteError::Auth(_)), "{mapped:?}");
+        assert!(!mapped.to_string().starts_with("Sign-in failed"));
+        assert!(mapped.to_string().contains("permission denied"));
+        assert!(!crate::sources::pool::is_transient(&mapped));
+        let gone = russh_sftp::client::error::Error::IO("No such file".into());
+        assert!(matches!(sftp_err("nas:22", gone), RemoteError::NotFound(_)));
+    }
 
     /// `docker run -d -p 2222:22 -v <dir>:/home/t/data atmoz/sftp t:t:1000`, then
     /// `PS4UPLOAD_SFTP_TEST=127.0.0.1:2222`. The first connection is refused with the host key's
