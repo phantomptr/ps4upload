@@ -26,6 +26,7 @@ import { formatBytes, percent } from "../lib/format";
 import { useActivity } from "../state/activity";
 import { useLangStore, useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
+import { formatDate, formatNumber } from "../lib/formatDate";
 
 const POLL_MS = 800;
 
@@ -198,11 +199,7 @@ function Leftovers({ addr }: { addr: string }) {
 
   const dateFmt = (mtime: number) => {
     if (!mtime) return "";
-    try {
-      return new Date(mtime * 1000).toLocaleDateString(lang, { dateStyle: "medium" });
-    } catch {
-      return new Date(mtime * 1000).toLocaleDateString();
-    }
+    return formatDate(mtime * 1000, "date", lang);
   };
 
   const partial = partialKey(scan?.partial);
@@ -239,7 +236,7 @@ function Leftovers({ addr }: { addr: string }) {
         {running && scan && (
           <div className="mt-3 flex flex-col gap-2 text-sm">
             <p className="text-[var(--color-muted)]">
-              {tr("cleanup_looking", { dirs: scan.dirsScanned.toLocaleString(), files: scan.files.toLocaleString() })}
+              {tr("cleanup_looking", { dirs: formatNumber(scan.dirsScanned), files: formatNumber(scan.files) })}
             </p>
             <ProgressBar value={null} label={tr("cleanup_looking_label")} />
           </div>
@@ -319,8 +316,8 @@ function Leftovers({ addr }: { addr: string }) {
                   {tr(keys.title)}
                   <span className="text-sm font-normal text-[var(--color-muted)]">
                     {g.kind === "empty_folder"
-                      ? g.items.length.toLocaleString()
-                      : `${g.items.length.toLocaleString()} · ${formatBytes(g.bytes)}`}
+                      ? formatNumber(g.items.length)
+                      : `${formatNumber(g.items.length)} · ${formatBytes(g.bytes)}`}
                   </span>
                 </h2>
                 <p className="mt-0.5 text-xs text-[var(--color-muted)]">{tr(keys.hint)}</p>

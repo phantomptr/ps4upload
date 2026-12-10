@@ -11,6 +11,7 @@ import { saveControllerPrefs, type ControllerPrefs } from "../lib/rpControllerPr
 import { KeyboardTyper } from "../lib/rpKeyboard";
 import { IDLE_PAD, MAX_STICK_DEADZONE, padFromGamepads, type GamepadLike } from "../lib/rpPad";
 import { useTr } from "../state/lang";
+import { formatDate } from "../lib/formatDate";
 
 const fieldClass =
   "min-h-10 rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm text-[var(--color-text)] placeholder:text-[var(--color-muted)]";
@@ -351,7 +352,7 @@ export function PairAttempts({ addr, refresh }: { addr: string; refresh: number 
           .reverse()
           .map((a, i) => (
             <li key={`${a.atMs}-${i}`} className={a.ok ? "text-[var(--color-good)]" : "text-[var(--color-muted)]"}>
-              <time dateTime={new Date(a.atMs).toISOString()}>{new Date(a.atMs).toLocaleTimeString()}</time>
+              <time dateTime={new Date(a.atMs).toISOString()}>{formatDate(a.atMs, "time")}</time>
               {" · "}
               {a.ok ? tr("rp_attempt_ok") : tr("rp_attempt_failed")}
               {!a.ok && a.reason && ` (${tr(`rp_attempt_${a.reason}`)})`}

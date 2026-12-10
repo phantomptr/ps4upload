@@ -2778,6 +2778,19 @@ const th: Translations = {
   moved_console_body: "เป็นเครื่องเดิม แต่ที่อยู่ในเครือข่ายของคุณเปลี่ยนไป (เดิมคือ {from})",
   moved_console_switch: "สลับไปที่ {to}",
   moved_console_dismiss: "ปิด",
+  notif_new: "ใหม่",
+  notif_open: "เปิด",
+  notif_report: "รายงานบั๊ก",
+  notif_remove: "ลบ",
+  notif_see_all_count: "ดูทั้งหมด {count} รายการ",
+  notif_helper_newer_title: "ตัวช่วยบน PS4 ใหม่กว่าแอปนี้",
+  notif_keep_days: "เก็บการแจ้งเตือนไว้ (วัน)",
+  notif_keep_days_hint: "ตั้งได้ 0 ถึง {max} รายการที่เก่ากว่านี้จะถูกลบเมื่อเปิดแอปและทุก 6 ชั่วโมง ใส่ 0 เพื่อเก็บไว้ทั้งหมด",
+  engine_restart: "เริ่มเอนจินใหม่",
+  engine_restart_failed: "เอนจินไม่เริ่มทำงาน: {error}",
+  engine_down_body_restart: "จะติดต่อ PS4 ไม่ได้จนกว่าเอนจินจะตอบ กด เริ่มเอนจินใหม่ ถ้ายังไม่ตอบ ให้ปิด PS4Upload แล้วเปิดใหม่ และแจ้งเราทาง GitHub หรือ Discord หากเกิดซ้ำ",
+  update_skipped_line: "คุณข้ามเวอร์ชัน v{version} ไว้",
+  update_unskip: "แสดงอีกครั้ง",
 };
 
 export default th;

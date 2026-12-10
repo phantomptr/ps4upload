@@ -2778,6 +2778,19 @@ const ja: Translations = {
   moved_console_body: "同じ本体ですが、ネットワーク上のアドレスが変わりました（以前は {from}）。",
   moved_console_switch: "{to} に切り替える",
   moved_console_dismiss: "閉じる",
+  notif_new: "新着",
+  notif_open: "開く",
+  notif_report: "不具合を報告",
+  notif_remove: "削除",
+  notif_see_all_count: "すべて表示（{count}件）",
+  notif_helper_newer_title: "PS4 のヘルパーがこのアプリより新しい",
+  notif_keep_days: "通知を残す期間（日）",
+  notif_keep_days_hint: "0〜{max}。古いものはアプリの起動時と 6 時間ごとに削除されます。0 ならすべて残します。",
+  engine_restart: "エンジンを再起動",
+  engine_restart_failed: "エンジンが起動しませんでした: {error}",
+  engine_down_body_restart: "応答するまで PS4 には何も届きません。「エンジンを再起動」を押してください。それでも応答しない場合は PS4Upload を閉じて開き直し、繰り返すようなら GitHub か Discord で知らせてください。",
+  update_skipped_line: "v{version} はスキップしました。",
+  update_unskip: "もう一度案内する",
 };
 
 export default ja;

@@ -2778,6 +2778,19 @@ const hi: Translations = {
   moved_console_body: "यह वही कंसोल है, लेकिन आपके नेटवर्क पर इसका पता बदल गया है (पहले {from} था)।",
   moved_console_switch: "{to} पर जाएँ",
   moved_console_dismiss: "खारिज करें",
+  notif_new: "नया",
+  notif_open: "खोलें",
+  notif_report: "बग रिपोर्ट करें",
+  notif_remove: "हटाएँ",
+  notif_see_all_count: "सभी {count} देखें",
+  notif_helper_newer_title: "PS4 हेल्पर इस ऐप से नया है",
+  notif_keep_days: "सूचनाएँ इतने दिन रखें",
+  notif_keep_days_hint: "0 से {max} तक। पुरानी सूचनाएँ ऐप शुरू होने पर और हर 6 घंटे में हटती हैं। 0 सब रखता है।",
+  engine_restart: "इंजन फिर से शुरू करें",
+  engine_restart_failed: "इंजन शुरू नहीं हुआ: {error}",
+  engine_down_body_restart: "जब तक यह जवाब न दे, कुछ भी PS4 तक नहीं पहुँच सकता। इंजन फिर से शुरू करें दबाएँ। फिर भी जवाब न दे तो PS4Upload बंद करके फिर खोलें, और बार-बार हो तो GitHub या Discord पर हमें बताएँ।",
+  update_skipped_line: "आपने v{version} छोड़ दिया है।",
+  update_unskip: "फिर से दिखाएँ",
 };
 
 export default hi;

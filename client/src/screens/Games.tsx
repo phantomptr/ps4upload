@@ -34,6 +34,7 @@ import { recentlyPlayed, usePlayTime } from "../state/playTime";
 import { useInstallQueue } from "../state/installQueue";
 import { useLangStore, useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
+import { formatDate } from "../lib/formatDate";
 
 const fieldClass =
   "min-h-9 rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm placeholder:text-[var(--color-muted)]";
@@ -619,7 +620,7 @@ function RecentlyPlayed({ addr, games }: { addr: string; games: Game[] }) {
     try {
       return new Intl.RelativeTimeFormat(lang, { numeric: "auto" }).format(days, "day");
     } catch {
-      return new Date(ms).toLocaleDateString();
+      return formatDate(ms, "date", lang);
     }
   };
   return (

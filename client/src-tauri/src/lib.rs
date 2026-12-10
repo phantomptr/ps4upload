@@ -1,7 +1,8 @@
 //! PS4Upload's app shell: one window, and on desktop the engine sidecar started with the app and
 //! stopped when it exits. The page talks to the engine over HTTP (127.0.0.1:19123); its only
-//! Tauri commands of our own turn a file picked on a phone into a real path (`picked_files.rs`)
-//! and keep the app running in the tray when asked (`tray.rs`).
+//! Tauri commands of our own turn a file picked on a phone into a real path (`picked_files.rs`),
+//! keep the app running in the tray when asked (`tray.rs`) and, on a computer, restart the engine
+//! when it stops answering (`engine.rs`).
 //! Plugins: file dialogs (pick what to upload, where to save a download), file writes (only to a
 //! path the user picked in the save dialog: the dialog adds it to the fs scope), "Show in folder",
 //! system notifications (a job finished or failed while the app was in the background), and
@@ -105,6 +106,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             open_links::open_links_take,
             opened_files::opened_files_take,
+            engine::engine_restart,
             picked_files::picked_stage,
             picked_files::picked_cancel,
             picked_files::picked_release,
