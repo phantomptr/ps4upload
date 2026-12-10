@@ -376,13 +376,29 @@ async fn read_file(
                     "the helper's answer was not readable",
                 ))
             })?;
-        if part.is_empty() || out.len() as u64 + part.len() as u64 >= size {
-            out.extend_from_slice(&part);
-            break;
-        }
+        let done = part.is_empty() || out.len() as u64 + part.len() as u64 >= size;
         out.extend_from_slice(&part);
+        if done {
+            return whole(name, out, size).map_err(Box::new);
+        }
     }
-    Ok(out)
+}
+
+/// A file read for the copy kept before a change, only when all of it came: a copy cut short
+/// would be put back by Undo as if it were the picture.
+fn whole(name: &str, bytes: Vec<u8>, size: u64) -> Result<Vec<u8>, Response> {
+    if bytes.len() as u64 == size {
+        return Ok(bytes);
+    }
+    Err(api_err(
+        StatusCode::BAD_GATEWAY,
+        "io",
+        format!(
+            "{name} could not be read whole from the PS4 ({} of {size} bytes), so nothing was \
+             changed",
+            bytes.len()
+        ),
+    ))
 }
 
 /// Copies `files` (from the folder `from`, or given) to the helper's stage, then has it apply them
@@ -406,7 +422,13 @@ async fn stage_and_apply(
     helper(
         st,
         &addr,
-        json!({ "op": "apply", "user_id": uid, "remove": remove.join("/") }),
+        // `files`: only these are put in place. What an earlier try left staged is not.
+        json!({
+            "op": "apply",
+            "user_id": uid,
+            "remove": remove.join("/"),
+            "files": files.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>().join("/"),
+        }),
     )
     .await
 }
@@ -795,6 +817,10 @@ mod tests {
         assert!(plan(&[("avatar64.dds".into(), 999)]).is_err());
         // None yet: the usual set.
         assert_eq!(plan(&[]).unwrap().len(), 12);
+        // A copy cut short is not a copy.
+        assert_eq!(whole("a.png", vec![1, 2, 3], 3).unwrap(), [1, 2, 3]);
+        assert!(whole("a.png", vec![1, 2], 3).is_err());
+        assert!(whole("a.png", Vec::new(), 9).is_err());
         assert!(backup_name_ok("0x10000001-1765000000000"));
         assert!(
             !backup_name_ok("../x")

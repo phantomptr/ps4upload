@@ -33,6 +33,10 @@ pub(super) fn tools() -> Vec<ToolDef> {
                 json!({
                     "console": console(),
                     "slot": whole("The user's slot, 1 to 16 (from users_list)."),
+                    "user_id": whole(
+                        "The user's id (from users_list). Give it: another user in that slot \
+                         now is then refused, with nothing changed.",
+                    ),
                     "account_id": text("16 hex digits; a random one when left out."),
                     "replace": flag("Write over an account id the user already has."),
                 }),

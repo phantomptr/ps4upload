@@ -241,7 +241,11 @@ int acc_activate_json(const acc_ops_t *ops, const char *body, size_t len, char *
     restore = strcmp(op, "restore") == 0;
     /* activate needs the id; restore puts back only the fields it is given (what was readable). */
     if (apps_json_str(body, len, "account_id", hex, sizeof hex) != 0) has_id = 0;
-    else if (acc_parse_id(hex, id) != 0) return refuse(out, cap, out_len, "bad_request", 0, 0);
+    else if (acc_parse_id(hex, id) != 0) {
+        /* An undo also puts back "no account id": sixteen zeros, as a user never activated reads. */
+        if (!restore || strcmp(hex, "0000000000000000") != 0) return refuse(out, cap, out_len, "bad_request", 0, 0);
+        memset(id, 0, sizeof id);
+    }
     if (!has_id && !restore) return refuse(out, cap, out_len, "bad_request", 0, 0);
     strcpy(env, "np");
     if (restore) {
