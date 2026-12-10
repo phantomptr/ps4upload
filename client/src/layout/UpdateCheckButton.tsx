@@ -19,8 +19,8 @@ export async function checkForUpdatesNow(tr: Translator, openSettings: () => voi
   await useAppUpdates.getState().checkNow(true);
   const s = useAppUpdates.getState();
   if (updateWaiting(s)) openSettings();
-  else if (s.check.state === "done") pushNotice("good", tr("update_up_to_date_toast", { version: s.check.result.current || __APP_VERSION__ }));
-  else if (s.check.state === "error") pushNotice("bad", tr("update_failed"));
+  else if (s.check.state === "done") pushNotice("success", tr("update_up_to_date_toast", { version: s.check.result.current || __APP_VERSION__ }));
+  else if (s.check.state === "error") pushNotice("warn", tr("update_failed"));
 }
 
 export function UpdateCheckButton() {

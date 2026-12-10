@@ -10,6 +10,7 @@ import { errorText } from "../lib/errorText";
 import { useTr } from "../state/lang";
 import { Button } from "./Button";
 import { EmptyState } from "./EmptyState";
+import { formatDate } from "../lib/formatDate";
 
 const VIA_KEYS: Record<string, string> = {
   app: "audit_via_app",
@@ -63,7 +64,7 @@ export function AuditLog() {
                 return (
                   <tr key={`${e.atMs}-${i}`}>
                     <td className="whitespace-nowrap px-3 py-1.5 tabular-nums text-[var(--color-muted)]">
-                      {new Date(e.atMs).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+                      {formatDate(e.atMs, "stamp")}
                     </td>
                     <td className="px-3 py-1.5 font-mono" dir="ltr">
                       {e.method} {e.path}

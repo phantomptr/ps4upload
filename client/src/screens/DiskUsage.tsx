@@ -21,6 +21,7 @@ import { needsConnection } from "../lib/errorText";
 import { formatBytes, formatDuration } from "../lib/format";
 import { useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
+import { formatNumber } from "../lib/formatDate";
 
 const POLL_MS = 800;
 const selectClass =
@@ -171,8 +172,8 @@ function Sizer({ addr }: { addr: string }) {
             </p>
             <p className="text-[var(--color-muted)]">
               {tr("du_counts", {
-                dirs: scan.dirsScanned.toLocaleString(),
-                files: scan.files.toLocaleString(),
+                dirs: formatNumber(scan.dirsScanned),
+                files: formatNumber(scan.files),
                 size: formatBytes(scan.bytes),
                 time: formatDuration(scan.elapsedMs / 1000),
               })}
@@ -188,7 +189,7 @@ function Sizer({ addr }: { addr: string }) {
             )}
             {partial && <p className="text-[var(--color-warn)]">{tr(partial)}</p>}
             {scan.skipped > 0 && !running && (
-              <p className="text-xs text-[var(--color-muted)]">{tr("du_skipped", { n: scan.skipped.toLocaleString() })}</p>
+              <p className="text-xs text-[var(--color-muted)]">{tr("du_skipped", { n: formatNumber(scan.skipped) })}</p>
             )}
           </div>
         </Card>
@@ -240,8 +241,8 @@ function FolderView({
           <span className="text-[var(--color-muted)]" dir="auto">
             {tr("du_folder_total", {
               size: formatBytes(folder.bytes),
-              files: folder.files.toLocaleString(),
-              dirs: folder.dirs.toLocaleString(),
+              files: formatNumber(folder.files),
+              dirs: formatNumber(folder.dirs),
             })}
             {" · "}
             <span className="font-mono" dir="ltr">
@@ -292,7 +293,7 @@ function FolderView({
         })}
         {folder.moreDirs > 0 && (
           <li className="px-3 py-2 text-sm text-[var(--color-muted)] sm:px-4">
-            {tr("du_more_folders", { n: folder.moreDirs.toLocaleString(), size: formatBytes(folder.moreDirsBytes) })}
+            {tr("du_more_folders", { n: formatNumber(folder.moreDirs), size: formatBytes(folder.moreDirsBytes) })}
           </li>
         )}
         {folder.topFiles.map((f) => (
@@ -306,7 +307,7 @@ function FolderView({
         ))}
         {folder.moreFiles > 0 && (
           <li className="px-3 py-2 text-sm text-[var(--color-muted)] sm:px-4">
-            {tr("du_more_files", { n: folder.moreFiles.toLocaleString(), size: formatBytes(folder.moreBytes) })}
+            {tr("du_more_files", { n: formatNumber(folder.moreFiles), size: formatBytes(folder.moreBytes) })}
           </li>
         )}
       </ul>

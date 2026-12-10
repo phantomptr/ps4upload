@@ -18,6 +18,7 @@ import { logAction } from "../lib/appLog";
 import { ACTIONS, actionKey, formProblem, localInputToMs, runWords, WEEKDAY_KEYS, whenWords } from "../lib/schedules";
 import { useConsolesStore } from "../state/consoles";
 import { useLangStore, useTr } from "../state/lang";
+import { formatDate } from "../lib/formatDate";
 
 const POLL_MS = 10_000;
 const fieldClass =
@@ -37,11 +38,7 @@ export function SchedulesCard() {
 
   const dateText = useCallback(
     (ms: number) => {
-      try {
-        return new Date(ms).toLocaleString(lang, { dateStyle: "medium", timeStyle: "short" });
-      } catch {
-        return new Date(ms).toLocaleString();
-      }
+      return formatDate(ms, "datetime", lang);
     },
     [lang],
   );
