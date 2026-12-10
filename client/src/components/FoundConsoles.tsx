@@ -7,7 +7,6 @@ import { isPhoneApp } from "../lib/pickedFiles";
 import { engineStillStarting, scanForConsoles, soleRunning, useDiscoverStore } from "../state/discover";
 import { useConsolesStore } from "../state/consoles";
 import { useTr } from "../state/lang";
-import { Badge } from "./Badge";
 import { Button } from "./Button";
 
 /** The iPhone or iPad app: there, finding a PS4 needs the Local Network permission. */
@@ -80,10 +79,9 @@ export function FoundConsoles({ onAdd }: { onAdd: (found: FoundConsole) => void 
                     </span>
                   </span>
                   {f.helperRunning === true && (
-                    <span>
-                      <Badge tone="good" dot>
-                        {tr("found_helper_running")}
-                      </Badge>
+                    <span className="flex items-baseline gap-1.5 text-xs font-medium text-[var(--color-good)]">
+                      <span className="h-1.5 w-1.5 shrink-0 -translate-y-px rounded-full bg-current" aria-hidden />
+                      {tr("found_helper_running")}
                     </span>
                   )}
                   {f.helperRunning === false && !already && (

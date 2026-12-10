@@ -95,6 +95,7 @@ function PairingBody({ addr }: { addr: string }) {
       footer={
         <>
           {close}
+          {why !== "code" && again}
           {why === "code" && (
             <Button variant="primary" type="submit" form="pair-form" loading={busy}>
               {tr("pair")}
@@ -112,7 +113,6 @@ function PairingBody({ addr }: { addr: string }) {
               {tr("home_update_helper")}
             </Button>
           )}
-          {why !== "code" && again}
         </>
       }
     >
@@ -144,6 +144,7 @@ function PairingBody({ addr }: { addr: string }) {
           <>
             <p className="font-medium">{tr("pair_closed_title")}</p>
             <p className="text-[var(--color-muted)]">{tr("pair_closed_body")}</p>
+            <p className="text-xs text-[var(--color-muted)]">{tr("np_untested")}</p>
             {sent && (
               <p role="status" className="text-[var(--color-good)]">
                 {tr("helper_sent")}

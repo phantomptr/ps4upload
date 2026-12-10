@@ -38,6 +38,9 @@ export interface SendOptions {
   explained?: boolean;
 }
 
+/** How long a send waits to hear what other devices do on the PS4. */
+const MESH_WAIT_MS = 4000;
+
 /** Whether the helper may be sent to `addr` now, asking what needs asking. */
 async function mayReplace(addr: string, explained: boolean): Promise<boolean> {
   const [status, engine] = await Promise.all([
@@ -49,7 +52,10 @@ async function mayReplace(addr: string, explained: boolean): Promise<boolean> {
     void usePairing.getState().openFor(addr);
     return false;
   }
-  if (status?.helperUp && status.paired !== false) await refreshMesh(addr).catch(() => undefined);
+  if (status?.helperUp && status.paired !== false) {
+    // Who else is busy there, as of now; a helper too slow to say holds nothing up.
+    await Promise.race([refreshMesh(addr), new Promise((r) => setTimeout(r, MESH_WAIT_MS))]);
+  }
   const mesh = meshFor(addr);
   // The engine sends the helper it carries, which is its own version.
   const check = replaceCheck(status, mesh.error ? null : mesh.state, engine?.version || null);
