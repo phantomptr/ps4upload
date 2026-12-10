@@ -45,7 +45,6 @@ use std::time::Instant;
 use axum::body::Bytes;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Query, State};
-use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use futures_util::SinkExt;
 use ps4upload_rp::rp_stream::feedback::MotionSample;
@@ -57,7 +56,7 @@ use serde_json::{json, Value};
 use tokio::sync::{broadcast, mpsc as tmpsc};
 
 use crate::rp::AddrArg;
-use crate::{api_err, AppState};
+use crate::AppState;
 
 pub const KIND_VIDEO_HEADER: u8 = 0;
 pub const KIND_VIDEO: u8 = 1;
@@ -658,16 +657,6 @@ pub fn parse_client_text(s: &str) -> Option<ClientMsg> {
     v.get("ping").map(|t| ClientMsg::Ping(t.clone()))
 }
 
-/// A browser page may attach only from the app's own origins; a client with no Origin (not a
-/// browser) may too, since the API is on loopback.
-pub fn origin_ok(headers: &HeaderMap) -> bool {
-    match headers.get(header::ORIGIN).map(|o| o.to_str()) {
-        None => true,
-        Some(Ok(o)) => crate::ALLOWED_ORIGINS.contains(&o),
-        Some(Err(_)) => false,
-    }
-}
-
 /// The stream's output, into [`Shared`]; the pad queue in.
 pub struct WsSink {
     shared: Arc<Shared>,
@@ -782,20 +771,15 @@ impl StreamSink for WsSink {
     }
 }
 
-/// `GET /api/ps4/rp/ws?addr=`: attach to the session with that PS4 (see the module notes).
+/// `GET /api/ps4/rp/ws?addr=`: attach to the session with that PS4 (see the module notes). From
+/// a browser: the app's pages and the engine's own page (the web UI), as for every route.
+// No Origin rule of its own: `net::guard` already held this request to the one every route has.
+// One here took the app's origins only, which refused the web UI's Remote Play (403).
 pub async fn ws(
     State(st): State<AppState>,
     Query(q): Query<AddrArg>,
-    headers: HeaderMap,
     upgrade: WebSocketUpgrade,
 ) -> Response {
-    if !origin_ok(&headers) {
-        return api_err(
-            StatusCode::FORBIDDEN,
-            "not_allowed",
-            "only the app may open Remote Play",
-        );
-    }
     let addr = match crate::rp::addr_of(q) {
         Ok(a) => a,
         Err(r) => return *r,
@@ -1088,16 +1072,6 @@ mod tests {
             parse_client_text(r#"{"keyboard_reject":true}"#),
             Some(ClientMsg::Keyboard(KeyboardInput::Reject))
         );
-    }
-
-    #[test]
-    fn only_the_apps_pages_may_attach() {
-        let mut h = HeaderMap::new();
-        assert!(origin_ok(&h));
-        h.insert(header::ORIGIN, "tauri://localhost".parse().unwrap());
-        assert!(origin_ok(&h));
-        h.insert(header::ORIGIN, "https://example.com".parse().unwrap());
-        assert!(!origin_ok(&h));
     }
 
     #[test]

@@ -21366,7 +21366,7 @@
     },
     "/api/ps4/rp/start": {
       "post": {
-        "description": "`POST /api/ps4/rp/start {addr, height: 720|1080, fps: 30|60, keyboard?, keep_alive_s?,\nwait_s?, join?, replay_s?}` → `{ok, started, session, session_id, playing, passcode, width, height, fps}`.\nOne session per PS4: another start while one runs is 409 `busy` (with `join`, that session).",
+        "description": "`POST /api/ps4/rp/start {addr, height: 720|1080, fps: 30|60, keyboard?, keep_alive_s?,\nwait_s?, join?, replay_s?}` → `{ok, started, session, session_id, playing, passcode, width, height, fps}`.\nOne session per PS4: another start while one runs is 409 `busy` (with `join`, that session).\nA start while the session before is still ending (stopped a moment ago) waits up to 5 s for it.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -21701,7 +21701,7 @@
     },
     "/api/ps4/rp/ws": {
       "get": {
-        "description": "`GET /api/ps4/rp/ws?addr=`: attach to the session with that PS4 (see the module notes).",
+        "description": "`GET /api/ps4/rp/ws?addr=`: attach to the session with that PS4 (see the module notes). From\na browser: the app's pages and the engine's own page (the web UI), as for every route.",
         "parameters": [
           {
             "in": "query",
@@ -21725,7 +21725,7 @@
           },
           "403": {
             "$ref": "#/components/responses/Error",
-            "description": "Forbidden"
+            "description": "Refused by the engine's address, Origin or Host guards."
           },
           "default": {
             "$ref": "#/components/responses/Error",

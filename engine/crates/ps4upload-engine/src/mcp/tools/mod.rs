@@ -832,6 +832,10 @@ mod tests {
             "payloads_send_helper",
             "payloads_stop_helper",
             "rp_stop",
+            // Controller presses and typing can do anything on the PS4.
+            "rp_input",
+            "rp_sequence",
+            "rp_keyboard",
             "cleanup_apply",
             "queue_add",
             // Each can replace or remove something: files of the same name (`overwrite`, a
@@ -858,11 +862,8 @@ mod tests {
             "notifications_clear",
             "files_chmod",
             "rp_start",
-            "rp_input",
             "rp_input_release",
             "rp_passcode",
-            "rp_keyboard",
-            "rp_sequence",
             "rp_settings",
         ] {
             assert_eq!(hints(write), (false, false), "{write}");

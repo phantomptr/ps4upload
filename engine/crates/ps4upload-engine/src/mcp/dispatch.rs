@@ -64,7 +64,8 @@ pub(crate) fn instructions(read_only: bool) -> String {
          ps4upload://catalog) lists every route of the engine's API, api_describe explains one, \
          and api_request calls one.\n\
          - Destructive tools (their annotations say which: deleting, overwriting, uninstalling, \
-         restoring saves, power, sending a payload, api_request) need the user's confirmation \
+         restoring saves, power, sending a payload, pressing buttons or typing through Remote \
+         Play, api_request) need the user's confirmation \
          before you call them. Say what will happen and on which PS4, and wait for a yes.\n\
          - Remote Play: rp_session says what streams. A PS4 has one Remote Play slot, so call \
          rp_start only when the user asked for a stream (in the app it is Remote Play › Start). \

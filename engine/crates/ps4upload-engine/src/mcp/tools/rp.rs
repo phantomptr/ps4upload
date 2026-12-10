@@ -163,7 +163,9 @@ pub(super) fn tools() -> Vec<ToolDef> {
             title: "Type on the PS4",
             description: "Types into the PS4's on-screen keyboard while it is open (rp_session \
                           says `keyboard.open`), on a stream started with the keyboard set up.",
-            kind: Kind::Write { idempotent: false },
+            // Can do anything a person at the controller can (buy, delete, sign out): a client
+            // that follows the annotations asks first.
+            kind: Kind::Destructive { idempotent: false },
             schema: object(
                 json!({
                     "console": console_of_session(),
@@ -218,7 +220,9 @@ pub(super) fn tools() -> Vec<ToolDef> {
                           newer input replaces the held one. It answers when the input is sent, \
                           not when the game reacts: take a newer frame to see what happened. After \
                           a failure, look at a frame before sending it again.",
-            kind: Kind::Write { idempotent: false },
+            // Can do anything a person at the controller can (buy, delete, sign out): a client
+            // that follows the annotations asks first.
+            kind: Kind::Destructive { idempotent: false },
             schema: object(
                 json!({
                     "console": {
