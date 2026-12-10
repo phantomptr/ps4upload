@@ -264,6 +264,26 @@ int main(void) {
     /* Nothing to undo now. */
     CHECK(call(np_restore_json, "{\"slot\":2}") == 0 && strstr(out, "no_backup"));
 
+    /* Slot 1 changed hands since the sign-in (its own user undid theirs): undoing slot 2's leaves
+     * slot 1 alone, and a half-done undo is still finished by the next one. */
+    s_str(125874188u, "SlotOneFake", 17); /* slot 1's user is signed in when slot 2's backup is taken */
+    CHECK(call(np_backup_json, "{\"slot\":2}") == 0 && strstr(out, "\"created\":true"));
+    pretend_signin(uid2);
+    s_str(125874188u, "SlotOneReal", 17); /* slot 1's user undoes theirs */
+    s_int(125874185u, 5);
+    CHECK(call(np_restore_json, "{\"slot\":2}") == 0 && strstr(out, "\"ok\":true"));
+    CHECK(strcmp(reg[find(125874188u)].s, "SlotOneReal") == 0 && reg[find(125874185u)].i == 5);
+    CHECK(reg[find(125874188u + 0x10000u)].s[0] == 0); /* slot 2's own are undone */
+    s_str(125874188u, "SlotOneFake", 17);
+    CHECK(call(np_backup_json, "{\"slot\":2}") == 0);
+    pretend_signin(uid2);
+    fail_set_key = 125874193; /* a slot 1 row fails */
+    CHECK(call(np_restore_json, "{\"slot\":2}") == 0 && strstr(out, "\"ok\":false"));
+    fail_set_key = 0;
+    reg[find(125874193u)].s[0] = 'X';
+    CHECK(call(np_restore_json, "{\"slot\":2}") == 0 && strstr(out, "\"ok\":true"));
+    CHECK(strcmp(reg[find(125874188u)].s, "SlotOneFake") == 0 && reg[find(125874193u)].s[0] != 'X');
+
     {
         char cmd[400];
         snprintf(cmd, sizeof cmd, "rm -rf '%s'", root);

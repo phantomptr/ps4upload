@@ -419,10 +419,38 @@ static int restore_file(const np_env_t *env, const char *line, uint32_t uid, uin
     return 1;
 }
 
+/* The online id slot `slot` has now ("" when it cannot be read). */
+static void online_id_now(const np_env_t *env, unsigned slot, char out[NP_STR_MAX + 1]) {
+    memset(out, 0, NP_STR_MAX + 1);
+    if (env->reg->get_str(acc_key(K_ONLINE_ID, slot), out, 17) != 0) memset(out, 0, NP_STR_MAX + 1);
+}
+
+/* A sign-in of another slot's user writes slot 1's rows too, so every backup holds them. They are
+ * this one's to put back only while slot 1 still has what this sign-in wrote there (the same online
+ * id as the user's own slot), or already has the backup's (a restore that stopped half way). Else
+ * slot 1 has changed hands since, and its rows here would bring back somebody's old sign-in. */
+static int slot1_is_ours(const np_env_t *env, FILE *f, char *line, unsigned slot) {
+    char now[NP_STR_MAX + 1], own[NP_STR_MAX + 1], was[NP_STR_MAX + 1];
+    int ok = 0, used = 0, found = 0;
+    unsigned key = 0;
+    if (slot <= 1) return 1;
+    online_id_now(env, 1, now);
+    online_id_now(env, slot, own);
+    if (strcmp(now, own) == 0) return 1;
+    memset(was, 0, sizeof was);
+    while (!found && fgets(line, LINE_MAX_BYTES, f)) {
+        if (line[0] != 's' || sscanf(line, "s %u %d %n", &key, &ok, &used) < 2 || key != acc_key(K_ONLINE_ID, 1)) continue;
+        found = ok && hex_in(line + used, (uint8_t *)was, 17) == 17;
+        break;
+    }
+    rewind(f);
+    return found && strcmp(now, was) == 0;
+}
+
 int np_restore_json(const np_env_t *env, const char *body, size_t len, char *out, size_t cap, size_t *out_len) {
     unsigned slot = 0, row_slot = 0;
     uint32_t uid = 0, file_uid = 0;
-    int written = 0, failed = 0, skipped = 0, header = 0, seen = 0, r;
+    int written = 0, failed = 0, skipped = 0, header = 0, seen = 0, r, ours;
     char path[200], done[216]; /* path + ".restored" */
     char *line;
     uint8_t *bin;
@@ -441,6 +469,8 @@ int np_restore_json(const np_env_t *env, const char *body, size_t len, char *out
         fclose(f);
         return refuse(out, cap, out_len, "io");
     }
+    ours = slot1_is_ours(env, f, line, slot);
+    if (!ours) fprintf(stderr, "[np] slot 1 changed since: its values are left alone\n");
     while (fgets(line, LINE_MAX_BYTES, f)) {
         size_t n = strlen(line);
         /* Every row ends in a newline: without one the file was cut here. Stop and keep it. */
@@ -455,7 +485,7 @@ int np_restore_json(const np_env_t *env, const char *body, size_t len, char *out
         } else if (sscanf(line, "slot %u", &row_slot) == 1) {
             if (row_slot < 1 || row_slot > ACC_SLOTS) break;
         } else if (header && file_uid == uid && row_slot >= 1 && (line[0] == 'i' || line[0] == 's') && line[1] == ' ') {
-            r = restore_row(env, line, row_slot);
+            r = row_slot == 1 && !ours ? 0 : restore_row(env, line, row_slot);
             if (r > 0) written++;
             else if (r < 0) failed++;
             else skipped++;
@@ -477,7 +507,8 @@ int np_restore_json(const np_env_t *env, const char *body, size_t len, char *out
         rename(path, done);
     }
     fprintf(stderr, "[np] slot %u (user %u): restore, %d written, %d failed\n", slot, (unsigned)uid, written, failed);
-    /* skipped: values that could not be read before the sign-in, so are left as it wrote them. */
+    /* skipped: values that could not be read before the sign-in, so are left as it wrote them; and
+     * slot 1's, when it changed since (slot1_is_ours). */
     if (put(out, cap, &at, "{\"ok\":%s,%s\"slot\":%u,\"user_id\":%u,\"written\":%d,\"failed\":%d,\"skipped\":%d}",
             failed ? "false" : "true", failed ? "\"err\":\"io\"," : "", slot, (unsigned)uid, written, failed,
             skipped) != 0)
