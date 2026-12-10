@@ -2155,6 +2155,7 @@ const fr: Translations = {
   minion_check_bad_package: "Impossible de l'installer : {why}",
   minion_preflight_warn: "Un point ci-dessus est à vérifier. Vous pouvez quand même essayer de l'installer.",
   minion_install_button: "Installer sur la PS4",
+  minion_pkg_reinstall: "Réinstaller",
   minion_queue_title: "File d'installation",
   minion_queue_intro: "Les paquets s'installent l'un après l'autre, même quand cette page est fermée.",
   minion_queue_empty: "Rien dans la file d'attente.",

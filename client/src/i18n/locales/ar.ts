@@ -2155,6 +2155,7 @@ const ar: Translations = {
   minion_check_bad_package: "لا يمكن تثبيتها: {why}",
   minion_preflight_warn: "هناك شيء في الأعلى يحتاج إلى نظرة. لا يزال بإمكانك محاولة تثبيتها.",
   minion_install_button: "التثبيت على PS4",
+  minion_pkg_reinstall: "إعادة التثبيت",
   minion_queue_title: "قائمة انتظار التثبيت",
   minion_queue_intro: "تُثبَّت الحزم واحدة تلو الأخرى، حتى عند إغلاق هذه الصفحة.",
   minion_queue_empty: "لا شيء في قائمة الانتظار.",

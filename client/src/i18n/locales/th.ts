@@ -2155,6 +2155,7 @@ const th: Translations = {
   minion_check_bad_package: "ติดตั้งไม่ได้: {why}",
   minion_preflight_warn: "มีบางอย่างด้านบนที่ควรตรวจดู แต่คุณยังลองติดตั้งได้",
   minion_install_button: "ติดตั้งบน PS4",
+  minion_pkg_reinstall: "ติดตั้งใหม่",
   minion_queue_title: "คิวติดตั้ง",
   minion_queue_intro: "แพ็กเกจจะติดตั้งทีละรายการ แม้จะปิดหน้านี้ไปแล้ว",
   minion_queue_empty: "ไม่มีอะไรในคิว",

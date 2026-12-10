@@ -2074,6 +2074,7 @@ const en: Translations = {
   minion_check_bad_package: "It can't be installed: {why}",
   minion_preflight_warn: "Something above needs a look. You can still try to install it.",
   minion_install_button: "Install on the PS4",
+  minion_pkg_reinstall: "Reinstall",
   minion_queue_title: "Install queue",
   minion_queue_intro: "Packages install one after another, also when this page is closed.",
   minion_queue_empty: "Nothing in the queue.",

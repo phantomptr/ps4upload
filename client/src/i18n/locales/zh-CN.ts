@@ -2155,6 +2155,7 @@ const zhCN: Translations = {
   minion_check_bad_package: "无法安装：{why}",
   minion_preflight_warn: "上面有项目需要留意。你仍可以尝试安装。",
   minion_install_button: "安装到 PS4",
+  minion_pkg_reinstall: "重新安装",
   minion_queue_title: "安装队列",
   minion_queue_intro: "软件包会逐个安装，关闭此页面后也会继续。",
   minion_queue_empty: "队列中没有内容。",

@@ -2155,6 +2155,7 @@ const vi: Translations = {
   minion_check_bad_package: "Không cài được: {why}",
   minion_preflight_warn: "Có mục ở trên cần xem lại. Bạn vẫn có thể thử cài.",
   minion_install_button: "Cài trên PS4",
+  minion_pkg_reinstall: "Cài lại",
   minion_queue_title: "Hàng đợi cài đặt",
   minion_queue_intro: "Các gói được cài lần lượt, kể cả khi trang này đã đóng.",
   minion_queue_empty: "Hàng đợi trống.",

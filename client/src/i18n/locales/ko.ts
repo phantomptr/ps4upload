@@ -2155,6 +2155,7 @@ const ko: Translations = {
   minion_check_bad_package: "설치할 수 없습니다: {why}",
   minion_preflight_warn: "위 항목 중 확인이 필요한 것이 있습니다. 그래도 설치를 시도할 수 있습니다.",
   minion_install_button: "PS4에 설치",
+  minion_pkg_reinstall: "다시 설치",
   minion_queue_title: "설치 대기열",
   minion_queue_intro: "패키지는 하나씩 차례로 설치되며, 이 페이지를 닫아도 계속됩니다.",
   minion_queue_empty: "대기열이 비어 있습니다.",

@@ -2155,6 +2155,7 @@ const hu: Translations = {
   minion_check_bad_package: "Nem telepíthető: {why}",
   minion_preflight_warn: "Valamit fent érdemes megnézni. Ettől még megpróbálhatod telepíteni.",
   minion_install_button: "Telepítés a PS4-re",
+  minion_pkg_reinstall: "Újratelepítés",
   minion_queue_title: "Telepítési sor",
   minion_queue_intro: "A csomagok egymás után települnek, akkor is, ha ez az oldal be van zárva.",
   minion_queue_empty: "A sor üres.",

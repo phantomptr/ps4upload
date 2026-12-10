@@ -2155,6 +2155,7 @@ const it: Translations = {
   minion_check_bad_package: "Non si può installare: {why}",
   minion_preflight_warn: "Qualcosa qui sopra va controllato. Puoi comunque provare a installarlo.",
   minion_install_button: "Installa sulla PS4",
+  minion_pkg_reinstall: "Reinstalla",
   minion_queue_title: "Coda di installazione",
   minion_queue_intro: "I pacchetti si installano uno dopo l'altro, anche quando questa pagina è chiusa.",
   minion_queue_empty: "La coda è vuota.",

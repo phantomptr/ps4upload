@@ -2155,6 +2155,7 @@ const ru: Translations = {
   minion_check_bad_package: "Его нельзя установить: {why}",
   minion_preflight_warn: "Что-то выше требует внимания. Попробовать установить всё равно можно.",
   minion_install_button: "Установить на PS4",
+  minion_pkg_reinstall: "Переустановить",
   minion_queue_title: "Очередь установки",
   minion_queue_intro: "Пакеты устанавливаются по очереди, даже если эта страница закрыта.",
   minion_queue_empty: "Очередь пуста.",

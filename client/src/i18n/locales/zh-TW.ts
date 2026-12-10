@@ -2155,6 +2155,7 @@ const zhTW: Translations = {
   minion_check_bad_package: "無法安裝：{why}",
   minion_preflight_warn: "上方有項目需要留意。你仍可以嘗試安裝。",
   minion_install_button: "安裝到 PS4",
+  minion_pkg_reinstall: "重新安裝",
   minion_queue_title: "安裝佇列",
   minion_queue_intro: "套件會逐一安裝，關閉此頁面後也會繼續。",
   minion_queue_empty: "佇列中沒有項目。",

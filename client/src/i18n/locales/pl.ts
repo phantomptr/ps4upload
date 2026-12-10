@@ -2155,6 +2155,7 @@ const pl: Translations = {
   minion_check_bad_package: "Nie da się go zainstalować: {why}",
   minion_preflight_warn: "Coś powyżej wymaga uwagi. Nadal możesz spróbować to zainstalować.",
   minion_install_button: "Zainstaluj na PS4",
+  minion_pkg_reinstall: "Zainstaluj ponownie",
   minion_queue_title: "Kolejka instalacji",
   minion_queue_intro: "Pakiety instalują się jeden po drugim, także po zamknięciu tej strony.",
   minion_queue_empty: "Kolejka jest pusta.",

@@ -2155,6 +2155,7 @@ const id: Translations = {
   minion_check_bad_package: "Tidak bisa diinstal: {why}",
   minion_preflight_warn: "Ada yang perlu dicek di atas. Kamu tetap bisa mencoba menginstalnya.",
   minion_install_button: "Instal di PS4",
+  minion_pkg_reinstall: "Instal ulang",
   minion_queue_title: "Antrean instal",
   minion_queue_intro: "Paket diinstal satu per satu, juga saat halaman ini ditutup.",
   minion_queue_empty: "Antrean kosong.",

@@ -2155,6 +2155,7 @@ const bn: Translations = {
   minion_check_bad_package: "এটি ইনস্টল করা যাবে না: {why}",
   minion_preflight_warn: "উপরের কিছু একটা দেখে নেওয়া দরকার। তবুও আপনি ইনস্টল করার চেষ্টা করতে পারেন।",
   minion_install_button: "PS4-এ ইনস্টল করুন",
+  minion_pkg_reinstall: "আবার ইনস্টল করুন",
   minion_queue_title: "ইনস্টলের সারি",
   minion_queue_intro: "প্যাকেজগুলো একটার পর একটা ইনস্টল হয়, এই পেজ বন্ধ থাকলেও।",
   minion_queue_empty: "সারিতে কিছু নেই।",

@@ -2155,6 +2155,7 @@ const ja: Translations = {
   minion_check_bad_package: "インストールできません: {why}",
   minion_preflight_warn: "上に確認が必要な項目があります。それでもインストールを試すことはできます。",
   minion_install_button: "PS4 にインストール",
+  minion_pkg_reinstall: "再インストール",
   minion_queue_title: "インストールキュー",
   minion_queue_intro: "パッケージは一つずつ順番にインストールされます。このページを閉じても続きます。",
   minion_queue_empty: "キューには何もありません。",

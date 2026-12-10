@@ -2155,6 +2155,7 @@ const tr: Translations = {
   minion_check_bad_package: "Yüklenemez: {why}",
   minion_preflight_warn: "Yukarıda bakılması gereken bir şey var. Yine de yüklemeyi deneyebilirsin.",
   minion_install_button: "PS4'e yükle",
+  minion_pkg_reinstall: "Yeniden yükle",
   minion_queue_title: "Yükleme sırası",
   minion_queue_intro: "Paketler sırayla yüklenir, bu sayfa kapalıyken de.",
   minion_queue_empty: "Sırada bir şey yok.",

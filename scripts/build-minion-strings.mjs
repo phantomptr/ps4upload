@@ -55,6 +55,8 @@ export const REUSED = [
   "usb_eject_name",
   "usb_eject_title",
   "usb_ejected",
+  // A failed install's line, taken off the list.
+  "dismiss",
 ];
 
 /** Whether Minion's pages use `key`. */

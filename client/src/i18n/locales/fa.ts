@@ -2155,6 +2155,7 @@ const fa: Translations = {
   minion_check_bad_package: "نصب نمی‌شود: {why}",
   minion_preflight_warn: "چیزی در بالا نیاز به نگاه دارد. باز هم می‌توانید نصب آن را امتحان کنید.",
   minion_install_button: "نصب روی PS4",
+  minion_pkg_reinstall: "نصب دوباره",
   minion_queue_title: "صف نصب",
   minion_queue_intro: "بسته‌ها یکی پس از دیگری نصب می‌شوند، حتی وقتی این صفحه بسته است.",
   minion_queue_empty: "چیزی در صف نیست.",
