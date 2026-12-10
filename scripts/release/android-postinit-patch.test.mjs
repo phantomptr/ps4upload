@@ -127,6 +127,20 @@ test("MainActivity pins the text size and asks for the local network at launch",
     assert.equal(count(kt, "window.__ps4uBack&&window.__ps4uBack()"), 1);
     assert.match(kt, /moveTaskToBack\(true\)/);
     assert.deepEqual(readFileSync(p.updater), readFileSync(join(here, "android/AppUpdater.kt")));
+    // The page and the app's Rust side: the bridge's calls, its answers, and where the APK is.
+    for (const fn of ["canInstall(): Boolean", "openInstallSettings()", "install(path: String): String", "status(): String"]) {
+      assert.equal(count(kt, `fun ${fn}`), 1, fn);
+    }
+    const updater = readFileSync(p.updater, "utf8");
+    for (const code of ["needs-permission", "signed-differently", "not-an-app", "different-app", "not-downloaded", "no-dialog"]) {
+      assert.ok(updater.includes(`"${code}"`), code);
+    }
+    for (const state of ["idle", "writing", "confirm", "done", "cancelled", "failed"]) {
+      assert.ok(updater.includes(`"${state}"`), state);
+    }
+    assert.match(updater, /File\(ctx\.cacheDir, "updates"\)/);
+    const rust = readFileSync(join(repo, "client/src-tauri/src/update_android.rs"), "utf8");
+    assert.match(rust, /\.app_cache_dir\(\)[\s\S]{0,80}\.join\("updates"\)/);
   } finally {
     done();
   }

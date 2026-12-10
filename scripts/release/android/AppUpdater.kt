@@ -51,10 +51,12 @@ object AppUpdater {
    *  Status follows in [status]. */
   @Synchronized
   fun install(ctx: Context, path: String): String {
-    if (state == "writing" || state == "confirm") return ""
+    // Not while "confirm": a dialog left without an answer reports nothing, and the person asks
+    // again for a new one.
+    if (state == "writing") return ""
     val f = try { File(path).canonicalFile } catch (_: Exception) { return "not-downloaded" }
     val dir = File(ctx.cacheDir, "updates").canonicalFile
-    if (f.parentFile != dir || f.name != "app-update.apk" || !f.isFile) {
+    if (f.parentFile != dir || !f.name.endsWith(".apk", ignoreCase = true) || !f.isFile) {
       return "not-downloaded"
     }
     checkApk(ctx, f)?.let { return it }
