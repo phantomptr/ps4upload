@@ -52,6 +52,7 @@ export const RULES = [
   // Metadata that no ci job reads (security-scan and version-sync run on every change anyway).
   { pattern: ".github/ISSUE_TEMPLATE/**", lanes: [] },
   { pattern: ".github/PULL_REQUEST_TEMPLATE.md", lanes: [] },
+  { pattern: ".github/CODE_REVIEW_CHECKLIST.md", lanes: [] },
   { pattern: ".github/CODEOWNERS", lanes: [] },
   { pattern: ".github/FUNDING.yml", lanes: [] },
   { pattern: ".github/dependabot.yml", lanes: [] },

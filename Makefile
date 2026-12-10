@@ -40,6 +40,7 @@ help:
 	@echo "  make hub-lock        refresh the hub's container lock from engine/Cargo.lock"
 	@echo "  make android-init / ios-init   the phone projects (gen/, gitignored), patched as CI does"
 	@echo "  make test            engine fmt/clippy/tests + client typecheck/lint/tests"
+	@echo "  make stress-new-tests  run each new or changed test 20 times (ASan + UBSan, CPU load, slowed)"
 	@echo "  make fmt / lint      format / lint everything"
 	@echo "  make clean"
 	@echo "  make release-check   quick pre-release checks, one summary (FULL=1: with the tests; RELEASING.md)"
@@ -158,7 +159,7 @@ ava1-app-gen:
 		--c-dir payload/gen --source protocol/ps4upload-ava1/app.toml --regenerate 'run `make ava1-app-gen`' $(ARGS)
 
 # Release tooling (RELEASING.md).
-.PHONY: sync-version release-check test-scripts security dist fast-release
+.PHONY: sync-version release-check test-scripts stress-new-tests security dist fast-release
 
 # Sync every version file to VERSION; `make sync-version V=0.0.2` sets VERSION first.
 sync-version:
@@ -172,6 +173,11 @@ release-check:
 
 test-scripts:
 	node --test scripts/*.test.mjs scripts/release/*.test.mjs .github/scripts/*.test.mjs
+
+# Each test this branch added or changed, 20 runs (scripts/stress-new-tests.mjs; ci's
+# stress-new-tests job). STRESS_ARGS="--files payload/tests/x.c --runs 5" and the like.
+stress-new-tests:
+	@node scripts/stress-new-tests.mjs $(STRESS_ARGS)
 
 # cargo audit, cargo deny, npm audit, pinned workflow actions, gitleaks (CI's security-scan job).
 security:
