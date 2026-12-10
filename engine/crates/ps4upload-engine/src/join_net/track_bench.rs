@@ -756,10 +756,11 @@ pub(crate) async fn run(shape: Shape, link: Link, secs: f64, guests: usize) -> V
 /// datagrams a second where the stream needs 1,800, and the catch-up dropped half the pictures
 /// (each had waited over 400 ms) on a link with nothing wrong.
 ///
-/// Real time on a shared machine: a run that was starved of the processor is tried again, and
-/// only three that had the processor fail (the old driver failed every one, within its first
-/// second). The guest here decrypts as slowly as an unoptimized build does, so nine pictures in
-/// ten in its hands by the end is all that is asked of it.
+/// Real time on a shared machine: a run that was starved of the processor says nothing about the
+/// driver and is tried again (the old driver failed every run, within its first second). A run
+/// that had the processor and still dropped pictures fails the test at once: no later clean run
+/// takes it back. The guest here decrypts as slowly as an unoptimized build does, so nine
+/// pictures in ten in its hands by the end is all that is asked of it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_15_mbit_track_on_loopback_drops_no_picture() {
     // A CI runner (two shared cores, an unoptimized build) cannot encrypt and decrypt 1,800
@@ -770,35 +771,74 @@ async fn a_15_mbit_track_on_loopback_drops_no_picture() {
         return;
     }
     // On a developer's machine too, the rest of the suite runs beside it. Whether a run had the
-    // processor is measured ([`Lag`]) instead of guessed: one that did not says nothing about
-    // the driver and is run again, and three that did and still dropped pictures fail.
-    let (mut fair, mut starved) = (Vec::new(), Vec::new());
+    // processor is measured ([`Lag`]) instead of guessed.
+    let mut starved = Vec::new();
     for _ in 0..10 {
         let lag = Lag::start();
         let r = run(Shape::steady(15_000), Link::WIRE, 3.0, 1)
             .await
             .remove(0);
-        let late = lag.worst();
-        let sent = r.fed >= 170 && r.written == r.fed;
-        if sent && r.dropped == 0 && r.jumps == 0 && r.lost == 0 && r.got * 10 >= r.fed * 9 {
-            return;
-        }
-        if late > STARVED {
-            starved.push(late);
-            continue;
-        }
-        fair.push(r);
-        if fair.len() == 3 {
-            panic!("pictures were dropped in three runs out of three: {fair:#?}");
+        match verdict(&r, lag.worst()) {
+            Verdict::Clean => return,
+            Verdict::Starved(late) => starved.push(late),
+            Verdict::Dropped(late) => panic!(
+                "pictures were dropped in a run that had the processor (a thread asking for \
+                 5 ms was woken at most {late:?} late; {} runs before it did not have it): {r:#?}",
+                starved.len()
+            ),
         }
     }
     eprintln!(
-        "track_bench: no verdict: {} of 10 runs did not have the processor (a thread asking \
-         for 5 ms was woken up to {:?} late); {} that had it dropped pictures",
-        starved.len(),
-        starved.iter().max().copied().unwrap_or_default(),
-        fair.len()
+        "track_bench: no verdict: none of 10 runs had the processor (a thread asking for 5 ms \
+         was woken up to {:?} late)",
+        starved.iter().max().copied().unwrap_or_default()
     );
+}
+
+/// What one real-time run says about the driver.
+#[derive(Debug, PartialEq)]
+enum Verdict {
+    /// Every picture went out and nine in ten were in the guest's hands.
+    Clean,
+    /// Pictures were dropped, and the machine was busy with something else (how late it woke a
+    /// thread): the run measured the machine.
+    Starved(Duration),
+    /// Pictures were dropped on a machine that kept up: the driver's doing.
+    Dropped(Duration),
+}
+
+fn verdict(r: &Report, late: Duration) -> Verdict {
+    let sent = r.fed >= 170 && r.written == r.fed;
+    if sent && r.dropped == 0 && r.jumps == 0 && r.lost == 0 && r.got * 10 >= r.fed * 9 {
+        Verdict::Clean
+    } else if late > STARVED {
+        Verdict::Starved(late)
+    } else {
+        Verdict::Dropped(late)
+    }
+}
+
+/// Which runs count: only a busy machine excuses dropped pictures.
+#[test]
+fn a_run_that_had_the_processor_and_dropped_pictures_is_the_drivers() {
+    let clean = Report {
+        fed: 180,
+        written: 180,
+        got: 170,
+        ..Report::default()
+    };
+    let dropped = Report {
+        dropped: 3,
+        ..clean.clone()
+    };
+    let (calm, busy) = (Duration::from_millis(4), Duration::from_millis(60));
+    assert_eq!(verdict(&clean, calm), Verdict::Clean);
+    assert_eq!(verdict(&clean, busy), Verdict::Clean);
+    assert_eq!(verdict(&dropped, busy), Verdict::Starved(busy));
+    assert_eq!(verdict(&dropped, calm), Verdict::Dropped(calm));
+    // Too few in the guest's hands, with nothing dropped on the way out.
+    let late = Report { got: 100, ..clean };
+    assert_eq!(verdict(&late, calm), Verdict::Dropped(calm));
 }
 
 /// A thread woken this much later than it asked: the machine is busy with something else, and a
