@@ -143,6 +143,60 @@ async fn a_cancelled_upload_resumes_without_resending_what_landed() {
     );
 }
 
+/// A cancel right after the start (nothing landed yet; the job may still be opening), then the
+/// same job again at once: the helper takes it (pause, then resume, at once in the app).
+#[tokio::test(flavor = "multi_thread")]
+async fn a_cancel_at_the_start_then_the_same_job_again_at_once() {
+    let h = helper(Trust::Launcher);
+    let c = h.client();
+    let dest = h.dir("up-cancel-early");
+    let src = local_dir("early").join("e.bin");
+    let body = data(6 * 1024 * 1024);
+    std::fs::write(&src, &body).unwrap();
+    let job = id();
+    let cancel = Arc::new(AtomicBool::new(false));
+    let progress: Arc<Progress> = Arc::default();
+    let slow = Tuning {
+        bandwidth_cap: Some(2 * 1024 * 1024),
+        backoff: None,
+    };
+    let run = {
+        let (c, src, dest, progress, cancel) = (
+            h.client(),
+            src.clone(),
+            dest.clone(),
+            progress.clone(),
+            cancel.clone(),
+        );
+        tokio::spawn(
+            async move { upload(&c, CONSOLE, job, &src, &dest, progress, cancel, &slow).await },
+        )
+    };
+    // As soon as the job is open (its size known), before anything is durable.
+    ps4upload_ctest::eventually(10, || progress.bytes_total.load(Ordering::Relaxed) > 0).await;
+    cancel.store(true, Ordering::Relaxed);
+    let r = run.await.unwrap();
+    assert!(r.is_err(), "{r:?}");
+    let up = tokio::time::timeout(
+        Duration::from_secs(30),
+        upload(
+            &c,
+            CONSOLE,
+            job,
+            &src,
+            &dest,
+            Arc::default(),
+            Arc::default(),
+            &Tuning::default(),
+        ),
+    )
+    .await
+    .expect("the second run was not taken within 30 s")
+    .expect("the same job again");
+    assert_eq!(up.bytes, body.len() as u64);
+    assert_eq!(std::fs::read(format!("{dest}/e.bin")).unwrap(), body);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn uploads_into_the_trust_store_or_outside_the_roots_are_refused() {
     let h = helper(Trust::Launcher);

@@ -2240,6 +2240,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "ps4upload-tests"
+version = "0.0.3"
+dependencies = [
+ "ava1",
+ "ps4upload-ava1",
+ "ps4upload-engine",
+ "serde_json",
+ "tokio",
+ "zip",
+]
+
+[[package]]
 name = "ps4upload-unrar"
 version = "0.0.3"
 dependencies = [

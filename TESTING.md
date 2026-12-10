@@ -25,6 +25,13 @@ make payload          # the helper builds (needs the PS4 Payload SDK: make insta
   and the console methods (games, power, users, installs, USB, logs). One helper per test file;
   the tests of a file take turns with it. Needs the submodule (`git submodule update --init`).
   `AVA1_CTEST_SANITIZE=1` builds the C with ASan and UBSan.
+- **The whole engine on loopback** (`engine/crates/ps4upload-tests`): `cargo test -p ps4upload-tests`.
+  The engine as its program builds it (`AppState::from_env` on its own data folder), served on
+  127.0.0.1 and called over HTTP as the app calls it, against the stand-in helper
+  (`ps4upload_ava1::test_node`). Flows across features (upload, then Files, then a download;
+  archives; installs; save backup and restore) and state that must survive a restart (the queue,
+  schedules, the speed limit, a resumed upload), with the engine stopped and started again on the
+  same folder. The queue test that runs uploads needs 127.0.0.1:9130 free (it skips otherwise).
 - **Client** (`client/`): `npm test` (Vitest), `npm run typecheck`, `npm run lint`.
 - **Browser smoke test** (`client/e2e/`, Playwright): `npm run build:vite && npm run test:e2e`
   serves the built web UI with a made-up engine (every `/api/` call is answered in the browser;
