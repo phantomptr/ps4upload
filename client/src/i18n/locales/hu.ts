@@ -3960,6 +3960,11 @@ const hu: Translations = {
   pt_check_hint: "Megnézi, milyen könnyen érik el ezt a számítógépet a más hálózaton lévő barátok. Semmit sem változtat a routereden vagy ezen a számítógépen.",
   pt_check_failed: "A tesztet nem sikerült lefuttatni. Ellenőrizd, hogy a PS4Upload naprakész-e, majd próbáld újra.",
   save: "Mentés",
+  room_guard_title: "{who} játszanak ezen a PS4-en. Mégis leállítod?",
+  room_guard_keep: "Játék folytatása",
+  room_guard_stop: "Leállítás mégis",
+  room_guard_body: "Ezzel véget ér a játékuk. Újra csatlakozhatnak, amikor legközelebb játszol.",
+  room_friends_generic: "Barátok",
 };
 
 export default hu;

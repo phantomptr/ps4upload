@@ -1007,6 +1007,8 @@ pub fn router(state: AppState) -> Router {
                 move |b| settings_store::restore(State(st), b)
             }),
         );
+    // What would end friends' game in a Play Room asks first (together_guard.rs).
+    let api = api.layer(axum::middleware::from_fn(together_guard::ends_play));
     // Every change through the API goes in the audit log, whoever asked (audit.rs).
     audit::install(data_dir.as_deref());
     let api = api.layer(axum::middleware::from_fn(audit::record));

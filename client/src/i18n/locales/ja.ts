@@ -3960,6 +3960,11 @@ const ja: Translations = {
   pt_check_hint: "ほかのネットワークのフレンドがこのコンピューターにどれくらい接続しやすいかを調べます。ルーターやこのコンピューターの設定は何も変更しません。",
   pt_check_failed: "チェックを実行できませんでした。PS4Upload が最新か確認してから、もう一度試してください。",
   save: "保存",
+  room_guard_title: "{who}がこの PS4 でプレイ中です。それでも停止しますか？",
+  room_guard_keep: "プレイを続ける",
+  room_guard_stop: "それでも停止",
+  room_guard_body: "相手のゲームが終了します。あなたがまたプレイすれば、再び参加できます。",
+  room_friends_generic: "フレンド",
 };
 
 export default ja;

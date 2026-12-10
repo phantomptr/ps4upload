@@ -3960,6 +3960,11 @@ const ptBR: Translations = {
   pt_check_hint: "Testa se amigos em outras redes conseguem chegar a este computador com facilidade. Não muda nada no seu roteador nem neste computador.",
   pt_check_failed: "O teste não pôde ser feito. Confira se o PS4Upload está atualizado e tente de novo.",
   save: "Salvar",
+  room_guard_title: "{who} estão jogando neste PS4. Parar mesmo assim?",
+  room_guard_keep: "Continuar jogando",
+  room_guard_stop: "Parar mesmo assim",
+  room_guard_body: "Isso encerra o jogo deles. Eles podem entrar de novo quando você jogar de novo.",
+  room_friends_generic: "Amigos",
 };
 
 export default ptBR;

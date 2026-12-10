@@ -3960,6 +3960,11 @@ const id: Translations = {
   pt_check_hint: "Menguji seberapa mudah teman di jaringan lain menjangkau komputer ini. Tidak mengubah apa pun di router atau komputer ini.",
   pt_check_failed: "Tes tidak bisa dijalankan. Pastikan PS4Upload sudah versi terbaru, lalu coba lagi.",
   save: "Simpan",
+  room_guard_title: "{who} sedang main di PS4 ini. Tetap hentikan?",
+  room_guard_keep: "Terus main",
+  room_guard_stop: "Tetap hentikan",
+  room_guard_body: "Ini mengakhiri game mereka. Mereka bisa bergabung lagi saat Anda main lagi.",
+  room_friends_generic: "Teman",
 };
 
 export default id;

@@ -3960,6 +3960,11 @@ const vi: Translations = {
   pt_check_hint: "Kiểm tra xem bạn bè ở mạng khác tới được máy tính này dễ đến đâu. Không thay đổi gì trên router hay máy tính này.",
   pt_check_failed: "Không chạy được bài kiểm tra. Hãy chắc rằng PS4Upload đã được cập nhật rồi thử lại.",
   save: "Lưu",
+  room_guard_title: "{who} đang chơi trên PS4 này. Vẫn dừng?",
+  room_guard_keep: "Tiếp tục chơi",
+  room_guard_stop: "Vẫn dừng",
+  room_guard_body: "Việc này sẽ kết thúc trò chơi của họ. Họ có thể tham gia lại khi bạn chơi tiếp.",
+  room_friends_generic: "Bạn bè",
 };
 
 export default vi;

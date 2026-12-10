@@ -3960,6 +3960,11 @@ const zhTW: Translations = {
   pt_check_hint: "檢測其他網路的朋友連到這台電腦有多容易。不會變更路由器或這台電腦上的任何設定。",
   pt_check_failed: "檢測無法執行。請確認 PS4Upload 是最新版本，然後再試。",
   save: "儲存",
+  room_guard_title: "{who} 正在這台 PS4 上玩。仍要停止嗎？",
+  room_guard_keep: "繼續玩",
+  room_guard_stop: "仍然停止",
+  room_guard_body: "這會結束他們的遊戲。你再次開始玩時，他們可以重新加入。",
+  room_friends_generic: "好友",
 };
 
 export default zhTW;

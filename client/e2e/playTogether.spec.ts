@@ -136,3 +136,24 @@ test("PS4Upload Play goes on the PS4 through the install list, and pairs by the 
   expect(posted).toContainEqual({ path: "/api/play/app/pair_confirm", body: { console: TEST_PS4.addr } });
   expect(errors).toEqual([]);
 });
+
+test("rest mode asks first while friends play, and goes through after a yes", async ({ page }) => {
+  const { errors, allow } = watchErrors(page);
+  allow(/status of 409/);
+  await seedConsole(page);
+  const sent: string[] = [];
+  await mockEngine(page, (path, req): Answer | undefined => {
+    if (path !== "/api/ps4/power") return undefined;
+    const confirmed = new URL(req.url()).searchParams.get("confirm_friends") === "1";
+    sent.push(confirmed ? "confirmed" : "asked");
+    return confirmed ? { body: { ok: true } } : { status: 409, body: { error: "friends_playing", code: "friends_playing", friends: ["Ann", "Ben"], console: TEST_PS4.addr } };
+  });
+  await openScreen(page, "/home", "Home");
+  await page.getByRole("button", { name: "Rest mode" }).click();
+  // Its own question, as always, then the one about friends.
+  await page.getByRole("alertdialog").getByRole("button").last().click();
+  const ask = page.getByRole("alertdialog", { name: "Ann, Ben are playing on this PS4. Stop anyway?" });
+  await ask.getByRole("button", { name: "Stop anyway" }).click();
+  await expect.poll(() => sent).toEqual(["asked", "confirmed"]);
+  expect(errors).toEqual([]);
+});

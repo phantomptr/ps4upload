@@ -2,6 +2,7 @@ import { HelperSendDialogs } from "../components/HelperSendDialogs";
 import { PairingDialog } from "../components/PairingDialog";
 import { Suspense } from "react";
 import { lazyWithReload } from "../lib/lazyWithReload";
+import { FriendsGuard } from "./FriendsGuard";
 import { ConsoleAsks } from "./ConsoleAsks";
 
 // Play's own code, fetched after the first screen.
@@ -12,6 +13,7 @@ export function DeviceDialogs() {
   return (
     <>
       <ConsoleAsks />
+      <FriendsGuard />
       <Suspense fallback={null}>
         <PlayAsks />
       </Suspense>

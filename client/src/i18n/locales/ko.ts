@@ -3960,6 +3960,11 @@ const ko: Translations = {
   pt_check_hint: "다른 네트워크의 친구가 이 컴퓨터에 얼마나 쉽게 연결할 수 있는지 확인해요. 공유기나 이 컴퓨터의 설정은 아무것도 바꾸지 않아요.",
   pt_check_failed: "확인을 실행하지 못했어요. PS4Upload가 최신 버전인지 확인한 뒤 다시 시도하세요.",
   save: "저장",
+  room_guard_title: "{who}이(가) 이 PS4에서 플레이 중이에요. 그래도 멈출까요?",
+  room_guard_keep: "계속 플레이",
+  room_guard_stop: "그래도 멈추기",
+  room_guard_body: "친구들의 게임이 끝나요. 다시 플레이하면 친구들도 다시 참여할 수 있어요.",
+  room_friends_generic: "친구들",
 };
 
 export default ko;

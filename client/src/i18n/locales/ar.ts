@@ -3960,6 +3960,11 @@ const ar: Translations = {
   pt_check_hint: "يختبر مدى سهولة وصول الأصدقاء على شبكات أخرى إلى هذا الحاسوب. لا يغيّر شيئًا في الراوتر أو في هذا الحاسوب.",
   pt_check_failed: "تعذّر إجراء الفحص. تأكد من أن PS4Upload محدّث ثم حاول مجددًا.",
   save: "حفظ",
+  room_guard_title: "{who} يلعبون على هذا الـPS4. هل توقف رغم ذلك؟",
+  room_guard_keep: "متابعة اللعب",
+  room_guard_stop: "إيقاف رغم ذلك",
+  room_guard_body: "هذا ينهي لعبتهم. يمكنهم الانضمام مجددًا عندما تلعب مرة أخرى.",
+  room_friends_generic: "الأصدقاء",
 };
 
 export default ar;

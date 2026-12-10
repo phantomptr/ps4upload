@@ -59,6 +59,8 @@ export class EngineError extends Error {
   titleId?: string;
   /** The engine's `why` beside `not_paired`: what lets this device in (see {@link NotPairedWhy}). */
   why?: string;
+  /** Who is playing, when the engine refused to end their game (409 `friends_playing`). */
+  friends?: string[];
   constructor(
     kind: EngineErrorKind,
     message: string,
@@ -91,11 +93,23 @@ export interface RequestOptions {
   /** Sent as it is (a file's bytes), instead of `json`. */
   bytes?: Uint8Array<ArrayBuffer>;
   timeoutMs?: number;
+  /** The caller asks by itself when the engine says friends are playing on that PS4. */
+  ownFriendsAsk?: boolean;
   /** A background check: a failure is not kept for a bug report (it would repeat every poll). */
   quiet?: boolean;
   /** For tests. */
   fetchImpl?: FetchLike;
   baseUrl?: string;
+}
+
+/** The names in the engine's "friends are playing" refusal. */
+function friendNames(body: string): string[] {
+  try {
+    const f = (JSON.parse(body) as { friends?: unknown }).friends;
+    return Array.isArray(f) ? f.filter((x): x is string => typeof x === "string").slice(0, 8) : [];
+  } catch {
+    return [];
+  }
 }
 
 /** The engine's own words for a failed call: `{ "error": "..." }`, `{ "message": "..." }`, or the
@@ -136,7 +150,7 @@ export async function request<T = unknown>(
   opts: RequestOptions = {},
 ): Promise<T> {
   try {
-    return await requestOnce<T>(path, opts);
+    return await askingFirst<T>(path, opts);
   } catch (e) {
     if (e instanceof EngineError && failureListener && !opts.quiet) {
       try {
@@ -146,6 +160,25 @@ export async function request<T = unknown>(
       }
     }
     throw e;
+  }
+}
+
+/** Asks the person whether to end friends' game (the app shell sets it). */
+export type FriendsAsk = (friends: string[]) => Promise<boolean>;
+let friendsAsk: FriendsAsk | null = null;
+export function setFriendsAsk(ask: FriendsAsk | null): void {
+  friendsAsk = ask;
+}
+
+/** A call the engine refuses while friends play on that PS4 (it would end their game) is made
+ *  again after the person's yes. A background call is never asked about. */
+async function askingFirst<T>(path: string, opts: RequestOptions): Promise<T> {
+  try {
+    return await requestOnce<T>(path, opts);
+  } catch (e) {
+    if (!(e instanceof EngineError) || !e.friends || opts.quiet || opts.ownFriendsAsk || !friendsAsk) throw e;
+    if (!(await friendsAsk(e.friends))) throw e;
+    return requestOnce<T>(`${path}${path.includes("?") ? "&" : "?"}confirm_friends=1`, opts);
   }
 }
 
@@ -205,6 +238,7 @@ async function requestOnce<T>(path: string, opts: RequestOptions): Promise<T> {
     );
     if (titleId) err.titleId = titleId;
     if (why) err.why = why;
+    if (res.status === 409 && code === "friends_playing") err.friends = friendNames(body);
     throw err;
   }
   if (!body.trim()) return {} as T;

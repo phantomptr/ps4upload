@@ -3960,6 +3960,11 @@ const zhCN: Translations = {
   pt_check_hint: "检测其他网络的朋友连到这台电脑有多容易。不会更改路由器或这台电脑上的任何设置。",
   pt_check_failed: "检测无法运行。请确认 PS4Upload 是最新版本，然后再试。",
   save: "保存",
+  room_guard_title: "{who} 正在这台 PS4 上玩。仍要停止吗？",
+  room_guard_keep: "继续玩",
+  room_guard_stop: "仍然停止",
+  room_guard_body: "这会结束他们的游戏。你再次开始玩时，他们可以重新加入。",
+  room_friends_generic: "好友",
 };
 
 export default zhCN;

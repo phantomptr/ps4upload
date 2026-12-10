@@ -3960,6 +3960,11 @@ const tr: Translations = {
   pt_check_hint: "Başka ağlardaki arkadaşların bu bilgisayara ne kadar kolay ulaşabildiğini test eder. Yönlendiricinde ya da bu bilgisayarda hiçbir şeyi değiştirmez.",
   pt_check_failed: "Test çalıştırılamadı. PS4Upload'un güncel olduğundan emin ol, sonra yeniden dene.",
   save: "Kaydet",
+  room_guard_title: "{who} bu PS4'te oynuyor. Yine de durdurulsun mu?",
+  room_guard_keep: "Oynamaya devam et",
+  room_guard_stop: "Yine de durdur",
+  room_guard_body: "Bu, onların oyununu bitirir. Sen tekrar oynadığında yeniden katılabilirler.",
+  room_friends_generic: "Arkadaşlar",
 };
 
 export default tr;

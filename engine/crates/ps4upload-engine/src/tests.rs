@@ -4063,6 +4063,35 @@ async fn stop_and_close_ask_while_friends_play() {
     // Another console: nobody there.
     let (code, _) = req(a, "POST", "/api/ps4/rp/stop", br#"{"addr":"192.0.2.62"}"#).await;
     assert_eq!(code, 200);
+    // So does what ends the game or the helper, and goes on once confirmed (then there is no
+    // helper to ask here).
+    for (path, body) in [
+        ("/api/ps4/power", r#"{"addr":"192.0.2.61","action":"rest"}"#),
+        (
+            "/api/ps4/apps/launch",
+            r#"{"addr":"192.0.2.61","title_id":"CUSA00001"}"#,
+        ),
+        ("/api/ps4/apps/stop", r#"{"addr":"192.0.2.61"}"#),
+        ("/api/ps4/shutdown?addr=192.0.2.61", ""),
+        ("/api/payload/send?host=192.0.2.61", ""),
+    ] {
+        let (code, v) = req(a, "POST", path, body.as_bytes()).await;
+        assert_eq!(
+            (code, &v["error"]),
+            (409, &"friends_playing".into()),
+            "{path} {v}"
+        );
+    }
+    let (_, v) = req(
+        a,
+        "POST",
+        "/api/ps4/apps/stop?confirm_friends=1",
+        br#"{"addr":"192.0.2.61"}"#,
+    )
+    .await;
+    assert_ne!(v["error"], "friends_playing", "{v}");
+    let (_, v) = req(a, "POST", "/api/ps4/apps/stop", br#"{"addr":"192.0.2.62"}"#).await;
+    assert_ne!(v["error"], "friends_playing", "{v}");
     // Closing the room asks too, and closes once confirmed (by body or query).
     let (code, v) = req(a, "POST", "/api/join/close", br#"{"addr":"192.0.2.61"}"#).await;
     assert_eq!((code, &v["error"]), (409, &"friends_playing".into()), "{v}");

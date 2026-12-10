@@ -3960,6 +3960,11 @@ const de: Translations = {
   pt_check_hint: "Prüft, wie leicht Freunde in anderen Netzwerken diesen Computer erreichen. An deinem Router und diesem Computer wird nichts geändert.",
   pt_check_failed: "Der Test konnte nicht laufen. Stell sicher, dass PS4Upload aktuell ist, und versuch es noch einmal.",
   save: "Speichern",
+  room_guard_title: "{who} spielen auf dieser PS4. Trotzdem beenden?",
+  room_guard_keep: "Weiterspielen",
+  room_guard_stop: "Trotzdem beenden",
+  room_guard_body: "Damit endet ihr Spiel. Sie können wieder beitreten, wenn du wieder spielst.",
+  room_friends_generic: "Freunde",
 };
 
 export default de;

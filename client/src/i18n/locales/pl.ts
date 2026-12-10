@@ -3960,6 +3960,11 @@ const pl: Translations = {
   pt_check_hint: "Sprawdza, jak łatwo znajomi z innych sieci mogą dotrzeć do tego komputera. Niczego nie zmienia w routerze ani na tym komputerze.",
   pt_check_failed: "Testu nie udało się wykonać. Sprawdź, czy PS4Upload jest aktualny, i spróbuj ponownie.",
   save: "Zapisz",
+  room_guard_title: "{who} grają na tej PS4. Mimo to zatrzymać?",
+  room_guard_keep: "Graj dalej",
+  room_guard_stop: "Zatrzymaj mimo to",
+  room_guard_body: "To zakończy ich grę. Mogą dołączyć ponownie, gdy znów zagrasz.",
+  room_friends_generic: "Znajomi",
 };
 
 export default pl;
