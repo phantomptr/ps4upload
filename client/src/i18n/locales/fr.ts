@@ -1477,7 +1477,7 @@ const fr: Translations = {
   keep_awake_mode_always: "Toujours quand connecté",
   status_keep_awake: "maintien éveillé",
   status_keep_awake_tooltip: "Une PS4 connectée est réglée pour rester éveillée « Toujours quand connecté » : elle ne passera pas d'elle-même en mode repos tant que l'app est ouverte. Modifiez cela dans Paramètres › Cette PS4.",
-  keep_ps4_awake_mode_hint: "Réinitialise le minuteur de veille automatique de cette PS4 pour qu'elle ne passe pas en mode repos. « Pendant les envois et installations » protège les longs envois (une cause fréquente d'échec ; par défaut). « Toujours quand connecté » garde cette PS4 hors du mode repos tant que son assistant tourne et que l'app est ouverte. Mettre vous-même la PS4 en mode repos fonctionne dans tous les modes. Pas encore testé sur une PS4.",
+  keep_ps4_awake_mode_hint: "Réinitialise le minuteur de veille automatique de cette PS4 pour qu'elle ne passe pas en mode repos. « Pendant les envois et installations » protège les longs envois (une cause fréquente d'échec). « Toujours quand connecté » garde cette PS4 hors du mode repos tant que son assistant tourne et que l'app est ouverte. Mettre vous-même la PS4 en mode repos fonctionne dans tous les modes. Pas encore testé sur une PS4.",
   rest_after_done: "La PS4 passe en mode repos : ses envois et installations sont terminés.",
   rest_after_failed: "Impossible de mettre la PS4 en mode repos : {error}",
   // Command palette and keyboard shortcuts

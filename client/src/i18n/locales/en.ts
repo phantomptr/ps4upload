@@ -1395,7 +1395,7 @@ const en: Translations = {
   keep_awake_mode_always: "Always while connected",
   status_keep_awake: "keeping awake",
   status_keep_awake_tooltip: "A connected PS4 is set to keep awake “Always while connected”: it won't go into rest mode by itself while the app is open. Change it in Settings › This PS4.",
-  keep_ps4_awake_mode_hint: "Resets this PS4's auto-standby timer so it doesn't go into rest mode. “During uploads and installs” protects long uploads (a common cause of failed uploads; default). “Always while connected” keeps this PS4 out of rest mode while its helper runs and the app is open. Putting the PS4 to rest yourself still works in every mode. Not tested on a PS4 yet.",
+  keep_ps4_awake_mode_hint: "Resets this PS4's auto-standby timer so it doesn't go into rest mode. “During uploads and installs” protects long uploads (a common cause of failed uploads). “Always while connected” keeps this PS4 out of rest mode while its helper runs and the app is open. Putting the PS4 to rest yourself still works in every mode. Not tested on a PS4 yet.",
   rest_after_done: "The PS4 is going into rest mode: its uploads and installs have finished.",
   rest_after_failed: "Couldn't put the PS4 in rest mode: {error}",
   // Command palette and keyboard shortcuts

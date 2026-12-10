@@ -1,3 +1,4 @@
+import { namesIn } from "../lib/folderNames";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { Link, useSearchParams } from "react-router";
 import { takeOpenedArchives, useOpenedArchives } from "../layout/OpenedWithApp";
@@ -171,22 +172,6 @@ type Notice = { tone: "good" | "bad"; text: string; toTransfers?: boolean; toIns
 interface ArchiveAsk {
   src: string;
   dest: string;
-}
-
-/** Every name in a PS4 folder, however many pages it takes; none when it is not there. */
-async function namesIn(addr: string, dir: string): Promise<Map<string, FsEntry["kind"]>> {
-  const names = new Map<string, FsEntry["kind"]>();
-  try {
-    for (let at = 0; ; ) {
-      const page = await listDir(addr, dir, at, PAGE);
-      for (const e of page.entries) names.set(e.name, e.kind);
-      at += page.entries.length;
-      if (!page.more || page.entries.length === 0) return names;
-    }
-  } catch (e) {
-    if (e instanceof EngineError && e.reason === "not_found") return names;
-    throw e;
-  }
 }
 
 const TWO_PANE_KEY = "ps4upload.files.twoPane.v1";

@@ -1477,7 +1477,7 @@ const es: Translations = {
   keep_awake_mode_always: "Siempre mientras esté conectada",
   status_keep_awake: "manteniendo despierta",
   status_keep_awake_tooltip: "Una PS4 conectada está configurada para mantenerse despierta «Siempre mientras esté conectada»: no entrará sola en modo de reposo mientras la app esté abierta. Cámbialo en Configuración › Esta PS4.",
-  keep_ps4_awake_mode_hint: "Reinicia el temporizador de reposo automático de esta PS4 para que no entre en modo de reposo. «Durante subidas e instalaciones» protege las subidas largas (una causa frecuente de fallos; predeterminado). «Siempre mientras esté conectada» mantiene esta PS4 fuera del modo de reposo mientras su asistente se ejecuta y la app está abierta. Poner tú la PS4 en reposo sigue funcionando en cualquier modo. Aún no se ha probado en una PS4.",
+  keep_ps4_awake_mode_hint: "Reinicia el temporizador de reposo automático de esta PS4 para que no entre en modo de reposo. «Durante subidas e instalaciones» protege las subidas largas (una causa frecuente de fallos). «Siempre mientras esté conectada» mantiene esta PS4 fuera del modo de reposo mientras su asistente se ejecuta y la app está abierta. Poner tú la PS4 en reposo sigue funcionando en cualquier modo. Aún no se ha probado en una PS4.",
   rest_after_done: "La PS4 está entrando en modo de reposo: sus subidas e instalaciones han terminado.",
   rest_after_failed: "No se pudo poner la PS4 en modo de reposo: {error}",
   // Command palette and keyboard shortcuts

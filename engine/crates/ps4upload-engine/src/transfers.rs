@@ -307,6 +307,8 @@ pub struct Transfers {
     kept_file: Option<PathBuf>,
     /// What the file says now, without the figures.
     kept: Mutex<KeptFile>,
+    /// [`Self::tend`] runs.
+    tended: AtomicBool,
     /// How long without progress before a transfer counts as stalled (tests shorten it).
     pub stall_after: Option<Duration>,
 }
@@ -402,7 +404,10 @@ impl Transfers {
         let transfers = items
             .iter()
             .filter(|i| {
-                !i.queued && !i.void && !matches!(i.view.state, State::Done | State::Cancelled)
+                !i.queued
+                    && !i.void
+                    && !into_saves(&i.view.dest)
+                    && !matches!(i.view.state, State::Done | State::Cancelled)
             })
             .map(|i| Kept {
                 id: i.view.id.clone(),
@@ -452,7 +457,11 @@ impl Transfers {
 
     /// Looks after the transfers from now on: what has not ended is kept on the disk, and one
     /// whose PS4 went away goes on when `probe` says the helper answers there again.
-    pub fn tend(self: &Arc<Self>, probe: Probe) {
+    /// False when it looks after them already.
+    pub fn tend(self: &Arc<Self>, probe: Probe) -> bool {
+        if self.tended.swap(true, Ordering::SeqCst) {
+            return false;
+        }
         let me = self.clone();
         tokio::spawn(async move {
             let mut looked = Instant::now();
@@ -466,6 +475,7 @@ impl Transfers {
                 }
             }
         });
+        true
     }
 
     /// Runs again what failed because its PS4 went away, where the PS4 is back.
@@ -1111,7 +1121,10 @@ impl Transfers {
             }
         );
         let progress = Arc::new(Progress::default());
-        let tuning = self.tuning_now();
+        let mut tuning = self.tuning_now();
+        if into_saves(dest) {
+            tuning.away_limit = Some(SAVE_AWAY);
+        }
         let stall_after = self.stall_after.unwrap_or(STALL_AFTER);
         let fut = async {
             match (archive, &copy) {
@@ -1254,7 +1267,11 @@ impl Transfers {
                     i.came_back = (0, had);
                 }
                 // One that never sent a byte is for the person (the helper was not running).
-                i.comes_back = gone && !i.queued && had > 0 && i.came_back.0 < COMES_BACK;
+                i.comes_back = gone
+                    && !i.queued
+                    && !into_saves(&i.view.dest)
+                    && had > 0
+                    && i.came_back.0 < COMES_BACK;
                 if i.view.state.ended() {
                     i.send_now_at = None;
                 }
@@ -1279,6 +1296,16 @@ impl Transfers {
         }
     }
 }
+
+/// Whether `dest` is among the PS4's saved games. What goes there goes now or not at all: it was
+/// asked for with no game running, and hours later the person may have played on. It never waits
+/// long for its PS4, goes on by itself or comes back after a restart; only Retry sends it again.
+fn into_saves(dest: &str) -> bool {
+    dest.starts_with(crate::saves::HOME) && dest.contains("/savedata")
+}
+
+/// How long a save waits for a PS4 that stopped answering.
+const SAVE_AWAY: Duration = Duration::from_secs(15);
 
 /// Whether `src` is on a saved network source: it goes to the PS4 as it is read from there.
 fn from_a_source(src: &std::path::Path) -> bool {
@@ -1485,6 +1512,37 @@ mod tests {
         fail(false);
         t.bring_back(&says(true)).await;
         assert_eq!(t.get(&id).unwrap().state, State::Failed);
+    }
+
+    /// A save put back is asked for with no game running: hours later, or after a restart, it
+    /// must not go over what was played since.
+    #[test]
+    fn a_save_put_back_never_goes_on_by_itself() {
+        let save = "/user/home/10000001/savedata/CUSA00001";
+        assert!(into_saves(save));
+        assert!(!into_saves("/data/pkg"));
+        assert!(!into_saves("/user/home/10000001/avatar"));
+        let t = Transfers::default();
+        let dir = std::env::temp_dir().join(format!("ps4u-tsave-{}", std::process::id()));
+        let client = Arc::new(Client::open(&dir).unwrap());
+        for dest in [save, "/data/pkg"] {
+            let mut i = Item::new(
+                dest.into(),
+                client.clone(),
+                "10.0.0.2".into(),
+                "/x".into(),
+                dest.into(),
+                [0; 16],
+                None,
+                OpenOptions::default(),
+                None,
+                None,
+            );
+            i.view.state = State::Failed;
+            t.items().push(i);
+        }
+        let kept: Vec<_> = t.to_keep().transfers.into_iter().map(|k| k.dest).collect();
+        assert_eq!(kept, ["/data/pkg"]);
     }
 
     #[test]

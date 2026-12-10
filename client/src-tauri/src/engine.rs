@@ -93,13 +93,21 @@ pub fn choose_port() {
     let port = tauri::async_runtime::block_on(pick_port(
         ENGINE_PORT,
         SPARE_PORTS,
-        |p| std::net::TcpListener::bind((ENGINE_HOST, p)).is_ok(),
+        port_free,
         |p| async move { version_on(p).await.as_deref() == Some(VERSION) },
     ));
     if port != ENGINE_PORT {
         eprintln!("[engine] port {ENGINE_PORT} is taken: using {port}");
     }
     let _ = PORT.set(port);
+}
+
+/// Whether the engine can listen on `port`. Binding alone does not tell on macOS and Windows: it
+/// works beside a program that listens on every interface (the engine asks the same way, net.rs).
+fn port_free(port: u16) -> bool {
+    let here = std::net::SocketAddr::from((std::net::Ipv4Addr::LOCALHOST, port));
+    std::net::TcpStream::connect_timeout(&here, std::time::Duration::from_millis(300)).is_err()
+        && std::net::TcpListener::bind(here).is_ok()
 }
 
 /// The usual port when it is free or an engine this app can use has it; else the first spare

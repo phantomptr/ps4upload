@@ -52,7 +52,8 @@ export const DEFAULT_SETTINGS: Settings = {
   pinnedNav: [],
   restAfterJobs: false,
   keepAwake: false,
-  keepPs4Awake: "transfers",
+  // Off until it has run on a PS4 (payload/src/power_tick.h).
+  keepPs4Awake: "off",
   whatsNewNotice: true,
 };
 

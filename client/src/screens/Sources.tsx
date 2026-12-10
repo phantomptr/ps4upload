@@ -34,6 +34,8 @@ import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { useInstallQueue } from "../state/installQueue";
 import { useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
+import { useConfirm } from "../components/ConfirmDialog";
+import { namesIn } from "../lib/folderNames";
 import { remoteName, sendFromSource } from "../state/sourceSend";
 
 /** Library's saved folders (screens/Library.tsx). */
@@ -629,6 +631,7 @@ function Browser({
   onNotice: (n: Notice) => void;
 }) {
   const tr = useTr();
+  const { confirm, dialog } = useConfirm();
   const navigate = useNavigate();
   const addInstall = useInstallQueue((s) => s.add);
   const [dir, setDir] = useState(() => startOf(source));
@@ -712,8 +715,20 @@ function Browser({
   const send = async (remote: string) => {
     if (!addr) return;
     setSending(null);
+    const folder = dest.trim() || "/data/pkg";
     try {
-      await sendFromSource(addr, remote, dest.trim() || "/data/pkg");
+      // Something of that name is there: asked before it is replaced, as in Files.
+      if ((await namesIn(addr, folder)).has(remoteName(remote))) {
+        const ok = await confirm({
+          title: tr("upload_replace_title", { count: 1 }),
+          body: tr("upload_replace_body"),
+          details: [remoteName(remote)],
+          confirmLabel: tr("upload_replace"),
+          danger: true,
+        });
+        if (!ok) return;
+      }
+      await sendFromSource(addr, remote, folder);
       onNotice({ tone: "good", text: tr("sources_send_started", { name: remoteName(remote) }) });
     } catch (e) {
       onNotice({ tone: "bad", text: errorText(tr, e) });
@@ -740,6 +755,7 @@ function Browser({
         </>
       }
     >
+      {dialog}
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Button variant="ghost" onClick={() => setDir(parentOf(dir))} disabled={dir === "/"} aria-label={tr("sources_up")} title={tr("sources_up")}>
           <ArrowUp className="h-4 w-4" aria-hidden />

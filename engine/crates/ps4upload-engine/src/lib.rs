@@ -1163,17 +1163,20 @@ pub async fn serve_with(
     state.saves_auto.start(state.clone());
     state.schedules.start(state.clone());
     // Uploads that have not ended are kept on the disk, and go on when their PS4 is back.
-    state
+    let first = state
         .transfers
         .tend(Arc::new(|a| Box::pin(queue::helper_answers(a))));
-    // The event feed's watcher: transfers, the queue and folder scans (events.rs).
-    events::start_watcher(state.clone());
-    // Installs an earlier engine was in the middle of go on.
-    state.pkg_host.go_on().await;
-    install_runs::go_on(&state);
-    keep_awake::start(state.clone());
-    // A PS4 in rest mode is woken for an upload that waits for it.
-    wake_waiting::start(state.clone());
+    // Once only: a phone serves again when the system took the listener away meanwhile.
+    if first {
+        // The event feed's watcher: transfers, the queue and folder scans (events.rs).
+        events::start_watcher(state.clone());
+        // Installs an earlier engine was in the middle of go on.
+        state.pkg_host.go_on().await;
+        install_runs::go_on(&state);
+        keep_awake::start(state.clone());
+        // A PS4 in rest mode is woken for an upload that waits for it.
+        wake_waiting::start(state.clone());
+    }
     let minion = state.minion.clone();
     if let Ok(a) = listener.local_addr() {
         minion.set_main_addr(a);

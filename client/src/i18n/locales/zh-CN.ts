@@ -1477,7 +1477,7 @@ const zhCN: Translations = {
   keep_awake_mode_always: "连接期间始终保持",
   status_keep_awake: "保持唤醒中",
   status_keep_awake_tooltip: "已连接的 PS4 设为“连接期间始终保持”唤醒：应用打开时它不会自行进入休息模式。可在 设置 › 这台 PS4 中更改。",
-  keep_ps4_awake_mode_hint: "重置这台 PS4 的自动待机计时器，使其不进入休息模式。“上传和安装期间”保护长时间上传（这是上传失败的常见原因；默认）。“连接期间始终保持”在助手运行且应用打开时，让这台 PS4 不进入休息模式。在任何模式下，你仍可自己让 PS4 进入待机。 尚未在 PS4 上测试。",
+  keep_ps4_awake_mode_hint: "重置这台 PS4 的自动待机计时器，使其不进入休息模式。“上传和安装期间”保护长时间上传（这是上传失败的常见原因）。“连接期间始终保持”在助手运行且应用打开时，让这台 PS4 不进入休息模式。在任何模式下，你仍可自己让 PS4 进入待机。 尚未在 PS4 上测试。",
   rest_after_done: "PS4 正在进入休息模式：它的上传和安装已完成。",
   rest_after_failed: "无法让 PS4 进入休息模式：{error}",
   // Command palette and keyboard shortcuts

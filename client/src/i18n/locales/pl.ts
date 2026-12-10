@@ -1477,7 +1477,7 @@ const pl: Translations = {
   keep_awake_mode_always: "Zawsze podczas połączenia",
   status_keep_awake: "utrzymywanie aktywności",
   status_keep_awake_tooltip: "Podłączona PS4 ma ustawione „Zawsze podczas połączenia”: sama nie przejdzie w tryb spoczynku, dopóki aplikacja jest otwarta. Zmienisz to w Ustawienia › Ta PS4.",
-  keep_ps4_awake_mode_hint: "Resetuje licznik automatycznego usypiania tej PS4, aby nie przechodziła w tryb spoczynku. „Podczas wysyłania i instalacji” chroni długie przesyłania (częsta przyczyna nieudanych przesyłań; domyślnie). „Zawsze podczas połączenia” nie pozwala tej PS4 przejść w tryb spoczynku, dopóki działa jej pomocnik i aplikacja jest otwarta. Ręczne usypianie PS4 działa w każdym trybie. Jeszcze nie testowane na PS4.",
+  keep_ps4_awake_mode_hint: "Resetuje licznik automatycznego usypiania tej PS4, aby nie przechodziła w tryb spoczynku. „Podczas wysyłania i instalacji” chroni długie przesyłania (częsta przyczyna nieudanych przesyłań). „Zawsze podczas połączenia” nie pozwala tej PS4 przejść w tryb spoczynku, dopóki działa jej pomocnik i aplikacja jest otwarta. Ręczne usypianie PS4 działa w każdym trybie. Jeszcze nie testowane na PS4.",
   rest_after_done: "PS4 przechodzi w tryb spoczynku: jej wysyłki i instalacje się zakończyły.",
   rest_after_failed: "Nie udało się przełączyć PS4 w tryb spoczynku: {error}",
   // Command palette and keyboard shortcuts

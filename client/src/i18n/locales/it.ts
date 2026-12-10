@@ -1477,7 +1477,7 @@ const it: Translations = {
   keep_awake_mode_always: "Sempre quando connesso",
   status_keep_awake: "mantiene attiva",
   status_keep_awake_tooltip: "Una PS4 connessa è impostata per restare attiva «Sempre quando connesso»: non andrà da sola in modalità di riposo finché l'app è aperta. Cambialo in Impostazioni › Questa PS4.",
-  keep_ps4_awake_mode_hint: "Azzera il timer di standby automatico di questa PS4 così non va in modalità di riposo. «Durante caricamenti e installazioni» protegge i caricamenti lunghi (una causa comune di caricamenti falliti; predefinito). «Sempre quando connesso» tiene questa PS4 fuori dalla modalità di riposo finché il suo helper è in esecuzione e l'app è aperta. Mettere tu la PS4 in riposo funziona comunque in ogni modalità. Non ancora provato su una PS4.",
+  keep_ps4_awake_mode_hint: "Azzera il timer di standby automatico di questa PS4 così non va in modalità di riposo. «Durante caricamenti e installazioni» protegge i caricamenti lunghi (una causa comune di caricamenti falliti). «Sempre quando connesso» tiene questa PS4 fuori dalla modalità di riposo finché il suo helper è in esecuzione e l'app è aperta. Mettere tu la PS4 in riposo funziona comunque in ogni modalità. Non ancora provato su una PS4.",
   rest_after_done: "La PS4 sta entrando in modalità di riposo: i suoi upload e installazioni sono finiti.",
   rest_after_failed: "Impossibile mettere la PS4 in modalità di riposo: {error}",
   // Command palette and keyboard shortcuts

@@ -16,7 +16,7 @@ Nothing here has been tried on a PS4 or a phone yet, unless it says so.
   ones are still there after the app restarts. Installs keep going when the app restarts. An upload
   always asks before it replaces a file; in big folders it sometimes did not.
 - **Nothing falls asleep.** Your computer or phone stays awake while something uploads, installs or
-  streams, and the PS4 no longer rests by itself meanwhile (Settings › This PS4). A PS4 in rest
+  streams. The PS4 can be kept from resting too: turn it on in Settings › This PS4. A PS4 in rest
   mode is woken when an upload waits for it, if it is paired for Remote Play; you can turn that off.
 - **Android.** Uploads and installs go on when you leave the app or lock the phone, with their
   progress in a notification. Share files to PS4Upload or open a .pkg with it. Files and folders are

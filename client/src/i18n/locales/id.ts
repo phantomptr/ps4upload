@@ -1477,7 +1477,7 @@ const id: Translations = {
   keep_awake_mode_always: "Selalu saat terhubung",
   status_keep_awake: "menjaga tetap aktif",
   status_keep_awake_tooltip: "PS4 yang terhubung diatur tetap aktif “Selalu saat terhubung”: PS4 tidak akan masuk mode istirahat sendiri selama aplikasi terbuka. Ubah di Pengaturan › PS4 ini.",
-  keep_ps4_awake_mode_hint: "Mengatur ulang timer standby otomatis PS4 ini agar tidak masuk mode istirahat. “Saat mengunggah dan memasang” melindungi unggahan panjang (penyebab umum unggahan gagal; bawaan). “Selalu saat terhubung” menjaga PS4 ini tidak masuk mode istirahat selama helper-nya berjalan dan aplikasi terbuka. Menidurkan PS4 sendiri tetap bisa di semua mode. Belum diuji di PS4.",
+  keep_ps4_awake_mode_hint: "Mengatur ulang timer standby otomatis PS4 ini agar tidak masuk mode istirahat. “Saat mengunggah dan memasang” melindungi unggahan panjang (penyebab umum unggahan gagal). “Selalu saat terhubung” menjaga PS4 ini tidak masuk mode istirahat selama helper-nya berjalan dan aplikasi terbuka. Menidurkan PS4 sendiri tetap bisa di semua mode. Belum diuji di PS4.",
   rest_after_done: "PS4 masuk ke mode istirahat: unggahan dan pemasangannya sudah selesai.",
   rest_after_failed: "Tidak bisa memasukkan PS4 ke mode istirahat: {error}",
   // Command palette and keyboard shortcuts
