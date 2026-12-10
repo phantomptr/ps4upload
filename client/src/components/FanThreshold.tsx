@@ -104,9 +104,9 @@ export function FanThreshold({ addr }: { addr: string }) {
               aria-valuetext={`${value ?? max} °C`}
               className="accent-[var(--color-accent)]"
             />
-            <span className="flex justify-between text-xs text-[var(--color-muted)]" dir="ltr">
-              <span>{min} °C</span>
-              <span>{max} °C</span>
+            <span className="flex justify-between text-xs text-[var(--color-muted)]">
+              <span dir="ltr">{min} °C</span>
+              <span dir="ltr">{max} °C</span>
             </span>
           </label>
           <div className="flex flex-wrap gap-2">
