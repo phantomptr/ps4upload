@@ -77,6 +77,33 @@ impl Scan {
         });
     }
 
+    /// `{id, kind, addr, path, state, dirs_scanned, files, bytes, skipped, error?}` without the
+    /// result, and without counting as someone asking about it (the event feed's watcher).
+    pub fn summary(&self) -> serde_json::Value {
+        let p = &self.progress;
+        let fin = self.finished.lock().unwrap_or_else(|e| e.into_inner());
+        let (state, error) = match &*fin {
+            None => ("running", None),
+            Some(f) => match &f.result {
+                Err(e) => ("failed", Some(e.clone())),
+                Ok(done) if done.partial == Some("cancelled") => ("cancelled", None),
+                Ok(_) => ("done", None),
+            },
+        };
+        json!({
+            "id": self.id,
+            "kind": self.kind,
+            "addr": self.addr,
+            "path": self.path,
+            "state": state,
+            "dirs_scanned": p.dirs.load(Ordering::Relaxed),
+            "files": p.files.load(Ordering::Relaxed),
+            "bytes": p.bytes.load(Ordering::Relaxed),
+            "skipped": p.skipped.load(Ordering::Relaxed),
+            "error": error,
+        })
+    }
+
     /// `{id, kind, path, state: running|done|cancelled|failed, dirs_scanned, files, bytes,
     /// skipped, elapsed_ms, partial?, error?}` and, once done, the result under its name.
     pub fn status(&self) -> Response {
@@ -195,6 +222,13 @@ impl Scans {
         });
         map.insert(scan.id.clone(), scan.clone());
         Ok(scan)
+    }
+
+    /// Every walk still kept.
+    pub fn all(&self) -> Vec<Arc<Scan>> {
+        let mut map = self.by_id.lock().unwrap_or_else(|e| e.into_inner());
+        Self::prune(&mut map);
+        map.values().cloned().collect()
     }
 
     /// The walk `id` of this kind.

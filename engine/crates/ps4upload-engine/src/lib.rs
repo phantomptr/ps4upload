@@ -24,6 +24,8 @@ pub mod console_backup;
 pub mod console_logs;
 pub mod console_tools;
 pub mod disk_usage;
+pub mod event_journal;
+pub mod events;
 pub mod experimental;
 pub mod fan;
 pub(crate) mod ffmpeg_tool;
@@ -634,6 +636,11 @@ pub fn router(state: AppState) -> Router {
             "/api/sources/fetch/{id}/cancel",
             post(sources::fetch::cancel),
         );
+    // The event feed and its journal (events.rs, event_journal.rs).
+    event_journal::install(data_dir.as_deref());
+    let api = api
+        .route("/api/events", get(events::events_handler))
+        .route("/api/event-journal", get(event_journal::journal_handler));
     // Every change through the API goes in the audit log, whoever asked (audit.rs).
     audit::install(data_dir.as_deref());
     let api = api.layer(axum::middleware::from_fn(audit::record));
@@ -699,6 +706,8 @@ pub async fn serve_with(
     // The engine's own timers: automatic save backups.
     state.saves_auto.start(state.clone());
     state.schedules.start(state.clone());
+    // The event feed's watcher: transfers, the queue and folder scans (events.rs).
+    events::start_watcher(state.clone());
     let minion = state.minion.clone();
     if let Ok(a) = listener.local_addr() {
         minion.set_main_addr(a);

@@ -739,6 +739,38 @@ memory (the last 2000) and in `<data>/audit.jsonl`.
 |---|---|
 | `GET /api/audit?limit=` | `{"entries":[{"at_ms","method","path","addr"?,"via":"app"\|"mcp"\|"queue"\|"schedule","status","ms"}]}`, newest first |
 
+## Events (live) and the event journal
+
+Instead of asking again and again, a client can listen. `GET /api/events` is a stream of
+Server-Sent Events (`text/event-stream`). Each event has a number (`id:`) and a name (`event:`):
+
+| Event | Data |
+|---|---|
+| `transfers` | one transfer as `GET /api/transfers` shows it, when its state or figures change |
+| `queue` | one queue item as `GET /api/queue` shows it |
+| `jobs` | a folder scan (disk usage, cleanup): `{"id","kind","addr","path","state","files","bytes",...}` |
+| `install` | an install's step: `{"phase","addr","ok","message",...}` |
+| `op` | a long request answered with an `op_id` (below): `{"op_id","state",...}` |
+| `notification` | a notice, such as a scheduled task that ended: `{"level","code","console","message"}` |
+| `audit` | a change made through the API, as `GET /api/audit` lists it |
+| `resync` | `{"resync":true,"dropped":n}`: events were lost for this client; fetch the lists again |
+
+The engine keeps the last 1000 events. A client that reconnects with the `Last-Event-ID` header
+(or `?last_event_id=`) gets the events after that number first, then live ones. When some of them
+are gone, or the number is from before the engine restarted, it gets `resync` first. Without
+`Last-Event-ID` the stream starts with what happens next. A transfer or queue item that ticks
+often keeps only its newest event in those 1000, so the ticks never push other events out.
+
+The event journal keeps what happened on this computer: transfers, queue items and scans that
+started or ended, installs, scheduled tasks, notices and changes made through the API (not the
+progress ticks). One file per day in `<data>/events/` (`events-YYYYMMDD.jsonl`, UTC), kept 7 days
+and 32 MB at most, oldest first out.
+
+| Route | Answer |
+|---|---|
+| `GET /api/events` | the event stream (above) |
+| `GET /api/event-journal?since=&until=&kinds=&since_seq=&limit=` | `{"enabled":true,"lines":[{"seq","ts","kind","level","code","console"?,"msg","id"?}],"last_seq"}`, oldest first. `since`/`until` are ms since 1970 (default: the last 24 hours); `kinds` is a comma list (`transfers,install`); `since_seq` keeps only lines numbered after it; `limit` keeps the newest (default and at most 5000). Without a data folder: `"enabled":false` and no lines. |
+
 ## This computer (Files' second pane)
 
 Only names, sizes and times are read, never a file's contents.

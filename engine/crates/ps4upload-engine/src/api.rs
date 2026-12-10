@@ -987,9 +987,19 @@ pub async fn install_start(State(st): State<AppState>, Json(b): Json<InstallBody
     {
         Ok(v) => {
             crate::messages::install_started(&addr, &v);
+            crate::events::install("start", &addr, true, &format!("install {path}"), v.clone());
             Json(v).into_response()
         }
-        Err(r) => *r,
+        Err(r) => {
+            crate::events::install(
+                "start",
+                &addr,
+                false,
+                &format!("install {path} refused ({})", r.status()),
+                json!({ "path": path }),
+            );
+            *r
+        }
     }
 }
 

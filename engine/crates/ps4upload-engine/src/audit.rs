@@ -88,6 +88,7 @@ pub fn recorded(method: &Method, path: &str) -> bool {
 }
 
 fn push(e: Entry) {
+    crate::events::audit(&e);
     let mut g = LOG.lock().unwrap_or_else(|e| e.into_inner());
     let Some(log) = g.as_mut() else { return };
     if let Some(f) = &log.file {

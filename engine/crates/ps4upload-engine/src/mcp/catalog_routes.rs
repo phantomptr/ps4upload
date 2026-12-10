@@ -86,6 +86,8 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("GET", "/api/collection/settings"),
     ("PUT", "/api/collection/settings"),
     ("GET", "/api/consoles/discover"),
+    ("GET", "/api/event-journal"),
+    ("GET", "/api/events"),
     ("POST", "/api/fpkg/build"),
     ("GET", "/api/fpkg/builds"),
     ("GET", "/api/fpkg/builds/{id}"),

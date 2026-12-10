@@ -1300,6 +1300,61 @@
         },
         "type": "object"
       },
+      "JournalLine": {
+        "description": "One line of the journal.",
+        "properties": {
+          "code": {
+            "description": "What happened, as a token (`transfer_done`, `install_start`, `schedule_failed`).",
+            "type": "string"
+          },
+          "console": {
+            "description": "The PS4 it is about.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "The transfer, queue item, scan or task it is about.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "description": "The feed's event name: `transfers`, `queue`, `jobs`, `install`, `notification`, `audit`.",
+            "type": "string"
+          },
+          "level": {
+            "description": "`info`, `warn` or `error`.",
+            "type": "string"
+          },
+          "msg": {
+            "type": "string"
+          },
+          "seq": {
+            "description": "The event's number on the feed (`GET /api/events`), when it went out there.",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "ts": {
+            "description": "Milliseconds since 1970 (UTC).",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ts",
+          "kind",
+          "level",
+          "code",
+          "msg"
+        ],
+        "type": "object"
+      },
       "KeyboardBody": {
         "properties": {
           "accept": {
@@ -4573,6 +4628,187 @@
         "x-ps4upload": {
           "access": "loopback",
           "response_schema": "literal"
+        }
+      }
+    },
+    "/api/event-journal": {
+      "get": {
+        "description": "`GET /api/event-journal?since=&until=&kinds=&since_seq=&limit=` — the journal's lines.",
+        "parameters": [
+          {
+            "description": "From this time (ms since 1970); default: 24 hours ago.",
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "Up to this time (ms); default: now.",
+            "in": "query",
+            "name": "until",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "Only these kinds, comma-separated (`transfers,install`).",
+            "in": "query",
+            "name": "kinds",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "Only lines numbered after this (a cursor: pass the last `seq` you got).",
+            "in": "query",
+            "name": "since_seq",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "The newest this many (default and at most 5000).",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "last_seq": {
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "lines": {
+                          "type": "array"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "last_seq": {
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "lines": {
+                          "items": {
+                            "$ref": "#/components/schemas/JournalLine"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The event journal kept on this computer (7 days): what happened, read back after a restart",
+        "tags": [
+          "events"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/events": {
+      "get": {
+        "description": "`GET /api/events` — Server-Sent Events: transfers, jobs, queue, install, op, notification,\naudit. Send `Last-Event-ID` (or `?last_event_id=`) to get what the ring still has after it.",
+        "parameters": [
+          {
+            "description": "The same as the `Last-Event-ID` header, for a client that cannot set headers.",
+            "in": "query",
+            "name": "last_event_id",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "A stream of server-sent events."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Live events (Server-Sent Events): transfers, jobs, queue, installs, long requests, notices, changes; Last-Event-ID replays the last 1000",
+        "tags": [
+          "events"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "stream"
         }
       }
     },
@@ -18835,6 +19071,10 @@
     {
       "description": "The engine itself: version, update check, logs, bug report, this description.",
       "name": "engine"
+    },
+    {
+      "description": "What happens in the engine, live (Server-Sent Events) and kept for 7 days.",
+      "name": "events"
     },
     {
       "description": "Installed games, the running game.",
