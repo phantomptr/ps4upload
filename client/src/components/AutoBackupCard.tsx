@@ -178,6 +178,18 @@ export function AutoBackupCard({ addr }: { addr: string }) {
             />
             <span>{tr("auto_backup_when_seen")}</span>
           </label>
+          {s.notice !== undefined && (
+            <label className="flex items-center gap-2 pb-2">
+              <input
+                type="checkbox"
+                checked={s.notice}
+                disabled={busy}
+                onChange={(e) => void change({ notice: e.target.checked }, "notice")}
+                data-testid="auto-backup-notice"
+              />
+              <span>{tr("auto_backup_notice")}</span>
+            </label>
+          )}
         </div>
 
         <form onSubmit={saveDir} className="flex flex-col gap-1">

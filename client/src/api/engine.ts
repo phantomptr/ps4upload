@@ -1477,6 +1477,9 @@ export interface SaveEntry {
   size: number;
   /** false: the save's image or its key is missing. */
   complete: boolean;
+  /** When the newest of the save's files changed, in seconds since 1970; left out when the
+   *  engine does not say. */
+  mtime?: number;
 }
 
 /** One game's saves for one PS4 user. */
@@ -1505,7 +1508,9 @@ export async function listSaves(
     for (const s of Array.isArray(o.saves) ? o.saves : []) {
       const so = obj(s);
       const name = str(so, "name");
-      if (name) saves.push({ name, size: num(so.size), complete: so.complete !== false });
+      if (!name) continue;
+      const mtime = num(so.mtime);
+      saves.push({ name, size: num(so.size), complete: so.complete !== false, ...(mtime > 0 ? { mtime } : {}) });
     }
     out.push({ user: str(o, "user") ?? "", titleId, size: num(o.size), saves });
   }
@@ -3247,6 +3252,8 @@ export interface AutoBackupSettings {
   consoles: string[];
   /** Each backup also goes to this folder on a saved server; null: this computer only. */
   server: SaveServer | null;
+  /** A notice on the PS4 when a check finishes; left out by an engine that can't show one. */
+  notice?: boolean;
 }
 
 /** Where save backups go on a saved server (`/api/sources`). */
@@ -3313,6 +3320,7 @@ export function parseAutoBackup(v: unknown): AutoBackupState {
       whenSeen: s.when_seen !== false,
       consoles: Array.isArray(s.consoles) ? s.consoles.filter((c): c is string => typeof c === "string") : [],
       server: str(obj(s.server), "source") ? { source: str(obj(s.server), "source") ?? "", folder: str(obj(s.server), "folder") ?? "" } : null,
+      ...(typeof s.notice === "boolean" ? { notice: s.notice } : {}),
     },
     dir: str(o, "dir") ?? "",
     consoles: (Array.isArray(o.consoles) ? o.consoles : []).map((c) => {
@@ -3342,6 +3350,7 @@ export interface AutoBackupChange {
   removeConsole?: string;
   /** null: this computer only. */
   server?: SaveServer | null;
+  notice?: boolean;
 }
 
 export async function setAutoBackup(change: AutoBackupChange, opts?: RequestOptions): Promise<AutoBackupState> {
@@ -3354,6 +3363,7 @@ export async function setAutoBackup(change: AutoBackupChange, opts?: RequestOpti
   if (change.addConsole !== undefined) json.add_console = change.addConsole;
   if (change.removeConsole !== undefined) json.remove_console = change.removeConsole;
   if (change.server !== undefined) json.server = change.server;
+  if (change.notice !== undefined) json.notice = change.notice;
   return parseAutoBackup(await request("/api/ps4/saves/auto", { method: "POST", json, ...opts }));
 }
 
