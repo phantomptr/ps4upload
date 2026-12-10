@@ -113,9 +113,7 @@ pub async fn put(State(st): State<AppState>, Json(b): Json<SharedPrefsPut>) -> R
     };
     let bad = b.keys.len() > MAX_KEYS
         || b.keys.iter().any(|(k, p)| {
-            k.is_empty()
-                || k.len() > MAX_KEY
-                || p.v.as_ref().is_some_and(|v| v.len() > MAX_VALUE)
+            k.is_empty() || k.len() > MAX_KEY || p.v.as_ref().is_some_and(|v| v.len() > MAX_VALUE)
         });
     if bad {
         return api_err(
