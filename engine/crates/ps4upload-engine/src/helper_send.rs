@@ -87,11 +87,14 @@ pub fn cooldown() -> Duration {
 pub fn running_on(st: &AppState, addr: &str) -> Vec<&'static str> {
     let host = key(addr);
     let mut out = Vec::new();
-    if st.transfers.busy_on(addr) {
-        out.push("upload");
-    }
-    if st.queue.running_on(addr) {
-        out.push("queue");
+    // An upload that waits for its PS4 to come back is helped by a new helper, not cut off.
+    if !st.transfers.stuck_on(addr) {
+        if st.transfers.busy_on(addr) {
+            out.push("upload");
+        }
+        if st.queue.running_on(addr) {
+            out.push("queue");
+        }
     }
     if crate::install_runs::running_on(&host) {
         out.push("install");

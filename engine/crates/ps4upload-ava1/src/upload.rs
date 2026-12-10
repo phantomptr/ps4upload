@@ -10,13 +10,14 @@
 //!   job succeeds, so even a restarted engine does not re-read what it already hashed.
 //! - **Read-back**: when the helper says it can (`CAP_READBACK`), large files are read back from
 //!   the drive and checked before they count as written.
-//! - A lost session is retried with a backoff while the job keeps making progress; a refusal, a
-//!   cancel or an unreadable source ends it.
+//! - A lost session is retried with a backoff while the job keeps making progress, and for
+//!   [`AWAY_LIMIT`] without any (a router starting again, a PS4 whose helper is sent again); a
+//!   refusal, a cancel or an unreadable source ends it.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use ava1::manifest::{self, Manifest};
 use ava1::send::{send_job, Progress, SendError, SendOptions};
@@ -28,8 +29,14 @@ use crate::archive::{fault_of, Format, OpenOptions};
 use crate::client::{classify, Client};
 use crate::gen;
 
-/// Sessions lost in a row (with no durable progress between them) before the upload gives up.
+/// Tries at a PS4 that never answered this upload before it gives up.
 pub const MAX_LOST: u32 = 6;
+/// How long an upload that was connected once waits for its PS4 to answer again, with nothing
+/// landing on its drive meanwhile.
+pub const AWAY_LIMIT: Duration = Duration::from_secs(600);
+/// The most one try counts towards [`AWAY_LIMIT`]: a computer that slept for hours during it did
+/// not wait for the PS4 that long.
+const TRY_COUNTS: Duration = Duration::from_secs(30);
 /// "Busy" answers to the job's open in a row before it gives up.
 pub const MAX_BUSY: u32 = 8;
 
@@ -142,6 +149,8 @@ pub struct Tuning {
     pub bandwidth_cap: Option<u64>,
     /// The first wait after a lost session (doubles up to 4 s); default 250 ms.
     pub backoff: Option<Duration>,
+    /// How long a PS4 that stopped answering is waited for; default [`AWAY_LIMIT`].
+    pub away_limit: Option<Duration>,
 }
 
 /// `dir` + `/` + `name`, one slash between.
@@ -314,25 +323,40 @@ pub(crate) async fn send(
     let first_wait = tuning.backoff.unwrap_or(Duration::from_millis(250));
     let mut wait = first_wait;
     let (mut lost, mut busy) = (0u32, 0u32);
+    let away_limit = tuning.away_limit.unwrap_or(AWAY_LIMIT);
+    // A session was open once: from then on a PS4 that does not answer is waited for.
+    let mut connected = false;
+    let mut away = Duration::ZERO;
     let mut durable_seen = progress.bytes_durable.load(Ordering::Relaxed);
     loop {
         if cancel.load(Ordering::Relaxed) {
             return Err(fail("cancelled", "cancelled"));
         }
+        let tried = Instant::now();
         let session = match client.session(console).await {
             Ok(s) => s,
             Err(e) => {
                 let f = classify(&e);
-                // Only a network hiccup is worth waiting out; anything else is for the person.
-                if f.reason != crate::client::UNREACHABLE || lost >= MAX_LOST {
+                // Only a PS4 that does not answer is worth waiting for; anything else is for the
+                // person. One whose helper is gone may get it again, once it was there at all.
+                let gone = f.reason == crate::client::UNREACHABLE
+                    || (connected && f.reason == crate::client::HELPER_NOT_RUNNING);
+                let give_up = if connected {
+                    away >= away_limit
+                } else {
+                    lost >= MAX_LOST
+                };
+                if !gone || give_up {
                     return Err(fail(f.reason, f.message));
                 }
                 lost += 1;
                 tokio::time::sleep(wait).await;
                 wait = (wait * 2).min(Duration::from_secs(4));
+                away += tried.elapsed().min(TRY_COUNTS);
                 continue;
             }
         };
+        connected = true;
         let readback = session.peer_caps() & gen::CAP_READBACK != 0;
         let mut opts = SendOptions::upload(&root);
         opts.flags = if readback {
@@ -367,10 +391,12 @@ pub(crate) async fn send(
                 client.forget(console).await;
                 let durable = progress.bytes_durable.load(Ordering::Relaxed);
                 if durable > durable_seen {
-                    (durable_seen, lost, wait) = (durable, 0, first_wait);
+                    // It was working: the PS4's "busy" while it settles what the dropped session
+                    // sent is a new wait too.
+                    (durable_seen, busy, wait) = (durable, 0, first_wait);
+                    away = Duration::ZERO;
                 }
-                lost += 1;
-                if lost > MAX_LOST {
+                if away >= away_limit {
                     return Err(fail(
                         crate::client::UNREACHABLE,
                         format!("the PS4 stopped answering ({why}); retry to go on from where it stopped"),
@@ -384,6 +410,7 @@ pub(crate) async fn send(
                 );
                 tokio::time::sleep(wait).await;
                 wait = (wait * 2).min(Duration::from_secs(4));
+                away += tried.elapsed().min(TRY_COUNTS);
             }
             Err(SendError::Refused { status, message }) if status == gen::ERR_BUSY => {
                 busy += 1;
@@ -542,6 +569,91 @@ mod tests {
             Some(&b"one"[..])
         );
         assert_eq!(node.file("/data/Game/sub/two.bin"), Some(data(400_000)));
+    }
+
+    /// Passes connections on `at` to `to` until it is aborted, which cuts them all.
+    async fn link(at: u16, to: u16) -> (u16, tokio::task::JoinHandle<()>) {
+        let l = loop {
+            match tokio::net::TcpListener::bind(("127.0.0.1", at)).await {
+                Ok(l) => break l,
+                Err(_) => tokio::time::sleep(Duration::from_millis(20)).await,
+            }
+        };
+        let port = l.local_addr().unwrap().port();
+        let task = tokio::spawn(async move {
+            let mut open = tokio::task::JoinSet::new();
+            while let Ok((mut a, _)) = l.accept().await {
+                open.spawn(async move {
+                    if let Ok(mut b) = tokio::net::TcpStream::connect(("127.0.0.1", to)).await {
+                        let _ = tokio::io::copy_bidirectional(&mut a, &mut b).await;
+                    }
+                });
+            }
+        });
+        (port, task)
+    }
+
+    /// Cuts the link of a running upload and keeps it down for `down` (nothing listens there).
+    async fn upload_over_an_outage(
+        down: Duration,
+        away_limit: Option<Duration>,
+    ) -> (Result<Uploaded, UploadError>, TestNode, Vec<u8>) {
+        let node = TestNode::start().await;
+        let body = data(6 << 20);
+        let local = node.local_file("big.bin", &body);
+        let (port, up) = link(0, node.port()).await;
+        let client = node.client_through(port);
+        let progress: Arc<Progress> = Arc::default();
+        let p = progress.clone();
+        let cut = tokio::spawn(async move {
+            while p.bytes_sent.load(Ordering::Relaxed) == 0 {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+            up.abort();
+            tokio::time::sleep(down).await;
+        });
+        let to = node.port();
+        let back = tokio::spawn(async move {
+            cut.await.unwrap();
+            link(port, to).await
+        });
+        let r = upload(
+            &client,
+            &node.console(),
+            [9; 16],
+            &local,
+            "/data",
+            progress,
+            Arc::default(),
+            &Tuning {
+                bandwidth_cap: Some(4 << 20),
+                backoff: Some(Duration::from_millis(5)),
+                away_limit,
+            },
+        )
+        .await;
+        back.await.unwrap().1.abort();
+        (r, node, body)
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_upload_waits_for_a_ps4_that_comes_back() {
+        // Nothing listens for far longer than six quick tries last: the helper was sent again.
+        let (r, node, body) = upload_over_an_outage(Duration::from_millis(1500), None).await;
+        assert_eq!(r.unwrap().bytes, body.len() as u64);
+        assert_eq!(node.file("/data/big.bin"), Some(body));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_upload_gives_up_on_a_ps4_that_stays_away() {
+        let (r, node, _) =
+            upload_over_an_outage(Duration::from_secs(2), Some(Duration::from_millis(200))).await;
+        let reason = r.unwrap_err().reason;
+        assert!(
+            [crate::client::HELPER_NOT_RUNNING, crate::client::UNREACHABLE].contains(&reason),
+            "{reason}"
+        );
+        assert_eq!(node.file("/data/big.bin"), None);
     }
 
     #[tokio::test(flavor = "multi_thread")]

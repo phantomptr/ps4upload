@@ -266,6 +266,17 @@ impl Transfers {
         })
     }
 
+    /// Whether the transfer that runs on this console has not moved for a while: its PS4 does not
+    /// answer, so a helper sent there now is what it waits for, not what would cut it off.
+    pub fn stuck_on(&self, addr: &str) -> bool {
+        let host = ps4upload_ava1::client::host_of(addr);
+        self.items().iter().any(|i| {
+            i.view.state == State::Running
+                && i.view.stalled
+                && ps4upload_ava1::client::host_of(&i.view.addr) == host
+        })
+    }
+
     /// Adds a transfer and starts it when the console is free. `src` must exist.
     pub fn add(
         self: &Arc<Self>,
