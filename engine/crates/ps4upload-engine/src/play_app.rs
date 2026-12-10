@@ -995,9 +995,19 @@ fn token_console(token: &str) -> Option<String> {
 /// changed). The desktop app reads the same from `GET /api/play/app/paired`, which it asks
 /// again while its Play screen shows; here it is only logged.
 fn publish(kind: &str, v: &Value) {
-    crate::log_at!(Debug, "together", "play app: {kind} {v}");
+    crate::log_at!(Debug, "together", "{}", publish_line(kind, v));
     #[cfg(test)]
     let _ = test_events().send(v.clone());
+}
+
+/// The log's line for what [`publish`] says: which news, never what is in it. The log goes in a
+/// bug report, posted in public, and the news holds friends' names and the codes on the TV.
+fn publish_line(kind: &str, v: &Value) -> String {
+    let what = ["pair_waiting", "pair_ended", "moved", "doc"]
+        .into_iter()
+        .find(|k| v.get(k).is_some())
+        .unwrap_or("news");
+    format!("play app: {kind} {what}")
 }
 
 /// The tests' view of what [`publish`] says.
