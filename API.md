@@ -702,6 +702,45 @@ strictly inside `/data` (or `/user/data`) that the helper's own rules allow, nev
 `/data/ps4upload`: so never `/system*`, `/user/app`, `/user/patch`, `/user/addcont` or save data.
 Every path is checked again whoever asks. Not tried on a PS4 yet.
 
+## Health
+
+What is broken or left over among a PS4's games, and the fixes that can be made from here.
+
+| Route | Answer |
+|---|---|
+| `GET /api/ps4/health/scan?addr=` | `{"findings":[{"id","kind","severity":"warn"\|"info","title_id"?,"path"?,"size"?,"message","fix":"uninstall"\|"uninstall_patch"\|"delete"\|null}],"checked":{"games","game_folders","patches","addons"}}`. Read only |
+| `GET /api/ps4/health/junk?addr=` | `{"findings":[...leftovers],"total_bytes"}`: a quick look at `/data` and `/data/pkg` only (the cleanup scan walks all of `/data`) |
+| `POST /api/ps4/health/fix` `{"addr","ids":["leftover:/data/pkg/a.pkg.ava-part",...]}` | `{"results":[{"id","ok","fix"?,"job"?,"error"?}]}`: scans again, then fixes each finding named. `error`: `not_found` (no longer there), `no_fix`, `refused` (the PS4 said no), `not_allowed` |
+
+What a scan finds:
+
+- `broken_entry`: a game on the home screen whose folder is on none of the PS4's drives (it will
+  not start). Fix `uninstall`: the PS4's own uninstall takes the entry away.
+- `missing_from_home`: a game folder the home screen does not list (after Rebuild Database). No fix
+  from here; reinstalling puts it back.
+- `orphan_patch`: an update in `/user/patch` for a game that is not installed. Fix
+  `uninstall_patch`: the PS4's own uninstall of the update only.
+- `orphan_addcont`: add-ons for a game that is not installed. No fix: the PS4 keeps them for when
+  the game comes back.
+- `leftover`: an upload that never finished (`.ava-part`) or a write that was cut off
+  (`.ps4upload.tmp`) in `/data` or `/data/pkg`. Fix `delete` (a delete job, `/api/ps4/jobs`), with
+  the same rules as Cleanup's delete.
+
+Not tried on a PS4 yet.
+
+## Unfinished uploads, and an upload's preview
+
+The helper keeps an upload that did not finish for 7 days, so it can go on later from where it
+stopped. These routes list and remove them.
+
+| Route | Answer |
+|---|---|
+| `GET /api/ps4/unfinished?addr=` | `{"jobs":[{"job_id","root","files_done","files_total","bytes_done","bytes_total","mtime","running","staged","transfer":{"id","src","state"}\|null}]}`, newest first: this engine's unfinished uploads on that PS4. `transfer` is this engine's transfer for it, when it still has one (`POST /api/transfers/{id}/retry` goes on with it; so does a new transfer given the same `job_id`) |
+| `POST /api/ps4/unfinished/discard` `{"addr","job_id"}` | `{"ok":true}`: deletes it on the PS4 with its partial files. Not this engine's, or gone: 404 `not_found`; being sent now: 409 `busy` |
+| `POST /api/ps4/fs/diff` `{"addr","src":"<folder on this computer>","dest":"/data/games/X"}` | `{"src","dest","new":[{"path","size"}],"changed":[{"path","size","ps4_size"}],"only_on_ps4":[{"path","size"}],"same","bytes_to_send","truncated"}`: what uploading the folder's contents into `dest` would do. Files are compared by size. Read only on both sides; 50,000 files at most on each (`truncated`) |
+
+Copying from one PS4 to another directly is not in this version.
+
 ## Network sources (NAS and servers)
 
 | Route | Answer |

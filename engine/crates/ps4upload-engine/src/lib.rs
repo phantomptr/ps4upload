@@ -36,6 +36,7 @@ pub mod ftp_fetch;
 pub mod games;
 pub(crate) mod golive_dest;
 pub(crate) mod golive_ffmpeg;
+pub mod health;
 pub mod helper_send;
 pub mod install_runs;
 pub mod jobs;
@@ -77,6 +78,7 @@ pub mod search;
 pub mod sources;
 pub mod transfer_controls;
 pub mod transfers;
+pub mod unfinished;
 pub mod update;
 pub mod users_manage;
 pub mod walk;
@@ -683,6 +685,50 @@ pub fn router(state: AppState) -> Router {
             move |b| helper_send::call(State(st), b)
         }),
     );
+    // A PS4's health, unfinished uploads, and an upload's preview (health.rs, unfinished.rs).
+    let api = api
+        .route(
+            "/api/ps4/health/scan",
+            get({
+                let st = later_state.clone();
+                move |q| health::scan(State(st), q)
+            }),
+        )
+        .route(
+            "/api/ps4/health/junk",
+            get({
+                let st = later_state.clone();
+                move |q| health::junk(State(st), q)
+            }),
+        )
+        .route(
+            "/api/ps4/health/fix",
+            post({
+                let st = later_state.clone();
+                move |b| health::fix(State(st), b)
+            }),
+        )
+        .route(
+            "/api/ps4/unfinished",
+            get({
+                let st = later_state.clone();
+                move |q| unfinished::list(State(st), q)
+            }),
+        )
+        .route(
+            "/api/ps4/unfinished/discard",
+            post({
+                let st = later_state.clone();
+                move |b| unfinished::discard(State(st), b)
+            }),
+        )
+        .route(
+            "/api/ps4/fs/diff",
+            post({
+                let st = later_state.clone();
+                move |b| unfinished::diff_route(State(st), b)
+            }),
+        );
     // Every change through the API goes in the audit log, whoever asked (audit.rs).
     audit::install(data_dir.as_deref());
     let api = api.layer(axum::middleware::from_fn(audit::record));
