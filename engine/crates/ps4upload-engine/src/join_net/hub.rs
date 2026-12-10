@@ -59,6 +59,24 @@ struct St {
     error: Option<String>,
     hosted_once: bool,
     connects: u32,
+    /// New room names taken after `room_taken`, in a row ([`RENAMES_MAX`]).
+    renames: u32,
+}
+
+/// New names tried at once after `room_taken`. A random 128-bit name is never taken twice by
+/// chance: a hub that goes on saying so is broken or hostile, and each new name is a new
+/// connection made at once, so past this the usual backoff applies.
+const RENAMES_MAX: u32 = 3;
+
+impl St {
+    /// One more new name may be tried at once (counted).
+    fn rename_now(&mut self) -> bool {
+        if self.hosted_once || self.renames >= RENAMES_MAX {
+            return false;
+        }
+        self.renames += 1;
+        true
+    }
 }
 
 pub(crate) struct Shared {
@@ -130,6 +148,7 @@ impl Room {
                 error: None,
                 hosted_once: false,
                 connects: 0,
+                renames: 0,
             }),
             started: std::time::Instant::now(),
             ended: std::sync::atomic::AtomicBool::new(false),
@@ -419,13 +438,15 @@ async fn session(
                         crate::log_at!(Debug, "together", "join: a signal to a guest that left");
                     }
                     "error" => {
-                        let why = s("why");
+                        let why = super::hub_word(&s("why"));
                         crate::log_at!(Debug, "together", "join: the hub says {why}");
                         crate::hub_status::note_frame_error(&shared.url, &why);
-                        let hosted_once = shared.st.lock().unwrap_or_else(|e| e.into_inner()).hosted_once;
-                        if why == "room_taken" && !hosted_once {
-                            // Someone else's room by that name (on a hub that takes any id
-                            // with any secret): another name, before anyone has the link.
+                        // Someone else's room by that name (on a hub that takes any id with
+                        // any secret): another name, before anyone has the link. A few times at
+                        // once, then with the backoff every other failure has.
+                        let rename = why == "room_taken"
+                            && shared.st.lock().unwrap_or_else(|e| e.into_inner()).rename_now();
+                        if rename {
                             if let Some(keys) = new_keys() {
                                 *shared.keys.lock().unwrap_or_else(|e| e.into_inner()) = keys;
                                 return End::Now;
@@ -516,5 +537,35 @@ mod backoff_tests {
         assert_eq!(room, ps4upload_hub::hub::room_for_secret(&secret));
         assert!(ps4upload_hub::hub::is_bound_room(&room));
         assert_ne!(new_keys().unwrap(), (room, secret));
+    }
+
+    /// A hub that answers every new name with `room_taken` is not connected to again and again
+    /// without a wait: three names at once, then the backoff.
+    #[test]
+    fn a_hub_that_always_says_taken_gets_three_names_at_once() {
+        let mut st = St {
+            state: "connecting",
+            error: None,
+            hosted_once: false,
+            connects: 0,
+            renames: 0,
+        };
+        assert_eq!((0..10).filter(|_| st.rename_now()).count(), 3);
+        // A room that was hosted keeps its name (guests hold the link).
+        st.renames = 0;
+        st.hosted_once = true;
+        assert!(!st.rename_now());
+    }
+
+    /// A hub's reason is kept as a word only: never its own text in the log or the host's page.
+    #[test]
+    fn a_hubs_reason_is_a_word_or_nothing() {
+        use super::super::hub_word;
+        assert_eq!(hub_word("room_taken"), "room_taken");
+        assert_eq!(hub_word("rate"), "rate");
+        assert_eq!(hub_word(""), "error");
+        assert_eq!(hub_word("busy\n2026-01-01 INFO paired"), "error");
+        assert_eq!(hub_word("Your room is locked. Open evil.example"), "error");
+        assert_eq!(hub_word(&"a".repeat(41)), "error");
     }
 }

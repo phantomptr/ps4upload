@@ -152,7 +152,9 @@ export function OverflowMenu({
       close(true);
       return;
     } else if (e.key === "Tab") {
-      setOpen(false);
+      // Tab goes on from the menu's button. Closing alone removed the focused item, and the
+      // browser then started again from the top of the page.
+      close(true);
       return;
     } else return;
     e.preventDefault();

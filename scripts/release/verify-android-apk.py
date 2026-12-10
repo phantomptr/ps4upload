@@ -19,10 +19,17 @@ from pathlib import Path
 PERMISSIONS = {
     "android.permission.INTERNET",
     "android.permission.ACCESS_LOCAL_NETWORK",
+    # The microphone (Remote Play's Mic, voice in a Play room): Android refuses the page's request
+    # without asking when these are not declared. VIBRATE: the page's vibration does nothing
+    # without it.
+    "android.permission.RECORD_AUDIO",
+    "android.permission.MODIFY_AUDIO_SETTINGS",
+    "android.permission.VIBRATE",
 }
 # Declared in the manifest by name.
 NAMES = {
     ".MainActivity": "the app's activity",
+    "android.intent.category.LEANBACK_LAUNCHER": "a TV's home screen lists the app",
 }
 
 
@@ -56,7 +63,8 @@ def self_test() -> None:
     """The checker itself, on a small manifest in aapt2's format."""
     a = "http://schemas.android.com/apk/res/android:"
     lines = [f'{a}name(0x01010003)="{p}" (Raw: "{p}")' for p in sorted(PERMISSIONS)]
-    lines += [f'{a}name(0x01010003)="com.phantomptr.ps4upload{n}"' for n in NAMES]
+    lines += [f'{a}name(0x01010003)="com.phantomptr.ps4upload{n}"' for n in NAMES if n.startswith(".")]
+    lines += [f'{a}name(0x01010003)="{n}" (Raw: "{n}")' for n in NAMES if not n.startswith(".")]
     lines += [
         f"{a}networkSecurityConfig(0x01010527)=@0x7f120008",
         f"{a}allowBackup(0x01010280)=false",
@@ -66,8 +74,12 @@ def self_test() -> None:
     # What each of these lines is there for: taking it away must be noticed.
     for needle, expected in (
         ("ACCESS_LOCAL_NETWORK", "missing permission android.permission.ACCESS_LOCAL_NETWORK"),
+        ("RECORD_AUDIO", "missing permission android.permission.RECORD_AUDIO"),
+        ("MODIFY_AUDIO_SETTINGS", "missing permission android.permission.MODIFY_AUDIO_SETTINGS"),
+        ("VIBRATE", "missing permission android.permission.VIBRATE"),
         ("android.permission.INTERNET", "missing permission android.permission.INTERNET"),
         (".MainActivity", "missing .MainActivity"),
+        ("LEANBACK_LAUNCHER", "missing android.intent.category.LEANBACK_LAUNCHER"),
         ("networkSecurityConfig", "no networkSecurityConfig"),
         ("allowBackup", "allowBackup is not false"),
     ):

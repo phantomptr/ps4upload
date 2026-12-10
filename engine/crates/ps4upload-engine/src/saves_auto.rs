@@ -398,6 +398,10 @@ impl AutoBackup {
             }
         };
         let game_open = game_open(&c, addr).await;
+        // Which PS4 answers at this address now.
+        let ps4 = c.session(addr).await.ok().map(|s| ps4_id(&s.peer_key()));
+        let ps4 = ps4.as_deref();
+        let being_written = titles_being_written(&st.transfers.list(), addr);
         let dir = self.dir(st.data_dir.as_deref());
         let keep = self.settings().keep.clamp(1, 50);
         let server = self.settings().server;
@@ -421,11 +425,20 @@ impl AutoBackup {
             let mut done = None;
             if titles.get(&tid).is_some_and(|t| t.holds(&fp, &title_dir)) {
                 out.unchanged += 1;
+            } else if being_written.contains(&tid) {
+                // A restore is half-way: one save's key is there and its image still on the way.
+                // A copy taken now would be of a save that never was, and would push out a
+                // version that was. The next pass takes it.
+                ps4upload_core::clog!(
+                    Info,
+                    "saves",
+                    "automatic backup of {addr}: {tid} waits, its saves are being restored"
+                );
             } else if game_open {
                 out.waiting
                     .push(json!({ "title_id": tid, "why": "game_open" }));
             } else {
-                let before = autos(&title_dir, &key).into_iter().next();
+                let before = autos(&title_dir, &key, ps4).into_iter().next();
                 let stamp = saves::chrono_like_stamp();
                 let folder = title_dir.join(format!("{stamp}{AUTO_SUFFIX}"));
                 let made = saves::backup_titles(&c, addr, &tid, &saves_of, &folder, &stamp).await;
@@ -437,6 +450,9 @@ impl AutoBackup {
                         continue;
                     }
                 };
+                if let Some(id) = ps4 {
+                    mark_ps4(&folder, id);
+                }
                 // The same saves as the version before: that one stays and this copy goes, so
                 // copies of one save never push out older ones.
                 let same = match before.map(|v| PathBuf::from(v.folder)) {
@@ -465,7 +481,7 @@ impl AutoBackup {
                             "files": files,
                             "bytes": bytes,
                         }));
-                        prune(&title_dir, &key, keep);
+                        prune(&title_dir, &key, ps4, keep);
                         folder
                     }
                 };
@@ -476,7 +492,9 @@ impl AutoBackup {
             // The copy on the server never fails the local backup: a version that did not get
             // there is sent again by the next pass.
             let sent = match (&server, titles.get_mut(&tid)) {
-                (Some(target), Some(t)) => send_missing(target, &key, &tid, &title_dir, t).await,
+                (Some(target), Some(t)) => {
+                    send_missing(target, &key, ps4, &tid, &title_dir, t).await
+                }
                 _ => None,
             };
             match (done, sent) {
@@ -504,6 +522,23 @@ impl AutoBackup {
         );
         out
     }
+}
+
+/// The games whose saves an upload that has not ended writes on this PS4 (a restore: each save's
+/// two files go one after the other).
+fn titles_being_written(transfers: &[crate::transfers::View], addr: &str) -> HashSet<String> {
+    use crate::transfers::State as T;
+    let host = host_key(addr);
+    transfers
+        .iter()
+        .filter(|t| matches!(t.state, T::Queued | T::Running | T::Paused))
+        .filter(|t| host_key(&t.addr) == host)
+        .filter_map(|t| {
+            let mut parts = t.dest.strip_prefix(saves::HOME)?.split('/').skip(1);
+            let (user, savedata, tid) = (parts.next()?, parts.next()?, parts.next()?);
+            (saves::is_user_dir(user) && savedata == "savedata").then(|| tid.to_string())
+        })
+        .collect()
 }
 
 /// What the PS4 shows when a check ends. None when there is nothing to say there: the PS4 could not
@@ -548,6 +583,7 @@ pub fn clamp_interval(m: u32) -> u32 {
 async fn send_missing(
     target: &crate::saves_server::ServerTarget,
     console_key: &str,
+    ps4: Option<&str>,
     title_id: &str,
     title_dir: &Path,
     t: &mut TitleState,
@@ -562,7 +598,7 @@ async fn send_missing(
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default()
     };
-    let folders: Vec<String> = autos(title_dir, console_key)
+    let folders: Vec<String> = autos(title_dir, console_key, ps4)
         .into_iter()
         .map(|v| v.folder)
         .collect();
@@ -725,6 +761,10 @@ pub struct Version {
     pub before_restore: bool,
     /// The PS4 it came from, as the backup says.
     pub console: String,
+    /// Which PS4 that was, whatever its address (from its helper's own key), when the backup
+    /// says: two PS4s can have had one address.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub console_id: Option<String>,
     pub users: Vec<String>,
     pub files: u32,
     pub bytes: u64,
@@ -790,6 +830,10 @@ pub fn versions(dir: &Path, title: Option<&str>) -> Vec<Version> {
                     .and_then(Value::as_str)
                     .unwrap_or("")
                     .to_string(),
+                console_id: m
+                    .get("console_id")
+                    .and_then(Value::as_str)
+                    .map(String::from),
                 users,
                 files,
                 bytes,
@@ -800,18 +844,68 @@ pub fn versions(dir: &Path, title: Option<&str>) -> Vec<Version> {
     out
 }
 
-/// The automatic backups this PS4 made in a game's folder, newest first.
-fn autos(title_dir: &Path, console_key: &str) -> Vec<Version> {
+/// [`versions`] of several backup folders as one list, newest first.
+pub fn versions_in(dirs: &[PathBuf], title: Option<&str>) -> Vec<Version> {
+    let mut out: Vec<Version> = Vec::new();
+    for d in dirs {
+        for v in versions(d, title) {
+            if !out.iter().any(|o| o.folder == v.folder) {
+                out.push(v);
+            }
+        }
+    }
+    out.sort_by(|a, b| b.created.cmp(&a.created).then(b.folder.cmp(&a.folder)));
+    out
+}
+
+/// The automatic backups this PS4 made in a game's folder, newest first. This PS4: the one at
+/// that address, and, for a backup that says which PS4 made it, the one with that id (`ps4`,
+/// [`ps4_id`]). Another PS4 that had the address before (a replaced one, two that swapped) keeps
+/// its backups: they are the only copy of its saves, and they once counted towards this one's
+/// `keep` and were removed for it.
+fn autos(title_dir: &Path, console_key: &str, ps4: Option<&str>) -> Vec<Version> {
     let title = title_dir.file_name().and_then(|n| n.to_str());
     versions(title_dir.parent().unwrap_or(title_dir), title)
         .into_iter()
         .filter(|v| v.auto && host_key(&v.console) == console_key)
+        .filter(|v| match (v.console_id.as_deref(), ps4) {
+            (Some(theirs), Some(mine)) => theirs == mine,
+            // One that does not say (an older engine made it) is taken as this PS4's, as before.
+            _ => true,
+        })
         .collect()
 }
 
+/// A PS4's own id for its backups: from its helper's key, which stays when its address changes.
+fn ps4_id(key: &[u8; 32]) -> String {
+    crate::payload_catalog::sha256_hex(key)[..16].to_string()
+}
+
+/// Writes which PS4 made the backup in `folder` into its `backup.json`.
+fn mark_ps4(folder: &Path, id: &str) {
+    let file = folder.join("backup.json");
+    let marked = std::fs::read(&file)
+        .ok()
+        .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
+        .filter(Value::is_object)
+        .and_then(|mut m| {
+            m["console_id"] = json!(id);
+            serde_json::to_vec_pretty(&m).ok()
+        })
+        .map(|b| crate::settings_store::write_atomic(&file, &b));
+    if !matches!(marked, Some(Ok(()))) {
+        ps4upload_core::clog!(
+            Warn,
+            "saves",
+            "{}: which PS4 made it could not be written",
+            file.display()
+        );
+    }
+}
+
 /// Keeps the `keep` newest automatic backups this PS4 made in a game's folder.
-pub fn prune(title_dir: &Path, console_key: &str, keep: u32) {
-    for old in autos(title_dir, console_key)
+pub fn prune(title_dir: &Path, console_key: &str, ps4: Option<&str>, keep: u32) {
+    for old in autos(title_dir, console_key, ps4)
         .into_iter()
         .skip(keep as usize)
     {
@@ -890,7 +984,7 @@ where
 }
 
 /// `POST /api/ps4/saves/auto {enabled?, dir?, keep?, interval_minutes?, when_seen?,
-/// notice?, consoles?, add_console?, remove_console?}` → the same as `GET`. Fields left out stay as they are. `keep` is
+/// notice?, consoles?, add_console?, remove_console?, server?}` → the same as `GET`. Fields left out stay as they are. `keep` is
 /// 1 to 50, `interval_minutes` 15 to 10080; a `dir` that can't be made: 400 `bad_request`.
 pub async fn set_settings(State(st): State<AppState>, Json(b): Json<SettingsBody>) -> Response {
     let mut s = st.saves_auto.settings();
@@ -1008,8 +1102,9 @@ pub struct VersionsQuery {
 }
 
 /// `GET /api/ps4/saves/backups?title_id=` → `{dir, backups:[{title_id, folder, created, auto,
-/// before_restore, console, users, files, bytes}]}`: the backups in the backup folder (automatic,
-/// made by hand, and the copies made before a restore), newest first. Nothing here touches a PS4.
+/// before_restore, console, console_id?, users, files, bytes}]}`: the backups in the backup folder (automatic,
+/// made by hand, and the copies made before a restore), newest first; with another folder chosen
+/// for backups, those in the engine's own `save-backups` too. Nothing here touches a PS4.
 pub async fn backups(State(st): State<AppState>, Query(q): Query<VersionsQuery>) -> Response {
     let title = q.title_id.filter(|t| !t.trim().is_empty());
     if let Some(t) = &title {
@@ -1022,8 +1117,13 @@ pub async fn backups(State(st): State<AppState>, Query(q): Query<VersionsQuery>)
         }
     }
     let dir = st.saves_auto.dir(st.data_dir.as_deref());
-    let d = dir.clone();
-    let list = tokio::task::spawn_blocking(move || versions(&d, title.as_deref()))
+    // With another folder chosen for backups, the copy made before a restore (and a set read
+    // from a USB drive or a friend) is still in the engine's own: listed too, or the copy that
+    // undoes a restore could not be found in the app.
+    let own = st.data_dir.as_ref().map(|d| d.join("save-backups"));
+    let mut dirs = vec![dir.clone()];
+    dirs.extend(own.filter(|o| *o != dir));
+    let list = tokio::task::spawn_blocking(move || versions_in(&dirs, title.as_deref()))
         .await
         .unwrap_or_default();
     Json(json!({ "dir": dir.display().to_string(), "backups": list })).into_response()
@@ -1057,6 +1157,113 @@ mod tests {
             fingerprint(&["u/sdimg_A:11:5".into(), "u/A.bin:96:5".into()])
         );
         assert_eq!(a.len(), 16);
+    }
+
+    #[test]
+    fn another_ps4_that_had_the_address_keeps_its_backups() {
+        let dir = std::env::temp_dir().join(format!("ps4u-sv3-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let tdir = dir.join("CUSA00001");
+        // The PS4 that was at this address, then the one that is there now; one from an older
+        // engine that does not say.
+        for (name, id) in [
+            ("20261201-000000-auto", Some("old")),
+            ("20261202-000000-auto", Some("old")),
+            ("20261203-000000-auto", None),
+            ("20261204-000000-auto", Some("new")),
+            ("20261205-000000-auto", Some("new")),
+        ] {
+            write_backup(&dir, "CUSA00001", name, "192.0.2.10", &name[..15]);
+            if let Some(id) = id {
+                mark_ps4(&tdir.join(name), id);
+            }
+        }
+        prune(&tdir, "192.0.2.10", Some("new"), 1);
+        let mut left: Vec<String> = std::fs::read_dir(&tdir)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy()[..8].to_string())
+            .collect();
+        left.sort();
+        // Its own newest stays, its own older ones go (the one that does not say as before);
+        // the other PS4's are not this one's to remove.
+        assert_eq!(left, ["20261201", "20261202", "20261205"]);
+        // Its backup still restores: only a field was added.
+        let m = saves::backup_title(&tdir.join("20261205-000000-auto"));
+        assert_eq!(m.as_deref(), Some("CUSA00001"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_game_whose_saves_are_being_restored_is_known() {
+        use crate::transfers::State as T;
+        let view = |addr: &str, dest: &str, state| crate::transfers::View {
+            id: "t1".into(),
+            addr: addr.into(),
+            src: "x".into(),
+            dest: dest.into(),
+            state,
+            bytes_done: 0,
+            bytes_total: 0,
+            files_done: 0,
+            files_total: 0,
+            speed_bps: 0,
+            error: None,
+            reason: None,
+            placed: None,
+            paused_by: None,
+            send_now: false,
+            stalled: false,
+            stalled_s: 0,
+            job_id: String::new(),
+            archive: None,
+            from_addr: None,
+        };
+        let list = [
+            view(
+                "10.0.0.2:9130",
+                "/user/home/10000001/savedata/CUSA00001",
+                T::Queued,
+            ),
+            view(
+                "10.0.0.2",
+                "/user/home/10000001/savedata/CUSA00002",
+                T::Done,
+            ),
+            view(
+                "10.0.0.3",
+                "/user/home/10000001/savedata/CUSA00003",
+                T::Running,
+            ),
+            view("10.0.0.2", "/data/pkg", T::Running),
+        ];
+        let got = titles_being_written(&list, "10.0.0.2");
+        assert_eq!(got.into_iter().collect::<Vec<_>>(), ["CUSA00001"]);
+    }
+
+    #[test]
+    fn the_copy_made_before_a_restore_is_listed_with_another_folder_chosen() {
+        let base = std::env::temp_dir().join(format!("ps4u-sv2-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let (chosen, own) = (base.join("chosen"), base.join("data/save-backups"));
+        write_backup(
+            &chosen,
+            "CUSA00001",
+            "20261201-000000-auto",
+            "a",
+            "20261201-000000",
+        );
+        write_backup(
+            &own,
+            "CUSA00001",
+            "20261202-000000-before-restore",
+            "a",
+            "20261202-000000",
+        );
+        let all = versions_in(&[chosen.clone(), own, chosen], Some("CUSA00001"));
+        let kinds: Vec<(bool, bool)> = all.iter().map(|v| (v.auto, v.before_restore)).collect();
+        assert_eq!(kinds, [(false, true), (true, false)]);
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]
@@ -1122,7 +1329,7 @@ mod tests {
         assert_eq!((one[1].files, one[1].bytes), (2, 8));
         assert_eq!(one[1].users, ["10c8cf6e"]);
 
-        prune(&dir.join("CUSA00001"), "192.0.2.10", 1);
+        prune(&dir.join("CUSA00001"), "192.0.2.10", None, 1);
         let left: Vec<String> = versions(&dir, Some("CUSA00001"))
             .into_iter()
             .map(|v| v.created)

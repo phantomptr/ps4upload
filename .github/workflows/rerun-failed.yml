@@ -20,6 +20,10 @@ on:
       run_id:
         description: "Id of the publish or docker-engine run whose failed jobs to run again"
         required: true
+      jobs:
+        description: "Jobs that failed without failing the run (publish.yml's phone and Play builds), space separated"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -39,10 +43,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ github.event.inputs.run_id }}
+          JOBS: ${{ github.event.inputs.jobs }}
         run: |
           set -euo pipefail
           case "$RUN_ID" in
             ""|*[!0-9]*) echo "::error::run_id must be a number"; exit 1 ;;
+          esac
+          case "$JOBS" in
+            *[!a-z\ -]*) echo "::error::jobs must be job names (a-z and -), space separated"; exit 1 ;;
           esac
           run_api="repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID"
 
@@ -73,7 +81,9 @@ jobs:
           conclusion="$(gh api "$run_api" --jq .conclusion)"
           attempt="$(gh api "$run_api" --jq .run_attempt)"
           echo "run $RUN_ID: attempt $attempt ended as $conclusion"
-          if [ "$conclusion" = success ]; then
+          # A job that is allowed to fail (continue-on-error) leaves the run green: the run that
+          # asked names those in `jobs`.
+          if [ "$conclusion" = success ] && [ -z "$JOBS" ]; then
             echo "Nothing failed; nothing to do."
             exit 0
           fi
@@ -89,6 +99,17 @@ jobs:
               exit 0
             fi
             sleep $((try * 15))
+          done
+          # A green run may refuse "its failed jobs": then the first named job that did not
+          # pass is run again by itself (the jobs that depend on it follow; the run asks again
+          # for the next one).
+          for name in $JOBS; do
+            job_id="$(gh api "$run_api/jobs?per_page=100" \
+              --jq "[.jobs[] | select(.name == \"$name\" and .conclusion != \"success\")][0].id // empty" || true)"
+            if [ -n "$job_id" ] && gh run rerun "$RUN_ID" --job "$job_id" --repo "$GITHUB_REPOSITORY"; then
+              echo "- re-ran $name of run $RUN_ID ($path) (attempt $attempt ended as $conclusion)" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
           done
           echo "::error::could not re-run run $RUN_ID; by hand: gh run rerun $RUN_ID --failed"
           exit 1

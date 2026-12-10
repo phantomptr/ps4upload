@@ -112,6 +112,53 @@ async fn scan_done(a: SocketAddr, route: &str, id: &str) -> serde_json::Value {
     panic!("scan {id} never ended");
 }
 
+/// A package the PS4's installer still reads is not offered and not deleted; once the install
+/// is over it is a leftover like any other.
+#[tokio::test(flavor = "multi_thread")]
+async fn cleanup_leaves_a_package_that_is_being_installed() {
+    let node = TestNode::start().await;
+    let (busy, idle) = (
+        "/data/pkg/installing-now.pkg",
+        "/data/pkg/installed-before.pkg",
+    );
+    node.put(busy, data(9_000));
+    node.put(idle, data(4_000));
+    let st = state(Some(node.client.clone()));
+    let run = crate::install_runs::RunHandle::begin(&st, "127.0.0.1", "console", busy);
+    let a = start(st).await;
+    let offered = || async {
+        let (code, v) = req(
+            a,
+            "POST",
+            "/api/ps4/cleanup/scan",
+            &body(json!({"addr": "127.0.0.1"})),
+        )
+        .await;
+        assert_eq!(code, 200, "{v}");
+        let v = scan_done(a, "/api/ps4/cleanup/scan", v["id"].as_str().unwrap()).await;
+        v["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|i| i["path"].as_str().unwrap().to_string())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(offered().await, [idle]);
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/cleanup/delete",
+        &body(json!({"addr": "127.0.0.1", "paths": [busy]})),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["jobs"].as_array().unwrap().len(), 0, "{v}");
+    assert_eq!(v["refused"][0]["reason"], "busy", "{v}");
+    assert!(node.file(busy).is_some());
+    run.finish("installed");
+    assert_eq!(offered().await, [busy, idle]);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn disk_usage_sizes_a_folder_largest_first() {
     let node = TestNode::start().await;

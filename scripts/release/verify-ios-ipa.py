@@ -2,7 +2,7 @@
 """Check the iOS build produced one real, unsigned iPhone app, then copy it to the given path.
 
 Fails the job (rather than uploading something useless) when the .ipa is missing, holds no app,
-is a simulator build, lacks the local-network permission text, carries another version than the
+is a simulator build, lacks the local-network or microphone permission text, carries another version than the
 release (TAG_VERSION, when set), has another home-screen name, or its binary is not arm64.
 
 usage: verify-ios-ipa.py <destination.ipa>
@@ -27,6 +27,9 @@ def problems(info: dict, expected_version: str | None) -> list[str]:
         out.append(f"not a device build: {info.get('CFBundleSupportedPlatforms')}")
     if not info.get("NSLocalNetworkUsageDescription"):
         out.append("NSLocalNetworkUsageDescription is missing (Info.ios.plist not merged?)")
+    if not info.get("NSMicrophoneUsageDescription"):
+        # iOS ends an app that asks for the microphone without this text.
+        out.append("NSMicrophoneUsageDescription is missing: turning the microphone on would close the app")
     if not info.get("NSAppTransportSecurity", {}).get("NSAllowsLocalNetworking"):
         out.append("NSAllowsLocalNetworking is off: the app could not reach its own engine")
     version = info.get("CFBundleShortVersionString")
@@ -45,6 +48,7 @@ def self_test() -> None:
     good = {
         "CFBundleSupportedPlatforms": ["iPhoneOS"],
         "NSLocalNetworkUsageDescription": "Connect to your PS4.",
+        "NSMicrophoneUsageDescription": "Talk through your PS4.",
         "NSAppTransportSecurity": {"NSAllowsLocalNetworking": True},
         "CFBundleShortVersionString": "0.0.2",
         "CFBundleDisplayName": "PS4Upload",
@@ -55,6 +59,7 @@ def self_test() -> None:
     for change, expected in (
         ({"CFBundleSupportedPlatforms": ["iPhoneSimulator"]}, "not a device build"),
         ({"NSLocalNetworkUsageDescription": ""}, "NSLocalNetworkUsageDescription is missing"),
+        ({"NSMicrophoneUsageDescription": ""}, "NSMicrophoneUsageDescription is missing"),
         ({"NSAppTransportSecurity": {}}, "NSAllowsLocalNetworking is off"),
         ({"CFBundleShortVersionString": "0.0.1"}, "CFBundleShortVersionString is '0.0.1'"),
         ({"CFBundleDisplayName": "PS5Upload"}, "home-screen name is 'PS5Upload'"),

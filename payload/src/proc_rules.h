@@ -18,6 +18,10 @@
 
 const char *proc_rules_kind(const char *comm, uint32_t app_id, const char *title_id);
 
+/* 1 when a process with this app id and title id (sceKernelGetAppInfo; `max` bytes, maybe not
+ * NUL-terminated) is title `want` running: a real app id and exactly that title id. */
+int proc_rules_runs_title(uint32_t app_id, const char *title_id, unsigned max, const char *want);
+
 /* NULL when the kill may go ahead, else why not: "kernel", "helper" or "system" (`kind` from
  * proc_rules_kind for the same process). */
 const char *proc_rules_refusal(int pid, int self_pid, const char *comm, long flags, const char *kind);

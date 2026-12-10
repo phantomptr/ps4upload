@@ -227,7 +227,13 @@ export async function saveBinaryFile(defaultName: string, title: string, data: B
   return path;
 }
 
-/** Show the file in the computer's file manager. */
+/** "Show in folder" can do something here: the computer app only. A phone has no file manager
+ *  the app can open at a file (the call does nothing there), and a browser tab has none at all. */
+export function canShowInFolder(): boolean {
+  return isDesktopApp() && !isPhoneApp();
+}
+
+/** Show the file in the computer's file manager (`canShowInFolder()` first). */
 export async function showInFolder(path: string): Promise<void> {
   await revealItemInDir(path);
 }

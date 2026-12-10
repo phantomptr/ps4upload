@@ -34,7 +34,7 @@ import { AutoBackupCard } from "../components/AutoBackupCard";
 import { VersionsDialog } from "../components/VersionsDialog";
 import { logAction } from "../lib/appLog";
 import { errorWords, followTransfers, useActivity } from "../state/activity";
-import { isDesktopApp, pickSaveFolder, showInFolder } from "../lib/desktop";
+import { isDesktopApp, pickSaveFolder, canShowInFolder, showInFolder } from "../lib/desktop";
 import { errorText, needsConnection } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
 import { initials } from "../lib/games";
@@ -78,6 +78,8 @@ type RowState =
 interface RestoreAsk {
   titleId: string;
   name: string;
+  /** The users with saves of this game on the PS4 now: whose saves a restore can replace. */
+  users: string[];
   /** The backup folder; "" in a browser until the user types it. */
   folder: string;
 }
@@ -94,10 +96,15 @@ export default function Saves() {
       {ps4 ? (
         <>
           <ConsoleLine name={ps4.name} addr={ps4.addr} />
-          <AutoBackupCard key={`auto-${ps4.addr}`} addr={ps4.addr} />
-          <SavesView key={ps4.addr} addr={ps4.addr} />
-          <SavesUsbCard key={`usb-${ps4.addr}`} addr={ps4.addr} />
-          <SavesCopyCard key={`copy-${ps4.addr}`} addr={ps4.addr} />
+          {/* On a phone the games come first: the settings card is three screens long there. */}
+          <div className="max-md:order-1">
+            <AutoBackupCard key={`auto-${ps4.addr}`} addr={ps4.addr} />
+          </div>
+          <SavesView key={ps4.addr} addr={ps4.addr} name={ps4.name} />
+          <div className="flex flex-col gap-4 max-md:order-2">
+            <SavesUsbCard key={`usb-${ps4.addr}`} addr={ps4.addr} />
+            <SavesCopyCard key={`copy-${ps4.addr}`} addr={ps4.addr} />
+          </div>
         </>
       ) : (
         <NeedConsole />
@@ -130,6 +137,8 @@ function restoreError(tr: Translator, e: unknown): string {
     return tr("saves_restore_game_running");
   if (e instanceof EngineError && e.reason === "nothing_to_restore")
     return tr("saves_restore_nothing");
+  if (e instanceof EngineError && e.reason === "wrong_title")
+    return tr("saves_restore_wrong_title");
   return errorText(tr, e);
 }
 
@@ -173,8 +182,10 @@ async function transfersNow(): Promise<Transfer[]> {
   }
 }
 
-function SavesView({ addr }: { addr: string }) {
+function SavesView({ addr, name: ps4Name }: { addr: string; name?: string }) {
   const tr = useTr();
+  // The PS4 as a question names it: a restore says where the saves go, by name and address.
+  const ps4Label = ps4Name ? `${ps4Name} (${addr})` : addr;
   const [list, setList] = useState<ListState>({ state: "loading" });
   const [games, setGames] = useState<Map<string, Game>>(() => new Map());
   const [busy, setBusy] = useState(false);
@@ -273,13 +284,19 @@ function SavesView({ addr }: { addr: string }) {
 
   /** Ask which backup to put back: the folder window on the desktop (opening at this game's last
    *  backup), a typed path in a browser. Then the confirmation. */
+  /** The users who have saves of this game on the PS4 now, in the list's order. */
+  const usersWith = (titleId: string): string[] => [
+    ...new Set((groups.find((g) => g.titleId === titleId)?.saves ?? []).map((s) => s.user)),
+  ];
   const askRestore = async (titleId: string) => {
     const name = games.get(titleId)?.name ?? titleId;
+    const users = usersWith(titleId);
     if (!isDesktopApp()) {
       // No folder picker: start from the last backup of this game, when there is one.
       setAsk({
         titleId,
         name,
+        users,
         folder: safeGetItem(lastBackupKey(titleId)) ?? "",
       });
       return;
@@ -292,7 +309,7 @@ function SavesView({ addr }: { addr: string }) {
     const picked = await pickSaveFolder(tr("saves_restore_pick"), start).catch(
       () => null,
     );
-    if (picked) setAsk({ titleId, name, folder: picked });
+    if (picked) setAsk({ titleId, name, users, folder: picked });
   };
 
   const restore = async (titleId: string, folder: string) => {
@@ -470,7 +487,7 @@ function SavesView({ addr }: { addr: string }) {
           name={games.get(versionsOf)?.name ?? versionsOf}
           onClose={() => setVersionsOf(null)}
           onRestore={(folder) => {
-            setAsk({ titleId: versionsOf, name: games.get(versionsOf)?.name ?? versionsOf, folder });
+            setAsk({ titleId: versionsOf, name: games.get(versionsOf)?.name ?? versionsOf, users: usersWith(versionsOf), folder });
             setVersionsOf(null);
           }}
         />
@@ -478,6 +495,7 @@ function SavesView({ addr }: { addr: string }) {
       {ask && (
         <RestoreDialog
           ask={ask}
+          ps4={ps4Label}
           onCancel={() => setAsk(null)}
           onConfirm={(folder) => void restore(ask.titleId, folder)}
         />
@@ -513,9 +531,11 @@ function SaveRow({
   const multiUser = new Set(group.saves.map((s) => s.user)).size > 1;
   return (
     <li className="flex flex-col gap-2 py-3">
-      <div className="flex items-center gap-3">
+      {/* The buttons go under the name where they do not fit beside it (a phone), instead of
+          squeezing it to one letter a line. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <TitleIcon addr={addr} titleId={group.titleId} name={name} />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-[1_1_10rem]">
           <p className="truncate text-sm font-medium" title={name}>
             {name}
           </p>
@@ -530,6 +550,7 @@ function SaveRow({
             {group.changed !== undefined && <> · {changed(group.changed)}</>}
           </p>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
         <Button onClick={onBackUp} disabled={disabled}>
           {row?.state === "working" ? (
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
@@ -555,6 +576,7 @@ function SaveRow({
           {tr("versions_open")}
         </Button>
         <ShareSave addr={addr} titleId={group.titleId} name={name} disabled={disabled} />
+        </div>
       </div>
 
       {group.saves.length > 0 && (
@@ -598,7 +620,7 @@ function SaveRow({
           <p role="status" className="text-[var(--color-good)]">
             {tr("saves_saved_to", { folder: row.folder })}
           </p>
-          {isDesktopApp() && row.folder && (
+          {canShowInFolder() && row.folder && (
             <Button
               variant="ghost"
               onClick={() =>
@@ -653,7 +675,7 @@ function SaveRow({
         ))}
       {(row?.state === "restored" || row?.state === "error") &&
         row.safety &&
-        isDesktopApp() && (
+        canShowInFolder() && (
           <div className="ms-13">
             <Button
               variant="ghost"
@@ -710,10 +732,13 @@ function SaveProgress({
  *  folder is typed here (a path on the computer running the app). */
 function RestoreDialog({
   ask,
+  ps4,
   onCancel,
   onConfirm,
 }: {
   ask: RestoreAsk;
+  /** The PS4 the saves go to, as the person knows it: its name and address. */
+  ps4: string;
   onCancel: () => void;
   onConfirm: (folder: string) => void;
 }) {
@@ -732,8 +757,13 @@ function RestoreDialog({
         }}
       >
         <p className="text-sm">
-          {tr("saves_restore_confirm", { name: label })}
+          {tr("saves_restore_confirm_on", { name: label, ps4 })}
         </p>
+        {ask.users.length > 0 && (
+          <p className="text-sm" data-testid="restore-whose">
+            {tr("saves_restore_whose", { users: ask.users.map((user) => tr("saves_user", { user })).join(", ") })}
+          </p>
+        )}
         <Callout tone="warn" title={tr("saves_restore_replaced")}>
           {tr("saves_restore_close_game")}
         </Callout>

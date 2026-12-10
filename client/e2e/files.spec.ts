@@ -341,3 +341,35 @@ test("This computer lists its drives, and what changed last on top when asked; t
   await expect(page.getByTestId("local-pane").getByRole("listitem")).toHaveText([/z-new/, /a-old/]);
   expect(errors).toEqual([]);
 });
+
+test("Refresh while a folder is still being read shows the newer answer, not the older one", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await mockEngine(page);
+  let asked = 0;
+  let late: (() => void) | undefined;
+  const lateSent = new Promise<void>((done) => (late = done));
+  await page.route(
+    (url) => url.pathname === "/api/ps4/fs/list",
+    async (route) => {
+      const json = (entries: unknown[]) =>
+        route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ path: "/data", entries, more: false }) });
+      if (asked++ === 0) {
+        // The first read: what the folder held before, answered only after the second.
+        await new Promise((r) => setTimeout(r, 1200));
+        await json([file("before.txt")]);
+        late?.();
+        return;
+      }
+      return json([file("after.txt")]);
+    },
+  );
+  await page.goto("/#/files?path=%2Fdata");
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(files(page).getByText("after.txt")).toBeVisible();
+  await lateSent;
+  await page.waitForTimeout(300);
+  await expect(files(page).getByText("before.txt")).toHaveCount(0);
+  await expect(files(page).getByText("after.txt")).toBeVisible();
+  expect(errors).toEqual([]);
+});

@@ -37,6 +37,9 @@ pub const PACKET_VIDEO: u8 = 2;
 pub const PACKET_AUDIO: u8 = 3;
 pub const PACKET_CONGESTION: u8 = 5;
 
+/// DATA chunks kept while an earlier one is still missing.
+const DATA_EARLY_MAX: usize = 64;
+
 const CHUNK_DATA: u8 = 0;
 const CHUNK_INIT: u8 = 1;
 const CHUNK_INIT_ACK: u8 = 2;
@@ -714,7 +717,8 @@ impl Takion {
         let want = gk.gmac(key_pos, pkt);
         pkt[ko..ko + 4].copy_from_slice(&saved);
         pkt[mo..mo + GMAC_SIZE].copy_from_slice(&got);
-        if want != got {
+        // Every byte compared, whatever the first ones are.
+        if want.iter().zip(&got).fold(0u8, |d, (a, b)| d | (a ^ b)) != 0 {
             return false;
         }
         self.key_state.commit(key_pos);
@@ -813,8 +817,13 @@ impl Takion {
                         self.send_data_ack(self.seq_remote_next.wrapping_sub(1))?;
                         return Ok(None);
                     }
-                    self.data_early
-                        .insert(seq, (data_type, payload[9..].to_vec()));
+                    // Early arrivals wait for the ones before them, a bounded number: the
+                    // console sends a few a second, and a far-off sequence number (a packet not
+                    // the console's, before the stream's keys are set) would wait for ever.
+                    if seq == self.seq_remote_next || self.data_early.len() < DATA_EARLY_MAX {
+                        self.data_early
+                            .insert(seq, (data_type, payload[9..].to_vec()));
+                    }
                 }
                 Ok(None)
             }
@@ -1208,6 +1217,22 @@ mod tests {
         p.extend_from_slice(&[0, 1, 0, 0, DATA_TYPE_PROTOBUF]);
         p.extend_from_slice(msg);
         p
+    }
+
+    /// DATA chunks far ahead of the one awaited are kept up to a limit, and the awaited one is
+    /// always taken (before the limit, every such chunk was kept for the life of the stream).
+    #[test]
+    fn early_data_chunks_are_kept_up_to_a_limit() {
+        let console = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let mut t = takion_to(&console);
+        t.closed = true;
+        for seq in 1000..2000 {
+            assert!(t.handle(&mut console_data(seq, b"x")).unwrap().is_none());
+        }
+        assert_eq!(t.data_early.len(), DATA_EARLY_MAX);
+        assert!(t.handle(&mut console_data(0, b"first")).unwrap().is_none());
+        let (kind, body) = t.pop_data().unwrap().expect("the awaited chunk");
+        assert_eq!((kind, body.as_slice()), (DATA_TYPE_PROTOBUF, &b"first"[..]));
     }
 
     /// Our DATA chunk as the console reads it: sequence number and message.

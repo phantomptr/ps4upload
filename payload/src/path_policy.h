@@ -3,8 +3,11 @@
  * Writable roots: /data (and its real spelling /user/data), /mnt/usb0..7, /mnt/ext0..1. Not the
  * folders themselves: a write must name something inside one.
  * Readable: everything writable; with the peer's "unsafe read" flag, any absolute path.
- * Never: the trust store (/data/ps4upload/ava and below), for reads, lists or writes; and a tree
- * operation (delete, move, upload root) on the store or any folder above it.
+ * Never: the key folders, for reads, lists or writes: the trust store (/data/ps4upload/ava and
+ * below), the PlayStation Network sign-in backup (/data/ps4upload/np-backup) and PS4Upload Play's
+ * folder (/data/ps4upload-play, with its room key); and a tree operation (delete, move, upload
+ * root) on one of them or any folder above it. One exception: a delete of the sign-in backup or of
+ * PS4Upload Play's folder as a whole (path_whole_delete_ok), never of a name inside.
  * Links: a write is judged where it really leads too (the realpath of the target, or of its
  * deepest existing folder joined with the rest for a new name), which must also be inside a
  * writable root and not the store; a name that is a link to nothing is refused. */
@@ -13,11 +16,14 @@
 
 /* 1 when `p` is absolute, has no "." or ".." component and no empty name beyond slashes. */
 int path_is_clean(const char *p);
-/* 1 when `p` lies inside the trust store (or is it). */
+/* 1 when `p` lies inside a key folder (or is one). */
 int path_in_protected(const char *p);
 /* 1 when a tree operation on `p` would take the trust store with it (p is the store, inside it,
  * or one of its ancestors). */
 int path_tree_op_refused(const char *p);
+/* 1 when `p` is the sign-in backup folder or PS4Upload Play's folder itself (no trailing slash, not
+ * a link): the only delete that may take a key folder. */
+int path_whole_delete_ok(const char *p);
 int path_may_write(const char *p);
 /* A save title folder that exists (1) or a name directly inside one (2), else 0: the only place
  * under /user/home a restore may write. */

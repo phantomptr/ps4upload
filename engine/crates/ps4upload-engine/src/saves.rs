@@ -709,20 +709,58 @@ pub async fn restore(State(st): State<AppState>, Json(b): Json<RestoreBody>) -> 
         );
     }
     let mut ids = Vec::new();
+    let mut pairs = Vec::new();
+    let internal =
+        |e: std::io::Error| api_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", e.to_string());
     for (user, files) in plan {
         let dest = format!("{HOME}/{user}/savedata/{tid}");
-        for f in files {
-            match st
-                .transfers
-                .add(std::sync::Arc::clone(&c), addr.clone(), f, dest.clone())
-            {
-                Ok(id) => ids.push(id),
-                Err(e) => {
-                    return api_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", e.to_string())
+        for (name, image, key) in save_pairs(files) {
+            // The image first and its key only once the image is there: an image that does not
+            // arrive leaves the PS4's own save as it was, both halves.
+            let add = |f: PathBuf| {
+                st.transfers
+                    .add(std::sync::Arc::clone(&c), addr.clone(), f, dest.clone())
+            };
+            match (image, key) {
+                (Some(image), Some(key)) => {
+                    let image_id = match add(image) {
+                        Ok(id) => id,
+                        Err(e) => return internal(e),
+                    };
+                    let key_id = match st.transfers.add_after(
+                        std::sync::Arc::clone(&c),
+                        addr.clone(),
+                        key,
+                        dest.clone(),
+                        &image_id,
+                    ) {
+                        Ok(id) => id,
+                        Err(e) => return internal(e),
+                    };
+                    ids.extend([image_id.clone(), key_id.clone()]);
+                    pairs.push(RestoredPair {
+                        old_image: safety.join(&user).join(format!("sdimg_{name}")),
+                        dest: dest.clone(),
+                        image_id,
+                        key_id,
+                    });
                 }
+                (Some(f), None) | (None, Some(f)) => match add(f) {
+                    Ok(id) => ids.push(id),
+                    Err(e) => return internal(e),
+                },
+                (None, None) => {}
             }
         }
         users.push(user);
+    }
+    if !pairs.is_empty() {
+        tokio::spawn(keep_pairs_whole(
+            std::sync::Arc::clone(&st.transfers),
+            std::sync::Arc::clone(&c),
+            addr.clone(),
+            pairs,
+        ));
     }
     ps4upload_core::clog!(
         Info,
@@ -742,12 +780,145 @@ pub async fn restore(State(st): State<AppState>, Json(b): Json<RestoreBody>) -> 
     .into_response()
 }
 
+/// A save's two files as a restore sends them.
+struct RestoredPair {
+    /// The image the PS4 had before the restore, in the safety backup (there when it had one).
+    old_image: PathBuf,
+    /// The save folder on the PS4.
+    dest: String,
+    image_id: String,
+    key_id: String,
+}
+
+/// A user folder's save files by save: `(name, image, key)`, in name order.
+fn save_pairs(files: Vec<PathBuf>) -> Vec<(String, Option<PathBuf>, Option<PathBuf>)> {
+    let mut by_name: std::collections::BTreeMap<String, (Option<PathBuf>, Option<PathBuf>)> =
+        Default::default();
+    for f in files {
+        let n = f
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("")
+            .to_string();
+        if let Some(name) = n.strip_prefix("sdimg_") {
+            by_name.entry(name.to_string()).or_default().0 = Some(f);
+        } else if let Some(name) = n.strip_suffix(".bin") {
+            by_name.entry(name.to_string()).or_default().1 = Some(f);
+        }
+    }
+    by_name
+        .into_iter()
+        .map(|(name, (image, key))| (name, image, key))
+        .collect()
+}
+
+/// How often a restore's transfers are looked at.
+const PAIR_TICK: std::time::Duration = std::time::Duration::from_millis(400);
+
+/// Watches a restore's saves until each is whole: a key waits for its image
+/// ([`crate::transfers::Transfers::add_after`]), so the one way left to a mixed save is an
+/// image that arrived and a key that then failed or was cancelled. The PS4's own image then
+/// goes back from the safety backup, and the key's transfer ends for good with words that say
+/// so. Ends once every pair is done, undone or gone from the list.
+async fn keep_pairs_whole(
+    transfers: std::sync::Arc<crate::transfers::Transfers>,
+    c: std::sync::Arc<Client>,
+    addr: String,
+    mut pairs: Vec<RestoredPair>,
+) {
+    use crate::transfers::State as T;
+    while !pairs.is_empty() {
+        tokio::time::sleep(PAIR_TICK).await;
+        pairs.retain(|p| {
+            let (Some(image), Some(key)) = (transfers.get(&p.image_id), transfers.get(&p.key_id))
+            else {
+                return false;
+            };
+            if key.state == T::Done {
+                return false;
+            }
+            if image.state != T::Done || !matches!(key.state, T::Failed | T::Cancelled) {
+                return true;
+            }
+            if !p.old_image.is_file() {
+                // The PS4 had no such save before: nothing to put back. A retry of the key
+                // completes it.
+                ps4upload_core::clog!(
+                    Warn,
+                    "saves",
+                    "restore: {} has its image and not its key ({})",
+                    p.dest,
+                    p.key_id
+                );
+                return false;
+            }
+            let why = key.error.unwrap_or_else(|| "it was cancelled".into());
+            let back = transfers.add(
+                std::sync::Arc::clone(&c),
+                addr.clone(),
+                p.old_image.clone(),
+                p.dest.clone(),
+            );
+            let said = match &back {
+                Ok(id) => format!(
+                    "this save's key did not arrive ({why}), so the image the PS4 had before \
+                     is going back (transfer {id}). Restore the backup again when that is done"
+                ),
+                Err(e) => format!(
+                    "this save's key did not arrive ({why}), and the image the PS4 had before \
+                     could not be sent back ({e}): it is in {}",
+                    p.old_image.display()
+                ),
+            };
+            ps4upload_core::clog!(Warn, "saves", "restore into {}: {said}", p.dest);
+            transfers.void(&p.key_id, said);
+            false
+        });
+    }
+}
+
+/// A restore from `folder`, a copy made only for it (a friend's save, a USB drive's, another
+/// PS4's), did not go through: the copy goes, so that no folder that was never used stays among
+/// the save backups looking like one. Unless an upload that has not ended reads from it.
+pub(crate) fn drop_unused_copy(transfers: &crate::transfers::Transfers, folder: &Path) {
+    use crate::transfers::State as T;
+    let queued = transfers.list().iter().any(|t| {
+        !matches!(t.state, T::Done | T::Failed | T::Cancelled)
+            && Path::new(&t.src).starts_with(folder)
+    });
+    if !queued {
+        let _ = std::fs::remove_dir_all(folder);
+    }
+}
+
+/// A new folder `<title_dir>/<name>` (then `<name>-2`, ...), made here so that it is this
+/// caller's alone: two made in the same second never share one.
+pub(crate) fn claim_folder(title_dir: &Path, name: &str) -> std::io::Result<PathBuf> {
+    std::fs::create_dir_all(title_dir)?;
+    let mut folder = title_dir.join(name);
+    for k in 2..1000 {
+        match std::fs::create_dir(&folder) {
+            Ok(()) => return Ok(folder),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                folder = title_dir.join(format!("{name}-{k}"));
+            }
+            Err(e) => return Err(e),
+        }
+    }
+    Err(std::io::Error::other("too many folders of that name"))
+}
+
 /// "20261208-093000" in UTC from the system clock (no date crate needed).
 pub(crate) fn chrono_like_stamp() -> String {
     let secs = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0);
+    stamp_at(secs)
+}
+
+/// [`chrono_like_stamp`] for a given time (Unix seconds).
+pub(crate) fn stamp_at(secs: u64) -> String {
     let days = (secs / 86_400) as i64;
     let rem = secs % 86_400;
     // Civil date from days since 1970-01-01 (Howard Hinnant's algorithm).

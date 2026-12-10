@@ -136,14 +136,33 @@ pub fn make_cert(names: &[String]) -> Result<(Vec<u8>, Vec<u8>, CertInfo), Strin
     Ok((der, key.serialize_der(), info))
 }
 
+/// Writes the private key: a file only this user can read from the moment it is made (never
+/// one that is readable by others first and closed afterwards), then renamed into place.
 fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    crate::settings_store::write_atomic(path, bytes)?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
+    use std::io::Write as _;
+    let mut name = path.file_name().unwrap_or_default().to_os_string();
+    name.push(format!(".{}.tmp", std::process::id()));
+    let tmp = path.with_file_name(name);
+    // One left by a run that broke off (it may have been made with other rights).
+    let _ = std::fs::remove_file(&tmp);
+    let written = (|| {
+        let mut o = std::fs::OpenOptions::new();
+        o.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            o.mode(0o600);
+        }
+        let mut f = o.open(&tmp)?;
+        f.write_all(bytes)?;
+        f.sync_all()?;
+        drop(f);
+        std::fs::rename(&tmp, path)
+    })();
+    if written.is_err() {
+        let _ = std::fs::remove_file(&tmp);
     }
-    Ok(())
+    written
 }
 
 /// The certificate in `dir`, made (again) when there is none, it misses one of `names`, or it is
@@ -181,6 +200,12 @@ pub fn load_or_make(
     }
     let (cert, key, info) = make_cert(&all)?;
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    // The folder too is this user's alone (the key's own rights hold without it).
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700));
+    }
     write_private(&key_p, &key).map_err(|e| e.to_string())?;
     crate::settings_store::write_atomic(&cert_p, &cert).map_err(|e| e.to_string())?;
     let pem = format!(
@@ -307,6 +332,35 @@ mod tests {
         assert_eq!(wanted_from(Some("on"), Some("8443"), 19123), Some(8443));
         assert_eq!(wanted_from(None, Some("8443"), 19123), Some(8443));
         assert_eq!(wanted_from(Some("off"), Some("8443"), 19123), None);
+    }
+
+    /// The key is never readable by another user, not even while it is being written: a file
+    /// made open and closed afterwards could be opened in between.
+    #[cfg(unix)]
+    #[test]
+    fn the_private_key_is_private_from_the_start() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!(
+            "ps4u-https-key-{}-{}",
+            std::process::id(),
+            crate::logs::now_ms()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let key = dir.join("key.der");
+        // One from an older version, readable by everyone: replaced, not written into.
+        std::fs::write(&key, b"old").unwrap();
+        std::fs::set_permissions(&key, std::fs::Permissions::from_mode(0o644)).unwrap();
+        write_private(&key, b"secret").unwrap();
+        assert_eq!(std::fs::read(&key).unwrap(), b"secret");
+        let mode = std::fs::metadata(&key).unwrap().permissions().mode();
+        assert_eq!(
+            mode & 0o777,
+            0o600,
+            "nothing set its rights after it was made"
+        );
+        let left: Vec<_> = std::fs::read_dir(&dir).unwrap().flatten().collect();
+        assert_eq!(left.len(), 1, "{left:?}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

@@ -166,10 +166,9 @@ impl WebdavFs {
             )
         };
         let mut fs = Self {
-            // A pinned connection doesn't verify, so a redirect could lead reads anywhere.
-            agent: ureq::Agent::new_with_config(
-                read_limits(builder(if pinned { 0 } else { 10 })).build(),
-            ),
+            // Follows no redirect itself: a read's redirect is followed only while it stays on
+            // this server ([`redirect_target`]).
+            agent: ureq::Agent::new_with_config(read_limits(builder(0)).build()),
             dav: timed(0),
             base: format!("{scheme}://{hostport}"),
             host: hostport,
@@ -331,6 +330,83 @@ fn challenges<B>(resp: &ureq::http::Response<B>) -> impl Iterator<Item = &str> {
         .get_all("WWW-Authenticate")
         .iter()
         .filter_map(|v| v.to_str().ok())
+}
+
+/// Redirects one read follows at most.
+const MAX_READ_REDIRECTS: usize = 5;
+
+/// The scheme and host of an http(s) URL (the host in lower case, no port, no brackets). None
+/// for anything else, and for one that names a user.
+pub(crate) fn scheme_and_host(url: &str) -> Option<(&str, String)> {
+    let (scheme, rest) = url.split_once("://")?;
+    let scheme = match scheme {
+        s if s.eq_ignore_ascii_case("http") => "http",
+        s if s.eq_ignore_ascii_case("https") => "https",
+        _ => return None,
+    };
+    let authority = &rest[..rest.find(['/', '?', '#']).unwrap_or(rest.len())];
+    if authority.contains('@') {
+        return None;
+    }
+    let host = match authority.strip_prefix('[') {
+        Some(v6) => v6.split_once(']')?.0,
+        None => authority.split(':').next().unwrap_or(""),
+    };
+    (!host.is_empty()).then(|| (scheme, host.to_ascii_lowercase()))
+}
+
+/// Whether `host` (lower case, no brackets) is a name on the internet: not this computer, not a
+/// home-network name or address. A read may be sent to such a host by a server that keeps its
+/// files elsewhere; it may never be sent to something only this computer's network can reach.
+fn public_host(host: &str) -> bool {
+    if let Ok(ip) = host.parse::<std::net::IpAddr>() {
+        return match ip {
+            std::net::IpAddr::V4(a) => {
+                let o = a.octets();
+                !(a.is_loopback()
+                    || a.is_private()
+                    || a.is_link_local()
+                    || a.is_unspecified()
+                    || a.is_broadcast()
+                    || a.is_multicast()
+                    || (o[0] == 100 && (64..128).contains(&o[1])))
+            }
+            std::net::IpAddr::V6(a) => {
+                let first = a.segments()[0];
+                !(a.is_loopback()
+                    || a.is_unspecified()
+                    || a.is_multicast()
+                    || a.to_ipv4_mapped().is_some()
+                    || first & 0xfe00 == 0xfc00
+                    || first & 0xffc0 == 0xfe80)
+            }
+        };
+    }
+    const LOCAL: [&str; 6] = [
+        ".local",
+        ".lan",
+        ".home",
+        ".internal",
+        ".localhost",
+        ".arpa",
+    ];
+    host.contains('.') && !host.ends_with('.') && !LOCAL.iter().any(|end| host.ends_with(end))
+}
+
+/// Where a read's redirect to `to` leads, when it may be followed: a path on the server at
+/// `base` (`https://nas:5006`), a full address with the same host name (its port may differ, as
+/// a NAS that serves files from another port does), or another host on the internet (a server
+/// that keeps its files elsewhere; the sign-in is never sent there). Never a step down from
+/// https to http, and never an address only this computer's own network reaches. None otherwise.
+fn redirect_target(base: &str, to: &str) -> Option<String> {
+    let to = to.trim();
+    if to.starts_with('/') && !to.starts_with("//") {
+        return Some(format!("{base}{to}"));
+    }
+    let (ours, host) = scheme_and_host(base)?;
+    let (theirs, their_host) = scheme_and_host(to)?;
+    ((host == their_host || public_host(&their_host)) && !(ours == "https" && theirs == "http"))
+        .then(|| to.to_string())
 }
 
 /// Sends `make(url)`, and once more to where a redirect points when that is on the same
@@ -674,20 +750,49 @@ impl RemoteFile for WebdavFile {
         let inner = Arc::clone(&self.fs);
         let url = format!("{}{}", inner.base, encode_path(&self.path));
         tokio::task::spawn_blocking(move || {
-            let send = || {
+            let send = |url: &str, signed: bool| {
                 let mut req = inner
                     .agent
-                    .get(&url)
+                    .get(url)
                     .header("User-Agent", "ps4upload")
                     .header("Range", format!("bytes={offset}-{end}"));
-                if let Some(a) = inner.auth.header("GET", &url) {
+                if let Some(a) = signed.then(|| inner.auth.header("GET", url)).flatten() {
                     req = req.header("Authorization", a);
                 }
                 req.call().map_err(|e| map_err(&inner.host, e))
             };
-            let mut resp = send()?;
+            let mut resp = send(&url, true)?;
             if resp.status().as_u16() == 401 && inner.auth.renew(challenges(&resp)) {
-                resp = send()?;
+                resp = send(&url, true)?;
+            }
+            // A redirect is followed here, not by the HTTP library: on this server, or to a
+            // host on the internet without the sign-in. A server could otherwise send the read
+            // to any address this computer's own network reaches, and what that answered would
+            // be copied as the file.
+            let mut hops = 0;
+            while matches!(resp.status().as_u16(), 301 | 302 | 303 | 307 | 308) {
+                let to = resp
+                    .headers()
+                    .get("Location")
+                    .and_then(|v| v.to_str().ok())
+                    .unwrap_or("")
+                    .to_string();
+                hops += 1;
+                let next = (hops <= MAX_READ_REDIRECTS)
+                    .then(|| redirect_target(&inner.base, &to))
+                    .flatten()
+                    .ok_or_else(|| {
+                        RemoteError::Io(format!(
+                            "{} sent this read to an address that is not followed ({to}): one on \
+                             this computer or its own network, a step down from https, or too \
+                             many in a row. Use the address the files are really served from \
+                             for this source",
+                            inner.host
+                        ))
+                    })?;
+                // The sign-in goes only to the address the user saved (same scheme and port).
+                let same_origin = next.starts_with(&format!("{}/", inner.base));
+                resp = send(&next, same_origin)?;
             }
             match resp.status().as_u16() {
                 206 => {
@@ -777,10 +882,12 @@ impl RemoteFs for WebdavFs {
     ) -> Result<Vec<(String, Entry)>, RemoteError> {
         let mut out = Vec::new();
         let mut stack = vec![String::new()];
+        let mut bounds = super::WalkBounds::default();
         while let Some(rel) = stack.pop() {
             if cancel.load(std::sync::atomic::Ordering::Relaxed) {
                 return Err(super::walk_cancelled());
             }
+            bounds.enter(&rel)?;
             let dir = if rel.is_empty() {
                 path.to_string()
             } else {
@@ -861,6 +968,65 @@ impl RemoteFs for WebdavFs {
             })?;
             match resp.status().as_u16() {
                 200 | 201 | 204 => Ok(()),
+                s @ (401 | 403) => Err(RemoteError::Auth(auth_reason(s))),
+                409 => Err(RemoteError::NotFound(format!("no folder for {shown}"))),
+                507 => Err(RemoteError::Io(format!("{host}: the server is full"))),
+                s => Err(RemoteError::Io(format!(
+                    "{host}: PUT {shown} returned HTTP {s}"
+                ))),
+            }
+        })
+        .await
+        .map_err(|e| RemoteError::Io(format!("{e}")))?
+    }
+
+    async fn put_file(&self, path: &str, local: &std::path::Path) -> Result<u64, RemoteError> {
+        let agent = self.dav.clone();
+        let base = self.base.clone();
+        let url = self.url(&normal(path));
+        let auth = self.auth.clone();
+        let host = self.host.clone();
+        let local = local.to_path_buf();
+        let shown = path.to_string();
+        tokio::task::spawn_blocking(move || {
+            let len = std::cell::Cell::new(0u64);
+            let resp = run_dav(&agent, &base, &url, &host, &auth, |url| {
+                // Opened for each try (a sign-in asked for again, a redirect): the body is read
+                // from the disk as it goes out, with its length said first.
+                let file =
+                    std::fs::File::open(&local).map_err(|e| super::local_read_error(&local, &e))?;
+                let size = file
+                    .metadata()
+                    .map_err(|e| super::local_read_error(&local, &e))?
+                    .len();
+                len.set(size);
+                let mut req = ureq::http::Request::builder()
+                    .method("PUT")
+                    .uri(url)
+                    .header("Content-Type", "application/octet-stream")
+                    .header("Content-Length", size)
+                    .header("User-Agent", "ps4upload");
+                if let Some(a) = auth.header("PUT", url) {
+                    req = req.header("Authorization", a);
+                }
+                let req = req
+                    .body(file)
+                    .map_err(|e| RemoteError::Io(format!("{host}: {e}")))?;
+                // The agent's limit is for one short request (120 s for all of it): a save image
+                // of a gigabyte takes longer than that on Wi-Fi, and was cut off every time.
+                // Here the file's size sets the limit, as for FTP and SFTP, and what can hang
+                // is bounded on its own: the connection, each write, the wait for the answer.
+                Ok(agent
+                    .configure_request(req)
+                    .timeout_global(None)
+                    .timeout_connect(Some(CONNECT_TIMEOUT))
+                    .timeout_per_write(Some(REQUEST_TIMEOUT))
+                    .timeout_send_body(Some(super::write_limit(size)))
+                    .timeout_recv_response(Some(REQUEST_TIMEOUT))
+                    .build())
+            })?;
+            match resp.status().as_u16() {
+                200 | 201 | 204 => Ok(len.get()),
                 s @ (401 | 403) => Err(RemoteError::Auth(auth_reason(s))),
                 409 => Err(RemoteError::NotFound(format!("no folder for {shown}"))),
                 507 => Err(RemoteError::Io(format!("{host}: the server is full"))),
@@ -1109,6 +1275,24 @@ mod tests {
                 } else if line.starts_with("propfind /d") {
                     let body = r#"<?xml version="1.0"?><D:multistatus xmlns:D="DAV:"><D:response><D:href>/d/</D:href><D:propstat><D:prop><D:resourcetype><D:collection/></D:resourcetype></D:prop></D:propstat></D:response><D:response><D:href>/d/a%20b.bin</D:href><D:propstat><D:prop><D:resourcetype/><D:getcontentlength>1000</D:getcontentlength></D:prop></D:propstat></D:response><D:response><D:href>/d/sub/</D:href><D:propstat><D:prop><D:resourcetype><D:collection/></D:resourcetype></D:prop></D:propstat></D:response></D:multistatus>"#;
                     format!("HTTP/1.1 207 Multi-Status\r\nContent-Type: application/xml\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).into_bytes()
+                } else if line.starts_with("put /d/up.bin") {
+                    // A file sent from the disk says its length first (no chunked body, which
+                    // some servers refuse) and arrives whole.
+                    let whole = body_len == 3000
+                        && !text.contains("transfer-encoding")
+                        && buf[head_len..got]
+                            == served[..]
+                                .iter()
+                                .cycle()
+                                .take(3000)
+                                .copied()
+                                .collect::<Vec<u8>>()[..];
+                    if whole {
+                        b"HTTP/1.1 201 Created\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                            .to_vec()
+                    } else {
+                        b"HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec()
+                    }
                 } else if line.starts_with("move /d/a%20b.bin") {
                     // Never replaces: the client must say so, and a taken name is refused.
                     let dest = text
@@ -1194,12 +1378,146 @@ mod tests {
         assert!(f.read_at(1000, 5).await.unwrap().is_empty());
         let walked = fs.walk("/d", 10).await.unwrap();
         assert!(walked.iter().any(|(p, _)| p == "a b.bin"));
+        // A file goes up from the disk, a piece at a time, with its length said first.
+        let local = std::env::temp_dir().join(format!("ps4u-dav-put-{}", std::process::id()));
+        let up: Vec<u8> = data.iter().cycle().take(3000).copied().collect();
+        std::fs::write(&local, &up).unwrap();
+        assert_eq!(fs.put_file("/d/up.bin", &local).await.unwrap(), 3000);
+        let _ = std::fs::remove_file(&local);
+        assert!(fs.put_file("/d/up.bin", &local).await.is_err());
         // A rename asks the server never to replace, and a taken name comes back as such.
         assert!(matches!(
             fs.rename("/d/a b.bin", "/d/sub").await,
             Err(RemoteError::Exists(_))
         ));
         fs.rename("/d/a b.bin", "/d/c.bin").await.unwrap();
+    }
+
+    #[test]
+    fn a_read_is_redirected_only_within_its_server() {
+        let base = "https://nas.example:5006";
+        let ok = |to: &str| redirect_target(base, to);
+        assert_eq!(
+            ok("/d/a.bin").as_deref(),
+            Some("https://nas.example:5006/d/a.bin")
+        );
+        assert_eq!(
+            ok("https://NAS.example:5006/x").as_deref(),
+            Some("https://NAS.example:5006/x")
+        );
+        // The same machine on another port (a NAS's file port).
+        assert!(ok("https://nas.example:8443/x").is_some());
+        for to in [
+            "",
+            "//evil.example/x",
+            "https://nas.example@evil.example/x",
+            "http://nas.example:5006/x",
+            "http://cdn.example/x",
+            "https://127.0.0.1:19123/api/x",
+            "https://localhost/x",
+            "https://router/x",
+            "https://nas.local/x",
+            "https://192.168.1.1/x",
+            "https://10.0.0.2/x",
+            "https://100.100.1.1/x",
+            "https://169.254.169.254/latest",
+            "https://[::1]/x",
+            "https://[fd00::2]/x",
+            "https://[fe80::1]/x",
+            "https://[::ffff:10.0.0.1]/x",
+            "ftp://nas.example/x",
+            "file:///etc/passwd",
+            "x/y",
+        ] {
+            assert_eq!(ok(to), None, "{to}");
+        }
+        // A server that keeps its files on another host on the internet.
+        assert!(ok("https://files.cdn-example.com/x?sig=1").is_some());
+        assert!(ok("https://203.0.113.7/x").is_some());
+        // Plain http may go up to https on the same host; IPv6 hosts compare without brackets.
+        assert!(redirect_target("http://nas:80", "https://nas/x").is_some());
+        assert!(redirect_target("http://[fd00::1]:80", "http://[FD00::1]:81/x").is_some());
+        assert!(redirect_target("http://[fd00::1]:80", "http://[fd00::2]/x").is_none());
+    }
+
+    /// A server that answers a read with a redirect: followed on the same server, refused (and
+    /// never asked) on another name, even one that is this same computer.
+    #[tokio::test]
+    async fn a_read_sent_to_another_server_is_refused_not_followed() {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let asked = Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+        let seen = Arc::clone(&asked);
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let mut s = stream.unwrap();
+                let mut buf = vec![0u8; 4096];
+                let mut got = 0;
+                while !buf[..got].windows(4).any(|w| w == b"\r\n\r\n") {
+                    let n = s.read(&mut buf[got..]).unwrap();
+                    if n == 0 {
+                        break;
+                    }
+                    got += n;
+                }
+                let text = String::from_utf8_lossy(&buf[..got]).to_ascii_lowercase();
+                let line = text.lines().next().unwrap_or("").to_string();
+                let host = text
+                    .lines()
+                    .find_map(|l| l.strip_prefix("host: "))
+                    .unwrap_or("")
+                    .to_string();
+                seen.lock().unwrap().push(format!("{host} {line}"));
+                let resp = if line.starts_with("get /d/same") {
+                    "HTTP/1.1 302 Found\r\nLocation: /d/data\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_string()
+                } else if line.starts_with("get /d/other") {
+                    format!("HTTP/1.1 302 Found\r\nLocation: http://localhost:{port}/d/data\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                } else if line.starts_with("get /d/loop") {
+                    "HTTP/1.1 302 Found\r\nLocation: /d/loop\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_string()
+                } else if line.starts_with("get /d/data") && text.contains("authorization: basic") {
+                    "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 0-3/4\r\nContent-Length: 4\r\nConnection: close\r\n\r\nDATA".to_string()
+                } else {
+                    "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                        .to_string()
+                };
+                s.write_all(resp.as_bytes()).unwrap();
+            }
+        });
+        let inner = Arc::new(WebdavInner {
+            agent: ureq::Agent::new_with_config(
+                ureq::Agent::config_builder()
+                    .http_status_as_error(false)
+                    .max_redirects(0)
+                    .build(),
+            ),
+            base: format!("http://127.0.0.1:{port}"),
+            host: format!("127.0.0.1:{port}"),
+            auth: Arc::new(Auth::basic("u", "p")),
+        });
+        let file = |path: &str| WebdavFile {
+            fs: Arc::clone(&inner),
+            path: path.to_string(),
+            size: 4,
+        };
+        // On the same server: followed, and signed.
+        assert_eq!(file("/d/same").read_at(0, 4).await.unwrap(), b"DATA");
+        // To another name: refused with the address, and that address is never asked.
+        let before = asked.lock().unwrap().len();
+        let refused = file("/d/other").read_at(0, 4).await.unwrap_err();
+        let said = refused.to_string();
+        assert!(
+            said.contains("localhost") && said.contains("not followed"),
+            "{said}"
+        );
+        let after = asked.lock().unwrap().clone();
+        assert_eq!(after.len(), before + 1, "{after:?}");
+        assert!(
+            !after.iter().any(|l| l.starts_with("localhost")),
+            "{after:?}"
+        );
+        // One that never ends: ends.
+        assert!(file("/d/loop").read_at(0, 4).await.is_err());
     }
 
     /// A real server: `docker run -d -p 8088:80 -e AUTH_TYPE=Basic -e USERNAME=t -e PASSWORD=t

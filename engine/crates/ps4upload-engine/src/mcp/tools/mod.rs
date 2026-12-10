@@ -832,8 +832,18 @@ mod tests {
             "payloads_send_helper",
             "payloads_stop_helper",
             "rp_stop",
+            // Controller presses and typing can do anything on the PS4.
+            "rp_input",
+            "rp_sequence",
+            "rp_keyboard",
             "cleanup_apply",
             "queue_add",
+            // Each can replace or remove something: files of the same name (`overwrite`, a
+            // cheat file by its name), older automatic save backups (a lower `keep`).
+            "files_copy",
+            "files_extract",
+            "cheats_add",
+            "saves_auto_backup_set",
             "api_request",
         ] {
             assert_eq!(hints(destructive), (false, true), "{destructive}");
@@ -844,22 +854,16 @@ mod tests {
             "install_pkg",
             "library_rename",
             "saves_backup",
-            "cheats_add",
             "disk_usage_cancel",
             "cleanup_cancel",
             "pkg_build",
             "pkg_build_cancel",
             "notifications_send",
             "notifications_clear",
-            "files_copy",
             "files_chmod",
-            "files_extract",
             "rp_start",
-            "rp_input",
             "rp_input_release",
             "rp_passcode",
-            "rp_keyboard",
-            "rp_sequence",
             "rp_settings",
         ] {
             assert_eq!(hints(write), (false, false), "{write}");

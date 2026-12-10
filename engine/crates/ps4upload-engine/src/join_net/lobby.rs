@@ -437,7 +437,7 @@ async fn session(
                     }
                     "ad_refused" => {
                         card.creating = false;
-                        let why = s("why");
+                        let why = super::hub_word(&s("why"));
                         crate::log_at!(Info, "together", "room: the hub did not list the room: {why}");
                         if why != "rate" {
                             let until = matches!(why.as_str(), "busy" | "limit" | "pow")
@@ -503,7 +503,7 @@ async fn session(
                         on_signal(id, &gid, data, &mut knocks, &sig_tx, cmd);
                     }
                     "error" => {
-                        let why = s("why");
+                        let why = super::hub_word(&s("why"));
                         crate::hub_status::note_frame_error(url, &why);
                         match why.as_str() {
                             "no_peer" | "not_approved" => {}

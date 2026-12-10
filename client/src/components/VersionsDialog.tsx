@@ -3,6 +3,7 @@ import { ArchiveRestore, Loader2 } from "lucide-react";
 import { listSaveBackups, type SaveVersion } from "../api/engine";
 import { Button } from "./Button";
 import { Dialog } from "./Dialog";
+import { ErrorCard } from "./ErrorCard";
 import { stampToDate } from "../lib/autoBackup";
 import { errorText } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
@@ -26,6 +27,8 @@ export function VersionsDialog({
   const lang = useLangStore((s) => s.lang);
   const [list, setList] = useState<SaveVersion[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Retry: asks the list again.
+  const [again, setAgain] = useState(0);
 
   useEffect(() => {
     let gone = false;
@@ -39,7 +42,7 @@ export function VersionsDialog({
     return () => {
       gone = true;
     };
-  }, [titleId, tr]);
+  }, [titleId, tr, again]);
 
   const when = (v: SaveVersion) => {
     const d = stampToDate(v.created);
@@ -52,9 +55,13 @@ export function VersionsDialog({
       <div className="flex flex-col gap-3 text-sm">
         <p className="text-[var(--color-muted)]">{tr("versions_hint")}</p>
         {error && (
-          <p role="alert" className="text-[var(--color-bad)]">
-            {error}
-          </p>
+          <ErrorCard
+            words={error}
+            onRetry={() => {
+              setError(null);
+              setAgain((n) => n + 1);
+            }}
+          />
         )}
         {!list && !error && (
           <p className="flex items-center gap-2 text-[var(--color-muted)]">

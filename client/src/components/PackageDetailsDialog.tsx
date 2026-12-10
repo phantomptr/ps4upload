@@ -10,6 +10,7 @@ import { packageNotes } from "../lib/packageInfo";
 import { useTr } from "../state/lang";
 import { Button } from "./Button";
 import { Dialog } from "./Dialog";
+import { ErrorCard } from "./ErrorCard";
 
 type Loaded =
   | { state: "loading" }
@@ -21,6 +22,8 @@ type Loaded =
 export function PackageDetailsDialog({ path, addr, onClose }: { path: string; addr?: string; onClose: () => void }) {
   const tr = useTr();
   const [loaded, setLoaded] = useState<Loaded>({ state: "loading" });
+  // Retry: reads the package again.
+  const [again, setAgain] = useState(0);
   useEffect(() => {
     let gone = false;
     Promise.all([
@@ -38,7 +41,7 @@ export function PackageDetailsDialog({ path, addr, onClose }: { path: string; ad
     return () => {
       gone = true;
     };
-  }, [path, addr]);
+  }, [path, addr, again]);
 
   return (
     <Dialog title={tr("pkg_details_title")} onClose={onClose}>
@@ -50,9 +53,13 @@ export function PackageDetailsDialog({ path, addr, onClose }: { path: string; ad
           </p>
         )}
         {loaded.state === "failed" && (
-          <p role="alert" className="whitespace-pre-line text-sm text-[var(--color-bad)]">
-            {tr("pkg_details_failed", { error: errorText(tr, loaded.err) })}
-          </p>
+          <ErrorCard
+            words={tr("pkg_details_failed", { error: errorText(tr, loaded.err) })}
+            onRetry={() => {
+              setLoaded({ state: "loading" });
+              setAgain((n) => n + 1);
+            }}
+          />
         )}
         {loaded.state === "done" && <DetailsBody d={loaded.details} firmware={loaded.firmware} />}
         <div className="flex justify-end">

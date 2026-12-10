@@ -24,7 +24,7 @@ import { StopHelperButton } from "../components/StopHelper";
 import { logAction } from "../lib/appLog";
 import { track } from "../state/activity";
 import { checkConsoleAddress } from "../lib/consoleAddress";
-import { errorText, explainError, withDetails, type PlainError } from "../lib/errorText";
+import { errorText, explainError, helperSendError, type PlainError } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
 import { rememberHostIds } from "../lib/movedConsole";
 import { isPhoneApp } from "../lib/pickedFiles";
@@ -44,28 +44,24 @@ export default function Connection() {
   const engine = useEngineVersion();
   const consoles = useConsolesStore((s) => s.consoles);
   const add = useConsolesStore((s) => s.add);
+  const [guideDismissed, setGuideDismissed] = useState(() => safeGetItem(GUIDE_DISMISSED_KEY) === "1");
+  const guideShown = consoles.length === 0 && !guideDismissed;
 
   return (
     <div className="app-page flex flex-col gap-4">
       <PageHeader
         title={tr("nav_connection")}
         description={tr("connection_intro")}
-        right={
-          <Button
-            variant="primary"
-            leftIcon={<Plus className="h-4 w-4" aria-hidden />}
-            onClick={() => {
-              const el = document.getElementById("add-console");
-              el?.scrollIntoView({ behavior: "smooth", block: "start" });
-              el?.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true });
-            }}
-          >
-            {tr("console_card_add")}
-          </Button>
-        }
       />
 
-      {consoles.length === 0 && <FirstRunGuide />}
+      {guideShown && (
+        <FirstRunGuide
+          onDismiss={() => {
+            safeSetItem(GUIDE_DISMISSED_KEY, "1");
+            setGuideDismissed(true);
+          }}
+        />
+      )}
 
       {consoles.length > 0 && (
         <section className="flex flex-col gap-3" aria-label={tr("saved_consoles")}>
@@ -76,7 +72,8 @@ export default function Connection() {
       )}
 
       <div id="add-console" className="grid items-start gap-4 xl:grid-cols-2">
-        <AddConsole onAdd={add} />
+        {/* "Set up step by step" once: in the guide while it shows, in this card after. */}
+        <AddConsole onAdd={add} guideLink={!guideShown} />
         <FindConsoles onAdd={add} saved={consoles} />
       </div>
 
@@ -107,10 +104,8 @@ export default function Connection() {
 const GUIDE_DISMISSED_KEY = "ps4upload.firstRunGuideDismissed.v1";
 
 /** Four steps for someone who has not added a PS4 yet. Hidden once one is added, or dismissed. */
-function FirstRunGuide() {
+function FirstRunGuide({ onDismiss }: { onDismiss: () => void }) {
   const tr = useTr();
-  const [dismissed, setDismissed] = useState(() => safeGetItem(GUIDE_DISMISSED_KEY) === "1");
-  if (dismissed) return null;
   const steps = [
     tr("guide_step_jailbreak"),
     tr("guide_step_loader"),
@@ -123,10 +118,7 @@ function FirstRunGuide() {
       actions={
         <Button
           variant="ghost"
-          onClick={() => {
-            safeSetItem(GUIDE_DISMISSED_KEY, "1");
-            setDismissed(true);
-          }}
+          onClick={onDismiss}
           aria-label={tr("dismiss")}
           title={tr("dismiss")}
         >
@@ -159,7 +151,7 @@ function FirstRunGuide() {
   );
 }
 
-function AddConsole({ onAdd }: { onAdd: (addr: string, name?: string) => void }) {
+function AddConsole({ onAdd, guideLink }: { onAdd: (addr: string, name?: string) => void; guideLink: boolean }) {
   const tr = useTr();
   const [addr, setAddr] = useState("");
   const [name, setName] = useState("");
@@ -182,16 +174,21 @@ function AddConsole({ onAdd }: { onAdd: (addr: string, name?: string) => void })
     <Card
       title={tr("add_console")}
       actions={
-        <Link
-          to="/first-run"
-          className="inline-flex items-center gap-2 text-sm font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline"
-        >
-          <Wand2 className="h-4 w-4" aria-hidden />
-          {tr("firstrun_link")}
-        </Link>
+        guideLink ? (
+          <Link
+            to="/first-run"
+            className="inline-flex min-h-7 items-center gap-2 text-sm font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline"
+          >
+            <Wand2 className="h-4 w-4" aria-hidden />
+            {tr("firstrun_link")}
+          </Link>
+        ) : undefined
       }
     >
-      <form onSubmit={submit} className="flex flex-col gap-3 sm:flex-row sm:items-start" noValidate>
+      {/* Side by side only when the card itself has the room (beside the sidebar on a tablet it
+          has not): by the card's width, not the window's. */}
+      <div className="@container">
+      <form onSubmit={submit} className="flex flex-col gap-3 @md:flex-row @md:items-start" noValidate>
         <label className="flex flex-1 flex-col gap-1 text-sm">
           <span className="text-[var(--color-muted)]">{tr("console_ip")}</span>
           <input
@@ -217,11 +214,12 @@ function AddConsole({ onAdd }: { onAdd: (addr: string, name?: string) => void })
             maxLength={40}
           />
         </label>
-        <Button type="submit" variant="primary" className="sm:mt-6">
+        <Button type="submit" variant="primary" className="@md:mt-6">
           <Plus className="h-4 w-4" aria-hidden />
           {tr("add")}
         </Button>
       </form>
+      </div>
       {error && (
         <p id="add-console-error" role="alert" className="mt-2 text-sm text-[var(--color-bad)]">
           {error}
@@ -396,10 +394,7 @@ function ConsoleCard({
       // The loader's or the engine's own words, after ours.
       setSendResult({
         ok: false,
-        text:
-          e instanceof EngineError && e.kind === "unreachable"
-            ? errorText(tr, e)
-            : withDetails(tr, "send_failed", e),
+        text: helperSendError(tr, e),
       });
     } finally {
       setSending(false);

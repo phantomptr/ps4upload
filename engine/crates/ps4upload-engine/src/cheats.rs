@@ -54,12 +54,16 @@ pub fn parse_name(name: &str) -> Option<FileName> {
     if !crate::games::title_id_ok(tid) {
         return None;
     }
-    // "01.07" or "01.07_2"
-    let ver = rest.split('_').next()?;
-    let ok = rest
-        .split('_')
-        .nth(1)
-        .is_none_or(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
+    // "01.07" or "01.07_2", and nothing after it: only the second part was looked at, so
+    // `CUSA00004_01.07_2_/../../x.json` passed as a cheat file's name. A download then asked the
+    // repository's server for that path and wrote the answer under it on this computer (on
+    // Windows, where `..` needs no folder to be there, anywhere).
+    let mut parts = rest.split('_');
+    let ver = parts.next()?;
+    let ok = parts
+        .next()
+        .is_none_or(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+        && parts.next().is_none();
     let b = ver.as_bytes();
     if !ok
         || b.len() != 5
@@ -299,6 +303,12 @@ mod tests {
             "CUSA00004_01.07_x.json",
             "../CUSA00004.xml",
             "CUSA0000_01.07.mc4",
+            // Nothing after the number: never a path.
+            "CUSA00004_01.07_2_/../../x.json",
+            "CUSA00004_01.07_2_\\..\\..\\x.json",
+            "CUSA00004_01.07_2_3.json",
+            "CUSA00004_01.07_2_.json",
+            "CUSA00004_01.07/../x.json",
         ] {
             assert!(parse_name(bad).is_none(), "{bad}");
         }

@@ -9,8 +9,11 @@
  * archive; so does a file already there (unless overwrite) and a drive without room for all of
  * it plus its margin. The folder must be one delete and rename may change (writable roots, not
  * the helper's own folder, not save data). Folders are made below it, never through a link. Each
- * file is written to <name>.ps4upload.part, its CRC-32 checked, then renamed into place; a failed
- * or stopped file leaves no part behind (the files finished before it stay). */
+ * file is written to a temporary name beside it (.zip-<16 hex digits>.ava-part: short, so a name
+ * of any allowed length has one, and checked to fit before anything is written), its CRC-32
+ * checked, then renamed into place; a failed or stopped file leaves no part behind (the files
+ * finished before it stay). A helper stopped in the middle leaves that one .ava-part file, which
+ * the app's clean-up lists with the unfinished uploads. */
 #ifndef PS4UPLOAD_ZIP_EXTRACT_H
 #define PS4UPLOAD_ZIP_EXTRACT_H
 

@@ -45,6 +45,36 @@ const MAX_ITEMS: usize = 10_000;
 const THUMB_MAX: u64 = 32 << 20;
 /// Pictures kept on this computer for thumbnails; past it the oldest go.
 const THUMB_KEEP: usize = 600;
+/// The longer side of a thumbnail, in pixels.
+const THUMB_SIDE: u32 = 640;
+/// Thumbnails made at once: each holds a whole decoded screenshot while it is made.
+static THUMBS_AT_ONCE: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
+
+/// `picture` (a PNG or JPEG) as a JPEG no bigger than [`THUMB_SIDE`]. None for one that is that
+/// small already, or that can't be read as a picture.
+pub fn small_jpeg(picture: &[u8]) -> Option<Vec<u8>> {
+    let mut r = image::ImageReader::new(std::io::Cursor::new(picture))
+        .with_guessed_format()
+        .ok()?;
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(16_384);
+    limits.max_image_height = Some(16_384);
+    limits.max_alloc = Some(384 << 20);
+    r.limits(limits);
+    let img = r.decode().ok()?;
+    if img.width() <= THUMB_SIDE && img.height() <= THUMB_SIDE {
+        return None;
+    }
+    let small = image::DynamicImage::ImageRgb8(img.thumbnail(THUMB_SIDE, THUMB_SIDE).to_rgb8());
+    let mut out = Vec::new();
+    small
+        .write_to(
+            &mut std::io::Cursor::new(&mut out),
+            image::ImageFormat::Jpeg,
+        )
+        .ok()?;
+    Some(out)
+}
 
 const PHOTO_EXT: &[&str] = &["jpg", "jpeg", "png"];
 const VIDEO_EXT: &[&str] = &["mp4"];
@@ -339,8 +369,9 @@ async fn read_whole(
     Ok(out)
 }
 
-/// `GET /api/ps4/captures/thumb?addr=&path=`: a screenshot to show small (the picture itself:
-/// the app scales it). Kept on this computer while the picture's size and time are unchanged.
+/// `GET /api/ps4/captures/thumb?addr=&path=`: a screenshot to show small: a JPEG at most 640
+/// pixels wide or high (the picture itself when it is that small already, or can't be read as a
+/// picture). Kept on this computer while the picture's size and time are unchanged.
 pub async fn thumb(State(st): State<AppState>, Query(q): Query<FileQuery>) -> Response {
     let Some(addr) = need_addr(q.addr) else {
         return missing_addr();
@@ -365,28 +396,57 @@ pub async fn thumb(State(st): State<AppState>, Query(q): Query<FileQuery>) -> Re
         );
     }
     let dir = cache_dir(&st);
-    let cached = dir.join(cache_name(&addr, &path, stat.size, stat.mtime));
-    let bytes = match std::fs::read(&cached) {
-        Ok(b) => b,
-        Err(_) => {
-            let b = match read_whole(&c, &addr, &path, stat.size).await {
-                Ok(b) => b,
-                Err(e) => return ava1_err(&e),
-            };
-            if std::fs::create_dir_all(&dir).is_ok() && std::fs::write(&cached, &b).is_ok() {
+    let name = cache_name(&addr, &path, stat.size, stat.mtime);
+    // The small one, made before; else the picture (kept whole by an older engine, and still
+    // for one that can't be made small), from which the small one is made now. A page of
+    // screenshots used to be a page of whole 4K pictures, each time it was opened on a phone.
+    let (cached, small_file) = (dir.join(&name), dir.join(format!("{name}.small.jpg")));
+    let answer = |ctype: &'static str, bytes: Vec<u8>| {
+        (
+            [
+                (header::CONTENT_TYPE, ctype),
+                (header::CACHE_CONTROL, "private, max-age=3600"),
+            ],
+            bytes,
+        )
+            .into_response()
+    };
+    if let Ok(b) = std::fs::read(&small_file) {
+        return answer("image/jpeg", b);
+    }
+    let (bytes, kept) = match std::fs::read(&cached) {
+        Ok(b) => (b, true),
+        Err(_) => match read_whole(&c, &addr, &path, stat.size).await {
+            Ok(b) => (b, false),
+            Err(e) => return ava1_err(&e),
+        },
+    };
+    let bytes = std::sync::Arc::new(bytes);
+    let small = {
+        let _turn = THUMBS_AT_ONCE.acquire().await;
+        let b = bytes.clone();
+        tokio::task::spawn_blocking(move || small_jpeg(&b))
+            .await
+            .ok()
+            .flatten()
+    };
+    let _ = std::fs::create_dir_all(&dir);
+    match small {
+        Some(small) => {
+            if std::fs::write(&small_file, &small).is_ok() {
+                let _ = std::fs::remove_file(&cached);
                 prune(&dir);
             }
-            b
+            answer("image/jpeg", small)
         }
-    };
-    (
-        [
-            (header::CONTENT_TYPE, content_type(&path)),
-            (header::CACHE_CONTROL, "private, max-age=3600"),
-        ],
-        bytes,
-    )
-        .into_response()
+        None => {
+            if !kept && std::fs::write(&cached, &*bytes).is_ok() {
+                prune(&dir);
+            }
+            let bytes = std::sync::Arc::try_unwrap(bytes).unwrap_or_else(|b| (*b).clone());
+            answer(content_type(&path), bytes)
+        }
+    }
 }
 
 #[cfg(test)]
@@ -433,6 +493,29 @@ mod tests {
             "Game"
         );
         assert_eq!(game_of(PHOTO_ROOT, "/user/av_contents/photo/a.jpg"), "");
+    }
+
+    #[test]
+    fn a_thumbnail_is_a_small_jpeg_of_the_picture() {
+        let big = image::DynamicImage::ImageRgb8(image::RgbImage::from_pixel(
+            1280,
+            720,
+            image::Rgb([40, 90, 200]),
+        ));
+        let mut png = Vec::new();
+        big.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+            .unwrap();
+        let small = small_jpeg(&png).unwrap();
+        assert!(small.starts_with(&[0xFF, 0xD8]), "a JPEG");
+        let back = image::load_from_memory(&small).unwrap();
+        assert_eq!((back.width(), back.height()), (640, 360));
+        // One that is small already, and what is no picture, stay as they are.
+        let tiny = image::DynamicImage::ImageRgb8(image::RgbImage::new(100, 60));
+        let mut png = Vec::new();
+        tiny.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+            .unwrap();
+        assert_eq!(small_jpeg(&png), None);
+        assert_eq!(small_jpeg(b"not a picture"), None);
     }
 
     #[test]

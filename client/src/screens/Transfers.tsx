@@ -7,7 +7,7 @@ import clsx from "clsx";
 import { ChevronsUp, Loader2, Pause, Play, RotateCcw, X } from "lucide-react";
 import type { Transfer } from "../api/engine";
 import { DiscardUnfinished } from "../components/DiscardUnfinished";
-import { Button, RateFigures, Spinner } from "../components";
+import { Button, ErrorCard, RateFigures, Spinner } from "../components";
 import { Card, PageHeader, StatusDot } from "../components/Card";
 import { ProgressBar } from "../components/ProgressBar";
 import { SpeedLimitCard } from "../components/SpeedLimitCard";
@@ -56,7 +56,7 @@ const PRESS_ICON: Record<TransferPress, ReactNode> = {
 
 export default function Transfers() {
   const tr = useTr();
-  const { state, cancel, retry, pause, resume, sendNow } = useTransfers();
+  const { state, cancel, retry, pause, resume, sendNow, refresh } = useTransfers();
   const consoles = useConsolesStore((s) => s.consoles);
   const items = orderTransfers(state.items);
   const sum = transfersSummary(state.items);
@@ -85,9 +85,7 @@ export default function Transfers() {
       <PageHeader title={tr("nav_transfers")} description={tr("transfers_intro")} />
 
       {state.pollError && (
-        <p role="alert" className="text-sm text-[var(--color-bad)]">
-          {plainText(tr, state.pollError)}
-        </p>
+        <ErrorCard words={plainText(tr, state.pollError)} onRetry={() => void refresh()} />
       )}
 
       {!state.loaded && (
@@ -149,7 +147,7 @@ export default function Transfers() {
           return (
             <li key={t.id} className="surface-panel flex flex-col gap-2 p-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-[1_1_12rem]">
                   <p className="truncate text-sm font-medium" dir="auto" title={t.src}>
                     {localBaseName(t.src)}
                   </p>

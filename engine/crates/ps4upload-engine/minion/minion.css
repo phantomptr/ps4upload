@@ -37,3 +37,8 @@ ul.list{margin:6px 0;padding:0 0 0 28px}
 .state-warn{color:#ffcf66}
 .state-unknown{color:#8fa3c4}
 .foot{max-width:1180px;margin:0 auto;padding:10px 24px 30px 24px;color:#8fa3c4;font-size:20px}
+/* Right to left (Arabic, Persian): the list's bullets and the gaps between buttons are on the
+   other side. Plain rules, for the PS4's old browser. */
+[dir=rtl] ul.list{padding:0 28px 0 0}
+[dir=rtl] .nav a{margin:0 0 8px 8px}
+[dir=rtl] .btn,[dir=rtl] button{margin:4px 0 4px 8px}

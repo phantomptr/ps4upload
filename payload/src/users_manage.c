@@ -169,6 +169,7 @@ static void profile_dir(const um_env_t *env, int32_t uid, char *out, size_t cap)
 static int copy_into(const char *src, const char *dir, const char *name) {
     char dst[600], tmp[620];
     int in, o, ok = 1;
+    size_t total = 0;
     char *buf;
     struct stat st;
     snprintf(dst, sizeof dst, "%s/%s", dir, name);
@@ -178,6 +179,10 @@ static int copy_into(const char *src, const char *dir, const char *name) {
     if (fstat(in, &st) != 0 || !S_ISREG(st.st_mode)) {
         close(in);
         return -2;
+    }
+    if (st.st_size > (off_t)UM_AVATAR_MAX) { /* no picture is this big: not onto the system drive */
+        close(in);
+        return -1;
     }
     (void)unlink(tmp);
     o = open(tmp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0644);
@@ -192,6 +197,10 @@ static int copy_into(const char *src, const char *dir, const char *name) {
         ssize_t n = read(in, buf, 65536), w = 0, done = 0;
         if (n < 0) ok = 0;
         if (n <= 0) break;
+        if ((total += (size_t)n) > UM_AVATAR_MAX) { /* it grew since the check */
+            ok = 0;
+            break;
+        }
         while (done < n && (w = write(o, buf + done, (size_t)(n - done))) > 0) done += w;
         if (done < n) {
             ok = 0;
@@ -293,9 +302,23 @@ static int avatar_read(const um_env_t *env, int32_t uid, const char *body, size_
     return 0;
 }
 
+/* `name` is one of the '/'-separated names in `list`. */
+static int in_list(const char *list, const char *name) {
+    size_t n = strlen(name);
+    const char *at = list;
+    while (*at) {
+        const char *end = strchr(at, '/');
+        size_t l = end ? (size_t)(end - at) : strlen(at);
+        if (l == n && memcmp(at, name, n) == 0) return 1;
+        at += l + (end ? 1 : 0);
+    }
+    return 0;
+}
+
 static int avatar_apply(const um_env_t *env, int32_t uid, const char *body, size_t len, char *out, size_t cap,
                         size_t *out_len) {
-    char dir[300], stage[300], p[600], remove[1024];
+    char dir[300], stage[300], p[600], remove[1024], only[1024];
+    int has_only;
     DIR *d;
     struct dirent *e;
     int copied = 0, removed = 0, failed = 0, rc;
@@ -303,6 +326,9 @@ static int avatar_apply(const um_env_t *env, int32_t uid, const char *body, size
     char *tok, *save = NULL;
     snprintf(stage, sizeof stage, "%s/0x%08X", env->stage_root, (unsigned)uid);
     if (apps_json_str(body, len, "remove", remove, sizeof remove) != 0) remove[0] = 0;
+    /* "files": the names this apply staged. A staged picture file not among them is left from an
+     * apply that did not finish: it is removed, never copied (an undo must not put it in place). */
+    has_only = apps_json_str(body, len, "files", only, sizeof only) == 0;
     /* Nothing staged is fine only for an undo that just removes names. */
     d = opendir(stage);
     if (!d && !remove[0]) return REFUSE("no_stage", 0);
@@ -312,6 +338,10 @@ static int avatar_apply(const um_env_t *env, int32_t uid, const char *body, size
     while (d && (e = readdir(d)) != NULL) {
         if (!um_avatar_name_ok(e->d_name)) continue;
         snprintf(p, sizeof p, "%s/%s", stage, e->d_name);
+        if (has_only && !in_list(only, e->d_name)) {
+            (void)unlink(p);
+            continue;
+        }
         rc = copy_into(p, dir, e->d_name);
         if (rc == 0) {
             copied++;
@@ -323,7 +353,7 @@ static int avatar_apply(const um_env_t *env, int32_t uid, const char *body, size
     if (d) closedir(d);
     /* Names the earlier set did not have (an undo of an apply): only avatar file names. */
     for (tok = strtok_r(remove, "/", &save); tok && !failed; tok = strtok_r(NULL, "/", &save)) {
-        if (!um_avatar_name_ok(tok)) continue;
+        if (!um_avatar_name_ok(tok) || strlen(tok) > 64) continue; /* a cut-off name is another file's */
         snprintf(p, sizeof p, "%s/%s", dir, tok);
         if (unlink(p) == 0) removed++;
         else if (errno != ENOENT) failed++;

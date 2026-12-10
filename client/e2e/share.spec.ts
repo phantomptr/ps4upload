@@ -59,7 +59,8 @@ async function setup(page: Page) {
     if (path === "/api/share" || path.startsWith("/api/share/s1")) return { body: state.share };
     if (path === "/api/share/receive") return { body: { id: "r1" } };
     if (path.endsWith("/use-save")) return { body: { ok: true, transfers: ["t1"] } };
-    if (path === "/api/share/receive/r1") return { body: state.rx };
+    // null: the engine was restarted and knows no receive any more.
+    if (path === "/api/share/receive/r1") return state.rx ? { body: state.rx } : { status: 404, body: { error: "no such receive" } };
     if (path.startsWith("/api/share/receive/r1")) return { body: { ok: true } };
     return undefined;
   });
@@ -176,4 +177,19 @@ test("a friend who asks after the panel was closed is answered on the Share scre
   await expect(page.getByTestId("open-shares")).toContainText("Alex asks for");
   await page.getByTestId("share-decline").click();
   await expect.poll(() => posts.at(-1)).toEqual(["/api/share/s1/decide", { request: 4, allow: false }]);
+});
+
+test("a receive the engine no longer knows goes back to the form and says why", async ({ page }) => {
+  const { errors, allow } = watchErrors(page);
+  allow(/status of 404/);
+  const { state } = await setup(page);
+  await openScreen(page, `/share?receive=${encodeURIComponent(LINK)}`, "Share");
+  await page.getByTestId("receive-open").click();
+  await expect(page.getByTestId("receive-offer")).toContainText("Sam shared Game One");
+  state.rx = null;
+  await expect(page.getByTestId("receive-error")).toHaveText("This receive is no longer running: the app's engine was restarted. Open the link again.");
+  // The form is back, ready to open the link again.
+  await expect(page.getByTestId("receive-open")).toBeVisible();
+  await expect(page.getByTestId("receive-offer")).toHaveCount(0);
+  expect(errors).toEqual([]);
 });

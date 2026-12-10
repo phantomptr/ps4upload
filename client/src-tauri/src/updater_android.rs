@@ -12,6 +12,21 @@ const MAX_APK: u64 = 300 * 1024 * 1024;
 const MAX_MANIFEST: u64 = 1024 * 1024;
 static DOWNLOAD: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
+/// At start: an update downloaded by an earlier run goes (it is installed by now, or was given
+/// up). Once a process: Android can run the app's setup again while this run's download waits
+/// for its install.
+pub fn sweep(app: &AppHandle) {
+    static SWEPT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if SWEPT.swap(true, std::sync::atomic::Ordering::Relaxed) {
+        return;
+    }
+    if let Ok(cache) = app.path().app_cache_dir() {
+        std::thread::spawn(move || {
+            let _ = std::fs::remove_dir_all(cache.join("updates"));
+        });
+    }
+}
+
 #[tauri::command]
 pub async fn download_apk(
     app: AppHandle,

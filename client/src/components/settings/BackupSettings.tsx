@@ -5,8 +5,8 @@ import { Card } from "../Card";
 import { Dialog } from "../Dialog";
 import { saveTextFile } from "../../lib/desktop";
 import { errorText } from "../../lib/errorText";
-import { safeGetItem, safeSetItem } from "../../lib/safeStorage";
-import { backupFileName, makeBackup, readBackup } from "../../lib/settingsBackup";
+import { safeGetItem, safeRemoveItem, safeSetItem } from "../../lib/safeStorage";
+import { applyBackup, backupFileName, makeBackup, readBackup } from "../../lib/settingsBackup";
 import { logAction } from "../../lib/appLog";
 import { useTr } from "../../state/lang";
 
@@ -16,7 +16,7 @@ type Note = { ok: boolean; text: string } | null;
 export function BackupSettings() {
   const tr = useTr();
   const [note, setNote] = useState<Note>(null);
-  const [pending, setPending] = useState<Record<string, string> | null>(null);
+  const [pending, setPending] = useState<{ items: Record<string, string>; reset: string[] } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const exportNow = async () => {
@@ -38,7 +38,7 @@ export function BackupSettings() {
     setNote(null);
     try {
       const r = readBackup(await file.text());
-      if (r.ok) setPending(r.items);
+      if (r.ok) setPending({ items: r.items, reset: r.reset });
       else setNote({ ok: false, text: tr(`backup_err_${r.reason}`) });
     } catch (e) {
       setNote({ ok: false, text: tr("backup_read_failed", { error: errorText(tr, e) }) });
@@ -47,7 +47,7 @@ export function BackupSettings() {
 
   const restore = () => {
     if (!pending) return;
-    for (const [k, v] of Object.entries(pending)) safeSetItem(k, v);
+    applyBackup(pending, safeSetItem, safeRemoveItem);
     logAction("settings restored from a backup");
     setPending(null);
     setNote({ ok: true, text: tr("backup_restored") });

@@ -35,8 +35,19 @@ export function parseMinion(v: unknown): MinionSettings {
  */
 export function minionAddress(s: MinionSettings, engineUrl: string = ENGINE_URL): string | null {
   if (!s.enabled) return null;
-  if (engineUrl !== LOCAL_ENGINE_URL && /^https?:\/\//.test(engineUrl)) return `${engineUrl}/minion`;
+  if (engineUrl !== LOCAL_ENGINE_URL && /^https?:\/\//.test(engineUrl) && !isThisComputerOnly(engineUrl)) return `${engineUrl}/minion`;
   return s.url;
+}
+
+/** An address only this computer can open (localhost, 127.x.x.x, ::1): the web UI opened on the
+ *  engine's own computer. The PS4 cannot use it, so the engine's network address is shown. */
+function isThisComputerOnly(url: string): boolean {
+  try {
+    const h = new URL(url).hostname.toLowerCase();
+    return h === "localhost" || h.endsWith(".localhost") || /^127\./.test(h) || h === "[::1]" || h === "::1";
+  } catch {
+    return false;
+  }
 }
 
 async function call(method: "GET" | "PUT", body?: unknown, baseUrl = ENGINE_URL): Promise<MinionSettings> {

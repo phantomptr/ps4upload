@@ -200,36 +200,6 @@ export interface GuestLink {
   rttMs: number | null;
 }
 
-/** A PS5 user signed in on the console (GET /api/join/profiles). */
-export interface ConsoleProfile {
-  id: number;
-  name: string;
-  /** The one in front on the TV (not always the host's: someone may have switched). */
-  foreground: boolean;
-}
-
-/** The user one player plays as, by their player number now. */
-export interface SeatProfile {
-  /** 2-4. */
-  player: number;
-  user: number;
-  name: string;
-  /** The user was in front when it was given (the helper needs to know). */
-  owner: boolean;
-}
-
-/** The PS5's signed-in users, the users the players have, and the host's own. */
-export interface ProfilesState {
-  users: ConsoleProfile[];
-  seats: SeatProfile[];
-  /** The helper's companion that seats players: "running", "starting", "no_bind", "unavailable",
-   *  "off", "old_helper", "unreachable"; null when not asked yet (Play Together closed). */
-  companion: string | null;
-  /** The host's own user as the host chose it before opening (POST /api/join/host_user); null:
-   *  not chosen (or an older engine). */
-  hostUser?: { id: number; name: string } | null;
-}
-
 /** An internet guest's connection the engine knows of, in the game or not (yet). */
 export interface NetPeer {
   gid: string;
@@ -749,29 +719,6 @@ function readNextProfile(v: unknown): { player: number; name: string } | null {
 }
 
 /** The ids the engine writes (unsigned 32-bit); anything else is no profile. */
-const userId = (v: unknown): number | null => {
-  const n = num(v);
-  return n != null && Number.isInteger(n) && n > 0 && n < 0xffffffff ? n : null;
-};
-
-/** GET /api/join/profiles, checked field by field. */
-export function readProfiles(v: unknown): ProfilesState {
-  const o = (v ?? {}) as Record<string, unknown>;
-  const users = (Array.isArray(o.users) ? o.users : [])
-    .filter((u): u is Record<string, unknown> => !!u && typeof u === "object" && userId(u.id) != null)
-    .map((u) => ({ id: userId(u.id)!, name: typeof u.name === "string" ? u.name : "", foreground: u.foreground === true }));
-  const seats = (Array.isArray(o.seats) ? o.seats : [])
-    .filter((s): s is Record<string, unknown> => !!s && typeof s === "object" && userId(s.user) != null)
-    .map((s) => ({
-      player: num(s.player) ?? 0,
-      user: userId(s.user)!,
-      name: typeof s.name === "string" ? s.name : "",
-      owner: s.owner === true,
-    }))
-    .filter((s) => s.player >= 2 && s.player <= 4);
-  return { users, seats, companion: str(o.companion), hostUser: readUserRef(o.host_user) };
-}
-
 /** `{id, name}` of a user as the engine names one, or null. */
 export function readUserRef(v: unknown): { id: number; name: string } | null {
   if (!v || typeof v !== "object") return null;
@@ -1119,19 +1066,9 @@ export const joinApi = {
     }
     return r;
   },
-  close: (addr: string) => whole("/api/join/close", addr),
-  /** Starts the host's stream again engine-side, exactly as the last session there (POST
-   *  /api/join/restart, 13.1.13); a page attaches to it. A refusal says why: `too_many`,
-   *  `running`, `no_start` / `no_keys` (the page starts it itself then), `engine` (an older engine
-   *  or no answer). */
-  restart: async (addr: string): Promise<{ error: string | null }> => {
-    try {
-      const r = await request("/api/join/restart", { addr });
-      return { error: r.ok ? null : errorOf(r.json) };
-    } catch {
-      return { error: "engine" };
-    }
-  },
+  /** Closes the room. While friends are playing the engine refuses (`friends_playing`) until the
+   *  person has said yes to ending their game: `confirmFriends` says they have. */
+  close: (addr: string, confirmFriends = false) => whole("/api/join/close", addr, confirmFriends ? { confirm_friends: true } : {}),
   /** The open invite (a new one when there is none or it expired); `renew` makes a new one
    *  even then, and the old link and code stop working (#657: without `new` the engine hands
    *  back the same invite, so "New link" changed nothing). */
@@ -1156,43 +1093,10 @@ export const joinApi = {
   },
   decide: (addr: string, id: number, allow: boolean) => change("/api/join/decide", addr, { id, allow }),
   kick: (addr: string, player: number) => change("/api/join/kick", addr, { player }),
-  /** Gives one player a PS5 user (POST /api/join/assign); a refusal says why (`signed_out`,
-   *  `host_user`, `host_unknown`, `in_use`, `not_waiting`, `no_guest`). */
-  assign: (addr: string, id: number, user: number) => changeOrWhy("/api/join/assign", addr, { id, user }),
-  /** Takes one player's controller back (POST /api/join/take_back): they stay and can watch. */
-  takeBack: (addr: string, id: number) => changeOrWhy("/api/join/take_back", addr, { id }),
-  /** Gives it back (POST /api/join/give_back): the PS5's picker shows again, or they are seated in
-   *  their user. */
-  giveBack: (addr: string, id: number) => changeOrWhy("/api/join/give_back", addr, { id }),
-  /** Every player's controller back (POST /api/join/take_back_all). */
-  takeBackAll: (addr: string) => changeOrWhy("/api/join/take_back_all", addr, {}),
-  /** Another turn on the PS5's picker for a player whose turn ran out (POST /api/join/retry_pick). */
-  retryPick: (addr: string, id: number) => changeOrWhy("/api/join/retry_pick", addr, { id }),
-  /** The host's own user (Player 1), before the room opens (POST /api/join/host_user); 409
-   *  `open` while a room is open. */
-  hostUser: async (addr: string, user: number): Promise<{ error: string | null }> => {
-    try {
-      const r = await request("/api/join/host_user", { addr, user });
-      return { error: r.ok ? null : errorOf(r.json) };
-    } catch {
-      return { error: "engine" };
-    }
-  },
   settings: (addr: string, s: { block_system_buttons?: boolean; max_players?: number; stream_seat?: boolean }) =>
     change("/api/join/settings", addr, s),
   /** Internet invite settings; a refusal says which (`hub_url`, `stun`). */
   netSettings: (addr: string, s: NetSettingsBody) => changeOrWhy("/api/join/settings", addr, s),
-  /** The PS5's signed-in users, the players' users and the host's own; null when the engine or
-   *  the console didn't answer (or an engine from before it). Asking also tells the engine when a
-   *  player's user signed out. */
-  profiles: async (addr: string): Promise<ProfilesState | null> => {
-    try {
-      const r = await request(`/api/join/profiles?addr=${encodeURIComponent(addr)}`);
-      return r.ok ? readProfiles(r.json) : null;
-    } catch {
-      return null;
-    }
-  },
 };
 
 /** How often, and for how long, the panel asks again while the host's stream is starting. */

@@ -445,6 +445,9 @@ pub(crate) mod testing {
         async fn put_bytes(&self, p: &str, data: &[u8]) -> Result<(), RemoteError> {
             self.0.put_bytes(p, data).await
         }
+        async fn put_file(&self, p: &str, local: &std::path::Path) -> Result<u64, RemoteError> {
+            self.0.put_file(p, local).await
+        }
         async fn remove_file(&self, p: &str) -> Result<(), RemoteError> {
             self.0.remove_file(p).await
         }

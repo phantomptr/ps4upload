@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { create } from "zustand";
 import { EngineError, sendPayloadFile } from "../../api/engine";
 import { logAction } from "../../lib/appLog";
 import { errorText, withDetails } from "../../lib/errorText";
@@ -36,38 +36,46 @@ function sendError(tr: Translator, e: unknown, port: number): string {
   return errorText(tr, e);
 }
 
+/** The file being sent to each PS4 now. Kept here, not in the screen: a send (a playlist's too)
+ *  goes on when the Payloads screen is left, and the screen shows it again on return. */
+const useSending = create<{ byAddr: Record<string, string> }>(() => ({ byAddr: {} }));
+
+/** Sends one payload file to the PS4's loader on `port`; null when another send to that PS4 runs.
+ *  `once`: a copy made for this one send (a file picked in a browser), not kept in the recent list. */
+export async function sendPayload(tr: Translator, addr: string, port: number, path: string, once = false): Promise<SendResult | null> {
+  if (useSending.getState().byAddr[addr]) return null;
+  useSending.setState((s) => ({ byAddr: { ...s.byAddr, [addr]: path } }));
+  const { record } = usePayloadsStore.getState();
+  logAction(`payload: send ${fileName(path)} to port ${port}`);
+  const entry: RecentPayload = { path, lastSent: Date.now(), port };
+  // A file picked on a phone was copied into the app for this one send: the copy goes after it,
+  // so it is not kept in the recent list (sending it again means picking it again).
+  const listed = !once && !isPhoneCopy(path);
+  try {
+    const sent = await track("payload", fileName(path), { addr, detail: String(port) }, () =>
+      sendPayloadFile(addr, path, port),
+    );
+    if (listed) record({ ...entry, ok: true, bytes: sent.bytes });
+    return { ok: true, text: tr("payloads_sent", { size: formatBytes(sent.bytes), port: sent.port }) };
+  } catch (e) {
+    const text = sendError(tr, e, port);
+    if (listed) record({ ...entry, ok: false, error: text });
+    return { ok: false, text };
+  } finally {
+    useSending.setState((s) => {
+      const byAddr = { ...s.byAddr };
+      delete byAddr[addr];
+      return { byAddr };
+    });
+    releaseCopy(path);
+  }
+}
+
 /** Sending a payload file to the PS4's loader: one at a time, on the port saved for that PS4. */
 export function usePayloadSend(addr: string | null): PayloadSend {
   const tr = useTr();
   const port = usePayloadsStore((s) => (addr ? s.ports[addr] : undefined) ?? ELF_LOADER_PORT);
-  const record = usePayloadsStore((s) => s.record);
-  const [sending, setSending] = useState<string | null>(null);
-  const busy = useRef(false);
-
-  const send = async (path: string, once = false): Promise<SendResult | null> => {
-    if (!addr || busy.current) return null;
-    busy.current = true;
-    setSending(path);
-    logAction(`payload: send ${fileName(path)} to port ${port}`);
-    const entry: RecentPayload = { path, lastSent: Date.now(), port };
-    // A file picked on a phone was copied into the app for this one send: the copy goes after it,
-    // so it is not kept in the recent list (sending it again means picking it again).
-    const listed = !once && !isPhoneCopy(path);
-    try {
-      const sent = await track("payload", fileName(path), { addr, detail: String(port) }, () =>
-        sendPayloadFile(addr, path, port),
-      );
-      if (listed) record({ ...entry, ok: true, bytes: sent.bytes });
-      return { ok: true, text: tr("payloads_sent", { size: formatBytes(sent.bytes), port: sent.port }) };
-    } catch (e) {
-      const text = sendError(tr, e, port);
-      if (listed) record({ ...entry, ok: false, error: text });
-      return { ok: false, text };
-    } finally {
-      busy.current = false;
-      setSending(null);
-      releaseCopy(path);
-    }
-  };
+  const sending = useSending((s) => (addr ? s.byAddr[addr] : undefined) ?? null);
+  const send = async (path: string, once = false): Promise<SendResult | null> => (addr ? sendPayload(tr, addr, port, path, once) : null);
   return { port, sending, send };
 }

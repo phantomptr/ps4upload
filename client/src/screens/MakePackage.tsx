@@ -21,7 +21,7 @@ import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
 import { ProgressBar } from "../components/ProgressBar";
 import { logAction } from "../lib/appLog";
-import { isDesktopApp, pickFolder, pickPackages, showInFolder } from "../lib/desktop";
+import { isDesktopApp, pickFolder, pickPackages, canShowInFolder, showInFolder } from "../lib/desktop";
 import { errorText, withDetails } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
 import { kindKey } from "../lib/library";
@@ -501,7 +501,7 @@ function BuildCard({ build: b, onStop }: { build: PackageBuild; onStop: () => vo
               {tr("mkpkg_done", { path: b.output, size: formatBytes(b.size ?? 0) })}
             </p>
             <p className="text-[var(--color-muted)]">{tr("mkpkg_install_hint")}</p>
-            {isDesktopApp() && (
+            {canShowInFolder() && (
               <div>
                 <Button onClick={() => void showInFolder(b.output).catch(() => undefined)}>
                   <FolderOpen className="h-4 w-4" aria-hidden />

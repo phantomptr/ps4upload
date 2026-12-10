@@ -92,6 +92,9 @@ pub fn record(lv: Lv, cat: &str, msg: &str) {
             line.ts, line.level, line.source, line.message
         );
         if sink.size + text.len() as u64 > FILE_MAX {
+            // Closed first: Windows does not rename a file that is open, and the old log was
+            // then emptied instead of kept.
+            sink.file = None;
             let _ = std::fs::rename(&sink.path, sink.path.with_extension("log.old"));
             sink.file = std::fs::File::create(&sink.path).ok();
             sink.size = 0;

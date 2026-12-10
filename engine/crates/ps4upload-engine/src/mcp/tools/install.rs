@@ -30,7 +30,7 @@ pub(super) fn tools() -> Vec<ToolDef> {
                           Give either `src`, a .pkg on the computer the engine runs on, which the \
                           PS4 downloads from the engine as it installs (a remote://<source id>/... \
                           path of a saved source works too, see sources_list, and so does an \
-                          http(s) link, which the PS4 downloads from itself); or `path`, a .pkg \
+                          http(s) link, which the PS4 downloads itself: one it can reach, never localhost); or `path`, a .pkg \
                           already on the PS4. Answers with a `task`: install_wait follows it. An installed \
                           package is refused with code 0x80990088.",
             kind: Kind::Write { idempotent: false },

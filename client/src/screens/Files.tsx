@@ -82,8 +82,10 @@ import {
   pickFiles,
   pickFolder,
   pickSavePath,
+  canShowInFolder,
   showInFolder,
 } from "../lib/desktop";
+import { useEdgeFade } from "../lib/edgeFade";
 import { errorText, failedWith, needsConnection, withDetails } from "../lib/errorText";
 import { formatBytes, percent } from "../lib/format";
 import { isPhoneApp, releaseAfterTransfer, releaseCopy } from "../lib/pickedFiles";
@@ -309,22 +311,28 @@ function Browser({ addr }: { addr: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asked]);
 
+  // Each read of a folder has a number, and only the newest one is shown: two reads of one folder
+  // (Refresh while the first is on its way, a reload after a delete, a switch to another PS4 in
+  // the same folder) can answer out of order, and the older answer must not replace the newer.
+  const loadSeq = useRef(0);
   const load = useCallback(
     async (p: string) => {
+      const seq = ++loadSeq.current;
+      const current = () => loadSeq.current === seq && pathRef.current === p;
       setListing({ state: "loading" });
       try {
         const res = await listDir(addr, p, 0, PAGE);
-        if (pathRef.current !== p) return;
+        if (!current()) return;
         setListing({ state: "ok", entries: res.entries, more: res.more, loadingMore: false });
       } catch (e) {
-        if (pathRef.current !== p) return;
+        if (!current()) return;
         setListing({ state: "error", error: e, connection: needsConnection(e) });
       }
       try {
         const fs = await freeSpace(addr, p);
-        if (pathRef.current === p) setSpace(fs.total > 0 ? fs : null);
+        if (current()) setSpace(fs.total > 0 ? fs : null);
       } catch {
-        if (pathRef.current === p) setSpace(null);
+        if (current()) setSpace(null);
       }
     },
     [addr],
@@ -338,12 +346,16 @@ function Browser({ addr }: { addr: string }) {
     if (listing.state !== "ok") return;
     const p = path;
     const have = listing.entries;
+    // A next page belongs to the read it continues: after a refresh it would be added twice.
+    const seq = loadSeq.current;
+    const current = () => loadSeq.current === seq && pathRef.current === p;
     setListing({ ...listing, loadingMore: true });
     try {
       const res = await listDir(addr, p, have.length, PAGE);
-      if (pathRef.current !== p) return;
+      if (!current()) return;
       setListing({ state: "ok", entries: [...have, ...res.entries], more: res.more, loadingMore: false });
     } catch (e) {
+      if (!current()) return;
       setListing({ state: "ok", entries: have, more: true, loadingMore: false });
       setNotice({ tone: "bad", text: errorText(tr, e) });
     }
@@ -366,6 +378,8 @@ function Browser({ addr }: { addr: string }) {
           details: clashes.map(localBaseName),
           confirmLabel: tr("upload_replace"),
           cancelLabel: tr("upload_skip_these"),
+          // Replacing overwrites what is on the PS4: the red button, and Enter lands on Skip.
+          danger: true,
         });
         if (!replace) {
           sources = all.filter((src) => !clashes.includes(src));
@@ -929,6 +943,11 @@ function Browser({ addr }: { addr: string }) {
     return formatDate(mtime * 1000, "datetime", lang);
   };
 
+  // On a phone the toolbar is one sideways-scrolling row: its cut edge fades, so the half button
+  // there reads as "more this way".
+  const toolbarRef = useRef<HTMLDivElement | null>(null);
+  useEdgeFade(toolbarRef, `${listing.state}:${lang}`);
+
   const ps4Pane = (
     <div className="relative flex flex-col gap-4">
       {confirmDialog}
@@ -940,7 +959,7 @@ function Browser({ addr }: { addr: string }) {
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-2 max-md:-mx-1 max-md:flex-nowrap max-md:overflow-x-auto max-md:px-1 max-md:pb-1 [&>*]:shrink-0" role="toolbar" aria-label={tr("files_toolbar")}>
+      <div ref={toolbarRef} className="fade-x flex flex-wrap items-center gap-2 max-md:-mx-1 max-md:flex-nowrap max-md:overflow-x-auto max-md:px-1 max-md:pb-1 [&>*]:shrink-0" role="toolbar" aria-label={tr("files_toolbar")}>
         {!phone && (
           <button
             type="button"
@@ -1209,7 +1228,7 @@ function Browser({ addr }: { addr: string }) {
                 )}
               </span>
               <span className="flex gap-2">
-                {download.finished && !download.error && (
+                {download.finished && !download.error && canShowInFolder() && (
                   <Button variant="ghost" onClick={() => void showInFolder(download.path).catch(() => undefined)}>
                     {tr("show_in_folder")}
                   </Button>
@@ -1299,8 +1318,8 @@ function Browser({ addr }: { addr: string }) {
               onChange={() => setSelected(allSelected ? new Set() : new Set(names))}
               aria-label={tr("files_select_all")}
             />
-            <span className="min-w-0 flex-1">{tr("files_items_count", { count: entries.length })}</span>
-            <span className="flex flex-wrap items-center gap-1.5">
+            <span className="shrink-0 whitespace-nowrap">{tr("files_items_count", { count: entries.length })}</span>
+            <span className="ms-auto flex flex-wrap items-center gap-1.5">
               <SortHeader label={tr("files_col_name")} col="name" sort={sort} onSort={changeSort} />
               <SortHeader label={tr("files_col_size")} col="size" sort={sort} onSort={changeSort} />
               <SortHeader label={tr("files_col_date")} col="date" sort={sort} onSort={changeSort} />
@@ -1308,7 +1327,9 @@ function Browser({ addr }: { addr: string }) {
           </div>
         )}
         {listing.state === "ok" && entries.length > 0 && (
-          <ul className="flex flex-col gap-1.5">
+          // What a row shows goes by the list's own width (@container), not the window's: beside
+          // the sidebar in a narrow window the list is as narrow as a phone's.
+          <ul className="@container flex flex-col gap-1.5">
             {entries.map((e) => {
               const full = join(path, e.name);
               const Icon = e.kind === "dir" ? Folder : e.kind === "link" ? Link2 : FileIcon;
@@ -1346,36 +1367,38 @@ function Browser({ addr }: { addr: string }) {
                     )}
                     aria-hidden
                   />
+                  {/* A narrow list has room for two lines of a name, and no room to tell
+                      "CUSA12345-Long…" from the next one in one. */}
                   <div className="min-w-0 flex-1">
                     {opens ? (
                       <button
                         type="button"
                         onClick={() => setPath(full)}
-                        className="block max-w-full truncate text-start text-sm font-medium hover:underline"
+                        className="block max-w-full truncate text-start text-sm font-medium hover:underline @max-md:line-clamp-2 @max-md:whitespace-normal @max-md:[overflow-wrap:anywhere]"
                         dir="auto"
                       >
                         {e.name}
                       </button>
                     ) : (
-                      <span className="block truncate text-sm" dir="auto">
+                      <span className="block truncate text-sm @max-md:line-clamp-2 @max-md:whitespace-normal @max-md:[overflow-wrap:anywhere]" dir="auto">
                         {e.name}
                       </span>
                     )}
-                    <span className="block text-xs text-[var(--color-muted)] sm:hidden">
+                    <span className="block text-xs text-[var(--color-muted)] @md:hidden">
                       {sizeText(e)}
                     </span>
                   </div>
-                  <span className="w-24 shrink-0 text-end text-xs text-[var(--color-muted)] max-sm:hidden" dir="ltr">
+                  <span className="w-24 shrink-0 text-end text-xs text-[var(--color-muted)] @max-md:hidden" dir="ltr">
                     {sizeText(e)}
                   </span>
-                  <span className="w-44 shrink-0 truncate text-xs text-[var(--color-muted)] max-md:hidden">
+                  <span className="w-44 shrink-0 truncate text-xs text-[var(--color-muted)] @max-2xl:hidden">
                     {dateFmt(e.mtime)}
                   </span>
-                  <div className="flex w-20 shrink-0 items-center justify-end">
+                  <div className="flex w-20 shrink-0 items-center justify-end @max-md:w-auto">
                     {e.kind === "file" && /\.zip$/i.test(e.name) && (
                       <Button
                         variant="ghost"
-                        className="px-2 max-sm:hidden"
+                        className="px-2 @max-md:hidden"
                         onClick={() => setAsk({ kind: "unzip", entry: e })}
                         disabled={!!fileJob}
                         aria-label={tr("unzip_name", { name: e.name })}
@@ -1387,7 +1410,7 @@ function Browser({ addr }: { addr: string }) {
                     {e.kind === "file" && isPackagePath(e.name) && (
                       <Button
                         variant="ghost"
-                        className="px-2 max-sm:hidden"
+                        className="px-2 @max-md:hidden"
                         onClick={() => {
                           addInstall(addr, "console", [full]);
                           setNotice({ tone: "good", text: tr("install_added_name", { name: e.name }), toInstall: true });

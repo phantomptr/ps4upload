@@ -950,26 +950,48 @@ pub(crate) fn outside_shared(ip: IpAddr) -> bool {
 
 static NET: Mutex<Option<Arc<Net>>> = Mutex::new(None);
 
-/// Every port a driver started on in this process (the tests'). The driver runs in the runtime
-/// of the test that started it and a new one starts when that test ends, so [`NET_PORT`] read
-/// once is not always the port of the driver that mapped a test's room: a test telling the
-/// driver's mappings from others' checks against all of them.
+/// Every port a driver started on in this process (the tests'): a test telling the driver's
+/// mappings from others' checks against all of them.
 #[cfg(test)]
 pub(crate) static TEST_DRIVER_PORTS: Mutex<Vec<u16>> = Mutex::new(Vec::new());
 
+/// One start at a time: two first uses at once (a room opening while a share does) each bound
+/// their sockets, and the one that lost had already written its port to [`NET_PORT`], so the
+/// room's card and the router's mapping named a port nothing listened on.
+static NET_STARTING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+/// The tests' driver runs here, not in the runtime of the test that first used it: that runtime
+/// ends with its test, and the driver with it, under any other test using it at that moment (its
+/// room and peers gone, its next command refused).
+#[cfg(test)]
+fn test_runtime() -> &'static tokio::runtime::Runtime {
+    static RT: std::sync::OnceLock<tokio::runtime::Runtime> = std::sync::OnceLock::new();
+    RT.get_or_init(|| {
+        tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(2)
+            .thread_name("test-net-driver")
+            .enable_all()
+            .build()
+            .expect("the tests' driver runtime")
+    })
+}
+
 /// The driver, started on first use (in a Tokio runtime). None when no socket could be opened.
-/// A driver whose task ended (its runtime shut down: each test has its own) is started again.
+/// A driver whose task ended is started again.
 pub(crate) async fn net() -> Option<Arc<Net>> {
     let alive = |n: &Option<Arc<Net>>| n.clone().filter(|n| !n.cmd.is_closed());
     if let Some(n) = alive(&NET.lock().unwrap_or_else(|e| e.into_inner())) {
         return Some(n);
     }
-    let n = start().await?;
-    let mut g = NET.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some(other) = alive(&g) {
-        return Some(other); // another start won; this one's sockets close with its task
+    let _one = NET_STARTING.lock().await;
+    if let Some(n) = alive(&NET.lock().unwrap_or_else(|e| e.into_inner())) {
+        return Some(n);
     }
-    *g = Some(n.clone());
+    #[cfg(test)]
+    let n = test_runtime().spawn(start()).await.ok()??;
+    #[cfg(not(test))]
+    let n = start().await?;
+    *NET.lock().unwrap_or_else(|e| e.into_inner()) = Some(n.clone());
     Some(n)
 }
 
@@ -1298,6 +1320,8 @@ struct Peer {
     /// The kinds of candidates the guest gave (counts only), and its own word for its network
     /// when its offer carried one: what a connection that could not be made is explained with.
     remote: netcheck::Kinds,
+    /// How many addresses of its own it has given ([`MAX_REMOTE_CANDIDATES`]).
+    remote_given: usize,
     guest_tier: netcheck::Tier,
     /// The video track may be used (a Play Together room, the host's setting on).
     track_ok: bool,
@@ -1308,6 +1332,63 @@ struct Peer {
 }
 
 static NEXT_PEER: AtomicU64 = AtomicU64::new(1);
+
+/// The most addresses one guest may name for itself (in its offer and after it). A browser gives
+/// a dozen or so; each one is an address this engine sends connection checks to.
+const MAX_REMOTE_CANDIDATES: usize = 32;
+
+/// An address a guest may name for itself: one a guest's device can have. Not this computer's own
+/// loopback (unless the engine's sockets are there: a guest on this very computer, the tests),
+/// not a multicast or broadcast address, not "this network" (0.0.0.0/8). A guest on the home
+/// network has a private address, so those are taken: the connection checks ICE sends there are
+/// what a direct connection needs, and nothing else is sent to an address a guest names.
+fn guest_address_ok(ip: IpAddr, own_loopback: bool) -> bool {
+    let ip = match ip {
+        IpAddr::V6(v6) => v6.to_ipv4_mapped().map(IpAddr::V4).unwrap_or(ip),
+        v4 => v4,
+    };
+    if ip.is_unspecified() || ip.is_multicast() {
+        return false;
+    }
+    if ip.is_loopback() {
+        return own_loopback;
+    }
+    match ip {
+        IpAddr::V4(v) => !v.is_broadcast() && v.octets()[0] != 0,
+        IpAddr::V6(_) => true,
+    }
+}
+
+/// The address of a candidate line (`candidate:1 1 udp 2113937151 192.0.2.7 50000 typ host`),
+/// when it is written as one (a browser's hidden `.local` name is not).
+fn candidate_line_ip(line: &str) -> Option<IpAddr> {
+    let l = line.trim();
+    let l = l.strip_prefix("a=").unwrap_or(l);
+    l.strip_prefix("candidate:")?
+        .split_ascii_whitespace()
+        .nth(4)?
+        .parse()
+        .ok()
+}
+
+/// An offer without the candidate lines this engine does not send to ([`guest_address_ok`], and
+/// any past [`MAX_REMOTE_CANDIDATES`]), and how many it keeps.
+fn offer_without_refused_candidates(sdp: &str, own_loopback: bool) -> (String, usize) {
+    let mut kept = 0;
+    let mut out = String::with_capacity(sdp.len());
+    for line in sdp.split_inclusive('\n') {
+        let l = line.trim();
+        if l.starts_with("a=candidate:") {
+            let ok = candidate_line_ip(l).is_none_or(|ip| guest_address_ok(ip, own_loopback));
+            if !ok || kept >= MAX_REMOTE_CANDIDATES {
+                continue;
+            }
+            kept += 1;
+        }
+        out.push_str(line);
+    }
+    (out, kept)
+}
 
 /// Whether one more home-network join, from `from`, has a place beside the ones `now` there.
 fn home_place(now: impl Iterator<Item = Option<IpAddr>>, from: Option<IpAddr>) -> bool {
@@ -1544,6 +1625,12 @@ impl Driver {
         }
     }
 
+    /// The engine's sockets are on this computer's loopback (the tests'): only then can a guest be
+    /// at a loopback address.
+    fn own_loopback(&self) -> bool {
+        self.socks.iter().any(|s| s.addr.ip().is_loopback())
+    }
+
     /// The kinds of candidates this engine gives a guest now (counts only).
     fn local_kinds(&self) -> netcheck::Kinds {
         let mut k = netcheck::Kinds::default();
@@ -1693,12 +1780,21 @@ impl Driver {
                 if c.is_empty() || c.contains(".local ") {
                     return;
                 }
+                let own_loopback = self.own_loopback();
                 if let (Some(p), Ok(cand)) = (
                     self.peers.iter_mut().find(|p| {
                         p.info.room == room && p.info.gid == gid && p.closing_at.is_none()
                     }),
                     Candidate::from_sdp_string(c),
                 ) {
+                    // An address no guest's device has, or one more than any guest's has: not
+                    // sent to (the guest decides what is written here).
+                    if !guest_address_ok(cand.addr().ip(), own_loopback)
+                        || p.remote_given >= MAX_REMOTE_CANDIDATES
+                    {
+                        return;
+                    }
+                    p.remote_given += 1;
                     // Both families: a guest's public IPv6 address is how two homes behind
                     // their providers' shared IPv4 (CGNAT) still meet directly.
                     p.rtc.add_remote_candidate(cand);
@@ -1834,7 +1930,8 @@ impl Driver {
             bye("offer");
             return;
         };
-        let Ok(offer) = SdpOffer::from_sdp_string(&sdp) else {
+        let (taken, remote_given) = offer_without_refused_candidates(&sdp, self.own_loopback());
+        let Ok(offer) = SdpOffer::from_sdp_string(&taken) else {
             bye("offer");
             return;
         };
@@ -1898,6 +1995,7 @@ impl Driver {
             closing_at: None,
             last_src: None,
             remote: netcheck::Kinds::of_sdp(&sdp),
+            remote_given,
             guest_tier: netcheck::Tier::Unknown,
             track_ok: track,
             video: None,
@@ -3446,6 +3544,93 @@ mod track_tests {
 #[cfg(test)]
 mod home_tests {
     use super::*;
+
+    /// A guest names the addresses this engine sends its connection checks to. Its own device's
+    /// are taken (public, the home network's, a tailnet's); this computer's loopback, multicast
+    /// and broadcast addresses are not, and no more than a device has.
+    #[test]
+    fn a_guest_names_only_addresses_a_device_can_have() {
+        let ip = |s: &str| s.parse::<IpAddr>().unwrap();
+        for ok in [
+            "203.0.113.9",
+            "192.168.1.20",
+            "10.0.0.7",
+            "100.101.1.2",
+            "2001:db8::7",
+            "fd00::7",
+        ] {
+            assert!(guest_address_ok(ip(ok), false), "{ok}");
+        }
+        for no in [
+            "127.0.0.1",
+            "127.8.8.8",
+            "::1",
+            "::ffff:127.0.0.1",
+            "0.0.0.0",
+            "0.1.2.3",
+            "::",
+            "224.0.0.251",
+            "239.255.255.250",
+            "255.255.255.255",
+            "ff02::fb",
+        ] {
+            assert!(!guest_address_ok(ip(no), false), "{no}");
+        }
+        // The engine's own sockets on loopback (a guest on this computer): loopback only.
+        assert!(guest_address_ok(ip("127.0.0.1"), true));
+        assert!(guest_address_ok(ip("::1"), true));
+        assert!(!guest_address_ok(ip("239.255.255.250"), true));
+
+        let line = |a: &str, n: usize| {
+            format!("a=candidate:{n} 1 udp 2113937151 {a} 5{n:04} typ host\r\n")
+        };
+        let mut sdp = String::from("v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n");
+        sdp += &line("192.168.1.20", 1);
+        sdp += &line("127.0.0.1", 2);
+        sdp += &line("239.255.255.250", 3);
+        sdp += &line("abcd-1234.local", 4);
+        sdp += "a=mid:0\r\n";
+        let (out, kept) = offer_without_refused_candidates(&sdp, false);
+        assert_eq!(kept, 2, "{out}");
+        assert!(
+            out.contains("192.168.1.20") && out.contains("abcd-1234.local"),
+            "{out}"
+        );
+        assert!(
+            !out.contains("127.0.0.1") && !out.contains("239.255"),
+            "{out}"
+        );
+        assert!(
+            out.starts_with("v=0\r\nm=application") && out.ends_with("a=mid:0\r\n"),
+            "{out}"
+        );
+        // On loopback the loopback one stays.
+        assert_eq!(offer_without_refused_candidates(&sdp, true).1, 3);
+        // An offer naming hundreds of addresses keeps a device's worth.
+        let many: String = (0..300)
+            .map(|n| line(&format!("203.0.113.{}", n % 250 + 1), n))
+            .collect();
+        let (out, kept) = offer_without_refused_candidates(&many, false);
+        assert_eq!(kept, MAX_REMOTE_CANDIDATES);
+        assert_eq!(out.lines().count(), MAX_REMOTE_CANDIDATES);
+    }
+
+    /// A test's runtime ends with the test. The driver it used goes on for the tests still using
+    /// it: one that ended there refused another test's next command (a full run failed so, once).
+    #[test]
+    fn the_driver_outlives_the_runtime_of_the_test_that_used_it() {
+        let rt = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(1)
+            .enable_all()
+            .build()
+            .unwrap();
+        let n = rt.block_on(net()).expect("a driver on loopback");
+        let again = rt.block_on(net()).unwrap();
+        assert!(Arc::ptr_eq(&n, &again), "one driver, however often asked");
+        drop(rt);
+        assert!(!n.cmd.is_closed(), "the driver ended with the runtime");
+        assert!(n.cmd.send(Cmd::RoomClose("no-such-room".into())).is_ok());
+    }
 
     #[test]
     fn home_joins_leave_places_for_invited_guests_and_for_each_other() {

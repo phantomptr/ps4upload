@@ -264,6 +264,28 @@ fn write_manifest(
     )
 }
 
+/// The `backup.json` of saves copied from the PS4 `from` for the PS4 `to`, whose user folders
+/// the copy now has: `console` is the PS4 it restores to, as for every backup.
+fn copied_manifest(
+    folder: &Path,
+    tid: &str,
+    to: &str,
+    from: &str,
+    stamp: &str,
+) -> std::io::Result<()> {
+    let manifest = json!({
+        "title_id": tid,
+        "console": to,
+        "copied_from": from,
+        "created": stamp,
+        "note": "Saves copied from another PS4, under this PS4's users.",
+    });
+    crate::settings_store::write_atomic(
+        &folder.join("backup.json"),
+        &serde_json::to_vec_pretty(&manifest)?,
+    )
+}
+
 #[derive(Deserialize)]
 pub struct ImportBody {
     #[serde(alias = "host", alias = "console")]
@@ -325,11 +347,18 @@ pub async fn import(State(st): State<AppState>, Json(b): Json<ImportBody>) -> Re
         );
     };
     let stamp = chrono_like_stamp();
-    let folder = saves_base(&st).join(&tid).join(format!("{stamp}-from-usb"));
-    let dir = folder.join(&to_user);
-    if let Err(e) = std::fs::create_dir_all(&dir) {
-        return api_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", e.to_string());
-    }
+    // Its own folder: a second set read in the same second (another account's saves of the same
+    // game) once went into the first one's, and when a name met, removed it under its restore.
+    let made =
+        crate::saves::claim_folder(&saves_base(&st).join(&tid), &format!("{stamp}-from-usb"))
+            .and_then(|folder| {
+                let dir = folder.join(&to_user);
+                std::fs::create_dir(&dir).map(|()| (folder, dir))
+            });
+    let (folder, dir) = match made {
+        Ok(x) => x,
+        Err(e) => return api_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", e.to_string()),
+    };
     // On the drive the image has no sdimg_ prefix; in a backup folder (and on the console) it does.
     for s in &set.saves {
         for (from_name, to_name) in [
@@ -350,6 +379,7 @@ pub async fn import(State(st): State<AppState>, Json(b): Json<ImportBody>) -> Re
         &stamp,
         "Read from a USB drive's PS4/SAVEDATA.",
     ) {
+        let _ = std::fs::remove_dir_all(&folder);
         return api_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", e.to_string());
     }
     ps4upload_core::clog!(
@@ -357,7 +387,15 @@ pub async fn import(State(st): State<AppState>, Json(b): Json<ImportBody>) -> Re
         "saves",
         "usb import {tid} {account} -> {to_user} from {usb}"
     );
-    restore(
+    restore_copy(st, addr, tid, folder).await
+}
+
+/// Restores `folder`, a copy made only for this restore. When nothing is restored (a game runs,
+/// the PS4 went away), the copy does not stay among the save backups: it looked like a backup of
+/// this PS4's own saves, one more for each try.
+async fn restore_copy(st: AppState, addr: String, tid: String, folder: PathBuf) -> Response {
+    let transfers = st.transfers.clone();
+    let r = restore(
         State(st),
         Json(RestoreBody {
             addr: Some(addr),
@@ -365,7 +403,11 @@ pub async fn import(State(st): State<AppState>, Json(b): Json<ImportBody>) -> Re
             folder: Some(folder.display().to_string()),
         }),
     )
-    .await
+    .await;
+    if !r.status().is_success() {
+        crate::saves::drop_unused_copy(&transfers, &folder);
+    }
+    r
 }
 
 #[derive(Deserialize)]
@@ -426,6 +468,7 @@ pub async fn export(State(st): State<AppState>, Json(b): Json<ExportBody>) -> Re
     }
     let mut ids = Vec::new();
     let mut skipped = Vec::new();
+    let mut outs = Vec::new();
     for t in &titles {
         let Some(account) = users
             .iter()
@@ -439,19 +482,30 @@ pub async fn export(State(st): State<AppState>, Json(b): Json<ExportBody>) -> Re
         };
         // On the drive the image is named without its sdimg_ prefix: a copy under that name.
         let out = folder.join(format!("{}-usb", t.user));
-        if std::fs::create_dir_all(&out).is_err() {
-            continue;
-        }
-        for f in restorable_files(&folder.join(&t.user)) {
-            let name = f
-                .file_name()
-                .map(|n| n.to_string_lossy().to_string())
-                .unwrap_or_default();
-            let usb_name = name.strip_prefix("sdimg_").unwrap_or(&name).to_string();
-            if std::fs::copy(&f, out.join(&usb_name)).is_err() {
-                continue;
+        // All of them or none: a save's image without its key on the drive is no save, and the
+        // answer said the export went through.
+        let copied = std::fs::create_dir_all(&out).and_then(|()| {
+            for f in restorable_files(&folder.join(&t.user)) {
+                let name = f
+                    .file_name()
+                    .map(|n| n.to_string_lossy().to_string())
+                    .unwrap_or_default();
+                let usb_name = name.strip_prefix("sdimg_").unwrap_or(&name).to_string();
+                std::fs::copy(&f, out.join(&usb_name))?;
             }
+            Ok(())
+        });
+        if let Err(e) = copied {
+            return api_err(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "internal",
+                format!("{}: {e}", out.display()),
+            );
         }
+        outs.push((account, out));
+    }
+    // Nothing goes to the drive before every user's copy is ready.
+    for (account, out) in outs {
         mkdirs(&c, &addr, usb, &["PS4", "SAVEDATA", &account, &tid]).await;
         let dest = format!("{usb}/{USB_SAVES}/{account}/{tid}");
         for f in std::fs::read_dir(&out).into_iter().flatten().flatten() {
@@ -579,10 +633,23 @@ pub async fn copy_to(State(st): State<AppState>, Json(b): Json<CopyBody>) -> Res
         }
     }
     if matched == 0 {
+        // Nothing in it goes anywhere: not left as a backup with no saves.
+        let _ = std::fs::remove_dir_all(&folder);
         return api_err(
             StatusCode::CONFLICT,
             "no_matching_user",
             "no user on the other PS4 has the same account as a user with these saves",
+        );
+    }
+    // The folder now holds the other PS4's user folders: its `backup.json` says so, as every
+    // copy made for a restore does, instead of naming the PS4 the saves were read from and that
+    // PS4's users.
+    if let Err(e) = copied_manifest(&folder, &tid, &to, &addr, &stamp) {
+        let _ = std::fs::remove_dir_all(&folder);
+        return api_err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "internal",
+            format!("{}: {e}", folder.display()),
         );
     }
     ps4upload_core::clog!(
@@ -590,20 +657,47 @@ pub async fn copy_to(State(st): State<AppState>, Json(b): Json<CopyBody>) -> Res
         "saves",
         "copy {tid} from {addr} to {to}: {matched} user(s)"
     );
-    restore(
-        State(st),
-        Json(RestoreBody {
-            addr: Some(to),
-            title_id: Some(tid),
-            folder: Some(folder.display().to_string()),
-        }),
-    )
-    .await
+    restore_copy(st, to, tid, folder).await
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Saves copied to another PS4 sit under that PS4's users, and the folder says so: restored
+    /// later, it goes to the PS4 whose users it names.
+    #[test]
+    fn a_copy_for_another_ps4_names_that_ps4() {
+        let dir = std::env::temp_dir().join(format!("ps4u-copied-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        // What the backup of the first PS4 wrote.
+        std::fs::write(
+            dir.join("backup.json"),
+            br#"{"title_id":"CUSA00001","console":"192.168.1.5","titles":[{"user":"10000001"}]}"#,
+        )
+        .unwrap();
+        copied_manifest(
+            &dir,
+            "CUSA00001",
+            "192.168.1.9",
+            "192.168.1.5",
+            "20261210-101500",
+        )
+        .unwrap();
+        let m: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(dir.join("backup.json")).unwrap()).unwrap();
+        assert_eq!(m["console"], "192.168.1.9");
+        assert_eq!(m["copied_from"], "192.168.1.5");
+        assert!(
+            m.get("titles").is_none(),
+            "the first PS4's users are still named: {m}"
+        );
+        assert_eq!(
+            crate::saves::backup_title(&dir).as_deref(),
+            Some("CUSA00001")
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn only_the_helpers_usb_drives() {
@@ -675,5 +769,56 @@ mod tests {
                 ("10000002".to_string(), None)
             ]
         );
+    }
+
+    /// A set read from a drive for a restore that then restores nothing (here: the user has no
+    /// save of the game yet; as often, a game is open) leaves no folder among the save backups,
+    /// and one that goes through has a folder of its own.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_usb_import_that_restores_nothing_leaves_no_backup_folder() {
+        use ps4upload_ava1::test_node::TestNode;
+        let node = TestNode::start().await;
+        let set = "/mnt/usb0/PS4/SAVEDATA/1234567890abcdef/CUSA00001";
+        node.put(&format!("{set}/SAVE0"), vec![1; 2000]);
+        node.put(&format!("{set}/SAVE0.bin"), vec![2; 96]);
+        node.put("/user/home/10000001/friends.dat", vec![0]);
+        let mut st = crate::tests::state(Some(node.client.clone()));
+        let data = node.scratch().join("data");
+        st.data_dir = Some(data.clone());
+        let import = || {
+            let b = json!({"addr": "127.0.0.1", "usb": "/mnt/usb0", "account": "1234567890ABCDEF",
+                "folder": "CUSA00001", "to_user": "10000001"});
+            import(State(st.clone()), Json(serde_json::from_value(b).unwrap()))
+        };
+        let folders = || -> Vec<String> {
+            std::fs::read_dir(data.join("save-backups/CUSA00001"))
+                .into_iter()
+                .flatten()
+                .flatten()
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .collect()
+        };
+        assert_eq!(import().await.status(), StatusCode::BAD_REQUEST);
+        assert!(folders().is_empty(), "{:?}", folders());
+        // With a save to replace, twice at once: each has its own folder.
+        let own = "/user/home/10000001/savedata/CUSA00001";
+        node.put(&format!("{own}/sdimg_SAVE0"), vec![8; 500]);
+        node.put(&format!("{own}/SAVE0.bin"), vec![9; 96]);
+        let (a, b) = tokio::join!(import(), import());
+        // The second safety backup of the same second may be refused; a read set never is mixed.
+        assert!(a.status().is_success() || b.status().is_success());
+        let from_usb: Vec<String> = folders()
+            .into_iter()
+            .filter(|f| f.contains("-from-usb"))
+            .collect();
+        for f in &from_usb {
+            let dir = data.join("save-backups/CUSA00001").join(f).join("10000001");
+            assert_eq!(
+                std::fs::read(dir.join("sdimg_SAVE0")).unwrap(),
+                vec![1; 2000]
+            );
+            assert_eq!(std::fs::read(dir.join("SAVE0.bin")).unwrap(), vec![2; 96]);
+        }
+        assert!(!from_usb.is_empty());
     }
 }

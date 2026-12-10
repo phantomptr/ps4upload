@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { RefreshCw } from "lucide-react";
+import { Link } from "react-router";
 import { errorText } from "../lib/errorText";
 import { useTr } from "../state/lang";
 import { Button } from "./Button";
@@ -18,6 +19,8 @@ export interface ErrorCardProps {
   title?: string;
   /** Whatever the `catch` got: worded by lib/errorText (the sentence, then a details line). */
   error?: unknown;
+  /** The failure where the caller already worded it with errorText(): shown as `error` would be. */
+  words?: string;
   /** Extra words under the title, when there is no `error` (or in addition to it). */
   detail?: ReactNode;
   /** Adds a Retry button. Every error from a read the user can repeat should have one. */
@@ -42,9 +45,9 @@ export function errorCardText(
 /** A screen-level failure (a load, an action), announced at once. Pass the caught `error` and it
  *  is worded for the user; pass `onRetry` and there is a Retry button. Not for one field's
  *  problem: that sits next to the field. */
-export function ErrorCard({ title, error, detail, onRetry, retrying = false, action, onDismiss }: ErrorCardProps) {
+export function ErrorCard({ title, error, words, detail, onRetry, retrying = false, action, onDismiss }: ErrorCardProps) {
   const tr = useTr();
-  const text = errorCardText(error === undefined ? undefined : errorText(tr, error), title);
+  const text = errorCardText(error === undefined ? words : errorText(tr, error), title);
   const retry = onRetry ? (
     <Button size="sm" leftIcon={<RefreshCw size={12} aria-hidden />} loading={retrying} onClick={onRetry}>
       {tr("retry")}
@@ -73,6 +76,21 @@ export function ErrorCard({ title, error, detail, onRetry, retrying = false, act
     >
       {body}
     </Callout>
+  );
+}
+
+/** The way to the Connection screen, for an ErrorCard's `action` when the failure is "this PS4 does
+ *  not answer". */
+export function OpenConnectionLink({ onClick }: { onClick?: () => void }) {
+  const tr = useTr();
+  return (
+    <Link
+      to="/connection"
+      onClick={onClick}
+      className="inline-flex min-h-7 items-center text-sm font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline"
+    >
+      {tr("open_connection")}
+    </Link>
   );
 }
 

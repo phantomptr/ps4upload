@@ -892,6 +892,18 @@ pub(crate) fn pct(s: &str) -> String {
     out
 }
 
+/// A hub's reason word (`why`) as the engine keeps it for the log and the host's page: the word
+/// when it is one (1-40 of `[a-z0-9_]`, as every hub's reasons are), else "error". The hub is
+/// trusted for signalling only: a self-hosted or hostile one could otherwise put any text (new
+/// lines, 16 KiB of it, something made to read as the app's own words) in both.
+pub(crate) fn hub_word(why: &str) -> String {
+    let ok = (1..=40).contains(&why.len())
+        && why
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_');
+    if ok { why } else { "error" }.to_string()
+}
+
 /// `n` random bytes as base64url without padding (16 → 22 characters, 32 → 43).
 pub(crate) fn random_b64(n: usize) -> Option<String> {
     use base64::Engine;

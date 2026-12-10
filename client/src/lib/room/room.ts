@@ -11,7 +11,7 @@ import { readTier, type Tier } from "../../join/routeTier";
 import { readChatMode, type ChatMode } from "./chat";
 import { readEngineChatLine } from "../joinProtocol";
 import { NOTICE_VERSION } from "./notice";
-import { readRegion, type Region } from "./regions";
+import { ownRegion, readRegion, type Region } from "./regions";
 
 export type Visibility = "private" | "friends" | "public";
 export type VoiceMode = "off" | "ptt" | "open";
@@ -495,6 +495,10 @@ export function engineBody(b: RoomBody): Record<string, unknown> {
   const out: Record<string, unknown> = { ...b };
   if ("lang" in b) out.lang = b.lang ?? "any";
   if ("region" in b) out.region = b.region ?? "hidden";
+  // This device's own region (from its time zone), for a room with none chosen: without it the
+  // rooms server places the host by country alone.
+  const own = ownRegion();
+  if (own) out.region_auto = own;
   return out;
 }
 

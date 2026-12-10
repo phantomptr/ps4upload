@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ActivityEntry } from "./activity";
 import { restTrigger, stillBusy } from "./restAfterJobs";
-import { BACKUP_APP, backupFileName, makeBackup, readBackup } from "./settingsBackup";
+import { BACKUP_APP, BACKUP_KEYS, applyBackup, backupFileName, makeBackup, readBackup } from "./settingsBackup";
 import { whatsNewState, WHATS_NEW_SHOW_MS, parseSeen } from "./whatsNew";
 import { arrangeNav, MAX_PINNED, toggleHidden, togglePin } from "../layout/navPrefs";
 import { NAV_ITEMS } from "../layout/navItems";
@@ -111,11 +111,101 @@ describe("settings backup", () => {
   it("reads its own file back and refuses anything else", () => {
     const b = makeBackup(get, "0.0.2", new Date());
     const r = readBackup(JSON.stringify({ ...b, items: { ...b.items, "ps4upload.activity.v1": "[]", other: "x" } }));
-    expect(r).toEqual({ ok: true, items: b.items });
+    expect(r).toMatchObject({ ok: true, items: b.items });
     expect(readBackup("not json")).toEqual({ ok: false, reason: "not_json" });
     expect(readBackup('{"app":"other","format":1,"items":{}}')).toEqual({ ok: false, reason: "not_backup" });
     expect(readBackup(JSON.stringify({ ...b, format: 99 }))).toEqual({ ok: false, reason: "newer" });
     expect(readBackup(JSON.stringify({ ...b, items: {} }))).toEqual({ ok: false, reason: "empty" });
+  });
+
+  /** A made-up localStorage. */
+  const storage = (start: Record<string, string>) => {
+    const data = { ...start };
+    return {
+      data,
+      get: (k: string) => data[k] ?? null,
+      set: (k: string, v: string) => void (data[k] = v),
+      remove: (k: string) => void delete data[k],
+    };
+  };
+  const settingsOf = (data: Record<string, string>) => Object.fromEntries(BACKUP_KEYS.filter((k) => k in data).map((k) => [k, data[k]]));
+
+  it("export then import gives the same settings: Play settings, key remap, updates, playlist and TV mode too", () => {
+    const from = storage({
+      "ps4upload.settings.v1": '{"theme":"light"}',
+      "ps4upload.lang": "de",
+      "ps4upload.consoles.v1": '{"consoles":[{"addr":"192.0.2.10","name":"Living room"}],"selected":"192.0.2.10"}',
+      "ps4upload.rp.controller.v1": '{"deadzone":0.2,"mouseAim":true}',
+      "ps4upload.rp.keymap.v1": '{"KeyJ":{"button":16384}}',
+      "ps4upload.rp.picture.v1": '{"sharpen":0.5}',
+      "ps4upload.rp.mic.v1": "1",
+      "ps4upload.rp.volume.v1": "0.4",
+      "ps4upload.rp.replay.v1": "30",
+      "ps4upload.update.channel": "preview",
+      "ps4upload.update.autoCheck": "0",
+      "ps4upload.update.installOnQuit": "0",
+      "ps4upload.payloads.playlist.v1": '{"paths":["/p/a.elf","/p/b.elf"],"gap":10}',
+      "ps4upload.tv_mode.v1": "on",
+      // Not settings: never in the file.
+      "ps4upload.activity.v1": "[1]",
+      "ps4upload.rooms.passes": '{"room":"secret"}',
+      "ps4upload.update.skipped": "0.0.9",
+    });
+    const file = JSON.stringify(makeBackup(from.get, "0.0.8", new Date("2026-12-10T10:00:00Z")));
+    expect(file).not.toContain("secret");
+    expect(file).not.toContain("ps4upload.activity.v1");
+
+    // Another computer, set up differently, with a history of its own.
+    const to = storage({
+      "ps4upload.settings.v1": '{"theme":"dark"}',
+      "ps4upload.lang": "fr",
+      "ps4upload.rp.volume.v1": "1",
+      // Set here, at its default where the file was made: it goes back to the default.
+      "ps4upload.accessibility.v1": '{"contrast":"more"}',
+      "ps4upload.sidebar.collapsed.v1": "1",
+      "ps4upload.activity.v1": "[2]",
+      "ps4upload.rooms.passes": '{"other":"mine"}',
+    });
+    const read = readBackup(file);
+    if (!read.ok) throw new Error(read.reason);
+    applyBackup(read, to.set, to.remove);
+    expect(settingsOf(to.data)).toEqual(settingsOf(from.data));
+    // What a backup does not carry is left as it was.
+    expect(to.data["ps4upload.activity.v1"]).toBe("[2]");
+    expect(to.data["ps4upload.rooms.passes"]).toBe('{"other":"mine"}');
+  });
+
+  it("an older backup file (0.0.7) still imports, and leaves the settings it never knew alone", () => {
+    const old = JSON.stringify({
+      app: "ps4upload-settings",
+      format: 1,
+      version: "0.0.7",
+      exportedAt: "2026-12-09T10:00:00.000Z",
+      items: { "ps4upload.settings.v1": '{"theme":"light"}', "ps4upload.lang": "ja", "ps4upload.consoles.v1": '{"consoles":[]}' },
+    });
+    const to = storage({ "ps4upload.settings.v1": '{"theme":"dark"}', "ps4upload.rp.keymap.v1": '{"KeyJ":{"button":1}}', "ps4upload.tray.v1": '{"on":true}' });
+    const read = readBackup(old);
+    if (!read.ok) throw new Error(read.reason);
+    expect(read.reset).toEqual([]);
+    applyBackup(read, to.set, to.remove);
+    expect(to.data).toEqual({
+      "ps4upload.settings.v1": '{"theme":"light"}',
+      "ps4upload.lang": "ja",
+      "ps4upload.consoles.v1": '{"consoles":[]}',
+      "ps4upload.rp.keymap.v1": '{"KeyJ":{"button":1}}',
+      "ps4upload.tray.v1": '{"on":true}',
+    });
+  });
+
+  it("carries no key that is not one the app stores under", () => {
+    // A key renamed in the app and not here would be dropped from backups without a word.
+    const sources = import.meta.glob(["../**/*.{ts,tsx}", "!../**/*.test.{ts,tsx}", "!../i18n/locales/**", "!./settingsBackup.ts"], {
+      query: "?raw",
+      import: "default",
+      eager: true,
+    }) as Record<string, string>;
+    const all = Object.values(sources).join("\n");
+    for (const k of BACKUP_KEYS) expect(all, k).toContain(`"${k}"`);
   });
 });
 

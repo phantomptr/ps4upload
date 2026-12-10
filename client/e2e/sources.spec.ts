@@ -130,3 +130,43 @@ test("an NFS source takes an export and IDs, no password, and renaming stays off
   });
   expect(errors).toEqual([]);
 });
+
+test("a next page that arrives after another folder was opened is not listed there", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const root = `remote://${NAS.id}/`;
+  let late: (() => void) | undefined;
+  const lateSent = new Promise<void>((done) => (late = done));
+  await mockEngine(page, (path) => (path === "/api/sources" ? { body: { sources: [NAS] } } : undefined));
+  await page.route(
+    (url) => url.pathname === "/api/sources/browse",
+    async (route) => {
+      const body = JSON.parse(route.request().postData() ?? "{}") as { path?: string; cursor?: string };
+      const json = (entries: unknown[], next: string | null) =>
+        route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ entries, next_cursor: next }) });
+      if (body.path === root && !body.cursor) {
+        return json([{ name: "PS4", is_dir: true, size: 0, mtime: null }, { name: "First.pkg", is_dir: false, size: 1, mtime: null }], "page2");
+      }
+      if (body.path === root) {
+        // The slow one: answered only after the other folder is on show.
+        await new Promise((r) => setTimeout(r, 1200));
+        await json([{ name: "Late.pkg", is_dir: false, size: 1, mtime: null }], null);
+        late?.();
+        return;
+      }
+      return json([{ name: "Inside.pkg", is_dir: false, size: 1, mtime: null }], null);
+    },
+  );
+  await openScreen(page, "/sources", "Network sources");
+  await page.getByRole("button", { name: "Browse", exact: true }).click();
+  const screen = page.getByRole("main");
+  await expect(screen.getByText("First.pkg", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Show more", exact: true }).click();
+  await page.getByRole("button", { name: "PS4", exact: true }).click();
+  await expect(screen.getByText("Inside.pkg", { exact: true })).toBeVisible();
+  await lateSent;
+  await page.waitForTimeout(300);
+  await expect(screen.getByText("Late.pkg", { exact: true })).toHaveCount(0);
+  await expect(screen.getByText("Inside.pkg", { exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});

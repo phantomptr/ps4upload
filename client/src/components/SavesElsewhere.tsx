@@ -26,6 +26,7 @@ import { useConsolesStore } from "../state/consoles";
 import { useTr } from "../state/lang";
 import { Button } from "./Button";
 import { Card } from "./Card";
+import { ErrorCard } from "./ErrorCard";
 import { useConfirm } from "./ConfirmDialog";
 
 type Note = { ok: boolean; text: string } | null;
@@ -66,12 +67,16 @@ export function SavesUsbCard({ addr }: { addr: string }) {
   const pick = game || games[0] || "";
 
   const { confirm, dialog } = useConfirm();
+  const ps4Name = useConsolesStore((s) => s.consoles.find((c) => c.addr === addr)?.name);
+  const ps4Label = ps4Name ? `${ps4Name} (${addr})` : addr;
 
   const restoreSet = async (d: string, set: UsbSaveSet) => {
     const ok = await confirm({
       title: tr("saves_restore_title"),
       body: `${tr("saves_restore_replaced")} ${tr("saves_restore_close_game")}`,
-      details: [`${set.titleId} · ${d}`],
+      // What is replaced and where: the game, the drive it comes from, the account it belongs
+      // to, and the PS4 by name and address (with two PS4s saved, "the PS4" does not say which).
+      details: [`${set.titleId} · ${d} · ${set.account}`, ps4Label],
       danger: true,
       confirmLabel: tr("saves_restore_yes"),
     });
@@ -190,11 +195,14 @@ export function SavesUsbCard({ addr }: { addr: string }) {
           </Button>
           <span className="text-xs text-[var(--color-muted)]">{tr("saves_account_note")}</span>
         </div>
-        {note && (
-          <p role={note.ok ? "status" : "alert"} className={`error-text ${note.ok ? "text-[var(--color-good)]" : "text-[var(--color-bad)]"}`}>
-            {note.text}
-          </p>
-        )}
+        {note &&
+          (note.ok ? (
+            <p role="status" className="error-text text-[var(--color-good)]">
+              {note.text}
+            </p>
+          ) : (
+            <ErrorCard words={note.text} onDismiss={() => setNote(null)} />
+          ))}
       </div>
       {dialog}
     </Card>
@@ -222,6 +230,8 @@ export function SavesCopyCard({ addr }: { addr: string }) {
     const ok = await confirm({
       title: tr("saves_copy_ask", { game: pick, name }),
       body: `${tr("saves_copy_ask_body", { game: pick, name })} ${tr("saves_restore_close_game")}`,
+      // Two PS4s can have the same name: the address says which one is written to.
+      details: [other.name ? `${other.name} (${target})` : target],
       danger: true,
       confirmLabel: tr("saves_copy_go"),
     });
@@ -276,11 +286,14 @@ export function SavesCopyCard({ addr }: { addr: string }) {
             {tr("saves_copy_go")}
           </Button>
         </div>
-        {note && (
-          <p role={note.ok ? "status" : "alert"} className={`error-text ${note.ok ? "text-[var(--color-good)]" : "text-[var(--color-bad)]"}`}>
-            {note.text}
-          </p>
-        )}
+        {note &&
+          (note.ok ? (
+            <p role="status" className="error-text text-[var(--color-good)]">
+              {note.text}
+            </p>
+          ) : (
+            <ErrorCard words={note.text} onDismiss={() => setNote(null)} />
+          ))}
       </div>
       {dialog}
     </Card>

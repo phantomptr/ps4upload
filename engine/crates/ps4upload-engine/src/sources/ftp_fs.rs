@@ -1075,10 +1075,12 @@ impl RemoteFs for FtpFs {
     ) -> Result<Vec<(String, Entry)>, RemoteError> {
         let mut out = Vec::new();
         let mut stack = vec![String::new()];
+        let mut bounds = super::WalkBounds::default();
         while let Some(rel) = stack.pop() {
             if cancel.load(std::sync::atomic::Ordering::Relaxed) {
                 return Err(super::walk_cancelled());
             }
+            bounds.enter(&rel)?;
             let dir = if rel.is_empty() {
                 path.to_string()
             } else {
@@ -1172,6 +1174,39 @@ impl RemoteFs for FtpFs {
             idle.push(session);
         }
         Ok(())
+    }
+
+    async fn put_file(&self, path: &str, local: &std::path::Path) -> Result<u64, RemoteError> {
+        let mut file = tokio::fs::File::open(local)
+            .await
+            .map_err(|e| super::local_read_error(local, &e))?;
+        let len = file
+            .metadata()
+            .await
+            .map_err(|e| super::local_read_error(local, &e))?
+            .len();
+        let full = under(&self.home, path);
+        let mut session = self.side_session().await?;
+        let s = &mut session.ftp;
+        let host = self.host.as_str();
+        timed(host, "starting an upload", async {
+            s.transfer_type(FileType::Binary)
+                .await
+                .map_err(|e| map_err(host, e))
+        })
+        .await?;
+        let sent = tokio::time::timeout(
+            super::write_limit(len),
+            s.put_file(full.as_str(), &mut file),
+        )
+        .await
+        .map_err(|_| RemoteError::Io(format!("{host}: writing {path} took too long")))?
+        .map_err(|e| map_err(host, e))?;
+        let mut idle = self.readers.lock().await;
+        if idle.len() < READ_SESSIONS {
+            idle.push(session);
+        }
+        Ok(sent)
     }
 
     async fn remove_file(&self, path: &str) -> Result<(), RemoteError> {

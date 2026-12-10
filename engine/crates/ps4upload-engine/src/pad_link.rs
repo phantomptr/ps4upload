@@ -838,7 +838,10 @@ fn clean_name(n: Option<&str>) -> String {
     let n: String = n
         .unwrap_or("")
         .chars()
-        .filter(|c| !c.is_control())
+        // No hidden direction marks or blank fillers either: the computer's "wants to connect"
+        // must read as the phone typed it (as a Play Together guest's name does, join.rs).
+        .filter(|c| !c.is_control() && !crate::join_chat::invisible(*c))
+        .map(|c| if c.is_whitespace() { ' ' } else { c })
         .take(40)
         .collect();
     n.trim().to_string()
@@ -1895,6 +1898,11 @@ mod tests {
             "the computer's app names it in its language"
         );
         assert_eq!(clean_name(Some(&"x".repeat(100))).len(), 40);
+        // Reads as typed: no direction overrides, blank fillers or line separators.
+        assert_eq!(
+            clean_name(Some("Sam\u{202E}moc.live\u{3164}\u{2028}x")),
+            "Sammoc.live x"
+        );
     }
 
     #[test]

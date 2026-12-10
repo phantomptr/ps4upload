@@ -4,6 +4,7 @@
  *                               activated}]}   (slots 1..16 with a user; read only)
  *   profile.activate (90) {"op":"activate","slot":n,"account_id":"<16 hex>","user_id"?:n}
  *                         {"op":"restore","slot":n,"user_id"?:n,"account_id"?:"<16 hex>","np_env"?:"..","login_flag"?:n}
+ *                           (a restore's account_id may be sixteen zeros: the user had none before)
  *                           -> {ok, slot, before:{account_id, np_env, login_flag}, after:{...}}
  *                            | {ok:false, err: bad_request|no_user|changed, key, code}
  *                            | {ok:false, err: refused|readback_mismatch, key, code, slot, user_id, before,

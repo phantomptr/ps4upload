@@ -348,6 +348,13 @@ pub(crate) fn guest_seat(host: &str, guest: Option<u64>) {
     }
 }
 
+/// Guest `guest` is out: the controller is let go if it is still theirs (a later guest's stays).
+pub(crate) fn drop_guest_seat(host: &str, guest: u64) {
+    if let Some(s) = seat_session(host) {
+        s.drop_guest_seat(guest);
+    }
+}
+
 /// The host passes the session's controller to `guest` and keeps watching. False with no session
 /// running for `host` or another guest on it already.
 pub(crate) fn pass_seat(host: &str, guest: u64) -> bool {

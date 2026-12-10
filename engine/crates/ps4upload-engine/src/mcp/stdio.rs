@@ -27,6 +27,9 @@ const MAX_IN_FLIGHT: usize = 64;
 const DRAIN_WAIT: Duration = Duration::from_secs(30);
 /// How long to wait for the engine to accept a connection. On one machine this is instant or never.
 const CONNECT_WAIT: Duration = Duration::from_secs(5);
+/// The longest line of stdin read as one message: what the engine's `/mcp` takes at most
+/// (`http.rs`). A longer one is skipped to its end and answered as too long, not kept in memory.
+const MAX_LINE_BYTES: u64 = 64 * 1024 * 1024;
 /// How much of a non-JSON answer goes into an error message.
 const MAX_QUOTED_ANSWER: usize = 400;
 
@@ -264,9 +267,21 @@ pub(crate) fn run_bridge(
     let mut line = Vec::new();
     loop {
         line.clear();
-        match input.read_until(b'\n', &mut line) {
-            Ok(0) => break,
-            Ok(_) => {}
+        match read_line(&mut input, &mut line, MAX_LINE_BYTES) {
+            Ok(Line::End) => break,
+            Ok(Line::Whole) => {}
+            Ok(Line::TooLong) => {
+                line = Vec::new();
+                let error = RpcError::new(
+                    PARSE_ERROR,
+                    format!(
+                        "That line is longer than {} MB, the most one message may be.",
+                        MAX_LINE_BYTES / (1024 * 1024)
+                    ),
+                );
+                output.message(&jsonrpc::failure(None, &error));
+                continue;
+            }
             Err(e) => {
                 output.log(&format!("reading stdin failed: {e}"));
                 break;
@@ -301,6 +316,44 @@ pub(crate) fn run_bridge(
     }
     in_flight.drain(DRAIN_WAIT);
     0
+}
+
+/// What [`read_line`] read.
+#[derive(Debug, PartialEq)]
+enum Line {
+    Whole,
+    /// Longer than the limit: read to its end, nothing of it kept.
+    TooLong,
+    End,
+}
+
+/// One line of `input` into `line`, of at most `max` bytes. A longer one is read to its end and
+/// dropped, so one endless line cannot take all the memory.
+fn read_line(input: &mut impl BufRead, line: &mut Vec<u8>, max: u64) -> io::Result<Line> {
+    let n = input.by_ref().take(max + 1).read_until(b'\n', line)?;
+    if n == 0 {
+        return Ok(Line::End);
+    }
+    if line.ends_with(b"\n") || (n as u64) <= max {
+        return Ok(Line::Whole);
+    }
+    line.clear();
+    loop {
+        let chunk = input.fill_buf()?;
+        if chunk.is_empty() {
+            return Ok(Line::TooLong);
+        }
+        match chunk.iter().position(|b| *b == b'\n') {
+            Some(at) => {
+                input.consume(at + 1);
+                return Ok(Line::TooLong);
+            }
+            None => {
+                let len = chunk.len();
+                input.consume(len);
+            }
+        }
+    }
 }
 
 /// Sends one message and writes what comes back.
@@ -450,6 +503,34 @@ fn mirror_headers(message: &Value) -> Vec<(&'static str, String)> {
 mod tests {
     use super::*;
     use std::io::Cursor;
+
+    #[test]
+    fn a_line_longer_than_the_limit_is_dropped_and_the_next_one_read() {
+        let mut input = Cursor::new(b"short\n0123456789ABCDEF\nnext\n\nlast".to_vec());
+        let mut line = Vec::new();
+        let mut read = |line: &mut Vec<u8>| {
+            line.clear();
+            read_line(&mut input, line, 8).unwrap()
+        };
+        assert_eq!(read(&mut line), Line::Whole);
+        assert_eq!(line, b"short\n");
+        assert_eq!(read(&mut line), Line::TooLong);
+        assert!(line.is_empty());
+        assert_eq!(read(&mut line), Line::Whole);
+        assert_eq!(line, b"next\n");
+        assert_eq!(read(&mut line), Line::Whole);
+        assert_eq!(line, b"\n");
+        assert_eq!(read(&mut line), Line::Whole);
+        assert_eq!(line, b"last");
+        assert_eq!(read(&mut line), Line::End);
+        // Exactly the limit, with and without its line end.
+        let mut input = Cursor::new(b"12345678\n12345678".to_vec());
+        let mut line = Vec::new();
+        assert_eq!(read_line(&mut input, &mut line, 8).unwrap(), Line::Whole);
+        line.clear();
+        assert_eq!(read_line(&mut input, &mut line, 8).unwrap(), Line::Whole);
+        assert_eq!(line, b"12345678");
+    }
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     /// A shared buffer, for what the bridge writes.

@@ -5,8 +5,10 @@ import { foregroundSlot, npCheck, npFetch, npRestore, npSignin, npState, type Np
 import { Button } from "./Button";
 import { Card } from "./Card";
 import { Dialog } from "./Dialog";
+import { ErrorCard } from "./ErrorCard";
 import { logAction } from "../lib/appLog";
-import { isDesktopApp, openExternal, pickPayload } from "../lib/desktop";
+import { isDesktopApp, pickPayload } from "../lib/desktop";
+import { openLink } from "../lib/webLink";
 import { errorText } from "../lib/errorText";
 import { usePayloadsStore } from "../lib/payloads";
 import { errorWords, useActivity } from "../state/activity";
@@ -78,11 +80,7 @@ export function NpSigninCard({ addr, users }: { addr: string; users: Ps4User[] |
         <p className="text-[var(--color-muted)]">{tr("np_intro")}</p>
         {unsupported && <p className="text-[var(--color-muted)]">{tr("users_unsupported")}</p>}
         {notice && <p className="text-[var(--color-good)]">{notice}</p>}
-        {error && (
-          <p role="alert" className="error-text text-[var(--color-bad)]">
-            {error}
-          </p>
-        )}
+        {error && <ErrorCard words={error} onRetry={slot === null ? () => void load() : undefined} />}
         {!unsupported && slot === 0 && <p className="text-[var(--color-muted)]">{tr("np_no_foreground")}</p>}
         {state && (
           <ul className="flex flex-col gap-1">
@@ -265,7 +263,7 @@ function SigninDialog({
             )}
             <div className="flex flex-wrap justify-end gap-2">
               {browserOnly && (
-                <Button variant="ghost" onClick={() => void openExternal(RELEASES_URL)}>
+                <Button variant="ghost" onClick={() => void openLink(RELEASES_URL)}>
                   {tr("payloads_open_release")}
                 </Button>
               )}

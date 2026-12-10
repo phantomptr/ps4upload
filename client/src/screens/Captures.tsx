@@ -43,7 +43,7 @@ import {
   stepIndex,
   type CaptureSort,
 } from "../lib/captures";
-import { downloadToPath, isDesktopApp, pickSaveFolder, pickSavePath, showInFolder } from "../lib/desktop";
+import { downloadToPath, isDesktopApp, pickSaveFolder, pickSavePath, canShowInFolder, showInFolder } from "../lib/desktop";
 import { errorText, failedWith, needsConnection, withDetails } from "../lib/errorText";
 import { formatBytes, percent } from "../lib/format";
 import { errorWords, setStopper, useActivity } from "../state/activity";
@@ -306,10 +306,11 @@ function Gallery({ addr }: { addr: string }) {
               })}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <label className="flex items-center gap-2 text-sm">
-              <span className="text-[var(--color-muted)]">{tr("captures_game")}</span>
+            {/* A long game name narrows the list, not the word before it. */}
+            <label className="flex min-w-0 max-w-full items-center gap-2 text-sm">
+              <span className="shrink-0 text-[var(--color-muted)]">{tr("captures_game")}</span>
               <select
-                className={selectClass}
+                className={`${selectClass} min-w-0`}
                 value={game ?? "\u0000all"}
                 onChange={(e) => {
                   setGame(e.target.value === "\u0000all" ? null : e.target.value);
@@ -325,7 +326,7 @@ function Gallery({ addr }: { addr: string }) {
               </select>
             </label>
             <label className="flex items-center gap-2 text-sm">
-              <span className="text-[var(--color-muted)]">{tr("captures_sort")}</span>
+              <span className="shrink-0 text-[var(--color-muted)]">{tr("captures_sort")}</span>
               <select className={selectClass} value={sort} onChange={(e) => setSort(e.target.value as CaptureSort)}>
                 {CAPTURE_SORTS.map((k) => (
                   <option key={k} value={k}>
@@ -390,7 +391,7 @@ function Gallery({ addr }: { addr: string }) {
               </p>
               {work.finished && (
                 <div className="flex gap-2">
-                  {work.kind === "download" && work.dest && !work.error && (
+                  {work.kind === "download" && work.dest && !work.error && canShowInFolder() && (
                     <Button variant="ghost" onClick={() => void showInFolder(work.dest ?? "").catch(() => undefined)}>
                       {tr("show_in_folder")}
                     </Button>

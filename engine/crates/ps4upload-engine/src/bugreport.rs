@@ -11,7 +11,7 @@
 //!   else from the PS4's FTP server (port 2121) when one runs (`console_logs_via`: helper | ftp)
 //!   (read with `fs.read`, at most [`CONSOLE_LOG_MAX`] each, the end kept).
 //!
-//! Masked in every file: IPv4 and bracketed IPv6 addresses (`<ip-1>`, the same number for the
+//! Masked in every file: IPv4 and IPv6 addresses (`<ip-1>`, the same number for the
 //! same address everywhere), MAC addresses (`<mac>`), home folders (`/Users/<name>`,
 //! `/home/<name>`, `C:\Users\<name>` become `~`) and PINs. No key is ever read into a report.
 //!
@@ -204,6 +204,46 @@ impl Redactor {
         out
     }
 
+    /// An IPv6 address written without brackets (`refused from 2001:db8::7`, as an address alone
+    /// prints): a run of hex digits and colons, not part of a longer word, that is an address
+    /// and either holds `::` or has all eight groups. A time (`12:34:56`) is neither.
+    fn replace_bare_ipv6(&mut self, s: &str) -> String {
+        let b = s.as_bytes();
+        let part = |c: u8| c.is_ascii_hexdigit() || c == b':';
+        let mut out = String::with_capacity(s.len());
+        let (mut cursor, mut i) = (0, 0);
+        while i < b.len() {
+            if !part(b[i]) {
+                i += 1;
+                continue;
+            }
+            let start = i;
+            while i < b.len() && part(b[i]) {
+                i += 1;
+            }
+            let bounded =
+                (start == 0 || !is_word(b[start - 1])) && (i == b.len() || !is_word(b[i]));
+            // The address, and the same without the colon a sentence puts after it
+            // (`from 2001:db8::7: refused`).
+            let found = [&s[start..i], s[start..i].strip_suffix(':').unwrap_or("")]
+                .into_iter()
+                .find(|run| {
+                    let whole =
+                        run.contains("::") || run.bytes().filter(|c| *c == b':').count() == 7;
+                    // `::` alone and `::1` name no one.
+                    whole && run.len() > 3 && run.parse::<std::net::Ipv6Addr>().is_ok()
+                });
+            if let (true, Some(run)) = (bounded, found) {
+                out.push_str(&s[cursor..start]);
+                let p = self.ip(run);
+                out.push_str(&p);
+                cursor = start + run.len();
+            }
+        }
+        out.push_str(&s[cursor..]);
+        out
+    }
+
     /// Exactly four dotted 1-3 digit parts; longer dotted runs (versions) are left alone.
     fn replace_ipv4(&mut self, s: &str) -> String {
         let b = s.as_bytes();
@@ -250,6 +290,7 @@ impl Redactor {
         let out = replace_home_dirs(&out);
         let out = replace_macs(&out);
         let out = self.replace_ipv6(&out);
+        let out = self.replace_bare_ipv6(&out);
         self.replace_ipv4(&out)
     }
 }
@@ -610,6 +651,31 @@ mod tests {
             r.text("again 192.168.1.20, [fe80::1], aa:bb:cc:dd:ee:ff, /home/eve/x PIN: 12345678");
         assert_eq!(t, "again <ip-1>, [<ip-2>], <mac>, ~/x PIN: <removed>");
         assert_eq!(r.text("version 0.1.0"), "version 0.1.0");
+    }
+
+    #[test]
+    fn an_ipv6_address_without_brackets_is_masked_too() {
+        let mut r = Redactor::default();
+        let t = r.text(
+            "refused /minion from 2001:db8:85a3::8a2e:370:7334: not let in; \
+             peer fe80::1c2b:3aff:fe4d:5e6f%en0, again [2001:db8:85a3::8a2e:370:7334]:9130, \
+             whole 2001:db8:0:0:0:0:0:1.",
+        );
+        assert_eq!(
+            t,
+            "refused /minion from <ip-1>: not let in; peer <ip-2>%en0, again [<ip-1>]:9130, \
+             whole <ip-3>."
+        );
+        // What only looks like one stays: a time, a Rust path, a hex word, a loopback.
+        for same in [
+            "at 12:34:56 it ran",
+            "serde::de::Error and std::fmt::Display",
+            "sha256 ab::cdz, id dead:beef, x::y",
+            "to ::1 and ::",
+            "1796800005000 [info] a: b",
+        ] {
+            assert_eq!(r.text(same), same);
+        }
     }
 
     #[test]

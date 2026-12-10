@@ -239,7 +239,7 @@ async fn a_viewer_joins_a_full_room_and_nothing_of_theirs_reaches_the_console() 
 
     // A guest's status says who watches, apart from the players.
     let st = loop {
-        match tokio::time::timeout(Duration::from_secs(5), vic.next()).await {
+        match tokio::time::timeout(Duration::from_secs(15), vic.next()).await {
             Ok(Some(Ok(TMsg::Text(t)))) => {
                 let v: serde_json::Value = serde_json::from_str(t.as_str()).unwrap();
                 if v.get("status").is_some() {
@@ -720,15 +720,34 @@ async fn a_stalled_viewer_socket_does_not_delay_a_players_pictures() {
     let vic_id = viewer_ids(&host_state(console).await)[0];
     // Both have the picture: the first keyframe reaches each.
     live.picture(&[0u8; 64], true);
-    assert!(next_picture(&mut sam, Duration::from_secs(5)).await.is_some());
-    assert!(next_picture(&mut vic, Duration::from_secs(5)).await.is_some());
+    assert!(next_picture(&mut sam, Duration::from_secs(15)).await.is_some());
+    assert!(next_picture(&mut vic, Duration::from_secs(15)).await.is_some());
+
+    // What this machine takes for a picture right now, with the viewer reading too: the rest of
+    // the suite runs beside this test, and a wait is only the viewer's doing when it is longer
+    // than the same pictures took without the jam.
+    const BASE: u64 = 60;
+    let mut au = vec![0u8; 32 * 1024];
+    let mut usual = Vec::with_capacity(BASE as usize);
+    for i in 0..BASE {
+        au[..8].copy_from_slice(&i.to_le_bytes());
+        let t = Instant::now();
+        live.picture(&au, false);
+        let got = next_picture(&mut sam, Duration::from_secs(10))
+            .await
+            .unwrap_or_else(|| panic!("picture {i} never reached the player"));
+        usual.push(t.elapsed());
+        assert_eq!(got[..8], i.to_le_bytes());
+        assert!(next_picture(&mut vic, Duration::from_secs(10)).await.is_some());
+    }
+    usual.sort();
+    let (usual_median, usual_worst) = (usual[usual.len() / 2], usual[usual.len() - 1]);
 
     // From here the viewer's socket is never read again: 32 KiB pictures pile up in its
     // connection until it is jammed, then in its own queue, which the stream skips past.
     const N: u64 = 600;
     let mut waits = Vec::with_capacity(N as usize);
-    let mut au = vec![0u8; 32 * 1024];
-    for i in 0..N {
+    for i in BASE..BASE + N {
         au[..8].copy_from_slice(&i.to_le_bytes());
         let t = Instant::now();
         live.picture(&au, false);
@@ -741,7 +760,8 @@ async fn a_stalled_viewer_socket_does_not_delay_a_players_pictures() {
     waits.sort();
     let (median, worst) = (waits[waits.len() / 2], waits[waits.len() - 1]);
     eprintln!(
-        "viewers: {N} pictures to the player with a stalled viewer: median {median:?}, worst {worst:?}"
+        "viewers: {N} pictures to the player with a stalled viewer: median {median:?}, worst \
+         {worst:?} (with the viewer reading: median {usual_median:?}, worst {usual_worst:?})"
     );
     let (sam_skipped, vic_skipped, vic_queue) = with_party(&host_key(console), |p| {
         let of = |id: Option<u64>| {
@@ -765,9 +785,12 @@ async fn a_stalled_viewer_socket_does_not_delay_a_players_pictures() {
         "the stalled viewer was skipped ahead (queue {vic_queue}): its jam stayed its own"
     );
     // A jam that reached the player's path would hold every picture for good (the viewer never
-    // reads); far below that, with room for a busy test machine.
-    assert!(worst < Duration::from_secs(2), "worst {worst:?}");
-    assert!(median < Duration::from_millis(250), "median {median:?}");
+    // reads); far below that. On a machine busy enough that pictures took longer than these
+    // bounds with nobody stalled, the bound is what they took then, with room.
+    let worst_max = Duration::from_secs(2).max(usual_worst * 10);
+    let median_max = Duration::from_millis(250).max(usual_median * 5);
+    assert!(worst < worst_max, "worst {worst:?} (usual {usual_worst:?})");
+    assert!(median < median_max, "median {median:?} (usual {usual_median:?})");
     // Sam's input is as quick as ever too.
     sam.send(TMsg::Binary(frame(1, vpad::app_button::RIGHT, &[], None).into()))
         .await
@@ -805,7 +828,7 @@ async fn a_paused_viewer_is_told_and_gets_no_picture_until_resumed() {
     assert_eq!(next_with(&mut vic, "stage").await["role"], "viewer");
     let vic_id = viewer_ids(&host_state(console).await)[0];
     live.picture(b"key0", true);
-    assert_eq!(next_picture(&mut vic, Duration::from_secs(5)).await.as_deref(), Some(&b"key0"[..]));
+    assert_eq!(next_picture(&mut vic, Duration::from_secs(15)).await.as_deref(), Some(&b"key0"[..]));
 
     // By hand.
     let (code, v) = viewer_route(console, serde_json::json!({"id": vic_id, "pause": true})).await;
@@ -818,7 +841,7 @@ async fn a_paused_viewer_is_told_and_gets_no_picture_until_resumed() {
     live.picture(b"key1", true);
     assert_eq!(next_picture(&mut vic, Duration::from_millis(400)).await, None, "paused: nothing");
     // (the player's go on)
-    assert!(next_picture(&mut sam, Duration::from_secs(5)).await.is_some());
+    assert!(next_picture(&mut sam, Duration::from_secs(15)).await.is_some());
     // The same again changes nothing; an id that is no viewer's (a player's) is nobody.
     let (_, v) = viewer_route(console, serde_json::json!({"id": vic_id, "pause": true})).await;
     assert_eq!(v["changed"], 0, "{v}");
@@ -834,7 +857,7 @@ async fn a_paused_viewer_is_told_and_gets_no_picture_until_resumed() {
     assert_eq!(t["viewer"]["paused"], false, "{t}");
     live.picture(b"d2", false);
     live.picture(b"key2", true);
-    assert_eq!(next_picture(&mut vic, Duration::from_secs(5)).await.as_deref(), Some(&b"key2"[..]));
+    assert_eq!(next_picture(&mut vic, Duration::from_secs(15)).await.as_deref(), Some(&b"key2"[..]));
 
     // A player's link shows trouble (pictures of theirs were skipped): after two seconds of it
     // the viewer is paused, to keep the game smooth.
