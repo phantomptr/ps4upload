@@ -176,7 +176,12 @@ pub fn file_name(url: &str) -> String {
     let mut i = 0;
     while i < b.len() {
         if b[i] == b'%' && i + 2 < b.len() {
-            if let Ok(v) = u8::from_str_radix(&last[i + 1..i + 3], 16) {
+            // `get`: a `%` in front of a letter of two or more bytes has no boundary two bytes
+            // on, and slicing there panicked.
+            if let Some(v) = last
+                .get(i + 1..i + 3)
+                .and_then(|h| u8::from_str_radix(h, 16).ok())
+            {
                 out.push(v);
                 i += 3;
                 continue;
@@ -204,5 +209,12 @@ mod tests {
             "My Game.pkg"
         );
         assert_eq!(file_name("https://h/"), "h");
+    }
+
+    #[test]
+    fn a_percent_in_front_of_a_letter_of_several_bytes_is_kept() {
+        // Sliced two bytes on, inside the letter: the request that named the link panicked.
+        assert_eq!(file_name("https://h/50%aé.pkg"), "50%aé.pkg");
+        assert_eq!(file_name("https://h/100%游戏.pkg"), "100%游戏.pkg");
     }
 }
