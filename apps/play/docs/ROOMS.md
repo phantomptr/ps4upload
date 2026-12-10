@@ -145,8 +145,8 @@ departs from the designs (the Play Rooms design, 2026-11-28, and the integration
 
 ## What the engine speaks with the app (all in the engine since rooms-gaps)
 
-Checked against the real engine by `make -C apps/play e2e-engine` (the engine's
-`play_cli_e2e_tests.rs` runs this app's `play-cli`). Where the forms first differed, one was picked
+In the original, checked against the real engine by an end-to-end test that runs this app's
+`play-cli` (not wired up in PS4Upload yet). Where the forms first differed, one was picked
 for the engine, PS4Upload UI and this app alike (docs/ROOMS_DEVIATIONS.md "Reconciled"): asks and
 guests say how they came as `came` (`via` is `lan`/`internet`); a wrong password is
 `{"stage": "refused", "why": "password", "tries_left"}` on the guest socket; a taken name is a

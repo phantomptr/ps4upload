@@ -6,6 +6,17 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **PS4Upload Play, the console app.** On a PS4 or PS5, join friends' rooms on the TV; on your
+  own PS4, see and run your room from the couch. It finds PS4Upload on your home network by
+  itself, and pairs with a code on the TV or by itself through PS4Upload's helper. A console app
+  can join an internet room through PS4Upload on its home network.
+- **Install PS4Upload Play on a PS4** from PS4Upload: install, update, remove and open it.
+- **The PS5 build of PS4Upload Play** says PS5 where it means the console it runs on.
+- **Play Rooms in the app:** a Private tab, your friends' open rooms, Play again with Send
+  invite, and more room settings (name, viewers, chat, language, what people see before
+  joining). The guest page can send a room to PS4Upload Play on your PS4 or PS5, and the Rooms
+  page has a link preview picture.
+
 - **Rest mode, restart and turn off** no longer say "connection lost" when they worked: the PS4
   closes the connection as it goes.
 - **Windows and messages like PS5Upload's.** Every window has a close button in its title bar,

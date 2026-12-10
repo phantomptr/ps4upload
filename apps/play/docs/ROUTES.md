@@ -503,8 +503,8 @@ The owner's rule: logs, API and a read-only MCP tool.
     loss;
   - `test_rooms`: the ways for an invite and Play again (the app's own before the bridge, and
     without a PS4Upload here), the badge.
-- **The real engine** (`make -C apps/play e2e-engine`,
-  `play_cli_joins_a_room_over_the_internet_by_itself`): a real hub on loopback and the engine's
+- **The real engine** (in the original; not wired up in PS4Upload yet, whose engine now has the
+  routes, `play_cli_joins_a_room_over_the_internet_by_itself`): a real hub on loopback and the engine's
   public room; play-cli with no PS4Upload of its own joins as a player (pictures, pads, a quick
   chat message) and as a viewer (the seat ask shown to the host), falls back to the bridge when its
   hub is out of reach, and ends on the host's refusal of a wrong password.
