@@ -133,10 +133,10 @@ answering. `PS4UPLOAD_HELPER_LOG_MIRROR=0` turns it off.
 | `GET /api/payloads/sources` | `{"sources":[{"id","name","host","owner","repo","asset_hint","releases_url","current","versions":[{"tag","file","path","size","downloaded_at"}]}]}` |
 | `POST /api/payloads/sources` `{"catalog_id"}` or `{"url","name"?,"asset_hint"?}` | The source (as listed); the same repository twice: 409 `exists`; a catalog entry with no file (GoldHEN): 400 `bad_request` |
 | `DELETE /api/payloads/sources/{id}` | `{"ok":true}`; its downloaded copies go too |
-| `GET /api/payloads/sources/{id}/releases` | `{"releases":[{"tag","name","prerelease","published_at","asset","asset_url","size"}]}` |
-| `POST /api/payloads/sources/{id}/download` `{"tag"?}` | The source, the download `current`; send its `path` with `POST /api/ps4/payloads/send` |
+| `GET /api/payloads/sources/{id}/releases` | `{"releases":[{"tag","name","prerelease","published_at","asset","asset_url","size","files":[{"name","size"}]}]}`, as read in the last hour. `id`: a source's, or a catalog entry's. `files`: the payload files a download may take, the usual one first |
+| `POST /api/payloads/sources/{id}/download` `{"tag"?,"file"?}` | The source, the download `current`; send its `path` with `POST /api/ps4/payloads/send`. A catalog entry's `id` works too: it is a source once it is downloaded. Not the size the release lists: 502 `download_cut_short`; not its SHA-256, when it lists one: 502 `checksum_mismatch`; a .elf that is not one: 502 `not_payload`; a site that answers 403 to programs and gives the file to web browsers only: 502 `browser_only` (nothing kept) |
 | `POST /api/payloads/sources/{id}/rollback` `{"tag"?}` | The source, the kept copy before the current one (or `tag`) current again; none kept: 409 `none` |
-| `POST /api/payloads/updates/check` | `{"checked_at","updates":[{"id","name","current","latest","newer","error"?}]}` |
+| `POST /api/payloads/updates/check?kept=` | `{"checked_at","updates":[{"id","name","current","latest","newer","error"?}]}`. `kept=true` takes what was read in the last hour instead of asking every project again |
 | `GET /api/payloads/updates` | The last check (`checked_at` null before the first) |
 
 The catalog is a short curated list of PS4 payloads (GoldHEN, elfldr, ftpsrv, klogsrv, nanoDNS),
@@ -144,8 +144,8 @@ each a link to its project and releases; nothing in it is downloaded and no payl
 the app. A source is a GitHub repository (releases from `api.github.com`) or a Gitea/Forgejo one
 (any other host, `/api/v1/repos/<owner>/<repo>/releases`; `http://host:port/owner/repo` for one
 on the local network without TLS). A release's file is the asset whose name holds `asset_hint`
-(the catalog's names the PS4 build, like `ftpsrv-ps4.elf`), else the first `.elf`, else `.bin`; the
-newest full release first. Downloads go to the data folder's `payloads/<id>/<tag>-<hash>/` (the tag made safe for a folder name, and 8 hex digits of its SHA-256), the last 3 of
+(the catalog's names the PS4 build, like `ftpsrv-ps4.elf`), else the one named for the PS4, else the
+first `.elf`, else `.bin`; never one named for the PS5. The newest full release first. Downloads go to the data folder's `payloads/<id>/<tag>-<hash>/` (the tag made safe for a folder name, and 8 hex digits of its SHA-256), the last 3 of
 each source kept; repository failures are 502 `repos_unreachable`. Not tried on a PS4 yet.
 
 ## Files on the PS4
@@ -278,7 +278,7 @@ restart; nothing of that is on disk. Not tested on a PS4 yet.
 | Route | Answer |
 |---|---|
 | `GET /api/ps4/np/state?addr=&slot=` | `{"ok","slot","user_id","activated","signed_in","online_id","dob","sub_account","offline_adult","age","login_flag","files":{"auth_dat","config_dat","account_dat","token_dat"},"backup","backup_slot"}`; unreadable numbers are `null`. `signed_in`: an online id and auth.dat |
-| `POST /api/ps4/np/fetch` | `{"tag","file","path","size","sha256","info"}`: the newest release's PS4 build, kept under Payloads › sources (`np-fake-signin`). Releases unreachable: 502 `repos_unreachable` |
+| `POST /api/ps4/np/fetch` | `{"tag","file","path","size","sha256","info"}`: the newest release's PS4 build, kept under Payloads › sources (`np-fake-signin`). Releases unreachable: 502 `repos_unreachable`; its site gives the file to web browsers only: 502 `browser_only` (download it there and use `path`) |
 | `POST /api/ps4/np/check` `{"path"}` | `{"file","size","sha256","elf","known_good","wrong":null\|{"version","why":"ps5_build"\|"outdated"}}` for a `.elf` on this computer |
 | `POST /api/ps4/np/signin` `{"addr","slot","path","port"?}` | `{"ok","slot","user_id","backup":{"created","copy"},"sent":{"bytes","port"},"sha256"}`. A known wrong build: 400 `wrong_build` (with `wrong`). The user must be the one using the PS4 (409 `not_foreground`) and activated (409 `not_activated`). A backup the PS4 cannot take: 409 `io`, nothing sent. The engine keeps a copy of the backup in `<data folder>/np-backups/<addr>/` (`copy`), then sends the file to the ELF loader (port 9021 by default). Restart the PS4 afterwards |
 | `POST /api/ps4/np/restore` `{"addr","slot"}` | `{"ok","slot","user_id","written","failed","skipped"}`: every value readable before the sign-in is written back and read back (`skipped` were not readable and stay as the sign-in wrote them); files absent before are removed; the backup is renamed `.restored`. No backup: 404 `not_found`; part of it not put back: 409 `io`, the backup kept |

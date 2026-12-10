@@ -1235,7 +1235,7 @@ test("a payload playlist keeps the picked order", async ({ page }) => {
     );
   });
   await mockEngine(page);
-  await page.goto("/#/payloads");
+  await page.goto("/#/payloads?tab=send");
   const list = page.getByTestId("payload-playlist");
   await list.getByRole("button", { name: "hen.bin" }).click();
   await list.getByRole("button", { name: "ftp.elf" }).click();

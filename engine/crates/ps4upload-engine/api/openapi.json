@@ -2857,6 +2857,13 @@
           "asset_url": {
             "type": "string"
           },
+          "files": {
+            "description": "Every payload file a download may take, the usual one first.",
+            "items": {
+              "$ref": "#/components/schemas/ReleaseFile"
+            },
+            "type": "array"
+          },
           "name": {
             "type": "string"
           },
@@ -2881,6 +2888,24 @@
           "published_at",
           "asset",
           "asset_url",
+          "size",
+          "files"
+        ],
+        "type": "object"
+      },
+      "ReleaseFile": {
+        "description": "One payload file of a release.",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "size": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
           "size"
         ],
         "type": "object"
@@ -5393,6 +5418,13 @@
       },
       "engine.payload_catalog.DownloadBody": {
         "properties": {
+          "file": {
+            "description": "One of the release's `files`; left out, the usual one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "tag": {
             "description": "The release to take; left out, the newest that has a file to send (pre-releases too\nwhen the source has nothing else).",
             "type": [
@@ -11467,7 +11499,7 @@
     },
     "/api/payloads/sources/{id}/download": {
       "post": {
-        "description": "`POST /api/payloads/sources/{id}/download {tag?}` → the source (as listed), the download now\n`current`: send its `path` with `POST /api/ps4/payloads/send`.",
+        "description": "`POST /api/payloads/sources/{id}/download {tag?, file?}` → the source (as listed), the download\nnow `current`: send its `path` with `POST /api/ps4/payloads/send`. `id`: a source's, or a catalog\nentry's, which is kept as a source once it is downloaded.",
         "parameters": [
           {
             "in": "path",
@@ -11513,6 +11545,10 @@
             "$ref": "#/components/responses/Error",
             "description": "Engine error"
           },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
           "503": {
             "$ref": "#/components/responses/Error",
             "description": "Unavailable"
@@ -11534,7 +11570,7 @@
     },
     "/api/payloads/sources/{id}/releases": {
       "get": {
-        "description": "`GET /api/payloads/sources/{id}/releases` → `{\"releases\":[{tag, name, prerelease,\npublished_at, asset, asset_url, size}]}`.",
+        "description": "`GET /api/payloads/sources/{id}/releases` → `{\"releases\":[{tag, name, prerelease,\npublished_at, asset, asset_url, size, files:[{name, size}]}]}`, as read in the last hour. `id`:\na source's, or a catalog entry's.",
         "parameters": [
           {
             "in": "path",
@@ -11567,10 +11603,6 @@
           "403": {
             "$ref": "#/components/responses/Error",
             "description": "Refused by the engine's address, Origin or Host guards."
-          },
-          "404": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not found"
           },
           "500": {
             "$ref": "#/components/responses/Error",
@@ -11699,7 +11731,18 @@
     },
     "/api/payloads/updates/check": {
       "post": {
-        "description": "`POST /api/payloads/updates/check` → `{\"checked_at\", \"updates\":[{id, name, current, latest,\nnewer, error?}]}`: each source with a download, against its newest release.",
+        "description": "`POST /api/payloads/updates/check` → `{\"checked_at\", \"updates\":[{id, name, current, latest,\nnewer, error?}]}`: each source with a download, against its newest release. `?kept=true` takes\nwhat was read in the last hour instead of asking again.",
+        "parameters": [
+          {
+            "description": "Take what was read in the last hour instead of asking every project again.",
+            "in": "query",
+            "name": "kept",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {

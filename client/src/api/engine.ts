@@ -2908,6 +2908,17 @@ export interface PayloadVersion {
   path: string;
   size: number;
   downloadedAt: number;
+  /** The file's SHA-256 ("" for a copy kept by an older engine). */
+  sha256: string;
+}
+
+/** A release of a payload's project. */
+export interface PayloadRelease {
+  tag: string;
+  prerelease: boolean;
+  publishedAt: string;
+  /** The files a download may take, the usual one first. */
+  files: { name: string; size: number }[];
 }
 
 export interface PayloadSource {
@@ -2937,7 +2948,7 @@ function parseVersion(v: unknown): PayloadVersion | null {
   const tag = str(o, "tag");
   const path = str(o, "path");
   if (!tag || !path) return null;
-  return { tag, path, file: str(o, "file") ?? "", size: num(o.size), downloadedAt: num(o.downloaded_at) };
+  return { tag, path, file: str(o, "file") ?? "", size: num(o.size), downloadedAt: num(o.downloaded_at), sha256: str(o, "sha256") ?? "" };
 }
 
 export function parsePayloadSource(v: unknown): PayloadSource | null {
@@ -3014,10 +3025,33 @@ export async function removePayloadSource(id: string, opts?: RequestOptions): Pr
   await request(`/api/payloads/sources/${q(id)}`, { method: "DELETE", ...opts });
 }
 
-/** Downloads the newest release's file (or `tag`): it becomes the current version. */
-export async function downloadPayload(id: string, tag?: string, opts?: RequestOptions): Promise<PayloadSource> {
+/** The releases of a source's or a catalog payload's project that have a file to send, newest
+ *  first. The engine keeps the list an hour. */
+export async function payloadReleases(id: string, opts?: RequestOptions): Promise<PayloadRelease[]> {
+  const json = obj(await request(`/api/payloads/sources/${q(id)}/releases`, { timeoutMs: 70000, ...opts }));
+  const out: PayloadRelease[] = [];
+  for (const item of Array.isArray(json.releases) ? json.releases : []) {
+    const o = obj(item);
+    const tag = str(o, "tag");
+    const files = (Array.isArray(o.files) ? o.files : [])
+      .map((f) => ({ name: str(obj(f), "name") ?? "", size: num(obj(f).size) }))
+      .filter((f) => f.name);
+    if (tag && files.length > 0)
+      out.push({ tag, prerelease: o.prerelease === true, publishedAt: str(o, "published_at") ?? "", files });
+  }
+  return out;
+}
+
+/** Downloads the newest release's file (or `tag`'s, or its `file`): it becomes the current
+ *  version. `id`: a source's, or a catalog payload's. */
+export async function downloadPayload(
+  id: string,
+  tag?: string,
+  file?: string,
+  opts?: RequestOptions,
+): Promise<PayloadSource> {
   const route = `/api/payloads/sources/${q(id)}/download`;
-  return oneSource(route, await request(route, { method: "POST", json: { tag }, timeoutMs: 180000, ...opts }));
+  return oneSource(route, await request(route, { method: "POST", json: { tag, file }, timeoutMs: 180000, ...opts }));
 }
 
 /** Makes the kept copy before the current one (or `tag`) current again. */
@@ -3049,8 +3083,12 @@ export async function payloadUpdates(opts?: RequestOptions): Promise<{ checkedAt
   return parseUpdates(await request("/api/payloads/updates", opts));
 }
 
-export async function checkPayloadUpdates(opts?: RequestOptions): Promise<{ checkedAt: number | null; updates: PayloadUpdate[] }> {
-  return parseUpdates(await request("/api/payloads/updates/check", { method: "POST", timeoutMs: 120000, ...opts }));
+/** Looks for newer releases; `kept`: from what was read in the last hour. */
+export async function checkPayloadUpdates(
+  kept = false,
+  opts?: RequestOptions,
+): Promise<{ checkedAt: number | null; updates: PayloadUpdate[] }> {
+  return parseUpdates(await request(`/api/payloads/updates/check${kept ? "?kept=true" : ""}`, { method: "POST", timeoutMs: 120000, ...opts }));
 }
 
 // ---------------------------------------------------------------- Upload controls

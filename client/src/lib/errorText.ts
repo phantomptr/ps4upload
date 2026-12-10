@@ -95,6 +95,11 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
   link_unreachable: "err_link_unreachable",
   // Cheat repositories and payload sources
   repos_unreachable: "err_repos_unreachable",
+  // A payload's download that is not what its release lists
+  checksum_mismatch: "payloads_err_checksum",
+  download_cut_short: "payloads_err_cut_short",
+  not_payload: "payloads_err_not_payload",
+  browser_only: "err_browser_only",
 };
 
 /** Remote Play's own words for reasons other screens word more generally: there, "busy" is a

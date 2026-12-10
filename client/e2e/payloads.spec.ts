@@ -1,6 +1,7 @@
 // Payloads in a real browser, against the made-up engine (fixtures/engine.ts): the loader port,
-// the recent list, the Running tab, the payload sources, and sending from the web page (a file
-// picked there, or one named by its path on the engine's computer). No engine runs and no PS4 is contacted.
+// the recent list, what runs on the PS4, the payload sources, and sending from the web page (a file
+// picked there, or one named by its path on the engine's computer). No engine runs and no PS4 is
+// contacted.
 import { expect, test, type Page } from "@playwright/test";
 import {
   FAILED_500,
@@ -17,6 +18,11 @@ import {
 const stored = (page: Page) =>
   page.evaluate(() => JSON.parse(window.localStorage.getItem("ps4upload.payloads.v1") ?? "{}") as { ports?: Record<string, number> });
 
+async function openSend(page: Page) {
+  await openScreen(page, "/payloads", "Payloads");
+  await page.getByRole("tab", { name: "Send payload" }).click();
+}
+
 const SOURCE = {
   id: "ftpsrv",
   name: "ftpsrv",
@@ -29,10 +35,12 @@ const SOURCE = {
   versions: [],
 };
 
-test("Payloads asks for a PS4 first", async ({ page }) => {
+test("without a PS4 Payloads opens on the library, and the other tabs ask for one", async ({ page }) => {
   const { errors } = watchErrors(page);
   await mockEngine(page);
   await openScreen(page, "/payloads", "Payloads");
+  await expect(page.getByRole("tab", { name: "Library" })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: "Send payload" }).click();
   await expect(page.getByText("Add a PS4 on the Connection screen first.")).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -41,10 +49,11 @@ test("Send warns before sending, and takes a file from this device", async ({ pa
   const { errors } = watchErrors(page);
   await seedConsole(page);
   await mockEngine(page);
-  await openScreen(page, "/payloads", "Payloads");
-  await expect(page.getByRole("tab", { name: "Send" })).toHaveAttribute("aria-selected", "true");
+  await openSend(page);
+  await expect(page.getByRole("tab", { name: "Send payload" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByText("Send only files you trust: a payload runs with full access to the PS4.")).toBeVisible();
   await expect(page.getByTestId("browser-pick").getByRole("button", { name: "Choose files" })).toBeVisible();
+  await expect(page.getByText("On port 9090 (GoldHEN's own loader) every payload runs inside one shared process", { exact: false })).toBeVisible();
   await expect(page.getByText("Nothing sent yet.", { exact: false })).toBeVisible();
   await expect(page.getByRole("button", { name: "Choose a payload and send it" })).toHaveCount(0);
   expect(errors).toEqual([]);
@@ -54,7 +63,7 @@ test("the loader port is kept for this PS4, and a wrong one is refused", async (
   const { errors } = watchErrors(page);
   await seedConsole(page);
   await mockEngine(page);
-  await openScreen(page, "/payloads", "Payloads");
+  await openSend(page);
   await expect(page.getByRole("radio", { name: /^9021: ELF loader/ })).toBeChecked();
   await page.getByRole("radio", { name: /^9090: GoldHEN/ }).check();
   await expect(page.getByText("The port is saved for this PS4.")).toBeVisible();
@@ -89,7 +98,7 @@ test("the recent list says how each send went, and a file can be removed from it
     );
   });
   await mockEngine(page);
-  await openScreen(page, "/payloads", "Payloads");
+  await openSend(page);
   await expect(page.getByText("/p/ftp.elf", { exact: true })).toBeVisible();
   await expect(page.getByText(/^Sent .* to port 9021 \(/)).toBeVisible();
   await expect(page.getByText(/on port 9021: Nothing answered/)).toBeVisible();
@@ -99,17 +108,42 @@ test("the recent list says how each send went, and a file can be removed from it
   expect(errors).toEqual([]);
 });
 
-test("Running lists what runs on the PS4 and keeps its tab in the address", async ({ page }) => {
+test("On the PS4 lists what runs, and every process where the Running tab's address points", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);
-  const asked = await mockEngine(page);
+  const asked = await mockEngine(page, (path) =>
+    path === "/api/ps4/process/list"
+      ? {
+          body: {
+            ok: true,
+            procs: [
+              { pid: 80, name: "eboot.bin", title_id: "CUSA07211", memory_mib: 812, threads: 40, kind: "app", is_self: false, protected: null },
+              { pid: 90, name: "ftpsrv.elf", title_id: "", memory_mib: 4, threads: 2, kind: "payload", is_self: false, protected: null },
+              { pid: 99, name: "ps4upload.elf", title_id: "", memory_mib: 140, threads: 12, kind: "payload", is_self: true, protected: "helper" },
+            ],
+            self: 99,
+            truncated: false,
+          },
+        }
+      : undefined,
+  );
   await openScreen(page, "/payloads", "Payloads");
-  await page.getByRole("tab", { name: "Running" }).click();
-  await expect(page).toHaveURL(/tab=running/);
-  await expect(page.getByText("eboot.bin", { exact: true })).toBeVisible();
-  expect(asked).toContain("/api/ps4/process/list");
-  await page.getByRole("tab", { name: "Send" }).click();
-  await expect(page).not.toHaveURL(/tab=/);
+  await expect(page.getByRole("tab", { name: "On the PS4" })).toHaveAttribute("aria-selected", "true");
+  const running = page.getByTestId("payloads-running");
+  await expect(running.getByText("ftpsrv.elf", { exact: true })).toBeVisible();
+  await expect(running.getByText("The helper itself")).toBeVisible();
+  await expect(running.getByText("eboot.bin")).toHaveCount(0);
+  // The helper is never stopped from here.
+  await expect(running.getByRole("button", { name: /^Stop/ })).toHaveCount(1);
+  await running.getByRole("button", { name: "Stop ftpsrv.elf" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Stop" }).click();
+  await expect.poll(() => asked.includes("/api/ps4/process/kill")).toBe(true);
+
+  await page.goto("/#/payloads?tab=running");
+  await expect(page.getByRole("tab", { name: "On the PS4" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByTestId("payloads-processes").getByText("eboot.bin", { exact: true })).toBeVisible();
+  await page.getByRole("tab", { name: "Library" }).click();
+  await expect(page).toHaveURL(/tab=catalog$/);
   expect(errors).toEqual([]);
 });
 
@@ -132,16 +166,18 @@ test("a source is added by its link and removed after asking", async ({ page }) 
     return undefined;
   });
   await page.goto("/#/payloads?tab=sources");
-  await expect(page.getByText("No payload source yet.", { exact: false })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Library" })).toHaveAttribute("aria-selected", "true");
   await page.getByRole("textbox", { name: "Add a repository by its link" }).fill(SOURCE.releases_url);
   await page.getByRole("textbox", { name: "Part of the file name (optional)" }).fill("ps4.elf");
   await page.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(page.getByText("Not downloaded yet")).toBeVisible();
+  const row = page.getByTestId("payload-sources").getByTestId("payload-row-ftpsrv");
+  await expect(row.getByRole("button", { name: "Download ftpsrv" })).toBeVisible();
   expect(added).toMatchObject({ url: SOURCE.releases_url, asset_hint: "ps4.elf" });
-  await page.getByRole("button", { name: "Remove ftpsrv" }).click();
+  await row.getByRole("button", { name: "More for ftpsrv" }).click();
+  await page.getByRole("menuitem", { name: "Remove" }).click();
   const ask = page.getByRole("alertdialog", { name: "Remove ftpsrv?" });
   await ask.getByRole("button", { name: "Remove", exact: true }).click();
-  await expect(page.getByText("No payload source yet.", { exact: false })).toBeVisible();
+  await expect(row).toHaveCount(0);
   expect(removed).toBe(true);
   expect(errors).toEqual([]);
 });
@@ -182,7 +218,7 @@ test("the web page sends a picked payload, and keeps one named by its path for p
   await page.addInitScript(() => {
     window.localStorage.setItem("ps4upload.payloads.playlist.v1", JSON.stringify({ paths: ["/srv/one.elf", "/srv/two.elf"], gap: 3 }));
   });
-  await openScreen(page, "/payloads", "Payloads");
+  await openSend(page);
   await page.getByTestId("browser-pick").locator("input[type=file]").setInputFiles({ name: "ftp.elf", mimeType: "application/octet-stream", buffer: Buffer.from("x") });
   await expect(page.getByText("to port 9021. Wait for the payload", { exact: false })).toBeVisible();
   expect(sent).toEqual(["/data/uploads/u1/ftp.elf"]);
