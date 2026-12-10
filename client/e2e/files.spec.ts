@@ -228,3 +228,116 @@ test("a folder that could not be read is shown in plain words and retried", asyn
   await expect(files(page).getByText("note.txt")).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+/** Two USB drives, one with a name. */
+const DRIVES = {
+  ok: true,
+  volumes: [
+    { path: "/user", fs: "ufs", total: 862e9, free: 412e9, writable: true },
+    { path: "/mnt/usb0", fs: "exfatfs", device: "/dev/da0s1", total: 2e12, free: 1e12, writable: true, drive_id: "s:1", drive_name: "Backup HDD" },
+    { path: "/mnt/usb1", fs: "exfatfs", device: "/dev/da1s1", total: 1e12, free: 5e11, writable: true, drive_id: "s:2" },
+  ],
+};
+
+test("a named drive shows its name in Files and when something on it is deleted", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await mockEngine(page, (path) => {
+    if (path === "/api/ps4/fs/list") return { body: { path: "/mnt/usb0", entries: [file("save.zip")], more: false } };
+    if (path === "/api/ps4/volumes") return { body: DRIVES };
+    return undefined;
+  });
+  await page.goto("/#/files?path=%2Fmnt%2Fusb0");
+  await expect(page.getByTestId("files-drives").getByRole("button", { name: /Backup HDD/ })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Location" }).getByText("Backup HDD")).toBeVisible();
+  await page.getByRole("button", { name: "More for save.zip" }).click();
+  await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
+  await expect(page.getByRole("alertdialog", { name: "Delete save.zip" }).getByText("On Backup HDD (/mnt/usb0).")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("a drive is named on Volumes; without the engine's help it is not offered", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  let named: Record<string, unknown> | null = null;
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/ps4/drive-name") {
+      named = bodyOf(req);
+      return { body: { name: "Games SSD" } };
+    }
+    if (path === "/api/ps4/volumes") return { body: DRIVES };
+    return undefined;
+  });
+  await openScreen(page, "/volumes", "Volumes");
+  await expect(page.getByRole("button", { name: /^Name this drive/ })).toHaveCount(2);
+  await page.getByRole("button", { name: "Name this drive: USB drive 2" }).click();
+  const dialog = page.getByRole("dialog", { name: "Name this drive" });
+  await dialog.getByRole("textbox", { name: "Name" }).fill("Games SSD");
+  await dialog.getByRole("button", { name: "Save name" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(named).toEqual({ addr: "192.0.2.10", drive_id: "s:2", name: "Games SSD" });
+  expect(errors).toEqual([]);
+});
+
+test("double-clicking a payload asks, then sends it to the loader; the helper is refused", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const elf = Buffer.concat([Buffer.from([0x7f, 0x45, 0x4c, 0x46]), Buffer.from("payload")]);
+  const sent: { url: string; size: number }[] = [];
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/ps4/fs/list")
+      return { body: { path: "/data", entries: [file("ftp.elf", elf.length), file("ps4upload.elf", 99)], more: false } };
+    if (path === "/api/payload/send") {
+      sent.push({ url: new URL(req.url()).search, size: req.postDataBuffer()?.length ?? 0 });
+      return { body: { ok: true, bytes: elf.length } };
+    }
+    return undefined;
+  });
+  await page.route("**/api/ps4/fs/download?**", (route) => route.fulfill({ contentType: "application/octet-stream", body: elf }));
+  await page.goto("/#/files?path=%2Fdata");
+  await files(page).getByText("ftp.elf").dblclick();
+  const ask = page.getByRole("alertdialog", { name: "Run ftp.elf on the PS4?" });
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  expect(sent).toEqual([]);
+  await files(page).getByText("ftp.elf").dblclick();
+  await ask.getByRole("button", { name: "Run payload" }).click();
+  await expect(page.getByText("to port 9021. Wait for the payload to start", { exact: false })).toBeVisible();
+  expect(sent).toEqual([{ url: "?host=192.0.2.10&port=9021", size: elf.length }]);
+  await files(page).getByText("ps4upload.elf").dblclick();
+  await expect(page.getByText("This is a PS4Upload helper.", { exact: false })).toBeVisible();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  expect(sent).toHaveLength(1);
+  expect(errors).toEqual([]);
+});
+
+test("This computer lists its drives, and what changed last on top when asked; the choice is kept", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/ps4/fs/list") return listing(req);
+    if (path === "/api/local/roots")
+      return { body: { roots: [{ path: "C:\\Users\\me", name: "me", kind: "home" }, { path: "D:\\", name: "D:", kind: "drive" }] } };
+    if (path === "/api/local/list") {
+      const at = new URL(req.url()).searchParams.get("path");
+      return {
+        body: {
+          path: at,
+          parent: null,
+          entries: at === "D:\\" ? [{ name: "a-old.pkg", kind: "file", size: 1, mtime: 10 }, { name: "z-new.pkg", kind: "file", size: 1, mtime: 99 }] : [],
+        },
+      };
+    }
+    return undefined;
+  });
+  await page.goto("/#/files?path=%2Fdata");
+  await page.getByTestId("files-two-pane").click();
+  const pane = page.getByTestId("local-pane");
+  await pane.getByRole("button", { name: "D:" }).click();
+  await expect(pane.getByRole("listitem")).toHaveText([/a-old/, /z-new/]);
+  await pane.getByRole("button", { name: "A to Z" }).click();
+  await expect(pane.getByRole("listitem")).toHaveText([/z-new/, /a-old/]);
+  await page.reload();
+  await expect(page.getByTestId("local-pane").getByRole("button", { name: "Newest first" })).toBeVisible();
+  await expect(page.getByTestId("local-pane").getByRole("listitem")).toHaveText([/z-new/, /a-old/]);
+  expect(errors).toEqual([]);
+});

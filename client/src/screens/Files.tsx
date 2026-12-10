@@ -26,6 +26,7 @@ import {
   MonitorUp,
   PackagePlus,
   Pencil,
+  Rocket,
   RefreshCw,
   Ruler,
   Scissors,
@@ -52,6 +53,7 @@ import {
   type FreeSpace,
   type FsEntry,
 } from "../api/engine";
+import { namedDrive } from "../lib/driveNames";
 import { driveRows, type DriveRow } from "../lib/drives";
 import { loadRecent, saveRecent, withRecent } from "../lib/recentPaths";
 import { Button, EmptyState, ErrorCard, OverflowMenu, RateFigures, useConfirm, type OverflowMenuItem } from "../components";
@@ -87,8 +89,10 @@ import { formatBytes, percent } from "../lib/format";
 import { isPhoneApp, releaseAfterTransfer, releaseCopy } from "../lib/pickedFiles";
 import { crumbs, join, localBaseName, normalize, parent, validName } from "../lib/ps4Path";
 import { isPackagePath } from "../lib/install";
+import { usePayloadsStore } from "../lib/payloads";
+import { isHelperName, isPayloadName, runPayload, RunRefused } from "../lib/runPayload";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
-import { errorWords, followTransfers, setStopper, useActivity } from "../state/activity";
+import { errorWords, followTransfers, setStopper, track, useActivity } from "../state/activity";
 import { useConsolesStore } from "../state/consoles";
 import { useInstallQueue } from "../state/installQueue";
 import { useLangStore, useTr } from "../state/lang";
@@ -614,11 +618,13 @@ function Browser({ addr }: { addr: string }) {
   const askDelete = async (names: string[]) => {
     if (names.length === 0 || delJob) return;
     const one = names.length === 1 ? entries.find((e) => e.name === names[0]) : undefined;
+    const drive = namedDrive(pathRef.current, drives);
+    const what = one
+      ? tr(one.kind === "dir" ? "delete_folder_confirm" : "delete_file_confirm")
+      : tr("files_delete_many_confirm");
     const ok = await confirm({
       title: one ? tr("delete_name", { name: one.name }) : tr("files_delete_count", { count: names.length }),
-      body: one
-        ? tr(one.kind === "dir" ? "delete_folder_confirm" : "delete_file_confirm")
-        : tr("files_delete_many_confirm"),
+      body: drive ? `${what}\n${tr("drive_name_on", { drive })}` : what,
       details: one ? undefined : names,
       danger: true,
       confirmLabel: tr("delete"),
@@ -633,6 +639,46 @@ function Browser({ addr }: { addr: string }) {
     } catch (e) {
       delBatch.current = null;
       setNotice({ tone: "bad", text: errorText(tr, e) });
+    }
+  };
+
+  // One question at a time: a double click lands before the question is on screen.
+  const asking = useRef(false);
+  /** Asks, then runs a payload that is on the PS4 (never the helper). */
+  const askRun = async (entry: FsEntry) => {
+    if (asking.current) return;
+    if (isHelperName(entry.name)) {
+      setNotice({ tone: "bad", text: tr("files_run_helper") });
+      return;
+    }
+    const port = usePayloadsStore.getState().portFor(addr);
+    const path = join(pathRef.current, entry.name);
+    asking.current = true;
+    const yes = await confirm({
+      title: tr("files_run_title", { name: entry.name }),
+      body: `${tr("files_run_body", { port })}\n${tr("payloads_warn_trust")}`,
+      confirmLabel: tr("files_run"),
+    });
+    if (!yes) {
+      asking.current = false;
+      return;
+    }
+    logAction(`payload: run ${path} on port ${port}`);
+    try {
+      const sent = await track("payload", entry.name, { addr, detail: String(port) }, () =>
+        runPayload(addr, path, entry.size, port),
+      );
+      setNotice({ tone: "good", text: tr("payloads_sent", { size: formatBytes(sent.bytes), port }) });
+    } catch (e) {
+      const text =
+        e instanceof RunRefused
+          ? tr(e.problem === "helper" ? "files_run_helper" : "payloads_err_file")
+          : e instanceof EngineError && e.status === 502 && e.reason === "unreachable"
+            ? withDetails(tr, "payloads_err_loader", e, { port })
+            : errorText(tr, e);
+      setNotice({ tone: "bad", text });
+    } finally {
+      asking.current = false;
     }
   };
 
@@ -835,6 +881,8 @@ function Browser({ addr }: { addr: string }) {
         onSelect: () => (desktop ? void saveFile(e) : browserDownload(e)),
         disabled: desktop && !!download && !download.finished,
       });
+    if (e.kind === "file" && isPayloadName(e.name))
+      items.push({ label: tr("files_run"), icon: <Rocket className={menuIcon} />, onSelect: () => void askRun(e) });
     if (e.kind === "file" && /\.zip$/i.test(e.name))
       items.push({
         label: tr("unzip"),
@@ -974,7 +1022,12 @@ function Browser({ addr }: { addr: string }) {
                 dir="ltr"
                 title={tr("free_space", { free: formatBytes(d.free), total: formatBytes(d.total) })}
               >
-                <span className="font-semibold">{d.path}</span>
+                {d.name && (
+                  <span className="font-sans font-semibold" dir="auto">
+                    {d.name}
+                  </span>
+                )}
+                <span className={d.name ? "text-[var(--color-muted)]" : "font-semibold"}>{d.path}</span>
                 <span className="text-[var(--color-muted)]">· {formatBytes(d.free)}</span>
               </button>
             );
@@ -1008,6 +1061,11 @@ function Browser({ addr }: { addr: string }) {
                 )}
               >
                 {i === 0 ? <House size={14} aria-hidden className="text-[var(--color-muted)]" /> : c.name}
+                {drives.find((d) => d.path === c.path)?.name && (
+                  <span className="ms-1.5 font-sans text-xs font-normal text-[var(--color-muted)]" dir="auto">
+                    {drives.find((d) => d.path === c.path)?.name}
+                  </span>
+                )}
               </button>
             </span>
           ))}
@@ -1260,6 +1318,12 @@ function Browser({ addr }: { addr: string }) {
                 <li
                   key={e.name}
                   data-selected={isPicked || undefined}
+                  onDoubleClick={(ev) => {
+                    if (e.kind !== "file" || !isPayloadName(e.name)) return;
+                    // Not a double click on the row's own controls (or in its menu).
+                    if ((ev.target as Element).closest('button, a, input, [role="menu"]')) return;
+                    void askRun(e);
+                  }}
                   className={clsx(
                     "flex items-center gap-3 rounded-[var(--radius-card)] border px-3 py-2 sm:px-4",
                     isPicked
@@ -1423,6 +1487,7 @@ function Browser({ addr }: { addr: string }) {
           entry={ask.entry}
           op={ask.kind}
           places={[...new Set([...drives.map((d) => d.path), ...recent])]}
+          placeName={(p) => drives.find((d) => d.path === p)?.name}
           onClose={() => setAsk(null)}
           onStarted={(job) => {
             setAsk(null);

@@ -7,6 +7,7 @@ import { Button } from "./Button";
 import { ProgressBar } from "./ProgressBar";
 
 export function driveLabel(tr: Translator, r: DriveRow): string {
+  if (r.name) return `${r.name} (${r.path})`;
   if (r.kind === "usb") return tr("storage_usb", { n: String(r.n) });
   if (r.kind === "extended") return tr("storage_extended", { n: String(r.n) });
   return tr("storage_internal");

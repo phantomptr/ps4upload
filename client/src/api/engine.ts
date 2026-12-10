@@ -86,6 +86,8 @@ export interface RequestOptions {
   method?: "GET" | "POST" | "PUT" | "DELETE";
   /** Sent as JSON. */
   json?: unknown;
+  /** Sent as it is (a file's bytes), instead of `json`. */
+  bytes?: Uint8Array<ArrayBuffer>;
   timeoutMs?: number;
   /** A background check: a failure is not kept for a bug report (it would repeat every poll). */
   quiet?: boolean;
@@ -162,6 +164,9 @@ async function requestOnce<T>(path: string, opts: RequestOptions): Promise<T> {
     if (opts.json !== undefined) {
       init.headers = { "Content-Type": "application/json" };
       init.body = JSON.stringify(opts.json);
+    } else if (opts.bytes !== undefined) {
+      init.headers = { "Content-Type": "application/octet-stream" };
+      init.body = opts.bytes;
     }
     res = await fetchImpl(url, init);
   } catch (e) {
@@ -414,6 +419,26 @@ export async function sendPayloadFile(
   };
 }
 
+/** Send a payload's bytes (an ELF) to the PS4's loader on `port`. Never call it with none: the
+ *  engine sends its own helper for an empty body. */
+export async function sendPayloadBytes(
+  addr: string,
+  bytes: Uint8Array<ArrayBuffer>,
+  port: number,
+  opts?: RequestOptions,
+): Promise<SentPayload> {
+  if (bytes.length === 0) throw new EngineError("bad_response", "nothing to send");
+  const json = obj(
+    await request(`/api/payload/send?host=${encodeURIComponent(addr)}&port=${port}`, {
+      method: "POST",
+      bytes,
+      timeoutMs: 60000,
+      ...opts,
+    }),
+  );
+  return { bytes: num(json.bytes) || bytes.length, port };
+}
+
 export interface UpdateCheck {
   current: string;
   /** The newest release's version; null when nothing is published. */
@@ -501,6 +526,15 @@ export interface Volume {
   total: number;
   free: number;
   writable: boolean;
+  /** The partition's device (`/dev/da0s1`), when the helper says. */
+  device?: string;
+  /** The drive's own id: the same drive keeps it in any port. Absent when it has none, and from
+   *  an engine that does not name drives. */
+  driveId?: string;
+  /** Why a USB or extended drive has no id; its presence says the drive can still be marked. */
+  driveIdWhy?: string;
+  /** The name the person gave this drive. */
+  driveName?: string;
 }
 
 /** The PS4's storage: internal (/user, /data), USB drives (/mnt/usb0..7), extended storage. */
@@ -523,6 +557,10 @@ export async function getVolumes(
       total: num(o.total),
       free: num(o.free),
       writable: o.writable === true,
+      ...(str(o, "device") ? { device: str(o, "device") } : {}),
+      ...(str(o, "drive_id") ? { driveId: str(o, "drive_id") } : {}),
+      ...(str(o, "drive_id_why") ? { driveIdWhy: str(o, "drive_id_why") } : {}),
+      ...(str(o, "drive_name")?.trim() ? { driveName: str(o, "drive_name")?.trim() } : {}),
     });
   }
   return out;

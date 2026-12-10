@@ -15,6 +15,8 @@ export interface DriveRow {
   total: number;
   /** Whole percent used, 0..100. */
   usedPct: number;
+  /** The name the person gave it. */
+  name?: string;
 }
 
 /** Below this much free space on the internal drive, games and updates may not fit. */
@@ -38,6 +40,7 @@ export function driveRows(volumes: Volume[]): DriveRow[] {
     free: v.free,
     total: v.total,
     usedPct: usedPct(v),
+    ...(v.driveName ? { name: v.driveName } : {}),
   });
   return [
     ...(internal ? [row(internal, "internal", 0)] : []),
