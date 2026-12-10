@@ -1,0 +1,32 @@
+{
+  "you": {},
+  "proto": {
+    "min": 3,
+    "latest": 3
+  },
+  "app": {
+    "latest": "13.0.17"
+  },
+  "rooms": [
+    {
+      "room": "PS4Upload-update-needed",
+      "name": "Update PS4Upload to use rooms",
+      "host": "PS4Upload",
+      "tag": "",
+      "game": {
+        "title": "Update to 13.0.17 or newer: github.com/phantomptr/ps4upload/releases/latest",
+        "id": null
+      },
+      "proto": 2,
+      "ver": "",
+      "caps": [],
+      "slots": [
+        0,
+        1
+      ],
+      "pw": false,
+      "age_s": 0
+    }
+  ],
+  "next": null
+}

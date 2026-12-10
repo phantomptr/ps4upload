@@ -39,6 +39,7 @@ jobs:
     outputs:
       payload: ${{ steps.lanes.outputs.payload }}
       engine: ${{ steps.lanes.outputs.engine }}
+      hub: ${{ steps.lanes.outputs.hub }}
       client: ${{ steps.lanes.outputs.client }}
       desktop: ${{ steps.lanes.outputs.desktop }}
       docs: ${{ steps.lanes.outputs.docs }}
@@ -120,8 +121,9 @@ jobs:
       # The RAR tests start the separate ps4upload-unrar program from target/debug.
       - name: Build the RAR helper (ps4upload-unrar)
         run: cd engine && cargo build -p ps4upload-unrar --locked
+      # The Play Together hub has its own job (below), which runs whenever its lane is on.
       - name: tests
-        run: cd engine && cargo test --workspace --locked
+        run: cd engine && cargo test --workspace --exclude ps4upload-hub --locked
       # UnRAR's licence is GPL-incompatible, so only the separate ps4upload-unrar program may link
       # it (LICENSES/UnRAR-exception.md), and that program holds only our own code and UnRAR.
       - name: UnRAR stays out of the engine
@@ -155,6 +157,49 @@ jobs:
           cd engine
           cargo clippy -p ps4upload-engine --all-targets --features webui --locked -- -D warnings
           cargo test -p ps4upload-engine --features webui --locked
+
+  # The Play Together hub (engine/crates/ps4upload-hub): no workspace crate depends on it and it
+  # depends on none, so its own format, lint and tests are the whole check. Its lane is on for a
+  # change to the hub and for anything every build reads (the engine's Cargo.lock included).
+  hub:
+    name: hub (fmt, clippy, tests, container)
+    needs: changes
+    if: needs.changes.outputs.hub == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: 1.100.1 # rust-toolchain.toml
+          components: rustfmt, clippy
+      - name: fmt
+        run: cd engine && cargo fmt -p ps4upload-hub -- --check
+      - name: clippy
+        run: cd engine && cargo clippy --locked -p ps4upload-hub --all-targets -- -D warnings
+      - name: tests
+        timeout-minutes: 10
+        env:
+          RUST_BACKTRACE: 1
+        run: cd engine && cargo test --locked -p ps4upload-hub
+      # The container builds from its own lock, pruned from engine/Cargo.lock; a stale one would
+      # fail only at deploy time. After the cargo steps: the crates are already fetched.
+      - name: The hub's deploy lock matches the engine's
+        env:
+          HUB_LOCK_ONLINE: "1"
+        run: |
+          sh engine/crates/ps4upload-hub/deploy/refresh-lock.sh
+          if ! git diff --exit-code -- engine/crates/ps4upload-hub/deploy/Cargo.lock; then
+            echo "::error::engine/crates/ps4upload-hub/deploy/Cargo.lock is stale. Run: make hub-lock"
+            exit 1
+          fi
+      # The image Fly.io would build from this crate: nothing else builds the Dockerfile, so a
+      # broken one would show only at deploy. Built, never pushed.
+      - name: Build the hub image
+        timeout-minutes: 15
+        run: docker build -t ps4upload-hub:ci engine/crates/ps4upload-hub
 
   client:
     name: client (typecheck, lint, tests, build)
@@ -379,6 +424,7 @@ jobs:
       - security-scan
       - payload
       - engine
+      - hub
       - client
       - client-e2e
       - desktop
