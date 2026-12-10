@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { rpPairAttempts, type RpPairAttempt } from "../api/remotePlay";
 import { Button } from "../components/Button";
+import { ErrorCard } from "../components/ErrorCard";
 import { RpMotionSetup } from "../components/RpMotionSetup";
 import { Toggle } from "../components/Toggle";
 import { PAD_CONTROLS, setMapping, type ButtonMap, type PadControl } from "../lib/rpButtonMap";
@@ -42,17 +43,7 @@ function useControlName() {
 /** Remote Play's state could not be read: why, and a Retry, so the screen is never stuck on the
  *  error alone. */
 export function StatusFailed({ error, retrying, onRetry }: { error: string; retrying: boolean; onRetry: () => void }) {
-  const tr = useTr();
-  return (
-    <div className="flex flex-col items-start gap-3">
-      <p role="alert" className="whitespace-pre-line text-sm text-[var(--color-bad)]">
-        {error}
-      </p>
-      <Button onClick={onRetry} disabled={retrying}>
-        {tr("retry")}
-      </Button>
-    </div>
-  );
+  return <ErrorCard words={error} onRetry={onRetry} retrying={retrying} />;
 }
 
 /** The PS4 asks for the user's sign-in passcode before it starts the session. */

@@ -53,7 +53,7 @@ export {
 } from "./ConfirmDialog";
 export { Dialog } from "./Dialog";
 export { EmptyState, type EmptyStateProps } from "./EmptyState";
-export { ErrorCard, SuccessCard, WarningCard, type ErrorCardProps } from "./ErrorCard";
+export { ErrorCard, OpenConnectionLink, SuccessCard, WarningCard, type ErrorCardProps } from "./ErrorCard";
 export { RootErrorBoundary, SectionErrorBoundary } from "./ErrorBoundary";
 export { OverflowMenu, type OverflowMenuItem, type OverflowMenuProps } from "./OverflowMenu";
 export { RateFigures } from "./RateFigures";

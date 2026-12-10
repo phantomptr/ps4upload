@@ -10,6 +10,7 @@ import { errorText } from "../lib/errorText";
 import { useTr } from "../state/lang";
 import { Button } from "./Button";
 import { EmptyState } from "./EmptyState";
+import { ErrorCard } from "./ErrorCard";
 import { formatDate } from "../lib/formatDate";
 
 const VIA_KEYS: Record<string, string> = {
@@ -44,7 +45,7 @@ export function AuditLog() {
           {tr("refresh")}
         </Button>
       </div>
-      {error && <p className="error-text text-sm text-[var(--color-bad)]">{error}</p>}
+      {error && <ErrorCard words={error} onRetry={load} />}
       {entries && shown.length === 0 && <EmptyState icon={ShieldCheck} title={tr("audit_empty")} />}
       {shown.length > 0 && (
         <div className="overflow-x-auto rounded-[var(--radius-card)] border border-[var(--glass-edge)]">

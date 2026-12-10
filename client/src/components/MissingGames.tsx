@@ -3,6 +3,7 @@ import { Loader2, SearchCheck } from "lucide-react";
 import { findMissingGames, type MissingGame } from "../api/engine";
 import { Button } from "./Button";
 import { Card } from "./Card";
+import { ErrorCard } from "./ErrorCard";
 import { errorText } from "../lib/errorText";
 import { useTr } from "../state/lang";
 
@@ -36,9 +37,7 @@ export function MissingGames({ addr }: { addr: string }) {
       <div className="flex flex-col gap-2 text-sm">
         <p className="text-[var(--color-muted)]">{tr("missing_hint")}</p>
         {error && (
-          <p role="alert" className="error-text text-[var(--color-bad)]">
-            {error}
-          </p>
+          <ErrorCard words={error} onRetry={() => void check()} retrying={busy} />
         )}
         {list && list.length === 0 && <p className="text-[var(--color-good)]">{tr("missing_none")}</p>}
         {list && list.length > 0 && (

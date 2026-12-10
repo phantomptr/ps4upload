@@ -18,11 +18,12 @@ import { Button } from "./Button";
 import { Card } from "./Card";
 import { useConfirm } from "./ConfirmDialog";
 import { Dialog } from "./Dialog";
+import { ErrorCard } from "./ErrorCard";
 import { Toggle } from "./Toggle";
 import { logAction } from "../lib/appLog";
 import { defaultPicks, pickedBytes } from "../lib/collection";
 import { isDesktopApp, pickFolder } from "../lib/desktop";
-import { errorText, withDetails } from "../lib/errorText";
+import { withDetails } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
 import { initials } from "../lib/games";
 import { useTr } from "../state/lang";
@@ -263,9 +264,7 @@ export function ExtrasDialog({
           </p>
         )}
         {loaded.state === "error" && (
-          <p role="alert" className="text-sm text-[var(--color-bad)]">
-            {errorText(tr, loaded.err)}
-          </p>
+          <ErrorCard error={loaded.err} />
         )}
         {extras && extras.sets.length === 0 && (
           <p className="text-sm text-[var(--color-muted)]">{tr("collection_extras_none")}</p>

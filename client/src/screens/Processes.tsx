@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router";
 import { Lock, RefreshCw, Square } from "lucide-react";
 import {
   EngineError,
@@ -10,7 +9,7 @@ import {
   type PortsInUse,
   type Ps4Process,
 } from "../api/engine";
-import { Button, SkeletonRows, useConfirm } from "../components";
+import { Button, ErrorCard, OpenConnectionLink, SkeletonRows, useConfirm } from "../components";
 import { Card, PageHeader } from "../components/Card";
 import { Toggle } from "../components/Toggle";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
@@ -51,19 +50,15 @@ function failure(tr: ReturnType<typeof useTr>, e: unknown): Failure {
   return { text: errorText(tr, e), connection: needsConnection(e) };
 }
 
-function FailureLine({ error }: { error: Failure }) {
-  const tr = useTr();
+/** `onRetry` where the failure was the read itself; a failed stop has no Retry (it asks first). */
+function FailureLine({ error, onRetry, retrying }: { error: Failure; onRetry?: () => void; retrying?: boolean }) {
   return (
-    <div className="flex flex-col gap-2 text-sm">
-      <p role="alert" className="error-text text-[var(--color-bad)]">
-        {error.text}
-      </p>
-      {error.connection && (
-        <Link to="/connection" className="font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline">
-          {tr("open_connection")}
-        </Link>
-      )}
-    </div>
+    <ErrorCard
+      words={error.text}
+      onRetry={onRetry}
+      retrying={retrying}
+      action={error.connection ? <OpenConnectionLink /> : undefined}
+    />
   );
 }
 
@@ -174,7 +169,7 @@ export function ProcessList({ ps4 }: { ps4: SavedConsole }) {
           </div>
           <Toggle checked={showSystem} onChange={setShowSystem} label={tr("proc_show_system")} hint={tr("proc_show_system_hint")} />
           {notice && <p className="text-sm text-[var(--color-good)]">{notice}</p>}
-          {error && <FailureLine error={error} />}
+          {error && <FailureLine error={error} onRetry={procs === null ? () => void load() : undefined} retrying={loading} />}
           {procs === null && !error ? (
             <div aria-busy="true" className="flex flex-col gap-2">
               <p className="text-sm text-[var(--color-muted)]">{tr("checking")}</p>
@@ -262,7 +257,7 @@ export function PortList({ ps4 }: { ps4: SavedConsole }) {
       <div className="flex flex-col gap-3 text-sm">
         <p className="text-[var(--color-muted)]">{tr("ports_hint")}</p>
         {unsupported && <p className="text-[var(--color-muted)]">{tr("proc_unsupported")}</p>}
-        {error && <FailureLine error={error} />}
+        {error && <FailureLine error={error} onRetry={() => void scan()} retrying={busy} />}
         {ports && ports.ports.length === 0 && <p className="text-[var(--color-muted)]">{tr("ports_none")}</p>}
         {ports && ports.ports.length > 0 && (
           <ul className="flex flex-wrap gap-2" dir="ltr">
