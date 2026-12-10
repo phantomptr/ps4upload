@@ -1553,13 +1553,11 @@ async fn session(mut socket: WebSocket, ip: IpAddr) {
                     tick.reset_immediately();
                 }
                 Some(ToApp::Revoked) => {
-                    paired = None;
-                    last = None;
-                    voice = None;
-                    if socket.send(say(json!({"auth": "revoked"}))).await.is_err()
-                        || socket.send(say(minimal_doc(hidden))).await.is_err()
-                    {
-                        break;
+                    if unpaired(conn, &mut paired) {
+                        (last, voice) = (None, None);
+                        if !say_revoked(&mut socket, hidden).await {
+                            break;
+                        }
                     }
                 }
                 None => break,
@@ -1567,6 +1565,12 @@ async fn session(mut socket: WebSocket, ip: IpAddr) {
             inc = socket.recv() => match inc {
                 Some(Ok(Message::Text(t))) => {
                     heard = Instant::now();
+                    if unpaired(conn, &mut paired) {
+                        (last, voice) = (None, None);
+                        if !say_revoked(&mut socket, hidden).await {
+                            break;
+                        }
+                    }
                     let Ok(Value::Object(m)) = serde_json::from_str::<Value>(t.as_str()) else {
                         continue;
                     };
@@ -1630,6 +1634,14 @@ async fn session(mut socket: WebSocket, ip: IpAddr) {
                 }
             },
             _ = tick.tick() => {
+                // Unpaired in PS4Upload, and not told (it did not read): no more status, no
+                // more of the room's talk.
+                if unpaired(conn, &mut paired) {
+                    (last, voice) = (None, None);
+                    if !say_revoked(&mut socket, hidden).await {
+                        break;
+                    }
+                }
                 if paired.is_none() {
                     continue;
                 }
@@ -1665,6 +1677,32 @@ async fn session(mut socket: WebSocket, ip: IpAddr) {
         }
     }
     end(conn, &console, paired.is_some());
+}
+
+/// Whether the app on socket `conn`, paired until now, is not any more (unpaired in PS4Upload,
+/// or its pairing made room for another): `paired` is then None. The pairing itself says so,
+/// not only [`ToApp::Revoked`], which an app too slow to read its messages may never get.
+fn unpaired(conn: u64, paired: &mut Option<String>) -> bool {
+    let Some(id) = paired.as_deref() else {
+        return false;
+    };
+    let gone = with_hub(|h| {
+        let gone = !h.store().apps.iter().any(|a| a.id == id);
+        if let Some(s) = h.sockets.get_mut(&conn).filter(|_| gone) {
+            s.paired = None;
+        }
+        gone
+    });
+    if gone {
+        *paired = None;
+    }
+    gone
+}
+
+/// Tells an app its pairing ended. false: its socket is gone.
+async fn say_revoked(socket: &mut WebSocket, hidden: bool) -> bool {
+    socket.send(say(json!({"auth": "revoked"}))).await.is_ok()
+        && socket.send(say(minimal_doc(hidden))).await.is_ok()
 }
 
 /// What of the room's talk goes to the TV: voice bundles and the voice state, its refusals and

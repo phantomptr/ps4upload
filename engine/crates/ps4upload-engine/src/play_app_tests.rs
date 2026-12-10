@@ -317,6 +317,22 @@ async fn an_app_pairs_with_the_code_on_the_tv_and_its_token_works_after_a_restar
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_app_unpaired_without_hearing_of_it_does_nothing_more() {
+    let _turn = TURN.lock().await;
+    reset(None);
+    let url = serve().await;
+    let (mut app, _) = paired_app(&url).await;
+    assert_eq!(next_with(&mut app, "doc").await["doc"]["paired"], true);
+    // Its pairing is gone and the word of it never reached its socket.
+    with_hub(|h| h.store().apps.clear());
+    send(&mut app, json!({"decide": {"ask": 1, "allow": true}, "req": 7})).await;
+    assert_eq!(next_with(&mut app, "auth").await["auth"], "revoked");
+    let d = next_with(&mut app, "done").await;
+    assert_eq!(d["error"], "not_paired", "{d}");
+    reset(None);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_app_without_a_token_gets_only_that_the_engine_is_there() {
     let _turn = TURN.lock().await;
     reset(None);
