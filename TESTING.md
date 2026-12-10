@@ -15,6 +15,16 @@ make payload          # the helper builds (needs the PS4 Payload SDK: make insta
 
 - **Engine** (`engine/`): `cargo test --workspace`. Tests that need a helper use a fake one in
   the test itself; none needs a PS4.
+- **The helper's C against the engine** (`engine/crates/ps4upload-ctest`):
+  `cargo test -p ps4upload-ctest`. Builds the helper's own C (`payload/src`, the AVA1 C library)
+  for this computer and starts it inside the test on 127.0.0.1, with a fake PS4 under it
+  (`csrc/fake_ps4.c`: notifications, the registry, the launcher, the background installer, the
+  user service, the process table, mounts). The tests drive it with the engine's real client
+  (`ps4upload-ava1`): pairing by the code on the "TV", the launcher's trust, every `fs.*` method and
+  the path rules, uploads with resume, archives, the helper's jobs (delete, extract, copy, move),
+  and the console methods (games, power, users, installs, USB, logs). One helper per test file;
+  the tests of a file take turns with it. Needs the submodule (`git submodule update --init`).
+  `AVA1_CTEST_SANITIZE=1` builds the C with ASan and UBSan.
 - **Client** (`client/`): `npm test` (Vitest), `npm run typecheck`, `npm run lint`.
 - **Browser smoke test** (`client/e2e/`, Playwright): `npm run build:vite && npm run test:e2e`
   serves the built web UI with a made-up engine (every `/api/` call is answered in the browser;

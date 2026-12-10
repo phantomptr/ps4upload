@@ -2134,6 +2134,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "ps4upload-ctest"
+version = "0.0.3"
+dependencies = [
+ "ava1",
+ "blake3",
+ "cc",
+ "ps4upload-ava1",
+ "serde_json",
+ "tokio",
+ "zip",
+]
+
+[[package]]
 name = "ps4upload-engine"
 version = "0.0.3"
 dependencies = [
