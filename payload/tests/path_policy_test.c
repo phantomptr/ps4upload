@@ -110,6 +110,9 @@ int main(void) {
         snprintf(p, sizeof p, "%s/dangling", root); /* a link to nothing */
         CHECK(!path_may_write(p));
         CHECK(path_tree_op_refused(p));
+        snprintf(p, sizeof p, "%s/dangling/new/x.bin", root); /* a new name below a link to nothing */
+        CHECK(!path_may_write(p));
+        CHECK(path_tree_op_refused(p));
         snprintf(p, sizeof p, "%s/sub", root);
         CHECK(!path_tree_op_refused(p));
 

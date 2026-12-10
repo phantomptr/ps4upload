@@ -169,6 +169,7 @@ static void profile_dir(const um_env_t *env, int32_t uid, char *out, size_t cap)
 static int copy_into(const char *src, const char *dir, const char *name) {
     char dst[600], tmp[620];
     int in, o, ok = 1;
+    size_t total = 0;
     char *buf;
     struct stat st;
     snprintf(dst, sizeof dst, "%s/%s", dir, name);
@@ -178,6 +179,10 @@ static int copy_into(const char *src, const char *dir, const char *name) {
     if (fstat(in, &st) != 0 || !S_ISREG(st.st_mode)) {
         close(in);
         return -2;
+    }
+    if (st.st_size > (off_t)UM_AVATAR_MAX) { /* no picture is this big: not onto the system drive */
+        close(in);
+        return -1;
     }
     (void)unlink(tmp);
     o = open(tmp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0644);
@@ -192,6 +197,10 @@ static int copy_into(const char *src, const char *dir, const char *name) {
         ssize_t n = read(in, buf, 65536), w = 0, done = 0;
         if (n < 0) ok = 0;
         if (n <= 0) break;
+        if ((total += (size_t)n) > UM_AVATAR_MAX) { /* it grew since the check */
+            ok = 0;
+            break;
+        }
         while (done < n && (w = write(o, buf + done, (size_t)(n - done))) > 0) done += w;
         if (done < n) {
             ok = 0;
@@ -323,7 +332,7 @@ static int avatar_apply(const um_env_t *env, int32_t uid, const char *body, size
     if (d) closedir(d);
     /* Names the earlier set did not have (an undo of an apply): only avatar file names. */
     for (tok = strtok_r(remove, "/", &save); tok && !failed; tok = strtok_r(NULL, "/", &save)) {
-        if (!um_avatar_name_ok(tok)) continue;
+        if (!um_avatar_name_ok(tok) || strlen(tok) > 64) continue; /* a cut-off name is another file's */
         snprintf(p, sizeof p, "%s/%s", dir, tok);
         if (unlink(p) == 0) removed++;
         else if (errno != ENOENT) failed++;

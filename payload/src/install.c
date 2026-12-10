@@ -180,7 +180,7 @@ static int bgft_ready(void) {
 static int read_header(const char *path, pkg_info_t *info) {
     uint8_t buf[PKG_HEADER_NEED];
     ssize_t n;
-    int fd = open(path, O_RDONLY);
+    int fd = open(path, O_RDONLY | O_NONBLOCK); /* a FIFO there must not hold the call */
     if (fd < 0) return -errno;
     n = pread(fd, buf, sizeof buf, 0);
     close(fd);

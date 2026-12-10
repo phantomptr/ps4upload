@@ -9,6 +9,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "apps.h"
@@ -20,7 +21,10 @@
 
 #define X_PATH_MAX 1024
 #define COPY_BUF 65536u
-#define PART_SUFFIX ".ps4upload.part"
+/* The longest path the PS4 takes (its PATH_MAX, NUL included): an entry's path and its temporary
+ * name are checked against it before anything is written. */
+#define X_SYS_PATH_MAX 1024
+#define PART_TRIES 8
 #define RESERVE_CAP (1024ull * 1024ull * 1024ull)
 
 typedef struct {
@@ -29,6 +33,7 @@ typedef struct {
     uint64_t zsize;
     char dest[X_PATH_MAX];
     int overwrite;
+    uint64_t part_tag; /* the next temporary name (zip_part_path) */
     /* the entry being written */
     int out_fd;
     uint64_t in_left; /* compressed bytes of this entry still to read */
@@ -124,9 +129,9 @@ static int flush(void *ctx, const uint8_t *p, size_t n) {
 
 /* Writes one file entry to `path`: 0, or an AVA1 status with the message set. */
 static int write_entry(x_t *x, const zip_entry_t *e, const char *path) {
-    char part[X_PATH_MAX + 300];
+    char part[X_SYS_PATH_MAX];
     uint64_t off;
-    int rc = AVA1_STATUS_OK, e2;
+    int rc = AVA1_STATUS_OK, e2, tries;
     if (zip_data_offset(rd_at, x, e, x->zsize, &off) != 0) {
         ava1_op_message(x->c, "zip_damaged: %s", e->name);
         return AVA1_ERR_IO;
@@ -135,9 +140,15 @@ static int write_entry(x_t *x, const zip_entry_t *e, const char *path) {
         ava1_op_message(x->c, "zip_mkdir_failed: %s: %s", e->name, strerror(e2));
         return AVA1_ERR_IO;
     }
-    snprintf(part, sizeof part, "%s%s", path, PART_SUFFIX);
-    (void)unlink(part);
-    x->out_fd = open(part, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0644);
+    /* A fresh temporary name (O_EXCL): a file already there is someone's, never removed here. */
+    for (tries = 0; tries < PART_TRIES; tries++) {
+        if (zip_part_path(path, x->part_tag++, part, sizeof part) != 0) {
+            errno = ENAMETOOLONG;
+            break;
+        }
+        x->out_fd = open(part, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0644);
+        if (x->out_fd >= 0 || errno != EEXIST) break;
+    }
     if (x->out_fd < 0) {
         ava1_op_message(x->c, "zip_open_failed: %s: %s", e->name, strerror(errno));
         return AVA1_ERR_IO;
@@ -201,7 +212,7 @@ static int write_entry(x_t *x, const zip_entry_t *e, const char *path) {
 static int check_all(x_t *x, const zip_dir_t *dir, uint64_t *files, uint64_t *bytes) {
     uint64_t pos = dir->cd_offset, end = dir->cd_offset + dir->cd_size, i;
     zip_entry_t e;
-    char path[X_PATH_MAX + 260];
+    char path[X_PATH_MAX + 260], part[X_SYS_PATH_MAX];
     *files = *bytes = 0;
     if (dir->entries > ZIP_MAX_ENTRIES) {
         ava1_op_message(x->c, "zip_too_many_files: %llu", (unsigned long long)dir->entries);
@@ -223,6 +234,11 @@ static int check_all(x_t *x, const zip_dir_t *dir, uint64_t *files, uint64_t *by
             return AVA1_ERR_PATH;
         }
         if (e.is_dir) continue;
+        /* Its temporary name must fit too: found here, not after earlier files were written. */
+        if (zip_part_path(path, 0, part, sizeof part) != 0) {
+            ava1_op_message(x->c, "zip_path_too_long: %s", e.name);
+            return AVA1_ERR_PATH;
+        }
         if (!x->overwrite && lstat(path, &st) == 0) {
             ava1_op_message(x->c, "zip_exists: %s", e.name);
             return AVA1_ERR_EXISTS;
@@ -254,6 +270,11 @@ static int op_extract(void *arg, ava1_op_ctx_t *c, const uint8_t *args, size_t n
     x->c = c;
     x->zfd = -1;
     x->out_fd = -1;
+    {
+        struct timespec ts;
+        clock_gettime(CLOCK_REALTIME, &ts);
+        x->part_tag = ((uint64_t)ts.tv_sec << 30) ^ (uint64_t)ts.tv_nsec ^ ((uint64_t)getpid() << 48) ^ (uint64_t)(uintptr_t)x;
+    }
     if (apps_json_str((const char *)args, n, "path", zpath, sizeof zpath) != 0 ||
         apps_json_str((const char *)args, n, "dest", x->dest, sizeof x->dest) != 0) {
         ava1_op_message(c, "zip_bad_request");

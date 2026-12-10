@@ -210,7 +210,8 @@ static FILE *create_private(const char *path) {
 }
 
 static int close_synced(FILE *f) {
-    int ok = fflush(f) == 0 && fsync(fileno(f)) == 0;
+    /* ferror: a write that failed earlier (a full drive) is not forgotten by a later one that fit */
+    int ok = fflush(f) == 0 && !ferror(f) && fsync(fileno(f)) == 0;
     return (fclose(f) == 0 && ok) ? 0 : -1;
 }
 
@@ -374,7 +375,7 @@ int np_backup_json(const np_env_t *env, const char *body, size_t len, char *out,
 static const np_key_t *key_for(uint32_t key, unsigned slot) {
     size_t k;
     for (k = 0; k < NP_KEY_COUNT; k++)
-        if (key == NP_KEYS[k].base || (slot > 1 && key == acc_key(NP_KEYS[k].base, slot))) return &NP_KEYS[k];
+        if (key == acc_key(NP_KEYS[k].base, slot)) return &NP_KEYS[k]; /* the section's own slot only */
     return NULL;
 }
 
@@ -485,7 +486,10 @@ int np_restore_json(const np_env_t *env, const char *body, size_t len, char *out
         } else if (sscanf(line, "slot %u", &row_slot) == 1) {
             if (row_slot < 1 || row_slot > ACC_SLOTS) break;
         } else if (header && file_uid == uid && row_slot >= 1 && (line[0] == 'i' || line[0] == 's') && line[1] == ' ') {
-            r = row_slot == 1 && !ours ? 0 : restore_row(env, line, row_slot);
+            /* Only slot 1's rows and the user's own slot's are this restore's: a section for any
+             * other slot (a backup from when the user id sat elsewhere) would write over the user
+             * who is there now. */
+            r = (row_slot == 1 ? !ours : row_slot != slot) ? 0 : restore_row(env, line, row_slot);
             if (r > 0) written++;
             else if (r < 0) failed++;
             else skipped++;

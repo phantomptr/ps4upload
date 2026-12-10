@@ -92,8 +92,8 @@ static int real_of(const char *p, char *real) {
 
 /* Where `p` really leads, links resolved: its realpath, or for a path that does not exist yet the
  * realpath of its deepest existing ancestor joined with the rest. 0, or -1 when it cannot be
- * judged: the last name is a link to nothing (a write through it lands wherever it points), or
- * the result does not fit. */
+ * judged: the last name or a folder above it is a link to nothing (a write through it lands
+ * wherever it points), or the result does not fit. */
 static int canonical_of(const char *p, char *out, size_t cap) {
     char tmp[PATH_MAX], res[PATH_MAX];
     struct stat st;
@@ -114,6 +114,8 @@ static int canonical_of(const char *p, char *out, size_t cap) {
         }
         *slash = 0;
         if (realpath(tmp, res)) break;
+        /* a folder above the name that is a link to nothing: where it leads cannot be judged */
+        if (lstat(tmp, &st) == 0 && S_ISLNK(st.st_mode)) return -1;
     }
     w = strcmp(res, "/") == 0 ? snprintf(out, cap, "%s", p + strlen(tmp)) : snprintf(out, cap, "%s%s", res, p + strlen(tmp));
     return w < 0 || (size_t)w >= cap ? -1 : 0;
