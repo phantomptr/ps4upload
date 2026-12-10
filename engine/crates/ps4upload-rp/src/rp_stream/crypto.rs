@@ -87,7 +87,11 @@ impl Ecdh {
         remote_sig: &[u8],
         handshake_key: &[u8; HANDSHAKE_KEY_SIZE],
     ) -> Result<[u8; 32]> {
-        if hmac_sha256(handshake_key, remote_pub).as_slice() != remote_sig {
+        // Checked in constant time (`verify_slice`): how many bytes matched is never told.
+        let mut mac = <HmacSha256 as hmac::KeyInit>::new_from_slice(handshake_key)
+            .expect("hmac takes any key length");
+        mac.update(remote_pub);
+        if mac.verify_slice(remote_sig).is_err() {
             bail!("the console's key exchange signature does not match the handshake key");
         }
         let remote = k256::PublicKey::from_sec1_bytes(remote_pub)

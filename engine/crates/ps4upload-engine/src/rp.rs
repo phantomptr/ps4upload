@@ -946,7 +946,13 @@ pub async fn start(State(st): State<AppState>, Json(b): Json<StartBody>) -> Resp
         .name("rp-session".into())
         .spawn(move || {
             let mut sink = crate::rp_ws::WsSink::new(sh.clone(), rx);
+            let mut end = EndOnDrop {
+                rp: &rp,
+                session: &ended,
+                done: false,
+            };
             let r = ps4upload_rp::run_stream(&host, &session_creds, cfg, Duration::MAX, &mut sink);
+            end.done = true;
             let stopped = sh.stop_requested();
             let error = match r {
                 Ok(rep) => {
@@ -1010,6 +1016,34 @@ pub async fn start(State(st): State<AppState>, Json(b): Json<StartBody>) -> Resp
         }
     }
     Json(started_json(&session, true)).into_response()
+}
+
+/// A session whose stream thread ended without saying so (it panicked) is still over: idle, with
+/// an error. Left "starting" or "streaming", every later start with that PS4 was answered `busy`
+/// until the engine was restarted.
+struct EndOnDrop<'a> {
+    rp: &'a RpState,
+    session: &'a Session,
+    done: bool,
+}
+
+impl Drop for EndOnDrop<'_> {
+    fn drop(&mut self) {
+        if self.done {
+            return;
+        }
+        ps4upload_core::clog!(
+            Warn,
+            LOG,
+            "{}: session {} stopped without ending (an error inside the engine)",
+            self.session.addr,
+            self.session.id
+        );
+        self.session.shared.finish(Some(
+            "Remote Play stopped because of an error inside the app. Start it again.".into(),
+        ));
+        self.rp.note_end(self.session);
+    }
 }
 
 /// Ends `s` once it is [`Session::abandoned`].
@@ -1357,6 +1391,47 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
+    }
+
+    /// A stream thread that panics leaves its session over, not "starting" for ever (which made
+    /// every later start with that PS4 `busy`).
+    #[test]
+    fn a_session_whose_thread_panicked_is_over() {
+        let rp = Arc::new(RpState::default());
+        let (tx, _rx) = mpsc::channel();
+        let session = Arc::new(Session::new(
+            rp.next_id(),
+            "192.0.2.10",
+            StreamConfig::preset(720, 30),
+            Arc::new(Shared::new()),
+            tx,
+            None,
+        ));
+        assert!(rp.insert(session.clone()).is_ok());
+        let (rp2, s2) = (rp.clone(), session.clone());
+        let t = std::thread::spawn(move || {
+            let _end = EndOnDrop {
+                rp: &rp2,
+                session: &s2,
+                done: false,
+            };
+            panic!("as a bug in the stream would");
+        });
+        assert!(t.join().is_err());
+        assert_eq!(session.shared.phase(), Phase::Idle);
+        assert!(session.shared.error().is_some());
+        assert_eq!(rp.last_session().unwrap()["session"], session.id);
+        // The PS4 can be started again.
+        let (tx, _rx) = mpsc::channel();
+        let again = Arc::new(Session::new(
+            rp.next_id(),
+            "192.0.2.10",
+            StreamConfig::preset(720, 30),
+            Arc::new(Shared::new()),
+            tx,
+            None,
+        ));
+        assert!(rp.insert(again).is_ok());
     }
 
     #[test]
