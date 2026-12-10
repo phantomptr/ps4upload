@@ -8,8 +8,8 @@ members = [
   # The RAR helper program: the only binary that links UnRAR (LICENSES/UnRAR-exception.md).
   "crates/ps4upload-unrar",
   "crates/ps4upload-fpkg",
-  # The Play Together hub: its own server program (crates/ps4upload-hub/deploy/FLY.md). No crate
-  # here depends on it and it depends on none of them.
+  # The Play Together hub: its own server program (crates/ps4upload-hub/deploy/FLY.md). The
+  # engine uses its checks (room ids, code fingerprints, card names); it depends on no crate here.
   "crates/ps4upload-hub",
 ]
 resolver = "2"

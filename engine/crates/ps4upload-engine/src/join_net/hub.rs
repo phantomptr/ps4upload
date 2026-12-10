@@ -10,7 +10,7 @@
 //! secret (the hub gives the room back). The room closes when the invite does: Play Together
 //! closed, or the invite expired with nobody from the internet still in.
 //!
-//! The room id is made from the secret (`crate::hub_proto::room_for_secret`), so a hub opens it
+//! The room id is made from the secret (`ps4upload_hub::hub::room_for_secret`), so a hub opens it
 //! for this engine only, also when it has just restarted and has no rooms: before, anyone with the
 //! link could open the room first with a secret of their own. A hub from before that takes the id
 //! as any other.
@@ -83,10 +83,10 @@ pub(crate) const OFFLINE_AFTER: Duration = Duration::from_secs(if cfg!(test) { 2
 pub(crate) type Wanted = Box<dyn Fn() -> bool + Send + Sync>;
 
 /// A new secret and the room id made from it: the hub opens a room of that id for that secret
-/// only (`crate::hub_proto::room_for_secret`).
+/// only (`ps4upload_hub::hub::room_for_secret`).
 fn new_keys() -> Option<(String, String)> {
     let secret = super::random_b64(32)?;
-    Some((crate::hub_proto::room_for_secret(&secret), secret))
+    Some((ps4upload_hub::hub::room_for_secret(&secret), secret))
 }
 
 impl Shared {
@@ -262,7 +262,7 @@ pub(crate) fn request(
         .into_client_request()
         .map_err(|_| "bad hub address".to_string())?;
     req.headers_mut().insert(
-        crate::hub_proto::CLIENT_HEADER,
+        ps4upload_hub::client::CLIENT_HEADER,
         client_id()
             .parse()
             .map_err(|_| "bad client id".to_string())?,
@@ -272,7 +272,7 @@ pub(crate) fn request(
 
 /// This engine as the hub's client header names it (`engine/13.0.17`).
 pub(crate) fn client_id() -> String {
-    crate::hub_proto::client_id(crate::hub_proto::ENGINE, env!("CARGO_PKG_VERSION"))
+    ps4upload_hub::client::client_id(ps4upload_hub::client::ENGINE, env!("CARGO_PKG_VERSION"))
 }
 
 fn frame(v: serde_json::Value) -> WsMsg {
@@ -513,8 +513,8 @@ mod backoff_tests {
         assert!(room
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'));
-        assert_eq!(room, crate::hub_proto::room_for_secret(&secret));
-        assert!(crate::hub_proto::is_bound_room(&room));
+        assert_eq!(room, ps4upload_hub::hub::room_for_secret(&secret));
+        assert!(ps4upload_hub::hub::is_bound_room(&room));
         assert_ne!(new_keys().unwrap(), (room, secret));
     }
 }

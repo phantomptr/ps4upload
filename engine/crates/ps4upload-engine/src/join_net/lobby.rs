@@ -5,12 +5,12 @@
 //! invite rooms so a card never carries an invite. On its host socket the engine:
 //!
 //! * **publishes the card** (`{"t":"ad"}`): create with the hub's proof of work (`ad_pow`,
-//!   `crate::hub_proto::solve_pow`), updates on a real change at most every 10 s, a renewal
+//!   `ps4upload_hub::rooms::solve_pow`), updates on a real change at most every 10 s, a renewal
 //!   every 100 s (the hub drops a card not renewed for 150 s), `unad` when the room turns Private,
 //!   locks, or the host's device is away; `ad_gone` carries the next nonce and the card is made
 //!   again when it is still wanted. The host's panel shows the state (`room.listed`).
 //! * **answers relayed previews** (`{"t":"preview","pid"}` → within 3 s, at most 2 KiB, nothing
-//!   shaped like an address: `crate::hub_proto::has_address`).
+//!   shaped like an address: `ps4upload_hub::rooms::has_address`).
 //! * **runs knocks** before any SDP. A guest from Rooms, Friends or Play again signals
 //!   `{"knock": {"via", "name", "device"?, "proto"?, "caps"?, "client"?, "remember"?, "role"?}}`
 //!   (`"role": "viewer"`, 13.0.8: asks to watch; the answer's `ok` then says `"role": "viewer"`
@@ -669,8 +669,8 @@ fn card_now(card: &mut Card) -> Result<CardNow, Listed> {
             })
             .ok_or(Listed::Off);
     }
-    let host =
-        crate::hub_proto::clean_name(&r.host, 1, 24, &[]).unwrap_or_else(|_| "Host".to_string());
+    let host = ps4upload_hub::names::clean_name(&r.host, 1, 24, &[])
+        .unwrap_or_else(|_| "Host".to_string());
     let mut cfg = s.room.clone();
     if cfg
         .name
@@ -760,7 +760,7 @@ async fn publish(ws: &mut super::hub::Ws, card: &mut Card, force: bool) -> Resul
                     crate::join::room_api::set_listed(Listed::Listing);
                 }
                 let answer =
-                    tokio::task::spawn_blocking(move || crate::hub_proto::solve_pow(&n, bits))
+                    tokio::task::spawn_blocking(move || ps4upload_hub::rooms::solve_pow(&n, bits))
                         .await
                         .map_err(|_| ())?;
                 // How long the room has been open goes with the create only: the hub keeps the
@@ -812,7 +812,7 @@ pub(crate) fn preview_for_hub() -> Value {
 }
 
 pub(crate) fn fit_preview(v: &mut Value) {
-    use crate::hub_proto::has_address;
+    use ps4upload_hub::rooms::has_address;
     if let Some(ps) = v.get_mut("players").and_then(Value::as_array_mut) {
         for p in ps {
             if p.get("name")
@@ -1225,7 +1225,7 @@ mod tests {
             .unwrap();
         let (_stop_tx, mut stop) = watch::channel(());
         let (cmd, _cmd_rx) = mpsc::unbounded_channel();
-        let room = crate::hub_proto::room_for_secret(&"s".repeat(43));
+        let room = ps4upload_hub::hub::room_for_secret(&"s".repeat(43));
         let end = tokio::time::timeout(
             Duration::from_secs(10),
             session(
@@ -1274,7 +1274,7 @@ mod tests {
             "players": [{"name": "192.168.1.9", "seat": 2}, {"name": "Mia", "seat": 3}],
             "game": {"id": "PPSA01234", "title": "x"}});
         fit_preview(&mut v);
-        assert!(!crate::hub_proto::has_address(&v.to_string()), "{v}");
+        assert!(!ps4upload_hub::rooms::has_address(&v.to_string()), "{v}");
         assert_eq!(v["players"][0]["name"], "Friend");
         assert_eq!(v["players"][1]["name"], "Mia");
         let mut big = json!({"players": (0..60).map(|i| json!({"name": format!("Player name {i}"), "seat": 2})).collect::<Vec<_>>()});

@@ -27,6 +27,10 @@ axum = { workspace = true, features = ["ws", "multipart"] }
 ps4upload-ava1 = { path = "../ps4upload-ava1" }
 ps4upload-core = { path = "../ps4upload-core" }
 ps4upload-fpkg = { path = "../ps4upload-fpkg" }
+# The checks shared with the Play Together hub (room ids, code fingerprints, card names, proof of
+# work, the client header): the hub's own functions, so the two cannot drift. Its dependencies are
+# all the engine's already.
+ps4upload-hub = { path = "../ps4upload-hub" }
 ps4upload-rp = { path = "../ps4upload-rp" }
 serde.workspace = true
 tower-http.workspace = true

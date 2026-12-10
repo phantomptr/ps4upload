@@ -235,7 +235,7 @@ fn probe_http(base: &str) -> (Ask, Option<Ask>, Option<u32>) {
         let r = agent
             .get(&format!("{base}{path}"))
             .header(
-                crate::hub_proto::CLIENT_HEADER,
+                ps4upload_hub::client::CLIENT_HEADER,
                 crate::join_net::hub::client_id(),
             )
             .call()
@@ -421,7 +421,7 @@ mod tests {
                         a.fetch_add(1, Ordering::SeqCst);
                         // The engine names itself, as the hub's gate needs.
                         let named = h
-                            .get(crate::hub_proto::CLIENT_HEADER)
+                            .get(ps4upload_hub::client::CLIENT_HEADER)
                             .and_then(|v| v.to_str().ok())
                             .is_some_and(|v| v.starts_with("engine/"));
                         let code = c.load(Ordering::SeqCst);

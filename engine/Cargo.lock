@@ -2586,6 +2586,7 @@ dependencies = [
  "ps4upload-ava1",
  "ps4upload-core",
  "ps4upload-fpkg",
+ "ps4upload-hub",
  "ps4upload-rp",
  "rcgen",
  "rusqlite",
@@ -2641,7 +2642,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "tokio",
- "tokio-tungstenite",
+ "tokio-tungstenite 0.29.0",
 ]
 
 [[package]]

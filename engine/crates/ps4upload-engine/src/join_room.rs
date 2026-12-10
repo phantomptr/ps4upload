@@ -374,8 +374,8 @@ pub(crate) fn default_name(host: &str) -> String {
 }
 
 /// The host's own name as typed ("Your name"): 1–24 characters, the hub's name rules.
-pub(crate) fn player_name(raw: &str) -> Result<String, crate::hub_proto::NameError> {
-    crate::hub_proto::clean_name(raw, 1, crate::join_names::NAME_MAX, &[])
+pub(crate) fn player_name(raw: &str) -> Result<String, ps4upload_hub::names::NameError> {
+    ps4upload_hub::names::clean_name(raw, 1, crate::join_names::NAME_MAX, &[])
 }
 
 /// The host's name in rooms: the one they typed; else the owner's name when the computer's name
@@ -461,8 +461,8 @@ pub(crate) fn friendly_name(seed: &str) -> String {
 }
 
 /// A room name the host typed, cleaned (3–32 characters, the hub's own name rules).
-pub(crate) fn room_name(raw: &str) -> Result<String, crate::hub_proto::NameError> {
-    crate::hub_proto::clean_name(raw, 3, 32, &[])
+pub(crate) fn room_name(raw: &str) -> Result<String, ps4upload_hub::names::NameError> {
+    ps4upload_hub::names::clean_name(raw, 3, 32, &[])
 }
 
 /// A guest's name as the room keeps it: printable, 1–24 characters, the same rules as room names;
@@ -473,9 +473,9 @@ pub(crate) fn guest_name(raw: &str) -> String {
     if raw.trim().is_empty() {
         return String::new();
     }
-    match crate::hub_proto::clean_name(&raw, 1, crate::join_names::NAME_MAX, &[]) {
+    match ps4upload_hub::names::clean_name(&raw, 1, crate::join_names::NAME_MAX, &[]) {
         Ok(n) => n,
-        Err(crate::hub_proto::NameError::Length) => raw
+        Err(ps4upload_hub::names::NameError::Length) => raw
             .trim()
             .chars()
             .take(crate::join_names::NAME_MAX)
@@ -581,7 +581,7 @@ impl Secrets {
 
     /// The lobby room's id on the hub (made from its secret).
     pub(crate) fn lobby_id(&self) -> String {
-        crate::hub_proto::room_for_secret(&self.lobby_secret)
+        ps4upload_hub::hub::room_for_secret(&self.lobby_secret)
     }
 }
 
@@ -1705,7 +1705,7 @@ pub(crate) fn with_code(
     };
     o.insert(
         "ck".into(),
-        crate::hub_proto::code_key(&crate::join::normalize_code(code)).into(),
+        ps4upload_hub::rooms::code_key(&crate::join::normalize_code(code)).into(),
     );
     if summary {
         o.insert("pk".into(), pk.into());
@@ -1731,7 +1731,7 @@ pub(crate) fn wants_art(cfg: &RoomCfg) -> bool {
 /// Puts a cover's blur code on a card that names a game. Left out when it is not a code the hub
 /// takes, or when the card would grow past the hub's limit with it (the card matters more).
 pub(crate) fn with_art(ad: &mut Value, code: &str) {
-    if !crate::hub_proto::valid_art(code) || !ad["game"].is_object() {
+    if !ps4upload_hub::rooms::valid_art(code) || !ad["game"].is_object() {
         return;
     }
     let Some(o) = ad.as_object_mut() else {

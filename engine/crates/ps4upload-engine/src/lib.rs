@@ -54,7 +54,6 @@ pub mod ftp_fetch;
 pub mod games;
 pub(crate) mod golive_dest;
 pub(crate) mod golive_ffmpeg;
-mod hub_proto;
 mod hub_status;
 mod join;
 mod join_chat;

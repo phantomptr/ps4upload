@@ -1739,7 +1739,7 @@ pub(crate) fn rooms_path(query: Option<&str>) -> Option<String> {
 /// The hub path of the cover lookup for art `ids` (None: not ids): 1 to 64 ids of 10 base64url
 /// characters, comma separated, as the hub's list gives them.
 pub(crate) fn art_path(ids: &str) -> Option<String> {
-    use crate::hub_proto::{ART_ID_LEN, ART_MAX_IDS};
+    use ps4upload_hub::rooms::{ART_ID_LEN, ART_MAX_IDS};
     let ok = ids.len() <= ART_MAX_IDS * (ART_ID_LEN + 1)
         && ids.split(',').all(|id| {
             id.len() == ART_ID_LEN
@@ -1808,7 +1808,7 @@ pub struct RoomsFindQuery {
 
 /// The hub path of the lookup by code for the fingerprint `k` (None: not one).
 pub(crate) fn find_path(k: &str) -> Option<String> {
-    crate::hub_proto::valid_ck(k).then(|| format!("/rooms/find?k={k}"))
+    ps4upload_hub::rooms::valid_ck(k).then(|| format!("/rooms/find?k={k}"))
 }
 
 /// `GET /api/join/rooms/find?k=<ck>` (13.1.10): the hub's `/rooms/find` (the room whose card
@@ -1886,7 +1886,7 @@ async fn hub_proxy(path: Option<String>, ask: Ask) -> Response {
         let mut r = agent
             .get(&url)
             .header(
-                crate::hub_proto::CLIENT_HEADER,
+                ps4upload_hub::client::CLIENT_HEADER,
                 crate::join_net::hub::client_id(),
             )
             .call()

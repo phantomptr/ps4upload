@@ -558,7 +558,7 @@ fn a_rooms_code_outlives_its_invites_and_changes_on_new_link() {
     assert_eq!(p.invite_code(), None);
     let first = p.invite(false, t).unwrap();
     assert_eq!(p.invite_code().as_deref(), Some(first.code.as_str()));
-    let ck = crate::hub_proto::code_key(&first.code);
+    let ck = ps4upload_hub::rooms::code_key(&first.code);
     // Past the invite's life: the link has lapsed, the room's code has not.
     let later = t + INVITE_TTL + Duration::from_secs(1);
     assert!(p.current_invite(later).is_none());
@@ -566,12 +566,15 @@ fn a_rooms_code_outlives_its_invites_and_changes_on_new_link() {
     let again = p.invite(false, later).unwrap();
     assert_ne!(again.key, first.key, "a new link");
     assert_eq!(again.code, first.code, "the same code");
-    assert_eq!(crate::hub_proto::code_key(&p.invite_code().unwrap()), ck);
+    assert_eq!(
+        ps4upload_hub::rooms::code_key(&p.invite_code().unwrap()),
+        ck
+    );
     // New link: a new code, and so a new fingerprint.
     let renewed = p.invite(true, later).unwrap();
     assert_ne!(renewed.code, first.code);
     assert_eq!(p.invite_code().as_deref(), Some(renewed.code.as_str()));
-    assert_ne!(crate::hub_proto::code_key(&renewed.code), ck);
+    assert_ne!(ps4upload_hub::rooms::code_key(&renewed.code), ck);
 }
 
 #[test]

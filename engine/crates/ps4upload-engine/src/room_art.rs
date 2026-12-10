@@ -445,7 +445,7 @@ pub(crate) mod tests {
             .unwrap();
         let code = code_for_image(&png).unwrap();
         assert_eq!(code, b64(&encode_rgba(512, 512, &rgba).unwrap()));
-        assert!(crate::hub_proto::valid_art(&code));
+        assert!(ps4upload_hub::rooms::valid_art(&code));
         assert!(code.len() <= 48);
         assert_eq!(code_for_image(&png), Some(code));
         assert_eq!(code_for_image(b""), None);
