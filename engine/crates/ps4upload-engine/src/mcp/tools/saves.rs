@@ -117,5 +117,47 @@ pub(super) fn tools() -> Vec<ToolDef> {
             schema: object(json!({ "console": console() }), &["console"]),
             run: route!(method: "POST", path: "/api/ps4/saves/auto/run", done: "Backup started."),
         },
+        ToolDef {
+            name: "saves_server_list",
+            title: "Save backups on the server",
+            description: "One game's save backups on the server automatic backups also go to, \
+                          newest first (`configured` is false when none is chosen). \
+                          saves_server_fetch copies one here.",
+            kind: Kind::Read,
+            schema: object(
+                json!({ "title_id": text("The game's title id, like CUSA12345.") }),
+                &["title_id"],
+            ),
+            run: route!(path: "/api/ps4/saves/server", done: "The backups on the server."),
+        },
+        ToolDef {
+            name: "saves_server_fetch",
+            title: "Copy a save backup from the server",
+            description: "Copies one backup of saves_server_list to the engine's computer. \
+                          Nothing on a PS4 changes: saves_restore puts its `folder` back.",
+            kind: Kind::Write { idempotent: false },
+            schema: object(
+                json!({
+                    "title_id": text("The game's title id."),
+                    "version": text("The backup's `version`."),
+                    "from_ps4": text("The backup's `console`: the PS4 it was made of."),
+                }),
+                &["title_id", "version", "from_ps4"],
+            ),
+            run: |ctx, args| {
+                Box::pin(async move {
+                    let body = json!({
+                        "title_id": args.text("title_id"),
+                        "version": args.text("version"),
+                        "console": args.text("from_ps4"),
+                    });
+                    let answer = ctx.post("/api/ps4/saves/server/fetch", &body).await?;
+                    Ok(super::ToolOutput::ok(
+                        "Copied: saves_restore puts it back.",
+                        answer,
+                    ))
+                })
+            },
+        },
     ]
 }

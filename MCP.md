@@ -17,10 +17,11 @@ Tested with a stand-in engine only: not tested with an agent on a PS4 yet.
 
 ## What it can do
 
-About 140 tools, each a thin layer over [the engine's API](API.md): the PS4s on your network,
+About 160 tools, each a thin layer over [the engine's API](API.md): the PS4s on your network,
 files on the PS4, uploads and the queue, installs and the package library, making packages, saves,
 cheats, disk usage and cleanup, payloads, temperatures and power, processes, users, the registry
-(read only), messages on the PS4's screen, Remote Play and Go live. For anything else,
+(read only), messages on the PS4's screen, Remote Play, Play
+Together and Go live. For anything else,
 `api_catalog` finds a route, `api_describe` gives its fields and answers, and `api_request` calls
 it.
 
@@ -33,7 +34,7 @@ It also offers:
 - **Resources:** `ps4upload://catalog` (every route), `ps4upload://openapi` (the whole OpenAPI
   document), `ps4upload://docs/api` (API.md) and `ps4upload://consoles/{addr}/status` (one PS4's
   helper status).
-- **Prompts:** `install_game`, `diagnose_connection`, `back_up_saves`.
+- **Prompts:** `install_game`, `diagnose_connection`, `back_up_saves`, `play_session`, `free_up_space`.
 
 Paths: a `src`, `dest_file` or `dir` is a path on the computer the engine runs on; every other path
 is on the PS4. Pass your PS4's address when you ask for something, or let the agent find it on the

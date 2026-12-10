@@ -69,6 +69,9 @@ pub(super) fn routes(root: &str) -> Router<Ctx> {
         .route(&p("/power/do"), post(power_do))
         .route(&p("/power/fan"), get(fan_ask).post(fan_set))
         .route(&p("/power/eject"), get(eject_ask).post(eject))
+        .route(&p("/cleanup"), get(cleanup))
+        .route(&p("/cleanup/scan"), post(cleanup_scan))
+        .route(&p("/cleanup/delete"), get(cleanup_ask).post(cleanup_delete))
         .route(&p("/queue/stop"), get(stop_ask).post(stop_install))
         .route(&p("/language"), get(language).post(language_set))
 }
@@ -2837,8 +2840,295 @@ async fn power(
             b.push_str("</div>");
         }
     }
+    // Leftovers that take up the PS4's space.
+    b.push_str(&format!(
+        "<h2>{}</h2><div class=\"card\"><p>{}</p>{}</div>",
+        pg.t("nav_cleanup"),
+        pg.t("cleanup_intro"),
+        link_button(
+            &pg.href("/cleanup"),
+            &strings::tr(pg.lang, "nav_cleanup"),
+            ""
+        )
+    ));
     let title = strings::tr(pg.lang, "minion_nav_power");
     pg.page(Nav::Power, &title, &b)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Cleanup: the app's scan of /data, and deleting what it found
+
+/// What a leftover is, as the scan says, with the words for it.
+const LEFTOVERS: [(&str, &str, &str); 3] = [
+    (
+        "package",
+        "cleanup_kind_package",
+        "cleanup_kind_package_hint",
+    ),
+    (
+        "partial",
+        "cleanup_kind_partial",
+        "cleanup_kind_partial_hint",
+    ),
+    (
+        "empty_folder",
+        "cleanup_kind_empty_folder",
+        "cleanup_kind_empty_folder_hint",
+    ),
+];
+
+impl Pg {
+    async fn cleanup_found(&self, id: &str) -> Result<Value, Fail> {
+        self.get(format!("/api/ps4/cleanup/scan/{}", enc(id))).await
+    }
+}
+
+/// The leftovers a form or link names: one by its path, or every one of a kind. Only ever those
+/// the scan found.
+fn cleanup_picked(found: &Value, f: &HashMap<String, String>) -> Vec<Value> {
+    let (path, kind) = (field(f, "p"), field(f, "kind"));
+    arr(&found["items"])
+        .into_iter()
+        .filter(|i| {
+            (!path.is_empty() && s(i, "path") == path) || (!kind.is_empty() && s(i, "kind") == kind)
+        })
+        .collect()
+}
+
+async fn cleanup(
+    State(ctx): State<Ctx>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    h: HeaderMap,
+    Query(q): Q,
+) -> Response {
+    let pg = pg!(ctx, peer, h);
+    let _ = need_console!(pg, Nav::Power);
+    let title = strings::tr(pg.lang, "nav_cleanup");
+    let id = field(&q, "id").to_string();
+    let look = |key: &str| {
+        post_button(
+            &pg.action("/cleanup/scan"),
+            &pg.token(),
+            &[],
+            &strings::tr(pg.lang, key),
+            "",
+        )
+    };
+    if id.is_empty() {
+        let b = format!("<p>{}</p>{}", pg.t("cleanup_hint"), look("cleanup_look"));
+        return pg.page(Nav::Power, &title, &b);
+    }
+    let found = match pg.cleanup_found(&id).await {
+        Ok(v) => v,
+        // Scanned long ago, or before the engine started again.
+        Err(_) => return pg.redirect("/cleanup"),
+    };
+    if s(&found, "state") == "running" {
+        let b = format!(
+            "<meta http-equiv=\"refresh\" content=\"3\"><p>{}</p>",
+            pg.tf(
+                "cleanup_looking",
+                &[
+                    ("dirs", &n(&found, "dirs_scanned").to_string()),
+                    ("files", &n(&found, "files").to_string()),
+                ]
+            )
+        );
+        return pg.page(Nav::Power, &title, &b);
+    }
+    let mut b = String::new();
+    let error = s(&found, "error");
+    if !error.is_empty() {
+        b.push_str(&note("bad", &pg.tf("minion_error", &[("error", &error)])));
+    }
+    let items = arr(&found["items"]);
+    if items.is_empty() && error.is_empty() {
+        b.push_str(&note("ok", &pg.t("cleanup_nothing")));
+    }
+    for (kind, name, hint) in LEFTOVERS {
+        let of: Vec<&Value> = items.iter().filter(|i| s(i, "kind") == kind).collect();
+        if of.is_empty() {
+            continue;
+        }
+        b.push_str(&format!(
+            "<h2>{}</h2><p class=\"muted\">{}</p>",
+            pg.t(name),
+            pg.t(hint)
+        ));
+        // Packages one at a time: the ones not installed yet are for the person to know.
+        if kind != "package" && of.len() > 1 {
+            let total: u64 = of.iter().map(|i| n(i, "size")).sum();
+            b.push_str(&link_button(
+                &pg.href(&format!("/cleanup/delete?id={}&kind={kind}", enc(&id))),
+                &strings::trf(
+                    pg.lang,
+                    "cleanup_delete_picked",
+                    &[("n", &of.len().to_string()), ("size", &size_text(total))],
+                ),
+                "bad",
+            ));
+        }
+        for i in of.iter().take(LIST_MAX) {
+            let (path, size) = (s(i, "path"), n(i, "size"));
+            b.push_str(&format!(
+                "<div class=\"card\"><p><bdi>{}</bdi>{}</p>{}</div>",
+                esc(&path),
+                if size > 0 {
+                    format!(" <span class=\"muted\">{}</span>", esc(&size_text(size)))
+                } else {
+                    String::new()
+                },
+                link_button(
+                    &pg.href(&format!("/cleanup/delete?id={}&p={}", enc(&id), enc(&path))),
+                    &strings::tr(pg.lang, "delete"),
+                    "bad",
+                )
+            ));
+        }
+    }
+    b.push_str(&look("cleanup_look_again"));
+    pg.page(Nav::Power, &title, &b)
+}
+
+async fn cleanup_scan(
+    State(ctx): State<Ctx>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    h: HeaderMap,
+    Form(f): F,
+) -> Response {
+    let pg = pg!(ctx, peer, h);
+    checked!(pg, f);
+    let c = need_console!(pg, Nav::Power);
+    match pg.post("/api/ps4/cleanup/scan", json!({ "addr": c })).await {
+        Ok(v) => pg.redirect(&format!("/cleanup?id={}", enc(&s(&v, "id")))),
+        Err(e) => pg.failed(Nav::Power, &e, "/cleanup"),
+    }
+}
+
+/// "Delete N items?": asks first, as the app does, and names them.
+async fn cleanup_ask(
+    State(ctx): State<Ctx>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    h: HeaderMap,
+    Query(q): Q,
+) -> Response {
+    let pg = pg!(ctx, peer, h);
+    let _ = need_console!(pg, Nav::Power);
+    let id = field(&q, "id").to_string();
+    let picked = match pg.cleanup_found(&id).await {
+        Ok(v) => cleanup_picked(&v, &q),
+        Err(_) => Vec::new(),
+    };
+    if picked.is_empty() {
+        return pg.redirect("/cleanup");
+    }
+    let count = picked.len().to_string();
+    let size = size_text(picked.iter().map(|i| n(i, "size")).sum());
+    let mut paths = String::new();
+    for i in picked.iter().take(LIST_MAX) {
+        paths.push_str(&format!("<p><bdi>{}</bdi></p>", esc(&s(i, "path"))));
+    }
+    let b = format!(
+        "{}<div class=\"card\">{paths}</div>{}{}",
+        note(
+            "warn",
+            &pg.tf("cleanup_confirm", &[("n", &count), ("size", &size)])
+        ),
+        post_button(
+            &pg.action("/cleanup/delete"),
+            &pg.token(),
+            &[
+                ("id", &id),
+                ("p", field(&q, "p")),
+                ("kind", field(&q, "kind"))
+            ],
+            &strings::tr(pg.lang, "minion_yes"),
+            "bad"
+        ),
+        link_button(
+            &pg.href(&format!("/cleanup?id={}", enc(&id))),
+            &strings::tr(pg.lang, "minion_no"),
+            "alt"
+        ),
+    );
+    pg.page(
+        Nav::Power,
+        &strings::trf(pg.lang, "cleanup_confirm_title", &[("n", &count)]),
+        &b,
+    )
+}
+
+async fn cleanup_delete(
+    State(ctx): State<Ctx>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    h: HeaderMap,
+    Form(f): F,
+) -> Response {
+    let pg = pg!(ctx, peer, h);
+    checked!(pg, f);
+    let c = need_console!(pg, Nav::Power);
+    let picked = match pg.cleanup_found(field(&f, "id")).await {
+        Ok(v) => cleanup_picked(&v, &f),
+        Err(e) => return pg.failed(Nav::Power, &e, "/cleanup"),
+    };
+    if picked.is_empty() {
+        return pg.redirect("/cleanup");
+    }
+    let paths: Vec<String> = picked.iter().map(|i| s(i, "path")).collect();
+    let label = match paths.as_slice() {
+        [one] => file_name(one),
+        many => strings::trf(
+            "en",
+            "cleanup_activity_label",
+            &[("n", &many.len().to_string())],
+        ),
+    };
+    let r = pg
+        .post(
+            "/api/ps4/cleanup/delete",
+            json!({ "addr": c, "paths": paths }),
+        )
+        .await;
+    let v = match noted(&pg, "delete", &label, &c, r) {
+        Ok(v) => v,
+        Err(e) => return pg.failed(Nav::Power, &e, "/cleanup"),
+    };
+    let gone: Vec<String> = arr(&v["jobs"]).iter().map(|j| s(j, "path")).collect();
+    let freed: u64 = picked
+        .iter()
+        .filter(|i| gone.contains(&s(i, "path")))
+        .map(|i| n(i, "size"))
+        .sum();
+    let mut b = String::new();
+    if !gone.is_empty() {
+        b.push_str(&note(
+            "ok",
+            &pg.tf(
+                "cleanup_removed",
+                &[("n", &gone.len().to_string()), ("size", &size_text(freed))],
+            ),
+        ));
+    }
+    for r in arr(&v["refused"]) {
+        let name = s(&r, "path");
+        b.push_str(&note(
+            "bad",
+            &pg.tf("cleanup_delete_failed_name", &[("name", &name)]),
+        ));
+    }
+    b.push_str(&post_button(
+        &pg.action("/cleanup/scan"),
+        &pg.token(),
+        &[],
+        &strings::tr(pg.lang, "cleanup_look_again"),
+        "",
+    ));
+    b.push_str(&link_button(
+        &pg.href("/power"),
+        &strings::tr(pg.lang, "minion_back"),
+        "alt",
+    ));
+    pg.page(Nav::Power, &strings::tr(pg.lang, "nav_cleanup"), &b)
 }
 
 /// `/mnt/usb0` to `/mnt/usb7`: what the eject route takes.

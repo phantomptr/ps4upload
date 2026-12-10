@@ -868,6 +868,8 @@ an account: it loads for the same account. Not tried on a PS4 yet.
 | `POST /api/ps4/saves/auto/server-test` `{"source","folder"}` | `{"ok":true,"folder"}`: the folder made and a small test file written, read back and removed there. Unknown server: 404; a server type that can't be written (NFS): 409 `unsupported`; sign-in refused: 502 `source_auth`; unreachable: 502 `source_unreachable` |
 | `POST /api/ps4/saves/auto/run` `{"addr"}` | 202 `{"started":true}`; one running for that PS4: 409 `busy` |
 | `GET /api/ps4/saves/backups?title_id=` | `{"dir","backups":[{"title_id","folder","created","auto","before_restore","console","console_id"?,"users","files","bytes"}]}`, newest first (`console_id`: which PS4 made an automatic backup, whatever its address was): the backups in `dir` and, with another folder chosen for backups, those in the engine's own `save-backups` too (the copies made before a restore) |
+| `GET /api/ps4/saves/server?title_id=` | `{"configured","backups":[{"console","title_id","version","created"}]}`: one game's backups on the server automatic backups also go to, newest first |
+| `POST /api/ps4/saves/server/fetch` `{"title_id","console","version"}` | `{"ok","folder","files","bytes"}`: copies one of them into the backup folder here, for `saves/restore` |
 
 The engine backs up by itself, with no app window open: every `interval_minutes` (default 60), and
 when a PS4 on the list comes back on the network (`when_seen`, on by default). Each pass reads the
@@ -1018,7 +1020,9 @@ on a source is named `remote://<source id>/<path>` everywhere the API takes a pa
 `POST /api/ps4/install/preflight` and `POST /api/ps4/install/stream`. Stream & install then reads
 the package from the source as the PS4 asks for it (nothing is copied to this computer), serving
 it on the package server like a local file. To upload a file or folder from a source to the PS4,
-fetch it first and queue the copy (`local_path`) with `POST /api/transfers`. A copy in the engine's own folder (no
+give its `remote://` path to `POST /api/transfers` as `src`: it goes to the PS4 as it is read from
+the source, with nothing copied to this computer. An archive to unpack on the way is fetched first,
+and the copy (`local_path`) queued with `POST /api/transfers/archive`. A copy in the engine's own folder (no
 `dest_dir`: `<data>/staging/sources/<fetch id>`) is removed once its upload is done or cancelled
 (a failed upload keeps it for a retry), when the fetch fails or is stopped, and, left from an
 earlier run, at engine start when it is more than a day old.
@@ -1038,6 +1042,7 @@ minutes and signed in again after a dropped connection. Not tried with a PS4 yet
 |---|---|
 | `GET /api/ps4/cheats?addr=` | `{"goldhen":bool,"games":[{"title_id","name","version","cheats":[{"file","format":"json"\|"shn"\|"mc4","version","matches"}],"patch":bool}]}`: installed games that have a cheat or patch file; `matches` = for the installed version |
 | `POST /api/ps4/cheats/add` `{"addr","src"}` | `{"id","dest","title_id","version","format"}`: queues the upload (see Transfers); a name GoldHEN would not read: 400 `bad_name` |
+| `POST /api/ps4/cheats/remove` `{"addr","title_id","file"?}` | `{"ok","removed":[paths]}`: deletes a game's cheat files, or only `file`; a patch goes only when named; none: 404 `not_found` |
 
 GoldHEN reads `/data/GoldHEN/cheats/{json,shn,mc4}/<TITLE>_<VERSION>[_n].<ext>` and
 `/data/GoldHEN/patches/xml/<TITLE>.xml`; its in-game menu turns them on. Checked on a PS4 Pro.
@@ -1154,15 +1159,15 @@ a week are removed when the next one starts.
 |---|---|
 | `POST /api/transfers/archive` `{"addr","archive":"<local .zip, .7z, .rar or tar>","dest":"<PS4 folder>","password"?,"excludes"?:[..],"job_id"?}` | `{"id"}`; it does not fit: 507 `no_room`. An earlier transfer's `job_id` resumes that one |
 | `POST /api/transfers/archive/check` `{"addr","archive","dest","password"?,"excludes"?:[..]}` | `{"format":"zip"\|"7z"\|"rar"\|"tar","files","left_out","bytes","free_bytes":n\|null,"fits":bool\|null}` (changes nothing; a compressed tar is decoded once to list it, and the listing stops when the request is dropped). Into a USB drive (`/mnt/usbN`), two names that differ only in capital letters: 409 `name_clash` with both names, as the upload itself answers before sending anything |
-| `POST /api/transfers` `{"addr","src":"<local file or folder>","dest":"<PS4 folder>","job_id"?}` | `{"id"}`; an earlier transfer's `job_id` resumes it |
+| `POST /api/transfers` `{"addr","src":"<local file or folder, or a remote:// path>","dest":"<PS4 folder>","job_id"?}` | `{"id"}`; an earlier transfer's `job_id` resumes it |
 | `GET /api/transfers` | `{"transfers":[{"id","addr","src","dest","state":"queued"\|"running"\|"paused"\|"done"\|"failed"\|"cancelled","bytes_done","bytes_total","files_done","files_total","speed_bps","error","reason","paused_by":"user"\|"send_now"\|null,"send_now","stalled","stalled_s","job_id","placed","archive":"zip"\|"7z"\|"rar"\|"tar"\|null}],"bandwidth_cap_mbps"}`. The 500 newest that ended are kept; one that waits, runs or is paused always |
 | `POST /api/transfers/{id}/cancel` | `{"ok":true}` |
 | `POST /api/transfers/{id}/retry` | `{"ok":true}` (resumes from what is already on the PS4); one a save restore undid (`reason: "undone"`): 409 `undone` |
 | `POST /api/transfers/{id}/pause` | `{"ok":true}`; a finished one: 409 `busy` |
 | `POST /api/transfers/{id}/resume` | `{"ok":true}`; only a paused one (else 409 `busy`) |
 | `POST /api/transfers/{id}/send-now` | `{"ok":true}`; a finished one: 409 `busy` |
-| `GET /api/transfers/settings` | `{"bandwidth_cap_mbps":n\|null}` |
-| `POST /api/transfers/settings` `{"bandwidth_cap_mbps":n\|0\|null}` | the settings now; out of range: 400 `bad_request` |
+| `GET /api/transfers/settings` | `{"bandwidth_cap_mbps":n\|null,"wake_for_uploads":bool}` (`wake_for_uploads`: a PS4 in rest mode, paired for Remote Play, is woken when an upload waits for it; on by default) |
+| `POST /api/transfers/settings` `{"bandwidth_cap_mbps"?:n\|0\|null,"wake_for_uploads"?}` | the settings now (a field left out stays); out of range: 400 `bad_request` |
 
 Uploads go through AVA1's own upload jobs (resume, read-back check), never `fs.write`.
 
@@ -1376,17 +1381,16 @@ assistant connected to it can do whatever you can on your PS4.
 | Area | Tools |
 |---|---|
 | The engine and logs | `engine_version`, `logs_recent`, `logs_helper`, `logs_level_get`, `logs_level_set` |
-| PS4s | `consoles_discover`, `consoles_status`, `consoles_pair`, `devices_list` |
+| PS4s | `consoles_discover`, `consoles_status`, `consoles_pair`, `consoles_list`, `devices_list`, `power_wake`, `hw_info` |
 | Files on the PS4 | `files_list`, `files_stat`, `files_free_space`, `files_volumes`, `files_mkdir`, `files_rename`, `files_delete`, `files_download` |
-| Uploads | `upload_file`, `upload_dir`, `upload_archive`, `upload_archive_check`, `transfers_list`, `transfers_wait`, `transfers_cancel`, `transfers_retry` |
-| Uploads | `upload_file`, `upload_dir`, `transfers_list`, `transfers_wait`, `transfers_cancel`, `transfers_retry`, `transfers_pause`, `transfers_resume`, `transfers_send_now`, `transfers_speed_limit` |
+| Uploads | `upload_file`, `upload_dir`, `upload_archive`, `upload_archive_check`, `transfers_list`, `transfers_wait`, `transfers_cancel`, `transfers_retry`, `transfers_pause`, `transfers_resume`, `transfers_send_now`, `transfers_speed_limit` |
 | The queue | `queue_list`, `queue_add`, `queue_pause`, `queue_resume`, `queue_remove`, `queue_move`, `queue_wait` |
 | Jobs on the PS4 | `jobs_list`, `jobs_wait`, `jobs_cancel` |
-| Installs and games | `install_preflight`, `install_pkg`, `install_status`, `install_wait`, `library_scan`, `library_package`, `library_rename`, `games_list`, `games_running`, `games_uninstall`, `games_launch`, `games_stop` (experimental) |
+| Installs and games | `install_preflight`, `install_pkg`, `install_status`, `install_wait`, `install_history`, `library_scan`, `library_package`, `library_rename`, `games_list`, `games_running`, `games_uninstall`, `games_launch`, `games_stop` (experimental) |
 | Making packages | `pkg_inspect`, `pkg_build`, `pkg_build_status`, `pkg_builds_list`, `pkg_build_cancel` |
-| Saves and cheats | `saves_list`, `saves_backup`, `saves_restore`, `saves_backups_list`, `saves_auto_backup`, `saves_auto_backup_set`, `saves_auto_backup_run`, `cheats_list`, `cheats_add` |
+| Saves and cheats | `saves_list`, `saves_backup`, `saves_restore`, `saves_backups_list`, `saves_auto_backup`, `saves_auto_backup_set`, `saves_auto_backup_run`, `saves_server_list`, `saves_server_fetch`, `cheats_list`, `cheats_add`, `cheats_remove` |
 | Sharing with a friend | `share_status`, `share_create`, `share_decide`, `share_cancel` |
-| Storage | `disk_usage_start`, `disk_usage_status`, `disk_usage_cancel`, `cleanup_scan`, `cleanup_scan_status`, `cleanup_cancel`, `cleanup_apply` |
+| Storage | `disk_usage_start`, `disk_usage_status`, `disk_usage_cancel`, `cleanup_scan`, `cleanup_scan_status`, `cleanup_cancel`, `cleanup_apply`, `folder_sizes`, `folder_sizes_measure`, `health_scan`, `health_fix`, `health_junk` |
 | Payloads | `payloads_send`, `payloads_send_helper`, `payloads_stop_helper`, `payloads_catalog`, `payloads_sources`, `payloads_source_download`, `payloads_updates`, `payloads_updates_check`, `payloads_rollback` |
 | Network sources | `sources_list`, `sources_test`, `sources_browse`, `sources_fetch` |
 | Temperatures and power | `hw_temps`, `power_control` |
@@ -1400,11 +1404,12 @@ assistant connected to it can do whatever you can on your PS4.
 | Backup before a reset | `console_backup_start`, `console_backup_status`, `console_backup_cancel`, `games_missing` |
 | Fan | `hw_fan_threshold` |
 | Go live (stream the Remote Play picture to YouTube, Twitch or a server of your own) | `golive_status`, `golive_start`, `golive_stop`, `golive_destination_remove` |
+| Play Together | `together_status`, `together_room`, `together_routes`, `together_open`, `together_invite`, `together_decide`, `together_kick`, `together_settings`, `together_close`, `room_test_guest`, `room_test_guest_status`, `room_test_guest_stop` |
 | Anything else | `api_catalog` (find a route), `api_describe` (one route from the OpenAPI document), `api_request` (call it) |
 
 Resources: `ps4upload://catalog` (every route), `ps4upload://openapi` (the document above),
 `ps4upload://docs/api` (this page) and `ps4upload://consoles/{addr}/status`. Prompts:
-`install_game`, `diagnose_connection`, `back_up_saves`. A `src`, `dest_file` or `dir` is a path on
+`install_game`, `diagnose_connection`, `back_up_saves`, `play_session`, `free_up_space`. A `src`, `dest_file` or `dir` is a path on
 the computer the engine runs on; every other path is on the PS4. `games_launch` and `games_stop`
 refuse (`experimental_off`) unless the owner turned launching games on in the app under Settings ›
 Experimental: a launch once crashed the PS4's home screen. An agent cannot turn it on.
@@ -1413,7 +1418,7 @@ has one Remote Play slot), `rp_stop`, `rp_frame` (the picture), `rp_input` and
 `rp_input_release` (hold controller buttons, merged with yours), `rp_sequence` (presses, waits and
 pictures in one call), `rp_wait` (until the picture changes or holds still), `rp_keyboard`,
 `rp_passcode` (only a passcode you gave it; never kept), `rp_settings`, `rp_controller`,
-`rp_pair_attempts`. Pairing, waking and forgetting a pairing go through `api_request`, and the
+`rp_pair_attempts`. Pairing and forgetting a pairing go through `api_request`, and the
 picture and controller WebSocket is for the app only. A sent input only means it was sent: a newer
 frame shows the result.
 
@@ -1425,6 +1430,10 @@ follows the annotations asks you first; keep them on "ask" in your assistant:
 | `files_delete` | Delete a file or folder on the PS4 |
 | `upload_file`, `upload_dir`, `upload_archive` | Replace files of the same name on the PS4 |
 | `cheats_add` | Upload a cheat file (replaces one of the same name) |
+| `cheats_remove` | Delete a game's cheat files from the PS4 |
+| `health_fix` | Uninstall broken home screen entries and updates without their game, or delete leftovers |
+| `together_decide` | Let a friend play on the stream's controller (as the PS4 user signed in) or watch |
+| `together_kick`, `together_close` | Take a guest out, or end Play Together for everyone |
 | `queue_add` | Queue an upload (replaces files of the same name) or an install on a PS4 |
 | `games_uninstall` | Uninstall a game, its update and add-ons |
 | `saves_restore` | Replace the PS4's saves of a title with a backup (it backs them up first) |

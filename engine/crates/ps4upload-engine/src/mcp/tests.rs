@@ -660,3 +660,130 @@ async fn the_stand_in_answers_an_unknown_route_like_the_engine() {
     assert_eq!(result["isError"], true);
     assert_eq!(result["structuredContent"]["status"], 404);
 }
+
+/// A value a schema takes.
+fn sample(rule: &Value) -> Value {
+    if let Some(first) = rule["enum"].as_array().and_then(|e| e.first()) {
+        return first.clone();
+    }
+    match rule["type"].as_str().unwrap_or_default() {
+        "integer" | "number" => rule.get("minimum").cloned().unwrap_or(json!(1)),
+        "boolean" => json!(true),
+        "array" => json!([sample(&rule["items"])]),
+        "object" => {
+            let mut out = serde_json::Map::new();
+            for (name, rule) in rule["properties"].as_object().into_iter().flatten() {
+                out.insert(name.clone(), sample(rule));
+            }
+            Value::Object(out)
+        }
+        _ => json!("10.0.0.5"),
+    }
+}
+
+/// What the API's own description says a route takes: `(query names, body fields)`, each None
+/// when the description does not list them. None when no such route is described.
+type Takes = (Option<Vec<String>>, Option<Vec<String>>);
+fn route_takes(doc: &Value, method: &str, path: &str) -> Option<Takes> {
+    let asked: Vec<&str> = path.split('/').collect();
+    let matches = |pattern: &str| {
+        let parts: Vec<&str> = pattern.split('/').collect();
+        parts.len() == asked.len()
+            && parts
+                .iter()
+                .zip(&asked)
+                .all(|(p, a)| p == a || p.starts_with('{'))
+    };
+    let routes = doc["paths"].as_object().unwrap();
+    let op = routes
+        .iter()
+        .filter(|(p, _)| p.as_str() == path || matches(p))
+        .max_by_key(|(p, _)| p.as_str() == path)
+        .map(|(_, r)| &r[method.to_ascii_lowercase()])
+        .filter(|op| op.is_object())?;
+    let console = |names: &mut Vec<String>| {
+        let c = &op["x-ps4upload"]["console"];
+        names.extend(c["name"].as_str().map(str::to_string));
+        for a in c["aliases"].as_array().into_iter().flatten() {
+            names.extend(a.as_str().map(str::to_string));
+        }
+    };
+    let query = op["parameters"].as_array().map(|list| {
+        let mut names: Vec<String> = list
+            .iter()
+            .filter(|p| p["in"] == "query")
+            .filter_map(|p| p["name"].as_str().map(str::to_string))
+            .collect();
+        console(&mut names);
+        names
+    });
+    let mut schema = &op["requestBody"]["content"]["application/json"]["schema"];
+    if let Some(name) = schema["$ref"].as_str().and_then(|r| r.rsplit('/').next()) {
+        schema = &doc["components"]["schemas"][name];
+    }
+    let body = schema["properties"].as_object().map(|p| {
+        let mut names: Vec<String> = p.keys().cloned().collect();
+        for rule in p.values() {
+            for a in rule["x-aliases"].as_array().into_iter().flatten() {
+                names.extend(a.as_str().map(str::to_string));
+            }
+        }
+        console(&mut names);
+        names
+    });
+    Some((query, body))
+}
+
+/// Every tool's arguments arrive where the route reads them: the routes it calls exist, and each
+/// field it sends is one the route takes. A field sent under another name is dropped in silence,
+/// and the tool then does something else than it was told.
+#[tokio::test]
+async fn every_argument_of_every_tool_reaches_a_field_its_route_takes() {
+    let doc: Value = serde_json::from_str(crate::openapi::document()).unwrap();
+    let list = server().rpc("tools/list", json!({})).await;
+    let mut wrong = Vec::new();
+    for tool in list["tools"].as_array().unwrap() {
+        let name = tool["name"].as_str().unwrap();
+        if name.starts_with("api_") {
+            continue;
+        }
+        let mut arguments = sample(&json!({
+            "type": "object", "properties": tool["inputSchema"]["properties"],
+        }));
+        if let Some(t) = arguments.get_mut("timeout_s") {
+            *t = json!(1);
+        }
+        let s = server();
+        let _ = tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            s.tool(name, arguments.clone()),
+        )
+        .await;
+        for asked in s.asked() {
+            let at = format!("{name}: {} {}", asked.method, asked.path);
+            let Some((query, body)) = route_takes(&doc, &asked.method, &asked.path) else {
+                wrong.push(format!("{at}: no such route"));
+                continue;
+            };
+            let known = query.unwrap_or_default();
+            for pair in asked.query.split('&').filter(|p| !p.is_empty()) {
+                let field = pair.split('=').next().unwrap();
+                // A route that knows its PS4 by the id in its path may be told it as well.
+                let spare = field == "addr" && asked.path.contains("/backup/");
+                if !spare && !known.iter().any(|k| k == field) {
+                    wrong.push(format!("{at}: query {field} is not read"));
+                }
+            }
+            if let (Some(known), Some(sent)) = (body, asked.body.as_object()) {
+                for field in sent.keys() {
+                    if !known.contains(field) {
+                        wrong.push(format!("{at}: body {field} is not read"));
+                    }
+                }
+            }
+        }
+    }
+    wrong.sort();
+    wrong.dedup();
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
