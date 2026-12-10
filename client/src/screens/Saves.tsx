@@ -78,6 +78,8 @@ type RowState =
 interface RestoreAsk {
   titleId: string;
   name: string;
+  /** The users with saves of this game on the PS4 now: whose saves a restore can replace. */
+  users: string[];
   /** The backup folder; "" in a browser until the user types it. */
   folder: string;
 }
@@ -95,7 +97,7 @@ export default function Saves() {
         <>
           <ConsoleLine name={ps4.name} addr={ps4.addr} />
           <AutoBackupCard key={`auto-${ps4.addr}`} addr={ps4.addr} />
-          <SavesView key={ps4.addr} addr={ps4.addr} />
+          <SavesView key={ps4.addr} addr={ps4.addr} name={ps4.name} />
           <SavesUsbCard key={`usb-${ps4.addr}`} addr={ps4.addr} />
           <SavesCopyCard key={`copy-${ps4.addr}`} addr={ps4.addr} />
         </>
@@ -130,6 +132,8 @@ function restoreError(tr: Translator, e: unknown): string {
     return tr("saves_restore_game_running");
   if (e instanceof EngineError && e.reason === "nothing_to_restore")
     return tr("saves_restore_nothing");
+  if (e instanceof EngineError && e.reason === "wrong_title")
+    return tr("saves_restore_wrong_title");
   return errorText(tr, e);
 }
 
@@ -173,8 +177,10 @@ async function transfersNow(): Promise<Transfer[]> {
   }
 }
 
-function SavesView({ addr }: { addr: string }) {
+function SavesView({ addr, name: ps4Name }: { addr: string; name?: string }) {
   const tr = useTr();
+  // The PS4 as a question names it: a restore says where the saves go, by name and address.
+  const ps4Label = ps4Name ? `${ps4Name} (${addr})` : addr;
   const [list, setList] = useState<ListState>({ state: "loading" });
   const [games, setGames] = useState<Map<string, Game>>(() => new Map());
   const [busy, setBusy] = useState(false);
@@ -273,13 +279,19 @@ function SavesView({ addr }: { addr: string }) {
 
   /** Ask which backup to put back: the folder window on the desktop (opening at this game's last
    *  backup), a typed path in a browser. Then the confirmation. */
+  /** The users who have saves of this game on the PS4 now, in the list's order. */
+  const usersWith = (titleId: string): string[] => [
+    ...new Set((groups.find((g) => g.titleId === titleId)?.saves ?? []).map((s) => s.user)),
+  ];
   const askRestore = async (titleId: string) => {
     const name = games.get(titleId)?.name ?? titleId;
+    const users = usersWith(titleId);
     if (!isDesktopApp()) {
       // No folder picker: start from the last backup of this game, when there is one.
       setAsk({
         titleId,
         name,
+        users,
         folder: safeGetItem(lastBackupKey(titleId)) ?? "",
       });
       return;
@@ -292,7 +304,7 @@ function SavesView({ addr }: { addr: string }) {
     const picked = await pickSaveFolder(tr("saves_restore_pick"), start).catch(
       () => null,
     );
-    if (picked) setAsk({ titleId, name, folder: picked });
+    if (picked) setAsk({ titleId, name, users, folder: picked });
   };
 
   const restore = async (titleId: string, folder: string) => {
@@ -470,7 +482,7 @@ function SavesView({ addr }: { addr: string }) {
           name={games.get(versionsOf)?.name ?? versionsOf}
           onClose={() => setVersionsOf(null)}
           onRestore={(folder) => {
-            setAsk({ titleId: versionsOf, name: games.get(versionsOf)?.name ?? versionsOf, folder });
+            setAsk({ titleId: versionsOf, name: games.get(versionsOf)?.name ?? versionsOf, users: usersWith(versionsOf), folder });
             setVersionsOf(null);
           }}
         />
@@ -478,6 +490,7 @@ function SavesView({ addr }: { addr: string }) {
       {ask && (
         <RestoreDialog
           ask={ask}
+          ps4={ps4Label}
           onCancel={() => setAsk(null)}
           onConfirm={(folder) => void restore(ask.titleId, folder)}
         />
@@ -710,10 +723,13 @@ function SaveProgress({
  *  folder is typed here (a path on the computer running the app). */
 function RestoreDialog({
   ask,
+  ps4,
   onCancel,
   onConfirm,
 }: {
   ask: RestoreAsk;
+  /** The PS4 the saves go to, as the person knows it: its name and address. */
+  ps4: string;
   onCancel: () => void;
   onConfirm: (folder: string) => void;
 }) {
@@ -732,8 +748,13 @@ function RestoreDialog({
         }}
       >
         <p className="text-sm">
-          {tr("saves_restore_confirm", { name: label })}
+          {tr("saves_restore_confirm_on", { name: label, ps4 })}
         </p>
+        {ask.users.length > 0 && (
+          <p className="text-sm" data-testid="restore-whose">
+            {tr("saves_restore_whose", { users: ask.users.map((user) => tr("saves_user", { user })).join(", ") })}
+          </p>
+        )}
         <Callout tone="warn" title={tr("saves_restore_replaced")}>
           {tr("saves_restore_close_game")}
         </Callout>
