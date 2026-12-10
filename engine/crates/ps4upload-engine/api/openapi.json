@@ -14634,39 +14634,23 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
-          },
-          "400": {
-            "$ref": "#/components/responses/Error",
-            "description": "Bad request"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error",
-            "description": "Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/Error"
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        }
+                      },
+                      "type": "object"
                     },
                     {
                       "properties": {
-                        "code": {},
-                        "error": {
-                          "type": "string"
+                        "ok": {
+                          "type": "boolean"
                         },
-                        "reason": {
-                          "type": "string"
+                        "went_away": {
+                          "type": "boolean"
                         }
                       },
                       "type": "object"
@@ -14675,15 +14659,15 @@
                 }
               }
             },
-            "description": "Conflict"
+            "description": "Success."
           },
-          "501": {
+          "400": {
             "$ref": "#/components/responses/Error",
-            "description": "Not implemented"
+            "description": "Bad request"
           },
-          "502": {
+          "403": {
             "$ref": "#/components/responses/Error",
-            "description": "The console or remote end failed"
+            "description": "Refused by the engine's address, Origin or Host guards."
           },
           "default": {
             "$ref": "#/components/responses/Error",
@@ -14705,7 +14689,7 @@
             "name": "addr",
             "required": false
           },
-          "response_schema": "json-unknown"
+          "response_schema": "literal"
         }
       }
     },

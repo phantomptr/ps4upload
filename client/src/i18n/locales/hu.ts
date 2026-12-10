@@ -2757,6 +2757,10 @@ const hu: Translations = {
   nexhen_installed: "A nexHEN be van állítva ezen a PS4-en (most nem fut)",
   nexhen_autoload: "A PS4Upload segédjének indítása a nexHEN-nel",
   nexhen_autoload_hint: "A nexHEN a PS4 minden indításakor elindítja a segédet, így nem kell elküldeni. A segéd a /data/nexHEN/payloads mappába kerül, és elsőként szerepel a payloads.ini-ben; a többi payload a helyén marad.",
+  whats_new_in: "Újdonságok a v{version} verzióban",
+  whats_new_since: "Újdonságok a v{version} óta",
+  whats_new_full_changelog: "Teljes változásnapló a GitHubon",
+  whats_new_view_github: "Megnyitás GitHubon",
 };
 
 export default hu;

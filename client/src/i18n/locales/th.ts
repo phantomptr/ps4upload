@@ -2757,6 +2757,10 @@ const th: Translations = {
   nexhen_installed: "ตั้งค่า nexHEN บน PS4 นี้แล้ว (ตอนนี้ไม่ได้ทำงาน)",
   nexhen_autoload: "เริ่มตัวช่วยของ PS4Upload พร้อม nexHEN",
   nexhen_autoload_hint: "nexHEN จะเริ่มตัวช่วยทุกครั้งที่ PS4 เปิด จึงไม่ต้องส่งอีก ตัวช่วยจะอยู่ใน /data/nexHEN/payloads และอยู่ลำดับแรกใน payloads.ini เพย์โหลดอื่นยังอยู่ที่เดิม",
+  whats_new_in: "มีอะไรใหม่ใน v{version}",
+  whats_new_since: "มีอะไรใหม่ตั้งแต่ v{version}",
+  whats_new_full_changelog: "บันทึกการเปลี่ยนแปลงทั้งหมดบน GitHub",
+  whats_new_view_github: "ดูบน GitHub",
 };
 
 export default th;

@@ -1,8 +1,12 @@
 import { useEffect, useId, useRef, type ReactNode, type RefObject } from "react";
+import { X } from "lucide-react";
+import { useTr } from "../state/lang";
 import { activateFocusTrap, initialFocus } from "../lib/focusTrap";
 import { useScrollLock } from "../lib/useScrollLock";
 
-/** A small modal: a title, its content, Escape or the backdrop closes it. Tab and Shift+Tab stay
+/** A modal the way PS5Upload's look: a header with its title and a close button, the content
+ *  (scrolls when long), and an optional footer row of buttons. Escape, the close button or the
+ *  backdrop closes it. Tab and Shift+Tab stay
  *  inside it (lib/focusTrap), the page behind it doesn't scroll (lib/useScrollLock), and focus
  *  goes back to what had it when it closes. Screen readers read the title as its name. For a
  *  yes/no question use useConfirm() (components/ConfirmDialog) instead of building one here. */
@@ -14,6 +18,8 @@ export function Dialog({
   describedBy,
   initialFocusRef,
   wide = false,
+  footer,
+  titleIcon,
 }: {
   title: string;
   onClose: () => void;
@@ -26,7 +32,12 @@ export function Dialog({
   initialFocusRef?: RefObject<HTMLElement | null>;
   /** A wide box, for a picture or a video. */
   wide?: boolean;
+  /** Buttons along the bottom, under a line. */
+  footer?: ReactNode;
+  /** An icon before the title. */
+  titleIcon?: ReactNode;
 }) {
+  const tr = useTr();
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
   useScrollLock(true);
@@ -64,12 +75,33 @@ export function Dialog({
         aria-labelledby={titleId}
         aria-describedby={describedBy}
         tabIndex={-1}
-        className={(wide ? "max-w-5xl " : "max-w-md ") + "surface-panel surface-float max-h-[calc(100dvh-1.5rem)] w-full overflow-y-auto p-5 shadow-[var(--shadow-2)] outline-none"}
+        className={(wide ? "max-w-5xl " : "max-w-md ") + "anim-pop surface-panel surface-float flex max-h-[calc(100dvh-1.5rem)] w-full flex-col overflow-hidden shadow-[var(--shadow-2)] outline-none"}
       >
-        <h2 id={titleId} className="mb-3 text-base font-semibold">
-          {title}
-        </h2>
-        {children}
+        <header className="flex items-center justify-between gap-3 border-b border-[var(--color-border)] px-5 py-3.5">
+          <h2 id={titleId} className="flex min-w-0 items-center gap-2 text-base font-semibold leading-snug tracking-[-0.01em]">
+            {titleIcon}
+            <span className="line-clamp-2 min-w-0 break-words">{title}</span>
+          </h2>
+          {/* A question waits for its answer: no close button there (Escape still says no). */}
+          {role !== "alertdialog" && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={tr("close")}
+              title={tr("close")}
+              data-testid="dialog-close"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[var(--glass-edge)] bg-[var(--color-surface-raised)] text-[var(--color-muted)] shadow-[var(--edge-highlight)] hover:text-[var(--color-text)]"
+            >
+              <X size={16} aria-hidden />
+            </button>
+          )}
+        </header>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
+        {footer && (
+          <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--color-border)] px-5 py-3.5">
+            {footer}
+          </footer>
+        )}
       </div>
     </div>
   );

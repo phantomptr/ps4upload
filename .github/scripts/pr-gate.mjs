@@ -16,6 +16,7 @@ export const JOB_LANES = {
   "security-scan": "always",
   payload: "payload",
   engine: "engine",
+  hub: "hub",
   client: "client",
   "client-e2e": "client",
   desktop: "desktop",

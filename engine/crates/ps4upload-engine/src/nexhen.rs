@@ -174,6 +174,33 @@ pub fn refresh_autoload_copy(
     });
 }
 
+/// For removing PS4Upload from a PS4: the helper's line out of payloads.ini and its copy out of
+/// nexHEN's payloads. `None` when nexHEN has neither; else what was removed.
+pub async fn forget_helper(
+    c: &ps4upload_ava1::Client,
+    addr: &str,
+) -> Result<Option<Vec<String>>, String> {
+    if c.fs_stat(addr, ROOT).await.is_err() {
+        return Ok(None);
+    }
+    let mut removed = Vec::new();
+    if let Some(ini) = read_text(c, addr, PAYLOADS_INI).await {
+        let next = with_autoload(&ini, false);
+        if next != ini {
+            c.fs_write(addr, PAYLOADS_INI, next.as_bytes(), false)
+                .await
+                .map_err(|e| e.to_string())?;
+            removed.push(format!("{PAYLOADS_INI} (the helper's line)"));
+        }
+    }
+    let file = format!("{PAYLOADS}/{HELPER_FILE}");
+    if c.fs_stat(addr, &file).await.is_ok() {
+        crate::remove_helper::delete(c, addr, &file).await?;
+        removed.push(file);
+    }
+    Ok((!removed.is_empty()).then_some(removed))
+}
+
 #[derive(Deserialize)]
 pub struct AddrQuery {
     #[serde(alias = "host", alias = "console")]
