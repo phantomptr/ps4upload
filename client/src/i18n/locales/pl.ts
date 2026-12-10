@@ -3829,7 +3829,7 @@ const pl: Translations = {
   mesh_rename_title: "Zmień nazwę tego urządzenia",
   mesh_rename_body: "Nową nazwę zobaczy każde urządzenie, które używa tej konsoli.",
   mesh_remove_title: "Usunąć {name}?",
-  mesh_remove_body: "Zniknie z listy tej konsoli. Jeśli połączy się ponownie, wróci jako nowe urządzenie. Aby go nie wpuszczać, zablokuj je zamiast tego.",
+  mesh_remove_body: "Zniknie z listy tej PS4. Jeśli połączy się ponownie, trzeba będzie je dopuścić. Aby je odciąć, zablokuj je.",
   mesh_block_title: "Zablokować {name}?",
   mesh_block_body: "Zostanie od razu rozłączone i nie połączy się z tą konsolą, dopóki go nie odblokujesz. Wszystko, co robiło na konsoli, zostanie przerwane.",
   mesh_require_approval: "Pytaj, zanim połączy się nowe urządzenie",

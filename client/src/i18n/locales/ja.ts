@@ -3829,7 +3829,7 @@ const ja: Translations = {
   mesh_rename_title: "このデバイスの名前を変更",
   mesh_rename_body: "この本体を使うすべてのデバイスに新しい名前が表示されます。",
   mesh_remove_title: "{name} を削除しますか？",
-  mesh_remove_body: "この本体の一覧から外れます。再び接続すると新しいデバイスとして戻ります。接続させたくない場合はブロックしてください。",
+  mesh_remove_body: "この PS4 の一覧から外れます。再び接続したときは許可が必要です。接続させたくない場合はブロックしてください。",
   mesh_block_title: "{name} をブロックしますか？",
   mesh_block_body: "すぐに切断され、ブロックを解除するまでこの本体に接続できなくなります。本体で行っていた作業は停止します。",
   mesh_require_approval: "新しいデバイスの接続前に確認する",

@@ -448,8 +448,11 @@ export async function sendHelper(
   host: string,
   opts?: RequestOptions,
   port?: number,
+  /** The person has agreed to what the engine refuses on its own: replacing a newer helper, or one
+   *  another device is busy with. */
+  confirmed = false,
 ): Promise<void> {
-  const p = port ? `&port=${port}` : "";
+  const p = `${port ? `&port=${port}` : ""}${confirmed ? "&confirm=1" : ""}`;
   await request(`/api/payload/send?host=${encodeURIComponent(host)}${p}`, {
     method: "POST",
     timeoutMs: 30000,
@@ -548,11 +551,13 @@ export interface FoundConsole {
 
 /** Look for PS4s on the local network. */
 export async function discoverConsoles(
-  opts?: RequestOptions,
+  opts?: RequestOptions & { quick?: boolean },
 ): Promise<FoundConsole[]> {
-  const json = await request("/api/consoles/discover", {
+  // quick: answers once one PS4 running the helper is found.
+  const { quick, ...rest } = opts ?? {};
+  const json = await request(`/api/consoles/discover${quick ? "?quick=1" : ""}`, {
     timeoutMs: 20000,
-    ...opts,
+    ...rest,
   });
   const list = Array.isArray(json)
     ? json

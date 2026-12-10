@@ -37,6 +37,12 @@ export function scanForConsoles(): Promise<void> {
   running ??= (async () => {
     useDiscoverStore.setState({ busy: true, error: null });
     try {
+      // The first look shows a PS4 already running PS4Upload as soon as it answers; the whole
+      // list follows.
+      if (useDiscoverStore.getState().found === null) {
+        const first = await discoverConsoles({ quiet: true, quick: true }).catch(() => []);
+        if (first.length) useDiscoverStore.setState({ found: first });
+      }
       const found = await discoverConsoles({ quiet: true });
       // Which ID each saved PS4 has, so a later move to another address is recognised.
       rememberHostIds(found, useConsolesStore.getState().consoles.map((c) => c.addr));

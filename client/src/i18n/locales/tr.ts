@@ -3829,7 +3829,7 @@ const tr: Translations = {
   mesh_rename_title: "Bu cihazı yeniden adlandır",
   mesh_rename_body: "Bu konsolu kullanan her cihaz yeni adı görür.",
   mesh_remove_title: "{name} kaldırılsın mı?",
-  mesh_remove_body: "Bu konsolun listesinden çıkar. Yeniden bağlanırsa yeni bir cihaz olarak geri gelir. Uzak tutmak için bunun yerine engelleyin.",
+  mesh_remove_body: "Bu PS4'ün listesinden çıkar. Yeniden bağlanırsa izin vermeniz gerekir. İçeri almamak için bunun yerine engelleyin.",
   mesh_block_title: "{name} engellensin mi?",
   mesh_block_body: "Bağlantısı hemen kesilir ve siz engeli kaldırana kadar bu konsola tekrar bağlanamaz. Konsolda yaptığı her şey durur.",
   mesh_require_approval: "Yeni bir cihaz bağlanmadan önce sor",

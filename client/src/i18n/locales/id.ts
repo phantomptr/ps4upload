@@ -3829,7 +3829,7 @@ const id: Translations = {
   mesh_rename_title: "Ganti nama perangkat ini",
   mesh_rename_body: "Semua perangkat yang memakai konsol ini akan melihat nama baru.",
   mesh_remove_title: "Hapus {name}?",
-  mesh_remove_body: "Perangkat ini keluar dari daftar konsol. Jika terhubung lagi, ia kembali sebagai perangkat baru. Untuk mencegahnya masuk, blokir saja.",
+  mesh_remove_body: "Perangkat ini keluar dari daftar PS4 ini. Jika tersambung lagi, Anda harus mengizinkannya. Untuk mencegahnya masuk, blokir saja.",
   mesh_block_title: "Blokir {name}?",
   mesh_block_body: "Perangkat ini diputus sekarang dan tidak bisa terhubung lagi ke konsol ini sampai Anda membuka blokirnya. Apa pun yang sedang dilakukannya di konsol akan berhenti.",
   mesh_require_approval: "Tanya dulu sebelum perangkat baru bisa terhubung",

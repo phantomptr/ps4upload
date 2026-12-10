@@ -3,10 +3,11 @@
  * is checked first (lib/helperGuard), and asked in the app's own dialog
  * (components/HelperSendDialogs). A helper is sent only when the person pressed for it.
  */
-import { getConsoleStatus, getEngineVersion, sendHelper } from "../api/engine";
+import { EngineError, getConsoleStatus, getEngineVersion, sendHelper } from "../api/engine";
 import { meshAnnounce } from "../api/mesh";
 import type { AlertOptions, ConfirmOptions } from "../components/ConfirmDialog";
 import { logAction } from "../lib/appLog";
+import { helperSendError } from "../lib/errorText";
 import { busyText, replaceCheck, workText } from "../lib/helperGuard";
 import { usePayloadsStore } from "../lib/payloads";
 import { track } from "./activity";
@@ -41,8 +42,10 @@ export interface SendOptions {
 /** How long a send waits to hear what other devices do on the PS4. */
 const MESH_WAIT_MS = 4000;
 
-/** Whether the helper may be sent to `addr` now, asking what needs asking. */
-async function mayReplace(addr: string, explained: boolean): Promise<boolean> {
+/** Whether the helper may be sent to `addr` now, asking what needs asking: "confirmed" when the
+ *  person agreed to something the engine would otherwise refuse. */
+async function mayReplace(addr: string, explained: boolean): Promise<"no" | "yes" | "confirmed"> {
+  let agreed = explained;
   const [status, engine] = await Promise.all([
     getConsoleStatus(addr, { quiet: true, timeoutMs: 5000 }).catch(() => null),
     getEngineVersion({ quiet: true }).catch(() => null),
@@ -50,7 +53,7 @@ async function mayReplace(addr: string, explained: boolean): Promise<boolean> {
   if (status?.helperUp && status.paired === false && !explained) {
     // It runs; this device is only not let in yet. That comes first, not a send.
     void usePairing.getState().openFor(addr);
-    return false;
+    return "no";
   }
   if (status?.helperUp && status.paired !== false) {
     // Who else is busy there, as of now; a helper too slow to say holds nothing up.
@@ -59,10 +62,10 @@ async function mayReplace(addr: string, explained: boolean): Promise<boolean> {
   const mesh = meshFor(addr);
   // The engine sends the helper it carries, which is its own version.
   const check = replaceCheck(status, mesh.error ? null : mesh.state, engine?.version || null);
-  if (!check) return true;
+  if (!check) return agreed ? "confirmed" : "yes";
   if (check.same) {
     await asker?.alert({ title: tr("helper_already_title"), body: tr("helper_already_body", { version: check.same }) });
-    return false;
+    return "no";
   }
   if (check.downgrade) {
     const ok = await asker?.confirm({
@@ -71,7 +74,8 @@ async function mayReplace(addr: string, explained: boolean): Promise<boolean> {
       confirmLabel: tr("mesh_downgrade_confirm"),
       danger: true,
     });
-    if (!ok) return false;
+    if (!ok) return "no";
+    agreed = true;
   }
   if (check.busy.length > 0) {
     const ok = await asker?.confirm({
@@ -80,7 +84,8 @@ async function mayReplace(addr: string, explained: boolean): Promise<boolean> {
       confirmLabel: tr("mesh_busy_confirm"),
       danger: true,
     });
-    if (!ok) return false;
+    if (!ok) return "no";
+    agreed = true;
   } else if (check.work) {
     const ok = await asker?.confirm({
       title: tr("helper_replace_console_busy_title"),
@@ -88,23 +93,42 @@ async function mayReplace(addr: string, explained: boolean): Promise<boolean> {
       confirmLabel: tr("mesh_busy_confirm"),
       danger: true,
     });
-    if (!ok) return false;
+    if (!ok) return "no";
+    agreed = true;
   }
   if (mesh.supported) {
     // Best effort: the other devices hear why the helper goes away for a moment.
     const text = engine?.version ? `sending helper v${engine.version}` : "sending the helper";
     await meshAnnounce(addr, "restart", text, { timeoutMs: 3000 }).catch(() => undefined);
   }
-  return true;
+  return agreed ? "confirmed" : "yes";
 }
 
 /** Sends the helper to a PS4, as an Activity entry. False when it was not sent: the same one
  *  already runs, this device has to be let in first, or the person said no. Throws as
  *  `sendHelper` does. */
 export async function sendHelperTo(addr: string, name: string | undefined, opts: SendOptions): Promise<boolean> {
-  if (!(await mayReplace(addr, opts.explained === true))) return false;
+  const may = await mayReplace(addr, opts.explained === true);
+  if (may === "no") return false;
   const port = opts.port ?? usePayloadsStore.getState().portFor(addr);
-  await track("helper", name || addr, { addr }, () => sendHelper(addr, undefined, port));
+  const send = (confirmed: boolean) => track("helper", name || addr, { addr }, () => sendHelper(addr, undefined, port, confirmed));
+  try {
+    await send(may === "confirmed");
+  } catch (e) {
+    // The engine knows of something this app did not see just before (another device started, a
+    // newer helper): the same question, then once more.
+    const refused = e instanceof EngineError && e.status === 409 && (e.reason === "helper_newer" || e.reason === "console_busy");
+    if (!refused || may === "confirmed" || !asker) throw e;
+    const newer = e.reason === "helper_newer";
+    const ok = await asker.confirm({
+      title: tr(newer ? "notif_helper_newer_title" : "mesh_busy_title"),
+      body: newer ? tr("mesh_downgrade_body") : helperSendError(tr, e),
+      confirmLabel: tr(newer ? "mesh_downgrade_confirm" : "mesh_busy_confirm"),
+      danger: true,
+    });
+    if (!ok) return false;
+    await send(true);
+  }
   logAction(`send helper (${opts.how})`);
   recheckSoon(addr);
   return true;

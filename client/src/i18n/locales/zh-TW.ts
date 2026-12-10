@@ -3829,7 +3829,7 @@ const zhTW: Translations = {
   mesh_rename_title: "重新命名此裝置",
   mesh_rename_body: "所有使用此主機的裝置都會看到新名稱。",
   mesh_remove_title: "移除 {name}？",
-  mesh_remove_body: "它會從此主機的清單中移除。如果它再次連接，會以新裝置出現。若要阻止它，請改為封鎖。",
+  mesh_remove_body: "它會從這台 PS4 的清單中移除。再次連線時需要你允許。若不想讓它進入，請改為封鎖。",
   mesh_block_title: "封鎖 {name}？",
   mesh_block_body: "它會立即中斷連線，並且在你解除封鎖前無法再連接此主機。它在主機上進行的工作都會停止。",
   mesh_require_approval: "新裝置連接前先詢問",

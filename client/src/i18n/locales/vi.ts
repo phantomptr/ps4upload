@@ -3829,7 +3829,7 @@ const vi: Translations = {
   mesh_rename_title: "Đổi tên thiết bị này",
   mesh_rename_body: "Mọi thiết bị dùng console này đều thấy tên mới.",
   mesh_remove_title: "Xóa {name}?",
-  mesh_remove_body: "Nó sẽ rời khỏi danh sách của console này. Nếu kết nối lại, nó sẽ quay lại như một thiết bị mới. Để ngăn nó, hãy chặn thay vì xóa.",
+  mesh_remove_body: "Thiết bị sẽ rời khỏi danh sách của PS4 này. Nếu kết nối lại, bạn phải cho phép. Để không cho vào, hãy chặn thiết bị.",
   mesh_block_title: "Chặn {name}?",
   mesh_block_body: "Nó bị ngắt kết nối ngay và không thể kết nối lại với console này cho đến khi bạn bỏ chặn. Mọi việc nó đang làm trên console sẽ dừng.",
   mesh_require_approval: "Hỏi trước khi thiết bị mới kết nối",

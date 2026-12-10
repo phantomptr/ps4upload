@@ -3836,7 +3836,7 @@ const en: Translations = {
   mesh_rename_title: "Rename this device",
   mesh_rename_body: "Every device that uses this console sees the new name.",
   mesh_remove_title: "Remove {name}?",
-  mesh_remove_body: "It leaves this console's list. If it connects again it comes back as a new device. To keep it out, block it instead.",
+  mesh_remove_body: "It leaves this PS4's list. If it connects again, you have to allow it. To keep it out, block it instead.",
   mesh_block_title: "Block {name}?",
   mesh_block_body: "It is disconnected now and can't connect to this console again until you unblock it. Anything it was doing on the console stops.",
   mesh_require_approval: "Ask before a new device can connect",

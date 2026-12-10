@@ -3829,7 +3829,7 @@ const hu: Translations = {
   mesh_rename_title: "Eszköz átnevezése",
   mesh_rename_body: "Minden eszköz, amely ezt a konzolt használja, az új nevet látja.",
   mesh_remove_title: "Eltávolítod: {name}?",
-  mesh_remove_body: "Lekerül a konzol listájáról. Ha újra csatlakozik, új eszközként jelenik meg. Ha ki akarod zárni, inkább tiltsd le.",
+  mesh_remove_body: "Lekerül ennek a PS4-nek a listájáról. Ha újra csatlakozik, engedélyezned kell. Ha ki akarod zárni, inkább tiltsd le.",
   mesh_block_title: "Letiltod: {name}?",
   mesh_block_body: "Most lecsatlakozik, és nem csatlakozhat újra ehhez a konzolhoz, amíg fel nem oldod a tiltást. Bármit csinált a konzolon, leáll.",
   mesh_require_approval: "Kérdezzen rá, mielőtt egy új eszköz csatlakozhat",

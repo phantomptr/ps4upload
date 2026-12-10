@@ -3829,7 +3829,7 @@ const ko: Translations = {
   mesh_rename_title: "이 기기 이름 변경",
   mesh_rename_body: "이 본체를 사용하는 모든 기기에 새 이름이 표시됩니다.",
   mesh_remove_title: "{name}을(를) 제거할까요?",
-  mesh_remove_body: "이 본체의 목록에서 빠집니다. 다시 연결하면 새 기기로 돌아옵니다. 연결을 막으려면 대신 차단하세요.",
+  mesh_remove_body: "이 PS4의 목록에서 제거됩니다. 다시 연결하면 허용해야 합니다. 들어오지 못하게 하려면 차단하세요.",
   mesh_block_title: "{name}을(를) 차단할까요?",
   mesh_block_body: "지금 연결이 끊기며, 차단을 해제할 때까지 이 본체에 다시 연결할 수 없습니다. 본체에서 하던 작업은 모두 중지됩니다.",
   mesh_require_approval: "새 기기 연결 전에 확인",

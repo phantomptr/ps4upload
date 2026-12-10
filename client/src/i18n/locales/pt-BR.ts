@@ -3829,7 +3829,7 @@ const ptBR: Translations = {
   mesh_rename_title: "Renomear este dispositivo",
   mesh_rename_body: "Todos os dispositivos que usam este console veem o novo nome.",
   mesh_remove_title: "Remover {name}?",
-  mesh_remove_body: "Ele sai da lista deste console. Se conectar de novo, volta como um novo dispositivo. Para mantê-lo fora, bloqueie-o.",
+  mesh_remove_body: "Ele sai da lista deste PS4. Se conectar de novo, você terá que permitir. Para impedir a entrada, bloqueie-o.",
   mesh_block_title: "Bloquear {name}?",
   mesh_block_body: "Ele é desconectado agora e não pode se conectar a este console de novo até você desbloqueá-lo. Tudo o que ele fazia no console para.",
   mesh_require_approval: "Perguntar antes de um novo dispositivo se conectar",

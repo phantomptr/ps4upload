@@ -3829,7 +3829,7 @@ const zhCN: Translations = {
   mesh_rename_title: "重命名此设备",
   mesh_rename_body: "所有使用此主机的设备都会看到新名称。",
   mesh_remove_title: "移除 {name}？",
-  mesh_remove_body: "它会从此主机的列表中移除。如果它再次连接，会作为新设备出现。若要阻止它，请改为屏蔽。",
+  mesh_remove_body: "它会从此 PS4 的列表中移除。再次连接时需要你允许。如果不想让它进入，请改为屏蔽。",
   mesh_block_title: "屏蔽 {name}？",
   mesh_block_body: "它会立即断开，并且在你解除屏蔽前无法再连接此主机。它在主机上进行的工作都会停止。",
   mesh_require_approval: "新设备连接前先询问",
