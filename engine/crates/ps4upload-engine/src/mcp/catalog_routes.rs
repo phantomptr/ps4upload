@@ -490,6 +490,33 @@ mod tests {
         );
     }
 
+    /// The routes the guard keeps to this computer are the ones the OpenAPI document calls
+    /// `strict-local`, and the other way round.
+    #[test]
+    fn strict_local_routes_are_the_same_in_the_guard_and_the_document() {
+        let parsed: Value = serde_json::from_str(crate::openapi::document()).unwrap();
+        let mut documented: Vec<String> = Vec::new();
+        for (path, methods) in parsed["paths"].as_object().unwrap() {
+            for op in methods.as_object().unwrap().values() {
+                if op["x-ps4upload"]["access"] == "strict-local" {
+                    documented.push(path.clone());
+                }
+            }
+        }
+        documented.sort();
+        documented.dedup();
+        let mut guarded: Vec<String> = crate::net::STRICT_LOCAL
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        guarded.sort();
+        assert_eq!(documented, guarded);
+        assert_eq!(
+            parsed["paths"]["/mcp"]["post"]["x-ps4upload"]["access"],
+            "mcp"
+        );
+    }
+
     #[test]
     fn the_switch_for_agents_is_recognised_however_it_is_written() {
         for written in [

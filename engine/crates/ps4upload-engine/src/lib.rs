@@ -38,6 +38,7 @@ pub(crate) mod golive_dest;
 pub(crate) mod golive_ffmpeg;
 pub mod health;
 pub mod helper_send;
+pub mod https_serve;
 pub mod install_runs;
 pub mod jobs;
 pub mod library;
@@ -263,9 +264,47 @@ pub fn port_from_env() -> u16 {
         .unwrap_or(DEFAULT_PORT)
 }
 
-/// A JSON error: `{"error": msg, "reason": reason}`.
+/// A JSON error: `{"error": msg, "reason": reason, "code": reason}` (`code` is the same token as
+/// `reason`, the name newer clients read; `reason` stays for the ones that read it).
 pub fn api_err(code: StatusCode, reason: &str, msg: impl Into<String>) -> Response {
-    (code, Json(json!({ "error": msg.into(), "reason": reason }))).into_response()
+    (
+        code,
+        Json(json!({ "error": msg.into(), "reason": reason, "code": reason })),
+    )
+        .into_response()
+}
+
+/// Every JSON error answer gets `code` beside `reason` (the same token), when it has none: the
+/// routes that build their error bodies themselves included. A `code` already there (the PS4's
+/// own refusal code, `0x80990088`) is left as it is.
+pub(crate) async fn error_code(
+    req: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> Response {
+    let resp = next.run(req).await;
+    let is_json = resp
+        .headers()
+        .get(axum::http::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.starts_with("application/json"));
+    if resp.status().as_u16() < 400 || !is_json {
+        return resp;
+    }
+    let (mut parts, body) = resp.into_parts();
+    let Ok(bytes) = axum::body::to_bytes(body, 1 << 20).await else {
+        return api_err(parts.status, "internal", "the answer could not be read");
+    };
+    let out = match serde_json::from_slice::<serde_json::Value>(&bytes) {
+        Ok(serde_json::Value::Object(mut map)) if !map.contains_key("code") => {
+            if let Some(r) = map.get("reason").cloned() {
+                map.insert("code".into(), r);
+            }
+            serde_json::to_vec(&map).map(Bytes::from).unwrap_or(bytes)
+        }
+        _ => bytes,
+    };
+    parts.headers.remove(axum::http::header::CONTENT_LENGTH);
+    Response::from_parts(parts, axum::body::Body::from(out))
 }
 
 /// A JSON error with a reason chosen by its status: 400 `bad_request`, 404 `not_found`, others
@@ -749,6 +788,8 @@ pub fn router(state: AppState) -> Router {
     // Every change through the API goes in the audit log, whoever asked (audit.rs).
     audit::install(data_dir.as_deref());
     let api = api.layer(axum::middleware::from_fn(audit::record));
+    // Every JSON error gets `code` beside `reason`.
+    let api = api.layer(axum::middleware::from_fn(error_code));
     // `Prefer: respond-async` on any POST: outside the audit log, so it records the real answer.
     let api = api.layer(axum::middleware::from_fn(ops::respond_async));
     // The queue's items call the API as it stands here (attached once, by the first router).
@@ -819,7 +860,17 @@ pub async fn serve_with(
     if let Ok(a) = listener.local_addr() {
         minion.set_main_addr(a);
     }
+    let data_dir = state.data_dir.clone();
     let app = app(state, &cfg);
+    // The same app over HTTPS too, when turned on (https_serve.rs).
+    if let Ok(local) = listener.local_addr() {
+        if let Some(port) = https_serve::wanted(local.port()) {
+            match https_serve::start(app.clone(), data_dir, local.ip(), port).await {
+                Ok(_) => {}
+                Err(e) => ps4upload_core::clog!(Warn, "net", "no HTTPS: {e}"),
+            }
+        }
+    }
     // Minion on from an earlier run: its pages' own listener, when the engine has none on the
     // network (minion module).
     minion.apply().await;
@@ -1278,6 +1329,12 @@ settings (environment):
   PS4UPLOAD_BIND         the address to listen on (127.0.0.1; 0.0.0.0 for every interface)
   PS4UPLOAD_ALLOW_IP     other computers that may use it: addresses or ranges, comma-separated
                          (192.168.1.0/24). The engine has no password: a network you trust only.
+  PS4UPLOAD_TRUSTED_PROXY  reverse proxies whose X-Forwarded-For is believed (addresses or
+                         ranges); the address behind them is then what PS4UPLOAD_ALLOW_IP checks
+  PS4UPLOAD_HTTPS        1: also serve over HTTPS with a self-signed certificate (port + 2)
+  PS4UPLOAD_HTTPS_PORT   the HTTPS port (turns HTTPS on)
+  PS4UPLOAD_HELPER_COOLDOWN_S  seconds between two helper sends to one PS4 (120)
+  PS4UPLOAD_HELPER_LOG_MIRROR  0: do not copy the helper's log into the engine's
   PS4UPLOAD_BASE_URL     a path to answer under (/ps4), behind a reverse proxy
   PS4UPLOAD_DATA_DIR     the data folder
   PS4UPLOAD_HELPER_ELF   the helper to send (ps4upload.elf)

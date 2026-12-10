@@ -75,6 +75,14 @@ lzma-rust2 = { version = "0.21", default-features = false, features = ["std", "x
 # version ureq already brings in.
 webpki-roots = "1"
 md-5 = "0.11"
+# Optional HTTPS for the web UI (https_serve.rs): a self-signed certificate made by rcgen on ring
+# (already in the tree through rustls), served through hyper-util (already in the tree through
+# axum). The same versions and features as ps5upload's engine.
+rcgen = { version = "0.14", default-features = false, features = ["ring"] }
+hyper = { version = "1", default-features = false }
+# The certificate's dates (https_serve.rs); already in the tree through rcgen.
+time = { version = "0.3", default-features = false, features = ["std"] }
+hyper-util = { version = "0.1", default-features = false, features = ["server", "server-auto", "tokio", "service", "http1"] }
 # The web UI (feature `webui`): the client's files baked into the binary, and their types.
 rust-embed = { version = "8", optional = true }
 mime_guess = { version = "2", optional = true }

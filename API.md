@@ -11,9 +11,34 @@ reverse proxy on your own domain, list that domain there; `X-Forwarded-Host` cou
 proxy whose address is in `PS4UPLOAD_ALLOW_IP` (list `127.0.0.1` for a proxy on the same
 computer). `PS4UPLOAD_BASE_URL=/ps4` puts every route below `/ps4`. The Docker
 web UI image also serves the app at `/` (README, "Docker / web UI"). JSON in and out unless noted. Errors: HTTP 4xx/5xx with `{"error": "<plain message>",
-"reason": "<token>"}`. `reason` tokens the app acts on: `helper_not_running`, `not_paired`,
+"reason": "<token>", "code": "<token>"}` (`code` is the same token as `reason`, for clients that
+read `code`; on a PS4's own refusal `code` is the PS4's code, `0x80990088`, as it always was). `reason` tokens the app acts on: `helper_not_running`, `not_paired`,
 `unsupported` (HTTP 501: the helper doesn't have it), `busy`, `bad_request`, `not_found`,
 `unreachable`. `addr` is the PS4's IP or host name.
+
+## Who may call what, behind a proxy, over HTTPS
+
+Each route's `x-ps4upload.access` in the OpenAPI document says who may call it:
+
+| Access | Who |
+|---|---|
+| `loopback` | This computer, and the addresses in `PS4UPLOAD_ALLOW_IP`, with the browser origin and host checks above. Most routes. |
+| `strict-local` | This computer only, whatever `PS4UPLOAD_ALLOW_IP` allows (403 `local_only`): `POST /api/mgmt/call`. |
+| `host-checked` | A route that checks the name it was reached by itself. |
+| `lan-open` | Served to the local network on purpose, each with its own gate: the PS4's package downloads (port 19124) and Minion's pages. |
+| `mcp` | The MCP endpoint `/mcp`: the same guard, and the owner's switch for what AI assistants may do. |
+
+Behind a reverse proxy, set `PS4UPLOAD_TRUSTED_PROXY` to the proxy's address (or range). Its
+`X-Forwarded-For` is then believed: the address it forwards for is what `PS4UPLOAD_ALLOW_IP` and
+`strict-local` check. Without the setting the header is ignored (anyone could write it), and a
+proxy on this computer counts as this computer.
+
+`PS4UPLOAD_HTTPS=1` also serves everything over HTTPS, on the engine's port + 2 (`19125`; + 1 is
+the package server), or on `PS4UPLOAD_HTTPS_PORT` (which also turns it on). The engine makes a
+self-signed certificate for this computer's names and addresses in `<data>/https/` (made again when
+an address is new or the certificate is near its end, after 800 days at most). The browser warns
+once; the certificate's SHA-256 fingerprint is in the engine log, to check it is this engine's. The
+private key never leaves that folder. Plain HTTP stays on as before.
 
 ## The API described for machines
 

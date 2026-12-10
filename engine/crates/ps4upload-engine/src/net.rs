@@ -38,6 +38,55 @@ pub const BIND_ENV: &str = "PS4UPLOAD_BIND";
 pub const ALLOW_IP_ENV: &str = "PS4UPLOAD_ALLOW_IP";
 pub const BASE_URL_ENV: &str = "PS4UPLOAD_BASE_URL";
 pub const ALLOW_HOST_ENV: &str = "PS4UPLOAD_ALLOW_HOST";
+pub const TRUSTED_PROXY_ENV: &str = "PS4UPLOAD_TRUSTED_PROXY";
+
+/// Routes only this computer may call, whatever `PS4UPLOAD_ALLOW_IP` says (their OpenAPI access
+/// is `strict-local`): the raw helper call.
+pub const STRICT_LOCAL: &[&str] = &["/api/mgmt/call"];
+
+/// The address a request really comes from: the peer, or, when the peer is a proxy listed in
+/// `PS4UPLOAD_TRUSTED_PROXY`, the last address in `X-Forwarded-For` that is not one of those
+/// proxies. Without the setting the header is never believed (a client could name anyone).
+pub fn client_ip(peer: IpAddr, headers: &HeaderMap, trusted: &[AllowRule]) -> IpAddr {
+    let unmap = |ip: IpAddr| match ip {
+        IpAddr::V6(v6) => v6.to_ipv4_mapped().map(IpAddr::V4).unwrap_or(ip),
+        v4 => v4,
+    };
+    let peer = unmap(peer);
+    if !trusted.iter().any(|r| r.contains(peer)) {
+        return peer;
+    }
+    let hops: Vec<IpAddr> = headers
+        .get_all("x-forwarded-for")
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .flat_map(|v| v.split(','))
+        .filter_map(|h| h.trim().parse::<IpAddr>().ok())
+        .map(unmap)
+        .collect();
+    for ip in hops.iter().rev() {
+        if !trusted.iter().any(|r| r.contains(*ip)) {
+            return *ip;
+        }
+    }
+    hops.first().copied().unwrap_or(peer)
+}
+
+/// `PS4UPLOAD_TRUSTED_PROXY`, read once.
+pub fn trusted_proxies() -> &'static [AllowRule] {
+    static T: std::sync::OnceLock<Vec<AllowRule>> = std::sync::OnceLock::new();
+    T.get_or_init(|| parse_allow_ips(&std::env::var(TRUSTED_PROXY_ENV).unwrap_or_default()))
+}
+
+/// The address a request came from, as the guard saw it (after the trusted proxy).
+#[derive(Clone, Copy, Debug)]
+pub struct ClientAddr(pub IpAddr);
+
+/// Whether `path` (below the URL prefix) is a [`STRICT_LOCAL`] route.
+pub fn is_strict_local(path: &str) -> bool {
+    let p = path.trim_end_matches('/');
+    STRICT_LOCAL.iter().any(|r| p.eq_ignore_ascii_case(r))
+}
 
 /// Names public DNS does not hand out, so an outside page cannot re-point one at this engine.
 /// (`ts.net`: Tailscale's names, whose addresses Tailscale sets, not their owner.)
@@ -393,11 +442,12 @@ pub fn origin_allowed(headers: &HeaderMap, trust_forwarded: bool) -> bool {
 pub(crate) async fn guard(
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
     State(cfg): State<NetConfig>,
-    req: Request,
+    mut req: Request,
     next: Next,
 ) -> Response {
-    if !cfg.peer_allowed(peer.ip()) {
-        let ip = peer.ip();
+    let client = client_ip(peer.ip(), req.headers(), trusted_proxies());
+    if !cfg.peer_allowed(client) {
+        let ip = client;
         ps4upload_core::clog!(
             Warn,
             "net",
@@ -430,6 +480,16 @@ pub(crate) async fn guard(
             "a page on another site may not use this engine",
         );
     }
+    let path = req.uri().path();
+    let below = path.strip_prefix(cfg.base.as_str()).unwrap_or(path);
+    if is_strict_local(below) && !client.is_loopback() {
+        return crate::api_err(
+            StatusCode::FORBIDDEN,
+            "local_only",
+            "only this computer may use this route, whatever PS4UPLOAD_ALLOW_IP allows",
+        );
+    }
+    req.extensions_mut().insert(ClientAddr(client));
     next.run(req).await.into_response()
 }
 
@@ -467,6 +527,38 @@ pub fn healthcheck(port: u16, base: &str) -> i32 {
 mod tests {
     use super::*;
     use axum::http::HeaderValue;
+
+    #[test]
+    fn forwarded_for_is_believed_only_from_a_trusted_proxy() {
+        let trusted = parse_allow_ips("127.0.0.1, 172.18.0.0/16");
+        let mut h = HeaderMap::new();
+        h.insert(
+            "x-forwarded-for",
+            HeaderValue::from_static("203.0.113.9, 192.168.1.20, 172.18.0.5"),
+        );
+        let ip = |s: &str| s.parse::<IpAddr>().unwrap();
+        // From the proxy: the last address that is not a proxy.
+        assert_eq!(client_ip(ip("127.0.0.1"), &h, &trusted), ip("192.168.1.20"));
+        // From anyone else, or with no proxy listed: the peer itself.
+        assert_eq!(
+            client_ip(ip("192.168.1.30"), &h, &trusted),
+            ip("192.168.1.30")
+        );
+        assert_eq!(client_ip(ip("127.0.0.1"), &h, &[]), ip("127.0.0.1"));
+        // No header: the peer.
+        assert_eq!(
+            client_ip(ip("127.0.0.1"), &HeaderMap::new(), &trusted),
+            ip("127.0.0.1")
+        );
+    }
+
+    #[test]
+    fn strict_local_routes_are_known_however_written() {
+        assert!(is_strict_local("/api/mgmt/call"));
+        assert!(is_strict_local("/API/mgmt/call/"));
+        assert!(!is_strict_local("/api/mgmt"));
+        assert!(!is_strict_local("/api/version"));
+    }
 
     #[test]
     fn rules_parse_addresses_and_ranges() {

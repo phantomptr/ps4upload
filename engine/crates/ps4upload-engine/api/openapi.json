@@ -910,6 +910,10 @@
       "Error": {
         "description": "Every failure of an /api/ route.",
         "properties": {
+          "code": {
+            "description": "The same token as reason, for clients that read code. On a PS4's own refusal it is the PS4's code (0x80990088), as it always was.",
+            "type": "string"
+          },
           "error": {
             "description": "What went wrong, in words.",
             "type": "string"
@@ -6276,10 +6280,11 @@
         },
         "summary": "Call one helper method as it is, by number or name (for diagnosis)",
         "tags": [
-          "consoles"
+          "consoles",
+          "strict-local"
         ],
         "x-ps4upload": {
-          "access": "loopback",
+          "access": "strict-local",
           "console": {
             "aliases": [
               "host",
@@ -20552,7 +20557,7 @@
           "mcp"
         ],
         "x-ps4upload": {
-          "access": "loopback",
+          "access": "mcp",
           "response_schema": "none"
         }
       },
@@ -20579,7 +20584,7 @@
           "mcp"
         ],
         "x-ps4upload": {
-          "access": "loopback",
+          "access": "mcp",
           "response_schema": "none"
         }
       },
@@ -20623,7 +20628,7 @@
           "mcp"
         ],
         "x-ps4upload": {
-          "access": "loopback",
+          "access": "mcp",
           "response_schema": "json-unknown"
         }
       }
@@ -20759,6 +20764,9 @@
     {
       "description": "What takes space on the PS4, and leftovers to clean up.",
       "name": "storage"
+    },
+    {
+      "name": "strict-local"
     },
     {
       "description": "Uploads from this computer to the PS4.",
