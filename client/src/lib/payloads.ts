@@ -78,22 +78,12 @@ export function withRecent(list: RecentPayload[], entry: RecentPayload): RecentP
   return [entry, ...list.filter((r) => r.path !== entry.path)].slice(0, MAX_RECENT);
 }
 
-/** The file name of a path on this computer (either slash). */
-/** The Payloads screen's tabs: send a file, the known payloads, the sources added and their
- *  updates, and what runs on the PS4 now (its processes and ports). */
-export type PayloadTab = "send" | "library" | "sources" | "running";
-export const PAYLOAD_TABS: readonly PayloadTab[] = ["send", "library", "sources", "running"];
-
-/** The tab a `?tab=` asks for, else Send. */
-export function payloadTab(value: string | null | undefined): PayloadTab {
-  return PAYLOAD_TABS.find((t) => t === value) ?? "send";
-}
-
 /** The payload among files dropped on the window: the first .elf or .bin, or null. */
 export function droppedPayload(paths: readonly string[]): string | null {
   return paths.find((p) => /\.(elf|bin)$/i.test(p)) ?? null;
 }
 
+/** The file name of a path on this computer (either slash). */
 export function fileName(path: string): string {
   const parts = path.split(/[\\/]/);
   return parts[parts.length - 1] || path;

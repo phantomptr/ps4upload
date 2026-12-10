@@ -1,93 +1,40 @@
 import { useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router";
-import { FilePlus, Loader2, PackageOpen, Send, TriangleAlert, Upload, X, Layers, Library, Rocket, Server, type LucideIcon } from "lucide-react";
-import { EngineError, sendPayloadFile } from "../api/engine";
-import { PayloadPlaylist } from "../components/PayloadPlaylist";
-import { Button } from "../components/Button";
-import { Card, PageHeader } from "../components/Card";
-import { EmptyState, Tabs, tabId } from "../components";
-import { PayloadLibrary } from "../components/PayloadLibrary";
-import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
-import { logAction } from "../lib/appLog";
-import { track } from "../state/activity";
-import { isDesktopApp, pickPayload } from "../lib/desktop";
-import { errorText, withDetails } from "../lib/errorText";
-import { formatBytes } from "../lib/format";
-import { isPhoneCopy, releaseCopy } from "../lib/pickedFiles";
+import { FilePlus, Loader2, PackageOpen, Send, TriangleAlert, Upload, X } from "lucide-react";
+import { PayloadPlaylist } from "../../components/PayloadPlaylist";
+import { Button } from "../../components/Button";
+import { Card } from "../../components/Card";
+import { EmptyState } from "../../components";
+import { isDesktopApp, pickPayload } from "../../lib/desktop";
+import { formatBytes } from "../../lib/format";
+import { formatDate } from "../../lib/formatDate";
 import {
   droppedPayload,
   ELF_LOADER_PORT,
   fileName,
-  PAYLOAD_TABS,
-  payloadTab,
   GOLDHEN_PORT,
   portChoice,
   usePayloadsStore,
   validPort,
-  type PayloadTab,
   type RecentPayload,
-} from "../lib/payloads";
-import { useLangStore, useTr, type Translator } from "../state/lang";
-import { useSelectedConsole } from "../state/selectedConsole";
-import { PortList, ProcessList } from "./Processes";
-import { formatDate } from "../lib/formatDate";
+} from "../../lib/payloads";
+import { useLangStore, useTr } from "../../state/lang";
+import type { PayloadSend, SendResult } from "./usePayloadSend";
 
 const fieldClass =
   "min-h-10 rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm";
 
-/** Send any .elf or .bin on this computer to the PS4's loader; the files sent stay in a list. */
-export default function Payloads() {
-  const tr = useTr();
-  const ps4 = useSelectedConsole();
-  return (
-    <div className="app-page flex flex-col gap-4">
-      <PageHeader title={tr("nav_payloads")} description={tr("payloads_intro")} />
-      {ps4 ? (
-        <>
-          <ConsoleLine name={ps4.name} addr={ps4.addr} />
-          <PayloadsView key={ps4.addr} addr={ps4.addr} />
-        </>
-      ) : (
-        <NeedConsole />
-      )}
-    </div>
-  );
-}
-
-/** A failed send in the user's words. */
-function sendError(tr: Translator, e: unknown, port: number): string {
-  if (e instanceof EngineError) {
-    if (e.reason === "unreachable") return withDetails(tr, "payloads_err_loader", e, { port });
-    if (e.reason === "not_found") return withDetails(tr, "payloads_err_missing", e);
-    if (e.reason === "bad_request") return withDetails(tr, "payloads_err_file", e);
-  }
-  return errorText(tr, e);
-}
-
-function PayloadsView({ addr }: { addr: string }) {
+/** Payloads › Send payload: any .elf or .bin on this computer to the PS4's loader; the files sent
+ *  stay in a list. */
+export default function SendPanel({ addr, sender }: { addr: string; sender: PayloadSend }) {
   const tr = useTr();
   const desktop = isDesktopApp();
   const recent = usePayloadsStore((s) => s.recent);
-  const savedPort = usePayloadsStore((s) => s.ports[addr] ?? ELF_LOADER_PORT);
   const setPort = usePayloadsStore((s) => s.setPort);
-  const record = usePayloadsStore((s) => s.record);
   const remove = usePayloadsStore((s) => s.remove);
+  const { port: savedPort, sending } = sender;
   const [choice, setChoice] = useState(portChoice(savedPort));
   const [custom, setCustom] = useState(choice === "custom" ? String(savedPort) : "");
-  const [sending, setSending] = useState<string | null>(null);
-  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
-  const [params, setParams] = useSearchParams();
-  const tab = payloadTab(params.get("tab"));
-  const setTab = (next: string) =>
-    setParams(
-      (p) => {
-        const q = new URLSearchParams(p);
-        if (next === "send") q.delete("tab");
-        else q.set("tab", next);
-        return q;
-      },
-      { replace: true },
-    );
+  const [notice, setNotice] = useState<SendResult | null>(null);
   const [dragOver, setDragOver] = useState(false);
 
   const customPort = Number(custom);
@@ -103,32 +50,13 @@ function PayloadsView({ addr }: { addr: string }) {
 
   const send = async (path: string): Promise<boolean> => {
     if (!portOk || sending) return false;
-    setSending(path);
     setNotice(null);
-    logAction(`payload: send ${fileName(path)} to port ${port}`);
-    const entry: RecentPayload = { path, lastSent: Date.now(), port };
-    // A file picked on a phone was copied into the app for this one send: the copy goes after it,
-    // so it is not kept in the recent list (sending it again means picking it again).
-    const copy = isPhoneCopy(path);
-    try {
-      const sent = await track("payload", fileName(path), { addr, detail: String(port) }, () =>
-        sendPayloadFile(addr, path, port),
-      );
-      if (!copy) record({ ...entry, ok: true, bytes: sent.bytes });
-      setNotice({ ok: true, text: tr("payloads_sent", { size: formatBytes(sent.bytes), port: sent.port }) });
-      return true;
-    } catch (e) {
-      const text = sendError(tr, e, port);
-      if (!copy) record({ ...entry, ok: false, error: text });
-      setNotice({ ok: false, text });
-      return false;
-    } finally {
-      setSending(null);
-      releaseCopy(path);
-    }
+    const result = await sender.send(path);
+    setNotice(result);
+    return result?.ok ?? false;
   };
 
-  // A .elf or .bin dropped on the window (desktop app, Send tab) is sent at once.
+  // A .elf or .bin dropped on the window (desktop app) is sent at once.
   const sendRef = useRef(send);
   const trRef = useRef(tr);
   useEffect(() => {
@@ -136,7 +64,7 @@ function PayloadsView({ addr }: { addr: string }) {
     trRef.current = tr;
   });
   useEffect(() => {
-    if (!desktop || tab !== "send") return;
+    if (!desktop) return;
     let unlisten: (() => void) | undefined;
     let gone = false;
     void import("@tauri-apps/api/webview")
@@ -165,39 +93,15 @@ function PayloadsView({ addr }: { addr: string }) {
       unlisten?.();
       setDragOver(false);
     };
-  }, [desktop, tab]);
+  }, [desktop]);
 
   const chooseAndSend = async () => {
     const path = await pickPayload(tr("payloads_pick_title"), tr("payloads_filter_name"));
     if (path) await send(path);
   };
 
-  const tabLabels: Record<PayloadTab, string> = {
-    send: tr("payloads_tab_send"),
-    library: tr("payloads_tab_library"),
-    sources: tr("payloads_tab_sources"),
-    running: tr("payloads_tab_running"),
-  };
-  const tabIcons: Record<PayloadTab, LucideIcon> = { send: Rocket, library: Library, sources: Server, running: Layers };
   return (
     <>
-      <Tabs
-        tabs={PAYLOAD_TABS.map((id) => ({ id, label: tabLabels[id], icon: tabIcons[id] }))}
-        value={tab}
-        onChange={setTab}
-        ariaLabel={tr("payloads_tabs")}
-        idPrefix="payloads"
-        panelId="payloads-panel"
-      />
-      <div
-        id="payloads-panel"
-        role="tabpanel"
-        aria-labelledby={tabId("payloads", tab)}
-        className="flex flex-col gap-4"
-      >
-      {tab === "running" && <RunningTab addr={addr} />}
-      {tab === "send" && (
-      <>
       {dragOver && (
         <div className="pointer-events-none fixed inset-0 z-30 flex items-center justify-center bg-black/40">
           <div className="surface-panel px-6 py-4 text-base font-semibold">{tr("payloads_drop_here")}</div>
@@ -309,18 +213,6 @@ function PayloadsView({ addr }: { addr: string }) {
         )}
       </Card>
       <PayloadPlaylist recent={recent.map((r) => r.path)} canSend={desktop && portOk && !sending} send={send} />
-
-      </>
-      )}
-      {(tab === "library" || tab === "sources") && notice && (
-        <p role="status" className={notice.ok ? "text-sm text-[var(--color-good)]" : "text-sm text-[var(--color-bad)]"}>
-          {notice.text}
-        </p>
-      )}
-      {(tab === "library" || tab === "sources") && (
-        <PayloadLibrary show={tab} onSend={(path) => void send(path)} canSend={portOk && !sending} />
-      )}
-      </div>
     </>
   );
 }
@@ -374,17 +266,5 @@ function RecentRow({
         <X className="h-4 w-4" aria-hidden />
       </Button>
     </li>
-  );
-}
-
-/** Payloads › Running: what runs on the PS4 now and the ports it holds (the Processes screen). */
-function RunningTab({ addr }: { addr: string }) {
-  const ps4 = useSelectedConsole();
-  if (!ps4 || ps4.addr !== addr) return null;
-  return (
-    <>
-      <ProcessList ps4={ps4} />
-      <PortList ps4={ps4} />
-    </>
   );
 }

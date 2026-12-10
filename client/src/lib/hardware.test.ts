@@ -63,7 +63,7 @@ describe("healthChecks", () => {
     expect(by.helper_version.params).toEqual({ helper: "0.0.1", app: "0.0.2" });
     expect(by.space.tone).toBe("warn");
     expect(by.goldhen.fixKey).toBe("health_fix_goldhen");
-    expect(by.loader_port).toMatchObject({ tone: "idle", params: { port: 9021 }, fixTo: "/payloads" });
+    expect(by.loader_port).toMatchObject({ tone: "idle", params: { port: 9021 }, fixTo: "/payloads?tab=send" });
   });
 
   it("says a helper that is not running, or not known yet", () => {

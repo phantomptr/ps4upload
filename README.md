@@ -65,7 +65,7 @@ full release).
 
 If the app doesn't find your PS4 by itself, type the PS4's address on the Connection screen.
 
-**Files from the phone.** Files › Upload, Install (a .pkg), Cheats › Add and Payloads › Send take
+**Files from the phone.** Files › Upload, Install (a .pkg), Cheats › Add and Payloads › Send payload take
 files from the phone's own file picker. On a phone the app first copies each picked file into
 itself (a bar shows how far it got, with a Cancel button), so the phone needs as much free space
 as the file takes; a big game package takes a while. The copy is removed once the upload,
