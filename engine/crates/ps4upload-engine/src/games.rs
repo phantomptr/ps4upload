@@ -291,6 +291,15 @@ pub(crate) async fn installed(
     load(st, c, addr, false).await
 }
 
+/// A copy of one of the PS4's databases, removed when it has been read.
+struct Copied(PathBuf);
+
+impl Drop for Copied {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
 /// The games list: copied and parsed again when app.db (or addcont.db) changed, or `refresh`.
 async fn load(
     st: &AppState,
@@ -321,23 +330,35 @@ async fn load(
     let app_bytes = read_whole(c, addr, APP_DB, DB_MAX)
         .await
         .map_err(read_err)?;
-    let app_path = dir.join("app.db");
-    let ac_path = dir.join("addcont.db");
+    // An empty or cut file reads as a list with no games in it, which would then be kept.
+    if !app_bytes.starts_with(b"SQLite format 3\0") {
+        return Err(Box::new(api_err(
+            StatusCode::BAD_GATEWAY,
+            "unsupported",
+            "the PS4's games list could not be read: not a whole file",
+        )));
+    }
+    // Their own copies: another request may be reading the list at this moment.
+    static COPY: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = COPY.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let copy = |name: &str| dir.join(format!("{name}-{}-{n}.db", std::process::id()));
+    let (app_copy, ac_copy) = (Copied(copy("app")), Copied(copy("addcont")));
     let ac_bytes = if stamp.addcont.is_some() {
         read_whole(c, addr, ADDCONT_DB, DB_MAX).await.ok()
     } else {
         None
     };
     let parsed = tokio::task::spawn_blocking(move || -> Result<Vec<Game>, String> {
-        std::fs::write(&app_path, &app_bytes).map_err(|e| e.to_string())?;
-        let ac = match ac_bytes {
+        let (app, ac) = (app_copy, ac_copy);
+        std::fs::write(&app.0, &app_bytes).map_err(|e| e.to_string())?;
+        let ac_path = match ac_bytes {
             Some(b) => {
-                std::fs::write(&ac_path, &b).map_err(|e| e.to_string())?;
-                Some(ac_path)
+                std::fs::write(&ac.0, &b).map_err(|e| e.to_string())?;
+                Some(ac.0.as_path())
             }
             None => None,
         };
-        parse(&app_path, ac.as_deref()).map_err(|e| e.to_string())
+        parse(&app.0, ac_path).map_err(|e| e.to_string())
     })
     .await;
     match parsed {
