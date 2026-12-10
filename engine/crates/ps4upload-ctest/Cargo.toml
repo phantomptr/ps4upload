@@ -1,0 +1,23 @@
+[package]
+name = "ps4upload-ctest"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "The PS4 helper's C built for this computer and driven by the engine's AVA1 client over 127.0.0.1 (tests only)"
+
+[dependencies]
+ava1.workspace = true
+ps4upload-ava1 = { path = "../ps4upload-ava1" }
+serde_json.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "time"] }
+
+[build-dependencies]
+cc = "1"
+
+[dev-dependencies]
+# pure: the Rust side must not bring its own C BLAKE3, whose blake3_* symbols would collide with
+# the vendored C ones this crate links (a hard error on GNU ld).
+blake3 = { version = "1", features = ["pure"] }
+# Writes the .zip the extract test sends.
+zip = { version = "9", default-features = false, features = ["deflate"] }
