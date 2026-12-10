@@ -34,7 +34,7 @@ pub struct CopyFrom {
     pub addr: String,
     /// Asked for: what is there with that name may be replaced.
     pub overwrite: bool,
-    /// The checks before the first byte passed: a resumed copy finds its own files there.
+    /// The checks before the first byte passed: a resumed copy has its room already.
     cleared: Arc<AtomicBool>,
 }
 
@@ -278,8 +278,8 @@ pub async fn start(State(st): State<AppState>, Json(b): Json<CopyToBody>) -> Res
 }
 
 /// The checks of a copy about to send its first byte: nothing there it may not replace (looked
-/// at again: the transfer may have waited a while), and room for it. A resumed copy finds its own
-/// files there, so only its first run asks.
+/// at again: the transfer may have waited a while), and room for it. A resumed copy asks again about
+/// the first: until it is done, all of its own there is the empty folder that keeps the name.
 pub(crate) async fn clear(
     client: &Client,
     to: &str,
@@ -295,10 +295,8 @@ pub(crate) async fn clear(
     if one_ps4(client, &from.addr, to).await {
         return Err(refuse("refused", same().to_string()));
     }
-    if from.cleared.load(Ordering::Relaxed) {
-        return Ok(());
-    }
-    if c.links > 0 {
+    let resumed = from.cleared.load(Ordering::Relaxed);
+    if c.links > 0 && !resumed {
         ps4upload_core::clog!(
             Warn,
             "transfer",
@@ -313,8 +311,26 @@ pub(crate) async fn clear(
     } else {
         gen::ENTRY_FILE
     };
-    if there.is_some_and(|t| !from.overwrite || !replaceable(kind, t)) {
-        return Err(refuse("exists", exists().to_string()));
+    if let Some(t) = there {
+        let may = if from.overwrite {
+            replaceable(kind, t)
+        } else {
+            resumed
+                && c.is_dir
+                && t == gen::ENTRY_DIR
+                && client
+                    .fs_list(to, target, 0, 1)
+                    .await
+                    .map_err(gone)?
+                    .entries
+                    .is_empty()
+        };
+        if !may {
+            return Err(refuse("exists", exists().to_string()));
+        }
+    }
+    if resumed {
+        return Ok(());
     }
     let usable = client.fs_freespace(to, target).await.map_err(gone)?.usable;
     let bytes = c.manifest.bytes();

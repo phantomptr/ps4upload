@@ -271,3 +271,33 @@ async fn one_ps4_under_two_addresses_is_not_copied_onto_itself() {
     }
     assert_eq!(node.file("/data/a.bin").as_deref(), Some(&b"mine"[..]));
 }
+
+/// Something put there while a copy was stopped is not replaced when it goes on.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_name_that_appears_while_a_copy_is_stopped_is_not_replaced() {
+    let node = TestNode::start().await;
+    let (other, both) = node.start_second().await;
+    let mut st = state(Some(both));
+    st.transfers = Arc::new(transfers::Transfers::new(ps4upload_ava1::Tuning {
+        bandwidth_cap: Some(4 << 20),
+        backoff: Some(Duration::from_millis(20)),
+    }));
+    let a = start(st).await;
+    node.put("/data/big.bin", data(12 << 20));
+    let url = "/api/ps4/fs/copy-to";
+    let (_, v) = req(a, "POST", url, &ask("/data/big.bin", "/data/there", false)).await;
+    let id = v["id"].as_str().unwrap().to_string();
+    wait_for(a, &id, |t| t["bytes_done"].as_u64().unwrap() >= 1 << 20).await;
+    let (code, _) = req(a, "POST", &format!("/api/transfers/{id}/pause"), b"").await;
+    assert_eq!(code, 200);
+    wait_for(a, &id, |t| t["state"] == "paused").await;
+    other.put("/data/there/big.bin", b"mine".to_vec());
+    let (code, _) = req(a, "POST", &format!("/api/transfers/{id}/resume"), b"").await;
+    assert_eq!(code, 200);
+    let t = wait_for(a, &id, |t| t["state"] == "failed" || t["state"] == "done").await;
+    assert_eq!(t["reason"], "exists", "{t}");
+    assert_eq!(
+        other.file("/data/there/big.bin").as_deref(),
+        Some(&b"mine"[..])
+    );
+}
