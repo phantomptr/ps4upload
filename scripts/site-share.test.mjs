@@ -7,7 +7,9 @@ import { test } from "node:test";
 import vm from "node:vm";
 
 const html = readFileSync(new URL("../site/share/index.html", import.meta.url), "utf8");
-const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+// Cut out by its two tags, which are written one way in our own file: this is no HTML parser.
+const from = html.indexOf("<script>") + "<script>".length;
+const script = html.slice(from, html.indexOf("</script>", from));
 
 /** Runs the page's script for this address and returns the elements it touched. */
 function open(href, languages = ["en-US"]) {
