@@ -4,13 +4,13 @@
 //!
 //! On the server a backup goes to `<folder>/<PS4>/<title id>/<date-time>-auto/`, the same files
 //! as the local copy. Each file is written under a `.part` name and renamed into place, then
-//! its size is read back and compared, so a half-written file never looks like a backup. A
-//! server that can't be reached, or refuses a write, never fails the local backup: the pass says
-//! so for that game, and the game counts as changed until a copy reaches the server, so the next
-//! pass backs it up and sends it again. Versions on the server are kept as they are (nothing is
+//! its size is read back and compared, so a half-written file never looks like a backup;
+//! `backup.json` goes last. A server that can't be reached, or refuses a write, never fails the
+//! local backup: the pass says so for that game, and the next pass sends the versions the server
+//! does not have yet again. Versions on the server are kept as they are (nothing is
 //! removed there). Not tried on a PS4 yet.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
@@ -88,56 +88,73 @@ pub fn server_dir(target: &ServerTarget, console: &str, title_id: &str, version:
     )
 }
 
-/// Copies every file of the local backup folder `local` to `dir` on `fs`. Returns the files and
-/// bytes sent.
-pub async fn send_to(fs: &dyn RemoteFs, local: &Path, dir: &str) -> Result<(u32, u64), String> {
-    let mut files = Vec::new();
-    let rd = std::fs::read_dir(local).map_err(|e| format!("{}: {e}", local.display()))?;
-    for e in rd.flatten() {
-        if e.file_type().is_ok_and(|t| t.is_file()) {
-            files.push(e.path());
+/// The regular files directly in `dir`, by name.
+fn files_in(dir: &Path) -> Result<Vec<(String, PathBuf)>, String> {
+    let err = |e: std::io::Error| format!("{}: {e}", dir.display());
+    let mut out = Vec::new();
+    for e in std::fs::read_dir(dir).map_err(err)? {
+        let e = e.map_err(err)?;
+        if e.file_type().map_err(err)?.is_file() {
+            out.push((e.file_name().to_string_lossy().into_owned(), e.path()));
         }
     }
-    files.sort();
-    sources::create_dir_all(fs, dir)
-        .await
-        .map_err(|e| e.to_string())?;
+    out.sort();
+    Ok(out)
+}
+
+/// Copies the local backup folder `local` to `dir` on `fs`: each user's saves
+/// (`<user>/sdimg_*`, `<user>/*.bin`), then `backup.json`, so a copy that has it is whole.
+/// Returns the files and bytes sent.
+pub async fn send_to(fs: &dyn RemoteFs, local: &Path, dir: &str) -> Result<(u32, u64), String> {
+    let mut folders = Vec::new();
+    let err = |e: std::io::Error| format!("{}: {e}", local.display());
+    for e in std::fs::read_dir(local).map_err(err)? {
+        let e = e.map_err(err)?;
+        let name = e.file_name().to_string_lossy().into_owned();
+        if crate::saves::is_user_dir(&name) && e.file_type().map_err(err)?.is_dir() {
+            folders.push((format!("{dir}/{name}"), e.path()));
+        }
+    }
+    folders.sort();
+    folders.push((dir.to_string(), local.to_path_buf()));
     let (mut n, mut bytes) = (0u32, 0u64);
-    for f in files {
-        let Some(name) = f.file_name().and_then(|n| n.to_str()) else {
-            continue;
-        };
-        let data = tokio::fs::read(&f)
-            .await
-            .map_err(|e| format!("{}: {e}", f.display()))?;
-        let to = format!("{dir}/{name}");
-        let part = format!("{to}.part");
-        // A `.part` left by an earlier try that broke off is in the way of some servers' writes.
-        let _ = fs.remove_file(&part).await;
-        fs.put_bytes(&part, &data)
+    for (to, from) in folders {
+        sources::create_dir_all(fs, &to)
             .await
             .map_err(|e| e.to_string())?;
-        // Renaming never replaces: a version folder is new, so a name there is from a broken
-        // earlier try of this same backup.
-        if fs.stat(&to).await.is_ok() {
-            let _ = fs.remove_file(&to).await;
+        for (name, path) in files_in(&from)? {
+            bytes += send_file(fs, &path, &format!("{to}/{name}")).await?;
+            n += 1;
         }
-        fs.rename(&part, &to).await.map_err(|e| e.to_string())?;
-        match fs.stat(&to).await {
-            Ok(st) if st.size == data.len() as u64 => {}
-            Ok(st) => {
-                return Err(format!(
-                    "{to} is {} bytes on the server, {} were sent",
-                    st.size,
-                    data.len()
-                ))
-            }
-            Err(e) => return Err(format!("{to} is not on the server after writing: {e}")),
-        }
-        n += 1;
-        bytes += data.len() as u64;
     }
     Ok((n, bytes))
+}
+
+/// Copies one file to `to`, checked by its size there. Returns its bytes.
+async fn send_file(fs: &dyn RemoteFs, from: &Path, to: &str) -> Result<u64, String> {
+    let data = tokio::fs::read(from)
+        .await
+        .map_err(|e| format!("{}: {e}", from.display()))?;
+    let part = format!("{to}.part");
+    // A `.part` left by an earlier try that broke off is in the way of some servers' writes.
+    let _ = fs.remove_file(&part).await;
+    fs.put_bytes(&part, &data)
+        .await
+        .map_err(|e| e.to_string())?;
+    // Renaming never replaces: a name there is from an earlier try of this same backup.
+    if fs.stat(to).await.is_ok() {
+        let _ = fs.remove_file(to).await;
+    }
+    fs.rename(&part, to).await.map_err(|e| e.to_string())?;
+    match fs.stat(to).await {
+        Ok(st) if st.size == data.len() as u64 => Ok(st.size),
+        Ok(st) => Err(format!(
+            "{to} is {} bytes on the server, {} were sent",
+            st.size,
+            data.len()
+        )),
+        Err(e) => Err(format!("{to} is not on the server after writing: {e}")),
+    }
 }
 
 /// Sends one backup folder to the server the settings name. The error is in plain words.
@@ -260,35 +277,47 @@ mod tests {
         assert_eq!(segment(".."), "ps4");
     }
 
-    #[tokio::test]
+    #[tokio::test(flavor = "multi_thread")]
     async fn a_backup_folder_goes_up_whole_and_checked() {
-        let local = std::env::temp_dir().join(format!(
-            "ps4u-saves-server-{}-{}",
-            std::process::id(),
-            crate::logs::now_ms()
-        ));
-        std::fs::create_dir_all(&local).unwrap();
-        std::fs::write(local.join("sdimg_SAVEDATA00"), vec![7u8; 4096]).unwrap();
-        std::fs::write(local.join("SAVEDATA00.bin"), b"key").unwrap();
-        std::fs::write(local.join("backup.json"), b"{}").unwrap();
+        use ps4upload_ava1::test_node::TestNode;
+        // A backup as the engine makes it, of two users' saves.
+        let node = TestNode::start().await;
+        for user in ["10c8cf6e", "10c8cf6f"] {
+            let save = format!("/user/home/{user}/savedata/CUSA00001");
+            node.put(&format!("{save}/sdimg_SAVEDATA00"), vec![7u8; 4096]);
+            node.put(&format!("{save}/SAVEDATA00.bin"), b"key".to_vec());
+        }
+        let saves = crate::saves::collect_all(&node.client, "127.0.0.1")
+            .await
+            .unwrap();
+        let local = node.scratch().join("CUSA00001/v1-auto");
+        crate::saves::backup_titles(
+            &node.client,
+            "127.0.0.1",
+            "CUSA00001",
+            &saves,
+            &local,
+            "20261209-000000",
+        )
+        .await
+        .unwrap();
+        let manifest = std::fs::metadata(local.join("backup.json")).unwrap().len();
         let fs = sources::MemFs::new(&[]);
-        let (n, bytes) = send_to(&fs, &local, "/b/ps4/CUSA00001/v1-auto")
-            .await
-            .unwrap();
-        assert_eq!((n, bytes), (3, 4096 + 3 + 2));
-        let got = fs
-            .stat("/b/ps4/CUSA00001/v1-auto/sdimg_SAVEDATA00")
-            .await
-            .unwrap();
-        assert_eq!(got.size, 4096);
-        // No `.part` left behind.
-        let listed = fs.list("/b/ps4/CUSA00001/v1-auto", None).await.unwrap();
-        assert!(listed.entries.iter().all(|e| !e.name.ends_with(".part")));
-        // Again (an earlier try broke off after one file): the same files, replaced.
-        let (n, _) = send_to(&fs, &local, "/b/ps4/CUSA00001/v1-auto")
-            .await
-            .unwrap();
-        assert_eq!(n, 3);
-        let _ = std::fs::remove_dir_all(&local);
+        let dir = "/b/ps4/CUSA00001/v1-auto";
+        // Twice: an earlier try that broke off is sent again over what it left.
+        for _ in 0..2 {
+            let (n, bytes) = send_to(&fs, &local, dir).await.unwrap();
+            assert_eq!((n, bytes), (5, 2 * (4096 + 3) + manifest));
+        }
+        for user in ["10c8cf6e", "10c8cf6f"] {
+            for (name, size) in [("sdimg_SAVEDATA00", 4096), ("SAVEDATA00.bin", 3)] {
+                let got = fs.stat(&format!("{dir}/{user}/{name}")).await.unwrap();
+                assert_eq!(got.size, size, "{user}/{name}");
+            }
+            // No `.part` left behind.
+            let listed = fs.list(&format!("{dir}/{user}"), None).await.unwrap();
+            assert_eq!(listed.entries.len(), 2);
+        }
+        assert!(fs.stat(&format!("{dir}/backup.json")).await.is_ok());
     }
 }
