@@ -85,6 +85,8 @@ const MAX_RECEIVES: usize = 16;
 const HISTORY_MAX: usize = 100;
 /// Reconnects a receive makes after its connection dropped mid-way.
 const RECONNECTS: u32 = 3;
+/// One try at connecting, every step of it: whatever the hub a link names keeps saying.
+const CONNECT_MAX: Duration = Duration::from_secs(120);
 const NOTE_MAX: usize = 2000;
 
 fn bad(code: StatusCode, err: impl Into<String>) -> Response {
@@ -868,9 +870,26 @@ async fn run_receive(
     rx_id: String,
 ) {
     let mut tries = 0u32;
+    // It connected to the computer the link names (its certificate): the token that let it in is
+    // never sent to the home network's address instead, which on another network is anyone's.
+    let mut proven = false;
     loop {
-        let end = match connect_any(&link).await {
-            Ok(Conn::Rtc(l)) => wire::receive(l, &link.room, &name, sh.clone(), &mut cmds).await,
+        let conn = tokio::select! {
+            r = tokio::time::timeout(CONNECT_MAX, connect_any(&link, !proven)) => {
+                r.unwrap_or_else(|_| Err("The sender's computer did not answer in time.".into()))
+            }
+            // Cancel is heard here too.
+            _ = cancelled(&mut cmds) => {
+                let mut s = sh.lock().unwrap_or_else(|e| e.into_inner());
+                s.state = "cancelled";
+                break;
+            }
+        };
+        let end = match conn {
+            Ok(Conn::Rtc(l)) => {
+                proven = true;
+                wire::receive(l, &link.room, &name, sh.clone(), &mut cmds).await
+            }
             Ok(Conn::Lan(l)) => wire::receive(*l, &link.room, &name, sh.clone(), &mut cmds).await,
             Err(e) => {
                 let resumable = sh.lock().unwrap_or_else(|e| e.into_inner()).token.is_some();
@@ -918,20 +937,28 @@ async fn run_receive(
     rx_finished(&rx_id);
 }
 
+/// Waits until the person cancels.
+async fn cancelled(cmds: &mut mpsc::UnboundedReceiver<RxCmd>) {
+    while !matches!(cmds.recv().await, Some(RxCmd::Cancel) | None) {}
+}
+
 enum Conn {
     Rtc(client::RtcLink),
     Lan(Box<client::WsLink>),
 }
 
-async fn connect_any(link: &client::ShareLink) -> Result<Conn, String> {
+/// `lan`: the sender's address on the home network may be tried when the hub's way fails.
+async fn connect_any(link: &client::ShareLink, lan: bool) -> Result<Conn, String> {
     let mut first_err = None;
     if link.hub.is_some() && link.fp.is_some() {
         match client::connect_rtc(link).await {
             Ok(l) => return Ok(Conn::Rtc(l)),
+            // Somebody else answered: no second way round that check.
+            Err(e) if e == client::WRONG_CERTIFICATE => return Err(e),
             Err(e) => first_err = Some(e),
         }
     }
-    if let Some(lan) = &link.lan {
+    if let Some(lan) = link.lan.as_ref().filter(|_| lan) {
         match client::connect_lan(lan).await {
             Ok(l) => return Ok(Conn::Lan(Box::new(l))),
             Err(e) => {

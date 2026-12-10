@@ -63,8 +63,9 @@ const TEXT_WHOLE: usize = 60 * 1024;
 const PART_TEXT: usize = 16 * 1024;
 /// The longest text an internet connection (a data channel, 256 KiB) carries whole, with room.
 const RTC_WHOLE_MAX: usize = crate::join_net::rtc::TEXT_DC_MAX - 16 * 1024;
-/// The longest text put back together from parts (a listing of very many files).
-const JOINED_MAX: usize = 64 * 1024 * 1024;
+/// The longest text put back together from parts: a listing of the most files a share holds is
+/// half of it. A friend's text is read whole, and takes many times its length while it is.
+const JOINED_MAX: usize = 8 * 1024 * 1024;
 
 pub(crate) fn text(v: Value) -> Message {
     Message::Text(v.to_string().into())
@@ -250,8 +251,10 @@ pub(crate) fn parse_data(b: &[u8]) -> Option<(u32, u64, &[u8])> {
 }
 
 async fn next_text<S: GuestSocket>(s: &mut S, wait: Duration) -> Result<Value, &'static str> {
+    // One wait for the whole message: pings and bytes nobody asked for do not start it over.
+    let until = tokio::time::Instant::now() + wait;
     loop {
-        match tokio::time::timeout(wait, s.recv()).await {
+        match tokio::time::timeout_at(until, s.recv()).await {
             Err(_) => return Err("timeout"),
             Ok(None) | Ok(Some(Err(()))) => return Err("lost"),
             Ok(Some(Ok(Message::Text(t)))) => {
@@ -538,7 +541,13 @@ async fn serve<S: GuestSocket, R: Shares>(
             let read = manifest::read_at(&item, &f, at, PIECE).await;
             let bytes = match read {
                 Ok(b) if !b.is_empty() => b,
-                Ok(_) => break,
+                // Shorter than when it was listed: said, or the friend would wait for the rest.
+                Ok(_) => {
+                    let _ = s
+                        .send(text(json!({"error": {"n": n, "why": "changed"}})))
+                        .await;
+                    break;
+                }
                 Err(e) => {
                     let why = if e == "symlink" || e == "changed" || e == "unsafe_path" {
                         e
@@ -792,6 +801,7 @@ pub(crate) fn plan_targets(
     dirs: &[(String, PathBuf)],
 ) -> Result<Vec<(Listed, PathBuf)>, PlanRefused> {
     let mut taken: std::collections::HashSet<String> = std::collections::HashSet::new();
+    let mut next: HashMap<String, usize> = HashMap::new();
     let mut plan = Vec::with_capacity(files.len());
     for f in files {
         let Some(dir) = dirs.iter().find(|(id, _)| *id == f.item).map(|d| &d.1) else {
@@ -801,11 +811,15 @@ pub(crate) fn plan_targets(
             return Err(PlanRefused::Unsafe);
         };
         let mut t = first.clone();
-        let mut k = 2;
-        while !taken.insert(target_key(&t)) {
-            let name = first.file_name().and_then(|n| n.to_str()).unwrap_or("file");
-            t = first.with_file_name(numbered(name, k));
-            k += 1;
+        if !taken.insert(target_key(&t)) {
+            // On from the last number given, so a listing of one name over and over is not
+            // counted from the start for each.
+            let k = next.entry(target_key(&first)).or_insert(2);
+            while !taken.insert(target_key(&t)) {
+                let name = first.file_name().and_then(|n| n.to_str()).unwrap_or("file");
+                t = first.with_file_name(numbered(name, *k));
+                *k += 1;
+            }
         }
         plan.push((f, t));
     }
@@ -1419,6 +1433,38 @@ mod parts_tests {
         assert_eq!(j.push(&again[0]).unwrap().as_deref(), Some("{\"x\":1}"));
     }
 
+    /// A friend's text is put together only up to what a listing can need.
+    #[test]
+    fn text_without_end_is_refused() {
+        let piece = "y".repeat(PART_TEXT);
+        let mut j = Joined::new(());
+        let most = (0u64..4096)
+            .take_while(|i| {
+                j.push(&json!({"part": {"i": i, "of": 4096, "t": piece}}).to_string())
+                    .is_ok()
+            })
+            .count();
+        assert!(most * PART_TEXT <= 8 << 20, "{most} parts taken");
+    }
+
+    /// The same name very many times: numbered without counting up from the start for each.
+    #[test]
+    fn a_listing_of_one_name_over_and_over_is_planned_at_once() {
+        let files = (0..20_000)
+            .map(|_| Listed {
+                item: "i1".into(),
+                path: "a.jpg".into(),
+                size: 0,
+            })
+            .collect();
+        let dirs = [("i1".to_string(), PathBuf::from("/r"))];
+        let t = std::time::Instant::now();
+        let plan = plan_targets(files, &dirs).unwrap();
+        assert!(t.elapsed() < Duration::from_secs(15), "{:?}", t.elapsed());
+        let all: std::collections::HashSet<_> = plan.iter().map(|p| &p.1).collect();
+        assert_eq!(all.len(), 20_000);
+    }
+
     #[test]
     fn parts_out_of_order_or_too_many_are_refused() {
         let parts = split_text(&"y".repeat(3 * PART_TEXT));
@@ -1435,6 +1481,29 @@ mod parts_tests {
             .push(&json!({"part": {"i": 1, "of": 3, "t": "b"}}).to_string())
             .is_err());
         assert!(Joined::new(()).push("{\"part\": 1}").is_err());
+    }
+
+    /// A connection that never says hello is let go in time, whatever else it sends.
+    #[tokio::test]
+    async fn bytes_do_not_put_off_the_wait_for_a_message() {
+        let (mut sock, link) = mem_pair();
+        tokio::spawn(async move {
+            while link
+                .tx
+                .send(Message::Binary(vec![0; 8].into()))
+                .await
+                .is_ok()
+            {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        });
+        let got = tokio::time::timeout(
+            Duration::from_secs(10),
+            next_text(&mut sock, Duration::from_millis(300)),
+        )
+        .await
+        .expect("the bytes kept the wait alive");
+        assert_eq!(got.unwrap_err(), "timeout");
     }
 
     /// What a receiver gets when the parts were broken: a plain refusal it ends on.

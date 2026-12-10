@@ -638,6 +638,13 @@ async fn two_engines_share_screenshots_and_a_note_over_webrtc() {
     assert_eq!(view["state"], "offered", "{view}");
     assert_eq!(view["from"], "Sam");
     assert_eq!(view["items"].as_array().unwrap().len(), 2);
+    // While the person looks at the offer, the connection rests (it went round and round, a
+    // whole processor core, from the moment it was open).
+    let turns = || client::TURNS.load(Ordering::Relaxed);
+    let before = turns();
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let went = turns() - before;
+    assert!(went < 700, "{went} turns in half a second");
     let dest = tmp("rtc-dest");
     let (s, _) = body(
         receive_accept(
@@ -1160,4 +1167,78 @@ async fn a_received_save_and_cheats_go_on_only_when_asked() {
         Some(vec![1; 3000])
     );
     assert_eq!(theirs.file(&format!("{own}/SAVE0.bin")), Some(vec![2; 96]));
+}
+
+/// A file on the PS4 that got shorter since it was shared: the friend is told at once, instead of
+/// waiting for the rest of it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_file_that_got_shorter_on_the_ps4_ends_the_receive_plainly() {
+    let node = TestNode::start().await;
+    let shot = "/user/av_contents/photo/Game/a.jpg";
+    node.put(shot, vec![7; 300_000]);
+    let b = create_body(json!([{"kind": "media", "console": "127.0.0.1", "paths": [shot]}]));
+    let items = build_all(Some(&node.client), &b, &tmp("st")).await.unwrap();
+    let v = register(&b, items, None, None, None).unwrap();
+    let (id, room) = (v["id"].as_str().unwrap().to_string(), v["room"].clone());
+    let room = room.as_str().unwrap().to_string();
+    node.put(shot, vec![7; 1000]);
+    let (sock, link) = wire::mem_pair();
+    tokio::spawn(wire::sender_session(sock, Arc::new(Registry), None));
+    let sh = Arc::new(Mutex::new(RxShared::default()));
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    let sh2 = sh.clone();
+    let t = tokio::spawn(async move { wire::receive(link, &room, "A", sh2, &mut rx).await });
+    until_rx(&sh, "offered").await;
+    let dest = tmp("short");
+    tx.send(RxCmd::Accept {
+        items: vec!["i1".into()],
+        dest: dest.clone(),
+    })
+    .unwrap();
+    let rid = until_request(&id, "asking").await;
+    decide_on(&id, rid, true).await;
+    let end = tokio::time::timeout(Duration::from_secs(30), t)
+        .await
+        .expect("the receive waits for bytes that never come")
+        .unwrap();
+    assert_eq!(end, RxEnd::Over);
+    let s = sh.lock().unwrap();
+    assert!(
+        s.error.as_deref().is_some_and(|e| e.contains("changed")),
+        "{s:?}"
+    );
+    let _ = std::fs::remove_dir_all(&dest);
+}
+
+/// A hub that takes the connection and never says anything: Cancel is heard all the same.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn cancel_is_heard_while_a_link_is_being_opened() {
+    let quiet = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let hub = quiet.local_addr().unwrap();
+    let link = format!("https://x/share/#room=AbCdEfGhIjKlMnOpQrStUv&fp=AA&hub={hub}");
+    let (s, v) = body(receive_open(Json(ShareOpenBody { link, name: None })).await).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let id = v["id"].as_str().unwrap().to_string();
+    // It is connected, and waits.
+    let _held = quiet.accept().await.unwrap();
+    let _ = receive_cancel(P(id.clone())).await;
+    let mut state = Value::Null;
+    for _ in 0..100 {
+        state = body(receive_get(P(id.clone())).await).await.1["state"].clone();
+        if state == "cancelled" {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert_eq!(state, "cancelled");
+}
+
+/// After a connection to the computer the link names, the home network's address (anyone's, on
+/// another network) is not tried.
+#[tokio::test]
+async fn a_proven_connection_is_never_taken_up_at_the_home_networks_address() {
+    let link =
+        client::parse_link("http://192.168.1.10:19123/share#room=AbCdEfGhIjKlMnOpQrStUv").unwrap();
+    let e = connect_any(&link, false).await.err();
+    assert_eq!(e.as_deref(), Some("The link can't be opened."));
 }
