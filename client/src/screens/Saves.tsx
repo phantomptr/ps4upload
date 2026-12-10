@@ -21,6 +21,7 @@ import {
   restoreSaves,
   type Game,
   type SaveBackupProgress,
+  type SaveRestore,
   type Transfer,
 } from "../api/engine";
 import { Button } from "../components/Button";
@@ -183,14 +184,8 @@ function SavesView({ addr }: { addr: string }) {
   const [versionsOf, setVersionsOf] = useState<string | null>(null);
   // A newer load wins over an older one still on its way.
   const seq = useRef(0);
-  // A restore stops following its uploads once the screen is gone.
-  const alive = useRef(true);
-  useEffect(() => {
-    alive.current = true;
-    return () => {
-      alive.current = false;
-    };
-  }, []);
+  /** The restore whose uploads are followed to their end. */
+  const [following, setFollowing] = useState<{ titleId: string; res: SaveRestore } | null>(null);
 
   const load = useCallback(async () => {
     const mine = ++seq.current;
@@ -241,7 +236,6 @@ function SavesView({ addr }: { addr: string }) {
           addr,
           id,
           (progress) =>
-            alive.current &&
             setRows((r) =>
               r[id]?.state === "working" ? { ...r, [id]: { state: "working", progress } } : r,
             ),
@@ -308,19 +302,32 @@ function SavesView({ addr }: { addr: string }) {
       [titleId]: { state: "restoring", done: 0, total: 0 },
     }));
     logAction(`saves: restore ${titleId}`);
-    let safety: string | undefined;
-    let skipped: string[] = [];
     const { start, finish } = useActivity.getState();
     const act = start("save_restore", games.get(titleId)?.name ?? titleId, { addr, detail: folder });
     try {
       const res = await restoreSaves(addr, titleId, folder);
       // The history follows the uploads that put the saves back, even after this screen closes.
       followTransfers(act, res.transfers);
-      safety = res.safetyBackup;
-      skipped = res.skipped.map((s) => s.user);
+      setFollowing({ titleId, res });
+    } catch (e) {
+      finish(act, "failed", { error: errorWords(e) });
+      setRows((r) => ({ ...r, [titleId]: { state: "error", text: restoreError(tr, e) } }));
+      setRunning(false);
+    }
+  };
+
+  // Follows a restore's uploads. Hidden, the screen looks no more; shown again, it goes on from
+  // there, so the buttons come back however long the person was elsewhere.
+  useEffect(() => {
+    if (!following) return;
+    let gone = false;
+    const { titleId, res } = following;
+    const safety = res.safetyBackup;
+    const skipped = res.skipped.map((s) => s.user);
+    const follow = async () => {
       for (;;) {
         const p = restoreProgress(res.transfers, await transfersNow());
-        if (!alive.current) return;
+        if (gone) return;
         if (p.state === "running") {
           setRows((r) => ({
             ...r,
@@ -333,12 +340,13 @@ function SavesView({ addr }: { addr: string }) {
             },
           }));
           await wait(RESTORE_POLL_MS);
+          if (gone) return;
           continue;
         }
         if (p.state === "done") {
           setRows((r) => ({
             ...r,
-            [titleId]: { state: "restored", safety: res.safetyBackup, skipped },
+            [titleId]: { state: "restored", safety, skipped },
           }));
           void load();
         } else {
@@ -355,22 +363,21 @@ function SavesView({ addr }: { addr: string }) {
         }
         return;
       }
-    } catch (e) {
-      finish(act, "failed", { error: errorWords(e) });
-      if (!alive.current) return;
-      setRows((r) => ({
-        ...r,
-        [titleId]: {
-          state: "error",
-          text: restoreError(tr, e),
-          safety,
-          skipped,
-        },
-      }));
-    } finally {
-      if (alive.current) setRunning(false);
-    }
-  };
+    };
+    follow()
+      .catch((e: unknown) => {
+        if (gone) return;
+        setRows((r) => ({ ...r, [titleId]: { state: "error", text: restoreError(tr, e), safety, skipped } }));
+      })
+      .finally(() => {
+        if (gone) return;
+        setFollowing(null);
+        setRunning(false);
+      });
+    return () => {
+      gone = true;
+    };
+  }, [following, load, tr]);
 
   return (
     <Card
