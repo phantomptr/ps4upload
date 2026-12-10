@@ -14,6 +14,7 @@ import { useConfirm } from "./ConfirmDialog";
 import { logAction } from "../lib/appLog";
 import { errorText } from "../lib/errorText";
 import { useTr } from "../state/lang";
+import { formatDate } from "../lib/formatDate";
 
 const fieldClass =
   "min-h-10 w-full rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm placeholder:text-[var(--color-muted)]";
@@ -147,7 +148,7 @@ export function PS4Messages({ addr }: { addr: string }) {
               {[...list].reverse().map((n) => (
                 <li key={n.seq} className="flex flex-wrap gap-x-3 py-2">
                   <span className="text-xs text-[var(--color-muted)] tabular-nums">
-                    {n.time > 0 ? new Date(n.time * 1000).toLocaleString() : ""}
+                    {n.time > 0 ? formatDate(n.time * 1000) : ""}
                   </span>
                   <span className="min-w-0 flex-1 break-words">{n.text}</span>
                 </li>

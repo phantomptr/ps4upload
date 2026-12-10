@@ -15,7 +15,7 @@ const DOCKER_UPDATE_COMMANDS = "docker compose pull\ndocker compose up -d";
 
 export function AppUpdatesCard() {
   const tr = useTr();
-  const { autoCheck, check, install, channel, setChannel, setAutoCheck, checkNow, installNow, installOnQuit, setInstallOnQuit } =
+  const { autoCheck, check, install, channel, setChannel, setAutoCheck, checkNow, installNow, installOnQuit, setInstallOnQuit, skipped, unskipVersion } =
     useAppUpdates();
   const [platform, setPlatform] = useState<MobileUpdatePlatform>();
   const [linkFailed, setLinkFailed] = useState(false);
@@ -89,6 +89,19 @@ export function AppUpdatesCard() {
       <p role="status" className={result?.newer ? "text-sm font-medium text-[var(--color-accent-bright)]" : "text-sm"}>
         {status}
       </p>
+      {skipped && (!result || result.latest === skipped) && (
+        <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-[var(--color-muted)]" data-testid="update-skipped">
+          <span>{tr("update_skipped_line", { version: skipped })}</span>
+          <button
+            type="button"
+            onClick={unskipVersion}
+            className="font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline"
+            data-testid="update-unskip"
+          >
+            {tr("update_unskip")}
+          </button>
+        </p>
+      )}
       {result?.newer && (
         <div className="mt-3 flex flex-col gap-3">
           <div className="flex flex-wrap gap-2">
