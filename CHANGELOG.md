@@ -17,6 +17,38 @@ What's new in PS4Upload, written for humans.
   joining). The guest page can send a room to PS4Upload Play on your PS4 or PS5, and the Rooms
   page has a link preview picture.
 
+- **Remote Play motion controls.** Turn on Motion controls and tilting your DualShock 4 (in
+  Chrome or Edge) or your phone moves the PS4's controller, for games with motion controls.
+  Not tried on a PS4 yet.
+- **Instant replay.** Remote Play can keep the last 15, 30 or 60 seconds of your game; Save
+  replay turns them into a video on this computer. Not tried on a PS4 yet.
+- **Wake & sign in.** Home's power card wakes the PS4 from rest mode and signs in the user you
+  paired for Remote Play, without starting a stream; if that user has a passcode, the app asks
+  for it. Not tried on a PS4 yet.
+- **Save backups on a network server.** Automatic save backups (also the ones a schedule runs)
+  can be copied to a folder on one of your saved servers (SMB, FTP, SFTP or WebDAV), with a Test
+  button. If the server can't be reached, the backup on this computer is still made and the
+  server is tried again next time. Not tried on a PS4 yet.
+- **Folder sizes in Files.** Measure sizes works out what each folder holds and keeps it, so the
+  Size column shows folders too; a "What takes space?" scan fills them in as well.
+- **About this PS4.** Hardware shows the system software, processor, memory and how long the PS4
+  has been on (with the new helper). Not tried on a PS4 yet.
+- **Checked like the apps run it.** The browser tests now also run the app under the desktop and
+  phone apps' security policy, and check phone layouts: nothing scrolls sideways, buttons are big
+  enough to tap, and long German and Russian labels are not cut.
+- **Open .pkg files with PS4Upload** (double-click or Open with): Install opens with the package's
+  checks. Opening the app again brings back the open window, and ps4upload:// links open a screen
+  (ps4upload://install?url=<a .pkg link> opens Install with it). Not tested on every system yet.
+- **A PS4 at a new address.** When your PS4 stops answering because the router gave it another
+  address, a banner offers to switch to the new one (it has to have been found once on Connection).
+  Not tested on a PS4 yet.
+- **Back on Android** closes an open dialog, menu or list before it changes the screen. Lists show
+  placeholder rows while they load. Not tested on a phone yet.
+- **Help is one screen** with FAQ, About and What's new as tabs. **Connection** has a Health Check
+  tab (the problem checks, the network check and the speed test, moved from Hardware). **Volumes**
+  lists the PS4's drives and ejects a USB drive, and **Console backup** is its own screen.
+- **Screens keep their place.** The last few screens you used stay as you left them (what you typed,
+  the tab, the scroll), and each PS4 goes back to the screen you last used with it.
 - **Updates and dates.** Settings › Updates can offer a skipped version again; closing the
   "helper is out of date" prompt is remembered for that PS4 and helper version after a restart;
   dates and times follow the app's language instead of the computer's.
@@ -37,6 +69,18 @@ What's new in PS4Upload, written for humans.
   every boot, so you no longer send it. Cheats you add also go where nexHEN reads them, and
   nexHEN is in the payload catalog (its PS4 build).
 - **Helper sent** and other success notes now go away by themselves after a moment.
+- **Play.** The Remote Play screen is now called Play, in the sidebar, on phones and in TV mode.
+- **Play settings in one place.** Picture, Sound and Controls are tabs of one Settings drawer:
+  quality, picture size and colour, volume, microphone, controller and mouse, and the keys. The
+  game gets no presses while it is open.
+- **When a stream ends by itself**, Play says what ended it and has a Start again button.
+- **On-screen controller.** On a phone or tablet with no controller connected, Play draws a
+  controller over the picture (sticks, buttons, triggers, touch pad). Settings › Controls sets
+  when it shows, its size and how see-through it is. The stream bar also has a PS button.
+- **Choose your keys.** Settings › Controls lists what each keyboard key does on the controller,
+  and Set key changes it. Reset to defaults puts the usual keys back.
+- **Record a clip.** Record a clip on the stream bar records the picture and sound on this
+  computer and saves them as a video file when you stop (at most 10 minutes per clip).
 
 - **Saves on a USB drive.** Saves lists the saves on a USB drive plugged into the PS4 (the layout
   the PS4's own Copy to USB uses), restores one, and copies a game's saves onto the drive.

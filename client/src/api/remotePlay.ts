@@ -118,16 +118,63 @@ export async function rpWake(addr: string, opts?: RequestOptions): Promise<void>
   await request("/api/ps4/rp/wake", { method: "POST", json: { addr }, timeoutMs: WAKE_TIMEOUT_MS, ...opts });
 }
 
+/** Wake & sign in waits for the PS4 to boot, and for the passcode while the user types it. */
+const WAKE_LOGIN_TIMEOUT_MS = 200_000;
+
+/** A Wake & sign in step: done (`signedIn`), or the PS4 asks for the user's passcode (`id`). */
+export type WakeLoginStep =
+  | { kind: "done"; signedIn: boolean; passcodeNeeded: boolean }
+  | { kind: "passcode"; id: string; retry: boolean; waitS: number };
+
+function wakeLoginStep(j: Record<string, unknown>): WakeLoginStep {
+  if (j.state === "passcode" && typeof j.id === "string") {
+    return { kind: "passcode", id: j.id, retry: j.retry === true, waitS: typeof j.wait_s === "number" ? j.wait_s : 180 };
+  }
+  return { kind: "done", signedIn: j.signed_in === true, passcodeNeeded: j.passcode_needed === true };
+}
+
+/** Wake the PS4 and sign its paired user in, without a stream. Not tried on a PS4 yet. */
+export async function wakeLogin(addr: string, opts?: RequestOptions): Promise<WakeLoginStep> {
+  return wakeLoginStep(
+    obj(
+      await request("/api/ps4/power/wake-login", {
+        method: "POST",
+        json: { addr, ask_passcode: true },
+        timeoutMs: WAKE_LOGIN_TIMEOUT_MS,
+        ...opts,
+      }),
+    ),
+  );
+}
+
+/** The user's passcode (or cancel) for a held Wake & sign in. */
+export async function wakeLoginPasscode(
+  id: string,
+  answer: { passcode: string } | { cancel: true },
+  opts?: RequestOptions,
+): Promise<WakeLoginStep> {
+  return wakeLoginStep(
+    obj(
+      await request("/api/ps4/power/wake-login/passcode", {
+        method: "POST",
+        json: { id, ...answer },
+        timeoutMs: WAKE_LOGIN_TIMEOUT_MS,
+        ...opts,
+      }),
+    ),
+  );
+}
+
 /** Start a session, set up for typing into the PS4's on-screen keyboard. */
 export async function rpStart(
   addr: string,
   quality: RpQuality,
-  opts?: RequestOptions & { mic?: boolean },
+  opts?: RequestOptions & { mic?: boolean; replayS?: number },
 ): Promise<RpStarted> {
   const j = obj(
     await request("/api/ps4/rp/start", {
       method: "POST",
-      json: { addr, height: quality.height, fps: quality.fps, keyboard: true, ...(opts?.mic ? { mic: true } : {}) },
+      json: { addr, height: quality.height, fps: quality.fps, keyboard: true, ...(opts?.mic ? { mic: true } : {}), ...(opts?.replayS ? { replay_s: opts.replayS } : {}) },
       ...opts,
     }),
   );

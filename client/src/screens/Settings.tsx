@@ -410,7 +410,7 @@ function AboutCard() {
         </dd>
       </dl>
       <p className="mt-3 text-sm text-[var(--color-muted)]">{tr("early_version_note")}</p>
-      <Link to="/about" className={linkClass}>
+      <Link to="/faq?tab=about" className={linkClass}>
         <Info className="h-4 w-4" aria-hidden />
         {tr("open_about")}
       </Link>
@@ -422,7 +422,7 @@ function AboutCard() {
         <CircleHelp className="h-4 w-4" aria-hidden />
         {tr("nav_faq")}
       </Link>
-      <Link to="/changelog" className={linkClass}>
+      <Link to="/faq?tab=whats-new" className={linkClass}>
         <Sparkles className="h-4 w-4" aria-hidden />
         {tr("about_whats_new_link")}
       </Link>

@@ -50,6 +50,7 @@ pub mod experimental;
 pub mod fan;
 pub(crate) mod ffmpeg_tool;
 pub mod file_tools;
+pub mod folder_sizes;
 pub mod fpkg;
 pub mod frame_decode;
 pub mod ftp_fetch;
@@ -105,9 +106,11 @@ pub mod rp_auto;
 pub(crate) mod rp_golive;
 pub mod rp_live;
 pub(crate) mod rp_live_ts;
+pub mod rp_replay;
 pub mod rp_ws;
 pub mod saves;
 pub mod saves_auto;
+pub mod saves_server;
 pub mod saves_usb;
 pub mod scan_jobs;
 pub mod schedules;
@@ -120,6 +123,7 @@ pub mod transfers;
 pub mod update;
 pub mod users_manage;
 mod vpad;
+pub mod wake_login;
 pub mod walk;
 #[cfg(feature = "webui")]
 pub mod webui;
@@ -438,6 +442,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/apps/running", get(api::app_running))
         .route("/api/ps4/volumes", get(api::volumes))
         .route("/api/ps4/temps", get(api::temps))
+        .route("/api/ps4/hw/info", get(api::hw_info))
         .route("/api/ps4/process/list", get(console_tools::process_list))
         .route("/api/ps4/process/kill", post(console_tools::process_kill))
         .route("/api/ps4/net/ports", get(console_tools::net_ports))
@@ -557,6 +562,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/support", get(support_api::support))
         .route("/api/ps4/rp/session", get(rp::session))
         .route("/api/ps4/rp/controller", get(rp::controller))
+        .route("/api/ps4/rp/replay", get(rp::replay))
         .route("/api/ps4/rp/pair/attempts", get(rp::pair_attempts))
         .route("/api/ps4/rp/passcode", post(rp::passcode))
         .route("/api/ps4/rp/keyboard", post(rp::keyboard))
@@ -581,6 +587,11 @@ pub fn router(state: AppState) -> Router {
             post(rp_golive::install_ffmpeg),
         )
         .route("/api/ps4/power", post(api::power))
+        .route("/api/ps4/power/wake-login", post(wake_login::wake_login))
+        .route(
+            "/api/ps4/power/wake-login/passcode",
+            post(wake_login::answer),
+        )
         .route("/api/ps4/install", post(api::install_start))
         .route("/api/ps4/install/probe", get(api::install_probe))
         .route("/api/ps4/install/stream", post(pkg_host::install_stream))
@@ -628,6 +639,13 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/api/ps4/cleanup/delete", post(cleanup::delete))
         .route("/api/ps4/disk-usage", post(disk_usage::start))
+        .route("/api/ps4/folder-sizes", get(folder_sizes::known))
+        .route(
+            "/api/ps4/folder-sizes/measure",
+            post(folder_sizes::measure_route),
+        )
+        .route("/api/ps4/folder-sizes/cancel", post(folder_sizes::cancel))
+        .route("/api/ps4/folder-sizes/queue", get(folder_sizes::queue))
         .route("/api/ps4/disk-usage/{id}", get(disk_usage::status))
         .route("/api/ps4/disk-usage/{id}/cancel", post(disk_usage::cancel))
         .route("/api/ps4/cheats", get(cheats::list))
@@ -711,6 +729,7 @@ pub fn router(state: AppState) -> Router {
             get(saves_auto::get_state).post(saves_auto::set_settings),
         )
         .route("/api/ps4/saves/auto/run", post(saves_auto::run_now))
+        .route("/api/ps4/saves/auto/server-test", post(saves_server::test))
         .route("/api/ps4/saves/backups", get(saves_auto::backups))
         // The network check and the speed test.
         .route("/api/net/doctor", get(net_doctor::doctor))

@@ -45,6 +45,33 @@ describe("automatic backups", () => {
     expect(passWords({ ...last, error: "down", reason: "helper_not_running" })[0].key).toBe("err_helper_not_running");
   });
 
+  it("reads the server and says when a copy did not reach it", () => {
+    expect(state.settings.server).toBeNull();
+    const withServer = parseAutoBackup({
+      settings: { enabled: true, consoles: [], server: { source: "nas", folder: "/PS4" } },
+      consoles: [
+        {
+          addr: "192.0.2.10",
+          last: {
+            at_ms: 1,
+            backed_up: [
+              { title_id: "CUSA00001", folder: "/x", server: { ok: true, files: 3 } },
+              { title_id: "CUSA00002", folder: "/y", server: { ok: false, error: "Can't reach nas" } },
+            ],
+            unchanged: 0,
+            waiting: [],
+          },
+        },
+      ],
+    });
+    expect(withServer.settings.server).toEqual({ source: "nas", folder: "/PS4" });
+    const last = consoleOf(withServer, "192.0.2.10")!.last!;
+    const words = passWords(last);
+    expect(words.map((w) => w.key)).toEqual(["auto_backup_did", "auto_backup_server_failed"]);
+    expect(words[1].params).toEqual({ n: 1 });
+    expect(words[1].details).toContain("CUSA00002: Can't reach nas");
+  });
+
   it("names the intervals and reads a backup's date", () => {
     expect(intervalKey(60)).toBe("auto_backup_every_1h");
     expect(intervalKey(90)).toBe("auto_backup_every_minutes");

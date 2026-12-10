@@ -19,6 +19,7 @@ import { noteHelperVersion } from "../state/notificationFeeds";
 import { busyOn } from "../lib/stopHelper";
 import { useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
+import { MovedConsoleBanner } from "./MovedConsoleBanner";
 
 /** How often the engine is asked whether it is there. */
 const ENGINE_EVERY_MS = 10000;
@@ -107,6 +108,7 @@ export function ShellBanners() {
   if (engine.state === "down") return <EngineDownBanner onRecheck={recheck} />;
   return (
     <>
+      {engine.state === "up" && <MovedConsoleBanner />}
       {engine.state === "up" && <HelperUpdatePrompt key={ps4?.addr ?? "none"} engineVersion={engine.version} />}
     </>
   );

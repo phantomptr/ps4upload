@@ -5,7 +5,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { AtSign, Check, Code2, Coffee, Copy, Heart, MessageCircle, ShieldAlert, Users, Wallet } from "lucide-react";
 import { Card } from "../components/Card";
-import { HelpTabs } from "../components/HelpTabs";
 import { SupportButton } from "../components/SupportButton";
 import { openExternal } from "../lib/desktop";
 import qrcode from "qrcode-generator";
@@ -29,7 +28,6 @@ export default function Thanks() {
   const tr = useTr();
   return (
     <div className="app-page mx-auto flex max-w-4xl flex-col gap-6 pb-10" data-testid="thanks">
-      <HelpTabs />
       <header className="surface-panel relative overflow-hidden px-6 py-10 text-center sm:px-10">
         <div
           aria-hidden

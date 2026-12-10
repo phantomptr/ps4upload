@@ -62,6 +62,9 @@ pub struct Settings {
     /// The PS4s backed up (their addresses).
     #[serde(default)]
     pub consoles: Vec<String>,
+    /// Each backup also goes to this folder on a saved server (saves_server.rs).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub server: Option<crate::saves_server::ServerTarget>,
 }
 
 fn default_keep() -> u32 {
@@ -83,6 +86,7 @@ impl Default for Settings {
             interval_minutes: DEFAULT_INTERVAL_MINUTES,
             when_seen: true,
             consoles: Vec::new(),
+            server: None,
         }
     }
 }
@@ -352,6 +356,7 @@ impl AutoBackup {
         let game_open = game_open(&c, addr).await;
         let dir = self.dir(st.data_dir.as_deref());
         let keep = self.settings().keep.clamp(1, 50);
+        let server = self.settings().server;
         let known = self
             .lock()
             .consoles
@@ -381,13 +386,30 @@ impl AutoBackup {
             let folder = dir.join(&tid).join(format!("{stamp}{AUTO_SUFFIX}"));
             match saves::backup_titles(&c, addr, &tid, &saves_of, &folder, &stamp).await {
                 Ok((files, bytes)) => {
-                    fingerprints.insert(tid.clone(), fp);
-                    out.backed_up.push(json!({
+                    let mut done = json!({
                         "title_id": tid,
                         "folder": folder.display().to_string(),
                         "files": files,
                         "bytes": bytes,
-                    }));
+                    });
+                    // The copy on the server never fails the local backup. When it did not get
+                    // there, the game's saves still count as changed, so the next pass backs
+                    // them up and sends them again.
+                    let mut sent = true;
+                    if let Some(target) = server.as_ref() {
+                        done["server"] =
+                            match crate::saves_server::send(target, &key, &tid, &folder).await {
+                                Ok((n, b)) => json!({ "ok": true, "files": n, "bytes": b }),
+                                Err(e) => {
+                                    sent = false;
+                                    json!({ "ok": false, "error": e })
+                                }
+                            };
+                    }
+                    if sent {
+                        fingerprints.insert(tid.clone(), fp);
+                    }
+                    out.backed_up.push(done);
                     prune(&dir.join(&tid), &key, keep);
                 }
                 Err((_, reason, msg)) => {
@@ -667,6 +689,19 @@ pub struct SettingsBody {
     /// Or one PS4 to add, or to take off the list.
     add_console: Option<String>,
     remove_console: Option<String>,
+    /// Also send each backup to a saved server: `{source, folder}`; `null` (or an empty
+    /// `source`): to this computer only.
+    #[serde(default, deserialize_with = "some_or_null")]
+    server: Option<Option<crate::saves_server::ServerTarget>>,
+}
+
+/// A field given as `null` is `Some(None)` (turn it off), one left out `None` (leave it).
+fn some_or_null<'de, D, T>(d: D) -> Result<Option<Option<T>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    Option::<T>::deserialize(d).map(Some)
 }
 
 /// `POST /api/ps4/saves/auto {enabled?, dir?, keep?, interval_minutes?, when_seen?, consoles?,
@@ -716,6 +751,22 @@ pub async fn set_settings(State(st): State<AppState>, Json(b): Json<SettingsBody
     }
     if let Some(w) = b.when_seen {
         s.when_seen = w;
+    }
+    if let Some(server) = b.server {
+        let server = server.and_then(crate::saves_server::ServerTarget::checked);
+        if let Some(t) = &server {
+            let known = crate::sources::pool::global()
+                .map(|r| r.store.get(&t.source).is_some())
+                .unwrap_or(false);
+            if !known {
+                return api_err(
+                    StatusCode::BAD_REQUEST,
+                    "bad_request",
+                    format!("no saved server {}", t.source),
+                );
+            }
+        }
+        s.server = server;
     }
     let clean = |a: &str| crate::need_addr(Some(a.to_string()));
     if let Some(list) = b.consoles {

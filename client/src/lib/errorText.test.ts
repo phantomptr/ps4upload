@@ -12,6 +12,7 @@ import {
   installCodeKey,
   normalizeCode,
   plainText,
+  rpEndReason,
   rpEndText,
   withDetails,
 } from "./errorText";
@@ -223,5 +224,11 @@ describe("why a Remote Play session ended", () => {
     expect(rpEndText(tr, "busy", "")).toBe(en.rp_end_busy);
     expect(rpEndText(tr, "other", "it broke")).toBe(interpolate(en.rp_ended_error, { error: "it broke" }));
     expect(rpEndText(tr, null, "it broke")).toBe(interpolate(en.rp_ended_error, { error: "it broke" }));
+  });
+  it("under a 'The stream ended.' title: the app's sentence, the raw text as details, or nothing", () => {
+    expect(rpEndReason(tr, "lost", "quiet")).toBe(`${en.rp_end_lost}\nDetails: quiet`);
+    expect(rpEndReason(tr, "asleep", "")).toBe(en.rp_end_asleep);
+    expect(rpEndReason(tr, "other", "it broke")).toBe("Details: it broke");
+    expect(rpEndReason(tr, null, "")).toBe("");
   });
 });

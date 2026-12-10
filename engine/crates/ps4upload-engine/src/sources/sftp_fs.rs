@@ -406,6 +406,62 @@ impl RemoteFs for SftpFs {
             other => other,
         }
     }
+
+    async fn create_dir(&self, path: &str) -> Result<(), RemoteError> {
+        let full = under(&self.home, path);
+        let host = self.host.as_str();
+        let made = timed(host, "making a folder", async {
+            self.sftp
+                .create_dir(full.clone())
+                .await
+                .map_err(|e| sftp_err(host, e))
+        })
+        .await;
+        match made {
+            Ok(()) => Ok(()),
+            // SFTP v3 answers a taken name with a bare FAILURE: look to see what is there.
+            Err(e) => match self.stat(path).await {
+                Ok(st) if st.is_dir => Ok(()),
+                Ok(_) => Err(RemoteError::Exists(format!("{path} is a file"))),
+                Err(_) => Err(e),
+            },
+        }
+    }
+
+    async fn put_bytes(&self, path: &str, data: &[u8]) -> Result<(), RemoteError> {
+        use tokio::io::AsyncWriteExt;
+        let full = under(&self.home, path);
+        let host = self.host.as_str();
+        let mut out = timed(host, "starting an upload", async {
+            self.sftp.create(full).await.map_err(|e| sftp_err(host, e))
+        })
+        .await?;
+        let io = |e: std::io::Error| RemoteError::Io(format!("{host}: writing {path}: {e}"));
+        // A whole file, not one step: bounded by its size at a slow 100 kB/s, at least 30 s.
+        let limit = Duration::from_secs(30 + data.len() as u64 / 100_000);
+        tokio::time::timeout(limit, async {
+            out.write_all(data).await.map_err(io)?;
+            out.shutdown().await.map_err(io)
+        })
+        .await
+        .unwrap_or_else(|_| {
+            Err(RemoteError::Io(format!(
+                "{host}: writing {path} took too long"
+            )))
+        })
+    }
+
+    async fn remove_file(&self, path: &str) -> Result<(), RemoteError> {
+        let full = under(&self.home, path);
+        let host = self.host.as_str();
+        timed(host, "removing a file", async {
+            self.sftp
+                .remove_file(full)
+                .await
+                .map_err(|e| sftp_err(host, e))
+        })
+        .await
+    }
 }
 
 #[cfg(test)]

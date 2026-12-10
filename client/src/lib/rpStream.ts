@@ -23,9 +23,11 @@ import {
   type AudioHeader,
   type RpStage,
 } from "./rpFrames";
+import type { ClipSource } from "./rpClip";
 import { MouseAim } from "./rpMouse";
+import { currentMotion, phoneMotionAvailable, reopenMotionControllers, setPhoneMotion } from "./rpMotion";
 import { MicCapture, micRecord } from "./rpMic";
-import { DEFAULT_KEYMAP as KEYS, IDLE_PAD, PadButton, clampAxis, encodePad, mergePads, padFromGamepads, padFromKeys, samePad, type PadState } from "./rpPad";
+import { DEFAULT_KEYMAP, IDLE_PAD, PadButton, clampAxis, encodePad, mergePads, padFromGamepads, padFromKeys, samePad, type KeyAction, type PadState } from "./rpPad";
 
 /** How often the controller is read. */
 const INPUT_MS = 8;
@@ -84,6 +86,8 @@ export class RpStream {
   private audio: AudioDecoder | null = null;
   private audioCtx: AudioContext | null = null;
   private gain: GainNode | null = null;
+  /** The sound before the volume: what a clip records (lib/rpClip.ts), whatever the volume. */
+  private mix: GainNode | null = null;
   private volume = 1;
   private audioAt = 0;
   private soundOff = false;
@@ -97,6 +101,11 @@ export class RpStream {
   /** Why the pad is held idle now (a passcode or keyboard box is open). */
   private paused = new Set<string>();
   private touch: [number, number] | null = null;
+  /** What the on-screen controller holds, and the bar's PS button. */
+  private screenPad: PadState = IDLE_PAD;
+  /** Which key does what (lib/rpKeymap.ts, Settings › Controls). */
+  private keymap: Record<string, KeyAction> = DEFAULT_KEYMAP;
+  private psHeld = false;
   /** Mouse aim (prefs.mouseAim): movement while the pointer is locked to the picture. */
   private readonly aim = new MouseAim();
   private aimButtons = 0;
@@ -150,6 +159,7 @@ export class RpStream {
     };
     this.ws = ws;
     this.inputTimer = setInterval(() => this.pollInput(), INPUT_MS);
+    this.useMotion(this.prefs.motion);
     window.addEventListener("keydown", this.onKeyDown);
     window.addEventListener("keyup", this.onKeyUp);
     window.addEventListener("blur", this.onBlur);
@@ -207,6 +217,19 @@ export class RpStream {
     if (!p.mouseTouchpad) this.setTouch(null, false);
     this.aim.setSensitivity(p.mouseSensitivity);
     if (!p.mouseAim && document.pointerLockElement === this.canvas) void Promise.resolve(document.exitPointerLock?.()).catch(() => undefined);
+    if (this.inputTimer !== null) this.useMotion(p.motion);
+  }
+
+  /** Instant replay on with this window (seconds) or off (0), for the running session. */
+  setReplay(seconds: number): void {
+    this.send(JSON.stringify({ replay_s: seconds }));
+  }
+
+  /** The controller's motion sensors while motion is on: a controller this browser may read
+   *  (WebHID), and a phone's own sensors. */
+  private useMotion(on: boolean): void {
+    setPhoneMotion(on && phoneMotionAvailable());
+    if (on) void reopenMotionControllers();
   }
 
   /** Hold the pad idle while `reason` is on (a box over the picture takes the keys). */
@@ -215,6 +238,25 @@ export class RpStream {
       this.paused.add(reason);
       this.held.clear();
     } else this.paused.delete(reason);
+  }
+
+  /** The on-screen controller's pad (screens/TouchControls.tsx), sent with the controller's and
+   *  the keys' and sent at once. */
+  setScreenPad(p: PadState): void {
+    this.screenPad = p;
+    this.pollInput();
+  }
+
+  /** The keyboard map: which key does what on the pad. Keys held now are let go. */
+  setKeymap(k: Record<string, KeyAction>): void {
+    this.keymap = k;
+    this.held.clear();
+  }
+
+  /** The stream bar's PS button: held down while `down` (screens/PsButton.tsx). */
+  setPs(down: boolean): void {
+    this.psHeld = down;
+    this.pollInput();
   }
 
   /** A finger on the touch pad (null: lifted), and whether the pad is pressed. */
@@ -285,6 +327,34 @@ export class RpStream {
     return true;
   }
 
+  /** The picture and sound for a clip (lib/rpClip.ts ClipRecorder): the canvas as it is drawn,
+   *  and the PS4's sound before the volume. Null where the canvas can't be recorded. */
+  clipSource(): ClipSource | null {
+    if (typeof this.canvas.captureStream !== "function") return null;
+    const stream = this.canvas.captureStream(60);
+    const ctx = this.audioCtx;
+    const mix = this.mix;
+    let sound: MediaStreamAudioDestinationNode | null = null;
+    if (ctx && mix && typeof ctx.createMediaStreamDestination === "function") {
+      sound = ctx.createMediaStreamDestination();
+      mix.connect(sound);
+      for (const t of sound.stream.getAudioTracks()) stream.addTrack(t);
+    }
+    return {
+      stream,
+      release: () => {
+        for (const t of stream.getTracks()) t.stop();
+        if (sound) {
+          try {
+            mix?.disconnect(sound);
+          } catch {
+            // Already gone with the stream's sound.
+          }
+        }
+      },
+    };
+  }
+
   /** Ask the engine to end the session. */
   stopSession(): void {
     this.send(JSON.stringify({ stop: true }));
@@ -339,6 +409,7 @@ export class RpStream {
   private stopInput(): void {
     if (this.inputTimer !== null) clearInterval(this.inputTimer);
     this.inputTimer = null;
+    setPhoneMotion(false);
   }
 
   // ------------------------------------------------------------------ From the engine
@@ -501,6 +572,8 @@ export class RpStream {
     this.gain = this.audioCtx.createGain();
     this.gain.gain.value = this.volume;
     this.gain.connect(this.audioCtx.destination);
+    this.mix = this.audioCtx.createGain();
+    this.mix.connect(this.gain);
     this.audio = new AudioDecoder({
       output: (data) => this.play(data),
       error: () => {
@@ -536,7 +609,7 @@ export class RpStream {
       if (this.audioAt < now || this.audioAt > now + AUDIO_LATE_S) this.audioAt = now + AUDIO_LEAD_S;
       const src = ctx.createBufferSource();
       src.buffer = buf;
-      src.connect(this.gain ?? ctx.destination);
+      src.connect(this.mix ?? this.gain ?? ctx.destination);
       src.start(this.audioAt);
       this.audioAt += buf.duration;
     } finally {
@@ -548,7 +621,7 @@ export class RpStream {
 
   private readonly onKeyDown = (e: KeyboardEvent): void => {
     if (!this.keyboard || this.paused.size > 0 || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (!(e.code in KEYS)) return;
+    if (!(e.code in this.keymap)) return;
     e.preventDefault();
     this.held.add(e.code);
   };
@@ -594,7 +667,8 @@ export class RpStream {
     }
     const pads = typeof navigator.getGamepads === "function" ? Array.from(navigator.getGamepads()) : [];
     const fromPads = remapPad(padFromGamepads(pads, this.prefs.deadzone), this.prefs.buttonMap);
-    const p = mergePads(fromPads, padFromKeys(this.held));
+    const p = mergePads(mergePads(fromPads, padFromKeys(this.held, this.keymap)), this.screenPad);
+    if (this.psHeld) p.buttons |= PadButton.PS;
     if (this.prefs.mouseAim && document.pointerLockElement === this.canvas) {
       const [rx, ry] = this.aim.stick();
       p.rx = clampAxis(p.rx + rx);
@@ -606,6 +680,7 @@ export class RpStream {
       p.touch = p.touch ?? this.touch;
       if (this.touchPress) p.buttons |= PadButton.TOUCHPAD;
     }
+    if (this.prefs.motion) p.motion = currentMotion();
     this.sendPad(p, false);
   }
 

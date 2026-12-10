@@ -9,6 +9,7 @@ import {
 } from "../api/engine";
 import { Button } from "./Button";
 import { Card } from "./Card";
+import { SaveServerSection } from "./SaveServerSection";
 import { consoleOf, INTERVAL_CHOICES, intervalKey, isOnFor, KEEP_CHOICES, passWords } from "../lib/autoBackup";
 import { isDesktopApp, pickSaveFolder } from "../lib/desktop";
 import { errorText, plainText } from "../lib/errorText";
@@ -203,6 +204,8 @@ export function AutoBackupCard({ addr }: { addr: string }) {
           </div>
           <p className="text-xs text-[var(--color-muted)]">{tr("auto_backup_folder_now", { folder: state.dir })}</p>
         </form>
+
+        <SaveServerSection server={s.server} busy={busy} onChange={(server) => void change({ server }, "server")} />
 
         <div className="flex flex-wrap items-center gap-2">
           <Button onClick={() => void runNow()} disabled={busy || !!mine?.running}>

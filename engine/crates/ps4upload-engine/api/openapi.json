@@ -337,28 +337,6 @@
           }
         ]
       },
-      "CancelBody": {
-        "properties": {
-          "addr": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "x-aliases": [
-              "host",
-              "console"
-            ]
-          },
-          "task": {
-            "description": "The install's number (the `task` its start answered).",
-            "type": [
-              "integer",
-              "null"
-            ]
-          }
-        },
-        "type": "object"
-      },
       "ChatBody": {
         "properties": {
           "addr": {
@@ -1815,6 +1793,33 @@
         },
         "type": "object"
       },
+      "MeasureBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "dir": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paths": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "MinionChange": {
         "additionalProperties": false,
         "properties": {
@@ -2223,37 +2228,6 @@
         "required": [
           "console"
         ],
-        "type": "object"
-      },
-      "PasscodeBody": {
-        "properties": {
-          "addr": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "x-aliases": [
-              "host",
-              "console"
-            ]
-          },
-          "cancel": {
-            "type": "boolean"
-          },
-          "digits": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "session": {
-            "minimum": 0,
-            "type": [
-              "integer",
-              "null"
-            ]
-          }
-        },
         "type": "object"
       },
       "PathBody": {
@@ -3114,6 +3088,10 @@
         ],
         "type": "object"
       },
+      "Secret": {
+        "description": "A passcode as the app sent it: never printed, not even in a debug dump.",
+        "type": "string"
+      },
       "Session": {
         "description": "Written by hand in the engine: the source has no field list for this.",
         "x-rust-type": "Session"
@@ -3563,6 +3541,17 @@
               "array",
               "null"
             ]
+          }
+        },
+        "type": "object"
+      },
+      "TestBody": {
+        "properties": {
+          "folder": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -4081,6 +4070,25 @@
         ],
         "type": "string"
       },
+      "WakeLoginBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "ask_passcode": {
+            "description": "Someone is there to type the user's login passcode if the PS4 asks.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "WriteBody": {
         "properties": {
           "addr": {
@@ -4403,6 +4411,28 @@
         },
         "type": "object"
       },
+      "engine.console_tools.CancelBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "task": {
+            "description": "The install's number (the `task` its start answered).",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "engine.file_tools.CopyBody": {
         "properties": {
           "addr": {
@@ -4429,6 +4459,21 @@
             "type": [
               "string",
               "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "engine.folder_sizes.CancelBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
             ]
           }
         },
@@ -4802,6 +4847,37 @@
         ],
         "type": "object"
       },
+      "engine.rp.PasscodeBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "cancel": {
+            "type": "boolean"
+          },
+          "digits": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "session": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "engine.rp.SettingsBody": {
         "properties": {
           "addr": {
@@ -4886,6 +4962,14 @@
           "mic": {
             "description": "Set the session up for the page's microphone (voice chat). Not tried on a PS4 yet.",
             "type": "boolean"
+          },
+          "replay_s": {
+            "description": "Instant replay: keep the last this-many seconds (15, 30 or 60; 0 or none: off).",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "wait_s": {
             "description": "Answer once the picture comes, the PS4 asks for the passcode, or the start fails (at most\n60 s); left out, at once.",
@@ -4976,6 +5060,10 @@
               "string",
               "null"
             ]
+          },
+          "server": {
+            "description": "Also send each backup to a saved server: `{source, folder}`; `null` (or an empty\n`source`): to this computer only.",
+            "x-rust-type": "Option<Option<crate::saves_server::ServerTarget>>"
           },
           "when_seen": {
             "type": [
@@ -5097,6 +5185,30 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "engine.wake_login.PasscodeBody": {
+        "properties": {
+          "cancel": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "passcode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Secret"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id"
+        ],
         "type": "object"
       }
     }
@@ -12879,6 +12991,220 @@
         }
       }
     },
+    "/api/ps4/folder-sizes": {
+      "get": {
+        "description": "`GET /api/ps4/folder-sizes?addr=&dir=`",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          {
+            "in": "query",
+            "name": "dir",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "children": {},
+                    "dir": {
+                      "type": "string"
+                    },
+                    "queue": {},
+                    "self": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The known sizes of a PS4 folder and of the folders directly in it, with when each was measured",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/folder-sizes/cancel": {
+      "post": {
+        "description": "`POST /api/ps4/folder-sizes/cancel {addr?}`",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.folder_sizes.CancelBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Stop measuring a PS4's folders (everyone's without addr)",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/ps4/folder-sizes/measure": {
+      "post": {
+        "description": "`POST /api/ps4/folder-sizes/measure {addr, paths?, dir?}`",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeasureBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Measure these PS4 folders, or every folder directly in dir, one at a time",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/ps4/folder-sizes/queue": {
+      "get": {
+        "description": "`GET /api/ps4/folder-sizes/queue`",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The folders waiting to be measured, and the one measured now",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      }
+    },
     "/api/ps4/fs/chmod": {
       "post": {
         "description": "`POST /api/ps4/fs/chmod {addr, path, mode: \"755\"}` → `{ok:true, mode:\"755\"}`: one file or\nfolder (not what is inside it).",
@@ -13996,6 +14322,116 @@
         }
       }
     },
+    "/api/ps4/hw/info": {
+      "get": {
+        "description": "`GET /api/ps4/hw/info?addr=` → `{ok:true, model, cpus, memory, sdk_version, uptime_s}` (each\nnull when the PS4 does not say). A helper from before it: 502 `unsupported`. Not tried on a\nPS4 yet.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          {
+            "in": "query",
+            "name": "path",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "code": {},
+                        "error": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not implemented"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The PS4's processor, cores, memory, system software and time since it started (helper sysctls)",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "json-unknown"
+        }
+      }
+    },
     "/api/ps4/install": {
       "post": {
         "description": "`POST /api/ps4/install {addr, path}` → `{ok:true, task, content_id, title_id, type, size,\npatch}`; the PS4 says no: 409 `refused` (code 0x80990088: already installed).",
@@ -14105,7 +14541,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CancelBody"
+                "$ref": "#/components/schemas/engine.console_tools.CancelBody"
               }
             }
           },
@@ -16114,6 +16550,207 @@
         }
       }
     },
+    "/api/ps4/power/wake-login": {
+      "post": {
+        "description": "`POST /api/ps4/power/wake-login {addr, ask_passcode?}`: see the module notes.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WakeLoginBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "retry": {},
+                        "state": {
+                          "type": "string"
+                        },
+                        "wait_s": {}
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "signed_in": {
+                          "type": "boolean"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "passcode_needed": {
+                          "type": "boolean"
+                        },
+                        "signed_in": {
+                          "type": "boolean"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error",
+            "description": "Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Wake the PS4 and sign its paired user in, without a stream; with ask_passcode, a login passcode is asked for (state passcode, id)",
+        "tags": [
+          "power"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/power/wake-login/passcode": {
+      "post": {
+        "description": "`POST /api/ps4/power/wake-login/passcode {id, passcode | cancel}`: the user's answer.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.wake_login.PasscodeBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "retry": {},
+                        "state": {
+                          "type": "string"
+                        },
+                        "wait_s": {}
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "signed_in": {
+                          "type": "boolean"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "passcode_needed": {
+                          "type": "boolean"
+                        },
+                        "signed_in": {
+                          "type": "boolean"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The user's login passcode (or cancel) for a held Wake & sign in",
+        "tags": [
+          "power"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/ps4/process/kill": {
       "post": {
         "description": "`POST /api/ps4/process/kill {addr, pid, name?}` → `{ok:true, pid, name}`. Only a game or app\n(a title id) or a homebrew payload: the helper refuses its own process, the kernel's and every\nother process of the PS4's (403 `protected`).\nGone: 404 `not_found`.",
@@ -17919,7 +18556,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PasscodeBody"
+                "$ref": "#/components/schemas/engine.rp.PasscodeBody"
               }
             }
           },
@@ -18231,6 +18868,70 @@
         }
       }
     },
+    "/api/ps4/rp/replay": {
+      "get": {
+        "description": "`GET /api/ps4/rp/replay[?addr=]` → the instant replay's frames (rp_replay.rs), for the page\nto save as a clip. 404 when no session runs, replay is off, or nothing is held yet.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "contentEncoding": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "\"PSRP1\" then [kind u8][t_us u64 BE][len u32 BE](key u8 for kind 1)[bytes] records: 0 video header, 3 audio header, 1 H.264 access unit, 4 Opus packet."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Instant replay: the last seconds of the running Remote Play session, for the app to save as a clip; 404 no_replay when off or nothing is held yet",
+        "tags": [
+          "remote-play"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "binary"
+        }
+      }
+    },
     "/api/ps4/rp/session": {
       "get": {
         "description": "`GET /api/ps4/rp/session[?addr=]` → the running session (`{addr, session, phase, playing,\nattached, passcode, keyboard, stats, …}`; `addr` null when nothing runs) and `last_session`,\nhow the last one ended.",
@@ -18391,7 +19092,7 @@
     },
     "/api/ps4/rp/start": {
       "post": {
-        "description": "`POST /api/ps4/rp/start {addr, height: 720|1080, fps: 30|60, keyboard?, keep_alive_s?,\nwait_s?, join?}` → `{ok, started, session, session_id, playing, passcode, width, height, fps}`.\nOne session per PS4: another start while one runs is 409 `busy` (with `join`, that session).",
+        "description": "`POST /api/ps4/rp/start {addr, height: 720|1080, fps: 30|60, keyboard?, keep_alive_s?,\nwait_s?, join?, replay_s?}` → `{ok, started, session, session_id, playing, passcode, width, height, fps}`.\nOne session per PS4: another start while one runs is 409 `busy` (with `join`, that session).",
         "requestBody": {
           "content": {
             "application/json": {
@@ -18975,6 +19676,75 @@
             "name": "addr",
             "required": true
           },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/saves/auto/server-test": {
+      "post": {
+        "description": "`POST /api/ps4/saves/auto/server-test {source, folder}` → `{ok, folder}`: whether backups can\nbe written there (the folder made, a small file written, read back and removed).",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "folder": {},
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error",
+            "description": "Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Whether save backups can be written to a folder on a saved server (a small test file written, read back and removed)",
+        "tags": [
+          "saves"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
           "response_schema": "literal"
         }
       }

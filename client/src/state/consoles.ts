@@ -47,6 +47,8 @@ interface ConsolesState extends Stored {
   rename: (addr: string, name: string) => void;
   /** Moves a saved PS4 to another place in the list (the console tabs' order). */
   move: (from: number, to: number) => void;
+  /** The saved PS4 at `from` answers at `to` now: same name and place, the new address, picked. */
+  readdress: (from: string, to: string) => void;
 }
 
 export const useConsolesStore = create<ConsolesState>((set, get) => ({
@@ -85,5 +87,13 @@ export const useConsolesStore = create<ConsolesState>((set, get) => ({
     list.splice(to, 0, item);
     save({ consoles: list, selected: get().selected });
     set({ consoles: list });
+  },
+  readdress: (from, to) => {
+    const list = get().consoles;
+    if (!list.some((c) => c.addr === from) || list.some((c) => c.addr === to)) return;
+    const consoles = list.map((c) => (c.addr === from ? { ...c, addr: to } : c));
+    const next = { consoles, selected: to };
+    save(next);
+    set(next);
   },
 }));

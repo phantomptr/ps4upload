@@ -12,7 +12,6 @@ import {
   type Ps4User,
 } from "../api/engine";
 import { Button, ErrorCard, Spinner } from "../components";
-import { ConsoleBackup } from "../components/ConsoleBackup";
 import { NpSigninCard } from "../components/NpSignin";
 import { AvatarBackups, UserActions } from "../components/UserManage";
 import { Card, PageHeader } from "../components/Card";
@@ -44,7 +43,12 @@ export default function Users() {
           <ConsoleLine name={ps4.name} addr={ps4.addr} />
           <UsersView key={ps4.addr} ps4={ps4} />
           <UserInfoBackup key={`i-${ps4.addr}`} ps4={ps4} />
-          <ConsoleBackup key={`b-${ps4.addr}`} addr={ps4.addr} />
+          <p className="text-sm text-[var(--color-muted)]">
+            {tr("users_backup_moved")}{" "}
+            <Link to="/console-backup" className="font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline">
+              {tr("nav_console_backup")}
+            </Link>
+          </p>
         </>
       ) : (
         <NeedConsole />

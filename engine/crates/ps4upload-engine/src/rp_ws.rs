@@ -24,10 +24,12 @@
 //! `{"keyframe": true}`, `{"stop": true}`, `{"ping": t}`, `{"passcode": "1234"}` or
 //! `{"passcode_cancel": true}` (only while the PS4 asks; passed on, never kept or logged),
 //! `{"keyboard_text": "…"}`, `{"keyboard_accept": true}`, `{"keyboard_reject": true}`,
-//! `{"mic": true|false}` (a session started with `mic: true`); binary `['M'][one Opus packet]`
+//! `{"mic": true|false}` (a session started with `mic: true`), `{"replay_s": 15|30|60|0}`
+//! (instant replay on with that window, or off: rp_replay.rs); binary `['M'][one Opus packet]`
 //! (the microphone: 48 kHz stereo, 10 ms frames, 40-byte packets); binary pad
 //! state, 20 bytes: `['P'][u32 LE buttons][u8 l2][u8 r2][i16 LE lx, ly, rx, ry][u8 touching]
-//! [u16 LE x][u16 LE y]`; or binary `[9][u32 BE meta length][meta JSON][image]`, the answer to a
+//! [u16 LE x][u16 LE y]`, or 48 with the controller's motion after it: `[i32 LE gyro x, y, z
+//! (mrad/s)][i32 LE accel x, y, z (thousandths of g)][u32 LE time (µs)]`; or binary `[9][u32 BE meta length][meta JSON][image]`, the answer to a
 //! snapshot request (rp_auto.rs).
 //!
 //! The session belongs to the engine, not to the socket: a page that leaves only detaches (the
@@ -46,6 +48,7 @@ use axum::extract::{Query, State};
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use futures_util::SinkExt;
+use ps4upload_rp::rp_stream::feedback::MotionSample;
 use ps4upload_rp::rp_stream::{
     valid_passcode, KeyboardEvent, KeyboardInput, MicInput, Passcode, PASSCODE_WAIT,
 };
@@ -66,6 +69,8 @@ pub const RECORD_HEADER: usize = 10;
 /// The binary pad state's first byte and length.
 pub const PAD_TAG: u8 = b'P';
 pub const PAD_LEN: usize = 20;
+/// The binary pad state with the controller's motion sensors after it.
+pub const PAD_LEN_MOTION: usize = PAD_LEN + 28;
 /// Page → engine binary kind: the picture a snapshot request asked for (rp_auto.rs).
 pub const KIND_SNAPSHOT: u8 = 9;
 /// Keyboard requests from pages and the API waiting for the stream thread.
@@ -144,7 +149,12 @@ pub struct Shared {
     next_viewer: AtomicU64,
     /// Snapshots and held input from a script or an agent (rp_auto.rs).
     pub(crate) auto: crate::rp_auto::AutoState,
+    /// Instant replay's frames, while it is on (rp_replay.rs).
+    replay: Mutex<Option<crate::rp_replay::Replay>>,
 }
+
+/// A replay's video header, audio header and frames, ready to encode.
+pub type ReplayParts = (Vec<u8>, Option<Vec<u8>>, Vec<crate::rp_replay::Frame>);
 
 impl Default for Shared {
     fn default() -> Self {
@@ -176,7 +186,62 @@ impl Shared {
             viewers: Mutex::new(Vec::new()),
             next_viewer: AtomicU64::new(1),
             auto: crate::rp_auto::AutoState::default(),
+            replay: Mutex::new(None),
         }
+    }
+
+    /// Instant replay on (with that window, snapped to 15, 30 or 60 s) or off (None or 0); a
+    /// new window starts over.
+    pub fn set_replay(&self, seconds: Option<u64>) {
+        let want = crate::rp_replay::window_s(seconds);
+        if let Ok(mut g) = self.replay.lock() {
+            if g.as_ref().map(|r| r.window_s()) != want {
+                *g = want.map(crate::rp_replay::Replay::new);
+            }
+        }
+        if want.is_some() {
+            self.ask_keyframe();
+        }
+    }
+
+    /// The replay's window in seconds, while it is on.
+    pub fn replay_s(&self) -> Option<u64> {
+        self.replay
+            .lock()
+            .ok()
+            .and_then(|g| g.as_ref().map(|r| r.window_s()))
+    }
+
+    /// What the replay needs to be saved: both headers (without their record header) and the
+    /// frames (shared handles: no copy under the lock the stream thread needs). None while it is
+    /// off, before the video header, or before the first keyframe.
+    pub fn replay_parts(&self) -> Option<ReplayParts> {
+        let (vh, ah) = self.headers();
+        let vh = vh?.get(RECORD_HEADER..)?.to_vec();
+        let ah = ah.and_then(|a| a.get(RECORD_HEADER..).map(<[u8]>::to_vec));
+        let g = self.replay.lock().ok()?;
+        let frames: Vec<crate::rp_replay::Frame> = g.as_ref()?.frames().cloned().collect();
+        if frames.is_empty() {
+            return None;
+        }
+        Some((vh, ah, frames))
+    }
+
+    fn replay_push(&self, kind: u8, t: u64, key: bool, record: &Bytes) {
+        if let Ok(mut g) = self.replay.lock() {
+            if let Some(r) = g.as_mut() {
+                r.push(kind, t, key, record.slice(RECORD_HEADER..));
+            }
+        }
+    }
+
+    /// Instant replay needs a keyframe every few seconds (a clip can only start at one).
+    fn replay_wants_keyframe(&self) -> bool {
+        let now = self.micros();
+        self.replay
+            .lock()
+            .ok()
+            .is_some_and(|g| g.as_ref().is_some_and(|r| r.wants_keyframe(now)))
     }
 
     pub fn phase(&self) -> Phase {
@@ -490,13 +555,20 @@ pub fn is_keyframe(au: &[u8]) -> bool {
     false
 }
 
-/// A 20-byte binary pad state (see the module notes), or None.
+/// A 20-byte binary pad state, or 48 with motion (see the module notes), or None.
 pub fn parse_pad_binary(b: &[u8]) -> Option<ControllerState> {
-    if b.len() != PAD_LEN || b[0] != PAD_TAG {
+    if !(b.len() == PAD_LEN || b.len() == PAD_LEN_MOTION) || b[0] != PAD_TAG {
         return None;
     }
     let u16le = |i: usize| u16::from_le_bytes([b[i], b[i + 1]]);
     let i16le = |i: usize| i16::from_le_bytes([b[i], b[i + 1]]);
+    let u32le = |i: usize| u32::from_le_bytes([b[i], b[i + 1], b[i + 2], b[i + 3]]);
+    let i32le = |i: usize| u32le(i) as i32;
+    let motion = (b.len() == PAD_LEN_MOTION).then(|| MotionSample {
+        gyro: [i32le(20), i32le(24), i32le(28)],
+        accel: [i32le(32), i32le(36), i32le(40)],
+        t: u32le(44),
+    });
     Some(ControllerState {
         buttons: u32::from_le_bytes([b[1], b[2], b[3], b[4]]),
         l2: b[5],
@@ -507,6 +579,7 @@ pub fn parse_pad_binary(b: &[u8]) -> Option<ControllerState> {
         ry: i16le(13),
         touch: (b[15] != 0).then(|| [u16le(16), u16le(18)]),
         turbo: 0,
+        motion,
     })
 }
 
@@ -534,6 +607,8 @@ pub enum ClientMsg {
     Keyboard(KeyboardInput),
     /// The page's microphone on or off.
     Mic(bool),
+    /// Instant replay on with this window (s), or off (0 or null).
+    Replay(Option<u64>),
 }
 
 /// Mic packets waiting at most: 100 × 10 ms.
@@ -576,6 +651,9 @@ pub fn parse_client_text(s: &str) -> Option<ClientMsg> {
     }
     if let Some(on) = v.get("mic").and_then(Value::as_bool) {
         return Some(ClientMsg::Mic(on));
+    }
+    if let Some(s) = v.get("replay_s") {
+        return Some(ClientMsg::Replay(s.as_u64()));
     }
     v.get("ping").map(|t| ClientMsg::Ping(t.clone()))
 }
@@ -631,11 +709,12 @@ impl StreamSink for WsSink {
             self.shared.set_phase(Phase::Streaming);
         }
         self.shared.frames.fetch_add(1, Ordering::Relaxed);
-        let flags = if is_keyframe(au) { FLAG_KEYFRAME } else { 0 };
-        let _ = self
-            .shared
-            .tx
-            .send(Out::Bin(Bytes::from(record(KIND_VIDEO, flags, t, au))));
+        let key = is_keyframe(au);
+        let flags = if key { FLAG_KEYFRAME } else { 0 };
+        let b = Bytes::from(record(KIND_VIDEO, flags, t, au));
+        self.shared
+            .replay_push(crate::rp_replay::KIND_VIDEO, t, key, &b);
+        let _ = self.shared.tx.send(Out::Bin(b));
         true
     }
 
@@ -654,10 +733,10 @@ impl StreamSink for WsSink {
         } else if frame.len() > 2 {
             // The frame index (u16 BE) first, then one Opus packet: the page needs only the packet.
             self.shared.audio_frames.fetch_add(1, Ordering::Relaxed);
-            let _ =
-                self.shared
-                    .tx
-                    .send(Out::Bin(Bytes::from(record(KIND_AUDIO, 0, t, &frame[2..]))));
+            let b = Bytes::from(record(KIND_AUDIO, 0, t, &frame[2..]));
+            self.shared
+                .replay_push(crate::rp_replay::KIND_AUDIO, t, false, &b);
+            let _ = self.shared.tx.send(Out::Bin(b));
         }
         true
     }
@@ -679,7 +758,7 @@ impl StreamSink for WsSink {
     }
 
     fn wants_keyframe(&mut self) -> bool {
-        self.shared.keyframe.swap(false, Ordering::Relaxed)
+        self.shared.keyframe.swap(false, Ordering::Relaxed) || self.shared.replay_wants_keyframe()
     }
 
     fn keyboard(&mut self, ev: KeyboardEvent) {
@@ -848,6 +927,7 @@ async fn serve_page(
                         Some(ClientMsg::Mic(on)) => {
                             shared.mic_send(if on { MicInput::On } else { MicInput::Off });
                         }
+                        Some(ClientMsg::Replay(s)) => shared.set_replay(s),
                         None => {}
                     }
                 }
@@ -942,6 +1022,17 @@ mod tests {
         assert!(parse_pad_binary(&b[..19]).is_none());
         b[0] = b'Q';
         assert!(parse_pad_binary(&b).is_none());
+        // With the controller's motion after it.
+        b[0] = PAD_TAG;
+        for v in [1500i32, -2, 3, 0, 1000, -7] {
+            b.extend_from_slice(&v.to_le_bytes());
+        }
+        b.extend_from_slice(&123_456u32.to_le_bytes());
+        let m = parse_pad_binary(&b).unwrap().motion.unwrap();
+        assert_eq!(m.gyro, [1500, -2, 3]);
+        assert_eq!(m.accel, [0, 1000, -7]);
+        assert_eq!(m.t, 123_456);
+        assert!(parse_pad_binary(&b[..47]).is_none());
     }
 
     #[test]
@@ -1007,6 +1098,49 @@ mod tests {
         assert!(origin_ok(&h));
         h.insert(header::ORIGIN, "https://example.com".parse().unwrap());
         assert!(!origin_ok(&h));
+    }
+
+    #[test]
+    fn instant_replay_keeps_the_stream_from_a_keyframe() {
+        let shared = Arc::new(Shared::new());
+        let (_tx, inrx) = mpsc::channel();
+        let mut sink = WsSink::new(shared.clone(), inrx);
+        assert!(sink.video(&[0, 0, 1, 0x67, 1], true));
+        assert!(sink.audio(&[0, 1], true));
+        // Off: nothing kept.
+        assert!(sink.video(&[0, 0, 1, 0x65, 1], false));
+        assert!(shared.replay_parts().is_none());
+        assert_eq!(shared.replay_s(), None);
+        // On (a page asks for 20 s: snapped to 15); a keyframe is asked for.
+        assert_eq!(
+            parse_client_text(r#"{"replay_s":20}"#),
+            Some(ClientMsg::Replay(Some(20)))
+        );
+        shared.set_replay(Some(20));
+        assert_eq!(shared.replay_s(), Some(15));
+        assert!(sink.wants_keyframe());
+        // A delta frame before the first keyframe is useless: not kept.
+        assert!(sink.video(&[0, 0, 1, 0x41, 1], false));
+        assert!(shared.replay_parts().is_none());
+        assert!(sink.video(&[0, 0, 1, 0x65, 2], false));
+        assert!(sink.audio(&[0, 7, 0xfc, 0xff], false));
+        let (vh, ah, frames) = shared.replay_parts().unwrap();
+        assert_eq!(vh, vec![0, 0, 1, 0x67, 1]);
+        assert_eq!(ah, Some(vec![0, 1]));
+        assert_eq!(frames.len(), 2);
+        assert!(frames[0].key);
+        assert_eq!(&frames[0].data[..], &[0, 0, 1, 0x65, 2]);
+        // The audio record keeps the Opus packet only, as the pages get it.
+        assert_eq!(&frames[1].data[..], &[0xfc, 0xff]);
+        let snap = crate::rp_replay::encode(&vh, ah.as_deref(), &frames);
+        assert!(snap.starts_with(b"PSRP1"));
+        // Off again.
+        assert_eq!(
+            parse_client_text(r#"{"replay_s":0}"#),
+            Some(ClientMsg::Replay(Some(0)))
+        );
+        shared.set_replay(Some(0));
+        assert!(shared.replay_parts().is_none());
     }
 
     #[test]

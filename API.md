@@ -154,12 +154,15 @@ Apps built into the firmware and home-screen folders are left out. Icons are kep
 |---|---|
 | `GET /api/ps4/volumes?addr=` | `{"ok":true,"volumes":[{"path":"/data","fs":"nullfs","total","free","writable":true,"device"}]}` (internal, USB, extended storage) |
 | `GET /api/ps4/temps?addr=` | `{"ok":true,"cpu":54,"soc":53}` (Celsius; `null` when the PS4 does not say) |
+| `GET /api/ps4/hw/info?addr=` | `{"ok":true,"model","cpus","memory","sdk_version","uptime_s"}`: the processor's name, its cores, memory in bytes, the system software as `0xMMmm0000` (9.00 is `0x09000000`) and seconds since it started, from the helper's sysctls; each `null` when the PS4 does not say. A helper from before this: 502 `unsupported`. Not tried on a PS4 yet |
 | `GET /api/ps4/apps/running?addr=` | `{"ok":true,"running":bool,"app_id":n}` |
 | `POST /api/ps4/apps/launch` `{"addr","title_id"}` | `{"ok":true,"app_id":n}`; the PS4 says no: 409 `refused` (`x-ps4-code`); 403 `experimental_off` until Settings › Experimental turns it on — **not safe yet** (2026-12-08: the system UI crashed after a launch) |
 | `POST /api/ps4/apps/stop` `{"addr"}` | `{"ok":true,"stopped":bool}`; 403 `experimental_off` until Settings › Experimental turns it on — **not safe yet** (the helper died in the call) |
 | `GET /api/settings/experimental` | `{"launch_games":bool}`: the owner's experimental switches (off by default), kept in `experimental.json` in the data folder |
 | `PUT /api/settings/experimental` `{"launch_games":bool}` | the same, after the change. The MCP server refuses this route: an agent cannot turn it on |
 | `POST /api/ps4/power` `{"addr","op":"reboot"\|"rest"\|"off"}` | `{"ok":true}` — rest tried on a PS4 Pro (9.00): it goes into rest mode; reboot and off not tried yet (a reboot ends the jailbreak) |
+| `POST /api/ps4/power/wake-login` `{"addr","ask_passcode"?}` | Wake & sign in without a stream: wakes the PS4 when it rests and opens a Remote Play control session as the paired user (that signs the user in), held a few seconds, then let go. `{"ok":true,"signed_in":true}`; the user has a login passcode and `ask_passcode` is not set: `{"ok":true,"signed_in":false,"passcode_needed":true}` (the PS4 waits at its passcode screen); with `ask_passcode`: `{"state":"passcode","id","retry","wait_s":180}`, answered below. Not paired for Remote Play: 409 `not_registered`; a stream with it runs: 409 `busy`; failed: 502 with `reason` `sign_in_failed`, `passcode_cancelled`, `passcode_too_many` or `passcode_timeout`. Long: it waits for the PS4 to boot (up to about a minute). Not tried on a PS4 yet |
+| `POST /api/ps4/power/wake-login/passcode` `{"id","passcode":"1234"}` or `{"id","cancel":true}` | The next step of that sign-in: the final answer, or `{"state":"passcode",…,"retry":true}` after a wrong one. Passed to the PS4, never kept or logged. The sign-in ended: 404 `passcode_expired`; not asked now: 409 `no_passcode_asked`; not four digits: 400 |
 
 An older helper answers these with 501 `unsupported`.
 
@@ -313,15 +316,16 @@ for; with no session running they answer 404 `no_session`.
 | `GET /api/ps4/rp/status?addr=` | `{"registered":bool,"nickname"?,"mac"?,"session":"idle"\|"starting"\|"streaming"\|"ending","session_id"?,"passcode"?,"code"?,"error"?}` (`error`: why the last session ended, when it was not our stop; `code`: the same as a word, below; `passcode`: true while the PS4 waits for the user's sign-in passcode) |
 | `POST /api/ps4/rp/forget` `{"addr"}`, `DELETE /api/ps4/rp/forget?addr=` | `{"ok":true,"forgotten":bool}` (a running session is stopped first) |
 | `POST /api/ps4/rp/wake` `{"addr"}` | `{"ok":true}`: a wake message (DDP on UDP 987) with the stored pairing; not paired: 409 `not_registered` |
-| `POST /api/ps4/rp/start` `{"addr","height":720\|1080,"fps":30\|60,"keyboard"?, "mic"?,"keep_alive_s"?,"wait_s"?,"join"?}` | `{"ok":true,"started":bool,"session":"starting"\|…,"session_id","playing","passcode","width","height","fps"}` (defaults 720 and 30; 1080 needs a PS4 Pro). `keyboard`: set the session up for typing into the PS4's on-screen keyboard. `keep_alive_s` (1-600): with no app page attached, the session ends that long after the last call to these routes, so a script that dies does not hold the PS4's one slot; left out, it runs until stopped. `wait_s` (0-60): answer once the picture comes, the PS4 asks for the passcode, or the start fails (502 `start_failed` with `code`). `join`: a session already running is answered as it is (`started: false`) instead of 409 `busy`. Not paired: 409 `not_registered`. A PS4 in rest mode is woken first. Failures later (the PS4 refused, its one Remote Play slot is still held) show in `status.error` and on the WebSocket |
+| `POST /api/ps4/rp/start` `{"addr","height":720\|1080,"fps":30\|60,"keyboard"?, "mic"?,"keep_alive_s"?,"wait_s"?,"join"?}` | `{"ok":true,"started":bool,"session":"starting"\|…,"session_id","playing","passcode","width","height","fps"}` (defaults 720 and 30; 1080 needs a PS4 Pro). `keyboard`: set the session up for typing into the PS4's on-screen keyboard. `keep_alive_s` (1-600): with no app page attached, the session ends that long after the last call to these routes, so a script that dies does not hold the PS4's one slot; left out, it runs until stopped. `wait_s` (0-60): answer once the picture comes, the PS4 asks for the passcode, or the start fails (502 `start_failed` with `code`). `join`: a session already running is answered as it is (`started: false`) instead of 409 `busy`. `replay_s` (15, 30 or 60; 0: off): instant replay keeps the last that many seconds of the stream (`GET /api/ps4/rp/replay`). Not paired: 409 `not_registered`. A PS4 in rest mode is woken first. Failures later (the PS4 refused, its one Remote Play slot is still held) show in `status.error` and on the WebSocket |
 | `POST /api/ps4/rp/stop` `{"addr","session"?}` | `{"ok":true,"stopped":bool}` (false: nothing was running) |
-| `GET /api/ps4/rp/session[?addr=]` | The running session (the newest when no `addr`): `{"addr","session":<id>,"phase","playing","attached","pages","passcode","passcode_retry","keyboard":{"enabled","open","text"},"width","height","fps","bitrate_kbps","started_at_ms","frames","audio_frames","stats","keep_alive_s","last_session"}`; nothing running: `{"addr":null,"session":null,"phase":"idle","last_session"}`. `last_session` is how the last one ended: `{"addr","session","started_at_ms","ended_at_ms","frames","audio_frames","code","error"}` |
+| `GET /api/ps4/rp/session[?addr=]` | The running session (the newest when no `addr`): `{"addr","session":<id>,"phase","playing","attached","pages","passcode","passcode_retry","keyboard":{"enabled","open","text"},"width","height","fps","bitrate_kbps","started_at_ms","frames","audio_frames","stats","keep_alive_s","replay_s","last_session"}`; nothing running: `{"addr":null,"session":null,"phase":"idle","last_session"}`. `last_session` is how the last one ended: `{"addr","session","started_at_ms","ended_at_ms","frames","audio_frames","code","error"}` |
 | `POST /api/ps4/rp/passcode` `{"addr","session"?,"digits"\|"cancel":true}` | `{"ok":true,"session"}`: the user's sign-in passcode (four digits) while the session says `passcode: true`; `cancel` ends the start. Passed to the PS4, never kept or logged. Not asked: 409 `no_passcode_asked`; not four digits: 400 `bad_request` |
 | `POST /api/ps4/rp/keyboard` `{"addr","session"?,"text"?,"accept"?,"reject"?}` | `{"ok":true,"session"}`: the whole text of the PS4's on-screen keyboard field, then Done (`accept`) or cancel (`reject`). A session started without `keyboard`: 409 `keyboard_not_enabled`; the keyboard not open: 409 `keyboard_closed` |
 | `POST /api/ps4/rp/settings` `{"addr","session"?,"keyframe"?}` | `{"ok":true,"session","keyframe"}`: ask the PS4 for a full picture. A new `height` or `fps`: 409 `restart_needed` (stop, then start again) |
 | `GET /api/ps4/rp/controller[?addr=]` | `{"addr","session","running","page","automation","sent":{"state","peak_l2","peak_r2"},"triggers_analog"}`: what the PS4's controller is sent: the app's (`page`), the held input (`automation`, null when none) and both merged (`sent`), each `{"buttons":[names],"l2","r2","left":[x,y],"right":[x,y],"touch"}`; `triggers_analog` false when only 0 or 255 ever came |
 | `GET /api/ps4/rp/frame?addr=&session=&format=png\|jpeg&max_width=&after=&json=1` | The picture now, from the app's Remote Play screen that attached last (it is asked over the WebSocket, below): the image with `X-Frame-Session`, `X-Frame-Width`, `X-Frame-Height`, `X-Frame-Id`, `X-Frame-Age-Ms` headers, or with `json=1` `{"addr","session","format","width","height","captured_at_ms","frame_at_ms","frame_age_ms","frame_id","engine_at_ms","image_base64"}`. `max_width` 16-7680 (0: the stream's size); `after`: a `frame_id`, wait up to 1.5 s for a newer one. With no page attached, the engine decodes the next keyframe itself when Go live's ffmpeg is installed; otherwise 409 `no_viewer`. One at a time (429 `busy`), five a second (429 `rate_limited`, `retry_ms`); no picture yet: 503 `no_picture`; nothing newer: 504 `no_newer_frame` |
 | `POST /api/ps4/rp/input` `{"addr","session","buttons":[names],"left":[x,y],"right":[x,y],"l2","r2","duration_ms"}` | `{"ok":true,"addr","session","hold","sent_at_ms","release_at_ms"}`: hold that controller state for `duration_ms` (1-5000, default 100), then let go. Names: `cross`, `circle`, `square`, `triangle`, `up`, `down`, `left`, `right`, `l1`, `r1`, `l3`, `r3`, `options`, `share`, `touchpad`, `ps`; sticks -1 to 1 (right and down positive), triggers 0 to 1. It is one more controller, merged with the app's (buttons add up, the stick pushed further and the harder trigger win), never in its place. A newer input replaces the held one. `session` is required |
+| `GET /api/ps4/rp/replay[?addr=]` | Instant replay: the last 15, 30 or 60 seconds of the running session as the PS4 sent them, for the app to save as a clip. Binary, integers big-endian: `"PSRP1"`, then records `[kind u8][t_us u64][len u32]` (kind 1 adds one byte: 1 for a keyframe) and the bytes: kind 0 the H.264 parameter sets, 3 the audio header (both first), 1 one access unit (from a keyframe on), 4 one Opus packet. Turned on with `replay_s` at start or `{"replay_s":n}` on the WebSocket; off, or nothing held yet: 404 `no_replay` |
 | `POST /api/ps4/rp/input/release` `{"addr"?,"session"?}` | `{"ok":true,"session"}`: let go of the held input at once (the app's controller is not touched) |
 | `POST /api/ps4/pad/press` `{"addr","buttons","left","right","l2","r2","duration_ms"}` or `{"addr","steps":[...],"gap_ms"?}`, `"user"?`, `"bind"?`, `"keep_s"?` | `{"ok":true,"slot","player","user","bound","new_pad","steps","took_ms","kept_s"}`: press on a virtual controller of the PS4's own (Players 4, 3, then 2), with no Remote Play session; the pad stays `keep_s` (default 15, at most 90) for the next press. Needs a helper with guest controllers: 501 `unsupported` otherwise; 409 `no_free_pad` when guests hold all three. `user` (an id) with `bind` asks the helper to seat it in that user; the console otherwise asks who uses it at the first PS press. Not tested on a PS4 yet |
 | `POST /api/ps4/pad/release` `{"addr"}` | `{"ok":true,"removed","slot"?}`: remove that controller at once |
@@ -353,9 +357,14 @@ The WebSocket, engine → app:
 App → engine: text `{"pad":{"buttons","l2","r2","lx","ly","rx","ry","touch":[x,y]|null}}`,
 `{"keyframe":true}`, `{"stop":true}`, `{"ping":t}`, `{"passcode":"1234"}` or
 `{"passcode_cancel":true}` (only while the PS4 asks), `{"keyboard_text":"…"}` (the whole text),
-`{"keyboard_accept":true}`, `{"keyboard_reject":true}`; or the pad as 20 binary bytes: `'P'`,
+`{"keyboard_accept":true}`, `{"keyboard_reject":true}`, `{"replay_s":15|30|60|0}` (instant replay
+on with that window, or off); or the pad as 20 binary bytes: `'P'`,
 buttons u32 LE, l2, r2 (0-255), lx, ly, rx, ry (i16 LE, down and right positive), touching (0/1),
-touch x, y (u16 LE, 0-1919 × 0-941). Buttons are the DualShock 4 bits: ✕ 1, ○ 2, □ 4, △ 8,
+touch x, y (u16 LE, 0-1919 × 0-941); or 48 bytes with the controller's motion after those 20: gyro
+x, y, z (i32 LE, mrad/s), accelerometer x, y, z (i32 LE, thousandths of g; a controller lying flat
+reads +1000 on y) and the reading's time (u32 LE, µs, any clock). The engine works out the
+orientation, and the PS4 gets the controller's motion instead of "held still and level" (the JSON
+pad takes the same as `"motion":{"gyro","accel","t"}`). Buttons are the DualShock 4 bits: ✕ 1, ○ 2, □ 4, △ 8,
 left 16, right 32, up 64, down 128, L1 256, R1 512, L3 1024, R3 2048, OPTIONS 4096, SHARE 8192,
 touch pad click 16384, PS 32768. A page that leaves only detaches (the last one to leave lets go
 of the pad); the session runs until stopped (or, started with `keep_alive_s`, until nobody used it
@@ -685,8 +694,9 @@ an account: it loads for the same account. Not tried on a PS4 yet.
 
 | Route | Answer |
 |---|---|
-| `GET /api/ps4/saves/auto` | `{"settings":{"enabled","dir","keep","interval_minutes","when_seen","consoles":[addr]},"dir","consoles":[{"addr","running","last_pass_ms","next_pass_ms","last":{"at_ms","backed_up":[{"title_id","folder","files","bytes"}],"unchanged","waiting":[{"title_id","why"}],"error"?,"reason"?},"games_known"}]}` |
-| `POST /api/ps4/saves/auto` `{"enabled"?,"dir"?,"keep"?,"interval_minutes"?,"when_seen"?,"consoles"?,"add_console"?,"remove_console"?}` | the same as `GET`; `keep` 1 to 50, `interval_minutes` 15 to 10080, `dir` absolute: else 400 `bad_request` |
+| `GET /api/ps4/saves/auto` | `{"settings":{"enabled","dir","keep","interval_minutes","when_seen","consoles":[addr],"server"?:{"source","folder"}},"dir","consoles":[{"addr","running","last_pass_ms","next_pass_ms","last":{"at_ms","backed_up":[{"title_id","folder","files","bytes","server"?:{"ok","files"?,"bytes"?,"error"?}}],"unchanged","waiting":[{"title_id","why"}],"error"?,"reason"?},"games_known"}]}` |
+| `POST /api/ps4/saves/auto` `{"enabled"?,"dir"?,"keep"?,"interval_minutes"?,"when_seen"?,"consoles"?,"add_console"?,"remove_console"?,"server"?}` | the same as `GET`; `keep` 1 to 50, `interval_minutes` 15 to 10080, `dir` absolute: else 400 `bad_request`. `server` `{"source","folder"}` (a saved server under `/api/sources`): each backup is also copied to `<folder>/<PS4>/<title id>/<date-time>-auto/` there, written under `.part` names, renamed into place and its size read back; a server that fails never fails the local backup (the game's `server.error` says why). `null`: this computer only. An unknown `source`: 400. Not tried on a PS4 yet |
+| `POST /api/ps4/saves/auto/server-test` `{"source","folder"}` | `{"ok":true,"folder"}`: the folder made and a small test file written, read back and removed there. Unknown server: 404; a server type that can't be written (NFS): 409 `unsupported`; sign-in refused: 502 `source_auth`; unreachable: 502 `source_unreachable` |
 | `POST /api/ps4/saves/auto/run` `{"addr"}` | 202 `{"started":true}`; one running for that PS4: 409 `busy` |
 | `GET /api/ps4/saves/backups?title_id=` | `{"dir","backups":[{"title_id","folder","created","auto","before_restore","console","users","files","bytes"}]}`, newest first |
 
@@ -736,6 +746,22 @@ sub-folders and 20 largest files, largest first. A walk never follows a symbolic
 or 32 folders deep (`partial`: `folder_limit`, `time_limit`; `note`: `too_deep`, `not_scanned`). One
 walk per PS4 (disk usage or the cleanup scan): the same start again joins it. A walk nobody asks
 about for a minute stops. Not tried on a PS4 yet.
+
+### Folder sizes
+
+| Route | Answer |
+|---|---|
+| `GET /api/ps4/folder-sizes?addr=&dir=` | `{"dir","self":Entry\|null,"children":{name:Entry},"queue"}`: the known sizes of `dir` and of the folders directly in it. `Entry` is `{"bytes","files","measured_at_ms","source":"measured"\|"space","partial"}` |
+| `POST /api/ps4/folder-sizes/measure` `{"addr","paths"?:[…],"dir"?}` | the queue: measure these folders, or every folder directly in `dir`; system folders are left out (none left: 400) |
+| `POST /api/ps4/folder-sizes/cancel` `{"addr"?}` | the queue: that PS4's folders taken off it, and the one measured now stopped (everyone's without `addr`) |
+| `GET /api/ps4/folder-sizes/queue` | `{"rev","running":{"addr","path"}\|null,"queued":[{"addr","path"}],"last_error"}`; `rev` changes whenever a known size does |
+
+A measure walks the folder as disk usage does (two lists at a time, 50,000 folders or 5 minutes at
+most: past that `partial`), one folder at a time for the whole engine. A "What takes space?" walk
+also leaves the sizes of its folder and the folders directly in it (`source: "space"`). Sizes are
+kept in `folder-sizes.json` in the data folder (2,000 folders a PS4, the oldest dropped first) with
+when each was measured: a change since is not seen until the folder is measured again. Not tried
+on a PS4 yet.
 
 ## Cleanup
 

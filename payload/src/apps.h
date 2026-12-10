@@ -24,6 +24,9 @@ int apps_volumes(uint8_t *out, size_t cap, size_t *out_len);
 int apps_power(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len);
 /* hw.temps {} -> {ok, cpu, soc} (Celsius, null when unknown). */
 int apps_temps(uint8_t *out, size_t cap, size_t *out_len);
+/* hw.info {} -> {ok, model, cpus, memory, sdk_version, uptime_s} from sysctl (null when the PS4
+ * does not say). Read-only; no Sony call. */
+int apps_hw_info(uint8_t *out, size_t cap, size_t *out_len);
 
 /* Helpers, host-tested. */
 int apps_json_str(const char *body, size_t len, const char *key, char *out, size_t cap);

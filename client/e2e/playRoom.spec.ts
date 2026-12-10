@@ -97,7 +97,7 @@ test("open your room, pass the controller to someone watching, take it back, clo
   await noHub(page);
   const eng = roomEngine();
   await mockEngine(page, eng.answer);
-  await openScreen(page, "/play?mode=together", "Remote Play");
+  await openScreen(page, "/play?mode=together", "Play");
 
   const panel = page.getByTestId("pt-panel");
   await expect(panel).toHaveAttribute("data-open", "0");
@@ -131,7 +131,7 @@ test("room settings: viewers, chat and the room's name go to the engine; Play ag
   await noHub(page);
   const eng = roomEngine();
   await mockEngine(page, eng.answer);
-  await openScreen(page, "/play?mode=together", "Remote Play");
+  await openScreen(page, "/play?mode=together", "Play");
   await page.getByTestId("room-open").click();
 
   await page.getByTestId("room-settings-toggle").click();
@@ -174,7 +174,7 @@ test("/rooms opens Play on its Rooms tab: public rooms, the Private tab, friends
     [FRIEND_LOBBY],
   );
   await mockEngine(page, roomEngine().answer);
-  await openScreen(page, "/rooms", "Remote Play");
+  await openScreen(page, "/rooms", "Play");
   await expect(page).toHaveURL(/\/play\?mode=rooms$/);
   // The stream stays mounted but hidden while Rooms shows.
   await expect(page.getByTestId("play-stream-area")).toBeHidden();

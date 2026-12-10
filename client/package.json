@@ -33,6 +33,7 @@
     "clsx": "^2.1.1",
     "lucide-react": "^1.86.0",
     "opus-decoder": "0.7.12",
+    "mediabunny": "1.66.5",
     "qrcode-generator": "2.0.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

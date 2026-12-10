@@ -63,12 +63,14 @@ test("What's new lists the releases under Help's tabs", async ({ page }) => {
   const { errors } = watchErrors(page);
   await mockEngine(page);
   await openScreen(page, "/faq", "Help");
-  await page.getByRole("navigation", { name: "Help" }).getByRole("link", { name: "What's new", exact: true }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "What's new", exact: true })).toBeVisible();
+  await page.getByRole("tab", { name: "What's new", exact: true }).click();
+  await expect(page.getByRole("tab", { name: "What's new", exact: true })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("main").locator("h3").first()).toBeVisible();
-  // The old address still lands here.
-  await page.goto("/#/whats-new");
-  await expect(page).toHaveURL(/#\/changelog$/);
+  // The old addresses still land here.
+  for (const old of ["/#/whats-new", "/#/changelog"]) {
+    await page.goto(old);
+    await expect(page).toHaveURL(/#\/faq\?tab=whats-new$/);
+  }
   expect(errors).toEqual([]);
 });
 
@@ -76,7 +78,7 @@ test("About shows the app's, the engine's and the helper's versions for the PS4 
   const { errors } = watchErrors(page);
   await seedConsole(page);
   await mockEngine(page);
-  await openScreen(page, "/about", "About");
+  await openScreen(page, "/about", "Help");
   const versions = page.locator("dl").first();
   await expect(versions.locator("dt", { hasText: "App version" })).toBeVisible();
   await expect(versions.locator("dd").filter({ hasText: VERSION }).first()).toBeVisible();
@@ -92,7 +94,7 @@ test("About with no PS4 and no engine says so", async ({ page }) => {
   const { errors, allow } = watchErrors(page);
   allow(FAILED_500);
   await mockEngine(page, (path) => (path === "/api/version" ? INTERNAL : undefined));
-  await openScreen(page, "/about", "About");
+  await openScreen(page, "/about", "Help");
   const versions = page.locator("dl").first();
   await expect(versions.getByText("Not answering")).toBeVisible();
   await expect(versions.getByText("No PS4 added yet.")).toBeVisible();
@@ -102,9 +104,9 @@ test("About with no PS4 and no engine says so", async ({ page }) => {
 test("About links to What's new and to Thanks", async ({ page }) => {
   const { errors } = watchErrors(page);
   await mockEngine(page);
-  await openScreen(page, "/about", "About");
+  await openScreen(page, "/about", "Help");
   await page.getByRole("link", { name: "What's new and updates" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "What's new", exact: true })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "What's new", exact: true })).toHaveAttribute("aria-selected", "true");
   await page.goBack();
   await page.getByRole("link", { name: "Thanks, and more ways to support" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Thank you", exact: true })).toBeVisible();

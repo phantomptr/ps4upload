@@ -4,6 +4,7 @@
  * all removes them all; See all opens the Notifications screen, which lists every one.
  */
 import { useEffect, useRef, useState } from "react";
+import { useBackDismiss } from "../lib/systemBack";
 import { Link, useNavigate } from "react-router";
 import { Bell, Trash2, X } from "lucide-react";
 import { useTr } from "../state/lang";
@@ -29,6 +30,8 @@ export function NotificationInbox() {
   const remove = useNotifications((s) => s.remove);
   const clear = useNotifications((s) => s.clear);
   const [open, setOpen] = useState(false);
+  // Android's Back closes the list first.
+  useBackDismiss(open, () => setOpen(false));
   const wrapper = useRef<HTMLDivElement | null>(null);
   const button = useRef<HTMLButtonElement | null>(null);
   const unread = unreadOf(entries);

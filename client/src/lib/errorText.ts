@@ -123,6 +123,15 @@ export function rpEndText(tr: Tr, code: string | null | undefined, error: string
   return error ? `${tr(key)}\n${tr("err_details", { details: error })}` : tr(key);
 }
 
+/** What ended a stream, under a "The stream ended." title: the app's sentence for the engine's
+ *  `code` (with the raw text on a details line), the raw text alone as details, or "" when
+ *  nothing is known. */
+export function rpEndReason(tr: Tr, code: string | null | undefined, error: string): string {
+  const key = code ? RP_END_KEYS[code] : undefined;
+  if (key) return error ? `${tr(key)}\n${tr("err_details", { details: error })}` : tr(key);
+  return error ? tr("err_details", { details: error }) : "";
+}
+
 /** AVA1 status codes (the `ava1` crate's `gen::ERR_*`) the helper refuses with. ERR_IO (12) is
  *  worded by the errno in its message when there is one. */
 const AVA1_KEYS: Readonly<Record<number, string>> = {

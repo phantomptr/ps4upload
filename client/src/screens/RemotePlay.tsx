@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type PointerEvent, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
-import { Camera, DoorOpen, Gamepad2, LayoutGrid, LogIn, MonitorPlay, Users, Keyboard, ListChecks, Loader2, Maximize, PictureInPicture2, Play, Power, Radio, Square, Trash2, Volume2, VolumeX, SlidersHorizontal, Mic, MicOff } from "lucide-react";
+import { Camera, DoorOpen, Gamepad2, LayoutGrid, LogIn, MonitorPlay, Users, ListChecks, Loader2, Maximize, PictureInPicture2, Play, Power, Radio, Square, Trash2, Volume2, VolumeX, Mic, MicOff, Settings2, Video } from "lucide-react";
 import {
   rpForget,
   rpRegister,
@@ -8,7 +8,6 @@ import {
   rpStatus,
   rpStop,
   rpWake,
-  type RpQuality,
   type RpStatus,
 } from "../api/remotePlay";
 import { Button } from "../components/Button";
@@ -16,34 +15,43 @@ import { Card, PageHeader } from "../components/Card";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { OverflowMenu } from "../components/OverflowMenu";
 import { SegmentedControl } from "../components/SegmentedControl";
-import { Toggle } from "../components/Toggle";
 import { pairedStep, RpSetupCard, setupDone, useSetup } from "../components/RpSetup";
 import { logAction } from "../lib/appLog";
 import { saveBinaryFile } from "../lib/desktop";
-import { remotePlayErrorText, rpEndText } from "../lib/errorText";
+import { remotePlayErrorText, rpEndReason } from "../lib/errorText";
 import { loadControllerPrefs, type ControllerPrefs } from "../lib/rpControllerPrefs";
 import type { RpStage } from "../lib/rpFrames";
 import { nextKeyboard, type RpKeyboardState } from "../lib/rpKeyboard";
-import { KEY_HELP } from "../lib/rpPad";
 import { RpStream, canDecodeVideo } from "../lib/rpStream";
+import type { KeyAction, PadState } from "../lib/rpPad";
+import { loadKeymap, saveKeymap } from "../lib/rpKeymap";
+import { ClipRecorder, MAX_CLIP_MS, canRecordClips, clipClock, clipName } from "../lib/rpClip";
 import { pressesPad, touchAt } from "../lib/rpTouch";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { canUseMic } from "../lib/rpMic";
-import { DEFAULT_PICTURE, loadPicture, pictureFilter, pictureFit, savePicture as savePictureSettings, type Fit, type PictureSettings } from "../lib/rpPicture";
+import { loadPicture, pictureFilter, pictureFit, savePicture as savePictureSettings, type PictureSettings } from "../lib/rpPicture";
 import { useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
 import { useTvMode } from "../state/tvMode";
+import { RpReplayControls } from "../components/RpReplayControls";
+import { loadReplayWindow } from "../lib/rpReplay";
 import { GoLivePanel } from "./GoLive";
 import { JoinAFriend } from "./Play/JoinAFriend";
 import { PlayTogetherPanel } from "./Play/PlayTogether";
 import { RoomsTab } from "./Play/RoomsTab";
-import { ControllerSetup, KeyboardBox, PairAttempts, PasscodeBox, StatusFailed } from "./RemotePlayParts";
+import { QUALITIES, SETTINGS_OPENER, SettingsDrawer, type PlaySettingsValues } from "./PlaySettings";
+import { KeyboardBox, PairAttempts, PasscodeBox, StatusFailed } from "./RemotePlayParts";
+import { StreamEndedCard } from "./StreamEndedCard";
+import { PsButton } from "./PsButton";
+import { TouchControls, useTouchFirst } from "./TouchControls";
 
-/** Remote Play's sound level, 0 to 1, kept between sessions. */
 /** The frame-rate unit, the same in every language. */
 const FPS_UNIT = "fps";
+/** The PS button's name on the button itself, as printed on the controller. */
+const PS_GLYPH = "PS";
 /** Whether sessions start with the microphone set up (voice chat). */
 const RP_MIC_KEY = "ps4upload.rp.mic.v1";
+/** Play's sound level, 0 to 1, kept between sessions. */
 const RP_VOLUME_KEY = "ps4upload.rp.volume.v1";
 
 const fieldClass =
@@ -51,12 +59,6 @@ const fieldClass =
 
 /** While a session runs, its status is read this often. */
 const STATUS_POLL_MS = 2000;
-
-const QUALITIES: ReadonlyArray<{ id: string; q: RpQuality; label: string }> = [
-  { id: "720_30", q: { height: 720, fps: 30 }, label: "rp_q_720_30" },
-  { id: "720_60", q: { height: 720, fps: 60 }, label: "rp_q_720_60" },
-  { id: "1080_60", q: { height: 1080, fps: 60 }, label: "rp_q_1080_60" },
-];
 
 /** Full screen for the whole app (TV mode asks for it with the press that starts the stream). */
 function askFullScreen(): void {
@@ -266,6 +268,33 @@ function RemotePlayView({ addr }: { addr: string }) {
   };
   const [confirmForget, setConfirmForget] = useState(false);
   const [playing, setPlaying] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  // The stream ended by itself: what ended it ("" when unknown), until the next start.
+  const [endedWhy, setEndedWhy] = useState<string | null>(null);
+  // Stop or Forget was pressed here: the stream's end is no surprise then.
+  const stopping = useRef(false);
+  // What Settings changes: kept on this computer, applied to the stream as they change.
+  const [prefs, setPrefs] = useState<ControllerPrefs>(loadControllerPrefs);
+  const [look, setLookState] = useState<PictureSettings>(loadPicture);
+  const setLook = (p: Partial<PictureSettings>) =>
+    setLookState((old) => {
+      const next = { ...old, ...p };
+      savePictureSettings(next);
+      return next;
+    });
+  const [volume, setVolumeState] = useState(() => {
+    const v = Number(safeGetItem(RP_VOLUME_KEY));
+    return Number.isFinite(v) && safeGetItem(RP_VOLUME_KEY) !== null ? Math.min(1, Math.max(0, v)) : 1;
+  });
+  const setVolume = (v: number) => {
+    setVolumeState(v);
+    safeSetItem(RP_VOLUME_KEY, String(v));
+  };
+  const [keymap, setKeymapState] = useState<Record<string, KeyAction>>(loadKeymap);
+  const setKeymap = (k: Record<string, KeyAction> | null) => {
+    saveKeymap(k);
+    setKeymapState(loadKeymap());
+  };
   const [tries, setTries] = useState(0);
 
   const load = useCallback(async () => {
@@ -336,10 +365,12 @@ function RemotePlayView({ addr }: { addr: string }) {
 
   const start = () => {
     if (tv) askFullScreen();
+    setEndedWhy(null);
+    stopping.current = false;
     return run("start", async () => {
       const q = QUALITIES.find((x) => x.id === quality)?.q ?? QUALITIES[0].q;
       logAction(`remote play: start ${q.height}p${q.fps}`);
-      await rpStart(addr, q, { mic: micWanted && canUseMic() });
+      await rpStart(addr, q, { mic: micWanted && canUseMic(), replayS: loadReplayWindow() });
       setPlaying(true);
       await load();
     });
@@ -347,12 +378,14 @@ function RemotePlayView({ addr }: { addr: string }) {
 
   const show = () => {
     if (tv) askFullScreen();
+    setEndedWhy(null);
     setPlaying(true);
   };
 
   const stop = () =>
     run("stop", async () => {
       logAction("remote play: stop");
+      stopping.current = true;
       await rpStop(addr);
       await load();
     });
@@ -368,6 +401,7 @@ function RemotePlayView({ addr }: { addr: string }) {
     run("forget", async () => {
       logAction("remote play: forget");
       setConfirmForget(false);
+      stopping.current = true;
       setPlaying(false);
       await rpForget(addr);
       await load();
@@ -377,9 +411,10 @@ function RemotePlayView({ addr }: { addr: string }) {
     (why?: string) => {
       setPlaying(false);
       if (tv && document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+      const byUser = stopping.current;
+      stopping.current = false;
       void load().then((s) => {
-        const raw = s?.error ?? why ?? "";
-        if (raw) setError(rpEndText(tr, s?.code, raw));
+        if (!byUser) setEndedWhy(rpEndReason(tr, s?.code, s?.error ?? why ?? ""));
       });
     },
     [load, tr, tv],
@@ -444,6 +479,20 @@ function RemotePlayView({ addr }: { addr: string }) {
   }
 
   const running = session !== "idle";
+  const settingsValues: PlaySettingsValues = {
+    quality,
+    onQuality: setQuality,
+    micWanted,
+    onMicWanted: setMicWanted,
+    volume,
+    onVolume: setVolume,
+    look,
+    onLook: setLook,
+    prefs,
+    onPrefs: setPrefs,
+    keymap,
+    onKeymap: setKeymap,
+  };
   return (
     <>
       <section className="flex flex-col gap-3" aria-label={tr("rp_paired_with", { name: status.nickname || tr("ps4_default_name") })}>
@@ -466,21 +515,18 @@ function RemotePlayView({ addr }: { addr: string }) {
               {tr("rp_stop")}
             </Button>
           )}
-          <label className="flex flex-col gap-1 text-xs font-medium">
-            <span>{tr("rp_quality")}</span>
-            <select
-              className="min-h-10 rounded-full border border-[var(--glass-edge)] bg-[var(--color-surface-raised)] px-4 text-sm"
-              value={quality}
-              disabled={running}
-              onChange={(e) => setQuality(e.target.value)}
+          {!playing && (
+            <Button
+              {...SETTINGS_OPENER}
+              variant="ghost"
+              onClick={() => setSettingsOpen((o) => !o)}
+              aria-expanded={settingsOpen}
+              data-testid="rp-settings-open"
             >
-              {QUALITIES.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {tr(x.label)}
-                </option>
-              ))}
-            </select>
-          </label>
+              <Settings2 className="h-4 w-4" aria-hidden />
+              {tr("rp_settings")}
+            </Button>
+          )}
           <Button variant="ghost" onClick={() => void wake()} disabled={busy !== ""}>
             <Power className="h-4 w-4" aria-hidden />
             {tr("rp_wake")}
@@ -505,23 +551,25 @@ function RemotePlayView({ addr }: { addr: string }) {
         <p className="text-xs text-[var(--color-muted)]">
           {tr("rp_paired_with", { name: status.nickname || tr("ps4_default_name") })} · {tr("rp_quality_note")}
         </p>
-        {canUseMic() && (
-          <div className="max-w-xl">
-            <Toggle
-              checked={micWanted}
-              onChange={setMicWanted}
-              disabled={running}
-              label={tr("rp_mic_setting")}
-              hint={tr("rp_mic_setting_hint")}
-              testId="rp-mic-setting"
-            />
-          </div>
-        )}
         {running && <p className="text-sm">{tr(status.passcode ? "rp_stage_passcode" : `rp_stage_${session}`)}</p>}
         {messages}
+        {endedWhy !== null && !running && <StreamEndedCard reason={endedWhy} busy={busy === "start"} onStart={() => void start()} />}
       </section>
       {playing ? (
-        <StreamView addr={addr} tv={tv} mic={micWanted && canUseMic()} onEnded={ended} onStop={() => void stop()} />
+        <StreamView
+          addr={addr}
+          tv={tv}
+          mic={micWanted && canUseMic()}
+          prefs={prefs}
+          keymap={keymap}
+          look={look}
+          volume={volume}
+          onVolume={setVolume}
+          settingsOpen={settingsOpen}
+          onSettings={() => setSettingsOpen((o) => !o)}
+          onEnded={ended}
+          onStop={() => void stop()}
+        />
       ) : (
         <div
           className="grid aspect-video w-full place-items-center rounded-[var(--radius-panel)] border border-[var(--glass-edge)] bg-black text-center text-sm text-white/70"
@@ -533,6 +581,7 @@ function RemotePlayView({ addr }: { addr: string }) {
           </span>
         </div>
       )}
+      <SettingsDrawer open={settingsOpen} onClose={() => setSettingsOpen(false)} running={running} values={settingsValues} />
     </>
   );
 }
@@ -541,6 +590,13 @@ function StreamView({
   addr,
   tv,
   mic,
+  prefs,
+  keymap,
+  look,
+  volume,
+  onVolume,
+  settingsOpen,
+  onSettings,
   onEnded,
   onStop,
 }: {
@@ -548,6 +604,14 @@ function StreamView({
   tv: boolean;
   /** The session was started with the microphone set up. */
   mic: boolean;
+  prefs: ControllerPrefs;
+  keymap: Record<string, KeyAction>;
+  look: PictureSettings;
+  volume: number;
+  onVolume: (v: number) => void;
+  /** Settings is open: the PS4 gets an idle pad meanwhile. */
+  settingsOpen: boolean;
+  onSettings: () => void;
   onEnded: (why?: string) => void;
   onStop: () => void;
 }) {
@@ -559,18 +623,84 @@ function StreamView({
   const [picture, setPicture] = useState(false);
   const [noSound, setNoSound] = useState(false);
   const [noVideo, setNoVideo] = useState(!canDecodeVideo());
-  const [help, setHelp] = useState(false);
-  const [setup, setSetup] = useState(false);
   const [passcode, setPasscode] = useState<{ retry: boolean; seq: number } | null>(null);
   const [keyboard, setKeyboard] = useState<RpKeyboardState | null>(null);
-  const [prefs, setPrefs] = useState<ControllerPrefs>(loadControllerPrefs);
   const [note, setNote] = useState("");
-  const [volume, setVolumeState] = useState(() => {
-    const v = Number(safeGetItem(RP_VOLUME_KEY));
-    return Number.isFinite(v) && safeGetItem(RP_VOLUME_KEY) !== null ? Math.min(1, Math.max(0, v)) : 1;
-  });
   const [fps, setFps] = useState(0);
-  const [pictureOpen, setPictureOpen] = useState(false);
+  // The on-screen controller (phones and tablets, or set on in Settings).
+  const touchFirst = useTouchFirst(prefs.touchControls);
+  const sendScreenPad = useCallback((p: PadState) => stream.current?.setScreenPad(p), []);
+  const pressPs = useCallback((down: boolean) => stream.current?.setPs(down), []);
+  // A clip being recorded on this computer (lib/rpClip.ts), and how long it has run.
+  const [canClip] = useState(canRecordClips);
+  const clipRef = useRef<ClipRecorder | null>(null);
+  const [clipAt, setClipAt] = useState<number | null>(null);
+  const [clipMs, setClipMs] = useState(0);
+  const [clipSaving, setClipSaving] = useState(false);
+  const saveClip = useCallback(
+    async (rec: ClipRecorder) => {
+      setClipSaving(true);
+      try {
+        const blob = await rec.stop();
+        if (!blob) {
+          setNote(tr("rp_clip_failed"));
+          return;
+        }
+        const where = await saveBinaryFile(clipName(rec.startedAt, rec.ext), tr("rp_save_clip_title"), blob);
+        if (where !== null) {
+          logAction("remote play: clip saved");
+          setNote(where ? tr("rp_clip_saved", { where }) : tr("rp_clip_ready"));
+        }
+      } catch {
+        setNote(tr("rp_clip_failed"));
+      } finally {
+        setClipSaving(false);
+      }
+    },
+    [tr],
+  );
+  const stopClip = useCallback(() => {
+    const rec = clipRef.current;
+    if (!rec) return;
+    clipRef.current = null;
+    setClipAt(null);
+    void saveClip(rec);
+  }, [saveClip]);
+  const toggleClip = () => {
+    if (clipRef.current) return stopClip();
+    setNote("");
+    const src = stream.current?.clipSource();
+    if (!src) {
+      setNote(tr("rp_clip_failed"));
+      return;
+    }
+    try {
+      const rec = new ClipRecorder(src);
+      clipRef.current = rec;
+      setClipMs(0);
+      setClipAt(rec.startedAt.getTime());
+      logAction("remote play: clip started");
+    } catch {
+      src.release();
+      setNote(tr("rp_clip_failed"));
+    }
+  };
+  // The running time; a clip this long stops and is saved on its own.
+  useEffect(() => {
+    if (clipAt === null) return;
+    const t = setInterval(() => {
+      const ms = Date.now() - clipAt;
+      setClipMs(ms);
+      if (ms >= MAX_CLIP_MS) stopClip();
+    }, 500);
+    return () => clearInterval(t);
+  }, [clipAt, stopClip]);
+  // The stream ended while recording: what was recorded is saved.
+  const stopClipRef = useRef(stopClip);
+  useEffect(() => {
+    stopClipRef.current = stopClip;
+  }, [stopClip]);
+  useEffect(() => () => stopClipRef.current(), []);
   const [micOn, setMicOn] = useState(false);
   const [micError, setMicError] = useState("");
   const toggleMic = async () => {
@@ -582,18 +712,10 @@ function StreamView({
       setMicError(e instanceof Error && e.name === "NotAllowedError" ? tr("rp_mic_denied") : tr("rp_mic_failed"));
     }
   };
-  const [look, setLookState] = useState<PictureSettings>(loadPicture);
-  const setLook = (p: Partial<PictureSettings>) =>
-    setLookState((old) => {
-      const next = { ...old, ...p };
-      savePictureSettings(next);
-      return next;
-    });
-  const setVolume = (v: number) => {
-    setVolumeState(v);
-    safeSetItem(RP_VOLUME_KEY, String(v));
-    stream.current?.setVolume(v);
-  };
+  const setVolume = onVolume;
+  useEffect(() => {
+    stream.current?.setVolume(volume);
+  }, [volume]);
   // The frame-rate readout, once a second while the picture shows.
   useEffect(() => {
     if (!picture) return;
@@ -625,6 +747,7 @@ function StreamView({
     });
     stream.current = s;
     s.setControllerPrefs(loadControllerPrefs());
+    s.setKeymap(loadKeymap());
     const saved = safeGetItem(RP_VOLUME_KEY);
     if (saved !== null && Number.isFinite(Number(saved))) s.setVolume(Number(saved));
     s.open();
@@ -637,6 +760,9 @@ function StreamView({
   useEffect(() => {
     stream.current?.setControllerPrefs(prefs);
   }, [prefs]);
+  useEffect(() => {
+    stream.current?.setKeymap(keymap);
+  }, [keymap]);
 
   // A box over the picture takes the keys: the game gets an idle pad meanwhile.
   useEffect(() => {
@@ -645,6 +771,9 @@ function StreamView({
   useEffect(() => {
     stream.current?.pauseInput("keyboard", keyboard !== null);
   }, [keyboard]);
+  useEffect(() => {
+    stream.current?.pauseInput("settings", settingsOpen);
+  }, [settingsOpen]);
 
   // TV mode: the stream takes the screen and the remote's keys from the start.
   useEffect(() => {
@@ -735,15 +864,40 @@ function StreamView({
         <Camera className="h-4 w-4" aria-hidden />
         {tr("rp_save_picture")}
       </Button>
+      <RpReplayControls addr={addr} setReplay={(s) => stream.current?.setReplay(s)} onNote={setNote} />
+      {canClip && (
+        <Button
+          onClick={toggleClip}
+          disabled={clipSaving || (!picture && stage !== "streaming")}
+          aria-pressed={clipAt !== null}
+          data-testid="rp-record"
+        >
+          {clipAt !== null ? <Square className="h-4 w-4" aria-hidden /> : <Video className="h-4 w-4" aria-hidden />}
+          {clipSaving ? tr("rp_clip_saving") : clipAt !== null ? tr("rp_record_stop") : tr("rp_record")}
+        </Button>
+      )}
+      {clipAt !== null && (
+        <span className="chip min-h-8 px-3 font-mono text-xs text-[var(--color-bad)]" role="status" data-testid="rp-recording">
+          {tr("rp_recording", { time: clipClock(clipMs) })}
+        </span>
+      )}
       {RpStream.canPictureInPicture() && (
         <Button onClick={pip} disabled={!picture}>
           <PictureInPicture2 className="h-4 w-4" aria-hidden />
           {tr("rp_pip")}
         </Button>
       )}
-      <Button onClick={() => setSetup((v) => !v)} aria-expanded={setup} data-testid="rp-controller">
-        <Gamepad2 className="h-4 w-4" aria-hidden />
-        {tr("rp_controller")}
+      <PsButton
+        onPress={pressPs}
+        label={tr("rp_ps_button")}
+        className="inline-flex min-h-10 items-center justify-center rounded-full border border-[var(--glass-edge)] bg-[var(--color-surface-raised)] px-4 text-sm font-semibold"
+        testId="rp-ps"
+      >
+        {PS_GLYPH}
+      </PsButton>
+      <Button {...SETTINGS_OPENER} onClick={onSettings} aria-expanded={settingsOpen} data-testid="rp-settings-open">
+        <Settings2 className="h-4 w-4" aria-hidden />
+        {tr("rp_settings")}
       </Button>
       {mic && (
         <Button onClick={() => void toggleMic()} aria-pressed={micOn} data-testid="rp-mic">
@@ -752,21 +906,13 @@ function StreamView({
         </Button>
       )}
       {micError && <span className="text-xs text-[var(--color-bad)]">{micError}</span>}
-      <Button onClick={() => setPictureOpen((v) => !v)} aria-expanded={pictureOpen} data-testid="rp-picture">
-        <SlidersHorizontal className="h-4 w-4" aria-hidden />
-        {tr("rp_picture_tools")}
-      </Button>
-      <Button onClick={() => setHelp((h) => !h)} aria-expanded={help}>
-        <Keyboard className="h-4 w-4" aria-hidden />
-        {tr("rp_keys")}
-      </Button>
       {tv && (
         <Button onClick={onStop}>
           <Square className="h-4 w-4" aria-hidden />
           {tr("rp_stop")}
         </Button>
       )}
-      <label className="inline-flex items-center gap-2 text-xs" title={tr("rp_volume")}>
+      <span className="inline-flex items-center gap-2 text-xs" title={tr("rp_volume")}>
         <button
           type="button"
           className="icon-orb-button h-8 w-8"
@@ -776,18 +922,7 @@ function StreamView({
         >
           {volume > 0 ? <Volume2 className="h-4 w-4" aria-hidden /> : <VolumeX className="h-4 w-4" aria-hidden />}
         </button>
-        <input
-          type="range"
-          min={0}
-          max={100}
-          step={5}
-          value={Math.round(volume * 100)}
-          onChange={(e) => setVolume(Number(e.target.value) / 100)}
-          aria-label={tr("rp_volume")}
-          className="w-24 accent-[var(--color-accent)]"
-          data-testid="rp-volume"
-        />
-      </label>
+      </span>
       {picture && (
         <span className="chip min-h-8 px-3 font-mono text-xs" data-testid="rp-fps" aria-label={tr("rp_fps_label", { fps })}>
           {`${fps} ${FPS_UNIT}`}
@@ -831,90 +966,14 @@ function StreamView({
                 {noVideo ? tr("rp_no_video") : tr(`rp_stage_${stage}`)}
               </div>
             )}
+            {touchFirst && !overlay && <TouchControls send={sendScreenPad} size={prefs.touchSize} opacity={prefs.touchOpacity} />}
             {overlay}
           </div>
           {controls}
           {note && <p className="whitespace-pre-line text-sm">{note}</p>}
           {noSound && <p className="text-sm text-[var(--color-warn)]">{tr("rp_no_sound")}</p>}
-          {setup && <ControllerSetup prefs={prefs} onChange={setPrefs} />}
-          {pictureOpen && <PicturePanel look={look} onChange={setLook} />}
-          {help && (
-            <div className="surface-panel max-w-md p-3 text-sm">
-              <p className="mb-2 text-[var(--color-muted)]">{tr("rp_keys_intro")}</p>
-              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-                {KEY_HELP.map((k) => (
-                  <div key={k.keys} className="contents">
-                    <dt>
-                      <kbd className="font-mono text-xs" dir="ltr">
-                        {k.keys}
-                      </kbd>
-                    </dt>
-                    <dd>{k.what.startsWith("rp_") ? tr(k.what) : k.what}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-          )}
         </div>
       </Card>
     </div>
   );
 }
-
-/** Remote Play's picture panel: how the picture fills its box, and brightness, contrast and colour. */
-function PicturePanel({ look, onChange }: { look: PictureSettings; onChange: (p: Partial<PictureSettings>) => void }) {
-  const tr = useTr();
-  const slider = (field: "brightness" | "contrast" | "saturation", label: string, min: number, max: number) => (
-    <label className="flex flex-col gap-1 text-xs font-medium">
-      <span className="flex justify-between">
-        {label}
-        <span className="font-mono text-[var(--color-muted)]">{look[field]}%</span>
-      </span>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={5}
-        value={look[field]}
-        onChange={(e) => onChange({ [field]: Number(e.target.value) } as Partial<PictureSettings>)}
-        className="accent-[var(--color-accent)]"
-      />
-    </label>
-  );
-  const fits: { id: Fit; key: string }[] = [
-    { id: "fit", key: "rp_fit_fit" },
-    { id: "fill", key: "rp_fit_fill" },
-    { id: "stretch", key: "rp_fit_stretch" },
-  ];
-  return (
-    <section className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-[var(--glass-edge)] p-3" data-testid="rp-picture-panel">
-      <div className="flex flex-col gap-1.5">
-        <span className="text-xs font-medium">{tr("rp_fit")}</span>
-        <div role="group" aria-label={tr("rp_fit")} className="flex flex-wrap gap-2">
-          {fits.map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              aria-pressed={look.fit === f.id}
-              onClick={() => onChange({ fit: f.id })}
-              className="chip min-h-8 px-3 text-xs"
-            >
-              {tr(f.key)}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="grid gap-3 sm:grid-cols-3">
-        {slider("brightness", tr("rp_picture_brightness"), 50, 150)}
-        {slider("contrast", tr("rp_picture_contrast"), 50, 150)}
-        {slider("saturation", tr("rp_picture_saturation"), 0, 200)}
-      </div>
-      <div>
-        <Button variant="ghost" onClick={() => onChange({ ...DEFAULT_PICTURE })}>
-          {tr("rp_picture_reset")}
-        </Button>
-      </div>
-    </section>
-  );
-}
-

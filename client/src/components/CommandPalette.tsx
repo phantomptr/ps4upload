@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useBackDismiss } from "../lib/systemBack";
 import { useNavigate } from "react-router";
 import { ArrowRight, Search } from "lucide-react";
 import { sendHelper } from "../api/engine";
@@ -43,14 +44,17 @@ const NAV_KEYWORDS: Record<string, string[]> = {
   "/payloads": ["elf", "bin", "send", "9021", "9090", "catalog", "update", "rollback", "release", "github"],
   "/sources": ["nas", "server", "smb", "share", "ftp", "sftp", "webdav", "network", "remote"],
   "/cheats": ["goldhen", "patch", "repository", "download"],
-  "/hardware": ["temperature", "temps", "health"],
+  "/hardware": ["temperature", "temps"],
+  "/connection?tab=health": ["health", "network", "speed test", "clock"],
+  "/volumes": ["usb", "drive", "eject", "extended storage"],
+  "/console-backup": ["backup", "reset", "restore"],
   "/users": ["account", "activate", "offline", "psn", "remote play"],
   "/processes": ["process", "kill", "task manager", "ports", "network"],
   "/bug-report": ["report", "problem", "issue"],
   "/mcp-api": ["mcp", "api", "agent", "automation"],
-  "/about": ["version", "license"],
+  "/faq?tab=about": ["version", "license"],
   "/thanks": ["support", "donate"],
-  "/changelog": ["changelog", "release notes", "version"],
+  "/faq?tab=whats-new": ["changelog", "release notes", "version"],
   "/settings?tab=app": ["check for updates", "update", "version", "release"],
 };
 
@@ -76,6 +80,7 @@ function useCommands(close: () => void): PaletteCommand[] {
       { to: "/library", key: "nav_library" },
       { to: "/go-live", key: "nav_go_live" },
       { to: "/more", key: "nav_more" },
+      { to: "/connection?tab=health", key: "connect_tab_health" },
       { to: "/settings?tab=app", key: "update_title" },
     ];
     const screens = [...ALL_NAV_ITEMS, ...HELP_ITEMS.filter((i) => i.to !== "/faq"), ...others].map(
@@ -202,6 +207,8 @@ function useCommands(close: () => void): PaletteCommand[] {
 export function CommandPalette() {
   const tr = useTr();
   const [open, setOpen] = useState(false);
+  // Android's Back closes the palette first.
+  useBackDismiss(open, () => setOpen(false));
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);

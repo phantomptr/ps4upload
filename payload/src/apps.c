@@ -21,6 +21,8 @@
 #include <string.h>
 #include <sys/mount.h>
 #include <sys/param.h>
+#include <sys/sysctl.h>
+#include <sys/time.h>
 #include <sys/ucred.h>
 #include <unistd.h>
 
@@ -239,6 +241,58 @@ int apps_power(const char *body, size_t len, uint8_t *out, size_t cap, size_t *o
     fprintf(stderr, "[power] %s: rc=0x%x\n", op, (unsigned)rc);
     if (rc == 0) return reply(out, cap, out_len, "{\"ok\":true}");
     return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"refused\",\"code\":\"0x%08x\"}", (unsigned)rc);
+}
+
+/* A sysctl string as JSON-safe text, or "" when it can't be read. */
+static void sysctl_text(const char *name, char *buf, size_t cap) {
+    size_t len = cap - 1, i;
+    if (sysctlbyname(name, buf, &len, NULL, 0) != 0) len = 0;
+    if (len >= cap) len = cap - 1;
+    buf[len] = 0;
+    for (i = 0; buf[i]; i++)
+        if (buf[i] == '"' || buf[i] == '\\' || (unsigned char)buf[i] < 0x20) buf[i] = ' ';
+}
+
+/* A numeric sysctl (an int or a 64-bit value, whichever size it answers with), or -1. */
+static long long sysctl_num(const char *name) {
+    union { int32_t i; int64_t l; } v;
+    size_t len = sizeof v;
+    memset(&v, 0, sizeof v);
+    if (sysctlbyname(name, &v, &len, NULL, 0) != 0) return -1;
+    return len == sizeof(int32_t) ? (long long)v.i : (long long)v.l;
+}
+
+/* hw.info {} -> {ok, model, cpus, memory, sdk_version, uptime_s}. Plain sysctls: the CPU's name,
+ * its cores, the memory in bytes, kern.sdk_version (the system software as 0xMMmm0000, e.g. 9.00
+ * is 0x09000000) and the seconds since it booted. Any that do not answer are null. */
+int apps_hw_info(uint8_t *out, size_t cap, size_t *out_len) {
+    char model[128], cpus[24], mem[24], sdk[24], up[24];
+    struct timeval boot;
+    size_t blen = sizeof boot;
+    long long n;
+    sysctl_text("hw.model", model, sizeof model);
+    n = sysctl_num("hw.ncpu");
+    if (n > 0) snprintf(cpus, sizeof cpus, "%lld", n);
+    else snprintf(cpus, sizeof cpus, "null");
+    n = sysctl_num("hw.physmem");
+    if (n > 0) snprintf(mem, sizeof mem, "%lld", n);
+    else snprintf(mem, sizeof mem, "null");
+    n = sysctl_num("kern.sdk_version");
+    if (n > 0) snprintf(sdk, sizeof sdk, "%lld", n);
+    else snprintf(sdk, sizeof sdk, "null");
+    if (sysctlbyname("kern.boottime", &boot, &blen, NULL, 0) == 0 && boot.tv_sec > 0) {
+        struct timeval now;
+        gettimeofday(&now, NULL);
+        snprintf(up, sizeof up, "%lld", (long long)(now.tv_sec - boot.tv_sec));
+    } else {
+        snprintf(up, sizeof up, "null");
+    }
+    PLOG(PLOG_DEBUG, PLOG_HELPER, "hw.info: model '%s' cpus %s mem %s sdk %s up %s", model, cpus, mem, sdk, up);
+    if (model[0])
+        return reply(out, cap, out_len, "{\"ok\":true,\"model\":\"%s\",\"cpus\":%s,\"memory\":%s,\"sdk_version\":%s,\"uptime_s\":%s}",
+                     model, cpus, mem, sdk, up);
+    return reply(out, cap, out_len, "{\"ok\":true,\"model\":null,\"cpus\":%s,\"memory\":%s,\"sdk_version\":%s,\"uptime_s\":%s}",
+                 cpus, mem, sdk, up);
 }
 
 /* hw.temps {} -> {ok, cpu, soc} in degrees Celsius (null when the PS4 does not say). Read-only. */

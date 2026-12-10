@@ -10,6 +10,8 @@ import {
   rpStatus,
   rpStop,
   rpWake,
+  wakeLogin,
+  wakeLoginPasscode,
 } from "./remotePlay";
 
 /** A fetch that records what it was asked and answers `status` with `body`. */
@@ -140,6 +142,32 @@ describe("remote play API", () => {
     const err = await failure(rpStart("ps4", { height: 720, fps: 30 }, { fetchImpl }));
     expect(err.status).toBe(409);
     expect(explainRemotePlayError(err).key).toBe("rp_err_not_registered");
+  });
+
+  it("wakes and signs in, asking for the passcode", async () => {
+    const ask = answering(200, '{"state":"passcode","id":"abc","retry":false,"wait_s":180}');
+    await expect(wakeLogin("ps4", { fetchImpl: ask.fetchImpl })).resolves.toEqual({
+      kind: "passcode",
+      id: "abc",
+      retry: false,
+      waitS: 180,
+    });
+    expect(ask.calls[0]).toEqual({
+      url: `${ENGINE_URL}/api/ps4/power/wake-login`,
+      method: "POST",
+      body: { addr: "ps4", ask_passcode: true },
+    });
+    const done = answering(200, '{"ok":true,"signed_in":true}');
+    await expect(wakeLoginPasscode("abc", { passcode: "1234" }, { fetchImpl: done.fetchImpl })).resolves.toEqual({
+      kind: "done",
+      signedIn: true,
+      passcodeNeeded: false,
+    });
+    expect(done.calls[0].body).toEqual({ id: "abc", passcode: "1234" });
+    const cancel = answering(502, '{"error":"cancelled","reason":"passcode_cancelled"}');
+    const err = await failure(wakeLoginPasscode("abc", { cancel: true }, { fetchImpl: cancel.fetchImpl }));
+    expect(err.reason).toBe("passcode_cancelled");
+    expect(cancel.calls[0].body).toEqual({ id: "abc", cancel: true });
   });
 
   it("the WebSocket address follows the engine's", () => {

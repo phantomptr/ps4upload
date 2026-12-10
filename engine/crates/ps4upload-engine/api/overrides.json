@@ -144,6 +144,11 @@
   "GET /api/ps4/cheats/available": {"summary": "The repositories' cheat files for each game installed on the PS4"},
   "GET /api/ps4/cleanup/scan/{id}": { "summary": "How a cleanup scan stands, and the leftovers once it is done" },
   "GET /api/ps4/disk-usage/{id}": { "summary": "How a disk usage walk stands, and its folders once it is done" },
+  "GET /api/ps4/folder-sizes": { "summary": "The known sizes of a PS4 folder and of the folders directly in it, with when each was measured" },
+  "GET /api/ps4/folder-sizes/queue": { "summary": "The folders waiting to be measured, and the one measured now" },
+  "POST /api/ps4/folder-sizes/measure": { "summary": "Measure these PS4 folders, or every folder directly in dir, one at a time" },
+  "POST /api/ps4/folder-sizes/cancel": { "summary": "Stop measuring a PS4's folders (everyone's without addr)" },
+  "GET /api/ps4/hw/info": { "summary": "The PS4's processor, cores, memory, system software and time since it started (helper sysctls)" },
   "GET /api/ps4/fs/download": {
    "summary": "Download a file from the PS4",
    "responses": { "200": { "description": "The file's bytes.", "content": { "application/octet-stream": { "schema": { "type": "string", "contentEncoding": "binary" } } } } }
@@ -172,6 +177,10 @@
   "GET /api/ps4/rp/pad-relay": { "summary": "WebSocket relay for a phone's app joining through this engine" },
   "GET /api/ps4/rp/pair/attempts": { "summary": "The last Remote Play pairing tries since the engine started (never a PIN or a key)" },
   "GET /api/ps4/rp/readiness": { "summary": "The signed-in PSN account id Remote Play pairing needs (through the helper)" },
+  "GET /api/ps4/rp/replay": {
+   "summary": "Instant replay: the last seconds of the running Remote Play session, for the app to save as a clip; 404 no_replay when off or nothing is held yet",
+   "responses": { "200": { "description": "\"PSRP1\" then [kind u8][t_us u64 BE][len u32 BE](key u8 for kind 1)[bytes] records: 0 video header, 3 audio header, 1 H.264 access unit, 4 Opus packet.", "content": { "application/octet-stream": { "schema": { "type": "string", "contentEncoding": "binary" } } } } }
+  },
   "GET /api/ps4/rp/session": { "summary": "The running Remote Play session: its id, stage, passcode request, keyboard and the last second of the stream" },
   "GET /api/ps4/rp/status": { "summary": "Whether Remote Play is paired with a PS4, and how its session stands" },
   "GET /api/ps4/rp/ws": { "summary": "WebSocket to the running Remote Play session: picture, sound and controller input" },
@@ -282,6 +291,8 @@
   "POST /api/ps4/pair": { "summary": "Pair with a helper this engine did not send, by the code on the TV" },
   "POST /api/ps4/payloads/send": { "summary": "Send a payload file from this computer to the PS4's loader" },
   "POST /api/ps4/power": { "summary": "Rest mode, reboot or power off" },
+  "POST /api/ps4/power/wake-login": { "summary": "Wake the PS4 and sign its paired user in, without a stream; with ask_passcode, a login passcode is asked for (state passcode, id)" },
+  "POST /api/ps4/power/wake-login/passcode": { "summary": "The user's login passcode (or cancel) for a held Wake & sign in" },
   "GET /api/ps4/process/list": { "summary": "The PS4's processes" },
   "POST /api/ps4/process/kill": { "summary": "Stop a process on the PS4 (never the helper, the kernel's or the home screen's)" },
   "GET /api/ps4/net/ports": { "summary": "The ports something on the PS4 holds" },
@@ -339,6 +350,7 @@
   "POST /api/ps4/rp/wake": { "summary": "Wake a paired PS4 from rest mode" },
   "POST /api/ps4/saves/auto": { "summary": "Set up the automatic save backups" },
   "POST /api/ps4/saves/auto/run": { "summary": "Back up a PS4's changed saves now" },
+  "POST /api/ps4/saves/auto/server-test": { "summary": "Whether save backups can be written to a folder on a saved server (a small test file written, read back and removed)" },
   "POST /api/ps4/saves/backup": { "summary": "Back up a title's saves to this computer" },
   "POST /api/ps4/saves/restore": { "summary": "Restore a title's saves from a backup" },
   "POST /api/ps4/search": { "summary": "Start a search for files and folders on the PS4 by name" },
