@@ -4,8 +4,18 @@
  * with a `kind` and `reason` the screens word for the user (lib/errorText.ts).
  */
 
+/** The engine's usual port. */
+const ENGINE_PORT = 19310;
+
+/** The port the desktop app's shell put its engine on: another one when something else has the
+ *  usual port (src-tauri/src/engine.rs, `page_script`). */
+export function localEnginePort(w: unknown): number {
+  const n = (w as { __PS4U_ENGINE_PORT__?: unknown } | undefined)?.__PS4U_ENGINE_PORT__;
+  return typeof n === "number" && Number.isInteger(n) && n > 0 && n < 65536 ? n : ENGINE_PORT;
+}
+
 /** The engine the desktop app starts on this computer. */
-export const LOCAL_ENGINE_URL = "http://127.0.0.1:19310";
+export const LOCAL_ENGINE_URL = `http://127.0.0.1:${localEnginePort(typeof window === "undefined" ? undefined : window)}`;
 
 /**
  * Where the engine is. A page the engine serves itself (the web UI) carries

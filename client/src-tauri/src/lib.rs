@@ -3,7 +3,8 @@
 //! Tauri commands of our own turn a file picked on a phone into a real path (`picked_files.rs`),
 //! keep the app running in the tray when asked (`tray.rs`), find, download and install updates
 //! (`updates.rs`, `self_install.rs`, `update_android.rs`) and, on a computer, restart the engine
-//! when it stops answering (`engine.rs`).
+//! when it stops answering (`engine.rs`) and keep the computer awake while a job runs
+//! (`keep_awake.rs`).
 //! Plugins: file dialogs (pick what to upload, where to save a download), file writes (only to a
 //! path the user picked in the save dialog: the dialog adds it to the fs scope), "Show in folder",
 //! system notifications (a job finished or failed while the app was in the background), and
@@ -14,6 +15,14 @@
 //! into the app as a library and serves on the same 127.0.0.1:19310 from a task of this process
 //! (`engine_mobile.rs`).
 
+#[cfg(target_os = "android")]
+mod android_bg;
+#[cfg(target_os = "android")]
+mod android_jni;
+// Work that goes on while the Android app is in the background.
+#[cfg(any(mobile, test))]
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+mod bg_activity;
 #[cfg(desktop)]
 mod engine;
 #[cfg(mobile)]
@@ -21,7 +30,12 @@ mod engine_mobile;
 mod engine_probe;
 mod open_links;
 mod opened_files;
+// Keep the computer awake while a job runs (desktop only).
+#[cfg(desktop)]
+mod keep_awake;
 mod picked_files;
+#[cfg(target_os = "linux")]
+mod quit_signals;
 mod self_install;
 mod shell_error;
 #[cfg(test)]
@@ -31,6 +45,9 @@ mod update_fetch;
 mod update_files;
 mod update_signature;
 mod updates;
+// The window opens at the size and place it was left (desktop only).
+#[cfg(desktop)]
+mod window_state;
 // Keep running in the background: minimize or close to the tray (desktop only).
 #[cfg(desktop)]
 mod tray;
@@ -97,8 +114,65 @@ macro_rules! commands {
     };
 }
 
+/// The main window, from tauri.conf.json (`"create": false` there leaves it to this). Hidden on a
+/// computer until window_state has put it where it was left.
+fn build_main(app: &tauri::AppHandle) -> tauri::Result<()> {
+    let Some(config) = app.config().app.windows.iter().find(|w| w.label == "main") else {
+        return Ok(());
+    };
+    #[cfg_attr(mobile, allow(unused_mut))]
+    let mut config = config.clone();
+    #[cfg(desktop)]
+    {
+        config.visible = false;
+    }
+    let builder = tauri::WebviewWindowBuilder::from_config(app, &config)?;
+    // Linux's web view refuses a page's microphone (Remote Play, a Play room) unless the app
+    // answers for it; the other systems ask the person themselves.
+    #[cfg(target_os = "linux")]
+    let builder = builder.on_permission_request(|_, kind| match kind {
+        tauri::webview::PermissionKind::Microphone => tauri::webview::PermissionResponse::Allow,
+        _ => tauri::webview::PermissionResponse::Default,
+    });
+    builder.build()?;
+    Ok(())
+}
+
+/// The first time, or when its old place is gone: the middle of the screen, made to fit a small
+/// one.
+#[cfg(desktop)]
+fn center_main(app: &tauri::AppHandle) {
+    use tauri::Manager;
+    let Some(win) = app.get_webview_window("main") else {
+        return;
+    };
+    let monitor = win
+        .current_monitor()
+        .ok()
+        .flatten()
+        .or_else(|| win.primary_monitor().ok().flatten());
+    if let (Some(monitor), Ok(size)) = (monitor, win.outer_size()) {
+        let max_w = (monitor.size().width as f64 * 0.95) as u32;
+        let max_h = (monitor.size().height as f64 * 0.90) as u32;
+        if size.width > max_w || size.height > max_h {
+            let _ = win.set_size(tauri::PhysicalSize::new(
+                size.width.min(max_w),
+                size.height.min(max_h),
+            ));
+        }
+    }
+    let _ = win.center();
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // A white window on several Linux graphics stacks: WebKitGTK's DMABUF renderer. The zip's
+    // PS4Upload.sh turns it off; this covers the AppImage, .deb and .rpm started without it. A
+    // value set by hand wins. Before anything else starts a thread or the web view.
+    #[cfg(target_os = "linux")]
+    if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
+        std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+    }
     // Started by an update (Windows portable): the old version is still on its way out. Wait for
     // it before anything else, or its single-instance lock sends this launch away and its engine
     // still holds the port.
@@ -108,6 +182,10 @@ pub fn run() {
     // under this launch (`update_wait_for_install` then starts the new one).
     #[cfg(desktop)]
     self_install::note_program();
+
+    // Where the engine will listen, before the page that has to know is made.
+    #[cfg(desktop)]
+    engine::choose_port();
 
     let builder = tauri::Builder::default();
     // Single instance first, before any window or the engine: a second launch (another
@@ -133,15 +211,37 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init());
     #[cfg(desktop)]
-    let builder = builder.invoke_handler(commands![engine::engine_restart]);
+    let builder = builder.plugin(
+        tauri::plugin::Builder::<tauri::Wry>::new("engine-port")
+            .js_init_script(engine::page_script())
+            .build(),
+    );
+    #[cfg(desktop)]
+    let builder = builder.invoke_handler(commands![
+        engine::engine_restart,
+        keep_awake::keep_awake,
+        keep_awake::keep_awake_supported
+    ]);
     #[cfg(mobile)]
-    let builder = builder.invoke_handler(commands![app_update_platform]);
+    let builder = builder.invoke_handler(commands![
+        app_update_platform,
+        bg_activity::bg_work_hold,
+        bg_activity::bg_strings
+    ]);
     let app = builder
         .on_window_event(|_window, _event| {
             #[cfg(desktop)]
             tray::on_window_event(_window, _event);
+            #[cfg(desktop)]
+            window_state::on_window_event(_window, _event);
         })
         .setup(|_app| {
+            build_main(_app.handle())?;
+            #[cfg(desktop)]
+            window_state::place_main(_app.handle(), center_main);
+            // SIGTERM and Ctrl+C quit as Quit does, so the web view does not crash.
+            #[cfg(target_os = "linux")]
+            quit_signals::spawn(_app.handle().clone());
             // A package this launch was asked to open (Windows and Linux pass it as an argument;
             // macOS sends RunEvent::Opened below). The page takes it when it loads.
             #[cfg(desktop)]
@@ -200,7 +300,7 @@ pub fn run() {
                         Ok(()) => eprintln!(
                             "[tauri] engine ready at http://{}:{}",
                             engine::ENGINE_HOST,
-                            engine::ENGINE_PORT
+                            engine::port()
                         ),
                         Err(e) => eprintln!("[tauri] engine not started: {e}"),
                     }
@@ -239,6 +339,8 @@ pub fn run() {
         if let tauri::RunEvent::Exit = event {
             #[cfg(desktop)]
             {
+                window_state::flush();
+                keep_awake::release_on_exit();
                 // Bounded: a stop that waits for an engine still starting must not hold the quit,
                 // and an update waiting for it. An engine left then ends with this process, whose
                 // end closes its input.

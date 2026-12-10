@@ -2,8 +2,12 @@
 //! when the app exits. The same lifecycle as PS5Upload's shell, trimmed to the essentials.
 //!
 //! The engine listens on 127.0.0.1:19310 (PS5Upload's is 19113, so both can run on one computer).
-//! An engine already answering there is used as it is and never stopped by this app: one the
-//! developer runs from `make engine`, say.
+//! An engine of this version already answering there is used as it is and never stopped by this
+//! app: one the developer runs from `make engine`, say. Anything else on that port (another
+//! program, an engine of another version) is left alone too: this app's engine then goes on a
+//! port of its own from [`SPARE_PORTS`], which the page is told ([`page_script`]).
+//!
+//! An engine that ends by itself is started again ([`watch`]).
 
 use std::path::PathBuf;
 use std::sync::OnceLock;
@@ -13,8 +17,8 @@ use tokio::process::{Child, Command};
 use tokio::sync::Mutex;
 use tokio::time::{sleep, timeout, Instant};
 
-use crate::engine_probe::READINESS_PROBE;
-pub use crate::engine_probe::{probe, ENGINE_HOST, ENGINE_PORT};
+pub use crate::engine_probe::ENGINE_HOST;
+use crate::engine_probe::{version_on, ENGINE_PORT, READINESS_PROBE};
 
 const READINESS_TIMEOUT: Duration = Duration::from_secs(30);
 const READINESS_POLL: Duration = Duration::from_millis(200);
@@ -25,6 +29,21 @@ const SHUTDOWN_EOF_GRACE: Duration = Duration::from_secs(2);
 const ENGINE_FILE: &str = "ps4upload-engine.exe";
 #[cfg(not(windows))]
 const ENGINE_FILE: &str = "ps4upload-engine";
+
+/// Tried in order when 19310 is taken. PS4Upload's own block (engine lib.rs, DEFAULT_PORT), and
+/// what the page may connect to (tauri.conf.json, `connect-src`).
+const SPARE_PORTS: std::ops::RangeInclusive<u16> = 19314..=19319;
+/// An engine that ended by itself is started again this many times in [`RESTART_WINDOW`]: one
+/// that cannot stay up is left for the page's Restart button.
+const MAX_RESTARTS: usize = 3;
+const RESTART_WINDOW: Duration = Duration::from_secs(10 * 60);
+const WATCH_EVERY: Duration = Duration::from_secs(2);
+
+/// The engine's version when it is this app's: they are released together.
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// Where the engine listens this run: chosen once, before the window opens.
+static PORT: OnceLock<u16> = OnceLock::new();
 
 /// The engine this app started, if any.
 static CHILD: Mutex<Option<Child>> = Mutex::const_new(None);
@@ -64,6 +83,52 @@ pub fn find_engine_binary() -> Option<PathBuf> {
     None
 }
 
+/// The engine's port.
+pub fn port() -> u16 {
+    PORT.get().copied().unwrap_or(ENGINE_PORT)
+}
+
+/// Choose the engine's port, before the window (whose page is told of it) opens.
+pub fn choose_port() {
+    let port = tauri::async_runtime::block_on(pick_port(
+        ENGINE_PORT,
+        SPARE_PORTS,
+        |p| std::net::TcpListener::bind((ENGINE_HOST, p)).is_ok(),
+        |p| async move { version_on(p).await.as_deref() == Some(VERSION) },
+    ));
+    if port != ENGINE_PORT {
+        eprintln!("[engine] port {ENGINE_PORT} is taken: using {port}");
+    }
+    let _ = PORT.set(port);
+}
+
+/// The usual port when it is free or an engine this app can use has it; else the first spare
+/// one that is free or has such an engine; else the usual one, where the start then says what
+/// is wrong.
+async fn pick_port<F, O, R>(
+    usual: u16,
+    spare: std::ops::RangeInclusive<u16>,
+    free: F,
+    ours: O,
+) -> u16
+where
+    F: Fn(u16) -> bool,
+    O: Fn(u16) -> R,
+    R: std::future::Future<Output = bool>,
+{
+    for p in std::iter::once(usual).chain(spare) {
+        if free(p) || ours(p).await {
+            return p;
+        }
+    }
+    usual
+}
+
+/// Tells the page where the engine is (api/engine.ts), before any of its own scripts run.
+pub fn page_script() -> String {
+    format!("window.__PS4U_ENGINE_PORT__ = {};", port())
+}
+
 /// Start the engine and wait until it answers. Idempotent: an engine already answering (ours
 /// or not) is used as it is.
 ///
@@ -73,9 +138,12 @@ pub fn find_engine_binary() -> Option<PathBuf> {
 pub async fn start(helper_elf: Option<PathBuf>) -> Result<(), String> {
     let _ = HELPER_ELF.set(helper_elf.clone());
     let mut guard = CHILD.lock().await;
-    if probe().await {
+    if version_on(port()).await.as_deref() == Some(VERSION) {
         if guard.is_none() {
-            eprintln!("[engine] using the engine already answering on {ENGINE_HOST}:{ENGINE_PORT}");
+            eprintln!(
+                "[engine] using the engine already answering on {ENGINE_HOST}:{}",
+                port()
+            );
         }
         return Ok(());
     }
@@ -96,7 +164,7 @@ pub async fn start(helper_elf: Option<PathBuf>) -> Result<(), String> {
         // holding the port.
         .stdin(std::process::Stdio::piped())
         .env("PS4UPLOAD_PARENT_WATCH", "1")
-        .env("PS4UPLOAD_ENGINE_PORT", ENGINE_PORT.to_string())
+        .env("PS4UPLOAD_ENGINE_PORT", port().to_string())
         .env("RUST_BACKTRACE", "1")
         // The graceful path: the child is killed when its handle drops.
         .kill_on_drop(true);
@@ -119,8 +187,10 @@ pub async fn start(helper_elf: Option<PathBuf>) -> Result<(), String> {
 
     let deadline = Instant::now() + READINESS_TIMEOUT;
     loop {
-        if probe().await {
+        // Our own, whatever version it says (a developer's build beside an older app).
+        if version_on(port()).await.is_some() {
             *guard = Some(child);
+            watch();
             return Ok(());
         }
         if let Ok(Some(status)) = child.try_wait() {
@@ -135,6 +205,56 @@ pub async fn start(helper_elf: Option<PathBuf>) -> Result<(), String> {
             ));
         }
         sleep(READINESS_POLL).await;
+    }
+}
+
+/// Start the engine again when it ends by itself (a crash, the system out of memory): without
+/// it the app showed an engine that does not answer until someone pressed Restart.
+fn watch() {
+    static WATCHING: OnceLock<()> = OnceLock::new();
+    if WATCHING.set(()).is_err() {
+        return;
+    }
+    tauri::async_runtime::spawn(async {
+        let mut restarts = Restarts::default();
+        loop {
+            sleep(WATCH_EVERY).await;
+            let ended = {
+                let mut guard = CHILD.lock().await;
+                match guard.as_mut().map(Child::try_wait) {
+                    Some(Ok(Some(status))) => {
+                        // Gone and reaped: nothing left to stop.
+                        *guard = None;
+                        Some(status)
+                    }
+                    _ => None,
+                }
+            };
+            let Some(status) = ended else { continue };
+            if !restarts.allow(Instant::now()) {
+                eprintln!("[engine] ended by itself ({status}), again: not started this time");
+                continue;
+            }
+            eprintln!("[engine] ended by itself ({status}): starting it again");
+            if let Err(e) = start(HELPER_ELF.get().cloned().flatten()).await {
+                eprintln!("[engine] not started again: {e}");
+            }
+        }
+    });
+}
+
+/// The latest restarts, for the limit on them.
+#[derive(Default)]
+struct Restarts(Vec<Instant>);
+
+impl Restarts {
+    fn allow(&mut self, now: Instant) -> bool {
+        self.0.retain(|t| now.duration_since(*t) < RESTART_WINDOW);
+        if self.0.len() >= MAX_RESTARTS {
+            return false;
+        }
+        self.0.push(now);
+        true
     }
 }
 
@@ -163,4 +283,69 @@ pub async fn restart() -> Result<(), String> {
 pub async fn engine_restart() -> Result<(), String> {
     eprintln!("[engine] restart asked from the page");
     restart().await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    async fn pick(free: &[u16], ours: &[u16]) -> u16 {
+        pick_port(
+            19310,
+            SPARE_PORTS,
+            |p| free.contains(&p),
+            |p| std::future::ready(ours.contains(&p)),
+        )
+        .await
+    }
+
+    #[tokio::test]
+    async fn the_engine_moves_to_a_free_port_when_another_program_has_its_own() {
+        assert_eq!(pick(&[19310, 19314], &[]).await, 19310);
+        assert_eq!(pick(&[19314, 19315], &[]).await, 19314);
+        assert_eq!(pick(&[19316], &[]).await, 19316);
+        // Nothing free: the usual one, and the start says why it fails.
+        assert_eq!(pick(&[], &[]).await, 19310);
+    }
+
+    #[tokio::test]
+    async fn an_engine_of_this_version_already_there_is_used() {
+        assert_eq!(pick(&[19314], &[19310]).await, 19310);
+        assert_eq!(pick(&[19315], &[19314]).await, 19314);
+    }
+
+    #[test]
+    fn the_page_may_connect_to_every_port_the_engine_can_be_on() {
+        let conf: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        for key in ["csp", "devCsp"] {
+            let csp = conf["app"]["security"][key].as_str().unwrap();
+            for (directive, schemes) in
+                [("connect-src", &["http", "ws"][..]), ("img-src", &["http"])]
+            {
+                let list = csp
+                    .split(';')
+                    .find(|d| d.trim().starts_with(directive))
+                    .unwrap();
+                for p in std::iter::once(ENGINE_PORT).chain(SPARE_PORTS) {
+                    for scheme in schemes {
+                        let source = format!("{scheme}://127.0.0.1:{p}");
+                        assert!(
+                            list.split_whitespace().any(|s| s == source),
+                            "{key}: {source}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn an_engine_that_cannot_stay_up_is_not_started_for_ever() {
+        let mut r = Restarts::default();
+        let t = Instant::now();
+        assert!((0..MAX_RESTARTS).all(|_| r.allow(t)));
+        assert!(!r.allow(t));
+        assert!(r.allow(t + RESTART_WINDOW));
+    }
 }
