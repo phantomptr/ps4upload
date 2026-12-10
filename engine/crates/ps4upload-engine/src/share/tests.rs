@@ -1209,3 +1209,36 @@ async fn a_file_that_got_shorter_on_the_ps4_ends_the_receive_plainly() {
     );
     let _ = std::fs::remove_dir_all(&dest);
 }
+
+/// A hub that takes the connection and never says anything: Cancel is heard all the same.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn cancel_is_heard_while_a_link_is_being_opened() {
+    let quiet = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let hub = quiet.local_addr().unwrap();
+    let link = format!("https://x/share/#room=AbCdEfGhIjKlMnOpQrStUv&fp=AA&hub={hub}");
+    let (s, v) = body(receive_open(Json(ShareOpenBody { link, name: None })).await).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let id = v["id"].as_str().unwrap().to_string();
+    // It is connected, and waits.
+    let _held = quiet.accept().await.unwrap();
+    let _ = receive_cancel(P(id.clone())).await;
+    let mut state = Value::Null;
+    for _ in 0..100 {
+        state = body(receive_get(P(id.clone())).await).await.1["state"].clone();
+        if state == "cancelled" {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert_eq!(state, "cancelled");
+}
+
+/// After a connection to the computer the link names, the home network's address (anyone's, on
+/// another network) is not tried.
+#[tokio::test]
+async fn a_proven_connection_is_never_taken_up_at_the_home_networks_address() {
+    let link =
+        client::parse_link("http://192.168.1.10:19123/share#room=AbCdEfGhIjKlMnOpQrStUv").unwrap();
+    let e = connect_any(&link, false).await.err();
+    assert_eq!(e.as_deref(), Some("The link can't be opened."));
+}

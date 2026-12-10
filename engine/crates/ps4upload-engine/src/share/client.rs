@@ -34,6 +34,9 @@ const STUN_WAIT: Duration = Duration::from_millis(1500);
 const MSG_MAX: usize = super::wire::PIECE + 64 * 1024;
 /// Whole messages from the channel waiting for the session (a slow disk holds the driver here).
 const TO_SESSION: usize = 32;
+/// Somebody else answered the link.
+pub(crate) const WRONG_CERTIFICATE: &str =
+    "The connection was refused: the sender's certificate isn't the one in the link.";
 
 /// What a Share link says. None of it is secret: the room only lets someone ask, the sender
 /// still allows each friend.
@@ -409,10 +412,7 @@ pub(crate) async fn connect_rtc(link: &ShareLink) -> Result<RtcLink, String> {
             "together",
             "share: the answer's fingerprint is not the link's"
         );
-        return Err(
-            "The connection was refused: the sender's certificate isn't the one in the link."
-                .into(),
-        );
+        return Err(WRONG_CERTIFICATE.into());
     }
     let ans = SdpAnswer::from_sdp_string(&answer).map_err(|_| "a bad answer".to_string())?;
     rtc.sdp_api()
