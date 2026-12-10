@@ -6,6 +6,18 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Updates and dates.** Settings › Updates can offer a skipped version again; closing the
+  "helper is out of date" prompt is remembered for that PS4 and helper version after a restart;
+  dates and times follow the app's language instead of the computer's.
+- **Engine not answering.** The red banner no longer shows while the app is still starting or
+  after one slow answer, and the desktop app has a Restart engine button next to Check again.
+- **The bell keeps its notifications** between starts: jobs that ended, a newer version, a PS4
+  helper that doesn't match the app. Remove one, Clear all, or open See all; Settings ›
+  Notifications sets how many days they are kept (30 unless you change it).
+- **Messages in the corner** wait their turn: at most three show at once and none is lost; a
+  failed job's message stays a little longer than a finished one's.
+- **Rest mode, restart and turn off** no longer say "connection lost" when they worked: the PS4
+  closes the connection as it goes.
 - **Windows and messages like PS5Upload's.** Every window has a close button in its title bar,
   and What's new after an update lists every release since the version you last used, with View
   on GitHub and the full changelog.

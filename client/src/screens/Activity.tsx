@@ -18,6 +18,7 @@ import { useActivity } from "../state/activity";
 import { MissedSchedules, StatsCard } from "./ActivityParts";
 import { useConsolesStore } from "../state/consoles";
 import { useLangStore, useTr } from "../state/lang";
+import { formatDate } from "../lib/formatDate";
 
 const selectClass =
   "min-h-10 rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm";
@@ -145,13 +146,7 @@ export function Row({ entry }: { entry: ActivityEntry }) {
   const ps4 = entry.addr
     ? consoles.find((c) => c.addr === entry.addr)?.name || entry.addr
     : undefined;
-  const when = (() => {
-    try {
-      return new Date(entry.startedAt).toLocaleString(lang, { dateStyle: "medium", timeStyle: "short" });
-    } catch {
-      return new Date(entry.startedAt).toLocaleString();
-    }
-  })();
+  const when = formatDate(entry.startedAt, "datetime", lang);
   const took = entry.endedAt !== null ? (entry.endedAt - entry.startedAt) / 1000 : null;
   const size = entry.totalBytes || entry.bytes;
   const Icon = entry.outcome === "done" ? CheckCircle2 : entry.outcome === "failed" ? XCircle : CircleSlash;

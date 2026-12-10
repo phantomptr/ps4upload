@@ -2761,6 +2761,19 @@ const vi: Translations = {
   whats_new_since: "Có gì mới kể từ v{version}",
   whats_new_full_changelog: "Toàn bộ nhật ký thay đổi trên GitHub",
   whats_new_view_github: "Xem trên GitHub",
+  notif_new: "Mới",
+  notif_open: "Mở",
+  notif_report: "Báo lỗi",
+  notif_remove: "Xóa",
+  notif_see_all_count: "Xem tất cả {count}",
+  notif_helper_newer_title: "Trình hỗ trợ trên PS4 mới hơn ứng dụng này",
+  notif_keep_days: "Giữ thông báo trong (ngày)",
+  notif_keep_days_hint: "Từ 0 đến {max}. Thông báo cũ hơn sẽ bị xóa khi mở ứng dụng và mỗi 6 giờ. 0 là giữ tất cả.",
+  engine_restart: "Khởi động lại engine",
+  engine_restart_failed: "Engine không khởi động: {error}",
+  engine_down_body_restart: "Không gì tới được PS4 cho đến khi nó phản hồi. Nhấn Khởi động lại engine. Nếu vẫn không phản hồi, hãy đóng PS4Upload rồi mở lại, và báo cho chúng tôi trên GitHub hoặc Discord nếu cứ lặp lại.",
+  update_skipped_line: "Bạn đã bỏ qua v{version}.",
+  update_unskip: "Đề xuất lại",
 };
 
 export default vi;

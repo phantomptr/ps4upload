@@ -16,6 +16,7 @@
 export const LANES = {
   payload: "payload (PS4 helper): SDK build, preflight, host tests",
   engine: "engine: fmt, clippy, tests",
+  hub: "hub: the Play Together hub's fmt, clippy, tests, deploy lock and container build",
   client: "client: typecheck, lint, tests, web build; the browser smoke test (client-e2e)",
   desktop: "desktop: the Tauri app's cargo check, clippy and tests (it embeds the web UI and links the engine crates)",
   docs: "docs: the client test that reads CHANGELOG.md (only when the client lane is off)",
@@ -51,6 +52,7 @@ export const RULES = [
   // Metadata that no ci job reads (security-scan and version-sync run on every change anyway).
   { pattern: ".github/ISSUE_TEMPLATE/**", lanes: [] },
   { pattern: ".github/PULL_REQUEST_TEMPLATE.md", lanes: [] },
+  { pattern: ".github/CODE_REVIEW_CHECKLIST.md", lanes: [] },
   { pattern: ".github/CODEOWNERS", lanes: [] },
   { pattern: ".github/FUNDING.yml", lanes: [] },
   { pattern: ".github/dependabot.yml", lanes: [] },
@@ -64,7 +66,13 @@ export const RULES = [
   // The hardware smoke test: run by hand against a PS4, never in ci.
   { pattern: "tests/**", lanes: [] },
 
+  // The helper's sources are also built and tested by the engine's ps4upload-ctest crate.
+  { pattern: "payload/src/**", lanes: ["payload", "engine"] },
+  { pattern: "payload/gen/**", lanes: ["payload", "engine"] },
   { pattern: "payload/**", lanes: ["payload"] },
+  // The Play Together hub: its own program. It depends on no other crate of the workspace and none
+  // depends on it (the desktop app does not link it), so its own job is the whole check.
+  { pattern: "engine/crates/ps4upload-hub/**", lanes: ["hub"] },
   // The desktop app links the engine crates (client/src-tauri/Cargo.toml: ps4upload-engine,
   // ps4upload-core), so an engine change can break its build.
   { pattern: "engine/**", lanes: ["engine", "desktop"] },
