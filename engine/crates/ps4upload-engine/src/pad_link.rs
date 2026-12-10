@@ -2614,6 +2614,6 @@ mod tests {
         let mut h = HeaderMap::new();
         h.insert("host", "127.0.0.1:19114".parse().unwrap());
         assert_eq!(port_of(&h), 19114);
-        assert_eq!(port_of(&HeaderMap::new()), 19113);
+        assert_eq!(port_of(&HeaderMap::new()), 19123);
     }
 }
