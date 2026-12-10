@@ -35,8 +35,12 @@ make payload          # the helper builds (needs the PS4 Payload SDK: make insta
 - **Client** (`client/`): `npm test` (Vitest), `npm run typecheck`, `npm run lint`.
 - **Browser smoke test** (`client/e2e/`, Playwright): `npm run build:vite && npm run test:e2e`
   serves the built web UI with a made-up engine (every `/api/` call is answered in the browser;
-  no engine, no PS4) and opens every screen. CI installs the browser; locally it needs
-  `npx playwright install chromium` once. Leave it to CI unless you changed it.
+  no engine, no PS4) and opens every screen. One spec file per screen (home, games, game hub,
+  install, files, saves, cheats, payloads, captures, cleanup, users, hardware, settings,
+  notifications, activity, logs, processes, transfers, bug report, help, TV mode, first run, ...):
+  its heading and controls, the call its main action sends, the empty state, an engine error in
+  plain words. `npx playwright test e2e/<screen>.spec.ts` runs one. CI installs the browser;
+  locally it needs `npx playwright install chromium` once. Leave it to CI unless you changed it.
 - **Strings:** `node scripts/i18n-coverage.mjs`. en.ts is the source; every locale must have every
   key, translated, with the same `{placeholders}`. A string that is right as it is in a language
   (German "Name (optional)") goes in `scripts/i18n-same-as-english.json`.
