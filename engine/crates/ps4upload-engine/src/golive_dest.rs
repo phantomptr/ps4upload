@@ -389,6 +389,13 @@ pub(crate) fn publish_url(d: &Destination, s: &Secret) -> Option<(String, &'stat
         "custom" => {
             let base = if s.url.is_empty() { &d.server } else { &s.url };
             if base.to_ascii_lowercase().starts_with("srt://") {
+                // SRT is ffmpeg's own (the engine relays RTMP only), so this address, key and
+                // all, is on ffmpeg's command line, where other users of this computer can read
+                // it while the stream runs. ffmpeg offers no other way in: it loads an option's
+                // value from a file only for its own options (`-/streamid file`: "Unrecognized
+                // option"), a preset file (`-fpre`) does not reach the protocol, and SRT reads no
+                // environment variable (tried with ffmpeg 9.1). Keeping it off needs an SRT
+                // sender in the engine, as RTMP has.
                 return Some((
                     if s.key.is_empty() {
                         base.clone()
