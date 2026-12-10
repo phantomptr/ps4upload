@@ -17,6 +17,7 @@ import {
   type PackageBuild,
   type PackageInspection,
 } from "../api/engine";
+import { BrowseEngine, type BrowseKind } from "../components/BrowseEngine";
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
 import { ProgressBar } from "../components/ProgressBar";
@@ -201,6 +202,7 @@ function Maker() {
       <Card title={tr("mkpkg_game_title")}>
         <PathField
           id="mkpkg-source"
+            browse={desktop ? undefined : "any"}
           label={tr("mkpkg_source_label")}
           hint={tr("mkpkg_source_hint")}
           value={source}
@@ -226,6 +228,7 @@ function Maker() {
       <Card title={tr("mkpkg_update_title")}>
         <PathField
           id="mkpkg-update"
+            browse={desktop ? undefined : "any"}
           label={tr("mkpkg_update_label")}
           hint={tr("mkpkg_update_hint")}
           value={update}
@@ -292,12 +295,13 @@ function Maker() {
         <div className="flex flex-col gap-3">
           <PathField
             id="mkpkg-output"
+            browse={desktop ? undefined : "folder"}
             label={tr("mkpkg_output_dir_label")}
             hint={tr("mkpkg_output_dir_hint")}
             value={outputDir}
             onChange={setOutputDir}
             disabled={running}
-            placeholder={inspection?.outputDir}
+            placeholder={inspection?.outputDir || undefined}
             actions={
               desktop && (
                 <Button onClick={() => void pickInto(setOutputDir, "folder", tr("mkpkg_pick_output"))} disabled={running}>
@@ -314,7 +318,7 @@ function Maker() {
             value={name}
             onChange={setName}
             disabled={running}
-            placeholder={inspection?.name}
+            placeholder={inspection?.name ?? ""}
           />
           <label className="flex items-start gap-3 text-sm">
             <input type="checkbox" className={checkClass} checked={keepBoth} onChange={(e) => setKeepBoth(e.target.checked)} disabled={running} />
@@ -370,6 +374,7 @@ function PathField({
   disabled,
   placeholder,
   actions,
+  browse,
 }: {
   id: string;
   label: string;
@@ -379,6 +384,8 @@ function PathField({
   disabled: boolean;
   placeholder?: string;
   actions?: ReactNode;
+  /** With no file window here: what can be picked from the engine's computer. */
+  browse?: BrowseKind;
 }) {
   const tr = useTr();
   return (
@@ -392,13 +399,18 @@ function PathField({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         disabled={disabled}
-        placeholder={placeholder || tr("mkpkg_path_placeholder")}
+        placeholder={placeholder ?? tr("mkpkg_path_placeholder")}
         autoComplete="off"
         spellCheck={false}
         dir="ltr"
       />
       <p className="text-xs text-[var(--color-muted)]">{hint}</p>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+      {(actions || browse) && (
+        <div className="flex flex-wrap gap-2">
+          {browse && <BrowseEngine kind={browse} types={[".pkg"]} disabled={disabled} onPick={onChange} />}
+          {actions}
+        </div>
+      )}
     </div>
   );
 }

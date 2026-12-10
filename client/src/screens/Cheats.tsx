@@ -10,6 +10,7 @@ import {
   listTransfers,
   type CheatGame,
 } from "../api/engine";
+import { BrowseEngine } from "../components/BrowseEngine";
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
 import { EmptyState, ErrorCard } from "../components";
@@ -463,6 +464,7 @@ function AddByPath({ onAdd, disabled }: { onAdd: (path: string) => void; disable
           dir="ltr"
         />
       </label>
+      <BrowseEngine kind="file" types={[".json", ".shn", ".mc4", ".xml"]} disabled={disabled} onPick={onAdd} />
       <Button type="submit" variant="primary" disabled={disabled || !value.trim()}>
         {tr("cheats_add")}
       </Button>

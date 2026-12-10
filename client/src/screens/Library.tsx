@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router";
 import clsx from "clsx";
 import { FolderPlus, Info, PackageCheck, PackageSearch, PencilLine, RefreshCw, Search, X } from "lucide-react";
 import { gameIconUrl, listGames, scanLibrary, type Game, type LibraryPackage, type LibraryScan } from "../api/engine";
+import { BrowseEngine } from "../components/BrowseEngine";
 import { Button, EmptyState, ErrorCard, Spinner } from "../components";
 import { Card } from "../components/Card";
 import { Dialog } from "../components/Dialog";
@@ -702,6 +703,7 @@ function AddByPath({ onAdd }: { onAdd: (path: string) => void }) {
           dir="ltr"
         />
       </label>
+      <BrowseEngine kind="folder" onPick={onAdd} />
       <Button type="submit" variant="primary" disabled={!value.trim()}>
         {tr("library_add_folder")}
       </Button>

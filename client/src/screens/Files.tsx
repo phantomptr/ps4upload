@@ -56,6 +56,7 @@ import {
 import { namedDrive } from "../lib/driveNames";
 import { driveRows, type DriveRow } from "../lib/drives";
 import { loadRecent, saveRecent, withRecent } from "../lib/recentPaths";
+import { BrowseEngine } from "../components/BrowseEngine";
 import { Button, EmptyState, ErrorCard, OverflowMenu, RateFigures, useConfirm, type OverflowMenuItem } from "../components";
 import { BrowserPick } from "../components/BrowserPick";
 import { LocalPane } from "../components/LocalPane";
@@ -1807,6 +1808,7 @@ function UploadByPath({
           dir="ltr"
         />
       </label>
+      <BrowseEngine kind="any" onPick={setValue} />
       <Button type="submit" variant="primary" disabled={!value.trim()}>
         {tr("upload_here")}
       </Button>

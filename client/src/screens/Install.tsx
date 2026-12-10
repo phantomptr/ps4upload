@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router";
 import clsx from "clsx";
 import { CircleHelp, FilePlus, Info, Link2, Loader2, OctagonX, Play, RotateCcw, Trash2, Upload, X } from "lucide-react";
 import { EngineError, cancelInstall, listGames, resumeQueueItem } from "../api/engine";
+import { BrowseEngine } from "../components/BrowseEngine";
 import { Button, ErrorCard, RateFigures, Spinner } from "../components";
 import { BrowserPick } from "../components/BrowserPick";
 import { InstallStageRail } from "../components/InstallStageRail";
@@ -599,6 +600,7 @@ function AddByPath({ onAdd }: { onAdd: (path: string) => void }) {
           dir="ltr"
         />
       </label>
+      <BrowseEngine kind="file" types={[".pkg"]} onPick={onAdd} />
       <Button type="submit" variant="primary" disabled={!value.trim()}>
         {tr("install_add")}
       </Button>
