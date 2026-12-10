@@ -13,7 +13,8 @@
 # publish.yml's verify job runs this with --deep after every release.
 #
 # --deep downloads SHA256SUMS, latest.json and the helper ELF (all small): latest.json must be for
-# this version with a signed file for each computer (Mac, Windows, Linux; x64 and arm64), SHA256SUMS must name every
+# this version with a signed file for each computer (Mac, Windows, Linux; x64 and arm64), both for
+# the app and for copies up to 0.0.8, SHA256SUMS must name every
 # expected file and every optional file on the release, the ELF must match its line, and `gh attestation verify` must find the signed
 # build provenance publish.yml recorded for it (a gh too old for that command is reported, not
 # failed).
@@ -123,6 +124,24 @@ if (( deep )) && (( ! fail )); then
         } | all(to_entries[]; . as $required |
           $platforms[$required.key] |
           .url == ($prefix + $required.value) and (.signature | type == "string" and length > 0)
+        )) and (. as $m |
+        {
+          "darwin-aarch64": "mac-arm64.dmg",
+          "darwin-x86_64": "mac-x64.dmg",
+          "windows-x86_64": "win-x64.zip",
+          "windows-x86_64-setup": "win-x64-setup.exe",
+          "windows-aarch64": "win-arm64.zip",
+          "windows-aarch64-setup": "win-arm64-setup.exe",
+          "linux-x86_64": "linux-x64.zip",
+          "linux-x86_64-deb": "linux-x64.deb",
+          "linux-x86_64-rpm": "linux-x64.rpm",
+          "linux-aarch64": "linux-arm64.zip",
+          "linux-aarch64-deb": "linux-arm64.deb",
+          "linux-aarch64-rpm": "linux-arm64.rpm"
+        } | all(to_entries[]; . as $required |
+          $m.assets[$required.key] == ($prefix + $required.value)
+          and ($m.sha256[$required.key] | type == "string" and test("^[0-9a-f]{64}$"))
+          and ($m.signatures[$required.key] | type == "string" and length > 0)
         ))' "$work/latest.json" >/dev/null 2>&1; then
       echo "ok    latest.json is for $version and signs every computer"
     else

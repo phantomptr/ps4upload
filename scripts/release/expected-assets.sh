@@ -12,7 +12,7 @@
 # is on neither list.
 #
 # Required includes the in-app updater's files: latest.json (gen-updater-manifest.py) and the Mac
-# .app.tar.gz it installs. Both need the TAURI_SIGNING_PRIVATE_KEY secret at build time.
+# .app.tar.gz that copies up to 0.0.8 install. Both need the TAURI_SIGNING_PRIVATE_KEY secret at build time.
 set -euo pipefail
 
 optional=0
