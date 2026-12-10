@@ -3,7 +3,7 @@
 The engine serves this on `http://127.0.0.1:19123` (`PS4UPLOAD_ENGINE_PORT`). No auth; loopback
 only, unless a self-hosted engine listens on the network (`PS4UPLOAD_BIND`) and lets other
 computers in (`PS4UPLOAD_ALLOW_IP`); anyone else gets 403 `not_allowed`, and so does a browser
-request from another site. Every request must also name the engine by a name a web page cannot
+request from another site (its `Origin`, or `Sec-Fetch-Site: cross-site` on `/api/`). Every request must also name the engine by a name a web page cannot
 point at it: an address, `localhost`, a one-word name or one under `.local`, `.lan`,
 `.home.arpa`, `.internal` or `ts.net`, or a name in `PS4UPLOAD_ALLOW_HOST` (comma-separated:
 `ps4.example.com`, `*.example.com`, `*`). Any other name gets 403 `host_not_allowed`. Behind a

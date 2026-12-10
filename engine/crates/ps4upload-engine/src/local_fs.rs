@@ -13,14 +13,14 @@
 
 use std::path::{Path, PathBuf};
 
-use axum::extract::Query;
-use axum::http::StatusCode;
+use axum::extract::{Query, State};
+use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use crate::api_err;
+use crate::{api_err, AppState};
 
 /// The most entries one listing returns (`truncated` says when there were more).
 pub const LIST_MAX: usize = 5000;
@@ -173,8 +173,67 @@ pub struct ListQuery {
     hidden: Option<String>,
 }
 
+/// A shared folder on another computer, as Windows writes one (`\\nas\games`): looking at it
+/// signs in there with this computer's account.
+fn is_shared_folder(path: &str) -> bool {
+    let mut c = path.trim_start().chars();
+    let mut sep = || c.next().is_some_and(|c| matches!(c, '\\' | '/'));
+    cfg!(any(windows, test)) && sep() && sep()
+}
+
+/// `path` is one of `folders`, or in one.
+fn in_one_of(folders: &[String], path: &str) -> bool {
+    let plain = |p: &str| p.trim().replace('\\', "/").to_lowercase();
+    let path = plain(path);
+    !path.split('/').any(|s| s == "..")
+        && folders.iter().any(|f| {
+            let f = plain(f);
+            let f = f.trim_end_matches('/');
+            !f.is_empty()
+                && path
+                    .strip_prefix(f)
+                    .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+        })
+}
+
+/// Why a request that names a [shared folder](is_shared_folder) is refused: only a browser that
+/// does not say which page asks, for a folder the user never saved. A page on any website can
+/// make a browser ask for a path of its choosing.
+pub(crate) fn shared_folder_refusal(
+    st: &AppState,
+    headers: &HeaderMap,
+    path: &str,
+) -> Option<Response> {
+    if !is_shared_folder(path) {
+        return None;
+    }
+    let text = |name: &str| headers.get(name).and_then(|v| v.to_str().ok());
+    // `Origin` is checked by the guard: here it is the app's or the engine's own page.
+    let known = text("origin").is_some()
+        || text("sec-fetch-site").is_some_and(|s| matches!(s, "same-origin" | "none"));
+    let browser = text(header::USER_AGENT.as_str()).is_some_and(|u| u.contains("Mozilla/"))
+        || text("sec-fetch-site").is_some();
+    if known || !browser {
+        return None;
+    }
+    let mut saved = crate::collection::load_settings(st.data_dir.as_deref()).folders;
+    saved.extend(st.minion.settings().library);
+    if in_one_of(&saved, path) {
+        return None;
+    }
+    Some(api_err(
+        StatusCode::FORBIDDEN,
+        "not_allowed",
+        "this is a shared folder on another computer: add it to the Collection's folders first",
+    ))
+}
+
 /// `GET /api/local/list?path=&hidden=`
-pub async fn list_handler(Query(q): Query<ListQuery>) -> Response {
+pub async fn list_handler(
+    State(st): State<AppState>,
+    headers: HeaderMap,
+    Query(q): Query<ListQuery>,
+) -> Response {
     let Some(path) = q
         .path
         .map(|p| p.trim().to_string())
@@ -186,6 +245,9 @@ pub async fn list_handler(Query(q): Query<ListQuery>) -> Response {
             "path is a folder on this computer",
         );
     };
+    if let Some(r) = shared_folder_refusal(&st, &headers, &path) {
+        return r;
+    }
     let dir = PathBuf::from(&path);
     if !dir.is_absolute() {
         return api_err(
@@ -227,6 +289,55 @@ pub async fn list_handler(Query(q): Query<ListQuery>) -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_shared_folder_is_for_the_app_a_script_or_one_the_user_saved() {
+        let mut st = crate::tests::state(None);
+        let m = crate::minion::Minion::load(None);
+        m.set(crate::minion::MinionSettings {
+            library: vec!["\\\\NAS\\games\\".into()],
+            ..Default::default()
+        })
+        .unwrap();
+        st.minion = std::sync::Arc::new(m);
+        let refused = |path: &str, pairs: &[(&'static str, &'static str)]| {
+            let mut h = HeaderMap::new();
+            for (k, v) in pairs {
+                h.insert(*k, axum::http::HeaderValue::from_static(v));
+            }
+            shared_folder_refusal(&st, &h, path).is_some()
+        };
+        let page = [
+            ("user-agent", "Mozilla/5.0"),
+            ("sec-fetch-site", "cross-site"),
+        ];
+        for path in [
+            "\\\\evil.example\\s",
+            "//evil.example/s",
+            "\\\\nas\\other",
+            "\\\\nas\\games2",
+            "\\\\nas\\games\\..\\other",
+        ] {
+            assert!(refused(path, &page), "{path}");
+            assert!(refused(path, &[("user-agent", "Mozilla/5.0")]), "{path}");
+            // The app's window, the web UI and a script may.
+            assert!(!refused(path, &[("origin", "tauri://localhost"), page[0]]));
+            assert!(!refused(
+                path,
+                &[("sec-fetch-site", "same-origin"), page[0]]
+            ));
+            assert!(!refused(path, &[]));
+        }
+        // A folder the user saved, and folders that are this computer's own.
+        for path in [
+            "\\\\nas\\games",
+            "//nas/Games/ps4/a.pkg",
+            "C:\\games",
+            "/games",
+        ] {
+            assert!(!refused(path, &page), "{path}");
+        }
+    }
 
     #[test]
     fn a_folder_lists_folders_first_and_hides_dot_names() {

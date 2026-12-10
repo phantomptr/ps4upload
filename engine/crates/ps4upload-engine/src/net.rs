@@ -16,6 +16,10 @@
 //! this engine nor the app's own) is refused, so a page someone visits cannot drive the engine
 //! from their browser.
 //!
+//! A page can also make a browser ask without saying `Origin` (a picture, a link). The browser then
+//! says the request is another site's in `Sec-Fetch-Site`, and the API refuses that too, but for
+//! the pictures and videos the app's own window shows ([`foreign_page`]).
+//!
 //! A page can get past that through DNS rebinding: `evil.example` re-points its own name at
 //! 127.0.0.1, and its requests then carry a matching `Origin` and `Host`. They do carry that name,
 //! so every request's `Host` is checked: loopback names (`localhost`, `*.localhost`), IP literals
@@ -448,6 +452,44 @@ pub fn origin_allowed(headers: &HeaderMap, trust_forwarded: bool) -> bool {
         .any(|h| h.trim().eq_ignore_ascii_case(&o))
 }
 
+/// The answers the app's own window shows as pictures and videos. The desktop and phone apps' page
+/// (`tauri://localhost`) is another site to the engine, and a browser sends no `Origin` for an
+/// `<img>` or a `<video>`.
+fn shown_in_the_app(below: &str) -> bool {
+    matches!(
+        below,
+        "/api/ps4/games/icon"
+            | "/api/ps4/captures/file"
+            | "/api/ps4/captures/thumb"
+            | "/api/library/package/icon"
+    ) || (below.starts_with("/api/collection/games/") && below.ends_with("/cover"))
+}
+
+/// The browser says this request was made by a page of another site, and nothing says the page
+/// is the app's: no `Origin` (checked by [`origin_allowed`]), and a `Referer`, when there is one,
+/// that is not the app's. Only browsers send `Sec-Fetch-Site`, and a page cannot set it.
+pub fn from_another_site(headers: &HeaderMap) -> bool {
+    let text = |name: &str| headers.get(name).and_then(|v| v.to_str().ok());
+    let apps = |r: &str| {
+        crate::ALLOWED_ORIGINS
+            .iter()
+            .any(|o| r.strip_prefix(o).is_some_and(|rest| rest.starts_with('/')))
+    };
+    text("sec-fetch-site").is_some_and(|s| s.eq_ignore_ascii_case("cross-site"))
+        && text("origin").is_none()
+        && !text("referer").is_some_and(apps)
+}
+
+/// A request to the API's `below` (the path under the URL prefix) that only a page of another
+/// site makes: refused.
+fn foreign_page(below: &str, headers: &HeaderMap) -> bool {
+    let shown = headers
+        .get("sec-fetch-dest")
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|d| matches!(d, "image" | "video" | "audio"));
+    below.starts_with("/api/") && from_another_site(headers) && !(shown && shown_in_the_app(below))
+}
+
 /// The 403 for a request a proxy passed on without saying, in a way that can be believed, who it
 /// is from.
 pub(crate) fn unknown_client(path: &str) -> Response {
@@ -502,15 +544,15 @@ pub(crate) async fn guard(
         );
         return host_refusal(&name);
     }
-    if !cfg.origin_ok(peer.ip(), req.headers()) {
+    let path = req.uri().path();
+    let below = path.strip_prefix(cfg.base.as_str()).unwrap_or(path);
+    if !cfg.origin_ok(peer.ip(), req.headers()) || foreign_page(below, req.headers()) {
         return crate::api_err(
             StatusCode::FORBIDDEN,
             "not_allowed",
             "a page on another site may not use this engine",
         );
     }
-    let path = req.uri().path();
-    let below = path.strip_prefix(cfg.base.as_str()).unwrap_or(path);
     if is_strict_local(below) && !client.is_loopback() {
         return crate::api_err(
             StatusCode::FORBIDDEN,
@@ -787,6 +829,66 @@ mod tests {
         assert!(origin_allowed(&proxied, true));
         // From a peer that is not a listed proxy the header counts for nothing.
         assert!(!origin_allowed(&proxied, false));
+    }
+
+    #[test]
+    fn a_page_of_another_site_cannot_ask_without_saying_so() {
+        let sent = |pairs: &[(&'static str, &'static str)]| {
+            let mut h = headers(None, "127.0.0.1:19123");
+            for (k, v) in pairs {
+                h.insert(*k, HeaderValue::from_static(v));
+            }
+            h
+        };
+        let cross = ("sec-fetch-site", "cross-site");
+        let picture = ("sec-fetch-dest", "image");
+        // A picture or a link on any website.
+        for h in [
+            sent(&[cross, picture]),
+            sent(&[cross, ("sec-fetch-dest", "document")]),
+            sent(&[cross, ("referer", "https://evil.example/")]),
+            sent(&[cross, ("referer", "http://localhost:1430.evil.example/")]),
+        ] {
+            assert!(foreign_page("/api/local/list", &h), "{h:?}");
+            assert!(foreign_page("/api/library/package", &h), "{h:?}");
+        }
+        assert!(foreign_page("/api/ps4/games/icon", &sent(&[cross])));
+        // Scripts, curl, the console app and older browsers send no such header.
+        assert!(!foreign_page("/api/local/list", &sent(&[])));
+        // The web UI, the guests' and phones' pages, an address typed or saved.
+        for site in ["same-origin", "same-site", "none"] {
+            assert!(!foreign_page(
+                "/api/local/list",
+                &sent(&[("sec-fetch-site", site)])
+            ));
+        }
+        // The app's window: its calls say Origin (checked apart), its pictures and videos
+        // do not.
+        assert!(!foreign_page(
+            "/api/local/list",
+            &sent(&[cross, ("origin", "tauri://localhost")])
+        ));
+        for path in [
+            "/api/ps4/games/icon",
+            "/api/ps4/captures/thumb",
+            "/api/library/package/icon",
+            "/api/collection/games/CUSA00001/cover",
+        ] {
+            assert!(!foreign_page(path, &sent(&[cross, picture])), "{path}");
+        }
+        assert!(!foreign_page(
+            "/api/ps4/captures/file",
+            &sent(&[cross, ("sec-fetch-dest", "video")])
+        ));
+        // The dev server by its other name: a download link.
+        assert!(!foreign_page(
+            "/api/ps4/fs/download",
+            &sent(&[cross, ("referer", "http://localhost:1430/")])
+        ));
+        // Friends and consoles open pages from a link anywhere.
+        for path in ["/join", "/pad", "/", "/app-icon/icon-192.png"] {
+            assert!(!foreign_page(path, &sent(&[cross])), "{path}");
+        }
     }
 
     fn cfg(allow: &str, hosts: &str) -> NetConfig {
