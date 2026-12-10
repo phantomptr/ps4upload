@@ -2,7 +2,8 @@
  * The PS4's power, on Home and on its card in Connection (like the sibling app's power panel):
  * Rest mode, restart and shut down, each after asking. Rest mode is tried on a PS4 (the
  * helper's standby call); restart and shut down are not yet, and say so. A restart ends the
- * jailbreak: the helper has to be sent again. Waking it is the PS4's power or PS button.
+ * jailbreak: the helper has to be sent again. Wake & sign in (WakeSignIn) wakes it through its
+ * Remote Play pairing; otherwise waking it is the PS4's power or PS button.
  */
 import { useState } from "react";
 import { Moon, Power, PowerOff, RotateCcw } from "lucide-react";
@@ -14,6 +15,7 @@ import { errorText } from "../lib/errorText";
 import { Button } from "./Button";
 import { Card } from "./Card";
 import { useConfirm } from "./ConfirmDialog";
+import { WakeSignIn } from "./WakeSignIn";
 
 export function PowerCard({ addr, name, up }: { addr: string; name: string; up: boolean }) {
   const tr = useTr();
@@ -64,6 +66,7 @@ export function PowerCard({ addr, name, up }: { addr: string; name: string; up: 
           {note.text}
         </p>
       )}
+      <WakeSignIn addr={addr} />
       {dialog}
     </Card>
   );

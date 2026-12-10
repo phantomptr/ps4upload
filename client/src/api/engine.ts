@@ -454,6 +454,9 @@ export async function checkForUpdate(
 export interface FoundConsole {
   addr: string;
   name?: string;
+  /** The ID the PS4 gives itself on the network (from its network card), the same at any
+   *  address. */
+  hostId?: string;
 }
 
 /** Look for PS4s on the local network. */
@@ -478,7 +481,7 @@ export async function discoverConsoles(
     const o = obj(item);
     const addr = str(o, "addr", "host", "ip", "address");
     if (!addr || out.some((c) => c.addr === addr)) continue;
-    out.push({ addr, name: str(o, "name", "host_name", "hostname") });
+    out.push({ addr, name: str(o, "name", "host_name", "hostname"), hostId: str(o, "host_id", "hostId") || undefined });
   }
   return out;
 }
@@ -3182,11 +3185,19 @@ export interface AutoBackupSettings {
   whenSeen: boolean;
   /** The PS4s backed up (addresses). */
   consoles: string[];
+  /** Each backup also goes to this folder on a saved server; null: this computer only. */
+  server: SaveServer | null;
+}
+
+/** Where save backups go on a saved server (`/api/sources`). */
+export interface SaveServer {
+  source: string;
+  folder: string;
 }
 
 export interface AutoBackupPass {
   atMs: number;
-  backedUp: { titleId: string; folder: string }[];
+  backedUp: { titleId: string; folder: string; server?: { ok: boolean; error?: string } }[];
   unchanged: number;
   /** Games left for a later pass: `why` is `game_open` or an error's reason. */
   waiting: { titleId: string; why: string }[];
@@ -3215,7 +3226,14 @@ function parsePass(v: unknown): AutoBackupPass | undefined {
   const list = (x: unknown) => (Array.isArray(x) ? x.map(obj) : []);
   return {
     atMs: o.at_ms,
-    backedUp: list(o.backed_up).map((b) => ({ titleId: str(b, "title_id") ?? "", folder: str(b, "folder") ?? "" })),
+    backedUp: list(o.backed_up).map((b) => {
+      const sv = b.server === undefined || b.server === null ? null : obj(b.server);
+      return {
+        titleId: str(b, "title_id") ?? "",
+        folder: str(b, "folder") ?? "",
+        ...(sv ? { server: { ok: sv.ok === true, error: str(sv, "error") } } : {}),
+      };
+    }),
     unchanged: num(o.unchanged),
     waiting: list(o.waiting).map((w) => ({ titleId: str(w, "title_id") ?? "", why: str(w, "why") ?? "" })),
     error: str(o, "error"),
@@ -3234,6 +3252,7 @@ export function parseAutoBackup(v: unknown): AutoBackupState {
       intervalMinutes: num(s.interval_minutes) || 60,
       whenSeen: s.when_seen !== false,
       consoles: Array.isArray(s.consoles) ? s.consoles.filter((c): c is string => typeof c === "string") : [],
+      server: str(obj(s.server), "source") ? { source: str(obj(s.server), "source") ?? "", folder: str(obj(s.server), "folder") ?? "" } : null,
     },
     dir: str(o, "dir") ?? "",
     consoles: (Array.isArray(o.consoles) ? o.consoles : []).map((c) => {
@@ -3261,6 +3280,8 @@ export interface AutoBackupChange {
   whenSeen?: boolean;
   addConsole?: string;
   removeConsole?: string;
+  /** null: this computer only. */
+  server?: SaveServer | null;
 }
 
 export async function setAutoBackup(change: AutoBackupChange, opts?: RequestOptions): Promise<AutoBackupState> {
@@ -3272,7 +3293,14 @@ export async function setAutoBackup(change: AutoBackupChange, opts?: RequestOpti
   if (change.whenSeen !== undefined) json.when_seen = change.whenSeen;
   if (change.addConsole !== undefined) json.add_console = change.addConsole;
   if (change.removeConsole !== undefined) json.remove_console = change.removeConsole;
+  if (change.server !== undefined) json.server = change.server;
   return parseAutoBackup(await request("/api/ps4/saves/auto", { method: "POST", json, ...opts }));
+}
+
+/** Whether save backups can be written to `folder` on the saved server `source`. Not tried on a
+ *  PS4 yet. */
+export async function testSaveServer(server: SaveServer, opts?: RequestOptions): Promise<void> {
+  await request("/api/ps4/saves/auto/server-test", { method: "POST", json: server, ...opts });
 }
 
 /** A pass for this PS4 now: its changed saves are backed up. */

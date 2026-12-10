@@ -31,6 +31,7 @@ pub mod feedback;
 pub mod guard;
 pub mod keyboard;
 pub mod mic;
+pub mod orientation;
 pub mod pad_pace;
 pub mod proto;
 pub mod takion;
@@ -924,6 +925,120 @@ impl<S: StreamSink + ?Sized> StreamSink for NoteServerType<'_, S> {
     }
 }
 
+/// How a Wake & sign in ended, when it did not fail.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SignIn {
+    /// The PS4 took the session for the paired user: that user is signed in.
+    SignedIn,
+    /// The user has a login passcode and nobody was there to type it: the PS4 is awake at its
+    /// passcode screen.
+    PasscodeNeeded,
+}
+
+/// How long the control session is held after the PS4 took it, so the sign-in sticks.
+const SIGN_IN_GRACE: Duration = Duration::from_secs(3);
+
+/// The passcode asker for a sign-in (none: an automatic wake, which stops at the ask).
+struct SignInSink<'a> {
+    prompt: Option<&'a mut dyn PasscodePrompt>,
+    /// The PS4 asked for the passcode and nobody could answer.
+    needed: bool,
+}
+
+impl StreamSink for SignInSink<'_> {
+    fn video(&mut self, _au: &[u8], _header: bool) -> bool {
+        true
+    }
+    fn stopped(&mut self) -> bool {
+        self.needed || self.prompt.as_mut().is_some_and(|p| p.stopped())
+    }
+    fn passcode_needed(&mut self, retry: bool) {
+        match self.prompt.as_mut() {
+            Some(p) => p.passcode_needed(retry),
+            None => self.needed = true,
+        }
+    }
+    fn passcode(&mut self) -> Option<Passcode> {
+        self.prompt.as_mut().and_then(|p| p.passcode())
+    }
+}
+
+/// Wake & sign in without a stream: wake the PS4 when it rests (`wake`), open a Remote Play
+/// control session as the paired user (that is what signs the user in), hold it a moment so the
+/// sign-in sticks, and let it go. A login passcode is asked of `prompt`; with none (an automatic
+/// wake) the ask ends it with the PS4 awake at its passcode screen. Not tried on a PS4 yet.
+pub fn sign_in(
+    host: &str,
+    creds: &SessionCreds,
+    wake: bool,
+    prompt: Option<&mut dyn PasscodePrompt>,
+) -> Result<SignIn> {
+    let host = &crate::net::console_host(host);
+    let mut sink = SignInSink {
+        prompt,
+        needed: false,
+    };
+    let hooks = std::cell::RefCell::new(&mut sink);
+    let ready = guard::prepare(
+        host,
+        creds,
+        wake,
+        Duration::from_secs(60),
+        &mut || {},
+        &mut || hooks.borrow_mut().stopped(),
+    );
+    match ready {
+        Err(e) if e.is::<guard::Cancelled>() => bail!(PASSCODE_CANCELLED),
+        r => r?,
+    }
+    let nonce = match session_init(host, &creds.regist_key) {
+        Ok(n) => n,
+        Err(e) if format!("{e:#}").contains(guard::REASON_IN_USE) => {
+            guard::hold_off(host, guard::IN_USE_BACKOFF);
+            return Err(guard::NotReady::InUse(guard::IN_USE_BACKOFF).into());
+        }
+        Err(e) if format!("{e:#}").contains(crate::rp_session::SESSION_INIT_CLOSED) => {
+            return Err(guard::closed_answer(host).into());
+        }
+        Err(e) => return Err(e),
+    };
+    guard::slot_answered(host);
+    // The PS4 holds a slot for this session: no new one until it has let go.
+    let release = ReleaseHold {
+        host: host.to_string(),
+        end: std::cell::RefCell::new(guard::SessionEnd::Dropped),
+    };
+    let mut attempt = 0;
+    let opened = loop {
+        attempt += 1;
+        match ctrl_open(host, creds, &nonce, false, false, &mut sink) {
+            Err(e)
+                if attempt < CTRL_ATTEMPTS
+                    && !sink.needed
+                    && (format!("{e:#}").contains("ctrl reply")
+                        || format!("{e:#}").contains("connecting for ctrl")) =>
+            {
+                crate::core_debug!(
+                    "rp sign-in: {host}: ctrl attempt {attempt}/{CTRL_ATTEMPTS} failed: {e:#}; again in 1 s"
+                );
+                std::thread::sleep(Duration::from_secs(1));
+            }
+            r => break r,
+        }
+    };
+    match opened {
+        Ok((ctrl, _session_id, _, _)) => {
+            // Heartbeats are answered on the ctrl thread meanwhile.
+            std::thread::sleep(SIGN_IN_GRACE);
+            drop(ctrl);
+            release.ended(guard::SessionEnd::Stopped);
+            Ok(SignIn::SignedIn)
+        }
+        Err(_) if sink.needed => Ok(SignIn::PasscodeNeeded),
+        Err(e) => Err(e),
+    }
+}
+
 /// Open a stream and run it into `sink` (video, audio, status; pad input back)
 /// until the sink stops, `max` time passes, or the console disconnects.
 pub fn run_stream(
@@ -1573,6 +1688,31 @@ pub fn start_stream<S: StreamSink + Send + 'static>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An automatic Wake & sign in (nobody to type the passcode) stops at the PS4's ask; with
+    /// someone there, the ask and the answer go through.
+    #[test]
+    fn a_sign_in_with_nobody_to_ask_stops_at_the_passcode() {
+        let mut s = SignInSink {
+            prompt: None,
+            needed: false,
+        };
+        assert!(!s.stopped());
+        s.passcode_needed(false);
+        assert!(s.needed && s.stopped());
+        assert!(s.passcode().is_none());
+
+        let mut typist = crate::rp_login_pin::test_support::Typist::new(vec![Some(
+            Passcode::Digits("1234".into()),
+        )]);
+        let mut s = SignInSink {
+            prompt: Some(&mut typist),
+            needed: false,
+        };
+        s.passcode_needed(false);
+        assert!(!s.needed && !s.stopped());
+        assert!(matches!(s.passcode(), Some(Passcode::Digits(d)) if d == "1234"));
+    }
 
     /// A page that already said stop: nothing goes to the console, not even discovery.
     #[test]

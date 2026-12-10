@@ -59,6 +59,12 @@ test("the helper's sources: payload and engine (ps4upload-ctest builds them)", (
   assert.deepEqual(on(["payload/gen/ava1_app_gen.c"]), ["engine", "payload"]);
 });
 
+test("the console app: its own lane; the PS4 package writer also runs the engine's", () => {
+  assert.deepEqual(on(["apps/play/src/app/app.cpp", "apps/play/i18n/de.json"]), ["play"]);
+  assert.deepEqual(on(["engine/crates/ps4upload-fpkg/src/ps4_app_pkg.rs"]), ["desktop", "engine", "play"]);
+  assert.equal(JOB_LANES["play-app"], "play");
+});
+
 test("the Play Together hub: its own lane only (nothing else links it)", () => {
   assert.deepEqual(on(["engine/crates/ps4upload-hub/src/rooms.rs", "engine/crates/ps4upload-hub/fly.toml"]), ["hub"]);
   assert.equal(JOB_LANES.hub, "hub");

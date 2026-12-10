@@ -555,7 +555,10 @@ function runC(files, opts, tally, problems, notes) {
       continue;
     }
     // CC names the compiler where plain `cc` is the wrong one (HOST_CC in payload/Makefile).
-    const cc = (b) => (process.env.CC ? b.replace(/^cc(?=\s)/, process.env.CC) : b);
+    const ccName = process.env.CC ?? "";
+    // It goes into a shell line: a compiler's name or path, with no spaces and nothing else.
+    if (ccName && !/^[\w./+-]+$/.test(ccName)) throw new Error("CC must be a compiler's name or path");
+    const cc = (b) => (ccName ? b.replace(/^cc(?=\s)/, () => ccName) : b);
     const { builds, runs } = dedupeBuilds(
       found.builds.map((b) => cc(opts.sanitize ? withSanitizers(b) : b)),
       found.runs,
@@ -711,7 +714,17 @@ function report(tally, problems, notes) {
     }
   }
   for (const n of notes) say(`note: ${n}`);
-  for (const [name, file] of savedLogs) say(`first failure of ${name}: ${file}`);
+  for (const [name, file] of savedLogs) {
+    say(`first failure of ${name}: ${file}`);
+    // In CI the file goes with the runner: its end is the only word on what went wrong.
+    try {
+      // Passed and skipped tests fill a set's log; what is left is the failure.
+      const lines = fs.readFileSync(file, "utf8").trimEnd().split("\n").filter((l) => !/^\s*(PASS|SKIP) \[/.test(l));
+      for (const line of lines.slice(-80)) say(`    ${line}`);
+    } catch {
+      say("    (that log could not be read)");
+    }
+  }
   for (const p of problems) say(`\nPROBLEM: ${p}`);
   if (bad.length || problems.length) {
     say(`\nstress-new-tests: FAILED (${bad.length} test(s) did not pass every run${problems.length ? `, ${problems.length} problem(s)` : ""})`);

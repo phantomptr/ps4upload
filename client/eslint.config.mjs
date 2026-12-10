@@ -34,7 +34,7 @@ const browserGlobals = {
 
 export default tseslint.config(
   {
-    ignores: ["dist/**", "node_modules/**", "src-tauri/**", "coverage/**", "vite.config.ts", "public/**", "eslint-rules/**"],
+    ignores: ["dist/**", "dist-join/**", "dist-pad/**", "dist-rooms/**", "node_modules/**", "src-tauri/**", "coverage/**", "vite.config.ts", "vite.*.config.ts", "vite.page*.ts", "postcss/**", "public/**", "eslint-rules/**"],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
@@ -63,6 +63,16 @@ export default tseslint.config(
         "error",
         { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
       ],
+    },
+  },
+  // The guest pages (join, pad) and the stream code they share, ported from PS5Upload as they
+  // are: components there write the page's one shared input object, and a few call shapes are
+  // untyped. PS5Upload's own lint settings hold for these files.
+  {
+    files: ["src/join/**/*.{ts,tsx}", "src/pad/**/*.{ts,tsx}", "src/screens/Play/TouchControls.tsx", "src/lib/browserInvoke.ts", "src/lib/invokeLogged.ts"],
+    rules: {
+      "react-hooks/immutability": "off",
+      "@typescript-eslint/no-explicit-any": "off",
     },
   },
   // The browser suite and its fixtures run in Node (the page's own code is in src/).

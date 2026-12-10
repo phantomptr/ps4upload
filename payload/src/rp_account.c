@@ -10,6 +10,7 @@
  * Pro (9.00): slot 1 holds the foreground user and its account id reads (empty slots say -1). */
 #include "rp_account.h"
 
+#include <pthread.h>
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -70,11 +71,24 @@ int rp_readiness(uint8_t *out, size_t cap, size_t *out_len) {
             for (i = 0; i < 8; i++) any |= raw[i];
             if (any) b64(raw, sizeof raw, acct);
         }
-        start_tracef("RP readiness: foreground %d in slot %d, account id %s", fg, slot, acct[0] ? "read" : "missing");
-    } else {
-        start_tracef("RP readiness: foreground %d not found in the registry slots", fg);
     }
     acc_reg_unlock();
+    /* Logged when it changes only: PS4Upload Play asks every few seconds (app_api.h). */
+    {
+        static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
+        static int last_fg = -2, last_slot = -2, last_acct = -1;
+        int changed;
+        pthread_mutex_lock(&mu);
+        changed = fg != last_fg || slot != last_slot || (acct[0] != 0) != last_acct;
+        last_fg = fg;
+        last_slot = slot;
+        last_acct = acct[0] != 0;
+        pthread_mutex_unlock(&mu);
+        if (changed && slot > 0)
+            start_tracef("RP readiness: foreground %d in slot %d, account id %s", fg, slot, acct[0] ? "read" : "missing");
+        else if (changed)
+            start_tracef("RP readiness: foreground %d not found in the registry slots", fg);
+    }
     n = snprintf((char *)out, cap, "{\"ok\":true,\"foreground\":%d,\"slot\":%d,\"account_id\":\"%s\",\"slots\":[%s]}", fg,
                  slot, acct, slots);
     if (n < 0 || (size_t)n >= cap) return -1;

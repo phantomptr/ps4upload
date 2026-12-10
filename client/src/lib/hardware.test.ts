@@ -77,7 +77,7 @@ describe("healthChecks", () => {
 
   it("tells a helper newer than the app", () => {
     const c = healthChecks({ ...base, helper: { up: true, needsPairing: false, version: "0.1.0" } });
-    expect(c[1]).toMatchObject({ key: "health_version_new", fixTo: "/changelog" });
+    expect(c[1]).toMatchObject({ key: "health_version_new", fixTo: "/faq?tab=whats-new" });
   });
 
   it("says when the PS4's clock is off, only when asked", () => {

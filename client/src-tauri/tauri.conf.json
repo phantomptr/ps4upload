@@ -59,7 +59,17 @@
       "webviewInstallMode": {
         "type": "downloadBootstrapper"
       }
-    }
+    },
+    "fileAssociations": [
+      {
+        "ext": ["pkg"],
+        "name": "PS4 package",
+        "description": "PS4 package",
+        "mimeType": "application/x-newton-compatible-pkg",
+        "role": "Viewer",
+        "rank": "Alternate"
+      }
+    ]
   },
   "plugins": {
     "updater": {
@@ -70,6 +80,17 @@
       "windows": {
         "installMode": "passive"
       }
+    },
+    "deep-link": {
+      "desktop": {
+        "schemes": ["ps4upload"]
+      },
+      "mobile": [
+        {
+          "scheme": ["ps4upload"],
+          "appLink": false
+        }
+      ]
     }
   }
 }

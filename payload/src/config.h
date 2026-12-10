@@ -21,5 +21,7 @@
  * and engines never answer for each other. AVA1 server, and the "still running" port: */
 #define PS4UPLOAD_AVA1_PORT 9130
 #define PS4UPLOAD_LIFE_PORT 9131
+/* PS4Upload Play's app API on this console (app_api.h): 127.0.0.1 only. */
+#define PS4UPLOAD_APP_API_PORT 9132
 
 #endif

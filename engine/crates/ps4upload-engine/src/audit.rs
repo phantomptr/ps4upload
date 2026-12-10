@@ -79,6 +79,7 @@ pub fn recorded(method: &Method, path: &str) -> bool {
     let path = path.trim_end_matches('/');
     // The controller's input arrives many times a second; the passcode and keyboard are typing.
     if path.starts_with("/api/ps4/rp/input")
+        || path.starts_with("/api/ps4/pad/")
         || path == "/api/ps4/rp/keyboard"
         || path == "/api/ps4/rp/passcode"
     {
@@ -88,6 +89,7 @@ pub fn recorded(method: &Method, path: &str) -> bool {
 }
 
 fn push(e: Entry) {
+    crate::events::audit(&e);
     let mut g = LOG.lock().unwrap_or_else(|e| e.into_inner());
     let Some(log) = g.as_mut() else { return };
     if let Some(f) = &log.file {

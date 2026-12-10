@@ -86,11 +86,54 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("GET", "/api/collection/settings"),
     ("PUT", "/api/collection/settings"),
     ("GET", "/api/consoles/discover"),
+    ("GET", "/api/event-journal"),
+    ("GET", "/api/events"),
     ("POST", "/api/fpkg/build"),
     ("GET", "/api/fpkg/builds"),
     ("GET", "/api/fpkg/builds/{id}"),
     ("POST", "/api/fpkg/builds/{id}/cancel"),
     ("POST", "/api/fpkg/inspect"),
+    ("GET", "/api/jobs"),
+    ("GET", "/api/join"),
+    ("GET", "/api/join/bridge"),
+    ("POST", "/api/join/chat"),
+    ("POST", "/api/join/close"),
+    ("POST", "/api/join/comms"),
+    ("POST", "/api/join/decide"),
+    ("GET", "/api/join/friends"),
+    ("POST", "/api/join/friends/forget"),
+    ("POST", "/api/join/friends/send"),
+    ("GET", "/api/join/history"),
+    ("POST", "/api/join/history/forget"),
+    ("GET", "/api/join/hub-status"),
+    ("POST", "/api/join/invite"),
+    ("POST", "/api/join/kick"),
+    ("POST", "/api/join/mute"),
+    ("GET", "/api/join/netcheck"),
+    ("POST", "/api/join/open"),
+    ("POST", "/api/join/playing"),
+    ("GET", "/api/join/preview"),
+    ("GET", "/api/join/probe"),
+    ("POST", "/api/join/ready"),
+    ("GET", "/api/join/relay"),
+    ("POST", "/api/join/room"),
+    ("GET", "/api/join/rooms"),
+    ("GET", "/api/join/rooms/art"),
+    ("GET", "/api/join/rooms/find"),
+    ("GET", "/api/join/rooms/status"),
+    ("GET", "/api/join/rooms/{id}/preview"),
+    ("GET", "/api/join/routes"),
+    ("POST", "/api/join/seat"),
+    ("POST", "/api/join/settings"),
+    ("GET", "/api/join/signal"),
+    ("GET", "/api/join/test-guest"),
+    ("POST", "/api/join/test-guest"),
+    ("POST", "/api/join/test-guest/act"),
+    ("POST", "/api/join/test-guest/stop"),
+    ("POST", "/api/join/unblock"),
+    ("POST", "/api/join/viewer"),
+    ("POST", "/api/join/voice"),
+    ("GET", "/api/join/ws"),
     ("GET", "/api/library/package"),
     ("GET", "/api/library/package/icon"),
     ("POST", "/api/library/rename"),
@@ -99,12 +142,17 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("GET", "/api/local/list"),
     ("GET", "/api/local/roots"),
     ("GET", "/api/logs/recent"),
+    ("POST", "/api/mgmt/call"),
     ("GET", "/api/minion/activity"),
     ("GET", "/api/net/doctor"),
     ("POST", "/api/net/speed-test"),
     ("GET", "/api/net/speed-test/{id}"),
     ("POST", "/api/net/speed-test/{id}/cancel"),
     ("GET", "/api/openapi.json"),
+    ("GET", "/api/ops"),
+    ("GET", "/api/ops/{id}"),
+    ("POST", "/api/ops/{id}/cancel"),
+    ("GET", "/api/pad/ws"),
     ("POST", "/api/payload/send"),
     ("GET", "/api/payloads/catalog"),
     ("GET", "/api/payloads/sources"),
@@ -115,6 +163,16 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("POST", "/api/payloads/sources/{id}/rollback"),
     ("GET", "/api/payloads/updates"),
     ("POST", "/api/payloads/updates/check"),
+    ("GET", "/api/play/app"),
+    ("POST", "/api/play/app/install"),
+    ("GET", "/api/play/app/installed"),
+    ("POST", "/api/play/app/moved"),
+    ("POST", "/api/play/app/open"),
+    ("POST", "/api/play/app/pair"),
+    ("POST", "/api/play/app/pair_confirm"),
+    ("GET", "/api/play/app/paired"),
+    ("POST", "/api/play/app/remove"),
+    ("POST", "/api/play/app/unpair"),
     ("POST", "/api/ps4/apps/launch"),
     ("GET", "/api/ps4/apps/running"),
     ("POST", "/api/ps4/apps/stop"),
@@ -138,9 +196,14 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("GET", "/api/ps4/fan"),
     ("POST", "/api/ps4/fan"),
     ("POST", "/api/ps4/fan/default"),
+    ("GET", "/api/ps4/folder-sizes"),
+    ("POST", "/api/ps4/folder-sizes/cancel"),
+    ("POST", "/api/ps4/folder-sizes/measure"),
+    ("GET", "/api/ps4/folder-sizes/queue"),
     ("POST", "/api/ps4/fs/chmod"),
     ("POST", "/api/ps4/fs/copy"),
     ("POST", "/api/ps4/fs/delete"),
+    ("POST", "/api/ps4/fs/diff"),
     ("GET", "/api/ps4/fs/download"),
     ("POST", "/api/ps4/fs/extract"),
     ("GET", "/api/ps4/fs/freespace"),
@@ -153,10 +216,16 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("GET", "/api/ps4/games"),
     ("GET", "/api/ps4/games/icon"),
     ("GET", "/api/ps4/games/missing"),
+    ("POST", "/api/ps4/health/fix"),
+    ("GET", "/api/ps4/health/junk"),
+    ("GET", "/api/ps4/health/scan"),
+    ("GET", "/api/ps4/hw/info"),
     ("POST", "/api/ps4/install"),
     ("POST", "/api/ps4/install/cancel"),
+    ("GET", "/api/ps4/install/history"),
     ("POST", "/api/ps4/install/preflight"),
     ("GET", "/api/ps4/install/probe"),
+    ("GET", "/api/ps4/install/reach"),
     ("GET", "/api/ps4/install/status"),
     ("POST", "/api/ps4/install/stream"),
     ("GET", "/api/ps4/jobs"),
@@ -175,9 +244,13 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("POST", "/api/ps4/np/restore"),
     ("POST", "/api/ps4/np/signin"),
     ("GET", "/api/ps4/np/state"),
+    ("POST", "/api/ps4/pad/press"),
+    ("POST", "/api/ps4/pad/release"),
     ("POST", "/api/ps4/pair"),
     ("POST", "/api/ps4/payloads/send"),
     ("POST", "/api/ps4/power"),
+    ("POST", "/api/ps4/power/wake-login"),
+    ("POST", "/api/ps4/power/wake-login/passcode"),
     ("POST", "/api/ps4/process/kill"),
     ("GET", "/api/ps4/process/list"),
     ("POST", "/api/ps4/registry/diff"),
@@ -194,10 +267,18 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("POST", "/api/ps4/rp/keyboard"),
     ("GET", "/api/ps4/rp/live.ts"),
     ("GET", "/api/ps4/rp/live/status"),
+    ("GET", "/api/ps4/rp/pad-link"),
+    ("POST", "/api/ps4/rp/pad-link"),
+    ("POST", "/api/ps4/rp/pad-link/control"),
+    ("POST", "/api/ps4/rp/pad-link/decide"),
+    ("POST", "/api/ps4/rp/pad-link/internet"),
+    ("POST", "/api/ps4/rp/pad-link/kick"),
+    ("GET", "/api/ps4/rp/pad-relay"),
     ("GET", "/api/ps4/rp/pair/attempts"),
     ("POST", "/api/ps4/rp/passcode"),
     ("GET", "/api/ps4/rp/readiness"),
     ("POST", "/api/ps4/rp/regist"),
+    ("GET", "/api/ps4/rp/replay"),
     ("GET", "/api/ps4/rp/session"),
     ("POST", "/api/ps4/rp/settings"),
     ("POST", "/api/ps4/rp/start"),
@@ -209,6 +290,7 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("GET", "/api/ps4/saves/auto"),
     ("POST", "/api/ps4/saves/auto"),
     ("POST", "/api/ps4/saves/auto/run"),
+    ("POST", "/api/ps4/saves/auto/server-test"),
     ("POST", "/api/ps4/saves/backup"),
     ("GET", "/api/ps4/saves/backup/progress"),
     ("GET", "/api/ps4/saves/backups"),
@@ -226,6 +308,8 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("GET", "/api/ps4/temps"),
     ("GET", "/api/ps4/time"),
     ("POST", "/api/ps4/toast"),
+    ("GET", "/api/ps4/unfinished"),
+    ("POST", "/api/ps4/unfinished/discard"),
     ("POST", "/api/ps4/uninstall"),
     ("POST", "/api/ps4/usb/eject"),
     ("GET", "/api/ps4/users"),
@@ -252,6 +336,8 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("POST", "/api/schedules/{id}"),
     ("POST", "/api/schedules/{id}/remove"),
     ("POST", "/api/schedules/{id}/run"),
+    ("GET", "/api/settings/backup"),
+    ("POST", "/api/settings/restore"),
     ("GET", "/api/sources"),
     ("POST", "/api/sources"),
     ("POST", "/api/sources/browse"),
@@ -272,6 +358,7 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("GET", "/api/stream/status"),
     ("POST", "/api/stream/stop"),
     ("POST", "/api/stream/tools/ffmpeg/install"),
+    ("GET", "/api/support"),
     ("GET", "/api/transfers"),
     ("POST", "/api/transfers"),
     ("POST", "/api/transfers/archive"),
@@ -287,6 +374,10 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("POST", "/api/upload/stage"),
     ("DELETE", "/api/upload/stage/{id}"),
     ("GET", "/api/version"),
+    ("GET", "/app-icon/{name}"),
+    ("GET", "/join"),
+    ("GET", "/join/lang/{name}"),
+    ("GET", "/pad"),
 ];
 
 /// The catalog as `ps4upload://catalog` serves it.
@@ -470,6 +561,33 @@ mod tests {
             stale.is_empty(),
             "routes in api/openapi.json that nothing mounts (run `cargo run -p \
              ps4upload-apidoc` in engine/): {stale:?}"
+        );
+    }
+
+    /// The routes the guard keeps to this computer are the ones the OpenAPI document calls
+    /// `strict-local`, and the other way round.
+    #[test]
+    fn strict_local_routes_are_the_same_in_the_guard_and_the_document() {
+        let parsed: Value = serde_json::from_str(crate::openapi::document()).unwrap();
+        let mut documented: Vec<String> = Vec::new();
+        for (path, methods) in parsed["paths"].as_object().unwrap() {
+            for op in methods.as_object().unwrap().values() {
+                if op["x-ps4upload"]["access"] == "strict-local" {
+                    documented.push(path.clone());
+                }
+            }
+        }
+        documented.sort();
+        documented.dedup();
+        let mut guarded: Vec<String> = crate::net::STRICT_LOCAL
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        guarded.sort();
+        assert_eq!(documented, guarded);
+        assert_eq!(
+            parsed["paths"]["/mcp"]["post"]["x-ps4upload"]["access"],
+            "mcp"
         );
     }
 

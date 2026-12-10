@@ -1455,7 +1455,8 @@ async fn a_cancelled_upload_resumes_on_retry_and_one_console_runs_one_at_a_time(
         backoff: Some(Duration::from_millis(20)),
     }));
     let a = start(st).await;
-    let big = data(6 << 20);
+    // Four seconds at the cap: a slow runner still gets its pause in before the end.
+    let big = data(16 << 20);
     let file = node.local_file("big.bin", &big);
     let small = node.local_file("small.bin", b"small");
     let add =
@@ -1536,7 +1537,16 @@ async fn pairing_by_code_through_the_api() {
         (400, Some("bad_request")),
         "{v}"
     );
-    let shown = node.ctx.code_for_test(&stranger.public_key()).unwrap();
+    // The client hears "not paired" a moment before the node lists the session with its code.
+    let mut shown = None;
+    for _ in 0..200 {
+        shown = node.ctx.code_for_test(&stranger.public_key());
+        if shown.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    let shown = shown.expect("the code on the TV");
     let (code, v) = req(
         a,
         "POST",
@@ -2122,9 +2132,16 @@ async fn remote_play_ws_refuses_other_sites() {
     let text = String::from_utf8_lossy(&out[..n]);
     assert!(text.starts_with("HTTP/1.1 403"), "{text}");
 }
+mod access;
 mod cheat_repos;
+mod events;
+mod health;
+mod helper_send;
+mod install_runs;
 mod link;
+mod ops;
 mod payload_catalog;
+mod settings;
 mod sources;
 mod storage;
 
@@ -2153,7 +2170,8 @@ async fn uploads_pause_resume_and_one_can_go_first() {
         backoff: Some(Duration::from_millis(20)),
     }));
     let a = start(st).await;
-    let big = data(6 << 20);
+    // Four seconds at the cap: a slow runner still gets its pause in before the end.
+    let big = data(16 << 20);
     let big_file = node.local_file("big.bin", &big);
     let one = node.local_file("one.bin", b"one");
     // Large enough that the big one is seen paused while this one runs.
@@ -2220,7 +2238,8 @@ async fn a_paused_upload_resumes_where_it_stopped_and_a_new_one_can_take_its_job
         backoff: Some(Duration::from_millis(20)),
     }));
     let a = start(st).await;
-    let big = data(6 << 20);
+    // Four seconds at the cap: a slow runner still gets its pause in before the end.
+    let big = data(16 << 20);
     let file = node.local_file("resume.bin", &big);
     let (_, v) = req(
         a,
@@ -2343,7 +2362,8 @@ async fn the_queue_uploads_in_order_and_can_pause_move_and_remove() {
         backoff: Some(Duration::from_millis(20)),
     }));
     let a = start(st).await;
-    let big = data(6 << 20);
+    // Four seconds at the cap: a slow runner still gets its pause in before the end.
+    let big = data(16 << 20);
     let big_file = node.local_file("qbig.bin", &big);
     let small = node.local_file("qsmall.bin", b"small");
     let other = node.local_file("qother.bin", b"other");
@@ -3345,4 +3365,48 @@ async fn changes_are_kept_in_the_audit_log() {
     assert_eq!(mine[0]["path"], "/api/ps4/fs/mkdir");
     assert_eq!(mine[0]["method"], "POST");
     assert_eq!(mine[0]["via"], "app");
+}
+
+/// While friends play through Play Together, the routes that would end their play on a PS4
+/// (stopping Remote Play, closing the room) ask first, through the real router; a confirm lets
+/// them through, another console and an empty room are never asked.
+#[tokio::test(flavor = "multi_thread")]
+async fn stop_and_close_ask_while_friends_play() {
+    let a = start(state(None)).await;
+    let c = "192.0.2.61";
+    // Nobody in: no question (nothing runs, so nothing stopped).
+    let (code, v) = req(a, "POST", "/api/ps4/rp/stop", br#"{"addr":"192.0.2.61"}"#).await;
+    assert_eq!((code, &v["stopped"]), (200, &false.into()), "{v}");
+    crate::join::test_party_with_guest(c, "Mia");
+    let (code, v) = req(a, "POST", "/api/ps4/rp/stop", br#"{"addr":"192.0.2.61"}"#).await;
+    assert_eq!(code, 409, "{v}");
+    assert_eq!(v["error"], "friends_playing");
+    assert_eq!(v["friends"], serde_json::json!(["Mia"]));
+    assert_eq!(v["console"], c);
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/rp/stop",
+        br#"{"addr":"192.0.2.61","confirm_friends":true}"#,
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    // Another console: nobody there.
+    let (code, _) = req(a, "POST", "/api/ps4/rp/stop", br#"{"addr":"192.0.2.62"}"#).await;
+    assert_eq!(code, 200);
+    // Closing the room asks too, and closes once confirmed (by body or query).
+    let (code, v) = req(a, "POST", "/api/join/close", br#"{"addr":"192.0.2.61"}"#).await;
+    assert_eq!((code, &v["error"]), (409, &"friends_playing".into()), "{v}");
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/join/close?confirm_friends=1",
+        br#"{"addr":"192.0.2.61"}"#,
+    )
+    .await;
+    assert_eq!((code, &v["open"]), (200, &false.into()), "{v}");
+    // Closed: nobody in, no question.
+    let (code, v) = req(a, "POST", "/api/ps4/rp/stop", br#"{"addr":"192.0.2.61"}"#).await;
+    assert_eq!(code, 200, "{v}");
+    crate::join::test_close_party(c);
 }

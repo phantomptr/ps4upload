@@ -19,7 +19,7 @@
 //! directly (the API has no password, by the owner's decision).
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 
 use axum::extract::State;
@@ -109,7 +109,7 @@ impl Experimental {
 
 /// The saved switches; a missing or unreadable file is all off.
 fn read(file: &Path) -> ExperimentalState {
-    match std::fs::read(file) {
+    match crate::settings_store::read(file, &crate::settings_store::EXPERIMENTAL) {
         Ok(bytes) => serde_json::from_slice(&bytes).unwrap_or_else(|e| {
             ps4upload_core::clog!(
                 Warn,
@@ -125,21 +125,8 @@ fn read(file: &Path) -> ExperimentalState {
 
 /// Written whole through a temporary file, so a crash never leaves half of it.
 fn save(file: &Path, state: ExperimentalState) -> std::io::Result<()> {
-    static SEQ: AtomicU64 = AtomicU64::new(0);
-    if let Some(dir) = file.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    let tmp = file.with_file_name(format!(
-        "{FILE}.{}.{}.tmp",
-        std::process::id(),
-        SEQ.fetch_add(1, Ordering::Relaxed)
-    ));
-    let bytes = serde_json::to_vec_pretty(&state).map_err(std::io::Error::other)?;
-    let written = std::fs::write(&tmp, bytes).and_then(|()| std::fs::rename(&tmp, file));
-    if written.is_err() {
-        let _ = std::fs::remove_file(&tmp);
-    }
-    written
+    let bytes = serde_json::to_vec(&state).map_err(std::io::Error::other)?;
+    crate::settings_store::write(file, &crate::settings_store::EXPERIMENTAL, &bytes)
 }
 
 /// The switch's routes, merged beside the API in `router` (lib.rs).
@@ -193,6 +180,7 @@ pub async fn put(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::{AtomicU64, Ordering};
 
     #[test]
     fn off_by_default_and_kept_in_its_file() {

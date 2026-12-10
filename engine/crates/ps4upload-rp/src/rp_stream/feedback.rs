@@ -7,8 +7,9 @@
 //! Two packet kinds:
 //!
 //! * **state** (sticks + motion; the v9 form, 0x19 bytes), sent on change and at least every
-//!   200 ms. The motion part is always "held still and level": the pad's sensors are not
-//!   passed on;
+//!   200 ms. The motion part is the pad's own when the page sends it (a DualShock 4 read in the
+//!   browser, or a phone's sensors; orientation.rs tracks the orientation), else "held still
+//!   and level";
 //! * **history** (buttons, triggers, touchpad), a list of the most recent
 //!   events, newest first. A history packet is sent once per change and, since
 //!   UDP may drop it, repeated 20/50/100/200 ms later while nothing new
@@ -17,25 +18,8 @@
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
-/// The pad's motion as the state packet carries it: gyro (rad/s), accelerometer (g) and the
-/// orientation quaternion (x, y, z, w).
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Motion {
-    pub gyro: [f32; 3],
-    pub accel: [f32; 3],
-    pub orient: [f32; 4],
-}
-
-impl Default for Motion {
-    /// The idle state: still and level (the AGPL source's `controller_state_set_idle`).
-    fn default() -> Self {
-        Motion {
-            gyro: [0.0; 3],
-            accel: [0.0, 1.0, 0.0],
-            orient: [0.0, 0.0, 0.0, 1.0],
-        }
-    }
-}
+pub use super::orientation::Motion;
+use super::orientation::OrientationTracker;
 
 /// Button bits, as the console numbers them.
 pub mod button {
@@ -83,6 +67,19 @@ pub struct ControllerState {
     /// page sets it; the API and MCP input routes and older pages leave it 0.
     #[serde(default, skip_serializing)]
     pub turbo: u32,
+    /// The pad's motion sensors (a DualShock 4's or a phone's), or none: held still and level.
+    #[serde(default)]
+    pub motion: Option<MotionSample>,
+}
+
+/// One reading of a pad's motion sensors, in the controller's axes (x right, y up out of its
+/// face, z toward the player), fixed point so a state stays comparable: the gyro in mrad/s, the
+/// accelerometer in thousandths of g (gravity included), and when, in µs (any clock, may wrap).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+pub struct MotionSample {
+    pub gyro: [i32; 3],
+    pub accel: [i32; 3],
+    pub t: u32,
 }
 
 /// The touchpad's coordinate space (DualShock 4 / DualSense).
@@ -157,8 +154,8 @@ fn compress_quat(q: [f32; 4]) -> u32 {
 
 /// The v9 state payload (`feedback_state_format_v9`). `motion`: the pad's sensors and
 /// orientation; its default is held still and level. Unlike ps5upload's v12 form, no trailing
-/// three bytes, and the motion values are not clamped first (the AGPL source's v9 does not clamp
-/// either; the idle values are well inside the range).
+/// three bytes. The motion values are held inside the range the bytes carry (the idle values
+/// are well inside it, so the idle bytes still match the AGPL source's v9).
 pub fn format_state(s: &ControllerState, motion: &Motion) -> [u8; STATE_SIZE_V9] {
     fn scaled(v: f32, min: f32, max: f32) -> u16 {
         (0xffff as f32 * (v - min) / (max - min)) as u16
@@ -166,9 +163,9 @@ pub fn format_state(s: &ControllerState, motion: &Motion) -> [u8; STATE_SIZE_V9]
     let mut b = [0u8; STATE_SIZE_V9];
     b[0] = 0xa0;
     for i in 0..3 {
-        let g = scaled(motion.gyro[i], -30.0, 30.0).to_le_bytes();
+        let g = scaled(motion.gyro[i].clamp(-30.0, 30.0), -30.0, 30.0).to_le_bytes();
         b[1 + i * 2..3 + i * 2].copy_from_slice(&g);
-        let a = scaled(motion.accel[i], -5.0, 5.0).to_le_bytes();
+        let a = scaled(motion.accel[i].clamp(-5.0, 5.0), -5.0, 5.0).to_le_bytes();
         b[7 + i * 2..9 + i * 2].copy_from_slice(&a);
     }
     b[0xd..0x11].copy_from_slice(&compress_quat(motion.orient).to_le_bytes());
@@ -198,7 +195,8 @@ pub struct FeedbackSender {
     last_history: Option<(u8, Vec<u8>, Instant)>,
     tail_sent: usize,
     touch_id: u8,
-    /// The pad's motion as the console gets it: always idle here.
+    /// The pad's motion as the console gets it, tracked from its sensor readings.
+    tracker: OrientationTracker,
     motion: Motion,
 }
 
@@ -220,6 +218,7 @@ impl FeedbackSender {
             last_history: None,
             tail_sent: TAIL_MS.len(),
             touch_id: 0,
+            tracker: OrientationTracker::default(),
             motion: Motion::default(),
         }
     }
@@ -273,6 +272,21 @@ impl FeedbackSender {
             self.push_event(vec![0x80, R2_CODE, now.r2]);
         }
         if (prev.lx, prev.ly, prev.rx, prev.ry) != (now.lx, now.ly, now.rx, now.ry) {
+            self.state_dirty = true;
+        }
+        if prev.motion != now.motion {
+            match now.motion {
+                Some(m) => {
+                    let f = |v: [i32; 3]| v.map(|x| x as f32 / 1000.0);
+                    self.tracker.update(f(m.gyro), f(m.accel), m.t);
+                    self.motion = self.tracker.motion();
+                }
+                // The sensors went away: still and level again, tracking from scratch.
+                None => {
+                    self.tracker = OrientationTracker::default();
+                    self.motion = Motion::default();
+                }
+            }
             self.state_dirty = true;
         }
         self.state = now;
@@ -415,13 +429,72 @@ mod tests {
         assert_eq!(&state[0x11..0x13], &100u16.to_be_bytes());
     }
 
-    /// A page that still sends a `motion` object is read: the field is ignored.
+    fn state_packet(f: &mut FeedbackSender) -> [u8; STATE_SIZE_V9] {
+        f.tick(Instant::now())
+            .into_iter()
+            .find_map(|p| match p {
+                Packet::State(b) => Some(b),
+                _ => None,
+            })
+            .expect("a state packet")
+    }
+
     #[test]
-    fn motion_from_the_page_is_ignored() {
+    fn motion_reaches_the_state_packet() {
+        let mut f = FeedbackSender::new();
+        let _ = f.tick(Instant::now());
+        // Gyro 1.5 rad/s about y, gravity along +y: the state is sent at once, gyro y off centre.
+        f.set(ControllerState {
+            motion: Some(MotionSample {
+                gyro: [0, 1500, 0],
+                accel: [0, 1000, 0],
+                t: 1000,
+            }),
+            ..Default::default()
+        });
+        let state = state_packet(&mut f);
+        let gy = u16::from_le_bytes([state[3], state[4]]);
+        assert!(gy > 0x7fff + 1000, "{gy:#x}");
+        assert_eq!(u16::from_le_bytes([state[1], state[2]]), 0x7fff);
+        // Parsed from the page's JSON as it sends it.
         let p: ControllerState = serde_json::from_str(
             r#"{"buttons":1,"motion":{"gyro":[1,2,3],"accel":[0,1000,0],"t":5}}"#,
         )
         .unwrap();
         assert_eq!(p.buttons, button::CROSS);
+        assert_eq!(p.motion.map(|m| m.gyro), Some([1, 2, 3]));
+    }
+
+    #[test]
+    fn motion_going_away_is_still_and_level_again() {
+        let mut f = FeedbackSender::new();
+        f.set(ControllerState {
+            motion: Some(MotionSample {
+                gyro: [3000, 0, 0],
+                accel: [0, 1000, 0],
+                t: 1,
+            }),
+            ..Default::default()
+        });
+        f.set(ControllerState::default());
+        assert_eq!(
+            state_packet(&mut f),
+            format_state(&ControllerState::default(), &Motion::default())
+        );
+    }
+
+    /// Readings past what the bytes carry are held at the ends, never wrapped round.
+    #[test]
+    fn wild_motion_is_held_at_the_ends() {
+        let m = Motion {
+            gyro: [100.0, -100.0, 0.0],
+            accel: [9.0, -9.0, 0.0],
+            orient: [0.0, 0.0, 0.0, 1.0],
+        };
+        let b = format_state(&ControllerState::default(), &m);
+        assert_eq!(u16::from_le_bytes([b[1], b[2]]), 0xffff);
+        assert_eq!(u16::from_le_bytes([b[3], b[4]]), 0);
+        assert_eq!(u16::from_le_bytes([b[7], b[8]]), 0xffff);
+        assert_eq!(u16::from_le_bytes([b[9], b[10]]), 0);
     }
 }

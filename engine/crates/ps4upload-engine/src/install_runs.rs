@@ -1,0 +1,790 @@
+//! An install, step by step: **resolve** (what the package is), **deliver** (the PS4 can get it:
+//! the package server runs and the PS4 reaches it, or the file is already on the PS4),
+//! **install** (the PS4's installer has it, until all of it is in) and **verify** (the game's
+//! folder is there afterwards). Every install the engine starts (`/api/ps4/install`,
+//! `/api/ps4/install/stream`) is a run: its steps go out as `install` events, and its end is
+//! kept per PS4 in `<data>/install-history/<console>.jsonl` (`GET /api/ps4/install/history`).
+//!
+//! The reach check (`GET /api/ps4/install/reach`, and the deliver step of every stream install):
+//! the engine connects to its own package server at the address it gives the PS4, then asks the
+//! helper to connect to it from the PS4 (`net.reach`). A PS4 that cannot reach it (a firewall on
+//! this computer, usually) fails the install at once with the reason, before the PS4's installer
+//! is handed a link it would wait on. A helper without `net.reach` never blocks an install.
+
+use std::collections::VecDeque;
+use std::io::{BufRead, Write};
+use std::net::{IpAddr, SocketAddr};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Duration;
+
+use axum::extract::{Query, State};
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+use axum::Json;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+
+use crate::{api_err, AppState};
+
+pub const PHASES: [&str; 4] = ["resolve", "deliver", "install", "verify"];
+/// Runs kept in memory (running and just ended).
+const KEEP_RUNS: usize = 64;
+/// A history file past this keeps its newest half.
+pub const HISTORY_MAX: u64 = 1 << 20;
+/// How long the follower waits between looks at a running install, at most.
+const POLL_MAX: Duration = Duration::from_secs(3);
+/// Looks that fail in a row before the install counts as lost.
+const MAX_POLL_FAILURES: u32 = 40;
+/// The longest an install is followed.
+const FOLLOW_MAX: Duration = Duration::from_secs(12 * 3600);
+/// The PS4's connect to the package server may take this long.
+pub const REACH_TIMEOUT_MS: u32 = 4000;
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Phase {
+    pub name: String,
+    /// `running`, `done`, `failed` or `skipped`.
+    pub state: String,
+    pub started_at_ms: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ended_at_ms: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
+}
+
+/// One install, as the history keeps it.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+pub struct Run {
+    pub id: String,
+    pub addr: String,
+    /// `console` (a package already on the PS4), `stream` (this computer), `remote` (a saved
+    /// network source) or `link` (an http(s) link the PS4 downloads itself).
+    pub source: String,
+    pub src: String,
+    /// `running`, `done` or `failed`.
+    pub state: String,
+    /// The step it is at, or ended at.
+    pub phase: String,
+    pub phases: Vec<Phase>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title_id: Option<String>,
+    /// `PS4GD` (game), `PS4AC` / `PS4AL` (add-on), `PS4DP` (patch).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size: Option<u64>,
+    #[serde(default)]
+    pub patch: bool,
+    /// The PS4 installer's task number.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub task: Option<String>,
+    /// The link the PS4 was given (stream and link installs).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reach: Option<Value>,
+    /// The folder the verify step found the content in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verified: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    /// The PS4's own code, when it refused or failed (`0x80990088`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ps4_code: Option<String>,
+    pub started_at_ms: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub finished_at_ms: Option<u64>,
+}
+
+fn runs() -> &'static Mutex<VecDeque<Arc<Mutex<Run>>>> {
+    static RUNS: OnceLock<Mutex<VecDeque<Arc<Mutex<Run>>>>> = OnceLock::new();
+    RUNS.get_or_init(Default::default)
+}
+
+/// Whether an install the engine follows runs on `host` (lower case).
+pub fn running_on(host: &str) -> bool {
+    runs()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .any(|r| {
+            let r = r.lock().unwrap_or_else(|e| e.into_inner());
+            r.state == "running"
+                && ps4upload_ava1::client::host_of(&r.addr).eq_ignore_ascii_case(host)
+        })
+}
+
+/// A run being made: what the install routes hold.
+#[derive(Clone)]
+pub struct RunHandle {
+    run: Arc<Mutex<Run>>,
+    data_dir: Option<PathBuf>,
+}
+
+fn now() -> u64 {
+    crate::logs::now_ms()
+}
+
+impl RunHandle {
+    /// A new run, at its first step.
+    pub fn begin(st: &AppState, addr: &str, source: &str, src: &str) -> RunHandle {
+        let mut id = [0u8; 8];
+        if getrandom::fill(&mut id).is_err() {
+            id = now().to_le_bytes();
+        }
+        let run = Run {
+            id: format!("inst-{}", ava1::hex::encode(&id)),
+            addr: addr.to_string(),
+            source: source.to_string(),
+            src: src.to_string(),
+            state: "running".into(),
+            started_at_ms: now(),
+            ..Run::default()
+        };
+        let run = Arc::new(Mutex::new(run));
+        {
+            let mut g = runs().lock().unwrap_or_else(|e| e.into_inner());
+            g.push_back(run.clone());
+            while g.len() > KEEP_RUNS {
+                // The oldest ended one goes; running ones stay.
+                match g
+                    .iter()
+                    .position(|r| r.lock().map(|r| r.state != "running").unwrap_or(true))
+                {
+                    Some(at) => {
+                        g.remove(at);
+                    }
+                    None => break,
+                }
+            }
+        }
+        let h = RunHandle {
+            run,
+            data_dir: st.data_dir.clone(),
+        };
+        h.phase("resolve");
+        h
+    }
+
+    pub fn id(&self) -> String {
+        self.snapshot().id
+    }
+
+    pub fn snapshot(&self) -> Run {
+        self.run.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    pub fn update(&self, f: impl FnOnce(&mut Run)) {
+        f(&mut self.run.lock().unwrap_or_else(|e| e.into_inner()));
+    }
+
+    /// Ends the step running now as done and starts `name`.
+    pub fn phase(&self, name: &str) {
+        self.next(name, "running", None);
+    }
+
+    /// Marks `name` skipped (nothing to do there), after ending the step running now.
+    pub fn skip(&self, name: &str, why: &str) {
+        self.next(name, "skipped", Some(why));
+    }
+
+    fn next(&self, name: &str, state: &str, msg: Option<&str>) {
+        let t = now();
+        let snap = {
+            let mut r = self.run.lock().unwrap_or_else(|e| e.into_inner());
+            for p in r.phases.iter_mut().filter(|p| p.state == "running") {
+                p.state = "done".into();
+                p.ended_at_ms = Some(t);
+            }
+            r.phases.push(Phase {
+                name: name.into(),
+                state: state.into(),
+                started_at_ms: t,
+                ended_at_ms: (state != "running").then_some(t),
+                message: msg.map(str::to_string),
+            });
+            r.phase = name.into();
+            r.clone()
+        };
+        emit(&snap, true, msg.unwrap_or(name));
+    }
+
+    /// The run failed at the step it is at.
+    pub fn fail(&self, reason: &str, msg: &str, ps4_code: Option<String>) {
+        let t = now();
+        let snap = {
+            let mut r = self.run.lock().unwrap_or_else(|e| e.into_inner());
+            if r.state != "running" {
+                return;
+            }
+            for p in r.phases.iter_mut().filter(|p| p.state == "running") {
+                p.state = "failed".into();
+                p.ended_at_ms = Some(t);
+                p.message = Some(msg.into());
+            }
+            r.state = "failed".into();
+            r.reason = Some(reason.into());
+            r.error = Some(msg.into());
+            r.ps4_code = ps4_code;
+            r.finished_at_ms = Some(t);
+            r.clone()
+        };
+        emit(&snap, false, msg);
+        self.keep(&snap);
+    }
+
+    /// The run ended well.
+    pub fn finish(&self, msg: &str) {
+        let t = now();
+        let snap = {
+            let mut r = self.run.lock().unwrap_or_else(|e| e.into_inner());
+            if r.state != "running" {
+                return;
+            }
+            for p in r.phases.iter_mut().filter(|p| p.state == "running") {
+                p.state = "done".into();
+                p.ended_at_ms = Some(t);
+            }
+            r.state = "done".into();
+            r.finished_at_ms = Some(t);
+            r.clone()
+        };
+        emit(&snap, true, msg);
+        self.keep(&snap);
+    }
+
+    /// Fails the run from a route's error answer (its `reason`, `error`, `code`), and gives the
+    /// answer back unchanged.
+    pub async fn fail_from(&self, resp: Response) -> Response {
+        let status = resp.status();
+        let (parts, body) = resp.into_parts();
+        let bytes = axum::body::to_bytes(body, 1 << 20)
+            .await
+            .unwrap_or_default();
+        let v: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+        let reason = v["reason"].as_str().unwrap_or("internal").to_string();
+        let msg = v["error"]
+            .as_str()
+            .map_or_else(|| format!("the engine answered {status}"), str::to_string);
+        let code = v["code"].as_str().map(str::to_string);
+        self.fail(&reason, &msg, code);
+        Response::from_parts(parts, axum::body::Body::from(bytes))
+    }
+
+    fn keep(&self, run: &Run) {
+        let Some(dir) = &self.data_dir else { return };
+        let file = history_file(dir, &run.addr);
+        let line = match serde_json::to_string(run) {
+            Ok(l) => l,
+            Err(_) => return,
+        };
+        if let Err(e) = append_line(&file, &line) {
+            ps4upload_core::clog!(
+                Warn,
+                "install",
+                "cannot keep the install history in {}: {e}",
+                file.display()
+            );
+        }
+    }
+}
+
+fn emit(run: &Run, ok: bool, msg: &str) {
+    let data = serde_json::to_value(run).unwrap_or(Value::Null);
+    let phase = if run.state == "running" {
+        run.phase.as_str()
+    } else {
+        run.state.as_str()
+    };
+    crate::events::install(phase, &run.addr, ok, msg, data);
+}
+
+/// `<data>/install-history/<console>.jsonl`; the console's name made safe for a file name.
+pub fn history_file(data_dir: &Path, addr: &str) -> PathBuf {
+    let host = ps4upload_ava1::client::host_of(addr).to_ascii_lowercase();
+    let safe: String = host
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '.' || c == '-' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    data_dir
+        .join("install-history")
+        .join(format!("{safe}.jsonl"))
+}
+
+fn append_line(file: &Path, line: &str) -> std::io::Result<()> {
+    if let Some(d) = file.parent() {
+        std::fs::create_dir_all(d)?;
+    }
+    if std::fs::metadata(file).is_ok_and(|m| m.len() > HISTORY_MAX) {
+        // The newest lines that fit in half the limit stay.
+        let text = std::fs::read_to_string(file).unwrap_or_default();
+        let mut keep: Vec<&str> = Vec::new();
+        let mut size = 0u64;
+        for l in text.lines().rev() {
+            size += l.len() as u64 + 1;
+            if size > HISTORY_MAX / 2 {
+                break;
+            }
+            keep.push(l);
+        }
+        keep.reverse();
+        let mut out = keep.join("\n");
+        if !out.is_empty() {
+            out.push('\n');
+        }
+        std::fs::write(file, out)?;
+    }
+    let mut f = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(file)?;
+    writeln!(f, "{line}")
+}
+
+/// The ended runs kept for `addr`, newest first.
+pub fn read_history(data_dir: &Path, addr: &str, limit: usize) -> Vec<Run> {
+    let Ok(f) = std::fs::File::open(history_file(data_dir, addr)) else {
+        return Vec::new();
+    };
+    let mut out: Vec<Run> = std::io::BufReader::new(f)
+        .lines()
+        .map_while(Result::ok)
+        .filter_map(|l| serde_json::from_str(&l).ok())
+        .collect();
+    out.reverse();
+    out.truncate(limit);
+    out
+}
+
+/// What the reach check found.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct Reach {
+    /// The address and port the PS4 is given.
+    pub host: String,
+    pub port: u16,
+    /// The engine reached its own package server there.
+    pub engine_ok: bool,
+    /// `ok`, `failed` or `not_checked` (the helper has no `net.reach`, or did not answer).
+    pub console: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub console_ms: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
+impl Reach {
+    /// Whether an install may go on: nothing proved that the PS4 cannot reach the server.
+    pub fn passable(&self) -> bool {
+        self.engine_ok && self.console != "failed"
+    }
+}
+
+/// The reach check (see the module comment) for a package server on `port` at `ip`.
+pub async fn check_reach(st: &AppState, addr: &str, ip: IpAddr, port: u16) -> Reach {
+    let target = SocketAddr::new(ip, port);
+    let engine_ok = tokio::time::timeout(
+        Duration::from_secs(2),
+        tokio::net::TcpStream::connect(target),
+    )
+    .await
+    .is_ok_and(|r| r.is_ok());
+    let mut reach = Reach {
+        host: ip.to_string(),
+        port,
+        engine_ok,
+        console: "not_checked".into(),
+        console_ms: None,
+        error: (!engine_ok)
+            .then(|| format!("this computer's package server does not answer at {target}")),
+    };
+    let body = json!({
+        "host": ip.to_string(),
+        "port": port.to_string(),
+        "timeout_ms": REACH_TIMEOUT_MS.to_string(),
+    });
+    match crate::api::text_call_raw(
+        st,
+        Some(addr.to_string()),
+        ps4upload_ava1::gen::METHOD_NET_REACH,
+        body,
+    )
+    .await
+    {
+        Ok(v) if v["ok"] == json!(true) => {
+            reach.console = "ok".into();
+            reach.console_ms = v["ms"].as_u64();
+        }
+        Ok(v) if v["err"] == json!("bad_request") || v["err"] == json!("bad_address") => {}
+        Ok(v) => {
+            reach.console = "failed".into();
+            reach.console_ms = v["ms"].as_u64();
+            let how = if v["timed_out"] == json!(true) {
+                "no answer"
+            } else {
+                "the connection was refused"
+            };
+            reach.error = Some(format!(
+                "the PS4 cannot reach this computer at {target} ({how}): a firewall on this \
+                 computer may block port {port}"
+            ));
+        }
+        // An older helper, or one that did not answer: not a reason to stop.
+        Err(_) => {}
+    }
+    reach
+}
+
+#[derive(Deserialize)]
+pub struct AddrQuery {
+    #[serde(alias = "host", alias = "console")]
+    pub addr: Option<String>,
+    /// History: at most this many (default 50).
+    pub limit: Option<usize>,
+}
+
+/// `GET /api/ps4/install/reach?addr=` — can this PS4 reach the package server?
+/// `{"ok", "host", "port", "engine_ok", "console": "ok"|"failed"|"not_checked", "error"?}`.
+pub async fn reach_route(State(st): State<AppState>, Query(q): Query<AddrQuery>) -> Response {
+    let Some(addr) = crate::need_addr(q.addr) else {
+        return crate::missing_addr();
+    };
+    let ip = match crate::pkg_host::lan_ip_for(&addr) {
+        Ok(ip) => ip,
+        Err(e) => {
+            return api_err(
+                StatusCode::BAD_GATEWAY,
+                "unreachable",
+                format!("no route to {addr}: {e}"),
+            )
+        }
+    };
+    let port = match st.pkg_host.ensure_listening().await {
+        Ok(p) => p,
+        Err(e) => {
+            return api_err(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "internal",
+                format!("the package server could not start: {e}"),
+            )
+        }
+    };
+    let r = check_reach(&st, &addr, ip, port).await;
+    let mut v = serde_json::to_value(&r).unwrap_or(Value::Null);
+    v["ok"] = json!(r.passable());
+    Json(v).into_response()
+}
+
+/// `GET /api/ps4/install/history?addr=&limit=` — this PS4's installs, newest first: the
+/// running ones, then the ended ones kept on this computer.
+pub async fn history_route(State(st): State<AppState>, Query(q): Query<AddrQuery>) -> Response {
+    let Some(addr) = crate::need_addr(q.addr) else {
+        return crate::missing_addr();
+    };
+    let limit = q.limit.unwrap_or(50).clamp(1, 1000);
+    let host = ps4upload_ava1::client::host_of(&addr).to_ascii_lowercase();
+    let mut running: Vec<Run> = runs()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .map(|r| r.lock().unwrap_or_else(|e| e.into_inner()).clone())
+        .filter(|r| {
+            r.state == "running"
+                && ps4upload_ava1::client::host_of(&r.addr).to_ascii_lowercase() == host
+        })
+        .collect();
+    running.reverse();
+    let ended = match st.data_dir.clone() {
+        Some(dir) => {
+            let a = addr.clone();
+            tokio::task::spawn_blocking(move || read_history(&dir, &a, limit))
+                .await
+                .unwrap_or_default()
+        }
+        // No data folder: the ended runs this engine still holds.
+        None => {
+            let mut v: Vec<Run> = runs()
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .iter()
+                .map(|r| r.lock().unwrap_or_else(|e| e.into_inner()).clone())
+                .filter(|r| {
+                    r.state != "running"
+                        && ps4upload_ava1::client::host_of(&r.addr).to_ascii_lowercase() == host
+                })
+                .collect();
+            v.reverse();
+            v
+        }
+    };
+    let mut all = running;
+    all.extend(ended);
+    all.truncate(limit);
+    Json(json!({ "addr": addr, "runs": all })).into_response()
+}
+
+fn num(v: &Value, k: &str) -> u64 {
+    v.get(k)
+        .and_then(|x| {
+            x.as_u64()
+                .or_else(|| x.as_str().and_then(|t| t.parse().ok()))
+        })
+        .unwrap_or(0)
+}
+
+fn ok_code(code: &str) -> bool {
+    let c = code.trim().to_ascii_lowercase();
+    c.strip_prefix("0x")
+        .unwrap_or(&c)
+        .bytes()
+        .all(|b| b == b'0')
+}
+
+/// Where an installed package's content is: patches under /user/patch, add-ons under
+/// /user/addcont, games under /user/app.
+pub fn installed_dir(kind: Option<&str>, patch: bool, title_id: &str) -> String {
+    let base = match kind {
+        _ if patch => "/user/patch",
+        Some("PS4DP") => "/user/patch",
+        Some("PS4AC") | Some("PS4AL") => "/user/addcont",
+        _ => "/user/app",
+    };
+    format!("{base}/{title_id}")
+}
+
+/// Follows a started install on the PS4 to its end (the install step), then looks for its folder
+/// (the verify step). Runs on its own task.
+pub fn follow(st: AppState, run: RunHandle) {
+    tokio::spawn(async move {
+        let snap = run.snapshot();
+        let (addr, task) = (snap.addr.clone(), snap.task.clone().unwrap_or_default());
+        let started = tokio::time::Instant::now();
+        let mut wait = Duration::from_millis(200);
+        let mut failures = 0u32;
+        let mut watched_fetch = snap.source != "stream" && snap.source != "remote";
+        loop {
+            if started.elapsed() > FOLLOW_MAX {
+                run.fail(
+                    "install_lost",
+                    "the install did not end within 12 hours; look at the PS4",
+                    None,
+                );
+                return;
+            }
+            tokio::time::sleep(wait).await;
+            wait = (wait * 2).min(POLL_MAX);
+            // A stream install the PS4 has not asked for within a minute: say so once.
+            if !watched_fetch && started.elapsed() > Duration::from_secs(60) {
+                watched_fetch = true;
+                let fetched = snap
+                    .url
+                    .as_deref()
+                    .and_then(token_of)
+                    .and_then(|t| st.pkg_host.fetches(t))
+                    .unwrap_or(1);
+                if fetched == 0 {
+                    crate::events::notify(
+                        "warn",
+                        "install_not_fetched",
+                        Some(&addr),
+                        "the PS4 has not asked this computer for the package yet: a firewall on \
+                         this computer may block the package server",
+                    );
+                }
+            }
+            let s = match crate::api::text_call_value(
+                &st,
+                Some(addr.clone()),
+                ps4upload_ava1::gen::METHOD_PKG_INSTALL,
+                json!({ "op": "status", "task": task }),
+            )
+            .await
+            {
+                Ok(s) => s,
+                Err(_) => {
+                    failures += 1;
+                    if failures >= MAX_POLL_FAILURES {
+                        run.fail(
+                            "install_lost",
+                            "the PS4 stopped answering about this install; look at the PS4",
+                            None,
+                        );
+                        return;
+                    }
+                    continue;
+                }
+            };
+            failures = 0;
+            let code = s.get("error").and_then(Value::as_str).unwrap_or("");
+            if !ok_code(code) {
+                run.fail(
+                    "install_failed",
+                    &format!("the PS4 stopped the install (code {code})"),
+                    Some(code.to_string()),
+                );
+                return;
+            }
+            let (transferred, length) = (num(&s, "transferred"), num(&s, "length"));
+            if length > 0 && transferred >= length {
+                break;
+            }
+        }
+        run.phase("verify");
+        let snap = run.snapshot();
+        let Some(tid) = snap.title_id.clone().filter(|t| !t.is_empty()) else {
+            run.finish("installed (its folder was not looked for: no title ID)");
+            return;
+        };
+        let dir = installed_dir(snap.kind.as_deref(), snap.patch, &tid);
+        let found = match &st.client {
+            Some(c) => c.fs_stat(&addr, &dir).await.is_ok(),
+            None => false,
+        };
+        if found {
+            run.update(|r| r.verified = Some(dir.clone()));
+            run.finish(&format!("installed: {dir} is there"));
+        } else {
+            run.fail(
+                "not_verified",
+                &format!("the PS4 said the install ended, but {dir} is not there"),
+                None,
+            );
+        }
+    });
+}
+
+/// The token in a package server link (`.../pkg-host/<token>/<name>.pkg`).
+pub fn token_of(url: &str) -> Option<&str> {
+    let rest = url.split("/pkg-host/").nth(1)?;
+    rest.split('/').next().filter(|t| !t.is_empty())
+}
+
+/// Fills the run from an install's start answer (`task`, `content_id`, `title_id`, `type`,
+/// `size`, `patch`, `url`) and starts following it.
+pub fn started(st: &AppState, run: &RunHandle, answer: &Value) {
+    run.update(|r| {
+        let s = |k: &str| {
+            answer.get(k).and_then(|v| match v {
+                Value::String(s) => Some(s.clone()),
+                Value::Number(n) => Some(n.to_string()),
+                _ => None,
+            })
+        };
+        r.task = s("task");
+        r.content_id = s("content_id").or(r.content_id.take());
+        r.title_id = s("title_id").or(r.title_id.take());
+        r.kind = s("type").or(r.kind.take());
+        r.size = answer
+            .get("size")
+            .and_then(|v| {
+                v.as_u64()
+                    .or_else(|| v.as_str().and_then(|t| t.parse().ok()))
+            })
+            .or(r.size);
+        if let Some(p) = answer.get("patch").and_then(Value::as_bool) {
+            r.patch = p;
+        }
+        r.url = s("url").or(r.url.take());
+    });
+    follow(st.clone(), run.clone());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn content_is_looked_for_where_its_kind_goes() {
+        assert_eq!(
+            installed_dir(Some("PS4GD"), false, "CUSA1"),
+            "/user/app/CUSA1"
+        );
+        assert_eq!(
+            installed_dir(Some("PS4GD"), true, "CUSA1"),
+            "/user/patch/CUSA1"
+        );
+        assert_eq!(
+            installed_dir(Some("PS4DP"), false, "CUSA1"),
+            "/user/patch/CUSA1"
+        );
+        assert_eq!(
+            installed_dir(Some("PS4AC"), false, "CUSA1"),
+            "/user/addcont/CUSA1"
+        );
+        assert_eq!(installed_dir(None, false, "CUSA1"), "/user/app/CUSA1");
+    }
+
+    #[test]
+    fn the_token_is_read_from_a_package_link() {
+        assert_eq!(
+            token_of("http://10.0.0.2:19124/pkg-host/abcd/UP0000.pkg"),
+            Some("abcd")
+        );
+        assert_eq!(token_of("http://example.com/x.pkg"), None);
+    }
+
+    #[test]
+    fn history_files_are_per_console_and_trimmed() {
+        let dir = std::env::temp_dir().join(format!(
+            "ps4u-install-history-{}-{}",
+            std::process::id(),
+            now()
+        ));
+        assert_eq!(
+            history_file(&dir, "192.168.1.5:9130"),
+            dir.join("install-history").join("192.168.1.5.jsonl")
+        );
+        assert_eq!(
+            history_file(&dir, "My/PS4"),
+            dir.join("install-history").join("my_ps4.jsonl")
+        );
+        let file = history_file(&dir, "10.0.0.1");
+        for n in 0..3 {
+            let run = Run {
+                id: format!("r{n}"),
+                addr: "10.0.0.1".into(),
+                state: "done".into(),
+                ..Run::default()
+            };
+            append_line(&file, &serde_json::to_string(&run).unwrap()).unwrap();
+        }
+        let back = read_history(&dir, "10.0.0.1", 2);
+        assert_eq!(
+            back.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(),
+            ["r2", "r1"]
+        );
+        let big = "x".repeat(HISTORY_MAX as usize + 10);
+        append_line(&file, &big).unwrap();
+        append_line(&file, "{}").unwrap();
+        assert!(std::fs::metadata(&file).unwrap().len() < HISTORY_MAX);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn only_a_failed_console_check_stops_an_install() {
+        let mut r = Reach {
+            host: "10.0.0.2".into(),
+            port: 19124,
+            engine_ok: true,
+            console: "not_checked".into(),
+            console_ms: None,
+            error: None,
+        };
+        assert!(r.passable());
+        r.console = "failed".into();
+        assert!(!r.passable());
+        r.console = "ok".into();
+        r.engine_ok = false;
+        assert!(!r.passable());
+    }
+}

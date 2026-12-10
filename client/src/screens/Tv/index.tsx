@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import {
   ArrowLeftRight,
@@ -121,6 +121,8 @@ function ConsolePicker({
  */
 export default function TvHome() {
   const tr = useTr();
+  // Each PS4 keeps its own copy of this screen, so a fixed id would be on the page twice.
+  const nameId = useId();
   const navigate = useNavigate();
   const ps4 = useSelectedConsole();
   const consoles = useConsolesStore((s) => s.consoles);
@@ -188,7 +190,7 @@ export default function TvHome() {
 
       <section
         className="rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-surface-raised)] p-6 shadow-[var(--shadow-2)] sm:p-8"
-        aria-labelledby="tv-console-name"
+        aria-labelledby={nameId}
         data-testid="tv-console"
         data-state={state}
       >
@@ -197,7 +199,7 @@ export default function TvHome() {
             <MonitorPlay size={40} aria-hidden />
           </span>
           <div className="min-w-0 flex-1">
-            <h1 id="tv-console-name" className="break-words text-3xl font-semibold sm:text-5xl" data-testid="tv-console-name">
+            <h1 id={nameId} className="break-words text-3xl font-semibold sm:text-5xl" data-testid="tv-console-name">
               {name}
             </h1>
             <p className="mt-3 text-lg sm:text-2xl" data-testid="tv-console-state">

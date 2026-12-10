@@ -341,6 +341,16 @@ impl Schedules {
                 ..r
             };
             ps4upload_core::clog!(Info, "schedule", "{id} ended: {}", r.message);
+            crate::events::notify(
+                if r.ok { "info" } else { "warn" },
+                if r.ok {
+                    "schedule_done"
+                } else {
+                    "schedule_failed"
+                },
+                None,
+                &format!("scheduled task {id}: {}", r.message),
+            );
             if let Some(t) = me.lock().tasks.iter_mut().find(|t| t.id == id) {
                 t.last = Some(r);
             }

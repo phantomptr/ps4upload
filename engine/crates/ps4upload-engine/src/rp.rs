@@ -67,6 +67,12 @@ pub struct Session {
     pub shared: Arc<Shared>,
     input: Mutex<mpsc::Sender<ControllerState>>,
     pads: Mutex<PadMix>,
+    /// The Play Together guest (join.rs) who has this session's controller, 0 for none. PS4
+    /// Remote Play carries one controller, so while a guest has it the pages' input is dropped
+    /// (two people never drive one player) and the guest's goes in its place (room_rp.rs).
+    guest_seat: AtomicU64,
+    /// The guest the host passed the controller to while still watching (0: none).
+    passed_to: AtomicU64,
     /// With no page attached, the session ends this long after the last call (None: never).
     keep_alive: Option<Duration>,
     last_touch: Mutex<Instant>,
@@ -89,6 +95,8 @@ impl Session {
             shared,
             input: Mutex::new(input),
             pads: Mutex::new(PadMix::default()),
+            guest_seat: AtomicU64::new(0),
+            passed_to: AtomicU64::new(0),
             keep_alive,
             last_touch: Mutex::new(Instant::now()),
         }
@@ -110,9 +118,79 @@ impl Session {
         self.input(sent)
     }
 
-    /// The pages' controller (the app's controller or keyboard).
+    /// The pages' controller (the app's controller or keyboard). Dropped while a Play Together
+    /// guest has the controller.
     pub fn page_pad(&self, state: ControllerState) -> bool {
+        if self.guest_seat() != 0 {
+            return true;
+        }
         self.mix(false, Some(state))
+    }
+
+    /// Phones linked as controllers (pad_link.rs), merged into one (None: nothing held).
+    pub fn phones_pad(&self, state: Option<ControllerState>) -> bool {
+        let sent = match self.pads.lock() {
+            Ok(mut m) => m.set_phones(state),
+            Err(_) => return false,
+        };
+        self.input(sent)
+    }
+
+    /// The Play Together guest on the controller (0: none).
+    pub fn guest_seat(&self) -> u64 {
+        self.guest_seat.load(Ordering::Relaxed)
+    }
+
+    /// The guest the host passed the controller to while watching, while they have it.
+    pub fn seat_passed(&self) -> bool {
+        let to = self.passed_to.load(Ordering::Relaxed);
+        to != 0 && self.guest_seat() == to
+    }
+
+    /// Guest `guest` has the controller (None: nobody). Whatever was held on it is let go at
+    /// every change, so nothing stays pressed from the one before.
+    pub fn set_guest_seat(&self, guest: Option<u64>) {
+        let id = guest.unwrap_or(0);
+        if id == 0 {
+            self.passed_to.store(0, Ordering::Relaxed);
+        }
+        let had = self.guest_seat.swap(id, Ordering::Relaxed);
+        if had != id || id == 0 {
+            self.mix(false, None);
+        }
+        if had != id {
+            ps4upload_core::clog!(
+                Info,
+                LOG,
+                "{}: a Play Together guest {} the controller",
+                self.addr,
+                if id != 0 { "has" } else { "left" }
+            );
+        }
+    }
+
+    /// The host passes the controller to `guest` and keeps watching. False: no guest, or
+    /// another guest has it.
+    pub fn pass_seat(&self, guest: u64) -> bool {
+        if guest == 0 {
+            return false;
+        }
+        let had = self.guest_seat();
+        if had != 0 && had != guest {
+            return false;
+        }
+        self.passed_to.store(guest, Ordering::Relaxed);
+        self.set_guest_seat(Some(guest));
+        true
+    }
+
+    /// Guest `guest`'s controller state (None: let go), only while they have the controller: a
+    /// kicked guest's input still on its way never lands.
+    pub fn guest_pad(&self, guest: u64, state: Option<ControllerState>) -> bool {
+        if guest == 0 || self.guest_seat() != guest {
+            return false;
+        }
+        self.mix(false, state)
     }
 
     /// The automation controller (rp_auto.rs); None lets go of it.
@@ -139,6 +217,14 @@ impl Session {
             return false;
         };
         if self.shared.viewer_count() > 0 {
+            self.touch();
+            return false;
+        }
+        // Friends playing through Play Together hold the session with no page of the host's
+        // (a laptop lid closed: their game goes on).
+        if crate::join::needs_session(&self.addr)
+            && !crate::join::friends_playing(&self.addr).is_empty()
+        {
             self.touch();
             return false;
         }
@@ -184,6 +270,7 @@ impl Session {
             "audio_frames": audio_frames,
             "stats": sh.stats(),
             "keep_alive_s": self.keep_alive.map(|k| k.as_secs()),
+            "replay_s": sh.replay_s(),
         });
         if let Some(e) = sh.error() {
             v["error"] = json!(e);
@@ -752,6 +839,8 @@ pub struct StartBody {
     /// A session already running with this PS4 is answered as started instead of `busy`.
     #[serde(default)]
     join: bool,
+    /// Instant replay: keep the last this-many seconds (15, 30 or 60; 0 or none: off).
+    replay_s: Option<u64>,
 }
 
 /// What a start answers with for `s`.
@@ -770,7 +859,7 @@ fn started_json(s: &Session, started: bool) -> Value {
 }
 
 /// `POST /api/ps4/rp/start {addr, height: 720|1080, fps: 30|60, keyboard?, keep_alive_s?,
-/// wait_s?, join?}` → `{ok, started, session, session_id, playing, passcode, width, height, fps}`.
+/// wait_s?, join?, replay_s?}` → `{ok, started, session, session_id, playing, passcode, width, height, fps}`.
 /// One session per PS4: another start while one runs is 409 `busy` (with `join`, that session).
 pub async fn start(State(st): State<AppState>, Json(b): Json<StartBody>) -> Response {
     let addr = tri!(need(b.addr));
@@ -823,6 +912,7 @@ pub async fn start(State(st): State<AppState>, Json(b): Json<StartBody>) -> Resp
     let shared = Arc::new(Shared::new());
     shared.enable_keyboard(b.keyboard);
     shared.enable_mic(b.mic);
+    shared.set_replay(b.replay_s);
     let session = Arc::new(Session::new(
         st.rp.next_id(),
         &addr,
@@ -947,8 +1037,15 @@ fn keep_alive_watch(s: Arc<Session>) {
 }
 
 /// `POST /api/ps4/rp/stop {addr, session?}` → `{ok, stopped}` (false: nothing was running).
-pub async fn stop(State(st): State<AppState>, Json(b): Json<SessionArg>) -> Response {
+pub async fn stop(
+    State(st): State<AppState>,
+    headers: axum::http::HeaderMap,
+    Json(b): Json<SessionArg>,
+) -> Response {
     let addr = tri!(need(b.addr));
+    if let Some(r) = crate::together_guard::check(Some(&addr), &headers, b.confirm_friends) {
+        return r;
+    }
     let Some(s) = st.rp.get(&addr) else {
         return Json(json!({ "ok": true, "stopped": false })).into_response();
     };
@@ -968,6 +1065,9 @@ pub struct SessionArg {
     #[serde(alias = "host", alias = "console")]
     addr: Option<String>,
     session: Option<u64>,
+    /// Stop even though friends are playing through Play Together (together_guard.rs).
+    #[serde(default, deserialize_with = "crate::together_guard::de_confirm")]
+    confirm_friends: bool,
 }
 
 fn stale(running: u64) -> Response {
@@ -1001,6 +1101,39 @@ pub async fn session(State(st): State<AppState>, Query(q): Query<AddrArg>) -> Re
     };
     v["last_session"] = st.rp.last_session().unwrap_or(Value::Null);
     Json(v).into_response()
+}
+
+/// `GET /api/ps4/rp/replay[?addr=]` → the instant replay's frames (rp_replay.rs), for the page
+/// to save as a clip. 404 when no session runs, replay is off, or nothing is held yet.
+pub async fn replay(State(st): State<AppState>, Query(q): Query<AddrArg>) -> Response {
+    let s = match q.addr.as_deref().map(str::trim).filter(|a| !a.is_empty()) {
+        Some(a) => st.rp.get(a),
+        None => st.rp.running(),
+    };
+    let parts = s
+        .filter(|s| s.shared.phase() != Phase::Idle)
+        .and_then(|s| s.shared.replay_parts());
+    let snap = match parts {
+        // Up to 256 MiB of copying: not on a reactor thread.
+        Some((vh, ah, frames)) => tokio::task::spawn_blocking(move || {
+            crate::rp_replay::encode(&vh, ah.as_deref(), &frames)
+        })
+        .await
+        .ok(),
+        None => None,
+    };
+    match snap {
+        Some(b) => (
+            [(axum::http::header::CONTENT_TYPE, "application/octet-stream")],
+            axum::body::Bytes::from(b),
+        )
+            .into_response(),
+        None => api_err(
+            StatusCode::NOT_FOUND,
+            "no_replay",
+            "No replay yet: turn on Instant replay while a stream plays, and wait a few seconds.",
+        ),
+    }
 }
 
 /// `GET /api/ps4/rp/controller[?addr=]` → what the PS4 is sent: the pages' controller, the
@@ -1058,6 +1191,7 @@ pub async fn passcode(State(st): State<AppState>, Json(b): Json<PasscodeBody>) -
     let arg = SessionArg {
         addr: b.addr,
         session: b.session,
+        confirm_friends: false,
     };
     let s = tri!(running_for(&st, &arg));
     s.touch();
@@ -1112,6 +1246,7 @@ pub async fn keyboard(State(st): State<AppState>, Json(b): Json<KeyboardBody>) -
     let arg = SessionArg {
         addr: b.addr,
         session: b.session,
+        confirm_friends: false,
     };
     let s = tri!(running_for(&st, &arg));
     s.touch();
@@ -1182,6 +1317,7 @@ pub async fn settings(State(st): State<AppState>, Json(b): Json<SettingsBody>) -
     let arg = SessionArg {
         addr: b.addr,
         session: b.session,
+        confirm_friends: false,
     };
     let s = tri!(running_for(&st, &arg));
     s.touch();

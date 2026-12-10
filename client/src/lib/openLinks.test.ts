@@ -1,0 +1,29 @@
+import { describe, expect, it } from "vitest";
+import { linkTarget } from "./openLinks";
+
+describe("ps4upload:// links", () => {
+  it("opens Install with a package link for its checks", () => {
+    expect(linkTarget("ps4upload://install?url=http%3A%2F%2F192.168.1.5%2Fgame.pkg")).toEqual({
+      route: "/install",
+      packages: ["http://192.168.1.5/game.pkg"],
+    });
+    // Not a package link: Install only.
+    expect(linkTarget("ps4upload://install?url=file%3A%2F%2F%2Fetc%2Fpasswd")).toEqual({ route: "/install", packages: [] });
+  });
+
+  it("opens a screen, a game's page, and keeps the query", () => {
+    expect(linkTarget("ps4upload://games")?.route).toBe("/games");
+    expect(linkTarget("ps4upload://games/CUSA00001")?.route).toBe("/games/CUSA00001");
+    expect(linkTarget("ps4upload://settings?tab=app")?.route).toBe("/settings?tab=app");
+    expect(linkTarget("ps4upload://faq?item=fan")?.route).toBe("/faq?item=fan");
+  });
+
+  it("ignores anything else", () => {
+    expect(linkTarget("https://example.com/games")).toBeNull();
+    expect(linkTarget("ps4upload://nowhere")).toBeNull();
+    expect(linkTarget("ps4upload://games/a/b")).toBeNull();
+    expect(linkTarget("ps4upload://games/..%2F..")).toBeNull();
+    expect(linkTarget("ps4upload://")).toBeNull();
+    expect(linkTarget("not a link")).toBeNull();
+  });
+});

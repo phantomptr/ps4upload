@@ -20,6 +20,7 @@ export const LANES = {
   client: "client: typecheck, lint, tests, web build; the browser smoke test (client-e2e)",
   desktop: "desktop: the Tauri app's cargo check, clippy and tests (it embeds the web UI and links the engine crates)",
   docs: "docs: the client test that reads CHANGELOG.md (only when the client lane is off)",
+  play: "play: PS4Upload Play (apps/play): host tests, then the PS4 and PS5 builds and packages",
 };
 
 const ALL = Object.keys(LANES);
@@ -70,6 +71,10 @@ export const RULES = [
   { pattern: "payload/src/**", lanes: ["payload", "engine"] },
   { pattern: "payload/gen/**", lanes: ["payload", "engine"] },
   { pattern: "payload/**", lanes: ["payload"] },
+  // The console app: its own Makefile, Docker image and host tests.
+  { pattern: "apps/play/**", lanes: ["play"] },
+  // The PS4 package writer packs the app's PS4 build (bin ps4-app-pkg).
+  { pattern: "engine/crates/ps4upload-fpkg/**", lanes: ["engine", "desktop", "play"] },
   // The Play Together hub: its own program. It depends on no other crate of the workspace and none
   // depends on it (the desktop app does not link it), so its own job is the whole check.
   { pattern: "engine/crates/ps4upload-hub/**", lanes: ["hub"] },

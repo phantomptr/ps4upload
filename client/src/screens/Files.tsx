@@ -26,6 +26,7 @@ import {
   PackagePlus,
   Pencil,
   RefreshCw,
+  Ruler,
   Scissors,
   Search as SearchIcon,
   Trash2,
@@ -104,6 +105,7 @@ import {
   type SortOrder,
 } from "./files/filesView";
 import { SelectionBar, type SelectionAction } from "./files/SelectionBar";
+import { useFolderSizes } from "../lib/useFolderSizes";
 import { formatDate } from "../lib/formatDate";
 
 const PAGE = 200;
@@ -527,6 +529,14 @@ function Browser({ addr }: { addr: string }) {
   // ------------------------------------------------------------ delete, paste
 
   const entries = useMemo(() => (listing.state === "ok" ? sortFiles(listing.entries, sort) : []), [listing, sort]);
+  // Folder sizes once measured (lib/useFolderSizes.ts); "Folder" until then.
+  const folderSizes = useFolderSizes(addr, path);
+  const sizeText = (e: { kind: string; name: string; size: number }) => {
+    if (e.kind === "file") return formatBytes(e.size);
+    if (e.kind !== "dir") return tr("kind_link");
+    const s = folderSizes.of(e.name);
+    return s ? `${s.partial ? "≥ " : ""}${formatBytes(s.bytes)}` : tr("kind_folder");
+  };
   // What this folder holds, for the upload's "already there" question.
   useEffect(() => {
     if (listing.state === "ok") listedRef.current = { path, names: new Set(listing.entries.map((e) => e.name)) };
@@ -858,7 +868,22 @@ function Browser({ addr }: { addr: string }) {
           <RefreshCw size={15} aria-hidden />
           {tr("refresh")}
         </button>
+        <button
+          type="button"
+          className="chip min-h-9 gap-2 px-4 text-sm"
+          onClick={() => void (folderSizes.measuring ? folderSizes.cancel() : folderSizes.measure())}
+          title={tr("files_measure_hint")}
+          data-testid="files-measure"
+        >
+          <Ruler size={15} aria-hidden />
+          {folderSizes.measuring ? tr("files_measure_stop") : tr("files_measure")}
+        </button>
       </div>
+      {folderSizes.error ? (
+        <p role="alert" className="text-xs text-[var(--color-bad)]">
+          {errorText(tr, folderSizes.error)}
+        </p>
+      ) : null}
 
       {drives.length > 0 && (
         <div className="flex flex-wrap items-center gap-2" data-testid="files-drives">
@@ -1201,11 +1226,11 @@ function Browser({ addr }: { addr: string }) {
                       </span>
                     )}
                     <span className="block text-xs text-[var(--color-muted)] sm:hidden">
-                      {e.kind === "file" ? formatBytes(e.size) : e.kind === "dir" ? tr("kind_folder") : tr("kind_link")}
+                      {sizeText(e)}
                     </span>
                   </div>
                   <span className="w-24 shrink-0 text-end text-xs text-[var(--color-muted)] max-sm:hidden" dir="ltr">
-                    {e.kind === "file" ? formatBytes(e.size) : e.kind === "dir" ? tr("kind_folder") : tr("kind_link")}
+                    {sizeText(e)}
                   </span>
                   <span className="w-44 shrink-0 truncate text-xs text-[var(--color-muted)] max-md:hidden">
                     {dateFmt(e.mtime)}

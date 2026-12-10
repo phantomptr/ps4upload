@@ -57,6 +57,9 @@ pub struct SendBody {
     pub(crate) addr: Option<String>,
     pub(crate) path: Option<String>,
     pub(crate) port: Option<u32>,
+    /// Past the helper's cooldown and the check for work on the PS4 (`helper_send.rs`).
+    #[serde(default)]
+    pub(crate) force: bool,
 }
 
 /// `POST /api/ps4/payloads/send {addr, path, port?}` → `{ok, bytes, port, helper, status}`.
@@ -128,7 +131,11 @@ pub async fn send(State(st): State<AppState>, Json(b): Json<SendBody>) -> Respon
     let Some(_slot) = st.sending.take(&addr) else {
         return busy();
     };
+    if let Err(r) = crate::helper_send::check(&st, &addr, &image, b.force).await {
+        return *r;
+    }
     let lc = st.lifecycle.clone();
+    let addr2 = addr.clone();
     let r = if elf {
         // An ELF goes the helper's way: the helper itself is stamped and replaces the running one.
         let shutdown = shutdown_hook(st.client.clone());
@@ -140,6 +147,9 @@ pub async fn send(State(st): State<AppState>, Json(b): Json<SendBody>) -> Respon
     } else {
         tokio::task::spawn_blocking(move || payload::send_raw_with(&addr, port, &image, &lc)).await
     };
+    if let Ok(Ok(sent)) = &r {
+        crate::helper_send::after_send(&st, &addr2, sent.helper);
+    }
     match r {
         Ok(Ok(sent)) => Json(json!({
             "ok": true,

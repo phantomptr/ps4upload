@@ -17,7 +17,7 @@ use crate::transfers::Change;
 use crate::{api_err, ava1_err, kind_name, missing_addr, need_addr, no_client, AppState};
 
 /// Job kinds by `JobEntry.kind`, with the operations this engine started named by what they do.
-fn job_kind(kind: u8) -> &'static str {
+pub(crate) fn job_kind(kind: u8) -> &'static str {
     match kind {
         1 => "upload",
         2 => "download",
@@ -882,6 +882,13 @@ pub async fn temps(State(st): State<AppState>, Query(q): Query<PathQuery>) -> Re
     text_call(&st, q.addr, gen::METHOD_HW_TEMPS, json!({})).await
 }
 
+/// `GET /api/ps4/hw/info?addr=` → `{ok:true, model, cpus, memory, sdk_version, uptime_s}` (each
+/// null when the PS4 does not say). A helper from before it: 502 `unsupported`. Not tried on a
+/// PS4 yet.
+pub async fn hw_info(State(st): State<AppState>, Query(q): Query<PathQuery>) -> Response {
+    text_call(&st, q.addr, gen::METHOD_HW_INFO, json!({})).await
+}
+
 /// `GET /api/ps4/volumes?addr=` → `{ok:true, volumes:[{path, fs, total, free, writable, device}]}`.
 pub async fn volumes(State(st): State<AppState>, Query(q): Query<PathQuery>) -> Response {
     text_call(&st, q.addr, gen::METHOD_FS_VOLUMES, json!({})).await
@@ -977,6 +984,10 @@ pub async fn install_start(State(st): State<AppState>, Json(b): Json<InstallBody
     };
     ps4upload_core::clog!(Info, "install", "install {path}");
     let addr = need_addr(b.addr.clone()).unwrap_or_default();
+    // Its steps and end are kept (install_runs.rs): the package is already on the PS4.
+    let run = crate::install_runs::RunHandle::begin(&st, &addr, "console", &path);
+    run.skip("deliver", "the package is already on the PS4");
+    run.phase("install");
     match text_call_value(
         &st,
         b.addr,
@@ -985,11 +996,15 @@ pub async fn install_start(State(st): State<AppState>, Json(b): Json<InstallBody
     )
     .await
     {
-        Ok(v) => {
+        Ok(mut v) => {
             crate::messages::install_started(&addr, &v);
+            crate::install_runs::started(&st, &run, &v);
+            if let Some(o) = v.as_object_mut() {
+                o.insert("install_id".into(), json!(run.id()));
+            }
             Json(v).into_response()
         }
-        Err(r) => *r,
+        Err(r) => run.fail_from(*r).await,
     }
 }
 

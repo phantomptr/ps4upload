@@ -1,0 +1,50 @@
+// The screen last used with each PS4: switching consoles goes back to where that console was
+// left, as browser tabs do. Kept on this device (not a shared setting): it is about this window.
+// Keyed by the console's address, at most a few dozen consoles.
+
+import { safeGetItem, safeSetItem } from "./safeStorage";
+
+const KEY = "ps4upload.console_routes.v1";
+const MAX = 32;
+
+type Routes = Record<string, { route: string; at: number }>;
+
+function load(): Routes {
+  try {
+    const v = JSON.parse(safeGetItem(KEY) ?? "{}") as unknown;
+    return v && typeof v === "object" && !Array.isArray(v) ? (v as Routes) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Remembers `route` (path and query) as where `addr` was left. */
+export function rememberRoute(addr: string, route: string, now = Date.now()): void {
+  if (!addr) return;
+  const routes = load();
+  routes[addr] = { route, at: now };
+  // Oldest first out, so a long list of consoles that come and go stays small.
+  const kept = Object.entries(routes)
+    .sort((a, b) => b[1].at - a[1].at)
+    .slice(0, MAX);
+  safeSetItem(KEY, JSON.stringify(Object.fromEntries(kept)));
+}
+
+/** Where `addr` was left, or null the first time it is used here. */
+export function recallRoute(addr: string): string | null {
+  if (!addr) return null;
+  const r = load()[addr]?.route;
+  return typeof r === "string" && r.startsWith("/") ? r : null;
+}
+
+/** Whether a switch of console keeps the screen on show instead of going back to where the new
+ *  console was left: Connection's consoles list shows the PS4 picked, so picking another one
+ *  there is how its card is opened. The first-run steps and TV mode's home stay too. */
+export function staysOnConsoleSwitch(route: string): boolean {
+  const q = route.indexOf("?");
+  const path = q < 0 ? route : route.slice(0, q);
+  if (path === "/first-run" || path === "/tv") return true;
+  if (path !== "/connection") return false;
+  const tab = new URLSearchParams(q < 0 ? "" : route.slice(q + 1)).get("tab");
+  return tab !== "devices" && tab !== "health";
+}

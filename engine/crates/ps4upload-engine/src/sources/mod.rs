@@ -174,6 +174,43 @@ pub trait RemoteFs: Send + Sync {
             "this server cannot rename {from}"
         )))
     }
+
+    // ── Writes for save backups sent to a server (saves_server.rs) ──
+
+    /// Creates one folder (its parent must exist). A folder already there is success; a file by
+    /// that name is [`RemoteError::Exists`].
+    async fn create_dir(&self, path: &str) -> Result<(), RemoteError> {
+        Err(RemoteError::Unsupported(format!(
+            "this server cannot create {path}"
+        )))
+    }
+
+    /// Writes `data` as the file `path`, creating it or replacing one already there. Callers
+    /// write under a temporary name and rename it into place.
+    async fn put_bytes(&self, path: &str, _data: &[u8]) -> Result<(), RemoteError> {
+        Err(RemoteError::Unsupported(format!(
+            "this server cannot write {path}"
+        )))
+    }
+
+    /// Removes one file.
+    async fn remove_file(&self, path: &str) -> Result<(), RemoteError> {
+        Err(RemoteError::Unsupported(format!(
+            "this server cannot remove {path}"
+        )))
+    }
+}
+
+/// Every folder from the top down to `dir` (each made when missing): `a/b/c` makes `a`, `a/b`
+/// and `a/b/c`.
+pub(crate) async fn create_dir_all(fs: &dyn RemoteFs, dir: &str) -> Result<(), RemoteError> {
+    let mut at = String::new();
+    for part in dir.split('/').filter(|p| !p.is_empty()) {
+        at.push('/');
+        at.push_str(part);
+        fs.create_dir(&at).await?;
+    }
+    Ok(())
 }
 
 /// What a walk ends with when told to stop.
@@ -397,6 +434,34 @@ impl RemoteFs for MemFs {
             .ok_or_else(|| RemoteError::NotFound(format!("{from} not found")))?;
         files.insert(to, bytes);
         Ok(())
+    }
+
+    /// Folders are implied by the files in them: making one is always fine (unless a file has
+    /// that name).
+    async fn create_dir(&self, path: &str) -> Result<(), RemoteError> {
+        let p = normal(path);
+        if self.files.lock().unwrap().contains_key(&p) {
+            return Err(RemoteError::Exists(format!("{p} is a file")));
+        }
+        Ok(())
+    }
+
+    async fn put_bytes(&self, path: &str, data: &[u8]) -> Result<(), RemoteError> {
+        self.files
+            .lock()
+            .unwrap()
+            .insert(normal(path), data.to_vec());
+        Ok(())
+    }
+
+    async fn remove_file(&self, path: &str) -> Result<(), RemoteError> {
+        let p = normal(path);
+        self.files
+            .lock()
+            .unwrap()
+            .remove(&p)
+            .map(|_| ())
+            .ok_or_else(|| RemoteError::NotFound(format!("{p} not found")))
     }
 
     async fn walk_until(

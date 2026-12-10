@@ -73,7 +73,8 @@ test("with two PS4s, Switch PS4 picks the other one", async ({ page }) => {
   const list = page.getByTestId("tv-console-list");
   await expect(list.getByTestId(`tv-console-${TEST_PS4.addr}`)).toHaveAttribute("aria-current", "true");
   await list.getByTestId(`tv-console-${other.addr}`).click();
-  await expect(page.getByTestId("tv-console-name")).toHaveText(other.name);
+  // The first PS4's screen is kept, hidden, behind this one.
+  await expect(page.getByTestId("tv-console-name").filter({ visible: true })).toHaveText(other.name);
   expect(errors).toEqual([]);
 });
 

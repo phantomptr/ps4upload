@@ -3,3 +3,10 @@ paths-ignore:
   - third_party
   - client/node_modules
   - "**/target"
+  # Built pages (npm run build:join, build:pad, build:rooms): their source is scanned in client/src.
+  # What is left in them is React's and the audio decoder's own minified code.
+  - site/join/index.html
+  - site/pad/index.html
+  - site/rooms/index.html
+  - engine/crates/ps4upload-engine/src/join_page.html
+  - engine/crates/ps4upload-engine/src/pad_page.html

@@ -29,6 +29,10 @@
 # 5) No Gradle or Kotlin daemon left running after a build (gradle.properties).
 #
 # 6) Hand verified updates to Android's package installer.
+#
+# 7) System Back asks the page first (window.__ps4uBack, client/src/lib/systemBack.ts): an open
+#    dialog, menu or panel closes instead of the screen changing behind it. When the page has
+#    nothing open, Back goes back through the screens, then puts the app in the background.
 
 set -euo pipefail
 
@@ -258,5 +262,33 @@ if ".UpdateInstallReceiver" not in src:
     print("declared UpdateInstallReceiver")
 open(path, "w", encoding="utf-8").write(src)
 PY
+
+# --- (7) system Back asks the page first -------------------------------------
+if [ -n "$mainactivity" ]; then
+  python3 - "$mainactivity" <<'PY'
+import sys
+path = sys.argv[1]
+src = open(path, encoding="utf-8").read()
+if "__ps4uBack" in src:
+    print("MainActivity.kt already sends Back to the page — skipping")
+    sys.exit(0)
+anchor = "    super.onWebViewCreate(webView)\n"
+if anchor not in src:
+    sys.exit("::error::onWebViewCreate not found in MainActivity.kt (step 3 must run first)")
+src = src.replace(anchor, anchor + """    // System Back: the page first (step 7).
+    onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
+      override fun handleOnBackPressed() {
+        webView.evaluateJavascript("!!(window.__ps4uBack&&window.__ps4uBack())") { handled ->
+          if (handled != "true") {
+            if (webView.canGoBack()) webView.goBack() else moveTaskToBack(true)
+          }
+        }
+      }
+    })
+""", 1)
+open(path, "w", encoding="utf-8").write(src)
+print("patched MainActivity.kt to send Back to the page")
+PY
+fi
 
 echo "android post-init patches applied"

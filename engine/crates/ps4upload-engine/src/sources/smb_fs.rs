@@ -337,6 +337,44 @@ impl RemoteFs for SmbFs {
             .await
             .map_err(|e| map_err(&self.host, e))
     }
+
+    async fn create_dir(&self, path: &str) -> Result<(), RemoteError> {
+        let made = {
+            let mut s = self.session.lock().await;
+            let (client, tree) = &mut *s;
+            client.create_directory(tree, &share_path(path)).await
+        };
+        match made.map_err(|e| map_err(&self.host, e)) {
+            Ok(()) => Ok(()),
+            // Taken: fine when it is a folder.
+            Err(e) => match self.stat(path).await {
+                Ok(st) if st.is_dir => Ok(()),
+                Ok(_) => Err(RemoteError::Exists(format!("{path} is a file"))),
+                Err(_) => Err(e),
+            },
+        }
+    }
+
+    async fn put_bytes(&self, path: &str, data: &[u8]) -> Result<(), RemoteError> {
+        self.finish_closes().await?;
+        let mut s = self.session.lock().await;
+        let (client, tree) = &mut *s;
+        client
+            .write_file_pipelined(tree, &share_path(path), data)
+            .await
+            .map(|_| ())
+            .map_err(|e| map_err(&self.host, e))
+    }
+
+    async fn remove_file(&self, path: &str) -> Result<(), RemoteError> {
+        self.finish_closes().await?;
+        let mut s = self.session.lock().await;
+        let (client, tree) = &mut *s;
+        client
+            .delete_file(tree, &share_path(path))
+            .await
+            .map_err(|e| map_err(&self.host, e))
+    }
 }
 
 #[cfg(test)]

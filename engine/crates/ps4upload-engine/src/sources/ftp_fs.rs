@@ -1124,6 +1124,58 @@ impl RemoteFs for FtpFs {
         })
         .await
     }
+
+    async fn create_dir(&self, path: &str) -> Result<(), RemoteError> {
+        let full = under(&self.home, path);
+        let made = {
+            let mut s = self.control("making a folder").await?;
+            let host = self.host.as_str();
+            timed(host, "making a folder", async {
+                s.mkdir(full.as_str()).await.map_err(|e| map_err(host, e))
+            })
+            .await
+        };
+        match made {
+            Ok(()) => Ok(()),
+            // MKD answers 550 (or 521) for a name already taken: fine when it is a folder.
+            Err(e) => match self.stat(path).await {
+                Ok(st) if st.is_dir => Ok(()),
+                Ok(_) => Err(RemoteError::Exists(format!("{path} is a file"))),
+                Err(_) => Err(e),
+            },
+        }
+    }
+
+    /// STOR in binary mode on the control session; bounded by the file's size at a slow
+    /// 100 kB/s (at least 30 s), not by one step.
+    async fn put_bytes(&self, path: &str, data: &[u8]) -> Result<(), RemoteError> {
+        let full = under(&self.home, path);
+        let mut s = self.control("an upload").await?;
+        let host = self.host.as_str();
+        timed(host, "starting an upload", async {
+            s.transfer_type(FileType::Binary)
+                .await
+                .map_err(|e| map_err(host, e))
+        })
+        .await?;
+        let limit = std::time::Duration::from_secs(30 + data.len() as u64 / 100_000);
+        let mut reader = data;
+        tokio::time::timeout(limit, s.put_file(full.as_str(), &mut reader))
+            .await
+            .map_err(|_| RemoteError::Io(format!("{host}: writing {path} took too long")))?
+            .map(|_| ())
+            .map_err(|e| map_err(host, e))
+    }
+
+    async fn remove_file(&self, path: &str) -> Result<(), RemoteError> {
+        let full = under(&self.home, path);
+        let mut s = self.control("removing a file").await?;
+        let host = self.host.as_str();
+        timed(host, "removing a file", async {
+            s.rm(full.as_str()).await.map_err(|e| map_err(host, e))
+        })
+        .await
+    }
 }
 
 #[cfg(test)]

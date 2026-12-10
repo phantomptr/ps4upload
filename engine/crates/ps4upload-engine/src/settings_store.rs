@@ -1,0 +1,426 @@
+//! The engine's settings files: a schema version, migrations, a copy before each migration, and
+//! writes that never leave half a file.
+//!
+//! A file is one JSON object. Its version is under [`VERSION_KEY`]; a file without one is version
+//! 0. Reading a file older than this build runs the missing migrations in order (each a pure
+//! function on the object, appended to its file's list and never changed afterwards), keeps the
+//! file as it was in `<file>.v<N>.bak` (made once, never overwritten), and writes the result back.
+//! Every write goes to a temporary file in the same folder, is flushed to the disk, and is renamed
+//! over the old one: a crash or a full disk leaves the old file whole.
+//!
+//! The modules keep their own types: [`read`] gives them the object's bytes without the version,
+//! [`write`] takes their bytes and adds it.
+//!
+//! Also the settings backup: `GET /api/settings/backup` (the files below in one JSON document)
+//! and `POST /api/settings/restore` (writes them back). The owner's switches (what AI assistants
+//! may do, experimental features, Minion) are never in it: they are the owner's to set in the app.
+
+use std::io::{self, Write as _};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use axum::extract::State;
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+use axum::Json;
+use serde::Deserialize;
+use serde_json::{json, Map, Value};
+
+use crate::{api_err, AppState};
+
+/// The top-level key of a file's schema version.
+pub const VERSION_KEY: &str = "schema_version";
+
+/// One step: turns a file of version `index` (its place in [`Spec::migrations`]) into
+/// `index + 1`.
+pub struct Migration {
+    /// What it changes, for the log.
+    pub what: &'static str,
+    pub run: fn(&mut Map<String, Value>),
+}
+
+/// A settings file's history.
+pub struct Spec {
+    /// What the file holds, for messages.
+    pub what: &'static str,
+    pub migrations: &'static [Migration],
+}
+
+impl Spec {
+    /// The version this build writes.
+    pub fn current(&self) -> u32 {
+        self.migrations.len() as u32
+    }
+}
+
+fn no_change(_: &mut Map<String, Value>) {}
+
+/// The first step every file has: from no version to version 1, nothing else changes.
+pub const V1: Migration = Migration {
+    what: "the file carries its schema version",
+    run: no_change,
+};
+
+pub static TRANSFER_SETTINGS: Spec = Spec {
+    what: "upload settings",
+    migrations: &[V1],
+};
+pub static EXPERIMENTAL: Spec = Spec {
+    what: "experimental switches",
+    migrations: &[V1],
+};
+pub static FAN: Spec = Spec {
+    what: "fan thresholds",
+    migrations: &[V1],
+};
+pub static SAVES_AUTO: Spec = Spec {
+    what: "automatic save backups",
+    migrations: &[V1],
+};
+pub static AGENT_ACCESS: Spec = Spec {
+    what: "AI assistant access",
+    migrations: &[V1],
+};
+pub static MINION: Spec = Spec {
+    what: "Minion settings",
+    migrations: &[V1],
+};
+pub static COLLECTION: Spec = Spec {
+    what: "collection settings",
+    migrations: &[V1],
+};
+
+/// A file's object at the version this build writes, and whether a migration ran.
+pub fn migrate(
+    spec: &Spec,
+    mut map: Map<String, Value>,
+) -> Result<(Map<String, Value>, u32, bool), String> {
+    let version = match map.remove(VERSION_KEY) {
+        None => 0,
+        Some(v) => v
+            .as_u64()
+            .and_then(|n| u32::try_from(n).ok())
+            .ok_or_else(|| format!("{VERSION_KEY} is not a number"))?,
+    };
+    let current = spec.current();
+    if version >= current {
+        // The same, or written by a newer build: kept as it is.
+        return Ok((map, version, false));
+    }
+    for m in &spec.migrations[version as usize..] {
+        (m.run)(&mut map);
+    }
+    Ok((map, current, true))
+}
+
+fn bak_path(path: &Path, version: u32) -> PathBuf {
+    let mut name = path.file_name().unwrap_or_default().to_os_string();
+    name.push(format!(".v{version}.bak"));
+    path.with_file_name(name)
+}
+
+/// Writes `bytes` to `path` through a temporary file in the same folder, flushed, then renamed.
+pub fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    static SEQ: AtomicU64 = AtomicU64::new(0);
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let mut name = path.file_name().unwrap_or_default().to_os_string();
+    name.push(format!(
+        ".{}.{}.tmp",
+        std::process::id(),
+        SEQ.fetch_add(1, Ordering::Relaxed)
+    ));
+    let tmp = path.with_file_name(name);
+    let written = (|| {
+        let mut f = std::fs::File::create(&tmp)?;
+        f.write_all(bytes)?;
+        f.sync_all()?;
+        drop(f);
+        std::fs::rename(&tmp, path)
+    })();
+    if written.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    written
+}
+
+/// The file's object as JSON bytes, at this build's version and without the version key. A file
+/// that is not a JSON object comes back as it is (its reader decides what to do with it). Errors
+/// are reading errors (a missing file is `NotFound`, as `std::fs::read`).
+pub fn read(path: &Path, spec: &Spec) -> io::Result<Vec<u8>> {
+    let bytes = std::fs::read(path)?;
+    let Ok(Value::Object(map)) = serde_json::from_slice::<Value>(&bytes) else {
+        return Ok(bytes);
+    };
+    let (map, version, migrated) = match migrate(spec, map) {
+        Ok(v) => v,
+        Err(e) => {
+            ps4upload_core::clog!(Warn, "settings", "{}: {e}", path.display());
+            return Ok(bytes);
+        }
+    };
+    if migrated {
+        let old = serde_json::from_slice::<Value>(&bytes)
+            .ok()
+            .and_then(|v| v.get(VERSION_KEY).and_then(Value::as_u64))
+            .unwrap_or(0) as u32;
+        let bak = bak_path(path, old);
+        if !bak.exists() {
+            if let Err(e) = std::fs::write(&bak, &bytes) {
+                ps4upload_core::clog!(Warn, "settings", "no copy of {}: {e}", path.display());
+            }
+        }
+        let mut with = map.clone();
+        with.insert(VERSION_KEY.into(), json!(version));
+        match serde_json::to_vec_pretty(&Value::Object(with)) {
+            Ok(out) => match write_atomic(path, &out) {
+                Ok(()) => ps4upload_core::clog!(
+                    Info,
+                    "settings",
+                    "{} moved from version {old} to {version} ({})",
+                    spec.what,
+                    path.display()
+                ),
+                Err(e) => ps4upload_core::clog!(
+                    Warn,
+                    "settings",
+                    "{} could not be written back: {e}",
+                    path.display()
+                ),
+            },
+            Err(e) => ps4upload_core::clog!(Warn, "settings", "{}: {e}", path.display()),
+        }
+    }
+    serde_json::to_vec(&Value::Object(map)).map_err(io::Error::other)
+}
+
+/// Writes a module's JSON object (`bytes`) with this build's version, atomically. Bytes that are
+/// not a JSON object are written as they are.
+pub fn write(path: &Path, spec: &Spec, bytes: &[u8]) -> io::Result<()> {
+    let out = match serde_json::from_slice::<Value>(bytes) {
+        Ok(Value::Object(mut map)) => {
+            map.insert(VERSION_KEY.into(), json!(spec.current()));
+            serde_json::to_vec_pretty(&Value::Object(map)).map_err(io::Error::other)?
+        }
+        _ => bytes.to_vec(),
+    };
+    write_atomic(path, &out)
+}
+
+// ── Backup and restore ───────────────────────────────────────────────────────────────────────
+
+/// What a backup holds: the file in the data folder and its history. The owner's switches
+/// (agent-access.json, experimental.json, minion.json) and anything with a secret (saved
+/// sources, Go live's stream keys) are never in it.
+pub fn backed_up() -> Vec<(&'static str, &'static Spec)> {
+    vec![
+        (crate::transfers::SETTINGS_FILE, &TRANSFER_SETTINGS),
+        (crate::fan::FILE, &FAN),
+        (crate::saves_auto::FILE, &SAVES_AUTO),
+        (crate::collection::SETTINGS_FILE, &COLLECTION),
+    ]
+}
+
+pub const BACKUP_FORMAT: &str = "ps4upload-settings";
+
+/// `GET /api/settings/backup` — `{format, version, engine, created_at_ms, files:{name: object}}`.
+pub async fn backup(State(st): State<AppState>) -> Response {
+    let Some(dir) = st.data_dir.clone() else {
+        return api_err(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "internal",
+            "the engine has no data folder, so it keeps no settings",
+        );
+    };
+    let mut files = Map::new();
+    for (name, spec) in backed_up() {
+        if let Ok(bytes) = read(&dir.join(name), spec) {
+            if let Ok(v @ Value::Object(_)) = serde_json::from_slice::<Value>(&bytes) {
+                let mut v = v;
+                v[VERSION_KEY] = json!(spec.current());
+                files.insert(name.to_string(), v);
+            }
+        }
+    }
+    Json(json!({
+        "format": BACKUP_FORMAT,
+        "version": 1,
+        "engine": crate::VERSION,
+        "created_at_ms": crate::logs::now_ms(),
+        "files": files,
+    }))
+    .into_response()
+}
+
+#[derive(Deserialize)]
+pub struct RestoreBody {
+    pub format: Option<String>,
+    #[serde(default)]
+    pub files: Map<String, Value>,
+}
+
+/// `POST /api/settings/restore` (a backup's document) — `{restored:[names], skipped:[{name,
+/// why}], restart:true}`. Each file is migrated as it would be on reading, the one it replaces is
+/// kept as `<name>.before-restore.bak`, and the engine reads them at its next start.
+pub async fn restore(State(st): State<AppState>, Json(b): Json<RestoreBody>) -> Response {
+    let Some(dir) = st.data_dir.clone() else {
+        return api_err(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "internal",
+            "the engine has no data folder, so it keeps no settings",
+        );
+    };
+    if b.format.as_deref() != Some(BACKUP_FORMAT) {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            format!("not a settings backup (format is not {BACKUP_FORMAT})"),
+        );
+    }
+    let known = backed_up();
+    let mut restored = Vec::new();
+    let mut skipped = Vec::new();
+    for (name, value) in b.files {
+        let Some((file, spec)) = known.iter().find(|(n, _)| *n == name) else {
+            skipped.push(json!({ "name": name, "why": "not_restorable" }));
+            continue;
+        };
+        let Value::Object(map) = value else {
+            skipped.push(json!({ "name": name, "why": "not_an_object" }));
+            continue;
+        };
+        let (map, version, _) = match migrate(spec, map) {
+            Ok(v) => v,
+            Err(e) => {
+                skipped.push(json!({ "name": name, "why": e }));
+                continue;
+            }
+        };
+        if version > spec.current() {
+            skipped.push(json!({ "name": name, "why": "from_a_newer_engine" }));
+            continue;
+        }
+        let path = dir.join(file);
+        if let Ok(old) = std::fs::read(&path) {
+            let mut bak = path.file_name().unwrap_or_default().to_os_string();
+            bak.push(".before-restore.bak");
+            let _ = std::fs::write(path.with_file_name(bak), old);
+        }
+        let bytes = serde_json::to_vec(&Value::Object(map)).unwrap_or_default();
+        match write(&path, spec, &bytes) {
+            Ok(()) => restored.push(json!(name)),
+            Err(e) => skipped.push(json!({ "name": name, "why": e.to_string() })),
+        }
+    }
+    ps4upload_core::clog!(
+        Info,
+        "settings",
+        "restored {restored:?}, skipped {skipped:?}"
+    );
+    Json(json!({ "restored": restored, "skipped": skipped, "restart": true })).into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tmp(tag: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!(
+            "ps4u-settings-{tag}-{}-{}",
+            std::process::id(),
+            crate::logs::now_ms()
+        ));
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    fn rename_a(map: &mut Map<String, Value>) {
+        if let Some(v) = map.remove("a") {
+            map.insert("b".into(), v);
+        }
+    }
+
+    static TWO: Spec = Spec {
+        what: "test",
+        migrations: &[
+            V1,
+            Migration {
+                what: "a is called b",
+                run: rename_a,
+            },
+        ],
+    };
+
+    #[test]
+    fn an_old_file_is_migrated_once_with_a_copy_kept() {
+        let dir = tmp("migrate");
+        let f = dir.join("x.json");
+        std::fs::write(&f, br#"{"a": 5}"#).unwrap();
+        let v: Value = serde_json::from_slice(&read(&f, &TWO).unwrap()).unwrap();
+        assert_eq!(v, json!({ "b": 5 }), "the version key is not the module's");
+        let on_disk: Value = serde_json::from_slice(&std::fs::read(&f).unwrap()).unwrap();
+        assert_eq!(on_disk, json!({ "b": 5, "schema_version": 2 }));
+        assert_eq!(
+            std::fs::read(dir.join("x.json.v0.bak")).unwrap(),
+            br#"{"a": 5}"#
+        );
+        // Read again: nothing to do, the copy is not written over.
+        std::fs::write(dir.join("x.json.v0.bak"), b"kept").unwrap();
+        read(&f, &TWO).unwrap();
+        assert_eq!(std::fs::read(dir.join("x.json.v0.bak")).unwrap(), b"kept");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_newer_file_is_kept_as_it_is_and_damage_is_left_to_the_reader() {
+        let (m, v, moved) = migrate(
+            &TWO,
+            serde_json::from_str(r#"{"z":1,"schema_version":9}"#).unwrap(),
+        )
+        .unwrap();
+        assert_eq!((v, moved), (9, false));
+        assert_eq!(Value::Object(m), json!({ "z": 1 }));
+        assert!(migrate(
+            &TWO,
+            serde_json::from_str(r#"{"schema_version":"x"}"#).unwrap()
+        )
+        .is_err());
+        let dir = tmp("damaged");
+        let f = dir.join("y.json");
+        std::fs::write(&f, b"not json").unwrap();
+        assert_eq!(read(&f, &TWO).unwrap(), b"not json");
+        assert_eq!(
+            read(&dir.join("none.json"), &TWO).unwrap_err().kind(),
+            io::ErrorKind::NotFound
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_write_carries_the_version_and_leaves_no_temporary_file() {
+        let dir = tmp("write");
+        let f = dir.join("z.json");
+        write(&f, &TWO, br#"{"b": 1}"#).unwrap();
+        let on_disk: Value = serde_json::from_slice(&std::fs::read(&f).unwrap()).unwrap();
+        assert_eq!(on_disk, json!({ "b": 1, "schema_version": 2 }));
+        let names: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        assert_eq!(names.len(), 1, "{names:?}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn migrations_are_only_ever_added() {
+        // Every file's first step is V1; a later build appends, never edits or removes.
+        for (_, spec) in backed_up() {
+            assert!(spec.current() >= 1);
+            assert_eq!(spec.migrations[0].what, V1.what);
+        }
+        for spec in [&EXPERIMENTAL, &AGENT_ACCESS, &MINION] {
+            assert_eq!(spec.migrations[0].what, V1.what);
+        }
+    }
+}

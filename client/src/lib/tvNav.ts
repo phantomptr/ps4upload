@@ -221,6 +221,16 @@ export function installTvNav(w: Window | undefined = typeof window === "undefine
   });
 }
 
+/** Whether the arrows move focus on this page (a TV: installTvNav marked it). */
+export function tvNavActive(doc: Document | undefined = typeof document === "undefined" ? undefined : document): boolean {
+  return doc?.documentElement.dataset.tv === "1";
+}
+
+/** The guest pages' start-up (join, rooms): on a TV the arrows move focus, as in the app. */
+export function installArrowNav(w: Window | undefined = typeof window === "undefined" ? undefined : window): void {
+  installTvNav(w);
+}
+
 /** Whether the app can put itself in the background (the Android app). */
 export function canLeaveApp(w: Window | undefined = typeof window === "undefined" ? undefined : window): boolean {
   try {

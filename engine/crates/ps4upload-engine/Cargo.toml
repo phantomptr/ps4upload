@@ -27,6 +27,10 @@ axum = { workspace = true, features = ["ws", "multipart"] }
 ps4upload-ava1 = { path = "../ps4upload-ava1" }
 ps4upload-core = { path = "../ps4upload-core" }
 ps4upload-fpkg = { path = "../ps4upload-fpkg" }
+# The checks shared with the Play Together hub (room ids, code fingerprints, card names, proof of
+# work, the client header): the hub's own functions, so the two cannot drift. Its dependencies are
+# all the engine's already.
+ps4upload-hub = { path = "../ps4upload-hub" }
 ps4upload-rp = { path = "../ps4upload-rp" }
 serde.workspace = true
 tower-http.workspace = true
@@ -34,7 +38,7 @@ serde_json.workspace = true
 # "process": Go live's ffmpeg (rp_golive.rs, frame_decode.rs).
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "net", "signal", "sync", "time", "process"] }
 # The file download's body stream (already in the tree through axum).
-futures-util = { version = "0.3", default-features = false }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 # The bug report's zip: the same version and features as ps5upload's engine.
 zip = { version = "9", default-features = false, features = ["deflate"] }
 # The Downloads folder for bug reports: the lookup the desktop app's own downloads use.
@@ -75,6 +79,39 @@ lzma-rust2 = { version = "0.26", default-features = false, features = ["std", "x
 # version ureq already brings in.
 webpki-roots = "1"
 md-5 = "0.11"
+# Play Together (join*.rs, join_net/, pad_link.rs): the same crates and versions as ps5upload's
+# engine. A WebRTC data channel and media tracks to each internet guest's browser (sans-IO; no
+# str0m crypto feature: join_net/crypto.rs is the provider on dimpl's RustCrypto backend, the
+# certificate made by rcgen on ring, already in the tree through rustls).
+str0m = { version = "0.26", default-features = false }
+dimpl = { version = "0.9", default-features = false, features = ["rust-crypto"] }
+rcgen = { version = "0.14", default-features = false, features = ["ring"] }
+aes = "0.9"
+ctr = "0.10"
+hmac = "0.13"
+sha1 = "0.11"
+# Play Rooms (room_seal.rs): the room password's hash and knocks sealed to the room key (the
+# RustCrypto versions dimpl already brings in).
+p256 = { version = "0.14", default-features = false, features = ["ecdh"] }
+hkdf = "0.13"
+pbkdf2 = { version = "0.13", default-features = false, features = ["hmac"] }
+# The router's port for internet guests (join_net/nat.rs): UPnP-IGD, then NAT-PMP/PCP.
+igd-next = { version = "0.18.0", default-features = false, features = ["aio_tokio"] }
+crab_nat = { version = "0.8.1", default-features = false }
+# The hub's WebSocket (join_net/hub.rs) and the phone pad relay (pad_link.rs). Already in the tree
+# through axum's WebSocket support; "connect" adds the client.
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "handshake"] }
+# This computer's addresses for LAN guests and ICE candidates.
+if-addrs = "0.15"
+# Guests' names compared the way people read them (join_names.rs).
+unicode-normalization = "0.1.25"
+# Optional HTTPS for the web UI (https_serve.rs): a self-signed certificate made by rcgen on ring
+# (already in the tree through rustls), served through hyper-util (already in the tree through
+# axum). The same versions and features as ps5upload's engine.
+hyper = { version = "1", default-features = false }
+# The certificate's dates (https_serve.rs); already in the tree through rcgen.
+time = { version = "0.3", default-features = false, features = ["std"] }
+hyper-util = { version = "0.1", default-features = false, features = ["server", "server-auto", "tokio", "service", "http1"] }
 # The web UI (feature `webui`): the client's files baked into the binary, and their types.
 rust-embed = { version = "8", optional = true }
 mime_guess = { version = "2", optional = true }

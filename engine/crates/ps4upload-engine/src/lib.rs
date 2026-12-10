@@ -9,8 +9,29 @@
 //! `bad_request`, `not_found`, `unreachable`, and a few more precise ones: `exists`,
 //! `cross_device`, `not_allowed`, `refused`, `wrong_console`).
 
+/// A log line in a category (the room code's spelling of `ps4upload_core::clog!`).
+#[macro_export]
+macro_rules! log_at {
+    ($lv:ident, $cat:expr, $($arg:tt)*) => {
+        ps4upload_core::clog!($lv, $cat, $($arg)*)
+    };
+}
+
+/// Info in the `general` category.
+#[macro_export]
+macro_rules! log_info {
+    ($($arg:tt)*) => { $crate::log_at!(Info, "general", $($arg)*) };
+}
+
+/// Warn in the `general` category.
+#[macro_export]
+macro_rules! log_warn {
+    ($($arg:tt)*) => { $crate::log_at!(Warn, "general", $($arg)*) };
+}
+
 pub mod accounts;
 pub mod api;
+mod app_icon;
 pub mod archives;
 pub mod audit;
 pub mod browser_upload;
@@ -22,18 +43,40 @@ pub mod cleanup;
 pub mod collection;
 pub mod console_backup;
 pub mod console_logs;
+mod console_pad;
 pub mod console_tools;
 pub mod disk_usage;
+pub mod event_journal;
+pub mod events;
 pub mod experimental;
 pub mod fan;
 pub(crate) mod ffmpeg_tool;
 pub mod file_tools;
+pub mod folder_sizes;
 pub mod fpkg;
 pub mod frame_decode;
 pub mod ftp_fetch;
 pub mod games;
 pub(crate) mod golive_dest;
 pub(crate) mod golive_ffmpeg;
+pub mod health;
+pub mod helper_send;
+pub mod https_serve;
+mod hub_status;
+pub mod install_runs;
+pub mod jobs;
+mod join;
+mod join_chat;
+mod join_comms;
+mod join_friends;
+mod join_history;
+mod join_lang;
+mod join_names;
+mod join_net;
+mod join_room;
+mod join_route;
+mod join_test_guest;
+mod join_voice;
 pub mod library;
 pub mod link;
 pub mod local_fs;
@@ -47,32 +90,50 @@ pub mod net_doctor;
 pub mod nexhen;
 pub mod np_signin;
 mod openapi;
+pub mod ops;
+mod pad_link;
 pub mod path_policy;
 pub mod payload_catalog;
 pub mod payloads;
 pub mod pkg_host;
 pub mod pkg_rename;
+mod play_app;
+mod play_app_install;
+mod play_discovery;
 pub mod preflight;
+mod public_limit;
 pub mod queue;
 pub mod registry;
 pub mod remove_helper;
+mod room_art;
+mod room_env;
+mod room_rp;
+mod room_seal;
 pub mod rp;
 pub mod rp_auto;
 pub(crate) mod rp_golive;
 pub mod rp_live;
 pub(crate) mod rp_live_ts;
+pub mod rp_replay;
 pub mod rp_ws;
 pub mod saves;
 pub mod saves_auto;
+pub mod saves_server;
 pub mod saves_usb;
 pub mod scan_jobs;
 pub mod schedules;
 pub mod search;
+pub mod settings_store;
 pub mod sources;
+mod support_api;
+mod together_guard;
 pub mod transfer_controls;
 pub mod transfers;
+pub mod unfinished;
 pub mod update;
 pub mod users_manage;
+mod vpad;
+pub mod wake_login;
 pub mod walk;
 #[cfg(feature = "webui")]
 pub mod webui;
@@ -254,9 +315,47 @@ pub fn port_from_env() -> u16 {
         .unwrap_or(DEFAULT_PORT)
 }
 
-/// A JSON error: `{"error": msg, "reason": reason}`.
+/// A JSON error: `{"error": msg, "reason": reason, "code": reason}` (`code` is the same token as
+/// `reason`, the name newer clients read; `reason` stays for the ones that read it).
 pub fn api_err(code: StatusCode, reason: &str, msg: impl Into<String>) -> Response {
-    (code, Json(json!({ "error": msg.into(), "reason": reason }))).into_response()
+    (
+        code,
+        Json(json!({ "error": msg.into(), "reason": reason, "code": reason })),
+    )
+        .into_response()
+}
+
+/// Every JSON error answer gets `code` beside `reason` (the same token), when it has none: the
+/// routes that build their error bodies themselves included. A `code` already there (the PS4's
+/// own refusal code, `0x80990088`) is left as it is.
+pub(crate) async fn error_code(
+    req: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> Response {
+    let resp = next.run(req).await;
+    let is_json = resp
+        .headers()
+        .get(axum::http::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.starts_with("application/json"));
+    if resp.status().as_u16() < 400 || !is_json {
+        return resp;
+    }
+    let (mut parts, body) = resp.into_parts();
+    let Ok(bytes) = axum::body::to_bytes(body, 1 << 20).await else {
+        return api_err(parts.status, "internal", "the answer could not be read");
+    };
+    let out = match serde_json::from_slice::<serde_json::Value>(&bytes) {
+        Ok(serde_json::Value::Object(mut map)) if !map.contains_key("code") => {
+            if let Some(r) = map.get("reason").cloned() {
+                map.insert("code".into(), r);
+            }
+            serde_json::to_vec(&map).map(Bytes::from).unwrap_or(bytes)
+        }
+        _ => bytes,
+    };
+    parts.headers.remove(axum::http::header::CONTENT_LENGTH);
+    Response::from_parts(parts, axum::body::Body::from(out))
 }
 
 /// A JSON error with a reason chosen by its status: 400 `bad_request`, 404 `not_found`, others
@@ -309,8 +408,12 @@ pub fn router(state: AppState) -> Router {
     let (queue, transfers) = (state.queue.clone(), state.transfers.clone());
     // Go live and the live feed read the Remote Play sessions (rp_live.rs).
     rp_live::install(state.rp.clone());
+    // Play Together reads the Remote Play sessions and calls the helper (room_rp.rs).
+    room_rp::attach(state.clone());
     let schedules = state.schedules.clone();
     let minion = state.minion.clone();
+    // The routes added in their own blocks below that read the state.
+    let later_state = state.clone();
     let api = Router::new()
         .route("/api/version", get(version))
         .route("/api/openapi.json", get(openapi::serve))
@@ -389,6 +492,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/apps/running", get(api::app_running))
         .route("/api/ps4/volumes", get(api::volumes))
         .route("/api/ps4/temps", get(api::temps))
+        .route("/api/ps4/hw/info", get(api::hw_info))
         .route("/api/ps4/process/list", get(console_tools::process_list))
         .route("/api/ps4/process/kill", post(console_tools::process_kill))
         .route("/api/ps4/net/ports", get(console_tools::net_ports))
@@ -423,8 +527,92 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/rp/start", post(rp::start))
         .route("/api/ps4/rp/stop", post(rp::stop))
         .route("/api/ps4/rp/ws", get(rp_ws::ws))
+        // A phone as a controller (pad_link.rs): its page and socket, the host's switches, and the
+        // relay a phone's app joins through.
+        .route("/pad", get(pad_link::page))
+        .route("/api/pad/ws", get(pad_link::ws))
+        .route(
+            "/api/ps4/rp/pad-link",
+            get(pad_link::get_status).post(pad_link::set_open),
+        )
+        .route("/api/ps4/rp/pad-link/decide", post(pad_link::decide))
+        .route("/api/ps4/rp/pad-link/kick", post(pad_link::kick))
+        .route("/api/ps4/rp/pad-link/control", post(pad_link::control))
+        .route(
+            "/api/ps4/rp/pad-link/internet",
+            post(pad_link::set_internet),
+        )
+        .route("/api/ps4/rp/pad-relay", get(pad_link::relay))
+        // Play Together and Play Rooms (join.rs): friends join the PS4's Remote Play from a
+        // browser. The guest page and its socket check the invite themselves; the rest of
+        // /api/join is the host's.
+        .route("/join", get(join::page))
+        .route("/join/lang/{name}", get(join_lang::file))
+        // The Home Screen icons /join and /pad link (app_icon.rs).
+        .route("/app-icon/{name}", get(app_icon::file))
+        .route("/api/join/ws", get(join::ws))
+        .route("/api/join/relay", get(join::relay))
+        .route("/api/join/signal", get(join::signal))
+        .route("/api/join/probe", get(join_route::probe))
+        .route("/api/join/routes", get(join::routes))
+        .route("/api/join/netcheck", get(join_net::netcheck::route))
+        .route("/api/join", get(join::get_state))
+        .route(
+            "/api/join/test-guest",
+            get(join_test_guest::status).post(join_test_guest::start),
+        )
+        .route("/api/join/test-guest/act", post(join_test_guest::act))
+        .route("/api/join/test-guest/stop", post(join_test_guest::stop))
+        .route("/api/join/open", post(join::open))
+        .route("/api/join/close", post(join::close))
+        .route("/api/join/invite", post(join::invite))
+        .route("/api/join/decide", post(join::decide))
+        .route("/api/join/kick", post(join::kick))
+        .route("/api/join/room", post(join::room))
+        .route("/api/join/unblock", post(join::unblock))
+        .route("/api/join/seat", post(join::seat))
+        .route("/api/join/viewer", post(join::viewer_set))
+        .route("/api/join/ready", post(join::ready))
+        .route("/api/join/history", get(join_history::get))
+        .route("/api/join/history/forget", post(join_history::forget_route))
+        .route("/api/join/preview", get(join::preview))
+        .route("/api/join/rooms", get(join::rooms_proxy))
+        .route("/api/join/hub-status", get(hub_status::route))
+        .route("/api/join/rooms/status", get(join::rooms_status_proxy))
+        .route("/api/join/rooms/art", get(join::rooms_art_proxy))
+        .route("/api/join/rooms/find", get(join::rooms_find_proxy))
+        .route(
+            "/api/join/rooms/{id}/preview",
+            get(join::rooms_preview_proxy),
+        )
+        .route("/api/join/playing", post(join::playing))
+        .route("/api/join/settings", post(join::set_settings))
+        .route("/api/join/comms", post(join_comms::set_comms))
+        .route("/api/join/mute", post(join_comms::set_mute))
+        .route("/api/join/chat", post(join_comms::host_chat))
+        .route("/api/join/voice", post(join_comms::host_voice))
+        .route("/api/join/friends", get(join_friends::list))
+        .route("/api/join/friends/forget", post(join_friends::forget_route))
+        .route("/api/join/friends/send", post(join_friends::send))
+        // PS4Upload Play, the console app (play_app.rs): its socket (reachable from the home
+        // network; everything past a minimal status needs the app's token), the host's pairing
+        // routes, installing the app on a PS4 (play_app_install.rs), joining an internet room
+        // through this engine (join_net/bridge.rs) and Thanks & Support (support_api.rs).
+        .route("/api/play/app", get(play_app::ws))
+        .route("/api/play/app/pair", post(play_app::pair))
+        .route("/api/play/app/unpair", post(play_app::unpair))
+        .route("/api/play/app/paired", get(play_app::paired))
+        .route("/api/play/app/moved", post(play_app::moved))
+        .route("/api/play/app/pair_confirm", post(play_app::pair_confirm))
+        .route("/api/play/app/installed", get(play_app_install::installed))
+        .route("/api/play/app/install", post(play_app_install::install))
+        .route("/api/play/app/remove", post(play_app_install::remove))
+        .route("/api/play/app/open", post(play_app_install::open))
+        .route("/api/join/bridge", get(join::bridge))
+        .route("/api/support", get(support_api::support))
         .route("/api/ps4/rp/session", get(rp::session))
         .route("/api/ps4/rp/controller", get(rp::controller))
+        .route("/api/ps4/rp/replay", get(rp::replay))
         .route("/api/ps4/rp/pair/attempts", get(rp::pair_attempts))
         .route("/api/ps4/rp/passcode", post(rp::passcode))
         .route("/api/ps4/rp/keyboard", post(rp::keyboard))
@@ -432,6 +620,8 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/rp/frame", get(rp_auto::frame))
         .route("/api/ps4/rp/input", post(rp_auto::input))
         .route("/api/ps4/rp/input/release", post(rp_auto::release))
+        .route("/api/ps4/pad/press", post(console_pad::press))
+        .route("/api/ps4/pad/release", post(console_pad::release))
         .route("/api/ps4/rp/live.ts", get(rp_live::live_ts))
         .route("/api/ps4/rp/live/status", get(rp_live::status))
         .route("/api/stream/status", get(rp_golive::status))
@@ -447,6 +637,11 @@ pub fn router(state: AppState) -> Router {
             post(rp_golive::install_ffmpeg),
         )
         .route("/api/ps4/power", post(api::power))
+        .route("/api/ps4/power/wake-login", post(wake_login::wake_login))
+        .route(
+            "/api/ps4/power/wake-login/passcode",
+            post(wake_login::answer),
+        )
         .route("/api/ps4/install", post(api::install_start))
         .route("/api/ps4/install/probe", get(api::install_probe))
         .route("/api/ps4/install/stream", post(pkg_host::install_stream))
@@ -494,6 +689,13 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/api/ps4/cleanup/delete", post(cleanup::delete))
         .route("/api/ps4/disk-usage", post(disk_usage::start))
+        .route("/api/ps4/folder-sizes", get(folder_sizes::known))
+        .route(
+            "/api/ps4/folder-sizes/measure",
+            post(folder_sizes::measure_route),
+        )
+        .route("/api/ps4/folder-sizes/cancel", post(folder_sizes::cancel))
+        .route("/api/ps4/folder-sizes/queue", get(folder_sizes::queue))
         .route("/api/ps4/disk-usage/{id}", get(disk_usage::status))
         .route("/api/ps4/disk-usage/{id}/cancel", post(disk_usage::cancel))
         .route("/api/ps4/cheats", get(cheats::list))
@@ -577,6 +779,7 @@ pub fn router(state: AppState) -> Router {
             get(saves_auto::get_state).post(saves_auto::set_settings),
         )
         .route("/api/ps4/saves/auto/run", post(saves_auto::run_now))
+        .route("/api/ps4/saves/auto/server-test", post(saves_server::test))
         .route("/api/ps4/saves/backups", get(saves_auto::backups))
         // The network check and the speed test.
         .route("/api/net/doctor", get(net_doctor::doctor))
@@ -634,9 +837,114 @@ pub fn router(state: AppState) -> Router {
             "/api/sources/fetch/{id}/cancel",
             post(sources::fetch::cancel),
         );
+    // The event feed and its journal (events.rs, event_journal.rs).
+    event_journal::install(data_dir.as_deref());
+    let api = api
+        .route("/api/events", get(events::events_handler))
+        .route("/api/event-journal", get(event_journal::journal_handler));
+    // Long requests in the background, and one list of what runs (ops.rs, jobs.rs).
+    let api = api
+        .route("/api/ops", get(ops::list))
+        .route("/api/ops/{id}", get(ops::get_op))
+        .route("/api/ops/{id}/cancel", post(ops::cancel))
+        .route(
+            "/api/jobs",
+            get({
+                let st = later_state.clone();
+                move |q| jobs::list(State(st), q)
+            }),
+        );
+    // Installs step by step: the reach check and each PS4's history (install_runs.rs).
+    let api = api
+        .route(
+            "/api/ps4/install/reach",
+            get({
+                let st = later_state.clone();
+                move |q| install_runs::reach_route(State(st), q)
+            }),
+        )
+        .route(
+            "/api/ps4/install/history",
+            get({
+                let st = later_state.clone();
+                move |q| install_runs::history_route(State(st), q)
+            }),
+        );
+    // One helper method, called as it is (helper_send.rs).
+    let api = api.route(
+        "/api/mgmt/call",
+        post({
+            let st = later_state.clone();
+            move |b| helper_send::call(State(st), b)
+        }),
+    );
+    // A PS4's health, unfinished uploads, and an upload's preview (health.rs, unfinished.rs).
+    let api = api
+        .route(
+            "/api/ps4/health/scan",
+            get({
+                let st = later_state.clone();
+                move |q| health::scan(State(st), q)
+            }),
+        )
+        .route(
+            "/api/ps4/health/junk",
+            get({
+                let st = later_state.clone();
+                move |q| health::junk(State(st), q)
+            }),
+        )
+        .route(
+            "/api/ps4/health/fix",
+            post({
+                let st = later_state.clone();
+                move |b| health::fix(State(st), b)
+            }),
+        )
+        .route(
+            "/api/ps4/unfinished",
+            get({
+                let st = later_state.clone();
+                move |q| unfinished::list(State(st), q)
+            }),
+        )
+        .route(
+            "/api/ps4/unfinished/discard",
+            post({
+                let st = later_state.clone();
+                move |b| unfinished::discard(State(st), b)
+            }),
+        )
+        .route(
+            "/api/ps4/fs/diff",
+            post({
+                let st = later_state.clone();
+                move |b| unfinished::diff_route(State(st), b)
+            }),
+        );
+    // The settings files in one document, and back (settings_store.rs).
+    let api = api
+        .route(
+            "/api/settings/backup",
+            get({
+                let st = later_state.clone();
+                move || settings_store::backup(State(st))
+            }),
+        )
+        .route(
+            "/api/settings/restore",
+            post({
+                let st = later_state.clone();
+                move |b| settings_store::restore(State(st), b)
+            }),
+        );
     // Every change through the API goes in the audit log, whoever asked (audit.rs).
     audit::install(data_dir.as_deref());
     let api = api.layer(axum::middleware::from_fn(audit::record));
+    // Every JSON error gets `code` beside `reason`.
+    let api = api.layer(axum::middleware::from_fn(error_code));
+    // `Prefer: respond-async` on any POST: outside the audit log, so it records the real answer.
+    let api = api.layer(axum::middleware::from_fn(ops::respond_async));
     // The queue's items call the API as it stands here (attached once, by the first router).
     queue.attach(api.clone(), transfers);
     schedules.attach(api.clone());
@@ -699,19 +1007,47 @@ pub async fn serve_with(
     // The engine's own timers: automatic save backups.
     state.saves_auto.start(state.clone());
     state.schedules.start(state.clone());
+    // The event feed's watcher: transfers, the queue and folder scans (events.rs).
+    events::start_watcher(state.clone());
     let minion = state.minion.clone();
     if let Ok(a) = listener.local_addr() {
         minion.set_main_addr(a);
     }
+    // Play Together's saved settings (join.rs).
+    join::load_invites();
+    // PS4Upload Play: the engine's state for its channel's own work…
+    play_app::set_state(state.clone());
+    // …its paired apps' status pushed when it changes…
+    play_app::spawn_feed();
+    // …the grant each console's helper hands its app, renewed while the session lasts…
+    play_app::spawn_grants();
+    // …and a home-network responder so the app finds this engine without the helper (UDP 19262).
+    if let Ok(at) = listener.local_addr() {
+        play_app::set_listen(at);
+        play_discovery::start(at, cfg.allow.to_vec());
+    }
+    let data_dir = state.data_dir.clone();
     let app = app(state, &cfg);
+    // The same app over HTTPS too, when turned on (https_serve.rs).
+    if let Ok(local) = listener.local_addr() {
+        if let Some(port) = https_serve::wanted(local.port()) {
+            match https_serve::start(app.clone(), data_dir, local.ip(), port).await {
+                Ok(_) => {}
+                Err(e) => ps4upload_core::clog!(Warn, "net", "no HTTPS: {e}"),
+            }
+        }
+    }
     // Minion on from an earlier run: its pages' own listener, when the engine has none on the
     // network (minion module).
     minion.apply().await;
-    axum::serve(
+    let served = axum::serve(
         listener,
         app.into_make_service_with_connect_info::<SocketAddr>(),
     )
-    .await
+    .await;
+    // The router ports Play Together opened for internet guests go back (join_net/nat.rs).
+    join_net::nat::release_all().await;
+    served
 }
 
 /// The whole service: the API ([`router`]), the app's own pages with the `webui` feature, both
@@ -861,6 +1197,8 @@ async fn ps4_status(State(st): State<AppState>, Query(q): Query<AddrQuery>) -> R
         Ok(s) => {
             // A newly started helper: a saved fan setting is sent again (the PS4 forgets it).
             fan::reapply(&st, &addr, s.instance_id);
+            // The helper's log into the engine's (helper_send.rs).
+            helper_send::mirror(&st, &addr);
             Json(status_json(&s)).into_response()
         }
         Err(e) => ava1_err(&e),
@@ -989,6 +1327,9 @@ async fn fs_list(State(st): State<AppState>, Query(q): Query<ListQuery>) -> Resp
 struct SendQuery {
     host: Option<String>,
     port: Option<u16>,
+    /// Past the helper's cooldown and the check for work on the PS4 (`helper_send.rs`).
+    #[serde(default)]
+    force: Option<String>,
 }
 
 /// The `node.shutdown` the payload send uses to stop a running helper (on its own thread).
@@ -1052,6 +1393,10 @@ async fn payload_send(
     let Some(_slot) = st.sending.take(&host) else {
         return payloads::busy();
     };
+    let force = matches!(q.force.as_deref(), Some("1" | "true" | "yes"));
+    if let Err(r) = helper_send::check(&st, &host, &image, force).await {
+        return *r;
+    }
     let shutdown = shutdown_hook(st.client.clone());
     let mut stamp = stamp_with(st.client.clone());
     let lc = st.lifecycle.clone();
@@ -1061,6 +1406,7 @@ async fn payload_send(
     })
     .await;
     if let Ok(Ok(sent)) = &r {
+        helper_send::after_send(&st, &host2, sent.helper);
         if sent.helper {
             nexhen::refresh_autoload_copy(st.client.clone(), host2, image2);
         }
@@ -1152,6 +1498,12 @@ settings (environment):
   PS4UPLOAD_BIND         the address to listen on (127.0.0.1; 0.0.0.0 for every interface)
   PS4UPLOAD_ALLOW_IP     other computers that may use it: addresses or ranges, comma-separated
                          (192.168.1.0/24). The engine has no password: a network you trust only.
+  PS4UPLOAD_TRUSTED_PROXY  reverse proxies whose X-Forwarded-For is believed (addresses or
+                         ranges); the address behind them is then what PS4UPLOAD_ALLOW_IP checks
+  PS4UPLOAD_HTTPS        1: also serve over HTTPS with a self-signed certificate (port + 2)
+  PS4UPLOAD_HTTPS_PORT   the HTTPS port (turns HTTPS on)
+  PS4UPLOAD_HELPER_COOLDOWN_S  seconds between two helper sends to one PS4 (120)
+  PS4UPLOAD_HELPER_LOG_MIRROR  0: do not copy the helper's log into the engine's
   PS4UPLOAD_BASE_URL     a path to answer under (/ps4), behind a reverse proxy
   PS4UPLOAD_DATA_DIR     the data folder
   PS4UPLOAD_HELPER_ELF   the helper to send (ps4upload.elf)

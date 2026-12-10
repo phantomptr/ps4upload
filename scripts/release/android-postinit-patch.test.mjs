@@ -119,6 +119,9 @@ test("MainActivity pins the text size and asks for the local network at launch",
     assert.equal(count(kt, "private fun requestLocalNetwork()"), 1);
     assert.match(kt, /SDK_INT < 37\) return/);
     assert.equal(count(kt, '}, "PS4UploadUpdater")'), 1);
+    // System Back asks the page first, then goes back or to the background.
+    assert.equal(count(kt, "window.__ps4uBack&&window.__ps4uBack()"), 1);
+    assert.match(kt, /moveTaskToBack\(true\)/);
     assert.deepEqual(readFileSync(p.updater), readFileSync(join(here, "android/AppUpdater.kt")));
   } finally {
     done();

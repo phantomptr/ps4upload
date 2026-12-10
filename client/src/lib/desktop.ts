@@ -233,8 +233,9 @@ export async function showInFolder(path: string): Promise<void> {
 }
 
 /** Open a web page in the computer's browser (desktop app); a new tab in a browser. Only the
- *  project's GitHub pages, its Discord invite, its Ko-fi page and the author's X page are allowed
- *  by the app's capabilities (src-tauri/capabilities/default.json). */
+ *  project's GitHub pages, its Discord invite, its Ko-fi page, the author's X page and the
+ *  website's /join/ and /rooms/ pages are allowed by the app's capabilities
+ *  (src-tauri/capabilities/default.json). */
 export async function openExternal(url: string): Promise<void> {
   if (isDesktopApp()) await openUrl(url);
   else window.open(url, "_blank", "noopener,noreferrer");
