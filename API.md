@@ -829,6 +829,23 @@ memory (the last 2000) and in `<data>/audit.jsonl`.
 |---|---|
 | `GET /api/audit?limit=` | `{"entries":[{"at_ms","method","path","addr"?,"via":"app"\|"mcp"\|"queue"\|"schedule","status","ms"}]}`, newest first |
 
+## Settings files, and their backup
+
+The engine keeps its settings as JSON files in its data folder: `transfer-settings.json`,
+`fan-threshold.json`, `save-auto-backup.json`, `collection.json`, `experimental.json`,
+`agent-access.json` and `minion.json`. Each carries `"schema_version"`. When a newer engine reads an
+older file it brings it up to date step by step (the steps are only ever added to, never changed),
+keeps the file as it was in `<name>.v<N>.bak` (made once), and writes the new one back. Every write
+goes to a temporary file that is flushed and then renamed over the old one, so a crash or a full
+disk never leaves half a file. An older engine reads these files as before (the version is one more
+field to it); `experimental.json`, `agent-access.json` and `minion.json` read by an engine from
+before this change fall back to their defaults (off, full access, off).
+
+| Route | Answer |
+|---|---|
+| `GET /api/settings/backup` | `{"format":"ps4upload-settings","version":1,"engine","created_at_ms","files":{"transfer-settings.json":{...},"fan-threshold.json":{...},"save-auto-backup.json":{...},"collection.json":{...}}}`: the files there are. Never the owner's switches (what AI assistants may do, experimental features, Minion) and nothing secret (saved sources, stream keys). No data folder: 503 |
+| `POST /api/settings/restore` (a backup's document) | `{"restored":[names],"skipped":[{"name","why"}],"restart":true}`: writes each file back, brought up to date as on reading, and keeps the one it replaces as `<name>.before-restore.bak`. `why`: `not_restorable` (not one of the files above), `not_an_object`, `from_a_newer_engine`. The engine reads them at its next start: restart it (close and open the app) right after. Not a backup document: 400 `bad_request` |
+
 ## Events (live) and the event journal
 
 Instead of asking again and again, a client can listen. `GET /api/events` is a stream of

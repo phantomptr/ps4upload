@@ -75,6 +75,7 @@ pub mod saves_usb;
 pub mod scan_jobs;
 pub mod schedules;
 pub mod search;
+pub mod settings_store;
 pub mod sources;
 pub mod transfer_controls;
 pub mod transfers;
@@ -727,6 +728,22 @@ pub fn router(state: AppState) -> Router {
             post({
                 let st = later_state.clone();
                 move |b| unfinished::diff_route(State(st), b)
+            }),
+        );
+    // The settings files in one document, and back (settings_store.rs).
+    let api = api
+        .route(
+            "/api/settings/backup",
+            get({
+                let st = later_state.clone();
+                move || settings_store::backup(State(st))
+            }),
+        )
+        .route(
+            "/api/settings/restore",
+            post({
+                let st = later_state.clone();
+                move |b| settings_store::restore(State(st), b)
             }),
         );
     // Every change through the API goes in the audit log, whoever asked (audit.rs).

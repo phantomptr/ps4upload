@@ -2130,6 +2130,7 @@ mod install_runs;
 mod link;
 mod ops;
 mod payload_catalog;
+mod settings;
 mod sources;
 mod storage;
 

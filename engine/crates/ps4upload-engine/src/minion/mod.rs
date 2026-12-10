@@ -28,7 +28,6 @@ mod tests;
 use std::collections::HashMap;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use std::time::{Duration, Instant};
 
@@ -166,7 +165,7 @@ impl Minion {
         let file = data_dir.map(|d| d.join(FILE));
         let saved: MinionSettings = file
             .as_deref()
-            .and_then(|f| std::fs::read(f).ok())
+            .and_then(|f| crate::settings_store::read(f, &crate::settings_store::MINION).ok())
             .and_then(|b| serde_json::from_slice(&b).ok())
             .unwrap_or_default();
         if saved.enabled {
@@ -262,24 +261,11 @@ impl Minion {
     }
 
     fn save(&self, next: &MinionSettings) -> std::io::Result<()> {
-        static SEQ: AtomicU64 = AtomicU64::new(0);
         let Some(file) = &self.file else {
             return Ok(());
         };
-        if let Some(dir) = file.parent() {
-            std::fs::create_dir_all(dir)?;
-        }
-        let tmp = file.with_file_name(format!(
-            "{FILE}.{}.{}.tmp",
-            std::process::id(),
-            SEQ.fetch_add(1, Ordering::Relaxed)
-        ));
-        let bytes = serde_json::to_vec_pretty(next).map_err(std::io::Error::other)?;
-        let written = std::fs::write(&tmp, bytes).and_then(|()| std::fs::rename(&tmp, file));
-        if written.is_err() {
-            let _ = std::fs::remove_file(&tmp);
-        }
-        written
+        let bytes = serde_json::to_vec(next).map_err(std::io::Error::other)?;
+        crate::settings_store::write(file, &crate::settings_store::MINION, &bytes)
     }
 
     /// Changes and keeps the settings; in force at once.

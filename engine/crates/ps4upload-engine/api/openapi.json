@@ -4080,6 +4080,21 @@
         },
         "type": "object"
       },
+      "engine.settings_store.RestoreBody": {
+        "properties": {
+          "files": {
+            "additionalProperties": {},
+            "type": "object"
+          },
+          "format": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "engine.transfer_controls.SettingsBody": {
         "properties": {
           "bandwidth_cap_mbps": {
@@ -18224,6 +18239,55 @@
         }
       }
     },
+    "/api/settings/backup": {
+      "get": {
+        "description": "`GET /api/settings/backup` — `{format, version, engine, created_at_ms, files:{name: object}}`.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "created_at_ms": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "engine": {},
+                    "files": {},
+                    "format": {},
+                    "version": {
+                      "type": "integer"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "503": {
+            "$ref": "#/components/responses/Error",
+            "description": "Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The engine's settings in one document to keep (not the owner's switches, nothing secret)",
+        "tags": [
+          "engine"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/settings/experimental": {
       "get": {
         "description": "`GET /api/settings/experimental`: the switches.",
@@ -18249,7 +18313,7 @@
         },
         "summary": "The owner's experimental switches (launching games)",
         "tags": [
-          "settings"
+          "engine"
         ],
         "x-ps4upload": {
           "access": "loopback",
@@ -18292,7 +18356,7 @@
         },
         "summary": "Turn experimental features on or off (the owner's; agents cannot)",
         "tags": [
-          "settings"
+          "engine"
         ],
         "x-ps4upload": {
           "access": "loopback",
@@ -18323,7 +18387,7 @@
         },
         "summary": "Minion, the PS4 browser pages: on or off, its PS4, and the address to type",
         "tags": [
-          "settings"
+          "engine"
         ],
         "x-ps4upload": {
           "access": "loopback",
@@ -18370,7 +18434,7 @@
         },
         "summary": "Let a PS4's browser open Minion, or stop it (the owner's; agents cannot)",
         "tags": [
-          "settings"
+          "engine"
         ],
         "x-ps4upload": {
           "access": "loopback",
@@ -18381,6 +18445,64 @@
             "required": false
           },
           "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/settings/restore": {
+      "post": {
+        "description": "`POST /api/settings/restore` (a backup's document) — `{restored:[names], skipped:[{name,\nwhy}], restart:true}`. Each file is migrated as it would be on reading, the one it replaces is\nkept as `<name>.before-restore.bak`, and the engine reads them at its next start.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.settings_store.RestoreBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "restart": {
+                      "type": "boolean"
+                    },
+                    "restored": {},
+                    "skipped": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "503": {
+            "$ref": "#/components/responses/Error",
+            "description": "Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Write a settings backup back (read at the engine's next start)",
+        "tags": [
+          "engine"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
         }
       }
     },
@@ -20629,9 +20751,6 @@
     {
       "description": "Tasks the engine runs at a time of day: save backups, a look for leftovers, rest mode, reminders.",
       "name": "schedules"
-    },
-    {
-      "name": "settings"
     },
     {
       "description": "Network sources (NAS and servers over SMB, FTP, SFTP, WebDAV, NFS): saved, browsed, read from for installs and uploads, and package files renamed where allowed.",

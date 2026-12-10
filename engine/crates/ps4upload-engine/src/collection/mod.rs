@@ -30,7 +30,7 @@ use crate::library::{self, LibraryCache, Package};
 use crate::{api_err, AppState};
 use group::{Found, Origin, Title};
 
-const SETTINGS_FILE: &str = "collection.json";
+pub const SETTINGS_FILE: &str = "collection.json";
 /// Folders the Collection watches, at most.
 pub const MAX_FOLDERS: usize = 50;
 
@@ -66,10 +66,12 @@ fn memory_settings() -> &'static Mutex<Settings> {
 
 pub fn load_settings(data_dir: Option<&Path>) -> Settings {
     match data_dir {
-        Some(d) => std::fs::read(d.join(SETTINGS_FILE))
-            .ok()
-            .and_then(|b| serde_json::from_slice(&b).ok())
-            .unwrap_or_default(),
+        Some(d) => {
+            crate::settings_store::read(&d.join(SETTINGS_FILE), &crate::settings_store::COLLECTION)
+                .ok()
+                .and_then(|b| serde_json::from_slice(&b).ok())
+                .unwrap_or_default()
+        }
         None => memory_settings()
             .lock()
             .unwrap_or_else(|e| e.into_inner())
@@ -80,11 +82,13 @@ pub fn load_settings(data_dir: Option<&Path>) -> Settings {
 fn save_settings(data_dir: Option<&Path>, s: &Settings) -> Result<(), String> {
     match data_dir {
         Some(d) => {
-            std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
-            let tmp = d.join(format!("{SETTINGS_FILE}.tmp"));
-            let body = serde_json::to_vec_pretty(s).map_err(|e| e.to_string())?;
-            std::fs::write(&tmp, body).map_err(|e| e.to_string())?;
-            std::fs::rename(&tmp, d.join(SETTINGS_FILE)).map_err(|e| e.to_string())
+            let body = serde_json::to_vec(s).map_err(|e| e.to_string())?;
+            crate::settings_store::write(
+                &d.join(SETTINGS_FILE),
+                &crate::settings_store::COLLECTION,
+                &body,
+            )
+            .map_err(|e| e.to_string())
         }
         None => {
             *memory_settings().lock().unwrap_or_else(|e| e.into_inner()) = s.clone();

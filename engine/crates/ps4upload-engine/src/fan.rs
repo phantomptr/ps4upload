@@ -25,7 +25,7 @@ pub const MIN_C: i64 = 60;
 pub const MAX_C: i64 = 79;
 /// The PS4's own threshold (the public fan-control tools' "default"; README credits).
 pub const DEFAULT_C: i64 = 79;
-const FILE: &str = "fan-threshold.json";
+pub const FILE: &str = "fan-threshold.json";
 
 fn file(st: &AppState) -> Option<PathBuf> {
     st.data_dir.as_deref().map(|d| d.join(FILE))
@@ -39,7 +39,7 @@ fn memory() -> &'static Mutex<BTreeMap<String, i64>> {
 
 fn load(path: Option<&Path>) -> BTreeMap<String, i64> {
     match path {
-        Some(p) => std::fs::read(p)
+        Some(p) => crate::settings_store::read(p, &crate::settings_store::FAN)
             .ok()
             .and_then(|b| serde_json::from_slice(&b).ok())
             .unwrap_or_default(),
@@ -50,11 +50,8 @@ fn load(path: Option<&Path>) -> BTreeMap<String, i64> {
 fn store(path: Option<&Path>, all: &BTreeMap<String, i64>) {
     match path {
         Some(p) => {
-            let tmp = p.with_extension("json.tmp");
-            let body = serde_json::to_vec_pretty(all).unwrap_or_default();
-            if std::fs::write(&tmp, body).is_ok() {
-                let _ = std::fs::rename(&tmp, p);
-            }
+            let body = serde_json::to_vec(all).unwrap_or_default();
+            let _ = crate::settings_store::write(p, &crate::settings_store::FAN, &body);
         }
         None => *memory().lock().unwrap_or_else(|e| e.into_inner()) = all.clone(),
     }
