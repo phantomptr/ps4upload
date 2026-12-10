@@ -3,18 +3,18 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title data-i18n="meta.title">PS4Upload</title>
+  <title data-i18n="meta.title2">PS4Upload: send, install and play on your PS4</title>
   <meta name="description" data-i18n-attr="content:meta.description" content="An app for your computer that sends games, apps and homebrew to a jailbroken PS4 over your home network. Uploads are fast and pick up where they stopped if something goes wrong." />
   <meta property="og:title" content="PS4Upload" />
   <meta property="og:description" data-i18n-attr="content:meta.description" content="An app for your computer that sends games, apps and homebrew to a jailbroken PS4 over your home network. Uploads are fast and pick up where they stopped if something goes wrong." />
-  <meta property="og:image" content="https://ps4upload.phantomptr.com/assets/logo.png" />
-  <meta property="og:image:width" content="512" />
-  <meta property="og:image:height" content="512" />
-  <meta property="og:image:alt" content="The PS4Upload icon: a PS4 Pro drawn in black on a white tile." />
+  <meta property="og:image" content="https://ps4upload.phantomptr.com/assets/og.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="750" />
+  <meta property="og:image:alt" content="PS4Upload's Home screen: a connected PS4 with its temperatures, free space and games." />
   <meta property="og:url" content="https://ps4upload.phantomptr.com/" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="PS4Upload" />
-  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:card" content="summary_large_image" />
   <meta name="color-scheme" content="light dark" />
   <link rel="canonical" id="canonical" href="https://ps4upload.phantomptr.com/" />
   <link rel="icon" href="assets/favicon.png" />
@@ -96,13 +96,17 @@
         <span>PS4Upload</span>
       </a>
       <nav class="nav" data-i18n-attr="aria-label:nav.sections" aria-label="Sections">
-        <a href="#features" data-i18n="nav.features">All features</a>
+        <a class="nav-cta" href="rooms/" data-i18n="nav.find_room">Find a room</a>
+        <a href="#rooms" data-i18n="nav.rooms">Play Rooms</a>
+        <a href="#consoles" data-i18n="nav.consoles">Your PS4s</a>
+        <a href="#share" data-i18n="nav.share">Share</a>
+        <a href="#play" data-i18n="nav.play">Play</a>
+        <a href="#all" data-i18n="nav.features">All features</a>
         <a href="#guide" data-i18n="nav.guide">Guide</a>
+        <a href="faq/" data-i18n="nav.faq">FAQ</a>
         <a href="#download" data-i18n="nav.download">Download</a>
         <a href="#docker" data-i18n="nav.docker">Docker</a>
         <a href="#phones" data-i18n="nav.phones">Use it from a phone</a>
-        <a href="rooms/" data-i18n="nav.rooms">Play Rooms</a>
-        <a href="faq/" data-i18n="nav.faq">FAQ</a>
         <a href="#news" data-i18n="nav.news">News</a>
         <a href="#thanks" data-i18n="nav.thanks">Thanks &amp; Support</a>
       </nav>
@@ -123,109 +127,616 @@
   </header>
 
   <main id="main">
+    <!-- Hero: what is tested first (sending and installing), with the rest of the app around it. -->
     <section class="hero">
       <div class="hero-glow" aria-hidden="true"></div>
       <div class="wrap hero-row">
         <div class="hero-text">
-          <p class="eyebrow" id="hero-version" data-i18n="hero.eyebrow">Free and open source</p>
-          <h1 data-i18n="hero.title">PS4Upload</h1>
+          <div class="hero-pills">
+            <p class="eyebrow" id="hero-version" data-i18n="hero.eyebrow">Free and open source</p>
+            <a class="hero-new" href="#rooms">
+              <span class="hero-new-tag" data-i18n="hero.new_tag">New</span>
+              <span data-i18n="hero.new_text">Play Rooms, Share with a friend, PS4Upload Play for the console</span>
+              <span class="hero-new-arrow" aria-hidden="true">→</span>
+            </a>
+          </div>
+          <h1 data-i18n="hero.title2">Everything for your PS4, in <span class="grad">one app</span>.</h1>
           <p class="lead" data-i18n="hero.lead">An app for your computer that sends games, apps and homebrew to a jailbroken PS4 over your home network. Uploads are fast and pick up where they stopped if something goes wrong.</p>
           <div class="hero-cta">
             <a class="btn primary" id="hero-download" href="https://github.com/phantomptr/ps4upload/releases">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg>
               <span id="hero-download-label" data-i18n="hero.download">Download</span>
             </a>
+            <a class="btn rooms-cta" href="rooms/">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm13 10v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              <span data-i18n="nav.find_room">Find a room</span>
+            </a>
             <a class="btn" href="#guide" data-i18n="hero.start">Get started</a>
           </div>
-          <p class="fine" id="hero-fine">macOS · Windows · Linux · Docker</p>
+          <!-- Filled by app.js from the Play Rooms hub's public list; stays hidden at 0 or when the
+               hub can't be reached. -->
+          <p class="rooms-live" data-rooms-live hidden><span class="live-dot" aria-hidden="true"></span><a href="rooms/" data-rooms-live-text></a></p>
+          <p class="fine" id="hero-fine">macOS · Windows · Linux · Android · iPhone · Docker</p>
         </div>
-        <div class="hero-stage hero-icon">
-          <img src="assets/logo.png" alt="" width="512" height="512" />
+        <div class="hero-stage">
+          <figure class="device laptop">
+            <div class="screen">
+              <picture>
+                <source srcset="assets/shots/home-dark.webp" media="(prefers-color-scheme: dark)" data-theme-src="home" />
+                <img src="assets/shots/home-light.webp" data-i18n-attr="alt:alt.home" alt="Home: the PS4 is connected, with its temperatures, free space and the games installed lately." width="1600" height="1000" data-theme-img="home" />
+              </picture>
+            </div>
+          </figure>
+          <figure class="device phone hero-phone">
+            <div class="screen">
+              <picture>
+                <source srcset="assets/shots/m-home-dark.webp" media="(prefers-color-scheme: dark)" data-theme-src="m-home" />
+                <img src="assets/shots/m-home-light.webp" data-i18n-attr="alt:alt.m_home" alt="PS4Upload on a phone: Home with the Play card." width="390" height="844" data-theme-img="m-home" />
+              </picture>
+            </div>
+          </figure>
         </div>
       </div>
       <ul class="wrap badges" data-i18n-attr="aria-label:badges.label" aria-label="At a glance">
         <li data-i18n="badges.firmware">Early version. Tested on a PS4 Pro with firmware 9.00 only.</li>
+        <li data-i18n="badges.platforms"><b>6</b> platforms</li>
         <li data-i18n="badges.languages"><b>21</b> languages</li>
         <li data-i18n="badges.cost"><b>0</b> cost: free and open source</li>
       </ul>
     </section>
 
-    <!-- The app's own pictures, in the page's language (client/site-shots). -->
-    <section class="section" id="look" aria-labelledby="look-title">
+    <!-- Play Rooms: friends join the PS4's Remote Play from a browser. A PS4 carries one controller
+         over Remote Play, so one friend plays at a time (the app's own words, ps4_room_one_seat). -->
+    <section class="section together" id="rooms" aria-labelledby="rooms-title">
+      <div class="together-glow" aria-hidden="true"></div>
+      <div class="wrap together-head">
+        <p class="kicker" data-i18n="rooms.kicker">A room for your game</p>
+        <h2 id="rooms-title" data-i18n="rooms.title">Play Rooms: friends join your PS4 game</h2>
+        <p class="section-lead" data-i18n="rooms.lead">Open a room while you play your PS4 over Remote Play, and friends join from a browser, on your Wi-Fi or from anywhere. One friend plays at a time on the PS4's controller and the others watch, with the room's chat and voice.</p>
+        <div class="together-cta">
+          <a class="btn rooms-cta" href="rooms/">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm13 10v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <span data-i18n="rooms.browse">See the open rooms</span>
+          </a>
+          <p class="rooms-live" data-rooms-live hidden><span class="live-dot" aria-hidden="true"></span><a href="rooms/" data-rooms-live-text></a></p>
+        </div>
+        <p class="muted note" data-i18n="rooms.note">Not tried on a PS4 yet.</p>
+      </div>
+      <div class="wrap together-stage solo">
+        <figure class="device laptop">
+          <div class="screen">
+            <picture>
+              <source srcset="assets/shots/room-dark.webp" media="(prefers-color-scheme: dark)" data-theme-src="room" />
+              <img src="assets/shots/room-light.webp" data-i18n-attr="alt:alt.room" alt="Your room, open: a QR code, a room link and a room code, a friend asking to play with Let in, and a viewer with Pass the controller." width="1600" height="1000" loading="lazy" data-theme-img="room" />
+            </picture>
+          </div>
+        </figure>
+      </div>
       <div class="wrap">
-        <h2 id="look-title" data-i18n="look.title">A look inside</h2>
-        <div class="grid shots">
-          <figure class="shot">
+        <ol class="together-steps">
+          <li class="card">
+            <span class="num">1</span>
+            <h3 data-i18n="rooms.host.title">Host a room</h3>
+            <p data-i18n="rooms.host.text">In the app, open <b>Play</b>, then <b>Play Room</b> › <b>Your room</b>, and press <b>Open room</b>. Share the link, the QR code or the room code. Press <b>Pass the controller</b> to let a friend play, and <b>Take it back</b> when it's your turn.</p>
+          </li>
+          <li class="card">
+            <span class="num">2</span>
+            <h3 data-i18n="rooms.join.title">Join or watch</h3>
+            <p data-i18n="rooms.join.text">Open your friend's link, type their room code on the <a href="join/">join page</a>, or pick a public room from the list. It all runs in the browser: no app to install.</p>
+          </li>
+          <li class="card">
+            <span class="num">3</span>
+            <h3 data-i18n="rooms.pass.title">Pass the controller</h3>
+            <p data-i18n="rooms.pass.text">One friend plays at a time, on the PS4's controller. Everyone else watches until you pass it to them. Playing together on more controllers isn't available on a PS4 yet.</p>
+          </li>
+        </ol>
+      </div>
+      <!-- PS4Upload Play: the console app, for a PS4 or a PS5. No pictures of it: cards only. -->
+      <div class="wrap ps4play" id="ps4upload-play">
+        <div class="together-head">
+          <h3 data-i18n="psplay.title">PS4Upload Play: join from a console</h3>
+          <p class="section-lead" data-i18n="psplay.lead">An app for the console itself, for a PS4 or a PS5. A friend joins your room on their own TV, and on your own PS4 you can see and run your room from the couch. Not tested on a console yet.</p>
+        </div>
+        <div class="grid together-more">
+          <div class="card">
+            <span class="ico" aria-hidden="true">🎮</span>
+            <h3 data-i18n="psplay.join.title">On a friend's console</h3>
+            <p data-i18n="psplay.join.text">Join a room full screen with your own controller: from the Rooms list, with a room code, or by typing the code on your TV into a friend's room link on your phone. Picture and sound, the room's chat, and voice with the controller's mic.</p>
+          </div>
+          <div class="card">
+            <span class="ico" aria-hidden="true">🛋️</span>
+            <h3 data-i18n="psplay.host.title">On your own PS4</h3>
+            <p data-i18n="psplay.host.text">Run your room from the couch: see who's asking and let them in, show the room code and its QR code, see who's playing, and talk with the room.</p>
+          </div>
+          <div class="card">
+            <span class="ico" aria-hidden="true">📦</span>
+            <h3 data-i18n="psplay.install.title">Install it your way</h3>
+            <p data-i18n="psplay.install.text">PS4Upload installs it on your PS4, and updates, opens and removes it. Each release also has it as a <a href="#download">.pkg</a>, one for a PS4 and one for a PS5: never install the PS4 package on a PS5. It finds PS4Upload on your home network by itself and pairs with a code on the TV.</p>
+          </div>
+        </div>
+      </div>
+      <details class="fold">
+        <summary class="fold-sum"><span class="fold-more" data-i18n="fold.more">Show more</span><span class="fold-less" data-i18n="fold.less">Show less</span></summary>
+      <div class="wrap">
+        <div class="tour-row together-tab">
+          <div class="tour-text">
+            <h3 data-i18n="rooms.tab.title">Private or Public</h3>
+            <p data-i18n="rooms.tab.text2">Play has two tabs: <b>Play my PS4</b> and <b>Play Room</b>. In Play Room, <b>Your room</b> is the one you host, <b>Rooms</b> lists open rooms in a <b>Public</b> and a <b>Private</b> tab, and <b>Join with a code/link</b> takes a room code or link. You choose who can find your room:</p>
+            <ul class="ticks">
+              <li data-i18n="rooms.tab.t1">Private: not in the list; people join with your room link or room code, and people you've played with see it's open</li>
+              <li data-i18n="rooms.tab.t3">Public: anyone can find it in Rooms, in the app and on this website</li>
+              <li data-i18n="rooms.tab.t4">An optional password for people who find it; after five wrong tries they wait 10 minutes</li>
+              <li data-i18n="rooms.tab.t6">A Private room shows in Rooms only as a locked card: the game, the players and how long it's been open, never who or where</li>
+            </ul>
+          </div>
+          <figure class="shot tilt-r">
             <picture>
-              <source srcset="assets/shots/home-dark.webp" media="(prefers-color-scheme: dark)" data-theme-src="home" />
-              <img src="assets/shots/home-light.webp" data-i18n-attr="alt:alt.home" alt="Home: the PS4 is connected, with its temperatures, free space and the games installed lately." width="1600" height="1000" loading="lazy" data-theme-img="home" />
+              <source srcset="assets/shots/rooms-dark.webp" media="(prefers-color-scheme: dark)" data-theme-src="rooms" />
+              <img src="assets/shots/rooms-light.webp" data-i18n-attr="alt:alt.rooms_list" alt="Play › Play Room › Rooms: the Public and Private tabs, filters, and open rooms with Ask to join and Ask to watch." width="1600" height="1000" loading="lazy" data-theme-img="rooms" />
             </picture>
           </figure>
-          <figure class="shot">
+        </div>
+      </div>
+      <div class="wrap">
+        <div class="grid together-more three">
+          <div class="card">
+            <span class="ico" aria-hidden="true">🌍</span>
+            <h3 data-i18n="together.net.title">Friends anywhere, no relay</h3>
+            <p data-i18n="rooms.net.text2">The link works from anywhere, a phone on mobile data too. A small server, the hub, only introduces you: picture, sound, chat and voice never pass through it, they go straight between you.</p>
+          </div>
+          <div class="card">
+            <span class="ico" aria-hidden="true">🛡️</span>
+            <h3 data-i18n="rooms.safe.title">You decide who plays</h3>
+            <p data-i18n="rooms.safe.text2">Nobody gets in until you press <b>Let in</b>, unless you let people you've played with, or the password, in without asking. Remove someone or block them, and take the controller back whenever you like.</p>
+          </div>
+          <div class="card">
+            <span class="ico" aria-hidden="true">👀</span>
+            <h3 data-i18n="rooms.watch.title2">Everyone else watches</h3>
+            <p data-i18n="rooms.watch.text2">Viewers see and hear the game and can ask you for the controller. You choose how many may watch, or none.</p>
+            <p class="muted" data-i18n="rooms.watch.trust">A viewer sees everything on your PS4's screen, including the home screen and messages. Only let in people you trust.</p>
+          </div>
+          <div class="card">
+            <span class="ico" aria-hidden="true">💬</span>
+            <h3 data-i18n="rooms.chat.title">Chat and voice</h3>
+            <p data-i18n="rooms.chat.text">Every room has chat and voice. Your mic stays off until you turn it on, public rooms use quick messages and push-to-talk, and you can mute anyone or turn chat and voice off for the whole room.</p>
+          </div>
+          <div class="card">
+            <span class="ico" aria-hidden="true">🔁</span>
+            <h3 data-i18n="rooms.again.title">Play again</h3>
+            <p data-i18n="rooms.again.text">People you let in before can ask to play again with one press. You still decide each time.</p>
+          </div>
+          <div class="card">
+            <span class="ico" aria-hidden="true">📶</span>
+            <h3 data-i18n="rooms.check.title">Connection check</h3>
+            <p data-i18n="rooms.check.text">Before you invite anyone, the connection check in Settings says whether friends can connect from any network, and what to change on your router if they can't.</p>
+          </div>
+        </div>
+      </div>
+      </details>
+    </section>
+
+    <!-- Your PS4s: the Connection screen. -->
+    <section class="section lined" id="consoles" aria-labelledby="consoles-title">
+      <div class="wrap together-head">
+        <p class="kicker" data-i18n="cs.kicker2">All your consoles</p>
+        <h2 id="consoles-title" data-i18n="cs.title">Every PS4, on one page</h2>
+        <p class="section-lead" data-i18n="cs.lead2">Connection lists your PS4s with their helper, firmware, temperatures and free space. Add one by its address or let the app find it, send the helper, and switch between them with a tap.</p>
+      </div>
+      <div class="wrap tour">
+        <div class="tour-row">
+          <div class="tour-text">
+            <h3 data-i18n="cs.find.title">Find PS4s</h3>
+            <ul class="ticks">
+              <li data-i18n="cs.find.t1">The app looks for PS4s on your network, and offers the new address when your router gives a PS4 another one</li>
+              <li data-i18n="cs.find.t2">When another computer started the helper, the TV shows a code: type it once and this computer is paired</li>
+              <li data-i18n="cs.find.t3">Copy files and a game's saves from one of your PS4s to another</li>
+              <li data-i18n="cs.find.t4">Health Check: the common problems, a network check and a speed test</li>
+              <li data-i18n="cs.find.t5">On a PS4 running nexHEN, the helper can start at every boot, so you no longer send it</li>
+            </ul>
+            <p class="muted" data-i18n="rooms.note">Not tried on a PS4 yet.</p>
+          </div>
+          <figure class="shot tilt-l">
             <picture>
-              <source srcset="assets/shots/games-dark.webp" media="(prefers-color-scheme: dark)" data-theme-src="games" />
-              <img src="assets/shots/games-light.webp" data-i18n-attr="alt:alt.games" alt="Games: the covers of the games installed on the PS4, with each one's version and size." width="1600" height="1000" loading="lazy" data-theme-img="games" />
+              <source srcset="assets/shots/connection-dark.webp" media="(prefers-color-scheme: dark)" data-theme-src="connection" />
+              <img src="assets/shots/connection-light.webp" data-i18n-attr="alt:alt.connection2" alt="Connection: a PS4 with its helper running, firmware, temperatures and free space, a field to add a PS4 by its address, and Find PS4s." width="1600" height="1000" loading="lazy" data-theme-img="connection" />
             </picture>
           </figure>
-          <figure class="shot">
+        </div>
+      </div>
+    </section>
+
+    <!-- Share: saves, captures, cheats and a note, straight to a friend. -->
+    <section class="section lined" id="share" aria-labelledby="share-title">
+      <div class="wrap together-head">
+        <p class="kicker" data-i18n="sh.kicker2">Straight to a friend</p>
+        <h2 id="share-title" data-i18n="sh.title">Share: your stuff, straight to a friend</h2>
+        <p class="section-lead" data-i18n="sh.lead2">Send a friend your saves, screenshots, clips, cheats and a note, by link. Games and packages can't be shared.</p>
+        <p class="muted note" data-i18n="rooms.note">Not tried on a PS4 yet.</p>
+      </div>
+      <div class="wrap tour">
+        <div class="tour-row">
+          <div class="tour-text">
+            <h3 data-i18n="sh.pick.title">Pick what to send</h3>
+            <p data-i18n="sh.pick.text2">Press <b>Share</b> in Saves, Cheats, Screenshots &amp; clips or on a game's page, pick what to send and add a note. You get a link and a QR code that work on your Wi-Fi and over the internet.</p>
+            <ul class="ticks">
+              <li data-i18n="sh.pick.t3">The link stops working after 1 hour, 24 hours or 7 days, as you choose, and you can cancel it any time</li>
+              <li data-i18n="sh.pick.t4">For one person, or for anyone who opens it: you allow each one</li>
+            </ul>
+          </div>
+          <figure class="shot tilt-l">
             <picture>
-              <source srcset="assets/shots/files-dark.webp" media="(prefers-color-scheme: dark)" data-theme-src="files" />
-              <img src="assets/shots/files-light.webp" data-i18n-attr="alt:alt.files" alt="Files: a folder on the PS4 with packages in it, and buttons to add more." width="1600" height="1000" loading="lazy" data-theme-img="files" />
+              <source srcset="assets/shots/share-dark.webp" media="(prefers-color-scheme: dark)" data-theme-src="share" />
+              <img src="assets/shots/share-light.webp" data-i18n-attr="alt:alt.share2" alt="Share for a game's save: the link and its QR code, when it expires, and a friend asking with Allow and Decline." width="1600" height="1000" loading="lazy" data-theme-img="share" />
             </picture>
           </figure>
-          <figure class="shot">
+        </div>
+      </div>
+      <div class="wrap">
+        <div class="grid together-more two">
+          <div class="card">
+            <span class="ico" aria-hidden="true">🤝</span>
+            <h3 data-i18n="sh.allow.title">Your friend asks, you allow</h3>
+            <p data-i18n="sh.allow.text3">Your friend opens the link in PS4Upload's <b>Share</b> screen and asks for what they want. Nothing goes until you press <b>Allow</b>, and then it goes straight from your computer to theirs, encrypted.</p>
+          </div>
+          <div class="card">
+            <span class="ico" aria-hidden="true">📥</span>
+            <h3 data-i18n="sh.receive.title">Receive</h3>
+            <p data-i18n="sh.receive.text2">What a friend sends goes into a new folder on your computer. It goes to the PS4 only when you say so, and your own saves are backed up first. The PS4 ties a save to the account that made it, so a friend's save may not load for you.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Play: Remote Play. In progress and not tried on a PS4, as the app's own text says. -->
+    <section class="section" id="play" aria-labelledby="play-title">
+      <div class="wrap">
+        <p class="kicker" data-i18n="play.kicker2">Remote Play, built in</p>
+        <h2 id="play-title" data-i18n="play.title2">Play your PS4 on the screen in front of you</h2>
+        <p class="section-lead" data-i18n="play.lead2">Play your PS4 on this computer: its picture and sound here, your controller or keyboard on the PS4. In progress: not tried on a PS4 yet.</p>
+      </div>
+      <div class="wrap tour">
+        <div class="tour-row">
+          <div class="tour-text">
+            <h3 data-i18n="play.setup.title">Set up once, with a checklist that ticks itself</h3>
+            <p data-i18n="play.setup.text2"><b>Play › Set up</b> lists the steps and ticks each one it can read from the PS4. Home shows how far you are.</p>
+            <ol class="mini-steps">
+              <li data-i18n="play.setup.p1">Send the helper</li>
+              <li data-i18n="play.setup.s2">Sign in to a user and give it an account ID</li>
+              <li data-i18n="play.setup.s3">Sign the account in, offline</li>
+              <li data-i18n="play.setup.s4">Turn Remote Play on</li>
+              <li data-i18n="play.setup.p5">Pair this app with the PIN the PS4 shows</li>
+            </ol>
+          </div>
+          <figure class="shot tilt-l">
+            <picture>
+              <source srcset="assets/shots/setup-dark.webp" media="(prefers-color-scheme: dark)" data-theme-src="setup" />
+              <img src="assets/shots/setup-light.webp" data-i18n-attr="alt:alt.setup" alt="Play › Set up: a checklist with the done steps ticked and the next one open." width="1600" height="1000" loading="lazy" data-theme-img="setup" />
+            </picture>
+          </figure>
+        </div>
+      </div>
+      <details class="fold">
+        <summary class="fold-sum"><span class="fold-more" data-i18n="fold.more">Show more</span><span class="fold-less" data-i18n="fold.less">Show less</span></summary>
+      <div class="wrap tour">
+        <div class="tour-row flip">
+          <div class="tour-text">
+            <h3 data-i18n="play.tv.title">TV mode</h3>
+            <p data-i18n="play.tv.text">A simple screen for a remote or a controller: your PS4 and a big Play button. Arrow keys move between buttons, Esc goes back. The full app is one button away.</p>
+          </div>
+          <figure class="shot tilt-r">
+            <picture>
+              <source srcset="assets/shots/tv-dark.webp" media="(prefers-color-scheme: dark)" data-theme-src="tv" />
+              <img src="assets/shots/tv-light.webp" data-i18n-attr="alt:alt.tv" alt="TV mode: the PS4, ready for Remote Play, a big Play button, and Install, Games, Files and Settings below." width="1600" height="1000" loading="lazy" data-theme-img="tv" />
+            </picture>
+          </figure>
+        </div>
+      </div>
+      <div class="wrap">
+        <div class="grid chips">
+          <div class="chip-card"><span class="ico" aria-hidden="true">📱</span><b data-i18n="chips.touch.title">On-screen controller</b><span data-i18n="chips.touch.text">Sticks, buttons and the touch pad over the picture, on a phone or tablet.</span></div>
+          <div class="chip-card"><span class="ico" aria-hidden="true">🎨</span><b data-i18n="chips.picture.title">Picture tools</b><span data-i18n="chips.picture.text2">Fit, fill or stretch, with brightness, contrast and colour.</span></div>
+          <div class="chip-card"><span class="ico" aria-hidden="true">⏪</span><b data-i18n="chips.replay.title">Instant replay</b><span data-i18n="chips.replay.text">Save the last 15 to 60 seconds as a video.</span></div>
+          <div class="chip-card"><span class="ico" aria-hidden="true">🎬</span><b data-i18n="chips.clip.title">Record a clip</b><span data-i18n="chips.clip.text">The picture and sound as a video file, up to 10 minutes.</span></div>
+          <div class="chip-card"><span class="ico" aria-hidden="true">🎙️</span><b data-i18n="chips.voice.title">Voice</b><span data-i18n="chips.voice.text">Your microphone to the console, for party chat.</span></div>
+          <div class="chip-card"><span class="ico" aria-hidden="true">🧭</span><b data-i18n="chips.motion.title">Motion controls</b><span data-i18n="chips.motion.text">Tilt a DualShock 4 or your phone, for games that use motion.</span></div>
+          <div class="chip-card"><span class="ico" aria-hidden="true">⏰</span><b data-i18n="chips.wake.title">Wake &amp; sign in</b><span data-i18n="chips.wake.text">Wakes the PS4 from rest mode and signs in the user paired for Remote Play.</span></div>
+          <div class="chip-card"><span class="ico" aria-hidden="true">🔴</span><b data-i18n="chips.live.title">Go live</b><span data-i18n="chips.live.text">Stream to YouTube, Twitch, Kick or Facebook, or into OBS.</span></div>
+        </div>
+      </div>
+      </details>
+    </section>
+
+    <!-- Feature tour. The id stays "features" so old links keep working. -->
+    <section class="section alt" id="features" aria-labelledby="features-title">
+      <div class="wrap">
+        <p class="kicker" data-i18n="tour.kicker">Everything in one app</p>
+        <h2 id="features-title" data-i18n="feat.title">Fill it, sort it, keep it</h2>
+        <p class="section-lead" data-i18n="tour.lead">Everything between your devices and your PS4, built on its own fast transfer protocol.</p>
+      </div>
+      <div class="wrap tour">
+        <div class="tour-row">
+          <div class="tour-text">
+            <h3 data-i18n="feat.install.title">Upload &amp; Install</h3>
+            <p data-i18n="feat.upload.text">Uploads from this device to your PS4. A stopped upload continues from where it left off.</p>
+            <p data-i18n="feat.install.text">Install PS4 packages (.pkg) from this computer. The PS4 downloads each one straight from this app, one at a time, in order.</p>
+            <ul class="ticks">
+              <li data-i18n="tour.upload.t1">Install from your computer, a link or a network share</li>
+              <li data-i18n="tour.upload.t2b">A queue that carries on while you do other things: pause an upload, or send something else first</li>
+              <li data-i18n="tour.upload.t3">Updates and add-ons install from each game's page</li>
+              <li data-i18n="all.send.4">Unpack .zip, .7z and .rar on the way, or send the archive as it is</li>
+            </ul>
+          </div>
+          <figure class="shot tilt-l">
             <picture>
               <source srcset="assets/shots/transfers-dark.webp" media="(prefers-color-scheme: dark)" data-theme-src="transfers" />
               <img src="assets/shots/transfers-light.webp" data-i18n-attr="alt:alt.transfers" alt="Uploads: one on its way with its speed and time left, and two waiting." width="1600" height="1000" loading="lazy" data-theme-img="transfers" />
             </picture>
           </figure>
         </div>
-        <p class="muted note" data-i18n="look.note">The games and the PS4 in these pictures are made up.</p>
+        <div class="tour-row flip">
+          <div class="tour-text">
+            <h3 data-i18n="tour.games.title">All your games, in one place</h3>
+            <p data-i18n="tour.games.text2">Every PS4 game you have in one place: the packages in your folders on this computer and the games on your PS4, each with its updates and add-ons.</p>
+            <ul class="ticks">
+              <li data-i18n="tour.games.t1">A game's page has Updates and Add-ons tabs that follow an install until it is on the PS4</li>
+              <li data-i18n="tour.games.t2">Find packages you have twice, or older versions of ones you have newer</li>
+            </ul>
+          </div>
+          <figure class="shot tilt-r">
+            <picture>
+              <source srcset="assets/shots/games-dark.webp" media="(prefers-color-scheme: dark)" data-theme-src="games" />
+              <img src="assets/shots/games-light.webp" data-i18n-attr="alt:alt.games" alt="Games: the covers of the games installed on the PS4, with each one's version and size." width="1600" height="1000" loading="lazy" data-theme-img="games" />
+            </picture>
+          </figure>
+        </div>
       </div>
-    </section>
-
-    <section class="section" id="features" aria-labelledby="features-title">
-      <div class="wrap">
-        <h2 id="features-title" data-i18n="feat.title">Fill it, sort it, keep it</h2>
-        <div class="grid features">
+      <!-- Minion: the page in the PS4's own browser. No pictures of it: cards only. -->
+      <div class="wrap minion" id="minion">
+        <div class="together-head">
+          <h3 data-i18n="feat.minion.title">PS4Upload Minion</h3>
+          <p class="section-lead" data-i18n="feat.minion.text">A page made for the controller, opened in your PS4's own Internet Browser: install packages, games, cheats, payloads, saves and power, with no computer in your hands. Off unless you turn it on. Only the PS4 below may open the page.</p>
+        </div>
+        <div class="grid together-more">
           <div class="card">
-            <h3 data-i18n="feat.upload.title">Transfers</h3>
-            <p data-i18n="feat.upload.text">Uploads from this device to your PS4. A stopped upload continues from where it left off.</p>
+            <span class="ico" aria-hidden="true">📦</span>
+            <h3 data-i18n="minion.install.title">Install with the controller</h3>
+            <p data-i18n="minion.install.text">Packages on your network servers, in your Library folders or at a link, with the same checks as the app. Installs queue up and run one after another, page closed or not.</p>
           </div>
           <div class="card">
-            <h3 data-i18n="feat.archive.title">Archives</h3>
-            <p data-i18n="feat.archive.text">Upload an archive (extract on the PS4)</p>
+            <span class="ico" aria-hidden="true">🎮</span>
+            <h3 data-i18n="minion.collection.title">Collection</h3>
+            <p data-i18n="minion.collection.text">Every game you have and what the PS4 has of it, with <b>Install next</b> to queue what is missing: the game first, then its update and add-ons.</p>
           </div>
           <div class="card">
-            <h3 data-i18n="feat.install.title">Upload &amp; Install</h3>
-            <p data-i18n="feat.install.text">Install PS4 packages (.pkg) from this computer. The PS4 downloads each one straight from this app, one at a time, in order.</p>
-          </div>
-          <div class="card">
-            <h3 data-i18n="feat.games.title">Games</h3>
-            <p data-i18n="feat.games.text">The games and apps installed on your PS4. Choose one to see its details. Copies the saves as they are and puts a backup back. A backup goes back to the same PS4 and user. Browse your PS4's files, download them, or upload files and folders from this device.</p>
-          </div>
-          <div class="card">
-            <h3 data-i18n="feat.extras.title">Cheats · Payloads</h3>
-            <p data-i18n="feat.extras.text">GoldHEN applies cheats and patches from its own menu during a game. Here you see which of your games have them, and add new files.</p>
-          </div>
-          <div class="card">
-            <h3 data-i18n="feat.users.title">Users</h3>
-            <p data-i18n="feat.users.text">The PS4's local users. Activating a user offline gives it an account ID, which the PS4 needs for Remote Play without PSN.</p>
-          </div>
-          <div class="card">
-            <h3 data-i18n="feat.hw.title">Hardware</h3>
-            <p data-i18n="feat.hw.text">The PS4's temperatures, free space on its drives, and a quick health check with what to do about each problem.</p>
-          </div>
-          <div class="card">
-            <h3 data-i18n="feat.minion.title">PS4Upload Minion</h3>
-            <p data-i18n="feat.minion.text">A page made for the controller, opened in your PS4's own Internet Browser: install packages, games, cheats, payloads, saves and power, with no computer in your hands. Off unless you turn it on. Only the PS4 below may open the page.</p>
+            <span class="ico" aria-hidden="true">🧰</span>
+            <h3 data-i18n="minion.care.title2">Look after the PS4</h3>
+            <p data-i18n="minion.care.text2">Uninstall games, add cheats, send payloads you downloaded, back up saves, and use rest mode, restart and the fan. Anything that removes or replaces something asks first.</p>
           </div>
         </div>
+        <p class="muted note" data-i18n="rooms.note">Not tried on a PS4 yet.</p>
+      </div>
+      <details class="fold">
+        <summary class="fold-sum"><span class="fold-more" data-i18n="fold.more">Show more</span><span class="fold-less" data-i18n="fold.less">Show less</span></summary>
+      <div class="wrap tour">
+        <div class="tour-row">
+          <div class="tour-text">
+            <h3 data-i18n="tour.saves.title">Saves and files</h3>
+            <p data-i18n="tour.saves.p1">Copies the saves as they are and puts a backup back. A backup goes back to the same PS4 and user.</p>
+            <p data-i18n="tour.saves.p2">Browse your PS4's files, download them, or upload files and folders from this device.</p>
+            <ul class="ticks">
+              <li data-i18n="tour.saves.t1">Back up saves on a schedule, to this computer and to a network server</li>
+              <li data-i18n="tour.saves.t2">Saves on a USB drive, and a game's saves copied to another PS4</li>
+            </ul>
+          </div>
+          <figure class="shot tilt-l">
+            <picture>
+              <source srcset="assets/shots/files-dark.webp" media="(prefers-color-scheme: dark)" data-theme-src="files" />
+              <img src="assets/shots/files-light.webp" data-i18n-attr="alt:alt.files" alt="Files: a folder on the PS4 with packages in it, and buttons to add more." width="1600" height="1000" loading="lazy" data-theme-img="files" />
+            </picture>
+          </figure>
+        </div>
+        <div class="tour-row flip">
+          <div class="tour-text">
+            <h3 data-i18n="tour.workshop.title">Workshop</h3>
+            <p data-i18n="tour.workshop.text2">Make a PS4 package your PS4's installer takes, from a game folder or a PS4 package on this computer. Add the game's update and the package installs the game already at the update's version.</p>
+            <ul class="ticks">
+              <li data-i18n="tour.workshop.t2">Use less of this computer: half the processor, at low priority, so it stays quick</li>
+            </ul>
+          </div>
+          <figure class="shot tilt-r">
+            <picture>
+              <source srcset="assets/shots/workshop-dark.webp" media="(prefers-color-scheme: dark)" data-theme-src="workshop" />
+              <img src="assets/shots/workshop-light.webp" data-i18n-attr="alt:alt.workshop2" alt="Workshop: the game folder or package, an update to merge into it, and where the new package goes." width="1600" height="1000" loading="lazy" data-theme-img="workshop" />
+            </picture>
+          </figure>
+        </div>
+      </div>
+      <div class="wrap">
+        <div class="everywhere">
+          <div class="everywhere-text">
+            <h3 data-i18n="tour.everywhere.title">On every device you have</h3>
+            <p data-i18n="tour.everywhere.text">Native apps for macOS, Windows, Linux, Android and iPhone, and a Docker image that serves the same app as a web page from a NAS or server. Several consoles? Add them all and switch with a tap.</p>
+            <div class="os-row" data-i18n-attr="aria-label:tour.everywhere.platforms" aria-label="Platforms">
+              <span>macOS</span><span>Windows</span><span>Linux</span><span>Android</span><span>iPhone</span><span>Docker</span>
+            </div>
+          </div>
+          <div class="phones three">
+            <figure class="device phone">
+              <div class="screen">
+                <picture>
+                  <source srcset="assets/shots/m-transfers-dark.webp" media="(prefers-color-scheme: dark)" data-theme-src="m-transfers" />
+                  <img src="assets/shots/m-transfers-light.webp" data-i18n-attr="alt:alt.m_transfers" alt="Uploads on a phone." width="390" height="844" loading="lazy" data-theme-img="m-transfers" />
+                </picture>
+              </div>
+            </figure>
+            <figure class="device phone">
+              <div class="screen">
+                <picture>
+                  <source srcset="assets/shots/m-games-dark.webp" media="(prefers-color-scheme: dark)" data-theme-src="m-games" />
+                  <img src="assets/shots/m-games-light.webp" data-i18n-attr="alt:alt.m_games" alt="Games on a phone." width="390" height="844" loading="lazy" data-theme-img="m-games" />
+                </picture>
+              </div>
+            </figure>
+            <figure class="device phone">
+              <div class="screen">
+                <picture>
+                  <source srcset="assets/shots/m-files-dark.webp" media="(prefers-color-scheme: dark)" data-theme-src="m-files" />
+                  <img src="assets/shots/m-files-light.webp" data-i18n-attr="alt:alt.m_files2" alt="Files on a phone." width="390" height="844" loading="lazy" data-theme-img="m-files" />
+                </picture>
+              </div>
+            </figure>
+          </div>
+        </div>
+      </div>
+      </details>
+      <div class="wrap">
+        <p class="muted note" data-i18n="look.note">The games and the PS4 in these pictures are made up.</p>
         <p class="muted note" data-i18n="feat.note">Tested on a PS4 Pro with firmware 9.00. Other models and firmware are not tested yet.</p>
       </div>
     </section>
 
-    <section class="section alt" id="guide" aria-labelledby="guide-title">
+    <!-- Everything it does: one line per feature in the app today, grouped (from README, FAQ.md,
+         CHANGELOG.md and the app's own screens). Released features only; most were not tested
+         on a PS4 yet, as the line under the list says. -->
+    <section class="section" id="all" aria-labelledby="all-title">
+      <div class="wrap">
+        <p class="kicker" data-i18n="all.kicker">The whole list</p>
+        <h2 id="all-title" data-i18n="all.title">Everything it does</h2>
+        <p class="section-lead" data-i18n="all.lead">Every feature in the app today, grouped. Open a group to see what's in it.</p>
+        <div class="all-actions">
+          <button class="btn small" type="button" id="all-open" data-i18n="all.open">Open all</button>
+          <button class="btn small" type="button" id="all-close" data-i18n="all.close">Close all</button>
+          <a class="btn small" href="faq/" data-i18n="all.faq">Questions? Read the FAQ</a>
+        </div>
+        <div class="all-grid">
+        <details class="all-group" id="all-send">
+          <summary><span class="all-ico" aria-hidden="true">📤</span><span class="all-name" data-i18n="all.g.send">Send &amp; install</span><span class="all-count">9</span></summary>
+          <ul>
+            <li data-i18n="feat.upload.text">Uploads from this device to your PS4. A stopped upload continues from where it left off.</li>
+            <li data-i18n="all.send.4">Unpack .zip, .7z and .rar on the way, or send the archive as it is</li>
+            <li data-i18n="all.send.5">Multi-part and password-protected RAR archives, in the desktop apps</li>
+            <li data-i18n="all.send.6">A queue with live speed and time left: pause it, reorder it, or send something first</li>
+            <li data-i18n="feat.install.text">Install PS4 packages (.pkg) from this computer. The PS4 downloads each one straight from this app, one at a time, in order.</li>
+            <li data-i18n="tour.upload.t1">Install from your computer, a link or a network share</li>
+            <li data-i18n="all.send.checks">Before an install, the app checks the space, the firmware, whether it is already installed and whether its game is there</li>
+            <li data-i18n="all.send.sources">Your NAS or another computer as a place for packages: browse it, install from it, scan it in Library, or send its files to the PS4. An install reads the package straight from the source.</li>
+            <li data-i18n="all.send.library">Find the .pkg files in folders on this computer, see which ones your PS4 doesn't have yet or has an older version of, and install them.</li>
+          </ul>
+        </details>
+        <details class="all-group" id="all-games">
+          <summary><span class="all-ico" aria-hidden="true">🎮</span><span class="all-name" data-i18n="all.g.games">Games &amp; library</span><span class="all-count">7</span></summary>
+          <ul>
+            <li data-i18n="all.games.installed">The games and apps installed on your PS4. Choose one to see its details.</li>
+            <li data-i18n="tour.games.text2">Every PS4 game you have in one place: the packages in your folders on this computer and the games on your PS4, each with its updates and add-ons.</li>
+            <li data-i18n="all.games.3">Updates and add-ons grouped with their game</li>
+            <li data-i18n="tour.games.t1">A game's page has Updates and Add-ons tabs that follow an install until it is on the PS4</li>
+            <li data-i18n="tour.games.t2">Find packages you have twice, or older versions of ones you have newer</li>
+            <li data-i18n="all.games.captures">The screenshots and video clips on the PS4 and on its USB drives. Download them to this device.</li>
+            <li data-i18n="feat.extras.text">GoldHEN applies cheats and patches from its own menu during a game. Here you see which of your games have them, and add new files.</li>
+          </ul>
+        </details>
+        <details class="all-group" id="all-workshop">
+          <summary><span class="all-ico" aria-hidden="true">🛠️</span><span class="all-name" data-i18n="tour.workshop.title">Workshop</span><span class="all-count">3</span></summary>
+          <ul>
+            <li data-i18n="tour.workshop.text2">Make a PS4 package your PS4's installer takes, from a game folder or a PS4 package on this computer. Add the game's update and the package installs the game already at the update's version.</li>
+            <li data-i18n="all.convert.7">Merge a PS4 game and its update into one game at the update's version</li>
+            <li data-i18n="all.convert.11">Use less of this computer: half the processor, at low priority</li>
+          </ul>
+        </details>
+        <details class="all-group" id="all-files">
+          <summary><span class="all-ico" aria-hidden="true">📁</span><span class="all-name" data-i18n="all.g.files">Files &amp; servers</span><span class="all-count">7</span></summary>
+          <ul>
+            <li data-i18n="tour.saves.p2">Browse your PS4's files, download them, or upload files and folders from this device.</li>
+            <li data-i18n="all.files.search">Find files and folders on the PS4 by name, and games by title or ID.</li>
+            <li data-i18n="all.files.du">What takes the space on the PS4 or a USB drive, folder by folder, largest first.</li>
+            <li data-i18n="all.files.volumes">Your PS4's drives: free space, the file system and whether each can be written to. Eject a USB drive before you pull it out.</li>
+            <li data-i18n="all.files.cleanup">Leftovers in the PS4's data folder you can remove: package files, unfinished uploads and empty folders.</li>
+            <li data-i18n="all.files.5">Games and files from SMB, NFS, FTP, FTPS, SFTP and WebDAV servers</li>
+            <li data-i18n="all.files.11">In the web UI, add files and folders from the phone or computer you're on</li>
+          </ul>
+        </details>
+        <details class="all-group" id="all-saves">
+          <summary><span class="all-ico" aria-hidden="true">💾</span><span class="all-name" data-i18n="all.g.saves">Saves</span><span class="all-count">5</span></summary>
+          <ul>
+            <li data-i18n="tour.saves.p1">Copies the saves as they are and puts a backup back. A backup goes back to the same PS4 and user.</li>
+            <li data-i18n="all.saves.1">Back up saves on a schedule or with one press</li>
+            <li data-i18n="tour.saves.t1">Back up saves on a schedule, to this computer and to a network server</li>
+            <li data-i18n="tour.saves.t2">Saves on a USB drive, and a game's saves copied to another PS4</li>
+            <li data-i18n="sh.receive.text2">What a friend sends goes into a new folder on your computer. It goes to the PS4 only when you say so, and your own saves are backed up first. The PS4 ties a save to the account that made it, so a friend's save may not load for you.</li>
+          </ul>
+        </details>
+        <details class="all-group" id="all-play">
+          <summary><span class="all-ico" aria-hidden="true">▶️</span><span class="all-name" data-i18n="all.g.play13">Remote Play &amp; Play Rooms</span><span class="all-count">15</span></summary>
+          <ul>
+            <li data-i18n="all.play.pitch">Play your PS4 right here: its screen streamed to this device, played with a controller, the keyboard or touch.</li>
+            <li data-i18n="play.setup.text2"><b>Play › Set up</b> lists the steps and ticks each one it can read from the PS4. Home shows how far you are.</li>
+            <li data-i18n="all.play.4">Play with a controller, the keyboard, or touch controls on a phone</li>
+            <li data-i18n="all.play.10">Your microphone to the console, for voice chat</li>
+            <li data-i18n="chips.wake.text">Wakes the PS4 from rest mode and signs in the user paired for Remote Play.</li>
+            <li data-i18n="chips.motion.text">Tilt a DualShock 4 or your phone, for games that use motion.</li>
+            <li data-i18n="play.tv.text">A simple screen for a remote or a controller: your PS4 and a big Play button. Arrow keys move between buttons, Esc goes back. The full app is one button away.</li>
+            <li data-i18n="chips.live.text">Stream to YouTube, Twitch, Kick or Facebook, or into OBS.</li>
+            <li data-i18n="rooms.pass.text">One friend plays at a time, on the PS4's controller. Everyone else watches until you pass it to them. Playing together on more controllers isn't available on a PS4 yet.</li>
+            <li data-i18n="all.play.29">Keep a room Private or Public, with an optional password; public rooms show in Rooms, in the app and on this website</li>
+            <li data-i18n="all.play.30">Chat and voice in every room: your mic stays off until you turn it on, push-to-talk in public rooms, and you can mute anyone</li>
+            <li data-i18n="all.play.16b">Friends join from anywhere: the hub only introduces you, and picture, sound, chat and voice go straight between you</li>
+            <li data-i18n="all.play.36">Rooms has a Public and a Private tab; Private rooms show only as locked cards</li>
+            <li data-i18n="rooms.again.text">People you let in before can ask to play again with one press. You still decide each time.</li>
+            <li data-i18n="all.play.console">PS4Upload Play, an app for a PS4 or a PS5: join a friend's room on the TV, and run your own room from your PS4</li>
+          </ul>
+        </details>
+        <details class="all-group" id="all-share">
+          <summary><span class="all-ico" aria-hidden="true">🔗</span><span class="all-name" data-i18n="nav.share">Share</span><span class="all-count">4</span></summary>
+          <ul>
+            <li data-i18n="sh.lead2">Send a friend your saves, screenshots, clips, cheats and a note, by link. Games and packages can't be shared.</li>
+            <li data-i18n="all.share.how">Pick what to send. Your friend opens the link and asks; nothing goes until you allow it.</li>
+            <li data-i18n="sh.pick.t3">The link stops working after 1 hour, 24 hours or 7 days, as you choose, and you can cancel it any time</li>
+            <li data-i18n="sh.pick.t4">For one person, or for anyone who opens it: you allow each one</li>
+          </ul>
+        </details>
+        <details class="all-group" id="all-console">
+          <summary><span class="all-ico" aria-hidden="true">🧰</span><span class="all-name" data-i18n="all.g.console">Console tools</span><span class="all-count">10</span></summary>
+          <ul>
+            <li data-i18n="all.console.payloads">Send a payload file (.elf or .bin) from this computer to your PS4's loader. Every file you send stays in a list, so after each PS4 start you can send it again in one click.</li>
+            <li data-i18n="all.console.library">Payloads has a Library: download a payload, see its versions, update it or go back to an older one</li>
+            <li data-i18n="feat.hw.text">The PS4's temperatures, free space on its drives, and a quick health check with what to do about each problem.</li>
+            <li data-i18n="all.console.12">See what's running and which ports are open, and stop a process</li>
+            <li data-i18n="feat.users.text">The PS4's local users. Activating a user offline gives it an account ID, which the PS4 needs for Remote Play without PSN.</li>
+            <li data-i18n="all.console.backup">Copy your PS4's saves, users, settings and home screen lists to this computer before a reset or a new hard drive.</li>
+            <li data-i18n="all.console.15">Read and clear the PS4's notifications</li>
+            <li data-i18n="feat.minion.text">A page made for the controller, opened in your PS4's own Internet Browser: install packages, games, cheats, payloads, saves and power, with no computer in your hands. Off unless you turn it on. Only the PS4 below may open the page.</li>
+            <li data-i18n="cs.find.t5">On a PS4 running nexHEN, the helper can start at every boot, so you no longer send it</li>
+            <li data-i18n="howto.help.s1">Open <b>Bug Report</b> in the sidebar: it builds a report with the app's logs.</li>
+          </ul>
+        </details>
+        <details class="all-group" id="all-platforms">
+          <summary><span class="all-ico" aria-hidden="true">💻</span><span class="all-name" data-i18n="all.g.platforms">Platforms</span><span class="all-count">7</span></summary>
+          <ul>
+            <li data-i18n="all.platforms.1">Apps for Windows, macOS and Linux, on x64 and ARM</li>
+            <li data-i18n="all.platforms.phones">An Android app, and an iPhone app to sideload or add from an AltStore or SideStore source</li>
+            <li data-i18n="download.docker.title">Docker (the app as a web page on your NAS or server)</li>
+            <li data-i18n="all.platforms.4">21 languages, matching your system</li>
+            <li data-i18n="all.platforms.5">Several consoles in one app; switch with a tap</li>
+            <li data-i18n="all.platforms.8">Updates itself in the background, and installs the update when you quit</li>
+            <li data-i18n="all.platforms.10">Light and dark themes, plus OLED black and Peach</li>
+          </ul>
+        </details>
+        <details class="all-group" id="all-agents">
+          <summary><span class="all-ico" aria-hidden="true">🤖</span><span class="all-name" data-i18n="all.g.agents">AI agents &amp; scripts</span><span class="all-count">5</span></summary>
+          <ul>
+            <li data-i18n="agents.lead_ps4">MCP lets an AI agent drive your PS4 with tools it understands: send files, install games, check temperatures, and more. Add it once, then just ask.</li>
+            <li data-i18n="all.agents.4b">A switch in the app decides whether agents can change things or only look; risky tools ask first</li>
+            <li data-i18n="all.agents.5">An HTTP API for everything, described in OpenAPI</li>
+            <li data-i18n="all.agents.queue">Uploads and installs waiting their turn on each PS4, one at a time. The engine keeps this list over a restart, and every app and AI assistant using it sees the same one.</li>
+            <li data-i18n="all.agents.7">Live events, so scripts can follow progress</li>
+          </ul>
+        </details>
+        </div>
+        <p class="muted note" data-i18n="all.note">Much of this list has not been tested on a PS4 yet. The release notes say so for each feature.</p>
+      </div>
+    </section>
+
+    <section class="section" id="guide" aria-labelledby="guide-title">
       <div class="wrap">
         <p class="kicker" data-i18n="guide.kicker">Guide</p>
         <h2 id="guide-title" data-i18n="guide.title">Get started in five steps</h2>
@@ -274,12 +785,54 @@
         <h3 class="guides-title" data-i18n="howto.title">How do I…</h3>
         <div class="guides">
           <details class="guide" open>
+            <summary data-i18n="howto.rooms.title">Play with friends in a Play Room</summary>
+            <div>
+              <ol>
+                <li data-i18n="howto.rooms.p1">Start Remote Play with your PS4, then open <b>Play › Play Room › Your room</b> and press <b>Open room</b>.</li>
+                <li data-i18n="howto.rooms.s2">Send your friend the room link or the room code, or let them scan the QR code. Press <b>Let in</b> when their name pops up.</li>
+                <li data-i18n="howto.rooms.p3">Press <b>Pass the controller</b> next to a friend to let them play, and <b>Take it back</b> when it's your turn.</li>
+              </ol>
+              <p class="muted" data-i18n="rooms.note">Not tried on a PS4 yet.</p>
+            </div>
+          </details>
+          <details class="guide">
             <summary data-i18n="howto.install.title">Install a game or an update</summary>
             <div>
               <ol>
                 <li data-i18n="howto.ps4install.s1">Drop .pkg files to install them</li>
                 <li data-i18n="howto.ps4install.s2">Your computer has to let the PS4 reach it on port 19124: if your firewall asks, allow PS4Upload. Only the packages you chose are served there, each under its own random address.</li>
                 <li data-i18n="howto.ps4install.s3">This is already installed on the PS4. Uninstall it first to install it again. Its game isn't installed on the PS4. Install the game first, then this update.</li>
+              </ol>
+            </div>
+          </details>
+          <details class="guide">
+            <summary data-i18n="howto.saves.title">Back up and restore saves</summary>
+            <div>
+              <ol>
+                <li data-i18n="howto.saves.p1">Open <b>Saves</b> and press <b>Back up</b> next to a game, or <b>Back up all</b>.</li>
+                <li data-i18n="howto.saves.s2">Back up one game, or turn on automatic backups.</li>
+                <li data-i18n="howto.saves.s3">To go back, pick a backup and press Restore (close the game first).</li>
+              </ol>
+            </div>
+          </details>
+          <details class="guide">
+            <summary data-i18n="howto.minion.title">Use it from the PS4's own browser</summary>
+            <div>
+              <ol>
+                <li data-i18n="howto.minion.s1">In the app, select your PS4 on <b>Connection</b> and turn on <b>Settings › Minion</b>.</li>
+                <li data-i18n="howto.minion.s2">Settings then shows an address: type it in the PS4's Internet Browser.</li>
+                <li data-i18n="howto.minion.s3">Move with the left stick or the arrow buttons, and press ✕.</li>
+              </ol>
+              <p class="muted" data-i18n="rooms.note">Not tried on a PS4 yet.</p>
+            </div>
+          </details>
+          <details class="guide">
+            <summary data-i18n="howto.fast.title">Make uploads faster</summary>
+            <div>
+              <ol>
+                <li data-i18n="howto.fast.s1">The app counts in MB/s. A gigabit network gives up to about 110 MB/s; about 11 MB/s means a 100 Mbit port or cable somewhere in between.</li>
+                <li data-i18n="howto.fast.s2">Use a network cable for the PS4, and for the computer if you can. Wi-Fi gets about 30 MB/s at best.</li>
+                <li data-i18n="howto.fast.p3">Open <b>Connection › Health Check</b>: it checks how this computer reaches the PS4 and measures the real speed both ways.</li>
               </ol>
             </div>
           </details>
@@ -297,7 +850,7 @@
       </div>
     </section>
 
-    <section class="section" id="download" aria-labelledby="download-title">
+    <section class="section alt" id="download" aria-labelledby="download-title">
       <div class="wrap">
         <div class="section-head">
           <div>
@@ -317,7 +870,7 @@
       </div>
     </section>
 
-    <section class="section alt" id="docker" aria-labelledby="docker-title">
+    <section class="section" id="docker" aria-labelledby="docker-title">
       <div class="wrap">
         <h2 id="docker-title" data-i18n="download.docker.title">Docker (the app as a web page on your NAS or server)</h2>
         <p class="section-lead" data-i18n="docker.lead">Run the Docker image on your NAS or server (the command is below).</p>
@@ -340,7 +893,7 @@
       </div>
     </section>
 
-    <section class="section" id="phones" aria-labelledby="phones-title">
+    <section class="section alt" id="phones" aria-labelledby="phones-title">
       <div class="wrap">
         <h2 id="phones-title" data-i18n="phones.title">Use it from a phone</h2>
         <p class="section-lead" data-i18n="phones.lead">Keep your phone and PS4 on the same network.</p>
@@ -357,28 +910,12 @@
               <code id="ios-source-url">https://ps4upload.phantomptr.com/altstore.json</code>
               <button class="btn small" type="button" data-copy="ios-source-url" data-i18n="download.copy">Copy</button>
             </div>
+            <p class="extras">
+              <a class="btn small" href="altstore-classic://source?url=https%3A%2F%2Fps4upload.phantomptr.com%2Faltstore.json" data-i18n="download.ios.add_altstore">Add to AltStore</a>
+            </p>
           </div>
         </div>
         <p class="muted note" data-i18n="phones.note">Not tested with a PS4 yet.</p>
-      </div>
-    </section>
-
-    <section class="section alt" id="rooms" aria-labelledby="rooms-title">
-      <div class="wrap">
-        <h2 id="rooms-title" data-i18n="rooms.title">Play Rooms: friends join your PS4 game</h2>
-        <p class="section-lead" data-i18n="rooms.lead">Open a room while you play your PS4 over Remote Play, and friends join from a browser, on your Wi-Fi or from anywhere. One friend plays at a time on the PS4's controller and the others watch, with the room's chat and voice.</p>
-        <div class="grid features">
-          <div class="card">
-            <h3 data-i18n="rooms.host.title">Host a room</h3>
-            <p data-i18n="rooms.host.text">In the app, open <b>Play</b>, then <b>Play Room</b> › <b>Your room</b>, and press <b>Open room</b>. Share the link, the QR code or the room code. Press <b>Pass the controller</b> to let a friend play, and <b>Take it back</b> when it's your turn.</p>
-          </div>
-          <div class="card">
-            <h3 data-i18n="rooms.join.title">Join or watch</h3>
-            <p data-i18n="rooms.join.text">Open your friend's link, type their room code on the <a href="join/">join page</a>, or pick a public room from the list. It all runs in the browser: no app to install.</p>
-          </div>
-        </div>
-        <p><a class="btn" href="rooms/" data-i18n="rooms.browse">See the open rooms</a></p>
-        <p class="muted note" data-i18n="rooms.note">Not tried on a PS4 yet.</p>
       </div>
     </section>
 

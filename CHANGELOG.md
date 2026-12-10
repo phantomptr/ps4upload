@@ -6,6 +6,11 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Website.** The home page now shows Play Rooms with a Find a room button and the rooms open now,
+  your PS4s, Share, Play, Minion and a list of everything the app does, with new pictures in every
+  language.
+- **Website downloads** list PS4Upload Play's packages for PS4 and PS5.
+
 ## 0.0.8
 
 An audit of the whole app after 0.0.7: what did not work, what could lose data, and what was hard

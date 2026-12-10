@@ -10,6 +10,7 @@ export default defineConfig({
   outputDir: "../output/playwright/site-shots",
   timeout: 120_000,
   fullyParallel: true,
+  retries: 2,
   workers: 2,
   reporter: "line",
   // The same dates on every computer, and never a sound.

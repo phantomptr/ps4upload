@@ -167,6 +167,18 @@ code {
   background: var(--card-2);
   text-decoration: none;
 }
+/* Find a room: the one link that leaves for something to do right now, so it stands out. */
+.nav a.nav-cta,
+.btn.rooms-cta {
+  border: 1px solid var(--accent, #5b8cff);
+  color: var(--accent, #5b8cff);
+  font-weight: 600;
+}
+.nav a.nav-cta:hover,
+.btn.rooms-cta:hover {
+  background: var(--accent, #5b8cff);
+  color: #fff;
+}
 .top-actions {
   display: flex;
   gap: 6px;
@@ -325,6 +337,35 @@ code {
   gap: 12px;
   margin-top: 28px;
 }
+/* Rooms open now (app.js, from the Play Rooms hub): a quiet line with a live dot. */
+.rooms-live {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+.rooms-live[hidden] {
+  display: none;
+}
+.rooms-live a {
+  color: inherit;
+}
+.live-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--good);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 25%, transparent);
+}
+.together-cta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 22px;
+}
 .fine {
   margin: 14px 0 0;
   font-size: 14px;
@@ -413,16 +454,6 @@ code {
   color: var(--muted);
   font-size: 15px;
   text-align: center;
-}
-.grid.shots {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
-  gap: 24px;
-  margin-top: 24px;
-}
-.grid.shots img {
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: none;
 }
 .shot.small {
   max-width: 560px;
@@ -700,7 +731,7 @@ code {
 }
 
 
-/* ── 10.0 page: kickers, sections, the tour ─────────────────────────────── */
+/* ── Kickers, sections, the tour ──────── ─────────────────────────────── */
 .kicker {
   margin: 0 0 8px;
   color: var(--accent);
@@ -790,6 +821,117 @@ code {
   font-size: 12px;
   font-weight: 700;
 }
+/* A slight 3D lean on tour screenshots, flat again on hover. */
+.tilt-l img,
+.tilt-r img {
+  transition: transform 0.4s ease;
+}
+.tilt-l img {
+  transform: perspective(1600px) rotateY(-4deg);
+}
+.tilt-r img {
+  transform: perspective(1600px) rotateY(4deg);
+}
+.tilt-l:hover img,
+.tilt-r:hover img {
+  transform: none;
+}
+.chips {
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  margin-top: 64px;
+}
+.chip-card {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 12px;
+  padding: 16px 18px;
+  border-radius: var(--radius);
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+.chip-card .ico {
+  grid-row: span 2;
+  font-size: 24px;
+  line-height: 1.2;
+}
+.chip-card span:last-child {
+  color: var(--muted);
+  font-size: 14px;
+}
+.everywhere {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 40px;
+  margin-top: 80px;
+  padding: 36px;
+  border-radius: 28px;
+  background:
+    radial-gradient(60% 80% at 100% 0%, rgb(255 61 129 / 0.14), transparent 70%),
+    radial-gradient(60% 80% at 0% 100%, rgb(0 113 227 / 0.16), transparent 70%),
+    var(--card);
+  border: 1px solid var(--line);
+}
+.everywhere h3 {
+  font-size: clamp(22px, 2.4vw, 28px);
+  font-weight: 700;
+}
+.everywhere p {
+  color: var(--muted);
+  font-size: 17px;
+}
+.os-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.os-row span {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  font-size: 14px;
+  font-weight: 550;
+}
+.phones {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+}
+.phones .device {
+  width: min(220px, 44%);
+}
+.phones .device:nth-child(2) {
+  margin-top: 48px;
+}
+/* Three phones side by side: narrower, and the third a little lower than the first. */
+.phones.three {
+  gap: 14px;
+}
+.phones.three .device {
+  width: min(190px, 31%);
+}
+.phones.three .device:nth-child(3) {
+  margin-top: 20px;
+}
+
+/* Keyboard & mouse (10.4): the "New in" tag over a tour heading, a small note, a sideways phone. */
+.tour-text .tag {
+  margin-bottom: 10px;
+}
+.tour-text p.note {
+  font-size: 14px;
+}
+.kbm-touch {
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+}
+.kbm-touch .device {
+  width: 100%;
+  max-width: 520px;
+  justify-self: center;
+}
+
 /* ── Guide ──────────────────────────────────────────────────────────────── */
 .steps {
   margin: 36px 0 0;
@@ -906,7 +1048,8 @@ code {
   .lead {
     margin-inline: auto;
   }
-  .hero-cta {
+  .hero-cta,
+  .hero .rooms-live {
     justify-content: center;
   }
   .tilt-l img,
@@ -1046,6 +1189,230 @@ code {
 .thanks-anon { margin-top: 18px; text-align: center; }
 .thanks-note { text-align: center; }
 
+/* ── Play Rooms: the hero's "New" pill, then its own section ──────────────── */
+.hero-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin: 0 0 18px;
+}
+.hero-pills .eyebrow {
+  margin: 0;
+}
+.hero-new {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 4px 12px 4px 4px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  box-shadow: var(--shadow);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1.3;
+}
+.hero-new:hover {
+  text-decoration: none;
+  border-color: var(--accent);
+}
+.hero-new-tag {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: linear-gradient(100deg, #0a84ff, #b44dff 55%, #ff3d81);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+.hero-new-arrow {
+  flex: none;
+  color: var(--accent);
+  transition: transform 0.2s ease;
+}
+.hero-new:hover .hero-new-arrow {
+  transform: translateX(3px);
+}
+[dir="rtl"] .hero-new-arrow {
+  transform: scaleX(-1);
+}
+[dir="rtl"] .hero-new:hover .hero-new-arrow {
+  transform: scaleX(-1) translateX(3px);
+}
+
+.together {
+  position: relative;
+  overflow: hidden;
+  margin-top: 40px;
+  padding-bottom: 32px;
+  border-top: 1px solid var(--line);
+}
+.together-glow {
+  position: absolute;
+  inset: 0 -10% auto;
+  height: 900px;
+  background:
+    radial-gradient(35% 40% at 25% 30%, rgb(180 77 255 / 0.16), transparent 70%),
+    radial-gradient(35% 40% at 78% 45%, rgb(255 61 129 / 0.14), transparent 70%),
+    radial-gradient(40% 40% at 50% 10%, rgb(0 113 227 / 0.14), transparent 70%);
+  filter: blur(10px);
+  pointer-events: none;
+}
+.together-head {
+  position: relative;
+  text-align: center;
+}
+.together-head h2 {
+  font-size: clamp(30px, 4.6vw, 48px);
+  letter-spacing: -0.03em;
+}
+.together-head .section-lead {
+  max-width: 760px;
+  margin-inline: auto;
+}
+.together-stage {
+  position: relative;
+  max-width: 1040px;
+  margin-top: 44px;
+  padding-bottom: 36px;
+}
+.together-stage .laptop {
+  width: 84%;
+  margin-inline: 2% 0;
+}
+.together-phone {
+  position: absolute;
+  inset-inline-end: 0;
+  bottom: 0;
+  width: 19%;
+}
+.together-steps {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+  margin: 40px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.together-steps .num {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #0a84ff, #b44dff);
+  color: #fff;
+  font-weight: 750;
+  font-size: 17px;
+  box-shadow: 0 8px 20px -8px #b44dff;
+}
+.together-steps h3 {
+  margin-top: 16px;
+  font-size: 19px;
+  font-weight: 700;
+}
+.together-steps p {
+  font-size: 15.5px;
+}
+.together-guest {
+  margin-top: 48px;
+}
+.together-guest .ticks li {
+  color: var(--text);
+  font-size: 15.5px;
+}
+.together-more {
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  margin-top: 16px;
+}
+.together-more .ico {
+  font-size: 21px;
+}
+/* PS4Upload Play inside Play Rooms, and Minion inside the tour: a sub-heading and
+   cards, no screenshot. */
+.ps4play,
+.minion {
+  position: relative;
+  margin-top: 56px;
+}
+.ps4play .together-head h3,
+.minion .together-head h3 {
+  font-size: clamp(24px, 3.2vw, 32px);
+  letter-spacing: -0.02em;
+}
+@media (max-width: 900px) {
+  .hero-pills {
+    justify-content: center;
+  }
+  .together-stage .laptop {
+    width: 88%;
+    margin: 0;
+  }
+  .together-phone {
+    width: 25%;
+  }
+}
+@media (max-width: 640px) {
+  .together-head {
+    text-align: start;
+  }
+  .together-stage {
+    margin-top: 32px;
+    padding-bottom: 28px;
+  }
+  .together-stage .laptop {
+    width: 92%;
+  }
+  .together-phone {
+    width: 27%;
+  }
+  .device.laptop .screen {
+    border-width: 6px;
+    border-radius: 12px 12px 4px 4px;
+  }
+}
+/* A step's number beside its heading, the text under both. */
+.together-steps li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 14px;
+  align-content: start;
+}
+.together-steps h3 {
+  margin-top: 0;
+}
+.together-steps p {
+  grid-column: 1 / -1;
+  margin-top: 12px;
+}
+@media (max-width: 640px) {
+  .together-steps,
+  .together-more {
+    gap: 12px;
+  }
+  .together-steps .card,
+  .together-more .card {
+    padding: 18px;
+  }
+  .together-more .card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 12px;
+  }
+  .together-more .ico {
+    margin: 0;
+  }
+  .together-more .card p {
+    grid-column: 1 / -1;
+  }
+}
+
 /* The header's sections never push the page sideways: the links stay on one line, the coffee
  * button drops its words first, and in long languages the links scroll within their row. */
 .nav {
@@ -1085,6 +1452,98 @@ code {
 [dir="rtl"] .nav {
   -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 24px), transparent);
   mask-image: linear-gradient(to left, #000 calc(100% - 24px), transparent);
+}
+
+/* ── Everything it does (#all) ──────────────────────────────────────────── */
+/* Two columns that fill top to bottom, so a short group doesn't leave a hole beside a long one. */
+.all-grid {
+  columns: 2;
+  column-gap: 12px;
+  margin-top: 24px;
+}
+.all-group {
+  break-inside: avoid;
+  margin-bottom: 12px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.all-group summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  font-weight: 650;
+  font-size: 17px;
+}
+.all-group summary::-webkit-details-marker {
+  display: none;
+}
+.all-ico {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  font-size: 18px;
+}
+.all-name {
+  flex: 1;
+  min-width: 0;
+}
+.all-count {
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.all-group summary::after {
+  content: "+";
+  color: var(--accent);
+  font-weight: 700;
+}
+.all-group[open] summary::after {
+  content: "−";
+}
+.all-group ul {
+  margin: 0;
+  padding: 0 18px 16px;
+  list-style: none;
+  display: grid;
+  gap: 7px;
+  font-size: 15px;
+}
+.all-group li {
+  position: relative;
+  padding-inline-start: 18px;
+  overflow-wrap: anywhere;
+}
+.all-group li::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 2px;
+  top: 0.62em;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0.7;
+}
+.all-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+@media (max-width: 760px) {
+  .all-grid {
+    columns: 1;
+  }
 }
 
 /* ── The FAQ page (faq/, made by scripts/site-faq.mjs) ──────────────────── */
@@ -1343,6 +1802,76 @@ code {
   }
 }
 
+/* ── Sections with a centred head (Share) ───────────────────────────────── */
+.lined {
+  position: relative;
+  border-top: 1px solid var(--line);
+}
+.lined .together-more {
+  margin-top: 56px;
+}
+.together-tab {
+  margin-top: 56px;
+}
+
+/* ── Folds: a section's secondary parts, closed until asked for (keeps the page short) ── */
+.fold > .fold-sum {
+  list-style: none;
+  display: flex;
+  justify-content: center;
+  margin-top: 28px;
+  margin-bottom: 4px;
+}
+.fold > .fold-sum::-webkit-details-marker {
+  display: none;
+}
+.fold > .fold-sum > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 22px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--card);
+  color: var(--text);
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+}
+.fold > .fold-sum > span::after {
+  content: "▾";
+  color: var(--accent);
+}
+.fold > .fold-sum > span:hover {
+  background: var(--card-2);
+}
+.fold > .fold-sum:focus-visible {
+  outline: none;
+}
+.fold > .fold-sum:focus-visible > span {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.fold-less,
+.fold[open] > .fold-sum > .fold-more {
+  display: none !important;
+}
+.fold[open] > .fold-sum > .fold-less {
+  display: inline-flex !important;
+}
+.fold[open] > .fold-sum > span::after {
+  content: "▴";
+}
+/* The open fold's button goes after what it opened, so "Show less" sits at its end. */
+.fold[open] {
+  display: flex;
+  flex-direction: column;
+}
+.fold[open] > .fold-sum {
+  order: 1;
+}
+
 /* The narrowest phones (320px): the logo alone, so the header's buttons fit and the page never
    scrolls sideways. The name stays for screen readers. */
 @media (max-width: 359px) {
@@ -1372,6 +1901,16 @@ code {
   border-radius: 22%;
   box-shadow: var(--shadow-big);
 }
+.grid.shots {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 24px;
+  margin-top: 24px;
+}
+.grid.shots img {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: none;
+}
 /* A quiet line under a section: what was and wasn't tested. */
 .note {
   margin: 20px 0 0;
@@ -1389,5 +1928,26 @@ code {
 @media (max-width: 860px) {
   .hero-icon img {
     width: 200px;
+  }
+}
+/* Your room's picture stands alone (no phone beside it), and Share's two cards sit side by side. */
+.together-stage.solo {
+  padding-bottom: 0;
+}
+.together-stage.solo .laptop {
+  width: 100%;
+  margin-inline: 0;
+}
+@media (min-width: 861px) {
+  .together-more.two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.together-head .note {
+  margin-top: 14px;
+}
+@media (min-width: 861px) {
+  .together-more.three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
