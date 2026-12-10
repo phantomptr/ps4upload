@@ -2624,6 +2624,7 @@ const ko: Translations = {
   accounts_backup_saved: "저장됨: {path}",
   accounts_backup_failed: "사용자 정보를 백업하지 못했습니다: {error}",
   rp_stage_empty: "시작을 누르면 이 PS4를 여기서 플레이합니다.",
+  rp_stage_hidden: "세션이 실행 중입니다. {show}을(를) 누르면 여기에 표시됩니다.",
   browser_pick_files: "파일 선택",
   browser_pick_folder: "폴더 선택",
   browser_pick_sending: "앱 엔진으로 보내는 중…",

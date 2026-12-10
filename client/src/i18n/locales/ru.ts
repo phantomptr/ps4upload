@@ -2624,6 +2624,7 @@ const ru: Translations = {
   accounts_backup_saved: "Сохранено: {path}",
   accounts_backup_failed: "Не удалось сделать резервную копию данных пользователей: {error}",
   rp_stage_empty: "Нажмите «Начать», чтобы играть на этой PS4 здесь.",
+  rp_stage_hidden: "Сеанс идёт. Нажмите «{show}», чтобы увидеть его здесь.",
   browser_pick_files: "Выбрать файлы",
   browser_pick_folder: "Выбрать папку",
   browser_pick_sending: "Отправка в движок приложения…",

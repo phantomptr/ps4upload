@@ -2624,6 +2624,7 @@ const id: Translations = {
   accounts_backup_saved: "Disimpan: {path}",
   accounts_backup_failed: "Tidak bisa mencadangkan info pengguna: {error}",
   rp_stage_empty: "Tekan Mulai untuk memainkan PS4 ini di sini.",
+  rp_stage_hidden: "Sesi sedang berjalan. Tekan {show} untuk melihatnya di sini.",
   browser_pick_files: "Pilih file",
   browser_pick_folder: "Pilih folder",
   browser_pick_sending: "Mengirim ke mesin aplikasi…",

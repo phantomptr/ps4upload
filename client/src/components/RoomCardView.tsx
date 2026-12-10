@@ -110,11 +110,13 @@ export function RoomCardView({
       </div>
       <div className="min-w-0 flex-1 space-y-0.5">
         <p className="truncate text-sm font-semibold" data-testid="room-card-title">
-          {card.name}
+          {/* Each name keeps its own direction: an Arabic host's name used to split the tag beside
+              it in two ("77 … AB"). */}
+          <bdi>{card.name}</bdi>
           <span className={`font-normal ${muted}`}>
             {" · "}
-            {card.host}
-            {card.tag ? ` ${card.tag.toUpperCase()}` : ""}
+            <bdi>{card.host}</bdi>
+            {card.tag ? <bdi>{` ${card.tag.toUpperCase()}`}</bdi> : ""}
           </span>
         </p>
         <p className={`flex flex-wrap items-center gap-x-1.5 text-xs ${muted}`} data-testid="room-card-facts">

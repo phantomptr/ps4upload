@@ -3,6 +3,7 @@
 // cut. Against the made-up engine (fixtures/engine.ts); no console is contacted.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { mockEngine, seedConsole, watchErrors } from "./fixtures/engine";
+import { PUBLIC_ROOMS, busyHub, busyRoom, streamSocket, streaming } from "./fixtures/rooms";
 
 test.use({ viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true });
 
@@ -202,6 +203,72 @@ test("Games shows two covers a row, and Files gives a long name two lines", asyn
   const box = (await name.boundingBox())!;
   expect(box.width, "the name's room").toBeGreaterThan(140);
   expect(box.height, "two lines").toBeGreaterThan(30);
+  expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
+  expect(errors).toEqual([]);
+});
+
+test("Files on a phone: the count beside the sort buttons stays on one line", async ({ page }) => {
+  await start(page);
+  await mockEngine(page, (path) =>
+    path === "/api/ps4/fs/list"
+      ? { body: { path: "/data", entries: [{ name: "pkg", kind: "dir", size: 0, mtime: 1765000000 }, { name: "note.txt", kind: "file", size: 5, mtime: 1765000000 }], more: false } }
+      : undefined,
+  );
+  await page.goto("/#/files");
+  const count = shown(page).getByText("Items: 2");
+  await expect(count).toBeVisible();
+  const box = (await count.boundingBox())!;
+  // One line of small text, not a letter per line.
+  expect(box.height).toBeLessThan(30);
+  expect(box.width).toBeGreaterThan(40);
+  // The toolbar is one row that scrolls sideways: its cut edge fades.
+  const toolbar = shown(page).getByRole("toolbar");
+  await expect.poll(() => toolbar.evaluate((el) => (el.scrollWidth > el.clientWidth ? parseFloat(el.style.getPropertyValue("--fade-end")) : -1))).toBeGreaterThan(0);
+});
+
+test("Saves on a phone lists the games before the long Automatic backups card", async ({ page }) => {
+  await start(page);
+  await page.goto("/#/saves");
+  const games = shown(page).getByText(/^Games with saves/);
+  const auto = shown(page).getByRole("heading", { name: "Automatic backups" });
+  await expect(games).toBeVisible();
+  await expect(auto).toBeVisible();
+  expect((await games.boundingBox())!.y).toBeLessThan((await auto.boundingBox())!.y);
+});
+
+test("Rooms with people in them fit a phone, and an Arabic host's tag stays in one piece", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await page.addInitScript(() => window.localStorage.setItem("ps4upload.rooms.notice", "1"));
+  await seedConsole(page);
+  await busyHub(page);
+  await mockEngine(page, busyRoom);
+  await page.goto("/#/play?mode=rooms");
+  const cards = shown(page).getByTestId("room-card");
+  await expect(cards).toHaveCount(PUBLIC_ROOMS.length);
+  expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
+  // Every card's buttons are inside the card and big enough for a finger.
+  for (const b of await cards.locator("button").all()) {
+    const box = (await b.boundingBox())!;
+    expect(box.x + box.width, await b.textContent() ?? "").toBeLessThanOrEqual(360);
+    expect(box.height).toBeGreaterThanOrEqual(36);
+  }
+  // The host's name and tag are each their own run of text: "77AB" is not split around the name.
+  const arabic = cards.filter({ hasText: "FIFA 23" }).getByTestId("room-card-title");
+  await expect(arabic.locator("bdi").last()).toHaveText(" 77AB");
+  expect(errors).toEqual([]);
+});
+
+test("your room with players, viewers and someone asking fits a phone", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await busyHub(page);
+  await streamSocket(page);
+  await mockEngine(page, (path, req) => streaming(path) ?? busyRoom(path, req));
+  await page.goto("/#/play?mode=together");
+  await expect(shown(page).getByText("Robin wants to play with you")).toBeVisible();
+  await expect(shown(page).getByText("Viewers (2 of 16)")).toBeVisible();
+  // A session that runs with its picture hidden: the stage names the button that shows it.
+  await expect(shown(page).getByTestId("rp-stage-empty")).toHaveText("The session is running. Press Show the stream to see it here.");
   expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
   expect(errors).toEqual([]);
 });

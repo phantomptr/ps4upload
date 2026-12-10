@@ -2624,6 +2624,7 @@ const fr: Translations = {
   accounts_backup_saved: "Enregistré : {path}",
   accounts_backup_failed: "Impossible de sauvegarder les informations des utilisateurs : {error}",
   rp_stage_empty: "Appuyez sur Démarrer pour jouer à cette PS4 ici.",
+  rp_stage_hidden: "La session est en cours. Appuyez sur {show} pour la voir ici.",
   browser_pick_files: "Choisir des fichiers",
   browser_pick_folder: "Choisir un dossier",
   browser_pick_sending: "Envoi au moteur de l'app…",

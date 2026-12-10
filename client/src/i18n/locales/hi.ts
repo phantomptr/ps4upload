@@ -2624,6 +2624,7 @@ const hi: Translations = {
   accounts_backup_saved: "सहेजा गया: {path}",
   accounts_backup_failed: "उपयोगकर्ता जानकारी का बैकअप नहीं बन सका: {error}",
   rp_stage_empty: "इस PS4 को यहाँ खेलने के लिए “शुरू करें” दबाएँ।",
+  rp_stage_hidden: "सेशन चल रहा है। इसे यहाँ देखने के लिए {show} दबाएँ।",
   browser_pick_files: "फ़ाइलें चुनें",
   browser_pick_folder: "फ़ोल्डर चुनें",
   browser_pick_sending: "ऐप के इंजन को भेजा जा रहा है…",

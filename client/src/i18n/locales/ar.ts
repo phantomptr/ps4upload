@@ -2624,6 +2624,7 @@ const ar: Translations = {
   accounts_backup_saved: "تم الحفظ: {path}",
   accounts_backup_failed: "تعذّر نسخ معلومات المستخدمين احتياطيًا: {error}",
   rp_stage_empty: "اضغط «بدء» لتلعب على هذا PS4 هنا.",
+  rp_stage_hidden: "الجلسة تعمل. اضغط «{show}» لتراها هنا.",
   browser_pick_files: "اختر ملفات",
   browser_pick_folder: "اختر مجلدًا",
   browser_pick_sending: "جارٍ الإرسال إلى محرك التطبيق…",

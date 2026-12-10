@@ -2624,6 +2624,7 @@ const zhCN: Translations = {
   accounts_backup_saved: "已保存：{path}",
   accounts_backup_failed: "无法备份用户信息：{error}",
   rp_stage_empty: "按“开始”即可在这里玩这台 PS4。",
+  rp_stage_hidden: "会话正在运行。点按“{show}”即可在这里观看。",
   browser_pick_files: "选择文件",
   browser_pick_folder: "选择文件夹",
   browser_pick_sending: "正在发送到应用引擎…",

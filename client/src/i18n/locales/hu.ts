@@ -2624,6 +2624,7 @@ const hu: Translations = {
   accounts_backup_saved: "Mentve: {path}",
   accounts_backup_failed: "Nem sikerült menteni a felhasználói adatokat: {error}",
   rp_stage_empty: "Nyomd meg az Indítás gombot, hogy itt játssz ezen a PS4-en.",
+  rp_stage_hidden: "A munkamenet fut. Nyomd meg a(z) {show} gombot, hogy itt lásd.",
   browser_pick_files: "Fájlok kiválasztása",
   browser_pick_folder: "Mappa kiválasztása",
   browser_pick_sending: "Küldés az alkalmazás motorjának…",

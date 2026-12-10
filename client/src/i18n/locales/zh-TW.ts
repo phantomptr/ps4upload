@@ -2624,6 +2624,7 @@ const zhTW: Translations = {
   accounts_backup_saved: "已儲存：{path}",
   accounts_backup_failed: "無法備份使用者資訊：{error}",
   rp_stage_empty: "按「開始」即可在這裡玩這台 PS4。",
+  rp_stage_hidden: "工作階段正在執行。按「{show}」即可在這裡觀看。",
   browser_pick_files: "選擇檔案",
   browser_pick_folder: "選擇資料夾",
   browser_pick_sending: "正在傳送到應用程式引擎…",

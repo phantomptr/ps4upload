@@ -2624,6 +2624,7 @@ const fa: Translations = {
   accounts_backup_saved: "ذخیره شد: {path}",
   accounts_backup_failed: "پشتیبان‌گیری از اطلاعات کاربران ممکن نشد: {error}",
   rp_stage_empty: "برای بازی با این PS4 در اینجا «شروع» را بزنید.",
+  rp_stage_hidden: "جلسه در حال اجراست. برای دیدنش در اینجا «{show}» را بزنید.",
   browser_pick_files: "انتخاب فایل‌ها",
   browser_pick_folder: "انتخاب پوشه",
   browser_pick_sending: "در حال ارسال به موتور برنامه…",

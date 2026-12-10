@@ -2624,6 +2624,7 @@ const vi: Translations = {
   accounts_backup_saved: "Đã lưu: {path}",
   accounts_backup_failed: "Không thể sao lưu thông tin người dùng: {error}",
   rp_stage_empty: "Nhấn Bắt đầu để chơi PS4 này tại đây.",
+  rp_stage_hidden: "Phiên đang chạy. Nhấn {show} để xem tại đây.",
   browser_pick_files: "Chọn tệp",
   browser_pick_folder: "Chọn thư mục",
   browser_pick_sending: "Đang gửi tới bộ máy của ứng dụng…",

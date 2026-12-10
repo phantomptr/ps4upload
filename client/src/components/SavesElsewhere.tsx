@@ -26,6 +26,7 @@ import { useConsolesStore } from "../state/consoles";
 import { useTr } from "../state/lang";
 import { Button } from "./Button";
 import { Card } from "./Card";
+import { ErrorCard } from "./ErrorCard";
 import { useConfirm } from "./ConfirmDialog";
 
 type Note = { ok: boolean; text: string } | null;
@@ -190,11 +191,14 @@ export function SavesUsbCard({ addr }: { addr: string }) {
           </Button>
           <span className="text-xs text-[var(--color-muted)]">{tr("saves_account_note")}</span>
         </div>
-        {note && (
-          <p role={note.ok ? "status" : "alert"} className={`error-text ${note.ok ? "text-[var(--color-good)]" : "text-[var(--color-bad)]"}`}>
-            {note.text}
-          </p>
-        )}
+        {note &&
+          (note.ok ? (
+            <p role="status" className="error-text text-[var(--color-good)]">
+              {note.text}
+            </p>
+          ) : (
+            <ErrorCard words={note.text} onDismiss={() => setNote(null)} />
+          ))}
       </div>
       {dialog}
     </Card>
@@ -276,11 +280,14 @@ export function SavesCopyCard({ addr }: { addr: string }) {
             {tr("saves_copy_go")}
           </Button>
         </div>
-        {note && (
-          <p role={note.ok ? "status" : "alert"} className={`error-text ${note.ok ? "text-[var(--color-good)]" : "text-[var(--color-bad)]"}`}>
-            {note.text}
-          </p>
-        )}
+        {note &&
+          (note.ok ? (
+            <p role="status" className="error-text text-[var(--color-good)]">
+              {note.text}
+            </p>
+          ) : (
+            <ErrorCard words={note.text} onDismiss={() => setNote(null)} />
+          ))}
       </div>
       {dialog}
     </Card>

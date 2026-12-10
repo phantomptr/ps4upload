@@ -1307,8 +1307,8 @@ function Browser({ addr }: { addr: string }) {
               onChange={() => setSelected(allSelected ? new Set() : new Set(names))}
               aria-label={tr("files_select_all")}
             />
-            <span className="flex-1 whitespace-nowrap">{tr("files_items_count", { count: entries.length })}</span>
-            <span className="flex flex-wrap items-center gap-1.5">
+            <span className="shrink-0 whitespace-nowrap">{tr("files_items_count", { count: entries.length })}</span>
+            <span className="ms-auto flex flex-wrap items-center gap-1.5">
               <SortHeader label={tr("files_col_name")} col="name" sort={sort} onSort={changeSort} />
               <SortHeader label={tr("files_col_size")} col="size" sort={sort} onSort={changeSort} />
               <SortHeader label={tr("files_col_date")} col="date" sort={sort} onSort={changeSort} />

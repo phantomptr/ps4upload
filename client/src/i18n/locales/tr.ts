@@ -2624,6 +2624,7 @@ const tr: Translations = {
   accounts_backup_saved: "Kaydedildi: {path}",
   accounts_backup_failed: "Kullanıcı bilgileri yedeklenemedi: {error}",
   rp_stage_empty: "Bu PS4'ü burada oynamak için Başlat'a bas.",
+  rp_stage_hidden: "Oturum çalışıyor. Burada görmek için {show} düğmesine bas.",
   browser_pick_files: "Dosya seç",
   browser_pick_folder: "Klasör seç",
   browser_pick_sending: "Uygulamanın motoruna gönderiliyor…",

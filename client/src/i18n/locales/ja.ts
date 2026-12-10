@@ -2624,6 +2624,7 @@ const ja: Translations = {
   accounts_backup_saved: "保存しました：{path}",
   accounts_backup_failed: "ユーザー情報をバックアップできませんでした：{error}",
   rp_stage_empty: "開始を押すと、この PS4 をここでプレイできます。",
+  rp_stage_hidden: "セッションは実行中です。{show} を押すとここに表示されます。",
   browser_pick_files: "ファイルを選択",
   browser_pick_folder: "フォルダーを選択",
   browser_pick_sending: "アプリのエンジンに送信中…",
