@@ -113,12 +113,25 @@ pub fn roots() -> Vec<Root> {
 
 /// One folder's entries: folders first, then by name (case ignored). Hidden names only when
 /// asked. `(entries, truncated)`.
-pub fn list(dir: &Path, hidden: bool) -> std::io::Result<(Vec<Entry>, bool)> {
+/// `own` is the engine's data folder, left out when it is a dot folder in `dir` (Docker's
+/// `/data/.ps4upload`, beside the files to upload): settings and keys, nothing to send. One set to
+/// a plain folder holds the user's own files too and stays listed.
+pub fn list(dir: &Path, hidden: bool, own: Option<&Path>) -> std::io::Result<(Vec<Entry>, bool)> {
+    let own = own.and_then(|p| {
+        let name = p.file_name()?.to_string_lossy().into_owned();
+        // By its real path, so a link or a `..` in either spelling still matches.
+        (name.starts_with('.')).then_some((name, p.canonicalize().ok()?))
+    });
     let mut out = Vec::new();
     let mut truncated = false;
     for e in std::fs::read_dir(dir)? {
         let Ok(e) = e else { continue };
         let name = e.file_name().to_string_lossy().to_string();
+        if own.as_ref().is_some_and(|(n, real)| {
+            *n == name && e.path().canonicalize().is_ok_and(|p| p == *real)
+        }) {
+            continue;
+        }
         if !hidden && name.starts_with('.') {
             continue;
         }
@@ -258,7 +271,8 @@ pub async fn list_handler(
     }
     let hidden = matches!(q.hidden.as_deref(), Some("1" | "true"));
     let d = dir.clone();
-    let done = tokio::task::spawn_blocking(move || list(&d, hidden)).await;
+    let own = st.data_dir.clone();
+    let done = tokio::task::spawn_blocking(move || list(&d, hidden, own.as_deref())).await;
     match done {
         Ok(Ok((entries, truncated))) => Json(json!({
             "path": dir.display().to_string(),
@@ -289,6 +303,34 @@ pub async fn list_handler(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_engines_own_settings_folder_is_left_out_and_nothing_else() {
+        let base = std::env::temp_dir().join(format!("ps4u-own-{}", std::process::id()));
+        let root = base.join("root");
+        for d in [
+            "root/.ps4upload",
+            "root/.other",
+            "root/games",
+            "else/.ps4upload",
+        ] {
+            std::fs::create_dir_all(base.join(d)).unwrap();
+        }
+        let names = |own: &Path| -> Vec<String> {
+            let (l, _) = list(&root, true, Some(own)).unwrap();
+            l.into_iter().map(|e| e.name).collect()
+        };
+        let all = [".other", ".ps4upload", "games"];
+        assert_eq!(names(&root.join(".ps4upload")), [".other", "games"]);
+        assert_eq!(
+            names(&root.join("games/../.ps4upload")),
+            [".other", "games"]
+        );
+        // The same name elsewhere, or a plain folder: listed.
+        assert_eq!(names(&base.join("else/.ps4upload")), all);
+        assert_eq!(names(&root.join("games")), all);
+        let _ = std::fs::remove_dir_all(&base);
+    }
 
     #[test]
     fn a_shared_folder_is_for_the_app_a_script_or_one_the_user_saved() {
@@ -346,7 +388,7 @@ mod tests {
         std::fs::create_dir_all(dir.join("Zeta")).unwrap();
         std::fs::write(dir.join("alpha.pkg"), b"12345").unwrap();
         std::fs::write(dir.join(".hidden"), b"x").unwrap();
-        let (entries, truncated) = list(&dir, false).unwrap();
+        let (entries, truncated) = list(&dir, false, None).unwrap();
         assert!(!truncated);
         assert_eq!(
             entries
@@ -356,7 +398,7 @@ mod tests {
             vec![("Zeta", "dir"), ("alpha.pkg", "file")]
         );
         assert_eq!(entries[1].size, 5);
-        let (all, _) = list(&dir, true).unwrap();
+        let (all, _) = list(&dir, true, None).unwrap();
         assert_eq!(all.len(), 3);
         let _ = std::fs::remove_dir_all(&dir);
     }

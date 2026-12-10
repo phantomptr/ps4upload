@@ -102,6 +102,18 @@ fn files_in(dir: &Path) -> Result<Vec<(String, PathBuf)>, String> {
     Ok(out)
 }
 
+/// The first two names in one folder that differ only in capital letters: one file on many servers
+/// (a Windows or macOS share), where the second would replace the first.
+fn case_clash(names: &[(String, PathBuf)]) -> Option<(&str, &str)> {
+    let mut seen = std::collections::HashMap::new();
+    for (n, _) in names {
+        if let Some(other) = seen.insert(n.to_lowercase(), n.as_str()) {
+            return Some((other, n));
+        }
+    }
+    None
+}
+
 /// Copies the local backup folder `local` to `dir` on `fs`: each user's saves
 /// (`<user>/sdimg_*`, `<user>/*.bin`), then `backup.json`, so a copy that has it is whole.
 /// Returns the files and bytes sent.
@@ -117,6 +129,14 @@ pub async fn send_to(fs: &dyn RemoteFs, local: &Path, dir: &str) -> Result<(u32,
     }
     folders.sort();
     folders.push((dir.to_string(), local.to_path_buf()));
+    for (_, from) in &folders {
+        if let Some((a, b)) = case_clash(&files_in(from)?) {
+            return Err(format!(
+                "{a} and {b} differ only in capital letters, and the server may keep just one of \
+                 them: nothing was copied"
+            ));
+        }
+    }
     let (mut n, mut bytes) = (0u32, 0u64);
     for (to, from) in folders {
         sources::create_dir_all(fs, &to)
@@ -257,6 +277,18 @@ pub async fn test(Json(b): Json<TestBody>) -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn names_that_differ_only_in_case_are_found() {
+        let l = |v: &[&str]| -> Vec<(String, PathBuf)> {
+            v.iter().map(|n| (n.to_string(), PathBuf::new())).collect()
+        };
+        assert_eq!(
+            case_clash(&l(&["sdimg_Data", "x.bin", "sdimg_data"])),
+            Some(("sdimg_Data", "sdimg_data"))
+        );
+        assert_eq!(case_clash(&l(&["sdimg_A", "A.bin"])), None);
+    }
 
     #[test]
     fn folders_are_tidied_and_never_climb_out() {
