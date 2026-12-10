@@ -23,8 +23,8 @@ function check(addr: string) {
   if (stillBusy(addr, useActivity.getState().entries, useInstallQueue.getState().queue)) return;
   logAction("rest mode after the jobs finished");
   powerControl(addr, "rest").then(
-    () => pushNotice("good", tr("rest_after_done")),
-    (e: unknown) => pushNotice("bad", tr("rest_after_failed", { error: errorText(tr, e) })),
+    () => pushNotice("success", tr("rest_after_done")),
+    (e: unknown) => pushNotice("warn", tr("rest_after_failed", { error: errorText(tr, e) })),
   );
 }
 

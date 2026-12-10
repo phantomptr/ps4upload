@@ -1,14 +1,78 @@
+# Dependabot: version and security update pull requests.
+#
+# The manifests:
+#   - client/src-tauri/Cargo.toml            (the Tauri desktop and phone app)
+#   - engine/Cargo.toml                      (the Rust engine workspace)
+#   - client/package.json                    (the React front end)
+#   - .github/workflows/*                    (GitHub Actions)
+#   - engine/Dockerfile, Dockerfile.webui    (Docker base images)
+#   - engine/crates/ps4upload-hub/Dockerfile (the same Rust base image, kept in step)
+#
+# Updates are grouped per ecosystem to keep the number of pull requests low; each one passes the
+# same `PR gate` check and code-owner review as any other.
+#
+# The Tauri npm packages and their Rust crates must stay on the same major.minor (`tauri build`
+# refuses a mismatch). They come in separate pull requests (client/src-tauri cargo, client npm),
+# so ci's scripts/check-tauri-versions.mjs fails the one that moves only one side: merge them
+# together, or move both by hand.
 version: 2
 updates:
-  - package-ecosystem: cargo
-    directory: /engine
-    schedule: { interval: weekly }
-    groups: { engine: { patterns: ["*"] } }
-  - package-ecosystem: npm
-    directory: /client
-    schedule: { interval: weekly }
-    groups: { client: { patterns: ["*"] } }
-  - package-ecosystem: github-actions
-    directory: /
-    schedule: { interval: weekly }
-    groups: { actions: { patterns: ["*"] } }
+  - package-ecosystem: "cargo"
+    directory: "/client/src-tauri"
+    schedule:
+      interval: "weekly"
+    # A new release waits a few days before it is proposed: most hijacked packages are
+    # pulled within hours of publication. Security updates are not delayed.
+    cooldown:
+      default-days: 3
+    open-pull-requests-limit: 5
+    groups:
+      tauri-shell:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "cargo"
+    directory: "/engine"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 3
+    open-pull-requests-limit: 5
+    groups:
+      engine:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "npm"
+    directory: "/client"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 3
+    open-pull-requests-limit: 5
+    groups:
+      client:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 3
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: "docker"
+    # One group, so the engine and hub images move to a new Rust together (each image is pinned
+    # by digest; the digests are kept current the same way).
+    directories: ["/engine", "/engine/crates/ps4upload-hub"]
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 3
+    groups:
+      docker-engine:
+        patterns: ["*"]

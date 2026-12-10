@@ -30,6 +30,7 @@ import {
 import { useLangStore, useTr, type Translator } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
 import { PortList, ProcessList } from "./Processes";
+import { formatDate } from "../lib/formatDate";
 
 const fieldClass =
   "min-h-10 rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm";
@@ -339,7 +340,7 @@ function RecentRow({
 }) {
   const tr = useTr();
   const lang = useLangStore((s) => s.lang);
-  const when = item.lastSent ? new Date(item.lastSent).toLocaleString(lang) : "";
+  const when = item.lastSent ? formatDate(item.lastSent, "datetime", lang) : "";
   const last =
     item.lastSent === undefined
       ? ""

@@ -1,0 +1,682 @@
+[
+ {
+  "tag_name": "v0.0.6",
+  "prerelease": false,
+  "published_at": "2026-12-09T23:33:56Z",
+  "body": "| For | Download |\n|---|---|\n| Windows | `PS4Upload-0.0.6-win-x64-setup.exe` (ARM PCs: `PS4Upload-0.0.6-win-arm64-setup.exe`; to run without installing: `PS4Upload-0.0.6-win-x64.zip`) |\n| Mac | `PS4Upload-0.0.6-mac-arm64.dmg` (Apple silicon) or `PS4Upload-0.0.6-mac-x64.dmg` (Intel) |\n| Linux | `PS4Upload-0.0.6-linux-x64.AppImage`, `.deb` (Debian, Ubuntu) or `.rpm` (Fedora, Bazzite); to run without installing: `PS4Upload-0.0.6-linux-x64.zip`; ARM: the `linux-arm64` files |\n| Android | `PS4Upload-0.0.6-android.apk` (older 32-bit phones: `PS4Upload-0.0.6-android-armv7.apk`) |\n| iPhone | `PS4Upload-0.0.6-ios-unsigned.ipa`, sideloaded with AltStore or SideStore (see the README) |\n| The PS4 helper on its own | `ps4upload-0.0.6.elf` (the app sends it for you) |\n| Engine only (advanced) | `ps4upload-engine-0.0.6-<system>`: not the app, it has no window |\n| RAR helper for the engine only | `ps4upload-unrar-0.0.6-<system>`: keep it next to the engine, renamed `ps4upload-unrar` (`.exe` on Windows) |\n\nThe Mac app is signed with the project's own certificate (not a paid Apple one, and not notarized), and the Windows files are not signed: see the [FAQ](https://github.com/phantomptr/ps4upload/blob/main/FAQ.md) for the first start on a Mac or on Windows. `SHA256SUMS` lists every file's checksum.\n\n\n- **Upload from a browser.** In the web UI (Docker), Choose files and Choose a folder send what\n  you pick to the app's engine first and then to the PS4, with progress. Before, you had to type a\n  path on the engine's computer; that still works too.\n- **More on Home, Files and Cleanup.** Home has a Power card to put the PS4 in rest mode. Files\n  remembers recent folders, lets you pick a drive or recent folder when you copy or move, and\n  shows an item's properties. Cleanup points at games that were never seen running.\n- **Users.** Save every user and account ID to a text file, with how to give a new user an old\n  account ID so its saves follow.\n- **Newer helper.** Connection says when the PS4 runs a helper newer than this app.\n- **Menu bar.** With closing to the menu bar on, hiding the app (Cmd+H) goes there too.\n- **Notifications screen.** Everything the app told you, the messages on the PS4's screen, and\n  the notification settings, in one place. The bell's See all opens it.\n- **Bug Report.** Pick when the problem happened (the last 15 minutes up to the last 7 days); the\n  report's logs cover from then until now.\n- **Remote Play.** Start and the picture choice sit in one row above a stage that says Press\n  Start; once paired, the setup checklist waits behind Set up. A volume slider and mute, a\n  frame-rate count while you play, and picture tools: fit, fill or stretch, and brightness,\n  contrast and colour. The mouse can aim: locked to the picture it moves the right stick, and its\n  buttons are R2 and L2. Not tried on a PS4 yet.\n- **Organize packages.** Rename files can also put each game's packages in its own folder\n  (`CUSA33878 - Resident Evil 2`), and Undo puts everything back.\n- **Install several packages from Files.** Pick .pkg files on the PS4 and Install puts them all\n  on the install list.\n- **Payload playlists.** Pick recent payloads in order and send them one after another, with a\n  wait between (desktop app).\n- **Audit log.** Logs › Audit log lists every change made through the app's engine: when, on which\n  PS4, whether this app, an AI assistant, the install list or a schedule asked, and how it ended.\n- **Restart and shut down.** Home's Power card can also restart the PS4 or shut it down, after\n  asking. A restart ends the jailbreak. Not tried on a PS4 yet.\n- **This computer beside the PS4.** Files can show this computer's folders next to the PS4's:\n  pick files or folders and upload them into the PS4 folder that is open.\n- **Collection as a table.** Games › Collection can show a table instead of covers: name, title\n  ID, what is on the PS4, copies and size.\n- **Slow uploads.** An upload running under 5 MB/s links to the network check in Hardware.\n- **Folder sizes.** A folder's Properties in Files can measure how big it is on the PS4.\n- **Uploads ask before replacing.** When something with the same name is already in the PS4\n  folder, Files asks whether to replace it or leave it out.\n- **Activity stats.** Activity & Logs › Tasks › Stats: what ended, done and failed, how much was\n  uploaded, a 30-day chart, the fastest uploads, and the list as CSV.\n- **Search results as CSV.** Export CSV saves what a search found: path, name, kind, size and\n  when it changed.\n- **More than one PS4.** A game's page can add its next packages to other saved PS4s too, each\n  on its own install list.\n- **Updates install when you quit.** On a computer, a new release now downloads in the\n  background and installs as you quit PS4Upload (Settings › Updates can turn this off). Install\n  and restart still works any time. This can only be tried for real with the release after this\n  one.\n\nThese changes were not tested on a PS4.\n\n",
+  "assets": [
+   {
+    "name": "altstore.json",
+    "size": 37519
+   },
+   {
+    "name": "latest.json",
+    "size": 16772
+   },
+   {
+    "name": "LICENSE",
+    "size": 35149
+   },
+   {
+    "name": "PS4Upload-0.0.6-android-armv7.apk",
+    "size": 25108236
+   },
+   {
+    "name": "PS4Upload-0.0.6-android.apk",
+    "size": 34819850
+   },
+   {
+    "name": "PS4Upload-0.0.6-ios-unsigned.ipa",
+    "size": 14375339
+   },
+   {
+    "name": "PS4Upload-0.0.6-linux-arm64.AppImage",
+    "size": 98601480
+   },
+   {
+    "name": "PS4Upload-0.0.6-linux-arm64.deb",
+    "size": 24494560
+   },
+   {
+    "name": "PS4Upload-0.0.6-linux-arm64.rpm",
+    "size": 24496769
+   },
+   {
+    "name": "PS4Upload-0.0.6-linux-arm64.zip",
+    "size": 97938012
+   },
+   {
+    "name": "PS4Upload-0.0.6-linux-x64.AppImage",
+    "size": 100162040
+   },
+   {
+    "name": "PS4Upload-0.0.6-linux-x64.deb",
+    "size": 23809160
+   },
+   {
+    "name": "PS4Upload-0.0.6-linux-x64.rpm",
+    "size": 23819449
+   },
+   {
+    "name": "PS4Upload-0.0.6-linux-x64.zip",
+    "size": 99515042
+   },
+   {
+    "name": "PS4Upload-0.0.6-mac-arm64.app.tar.gz",
+    "size": 21303986
+   },
+   {
+    "name": "PS4Upload-0.0.6-mac-arm64.dmg",
+    "size": 20663435
+   },
+   {
+    "name": "PS4Upload-0.0.6-mac-x64.app.tar.gz",
+    "size": 22541257
+   },
+   {
+    "name": "PS4Upload-0.0.6-mac-x64.dmg",
+    "size": 22097656
+   },
+   {
+    "name": "PS4Upload-0.0.6-win-arm64-setup.exe",
+    "size": 12622486
+   },
+   {
+    "name": "PS4Upload-0.0.6-win-arm64.zip",
+    "size": 19794877
+   },
+   {
+    "name": "PS4Upload-0.0.6-win-x64-setup.exe",
+    "size": 14121387
+   },
+   {
+    "name": "PS4Upload-0.0.6-win-x64.zip",
+    "size": 20880379
+   },
+   {
+    "name": "ps4upload-0.0.6.elf",
+    "size": 1862960
+   },
+   {
+    "name": "ps4upload-engine-0.0.6-linux-arm64",
+    "size": 41865720
+   },
+   {
+    "name": "ps4upload-engine-0.0.6-linux-x64",
+    "size": 45407120
+   },
+   {
+    "name": "ps4upload-engine-0.0.6-macos-arm64",
+    "size": 37764208
+   },
+   {
+    "name": "ps4upload-engine-0.0.6-macos-x64",
+    "size": 41174592
+   },
+   {
+    "name": "ps4upload-engine-0.0.6-windows-arm64.exe",
+    "size": 31721472
+   },
+   {
+    "name": "ps4upload-engine-0.0.6-windows-x64.exe",
+    "size": 37319680
+   },
+   {
+    "name": "ps4upload-unrar-0.0.6-linux-arm64",
+    "size": 919368
+   },
+   {
+    "name": "ps4upload-unrar-0.0.6-linux-x64",
+    "size": 1000328
+   },
+   {
+    "name": "ps4upload-unrar-0.0.6-macos-arm64",
+    "size": 864384
+   },
+   {
+    "name": "ps4upload-unrar-0.0.6-macos-x64",
+    "size": 873088
+   },
+   {
+    "name": "ps4upload-unrar-0.0.6-windows-arm64.exe",
+    "size": 504832
+   },
+   {
+    "name": "ps4upload-unrar-0.0.6-windows-x64.exe",
+    "size": 539136
+   },
+   {
+    "name": "SHA256SUMS",
+    "size": 3401
+   }
+  ]
+ },
+ {
+  "tag_name": "v0.0.5",
+  "prerelease": false,
+  "published_at": "2026-12-09T18:56:05Z",
+  "body": "| For | Download |\n|---|---|\n| Windows | `PS4Upload-0.0.5-win-x64-setup.exe` (ARM PCs: `PS4Upload-0.0.5-win-arm64-setup.exe`; to run without installing: `PS4Upload-0.0.5-win-x64.zip`) |\n| Mac | `PS4Upload-0.0.5-mac-arm64.dmg` (Apple silicon) or `PS4Upload-0.0.5-mac-x64.dmg` (Intel) |\n| Linux | `PS4Upload-0.0.5-linux-x64.AppImage`, `.deb` (Debian, Ubuntu) or `.rpm` (Fedora, Bazzite); to run without installing: `PS4Upload-0.0.5-linux-x64.zip`; ARM: the `linux-arm64` files |\n| Android | `PS4Upload-0.0.5-android.apk` (older 32-bit phones: `PS4Upload-0.0.5-android-armv7.apk`) |\n| iPhone | `PS4Upload-0.0.5-ios-unsigned.ipa`, sideloaded with AltStore or SideStore (see the README) |\n| The PS4 helper on its own | `ps4upload-0.0.5.elf` (the app sends it for you) |\n| Engine only (advanced) | `ps4upload-engine-0.0.5-<system>`: not the app, it has no window |\n| RAR helper for the engine only | `ps4upload-unrar-0.0.5-<system>`: keep it next to the engine, renamed `ps4upload-unrar` (`.exe` on Windows) |\n\nThe Mac app is signed with the project's own certificate (not a paid Apple one, and not notarized), and the Windows files are not signed: see the [FAQ](https://github.com/phantomptr/ps4upload/blob/main/FAQ.md) for the first start on a Mac or on Windows. `SHA256SUMS` lists every file's checksum.\n\n\n- **A new look.** Back and Forward, a tab for each PS4 and search sit\n  above every screen, with reload, notifications and a light/dark switch. The sidebar shows the\n  PS4 you are using, folds its sections and can shrink to icons; a status line along the bottom\n  says what is running. Text and controls are a little larger, and there are two new themes,\n  Peach and OLED.\n- **Screens rearranged.** Home greets you, starts with Remote Play and shows the PS4's status on\n  the side. Files has a toolbar, drive buttons and a path bar. Games shows totals, filters and\n  covers, and remembers what you played recently. Install has a drop area. Connection, Settings,\n  About, Hardware, Payloads, Bug Report, Help, Thanks and Users have the new layout too.\n- **Activity & Logs.** Transfers, Activity and Logs are one screen with tabs. Old links still\n  open the right tab.\n- **Quieter updates.** A new version shows as a row at the top of Settings, a dot and a\n  notification, not a banner on every screen. Check for updates from the top bar, skip a\n  version, and see what's new once after updating.\n- **No accidental reloads.** In the desktop app, right-click Reload, Ctrl/Cmd+R and F5 no longer\n  restart the window and hide running work.\n\nThese changes were not tested on a PS4.\n\n",
+  "assets": [
+   {
+    "name": "altstore.json",
+    "size": 33439
+   },
+   {
+    "name": "latest.json",
+    "size": 14313
+   },
+   {
+    "name": "LICENSE",
+    "size": 35149
+   },
+   {
+    "name": "PS4Upload-0.0.5-android-armv7.apk",
+    "size": 24903436
+   },
+   {
+    "name": "PS4Upload-0.0.5-android.apk",
+    "size": 34529034
+   },
+   {
+    "name": "PS4Upload-0.0.5-ios-unsigned.ipa",
+    "size": 14205266
+   },
+   {
+    "name": "PS4Upload-0.0.5-linux-arm64.AppImage",
+    "size": 98454024
+   },
+   {
+    "name": "PS4Upload-0.0.5-linux-arm64.deb",
+    "size": 24292012
+   },
+   {
+    "name": "PS4Upload-0.0.5-linux-arm64.rpm",
+    "size": 24294317
+   },
+   {
+    "name": "PS4Upload-0.0.5-linux-arm64.zip",
+    "size": 97795763
+   },
+   {
+    "name": "PS4Upload-0.0.5-linux-x64.AppImage",
+    "size": 100030968
+   },
+   {
+    "name": "PS4Upload-0.0.5-linux-x64.deb",
+    "size": 23637334
+   },
+   {
+    "name": "PS4Upload-0.0.5-linux-x64.rpm",
+    "size": 23641013
+   },
+   {
+    "name": "PS4Upload-0.0.5-linux-x64.zip",
+    "size": 99358265
+   },
+   {
+    "name": "PS4Upload-0.0.5-mac-arm64.app.tar.gz",
+    "size": 21096957
+   },
+   {
+    "name": "PS4Upload-0.0.5-mac-arm64.dmg",
+    "size": 20457562
+   },
+   {
+    "name": "PS4Upload-0.0.5-mac-x64.app.tar.gz",
+    "size": 22332036
+   },
+   {
+    "name": "PS4Upload-0.0.5-mac-x64.dmg",
+    "size": 21888694
+   },
+   {
+    "name": "PS4Upload-0.0.5-win-arm64-setup.exe",
+    "size": 12476346
+   },
+   {
+    "name": "PS4Upload-0.0.5-win-arm64.zip",
+    "size": 19583561
+   },
+   {
+    "name": "PS4Upload-0.0.5-win-x64-setup.exe",
+    "size": 13960628
+   },
+   {
+    "name": "PS4Upload-0.0.5-win-x64.zip",
+    "size": 20651899
+   },
+   {
+    "name": "ps4upload-0.0.5.elf",
+    "size": 1862960
+   },
+   {
+    "name": "ps4upload-engine-0.0.5-linux-arm64",
+    "size": 41434080
+   },
+   {
+    "name": "ps4upload-engine-0.0.5-linux-x64",
+    "size": 44988376
+   },
+   {
+    "name": "ps4upload-engine-0.0.5-macos-arm64",
+    "size": 37349760
+   },
+   {
+    "name": "ps4upload-engine-0.0.5-macos-x64",
+    "size": 40774256
+   },
+   {
+    "name": "ps4upload-engine-0.0.5-windows-arm64.exe",
+    "size": 31424512
+   },
+   {
+    "name": "ps4upload-engine-0.0.5-windows-x64.exe",
+    "size": 36872704
+   },
+   {
+    "name": "ps4upload-unrar-0.0.5-linux-arm64",
+    "size": 919360
+   },
+   {
+    "name": "ps4upload-unrar-0.0.5-linux-x64",
+    "size": 1000312
+   },
+   {
+    "name": "ps4upload-unrar-0.0.5-macos-arm64",
+    "size": 864384
+   },
+   {
+    "name": "ps4upload-unrar-0.0.5-macos-x64",
+    "size": 873088
+   },
+   {
+    "name": "ps4upload-unrar-0.0.5-windows-arm64.exe",
+    "size": 504832
+   },
+   {
+    "name": "ps4upload-unrar-0.0.5-windows-x64.exe",
+    "size": 539136
+   },
+   {
+    "name": "SHA256SUMS",
+    "size": 3401
+   }
+  ]
+ },
+ {
+  "tag_name": "v0.0.4",
+  "prerelease": false,
+  "published_at": "2026-12-09T07:49:57Z",
+  "body": "| For | Download |\r\n|---|---|\r\n| Windows | `PS4Upload-0.0.4-win-x64-setup.exe` (ARM PCs: `PS4Upload-0.0.4-win-arm64-setup.exe`; to run without installing: `PS4Upload-0.0.4-win-x64.zip`) |\r\n| Mac | `PS4Upload-0.0.4-mac-arm64.dmg` (Apple silicon) or `PS4Upload-0.0.4-mac-x64.dmg` (Intel) |\r\n| Linux | `PS4Upload-0.0.4-linux-x64.AppImage`, `.deb` (Debian, Ubuntu) or `.rpm` (Fedora, Bazzite); to run without installing: `PS4Upload-0.0.4-linux-x64.zip`; ARM: the `linux-arm64` files |\r\n| Android | `PS4Upload-0.0.4-android.apk` (older 32-bit phones: `PS4Upload-0.0.4-android-armv7.apk`) |\r\n| iPhone | `PS4Upload-0.0.4-ios-unsigned.ipa`, sideloaded with AltStore or SideStore (see the README) |\r\n| The PS4 helper on its own | `ps4upload-0.0.4.elf` (the app sends it for you) |\r\n| Engine only (advanced) | `ps4upload-engine-0.0.4-<system>`: not the app, it has no window |\r\n| RAR helper for the engine only | `ps4upload-unrar-0.0.4-<system>`: keep it next to the engine, renamed `ps4upload-unrar` (`.exe` on Windows) |\r\n\r\nThe Mac app is signed with the project's own certificate (not a paid Apple one, and not notarized), and the Windows files are not signed: see the [FAQ](https://github.com/phantomptr/ps4upload/blob/main/FAQ.md) for the first start on a Mac or on Windows. `SHA256SUMS` lists every file's checksum.\r\n\r\n\r\n- **Remote Play and captures.** The video and capture cards have smaller corners so the picture\r\n  and capture details stay visible. Game and package artwork keeps its rectangular shape.\r\n- **Connecting a PS4.** Setup explains that the ELF loader should be running on TCP port 9021\r\n  before you send the helper.\r\n- **Updates in Settings.** The sidebar shows the app version under its name. Check for a new\r\n  version from the sidebar or More. The desktop app\r\n  verifies the download before installing it and waits for your work to finish. Pre-releases are\r\n  opt-in. Android can open its installer after downloading the update, iPhone links to the\r\n  matching download, and the web UI shows how to update Docker.\r\n\r\nThese changes were not tested on a PS4.\r\n\r\n",
+  "assets": [
+   {
+    "name": "altstore.json",
+    "size": 31803
+   },
+   {
+    "name": "latest.json",
+    "size": 13777
+   },
+   {
+    "name": "LICENSE",
+    "size": 35149
+   },
+   {
+    "name": "PS4Upload-0.0.4-android-armv7.apk",
+    "size": 24846092
+   },
+   {
+    "name": "PS4Upload-0.0.4-android.apk",
+    "size": 34471690
+   },
+   {
+    "name": "PS4Upload-0.0.4-ios-unsigned.ipa",
+    "size": 14152053
+   },
+   {
+    "name": "PS4Upload-0.0.4-linux-arm64.AppImage",
+    "size": 98388488
+   },
+   {
+    "name": "PS4Upload-0.0.4-linux-arm64.deb",
+    "size": 24230532
+   },
+   {
+    "name": "PS4Upload-0.0.4-linux-arm64.rpm",
+    "size": 24228775
+   },
+   {
+    "name": "PS4Upload-0.0.4-linux-arm64.zip",
+    "size": 97731890
+   },
+   {
+    "name": "PS4Upload-0.0.4-linux-x64.AppImage",
+    "size": 99965432
+   },
+   {
+    "name": "PS4Upload-0.0.4-linux-x64.deb",
+    "size": 23580204
+   },
+   {
+    "name": "PS4Upload-0.0.4-linux-x64.rpm",
+    "size": 23587827
+   },
+   {
+    "name": "PS4Upload-0.0.4-linux-x64.zip",
+    "size": 99295368
+   },
+   {
+    "name": "PS4Upload-0.0.4-mac-arm64.app.tar.gz",
+    "size": 21038703
+   },
+   {
+    "name": "PS4Upload-0.0.4-mac-arm64.dmg",
+    "size": 20398494
+   },
+   {
+    "name": "PS4Upload-0.0.4-mac-x64.app.tar.gz",
+    "size": 22273636
+   },
+   {
+    "name": "PS4Upload-0.0.4-mac-x64.dmg",
+    "size": 21826456
+   },
+   {
+    "name": "PS4Upload-0.0.4-win-arm64-setup.exe",
+    "size": 12423020
+   },
+   {
+    "name": "PS4Upload-0.0.4-win-arm64.zip",
+    "size": 19529180
+   },
+   {
+    "name": "PS4Upload-0.0.4-win-x64-setup.exe",
+    "size": 13903010
+   },
+   {
+    "name": "PS4Upload-0.0.4-win-x64.zip",
+    "size": 20594964
+   },
+   {
+    "name": "ps4upload-0.0.4.elf",
+    "size": 1862960
+   },
+   {
+    "name": "ps4upload-engine-0.0.4-linux-arm64",
+    "size": 41433272
+   },
+   {
+    "name": "ps4upload-engine-0.0.4-linux-x64",
+    "size": 44988944
+   },
+   {
+    "name": "ps4upload-engine-0.0.4-macos-arm64",
+    "size": 37350432
+   },
+   {
+    "name": "ps4upload-engine-0.0.4-macos-x64",
+    "size": 40758560
+   },
+   {
+    "name": "ps4upload-engine-0.0.4-windows-arm64.exe",
+    "size": 31423488
+   },
+   {
+    "name": "ps4upload-engine-0.0.4-windows-x64.exe",
+    "size": 36873728
+   },
+   {
+    "name": "ps4upload-unrar-0.0.4-linux-arm64",
+    "size": 919368
+   },
+   {
+    "name": "ps4upload-unrar-0.0.4-linux-x64",
+    "size": 1000328
+   },
+   {
+    "name": "ps4upload-unrar-0.0.4-macos-arm64",
+    "size": 864384
+   },
+   {
+    "name": "ps4upload-unrar-0.0.4-macos-x64",
+    "size": 873088
+   },
+   {
+    "name": "ps4upload-unrar-0.0.4-windows-arm64.exe",
+    "size": 504832
+   },
+   {
+    "name": "ps4upload-unrar-0.0.4-windows-x64.exe",
+    "size": 539136
+   },
+   {
+    "name": "SHA256SUMS",
+    "size": 3401
+   }
+  ]
+ },
+ {
+  "tag_name": "v0.0.3",
+  "prerelease": false,
+  "published_at": "2026-12-09T03:29:31Z",
+  "body": "| For | Download |\n|---|---|\n| Windows | `PS4Upload-0.0.3-win-x64-setup.exe` (ARM PCs: `PS4Upload-0.0.3-win-arm64-setup.exe`; to run without installing: `PS4Upload-0.0.3-win-x64.zip`) |\n| Mac | `PS4Upload-0.0.3-mac-arm64.dmg` (Apple silicon) or `PS4Upload-0.0.3-mac-x64.dmg` (Intel) |\n| Linux | `PS4Upload-0.0.3-linux-x64.AppImage`, `.deb` (Debian, Ubuntu) or `.rpm` (Fedora, Bazzite); to run without installing: `PS4Upload-0.0.3-linux-x64.zip`; ARM: the `linux-arm64` files |\n| Android | `PS4Upload-0.0.3-android.apk` (older 32-bit phones: `PS4Upload-0.0.3-android-armv7.apk`) |\n| iPhone | `PS4Upload-0.0.3-ios-unsigned.ipa`, sideloaded with AltStore or SideStore (see the README) |\n| The PS4 helper on its own | `ps4upload-0.0.3.elf` (the app sends it for you) |\n| Engine only (advanced) | `ps4upload-engine-0.0.3-<system>`: not the app, it has no window |\n| RAR helper for the engine only | `ps4upload-unrar-0.0.3-<system>`: keep it next to the engine, renamed `ps4upload-unrar` (`.exe` on Windows) |\n\nThe Mac app is signed with the project's own certificate (not a paid Apple one, and not notarized), and the Windows files are not signed: see the [FAQ](https://github.com/phantomptr/ps4upload/blob/main/FAQ.md) for the first start on a Mac or on Windows. `SHA256SUMS` lists every file's checksum.\n\n\n- **A clearer layout.** Games has On PS4, Collection and Library tabs, plus package tools in\n  Workshop. Files and captures make it easier to select several items and see transfer progress.\n  Remote Play has Go live, Settings has search, and phones group secondary screens under More.\n- **Safer save backups.** Backups use a new folder and refuse unsafe save names. Existing backups\n  are kept if a new backup picks the same timestamp. Not tested on a PS4 yet.\n- **A screen that breaks no longer takes the app with it.** If one screen hits a problem, a short\n  message with Try again shows in its place and the sidebar and other screens keep working. A\n  \"Skip to main content\" link is the first thing Tab reaches.\n- **Safer engine on your computer.** A web page can no longer reach the engine by pointing its\n  own name at your computer. The engine answers to its address, `localhost` and local names such\n  as `nas.local`; behind a reverse proxy on your own domain, add that name with\n  `PS4UPLOAD_ALLOW_HOST`. The app, the web UI by address, phones and Minion work as before.\n- **Fixes.** A failed process stop now stays on screen. Dialogs keep the keyboard inside them.\n  Switching PS4s no longer shows the old one's status for a moment. Remote Play has a Retry when\n  it could not read its state. Save backups leave no empty file for a missing half, and a backup\n  only goes back to its own game. Cleanup no longer offers an upload that is still running.\n  Payload downloads keep each release in its own folder. Not tried on a PS4 yet.\n- **Sign in to PlayStation Network offline, and a Remote Play setup list.** Users has a new card\n  for the user using the PS4: it downloads the sign-in payload's newest PS4 build, shows its\n  version, size and SHA-256, and refuses PS5 and old builds. Before anything is sent, the PS4\n  saves every setting and file the sign-in changes, and your computer keeps a copy; Undo sign-in\n  puts them back. Remote Play has a Set up list (also on Home) that ticks each step it can read\n  from the PS4: helper, user, activated, signed in, Remote Play turned on (ticked by hand), paired.\n  Not tried on a PS4 yet.\n- **Rename a user, change their picture, delete a user.** Users can rename a PS4 user (the new\n  name is checked after) and set their picture from an image on your computer: the app makes the\n  same picture files the PS4 already keeps for that user, at the same sizes, and copies the old\n  ones to your computer first, so Undo puts them back. Deleting a user removes them and their\n  saves; it is off until you turn it on in Settings › Experimental, never touches the user in\n  front or one signed in, and suggests a backup first. Adding a user is done on the PS4 (Switch\n  User › New User). If the PS4 lacks one of these, the app says so and changes nothing. Not tried\n  on a PS4 yet.\n- **More archives, and leaving files out.** Uploading an archive now also takes tar files\n  (`.tar`, `.tar.gz`, `.tar.xz`, `.tar.zst`, `.tar.bz2` and their short names) and `.zip` files\n  packed with zstd. A \"Leave out\" list skips files you don't want on the PS4 (`.DS_Store`,\n  `Thumbs.db` and the like by default; `!*.pkg` keeps only packages), and the check before you\n  start says how many were left out. Links inside a tar are left out too. Retry now continues\n  from what the PS4 already has for every kind of archive: a `.rar` starts again at the first\n  file the PS4 is missing. Not tried on a PS4 yet.\n- **Mac updates keep your folder access.** Mac releases can now be signed with PS4Upload's own\n  certificate, the same one every time, so after an update macOS no longer asks again for the\n  folders you allowed (it asks once more after the first update signed this way). macOS still\n  shows its first-open warning, as before. Windows releases can be signed too when that is set up.\n  Not tried on a signed release yet.\n- **Back up a PS4 before a reset.** Users has Back up this PS4: every user's saves, the users and\n  their account IDs, the PS4's settings, the home screen's lists and the users' system folders go\n  to your computer, with RESTORE.md, a checklist for putting things back by hand. Nothing on the\n  PS4 is changed, and nothing is written back by itself. Games has a check for installed games\n  that the home screen no longer shows (after Rebuild Database); it only reports them. Not tried\n  on a PS4 yet.\n- **Users and offline activation.** A new Users screen lists the PS4's local users and can\n  activate one offline: it gets an account ID (random, or one you type), which the PS4 needs for\n  Remote Play without PSN. The app saves the old values on your computer first and Undo puts them\n  back; a user that already has an account ID (maybe a PSN account's) is left alone unless you ask\n  to replace it, and every change is read back. Renaming, adding or removing users is not offered.\n  Not tried on a PS4 yet.\n- **Unpack a .zip on the PS4.** In Files, a .zip already on the PS4 has Unpack: the PS4 unpacks it\n  into a folder there itself, with progress and Stop. Every file name and the free space are\n  checked before anything is written, a name that would land outside the folder refuses the\n  whole archive, and each file is checked as it is written. Only .zip (not .7z or .rar, and not\n  password-protected ones). Not tried on a PS4 yet.\n- **Go live.** Stream what Remote Play shows straight to YouTube, Twitch, Kick, Facebook or a\n  server of your own, from the new Go live screen: add a site with its stream key, tick it, press\n  Go live. The PS4's picture is sent as it is; the first time, the app downloads a free helper\n  (ffmpeg) to convert the sound. Stream keys stay encrypted on your computer and are never shown\n  again. OBS can also show the stream: Go live gives the address for a Media Source. Not tried on a\n  PS4 yet.\n- **Remote Play: passcode, typing, controller setup.** When your PS4 user has a sign-in passcode,\n  Remote Play now asks you for it and sends it to the PS4 (it is not saved) instead of giving up.\n  When a game or the PS4 opens its on-screen keyboard, a text box shows over the picture: type,\n  then Enter to keep it. Controller setup lets you set the sticks' dead zone, choose what each\n  controller button sends, and use the mouse or trackpad on the picture as the touch pad. Save\n  picture keeps the stream's picture as a PNG, picture in picture shows it over other apps where\n  your system allows it, and the pairing screen lists your recent pairing tries. Not tried on a PS4\n  yet.\n- **Remote Play for assistants and scripts.** An AI assistant connected over MCP can see what\n  streams, start a stream when you ask for one, look at the picture, press controller buttons (on\n  top of yours, never in their place), wait for the picture to change, and type into the PS4's\n  keyboard. Stopping a stream asks you first. Not tried on a PS4 yet.\n- **TV mode.** A simple screen for a TV, a remote or a controller: your PS4 as one big card with\n  a big Remote Play button, then Install, Games, Files and Settings. The arrow keys (or a remote's\n  D-pad) move between buttons with a thick focus ring, Enter presses, Esc goes back. Turn it on in\n  Settings › This app › TV mode; \"Full app\" is one button away, and a bar there brings you back.\n  Not tried on a TV yet.\n- **Collection: every game you have, in one place.** A new screen shows each PS4 game from your\n  folders on this computer, your network sources (Network sources › Add folder to Collection) and\n  your PS4 as one card, with its updates and add-ons together, its picture (from the package or the\n  PS4, or looked up online once if you leave that on), and what the PS4 has of it: up to date, an\n  update to install, not installed, or only on the PS4. A game's page lists every copy and what to\n  do next: install the newest of what you have in one click (the game first, then its update and\n  add-ons), make one package of a game and its update, rename the files, or see a package's details.\n  Extra copies (the same package twice, or an older version of one you have newer) on this computer\n  can be found and moved to the trash, and the whole list saved as CSV or JSON. It starts from the\n  Library's folders. Not tried on a PS4 yet.\n- **NFS network sources.** Network sources can now be an NFS export on a NAS or a Linux server\n  (NFSv3; give the export and, if needed, a user and group ID like 1000:1000). Browse it, install\n  from it and scan it in Library like the other kinds. Not tried on a PS4 yet.\n- **Rename packages on a network source.** Library's Rename now also gives package files on a NAS\n  or server readable names, with the same patterns and preview. It only works on a source where\n  you turned on Allow renaming (off by default), and a file already there is never replaced. Not\n  tried on a real NAS yet.\n- **Find PS4s from an iPhone or iPad.** Find PS4s now also asks every address of your own home\n  network one by one, at a gentle pace, besides the usual network-wide call. iPhones and iPads\n  block that network-wide call for apps, so before this a PS4 was never found there; some Wi-Fi\n  routers block it too. The first time, your iPhone asks to allow Local Network access; if it was\n  turned off, the app says where to turn it on. You can still add a PS4 by its IP address. Not\n  tried on an iPhone with a PS4 yet.\n- **System notifications.** When an upload, download, install or send finishes or fails while the\n  app is in the background, your computer or phone shows a notification. In front, the in-app\n  message is enough, so you are not told twice. Settings › This app › Notifications turns it off;\n  your computer or phone may ask once to allow notifications. On a phone the app has to be still\n  running in the background for it to show.\n- **Fan.** Hardware has a Fan card: choose the temperature at which the PS4's fan speeds up, from\n  60 °C to 79 °C (the PS4's own setting), or go back to the PS4's own. A lower number makes the fan\n  louder and the PS4 cooler; the PS4 still protects itself from overheating. The PS4 forgets the\n  setting when it loses power, so the app sets it again whenever the helper starts. Not tried on a\n  PS4 yet.\n- **The PS4's kernel log and clock.** Logs has a PS4 kernel tab with the newest lines of the PS4\n  system's own log, and a bug report now includes them. Hardware's health list checks the PS4's\n  clock against your computer's and, when it is off by more than two minutes, says how to set it\n  on the PS4 (the app does not change the PS4's clock). Not tried on a PS4 yet.\n- **Find a setting in the registry.** Hardware can read the PS4's settings from its registry, and\n  after you change one setting on the PS4, show which keys changed. It only reads: nothing on the\n  PS4 is changed, and passwords, account IDs and keys show only as a short code. The same reads,\n  snapshots and comparisons are in the API and for AI assistants. Not tried on a PS4 yet.\n- **Stop an install, eject a USB drive.** An install the PS4 has accepted has Stop install on the\n  Install screen: the PS4 stops it and takes it off its download list (what it installed so far\n  is not kept). Hardware has Eject on each USB drive, so you can pull it out safely; a drive the\n  PS4 still uses is left alone. Not tried on a PS4 yet.\n- **Copy, move and permissions in Files.** Each file and folder has More: copy it or move it to a\n  new path on the PS4 (the PS4 does it itself, with progress and Stop; a move to another drive\n  deletes each file from the first drive only once its copy is safe), or set its permissions\n  (like 755). New text file writes a small text file in the folder you are in. Save data and the\n  helper's own folder are left alone. Not tried on a PS4 yet.\n- **Messages on the PS4's screen.** Logs has a Messages on the PS4 tab: send a short message that\n  the PS4 shows in its corner, and see the notifications the helper showed since it started\n  (pairing codes, finished installs), with Clear. When an install the PS4 accepted finishes or\n  fails, the PS4 now says so on its screen. Not tried on a PS4 yet.\n- **Processes.** A new screen lists what runs on the PS4: games, apps, payloads and, when you ask,\n  the PS4's own services, with their memory. You can stop a game, an app or a homebrew payload\n  after confirming; the PS4's own processes and the helper can't be stopped. The same screen\n  checks which of the ports that matter for homebrew and this app are in use (nothing is connected\n  to or sent). Not tried on a PS4 yet.\n- **PS4Upload Minion: the app in the PS4's own browser.** Turn on Settings › Minion and type the\n  address it shows into the PS4's Internet Browser: a page made for the controller to install\n  packages from your network servers, Library and Collection folders or a link (with the usual\n  checks first, onto the same queue the app shows, with pause, start again, move and remove), see\n  your Collection with Install next for what the PS4 is missing, see the PS4's drives, temperatures\n  and what is running, uninstall games, add cheats from your repositories, send downloaded\n  payloads, back up and put back saves, put the PS4 in rest mode or restart it, set the fan, eject\n  a USB drive and stop an install the PS4 accepted. It is off by default, only the PS4 you pick may\n  open it, and only these pages; anything that removes or replaces something asks first. What you\n  do there shows in the app's Activity. It speaks the app's 21 languages and works with the Docker\n  image on a NAS. Not tried on a PS4 yet.\n- **Upload an archive, extracted on the way.** In Files, pick a `.zip`, `.7z` or `.rar` (for a\n  multi-part `.rar`, its first part) and its files land already unpacked in the folder you are in,\n  with the archive's own folders. It is unpacked on your computer while it uploads, so the archive\n  itself never goes to the PS4. Before it starts you see how many files and how much space they\n  need, and whether that fits. A `.rar` with a password asks for it. An archive with a file that\n  would land outside the folder is refused before anything is sent. Progress, Stop and Retry (it\n  goes on from what the PS4 already has) work as for any upload. `.rar` works in the desktop app\n  and the Docker image, not on phones; password-protected `.zip` and `.7z` are not supported. Not\n  tried on a PS4 yet.\n- **Make packages.** A new screen, also reached from Library, makes a PS4 package your PS4's\n  installer takes: from a game folder (a dumped game), from a PS4 fake package, or from a game and\n  its update together, so one package installs the game already at the update's version. It\n  checks the two go together, says what the update replaces and adds, checks there is room, and\n  runs in the background with progress and Stop (it shows in Activity). The finished package is\n  read back in full before it gets its name, and a file already there is never replaced. Only\n  fake packages can be read, and the package is not compressed, so it can be bigger than the one\n  it came from. Not tried on a PS4 yet.\n- **More settings.** Settings has two tabs, This app and This PS4. New: make everything in the app\n  bigger or smaller, pin the screens you use most to the top of the sidebar and hide the ones you\n  don't need, keep the app running in the tray (the menu bar on a Mac) when its window is closed,\n  save your settings and saved PS4s to a file and restore them, and turn off the \"Updated to\"\n  note Home shows after an update. On This PS4 you can have the app put the PS4 in rest mode once\n  its uploads and installs have finished. Rest mode after the jobs and the tray are not tested on\n  a PS4 or on every system yet.\n- **Command palette and keyboard shortcuts.** Press Ctrl+K (⌘K on a Mac), or the search button at\n  the top of the sidebar, and type to open any screen, switch to another saved PS4, send the\n  helper, switch between light and dark, or pin a screen. Press ? to see every shortcut.\n- **Accessibility settings.** Less or no motion, high contrast, solid colours instead of frosted\n  glass, an easier-to-read font (Atkinson Hyperlegible or OpenDyslexic when one is installed on\n  the computer; none comes with the app), and a screen reader is told when an upload, install or\n  other job finishes or fails, even with the job messages turned off.\n- **Set up a PS4, step by step.** With no PS4 added yet the app opens on a short setup: confirm\n  the jailbreak and GoldHEN, pick the payload loader (9021, the ELF loader, or 9090, GoldHEN's\n  own), add the PS4, send the helper once and wait until it answers. Connection links to it any\n  time. Sending the helper now uses the loader port saved for that PS4 (on Payloads or in the\n  setup) everywhere in the app. Not tested on a PS4 yet.\n- **Experimental: launch and close games.** Settings › Experimental has a switch, off by default,\n  that shows Launch and Close on Games, each asking first. A launch once crashed the PS4's home\n  screen, and then the PS4 has to be restarted by hand: turn it on only if you accept that. The\n  AI assistant tools `games_launch` and `games_stop` work only while it is on, and an assistant\n  can't turn it on. Not tested on a PS4 since that crash.\n- **Payload catalog, sources and updates.** Payloads lists known PS4 payloads with links to their\n  projects. Add one (or any GitHub or Gitea repository) as a source to download its newest\n  release's PS4 file and send it, check all of them for updates in one click, and go back to the\n  version before if a new one misbehaves. Nothing is downloaded until you ask. Not tried on a PS4\n  yet.\n- **Find cheats online.** On Cheats, \"Look for my games\" lists the cheat files the community\n  repositories (GoldHEN's cheat repository and the HEN cheats collection) have for the games on\n  your PS4, the ones for your installed version first, and a search finds others by title ID or\n  name. Add puts one where GoldHEN reads it. Not tried on a PS4 yet.\n- **Install from a link.** Paste an http or https link to a .pkg on the Install screen: the PS4\n  downloads it straight from there. The usual checks before an install (space, firmware, already\n  installed) still run, reading only the package's size and first bytes. Not tried on a PS4 yet.\n- **Network sources.** Save your NAS or another computer (SMB, FTP, FTPS, SFTP or WebDAV) with\n  Test, and browse it in the app. A package on it installs on the PS4 straight from the source\n  (Stream & install reads it as the PS4 asks, nothing is copied first), Library can scan a folder\n  on it like one on this computer, and any file or folder on it can be sent to the PS4 (copied\n  here first, then uploaded). Passwords are stored encrypted on this computer and never shown or\n  logged. Not tried on a PS4 yet.\n- **Network check and speed test.** On Hardware, find out why uploads are slow: the app looks at\n  how this computer reaches the PS4 (cable, Wi-Fi, a VPN; a cable's speed) and how fast the PS4\n  answers, then measures the real speed both ways with a test file (it goes in /data/ps4upload on\n  the PS4 and is removed afterwards). It ends with plain advice, like using a cable or turning a\n  VPN off. Not tried on a PS4 yet.\n- **Scheduled tasks.** In Settings, have the engine do something at a time of day: back up a\n  PS4's changed saves, look for leftovers to clean up (nothing is deleted), put a PS4 in rest\n  mode (only when nothing is uploading or installing), or remind you of something. Every day,\n  on chosen days, or once. They run with no window open while the engine runs; a time missed\n  while it was off is shown, not run late. Each run shows in Activity. Not tried on a PS4 yet.\n- **Automatic save backups.** On Saves, turn on automatic backups for a PS4: the engine copies\n  the saves that changed to your computer every hour (or 15 minutes, 6 hours, a day) and when the\n  PS4 comes back on, with no window open needed, and keeps the last few versions of each game\n  (you choose how many and where). Versions shows a game's backups, newest first, and puts one\n  back. Saves of a game that is open wait for the next time. As before, a PS4 save backup goes\n  back only to the same PS4 and user. Not tried on a PS4 yet.\n- **One queue, kept by the engine.** Installs now wait in the engine's own queue for each PS4\n  instead of in the app window: the list stays after you restart the app or the engine, and the\n  desktop app, the web UI and an AI assistant all see and change the same one. Installs from a\n  link or a network source and archive uploads (for an AI assistant) queue the same way, and\n  \"rest mode after the jobs finish\" waits for the queue to be empty. Transfers shows\n  what waits on each PS4, with Move up, Pause, Resume and Remove; the queue waits while the\n  PS4's helper is not answering instead of failing everything. What the queue runs shows in\n  Activity with the same messages and system notifications as a job started in the app. AI\n  assistants get `queue_*` tools for it. Not tried on a PS4 yet.\n- **Upload controls.** On Transfers, pause an upload and resume it later from where it stopped,\n  or press Send now to run a waiting upload next: the one running pauses for it and goes on by\n  itself afterwards. Set a speed limit for uploads (MB/s) so the rest of your network stays\n  usable. An upload that stops moving for a minute says so, with what to check. Not tried on a\n  PS4 yet.\n- **Home.** Once a PS4 is added the app opens on Home: the PS4's name, model and firmware, whether\n  the helper runs (with Send or Update right there), free space on each drive, temperatures,\n  whether a game is open, what is running now, your last few Activity entries, and one-click ways\n  to Upload, Install, Games, Saves and Payloads. On a phone, Home takes Connection's place in the\n  bottom bar. Not tried on a PS4 yet.\n- **Search.** Find files and folders on the PS4 by name (or a pattern like `*.pkg`) under a folder\n  you pick, then open the result's folder in Files or download it. The search can be stopped, ends\n  after a minute or 500 results, and leaves out the PS4's system folders. It also finds an\n  installed game by its title or ID. Not tried on a PS4 yet.\n- **Hardware.** The PS4's CPU and SoC temperature now and as a graph of the last five minutes\n  while the screen is open, free space on each drive, and a health check: is the helper running,\n  does its version match the app, is there enough free space, is GoldHEN's folder there, and is a\n  loader port saved. Each problem says how to fix it, with a link. Not tried on a PS4 yet.\n- **Cleanup.** Looks through the PS4's data folder for leftovers you can remove: package files\n  (not needed once installed), unfinished uploads and empty folders, with their sizes. Pick what\n  goes and confirm. Installed games, updates, add-ons, save data, system files and the helper's\n  own folder are never offered or deleted. Not tried on a PS4 yet.\n- **Disk usage.** Pick the PS4's storage, its data folder or a USB drive and see which folders\n  take the space, largest first, and go into any of them. It runs in the background with Stop,\n  leaves system folders out and never follows links. Not tried on a PS4 yet.\n- **Screenshots & clips.** See the screenshots and video clips on the PS4 and on its USB drives,\n  sorted by game, with small pictures of the screenshots. Download one or many to your computer\n  or phone, and delete copies on a USB drive (the PS4's own copies are deleted in its Capture\n  Gallery). Not tried on a PS4 yet.\n- **Payloads.** Send a .elf or .bin file from your computer to the PS4's loader (port 9021, 9090\n  or another one, saved for each PS4). The files you send stay in a list, so after each PS4\n  start you can send them again in one click. Not tested on a PS4 yet.\n- **FAQ in the app**, in every language, with a search.\n- **What's new** has its own screen and says when a newer version is out on GitHub, with a link to\n  its release page.\n- **More downloads.** Windows on ARM PCs (`win-arm64` installer and no-install `.zip`), a Linux\n  `.rpm` (Fedora, Bazzite) and a Linux no-install `.zip` whose `PS4Upload.sh` starts the app\n  without FUSE and fixes a window that opens white. Not tried on those systems yet.\n- **Updates from inside the app** on Mac, Windows and Linux: What's new › Install the update\n  downloads the new version, checks that PS4Upload signed it, installs it and restarts the app.\n  It offers only releases marked as the latest. Phones still update from the release page. Not\n  tried end to end yet: the first release with it is the first one it can update to.\n- **Docker and a web UI.** Run PS4Upload on a Linux server and use it from a browser on your\n  network: two images for amd64 and arm64, `ghcr.io/phantomptr/ps4upload-engine-webui` (with the\n  web UI) and `ghcr.io/phantomptr/ps4upload-engine` (the engine alone), and a ready\n  `engine/compose.yaml`. Only the computers you list may use it. See \"Docker / web UI\" in the\n  README. Not tested with a PS4 yet.\n- **Android and iPhone apps.** Each release can carry an Android app (`.apk`) and an iPhone app\n  (`.ipa`, sideloaded with AltStore or SideStore). They do their work on the phone itself, no\n  computer needed. Not tested on a phone with a PS4 yet.\n- **Activity.** A history of your uploads, downloads, installs, helper and payload sends,\n  uninstalls and save backups and restores: how each ended, its size, when, and on which PS4,\n  with filters and Clear. The last 100 stay on the device after a restart. Jobs running now show\n  under the sidebar (on a phone, as a pill above the bottom bar), with Stop for uploads and\n  downloads. Not tested on a PS4 yet.\n- **Messages when a job ends.** A short message in the app when an upload, download, install or\n  helper or payload send finishes or fails, with a link to Activity. Turn them off in Settings.\n- **Light theme and a start folder.** Settings has a theme (dark, light, or the same as your\n  device) and a start folder on the PS4: Files opens there, so uploads go there unless you open\n  another folder.\n- **Errors in plain words.** When something fails, every screen now says what happened and what to\n  do next (for example \"The helper isn't running on this PS4. Send it from the Connection\n  screen.\"), with the PS4's code on a details line below. Install errors you are likely to meet\n  are named: already installed, not enough space, the game missing for an update or add-on, and a\n  damaged package. Not tested on a PS4 yet.\n- **Files from the phone's file picker** now work in the phone apps for uploads, .pkg installs,\n  cheats and payloads. The app copies each picked file into itself first (so the phone needs that\n  much free space) and removes the copy when the job is over. Not tested on a phone with a PS4 yet.\n- **Use PS4Upload from an AI assistant.** The engine has an MCP server built in\n  (`http://127.0.0.1:19123/mcp`), so Claude, Cursor, Codex, Gemini CLI and other MCP clients can\n  list and move files, upload, install packages, back up saves and more on your PS4. Tools that\n  can lose something are marked so the assistant asks you first, and a switch lets assistants only\n  look. **MCP & API** in the sidebar has the setup commands, the tool list and every route of the\n  engine's API, which is now also described at `/api/openapi.json`. See \"Use with an AI assistant\n  (MCP)\" in the README. Not tested with an assistant on a PS4 yet.\n- **Remote Play (in progress).** A Remote Play screen: pair once with the number from the PS4's\n  Add Device screen, then play the PS4 in the app with its picture and sound, using a controller\n  connected to the computer or the keyboard, in a window or full screen (720p, or 1080p on a PS4\n  Pro). Wake a PS4 in rest mode from the app. Not tried on a PS4 yet.\n- **Package details.** Details on a package in Library or Install shows what it is before you\n  install it: its icon, title, Title ID, content ID, version, type (game, update, add-on), size\n  and the firmware it needs. It warns when your PS4's firmware is older than that, and when an\n  update or add-on's game isn't installed on the PS4. Library also shows a game's icon from its\n  package. Not tested on a PS4 yet.\n- **Rename package files.** Rename files in Library gives the packages shown readable file names\n  made from what each package says, like `Resident Evil 2 [CUSA33878] [v01.00] [Game].pkg`. Pick\n  one of a few patterns or type your own, check the preview, untick any you want to keep, then\n  rename. Only the file name changes; a file already there is never replaced, and packages in the\n  install list keep their names until they're installed.\n- **Checks before installing.** Packages you add in Install or Library are first checked against\n  the PS4: enough free space for the whole list, firmware new enough, not already installed in\n  this or a newer version, and the game there for an update or add-on. When something isn't\n  right you see what and can add them all anyway, only the ones without problems, or none. Not\n  tested on a PS4 yet.\n\n",
+  "assets": [
+   {
+    "name": "altstore.json",
+    "size": 30703
+   },
+   {
+    "name": "latest.json",
+    "size": 42339
+   },
+   {
+    "name": "LICENSE",
+    "size": 35149
+   },
+   {
+    "name": "PS4Upload-0.0.3-android-armv7.apk",
+    "size": 24796940
+   },
+   {
+    "name": "PS4Upload-0.0.3-android.apk",
+    "size": 34410250
+   },
+   {
+    "name": "PS4Upload-0.0.3-ios-unsigned.ipa",
+    "size": 14133650
+   },
+   {
+    "name": "PS4Upload-0.0.3-linux-arm64.AppImage",
+    "size": 98396680
+   },
+   {
+    "name": "PS4Upload-0.0.3-linux-arm64.deb",
+    "size": 24217914
+   },
+   {
+    "name": "PS4Upload-0.0.3-linux-arm64.rpm",
+    "size": 24214685
+   },
+   {
+    "name": "PS4Upload-0.0.3-linux-arm64.zip",
+    "size": 97739612
+   },
+   {
+    "name": "PS4Upload-0.0.3-linux-x64.AppImage",
+    "size": 99944952
+   },
+   {
+    "name": "PS4Upload-0.0.3-linux-x64.deb",
+    "size": 23563032
+   },
+   {
+    "name": "PS4Upload-0.0.3-linux-x64.rpm",
+    "size": 23568710
+   },
+   {
+    "name": "PS4Upload-0.0.3-linux-x64.zip",
+    "size": 99280582
+   },
+   {
+    "name": "PS4Upload-0.0.3-mac-arm64.app.tar.gz",
+    "size": 21028986
+   },
+   {
+    "name": "PS4Upload-0.0.3-mac-arm64.dmg",
+    "size": 20386991
+   },
+   {
+    "name": "PS4Upload-0.0.3-mac-x64.app.tar.gz",
+    "size": 22246090
+   },
+   {
+    "name": "PS4Upload-0.0.3-mac-x64.dmg",
+    "size": 21804313
+   },
+   {
+    "name": "PS4Upload-0.0.3-win-arm64-setup.exe",
+    "size": 12432402
+   },
+   {
+    "name": "PS4Upload-0.0.3-win-arm64.zip",
+    "size": 19547438
+   },
+   {
+    "name": "PS4Upload-0.0.3-win-x64-setup.exe",
+    "size": 13909349
+   },
+   {
+    "name": "PS4Upload-0.0.3-win-x64.zip",
+    "size": 20618266
+   },
+   {
+    "name": "ps4upload-0.0.3.elf",
+    "size": 1862960
+   },
+   {
+    "name": "ps4upload-engine-0.0.3-linux-arm64",
+    "size": 41429520
+   },
+   {
+    "name": "ps4upload-engine-0.0.3-linux-x64",
+    "size": 45021808
+   },
+   {
+    "name": "ps4upload-engine-0.0.3-macos-arm64",
+    "size": 37358640
+   },
+   {
+    "name": "ps4upload-engine-0.0.3-macos-x64",
+    "size": 40767280
+   },
+   {
+    "name": "ps4upload-engine-0.0.3-windows-arm64.exe",
+    "size": 31488000
+   },
+   {
+    "name": "ps4upload-engine-0.0.3-windows-x64.exe",
+    "size": 37016064
+   },
+   {
+    "name": "ps4upload-unrar-0.0.3-linux-arm64",
+    "size": 919352
+   },
+   {
+    "name": "ps4upload-unrar-0.0.3-linux-x64",
+    "size": 1000304
+   },
+   {
+    "name": "ps4upload-unrar-0.0.3-macos-arm64",
+    "size": 864384
+   },
+   {
+    "name": "ps4upload-unrar-0.0.3-macos-x64",
+    "size": 873088
+   },
+   {
+    "name": "ps4upload-unrar-0.0.3-windows-arm64.exe",
+    "size": 504832
+   },
+   {
+    "name": "ps4upload-unrar-0.0.3-windows-x64.exe",
+    "size": 539136
+   },
+   {
+    "name": "SHA256SUMS",
+    "size": 3401
+   }
+  ]
+ },
+ {
+  "tag_name": "v0.0.2",
+  "prerelease": true,
+  "published_at": "2026-12-08T12:59:27Z",
+  "body": "| For | Download |\n|---|---|\n| Windows | `PS4Upload-0.0.2-win-x64-setup.exe` (no install: `PS4Upload-0.0.2-win-x64.zip`) |\n| Mac | `PS4Upload-0.0.2-mac-arm64.dmg` (Apple silicon) or `PS4Upload-0.0.2-mac-x64.dmg` (Intel) |\n| Linux | `PS4Upload-0.0.2-linux-x64.AppImage` or `.deb` (Debian, Ubuntu); ARM: the `linux-arm64` files |\n| The PS4 helper on its own | `ps4upload-0.0.2.elf` (the app sends it for you) |\n| Engine only (advanced) | `ps4upload-engine-0.0.2-<system>`: not the app, it has no window |\n\nThe apps are not code-signed: see the [FAQ](https://github.com/phantomptr/ps4upload/blob/main/FAQ.md) for the first start on a Mac or on Windows. `SHA256SUMS` lists every file's checksum.\n\n\nTested on a PS4 Pro with firmware 9.00 (GoldHEN, the ELF loader on port 9021). Other models and\nfirmware are not tested yet.\n\n- **Uploads to the PS4.** Files and folders, with resume after a stop and a check that every byte\n  arrived (about 35–40 MB/s on a wired PS4 Pro).\n- **Files.** Browse the PS4, make, rename and delete folders, download files.\n- **Install.** Pick or drop .pkg files: the PS4 downloads each one straight from your computer\n  and installs it (a 5 GB game took about a minute and a half), one after another. A .pkg already\n  on the PS4 can be installed from Files. \"Already installed\" offers to uninstall and install again.\n- **Games.** Everything installed, with icons, versions, sizes and add-ons; uninstall a game (save\n  data stays). Starting games from the app is not available yet.\n- **Connection.** Finds PS4s on your network, sends the helper and updates it, and shows each\n  PS4's model, firmware and free space (internal and USB drives). First steps for a new user.\n- **Logs and bug reports.** A Logs screen with the app's and the PS4 helper's logs. A bug report\n  includes the PS4's logs, read over FTP when the helper does not answer.\n- **About.** Versions, links and what's new.\n- **Saves and temperatures.** A Saves screen lists the games with save data and backs up one game\n  or all of them to a folder on your computer, copied as they are (they go back to the same PS4\n  and user). Connection and About show the PS4's CPU and SoC temperatures.\n  Tested on a PS4 Pro.\n- **Cheats.** A Cheats screen shows which of your games have GoldHEN cheat or patch files, and\n  whether a cheat is for the version you have installed. Pick or drop .json, .shn, .mc4 or .xml\n  files to add them; a name GoldHEN would not read is explained. GoldHEN turns them on from its\n  own in-game menu. Tested on a PS4 Pro.\n- **Restore saves** from a backup: a copy of the PS4's saves is kept first, so a restore can be\n  undone. Tested on a PS4 Pro.\n- **Library.** Choose folders of .pkg files on your computer and see them by game, with what each\n  one is (game, update, add-on), its version and whether the PS4 has it, has an older version, or\n  is missing its game. Install one package, every newer update, or everything not on the PS4. Tested on a PS4 Pro.\n- **Thanks screen and ways to support the project.**\n\n",
+  "assets": [
+   {
+    "name": "LICENSE",
+    "size": 35149
+   },
+   {
+    "name": "PS4Upload-0.0.2-linux-arm64.AppImage",
+    "size": 19048968
+   },
+   {
+    "name": "PS4Upload-0.0.2-linux-arm64.deb",
+    "size": 9336960
+   },
+   {
+    "name": "PS4Upload-0.0.2-linux-x64.AppImage",
+    "size": 86804984
+   },
+   {
+    "name": "PS4Upload-0.0.2-linux-x64.deb",
+    "size": 8864260
+   },
+   {
+    "name": "PS4Upload-0.0.2-mac-arm64.dmg",
+    "size": 7685706
+   },
+   {
+    "name": "PS4Upload-0.0.2-mac-x64.dmg",
+    "size": 8054588
+   },
+   {
+    "name": "PS4Upload-0.0.2-win-x64-setup.exe",
+    "size": 5255724
+   },
+   {
+    "name": "PS4Upload-0.0.2-win-x64.zip",
+    "size": 7262625
+   },
+   {
+    "name": "ps4upload-0.0.2.elf",
+    "size": 1673928
+   },
+   {
+    "name": "ps4upload-engine-0.0.2-linux-arm64",
+    "size": 11255816
+   },
+   {
+    "name": "ps4upload-engine-0.0.2-linux-x64",
+    "size": 11833424
+   },
+   {
+    "name": "ps4upload-engine-0.0.2-macos-arm64",
+    "size": 10281216
+   },
+   {
+    "name": "ps4upload-engine-0.0.2-macos-x64",
+    "size": 10557664
+   },
+   {
+    "name": "ps4upload-engine-0.0.2-windows-x64.exe",
+    "size": 9859072
+   },
+   {
+    "name": "SHA256SUMS",
+    "size": 1447
+   }
+  ]
+ }
+]

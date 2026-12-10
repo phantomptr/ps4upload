@@ -589,6 +589,12 @@ fn handle_text(method: u16, body: &[u8], state: &Mutex<NodeState>) -> Option<Rpc
                 _ => text(json!({ "ok": false, "err": "bad_request" })),
             }
         }
+        // No game runs on the stand-in (a save restore checks this first).
+        gen::METHOD_APP_LIFECYCLE => match b["op"].as_str() {
+            Some("running") => text(json!({ "ok": true, "running": false, "app_id": 0 })),
+            Some("stop") => text(json!({ "ok": true, "stopped": false })),
+            _ => text(json!({ "ok": false, "err": "bad_request" })),
+        },
         gen::METHOD_LOG_SYSLOG => ok(b"<118>kernel: one\n<118>kernel: two\n".to_vec()),
         gen::METHOD_LOG_KLOG => err(gen::ERR_BUSY, "klog_busy"),
         gen::METHOD_TIME_GET => {

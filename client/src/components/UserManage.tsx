@@ -21,6 +21,7 @@ import { errorText } from "../lib/errorText";
 import { errorWords, useActivity } from "../state/activity";
 import { useExperimental } from "../state/experimental";
 import { useTr } from "../state/lang";
+import { formatDate } from "../lib/formatDate";
 
 const fieldClass =
   "min-h-10 w-full rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm placeholder:text-[var(--color-muted)]";
@@ -274,7 +275,7 @@ export function AvatarBackups({ addr, users, reloadKey }: { addr: string; users:
         {list.map((b) => (
           <li key={b.name} className="flex flex-wrap items-center gap-3 py-2">
             <p className="min-w-0 flex-1">
-              {nameOf(b.userId)} · {b.takenUnixMs > 0 ? new Date(b.takenUnixMs).toLocaleString() : ""}
+              {nameOf(b.userId)} · {b.takenUnixMs > 0 ? formatDate(b.takenUnixMs) : ""}
             </p>
             <Button variant="ghost" onClick={() => setAsk(b)}>
               <Undo2 className="h-4 w-4" aria-hidden />

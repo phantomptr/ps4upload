@@ -2761,6 +2761,19 @@ const de: Translations = {
   whats_new_since: "Neu seit v{version}",
   whats_new_full_changelog: "Vollständiges Änderungsprotokoll auf GitHub",
   whats_new_view_github: "Auf GitHub ansehen",
+  notif_new: "Neu",
+  notif_open: "Öffnen",
+  notif_report: "Fehler melden",
+  notif_remove: "Entfernen",
+  notif_see_all_count: "Alle {count} anzeigen",
+  notif_helper_newer_title: "Der PS4-Helfer ist neuer als diese App",
+  notif_keep_days: "Mitteilungen behalten (Tage)",
+  notif_keep_days_hint: "Von 0 bis {max}. Ältere werden beim Start der App und alle 6 Stunden entfernt. 0 behält alle.",
+  engine_restart: "Engine neu starten",
+  engine_restart_failed: "Die Engine ist nicht gestartet: {error}",
+  engine_down_body_restart: "Bis sie antwortet, erreicht nichts die PS4. Drücke Engine neu starten. Antwortet sie dann noch nicht, schließe PS4Upload und öffne es wieder; passiert das öfter, sag uns auf GitHub oder Discord Bescheid.",
+  update_skipped_line: "Du hast v{version} übersprungen.",
+  update_unskip: "Wieder anbieten",
 };
 
 export default de;
