@@ -1357,7 +1357,15 @@ async fn discover(State(st): State<AppState>, Query(q): Query<DiscoverQuery>) ->
                 .collect(),
         ),
         None => {
-            let nets = ps4upload_core::ddp::sweep_nets(&extra);
+            let nets = if room_env::in_container() {
+                room_env::container_nets(
+                    &ps4upload_core::ddp::local_private_ipv4s(),
+                    &extra,
+                    |name| std::env::var(name).ok(),
+                )
+            } else {
+                ps4upload_core::ddp::sweep_nets(&extra)
+            };
             let hosts = find_helper::hosts_of(&nets);
             (nets, hosts)
         }

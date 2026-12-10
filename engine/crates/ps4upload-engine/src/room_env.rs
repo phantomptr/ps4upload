@@ -3,7 +3,7 @@
 //! routes, the hub's state types, and a few files and limits. Parts of PS5Upload's engine that
 //! PS4Upload does not have answer here with what is true on a PS4.
 
-use std::net::IpAddr;
+use std::net::{IpAddr, Ipv4Addr};
 use std::path::Path;
 use std::sync::OnceLock;
 
@@ -278,6 +278,32 @@ pub(crate) fn in_container() -> bool {
     Path::new("/.dockerenv").exists()
 }
 
+/// The /24 networks to look for PS4s on from a container: the home network, as the settings name
+/// it (the address PS4s are given, and who may use the engine), then this container's own
+/// addresses, Docker's bridges left out. There is no PS4 on those, and under Docker Desktop
+/// nothing else is on the list.
+pub(crate) fn container_nets(
+    own: &[Ipv4Addr],
+    asked: &[[u8; 3]],
+    env: impl Fn(&str) -> Option<String>,
+) -> Vec<[u8; 3]> {
+    let mut named = asked.to_vec();
+    for name in ["PS4UPLOAD_PKG_HOST_IP", "PS4UPLOAD_ALLOW_IP"] {
+        named.extend(
+            env(name)
+                .unwrap_or_default()
+                .split(',')
+                .filter_map(|one| ps4upload_core::ddp::parse_subnet(one).ok()),
+        );
+    }
+    let own: Vec<Ipv4Addr> = own
+        .iter()
+        .copied()
+        .filter(|ip| !is_container_bridge_ip(IpAddr::V4(*ip)))
+        .collect();
+    ps4upload_core::ddp::nets_to_sweep(&own, &named)
+}
+
 /// An address only the container (or Docker Desktop's virtual machine) has: Docker's bridges
 /// (172.16.0.0/12), Podman's (10.88.0.0/16), Docker Desktop's VM (192.168.65.0/24).
 pub(crate) fn is_container_bridge_ip(ip: IpAddr) -> bool {
@@ -430,4 +456,28 @@ pub(crate) fn host_not_local() -> Response {
         "This works only from the computer the engine runs on, addressed as localhost or \
          127.0.0.1",
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_container_looks_on_the_home_network() {
+        let env = |name: &str| match name {
+            "PS4UPLOAD_PKG_HOST_IP" => Some("192.168.86.199".to_string()),
+            "PS4UPLOAD_ALLOW_IP" => {
+                Some("192.168.0.0/24, 192.168.86.0/24,100.64.0.0/10,10.0.0.0/8".to_string())
+            }
+            _ => None,
+        };
+        let docker = [[192, 168, 65, 3], [172, 17, 0, 1], [172, 20, 0, 1]].map(Ipv4Addr::from);
+        assert_eq!(
+            container_nets(&docker, &[], env),
+            [[192, 168, 86], [192, 168, 0]]
+        );
+        // On a Linux server, its own address on the home network is enough.
+        let server = [[172, 17, 0, 1], [192, 168, 1, 5]].map(Ipv4Addr::from);
+        assert_eq!(container_nets(&server, &[], |_| None), [[192, 168, 1]]);
+    }
 }

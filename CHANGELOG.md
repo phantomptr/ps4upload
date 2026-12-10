@@ -35,6 +35,9 @@ Nothing here has been tried on a PS4 or a phone yet, unless it says so.
 - **Saves** are backed up when you close a game (with automatic backups on). Name a backup to keep
   it, delete one, put back one from your server, search, and filter by user.
 - **Games check** finds broken games and leftovers. Install has a history.
+- **Docker** finds PS4s on your home network: it only looked on Docker's own, and took so long that
+  the search failed. Needs `PS4UPLOAD_ALLOW_IP` or `PS4UPLOAD_PKG_HOST_IP` to name that network
+  when Docker runs on a Mac or Windows.
 - **Web UI.** Browsers of one server share the PS4 list, the sidebar and settings, and Copy works
   over http.
 - **The app** starts even when another program uses its port, restarts its engine if it stops, and
