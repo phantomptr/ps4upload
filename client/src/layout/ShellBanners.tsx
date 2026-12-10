@@ -10,7 +10,7 @@ import { Button } from "../components/Button";
 import { Callout } from "../components/Callout";
 import { logAction } from "../lib/appLog";
 import { isDesktopApp } from "../lib/desktop";
-import { errorText } from "../lib/errorText";
+import { helperSendError } from "../lib/errorText";
 import { usePayloadsStore } from "../lib/payloads";
 import { dismissHelperPrompt, engineVerdict, helperDismissedFor, helperPromptShows, type EngineView } from "../lib/shellBanners";
 import { isPhoneApp } from "../lib/pickedFiles";
@@ -242,7 +242,7 @@ export function HelperUpdatePrompt({ engineVersion }: { engineVersion: string })
       // The new helper needs a few seconds to start before it answers.
       setTimeout(() => void read(), 5000);
     } catch (e) {
-      setResult({ ok: false, text: errorText(tr, e) });
+      setResult({ ok: false, text: helperSendError(tr, e) });
     } finally {
       setSending(false);
     }

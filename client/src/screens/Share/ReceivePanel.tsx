@@ -19,7 +19,7 @@ import {
 } from "../../api/share";
 import { Button, Spinner, useConfirm } from "../../components";
 import { ProgressBar } from "../../components/ProgressBar";
-import { isDesktopApp, showInFolder } from "../../lib/desktop";
+import { canShowInFolder, showInFolder } from "../../lib/desktop";
 import { errorText } from "../../lib/errorText";
 import { formatBytes } from "../../lib/format";
 import { errorWords, followTransfers, useActivity } from "../../state/activity";
@@ -42,6 +42,8 @@ export function ReceivePanel({ pending, onEnded }: { pending?: { link: string; n
   const [id, setId] = useState<string | null>(null);
   const [view, setView] = useState<ReceiveView | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // The engine forgot the receive that was running (see the poll below).
+  const [gone, setGone] = useState(false);
   const [busy, setBusy] = useState(false);
   // A new link handed over while this panel shows goes into the form (not over a running receive).
   // One that arrives during a receive waits, and fills the form when that receive is closed.
@@ -67,7 +69,14 @@ export function ReceivePanel({ pending, onEnded }: { pending?: { link: string; n
     const read = () =>
       receiveGet(id)
         .then((v) => on && setView(v))
-        .catch(() => {});
+        .catch((e: unknown) => {
+          // The engine no longer knows this receive (it was restarted): asking again would show
+          // "Connecting…" or the last figures for good. Back to the form, with the link and why.
+          if (!on || !(e instanceof EngineError) || e.status !== 404) return;
+          setId(null);
+          setView(null);
+          setGone(true);
+        });
     void read();
     const t = setInterval(read, POLL_MS);
     return () => {
@@ -79,6 +88,7 @@ export function ReceivePanel({ pending, onEnded }: { pending?: { link: string; n
   const open = async () => {
     setBusy(true);
     setError(null);
+    setGone(false);
     saveShareName(name);
     try {
       setView(null);
@@ -130,9 +140,9 @@ export function ReceivePanel({ pending, onEnded }: { pending?: { link: string; n
             />
           </label>
           <NameField value={name} onChange={setName} testId="receive-name" />
-          {error && (
-            <p className="text-sm text-[var(--color-bad)]" data-testid="receive-error">
-              {error}
+          {(error || gone) && (
+            <p role="alert" className="text-sm text-[var(--color-bad)]" data-testid="receive-error">
+              {error || tr("receive_gone")}
             </p>
           )}
           <div className="flex justify-end border-t border-[var(--color-border)] pt-4">
@@ -339,7 +349,7 @@ function ReceiveFlowOpen({ view, addr, onDone, onView }: ReceiveFlowProps) {
           })}
         </div>
         <div className="flex flex-wrap justify-end gap-2 border-t border-[var(--color-border)] pt-4">
-          {view.dest && isDesktopApp() && (
+          {view.dest && canShowInFolder() && (
             <Button leftIcon={<FolderOpen size={14} aria-hidden />} onClick={() => void showInFolder(view.dest ?? "").catch(() => undefined)}>
               {tr("show_in_folder")}
             </Button>

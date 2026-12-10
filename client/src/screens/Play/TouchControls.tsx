@@ -1,33 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Menu } from "lucide-react";
 
-import { IDLE_PAD, PadButton, touchAt, type PadState, type RemotePlayStream } from "../../lib/remotePlayStream";
-import { gamepadsOf } from "../../lib/nativePad";
+import { IDLE_PAD, PadButton, touchAt, type PadState } from "../../lib/remotePlayStream";
 import { useTr } from "../../state/lang";
-import type { RpPrefs } from "../../state/remotePlay";
 import { rpInput } from "../../state/rpInput";
-import { controllerScale, deckIsShort, stickDoubleTap, thumbOffset, touchOpacity } from "./touchLook";
-
-/** True when the on-screen controller should show: set on, or (auto) a touch screen with no
- *  controller connected. A controller connecting hides it, as PS Remote Play does. */
-export function useTouchFirst(mode: RpPrefs["touchControls"]): boolean {
-  const coarse = () => typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)").matches;
-  const padConnected = () =>
-    typeof navigator !== "undefined" && gamepadsOf(navigator).some((g) => !!g?.connected);
-  const [state, setState] = useState(() => ({ coarse: coarse(), pad: padConnected() }));
-  useEffect(() => {
-    const update = () => setState({ coarse: coarse(), pad: padConnected() });
-    window.addEventListener("gamepadconnected", update);
-    window.addEventListener("gamepaddisconnected", update);
-    return () => {
-      window.removeEventListener("gamepadconnected", update);
-      window.removeEventListener("gamepaddisconnected", update);
-    };
-  }, []);
-  if (mode === "on") return true;
-  if (mode === "off") return false;
-  return state.coarse && !state.pad;
-}
+import { controllerScale, deckIsShort, stickDoubleTap, thumbOffset, touchOpacity, type TouchSize } from "./touchLook";
 
 /** The middle of the part of the screen clear of the system's insets: with an iPhone Duo's column
  *  of system icons on one side, that isn't the middle of the screen. */
@@ -70,10 +47,10 @@ export function TouchControls({
   onMenu,
 }: {
   /** What the presses go to: the stream, or a phone's link to another device's stream. */
-  stream: Pick<RemotePlayStream, "sendPad"> | null;
+  stream: { sendPad(): void } | null;
   layout?: TouchLayout;
   opacity?: number;
-  size?: RpPrefs["touchSize"];
+  size?: TouchSize;
   deckTop?: string;
   /** Given: a small menu button bottom middle (full screen, where the page has no bar). */
   onMenu?: () => void;

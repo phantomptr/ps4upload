@@ -7,7 +7,7 @@
 import { Download, ExternalLink, Loader2, RefreshCw, Sparkles } from "lucide-react";
 import { installingUpdate, useAppUpdates, updateWaiting } from "../../state/appUpdates";
 import { canInstallUpdates } from "../../lib/appUpdate";
-import { openExternal } from "../../lib/desktop";
+import { openLink } from "../../lib/webLink";
 import { useTr } from "../../state/lang";
 
 const ROW_CLASS =
@@ -48,7 +48,7 @@ export function UpdateRow() {
           <span className="text-[var(--color-muted)]" data-testid="update-on-quit"> · {tr("update_install_on_quit_armed", { version })}</span>
         )}
       </span>
-      <button type="button" className={QUIET} onClick={() => void openExternal(releasePageUrl(version))}>
+      <button type="button" className={QUIET} onClick={() => void openLink(releasePageUrl(version))}>
         {tr("update_toast_details")}
       </button>
       {canInstall ? (
@@ -63,7 +63,7 @@ export function UpdateRow() {
               : tr("update_install_restart")}
         </button>
       ) : (
-        <button type="button" onClick={() => void openExternal(releasePageUrl(version))} className={PRIMARY}>
+        <button type="button" onClick={() => void openLink(releasePageUrl(version))} className={PRIMARY}>
           <ExternalLink size={13} aria-hidden />
           {tr("update_download_page")}
         </button>

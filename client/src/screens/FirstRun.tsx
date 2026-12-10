@@ -2,12 +2,12 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import { Link } from "react-router";
 import clsx from "clsx";
 import { CheckCircle2, Loader2, Plus, RefreshCw, Search, Send } from "lucide-react";
-import { discoverConsoles, EngineError, getConsoleStatus, sendHelper, type FoundConsole } from "../api/engine";
+import { discoverConsoles, getConsoleStatus, sendHelper, type FoundConsole } from "../api/engine";
 import { Button } from "../components/Button";
 import { Card, PageHeader, StatusDot } from "../components/Card";
 import { logAction } from "../lib/appLog";
 import { checkConsoleAddress } from "../lib/consoleAddress";
-import { errorText, withDetails } from "../lib/errorText";
+import { errorText, helperSendError } from "../lib/errorText";
 import { ELF_LOADER_PORT, GOLDHEN_PORT, usePayloadsStore } from "../lib/payloads";
 import { firstRunStep, type FirstRunProgress } from "../lib/firstRun";
 import { rememberHostIds } from "../lib/movedConsole";
@@ -116,7 +116,7 @@ export default function FirstRun() {
       if (!live.current) return;
       setHelper({
         kind: "error",
-        text: e instanceof EngineError && e.kind === "unreachable" ? errorText(tr, e) : withDetails(tr, "send_failed", e),
+        text: helperSendError(tr, e),
       });
     }
   };

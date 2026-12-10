@@ -66,12 +66,16 @@ export function SavesUsbCard({ addr }: { addr: string }) {
   const pick = game || games[0] || "";
 
   const { confirm, dialog } = useConfirm();
+  const ps4Name = useConsolesStore((s) => s.consoles.find((c) => c.addr === addr)?.name);
+  const ps4Label = ps4Name ? `${ps4Name} (${addr})` : addr;
 
   const restoreSet = async (d: string, set: UsbSaveSet) => {
     const ok = await confirm({
       title: tr("saves_restore_title"),
       body: `${tr("saves_restore_replaced")} ${tr("saves_restore_close_game")}`,
-      details: [`${set.titleId} · ${d}`],
+      // What is replaced and where: the game, the drive it comes from, the account it belongs
+      // to, and the PS4 by name and address (with two PS4s saved, "the PS4" does not say which).
+      details: [`${set.titleId} · ${d} · ${set.account}`, ps4Label],
       danger: true,
       confirmLabel: tr("saves_restore_yes"),
     });
@@ -222,6 +226,8 @@ export function SavesCopyCard({ addr }: { addr: string }) {
     const ok = await confirm({
       title: tr("saves_copy_ask", { game: pick, name }),
       body: `${tr("saves_copy_ask_body", { game: pick, name })} ${tr("saves_restore_close_game")}`,
+      // Two PS4s can have the same name: the address says which one is written to.
+      details: [other.name ? `${other.name} (${target})` : target],
       danger: true,
       confirmLabel: tr("saves_copy_go"),
     });

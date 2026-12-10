@@ -22,7 +22,8 @@ import { createBugReport, type BugReport as Report } from "../api/engine";
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
 import { appLogForReport, logAction, REPORT_RANGES, type ReportRange } from "../lib/appLog";
-import { isDesktopApp, openExternal, showInFolder } from "../lib/desktop";
+import { canShowInFolder, showInFolder } from "../lib/desktop";
+import { openLink } from "../lib/webLink";
 import { errorText } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
 import { useTr } from "../state/lang";
@@ -84,11 +85,11 @@ export default function BugReport() {
         <div className="flex flex-wrap items-center gap-3">
           <p className="min-w-0 flex-1 text-sm text-[var(--color-muted)]">{tr("bug_where_body")}</p>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="chip min-h-9 gap-2 px-4 text-sm" onClick={() => void openExternal(`${GITHUB_URL}/issues`)}>
+            <button type="button" className="chip min-h-9 gap-2 px-4 text-sm" onClick={() => void openLink(`${GITHUB_URL}/issues`)}>
               <ExternalLink size={14} aria-hidden />
               GitHub
             </button>
-            <button type="button" className="chip min-h-9 gap-2 px-4 text-sm" onClick={() => void openExternal(DISCORD_URL)}>
+            <button type="button" className="chip min-h-9 gap-2 px-4 text-sm" onClick={() => void openLink(DISCORD_URL)}>
               <MessageCircle size={14} aria-hidden />
               <span dir="ltr">{BUGS_CHANNEL}</span>
             </button>
@@ -188,7 +189,7 @@ export default function BugReport() {
             <p className="font-mono text-xs break-all text-[var(--color-muted)]" dir="ltr">
               {report.path}
             </p>
-            {isDesktopApp() && (
+            {canShowInFolder() && (
               <div>
                 <Button
                   onClick={() =>
@@ -209,7 +210,7 @@ export default function BugReport() {
                 rel="noreferrer"
                 onClick={(e) => {
                   e.preventDefault();
-                  void openExternal(ISSUES_URL);
+                  void openLink(ISSUES_URL);
                 }}
                 className="font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline"
               >

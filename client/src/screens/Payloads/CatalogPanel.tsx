@@ -20,7 +20,8 @@ import {
 } from "../../api/engine";
 import { Badge, Button, Callout, ErrorCard, OverflowMenu, Spinner, useConfirm, type OverflowMenuItem } from "../../components";
 import { logAction } from "../../lib/appLog";
-import { isDesktopApp, openExternal, pickPayload } from "../../lib/desktop";
+import { isDesktopApp, pickPayload } from "../../lib/desktop";
+import { openLink } from "../../lib/webLink";
 import { errorText } from "../../lib/errorText";
 import { formatBytes } from "../../lib/format";
 import { formatDate } from "../../lib/formatDate";
@@ -349,7 +350,7 @@ function PayloadRow({
   const detailsId = `payload-details-${item.id}`;
   const newer = newerVersion(item, update);
   const kept = keptCopies(item);
-  const page = () => void openExternal(item.homepage);
+  const page = () => void openLink(item.homepage);
   const menu: OverflowMenuItem[] = [
     ...(item.downloadable ? [{ label: tr("payloads_other_versions"), onSelect: () => setOpen(true) }] : []),
     ...kept.newer.map((v) => ({
@@ -485,7 +486,7 @@ function PayloadRow({
           <Button
             size="sm"
             leftIcon={<ExternalLink size={12} aria-hidden />}
-            onClick={() => void openExternal(item.releasesUrl)}
+            onClick={() => void openLink(item.releasesUrl)}
           >
             {tr("payloads_open_release")}
           </Button>

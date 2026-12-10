@@ -6,7 +6,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { AtSign, Check, Code2, Coffee, Copy, Heart, MessageCircle, ShieldAlert, Users, Wallet } from "lucide-react";
 import { Card } from "../components/Card";
 import { SupportButton } from "../components/SupportButton";
-import { openExternal } from "../lib/desktop";
+import { openLink } from "../lib/webLink";
 import qrcode from "qrcode-generator";
 import supporters from "../data/supporters.json";
 import { CRYPTO, DISCORD_URL, GITHUB_URL, X_HANDLE, X_URL } from "../lib/support";
@@ -180,7 +180,7 @@ function LinkPill({ url, icon, children }: { url: string; icon: ReactNode; child
       rel="noreferrer"
       onClick={(e) => {
         e.preventDefault();
-        void openExternal(url);
+        void openLink(url);
       }}
       className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--color-border)] px-3 py-1.5 text-xs hover:bg-[var(--color-surface-raised)]"
     >

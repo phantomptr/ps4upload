@@ -2,10 +2,10 @@
 
 ## What is PS4Upload?
 
-An app for your computer that sends games, apps and homebrew to a jailbroken PS4 over your home
-network. Uploads are fast and pick up where they stopped if something goes wrong. It has two parts:
+An app that sends games, apps and homebrew to a jailbroken PS4 over your home network. Uploads are fast and pick up where they stopped if something goes wrong. It has two parts:
 
-- **The app**, on your Mac, Windows or Linux computer.
+- **The app**, on your Mac, Windows or Linux computer, on an Android phone or iPhone, or in a web
+  browser from a server or NAS (Docker).
 - **The helper**, a small program the app sends to your PS4. It runs until the PS4 restarts.
 
 PS4Upload is free and open source (GPLv3).
@@ -25,12 +25,14 @@ PS4Upload does not jailbreak your PS4 and cannot help with setting a jailbreak u
 
 From the [releases page](https://github.com/phantomptr/ps4upload/releases):
 
-| Computer | File |
+| Device | File |
 |---|---|
 | Windows | `PS4Upload-<version>-win-x64-setup.exe` (or the `.zip` to run it without installing; ARM PCs: `win-arm64`) |
 | Mac with Apple silicon (M1 and newer) | `PS4Upload-<version>-mac-arm64.dmg` |
 | Mac with Intel | `PS4Upload-<version>-mac-x64.dmg` |
 | Linux | `PS4Upload-<version>-linux-x64.AppImage`, `.deb` (Debian, Ubuntu) or `.rpm` (Fedora, Bazzite), or the `.zip` to run it without installing (ARM: `linux-arm64`) |
+| Android phone | `PS4Upload-<version>-android.apk` (older 32-bit phones: `-android-armv7.apk`) |
+| iPhone | `PS4Upload-<version>-ios-unsigned.ipa`, sideloaded with your Apple ID (the README says how) |
 
 You can check a download against `SHA256SUMS` on the same page.
 
@@ -97,8 +99,8 @@ report**. The file has the app's and the PS4's logs, with IP addresses and user 
 Check it, then attach it to a [GitHub issue](https://github.com/phantomptr/ps4upload/issues) or
 post it in **#ps4upload-bugs** on the [UndefinedLab Discord](https://discord.gg/fzK3xddtrM).
 
-You can also read the logs yourself in the app's **Logs** screen: the app engine's log, and the
-PS4 helper's start-up log, messages and transfer history.
+You can also read the logs yourself in the app, under **Activity & Logs › Logs**: the app engine's
+log, and the PS4 helper's start-up log, messages and transfer history.
 
 The app's own files and logs are in:
 
@@ -158,13 +160,17 @@ If the install still fails, use Bug Report to save the logs for your report.
 
 ## Can I send other payloads to the PS4?
 
-Yes: open **Payloads** (desktop app), pick a `.elf` or `.bin` file on your computer and it goes to
-the PS4's loader. The files you send stay in a list, so after each PS4 start you can send them
-again in one click.
+Yes: open **Payloads**. It has three tabs:
 
-- Send one payload at a time, and wait for it to start before you send the next one.
-- Port 9021 runs each payload in its own process. On port 9090 (GoldHEN's own loader) all
-  payloads share one process.
+- **Library**: payloads made by other people. Download one, keep it up to date, go back to an
+  older version, and send it.
+- **On the PS4**: the payloads that are running now.
+- **Send payload**: a `.elf` or `.bin` file of your own. The files you send stay in a list, so
+  after each PS4 start you can send them again in one click.
+
+Send one payload at a time, and wait for it to start before you send the next one. Port 9021 runs
+each payload in its own process. On port 9090 (GoldHEN's own loader) all payloads share one
+process.
 
 Sending your own payloads has not been tested on a PS4 yet.
 
@@ -197,8 +203,9 @@ Its author does not list which PS4 firmware it supports. Not tested on a PS4 yet
 
 Open **What's new**: the app asks GitHub whether a newer release is out. On a computer, press
 **Install the update**: the app downloads it, checks that PS4Upload signed it, installs it and
-restarts. On a phone, download the new version from the release page and install it over this
-one.
+restarts. On an Android phone, press **Install the update** too: the app downloads it and Android
+asks you to confirm. On an iPhone, get the new `.ipa` from the release page and install it over
+this one. With Docker, pull the new image.
 
 ## Can I start a game from the app?
 

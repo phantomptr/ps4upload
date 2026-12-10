@@ -6,7 +6,8 @@ import { Button } from "./Button";
 import { Card } from "./Card";
 import { Dialog } from "./Dialog";
 import { logAction } from "../lib/appLog";
-import { isDesktopApp, openExternal, pickPayload } from "../lib/desktop";
+import { isDesktopApp, pickPayload } from "../lib/desktop";
+import { openLink } from "../lib/webLink";
 import { errorText } from "../lib/errorText";
 import { usePayloadsStore } from "../lib/payloads";
 import { errorWords, useActivity } from "../state/activity";
@@ -265,7 +266,7 @@ function SigninDialog({
             )}
             <div className="flex flex-wrap justify-end gap-2">
               {browserOnly && (
-                <Button variant="ghost" onClick={() => void openExternal(RELEASES_URL)}>
+                <Button variant="ghost" onClick={() => void openLink(RELEASES_URL)}>
                   {tr("payloads_open_release")}
                 </Button>
               )}

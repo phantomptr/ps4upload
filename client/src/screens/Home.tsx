@@ -18,7 +18,7 @@ import {
   WifiOff,
   type LucideIcon,
 } from "lucide-react";
-import { EngineError, getRunningApp, modelNameKey, needsNewerHelper, sendHelper, type RunningApp } from "../api/engine";
+import { getRunningApp, modelNameKey, needsNewerHelper, sendHelper, type RunningApp } from "../api/engine";
 import { Button } from "../components/Button";
 import { RpPlayCard } from "../components/RpSetup";
 import { PowerCard } from "../components/PowerCard";
@@ -29,7 +29,7 @@ import { DriveSpace } from "../components/DriveSpace";
 import { NeedConsole } from "../components/NeedConsole";
 import { RunningRow, useRunning } from "../components/RunningJobs";
 import { logAction } from "../lib/appLog";
-import { errorText, withDetails } from "../lib/errorText";
+import { helperSendError } from "../lib/errorText";
 import { helperState, useConsoleStatus } from "../lib/useConsoleStatus";
 import { useEngineVersion } from "../lib/useEngineVersion";
 import { tempsText, useTemps } from "../lib/useTemps";
@@ -128,7 +128,7 @@ function HomeView({ ps4 }: { ps4: SavedConsole }) {
     } catch (e) {
       setSendResult({
         ok: false,
-        text: e instanceof EngineError && e.kind === "unreachable" ? errorText(tr, e) : withDetails(tr, "send_failed", e),
+        text: helperSendError(tr, e),
       });
     } finally {
       setSending(false);

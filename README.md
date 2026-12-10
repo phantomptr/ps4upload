@@ -18,7 +18,8 @@ The PS4 sibling of [PS5Upload](https://github.com/phantomptr/ps5upload), built t
 archive, minus any you choose to leave out. `.rar` works in the desktop app and the Docker
 images, not on a phone.
 
-> Early development. Nothing here is released yet. The engine's API is described in [API.md](API.md).
+> Early development: every release so far is an early version, and much of it has not been tried
+> on a PS4 yet. The engine's API is described in [API.md](API.md).
 
 ## What you need on the PS4
 

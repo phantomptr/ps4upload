@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import clsx from "clsx";
 import { ArrowUp, File, Folder, FolderSearch, LayoutGrid, Library, Loader2, PackagePlus, Pencil, Plus, Send, Server, ShieldCheck, Trash2, X } from "lucide-react";
@@ -624,6 +624,8 @@ function Browser({
     let gone = false;
     setEntries(null);
     setError(null);
+    // The folder before had its own next page.
+    setCursor("");
     browseSource(sourcePath(source.id, dir))
       .then((page) => {
         if (gone) return;
@@ -638,14 +640,22 @@ function Browser({
     };
   }, [source.id, dir, attempt]);
 
+  // The folder on show: a next page that arrives after another folder was opened is not that
+  // folder's (its names would be listed, and installed or sent, as if they were in this one).
+  const shown = useRef(dir);
+  useEffect(() => {
+    shown.current = dir;
+  }, [dir]);
   const more = async () => {
+    const at = dir;
     setLoadingMore(true);
     try {
-      const page = await browseSource(sourcePath(source.id, dir), cursor);
+      const page = await browseSource(sourcePath(source.id, at), cursor);
+      if (shown.current !== at) return;
       setEntries((prev) => [...(prev ?? []), ...page.entries]);
       setCursor(page.nextCursor);
     } catch (e) {
-      setError(e);
+      if (shown.current === at) setError(e);
     } finally {
       setLoadingMore(false);
     }

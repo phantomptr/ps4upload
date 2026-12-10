@@ -19,7 +19,7 @@ import {
   type RecentPayload,
 } from "../../lib/payloads";
 import { useLangStore, useTr } from "../../state/lang";
-import type { PayloadSend, SendResult } from "./usePayloadSend";
+import { sendPayload, type PayloadSend, type SendResult } from "./usePayloadSend";
 
 const fieldClass =
   "min-h-10 rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm";
@@ -227,7 +227,14 @@ export default function SendPanel({ addr, sender }: { addr: string; sender: Payl
           </ul>
         )}
       </Card>
-      <PayloadPlaylist recent={recent.map((r) => r.path)} canSend={portOk && !sending} send={(path) => send(path)} />
+      {/* The playlist goes on when this screen is left, so it sends by itself (not through this
+          panel, which may be gone): to the port saved for this PS4 when it started. */}
+      <PayloadPlaylist
+        addr={addr}
+        recent={recent.map((r) => r.path)}
+        canSend={portOk && !sending}
+        send={async (path) => (await sendPayload(tr, addr, port, path))?.ok ?? false}
+      />
     </>
   );
 }

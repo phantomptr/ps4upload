@@ -13,7 +13,7 @@ import {
 import { Button } from "./Button";
 import { Card } from "./Card";
 import { logAction } from "../lib/appLog";
-import { openExternal } from "../lib/desktop";
+import { openLink } from "../lib/webLink";
 import { followTransfer } from "../lib/cheats";
 import { errorText, explainReason, plainText } from "../lib/errorText";
 import { errorWords, useActivity } from "../state/activity";
@@ -223,7 +223,7 @@ export function CheatRepoBrowser({ addr, onAdded }: { addr: string; onAdded: () 
                   rel="noreferrer"
                   onClick={(e) => {
                     e.preventDefault();
-                    void openExternal(r.url);
+                    void openLink(r.url);
                   }}
                   className="underline-offset-2 hover:underline" dir="ltr">
                   {r.name}
