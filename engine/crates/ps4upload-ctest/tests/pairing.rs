@@ -1,16 +1,23 @@
-//! Pairing with a helper that was not stamped with this engine's key: the code goes to the TV as
-//! a notification, a wrong code is refused and a new one shown, the right one pairs, and once a
-//! device is paired the helper stops offering pairing to strangers (the window opens by itself
-//! only while nothing is paired). One test: each step depends on the one before.
+//! Pairing by the code on the TV, with a helper that was not stamped with this engine's key. Only
+//! a device the helper does not let in by itself needs it: here, one whose address is not on a
+//! private network. The code goes to the TV, a wrong one is refused and a new one shown, the right
+//! one pairs; once a device is paired the helper offers no more codes (the window opens by itself
+//! only while nothing is paired), and then such a device waits for someone's Allow. One test: each
+//! step depends on the one before. (Who gets in without a code: devices.rs.)
 #![cfg(unix)]
 
+use ps4upload_ava1::client::{not_in, NotIn};
+use ps4upload_ava1::gen;
 use ps4upload_ctest::{
-    helper, last_notification, notification_count, pairing_code, Trust, CONSOLE,
+    helper, last_notification, new_devices_from, notification_count, pairing_code, text, Trust,
+    CONSOLE,
 };
+use serde_json::json;
 
 #[tokio::test(flavor = "multi_thread")]
 async fn pairing_by_the_code_on_the_tv() {
     let h = helper(Trust::PairingOnly);
+    new_devices_from(Some("203.0.113.9".parse().unwrap()));
     let c = h.client();
 
     // 1. Not trusted: the session waits for the code, which the TV shows.
@@ -18,7 +25,7 @@ async fn pairing_by_the_code_on_the_tv() {
     let e = c
         .node_status(CONSOLE)
         .await
-        .expect_err("an unpaired engine is refused");
+        .expect_err("a device from a public address is not let in by itself");
     assert!(matches!(e, ava1::Ava1Error::NotPaired), "{e}");
     // The helper may show the code a moment after it answered the handshake.
     assert!(
@@ -68,18 +75,30 @@ async fn pairing_by_the_code_on_the_tv() {
         .await
         .expect("still paired after a restart");
 
-    // 4. With a device paired the window is closed: a stranger gets no code on the TV.
-    let shown = notification_count();
+    // It is in: what it asked before the code is settled.
+    let v = text(&again, gen::METHOD_MESH_STATE, json!({}))
+        .await
+        .unwrap();
+    assert_eq!(v["asks"], json!([]), "{v}");
+
+    // 4. With a device paired the window is closed: another such device is refused, and the TV
+    // says who asks, never a code.
     let s = h.stranger("other-pc");
-    let _ = s
+    let e = s
         .node_status(CONSOLE)
         .await
         .expect_err("a stranger is refused");
-    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
-    assert_eq!(
-        notification_count(),
-        shown,
-        "a code was shown for a stranger: {}",
+    assert_eq!(not_in(&e), Some(NotIn::Closed), "{e}");
+    assert!(
+        ps4upload_ctest::eventually(10, || last_notification().contains("wants to connect")).await,
+        "{}",
         last_notification()
     );
+    assert_eq!(pairing_code(), None);
+
+    // 5. The same device on the home network gets in by itself, with no code.
+    new_devices_from(None);
+    s.node_status(CONSOLE)
+        .await
+        .expect("a device on a private address is trusted on first contact");
 }

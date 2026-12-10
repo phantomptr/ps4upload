@@ -70,6 +70,35 @@ pub const REFUSED: &str = "refused";
 /// No answer in time, or the network failed.
 pub const UNREACHABLE: &str = "unreachable";
 
+/// Why a helper that answers has not let this engine in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NotIn {
+    /// The PS4 shows a code on the TV: type it ([`Client::pair`]).
+    Code,
+    /// It takes no new devices. [`classify`] cannot tell a helper that waits for someone's Allow
+    /// from one too old to ask (the engine's status route looks further).
+    Closed,
+    /// Someone blocked this engine there.
+    Blocked,
+}
+
+/// [`NotIn`] for a failure that means it; `None` for any other.
+pub fn not_in(e: &Ava1Error) -> Option<NotIn> {
+    match e {
+        Ava1Error::NotPaired => Some(NotIn::Code),
+        Ava1Error::Refused { code, message }
+            if *code == gen::ERR_PAIRING_CLOSED || *code == gen::ERR_NOT_PAIRED =>
+        {
+            Some(if message.contains("blocked") {
+                NotIn::Blocked
+            } else {
+                NotIn::Closed
+            })
+        }
+        _ => None,
+    }
+}
+
 /// Maps an AVA1 failure to what the person can act on.
 pub fn classify(e: &Ava1Error) -> Failure {
     let (reason, message) = match e {
@@ -88,6 +117,11 @@ pub fn classify(e: &Ava1Error) -> Failure {
         Ava1Error::Refused { code, .. } if *code == gen::ERR_PAIRING_CODE => (
             NOT_PAIRED,
             "That is not the code on the TV. A new code is shown there now: type that one."
+                .to_string(),
+        ),
+        e if not_in(e) == Some(NotIn::Blocked) => (
+            NOT_PAIRED,
+            "This PS4 has blocked this device. Unblock it in PS4Upload on another device."
                 .to_string(),
         ),
         Ava1Error::Refused { code, .. }
@@ -169,7 +203,11 @@ pub struct Client {
     /// Handshakes waiting for the code the console shows (one per console): kept so the code on
     /// the TV stays the one the next `pair` is checked against.
     pending: tokio::sync::Mutex<HashMap<String, Session>>,
+    on_session: Mutex<Option<SessionHook>>,
 }
+
+/// Hears the host of a session that just opened.
+type SessionHook = Arc<dyn Fn(&str) + Send + Sync>;
 
 impl Client {
     /// Opens (or creates) the identity and trust store in `dir`.
@@ -193,6 +231,7 @@ impl Client {
             sessions: tokio::sync::Mutex::default(),
             consoles: Mutex::default(),
             pending: tokio::sync::Mutex::default(),
+            on_session: Mutex::default(),
         })
     }
 
@@ -339,21 +378,37 @@ impl Client {
         }
         // A code is already on the TV: no new handshake (it would replace that code).
         if let Some(p) = self.pending.lock().await.get(&host) {
-            if !p.is_closed() && p.pairing_pending() {
+            if !p.is_closed() && p.needs_user_pairing() {
                 return Err(Ava1Error::NotPaired);
             }
         }
-        let s = self.handshake(&host).await?;
-        if s.pairing_pending() {
+        let mut s = self.handshake(&host).await?;
+        if s.needs_user_pairing() {
             self.hold_pending(&host, s).await;
             return Err(Ava1Error::NotPaired);
         }
+        // The console already trusts this engine (it let it in by itself): keep its key.
+        s.confirm_trusted()?;
         if self.pinned(&host).is_none() {
             self.pin(&host, s.peer_key());
         }
         let s = Arc::new(s);
-        self.sessions.lock().await.insert(host, s.clone());
+        self.sessions.lock().await.insert(host.clone(), s.clone());
+        let hook = self
+            .on_session
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        if let Some(hook) = hook {
+            hook(&host);
+        }
         Ok(s)
+    }
+
+    /// `f` hears the host of every session opened from now on. It runs on the task that opened
+    /// the session, so it must not block.
+    pub fn on_session(&self, f: impl Fn(&str) + Send + Sync + 'static) {
+        *self.on_session.lock().unwrap_or_else(|e| e.into_inner()) = Some(Arc::new(f));
     }
 
     /// Pairs with `console` using the six-digit `code` its TV shows. With no handshake waiting,
@@ -362,7 +417,7 @@ impl Client {
     pub async fn pair(&self, console: &str, code: u32) -> Result<(), Ava1Error> {
         let host = host_of(console);
         let taken = self.pending.lock().await.remove(&host);
-        let Some(mut s) = taken.filter(|s| !s.is_closed() && s.pairing_pending()) else {
+        let Some(mut s) = taken.filter(|s| !s.is_closed() && s.needs_user_pairing()) else {
             self.forget(console).await;
             return self.session(console).await.map(|_| ());
         };
@@ -373,7 +428,7 @@ impl Client {
             s.close().await;
             // A new handshake, so the TV shows a fresh code for the next try.
             if let Ok(next) = self.handshake(&host).await {
-                if next.pairing_pending() {
+                if next.needs_user_pairing() {
                     self.hold_pending(&host, next).await;
                 } else {
                     next.close().await;

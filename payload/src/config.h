@@ -12,6 +12,7 @@
 #define PS4UPLOAD_ROOT "/data/ps4upload"
 #define PS4UPLOAD_AVA1_DIR PS4UPLOAD_ROOT "/ava"            /* identity + trusted devices */
 #define PS4UPLOAD_JOBS_DIR PS4UPLOAD_AVA1_DIR "/jobs"
+#define PS4UPLOAD_MESH_DIR PS4UPLOAD_AVA1_DIR "/mesh"        /* the device list (mesh.c) */
 #define PS4UPLOAD_NP_BACKUP_DIR PS4UPLOAD_ROOT "/np-backup" /* the PSN sign-in backup (np_signin.c) */
 #define PS4UPLOAD_PLAY_DIR "/data/ps4upload-play"           /* PS4Upload Play's settings and room key */
 #define PS4UPLOAD_EVENTS_LOG PS4UPLOAD_ROOT "/ava1_events.log"
