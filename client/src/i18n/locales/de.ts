@@ -3902,8 +3902,6 @@ const de: Translations = {
   pt_net_hub_connecting: "Verbinde mit dem Einladungsdienst…",
   pt_net_hub_url: "Die Adresse des Einladungsdienstes unter Einstellungen › Spieleraum ist keine wss://-Adresse.",
   pt_wifi_only_setting: "Einladungen klappen nur in deinem Wi-Fi. Für Freunde anderswo stell „Einladungen gelten“ unter Einstellungen › Spieleraum auf „Überall“.",
-  rp_phone_name_iphone: "iPhone",
-  rp_phone_name_ipad: "iPad",
   pai_title: "PS4Upload Play auf dieser PS4",
   pai_not_installed: "Noch nicht auf dieser PS4. PS4Upload kann Version {version} darauf bringen.",
   pai_update: "Version {on} ist auf dieser PS4. Version {version} ist bereit zur Installation.",

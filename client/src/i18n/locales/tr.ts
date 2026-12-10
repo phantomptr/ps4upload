@@ -3902,8 +3902,6 @@ const tr: Translations = {
   pt_net_hub_connecting: "Davet hizmetine bağlanılıyor…",
   pt_net_hub_url: "Ayarlar › Oyun Odası'ndaki davet hizmeti adresi bir wss:// adresi değil.",
   pt_wifi_only_setting: "Davetler yalnızca Wi-Fi'ında çalışıyor. Başka yerdeki arkadaşlar için Ayarlar › Oyun Odası bölümünde Davetler şurada çalışsın seçeneğini Her yerde yap.",
-  rp_phone_name_iphone: "iPhone",
-  rp_phone_name_ipad: "iPad",
   pai_title: "Bu PS4'teki PS4Upload Play",
   pai_not_installed: "Henüz bu PS4'te yok. PS4Upload, {version} sürümünü yükleyebilir.",
   pai_update: "Bu PS4'te {on} sürümü var. {version} sürümü yüklenmeye hazır.",

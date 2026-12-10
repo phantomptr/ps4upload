@@ -3902,8 +3902,6 @@ const ko: Translations = {
   pt_net_hub_connecting: "초대 서비스에 연결 중…",
   pt_net_hub_url: "설정 › 플레이 룸의 초대 서비스 주소가 wss:// 주소가 아니에요.",
   pt_wifi_only_setting: "초대는 Wi-Fi에서만 돼요. 다른 곳에 있는 친구를 위해서는 설정 › 플레이 룸에서 “초대 사용 범위”를 “어디서나”로 설정하세요.",
-  rp_phone_name_iphone: "iPhone",
-  rp_phone_name_ipad: "iPad",
   pai_title: "이 PS4의 PS4Upload Play",
   pai_not_installed: "아직 이 PS4에 없어요. PS4Upload로 버전 {version}을(를) 설치할 수 있어요.",
   pai_update: "이 PS4에 버전 {on}이(가) 있어요. 버전 {version}을(를) 설치할 수 있어요.",

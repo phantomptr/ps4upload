@@ -3902,8 +3902,6 @@ const ja: Translations = {
   pt_net_hub_connecting: "招待サービスに接続中…",
   pt_net_hub_url: "設定 › プレイルーム の招待サービスのアドレスが wss:// アドレスではありません。",
   pt_wifi_only_setting: "招待は Wi-Fi でのみ使えます。離れた場所にいるフレンドのためには、設定 › プレイルーム で「招待が使える場所」を「どこでも」にしてください。",
-  rp_phone_name_iphone: "iPhone",
-  rp_phone_name_ipad: "iPad",
   pai_title: "この PS4 の PS4Upload Play",
   pai_not_installed: "この PS4 にはまだありません。PS4Upload からバージョン {version} を入れられます。",
   pai_update: "この PS4 にはバージョン {on} が入っています。バージョン {version} をインストールできます。",

@@ -3902,8 +3902,6 @@ const bn: Translations = {
   pt_net_hub_connecting: "আমন্ত্রণ পরিষেবায় যুক্ত হচ্ছে…",
   pt_net_hub_url: "সেটিংস › প্লে রুম-এ আমন্ত্রণ পরিষেবার ঠিকানাটি wss:// ঠিকানা নয়।",
   pt_wifi_only_setting: "আমন্ত্রণ শুধু আপনার Wi-Fi-তে কাজ করে। অন্য জায়গার বন্ধুদের জন্য সেটিংস › প্লে রুম-এ “আমন্ত্রণ কাজ করবে” “সবখানে” করুন।",
-  rp_phone_name_iphone: "iPhone",
-  rp_phone_name_ipad: "iPad",
   pai_title: "এই PS4-এ PS4Upload Play",
   pai_not_installed: "এখনও এই PS4-এ নেই। PS4Upload এতে ভার্সন {version} দিতে পারে।",
   pai_update: "এই PS4-এ ভার্সন {on} আছে। ভার্সন {version} ইনস্টলের জন্য তৈরি।",

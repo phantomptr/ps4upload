@@ -3902,8 +3902,6 @@ const fr: Translations = {
   pt_net_hub_connecting: "Connexion au service d'invitation…",
   pt_net_hub_url: "L'adresse du service d'invitation dans Paramètres › Salle de jeu n'est pas une adresse wss://.",
   pt_wifi_only_setting: "Les invitations ne fonctionnent que sur votre Wi-Fi. Pour des amis ailleurs, réglez « Les invitations fonctionnent » sur Partout dans Paramètres › Salle de jeu.",
-  rp_phone_name_iphone: "iPhone",
-  rp_phone_name_ipad: "iPad",
   pai_title: "PS4Upload Play sur cette PS4",
   pai_not_installed: "Pas encore sur cette PS4. PS4Upload peut y installer la version {version}.",
   pai_update: "La version {on} est sur cette PS4. La version {version} est prête à être installée.",

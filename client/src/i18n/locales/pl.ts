@@ -3902,8 +3902,6 @@ const pl: Translations = {
   pt_net_hub_connecting: "Łączenie z usługą zaproszeń…",
   pt_net_hub_url: "Adres usługi zaproszeń w Ustawienia › Pokój gry nie jest adresem wss://.",
   pt_wifi_only_setting: "Zaproszenia działają tylko w twojej sieci Wi-Fi. Dla znajomych w innych miejscach ustaw Zaproszenia działają na Wszędzie w Ustawienia › Pokój gry.",
-  rp_phone_name_iphone: "iPhone",
-  rp_phone_name_ipad: "iPad",
   pai_title: "PS4Upload Play na tej PS4",
   pai_not_installed: "Jeszcze go nie ma na tej PS4. PS4Upload może zainstalować na niej wersję {version}.",
   pai_update: "Na tej PS4 jest wersja {on}. Wersja {version} jest gotowa do instalacji.",

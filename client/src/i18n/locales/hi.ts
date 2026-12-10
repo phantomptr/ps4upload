@@ -3902,8 +3902,6 @@ const hi: Translations = {
   pt_net_hub_connecting: "आमंत्रण सेवा से जुड़ रहे हैं…",
   pt_net_hub_url: "सेटिंग्स › प्ले रूम में आमंत्रण सेवा का पता wss:// पता नहीं है।",
   pt_wifi_only_setting: "आमंत्रण सिर्फ़ आपके Wi-Fi पर चलते हैं। कहीं और मौजूद दोस्तों के लिए, सेटिंग्स › प्ले रूम में “आमंत्रण कहाँ चलें” को “हर जगह” पर सेट करें।",
-  rp_phone_name_iphone: "iPhone",
-  rp_phone_name_ipad: "iPad",
   pai_title: "इस PS4 पर PS4Upload Play",
   pai_not_installed: "अभी इस PS4 पर नहीं है। PS4Upload इस पर संस्करण {version} डाल सकता है।",
   pai_update: "इस PS4 पर संस्करण {on} है। संस्करण {version} इंस्टॉल के लिए तैयार है।",

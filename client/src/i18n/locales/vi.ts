@@ -3902,8 +3902,6 @@ const vi: Translations = {
   pt_net_hub_connecting: "Đang kết nối tới dịch vụ mời…",
   pt_net_hub_url: "Địa chỉ dịch vụ mời trong Cài đặt › Phòng chơi không phải là địa chỉ wss://.",
   pt_wifi_only_setting: "Lời mời chỉ dùng được trên Wi-Fi của bạn. Với bạn bè ở nơi khác, hãy đặt “Lời mời dùng được” thành “Ở mọi nơi” trong Cài đặt › Phòng chơi.",
-  rp_phone_name_iphone: "iPhone",
-  rp_phone_name_ipad: "iPad",
   pai_title: "PS4Upload Play trên PS4 này",
   pai_not_installed: "Chưa có trên PS4 này. PS4Upload có thể cài phiên bản {version} lên đó.",
   pai_update: "PS4 này đang có phiên bản {on}. Phiên bản {version} đã sẵn sàng để cài.",

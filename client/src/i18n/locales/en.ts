@@ -3909,8 +3909,6 @@ const en: Translations = {
   pt_net_hub_connecting: "Connecting to the invite service…",
   pt_net_hub_url: "The invite service address in Settings › Play Room isn't a wss:// address.",
   pt_wifi_only_setting: "Invites work only on your Wi-Fi. For friends somewhere else, set Invites work to Anywhere in Settings › Play Room.",
-  rp_phone_name_iphone: "iPhone",
-  rp_phone_name_ipad: "iPad",
   pai_title: "PS4Upload Play on this PS4",
   pai_not_installed: "Not on this PS4 yet. PS4Upload can put version {version} on it.",
   pai_update: "Version {on} is on this PS4. Version {version} is ready to install.",

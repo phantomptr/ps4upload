@@ -3902,8 +3902,6 @@ const ptBR: Translations = {
   pt_net_hub_connecting: "Conectando ao serviço de convites…",
   pt_net_hub_url: "O endereço do serviço de convites em Configurações › Sala de jogo não é um endereço wss://.",
   pt_wifi_only_setting: "Os convites só funcionam no seu Wi-Fi. Para amigos em outro lugar, ajuste “Os convites funcionam” para Em qualquer lugar em Configurações › Sala de jogo.",
-  rp_phone_name_iphone: "iPhone",
-  rp_phone_name_ipad: "iPad",
   pai_title: "PS4Upload Play neste PS4",
   pai_not_installed: "Ainda não está neste PS4. O PS4Upload pode instalar a versão {version} nele.",
   pai_update: "A versão {on} está neste PS4. A versão {version} está pronta para instalar.",

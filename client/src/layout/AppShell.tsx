@@ -29,6 +29,7 @@ import { StatusBar } from "./StatusBar";
 import { WhatsNewOnLaunch } from "./WhatsNewOnLaunch";
 import { useConsoleStatusPolling } from "../state/consoleStatus";
 import { usePlayTimeTracking } from "../state/playTime";
+import { useWindowState } from "../lib/windowState";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 
 const COLLAPSED_KEY = "ps4upload.sidebar.collapsed.v1";
@@ -333,6 +334,7 @@ function PhoneNav() {
 export default function AppShell({ children }: { children: ReactNode }) {
   const anyRunning = useRunning().length > 0;
   useTrayApply();
+  useWindowState();
   useConsoleStatusPolling();
   useMeshSync();
   useUpdateChecks();

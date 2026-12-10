@@ -3902,8 +3902,6 @@ const ru: Translations = {
   pt_net_hub_connecting: "Подключение к сервису приглашений…",
   pt_net_hub_url: "Адрес сервиса приглашений в Настройки › Игровая комната — не адрес wss://.",
   pt_wifi_only_setting: "Приглашения работают только в вашей сети Wi-Fi. Для друзей в других местах выберите «Где угодно» в пункте «Приглашения работают» в разделе Настройки › Игровая комната.",
-  rp_phone_name_iphone: "iPhone",
-  rp_phone_name_ipad: "iPad",
   pai_title: "PS4Upload Play на этой PS4",
   pai_not_installed: "На этой PS4 его пока нет. PS4Upload может установить на неё версию {version}.",
   pai_update: "На этой PS4 версия {on}. Версия {version} готова к установке.",

@@ -3902,8 +3902,6 @@ const id: Translations = {
   pt_net_hub_connecting: "Menyambung ke layanan undangan…",
   pt_net_hub_url: "Alamat layanan undangan di Pengaturan › Ruang Main bukan alamat wss://.",
   pt_wifi_only_setting: "Undangan hanya berlaku di Wi-Fi Anda. Untuk teman di tempat lain, atur Undangan berlaku ke Di mana saja di Pengaturan › Ruang Main.",
-  rp_phone_name_iphone: "iPhone",
-  rp_phone_name_ipad: "iPad",
   pai_title: "PS4Upload Play di PS4 ini",
   pai_not_installed: "Belum ada di PS4 ini. PS4Upload dapat memasang versi {version} di sana.",
   pai_update: "Versi {on} ada di PS4 ini. Versi {version} siap dipasang.",

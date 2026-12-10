@@ -3902,8 +3902,6 @@ const th: Translations = {
   pt_net_hub_connecting: "กำลังเชื่อมต่อบริการคำเชิญ…",
   pt_net_hub_url: "ที่อยู่บริการคำเชิญใน การตั้งค่า › ห้องเล่นเกม ไม่ใช่ที่อยู่ wss://",
   pt_wifi_only_setting: "คำเชิญใช้ได้เฉพาะบน Wi-Fi ของคุณ สำหรับเพื่อนที่อยู่ที่อื่น ตั้ง “คำเชิญใช้ได้” เป็น “ทุกที่” ในการตั้งค่า › ห้องเล่นเกม",
-  rp_phone_name_iphone: "iPhone",
-  rp_phone_name_ipad: "iPad",
   pai_title: "PS4Upload Play บน PS4 เครื่องนี้",
   pai_not_installed: "ยังไม่มีบน PS4 เครื่องนี้ PS4Upload ติดตั้งเวอร์ชัน {version} ให้ได้",
   pai_update: "PS4 เครื่องนี้มีเวอร์ชัน {on} เวอร์ชัน {version} พร้อมติดตั้งแล้ว",

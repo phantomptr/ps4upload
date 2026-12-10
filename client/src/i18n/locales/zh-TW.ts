@@ -3902,8 +3902,6 @@ const zhTW: Translations = {
   pt_net_hub_connecting: "正在連線到邀請服務…",
   pt_net_hub_url: "設定 › 暢玩房間 中的邀請服務位址不是 wss:// 位址。",
   pt_wifi_only_setting: "邀請僅在你的 Wi-Fi 上有效。若要邀請在別處的朋友，請在 設定 › 暢玩房間 中將「邀請適用範圍」設為「任何地方」。",
-  rp_phone_name_iphone: "iPhone",
-  rp_phone_name_ipad: "iPad",
   pai_title: "這台 PS4 上的 PS4Upload Play",
   pai_not_installed: "這台 PS4 上還沒有。PS4Upload 可以為它裝上 {version} 版。",
   pai_update: "這台 PS4 上是 {on} 版。{version} 版已可安裝。",

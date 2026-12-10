@@ -3902,8 +3902,6 @@ const hu: Translations = {
   pt_net_hub_connecting: "Kapcsolódás a meghívószolgáltatáshoz…",
   pt_net_hub_url: "A meghívószolgáltatás címe a Beállítások › Játékszoba alatt nem wss:// cím.",
   pt_wifi_only_setting: "A meghívók csak a Wi-Fi-den működnek. Máshol lévő barátokhoz állítsd A meghívók működnek opciót Bárhol értékre itt: Beállítások › Játékszoba.",
-  rp_phone_name_iphone: "iPhone",
-  rp_phone_name_ipad: "iPad",
   pai_title: "PS4Upload Play ezen a PS4-en",
   pai_not_installed: "Még nincs ezen a PS4-en. A PS4Upload fel tudja telepíteni rá a(z) {version} verziót.",
   pai_update: "Ezen a PS4-en a(z) {on} verzió van. A(z) {version} verzió telepítésre kész.",

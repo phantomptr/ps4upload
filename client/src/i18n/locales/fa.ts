@@ -3902,8 +3902,6 @@ const fa: Translations = {
   pt_net_hub_connecting: "در حال اتصال به سرویس دعوت…",
   pt_net_hub_url: "نشانی سرویس دعوت در تنظیمات › اتاق بازی یک نشانی wss:// نیست.",
   pt_wifi_only_setting: "دعوت‌ها فقط روی Wi-Fi شما کار می‌کنند. برای دوستانی که جای دیگری هستند، «دعوت‌ها کار می‌کنند» را در تنظیمات › اتاق بازی روی «همه‌جا» بگذارید.",
-  rp_phone_name_iphone: "iPhone",
-  rp_phone_name_ipad: "iPad",
   pai_title: "PS4Upload Play روی این PS4",
   pai_not_installed: "هنوز روی این PS4 نیست. PS4Upload می‌تواند نسخهٔ {version} را روی آن بگذارد.",
   pai_update: "نسخهٔ {on} روی این PS4 است. نسخهٔ {version} آمادهٔ نصب است.",

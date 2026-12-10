@@ -3902,8 +3902,6 @@ const ar: Translations = {
   pt_net_hub_connecting: "جارٍ الاتصال بخدمة الدعوات…",
   pt_net_hub_url: "عنوان خدمة الدعوات في الإعدادات › غرفة اللعب ليس عنوان wss://.",
   pt_wifi_only_setting: "الدعوات تعمل على شبكة Wi-Fi لديك فقط. للأصدقاء في مكان آخر، اضبط «تعمل الدعوات» على «في أي مكان» في الإعدادات › غرفة اللعب.",
-  rp_phone_name_iphone: "iPhone",
-  rp_phone_name_ipad: "iPad",
   pai_title: "PS4Upload Play على PS4 هذا",
   pai_not_installed: "ليس على PS4 هذا بعد. يمكن لـ PS4Upload وضع الإصدار {version} عليه.",
   pai_update: "الإصدار {on} موجود على PS4 هذا. الإصدار {version} جاهز للتثبيت.",
