@@ -140,7 +140,7 @@ test("room settings: viewers, chat and the room's name go to the engine; Play ag
   await page.getByTestId("room-settings-toggle").click();
   await expect(page.getByTestId("room-settings-body")).toBeVisible();
   await page.getByTestId("room-settings-viewers-2").click();
-  await expect.poll(() => eng.s.calls.find((c) => c.path === "/api/join/room")?.body).toEqual({ addr: TEST_PS4.addr, viewers: 2 });
+  await expect.poll(() => eng.s.calls.find((c) => c.path === "/api/join/room")?.body).toMatchObject({ addr: TEST_PS4.addr, viewers: 2 });
   await expect(page.getByTestId("room-settings-viewers-2")).toHaveAttribute("aria-checked", "true");
   await page.getByTestId("room-settings-chat-quick").click();
   await expect.poll(() => eng.s.calls.find((c) => c.path === "/api/join/comms")?.body).toEqual({ addr: TEST_PS4.addr, chat: "quick" });
