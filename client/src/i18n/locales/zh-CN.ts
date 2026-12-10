@@ -3710,7 +3710,7 @@ const zhCN: Translations = {
   payloads_size: "大小",
   payloads_err_checksum: "下载的文件与其发布的校验和不一致，所以没有保留。",
   payloads_err_cut_short: "下载在完成前中断了。请再试一次。",
-  payloads_err_not_payload: "发布中的文件不是载荷，所以没有保留。",
+  payloads_err_not_payload: "发布中的文件不是 Payload，所以没有保留。",
   payloads_group_loader: "Payload 加载器",
   payloads_group_net: "网络与登录",
   payloads_description_on_ps4: "你的 PS4 上现在运行的 payload。",

@@ -3710,7 +3710,7 @@ const zhTW: Translations = {
   payloads_size: "大小",
   payloads_err_checksum: "下載的檔案與其發布的校驗碼不符，所以沒有保留。",
   payloads_err_cut_short: "下載在完成前中斷了。請再試一次。",
-  payloads_err_not_payload: "發布中的檔案不是酬載，所以沒有保留。",
+  payloads_err_not_payload: "發布中的檔案不是 Payload，所以沒有保留。",
   payloads_group_loader: "Payload 載入器",
   payloads_group_net: "網路與登入",
   payloads_description_on_ps4: "你的 PS4 上現在執行的 payload。",

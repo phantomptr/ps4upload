@@ -14,6 +14,32 @@ What's new in PS4Upload, written for humans.
   through your computer. Copies show with your uploads, and nothing is replaced unless you say so.
   Not tried on a PS4 yet.
 - **Phones:** the bottom bar no longer covers a dialog's buttons.
+- **Payloads** has three tabs: Library, On the PS4 and Send payload. The Library lists every payload
+  once: download it, see its versions, update it, go back to an older one and send it. Downloads
+  are checked against what their release lists, and files made for the PS5 are not offered. The web
+  page can send payloads too. Not tested on a PS4 yet.
+- **A game's page has Updates and Add-ons tabs** that follow an install: Waiting, Installing, then
+  On the PS4 as soon as it is done. Not tested on a PS4 yet.
+- **Name your drives.** In Volumes, give a USB drive a name; it follows the drive to another port
+  and shows in Files. Needs the new helper. Not tested on a PS4 yet.
+- **Hardware** shows CPU usage and each drive's partitions, and warns when nexHEN also sets the
+  fan. Needs the new helper. Not tested on a PS4 yet.
+- **Saves** show when they last changed, and the PS4 can show a notice when a backup check ends
+  (off until you turn it on). Not tested on a PS4 yet.
+- **PS4 packages made in Workshop** from games with trophies no longer stop at the start with
+  NP-103284-8. Not tested on a PS4 yet.
+- **Minion.** Long names stay readable, an old install error goes away, and what is already
+  installed says Reinstall. Not tested on a PS4 yet.
+- **A new helper.** Checking files after writing is faster, it is found again after rest mode, and
+  it finishes a game launch before it stops. The kernel log works while another payload holds it.
+  Not tested on a PS4 yet.
+- **With nexHEN,** sends wait while it starts, and it can install a package when the PS4's own
+  installer can't start. Not tested on a PS4 yet.
+- **Files.** Double-click a payload on the PS4 to run it (it asks first), and show your computer's
+  newest files first. The app's own settings folder stays out of the list.
+- **Games list.** It could come up empty when two screens read it at the same moment.
+- **Languages.** Clearer and more consistent wording in all 20 translations, with the PS4's own
+  names for its menus and buttons.
 - **Your saves and files are safer.**
   - A save backup says so when it could not read a user's saves, instead of leaving them out.
   - Automatic save backups are made again after you choose another folder.
@@ -41,6 +67,9 @@ What's new in PS4Upload, written for humans.
   can join an internet room through PS4Upload on its home network.
 - **Install PS4Upload Play on a PS4** from PS4Upload: install, update, remove and open it.
 - **The PS5 build of PS4Upload Play** says PS5 where it means the console it runs on.
+- **In PS4Upload Play,** Settings › Rooms hub keeps your own or a friend's hub, Host sends the
+  helper first when it isn't running, and closing a room leaves a stream you are watching alone.
+  Not tested on a console yet.
 - **Play Rooms in the app:** a Private tab, your friends' open rooms, Play again with Send
   invite, and more room settings (name, viewers, chat, language, what people see before
   joining). The guest page can send a room to PS4Upload Play on your PS4 or PS5, and the Rooms
