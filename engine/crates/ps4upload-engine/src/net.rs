@@ -396,7 +396,7 @@ pub(crate) async fn guard(
     req: Request,
     next: Next,
 ) -> Response {
-    if !cfg.peer_allowed(peer.ip()) {
+    if !cfg.peer_allowed(peer.ip()) && !guest_path(req.uri().path(), &cfg.base) {
         let ip = peer.ip();
         ps4upload_core::clog!(
             Warn,
@@ -431,6 +431,26 @@ pub(crate) async fn guard(
         );
     }
     next.run(req).await.into_response()
+}
+
+/// The paths a friend's or a phone's device on the network reaches with no `PS4UPLOAD_ALLOW_IP`
+/// entry (Play Together, join.rs; a phone as a controller, pad_link.rs): the guest page and its
+/// socket, which check the invite or resume token themselves; the phone's page and socket, which
+/// check the link's key or wait for the computer to allow it; the signalling and the checks
+/// socket; a room's preview (rate-limited, never an address). Everything else of `/api/join` is
+/// the host's. They only matter when the engine listens beyond this computer (`PS4UPLOAD_BIND`).
+fn guest_path(path: &str, base: &str) -> bool {
+    let path = path.strip_prefix(base).unwrap_or(path);
+    matches!(
+        path,
+        "/join"
+            | "/pad"
+            | "/api/join/ws"
+            | "/api/pad/ws"
+            | "/api/join/signal"
+            | "/api/join/probe"
+            | "/api/join/preview"
+    ) || crate::join_lang::is_lang_path(path)
 }
 
 /// `ps4upload-engine --healthcheck`: 0 when the engine on this computer answers

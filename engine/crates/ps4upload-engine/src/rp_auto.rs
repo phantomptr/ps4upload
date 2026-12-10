@@ -55,11 +55,14 @@ pub const MAX_SNAPSHOT_BYTES: usize = 32 * 1024 * 1024;
 
 // ------------------------------------------------------------------ Controllers
 
-/// The controllers a session merges: the pages' (the app's controller or keyboard) and the
-/// automation one, plus what the PS4 was last sent and the trigger peaks (for `rp_controller`).
+/// The controllers a session merges: the pages' (the app's controller or keyboard), phones linked
+/// as controllers (pad_link.rs, merged into one), and the automation one, plus what the PS4 was
+/// last sent and the trigger peaks (for `rp_controller`). A Play Together guest who has the
+/// session's controller drives `page` in the pages' place (room_rp.rs).
 #[derive(Debug, Default, Clone, Copy)]
 pub struct PadMix {
     pub page: ControllerState,
+    pub phones: Option<ControllerState>,
     pub auto: Option<ControllerState>,
     pub sent: ControllerState,
     pub peak_l2: u8,
@@ -100,10 +103,24 @@ impl PadMix {
         } else {
             self.page = state.unwrap_or_default();
         }
-        self.sent = match &self.auto {
-            Some(a) => merge(&self.page, a),
-            None => self.page,
-        };
+        self.resend()
+    }
+
+    /// The phones' controllers, merged (None: no phone holds anything).
+    pub fn set_phones(&mut self, state: Option<ControllerState>) -> ControllerState {
+        self.phones = state;
+        self.resend()
+    }
+
+    fn resend(&mut self) -> ControllerState {
+        let mut sent = self.page;
+        if let Some(p) = &self.phones {
+            sent = merge(&sent, p);
+        }
+        if let Some(a) = &self.auto {
+            sent = merge(&sent, a);
+        }
+        self.sent = sent;
         self.peak_l2 = self.peak_l2.max(self.sent.l2);
         self.peak_r2 = self.peak_r2.max(self.sent.r2);
         self.sent

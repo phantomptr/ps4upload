@@ -9,6 +9,26 @@
 //! `bad_request`, `not_found`, `unreachable`, and a few more precise ones: `exists`,
 //! `cross_device`, `not_allowed`, `refused`, `wrong_console`).
 
+/// A log line in a category (the room code's spelling of `ps4upload_core::clog!`).
+#[macro_export]
+macro_rules! log_at {
+    ($lv:ident, $cat:expr, $($arg:tt)*) => {
+        ps4upload_core::clog!($lv, $cat, $($arg)*)
+    };
+}
+
+/// Info in the `general` category.
+#[macro_export]
+macro_rules! log_info {
+    ($($arg:tt)*) => { $crate::log_at!(Info, "general", $($arg)*) };
+}
+
+/// Warn in the `general` category.
+#[macro_export]
+macro_rules! log_warn {
+    ($($arg:tt)*) => { $crate::log_at!(Warn, "general", $($arg)*) };
+}
+
 pub mod accounts;
 pub mod api;
 pub mod archives;
@@ -34,6 +54,20 @@ pub mod ftp_fetch;
 pub mod games;
 pub(crate) mod golive_dest;
 pub(crate) mod golive_ffmpeg;
+mod hub_proto;
+mod hub_status;
+mod join;
+mod join_chat;
+mod join_comms;
+mod join_friends;
+mod join_history;
+mod join_lang;
+mod join_names;
+mod join_net;
+mod join_room;
+mod join_route;
+mod join_test_guest;
+mod join_voice;
 pub mod library;
 pub mod link;
 pub mod local_fs;
@@ -47,15 +81,21 @@ pub mod net_doctor;
 pub mod nexhen;
 pub mod np_signin;
 mod openapi;
+mod pad_link;
 pub mod path_policy;
 pub mod payload_catalog;
 pub mod payloads;
 pub mod pkg_host;
 pub mod pkg_rename;
 pub mod preflight;
+mod public_limit;
 pub mod queue;
 pub mod registry;
 pub mod remove_helper;
+mod room_art;
+mod room_env;
+mod room_rp;
+mod room_seal;
 pub mod rp;
 pub mod rp_auto;
 pub(crate) mod rp_golive;
@@ -69,10 +109,12 @@ pub mod scan_jobs;
 pub mod schedules;
 pub mod search;
 pub mod sources;
+mod together_guard;
 pub mod transfer_controls;
 pub mod transfers;
 pub mod update;
 pub mod users_manage;
+mod vpad;
 pub mod walk;
 #[cfg(feature = "webui")]
 pub mod webui;
@@ -309,6 +351,8 @@ pub fn router(state: AppState) -> Router {
     let (queue, transfers) = (state.queue.clone(), state.transfers.clone());
     // Go live and the live feed read the Remote Play sessions (rp_live.rs).
     rp_live::install(state.rp.clone());
+    // Play Together reads the Remote Play sessions and calls the helper (room_rp.rs).
+    room_rp::attach(state.clone());
     let schedules = state.schedules.clone();
     let minion = state.minion.clone();
     let api = Router::new()
@@ -423,6 +467,70 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/rp/start", post(rp::start))
         .route("/api/ps4/rp/stop", post(rp::stop))
         .route("/api/ps4/rp/ws", get(rp_ws::ws))
+        // A phone as a controller (pad_link.rs): its page and socket, the host's switches, and the
+        // relay a phone's app joins through.
+        .route("/pad", get(pad_link::page))
+        .route("/api/pad/ws", get(pad_link::ws))
+        .route(
+            "/api/ps4/rp/pad-link",
+            get(pad_link::get_status).post(pad_link::set_open),
+        )
+        .route("/api/ps4/rp/pad-link/decide", post(pad_link::decide))
+        .route("/api/ps4/rp/pad-link/kick", post(pad_link::kick))
+        .route("/api/ps4/rp/pad-link/control", post(pad_link::control))
+        .route(
+            "/api/ps4/rp/pad-link/internet",
+            post(pad_link::set_internet),
+        )
+        .route("/api/ps4/rp/pad-relay", get(pad_link::relay))
+        // Play Together and Play Rooms (join.rs): friends join the PS4's Remote Play from a
+        // browser. The guest page and its socket check the invite themselves; the rest of
+        // /api/join is the host's.
+        .route("/join", get(join::page))
+        .route("/join/lang/{name}", get(join_lang::file))
+        .route("/api/join/ws", get(join::ws))
+        .route("/api/join/relay", get(join::relay))
+        .route("/api/join/signal", get(join::signal))
+        .route("/api/join/probe", get(join_route::probe))
+        .route("/api/join/routes", get(join::routes))
+        .route("/api/join/netcheck", get(join_net::netcheck::route))
+        .route("/api/join", get(join::get_state))
+        .route(
+            "/api/join/test-guest",
+            get(join_test_guest::status).post(join_test_guest::start),
+        )
+        .route("/api/join/test-guest/act", post(join_test_guest::act))
+        .route("/api/join/test-guest/stop", post(join_test_guest::stop))
+        .route("/api/join/open", post(join::open))
+        .route("/api/join/close", post(join::close))
+        .route("/api/join/invite", post(join::invite))
+        .route("/api/join/decide", post(join::decide))
+        .route("/api/join/kick", post(join::kick))
+        .route("/api/join/room", post(join::room))
+        .route("/api/join/unblock", post(join::unblock))
+        .route("/api/join/seat", post(join::seat))
+        .route("/api/join/viewer", post(join::viewer_set))
+        .route("/api/join/ready", post(join::ready))
+        .route("/api/join/history", get(join_history::get))
+        .route("/api/join/history/forget", post(join_history::forget_route))
+        .route("/api/join/preview", get(join::preview))
+        .route("/api/join/rooms", get(join::rooms_proxy))
+        .route("/api/join/hub-status", get(hub_status::route))
+        .route("/api/join/rooms/status", get(join::rooms_status_proxy))
+        .route("/api/join/rooms/art", get(join::rooms_art_proxy))
+        .route("/api/join/rooms/find", get(join::rooms_find_proxy))
+        .route(
+            "/api/join/rooms/{id}/preview",
+            get(join::rooms_preview_proxy),
+        )
+        .route("/api/join/playing", post(join::playing))
+        .route("/api/join/settings", post(join::set_settings))
+        .route("/api/join/comms", post(join_comms::set_comms))
+        .route("/api/join/mute", post(join_comms::set_mute))
+        .route("/api/join/chat", post(join_comms::host_chat))
+        .route("/api/join/voice", post(join_comms::host_voice))
+        .route("/api/join/friends", get(join_friends::list))
+        .route("/api/join/friends/forget", post(join_friends::forget_route))
         .route("/api/ps4/rp/session", get(rp::session))
         .route("/api/ps4/rp/controller", get(rp::controller))
         .route("/api/ps4/rp/pair/attempts", get(rp::pair_attempts))
@@ -703,15 +811,20 @@ pub async fn serve_with(
     if let Ok(a) = listener.local_addr() {
         minion.set_main_addr(a);
     }
+    // Play Together's saved settings (join.rs).
+    join::load_invites();
     let app = app(state, &cfg);
     // Minion on from an earlier run: its pages' own listener, when the engine has none on the
     // network (minion module).
     minion.apply().await;
-    axum::serve(
+    let served = axum::serve(
         listener,
         app.into_make_service_with_connect_info::<SocketAddr>(),
     )
-    .await
+    .await;
+    // The router ports Play Together opened for internet guests go back (join_net/nat.rs).
+    join_net::nat::release_all().await;
+    served
 }
 
 /// The whole service: the API ([`router`]), the app's own pages with the `webui` feature, both

@@ -525,7 +525,9 @@ impl std::fmt::Debug for Secret {
 pub enum ClientMsg {
     Pad(ControllerState),
     Keyframe,
-    Stop,
+    /// Stop the session; true when the page confirmed it with friends playing
+    /// (`"confirm_friends": true`, together_guard.rs).
+    Stop(bool),
     Ping(Value),
     /// The four digits, or None: the user cancelled.
     Passcode(Option<Secret>),
@@ -554,7 +556,8 @@ pub fn parse_client_text(s: &str) -> Option<ClientMsg> {
         return Some(ClientMsg::Keyframe);
     }
     if v.get("stop") == Some(&Value::Bool(true)) {
-        return Some(ClientMsg::Stop);
+        let confirm = v.get("confirm_friends") == Some(&Value::Bool(true));
+        return Some(ClientMsg::Stop(confirm));
     }
     if let Some(p) = v.get("passcode").and_then(Value::as_str) {
         return Some(ClientMsg::Passcode(Some(Secret(p.to_string()))));
@@ -738,6 +741,11 @@ async fn attach(mut socket: WebSocket, session: Option<Arc<crate::rp::Session>>)
     let shared = session.shared.clone();
     let mut rx = shared.tx.subscribe();
     let (viewer, mut ctl) = shared.add_viewer();
+    // A page of the host's is back: a guest who got the controller while none was attached
+    // gives it back (one passed to them keeps it, room_rp.rs).
+    if session.guest_seat() != 0 && !session.seat_passed() {
+        crate::join::seat_needed(&session.addr, "the host's page is back");
+    }
     session.touch();
     // Where it is, then the headers a decoder needs, the keyboard if it is open, then a keyframe
     // to start from.
@@ -809,8 +817,17 @@ async fn serve_page(
                             session.page_pad(p);
                         }
                         Some(ClientMsg::Keyframe) => shared.ask_keyframe(),
-                        Some(ClientMsg::Stop) => {
-                            session.stop();
+                        Some(ClientMsg::Stop(confirm)) => {
+                            // Friends playing through Play Together: the page asks first.
+                            let friends = crate::join::friends_playing(&session.addr);
+                            if !confirm && !friends.is_empty() {
+                                let ask = crate::together_guard::socket_ask(&friends).to_string();
+                                if socket.send(Message::Text(ask.into())).await.is_err() {
+                                    break;
+                                }
+                            } else {
+                                session.stop();
+                            }
                         }
                         Some(ClientMsg::Ping(t)) => {
                             let pong = json!({ "pong": t }).to_string();
@@ -942,7 +959,10 @@ mod tests {
             parse_client_text(r#"{"keyframe":true}"#),
             Some(ClientMsg::Keyframe)
         );
-        assert_eq!(parse_client_text(r#"{"stop":true}"#), Some(ClientMsg::Stop));
+        assert_eq!(
+            parse_client_text(r#"{"stop":true}"#),
+            Some(ClientMsg::Stop(false))
+        );
         assert_eq!(
             parse_client_text(r#"{"ping":12.5}"#),
             Some(ClientMsg::Ping(json!(12.5)))
