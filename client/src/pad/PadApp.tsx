@@ -32,7 +32,7 @@ function stageText(tr: Tr, s: PadLinkStage, computer: string): string {
       return tr("pad_asking", { name: computer }, `Waiting for ${computer} to allow this phone…`);
     case "joined":
       return !s.host
-        ? tr("pad_no_session", undefined, "Connected. Waiting for Remote Play to start on the computer.")
+        ? tr("pad_no_session", undefined, "Connected. Waiting for Play to start on the computer.")
         : s.passcode && !s.playing
           ? tr("pad_wait_passcode", { name: computer }, `Waiting for the passcode on ${computer}`)
         : s.playing

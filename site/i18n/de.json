@@ -164,7 +164,7 @@
   "phones.source": "Füge für Updates diese Adresse unter <b>Sources</b> mit <b>+</b> hinzu.",
   "phones.title": "Vom Handy aus nutzen",
   "rooms.browse": "Offene Räume ansehen",
-  "rooms.host.text": "Öffne in der App <b>Play</b>, dann <b>Play Room</b> › <b>Your room</b>, und drücke <b>Open room</b>. Teile den Link, den QR-Code oder den Raumcode. Mit <b>Pass the controller</b> lässt du einen Freund spielen, mit <b>Take it back</b> bist du wieder dran.",
+  "rooms.host.text": "Öffne in der App <b>Spielen</b>, dann <b>Spieleraum</b> › <b>Dein Raum</b>, und drücke <b>Raum öffnen</b>. Teile den Link, den QR-Code oder den Raumcode. Mit <b>Controller weitergeben</b> lässt du einen Freund spielen, mit <b>Zurücknehmen</b> bist du wieder dran.",
   "rooms.host.title": "Einen Raum öffnen",
   "rooms.join.text": "Öffne den Link deines Freundes, gib seinen Raumcode auf der <a href=\"join/\">Beitrittsseite</a> ein oder wähle einen öffentlichen Raum aus der Liste. Alles läuft im Browser: keine App zu installieren.",
   "rooms.join.title": "Mitspielen oder zuschauen",

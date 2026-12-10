@@ -202,7 +202,8 @@ one.
 
 ## Can I start a game from the app?
 
-Not yet. Starting and closing games is being checked on the console first.
+Launching and closing games is turned off. It can crash the PS4; turn it on in **Settings ›
+Experimental** if you accept that.
 
 ## How do cheats work?
 

@@ -475,7 +475,7 @@ export function TouchControls({
                 className="pointer-events-none absolute bottom-full left-1/2 mb-1 w-max -translate-x-1/2 rounded-full bg-black/70 px-2 py-0.5 text-[10px] text-white"
                 data-testid="rp-touch-ps-held"
               >
-                {tr("rp_ps_held", undefined, "Keep holding for the home screen")}
+                {tr("rp_ps_held", undefined, "Keep holding for the quick menu")}
               </span>
             )}
           </div>

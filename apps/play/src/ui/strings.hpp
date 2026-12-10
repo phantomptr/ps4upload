@@ -251,7 +251,7 @@ namespace play::ui
     X(host_guest, "Player %d · %s")                                                                             \
     X(host_guest_rtt, "Player %d · %s · %d ms")                                                                 \
     X(host_no_guests, "No friends in yet.")                                                                     \
-    X(host_sw_block, "Keep PS and Create to myself")                                                            \
+    X(host_sw_block, "Keep PS and SHARE to myself")                                                            \
     X(host_sw_max, "Friends at most")                                                                           \
     X(host_sw_seat, "A friend may use my stream's controller")                                                  \
     X(host_sw_invites, "Invites work")                                                                          \
@@ -583,7 +583,7 @@ namespace play::ui
     X(keep_open, "Keep it open") \
     X(mute_all, "Mute all") \
     X(unmute_all, "Unmute all") \
-    X(public_first, "Anyone using PS4Upload can see this room and ask to join. You still decide who plays. People from the list never get your PS4 user, and PS & Create stay off for them.") \
+    X(public_first, "Anyone using PS4Upload can see this room and ask to join. You still decide who plays. People from the list never get your PS4 user, and PS & SHARE stay off for them.") \
     X(make_public, "Make public") \
     X(cancel, "Cancel") \
     X(remove_pw_q, "Remove the password? New people won't need it to ask.") \

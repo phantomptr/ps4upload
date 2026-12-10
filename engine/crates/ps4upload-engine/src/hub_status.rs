@@ -43,7 +43,7 @@ pub(crate) const REFRESH_MIN: Duration = Duration::from_secs(5);
 const ASK_WAIT: Duration = Duration::from_secs(6);
 /// The second check when the hub does not answer: our own website (another provider than the
 /// hub). It answering means this computer is online and the hub is the one down.
-const REFERENCE: &str = "ps5upload.phantomptr.com:443";
+const REFERENCE: &str = "ps4upload.phantomptr.com:443";
 const REFERENCE_WAIT: Duration = Duration::from_secs(4);
 
 /// One thing learnt about a hub.
