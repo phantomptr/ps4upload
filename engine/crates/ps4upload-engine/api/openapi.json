@@ -16486,6 +16486,10 @@
             "$ref": "#/components/responses/Error",
             "description": "Refused by the engine's address, Origin or Host guards."
           },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Engine error"

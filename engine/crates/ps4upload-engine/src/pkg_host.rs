@@ -402,9 +402,15 @@ pub async fn install_stream(State(st): State<AppState>, Json(b): Json<StreamBody
     };
     let run = crate::install_runs::RunHandle::begin(&st, &addr, source, src.trim());
     let r = if source == "link" {
-        install_link(&st, addr, src.trim(), &run).await
+        match open_link(src.trim()).await {
+            Ok(pkg) => install_link(&st, addr, src.trim(), &run, pkg).await,
+            Err(r) => *r,
+        }
     } else {
-        stream_steps(&st, addr, src, &run).await
+        match open_source(&src).await {
+            Ok(pkg) => stream_steps(&st, addr, &run, pkg).await,
+            Err(r) => *r,
+        }
     };
     if r.status() != StatusCode::OK {
         return run.fail_from(r).await;
@@ -420,9 +426,12 @@ pub async fn install_stream(State(st): State<AppState>, Json(b): Json<StreamBody
     Json(v).into_response()
 }
 
+type SourcePkg = (Src, PkgInfo, u64, &'static str);
+type LinkPkg = (PkgInfo, crate::link::Probe, &'static str);
+
 /// The package at `src` (on this computer or a saved source): opened, and its header found to be a
 /// whole package's of a kind the PS4 installs (the last of the answer).
-async fn open_source(src: &str) -> Result<(Src, PkgInfo, u64, &'static str), Box<Response>> {
+async fn open_source(src: &str) -> Result<SourcePkg, Box<Response>> {
     let (source, info, size) = if crate::sources::path::is_remote(src.trim()) {
         read_remote_info(src.trim()).await?
     } else {
@@ -466,13 +475,9 @@ async fn open_source(src: &str) -> Result<(Src, PkgInfo, u64, &'static str), Box
 async fn stream_steps(
     st: &AppState,
     addr: String,
-    src: String,
     run: &crate::install_runs::RunHandle,
+    (source, info, size, ty): SourcePkg,
 ) -> Response {
-    let (source, info, size, ty) = match open_source(&src).await {
-        Ok(v) => v,
-        Err(r) => return *r,
-    };
     run.update(|r| {
         r.content_id = Some(info.content_id.clone());
         r.title_id = Some(info.title_id.clone());
@@ -559,9 +564,7 @@ async fn stream_steps(
 }
 
 /// The package behind a link, as [`open_source`] reads one.
-async fn open_link(
-    url: &str,
-) -> Result<(PkgInfo, crate::link::Probe, &'static str), Box<Response>> {
+async fn open_link(url: &str) -> Result<LinkPkg, Box<Response>> {
     let (file, probe) = match crate::link::open(url).await {
         Ok(v) => v,
         Err(e) => return Err(Box::new(crate::link::link_err(&e))),
@@ -620,11 +623,8 @@ async fn install_link(
     addr: String,
     url: &str,
     run: &crate::install_runs::RunHandle,
+    (info, probe, ty): LinkPkg,
 ) -> Response {
-    let (info, probe, ty) = match open_link(url).await {
-        Ok(v) => v,
-        Err(r) => return *r,
-    };
     run.update(|r| {
         r.content_id = Some(info.content_id.clone());
         r.title_id = Some(info.title_id.clone());
