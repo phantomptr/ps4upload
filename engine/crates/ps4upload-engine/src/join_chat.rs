@@ -149,21 +149,32 @@ impl Bucket {
 }
 
 /// Is this a character nobody sees (or one that turns text around)? Zero-width spaces and marks,
-/// bidi overrides and isolates, word joiners, the BOM, the soft hyphen. The zero-width joiner
-/// (U+200D) is kept: emoji sequences need it.
+/// bidi marks, overrides and isolates (the Arabic letter mark too), word joiners and the other
+/// format characters beside them, the BOM, the soft hyphen, the fillers that show as nothing
+/// (Hangul's, Khmer's), interlinear marks and the tag characters. The zero-width joiner (U+200D)
+/// and the variation selectors are kept: emoji sequences need them.
 pub(crate) fn invisible(c: char) -> bool {
     matches!(
         c,
         '\u{00AD}'
+            | '\u{034F}'
+            | '\u{061C}'
+            | '\u{115F}'
+            | '\u{1160}'
+            | '\u{17B4}'
+            | '\u{17B5}'
             | '\u{180E}'
             | '\u{200B}'
             | '\u{200C}'
             | '\u{200E}'
             | '\u{200F}'
             | '\u{202A}'..='\u{202E}'
-            | '\u{2060}'..='\u{2064}'
-            | '\u{2066}'..='\u{2069}'
+            | '\u{2060}'..='\u{206F}'
+            | '\u{3164}'
             | '\u{FEFF}'
+            | '\u{FFA0}'
+            | '\u{FFF9}'..='\u{FFFB}'
+            | '\u{E0000}'..='\u{E007F}'
     )
 }
 
@@ -400,6 +411,22 @@ mod tests {
         assert_eq!(clean_text(" \u{200B}\u{202E} ", false), Err(Refusal::Empty));
         // Invisible characters and bidi overrides go; the emoji joiner stays.
         assert_eq!(clean_text("a\u{200B}b\u{202E}c", false).unwrap(), "abc");
+        // The Arabic letter mark turns text around as the others do; fillers and tag characters
+        // show as nothing: a line of them is empty, and a link hidden with one is still a link.
+        assert_eq!(
+            clean_text("a\u{061C}b\u{2065}c\u{E0041}", false).unwrap(),
+            "abc"
+        );
+        assert_eq!(
+            clean_text("\u{3164}\u{115F}\u{FFA0}", false),
+            Err(Refusal::Empty)
+        );
+        assert_eq!(clean_text("evil\u{3164}.com", false).unwrap(), "evil·com");
+        // Emoji keep their joiner and their variation selector.
+        assert_eq!(
+            clean_text("\u{1F468}\u{200D}\u{1F469} \u{2764}\u{FE0F}", false).unwrap(),
+            "\u{1F468}\u{200D}\u{1F469} \u{2764}\u{FE0F}"
+        );
         let family = "👨\u{200D}👩\u{200D}👧";
         assert_eq!(clean_text(family, false).unwrap(), family);
         // 140 characters (emoji count as one each) pass, 141 do not.
