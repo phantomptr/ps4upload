@@ -347,6 +347,7 @@ async fn friends_play_again() {
     assert!(j.get("friend").is_none(), "a pass is not given again: {j}");
     sam.send(TMsg::Text(r#"{"leave":1}"#.into())).await.unwrap();
     drop(sam);
+    until("the controller is free", || live.seat() == 0).await;
     // Somebody else's made-up pass beside the invite proves nothing.
     let mut eve = guest(
         &url,
