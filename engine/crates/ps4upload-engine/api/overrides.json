@@ -305,6 +305,8 @@
   "POST /api/ps4/process/kill": { "summary": "Stop a process on the PS4 (never the helper, the kernel's or the home screen's)" },
   "GET /api/ps4/net/ports": { "summary": "The ports something on the PS4 holds" },
   "POST /api/ps4/fs/copy": { "summary": "Copy a file or folder on the PS4 (a job)" },
+  "POST /api/ps4/fs/copy-to": { "summary": "Copy a file or folder to another PS4, through this computer (a transfer)" },
+  "POST /api/ps4/fs/copy-to/check": { "summary": "What a copy to another PS4 would move, whether it fits, and what is there already" },
   "POST /api/ps4/fs/move": { "summary": "Move a file or folder on the PS4 (a rename, or a job to another drive)" },
   "GET /api/ps4/users": { "summary": "The PS4's local users and whether each is activated" },
   "POST /api/ps4/users/activate": { "summary": "Activate a local user offline (writes three registry keys; a backup first)" },

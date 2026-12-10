@@ -148,6 +148,8 @@ pub struct Client {
     peers: Arc<Mutex<PeerStore>>,
     tokens: LaunchTokens,
     port: u16,
+    /// Ports of single hosts (tests with two stand-in PS4s on one computer).
+    ports: HashMap<String, u16>,
     timing: Timing,
     sessions: tokio::sync::Mutex<HashMap<String, Arc<Session>>>,
     /// Handshakes waiting for the code the console shows (one per console): kept so the code on
@@ -169,6 +171,7 @@ impl Client {
             tokens: LaunchTokens::at(&dir.join("launch_tokens")),
             // PS4Upload's own port, not AVA1's default (9130, PS5Upload's helper).
             port: ps4upload_core::HELPER_PORT,
+            ports: HashMap::new(),
             timing: Timing {
                 handshake: HANDSHAKE_TIMEOUT,
                 ..Timing::default()
@@ -181,6 +184,13 @@ impl Client {
     /// Sessions go to this port instead of 9130 (tests).
     pub fn with_port(mut self, port: u16) -> Client {
         self.port = port;
+        self
+    }
+
+    #[cfg(any(test, feature = "test-node"))]
+    /// A port for one host only (tests).
+    pub fn with_port_for(mut self, host: &str, port: u16) -> Client {
+        self.ports.insert(host.to_string(), port);
         self
     }
 
@@ -217,7 +227,8 @@ impl Client {
     }
 
     fn dial(&self, host: &str) -> String {
-        ps4upload_core::payload::join_host_port(host, self.port)
+        let port = self.ports.get(host).copied().unwrap_or(self.port);
+        ps4upload_core::payload::join_host_port(host, port)
     }
 
     /// The key this engine pinned for `console` when it first met it there, if it did (the

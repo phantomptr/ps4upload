@@ -778,6 +778,47 @@
         ],
         "type": "object"
       },
+      "CopyToBody": {
+        "properties": {
+          "addr": {
+            "description": "The PS4 it is on.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "dest": {
+            "description": "The folder on the other PS4 it goes into.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "overwrite": {
+            "description": "Replace files with the same names (a folder keeps its other files).",
+            "type": "boolean"
+          },
+          "path": {
+            "description": "The file or folder there.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to": {
+            "description": "The other PS4's address.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "DecideBody": {
         "properties": {
           "allow": {
@@ -14345,6 +14386,156 @@
           }
         },
         "summary": "Copy a file or folder on the PS4 (a job)",
+        "tags": [
+          "console-files"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/fs/copy-to": {
+      "post": {
+        "description": "`POST /api/ps4/fs/copy-to {addr, path, to, dest, overwrite?}` → `{id}`: copies a file or folder\nfrom the PS4 `addr` into the folder `dest` of the PS4 `to`, through this computer, as a transfer\n(`GET /api/transfers` follows it). Something with that name already there and no `overwrite`:\n409 `exists`. A PS4 that does not answer: 502 `copy_from_gone` or `copy_to_gone`. When it does\nnot fit, the transfer ends with `no_room` before anything is sent.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CopyToBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Copy a file or folder to another PS4, through this computer (a transfer)",
+        "tags": [
+          "console-files"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/fs/copy-to/check": {
+      "post": {
+        "description": "`POST /api/ps4/fs/copy-to/check {addr, path, to, dest}` → `{target, folder, files, bytes,\nlinks, exists, replaceable, free_bytes, fits}`: what copying `path` from the PS4 `addr` into\nthe folder `dest` of the PS4 `to` would do. `exists`: something with that name is there\nalready; `replaceable`: it can be copied over; `links`: symbolic links that are left out.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CopyToBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "bytes": {},
+                    "exists": {
+                      "type": "boolean"
+                    },
+                    "files": {},
+                    "fits": {
+                      "type": "boolean"
+                    },
+                    "folder": {},
+                    "free_bytes": {},
+                    "links": {},
+                    "replaceable": {
+                      "type": "boolean"
+                    },
+                    "target": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Forbidden"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "What a copy to another PS4 would move, whether it fits, and what is there already",
         "tags": [
           "console-files"
         ],

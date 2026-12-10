@@ -202,6 +202,8 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("GET", "/api/ps4/folder-sizes/queue"),
     ("POST", "/api/ps4/fs/chmod"),
     ("POST", "/api/ps4/fs/copy"),
+    ("POST", "/api/ps4/fs/copy-to"),
+    ("POST", "/api/ps4/fs/copy-to/check"),
     ("POST", "/api/ps4/fs/delete"),
     ("POST", "/api/ps4/fs/diff"),
     ("GET", "/api/ps4/fs/download"),

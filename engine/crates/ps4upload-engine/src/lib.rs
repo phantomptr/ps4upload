@@ -42,6 +42,7 @@ pub mod cheats;
 pub mod cleanup;
 pub mod collection;
 pub mod console_backup;
+pub mod console_copy;
 pub mod console_logs;
 mod console_pad;
 pub mod console_tools;
@@ -447,6 +448,8 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/fs/chmod", post(file_tools::chmod))
         .route("/api/ps4/fs/write", post(file_tools::write))
         .route("/api/ps4/fs/extract", post(file_tools::extract))
+        .route("/api/ps4/fs/copy-to", post(console_copy::start))
+        .route("/api/ps4/fs/copy-to/check", post(console_copy::check))
         .route("/api/ps4/users", get(accounts::list))
         .route("/api/ps4/backup", post(console_backup::start))
         .route("/api/ps4/backup/{id}", get(console_backup::status))

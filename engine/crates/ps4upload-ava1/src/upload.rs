@@ -58,7 +58,7 @@ impl std::fmt::Display for UploadError {
     }
 }
 
-fn fail(reason: &'static str, message: impl Into<String>) -> UploadError {
+pub(crate) fn fail(reason: &'static str, message: impl Into<String>) -> UploadError {
     UploadError {
         reason,
         message: message.into(),
@@ -224,16 +224,16 @@ pub async fn upload_archive(
 }
 
 /// One upload job: what it moves, how its files are read, and where it lands.
-struct Job {
-    manifest: Arc<Manifest>,
-    source: Arc<dyn Source>,
-    seq: Option<Arc<dyn SeqSource>>,
-    root: String,
-    flags: u32,
+pub(crate) struct Job {
+    pub manifest: Arc<Manifest>,
+    pub source: Arc<dyn Source>,
+    pub seq: Option<Arc<dyn SeqSource>>,
+    pub root: String,
+    pub flags: u32,
 }
 
 /// Sends `job` until it is done, retrying lost sessions and "busy" answers.
-async fn send(
+pub(crate) async fn send(
     client: &Client,
     console: &str,
     job_id: [u8; 16],
