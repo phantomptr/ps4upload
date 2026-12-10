@@ -251,8 +251,10 @@ pub(crate) fn parse_data(b: &[u8]) -> Option<(u32, u64, &[u8])> {
 }
 
 async fn next_text<S: GuestSocket>(s: &mut S, wait: Duration) -> Result<Value, &'static str> {
+    // One wait for the whole message: pings and bytes nobody asked for do not start it over.
+    let until = tokio::time::Instant::now() + wait;
     loop {
-        match tokio::time::timeout(wait, s.recv()).await {
+        match tokio::time::timeout_at(until, s.recv()).await {
             Err(_) => return Err("timeout"),
             Ok(None) | Ok(Some(Err(()))) => return Err("lost"),
             Ok(Some(Ok(Message::Text(t)))) => {
@@ -1479,6 +1481,29 @@ mod parts_tests {
             .push(&json!({"part": {"i": 1, "of": 3, "t": "b"}}).to_string())
             .is_err());
         assert!(Joined::new(()).push("{\"part\": 1}").is_err());
+    }
+
+    /// A connection that never says hello is let go in time, whatever else it sends.
+    #[tokio::test]
+    async fn bytes_do_not_put_off_the_wait_for_a_message() {
+        let (mut sock, link) = mem_pair();
+        tokio::spawn(async move {
+            while link
+                .tx
+                .send(Message::Binary(vec![0; 8].into()))
+                .await
+                .is_ok()
+            {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        });
+        let got = tokio::time::timeout(
+            Duration::from_secs(10),
+            next_text(&mut sock, Duration::from_millis(300)),
+        )
+        .await
+        .expect("the bytes kept the wait alive");
+        assert_eq!(got.unwrap_err(), "timeout");
     }
 
     /// What a receiver gets when the parts were broken: a plain refusal it ends on.
