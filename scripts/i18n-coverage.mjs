@@ -9,6 +9,8 @@
 //     scripts/i18n-same-as-english.json: {"<locale>": ["key", ...], "*": ["key", ...]};
 //   - the same {placeholders} as English (a missing {size} shows the user a sentence with a hole).
 //
+// It also runs scripts/i18n-wording.mjs: no PS5 words, one name for each thing, no damaged text.
+//
 //   node scripts/i18n-coverage.mjs            check; exit 1 with a per-locale report on a problem
 //   node scripts/i18n-coverage.mjs --report   also print a line per locale when everything passes
 //
@@ -71,7 +73,14 @@ export function parseLocale(text) {
   if (start < 0) throw new Error("no `= {` object literal");
   let i = text.indexOf("{", start) + 1;
   const entries = [];
-  const lineAt = (idx) => text.slice(0, idx).split("\n").length;
+  // Asked for ever later places: counts on from the last one.
+  let seen = 0;
+  let line = 1;
+  const lineAt = (idx) => {
+    if (idx < seen) [seen, line] = [0, 1];
+    for (; seen < idx; seen++) if (text.charCodeAt(seen) === 10) line++;
+    return line;
+  };
   const skip = () => {
     for (;;) {
       while (i < text.length && /\s/.test(text[i])) i++;
@@ -219,6 +228,21 @@ export function run(localesDir = LOCALES_DIR, allowPath = ALLOW_PATH, report = f
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
   const res = run(LOCALES_DIR, ALLOW_PATH, process.argv.includes("--report"));
-  (res.code ? process.stderr : process.stdout).write(res.out.join("\n") + "\n");
-  process.exit(res.code);
+  const end = () => {
+    (res.code ? process.stderr : process.stdout).write(res.out.join("\n") + "\n");
+    process.exit(res.code);
+  };
+  // PS5 words, stray terms and damaged text too (scripts/i18n-wording.mjs), once the files read.
+  // No await: that module imports this one, which must be done first.
+  if (res.code) end();
+  else {
+    import("./i18n-wording.mjs").then((wording) => {
+      const found = wording.run();
+      if (found.length) {
+        res.code = 1;
+        res.out.push(...found, `i18n-wording: ${found.length} problem(s). See the top of scripts/i18n-wording.mjs.`);
+      }
+      end();
+    });
+  }
 }

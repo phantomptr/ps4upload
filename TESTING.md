@@ -44,7 +44,9 @@ make payload          # the helper builds (needs the PS4 Payload SDK: make insta
   locally it needs `npx playwright install chromium` once. Leave it to CI unless you changed it.
 - **Strings:** `node scripts/i18n-coverage.mjs`. en.ts is the source; every locale must have every
   key, translated, with the same `{placeholders}`. A string that is right as it is in a language
-  (German "Name (optional)") goes in `scripts/i18n-same-as-english.json`.
+  (German "Name (optional)") goes in `scripts/i18n-same-as-english.json`. It also runs
+  `scripts/i18n-wording.mjs`: no PS5 words where PS4Upload means a PS4, one name per language for
+  the helper, Rest Mode and the like, no damaged text.
 - **Versions:** `node scripts/update-version.js --check`.
 
 The owner's Mac runs hot: run the part you changed, and let CI run the rest. No stress loops.
