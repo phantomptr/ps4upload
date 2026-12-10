@@ -2739,6 +2739,8 @@ const pl: Translations = {
   saves_copy_intro: "Skopiuj zapisy gry na inną zapisaną PS4. Zapisy każdego użytkownika trafiają do użytkownika z tym samym kontem; musi on mieć już zapis tej gry. Jeszcze nie testowane na PS4.",
   saves_copy_to: "Do",
   saves_copy_go: "Kopiuj zapisy",
+  saves_copy_ask: "Skopiować zapisy {game} na {name}?",
+  saves_copy_ask_body: "Zapisy {game}, które są teraz na {name}, zostaną zastąpione. Wcześniej ich kopia trafi na komputer.",
   saves_copy_started: "Kopiowanie zapisów {game} na {name}: postęp w Aktywności.",
   rp_mic_setting: "Mikrofon (czat głosowy)",
   rp_mic_setting_hint: "Przygotuj następną sesję na mikrofon tego komputera, a podczas gry włącz go przyciskiem Mikrofon. Jeszcze nie testowane na PS4.",

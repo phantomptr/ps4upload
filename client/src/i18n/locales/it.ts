@@ -2739,6 +2739,8 @@ const it: Translations = {
   saves_copy_intro: "Copia i salvataggi di un gioco su un'altra PS4 salvata. Quelli di ogni utente vanno all'utente con lo stesso account; quell'utente deve avere già un salvataggio del gioco. Non ancora provato su una PS4.",
   saves_copy_to: "A",
   saves_copy_go: "Copia salvataggi",
+  saves_copy_ask: "Copiare i salvataggi di {game} su {name}?",
+  saves_copy_ask_body: "I salvataggi che {game} ha ora su {name} vengono sostituiti. Prima ne viene conservata una copia sul computer.",
   saves_copy_started: "Copia dei salvataggi di {game} su {name}: avanzamento in Attività.",
   rp_mic_setting: "Microfono (chat vocale)",
   rp_mic_setting_hint: "Prepara la prossima sessione per il microfono di questo computer, poi attivalo con Mic mentre giochi. Non ancora provato su una PS4.",

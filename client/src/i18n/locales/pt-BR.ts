@@ -2739,6 +2739,8 @@ const ptBR: Translations = {
   saves_copy_intro: "Copie os saves de um jogo para outro PS4 salvo. Os de cada usuário vão para o usuário de lá com a mesma conta; esse usuário já precisa ter um save do jogo. Ainda não testado em um PS4.",
   saves_copy_to: "Para",
   saves_copy_go: "Copiar saves",
+  saves_copy_ask: "Copiar os saves de {game} para {name}?",
+  saves_copy_ask_body: "Os saves que {game} tem agora em {name} serão substituídos. Antes, uma cópia deles é guardada no computador.",
   saves_copy_started: "Copiando os saves de {game} para {name}: veja o progresso em Atividade.",
   rp_mic_setting: "Microfone (chat de voz)",
   rp_mic_setting_hint: "Prepare a próxima sessão para o microfone deste computador e ligue-o com Mic durante o jogo. Ainda não testado em um PS4.",

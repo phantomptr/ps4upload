@@ -2739,6 +2739,8 @@ const id: Translations = {
   saves_copy_intro: "Salin simpanan game ke PS4 tersimpan lain. Simpanan tiap pengguna masuk ke pengguna di sana dengan akun yang sama; pengguna itu harus sudah punya simpanan game tersebut. Belum dicoba di PS4.",
   saves_copy_to: "Ke",
   saves_copy_go: "Salin simpanan",
+  saves_copy_ask: "Salin simpanan {game} ke {name}?",
+  saves_copy_ask_body: "Simpanan {game} yang sekarang ada di {name} akan diganti. Salinannya disimpan dulu di komputer.",
   saves_copy_started: "Menyalin simpanan {game} ke {name}: lihat Aktivitas untuk progres.",
   rp_mic_setting: "Mikrofon (obrolan suara)",
   rp_mic_setting_hint: "Siapkan sesi berikutnya untuk mikrofon komputer ini, lalu nyalakan dengan Mik saat bermain. Belum dicoba di PS4.",

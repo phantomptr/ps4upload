@@ -2739,6 +2739,8 @@ const zhCN: Translations = {
   saves_copy_intro: "把某游戏的存档复制到另一台已保存的 PS4。每个用户的存档会到那边同一账户的用户；该用户需已有这个游戏的存档。尚未在 PS4 上测试。",
   saves_copy_to: "目标",
   saves_copy_go: "复制存档",
+  saves_copy_ask: "要把 {game} 的存档复制到 {name} 吗？",
+  saves_copy_ask_body: "{name} 上 {game} 现有的存档将被替换。会先在电脑上保留一份副本。",
   saves_copy_started: "正在把 {game} 的存档复制到 {name}：进度见“活动”。",
   rp_mic_setting: "麦克风（语音聊天）",
   rp_mic_setting_hint: "为下一次会话准备好这台电脑的麦克风，游玩时用“麦克风”按钮打开。尚未在 PS4 上测试。",

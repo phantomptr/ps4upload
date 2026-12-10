@@ -2739,6 +2739,8 @@ const ja: Translations = {
   saves_copy_intro: "ゲームのセーブを保存済みの別の PS4 にコピーします。各ユーザーのセーブは向こうの同じアカウントのユーザーへ。そのユーザーにはゲームのセーブが既に必要です。PS4 ではまだ試していません。",
   saves_copy_to: "コピー先",
   saves_copy_go: "セーブをコピー",
+  saves_copy_ask: "{game} のセーブを {name} にコピーしますか?",
+  saves_copy_ask_body: "{name} にある {game} の今のセーブは置き換えられます。先にコンピューターへコピーを残します。",
   saves_copy_started: "{game} のセーブを {name} にコピー中です。進み具合はアクティビティで確認できます。",
   rp_mic_setting: "マイク（ボイスチャット）",
   rp_mic_setting_hint: "次のセッションをこのコンピューターのマイク用に準備し、プレイ中にマイクでオンにします。PS4 ではまだ試していません。",

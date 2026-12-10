@@ -2739,6 +2739,8 @@ const es: Translations = {
   saves_copy_intro: "Copia las partidas de un juego a otra PS4 guardada. Las de cada usuario van al usuario de allí con la misma cuenta; ese usuario necesita ya una partida del juego. Aún no probado en una PS4.",
   saves_copy_to: "A",
   saves_copy_go: "Copiar partidas",
+  saves_copy_ask: "¿Copiar las partidas de {game} a {name}?",
+  saves_copy_ask_body: "Las partidas que {game} tiene ahora en {name} se reemplazan. Antes se guarda una copia en el ordenador.",
   saves_copy_started: "Copiando las partidas de {game} a {name}: el progreso, en Actividad.",
   rp_mic_setting: "Micrófono (chat de voz)",
   rp_mic_setting_hint: "Prepara la próxima sesión para el micrófono de este equipo y actívalo con Micro mientras juegas. Aún no probado en una PS4.",

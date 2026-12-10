@@ -2739,6 +2739,8 @@ const zhTW: Translations = {
   saves_copy_intro: "把某遊戲的存檔複製到另一台已儲存的 PS4。每個使用者的存檔會到那邊同一帳號的使用者；該使用者需已有這個遊戲的存檔。尚未在 PS4 上測試。",
   saves_copy_to: "目標",
   saves_copy_go: "複製存檔",
+  saves_copy_ask: "要把 {game} 的存檔複製到 {name} 嗎？",
+  saves_copy_ask_body: "{name} 上 {game} 現有的存檔將被取代。會先在電腦上保留一份副本。",
   saves_copy_started: "正在把 {game} 的存檔複製到 {name}：進度見「活動」。",
   rp_mic_setting: "麥克風（語音聊天）",
   rp_mic_setting_hint: "為下一次工作階段準備好這台電腦的麥克風，遊玩時用「麥克風」按鈕開啟。尚未在 PS4 上測試。",

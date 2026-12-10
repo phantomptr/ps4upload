@@ -2739,6 +2739,8 @@ const vi: Translations = {
   saves_copy_intro: "Chép bản lưu của trò chơi sang PS4 đã lưu khác. Bản lưu của mỗi người dùng đến người dùng bên kia có cùng tài khoản; người đó phải có sẵn bản lưu của trò chơi. Chưa thử trên PS4.",
   saves_copy_to: "Đến",
   saves_copy_go: "Chép bản lưu",
+  saves_copy_ask: "Chép bản lưu của {game} sang {name}?",
+  saves_copy_ask_body: "Bản lưu hiện có của {game} trên {name} sẽ bị thay thế. Một bản sao được giữ trên máy tính trước.",
   saves_copy_started: "Đang chép bản lưu của {game} sang {name}: xem tiến độ ở Hoạt động.",
   rp_mic_setting: "Micrô (trò chuyện thoại)",
   rp_mic_setting_hint: "Chuẩn bị phiên tiếp theo cho micrô của máy này, rồi bật bằng nút Micrô khi chơi. Chưa thử trên PS4.",

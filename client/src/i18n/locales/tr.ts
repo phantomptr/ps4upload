@@ -2739,6 +2739,8 @@ const tr: Translations = {
   saves_copy_intro: "Bir oyunun kayıtlarını kayıtlı başka bir PS4'e kopyala. Her kullanıcının kayıtları oradaki aynı hesaplı kullanıcıya gider; onun zaten oyunun bir kaydı olmalı. Henüz bir PS4'te denenmedi.",
   saves_copy_to: "Nereye",
   saves_copy_go: "Kayıtları kopyala",
+  saves_copy_ask: "{game} kayıtları {name} cihazına kopyalansın mı?",
+  saves_copy_ask_body: "{game} oyununun {name} cihazındaki şimdiki kayıtları değiştirilecek. Önce bunların bir kopyası bilgisayarda saklanır.",
   saves_copy_started: "{game} kayıtları {name} cihazına kopyalanıyor: ilerleme Etkinlik'te.",
   rp_mic_setting: "Mikrofon (sesli sohbet)",
   rp_mic_setting_hint: "Sonraki oturumu bu bilgisayarın mikrofonu için hazırla, oynarken Mikrofon ile aç. Henüz bir PS4'te denenmedi.",

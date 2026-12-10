@@ -2739,6 +2739,8 @@ const ko: Translations = {
   saves_copy_intro: "게임의 세이브를 저장된 다른 PS4로 복사합니다. 각 사용자의 세이브는 그쪽의 같은 계정 사용자에게 가며, 그 사용자에게 이미 게임 세이브가 있어야 합니다. 아직 PS4에서 시험하지 않았습니다.",
   saves_copy_to: "대상",
   saves_copy_go: "세이브 복사",
+  saves_copy_ask: "{game}의 세이브를 {name}에 복사할까요?",
+  saves_copy_ask_body: "{name}에 지금 있는 {game}의 세이브가 교체됩니다. 먼저 컴퓨터에 사본을 보관합니다.",
   saves_copy_started: "{game}의 세이브를 {name}에 복사하는 중: 진행 상황은 활동에서 보세요.",
   rp_mic_setting: "마이크(음성 채팅)",
   rp_mic_setting_hint: "다음 세션을 이 컴퓨터의 마이크용으로 준비하고, 플레이 중 마이크로 켭니다. 아직 PS4에서 시험하지 않았습니다.",

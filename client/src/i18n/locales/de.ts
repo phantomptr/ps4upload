@@ -2739,6 +2739,8 @@ const de: Translations = {
   saves_copy_intro: "Spielstände eines Spiels auf eine andere gespeicherte PS4 kopieren. Die Spielstände jedes Benutzers gehen an den Benutzer dort mit demselben Konto; dieser braucht schon einen Spielstand des Spiels. Noch nicht auf einer PS4 getestet.",
   saves_copy_to: "Nach",
   saves_copy_go: "Spielstände kopieren",
+  saves_copy_ask: "Spielstände von {game} auf {name} kopieren?",
+  saves_copy_ask_body: "Die Spielstände, die {game} jetzt auf {name} hat, werden ersetzt. Vorher wird eine Kopie davon auf dem Computer gespeichert.",
   saves_copy_started: "Spielstände von {game} werden auf {name} kopiert: Fortschritt unter Aktivität.",
   rp_mic_setting: "Mikrofon (Sprachchat)",
   rp_mic_setting_hint: "Die nächste Sitzung für das Mikrofon dieses Computers einrichten, dann beim Spielen mit Mikro einschalten. Noch nicht auf einer PS4 getestet.",

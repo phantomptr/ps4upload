@@ -2746,6 +2746,8 @@ const en: Translations = {
   saves_copy_intro: "Copy a game's saves to another saved PS4. Each user's saves go to the user there with the same account; that user needs a save of the game already. Not tried on a PS4 yet.",
   saves_copy_to: "To",
   saves_copy_go: "Copy saves",
+  saves_copy_ask: "Copy {game}'s saves to {name}?",
+  saves_copy_ask_body: "The saves {game} has on {name} now are replaced. A copy of them is kept on the computer first.",
   saves_copy_started: "Copying {game}'s saves to {name}: see Activity for progress.",
   rp_mic_setting: "Microphone (voice chat)",
   rp_mic_setting_hint: "Set the next session up for this computer's microphone, then turn it on with Mic while you play. Not tried on a PS4 yet.",

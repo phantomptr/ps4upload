@@ -2739,6 +2739,8 @@ const fr: Translations = {
   saves_copy_intro: "Copiez les sauvegardes d'un jeu vers une autre PS4 enregistrée. Celles de chaque utilisateur vont à l'utilisateur de là-bas ayant le même compte ; il doit déjà avoir une sauvegarde du jeu. Pas encore essayé sur une PS4.",
   saves_copy_to: "Vers",
   saves_copy_go: "Copier les sauvegardes",
+  saves_copy_ask: "Copier les sauvegardes de {game} vers {name} ?",
+  saves_copy_ask_body: "Les sauvegardes que {game} a actuellement sur {name} seront remplacées. Une copie en est d'abord gardée sur l'ordinateur.",
   saves_copy_started: "Copie des sauvegardes de {game} vers {name} : progression dans Activité.",
   rp_mic_setting: "Micro (chat vocal)",
   rp_mic_setting_hint: "Prépare la prochaine session pour le micro de cet ordinateur, puis activez-le avec Micro pendant la partie. Pas encore essayé sur une PS4.",

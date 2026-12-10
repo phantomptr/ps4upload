@@ -2739,6 +2739,8 @@ const hu: Translations = {
   saves_copy_intro: "Egy játék mentéseinek másolása egy másik mentett PS4-re. Minden felhasználó mentései az ottani, azonos fiókú felhasználóhoz kerülnek; neki már kell legyen mentése a játékból. PS4-en még nincs kipróbálva.",
   saves_copy_to: "Ide",
   saves_copy_go: "Mentések másolása",
+  saves_copy_ask: "Másolod {game} mentéseit ide: {name}?",
+  saves_copy_ask_body: "{game} mostani mentései lecserélődnek ezen: {name}. Előtte másolat készül róluk a számítógépen.",
   saves_copy_started: "{game} mentéseinek másolása ide: {name}; a haladás a Tevékenységben.",
   rp_mic_setting: "Mikrofon (hangcsevegés)",
   rp_mic_setting_hint: "A következő munkamenetet felkészíti a gép mikrofonjára, játék közben a Mikrofon gombbal kapcsold be. PS4-en még nincs kipróbálva.",
