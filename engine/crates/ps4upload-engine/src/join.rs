@@ -1,12 +1,13 @@
 // Ported from PS5Upload's engine (join.rs and its modules). Not tried on a PS4 yet.
 //! **On a PS4** (read this first; the rest describes the protocol as both engines speak it): PS4
 //! Remote Play carries one controller, the session's own, and the PS4 helper makes no guest
-//! controllers (vpad.rs). So a guest plays only on that controller ([`STREAM_SEAT`], Player 1,
-//! [`MAX_GUESTS`] is 1), one at a time, and everyone else in the room watches as a viewer until
-//! the host passes them the controller (`POST /api/join/seat {"to": "pass"}`, room_rp.rs). What
-//! the text below says about Players 2-4, helper pads, the user picker and Quick Play does not
-//! happen on a PS4: those paths stay in the code (a guest never reaches them) until the PS4
-//! helper has guest controllers, if it ever does.
+//! controllers yet (vpad.rs). So a guest plays only on that controller ([`STREAM_SEAT`], Player
+//! 1, one player: [`Party::player_cap`]), one at a time, and everyone else in the room watches as
+//! a viewer until the host passes them the controller (`POST /api/join/seat {"to": "pass"}`,
+//! room_rp.rs). A helper that has guest controllers (`vpad.*`, asked with `vpad.status`:
+//! [`vpad::has_pads`]) gives guests 2-4 controllers of their own, as on a PS5, and the text
+//! below about Players 2-4, helper pads and the user picker on the TV applies; without one it
+//! does not.
 //!
 //! Play Together (#641): friends join the host's Remote Play as Player 2-4.
 //!
@@ -166,10 +167,11 @@ pub(crate) const RESUME_WINDOW: Duration = Duration::from_secs(60);
 const HOST_GRACE: Duration = Duration::from_secs(5);
 /// After the host's session ends, Play Together closes unless the host plays again this soon.
 const HOST_RESTART_WINDOW: Duration = Duration::from_secs(60);
-/// Guests playing at once at most. PS4 Remote Play carries one controller (the session's own,
-/// [`STREAM_SEAT`]) and the PS4 helper makes no guest controllers (vpad.rs), so one guest plays
-/// at a time and the others watch (viewers) until the host passes them the controller.
-pub(crate) const MAX_GUESTS: u8 = 1;
+/// Guests playing at once at most, with a helper that has guest controllers (Players 2-4). PS4
+/// Remote Play itself carries one controller (the session's own, [`STREAM_SEAT`]): without guest
+/// controllers one guest plays at a time and the others watch until the host passes it
+/// ([`Party::player_cap`], [`vpad::guest_cap`]).
+pub(crate) const MAX_GUESTS: u8 = 3;
 /// How long a guest waits for the host's answer.
 const ASK_WAIT: Duration = Duration::from_secs(90);
 /// A guest must say hello this soon after connecting.
@@ -2192,7 +2194,7 @@ impl Party {
     /// does not. Refused when no player's seat is free, and held to one per [`SEAT_ASK_GAP`].
     fn seat_ask(&mut self, id: u64, now: Instant) -> serde_json::Value {
         let no = |why: &str| serde_json::json!({"ok": false, "why": why});
-        let free = self.guests_in() < usize::from(self.settings.max_players.clamp(1, MAX_GUESTS));
+        let free = self.guests_in() < usize::from(self.player_cap());
         let console = self.console.clone();
         let Some(g) = self.guest_mut(id).filter(|g| g.active() && g.watching()) else {
             return no("player");
@@ -2354,15 +2356,30 @@ impl Party {
     }
 
     /// A free helper pad's player number: none on a PS4 (no guest controllers, vpad.rs).
-    fn free_player(&self, _tried: &[u8]) -> Option<u8> {
-        None
+    /// A player number with a pad of its own (2-4), when the helper has guest controllers.
+    fn free_player(&self, tried: &[u8]) -> Option<u8> {
+        if !vpad::has_pads(&self.console) {
+            return None; // only the session's controller on this PS4
+        }
+        let last = (vpad::FIRST_SLOT + self.player_cap() - 1).min(vpad::LAST_SLOT);
+        (vpad::FIRST_SLOT..=last).find(|p| {
+            !tried.contains(p) && !self.guests.iter().any(|g| g.active() && g.player == *p)
+        })
+    }
+
+    /// The most players at once: the room's size, held to what the PS4 can give (one controller,
+    /// or three more with the helper's guest controllers).
+    pub(crate) fn player_cap(&self) -> u8 {
+        self.settings
+            .max_players
+            .clamp(1, vpad::guest_cap(&self.console))
     }
 
     /// The next guest's player number: the stream's controller when the host allows it
     /// ([`Settings::stream_seat`]) and `seat_free` says nobody on the host's side uses it, else a
     /// helper pad. Never more guests than the host allows.
     fn next_player(&self, tried: &[u8], seat_free: bool) -> Option<u8> {
-        if self.guests_in() >= usize::from(self.settings.max_players.clamp(1, MAX_GUESTS)) {
+        if self.guests_in() >= usize::from(self.player_cap()) {
             return None;
         }
         if seat_free
@@ -3372,7 +3389,7 @@ impl Party {
             })).collect::<Vec<_>>(),
             "room": room_api::room_view(self, now),
             "settings": settings_view(&self.settings),
-            "max_guests": MAX_GUESTS,
+            "max_guests": vpad::guest_cap(&self.console),
             // The users the host gave the players (each player's own, by their number now), and
             // the helper's companion that seats them.
             "guest_profiles": self.seats(),
@@ -4093,6 +4110,36 @@ pub(crate) fn stream_rumble(console: &str, left: u8, right: u8) {
 /// Whether the console's helper has Play Together: `Ok(false)` for an older helper.
 pub(crate) fn helper_has_vpad(console: &str) -> anyhow::Result<bool> {
     Ok(link::port_for(console).status(console)?.is_some())
+}
+
+/// Asks `console`'s helper whether it has guest controllers (`vpad.status`), unless it was asked
+/// in the last [`vpad::PADS_KNOWN_FOR`]; the answer is kept for [`vpad::has_pads`]. A helper that
+/// cannot be reached counts as none for that long (the one-controller rules hold).
+pub(crate) async fn ask_pads(console: &str) {
+    // A test asks its fake helper every time, and has none without one.
+    #[cfg(test)]
+    if !link::has_test_port(console) {
+        vpad::remember_pads(console, false);
+        return;
+    }
+    #[cfg(not(test))]
+    if !vpad::pads_due(console) {
+        return;
+    }
+    let c = console.to_string();
+    let yes = matches!(
+        tokio::task::spawn_blocking(move || link::port_for(&c).status(&c)).await,
+        Ok(Ok(Some(_)))
+    );
+    if yes != vpad::has_pads(console) {
+        crate::log_at!(
+            Info,
+            "together",
+            "join: the helper on {console} {} guest controllers",
+            if yes { "has" } else { "has no" }
+        );
+    }
+    vpad::remember_pads(console, yes);
 }
 
 // ── Link events (from the helper link) ───────────────────────────────────────────────────────────
@@ -6128,6 +6175,11 @@ async fn ask<S: GuestSocket>(
     if !playing || session_of(&console).is_none() {
         return Some(Admit::Refused("not_playing"));
     }
+    // A player may get a controller of their own when the helper has them (asked at most once
+    // a minute); a viewer needs none. Without them they play on the session's controller.
+    if !meta.viewer {
+        ask_pads(&console).await;
+    }
     // Many controllers: beside a player still in; the host may have let that PS5's players in.
     let mut group_ok = false;
     if let Entry::Group(_, leader) = &entry {
@@ -6270,7 +6322,7 @@ async fn ask<S: GuestSocket>(
             allowed: if meta.viewer {
                 p.viewers_max()
             } else {
-                p.settings.max_players.clamp(1, MAX_GUESTS)
+                p.player_cap()
             },
             guests_in: if meta.viewer {
                 p.viewers_in().saturating_sub(coming_back) as u8
@@ -6581,7 +6633,7 @@ async fn seat_guest(key: &str, console: &str, name: &str, meta: Meta, me: bool) 
                     .guests
                     .iter()
                     .any(|g| g.active() && g.player == STREAM_SEAT)
-                && p.guests_in() < usize::from(p.settings.max_players.clamp(1, MAX_GUESTS))
+                && p.guests_in() < usize::from(p.player_cap())
             {
                 STREAM_SEAT
             } else {
@@ -7533,7 +7585,7 @@ fn state_json_base(console: &str) -> serde_json::Value {
                 .into();
             // Play Rooms chat and voice under `room` (join_comms.rs); last, it adds to what is there.
             crate::join_comms::extend_state(&c, &mut v);
-            v["room_saved"] = room_api::saved_view(&settings());
+            v["room_saved"] = room_api::saved_view(&settings(), vpad::guest_cap(&c));
             v
         }
         None => serde_json::json!({
@@ -7549,8 +7601,8 @@ fn state_json_base(console: &str) -> serde_json::Value {
             "pending": [],
             "settings": settings_view(&settings()),
             // What the next room opens with (kept): "Create a Play Room" shows it.
-            "room_saved": room_api::saved_view(&settings()),
-            "max_guests": MAX_GUESTS,
+            "room_saved": room_api::saved_view(&settings(), vpad::guest_cap(console)),
+            "max_guests": vpad::guest_cap(console),
             "guest_profiles": [],
             "host_user": host_user(console).map(|(id, name)| serde_json::json!({"id": id, "name": name})),
         }),
@@ -7749,7 +7801,9 @@ pub(crate) async fn open_party(addr: &str) -> Result<(), OpenErr> {
         }
         return Err(OpenErr::NotPlaying);
     };
-    // No helper check: a PS4 guest plays on the session's own controller (room_rp.rs).
+    // Whether the helper has guest controllers (Players 2-4); without them a guest plays on the
+    // session's own controller (room_rp.rs). Never a reason not to open.
+    ask_pads(addr).await;
     // The host's name in rooms: theirs, never the machine's (join_room.rs `host_player`).
     let host_name = crate::join_room::host_player_now(&settings().room);
     let created = with_parties(|m| {
@@ -8457,6 +8511,16 @@ pub(crate) mod link {
     static DEV_PORTS: Mutex<Option<HashMap<String, Arc<dyn Port>>>> = Mutex::new(None);
 
     /// The helper port for `console` (a test may put a fake one in).
+    /// A test put a fake helper in for `console`.
+    #[cfg(test)]
+    pub(crate) fn has_test_port(console: &str) -> bool {
+        TEST_PORTS
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+            .is_some_and(|m| m.contains_key(&host_key(console)))
+    }
+
     pub(crate) fn port_for(console: &str) -> Arc<dyn Port> {
         #[cfg(test)]
         {

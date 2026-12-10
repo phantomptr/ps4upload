@@ -594,3 +594,134 @@ async fn a_flooding_guest_does_not_hold_up_another() {
     close_party(console);
     set_live(console, 0);
 }
+
+/// With a helper that has guest controllers (`vpad.status` answers), the room is a PS5's: the
+/// host keeps the session's controller and guests get Players 2-4 of their own, their presses on
+/// the helper's pads, never on the session's controller.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn guests_get_controllers_of_their_own_when_the_helper_has_them() {
+    let _turn = PARTY_TESTS.lock().await;
+    let _live_turn = LIVE_TEST_LOCK.lock().await;
+    *SETTINGS.lock().unwrap_or_else(|e| e.into_inner()) = Some(Settings {
+        stun: Vec::new(),
+        upnp: false,
+        ..Settings::default()
+    });
+    let console = "10.77.0.41";
+    let f = Arc::new(FakeHelper::default());
+    f.vpads.store(true, Ordering::Relaxed);
+    set_helper(console, f.clone());
+    let url = serve().await;
+    set_live(console, 1);
+    let live = test_live::Session::start(console);
+    // The host plays on: the session's controller is theirs.
+    live.set_page(true);
+    let s = body(open_now(console).await).await;
+    assert_eq!(s["max_guests"], 3, "{s}");
+    let key = s["invite"]["key"].as_str().unwrap().to_string();
+
+    let mut socks = Vec::new();
+    for (i, name) in ["Sam", "Ann", "Bo"].iter().enumerate() {
+        let mut g = guest(
+            &url,
+            serde_json::json!({"hello": {"invite": key, "name": name, "caps": ["viewers"]}}),
+        )
+        .await;
+        assert_eq!(next(&mut g).await["stage"], "asking");
+        allow_next(console, true).await;
+        let j = next_with(&mut g, "stage").await;
+        assert_eq!(j["stage"], "joined", "{j}");
+        assert_eq!(j["player"], 2 + i as u64, "{name}: {j}");
+        if i == 0 {
+            // Sam (Player 2, picking a user on the TV) presses right: it reaches his pad on
+            // the helper (the d-pad picks), not the session's controller.
+            use vpad::app_button as app;
+            g.send(TMsg::Binary(frame(1, app::RIGHT, &[], None).into()))
+                .await
+                .unwrap();
+            until("Sam's press on Player 2", || {
+                f.states()
+                    .iter()
+                    .any(|s| s.slot == 2 && s.state.buttons & vpad::button::RIGHT != 0)
+            })
+            .await;
+        }
+        socks.push(g);
+    }
+    until("three helper pads", || {
+        f.log().iter().filter(|l| l.starts_with("open")).count() >= 3
+    })
+    .await;
+    assert_eq!(live.seat(), 0, "the session's controller stays the host's");
+    // A fourth asks to play: the room is full (three guests and the host).
+    let mut cy = guest(
+        &url,
+        serde_json::json!({"hello": {"invite": key, "name": "Cy"}}),
+    )
+    .await;
+    assert_eq!(next(&mut cy).await["why"], "full");
+
+    assert!(
+        !live.sent().iter().any(|s| s.buttons != 0),
+        "nothing of a guest's on the session's controller: {:?}",
+        live.sent()
+    );
+    close_party(console);
+    set_live(console, 0);
+}
+
+/// The same room on a helper without guest controllers (every PS4 helper so far): one player at
+/// a time, on the session's controller, and "seat" passes it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn without_guest_controllers_the_room_takes_one_player() {
+    let _turn = PARTY_TESTS.lock().await;
+    let _live_turn = LIVE_TEST_LOCK.lock().await;
+    *SETTINGS.lock().unwrap_or_else(|e| e.into_inner()) = Some(Settings {
+        stun: Vec::new(),
+        upnp: false,
+        ..Settings::default()
+    });
+    let console = "10.77.0.42";
+    let f = Arc::new(FakeHelper::default());
+    set_helper(console, f.clone());
+    let url = serve().await;
+    set_live(console, 1);
+    let live = test_live::Session::start(console);
+    live.set_page(true);
+    let s = body(open_now(console).await).await;
+    assert_eq!(s["max_guests"], 1, "{s}");
+    let key = s["invite"]["key"].as_str().unwrap().to_string();
+    // The host's side has the controller and there is no other: someone who asks to play (a
+    // page from before viewers) is told the room is full once the host lets them in; one who
+    // asks to watch is let in to watch.
+    let mut sam = guest(
+        &url,
+        serde_json::json!({"hello": {"invite": key, "name": "Sam"}}),
+    )
+    .await;
+    assert_eq!(next(&mut sam).await["stage"], "asking");
+    allow_next(console, true).await;
+    let r = next_with(&mut sam, "why").await;
+    assert_eq!(r["why"], "full", "{r}");
+    let mut ann = guest(
+        &url,
+        serde_json::json!({"hello": {"invite": key, "name": "Ann", "caps": ["viewers"], "role": "viewer"}}),
+    )
+    .await;
+    assert_eq!(next(&mut ann).await["stage"], "asking");
+    allow_next(console, true).await;
+    let j = next_with(&mut ann, "stage").await;
+    assert_eq!((&j["stage"], &j["player"]), (&"joined".into(), &0.into()), "{j}");
+    // "seat" passes the session's controller (no pad of her own to give).
+    let id = host_state(console).await["viewers"][0]["id"].as_u64().unwrap();
+    let r = room_api::move_sel(console, room_api::Sel::Id(id), &serde_json::json!("seat")).await;
+    assert_eq!(r, Ok(STREAM_SEAT));
+    assert_eq!(live.seat(), id);
+    assert!(
+        !f.log().iter().any(|l| l.starts_with("open")),
+        "no helper pad: {:?}",
+        f.log()
+    );
+    close_party(console);
+    set_live(console, 0);
+}

@@ -1172,6 +1172,8 @@ struct FakeHelper {
     restarted: AtomicBool,
     down: AtomicBool,
     old: AtomicBool,
+    /// It has guest controllers (`vpad.status` answers): off, as every PS4 helper so far.
+    vpads: AtomicBool,
     busy: Mutex<Vec<u8>>,
     /// states answer this slot as not open
     not_open: Mutex<Option<u8>>,
@@ -1391,7 +1393,7 @@ impl Port for FakeHelper {
     }
     fn status(&self, _h: &str) -> anyhow::Result<Option<serde_json::Value>> {
         self.up()?;
-        if self.old.load(Ordering::Relaxed) {
+        if self.old.load(Ordering::Relaxed) || !self.vpads.load(Ordering::Relaxed) {
             return Ok(None);
         }
         Ok(Some(serde_json::json!({"slots": []})))
@@ -2842,8 +2844,9 @@ fn settings_changed_at_once_lose_neither_change() {
     let b: SettingsBody = serde_json::from_str(r#"{"stream_seat": false}"#).unwrap();
     let (s, _) = update_settings(&cell, &b, d).unwrap();
     assert!(!s.upnp && !s.stream_seat);
-    // One player on a PS4: more is held to one.
-    let b: SettingsBody = serde_json::from_str(r#"{"max_players": 3}"#).unwrap();
+    // More than a room can take is held to the most (three, with the helper's guest
+    // controllers; a room on a PS4 without them still takes one: `Party::player_cap`).
+    let b: SettingsBody = serde_json::from_str(r#"{"max_players": 9}"#).unwrap();
     let (s, _) = update_settings(&cell, &b, d).unwrap();
     assert_eq!(s.max_players, MAX_GUESTS);
     // A refused value changes nothing, the fields before it in the body included.

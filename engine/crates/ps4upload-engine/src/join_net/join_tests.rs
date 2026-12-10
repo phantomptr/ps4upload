@@ -1561,7 +1561,7 @@ async fn the_settings_check_the_hub_and_stun_addresses() {
     );
     // Settings saved before these fields read as the defaults.
     let old: Settings =
-        serde_json::from_str(r#"{"block_system_buttons":true,"max_players":1}"#).unwrap();
+        serde_json::from_str(r#"{"block_system_buttons":true,"max_players":3}"#).unwrap();
     assert_eq!(old, Settings::default());
     *SETTINGS.lock().unwrap_or_else(|e| e.into_inner()) = None;
 }
@@ -1843,8 +1843,9 @@ fn host_switches_survive_a_save_and_load() {
     std::fs::write(&p, r#"{"max_players": 9, "stream_seat": false}"#).unwrap();
     let s = load(&p);
     assert_eq!((s.max_players, s.stream_seat), (MAX_GUESTS, false));
-    // More than one player on a PS4 (one controller): held to one.
+    // Two players is kept: a room holds it to what the PS4 gives (one controller without the
+    // helper's guest controllers, `Party::player_cap`).
     std::fs::write(&p, r#"{"max_players": 2}"#).unwrap();
-    assert_eq!(load(&p).max_players, MAX_GUESTS);
+    assert_eq!(load(&p).max_players, 2);
     let _ = std::fs::remove_dir_all(&dir);
 }

@@ -84,6 +84,25 @@ fn rp() -> Option<Arc<RpState>> {
     APP.lock().ok()?.as_ref().map(|(s, _)| s.rp.clone())
 }
 
+/// One helper call from a thread that is not the runtime's (vpad.rs, the guest controllers'
+/// link thread), waited for at most `timeout` and a little. None: the engine has no helper
+/// connection (no data folder, or no router built yet).
+pub(crate) fn helper_call(
+    console: &str,
+    method: u16,
+    body: Vec<u8>,
+    timeout: Duration,
+) -> Option<Result<Vec<u8>, ava1::Ava1Error>> {
+    let (st, rt) = APP.lock().ok().and_then(|g| g.clone())?;
+    let (client, rt) = (st.client.clone()?, rt?);
+    let addr = console.to_string();
+    let (tx, rx) = std::sync::mpsc::channel();
+    rt.spawn(async move {
+        let _ = tx.send(client.call(&addr, method, &body, timeout).await);
+    });
+    rx.recv_timeout(timeout + Duration::from_secs(1)).ok()
+}
+
 /// A notification on `console`'s screen (a guest asks to join while the host is in a game).
 /// Best effort, never waited for.
 pub(crate) fn toast(console: &str, text: &str) {

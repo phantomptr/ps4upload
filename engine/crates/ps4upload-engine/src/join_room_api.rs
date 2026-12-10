@@ -35,7 +35,9 @@
 //!   `group` (one of several controllers on one PS5), `viewer` (already watching). `to: "seat"`
 //!   (the lowest free player) or `to: 2-4` with a viewer's `id` gives them a seat: 409 `full`
 //!   (no seat free), `not_free`, `old_client`, `old_helper`, `failed`. Neither needs a reconnect:
-//!   the guest is told `{"role": {"role", "player", "was"}}`.
+//!   the guest is told `{"role": {"role", "player", "was"}}`. On a PS4 whose helper has no
+//!   guest controllers (`crate::vpad::has_pads`), `to: "seat"` passes the session's controller
+//!   as `to: "pass"` does.
 //!   `to: "pass"` (#1076, a player's number or anyone's `id`): the host passes the stream's own
 //!   controller (Player 1, the host's PS5 user) to a viewer or a player and keeps watching: the
 //!   host's controller stops driving it, the picture stays on, and "Friends may get Player 1"
@@ -156,7 +158,7 @@ pub(crate) fn card_input() -> Option<CardIn> {
             host_away: p.host_gone.is_some(),
             game: p.room.game.clone(),
             guests_in: p.guests_in() as u8,
-            size: p.settings.max_players.clamp(1, MAX_GUESTS) + 1,
+            size: p.player_cap() + 1,
             viewers_in: p.viewers_in() as u8,
             open_s: p.room.opened_at.elapsed().as_secs(),
             code: p.invite_code(),
@@ -470,7 +472,7 @@ pub(crate) fn room_view(p: &Party, now: Instant) -> serde_json::Value {
         "player": crate::join_names::effective(&p.host_name),
         "player_custom": cfg.player.is_some(),
         "visibility": cfg.visibility.word(),
-        "size": p.settings.max_players.clamp(1, MAX_GUESTS) + 1,
+        "size": p.player_cap() + 1,
         "password": jr::has_password(),
         "approval": cfg.approval,
         "lock": p.room.locked,
@@ -511,7 +513,8 @@ pub(crate) fn room_view(p: &Party, now: Instant) -> serde_json::Value {
 /// `name` and `player` are the host's own (null: the default, given beside them); the password is
 /// only "set or not". Lock, the picked game, room-only blocks and mutes are a room's own and
 /// start fresh each time.
-pub(crate) fn saved_view(s: &Settings) -> serde_json::Value {
+/// `cap`: the most players the console gives ([`crate::vpad::guest_cap`]).
+pub(crate) fn saved_view(s: &Settings, cap: u8) -> serde_json::Value {
     let cfg = &s.room;
     let player = jr::host_player_now(cfg);
     serde_json::json!({
@@ -520,7 +523,7 @@ pub(crate) fn saved_view(s: &Settings) -> serde_json::Value {
         "player": cfg.player,
         "player_default": player,
         "visibility": cfg.visibility.word(),
-        "size": s.max_players.clamp(1, MAX_GUESTS) + 1,
+        "size": s.max_players.clamp(1, cap) + 1,
         "password": jr::has_password(),
         "approval": cfg.approval,
         // The host's own choices (null: by who can see the room, as a new room has them).
@@ -590,7 +593,7 @@ pub(crate) fn guest_room(p: &Party, id: u64, now: Instant) -> Option<serde_json:
         .collect();
     Some(serde_json::json!({
         "name": cfg.name_for(&p.host_name),
-        "size": p.settings.max_players.clamp(1, MAX_GUESTS) + 1,
+        "size": p.player_cap() + 1,
         "players": players,
         "viewers": viewers,
         "viewers_max": p.viewers_max(),
@@ -1190,13 +1193,12 @@ pub(crate) async fn to_seat(addr: &str, id: u64, want: Option<u8>) -> Result<u8,
             if !holding && g.seat_move != SeatMove::No {
                 return Err("failed");
             }
-            let seats = usize::from(p.settings.max_players.clamp(1, MAX_GUESTS));
+            let seats = usize::from(p.player_cap());
             let taken = p.guests_in() - usize::from(holding);
             if taken >= seats {
                 return Ok(ToSeat::Full);
             }
-            let last = (vpad::FIRST_SLOT + p.settings.max_players.clamp(1, MAX_GUESTS) - 1)
-                .min(vpad::LAST_SLOT);
+            let last = (vpad::FIRST_SLOT + p.player_cap() - 1).min(vpad::LAST_SLOT);
             // (the number they already hold from a try before does not count as taken)
             let free = |n: u8| {
                 (vpad::FIRST_SLOT..=last).contains(&n)
@@ -1326,8 +1328,10 @@ pub(crate) async fn move_sel(
     if to.as_str() == Some("watch") {
         return to_viewer(addr, who);
     }
-    // On a PS4 a seat is the session's one controller: "seat" passes it, as "pass" does.
-    if matches!(to.as_str(), Some("pass" | "seat")) {
+    // Without the helper's guest controllers a seat is the session's one controller: "seat"
+    // passes it, as "pass" does. With them "seat" gives a viewer a controller of their own.
+    if to.as_str() == Some("pass") || (to.as_str() == Some("seat") && !crate::vpad::has_pads(addr))
+    {
         return pass_seat(addr, who);
     }
     // (id, a viewer, their player number)
@@ -1396,8 +1400,7 @@ pub(crate) async fn move_seat(
             }
             return Ok(SeatPlan::Give(g.id));
         }
-        let last = (vpad::FIRST_SLOT + p.settings.max_players.clamp(1, MAX_GUESTS) - 1)
-            .min(vpad::LAST_SLOT);
+        let last = (vpad::FIRST_SLOT + p.player_cap() - 1).min(vpad::LAST_SLOT);
         if !(vpad::FIRST_SLOT..=last).contains(&to)
             || p.guests.iter().any(|x| x.active() && x.player == to)
         {
@@ -1554,7 +1557,7 @@ pub(crate) fn preview_of(key: &str) -> Option<serde_json::Value> {
             host_name: crate::join_names::effective(&p.host_name).to_string(),
             host_tag: jr::host_tag(),
             cfg: p.settings.room.clone(),
-            size: p.settings.max_players.clamp(1, MAX_GUESTS) + 1,
+            size: p.player_cap() + 1,
             password: jr::has_password(),
             game: p.room.game.clone(),
             stream: stream.clone(),
