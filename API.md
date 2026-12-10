@@ -385,7 +385,7 @@ for; with no session running they answer 404 `no_session`.
 | `POST /api/ps4/rp/input/release` `{"addr"?,"session"?}` | `{"ok":true,"session"}`: let go of the held input at once (the app's controller is not touched) |
 | `POST /api/ps4/pad/press` `{"addr","buttons","left","right","l2","r2","duration_ms"}` or `{"addr","steps":[...],"gap_ms"?}`, `"user"?`, `"bind"?`, `"keep_s"?` | `{"ok":true,"slot","player","user","bound","new_pad","steps","took_ms","kept_s"}`: press on a virtual controller of the PS4's own (Players 4, 3, then 2), with no Remote Play session; the pad stays `keep_s` (default 15, at most 90) for the next press. Needs a helper with guest controllers: 501 `unsupported` otherwise; 409 `no_free_pad` when guests hold all three. `user` (an id) with `bind` asks the helper to seat it in that user; the console otherwise asks who uses it at the first PS press. Not tested on a PS4 yet |
 | `POST /api/ps4/pad/release` `{"addr"}` | `{"ok":true,"removed","slot"?}`: remove that controller at once |
-| `GET /api/ps4/rp/ws?addr=` | WebSocket to the running session (below). A browser page only from the app's own origins (403 `not_allowed` otherwise) |
+| `GET /api/ps4/rp/ws?addr=` | WebSocket to the running session (below). From a browser: the app's pages and the engine's own page (the web UI), as for every route; a page of another site gets 403 `not_allowed` |
 
 Why a session ended, as `code` (status, session, `start_failed`): `passcode_cancelled`,
 `passcode_too_many`, `passcode_timeout`, `busy` (the PS4 still finishes the last session or
