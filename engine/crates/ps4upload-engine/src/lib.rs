@@ -1055,10 +1055,16 @@ async fn payload_send(
     let shutdown = shutdown_hook(st.client.clone());
     let mut stamp = stamp_with(st.client.clone());
     let lc = st.lifecycle.clone();
+    let (host2, image2) = (host.clone(), image.clone());
     let r = tokio::task::spawn_blocking(move || {
         payload::send_payload_with(&host, port, &image, &mut stamp, shutdown, &lc)
     })
     .await;
+    if let Ok(Ok(sent)) = &r {
+        if sent.helper {
+            nexhen::refresh_autoload_copy(st.client.clone(), host2, image2);
+        }
+    }
     match r {
         Ok(Ok(sent)) => Json(json!({
             "ok": true,

@@ -121,3 +121,24 @@ test("Logs › Audit log lists changes and filters by who asked", async ({ page 
   await expect(log.getByText("POST /api/ps4/fs/delete")).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("after an update, What's new opens once with the releases since the last version seen and closes with its button", async ({ page }) => {
+  // The last version this browser saw was an old one: this start is an update.
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem("seeded")) {
+      localStorage.setItem("ps4upload.whatsNewSeen.v1", JSON.stringify({ version: "0.0.1", since: 0, dismissed: true }));
+      sessionStorage.setItem("seeded", "1");
+    }
+  });
+  await mockEngine(page);
+  await page.goto("/#/home");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("heading", { level: 2 })).toContainText("What's new");
+  await expect(dialog.getByRole("button", { name: "View on GitHub" })).toBeVisible();
+  await dialog.getByTestId("dialog-close").click();
+  await expect(dialog).toHaveCount(0);
+  // Once: a reload shows nothing.
+  await page.reload();
+  await expect(page.getByTestId("whats-new-dialog")).toHaveCount(0);
+});

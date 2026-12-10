@@ -2757,6 +2757,10 @@ const pl: Translations = {
   nexhen_installed: "nexHEN jest skonfigurowany na tej PS4 (teraz nie działa)",
   nexhen_autoload: "Uruchamiaj pomocnika PS4Upload razem z nexHEN",
   nexhen_autoload_hint: "nexHEN uruchamia pomocnika przy każdym starcie PS4, więc nie trzeba go już wysyłać. Pomocnik trafia do /data/nexHEN/payloads i jest pierwszy w payloads.ini; pozostałe payloady zostają na swoich miejscach.",
+  whats_new_in: "Co nowego w v{version}",
+  whats_new_since: "Nowości od v{version}",
+  whats_new_full_changelog: "Pełna lista zmian na GitHubie",
+  whats_new_view_github: "Zobacz na GitHub'ie",
 };
 
 export default pl;

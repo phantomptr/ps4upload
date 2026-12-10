@@ -19,7 +19,7 @@ PS4_FTP_PORT ?= 2121
 PS4_BOOT_PAYLOADS ?=
 
 .PHONY: all help setup install-sdk payload preflight send-payload hello send-hello ps4-log ps4-restore smoke-ps4 engine engine-release client run-client \
-        test test-engine test-client fmt lint clean
+        test test-engine test-client fmt lint clean hub test-hub hub-lock
 
 all: payload engine client
 
@@ -36,8 +36,11 @@ help:
 	@echo "  make smoke-ps4 PS4_HOST=<ip> [SMOKE_ARGS=--stop]   hardware smoke test (tests/smoke-ps4.mjs)"
 	@echo "  make engine         engine debug build;  make engine-release for release"
 	@echo "  make client          the app's web UI;    make run-client for the desktop dev app"
+	@echo "  make hub / test-hub  the Play Together hub (engine/crates/ps4upload-hub): build / fmt, clippy, tests"
+	@echo "  make hub-lock        refresh the hub's container lock from engine/Cargo.lock"
 	@echo "  make android-init / ios-init   the phone projects (gen/, gitignored), patched as CI does"
 	@echo "  make test            engine fmt/clippy/tests + client typecheck/lint/tests"
+	@echo "  make stress-new-tests  run each new or changed test 20 times (ASan + UBSan, CPU load, slowed)"
 	@echo "  make fmt / lint      format / lint everything"
 	@echo "  make clean"
 	@echo "  make release-check   quick pre-release checks, one summary (FULL=1: with the tests; RELEASING.md)"
@@ -123,6 +126,18 @@ test-engine:
 test-client:
 	cd client && npm run typecheck && npm run lint && npm test
 
+# The Play Together hub (engine/crates/ps4upload-hub, deploy/FLY.md): its own server program.
+hub:
+	cd engine && cargo build -p ps4upload-hub
+
+test-hub:
+	cd engine && cargo fmt -p ps4upload-hub -- --check && cargo clippy -p ps4upload-hub --all-targets -- -D warnings && cargo test -p ps4upload-hub
+
+# The hub's container builds from deploy/Cargo.lock, pruned from engine/Cargo.lock: run after
+# the hub's dependencies or engine/Cargo.lock change (CI fails when it is stale).
+hub-lock:
+	sh engine/crates/ps4upload-hub/deploy/refresh-lock.sh
+
 fmt:
 	cd engine && cargo fmt --all
 	cd client && npx prettier --write "src/**/*.{ts,tsx}" --log-level warn
@@ -144,7 +159,7 @@ ava1-app-gen:
 		--c-dir payload/gen --source protocol/ps4upload-ava1/app.toml --regenerate 'run `make ava1-app-gen`' $(ARGS)
 
 # Release tooling (RELEASING.md).
-.PHONY: sync-version release-check test-scripts security dist fast-release
+.PHONY: sync-version release-check test-scripts stress-new-tests security dist fast-release
 
 # Sync every version file to VERSION; `make sync-version V=0.0.2` sets VERSION first.
 sync-version:
@@ -158,6 +173,11 @@ release-check:
 
 test-scripts:
 	node --test scripts/*.test.mjs scripts/release/*.test.mjs scripts/stats/*.test.mjs .github/scripts/*.test.mjs
+
+# Each test this branch added or changed, 20 runs (scripts/stress-new-tests.mjs; ci's
+# stress-new-tests job). STRESS_ARGS="--files payload/tests/x.c --runs 5" and the like.
+stress-new-tests:
+	@node scripts/stress-new-tests.mjs $(STRESS_ARGS)
 
 # cargo audit, cargo deny, npm audit, pinned workflow actions, gitleaks (CI's security-scan job).
 security:
