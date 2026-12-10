@@ -1,0 +1,18 @@
+[package]
+name = "ps4upload-tests"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Loopback integration tests: the whole engine (its HTTP API, as the app calls it) against a stand-in PS4 helper on 127.0.0.1"
+
+# Test-only: everything is a dev-dependency, so the stand-in helper (`test-node`) is never
+# switched on for a build of the engine.
+[dev-dependencies]
+ava1.workspace = true
+ps4upload-ava1 = { path = "../ps4upload-ava1", features = ["test-node"] }
+ps4upload-engine = { path = "../ps4upload-engine" }
+serde_json.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "net", "time", "io-util"] }
+# Writes the .zip the archive tests send.
+zip = { version = "9", default-features = false, features = ["deflate"] }

@@ -11,6 +11,7 @@ import { errorText } from "../lib/errorText";
 import { usePayloadsStore } from "../lib/payloads";
 import { errorWords, useActivity } from "../state/activity";
 import { useTr } from "../state/lang";
+import { formatNumber } from "../lib/formatDate";
 
 /** Users › Sign in to PlayStation Network (offline): the user using the PS4 now, with the
  * PS4 keeping a backup of everything the sign-in changes first, and an undo. */
@@ -237,7 +238,7 @@ function SigninDialog({
                   {picked.tag ? ` (${picked.tag})` : ""}
                 </dd>
                 <dt className="text-[var(--color-muted)]">{tr("np_size")}</dt>
-                <dd dir="ltr">{tr("np_bytes", { n: picked.info.size.toLocaleString() })}</dd>
+                <dd dir="ltr">{tr("np_bytes", { n: formatNumber(picked.info.size) })}</dd>
                 <dt className="text-[var(--color-muted)]">{SHA_LABEL}</dt>
                 <dd className="break-all font-mono" dir="ltr">
                   {picked.info.sha256}

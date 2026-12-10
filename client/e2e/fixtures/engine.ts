@@ -326,3 +326,18 @@ export async function openScreen(page: Page, route: string, title: string): Prom
   await page.goto(`/#${route}`);
   await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
 }
+
+/** The engine failing with its own problem: an error status the app words as `INTERNAL_TEXT`.
+ *  The browser logs the status as a failed resource: `allow(FAILED_500)`. */
+export const INTERNAL: Answer = { status: 500, body: { error: "something broke", reason: "internal" } };
+export const INTERNAL_TEXT = "The app's engine ran into a problem.";
+export const FAILED_500 = /status of 500/;
+
+/** The JSON body a request sent (an empty object for none). */
+export function bodyOf(req: Request): Record<string, unknown> {
+  try {
+    return JSON.parse(req.postData() ?? "{}") as Record<string, unknown>;
+  } catch {
+    return {};
+  }
+}

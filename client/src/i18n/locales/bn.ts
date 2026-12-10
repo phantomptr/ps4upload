@@ -2761,6 +2761,19 @@ const bn: Translations = {
   whats_new_since: "v{version} থেকে নতুন যা এসেছে",
   whats_new_full_changelog: "GitHub-এ সম্পূর্ণ পরিবর্তন লগ",
   whats_new_view_github: "GitHub-এ দেখুন",
+  notif_new: "নতুন",
+  notif_open: "খুলুন",
+  notif_report: "বাগ রিপোর্ট করুন",
+  notif_remove: "সরান",
+  notif_see_all_count: "সবগুলো দেখুন ({count})",
+  notif_helper_newer_title: "PS4 হেল্পার এই অ্যাপের চেয়ে নতুন",
+  notif_keep_days: "বিজ্ঞপ্তি রাখুন (দিন)",
+  notif_keep_days_hint: "0 থেকে {max}। পুরোনোগুলো অ্যাপ চালু হলে এবং প্রতি 6 ঘণ্টায় সরানো হয়। 0 দিলে সবগুলো থাকে।",
+  engine_restart: "ইঞ্জিন আবার চালু করুন",
+  engine_restart_failed: "ইঞ্জিন চালু হয়নি: {error}",
+  engine_down_body_restart: "এটি সাড়া না দেওয়া পর্যন্ত কিছুই PS4-এ পৌঁছাতে পারে না। ইঞ্জিন রিস্টার্ট চাপুন। তবুও সাড়া না দিলে PS4Upload বন্ধ করে আবার খুলুন, আর বারবার হলে GitHub বা Discord-এ আমাদের জানান।",
+  update_skipped_line: "আপনি v{version} এড়িয়ে গেছেন।",
+  update_unskip: "আবার দেখান",
 };
 
 export default bn;
