@@ -366,6 +366,36 @@ impl RemoteFs for SmbFs {
             .map_err(|e| map_err(&self.host, e))
     }
 
+    async fn put_file(&self, path: &str, local: &std::path::Path) -> Result<u64, RemoteError> {
+        use std::io::Read;
+        /// One piece read from the disk and handed to the writes.
+        const PIECE: usize = 1 << 20;
+        let mut file =
+            std::fs::File::open(local).map_err(|e| super::local_read_error(local, &e))?;
+        self.finish_closes().await?;
+        let mut s = self.session.lock().await;
+        let (client, tree) = &mut *s;
+        let mut next = || {
+            let mut piece = vec![0u8; PIECE];
+            let mut filled = 0;
+            // Whole pieces: a short read is not the end of the file.
+            while filled < PIECE {
+                match file.read(&mut piece[filled..]) {
+                    Ok(0) => break,
+                    Ok(n) => filled += n,
+                    Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+                    Err(e) => return Some(Err(e)),
+                }
+            }
+            piece.truncate(filled);
+            (filled > 0).then_some(Ok(piece))
+        };
+        client
+            .write_file_streamed(tree, &share_path(path), &mut next)
+            .await
+            .map_err(|e| map_err(&self.host, e))
+    }
+
     async fn remove_file(&self, path: &str) -> Result<(), RemoteError> {
         self.finish_closes().await?;
         let mut s = self.session.lock().await;

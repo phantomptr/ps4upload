@@ -193,12 +193,34 @@ pub trait RemoteFs: Send + Sync {
         )))
     }
 
+    /// Writes the file `local` (on this computer) as `path`, as [`Self::put_bytes`] does, and
+    /// returns the bytes sent. The servers send it a piece at a time, so a large save image is
+    /// never held whole in memory; only this fallback reads it whole.
+    async fn put_file(&self, path: &str, local: &std::path::Path) -> Result<u64, RemoteError> {
+        let data = tokio::fs::read(local)
+            .await
+            .map_err(|e| local_read_error(local, &e))?;
+        self.put_bytes(path, &data).await?;
+        Ok(data.len() as u64)
+    }
+
     /// Removes one file.
     async fn remove_file(&self, path: &str) -> Result<(), RemoteError> {
         Err(RemoteError::Unsupported(format!(
             "this server cannot remove {path}"
         )))
     }
+}
+
+/// A file on this computer that could not be read for [`RemoteFs::put_file`].
+pub(crate) fn local_read_error(local: &std::path::Path, e: &std::io::Error) -> RemoteError {
+    RemoteError::Io(format!("{}: {e}", local.display()))
+}
+
+/// How long writing a whole file of `len` bytes may take: its size at a slow 100 kB/s, at least
+/// 30 s.
+pub(crate) fn write_limit(len: u64) -> std::time::Duration {
+    std::time::Duration::from_secs(30 + len / 100_000)
 }
 
 /// Every folder from the top down to `dir` (each made when missing): `a/b/c` makes `a`, `a/b`

@@ -451,6 +451,36 @@ impl RemoteFs for SftpFs {
         })
     }
 
+    async fn put_file(&self, path: &str, local: &std::path::Path) -> Result<u64, RemoteError> {
+        use tokio::io::AsyncWriteExt;
+        let mut file = tokio::fs::File::open(local)
+            .await
+            .map_err(|e| super::local_read_error(local, &e))?;
+        let len = file
+            .metadata()
+            .await
+            .map_err(|e| super::local_read_error(local, &e))?
+            .len();
+        let full = under(&self.home, path);
+        let host = self.host.as_str();
+        let mut out = timed(host, "starting an upload", async {
+            self.sftp.create(full).await.map_err(|e| sftp_err(host, e))
+        })
+        .await?;
+        let io = |e: std::io::Error| RemoteError::Io(format!("{host}: writing {path}: {e}"));
+        tokio::time::timeout(super::write_limit(len), async {
+            let sent = tokio::io::copy(&mut file, &mut out).await.map_err(io)?;
+            out.shutdown().await.map_err(io)?;
+            Ok(sent)
+        })
+        .await
+        .unwrap_or_else(|_| {
+            Err(RemoteError::Io(format!(
+                "{host}: writing {path} took too long"
+            )))
+        })
+    }
+
     async fn remove_file(&self, path: &str) -> Result<(), RemoteError> {
         let full = under(&self.home, path);
         let host = self.host.as_str();
