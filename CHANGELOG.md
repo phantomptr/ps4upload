@@ -6,6 +6,9 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Rest mode, restart and turn off** no longer say "connection lost" when they worked: the PS4
+  closes the connection as it goes.
+
 - **nexHEN.** On a PS4 running nexHEN, Connection can have nexHEN start PS4Upload's helper at
   every boot, so you no longer send it. Cheats you add also go where nexHEN reads them, and
   nexHEN is in the payload catalog (its PS4 build).
