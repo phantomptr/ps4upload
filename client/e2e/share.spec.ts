@@ -157,6 +157,8 @@ test("a friend's link: nothing arrives before Accept, nothing reaches the PS4 be
   await page.getByTestId("receive-use-save").click();
   const ask = page.getByRole("alertdialog");
   await expect(ask).toContainText("backed up on this computer first");
+  // Which game it goes into, whatever the friend called it.
+  await expect(ask).toContainText(ID);
   expect(posts).toHaveLength(2);
   await ask.getByRole("button", { name: "Use this save" }).click();
   await expect(page.getByTestId("received-result")).toContainText("On its way to the PS4");

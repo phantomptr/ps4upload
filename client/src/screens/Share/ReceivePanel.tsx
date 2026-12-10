@@ -496,7 +496,8 @@ function ReceivedSave({ rx, item, addr }: { rx: ReceiveView; item: OfferedItem; 
   const userName = (u: string) => names[u] || u;
   const use = async () => {
     const ok = await confirm({
-      title: tr("receive_save_confirm_title", { title: item.name }, "Use {title}?"),
+      // The friend chose the name; the game it goes into is the one with this ID.
+      title: tr("receive_save_confirm_title", { title: `${item.name} (${titleId})` }, "Use {title}?"),
       body: tr("receive_save_confirm_body", { user: userName(target) }),
       danger: true,
       confirmLabel: tr("receive_use_save", undefined, "Use this save"),
