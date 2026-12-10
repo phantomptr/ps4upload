@@ -990,7 +990,9 @@ pub async fn install_probe(State(st): State<AppState>, Query(q): Query<PathQuery
 }
 
 /// `POST /api/ps4/install {addr, path}` → `{ok:true, task, content_id, title_id, type, size,
-/// patch}`; the PS4 says no: 409 `refused` (code 0x80990088: already installed).
+/// patch}`; the PS4 says no: 409 `refused` (code 0x80990088: already installed). A PS4 whose own
+/// installer cannot be used installs it through nexHEN's when that runs: the same answer, with
+/// `via: "nexhen"`.
 pub async fn install_start(State(st): State<AppState>, Json(b): Json<InstallBody>) -> Response {
     let Some(path) = absolute(b.path) else {
         return api_err(
@@ -1014,14 +1016,39 @@ pub async fn install_start(State(st): State<AppState>, Json(b): Json<InstallBody
     .await
     {
         Ok(mut v) => {
-            crate::messages::install_started(&addr, &v);
             crate::install_runs::started(&st, &run, &v);
             if let Some(o) = v.as_object_mut() {
                 o.insert("install_id".into(), json!(run.id()));
             }
             Json(v).into_response()
         }
-        Err(r) => run.fail_from(*r).await,
+        Err(r) => {
+            let r = install_through_nexhen(&addr, &run, &path, *r).await;
+            if r.status() != StatusCode::OK {
+                return run.fail_from(r).await;
+            }
+            // What the package is, from its header (the PS4's installer would have said).
+            let info = match &st.client {
+                Some(c) => crate::pkg_host::info_on_console(c, &addr, &path).await,
+                None => None,
+            };
+            let bytes = axum::body::to_bytes(r.into_body(), 64 << 10)
+                .await
+                .unwrap_or_default();
+            let mut v: Value = serde_json::from_slice(&bytes).unwrap_or_default();
+            if let Some(o) = v.as_object_mut() {
+                if let Some(i) = info {
+                    o.insert("content_id".into(), json!(i.content_id));
+                    o.insert("title_id".into(), json!(i.title_id));
+                    o.insert("type".into(), json!(i.bgft_type));
+                    o.insert("size".into(), json!(i.size));
+                    o.insert("patch".into(), json!(i.patch));
+                }
+                o.insert("install_id".into(), json!(run.id()));
+            }
+            crate::install_runs::started(&st, &run, &v);
+            Json(v).into_response()
+        }
     }
 }
 
@@ -1068,7 +1095,8 @@ pub struct InstallStatusQuery {
 }
 
 /// `GET /api/ps4/install/status?addr=&task=` → `{ok:true, task, transferred, length, error,
-/// rest_sec, preparing, local_copy}`.
+/// rest_sec, preparing, local_copy}`. An install nexHEN's installer took also says `via: "nexhen"`,
+/// and `message` when it failed.
 pub async fn install_status(
     State(st): State<AppState>,
     Query(q): Query<InstallStatusQuery>,
@@ -1081,20 +1109,59 @@ pub async fn install_status(
         );
     };
     let addr = need_addr(q.addr.clone()).unwrap_or_default();
-    match text_call_value(
-        &st,
-        q.addr,
-        gen::METHOD_PKG_INSTALL,
-        json!({ "op": "status", "task": task.to_string() }),
-    )
-    .await
-    {
+    match install_state(&st, q.addr, task).await {
         Ok(v) => {
             // The PS4 shows "install finished" or "failed" once, the first time it reads so.
             crate::messages::install_status_seen(&st, &addr, task, &v);
             Json(v).into_response()
         }
         Err(r) => *r,
+    }
+}
+
+/// How the install `task` stands: the PS4's own installer says, or nexHEN's for one it took.
+pub(crate) async fn install_state(
+    st: &AppState,
+    addr: Option<String>,
+    task: i64,
+) -> Result<Value, Box<Response>> {
+    if crate::nexhen::is_task(task) {
+        let Some(addr) = need_addr(addr) else {
+            return Err(Box::new(crate::missing_addr()));
+        };
+        return crate::nexhen::install_status(&addr, task).await;
+    }
+    text_call_value(
+        st,
+        addr,
+        gen::METHOD_PKG_INSTALL,
+        json!({ "op": "status", "task": task.to_string() }),
+    )
+    .await
+}
+
+/// The PS4's own installer could not be used for this one (`failed`, its answer): nexHEN's, when it
+/// runs there, as the last resort. Its start answer, or `failed` when there is no nexHEN.
+pub(crate) async fn install_through_nexhen(
+    addr: &str,
+    run: &crate::install_runs::RunHandle,
+    target: &str,
+    failed: Response,
+) -> Response {
+    if failed.status() != StatusCode::NOT_IMPLEMENTED {
+        return failed;
+    }
+    match crate::nexhen::install_instead(addr, target).await {
+        None => failed,
+        Some(Ok(task)) => {
+            run.update(|r| r.via = Some("nexhen".into()));
+            Json(json!({ "ok": true, "task": task, "via": "nexhen" })).into_response()
+        }
+        Some(Err(e)) => api_err(
+            StatusCode::CONFLICT,
+            "refused",
+            format!("the PS4's installer is not available, and nexHEN's did not take it: {e}"),
+        ),
     }
 }
 

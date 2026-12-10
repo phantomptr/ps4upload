@@ -11,12 +11,17 @@
 //!
 //! Routes:
 //! - `GET /api/ps4/nexhen?addr=` → `{"installed","running","autoload","helper_file"}`: its folder
-//!   is there; its installer port answers (only nexHEN has 12800 open: GoldHEN does not); the
+//!   is there; its installer answers on 12800 (told from anything else by its answer); the
 //!   helper is listed with `?autoload` in payloads.ini; the helper's file is in its payloads.
 //! - `POST /api/ps4/nexhen/autoload {addr, on}` → the same: on puts this engine's helper in
 //!   `/data/nexHEN/payloads/ps4upload.elf` and lists it first in payloads.ini with `?autoload`, so
 //!   nexHEN starts the helper at every boot; off takes the line out (the file stays, harmless).
 //!   The other lines of payloads.ini stay as they are.
+//!
+//! Also: a payload send waits for nexHEN while it starts (ps4upload_core::nexhen), and remembers
+//! which PS4s run it ([`before_send`], [`after_send`]); [`fan_target`] is the fan target it holds;
+//! and its package installer is the last fallback for an install ([`install_instead`]), whose
+//! progress reads like any other install's ([`install_status`]).
 //!
 //! Not tried on a PS4 yet when written; the autoload's effect shows only after a reboot.
 
@@ -36,8 +41,300 @@ pub const PAYLOADS: &str = "/data/nexHEN/payloads";
 pub const PAYLOADS_INI: &str = "/data/nexHEN/payloads.ini";
 /// The helper's name in nexHEN's payloads.
 pub const HELPER_FILE: &str = "ps4upload.elf";
-/// nexHEN's package installer on PS4: open only while nexHEN runs.
-pub const INSTALLER_PORT: u16 = 12800;
+/// nexHEN's settings on the PS4.
+pub const CONFIG_INI: &str = "/data/nexHEN/config.ini";
+/// The PS4s nexHEN was seen running on (the data folder's file).
+pub const SEEN_FILE: &str = "nexhen-seen.json";
+/// An install nexHEN's installer took is `task` TASK_BASE + its queue entry's id: past any number
+/// the PS4's own installer gives, and a whole number to every client.
+pub const TASK_BASE: i64 = 1_000_000_000_000;
+/// How long a queue entry may sit unchanged before it counts as stuck.
+const STALL: Duration = Duration::from_secs(10 * 60);
+
+/// The port nexHEN's installer answers on.
+fn installer_port() -> u16 {
+    #[cfg(test)]
+    if let Some(p) = tests::INSTALLER.with(std::cell::Cell::get) {
+        return p;
+    }
+    ps4upload_core::nexhen::INSTALLER_PORT
+}
+
+/// nexHEN's queue on `addr` when its installer answers there: it runs.
+async fn queue(addr: &str) -> Option<Vec<Entry>> {
+    let host = ps4upload_ava1::client::host_of(addr);
+    let port = installer_port();
+    let body = tokio::task::spawn_blocking(move || {
+        ps4upload_core::nexhen::installer_state_on(&host, port)
+    })
+    .await
+    .ok()
+    .flatten()?;
+    Some(entries(&body))
+}
+
+/// Whether nexHEN runs on `addr` now.
+pub async fn running(addr: &str) -> bool {
+    queue(addr).await.is_some()
+}
+
+// ── Which PS4s run it, for a payload send ──────────────────────────────────────────────────────
+
+fn seen_file(st: &AppState) -> Option<std::path::PathBuf> {
+    st.data_dir.as_deref().map(|d| d.join(SEEN_FILE))
+}
+
+fn saved_seen(file: &std::path::Path) -> std::collections::BTreeSet<String> {
+    std::fs::read(file)
+        .ok()
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or_default()
+}
+
+fn host_key(addr: &str) -> String {
+    ps4upload_ava1::client::host_of(addr).to_ascii_lowercase()
+}
+
+/// Before a payload send: a PS4 nexHEN ran on in an earlier run of this engine is taken in.
+pub fn before_send(st: &AppState, addr: &str) {
+    let key = host_key(addr);
+    if seen_file(st).is_some_and(|f| saved_seen(&f).contains(&key)) {
+        ps4upload_core::nexhen::note_seen_from_record(&key);
+    }
+}
+
+/// After one: what the send learned about nexHEN there is kept.
+pub fn after_send(st: &AppState, addr: &str) {
+    let key = host_key(addr);
+    let Some(file) = seen_file(st) else { return };
+    let mut all = saved_seen(&file);
+    let changed = if ps4upload_core::nexhen::seen(&key) {
+        all.insert(key)
+    } else {
+        all.remove(&key)
+    };
+    if changed {
+        let _ = crate::settings_store::write_atomic(
+            &file,
+            &serde_json::to_vec(&all).unwrap_or_default(),
+        );
+    }
+}
+
+// ── The fan target it holds ────────────────────────────────────────────────────────────────────
+
+/// The fan target in nexHEN's config.ini (`fan.target` in `[general]`, 50 to 95 °C); none when it
+/// leaves the fan alone (0).
+pub fn fan_target_of(ini: &str) -> Option<i64> {
+    let mut general = false;
+    let mut target = None;
+    for line in ini.lines() {
+        let line = line.trim();
+        if let Some(name) = line.strip_prefix('[').and_then(|l| l.split(']').next()) {
+            general = name.trim().eq_ignore_ascii_case("general");
+        } else if general && !line.starts_with([';', '#']) {
+            if let Some((k, v)) = line.split_once('=') {
+                if k.trim() == "fan.target" {
+                    target = v.split([';', '#']).next().unwrap_or("").trim().parse().ok();
+                }
+            }
+        }
+    }
+    target.filter(|c| (50..=95).contains(c))
+}
+
+/// The fan target nexHEN holds on `addr` now: it runs there and one is set. It puts it back every
+/// few seconds, over whatever this app sets.
+pub async fn fan_target(c: &ps4upload_ava1::Client, addr: &str) -> Option<i64> {
+    if !running(addr).await {
+        return None;
+    }
+    fan_target_of(&read_text(c, addr, CONFIG_INI).await?)
+}
+
+// ── Its package installer ──────────────────────────────────────────────────────────────────────
+
+/// One package in its installer's queue (`GET /state` → `items[]`).
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Entry {
+    #[serde(default)]
+    pub id: i64,
+    #[serde(default)]
+    pub target: String,
+    /// `waiting`, `uploading`, `installing`, `paused`, `done` or `error`.
+    #[serde(default)]
+    pub state: String,
+    #[serde(default)]
+    pub pct: f64,
+    #[serde(default)]
+    pub msg: String,
+    #[serde(default)]
+    pub size: u64,
+}
+
+fn entries(state: &[u8]) -> Vec<Entry> {
+    #[derive(Deserialize)]
+    struct State {
+        #[serde(default)]
+        items: Vec<Entry>,
+    }
+    serde_json::from_slice::<State>(state)
+        .map(|s| s.items)
+        .unwrap_or_default()
+}
+
+fn ended(e: &Entry) -> bool {
+    matches!(e.state.as_str(), "done" | "error")
+}
+
+/// The entry an install just handed over became: one that was not there before (an old `done` entry
+/// for the same package says nothing about it), or the one still going when nexHEN said the package
+/// was queued already.
+fn ours<'a>(before: &[Entry], now: &'a [Entry], target: &str, already: bool) -> Option<&'a Entry> {
+    let mine = || now.iter().rev().filter(|e| e.target == target);
+    mine()
+        .find(|e| !before.iter().any(|b| b.id == e.id))
+        .or_else(|| mine().find(|e| already && !ended(e)))
+}
+
+/// An install the PS4's own installer could not start, handed to nexHEN's when it runs there:
+/// `target` is a .pkg on the PS4 or a link it can fetch. Its `task`; why nexHEN did not take it;
+/// or none when nexHEN does not run there (the caller's own failure stands).
+pub async fn install_instead(addr: &str, target: &str) -> Option<Result<i64, String>> {
+    if !ps4upload_core::nexhen::install_target_ok(target) {
+        return None;
+    }
+    let before = queue(addr).await?;
+    ps4upload_core::clog!(
+        Info,
+        "install",
+        "the PS4's installer could not be used: installing {target} through nexHEN's on {addr}"
+    );
+    let (host, t, port) = (
+        ps4upload_ava1::client::host_of(addr),
+        target.to_string(),
+        installer_port(),
+    );
+    let sent = tokio::task::spawn_blocking(move || {
+        ps4upload_core::nexhen::submit_install_on(&host, port, &t)
+    })
+    .await
+    .unwrap_or_else(|e| Err(e.to_string()));
+    let already = match sent {
+        Ok(reply) => serde_json::from_slice::<serde_json::Value>(&reply)
+            .ok()
+            .is_some_and(|v| v["already_queued"] == json!(true)),
+        Err(e) => return Some(Err(e)),
+    };
+    for _ in 0..10 {
+        if let Some(now) = queue(addr).await {
+            if let Some(e) = ours(&before, &now, target, already) {
+                return Some(Ok(TASK_BASE + e.id));
+            }
+        }
+        tokio::time::sleep(Duration::from_millis(500)).await;
+    }
+    Some(Err(
+        "nexHEN's installer took the package, but does not list it: look at the PS4".into(),
+    ))
+}
+
+/// Whether `task` is an install nexHEN's installer has.
+pub fn is_task(task: i64) -> bool {
+    task > TASK_BASE
+}
+
+/// A queue entry as an install's status reads (`GET /api/ps4/install/status`): `via: "nexhen"`,
+/// and `message` when it failed, was paused there or is stuck (`stuck`).
+fn status_of(e: &Entry, stuck: bool) -> serde_json::Value {
+    let length = if e.size > 1000 { e.size } else { 1000 };
+    let done = (length as f64 * e.pct.clamp(0.0, 100.0) / 100.0) as u64;
+    let (error, message) = match e.state.as_str() {
+        "error" => (
+            "nexhen_failed",
+            match e.msg.trim() {
+                "" => "nexHEN's installer reported an error".to_string(),
+                m => format!("nexHEN's installer: {m}"),
+            },
+        ),
+        "paused" => (
+            "nexhen_paused",
+            "nexHEN paused the install; it is left to nexHEN's installer".into(),
+        ),
+        "done" => ("0x00000000", String::new()),
+        _ if stuck => (
+            "nexhen_stuck",
+            "nexHEN's installer has made no progress for 10 minutes; it is left to it".into(),
+        ),
+        _ => ("0x00000000", String::new()),
+    };
+    let mut v = json!({
+        "ok": true,
+        "via": "nexhen",
+        "task": TASK_BASE + e.id,
+        "transferred": if e.state == "done" { length } else { done.min(length - 1) },
+        "length": length,
+        "error": error,
+        "rest_sec": 0,
+        "preparing": 0,
+        "local_copy": 0,
+    });
+    if !message.is_empty() {
+        v["message"] = json!(message);
+    }
+    v
+}
+
+/// Whether the entry has not changed for [`STALL`] (each look is remembered).
+fn is_stuck(addr: &str, e: &Entry, now: std::time::Instant) -> bool {
+    type Marks = std::collections::HashMap<(String, i64), (String, std::time::Instant)>;
+    static MARKS: std::sync::OnceLock<std::sync::Mutex<Marks>> = std::sync::OnceLock::new();
+    let mut m = MARKS
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    let mark = format!("{} {:.1}", e.state, e.pct);
+    let slot = m
+        .entry((host_key(addr), e.id))
+        .or_insert_with(|| (mark.clone(), now));
+    if slot.0 != mark {
+        *slot = (mark, now);
+    }
+    now.saturating_duration_since(slot.1) >= STALL
+}
+
+/// How an install nexHEN's installer has stands; 404 `not_found` when it does not list it.
+pub async fn install_status(addr: &str, task: i64) -> Result<serde_json::Value, Box<Response>> {
+    let Some(q) = queue(addr).await else {
+        return Err(Box::new(api_err(
+            StatusCode::BAD_GATEWAY,
+            "unreachable",
+            "nexHEN's installer does not answer on the PS4",
+        )));
+    };
+    match q.iter().find(|e| e.id == task - TASK_BASE) {
+        Some(e) => Ok(status_of(e, is_stuck(addr, e, std::time::Instant::now()))),
+        None => Err(Box::new(api_err(
+            StatusCode::NOT_FOUND,
+            "not_found",
+            "nexHEN's installer does not list that install any more",
+        ))),
+    }
+}
+
+/// Cancels one.
+pub async fn install_cancel(addr: &str, task: i64) -> Response {
+    let (host, port) = (ps4upload_ava1::client::host_of(addr), installer_port());
+    let done = tokio::task::spawn_blocking(move || {
+        ps4upload_core::nexhen::cancel_on(&host, port, task - TASK_BASE)
+    })
+    .await
+    .unwrap_or_else(|e| Err(e.to_string()));
+    match done {
+        Ok(()) => Json(json!({"ok": true, "task": task, "unregistered": true})).into_response(),
+        Err(e) => api_err(StatusCode::BAD_GATEWAY, "unreachable", e),
+    }
+}
 
 /// Whether payloads.ini starts the helper at boot.
 pub fn has_autoload(ini: &str) -> bool {
@@ -81,18 +378,6 @@ pub fn with_autoload(ini: &str, on: bool) -> String {
     out
 }
 
-async fn port_open(addr: &str, port: u16) -> bool {
-    let target = format!("{addr}:{port}");
-    matches!(
-        tokio::time::timeout(
-            Duration::from_secs(2),
-            tokio::net::TcpStream::connect(&target)
-        )
-        .await,
-        Ok(Ok(_))
-    )
-}
-
 async fn read_text(c: &ps4upload_ava1::Client, addr: &str, path: &str) -> Option<String> {
     let mut out = Vec::new();
     let mut off = 0u64;
@@ -116,7 +401,7 @@ async fn state_of(
             return Err(Box::new(ava1_err(&e)));
         }
     }
-    let running = port_open(addr, INSTALLER_PORT).await;
+    let running = running(addr).await;
     let ini = if installed {
         read_text(c, addr, PAYLOADS_INI).await.unwrap_or_default()
     } else {
@@ -290,6 +575,173 @@ pub async fn autoload(State(st): State<AppState>, Json(b): Json<AutoloadBody>) -
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    thread_local! {
+        /// The fake installer's port, for the test on this thread.
+        pub(super) static INSTALLER: std::cell::Cell<Option<u16>> =
+            const { std::cell::Cell::new(None) };
+    }
+
+    fn entry(id: i64, target: &str, state: &str, pct: f64) -> Entry {
+        Entry {
+            id,
+            target: target.into(),
+            state: state.into(),
+            pct,
+            msg: String::new(),
+            size: 0,
+        }
+    }
+
+    #[test]
+    fn the_fan_target_is_read_from_its_section() {
+        let ini = "[overlay]\nfan = true\nfan.target = 90\n[general]\r\n; note\r\nfan.target        = 72 ; C\r\nfan.stock = 79\n";
+        assert_eq!(fan_target_of(ini), Some(72));
+        assert_eq!(fan_target_of("[general]\nfan.target = 0\n"), None);
+        assert_eq!(fan_target_of("[general]\n;fan.target = 70\n"), None);
+        assert_eq!(fan_target_of("[general]\nfan.target = off\n"), None);
+        assert_eq!(fan_target_of(""), None);
+    }
+
+    #[test]
+    fn an_old_entry_for_the_same_package_is_not_this_install() {
+        let before = [entry(3, "/data/a.pkg", "done", 100.0)];
+        let mut now = before.to_vec();
+        assert_eq!(ours(&before, &now, "/data/a.pkg", false), None);
+        now.push(entry(4, "/data/b.pkg", "waiting", 0.0));
+        now.push(entry(5, "/data/a.pkg", "waiting", 0.0));
+        assert_eq!(ours(&before, &now, "/data/a.pkg", false).unwrap().id, 5);
+        // Already queued: the one still going, never the ended one.
+        let before = now.clone();
+        assert_eq!(ours(&before, &now, "/data/a.pkg", true).unwrap().id, 5);
+        now[2].state = "done".into();
+        assert_eq!(ours(&before, &now, "/data/a.pkg", true), None);
+    }
+
+    #[test]
+    fn an_entry_reads_like_any_install() {
+        let s = status_of(&entry(5, "x", "installing", 42.5), false);
+        assert_eq!(s["task"], json!(TASK_BASE + 5));
+        assert_eq!(
+            (s["transferred"].as_u64(), s["length"].as_u64()),
+            (Some(425), Some(1000))
+        );
+        assert_eq!(crate::messages::install_end(&s), None);
+        // 100% is not the end: it still installs.
+        let s = status_of(&entry(5, "x", "installing", 100.0), false);
+        assert_eq!(crate::messages::install_end(&s), None);
+        let s = status_of(&entry(5, "x", "done", 100.0), false);
+        assert_eq!(crate::messages::install_end(&s), Some(None));
+        for (e, stuck, code) in [
+            (entry(5, "x", "error", 3.0), false, "nexhen_failed"),
+            (entry(5, "x", "paused", 3.0), false, "nexhen_paused"),
+            (entry(5, "x", "waiting", 3.0), true, "nexhen_stuck"),
+        ] {
+            let s = status_of(&e, stuck);
+            assert_eq!(crate::messages::install_end(&s), Some(Some(code.into())));
+            assert!(s["message"].as_str().is_some_and(|m| m.contains("nexHEN")));
+        }
+    }
+
+    #[test]
+    fn an_entry_is_stuck_after_ten_minutes_without_a_change() {
+        let t = std::time::Instant::now();
+        let e = entry(1, "x", "installing", 10.0);
+        assert!(!is_stuck("stuck.test", &e, t));
+        assert!(!is_stuck("stuck.test", &e, t + STALL / 2));
+        assert!(is_stuck("stuck.test", &e, t + STALL));
+        assert!(!is_stuck(
+            "stuck.test",
+            &entry(1, "x", "installing", 10.1),
+            t + STALL
+        ));
+    }
+
+    /// nexHEN's installer, as much as an install needs: queues what it is handed, done at the
+    /// third look.
+    async fn fake_installer() -> u16 {
+        use axum::extract::State as S;
+        use axum::routing::{get, post};
+        type Q = std::sync::Arc<std::sync::Mutex<(Vec<(i64, String)>, u32)>>;
+        let q: Q = Default::default();
+        q.lock().unwrap().0.push((1, "/data/pkg/a.pkg".into()));
+        let app = axum::Router::new()
+            .route(
+                "/state",
+                get(|S(q): S<Q>| async move {
+                    let mut q = q.lock().unwrap();
+                    q.1 += 1;
+                    let looks = q.1;
+                    let items: Vec<String> = q
+                        .0
+                        .iter()
+                        .map(|(id, t)| {
+                            let state = if *id == 1 || looks > 3 {
+                                "done"
+                            } else {
+                                "installing"
+                            };
+                            format!(r#"{{"id":{id},"target":"{t}","state":"{state}","pct":50.0}}"#)
+                        })
+                        .collect();
+                    (
+                        [("content-type", "application/json")],
+                        format!(r#"{{"deleteAfter":false,"items":[{}]}}"#, items.join(",")),
+                    )
+                }),
+            )
+            .route(
+                "/api/install",
+                post(|S(q): S<Q>, Json(b): Json<serde_json::Value>| async move {
+                    let mut q = q.lock().unwrap();
+                    let id = q.0.len() as i64 + 1;
+                    q.0.push((id, b["target"].as_str().unwrap().into()));
+                    Json(json!({"status": "success", "message": "Queued", "already_queued": false}))
+                }),
+            )
+            .with_state(q);
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = l.local_addr().unwrap().port();
+        tokio::spawn(async move { axum::serve(l, app).await.unwrap() });
+        port
+    }
+
+    #[tokio::test]
+    async fn an_install_goes_through_it_to_its_end() {
+        let port = fake_installer().await;
+        INSTALLER.with(|p| p.set(Some(port)));
+        let task = install_instead("127.0.0.1", "/data/pkg/a.pkg")
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(task, TASK_BASE + 2, "the new entry, not the old done one");
+        assert!(is_task(task) && !is_task(i64::from(i32::MAX)));
+        let mid = install_status("127.0.0.1", task).await.unwrap();
+        assert_eq!(crate::messages::install_end(&mid), None, "{mid}");
+        let end = install_status("127.0.0.1", task).await.unwrap();
+        assert_eq!(crate::messages::install_end(&end), Some(None), "{end}");
+        let gone = install_status("127.0.0.1", TASK_BASE + 9)
+            .await
+            .unwrap_err();
+        assert_eq!(gone.status(), StatusCode::NOT_FOUND);
+        // Not something it can install: our own failure stands.
+        assert!(install_instead("127.0.0.1", "C:/a.pkg").await.is_none());
+    }
+
+    #[tokio::test]
+    async fn without_nexhen_nothing_is_handed_over() {
+        let closed = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
+        INSTALLER.with(|p| p.set(Some(closed)));
+        assert!(install_instead("127.0.0.1", "/data/pkg/a.pkg")
+            .await
+            .is_none());
+        assert!(!running("127.0.0.1").await);
+    }
 
     #[test]
     fn the_helper_goes_first_after_the_comments_and_nothing_else_moves() {

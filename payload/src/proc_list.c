@@ -201,8 +201,9 @@ static long long mono_ms(void) {
 
 /* The ports that matter for PS4 homebrew and this app: FTP (21, 2121), SSH (22), web (80, 443,
  * 8080), Remote Play's discovery and session (987, 9295-9297), payload loaders (9020, 9021, 9090),
- * GoldHEN's klog and other debug servers (3232, 1337), the helper (9130, 9131), and 12800. */
-static const int PORTS[] = { 21, 22, 80, 443, 987, 1337, 2121, 3232, 8080, 9020, 9021, 9090, 9130, 9131, 9295, 9296, 9297, 12800 };
+ * GoldHEN's klog and other debug servers (3232, 1337), homebrew enablers (9028), the helper (9130,
+ * 9131), and 12800. */
+static const int PORTS[] = { 21, 22, 80, 443, 987, 1337, 2121, 3232, 8080, 9020, 9021, 9028, 9090, 9130, 9131, 9295, 9296, 9297, 12800 };
 
 int net_ports_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len) {
     static const int types[2] = { SOCK_STREAM, SOCK_DGRAM };

@@ -1453,11 +1453,13 @@ async fn payload_send(
     let shutdown = shutdown_hook(st.client.clone());
     let mut stamp = stamp_with(st.client.clone());
     let lc = st.lifecycle.clone();
+    nexhen::before_send(&st, &host);
     let (host2, image2) = (host.clone(), image.clone());
     let r = tokio::task::spawn_blocking(move || {
         payload::send_payload_with(&host, port, &image, &mut stamp, shutdown, &lc)
     })
     .await;
+    nexhen::after_send(&st, &host2);
     if let Ok(Ok(sent)) = &r {
         helper_send::after_send(&st, &host2, sent.helper);
         if sent.helper {

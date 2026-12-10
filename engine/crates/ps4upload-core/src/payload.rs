@@ -248,6 +248,24 @@ fn evict_running_helper(host: &str, shutdown: &Shutdown, lc: &Lifecycle) -> bool
     acked
 }
 
+/// Before a send to the console's own loaders (9021, and 9090 for raw payloads): waits out nexHEN
+/// starting there, which is about to replace them ([`crate::nexhen`]). The timings to send with: a
+/// refused loader is tried again for longer while nexHEN may be starting.
+fn settle_for_loader(host: &str, port: u16, lc: &Lifecycle) -> Lifecycle {
+    let mut lc = lc.clone();
+    if port != crate::LOADER_PORT && port != crate::BIN_LOADER_PORT {
+        return lc;
+    }
+    let s = crate::nexhen::settle_before_loader_send(host);
+    if let Some(note) = &s.note {
+        crate::clog!(Info, "payload", "loader {host}: {note}");
+    }
+    if s.patient {
+        lc.refused_retry = lc.refused_retry.max(crate::nexhen::PATIENT_REFUSED_RETRY);
+    }
+    lc
+}
+
 /// Connects to the loader, trying a refused one again for [`Lifecycle::refused_retry`].
 fn connect_loader(host: &str, port: u16, lc: &Lifecycle) -> Result<TcpStream, String> {
     let addr = join_host_port(host, port);
@@ -347,6 +365,7 @@ pub fn send_payload_with(
         image
     };
     let addr = join_host_port(host, port);
+    let lc = &settle_for_loader(host, port, lc);
     let mut stream = connect_loader(host, port, lc)?;
     let evicted = helper && evict_running_helper(host, &shutdown, lc);
     write_image(&mut stream, to_send, &addr, lc.stall)?;
@@ -393,6 +412,7 @@ pub fn send_raw_with(
         return Err("the payload is empty".into());
     }
     let addr = join_host_port(host, port);
+    let lc = &settle_for_loader(host, port, lc);
     let mut stream = connect_loader(host, port, lc)?;
     write_image(&mut stream, image, &addr, lc.stall)?;
     stream

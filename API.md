@@ -80,7 +80,7 @@ drafts left out; 10 s timeout) and keeps the answer for an hour (a failure for t
 | `GET /api/ps4/status?addr=` | `{"ok":true,"version","firmware","platform":"ps4","model":"pro"\|"ps4","caps":{...},"paired":true}`; helper down: 502 `helper_not_running` |
 | `POST /api/payload/send?host=&port=9021` | body = ELF, or empty for the bundled helper. `{"ok":true,"bytes":n}` |
 | `POST /api/ps4/shutdown?addr=` | `{"ok":true}` (stops the helper, not the console) |
-| `GET /api/ps4/nexhen?addr=` | `{"installed","running","autoload","helper_file"}`: nexHEN's folder (/data/nexHEN) is there; it runs (its PS4 installer port 12800 answers); the helper is listed `?autoload` in its payloads.ini and its file is there |
+| `GET /api/ps4/nexhen?addr=` | `{"installed","running","autoload","helper_file"}`: nexHEN's folder (/data/nexHEN) is there; it runs (its package installer answers on 12800); the helper is listed `?autoload` in its payloads.ini and its file is there |
 | `POST /api/ps4/nexhen/autoload` `{"addr","on"}` | the same: on puts this engine's helper in /data/nexHEN/payloads/ps4upload.elf and lists it first in payloads.ini with `?autoload` (nexHEN starts it at every boot); off takes the line out. Other lines stay. No nexHEN folder: 404 `no_nexhen` |
 | `POST /api/ps4/remove-helper` `{"addr","keep_np_backup"?:true}` | `{"ok","removed":[paths],"kept":[paths],"failed":[{"path","why"}],"helper_stopped"}`: deletes PS4Upload's own files in /data/ps4upload one by one (never the pairing keys `ava`; `np-backup` unless `keep_np_backup` is false), then stops the helper. Nothing outside /data/ps4upload. Not tried on a PS4 yet |
 | `POST /api/ps4/pair` `{"addr","code"}` | `{"ok":true}`: pairs with a helper this engine didn't send (code shown on the TV) |
@@ -244,7 +244,7 @@ both (`cleaned` says whether the PS4's copy went). It ignores the upload speed l
 |---|---|
 | `GET /api/ps4/process/list?addr=` | `{"ok":true,"procs":[{"pid","ppid","name","title_id","app_id","memory_mib","threads","kind":"app"\|"payload"\|"system","is_self":bool,"protected":null\|"helper"\|"kernel"\|"system"}],"self","truncated":bool}`. `kind`: `app` has a title id (sceKernelGetAppInfo) that is not Sony's NPXS; `payload` has no app id and a name ending `.elf` that is not one of Sony's (Sce*, mini-syscore, GnmCompositor, orbis_*, fs_cleaner) |
 | `POST /api/ps4/process/kill` `{"addr","pid","name"?}` | `{"ok":true,"pid","name"}` (SIGKILL). Only a game, app or homebrew payload: the helper refuses its own process, the kernel's and every other process of the PS4's own (403 `protected`); the pid now names another process than `name`: 409 `changed`; gone: 404 `not_found`; pid 0 or 1: 400 `bad_request` |
-| `GET /api/ps4/net/ports?addr=` | `{"ports":[{"port","proto":"tcp"\|"udp"}],"checked":[ports],"complete":true,"elapsed_ms"}`: which of a fixed list of ports something holds (21, 22, 80, 443, 987, 1337, 2121, 3232, 8080, 9020, 9021, 9090, 9130, 9131, 9295-9297, 12800: FTP, SSH, web, Remote Play, payload loaders, debug servers, the helper), TCP and UDP, found by the helper trying to bind each one (no connection, nothing sent) |
+| `GET /api/ps4/net/ports?addr=` | `{"ports":[{"port","proto":"tcp"\|"udp"}],"checked":[ports],"complete":true,"elapsed_ms","names"}`: which of a fixed list of ports something holds (21, 22, 80, 443, 987, 1337, 2121, 3232, 8080, 9020, 9021, 9028, 9090, 9130, 9131, 9295-9297, 12800: FTP, SSH, web, Remote Play, payload loaders, debug servers, the helper), TCP and UDP, found by the helper trying to bind each one (no connection, nothing sent). `names` says what holds a port several tools use: `{"9028":"nexHEN"}`, or `"Homebrew enabler"` when it can't tell |
 
 Not tried on a PS4 yet. An older helper answers these with 501 `unsupported`.
 
@@ -317,7 +317,7 @@ Not tried on a PS4 yet.
 
 | Route | Answer |
 |---|---|
-| `GET /api/ps4/fan?addr=` | `{"saved":n\|null,"ps4":n\|null,"min":60,"max":79,"default":79}`: the engine's saved setting for this PS4 (null: none) and what the PS4's fan controller says now |
+| `GET /api/ps4/fan?addr=` | `{"saved":n\|null,"ps4":n\|null,"min":60,"max":79,"default":79,"nexhen_target":n\|null}`: the engine's saved setting for this PS4 (null: none), what the PS4's fan controller says now, and the fan target nexHEN holds there (it runs and puts its own back every few seconds; null: it does not) |
 | `POST /api/ps4/fan` `{"addr","celsius"}` | `{"ok":true,"celsius","before","read_back","saved"}`: the temperature at which the PS4's fan speeds up, 60 to 79 °C (else 400 `bad_request`; 79 is the PS4's own, so it never runs hotter than it does on its own). Saved per PS4 in `fan-threshold.json` in the data folder and set again the first time the engine sees a newly started helper on that PS4 (the PS4 forgets it when it loses power). The PS4 keeps its own overheating protection. A PS4 without the fan device: 501 `unsupported` |
 | `POST /api/ps4/fan/default` `{"addr"}` | the same answer with `celsius: 79` and `saved: null`: the PS4's own threshold again, nothing saved |
 
@@ -717,8 +717,8 @@ hours, and none survive an engine restart. Not tried on a PS4 yet.
 |---|---|
 | `POST /api/ps4/install/preflight` `{"addr","paths":["<.pkg on this computer>",…]}` | `{"firmware","free","need","ok","items":[{"path","file","package","why"?,"ok","checks":[{"check","state",…}]}]}`: checks before installing, nothing changes |
 | `GET /api/ps4/install/probe?addr=` | `{"ok":true,"available":bool,"why"}`: the PS4's background installer can be used |
-| `POST /api/ps4/install` `{"addr","path":"/data/pkg/x.pkg"}` | `{"ok":true,"task":n,"content_id","title_id","type":"PS4GD"\|"PS4AC"\|"PS4AL"\|"PS4DP","size","patch","install_id"}`; the PS4 says no: 409 `refused`, `x-ps4-code` (0x80990088: already installed) |
-| `GET /api/ps4/install/status?addr=&task=` | `{"ok":true,"task","transferred","length","error":"0x00000000","rest_sec","preparing","local_copy"}`: done when `transferred` = `length` |
+| `POST /api/ps4/install` `{"addr","path":"/data/pkg/x.pkg"}` | `{"ok":true,"task":n,"content_id","title_id","type":"PS4GD"\|"PS4AC"\|"PS4AL"\|"PS4DP","size","patch","install_id"}`; the PS4 says no: 409 `refused`, `x-ps4-code` (0x80990088: already installed). When the PS4's own installer cannot be used and nexHEN runs there, nexHEN's installs it: the same answer, with `"via":"nexhen"` (`install/stream` too) |
+| `GET /api/ps4/install/status?addr=&task=` | `{"ok":true,"task","transferred","length","error":"0x00000000","rest_sec","preparing","local_copy"}`: done when `transferred` = `length`. An install through nexHEN also has `"via":"nexhen"`, and `message` when it failed (`error` `nexhen_failed`, `nexhen_paused` or `nexhen_stuck`) |
 
 | `POST /api/ps4/install/stream` `{"addr","src":"<.pkg on this computer>"}` | **Stream & install**: `{"ok":true,"task","content_id","title_id","type","size","patch","url","install_id"}`; follow it with `install/status`. The PS4 cannot reach this computer (the reach check below): 502 `console_cannot_reach` |
 | `GET /api/ps4/install/reach?addr=` | `{"ok","host","port","engine_ok","console":"ok"\|"failed"\|"not_checked","console_ms"?,"error"?}`: can the PS4 reach this computer's package server? |
