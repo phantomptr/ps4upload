@@ -8,7 +8,8 @@
 //!
 //! What it finds:
 //! * `broken_entry`: a game on the home screen whose folder is on none of the PS4's drives (it
-//!   does not start). Fix: `uninstall` takes the entry away (the PS4's own uninstall).
+//!   does not start). Fix: `uninstall` takes the entry away (the PS4's own uninstall), unless the
+//!   PS4 says the game is on an extended storage drive: that drive may only be unplugged.
 //! * `missing_from_home`: a game folder the home screen does not list (after Rebuild Database).
 //!   No fix from here (`GET /api/ps4/games/missing` says more).
 //! * `orphan_patch`: an update in `/user/patch` for a game that is not installed. Fix:
@@ -32,7 +33,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use crate::walk::{join, list_all};
-use crate::{api_err, AppState};
+use crate::{api_err, ava1_err, is_missing, AppState};
 
 /// Where leftovers are looked for (not recursive).
 pub const LEFTOVER_DIRS: &[&str] = &["/data", "/data/pkg"];
@@ -62,6 +63,8 @@ pub struct Finding {
 pub struct Seen {
     /// Games on the home screen (app.db, category gd: games, not apps).
     pub listed_games: BTreeSet<String>,
+    /// The ones the PS4 says are on an extended storage drive.
+    pub listed_extended: BTreeSet<String>,
     /// Everything on the home screen (games and apps).
     pub listed_all: BTreeSet<String>,
     /// Game folders on any drive.
@@ -77,6 +80,7 @@ pub fn findings(s: &Seen) -> Vec<Finding> {
     let mut out = Vec::new();
     let installed = |t: &String| s.app_folders.contains(t);
     for t in s.listed_games.iter().filter(|t| !installed(t)) {
+        let extended = s.listed_extended.contains(t);
         out.push(Finding {
             id: format!("broken_entry:{t}"),
             kind: "broken_entry",
@@ -84,8 +88,12 @@ pub fn findings(s: &Seen) -> Vec<Finding> {
             title_id: Some(t.clone()),
             path: None,
             size: None,
-            message: format!("{t} is on the home screen, but its folder is on none of the drives: it will not start"),
-            fix: Some("uninstall"),
+            message: if extended {
+                format!("{t} is on an external drive that is not connected, or its folder there is gone: it will not start")
+            } else {
+                format!("{t} is on the home screen, but its folder is on none of the drives: it will not start")
+            },
+            fix: (!extended).then_some("uninstall"),
         });
     }
     for t in s
@@ -155,25 +163,35 @@ fn is_leftover(name: &str) -> bool {
     LEFTOVER_SUFFIXES.iter().any(|s| name.ends_with(s))
 }
 
-async fn folder_names(c: &Client, addr: &str, path: &str) -> BTreeSet<String> {
-    list_all(c, addr, path)
-        .await
-        .map(|v| {
-            v.into_iter()
-                .filter(|e| e.is_dir())
-                .map(|e| e.name)
-                .collect()
-        })
-        .unwrap_or_default()
+/// The folders in `path`; none when it is not there. Any other failure is one: a listing that did
+/// not come back must not read as "no game is installed".
+async fn folder_names(
+    c: &Client,
+    addr: &str,
+    path: &str,
+) -> Result<BTreeSet<String>, Box<Response>> {
+    match list_all(c, addr, path).await {
+        Ok(v) => Ok(v
+            .into_iter()
+            .filter(|e| e.is_dir())
+            .map(|e| e.name)
+            .collect()),
+        Err(e) if is_missing(&e) => Ok(BTreeSet::new()),
+        Err(e) => Err(Box::new(ava1_err(&e))),
+    }
 }
 
-/// The leftovers in [`LEFTOVER_DIRS`].
-pub async fn leftovers(c: &Client, addr: &str) -> Vec<(String, u64)> {
+/// The leftovers in [`LEFTOVER_DIRS`], without those this engine's uploads still need.
+pub async fn leftovers(st: &AppState, c: &Client, addr: &str) -> Vec<(String, u64)> {
+    let dests = crate::cleanup::upload_dests(&st.transfers, addr);
     let mut out = Vec::new();
     for dir in LEFTOVER_DIRS {
         if let Ok(list) = list_all(c, addr, dir).await {
             for e in list.into_iter().filter(|e| is_leftover(&e.name)) {
-                out.push((join(dir, &e.name), e.size));
+                let path = join(dir, &e.name);
+                if !crate::cleanup::in_progress(&path, &dests) {
+                    out.push((path, e.size));
+                }
             }
         }
     }
@@ -188,27 +206,32 @@ async fn look(st: &AppState, c: &Client, addr: &str) -> Result<Seen, Box<Respons
             .filter(|g| g.kind == "game" && (g.category.is_empty() || g.category.starts_with("gd")))
             .map(|g| g.title_id.clone())
             .collect(),
+        listed_extended: games
+            .iter()
+            .filter(|g| g.location == "extended")
+            .map(|g| g.title_id.clone())
+            .collect(),
         listed_all: games.iter().map(|g| g.title_id.clone()).collect(),
         ..Seen::default()
     };
     for (root, _) in crate::missing_games::APP_ROOTS {
-        s.app_folders.extend(folder_names(c, addr, root).await);
+        s.app_folders.extend(folder_names(c, addr, root).await?);
     }
     for root in [
         "/user/patch",
         "/mnt/ext0/user/patch",
         "/mnt/ext1/user/patch",
     ] {
-        s.patch_folders.extend(folder_names(c, addr, root).await);
+        s.patch_folders.extend(folder_names(c, addr, root).await?);
     }
     for root in [
         "/user/addcont",
         "/mnt/ext0/user/addcont",
         "/mnt/ext1/user/addcont",
     ] {
-        s.addcont_folders.extend(folder_names(c, addr, root).await);
+        s.addcont_folders.extend(folder_names(c, addr, root).await?);
     }
-    s.leftovers = leftovers(c, addr).await;
+    s.leftovers = leftovers(st, c, addr).await;
     Ok(s)
 }
 
@@ -248,7 +271,7 @@ pub async fn junk(State(st): State<AppState>, Query(q): Query<AddrQuery>) -> Res
         Err(r) => return *r,
     };
     let s = Seen {
-        leftovers: leftovers(&c, &addr).await,
+        leftovers: leftovers(&st, &c, &addr).await,
         ..Seen::default()
     };
     let total: u64 = s.leftovers.iter().map(|(_, n)| n).sum();
@@ -338,6 +361,7 @@ mod tests {
     fn each_kind_is_found_once_and_only_when_it_applies() {
         let s = Seen {
             listed_games: set(&["CUSA00001", "CUSA00002"]),
+            listed_extended: set(&["CUSA00001"]),
             listed_all: set(&["CUSA00001", "CUSA00002", "NPXS20001"]),
             app_folders: set(&["CUSA00001", "CUSA00003", "notatitle"]),
             patch_folders: set(&["CUSA00001", "CUSA00004", "CUSA00002"]),
@@ -358,6 +382,17 @@ mod tests {
                 "leftover:/data/a.pkg.ava-part",
             ]
         );
+    }
+
+    #[test]
+    fn a_game_on_an_unplugged_drive_is_never_uninstalled() {
+        let s = Seen {
+            listed_games: set(&["CUSA00001", "CUSA00002"]),
+            listed_extended: set(&["CUSA00002"]),
+            ..Seen::default()
+        };
+        let fixes: Vec<_> = findings(&s).into_iter().map(|f| f.fix).collect();
+        assert_eq!(fixes, [Some("uninstall"), None]);
     }
 
     #[test]

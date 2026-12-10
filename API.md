@@ -869,7 +869,8 @@ What is broken or left over among a PS4's games, and the fixes that can be made 
 What a scan finds:
 
 - `broken_entry`: a game on the home screen whose folder is on none of the PS4's drives (it will
-  not start). Fix `uninstall`: the PS4's own uninstall takes the entry away.
+  not start). Fix `uninstall`: the PS4's own uninstall takes the entry away; none for a game the
+  PS4 says is on an external drive, which may only be unplugged.
 - `missing_from_home`: a game folder the home screen does not list (after Rebuild Database). No fix
   from here; reinstalling puts it back.
 - `orphan_patch`: an update in `/user/patch` for a game that is not installed. Fix
@@ -878,7 +879,9 @@ What a scan finds:
   the game comes back.
 - `leftover`: an upload that never finished (`.ava-part`) or a write that was cut off
   (`.ps4upload.tmp`) in `/data` or `/data/pkg`. Fix `delete` (a delete job, `/api/ps4/jobs`), with
-  the same rules as Cleanup's delete.
+  the same rules as Cleanup's delete; one an upload still needs is not listed.
+
+A folder that could not be listed (other than one that is not there) fails the scan.
 
 Not tried on a PS4 yet.
 
