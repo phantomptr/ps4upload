@@ -544,7 +544,7 @@ hub only introduces them, and on the same network the friend may use the sender'
 | `DELETE /api/share/{id}` | Cancels it; every transfer ends. |
 | `POST /api/share/receive` `{link, name?}` | Opens a friend's link: `{"id"}`. |
 | `GET /api/share/receive/{id}` | `state` (connecting, offered, asking, receiving, reconnecting, done, declined, cancelled, failed, refused), `from`, `items`, and once done `received`: where each item is. |
-| `POST /api/share/receive/{id}/accept` `{items, dest?}` | Asks the sender for those. They go into a new folder in `dest` (default `PS4Upload/Received` in Downloads, else `received` in the data folder). |
+| `POST /api/share/receive/{id}/accept` `{items, dest?}` | Asks the sender for those. They go into a new folder of this receive's own in `dest` (default `PS4Upload/Received` in Downloads, else `received` in the data folder). 409 once it was accepted. |
 | `DELETE /api/share/receive/{id}` | Stops it. |
 | `GET /api/share/receive/{id}/data/{item}` | A received note: `{"files":{"note.txt"}}`. |
 | `POST /api/share/receive/{id}/use-save` `{addr, user, item}` | A received save over that user's own save of the game, through `saves/restore` (so 409 `game_running`, and a safety backup first). 409 `no_matching_save` when the user has no save of those names. `left_out`: the received saves they have none of. |
@@ -804,7 +804,7 @@ an account: it loads for the same account. Not tried on a PS4 yet.
 | Route | Answer |
 |---|---|
 | `GET /api/ps4/saves/usb?addr=` | `{"drives":[{"usb":"/mnt/usb0","titles":[{"account","folder","title_id","size","saves":[..]}]}]}` |
-| `POST /api/ps4/saves/usb/import` `{"addr","usb","account","folder","to_user"?}` | the restore's answer (read to a backup folder, then `saves/restore`); no user with that account and no `to_user`: 409 `no_matching_user` |
+| `POST /api/ps4/saves/usb/import` `{"addr","usb","account","folder","to_user"?}` | the restore's answer (read to a backup folder, then `saves/restore`; the folder goes again when nothing is restored); no user with that account and no `to_user`: 409 `no_matching_user` |
 | `POST /api/ps4/saves/usb/export` `{"addr","usb","title_id"}` | `{"ok":true,"folder","transfers":[ids],"skipped":[{"user","why"}]}` (a user without an account id is skipped) |
 | `POST /api/ps4/saves/copy-to` `{"addr","to","title_id"}` | the restore's answer on `to`; users matched by account id; none matched: 409 `no_matching_user` |
 
@@ -816,7 +816,7 @@ an account: it loads for the same account. Not tried on a PS4 yet.
 | `POST /api/ps4/saves/auto` `{"enabled"?,"dir"?,"keep"?,"interval_minutes"?,"when_seen"?,"notice"?,"consoles"?,"add_console"?,"remove_console"?,"server"?}` | the same as `GET`; `notice` (off by default): the PS4 shows a notice when a backup check ends; `keep` 1 to 50, `interval_minutes` 15 to 10080, `dir` absolute: else 400 `bad_request`. `server` `{"source","folder"}` (a saved server under `/api/sources`): each backup is also copied to `<folder>/<PS4>/<title id>/<date-time>-auto/` there, written under `.part` names, renamed into place and its size read back; a server that fails never fails the local backup (the game's `server.error`, or a `waiting` entry with `why` `server`, says why), and the next pass sends every version kept here that is not there yet. `null`: this computer only. An unknown `source`: 400. Not tried on a PS4 yet |
 | `POST /api/ps4/saves/auto/server-test` `{"source","folder"}` | `{"ok":true,"folder"}`: the folder made and a small test file written, read back and removed there. Unknown server: 404; a server type that can't be written (NFS): 409 `unsupported`; sign-in refused: 502 `source_auth`; unreachable: 502 `source_unreachable` |
 | `POST /api/ps4/saves/auto/run` `{"addr"}` | 202 `{"started":true}`; one running for that PS4: 409 `busy` |
-| `GET /api/ps4/saves/backups?title_id=` | `{"dir","backups":[{"title_id","folder","created","auto","before_restore","console","users","files","bytes"}]}`, newest first |
+| `GET /api/ps4/saves/backups?title_id=` | `{"dir","backups":[{"title_id","folder","created","auto","before_restore","console","console_id"?,"users","files","bytes"}]}`, newest first (`console_id`: which PS4 made an automatic backup, whatever its address was): the backups in `dir` and, with another folder chosen for backups, those in the engine's own `save-backups` too (the copies made before a restore) |
 
 The engine backs up by itself, with no app window open: every `interval_minutes` (default 60), and
 when a PS4 on the list comes back on the network (`when_seen`, on by default). Each pass reads the
@@ -835,7 +835,7 @@ the data folder.
 |---|---|
 | `GET /api/ps4/captures?addr=` | `{"items":[{"path","name","kind":"photo"\|"video","game","size","mtime","location":"internal"\|"usb","deletable":bool}],"truncated":bool}`, newest first (at most 10,000) |
 | `GET /api/ps4/captures/file?addr=&path=[&download=1]` | the capture's bytes (`image/jpeg`, `image/png`, `video/mp4`); `download=1` sends it as an attachment |
-| `GET /api/ps4/captures/thumb?addr=&path=` | a screenshot to show small (the picture itself), kept on this computer while it is unchanged on the PS4 |
+| `GET /api/ps4/captures/thumb?addr=&path=` | a screenshot to show small: a JPEG at most 640 pixels wide or high (the picture itself when it is that small already), kept on this computer while it is unchanged on the PS4 |
 
 The engine looks in `/user/av_contents/photo` and `/user/av_contents/video` (the Capture
 Gallery, a folder per game) and in `PS4/SHARE/Screenshots` and `PS4/SHARE/Video Clips` on each USB
@@ -1104,7 +1104,7 @@ a week are removed when the next one starts.
 | `POST /api/transfers/archive` `{"addr","archive":"<local .zip, .7z, .rar or tar>","dest":"<PS4 folder>","password"?,"excludes"?:[..],"job_id"?}` | `{"id"}`; it does not fit: 507 `no_room`. An earlier transfer's `job_id` resumes that one |
 | `POST /api/transfers/archive/check` `{"addr","archive","dest","password"?,"excludes"?:[..]}` | `{"format":"zip"\|"7z"\|"rar"\|"tar","files","left_out","bytes","free_bytes":n\|null,"fits":bool\|null}` (changes nothing; a compressed tar is decoded once to list it) |
 | `POST /api/transfers` `{"addr","src":"<local file or folder>","dest":"<PS4 folder>","job_id"?}` | `{"id"}`; an earlier transfer's `job_id` resumes it |
-| `GET /api/transfers` | `{"transfers":[{"id","addr","src","dest","state":"queued"\|"running"\|"paused"\|"done"\|"failed"\|"cancelled","bytes_done","bytes_total","files_done","files_total","speed_bps","error","reason","paused_by":"user"\|"send_now"\|null,"send_now","stalled","stalled_s","job_id","placed","archive":"zip"\|"7z"\|"rar"\|"tar"\|null}],"bandwidth_cap_mbps"}` |
+| `GET /api/transfers` | `{"transfers":[{"id","addr","src","dest","state":"queued"\|"running"\|"paused"\|"done"\|"failed"\|"cancelled","bytes_done","bytes_total","files_done","files_total","speed_bps","error","reason","paused_by":"user"\|"send_now"\|null,"send_now","stalled","stalled_s","job_id","placed","archive":"zip"\|"7z"\|"rar"\|"tar"\|null}],"bandwidth_cap_mbps"}`. The 500 newest that ended are kept; one that waits, runs or is paused always |
 | `POST /api/transfers/{id}/cancel` | `{"ok":true}` |
 | `POST /api/transfers/{id}/retry` | `{"ok":true}` (resumes from what is already on the PS4) |
 | `POST /api/transfers/{id}/pause` | `{"ok":true}`; a finished one: 409 `busy` |
