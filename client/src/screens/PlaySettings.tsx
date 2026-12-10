@@ -16,6 +16,7 @@ import type { KeyAction } from "../lib/rpPad";
 import { DEFAULT_PICTURE, type Fit, type PictureSettings } from "../lib/rpPicture";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { useTr } from "../state/lang";
+import { useRpLive } from "../state/rpLive";
 import { KeyRemap } from "./KeyRemap";
 import { ControllerSetup } from "./RemotePlayParts";
 
@@ -447,6 +448,8 @@ function TouchSetting({ prefs, onChange }: { prefs: ControllerPrefs; onChange: (
  *  and its brightness, contrast and colour (these apply at once). */
 function PictureTab({ running, v }: { running: boolean; v: PlaySettingsValues }) {
   const tr = useTr();
+  const mini = useRpLive((s) => s.mini);
+  const setMini = useRpLive((s) => s.setMini);
   const look = v.look;
   const slider = (field: "brightness" | "contrast" | "saturation", label: string, min: number, max: number) => (
     <label className="flex flex-col gap-1 text-xs font-medium">
@@ -512,6 +515,9 @@ function PictureTab({ running, v }: { running: boolean; v: PlaySettingsValues })
           </Button>
         </div>
       </section>
+      <Section>
+        <Toggle checked={mini} onChange={setMini} label={tr("rp_mini_setting")} hint={tr("rp_mini_setting_hint")} />
+      </Section>
     </div>
   );
 }

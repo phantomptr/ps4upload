@@ -26,6 +26,7 @@ import { useOpenedWithApp } from "./OpenedWithApp";
 import { TvHomeButton, TvModeReturnBar, useTvFrame } from "./TvModeFrame";
 import { DesktopTopRow, PhoneTopBar } from "./TopBar";
 import { StatusBar } from "./StatusBar";
+import { RemotePlayMini } from "./RemotePlayMini";
 import { WhatsNewOnLaunch } from "./WhatsNewOnLaunch";
 import { useConsoleStatusPolling } from "../state/consoleStatus";
 import { usePlayTimeTracking } from "../state/playTime";
@@ -379,6 +380,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
       </div>
       <StatusBar />
       <PhoneRunningPill />
+      <RemotePlayMini />
       <Toaster />
       <CommandPalette />
       <ShortcutsOverlay />

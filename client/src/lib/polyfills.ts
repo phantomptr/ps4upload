@@ -7,6 +7,8 @@
 //
 //   AbortSignal.timeout(ms)   Safari 16.0
 //   crypto.randomUUID()       Safari 15.4
+//   navigator.clipboard       only on secure pages: none on a web UI opened as http://<address>,
+//                             where every Copy button did nothing
 //
 // Each is installed only when missing, so a current browser keeps its own.
 
@@ -36,6 +38,26 @@ export function timeoutSignal(ms: number): AbortSignal {
   return c.signal;
 }
 
+/** Copies text the older way: from a text box selected for a moment. In the open dialog when there
+ *  is one, since it keeps the focus inside. */
+export async function copyFromTextBox(text: string, doc: Document = document): Promise<void> {
+  const box = doc.createElement("textarea");
+  box.value = text;
+  box.readOnly = true;
+  box.style.cssText = "position:fixed;top:0;left:0;width:1px;height:1px;opacity:0";
+  const had = doc.activeElement as HTMLElement | null;
+  (had?.closest('[aria-modal="true"]') ?? doc.body).appendChild(box);
+  let copied: boolean;
+  try {
+    box.select();
+    copied = doc.execCommand("copy");
+  } finally {
+    box.remove();
+    had?.focus?.({ preventScroll: true });
+  }
+  if (!copied) throw new Error("The browser does not let this page copy.");
+}
+
 /** Installs what is missing. Safe to call more than once. */
 export function installPolyfills(g: typeof globalThis = globalThis): void {
   const signal = g.AbortSignal as (typeof AbortSignal & { timeout?: unknown }) | undefined;
@@ -49,6 +71,17 @@ export function installPolyfills(g: typeof globalThis = globalThis): void {
       configurable: true,
       writable: true,
     });
+  }
+  const n = g.navigator as (Navigator & { clipboard?: unknown }) | undefined;
+  if (n && !n.clipboard) {
+    try {
+      Object.defineProperty(n, "clipboard", {
+        value: { writeText: (text: string) => copyFromTextBox(text) },
+        configurable: true,
+      });
+    } catch {
+      // Not allowed to: the buttons say they could not copy, as before.
+    }
   }
 }
 

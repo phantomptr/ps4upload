@@ -4474,6 +4474,130 @@ export interface MissingGame {
   location: string;
 }
 
+/** Something broken or left over among a PS4's games. */
+export interface HealthFinding {
+  id: string;
+  kind: "broken_entry" | "orphan_patch" | "orphan_addcont" | "leftover" | "missing_from_home";
+  titleId: string;
+  path: string;
+  size: number;
+  /** What the engine can do about it. */
+  fix: "uninstall" | "uninstall_patch" | "delete" | null;
+}
+
+const HEALTH_KINDS = ["broken_entry", "orphan_patch", "orphan_addcont", "leftover", "missing_from_home"];
+const HEALTH_FIXES = ["uninstall", "uninstall_patch", "delete"];
+
+/** What is broken or left over among the PS4's games (read only). */
+export async function scanGamesHealth(addr: string, opts?: RequestOptions): Promise<HealthFinding[]> {
+  const json = obj(await request(`/api/ps4/health/scan?addr=${q(addr)}`, { timeoutMs: 60_000, ...opts }));
+  // An answer that is not one must not read as "nothing found".
+  if (!Array.isArray(json.findings)) throw new EngineError("bad_response", "the engine did not say what it found");
+  return json.findings.map(obj).flatMap((o) => {
+    const kind = str(o, "kind") ?? "";
+    const id = str(o, "id") ?? "";
+    if (!id || !HEALTH_KINDS.includes(kind)) return [];
+    const fix = str(o, "fix") ?? "";
+    return [
+      {
+        id,
+        kind: kind as HealthFinding["kind"],
+        titleId: str(o, "title_id") ?? "",
+        path: str(o, "path") ?? "",
+        size: num(o.size),
+        fix: HEALTH_FIXES.includes(fix) ? (fix as HealthFinding["fix"]) : null,
+      },
+    ];
+  });
+}
+
+/** Fixes findings by id (the engine scans again first): the ids it did not fix, with its reason. */
+export async function fixGamesHealth(
+  addr: string,
+  ids: string[],
+  opts?: RequestOptions,
+): Promise<{ failed: Map<string, string>; jobs: string[] }> {
+  const json = obj(await request("/api/ps4/health/fix", { method: "POST", json: { addr, ids }, timeoutMs: 120_000, ...opts }));
+  const failed = new Map<string, string>(ids.map((id) => [id, "refused"]));
+  const jobs: string[] = [];
+  for (const r of (Array.isArray(json.results) ? json.results : []).map(obj)) {
+    const id = str(r, "id") ?? "";
+    const reason = str(r, "error");
+    if (r.ok === true || reason === "not_found") failed.delete(id);
+    else failed.set(id, reason ?? "refused");
+    const job = str(r, "job");
+    if (job) jobs.push(job);
+  }
+  return { failed, jobs };
+}
+
+/** An install the engine ran: still on its way, or ended. */
+export interface InstallRun {
+  id: string;
+  source: string;
+  src: string;
+  state: "running" | "done" | "failed";
+  titleId: string;
+  type: string;
+  patch: boolean;
+  size: number;
+  reason: string;
+  error: string;
+  ps4Code: string;
+  startedAt: number;
+  endedAt: number;
+}
+
+/** This PS4's installs, newest first, as the engine keeps them. */
+export async function listInstallHistory(addr: string, opts?: RequestOptions): Promise<InstallRun[]> {
+  const json = obj(await request(`/api/ps4/install/history?addr=${q(addr)}`, opts));
+  return (Array.isArray(json.runs) ? json.runs : []).map(obj).flatMap((o) => {
+    const state = str(o, "state") ?? "";
+    if (state !== "running" && state !== "done" && state !== "failed") return [];
+    return [
+      {
+        id: str(o, "id") ?? "",
+        source: str(o, "source") ?? "",
+        src: str(o, "src") ?? "",
+        state,
+        titleId: str(o, "title_id") ?? "",
+        type: str(o, "kind") ?? "",
+        patch: o.patch === true,
+        size: num(o.size),
+        reason: str(o, "reason") ?? "",
+        error: str(o, "error") ?? "",
+        ps4Code: str(o, "ps4_code") ?? "",
+        startedAt: num(o.started_at_ms),
+        endedAt: num(o.finished_at_ms),
+      },
+    ];
+  });
+}
+
+/** What uploading a folder of the computer over one on the PS4 would change. */
+export interface FolderDiff {
+  toSend: { path: string; size: number; changed: boolean }[];
+  same: number;
+  onlyOnPs4: number;
+  bytesToSend: number;
+  /** A folder with too many files to compare all of. */
+  truncated: boolean;
+}
+
+/** Compares the folder `src` (on the engine's computer) with `dest` on the PS4, by file size. */
+export async function diffFolder(addr: string, src: string, dest: string, opts?: RequestOptions): Promise<FolderDiff> {
+  const json = obj(await request("/api/ps4/fs/diff", { method: "POST", json: { addr, src, dest }, timeoutMs: 120_000, ...opts }));
+  const files = (v: unknown, changed: boolean) =>
+    (Array.isArray(v) ? v : []).map(obj).map((o) => ({ path: str(o, "path") ?? "", size: num(o.size), changed }));
+  return {
+    toSend: [...files(json.changed, true), ...files(json.new, false)],
+    same: num(json.same),
+    onlyOnPs4: Array.isArray(json.only_on_ps4) ? json.only_on_ps4.length : 0,
+    bytesToSend: num(json.bytes_to_send),
+    truncated: json.truncated === true,
+  };
+}
+
 /** Installed games the home screen does not list (read only). */
 export async function findMissingGames(addr: string, opts?: RequestOptions): Promise<MissingGame[]> {
   const json = obj(await request(`/api/ps4/games/missing?addr=${q(addr)}`, { timeoutMs: 60_000, ...opts }));

@@ -9,6 +9,7 @@ import { BrowserPick } from "../components/BrowserPick";
 import { InstallStageRail } from "../components/InstallStageRail";
 import { Card, PageHeader, StatusDot } from "../components/Card";
 import { Dialog } from "../components/Dialog";
+import { InstallHistory } from "../components/InstallHistory";
 import { PackageDetailsDialog } from "../components/PackageDetailsDialog";
 import { PreflightDialog } from "../components/PreflightDialog";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
@@ -261,6 +262,8 @@ function InstallView({ addr }: { addr: string }) {
           </ul>
         </>
       )}
+
+      <InstallHistory key={addr} addr={addr} />
 
       {details && <PackageDetailsDialog path={details} addr={addr} onClose={() => setDetails(null)} />}
 

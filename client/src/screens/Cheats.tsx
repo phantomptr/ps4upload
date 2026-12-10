@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import clsx from "clsx";
 import { FilePlus, Loader2, RefreshCw, Search, Share2, Sparkles } from "lucide-react";
 import {
@@ -83,6 +83,23 @@ function CheatsView({ addr }: { addr: string }) {
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<CheatFilter>("all");
+  // A game's page links here with its title ID: the list shows that game. Used up, so the search
+  // can be changed after.
+  const [params, setParams] = useSearchParams();
+  const asked = params.get("game");
+  useEffect(() => {
+    if (asked === null) return;
+    setQuery(asked);
+    setFilter("all");
+    setParams(
+      (p) => {
+        const q = new URLSearchParams(p);
+        q.delete("game");
+        return q;
+      },
+      { replace: true },
+    );
+  }, [asked, setParams]);
   const [rows, setRows] = useState<AddRow[]>([]);
   const [adding, setAdding] = useState(false);
   const [dragOver, setDragOver] = useState(false);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupSaves, lastBackupKey, restoreProgress, restoreStartFolder } from "./saves";
+import { filterSaves, groupSaves, lastBackups, saveUserName, lastBackupKey, restoreProgress, restoreStartFolder } from "./saves";
 
 describe("groupSaves", () => {
   it("puts each game's users together and adds up the sizes", () => {
@@ -90,5 +90,38 @@ describe("restoreProgress", () => {
 
   it("no uploads is done", () => {
     expect(restoreProgress([], [])).toEqual({ state: "done" });
+  });
+});
+
+describe("finding a game's saves", () => {
+  const groups = groupSaves([
+    { user: "10000001", titleId: "CUSA00001", size: 1, saves: [{ name: "S", size: 1, complete: true }] },
+    { user: "10000002", titleId: "CUSA00002", size: 1, saves: [{ name: "S", size: 1, complete: true }] },
+  ]);
+  const name = (id: string) => (id === "CUSA00001" ? "Great Game" : undefined);
+  const ids = (q: string, user = "") => filterSaves(groups, q, user, name).map((g) => g.titleId);
+  it("goes by name, title ID and user", () => {
+    expect(ids("")).toEqual(["CUSA00001", "CUSA00002"]);
+    expect(ids("game great")).toEqual(["CUSA00001"]);
+    expect(ids("cusa00002")).toEqual(["CUSA00002"]);
+    expect(ids("", "10000002")).toEqual(["CUSA00002"]);
+  });
+  it("names the user a save folder belongs to", () => {
+    const users = [{ slot: 1, userId: 0x10000001, name: "Robin", accountId: null, activated: false }];
+    expect(saveUserName(users, "10000001")).toBe("Robin");
+    expect(saveUserName(users, "10000002")).toBe("10000002");
+  });
+});
+
+describe("lastBackups", () => {
+  it("is the newest of this PS4's, without the copies made before a restore", () => {
+    const b = (created: string, o: Partial<{ console: string; beforeRestore: boolean }> = {}) => ({
+      titleId: "CUSA00001", folder: "", created, auto: false, beforeRestore: false, console: "192.0.2.1", users: [], files: 1, bytes: 1, ...o,
+    });
+    const at = lastBackups(
+      [b("20261208-093000"), b("20261209-093000"), b("20261210-000000", { beforeRestore: true }), b("20261210-000000", { console: "192.0.2.9" })],
+      "192.0.2.1",
+    );
+    expect(at.get("CUSA00001")).toBe(Date.UTC(2026, 11, 9, 9, 30));
   });
 });
