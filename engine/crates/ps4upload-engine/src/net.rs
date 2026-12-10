@@ -81,12 +81,6 @@ fn outside(ip: IpAddr) -> Option<IpAddr> {
     (!ip.is_loopback() && !ip.is_unspecified()).then_some(ip)
 }
 
-/// `PS4UPLOAD_TRUSTED_PROXY`, read once.
-pub fn trusted_proxies() -> &'static [AllowRule] {
-    static T: std::sync::OnceLock<Vec<AllowRule>> = std::sync::OnceLock::new();
-    T.get_or_init(|| parse_allow_ips(&std::env::var(TRUSTED_PROXY_ENV).unwrap_or_default()))
-}
-
 /// The address a request came from, as the guard saw it (after the trusted proxy).
 #[derive(Clone, Copy, Debug)]
 pub struct ClientAddr(pub IpAddr);
@@ -300,6 +294,8 @@ pub struct NetConfig {
     pub base: String,
     /// More names the engine answers to (`PS4UPLOAD_ALLOW_HOST`).
     pub hosts: Arc<HostRules>,
+    /// The reverse proxies whose `X-Forwarded-For` is believed (`PS4UPLOAD_TRUSTED_PROXY`).
+    pub trusted: Arc<[AllowRule]>,
 }
 
 impl NetConfig {
@@ -322,12 +318,21 @@ impl NetConfig {
             ));
             String::new()
         });
+        let trusted_raw = std::env::var(TRUSTED_PROXY_ENV).unwrap_or_default();
+        let invalid = invalid_allow_ip_entries(&trusted_raw);
+        if !invalid.is_empty() {
+            warnings.push(format!(
+                "ignoring {TRUSTED_PROXY_ENV} entries that are not an IP address or range: {}",
+                invalid.join(", ")
+            ));
+        }
         let hosts = HostRules::parse(&std::env::var(ALLOW_HOST_ENV).unwrap_or_default());
         (
             NetConfig {
                 allow: parse_allow_ips(&allow_raw).into(),
                 base,
                 hosts: Arc::new(hosts),
+                trusted: parse_allow_ips(&trusted_raw).into(),
             },
             warnings,
         )
@@ -471,7 +476,7 @@ pub(crate) async fn guard(
     mut req: Request,
     next: Next,
 ) -> Response {
-    let Some(client) = client_ip(peer.ip(), req.headers(), trusted_proxies()) else {
+    let Some(client) = client_ip(peer.ip(), req.headers(), &cfg.trusted) else {
         return unknown_client(req.uri().path());
     };
     if !cfg.peer_allowed(client) && !guest_path(req.uri().path(), &cfg.base) {
@@ -750,6 +755,7 @@ mod tests {
             allow: parse_allow_ips(allow).into(),
             base: String::new(),
             hosts: Arc::new(HostRules::parse(hosts)),
+            ..Default::default()
         }
     }
 

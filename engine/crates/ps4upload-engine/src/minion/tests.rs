@@ -261,30 +261,55 @@ fn calls(t: &T, prefix: &str) -> Vec<String> {
 // Who may open the pages
 
 #[tokio::test]
-async fn only_this_computer_until_minion_is_on() {
-    let off = setup(Minion::load(None), NetConfig::default());
-    assert_eq!(get(&off, "/minion").await.status, StatusCode::FORBIDDEN);
-    let local = send(&off.app, Method::GET, "/minion", LOCAL, &[], None).await;
-    assert_eq!(local.status, StatusCode::OK);
-    // Without a PS4 set, the page says how to set one.
-    assert!(local.text.contains("No PS4 is set for Minion"));
+async fn nobody_until_minion_is_on() {
+    let lan = || NetConfig {
+        allow: parse_allow_ips("192.168.1.0/24").into(),
+        ..Default::default()
+    };
+    // Off, whatever it was set to before: no pages, for this computer either.
+    let m = minion_on(PS4);
+    m.set(MinionSettings {
+        enabled: false,
+        ..m.settings()
+    })
+    .unwrap();
+    let off = setup(m, lan());
+    for peer in [PS4, LOCAL, "192.168.1.51"] {
+        let r = send(&off.app, Method::GET, "/minion", peer, &[], None).await;
+        assert_eq!(r.status, StatusCode::NOT_FOUND, "{peer}");
+    }
+    let r = send(
+        &off.app,
+        Method::POST,
+        "/minion/power/do",
+        LOCAL,
+        &[],
+        Some("op=off"),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::NOT_FOUND);
 
     let t = on();
     assert_eq!(get(&t, "/minion").await.status, StatusCode::OK);
+    let local = send(&t.app, Method::GET, "/minion", LOCAL, &[], None).await;
+    assert_eq!(local.status, StatusCode::OK);
     let stranger = send(&t.app, Method::GET, "/minion", "192.168.1.51", &[], None).await;
     assert_eq!(stranger.status, StatusCode::FORBIDDEN);
     assert!(stranger.text.contains("192.168.1.51"));
+    // Without a PS4 set, the page says how to set one.
+    let none = send(
+        &setup(minion_on(""), NetConfig::default()).app,
+        Method::GET,
+        "/minion",
+        LOCAL,
+        &[],
+        None,
+    )
+    .await;
+    assert!(none.text.contains("No PS4 is set for Minion"));
     // A device let in with PS4UPLOAD_ALLOW_IP may open them too.
-    let lan = setup(
-        Minion::load(None),
-        NetConfig {
-            allow: parse_allow_ips("192.168.1.0/24").into(),
-            base: String::new(),
-            ..Default::default()
-        },
-    );
     let ok = send(
-        &lan.app,
+        &setup(minion_on(PS4), lan()).app,
         Method::GET,
         "/minion/power",
         "192.168.1.51",
@@ -293,6 +318,71 @@ async fn only_this_computer_until_minion_is_on() {
     )
     .await;
     assert_eq!(ok.status, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn behind_a_proxy_the_pages_ask_who_the_proxy_speaks_for() {
+    // The proxy is on this computer, or on another one that PS4UPLOAD_ALLOW_IP lists.
+    for proxy in [LOCAL, "192.168.1.2"] {
+        let t = setup(
+            minion_on(PS4),
+            NetConfig {
+                allow: parse_allow_ips("192.168.1.2").into(),
+                trusted: parse_allow_ips("127.0.0.1, 192.168.1.2").into(),
+                ..Default::default()
+            },
+        );
+        let from = |client: &'static str| {
+            let app = t.app.clone();
+            async move {
+                send(
+                    &app,
+                    Method::GET,
+                    "/minion/language",
+                    proxy,
+                    &[("x-forwarded-for", client)],
+                    None,
+                )
+                .await
+                .status
+            }
+        };
+        assert_eq!(from("203.0.113.9").await, StatusCode::FORBIDDEN, "{proxy}");
+        assert_eq!(from("127.0.0.1").await, StatusCode::FORBIDDEN, "{proxy}");
+        assert_eq!(from(PS4).await, StatusCode::OK, "{proxy}");
+    }
+}
+
+#[tokio::test]
+async fn behind_a_proxy_the_pages_act_on_the_ps4_that_asked() {
+    let t = setup(
+        {
+            let m = minion_on("192.168.1.60");
+            m.set(MinionSettings {
+                allow: vec![PS4.into()],
+                ..m.settings()
+            })
+            .unwrap();
+            m
+        },
+        NetConfig {
+            trusted: parse_allow_ips("127.0.0.1").into(),
+            ..Default::default()
+        },
+    );
+    let (cookie, token) = session(&t);
+    send(
+        &t.app,
+        Method::POST,
+        "/minion/power/do",
+        LOCAL,
+        &[("cookie", &cookie), ("x-forwarded-for", PS4)],
+        Some(&format!("t={token}&op=rest")),
+    )
+    .await;
+    let asked = calls(&t, "POST /api/ps4/power");
+    assert_eq!(asked.len(), 1, "{asked:?}");
+    assert!(asked[0].contains(PS4), "{asked:?}");
 }
 
 #[tokio::test]

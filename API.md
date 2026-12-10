@@ -1232,8 +1232,9 @@ above in-process; they are HTML, not part of the API, and not in the OpenAPI doc
 | `GET /api/minion/activity?after=<id>` | `{"events":[{"id","at_ms","kind","label","addr","ok","error"?}]}`: what was done from the pages since event `after` (uninstall, payload, payload_download, cheat_download, save_backup, save_restore, helper, install_cancel, eject), oldest first, the last 100 in memory: the app writes them to Activity. Installs and uploads are queue items and are not repeated here |
 | `PUT /api/settings/minion` `{"enabled"?,"console"?,"allow"?,"lang"?,"library"?}` | the same, after the change; what is left out stays. On without a PS4: 400 `bad_request`. The MCP server refuses this route: an agent cannot let a device in |
 
-- **Off by default.** Who may open the pages: this computer, `PS4UPLOAD_ALLOW_IP`, and, with
-  Minion on, its PS4 (`console`) and any `allow` entries. The PS4 is let into the pages only:
+- **Off by default:** every page answers 404. With Minion on, who may open the pages: this
+  computer, `PS4UPLOAD_ALLOW_IP`, its PS4 (`console`) and any `allow` entries (behind a proxy in
+  `PS4UPLOAD_TRUSTED_PROXY`, the address the proxy speaks for). The PS4 is let into the pages only:
   every `/api/` route and `/mcp` still answer it 403 `not_allowed`.
 - **Where.** An engine that listens on the network (the Docker images) serves the pages on its
   own address and port. The app's engine listens on loopback only, so with Minion on it also
