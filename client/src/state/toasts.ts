@@ -5,8 +5,9 @@
  * history (state/activity.ts).
  *
  * Four tones, each with its own time on screen: info 4 s, success 3 s, warn 6 s, critical stays
- * until closed. At most MAX_SHOWN show at once; the rest wait in line, in order, and none is
- * dropped. A waiting message's time starts when it shows. Errors are not messages: they are said
+ * until closed. At most MAX_SHOWN show at once, the newest; older ones wait behind them until
+ * a shown one goes. Each message's time starts when it is made, so one that waited behind newer
+ * ones still goes on time instead of showing up minutes later. Errors are not messages: they are said
  * where they happened and kept in the bell (state/notifications.ts); a job that failed is a warn.
  */
 import { create } from "zustand";
@@ -78,13 +79,13 @@ export function toastFor(entry: ActivityEntry, enabled: boolean): ToastInput | n
   };
 }
 
-/** The messages on screen now: the oldest MAX_SHOWN; the rest wait. */
+/** The messages on screen now: the newest MAX_SHOWN; older ones wait. */
 export function shownToasts<T>(toasts: readonly T[]): T[] {
-  return toasts.slice(0, MAX_SHOWN);
+  return toasts.slice(-MAX_SHOWN);
 }
 
 interface ToastsState {
-  /** Every message not closed yet, oldest first: the first MAX_SHOWN show, the rest wait. */
+  /** Every message not closed yet, oldest first: the last MAX_SHOWN show, older ones wait. */
   toasts: Toast[];
   push: (t: ToastInput) => number;
   dismiss: (id: number) => void;
@@ -93,8 +94,7 @@ interface ToastsState {
 
 let next = 1;
 
-/** One timer per shown message, started when it shows (not when it is pushed), so a message that
- *  waited still gets its full time on screen. */
+/** One timer per message with a time, started when it is pushed. */
 const timers = new Map<number, ReturnType<typeof setTimeout>>();
 
 function clearTimer(id: number) {
@@ -106,9 +106,9 @@ function clearTimer(id: number) {
 }
 
 export const useToasts = create<ToastsState>((set, get) => {
-  /** Starts the time of each shown message that has none yet. */
+  /** Starts the time of each message that has none yet. */
   const startShown = () => {
-    for (const t of shownToasts(get().toasts)) {
+    for (const t of get().toasts) {
       if (t.duration === null || timers.has(t.id)) continue;
       const id = t.id;
       timers.set(

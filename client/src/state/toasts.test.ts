@@ -59,31 +59,29 @@ describe("the message line", () => {
     expect(texts()).toEqual([]);
   });
 
-  it("at most three show; newer ones wait, none is dropped, and a waiting one gets its full time", () => {
+  it("at most three show, the newest; older ones wait behind them and still go on time", () => {
     for (const t of ["a", "b", "c", "d", "e"]) pushNotice("success", t);
     expect(MAX_SHOWN).toBe(3);
-    expect(texts()).toEqual(["a", "b", "c"]);
+    expect(texts()).toEqual(["c", "d", "e"]);
     expect(useToasts.getState().toasts).toHaveLength(5);
+    useToasts.getState().dismiss(useToasts.getState().toasts[4].id);
+    expect(texts()).toEqual(["b", "c", "d"]);
     vi.advanceTimersByTime(3000);
-    expect(texts()).toEqual(["d", "e"]);
-    vi.advanceTimersByTime(2999);
-    expect(texts()).toEqual(["d", "e"]);
-    vi.advanceTimersByTime(1);
     expect(texts()).toEqual([]);
   });
 
-  it("a sticky one keeps its place; the others still come through", () => {
+  it("a sticky one waits behind newer ones and is still there when they go", () => {
     pushNotice("critical", "c");
     for (const t of ["a", "b", "d"]) pushNotice("info", t);
-    expect(texts()).toEqual(["c", "a", "b"]);
+    expect(texts()).toEqual(["a", "b", "d"]);
     vi.advanceTimersByTime(4000);
-    expect(texts()).toEqual(["c", "d"]);
+    expect(texts()).toEqual(["c"]);
   });
 
   it("closing one lets the next in", () => {
     const ids = ["a", "b", "c", "d"].map((t) => pushNotice("warn", t));
-    useToasts.getState().dismiss(ids[1]);
-    expect(texts()).toEqual(["a", "c", "d"]);
+    useToasts.getState().dismiss(ids[2]);
+    expect(texts()).toEqual(["a", "b", "d"]);
   });
 
   it("an action is kept with the message", () => {
