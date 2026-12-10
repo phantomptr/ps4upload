@@ -1443,6 +1443,13 @@ const tr: Translations = {
   rest_after_title: "Yüklemeler ve kurulumlar bitince",
   rest_after_label: "PS4'ü dinlenme moduna al",
   rest_after_hint: "Bir PS4 için tüm yüklemeler ve kurulumlar bittiğinde ve 30 saniye boyunca üzerinde başka hiçbir şey çalışmadığında, uygulama onu dinlenme moduna alır. İndirmeler ve kayıt yedeklemeleri çalıştıkları sürece onu uyanık tutar.",
+  keep_ps4_awake_mode: "PS4'ü uyanık tut",
+  keep_awake_mode_off: "Kapalı",
+  keep_awake_mode_transfers: "Yükleme ve kurulum sırasında",
+  keep_awake_mode_always: "Bağlıyken her zaman",
+  status_keep_awake: "uyanık tutuluyor",
+  status_keep_awake_tooltip: "Bağlı bir PS4 “Bağlıyken her zaman” uyanık tutulacak şekilde ayarlı: uygulama açıkken kendiliğinden dinlenme moduna geçmez. Bunu Ayarlar › Bu PS4 bölümünden değiştirin.",
+  keep_ps4_awake_mode_hint: "Bu PS4'ün otomatik bekleme zamanlayıcısını sıfırlar, böylece dinlenme moduna geçmez. “Yükleme ve kurulum sırasında” uzun yüklemeleri korur (başarısız yüklemelerin yaygın bir nedeni; varsayılan). “Bağlıyken her zaman”, yardımcısı çalıştığı ve uygulama açık olduğu sürece bu PS4'ü dinlenme modunun dışında tutar. PS4'ü kendiniz dinlenme moduna almak her modda çalışır. Henüz bir PS4'te test edilmedi.",
   rest_after_done: "PS4 dinlenme moduna geçiyor: yüklemeleri ve kurulumları bitti.",
   rest_after_failed: "PS4 dinlenme moduna alınamadı: {error}",
   // Command palette and keyboard shortcuts

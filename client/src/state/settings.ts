@@ -3,6 +3,7 @@
  */
 import { create } from "zustand";
 import { cleanHidden, cleanPinned, FIXED_NAV } from "../layout/navItems";
+import { KEEP_PS4_AWAKE, type KeepPs4Awake } from "../lib/keepPs4Awake";
 import { normalize } from "../lib/ps4Path";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 
@@ -35,6 +36,8 @@ export interface Settings {
   restAfterJobs: boolean;
   /** Keep this device awake the whole time the app is open (jobs do it by themselves). */
   keepAwake: boolean;
+  /** Keep the PS4 out of rest mode: during jobs, always while connected, or never. */
+  keepPs4Awake: KeepPs4Awake;
   /** For a few days after an update, Home says so and links to What's new. */
   whatsNewNotice: boolean;
 }
@@ -49,6 +52,7 @@ export const DEFAULT_SETTINGS: Settings = {
   pinnedNav: [],
   restAfterJobs: false,
   keepAwake: false,
+  keepPs4Awake: "transfers",
   whatsNewNotice: true,
 };
 
@@ -107,6 +111,9 @@ export function parseSettings(raw: string | null): Settings {
     pinnedNav: cleanPinned(cleanNavList(o.pinnedNav)),
     restAfterJobs: bool(o.restAfterJobs, DEFAULT_SETTINGS.restAfterJobs),
     keepAwake: bool(o.keepAwake, DEFAULT_SETTINGS.keepAwake),
+    keepPs4Awake: (KEEP_PS4_AWAKE as readonly unknown[]).includes(o.keepPs4Awake)
+      ? (o.keepPs4Awake as KeepPs4Awake)
+      : DEFAULT_SETTINGS.keepPs4Awake,
     whatsNewNotice: bool(o.whatsNewNotice, DEFAULT_SETTINGS.whatsNewNotice),
   };
 }

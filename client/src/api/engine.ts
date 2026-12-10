@@ -1394,6 +1394,13 @@ export async function powerControl(addr: string, op: PowerOp, opts?: RequestOpti
   });
 }
 
+/** Starts the PS4's idle time again, so it does not rest by itself. False when this PS4 or its
+ *  helper cannot. */
+export async function powerTick(addr: string): Promise<boolean> {
+  const json = obj(await request("/api/ps4/power/tick", { method: "POST", json: { addr }, quiet: true }));
+  return json.ok === true;
+}
+
 /** The engine or the helper can't do this yet: a route the engine doesn't know (404 with no
  *  reason), 501, or the helper's `unsupported`. */
 export function needsNewerHelper(err: unknown): boolean {

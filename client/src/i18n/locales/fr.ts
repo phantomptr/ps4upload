@@ -1443,6 +1443,13 @@ const fr: Translations = {
   rest_after_title: "Quand les envois et installations sont terminés",
   rest_after_label: "Mettre la PS4 en mode repos",
   rest_after_hint: "Une fois que tous les envois et installations d'une PS4 sont terminés et que rien d'autre n'y a tourné pendant 30 secondes, l'app la met en mode repos. Les téléchargements et les sauvegardes de données la gardent éveillée pendant qu'ils tournent.",
+  keep_ps4_awake_mode: "Garder la PS4 éveillée",
+  keep_awake_mode_off: "Désactivé",
+  keep_awake_mode_transfers: "Pendant les envois et installations",
+  keep_awake_mode_always: "Toujours quand connecté",
+  status_keep_awake: "maintien éveillé",
+  status_keep_awake_tooltip: "Une PS4 connectée est réglée pour rester éveillée « Toujours quand connecté » : elle ne passera pas d'elle-même en mode repos tant que l'app est ouverte. Modifiez cela dans Paramètres › Cette PS4.",
+  keep_ps4_awake_mode_hint: "Réinitialise le minuteur de veille automatique de cette PS4 pour qu'elle ne passe pas en mode repos. « Pendant les envois et installations » protège les longs envois (une cause fréquente d'échec ; par défaut). « Toujours quand connecté » garde cette PS4 hors du mode repos tant que son assistant tourne et que l'app est ouverte. Mettre vous-même la PS4 en mode repos fonctionne dans tous les modes. Pas encore testé sur une PS4.",
   rest_after_done: "La PS4 passe en mode repos : ses envois et installations sont terminés.",
   rest_after_failed: "Impossible de mettre la PS4 en mode repos : {error}",
   // Command palette and keyboard shortcuts

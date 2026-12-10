@@ -296,6 +296,7 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("POST", "/api/ps4/pair"),
     ("POST", "/api/ps4/payloads/send"),
     ("POST", "/api/ps4/power"),
+    ("POST", "/api/ps4/power/tick"),
     ("POST", "/api/ps4/power/wake-login"),
     ("POST", "/api/ps4/power/wake-login/passcode"),
     ("POST", "/api/ps4/process/kill"),

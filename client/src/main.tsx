@@ -17,6 +17,7 @@ import "./state/restAfterJobs";
 // A system notification when a job ends while the app is in the background.
 import "./state/systemNotify";
 import { startInstallQueue } from "./state/installQueue";
+import { startKeepPs4Awake } from "./state/keepPs4Awake";
 import { startKeepAwake } from "./state/keepAwake";
 import { installNativePad } from "./lib/nativePad";
 import { installPadTouch } from "./lib/androidPadTouch";
@@ -33,6 +34,7 @@ import "./index.css";
 startNotificationFeeds();
 // This device stays awake, and on Android the app keeps going in the background, while a job runs.
 startKeepAwake();
+startKeepPs4Awake();
 // The install list is the engine's queue: read it while the app runs.
 startInstallQueue();
 // What the engine does by itself (automatic save backups) goes into Activity.

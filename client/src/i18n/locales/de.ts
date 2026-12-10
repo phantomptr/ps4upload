@@ -1443,6 +1443,13 @@ const de: Translations = {
   rest_after_title: "Wenn Uploads und Installationen fertig sind",
   rest_after_label: "PS4 in den Ruhemodus versetzen",
   rest_after_hint: "Sobald alle Uploads und Installationen für eine PS4 fertig sind und 30 Sekunden lang nichts anderes darauf gelaufen ist, versetzt die App sie in den Ruhemodus. Downloads und Sicherungen von Spielständen halten sie wach, solange sie laufen.",
+  keep_ps4_awake_mode: "PS4 wach halten",
+  keep_awake_mode_off: "Aus",
+  keep_awake_mode_transfers: "Beim Hochladen und Installieren",
+  keep_awake_mode_always: "Immer solange verbunden",
+  status_keep_awake: "hält wach",
+  status_keep_awake_tooltip: "Eine verbundene PS4 ist auf „Immer solange verbunden“ wach halten gestellt: Solange die App offen ist, geht sie nicht von selbst in den Ruhemodus. Ändern unter Einstellungen › Diese PS4.",
+  keep_ps4_awake_mode_hint: "Setzt den Auto-Standby-Timer dieser PS4 zurück, damit sie nicht in den Ruhemodus geht. „Beim Hochladen und Installieren“ schützt lange Uploads (eine häufige Ursache für fehlgeschlagene Uploads; Standard). „Immer solange verbunden“ hält diese PS4 aus dem Ruhemodus, solange ihr Helfer läuft und die App offen ist. Die PS4 selbst in den Ruhemodus zu versetzen klappt in jedem Modus. Noch nicht auf einer PS4 getestet.",
   rest_after_done: "Die PS4 wechselt in den Ruhemodus: Ihre Uploads und Installationen sind fertig.",
   rest_after_failed: "Die PS4 konnte nicht in den Ruhemodus versetzt werden: {error}",
   // Command palette and keyboard shortcuts

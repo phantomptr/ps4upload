@@ -12,6 +12,7 @@ import { ExperimentalSettings } from "../components/settings/ExperimentalSetting
 import { MinionSettings } from "../components/settings/MinionSettings";
 import { SidebarSettings } from "../components/settings/SidebarSettings";
 import { TvModeSettings } from "../components/settings/TvModeSettings";
+import { KeepPs4AwakeSettings } from "../components/settings/KeepPs4AwakeSettings";
 import { KeepAwakeSettings } from "../components/settings/KeepAwakeSettings";
 import { TraySettings } from "../components/settings/TraySettings";
 import { SchedulesCard } from "../components/SchedulesCard";
@@ -153,6 +154,13 @@ function useEntries(): Entry[] {
     { id: "minion", tab: "backup", titleKey: "minion_settings_title", words: ["minion", "phone", "browser"], node: <MinionSettings /> },
     { id: "start", tab: "ps4", titleKey: "start_folder_title", words: ["folder", "files", "start"], node: <StartFolderCard /> },
     { id: "rest", tab: "ps4", titleKey: "rest_after_title", words: ["rest", "sleep", "power"], node: <RestCard /> },
+    {
+      id: "ps4-awake",
+      tab: "ps4",
+      titleKey: "keep_ps4_awake_mode",
+      words: ["awake", "rest", "sleep", "standby"],
+      node: <KeepPs4AwakeSettings />,
+    },
     { id: "schedules", tab: "ps4", titleKey: "schedules_title", words: ["schedule", "backup", "cleanup"], node: <SchedulesCard /> },
     {
       id: "experimental",

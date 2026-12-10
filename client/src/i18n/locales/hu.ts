@@ -1443,6 +1443,13 @@ const hu: Translations = {
   rest_after_title: "Amikor a feltöltések és telepítések befejeződnek",
   rest_after_label: "A PS4 pihenő módba állítása",
   rest_after_hint: "Amikor egy PS4 összes feltöltése és telepítése befejeződött, és 30 másodpercig semmi más nem futott rajta, az alkalmazás pihenő módba állítja. A letöltések és a mentések biztonsági másolatai ébren tartják, amíg futnak.",
+  keep_ps4_awake_mode: "PS4 ébren tartása",
+  keep_awake_mode_off: "Ki",
+  keep_awake_mode_transfers: "Feltöltés és telepítés közben",
+  keep_awake_mode_always: "Mindig, amíg csatlakoztatva van",
+  status_keep_awake: "ébren tartás",
+  status_keep_awake_tooltip: "Egy csatlakoztatott PS4 ébren tartása „Mindig, amíg csatlakoztatva van” értékre van állítva: amíg az app nyitva van, magától nem lép pihenő módba. Itt módosíthatod: Beállítások › Ez a PS4.",
+  keep_ps4_awake_mode_hint: "Nullázza ennek a PS4-nek az automatikus készenléti időzítőjét, hogy ne lépjen pihenő módba. A „Feltöltés és telepítés közben” védi a hosszú feltöltéseket (a sikertelen feltöltések gyakori oka; alapértelmezett). A „Mindig, amíg csatlakoztatva van” pihenő mód nélkül tartja ezt a PS4-et, amíg fut a segédprogramja és nyitva van az app. A PS4 kézi pihenő módba küldése minden módban működik. Még nem teszteltük PS4-en.",
   rest_after_done: "A PS4 pihenő módba lép: a feltöltései és telepítései befejeződtek.",
   rest_after_failed: "Nem sikerült pihenő módba állítani a PS4-et: {error}",
   // Command palette and keyboard shortcuts

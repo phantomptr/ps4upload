@@ -1443,6 +1443,13 @@ const zhTW: Translations = {
   rest_after_title: "上傳和安裝完成後",
   rest_after_label: "讓 PS4 進入休息模式",
   rest_after_hint: "當一台 PS4 的所有上傳和安裝都已完成，且 30 秒內沒有其他工作執行時，應用程式會讓它進入休息模式。下載和存檔備份進行期間，它會保持喚醒。",
+  keep_ps4_awake_mode: "保持 PS4 喚醒",
+  keep_awake_mode_off: "關閉",
+  keep_awake_mode_transfers: "上傳與安裝期間",
+  keep_awake_mode_always: "連線時永遠保持",
+  status_keep_awake: "保持喚醒中",
+  status_keep_awake_tooltip: "已連線的 PS4 設為「連線時永遠保持」喚醒：應用程式開啟時它不會自行進入休息模式。可在 設定 › 這台 PS4 中變更。",
+  keep_ps4_awake_mode_hint: "重設這台 PS4 的自動待命計時器，使其不進入休息模式。「上傳與安裝期間」保護長時間上傳（這是上傳失敗的常見原因；預設）。「連線時永遠保持」在小幫手執行且應用程式開啟時，讓這台 PS4 不進入休息模式。在任何模式下，你仍可自己讓 PS4 進入待命。 尚未在 PS4 上測試。",
   rest_after_done: "PS4 正在進入休息模式：它的上傳和安裝已完成。",
   rest_after_failed: "無法讓 PS4 進入休息模式：{error}",
   // Command palette and keyboard shortcuts

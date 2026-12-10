@@ -1443,6 +1443,13 @@ const vi: Translations = {
   rest_after_title: "Khi tải lên và cài đặt xong",
   rest_after_label: "Đưa PS4 vào chế độ nghỉ",
   rest_after_hint: "Khi mọi lượt tải lên và cài đặt cho một PS4 đã xong và không có gì khác chạy trên máy trong 30 giây, ứng dụng sẽ đưa máy vào chế độ nghỉ. Tải xuống và sao lưu dữ liệu lưu game giữ máy thức trong lúc chạy.",
+  keep_ps4_awake_mode: "Giữ PS4 thức",
+  keep_awake_mode_off: "Tắt",
+  keep_awake_mode_transfers: "Trong khi tải lên và cài đặt",
+  keep_awake_mode_always: "Luôn khi đã kết nối",
+  status_keep_awake: "đang giữ thức",
+  status_keep_awake_tooltip: "Một PS4 đang kết nối được đặt giữ thức “Luôn khi đã kết nối”: nó sẽ không tự vào chế độ nghỉ khi ứng dụng đang mở. Đổi trong Cài đặt › PS4 này.",
+  keep_ps4_awake_mode_hint: "Đặt lại bộ hẹn giờ tự chờ của PS4 này để nó không vào chế độ nghỉ. “Trong khi tải lên và cài đặt” bảo vệ các lần tải lên dài (một nguyên nhân thường gặp khiến tải lên thất bại; mặc định). “Luôn khi đã kết nối” giữ PS4 này không vào chế độ nghỉ khi trình hỗ trợ đang chạy và ứng dụng đang mở. Bạn tự đưa PS4 vào chế độ nghỉ thì vẫn được ở mọi chế độ. Chưa thử trên PS4.",
   rest_after_done: "PS4 đang vào chế độ nghỉ: các lượt tải lên và cài đặt của máy đã xong.",
   rest_after_failed: "Không đưa được PS4 vào chế độ nghỉ: {error}",
   // Command palette and keyboard shortcuts

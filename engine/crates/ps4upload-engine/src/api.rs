@@ -994,6 +994,24 @@ pub async fn power(State(st): State<AppState>, Json(b): Json<PowerBody>) -> Resp
     }
 }
 
+/// `POST /api/ps4/power/tick {addr}`: the PS4's idle time starts again, so it does not go into
+/// rest mode by itself while the app works with it. The app asks every two minutes during a job;
+/// the helper does it at most once in 45 seconds. `{ok, ticked}`, or `{ok:false, err}`:
+/// `not_available` from a PS4 without the call, `bad_request` from an older helper.
+pub async fn power_tick(State(st): State<AppState>, Json(b): Json<AddrBody>) -> Response {
+    match text_call_raw(
+        &st,
+        b.addr,
+        gen::METHOD_POWER_CONTROL,
+        json!({ "op": "tick" }),
+    )
+    .await
+    {
+        Ok(v) => Json(v).into_response(),
+        Err(r) => *r,
+    }
+}
+
 /// The connection ended rather than an answer saying no.
 fn went_away(e: &ava1::Ava1Error) -> bool {
     matches!(

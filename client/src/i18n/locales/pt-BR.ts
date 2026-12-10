@@ -1443,6 +1443,13 @@ const ptBR: Translations = {
   rest_after_title: "Quando os envios e instalações terminarem",
   rest_after_label: "Colocar o PS4 no modo de repouso",
   rest_after_hint: "Quando todos os envios e instalações de um PS4 terminam e nada mais roda nele por 30 segundos, o app o coloca no modo de repouso. Downloads e backups de saves o mantêm acordado enquanto rodam.",
+  keep_ps4_awake_mode: "Manter o PS4 acordado",
+  keep_awake_mode_off: "Desativado",
+  keep_awake_mode_transfers: "Durante envios e instalações",
+  keep_awake_mode_always: "Sempre enquanto conectado",
+  status_keep_awake: "mantendo acordado",
+  status_keep_awake_tooltip: "Um PS4 conectado está definido para ficar acordado “Sempre enquanto conectado”: ele não entra sozinho em modo de repouso enquanto o app estiver aberto. Mude em Configurações › Este PS4.",
+  keep_ps4_awake_mode_hint: "Zera o timer de espera automática deste PS4 para ele não entrar em modo de repouso. “Durante envios e instalações” protege envios longos (uma causa comum de envios com falha; padrão). “Sempre enquanto conectado” mantém este PS4 fora do modo de repouso enquanto o assistente roda e o app está aberto. Colocar o PS4 em repouso você mesmo funciona em qualquer modo. Ainda não testado em um PS4.",
   rest_after_done: "O PS4 está entrando no modo de repouso: os envios e instalações dele terminaram.",
   rest_after_failed: "Não foi possível colocar o PS4 no modo de repouso: {error}",
   // Command palette and keyboard shortcuts

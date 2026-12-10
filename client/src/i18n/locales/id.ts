@@ -1443,6 +1443,13 @@ const id: Translations = {
   rest_after_title: "Saat unggahan dan pemasangan selesai",
   rest_after_label: "Masukkan PS4 ke mode istirahat",
   rest_after_hint: "Setelah semua unggahan dan pemasangan untuk sebuah PS4 selesai dan tidak ada hal lain yang berjalan di sana selama 30 detik, aplikasi memasukkannya ke mode istirahat. Unduhan dan pencadangan data simpanan membuatnya tetap aktif selama berjalan.",
+  keep_ps4_awake_mode: "Jaga PS4 tetap aktif",
+  keep_awake_mode_off: "Mati",
+  keep_awake_mode_transfers: "Saat mengunggah dan memasang",
+  keep_awake_mode_always: "Selalu saat terhubung",
+  status_keep_awake: "menjaga tetap aktif",
+  status_keep_awake_tooltip: "PS4 yang terhubung diatur tetap aktif “Selalu saat terhubung”: PS4 tidak akan masuk mode istirahat sendiri selama aplikasi terbuka. Ubah di Pengaturan › PS4 ini.",
+  keep_ps4_awake_mode_hint: "Mengatur ulang timer standby otomatis PS4 ini agar tidak masuk mode istirahat. “Saat mengunggah dan memasang” melindungi unggahan panjang (penyebab umum unggahan gagal; bawaan). “Selalu saat terhubung” menjaga PS4 ini tidak masuk mode istirahat selama helper-nya berjalan dan aplikasi terbuka. Menidurkan PS4 sendiri tetap bisa di semua mode. Belum diuji di PS4.",
   rest_after_done: "PS4 masuk ke mode istirahat: unggahan dan pemasangannya sudah selesai.",
   rest_after_failed: "Tidak bisa memasukkan PS4 ke mode istirahat: {error}",
   // Command palette and keyboard shortcuts

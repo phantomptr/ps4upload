@@ -665,6 +665,7 @@ pub fn router(state: AppState) -> Router {
             post(rp_golive::install_ffmpeg),
         )
         .route("/api/ps4/power", post(api::power))
+        .route("/api/ps4/power/tick", post(api::power_tick))
         .route("/api/ps4/power/wake-login", post(wake_login::wake_login))
         .route(
             "/api/ps4/power/wake-login/passcode",
