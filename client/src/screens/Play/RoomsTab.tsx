@@ -11,10 +11,13 @@ import { roomCounts } from "../../components/RoomCardView";
 import { RoomsBrowserCore } from "../../components/RoomsBrowserCore";
 import { openExternal } from "../../lib/desktop";
 import { fetchStatus, friendLids, type RoomsSource, type StatusAnswer } from "../../lib/room/hubRooms";
+import { ensureMyNet, myNetTier } from "../../lib/room/myNet";
+import type { NetTier } from "../../lib/room/netWhy";
 import { playedHosts, rememberPlayed, type PlayedHost } from "../../lib/room/played";
 import { ownRegion } from "../../lib/room/regions";
 import { canWatchNow, type RoomCard } from "../../lib/room/rooms";
 import { APP_VERSION } from "../../lib/room/version";
+import { engineIsOnThisDevice, getEngineUrl } from "../../state/engine";
 import { useTr } from "../../state/lang";
 import { useRoomNotice } from "./PlayTogether";
 import { roomJoinUrl, roomsSource } from "./roomPages";
@@ -36,6 +39,18 @@ export function RoomsTab({ onCode }: { onCode: () => void }) {
   const me = useMemo(() => ownRegion(), []);
   // Friends' rooms show in full above: their locked cards are left out of the Private tab.
   const [lids, setLids] = useState<ReadonlySet<string>>(() => new Set());
+  // This device's own connection, from the engine's check: a strict router gets the "Works with
+  // my connection" filter and a warning on a host with no open port. Only when the engine runs
+  // here: a room opens in this device's browser, and another computer's engine is on another network.
+  const [myNet, setMyNet] = useState<NetTier>(() => (engineIsOnThisDevice() ? myNetTier() : "unknown"));
+  useEffect(() => {
+    if (!engineIsOnThisDevice()) return;
+    let alive = true;
+    void ensureMyNet(getEngineUrl()).then((t) => alive && setMyNet(t));
+    return () => {
+      alive = false;
+    };
+  }, []);
   return (
     <Card
       title={tr("rooms_title", undefined, "Rooms")}
@@ -61,6 +76,7 @@ export function RoomsTab({ onCode }: { onCode: () => void }) {
           onJoin={(card, k) => void openRoom(card, { watch: k.watch })}
           onCode={onCode}
           friendLids={lids}
+          myNet={myNet}
           groups={<FriendsRooms source={source} onLids={setLids} />}
         />
       </div>
