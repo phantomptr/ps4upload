@@ -197,6 +197,9 @@
   "hero.new_text": "Spielräume, Teilen mit Freunden, PS4Upload Play für die Konsole",
   "hero.start": "Loslegen",
   "hero.title2": "Alles für deine PS4, in <span class=\"grad\">einer App</span>.",
+  "howto.away.ts1": "Öffne zu Hause <b>Verbindung</b>, drück <b>Diese PS4 zu Tailscale hinzufügen</b> und melde dich bei deinem Tailscale-Konto an (ein kostenloses reicht).",
+  "howto.away.ts2": "Öffne auf dem Handy oder Laptop, das du mitnimmst, <b>Einstellungen › Tailscale</b> und melde dich beim selben Konto an. Eine Tailscale-App brauchst du nicht.",
+  "howto.away.ts3": "Unterwegs verbindest du dich und spielst wie gewohnt. Die Statusleiste zeigt <i>über Tailscale</i>, direkt oder weitergeleitet, mit der Verzögerung.",
   "howto.fast.p3": "Öffne <b>Verbindung › Systemprüfung</b>: Es prüft, wie dieser Computer die PS4 erreicht, und misst die echte Geschwindigkeit in beide Richtungen.",
   "howto.fast.s1": "Die App rechnet in MB/s. Ein Gigabit-Netzwerk schafft bis zu etwa 110 MB/s; etwa 11 MB/s bedeutet, dass irgendwo dazwischen ein 100-Mbit-Port oder -Kabel steckt.",
   "howto.fast.s2": "Schließe die PS4 per Netzwerkkabel an, und wenn möglich auch den Computer. Wi-Fi schafft bestenfalls etwa 30 MB/s.",
@@ -387,5 +390,7 @@
   "tour.upload.t3": "Updates und Add-ons installierst du auf der Seite des Spiels",
   "tour.workshop.t2": "Weniger von diesem Computer nutzen: die Hälfte des Prozessors, mit niedriger Priorität, damit er flott bleibt",
   "tour.workshop.text2": "Erstelle ein PS4-Paket, das der Installer deiner PS4 annimmt, aus einem Spielordner oder einem PS4-Paket auf diesem Computer. Füge das Update des Spiels hinzu, und das Paket installiert das Spiel gleich in der Version des Updates.",
-  "tour.workshop.title": "Werkstatt"
+  "tour.workshop.title": "Werkstatt",
+  "ts.lead": "Spiel deine PS4 von überall über dein eigenes Tailscale-Konto. Auf keinem Gerät musst du eine Tailscale-App installieren: Die App und die PS4 treten deinem Tailnet von selbst bei.",
+  "ts.title": "Tailscale: deine PS4, von überall"
 }

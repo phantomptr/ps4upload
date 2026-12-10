@@ -412,6 +412,7 @@ pub(crate) fn spawn(st: AppState) {
                 if let Some(c) = weak.upgrade() {
                     // Best effort: an old helper or a dropped session is tried again later.
                     let _ = hello(&c, dir.as_deref(), &host).await;
+                    crate::tailnet_api::list_me_at_home(&c, &host).await;
                 }
             });
         });

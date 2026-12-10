@@ -157,6 +157,7 @@ describe("this device", () => {
     const keys = (st: Parameters<typeof tailnetProblems>[0], ms = 0) => tailnetProblems(st, ms).map((p) => p.key);
     expect(keys({ state: "running" })).toEqual([]);
     expect(keys({ state: "backoff", error: "connection error" })).toEqual(["tn_err_unreachable"]);
+    expect(keys({ state: "backoff", error: "connection error (errno 61)" })).toEqual(["tn_err_unreachable"]);
     expect(keys({ state: "signed-out" })).toEqual(["tn_err_signed_out"]);
     expect(keys({ state: "connecting" }, TAILNET_SLOW_MS)).toEqual(["tn_slow"]);
     expect(expiryDays(1000 + 2 * 86400, 1000)).toBe(2);

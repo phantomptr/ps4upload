@@ -197,6 +197,9 @@
   "hero.new_text": "Salles de jeu, partage avec un ami, PS4Upload Play pour la console",
   "hero.start": "Commencer",
   "hero.title2": "Tout pour votre PS4, dans <span class=\"grad\">une seule application</span>.",
+  "howto.away.ts1": "Chez toi, ouvre <b>Connexion</b>, appuie sur <b>Mettre cette PS4 sur Tailscale</b> et connecte-toi à ton compte Tailscale (un compte gratuit suffit).",
+  "howto.away.ts2": "Sur le téléphone ou le portable que tu emportes, ouvre <b>Paramètres › Tailscale</b> et connecte-toi au même compte. Pas besoin d'app Tailscale.",
+  "howto.away.ts3": "Loin de chez toi, connecte-toi et joue comme d'habitude. La barre d'état affiche <i>par Tailscale</i>, en direct ou relayé, avec le délai.",
   "howto.fast.p3": "Ouvrez <b>Connexion › Bilan de santé</b> : il vérifie comment cet ordinateur joint la PS4 et mesure la vitesse réelle dans les deux sens.",
   "howto.fast.s1": "L'app compte en MB/s. Un réseau gigabit donne jusqu'à environ 110 MB/s ; environ 11 MB/s signifie qu'il y a un port ou un câble à 100 Mbit quelque part entre les deux.",
   "howto.fast.s2": "Utilise un câble réseau pour la PS4, et pour l'ordinateur si tu peux. Le Wi-Fi atteint au mieux environ 30 MB/s.",
@@ -387,5 +390,7 @@
   "tour.upload.t3": "Mises à jour et modules s'installent depuis la page de chaque jeu",
   "tour.workshop.t2": "Sollicite moins cet ordinateur : la moitié du processeur, en priorité basse, pour qu'il reste réactif",
   "tour.workshop.text2": "Créez un paquet PS4 que l'installateur de votre PS4 accepte, à partir d'un dossier de jeu ou d'un paquet PS4 sur cet ordinateur. Ajoutez la mise à jour du jeu et le paquet installe le jeu directement dans la version de la mise à jour.",
-  "tour.workshop.title": "Atelier"
+  "tour.workshop.title": "Atelier",
+  "ts.lead": "Joue à ta PS4 de n'importe où avec ton propre compte Tailscale. Aucune app Tailscale à installer sur tes appareils : l'app et la PS4 rejoignent ton tailnet toutes seules.",
+  "ts.title": "Tailscale : ta PS4, de n'importe où"
 }

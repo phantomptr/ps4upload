@@ -197,6 +197,9 @@
   "hero.new_text": "Játékszobák, megosztás egy baráttal, PS4Upload Play a konzolra",
   "hero.start": "Kezdjük",
   "hero.title2": "Minden a PS4-edhez, <span class=\"grad\">egy alkalmazásban</span>.",
+  "howto.away.ts1": "Otthon nyisd meg a <b>Kapcsolat</b> lapot, nyomd meg a <b>PS4 felvétele a Tailscale-be</b> gombot, és jelentkezz be a Tailscale-fiókodba (egy ingyenes is megfelel).",
+  "howto.away.ts2": "Azon a telefonon vagy laptopon, amit magaddal viszel, nyisd meg a <b>Beállítások › Tailscale</b> részt, és jelentkezz be ugyanabba a fiókba. Tailscale app nem kell.",
+  "howto.away.ts3": "Otthonon kívül csatlakozz és játssz a szokásos módon. Az állapotsor mutatja: <i>Tailscale-en át</i>, közvetlenül vagy továbbítva, a késleltetéssel.",
   "howto.fast.p3": "Nyisd meg a <b>Kapcsolat › Állapotellenőrzés</b> részt: megnézi, hogyan éri el ez a számítógép a PS4-et, és megméri a valós sebességet mindkét irányban.",
   "howto.fast.s1": "Az app MB/s-ban számol. Gigabites hálózaton legfeljebb kb. 110 MB/s érhető el; kb. 11 MB/s azt jelenti, hogy valahol útközben egy 100 Mbites port vagy kábel van.",
   "howto.fast.s2": "Használj hálózati kábelt a PS4-höz, és ha tudsz, a számítógéphez is. Wi-Fi-n legfeljebb kb. 30 MB/s érhető el.",
@@ -387,5 +390,7 @@
   "tour.upload.t3": "Frissítések és kiegészítők a játék oldaláról települnek",
   "tour.workshop.t2": "Kisebb terhelés a gépen: a processzor fele, alacsony prioritással, így gyors marad",
   "tour.workshop.text2": "Készíts olyan PS4-csomagot, amelyet a PS4-ed telepítője elfogad, egy játékmappából vagy egy PS4-csomagból ezen a számítógépen. Add hozzá a játék frissítését, és a csomag már a frissítés verziójával telepíti a játékot.",
-  "tour.workshop.title": "Műhely"
+  "tour.workshop.title": "Műhely",
+  "ts.lead": "Játssz a PS4-eddel bárhonnan a saját Tailscale-fiókodon át. Egyik eszközre sem kell Tailscale appot telepíteni: az app és a PS4 magától csatlakozik a tailnetedhez.",
+  "ts.title": "Tailscale: a PS4-ed, bárhonnan"
 }

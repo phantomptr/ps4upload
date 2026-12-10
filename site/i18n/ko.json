@@ -197,6 +197,9 @@
   "hero.new_text": "플레이 룸, 친구와 공유, 콘솔용 PS4Upload Play",
   "hero.start": "시작하기",
   "hero.title2": "내 PS4를 위한 모든 것을 <span class=\"grad\">하나의 앱</span>에.",
+  "howto.away.ts1": "집에서 <b>연결</b>을 열고 <b>이 PS4를 Tailscale에 추가</b>를 누른 다음 Tailscale 계정(무료 계정도 됨)으로 로그인하세요.",
+  "howto.away.ts2": "들고 나갈 휴대폰이나 노트북에서 <b>설정 › Tailscale</b>을 열고 같은 계정으로 로그인하세요. Tailscale 앱은 필요 없습니다.",
+  "howto.away.ts3": "집 밖에서는 평소처럼 연결하고 플레이하세요. 상태 표시줄에 <i>Tailscale 경유</i>와 함께 직접인지 중계인지, 지연 시간이 표시됩니다.",
   "howto.fast.p3": "<b>연결 › 상태 점검</b>를 여세요. 이 컴퓨터가 PS4에 어떻게 연결되는지 확인하고 양방향 실제 속도를 측정합니다.",
   "howto.fast.s1": "앱은 MB/s 단위로 표시합니다. 기가비트 네트워크는 최대 약 110 MB/s입니다. 약 11 MB/s라면 중간 어딘가에 100 Mbit 포트나 케이블이 있다는 뜻입니다.",
   "howto.fast.s2": "PS4는 네트워크 케이블로 연결하고, 가능하면 컴퓨터도 유선으로 연결하세요. Wi-Fi는 잘해야 약 30 MB/s입니다.",
@@ -387,5 +390,7 @@
   "tour.upload.t3": "업데이트와 추가 콘텐츠는 각 게임 페이지에서 설치",
   "tour.workshop.t2": "이 컴퓨터를 덜 쓰기: 프로세서 절반만 낮은 우선순위로 써서 컴퓨터가 빠릿하게 유지됩니다",
   "tour.workshop.text2": "이 컴퓨터에 있는 게임 폴더나 PS4 패키지로 PS4 설치 프로그램이 받아들이는 PS4 패키지를 만듭니다. 게임 업데이트를 추가하면 처음부터 그 업데이트 버전의 게임으로 설치됩니다.",
-  "tour.workshop.title": "작업실"
+  "tour.workshop.title": "작업실",
+  "ts.lead": "내 Tailscale 계정으로 어디서든 PS4를 플레이하세요. 어떤 기기에도 Tailscale 앱을 설치할 필요가 없습니다. 앱과 PS4가 알아서 tailnet에 들어갑니다.",
+  "ts.title": "Tailscale: 어디서든 내 PS4"
 }

@@ -370,7 +370,7 @@ export interface TailnetProblem {
 export const TAILNET_SLOW_MS = 60_000;
 
 /** The core's words for a network failure (tailnet/src/tailnet.c tn_strerror). */
-const UNREACHABLE = /^(connection error|timeout|TLS error|DNS lookup failed|unexpected HTTP status|protocol error)$/i;
+const UNREACHABLE = /^(connection error|timeout|TLS error|DNS lookup failed|unexpected HTTP status|protocol error)( \(errno -?\d+\))?$/i;
 
 /**
  * What to tell the user about a node, from the engine's or helper's `state`, `error` and `warning`,

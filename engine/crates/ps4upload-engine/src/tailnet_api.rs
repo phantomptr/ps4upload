@@ -451,6 +451,38 @@ async fn remember(c: &Client, addr: &str, v: &mut Value) {
     }
 }
 
+/// A session to a PS4 opened at home: when this device is on Tailscale and the PS4 lets only
+/// listed devices in, this device goes on its list, so it still gets in once away. Once per PS4
+/// and tailnet address while the engine runs.
+pub(crate) async fn list_me_at_home(c: &Client, host: &str) {
+    static DONE: Mutex<Vec<(String, Ipv4Addr)>> = Mutex::new(Vec::new());
+    let done = || DONE.lock().unwrap_or_else(|e| e.into_inner());
+    let me = tokio::task::spawn_blocking(|| crate::tailnet_engine::engine().self_ip())
+        .await
+        .ok()
+        .flatten();
+    let Some(me) = me else { return };
+    if away(host).await {
+        return;
+    }
+    let key = (host.to_string(), me);
+    {
+        let mut d = done();
+        if d.contains(&key) {
+            return;
+        }
+        d.push(key.clone());
+    }
+    match console(c, host, &tn::Op::Status).await {
+        Ok(mut v) => remember(c, host, &mut v).await,
+        // Asked again with the next session, unless this helper has no Tailscale.
+        Err(e) if ps4upload_ava1::classify(&e).reason != ps4upload_ava1::client::UNSUPPORTED => {
+            done().retain(|k| *k != key)
+        }
+        Err(_) => {}
+    }
+}
+
 /// How long a lookup result is reused: status is read often while the panel is open.
 const DERP_RESOLVE_TTL: Duration = Duration::from_secs(60);
 

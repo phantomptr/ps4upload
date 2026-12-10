@@ -284,6 +284,10 @@ PS4Upload builds on these open-source projects (their licence texts are in [LICE
   downloaded from its own home the first time you use Go live, checked against a pinned SHA-256,
   and run as its own program. It is not shipped with PS4Upload
 * [AVA1](https://github.com/phantomptr/ava1) — the transfer protocol between the app and the PS4
+* [Tailscale](https://github.com/tailscale/tailscale) and [WireGuard](https://www.wireguard.com) —
+  the protocols PS4Upload's own Tailscale node speaks ([`tailnet/NOTICE`](tailnet/NOTICE) lists
+  what it ports); [BearSSL](https://www.bearssl.org) and [lwIP](https://savannah.nongnu.org/projects/lwip/)
+  are built into it
 * [UnRAR](https://www.rarlab.com/) (Alexander Roshal) — `.rar` extraction on **desktop and
   Docker**, compiled from the source the `unrar_sys` crate bundles into its own program,
   `ps4upload-unrar`, which holds only PS4Upload's own code and UnRAR and which the engine runs over
