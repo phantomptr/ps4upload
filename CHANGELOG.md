@@ -4,6 +4,10 @@ What's new in PS4Upload, written for humans.
 
 ---
 
+## Unreleased
+
+- **The app icon on phones** is no longer cut off.
+
 ## 0.0.7
 
 - **Share with a friend.** Send saves, screenshots, clips, cheats or a note by link. Nothing goes
