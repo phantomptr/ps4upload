@@ -47,29 +47,38 @@ pub const STRICT_LOCAL: &[&str] = &["/api/mgmt/call"];
 /// The address a request really comes from: the peer, or, when the peer is a proxy listed in
 /// `PS4UPLOAD_TRUSTED_PROXY`, the last address in `X-Forwarded-For` that is not one of those
 /// proxies. Without the setting the header is never believed (a client could name anyone).
-pub fn client_ip(peer: IpAddr, headers: &HeaderMap, trusted: &[AllowRule]) -> IpAddr {
-    let unmap = |ip: IpAddr| match ip {
-        IpAddr::V6(v6) => v6.to_ipv4_mapped().map(IpAddr::V4).unwrap_or(ip),
-        v4 => v4,
-    };
-    let peer = unmap(peer);
-    if !trusted.iter().any(|r| r.contains(peer)) {
-        return peer;
+///
+/// None: the header does not say. A part that is not an address ends the search there (what is
+/// before it may be the client's own words), and no forwarded client is this computer (loopback)
+/// or nobody (`0.0.0.0`).
+pub fn client_ip(peer: IpAddr, headers: &HeaderMap, trusted: &[AllowRule]) -> Option<IpAddr> {
+    let peer = peer.to_canonical();
+    let is_proxy = |ip: IpAddr| trusted.iter().any(|r| r.contains(ip));
+    if !is_proxy(peer) {
+        return Some(peer);
     }
-    let hops: Vec<IpAddr> = headers
-        .get_all("x-forwarded-for")
-        .iter()
-        .filter_map(|v| v.to_str().ok())
-        .flat_map(|v| v.split(','))
-        .filter_map(|h| h.trim().parse::<IpAddr>().ok())
-        .map(unmap)
-        .collect();
-    for ip in hops.iter().rev() {
-        if !trusted.iter().any(|r| r.contains(*ip)) {
-            return *ip;
+    let mut client = None;
+    for value in headers.get_all("x-forwarded-for").iter().rev() {
+        for hop in value.to_str().ok()?.rsplit(',') {
+            let ip = hop.trim().parse::<IpAddr>().ok()?.to_canonical();
+            client = Some(ip);
+            if !is_proxy(ip) {
+                return outside(ip);
+            }
         }
     }
-    hops.first().copied().unwrap_or(peer)
+    match client {
+        // Only proxies in the header: the one farthest out.
+        Some(ip) => outside(ip),
+        // No header: the proxy's own request (a health check, a script on its machine).
+        None => Some(peer),
+    }
+}
+
+/// `ip`, unless no client of a proxy can have it: loopback (it would count as this computer) or
+/// no address at all.
+fn outside(ip: IpAddr) -> Option<IpAddr> {
+    (!ip.is_loopback() && !ip.is_unspecified()).then_some(ip)
 }
 
 /// `PS4UPLOAD_TRUSTED_PROXY`, read once.
@@ -438,6 +447,23 @@ pub fn origin_allowed(headers: &HeaderMap, trust_forwarded: bool) -> bool {
         .any(|h| h.trim().eq_ignore_ascii_case(&o))
 }
 
+/// The 403 for a request a proxy passed on without saying, in a way that can be believed, who it
+/// is from.
+pub(crate) fn unknown_client(path: &str) -> Response {
+    ps4upload_core::clog!(
+        Warn,
+        "net",
+        "refused {path}: the proxy's X-Forwarded-For does not name a client"
+    );
+    crate::api_err(
+        StatusCode::FORBIDDEN,
+        "not_allowed",
+        "the reverse proxy did not say which computer this request is from. Set the proxy to send \
+         X-Forwarded-For with the client's address, and open the engine without the proxy on the \
+         computer it runs on.",
+    )
+}
+
 /// The layer in front of every route. See the module comment.
 pub(crate) async fn guard(
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
@@ -445,7 +471,9 @@ pub(crate) async fn guard(
     mut req: Request,
     next: Next,
 ) -> Response {
-    let client = client_ip(peer.ip(), req.headers(), trusted_proxies());
+    let Some(client) = client_ip(peer.ip(), req.headers(), trusted_proxies()) else {
+        return unknown_client(req.uri().path());
+    };
     if !cfg.peer_allowed(client) && !guest_path(req.uri().path(), &cfg.base) {
         let ip = client;
         ps4upload_core::clog!(
@@ -567,17 +595,57 @@ mod tests {
         );
         let ip = |s: &str| s.parse::<IpAddr>().unwrap();
         // From the proxy: the last address that is not a proxy.
-        assert_eq!(client_ip(ip("127.0.0.1"), &h, &trusted), ip("192.168.1.20"));
+        assert_eq!(
+            client_ip(ip("127.0.0.1"), &h, &trusted),
+            Some(ip("192.168.1.20"))
+        );
         // From anyone else, or with no proxy listed: the peer itself.
         assert_eq!(
             client_ip(ip("192.168.1.30"), &h, &trusted),
-            ip("192.168.1.30")
+            Some(ip("192.168.1.30"))
         );
-        assert_eq!(client_ip(ip("127.0.0.1"), &h, &[]), ip("127.0.0.1"));
+        assert_eq!(client_ip(ip("127.0.0.1"), &h, &[]), Some(ip("127.0.0.1")));
         // No header: the peer.
         assert_eq!(
             client_ip(ip("127.0.0.1"), &HeaderMap::new(), &trusted),
-            ip("127.0.0.1")
+            Some(ip("127.0.0.1"))
+        );
+    }
+
+    #[test]
+    fn a_forwarded_client_is_never_this_computer_or_a_guess() {
+        let trusted = parse_allow_ips("127.0.0.1, 172.18.0.0/16");
+        let from = |values: &[&'static str]| {
+            let mut h = HeaderMap::new();
+            for v in values {
+                h.append("x-forwarded-for", HeaderValue::from_static(v));
+            }
+            client_ip("172.18.0.1".parse().unwrap(), &h, &trusted)
+        };
+        for said in [
+            "127.0.0.1",
+            "127.9.9.9",
+            "::1",
+            "::ffff:127.0.0.1",
+            "0.0.0.0",
+            "::",
+            "192.168.1.20, 127.0.0.1, 172.18.0.5, unknown",
+            "127.0.0.1, 172.18.0.5",
+            // A hop with a port is not read past: what is before it is the client's own.
+            "192.168.1.20, 203.0.113.9:4711",
+            "",
+        ] {
+            assert_eq!(from(&[said]), None, "{said}");
+        }
+        assert_eq!(from(&["192.168.1.20", "bad"]), None);
+        // What follows the client's address is the proxies', whatever the client wrote before.
+        assert_eq!(
+            from(&["127.0.0.1, 203.0.113.9"]),
+            Some("203.0.113.9".parse().unwrap())
+        );
+        assert_eq!(
+            from(&["127.0.0.1", "::ffff:203.0.113.9"]),
+            Some("203.0.113.9".parse().unwrap())
         );
     }
 

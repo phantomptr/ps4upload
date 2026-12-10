@@ -30,7 +30,8 @@ Each route's `x-ps4upload.access` in the OpenAPI document says who may call it:
 
 Behind a reverse proxy, set `PS4UPLOAD_TRUSTED_PROXY` to the proxy's address (or range). Its
 `X-Forwarded-For` is then believed: the address it forwards for is what `PS4UPLOAD_ALLOW_IP` and
-`strict-local` check. Without the setting the header is ignored (anyone could write it), and a
+`strict-local` check; a request whose header names no client, or names this computer, is refused
+(403 `not_allowed`). Without the setting the header is ignored (anyone could write it), and a
 proxy on this computer counts as this computer.
 
 `PS4UPLOAD_HTTPS=1` also serves everything over HTTPS, on the engine's port + 2 (`19125`; + 1 is

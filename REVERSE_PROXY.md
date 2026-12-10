@@ -45,6 +45,7 @@ server {
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection $connection_upgrade;
         proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_buffering off;
         proxy_request_buffering off;
         proxy_read_timeout 3600s;
@@ -62,6 +63,9 @@ What the lines are for:
   page whose `Origin` names neither the `Host` the request was sent to nor (from a proxy listed in
   `PS4UPLOAD_ALLOW_IP`) its `X-Forwarded-Host`. A proxy that has to rewrite `Host` can send what the
   browser asked for in `X-Forwarded-Host` instead, and must then be listed in `PS4UPLOAD_ALLOW_IP`.
+- `X-Forwarded-For $proxy_add_x_forwarded_for` adds the address of the computer that asked. Without
+  that line nginx passes on whatever the client wrote there. The engine reads it only from a proxy
+  in `PS4UPLOAD_TRUSTED_PROXY` (below).
 - `client_max_body_size 0` and `proxy_request_buffering off`: files picked in the browser are sent
   to the engine first, and the engine sets no size limit on them; nginx's default stops at 1 MiB.
 
@@ -84,13 +88,21 @@ PS4UPLOAD_ALLOW_HOST: "ps4.example.com"   # comma-separated; *.example.com for e
 ### Who the engine thinks is asking
 
 `PS4UPLOAD_ALLOW_IP` checks the address that connects to the engine, which behind a proxy is the
-proxy's. The engine does not read `X-Forwarded-For` (a client can write it itself). So:
+proxy's. The engine does not read `X-Forwarded-For` (a client can write it itself) unless
+`PS4UPLOAD_TRUSTED_PROXY` lists the proxy. Without that setting:
 
 - **A proxy on another machine:** list the proxy's address in `PS4UPLOAD_ALLOW_IP`. Everyone who
   reaches the proxy can then use the engine.
 - **A proxy on the engine's own machine** connects from 127.0.0.1, which the engine always lets in:
   **everyone who reaches the proxy can use the engine.** List `127.0.0.1` in `PS4UPLOAD_ALLOW_IP`
   only if the proxy sends `X-Forwarded-Host`.
+
+With `PS4UPLOAD_TRUSTED_PROXY` set to the proxy's address, `PS4UPLOAD_ALLOW_IP` checks the address
+the proxy says the request is from. List the proxy alone, never a range that other computers are
+in, and make sure the proxy sets the header on every request, as the sample does. A request whose
+header cannot be read as an address, or names the engine's own computer, is refused; a hop written
+with a port (`203.0.113.9:4711`) cannot be read. On the engine's own computer, open it at
+`http://127.0.0.1:19123`, without the proxy.
 
 Either way, the proxy decides who gets in. Keep it on your home network, or add its own sign-in,
 and keep the engine's port itself unreachable from anywhere else.
