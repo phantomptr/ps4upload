@@ -81,10 +81,6 @@ fn outside(ip: IpAddr) -> Option<IpAddr> {
     (!ip.is_loopback() && !ip.is_unspecified()).then_some(ip)
 }
 
-/// The address a request came from, as the guard saw it (after the trusted proxy).
-#[derive(Clone, Copy, Debug)]
-pub struct ClientAddr(pub IpAddr);
-
 /// Whether `path` (below the URL prefix) is a [`STRICT_LOCAL`] route.
 pub fn is_strict_local(path: &str) -> bool {
     let p = path.trim_end_matches('/');
@@ -522,7 +518,10 @@ pub(crate) async fn guard(
             "only this computer may use this route, whatever PS4UPLOAD_ALLOW_IP allows",
         );
     }
-    req.extensions_mut().insert(ClientAddr(client));
+    // From here on the peer is who asks, never the proxy: the routes' limits, the host's controls
+    // and who a guest is all go by it. With no proxy listed it is the peer it was.
+    req.extensions_mut()
+        .insert(ConnectInfo(SocketAddr::new(client, peer.port())));
     next.run(req).await.into_response()
 }
 
@@ -652,6 +651,46 @@ mod tests {
             from(&["127.0.0.1", "::ffff:203.0.113.9"]),
             Some("203.0.113.9".parse().unwrap())
         );
+    }
+
+    #[tokio::test]
+    async fn behind_a_proxy_the_routes_see_the_client_and_not_the_proxy() {
+        use tower::ServiceExt as _;
+        let cfg = NetConfig {
+            trusted: parse_allow_ips("127.0.0.1").into(),
+            ..Default::default()
+        };
+        let app = axum::Router::new()
+            .route(
+                "/api/join/ws",
+                axum::routing::get(|ConnectInfo(p): ConnectInfo<SocketAddr>| async move {
+                    p.ip().to_string()
+                }),
+            )
+            .layer(axum::middleware::from_fn_with_state(cfg, guard));
+        let ask = |peer: &str, forwarded: Option<&str>| {
+            let mut req = Request::builder().uri("/api/join/ws");
+            if let Some(f) = forwarded {
+                req = req.header("x-forwarded-for", f);
+            }
+            let mut req = req.body(axum::body::Body::empty()).unwrap();
+            req.extensions_mut()
+                .insert(ConnectInfo::<SocketAddr>(peer.parse().unwrap()));
+            let app = app.clone();
+            async move {
+                let body = app.oneshot(req).await.unwrap().into_body();
+                let b = axum::body::to_bytes(body, 1 << 16).await.unwrap();
+                String::from_utf8_lossy(&b).into_owned()
+            }
+        };
+        // A guest through the proxy on this computer: the limits count the guest.
+        assert_eq!(ask("127.0.0.1:9", Some("203.0.113.9")).await, "203.0.113.9");
+        // No proxy in between: the peer, whatever the header says.
+        assert_eq!(
+            ask("192.168.1.30:9", Some("203.0.113.9")).await,
+            "192.168.1.30"
+        );
+        assert_eq!(ask("127.0.0.1:9", None).await, "127.0.0.1");
     }
 
     #[test]
