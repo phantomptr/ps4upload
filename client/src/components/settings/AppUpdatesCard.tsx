@@ -5,9 +5,10 @@ import { Card } from "../Card";
 import { Toggle } from "../Toggle";
 import { androidUpdater } from "../../lib/apkUpdate";
 import { canInstallUpdates } from "../../lib/appUpdate";
-import { isDesktopApp, openExternal } from "../../lib/desktop";
+import { isDesktopApp } from "../../lib/desktop";
 import { isPhoneApp } from "../../lib/pickedFiles";
 import { releaseDownload, releasePage, type MobileUpdatePlatform } from "../../lib/update";
+import { openLink } from "../../lib/webLink";
 import { installingUpdate, useAppUpdates } from "../../state/appUpdates";
 import { useTr } from "../../state/lang";
 
@@ -18,7 +19,6 @@ export function AppUpdatesCard() {
   const { autoCheck, check, install, channel, setChannel, setAutoCheck, checkNow, installNow, installOnQuit, setInstallOnQuit, skipped, unskipVersion } =
     useAppUpdates();
   const [platform, setPlatform] = useState<MobileUpdatePlatform>();
-  const [linkFailed, setLinkFailed] = useState(false);
   const desktopInstall = canInstallUpdates();
   const web = !isDesktopApp();
   const installing = installingUpdate(install);
@@ -38,10 +38,8 @@ export function AppUpdatesCard() {
   const mobileDownload = result?.latest && platform ? releaseDownload(result.latest, platform, result.assets ?? []) : null;
   const androidInstall = Boolean(mobileDownload && platform !== "ios" && androidUpdater());
   const canInstall = desktopInstall || androidInstall;
-  const open = (url: string) => {
-    setLinkFailed(false);
-    void openExternal(url).catch(() => setLinkFailed(true));
-  };
+  // A page that does not open says so itself, with its link (lib/webLink.ts).
+  const open = (url: string) => void openLink(url);
 
   const status = check.state === "idle"
     ? tr("app_version_short", { version })
@@ -129,7 +127,6 @@ export function AppUpdatesCard() {
             </Button>
           </div>
           {progress && <p role="status" className="text-sm">{progress}</p>}
-          {linkFailed && <p role="alert" className="text-sm text-[var(--color-bad)]">{tr("update_failed")}</p>}
           {web && !result.prerelease ? (
             <div className="text-sm text-[var(--color-muted)]">
               <p>{tr("web_update_how_docker")}</p>
