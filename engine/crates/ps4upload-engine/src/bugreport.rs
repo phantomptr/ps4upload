@@ -13,7 +13,7 @@
 //!
 //! Masked in every file: IPv4 and IPv6 addresses (`<ip-1>`, the same number for the
 //! same address everywhere), MAC addresses (`<mac>`), home folders (`/Users/<name>`,
-//! `/home/<name>`, `C:\Users\<name>` become `~`) and PINs. No key is ever read into a report.
+//! `/home/<name>`, `C:\Users\<name>` become `~`), PINs, and what looks like a password or key. No key is ever read into a report.
 //!
 //! Written to the Downloads folder (the same lookup the desktop app's own downloads use), else
 //! the engine's data folder.
@@ -287,6 +287,8 @@ impl Redactor {
 
     pub fn text(&mut self, s: &str) -> String {
         let out = replace_pins(s);
+        // Passwords in addresses, tokens and stream keys: the helper's and the kernel's lines too.
+        let out = ps4upload_core::secret_text::without_secrets(&out);
         let out = replace_home_dirs(&out);
         let out = replace_macs(&out);
         let out = self.replace_ipv6(&out);
@@ -651,6 +653,16 @@ mod tests {
             r.text("again 192.168.1.20, [fe80::1], aa:bb:cc:dd:ee:ff, /home/eve/x PIN: 12345678");
         assert_eq!(t, "again <ip-1>, [<ip-2>], <mac>, ~/x PIN: <removed>");
         assert_eq!(r.text("version 0.1.0"), "version 0.1.0");
+    }
+
+    #[test]
+    fn passwords_and_keys_are_masked() {
+        let mut r = Redactor::default();
+        let t = r.text(
+            "smb://me:hunter2@nas/x failed, rtmp://live.example/app/hunter2 {\"password\":\"hunter2\"}",
+        );
+        assert!(!t.contains("hunter2"), "{t}");
+        assert!(t.contains("@nas/x failed"), "{t}");
     }
 
     #[test]

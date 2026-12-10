@@ -1187,6 +1187,15 @@ export interface EngineLogLine {
   message: string;
 }
 
+/** Whether the engine writes detailed logs (they turn off by themselves after a day). */
+export async function getDetailedLogs(opts?: RequestOptions): Promise<boolean> {
+  return obj(await request("/api/logs/level", opts)).detailed === true;
+}
+
+export async function setDetailedLogs(detailed: boolean, opts?: RequestOptions): Promise<boolean> {
+  return obj(await request("/api/logs/level", { method: "POST", json: { detailed }, ...opts })).detailed === true;
+}
+
 /** The engine's own recent log lines, oldest first. */
 export async function getRecentLogs(
   limit = 500,
@@ -3324,6 +3333,8 @@ export interface AutoBackupSettings {
   intervalMinutes: number;
   /** Also when a PS4 comes back on the network. */
   whenSeen: boolean;
+  /** Also when a game closes on the PS4 (left out by an engine that does not know it). */
+  whenClosed?: boolean;
   /** The PS4s backed up (addresses). */
   consoles: string[];
   /** Each backup also goes to this folder on a saved server; null: this computer only. */
@@ -3396,6 +3407,7 @@ export function parseAutoBackup(v: unknown): AutoBackupState {
       whenSeen: s.when_seen !== false,
       consoles: Array.isArray(s.consoles) ? s.consoles.filter((c): c is string => typeof c === "string") : [],
       server: str(obj(s.server), "source") ? { source: str(obj(s.server), "source") ?? "", folder: str(obj(s.server), "folder") ?? "" } : null,
+      ...(typeof s.when_closed === "boolean" ? { whenClosed: s.when_closed } : {}),
       ...(typeof s.notice === "boolean" ? { notice: s.notice } : {}),
     },
     dir: str(o, "dir") ?? "",
@@ -3422,6 +3434,7 @@ export interface AutoBackupChange {
   keep?: number;
   intervalMinutes?: number;
   whenSeen?: boolean;
+  whenClosed?: boolean;
   addConsole?: string;
   removeConsole?: string;
   /** null: this computer only. */
@@ -3436,6 +3449,7 @@ export async function setAutoBackup(change: AutoBackupChange, opts?: RequestOpti
   if (change.keep !== undefined) json.keep = change.keep;
   if (change.intervalMinutes !== undefined) json.interval_minutes = change.intervalMinutes;
   if (change.whenSeen !== undefined) json.when_seen = change.whenSeen;
+  if (change.whenClosed !== undefined) json.when_closed = change.whenClosed;
   if (change.addConsole !== undefined) json.add_console = change.addConsole;
   if (change.removeConsole !== undefined) json.remove_console = change.removeConsole;
   if (change.server !== undefined) json.server = change.server;
@@ -3494,6 +3508,8 @@ export interface SaveVersion {
   created: string;
   auto: boolean;
   beforeRestore: boolean;
+  /** The name someone gave it. */
+  name?: string;
   console: string;
   users: string[];
   files: number;
@@ -3516,6 +3532,7 @@ export async function listSaveBackups(
       created: str(o, "created") ?? "",
       auto: o.auto === true,
       beforeRestore: o.before_restore === true,
+      name: str(o, "name") ?? undefined,
       console: str(o, "console") ?? "",
       users: Array.isArray(o.users) ? o.users.filter((u): u is string => typeof u === "string") : [],
       files: num(o.files),
@@ -3523,6 +3540,16 @@ export async function listSaveBackups(
     };
   });
   return { dir: str(json, "dir") ?? "", backups };
+}
+
+/** Gives one of those backups a name ("" takes it away). */
+export async function nameSaveBackup(folder: string, name: string, opts?: RequestOptions): Promise<void> {
+  await request("/api/ps4/saves/backups/name", { method: "POST", json: { folder, name }, ...opts });
+}
+
+/** Removes one of those backups from this computer. */
+export async function deleteSaveBackup(folder: string, opts?: RequestOptions): Promise<void> {
+  await request("/api/ps4/saves/backups/delete", { method: "POST", json: { folder }, ...opts });
 }
 
 // ---------------------------------------------------------------- Scheduled tasks

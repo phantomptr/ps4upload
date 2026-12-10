@@ -67,6 +67,8 @@ const PING_EVERY: Duration = Duration::from_secs(30);
 const QUIET_MAX: Duration = Duration::from_secs(70);
 /// How long the game on the card is trusted before asking the console again.
 const GAME_EVERY: Duration = Duration::from_secs(60);
+/// The card waits this long for the console to say it.
+const GAME_WAIT: Duration = Duration::from_secs(3);
 /// The largest preview the hub takes.
 pub(crate) const PREVIEW_MAX: usize = 2048;
 /// Knocks waiting at once on this lobby at most (the hub caps a lobby at 16 guests).
@@ -633,18 +635,10 @@ fn card_now(card: &mut Card) -> Result<CardNow, Listed> {
     if r.host_away {
         return Err(not("host_away"));
     }
-    // The game: picked by the host, else the console's running title (asked once a minute).
-    let game = match r.game {
-        Some(g) => Some(g),
-        None => match &card.game {
-            Some((g, at)) if at.elapsed() < GAME_EVERY => g.clone(),
-            _ => {
-                let g = running_game(&r.console);
-                card.game = Some((g.clone(), Instant::now()));
-                g
-            }
-        },
-    };
+    // The game: picked by the host, else the console's running title (`look_for_game`).
+    let game = r
+        .game
+        .or_else(|| card.game.as_ref().and_then(|(g, _)| g.clone()));
     // The fingerprint of the room's invite code (`ck`, 13.1.10): the hub finds the room by its
     // code, whatever its visibility. The code made when the room opened (join.rs `room_code`),
     // kept while the room is open (a lapsed invite link does not change it), or a New link's.
@@ -706,11 +700,10 @@ fn card_now(card: &mut Card) -> Result<CardNow, Listed> {
 }
 
 /// The title running on the console, with its name (None: nothing, or the console didn't say).
-fn running_game(console: &str) -> Option<jr::Game> {
-    if cfg!(test) {
-        return None;
-    }
-    let (id, title) = crate::room_env::running_title(console)?;
+async fn running_game(console: &str) -> Option<jr::Game> {
+    let st = crate::play_app::state()?;
+    let ask = crate::room_env::running_title(st, console);
+    let (id, title) = tokio::time::timeout(GAME_WAIT, ask).await.ok()??;
     Some(jr::Game {
         title: title.chars().take(64).collect(),
         id,
@@ -718,8 +711,24 @@ fn running_game(console: &str) -> Option<jr::Game> {
     })
 }
 
+/// Asks the console once a minute which game runs, for a card whose host picked none.
+async fn look_for_game(card: &mut Card) {
+    let fresh = card
+        .game
+        .as_ref()
+        .is_some_and(|(_, at)| at.elapsed() < GAME_EVERY);
+    let private = crate::join::settings().room.visibility == Visibility::Private;
+    if fresh || (private && !card.sum_ok) {
+        return;
+    }
+    if let Some(r) = crate::join::room_api::card_input().filter(|r| r.game.is_none()) {
+        card.game = Some((running_game(&r.console).await, Instant::now()));
+    }
+}
+
 /// Sends what the card needs now (create, update, renew, withdraw).
 async fn publish(ws: &mut super::hub::Ws, card: &mut Card, force: bool) -> Result<(), ()> {
+    look_for_game(card).await;
     let now = Instant::now();
     let want = card_now(card);
     match want {

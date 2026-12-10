@@ -29,6 +29,8 @@ use super::{api, path, RemoteError};
 
 /// The bytes one read from the source asks for.
 const CHUNK: u64 = 4 << 20;
+/// Left free on this computer by a copy: it never fills the disk to the last byte.
+const HEADROOM: u64 = 1 << 30;
 /// Files one fetch copies at most.
 const MAX_FILES: usize = 20_000;
 
@@ -227,6 +229,18 @@ pub fn sweep_staging(root: &Path, older_than: std::time::Duration) -> usize {
     n
 }
 
+/// Why `total` bytes do not go where `free` are free.
+fn no_room(free: u64, total: u64) -> Option<String> {
+    (free < total.saturating_add(HEADROOM)).then(|| {
+        let gib = |n: u64| format!("{:.1} GiB", n as f64 / f64::from(1 << 30));
+        format!(
+            "not enough free space on this computer: the copy needs {}, {} are free",
+            gib(total),
+            gib(free)
+        )
+    })
+}
+
 #[derive(Deserialize)]
 pub struct FetchBody {
     /// The file or folder on a saved source (`remote://<id>/<path>`).
@@ -328,7 +342,18 @@ pub async fn start(Json(b): Json<FetchBody>) -> Response {
             );
         }
     }
-    let total: u64 = files.iter().map(|(_, e)| e.size).sum();
+    let total = files
+        .iter()
+        .fold(0u64, |n, (_, e)| n.saturating_add(e.size));
+    // Before hours of copying, not after them.
+    let at = dest.clone();
+    let free = tokio::task::spawn_blocking(move || ps4upload_fpkg::space::free_bytes(&at))
+        .await
+        .ok()
+        .flatten();
+    if let Some(words) = free.and_then(|free| no_room(free, total)) {
+        return crate::api_err(StatusCode::INSUFFICIENT_STORAGE, "no_room_here", words);
+    }
     let j = Arc::new(Job {
         view: Mutex::new(View {
             id: id.clone(),
@@ -548,6 +573,16 @@ pub async fn cancel(UrlPath(id): UrlPath<String>) -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_copy_that_does_not_fit_is_refused_before_it_starts() {
+        assert_eq!(no_room(5 << 30, 4 << 30), None);
+        let words = no_room(5 << 30, (4 << 30) + 1).unwrap();
+        assert!(words.contains("5.0 GiB are free"), "{words}");
+        // A listing that adds up to more than there can be.
+        assert!(no_room(u64::MAX - 1, u64::MAX).is_some());
+    }
+
     use crate::sources::pool::testing::install_global;
     use crate::sources::store::{conn, Protocol, Secret};
 

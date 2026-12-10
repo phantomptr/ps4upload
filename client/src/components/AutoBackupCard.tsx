@@ -177,6 +177,18 @@ export function AutoBackupCard({ addr }: { addr: string }) {
             />
             <span>{tr("auto_backup_when_seen")}</span>
           </label>
+          {s.whenClosed !== undefined && (
+            <label className="flex items-center gap-2 pb-2">
+              <input
+                type="checkbox"
+                checked={s.whenClosed}
+                disabled={busy}
+                onChange={(e) => void change({ whenClosed: e.target.checked }, "when closed")}
+                data-testid="auto-backup-when-closed"
+              />
+              <span>{tr("auto_backup_when_closed")}</span>
+            </label>
+          )}
           {s.notice !== undefined && (
             <label className="flex items-center gap-2 pb-2">
               <input

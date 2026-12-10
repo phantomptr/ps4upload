@@ -2325,6 +2325,7 @@ mod install_runs;
 mod link;
 mod ops;
 mod payload_catalog;
+mod saves;
 mod settings;
 mod sources;
 mod storage;

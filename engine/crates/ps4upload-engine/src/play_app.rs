@@ -256,7 +256,7 @@ pub(crate) fn set_state(st: crate::AppState) {
     let _ = STATE.set(st);
 }
 
-fn state() -> Option<&'static crate::AppState> {
+pub(crate) fn state() -> Option<&'static crate::AppState> {
     STATE.get()
 }
 

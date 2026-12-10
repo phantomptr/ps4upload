@@ -909,35 +909,6 @@
         ],
         "type": "object"
       },
-      "DeleteBody": {
-        "properties": {
-          "addr": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "x-aliases": [
-              "host",
-              "console"
-            ]
-          },
-          "slot": {
-            "minimum": 0,
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "user_id": {
-            "minimum": 0,
-            "type": [
-              "integer",
-              "null"
-            ]
-          }
-        },
-        "type": "object"
-      },
       "Destination": {
         "description": "A saved destination as the API shows it (never the key).",
         "properties": {
@@ -2136,6 +2107,17 @@
         },
         "type": "object"
       },
+      "LevelBody": {
+        "properties": {
+          "detailed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "detailed"
+        ],
+        "type": "object"
+      },
       "Line": {
         "properties": {
           "level": {
@@ -2420,36 +2402,6 @@
         "required": [
           "addr"
         ],
-        "type": "object"
-      },
-      "NameBody": {
-        "properties": {
-          "addr": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "x-aliases": [
-              "host",
-              "console"
-            ]
-          },
-          "drive_id": {
-            "description": "The drive's `drive_id`; empty for one without an id, with its `path`.",
-            "type": "string"
-          },
-          "name": {
-            "description": "The name (at most 40 characters); empty: forget it.",
-            "type": "string"
-          },
-          "path": {
-            "description": "Where it is mounted (`/mnt/usb0`), for a drive without an id.",
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
         "type": "object"
       },
       "NewTransfer": {
@@ -4866,6 +4818,13 @@
           "folder": {
             "type": "string"
           },
+          "name": {
+            "description": "The name someone gave it (it then stays until someone removes it).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "title_id": {
             "type": "string"
           },
@@ -5369,6 +5328,36 @@
             "description": "The install's number (the `task` its start answered).",
             "type": [
               "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "engine.drive_names.NameBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "drive_id": {
+            "description": "The drive's `drive_id`; empty for one without an id, with its `path`.",
+            "type": "string"
+          },
+          "name": {
+            "description": "The name (at most 40 characters); empty: forget it.",
+            "type": "string"
+          },
+          "path": {
+            "description": "Where it is mounted (`/mnt/usb0`), for a drive without an id.",
+            "type": [
+              "string",
               "null"
             ]
           }
@@ -6019,6 +6008,37 @@
         },
         "type": "object"
       },
+      "engine.saves_auto.DeleteBody": {
+        "properties": {
+          "folder": {
+            "description": "The backup's `folder`, as `GET /api/ps4/saves/backups` gives it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "engine.saves_auto.NameBody": {
+        "properties": {
+          "folder": {
+            "description": "The backup's `folder`, as `GET /api/ps4/saves/backups` gives it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "Its name; empty or left out: none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "engine.saves_auto.SettingsBody": {
         "properties": {
           "add_console": {
@@ -6079,6 +6099,12 @@
           "server": {
             "description": "Also send each backup to a saved server: `{source, folder}`; `null` (or an empty\n`source`): to this computer only.",
             "x-rust-type": "Option<Option<crate::saves_server::ServerTarget>>"
+          },
+          "when_closed": {
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "when_seen": {
             "type": [
@@ -6209,6 +6235,35 @@
           "bandwidth_cap_mbps",
           "wake_for_uploads"
         ],
+        "type": "object"
+      },
+      "engine.users_manage.DeleteBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "slot": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "user_id": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "engine.users_manage.RenameBody": {
@@ -10769,6 +10824,88 @@
         }
       }
     },
+    "/api/logs/level": {
+      "get": {
+        "description": "`GET /api/logs/level` → `{detailed, until_ms}`: whether the engine writes detailed logs, and\nwhen it stops by itself (Unix ms, or null).",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detailed": {},
+                    "until_ms": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Whether the engine writes detailed logs",
+        "tags": [
+          "engine"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      },
+      "post": {
+        "description": "`POST /api/logs/level {detailed}` → the same as `GET`: turns the engine's detailed logs on\n(they turn off by themselves after a day) or off.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LevelBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detailed": {},
+                    "until_ms": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Turn the engine's detailed logs on (for a day) or off",
+        "tags": [
+          "engine"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/logs/recent": {
       "get": {
         "description": "`GET /api/logs/recent?limit=200`",
@@ -15091,7 +15228,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NameBody"
+                "$ref": "#/components/schemas/engine.drive_names.NameBody"
               }
             }
           },
@@ -22913,7 +23050,7 @@
     },
     "/api/ps4/saves/auto": {
       "get": {
-        "description": "`GET /api/ps4/saves/auto` → `{settings:{enabled, dir, keep, interval_minutes, when_seen,\nnotice, consoles}, dir, consoles:[{addr, running, last_pass_ms, next_pass_ms, last:{at_ms, backed_up,\nunchanged, waiting, error?, reason?}, games_known}]}`: the automatic save backups and how the\nlast pass for each PS4 went.",
+        "description": "`GET /api/ps4/saves/auto` → `{settings:{enabled, dir, keep, interval_minutes, when_seen,\nwhen_closed, notice, consoles}, dir, consoles:[{addr, running, last_pass_ms, next_pass_ms, last:{at_ms, backed_up,\nunchanged, waiting, error?, reason?}, games_known}]}`: the automatic save backups and how the\nlast pass for each PS4 went.",
         "responses": {
           "200": {
             "content": {
@@ -22942,7 +23079,7 @@
         }
       },
       "post": {
-        "description": "`POST /api/ps4/saves/auto {enabled?, dir?, keep?, interval_minutes?, when_seen?,\nnotice?, consoles?, add_console?, remove_console?, server?}` → the same as `GET`. Fields left out stay as they are. `keep` is\n1 to 50, `interval_minutes` 15 to 10080; a `dir` that can't be made: 400 `bad_request`.",
+        "description": "`POST /api/ps4/saves/auto {enabled?, dir?, keep?, interval_minutes?, when_seen?,\nwhen_closed?, notice?, consoles?, add_console?, remove_console?, server?}` → the same as `GET`. Fields left out stay as they are. `keep` is\n1 to 50, `interval_minutes` 15 to 10080; a `dir` that can't be made: 400 `bad_request`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -23291,7 +23428,7 @@
     },
     "/api/ps4/saves/backups": {
       "get": {
-        "description": "`GET /api/ps4/saves/backups?title_id=` → `{dir, backups:[{title_id, folder, created, auto,\nbefore_restore, console, console_id?, users, files, bytes}]}`: the backups in the backup folder (automatic,\nmade by hand, and the copies made before a restore), newest first; with another folder chosen\nfor backups, those in the engine's own `save-backups` too. Nothing here touches a PS4.",
+        "description": "`GET /api/ps4/saves/backups?title_id=` → `{dir, backups:[{title_id, folder, created, auto,\nbefore_restore, name?, console, console_id?, users, files, bytes}]}`: the backups in the backup folder (automatic,\nmade by hand, and the copies made before a restore), newest first; with another folder chosen\nfor backups, those in the engine's own `save-backups` too. Nothing here touches a PS4.",
         "parameters": [
           {
             "in": "query",
@@ -23341,6 +23478,125 @@
           }
         },
         "summary": "The save backups on this computer, newest first",
+        "tags": [
+          "saves"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/saves/backups/delete": {
+      "post": {
+        "description": "`POST /api/ps4/saves/backups/delete {folder}` → `{ok, folder}`: removes one save backup from\nthis computer (nothing on the PS4, and not its copy on a server). 404 `not_found`: not one of\nthe backups; 409 `busy`: it is being put back.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.saves_auto.DeleteBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "folder": {},
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Remove one save backup from this computer",
+        "tags": [
+          "saves"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/saves/backups/name": {
+      "post": {
+        "description": "`POST /api/ps4/saves/backups/name {folder, name?}` → `{ok, folder, name}`: gives a save backup\na name, or takes it away (`name` empty). An automatic backup with a name is not removed when\nnewer ones come. 404 `not_found`: not one of the backups.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.saves_auto.NameBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "folder": {},
+                    "name": {},
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Name a save backup, or take its name away",
         "tags": [
           "saves"
         ],
@@ -25346,7 +25602,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DeleteBody"
+                "$ref": "#/components/schemas/engine.users_manage.DeleteBody"
               }
             }
           },
@@ -27621,6 +27877,10 @@
           "502": {
             "$ref": "#/components/responses/Error",
             "description": "The console or remote end failed"
+          },
+          "507": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not enough space"
           },
           "default": {
             "$ref": "#/components/responses/Error",

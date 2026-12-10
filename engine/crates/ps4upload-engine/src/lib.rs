@@ -444,6 +444,10 @@ pub fn router(state: AppState) -> Router {
         .route("/api/openapi.json", get(openapi::serve))
         .route("/api/update/check", get(update::check))
         .route("/api/logs/recent", get(api::logs_recent))
+        .route(
+            "/api/logs/level",
+            get(logs::level_get).post(logs::level_set),
+        )
         .route("/api/consoles/discover", get(discover))
         .route(
             "/api/consoles/shared",
@@ -826,6 +830,11 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/saves/auto/run", post(saves_auto::run_now))
         .route("/api/ps4/saves/auto/server-test", post(saves_server::test))
         .route("/api/ps4/saves/backups", get(saves_auto::backups))
+        .route("/api/ps4/saves/backups/name", post(saves_auto::name_backup))
+        .route(
+            "/api/ps4/saves/backups/delete",
+            post(saves_auto::delete_backup),
+        )
         .route("/api/ps4/saves/server", get(saves_server::list))
         .route("/api/ps4/saves/server/fetch", post(saves_server::fetch))
         // The network check and the speed test.
@@ -1092,6 +1101,7 @@ pub async fn serve_with(
     state: AppState,
     cfg: net::NetConfig,
 ) -> std::io::Result<()> {
+    logs::restore_detailed(state.data_dir.as_deref());
     // The engine's own timers: automatic save backups.
     state.saves_auto.start(state.clone());
     state.schedules.start(state.clone());
