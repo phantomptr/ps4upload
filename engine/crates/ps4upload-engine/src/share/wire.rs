@@ -539,7 +539,13 @@ async fn serve<S: GuestSocket, R: Shares>(
             let read = manifest::read_at(&item, &f, at, PIECE).await;
             let bytes = match read {
                 Ok(b) if !b.is_empty() => b,
-                Ok(_) => break,
+                // Shorter than when it was listed: said, or the friend would wait for the rest.
+                Ok(_) => {
+                    let _ = s
+                        .send(text(json!({"error": {"n": n, "why": "changed"}})))
+                        .await;
+                    break;
+                }
                 Err(e) => {
                     let why = if e == "symlink" || e == "changed" || e == "unsafe_path" {
                         e

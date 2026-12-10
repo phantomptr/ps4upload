@@ -1168,3 +1168,44 @@ async fn a_received_save_and_cheats_go_on_only_when_asked() {
     );
     assert_eq!(theirs.file(&format!("{own}/SAVE0.bin")), Some(vec![2; 96]));
 }
+
+/// A file on the PS4 that got shorter since it was shared: the friend is told at once, instead of
+/// waiting for the rest of it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_file_that_got_shorter_on_the_ps4_ends_the_receive_plainly() {
+    let node = TestNode::start().await;
+    let shot = "/user/av_contents/photo/Game/a.jpg";
+    node.put(shot, vec![7; 300_000]);
+    let b = create_body(json!([{"kind": "media", "console": "127.0.0.1", "paths": [shot]}]));
+    let items = build_all(Some(&node.client), &b, &tmp("st")).await.unwrap();
+    let v = register(&b, items, None, None, None).unwrap();
+    let (id, room) = (v["id"].as_str().unwrap().to_string(), v["room"].clone());
+    let room = room.as_str().unwrap().to_string();
+    node.put(shot, vec![7; 1000]);
+    let (sock, link) = wire::mem_pair();
+    tokio::spawn(wire::sender_session(sock, Arc::new(Registry), None));
+    let sh = Arc::new(Mutex::new(RxShared::default()));
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    let sh2 = sh.clone();
+    let t = tokio::spawn(async move { wire::receive(link, &room, "A", sh2, &mut rx).await });
+    until_rx(&sh, "offered").await;
+    let dest = tmp("short");
+    tx.send(RxCmd::Accept {
+        items: vec!["i1".into()],
+        dest: dest.clone(),
+    })
+    .unwrap();
+    let rid = until_request(&id, "asking").await;
+    decide_on(&id, rid, true).await;
+    let end = tokio::time::timeout(Duration::from_secs(30), t)
+        .await
+        .expect("the receive waits for bytes that never come")
+        .unwrap();
+    assert_eq!(end, RxEnd::Over);
+    let s = sh.lock().unwrap();
+    assert!(
+        s.error.as_deref().is_some_and(|e| e.contains("changed")),
+        "{s:?}"
+    );
+    let _ = std::fs::remove_dir_all(&dest);
+}
