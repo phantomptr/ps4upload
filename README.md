@@ -164,7 +164,8 @@ docker run -d --name ps4upload --network host --restart unless-stopped \
   `PS4UPLOAD_BASE_URL`, below that path). The server stays on, so the PS4 can install from your
   NAS with no computer running. A PS4 already inside `PS4UPLOAD_ALLOW_IP` can open Minion too.
 
-Not tested with a PS4 yet.
+More in [SELF_HOSTING.md](SELF_HOSTING.md) (settings, updating, building the image) and
+[REVERSE_PROXY.md](REVERSE_PROXY.md) (a name of your own, HTTPS, a path). Not tested with a PS4 yet.
 
 ## Use with an AI assistant (MCP)
 
@@ -202,7 +203,8 @@ If the engine isn't on port 19123, use its port instead. Keep these in mind:
 - Pass your PS4's address when you ask for something, or let the assistant find it on the network.
 - Paths for files to send are on the computer the engine runs on; every other path is on the PS4.
 
-The full list of tools and routes is in [API.md](API.md#ai-assistants-mcp). Tested with a stand-in
+Setup for each client, the stdio bridge and read-only mode are in [MCP.md](MCP.md); the full list
+of tools and routes is in [API.md](API.md#ai-assistants-mcp). Tested with a stand-in
 engine only: not tested with an assistant on a PS4 yet.
 
 ## Help and news
