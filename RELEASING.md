@@ -168,7 +168,10 @@ and `android-postinit-patch.sh` / `ios-postinit-patch.sh` patch them, in CI and 
 
 `build-android` and `build-ios` in `publish.yml` are **not release gates**: they are
 continue-on-error, so a failed phone build ends with a warning and the release ships without that
-file. Read the warning before promoting. A dry run builds them too. `ios.yml` builds the IPA by
+file. The run stays green, so its summary names what is missing, and a pre-release run tries the
+failed build again (up to twice, through `rerun-failed.yml`) and adds the file to the release; a
+release published as the full one is not tried again. `build-play` is the same. Read the warning
+before promoting. A dry run builds them too. `ios.yml` builds the IPA by
 hand between releases (Actions > ios > Run workflow).
 
 **The Android signing key (the owner, once).** An APK must be signed, and an update installs over
