@@ -14,6 +14,7 @@ What's new in PS4Upload, written for humans.
 - **Play settings in one place.** Picture, Sound and Controls are tabs of one Settings drawer:
   quality, picture size and colour, volume, microphone, controller and mouse, and the keys. The
   game gets no presses while it is open.
+- **When a stream ends by itself**, Play says what ended it and has a Start again button.
 
 - **Saves on a USB drive.** Saves lists the saves on a USB drive plugged into the PS4 (the layout
   the PS4's own Copy to USB uses), restores one, and copies a game's saves onto the drive.

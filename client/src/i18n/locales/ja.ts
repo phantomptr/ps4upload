@@ -2762,6 +2762,8 @@ const ja: Translations = {
   rp_set_controls: "操作",
   rp_settings_paused: "設定を開いている間、キーやコントローラーの入力はゲームに送られません。",
   rp_set_applies_next: "次に開始したときに反映されます",
+  rp_stream_ended: "配信が終了しました。",
+  rp_start_again: "もう一度開始",
 };
 
 export default ja;

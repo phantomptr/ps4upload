@@ -2762,6 +2762,8 @@ const de: Translations = {
   rp_set_controls: "Steuerung",
   rp_settings_paused: "Solange die Einstellungen offen sind, bekommt das Spiel keine Tasten und keine Controller-Eingaben.",
   rp_set_applies_next: "Gilt beim nächsten Start",
+  rp_stream_ended: "Der Stream wurde beendet.",
+  rp_start_again: "Neu starten",
 };
 
 export default de;

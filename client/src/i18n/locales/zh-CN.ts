@@ -2762,6 +2762,8 @@ const zhCN: Translations = {
   rp_set_controls: "操作",
   rp_settings_paused: "设置打开时，游戏不会收到任何按键或手柄输入。",
   rp_set_applies_next: "下次开始时生效",
+  rp_stream_ended: "串流已结束。",
+  rp_start_again: "重新开始",
 };
 
 export default zhCN;

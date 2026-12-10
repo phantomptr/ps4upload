@@ -2762,6 +2762,8 @@ const zhTW: Translations = {
   rp_set_controls: "操作",
   rp_settings_paused: "設定開啟時，遊戲不會收到任何按鍵或控制器輸入。",
   rp_set_applies_next: "下次開始時生效",
+  rp_stream_ended: "串流已結束。",
+  rp_start_again: "重新開始",
 };
 
 export default zhTW;

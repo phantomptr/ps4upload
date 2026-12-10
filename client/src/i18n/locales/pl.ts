@@ -2762,6 +2762,8 @@ const pl: Translations = {
   rp_set_controls: "Sterowanie",
   rp_settings_paused: "Gdy Ustawienia są otwarte, gra nie dostaje klawiszy ani przycisków kontrolera.",
   rp_set_applies_next: "Zadziała przy następnym starcie",
+  rp_stream_ended: "Transmisja się zakończyła.",
+  rp_start_again: "Uruchom ponownie",
 };
 
 export default pl;

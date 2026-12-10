@@ -2762,6 +2762,8 @@ const hi: Translations = {
   rp_set_controls: "नियंत्रण",
   rp_settings_paused: "सेटिंग्स खुली रहने तक गेम को कोई कुंजी या कंट्रोलर का दबाव नहीं मिलता।",
   rp_set_applies_next: "अगली बार शुरू करने पर लागू होगा",
+  rp_stream_ended: "स्ट्रीम समाप्त हो गया।",
+  rp_start_again: "फिर से शुरू करें",
 };
 
 export default hi;

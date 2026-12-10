@@ -2762,6 +2762,8 @@ const ar: Translations = {
   rp_set_controls: "التحكم",
   rp_settings_paused: "لا تصل أي مفاتيح أو ضغطات من وحدة التحكم إلى اللعبة ما دامت الإعدادات مفتوحة.",
   rp_set_applies_next: "يُطبَّق عند البدء مرة أخرى",
+  rp_stream_ended: "انتهى البث.",
+  rp_start_again: "ابدأ من جديد",
 };
 
 export default ar;

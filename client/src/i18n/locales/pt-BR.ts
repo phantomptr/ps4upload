@@ -2762,6 +2762,8 @@ const ptBR: Translations = {
   rp_set_controls: "Controles",
   rp_settings_paused: "O jogo não recebe teclas nem botões do controle enquanto as Configurações estão abertas.",
   rp_set_applies_next: "Vale ao iniciar de novo",
+  rp_stream_ended: "A transmissão terminou.",
+  rp_start_again: "Começar de novo",
 };
 
 export default ptBR;

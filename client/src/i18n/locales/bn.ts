@@ -2762,6 +2762,8 @@ const bn: Translations = {
   rp_set_controls: "নিয়ন্ত্রণ",
   rp_settings_paused: "সেটিংস খোলা থাকাকালীন গেম কোনো কী বা কন্ট্রোলারের চাপ পায় না।",
   rp_set_applies_next: "আবার শুরু করলে প্রযোজ্য হবে",
+  rp_stream_ended: "স্ট্রিম শেষ হয়েছে।",
+  rp_start_again: "আবার শুরু করুন",
 };
 
 export default bn;

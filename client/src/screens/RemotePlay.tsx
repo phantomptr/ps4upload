@@ -17,7 +17,7 @@ import { OverflowMenu } from "../components/OverflowMenu";
 import { pairedStep, RpSetupCard, setupDone, useSetup } from "../components/RpSetup";
 import { logAction } from "../lib/appLog";
 import { saveBinaryFile } from "../lib/desktop";
-import { remotePlayErrorText, rpEndText } from "../lib/errorText";
+import { remotePlayErrorText, rpEndReason } from "../lib/errorText";
 import { loadControllerPrefs, type ControllerPrefs } from "../lib/rpControllerPrefs";
 import type { RpStage } from "../lib/rpFrames";
 import { nextKeyboard, type RpKeyboardState } from "../lib/rpKeyboard";
@@ -32,6 +32,7 @@ import { useTvMode } from "../state/tvMode";
 import { GoLivePanel } from "./GoLive";
 import { QUALITIES, SETTINGS_OPENER, SettingsDrawer, type PlaySettingsValues } from "./PlaySettings";
 import { KeyboardBox, PairAttempts, PasscodeBox, StatusFailed } from "./RemotePlayParts";
+import { StreamEndedCard } from "./StreamEndedCard";
 
 /** The frame-rate unit, the same in every language. */
 const FPS_UNIT = "fps";
@@ -177,6 +178,10 @@ function RemotePlayView({ addr }: { addr: string }) {
   const [confirmForget, setConfirmForget] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // The stream ended by itself: what ended it ("" when unknown), until the next start.
+  const [endedWhy, setEndedWhy] = useState<string | null>(null);
+  // Stop or Forget was pressed here: the stream's end is no surprise then.
+  const stopping = useRef(false);
   // What Settings changes: kept on this computer, applied to the stream as they change.
   const [prefs, setPrefs] = useState<ControllerPrefs>(loadControllerPrefs);
   const [look, setLookState] = useState<PictureSettings>(loadPicture);
@@ -264,6 +269,8 @@ function RemotePlayView({ addr }: { addr: string }) {
 
   const start = () => {
     if (tv) askFullScreen();
+    setEndedWhy(null);
+    stopping.current = false;
     return run("start", async () => {
       const q = QUALITIES.find((x) => x.id === quality)?.q ?? QUALITIES[0].q;
       logAction(`remote play: start ${q.height}p${q.fps}`);
@@ -275,12 +282,14 @@ function RemotePlayView({ addr }: { addr: string }) {
 
   const show = () => {
     if (tv) askFullScreen();
+    setEndedWhy(null);
     setPlaying(true);
   };
 
   const stop = () =>
     run("stop", async () => {
       logAction("remote play: stop");
+      stopping.current = true;
       await rpStop(addr);
       await load();
     });
@@ -296,6 +305,7 @@ function RemotePlayView({ addr }: { addr: string }) {
     run("forget", async () => {
       logAction("remote play: forget");
       setConfirmForget(false);
+      stopping.current = true;
       setPlaying(false);
       await rpForget(addr);
       await load();
@@ -305,9 +315,10 @@ function RemotePlayView({ addr }: { addr: string }) {
     (why?: string) => {
       setPlaying(false);
       if (tv && document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+      const byUser = stopping.current;
+      stopping.current = false;
       void load().then((s) => {
-        const raw = s?.error ?? why ?? "";
-        if (raw) setError(rpEndText(tr, s?.code, raw));
+        if (!byUser) setEndedWhy(rpEndReason(tr, s?.code, s?.error ?? why ?? ""));
       });
     },
     [load, tr, tv],
@@ -444,6 +455,7 @@ function RemotePlayView({ addr }: { addr: string }) {
         </p>
         {running && <p className="text-sm">{tr(status.passcode ? "rp_stage_passcode" : `rp_stage_${session}`)}</p>}
         {messages}
+        {endedWhy !== null && !running && <StreamEndedCard reason={endedWhy} busy={busy === "start"} onStart={() => void start()} />}
       </section>
       {playing ? (
         <StreamView

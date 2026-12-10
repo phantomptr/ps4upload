@@ -157,3 +157,50 @@ test("Settings sets the quality and the microphone the session starts with", asy
   await expect.poll(() => starts.map((s) => [s.mic, s.height, s.fps])).toEqual([[true, 1080, 60]]);
   expect(errors).toEqual([]);
 });
+
+test("a stream that ends by itself says why and starts again; Stop says nothing", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  let status: Record<string, unknown> = { registered: true, nickname: "PS4-123", session: "idle" };
+  let starts = 0;
+  await mockEngine(page, (path) => {
+    if (path === "/api/ps4/rp/status") return { body: status };
+    if (path === "/api/ps4/rp/start") {
+      starts++;
+      status = { registered: true, nickname: "PS4-123", session: "streaming", session_id: starts };
+      return { body: { ok: true, width: 1280, height: 720, fps: 30 } };
+    }
+    if (path === "/api/ps4/rp/stop") {
+      status = { registered: true, nickname: "PS4-123", session: "idle" };
+      return { body: { ok: true } };
+    }
+    return undefined;
+  });
+  let send: (text: string) => void = () => {};
+  await page.routeWebSocket(/\/api\/ps4\/rp\/ws/, (ws) => {
+    send = (text) => ws.send(text);
+    ws.send(JSON.stringify({ stage: "streaming" }));
+  });
+  await openScreen(page, "/play", "Play");
+  await page.getByTestId("rp-start").click();
+  await expect(page.getByTestId("rp-stream")).toBeVisible();
+
+  // The PS4 goes quiet: the card says so, and Start again starts with the same settings.
+  status = { registered: true, nickname: "PS4-123", session: "idle", code: "lost", error: "no packets for 10 s" };
+  send(JSON.stringify({ stage: "idle", error: "no packets for 10 s" }));
+  const card = page.getByTestId("rp-stream-ended");
+  await expect(card).toContainText("The stream ended.");
+  await expect(card).toContainText("The stream stopped because the PS4 went quiet. Start it again.");
+  await expect(card).toContainText("Details: no packets for 10 s");
+  await card.getByRole("button", { name: "Start again" }).click();
+  await expect.poll(() => starts).toBe(2);
+  await expect(card).toBeHidden();
+
+  // Stop is the user's own doing: no card.
+  await expect(page.getByTestId("rp-stream")).toBeVisible();
+  await page.getByRole("button", { name: "Stop", exact: true }).first().click();
+  send(JSON.stringify({ stage: "idle" }));
+  await expect(page.getByTestId("rp-stage-empty")).toBeVisible();
+  await expect(card).toBeHidden();
+  expect(errors).toEqual([]);
+});

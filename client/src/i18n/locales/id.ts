@@ -2762,6 +2762,8 @@ const id: Translations = {
   rp_set_controls: "Kontrol",
   rp_settings_paused: "Game tidak menerima tombol keyboard atau kontroler selama Pengaturan terbuka.",
   rp_set_applies_next: "Berlaku saat kamu mulai lagi",
+  rp_stream_ended: "Stream berakhir.",
+  rp_start_again: "Mulai lagi",
 };
 
 export default id;

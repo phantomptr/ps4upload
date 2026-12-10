@@ -2762,6 +2762,8 @@ const fa: Translations = {
   rp_set_controls: "کنترل‌ها",
   rp_settings_paused: "تا وقتی تنظیمات باز است، بازی هیچ کلید یا فشار دسته‌ای دریافت نمی‌کند.",
   rp_set_applies_next: "از شروع بعدی اعمال می‌شود",
+  rp_stream_ended: "پخش پایان یافت.",
+  rp_start_again: "شروع دوباره",
 };
 
 export default fa;

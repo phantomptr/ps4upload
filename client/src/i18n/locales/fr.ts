@@ -2762,6 +2762,8 @@ const fr: Translations = {
   rp_set_controls: "Commandes",
   rp_settings_paused: "Le jeu ne reçoit ni touches ni appuis de manette tant que les réglages sont ouverts.",
   rp_set_applies_next: "S'applique au prochain démarrage",
+  rp_stream_ended: "Le flux s’est arrêté.",
+  rp_start_again: "Relancer",
 };
 
 export default fr;

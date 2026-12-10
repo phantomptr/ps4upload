@@ -2769,6 +2769,8 @@ const en: Translations = {
   rp_set_controls: "Controls",
   rp_settings_paused: "The game gets no keys or controller presses while Settings is open.",
   rp_set_applies_next: "Applies when you start again",
+  rp_stream_ended: "The stream ended.",
+  rp_start_again: "Start again",
 };
 
 export default en;

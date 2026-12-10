@@ -2762,6 +2762,8 @@ const hu: Translations = {
   rp_set_controls: "Irányítás",
   rp_settings_paused: "Amíg a Beállítások nyitva vannak, a játék nem kap billentyűt és kontrollergombot.",
   rp_set_applies_next: "Az újraindításkor lép életbe",
+  rp_stream_ended: "A közvetítés véget ért.",
+  rp_start_again: "Újraindítás",
 };
 
 export default hu;

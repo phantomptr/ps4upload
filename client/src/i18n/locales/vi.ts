@@ -2762,6 +2762,8 @@ const vi: Translations = {
   rp_set_controls: "Điều khiển",
   rp_settings_paused: "Khi Cài đặt đang mở, trò chơi không nhận phím hay nút tay cầm nào.",
   rp_set_applies_next: "Áp dụng khi bạn bắt đầu lại",
+  rp_stream_ended: "Luồng phát đã kết thúc.",
+  rp_start_again: "Bắt đầu lại",
 };
 
 export default vi;

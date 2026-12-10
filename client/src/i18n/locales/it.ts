@@ -2762,6 +2762,8 @@ const it: Translations = {
   rp_set_controls: "Controlli",
   rp_settings_paused: "Mentre le Impostazioni sono aperte il gioco non riceve tasti né pressioni del controller.",
   rp_set_applies_next: "Si applica al prossimo avvio",
+  rp_stream_ended: "Lo streaming è terminato.",
+  rp_start_again: "Avvia di nuovo",
 };
 
 export default it;

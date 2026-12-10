@@ -2762,6 +2762,8 @@ const ko: Translations = {
   rp_set_controls: "조작",
   rp_settings_paused: "설정이 열려 있는 동안에는 키와 컨트롤러 입력이 게임에 전달되지 않습니다.",
   rp_set_applies_next: "다시 시작할 때 적용됩니다",
+  rp_stream_ended: "전송이 끝났습니다.",
+  rp_start_again: "다시 시작",
 };
 
 export default ko;

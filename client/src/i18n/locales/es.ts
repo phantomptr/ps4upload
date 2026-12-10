@@ -2762,6 +2762,8 @@ const es: Translations = {
   rp_set_controls: "Controles",
   rp_settings_paused: "El juego no recibe teclas ni pulsaciones del mando mientras los ajustes están abiertos.",
   rp_set_applies_next: "Se aplica al volver a empezar",
+  rp_stream_ended: "La transmisión terminó.",
+  rp_start_again: "Empezar de nuevo",
 };
 
 export default es;

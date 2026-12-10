@@ -2762,6 +2762,8 @@ const tr: Translations = {
   rp_set_controls: "Kontroller",
   rp_settings_paused: "Ayarlar açıkken oyun hiçbir tuş ya da kumanda basışı almaz.",
   rp_set_applies_next: "Yeniden başlatınca geçerli olur",
+  rp_stream_ended: "Yayın sona erdi.",
+  rp_start_again: "Yeniden başlat",
 };
 
 export default tr;

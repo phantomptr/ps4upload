@@ -2762,6 +2762,8 @@ const th: Translations = {
   rp_set_controls: "การควบคุม",
   rp_settings_paused: "ขณะเปิดการตั้งค่า เกมจะไม่ได้รับการกดปุ่มคีย์บอร์ดหรือคอนโทรลเลอร์",
   rp_set_applies_next: "มีผลเมื่อเริ่มใหม่",
+  rp_stream_ended: "สตรีมจบแล้ว",
+  rp_start_again: "เริ่มอีกครั้ง",
 };
 
 export default th;

@@ -2762,6 +2762,8 @@ const ru: Translations = {
   rp_set_controls: "Управление",
   rp_settings_paused: "Пока открыты настройки, игра не получает нажатий клавиш и контроллера.",
   rp_set_applies_next: "Применится при следующем запуске",
+  rp_stream_ended: "Трансляция завершилась.",
+  rp_start_again: "Начать снова",
 };
 
 export default ru;
