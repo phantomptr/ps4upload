@@ -10,6 +10,25 @@ What's new in PS4Upload, written for humans.
   your PS4s, Share, Play, Minion and a list of everything the app does, with new pictures in every
   language.
 - **Website downloads** list PS4Upload Play's packages for PS4 and PS5.
+- **Use one PS4 from several devices.** Your phone finds and joins the helper your computer already
+  started: the app looks by itself, says PS4Upload is already running there, and one tap on Add
+  connects. Needs this version's helper on the PS4. Not tested on a PS4 yet.
+- **Who gets in.** Any device on your home network can now use the helper without a code. Turn on
+  "Ask before a new device can connect" on the Connection screen to allow each one first. The list
+  there shows every device, to rename, remove or block.
+- **Finding a PS4** works with Remote Play turned off on it.
+- **Sending the helper** warns when another device is busy on the PS4 or the helper there is newer,
+  and sends nothing when the same one already runs. Two devices no longer install at once.
+- **Connection** no longer shows a PS4 as off after one missed answer. On Android the app says when
+  the phone keeps it off your network.
+- **Updates on a computer** download in the background and install when you quit, or with Restart
+  now. They carry on after a lost connection, can be cancelled, and can install by themselves
+  (Settings › Updates). If one does not install, the app says why and offers it again. A .deb or
+  .rpm asks for your password. Only updates signed by PS4Upload install. Not tested on Windows or
+  Linux yet.
+- **Updates on Android** show their progress and open Android's own dialog. Not tested on a phone
+  yet.
+- **Updates in the web UI** say how to update, and who is playing in your room.
 
 ## 0.0.8
 
