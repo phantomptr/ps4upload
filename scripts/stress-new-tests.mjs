@@ -711,7 +711,17 @@ function report(tally, problems, notes) {
     }
   }
   for (const n of notes) say(`note: ${n}`);
-  for (const [name, file] of savedLogs) say(`first failure of ${name}: ${file}`);
+  for (const [name, file] of savedLogs) {
+    say(`first failure of ${name}: ${file}`);
+    // In CI the file goes with the runner: its end is the only word on what went wrong.
+    try {
+      // Passed and skipped tests fill a set's log; what is left is the failure.
+      const lines = fs.readFileSync(file, "utf8").trimEnd().split("\n").filter((l) => !/^\s*(PASS|SKIP) \[/.test(l));
+      for (const line of lines.slice(-80)) say(`    ${line}`);
+    } catch {
+      say("    (that log could not be read)");
+    }
+  }
   for (const p of problems) say(`\nPROBLEM: ${p}`);
   if (bad.length || problems.length) {
     say(`\nstress-new-tests: FAILED (${bad.length} test(s) did not pass every run${problems.length ? `, ${problems.length} problem(s)` : ""})`);

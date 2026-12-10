@@ -337,6 +337,42 @@
           }
         ]
       },
+      "CallBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "body": {
+            "description": "The request: JSON (sent as its text), or a string sent as it is."
+          },
+          "body_b64": {
+            "description": "The request as base64, for a method whose body is binary (instead of `body`).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "method": {
+            "description": "A method number (`400`) or name (`\"pkg.install\"`)."
+          },
+          "timeout_ms": {
+            "description": "How long to wait for the answer (default 30 s, at most 120 s).",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "ChatBody": {
         "properties": {
           "addr": {
@@ -915,6 +951,35 @@
           }
         ]
       },
+      "DiffBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "dest": {
+            "description": "The folder on the PS4 it would go into (its contents, not a folder of its name).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "src": {
+            "description": "The folder on this computer.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "DiffReq": {
         "properties": {
           "addr": {
@@ -943,6 +1008,27 @@
           "update": {
             "description": "Keep the new read as `name`, so the next diff starts from here.",
             "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "DiscardBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "job_id": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "type": "object"
@@ -994,6 +1080,10 @@
       "Error": {
         "description": "Every failure of an /api/ route.",
         "properties": {
+          "code": {
+            "description": "The same token as reason, for clients that read code. On a PS4's own refusal it is the PS4's code (0x80990088), as it always was.",
+            "type": "string"
+          },
           "error": {
             "description": "What went wrong, in words.",
             "type": "string"
@@ -1234,6 +1324,80 @@
         "required": [
           "path"
         ],
+        "type": "object"
+      },
+      "Finding": {
+        "properties": {
+          "fix": {
+            "description": "`uninstall`, `uninstall_patch`, `delete`, or none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Stable for one state of the PS4: `<kind>:<title or path>`.",
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "severity": {
+            "description": "`warn` (something does not work) or `info` (space, tidiness).",
+            "type": "string"
+          },
+          "size": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "title_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "severity",
+          "message",
+          "fix"
+        ],
+        "type": "object"
+      },
+      "FixBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "ids": {
+            "description": "The findings to fix, by `id`.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
         "type": "object"
       },
       "ForgetBody": {
@@ -1598,6 +1762,61 @@
         },
         "required": [
           "addr"
+        ],
+        "type": "object"
+      },
+      "JournalLine": {
+        "description": "One line of the journal.",
+        "properties": {
+          "code": {
+            "description": "What happened, as a token (`transfer_done`, `install_start`, `schedule_failed`).",
+            "type": "string"
+          },
+          "console": {
+            "description": "The PS4 it is about.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "The transfer, queue item, scan or task it is about.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "description": "The feed's event name: `transfers`, `queue`, `jobs`, `install`, `notification`, `audit`.",
+            "type": "string"
+          },
+          "level": {
+            "description": "`info`, `warn` or `error`.",
+            "type": "string"
+          },
+          "msg": {
+            "type": "string"
+          },
+          "seq": {
+            "description": "The event's number on the feed (`GET /api/events`), when it went out there.",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "ts": {
+            "description": "Milliseconds since 1970 (UTC).",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ts",
+          "kind",
+          "level",
+          "code",
+          "msg"
         ],
         "type": "object"
       },
@@ -2251,6 +2470,40 @@
         },
         "type": "object"
       },
+      "Phase": {
+        "properties": {
+          "ended_at_ms": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "started_at_ms": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "state": {
+            "description": "`running`, `done`, `failed` or `skipped`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "state",
+          "started_at_ms"
+        ],
+        "type": "object"
+      },
       "PlayerBody": {
         "properties": {
           "addr": {
@@ -2418,6 +2671,47 @@
         },
         "required": [
           "start"
+        ],
+        "type": "object"
+      },
+      "Reach": {
+        "description": "What the reach check found.",
+        "properties": {
+          "console": {
+            "description": "`ok`, `failed` or `not_checked` (the helper has no `net.reach`, or did not answer).",
+            "type": "string"
+          },
+          "console_ms": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "engine_ok": {
+            "description": "The engine reached its own package server there.",
+            "type": "boolean"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "host": {
+            "description": "The address and port the PS4 is given.",
+            "type": "string"
+          },
+          "port": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "host",
+          "port",
+          "engine_ok",
+          "console"
         ],
         "type": "object"
       },
@@ -2881,6 +3175,131 @@
           "path",
           "name",
           "kind"
+        ],
+        "type": "object"
+      },
+      "Run": {
+        "description": "One install, as the history keeps it.",
+        "properties": {
+          "addr": {
+            "type": "string"
+          },
+          "content_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "finished_at_ms": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "description": "`PS4GD` (game), `PS4AC` / `PS4AL` (add-on), `PS4DP` (patch).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "patch": {
+            "type": "boolean"
+          },
+          "phase": {
+            "description": "The step it is at, or ended at.",
+            "type": "string"
+          },
+          "phases": {
+            "items": {
+              "$ref": "#/components/schemas/Phase"
+            },
+            "type": "array"
+          },
+          "ps4_code": {
+            "description": "The PS4's own code, when it refused or failed (`0x80990088`).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reach": {},
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "size": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "source": {
+            "description": "`console` (a package already on the PS4), `stream` (this computer), `remote` (a saved\nnetwork source) or `link` (an http(s) link the PS4 downloads itself).",
+            "type": "string"
+          },
+          "src": {
+            "type": "string"
+          },
+          "started_at_ms": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "state": {
+            "description": "`running`, `done` or `failed`.",
+            "type": "string"
+          },
+          "task": {
+            "description": "The PS4 installer's task number.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "description": "The link the PS4 was given (stream and link installs).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "verified": {
+            "description": "The folder the verify step found the content in.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "addr",
+          "source",
+          "src",
+          "state",
+          "phase",
+          "phases",
+          "patch",
+          "started_at_ms"
         ],
         "type": "object"
       },
@@ -4726,6 +5145,10 @@
               "console"
             ]
           },
+          "force": {
+            "description": "Past the helper's cooldown and the check for work on the PS4 (`helper_send.rs`).",
+            "type": "boolean"
+          },
           "path": {
             "type": [
               "string",
@@ -5094,6 +5517,21 @@
             ]
           },
           "to": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "engine.settings_store.RestoreBody": {
+        "properties": {
+          "files": {
+            "additionalProperties": {},
+            "type": "object"
+          },
+          "format": {
             "type": [
               "string",
               "null"
@@ -6050,6 +6488,187 @@
         }
       }
     },
+    "/api/event-journal": {
+      "get": {
+        "description": "`GET /api/event-journal?since=&until=&kinds=&since_seq=&limit=` — the journal's lines.",
+        "parameters": [
+          {
+            "description": "From this time (ms since 1970); default: 24 hours ago.",
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "Up to this time (ms); default: now.",
+            "in": "query",
+            "name": "until",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "Only these kinds, comma-separated (`transfers,install`).",
+            "in": "query",
+            "name": "kinds",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "Only lines numbered after this (a cursor: pass the last `seq` you got).",
+            "in": "query",
+            "name": "since_seq",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "The newest this many (default and at most 5000).",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "last_seq": {
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "lines": {
+                          "type": "array"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "last_seq": {
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "lines": {
+                          "items": {
+                            "$ref": "#/components/schemas/JournalLine"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The event journal kept on this computer (7 days): what happened, read back after a restart",
+        "tags": [
+          "events"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/events": {
+      "get": {
+        "description": "`GET /api/events` — Server-Sent Events: transfers, jobs, queue, install, op, notification,\naudit. Send `Last-Event-ID` (or `?last_event_id=`) to get what the ring still has after it.",
+        "parameters": [
+          {
+            "description": "The same as the `Last-Event-ID` header, for a client that cannot set headers.",
+            "in": "query",
+            "name": "last_event_id",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "A stream of server-sent events."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Live events (Server-Sent Events): transfers, jobs, queue, installs, long requests, notices, changes; Last-Event-ID replays the last 1000",
+        "tags": [
+          "events"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "stream"
+        }
+      }
+    },
     "/api/fpkg/build": {
       "post": {
         "description": "`POST /api/fpkg/build`: checks the request as `inspect` does, then makes the package in the\nbackground: 202 with the build's status. Refused before anything is written: what `inspect`\nrefuses (400), a package that can't be made of the source (400 with its `why_code` as the\nreason), too little room where it goes (507 `no_space`), a file of its name already there\n(409 `exists`, unless `keep_both`) and another build running (409 `busy`, with its `id`).",
@@ -6311,6 +6930,90 @@
         "x-ps4upload": {
           "access": "loopback",
           "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/jobs": {
+      "get": {
+        "description": "`GET /api/jobs?since_seq=&addr=` — `{\"jobs\":[{id, source, kind, addr, state, done, total,\nerror, seq, detail}], \"last_seq\"}`.",
+        "parameters": [
+          {
+            "description": "Only rows whose newest event is numbered after this (rows with no event yet are always\nin). Pass the answer's `last_seq` next time.",
+            "in": "query",
+            "name": "since_seq",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "A PS4: its helper's jobs too (they have no events; they are always listed).",
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "helper_error": {},
+                    "jobs": {
+                      "items": {},
+                      "type": "array"
+                    },
+                    "last_seq": {
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Everything that runs for a while: transfers, scans, long requests, the helper's jobs; since_seq for what changed",
+        "tags": [
+          "jobs"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
         }
       }
     },
@@ -9480,6 +10183,73 @@
         }
       }
     },
+    "/api/mgmt/call": {
+      "post": {
+        "description": "`POST /api/mgmt/call {addr, method, body?|body_b64?, timeout_ms?}` → `{ok:true, method,\njson?, text?, b64}`: one helper method, called as it is. For diagnosis and for what the API\nhas no route for yet; the helper's own checks still apply.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CallBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "b64": {},
+                    "json": {},
+                    "method": {},
+                    "name": {},
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "text": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Call one helper method as it is, by number or name (for diagnosis)",
+        "tags": [
+          "consoles",
+          "strict-local"
+        ],
+        "x-ps4upload": {
+          "access": "strict-local",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/minion/activity": {
       "get": {
         "description": "`GET /api/minion/activity?after=<id>` → `{\"events\":[{id, at_ms, kind, label, addr, ok,\nerror?}]}`: what was done from the Minion pages since event `after`, oldest first, for the\napp's Activity (the last 100, in memory only). Installs and uploads are the queue's and are\nnot repeated here.",
@@ -9780,6 +10550,182 @@
         }
       }
     },
+    "/api/ops": {
+      "get": {
+        "description": "`GET /api/ops?limit=` — the operations kept (an hour after they end), newest first, without\ntheir answers.",
+        "parameters": [
+          {
+            "description": "At most this many, newest first.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ops": {
+                      "items": {},
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Long requests run in the background (Prefer: respond-async), newest first",
+        "tags": [
+          "jobs"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ops/{id}": {
+      "get": {
+        "description": "`GET /api/ops/{id}` — `{status: running|done, http_status, body, ...}`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "How a long request stands, and its answer once done",
+        "tags": [
+          "jobs"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/ops/{id}/cancel": {
+      "post": {
+        "description": "`POST /api/ops/{id}/cancel` — stops waiting for a running operation.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "cancelled": {
+                          "type": "boolean"
+                        },
+                        "status": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "abandoned": {
+                          "type": "boolean"
+                        },
+                        "cancelled": {
+                          "type": "boolean"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Stop waiting for a long request",
+        "tags": [
+          "jobs"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/pad/ws": {
       "get": {
         "description": "`GET /api/pad/ws?t=&name=&d=`: a phone's controller socket. Any device on the LAN reaches it, so\nthe same limits as a Play Together guest's (join.rs): sockets per address, and small messages.",
@@ -9898,6 +10844,18 @@
                 "null"
               ]
             }
+          },
+          {
+            "description": "Past the helper's cooldown and the check for work on the PS4 (`helper_send.rs`).",
+            "in": "query",
+            "name": "force",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
           }
         ],
         "requestBody": {
@@ -9944,8 +10902,70 @@
             "description": "Not found"
           },
           "409": {
-            "$ref": "#/components/responses/Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "error": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "running": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
             "description": "Conflict"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "error": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "retry_after_s": {
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Too many requests"
           },
           "500": {
             "$ref": "#/components/responses/Error",
@@ -13402,6 +14422,68 @@
         }
       }
     },
+    "/api/ps4/fs/diff": {
+      "post": {
+        "description": "`POST /api/ps4/fs/diff {addr, src, dest}` — `{src, dest, new:[{path,size}], changed:[{path,\nsize, ps4_size}], only_on_ps4:[{path,size}], same, bytes_to_send, truncated}`. Files are told\napart by their size: one of the same size counts as the same.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiffBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Preview an upload of a folder: files new, changed, only on the PS4, the same",
+        "tags": [
+          "console-files"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "json-unknown"
+        }
+      }
+    },
     "/api/ps4/fs/download": {
       "get": {
         "description": "`GET /api/ps4/fs/download?addr=&path=`: the file's bytes, read from the PS4 with `fs.read`\nas the response streams.",
@@ -14322,6 +15404,278 @@
         }
       }
     },
+    "/api/ps4/health/fix": {
+      "post": {
+        "description": "`POST /api/ps4/health/fix {addr, ids}` — `{results:[{id, ok, fix?, job?, error?}]}`. Scans\nagain first: an id that is no longer found is `not_found`, one with no fix `no_fix`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FixBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "op": {
+                          "type": "string"
+                        },
+                        "title_id": {},
+                        "what": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "results": {}
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "code": {},
+                        "error": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not implemented"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Fix health findings by id (uninstall a broken entry or an orphan update, delete a leftover)",
+        "tags": [
+          "storage"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/health/junk": {
+      "get": {
+        "description": "`GET /api/ps4/health/junk?addr=` — `{findings:[...leftovers], total_bytes}`.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "findings": {
+                      "items": {
+                        "$ref": "#/components/schemas/Finding"
+                      },
+                      "type": "array"
+                    },
+                    "total_bytes": {
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Leftover files from uploads and writes that did not finish, in /data and /data/pkg",
+        "tags": [
+          "storage"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/health/scan": {
+      "get": {
+        "description": "`GET /api/ps4/health/scan?addr=` — `{findings:[{id, kind, severity, title_id?, path?, size?,\nmessage, fix}], checked:{games, game_folders, patches, addons}}`.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "checked": {
+                      "properties": {
+                        "addons": {
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "game_folders": {
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "games": {
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "patches": {
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "findings": {
+                      "items": {
+                        "$ref": "#/components/schemas/Finding"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "A PS4's health: broken home screen entries, games missing from it, updates and add-ons without their game, leftovers",
+        "tags": [
+          "storage"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/ps4/hw/info": {
       "get": {
         "description": "`GET /api/ps4/hw/info?addr=` → `{ok:true, model, cpus, memory, sdk_version, uptime_s}` (each\nnull when the PS4 does not say). A helper from before it: 502 `unsupported`. Not tried on a\nPS4 yet.",
@@ -14631,6 +15985,89 @@
         }
       }
     },
+    "/api/ps4/install/history": {
+      "get": {
+        "description": "`GET /api/ps4/install/history?addr=&limit=` — this PS4's installs, newest first: the\nrunning ones, then the ended ones kept on this computer.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          {
+            "description": "History: at most this many (default 50).",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "addr": {
+                      "type": "string"
+                    },
+                    "runs": {
+                      "items": {
+                        "$ref": "#/components/schemas/Run"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "A PS4's installs step by step (resolve, deliver, install, verify), running ones first, then the ones kept",
+        "tags": [
+          "install"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/ps4/install/preflight": {
       "post": {
         "description": "`POST /api/ps4/install/preflight {addr, paths:[<.pkg on this computer>]}` → `{firmware, free,\nneed, ok, items:[{path, file, package, why?, ok, checks:[{check, state, ...}]}]}`: what stands\nin the way of installing these packages on the PS4, in the order given. Each `check` is\n`package` (it can be read and installed), `space` (`need`, `need_total` for it and the ones\nbefore it, `free` on the internal storage), `firmware` (`required`, `firmware`), `installed`\n(the same version or a newer one is there: `on_ps4`, `installed_version`) and, for an update or\nadd-on, `base_game` (its game is there). `state` is `ok`, `warn` or `unknown` (the PS4 could\nnot be read). Nothing changes on the PS4 or the computer.",
@@ -14809,6 +16246,86 @@
             "required": false
           },
           "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/ps4/install/reach": {
+      "get": {
+        "description": "`GET /api/ps4/install/reach?addr=` — can this PS4 reach the package server?\n`{\"ok\", \"host\", \"port\", \"engine_ok\", \"console\": \"ok\"|\"failed\"|\"not_checked\", \"error\"?}`.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          {
+            "description": "History: at most this many (default 50).",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reach"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Whether the PS4 can reach this computer's package server (checked from both sides)",
+        "tags": [
+          "install"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "struct"
         }
       }
     },
@@ -16439,8 +17956,70 @@
             "description": "Not found"
           },
           "409": {
-            "$ref": "#/components/responses/Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "error": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "running": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
             "description": "Conflict"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "error": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "retry_after_s": {
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Too many requests"
           },
           "500": {
             "$ref": "#/components/responses/Error",
@@ -17562,7 +19141,10 @@
                 "schema": {
                   "properties": {
                     "addr": {},
-                    "captured_at_ms": {},
+                    "captured_at_ms": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
                     "engine_at_ms": {
                       "minimum": 0,
                       "type": "integer"
@@ -17571,14 +19153,23 @@
                       "type": "string"
                     },
                     "frame_age_ms": {},
-                    "frame_at_ms": {},
+                    "frame_at_ms": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
                     "frame_id": {
                       "type": "string"
                     },
-                    "height": {},
+                    "height": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
                     "image_base64": {},
                     "session": {},
-                    "width": {}
+                    "width": {
+                      "minimum": 0,
+                      "type": "integer"
+                    }
                   },
                   "type": "object"
                 }
@@ -20959,6 +22550,144 @@
         }
       }
     },
+    "/api/ps4/unfinished": {
+      "get": {
+        "description": "`GET /api/ps4/unfinished?addr=` — `{jobs:[{job_id, root, files_done, files_total,\nbytes_done, bytes_total, mtime, running, staged, transfer?}]}`, newest first. A helper without\nit: 501 `unsupported`.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "jobs": {
+                      "items": {},
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Uploads this engine started on a PS4 that never finished (kept there 7 days)",
+        "tags": [
+          "transfers"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/unfinished/discard": {
+      "post": {
+        "description": "`POST /api/ps4/unfinished/discard {addr, job_id}` — `{ok:true}`. Not this engine's or gone:\n404 `not_found`; being sent now: 409 `busy`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiscardBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Delete an unfinished upload and its partial files from the PS4",
+        "tags": [
+          "transfers"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/ps4/uninstall": {
       "post": {
         "description": "`POST /api/ps4/uninstall {addr, title_id, what?}` → `{ok:true, title_id}`; 409 `refused`\nwith the PS4's code; not installed: 404 `not_found`.",
@@ -22656,6 +24385,55 @@
         }
       }
     },
+    "/api/settings/backup": {
+      "get": {
+        "description": "`GET /api/settings/backup` — `{format, version, engine, created_at_ms, files:{name: object}}`.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "created_at_ms": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "engine": {},
+                    "files": {},
+                    "format": {},
+                    "version": {
+                      "type": "integer"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "503": {
+            "$ref": "#/components/responses/Error",
+            "description": "Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The engine's settings in one document to keep (not the owner's switches, nothing secret)",
+        "tags": [
+          "engine"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/settings/experimental": {
       "get": {
         "description": "`GET /api/settings/experimental`: the switches.",
@@ -22681,7 +24459,7 @@
         },
         "summary": "The owner's experimental switches (launching games)",
         "tags": [
-          "settings"
+          "engine"
         ],
         "x-ps4upload": {
           "access": "loopback",
@@ -22724,7 +24502,7 @@
         },
         "summary": "Turn experimental features on or off (the owner's; agents cannot)",
         "tags": [
-          "settings"
+          "engine"
         ],
         "x-ps4upload": {
           "access": "loopback",
@@ -22755,7 +24533,7 @@
         },
         "summary": "Minion, the PS4 browser pages: on or off, its PS4, and the address to type",
         "tags": [
-          "settings"
+          "engine"
         ],
         "x-ps4upload": {
           "access": "loopback",
@@ -22802,7 +24580,7 @@
         },
         "summary": "Let a PS4's browser open Minion, or stop it (the owner's; agents cannot)",
         "tags": [
-          "settings"
+          "engine"
         ],
         "x-ps4upload": {
           "access": "loopback",
@@ -22813,6 +24591,64 @@
             "required": false
           },
           "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/settings/restore": {
+      "post": {
+        "description": "`POST /api/settings/restore` (a backup's document) — `{restored:[names], skipped:[{name,\nwhy}], restart:true}`. Each file is migrated as it would be on reading, the one it replaces is\nkept as `<name>.before-restore.bak`, and the engine reads them at its next start.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.settings_store.RestoreBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "restart": {
+                      "type": "boolean"
+                    },
+                    "restored": {},
+                    "skipped": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "503": {
+            "$ref": "#/components/responses/Error",
+            "description": "Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Write a settings backup back (read at the engine's next start)",
+        "tags": [
+          "engine"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
         }
       }
     },
@@ -25009,7 +26845,7 @@
           "mcp"
         ],
         "x-ps4upload": {
-          "access": "loopback",
+          "access": "mcp",
           "response_schema": "none"
         }
       },
@@ -25036,7 +26872,7 @@
           "mcp"
         ],
         "x-ps4upload": {
-          "access": "loopback",
+          "access": "mcp",
           "response_schema": "none"
         }
       },
@@ -25080,7 +26916,7 @@
           "mcp"
         ],
         "x-ps4upload": {
-          "access": "loopback",
+          "access": "mcp",
           "response_schema": "json-unknown"
         }
       }
@@ -25158,6 +26994,10 @@
       "name": "engine"
     },
     {
+      "description": "What happens in the engine, live (Server-Sent Events) and kept for 7 days.",
+      "name": "events"
+    },
+    {
       "description": "Installed games, the running game.",
       "name": "games"
     },
@@ -25173,7 +27013,7 @@
       "name": "install"
     },
     {
-      "description": "Jobs the helper runs on the PS4.",
+      "description": "What runs for a while: transfers, scans, long requests (Prefer: respond-async) and the helper's jobs on the PS4.",
       "name": "jobs"
     },
     {
@@ -25243,15 +27083,15 @@
       "name": "schedules"
     },
     {
-      "name": "settings"
-    },
-    {
       "description": "Network sources (NAS and servers over SMB, FTP, SFTP, WebDAV, NFS): saved, browsed, read from for installs and uploads, and package files renamed where allowed.",
       "name": "sources"
     },
     {
       "description": "What takes space on the PS4, and leftovers to clean up.",
       "name": "storage"
+    },
+    {
+      "name": "strict-local"
     },
     {
       "description": "Uploads from this computer to the PS4.",

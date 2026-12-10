@@ -46,6 +46,8 @@ pub mod console_logs;
 mod console_pad;
 pub mod console_tools;
 pub mod disk_usage;
+pub mod event_journal;
+pub mod events;
 pub mod experimental;
 pub mod fan;
 pub(crate) mod ffmpeg_tool;
@@ -57,7 +59,12 @@ pub mod ftp_fetch;
 pub mod games;
 pub(crate) mod golive_dest;
 pub(crate) mod golive_ffmpeg;
+pub mod health;
+pub mod helper_send;
+pub mod https_serve;
 mod hub_status;
+pub mod install_runs;
+pub mod jobs;
 mod join;
 mod join_chat;
 mod join_comms;
@@ -83,6 +90,7 @@ pub mod net_doctor;
 pub mod nexhen;
 pub mod np_signin;
 mod openapi;
+pub mod ops;
 mod pad_link;
 pub mod path_policy;
 pub mod payload_catalog;
@@ -115,11 +123,13 @@ pub mod saves_usb;
 pub mod scan_jobs;
 pub mod schedules;
 pub mod search;
+pub mod settings_store;
 pub mod sources;
 mod support_api;
 mod together_guard;
 pub mod transfer_controls;
 pub mod transfers;
+pub mod unfinished;
 pub mod update;
 pub mod users_manage;
 mod vpad;
@@ -305,9 +315,47 @@ pub fn port_from_env() -> u16 {
         .unwrap_or(DEFAULT_PORT)
 }
 
-/// A JSON error: `{"error": msg, "reason": reason}`.
+/// A JSON error: `{"error": msg, "reason": reason, "code": reason}` (`code` is the same token as
+/// `reason`, the name newer clients read; `reason` stays for the ones that read it).
 pub fn api_err(code: StatusCode, reason: &str, msg: impl Into<String>) -> Response {
-    (code, Json(json!({ "error": msg.into(), "reason": reason }))).into_response()
+    (
+        code,
+        Json(json!({ "error": msg.into(), "reason": reason, "code": reason })),
+    )
+        .into_response()
+}
+
+/// Every JSON error answer gets `code` beside `reason` (the same token), when it has none: the
+/// routes that build their error bodies themselves included. A `code` already there (the PS4's
+/// own refusal code, `0x80990088`) is left as it is.
+pub(crate) async fn error_code(
+    req: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> Response {
+    let resp = next.run(req).await;
+    let is_json = resp
+        .headers()
+        .get(axum::http::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.starts_with("application/json"));
+    if resp.status().as_u16() < 400 || !is_json {
+        return resp;
+    }
+    let (mut parts, body) = resp.into_parts();
+    let Ok(bytes) = axum::body::to_bytes(body, 1 << 20).await else {
+        return api_err(parts.status, "internal", "the answer could not be read");
+    };
+    let out = match serde_json::from_slice::<serde_json::Value>(&bytes) {
+        Ok(serde_json::Value::Object(mut map)) if !map.contains_key("code") => {
+            if let Some(r) = map.get("reason").cloned() {
+                map.insert("code".into(), r);
+            }
+            serde_json::to_vec(&map).map(Bytes::from).unwrap_or(bytes)
+        }
+        _ => bytes,
+    };
+    parts.headers.remove(axum::http::header::CONTENT_LENGTH);
+    Response::from_parts(parts, axum::body::Body::from(out))
 }
 
 /// A JSON error with a reason chosen by its status: 400 `bad_request`, 404 `not_found`, others
@@ -364,6 +412,8 @@ pub fn router(state: AppState) -> Router {
     room_rp::attach(state.clone());
     let schedules = state.schedules.clone();
     let minion = state.minion.clone();
+    // The routes added in their own blocks below that read the state.
+    let later_state = state.clone();
     let api = Router::new()
         .route("/api/version", get(version))
         .route("/api/openapi.json", get(openapi::serve))
@@ -787,9 +837,114 @@ pub fn router(state: AppState) -> Router {
             "/api/sources/fetch/{id}/cancel",
             post(sources::fetch::cancel),
         );
+    // The event feed and its journal (events.rs, event_journal.rs).
+    event_journal::install(data_dir.as_deref());
+    let api = api
+        .route("/api/events", get(events::events_handler))
+        .route("/api/event-journal", get(event_journal::journal_handler));
+    // Long requests in the background, and one list of what runs (ops.rs, jobs.rs).
+    let api = api
+        .route("/api/ops", get(ops::list))
+        .route("/api/ops/{id}", get(ops::get_op))
+        .route("/api/ops/{id}/cancel", post(ops::cancel))
+        .route(
+            "/api/jobs",
+            get({
+                let st = later_state.clone();
+                move |q| jobs::list(State(st), q)
+            }),
+        );
+    // Installs step by step: the reach check and each PS4's history (install_runs.rs).
+    let api = api
+        .route(
+            "/api/ps4/install/reach",
+            get({
+                let st = later_state.clone();
+                move |q| install_runs::reach_route(State(st), q)
+            }),
+        )
+        .route(
+            "/api/ps4/install/history",
+            get({
+                let st = later_state.clone();
+                move |q| install_runs::history_route(State(st), q)
+            }),
+        );
+    // One helper method, called as it is (helper_send.rs).
+    let api = api.route(
+        "/api/mgmt/call",
+        post({
+            let st = later_state.clone();
+            move |b| helper_send::call(State(st), b)
+        }),
+    );
+    // A PS4's health, unfinished uploads, and an upload's preview (health.rs, unfinished.rs).
+    let api = api
+        .route(
+            "/api/ps4/health/scan",
+            get({
+                let st = later_state.clone();
+                move |q| health::scan(State(st), q)
+            }),
+        )
+        .route(
+            "/api/ps4/health/junk",
+            get({
+                let st = later_state.clone();
+                move |q| health::junk(State(st), q)
+            }),
+        )
+        .route(
+            "/api/ps4/health/fix",
+            post({
+                let st = later_state.clone();
+                move |b| health::fix(State(st), b)
+            }),
+        )
+        .route(
+            "/api/ps4/unfinished",
+            get({
+                let st = later_state.clone();
+                move |q| unfinished::list(State(st), q)
+            }),
+        )
+        .route(
+            "/api/ps4/unfinished/discard",
+            post({
+                let st = later_state.clone();
+                move |b| unfinished::discard(State(st), b)
+            }),
+        )
+        .route(
+            "/api/ps4/fs/diff",
+            post({
+                let st = later_state.clone();
+                move |b| unfinished::diff_route(State(st), b)
+            }),
+        );
+    // The settings files in one document, and back (settings_store.rs).
+    let api = api
+        .route(
+            "/api/settings/backup",
+            get({
+                let st = later_state.clone();
+                move || settings_store::backup(State(st))
+            }),
+        )
+        .route(
+            "/api/settings/restore",
+            post({
+                let st = later_state.clone();
+                move |b| settings_store::restore(State(st), b)
+            }),
+        );
     // Every change through the API goes in the audit log, whoever asked (audit.rs).
     audit::install(data_dir.as_deref());
     let api = api.layer(axum::middleware::from_fn(audit::record));
+    // Every JSON error gets `code` beside `reason`.
+    let api = api.layer(axum::middleware::from_fn(error_code));
+    // `Prefer: respond-async` on any POST: outside the audit log, so it records the real answer.
+    let api = api.layer(axum::middleware::from_fn(ops::respond_async));
     // The queue's items call the API as it stands here (attached once, by the first router).
     queue.attach(api.clone(), transfers);
     schedules.attach(api.clone());
@@ -852,6 +1007,8 @@ pub async fn serve_with(
     // The engine's own timers: automatic save backups.
     state.saves_auto.start(state.clone());
     state.schedules.start(state.clone());
+    // The event feed's watcher: transfers, the queue and folder scans (events.rs).
+    events::start_watcher(state.clone());
     let minion = state.minion.clone();
     if let Ok(a) = listener.local_addr() {
         minion.set_main_addr(a);
@@ -869,7 +1026,17 @@ pub async fn serve_with(
         play_app::set_listen(at);
         play_discovery::start(at, cfg.allow.to_vec());
     }
+    let data_dir = state.data_dir.clone();
     let app = app(state, &cfg);
+    // The same app over HTTPS too, when turned on (https_serve.rs).
+    if let Ok(local) = listener.local_addr() {
+        if let Some(port) = https_serve::wanted(local.port()) {
+            match https_serve::start(app.clone(), data_dir, local.ip(), port).await {
+                Ok(_) => {}
+                Err(e) => ps4upload_core::clog!(Warn, "net", "no HTTPS: {e}"),
+            }
+        }
+    }
     // Minion on from an earlier run: its pages' own listener, when the engine has none on the
     // network (minion module).
     minion.apply().await;
@@ -1030,6 +1197,8 @@ async fn ps4_status(State(st): State<AppState>, Query(q): Query<AddrQuery>) -> R
         Ok(s) => {
             // A newly started helper: a saved fan setting is sent again (the PS4 forgets it).
             fan::reapply(&st, &addr, s.instance_id);
+            // The helper's log into the engine's (helper_send.rs).
+            helper_send::mirror(&st, &addr);
             Json(status_json(&s)).into_response()
         }
         Err(e) => ava1_err(&e),
@@ -1158,6 +1327,9 @@ async fn fs_list(State(st): State<AppState>, Query(q): Query<ListQuery>) -> Resp
 struct SendQuery {
     host: Option<String>,
     port: Option<u16>,
+    /// Past the helper's cooldown and the check for work on the PS4 (`helper_send.rs`).
+    #[serde(default)]
+    force: Option<String>,
 }
 
 /// The `node.shutdown` the payload send uses to stop a running helper (on its own thread).
@@ -1221,6 +1393,10 @@ async fn payload_send(
     let Some(_slot) = st.sending.take(&host) else {
         return payloads::busy();
     };
+    let force = matches!(q.force.as_deref(), Some("1" | "true" | "yes"));
+    if let Err(r) = helper_send::check(&st, &host, &image, force).await {
+        return *r;
+    }
     let shutdown = shutdown_hook(st.client.clone());
     let mut stamp = stamp_with(st.client.clone());
     let lc = st.lifecycle.clone();
@@ -1230,6 +1406,7 @@ async fn payload_send(
     })
     .await;
     if let Ok(Ok(sent)) = &r {
+        helper_send::after_send(&st, &host2, sent.helper);
         if sent.helper {
             nexhen::refresh_autoload_copy(st.client.clone(), host2, image2);
         }
@@ -1321,6 +1498,12 @@ settings (environment):
   PS4UPLOAD_BIND         the address to listen on (127.0.0.1; 0.0.0.0 for every interface)
   PS4UPLOAD_ALLOW_IP     other computers that may use it: addresses or ranges, comma-separated
                          (192.168.1.0/24). The engine has no password: a network you trust only.
+  PS4UPLOAD_TRUSTED_PROXY  reverse proxies whose X-Forwarded-For is believed (addresses or
+                         ranges); the address behind them is then what PS4UPLOAD_ALLOW_IP checks
+  PS4UPLOAD_HTTPS        1: also serve over HTTPS with a self-signed certificate (port + 2)
+  PS4UPLOAD_HTTPS_PORT   the HTTPS port (turns HTTPS on)
+  PS4UPLOAD_HELPER_COOLDOWN_S  seconds between two helper sends to one PS4 (120)
+  PS4UPLOAD_HELPER_LOG_MIRROR  0: do not copy the helper's log into the engine's
   PS4UPLOAD_BASE_URL     a path to answer under (/ps4), behind a reverse proxy
   PS4UPLOAD_DATA_DIR     the data folder
   PS4UPLOAD_HELPER_ELF   the helper to send (ps4upload.elf)

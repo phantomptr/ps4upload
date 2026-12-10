@@ -406,6 +406,24 @@ fn handle_text(method: u16, body: &[u8], state: &Mutex<NodeState>) -> Option<Rpc
                 }
             }
         }
+        // A real connect from this computer, as the helper's would be from the PS4.
+        gen::METHOD_NET_REACH => {
+            let host = b["host"].as_str().unwrap_or("");
+            let port: u16 = b["port"].as_str().and_then(|p| p.parse().ok()).unwrap_or(0);
+            match format!("{host}:{port}").parse::<std::net::SocketAddr>() {
+                Err(_) => text(json!({ "ok": false, "err": "bad_address" })),
+                Ok(sa) => match std::net::TcpStream::connect_timeout(
+                    &sa,
+                    std::time::Duration::from_millis(1500),
+                ) {
+                    Ok(_) => text(json!({ "ok": true, "ms": 1 })),
+                    Err(e) => text(json!({
+                        "ok": false, "timed_out": false, "errno": e.raw_os_error().unwrap_or(0),
+                        "err": "connect failed", "ms": 1
+                    })),
+                },
+            }
+        }
         gen::METHOD_NET_PORTS => text(json!({
             "ok": true,
             "ports": [{ "port": 21, "proto": "tcp" }, { "port": 2121, "proto": "tcp" }, { "port": 9130, "proto": "tcp" }, { "port": 9131, "proto": "udp" }],

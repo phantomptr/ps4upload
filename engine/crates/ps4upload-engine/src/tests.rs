@@ -1536,7 +1536,16 @@ async fn pairing_by_code_through_the_api() {
         (400, Some("bad_request")),
         "{v}"
     );
-    let shown = node.ctx.code_for_test(&stranger.public_key()).unwrap();
+    // The client hears "not paired" a moment before the node lists the session with its code.
+    let mut shown = None;
+    for _ in 0..200 {
+        shown = node.ctx.code_for_test(&stranger.public_key());
+        if shown.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    let shown = shown.expect("the code on the TV");
     let (code, v) = req(
         a,
         "POST",
@@ -2122,9 +2131,16 @@ async fn remote_play_ws_refuses_other_sites() {
     let text = String::from_utf8_lossy(&out[..n]);
     assert!(text.starts_with("HTTP/1.1 403"), "{text}");
 }
+mod access;
 mod cheat_repos;
+mod events;
+mod health;
+mod helper_send;
+mod install_runs;
 mod link;
+mod ops;
 mod payload_catalog;
+mod settings;
 mod sources;
 mod storage;
 

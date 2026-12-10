@@ -227,9 +227,24 @@ struct Built {
     response_source: &'static str,
 }
 
-/// Who may call a route. Every route of this engine sits behind the same guard (`net::guard`):
-/// this computer, and the addresses in PS4UPLOAD_ALLOW_IP.
-fn access_of(_route: &Route, analysis: &Analysis) -> &'static str {
+/// Who may call a route (`x-ps4upload.access`):
+/// - `loopback`: the guard every route sits behind (`net::guard`): this computer, the addresses in
+///   PS4UPLOAD_ALLOW_IP (behind a proxy in PS4UPLOAD_TRUSTED_PROXY, the address it forwards for),
+///   with the browser origin and host checks.
+/// - `strict-local`: this computer only, whatever PS4UPLOAD_ALLOW_IP says (`net::STRICT_LOCAL`,
+///   named in api/overrides.json; a test in the engine keeps the two lists the same).
+/// - `host-checked`: a route that checks the name it was reached by itself.
+/// - `lan-open`: served to the local network on purpose (the PS4's package downloads, Minion's
+///   pages), each with its own gate.
+/// - `mcp`: the MCP endpoint, behind the guard and the owner's switch for what agents may do.
+fn access_of(route: &Route, analysis: &Analysis) -> &'static str {
+    let path = route.path.as_str();
+    if path == "/mcp" {
+        return "mcp";
+    }
+    if path.starts_with("/pkg-host/") || path == "/minion" || path.starts_with("/minion/") {
+        return "lan-open";
+    }
     match (analysis.checks_peer, analysis.checks_host) {
         (true, _) => "strict-local",
         (false, true) => "host-checked",
@@ -748,6 +763,11 @@ pub fn generate(crates: &Path) -> Result<Generated, String> {
                                 not_paired, unsupported, busy, bad_request, not_found, \
                                 unreachable, and a few more precise ones (exists, cross_device, \
                                 not_allowed, refused, wrong_console).",
+            },
+            "code": {
+                "type": "string",
+                "description": "The same token as reason, for clients that read code. On a PS4's \
+                                own refusal it is the PS4's code (0x80990088), as it always was.",
             },
         },
         "required": ["error"],

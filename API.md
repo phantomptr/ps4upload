@@ -11,9 +11,34 @@ reverse proxy on your own domain, list that domain there; `X-Forwarded-Host` cou
 proxy whose address is in `PS4UPLOAD_ALLOW_IP` (list `127.0.0.1` for a proxy on the same
 computer). `PS4UPLOAD_BASE_URL=/ps4` puts every route below `/ps4`. The Docker
 web UI image also serves the app at `/` (README, "Docker / web UI"). JSON in and out unless noted. Errors: HTTP 4xx/5xx with `{"error": "<plain message>",
-"reason": "<token>"}`. `reason` tokens the app acts on: `helper_not_running`, `not_paired`,
+"reason": "<token>", "code": "<token>"}` (`code` is the same token as `reason`, for clients that
+read `code`; on a PS4's own refusal `code` is the PS4's code, `0x80990088`, as it always was). `reason` tokens the app acts on: `helper_not_running`, `not_paired`,
 `unsupported` (HTTP 501: the helper doesn't have it), `busy`, `bad_request`, `not_found`,
 `unreachable`. `addr` is the PS4's IP or host name.
+
+## Who may call what, behind a proxy, over HTTPS
+
+Each route's `x-ps4upload.access` in the OpenAPI document says who may call it:
+
+| Access | Who |
+|---|---|
+| `loopback` | This computer, and the addresses in `PS4UPLOAD_ALLOW_IP`, with the browser origin and host checks above. Most routes. |
+| `strict-local` | This computer only, whatever `PS4UPLOAD_ALLOW_IP` allows (403 `local_only`): `POST /api/mgmt/call`. |
+| `host-checked` | A route that checks the name it was reached by itself. |
+| `lan-open` | Served to the local network on purpose, each with its own gate: the PS4's package downloads (port 19124) and Minion's pages. |
+| `mcp` | The MCP endpoint `/mcp`: the same guard, and the owner's switch for what AI assistants may do. |
+
+Behind a reverse proxy, set `PS4UPLOAD_TRUSTED_PROXY` to the proxy's address (or range). Its
+`X-Forwarded-For` is then believed: the address it forwards for is what `PS4UPLOAD_ALLOW_IP` and
+`strict-local` check. Without the setting the header is ignored (anyone could write it), and a
+proxy on this computer counts as this computer.
+
+`PS4UPLOAD_HTTPS=1` also serves everything over HTTPS, on the engine's port + 2 (`19125`; + 1 is
+the package server), or on `PS4UPLOAD_HTTPS_PORT` (which also turns it on). The engine makes a
+self-signed certificate for this computer's names and addresses in `<data>/https/` (made again when
+an address is new or the certificate is near its end, after 800 days at most). The browser warns
+once; the certificate's SHA-256 fingerprint is in the engine log, to check it is this engine's. The
+private key never leaves that folder. Plain HTTP stays on as before.
 
 ## The API described for machines
 
@@ -72,6 +97,32 @@ but not to port 9021 (the ELF loader takes ELF files only): 400 `bad_request`. `
 when left out, or any 1-65535 (GoldHEN's own loader is 9090, where every payload shares one
 process). One send at a time per PS4, the helper's `POST /api/payload/send` included. Not tested
 on a PS4 yet with payloads other than the helper.
+
+### The gate before every send, the helper's log, and the raw helper call
+
+Every send (`POST /api/payload/send`, `POST /api/ps4/payloads/send`) goes through one gate:
+
+1. One send per PS4 at a time: 409 `busy`.
+2. The helper again to the same PS4 within 2 minutes of the last one, while that one answers
+   there: 429 `cooldown` with `retry_after_s` (and a `Retry-After` header). A helper that just
+   started needs that long to settle. One that never came up (a wrong loader port, say) is no
+   reason to wait. `PS4UPLOAD_HELPER_COOLDOWN_S` changes the wait.
+3. The helper while an upload, a queue item, an install or a folder scan runs on that PS4: 409
+   `console_busy` with `"running":["upload"\|"queue"\|"install"\|"scan"]`. A new helper would
+   cut them off.
+
+`force` (`?force=1` on `/api/payload/send`, `"force":true` in the body of
+`/api/ps4/payloads/send`) passes 2 and 3, never 1. Other payloads only go through 1: they do not
+replace the helper.
+
+After a helper is sent, and whenever `GET /api/ps4/status` reaches one, the engine copies what the
+helper writes to its log (`/data/ps4upload/stderr.log`) into the engine's log every 10 seconds, as
+`helper` lines (`GET /api/logs/recent`). Only new lines; it stops by itself when the helper stops
+answering. `PS4UPLOAD_HELPER_LOG_MIRROR=0` turns it off.
+
+| Route | Answer |
+|---|---|
+| `POST /api/mgmt/call` `{"addr","method":400\|"pkg.install","body"?: {...}\|"text","body_b64"?,"timeout_ms"?: 30000}` | `{"ok":true,"method":400,"name":"pkg.install","json"?,"text"?,"b64"}`: one helper method called as it is (for diagnosis, and for what the API has no route for yet). `json` is the answer when it is JSON, `text` when it is other text, `b64` always. The helper's own checks still apply; its errors come back as for any route (`unsupported` for a method it does not have). Names: the methods in `protocol/ps4upload-ava1/MGMT_METHODS.md` |
 
 ### Payload catalog, sources, updates and rollback
 
@@ -627,10 +678,12 @@ hours, and none survive an engine restart. Not tried on a PS4 yet.
 |---|---|
 | `POST /api/ps4/install/preflight` `{"addr","paths":["<.pkg on this computer>",…]}` | `{"firmware","free","need","ok","items":[{"path","file","package","why"?,"ok","checks":[{"check","state",…}]}]}`: checks before installing, nothing changes |
 | `GET /api/ps4/install/probe?addr=` | `{"ok":true,"available":bool,"why"}`: the PS4's background installer can be used |
-| `POST /api/ps4/install` `{"addr","path":"/data/pkg/x.pkg"}` | `{"ok":true,"task":n,"content_id","title_id","type":"PS4GD"\|"PS4AC"\|"PS4AL"\|"PS4DP","size","patch"}`; the PS4 says no: 409 `refused`, `x-ps4-code` (0x80990088: already installed) |
+| `POST /api/ps4/install` `{"addr","path":"/data/pkg/x.pkg"}` | `{"ok":true,"task":n,"content_id","title_id","type":"PS4GD"\|"PS4AC"\|"PS4AL"\|"PS4DP","size","patch","install_id"}`; the PS4 says no: 409 `refused`, `x-ps4-code` (0x80990088: already installed) |
 | `GET /api/ps4/install/status?addr=&task=` | `{"ok":true,"task","transferred","length","error":"0x00000000","rest_sec","preparing","local_copy"}`: done when `transferred` = `length` |
 
-| `POST /api/ps4/install/stream` `{"addr","src":"<.pkg on this computer>"}` | **Stream & install**: `{"ok":true,"task","content_id","title_id","type","size","patch","url"}`; follow it with `install/status` |
+| `POST /api/ps4/install/stream` `{"addr","src":"<.pkg on this computer>"}` | **Stream & install**: `{"ok":true,"task","content_id","title_id","type","size","patch","url","install_id"}`; follow it with `install/status`. The PS4 cannot reach this computer (the reach check below): 502 `console_cannot_reach` |
+| `GET /api/ps4/install/reach?addr=` | `{"ok","host","port","engine_ok","console":"ok"\|"failed"\|"not_checked","console_ms"?,"error"?}`: can the PS4 reach this computer's package server? |
+| `GET /api/ps4/install/history?addr=&limit=50` | `{"addr","runs":[{"id","addr","source","src","state","phase","phases":[{"name","state","started_at_ms","ended_at_ms"?,"message"?}],"content_id","title_id","kind","size","patch","task","url"?,"reach"?,"verified"?,"reason"?,"error"?,"ps4_code"?,"started_at_ms","finished_at_ms"?}]}`: this PS4's installs, running ones first, then the ended ones kept, newest first |
 | `POST /api/ps4/uninstall` `{"addr","title_id","what"?: "game"\|"patch"}` | `{"ok":true,"title_id"}`; not installed: 404 `not_found` |
 | `POST /api/ps4/install/cancel` `{"addr","task"}` | `{"ok":true,"task","unregistered":bool}`: stops an install the PS4 accepted and takes it off its download list (`unregistered` false: stopped but maybe still listed). The helper knows only the installs it started since it last started: 404 `not_found`; a PS4 without the call: 501 `unsupported`; the PS4 says no: 409 `refused`. The calls (`sceBgftServiceDownloadStopTask`, then `sceBgftServiceIntDownloadUnregisterTask`, each taking the 32-bit task id) are as the OpenOrbis toolchain's `include/orbis/Bgft.h` declares them and PS4 package installers call them. Not tried on a PS4 yet |
 
@@ -655,6 +708,29 @@ the network from a second listener (port **19124**, started on the first stream 
 itself stays on loopback). It answers only `/pkg-host/<random token>/<name>.pkg` for files
 registered this way, with Range; the PS4's installer downloads from it. Checked on a PS4 Pro
 (9.00): a 4.97 GB game from a network share installed in 81 s.
+
+**Installs step by step.** Every install the engine starts (`install`, `install/stream`, from a
+link too) goes through four steps, each sent as an `install` event on `GET /api/events`:
+
+1. `resolve`: what the package is (its header: title, type, size).
+2. `deliver`: the PS4 can get it. For a stream install the engine starts its package server,
+   connects to it at the address it will give the PS4, then asks the helper to connect to it from
+   the PS4 (the reach check). When the PS4 cannot, the install stops here with 502
+   `console_cannot_reach` and the reason (a firewall on this computer, usually), before the PS4's
+   installer is given a link it would wait on. A helper that cannot do the check never stops an
+   install (`console` is `not_checked`). `skipped` for a package already on the PS4 or a link.
+3. `install`: the PS4's installer has it, until all of it is in.
+4. `verify`: its folder is there afterwards (`/user/app/<title>`, `/user/patch/<title>` for an
+   update, `/user/addcont/<title>` for an add-on). When it is not, the run fails with
+   `not_verified`.
+
+A run ends `done` or `failed` (`reason`: the route's token, `install_failed` with `ps4_code`,
+`install_lost`, `not_verified`). Ended runs are kept per PS4 in
+`<data>/install-history/<console>.jsonl` (1 MB at most, newest kept). A stream install the PS4 has
+not asked for after a minute gets a `notification` event (`install_not_fetched`). The answers of
+`install` and `install/stream` are the same as before, with `install_id` added. The links the PS4
+is given are short enough as they are, so there is no short link. The reach check from the PS4 is
+new in the helper: not tried on a PS4 yet.
 
 `POST /api/ps4/install` takes a package already on the PS4 (upload it first). The PS4's own installer copies and
 installs it; the helper only starts the task and reads its progress. Checked on a PS4 Pro (9.00):
@@ -780,6 +856,45 @@ strictly inside `/data` (or `/user/data`) that the helper's own rules allow, nev
 `/data/ps4upload`: so never `/system*`, `/user/app`, `/user/patch`, `/user/addcont` or save data.
 Every path is checked again whoever asks. Not tried on a PS4 yet.
 
+## Health
+
+What is broken or left over among a PS4's games, and the fixes that can be made from here.
+
+| Route | Answer |
+|---|---|
+| `GET /api/ps4/health/scan?addr=` | `{"findings":[{"id","kind","severity":"warn"\|"info","title_id"?,"path"?,"size"?,"message","fix":"uninstall"\|"uninstall_patch"\|"delete"\|null}],"checked":{"games","game_folders","patches","addons"}}`. Read only |
+| `GET /api/ps4/health/junk?addr=` | `{"findings":[...leftovers],"total_bytes"}`: a quick look at `/data` and `/data/pkg` only (the cleanup scan walks all of `/data`) |
+| `POST /api/ps4/health/fix` `{"addr","ids":["leftover:/data/pkg/a.pkg.ava-part",...]}` | `{"results":[{"id","ok","fix"?,"job"?,"error"?}]}`: scans again, then fixes each finding named. `error`: `not_found` (no longer there), `no_fix`, `refused` (the PS4 said no), `not_allowed` |
+
+What a scan finds:
+
+- `broken_entry`: a game on the home screen whose folder is on none of the PS4's drives (it will
+  not start). Fix `uninstall`: the PS4's own uninstall takes the entry away.
+- `missing_from_home`: a game folder the home screen does not list (after Rebuild Database). No fix
+  from here; reinstalling puts it back.
+- `orphan_patch`: an update in `/user/patch` for a game that is not installed. Fix
+  `uninstall_patch`: the PS4's own uninstall of the update only.
+- `orphan_addcont`: add-ons for a game that is not installed. No fix: the PS4 keeps them for when
+  the game comes back.
+- `leftover`: an upload that never finished (`.ava-part`) or a write that was cut off
+  (`.ps4upload.tmp`) in `/data` or `/data/pkg`. Fix `delete` (a delete job, `/api/ps4/jobs`), with
+  the same rules as Cleanup's delete.
+
+Not tried on a PS4 yet.
+
+## Unfinished uploads, and an upload's preview
+
+The helper keeps an upload that did not finish for 7 days, so it can go on later from where it
+stopped. These routes list and remove them.
+
+| Route | Answer |
+|---|---|
+| `GET /api/ps4/unfinished?addr=` | `{"jobs":[{"job_id","root","files_done","files_total","bytes_done","bytes_total","mtime","running","staged","transfer":{"id","src","state"}\|null}]}`, newest first: this engine's unfinished uploads on that PS4. `transfer` is this engine's transfer for it, when it still has one (`POST /api/transfers/{id}/retry` goes on with it; so does a new transfer given the same `job_id`) |
+| `POST /api/ps4/unfinished/discard` `{"addr","job_id"}` | `{"ok":true}`: deletes it on the PS4 with its partial files. Not this engine's, or gone: 404 `not_found`; being sent now: 409 `busy` |
+| `POST /api/ps4/fs/diff` `{"addr","src":"<folder on this computer>","dest":"/data/games/X"}` | `{"src","dest","new":[{"path","size"}],"changed":[{"path","size","ps4_size"}],"only_on_ps4":[{"path","size"}],"same","bytes_to_send","truncated"}`: what uploading the folder's contents into `dest` would do. Files are compared by size. Read only on both sides; 50,000 files at most on each (`truncated`) |
+
+Copying from one PS4 to another directly is not in this version.
+
 ## Network sources (NAS and servers)
 
 | Route | Answer |
@@ -867,6 +982,55 @@ memory (the last 2000) and in `<data>/audit.jsonl`.
 | Route | Answer |
 |---|---|
 | `GET /api/audit?limit=` | `{"entries":[{"at_ms","method","path","addr"?,"via":"app"\|"mcp"\|"queue"\|"schedule","status","ms"}]}`, newest first |
+
+## Settings files, and their backup
+
+The engine keeps its settings as JSON files in its data folder: `transfer-settings.json`,
+`fan-threshold.json`, `save-auto-backup.json`, `collection.json`, `experimental.json`,
+`agent-access.json` and `minion.json`. Each carries `"schema_version"`. When a newer engine reads an
+older file it brings it up to date step by step (the steps are only ever added to, never changed),
+keeps the file as it was in `<name>.v<N>.bak` (made once), and writes the new one back. Every write
+goes to a temporary file that is flushed and then renamed over the old one, so a crash or a full
+disk never leaves half a file. An older engine reads these files as before (the version is one more
+field to it); `experimental.json`, `agent-access.json` and `minion.json` read by an engine from
+before this change fall back to their defaults (off, full access, off).
+
+| Route | Answer |
+|---|---|
+| `GET /api/settings/backup` | `{"format":"ps4upload-settings","version":1,"engine","created_at_ms","files":{"transfer-settings.json":{...},"fan-threshold.json":{...},"save-auto-backup.json":{...},"collection.json":{...}}}`: the files there are. Never the owner's switches (what AI assistants may do, experimental features, Minion) and nothing secret (saved sources, stream keys). No data folder: 503 |
+| `POST /api/settings/restore` (a backup's document) | `{"restored":[names],"skipped":[{"name","why"}],"restart":true}`: writes each file back, brought up to date as on reading, and keeps the one it replaces as `<name>.before-restore.bak`. `why`: `not_restorable` (not one of the files above), `not_an_object`, `from_a_newer_engine`. The engine reads them at its next start: restart it (close and open the app) right after. Not a backup document: 400 `bad_request` |
+
+## Events (live) and the event journal
+
+Instead of asking again and again, a client can listen. `GET /api/events` is a stream of
+Server-Sent Events (`text/event-stream`). Each event has a number (`id:`) and a name (`event:`):
+
+| Event | Data |
+|---|---|
+| `transfers` | one transfer as `GET /api/transfers` shows it, when its state or figures change |
+| `queue` | one queue item as `GET /api/queue` shows it |
+| `jobs` | a folder scan (disk usage, cleanup): `{"id","kind","addr","path","state","files","bytes",...}` |
+| `install` | an install's step: `{"phase","addr","ok","message",...}` |
+| `op` | a long request answered with an `op_id` (below): `{"op_id","state",...}` |
+| `notification` | a notice, such as a scheduled task that ended: `{"level","code","console","message"}` |
+| `audit` | a change made through the API, as `GET /api/audit` lists it |
+| `resync` | `{"resync":true,"dropped":n}`: events were lost for this client; fetch the lists again |
+
+The engine keeps the last 1000 events. A client that reconnects with the `Last-Event-ID` header
+(or `?last_event_id=`) gets the events after that number first, then live ones. When some of them
+are gone, or the number is from before the engine restarted, it gets `resync` first. Without
+`Last-Event-ID` the stream starts with what happens next. A transfer or queue item that ticks
+often keeps only its newest event in those 1000, so the ticks never push other events out.
+
+The event journal keeps what happened on this computer: transfers, queue items and scans that
+started or ended, installs, scheduled tasks, notices and changes made through the API (not the
+progress ticks). One file per day in `<data>/events/` (`events-YYYYMMDD.jsonl`, UTC), kept 7 days
+and 32 MB at most, oldest first out.
+
+| Route | Answer |
+|---|---|
+| `GET /api/events` | the event stream (above) |
+| `GET /api/event-journal?since=&until=&kinds=&since_seq=&limit=` | `{"enabled":true,"lines":[{"seq","ts","kind","level","code","console"?,"msg","id"?}],"last_seq"}`, oldest first. `since`/`until` are ms since 1970 (default: the last 24 hours); `kinds` is a comma list (`transfers,install`); `since_seq` keeps only lines numbered after it; `limit` keeps the newest (default and at most 5000). Without a data folder: `"enabled":false` and no lines. |
 
 ## This computer (Files' second pane)
 
@@ -1010,6 +1174,30 @@ folder.
 |---|---|
 | `GET /api/ps4/jobs?addr=` | `{"jobs":[{"id","kind","state","done","total","error"}]}` |
 | `POST /api/ps4/jobs/{id}/cancel?addr=` | `{"ok":true}` |
+
+## Long requests in the background, and one list of jobs
+
+Any `POST` under `/api/` can run in the background: send the header `Prefer: respond-async`.
+The engine answers at once `202 {"op_id":"op-..."}` with `Location: /api/ops/<op_id>` and
+`Preference-Applied: respond-async`, then runs the request as usual. Its answer is kept an hour
+(at most 256 operations; the oldest finished go first). Without the header nothing changes. An
+unknown route still answers 404 itself. Each start and end is also an `op` event on
+`GET /api/events`.
+
+| Route | Answer |
+|---|---|
+| `GET /api/ops/{id}` | `{"id","op_id","status":"running"\|"done","http_status"?,"method","path","started_at_ms","finished_at_ms"?,"body"?}`: `body` is the answer the request would have given (its JSON, or its text) |
+| `GET /api/ops?limit=` | `{"ops":[...]}`, newest first, without `body` |
+| `POST /api/ops/{id}/cancel` | `{"cancelled":true,"abandoned":true,"message"}`: the engine stops waiting; what the PS4 was already doing may still finish there. Already done: `{"cancelled":false,"status":"done"}` |
+| `GET /api/jobs?since_seq=&addr=` | `{"jobs":[{"id","source","kind","addr","state","done","total","error","seq","detail"?}],"last_seq","helper_error"}` |
+
+`GET /api/jobs` is one list of what runs for a while: transfers (`transfer:<id>`, `done`/`total`
+in bytes), folder scans (`scan:<id>`), long requests (`op-...`) and, with `addr`, the helper's own
+jobs on that PS4 (`helper:<id>`). `seq` is the number of the row's newest event on
+`GET /api/events`. Pass the answer's `last_seq` as `since_seq` next time to get only the rows that
+changed since (rows with no event yet, and the helper's jobs, are always in). When the helper
+cannot be reached, `helper_error` says why (`{"reason","error"}`) and the other rows are still
+there.
 
 ## Bug report
 

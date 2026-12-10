@@ -105,6 +105,13 @@ tokio-tungstenite = { version = "0.30", default-features = false, features = ["c
 if-addrs = "0.15"
 # Guests' names compared the way people read them (join_names.rs).
 unicode-normalization = "0.1.25"
+# Optional HTTPS for the web UI (https_serve.rs): a self-signed certificate made by rcgen on ring
+# (already in the tree through rustls), served through hyper-util (already in the tree through
+# axum). The same versions and features as ps5upload's engine.
+hyper = { version = "1", default-features = false }
+# The certificate's dates (https_serve.rs); already in the tree through rcgen.
+time = { version = "0.3", default-features = false, features = ["std"] }
+hyper-util = { version = "0.1", default-features = false, features = ["server", "server-auto", "tokio", "service", "http1"] }
 # The web UI (feature `webui`): the client's files baked into the binary, and their types.
 rust-embed = { version = "8", optional = true }
 mime_guess = { version = "2", optional = true }

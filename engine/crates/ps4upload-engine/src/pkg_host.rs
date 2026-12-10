@@ -109,6 +109,8 @@ struct Entry {
     src: Src,
     size: u64,
     last: Instant,
+    /// Requests the PS4 made for it.
+    fetches: u64,
 }
 
 #[derive(Default)]
@@ -137,6 +139,7 @@ impl PkgHost {
                 src,
                 size,
                 last: Instant::now(),
+                fetches: 0,
             },
         );
         token
@@ -159,7 +162,13 @@ impl PkgHost {
             return None;
         }
         v.last = Instant::now();
+        v.fetches += 1;
         Some((v.src.clone(), v.size))
+    }
+
+    /// How many requests were made for `token` (`None`: no such registration).
+    pub fn fetches(&self, token: &str) -> Option<u64> {
+        self.entries.lock().unwrap().get(token).map(|v| v.fetches)
     }
 
     /// Starts the network listener once (on [`LAN_PORT`], or any free port when that is taken)
@@ -383,9 +392,42 @@ pub async fn install_stream(State(st): State<AppState>, Json(b): Json<StreamBody
             "src is the .pkg on this computer",
         );
     };
-    if crate::link::is_link(&src) {
-        return install_link(&st, addr, src.trim()).await;
+    // Its steps and end are kept (install_runs.rs).
+    let source = if crate::link::is_link(&src) {
+        "link"
+    } else if crate::sources::path::is_remote(src.trim()) {
+        "remote"
+    } else {
+        "stream"
+    };
+    let run = crate::install_runs::RunHandle::begin(&st, &addr, source, src.trim());
+    let r = if source == "link" {
+        install_link(&st, addr, src.trim(), &run).await
+    } else {
+        stream_steps(&st, addr, src, &run).await
+    };
+    if r.status() != StatusCode::OK {
+        return run.fail_from(r).await;
     }
+    let bytes = axum::body::to_bytes(r.into_body(), 64 << 10)
+        .await
+        .unwrap_or_default();
+    let mut v: serde_json::Value = serde_json::from_slice(&bytes).unwrap_or_default();
+    crate::install_runs::started(&st, &run, &v);
+    if let Some(o) = v.as_object_mut() {
+        o.insert("install_id".into(), json!(run.id()));
+    }
+    Json(v).into_response()
+}
+
+/// A stream install from this computer or a saved source: resolve, deliver (with the reach
+/// check), then the PS4's installer.
+async fn stream_steps(
+    st: &AppState,
+    addr: String,
+    src: String,
+    run: &crate::install_runs::RunHandle,
+) -> Response {
     let (source, info, size) = if crate::sources::path::is_remote(src.trim()) {
         match read_remote_info(src.trim()).await {
             Ok(v) => v,
@@ -418,6 +460,14 @@ pub async fn install_stream(State(st): State<AppState>, Json(b): Json<StreamBody
             ),
         );
     }
+    run.update(|r| {
+        r.content_id = Some(info.content_id.clone());
+        r.title_id = Some(info.title_id.clone());
+        r.kind = Some(ty.to_string());
+        r.size = Some(size);
+        r.patch = info.patch;
+    });
+    run.phase("deliver");
     let ip = match lan_ip_for(&addr) {
         Ok(ip) => ip,
         Err(e) => {
@@ -438,6 +488,18 @@ pub async fn install_stream(State(st): State<AppState>, Json(b): Json<StreamBody
             )
         }
     };
+    let reach = crate::install_runs::check_reach(st, &addr, ip, port).await;
+    run.update(|r| r.reach = serde_json::to_value(&reach).ok());
+    if !reach.passable() {
+        return api_err(
+            StatusCode::BAD_GATEWAY,
+            "console_cannot_reach",
+            reach
+                .error
+                .clone()
+                .unwrap_or_else(|| "the PS4 cannot reach this computer".into()),
+        );
+    }
     let token = st.pkg_host.register_src(source, size);
     let url = format!(
         "http://{ip}:{port}/pkg-host/{token}/{}.pkg",
@@ -449,6 +511,8 @@ pub async fn install_stream(State(st): State<AppState>, Json(b): Json<StreamBody
         "stream {} ({ty}, {size} bytes) to {addr}",
         info.content_id
     );
+    run.update(|r| r.url = Some(url.clone()));
+    run.phase("install");
     let body = json!({
         "op": "start_url",
         "url": url,
@@ -458,7 +522,7 @@ pub async fn install_stream(State(st): State<AppState>, Json(b): Json<StreamBody
         "patch": if info.patch { "1" } else { "0" },
     });
     let r = crate::api::text_call_pub(
-        &st,
+        st,
         Some(addr),
         ps4upload_ava1::gen::METHOD_PKG_INSTALL,
         body,
@@ -483,7 +547,12 @@ pub async fn install_stream(State(st): State<AppState>, Json(b): Json<StreamBody
 
 /// Install from a link: the PS4 downloads the package straight from `url`. The engine reads
 /// its size (HEAD) and header (a ranged read) first, to refuse what is not a whole PS4 package.
-async fn install_link(st: &AppState, addr: String, url: &str) -> Response {
+async fn install_link(
+    st: &AppState,
+    addr: String,
+    url: &str,
+    run: &crate::install_runs::RunHandle,
+) -> Response {
     let (file, probe) = match crate::link::open(url).await {
         Ok(v) => v,
         Err(e) => return crate::link::link_err(&e),
@@ -522,6 +591,16 @@ async fn install_link(st: &AppState, addr: String, url: &str) -> Response {
             ),
         );
     }
+    run.update(|r| {
+        r.content_id = Some(info.content_id.clone());
+        r.title_id = Some(info.title_id.clone());
+        r.kind = Some(ty.to_string());
+        r.size = Some(probe.size);
+        r.patch = info.patch;
+        r.url = Some(url.to_string());
+    });
+    run.skip("deliver", "the PS4 downloads it from the link itself");
+    run.phase("install");
     ps4upload_core::clog!(
         Info,
         "install",

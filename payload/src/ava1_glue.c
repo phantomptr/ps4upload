@@ -47,6 +47,7 @@
 #include "fs_delete.h"
 #include "zip_extract.h"
 #include "mgmt_fs.h"
+#include "net_probe.h"
 #include "monocypher.h"
 #include "notify.h"
 #include "path_policy.h"
@@ -273,6 +274,12 @@ static int rpc(uint16_t method, const uint8_t *body, uint32_t body_len, uint8_t 
     case AVA1_METHOD_APP_LAUNCH: return text_rc(apps_launch((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
     case AVA1_METHOD_APP_LIFECYCLE:
         return text_rc(apps_lifecycle((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
+    case AVA1_METHOD_NET_REACH: {
+        size_t n = net_probe_reach((const char *)body, body_len, (char *)out, cap);
+        if (n == 0) return mgmt_error(out, cap, out_len, AVA1_ERR_INTERNAL, "internal");
+        *out_len = n;
+        return AVA1_STATUS_OK;
+    }
     case AVA1_METHOD_PKG_INSTALL: return text_rc(install_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
     case AVA1_METHOD_HW_TEMPS: return text_rc(apps_temps(out, cap, out_len), out, cap, out_len);
     case AVA1_METHOD_HW_INFO: return text_rc(apps_hw_info(out, cap, out_len), out, cap, out_len);

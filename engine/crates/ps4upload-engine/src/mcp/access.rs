@@ -21,7 +21,6 @@
 //! PS4Upload's tools to change things; it is not a lock on the computer.
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use axum::extract::State;
@@ -188,6 +187,8 @@ fn env_says_yes(value: Option<&str>) -> bool {
 
 /// The saved switch; a missing or unreadable file is the default, full access.
 fn load(file: &Path) -> bool {
+    // Plain file, no schema version: an older engine must still read the owner's read-only
+    // choice (it rejects unknown keys and would fall back to full access).
     match std::fs::read(file) {
         Ok(bytes) => match serde_json::from_slice::<Saved>(&bytes) {
             Ok(saved) => saved.read_only,
@@ -207,21 +208,8 @@ fn load(file: &Path) -> bool {
 
 /// Written whole through a temporary file, so a crash never leaves half of it.
 fn save(file: &Path, read_only: bool) -> std::io::Result<()> {
-    static SEQ: AtomicU64 = AtomicU64::new(0);
-    if let Some(dir) = file.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    let tmp = file.with_file_name(format!(
-        "{FILE}.{}.{}.tmp",
-        std::process::id(),
-        SEQ.fetch_add(1, Ordering::Relaxed)
-    ));
-    let bytes = serde_json::to_vec_pretty(&Saved { read_only }).map_err(std::io::Error::other)?;
-    let written = std::fs::write(&tmp, bytes).and_then(|()| std::fs::rename(&tmp, file));
-    if written.is_err() {
-        let _ = std::fs::remove_file(&tmp);
-    }
-    written
+    let bytes = serde_json::to_vec(&Saved { read_only }).map_err(std::io::Error::other)?;
+    crate::settings_store::write_atomic(file, &bytes)
 }
 
 /// `GET /api/mcp/access`: what is in force, the app's switch, and whether the environment locks it.
@@ -262,6 +250,7 @@ pub(crate) async fn put(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::{AtomicU64, Ordering};
 
     #[test]
     fn the_environment_takes_the_usual_yes() {

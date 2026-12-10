@@ -1,0 +1,121 @@
+//! A PS4's health, unfinished uploads and the upload preview, against the stand-in helper.
+
+use super::*;
+
+#[tokio::test(flavor = "multi_thread")]
+async fn health_finds_what_is_broken_and_fixes_what_it_can() {
+    let node = TestNode::start().await;
+    let dir = TempDir::new("health");
+    let (app_db, ac) = crate::games::tests::fixture(&dir.0);
+    node.put(crate::games::APP_DB, std::fs::read(app_db).unwrap());
+    node.put(crate::games::ADDCONT_DB, std::fs::read(ac).unwrap());
+    // CUSA07211 is listed and installed; CUSA11111 is listed with no folder anywhere.
+    node.put("/user/app/CUSA07211/eboot.bin", b"x".to_vec());
+    node.put("/user/app/CUSA05555/eboot.bin", b"x".to_vec());
+    node.put("/user/patch/CUSA09999/patch.bin", b"x".to_vec());
+    node.put("/user/addcont/CUSA08888/DLC/a.bin", b"x".to_vec());
+    node.put("/data/pkg/a.pkg.ava-part", data(100));
+    let a = start(state(Some(node.client.clone()))).await;
+
+    let (code, v) = req(a, "GET", "/api/ps4/health/scan?addr=127.0.0.1", b"").await;
+    assert_eq!(code, 200, "{v}");
+    let ids: Vec<&str> = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| f["id"].as_str().unwrap())
+        .collect();
+    for want in [
+        "broken_entry:CUSA11111",
+        "missing_from_home:CUSA05555",
+        "orphan_patch:CUSA09999",
+        "orphan_addcont:CUSA08888",
+        "leftover:/data/pkg/a.pkg.ava-part",
+    ] {
+        assert!(ids.contains(&want), "{want} not in {ids:?}");
+    }
+    assert!(!ids.iter().any(|i| i.ends_with("CUSA07211")), "{ids:?}");
+
+    let (code, v) = req(a, "GET", "/api/ps4/health/junk?addr=127.0.0.1", b"").await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["total_bytes"], 100);
+
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/health/fix",
+        &body(json!({"addr": "127.0.0.1", "ids": [
+            "leftover:/data/pkg/a.pkg.ava-part", "orphan_addcont:CUSA08888", "nope"
+        ]})),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    let r = v["results"].as_array().unwrap();
+    assert_eq!(
+        (r[0]["ok"].as_bool(), r[0]["fix"].as_str()),
+        (Some(true), Some("delete")),
+        "{v}"
+    );
+    assert_eq!(r[1]["error"], "no_fix");
+    assert_eq!(r[2]["error"], "not_found");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn unfinished_uploads_are_listed_and_a_bad_id_is_refused() {
+    let node = TestNode::start().await;
+    let a = start(state(Some(node.client.clone()))).await;
+    let (code, v) = req(a, "GET", "/api/ps4/unfinished?addr=127.0.0.1", b"").await;
+    assert!(
+        (code == 200 && v["jobs"].is_array()) || (code == 501),
+        "{code} {v}"
+    );
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/unfinished/discard",
+        &body(json!({"addr": "127.0.0.1", "job_id": "nothex"})),
+    )
+    .await;
+    assert_eq!((code, v["reason"].as_str()), (400, Some("bad_request")));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_diff_says_what_an_upload_would_change() {
+    let node = TestNode::start().await;
+    node.put("/data/game/same.bin", data(10));
+    node.put("/data/game/sub/changed.bin", data(5));
+    node.put("/data/game/old.bin", data(3));
+    let local = TempDir::new("diff");
+    std::fs::create_dir_all(local.0.join("sub")).unwrap();
+    std::fs::write(local.0.join("same.bin"), data(10)).unwrap();
+    std::fs::write(local.0.join("sub/changed.bin"), data(7)).unwrap();
+    std::fs::write(local.0.join("new.bin"), data(4)).unwrap();
+    let a = start(state(Some(node.client.clone()))).await;
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/fs/diff",
+        &body(json!({"addr": "127.0.0.1", "src": local.0, "dest": "/data/game"})),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["new"], json!([{"path": "new.bin", "size": 4}]), "{v}");
+    assert_eq!(
+        v["changed"],
+        json!([{"path": "sub/changed.bin", "size": 7, "ps4_size": 5}])
+    );
+    assert_eq!(v["only_on_ps4"], json!([{"path": "old.bin", "size": 3}]));
+    assert_eq!(
+        (v["same"].as_u64(), v["bytes_to_send"].as_u64()),
+        (Some(1), Some(11))
+    );
+    // A folder the PS4 does not have yet: everything is new.
+    let (_, v) = req(
+        a,
+        "POST",
+        "/api/ps4/fs/diff",
+        &body(json!({"addr": "127.0.0.1", "src": local.0, "dest": "/data/none"})),
+    )
+    .await;
+    assert_eq!(v["new"].as_array().map(Vec::len), Some(3), "{v}");
+}

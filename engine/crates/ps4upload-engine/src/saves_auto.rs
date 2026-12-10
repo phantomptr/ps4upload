@@ -167,7 +167,7 @@ impl AutoBackup {
     pub fn build(file: Option<PathBuf>, tick: Duration, probe: Probe) -> AutoBackup {
         let stored = file
             .as_ref()
-            .and_then(|f| std::fs::read(f).ok())
+            .and_then(|f| crate::settings_store::read(f, &crate::settings_store::SAVES_AUTO).ok())
             .and_then(|b| serde_json::from_slice::<Stored>(&b).ok())
             .unwrap_or_default();
         AutoBackup {
@@ -208,12 +208,9 @@ impl AutoBackup {
 
     fn save(&self) {
         let Some(f) = &self.file else { return };
-        let bytes = serde_json::to_vec_pretty(&*self.lock()).unwrap_or_default();
-        if let Some(d) = f.parent() {
-            let _ = std::fs::create_dir_all(d);
-        }
-        let tmp = f.with_extension("json.tmp");
-        if let Err(e) = std::fs::write(&tmp, bytes).and_then(|()| std::fs::rename(&tmp, f)) {
+        let bytes = serde_json::to_vec(&*self.lock()).unwrap_or_default();
+        if let Err(e) = crate::settings_store::write(f, &crate::settings_store::SAVES_AUTO, &bytes)
+        {
             ps4upload_core::clog!(Warn, "saves", "cannot save {}: {e}", f.display());
         }
     }

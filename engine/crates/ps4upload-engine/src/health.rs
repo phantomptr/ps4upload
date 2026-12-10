@@ -1,0 +1,369 @@
+//! A PS4's health: what is broken or left over among its games, and what can be fixed from here.
+//!
+//! * `GET /api/ps4/health/scan?addr=` → `{findings:[...], checked}`: read only.
+//! * `GET /api/ps4/health/junk?addr=` → the leftover files only (a quick look at `/data` and
+//!   `/data/pkg`; the cleanup scan walks all of `/data`).
+//! * `POST /api/ps4/health/fix {addr, ids}` → scans again, and fixes the findings named that have
+//!   a fix.
+//!
+//! What it finds:
+//! * `broken_entry`: a game on the home screen whose folder is on none of the PS4's drives (it
+//!   does not start). Fix: `uninstall` takes the entry away (the PS4's own uninstall).
+//! * `missing_from_home`: a game folder the home screen does not list (after Rebuild Database).
+//!   No fix from here (`GET /api/ps4/games/missing` says more).
+//! * `orphan_patch`: an update in `/user/patch` for a game that is not installed. Fix:
+//!   `uninstall_patch` (the PS4's own uninstall, the update only).
+//! * `orphan_addcont`: add-ons in `/user/addcont` for a game that is not installed. No fix from
+//!   here: the PS4 keeps them for when the game comes back.
+//! * `leftover`: an upload that never finished (`.ava-part`) or a write that was cut off
+//!   (`.ps4upload.tmp`) in `/data` or `/data/pkg`. Fix: `delete`.
+//!
+//! Nothing outside what [`crate::path_policy::cleanup_may_delete`] allows is ever deleted.
+
+use std::collections::BTreeSet;
+
+use axum::extract::{Query, State};
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+use axum::Json;
+use ps4upload_ava1::gen;
+use ps4upload_ava1::Client;
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+
+use crate::walk::{join, list_all};
+use crate::{api_err, AppState};
+
+/// Where leftovers are looked for (not recursive).
+pub const LEFTOVER_DIRS: &[&str] = &["/data", "/data/pkg"];
+/// Names that mark a leftover.
+pub const LEFTOVER_SUFFIXES: &[&str] = &[".ava-part", ".ps4upload.tmp"];
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct Finding {
+    /// Stable for one state of the PS4: `<kind>:<title or path>`.
+    pub id: String,
+    pub kind: &'static str,
+    /// `warn` (something does not work) or `info` (space, tidiness).
+    pub severity: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub size: Option<u64>,
+    pub message: String,
+    /// `uninstall`, `uninstall_patch`, `delete`, or none.
+    pub fix: Option<&'static str>,
+}
+
+/// What a PS4 has, as the checks need it.
+#[derive(Default, Debug)]
+pub struct Seen {
+    /// Games on the home screen (app.db, category gd: games, not apps).
+    pub listed_games: BTreeSet<String>,
+    /// Everything on the home screen (games and apps).
+    pub listed_all: BTreeSet<String>,
+    /// Game folders on any drive.
+    pub app_folders: BTreeSet<String>,
+    pub patch_folders: BTreeSet<String>,
+    pub addcont_folders: BTreeSet<String>,
+    /// `(path, size)` of leftover files and folders.
+    pub leftovers: Vec<(String, u64)>,
+}
+
+/// The findings for what was seen, in a stable order.
+pub fn findings(s: &Seen) -> Vec<Finding> {
+    let mut out = Vec::new();
+    let installed = |t: &String| s.app_folders.contains(t);
+    for t in s.listed_games.iter().filter(|t| !installed(t)) {
+        out.push(Finding {
+            id: format!("broken_entry:{t}"),
+            kind: "broken_entry",
+            severity: "warn",
+            title_id: Some(t.clone()),
+            path: None,
+            size: None,
+            message: format!("{t} is on the home screen, but its folder is on none of the drives: it will not start"),
+            fix: Some("uninstall"),
+        });
+    }
+    for t in s
+        .app_folders
+        .iter()
+        .filter(|t| crate::games::title_id_ok(t) && !s.listed_all.contains(*t))
+    {
+        out.push(Finding {
+            id: format!("missing_from_home:{t}"),
+            kind: "missing_from_home",
+            severity: "warn",
+            title_id: Some(t.clone()),
+            path: None,
+            size: None,
+            message: format!("{t} is installed, but the home screen does not list it"),
+            fix: None,
+        });
+    }
+    for t in s
+        .patch_folders
+        .iter()
+        .filter(|t| crate::games::title_id_ok(t) && !installed(t) && !s.listed_all.contains(*t))
+    {
+        out.push(Finding {
+            id: format!("orphan_patch:{t}"),
+            kind: "orphan_patch",
+            severity: "info",
+            title_id: Some(t.clone()),
+            path: Some(format!("/user/patch/{t}")),
+            size: None,
+            message: format!("an update for {t} is installed, but the game is not"),
+            fix: Some("uninstall_patch"),
+        });
+    }
+    for t in s
+        .addcont_folders
+        .iter()
+        .filter(|t| crate::games::title_id_ok(t) && !installed(t) && !s.listed_all.contains(*t))
+    {
+        out.push(Finding {
+            id: format!("orphan_addcont:{t}"),
+            kind: "orphan_addcont",
+            severity: "info",
+            title_id: Some(t.clone()),
+            path: Some(format!("/user/addcont/{t}")),
+            size: None,
+            message: format!("add-ons for {t} are installed, but the game is not; the PS4 keeps them for when it comes back"),
+            fix: None,
+        });
+    }
+    for (p, size) in &s.leftovers {
+        out.push(Finding {
+            id: format!("leftover:{p}"),
+            kind: "leftover",
+            severity: "info",
+            title_id: None,
+            path: Some(p.clone()),
+            size: Some(*size),
+            message: format!("{p} is left over from an upload or a write that did not finish"),
+            fix: Some("delete"),
+        });
+    }
+    out
+}
+
+fn is_leftover(name: &str) -> bool {
+    LEFTOVER_SUFFIXES.iter().any(|s| name.ends_with(s))
+}
+
+async fn folder_names(c: &Client, addr: &str, path: &str) -> BTreeSet<String> {
+    list_all(c, addr, path)
+        .await
+        .map(|v| {
+            v.into_iter()
+                .filter(|e| e.is_dir())
+                .map(|e| e.name)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// The leftovers in [`LEFTOVER_DIRS`].
+pub async fn leftovers(c: &Client, addr: &str) -> Vec<(String, u64)> {
+    let mut out = Vec::new();
+    for dir in LEFTOVER_DIRS {
+        if let Ok(list) = list_all(c, addr, dir).await {
+            for e in list.into_iter().filter(|e| is_leftover(&e.name)) {
+                out.push((join(dir, &e.name), e.size));
+            }
+        }
+    }
+    out
+}
+
+async fn look(st: &AppState, c: &Client, addr: &str) -> Result<Seen, Box<Response>> {
+    let games = crate::games::installed(st, c, addr).await?;
+    let mut s = Seen {
+        listed_games: games
+            .iter()
+            .filter(|g| g.kind == "game" && (g.category.is_empty() || g.category.starts_with("gd")))
+            .map(|g| g.title_id.clone())
+            .collect(),
+        listed_all: games.iter().map(|g| g.title_id.clone()).collect(),
+        ..Seen::default()
+    };
+    for (root, _) in crate::missing_games::APP_ROOTS {
+        s.app_folders.extend(folder_names(c, addr, root).await);
+    }
+    for root in [
+        "/user/patch",
+        "/mnt/ext0/user/patch",
+        "/mnt/ext1/user/patch",
+    ] {
+        s.patch_folders.extend(folder_names(c, addr, root).await);
+    }
+    for root in [
+        "/user/addcont",
+        "/mnt/ext0/user/addcont",
+        "/mnt/ext1/user/addcont",
+    ] {
+        s.addcont_folders.extend(folder_names(c, addr, root).await);
+    }
+    s.leftovers = leftovers(c, addr).await;
+    Ok(s)
+}
+
+#[derive(Deserialize)]
+pub struct AddrQuery {
+    #[serde(alias = "host", alias = "console")]
+    pub addr: Option<String>,
+}
+
+/// `GET /api/ps4/health/scan?addr=` — `{findings:[{id, kind, severity, title_id?, path?, size?,
+/// message, fix}], checked:{games, game_folders, patches, addons}}`.
+pub async fn scan(State(st): State<AppState>, Query(q): Query<AddrQuery>) -> Response {
+    let (c, addr) = match crate::api::client_and_addr_pub(&st, q.addr) {
+        Ok(v) => v,
+        Err(r) => return *r,
+    };
+    let s = match look(&st, &c, &addr).await {
+        Ok(s) => s,
+        Err(r) => return *r,
+    };
+    Json(json!({
+        "findings": findings(&s),
+        "checked": {
+            "games": s.listed_all.len(),
+            "game_folders": s.app_folders.len(),
+            "patches": s.patch_folders.len(),
+            "addons": s.addcont_folders.len(),
+        },
+    }))
+    .into_response()
+}
+
+/// `GET /api/ps4/health/junk?addr=` — `{findings:[...leftovers], total_bytes}`.
+pub async fn junk(State(st): State<AppState>, Query(q): Query<AddrQuery>) -> Response {
+    let (c, addr) = match crate::api::client_and_addr_pub(&st, q.addr) {
+        Ok(v) => v,
+        Err(r) => return *r,
+    };
+    let s = Seen {
+        leftovers: leftovers(&c, &addr).await,
+        ..Seen::default()
+    };
+    let total: u64 = s.leftovers.iter().map(|(_, n)| n).sum();
+    Json(json!({ "findings": findings(&s), "total_bytes": total })).into_response()
+}
+
+#[derive(Deserialize)]
+pub struct FixBody {
+    #[serde(alias = "host", alias = "console")]
+    pub addr: Option<String>,
+    /// The findings to fix, by `id`.
+    #[serde(default)]
+    pub ids: Vec<String>,
+}
+
+/// `POST /api/ps4/health/fix {addr, ids}` — `{results:[{id, ok, fix?, job?, error?}]}`. Scans
+/// again first: an id that is no longer found is `not_found`, one with no fix `no_fix`.
+pub async fn fix(State(st): State<AppState>, Json(b): Json<FixBody>) -> Response {
+    let (c, addr) = match crate::api::client_and_addr_pub(&st, b.addr) {
+        Ok(v) => v,
+        Err(r) => return *r,
+    };
+    if b.ids.is_empty() {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "ids: the findings to fix",
+        );
+    }
+    let s = match look(&st, &c, &addr).await {
+        Ok(s) => s,
+        Err(r) => return *r,
+    };
+    let now = findings(&s);
+    let mut results = Vec::new();
+    for id in &b.ids {
+        let Some(f) = now.iter().find(|f| &f.id == id) else {
+            results.push(json!({ "id": id, "ok": false, "error": "not_found" }));
+            continue;
+        };
+        let r = match (f.fix, &f.title_id, &f.path) {
+            (Some(how @ ("uninstall" | "uninstall_patch")), Some(t), _) => {
+                let what = if how == "uninstall" { "game" } else { "patch" };
+                match crate::api::text_call_value(
+                    &st,
+                    Some(addr.clone()),
+                    gen::METHOD_PKG_INSTALL,
+                    json!({ "op": "uninstall", "title_id": t, "what": what }),
+                )
+                .await
+                {
+                    Ok(_) => json!({ "id": id, "ok": true, "fix": how }),
+                    Err(_) => json!({ "id": id, "ok": false, "fix": how, "error": "refused" }),
+                }
+            }
+            (Some("delete"), _, Some(p)) if crate::path_policy::cleanup_may_delete(p) => {
+                let args = json!({ "path": p }).to_string();
+                match c.job_run(&addr, gen::JOB_OP_DELETE, args.as_bytes()).await {
+                    Ok(job) => {
+                        json!({ "id": id, "ok": true, "fix": "delete", "job": ava1::hex::encode(&job) })
+                    }
+                    Err(e) => {
+                        json!({ "id": id, "ok": false, "fix": "delete", "error": ps4upload_ava1::classify(&e).reason })
+                    }
+                }
+            }
+            (Some("delete"), _, _) => {
+                json!({ "id": id, "ok": false, "fix": "delete", "error": "not_allowed" })
+            }
+            _ => json!({ "id": id, "ok": false, "error": "no_fix" }),
+        };
+        ps4upload_core::clog!(Info, "health", "fix {id} on {addr}: {r}");
+        results.push(r);
+    }
+    Json(json!({ "results": results })).into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn set(v: &[&str]) -> BTreeSet<String> {
+        v.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn each_kind_is_found_once_and_only_when_it_applies() {
+        let s = Seen {
+            listed_games: set(&["CUSA00001", "CUSA00002"]),
+            listed_all: set(&["CUSA00001", "CUSA00002", "NPXS20001"]),
+            app_folders: set(&["CUSA00001", "CUSA00003", "notatitle"]),
+            patch_folders: set(&["CUSA00001", "CUSA00004", "CUSA00002"]),
+            addcont_folders: set(&["CUSA00005", "CUSA00003"]),
+            leftovers: vec![("/data/a.pkg.ava-part".into(), 10)],
+        };
+        let ids: Vec<String> = findings(&s).into_iter().map(|f| f.id).collect();
+        assert_eq!(
+            ids,
+            [
+                // On the home screen, no folder.
+                "broken_entry:CUSA00002",
+                // A folder the home screen does not list.
+                "missing_from_home:CUSA00003",
+                // An update with no game (CUSA00002's game is listed: broken, not orphaned).
+                "orphan_patch:CUSA00004",
+                "orphan_addcont:CUSA00005",
+                "leftover:/data/a.pkg.ava-part",
+            ]
+        );
+    }
+
+    #[test]
+    fn leftovers_are_known_by_their_names() {
+        assert!(is_leftover("game.pkg.ava-part"));
+        assert!(is_leftover("x.ps4upload.tmp"));
+        assert!(!is_leftover("game.pkg"));
+    }
+}

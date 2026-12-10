@@ -86,11 +86,14 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("GET", "/api/collection/settings"),
     ("PUT", "/api/collection/settings"),
     ("GET", "/api/consoles/discover"),
+    ("GET", "/api/event-journal"),
+    ("GET", "/api/events"),
     ("POST", "/api/fpkg/build"),
     ("GET", "/api/fpkg/builds"),
     ("GET", "/api/fpkg/builds/{id}"),
     ("POST", "/api/fpkg/builds/{id}/cancel"),
     ("POST", "/api/fpkg/inspect"),
+    ("GET", "/api/jobs"),
     ("GET", "/api/join"),
     ("GET", "/api/join/bridge"),
     ("POST", "/api/join/chat"),
@@ -139,12 +142,16 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("GET", "/api/local/list"),
     ("GET", "/api/local/roots"),
     ("GET", "/api/logs/recent"),
+    ("POST", "/api/mgmt/call"),
     ("GET", "/api/minion/activity"),
     ("GET", "/api/net/doctor"),
     ("POST", "/api/net/speed-test"),
     ("GET", "/api/net/speed-test/{id}"),
     ("POST", "/api/net/speed-test/{id}/cancel"),
     ("GET", "/api/openapi.json"),
+    ("GET", "/api/ops"),
+    ("GET", "/api/ops/{id}"),
+    ("POST", "/api/ops/{id}/cancel"),
     ("GET", "/api/pad/ws"),
     ("POST", "/api/payload/send"),
     ("GET", "/api/payloads/catalog"),
@@ -196,6 +203,7 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("POST", "/api/ps4/fs/chmod"),
     ("POST", "/api/ps4/fs/copy"),
     ("POST", "/api/ps4/fs/delete"),
+    ("POST", "/api/ps4/fs/diff"),
     ("GET", "/api/ps4/fs/download"),
     ("POST", "/api/ps4/fs/extract"),
     ("GET", "/api/ps4/fs/freespace"),
@@ -208,11 +216,16 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("GET", "/api/ps4/games"),
     ("GET", "/api/ps4/games/icon"),
     ("GET", "/api/ps4/games/missing"),
+    ("POST", "/api/ps4/health/fix"),
+    ("GET", "/api/ps4/health/junk"),
+    ("GET", "/api/ps4/health/scan"),
     ("GET", "/api/ps4/hw/info"),
     ("POST", "/api/ps4/install"),
     ("POST", "/api/ps4/install/cancel"),
+    ("GET", "/api/ps4/install/history"),
     ("POST", "/api/ps4/install/preflight"),
     ("GET", "/api/ps4/install/probe"),
+    ("GET", "/api/ps4/install/reach"),
     ("GET", "/api/ps4/install/status"),
     ("POST", "/api/ps4/install/stream"),
     ("GET", "/api/ps4/jobs"),
@@ -295,6 +308,8 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("GET", "/api/ps4/temps"),
     ("GET", "/api/ps4/time"),
     ("POST", "/api/ps4/toast"),
+    ("GET", "/api/ps4/unfinished"),
+    ("POST", "/api/ps4/unfinished/discard"),
     ("POST", "/api/ps4/uninstall"),
     ("POST", "/api/ps4/usb/eject"),
     ("GET", "/api/ps4/users"),
@@ -321,6 +336,8 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("POST", "/api/schedules/{id}"),
     ("POST", "/api/schedules/{id}/remove"),
     ("POST", "/api/schedules/{id}/run"),
+    ("GET", "/api/settings/backup"),
+    ("POST", "/api/settings/restore"),
     ("GET", "/api/sources"),
     ("POST", "/api/sources"),
     ("POST", "/api/sources/browse"),
@@ -544,6 +561,33 @@ mod tests {
             stale.is_empty(),
             "routes in api/openapi.json that nothing mounts (run `cargo run -p \
              ps4upload-apidoc` in engine/): {stale:?}"
+        );
+    }
+
+    /// The routes the guard keeps to this computer are the ones the OpenAPI document calls
+    /// `strict-local`, and the other way round.
+    #[test]
+    fn strict_local_routes_are_the_same_in_the_guard_and_the_document() {
+        let parsed: Value = serde_json::from_str(crate::openapi::document()).unwrap();
+        let mut documented: Vec<String> = Vec::new();
+        for (path, methods) in parsed["paths"].as_object().unwrap() {
+            for op in methods.as_object().unwrap().values() {
+                if op["x-ps4upload"]["access"] == "strict-local" {
+                    documented.push(path.clone());
+                }
+            }
+        }
+        documented.sort();
+        documented.dedup();
+        let mut guarded: Vec<String> = crate::net::STRICT_LOCAL
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        guarded.sort();
+        assert_eq!(documented, guarded);
+        assert_eq!(
+            parsed["paths"]["/mcp"]["post"]["x-ps4upload"]["access"],
+            "mcp"
         );
     }
 

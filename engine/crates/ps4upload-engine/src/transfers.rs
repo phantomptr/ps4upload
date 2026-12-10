@@ -167,7 +167,9 @@ impl Transfers {
 
     /// Keeps the settings in `file` (read now, written on each change).
     pub fn with_settings_file(mut self, file: PathBuf) -> Transfers {
-        if let Ok(text) = std::fs::read(&file) {
+        if let Ok(text) =
+            crate::settings_store::read(&file, &crate::settings_store::TRANSFER_SETTINGS)
+        {
             if let Ok(s) = serde_json::from_slice::<Settings>(&text) {
                 *self.settings.get_mut().unwrap_or_else(|e| e.into_inner()) = s;
             }
@@ -187,10 +189,11 @@ impl Transfers {
     pub fn set_settings(&self, s: Settings) -> std::io::Result<()> {
         *self.settings.lock().unwrap_or_else(|e| e.into_inner()) = s.clone();
         if let Some(file) = &self.settings_file {
-            if let Some(dir) = file.parent() {
-                std::fs::create_dir_all(dir)?;
-            }
-            std::fs::write(file, serde_json::to_vec_pretty(&s).unwrap_or_default())?;
+            crate::settings_store::write(
+                file,
+                &crate::settings_store::TRANSFER_SETTINGS,
+                &serde_json::to_vec(&s).unwrap_or_default(),
+            )?;
         }
         ps4upload_core::clog!(
             Info,

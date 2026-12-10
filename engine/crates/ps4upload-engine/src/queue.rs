@@ -515,6 +515,11 @@ impl Queue {
         self.book().running_on(&key).is_some()
     }
 
+    /// Every item, in order (the event feed's watcher reads it).
+    pub fn items(&self) -> Vec<Item> {
+        self.book().items.clone()
+    }
+
     fn book(&self) -> MutexGuard<'_, Book> {
         self.book.lock().unwrap_or_else(|e| e.into_inner())
     }

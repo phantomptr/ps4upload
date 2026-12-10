@@ -6908,9 +6908,10 @@ fn controller_state(st: &PadState) -> ControllerState {
             .touch
             .first()
             .map(|t| [t.x, (u32::from(t.y) * u32::from(TOUCHPAD_H) / 1080) as u16]),
-        // A PS4 Remote Play controller's motion is always "held still": the guest's is not
-        // passed on.
+        // The guest's motion is not passed on: none, which the PS4 reads as held still.
         turbo: 0,
+        // A guest's controller has no motion sensors here.
+        motion: None,
     }
 }
 
