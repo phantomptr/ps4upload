@@ -480,6 +480,20 @@ fn cached_resolve(host: &str) -> Option<Ipv4Addr> {
     ip
 }
 
+/// Signs the PS4 at `addr` out of Tailscale if it is set up there: "Remove PS4Upload from this
+/// PS4". Not while it is reached that way, which would cut off what comes next.
+pub(crate) async fn sign_out(c: &Client, addr: &str) {
+    if away(addr).await {
+        return;
+    }
+    let set_up = console(c, addr, &tn::Op::Status)
+        .await
+        .is_ok_and(|v| v["signed_in"] == true || v["enabled"] == true);
+    if set_up {
+        let _ = console(c, addr, &tn::Op::Logout).await;
+    }
+}
+
 /// `GET /api/ps4/tailnet?addr=` — the PS4's own Tailscale.
 pub(crate) async fn status(State(st): State<AppState>, Query(q): Query<AddrQuery>) -> Response {
     let Some(addr) = need_addr(q.addr) else {

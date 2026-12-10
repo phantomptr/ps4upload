@@ -521,6 +521,7 @@ uint32_t tn_derp_node_ip(const tn_derp_node *n, const tn_host_addr *t, uint32_t 
 	}
 	if (!lookup || !n->host[0])
 		return 0;
+#if !defined(__ORBIS__) /* the PS4 has no DNS: only the app's addresses */
 	struct addrinfo hints, *res = NULL;
 	memset(&hints, 0, sizeof hints);
 	hints.ai_family = AF_INET;
@@ -530,6 +531,7 @@ uint32_t tn_derp_node_ip(const tn_derp_node *n, const tn_host_addr *t, uint32_t 
 	}
 	if (ip)
 		*src = TN_DIP_LOOKUP;
+#endif
 	return ip;
 }
 

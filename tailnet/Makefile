@@ -30,7 +30,7 @@ ifeq ($(TARGET),ps4)
   # from kern.arandom into every TLS engine (src/net.c).
   BR_DEFS := -DBR_USE_URANDOM=0 -DBR_USE_GETENTROPY=0
   # lwIP's asserts abort(); on the console a bad assert must not kill the helper.
-  LWIP_DEFS := -DLWIP_NOASSERT
+  LWIP_DEFS := -DLWIP_NOASSERT -DLWIP_NO_CTYPE_H=1 $(HEAP_RENAMES)
   SIZE ?= $(firstword $(wildcard /opt/homebrew/opt/llvm/bin/llvm-size) llvm-size)
 else ifeq ($(TARGET),win)
   # Compile check against real Windows headers (MinGW-w64); CI builds with MSVC via cc-rs.

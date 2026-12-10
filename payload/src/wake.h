@@ -43,5 +43,7 @@ int wake_look_at(int64_t real_s, int64_t mono_s);
 unsigned wake_count(void);
 /* The app asked for rest mode through this helper. Any thread. */
 void wake_note_rest(void);
+/* When it did (wall seconds), 0 when it has not or the console has woken since. Any thread. */
+int64_t wake_rest_asked(void);
 
 #endif

@@ -173,6 +173,37 @@ static void test_approval(void) {
     CHECK(g_asked == 1);
 }
 
+/* A device through the PS4's own Tailscale: in as one at home is, with its real address; "Ask before
+ * a new device connects", a removed and a blocked device hold for it as well. */
+static void test_tailscale(void) {
+    uint8_t k[32];
+    start();
+    online(1, HOME);
+    key_of(2, k);
+    CHECK(mesh_admit_tailnet(k, "Laptop away", ip4(100, 101, 2, 3)) == 1);
+    CHECK(has(call(MESH_STATE, 1, "{}"), "\"via\":\"tailscale\"") && has(g_out, "\"ip\":\"100.101.2.3\""));
+    /* The same address not through this PS4's Tailscale: asks. */
+    CHECK(admit(3, "Stranger", ip4(100, 101, 2, 4)) == 0);
+    reload();
+    CHECK(has(call(MESH_STATE, 1, "{}"), "\"via\":\"tailscale\""));
+    /* Blocked: refused, trusted or not. */
+    CHECK(has(device(1, "block", 2), "\"ok\":true"));
+    CHECK(mesh_admit_tailnet(k, "Laptop away", ip4(100, 101, 2, 3)) == -1 && refused(2) == 1);
+    /* Removed: asks before it comes back. */
+    key_of(4, k);
+    CHECK(mesh_admit_tailnet(k, "Phone", ip4(100, 101, 2, 5)) == 1);
+    CHECK(has(device(1, "remove", 4), "\"ok\":true"));
+    CHECK(mesh_admit_tailnet(k, "Phone", ip4(100, 101, 2, 5)) == 0);
+    /* Ask first: it asks, shown with its Tailscale address. */
+    call(MESH_SETTINGS, 1, "{\"require_approval\":true}");
+    key_of(5, k);
+    CHECK(mesh_admit_tailnet(k, "Tablet", ip4(100, 101, 2, 6)) == 0);
+    CHECK(has(call(MESH_STATE, 1, "{}"), "\"name\":\"Tablet\",\"ip\":\"100.101.2.6\""));
+    CHECK(has(device(1, "allow", 5), "\"ok\":true"));
+    CHECK(mesh_admit_tailnet(k, "Tablet", ip4(100, 101, 2, 6)) == 1);
+    CHECK(has(call(MESH_STATE, 1, "{}"), "\"via\":\"approved\""));
+}
+
 static void test_blocked_and_removed(void) {
     start();
     online(1, HOME);
@@ -350,6 +381,7 @@ int main(void) {
     test_home_network();
     test_public_address();
     test_approval();
+    test_tailscale();
     test_blocked_and_removed();
     test_full_list();
     test_hello_and_state();

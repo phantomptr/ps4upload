@@ -55,6 +55,7 @@
 #include "notify.h"
 #include "path_policy.h"
 #include "start_trace.h"
+#include "tailnet_node.h"
 
 static glue_cfg_t G;
 static int g_data_on;
@@ -368,6 +369,14 @@ static int rpc(uint16_t method, const uint8_t *body, uint32_t body_len, uint8_t 
     case AVA1_METHOD_MESH_DEVICE:
     case AVA1_METHOD_MESH_SETTINGS:
     case AVA1_METHOD_MESH_ANNOUNCE: return mesh_rpc(method, body, body_len, out, cap, out_len);
+    case AVA1_METHOD_TAILNET: {
+        int n;
+        if (body_len > TAILNET_REQ_MAX) return mgmt_error(out, cap, out_len, AVA1_ERR_PROTOCOL, "bad_request");
+        n = tailnet_node_call((const char *)body, body_len, (char *)out, cap);
+        if (n <= 0) return mgmt_error(out, cap, out_len, AVA1_ERR_INTERNAL, "internal");
+        *out_len = (size_t)n;
+        return AVA1_STATUS_OK;
+    }
     case AVA1_METHOD_PLAY_GRANT: return play_rpc(body, body_len, out, cap, out_len);
     case AVA1_METHOD_USB_EJECT: return text_rc(usb_eject_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
     case AVA1_METHOD_VPAD_OPEN:
@@ -455,6 +464,11 @@ static void start_data_layer(ava1_server_cfg_t *cfg) {
     start_trace("DATA layer up");
 }
 
+/* A new device: from the home network, or through this console's own Tailscale. */
+static int admit_new(const uint8_t key[32], const char *name, uint32_t ip) {
+    return tailnet_node_let_in(ip) ? mesh_admit_tailnet(key, name, ip) : mesh_admit(key, name, ip);
+}
+
 int ava1_payload_start(const glue_cfg_t *gc) {
     ava1_server_cfg_t cfg;
     int rc;
@@ -473,7 +487,7 @@ int ava1_payload_start(const glue_cfg_t *gc) {
     /* Who may connect (mesh.h). The launcher stays trusted through its slot below. */
     if (mesh_start(PS4UPLOAD_MESH_DIR, &MESH_HOOKS, PS4UPLOAD_VERSION) != 0)
         start_trace("MESH no folder: the device list is kept in memory only");
-    cfg.admit_new = mesh_admit;
+    cfg.admit_new = admit_new;
     cfg.refused = mesh_refused;
     cfg.rpc = rpc;
     cfg.log = on_log;

@@ -362,6 +362,18 @@ typedef struct {
 } tn_extra_stats;
 void tn_get_extra_stats(tn_ctx *ctx, tn_extra_stats *st);
 
+/* Who is behind a served TCP connection: every one reaches the local server from 127.0.0.1. Called
+ * on the data-plane thread BEFORE the forwarder connects to `local_port`, with the 127.0.0.1 port it
+ * will connect from and the peer's tailnet IPv4 (host order): a local server in this process that
+ * accepts from that port knows the peer. With a callback set, a connection whose own port cannot be
+ * known is not made. Must not block. */
+typedef void (*tn_dial_cb)(void *user, uint16_t from_port, uint32_t peer_ip, uint16_t local_port);
+void tn_set_dial_cb(tn_ctx *ctx, tn_dial_cb cb, void *user);
+
+/* Can this machine run a node at all? On a PS4: whether the system calls it needs were found. Ask
+ * before tn_create; 1 or 0. */
+int tn_os_ready(void);
+
 /* Tests: note a refused attempt as the data plane would. Any thread. */
 void tn_test_peer_denied(tn_ctx *ctx, uint32_t ip, uint8_t proto, uint16_t port);
 

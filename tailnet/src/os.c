@@ -11,10 +11,58 @@
 #include <direct.h>
 #include <fcntl.h>
 #include <sys/stat.h>
+#elif defined(__ORBIS__)
+#include <sys/stat.h>
 #else
 #include <ifaddrs.h>
 #include <net/if.h>
 #include <sys/stat.h>
+#endif
+
+#if defined(__ORBIS__)
+/* The PS4: calls the helper does not import already are looked up when the node is first turned on
+ * (tn_os_ready), never linked, so a console without one only goes without Tailscale: a link-time
+ * import it lacked would stop the whole helper from starting. */
+int sceKernelDlsym(int handle, const char *symbol, void **addr);
+static struct {
+	ssize_t (*sendto)(int, const void *, size_t, int, const struct sockaddr *, socklen_t);
+	ssize_t (*recvfrom)(int, void *, size_t, int, struct sockaddr *, socklen_t *);
+	int (*ma_init)(pthread_mutexattr_t *);
+	int (*ma_settype)(pthread_mutexattr_t *, int);
+	int (*ma_destroy)(pthread_mutexattr_t *);
+} K;
+
+static int k_find(const char *name, void *out)
+{
+	/* libkernel's handle, as the loader's start code finds it. */
+	static const int handles[2] = {1, 0x2001};
+	for (int i = 0; i < 2; i++) {
+		void *p = NULL;
+		if (sceKernelDlsym(handles[i], name, &p) == 0 && p) {
+			memcpy(out, &p, sizeof p);
+			return 1;
+		}
+	}
+	return 0;
+}
+
+int tn_os_ready(void)
+{
+	static int ready;
+	if (!ready)
+		ready = k_find("sendto", &K.sendto) && k_find("recvfrom", &K.recvfrom) &&
+			k_find("pthread_mutexattr_init", &K.ma_init) &&
+			k_find("pthread_mutexattr_settype", &K.ma_settype) &&
+			k_find("pthread_mutexattr_destroy", &K.ma_destroy);
+	return ready;
+}
+#define sendto K.sendto
+#define recvfrom K.recvfrom
+#define pthread_mutexattr_init K.ma_init
+#define pthread_mutexattr_settype K.ma_settype
+#define pthread_mutexattr_destroy K.ma_destroy
+#else
+int tn_os_ready(void) { return 1; }
 #endif
 
 /* ---------------- threads ---------------- */
@@ -473,8 +521,22 @@ void tn_wake_close(int r, int w)
 int tn_wake_pair(int *r, int *w)
 {
 	int p[2];
+#if defined(__ORBIS__)
+	/* Two connected loopback UDP sockets: pipe() is not among the helper's imports. */
+	p[0] = tn_sock_open(SOCK_DGRAM);
+	p[1] = tn_sock_open(SOCK_DGRAM);
+	if (p[0] < 0 || p[1] < 0 || tn_sock_bind(p[0], 0x7f000001, 0) != 0 ||
+	    tn_sock_bind(p[1], 0x7f000001, 0) != 0 ||
+	    tn_sock_connect(p[0], 0x7f000001, tn_sock_local_port(p[1])) != 0 ||
+	    tn_sock_connect(p[1], 0x7f000001, tn_sock_local_port(p[0])) != 0) {
+		tn_sock_close(p[0]);
+		tn_sock_close(p[1]);
+		return -1;
+	}
+#else
 	if (pipe(p) != 0)
 		return -1;
+#endif
 	for (int i = 0; i < 2; i++) {
 		fcntl(p[i], F_SETFL, fcntl(p[i], F_GETFL) | O_NONBLOCK);
 		fcntl(p[i], F_SETFD, fcntl(p[i], F_GETFD) | FD_CLOEXEC);
@@ -571,6 +633,22 @@ int tn_os_local_ipv4(uint32_t *out, int cap)
 		}
 	}
 	HeapFree(GetProcessHeap(), 0, a);
+	return n;
+}
+#elif defined(__ORBIS__)
+int tn_os_local_ipv4(uint32_t *out, int cap)
+{
+	/* The address the console's route out uses: a UDP socket "connected" to a public address
+	 * (nothing is sent) says it. */
+	struct sockaddr_in r = sin4(0x01010101u, 53), a;
+	socklen_t al = sizeof a;
+	int n = 0, fd = socket(AF_INET, SOCK_DGRAM, 0);
+	if (fd < 0)
+		return 0;
+	if (cap > 0 && connect(fd, (struct sockaddr *)&r, sizeof r) == 0 &&
+	    getsockname(fd, (struct sockaddr *)&a, &al) == 0 && !skip_ip(ntohl(a.sin_addr.s_addr)))
+		out[n++] = ntohl(a.sin_addr.s_addr);
+	close(fd);
 	return n;
 }
 #else

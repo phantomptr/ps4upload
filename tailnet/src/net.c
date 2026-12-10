@@ -274,11 +274,14 @@ int tn_tr_dial(tn_tr *tr, const char *host, const char *addr, int port, tn_tls *
 	tr->deadline = deadline;
 	if (inet_pton(AF_INET, host, &sa.sin_addr) != 1) {
 		/* Not wakeable; only the control host is ever looked up (DERP nodes carry IPs). */
+#if !defined(__ORBIS__) /* the PS4 has no DNS: the app gives the address */
 		struct addrinfo hints = {.ai_family = AF_INET, .ai_socktype = SOCK_STREAM}, *res = NULL;
 		if (getaddrinfo(host, NULL, &hints, &res) == 0 && res) {
 			sa.sin_addr = ((struct sockaddr_in *)res->ai_addr)->sin_addr;
 			freeaddrinfo(res);
-		} else if (!addr || !*addr || inet_pton(AF_INET, addr, &sa.sin_addr) != 1) {
+		} else
+#endif
+		if (!addr || !*addr || inet_pton(AF_INET, addr, &sa.sin_addr) != 1) {
 			return TN_E_DNS;
 		}
 	}
@@ -432,7 +435,7 @@ int tn_http_header(const char *hdr, const char *name, char *out, size_t cap)
 	const char *p = strstr(hdr, "\r\n");
 	while (p && p[2] != '\r') {
 		p += 2;
-		if (!strncasecmp(p, name, nl) && p[nl] == ':') {
+		if (!tn_strnicmp(p, name, nl) && p[nl] == ':') {
 			const char *v = p + nl + 1;
 			while (*v == ' ' || *v == '\t')
 				v++;

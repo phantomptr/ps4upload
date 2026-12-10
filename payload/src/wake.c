@@ -19,6 +19,8 @@ unsigned wake_count(void) { return __atomic_load_n(&g_wakes, __ATOMIC_ACQUIRE); 
 
 void wake_note_rest(void) { __atomic_store_n(&g_rest_asked_s, clock_s(CLOCK_REALTIME), __ATOMIC_RELEASE); }
 
+int64_t wake_rest_asked(void) { return __atomic_load_n(&g_rest_asked_s, __ATOMIC_ACQUIRE); }
+
 int wake_look_at(int64_t real_s, int64_t mono_s) {
     int64_t dr = real_s - g_real, dm = mono_s - g_mono;
     int64_t asked = __atomic_load_n(&g_rest_asked_s, __ATOMIC_ACQUIRE);

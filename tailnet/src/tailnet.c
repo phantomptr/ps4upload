@@ -104,7 +104,9 @@ int tn_create(const tn_config *cfg, tn_ctx **out)
 		c->control_url[--ul] = 0;
 	copy_opt(c->auth_key, sizeof c->auth_key, cfg->auth_key, "");
 	char host[64] = "tailnet";
+#if !defined(__ORBIS__)
 	gethostname(host, sizeof host - 1);
+#endif
 	host[sizeof host - 1] = 0;
 	copy_opt(c->hostname, sizeof c->hostname, cfg->hostname, host);
 #if defined(__ORBIS__)
@@ -557,6 +559,16 @@ void tn_test_peer_denied(tn_ctx *c, uint32_t ip, uint8_t proto, uint16_t port)
 	tn_mutex_lock(&c->dp_mu);
 	if (!tn_peer_allowed(&c->allow, ip))
 		tn_denied_note(&c->denied, ip, proto, port, tn_wall_s());
+	tn_mutex_unlock(&c->dp_mu);
+}
+
+void tn_set_dial_cb(tn_ctx *c, tn_dial_cb cb, void *user)
+{
+	if (!c)
+		return;
+	tn_mutex_lock(&c->dp_mu);
+	c->dial_cb = cb;
+	c->dial_user = user;
 	tn_mutex_unlock(&c->dp_mu);
 }
 

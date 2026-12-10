@@ -1121,7 +1121,17 @@ static int syn_from_peer(tn_fwd *w, const uint8_t *pkt, const tn_ip_info *ip, ui
 	s->path = tn_dp_rx_path(w->c);
 	s->len = (uint16_t)ip->len;
 	memcpy(s->syn, pkt, ip->len);
-	int rc = tn_sock_connect(fd, LOOPBACK, lport);
+	int rc = 0;
+	if (w->c->dial_cb) {
+		/* Bound first, so the server can be told who this is before it can accept it. */
+		uint16_t from = tn_sock_bind(fd, LOOPBACK, 0) == 0 ? tn_sock_local_port(fd) : 0;
+		if (from)
+			w->c->dial_cb(w->c->dial_user, from, ip->src, lport);
+		else
+			rc = -1;
+	}
+	if (rc == 0)
+		rc = tn_sock_connect(fd, LOOPBACK, lport);
 	if (rc < 0) {
 		s->err = tn_sock_raw_errno();
 		local_failed(w);

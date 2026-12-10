@@ -704,6 +704,8 @@ struct tn_ctx {
 	tn_denied_log denied;    /* what `allow` turned away; under dp_mu */
 	tn_extra_ports extra;    /* tn_set_extra_ports; under dp_mu */
 	int extra_on;            /* anything in `extra` is on */
+	tn_dial_cb dial_cb;      /* tn_set_dial_cb */
+	void *dial_user;
 	uint64_t extra_total, extra_refused; /* tn_extra_stats; under dp_mu */
 	tn_ep4 extra_eps[TN_EXTRA_EPS_MAX]; /* tn_set_extra_endpoints; under dp_mu */
 	uint32_t n_extra_eps;
@@ -746,5 +748,8 @@ int tn_control_session(tn_ctx *c);
  * pending login URL; the next session registers again. Control thread only. */
 void tn_control_reauth(tn_ctx *c);
 void tn_control_close(tn_ctx *c);
+
+/* strncasecmp, without its import on the PS4. */
+int tn_strnicmp(const char *a, const char *b, size_t n);
 
 #endif

@@ -640,7 +640,7 @@ static void save_devices(void) {
 
 /* One of the words a device's `via` may hold, or "". */
 static const char *via_word(const char *s) {
-    static const char *const words[] = { "network", "approved" };
+    static const char *const words[] = { "network", "tailscale", "approved" };
     size_t i;
     for (i = 0; i < sizeof words / sizeof words[0]; i++)
         if (!strcmp(s, words[i])) return words[i];
@@ -901,11 +901,17 @@ int mesh_start(const char *dir, const mesh_hooks_t *hooks, const char *helper_ve
     return rc;
 }
 
-int mesh_admit(const uint8_t key[32], const char *name, uint32_t ip) {
+static int admit(const uint8_t key[32], const char *name, uint32_t ip, int tailnet);
+
+int mesh_admit(const uint8_t key[32], const char *name, uint32_t ip) { return admit(key, name, ip, 0); }
+
+int mesh_admit_tailnet(const uint8_t key[32], const char *name, uint32_t ip) { return admit(key, name, ip, 1); }
+
+static int admit(const uint8_t key[32], const char *name, uint32_t ip, int tailnet) {
     uint8_t ev[32];
     char asked[NAME_MAX_];
     int evicted = 0, verdict, must_ask, tell = 0;
-    const char *via = "network";
+    const char *via = tailnet ? "tailscale" : "network";
     void (*tell_fn)(const char *) = NULL;
     device_t *d;
     ask_t *a;
@@ -914,7 +920,7 @@ int mesh_admit(const uint8_t key[32], const char *name, uint32_t ip) {
     expire_asks();
     d = find_dev(key);
     a = find_ask(key);
-    must_ask = M.require_approval || !mesh_ip_private(ip) || find_removed(key) >= 0;
+    must_ask = M.require_approval || !(tailnet || mesh_ip_private(ip)) || find_removed(key) >= 0;
     if (d && d->blocked) verdict = -1;
     else if (must_ask && a && a->state == ASK_ALLOWED) {
         verdict = 1;

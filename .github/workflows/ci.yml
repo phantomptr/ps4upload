@@ -100,7 +100,7 @@ jobs:
       - name: Host tests
         run: make -C payload host-test
       - name: Tailscale core tests (tailnet/, ASan + UBSan)
-        run: make -s -j4 -C tailnet CC=clang test
+        run: make -s -j4 -C tailnet test
 
   engine:
     name: engine (fmt, clippy, tests)

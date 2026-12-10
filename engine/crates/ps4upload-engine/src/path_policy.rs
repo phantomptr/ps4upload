@@ -235,6 +235,7 @@ mod tests {
             "/data/ps4upload",
             "/data/ps4upload/startup.log",
             "/data/ps4upload/ava/identity",
+            "/data/ps4upload/ava/tailnet/tailnet-state.json",
             "/user/data/ps4upload/x",
             "/mnt/usb0/game.pkg",
             "/mnt/ext0/x",
