@@ -555,10 +555,8 @@ function runC(files, opts, tally, problems, notes) {
       continue;
     }
     // CC names the compiler where plain `cc` is the wrong one (HOST_CC in payload/Makefile).
-    const ccName = process.env.CC ?? "";
-    // It goes into a shell line: a compiler's name or path, with no spaces and nothing else.
-    if (ccName && !/^[\w./+-]+$/.test(ccName)) throw new Error("CC must be a compiler's name or path");
-    const cc = (b) => (ccName ? b.replace(/^cc(?=\s)/, () => ccName) : b);
+    // The shell reads it from the environment: it is never part of the command's own text.
+    const cc = (b) => (process.env.CC ? b.replace(/^cc(?=\s)/, () => '"$CC"') : b);
     const { builds, runs } = dedupeBuilds(
       found.builds.map((b) => cc(opts.sanitize ? withSanitizers(b) : b)),
       found.runs,
