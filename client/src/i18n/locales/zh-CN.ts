@@ -2685,6 +2685,7 @@ const zhCN: Translations = {
   playlist_send: "按顺序发送 {count} 个",
   playlist_clear: "清空",
   playlist_sending: "正在发送第 {n}/{count} 个：{name}",
+  playlist_activity: "{count} 个 Payload 的播放列表",
   transfer_why_slow: "为什么这么慢？检查网络",
   collection_view: "视图",
   collection_view_covers: "封面",

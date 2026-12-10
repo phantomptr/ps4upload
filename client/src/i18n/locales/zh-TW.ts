@@ -2685,6 +2685,7 @@ const zhTW: Translations = {
   playlist_send: "依序傳送 {count} 個",
   playlist_clear: "清除",
   playlist_sending: "正在傳送第 {n}/{count} 個：{name}",
+  playlist_activity: "{count} 個 Payload 的影音列表",
   transfer_why_slow: "為什麼這麼慢？檢查網路",
   collection_view: "檢視",
   collection_view_covers: "封面",

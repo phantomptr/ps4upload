@@ -2685,6 +2685,7 @@ const ptBR: Translations = {
   playlist_send: "Enviar {count} em ordem",
   playlist_clear: "Limpar",
   playlist_sending: "Enviando {n} de {count}: {name}",
+  playlist_activity: "Lista de reprodução com {count} payloads",
   transfer_why_slow: "Por que tão lento? Verifique a rede",
   collection_view: "Exibição",
   collection_view_covers: "Capas",

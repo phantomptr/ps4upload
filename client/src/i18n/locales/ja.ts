@@ -2685,6 +2685,7 @@ const ja: Translations = {
   playlist_send: "{count} 個を順に送る",
   playlist_clear: "クリア",
   playlist_sending: "{count} 個中 {n} 個目を送信中: {name}",
+  playlist_activity: "{count} 個のペイロードのプレイリスト",
   transfer_why_slow: "遅い理由は？ネットワークを確認",
   collection_view: "表示",
   collection_view_covers: "カバー",

@@ -2685,6 +2685,7 @@ const ru: Translations = {
   playlist_send: "Отправить {count} по порядку",
   playlist_clear: "Очистить",
   playlist_sending: "Отправка {n} из {count}: {name}",
+  playlist_activity: "Плейлист из {count} payload",
   transfer_why_slow: "Почему так медленно? Проверить сеть",
   collection_view: "Вид",
   collection_view_covers: "Обложки",

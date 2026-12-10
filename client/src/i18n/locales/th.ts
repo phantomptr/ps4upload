@@ -2685,6 +2685,7 @@ const th: Translations = {
   playlist_send: "ส่ง {count} ตามลำดับ",
   playlist_clear: "ล้าง",
   playlist_sending: "กำลังส่ง {n} จาก {count}: {name}",
+  playlist_activity: "เพลย์ลิสต์ {count} เพย์โหลด",
   transfer_why_slow: "ทำไมช้า? ตรวจเครือข่าย",
   collection_view: "มุมมอง",
   collection_view_covers: "ปก",

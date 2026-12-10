@@ -2685,6 +2685,7 @@ const hi: Translations = {
   playlist_send: "क्रम से {count} भेजें",
   playlist_clear: "साफ़ करें",
   playlist_sending: "{count} में से {n} भेजा जा रहा है: {name}",
+  playlist_activity: "{count} पेलोड की प्लेलिस्ट",
   transfer_why_slow: "इतना धीमा क्यों? नेटवर्क जाँचें",
   collection_view: "दृश्य",
   collection_view_covers: "कवर",

@@ -2685,6 +2685,7 @@ const ar: Translations = {
   playlist_send: "أرسل {count} بالترتيب",
   playlist_clear: "مسح",
   playlist_sending: "إرسال {n} من {count}: {name}",
+  playlist_activity: "قائمة تشغيل من {count} حمولات",
   transfer_why_slow: "لماذا هو بطيء؟ افحص الشبكة",
   collection_view: "العرض",
   collection_view_covers: "الأغلفة",

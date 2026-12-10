@@ -2685,6 +2685,7 @@ const fa: Translations = {
   playlist_send: "ارسال {count} به ترتیب",
   playlist_clear: "پاک کردن",
   playlist_sending: "در حال ارسال {n} از {count}: {name}",
+  playlist_activity: "پلی‌لیست با {count} پی‌لود",
   transfer_why_slow: "چرا کند است؟ شبکه را بررسی کنید",
   collection_view: "نما",
   collection_view_covers: "جلدها",

@@ -2685,6 +2685,7 @@ const id: Translations = {
   playlist_send: "Kirim {count} berurutan",
   playlist_clear: "Kosongkan",
   playlist_sending: "Mengirim {n} dari {count}: {name}",
+  playlist_activity: "Daftar putar berisi {count} payload",
   transfer_why_slow: "Kenapa lambat? Periksa jaringan",
   collection_view: "Tampilan",
   collection_view_covers: "Sampul",

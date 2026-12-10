@@ -2685,6 +2685,7 @@ const it: Translations = {
   playlist_send: "Invia {count} in ordine",
   playlist_clear: "Svuota",
   playlist_sending: "Invio {n} di {count}: {name}",
+  playlist_activity: "Playlist di {count} payload",
   transfer_why_slow: "Perché così lento? Controlla la rete",
   collection_view: "Vista",
   collection_view_covers: "Copertine",

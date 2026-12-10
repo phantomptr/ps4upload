@@ -2685,6 +2685,7 @@ const bn: Translations = {
   playlist_send: "ক্রমে {count}টি পাঠান",
   playlist_clear: "মুছুন",
   playlist_sending: "{count}টির মধ্যে {n} পাঠানো হচ্ছে: {name}",
+  playlist_activity: "{count}টি পেলোডের প্লেলিস্ট",
   transfer_why_slow: "এত ধীর কেন? নেটওয়ার্ক যাচাই করুন",
   collection_view: "দৃশ্য",
   collection_view_covers: "কভার",

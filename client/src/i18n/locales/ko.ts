@@ -2685,6 +2685,7 @@ const ko: Translations = {
   playlist_send: "{count}개 차례로 보내기",
   playlist_clear: "비우기",
   playlist_sending: "{count}개 중 {n}번째 보내는 중: {name}",
+  playlist_activity: "페이로드 {count}개 재생 목록",
   transfer_why_slow: "왜 느릴까요? 네트워크 확인",
   collection_view: "보기",
   collection_view_covers: "표지",

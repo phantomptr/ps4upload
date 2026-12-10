@@ -237,3 +237,45 @@ test("the web page sends a picked payload, and keeps one named by its path for p
   await expect.poll(() => sent, { timeout: 10_000 }).toEqual(["/srv/one.elf", "/srv/two.elf"]);
   expect(errors).toEqual([]);
 });
+
+test("a playlist left running is in Activity with a Stop, and stopping it there sends no more", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const sent: unknown[] = [];
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/ps4/payloads/send") {
+      sent.push(bodyOf(req).path);
+      return { body: { ok: true, bytes: 2048, port: 9021 } };
+    }
+    return undefined;
+  });
+  await page.addInitScript(() => {
+    window.localStorage.setItem(
+      "ps4upload.payloads.v1",
+      JSON.stringify({
+        recent: [
+          { path: "/srv/one.elf", lastSent: 2, port: 9021, ok: true, bytes: 2048 },
+          { path: "/srv/two.elf", lastSent: 1, port: 9021, ok: true, bytes: 2048 },
+        ],
+        ports: {},
+      }),
+    );
+    window.localStorage.setItem("ps4upload.payloads.playlist.v1", JSON.stringify({ paths: ["/srv/one.elf", "/srv/two.elf"], gap: 3 }));
+  });
+  await openSend(page);
+  await page.getByTestId("payload-playlist").getByRole("button", { name: /Send 2 in order/ }).click();
+  await expect.poll(() => sent).toEqual(["/srv/one.elf"]);
+  // Leave the screen during the wait before the second payload.
+  await page.goto("/#/activity");
+  const stop = page.getByRole("button", { name: "Stop Playlist of 2 payloads" });
+  await expect(stop).toBeVisible();
+  await stop.click();
+  await expect(stop).toHaveCount(0);
+  // Past the 3 s wait: the second payload was never sent.
+  await page.waitForTimeout(3500);
+  expect(sent).toEqual(["/srv/one.elf"]);
+  // Back on Payloads the playlist is ready to be sent again, not shown as still running.
+  await openSend(page);
+  await expect(page.getByTestId("payload-playlist").getByRole("button", { name: /Send 2 in order/ })).toBeEnabled();
+  expect(errors).toEqual([]);
+});

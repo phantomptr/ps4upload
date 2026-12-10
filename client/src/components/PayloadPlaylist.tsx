@@ -1,13 +1,15 @@
 /**
  * Payloads › Send › Playlist, like the sibling app's: several payloads sent one after another in
  * the order picked, with a wait between them so each has started before the next arrives. Picked
- * from the recent list; the order is kept on this computer.
+ * from the recent list; the order is kept on this computer. The run itself is in
+ * state/payloadPlaylist.ts: it goes on when this screen is left, and Activity shows it with a Stop.
  */
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { ListOrdered, Loader2, Play, Square, X } from "lucide-react";
 import { logAction } from "../lib/appLog";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { useTr } from "../state/lang";
+import { runPlaylist, stopPlaylist, usePlaylistRuns } from "../state/payloadPlaylist";
 import { Button } from "./Button";
 import { Card } from "./Card";
 
@@ -28,10 +30,13 @@ function load(): { paths: string[]; gap: number } {
 const base = (p: string) => p.split(/[\\/]/).pop() ?? p;
 
 export function PayloadPlaylist({
+  addr,
   recent,
   canSend,
   send,
 }: {
+  /** The PS4 the playlist goes to. */
+  addr: string;
   /** The recent payloads' paths, newest first. */
   recent: string[];
   canSend: boolean;
@@ -40,8 +45,8 @@ export function PayloadPlaylist({
 }) {
   const tr = useTr();
   const [state, setState] = useState(load);
-  const [running, setRunning] = useState<{ at: number } | null>(null);
-  const stop = useRef(false);
+  // From the run itself, so coming back to this screen (or to this tab) shows it as it is.
+  const run = usePlaylistRuns((s) => s.runs[addr]);
   const save = (next: { paths: string[]; gap: number }) => {
     setState(next);
     safeSetItem(KEY, JSON.stringify(next));
@@ -51,18 +56,11 @@ export function PayloadPlaylist({
   const toggle = (p: string) =>
     save({ ...state, paths: paths.includes(p) ? paths.filter((x) => x !== p) : [...paths, p] });
 
-  const run = async () => {
-    stop.current = false;
+  const start = () => {
     logAction(`payloads: playlist of ${paths.length}, ${state.gap} s apart`);
-    for (let i = 0; i < paths.length; i++) {
-      if (stop.current) break;
-      setRunning({ at: i });
-      const ok = await send(paths[i]);
-      if (!ok || stop.current) break;
-      if (i < paths.length - 1) await new Promise((r) => setTimeout(r, state.gap * 1000));
-    }
-    setRunning(null);
+    void runPlaylist({ addr, paths, gapMs: state.gap * 1000, send, label: tr("playlist_activity", { count: paths.length }) });
   };
+  const running = run ? { at: run.at, paths: run.paths } : null;
 
   if (recent.length < 2) return null;
   return (
@@ -71,7 +69,7 @@ export function PayloadPlaylist({
         <p className="text-sm text-[var(--color-muted)]">{tr("playlist_intro")}</p>
         <div role="group" aria-label={tr("playlists_title")} className="flex flex-wrap gap-2">
           {recent.map((p) => {
-            const n = paths.indexOf(p);
+            const n = (running?.paths ?? paths).indexOf(p);
             return (
               <button
                 key={p}
@@ -105,14 +103,14 @@ export function PayloadPlaylist({
             </select>
           </label>
           {running ? (
-            <Button onClick={() => (stop.current = true)} leftIcon={<Square className="h-4 w-4" aria-hidden />}>
+            <Button onClick={() => stopPlaylist(addr)} leftIcon={<Square className="h-4 w-4" aria-hidden />}>
               {tr("playlist_stop")}
             </Button>
           ) : (
             <Button
               variant="primary"
               disabled={!canSend || paths.length < 2}
-              onClick={() => void run()}
+              onClick={start}
               leftIcon={<Play className="h-4 w-4" aria-hidden />}
             >
               {tr("playlist_send", { count: paths.length })}
@@ -126,7 +124,7 @@ export function PayloadPlaylist({
           {running && (
             <span role="status" className="inline-flex items-center gap-1.5 text-xs text-[var(--color-muted)]">
               <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
-              {tr("playlist_sending", { n: running.at + 1, count: paths.length, name: base(paths[running.at]) })}
+              {tr("playlist_sending", { n: running.at + 1, count: running.paths.length, name: base(running.paths[running.at] ?? "") })}
             </span>
           )}
         </div>
