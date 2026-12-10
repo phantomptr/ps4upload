@@ -109,7 +109,7 @@ Every send (`POST /api/payload/send`, `POST /api/ps4/payloads/send`) goes throug
    reason to wait. `PS4UPLOAD_HELPER_COOLDOWN_S` changes the wait.
 3. The helper while an upload, a queue item, an install or a folder scan runs on that PS4: 409
    `console_busy` with `"running":["upload"\|"queue"\|"install"\|"scan"]`. A new helper would
-   cut them off.
+   cut them off. With no helper answering (the PS4 restarted), an install or a scan is no reason.
 
 `force` (`?force=1` on `/api/payload/send`, `"force":true` in the body of
 `/api/ps4/payloads/send`) passes 2 and 3, never 1. Other payloads only go through 1: they do not
@@ -721,8 +721,9 @@ link too) goes through four steps, each sent as an `install` event on `GET /api/
    install (`console` is `not_checked`). `skipped` for a package already on the PS4 or a link.
 3. `install`: the PS4's installer has it, until all of it is in.
 4. `verify`: its folder is there afterwards (`/user/app/<title>`, `/user/patch/<title>` for an
-   update, `/user/addcont/<title>` for an add-on). When it is not, the run fails with
-   `not_verified`.
+   update, `/user/addcont/<title>` for an add-on), there or on extended storage (the same below
+   `/mnt/ext0` or `/mnt/ext1`). When it is in none, the run fails with `not_verified`; when the
+   PS4 does not say, it ends `done` without `verified`.
 
 A run ends `done` or `failed` (`reason`: the route's token, `install_failed` with `ps4_code`,
 `install_lost`, `not_verified`). Ended runs are kept per PS4 in
@@ -1001,7 +1002,7 @@ before this change fall back to their defaults (off, full access, off).
 | Route | Answer |
 |---|---|
 | `GET /api/settings/backup` | `{"format":"ps4upload-settings","version":1,"engine","created_at_ms","files":{"transfer-settings.json":{...},"fan-threshold.json":{...},"save-auto-backup.json":{...},"collection.json":{...}}}`: the files there are. Never the owner's switches (what AI assistants may do, experimental features, Minion) and nothing secret (saved sources, stream keys). No data folder: 503 |
-| `POST /api/settings/restore` (a backup's document) | `{"restored":[names],"skipped":[{"name","why"}],"restart":true}`: writes each file back, brought up to date as on reading, and keeps the one it replaces as `<name>.before-restore.bak`. `why`: `not_restorable` (not one of the files above), `not_an_object`, `from_a_newer_engine`. The engine reads them at its next start: restart it (close and open the app) right after. Not a backup document: 400 `bad_request` |
+| `POST /api/settings/restore` (a backup's document) | `{"restored":[names],"skipped":[{"name","why"}],"restart":true}`: writes each file back, brought up to date as on reading, and keeps the one it replaces as `<name>.before-restore.bak`. `why`: `not_restorable` (not one of the files above), `not_an_object`, `from_a_newer_engine`. The running engine uses them at once (`restart` is there for clients that look for it). Not a backup document: 400 `bad_request` |
 
 ## Events (live) and the event journal
 
@@ -1163,7 +1164,7 @@ Other `code`s: a route's reason (`unreachable`, `refused`, ...), `install_failed
 `action` is `save_backup` (a pass of the automatic save backups for the PS4 `addr`: its changed
 saves are backed up, whether or not automatic backups are on), `cleanup_scan` (looks for
 leftovers on the PS4; nothing is deleted), `rest` (puts the PS4 in rest mode, but not while an
-upload or a queue item runs there: then `reason` `busy`) or `reminder` (only a note: the app shows
+upload, a queue item, an install, a folder scan or a backup runs there: then `reason` `busy`) or `reminder` (only a note: the app shows
 it in Activity). `repeat` is `daily` or `weekly` (`time` `HH:MM`, `weekdays` 0 Sunday to 6
 Saturday) or `once` (`at_ms`, then it switches itself off). The engine runs them while it runs,
 with no app window open. A run that came due while it was not running is not done more than 15

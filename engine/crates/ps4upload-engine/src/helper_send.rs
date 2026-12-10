@@ -11,7 +11,7 @@
 //!   loader port, say) is no reason to wait.
 //! - **Work on the PS4**: the helper is not replaced while an upload, a queue item, an install or
 //!   a folder scan runs on that PS4 (409 `console_busy`, `running` says what): replacing it would
-//!   cut them off.
+//!   cut them off. With no helper answering (the PS4 restarted), an install or a scan is no reason.
 //!
 //! `force` (`?force=1`, or `"force": true` in the body) passes the cooldown and the work check,
 //! never the loader lock. Other payloads (not the helper) only take the loader lock: they do not
@@ -121,7 +121,7 @@ pub async fn check(
     let may_wait = !force
         && ps4upload_core::payload::is_helper_image(image)
         && !is_loopback(addr)
-        && gate().cooldown_left(addr, cooldown()) > 0;
+        && (gate().cooldown_left(addr, cooldown()) > 0 || !running_on(st, addr).is_empty());
     // The cooldown is for a helper that came up: one that never answered is no reason to wait.
     let answers = may_wait && helper_answers(st, addr).await;
     check_with(st, addr, image, force, answers)
@@ -171,7 +171,12 @@ pub fn check_with(
                 .into_response(),
         ));
     }
-    let running = running_on(st, addr);
+    let mut running = running_on(st, addr);
+    if !helper_up {
+        // Uploads and queue items notice by themselves within seconds, and may only have made
+        // the helper slow to answer; the others are followed for minutes more.
+        running.retain(|r| matches!(*r, "upload" | "queue"));
+    }
     if !running.is_empty() {
         return Err(Box::new(
             (

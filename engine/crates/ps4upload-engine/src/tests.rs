@@ -3411,6 +3411,28 @@ async fn tasks_run_by_hand_rest_scan_and_remind() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn rest_mode_waits_for_an_install_started_outside_the_queue() {
+    let st = state(None);
+    let power = Arc::new(std::sync::Mutex::new(Vec::new()));
+    st.schedules.attach(fake_task_api(power.clone()));
+    let a = start(st.clone()).await;
+    let (_, v) = req(
+        a,
+        "POST",
+        "/api/schedules",
+        &body(json!({"action": "rest", "addr": "192.0.2.77", "repeat": "daily", "time": "02:00"})),
+    )
+    .await;
+    let id = v["id"].as_str().unwrap().to_string();
+    let run = crate::install_runs::RunHandle::begin(&st, "192.0.2.77", "stream", "/pc/a.pkg");
+    req(a, "POST", &format!("/api/schedules/{id}/run"), b"").await;
+    let t = schedule_ran(a, &id).await;
+    assert_eq!(t["last"]["reason"], "busy", "{t}");
+    assert!(power.lock().unwrap().is_empty());
+    run.fail("cancelled", "stopped", None);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_run_that_came_due_while_the_engine_was_off_is_missed_not_run_late() {
     let st = state(None);
     let a = start(st.clone()).await;
