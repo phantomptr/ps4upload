@@ -215,24 +215,41 @@ impl Finder {
 }
 
 /// The folders this engine's uploads to `addr` write into now, or will when they run or resume:
-/// queued, running and paused ones. Their `.ava-part` is not a leftover.
-pub(crate) fn upload_dests(transfers: &crate::transfers::Transfers, addr: &str) -> Vec<String> {
+/// queued, running and paused ones, one that goes on by itself when its PS4 is back, and what the
+/// engine's queue still has to do. Their `.ava-part` is not a leftover.
+pub(crate) fn upload_dests(st: &AppState, addr: &str) -> Vec<String> {
+    use crate::queue::{Kind as Q, Status};
     use crate::transfers::State;
     let host = ps4upload_ava1::client::host_of(addr);
-    transfers
+    let back = st.transfers.come_back_ids();
+    let mut dests: Vec<String> = st
+        .transfers
         .list()
         .into_iter()
-        .filter(|t| matches!(t.state, State::Queued | State::Running | State::Paused))
-        .filter(|t| ps4upload_ava1::client::host_of(&t.addr) == host)
-        .map(|t| {
-            let d = t.dest.trim_end_matches('/');
-            if d.is_empty() {
-                "/".to_string()
-            } else {
-                d.to_string()
-            }
+        .filter(|t| {
+            matches!(t.state, State::Queued | State::Running | State::Paused)
+                || back.contains(&t.id)
         })
-        .collect()
+        .filter(|t| ps4upload_ava1::client::host_of(&t.addr) == host)
+        .map(|t| t.dest)
+        .collect();
+    let console = host.to_ascii_lowercase();
+    dests.extend(
+        st.queue
+            .items()
+            .into_iter()
+            .filter(|i| i.kind != Q::Install && i.console == console)
+            .filter(|i| {
+                use Status::{Interrupted, Paused, Queued, Running};
+                matches!(i.status, Queued | Running | Paused | Interrupted)
+            })
+            .filter_map(|i| i.request.get("dest")?.as_str().map(str::to_string)),
+    );
+    let whole = |d: String| match d.trim_end_matches('/') {
+        "" => "/".to_string(),
+        d => d.to_string(),
+    };
+    dests.into_iter().map(whole).collect()
 }
 
 /// Whether the unfinished upload `path` is one an upload in `dests` still needs: `<dest>.ava-part`,
@@ -304,7 +321,6 @@ pub async fn scan(State(st): State<AppState>, Json(b): Json<CleanupScanBody>) ->
         Err(r) => return *r,
     };
     let job = scan.clone();
-    let transfers = st.transfers.clone();
     let st = st.clone();
     tokio::spawn(async move {
         let client = c.clone();
@@ -330,7 +346,7 @@ pub async fn scan(State(st): State<AppState>, Json(b): Json<CleanupScanBody>) ->
             Ok(partial) => {
                 // Uploads that run, wait or are paused now, as the scan ends.
                 // And what an extract on the PS4 still unpacks, or an install still reads.
-                let mut dests = upload_dests(&transfers, &job.addr);
+                let mut dests = upload_dests(&st, &job.addr);
                 dests.extend(crate::file_tools::extract_dests(&client, &job.addr).await);
                 let installing = packages_in_use(&st, &job.addr);
                 let items = without_what_is_in_use(finder.finish(), &dests, &installing);
@@ -429,7 +445,7 @@ pub async fn delete(State(st): State<AppState>, Json(b): Json<CleanupDeleteBody>
     };
     let mut jobs = Vec::new();
     let mut refused = Vec::new();
-    let mut dests = upload_dests(&st.transfers, &addr);
+    let mut dests = upload_dests(&st, &addr);
     dests.extend(crate::file_tools::extract_dests(&c, &addr).await);
     let installing = packages_in_use(&st, &addr);
     for path in paths {

@@ -216,6 +216,79 @@ pub async fn add(State(st): State<AppState>, Json(b): Json<AddBody>) -> Response
     queue(&st, addr, src).await
 }
 
+#[derive(Deserialize)]
+pub struct RemoveBody {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+    title_id: Option<String>,
+    /// Only this file; left out, every cheat file of the game.
+    file: Option<String>,
+}
+
+/// `POST /api/ps4/cheats/remove {addr, title_id, file?}` → `{ok, removed:[paths]}`: deletes a
+/// game's cheat files (each place they are in), or only `file`. A patch goes only when named.
+pub async fn remove(State(st): State<AppState>, Json(b): Json<RemoveBody>) -> Response {
+    let Some(addr) = need_addr(b.addr) else {
+        return missing_addr();
+    };
+    let tid = b.title_id.unwrap_or_default();
+    if !crate::games::title_id_ok(&tid) {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "title_id is like CUSA12345",
+        );
+    }
+    let only = b.file.filter(|f| !f.is_empty());
+    let of_this_game = |n: &str| {
+        parse_name(n).is_some_and(|p| {
+            p.title_id == tid
+                && match only.as_deref() {
+                    Some(f) => f == n,
+                    None => p.format != "xml",
+                }
+        })
+    };
+    let Some(c) = st.client.clone() else {
+        return no_client();
+    };
+    if let Err(e) = c.fs_stat(&addr, "/data").await {
+        return ava1_err(&e);
+    }
+    let mut dirs: Vec<String> = FORMATS
+        .iter()
+        .map(|f| format!("{ROOT}/cheats/{f}"))
+        .collect();
+    dirs.push(NEXHEN_CHEATS.to_string());
+    dirs.push(format!("{ROOT}/patches/xml"));
+    let mut removed = Vec::new();
+    for dir in dirs {
+        for n in names_in(&c, &addr, &dir).await {
+            if !of_this_game(&n) {
+                continue;
+            }
+            let path = format!("{dir}/{n}");
+            if let Err(e) = crate::remove_helper::delete(&c, &addr, &path).await {
+                return api_err(
+                    StatusCode::BAD_GATEWAY,
+                    "refused",
+                    format!("{path} was not deleted: {e}"),
+                );
+            }
+            removed.push(path);
+        }
+    }
+    ps4upload_core::clog!(Info, "cheats", "removed {} file(s) of {tid}", removed.len());
+    if removed.is_empty() {
+        return api_err(
+            StatusCode::NOT_FOUND,
+            "not_found",
+            "this game has no such cheat file on the PS4",
+        );
+    }
+    Json(json!({ "ok": true, "removed": removed })).into_response()
+}
+
 /// Queues the upload of the cheat or patch file `src` (on this computer) to where GoldHEN reads
 /// it: what `add` answers. The cheat repositories' downloads come through here too.
 pub async fn queue(st: &AppState, addr: String, src: std::path::PathBuf) -> Response {

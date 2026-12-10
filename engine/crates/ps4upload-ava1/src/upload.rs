@@ -158,6 +158,42 @@ pub fn join_remote(dir: &str, name: &str) -> String {
     format!("{}/{}", dir.trim_end_matches('/'), name)
 }
 
+/// Why an upload of names a network share made up was refused ([`names_made_up`]).
+pub const NAMES_MADE_UP: &str = "source_names_made_up";
+
+/// Whether `name` is one a Windows file share made up. Such a server shows a file whose real name
+/// Windows cannot hold (a `:`, `?`, `*`, a dot or space at its end) under an 8.3 name with a hash
+/// in it: `colon:name.txt` lists as `C69YSY~1.TXT`. The real name cannot be read back from it.
+fn looks_made_up(name: &str) -> bool {
+    let ok = |c: u8| c.is_ascii_uppercase() || c.is_ascii_digit() || c == b'_';
+    let (base, ext) = name.split_once('.').unwrap_or((name, ""));
+    let b = base.as_bytes();
+    b.len() == 8
+        && b[..6].iter().all(|&c| ok(c))
+        && b[6] == b'~'
+        && ok(b[7])
+        && ext.len() <= 3
+        && ext.bytes().all(ok)
+        && !(name.contains('.') && ext.is_empty())
+}
+
+/// What to say when some of `paths` (what `folder` holds) have names a network share made up;
+/// None when none has. A share mounted by this computer looks like its own disk, so every folder
+/// is asked. Sent like this, a game gets files under the wrong names and does not start.
+pub fn names_made_up<'a>(paths: impl Iterator<Item = &'a str>, folder: &str) -> Option<String> {
+    // A path's own name: each folder above it is a path of its own.
+    let names = paths.map(|p| p.rsplit('/').next().unwrap_or(p));
+    let mut made_up = names.filter(|n| looks_made_up(n));
+    let first = made_up.next()?;
+    Some(format!(
+        "{} file name(s) in {folder} were made up by a network share (for example \"{first}\"): \
+         their real names hold characters Windows file sharing cannot, such as : ? * or a dot at \
+         the end. Sent like this the game would get wrong file names. Add the server over SFTP or \
+         FTP, or copy the game to this computer another way first",
+        made_up.count() + 1
+    ))
+}
+
 /// What a local file or folder becomes: its manifest, the folder it is read from, the job root
 /// on the PS4 and the job flags.
 pub fn plan(src: &Path, dest_dir: &str) -> Result<(Manifest, PathBuf, String, u32), UploadError> {
@@ -172,6 +208,10 @@ pub fn plan(src: &Path, dest_dir: &str) -> Result<(Manifest, PathBuf, String, u3
         let source = LocalSource::new(src.to_path_buf());
         let m = manifest::walk(&source, &|_: &str| false)
             .map_err(|e| fail("source", format!("cannot list {}: {e}", src.display())))?;
+        let paths = m.entries.iter().map(|e| e.path.as_str());
+        if let Some(why) = names_made_up(paths, &src.display().to_string()) {
+            return Err(fail(NAMES_MADE_UP, why));
+        }
         Ok((m, src.to_path_buf(), root, 0))
     } else {
         let parent = src
@@ -210,6 +250,42 @@ pub async fn upload(
         seq: None,
         root,
         flags,
+    };
+    send(client, console, job_id, job, progress, cancel, tuning).await
+}
+
+/// [`upload`] of what `source` reads, wherever that is: `(name, true)` is a folder called `name`
+/// whose root `source` is, `(name, false)` the file `name` in it.
+#[allow(clippy::too_many_arguments)]
+pub async fn upload_from(
+    client: &Client,
+    console: &str,
+    job_id: [u8; 16],
+    source: Arc<dyn Source>,
+    (name, is_dir): (&str, bool),
+    dest_dir: &str,
+    progress: Arc<Progress>,
+    cancel: Arc<AtomicBool>,
+    tuning: &Tuning,
+) -> Result<Uploaded, UploadError> {
+    let (from, file) = (source.clone(), name.to_string());
+    let listed = tokio::task::spawn_blocking(move || {
+        if is_dir {
+            manifest::walk(&*from, &|_: &str| false)
+        } else {
+            manifest::single(&*from, &file)
+        }
+    });
+    let m = listed
+        .await
+        .map_err(|e| fail("source", format!("listing {name} stopped: {e}")))?
+        .map_err(|e| fail("source", format!("cannot read {name}: {e}")))?;
+    let job = Job {
+        manifest: Arc::new(m),
+        source,
+        seq: None,
+        root: join_remote(dest_dir, name),
+        flags: if is_dir { 0 } else { gen::JF_SINGLE_FILE },
     };
     send(client, console, job_id, job, progress, cancel, tuning).await
 }
@@ -515,6 +591,35 @@ mod tests {
 
     fn data(len: usize) -> Vec<u8> {
         (0..len).map(|i| (i * 7 % 251) as u8).collect()
+    }
+
+    #[test]
+    fn names_a_share_made_up_are_found_and_a_games_own_are_not() {
+        for made_up in ["C69YSY~1.TXT", "TYCOL1~X", "_PTVME~B.TXT", "LPM47I~9"] {
+            assert!(looks_made_up(made_up), "{made_up}");
+        }
+        for real in [
+            "eboot.bin",
+            "param.sfo",
+            "a very long file name.bin",
+            "ABCDEFG~1.TXT",
+            "abcdef~1.txt",
+            "ABCDEF~1.",
+            "ABCDEF~1.TEXT",
+            "ABCDEF_1.TXT",
+        ] {
+            assert!(!looks_made_up(real), "{real}");
+        }
+        let d = std::env::temp_dir().join(format!("ps4u-madeup-{}", std::process::id()));
+        std::fs::create_dir_all(d.join("S0YQZ1~A")).unwrap();
+        std::fs::write(d.join("eboot.bin"), b"x").unwrap();
+        std::fs::write(d.join("S0YQZ1~A/C69YSY~1.TXT"), b"x").unwrap();
+        let e = plan(&d, "/data").unwrap_err();
+        assert_eq!(e.reason, NAMES_MADE_UP);
+        assert!(e.message.starts_with("2 file name(s)"), "{}", e.message);
+        std::fs::remove_dir_all(d.join("S0YQZ1~A")).unwrap();
+        assert!(plan(&d, "/data").is_ok());
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     #[test]

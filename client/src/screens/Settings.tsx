@@ -1,6 +1,7 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ALargeSmall, Activity, Bug, CheckCircle2, CircleHelp, Heart, Info, MonitorSmartphone, Moon, MoonStar, Search, Sparkles, Sun, Sunrise, type LucideIcon } from "lucide-react";
+import { getTransferSettings, setWakeForUploads } from "../api/engine";
 import { Card, EmptyState, PageHeader } from "../components";
 import { Tabs, tabId } from "../components/Tabs";
 import { Toggle } from "../components/Toggle";
@@ -144,7 +145,7 @@ function useEntries(): Entry[] {
     { id: "backup", tab: "backup", titleKey: "backup_title", words: ["backup", "restore", "export"], node: <BackupSettings /> },
     { id: "minion", tab: "backup", titleKey: "minion_settings_title", words: ["minion", "phone", "browser"], node: <MinionSettings /> },
     { id: "start", tab: "ps4", titleKey: "start_folder_title", words: ["folder", "files", "start"], node: <StartFolderCard /> },
-    { id: "rest", tab: "ps4", titleKey: "rest_after_title", words: ["rest", "sleep", "power"], node: <RestCard /> },
+    { id: "rest", tab: "ps4", titleKey: "rest_after_title", words: ["rest", "sleep", "power", "wake", "upload"], node: <RestCard /> },
     { id: "schedules", tab: "ps4", titleKey: "schedules_title", words: ["schedule", "backup", "cleanup"], node: <SchedulesCard /> },
     {
       id: "experimental",
@@ -351,7 +352,38 @@ function RestCard() {
         hint={tr("rest_after_hint")}
         testId="rest-after-jobs"
       />
+      <WakeToggle />
     </Card>
+  );
+}
+
+/** Wake a resting PS4 for a waiting upload: kept by the engine, for every app that uses it. */
+function WakeToggle() {
+  const tr = useTr();
+  const [on, setOn] = useState<boolean | null>(null);
+  useEffect(() => {
+    let gone = false;
+    getTransferSettings({ quiet: true })
+      .then((s) => {
+        if (!gone) setOn(s.wakeForUploads);
+      })
+      .catch(() => {
+        // No engine: nothing to set.
+      });
+    return () => {
+      gone = true;
+    };
+  }, []);
+  if (on === null) return null;
+  const change = (next: boolean) => {
+    setOn(next);
+    setWakeForUploads(next).then(
+      (s) => setOn(s.wakeForUploads),
+      () => setOn(!next),
+    );
+  };
+  return (
+    <Toggle checked={on} onChange={change} label={tr("upload_wake_label")} hint={tr("upload_wake_hint")} testId="wake-for-uploads" />
   );
 }
 

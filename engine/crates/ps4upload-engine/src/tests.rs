@@ -2497,6 +2497,20 @@ async fn the_upload_speed_limit_is_a_setting() {
     assert_eq!((code, v["bandwidth_cap_mbps"].as_f64()), (200, Some(2.5)));
     let (_, v) = req(a, "GET", "/api/transfers", b"").await;
     assert_eq!(v["bandwidth_cap_mbps"].as_f64(), Some(2.5));
+    // Waking a PS4 for an upload is on until turned off, and neither changes the other.
+    let set = |b: serde_json::Value| async move {
+        req(a, "POST", "/api/transfers/settings", &body(b)).await.1
+    };
+    let v = set(json!({"wake_for_uploads": false})).await;
+    assert_eq!(
+        (
+            v["wake_for_uploads"].as_bool(),
+            v["bandwidth_cap_mbps"].as_f64()
+        ),
+        (Some(false), Some(2.5))
+    );
+    let v = set(json!({"bandwidth_cap_mbps": 3})).await;
+    assert_eq!(v["wake_for_uploads"].as_bool(), Some(false));
     for bad in [
         json!({"bandwidth_cap_mbps": -1}),
         json!({"bandwidth_cap_mbps": 1e9}),

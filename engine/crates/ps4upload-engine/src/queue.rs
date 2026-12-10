@@ -560,6 +560,18 @@ impl Queue {
         self.book().running_on(&key).is_some()
     }
 
+    /// The PS4s whose helper does not answer while an upload is next in their line.
+    pub fn waits_for(&self) -> Vec<String> {
+        let book = self.book();
+        book.waiting_for
+            .iter()
+            .filter(|(_, why)| **why == WaitingFor::Console)
+            .filter_map(|(console, _)| book.next_on(console))
+            .filter(|i| i.kind != Kind::Install)
+            .map(|i| ps4upload_ava1::client::host_of(&i.addr))
+            .collect()
+    }
+
     /// Every item, in order (the event feed's watcher reads it).
     pub fn items(&self) -> Vec<Item> {
         self.book().items.clone()
@@ -1388,10 +1400,12 @@ fn check_request(kind: Kind, request: Value) -> Result<(Value, String), String> 
         Kind::Upload => {
             let src = text(&fields, "src").ok_or("an upload needs src (a file or folder here)")?;
             let dest = text(&fields, "dest").ok_or("an upload needs dest (a PS4 folder)")?;
-            if !std::path::Path::new(&src).is_absolute() {
+            // A file or folder on a saved source is looked for when its turn comes.
+            let remote = crate::sources::path::is_remote(&src);
+            if !remote && !std::path::Path::new(&src).is_absolute() {
                 return Err("src must be an absolute path on this computer".into());
             }
-            if !std::path::Path::new(&src).exists() {
+            if !remote && !std::path::Path::new(&src).exists() {
                 return Err(format!("{src} does not exist"));
             }
             if !dest.starts_with('/') {

@@ -143,6 +143,7 @@ pub mod update;
 pub mod users_manage;
 mod vpad;
 pub mod wake_login;
+pub mod wake_waiting;
 pub mod walk;
 #[cfg(feature = "webui")]
 pub mod webui;
@@ -743,6 +744,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/disk-usage/{id}/cancel", post(disk_usage::cancel))
         .route("/api/ps4/cheats", get(cheats::list))
         .route("/api/ps4/cheats/add", post(cheats::add))
+        .route("/api/ps4/cheats/remove", post(cheats::remove))
         .route("/api/ps4/saves/backup", post(saves::backup))
         .route(
             "/api/ps4/saves/backup/progress",
@@ -824,6 +826,8 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/saves/auto/run", post(saves_auto::run_now))
         .route("/api/ps4/saves/auto/server-test", post(saves_server::test))
         .route("/api/ps4/saves/backups", get(saves_auto::backups))
+        .route("/api/ps4/saves/server", get(saves_server::list))
+        .route("/api/ps4/saves/server/fetch", post(saves_server::fetch))
         // The network check and the speed test.
         .route("/api/net/doctor", get(net_doctor::doctor))
         .route("/api/net/speed-test", post(net_doctor::speed_start))
@@ -1101,6 +1105,8 @@ pub async fn serve_with(
     state.pkg_host.go_on().await;
     install_runs::go_on(&state);
     keep_awake::start(state.clone());
+    // A PS4 in rest mode is woken for an upload that waits for it.
+    wake_waiting::start(state.clone());
     let minion = state.minion.clone();
     if let Ok(a) = listener.local_addr() {
         minion.set_main_addr(a);

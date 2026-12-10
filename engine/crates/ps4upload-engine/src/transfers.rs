@@ -261,11 +261,27 @@ pub enum Change {
 }
 
 /// The settings every upload uses.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Settings {
     /// MB/s (1 MB = 1,048,576 bytes) for each upload; none or 0: no limit.
     #[serde(default)]
     pub bandwidth_cap_mbps: Option<f64>,
+    /// A PS4 in rest mode is woken when an upload waits for it (`wake_waiting`).
+    #[serde(default = "yes")]
+    pub wake_for_uploads: bool,
+}
+
+fn yes() -> bool {
+    true
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Settings {
+            bandwidth_cap_mbps: None,
+            wake_for_uploads: true,
+        }
+    }
 }
 
 impl Settings {
@@ -561,6 +577,29 @@ impl Transfers {
                         .as_deref()
                         .is_some_and(|a| ps4upload_ava1::client::host_of(a) == host))
         })
+    }
+
+    /// The failed transfers that go on by themselves when their PS4 is back.
+    pub fn come_back_ids(&self) -> HashSet<String> {
+        self.items()
+            .iter()
+            .filter(|i| i.comes_back && i.view.state == State::Failed)
+            .map(|i| i.view.id.clone())
+            .collect()
+    }
+
+    /// The PS4s an upload waits for: one that runs and has not moved for a while, and one that
+    /// goes on by itself when its PS4 is back.
+    pub fn waits_for(&self) -> Vec<String> {
+        self.items()
+            .iter()
+            .filter(|i| match i.view.state {
+                State::Running => i.view.stalled && i.pausing.is_none(),
+                State::Failed => i.comes_back,
+                _ => false,
+            })
+            .map(|i| ps4upload_ava1::client::host_of(&i.view.addr))
+            .collect()
     }
 
     /// Whether any transfer runs.
@@ -1111,6 +1150,19 @@ impl Transfers {
                     )
                     .await
                 }
+                (None, None) if from_a_source(src) => {
+                    crate::sources::stream::send(
+                        client,
+                        addr,
+                        job_id,
+                        &src.to_string_lossy(),
+                        dest,
+                        progress.clone(),
+                        cancel.clone(),
+                        &tuning,
+                    )
+                    .await
+                }
                 (None, None) => {
                     upload(
                         client,
@@ -1228,6 +1280,11 @@ impl Transfers {
     }
 }
 
+/// Whether `src` is on a saved network source: it goes to the PS4 as it is read from there.
+fn from_a_source(src: &std::path::Path) -> bool {
+    src.to_str().is_some_and(crate::sources::path::is_remote)
+}
+
 /// Whether an upload ended because its PS4 stopped answering.
 pub fn went_away(reason: &str) -> bool {
     use ps4upload_ava1::client as c;
@@ -1266,6 +1323,7 @@ mod tests {
     fn the_speed_limit_is_in_mebibytes() {
         let s = |n: Option<f64>| Settings {
             bandwidth_cap_mbps: n,
+            ..Settings::default()
         };
         assert_eq!(s(None).cap_bps(), None);
         assert_eq!(s(Some(0.0)).cap_bps(), None);
@@ -1343,6 +1401,61 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread")]
+    async fn a_folder_on_a_server_goes_straight_to_the_ps4() {
+        use crate::sources::{api, pool::testing::install_global};
+        let node = ps4upload_ava1::test_node::TestNode::start().await;
+        // More than one read's worth, and names a path would have to encode.
+        let big: Vec<u8> = (0..9usize << 20).map(|i| (i * 11 % 253) as u8).collect();
+        let server = install_global(&[
+            ("/stream/My Game/eboot.bin", big.as_slice()),
+            ("/stream/My Game/sub/50% done.txt", b"half"),
+            ("/stream/My Game/empty.bin", b""),
+        ]);
+        let source = serde_json::from_value(serde_json::json!({
+            "source": {"name": "NAS", "protocol": "smb", "host": "10.0.0.5", "share": "g"},
+            "password": "x"
+        }));
+        let answer = api::add_connection(&server, source.unwrap()).await;
+        let body = axum::body::to_bytes(answer.into_body(), 1 << 20)
+            .await
+            .unwrap();
+        let saved: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        let nas = saved["id"].as_str().unwrap();
+        let t = Arc::new(Transfers::default());
+        let send = |what: &str| {
+            let src = PathBuf::from(format!("remote://{nas}/stream/{what}"));
+            t.add(node.client.clone(), node.console(), src, "/data/up".into())
+                .unwrap()
+        };
+        let id = send("My Game");
+        let v = until(&t, &id, |v| v.state.ended()).await;
+        assert_eq!((v.state, v.error), (State::Done, None));
+        assert_eq!((v.files_total, v.bytes_total), (3, big.len() as u64 + 4));
+        assert_eq!(node.file("/data/up/My Game/eboot.bin"), Some(big.clone()));
+        assert_eq!(
+            node.file("/data/up/My Game/sub/50% done.txt").as_deref(),
+            Some(&b"half"[..])
+        );
+        // One file, and one that is not there.
+        let id = send("My Game/eboot.bin");
+        let v = until(&t, &id, |v| v.state.ended()).await;
+        assert_eq!(v.placed.as_deref(), Some("/data/up/eboot.bin"));
+        assert_eq!(node.file("/data/up/eboot.bin"), Some(big));
+        let id = send("gone.bin");
+        let v = until(&t, &id, |v| v.state.ended()).await;
+        assert_eq!((v.state, v.reason), (State::Failed, Some("source_server")));
+        // Names the share made up: the game would not start with them.
+        server_add("/stream/Bad/C69YSY~1.TXT");
+        let id = send("Bad");
+        let v = until(&t, &id, |v| v.state.ended()).await;
+        assert_eq!(v.reason, Some("source_names_made_up"), "{:?}", v.error);
+
+        fn server_add(p: &str) {
+            install_global(&[(p, b"x")]);
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
     async fn an_upload_goes_on_when_its_ps4_is_back() {
         let node = ps4upload_ava1::test_node::TestNode::start().await;
         let file = node.local_file("a.bin", b"hello");
@@ -1358,6 +1471,12 @@ mod tests {
         };
         let says = |up: bool| -> Probe { Arc::new(move |_| Box::pin(async move { up })) };
         fail(true);
+        // Its file there is no leftover meanwhile.
+        assert!(t.come_back_ids().contains(&id));
+        assert_eq!(
+            t.waits_for(),
+            [ps4upload_ava1::client::host_of(&node.console())]
+        );
         t.bring_back(&says(false)).await;
         assert_eq!(t.get(&id).unwrap().state, State::Failed);
         t.bring_back(&says(true)).await;
@@ -1464,6 +1583,7 @@ mod tests {
         assert_eq!(t.settings(), Settings::default());
         t.set_settings(Settings {
             bandwidth_cap_mbps: Some(5.0),
+            ..Settings::default()
         })
         .unwrap();
         let again = Transfers::default().with_settings_file(file);
