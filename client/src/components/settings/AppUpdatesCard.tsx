@@ -438,6 +438,15 @@ function UpdatesPanel() {
             {tr("update_download_button", { version: resultForNotes?.latest_version ?? "" })}
           </button>
         )}
+        {phase.kind === "download-failed" && !mobile && (
+          <Button
+            size="sm"
+            leftIcon={<ExternalLink className="h-3.5 w-3.5" aria-hidden />}
+            onClick={() => void openLink(releasePageUrl(phase.result.latest_version))}
+          >
+            {tr("update_download_page")}
+          </Button>
+        )}
         {canDownload &&
           resultForNotes &&
           (skippedVersion === resultForNotes.latest_version ? (

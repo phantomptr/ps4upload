@@ -52,6 +52,10 @@ export function shellErrorText(raw: string, tr: Tr): string {
   const name = e.code.slice("update_".length);
   if (SIMPLE.has(name)) return tr(`update_err_${name}`);
   switch (name) {
+    case "not_downloaded":
+      return tr("update_apk_not_downloaded");
+    case "installing":
+      return tr("update_finishing_title");
     case "http":
       return tr("update_err_http", { status: word(e.status) });
     case "rate_limited":
