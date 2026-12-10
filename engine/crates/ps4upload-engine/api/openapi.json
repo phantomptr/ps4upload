@@ -28781,7 +28781,7 @@
     },
     "/api/update/check": {
       "get": {
-        "description": "`GET /api/update/check` with optional `refresh=1` and `channel=stable` → `{ok, current, latest, newer, url, prerelease,\npublished_at, checked_at}` (`latest` null when nothing is published); GitHub unreachable:\n502 `unreachable`.",
+        "description": "`GET /api/update/check` with optional `refresh=1` and `channel=stable` → `{ok, current, latest, newer, url, prerelease,\npublished_at, notes, assets, docker, friends_playing, checked_at}` (`latest` null when nothing\nis published; `docker`: this engine runs in a container, updated by pulling its image;\n`friends_playing`: who plays through a Play Room now, since updating ends their game); GitHub\nunreachable: 502 `unreachable`.",
         "parameters": [
           {
             "description": "Ask GitHub again unless the last answer is under 30 s old.",
@@ -28818,11 +28818,18 @@
                     },
                     "checked_at": {},
                     "current": {},
+                    "docker": {
+                      "type": "boolean"
+                    },
+                    "friends_playing": {},
                     "latest": {
                       "type": "null"
                     },
                     "newer": {
                       "type": "boolean"
+                    },
+                    "notes": {
+                      "type": "string"
                     },
                     "ok": {
                       "type": "boolean"
