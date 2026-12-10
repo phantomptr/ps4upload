@@ -23,6 +23,7 @@ import {
   KeyRound,
   Link2,
   Loader2,
+  MonitorUp,
   PackagePlus,
   Pencil,
   RefreshCw,
@@ -67,6 +68,7 @@ import {
   UnzipDialog,
   type FileJob,
 } from "../components/FileOps";
+import { CopyToPs4Dialog } from "../components/CopyToPs4";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { ProgressBar } from "../components/ProgressBar";
 import { logAction } from "../lib/appLog";
@@ -87,6 +89,7 @@ import { crumbs, join, localBaseName, normalize, parent, validName } from "../li
 import { isPackagePath } from "../lib/install";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { errorWords, followTransfers, setStopper, useActivity } from "../state/activity";
+import { useConsolesStore } from "../state/consoles";
 import { useInstallQueue } from "../state/installQueue";
 import { useLangStore, useTr } from "../state/lang";
 import { useSettings } from "../state/settings";
@@ -127,6 +130,7 @@ type Ask =
   | { kind: "text" }
   | { kind: "rename"; entry: FsEntry }
   | { kind: "copy" | "move"; entry: FsEntry }
+  | { kind: "copy_to"; entries: FsEntry[] }
   | { kind: "chmod"; entry: FsEntry }
   | { kind: "unzip"; entry: FsEntry }
   | { kind: "props"; entry: FsEntry };
@@ -206,6 +210,9 @@ function Browser({ addr }: { addr: string }) {
     };
   }, [addr]);
   const [ask, setAsk] = useState<Ask | null>(null);
+  // "Copy to another PS4" shows once another PS4 is saved.
+  const consoles = useConsolesStore((s) => s.consoles);
+  const otherPs4s = useMemo(() => consoles.filter((c) => c.addr !== addr), [consoles, addr]);
   const [delJob, setDelJob] = useState<DeleteJob | null>(null);
   const [download, setDownload] = useState<DownloadState | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -751,6 +758,9 @@ function Browser({ addr }: { addr: string }) {
         ]
       : []),
     { label: tr("fileops_copy"), icon: Copy, onClick: () => toClip("copy", pickedNames) },
+    ...(otherPs4s.length > 0 && picked.length > 0
+      ? [{ label: tr("copyto_action"), icon: MonitorUp, onClick: () => setAsk({ kind: "copy_to", entries: picked }) }]
+      : []),
     { label: tr("files_cut"), icon: Scissors, onClick: () => toClip("cut", pickedNames) },
     { label: tr("delete"), icon: Trash2, onClick: () => void askDelete(pickedNames), disabled: !!delJob, danger: true },
   ];
@@ -792,6 +802,9 @@ function Browser({ addr }: { addr: string }) {
       },
       { label: tr("fileops_copy"), icon: <Copy className={menuIcon} />, onSelect: () => setAsk({ kind: "copy", entry: e }), disabled: !!fileJob },
       { label: tr("fileops_move"), icon: <FolderInput className={menuIcon} />, onSelect: () => setAsk({ kind: "move", entry: e }), disabled: !!fileJob },
+      ...(otherPs4s.length > 0
+        ? [{ label: tr("copyto_action"), icon: <MonitorUp className={menuIcon} />, onSelect: () => setAsk({ kind: "copy_to", entries: [e] }) }]
+        : []),
       { label: tr("fileops_chmod"), icon: <KeyRound className={menuIcon} />, onSelect: () => setAsk({ kind: "chmod", entry: e }) },
       { label: tr("fileops_properties"), icon: <Info className={menuIcon} />, onSelect: () => setAsk({ kind: "props", entry: e }) },
       {
@@ -1328,6 +1341,19 @@ function Browser({ addr }: { addr: string }) {
             setAsk(null);
             setNotice({ tone: "good", text: tr("fileops_written_name", { name }) });
             void load(path);
+          }}
+        />
+      )}
+      {ask?.kind === "copy_to" && otherPs4s.length > 0 && (
+        <CopyToPs4Dialog
+          addr={addr}
+          dir={path}
+          entries={ask.entries}
+          others={otherPs4s}
+          onClose={() => setAsk(null)}
+          onStarted={(name) => {
+            setAsk(null);
+            setNotice({ tone: "good", text: tr("copyto_started", { name }), toTransfers: true });
           }}
         />
       )}

@@ -6,6 +6,7 @@ const SLOW_BPS = 5 * 1024 * 1024;
 import clsx from "clsx";
 import { ChevronsUp, Loader2, Pause, Play, RotateCcw, X } from "lucide-react";
 import type { Transfer } from "../api/engine";
+import { DiscardUnfinished } from "../components/DiscardUnfinished";
 import { Button, RateFigures, Spinner } from "../components";
 import { Card, PageHeader, StatusDot } from "../components/Card";
 import { ProgressBar } from "../components/ProgressBar";
@@ -65,7 +66,12 @@ export default function Transfers() {
     if (!(await retry(t.id)) || isFollowed(t.id)) return;
     const act = useActivity
       .getState()
-      .start(t.archive ? "extract" : "upload", localBaseName(t.src), { addr: t.addr, detail: t.dest, transfers: [t.id] });
+      .start(t.fromAddr ? "copy_to_ps4" : t.archive ? "extract" : "upload", localBaseName(t.src), {
+        addr: t.addr,
+        fromAddr: t.fromAddr,
+        detail: t.dest,
+        transfers: [t.id],
+      });
     followTransfers(act, [t.id]);
   };
 
@@ -148,7 +154,9 @@ export default function Transfers() {
                     {localBaseName(t.src)}
                   </p>
                   <p className="truncate text-xs text-[var(--color-muted)]">
-                    {tr(t.archive ? "transfer_extract_to" : "transfer_to", { name: consoleName(t.addr) })}{" "}
+                    {t.fromAddr
+                      ? tr("transfer_from_to", { from: consoleName(t.fromAddr), to: consoleName(t.addr) })
+                      : tr(t.archive ? "transfer_extract_to" : "transfer_to", { name: consoleName(t.addr) })}{" "}
                     <span className="font-mono" dir="ltr">
                       {t.dest}
                     </span>
@@ -221,6 +229,7 @@ export default function Transfers() {
               {t.state === "failed" && (
                 <p className="text-xs text-[var(--color-muted)]">{tr("retry_resumes")}</p>
               )}
+              {t.fromAddr && <DiscardUnfinished transfer={t} />}
               {actionError && (
                 <p role="alert" className="text-sm text-[var(--color-bad)]">
                   {plainText(tr, actionError)}

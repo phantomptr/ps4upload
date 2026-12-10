@@ -42,6 +42,8 @@ export type ActivityKind =
   /** A file or folder copied or moved on the PS4 (Files). */
   | "copy"
   | "move"
+  /** A file or folder copied to another PS4, through this computer (Files). */
+  | "copy_to_ps4"
   /** A .zip on the PS4 unpacked there (Files). */
   | "unzip"
   /** A user activated offline on the PS4, or its old account keys put back (Users). */
@@ -82,6 +84,7 @@ export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   "process_kill",
   "copy",
   "move",
+  "copy_to_ps4",
   "unzip",
   "account_activate",
   "account_restore",
@@ -107,6 +110,8 @@ export interface ActivityEntry {
   detail?: string;
   /** The PS4's address. */
   addr?: string;
+  /** A copy to another PS4: the PS4 it comes from. */
+  fromAddr?: string;
   startedAt: number;
   /** null while running. */
   endedAt: number | null;
@@ -178,6 +183,7 @@ const KIND_GROUP: Record<ActivityKind, Exclude<KindFilter, "all">> = {
   process_kill: "console",
   copy: "files",
   move: "files",
+  copy_to_ps4: "files",
   unzip: "files",
   account_activate: "console",
   account_restore: "console",

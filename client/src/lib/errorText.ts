@@ -29,6 +29,10 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
   unsupported: "err_unsupported",
   busy: "err_busy",
   not_found: "err_not_found",
+  // Copying from one PS4 to another: which of the two it was.
+  copy_from_gone: "err_copy_from_gone",
+  copy_from_unreadable: "err_copy_from_unreadable",
+  copy_to_gone: "err_copy_to_gone",
   unreachable: "err_console_unreachable",
   exists: "err_exists",
   cross_device: "err_cross_device",
