@@ -20,13 +20,18 @@ release reaches people.
         ...
       },
       "assets": {"darwin-aarch64": ".../PS4Upload-0.0.3-mac-arm64.dmg", ...},
-      "sha256": {"darwin-aarch64": "<64 lowercase hex digits>", ...}
+      "sha256": {"darwin-aarch64": "<64 lowercase hex digits>", ...},
+      "signatures": {"darwin-aarch64": "<the .dmg's .sig>", ...}
     }
 
-`platforms` is what Tauri's updater plugin reads: it looks up `<os>-<arch>-<installer>` (the way
+`assets`, `sha256` and `signatures` are what the app reads (client/src-tauri/src/updates.rs), with
+the same keys: the download for each system, its SHA-256 and, for a computer's, its signature. The
+app never downloads a file for a computer that has none, or installs one that does not match it.
+
+`platforms` is for copies up to 0.0.8, which update with Tauri's updater plugin: it looks up `<os>-<arch>-<installer>` (the way
 this copy was installed: app, nsis, appimage, deb, rpm), then `<os>-<arch>`, and installs only a
-file whose signature matches the public key built into the app. `assets` and `sha256` (the
-download for each system and its SHA-256, same keys) are for anything that only wants a link.
+file whose signature matches the public key built into the app. Keep it: without it those copies
+stop finding updates.
 
 Exits 3 when no file has a signature: a latest.json without one would offer nothing.
 """
@@ -56,7 +61,7 @@ UPDATER_PATTERNS: list[tuple[list[str], re.Pattern[str]]] = [
     (["linux-aarch64-rpm"], re.compile(r".*-linux-arm64\.rpm$")),
 ]
 
-# The plain download per system (same keys as the updater's bare `<os>-<arch>`).
+# What each kind of copy downloads (client/src-tauri/src/updates.rs, preferred_asset_keys).
 ASSET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("darwin-aarch64", re.compile(r".*-mac-arm64\.dmg$")),
     ("darwin-x86_64", re.compile(r".*-mac-x64\.dmg$")),
@@ -76,6 +81,10 @@ ASSET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
 ]
 
 
+# These carry no signature here: Android checks the APK's own, and a sideloading app signs the .ipa.
+PHONE_KEYS = {"android", "android-armv7", "ios"}
+
+
 def release_files(release_dir: Path) -> list[Path]:
     return sorted(p for p in release_dir.iterdir() if p.is_file())
 
@@ -92,6 +101,12 @@ def sha256_of(path: Path) -> str:
         for block in iter(lambda: f.read(1 << 20), b""):
             h.update(block)
     return h.hexdigest()
+
+
+def signature_of(sig_dir: Path, name: str) -> str:
+    """The release file's signature, empty when there is none."""
+    sig = sig_dir / f"{name}.sig"
+    return sig.read_text().strip() if sig.is_file() else ""
 
 
 def main() -> int:
@@ -115,11 +130,11 @@ def main() -> int:
         match = next((p for p in files if pattern.match(p.name)), None)
         if match is None:
             continue
-        sig = args.sig_dir / f"{match.name}.sig"
-        if not sig.is_file() or not sig.read_text().strip():
+        signature = signature_of(args.sig_dir, match.name)
+        if not signature:
             print(f"gen-updater-manifest: no signature for {match.name}", file=sys.stderr)
             continue
-        entry = {"url": asset_url(args.repo, args.tag, match.name), "signature": sig.read_text().strip()}
+        entry = {"url": asset_url(args.repo, args.tag, match.name), "signature": signature}
         for key in keys:
             platforms.setdefault(key, entry)
         print(f"gen-updater-manifest: {', '.join(keys)} -> {match.name}")
@@ -130,11 +145,17 @@ def main() -> int:
 
     assets: dict[str, str] = {}
     sha256: dict[str, str] = {}
+    signatures: dict[str, str] = {}
     for key, pattern in ASSET_PATTERNS:
         match = next((p for p in files if pattern.match(p.name)), None)
         if match is not None:
             assets[key] = asset_url(args.repo, args.tag, match.name)
             sha256[key] = sha256_of(match)
+            signature = signature_of(args.sig_dir, match.name)
+            if signature:
+                signatures[key] = signature
+            elif key not in PHONE_KEYS:
+                print(f"gen-updater-manifest: no signature for {match.name}: the app will not install it", file=sys.stderr)
 
     notes = args.notes.read_text().strip() if args.notes and args.notes.is_file() else ""
     manifest = {
@@ -144,10 +165,11 @@ def main() -> int:
         "platforms": platforms,
         "assets": assets,
         "sha256": sha256,
+        "signatures": signatures,
     }
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(manifest, indent=2) + "\n")
-    print(f"gen-updater-manifest: wrote {args.out} ({len(platforms)} updater keys, {len(assets)} downloads)")
+    print(f"gen-updater-manifest: wrote {args.out} ({len(platforms)} updater keys, {len(assets)} downloads, {len(signatures)} signed)")
     return 0
 
 

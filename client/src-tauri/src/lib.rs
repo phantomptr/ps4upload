@@ -1,14 +1,14 @@
 //! PS4Upload's app shell: one window, and on desktop the engine sidecar started with the app and
 //! stopped when it exits. The page talks to the engine over HTTP (127.0.0.1:19123); its only
 //! Tauri commands of our own turn a file picked on a phone into a real path (`picked_files.rs`),
-//! keep the app running in the tray when asked (`tray.rs`) and, on a computer, restart the engine
+//! keep the app running in the tray when asked (`tray.rs`), find, download and install updates
+//! (`updates.rs`, `self_install.rs`, `update_android.rs`) and, on a computer, restart the engine
 //! when it stops answering (`engine.rs`).
 //! Plugins: file dialogs (pick what to upload, where to save a download), file writes (only to a
 //! path the user picked in the save dialog: the dialog adds it to the fs scope), "Show in folder",
 //! system notifications (a job finished or failed while the app was in the background), and
-//! `ps4upload://` links (`open_links.rs`); on a computer also the updater (`updater.rs`) and
-//! single instance: a second launch focuses the first and hands it its .pkg file or link
-//! (`opened_files.rs`).
+//! `ps4upload://` links (`open_links.rs`); on a computer also single instance: a second launch
+//! focuses the first and hands it its .pkg file or link (`opened_files.rs`).
 //!
 //! Phones (Android, iOS): an app cannot start a second program there, so the engine is linked
 //! into the app as a library and serves on the same 127.0.0.1:19123 from a task of this process
@@ -22,6 +22,15 @@ mod engine_probe;
 mod open_links;
 mod opened_files;
 mod picked_files;
+mod self_install;
+mod shell_error;
+#[cfg(test)]
+mod test_tmp;
+mod update_android;
+mod update_fetch;
+mod update_files;
+mod update_signature;
+mod updates;
 // Keep running in the background: minimize or close to the tray (desktop only).
 #[cfg(desktop)]
 mod tray;
@@ -46,10 +55,6 @@ mod tray {
         }
     }
 }
-#[cfg(desktop)]
-mod updater;
-#[cfg(target_os = "android")]
-mod updater_android;
 
 #[cfg(mobile)]
 #[tauri::command]
@@ -63,20 +68,47 @@ fn app_update_platform() -> &'static str {
     }
 }
 
-#[cfg(any(desktop, target_os = "android"))]
-fn numeric_release(version: &str) -> bool {
-    let mut parts = version.split('.');
-    version.len() <= 32
-        && (0..3).all(|_| {
-            parts.next().is_some_and(|part| {
-                !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit())
-            })
-        })
-        && parts.next().is_none()
+/// The commands every platform has, and the ones given (a computer's or a phone's own).
+macro_rules! commands {
+    ($($own:path),*) => {
+        tauri::generate_handler![
+            $($own,)*
+            open_links::open_links_take,
+            opened_files::opened_files_take,
+            picked_files::picked_stage,
+            picked_files::picked_cancel,
+            picked_files::picked_release,
+            tray::tray_configure,
+            updates::update_check,
+            updates::update_download,
+            update_fetch::update_download_cancel,
+            self_install::update_install,
+            self_install::update_install_on_quit,
+            self_install::update_quit_for_manual_install,
+            self_install::update_wait_for_install,
+            self_install::update_can_self_install,
+            update_files::update_last_install,
+            update_files::update_forget_failure,
+            update_files::update_old_downloads,
+            update_files::update_remove_old_downloads,
+            update_files::update_open_log,
+            update_android::update_download_apk
+        ]
+    };
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Started by an update (Windows portable): the old version is still on its way out. Wait for
+    // it before anything else, or its single-instance lock sends this launch away and its engine
+    // still holds the port.
+    #[cfg(desktop)]
+    self_install::wait_for_previous_instance();
+    // The program file as it is now: an install still working from the last quit may replace it
+    // under this launch (`update_wait_for_install` then starts the new one).
+    #[cfg(desktop)]
+    self_install::note_program();
+
     let builder = tauri::Builder::default();
     // Single instance first, before any window or the engine: a second launch (another
     // shortcut, a .pkg opened with the app, a ps4upload:// link on Windows and Linux) calls this in
@@ -101,42 +133,9 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init());
     #[cfg(desktop)]
-    let builder = builder
-        .plugin(tauri_plugin_updater::Builder::new().build())
-        .invoke_handler(tauri::generate_handler![
-            open_links::open_links_take,
-            opened_files::opened_files_take,
-            engine::engine_restart,
-            picked_files::picked_stage,
-            picked_files::picked_cancel,
-            picked_files::picked_release,
-            tray::tray_configure,
-            updater::app_relaunch,
-            updater::check_preview,
-            updater::update_arm_on_quit,
-            updater::update_disarm_on_quit
-        ]);
-    #[cfg(target_os = "android")]
-    let builder = builder.invoke_handler(tauri::generate_handler![
-        app_update_platform,
-        open_links::open_links_take,
-        opened_files::opened_files_take,
-        updater_android::download_apk,
-        picked_files::picked_stage,
-        picked_files::picked_cancel,
-        picked_files::picked_release,
-        tray::tray_configure
-    ]);
-    #[cfg(target_os = "ios")]
-    let builder = builder.invoke_handler(tauri::generate_handler![
-        app_update_platform,
-        open_links::open_links_take,
-        opened_files::opened_files_take,
-        picked_files::picked_stage,
-        picked_files::picked_cancel,
-        picked_files::picked_release,
-        tray::tray_configure
-    ]);
+    let builder = builder.invoke_handler(commands![engine::engine_restart]);
+    #[cfg(mobile)]
+    let builder = builder.invoke_handler(commands![app_update_platform]);
     let app = builder
         .on_window_event(|_window, _event| {
             #[cfg(desktop)]
@@ -183,7 +182,7 @@ pub fn run() {
                 // After the engine's start: that is what names the engine's data folder.
                 picked_files::sweep(_app.handle(), engine_mobile::data_dir());
                 #[cfg(target_os = "android")]
-                updater_android::sweep(_app.handle());
+                update_android::sweep(_app.handle());
             }
             #[cfg(desktop)]
             {
@@ -240,9 +239,15 @@ pub fn run() {
         if let tauri::RunEvent::Exit = event {
             #[cfg(desktop)]
             {
-                tauri::async_runtime::block_on(engine::stop());
-                // A downloaded update set to install when the app quits.
-                updater::install_on_quit();
+                // Bounded: a stop that waits for an engine still starting must not hold the quit,
+                // and an update waiting for it. An engine left then ends with this process, whose
+                // end closes its input.
+                let _ = tauri::async_runtime::block_on(async {
+                    tokio::time::timeout(std::time::Duration::from_secs(7), engine::stop()).await
+                });
+                // A downloaded update set to install when the app quits: its script waits for this
+                // process to end. After the engine's stop, whose program it replaces.
+                self_install::install_armed_on_quit();
             }
         }
     });

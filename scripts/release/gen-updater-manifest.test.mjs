@@ -48,9 +48,9 @@ test("every signed installer gets its updater keys, the bare key falls back to t
       `PS4Upload-${V}-win-x64-setup.exe`, `PS4Upload-${V}-win-x64.zip`,
       `PS4Upload-${V}-win-arm64-setup.exe`,
       `PS4Upload-${V}-linux-x64.AppImage`, `PS4Upload-${V}-linux-x64.deb`, `PS4Upload-${V}-linux-x64.rpm`,
-      `PS4Upload-${V}-linux-x64.zip`, "LICENSE",
+      `PS4Upload-${V}-linux-x64.zip`, `PS4Upload-${V}-android.apk`, `PS4Upload-${V}-ios-unsigned.ipa`, "LICENSE",
     ];
-    const signed = files.filter((f) => /app\.tar\.gz|setup\.exe|AppImage|\.deb|\.rpm/.test(f));
+    const signed = files.filter((f) => /\.dmg|app\.tar\.gz|setup\.exe|\.zip|AppImage|\.deb|\.rpm/.test(f));
     const { release, sigs } = setup(dir, files, signed);
     const r = run(dir, release, sigs);
     assert.equal(r.status, 0, r.stderr);
@@ -77,6 +77,17 @@ test("every signed installer gets its updater keys, the bare key falls back to t
     assert.equal(m.assets["windows-x86_64"], url(`PS4Upload-${V}-win-x64.zip`));
     assert.match(m.sha256["darwin-aarch64"], /^[0-9a-f]{64}$/);
     assert.deepEqual(Object.keys(m.sha256).sort(), Object.keys(m.assets).sort());
+    // Each computer's download has the signature of that very file; the phones' have none.
+    assert.equal(m.signatures["darwin-aarch64"], `sig-of-PS4Upload-${V}-mac-arm64.dmg`);
+    assert.equal(m.signatures["windows-x86_64"], `sig-of-PS4Upload-${V}-win-x64.zip`);
+    assert.equal(m.signatures["windows-x86_64-setup"], `sig-of-PS4Upload-${V}-win-x64-setup.exe`);
+    assert.equal(m.signatures["linux-x86_64"], `sig-of-PS4Upload-${V}-linux-x64.zip`);
+    assert.equal(m.signatures["linux-x86_64-deb"], `sig-of-PS4Upload-${V}-linux-x64.deb`);
+    assert.equal(m.signatures["linux-x86_64-rpm"], `sig-of-PS4Upload-${V}-linux-x64.rpm`);
+    const phones = ["android", "ios"];
+    assert.deepEqual(Object.keys(m.signatures).sort(), Object.keys(m.assets).filter((k) => !phones.includes(k)).sort());
+    for (const k of phones) assert.ok(m.assets[k], k);
+    assert.doesNotMatch(r.stderr, /no signature/);
   }));
 
 test("a file without a signature is left out, not offered unsigned", () =>
@@ -88,7 +99,10 @@ test("a file without a signature is left out, not offered unsigned", () =>
     const m = JSON.parse(readFileSync(r.out, "utf8"));
     assert.ok(m.platforms["linux-x86_64-appimage"]);
     assert.equal(m.platforms["linux-x86_64-deb"], undefined);
-    assert.match(r.stderr, /no signature for .*linux-x64\.deb/);
+    // The app's own map leaves it out too, and the download stays listed.
+    assert.equal(m.signatures["linux-x86_64-deb"], undefined);
+    assert.ok(m.assets["linux-x86_64-deb"]);
+    assert.match(r.stderr, /no signature for .*linux-x64\.deb: the app will not install it/);
   }));
 
 test("no signature at all: exit 3 and no latest.json", () =>
