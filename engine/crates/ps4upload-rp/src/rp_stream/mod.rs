@@ -334,7 +334,7 @@ fn ctrl_open(
     let bitrate = next(&[0u8; 4]);
     let mut counter_local = counter;
 
-    let addr = resolve(host, SESSION_PORT)?;
+    let addr = crate::rp_session::session_addr(host)?;
     let t0 = Instant::now();
     let mut s = TcpStream::connect_timeout(&addr, Duration::from_secs(10))
         .context("connecting for ctrl")?;
@@ -1162,7 +1162,24 @@ pub fn run_stream(
         let _ = ctrl.send(kind, &payload);
     }
 
-    let mut takion = Takion::connect(resolve(host, STREAM_PORT)?)?;
+    // Away from home, through Tailscale (core's route.rs). The address is then usually a
+    // 127.0.0.1 mapping, which looks like one network to path_mtu; the tunnel underneath carries
+    // 1280-byte packets, so the routed size.
+    let bare = crate::net::console_host(host);
+    let routed = ps4upload_core::route::dial(&bare, STREAM_PORT, true);
+    let mut takion = Takion::connect(match routed {
+        Some(a) => a,
+        None => resolve(host, STREAM_PORT)?,
+    })?;
+    if routed.is_some() && takion.mtu > takion::MTU_ROUTED {
+        takion.mtu = takion::MTU_ROUTED;
+        crate::clog!(
+            Info,
+            "rp",
+            "rp_stream: packet size {} (through Tailscale)",
+            takion.mtu
+        );
+    }
     crate::core_debug!("rp stream: {host}: takion connected (ctrl took {attempt} attempt(s))");
     sink.progress(Progress::TakionConnected);
 

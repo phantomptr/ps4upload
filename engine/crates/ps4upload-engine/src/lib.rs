@@ -132,6 +132,12 @@ pub mod settings_store;
 mod share;
 pub mod sources;
 mod support_api;
+mod tailnet_api;
+mod tailnet_discover;
+pub(crate) mod tailnet_engine;
+mod tailnet_guest;
+mod tailnet_op;
+pub(crate) mod tailnet_system;
 mod together_guard;
 pub mod transfer_controls;
 pub mod transfers;
@@ -990,6 +996,39 @@ pub fn router(state: AppState) -> Router {
                 move |b| unfinished::diff_route(State(st), b)
             }),
         );
+    // Tailscale: this device's own node, the way to each PS4, and the PS4's node (tailnet_*.rs).
+    let api = api
+        .route(
+            "/api/tailnet",
+            get(tailnet_api::engine_status).post(tailnet_api::engine_op),
+        )
+        .route("/api/tailnet/route", get(tailnet_api::route))
+        .route("/api/tailnet/via", get(tailnet_api::via))
+        .route(
+            "/api/tailnet/check",
+            get({
+                let st = later_state.clone();
+                move |q| tailnet_api::check(State(st), q)
+            }),
+        )
+        .route(
+            "/api/tailnet/consoles",
+            get({
+                let st = later_state.clone();
+                move |q| tailnet_discover::consoles(State(st), q)
+            }),
+        )
+        .route(
+            "/api/ps4/tailnet",
+            get({
+                let st = later_state.clone();
+                move |q| tailnet_api::status(State(st), q)
+            })
+            .post({
+                let st = later_state.clone();
+                move |b| tailnet_api::op(State(st), b)
+            }),
+        );
     // The settings files in one document, and back (settings_store.rs).
     let api = api
         .route(
@@ -1101,6 +1140,13 @@ pub async fn serve_with(
         play_app::set_listen(at);
         play_discovery::start(at, cfg.allow.to_vec());
     }
+    // Friends' consoles over this device's own Tailscale: a listener of their own on 127.0.0.1
+    // that serves only their sockets (tailnet_guest.rs), which the node serves on this engine's
+    // port of its tailnet address. Before the node, which takes the rule when it starts.
+    let _guest = tailnet_guest::boot(listener.local_addr().map_or(0, |a| a.port())).await;
+    // Off the async threads: starting the node reads and writes its keys.
+    let (client, dir) = (state.client.clone(), state.data_dir.clone());
+    let _ = tokio::task::spawn_blocking(move || tailnet_api::boot(client, dir.as_deref())).await;
     let data_dir = state.data_dir.clone();
     let app = app(state, &cfg);
     // The same app over HTTPS too, when turned on (https_serve.rs).
@@ -1590,6 +1636,9 @@ async fn payload_send(
     let Some(host) = need_addr(q.host) else {
         return missing_addr();
     };
+    if let Some(r) = tailnet_api::home_only(&host, "Sending a payload").await {
+        return r;
+    }
     let port = q.port.unwrap_or(ps4upload_core::LOADER_PORT);
     let image = if body.is_empty() {
         match helper_image(&st).await {

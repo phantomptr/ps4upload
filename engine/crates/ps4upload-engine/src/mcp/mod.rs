@@ -160,6 +160,7 @@ impl McpState {
     ) -> Result<ApiReply, String> {
         let label = format!("{method} {path}");
         let hide_links = catalog_routes::is_share_read(method.as_str(), path);
+        let hide_sign_in = catalog_routes::may_hold_sign_in(path);
         let request = self.request(caller, method, path, query, body)?;
         let response = self
             .0
@@ -204,7 +205,11 @@ impl McpState {
                 catalog_routes::without_share_links(&mut v);
                 Bytes::from(v.to_string())
             }
-            _ if hide_links => Bytes::new(),
+            Ok(mut v) if hide_sign_in => {
+                catalog_routes::without_sign_in_links(&mut v);
+                Bytes::from(v.to_string())
+            }
+            _ if hide_links || hide_sign_in => Bytes::new(),
             _ => body,
         };
         Ok(ApiReply {

@@ -834,7 +834,14 @@ pub async fn wake(State(st): State<AppState>, Json(b): Json<AddrArg>) -> Respons
     ps4upload_core::clog!(Info, LOG, "wake {addr}");
     let host = addr.clone();
     match tokio::task::spawn_blocking(move || ps4upload_rp::wake(&host, &cred)).await {
-        Ok(Ok(())) => Json(json!({ "ok": true })).into_response(),
+        Ok(Ok(())) => Json(json!({
+            "ok": true,
+            // A PS4 on Tailscale that did not answer at home: it may be away, or only asleep.
+            "tailnet_note": crate::tailnet_engine::engine()
+                .home_silent(&addr)
+                .then_some(crate::tailnet_engine::WAKE_AWAY_NOTE),
+        }))
+        .into_response(),
         Ok(Err(e)) => api_err(
             StatusCode::BAD_GATEWAY,
             "unreachable",

@@ -122,13 +122,35 @@ const RESEND_EVERY: Duration = Duration::from_millis(500);
 /// Asks the console at `host` (a name or IP; a `:port` suffix is ignored) for its status.
 pub fn probe(host: &str, timeout: Duration) -> Result<DdpStatus> {
     let bare = bare_host(host);
+    // Home first; a console away on Tailscale answers there too (route.rs), more slowly.
+    let away_wait = timeout.max(TAILNET_WAIT);
+    if let Some(away) = crate::route::dial(&bare, DDP_PORT, true) {
+        return probe_at(away, "0.0.0.0:0", away_wait);
+    }
     let addr = (bare.as_str(), DDP_PORT)
         .to_socket_addrs()
         .map_err(|e| anyhow!("resolving {bare}: {e}"))?
         .find(SocketAddr::is_ipv4)
         .ok_or_else(|| anyhow!("{bare} has no IPv4 address"))?;
-    probe_at(addr, "0.0.0.0:0", timeout)
+    match probe_at(addr, "0.0.0.0:0", timeout) {
+        Err(home) => {
+            // No answer at home: the router looks again now (a phone that just left the home
+            // Wi-Fi), and a console it now sends through Tailscale is asked there.
+            let away = crate::route::home_failed(&bare, "discovery")
+                .then(|| crate::route::dial(&bare, DDP_PORT, true))
+                .flatten();
+            match away {
+                Some(away) => probe_at(away, "0.0.0.0:0", away_wait),
+                None => Err(home),
+            }
+        }
+        ok => ok,
+    }
 }
+
+/// How long a console reached through Tailscale has to answer: a relay can take over a second
+/// each way.
+const TAILNET_WAIT: Duration = Duration::from_secs(8);
 
 /// [`probe`] to one address, from a socket bound at `bind` (tests bind loopback).
 pub fn probe_at(addr: SocketAddr, bind: &str, timeout: Duration) -> Result<DdpStatus> {
@@ -352,7 +374,7 @@ fn ask(
 }
 
 /// `host` without a `:port` suffix or IPv6 brackets.
-fn bare_host(host: &str) -> String {
+pub fn bare_host(host: &str) -> String {
     let h = host.trim();
     if let Some(rest) = h.strip_prefix('[') {
         return rest.split(']').next().unwrap_or_default().to_string();
@@ -642,5 +664,25 @@ mod tests {
         assert!(t.contains("device-discovery-protocol-version:00020020\n"));
         assert_eq!(*p.last().unwrap(), 0u8);
         assert!(super::wake("127.0.0.1", "  ").is_err());
+    }
+
+    /// A console that does not answer at home is asked where the router then sends it.
+    #[test]
+    fn a_console_away_on_tailscale_is_asked_there() {
+        let console = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let away = console.local_addr().unwrap();
+        let t = std::thread::spawn(move || {
+            let mut b = [0u8; 256];
+            let (_, from) = console.recv_from(&mut b).unwrap();
+            console
+                .send_to(b"HTTP/1.1 200 Ok\nhost-type:PS4\n", from)
+                .unwrap();
+        });
+        // TEST-NET: nothing answers at "home".
+        crate::route::tests::away_after_home_fails("192.0.2.248", away);
+        let st = probe("192.0.2.248", Duration::from_millis(300)).expect("answered away");
+        assert_eq!(st.code, 200);
+        t.join().unwrap();
+        assert!(probe("192.0.2.247", Duration::from_millis(200)).is_err());
     }
 }

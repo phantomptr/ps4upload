@@ -321,6 +321,10 @@ pub type Probe = Arc<dyn Fn(String) -> BoxFuture<'static, bool> + Send + Sync>;
 /// Whether something answers on the PS4's helper port (a connection opens), within 2 s.
 pub(crate) async fn helper_answers(addr: String) -> bool {
     let host = ps4upload_ava1::client::host_of(&addr);
+    // Away, through Tailscale: the router says so only of a console it has online.
+    if crate::tailnet_api::away(&host).await {
+        return true;
+    }
     let target = if host.contains(':') {
         format!("[{host}]:{}", ps4upload_core::HELPER_PORT)
     } else {
