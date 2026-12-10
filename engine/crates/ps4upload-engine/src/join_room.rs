@@ -812,6 +812,9 @@ pub(crate) struct PwTries {
     pub code_warned: bool,
 }
 
+/// Guessers kept at once at most (each an address or a hub id with wrong tries or a wait).
+pub(crate) const PW_KEYS_MAX: usize = 4096;
+
 /// Wrong room codes in a room within [`PW_WINDOW`] before the host is told.
 pub(crate) const CODE_ROOM_WRONG: usize = 20;
 
@@ -871,12 +874,34 @@ impl PwTries {
         self.wrong_by(key, now, true)
     }
 
+    /// Room for one more guesser: never more than [`PW_KEYS_MAX`] kept. What lapsed goes first;
+    /// still full (thousands of ids guessing inside one window), the oldest goes: one with
+    /// only wrong tries before one that is waiting out a lockout, so a flood of new ids does
+    /// not end the waits it is there to end before it has pushed everything else out.
+    fn make_room(&mut self, now: Instant) {
+        if self.by.len() < PW_KEYS_MAX {
+            return;
+        }
+        self.by.retain(|_, (q, until)| {
+            prune(q, now);
+            !q.is_empty() || until.is_some_and(|t| t > now)
+        });
+        while self.by.len() >= PW_KEYS_MAX {
+            let oldest = self
+                .by
+                .iter()
+                .min_by_key(|(_, (q, until))| (until.filter(|t| *t > now), q.back().copied()))
+                .map(|(k, _)| k.clone());
+            match oldest {
+                Some(k) => self.by.remove(&k),
+                None => break,
+            };
+        }
+    }
+
     fn wrong_by(&mut self, key: &str, now: Instant, room: bool) -> PwCheck {
-        if self.by.len() > 4096 {
-            self.by.retain(|_, (q, until)| {
-                prune(q, now);
-                !q.is_empty() || until.is_some_and(|t| t > now)
-            });
+        if !self.by.contains_key(key) {
+            self.make_room(now);
         }
         let (q, until) = self.by.entry(key.to_string()).or_default();
         prune(q, now);
@@ -2205,6 +2230,37 @@ mod tests {
         }
         assert!(t.warned);
         assert!(t.wait("ip:new", now).is_some());
+    }
+
+    /// Thousands of ids guessing inside one window never grow the table past its cap: the
+    /// oldest goes, one waiting out a lockout last.
+    #[test]
+    fn wrong_tries_are_kept_for_a_bounded_number_of_guessers() {
+        let mut t = PwTries::default();
+        let t0 = Instant::now();
+        // One guesser is locked out first (codes: the room's password pause stays out of it).
+        for _ in 0..PW_TRIES {
+            t.wrong_code("cid:locked", t0);
+        }
+        assert!(t.wait("cid:locked", t0).is_some());
+        let n = PW_KEYS_MAX + 900;
+        for i in 0..n {
+            let at = t0 + Duration::from_millis(i as u64 + 1);
+            t.wrong_code(&format!("cid:{i}"), at);
+            assert!(t.by.len() <= PW_KEYS_MAX, "{} kept", t.by.len());
+        }
+        let now = t0 + Duration::from_millis(n as u64 + 1);
+        assert_eq!(t.by.len(), PW_KEYS_MAX);
+        assert!(!t.by.contains_key("cid:0"), "the oldest went");
+        assert!(t.by.contains_key(&format!("cid:{}", n - 1)));
+        assert!(t.wait("cid:locked", now).is_some(), "a lockout outlasts it");
+        // One already kept takes nobody's place.
+        t.wrong_code(&format!("cid:{}", n - 1), now);
+        assert_eq!(t.by.len(), PW_KEYS_MAX);
+        // What lapsed goes before anything is pushed out.
+        let later = now + PW_WINDOW + PW_LOCKOUT;
+        t.wrong_code("cid:late", later);
+        assert_eq!(t.by.len(), 1);
     }
 
     /// A room code (13.1.10) is checked in constant time against the current one, any case and
