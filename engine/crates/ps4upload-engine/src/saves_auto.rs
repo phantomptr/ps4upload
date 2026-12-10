@@ -204,13 +204,16 @@ impl Default for AutoBackup {
 /// What ran on a PS4 at the last look.
 struct Open {
     at: std::time::Instant,
-    titles: BTreeSet<String>,
+    /// None: it did not say.
+    titles: Option<BTreeSet<String>>,
     /// A game closed since the last backup.
     closed: bool,
 }
 
 /// How often a PS4 is asked what runs on it.
 const LOOK: Duration = Duration::from_secs(60);
+/// And how many times less often one that does not say.
+const LOOK_LESS: u32 = 15;
 
 fn host_key(addr: &str) -> String {
     ps4upload_ava1::client::host_of(addr).to_ascii_lowercase()
@@ -385,20 +388,28 @@ impl AutoBackup {
     /// nothing is open on it now: its saves are written, and can be copied.
     async fn game_closed(&self, st: &AppState, addr: &str, key: &str) -> bool {
         let lock = || self.open.lock().unwrap_or_else(|e| e.into_inner());
-        if lock().get(key).is_some_and(|o| o.at.elapsed() < self.look) {
+        // One that does not say (an older helper, or one that has not let this device in) is
+        // asked seldom: each try is one more request at its door.
+        let again = |o: &Open| match o.titles {
+            Some(_) => self.look,
+            None => self.look * LOOK_LESS,
+        };
+        if lock().get(key).is_some_and(|o| o.at.elapsed() < again(o)) {
             return false;
         }
         let Some(c) = &st.client else { return false };
-        let Ok(titles) = crate::console_tools::running_titles(c, addr).await else {
-            // Not known: what runs when it answers again says nothing about what closed. (The
-            // engine may have missed it: the next check by time takes it.)
-            lock().remove(key);
-            return false;
-        };
-        let nothing_open = titles.is_empty() && !game_open(c, addr).await;
+        let titles = crate::console_tools::running_titles(c, addr).await.ok();
+        let nothing_open = titles.is_some() && !game_open(c, addr).await;
         let mut all = lock();
-        let before = all.get(key);
-        let closed = before.is_some_and(|o| o.closed || !o.titles.is_subset(&titles));
+        // What ran before an answer that did not come says nothing about what closed: the next
+        // check by time takes it.
+        let closed = all.get(key).is_some_and(|o| {
+            let gone = match (&o.titles, &titles) {
+                (Some(before), Some(now)) => !before.is_subset(now),
+                _ => false,
+            };
+            o.closed || gone
+        });
         all.insert(
             key.to_string(),
             Open {
@@ -1237,7 +1248,7 @@ pub struct DeleteBody {
 
 /// The backup whose folder is `folder`, when it is one of the list: nothing else on this
 /// computer is ever touched.
-async fn listed(st: &AppState, folder: Option<String>) -> Result<Version, Response> {
+async fn listed(st: &AppState, folder: Option<String>) -> Result<Version, Box<Response>> {
     let folder = folder.unwrap_or_default();
     let title = Path::new(&folder)
         .parent()
@@ -1258,11 +1269,11 @@ async fn listed(st: &AppState, folder: Option<String>) -> Result<Version, Respon
         None => None,
     };
     found.ok_or_else(|| {
-        api_err(
+        Box::new(api_err(
             StatusCode::NOT_FOUND,
             "not_found",
             "that is not one of the save backups here",
-        )
+        ))
     })
 }
 
@@ -1272,7 +1283,7 @@ async fn listed(st: &AppState, folder: Option<String>) -> Result<Version, Respon
 pub async fn name_backup(State(st): State<AppState>, Json(b): Json<NameBody>) -> Response {
     let v = match listed(&st, b.folder).await {
         Ok(v) => v,
-        Err(r) => return r,
+        Err(r) => return *r,
     };
     let name: String = b
         .name
@@ -1303,7 +1314,7 @@ pub async fn delete_backup(State(st): State<AppState>, Json(b): Json<DeleteBody>
     use crate::transfers::State as T;
     let v = match listed(&st, b.folder).await {
         Ok(v) => v,
-        Err(r) => return r,
+        Err(r) => return *r,
     };
     let folder = PathBuf::from(&v.folder);
     let used = st.transfers.list().iter().any(|t| {
