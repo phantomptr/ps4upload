@@ -635,6 +635,8 @@ const zhCN: Translations = {
   rp_start: "开始",
   rp_show: "显示画面",
   rp_stop: "停止",
+  rp_stop_friends_title: "好友正在玩，要停止吗？",
+  rp_stop_friends_body: "好友正通过你的房间在这台 PS4 上玩。停止遥控游戏也会结束他们的游戏。",
   rp_wake: "唤醒",
   rp_wake_sent: "已发送唤醒。处于休息模式的 PS4 大约需要 20 秒启动。",
   rp_forget: "删除配对",

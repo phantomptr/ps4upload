@@ -635,6 +635,8 @@ const de: Translations = {
   rp_start: "Starten",
   rp_show: "Stream anzeigen",
   rp_stop: "Beenden",
+  rp_stop_friends_title: "Stoppen, während Freunde spielen?",
+  rp_stop_friends_body: "Freunde spielen über deinen Raum auf dieser PS4. Wenn du Remote Play stoppst, endet auch ihr Spiel.",
   rp_wake: "Aufwecken",
   rp_wake_sent: "Weckruf gesendet. Eine PS4 im Ruhemodus braucht etwa 20 Sekunden zum Starten.",
   rp_forget: "Vergessen",

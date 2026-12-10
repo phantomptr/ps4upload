@@ -635,6 +635,8 @@ const vi: Translations = {
   rp_start: "Bắt đầu",
   rp_show: "Hiện luồng phát",
   rp_stop: "Dừng",
+  rp_stop_friends_title: "Dừng khi bạn bè đang chơi?",
+  rp_stop_friends_body: "Bạn bè đang chơi trên PS4 này qua phòng của bạn. Dừng Remote Play cũng kết thúc lượt chơi của họ.",
   rp_wake: "Đánh thức",
   rp_wake_sent: "Đã gửi tín hiệu đánh thức. PS4 ở chế độ nghỉ cần khoảng 20 giây để khởi động.",
   rp_forget: "Quên",

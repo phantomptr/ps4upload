@@ -635,6 +635,8 @@ const id: Translations = {
   rp_start: "Mulai",
   rp_show: "Tampilkan stream",
   rp_stop: "Hentikan",
+  rp_stop_friends_title: "Hentikan saat teman sedang bermain?",
+  rp_stop_friends_body: "Teman sedang bermain di PS4 ini lewat room-mu. Menghentikan Remote Play juga mengakhiri permainan mereka.",
   rp_wake: "Bangunkan",
   rp_wake_sent: "Sinyal bangun dikirim. PS4 dalam mode istirahat perlu sekitar 20 detik untuk menyala.",
   rp_forget: "Lupakan",

@@ -635,6 +635,8 @@ const hu: Translations = {
   rp_start: "Indítás",
   rp_show: "Közvetítés megjelenítése",
   rp_stop: "Leállítás",
+  rp_stop_friends_title: "Leállítod, miközben a barátaid játszanak?",
+  rp_stop_friends_body: "A barátaid a szobádon keresztül játszanak ezen a PS4-en. A Remote Play leállítása az ő játékukat is befejezi.",
   rp_wake: "Felébresztés",
   rp_wake_sent: "Ébresztés elküldve. Egy pihenő módban lévő PS4 körülbelül 20 másodperc alatt indul el.",
   rp_forget: "Elfelejtés",

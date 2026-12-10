@@ -635,6 +635,8 @@ const es: Translations = {
   rp_start: "Iniciar",
   rp_show: "Mostrar la transmisión",
   rp_stop: "Detener",
+  rp_stop_friends_title: "¿Detener mientras tus amigos juegan?",
+  rp_stop_friends_body: "Tus amigos están jugando en esta PS4 a través de tu sala. Detener el Juego remoto también termina su partida.",
   rp_wake: "Encender",
   rp_wake_sent: "Señal de encendido enviada. Una PS4 en modo de reposo tarda unos 20 segundos en arrancar.",
   rp_forget: "Olvidar",

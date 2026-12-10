@@ -635,6 +635,8 @@ const th: Translations = {
   rp_start: "เริ่ม",
   rp_show: "แสดงสตรีม",
   rp_stop: "หยุด",
+  rp_stop_friends_title: "หยุดทั้งที่เพื่อนกำลังเล่นอยู่ไหม",
+  rp_stop_friends_body: "เพื่อนกำลังเล่นบน PS4 เครื่องนี้ผ่านห้องของคุณ การหยุด Remote Play จะจบเกมของเพื่อนด้วย",
   rp_wake: "ปลุก",
   rp_wake_sent: "ส่งสัญญาณปลุกแล้ว PS4 ในโหมดพักใช้เวลาประมาณ 20 วินาทีในการเปิด",
   rp_forget: "ลืม",

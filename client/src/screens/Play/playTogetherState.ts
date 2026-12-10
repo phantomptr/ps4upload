@@ -1066,7 +1066,9 @@ export const joinApi = {
     }
     return r;
   },
-  close: (addr: string) => whole("/api/join/close", addr),
+  /** Closes the room. While friends are playing the engine refuses (`friends_playing`) until the
+   *  person has said yes to ending their game: `confirmFriends` says they have. */
+  close: (addr: string, confirmFriends = false) => whole("/api/join/close", addr, confirmFriends ? { confirm_friends: true } : {}),
   /** The open invite (a new one when there is none or it expired); `renew` makes a new one
    *  even then, and the old link and code stop working (#657: without `new` the engine hands
    *  back the same invite, so "New link" changed nothing). */

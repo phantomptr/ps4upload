@@ -635,6 +635,8 @@ const ar: Translations = {
   rp_start: "بدء",
   rp_show: "عرض البث",
   rp_stop: "إيقاف",
+  rp_stop_friends_title: "هل تريد الإيقاف والأصدقاء يلعبون؟",
+  rp_stop_friends_body: "الأصدقاء يلعبون على هذا الـ PS4 عبر غرفتك. إيقاف اللعب عن بُعد ينهي لعبهم أيضًا.",
   rp_wake: "إيقاظ",
   rp_wake_sent: "أُرسل الإيقاظ. يحتاج PS4 في وضع الراحة نحو 20 ثانية ليبدأ.",
   rp_forget: "نسيان",

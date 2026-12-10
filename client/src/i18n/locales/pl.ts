@@ -635,6 +635,8 @@ const pl: Translations = {
   rp_start: "Uruchom",
   rp_show: "Pokaż transmisję",
   rp_stop: "Zatrzymaj",
+  rp_stop_friends_title: "Zatrzymać, gdy znajomi grają?",
+  rp_stop_friends_body: "Znajomi grają na tym PS4 przez twój pokój. Zatrzymanie Remote Play kończy też ich grę.",
   rp_wake: "Wybudź",
   rp_wake_sent: "Wysłano sygnał wybudzenia. PS4 w trybie spoczynku uruchamia się około 20 sekund.",
   rp_forget: "Zapomnij",

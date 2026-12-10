@@ -635,6 +635,8 @@ const ptBR: Translations = {
   rp_start: "Iniciar",
   rp_show: "Mostrar a transmissão",
   rp_stop: "Parar",
+  rp_stop_friends_title: "Parar enquanto os amigos estão jogando?",
+  rp_stop_friends_body: "Amigos estão jogando neste PS4 pela sua sala. Parar a Reprodução Remota encerra o jogo deles também.",
   rp_wake: "Ligar",
   rp_wake_sent: "Sinal para ligar enviado. Um PS4 em modo de repouso leva cerca de 20 segundos para iniciar.",
   rp_forget: "Esquecer",

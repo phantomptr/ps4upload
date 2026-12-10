@@ -635,6 +635,8 @@ const tr: Translations = {
   rp_start: "Başlat",
   rp_show: "Yayını göster",
   rp_stop: "Durdur",
+  rp_stop_friends_title: "Arkadaşlar oynarken durdurulsun mu?",
+  rp_stop_friends_body: "Arkadaşların odan üzerinden bu PS4'te oynuyor. Uzaktan Oynatma'yı durdurmak onların oyununu da bitirir.",
   rp_wake: "Uyandır",
   rp_wake_sent: "Uyandırma gönderildi. Dinlenme modundaki bir PS4'ün açılması yaklaşık 20 saniye sürer.",
   rp_forget: "Unut",

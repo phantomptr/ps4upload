@@ -637,6 +637,8 @@ const en: Translations = {
   rp_start: "Start",
   rp_show: "Show the stream",
   rp_stop: "Stop",
+  rp_stop_friends_title: "Stop while friends are playing?",
+  rp_stop_friends_body: "Friends are playing on this PS4 through your room. Stopping Remote Play ends their game too.",
   rp_wake: "Wake",
   rp_wake_sent: "Wake sent. A PS4 in rest mode takes about 20 seconds to start.",
   rp_forget: "Forget",

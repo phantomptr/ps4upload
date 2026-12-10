@@ -635,6 +635,8 @@ const hi: Translations = {
   rp_start: "शुरू करें",
   rp_show: "स्ट्रीम दिखाएँ",
   rp_stop: "रोकें",
+  rp_stop_friends_title: "दोस्तों के खेलते समय रोकें?",
+  rp_stop_friends_body: "दोस्त आपके रूम के ज़रिए इस PS4 पर खेल रहे हैं। Remote Play रोकने से उनका खेल भी खत्म हो जाएगा।",
   rp_wake: "जगाएँ",
   rp_wake_sent: "जगाने का संदेश भेजा गया। रेस्ट मोड में PS4 को चालू होने में लगभग 20 सेकंड लगते हैं।",
   rp_forget: "भूल जाएँ",

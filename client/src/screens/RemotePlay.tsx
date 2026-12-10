@@ -6,12 +6,14 @@ import {
   rpRegister,
   rpStart,
   rpStatus,
+  isFriendsPlaying,
   rpStop,
   rpWake,
   type RpStatus,
 } from "../api/remotePlay";
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
+import { useConfirm } from "../components/ConfirmDialog";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { OverflowMenu } from "../components/OverflowMenu";
 import { SegmentedControl } from "../components/SegmentedControl";
@@ -251,6 +253,7 @@ function RemotePlayView({ addr }: { addr: string }) {
   const tr = useTr();
   const tv = useTvMode();
   const [status, setStatus] = useState<RpStatus | null>(null);
+  const { confirm, dialog: confirmDialog } = useConfirm();
   const [error, setError] = useState("");
   // Reading the state failed: kept apart from an action's error, and cleared by the next read
   // that works, so a poll that failed once does not stay on screen after the PS4 answers again.
@@ -385,8 +388,23 @@ function RemotePlayView({ addr }: { addr: string }) {
   const stop = () =>
     run("stop", async () => {
       logAction("remote play: stop");
-      stopping.current = true;
-      await rpStop(addr);
+      try {
+        stopping.current = true;
+        await rpStop(addr);
+      } catch (e) {
+        // Friends are in through the Play Room: the engine stops only after a yes.
+        if (!isFriendsPlaying(e)) throw e;
+        stopping.current = false;
+        const ok = await confirm({
+          title: tr("rp_stop_friends_title"),
+          body: tr("rp_stop_friends_body"),
+          confirmLabel: tr("rp_stop"),
+          danger: true,
+        });
+        if (!ok) return;
+        stopping.current = true;
+        await rpStop(addr, { confirmFriends: true });
+      }
       await load();
     });
 
@@ -582,6 +600,7 @@ function RemotePlayView({ addr }: { addr: string }) {
         </div>
       )}
       <SettingsDrawer open={settingsOpen} onClose={() => setSettingsOpen(false)} running={running} values={settingsValues} />
+      {confirmDialog}
     </>
   );
 }

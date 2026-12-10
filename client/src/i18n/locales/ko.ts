@@ -635,6 +635,8 @@ const ko: Translations = {
   rp_start: "시작",
   rp_show: "화면 보기",
   rp_stop: "중지",
+  rp_stop_friends_title: "친구들이 플레이 중인데 중지할까요?",
+  rp_stop_friends_body: "친구들이 내 방을 통해 이 PS4에서 플레이하고 있습니다. 리모트 플레이를 중지하면 친구들의 게임도 끝납니다.",
   rp_wake: "깨우기",
   rp_wake_sent: "깨우기 신호를 보냈습니다. 휴식 모드의 PS4는 켜지는 데 약 20초 걸립니다.",
   rp_forget: "등록 삭제",

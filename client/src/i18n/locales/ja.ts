@@ -635,6 +635,8 @@ const ja: Translations = {
   rp_start: "開始",
   rp_show: "映像を表示",
   rp_stop: "停止",
+  rp_stop_friends_title: "フレンドがプレイ中ですが、停止しますか？",
+  rp_stop_friends_body: "フレンドがあなたのルームからこの PS4 でプレイしています。リモートプレイを停止すると、フレンドのプレイも終わります。",
   rp_wake: "起動",
   rp_wake_sent: "起動の合図を送りました。レストモードの PS4 は起動まで約 20 秒かかります。",
   rp_forget: "登録を削除",

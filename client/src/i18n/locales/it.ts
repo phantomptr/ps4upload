@@ -635,6 +635,8 @@ const it: Translations = {
   rp_start: "Avvia",
   rp_show: "Mostra lo streaming",
   rp_stop: "Ferma",
+  rp_stop_friends_title: "Fermare mentre gli amici stanno giocando?",
+  rp_stop_friends_body: "Gli amici stanno giocando su questa PS4 tramite la tua stanza. Fermare la Riproduzione remota termina anche la loro partita.",
   rp_wake: "Riattiva",
   rp_wake_sent: "Riattivazione inviata. Una PS4 in modalità di riposo impiega circa 20 secondi ad avviarsi.",
   rp_forget: "Dimentica",
