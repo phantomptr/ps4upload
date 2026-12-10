@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import clsx from "clsx";
 import {
   ChevronLeft,
@@ -34,6 +34,7 @@ import { logAction } from "../lib/appLog";
 import {
   CAPTURE_SORTS,
   captureGames,
+  capturesOfGame,
   downloadNames,
   filterCaptures,
   joinLocal,
@@ -119,6 +120,27 @@ function Gallery({ addr }: { addr: string }) {
   }, [load]);
 
   const items = useMemo(() => (list.state === "ok" ? list.items : []), [list]);
+  // A game's page links here with its name: its captures only, when there are any. Used up, so
+  // the filter can be changed after.
+  const [params, setParams] = useSearchParams();
+  const asked = params.get("game");
+  useEffect(() => {
+    if (asked === null || list.state !== "ok") return;
+    const found = capturesOfGame(list.items, asked);
+    if (found) {
+      setKind(found.kind);
+      setGame(found.game);
+      setSelected(new Set());
+    }
+    setParams(
+      (p) => {
+        const q = new URLSearchParams(p);
+        q.delete("game");
+        return q;
+      },
+      { replace: true },
+    );
+  }, [asked, list, setParams]);
   const games = useMemo(() => captureGames(items, kind), [items, kind]);
   const shown = useMemo(() => sortCaptures(filterCaptures(items, kind, game), sort), [items, kind, game, sort]);
   const picked = shown.filter((c) => selected.has(c.path));

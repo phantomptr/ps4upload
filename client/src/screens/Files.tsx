@@ -184,7 +184,7 @@ function Browser({ addr }: { addr: string }) {
   const phone = isPhoneApp();
   // A folder asked for in the link (Search's "Open in Files"), else the start folder from
   // Settings when one is set, else the folder open last time.
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const asked = params.get("path");
   const [path, setPathState] = useState(() =>
     normalize(
@@ -281,6 +281,22 @@ function Browser({ addr }: { addr: string }) {
     setSelected(new Set());
     setAnchor(null);
   };
+
+  // A link followed while this screen is kept opens its folder too. The address is used up, so
+  // coming back shows the folder it was left in.
+  useEffect(() => {
+    if (asked === null) return;
+    if (asked.startsWith("/") && normalize(asked) !== pathRef.current) setPath(asked);
+    setParams(
+      (p) => {
+        const q = new URLSearchParams(p);
+        q.delete("path");
+        return q;
+      },
+      { replace: true },
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asked]);
 
   const load = useCallback(
     async (p: string) => {

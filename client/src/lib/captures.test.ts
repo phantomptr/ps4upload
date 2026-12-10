@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseCapture, type Capture } from "../api/engine";
-import { captureGames, downloadNames, filterCaptures, joinLocal, safeFileName, sortCaptures, stepIndex } from "./captures";
+import { captureGames, capturesOfGame, downloadNames, filterCaptures, joinLocal, safeFileName, sortCaptures, stepIndex } from "./captures";
 
 const cap = (path: string, kind: "photo" | "video", game: string): Capture => ({
   path,
@@ -21,6 +21,14 @@ const items = [
 ];
 
 describe("captures", () => {
+  it("finds a game's captures by its name", () => {
+    expect(capturesOfGame(items, "a")).toEqual({ kind: "photo", game: "A" });
+    const clip = [cap("/v/1.mp4", "video", "Game Two HD")];
+    expect(capturesOfGame(clip, "Game® Two: HD")).toEqual({ kind: "video", game: "Game Two HD" });
+    expect(capturesOfGame(items, "C")).toBeNull();
+    expect(capturesOfGame([cap("/x", "photo", "")], "")).toBeNull();
+  });
+
   it("reads the engine's items and drops what it can't use", () => {
     expect(
       parseCapture({ path: "/mnt/usb0/PS4/SHARE/Screenshots/G/a.jpg", kind: "photo", location: "usb", deletable: true }),

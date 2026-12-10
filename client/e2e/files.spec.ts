@@ -194,6 +194,27 @@ test("leaving Files ends a delete of several items: the rest are never deleted l
   expect(errors).toEqual([]);
 });
 
+test("a link to a folder opens it in a Files screen already open, once", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await mockEngine(page, (path, req) => (path === "/api/ps4/fs/list" ? listing(req) : undefined));
+  const go = (hash: string) => page.evaluate((h) => (window.location.hash = h), hash);
+  await page.goto("/#/files?path=%2Fdata");
+  await expect(files(page).getByText("note.txt")).toBeVisible();
+  await go("#/search");
+  await expect(page.getByRole("heading", { level: 1, name: "Search" })).toBeVisible();
+  await go("#/files?path=%2Fdata%2Fpkg");
+  await expect(files(page).getByText("one.pkg")).toBeVisible();
+  // Left in another folder: coming back shows that one.
+  await page.getByRole("button", { name: "Up one level" }).click();
+  await expect(files(page).getByText("note.txt")).toBeVisible();
+  await go("#/search");
+  await expect(page.getByRole("heading", { level: 1, name: "Search" })).toBeVisible();
+  await go("#/files");
+  await expect(files(page).getByText("note.txt")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test("a folder that could not be read is shown in plain words and retried", async ({ page }) => {
   const { errors, allow } = watchErrors(page);
   allow(FAILED_500);
