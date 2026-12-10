@@ -368,3 +368,6 @@ else can't be recovered.
 The same addresses, with a Copy button, are in the app under **Thanks & Support**. Support is
 voluntary: a donation is a gift that buys nothing and isn't refundable (see
 [Disclaimer](#disclaimer)).
+
+<!-- supporters:start (scripts/supporters.mjs) -->
+<!-- supporters:end -->
