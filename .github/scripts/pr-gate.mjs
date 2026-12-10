@@ -14,6 +14,8 @@ export const JOB_LANES = {
   "version-sync": "always",
   i18n: "always",
   "security-scan": "always",
+  // Runs on every change; with no new or changed test it passes at once.
+  "stress-new-tests": "always",
   payload: "payload",
   engine: "engine",
   hub: "hub",

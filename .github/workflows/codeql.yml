@@ -1,22 +1,107 @@
 name: codeql
 
-# Code scanning for the helper's C (build-mode none), the engine's Rust, the app's TypeScript and
-# the workflows themselves. Weekly too, so new queries reach unchanged code.
+# Code scanning: the helper's C (c-cpp, build-mode none, so the PS4 Payload SDK is not needed;
+# .github/codeql/codeql-config-c.yml limits it to payload/src and payload/include), the engine's
+# and the app's Rust, the app's TypeScript and the site's JavaScript, the release scripts' Python
+# and the workflows themselves. Findings go to the Security tab (Code scanning) rather than
+# failing the build.
+#
+# Off the critical path: `PR gate` (ci.yml) does not wait for this workflow, and it must not be
+# made a required check (a pull request that touches none of the paths below never gets one). It
+# runs on every push to main, weekly (so new queries reach unchanged code), by hand, and on a pull
+# request only when it changes code in one of the languages analysed here: a pull request of
+# docs, templates or translations has nothing for it to read.
+#
+# On a pull request the Rust analysis (the slowest) runs only when the pull request changes Rust
+# (`*.rs`, a Cargo.toml or Cargo.lock), and the C analysis only when it changes payload/src or
+# payload/include; either also runs when the CodeQL config or this workflow changes. The
+# `languages` job picks the list. Pushes to main, the weekly run and runs by hand analyse all.
 
 on:
   push:
     branches: [main]
   pull_request:
+    # actions, javascript-typescript, python, rust, c-cpp (the helper's own C): their sources and
+    # the manifests that pull in dependencies, plus this workflow and its config.
+    paths:
+      - ".github/workflows/**"
+      - ".github/actions/**"
+      - ".github/codeql/**"
+      - "**/*.rs"
+      - "**/Cargo.toml"
+      - "**/Cargo.lock"
+      - "**/*.js"
+      - "**/*.mjs"
+      - "**/*.cjs"
+      - "**/*.jsx"
+      - "**/*.ts"
+      - "**/*.tsx"
+      - "**/*.html"
+      - "**/package.json"
+      - "**/package-lock.json"
+      - "**/*.py"
+      - "payload/src/**"
+      - "payload/include/**"
   schedule:
     - cron: "23 7 * * 1"
   workflow_dispatch:
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
+  # The languages this run analyses: all five, except that a pull request leaves out Rust when it
+  # changes no Rust and C when it changes none of the helper's own C.
+  languages:
+    name: codeql languages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      list: ${{ steps.pick.outputs.list }}
+    steps:
+      # A pull request run checks out the merge commit: HEAD^1..HEAD is exactly what it changes.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: github.event_name == 'pull_request'
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+          sparse-checkout: .github/codeql
+      - name: Pick the languages
+        id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          rust=true
+          c=true
+          if [ "$EVENT" = pull_request ]; then
+            # An unreadable diff keeps Rust and C in.
+            if files="$(git diff --no-renames --name-only HEAD^1 HEAD)"; then
+              printf '%s\n' "$files" | sed 's/^/changed: /'
+              # A here-string, not a pipe: grep -q stops reading at the first match, and under
+              # pipefail the writer's SIGPIPE would read as "no Rust".
+              if ! grep -Eq '(^|/)(Cargo\.toml|Cargo\.lock)$|\.rs$|^\.github/codeql/|^\.github/workflows/codeql\.yml$' <<< "$files"; then
+                rust=false
+              fi
+              if ! grep -Eq '^payload/(src|include)/|^\.github/codeql/|^\.github/workflows/codeql\.yml$' <<< "$files"; then
+                c=false
+              fi
+            fi
+          fi
+          list='"actions","javascript-typescript","python"'
+          [ "$rust" = true ] && list="$list,\"rust\""
+          [ "$c" = true ] && list="$list,\"c-cpp\""
+          list="[$list]"
+          echo "languages: $list"
+          echo "list=$list" >> "$GITHUB_OUTPUT"
+
   analyze:
     name: codeql (${{ matrix.language }})
+    needs: languages
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
@@ -25,7 +110,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: [actions, c-cpp, javascript-typescript, rust]
+        language: ${{ fromJSON(needs.languages.outputs.list) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -36,6 +121,7 @@ jobs:
           languages: ${{ matrix.language }}
           build-mode: none
           queries: security-extended
+          # c-cpp reads only the helper's own C (payload/src, payload/include).
           config-file: ${{ matrix.language == 'c-cpp' && './.github/codeql/codeql-config-c.yml' || './.github/codeql/codeql-config.yml' }}
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
