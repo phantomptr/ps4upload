@@ -77,6 +77,13 @@ function alphaOf(file) {
   return { width, height, alpha: (x, y) => px[y * row + x * 4 + 3] };
 }
 
+nodeTest("the Mac app carries what the microphone needs: without it macOS refuses it without asking", () => {
+  const shell = join(repo, "client/src-tauri");
+  const mac = JSON.parse(readFileSync(join(shell, "tauri.conf.json"), "utf8")).bundle.macOS;
+  assert.match(readFileSync(join(shell, mac.infoPlist), "utf8"), /<key>NSMicrophoneUsageDescription<\/key>/);
+  assert.match(readFileSync(join(shell, mac.entitlements), "utf8"), /<key>com\.apple\.security\.device\.audio-input<\/key>\s*<true\/>/);
+});
+
 nodeTest("Android shows the whole logo: it stays in the part of the icon no phone crops", () => {
   const dir = join(repo, "client/src-tauri/icons/android");
   for (const density of ["mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi"]) {
