@@ -117,9 +117,9 @@ PADTEST_DEPS := $(PADTEST_SRCS) src/vpad_ps4.h src/notify.h src/config.h Makefil
 padprobe: padprobe.elf
 padtest: padtest.elf
 padprobe.elf: $(PADTEST_DEPS)
-	$(CC) $(CFLAGS) -o $@ $(PADTEST_SRCS) -lpthread
+	$(CC) $(CFLAGS) -o $@ $(PADTEST_SRCS) -lpthread -lSceUserService
 padtest.elf: $(PADTEST_DEPS)
-	$(CC) $(CFLAGS) -DPADTEST_ADD -o $@ $(PADTEST_SRCS) -lpthread
+	$(CC) $(CFLAGS) -DPADTEST_ADD -o $@ $(PADTEST_SRCS) -lpthread -lSceUserService
 
 # The helper's path rules, built and run on this computer.
 HOST_CC ?= cc

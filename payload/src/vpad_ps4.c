@@ -523,6 +523,8 @@ void vpad_stop(const vpad_env_t *env) {
 
 int sceKernelLoadStartModule(const char *path, size_t argc, const void *argv, uint32_t flags, void *opt, int *res);
 int sceKernelDlsym(int handle, const char *symbol, void **addr);
+/* Linked, as apps.c links it: looked up in a copy loaded by hand, the same call crashed on 9.00. */
+int sceUserServiceInitialize(void *params);
 
 /* The prototypes as the public PS4 virtual-pad payloads declare them (payload/padtest/README.md). */
 typedef struct {
@@ -538,7 +540,6 @@ _Static_assert(sizeof(vpad_add_param_t) == 32, "AddDevice parameter is 32 bytes"
 
 static struct {
     int tried, ok;
-    int (*user_init)(void *params);
     int (*pad_init)(void);
     int (*set_privilege)(int32_t);
     int (*add)(void *param, int32_t type);
@@ -630,12 +631,8 @@ static int load(const char *what, const char *const *paths, size_t n) {
 
 static void user_service_init(void) {
     int rc;
-    if (!V.user_init) {
-        vpad_log("sceUserServiceInitialize not found: skipped");
-        return;
-    }
     step_in("sceUserServiceInitialize(NULL)", 0);
-    rc = step_out(V.user_init(NULL), 0);
+    rc = step_out(sceUserServiceInitialize(NULL), 0);
     if ((unsigned)rc == 0x80960003u) vpad_log("(already initialised: fine)");
 }
 
@@ -645,13 +642,12 @@ static void pad_init(void) {
     (void)step_out(V.pad_init(), 0);
 }
 
-/* Once: libSceMbus, libScePad and libSceUserService, the calls, then the set-up in the order
+/* Once: libSceMbus and libScePad, the calls, then the set-up in the order
  * of the chosen variant (vpad_ps4.h). */
 static int vdev_init(void) {
     static const char *const mbus[] = {"/system/common/lib/libSceMbus.sprx", "libSceMbus.sprx"};
     static const char *const pad[] = {"/system/common/lib/libScePad.sprx", "libScePad.sprx"};
-    static const char *const user[] = {"/system/common/lib/libSceUserService.sprx", "libSceUserService.sprx"};
-    int hm, hp, hu, rc;
+    int hm, hp, rc;
     void *p;
     if (V.tried) return V.ok ? 0 : -1;
     V.tried = 1;
@@ -666,14 +662,10 @@ static int vdev_init(void) {
         vpad_log("libScePad did not load (0x%x)", (unsigned)hp);
         return -1;
     }
-    hu = load("load libSceUserService", user, 2);
 #define LOOK(h, field, name)                                                    \
     p = NULL;                                                                   \
     if (sceKernelDlsym(h, name, &p) == 0 && p) memcpy(&V.field, &p, sizeof p); \
     vpad_log("%s: %s", name, V.field ? "found" : "not on this PS4");
-    if (hu >= 0) {
-        LOOK(hu, user_init, "sceUserServiceInitialize");
-    }
     LOOK(hp, pad_init, "scePadInit");
     LOOK(hp, set_privilege, "scePadSetProcessPrivilege");
     LOOK(hp, add, "scePadVirtualDeviceAddDevice");
@@ -692,15 +684,15 @@ static int vdev_init(void) {
         pad_init();
         creds_raise();
         break;
-    case 'C':
+    case 'A':
+        creds_raise();
         user_service_init();
         pad_init();
-        creds_raise();
         break;
-    default: /* 'A' */
-        creds_raise();
+    default: /* 'C' */
         user_service_init();
         pad_init();
+        creds_raise();
         break;
     }
     if (V.set_privilege) {

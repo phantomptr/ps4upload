@@ -1,5 +1,7 @@
 /* Play Together on a PS4: guests as Players 2-4 through the console's own virtual controllers.
- * SPIKE: not tested on a PS4 yet (payload/padtest/README.md has the research, sources and test plan).
+ * Tested on a 9.00 PS4 Pro as far as: the pad is added, gets Player 2's light bar, and its PS press
+ * opens "Who's using this controller?". Not tested yet: a second user picked, and playing with it
+ * (payload/padtest/README.md has the research and the test plan).
  *
  * libScePad on the PS4 exports a virtual-device API (scePadVirtualDeviceAddDevice, InsertData,
  * DeleteDevice, GetRemoteSetting) that adds a DualShock 4 the console treats as a real one: on the
@@ -10,10 +12,10 @@
  * this file is written anew from their descriptions):
  *   - libSceMbus is loaded before libScePad is used (libScePad needs it; a payload that skips it
  *     can die on the first call);
- *   - the process's authid is raised to 0x3800000000010003 with all Sce capabilities (the
- *     virtual-device calls are refused otherwise), then sceUserServiceInitialize, then scePadInit,
- *     then scePadSetProcessPrivilege(1) (the other order answers 0x80920005). Without
- *     sceUserServiceInitialize, scePadInit never returned on a 9.00 PS4 (vpad_set_init_variant);
+ *   - sceUserServiceInitialize from a linked libSceUserService (in a copy loaded by hand it crashed
+ *     on 9.00, and the console stops a crashing process with SIGSTOP, so it looked like a hang), then
+ *     scePadInit, then the process's authid is raised to 0x3800000000010003 with all Sce
+ *     capabilities, then scePadSetProcessPrivilege(1) (before scePadInit it answers 0x80920005);
  *   - AddDevice({size 32, userId, 6 x 0}, type) answers 0x803B0006 even when the pad was added;
  *     the pad's handle is the low 32 bits of the DeviceId the console logs on the kernel log:
  *     "SCE_MBUS_EVENT_DEVICE_ADDED [DeviceId:0x7030d][type:..][subType:..]";
@@ -21,8 +23,8 @@
  *   - GetRemoteSetting(handle, buf) gives what the game asked of the pad: rumble at bytes 3-4,
  *     light bar at 5-7 (one project's reading; not confirmed);
  *   - DeleteDevice(handle) removes it.
- * The device type that works differs by firmware (3 reported on 11.00, 1 on 13.52); 9.00 is not
- * known: vpad.open takes "type" (default VPAD_DEFAULT_TYPE) so the owner's test can try both.
+ * The device type that works differs by firmware (3 reported on 11.00, 1 on 13.52): 3 works on
+ * 9.00. vpad.open takes "type" (default VPAD_DEFAULT_TYPE) for the others.
  *
  * The AVA1 methods keep PS5Upload's names, numbers (app.toml 188-194) and answer shapes, so the
  * engine's Play Together driver can talk to both helpers:
@@ -184,10 +186,12 @@ void vpad_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 /* The order of the one-time set-up before the first pad (console build). The 9.00 test saw
  * scePadInit never return with the old order ('0'), in a process of its own from the ELF loader.
  *   '0' raise the authid, scePadInit, SetProcessPrivilege            (the old order)
- *   'A' raise, sceUserServiceInitialize, scePadInit, SetProcessPrivilege   (default)
+ *   'A' raise, sceUserServiceInitialize, scePadInit, SetProcessPrivilege   (its log ends in the second)
  *   'B' scePadInit with the process's own authid, then raise, SetProcessPrivilege
- *   'C' sceUserServiceInitialize, scePadInit with the own authid, raise, SetProcessPrivilege */
-#define VPAD_INIT_DEFAULT 'A'
+ *   'C' sceUserServiceInitialize, scePadInit with the own authid, raise, SetProcessPrivilege
+ *       (default: the one that worked on 9.00; '0', 'A' and 'B' were not retried with the linked
+ *       library) */
+#define VPAD_INIT_DEFAULT 'C'
 void vpad_set_init_variant(char v); /* an unknown letter keeps the default */
 char vpad_init_variant(void);
 

@@ -1,5 +1,5 @@
 /* PS4Upload pad test: the guest-pad spike's console test (payload/padtest/README.md, "Test plan").
- * SPIKE: not run on a PS4 yet.
+ * Run on a 9.00 PS4 Pro: the pad is added as Player 2 (README.md, Status).
  *
  * Two builds from this file (payload/Makefile):
  *   padprobe.elf  (read only) loads libSceMbus and libScePad, looks up the virtual-pad calls,
@@ -16,20 +16,22 @@
  *                 At the end the pad is removed. The device type is 3, or the number in
  *                 /data/ps4upload/debug/padtest-type (1, 2 or 3).
  *                 The set-up order is the letter in /data/ps4upload/debug/padtest-variant (0, A, B
- *                 or C; see vpad_set_init_variant in src/vpad_ps4.h), A when there is none.
- * A watchdog thread logs "still in <step>" every 5 s while one console call has not come back,
+ *                 or C; see vpad_set_init_variant in src/vpad_ps4.h), C when there is none.
+ * A crash logs its signal and the step it was in. A watchdog thread logs "still in <step>" while one console call has not come back,
  * and after 25 s logs "stuck in <step>" and ends the process, so a hang never needs a kill.
- * Everything goes to stdout (the loader's connection) and /data/ps4upload/padtest.log; a
+ * Everything goes to /data/ps4upload/padtest.log (the sender's connection is closed by then); a
  * notification marks the start and the end. */
 #include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
+#include <signal.h>
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/ucontext.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -39,6 +41,7 @@
 
 int sceKernelLoadStartModule(const char *path, size_t argc, const void *argv, uint32_t flags, void *opt, int *res);
 int sceKernelDlsym(int handle, const char *symbol, void **addr);
+int sceUserServiceInitialize(void *params);
 
 static FILE *g_log;
 
@@ -49,10 +52,6 @@ static volatile long long g_pt_since;
 static void say(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 static void say(const char *fmt, ...) {
     va_list ap;
-    va_start(ap, fmt);
-    vprintf(fmt, ap);
-    va_end(ap);
-    fflush(stdout);
     if (g_log) {
         va_start(ap, fmt);
         vfprintf(g_log, fmt, ap);
@@ -82,6 +81,7 @@ typedef struct {
     int32_t ids[4];
 } login_list_t;
 
+int sceUserServiceGetLoginUserIdList(login_list_t *list);
 static int (*p_login_list)(login_list_t *);
 static int (*p_pad_open)(int32_t uid, int32_t type, int32_t index, const void *param);
 static int (*p_pad_read_state)(int32_t handle, vpad_pad_data_t *d);
@@ -113,6 +113,65 @@ static int load(const char *a, const char *b) {
 
 #define PT_STUCK_S 25
 
+/* A crash would end the log in the middle of a step, like a hang: say which it was. Only write()
+ * and _exit() here. A kill from outside (SIGKILL) cannot be caught and leaves no line. */
+static int g_crash_fd = -1;
+static volatile int g_crashed;
+
+static void put(const char *s) {
+    if (g_crash_fd >= 0) (void)!write(g_crash_fd, s, strlen(s));
+}
+
+static void put_hex(uint64_t v) {
+    char b[19] = "0x";
+    int i;
+    for (i = 0; i < 16; i++) b[2 + i] = "0123456789abcdef"[(v >> (60 - 4 * i)) & 15];
+    b[18] = 0;
+    put(b);
+}
+
+static void on_crash(int sig, siginfo_t *si, void *ctx) {
+    const char *step = vpad_current_step(NULL);
+    g_crashed = 1; /* the watchdog leaves the process to this report */
+    if (!step) step = g_pt_step;
+    put("CRASH signal ");
+    put_hex((uint64_t)sig);
+    put(" address ");
+    put_hex((uint64_t)(uintptr_t)(si ? si->si_addr : NULL));
+    {
+        const mcontext_t *m = &((const ucontext_t *)ctx)->uc_mcontext;
+        const uint64_t *sp = (const uint64_t *)m->mc_rsp;
+        int i;
+        put(" rip ");
+        put_hex((uint64_t)m->mc_rip);
+        put(" err ");
+        put_hex((uint64_t)m->mc_err);
+        put(" user_init ");
+        put_hex((uint64_t)(uintptr_t)sceUserServiceInitialize);
+        put(" stack");
+        for (i = 0; sp && i < 12; i++) {
+            put(" ");
+            put_hex(sp[i]);
+        }
+    }
+    put(" in step: ");
+    put(step ? step : "(none)");
+    put("\n");
+    _exit(4);
+}
+
+static void catch_crashes(void) {
+    static const int sigs[] = {SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT, SIGTRAP, SIGSYS};
+    struct sigaction sa;
+    size_t i;
+    g_crash_fd = open(PS4UPLOAD_ROOT "/padtest.log", O_WRONLY | O_APPEND | O_CREAT, 0666);
+    memset(&sa, 0, sizeof sa);
+    sa.sa_sigaction = on_crash;
+    sa.sa_flags = SA_SIGINFO;
+    for (i = 0; i < sizeof sigs / sizeof sigs[0]; i++)
+        if (sigaction(sigs[i], &sa, NULL) != 0) say("no handler for signal %d (errno %d)\n", sigs[i], errno);
+}
+
 static void *watchdog(void *arg) {
     long long last_note = 0;
     (void)arg;
@@ -120,6 +179,7 @@ static void *watchdog(void *arg) {
         long long since = 0, now, secs;
         const char *step;
         sleep(1);
+        if (g_crashed) continue;
         step = vpad_current_step(&since);
         if (!step) {
             step = g_pt_step;
@@ -135,7 +195,7 @@ static void *watchdog(void *arg) {
             fflush(stdout);
             _exit(3);
         }
-        if (secs >= 5 && now - last_note >= 5000) {
+        if (secs >= 2 && now - last_note >= 5000) {
             say("still in %s after %lld s\n", step, secs);
             last_note = now;
         }
@@ -185,7 +245,7 @@ static int probe(void) {
         "scePadVirtualDeviceDisableButtonRemapping", "scePadOpen", "scePadReadState", "scePadGetHandle"};
     static const char *const mbus_calls[] = {"sceMbusBindDeviceWithUserId", "sceMbusGetDeviceInfo",
                                              "sceMbusDisconnectDevice"};
-    int hm, hp, hu, fd;
+    int hm, hp, fd;
     size_t i;
     void *p;
     FILE *bin;
@@ -207,10 +267,7 @@ static int probe(void) {
     if (sceKernelDlsym(hp, "scePadOpen", &p) == 0) memcpy(&p_pad_open, &p, sizeof p);
     p = NULL;
     if (sceKernelDlsym(hp, "scePadReadState", &p) == 0) memcpy(&p_pad_read_state, &p, sizeof p);
-    hu = load("/system/common/lib/libSceUserService.sprx", "libSceUserService.sprx");
-    p = NULL;
-    if (hu >= 0 && sceKernelDlsym(hu, "sceUserServiceGetLoginUserIdList", &p) == 0)
-        memcpy(&p_login_list, &p, sizeof p);
+    p_login_list = sceUserServiceGetLoginUserIdList;
     if (p_login_list) {
         for (i = 0; i < 4; i++) l.ids[i] = -1;
         pt_in("sceUserServiceGetLoginUserIdList");
@@ -336,7 +393,8 @@ int main(void) {
     (void)mkdir(PS4UPLOAD_ROOT, 0777);
     g_log = fopen(PS4UPLOAD_ROOT "/padtest.log", "a");
     vpad_log_fp = g_log;
-    vpad_log_echo = 1;
+    (void)signal(SIGPIPE, SIG_IGN);
+    catch_crashes();
     vpad_set_init_variant(read_variant());
     say("PS4Upload pad test (%s), pid %d, time %lld, set-up variant %c\n", PS4UPLOAD_VERSION, (int)getpid(),
         (long long)time(NULL), vpad_init_variant());

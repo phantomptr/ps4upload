@@ -1,8 +1,14 @@
 # Guests as Players 2–4 on a PS4: spike notes
 
-Status: research and a prototype. `padprobe.elf` ran on the owner's 9.00 PS4 and found every call.
-`padtest.elf` ran there four times and stopped in `scePadInit()` each time; the set-up variants
-below are the next test. **No pad has been added on a PS4 yet.**
+Status: **a pad was added on the owner's 9.00 PS4 Pro** (2026-12-09, variant C, type 3). Its light
+bar turned red (Player 2) and its PS press opened "Who's using this controller?". The PS4 had one
+user, already playing with a real pad, so picking it made the console drop the guest pad: a second
+user is needed. Not tested yet: a second user on the pad, buttons and sticks in a game, and the
+helper's own `vpad.open`.
+
+What held the earlier runs up: `sceUserServiceInitialize`, looked up in a libSceUserService loaded
+by hand, crashed. The console stops a crashing process with SIGSTOP before its own handlers run, so
+it looked like a call that never came back. Linking the library (as the helper does) fixed it.
 
 ## The question
 
@@ -90,10 +96,12 @@ the power button.
    - From t=10 s, every 2 s the log shows the picked user's `connected 1`, a Cross every second
      and the left stick moving. In a game, Player 2 joins and moves.
    - After about 60 s the pad is removed and the notification "done" appears.
-   - The set-up order is chosen by one letter in `/data/ps4upload/debug/padtest-variant` (none: `A`):
-     `A` raise the authid, `sceUserServiceInitialize`, `scePadInit`, privilege (the helper's order);
+   - The set-up order is chosen by one letter in `/data/ps4upload/debug/padtest-variant` (none: `C`):
+     `A` raise the authid, `sceUserServiceInitialize`, `scePadInit`, privilege (its log ends inside
+     `sceUserServiceInitialize`, cause unknown: the watchdog wrote nothing, so it may have crashed);
      `B` `scePadInit` with the process's own authid, then raise, privilege;
-     `C` `sceUserServiceInitialize` and `scePadInit` with the own authid, then raise, privilege;
+     `C` `sceUserServiceInitialize` and `scePadInit` with the own authid, then raise, privilege
+     (the helper's order);
      `0` the first run's order (raise, `scePadInit`, privilege), which hung.
      Every console call is logged before and after. A call that has not come back after 25 s is
      logged as "stuck in <step>" and the test ends by itself.
