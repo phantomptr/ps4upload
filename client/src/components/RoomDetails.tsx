@@ -166,7 +166,7 @@ export function RoomDetails({
           )}
           {preview.hostLink?.tier && (
             <p className={`text-xs ${muted}`}>
-              {tr("rooms_host_ps5", undefined, "Host's PS5")}: {tierLabel(tr, preview.hostLink.tier)}
+              {tr("rooms_host_ps5", undefined, "Host's PS4")}: {tierLabel(tr, preview.hostLink.tier)}
             </p>
           )}
           {preview.host.playingForMin != null && (

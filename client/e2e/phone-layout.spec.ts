@@ -1,5 +1,5 @@
 // The app on a phone: nothing scrolls sideways, what a finger presses is big enough, and long
-// translations (German, Russian, with a wide font as on Linux and some Android phones) are not
+// translations (German, Russian and others, with a wide font as on Linux and some Android phones) are not
 // cut. Against the made-up engine (fixtures/engine.ts); no console is contacted.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { mockEngine, seedConsole, watchErrors } from "./fixtures/engine";
@@ -80,7 +80,7 @@ test("what a finger presses is big enough: the bottom bar, the top bar and tabs"
   expect(small).toEqual([]);
 });
 
-for (const lang of ["de", "ru"]) {
+for (const lang of ["de", "ru", "hu", "pl", "fr"]) {
   test(`long ${lang} labels fit: the bottom bar, Help's and Connection's tabs`, async ({ page }) => {
     await start(page, lang);
     for (const wide of [false, true]) {

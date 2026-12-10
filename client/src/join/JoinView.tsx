@@ -142,7 +142,7 @@ function seatTakenText(tr: Tr, host: string): string {
   return tr(
     "join_seat_taken",
     { host },
-    `${host} needed their controller back and no other controller was free on the PS5, so you're out of the game. Ask ${host} to let you in again.`,
+    `${host} needed their controller back and no other controller was free on the PS4, so you're out of the game. Ask ${host} to let you in again.`,
   );
 }
 
@@ -171,11 +171,11 @@ export function endText(tr: Tr, stage: JoinStage, host: string, internet = false
       case "closed":
         return tr("join_refused_closed", { host }, `${host} isn't hosting a Play Room right now.`);
       case "old_helper":
-        return tr("join_refused_old_helper", { host }, `${host}'s PS5 needs an updated helper for Play Rooms.`);
+        return tr("join_refused_old_helper", { host }, `${host}'s PS4 needs an updated helper for Play Rooms.`);
       case "not_playing":
         return tr("join_refused_not_playing", { host }, `${host} isn't playing right now. Ask ${host} to start Play first.`);
       case "unreachable":
-        return tr("join_refused_unreachable", { host }, `${host}'s computer couldn't reach their PS5. Try again in a moment.`);
+        return tr("join_refused_unreachable", { host }, `${host}'s computer couldn't reach their PS4. Try again in a moment.`);
       case "slow_down":
         return tr("join_refused_slow_down", undefined, "Too many wrong room codes. Wait a minute, then try again.");
       case "busy":
@@ -228,7 +228,7 @@ export function endText(tr: Tr, stage: JoinStage, host: string, internet = false
       case "replaced":
         return tr("join_ended_replaced", undefined, "This game was opened in another tab or on another device, so it stopped here.");
       case "pad_lost":
-        return tr("join_ended_pad_lost", { host }, `The PS5 lost your controller, so you're out of the game. Ask ${host} to let you in again.`);
+        return tr("join_ended_pad_lost", { host }, `The PS4 lost your controller, so you're out of the game. Ask ${host} to let you in again.`);
       case "gave_up":
         return tr("join_ended_gave_up", { host }, `The connection to ${host} didn't come back in time.`);
       case "lost":
@@ -1081,7 +1081,7 @@ export function JoinView({
       )}
       {onSeat && (
         <span className="rounded-full bg-black/60 px-2.5 py-1 text-white/85" data-testid="join-seat-stream">
-          {tr("join_seat_stream", { host }, `You're playing as ${host}'s PS5 user. No need to pick one.`)}
+          {tr("join_seat_stream", { host }, `You're playing as ${host}'s PS4 user. No need to pick one.`)}
         </span>
       )}
       {playsAs && !onSeat && (
@@ -1106,7 +1106,7 @@ export function JoinView({
       )}
       {picking && !viewer && !onSeat && !padRefused && status?.freeGuest && (
         <span className="rounded-2xl bg-black/60 px-2.5 py-1 text-white/85" data-testid="join-free-guest">
-          {tr("join_free_guest", { name: status.freeGuest }, `Choose ${status.freeGuest} on the PS5 (a free guest), or Quick Play.`)}
+          {tr("join_free_guest", { name: status.freeGuest }, `Choose ${status.freeGuest} on the PS4 (a free guest), or Quick Play.`)}
         </span>
       )}
       {warn && (
@@ -1119,7 +1119,7 @@ export function JoinView({
           {tr(
             "join_pad_refused",
             { host },
-            `${host}'s PS5 isn't taking your controller: nothing you press reaches the TV. Older PS5 firmware may not support extra controllers.`,
+            `${host}'s PS4 isn't taking your controller: nothing you press reaches the TV. Older PS4 firmware may not support extra controllers.`,
           )}
         </span>
       )}
@@ -1158,7 +1158,7 @@ export function JoinView({
           data-testid="join-mute"
         >
           {snap.muted ? <VolumeX size={13} /> : <Volume2 size={13} />}
-          {snap.muted ? tr("rp_unmute", undefined, "Sound on") : tr("rp_mute", undefined, "Mute")}
+          {snap.muted ? tr("rp_unmute", undefined, "Turn the sound on") : tr("rp_mute", undefined, "Mute")}
         </button>
       )}
       {snap.noSound && (
@@ -1185,7 +1185,7 @@ export function JoinView({
       {canPs && (
         <PsButton
           send={() => session.sendPad()}
-          label={tr("rp_ps_what", undefined, "PS button. Tap: control center. Hold: home screen.") + " (H)"}
+          label={tr("rp_ps_what", undefined, "PS button. Tap: home screen. Hold: quick menu.") + " (H)"}
           testId="join-ps"
           className="flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 font-bold hover:bg-white/25"
         >
@@ -1409,7 +1409,7 @@ export function JoinView({
           >
             <Gamepad2 size={14} style={{ color: pad.pressed ? `rgb(${light[0]},${light[1]},${light[2]})` : undefined }} />
             {padRefused && pad.ready
-              ? <span data-testid="join-pad-not-taken">{tr("join_pad_not_taken", undefined, "Connected here, but the PS5 isn't taking it")}</span>
+              ? <span data-testid="join-pad-not-taken">{tr("join_pad_not_taken", undefined, "Connected here, but the PS4 isn't taking it")}</span>
               : pad.ready
               ? (
                 <span className="flex flex-col items-start gap-1">
@@ -1436,7 +1436,7 @@ export function JoinView({
                   <span className="flex flex-col">
                     <span>{tr("join_pad_none", undefined, "Connect a controller (USB or Bluetooth) and press any button.")}</span>
                     <span className="text-white/60" data-testid="join-pad-keys">
-                      {tr("join_pad_keys", undefined, "Or use the keyboard: WASD move, arrows D-pad, Enter ✕, Backspace ○, Q □, E △, Tab Options.")}
+                      {tr("join_pad_keys", undefined, "Or use the keyboard: WASD move, arrows D-pad, Enter ✕, Backspace ○, Q □, E △, Tab Options, H PS.")}
                     </span>
                   </span>
                 )}
@@ -1454,7 +1454,7 @@ export function JoinView({
             className={`absolute bottom-3 right-3 z-20 rounded-full bg-black/60 px-3 py-1 text-[11px] text-white/70 transition-opacity duration-300 ${fade}`}
             data-testid="join-blocked"
           >
-            {tr("join_block_note", { host }, `${host} turned off PS and Create for friends.`)}
+            {tr("join_block_note", { host }, `${host} turned off PS and SHARE for friends.`)}
           </p>
         )}
 
@@ -1536,14 +1536,14 @@ export function JoinView({
               {tr(
                 "join_guide_menus",
                 undefined,
-                "On the PS5's home screen only the host controls the menus; your controller plays inside games.",
+                "On the PS4's home screen only the host controls the menus; your controller plays inside games.",
               )}
             </p>
             <p className="mt-1 text-white/60" data-testid="join-guide-stuck">
               {tr(
                 "join_guide_stuck",
                 undefined,
-                "Nothing moves on that screen? Ask the host to send a bug report from PS4Upload: it shows whether their PS5 takes your controller.",
+                "Nothing moves on that screen? Ask the host to send a bug report from PS4Upload: it shows whether their PS4 takes your controller.",
               )}
             </p>
           </div>
@@ -1626,7 +1626,7 @@ export function JoinView({
               type="button"
               onClick={() => session.setMuted(!snap.muted)}
               aria-pressed={snap.muted}
-              aria-label={snap.muted ? tr("rp_unmute", undefined, "Sound on") : tr("rp_mute", undefined, "Mute")}
+              aria-label={snap.muted ? tr("rp_unmute", undefined, "Turn the sound on") : tr("rp_mute", undefined, "Mute")}
               className="flex h-11 w-11 items-center justify-center rounded-full bg-white/15 hover:bg-white/25"
             >
               {snap.muted ? <VolumeX size={16} /> : <Volume2 size={16} />}

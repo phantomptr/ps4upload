@@ -486,13 +486,13 @@ export type KbmBlock = "unreachable" | "helper_old" | "needs_loader" | "companio
 export const KBM_BLOCK_TEXT: Readonly<Record<KbmBlock, { key: string; en: string }>> = {
   unreachable: {
     key: "rp_kbm_unreachable",
-    en: "The PS5's helper isn't running yet. Keyboard and mouse come on when it's back.",
+    en: "The PS4's helper isn't running yet. Keyboard and mouse come on when it's back.",
   },
-  helper_old: { key: "rp_kbm_helper_old", en: "Update the PS5 helper to use a keyboard and mouse." },
+  helper_old: { key: "rp_kbm_helper_old", en: "Update the PS4 helper to use a keyboard and mouse." },
   needs_loader: { key: "rp_kbm_needs_loader", en: "Needs a payload loader on port 9021" },
   companion_failed: {
     key: "rp_kbm_companion_failed",
-    en: "The keyboard & mouse helper could not start on the PS5",
+    en: "The keyboard & mouse helper could not start on the PS4",
   },
   unavailable: { key: "rp_kbm_unavailable", en: "Native keyboard & mouse isn't available on this console yet." },
 };

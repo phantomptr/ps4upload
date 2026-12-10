@@ -82,7 +82,7 @@ const TEST_BUTTONS: Array<[number, string]> = [
   [PadButton.R1, "R1"],
   [PadButton.L3, "L3"],
   [PadButton.R3, "R3"],
-  [PadButton.SHARE, "Create"],
+  [PadButton.SHARE, "SHARE"],
   [PadButton.OPTIONS, "Options"],
   [PadButton.PS, "PS"],
   [PadButton.TOUCHPAD, "Touchpad"],

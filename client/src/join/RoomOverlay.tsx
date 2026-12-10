@@ -187,7 +187,7 @@ export function RoomOverlay({
         )}
         {room?.hostLink && (
           <span className={chip} data-testid="room-strip-host">
-            {tr("rooms_host_ps5", undefined, "Host's PS5")}
+            {tr("rooms_host_ps5", undefined, "Host's PS4")}
             <PingBars compact tier={readTier(room.hostLink.tier)} ms={room.hostLink.rttMs} testId="room-strip-host-bars" />
           </span>
         )}

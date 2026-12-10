@@ -644,7 +644,7 @@ export const useRemotePlayStore = create<RpState>((set, get) => ({
             "warning",
             trStatic(
               "rp_bitrate_fell_back",
-              "The PS5 did not start the stream at {mbps} Mbps, so Bitrate is back to Auto and the stream starts again.",
+              "The PS4 did not start the stream at {mbps} Mbps, so Bitrate is back to Auto and the stream starts again.",
               { mbps: String(askedKbps / 1000) },
             ),
           );
