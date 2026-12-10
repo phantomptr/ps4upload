@@ -72,7 +72,9 @@ Settings › Add Device) and `POST /v1/tailnet/forward` (no tailnet). `GET /v1/r
 
 ## Words that assume a PS5 host
 
-The app's words call the host's console and this console "PS4" now. Some still describe PS5
+The app's words call the host's console "PS4", and this console "{console}": the PS4 build says
+PS4 there, the PS5 build PS5 (`src/ui/strings.cpp`; `tools/i18n.py check` keeps the count the
+same in every language). Some still describe PS5
 features the engine may not offer for a PS4 host (Quick Play guests, the Create button, giving a
 player one of the console's users). They show only when the engine sends those messages; when the
 engine's PS4 rooms settle what a PS4 host can do, word those strings (and their 20 translations)

@@ -4,8 +4,8 @@
 # English lives in src/ui/strings.hpp (PLAY_STRINGS); each other language is i18n/<code>.json,
 # {"<id>": "<text>"}. This tool:
 #   export              writes i18n/en.json from strings.hpp (the list translators work from)
-#   check               every id in every language, the same printf conversions, the app's
-#                       name kept, and no string longer than the screen can take
+#   check               every id in every language, the same printf conversions and {console}s,
+#                       the app's name kept, and no string longer than the screen can take
 #   build OUTDIR        (in the build image) assets/i18n/<code>.bin for each language, and
 #                       OUTDIR/atlas-chars.txt: the characters the UI font must have
 #
@@ -34,6 +34,9 @@ ROOT = Path(__file__).resolve().parents[1]
 I18N = ROOT / "i18n"
 STRINGS = ROOT / "src/ui/strings.hpp"
 PRINTF = re.compile(r"%(?:%|[-+ #0]*\d*(?:\.\d+)?(?:hh|h|ll|l|z|j|t)?[diouxXcsfeEgGp])")
+# The console the app runs on: the app puts "PS4" or "PS5" there (src/ui/strings.cpp). A plain
+# "PS4" is the host's console. Every language has the same number of these as English.
+CONSOLE = "{console}"
 # The app's own name stays as it is in every language.
 KEEP = {"app_name": "PS4Upload Play"}
 # The 21 languages PS4Upload has (client/src/i18n/locales), with each one's own name.
@@ -111,6 +114,9 @@ def check():
                 problems.append(f"{code}: {k} has {PRINTF.findall(t[k])}, English {PRINTF.findall(e)}")
             if k in KEEP and t[k] != KEEP[k]:
                 problems.append(f"{code}: {k} must stay \"{KEEP[k]}\"")
+            if t[k].count(CONSOLE) != e.count(CONSOLE):
+                problems.append(f"{code}: {k} has {CONSOLE} {t[k].count(CONSOLE)} times, English "
+                                f"{e.count(CONSOLE)}")
             if "PS4Upload" in e and "PS4Upload" not in t[k]:
                 problems.append(f"{code}: {k} lost the name PS4Upload")
             if MARKER in t[k] or "" in t[k]:

@@ -78,8 +78,11 @@ pkg:
 
 test: unit e2e
 
-unit: $(T)/test_core $(T)/test_route $(T)/test_rooms $(T)/rtc-loop $(T)/test_rtc $(T)/test_ps4 $(PS4_CPU_TEST)
+unit: $(T)/test_core $(T)/test_route $(T)/test_rooms $(T)/rtc-loop $(T)/test_rtc $(T)/test_ps4 $(PS4_CPU_TEST) \
+      $(T)/test_words_ps4 $(T)/test_words_ps5
 	$(T)/test_core
+	$(T)/test_words_ps4
+	$(T)/test_words_ps5
 	$(T)/test_ps4
 	$(if $(PS4_CPU_TEST),$(PS4_CPU_TEST),@echo "test_ps4_btver2: skipped on this host")
 	$(T)/test_route
@@ -95,6 +98,12 @@ e2e: $(T)/play-cli
 $(T)/test_core: tests/test_core.cpp $(CORE) src/ui/i18n.cpp src/ui/strings.cpp $(wildcard src/core/*.hpp src/ui/*.hpp)
 	@mkdir -p $(T)
 	$(HOST_CXX) $(HOST_FLAGS) $(SAN) -o $@ tests/test_core.cpp $(CORE) src/ui/i18n.cpp src/ui/strings.cpp
+
+# The console the words name: "PS4" in the PS4 build, "PS5" in the PS5 build (src/ui/strings.cpp).
+$(T)/test_words_%: tests/test_words.cpp src/ui/strings.cpp src/ui/i18n.cpp src/ui/strings.hpp src/ui/i18n.hpp
+	@mkdir -p $(T)
+	$(HOST_CXX) $(HOST_FLAGS) $(SAN) $(if $(filter ps4,$*),-DPLAY_PS4,-DPLAY_PS5) -o $@ tests/test_words.cpp \
+	    src/ui/strings.cpp src/ui/i18n.cpp
 
 $(BR_LIB): $(BR_SRCS) src/net/tls_roots.c
 	@mkdir -p $(T)/bearssl

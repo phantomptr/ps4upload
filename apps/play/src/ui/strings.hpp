@@ -1,8 +1,10 @@
 // PS4Upload Play - every word the app shows, in one table (English now; another language is
 // one more column). Plain words; "PS4Upload › …" names the screen to use for anything the app
-// can't do itself.
+// can't do itself. "{console}" is the console the app runs on ("PS4" in the PS4 build, "PS5" in
+// the PS5 build); a plain "PS4" is the host's console, which PS4Upload streams.
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include <cstddef>
 
 namespace play::ui
 {
@@ -13,7 +15,7 @@ namespace play::ui
     X(home_join_sub, "Rooms, games on this network, invites and room codes")                                         \
     X(home_open_one, "1 public room open now")                                                                  \
     X(home_open_many, "%d public rooms open now")                                                               \
-    X(home_host, "Host from this PS4")                                                                          \
+    X(home_host, "Host from this {console}")                                                                          \
     X(home_host_sub, "Your room: who's asking, who's playing, your invite")                           \
     X(home_settings, "Settings")                                                                                \
     X(home_settings_sub, "Music, sounds and remembered computers")                                              \
@@ -28,12 +30,12 @@ namespace play::ui
     X(phone_text, "Open it on your phone, choose Play on my PS5 / PS4, then scan this.")                        \
     X(phone_code, "Or type this code on your phone:")                                                          \
     X(phone_wait, "Getting the phone code…")                                                                    \
-    X(phone_offline, "The phone code needs the internet, and this PS4 can't reach it right now.")               \
+    X(phone_offline, "The phone code needs the internet, and this {console} can't reach it right now.")               \
     X(phone_again, "The phone code is off. Press △ to show it again.")                                          \
     X(hint_phone, "Phone code")                                                                                 \
     X(inv_got, "%s sent you an invite.")                                                                        \
-    X(inv_unreachable, "This PS4 can't reach %s's game. It needs to be on this network or on Tailscale.")       \
-    X(why_friend, "Your friend's PS4Upload doesn't remember this PS4 any more. Join once with a room code, then Play again works.") \
+    X(inv_unreachable, "This {console} can't reach %s's game. It needs to be on this network or on Tailscale.")       \
+    X(why_friend, "Your friend's PS4Upload doesn't remember this {console} any more. Join once with a room code, then Play again works.") \
     X(hint_choose, "Choose")                                                                                    \
     X(hint_back, "Back")                                                                                        \
     X(hint_settings, "Settings")                                                                                \
@@ -49,7 +51,7 @@ namespace play::ui
     X(hint_retry, "Try again")                                                                                  \
     X(hint_ok, "OK")                                                                                            \
     X(pick_title_guest, "Which computer is your friend's game on?")                                             \
-    X(pick_title_host, "Which computer runs PS4Upload for this PS4?")                                           \
+    X(pick_title_host, "Which computer runs PS4Upload for this {console}?")                                           \
     X(pick_looking, "Looking for PS4Upload on this network…")                                                   \
     X(pick_none, "No PS4Upload found yet. Make sure PS4Upload is open on the computer, and that \"PS4Upload Play can find this computer\" is on in PS4Upload › Settings › App › Play Room. You can also type its address.") \
     X(pick_found, "On this network")                                                                            \
@@ -109,7 +111,7 @@ namespace play::ui
     X(why_seat_taken, "Your friend needed that controller back. Join again to get your own.")                   \
     X(why_hello, "PS4Upload didn't understand this app. Update PS4Upload Play.")                                \
     X(why_other, "Your friend's computer said no (%s).")                                                        \
-    X(fail_unreachable, "Couldn't reach PS4Upload at %s. Is it open, and on the same network as this PS4?")    \
+    X(fail_unreachable, "Couldn't reach PS4Upload at %s. Is it open, and on the same network as this {console}?")    \
     X(fail_busy, "PS4Upload is busy. Try again in a minute.")                                                   \
     X(fail_old_engine, "That PS4Upload is too old for PS4Upload Play. Update PS4Upload on that computer.")      \
     X(fail_closed, "PS4Upload closed the connection.")                                                          \
@@ -119,10 +121,10 @@ namespace play::ui
     X(fail_bridge_room, "Your friend's internet invite isn't open any more. Ask them for a new one.")           \
     X(fail_bridge_direct, "Your network and your friend's couldn't connect over the internet. Try again, or play over Tailscale.") \
     X(fail_bridge_other, "Your PS4Upload couldn't open the internet invite (%s).")                              \
-    X(fail_rtc_direct, "This PS4 couldn't connect to your friend's game over the internet: a router on one side lets no direct connection through. PS4Upload open on a computer or phone on this home network can play it for this PS4, or use Tailscale.") \
-    X(fail_rtc_hub, "This PS4 couldn't reach the Play Room service. Check its internet connection.")          \
+    X(fail_rtc_direct, "This {console} couldn't connect to your friend's game over the internet: a router on one side lets no direct connection through. PS4Upload open on a computer or phone on this home network can play it for this {console}, or use Tailscale.") \
+    X(fail_rtc_hub, "This {console} couldn't reach the Play Room service. Check its internet connection.")          \
     X(fail_too_many_seats, "Too many people from your network are already in this room. Ask one of them to leave, or join from another network.") \
-    X(fail_rtc_other, "This PS4 couldn't connect to your friend's game over the internet (%s).")              \
+    X(fail_rtc_other, "This {console} couldn't connect to your friend's game over the internet (%s).")              \
     X(end_left, "You left the game.")                                                                           \
     X(end_kicked, "Your friend took you out of the game.")                                                      \
     X(end_closed, "Your friend closed the room.")                                                          \
@@ -138,7 +140,7 @@ namespace play::ui
     X(play_move_first, "Move to your own user before pressing ✕ (not %s).")                                    \
     X(play_move_first_plain, "Move to your own user before pressing ✕.")                                       \
     X(play_plays_as, "Playing as %s")                                                                           \
-    X(play_codec_hevc, "Your friend's stream uses a picture format this PS4 can't show. They can pick H.264 in PS4Upload › Play.") \
+    X(play_codec_hevc, "Your friend's stream uses a picture format this {console} can't show. They can pick H.264 in PS4Upload › Play.") \
     X(play_codec_main10, "Your friend streams in HDR, which this app can't show yet. They can turn HDR off in PS4Upload › Play.") \
     X(play_took_host, "Your friend's stream ended: the user picked on the TV may have been theirs.")           \
     X(play_wait_profile, "The host is choosing which PS4 user you'll play as.") \
@@ -203,15 +205,15 @@ namespace play::ui
     X(ov_chords, "TOUCHPAD + △ chat · + L1 mic · hold + R1 talk · + □ this menu") \
     X(host_connecting, "Connecting to PS4Upload…")                                                              \
     X(host_from, "Hosted from %s")                                                                              \
-    X(host_pair_title, "Pair this PS4 with PS4Upload")                                                          \
+    X(host_pair_title, "Pair this {console} with PS4Upload")                                                          \
     X(host_pair_text, "PS4Upload Play needs your OK once before it can show and change your Play Room from here.") \
     X(host_pair_button, "Show a pairing code")                                                                  \
     X(host_pair_code_text, "On your computer, PS4Upload shows this code in Play › Play Room: choose Yes, pair there, or type the code.") \
     X(host_pair_left, "The code works for %d:%02d more.")                                                       \
     X(host_pair_gone, "The code ran out. Show a new one.")                                                      \
-    X(host_auth_dropped, "PS4Upload no longer knows this PS4's pairing. Pair again.")                           \
-    X(host_grant_failed, "PS4Upload couldn't confirm this PS4 through its helper. Pair with a code, or connect to this PS4 in PS4Upload and open this screen again.") \
-    X(host_address_hidden, "PS4Upload runs in a container (such as Docker), so it can't tell this PS4 by its address and can't pair with a code. Connect to this PS4 in PS4Upload (that starts the helper), then open this screen again: it pairs by itself.") \
+    X(host_auth_dropped, "PS4Upload no longer knows this {console}'s pairing. Pair again.")                           \
+    X(host_grant_failed, "PS4Upload couldn't confirm this {console} through its helper. Pair with a code, or connect to this {console} in PS4Upload and open this screen again.") \
+    X(host_address_hidden, "PS4Upload runs in a container (such as Docker), so it can't tell this {console} by its address and can't pair with a code. Connect to this {console} in PS4Upload (that starts the helper), then open this screen again: it pairs by itself.") \
     X(host_old_engine, "This PS4Upload doesn't know PS4Upload Play yet. Update PS4Upload on that computer.")    \
     X(host_retrying, "Lost PS4Upload. Trying again…")                                                           \
     X(host_session, "Remote Play")                                                                              \
@@ -219,12 +221,12 @@ namespace play::ui
     X(host_idle, "Not streaming. Start Remote Play in PS4Upload › Play to play together.")                      \
     X(host_rp_ready, "Remote Play is set up on %s.")                                                            \
     X(host_rp_setup, "Set up Remote Play in PS4Upload › Play › Set up Play.")                                   \
-    X(host_helper_on, "The PS4Upload helper is running on this PS4.")                                           \
+    X(host_helper_on, "The PS4Upload helper is running on this {console}.")                                           \
     X(host_helper_off, "PS4Upload's helper isn't running here (or is older): start it from PS4Upload.") \
-    X(host_rp_on_here, "Remote Play is on for this PS4.")                                                       \
-    X(host_rp_off_here, "Remote Play is off on this PS4.")                                                      \
-    X(host_rp_user_here, "This PS4 user hasn't allowed Remote Play yet.")                                       \
-    X(host_rp_account, "This PS4's account isn't set up for Remote Play yet: use PS4Upload › Play › Set up Play.") \
+    X(host_rp_on_here, "Remote Play is on for this {console}.")                                                       \
+    X(host_rp_off_here, "Remote Play is off on this {console}.")                                                      \
+    X(host_rp_user_here, "This {console} user hasn't allowed Remote Play yet.")                                       \
+    X(host_rp_account, "This {console}'s account isn't set up for Remote Play yet: use PS4Upload › Play › Set up Play.") \
     X(host_rp_enable, "Turn on Remote Play")                                                                    \
     X(host_rp_enable_confirm, "Press ✕ again to turn on Remote Play")                                           \
     X(host_rp_enable_failed, "Remote Play didn't turn on (%s). Use PS4Upload › Play › Set up Play.")            \
@@ -232,7 +234,7 @@ namespace play::ui
     X(host_rp_pin_stop, "Stop the Remote Play PIN")                                                             \
     X(host_rp_pin_title, "Remote Play PIN")                                                                     \
     X(host_rp_pin_text, "Type it in PS4Upload › Play › Set up Play. %d:%02d left.")                             \
-    X(host_rp_pin_paired, "Paired: PS4Upload can start Remote Play with this PS4 now.")                         \
+    X(host_rp_pin_paired, "Paired: PS4Upload can start Remote Play with this {console} now.")                         \
     X(host_rp_pin_failed, "That PIN didn't work (%s). Show a new one.")                                         \
     X(host_together, "Play Room")                                                                           \
     X(host_together_closed, "Your Play Room is closed.")                                                         \
@@ -253,7 +255,7 @@ namespace play::ui
     X(host_sw_max, "Friends at most")                                                                           \
     X(host_sw_seat, "A friend may use my stream's controller")                                                  \
     X(host_sw_invites, "Invites work")                                                                          \
-    X(host_sw_awake, "Keep this PS4 awake")                                                                     \
+    X(host_sw_awake, "Keep this {console} awake")                                                                     \
     X(on, "On")                                                                                                 \
     X(off, "Off")                                                                                               \
     X(anywhere, "Anywhere")                                                                                     \
@@ -261,18 +263,18 @@ namespace play::ui
     X(awake_off, "Off")                                                                                         \
     X(awake_transfers, "During transfers")                                                                      \
     X(awake_always, "Always")                                                                                   \
-    X(host_wake_note, "To wake this PS4 from rest, use PS4Upload › Settings › This PS4.")                       \
-    X(host_game_note, "While a game runs this app is closed by the PS4; join requests then show on the TV.")   \
+    X(host_wake_note, "To wake this {console} from rest, use PS4Upload › Settings › This PS4.")                       \
+    X(host_game_note, "While a game runs this app is closed by the {console}; join requests then show on the TV.")   \
     X(set_title, "Settings")                                                                                    \
     X(set_music, "Music in the menus")                                                                          \
     X(set_volume, "Music volume")                                                                               \
     X(set_sounds, "Button sounds")                                                                              \
     X(set_hints, "Show the controls while playing")                                                             \
     X(set_language, "Language")                                                                                 \
-    X(lang_auto, "Same as this PS4")                                                                            \
+    X(lang_auto, "Same as this {console}")                                                                            \
     X(set_forget, "Forget remembered computers")                                                                \
     X(set_forgot, "Forgotten.")                                                                                 \
-    X(forget_all_q, "Forget every computer this PS4 remembers? Pairing and Play again go with them.") \
+    X(forget_all_q, "Forget every computer this {console} remembers? Pairing and Play again go with them.") \
     X(forget_one_q, "Forget %s? Its pairing goes with it.") \
     X(set_about, "About")                                                                                       \
     X(about_version, "Version %s")                                                                              \
@@ -284,7 +286,7 @@ namespace play::ui
     X(hint_flag, "Tell the host") \
     X(chat_too_long, "That line is too long (140 characters at most).") \
     X(voice_ptt_only, "Push to talk only in this room: hold TOUCHPAD + R1.") \
-    X(home_host_auto, "Host from this PS4 with PS4Upload on %s") \
+    X(home_host_auto, "Host from this {console} with PS4Upload on %s") \
     X(pair_grant_failed, "Pairing through the helper didn't work. Show a code instead.") \
     X(home_thanks, "Thanks & Support") \
     X(home_thanks_sub, "The people who keep PS4Upload going") \
@@ -295,7 +297,7 @@ namespace play::ui
     X(home_host_here, "PS4Upload on %s: host from here") \
     X(home_host_here_sub, "See who wants to join, share your invite, run your room") \
     X(home_pair, "Pair with PS4Upload on %s") \
-    X(home_pair_sub, "Once, so this PS4 can run your room from the couch") \
+    X(home_pair_sub, "Once, so this {console} can run your room from the couch") \
     X(home_welcome, "How PS4Upload Play works") \
     X(home_welcome_sub, "Three short pages") \
     X(foot_engine, "PS4Upload on %s") \
@@ -414,7 +416,7 @@ namespace play::ui
     X(flt_nopw, "No password") \
     X(flt_myver, "Works with my version") \
     X(flt_close, "Close to you (about 70 ms or less)") \
-    X(flt_close_sub, "Estimated from your region, not measured. A ping this PS4 measured counts first.") \
+    X(flt_close_sub, "Estimated from your region, not measured. A ping this {console} measured counts first.") \
     X(flt_on, "Filters on (%d)") \
     X(flt_lang, "Language") \
     X(flt_any, "Any") \
@@ -461,7 +463,7 @@ namespace play::ui
     X(pm_give_p1, "Give Player 1") \
     X(pm_take_p1, "Take Player 1 back") \
     X(pm_move_to, "Move to Player %d") \
-    X(released_note, "You left. The others on this PS4 play on.") \
+    X(released_note, "You left. The others on this {console} play on.") \
     X(ov_duck, "Game sound while others talk") \
     X(duck_off, "Off") \
     X(duck_little, "A little quieter") \
@@ -511,7 +513,7 @@ namespace play::ui
     X(quick_16, "Thumbs up") \
     X(tab_room, "My room") \
     X(tab_rp, "Remote Play") \
-    X(tab_ps5, "This PS4") \
+    X(tab_ps5, "This {console}") \
     X(vis_private, "Private") \
     X(vis_public, "Public") \
     X(vis_private_sub, "Only people you invite") \
@@ -592,7 +594,7 @@ namespace play::ui
     X(set_room_name, "Room name") \
     X(room_none, "Share your room code, or make the room Public so people can find it.") \
     X(room_easier, "Easier in PS4Upload › Play › Play Room") \
-    X(host_link, "Your PS4 link") \
+    X(host_link, "Your {console} link") \
     X(host_room_closed, "No room open. Start Remote Play in PS4Upload › Play, then open your room here.") \
     X(host_open_room, "Open my room") \
     X(notice_title, "Play Rooms: you're responsible for what you say and do") \
@@ -603,7 +605,7 @@ namespace play::ui
     X(terms_title, "Terms & privacy") \
     X(terms_1, "PS4Upload Play is free, unofficial and not affiliated with or endorsed by Sony Interactive Entertainment; PlayStation and PS4 are its trademarks, named only to say what the app works with. It comes with no warranty. You use it at your own risk: its makers aren't liable for lost data, damage to a console, bans or other action on your accounts.") \
     X(terms_2, "You're responsible for what you do with it: play only games you or your friends own, and follow the laws where you live and the terms of the platforms you use. PS4Upload Play doesn't provide games.") \
-    X(terms_3, "Privacy: the app keeps its settings, pairings and log on this PS4 and sends no usage data. To find games over the internet it uses the PS4Upload hub, which sees this PS4's network address and what a listed room shows, keeps them in memory only while they're needed, and never carries chat, voice or video.") \
+    X(terms_3, "Privacy: the app keeps its settings, pairings and log on this {console} and sends no usage data. To find games over the internet it uses the PS4Upload hub, which sees this {console}'s network address and what a listed room shows, keeps them in memory only while they're needed, and never carries chat, voice or video.") \
     X(terms_4, "Support is voluntary: a donation is a gift that buys nothing, unlocks nothing and isn't refundable.") \
     X(terms_5, "Full terms: github.com/phantomptr/ps4upload (DISCLAIMER.md). Legal questions or takedown requests: phantomptr@gmail.com.") \
     X(notice_accept, "I understand") \
@@ -615,8 +617,8 @@ namespace play::ui
     X(thanks_kofi, "Support on Ko-fi") \
     X(thanks_more, "More ways to support") \
     X(thanks_scan, "Scan with your phone.") \
-    X(wel_1, "Play a friend's game on this PS4 with your own controller. They stream it from PS4Upload on their computer.") \
-    X(wel_2, "Or host: on your own PS4, see who wants to join and share your invite from the couch.") \
+    X(wel_1, "Play a friend's game on this {console} with your own controller. They stream it from PS4Upload on their computer.") \
+    X(wel_2, "Or host: on your own {console}, see who wants to join and share your invite from the couch.") \
     X(wel_3, "What you need: your friend has PS4Upload open with a Play Room, and you're on the same network, on Tailscale, or have their invite on your phone.") \
     X(wel_got_it, "Got it") \
     X(wel_terms, "Free, unofficial and not affiliated with Sony; no warranty, use it at your own risk. Settings › Rules & responsibility has the terms.") \
@@ -626,7 +628,7 @@ namespace play::ui
     X(set_thanks, "Thanks & Support") \
     X(set_how, "How it works") \
     X(set_rules, "Rules & responsibility") \
-    X(seats_title, "Players on this PS4") \
+    X(seats_title, "Players on this {console}") \
     X(seat_joining, "Joining") \
     X(seat_hold, "Hold ✕ to come along") \
     X(seat_asking, "Asking…") \
@@ -722,31 +724,31 @@ namespace play::ui
     X(hs_user, "Remote Play signs in as") \
     X(hs_start_rp, "Start Remote Play on %s and open the room") \
     X(hs_start, "Open the room") \
-    X(hs_same_user, "%s is playing on this PS4. If Remote Play signs in as the same user, using a controller here ends the stream (the PS4's own rule). Pick another user for Remote Play above.") \
-    X(hs_same_user_none, "%s is playing on this PS4, and Remote Play would sign in as the same user, so using a controller here would end the stream (the PS4's own rule). To play here too, pair a second PS4 user in PS4Upload, or play on the PS4 as another user.") \
-    X(hs_viewers_trust, "A viewer sees everything on your PS4's screen, including the home screen and messages. Only let in people you trust.") \
+    X(hs_same_user, "%s is playing on this {console}. If Remote Play signs in as the same user, using a controller here ends the stream (the {console}'s own rule). Pick another user for Remote Play above.") \
+    X(hs_same_user_none, "%s is playing on this {console}, and Remote Play would sign in as the same user, so using a controller here would end the stream (the {console}'s own rule). To play here too, pair a second {console} user in PS4Upload, or play on the {console} as another user.") \
+    X(hs_viewers_trust, "A viewer sees everything on your {console}'s screen, including the home screen and messages. Only let in people you trust.") \
     X(hs_starting, "Starting Remote Play on %s…") \
-    X(hs_passcode, "Remote Play asks for the PS4 user's passcode. Type it in PS4Upload on %s.") \
+    X(hs_passcode, "Remote Play asks for the {console} user's passcode. Type it in PS4Upload on %s.") \
     X(hs_opening, "Opening the room…") \
     X(hs_open, "Your room is open.") \
-    X(hs_err_not_paired, "Remote Play isn't set up for this PS4 in PS4Upload on %s. Pair it there first.") \
-    X(hs_err_no_user, "That PS4 user isn't paired for Remote Play in PS4Upload.") \
+    X(hs_err_not_paired, "Remote Play isn't set up for this {console} in PS4Upload on %s. Pair it there first.") \
+    X(hs_err_no_user, "That {console} user isn't paired for Remote Play in PS4Upload.") \
     X(hs_err_busy_other, "PS4Upload on %s is streaming another PS4. Stop that stream first.") \
-    X(hs_err_busy_user, "Remote Play already runs on this PS4 as another user. Stop it in PS4Upload first.") \
-    X(hs_err_busy, "The PS4 is still finishing the last stream. Try again in a moment.") \
-    X(hs_err_in_use, "Another device is using Remote Play on this PS4.") \
-    X(hs_err_asleep, "The PS4 is in rest mode.") \
-    X(hs_err_rp_off, "Remote Play is off on this PS4. Turn it on in the Remote Play tab.") \
-    X(hs_err_anywhere, "Public rooms need invites that work anywhere. Turn that on in the This PS4 tab, or pick Anyone with the code.") \
+    X(hs_err_busy_user, "Remote Play already runs on this {console} as another user. Stop it in PS4Upload first.") \
+    X(hs_err_busy, "The {console} is still finishing the last stream. Try again in a moment.") \
+    X(hs_err_in_use, "Another device is using Remote Play on this {console}.") \
+    X(hs_err_asleep, "The {console} is in rest mode.") \
+    X(hs_err_rp_off, "Remote Play is off on this {console}. Turn it on in the Remote Play tab.") \
+    X(hs_err_anywhere, "Public rooms need invites that work anywhere. Turn that on in the This {console} tab, or pick Anyone with the code.") \
     X(hs_err_timeout, "Remote Play didn't start in time. Look at PS4Upload on %s.") \
-    X(hs_err_helper, "The room didn't open: the PS4's helper isn't answering. Send it again from PS4Upload.") \
-    X(hs_helper, "Starting the PS4Upload helper on this PS4…") \
-    X(hs_err_helper_no_loader, "The PS4Upload helper isn't running, and no payload loader answers on this PS4 to start it. Start your payload loader, then try again.") \
+    X(hs_err_helper, "The room didn't open: the {console}'s helper isn't answering. Send it again from PS4Upload.") \
+    X(hs_helper, "Starting the PS4Upload helper on this {console}…") \
+    X(hs_err_helper_no_loader, "The PS4Upload helper isn't running, and no payload loader answers on this {console} to start it. Start your payload loader, then try again.") \
     X(hs_err_helper_refused, "The PS4Upload helper can't be started safely right now. Wait a minute and try again, or send it from PS4Upload on %s.") \
-    X(hs_err_helper_failed, "The PS4's payload loader didn't take the PS4Upload helper. Check your payload loader, then try again.") \
+    X(hs_err_helper_failed, "The {console}'s payload loader didn't take the PS4Upload helper. Check your payload loader, then try again.") \
     X(hs_err_helper_timeout, "The PS4Upload helper was sent but didn't start in time. Look at PS4Upload on %s.") \
     X(hs_err_other, "That didn't work (%s). Try again, or look at PS4Upload on %s.") \
-    X(hv_voice_note, "Talk to the room from here. Voice stops if a game starts on this PS4: the PS4 closes this app.") \
+    X(hv_voice_note, "Talk to the room from here. Voice stops if a game starts on this {console}: the {console} closes this app.") \
     X(hv_mic_moved, "Your mic is on in PS4Upload on the computer now. Turn it on here to talk from the TV.")
 
 enum class S : int
@@ -758,4 +760,9 @@ enum class S : int
 };
 
 const char *tr(S id) noexcept;
+// The console the app runs on, as the words name it: "PS4" or "PS5".
+const char *console_name() noexcept;
+// text with every {console} as name, into out (cap bytes, always ended; out may be null).
+// Gives the full length.
+std::size_t with_console(const char *text, const char *name, char *out, std::size_t cap) noexcept;
 } // namespace play::ui
