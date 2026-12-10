@@ -51,12 +51,16 @@ engine's and the client's; the console app does not call them.
 
 ## The helper's app API (console loopback, 127.0.0.1:9132)
 
-Optional: without it the app falls back to discovery and codes. PS4Upload's helper does not serve
-it yet; when it does, it needs: `GET /v1/version`, `GET /v1/mesh` (engines connected to the helper,
-`id`, `port`, `preferred`), `GET /v1/play/grants` (one-time pairing grants an engine left),
-`GET /v1/intent` (`join` / `rooms` / `host` at start), `GET /v1/rp` and `POST /v1/rp/enable`
-(Remote Play readiness, turning it on), `GET|POST /v1/rp/pin` and `/v1/rp/pin/cancel` (pairing
-PIN), `POST /v1/tailnet/forward` (a loopback forward to a Tailscale engine). Code: `helper.cpp`.
+Optional: without it the app falls back to discovery and codes. The helper serves it
+(`payload/src/app_api.h`, `app_api.c`, `app_api_server.c`): `GET /v1/version` (`api` 2),
+`GET /v1/mesh` (the engines with a live AVA1 session, `id`, `port`, `preferred` as `engine`; from
+their `mesh.hello`), `GET /v1/play/grants` (one-time pairing grants an engine left with
+`play.grant`), `GET /v1/intent` (always `null` on a PS4), `GET /v1/rp` (signed in and PSN account
+from the registry; the PS4's Remote Play setting cannot be read, so `service_on` is `true` with
+`service_known: false`). What a PS4 helper cannot do answers 409 `{"error":"unsupported"}`:
+`POST /v1/rp/enable`, `POST /v1/rp/pin` (a PS4 shows its PIN in Settings › Remote Play Connection
+Settings › Add Device) and `POST /v1/tailnet/forward` (no tailnet). `GET /v1/rp/pin` answers
+`idle`, `/v1/rp/pin/cancel` `ok`. Code: `helper.cpp`. Not tried on a PS4 yet.
 
 ## The hub (ps4hub.phantomptr.com)
 

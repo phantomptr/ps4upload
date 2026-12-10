@@ -4,7 +4,8 @@
  *  2. privileges (elevate.c), firmware
  *  3. single instance (takeover.c): ask a running helper on 9130 to stop, or exit cleanly
  *  4. the "still running" port 9131 (life_port.c)
- *  5. the AVA1 server on 9130 (ava1_glue.c), then a "ready" notification
+ *  5. the AVA1 server on 9130 (ava1_glue.c), PS4Upload Play's app API on 127.0.0.1:9132
+ *     (app_api_server.c), then a "ready" notification
  *  6. wait until node.shutdown or a newer helper asks this one to stop; stop cleanly and return
  *
  * The helper never ends the process: GoldHEN's loader runs payloads inside one process shared with
@@ -26,6 +27,7 @@
 #include "config.h"
 #include "elevate.h"
 #include "heap.h"
+#include "app_api.h"
 #include "life_port.h"
 #include "notify.h"
 #include "proc_self.h"
@@ -225,6 +227,8 @@ int main(void) {
         release_signals(1);
         return 1;
     }
+    /* PS4Upload Play's app API (127.0.0.1:9132): optional, the helper runs on without it. */
+    if (app_api_start() != 0) start_trace("APP_API did not start");
     start_tracef("READY port %d instance %llu", (int)PS4UPLOAD_AVA1_PORT, (unsigned long long)id);
     notify(PS4UPLOAD_HELPER_VERSION " ready");
 
@@ -234,6 +238,7 @@ int main(void) {
 
     start_tracef("STOP_BEGIN (%s)", g_stop_why);
     takeover_watch_stop();
+    app_api_stop();
     {
         pthread_t t;
         struct timespec until;

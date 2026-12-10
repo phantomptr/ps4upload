@@ -9,9 +9,9 @@
  *
  * Methods: the AVA1 core (node.info, pairing.open, the data plane: uploads, downloads, job.copy,
  * job.status/cancel/list/parked/discard, job.run), node.status, node.shutdown, fs.list, fs.stat,
- * fs.mkdir, fs.rename, fs.read, fs.freespace, job.run DELETE, and the text methods (apps.h, install.h,
- * proc_list.h, ...). Everything else answers
- * ERR_UNKNOWN_METHOD with the cause "unsupported". */
+ * fs.mkdir, fs.rename, fs.read, fs.freespace, job.run DELETE, the text methods (apps.h, install.h,
+ * proc_list.h, ...), and mesh.hello / play.grant for PS4Upload Play (play_mesh.h). Everything
+ * else answers ERR_UNKNOWN_METHOD with the cause "unsupported". */
 #include "ava1_glue.h"
 #include "accounts.h"
 #include "np_signin.h"
@@ -25,6 +25,7 @@
 #include "sys_log.h"
 #include "usb_eject.h"
 #include "rp_account.h"
+#include "play_mesh.h"
 
 #include <errno.h>
 #include <pthread.h>
@@ -54,6 +55,12 @@
 static glue_cfg_t G;
 static int g_data_on;
 static uint64_t g_calls;
+
+static uint64_t mono_ms_u(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint64_t)ts.tv_sec * 1000u + (uint64_t)ts.tv_nsec / 1000000u;
+}
 
 static int may_write(const char *p) {
     int ok = path_may_write(p) && !path_tree_op_refused(p);
@@ -198,6 +205,45 @@ static int reg_read(const uint8_t *body, uint32_t body_len, uint8_t *out, size_t
     return AVA1_STATUS_OK;
 }
 
+/* The sessions the AVA1 server holds now, for play_mesh.h. */
+static int online_hook(play_mesh_online_t *out, int max) {
+    ava1_online_t on[16];
+    int n, i;
+    if (max > 16) max = 16;
+    n = ava1_server_online(on, max);
+    for (i = 0; i < n; i++) {
+        memcpy(out[i].key, on[i].key, 32);
+        out[i].ip = on[i].ip;
+        memcpy(out[i].name, on[i].name, sizeof out[i].name);
+        out[i].name[sizeof out[i].name - 1] = 0;
+    }
+    return n;
+}
+
+/* Where the calling device's session comes from (network order), 0 when not found. */
+static uint32_t caller_ip(const uint8_t key[32]) {
+    ava1_online_t on[16];
+    int n = ava1_server_online(on, 16), i;
+    for (i = 0; i < n; i++)
+        if (memcmp(on[i].key, key, 32) == 0) return on[i].ip;
+    return 0;
+}
+
+/* mesh.hello (173) and play.grant (204), MgmtText: a JSON body in, a JSON answer out. */
+static int play_rpc(uint16_t method, const uint8_t *body, uint32_t body_len, uint8_t *out, size_t cap, size_t *out_len) {
+    const uint8_t *peer = ava1_server_rpc_peer();
+    int n;
+    if (!peer) return mgmt_error(out, cap, out_len, AVA1_ERR_INTERNAL, "no caller");
+    if (body_len > PLAY_MESH_REQ_MAX) return mgmt_error(out, cap, out_len, AVA1_ERR_PROTOCOL, "bad_request");
+    if (method == AVA1_METHOD_MESH_HELLO)
+        n = play_mesh_hello_json(peer, (const char *)body, body_len, mono_ms_u(), PS4UPLOAD_VERSION, (char *)out, cap);
+    else
+        n = play_mesh_grant_json(peer, caller_ip(peer), (const char *)body, body_len, mono_ms_u(), (char *)out, cap);
+    if (n < 0) return mgmt_error(out, cap, out_len, AVA1_ERR_INTERNAL, "internal");
+    *out_len = (size_t)n;
+    return AVA1_STATUS_OK;
+}
+
 /* An apps.c handler's -1 (the reply did not fit) as an AVA1 error. */
 static int text_rc(int rc, uint8_t *out, size_t cap, size_t *out_len) {
     return rc == 0 ? AVA1_STATUS_OK : mgmt_error(out, cap, out_len, AVA1_ERR_INTERNAL, "internal");
@@ -261,6 +307,8 @@ static int rpc(uint16_t method, const uint8_t *body, uint32_t body_len, uint8_t 
     case AVA1_METHOD_TIME_GET: return sys_time_get_rpc(out, cap, out_len);
     case AVA1_METHOD_HW_FAN_THRESHOLD:
         return text_rc(fan_threshold_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
+    case AVA1_METHOD_MESH_HELLO:
+    case AVA1_METHOD_PLAY_GRANT: return play_rpc(method, body, body_len, out, cap, out_len);
     case AVA1_METHOD_USB_EJECT: return text_rc(usb_eject_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
     default: return mgmt_error(out, cap, out_len, AVA1_ERR_UNKNOWN_METHOD, "unsupported");
     }
@@ -360,6 +408,7 @@ int ava1_payload_start(const glue_cfg_t *gc) {
     start_data_layer(&cfg);
     cfg.caps |= AVA1_CAP_MGMT;
     trust_launcher(&cfg);
+    play_mesh_set_online(online_hook);
     rc = ava1_server_start(&cfg);
     /* The server keeps its own copy: no private key left on this stack. */
     crypto_wipe(&cfg.identity, sizeof cfg.identity);

@@ -1,6 +1,6 @@
 // PS4Upload Play - the PS4Upload helper's app API on this console (127.0.0.1:9132, loopback only).
 // Optional: when the helper is not running (connection refused) the app works without it and
-// names the PS4Upload screen to use instead. Contract: payload/include/app_api.h.
+// names the PS4Upload screen to use instead. Contract: payload/src/app_api.h.
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include <cstddef>
