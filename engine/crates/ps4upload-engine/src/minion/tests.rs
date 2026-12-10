@@ -620,6 +620,7 @@ async fn install_lists_sources_library_folders_made_packages_and_a_link_form() {
         "Made Game",
         "/minion/install/pkg?src=%2Fmade%2FMade.pkg",
         "name=\"src\"",
+        "name=\"t\"",
     ] {
         assert!(r.text.contains(want), "{want} missing");
     }
@@ -670,13 +671,34 @@ async fn a_package_page_shows_the_checks_and_installs_through_the_engines_queue(
         );
     }
     assert_eq!(calls(&t, "GET /api/library/package").len(), 1);
-    // A link is fine, and so is a folder the Collection watches.
-    let r = get(
-        &t,
-        "/minion/install/pkg?src=https%3A%2F%2Fexample.com%2Fg.pkg",
+    // A link is fine from the Install page's form, which carries the session's token; and so is
+    // a folder the Collection watches.
+    let (cookie, token) = session(&t);
+    let link = "/minion/install/pkg?src=https%3A%2F%2Fexample.com%2Fg.pkg";
+    let r = send(
+        &t.app,
+        Method::GET,
+        &format!("{link}&t={token}"),
+        PS4,
+        &[("cookie", &cookie)],
+        None,
     )
     .await;
     assert!(r.text.contains("Install on the PS4"));
+    // The same address from anywhere else (an image on another site's page, opened on the PS4)
+    // is refused before this computer asks the link's server anything.
+    let asked = calls(&t, "GET /api/library/package").len();
+    let checked = calls(&t, "POST /api/ps4/install/preflight").len();
+    for uri in [
+        link.to_string(),
+        format!("{link}&t=0123"),
+        "/minion/icon/pkg?src=https%3A%2F%2Fexample.com%2Fg.pkg".to_string(),
+    ] {
+        let r = send(&t.app, Method::GET, &uri, PS4, &[("cookie", &cookie)], None).await;
+        assert!(!r.status.is_success(), "{uri}");
+    }
+    assert_eq!(calls(&t, "GET /api/library/package").len(), asked);
+    assert_eq!(calls(&t, "POST /api/ps4/install/preflight").len(), checked);
     let r = get(&t, "/minion/install/pkg?src=%2Fcoll%2Fz.pkg").await;
     assert!(r.text.contains("Install on the PS4"));
 

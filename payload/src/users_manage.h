@@ -11,7 +11,8 @@
  *       {"op":"list","user_id":u}  -> {ok, user_id, dir, dir_exists, files:[{name, size}]}
  *       {"op":"read","user_id":u,"name":"..","offset":n} -> {ok, name, size, offset, hex}
  *                                     (at most UM_READ_MAX bytes per call)
- *       {"op":"apply","user_id":u,"remove":"a.png/b.dds"}
+ *       {"op":"apply","user_id":u,"remove":"a.png/b.dds","files"?:"c.png/d.dds"}
+ *         (files: the staged names to copy; another staged picture file is removed, not copied)
  *           -> {ok, copied, removed}: every file staged in <stage>/0x<UID>/ copied into the user's
  *              profile cache folder (each written to a temporary name, then renamed), the staged
  *              copy removed; then the listed names removed from the profile folder.

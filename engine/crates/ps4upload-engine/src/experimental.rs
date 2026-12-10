@@ -65,6 +65,9 @@ impl Experimental {
         if saved.launch_games {
             ps4upload_core::clog!(Info, "settings", "experimental: launching games is on");
         }
+        if saved.delete_users {
+            ps4upload_core::clog!(Info, "settings", "experimental: deleting users is on");
+        }
         Self {
             launch_games: AtomicBool::new(saved.launch_games),
             delete_users: AtomicBool::new(saved.delete_users),
@@ -97,11 +100,13 @@ impl Experimental {
         }
         self.launch_games.store(next.launch_games, Ordering::SeqCst);
         self.delete_users.store(next.delete_users, Ordering::SeqCst);
+        let word = |on: bool| if on { "on" } else { "off" };
         ps4upload_core::clog!(
             Info,
             "settings",
-            "experimental: launching games is {}",
-            if next.launch_games { "on" } else { "off" }
+            "experimental: launching games is {}, deleting users is {}",
+            word(next.launch_games),
+            word(next.delete_users)
         );
         Ok(())
     }
@@ -136,6 +141,8 @@ pub fn router(exp: Arc<Experimental>) -> axum::Router {
             "/api/settings/experimental",
             axum::routing::get(get).put(put),
         )
+        // Mounted beside the API, so outside its audit log: the owner's switch goes in it too.
+        .layer(axum::middleware::from_fn(crate::audit::record))
         .with_state(exp)
 }
 

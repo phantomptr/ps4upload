@@ -193,6 +193,16 @@ int main(void) {
     /* Restore with only the flag (the PS4 had no account id before): the id stays. */
     CHECK(call("{\"op\":\"restore\",\"slot\":1,\"login_flag\":3}", out) == 0);
     CHECK(strstr(out, "\"after\":{\"account_id\":\"1111111111111111\",\"np_env\":\"np\",\"login_flag\":3}"));
+    /* An undo of a first activation: the user had no account id (zeros), and has none again. Only a
+     * restore takes zeros, and only all sixteen. */
+    CHECK(call("{\"op\":\"restore\",\"slot\":1,\"account_id\":\"0000000000000000\",\"login_flag\":0}", out) == 0);
+    CHECK(strstr(out, "\"after\":{\"account_id\":\"0000000000000000\",\"np_env\":\"np\",\"login_flag\":0}"));
+    CHECK(call("{\"op\":\"activate\",\"slot\":1,\"account_id\":\"0000000000000000\"}", out) == 0 && strstr(out, "bad_request"));
+    CHECK(call("{\"op\":\"restore\",\"slot\":1,\"account_id\":\"000000000000000\"}", out) == 0 && strstr(out, "bad_request"));
+    /* The user the backup was taken of is gone from the slot: nothing is written. */
+    writes = 0;
+    CHECK(call("{\"op\":\"restore\",\"slot\":1,\"user_id\":268435999,\"account_id\":\"1111111111111111\"}", out) == 0);
+    CHECK(strstr(out, "\"err\":\"changed\"") && writes == 0);
     CHECK(call("{\"op\":\"restore\",\"slot\":1}", out) == 0 && strstr(out, "bad_request"));
     CHECK(call("{\"op\":\"activate\",\"slot\":1}", out) == 0 && strstr(out, "bad_request"));
     if (failures) {

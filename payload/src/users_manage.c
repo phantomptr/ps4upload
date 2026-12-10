@@ -293,9 +293,23 @@ static int avatar_read(const um_env_t *env, int32_t uid, const char *body, size_
     return 0;
 }
 
+/* `name` is one of the '/'-separated names in `list`. */
+static int in_list(const char *list, const char *name) {
+    size_t n = strlen(name);
+    const char *at = list;
+    while (*at) {
+        const char *end = strchr(at, '/');
+        size_t l = end ? (size_t)(end - at) : strlen(at);
+        if (l == n && memcmp(at, name, n) == 0) return 1;
+        at += l + (end ? 1 : 0);
+    }
+    return 0;
+}
+
 static int avatar_apply(const um_env_t *env, int32_t uid, const char *body, size_t len, char *out, size_t cap,
                         size_t *out_len) {
-    char dir[300], stage[300], p[600], remove[1024];
+    char dir[300], stage[300], p[600], remove[1024], only[1024];
+    int has_only;
     DIR *d;
     struct dirent *e;
     int copied = 0, removed = 0, failed = 0, rc;
@@ -303,6 +317,9 @@ static int avatar_apply(const um_env_t *env, int32_t uid, const char *body, size
     char *tok, *save = NULL;
     snprintf(stage, sizeof stage, "%s/0x%08X", env->stage_root, (unsigned)uid);
     if (apps_json_str(body, len, "remove", remove, sizeof remove) != 0) remove[0] = 0;
+    /* "files": the names this apply staged. A staged picture file not among them is left from an
+     * apply that did not finish: it is removed, never copied (an undo must not put it in place). */
+    has_only = apps_json_str(body, len, "files", only, sizeof only) == 0;
     /* Nothing staged is fine only for an undo that just removes names. */
     d = opendir(stage);
     if (!d && !remove[0]) return REFUSE("no_stage", 0);
@@ -312,6 +329,10 @@ static int avatar_apply(const um_env_t *env, int32_t uid, const char *body, size
     while (d && (e = readdir(d)) != NULL) {
         if (!um_avatar_name_ok(e->d_name)) continue;
         snprintf(p, sizeof p, "%s/%s", stage, e->d_name);
+        if (has_only && !in_list(only, e->d_name)) {
+            (void)unlink(p);
+            continue;
+        }
         rc = copy_into(p, dir, e->d_name);
         if (rc == 0) {
             copied++;

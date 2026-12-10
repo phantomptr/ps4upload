@@ -2887,6 +2887,122 @@ async fn a_save_backup_keeps_only_what_it_read_and_restores_only_its_own_game() 
     assert_eq!((code, v["reason"].as_str()), (400, Some("wrong_title")));
 }
 
+/// A restore never leaves a save with one half from the backup and the other the PS4's own. An
+/// image that cannot be sent: its key is not sent either. An image that arrived and a key that
+/// then failed: the PS4's own image goes back.
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_restore_that_fails_half_way_leaves_no_mixed_save() {
+    use std::os::unix::fs::PermissionsExt;
+    let node = TestNode::start().await;
+    let save = "/user/home/10c8cf6e/savedata/CUSA00777";
+    let put = |image: Vec<u8>, key: Vec<u8>| {
+        node.put(&format!("{save}/sdimg_SAVE0"), image);
+        node.put(&format!("{save}/SAVE0.bin"), key);
+    };
+    let on_ps4 = || {
+        (
+            node.file(&format!("{save}/sdimg_SAVE0")).unwrap(),
+            node.file(&format!("{save}/SAVE0.bin")).unwrap(),
+        )
+    };
+    put(data(3000), data(96));
+    let mut st = state(Some(node.client.clone()));
+    st.data_dir = Some(node.scratch().join("engine-data"));
+    let a = start(st).await;
+    let dest = node.scratch().join("backups");
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/saves/backup",
+        &body(json!({"addr": "127.0.0.1", "title_id": "CUSA00777", "dest": dest})),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    let folder = std::path::PathBuf::from(v["folder"].as_str().unwrap());
+    let user = folder.join("10c8cf6e");
+    // The PS4 plays on: both halves are newer than the backup.
+    let (own_image, own_key) = (b"the PS4's own image".to_vec(), b"its key".to_vec());
+    put(own_image.clone(), own_key.clone());
+    let unreadable = |name: &str, off: bool| {
+        let mode = if off { 0o000 } else { 0o644 };
+        std::fs::set_permissions(user.join(name), std::fs::Permissions::from_mode(mode)).unwrap();
+    };
+    let restore = || async {
+        let (code, v) = req(
+            a,
+            "POST",
+            "/api/ps4/saves/restore",
+            &body(json!({"addr": "127.0.0.1", "title_id": "CUSA00777", "folder": folder})),
+        )
+        .await;
+        assert_eq!(code, 200, "{v}");
+        let ids: Vec<String> = v["transfers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|t| t.as_str().unwrap().to_string())
+            .collect();
+        assert_eq!(ids.len(), 2, "{v}");
+        ids
+    };
+
+    // The image cannot be read: neither half is sent.
+    unreadable("sdimg_SAVE0", true);
+    if std::fs::read(user.join("sdimg_SAVE0")).is_ok() {
+        // Root reads anything: the test cannot make a file unreadable.
+        return;
+    }
+    let ids = restore().await;
+    let image = wait_for(a, &ids[0], |t| t["state"] == "failed").await;
+    assert!(
+        image["src"].as_str().unwrap().ends_with("sdimg_SAVE0"),
+        "{image}"
+    );
+    let key = wait_for(a, &ids[1], |t| t["state"] == "failed").await;
+    assert_eq!(key["reason"], "other_half", "{key}");
+    assert_eq!(on_ps4(), (own_image.clone(), own_key.clone()));
+    // The image is tried again and arrives: its key follows by itself.
+    unreadable("sdimg_SAVE0", false);
+    let (code, v) = req(
+        a,
+        "POST",
+        &format!("/api/transfers/{}/retry", ids[0]),
+        b"{}",
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    wait_for(a, &ids[1], |t| t["state"] == "done").await;
+    assert_eq!(on_ps4(), (data(3000), data(96)));
+
+    // The image arrives and the key cannot be read: the PS4's own image goes back. (A safety
+    // backup is named by the second: the next restore is in another one.)
+    tokio::time::sleep(Duration::from_millis(1100)).await;
+    put(own_image.clone(), own_key.clone());
+    unreadable("SAVE0.bin", true);
+    let ids = restore().await;
+    let key = wait_for(a, &ids[1], |t| t["reason"] == "undone").await;
+    assert_eq!(key["state"], "failed", "{key}");
+    let (code, v) = req(
+        a,
+        "POST",
+        &format!("/api/transfers/{}/retry", ids[1]),
+        b"{}",
+    )
+    .await;
+    assert_eq!((code, v["reason"].as_str()), (409, Some("undone")), "{v}");
+    let mut now = on_ps4();
+    for _ in 0..400 {
+        if now.0 == own_image {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+        now = on_ps4();
+    }
+    assert_eq!(now, (own_image, own_key), "the save is half the backup's");
+    unreadable("SAVE0.bin", false);
+}
+
 /// A user whose saves cannot be listed fails the backup, rather than being left out of one that
 /// says it went well; a user with no saves at all is fine.
 #[tokio::test(flavor = "multi_thread")]
@@ -3697,6 +3813,50 @@ async fn changes_are_kept_in_the_audit_log() {
     assert_eq!(mine[0]["path"], "/api/ps4/fs/mkdir");
     assert_eq!(mine[0]["method"], "POST");
     assert_eq!(mine[0]["via"], "app");
+}
+
+/// The owner's switches are mounted beside the API (an agent's tools cannot reach them): a change
+/// of one is in the audit log all the same. Reading one is not.
+#[tokio::test]
+async fn the_owners_switches_are_kept_in_the_audit_log_too() {
+    let a = start(state(None)).await;
+    let switches = [
+        (
+            "/api/settings/experimental",
+            &br#"{"launch_games":false}"#[..],
+        ),
+        ("/api/mcp/access", &br#"{"read_only":false}"#[..]),
+        ("/api/settings/minion", &br#"{"enabled":false}"#[..]),
+    ];
+    let seen = |v: &serde_json::Value, path: &str| {
+        v["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|e| e["path"] == path && e["method"] == "PUT")
+            .count()
+    };
+    let (_, before) = req(a, "GET", "/api/audit?limit=2000", b"").await;
+    for (path, body) in switches {
+        let (code, v) = req(a, "PUT", path, body).await;
+        assert_eq!(code, 200, "{path}: {v}");
+        let (code, _) = req(a, "GET", path, b"").await;
+        assert_eq!(code, 200, "{path}");
+    }
+    let (_, after) = req(a, "GET", "/api/audit?limit=2000", b"").await;
+    for (path, _) in switches {
+        assert_eq!(seen(&after, path), seen(&before, path) + 1, "{path}");
+        let last = after["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|e| e["path"] == path)
+            .unwrap();
+        assert_eq!(
+            (&last["status"], &last["via"]),
+            (&200.into(), &"app".into())
+        );
+    }
 }
 
 /// While friends play through Play Together, the routes that would end their play on a PS4

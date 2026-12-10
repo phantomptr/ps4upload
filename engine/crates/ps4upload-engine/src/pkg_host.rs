@@ -211,7 +211,7 @@ pub(crate) fn parse_range(h: Option<&str>, size: u64) -> Result<Option<(u64, u64
         if n == 0 {
             return Err(());
         }
-        (size.saturating_sub(n), size - 1)
+        (size.saturating_sub(n), size.saturating_sub(1))
     } else {
         let s: u64 = a.parse().map_err(|_| ())?;
         let e = if b.is_empty() {
@@ -317,7 +317,9 @@ async fn serve(
         if left == 0 {
             return None;
         }
-        let mut buf = vec![0u8; CHUNK.min(left as usize)];
+        // More left than a usize holds (over 4 GiB on a 32-bit phone) is a whole piece, never
+        // its low 32 bits: those being zero ended the answer early.
+        let mut buf = vec![0u8; CHUNK.min(usize::try_from(left).unwrap_or(usize::MAX))];
         match f.read(&mut buf).await {
             Ok(0) => None,
             Ok(n) => {
@@ -379,7 +381,7 @@ pub async fn install_stream(State(st): State<AppState>, Json(b): Json<StreamBody
     };
     let run = crate::install_runs::RunHandle::begin(&st, &addr, source, src.trim());
     let r = if source == "link" {
-        match open_link(src.trim()).await {
+        match open_link(src.trim(), &addr).await {
             Ok(pkg) => install_link(&st, addr, src.trim(), &run, pkg).await,
             Err(r) => *r,
         }
@@ -543,7 +545,18 @@ async fn stream_steps(
 }
 
 /// The package behind a link, as [`open_source`] reads one.
-async fn open_link(url: &str) -> Result<LinkPkg, Box<Response>> {
+async fn open_link(url: &str, addr: &str) -> Result<LinkPkg, Box<Response>> {
+    // Refused before anything is asked of it: the PS4 would look for it on itself. (A "PS4" at
+    // this computer's own address, a stand-in on this computer, does reach it.)
+    if crate::link::names_this_device(url) && !crate::link::is_this_device(addr) {
+        return Err(Box::new(api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "this link points at the device that opens it (localhost). The PS4 downloads a link \
+             itself and would look for it on the PS4: use this computer's network address in \
+             the link, or pick the file from this computer instead",
+        )));
+    }
     let (file, probe) = match crate::link::open(url).await {
         Ok(v) => v,
         Err(e) => return Err(Box::new(crate::link::link_err(&e))),
@@ -587,9 +600,9 @@ async fn open_link(url: &str) -> Result<LinkPkg, Box<Response>> {
 
 /// Whether `src` (what an install route takes) is there and can be installed now: the answer the
 /// install would give when not.
-pub(crate) async fn check_source(src: &str) -> Result<(), Box<Response>> {
+pub(crate) async fn check_source(src: &str, addr: &str) -> Result<(), Box<Response>> {
     if crate::link::is_link(src) {
-        open_link(src.trim()).await.map(|_| ())
+        open_link(src.trim(), addr).await.map(|_| ())
     } else {
         open_source(src).await.map(|_| ())
     }
@@ -744,6 +757,8 @@ mod tests {
         assert_eq!(parse_range(Some("bytes=100-"), 100), Err(()));
         assert_eq!(parse_range(Some("bytes=9-3"), 100), Err(()));
         assert_eq!(parse_range(Some("bytes=0-1,5-6"), 100), Ok(None));
+        // An empty file has no last bytes (this once took one from zero).
+        assert_eq!(parse_range(Some("bytes=-5"), 0), Err(()));
     }
 
     #[tokio::test]

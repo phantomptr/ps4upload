@@ -340,7 +340,10 @@ pub struct RestoreBody {
 
 /// `POST /api/ps4/users/restore {addr, backup}` → the helper's `{ok:true, slot, before, after}`:
 /// puts back what the three keys held when the backup was taken (only those that could be read
-/// then: a key the PS4 did not have stays as it is now). No such backup: 404 `not_found`.
+/// then: a key the PS4 did not have stays as it is now; a user who had no account id has none
+/// again). No such backup: 404 `not_found`. Another user is in that slot now than the one the
+/// backup was taken of: 409 `changed`, nothing written. `account_id_kept: true`: an older
+/// helper could not clear the account id; send the helper again and repeat.
 pub async fn restore(State(st): State<AppState>, Json(b): Json<RestoreBody>) -> Response {
     let Some(addr) = crate::need_addr(b.addr.clone()) else {
         return api_err(StatusCode::BAD_REQUEST, "bad_request", "addr is the PS4");
@@ -373,8 +376,75 @@ pub async fn restore(State(st): State<AppState>, Json(b): Json<RestoreBody>) -> 
     } else {
         &saved["user"]["state"]
     };
+    let body = restore_call(slot, &saved["user"]["user_id"], state);
+    let Some(body) = body else {
+        return api_err(
+            StatusCode::CONFLICT,
+            "nothing_to_restore",
+            "the backup holds no value the PS4 had then: nothing to put back",
+        );
+    };
+    ps4upload_core::clog!(
+        Info,
+        "accounts",
+        "restore slot {slot} on {addr} from {name}"
+    );
+    let no_id = body["account_id"] == NO_ID;
+    match crate::api::text_call_value(
+        &st,
+        Some(addr.clone()),
+        gen::METHOD_PROFILE_ACTIVATE,
+        body.clone(),
+    )
+    .await
+    {
+        Ok(v) => Json(v).into_response(),
+        // A helper from before 0.0.8 does not take "no account id" (it answers before writing
+        // anything): the rest goes back, and the answer says the id stayed.
+        Err(r) if no_id && r.status() == StatusCode::BAD_REQUEST => {
+            let mut rest = body;
+            if let Some(o) = rest.as_object_mut() {
+                o.remove("account_id");
+            }
+            if !has_values(&rest) {
+                return *r;
+            }
+            match crate::api::text_call_value(&st, Some(addr), gen::METHOD_PROFILE_ACTIVATE, rest)
+                .await
+            {
+                Ok(mut v) => {
+                    v["account_id_kept"] = json!(true);
+                    Json(v).into_response()
+                }
+                Err(r) => *r,
+            }
+        }
+        Err(r) => *r,
+    }
+}
+
+/// Sixteen zeros: a user who has no account id (never activated).
+const NO_ID: &str = "0000000000000000";
+
+fn has_values(call: &Value) -> bool {
+    ["account_id", "np_env", "login_flag"]
+        .iter()
+        .any(|k| !call[*k].is_null())
+}
+
+/// The helper's restore call for what a backup holds (`state`: its three values as read then),
+/// or None when it holds none. The account id goes back also when the user had none (zeros), so
+/// an undo of a first activation leaves no made-up id behind; `user_id` (the user the backup was
+/// taken of) makes the helper refuse when someone else is in that slot now.
+fn restore_call(slot: u64, user_id: &Value, state: &Value) -> Option<Value> {
     let mut body = json!({ "op": "restore", "slot": slot });
-    if let Some(h) = state["account_id"].as_str().filter(|h| id_ok(h)) {
+    if let Some(uid) = user_id.as_i64() {
+        body["user_id"] = json!(uid);
+    }
+    if let Some(h) = state["account_id"]
+        .as_str()
+        .filter(|h| id_ok(h) || *h == NO_ID)
+    {
         body["account_id"] = json!(h);
     }
     if let Some(e) = state["np_env"].as_str() {
@@ -383,19 +453,7 @@ pub async fn restore(State(st): State<AppState>, Json(b): Json<RestoreBody>) -> 
     if let Some(f) = state["login_flag"].as_i64() {
         body["login_flag"] = json!(f);
     }
-    if body.as_object().map_or(0, |o| o.len()) <= 2 {
-        return api_err(
-            StatusCode::CONFLICT,
-            "nothing_to_restore",
-            "the backup holds no value the PS4 had then: nothing to put back",
-        );
-    }
-    ps4upload_core::clog!(
-        Info,
-        "accounts",
-        "restore slot {slot} on {addr} from {name}"
-    );
-    crate::api::text_call_pub(&st, Some(addr), gen::METHOD_PROFILE_ACTIVATE, body).await
+    has_values(&body).then_some(body)
 }
 
 /// `GET /api/ps4/users/backups?addr=` → `{backups:[{name, slot, user, taken_unix_ms,
@@ -447,6 +505,24 @@ mod tests {
         assert!(!backup_name_ok("../x-slot1.json"));
         assert!(!backup_name_ok("1-slot17.json"));
         assert!(!backup_name_ok("1-slot1.txt"));
+    }
+
+    #[test]
+    fn an_undo_puts_back_no_account_id_too_and_names_the_user() {
+        // A first activation: the user had no id (zeros), the usual env and flag.
+        let before = json!({ "account_id": NO_ID, "np_env": "np", "login_flag": 0 });
+        let call = restore_call(2, &json!(268435458), &before).unwrap();
+        assert_eq!(call["account_id"], NO_ID, "the made-up id must not stay");
+        assert_eq!(call["user_id"], 268435458);
+        assert_eq!(
+            (&call["np_env"], &call["login_flag"]),
+            (&json!("np"), &json!(0))
+        );
+        // What could not be read then is left out; nothing readable: nothing to do.
+        let partial = json!({ "account_id": null, "np_env": null, "login_flag": 3 });
+        let call = restore_call(1, &Value::Null, &partial).unwrap();
+        assert!(call.get("account_id").is_none() && call.get("user_id").is_none());
+        assert!(restore_call(1, &json!(1), &json!({ "account_id": "zz" })).is_none());
     }
 
     #[test]

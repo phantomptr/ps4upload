@@ -1,7 +1,7 @@
 /**
  * Logs › Audit log, as on the sibling app: every change made through the engine (uploads,
  * installs, deletes, power, settings), when, on which PS4, who asked (this app, an AI assistant,
- * the install queue or a schedule) and how it ended. Read from GET /api/audit.
+ * the install queue, a schedule or Minion, the page in the PS4's browser) and how it ended. Read from GET /api/audit.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { RefreshCw, ShieldCheck } from "lucide-react";
@@ -17,6 +17,7 @@ const VIA_KEYS: Record<string, string> = {
   mcp: "audit_via_mcp",
   queue: "audit_via_queue",
   schedule: "audit_via_schedule",
+  minion: "audit_via_minion",
 };
 
 export function AuditLog() {
@@ -35,7 +36,7 @@ export function AuditLog() {
     <div className="flex flex-col gap-3" data-testid="audit-log">
       <p className="text-sm text-[var(--color-muted)]">{tr("audit_intro")}</p>
       <div className="flex flex-wrap items-center gap-2">
-        {["all", "app", "mcp", "queue", "schedule"].map((v) => (
+        {["all", "app", "mcp", "queue", "schedule", "minion"].map((v) => (
           <button key={v} type="button" aria-pressed={via === v} onClick={() => setVia(v)} className="chip min-h-8 px-3 text-xs">
             {v === "all" ? tr("audit_via_all") : tr(VIA_KEYS[v])}
           </button>

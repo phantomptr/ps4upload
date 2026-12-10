@@ -168,6 +168,17 @@ pub fn latest_due(t: &Task, now_ms: u64, offset_min: i32) -> Option<u64> {
     }
 }
 
+/// A task's `last_due_ms` after the clock moved `moved_ms` east: the same day's run on the new
+/// clock. A daily or weekly run already dealt with today is at another instant on the new clock
+/// (an hour later after summer time ends); left where it was, that run read as a new one and was
+/// started again or marked missed.
+fn moved_due(t: &Task, moved_ms: i64) -> u64 {
+    if t.repeat == Repeat::Once || t.last_due_ms == 0 {
+        return t.last_due_ms;
+    }
+    u64::try_from(t.last_due_ms as i64 - moved_ms).unwrap_or(0)
+}
+
 /// The next time after `now_ms` the task is due.
 pub fn next_due(t: &Task, now_ms: u64, offset_min: i32) -> Option<u64> {
     match t.repeat {
@@ -232,11 +243,9 @@ impl Schedules {
     fn save(&self) {
         let Some(f) = &self.file else { return };
         let bytes = serde_json::to_vec_pretty(&*self.lock()).unwrap_or_default();
-        if let Some(d) = f.parent() {
-            let _ = std::fs::create_dir_all(d);
-        }
-        let tmp = f.with_extension("json.tmp");
-        if let Err(e) = std::fs::write(&tmp, bytes).and_then(|()| std::fs::rename(&tmp, f)) {
+        // Its own temporary file each time: the runner and a request save at the same moment, and
+        // one shared name let the file be renamed into place half written.
+        if let Err(e) = crate::settings_store::write_atomic(f, &bytes) {
             ps4upload_core::clog!(Warn, "schedule", "cannot save {}: {e}", f.display());
         }
     }
@@ -248,6 +257,12 @@ impl Schedules {
         let changed = {
             let mut s = self.lock();
             let changed = s.tz_offset_min != o;
+            if changed {
+                let moved = i64::from(o - s.tz_offset_min) * 60_000;
+                for t in s.tasks.iter_mut() {
+                    t.last_due_ms = moved_due(t, moved);
+                }
+            }
             s.tz_offset_min = o;
             changed
         };
@@ -295,7 +310,7 @@ impl Schedules {
                 if now - due > CATCH_UP_MS {
                     t.missed_ms = Some(due);
                 } else {
-                    to_run.push(t.id.clone());
+                    to_run.push((t.id.clone(), due));
                 }
                 if t.repeat == Repeat::Once {
                     t.enabled = false;
@@ -305,8 +320,18 @@ impl Schedules {
         if changed {
             self.save();
         }
-        for id in to_run {
-            self.spawn_run(st.clone(), &id);
+        let mut skipped = false;
+        for (id, due) in to_run {
+            // Its last run is still going (a long backup): this one is not run on top of it.
+            if !self.spawn_run(st.clone(), &id) {
+                if let Some(t) = self.lock().tasks.iter_mut().find(|t| t.id == id) {
+                    t.missed_ms = Some(due);
+                    skipped = true;
+                }
+            }
+        }
+        if skipped {
+            self.save();
         }
     }
 
@@ -604,6 +629,7 @@ pub struct TaskBody {
 
 /// Applies `b` to `t`, then checks the whole task.
 fn apply(t: &mut Task, b: TaskBody) -> Result<(), String> {
+    let when = (t.repeat, t.time.clone(), t.weekdays.clone(), t.at_ms);
     if let Some(l) = b.label {
         t.label = l.trim().chars().take(MAX_LABEL_CHARS).collect();
     }
@@ -637,6 +663,11 @@ fn apply(t: &mut Task, b: TaskBody) -> Result<(), String> {
     }
     if b.clear_missed == Some(true) {
         t.missed_ms = None;
+    }
+    // Its time changed: it counts from now. The new time may be one that passed earlier today,
+    // which is not a run to start at once or to call missed.
+    if when != (t.repeat, t.time.clone(), t.weekdays.clone(), t.at_ms) {
+        t.armed_ms = crate::logs::now_ms();
     }
     if t.action.needs_console() && t.addr.is_none() {
         return Err("addr is the PS4 this task acts on".into());
@@ -848,6 +879,64 @@ mod tests {
         assert_eq!(latest_due(&t, at(6, 0), 0), Some(at(5, 0)));
         assert_eq!(next_due(&t, at(4, 0), 0), Some(at(5, 0)));
         assert_eq!(next_due(&t, at(6, 0), 0), None);
+    }
+
+    #[test]
+    fn a_run_done_today_is_not_due_again_when_the_clock_moves() {
+        // 03:30 on a clock two hours east ran at 01:30 UTC. Summer time ends: one hour east.
+        let s = Schedules::build(None, Duration::from_secs(30), Duration::from_secs(2));
+        let mut t = task(Repeat::Daily, "03:30", vec![]);
+        t.last_due_ms = at(1, 30);
+        {
+            let mut st = s.lock();
+            st.tz_offset_min = 120;
+            st.tasks.push(t);
+        }
+        s.note_offset(Some(60));
+        let st = s.lock();
+        let due = latest_due(&st.tasks[0], at(10, 0), st.tz_offset_min).unwrap();
+        assert_eq!(due, at(2, 30));
+        assert!(
+            due <= st.tasks[0].last_due_ms,
+            "today's run would start again"
+        );
+        drop(st);
+        // And back: still the same day's run, and tomorrow's is still ahead.
+        s.note_offset(Some(120));
+        let st = s.lock();
+        assert_eq!(st.tasks[0].last_due_ms, at(1, 30));
+        // A task that never ran, and one that runs once, stay as they are.
+        let mut once = task(Repeat::Once, "00:00", vec![]);
+        once.last_due_ms = 5;
+        assert_eq!(moved_due(&once, 3_600_000), 5);
+        assert_eq!(
+            moved_due(&task(Repeat::Daily, "03:30", vec![]), 3_600_000),
+            0
+        );
+    }
+
+    #[test]
+    fn a_new_time_counts_from_now() {
+        let mut t = task(Repeat::Daily, "12:00", vec![]);
+        assert_eq!(t.armed_ms, 0);
+        // Nothing about its time changed: as before.
+        let b = TaskBody {
+            label: Some("x2".into()),
+            time: Some("12:00".into()),
+            ..TaskBody::default()
+        };
+        apply(&mut t, b).unwrap();
+        assert_eq!(t.armed_ms, 0);
+        // Moved to a time that passed earlier today: not run at once, not missed.
+        let now = crate::logs::now_ms();
+        let b = TaskBody {
+            time: Some("00:00".into()),
+            ..TaskBody::default()
+        };
+        apply(&mut t, b).unwrap();
+        assert!(t.armed_ms >= now);
+        let due = latest_due(&t, t.armed_ms, 0).unwrap();
+        assert!(due <= t.armed_ms);
     }
 
     #[test]

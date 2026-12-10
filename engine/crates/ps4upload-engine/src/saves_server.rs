@@ -152,26 +152,21 @@ pub async fn send_to(fs: &dyn RemoteFs, local: &Path, dir: &str) -> Result<(u32,
 
 /// Copies one file to `to`, checked by its size there. Returns its bytes.
 async fn send_file(fs: &dyn RemoteFs, from: &Path, to: &str) -> Result<u64, String> {
-    let data = tokio::fs::read(from)
-        .await
-        .map_err(|e| format!("{}: {e}", from.display()))?;
     let part = format!("{to}.part");
     // A `.part` left by an earlier try that broke off is in the way of some servers' writes.
     let _ = fs.remove_file(&part).await;
-    fs.put_bytes(&part, &data)
-        .await
-        .map_err(|e| e.to_string())?;
+    // A piece at a time from the disk: a save image can be a gigabyte.
+    let sent = fs.put_file(&part, from).await.map_err(|e| e.to_string())?;
     // Renaming never replaces: a name there is from an earlier try of this same backup.
     if fs.stat(to).await.is_ok() {
         let _ = fs.remove_file(to).await;
     }
     fs.rename(&part, to).await.map_err(|e| e.to_string())?;
     match fs.stat(to).await {
-        Ok(st) if st.size == data.len() as u64 => Ok(st.size),
+        Ok(st) if st.size == sent => Ok(st.size),
         Ok(st) => Err(format!(
-            "{to} is {} bytes on the server, {} were sent",
-            st.size,
-            data.len()
+            "{to} is {} bytes on the server, {sent} were sent",
+            st.size
         )),
         Err(e) => Err(format!("{to} is not on the server after writing: {e}")),
     }

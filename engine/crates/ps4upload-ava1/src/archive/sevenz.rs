@@ -51,6 +51,55 @@ fn map_open_error(e: SzError) -> io::Error {
     }
 }
 
+/// 7z coder method ids whose decoder holds a dictionary in memory.
+const LZMA_ID: [u8; 3] = [0x03, 0x01, 0x01];
+const LZMA2_ID: [u8; 1] = [0x21];
+
+/// The dictionary a coder's decoder allocates, in bytes (`None`: not LZMA/LZMA2, or properties
+/// the decoder refuses itself).
+fn dictionary_of(method: &[u8], props: &[u8]) -> Option<u64> {
+    if method == LZMA2_ID {
+        let bits = u32::from(*props.first()?);
+        return match bits {
+            40 => Some(0xFFFF_FFFF),
+            b if b < 40 => Some(u64::from(2 | (b & 1)) << (b / 2 + 11)),
+            _ => None,
+        };
+    }
+    if method == LZMA_ID {
+        let d = props.get(1..5)?;
+        return Some(u64::from(u32::from_le_bytes([d[0], d[1], d[2], d[3]])));
+    }
+    None
+}
+
+/// Refuses an archive whose decoder would hold more than `1 << max_log` bytes: the dictionary is
+/// allocated whole when a block is opened, and the archive's header names any size up to 4 GiB.
+/// The same limit as a zstd window ([`super::zstd_cap`]): 2 GiB on a computer, 128 MiB on a phone.
+fn check_dictionaries(archive: &Archive, max_log: u32) -> io::Result<()> {
+    let cap = 1u64 << max_log;
+    let largest = archive
+        .blocks
+        .iter()
+        .flat_map(|b| b.coders.iter())
+        .filter_map(|c| dictionary_of(c.encoder_method_id(), c.properties()))
+        .max()
+        .unwrap_or(0);
+    if largest > cap {
+        return Err(fault(
+            UNSUPPORTED,
+            format!(
+                "this 7z file was packed with a {} MiB dictionary, more than the {} MiB this \
+                 device allows: pack it again with a smaller dictionary, or extract it on a \
+                 computer",
+                largest.div_ceil(1 << 20),
+                cap >> 20
+            ),
+        ));
+    }
+    Ok(())
+}
+
 /// Messages the LZMA decoder raises as plain `ErrorKind::Other` when the compressed stream is
 /// damaged or cut short: corruption, not a disk that stopped answering.
 const DECODER_CORRUPTION: &[&str] = &[
@@ -162,6 +211,7 @@ impl SevenzSource {
                 "password-protected 7z files are not supported: extract it first",
             ));
         }
+        check_dictionaries(&archive, super::zstd_cap::max_window_log())?;
         let mut blocks: Vec<Vec<Member>> = (0..archive.blocks.len()).map(|_| Vec::new()).collect();
         let mut empties = Vec::new();
         let mut dirs = Vec::new();
@@ -547,6 +597,44 @@ mod tests {
                 .expect(bad);
             assert_eq!(fault_of(&e).map(|f| f.reason), Some(UNSAFE), "{bad}: {e}");
         }
+    }
+
+    #[test]
+    fn a_dictionary_over_the_limit_is_refused_before_it_is_allocated() {
+        // LZMA2's one property byte: 2 or 3 times a power of two, 40 for 4 GiB less one.
+        assert_eq!(dictionary_of(&LZMA2_ID, &[0]), Some(4096));
+        assert_eq!(dictionary_of(&LZMA2_ID, &[24]), Some(16 << 20));
+        assert_eq!(dictionary_of(&LZMA2_ID, &[39]), Some(3 << 30));
+        assert_eq!(dictionary_of(&LZMA2_ID, &[40]), Some(0xFFFF_FFFF));
+        assert_eq!(dictionary_of(&LZMA2_ID, &[41]), None);
+        assert_eq!(dictionary_of(&LZMA2_ID, &[]), None);
+        // LZMA: a little-endian size after the first byte.
+        assert_eq!(
+            dictionary_of(&LZMA_ID, &[0x5d, 0, 0, 0, 0x40]),
+            Some(1 << 30)
+        );
+        assert_eq!(dictionary_of(&LZMA_ID, &[0x5d, 0]), None);
+        assert_eq!(dictionary_of(&[0x00], &[]), None);
+
+        let s = Scratch::new("7z-dict");
+        let p = s.0.join("a.7z");
+        write_7z(&p, &[("a.bin", &data(10_000))]);
+        let mut f = BufReader::new(File::open(&p).unwrap());
+        let archive = Archive::read(&mut f, &Password::empty()).unwrap();
+        // What this archive's own header asks for, to the byte.
+        let asks = archive
+            .blocks
+            .iter()
+            .flat_map(|b| b.coders.iter())
+            .filter_map(|c| dictionary_of(c.encoder_method_id(), c.properties()))
+            .max()
+            .expect("an LZMA2 block");
+        assert!(asks.is_power_of_two() || (asks / 3).is_power_of_two());
+        let log = 63 - asks.leading_zeros();
+        assert!(check_dictionaries(&archive, log + 1).is_ok());
+        let e = check_dictionaries(&archive, log - 1).expect_err("refused");
+        assert_eq!(fault_of(&e).map(|f| f.reason), Some(UNSUPPORTED), "{e}");
+        assert!(e.to_string().contains("dictionary"), "{e}");
     }
 
     #[test]

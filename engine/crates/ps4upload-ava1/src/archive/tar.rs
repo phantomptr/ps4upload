@@ -173,6 +173,13 @@ fn layout(path: &Path, opts: &OpenOptions) -> io::Result<Arc<Layout>> {
 }
 
 fn list(path: &Path, opts: &OpenOptions) -> io::Result<Layout> {
+    list_up_to(path, opts, ava1::manifest::MAX_ENTRIES)
+}
+
+/// [`list`], refusing a tar of more than `most` entries as soon as it has read that many. An
+/// upload holds no more than [`ava1::manifest::MAX_ENTRIES`], and a small compressed tar can
+/// name any number of them: each was kept in memory until the whole stream had been read.
+fn list_up_to(path: &Path, opts: &OpenOptions, most: usize) -> io::Result<Layout> {
     let mut head = [0u8; 6];
     let n = File::open(path)?.read(&mut head)?;
     let codec = sniff(&head[..n]);
@@ -198,6 +205,12 @@ fn list(path: &Path, opts: &OpenOptions) -> io::Result<Layout> {
             return Err(fault(
                 UNSUPPORTED,
                 format!("{rel} is a sparse file, which this app cannot unpack: pack the tar again without --sparse"),
+            ));
+        }
+        if files.len() + dirs.len() >= most {
+            return Err(fault(
+                UNSUPPORTED,
+                format!("the tar holds more than {most} files and folders, more than one upload can carry"),
             ));
         }
         if kind.is_dir() {
@@ -585,6 +598,23 @@ mod tests {
 
     fn data(len: usize) -> Vec<u8> {
         (0..len).map(|i| (i * 17 % 251) as u8).collect()
+    }
+
+    #[test]
+    fn a_tar_of_more_entries_than_an_upload_carries_is_refused_while_it_is_read() {
+        for codec in [Codec::None, Codec::Gzip] {
+            let s = Scratch::new("tar-many");
+            let p = s.0.join("many.tar");
+            write_tar(
+                &p,
+                &[("d/", b""), ("d/a", b"1"), ("d/b", b"2"), ("d/c", b"3")],
+                codec,
+            );
+            let opts = OpenOptions::default();
+            assert_eq!(list_up_to(&p, &opts, 4).unwrap().files.len(), 3);
+            let e = list_up_to(&p, &opts, 3).expect_err("refused");
+            assert_eq!(fault_of(&e).map(|f| f.reason), Some(UNSUPPORTED), "{e}");
+        }
     }
 
     fn read_all(src: &TarSource, rel: &str) -> Vec<u8> {

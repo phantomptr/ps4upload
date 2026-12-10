@@ -228,6 +228,21 @@ int main(void) {
     snprintf(p, sizeof p, "%s/0x10000001/avatar128.dds", prof);
     CHECK(!exists(p));
 
+    /* A file staged by an apply that did not finish is not part of the next one: with "files", only
+     * the names given are copied, and the stale one is removed from the stage. */
+    snprintf(p, sizeof p, "%s/0x10000001", stage);
+    mkdir(p, 0700);
+    snprintf(p, sizeof p, "%s/0x10000001/avatar64.dds", stage);
+    put_file(p, "again64");
+    snprintf(p, sizeof p, "%s/0x10000001/avatar128.dds", stage);
+    put_file(p, "stale128");
+    CHECK(call(um_avatar_json, "{\"op\":\"apply\",\"user_id\":268435457,\"files\":\"avatar64.dds/picture.png\"}") == 0);
+    CHECK(strstr(out, "\"copied\":1,\"removed\":0"));
+    snprintf(p, sizeof p, "%s/0x10000001/avatar128.dds", prof);
+    CHECK(!exists(p));
+    snprintf(p, sizeof p, "%s/0x10000001/avatar128.dds", stage);
+    CHECK(!exists(p));
+
     {
         char cmd[300];
         snprintf(cmd, sizeof cmd, "rm -rf '%s'", root);

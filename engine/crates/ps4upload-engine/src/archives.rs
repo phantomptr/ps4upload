@@ -8,13 +8,17 @@
 //! `archive_rar_missing`. A `.rar`'s password is never logged.
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use ps4upload_ava1::archive::{self, Format, OpenOptions};
-use ps4upload_ava1::upload::{archive_root, open_archive};
+use ps4upload_ava1::upload::{
+    archive_root, name_clash, name_clash_message, open_archive, NAME_CLASH,
+};
 use ps4upload_ava1::{Client, UploadError};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -99,6 +103,15 @@ async fn free_in(client: &Client, addr: &str, dest: &str) -> Option<u64> {
     None
 }
 
+/// Sets its flag when dropped: a listing started for a request ends with the request.
+struct StopOnDrop(Arc<AtomicBool>);
+
+impl Drop for StopOnDrop {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
+}
+
 /// The checks both routes run: the request's fields, then the archive's listing and the free
 /// space on the PS4.
 async fn check(st: &AppState, b: ArchiveBody) -> Result<Checked, Box<Response>> {
@@ -150,9 +163,25 @@ async fn check(st: &AppState, b: ArchiveBody) -> Result<Checked, Box<Response>> 
             .collect(),
         cancel: None,
     };
-    let opened = open_archive(&path, Some(format), opts.clone())
+    // The listing stops when this request is dropped (the app closed the dialog, an assistant
+    // gave up): a compressed tar is decoded whole to be listed, and went on to its end for nobody.
+    let stop = StopOnDrop(Arc::new(AtomicBool::new(false)));
+    let listing = OpenOptions {
+        cancel: Some(Arc::clone(&stop.0)),
+        ..opts.clone()
+    };
+    let opened = open_archive(&path, Some(format), listing)
         .await
         .map_err(|e| Box::new(refusal(e)))?;
+    drop(stop);
+    // Before anything is written, as the upload itself checks ([`name_clash`]).
+    if let Some((a, b)) = name_clash(&opened.manifest, &archive_root(&dest)) {
+        return Err(Box::new(api_err(
+            StatusCode::CONFLICT,
+            NAME_CLASH,
+            name_clash_message(&a, &b),
+        )));
+    }
     let (files, bytes) = (u64::from(opened.manifest.files()), opened.manifest.bytes());
     let free_bytes = free_in(&client, &addr, &archive_root(&dest)).await;
     Ok(Checked {

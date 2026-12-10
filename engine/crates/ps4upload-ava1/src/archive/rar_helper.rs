@@ -215,6 +215,11 @@ impl Piece<'_> {
     }
 }
 
+/// The largest frame the program sends: a data frame is at most 1 MiB, a header a name. A length
+/// over this is not the protocol (the program reads archives nobody vouches for, and the length
+/// is allocated before the frame is read).
+const MAX_FRAME: usize = 4 << 20;
+
 /// One running helper. Dropping it stops the program (a cancelled or failed walk stops
 /// decoding at once): see [`Process::stop`].
 struct Process {
@@ -342,6 +347,12 @@ impl Process {
             return Err(self.died());
         }
         let len = u32::from_le_bytes([hdr[1], hdr[2], hdr[3], hdr[4]]) as usize;
+        if len > MAX_FRAME {
+            self.finished = true;
+            return Err(helper_err(format!(
+                "ps4upload-unrar protocol error: a frame of {len} bytes"
+            )));
+        }
         self.buf.clear();
         self.buf.resize(len, 0);
         let Some(out) = self.out.as_mut() else {
@@ -553,6 +564,23 @@ mod tests {
         assert!(!blocked_by_windows(Some(5), true));
         assert!(!blocked_by_windows(None, true));
         assert!(!blocked_by_windows(Some(4551), false));
+    }
+
+    /// A program that answers with a frame said to be 2 GiB long: refused by its length, with
+    /// nothing that large set aside for it.
+    #[cfg(unix)]
+    #[test]
+    fn a_frame_longer_than_the_protocol_allows_is_refused() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("p4a-rar-frame-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let bin = dir.join("fake-unrar");
+        std::fs::write(&bin, "#!/bin/sh\nprintf 'O\\377\\377\\377\\177'\n").unwrap();
+        std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let e = list_with(&bin, "/x/game.rar", None).err().unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(e.code, Code::Helper);
+        assert!(e.to_string().contains("a frame of 2147483647 bytes"), "{e}");
     }
 
     #[test]

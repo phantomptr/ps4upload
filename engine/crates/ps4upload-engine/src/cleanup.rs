@@ -248,12 +248,40 @@ pub(crate) fn in_progress(path: &str, dests: &[String]) -> bool {
         .any(|d| d == "/" || under(base, d, false) || under(d, base, false))
 }
 
-/// `items` without the unfinished uploads an upload in `dests` still needs.
-fn without_uploads_in_progress(items: Vec<Item>, dests: &[String]) -> Vec<Item> {
+/// `items` without the unfinished uploads an upload or extract in `dests` still needs, and
+/// without the packages in `installing`.
+fn without_what_is_in_use(items: Vec<Item>, dests: &[String], installing: &[String]) -> Vec<Item> {
     items
         .into_iter()
-        .filter(|i| i.kind != Kind::Partial || !in_progress(&i.path, dests))
+        .filter(|i| match i.kind {
+            Kind::Partial => !in_progress(&i.path, dests),
+            Kind::Package => !installing.contains(&i.path),
+            Kind::EmptyFolder => true,
+        })
         .collect()
+}
+
+/// The packages on the PS4 that an install reads now, or that one waiting in the queue will
+/// read: the PS4's installer copies the game out of the file, so the file is no leftover until
+/// that is over.
+pub(crate) fn packages_in_use(st: &AppState, addr: &str) -> Vec<String> {
+    use crate::queue::{Kind as Q, Status};
+    let host = ps4upload_ava1::client::host_of(addr).to_ascii_lowercase();
+    let mut paths = crate::install_runs::installing_from(&host);
+    paths.extend(
+        st.queue
+            .items()
+            .into_iter()
+            .filter(|i| i.kind == Q::Install && i.console == host)
+            .filter(|i| matches!(i.status, Status::Queued | Status::Running | Status::Paused))
+            .filter_map(|i| {
+                i.request
+                    .get("path")?
+                    .as_str()
+                    .map(|p| p.trim().to_string())
+            }),
+    );
+    paths
 }
 
 #[derive(Deserialize)]
@@ -277,7 +305,9 @@ pub async fn scan(State(st): State<AppState>, Json(b): Json<CleanupScanBody>) ->
     };
     let job = scan.clone();
     let transfers = st.transfers.clone();
+    let st = st.clone();
     tokio::spawn(async move {
+        let client = c.clone();
         let limits = Limits {
             workers: WORKERS,
             max_dirs: MAX_DIRS,
@@ -299,8 +329,11 @@ pub async fn scan(State(st): State<AppState>, Json(b): Json<CleanupScanBody>) ->
         let result = match r {
             Ok(partial) => {
                 // Uploads that run, wait or are paused now, as the scan ends.
-                let dests = upload_dests(&transfers, &job.addr);
-                let items = without_uploads_in_progress(finder.finish(), &dests);
+                // And what an extract on the PS4 still unpacks, or an install still reads.
+                let mut dests = upload_dests(&transfers, &job.addr);
+                dests.extend(crate::file_tools::extract_dests(&client, &job.addr).await);
+                let installing = packages_in_use(&st, &job.addr);
+                let items = without_what_is_in_use(finder.finish(), &dests, &installing);
                 let total: u64 = items.iter().map(|i| i.size).sum();
                 ps4upload_core::clog!(
                     Info,
@@ -396,7 +429,9 @@ pub async fn delete(State(st): State<AppState>, Json(b): Json<CleanupDeleteBody>
     };
     let mut jobs = Vec::new();
     let mut refused = Vec::new();
-    let dests = upload_dests(&st.transfers, &addr);
+    let mut dests = upload_dests(&st.transfers, &addr);
+    dests.extend(crate::file_tools::extract_dests(&c, &addr).await);
+    let installing = packages_in_use(&st, &addr);
     for path in paths {
         let path = path.trim().to_string();
         if !cleanup_may_delete(&path) {
@@ -407,6 +442,7 @@ pub async fn delete(State(st): State<AppState>, Json(b): Json<CleanupDeleteBody>
         // the folder one goes into.
         if (ends_with_ci(&path, PART_SUFFIX) && in_progress(&path, &dests))
             || dests.iter().any(|d| under(d, &path, false))
+            || installing.contains(&path)
         {
             refused.push(json!({ "path": path, "reason": "busy" }));
             continue;
@@ -567,7 +603,7 @@ mod tests {
             item("/data/games/Old.pkg", Kind::Package),
         ];
         let dests = vec!["/data/games/Big".to_string(), "/data/games".to_string()];
-        let left: Vec<String> = without_uploads_in_progress(items.clone(), &dests)
+        let left: Vec<String> = without_what_is_in_use(items.clone(), &dests, &[])
             .into_iter()
             .map(|i| i.path)
             .collect();
@@ -576,10 +612,47 @@ mod tests {
             ["/data/old/Stale.bin.ava-part", "/data/games/Old.pkg"]
         );
         // A staged folder the upload's destination is inside.
-        let left = without_uploads_in_progress(items.clone(), &["/data/games/Big/sub".into()]);
+        let left = without_what_is_in_use(items.clone(), &["/data/games/Big/sub".into()], &[]);
         assert!(!left.iter().any(|i| i.path == "/data/games/Big.ava-part"));
         // No upload: every leftover shows.
-        assert_eq!(without_uploads_in_progress(items.clone(), &[]), items);
+        assert_eq!(without_what_is_in_use(items.clone(), &[], &[]), items);
+    }
+
+    /// What an extract on the PS4 writes (each file under `.zip-<16 hex>.ava-part` first) is in
+    /// use while it unpacks, and so is a package an install reads.
+    #[test]
+    fn an_extract_still_unpacking_and_a_package_being_installed_are_no_leftovers() {
+        let item = |path: &str, kind| Item {
+            path: path.into(),
+            kind,
+            size: 1,
+            mtime: 0,
+        };
+        let items = vec![
+            item("/data/unpack/.zip-0123456789abcdef.ava-part", Kind::Partial),
+            item(
+                "/data/unpack/sub/.zip-fedcba9876543210.ava-part",
+                Kind::Partial,
+            ),
+            item("/data/other/.zip-0123456789abcdef.ava-part", Kind::Partial),
+            item("/data/pkg/now.pkg", Kind::Package),
+            item("/data/pkg/old.pkg", Kind::Package),
+        ];
+        let left: Vec<String> = without_what_is_in_use(
+            items.clone(),
+            &["/data/unpack".to_string()],
+            &["/data/pkg/now.pkg".to_string()],
+        )
+        .into_iter()
+        .map(|i| i.path)
+        .collect();
+        assert_eq!(
+            left,
+            [
+                "/data/other/.zip-0123456789abcdef.ava-part",
+                "/data/pkg/old.pkg"
+            ]
+        );
     }
 
     #[test]

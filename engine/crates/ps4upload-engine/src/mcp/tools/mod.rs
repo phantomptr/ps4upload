@@ -834,6 +834,12 @@ mod tests {
             "rp_stop",
             "cleanup_apply",
             "queue_add",
+            // Each can replace or remove something: files of the same name (`overwrite`, a
+            // cheat file by its name), older automatic save backups (a lower `keep`).
+            "files_copy",
+            "files_extract",
+            "cheats_add",
+            "saves_auto_backup_set",
             "api_request",
         ] {
             assert_eq!(hints(destructive), (false, true), "{destructive}");
@@ -844,16 +850,13 @@ mod tests {
             "install_pkg",
             "library_rename",
             "saves_backup",
-            "cheats_add",
             "disk_usage_cancel",
             "cleanup_cancel",
             "pkg_build",
             "pkg_build_cancel",
             "notifications_send",
             "notifications_clear",
-            "files_copy",
             "files_chmod",
-            "files_extract",
             "rp_start",
             "rp_input",
             "rp_input_release",
