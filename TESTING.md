@@ -10,6 +10,7 @@ make test             # engine: fmt, clippy, tests; client: typecheck, lint, tes
 make release-check    # the quick checks with one summary (FULL=1 adds make test and host tests)
 make test-scripts     # only the scripts' tests (node --test)
 make security         # cargo audit, cargo deny, npm audit, pinned actions, gitleaks
+make fuzz-smoke        # every fuzz target for 20 s (cargo-fuzz + nightly; engine/fuzz/README.md)
 make payload          # the helper builds (needs the PS4 Payload SDK: make install-sdk)
 ```
 
@@ -87,6 +88,7 @@ such a failure once itself while it waits to merge.
 | `codeql.yml` | PRs, main, weekly | code scanning for the C, Rust, TypeScript and the workflows; a new alert (high or higher, or an error) blocks the merge (`CodeQL` check, main ruleset) |
 | `scorecard.yml` | main, weekly | OpenSSF Scorecard (supply-chain checks), results in code scanning |
 | `coverage.yml` | weekly, by hand | the engine's test coverage as a downloadable report; not a gate |
+| `fuzz.yml` | nightly, by hand | every fuzz target in `engine/fuzz` for 2 minutes (`make fuzz-smoke`); a crash's input is kept as an artifact; not a gate |
 | `issue-triage.yml` | new bug reports | closes a report with no description, version or evidence, saying what to add; reopens it when the author adds it (`scripts/issue-evidence.mjs`) |
 
 The release workflows (`release-tag.yml`, `publish.yml`, `rerun-failed.yml`) are described in
