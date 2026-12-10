@@ -205,7 +205,8 @@ test("a save says when it changed, and the notice on the PS4 is off until ticked
 });
 
 test("the restore question names the game, the PS4 and whose saves are replaced; a backup of another game is refused in plain words", async ({ page }) => {
-  const { errors } = watchErrors(page);
+  const { errors, allow } = watchErrors(page);
+  allow(/status of 400/);
   await seedConsole(page);
   await mockEngine(page, (path) => {
     if (path === "/api/ps4/saves") return SAVES;
