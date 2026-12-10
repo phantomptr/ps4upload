@@ -16,6 +16,7 @@
 //!   with ([`saved_view`]), so "Create a Play Room" shows them as they are.
 //! * `POST /api/join/kick {addr, player | id, block?: "room" | "always"}` → `{ok}`. `id` (a
 //!   guest's id from `guests` or `viewers`) is how a viewer is named: they have no player number.
+//!   A block is on the device: every other controller of that guest's console goes with it.
 //! * `POST /api/join/unblock {addr?, tag}` → `{ok}`.
 //! * `POST /api/join/assign {addr, player | id, user}` → `{ok, player, seated}`: the host gives
 //!   one player a PS5 user (optional: players pick Quick Play on the TV by default, 13.1.12). Only a signed-in user, never
