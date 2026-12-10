@@ -5,20 +5,22 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router";
 import { Power, RefreshCw } from "lucide-react";
-import { getConsoleStatus, getEngineVersion, sendHelper } from "../api/engine";
+import { getConsoleStatus, getEngineVersion } from "../api/engine";
 import { Button } from "../components/Button";
 import { Callout } from "../components/Callout";
 import { logAction } from "../lib/appLog";
 import { isDesktopApp } from "../lib/desktop";
 import { helperSendError } from "../lib/errorText";
-import { usePayloadsStore } from "../lib/payloads";
 import { dismissHelperPrompt, engineVerdict, helperDismissedFor, helperPromptShows, type EngineView } from "../lib/shellBanners";
 import { isPhoneApp } from "../lib/pickedFiles";
-import { track, useActivity } from "../state/activity";
+import { useActivity } from "../state/activity";
 import { noteHelperVersion } from "../state/notificationFeeds";
 import { busyOn } from "../lib/stopHelper";
 import { useTr } from "../state/lang";
+import { sendHelperTo } from "../state/helperSend";
 import { useSelectedConsole } from "../state/selectedConsole";
+import { AndroidLocalNetworkBanner } from "./AndroidLocalNetworkBanner";
+import { PairingBanner } from "./PairingBanner";
 import { MovedConsoleBanner } from "./MovedConsoleBanner";
 
 /** How often the engine is asked whether it is there. */
@@ -108,6 +110,8 @@ export function ShellBanners() {
   if (engine.state === "down") return <EngineDownBanner onRecheck={recheck} />;
   return (
     <>
+      <AndroidLocalNetworkBanner />
+      {ps4 && <PairingBanner addr={ps4.addr} />}
       {engine.state === "up" && <MovedConsoleBanner />}
       {engine.state === "up" && <HelperUpdatePrompt key={ps4?.addr ?? "none"} engineVersion={engine.version} />}
     </>
@@ -203,7 +207,7 @@ export function HelperUpdatePrompt({ engineVersion }: { engineVersion: string })
     if (!addr || document.visibilityState === "hidden") return;
     try {
       const s = await getConsoleStatus(addr, { quiet: true });
-      const v = s.helperUp ? s.helperVersion : undefined;
+      const v = s.helperUp && s.paired !== false ? s.helperVersion : undefined;
       setHelperVersion(v);
       // Older or newer than this app: said in the bell too, once per helper version.
       noteHelperVersion(addr, name, v, engineVersion);
@@ -234,10 +238,10 @@ export function HelperUpdatePrompt({ engineVersion }: { engineVersion: string })
     setSending(true);
     setResult(null);
     try {
-      await track("helper", ps4.name || addr, { addr }, () =>
-        sendHelper(addr, undefined, usePayloadsStore.getState().portFor(addr)),
-      );
-      logAction("send helper (update prompt)");
+      if (!(await sendHelperTo(addr, ps4.name, { how: "update prompt" }))) {
+        void read();
+        return;
+      }
       setResult({ ok: true, text: tr("helper_sent") });
       // The new helper needs a few seconds to start before it answers.
       setTimeout(() => void read(), 5000);

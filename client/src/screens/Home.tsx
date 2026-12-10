@@ -18,7 +18,7 @@ import {
   WifiOff,
   type LucideIcon,
 } from "lucide-react";
-import { getRunningApp, modelNameKey, needsNewerHelper, sendHelper, type RunningApp } from "../api/engine";
+import { getRunningApp, modelNameKey, needsNewerHelper, type RunningApp } from "../api/engine";
 import { Button } from "../components/Button";
 import { RpPlayCard } from "../components/RpSetup";
 import { PowerCard } from "../components/PowerCard";
@@ -26,17 +26,17 @@ import { Badge } from "../components/Badge";
 import { ThanksButton } from "../components/SupportButton";
 import { Card, StatusDot } from "../components/Card";
 import { DriveSpace } from "../components/DriveSpace";
+import { PairButton } from "../components/PairingDialog";
 import { NeedConsole } from "../components/NeedConsole";
 import { RunningRow, useRunning } from "../components/RunningJobs";
-import { logAction } from "../lib/appLog";
 import { helperSendError } from "../lib/errorText";
 import { helperState, useConsoleStatus } from "../lib/useConsoleStatus";
 import { useEngineVersion } from "../lib/useEngineVersion";
 import { tempsText, useTemps } from "../lib/useTemps";
-import { track, useActivity } from "../state/activity";
+import { useActivity } from "../state/activity";
 import type { SavedConsole } from "../state/consoles";
 import { useTr } from "../state/lang";
-import { usePayloadsStore } from "../lib/payloads";
+import { sendHelperTo } from "../state/helperSend";
 import { useSelectedConsole } from "../state/selectedConsole";
 import { Row as ActivityRow } from "./Activity";
 import { HealthCard, LowSpaceCard, RecentGames } from "./HomeCards";
@@ -118,10 +118,10 @@ function HomeView({ ps4 }: { ps4: SavedConsole }) {
     setSending(true);
     setSendResult(null);
     try {
-      await track("helper", ps4.name || ps4.addr, { addr: ps4.addr }, () =>
-        sendHelper(ps4.addr, undefined, usePayloadsStore.getState().portFor(ps4.addr)),
-      );
-      logAction("send helper (home)");
+      if (!(await sendHelperTo(ps4.addr, ps4.name, { how: "home" }))) {
+        void refresh();
+        return;
+      }
       setSendResult({ ok: true, text: tr("helper_sent") });
       // The helper needs a few seconds to start before it answers.
       setTimeout(() => void refresh(), 5000);
@@ -209,7 +209,7 @@ function HomeView({ ps4 }: { ps4: SavedConsole }) {
                   </h2>
                   {!(checking && !reads) && (
                     <p className="mt-0.5 text-xs leading-relaxed text-[var(--color-muted)]">
-                      {reads ? tr("home_console_ready_desc") : tr("send_helper_hint")}
+                      {reads ? tr("home_console_ready_desc") : helper.needsPairing ? tr("helper_running") : tr("send_helper_hint")}
                     </p>
                   )}
                 </div>
@@ -229,12 +229,10 @@ function HomeView({ ps4 }: { ps4: SavedConsole }) {
                   </>
                 )}
                 {helper.needsPairing && (
-                  <p className="text-sm">
-                    {tr("home_needs_pairing")}{" "}
-                    <Link to="/connection" className="font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline">
-                      {tr("open_connection")}
-                    </Link>
-                  </p>
+                  <div className="flex flex-col items-start gap-2">
+                    <p className="text-sm">{tr("session_needs_pairing")}</p>
+                    <PairButton addr={ps4.addr} />
+                  </div>
                 )}
                 {status.state !== "checking" && (!helper.up || helper.old) && (
                   <div className="flex flex-col gap-2">
