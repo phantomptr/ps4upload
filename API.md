@@ -522,6 +522,42 @@ loopback API (`127.0.0.1:9132/v1/mesh`) once the engine has said hello to it (AV
 | `GET /api/join/bridge` | The app joins a friend's internet room through this engine (it speaks no WebRTC itself): `{"bridge": {"v": 2, "lobby", "knock": {...}}}`, then the room's `challenge` / `wait` / `no`, `{"knock": "<sealed>"}`, `{"bridge": "open"}` and from then on the guest socket's messages unchanged. Reachable from the home network; only the hub in the settings and the engine answering there, checked against the link's fingerprint; two at once per address. `GET /api/join` counts them (`bridges`). |
 | `GET /api/support` | `{"rev", "names", "anonymous", "links": {"kofi", "thanks_page", "crypto"}}`: the Thanks & Support list for the app (public, reachable from the home network). |
 
+## Share
+
+Saves, screenshots and clips, cheat files and a note, sent to a friend. The sender makes a link;
+the friend opens it and asks for some of the items; the sender allows or declines; only then do
+files go, directly between the two computers (a WebRTC data channel, DTLS-encrypted; the signalling
+hub only introduces them, and on the same network the friend may use the sender's
+`/api/share/ws`). A game, an app or a package is never shared. Not tried on a PS4 yet.
+
+| Call | Answer |
+|---|---|
+| `POST /api/share` `{from?, title?, title_id?, expires_in_s?, one_use?, items}` | Makes a share: `{"id","state","url","lan_url","works":"anywhere"\|"wifi","items","requests",...}`. `url` is null while the hub is out of reach. `expires_in_s` is 60 to 604800 (default 86400); `one_use` (default true) takes one Allow. 400 `bad_item` with `item`, the place of the item refused; 409 `no_way` when internet invites are off and the engine listens on this computer only. |
+| `GET /api/share` | `{"shares","receives","history"}` |
+| `GET /api/share/{id}` | One share. Its `requests`: who asked (`name`), for what (`wants_names`), `state` (asking, allowed, sending, done, declined, cancelled, left), `bytes_done`, `bytes_total`. |
+| `POST /api/share/{id}/decide` `{request, allow}` | Allow or decline a friend. 409 when answered already. |
+| `DELETE /api/share/{id}` | Cancels it; every transfer ends. |
+| `POST /api/share/receive` `{link, name?}` | Opens a friend's link: `{"id"}`. |
+| `GET /api/share/receive/{id}` | `state` (connecting, offered, asking, receiving, reconnecting, done, declined, cancelled, failed, refused), `from`, `items`, and once done `received`: where each item is. |
+| `POST /api/share/receive/{id}/accept` `{items, dest?}` | Asks the sender for those. They go into a new folder in `dest` (default `PS4Upload/Received` in Downloads, else `received` in the data folder). |
+| `DELETE /api/share/receive/{id}` | Stops it. |
+| `GET /api/share/receive/{id}/data/{item}` | A received note: `{"files":{"note.txt"}}`. |
+| `POST /api/share/receive/{id}/use-save` `{addr, user, item}` | A received save over that user's own save of the game, through `saves/restore` (so 409 `game_running`, and a safety backup first). 409 `no_matching_save` when the user has no save of those names. `left_out`: the received saves they have none of. |
+| `POST /api/share/receive/{id}/use-cheats` `{addr, item}` | Queues received cheat files to where the PS4 reads them: `{"files","transfers":[ids]}`. |
+
+An item is `{"kind":"save","console","title_id","user"}` (one user's saves of one game, as the PS4
+keeps them: an encrypted image and its key, tied to the account that made them),
+`{"kind":"media","console","paths"}` (captures on the PS4), `{"kind":"cheats","console","paths"}`
+(cheat or patch files on the PS4, by name or path) or `{"kind":"note","text"}`. `media` and `cheats`
+without `console` name files on this computer, all in one folder. The friend can only ask for the
+files listed when the share was made; both sides refuse a file that isn't what its item holds, and
+any name that could leave its folder (`/`, `\`, `:`, `..`).
+
+`GET /share` (a page that downloads in a browser) and `GET /api/share/ws` are for a friend on the
+home network. Running transfers are rows of `GET /api/jobs` (`source: "share"`), and each step is a
+`share` event on `GET /api/events`. Read through MCP, `/api/share` leaves the links out
+(`link_hidden`).
+
 ## Go live and the live feed
 
 **Not tried on a PS4 yet.** The running Remote Play session sent on: to OBS or any player as
@@ -1287,6 +1323,7 @@ assistant connected to it can do whatever you can on your PS4.
 | Installs and games | `install_preflight`, `install_pkg`, `install_status`, `install_wait`, `library_scan`, `library_package`, `library_rename`, `games_list`, `games_running`, `games_uninstall`, `games_launch`, `games_stop` (experimental) |
 | Making packages | `pkg_inspect`, `pkg_build`, `pkg_build_status`, `pkg_builds_list`, `pkg_build_cancel` |
 | Saves and cheats | `saves_list`, `saves_backup`, `saves_restore`, `saves_backups_list`, `saves_auto_backup`, `saves_auto_backup_set`, `saves_auto_backup_run`, `cheats_list`, `cheats_add` |
+| Sharing with a friend | `share_status`, `share_create`, `share_decide`, `share_cancel` |
 | Storage | `disk_usage_start`, `disk_usage_status`, `disk_usage_cancel`, `cleanup_scan`, `cleanup_scan_status`, `cleanup_cancel`, `cleanup_apply` |
 | Payloads | `payloads_send`, `payloads_send_helper`, `payloads_stop_helper`, `payloads_catalog`, `payloads_sources`, `payloads_source_download`, `payloads_updates`, `payloads_updates_check`, `payloads_rollback` |
 | Network sources | `sources_list`, `sources_test`, `sources_browse`, `sources_fetch` |
@@ -1329,6 +1366,9 @@ follows the annotations asks you first; keep them on "ask" in your assistant:
 | `queue_add` | Queue an upload (replaces files of the same name) or an install on a PS4 |
 | `games_uninstall` | Uninstall a game, its update and add-ons |
 | `saves_restore` | Replace the PS4's saves of a title with a backup (it backs them up first) |
+| `share_create` | Make a link a friend can ask for saves, captures or cheats with |
+| `share_decide` | Allow a friend: the files go to them at once |
+| `share_cancel` | Stop a share, and any transfer of it |
 | `cleanup_apply` | Delete leftovers (package files, unfinished uploads, empty folders) in the PS4's data folder |
 | `power_control` | Rest mode, reboot or power off (a reboot ends the jailbreak) |
 | `hw_fan_threshold` | Change the temperature at which the PS4's fan speeds up (hardware behaviour) |

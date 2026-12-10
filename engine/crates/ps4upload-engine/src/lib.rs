@@ -124,6 +124,7 @@ pub mod scan_jobs;
 pub mod schedules;
 pub mod search;
 pub mod settings_store;
+mod share;
 pub mod sources;
 mod support_api;
 mod together_guard;
@@ -803,6 +804,47 @@ pub fn router(state: AppState) -> Router {
         .route("/api/queue/{id}/move", post(queue::move_item))
         .route("/api/audit", get(audit::list))
         .with_state(state);
+    // Sharing with a friend (share/): the page and its socket are the friend's, reached from the
+    // home network; the rest of /api/share is the owner's.
+    let api = api
+        .route("/share", get(share::page))
+        .route("/api/share/ws", get(share::ws))
+        .route(
+            "/api/share",
+            get(share::list).post({
+                let st = later_state.clone();
+                move |h, b| share::create(State(st), h, b)
+            }),
+        )
+        .route("/api/share/{id}", get(share::get_one).delete(share::cancel))
+        .route("/api/share/{id}/decide", post(share::decide))
+        .route("/api/share/receive", post(share::receive_open))
+        .route(
+            "/api/share/receive/{id}",
+            get(share::receive_get).delete(share::receive_cancel),
+        )
+        .route(
+            "/api/share/receive/{id}/accept",
+            post(share::receive_accept),
+        )
+        .route(
+            "/api/share/receive/{id}/use-save",
+            post({
+                let st = later_state.clone();
+                move |p, b| share::apply::receive_use_save(State(st), p, b)
+            }),
+        )
+        .route(
+            "/api/share/receive/{id}/use-cheats",
+            post({
+                let st = later_state.clone();
+                move |p, b| share::apply::receive_use_cheats(State(st), p, b)
+            }),
+        )
+        .route(
+            "/api/share/receive/{id}/data/{item}",
+            get(share::receive_data),
+        );
     // Network sources (sources/): saved servers to browse and install from.
     let api = api
         .route(
@@ -1012,9 +1054,12 @@ pub async fn serve_with(
     let minion = state.minion.clone();
     if let Ok(a) = listener.local_addr() {
         minion.set_main_addr(a);
+        share::set_listen(a);
     }
     // Play Together's saved settings (join.rs).
     join::load_invites();
+    // What an earlier run left of its shares (share/mod.rs).
+    share::sweep_left_shares();
     // PS4Upload Play: the engine's state for its channel's own work…
     play_app::set_state(state.clone());
     // …its paired apps' status pushed when it changes…
