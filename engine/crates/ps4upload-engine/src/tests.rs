@@ -2343,7 +2343,8 @@ async fn the_queue_uploads_in_order_and_can_pause_move_and_remove() {
         backoff: Some(Duration::from_millis(20)),
     }));
     let a = start(st).await;
-    let big = data(6 << 20);
+    // Four seconds at the cap: a slow runner still gets its pause in before the end.
+    let big = data(16 << 20);
     let big_file = node.local_file("qbig.bin", &big);
     let small = node.local_file("qsmall.bin", b"small");
     let other = node.local_file("qother.bin", b"other");
