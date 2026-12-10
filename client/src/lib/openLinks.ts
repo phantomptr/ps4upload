@@ -5,6 +5,7 @@
 // checks, and the person starts it there.
 
 import { ALL_NAV_ITEMS, HELP_ITEMS } from "../layout/navItems";
+import { isShareLink } from "../api/share";
 import { isPackageLink } from "./install";
 
 export interface LinkTarget {
@@ -27,7 +28,7 @@ const PART = /^[A-Za-z0-9_-]{1,64}$/;
 /** What a `ps4upload://` link opens, or null when it is not one of ours or names nothing the
  *  app has. `ps4upload://install?url=<a .pkg link>` opens Install with that package's checks;
  *  `ps4upload://games/CUSA00001` opens that game's page; `ps4upload://settings?tab=app` opens
- *  Settings on that tab. */
+ *  Settings on that tab; `ps4upload://receive?link=<a friend's Share link>` opens Share with it. */
 export function linkTarget(link: string): LinkTarget | null {
   let u: URL;
   try {
@@ -40,6 +41,11 @@ export function linkTarget(link: string): LinkTarget | null {
   const parts = [u.host, ...u.pathname.split("/")].filter((p) => p !== "");
   if (parts.length === 0 || parts.length > 2 || !parts.every((p) => PART.test(p))) return null;
   const screen = parts[0].toLowerCase();
+  // A friend's Share link (the website's share page): the Share screen, the link filled in.
+  if (screen === "receive" && parts.length === 1) {
+    const shared = new URLSearchParams(u.search).get("link")?.trim() ?? "";
+    return isShareLink(shared) ? { route: `/share?receive=${encodeURIComponent(shared)}`, packages: [] } : null;
+  }
   if (!SCREENS.has(screen)) return null;
   const params = new URLSearchParams(u.search);
   if (screen === "install") {

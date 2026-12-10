@@ -591,6 +591,10 @@ fn guest_path(path: &str, base: &str) -> bool {
             | "/api/play/app"
             | "/api/join/bridge"
             | "/api/support"
+            // Sharing with a friend (share/mod.rs): the page and the socket, which serves only
+            // what the owner allowed.
+            | "/share"
+            | "/api/share/ws"
     ) || crate::join_lang::is_lang_path(path)
         // The Home Screen icons those pages link (app_icon.rs): fixed public files.
         || path.starts_with("/app-icon/")

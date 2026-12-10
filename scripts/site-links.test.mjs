@@ -27,6 +27,7 @@ const faq = (() => {
 const pages = {
   "index.html": read("site", "index.html"),
   "faq/index.html": faq,
+  "share/index.html": read("site", "share", "index.html"),
 };
 const ids = Object.fromEntries(
   Object.entries(pages).map(([p, html]) => [p, new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]))]),

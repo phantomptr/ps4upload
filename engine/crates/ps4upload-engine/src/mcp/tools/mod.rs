@@ -28,6 +28,7 @@ pub(crate) mod route;
 mod rp;
 mod rp_auto;
 mod saves;
+mod share;
 mod sources;
 mod storage;
 mod transfers;
@@ -103,6 +104,7 @@ fn all() -> &'static [ToolDef] {
             saves::tools(),
             storage::tools(),
             cheats::tools(),
+            share::tools(),
             payloads::tools(),
             power::tools(),
             sources::tools(),

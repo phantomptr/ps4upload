@@ -63,7 +63,7 @@ export function Dialog({
   }, []);
   return (
     <div
-      className="fixed inset-0 z-40 flex items-end justify-center bg-black/50 p-3 sm:items-center"
+      className="fixed inset-0 z-40 flex items-end justify-center bg-black/50 p-3 pb-[calc(var(--safe-bottom)+0.75rem)] sm:items-center"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}

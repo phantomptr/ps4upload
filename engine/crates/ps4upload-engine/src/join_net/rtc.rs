@@ -2285,6 +2285,9 @@ fn on_event(p: &mut Peer, e: Event, cmd: &mpsc::UnboundedSender<Cmd>) {
                         p.info.room.clone(),
                     ));
                 }
+                Kind::Share => {
+                    tokio::spawn(crate::share::rtc_session(socket, ip, p.info.room.clone()));
+                }
             }
         }
         Event::ChannelData(d) => {

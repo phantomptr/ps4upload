@@ -6,6 +6,14 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Share with a friend.** Send saves, screenshots, clips, cheats or a note by link. Nothing goes
+  until you press Allow, and what a friend sends stays on your computer until you put it on the
+  PS4. Your own saves are backed up first. A friend's save may not load on your account. Not tried
+  on a PS4 yet.
+- **Copy to another PS4.** In Files, copy files and folders from one of your PS4s to another,
+  through your computer. Copies show with your uploads, and nothing is replaced unless you say so.
+  Not tried on a PS4 yet.
+- **Phones:** the bottom bar no longer covers a dialog's buttons.
 - **Your saves and files are safer.**
   - A save backup says so when it could not read a user's saves, instead of leaving them out.
   - Automatic save backups are made again after you choose another folder.

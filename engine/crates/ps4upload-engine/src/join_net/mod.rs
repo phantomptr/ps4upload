@@ -75,6 +75,8 @@ pub(crate) enum Kind {
     Join,
     /// The phone link (pad_link.rs): a controller or a watcher.
     Pad,
+    /// A Share link (share/mod.rs): a friend receiving what was shared, over a "share" channel.
+    Share,
 }
 
 impl Kind {
@@ -83,6 +85,7 @@ impl Kind {
         match self {
             Kind::Join => "join",
             Kind::Pad => "pad",
+            Kind::Share => "share",
         }
     }
 
@@ -91,6 +94,7 @@ impl Kind {
         match self {
             Kind::Join => "join/",
             Kind::Pad => "pad/",
+            Kind::Share => "share/",
         }
     }
 

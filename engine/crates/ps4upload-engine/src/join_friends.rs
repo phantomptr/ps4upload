@@ -582,7 +582,7 @@ pub(crate) async fn hand_off(url: &str, room: &str, invite: Value) -> Result<(),
 }
 
 /// The hub at `host`: the one in the settings when it is that host, else its usual address.
-fn hub_url(host: &str) -> String {
+pub(crate) fn hub_url(host: &str) -> String {
     let configured = crate::join::settings().hub_url;
     if crate::join_net::hub_host(&configured).as_deref() == Some(host) {
         configured

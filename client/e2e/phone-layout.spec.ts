@@ -98,3 +98,24 @@ for (const lang of ["de", "ru"]) {
     }
   });
 }
+
+test("a dialog's buttons are not under the bottom bar", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await mockEngine(page, (path) =>
+    path === "/api/ps4/fs/list"
+      ? { body: { path: "/data", entries: [{ name: "note.txt", kind: "file", size: 5, mtime: 1700000000, mode: 438 }], more: false, total_scanned: 1 } }
+      : undefined,
+  );
+  await page.goto("/#/files?path=%2Fdata");
+  const bar = page.locator("[data-bottom-nav]");
+  await expect(bar).toBeVisible();
+  await page.getByRole("button", { name: "More for note.txt" }).click();
+  await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
+  const cancel = page.getByRole("alertdialog").getByRole("button", { name: "Cancel" });
+  await expect(cancel).toBeVisible();
+  await expect(bar).toBeHidden();
+  await cancel.click();
+  await expect(bar).toBeVisible();
+  expect(errors).toEqual([]);
+});

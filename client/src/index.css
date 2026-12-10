@@ -1712,3 +1712,9 @@ select option {
 .app-page .app-page {
   padding: 0;
 }
+
+/* A dialog is drawn inside its screen, under the phone's bottom bar, which would cover its buttons.
+   (A kept screen that is hidden may still hold one: that does not count.) */
+body:has([aria-modal="true"]:not([style*="display: none"] *)) [data-bottom-nav] {
+  visibility: hidden;
+}

@@ -46,6 +46,7 @@ const More = lazyWithReload(() => import("./screens/More"));
 const Payloads = lazyWithReload(() => import("./screens/Payloads"));
 const Processes = lazyWithReload(() => import("./screens/Processes"));
 const Settings = lazyWithReload(() => import("./screens/Settings"));
+const Share = lazyWithReload(() => import("./screens/Share"));
 const Sources = lazyWithReload(() => import("./screens/Sources"));
 const Thanks = lazyWithReload(() => import("./screens/Thanks"));
 const Users = lazyWithReload(() => import("./screens/Users"));
@@ -194,6 +195,7 @@ function AppRoutes({ location, active }: { location: Location; active: boolean }
         <Route path="/go-live" element={<Navigate to="/play?panel=go-live" replace />} />
         <Route path="/saves" element={<Saves />} />
         <Route path="/captures" element={<Captures />} />
+        <Route path="/share" element={<Share />} />
         <Route path="/disk-usage" element={<DiskUsage />} />
         <Route path="/cleanup" element={<Cleanup />} />
         <Route path="/cheats" element={<Cheats />} />

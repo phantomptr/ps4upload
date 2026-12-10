@@ -215,7 +215,7 @@ fn listen_port() -> u16 {
     std::env::var("PS4UPLOAD_ENGINE_PORT")
         .ok()
         .and_then(|s| s.parse().ok())
-        .unwrap_or(19113)
+        .unwrap_or(19123)
 }
 
 /// The request came through a reverse proxy: its `Host` port is the proxy's, and nothing listens
