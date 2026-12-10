@@ -272,12 +272,24 @@ pub(crate) fn push_pad(source: u64, state: Option<ControllerState>) {
     };
     #[cfg(test)]
     if let Some(f) = test_fan() {
-        *f.test_phones.lock().unwrap() = merged;
+        if let Some(s) = &f.test_rp {
+            s.phones_pad(merged);
+        }
         return;
     }
     if let Some(s) = live() {
         s.phones_pad(merged);
     }
+}
+
+/// The session whose controller `host`'s seat drives (in tests, the stand-in's own
+/// [`Session`], so the seat rules and the pad mix are rp.rs's as they run).
+fn seat_session(host: &str) -> Option<Arc<Session>> {
+    #[cfg(test)]
+    if let Some(f) = test_fan().filter(|f| same_console(&f.host, host)) {
+        return f.test_rp.clone();
+    }
+    session_on(host)
 }
 
 /// A phone's keyboard & mouse for the page: a PS4 session takes none (dropped).
@@ -312,15 +324,7 @@ pub(crate) fn seat_passable(host: &str) -> bool {
 
 /// A guest has the session's controller, or no longer.
 pub(crate) fn guest_seat(host: &str, guest: Option<u64>) {
-    #[cfg(test)]
-    if let Some(f) = test_fan().filter(|f| same_console(&f.host, host)) {
-        f.test_seat.store(guest.unwrap_or(0), Ordering::Relaxed);
-        if guest.is_none() {
-            f.test_passed.store(0, Ordering::Relaxed);
-        }
-        return;
-    }
-    if let Some(s) = session_on(host) {
+    if let Some(s) = seat_session(host) {
         s.set_guest_seat(guest);
     }
 }
@@ -328,30 +332,13 @@ pub(crate) fn guest_seat(host: &str, guest: Option<u64>) {
 /// The host passes the session's controller to `guest` and keeps watching. False with no session
 /// running for `host` or another guest on it already.
 pub(crate) fn pass_seat(host: &str, guest: u64) -> bool {
-    #[cfg(test)]
-    if let Some(f) = test_fan().filter(|f| same_console(&f.host, host)) {
-        let had = f.test_seat.load(Ordering::Relaxed);
-        if guest == 0 || (had != 0 && had != guest) {
-            return false;
-        }
-        f.test_passed.store(guest, Ordering::Relaxed);
-        f.test_seat.store(guest, Ordering::Relaxed);
-        return true;
-    }
-    session_on(host).is_some_and(|s| s.pass_seat(guest))
+    seat_session(host).is_some_and(|s| s.pass_seat(guest))
 }
 
 /// Guest `guest`'s state on the session's controller (None: let go). Dropped unless they are the
 /// one who has it.
 pub(crate) fn push_guest_pad(host: &str, guest: u64, state: Option<ControllerState>) {
-    #[cfg(test)]
-    if let Some(f) = test_fan().filter(|f| same_console(&f.host, host)) {
-        if guest != 0 && f.test_seat.load(Ordering::Relaxed) == guest {
-            *f.test_guest_pad.lock().unwrap() = state;
-        }
-        return;
-    }
-    if let Some(s) = session_on(host) {
+    if let Some(s) = seat_session(host) {
         s.guest_pad(guest, state);
     }
 }
@@ -371,13 +358,12 @@ fn phones_playing() -> bool {
 fn seat_state(host: &str) -> Option<SeatState> {
     #[cfg(test)]
     if let Some(f) = test_fan().filter(|f| same_console(&f.host, host)) {
-        let guest = f.test_seat.load(Ordering::Relaxed);
-        let passed = f.test_passed.load(Ordering::Relaxed);
+        let s = f.test_rp.as_ref()?;
         return Some(SeatState {
             no_page: f.test_page_off.load(Ordering::Relaxed),
             phones: phones_playing(),
-            guest,
-            passed: passed != 0 && passed == guest,
+            guest: s.guest_seat(),
+            passed: s.seat_passed(),
         });
     }
     let s = session_on(host)?;
@@ -508,16 +494,11 @@ struct Fan {
     guest_key_asked: Mutex<Option<Instant>>,
     viewer_key_asked: Mutex<Option<Instant>>,
     viewer_key_asks: AtomicU64,
+    /// The stand-in's session for the controller: rp.rs's own, its pad states kept by the test.
     #[cfg(test)]
-    test_seat: AtomicU64,
-    #[cfg(test)]
-    test_passed: AtomicU64,
+    test_rp: Option<Arc<Session>>,
     #[cfg(test)]
     test_page_off: AtomicBool,
-    #[cfg(test)]
-    test_guest_pad: Mutex<Option<ControllerState>>,
-    #[cfg(test)]
-    test_phones: Mutex<Option<ControllerState>>,
     #[cfg(test)]
     test_rtt: Mutex<Option<u32>>,
     #[cfg(test)]
@@ -573,15 +554,9 @@ impl Fan {
             viewer_key_asked: Mutex::new(None),
             viewer_key_asks: AtomicU64::new(0),
             #[cfg(test)]
-            test_seat: AtomicU64::new(0),
-            #[cfg(test)]
-            test_passed: AtomicU64::new(0),
+            test_rp: None,
             #[cfg(test)]
             test_page_off: AtomicBool::new(true),
-            #[cfg(test)]
-            test_guest_pad: Mutex::new(None),
-            #[cfg(test)]
-            test_phones: Mutex::new(None),
             #[cfg(test)]
             test_rtt: Mutex::new(None),
             #[cfg(test)]
@@ -997,42 +972,73 @@ fn test_fan() -> Option<Arc<Fan>> {
 #[cfg(test)]
 pub(crate) mod test_live {
     use super::*;
+    use crate::rp::Session as Session_;
 
-    pub(crate) struct Session(Arc<Fan>);
+    /// The session's stream side is not there: its pictures are sent by hand, and its controller
+    /// is a real [`crate::rp::Session`] whose pad states (what the PS4 would be sent) are kept
+    /// here, every one of them, so a short press is seen after it was let go.
+    pub(crate) struct Session {
+        fan: Arc<Fan>,
+        pads: Mutex<std::sync::mpsc::Receiver<ControllerState>>,
+        sent: Mutex<Vec<ControllerState>>,
+    }
 
     impl Session {
         pub(crate) fn start(host: &str) -> Self {
             static NEXT: AtomicU64 = AtomicU64::new(1);
-            let f = Arc::new(Fan::new(host, NEXT.fetch_add(1, Ordering::Relaxed), None));
+            let id = NEXT.fetch_add(1, Ordering::Relaxed);
+            let (tx, pads) = std::sync::mpsc::channel();
+            let rp = Session_::new(
+                id,
+                host,
+                ps4upload_rp::StreamConfig::default(),
+                Arc::new(Shared::new()),
+                tx,
+                None,
+            );
+            let mut f = Fan::new(host, id, None);
+            f.test_rp = Some(Arc::new(rp));
+            let f = Arc::new(f);
             *TEST_FAN.lock().unwrap() = Some(f.clone());
-            Session(f)
+            Session {
+                fan: f,
+                pads: Mutex::new(pads),
+                sent: Mutex::new(Vec::new()),
+            }
         }
 
-        /// The pad the console would get now: the guest on the controller's, else the phones'.
+        /// Every pad state the PS4 was sent so far, oldest first.
+        pub(crate) fn sent(&self) -> Vec<ControllerState> {
+            let mut sent = self.sent.lock().unwrap();
+            sent.extend(self.pads.lock().unwrap().try_iter());
+            sent.clone()
+        }
+
+        /// The pad the PS4 has now (the last state sent): the guest on the controller's merged
+        /// with the phones'.
         pub(crate) fn merged(&self) -> ControllerState {
-            let g = *self.0.test_guest_pad.lock().unwrap();
-            let p = *self.0.test_phones.lock().unwrap();
-            match (g, p) {
-                (Some(a), Some(b)) => crate::rp_auto::merge(&a, &b),
-                (Some(a), None) | (None, Some(a)) => a,
-                (None, None) => ControllerState::default(),
-            }
+            self.sent().last().copied().unwrap_or_default()
+        }
+
+        /// The guest who has the controller (0: nobody).
+        pub(crate) fn seat(&self) -> u64 {
+            self.fan.test_rp.as_ref().map_or(0, |s| s.guest_seat())
         }
 
         /// A picture (`kind` 1, an access unit) as the stream hands it to guests.
         pub(crate) fn picture(&self, au: &[u8], key: bool) {
-            self.0.deliver(1, au, key, Instant::now());
+            self.fan.deliver(1, au, key, Instant::now());
         }
 
         /// Any kind of the stream's messages (0: the codec header, 1: a picture).
         pub(crate) fn send(&self, kind: u8, data: &[u8], key: bool) {
-            self.0.deliver(kind, data, key, Instant::now());
+            self.fan.deliver(kind, data, key, Instant::now());
         }
 
         /// A page of the host's shows the session (true) or none does: the controller is free
         /// for a guest only while none does.
         pub(crate) fn set_page(&self, attached: bool) {
-            self.0.test_page_off.store(!attached, Ordering::Relaxed);
+            self.fan.test_page_off.store(!attached, Ordering::Relaxed);
         }
     }
 

@@ -1,7 +1,8 @@
 // join_test_guest.rs end to end against join.rs's real guest socket (included into
 // `join::tests::viewers`, for its fakes): the test guest joins with the home network's invite
 // link as a viewer, gets the picture, asks for a seat, is passed the PS4's one controller,
-// presses on it, and leaves; nothing here touches a console.
+// presses on it (every state the PS4 would be sent is kept), and leaves; nothing here touches a
+// console.
 
 mod test_guest {
     use super::*;
@@ -99,6 +100,38 @@ mod test_guest {
         assert_eq!(code, StatusCode::OK, "{v}");
         let r = until_report(viewer, "the seat", |r| r["role"] == "player").await;
         assert_eq!(r["player"], 1, "{r}");
+        assert_eq!(live.seat(), id, "the session's seat is theirs");
+
+        // Now on the controller: its presses reach the session's one controller. The answer
+        // comes 300 ms after the press was queued, so a 120 ms press is over by then: the
+        // stand-in keeps every state the PS4 was sent, as the console would have seen them.
+        let before = live.sent().len();
+        let (ci, h) = local();
+        let a = tg::act(
+            ci,
+            h,
+            Json(
+                serde_json::from_value(serde_json::json!({
+                    "id": viewer, "pad": [{"buttons": ["right"], "hold_ms": 120}],
+                }))
+                .unwrap(),
+            ),
+        )
+        .await;
+        assert_eq!(a.status(), StatusCode::OK);
+        let right = ps4upload_rp::button::DPAD_RIGHT;
+        until("the test guest's press on the controller", || {
+            live.sent()[before..].iter().any(|s| s.buttons == right)
+        })
+        .await;
+        // Held, then let go: a few frames at the repeat rate, not a burst.
+        let r = until_report(viewer, "the release", |r| r["pad_sent"].as_u64() >= Some(2)).await;
+        assert!(r["pad_sent"].as_u64().unwrap() <= 6, "{r}");
+        assert_eq!(r["running"], true, "{r}");
+        until("the controller let go", || live.merged().buttons == 0).await;
+        let sent = live.sent();
+        let pressed = sent[before..].iter().filter(|s| s.buttons == right).count();
+        assert!((1..=6).contains(&pressed), "{pressed} states held right");
 
         // Leaving is clean: the host sees them go.
         let (ci, h) = local();
