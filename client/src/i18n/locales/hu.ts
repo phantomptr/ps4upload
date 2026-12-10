@@ -3413,6 +3413,19 @@ const hu: Translations = {
   ps4_room_again_intro: "Akiket korábban beengedtél, egy gombnyomással újra kérhetik a közös játékot. Minden alkalommal te döntesz.",
   ps4_room_again_forget_title: "Elfelejted: {name}?",
   ps4_room_again_forget_body: "Többé nem kérheti az újabb közös játékot, és nem kapja meg a meghívóidat. Meghívó linkkel továbbra is csatlakozhat.",
+  notif_new: "Új",
+  notif_open: "Megnyitás",
+  notif_report: "Hiba jelentése",
+  notif_remove: "Eltávolítás",
+  notif_see_all_count: "Mind a {count} megtekintése",
+  notif_helper_newer_title: "A PS4 segédprogramja újabb ennél az alkalmazásnál",
+  notif_keep_days: "Értesítések megőrzése (nap)",
+  notif_keep_days_hint: "0 és {max} között. A régebbieket az alkalmazás indulásakor és 6 óránként törli. A 0 mindet megtartja.",
+  engine_restart: "Motor újraindítása",
+  engine_restart_failed: "A motor nem indult el: {error}",
+  engine_down_body_restart: "Amíg nem válaszol, semmi sem éri el a PS4-et. Nyomd meg a Motor újraindítása gombot. Ha még mindig nem válaszol, zárd be és nyisd meg újra a PS4Uploadot, és ha ismétlődik, szólj nekünk GitHubon vagy Discordon.",
+  update_skipped_line: "Kihagytad a v{version} verziót.",
+  update_unskip: "Ajánlja fel újra",
 };
 
 export default hu;

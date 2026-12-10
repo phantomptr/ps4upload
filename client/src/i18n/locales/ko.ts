@@ -3413,6 +3413,19 @@ const ko: Translations = {
   ps4_room_again_intro: "전에 들여보낸 사람은 한 번 눌러 다시 플레이를 요청할 수 있어요. 매번 결정은 여전히 내가 합니다.",
   ps4_room_again_forget_title: "{name}을(를) 잊을까요?",
   ps4_room_again_forget_body: "이 사람은 더 이상 다시 플레이를 요청하거나 내 초대를 받을 수 없어요. 초대 링크로는 계속 참여할 수 있습니다.",
+  notif_new: "새 알림",
+  notif_open: "열기",
+  notif_report: "버그 신고",
+  notif_remove: "삭제",
+  notif_see_all_count: "모두 보기 ({count})",
+  notif_helper_newer_title: "PS4 헬퍼가 이 앱보다 새 버전입니다",
+  notif_keep_days: "알림 보관 기간(일)",
+  notif_keep_days_hint: "0~{max}. 오래된 알림은 앱을 시작할 때와 6시간마다 삭제됩니다. 0이면 모두 보관합니다.",
+  engine_restart: "엔진 다시 시작",
+  engine_restart_failed: "엔진이 시작되지 않았습니다: {error}",
+  engine_down_body_restart: "응답할 때까지 PS4에 아무것도 닿지 않습니다. 엔진 다시 시작을 누르세요. 그래도 응답하지 않으면 PS4Upload를 닫았다가 다시 열고, 계속 그러면 GitHub나 Discord로 알려 주세요.",
+  update_skipped_line: "v{version}을(를) 건너뛰었습니다.",
+  update_unskip: "다시 알려 주기",
 };
 
 export default ko;

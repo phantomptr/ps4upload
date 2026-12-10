@@ -480,13 +480,13 @@ test("Settings: arrange the sidebar and keep size and rest mode preferences", as
   await openScreen(page, "/settings", "Settings");
   await expect(page.getByRole("tab", { name: "This app" })).toHaveAttribute("aria-selected", "true");
 
-  // Hide Cheats and pin Activity & Logs: the sidebar follows (it is right under the fixed four).
+  // Hide Cheats and pin Activity & Logs: the sidebar follows (it is right under the fixed five).
   const nav = page.getByRole("navigation", { name: "Main" });
   await page.getByRole("tab", { name: "Sidebar & TV mode" }).click();
   await page.getByLabel("Show Cheats in the sidebar").uncheck();
   await expect(nav.getByRole("link", { name: "Cheats", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Pin Activity & Logs to the top" }).click();
-  await expect(nav.getByRole("link").nth(4)).toHaveText("Activity & Logs");
+  await expect(nav.getByRole("link").nth(5)).toHaveText("Activity & Logs");
   await expect(nav.getByText("Pinned", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Reset the sidebar" }).click();
   await expect(nav.getByRole("link", { name: "Cheats", exact: true })).toBeVisible();

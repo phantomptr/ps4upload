@@ -1,17 +1,27 @@
 // Ported from PS5Upload's ps5upload-core (vpad.rs): the data types and constants only.
-//! Play Together's guest controllers, as the room code (join.rs) speaks of them.
+//! Play Together's guest controllers: the PS4 helper's `vpad.*` methods (188-194, the same
+//! names, numbers and answers as PS5Upload's helper; `payload/src/vpad_ps4.h` on a helper that
+//! has them).
 //!
-//! **On a PS4 there are no guest controllers.** PS5Upload's helper makes a virtual controller per
-//! guest (Players 2-4); the PS4 helper has nothing like it, and PS4 Remote Play carries exactly
-//! one controller: the session's own. So every call below that would ask the helper for a pad
-//! answers `None`, the same answer as a helper without the method, and a guest plays only on the
-//! session's controller (join.rs `STREAM_SEAT`), one guest at a time: guests take turns, the host
-//! passes it (`POST /api/join/seat`). The types stay because the room code keeps its state in
-//! them.
+//! Each of slots 2-4 is one virtual DualShock 4 on the PS4 (Player 2-4), owned by a token: the
+//! same token opening a live slot again is a no-op (a guest coming back), another token is
+//! refused (`vpad_busy`). The helper keeps the pad for the engine: no `vpad.state` or live
+//! `vpad.hb` for [`NEUTRAL_AFTER`] and it puts the pad at rest; none for 90 s and it removes it.
+//!
+//! **A helper without them** (every helper so far) answers "unknown method": the calls below say
+//! `None` and the room code keeps to the one controller PS4 Remote Play carries (join.rs
+//! `STREAM_SEAT`), one guest at a time. Whether a console's helper has them is asked once in a
+//! while (`vpad.status`, [`remember_pads`]) and read without a call by [`has_pads`]; only then do
+//! guests 2-4 get controllers of their own, as on a PS5.
+//!
+//! Not tested on a PS4 yet.
 
-use std::time::Duration;
+use std::collections::HashMap;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use anyhow::Result;
+use ps4upload_ava1::gen;
 use serde::{Deserialize, Serialize};
 
 /// The first and last player a guest can be (Player 1 is the host's Remote Play pad).
@@ -178,6 +188,30 @@ impl Default for PadState {
 }
 
 impl PadState {
+    /// The `vpad.state` body for `slot` owned by `token`.
+    pub fn body(&self, slot: u8, token: &str, seq: u32) -> serde_json::Value {
+        let mut v = serde_json::json!({
+            "slot": slot,
+            "token": token,
+            "seq": seq,
+            "buttons": self.buttons,
+            "lx": self.lx,
+            "ly": self.ly,
+            "rx": self.rx,
+            "ry": self.ry,
+            "l2": self.l2,
+            "r2": self.r2,
+        });
+        if !self.touch.is_empty() {
+            v["touch"] = serde_json::to_value(&self.touch).unwrap_or_default();
+        }
+        if let Some(m) = &self.motion {
+            v["gyro"] = serde_json::json!(m.gyro);
+            v["accel"] = serde_json::json!(m.accel);
+        }
+        v
+    }
+
     /// Nothing held, sticks centred, no finger, no motion.
     pub const NEUTRAL: PadState = PadState {
         buttons: 0,
@@ -201,7 +235,11 @@ pub struct StateItem {
     pub state: PadState,
 }
 
-impl StateItem {}
+impl StateItem {
+    pub fn body(&self) -> serde_json::Value {
+        self.state.body(self.slot, &self.token, self.seq)
+    }
+}
 
 /// The answer to `vpad.open`.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -298,7 +336,11 @@ pub struct SlotFailure {
     #[serde(default)]
     pub err: String,
     /// `vpad_failed`'s errno from the console's insert (a helper from 13.0.2 on).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "code_num_or_hex"
+    )]
     pub code: Option<i32>,
 }
 
@@ -339,7 +381,11 @@ pub struct Ack {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub err: Option<String>,
     /// With `err` `vpad_failed`: the errno the console answered.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "code_num_or_hex"
+    )]
     pub code: Option<i32>,
 }
 /// The answer to `vpad.output`: what the game asks of Player N's controller.
@@ -359,18 +405,89 @@ pub const ERR_BUSY: &str = "vpad_busy";
 /// The refusal `err` for a state the console would not put on a pad that is there.
 pub const ERR_FAILED: &str = "vpad_failed";
 
-/// [`open`] seated in `bind`'s user: never on a PS4.
-pub fn open_with(
-    _addr: &str,
-    _slot: u8,
-    _token: &str,
-    _user: Option<u32>,
-    _bind: Option<Bind>,
-) -> Result<Option<Opened>> {
-    Ok(None)
+// ------------------------------------------------------------------------- The helper's calls
+
+/// The deadline of one call: input that cannot get through in this long is not worth waiting for.
+pub const CALL_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// A helper answer the room code can act on: the call went through, or the helper has no such
+/// method (an older helper: `None` from the functions below), or it failed.
+#[derive(Debug)]
+pub struct CallError {
+    /// `ps4upload_ava1::client` reason (`unsupported`, `unreachable`, `refused`...).
+    pub reason: &'static str,
+    pub message: String,
 }
 
-/// The companion that seats guest pads: none on a PS4.
+impl std::fmt::Display for CallError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{} ({})", self.message, self.reason)
+    }
+}
+
+impl std::error::Error for CallError {}
+
+/// True when `e` is the helper saying it has no such method (an older helper).
+pub fn is_unsupported(e: &anyhow::Error) -> bool {
+    e.downcast_ref::<CallError>()
+        .is_some_and(|c| c.reason == ps4upload_ava1::client::UNSUPPORTED)
+}
+
+fn call(addr: &str, method: u16, body: &serde_json::Value) -> Result<Vec<u8>> {
+    let body = serde_json::to_vec(body)?;
+    match crate::room_rp::helper_call(addr, method, body, CALL_TIMEOUT) {
+        Some(Ok(b)) => Ok(b),
+        Some(Err(e)) => {
+            let f = ps4upload_ava1::classify(&e);
+            Err(CallError {
+                reason: f.reason,
+                message: f.message,
+            }
+            .into())
+        }
+        None => Err(CallError {
+            reason: ps4upload_ava1::client::UNREACHABLE,
+            message: "the engine has no helper connection".into(),
+        }
+        .into()),
+    }
+}
+
+/// A refusal that is an answer all the same: the PS4 helper answers `{"ok": false, "err": ..}`.
+fn answer<T: serde::de::DeserializeOwned>(r: Result<Vec<u8>>) -> Result<T> {
+    Ok(serde_json::from_slice(&r?)?)
+}
+
+fn supported<T>(r: Result<T>) -> Result<Option<T>> {
+    match r {
+        Ok(v) => Ok(Some(v)),
+        Err(e) if is_unsupported(&e) => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
+/// Opens (or keeps) Player `slot`'s pad for `token`, seated in `bind`'s user when given
+/// ([`Bind`]). `user` is not used on a PS4 (the console asks who uses a new pad). `None` from a
+/// helper without guest controllers.
+pub fn open_with(
+    addr: &str,
+    slot: u8,
+    token: &str,
+    _user: Option<u32>,
+    bind: Option<Bind>,
+) -> Result<Option<Opened>> {
+    let mut body = serde_json::json!({"slot": slot, "token": token});
+    if let Some(b) = bind {
+        body["bind_user"] = b.user.into();
+        if b.owner {
+            body["bind_owner"] = true.into();
+        }
+    }
+    supported(answer(call(addr, gen::METHOD_VPAD_OPEN, &body)))
+}
+
+/// The companion that seats guest pads in a user: the PS4 helper binds in `vpad.open` itself
+/// and has no companion to keep up.
 pub fn companion(_addr: &str) -> Result<Option<Companion>> {
     Ok(None)
 }
@@ -380,36 +497,135 @@ pub fn users(_addr: &str) -> Result<Vec<ConsoleUser>> {
     Ok(Vec::new())
 }
 
-/// Several slots' states: no slots on a PS4.
-pub fn states(_addr: &str, items: &[StateItem]) -> Result<Option<Ack>> {
-    if items.is_empty() {
-        return Ok(Some(Ack {
+/// One slot's state.
+pub fn state(addr: &str, item: &StateItem) -> Result<Option<Ack>> {
+    supported(answer(call(addr, gen::METHOD_VPAD_STATE, &item.body())))
+}
+
+/// Several slots' states in one call (one is sent as `vpad.state`).
+pub fn states(addr: &str, items: &[StateItem]) -> Result<Option<Ack>> {
+    match items {
+        [] => Ok(Some(Ack {
             ok: true,
             ..Default::default()
-        }));
+        })),
+        [one] => state(addr, one),
+        _ => {
+            let body =
+                serde_json::json!({"items": items.iter().map(StateItem::body).collect::<Vec<_>>()});
+            supported(answer(call(addr, gen::METHOD_VPAD_STATES, &body)))
+        }
     }
-    Ok(None)
 }
 
-/// Keeps a slot: no slots on a PS4.
-pub fn hb(_addr: &str, _slot: u8, _token: &str, _live: bool) -> Result<Option<Ack>> {
-    Ok(None)
+/// Keeps `slot` without changing its state; `live`: the guest is sending, so the helper's 400 ms
+/// rest is put off too.
+pub fn hb(addr: &str, slot: u8, token: &str, live: bool) -> Result<Option<Ack>> {
+    let mut body = serde_json::json!({"slot": slot, "token": token});
+    if live {
+        body["live"] = true.into();
+    }
+    supported(answer(call(addr, gen::METHOD_VPAD_HB, &body)))
 }
 
-/// Removes a slot's pad: nothing to remove on a PS4.
-pub fn close(_addr: &str, _slot: u8, _token: &str) -> Result<Option<Ack>> {
-    Ok(None)
+/// Removes `slot`'s pad.
+pub fn close(addr: &str, slot: u8, token: &str) -> Result<Option<Ack>> {
+    supported(answer(call(
+        addr,
+        gen::METHOD_VPAD_CLOSE,
+        &serde_json::json!({"slot": slot, "token": token}),
+    )))
 }
 
-/// A slot's rumble and light bar: no slots on a PS4.
-pub fn output(_addr: &str, _slot: u8) -> Result<Option<Output>> {
-    Ok(None)
+/// The rumble and light bar the game asks of `slot`.
+pub fn output(addr: &str, slot: u8) -> Result<Option<Output>> {
+    supported(answer(call(
+        addr,
+        gen::METHOD_VPAD_OUTPUT,
+        &serde_json::json!({ "slot": slot }),
+    )))
 }
 
-/// The helper's slots: none on a PS4.
-pub fn status(_addr: &str) -> Result<Option<serde_json::Value>> {
-    Ok(None)
+/// The helper's slots as it reports them; `None` from a helper without guest controllers.
+pub fn status(addr: &str) -> Result<Option<serde_json::Value>> {
+    supported(answer(call(
+        addr,
+        gen::METHOD_VPAD_STATUS,
+        &serde_json::json!({}),
+    )))
 }
+
+// ------------------------------------------------------------------------- Has it pads?
+
+/// How long an answer about a helper's guest controllers is trusted.
+pub const PADS_KNOWN_FOR: Duration = Duration::from_secs(60);
+
+/// What each console's helper said of guest controllers, and when (host key).
+static PADS: Mutex<Option<HashMap<String, (bool, Instant)>>> = Mutex::new(None);
+
+/// `console`'s helper has guest controllers, as last asked (no call: false until it said yes).
+pub fn has_pads(console: &str) -> bool {
+    PADS.lock()
+        .ok()
+        .and_then(|g| {
+            g.as_ref()?
+                .get(&crate::room_rp::host_key(console))
+                .map(|v| v.0)
+        })
+        .unwrap_or(false)
+}
+
+/// The answer is older than [`PADS_KNOWN_FOR`], or there is none.
+pub fn pads_due(console: &str) -> bool {
+    PADS.lock()
+        .ok()
+        .and_then(|g| {
+            g.as_ref()?
+                .get(&crate::room_rp::host_key(console))
+                .map(|v| v.1.elapsed() >= PADS_KNOWN_FOR)
+        })
+        .unwrap_or(true)
+}
+
+/// Remembers what `console`'s helper said (`vpad.status` answered: true; unknown method: false).
+pub fn remember_pads(console: &str, yes: bool) {
+    if let Ok(mut g) = PADS.lock() {
+        g.get_or_insert_with(HashMap::new)
+            .insert(crate::room_rp::host_key(console), (yes, Instant::now()));
+    }
+}
+
+/// The most players a room on `console` takes: three guest controllers when its helper has them,
+/// else the one the stream carries.
+pub fn guest_cap(console: &str) -> u8 {
+    if has_pads(console) {
+        LAST_SLOT - FIRST_SLOT + 1
+    } else {
+        1
+    }
+}
+
+/// The PS4 helper writes a console code as text (`"0x80020016"`), PS5Upload's as a number.
+fn code_num_or_hex<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<i32>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum C {
+        Num(i64),
+        Text(String),
+    }
+    Ok(Option::<C>::deserialize(d)?.and_then(|c| match c {
+        C::Num(n) => Some(n as i32),
+        C::Text(t) => {
+            let t = t.trim();
+            let v = match t.strip_prefix("0x").or_else(|| t.strip_prefix("0X")) {
+                Some(h) => i64::from_str_radix(h, 16).ok(),
+                None => t.parse::<i64>().ok(),
+            };
+            v.map(|n| n as i32)
+        }
+    }))
+}
+
 /// `vpad.states` counts what it applied, `vpad.state` says true or false.
 fn count_or_bool<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<u32>, D::Error> {
     #[derive(Deserialize)]
@@ -422,4 +638,70 @@ fn count_or_bool<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<u32>, 
         N::Count(c) => c,
         N::Flag(b) => u32::from(b),
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_helpers_answer_about_guest_controllers_is_kept_a_while() {
+        let c = "10.77.200.1";
+        assert!(pads_due(c), "never asked");
+        assert!(!has_pads(c));
+        assert_eq!(guest_cap(c), 1, "the session's one controller");
+        remember_pads(c, true);
+        assert!(has_pads("10.77.200.1:9295"), "the same console with a port");
+        assert!(!pads_due(c));
+        assert_eq!(guest_cap(c), 3, "Players 2-4");
+        remember_pads(c, false);
+        assert_eq!(guest_cap(c), 1);
+    }
+
+    #[test]
+    fn a_state_body_is_the_helpers_vpad_state() {
+        let st = PadState {
+            buttons: button::CROSS,
+            lx: 255,
+            ..PadState::NEUTRAL
+        };
+        let item = StateItem {
+            slot: 3,
+            token: "ab".into(),
+            seq: 7,
+            state: st,
+        };
+        assert_eq!(
+            item.body(),
+            serde_json::json!({"slot": 3, "token": "ab", "seq": 7, "buttons": button::CROSS,
+                "lx": 255, "ly": 128, "rx": 128, "ry": 128, "l2": 0, "r2": 0})
+        );
+    }
+
+    #[test]
+    fn the_ps4_helpers_answers_read_as_ps5_ones() {
+        // vpad_ps4.c writes a console code as hex text.
+        let a: Ack =
+            serde_json::from_str(r#"{"ok":false,"err":"vpad_failed","code":"0x80920005"}"#)
+                .unwrap();
+        assert_eq!(
+            (a.err.as_deref(), a.code),
+            (Some("vpad_failed"), Some(0x8092_0005u32 as i32))
+        );
+        let a: Ack = serde_json::from_str(r#"{"ok":true,"applied":true}"#).unwrap();
+        assert_eq!(a.applied, Some(1));
+        let a: Ack = serde_json::from_str(
+            r#"{"ok":true,"neutral":false,"has_user":null,"user":0,"made_for":0,"seen_ms":-1}"#,
+        )
+        .unwrap();
+        assert_eq!((a.has_user, a.seen_ms), (None, Some(-1)));
+        let o: Opened = serde_json::from_str(
+            r#"{"ok":true,"slot":2,"handle":459533,"user":0,"resumed":false,"bound":false,"bind_code":-1}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            (o.slot, o.handle, o.resumed, o.bound),
+            (2, 459533, Some(false), Some(false))
+        );
+    }
 }

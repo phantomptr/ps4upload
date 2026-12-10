@@ -3413,6 +3413,19 @@ const hi: Translations = {
   ps4_room_again_intro: "जिन्हें आपने पहले अंदर आने दिया था, वे एक दबाव में फिर से खेलने के लिए पूछ सकते हैं। हर बार फ़ैसला आपका ही है।",
   ps4_room_again_forget_title: "{name} को भूल जाएँ?",
   ps4_room_again_forget_body: "वे अब न तो फिर से खेलने के लिए पूछ पाएँगे, न आपके निमंत्रण पाएँगे। निमंत्रण लिंक से वे अब भी जुड़ सकते हैं।",
+  notif_new: "नया",
+  notif_open: "खोलें",
+  notif_report: "बग रिपोर्ट करें",
+  notif_remove: "हटाएँ",
+  notif_see_all_count: "सभी {count} देखें",
+  notif_helper_newer_title: "PS4 हेल्पर इस ऐप से नया है",
+  notif_keep_days: "सूचनाएँ इतने दिन रखें",
+  notif_keep_days_hint: "0 से {max} तक। पुरानी सूचनाएँ ऐप शुरू होने पर और हर 6 घंटे में हटती हैं। 0 सब रखता है।",
+  engine_restart: "इंजन फिर से शुरू करें",
+  engine_restart_failed: "इंजन शुरू नहीं हुआ: {error}",
+  engine_down_body_restart: "जब तक यह जवाब न दे, कुछ भी PS4 तक नहीं पहुँच सकता। इंजन फिर से शुरू करें दबाएँ। फिर भी जवाब न दे तो PS4Upload बंद करके फिर खोलें, और बार-बार हो तो GitHub या Discord पर हमें बताएँ।",
+  update_skipped_line: "आपने v{version} छोड़ दिया है।",
+  update_unskip: "फिर से दिखाएँ",
 };
 
 export default hi;

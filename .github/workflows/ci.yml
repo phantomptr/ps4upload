@@ -407,6 +407,56 @@ jobs:
       - name: Web build (bundles CHANGELOG.md)
         run: cd client && npm run build:vite
 
+  # Each test this change adds or changes, 20 runs (quiet, CPUs busy, slowed down), the helper's C
+  # self-tests under ASan + UBSan (scripts/stress-new-tests.mjs). A timing test that passed once
+  # on a fast machine fails here as FLAKY instead of failing other pull requests' gates later.
+  # Runs on every change; with no new or changed test it only lists that and stops. Sets up only
+  # the toolchains the tests need; each test set stops at 8 minutes (cut-off rounds are noted, not
+  # failed). The desktop app's tests (client/src-tauri) are left out: they need its system
+  # libraries, and the desktop job runs them.
+  stress-new-tests:
+    name: stress new and changed tests
+    needs: changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          # The commit and its first parent (for a pull request, the base): the diff the tests
+          # come from.
+          fetch-depth: 2
+          submodules: recursive
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+      - name: Which tests changed
+        id: plan
+        run: node scripts/stress-new-tests.mjs --base HEAD^1 --exclude client/src-tauri/ --list --github-output >> "$GITHUB_OUTPUT"
+      - name: Install clang, sanitizer runtimes and zlib (the inflate self-test links it)
+        if: steps.plan.outputs.c == 'true'
+        timeout-minutes: 20
+        run: bash scripts/ci-apt.sh clang libclang-rt-18-dev zlib1g-dev
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        if: steps.plan.outputs.rust == 'true'
+        with:
+          toolchain: 1.100.1 # rust-toolchain.toml
+      - name: Install cargo-nextest
+        if: steps.plan.outputs.rust == 'true'
+        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2
+        with:
+          tool: cargo-nextest
+      - name: Install client deps
+        if: steps.plan.outputs.vitest == 'true'
+        working-directory: client
+        run: npm ci --no-audit --no-fund --ignore-scripts
+      - name: Stress the new and changed tests
+        if: steps.plan.outputs.any == 'true'
+        env:
+          CC: clang
+          RUST_BACKTRACE: 1
+        run: node scripts/stress-new-tests.mjs --base HEAD^1 --exclude client/src-tauri/ --budget 480
+
   i18n:
     name: i18n coverage
     runs-on: ubuntu-24.04
@@ -437,11 +487,11 @@ jobs:
       - name: Every version file matches VERSION
         run: node scripts/update-version.js --check
       - name: Scripts' tests (release, CI, issue triage)
-        run: node --test scripts/*.test.mjs scripts/release/*.test.mjs .github/scripts/*.test.mjs
+        run: node --test scripts/*.test.mjs scripts/release/*.test.mjs scripts/stats/*.test.mjs .github/scripts/*.test.mjs
       - name: shellcheck
         run: |
           shellcheck scripts/release/*.sh
-          shellcheck -S warning scripts/*.sh
+          shellcheck -S warning scripts/*.sh scripts/stats/*.sh
       - name: The Linux launcher starts the app (shipped in the Linux zip)
         run: sh scripts/release/linux-launcher-selftest.sh
 
@@ -499,6 +549,7 @@ jobs:
       - desktop
       - docs
       - play-app
+      - stress-new-tests
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

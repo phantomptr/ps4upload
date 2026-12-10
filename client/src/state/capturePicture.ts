@@ -20,7 +20,7 @@ import {
 } from "../lib/capturePicture";
 import { trStatic } from "../lib/trStatic";
 import { log } from "./logs";
-import { pushNotification } from "./notifications";
+import { pushNotification } from "./streamNotices";
 import { setCaptureSound, useRemotePlayStore } from "./remotePlay";
 
 interface CaptureState {

@@ -2510,4 +2510,215 @@ mod tests {
         assert!(caps().iter().any(|c| c == "voice"));
         assert!(caps().iter().any(|c| c == "preview"));
     }
+
+    #[test]
+    fn a_card_carries_a_cover_code_only_for_a_public_room_with_the_setting_on() {
+        let pk = "A".repeat(44);
+        let game = Game {
+            title: "It Takes Two".into(),
+            id: "PPSA01234".into(),
+            picked: true,
+        };
+        let code = "AUmQpiLXZ4yXd2abdpmZKHKIiH6J6IiJ";
+        let public = RoomCfg {
+            visibility: Visibility::Public,
+            ..RoomCfg::default()
+        };
+        // On by default, and only where the list shows it.
+        assert!(RoomCfg::default().cover_art);
+        assert!(wants_art(&public));
+        assert!(!wants_art(&RoomCfg {
+            cover_art: false,
+            ..public.clone()
+        }));
+        assert!(!wants_art(&RoomCfg::default()));
+        // A card never has the field by itself (an engine without a cover sends none)…
+        let plain = ad(
+            &public,
+            "Sam",
+            "4F2A",
+            Some(&game),
+            1,
+            2,
+            false,
+            false,
+            &pk,
+            0,
+        )
+        .unwrap();
+        assert!(plain.get("art").is_none());
+        // …a code is put on a card with a game…
+        let mut with = plain.clone();
+        with_art(&mut with, code);
+        assert_eq!(with["art"], code);
+        assert!(ps4upload_hub::rooms::parse_card(&with, &[])
+            .unwrap()
+            .art
+            .is_some());
+        // …never on one without, and never something the hub would not take.
+        let mut none = ad(&public, "Sam", "4F2A", None, 1, 2, false, false, &pk, 0).unwrap();
+        with_art(&mut none, code);
+        assert!(none.get("art").is_none());
+        for bad in ["", "has space", "<b>", &"A".repeat(49)] {
+            let mut c = plain.clone();
+            with_art(&mut c, bad);
+            assert!(c.get("art").is_none(), "{bad}");
+        }
+        // A card at the hub's size limit stays without it.
+        let long = RoomCfg {
+            name: Some("名".repeat(32)),
+            ..public.clone()
+        };
+        let big_game = Game {
+            title: "漢".repeat(64),
+            id: "PPSA01234".into(),
+            picked: true,
+        };
+        let mut big = ad(
+            &long,
+            &"字".repeat(24),
+            "4F2A",
+            Some(&big_game),
+            1,
+            2,
+            true,
+            false,
+            &"A".repeat(100),
+            0,
+        )
+        .unwrap();
+        // Padded to just under the limit (unknown fields are ignored by the hub).
+        let room = AD_MAX_BYTES - big.to_string().len();
+        assert!(room > 20, "{room}");
+        big["x"] = "y".repeat(room - 20).into();
+        assert!(big.to_string().len() <= AD_MAX_BYTES);
+        with_art(&mut big, code);
+        assert!(big.get("art").is_none());
+        assert!(big.to_string().len() <= AD_MAX_BYTES);
+        // The setting is kept, each field on its own, and absent means on (a 13.0.7 file).
+        let off = RoomCfg {
+            cover_art: false,
+            ..RoomCfg::default()
+        };
+        assert_eq!(off.stored(), Some(json!({"cover_art": false})));
+        assert!(!RoomCfg::from_stored(off.stored().as_ref()).cover_art);
+        assert!(RoomCfg::from_stored(Some(&json!({"nearby": false}))).cover_art);
+        assert!(RoomCfg::from_stored(Some(&json!({"cover_art": "yes"}))).cover_art);
+        let old: RoomCfg = serde_json::from_value(json!({})).unwrap();
+        assert!(old.cover_art);
+    }
+
+    /// A card carries the fingerprint of the room's code, never the code; a Private room's
+    /// summary also what a knock needs, which the hub keeps for its lookup by code only.
+    #[test]
+    fn a_card_carries_the_codes_fingerprint_and_never_the_code() {
+        let pk = "A".repeat(87);
+        let ck = ps4upload_hub::rooms::code_key("K7M2QX");
+        {
+            let c = RoomCfg {
+                visibility: Visibility::Public,
+                ..RoomCfg::default()
+            };
+            let mut a = ad(&c, "Sam", "4F2A", None, 1, 2, true, false, &pk, 0).unwrap();
+            let before = a.clone();
+            with_code(&mut a, None, &pk, true, (0, 2));
+            assert_eq!(a, before, "no code out: nothing");
+            with_code(&mut a, Some("k7m-2qx"), &pk, true, (0, 2));
+            assert_eq!(a["ck"], ck);
+            assert!(!a.to_string().contains("K7M2QX"));
+            let k = ps4upload_hub::rooms::parse_card(&a, &[]).unwrap();
+            assert_eq!(k.ck.as_deref(), Some(ck.as_str()));
+        }
+        let c = RoomCfg::default();
+        let mut s = summary_ad(&c, None, 1, 2).unwrap();
+        with_code(&mut s, Some("K7M2QX"), &pk, true, (1, 2));
+        let mut keys: Vec<&str> = s.as_object().unwrap().keys().map(|k| k.as_str()).collect();
+        keys.sort_unstable();
+        assert_eq!(
+            keys,
+            ["ck", "game", "pk", "proto", "pw", "slots", "sum", "ver", "viewers"]
+        );
+        assert!(!s.to_string().contains("K7M2QX"));
+        let k = ps4upload_hub::rooms::parse_card(&s, &[]).unwrap();
+        assert_eq!(k.sum, ps4upload_hub::rooms::Summary::Only);
+        assert_eq!(k.ck.as_deref(), Some(ck.as_str()));
+        assert_eq!(
+            (k.pk.as_deref(), k.pw, k.viewers),
+            (Some(pk.as_str()), true, (1, 2))
+        );
+        assert!(k.name.is_empty() && k.host.is_empty() && k.tag.is_empty());
+        // Without a code the summary is as before.
+        let mut s = summary_ad(&c, None, 1, 2).unwrap();
+        with_code(&mut s, None, &pk, true, (1, 2));
+        assert!(s.get("pk").is_none() && s.get("ck").is_none());
+    }
+
+    /// A Private room's summary carries its game, players, protocol, version and time open, and
+    /// nothing a stranger could find the room or its host by.
+    #[test]
+    fn a_private_rooms_summary_carries_nothing_that_finds_the_room() {
+        let game = Game {
+            title: "Astro Bot".into(),
+            id: "PPSA05678".into(),
+            picked: false,
+        };
+        let c = RoomCfg {
+            name: Some("Secret den".into()),
+            lang: Some("de".into()),
+            region: Some("eu-east".into()),
+            ..RoomCfg::default()
+        };
+        assert_eq!(c.visibility, Visibility::Private);
+        let mut s = summary_ad(&c, Some(&game), 1, 2).unwrap();
+        with_open_time(&mut s, 3_700);
+        let mut keys: Vec<&str> = s.as_object().unwrap().keys().map(|k| k.as_str()).collect();
+        keys.sort_unstable();
+        assert_eq!(keys, ["game", "proto", "slots", "sum", "up_s", "ver"]);
+        assert_eq!(s["sum"], "only");
+        assert_eq!(s["slots"], json!([2, 2]), "the host and the one player");
+        assert_eq!(s["up_s"], 3_700);
+        assert_eq!(s["game"]["title"], "Astro Bot");
+        let text = s.to_string();
+        for bad in ["Secret den", "eu-east", "\"de\"", "pk", "host", "tag"] {
+            assert!(!text.contains(bad), "{bad} in {text}");
+        }
+        // The hub takes it as a summary and keeps none of the rest.
+        let k = ps4upload_hub::rooms::parse_card(&s, &[]).unwrap();
+        assert_eq!(k.sum, ps4upload_hub::rooms::Summary::Only);
+        // A week at most; none for a Friends or Public room.
+        let mut s = summary_ad(&c, None, 0, 2).unwrap();
+        with_open_time(&mut s, 30 * 86_400);
+        assert_eq!(s["up_s"], UP_MAX_S);
+        assert!(s["game"].is_null());
+        let c = RoomCfg {
+            visibility: Visibility::Public,
+            ..RoomCfg::default()
+        };
+        assert!(summary_ad(&c, None, 0, 2).is_none());
+    }
+
+    /// The card says the stream's codec: a PS4 streams H.264 only (room_rp.rs `live_video`), and
+    /// the card takes no other word than the hub keeps.
+    #[test]
+    fn the_card_says_the_streams_codec() {
+        let c = RoomCfg {
+            visibility: Visibility::Public,
+            ..RoomCfg::default()
+        };
+        let pk = "P".repeat(44);
+        let mut a = ad(&c, "Sam", "4F2A", None, 1, 2, false, false, &pk, 0).unwrap();
+        with_codec(&mut a, None);
+        assert!(a.get("codec").is_none(), "no session: nothing said");
+        with_codec(&mut a, Some("av1"));
+        assert!(a.get("codec").is_none(), "only h264 or hevc");
+        with_codec(&mut a, Some("h264"));
+        assert_eq!(a["codec"], "h264");
+        let parsed = ps4upload_hub::rooms::parse_card(&a, &[]).unwrap();
+        assert_eq!(parsed.codec, Some("h264"), "the hub keeps it");
+        with_codec(&mut a, Some("hevc"));
+        assert_eq!(a["codec"], "hevc");
+        // What a PS4 session says is always H.264.
+        with_codec(&mut a, Some("h264"));
+        assert_eq!(a["codec"], "h264");
+    }
 }

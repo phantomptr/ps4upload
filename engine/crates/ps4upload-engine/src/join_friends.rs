@@ -217,6 +217,16 @@ fn inbox_on(v: Option<&Value>, ours: Option<&str>) -> Option<(String, String)> {
     (room_ok && ours == Some(hub)).then(|| (room.to_string(), hub.to_string()))
 }
 
+/// Friend passes this engine keeps (tests).
+#[cfg(test)]
+pub(crate) fn count() -> usize {
+    let t = unix_now();
+    with_store(|s| {
+        s.prune(t);
+        s.friends.len()
+    })
+}
+
 /// A new pass for a guest the host just let in on `console`: the pass (for "joined"), or None
 /// (no randomness). A guest app that gives the same waiting room again replaces its old pass.
 /// Its id (what [`revoke`] takes) comes with it: `(id, pass)`.

@@ -3413,6 +3413,19 @@ const ru: Translations = {
   ps4_room_again_intro: "Те, кого вы уже впускали, могут одним нажатием попросить сыграть снова. Решаете каждый раз вы.",
   ps4_room_again_forget_title: "Забыть {name}?",
   ps4_room_again_forget_body: "Этот человек больше не сможет просить сыграть снова и получать ваши приглашения. Присоединиться по ссылке-приглашению он по-прежнему сможет.",
+  notif_new: "Новое",
+  notif_open: "Открыть",
+  notif_report: "Сообщить об ошибке",
+  notif_remove: "Убрать",
+  notif_see_all_count: "Показать все ({count})",
+  notif_helper_newer_title: "Помощник на PS4 новее этого приложения",
+  notif_keep_days: "Хранить уведомления (дней)",
+  notif_keep_days_hint: "От 0 до {max}. Более старые удаляются при запуске приложения и каждые 6 часов. 0 — хранить все.",
+  engine_restart: "Перезапустить движок",
+  engine_restart_failed: "Движок не запустился: {error}",
+  engine_down_body_restart: "Пока он не ответит, до PS4 ничего не дойдёт. Нажмите «Перезапустить движок». Если ответа всё нет, закройте PS4Upload и откройте снова, а если это повторяется, напишите нам на GitHub или в Discord.",
+  update_skipped_line: "Вы пропустили v{version}.",
+  update_unskip: "Предлагать снова",
 };
 
 export default ru;

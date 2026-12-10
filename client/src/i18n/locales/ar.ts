@@ -3413,6 +3413,19 @@ const ar: Translations = {
   ps4_room_again_intro: "يمكن لمن سمحت لهم بالدخول من قبل أن يطلبوا اللعب مرة أخرى بضغطة واحدة. ويبقى القرار لك في كل مرة.",
   ps4_room_again_forget_title: "هل تنسى {name}؟",
   ps4_room_again_forget_body: "لن يتمكنوا بعد الآن من طلب اللعب مرة أخرى أو تلقي دعواتك. ما زال بإمكانهم الانضمام عبر رابط دعوة.",
+  notif_new: "جديد",
+  notif_open: "فتح",
+  notif_report: "الإبلاغ عن خطأ",
+  notif_remove: "إزالة",
+  notif_see_all_count: "عرض الكل ({count})",
+  notif_helper_newer_title: "مساعد PS4 أحدث من هذا التطبيق",
+  notif_keep_days: "الاحتفاظ بالإشعارات لمدة (أيام)",
+  notif_keep_days_hint: "من 0 إلى {max}. تُزال الأقدم عند بدء التطبيق وكل 6 ساعات. القيمة 0 تحتفظ بها كلها.",
+  engine_restart: "إعادة تشغيل المحرك",
+  engine_restart_failed: "لم يبدأ المحرك: {error}",
+  engine_down_body_restart: "لا يمكن الوصول إلى PS4 حتى يستجيب. اضغط إعادة تشغيل المحرك. إن لم يستجب بعد، أغلق PS4Upload وافتحه مجددًا، وأخبرنا على GitHub أو Discord إن تكرر ذلك.",
+  update_skipped_line: "لقد تخطيت الإصدار v{version}.",
+  update_unskip: "اعرضه مجددًا",
 };
 
 export default ar;

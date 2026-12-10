@@ -39,7 +39,7 @@ import { DEFAULT_BUTTON_MAP, readButtonMap, remapPad, type ButtonMap } from "../
 import { comboToPs } from "../lib/psButton";
 import type { CodecPref } from "../lib/rpHdr";
 import { nextKeyboard, type RpKeyboardState } from "../lib/rpKeyboard";
-import { pushNotification } from "./notifications";
+import { pushNotification } from "./streamNotices";
 import { log } from "./logs";
 import { trStatic } from "../lib/trStatic";
 import { currentControls, rpControls } from "./gameControls";

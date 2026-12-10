@@ -21,7 +21,7 @@ name: publish
 # with them and is not a gate either. virus-scan scans each build's files with ClamAV as they are uploaded. create-release (names,
 # SHA256SUMS, a scan of anything virus-scan missed, notes from CHANGELOG.md, a signed build
 # provenance record per file) -> verify (every expected file is on the release, SHA256SUMS and the
-# provenance check out). A failed run asks rerun-failed.yml to re-run its failed jobs, up to twice.
+# provenance check out), and refresh-site deploys the website again (pages.yml). A failed run asks rerun-failed.yml to re-run its failed jobs, up to twice.
 # The list of files is scripts/release/expected-assets.sh.
 #
 # No paid signing. The Mac app is signed with the project's own self-made certificate when the
@@ -1388,6 +1388,27 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.create-release.outputs.tag }}
         run: scripts/release/verify-release.sh "$TAG" --deep
+
+  # The website's fallback copy of the releases (site/releases.json) and its iPhone source
+  # (site/altstore.json) are written when pages.yml deploys. The page itself reads the releases API
+  # live, so this only refreshes those copies at once instead of at the next daily deploy. A
+  # dispatch, not a `workflow_run` trigger in pages.yml: that never fires for a publish run that
+  # release-tag.yml dispatched with GITHUB_TOKEN. Never for a dry run (create-release skips).
+  refresh-site:
+    name: refresh-site
+    needs: create-release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Deploy the site from main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The release is out either way, and pages.yml runs daily: a refusal here is a warning.
+          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/pages.yml/dispatches" -f ref=main \
+            || echo "::warning::could not start pages.yml; run it by hand (gh workflow run pages.yml --ref main) or wait for the daily deploy"
 
   # A release should end up published. One job that fails on something passing (a GitHub 504, a
   # busy runner disk, a runner GitHub never handed over) stops the whole release, so a failed

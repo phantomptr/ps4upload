@@ -9,6 +9,7 @@ import { activityStats, STATS_DAYS } from "../lib/activityStats";
 import { logAction } from "../lib/appLog";
 import { formatBytes } from "../lib/format";
 import { useLangStore, useTr } from "../state/lang";
+import { formatDate } from "../lib/formatDate";
 
 export function StatsCard({ entries }: { entries: readonly ActivityEntry[] }) {
   const tr = useTr();
@@ -61,11 +62,7 @@ export function MissedSchedules() {
     void load();
   }, [load]);
   const dateText = (ms: number) => {
-    try {
-      return new Date(ms).toLocaleString(lang, { dateStyle: "medium", timeStyle: "short" });
-    } catch {
-      return new Date(ms).toLocaleString();
-    }
+    return formatDate(ms, "datetime", lang);
   };
   const act = async (id: string, what: string, job: () => Promise<void>) => {
     setBusy(id);

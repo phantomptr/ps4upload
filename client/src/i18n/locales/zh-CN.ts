@@ -3413,6 +3413,19 @@ const zhCN: Translations = {
   ps4_room_again_intro: "你以前放进来的人，按一下就能请求再一起玩。每次仍由你决定。",
   ps4_room_again_forget_title: "忘记 {name}？",
   ps4_room_again_forget_body: "对方将不能再请求一起玩，也收不到你的邀请。对方仍可以通过邀请链接加入。",
+  notif_new: "新",
+  notif_open: "打开",
+  notif_report: "报告问题",
+  notif_remove: "移除",
+  notif_see_all_count: "查看全部 {count} 条",
+  notif_helper_newer_title: "PS4 上的辅助程序比本应用新",
+  notif_keep_days: "通知保留天数",
+  notif_keep_days_hint: "0 到 {max}。更早的通知会在应用启动时和每 6 小时删除。0 表示全部保留。",
+  engine_restart: "重启引擎",
+  engine_restart_failed: "引擎未能启动：{error}",
+  engine_down_body_restart: "在它响应之前，什么都连不到 PS4。请按“重启引擎”。如果仍无响应，请关闭 PS4Upload 再重新打开；如果反复出现，请在 GitHub 或 Discord 告诉我们。",
+  update_skipped_line: "你已跳过 v{version}。",
+  update_unskip: "重新提示",
 };
 
 export default zhCN;

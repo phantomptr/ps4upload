@@ -59,7 +59,9 @@ Both are on the [Releases](https://github.com/phantomptr/ps4upload/releases) pag
 come without a phone file when that build failed; take the one from the release before it.
 
 On iPhone, AltStore and SideStore can also keep the app up to date: in **Sources**, press **+** and
-add `https://github.com/phantomptr/ps4upload/releases/latest/download/altstore.json`.
+add `https://ps4upload.phantomptr.com/altstore.json` (the same file as
+`https://github.com/phantomptr/ps4upload/releases/latest/download/altstore.json`, from the newest
+full release).
 
 If the app doesn't find your PS4 by itself, type the PS4's address on the Connection screen.
 
@@ -162,7 +164,8 @@ docker run -d --name ps4upload --network host --restart unless-stopped \
   `PS4UPLOAD_BASE_URL`, below that path). The server stays on, so the PS4 can install from your
   NAS with no computer running. A PS4 already inside `PS4UPLOAD_ALLOW_IP` can open Minion too.
 
-Not tested with a PS4 yet.
+More in [SELF_HOSTING.md](SELF_HOSTING.md) (settings, updating, building the image) and
+[REVERSE_PROXY.md](REVERSE_PROXY.md) (a name of your own, HTTPS, a path). Not tested with a PS4 yet.
 
 ## Use with an AI assistant (MCP)
 
@@ -200,7 +203,8 @@ If the engine isn't on port 19123, use its port instead. Keep these in mind:
 - Pass your PS4's address when you ask for something, or let the assistant find it on the network.
 - Paths for files to send are on the computer the engine runs on; every other path is on the PS4.
 
-The full list of tools and routes is in [API.md](API.md#ai-assistants-mcp). Tested with a stand-in
+Setup for each client, the stdio bridge and read-only mode are in [MCP.md](MCP.md); the full list
+of tools and routes is in [API.md](API.md#ai-assistants-mcp). Tested with a stand-in
 engine only: not tested with an assistant on a PS4 yet.
 
 ## Help and news

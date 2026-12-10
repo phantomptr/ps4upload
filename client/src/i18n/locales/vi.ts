@@ -3413,6 +3413,19 @@ const vi: Translations = {
   ps4_room_again_intro: "Những người bạn từng cho vào có thể xin chơi lại chỉ với một lần bấm. Mỗi lần vẫn do bạn quyết định.",
   ps4_room_again_forget_title: "Quên {name}?",
   ps4_room_again_forget_body: "Họ sẽ không thể xin chơi lại hay nhận lời mời của bạn nữa. Họ vẫn có thể tham gia bằng liên kết mời.",
+  notif_new: "Mới",
+  notif_open: "Mở",
+  notif_report: "Báo lỗi",
+  notif_remove: "Xóa",
+  notif_see_all_count: "Xem tất cả {count}",
+  notif_helper_newer_title: "Trình hỗ trợ trên PS4 mới hơn ứng dụng này",
+  notif_keep_days: "Giữ thông báo trong (ngày)",
+  notif_keep_days_hint: "Từ 0 đến {max}. Thông báo cũ hơn sẽ bị xóa khi mở ứng dụng và mỗi 6 giờ. 0 là giữ tất cả.",
+  engine_restart: "Khởi động lại engine",
+  engine_restart_failed: "Engine không khởi động: {error}",
+  engine_down_body_restart: "Không gì tới được PS4 cho đến khi nó phản hồi. Nhấn Khởi động lại engine. Nếu vẫn không phản hồi, hãy đóng PS4Upload rồi mở lại, và báo cho chúng tôi trên GitHub hoặc Discord nếu cứ lặp lại.",
+  update_skipped_line: "Bạn đã bỏ qua v{version}.",
+  update_unskip: "Đề xuất lại",
 };
 
 export default vi;

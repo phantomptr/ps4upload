@@ -299,6 +299,12 @@ impl TestGuest {
     }
 }
 
+/// Joins `room` on the hub at `hub_url` and connects to its host over WebRTC on loopback, with a
+/// "join" data channel. Returns once the channel is open.
+pub(crate) async fn connect_guest(hub_url: &str, room: &str) -> TestGuest {
+    connect_guest_on(hub_url, room, "join").await
+}
+
 /// [`connect_guest`] with a data channel labelled `label` ("pad": a phone, pad_link.rs).
 pub(crate) async fn connect_guest_on(hub_url: &str, room: &str, label: &str) -> TestGuest {
     connect_guest_with(hub_url, room, label, false).await
@@ -314,6 +320,23 @@ pub(crate) async fn connect_guest_with(
 ) -> TestGuest {
     let join = serde_json::json!({"v": 1, "t": "join", "room": room});
     connect_guest_join(hub_url, join, label, video, false, "127.0.0.1:0").await
+}
+
+/// [`connect_guest`] from an IPv6 address only (`[::1]`): the guest's one candidate is IPv6, as a
+/// home behind its provider's shared IPv4 (CGNAT) reaches the host. None when this machine has no
+/// IPv6 loopback (some CI containers).
+pub(crate) async fn connect_guest_v6(hub_url: &str, room: &str) -> Option<TestGuest> {
+    tokio::net::UdpSocket::bind("[::1]:0").await.ok()?;
+    let join = serde_json::json!({"v": 1, "t": "join", "room": room});
+    Some(connect_guest_join(hub_url, join, "join", false, false, "[::1]:0").await)
+}
+
+/// A home-network join signalled on the engine's own socket (`{"t":"join","lan":true}`,
+/// join_net/local_signal.rs): no room, a "join" channel, a video and an audio section when
+/// `video` (as the pages offer them).
+pub(crate) async fn connect_guest_lan(signal_url: &str, video: bool) -> TestGuest {
+    let join = serde_json::json!({"v": 1, "t": "join", "lan": true});
+    connect_guest_join(signal_url, join, "join", video, video, "127.0.0.1:0").await
 }
 
 async fn connect_guest_join(
@@ -735,4 +758,75 @@ async fn a_full_channel_holds_the_session_until_it_drains_or_closes() {
         .unwrap()
         .unwrap();
     assert!(r.is_err());
+}
+
+/// A page base the host chose: checked and put in one form, and every kind's link on it keeps
+/// each fragment parameter as on the website's pages.
+#[test]
+fn a_custom_page_base_and_its_links() {
+    use super::{page_base, Kind};
+    for (raw, want) in [
+        ("https://play.example.com", "https://play.example.com/"),
+        ("https://play.example.com/", "https://play.example.com/"),
+        (
+            " HTTPS://Play.Example.COM:443/ ",
+            "https://play.example.com/",
+        ),
+        (
+            "https://play.example.com:8443/ps4//",
+            "https://play.example.com:8443/ps4/",
+        ),
+        ("https://[2001:db8::1]/", "https://[2001:db8::1]/"),
+        ("http://localhost:8080", "http://localhost:8080/"),
+        ("http://127.0.0.1/pages", "http://127.0.0.1/pages/"),
+    ] {
+        assert_eq!(page_base(raw).as_deref(), Some(want), "{raw}");
+    }
+    for raw in [
+        "",
+        "play.example.com",
+        "http://play.example.com/",
+        "ws://play.example.com/",
+        "https://play.example.com/?x=1",
+        "https://play.example.com/#x",
+        "https://user@play.example.com/",
+        "https://play.example.com/a/../b",
+        "https://play.example.com/a b",
+        "https://play.example.com:0/",
+        "https://play.example.com:99999/",
+        "https://:443/",
+        "javascript:alert(1)",
+    ] {
+        assert_eq!(page_base(raw), None, "{raw}");
+    }
+    assert_eq!(
+        page_base(&format!("https://{}.com/", "a".repeat(200))),
+        None
+    );
+
+    let base = "https://play.example.com/ps4/";
+    for (kind, page) in [(Kind::Join, "join"), (Kind::Pad, "pad")] {
+        assert_eq!(kind.page_on(base), format!("{base}{page}/"));
+        assert_eq!(
+            super::link_on(
+                &kind.page_on(base),
+                "R",
+                "K",
+                "AA:BB",
+                "play.example.com",
+                Some("http://192.168.1.10:19123/join"),
+                Some("http://100.101.2.3:19123/join"),
+            ),
+            format!(
+                "https://play.example.com/ps4/{page}/#room=R&k=K&fp=AA:BB&hub=play.example.com\
+                 &lan=http%3A%2F%2F192.168.1.10%3A19123%2Fjoin\
+                 &ts=http%3A%2F%2F100.101.2.3%3A19123%2Fjoin"
+            )
+        );
+        // The default base is PS4Upload's website.
+        assert_eq!(
+            kind.page_on(super::DEFAULT_PAGE_BASE),
+            format!("https://ps4upload.phantomptr.com/{page}/")
+        );
+    }
 }

@@ -47,6 +47,7 @@ import { formatBytes, percent } from "../lib/format";
 import { errorWords, setStopper, useActivity } from "../state/activity";
 import { useLangStore, useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
+import { formatDate } from "../lib/formatDate";
 
 const selectClass =
   "min-h-9 rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-2 text-sm";
@@ -140,11 +141,7 @@ function Gallery({ addr }: { addr: string }) {
 
   const dateFmt = (mtime: number) => {
     if (!mtime) return "";
-    try {
-      return new Date(mtime * 1000).toLocaleString(lang, { dateStyle: "medium", timeStyle: "short" });
-    } catch {
-      return new Date(mtime * 1000).toLocaleString();
-    }
+    return formatDate(mtime * 1000, "datetime", lang);
   };
 
   // ------------------------------------------------------------ download

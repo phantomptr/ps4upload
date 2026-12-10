@@ -3420,6 +3420,19 @@ const en: Translations = {
   ps4_room_again_intro: "People you let in before can ask to play again with one press. You still decide each time.",
   ps4_room_again_forget_title: "Forget {name}?",
   ps4_room_again_forget_body: "They can't ask to play again or get your invites any more. They can still join with an invite link.",
+  notif_new: "New",
+  notif_open: "Open",
+  notif_report: "Report a bug",
+  notif_remove: "Remove",
+  notif_see_all_count: "See all {count}",
+  notif_helper_newer_title: "The PS4 helper is newer than this app",
+  notif_keep_days: "Keep notifications for (days)",
+  notif_keep_days_hint: "From 0 to {max}. Older ones are removed when the app starts and every 6 hours. 0 keeps them all.",
+  engine_restart: "Restart engine",
+  engine_restart_failed: "The engine did not start: {error}",
+  engine_down_body_restart: "Nothing can reach the PS4 until it answers. Press Restart engine. If it still does not answer, close PS4Upload and open it again, and tell us on GitHub or Discord if this keeps happening.",
+  update_skipped_line: "You skipped v{version}.",
+  update_unskip: "Offer it again",
 };
 
 export default en;
