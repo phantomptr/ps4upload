@@ -694,20 +694,13 @@ pub async fn restore(State(st): State<AppState>, Json(b): Json<RestoreBody>) -> 
     }
     // The PS4's saves as they are now, so the restore can be undone.
     let stamp = chrono_like_stamp();
-    let title_dir = st
+    let safety = st
         .data_dir
         .clone()
         .unwrap_or_else(std::env::temp_dir)
         .join("save-backups")
-        .join(&tid);
-    // A second restore in the same second gets its own folder instead of failing on the first's.
-    let mut safety = title_dir.join(format!("{stamp}-before-restore"));
-    for k in 2..100 {
-        if safety.symlink_metadata().is_err() {
-            break;
-        }
-        safety = title_dir.join(format!("{stamp}-before-restore-{k}"));
-    }
+        .join(&tid)
+        .join(format!("{stamp}-before-restore"));
     if let Err((code, reason, msg)) = backup_titles(&c, &addr, &tid, &now, &safety, &stamp).await {
         return api_err(
             code,

@@ -2892,7 +2892,7 @@ async fn a_save_backup_keeps_only_what_it_read_and_restores_only_its_own_game() 
 async fn a_restore_that_fails_half_way_leaves_no_mixed_save() {
     use std::os::unix::fs::PermissionsExt;
     let node = TestNode::start().await;
-    let save = "/user/home/10c8cf6e/savedata/CUSA00001";
+    let save = "/user/home/10c8cf6e/savedata/CUSA00777";
     let put = |image: Vec<u8>, key: Vec<u8>| {
         node.put(&format!("{save}/sdimg_SAVE0"), image);
         node.put(&format!("{save}/SAVE0.bin"), key);
@@ -2912,7 +2912,7 @@ async fn a_restore_that_fails_half_way_leaves_no_mixed_save() {
         a,
         "POST",
         "/api/ps4/saves/backup",
-        &body(json!({"addr": "127.0.0.1", "title_id": "CUSA00001", "dest": dest})),
+        &body(json!({"addr": "127.0.0.1", "title_id": "CUSA00777", "dest": dest})),
     )
     .await;
     assert_eq!(code, 200, "{v}");
@@ -2930,7 +2930,7 @@ async fn a_restore_that_fails_half_way_leaves_no_mixed_save() {
             a,
             "POST",
             "/api/ps4/saves/restore",
-            &body(json!({"addr": "127.0.0.1", "title_id": "CUSA00001", "folder": folder})),
+            &body(json!({"addr": "127.0.0.1", "title_id": "CUSA00777", "folder": folder})),
         )
         .await;
         assert_eq!(code, 200, "{v}");
@@ -2972,7 +2972,9 @@ async fn a_restore_that_fails_half_way_leaves_no_mixed_save() {
     wait_for(a, &ids[1], |t| t["state"] == "done").await;
     assert_eq!(on_ps4(), (data(3000), data(96)));
 
-    // The image arrives and the key cannot be read: the PS4's own image goes back.
+    // The image arrives and the key cannot be read: the PS4's own image goes back. (A safety
+    // backup is named by the second: the next restore is in another one.)
+    tokio::time::sleep(Duration::from_millis(1100)).await;
     put(own_image.clone(), own_key.clone());
     unreadable("SAVE0.bin", true);
     let ids = restore().await;
