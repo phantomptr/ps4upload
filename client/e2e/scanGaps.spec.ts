@@ -154,3 +154,35 @@ test("a game's page leads to its saves, named by user and with their last backup
   await expect(page.getByText("Not backed up yet")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test("an undo of a user's activation that fails says so, and it stays", async ({ page }) => {
+  await seedConsole(page);
+  await mockEngine(page, (path) => {
+    if (path === "/api/ps4/users/backups")
+      return { body: { backups: [{ name: "1-slot1.json", taken_unix_ms: 1765000000000, slot: 1, user: "Player", account_id_written: "0123456789abcdef", before: { account_id: null } }] } };
+    if (path === "/api/ps4/users/restore") return { status: 500, body: { error: "something broke", reason: "internal" } };
+    return undefined;
+  });
+  await openScreen(page, "/users", "Users");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Undo" }).click();
+  const why = page.getByText("The app's engine ran into a problem.");
+  await expect(why).toBeVisible();
+  await page.waitForTimeout(500);
+  await expect(why).toBeVisible();
+});
+
+test("the web UI over plain http says why Play has no picture, and Copy works", async ({ page }) => {
+  await seedConsole(page);
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "isSecureContext", { value: false });
+    Object.defineProperty(Navigator.prototype, "clipboard", { value: undefined, configurable: true });
+    document.addEventListener("copy", () => ((window as unknown as { copied: string }).copied = String(document.getSelection() || (document.activeElement as HTMLTextAreaElement)?.value)));
+  });
+  await mockEngine(page, (path) => (path === "/api/ps4/rp/status" ? { body: { registered: true, nickname: "x", session: "idle" } } : undefined));
+  await openScreen(page, "/play", "Play");
+  await expect(page.getByTestId("rp-insecure-page")).toContainText("PS4UPLOAD_HTTPS=1");
+  await openScreen(page, "/users", "Users");
+  await page.evaluate(() => navigator.clipboard.writeText("hello"));
+  expect(await page.evaluate(() => (window as unknown as { copied: string }).copied)).toBe("hello");
+});

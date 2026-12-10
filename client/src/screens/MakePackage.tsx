@@ -4,9 +4,9 @@
 // background; Activity follows the build with Stop (state/packageBuilds.ts).
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import clsx from "clsx";
-import { FolderOpen, FolderSearch, Loader2, PackageOpen, Square, X } from "lucide-react";
+import { FolderOpen, FolderSearch, Loader2, PackageOpen, PackagePlus, Square, X } from "lucide-react";
 import {
   EngineError,
   cancelPackageBuild,
@@ -21,6 +21,7 @@ import { BrowseEngine, type BrowseKind } from "../components/BrowseEngine";
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
 import { ProgressBar } from "../components/ProgressBar";
+import { useOpenedPackages } from "../layout/OpenedWithApp";
 import { logAction } from "../lib/appLog";
 import { isDesktopApp, pickFolder, pickPackages, canShowInFolder, showInFolder } from "../lib/desktop";
 import { errorText, withDetails } from "../lib/errorText";
@@ -74,7 +75,11 @@ function Maker() {
   const seq = useRef(0);
 
   // A link from Library fills the fields again when it changes.
+  const linked = useRef(params);
   useEffect(() => {
+    // Not the same link again: this screen is kept, and what was typed since stays.
+    if (linked.current === params) return;
+    linked.current = params;
     const s = params.get("source");
     const u = params.get("update");
     if (s !== null) setSource(s);
@@ -483,6 +488,12 @@ function BuildCard({ build: b, onStop }: { build: PackageBuild; onStop: () => vo
   const tr = useTr();
   const label = b.title ? `${b.title}${b.version ? ` ${b.version}` : ""}` : (b.output.split(/[\\/]/).pop() ?? "");
   const pct = Math.round(b.progress * 100);
+  const navigate = useNavigate();
+  // Install's own checks first, as for a package picked there.
+  const install = () => {
+    useOpenedPackages.setState((s) => ({ packages: s.packages.includes(b.output) ? s.packages : [...s.packages, b.output] }));
+    void navigate("/install");
+  };
   return (
     <Card
       title={tr("mkpkg_build_title")}
@@ -513,6 +524,12 @@ function BuildCard({ build: b, onStop }: { build: PackageBuild; onStop: () => vo
               {tr("mkpkg_done", { path: b.output, size: formatBytes(b.size ?? 0) })}
             </p>
             <p className="text-[var(--color-muted)]">{tr("mkpkg_install_hint")}</p>
+            <div>
+              <Button variant="primary" onClick={install}>
+                <PackagePlus className="h-4 w-4" aria-hidden />
+                {tr("library_install")}
+              </Button>
+            </div>
             {canShowInFolder() && (
               <div>
                 <Button onClick={() => void showInFolder(b.output).catch(() => undefined)}>

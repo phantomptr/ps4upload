@@ -37,7 +37,7 @@ export function HwInfoCard({ addr, enabled }: { addr: string; enabled: boolean }
         {rows.map(([k, v]) => (
           <div key={k} className="contents">
             <dt className="text-[var(--color-muted)]">{k}</dt>
-            <dd dir="ltr" className="text-start">
+            <dd dir="ltr">
               {v}
             </dd>
           </div>

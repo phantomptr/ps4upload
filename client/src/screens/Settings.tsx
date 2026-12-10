@@ -399,7 +399,7 @@ function AboutCard() {
     <Card title={tr("about")}>
       <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
         <dt className="text-[var(--color-muted)]">{tr("app_version")}</dt>
-        <dd dir="ltr" className="text-start font-mono">
+        <dd dir="ltr" className="font-mono">
           {__APP_VERSION__}
         </dd>
         <dt className="text-[var(--color-muted)]">{tr("engine_version")}</dt>

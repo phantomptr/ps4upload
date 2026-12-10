@@ -580,7 +580,7 @@ export function PropertiesDialog({
         {entry.kind === "file" && (
           <>
             <dt className="text-[var(--color-muted)]">{tr("files_col_size")}</dt>
-            <dd dir="ltr" className="text-start">{formatBytes(entry.size)}</dd>
+            <dd dir="ltr">{formatBytes(entry.size)}</dd>
           </>
         )}
         {entry.kind === "dir" && addr && (
