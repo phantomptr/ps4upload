@@ -33,11 +33,15 @@ fn serve() -> i32 {
     // Started by the app with PS4UPLOAD_PARENT_WATCH=1: exit when the app closes our input, so a
     // crashed app never leaves an engine behind holding the port.
     if std::env::var("PS4UPLOAD_PARENT_WATCH").as_deref() == Ok("1") {
-        std::thread::spawn(|| {
+        let handle = rt.handle().clone();
+        std::thread::spawn(move || {
             let mut sink = [0u8; 256];
             let mut stdin = std::io::stdin();
             while matches!(std::io::Read::read(&mut stdin, &mut sink), Ok(n) if n > 0) {}
             eprintln!("[ps4upload-engine] the app closed our input: exiting");
+            // Closing the app with a room open: its port on the router is closed first (the app
+            // waits two seconds for this exit; what does not make it is closed at the next start).
+            handle.block_on(ps4upload_engine::stopping());
             std::process::exit(0);
         });
     }
@@ -97,8 +101,17 @@ fn serve() -> i32 {
                     1
                 }
             },
-            _ = tokio::signal::ctrl_c() => 0,
-            _ = terminated() => 0,
+            // (The ports open on the router are closed before the engine goes: the server's own
+            // last lines never ran here, so a room open at Ctrl-C or `docker stop` left its port
+            // on the router.)
+            _ = tokio::signal::ctrl_c() => {
+                ps4upload_engine::stopping().await;
+                0
+            }
+            _ = terminated() => {
+                ps4upload_engine::stopping().await;
+                0
+            }
         }
     })
 }

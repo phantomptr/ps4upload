@@ -6,7 +6,10 @@
 //! joins through its own engine (bridge.rs) for as long as that join lasts, so one open side is
 //! enough. Only ever for the engine's own UDP port, with a lease ([`LEASE`]) renewed at half of
 //! it, and taken off the router when the room or the join ends ([`keep`]) and when the engine
-//! stops ([`release_all`]).
+//! stops ([`release_all`]). An engine that was killed (the app closed, a crash, the power) cannot
+//! do that: while a port is on the router a note of it is in the data folder ([`Left`]), and the
+//! next start takes off what the note names ([`sweep_left`]). Until then a leased port closes by
+//! itself within the hour; one on a router that only knows permanent ports stays.
 //!
 //! IPv6 has no port to map (a public address is the same inside and out), but a home router's
 //! firewall drops what nobody inside asked for. Where the router speaks PCP it is asked to let
@@ -233,6 +236,134 @@ async fn pmp(local: SocketAddr) -> Option<Mapping> {
         external: SocketAddr::new(ext_ip, m.external_port().get()),
         via: Via::Pmp(Box::new(m)),
     })
+}
+
+/// A port this engine has on the router now, as the data folder keeps it for the next start.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+struct Left {
+    /// This computer's address and port the router sends to.
+    local: SocketAddr,
+    /// The router has no lease for it: it stays until it is taken off.
+    permanent: bool,
+    /// Unix seconds when it was made or last noted.
+    at: u64,
+}
+
+const LEFT_FILE: &str = "together-router-port.json";
+
+/// The sweep of an earlier run's port and a keeper's first mapping, one after the other: the
+/// sweep maps that port again to take it off, which must not be a new room's own mapping.
+static ROUTER: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+#[cfg(test)]
+static TEST_LEFT: std::sync::Mutex<Option<std::path::PathBuf>> = std::sync::Mutex::new(None);
+
+fn left_path() -> Option<std::path::PathBuf> {
+    #[cfg(test)]
+    {
+        TEST_LEFT.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+    #[cfg(not(test))]
+    {
+        crate::join_room::data_path(LEFT_FILE)
+    }
+}
+
+fn unix_now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
+/// `m` is on the router: noted for the next start, should this run end without taking it off.
+fn note_mapped(m: &Mapping) {
+    let Some(path) = left_path() else { return };
+    let left = Left {
+        local: m.local,
+        permanent: matches!(m.via, Via::Upnp { lease: 0, .. }),
+        at: unix_now(),
+    };
+    let Ok(bytes) = serde_json::to_vec(&left) else {
+        return;
+    };
+    let tmp = path.with_extension("json.tmp");
+    if std::fs::write(&tmp, bytes).is_ok() {
+        let _ = std::fs::rename(&tmp, &path);
+    }
+}
+
+/// Nothing of this engine's is on the router any more.
+fn note_removed() {
+    if let Some(path) = left_path() {
+        let _ = std::fs::remove_file(path);
+    }
+}
+
+/// At the engine's start: a port an earlier run left on the router (it was killed with a room
+/// open) is taken off now. Only when its note names an address this computer still has, so the
+/// router's entry is this computer's own; the router is asked for that same port again (it answers
+/// for the computer that holds it) and then to remove it. A leased port whose hour has passed is
+/// gone by itself. One that cannot be taken off (the address changed, the router does not answer)
+/// is said in the log when it is permanent.
+pub(crate) async fn sweep_left() {
+    let mine = |ip: IpAddr| {
+        if_addrs::get_if_addrs()
+            .unwrap_or_default()
+            .iter()
+            .any(|i| i.ip() == ip)
+    };
+    sweep_left_with(&Search::default(), mine).await;
+}
+
+async fn sweep_left_with(search: &Search, mine: impl Fn(IpAddr) -> bool) {
+    let _one = ROUTER.lock().await;
+    let Some(path) = left_path() else { return };
+    let Some(left) = std::fs::read(&path)
+        .ok()
+        .and_then(|b| serde_json::from_slice::<Left>(&b).ok())
+    else {
+        // Nothing left, or a note that cannot be read: nothing to go by.
+        let _ = std::fs::remove_file(&path);
+        return;
+    };
+    // A room of this run has the router now: the note is its own.
+    if ACTIVE.load(Ordering::SeqCst) > 0 {
+        return;
+    }
+    let port = left.local.port();
+    if !left.permanent && unix_now().saturating_sub(left.at) > LEASE.as_secs() {
+        note_removed();
+        return;
+    }
+    if !mine(left.local.ip()) {
+        if left.permanent {
+            crate::log_at!(
+                Warn,
+                "together",
+                "join: an earlier run left UDP port {port} open on the router and this computer's address has changed since, so it cannot be closed from here: remove it in the router's settings (it is named {DESCRIPTION})"
+            );
+        }
+        note_removed();
+        return;
+    }
+    match map(left.local, search).await {
+        Some(m) => {
+            remove(m).await;
+            note_removed();
+            crate::log_at!(
+                Info,
+                "together",
+                "join: UDP port {port}, left open on the router by an earlier run, is closed"
+            );
+        }
+        // The router does not answer now: tried again at the next start (a lease runs out).
+        None if left.permanent => crate::log_at!(
+            Warn,
+            "together",
+            "join: an earlier run left UDP port {port} open on the router, and the router did not answer: it is tried again at the next start"
+        ),
+        None => {}
+    }
 }
 
 /// Renews the lease (a permanent UPnP one needs nothing). False when the router no longer takes
@@ -557,9 +688,17 @@ pub(crate) async fn keep(
         local: m.local,
         how: m.how(),
     };
-    let mut m = match v4 {
-        Some(a) => map(a, &search).await,
-        None => None,
+    let mut m = {
+        // After the sweep of an earlier run's port, if one runs now ([`sweep_left`]).
+        let _one = ROUTER.lock().await;
+        let m = match v4 {
+            Some(a) => map(a, &search).await,
+            None => None,
+        };
+        if let Some(mm) = &m {
+            note_mapped(mm);
+        }
+        m
     };
     on(Change::Asked);
     if let Some(mm) = &m {
@@ -596,6 +735,7 @@ pub(crate) async fn keep(
                             m = map(a, &search).await;
                         }
                         if let Some(mm) = &m {
+                            note_mapped(mm);
                             on(told(mm));
                         }
                     }
@@ -622,6 +762,10 @@ pub(crate) async fn keep(
     }
     if let Some(mm) = m {
         remove(mm).await;
+        // (Another keeper for the same port, a guest's join beside the host's room, has its own.)
+        if ACTIVE.load(Ordering::SeqCst) <= 1 {
+            note_removed();
+        }
     }
     for h in holes {
         let _ = tokio::time::timeout(BUDGET, h.try_drop()).await;
@@ -922,6 +1066,97 @@ pub(crate) mod tests {
             "{:?}",
             igd.calls()
         );
+    }
+
+    /// An engine killed with a room open leaves its port on the router. The note in the data
+    /// folder lets the next start take it off; nothing is touched without a note, for an address
+    /// this computer no longer has, or while a room of this run has the router.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_port_left_by_a_killed_engine_is_closed_at_the_next_start() {
+        let _turn = crate::join_net::rtc::ROUTER_TURN.lock().await;
+        let dir = std::env::temp_dir().join(format!("ps4upload-nat-left-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let note = dir.join(LEFT_FILE);
+        *TEST_LEFT.lock().unwrap() = Some(note.clone());
+        let igd = FakeIgd::start("198.51.100.7").await;
+        let s = Search {
+            ssdp: igd.ssdp,
+            pmp: false,
+        };
+        let local: SocketAddr = "127.0.0.1:41238".parse().unwrap();
+
+        // A room maps the port: the note is there while it is on the router.
+        let (want, rx) = tokio::sync::watch::channel(true);
+        let task = tokio::spawn(keep(Some(local), Vec::new(), s.clone(), rx, |_| {}));
+        for _ in 0..(BUDGET.as_millis() / 10 + 200) {
+            if note.exists() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        let left: Left = serde_json::from_slice(&std::fs::read(&note).unwrap()).unwrap();
+        assert_eq!((left.local, left.permanent), (local, false));
+        // While that room has the router, a sweep leaves its port alone.
+        let before = igd.calls().len();
+        sweep_left_with(&s, |_| true).await;
+        assert_eq!(igd.calls().len(), before, "{:?}", igd.calls());
+        assert!(note.exists());
+        // The room closes: the port goes and the note with it.
+        drop(want);
+        tokio::time::timeout(Duration::from_secs(5), task)
+            .await
+            .expect("the keeper ends")
+            .unwrap();
+        assert!(!note.exists());
+
+        // The engine was killed instead: the note stayed. The next start closes the port.
+        let killed = |permanent: bool, at: u64| {
+            let l = Left {
+                local,
+                permanent,
+                at,
+            };
+            std::fs::write(&note, serde_json::to_vec(&l).unwrap()).unwrap();
+        };
+        killed(false, unix_now());
+        let before = igd.calls().len();
+        sweep_left_with(&s, |_| true).await;
+        assert_eq!(
+            igd.calls()[before..].last().map(String::as_str),
+            Some("delete UDP 41238"),
+            "{:?}",
+            igd.calls()
+        );
+        assert!(!note.exists());
+
+        // Not for an address this computer no longer has (the entry may be another device's now),
+        // nor a lease that ran out by itself: the router is not asked, the note goes.
+        for (permanent, at, mine) in [(true, unix_now(), false), (false, 1, true)] {
+            killed(permanent, at);
+            let before = igd.calls().len();
+            sweep_left_with(&s, |_| mine).await;
+            assert_eq!(igd.calls().len(), before, "{:?}", igd.calls());
+            assert!(!note.exists());
+        }
+        // A permanent one whose router does not answer is kept for the next start.
+        killed(true, 1);
+        let quiet = tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        let nobody = Search {
+            ssdp: quiet.local_addr().unwrap(),
+            pmp: false,
+        };
+        sweep_left_with(&nobody, |_| true).await;
+        assert!(note.exists());
+        sweep_left_with(&s, |_| true).await;
+        assert!(!note.exists());
+        // No note: nothing is asked of the router.
+        let before = igd.calls().len();
+        sweep_left_with(&s, |_| true).await;
+        assert_eq!(igd.calls().len(), before);
+
+        *TEST_LEFT.lock().unwrap() = None;
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[tokio::test]

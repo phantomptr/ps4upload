@@ -1073,6 +1073,8 @@ pub async fn serve_with(
     }
     // Play Together's saved settings (join.rs).
     join::load_invites();
+    // A port an earlier run left open on the router (it was killed with a room open).
+    tokio::spawn(join_net::nat::sweep_left());
     // What an earlier run left of its shares (share/mod.rs).
     share::sweep_left_shares();
     // PS4Upload Play: the engine's state for its channel's own work…
@@ -1106,8 +1108,16 @@ pub async fn serve_with(
     )
     .await;
     // The router ports Play Together opened for internet guests go back (join_net/nat.rs).
-    join_net::nat::release_all().await;
+    stopping().await;
     served
+}
+
+/// The engine is asked to stop (Ctrl-C, `docker stop`): what it holds outside this computer is
+/// given back first, the router ports Play Together opened for internet guests (join_net/nat.rs).
+/// The caller of [`serve_with`] awaits it before the runtime ends: a signal ends `serve_with`
+/// where it stands, so nothing after its last line would run.
+pub async fn stopping() {
+    join_net::nat::release_all().await;
 }
 
 /// The whole service: the API ([`router`]), the app's own pages with the `webui` feature, both
