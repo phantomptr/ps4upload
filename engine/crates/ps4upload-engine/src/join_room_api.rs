@@ -214,6 +214,10 @@ pub struct RoomBody {
     /// A region, "hidden", or "" (from the time zone).
     #[serde(default)]
     region: Option<String>,
+    /// The host's own region as the app worked it out (a region; "" forgets it): the card says
+    /// it while `region` is unset.
+    #[serde(default)]
+    region_auto: Option<String>,
     #[serde(default)]
     nearby: Option<bool>,
     #[serde(default)]
@@ -357,6 +361,13 @@ fn apply_room_checked(b: &RoomBody) -> Result<(), Response> {
             _ => return Err(bad(StatusCode::BAD_REQUEST, "bad")),
         };
     }
+    if let Some(r) = &b.region_auto {
+        room.region_auto = match r.as_str() {
+            "" => None,
+            r if jr::REGIONS.contains(&r) => Some(r.to_string()),
+            _ => return Err(bad(StatusCode::BAD_REQUEST, "bad")),
+        };
+    }
     if let Some(n) = b.nearby {
         room.nearby = n;
     }
@@ -485,6 +496,7 @@ pub(crate) fn room_view(p: &Party, now: Instant) -> serde_json::Value {
         "watchers": p.viewers_max(),
         "lang": cfg.lang,
         "region": cfg.region,
+        "region_auto": cfg.region_auto,
         "nearby": cfg.nearby,
         "preview_shows": cfg.preview,
         "cover_art": cfg.cover_art,
@@ -534,6 +546,7 @@ pub(crate) fn saved_view(s: &Settings, cap: u8) -> serde_json::Value {
         "watchers": cfg.viewers.min(jr::VIEWERS_MAX),
         "lang": cfg.lang,
         "region": cfg.region,
+        "region_auto": cfg.region_auto,
         "nearby": cfg.nearby,
         "preview_shows": cfg.preview,
         "cover_art": cfg.cover_art,

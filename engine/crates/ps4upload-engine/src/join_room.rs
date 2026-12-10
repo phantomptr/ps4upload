@@ -234,6 +234,10 @@ pub(crate) struct RoomCfg {
     /// One of [`REGIONS`], "hidden", or None (from the time zone; only sent for Friends/Public).
     #[serde(default)]
     pub region: Option<String>,
+    /// The host's own region as the app worked it out (one of [`REGIONS`]): what the card says
+    /// while `region` is unset, so the hub does not have to place the host by country alone.
+    #[serde(default)]
+    pub region_auto: Option<String>,
     /// Show on this network (Nearby asks).
     #[serde(default = "yes")]
     pub nearby: bool,
@@ -264,6 +268,7 @@ impl Default for RoomCfg {
             viewers: VIEWERS_DEFAULT,
             lang: None,
             region: None,
+            region_auto: None,
             nearby: true,
             preview: PreviewShows::default(),
             cover_art: true,
@@ -346,6 +351,7 @@ impl RoomCfg {
         }
         c.lang = f::<String>(o, "lang").filter(|l| LANGS.contains(&l.as_str()));
         c.region = f::<String>(o, "region").filter(|r| region_ok(r));
+        c.region_auto = f::<String>(o, "region_auto").filter(|r| REGIONS.contains(&r.as_str()));
         if let Some(v) = f(o, "nearby") {
             c.nearby = v;
         }
@@ -1632,7 +1638,12 @@ pub(crate) fn ad(
         "slots": [guests_in.saturating_add(1).min(size), size],
         "pw": password,
         "lang": cfg.lang,
-        "region": cfg.region.clone().unwrap_or_else(|| "auto".into()),
+        // The host's choice, else the region the app worked out, else the hub's guess.
+        "region": cfg
+            .region
+            .clone()
+            .or_else(|| cfg.region_auto.clone())
+            .unwrap_or_else(|| "auto".into()),
         "pk": pk,
     });
     // Viewers in and at most: only from a room that takes any (none sent = no viewers, as a
@@ -2445,6 +2456,22 @@ mod tests {
         assert_eq!(a["slots"], json!([2, 4]));
         assert_eq!(a["proto"], PROTO);
         assert_eq!(a["region"], "auto");
+        // The app's own region stands in for an unset one, and never for the host's choice.
+        let mut own = c.clone();
+        own.region_auto = Some("asia-east".into());
+        let a = ad(&own, "Sam", "4F2A", None, 1, 4, true, false, &pk, 1).unwrap();
+        assert_eq!(a["region"], "asia-east");
+        for chosen in ["eu-west", "hidden"] {
+            own.region = Some(chosen.into());
+            let a = ad(&own, "Sam", "4F2A", None, 1, 4, true, false, &pk, 1).unwrap();
+            assert_eq!(a["region"], chosen);
+        }
+        let kept = RoomCfg::from_stored(own.stored().as_ref());
+        assert_eq!(kept.region_auto.as_deref(), Some("asia-east"));
+        for bad in ["hidden", "auto", "mars"] {
+            let r = RoomCfg::from_stored(Some(&json!({"region_auto": bad})));
+            assert_eq!(r.region_auto, None, "{bad}");
+        }
         let p = RoomCfg {
             visibility: Visibility::Public,
             ..c
