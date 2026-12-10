@@ -872,7 +872,7 @@ const en: Translations = {
   payloads_err_loader: "Nothing answered on port {port}. Start the loader on the PS4, check the port, and try again.",
   payloads_err_missing: "The file is not there any more. Remove it from the list, or choose it again.",
   payloads_err_file: "This file can't be sent.",
-  payloads_desktop_only: "Sending payloads needs the desktop app: it reads the file from this computer.",
+  payloads_web_hint: "The computer PS4Upload runs on sends the payload to the PS4. Files typed by path stay in the list below.",
   payloads_tabs: "Payload sections",
   payloads_tab_send: "Send",
   payloads_tab_library: "Library",
@@ -908,7 +908,7 @@ const en: Translations = {
   faq_launch_q: "Can I start a game from the app?",
   faq_launch_a: "Not yet. Starting and closing games is being checked on the console first.",
   faq_payloads_q: "Can I send other payloads to the PS4?",
-  faq_payloads_a: "Yes: open Payloads (desktop app), pick a .elf or .bin file on your computer and it goes to the PS4's loader. The files you send stay in a list, so after each PS4 start you can send them again in one click.\n- Send one payload at a time, and wait for it to start before you send the next one.\n- Port 9021 runs each payload in its own process. On port 9090 (GoldHEN's own loader) all payloads share one process.\n\nSending your own payloads has not been tested on a PS4 yet.",
+  faq_payloads_a: "Yes: open Payloads, pick a .elf or .bin file on your computer and it goes to the PS4's loader. The files you send stay in a list, so after each PS4 start you can send them again in one click.\n- Send one payload at a time, and wait for it to start before you send the next one.\n- Port 9021 runs each payload in its own process. On port 9090 (GoldHEN's own loader) all payloads share one process.\n\nSending your own payloads has not been tested on a PS4 yet.",
   faq_search: "Search the questions",
   faq_no_match: "No question matches your search.",
   // Sidebar sections, More, banners, Help, Home, Bug Report, Activity, Settings

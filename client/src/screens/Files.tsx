@@ -837,13 +837,13 @@ function Browser({ addr }: { addr: string }) {
     ...(onlyOne && onlyOne.kind !== "file"
       ? [{ label: tr("files_open"), icon: FolderOpen, onClick: () => openEntry(onlyOne) }]
       : []),
-    ...(onlyOne && onlyOne.kind !== "dir" && desktop
+    ...(onlyOne && onlyOne.kind !== "dir"
       ? [
           {
             label: tr("download"),
             icon: Download,
-            onClick: () => void saveFile(onlyOne),
-            disabled: !!download && !download.finished,
+            onClick: () => (desktop ? void saveFile(onlyOne) : browserDownload(onlyOne)),
+            disabled: desktop && !!download && !download.finished,
           },
         ]
       : []),

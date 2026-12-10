@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router";
 import { FilePlus, Loader2, PackageOpen, Send, TriangleAlert, Upload, X, Layers, Library, Rocket, Server, type LucideIcon } from "lucide-react";
 import { EngineError, sendPayloadFile } from "../api/engine";
+import { BrowserPick } from "../components/BrowserPick";
 import { PayloadPlaylist } from "../components/PayloadPlaylist";
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
@@ -101,7 +102,8 @@ function PayloadsView({ addr }: { addr: string }) {
     else if (validPort(customPort)) setPort(addr, customPort);
   };
 
-  const send = async (path: string): Promise<boolean> => {
+  /** `once`: a copy made for this one send (a file picked in a browser), not kept in the list. */
+  const send = async (path: string, once = false): Promise<boolean> => {
     if (!portOk || sending) return false;
     setSending(path);
     setNotice(null);
@@ -109,7 +111,7 @@ function PayloadsView({ addr }: { addr: string }) {
     const entry: RecentPayload = { path, lastSent: Date.now(), port };
     // A file picked on a phone was copied into the app for this one send: the copy goes after it,
     // so it is not kept in the recent list (sending it again means picking it again).
-    const copy = isPhoneCopy(path);
+    const copy = once || isPhoneCopy(path);
     try {
       const sent = await track("payload", fileName(path), { addr, detail: String(port) }, () =>
         sendPayloadFile(addr, path, port),
@@ -272,7 +274,20 @@ function PayloadsView({ addr }: { addr: string }) {
           )
         }
       >
-        {!desktop && <p className="mb-3 text-sm text-[var(--color-muted)]">{tr("payloads_desktop_only")}</p>}
+        {!desktop && (
+          <div className="mb-4 flex flex-col gap-3">
+            <p className="text-sm text-[var(--color-muted)]">{tr("payloads_web_hint")}</p>
+            <BrowserPick
+              accept=".elf,.bin,.ELF,.BIN"
+              onStaged={(st) => {
+                const path = droppedPayload(st.paths);
+                if (path) void send(path, true);
+                else setNotice({ ok: false, text: tr("payloads_drop_wrong") });
+              }}
+            />
+            <SendByPath disabled={!portOk || !!sending} onSend={(p) => void send(p)} />
+          </div>
+        )}
         {desktop && (
           <p className="mb-3 flex items-center gap-2 text-sm text-[var(--color-muted)]">
             <Upload className="h-4 w-4 shrink-0" aria-hidden />
@@ -300,7 +315,7 @@ function PayloadsView({ addr }: { addr: string }) {
                 key={r.path}
                 item={r}
                 sending={sending === r.path}
-                canSend={desktop && portOk && !sending}
+                canSend={portOk && !sending}
                 onSend={() => void send(r.path)}
                 onRemove={() => remove(r.path)}
               />
@@ -308,7 +323,7 @@ function PayloadsView({ addr }: { addr: string }) {
           </ul>
         )}
       </Card>
-      <PayloadPlaylist recent={recent.map((r) => r.path)} canSend={desktop && portOk && !sending} send={send} />
+      <PayloadPlaylist recent={recent.map((r) => r.path)} canSend={portOk && !sending} send={(path) => send(path)} />
 
       </>
       )}
@@ -322,6 +337,38 @@ function PayloadsView({ addr }: { addr: string }) {
       )}
       </div>
     </>
+  );
+}
+
+/** In a browser: type the path of a payload on the computer PS4Upload runs on. */
+function SendByPath({ disabled, onSend }: { disabled: boolean; onSend: (path: string) => void }) {
+  const tr = useTr();
+  const [value, setValue] = useState("");
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const v = value.trim();
+    if (!v) return;
+    onSend(v);
+    setValue("");
+  };
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-2 sm:flex-row sm:items-end">
+      <label className="flex flex-1 flex-col gap-1 text-sm">
+        <span className="text-[var(--color-muted)]">{tr("browser_pick_by_path")}</span>
+        <input
+          className={`${fieldClass} w-full`}
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          autoComplete="off"
+          spellCheck={false}
+          dir="ltr"
+        />
+      </label>
+      <Button type="submit" disabled={disabled || !value.trim()}>
+        <Send className="h-4 w-4" aria-hidden />
+        {tr("payloads_send")}
+      </Button>
+    </form>
   );
 }
 
