@@ -200,7 +200,11 @@ pub(crate) async fn connect_lan(lan: &str) -> Result<WsLink, String> {
         .await
         .map_err(|_| "timed out".to_string())?
         .map_err(|_| "the sender's computer can't be reached on this network".to_string())?;
-    let (ws, _) = tokio_tungstenite::client_async(target.as_str(), tcp)
+    // No longer than the sender's own messages: a long text comes in parts.
+    let config = tokio_tungstenite::tungstenite::protocol::WebSocketConfig::default()
+        .max_message_size(Some(MSG_MAX))
+        .max_frame_size(Some(MSG_MAX));
+    let (ws, _) = tokio_tungstenite::client_async_with_config(target.as_str(), tcp, Some(config))
         .await
         .map_err(|e| format!("WebSocket: {e}"))?;
     Ok(WsLink(ws))

@@ -63,8 +63,9 @@ const TEXT_WHOLE: usize = 60 * 1024;
 const PART_TEXT: usize = 16 * 1024;
 /// The longest text an internet connection (a data channel, 256 KiB) carries whole, with room.
 const RTC_WHOLE_MAX: usize = crate::join_net::rtc::TEXT_DC_MAX - 16 * 1024;
-/// The longest text put back together from parts (a listing of very many files).
-const JOINED_MAX: usize = 64 * 1024 * 1024;
+/// The longest text put back together from parts: a listing of the most files a share holds is
+/// half of it. A friend's text is read whole, and takes many times its length while it is.
+const JOINED_MAX: usize = 8 * 1024 * 1024;
 
 pub(crate) fn text(v: Value) -> Message {
     Message::Text(v.to_string().into())
@@ -792,6 +793,7 @@ pub(crate) fn plan_targets(
     dirs: &[(String, PathBuf)],
 ) -> Result<Vec<(Listed, PathBuf)>, PlanRefused> {
     let mut taken: std::collections::HashSet<String> = std::collections::HashSet::new();
+    let mut next: HashMap<String, usize> = HashMap::new();
     let mut plan = Vec::with_capacity(files.len());
     for f in files {
         let Some(dir) = dirs.iter().find(|(id, _)| *id == f.item).map(|d| &d.1) else {
@@ -801,11 +803,15 @@ pub(crate) fn plan_targets(
             return Err(PlanRefused::Unsafe);
         };
         let mut t = first.clone();
-        let mut k = 2;
-        while !taken.insert(target_key(&t)) {
-            let name = first.file_name().and_then(|n| n.to_str()).unwrap_or("file");
-            t = first.with_file_name(numbered(name, k));
-            k += 1;
+        if !taken.insert(target_key(&t)) {
+            // On from the last number given, so a listing of one name over and over is not
+            // counted from the start for each.
+            let k = next.entry(target_key(&first)).or_insert(2);
+            while !taken.insert(target_key(&t)) {
+                let name = first.file_name().and_then(|n| n.to_str()).unwrap_or("file");
+                t = first.with_file_name(numbered(name, *k));
+                *k += 1;
+            }
         }
         plan.push((f, t));
     }
@@ -1417,6 +1423,38 @@ mod parts_tests {
         // Again on the same link: it started over.
         let again = split_text("{\"x\":1}");
         assert_eq!(j.push(&again[0]).unwrap().as_deref(), Some("{\"x\":1}"));
+    }
+
+    /// A friend's text is put together only up to what a listing can need.
+    #[test]
+    fn text_without_end_is_refused() {
+        let piece = "y".repeat(PART_TEXT);
+        let mut j = Joined::new(());
+        let most = (0u64..4096)
+            .take_while(|i| {
+                j.push(&json!({"part": {"i": i, "of": 4096, "t": piece}}).to_string())
+                    .is_ok()
+            })
+            .count();
+        assert!(most * PART_TEXT <= 8 << 20, "{most} parts taken");
+    }
+
+    /// The same name very many times: numbered without counting up from the start for each.
+    #[test]
+    fn a_listing_of_one_name_over_and_over_is_planned_at_once() {
+        let files = (0..20_000)
+            .map(|_| Listed {
+                item: "i1".into(),
+                path: "a.jpg".into(),
+                size: 0,
+            })
+            .collect();
+        let dirs = [("i1".to_string(), PathBuf::from("/r"))];
+        let t = std::time::Instant::now();
+        let plan = plan_targets(files, &dirs).unwrap();
+        assert!(t.elapsed() < Duration::from_secs(15), "{:?}", t.elapsed());
+        let all: std::collections::HashSet<_> = plan.iter().map(|p| &p.1).collect();
+        assert_eq!(all.len(), 20_000);
     }
 
     #[test]
