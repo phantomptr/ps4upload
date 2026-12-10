@@ -65,7 +65,14 @@ export function NotificationInbox() {
 
   const label = unread > 0 ? tr("inbox_title_unread", { count: unread }) : tr("inbox_title");
   return (
-    <div className="relative" ref={wrapper}>
+    <div
+      className="relative"
+      ref={wrapper}
+      // Tab past the last link: the list closes rather than hanging open behind the focus.
+      onBlur={(e) => {
+        if (open && e.relatedTarget instanceof Node && !e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+      }}
+    >
       <button
         ref={button}
         type="button"
