@@ -271,14 +271,16 @@ function inline(s) {
 /** The start of a release's notes for the news list: everything up to its first `maxItems`
  *  bullets. `more` says whether anything was left out. */
 function excerpt(md, maxItems = 6) {
-  const lines = md.split(/\r?\n/);
+  // A release's notes open with a table of its files. The news list has no tables (it would
+  // show as a run of "|"), and the Download section above lists the files: leave it out.
+  const lines = md.split(/\r?\n/).filter((l) => !/^\s*\|/.test(l));
   let items = 0;
   for (let i = 0; i < lines.length; i++) {
     if (lines[i].trim().startsWith("- ") && ++items > maxItems) {
       return { md: lines.slice(0, i).join("\n"), more: true };
     }
   }
-  return { md, more: false };
+  return { md: lines.join("\n"), more: false };
 }
 
 /** Paragraphs and "- " bullets (with wrapped continuation lines); headings become bold lines. */

@@ -38,6 +38,9 @@ function roomEngine() {
     if (req.method() === "POST") s.calls.push({ path, body });
     if (path === "/api/join/open") s.open = true;
     if (path === "/api/join/close") {
+      // The engine's "friends playing" guard: with a friend playing it closes only after a yes.
+      if (s.holder && body.confirm_friends !== true)
+        return { status: 409, body: { error: "friends_playing", code: "friends_playing", friends: [s.holder], console: TEST_PS4.addr, message: "Friends are playing on this PS4. Stop anyway?" } };
       s.open = false;
       s.holder = null;
     }
@@ -137,7 +140,7 @@ test("room settings: viewers, chat and the room's name go to the engine; Play ag
   await page.getByTestId("room-settings-toggle").click();
   await expect(page.getByTestId("room-settings-body")).toBeVisible();
   await page.getByTestId("room-settings-viewers-2").click();
-  await expect.poll(() => eng.s.calls.find((c) => c.path === "/api/join/room")?.body).toEqual({ addr: TEST_PS4.addr, viewers: 2 });
+  await expect.poll(() => eng.s.calls.find((c) => c.path === "/api/join/room")?.body).toMatchObject({ addr: TEST_PS4.addr, viewers: 2 });
   await expect(page.getByTestId("room-settings-viewers-2")).toHaveAttribute("aria-checked", "true");
   await page.getByTestId("room-settings-chat-quick").click();
   await expect.poll(() => eng.s.calls.find((c) => c.path === "/api/join/comms")?.body).toEqual({ addr: TEST_PS4.addr, chat: "quick" });
@@ -226,4 +229,25 @@ test("a home network's link the app can't open says so, with the link to copy", 
   await expect(said).toContainText("The app can't open this link itself.");
   await expect(said).toContainText("http://192.0.2.20:19123/join#i=0f0f0f0f0f0f0f0f");
   await expect(said.getByRole("button", { name: "Copy link" })).toBeVisible();
+});
+
+test("closing the room while a friend has the controller closes it after the yes", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await noHub(page);
+  const eng = roomEngine();
+  await mockEngine(page, eng.answer);
+  await openScreen(page, "/play?mode=together", "Play");
+  const panel = page.getByTestId("pt-panel");
+  await page.getByTestId("room-open").click();
+  await expect(panel).toHaveAttribute("data-open", "1");
+  await page.getByTestId("pt-viewer").getByTestId("pt-pass").click();
+  await expect(page.getByTestId("ps4-room-controller-holder")).toContainText("Ben has the controller");
+
+  await page.getByTestId("room-close").click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Close room" }).click();
+  // The engine closes a room with a friend playing only when told the person said yes.
+  await expect(panel).toHaveAttribute("data-open", "0");
+  expect(eng.s.calls.filter((c) => c.path === "/api/join/close").map((c) => c.body)).toEqual([{ addr: TEST_PS4.addr, confirm_friends: true }]);
+  expect(errors).toEqual([]);
 });

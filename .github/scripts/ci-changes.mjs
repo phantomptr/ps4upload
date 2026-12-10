@@ -71,6 +71,13 @@ export const RULES = [
   { pattern: "payload/src/**", lanes: ["payload", "engine"] },
   { pattern: "payload/gen/**", lanes: ["payload", "engine"] },
   { pattern: "payload/**", lanes: ["payload"] },
+  // Files of another lane that the engine's tests read (support_api.rs, play_app_install.rs):
+  // the engine's lane runs for them too. ci-changes.test.mjs finds a new one of these.
+  { pattern: "apps/play/supporters.json", lanes: ["play", "engine"] },
+  { pattern: "apps/play/tools/ps4-build.sh", lanes: ["play", "engine"] },
+  { pattern: "client/src/lib/support.ts", lanes: ["client", "desktop", "engine"] },
+  // room_seal.rs checks that the app seals a knock with the label the engine opens.
+  { pattern: "client/src/lib/room/knock.ts", lanes: ["client", "desktop", "engine"] },
   // The console app: its own Makefile, Docker image and host tests.
   { pattern: "apps/play/**", lanes: ["play"] },
   // The PS4 package writer packs the app's PS4 build (bin ps4-app-pkg).
@@ -81,6 +88,9 @@ export const RULES = [
   // The desktop app links the engine crates (client/src-tauri/Cargo.toml: ps4upload-engine,
   // ps4upload-core), so an engine change can break its build.
   { pattern: "engine/**", lanes: ["engine", "desktop"] },
+  // The apps' Content-Security-Policy: the browser suite's app-csp project runs the build under
+  // it (client/e2e/fixtures/serve-webui.mjs, app-csp.spec.ts).
+  { pattern: "client/src-tauri/tauri.conf.json", lanes: ["desktop", "client"] },
   // The Tauri shell. The client's tests and lint leave src-tauri out (vite.config.ts,
   // eslint.config.mjs).
   { pattern: "client/src-tauri/**", lanes: ["desktop"] },

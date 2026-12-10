@@ -3,7 +3,7 @@
  * the saved pairing, wake, start and stop. The picture, sound and pad go over the WebSocket at
  * `remotePlayWsUrl` (lib/rpStream.ts). Not tried on a PS4 yet.
  */
-import { ENGINE_URL, request, type RequestOptions } from "./engine";
+import { ENGINE_URL, EngineError, request, type RequestOptions } from "./engine";
 
 const q = encodeURIComponent;
 
@@ -182,10 +182,21 @@ export async function rpStart(
   return { width: n(j.width, quality.height === 1080 ? 1920 : 1280), height: n(j.height, quality.height), fps: n(j.fps, quality.fps) };
 }
 
-/** Stop the session; true when one was running. */
-export async function rpStop(addr: string, opts?: RequestOptions): Promise<boolean> {
-  const j = obj(await request("/api/ps4/rp/stop", { method: "POST", json: { addr }, ...opts }));
+/** Stop the session; true when one was running. While friends play through a Play Room the engine
+ *  refuses (409 `friends_playing`, see `isFriendsPlaying`) until the person has said yes:
+ *  `confirmFriends` says they have. */
+export async function rpStop(addr: string, opts?: RequestOptions & { confirmFriends?: boolean }): Promise<boolean> {
+  const { confirmFriends, ...rest } = opts ?? {};
+  const j = obj(
+    await request("/api/ps4/rp/stop", { method: "POST", json: confirmFriends ? { addr, confirm_friends: true } : { addr }, ...rest }),
+  );
   return j.stopped === true;
+}
+
+/** The engine's "friends playing" refusal (together_guard.rs): the request would end the game of
+ *  friends who are in through a Play Room, and goes through once sent again with the person's yes. */
+export function isFriendsPlaying(e: unknown): boolean {
+  return e instanceof EngineError && e.status === 409 && (e.code === "friends_playing" || e.message === "friends_playing");
 }
 
 /** The WebSocket that carries the session's picture, sound and pad. */

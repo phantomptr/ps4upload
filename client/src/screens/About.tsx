@@ -4,7 +4,7 @@ import { AtSign, ExternalLink, GitBranch, Globe, Heart, MessageCircle, Sparkles 
 import { getConsoleStatus, modelNameKey, type ConsoleStatus } from "../api/engine";
 import { Card, PageHeader } from "../components/Card";
 import { SupportButton } from "../components/SupportButton";
-import { openExternal } from "../lib/desktop";
+import { openLink } from "../lib/webLink";
 import { useEngineVersion } from "../lib/useEngineVersion";
 import { tempsText, useTemps } from "../lib/useTemps";
 import { DISCORD_URL, GITHUB_URL, SITE_URL, X_HANDLE, X_URL } from "../lib/support";
@@ -80,7 +80,7 @@ export default function About() {
             { url: X_URL, icon: AtSign, label: X_HANDLE },
             { url: DISCORD_URL, icon: MessageCircle, label: tr("about_discord_button") },
           ].map((l) => (
-            <button key={l.url} type="button" onClick={() => void openExternal(l.url)} className="chip min-h-10 gap-2 px-4 text-sm font-medium">
+            <button key={l.url} type="button" onClick={() => void openLink(l.url)} className="chip min-h-10 gap-2 px-4 text-sm font-medium">
               <l.icon size={15} aria-hidden />
               <span dir="auto">{l.label}</span>
             </button>
@@ -219,7 +219,7 @@ function ExternalAnchor({ url, children }: { url: string; children: ReactNode })
       rel="noreferrer"
       onClick={(e) => {
         e.preventDefault();
-        void openExternal(url);
+        void openLink(url);
       }}
       className="inline-flex items-center gap-1.5 font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline"
     >

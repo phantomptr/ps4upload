@@ -203,3 +203,25 @@ test("a save says when it changed, and the notice on the PS4 is off until ticked
   expect(sent).toEqual({ notice: true });
   expect(errors).toEqual([]);
 });
+
+test("the restore question names the game, the PS4 and whose saves are replaced; a backup of another game is refused in plain words", async ({ page }) => {
+  const { errors, allow } = watchErrors(page);
+  allow(/status of 400/);
+  await seedConsole(page);
+  await mockEngine(page, (path) => {
+    if (path === "/api/ps4/saves") return SAVES;
+    if (path === "/api/ps4/games") return GAMES;
+    if (path === "/api/ps4/saves/restore")
+      return { status: 400, body: { error: "this backup holds saves of CUSA00002, not CUSA07211", reason: "wrong_title", code: "wrong_title" } };
+    return undefined;
+  });
+  await openScreen(page, "/saves", "Saves");
+  await page.getByRole("button", { name: "Restore…" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Restore saves" });
+  await expect(dialog.getByText("Put this backup's saves back for Game One (CUSA07211) on Living room (192.0.2.10)?")).toBeVisible();
+  await expect(dialog.getByTestId("restore-whose")).toHaveText("Whose saves are replaced: user 10c8cf6e. Each one only if the backup has saves for them.");
+  await dialog.getByRole("textbox").fill("/backups/CUSA00002/20261208-093000");
+  await dialog.getByRole("button", { name: "Restore", exact: true }).click();
+  await expect(page.getByText("That folder isn't a backup of this game's saves, so nothing was changed.", { exact: false })).toBeVisible();
+  expect(errors).toEqual([]);
+});

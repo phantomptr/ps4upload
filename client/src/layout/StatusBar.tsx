@@ -57,7 +57,8 @@ export function StatusBar() {
       <span className="h-3 w-px bg-[var(--color-border)]" aria-hidden />
       <div className="flex items-center gap-2" title={tooltip}>
         <Dot color={lightColor(active ? rt.light : "unknown")} />
-        <span className={rt.light === "up" ? undefined : "opacity-70"} dir="auto">
+        {/* The dot says whether it answers; the words stay at full strength, small as they are. */}
+        <span dir="auto">
           {name ?? tr("no_consoles")}
         </span>
         {active && <span className="sr-only">{tr(lightKey(rt.light))}</span>}

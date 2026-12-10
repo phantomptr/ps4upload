@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { PadButton } from "../lib/remotePlayStream";
-import { rpInput } from "../state/remotePlay";
+import { rpInput } from "../state/rpInput";
 import { GUEST_KEYMAP, JoinSession, devicePad, guestHeld, isPadKey, pageStats, restartsAfterCache, roomHello, withRoute } from "./session";
 import { keepPass } from "../lib/room/played";
 import { installWindowStub } from "../test-utils/storage";

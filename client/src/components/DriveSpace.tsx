@@ -1,6 +1,6 @@
 import { Eject, HardDrive, Usb } from "lucide-react";
 import type { Volume } from "../api/engine";
-import { driveRows, type DriveRow } from "../lib/drives";
+import { NEARLY_FULL_PCT, driveRows, type DriveRow } from "../lib/drives";
 import { formatBytes } from "../lib/format";
 import { useTr, type Translator } from "../state/lang";
 import { Button } from "./Button";
@@ -60,7 +60,7 @@ export function DriveSpace({
             <ProgressBar
               label={tr("drive_used", { name: label, pct: r.usedPct })}
               value={r.usedPct}
-              tone={r.usedPct >= 90 ? "bad" : "accent"}
+              tone={r.usedPct >= NEARLY_FULL_PCT ? "bad" : "accent"}
             />
           </li>
         );

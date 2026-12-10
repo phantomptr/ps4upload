@@ -9,6 +9,7 @@ import {
   explainInstallCode,
   explainReason,
   failedWith,
+  helperSendError,
   installCodeKey,
   normalizeCode,
   plainText,
@@ -41,6 +42,9 @@ describe("engine reasons", () => {
     ["not_found", "err_not_found"],
     ["unreachable", "err_console_unreachable"],
     ["exists", "err_exists"],
+    ["name_clash", "err_name_clash"],
+    ["undone", "err_restore_undone"],
+    ["other_half", "err_restore_other_half"],
     ["cross_device", "err_cross_device"],
     ["not_allowed", "err_not_allowed"],
     ["not_a_package", "install_err_not_a_package"],
@@ -230,5 +234,25 @@ describe("why a Remote Play session ended", () => {
     expect(rpEndReason(tr, "asleep", "")).toBe(en.rp_end_asleep);
     expect(rpEndReason(tr, "other", "it broke")).toBe("Details: it broke");
     expect(rpEndReason(tr, null, "")).toBe("");
+  });
+});
+
+describe("a helper send that failed", () => {
+  it("says to wait when the engine holds it back, without the engine's 'send with force'", () => {
+    const soon = http(429, "cooldown", "the helper was sent to this PS4 moments ago: wait 97 s for it to settle (or send with force)");
+    expect(helperSendError(tr, soon)).toBe(en.err_helper_cooldown);
+    const busy = http(409, "console_busy", "this PS4 is busy (upload): sending the helper now would cut that off (or send with force)");
+    expect(helperSendError(tr, busy)).toBe(en.err_helper_busy);
+    // Elsewhere (a message, Activity) the same reasons have the same sentence.
+    expect(explainError(soon).key).toBe("err_helper_cooldown");
+    expect(explainError(busy).key).toBe("err_helper_busy");
+  });
+  it("keeps the loader's own words for anything else", () => {
+    expect(helperSendError(tr, http(502, "unreachable", "connection refused"))).toBe(
+      `${en.send_failed}\nDetails: connection refused`,
+    );
+    expect(helperSendError(tr, new EngineError("unreachable", "no engine"))).toBe(
+      `${en.err_engine_unreachable}\nDetails: no engine`,
+    );
   });
 });

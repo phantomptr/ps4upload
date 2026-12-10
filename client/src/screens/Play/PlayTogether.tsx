@@ -15,7 +15,7 @@ import { RoomNoticeText, useRoomNoticeTitle } from "../../components/RoomNoticeT
 import { clock } from "../../lib/clockText";
 import { formatCode } from "../../lib/joinProtocol";
 import { acceptNotice, noticeAccepted } from "../../lib/room/notice";
-import { roomApi, shownVisibility, type RoomRefusal, type VoiceMode } from "../../lib/room/room";
+import { refusalOf, roomApi, shownVisibility, type RoomRefusal, type VoiceMode } from "../../lib/room/room";
 import { endHostVoice } from "../../lib/room/hostVoice";
 import { useTr } from "../../state/lang";
 import { pushNotice } from "../../state/toasts";
@@ -136,21 +136,30 @@ export function PlayTogetherPanel({ addr }: { addr: string }) {
 
   const close = async () => {
     const people = state.guests.filter((g) => g.status !== "left").length + viewersIn(state).length;
-    if (
-      people > 0 &&
-      !(await confirm({
+    const sure = (n: number) =>
+      confirm({
         title: tr("ps4_room_close_title", undefined, "Close your room?"),
-        body: tr("ps4_room_close_body", { n: people }, `Everyone in it leaves now (${people}).`),
+        body: tr("ps4_room_close_body", { n }, `Everyone in it leaves now (${n}).`),
         confirmLabel: tr("room_close", undefined, "Close room"),
         danger: true,
-      }))
-    )
-      return;
+      });
+    if (people > 0 && !(await sure(people))) return;
     setBusy(true);
     try {
-      const r = await joinApi.close(addr);
-      if (r.state) setState(r.state);
-      endHostVoice();
+      // The yes above is the one the engine waits for while friends are playing (its "friends
+      // playing" guard): without it the room stayed open and nothing said why.
+      let r = await joinApi.close(addr, people > 0);
+      if (r.error === "friends_playing") {
+        // Someone came in after this panel last looked: ask now.
+        if (!(await sure(Math.max(1, people)))) return;
+        r = await joinApi.close(addr, true);
+      }
+      if (r.state) {
+        setState(r.state);
+        endHostVoice();
+      } else {
+        pushNotice("critical", refusalText(tr, refusalOf(0, { error: r.error })));
+      }
     } finally {
       setBusy(false);
     }

@@ -65,7 +65,14 @@ export function NotificationInbox() {
 
   const label = unread > 0 ? tr("inbox_title_unread", { count: unread }) : tr("inbox_title");
   return (
-    <div className="relative" ref={wrapper}>
+    <div
+      className="relative"
+      ref={wrapper}
+      // Tab past the last link: the list closes rather than hanging open behind the focus.
+      onBlur={(e) => {
+        if (open && e.relatedTarget instanceof Node && !e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+      }}
+    >
       <button
         ref={button}
         type="button"
@@ -82,7 +89,7 @@ export function NotificationInbox() {
           <span
             aria-hidden
             data-testid="inbox-badge"
-            className="absolute -end-0.5 -top-0.5 grid h-[1.125rem] min-w-[1.125rem] place-items-center rounded-full bg-[var(--color-accent)] px-1 text-[0.625rem] font-semibold text-[var(--color-accent-contrast)]"
+            className="absolute -end-0.5 -top-0.5 grid h-[1.125rem] min-w-[1.125rem] place-items-center rounded-full bg-[image:var(--accent-fill)] px-1 text-[0.625rem] font-semibold text-[var(--color-accent-contrast)]"
           >
             {unread > 9 ? "9+" : unread}
           </span>

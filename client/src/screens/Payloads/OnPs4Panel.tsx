@@ -116,7 +116,7 @@ export default function OnPs4Panel({ ps4 }: { ps4: SavedConsole }) {
                 const guard = guardKey(p);
                 return (
                   <li key={p.pid} className="flex flex-wrap items-center gap-3 py-2">
-                    <div className="min-w-0 flex-1">
+                    <div className="min-w-0 flex-[1_1_12rem]">
                       <p className="truncate text-sm font-medium" dir="ltr">
                         {p.name || "?"}
                       </p>

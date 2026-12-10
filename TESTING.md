@@ -65,10 +65,13 @@ were skipped on purpose. A new job must be added to the gate's `needs` and to `J
 | Job | Runs for | What |
 |---|---|---|
 | payload | `payload/` | builds the helper with the PS4 Payload SDK; version baked in; preflight; host tests |
-| engine | `engine/` | `cargo fmt --check`, clippy with `-D warnings`, `cargo test` |
+| engine | `engine/`, `payload/src/`, `API.md`, and the few files of other parts its tests read | `cargo fmt --check`, clippy with `-D warnings`, `cargo test` |
+| hub | `engine/crates/ps4upload-hub/` | the Play Together hub: fmt, clippy, tests, its deploy lockfile matches the engine's, the container builds |
 | client | `client/` | typecheck, lint, tests, web build |
 | client-e2e | `client/` | the browser smoke test (`client/e2e/`) against the built web UI |
-| desktop | `client/` | the Tauri npm/crate versions match; `cargo check` of the Tauri app on Linux |
+| desktop | `client/`, `engine/` | the Tauri npm/crate versions match; `cargo check`, clippy and the tests of the Tauri app (`client/src-tauri`) on Linux |
+| play-app | `apps/play/` | PS4Upload Play: its host tests, then the PS4 and PS5 builds and packages |
+| stress-new-tests | every change | each test the change adds or changes, 20 runs (quiet, CPUs busy, slowed down); a test that fails some runs, or a set that never finishes inside its time, fails the job (`scripts/stress-new-tests.mjs`) |
 | docs | `CHANGELOG.md` alone | the test that reads it, and the web build that bundles it |
 | i18n | every change | `scripts/i18n-coverage.mjs` |
 | version-sync | every change | `update-version.js --check`, every script's tests, shellcheck |
@@ -92,6 +95,12 @@ such a failure once itself while it waits to merge.
 | `coverage.yml` | weekly, by hand | the engine's test coverage as a downloadable report; not a gate |
 | `fuzz.yml` | nightly, by hand | every fuzz target in `engine/fuzz` for 2 minutes (`make fuzz-smoke`); a crash's input is kept as an artifact; not a gate |
 | `ava1-soak.yml` | weekly, by hand | an hour of whole jobs against the helper's real C under ASan + UBSan + LSan (`ps4upload-ctest`'s `tests/soak.rs`); after every round no job runs, no descriptor is left open, memory stays bounded; not a gate |
+| `flake-hunter.yml` | nightly, by hand | the timing-sensitive tests over and over; keeps one open issue, "Nightly flake report"; not a gate |
+| `docker-engine.yml` | PRs that touch the engine, the client or the Dockerfiles; main; releases | builds and smoke-tests the two Docker images (`scripts/docker-smoke.sh`); a release publishes them (RELEASING.md) |
+| `ios.yml` | by hand | the unsigned iPhone build alone, without a release (RELEASING.md) |
+| `pages.yml` | a change to `site/` or `FAQ.md` on main, after a release, daily | deploys the website |
+| `uptime.yml` | every 30 minutes | the hub, the website and the update file answer; two failed checks in a row open a "Down:" issue |
+| `stats-snapshot.yml` | daily | public numbers (downloads, stars, CI activity) for the website's stats page |
 | `issue-triage.yml` | new bug reports | closes a report with no description, version or evidence, saying what to add; reopens it when the author adds it (`scripts/issue-evidence.mjs`) |
 
 The release workflows (`release-tag.yml`, `publish.yml`, `rerun-failed.yml`) are described in

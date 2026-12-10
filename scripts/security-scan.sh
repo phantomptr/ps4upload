@@ -3,8 +3,9 @@
 # Security scan: known-vulnerable dependencies and committed secrets.
 # Run locally with `make security`; CI runs it in the security-scan job of .github/workflows/ci.yml.
 #
-#   cargo audit   engine/ and client/src-tauri/ lockfiles against the RustSec database
-#   cargo deny    the same two: every crate's license is one deny.toml allows, every source is crates.io
+#   cargo audit   the lockfiles of what ships (engine/, client/src-tauri/ and PS4Upload Play's
+#                 apps/play/rtc/) against the RustSec database
+#   cargo deny    the same three: every crate's license is one deny.toml allows, every source is crates.io
 #   npm audit     client/ (high and critical only)
 #   actions       every `uses:` in .github/workflows is pinned to a commit
 #   gitleaks      the whole git history for keys, tokens and passwords
@@ -40,7 +41,7 @@ section() { printf '\n== %s\n' "$1"; }
 
 section "cargo audit"
 if cargo audit --version >/dev/null 2>&1; then
-  for dir in engine client/src-tauri; do
+  for dir in engine client/src-tauri apps/play/rtc; do
     echo "-- $dir"
     # Warnings (unmaintained, unsound, yanked) are printed but do not fail: they are
     # mostly Linux GTK crates under Tauri that we cannot change. Vulnerabilities fail.
@@ -54,7 +55,7 @@ fi
 
 section "cargo deny (licenses, sources)"
 if cargo deny --version >/dev/null 2>&1; then
-  for dir in engine client/src-tauri; do
+  for dir in engine client/src-tauri apps/play/rtc; do
     echo "-- $dir"
     if ! cargo deny --manifest-path "$dir/Cargo.toml" --config deny.toml check licenses sources; then
       failed+=("cargo deny ($dir)")

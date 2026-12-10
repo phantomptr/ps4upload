@@ -175,3 +175,11 @@ int zip_total_add(uint64_t *total, uint64_t add) {
 }
 
 int zip_out_fits(uint64_t written, uint64_t n, uint64_t limit) { return written <= limit && n <= limit - written; }
+
+int zip_part_path(const char *path, uint64_t tag, char *out, size_t cap) {
+    const char *slash = path ? strrchr(path, '/') : NULL;
+    int w;
+    if (!slash || slash[1] == 0) return -1;
+    w = snprintf(out, cap, "%.*s/.zip-%016llx" ZIP_PART_SUFFIX, (int)(slash - path), path, (unsigned long long)tag);
+    return w < 0 || (size_t)w >= cap ? -1 : 0;
+}

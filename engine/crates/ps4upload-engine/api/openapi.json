@@ -3257,6 +3257,13 @@
               "null"
             ]
           },
+          "region_auto": {
+            "description": "The host's own region as the app worked it out (a region; \"\" forgets it): the card says\nit while `region` is unset.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "size": {
             "minimum": 0,
             "type": [
@@ -4696,6 +4703,13 @@
           "console": {
             "description": "The PS4 it came from, as the backup says.",
             "type": "string"
+          },
+          "console_id": {
+            "description": "Which PS4 that was, whatever its address (from its helper's own key), when the backup\nsays: two PS4s can have had one address.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "created": {
             "description": "`20261208-093000` (UTC).",
@@ -13387,7 +13401,7 @@
     },
     "/api/ps4/captures/thumb": {
       "get": {
-        "description": "`GET /api/ps4/captures/thumb?addr=&path=`: a screenshot to show small (the picture itself:\nthe app scales it). Kept on this computer while the picture's size and time are unchanged.",
+        "description": "`GET /api/ps4/captures/thumb?addr=&path=`: a screenshot to show small: a JPEG at most 640\npixels wide or high (the picture itself when it is that small already, or can't be read as a\npicture). Kept on this computer while the picture's size and time are unchanged.",
         "parameters": [
           {
             "in": "query",
@@ -14976,7 +14990,7 @@
     },
     "/api/ps4/fs/delete": {
       "post": {
-        "description": "`POST /api/ps4/fs/delete {addr, path}`: a job on the PS4 (`job.run` DELETE).",
+        "description": "`POST /api/ps4/fs/delete {addr, path}`: a job on the PS4 (`job.run` DELETE). Never a key\nfolder (the pairing keys, the sign-in backup, PS4Upload Play's folder): the two the helper\ndeletes as a whole go only through \"Remove PS4Upload from this PS4\" and PS4Upload Play's\nuninstall.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -15007,7 +15021,7 @@
           },
           "403": {
             "$ref": "#/components/responses/Error",
-            "description": "Refused by the engine's address, Origin or Host guards."
+            "description": "Forbidden"
           },
           "default": {
             "$ref": "#/components/responses/Error",
@@ -21352,7 +21366,7 @@
     },
     "/api/ps4/rp/start": {
       "post": {
-        "description": "`POST /api/ps4/rp/start {addr, height: 720|1080, fps: 30|60, keyboard?, keep_alive_s?,\nwait_s?, join?, replay_s?}` → `{ok, started, session, session_id, playing, passcode, width, height, fps}`.\nOne session per PS4: another start while one runs is 409 `busy` (with `join`, that session).",
+        "description": "`POST /api/ps4/rp/start {addr, height: 720|1080, fps: 30|60, keyboard?, keep_alive_s?,\nwait_s?, join?, replay_s?}` → `{ok, started, session, session_id, playing, passcode, width, height, fps}`.\nOne session per PS4: another start while one runs is 409 `busy` (with `join`, that session).\nA start while the session before is still ending (stopped a moment ago) waits up to 5 s for it.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -21687,7 +21701,7 @@
     },
     "/api/ps4/rp/ws": {
       "get": {
-        "description": "`GET /api/ps4/rp/ws?addr=`: attach to the session with that PS4 (see the module notes).",
+        "description": "`GET /api/ps4/rp/ws?addr=`: attach to the session with that PS4 (see the module notes). From\na browser: the app's pages and the engine's own page (the web UI), as for every route.",
         "parameters": [
           {
             "in": "query",
@@ -21711,7 +21725,7 @@
           },
           "403": {
             "$ref": "#/components/responses/Error",
-            "description": "Forbidden"
+            "description": "Refused by the engine's address, Origin or Host guards."
           },
           "default": {
             "$ref": "#/components/responses/Error",
@@ -21836,7 +21850,7 @@
         }
       },
       "post": {
-        "description": "`POST /api/ps4/saves/auto {enabled?, dir?, keep?, interval_minutes?, when_seen?,\nnotice?, consoles?, add_console?, remove_console?}` → the same as `GET`. Fields left out stay as they are. `keep` is\n1 to 50, `interval_minutes` 15 to 10080; a `dir` that can't be made: 400 `bad_request`.",
+        "description": "`POST /api/ps4/saves/auto {enabled?, dir?, keep?, interval_minutes?, when_seen?,\nnotice?, consoles?, add_console?, remove_console?, server?}` → the same as `GET`. Fields left out stay as they are. `keep` is\n1 to 50, `interval_minutes` 15 to 10080; a `dir` that can't be made: 400 `bad_request`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -22185,7 +22199,7 @@
     },
     "/api/ps4/saves/backups": {
       "get": {
-        "description": "`GET /api/ps4/saves/backups?title_id=` → `{dir, backups:[{title_id, folder, created, auto,\nbefore_restore, console, users, files, bytes}]}`: the backups in the backup folder (automatic,\nmade by hand, and the copies made before a restore), newest first. Nothing here touches a PS4.",
+        "description": "`GET /api/ps4/saves/backups?title_id=` → `{dir, backups:[{title_id, folder, created, auto,\nbefore_restore, console, console_id?, users, files, bytes}]}`: the backups in the backup folder (automatic,\nmade by hand, and the copies made before a restore), newest first; with another folder chosen\nfor backups, those in the engine's own `save-backups` too. Nothing here touches a PS4.",
         "parameters": [
           {
             "in": "query",
@@ -23359,7 +23373,7 @@
     },
     "/api/ps4/uninstall": {
       "post": {
-        "description": "`POST /api/ps4/uninstall {addr, title_id, what?}` → `{ok:true, title_id}`; 409 `refused`\nwith the PS4's code; not installed: 404 `not_found`.",
+        "description": "`POST /api/ps4/uninstall {addr, title_id, what?}` → `{ok:true, title_id}`; 409 `refused`\nwith the PS4's code; not installed: 404 `not_found`; while that game runs: 409\n`game_running` (close it first).",
         "requestBody": {
           "content": {
             "application/json": {
@@ -24181,7 +24195,7 @@
     },
     "/api/ps4/users/restore": {
       "post": {
-        "description": "`POST /api/ps4/users/restore {addr, backup}` → the helper's `{ok:true, slot, before, after}`:\nputs back what the three keys held when the backup was taken (only those that could be read\nthen: a key the PS4 did not have stays as it is now). No such backup: 404 `not_found`.",
+        "description": "`POST /api/ps4/users/restore {addr, backup}` → the helper's `{ok:true, slot, before, after}`:\nputs back what the three keys held when the backup was taken (only those that could be read\nthen: a key the PS4 did not have stays as it is now; a user who had no account id has none\nagain). No such backup: 404 `not_found`. Another user is in that slot now than the one the\nbackup was taken of: 409 `changed`, nothing written. `account_id_kept: true`: an older\nhelper could not clear the account id; send the helper again and repeat.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -24207,15 +24221,45 @@
           },
           "403": {
             "$ref": "#/components/responses/Error",
-            "description": "Refused by the engine's address, Origin or Host guards."
+            "description": "Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/Error",
             "description": "Not found"
           },
           "409": {
-            "$ref": "#/components/responses/Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "code": {},
+                        "error": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
             "description": "Conflict"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not implemented"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
           },
           "default": {
             "$ref": "#/components/responses/Error",
@@ -25602,7 +25646,7 @@
     },
     "/api/share/receive/{id}/accept": {
       "post": {
-        "description": "`POST /api/share/receive/{id}/accept {items, dest?}`: what to take; the sender is then asked.",
+        "description": "`POST /api/share/receive/{id}/accept {items, dest?}`: what to take; the sender is then asked.\n409 once it was accepted.",
         "parameters": [
           {
             "in": "path",
@@ -27325,7 +27369,7 @@
     },
     "/api/transfers": {
       "get": {
-        "description": "`GET /api/transfers` → `{transfers, bandwidth_cap_mbps}`: every transfer, and the speed limit\nuploads use (null: none).",
+        "description": "`GET /api/transfers` → `{transfers, bandwidth_cap_mbps}`: every transfer (of those that ended,\nthe 500 newest), and the speed limit uploads use (null: none).",
         "responses": {
           "200": {
             "content": {
@@ -27468,6 +27512,10 @@
             "$ref": "#/components/responses/Error",
             "description": "Not found"
           },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Engine error"
@@ -27537,6 +27585,10 @@
           "404": {
             "$ref": "#/components/responses/Error",
             "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
           },
           "501": {
             "$ref": "#/components/responses/Error",
@@ -27816,7 +27868,7 @@
     },
     "/api/transfers/{id}/retry": {
       "post": {
-        "description": "`POST /api/transfers/{id}/retry`: the same job again, so it resumes.",
+        "description": "`POST /api/transfers/{id}/retry`: the same job again, so it resumes. One a restore undid\n(`reason: \"undone\"`, its words say what was put back): 409 `undone`.",
         "parameters": [
           {
             "in": "path",

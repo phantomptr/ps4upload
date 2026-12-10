@@ -234,6 +234,10 @@ pub(crate) struct RoomCfg {
     /// One of [`REGIONS`], "hidden", or None (from the time zone; only sent for Friends/Public).
     #[serde(default)]
     pub region: Option<String>,
+    /// The host's own region as the app worked it out (one of [`REGIONS`]): what the card says
+    /// while `region` is unset, so the hub does not have to place the host by country alone.
+    #[serde(default)]
+    pub region_auto: Option<String>,
     /// Show on this network (Nearby asks).
     #[serde(default = "yes")]
     pub nearby: bool,
@@ -264,6 +268,7 @@ impl Default for RoomCfg {
             viewers: VIEWERS_DEFAULT,
             lang: None,
             region: None,
+            region_auto: None,
             nearby: true,
             preview: PreviewShows::default(),
             cover_art: true,
@@ -346,6 +351,7 @@ impl RoomCfg {
         }
         c.lang = f::<String>(o, "lang").filter(|l| LANGS.contains(&l.as_str()));
         c.region = f::<String>(o, "region").filter(|r| region_ok(r));
+        c.region_auto = f::<String>(o, "region_auto").filter(|r| REGIONS.contains(&r.as_str()));
         if let Some(v) = f(o, "nearby") {
             c.nearby = v;
         }
@@ -465,23 +471,23 @@ pub(crate) fn room_name(raw: &str) -> Result<String, ps4upload_hub::names::NameE
     ps4upload_hub::names::clean_name(raw, 3, 32, &[])
 }
 
-/// A guest's name as the room keeps it: printable, 1–24 characters, the same rules as room names;
-/// a name that breaks them is kept only with its letters and digits (never refused: the host's
-/// app shows "Friend" for an empty one).
+/// A guest's name as the room keeps it: printable, 1–24 characters, the same rules as room names.
+/// A longer one is cut to 24 and checked again; one that breaks the rules is not kept (never
+/// refused: the host's app shows "Friend" for an empty one).
 pub(crate) fn guest_name(raw: &str) -> String {
     let raw: String = raw.chars().filter(|c| !c.is_control()).take(64).collect();
     if raw.trim().is_empty() {
         return String::new();
     }
-    match ps4upload_hub::names::clean_name(&raw, 1, crate::join_names::NAME_MAX, &[]) {
+    let max = crate::join_names::NAME_MAX;
+    match ps4upload_hub::names::clean_name(&raw, 1, max, &[]) {
         Ok(n) => n,
-        Err(ps4upload_hub::names::NameError::Length) => raw
-            .trim()
-            .chars()
-            .take(crate::join_names::NAME_MAX)
-            .collect::<String>()
-            .trim()
-            .to_string(),
+        // Too long: its first 24 characters, held to the same rules. (Kept as typed, a long name
+        // passed every check: a link, hidden characters or symbols in the host's "wants to play".)
+        Err(ps4upload_hub::names::NameError::Length) => {
+            let cut: String = raw.trim().chars().take(max).collect();
+            ps4upload_hub::names::clean_name(&cut, 1, max, &[]).unwrap_or_default()
+        }
         // Rude words, links and codes: not a name in this room.
         Err(_) => String::new(),
     }
@@ -806,6 +812,9 @@ pub(crate) struct PwTries {
     pub code_warned: bool,
 }
 
+/// Guessers kept at once at most (each an address or a hub id with wrong tries or a wait).
+pub(crate) const PW_KEYS_MAX: usize = 4096;
+
 /// Wrong room codes in a room within [`PW_WINDOW`] before the host is told.
 pub(crate) const CODE_ROOM_WRONG: usize = 20;
 
@@ -865,12 +874,34 @@ impl PwTries {
         self.wrong_by(key, now, true)
     }
 
+    /// Room for one more guesser: never more than [`PW_KEYS_MAX`] kept. What lapsed goes first;
+    /// still full (thousands of ids guessing inside one window), the oldest goes: one with
+    /// only wrong tries before one that is waiting out a lockout, so a flood of new ids does
+    /// not end the waits it is there to end before it has pushed everything else out.
+    fn make_room(&mut self, now: Instant) {
+        if self.by.len() < PW_KEYS_MAX {
+            return;
+        }
+        self.by.retain(|_, (q, until)| {
+            prune(q, now);
+            !q.is_empty() || until.is_some_and(|t| t > now)
+        });
+        while self.by.len() >= PW_KEYS_MAX {
+            let oldest = self
+                .by
+                .iter()
+                .min_by_key(|(_, (q, until))| (until.filter(|t| *t > now), q.back().copied()))
+                .map(|(k, _)| k.clone());
+            match oldest {
+                Some(k) => self.by.remove(&k),
+                None => break,
+            };
+        }
+    }
+
     fn wrong_by(&mut self, key: &str, now: Instant, room: bool) -> PwCheck {
-        if self.by.len() > 4096 {
-            self.by.retain(|_, (q, until)| {
-                prune(q, now);
-                !q.is_empty() || until.is_some_and(|t| t > now)
-            });
+        if !self.by.contains_key(key) {
+            self.make_room(now);
         }
         let (q, until) = self.by.entry(key.to_string()).or_default();
         prune(q, now);
@@ -1632,7 +1663,12 @@ pub(crate) fn ad(
         "slots": [guests_in.saturating_add(1).min(size), size],
         "pw": password,
         "lang": cfg.lang,
-        "region": cfg.region.clone().unwrap_or_else(|| "auto".into()),
+        // The host's choice, else the region the app worked out, else the hub's guess.
+        "region": cfg
+            .region
+            .clone()
+            .or_else(|| cfg.region_auto.clone())
+            .unwrap_or_else(|| "auto".into()),
         "pk": pk,
     });
     // Viewers in and at most: only from a room that takes any (none sent = no viewers, as a
@@ -2158,7 +2194,18 @@ mod tests {
         assert_eq!(guest_name("Sam"), "Sam");
         assert_eq!(guest_name("  "), "");
         assert_eq!(guest_name("visit www site"), "");
-        assert_eq!(guest_name(&"x".repeat(40)).chars().count(), 24);
+        // Too long: cut to 24, and the cut is held to the rules too.
+        assert_eq!(
+            guest_name("Alexander the Great of Macedonia"),
+            "Alexander the Great of M"
+        );
+        assert_eq!(guest_name("www.example.com/aaaaaaaaaaaaaaaaa"), "");
+        assert_eq!(guest_name("Sam @ http://x.yz says hello there"), "");
+        assert_eq!(
+            guest_name("Mia\u{3164}\u{2028}and a very long tail of words"),
+            "Mia and a very long tai"
+        );
+        assert_eq!(guest_name(&"x".repeat(40)), "");
         assert_eq!(default_name(&"N".repeat(40)).chars().count(), 31);
     }
 
@@ -2183,6 +2230,37 @@ mod tests {
         }
         assert!(t.warned);
         assert!(t.wait("ip:new", now).is_some());
+    }
+
+    /// Thousands of ids guessing inside one window never grow the table past its cap: the
+    /// oldest goes, one waiting out a lockout last.
+    #[test]
+    fn wrong_tries_are_kept_for_a_bounded_number_of_guessers() {
+        let mut t = PwTries::default();
+        let t0 = Instant::now();
+        // One guesser is locked out first (codes: the room's password pause stays out of it).
+        for _ in 0..PW_TRIES {
+            t.wrong_code("cid:locked", t0);
+        }
+        assert!(t.wait("cid:locked", t0).is_some());
+        let n = PW_KEYS_MAX + 900;
+        for i in 0..n {
+            let at = t0 + Duration::from_millis(i as u64 + 1);
+            t.wrong_code(&format!("cid:{i}"), at);
+            assert!(t.by.len() <= PW_KEYS_MAX, "{} kept", t.by.len());
+        }
+        let now = t0 + Duration::from_millis(n as u64 + 1);
+        assert_eq!(t.by.len(), PW_KEYS_MAX);
+        assert!(!t.by.contains_key("cid:0"), "the oldest went");
+        assert!(t.by.contains_key(&format!("cid:{}", n - 1)));
+        assert!(t.wait("cid:locked", now).is_some(), "a lockout outlasts it");
+        // One already kept takes nobody's place.
+        t.wrong_code(&format!("cid:{}", n - 1), now);
+        assert_eq!(t.by.len(), PW_KEYS_MAX);
+        // What lapsed goes before anything is pushed out.
+        let later = now + PW_WINDOW + PW_LOCKOUT;
+        t.wrong_code("cid:late", later);
+        assert_eq!(t.by.len(), 1);
     }
 
     /// A room code (13.1.10) is checked in constant time against the current one, any case and
@@ -2445,6 +2523,22 @@ mod tests {
         assert_eq!(a["slots"], json!([2, 4]));
         assert_eq!(a["proto"], PROTO);
         assert_eq!(a["region"], "auto");
+        // The app's own region stands in for an unset one, and never for the host's choice.
+        let mut own = c.clone();
+        own.region_auto = Some("asia-east".into());
+        let a = ad(&own, "Sam", "4F2A", None, 1, 4, true, false, &pk, 1).unwrap();
+        assert_eq!(a["region"], "asia-east");
+        for chosen in ["eu-west", "hidden"] {
+            own.region = Some(chosen.into());
+            let a = ad(&own, "Sam", "4F2A", None, 1, 4, true, false, &pk, 1).unwrap();
+            assert_eq!(a["region"], chosen);
+        }
+        let kept = RoomCfg::from_stored(own.stored().as_ref());
+        assert_eq!(kept.region_auto.as_deref(), Some("asia-east"));
+        for bad in ["hidden", "auto", "mars"] {
+            let r = RoomCfg::from_stored(Some(&json!({"region_auto": bad})));
+            assert_eq!(r.region_auto, None, "{bad}");
+        }
         let p = RoomCfg {
             visibility: Visibility::Public,
             ..c

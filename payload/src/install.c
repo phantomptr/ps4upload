@@ -6,6 +6,7 @@
  *                                       | {ok:false, err:"refused", code, already_installed}
  *   {"op":"start_url","url","content_id","type","size","patch"} -> the same as start (Stream & install)
  *   {"op":"uninstall","title_id","what":"game"|"patch"} -> {ok:true, title_id} | {ok:false, err}
+ *     (err game_running while that title runs: its files are never taken from under it)
  *   {"op":"status","task":n}          -> {ok:true, task, transferred, length, error, rest_sec, preparing}
  *
  * libSceBgft is not linked: it is loaded at run time (/system/common/lib, else /system/priv/lib)
@@ -28,6 +29,7 @@
 #include "apps.h"
 #include "path_policy.h"
 #include "pkg_header.h"
+#include "proc_list.h"
 #include "start_trace.h"
 
 int sceKernelLoadStartModule(const char *path, size_t argc, const void *argv, uint32_t flags, void *opt, int *res);
@@ -180,7 +182,7 @@ static int bgft_ready(void) {
 static int read_header(const char *path, pkg_info_t *info) {
     uint8_t buf[PKG_HEADER_NEED];
     ssize_t n;
-    int fd = open(path, O_RDONLY);
+    int fd = open(path, O_RDONLY | O_NONBLOCK); /* a FIFO there must not hold the call */
     if (fd < 0) return -errno;
     n = pread(fd, buf, sizeof buf, 0);
     close(fd);
@@ -339,6 +341,12 @@ static int uninstall(const char *body, size_t len, uint8_t *out, size_t cap, siz
     if (apps_json_str(body, len, "title_id", tid, sizeof tid) != 0 || !apps_title_id_ok(tid))
         return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"bad_request\"}");
     patch = apps_json_str(body, len, "what", what, sizeof what) == 0 && strcmp(what, "patch") == 0;
+    /* Never from under the running game (the home screen's Delete closes it first; this call
+     * does not). A process table that cannot be read: as before. */
+    if (proc_title_running(tid) == 1) {
+        fprintf(stderr, "[install] uninstall %s refused: it is running\n", tid);
+        return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"game_running\"}");
+    }
     pthread_mutex_lock(&B.mu);
     if (bgft_ready() != 1) { /* AppInstUtil is initialized there */
         pthread_mutex_unlock(&B.mu);

@@ -8,7 +8,7 @@ import { driveRows, lowOnSpace } from "../lib/drives";
 import { formatBytes } from "../lib/format";
 import { healthChecks, type HealthCheck } from "../lib/hardware";
 import { ELF_LOADER_PORT, usePayloadsStore } from "../lib/payloads";
-import { LOW_SPACE_BYTES } from "../lib/drives";
+import { LOW_SPACE_BYTES, NEARLY_FULL_PCT } from "../lib/drives";
 import { useTr } from "../state/lang";
 
 const linkClass = "text-sm font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline";
@@ -134,6 +134,8 @@ export function HealthCard({
     engineVersion,
     internalFree: internal && internal.total > 0 ? internal.free : null,
     lowSpaceBytes: LOW_SPACE_BYTES,
+    internalUsedPct: internal?.usedPct,
+    nearlyFullPct: NEARLY_FULL_PCT,
     goldhen: null,
     savedPort,
     defaultPort: ELF_LOADER_PORT,

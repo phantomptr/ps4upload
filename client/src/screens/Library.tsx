@@ -225,7 +225,7 @@ function LibraryView({ addr }: { addr?: string }) {
                   </span>
                   <button
                     type="button"
-                    className="rounded-full p-1 hover:bg-[var(--color-pill)]"
+                    className="shrink-0 rounded-full p-1.5 hover:bg-[var(--color-pill)]"
                     onClick={() => saveFolders(folders.filter((x) => x !== f))}
                     aria-label={tr("library_remove_folder", { folder: f })}
                     title={tr("library_remove_folder", { folder: f })}
@@ -574,7 +574,7 @@ function PackageRow({
   ].filter(Boolean);
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-field)] bg-[var(--color-surface-2)] px-3 py-2">
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-[1_1_12rem]">
         <p className="text-sm">
           {facts.join(" · ")}
           {pkg.kind === "addon" && pkg.title && (

@@ -77,7 +77,11 @@ fn sftp_err(host: &str, e: russh_sftp::client::error::Error) -> RemoteError {
     if lower.contains("no such file") || lower.contains("nosuchfile") {
         RemoteError::NotFound(msg)
     } else if lower.contains("permission") {
-        RemoteError::Auth(msg)
+        // Signed in, and the server refuses this folder or file: not a failed sign-in (it was
+        // shown as "Sign-in failed: Permission denied", for a folder the account may not read
+        // or a backup folder it may not write). Not worth another try either, as a dropped
+        // connection is.
+        RemoteError::Unsupported(format!("{host}: SFTP permission denied: {msg}"))
     } else {
         RemoteError::Io(format!("{host}: {msg}"))
     }
@@ -350,10 +354,12 @@ impl RemoteFs for SftpFs {
     ) -> Result<Vec<(String, Entry)>, RemoteError> {
         let mut out = Vec::new();
         let mut stack = vec![String::new()];
+        let mut bounds = super::WalkBounds::default();
         while let Some(rel) = stack.pop() {
             if cancel.load(std::sync::atomic::Ordering::Relaxed) {
                 return Err(super::walk_cancelled());
             }
+            bounds.enter(&rel)?;
             let dir = if rel.is_empty() {
                 path.to_string()
             } else {
@@ -451,6 +457,36 @@ impl RemoteFs for SftpFs {
         })
     }
 
+    async fn put_file(&self, path: &str, local: &std::path::Path) -> Result<u64, RemoteError> {
+        use tokio::io::AsyncWriteExt;
+        let mut file = tokio::fs::File::open(local)
+            .await
+            .map_err(|e| super::local_read_error(local, &e))?;
+        let len = file
+            .metadata()
+            .await
+            .map_err(|e| super::local_read_error(local, &e))?
+            .len();
+        let full = under(&self.home, path);
+        let host = self.host.as_str();
+        let mut out = timed(host, "starting an upload", async {
+            self.sftp.create(full).await.map_err(|e| sftp_err(host, e))
+        })
+        .await?;
+        let io = |e: std::io::Error| RemoteError::Io(format!("{host}: writing {path}: {e}"));
+        tokio::time::timeout(super::write_limit(len), async {
+            let sent = tokio::io::copy(&mut file, &mut out).await.map_err(io)?;
+            out.shutdown().await.map_err(io)?;
+            Ok(sent)
+        })
+        .await
+        .unwrap_or_else(|_| {
+            Err(RemoteError::Io(format!(
+                "{host}: writing {path} took too long"
+            )))
+        })
+    }
+
     async fn remove_file(&self, path: &str) -> Result<(), RemoteError> {
         let full = under(&self.home, path);
         let host = self.host.as_str();
@@ -467,6 +503,18 @@ impl RemoteFs for SftpFs {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_denied_request_is_not_a_failed_sign_in() {
+        let denied = russh_sftp::client::error::Error::IO("Permission denied".into());
+        let mapped = sftp_err("nas:22", denied);
+        assert!(!matches!(mapped, RemoteError::Auth(_)), "{mapped:?}");
+        assert!(!mapped.to_string().starts_with("Sign-in failed"));
+        assert!(mapped.to_string().contains("permission denied"));
+        assert!(!crate::sources::pool::is_transient(&mapped));
+        let gone = russh_sftp::client::error::Error::IO("No such file".into());
+        assert!(matches!(sftp_err("nas:22", gone), RemoteError::NotFound(_)));
+    }
 
     /// `docker run -d -p 2222:22 -v <dir>:/home/t/data atmoz/sftp t:t:1000`, then
     /// `PS4UPLOAD_SFTP_TEST=127.0.0.1:2222`. The first connection is refused with the host key's

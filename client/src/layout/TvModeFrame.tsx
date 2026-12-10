@@ -141,7 +141,7 @@ export function TvModeReturnBar() {
           setFullApp(false);
           navigate("/tv");
         }}
-        className="min-h-10 shrink-0 rounded-full bg-[var(--color-accent)] px-4 text-sm font-semibold text-white hover:brightness-110"
+        className="min-h-10 shrink-0 rounded-full bg-[image:var(--accent-fill)] px-4 text-sm font-semibold text-white hover:brightness-110"
         data-testid="tv-return"
       >
         {tr("tv_return")}

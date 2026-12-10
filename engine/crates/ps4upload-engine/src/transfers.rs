@@ -24,7 +24,7 @@
 //! A copy (`add_copy`) reads its files from another PS4 instead of this computer
 //! (`console_copy` module); its console is the one copied to.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -45,6 +45,14 @@ const TICK: Duration = Duration::from_millis(500);
 pub const STALL_AFTER: Duration = Duration::from_secs(60);
 /// The settings file in the data folder.
 pub const SETTINGS_FILE: &str = "transfer-settings.json";
+/// Transfers that ended are kept up to this many, the oldest going first: an engine that runs
+/// for months (a server, the Docker image) otherwise kept every upload it ever made, and went
+/// through all of them for each look at the list.
+pub const MAX_ENDED: usize = 500;
+
+/// Why a transfer that waits for another ([`Transfers::add_after`]) failed without being sent:
+/// that other one failed.
+pub const OTHER_HALF: &str = "other_half";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -124,6 +132,11 @@ struct Item {
     opts: OpenOptions,
     /// For a copy: the PS4 it is read from.
     copy: Option<CopyFrom>,
+    /// The transfer that must be done before this one starts (a save's key waits for its
+    /// image): this one waits while that one has not ended well, and is cancelled with it.
+    needs: Option<String>,
+    /// Ended for good ([`Transfers::void`]): a retry is refused.
+    void: bool,
 }
 
 /// What a press on a transfer found.
@@ -283,7 +296,44 @@ impl Transfers {
             None,
             OpenOptions::default(),
             None,
+            None,
         )
+    }
+
+    /// [`Self::add`] for a file that belongs with another: it starts only once the transfer
+    /// `needs` is done, waits while that one failed or is paused (a retry of it lets this one
+    /// go), and is cancelled when that one is cancelled or forgotten.
+    pub fn add_after(
+        self: &Arc<Self>,
+        client: Arc<Client>,
+        addr: String,
+        src: PathBuf,
+        dest: String,
+        needs: &str,
+    ) -> std::io::Result<String> {
+        let opts = OpenOptions::default();
+        let needs = Some(needs.to_string());
+        self.push(client, addr, src, dest, None, None, opts, None, needs)
+    }
+
+    /// Ends a transfer that did not finish as failed for good, with `error` as its words: a
+    /// retry is refused from then on. False when it is not there, runs or is done.
+    pub fn void(&self, id: &str, error: String) -> bool {
+        let mut items = self.items();
+        let Some(i) = items.iter_mut().find(|i| i.view.id == id) else {
+            return false;
+        };
+        if matches!(i.view.state, State::Running | State::Done) {
+            return false;
+        }
+        i.void = true;
+        i.view.state = State::Failed;
+        i.view.error = Some(error);
+        i.view.reason = Some("undone");
+        i.view.paused_by = None;
+        i.view.send_now = false;
+        i.send_now_at = None;
+        true
     }
 
     /// Adds an archive transfer: `archive` is extracted on the way into the PS4 folder `dest`.
@@ -308,6 +358,7 @@ impl Transfers {
             Some(format),
             opts,
             None,
+            None,
         )
     }
 
@@ -321,7 +372,7 @@ impl Transfers {
         from: CopyFrom,
     ) -> std::io::Result<String> {
         let opts = OpenOptions::default();
-        self.push(client, addr, src, dest, None, None, opts, Some(from))
+        self.push(client, addr, src, dest, None, None, opts, Some(from), None)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -335,6 +386,7 @@ impl Transfers {
         format: Option<Format>,
         opts: OpenOptions,
         copy: Option<CopyFrom>,
+        needs: Option<String>,
     ) -> std::io::Result<String> {
         let job_id: [u8; 16] = match job_id {
             Some(j) => j,
@@ -372,10 +424,28 @@ impl Transfers {
             pausing: None,
             opts,
             copy,
+            needs,
+            void: false,
         });
         ps4upload_core::clog!(Info, "transfer", "{id} queued");
+        self.forget_old();
         self.pump(&addr);
         Ok(id)
+    }
+
+    /// Drops the oldest ended transfers past [`MAX_ENDED`]. One that waits, runs or is paused
+    /// always stays.
+    fn forget_old(&self) {
+        let mut items = self.items();
+        let ended = items.iter().filter(|i| i.view.state.ended()).count();
+        let mut over = ended.saturating_sub(MAX_ENDED);
+        if over > 0 {
+            items.retain(|i| {
+                let go = over > 0 && i.view.state.ended();
+                over -= usize::from(go);
+                !go
+            });
+        }
     }
 
     /// Stops a queued, paused or running transfer (a finished one is left as it is).
@@ -408,7 +478,7 @@ impl Transfers {
             let Some(i) = items.iter_mut().find(|i| i.view.id == id) else {
                 return Change::NotFound;
             };
-            if !matches!(i.view.state, State::Failed | State::Cancelled) {
+            if i.void || !matches!(i.view.state, State::Failed | State::Cancelled) {
                 return Change::NotNow(i.view.state);
             }
             i.client = client;
@@ -464,6 +534,8 @@ impl Transfers {
         };
         if why == PausedBy::User {
             self.settle_send_now(&addr);
+            // What that put back in line starts when nothing runs there.
+            self.pump(&addr);
         }
         Change::Ok
     }
@@ -573,9 +645,54 @@ impl Transfers {
                 return;
             }
             let mut items = self.items();
+            // What each transfer that another waits for has come to.
+            let waited: HashMap<String, Option<State>> = items
+                .iter()
+                .filter_map(|i| i.needs.clone())
+                .map(|n| {
+                    let state = items.iter().find(|i| i.view.id == n).map(|i| i.view.state);
+                    (n, state)
+                })
+                .collect();
+            // A file follows the one it belongs with: cancelled or failed with it, and waiting
+            // again once that one is tried again. It never goes on its own.
+            for i in items.iter_mut() {
+                let Some(other) = i.needs.as_ref().and_then(|n| waited.get(n)) else {
+                    continue;
+                };
+                let waits_for_it =
+                    i.view.state == State::Failed && i.view.reason == Some(OTHER_HALF) && !i.void;
+                let gone = matches!(other, None | Some(State::Cancelled));
+                let failed = *other == Some(State::Failed);
+                if gone && (matches!(i.view.state, State::Queued | State::Paused) || waits_for_it) {
+                    i.view.state = State::Cancelled;
+                    i.view.error = None;
+                    i.view.reason = None;
+                    i.view.paused_by = None;
+                    i.view.send_now = false;
+                    i.send_now_at = None;
+                } else if failed && i.view.state == State::Queued {
+                    i.view.state = State::Failed;
+                    i.view.reason = Some(OTHER_HALF);
+                    i.view.error = Some(
+                        "the file this one belongs with did not arrive, so this one was not \
+                         sent: retry that one"
+                            .into(),
+                    );
+                    i.view.send_now = false;
+                    i.send_now_at = None;
+                } else if waits_for_it && !gone && !failed {
+                    i.view.state = State::Queued;
+                    i.view.error = None;
+                    i.view.reason = None;
+                }
+            }
             let on = |i: &Item| {
                 i.view.state == State::Queued
                     && ps4upload_ava1::client::host_of(&i.view.addr) == host
+                    && i.needs
+                        .as_ref()
+                        .is_none_or(|n| waited.get(n) == Some(&Some(State::Done)))
             };
             let next = items
                 .iter()
@@ -840,6 +957,101 @@ mod tests {
         assert_eq!(s(Some(f64::NAN)).cap_bps(), None);
         assert_eq!(s(Some(1.0)).cap_bps(), Some(1 << 20));
         assert_eq!(s(Some(2.5)).cap_bps(), Some(5 << 19));
+    }
+
+    #[test]
+    fn only_the_newest_ended_transfers_are_kept() {
+        let t = Transfers::default();
+        let dir = std::env::temp_dir().join(format!("ps4u-tkeep-{}", std::process::id()));
+        let client = Arc::new(Client::open(&dir).unwrap());
+        let item = |n: usize, state| Item {
+            view: View {
+                id: format!("t{n}"),
+                addr: "10.0.0.2".into(),
+                src: String::new(),
+                dest: String::new(),
+                state,
+                bytes_done: 0,
+                bytes_total: 0,
+                files_done: 0,
+                files_total: 0,
+                speed_bps: 0,
+                error: None,
+                reason: None,
+                placed: None,
+                paused_by: None,
+                send_now: false,
+                stalled: false,
+                stalled_s: 0,
+                job_id: String::new(),
+                archive: None,
+                from_addr: None,
+            },
+            client: client.clone(),
+            job_id: [0; 16],
+            cancel: Arc::default(),
+            run: 1,
+            send_now_at: None,
+            pausing: None,
+            opts: OpenOptions::default(),
+            copy: None,
+            needs: None,
+            void: false,
+        };
+        // A key (t2) that waits for its image (t1) follows it, and never goes alone.
+        {
+            let pair = Arc::new(Transfers::default());
+            let set = |id: &str, state| {
+                let mut items = pair.items();
+                items
+                    .iter_mut()
+                    .find(|i| i.view.id == id)
+                    .unwrap()
+                    .view
+                    .state = state;
+            };
+            let key = || pair.get("t2").unwrap();
+            pair.items().push(item(1, State::Failed));
+            let mut waits = item(2, State::Queued);
+            waits.needs = Some("t1".into());
+            pair.items().push(waits);
+            pair.pump("10.0.0.2");
+            assert_eq!(
+                (key().state, key().reason),
+                (State::Failed, Some(OTHER_HALF))
+            );
+            // The image is tried again (and paused): its key waits again.
+            set("t1", State::Paused);
+            pair.pump("10.0.0.2");
+            assert_eq!((key().state, key().reason), (State::Queued, None));
+            assert_eq!(key().error, None);
+            set("t1", State::Cancelled);
+            pair.pump("10.0.0.2");
+            assert_eq!(key().state, State::Cancelled);
+            // Ended for good: no retry.
+            assert!(pair.void("t2", "undone".into()));
+            assert_eq!(
+                pair.retry(client.clone(), "t2"),
+                Change::NotNow(State::Failed)
+            );
+            assert_eq!(key().error.as_deref(), Some("undone"));
+        }
+        {
+            let mut items = t.items();
+            items.push(item(0, State::Paused));
+            items.push(item(1, State::Failed));
+            for n in 2..MAX_ENDED + 3 {
+                items.push(item(n, State::Done));
+            }
+            items.push(item(9999, State::Queued));
+        }
+        t.forget_old();
+        let ids: Vec<String> = t.list().into_iter().map(|v| v.id).collect();
+        // Two ended too many: the oldest two of them went; what waits stayed.
+        assert_eq!(ids.len(), MAX_ENDED + 2);
+        assert_eq!(&ids[..2], ["t0", "t3"]);
+        assert_eq!(ids.last().unwrap(), "t9999");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

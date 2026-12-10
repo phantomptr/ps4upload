@@ -7,7 +7,7 @@
 // Seal (the engine's room_seal.rs, which opens it, and PS4Upload Play's src/net/seal.cpp: one
 // format for the page, the apps and the engine):
 //   ephemeral P-256 key pair E; shared = ECDH(E, room pk) (the 32-byte x coordinate)
-//   key = HKDF-SHA256(ikm shared, salt = challenge (16 B), info = "ps4upload room knock v1") → 16 B
+//   key = HKDF-SHA256(ikm shared, salt = challenge (16 B), info = "ps5upload room knock v1") → 16 B
 //   AES-128-GCM, 12-byte random nonce, no additional data
 //   plaintext = JSON {"secret": "<password, or friend pass>", "gid": "...", "challenge": "<as sent>",
 //                     "code": "<room code>" (a room found by its code, ROOM_CODES.md; else absent)}
@@ -199,7 +199,9 @@ export interface KnockSecret {
   code?: string;
 }
 
-const INFO = new TextEncoder().encode("ps4upload room knock v1");
+// The label the engine and PS4Upload Play open (room_seal.rs, seal.cpp): a name inside the key,
+// shown nowhere. Another one here and no password, friend pass or room code ever opens.
+const INFO = new TextEncoder().encode("ps5upload room knock v1");
 /** The blob's first byte: the only version room_seal.rs opens. */
 const SEAL_VERSION = 1;
 

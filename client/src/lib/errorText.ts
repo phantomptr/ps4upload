@@ -35,6 +35,10 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
   copy_to_gone: "err_copy_to_gone",
   unreachable: "err_console_unreachable",
   exists: "err_exists",
+  // Two names that are one file where capitals do not count (a USB drive, most Mac and Windows disks).
+  name_clash: "err_name_clash",
+  undone: "err_restore_undone",
+  other_half: "err_restore_other_half",
   cross_device: "err_cross_device",
   not_allowed: "err_not_allowed",
   not_a_package: "install_err_not_a_package",
@@ -100,6 +104,10 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
   download_cut_short: "payloads_err_cut_short",
   not_payload: "payloads_err_not_payload",
   browser_only: "err_browser_only",
+  // Sending the helper (the engine's helper_send.rs): it went there moments ago, or the PS4 is in
+  // the middle of something the new helper would cut off.
+  cooldown: "err_helper_cooldown",
+  console_busy: "err_helper_busy",
 };
 
 /** Remote Play's own words for reasons other screens word more generally: there, "busy" is a
@@ -368,6 +376,16 @@ export function goLiveErrorText(tr: Tr, err: unknown, site: string): string {
     return goLiveCodeText(tr, err.reason, err.message, site);
   }
   return errorText(tr, err);
+}
+
+/** A helper send that failed, in words. The engine's two "not now" answers get their own sentence
+ *  and no details line: its text offers a "send with force" the app has no button for. */
+export function helperSendError(tr: Tr, err: unknown): string {
+  if (err instanceof EngineError) {
+    if (err.kind === "unreachable") return errorText(tr, err);
+    if (err.reason === "cooldown" || err.reason === "console_busy") return tr(REASON_KEYS[err.reason]);
+  }
+  return withDetails(tr, "send_failed", err);
 }
 
 /** The engine said the helper isn't running or this PS4 isn't paired: Connection fixes both. */

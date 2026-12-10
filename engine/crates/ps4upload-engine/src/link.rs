@@ -16,6 +16,26 @@ pub fn is_link(s: &str) -> bool {
     (l.starts_with("http://") || l.starts_with("https://")) && l.len() > "https://x".len()
 }
 
+/// A link that names the device that opens it (`localhost`, `127.0.0.1`, `[::1]`, `0.0.0.0`).
+/// The PS4 downloads an install's link itself, so such a link would be looked for on the PS4.
+pub fn names_this_device(url: &str) -> bool {
+    let Some((_, host)) = crate::sources::webdav_fs::scheme_and_host(url.trim()) else {
+        return false;
+    };
+    let host = host.trim_end_matches('.');
+    host == "localhost"
+        || host.ends_with(".localhost")
+        || host
+            .parse::<std::net::IpAddr>()
+            .is_ok_and(|ip| ip.is_loopback() || ip.is_unspecified())
+}
+
+/// A PS4 address that is this computer itself (`127.0.0.1`, `localhost`, with or without a
+/// port): a stand-in running here.
+pub fn is_this_device(addr: &str) -> bool {
+    names_this_device(&format!("http://{}/", addr.trim()))
+}
+
 /// What a link answers before anything is downloaded.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Probe {
@@ -176,7 +196,12 @@ pub fn file_name(url: &str) -> String {
     let mut i = 0;
     while i < b.len() {
         if b[i] == b'%' && i + 2 < b.len() {
-            if let Ok(v) = u8::from_str_radix(&last[i + 1..i + 3], 16) {
+            // `get`: a `%` in front of a letter of two or more bytes has no boundary two bytes
+            // on, and slicing there panicked.
+            if let Some(v) = last
+                .get(i + 1..i + 3)
+                .and_then(|h| u8::from_str_radix(h, 16).ok())
+            {
                 out.push(v);
                 i += 3;
                 continue;
@@ -193,6 +218,33 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_link_to_the_device_itself_is_told_apart() {
+        for url in [
+            "http://localhost/a.pkg",
+            "http://LOCALHOST:8080/a.pkg",
+            "https://127.0.0.1/a.pkg",
+            "http://127.9.9.9:80/a.pkg",
+            "http://[::1]:8000/a.pkg",
+            "http://0.0.0.0/a.pkg",
+            "http://pc.localhost/a.pkg",
+            "http://localhost./a.pkg",
+        ] {
+            assert!(names_this_device(url), "{url}");
+        }
+        for url in [
+            "http://192.168.1.10/a.pkg",
+            "https://example.com/localhost/a.pkg",
+            "http://notlocalhost/a.pkg",
+            "http://[fd00::1]/a.pkg",
+        ] {
+            assert!(!names_this_device(url), "{url}");
+        }
+        assert!(is_this_device("127.0.0.1") && is_this_device("127.0.0.1:9130"));
+        assert!(is_this_device("localhost") && is_this_device("[::1]:9130"));
+        assert!(!is_this_device("192.168.1.50") && !is_this_device("192.168.1.50:9130"));
+    }
+
+    #[test]
     fn links_and_names() {
         assert!(is_link("https://example.org/a.pkg"));
         assert!(is_link(" HTTP://192.0.2.1:8080/x.pkg"));
@@ -204,5 +256,12 @@ mod tests {
             "My Game.pkg"
         );
         assert_eq!(file_name("https://h/"), "h");
+    }
+
+    #[test]
+    fn a_percent_in_front_of_a_letter_of_several_bytes_is_kept() {
+        // Sliced two bytes on, inside the letter: the request that named the link panicked.
+        assert_eq!(file_name("https://h/50%aé.pkg"), "50%aé.pkg");
+        assert_eq!(file_name("https://h/100%游戏.pkg"), "100%游戏.pkg");
     }
 }

@@ -236,7 +236,7 @@ impl Read for OuterStream {
         let n = buf
             .len()
             .min(block.len() - from)
-            .min((self.len - self.pos) as usize);
+            .min(usize::try_from(self.len - self.pos).unwrap_or(usize::MAX));
         buf[..n].copy_from_slice(&block[from..from + n]);
         self.pos += n as u64;
         Ok(n)
@@ -382,7 +382,7 @@ impl<R: Read + Seek> Read for Pfsc<R> {
         let n = buf
             .len()
             .min(plain.len() - from)
-            .min((self.len - self.pos) as usize);
+            .min(usize::try_from(self.len - self.pos).unwrap_or(usize::MAX));
         buf[..n].copy_from_slice(&plain[from..from + n]);
         self.pos += n as u64;
         Ok(n)

@@ -155,6 +155,11 @@ test("Settings sets the quality and the microphone the session starts with", asy
   await expect(drawer).toBeHidden();
   await page.getByTestId("rp-start").click();
   await expect.poll(() => starts.map((s) => [s.mic, s.height, s.fps])).toEqual([[true, 1080, 60]]);
+  // The quality is kept for the next time the app opens, like the microphone.
+  await page.reload();
+  await page.getByTestId("rp-settings-open").click();
+  await drawer.getByTestId("rp-settings-tab-picture").click();
+  await expect(drawer.getByTestId("rp-quality")).toHaveValue("1080_60");
   expect(errors).toEqual([]);
 });
 
@@ -308,5 +313,54 @@ test("a stream that ends by itself says why and starts again; Stop says nothing"
   send(JSON.stringify({ stage: "idle" }));
   await expect(page.getByTestId("rp-stage-empty")).toBeVisible();
   await expect(card).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test("Stop while a friend plays through the room asks first, then stops", async ({ page }) => {
+  const { errors, allow } = watchErrors(page);
+  // The engine's refusal is the browser's "failed resource".
+  allow(/status of 409/);
+  await seedConsole(page);
+  let status: Record<string, unknown> = { registered: true, nickname: "PS4-123", session: "idle" };
+  const stops: unknown[] = [];
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/ps4/rp/status") return { body: status };
+    if (path === "/api/ps4/rp/start") {
+      status = { registered: true, nickname: "PS4-123", session: "streaming", session_id: 1 };
+      return { body: { ok: true, width: 1280, height: 720, fps: 30 } };
+    }
+    if (path === "/api/ps4/rp/stop") {
+      const body = req.postDataJSON() as { confirm_friends?: boolean };
+      stops.push(body.confirm_friends === true);
+      // The engine's "friends playing" guard (together_guard.rs).
+      if (!body.confirm_friends)
+        return { status: 409, body: { error: "friends_playing", code: "friends_playing", friends: ["Ben"], console: "192.0.2.10", message: "Friends are playing on this PS4. Stop anyway?" } };
+      status = { registered: true, nickname: "PS4-123", session: "idle" };
+      return { body: { ok: true, stopped: true } };
+    }
+    return undefined;
+  });
+  let send: (text: string) => void = () => {};
+  await page.routeWebSocket(/\/api\/ps4\/rp\/ws/, (ws) => {
+    send = (text) => ws.send(text);
+    ws.send(JSON.stringify({ stage: "streaming" }));
+  });
+  await openScreen(page, "/play", "Play");
+  await page.getByTestId("rp-start").click();
+  await expect(page.getByTestId("rp-stream")).toBeVisible();
+
+  // "Keep playing": nothing stops, and no error is left on the screen.
+  await page.getByRole("button", { name: "Stop", exact: true }).first().click();
+  const ask = page.getByRole("alertdialog", { name: "Stop while friends are playing?" });
+  await expect(ask).toContainText("Stopping Remote Play ends their game too.");
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByTestId("rp-stream")).toBeVisible();
+  await expect(page.getByText("friends_playing")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Stop", exact: true }).first().click();
+  await ask.getByRole("button", { name: "Stop", exact: true }).click();
+  send(JSON.stringify({ stage: "idle" }));
+  await expect(page.getByTestId("rp-stage-empty")).toBeVisible();
+  expect(stops).toEqual([false, false, true]);
   expect(errors).toEqual([]);
 });

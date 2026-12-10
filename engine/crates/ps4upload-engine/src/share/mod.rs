@@ -982,6 +982,13 @@ fn rx_finished(rx_id: &str) {
     });
     let Some(v) = info else { return };
     let state = v["state"].as_str().unwrap_or("failed").to_string();
+    if state != "done" {
+        // The folder made for it when nothing came in (declined, cancelled before the first
+        // file): only ever an empty one.
+        if let Some(dest) = v["dest"].as_str() {
+            let _ = std::fs::remove_dir(dest);
+        }
+    }
     let from = v["from"].as_str().unwrap_or("").to_string();
     let names: Vec<String> = v["items"]
         .as_array()
@@ -1091,6 +1098,7 @@ pub struct ShareAcceptBody {
 }
 
 /// `POST /api/share/receive/{id}/accept {items, dest?}`: what to take; the sender is then asked.
+/// 409 once it was accepted.
 pub async fn receive_accept(
     AxPath(id): AxPath<String>,
     Json(b): Json<ShareAcceptBody>,
@@ -1132,22 +1140,60 @@ pub async fn receive_accept(
     } else {
         format!("{title} from {from} {stamp}")
     };
-    let mut dest = base.join(wire::safe_name(&label));
-    let mut k = 2;
-    while dest.exists() {
-        dest = base.join(format!("{} ({k})", wire::safe_name(&label)));
-        k += 1;
+    let dest = match claim_dest(&base, &wire::safe_name(&label)) {
+        Ok(d) => d,
+        Err(e) => {
+            return bad(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Can't write there: {e}"),
+            )
+        }
+    };
+    // Asked once: a second press finds it no longer offered.
+    let first = with_rx(|v| {
+        v.iter().find(|r| r.id == id).is_some_and(|r| {
+            let mut s = r.sh.lock().unwrap_or_else(|e| e.into_inner());
+            let offered = s.state == "offered";
+            if offered {
+                s.state = "asking";
+                s.dest = Some(dest.clone());
+            }
+            offered
+        })
+    });
+    if !first {
+        let _ = std::fs::remove_dir(&dest);
+        return bad(StatusCode::CONFLICT, "this receive is no longer offered");
     }
     if cmd
         .send(RxCmd::Accept {
             items: b.items,
-            dest,
+            dest: dest.clone(),
         })
         .is_err()
     {
+        let _ = std::fs::remove_dir(&dest);
         return bad(StatusCode::CONFLICT, "the connection ended");
     }
     Json(json!({"ok": true})).into_response()
+}
+
+/// A new folder `<base>/<name>` (then `<name> (2)`, ...) for one receive, made here so that it is
+/// this receive's alone: two accepted in the same second each get their own, where a name only
+/// looked up was given to both and their files (and half-received `.part`s) mixed.
+fn claim_dest(base: &Path, name: &str) -> std::io::Result<PathBuf> {
+    std::fs::create_dir_all(base)?;
+    let mut dest = base.join(name);
+    for k in 2..10_000 {
+        match std::fs::create_dir(&dest) {
+            Ok(()) => return Ok(dest),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                dest = base.join(format!("{name} ({k})"));
+            }
+            Err(e) => return Err(e),
+        }
+    }
+    Err(std::io::Error::other("too many folders of that name"))
 }
 
 /// `DELETE /api/share/receive/{id}`: stops a receive (a file half-received stays as `.part`).

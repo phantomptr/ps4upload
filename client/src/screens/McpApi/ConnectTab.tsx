@@ -2,7 +2,8 @@ import { ChevronDown, ExternalLink } from "lucide-react";
 
 import { ENGINE_URL } from "../../api/engine";
 import { Button } from "../../components/Button";
-import { openExternal, isDesktopApp } from "../../lib/desktop";
+import { isDesktopApp } from "../../lib/desktop";
+import { openLink } from "../../lib/webLink";
 import { useEngineVersion } from "../../lib/useEngineVersion";
 import { useTr } from "../../state/lang";
 import { AgentAccessSwitch } from "./AgentAccessSwitch";
@@ -111,7 +112,7 @@ export default function ConnectTab() {
           </div>
           <CopyBlock label={tr("mcp_curl_label")} text={curlToolsCommand(url)} />
           <div>
-            <Button onClick={() => void openExternal(MCP_DOC)}>
+            <Button onClick={() => void openLink(MCP_DOC)}>
               {tr("mcp_full_guide")}
               <ExternalLink className="h-4 w-4" aria-hidden />
             </Button>

@@ -23,8 +23,9 @@ pub(super) fn tools() -> Vec<ToolDef> {
             description: "Uploads a GoldHEN cheat file (.json, .shn or .mc4, named \
                           <TITLE>_<VERSION>.<ext>) from the engine's computer to where GoldHEN \
                           reads it. A name GoldHEN would not read is refused (`bad_name`). \
-                          Answers with the upload's `id`: transfers_wait follows it.",
-            kind: Kind::Write { idempotent: false },
+                          A cheat file of that name already there is replaced: confirm with \
+                          the user first. Answers with the upload's `id`: transfers_wait follows it.",
+            kind: Kind::Destructive { idempotent: false },
             schema: object(
                 json!({
                     "console": console(),

@@ -45,7 +45,20 @@ test("the browser suite and its config run the client lane (client-e2e runs in i
 });
 
 test("the Tauri shell: desktop only", () => {
-  assert.deepEqual(on(["client/src-tauri/src/lib.rs", "client/src-tauri/tauri.conf.json"]), ["desktop"]);
+  assert.deepEqual(on(["client/src-tauri/src/lib.rs", "client/src-tauri/Cargo.toml"]), ["desktop"]);
+});
+
+test("the apps' policy (tauri.conf.json): the browser suite runs the build under it", () => {
+  assert.deepEqual(on(["client/src-tauri/tauri.conf.json"]), ["client", "desktop"]);
+  // Every file of the Tauri shell the browser suite reads runs the client lane.
+  const root = path.join(import.meta.dirname, "..", "..");
+  const e2e = path.join(root, "client", "e2e");
+  for (const rel of fs.readdirSync(e2e, { recursive: true }).map(String)) {
+    if (!/\.(ts|mjs)$/.test(rel)) continue;
+    for (const [, file] of fs.readFileSync(path.join(e2e, rel), "utf8").matchAll(/["'](?:\.\.\/)+(src-tauri\/[^"']+)["']/g)) {
+      assert.ok(classify([`client/${file}`]).lanes.client, `client/${file} (read by client/e2e/${rel})`);
+    }
+  }
 });
 
 test("engine: engine and desktop (the Tauri app links the engine crates); payload tests stand alone", () => {
@@ -126,5 +139,35 @@ test("the files the rules name exist (a rule for a moved file protects nothing)"
     ".gitleaks.toml",
   ]) {
     assert.ok(fs.existsSync(path.join(root, f)), f);
+  }
+});
+
+test("a file outside engine/ that the engine's sources read runs the engine's lane", () => {
+  // include_str!/include_bytes! paths start at the file's folder; a path joined to
+  // CARGO_MANIFEST_DIR starts at the crate's. A "../" text that names nothing real (a test's
+  // "../../etc") is not a file anyone reads.
+  const root = path.join(import.meta.dirname, "..", "..");
+  const crates = path.join(root, "engine", "crates");
+  const sources = fs
+    .readdirSync(crates, { recursive: true })
+    .map(String)
+    .filter((f) => f.endsWith(".rs") && !f.split(path.sep).includes("target"));
+  const read = new Map();
+  for (const rel of sources) {
+    const file = path.join(crates, rel);
+    const crate = path.join(crates, rel.split(path.sep)[0]);
+    for (const [, lit] of fs.readFileSync(file, "utf8").matchAll(/"((?:\.\.\/)+[^"\n]+)"/g)) {
+      for (const base of [path.dirname(file), crate]) {
+        const target = path.resolve(base, lit);
+        const name = path.relative(root, target).split(path.sep).join("/");
+        if (name.startsWith("..") || name.startsWith("engine/") || !fs.existsSync(target)) continue;
+        // A folder: any file in it could be the one read.
+        read.set(fs.statSync(target).isDirectory() ? `${name}/x` : name, rel);
+      }
+    }
+  }
+  assert.ok(read.has("apps/play/supporters.json"), "the scan no longer finds what the engine reads");
+  for (const [name, by] of read) {
+    assert.ok(classify([name]).lanes.engine, `${name} (read by engine/crates/${by}) does not run the engine lane`);
   }
 });

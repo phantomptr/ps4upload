@@ -102,23 +102,32 @@ typedef struct {
     void (*on_replaced)(void);
 } watch_t;
 
-static volatile int g_watch_stop;
+static int g_watch_stop, g_watch_live; /* __atomic */
 
-void takeover_watch_stop(void) { g_watch_stop = 1; }
+/* Waits for the thread to be gone: main returns after the stop, and in a process shared with other
+ * payloads a thread that woke up later would run in this helper's code after it has left. */
+void takeover_watch_stop(void) {
+    int i;
+    __atomic_store_n(&g_watch_stop, 1, __ATOMIC_RELEASE);
+    for (i = 0; i < 100 && __atomic_load_n(&g_watch_live, __ATOMIC_ACQUIRE); i++) usleep(20 * 1000);
+}
 
 static void *watch_main(void *p) {
     watch_t w = *(watch_t *)p;
+    int i;
     free(p);
-    while (!g_watch_stop) {
+    while (!__atomic_load_n(&g_watch_stop, __ATOMIC_ACQUIRE)) {
         uint64_t id;
-        sleep(1);
-        if (g_watch_stop) break;
+        /* a second, in steps: a stop is seen within one of them */
+        for (i = 0; i < 10 && !__atomic_load_n(&g_watch_stop, __ATOMIC_ACQUIRE); i++) usleep(100 * 1000);
+        if (__atomic_load_n(&g_watch_stop, __ATOMIC_ACQUIRE)) break;
         if (flag_read(&id) && id != w.my_id) {
             start_tracef("TAKEOVER newer helper %" PRIu64 " asked this one to stop", id);
             w.on_replaced();
-            return NULL;
+            break;
         }
     }
+    __atomic_store_n(&g_watch_live, 0, __ATOMIC_RELEASE);
     return NULL;
 }
 
@@ -131,7 +140,9 @@ void takeover_watch_start(uint64_t my_id, void (*on_replaced)(void)) {
     w->on_replaced = on_replaced;
     pthread_attr_init(&attr);
     pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
+    __atomic_store_n(&g_watch_live, 1, __ATOMIC_RELEASE);
     if (pthread_create(&t, &attr, watch_main, w) != 0) {
+        __atomic_store_n(&g_watch_live, 0, __ATOMIC_RELEASE);
         free(w);
         start_trace("TAKEOVER_WATCH_NO_THREAD");
     }

@@ -92,7 +92,7 @@ pub(super) fn tools() -> Vec<ToolDef> {
             description: "Changes the automatic save backups. Fields left out stay as they are. \
                           Old automatic versions past `keep` are removed from the backup folder at \
                           the next backup of that game; backups made by hand are never removed.",
-            kind: Kind::Write { idempotent: true },
+            kind: Kind::Destructive { idempotent: true },
             schema: object(
                 json!({
                     "enabled": flag("Back up changed saves by themselves."),

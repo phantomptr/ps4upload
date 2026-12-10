@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ExternalLink, ScrollText, Sparkles } from "lucide-react";
 import { Button } from "../components";
-import { openExternal } from "../lib/desktop";
+import { openLink } from "../lib/webLink";
 import { releasePageUrl } from "../components/settings/UpdateRow";
 import changelog from "virtual:changelog";
 import { Dialog } from "../components/Dialog";
@@ -104,7 +104,7 @@ export function WhatsNewOnLaunch() {
               size="sm"
               variant="ghost"
               leftIcon={<ScrollText className="h-3.5 w-3.5" aria-hidden />}
-              onClick={() => void openExternal(CHANGELOG_URL)}
+              onClick={() => void openLink(CHANGELOG_URL)}
             >
               {tr("whats_new_full_changelog")}
             </Button>
@@ -113,7 +113,7 @@ export function WhatsNewOnLaunch() {
             size="sm"
             variant="ghost"
             leftIcon={<ExternalLink className="h-3.5 w-3.5" aria-hidden />}
-            onClick={() => void openExternal(releasePageUrl(version))}
+            onClick={() => void openLink(releasePageUrl(version))}
           >
             {tr("whats_new_view_github")}
           </Button>

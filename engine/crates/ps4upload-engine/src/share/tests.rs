@@ -1135,6 +1135,30 @@ async fn a_received_save_and_cheats_go_on_only_when_asked() {
     let own = "/user/home/10000001/savedata/CUSA00001";
     theirs.put(&format!("{own}/sdimg_SAVE0"), vec![8; 500]);
     theirs.put(&format!("{own}/SAVE0.bin"), vec![9; 96]);
+    // The safety backup can't be made (its folder is taken): nothing is restored, and the copy
+    // made for it does not stay among the save backups.
+    let backups = st.data_dir.clone().unwrap().join("save-backups/CUSA00001");
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    let taken: Vec<PathBuf> = (now..now + 30)
+        .map(|t| backups.join(format!("{}-before-restore", crate::saves::stamp_at(t))))
+        .collect();
+    for t in &taken {
+        std::fs::create_dir_all(t).unwrap();
+    }
+    let (s, v) = body(use_save("10000001").await).await;
+    assert_eq!(s, StatusCode::INTERNAL_SERVER_ERROR, "{v}");
+    for t in &taken {
+        std::fs::remove_dir(t).unwrap();
+    }
+    let left: Vec<_> = std::fs::read_dir(&backups)
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name())
+        .collect();
+    assert!(left.is_empty(), "left behind: {left:?}");
     let (s, v) = body(use_save("10000001").await).await;
     assert_eq!(s, StatusCode::OK, "{v}");
     assert_eq!(v["users"], json!(["10000001"]));
@@ -1241,4 +1265,63 @@ async fn a_proven_connection_is_never_taken_up_at_the_home_networks_address() {
         client::parse_link("http://192.168.1.10:19123/share#room=AbCdEfGhIjKlMnOpQrStUv").unwrap();
     let e = connect_any(&link, false).await.err();
     assert_eq!(e.as_deref(), Some("The link can't be opened."));
+}
+
+/// Two receives from one friend accepted in the same second: each has its own folder, and a
+/// second press on one changes nothing.
+#[tokio::test]
+async fn two_receives_accepted_at_once_never_share_a_folder() {
+    let base = tmp("claims");
+    let mut keep = Vec::new();
+    let mut ids = Vec::new();
+    for _ in 0..2 {
+        let id = crate::join_net::random_b64(9).unwrap();
+        let (tx, rx) = mpsc::unbounded_channel();
+        keep.push(rx);
+        with_rx(|v| {
+            v.push(Rx {
+                id: id.clone(),
+                sh: Arc::new(Mutex::new(RxShared {
+                    state: "offered",
+                    from: "Sam".into(),
+                    title: "Game".into(),
+                    ..RxShared::default()
+                })),
+                cmd: tx,
+                started_ms: 0,
+                recorded: true,
+            })
+        });
+        ids.push(id);
+    }
+    let accept = |id: &str| {
+        receive_accept(
+            P(id.to_string()),
+            Json(ShareAcceptBody {
+                items: vec!["i1".into()],
+                dest: Some(base.to_string_lossy().into_owned()),
+            }),
+        )
+    };
+    let dest_of = |id: &str| {
+        with_rx(|v| {
+            let r = v.iter().find(|r| r.id == id).unwrap();
+            let d = r.sh.lock().unwrap().dest.clone();
+            d
+        })
+    };
+    assert_eq!(accept(&ids[0]).await.status(), StatusCode::OK);
+    assert_eq!(accept(&ids[1]).await.status(), StatusCode::OK);
+    let (a, b) = (dest_of(&ids[0]).unwrap(), dest_of(&ids[1]).unwrap());
+    assert_ne!(a, b);
+    assert!(a.is_dir() && b.is_dir());
+    for rx in &mut keep {
+        assert!(matches!(rx.try_recv(), Ok(RxCmd::Accept { .. })));
+    }
+    // Pressed again: refused, and no third folder.
+    assert_eq!(accept(&ids[0]).await.status(), StatusCode::CONFLICT);
+    assert!(keep[0].try_recv().is_err());
+    assert_eq!(std::fs::read_dir(&base).unwrap().count(), 2);
+    with_rx(|v| v.retain(|r| !ids.contains(&r.id)));
+    let _ = std::fs::remove_dir_all(&base);
 }

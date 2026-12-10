@@ -69,7 +69,14 @@ export function ConsoleSwitcher({ className = "mx-4 mb-1" }: { className?: strin
   const item = "flex w-full items-center gap-2 px-4 py-2 text-start text-xs hover:bg-[var(--color-surface-3)]";
 
   return (
-    <div className={`relative ${className}`} ref={wrapper}>
+    <div
+      className={`relative ${className}`}
+      ref={wrapper}
+      // Tab past the last choice closes the list.
+      onBlur={(e) => {
+        if (open && e.relatedTarget instanceof Node && !e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+      }}
+    >
       <button
         ref={trigger}
         type="button"

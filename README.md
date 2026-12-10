@@ -18,7 +18,8 @@ The PS4 sibling of [PS5Upload](https://github.com/phantomptr/ps5upload), built t
 archive, minus any you choose to leave out. `.rar` works in the desktop app and the Docker
 images, not on a phone.
 
-> Early development. Nothing here is released yet. The engine's API is described in [API.md](API.md).
+> Early development: every release so far is an early version, and much of it has not been tried
+> on a PS4 yet. The engine's API is described in [API.md](API.md).
 
 ## What you need on the PS4
 
@@ -65,13 +66,23 @@ full release).
 
 If the app doesn't find your PS4 by itself, type the PS4's address on the Connection screen.
 
+**On a TV.** The Android file also installs on Android TV and Google TV, where the app opens in
+TV mode and the remote moves between its controls. Not tested on a TV yet.
+
 **Files from the phone.** Files › Upload, Install (a .pkg), Cheats › Add and Payloads › Send payload take
 files from the phone's own file picker. On a phone the app first copies each picked file into
 itself (a bar shows how far it got, with a Cancel button), so the phone needs as much free space
 as the file takes; a big game package takes a while. The copy is removed once the upload,
 install, cheat or payload is done or removed from its list (a failed upload keeps its copy so it
-can be tried again), and anything left over is removed the next time the app starts. Folders can't
-be picked on a phone: pick the files. Not tested on a phone with a PS4 yet.
+can be tried again), and anything left over is removed the next time the app starts, except the
+packages still waiting on the Install list. Folders can't be picked on a phone: pick the files.
+Not tested on a phone with a PS4 yet.
+
+**Keep the app open while it works.** A phone stops an app it no longer shows: an upload or an
+install started on the phone can pause or stop when you switch to another app or the screen
+stays locked. Open PS4Upload again and resume it from Transfers or Install. On Android
+the microphone (Remote Play's Mic, voice in a Play room) asks for permission the first time you
+turn it on.
 
 ## Building
 

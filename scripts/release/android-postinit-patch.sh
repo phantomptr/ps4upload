@@ -33,6 +33,18 @@
 # 7) System Back asks the page first (window.__ps4uBack, client/src/lib/systemBack.ts): an open
 #    dialog, menu or panel closes instead of the screen changing behind it. When the page has
 #    nothing open, Back goes back through the screens, then puts the app in the background.
+#
+# 8) The microphone and vibration. The page's microphone (Remote Play's Mic, voice in a Play
+#    room) reaches Android as a request for RECORD_AUDIO and MODIFY_AUDIO_SETTINGS, which Android
+#    refuses without asking when the manifest does not declare them; the page's vibration (touch
+#    controls, rumble) does nothing, without an error, without VIBRATE. Declared in the manifest.
+#
+# 9) Android TV and Google TV. A TV has no touchscreen and may have no microphone or Wi-Fi, and
+#    Android counts each as required unless the manifest says otherwise (RECORD_AUDIO implies a
+#    microphone): declared optional. The TV home screen lists the app (LEANBACK_LAUNCHER) with
+#    its banner (icons/android/drawable-xhdpi/tv_banner.png). The page asks PS4UploadTv.isTv()
+#    to turn TV mode on by itself and to move focus with the remote (client/src/lib/tvNav.ts);
+#    PS4UploadTv.leave() puts the app in the background from TV mode's home.
 
 set -euo pipefail
 
@@ -71,7 +83,7 @@ cat >"$xmldir/network_security_config.xml" <<'XML'
 XML
 echo "wrote $xmldir/network_security_config.xml"
 
-# --- (1, 2, 4) the manifest ---------------------------------------------
+# --- (1, 2, 4, 8) the manifest ------------------------------------------
 python3 - "$manifest" <<'PY'
 import re, sys
 path = sys.argv[1]
@@ -99,15 +111,18 @@ if new_tag != tag:
 else:
     print("<application> already patched, skipping")
 
-perm = '<uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />'
-if "android.permission.ACCESS_LOCAL_NETWORK" in src:
-    print("ACCESS_LOCAL_NETWORK already declared, skipping")
-else:
-    new = re.sub(r"(<manifest\b[^>]*>)", r"\1\n    " + perm, src, count=1)
+# ACCESS_LOCAL_NETWORK: step 4. RECORD_AUDIO and MODIFY_AUDIO_SETTINGS: step 8 (asked for only
+# when the microphone is turned on). VIBRATE: step 8 (a normal permission, never asked for).
+for name in ("ACCESS_LOCAL_NETWORK", "RECORD_AUDIO", "MODIFY_AUDIO_SETTINGS", "VIBRATE"):
+    if f'android:name="android.permission.{name}"' in src:
+        print(f"{name} already declared, skipping")
+        continue
+    perm = f'<uses-permission android:name="android.permission.{name}" />'
+    new = re.sub(r"(<manifest\b[^>]*>)", lambda m: m.group(1) + "\n    " + perm, src, count=1)
     if new == src:
-        sys.exit("::error::could not find the <manifest> tag to add ACCESS_LOCAL_NETWORK")
+        sys.exit(f"::error::could not find the <manifest> tag to add {name}")
     src = new
-    print("declared ACCESS_LOCAL_NETWORK")
+    print(f"declared {name}")
 
 open(path, "w", encoding="utf-8").write(src)
 PY
@@ -124,7 +139,7 @@ fi
 # template and is patched again.
 python3 - "$mainactivity" <<'PY'
 import sys
-REV = "// ps4upload-patch-rev: 1\n"
+REV = "// ps4upload-patch-rev: 2\n"
 TEMPLATE = """package com.phantomptr.ps4upload
 
 import android.os.Bundle
@@ -288,6 +303,84 @@ src = src.replace(anchor, anchor + """    // System Back: the page first (step 7
 """, 1)
 open(path, "w", encoding="utf-8").write(src)
 print("patched MainActivity.kt to send Back to the page")
+PY
+fi
+
+# --- (9) Android TV and Google TV ---------------------------------------------
+python3 - "$manifest" <<'PY'
+import re, sys
+path = sys.argv[1]
+src = open(path, encoding="utf-8").read()
+features = [
+    "android.hardware.touchscreen",
+    "android.hardware.faketouch",
+    "android.hardware.microphone",
+    "android.hardware.wifi",
+    "android.software.leanback",
+]
+missing = [f for f in features if f'android:name="{f}"' not in src]
+if missing:
+    block = "".join(f'\n    <uses-feature android:name="{f}" android:required="false" />' for f in missing)
+    new = re.sub(r"(<manifest\b[^>]*>)", lambda m: m.group(1) + block, src, count=1)
+    if new == src:
+        sys.exit("::error::could not find <manifest> tag to add the TV features")
+    src = new
+    print("declared optional:", ", ".join(missing))
+if "android.intent.category.LEANBACK_LAUNCHER" not in src:
+    new = src.replace(
+        '<category android:name="android.intent.category.LAUNCHER" />',
+        '<category android:name="android.intent.category.LAUNCHER" />\n'
+        '                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />',
+        1,
+    )
+    if new == src:
+        sys.exit("::error::could not find the LAUNCHER category to add LEANBACK_LAUNCHER")
+    src = new
+    print("added LEANBACK_LAUNCHER")
+if "android:banner=" not in src:
+    new = re.sub(r"(<application\b)", r'\1 android:banner="@drawable/tv_banner"', src, count=1)
+    if new == src:
+        sys.exit("::error::could not find <application> tag to add the TV banner")
+    src = new
+    print("added the TV banner")
+open(path, "w", encoding="utf-8").write(src)
+PY
+if [ ! -f "$gen/res/drawable-xhdpi/tv_banner.png" ]; then
+  echo "::error::tv_banner.png missing from client/src-tauri/icons/android/drawable-xhdpi" >&2
+  exit 1
+fi
+
+if [ -n "$mainactivity" ]; then
+  python3 - "$mainactivity" <<'PY'
+import sys
+path = sys.argv[1]
+src = open(path, encoding="utf-8").read()
+if "PS4UploadTv" in src:
+    print("MainActivity.kt already exposes PS4UploadTv — skipping")
+    sys.exit(0)
+anchor = "    super.onWebViewCreate(webView)\n"
+if anchor not in src:
+    sys.exit("::error::onWebViewCreate not found in MainActivity.kt (step 3 must run first)")
+src = src.replace(anchor, anchor + '''    // Android TV: TV mode by itself and focus moved by the remote (step 9).
+    val tv = packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK) ||
+      (getSystemService(android.content.Context.UI_MODE_SERVICE) as android.app.UiModeManager)
+        .currentModeType == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION
+    webView.addJavascriptInterface(object {
+      @android.webkit.JavascriptInterface
+      fun isTv(): Boolean = tv
+      @android.webkit.JavascriptInterface
+      fun leave() {
+        runOnUiThread { moveTaskToBack(true) }
+      }
+    }, "PS4UploadTv")
+    if (tv) {
+      webView.isFocusable = true
+      webView.isFocusableInTouchMode = true
+      webView.requestFocus()
+    }
+''', 1)
+open(path, "w", encoding="utf-8").write(src)
+print("patched MainActivity.kt to expose PS4UploadTv")
 PY
 fi
 

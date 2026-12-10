@@ -4,7 +4,7 @@
 
 import { Heart } from "lucide-react";
 import { useNavigate } from "react-router";
-import { openExternal } from "../lib/desktop";
+import { openLink } from "../lib/webLink";
 import { KOFI_URL } from "../lib/support";
 import { useTr } from "../state/lang";
 
@@ -15,7 +15,7 @@ const CLASS =
 export function SupportButton({ className = "" }: { className?: string }) {
   const tr = useTr();
   return (
-    <button type="button" onClick={() => void openExternal(KOFI_URL)} className={`${CLASS} ${className}`}>
+    <button type="button" onClick={() => void openLink(KOFI_URL)} className={`${CLASS} ${className}`}>
       <Heart size={13} aria-hidden fill="currentColor" className="support-heart shrink-0" />
       {tr("support_coffee")}
     </button>

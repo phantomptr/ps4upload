@@ -2521,7 +2521,9 @@ impl Party {
     /// The guest's socket `conn` is theirs now: an older socket is told it was replaced.
     fn attach(&mut self, id: u64, gen: u64, tx: mpsc::Sender<Out>) -> Vec<Effect> {
         let mut fx = Vec::new();
-        if let Some(g) = self.guest_mut(id) {
+        // Only one still in: a guest removed between being let in (or resuming) and this socket
+        // starting gets no socket, so no picture, sound or talk reaches them.
+        if let Some(g) = self.guest_mut(id).filter(|g| g.active()) {
             if let Some(old) = g.conn.replace(Conn { gen, tx }) {
                 fx.push(Effect::Say(old.tx, Out::Bye("replaced")));
             }
@@ -3723,6 +3725,61 @@ pub(crate) fn release_unconnected(token: &str) -> bool {
     }
 }
 
+/// The engine's runtime, kept when a room opens ([`open_party`]).
+static RUNTIME: Mutex<Option<tokio::runtime::Handle>> = Mutex::new(None);
+
+/// A room opened on this runtime: what the room decides on a thread of its own is started here.
+pub(crate) fn keep_runtime() {
+    if let Ok(h) = tokio::runtime::Handle::try_current() {
+        *RUNTIME.lock().unwrap_or_else(|e| e.into_inner()) = Some(h);
+    }
+}
+
+/// The runtime the room's own tasks start on: this thread's, else the one the room opened on.
+/// What the helper says of a guest's controller (a user picked that is the host's or another
+/// player's, [`on_link_event`]) arrives on the controllers' own thread, which has none: the
+/// controller closed there to undo the pick was then never made again, its player stayed
+/// "picking" with no controller and no end, and nobody behind them got a turn.
+fn runtime() -> Option<tokio::runtime::Handle> {
+    tokio::runtime::Handle::try_current().ok().or_else(|| {
+        RUNTIME
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+            .cloned()
+    })
+}
+
+/// The session's controller is guest `id`'s, as the room said a moment ago. What the room says is
+/// decided under its lock and done after it, so by now the guest may be out (removed, the room
+/// closed): then the controller is let go again, unless a later guest already has it. Without
+/// this, a claim that lost that race to the room closing stayed for the rest of the session, with
+/// nothing left to undo it, and the host's own controller did nothing.
+pub(crate) fn claim_seat(console: &str, id: u64) {
+    crate::room_rp::guest_seat(console, Some(id));
+    let theirs = with_party(&host_key(console), |p| {
+        p.guests.iter().any(|g| g.id == id && g.on_seat())
+    })
+    .unwrap_or(false);
+    if !theirs {
+        crate::room_rp::drop_guest_seat(console, id);
+    }
+}
+
+/// Nobody has the session's controller, as the room said a moment ago: let go, unless a guest
+/// got it since (a friend let in between the room's look and this): then it is theirs, now, and
+/// not only at the room's next look.
+fn free_seat(console: &str) {
+    crate::room_rp::guest_seat(console, None);
+    let on = with_party(&host_key(console), |p| {
+        p.guests.iter().find(|g| g.on_seat()).map(|g| g.id)
+    })
+    .flatten();
+    if let Some(id) = on {
+        claim_seat(console, id);
+    }
+}
+
 fn apply(console: &str, fx: Vec<Effect>) {
     for e in fx {
         match e {
@@ -3732,14 +3789,24 @@ fn apply(console: &str, fx: Vec<Effect>) {
             Effect::Link(c) => link::send(console, c),
             Effect::Log(s) => crate::log_at!(Info, "together", "{s}"),
             Effect::SeatPad(id, state) => crate::room_rp::push_guest_pad(console, id, state),
-            Effect::Seat(guest) => crate::room_rp::guest_seat(console, guest),
-            Effect::Remake(id, seat) => {
-                if let Ok(h) = tokio::runtime::Handle::try_current() {
+            Effect::Seat(None) => free_seat(console),
+            Effect::Seat(Some(id)) => claim_seat(console, id),
+            Effect::Remake(id, seat) => match runtime() {
+                Some(h) => {
                     h.spawn(quickplay::remake_pad(console.to_string(), id, seat));
                 }
-            }
+                None => {
+                    // Nothing can make it: not left "being made" (that keeps the picking turn
+                    // theirs, with no end, and everyone behind them waiting).
+                    with_party(&host_key(console), |p| {
+                        if let Some(g) = p.guest_mut(id) {
+                            g.qp.remaking = false;
+                        }
+                    });
+                }
+            },
             Effect::AutoPick(id) => {
-                if let Ok(h) = tokio::runtime::Handle::try_current() {
+                if let Some(h) = runtime() {
                     h.spawn(quickplay::run_script(console.to_string(), id));
                 }
             }
@@ -3764,11 +3831,11 @@ fn apply(console: &str, fx: Vec<Effect>) {
                     .saturating_sub(played_s);
                 crate::join_history::played(&name, tag.as_deref(), came, at, played_s);
             }
-            Effect::MoveOff(id) => match tokio::runtime::Handle::try_current() {
-                Ok(h) => {
+            Effect::MoveOff(id) => match runtime() {
+                Some(h) => {
                     h.spawn(move_off_seat(console.to_string(), id));
                 }
-                Err(_) => {
+                None => {
                     // No runtime here: the guest waits for their next resume to be moved.
                     with_party(&host_key(console), |p| {
                         if let Some(g) = p.guest_mut(id) {
@@ -5084,13 +5151,15 @@ fn code_tries_left(ip: IpAddr, now: Instant) -> bool {
         recent(q, now);
         !q.is_empty()
     });
-    m.get(&ip).is_none_or(|q| q.len() < WRONG_CODES_PER_MIN)
+    // One home's IPv6 addresses count as one, as for the sockets' own limit.
+    m.get(&limit_key(ip))
+        .is_none_or(|q| q.len() < WRONG_CODES_PER_MIN)
 }
 
 fn code_wrong(ip: IpAddr, now: Instant) {
     let mut g = WRONG_CODES.lock().unwrap_or_else(|e| e.into_inner());
     g.get_or_insert_with(HashMap::new)
-        .entry(ip)
+        .entry(limit_key(ip))
         .or_default()
         .push_back(now);
 }
@@ -6718,7 +6787,7 @@ async fn seat_guest(key: &str, console: &str, name: &str, meta: Meta, me: bool) 
             if !ok {
                 return Admit::Refused("closed");
             }
-            crate::room_rp::guest_seat(&console, Some(gid));
+            claim_seat(&console, gid);
             crate::log_at!(
                 Info,
                 "together",
@@ -7042,7 +7111,7 @@ async fn play<S: GuestSocket>(
     let warning = client.codec_warning(live_codec(&console));
     let Some((fx, player, token, stats, name, may_talk, viewer_now)) = with_party(&key, |p| {
         let fx = p.attach(id, gen, tx);
-        let g = p.guest_mut(id)?;
+        let g = p.guest_mut(id).filter(|g| g.active())?;
         g.ip = Some(ip);
         g.net = net;
         g.client = client.clone();
@@ -7274,7 +7343,14 @@ async fn play<S: GuestSocket>(
                         // most once a KEY_ASK_GAP so a guest can't flood the host's stream.
                         if let Some(s) = &m.stats {
                             if let Some((was, now_on)) = stats.page_report(s, Instant::now()) {
-                                let tier = s.get("tier").and_then(|t| t.as_str()).unwrap_or("?");
+                                // Only a tier word this engine knows goes in the log: what the
+                                // guest typed there is theirs (new lines, text made to look like
+                                // the engine's own), and the log goes in bug reports.
+                                let tier = s
+                                    .get("tier")
+                                    .and_then(|t| t.as_str())
+                                    .and_then(crate::join_route::Tier::from_word)
+                                    .map_or("?", crate::join_route::Tier::word);
                                 match was {
                                     Some(was) => crate::log_at!(Info, "together",
                                         "join: Player {player} on {console} changed way: {was} -> {now_on} ({tier}, {} change(s) so far)",
@@ -8060,6 +8136,7 @@ pub(crate) async fn open_party(addr: &str) -> Result<(), OpenErr> {
     ask_pads(addr).await;
     // The host's name in rooms: theirs, never the machine's (join_room.rs `host_player`).
     let host_name = crate::join_room::host_player_now(&settings().room);
+    keep_runtime();
     let created = with_parties(|m| {
         if m.contains_key(&key) {
             return false;
@@ -9733,7 +9810,7 @@ pub(crate) mod link {
         let (tx, rx) = mpsc::channel::<Cmd>();
         let h = host.to_string();
         std::thread::Builder::new()
-            .name("ps5upload-vpad".into())
+            .name("ps4upload-vpad".into())
             .spawn(move || run_link(h, gen, rx))
             .ok();
         (gen, tx)

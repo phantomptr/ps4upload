@@ -11,7 +11,8 @@
  *       {"op":"list","user_id":u}  -> {ok, user_id, dir, dir_exists, files:[{name, size}]}
  *       {"op":"read","user_id":u,"name":"..","offset":n} -> {ok, name, size, offset, hex}
  *                                     (at most UM_READ_MAX bytes per call)
- *       {"op":"apply","user_id":u,"remove":"a.png/b.dds"}
+ *       {"op":"apply","user_id":u,"remove":"a.png/b.dds","files"?:"c.png/d.dds"}
+ *         (files: the staged names to copy; another staged picture file is removed, not copied)
  *           -> {ok, copied, removed}: every file staged in <stage>/0x<UID>/ copied into the user's
  *              profile cache folder (each written to a temporary name, then renamed), the staged
  *              copy removed; then the listed names removed from the profile folder.
@@ -36,6 +37,9 @@
 #define UM_NAME_MAX 16u   /* bytes; the registry's user_name holds 16 and the NUL */
 #define UM_READ_MAX 65536u
 #define UM_FILES_MAX 64u
+/* The largest file an apply copies into the profile folder (the engine stages at most this): the
+ * folder is on the PS4's small system drive, which must never fill. */
+#define UM_AVATAR_MAX (4u << 20)
 
 typedef struct {
     const acc_ops_t *reg;

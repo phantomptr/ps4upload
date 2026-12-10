@@ -122,6 +122,23 @@ pub fn running_on(host: &str) -> bool {
         })
 }
 
+/// The packages on the PS4 `host` (lower case) that an install the engine follows reads now:
+/// their paths on the PS4.
+pub fn installing_from(host: &str) -> Vec<String> {
+    runs()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .filter_map(|r| {
+            let r = r.lock().unwrap_or_else(|e| e.into_inner());
+            (r.state == "running"
+                && r.source == "console"
+                && ps4upload_ava1::client::host_of(&r.addr).eq_ignore_ascii_case(host))
+            .then(|| r.src.clone())
+        })
+        .collect()
+}
+
 /// A run being made: what the install routes hold.
 #[derive(Clone)]
 pub struct RunHandle {

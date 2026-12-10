@@ -291,6 +291,38 @@ int main(void) {
     CHECK(call(np_restore_json, "{\"slot\":2}") == 0 && strstr(out, "\"ok\":true"));
     CHECK(strcmp(reg[find(125874188u)].s, "SlotOneFake") == 0 && reg[find(125874193u)].s[0] != 'X');
 
+    /* A backup that holds a section for another user's slot (slot 3 here), and one whose slot 2
+     * section names a slot 1 key: neither is written to. Only slot 1's rows and the user's own
+     * slot's are this restore's. */
+    {
+        FILE *f;
+        reg[add(125874185u + 0x20000u, 0)].i = 9; /* slot 3's sub account: somebody else's */
+        reg[add(125874185u, 0)].i = 5;
+        snprintf(p, sizeof p, "%s/0x%08X.txt", backup_dir, (unsigned)uid2);
+        f = fopen(p, "w");
+        CHECK(f != NULL);
+        if (f) {
+            fprintf(f, "ps4upload-np-backup 1\nuid %u\nslot 2\ni %u 1 0\nslot 3\ni %u 1 0\n", (unsigned)uid2,
+                    125874185u + 0x10000u, 125874185u + 0x20000u);
+            fprintf(f, "f 0 0 \nf 1 0 \nf 2 0 \nf 3 0 \n");
+            fclose(f);
+        }
+        reg[find(125874185u + 0x10000u)].i = 2;
+        CHECK(call(np_restore_json, "{\"slot\":2}") == 0 && strstr(out, "\"ok\":true") && strstr(out, "\"written\":5"));
+        CHECK(reg[find(125874185u + 0x10000u)].i == 0);
+        CHECK(reg[find(125874185u + 0x20000u)].i == 9);
+        f = fopen(p, "w");
+        CHECK(f != NULL);
+        if (f) {
+            fprintf(f, "ps4upload-np-backup 1\nuid %u\nslot 2\ni %u 1 0\n", (unsigned)uid2, 125874185u);
+            fprintf(f, "f 0 0 \nf 1 0 \nf 2 0 \nf 3 0 \n");
+            fclose(f);
+        }
+        CHECK(call(np_restore_json, "{\"slot\":2}") == 0 && strstr(out, "\"ok\":false"));
+        CHECK(reg[find(125874185u)].i == 5);
+        unlink(p);
+    }
+
     {
         char cmd[400];
         snprintf(cmd, sizeof cmd, "rm -rf '%s'", root);

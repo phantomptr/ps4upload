@@ -72,6 +72,25 @@ static uint8_t *proc_table(size_t *len) {
     return buf;
 }
 
+int proc_title_running(const char *title_id) {
+    size_t len = 0, off;
+    uint8_t *tab = proc_table(&len);
+    int found = 0;
+    if (!tab) return -1;
+    for (off = 0; off + sizeof(int) <= len && !found;) {
+        const struct kinfo_proc *ki = (const struct kinfo_proc *)(tab + off);
+        int size = ki->ki_structsize;
+        proc_app_info_t ai;
+        if (size <= 0 || off + (size_t)size > len || (size_t)size < KI_NEED) break;
+        off += (size_t)size;
+        memset(&ai, 0, sizeof ai);
+        if (sceKernelGetAppInfo(ki->ki_pid, &ai) != 0) continue;
+        found = proc_rules_runs_title(ai.app_id, ai.title_id, (unsigned)sizeof ai.title_id, title_id);
+    }
+    free(tab);
+    return found;
+}
+
 int proc_list_rpc(uint8_t *out, size_t cap, size_t *out_len) {
     size_t len = 0, at, off;
     uint8_t *tab = proc_table(&len);

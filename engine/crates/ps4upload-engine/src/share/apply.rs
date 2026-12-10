@@ -137,6 +137,7 @@ pub async fn receive_use_save(
         "share: using a received save of {tid} for {}",
         b.user
     );
+    let transfers = st.transfers.clone();
     let r = saves::restore(
         State(st),
         Json(RestoreBody {
@@ -146,11 +147,11 @@ pub async fn receive_use_save(
         }),
     )
     .await;
-    if r.status().is_client_error() {
-        // Refused before anything was queued: the copy made for it goes.
-        let _ = std::fs::remove_dir_all(&folder);
-    }
     if !r.status().is_success() {
+        // Refused, or it failed (the PS4 went away, the safety backup could not be made): the
+        // copy made for it goes, so no folder that was never used stays among the save backups
+        // looking like one. Unless an upload already reads from it.
+        saves::drop_unused_copy(&transfers, &folder);
         return r;
     }
     with_field(r, "left_out", json!(left_out)).await

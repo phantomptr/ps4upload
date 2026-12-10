@@ -9,8 +9,22 @@
 
 #include "config.h"
 
-/* The store as written and as the kernel spells it (/data is /user/data on a PS4). */
-static const char *const STORE[] = { PS4UPLOAD_AVA1_DIR, "/user" PS4UPLOAD_AVA1_DIR };
+/* The folders no path-taking method reads, lists or changes, each as written and as the kernel
+ * spells it (/data is /user/data on a PS4): the trust store (identity and paired devices), the
+ * PlayStation Network sign-in backup (np_signin.c: account ids and the sign-in files as they
+ * were), and PS4Upload Play's own folder (its room key, device id, friends and resume token).
+ * The helper's own code opens these itself; it never asks here. */
+static const char *const STORE[] = {
+    PS4UPLOAD_AVA1_DIR, ("/user" PS4UPLOAD_AVA1_DIR),
+    PS4UPLOAD_NP_BACKUP_DIR, ("/user" PS4UPLOAD_NP_BACKUP_DIR),
+    PS4UPLOAD_PLAY_DIR, ("/user" PS4UPLOAD_PLAY_DIR),
+};
+/* Of those, the ones a delete may take as a whole (never a name inside): "Remove PS4Upload from
+ * this PS4" and PS4Upload Play's uninstall. The trust store is not one of them. */
+static const char *const WHOLE[] = {
+    PS4UPLOAD_NP_BACKUP_DIR, ("/user" PS4UPLOAD_NP_BACKUP_DIR),
+    PS4UPLOAD_PLAY_DIR, ("/user" PS4UPLOAD_PLAY_DIR),
+};
 
 static const char *const WRITE_ROOTS[] = {
     "/data", "/user/data",
@@ -92,8 +106,8 @@ static int real_of(const char *p, char *real) {
 
 /* Where `p` really leads, links resolved: its realpath, or for a path that does not exist yet the
  * realpath of its deepest existing ancestor joined with the rest. 0, or -1 when it cannot be
- * judged: the last name is a link to nothing (a write through it lands wherever it points), or
- * the result does not fit. */
+ * judged: the last name or a folder above it is a link to nothing (a write through it lands
+ * wherever it points), or the result does not fit. */
 static int canonical_of(const char *p, char *out, size_t cap) {
     char tmp[PATH_MAX], res[PATH_MAX];
     struct stat st;
@@ -114,6 +128,8 @@ static int canonical_of(const char *p, char *out, size_t cap) {
         }
         *slash = 0;
         if (realpath(tmp, res)) break;
+        /* a folder above the name that is a link to nothing: where it leads cannot be judged */
+        if (lstat(tmp, &st) == 0 && S_ISLNK(st.st_mode)) return -1;
     }
     w = strcmp(res, "/") == 0 ? snprintf(out, cap, "%s", p + strlen(tmp)) : snprintf(out, cap, "%s%s", res, p + strlen(tmp));
     return w < 0 || (size_t)w >= cap ? -1 : 0;
@@ -136,6 +152,19 @@ static int tree_refused_raw(const char *p) {
     for (i = 0; i < COUNT(STORE); i++)
         if (strncmp(STORE[i], p, n) == 0 && STORE[i][n] == '/') return 1;
     return 0;
+}
+
+static int is_whole(const char *p) {
+    size_t i;
+    for (i = 0; i < COUNT(WHOLE); i++)
+        if (strcmp(p, WHOLE[i]) == 0) return 1;
+    return 0;
+}
+
+int path_whole_delete_ok(const char *p) {
+    char real[PATH_MAX];
+    /* by its own name, and really that folder (not a link put in its place) */
+    return p && is_whole(p) && canonical_of(p, real, sizeof real) == 0 && is_whole(real);
 }
 
 int path_tree_op_refused(const char *p) {

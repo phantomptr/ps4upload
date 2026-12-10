@@ -18,7 +18,7 @@ import {
   WifiOff,
   type LucideIcon,
 } from "lucide-react";
-import { EngineError, getRunningApp, modelNameKey, needsNewerHelper, sendHelper, type RunningApp } from "../api/engine";
+import { getRunningApp, modelNameKey, needsNewerHelper, sendHelper, type RunningApp } from "../api/engine";
 import { Button } from "../components/Button";
 import { RpPlayCard } from "../components/RpSetup";
 import { PowerCard } from "../components/PowerCard";
@@ -29,7 +29,7 @@ import { DriveSpace } from "../components/DriveSpace";
 import { NeedConsole } from "../components/NeedConsole";
 import { RunningRow, useRunning } from "../components/RunningJobs";
 import { logAction } from "../lib/appLog";
-import { errorText, withDetails } from "../lib/errorText";
+import { helperSendError } from "../lib/errorText";
 import { helperState, useConsoleStatus } from "../lib/useConsoleStatus";
 import { useEngineVersion } from "../lib/useEngineVersion";
 import { tempsText, useTemps } from "../lib/useTemps";
@@ -128,7 +128,7 @@ function HomeView({ ps4 }: { ps4: SavedConsole }) {
     } catch (e) {
       setSendResult({
         ok: false,
-        text: e instanceof EngineError && e.kind === "unreachable" ? errorText(tr, e) : withDetails(tr, "send_failed", e),
+        text: helperSendError(tr, e),
       });
     } finally {
       setSending(false);
@@ -148,7 +148,10 @@ function HomeView({ ps4 }: { ps4: SavedConsole }) {
         : status.state === "error"
           ? { tone: "bad", label: tr("console_no_answer") }
           : { tone: "warn", label: tr("home_setup_required") };
-  const blocked = reads ? null : tr("home_needs_helper_short");
+  // Until the first answer nothing is known: "Checking…", not a call to set the PS4 up that
+  // flashes by each time the app opens.
+  const checking = status.state === "checking";
+  const blocked = reads ? null : checking ? tr("checking") : tr("home_needs_helper_short");
 
   return (
     <>
@@ -182,15 +185,17 @@ function HomeView({ ps4 }: { ps4: SavedConsole }) {
                     "grid h-10 w-10 shrink-0 place-items-center rounded-full",
                     reads
                       ? "bg-[var(--color-accent-soft)] text-[var(--color-accent-bright)]"
-                      : "bg-[var(--color-warn-soft)] text-[var(--color-warn)]",
+                      : checking
+                        ? "bg-[var(--color-surface-3)] text-[var(--color-muted)]"
+                        : "bg-[var(--color-warn-soft)] text-[var(--color-warn)]",
                   )}
                 >
-                  {reads ? <Cable size={18} aria-hidden /> : <WifiOff size={18} aria-hidden />}
+                  {reads || checking ? <Cable size={18} aria-hidden /> : <WifiOff size={18} aria-hidden />}
                 </span>
                 <div className="min-w-0 flex-1">
                   <h2 className="flex items-center gap-2 text-sm font-semibold">
                     <span className="truncate" dir="auto">
-                      {reads ? tr("home_console_ready") : tr("home_connect_title")}
+                      {reads ? tr("home_console_ready") : checking ? ps4.name || tr("ps4_default_name") : tr("home_connect_title")}
                     </span>
                     <button
                       type="button"
@@ -202,9 +207,11 @@ function HomeView({ ps4 }: { ps4: SavedConsole }) {
                       <RefreshCw size={14} aria-hidden />
                     </button>
                   </h2>
-                  <p className="mt-0.5 text-xs leading-relaxed text-[var(--color-muted)]">
-                    {reads ? tr("home_console_ready_desc") : tr("send_helper_hint")}
-                  </p>
+                  {!(checking && !reads) && (
+                    <p className="mt-0.5 text-xs leading-relaxed text-[var(--color-muted)]">
+                      {reads ? tr("home_console_ready_desc") : tr("send_helper_hint")}
+                    </p>
+                  )}
                 </div>
               </div>
 

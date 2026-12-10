@@ -645,6 +645,11 @@ fn handle_text(method: u16, body: &[u8], state: &Mutex<NodeState>) -> Option<Rpc
                 json!({ "ok": true, "task": 7, "transferred": 10, "length": 10, "error": "0x00000000",
                                            "rest_sec": 0, "preparing": 100, "local_copy": 100 }),
             ),
+            // CUSA00009 stands for the game that runs now.
+            Some("uninstall") if b["title_id"] == "CUSA00009" => {
+                text(json!({ "ok": false, "err": "game_running" }))
+            }
+            Some("uninstall") => text(json!({ "ok": true, "title_id": b["title_id"] })),
             _ => text(json!({ "ok": false, "err": "bad_request" })),
         },
         _ => return None,
@@ -734,8 +739,24 @@ fn local(root: &Path, p: &str) -> Option<PathBuf> {
     Some(root.join(p.trim_start_matches('/')))
 }
 
+/// The helper's key folders (payload/src/path_policy.c): the trust store, the sign-in backup and
+/// PS4Upload Play's folder.
+const KEY_FOLDERS: [&str; 3] = [
+    "/data/ps4upload/ava",
+    "/data/ps4upload/np-backup",
+    "/data/ps4upload-play",
+];
+
 fn protected(p: &str) -> bool {
-    p == "/data/ps4upload/ava" || p.starts_with("/data/ps4upload/ava/")
+    KEY_FOLDERS.iter().any(|k| {
+        p.strip_prefix(k)
+            .is_some_and(|r| r.is_empty() || r.starts_with('/'))
+    })
+}
+
+/// The two key folders a delete may take as a whole (never a name inside).
+fn whole_delete_ok(p: &str) -> bool {
+    p == KEY_FOLDERS[1] || p == KEY_FOLDERS[2]
 }
 
 fn drive(p: &str) -> &'static str {
@@ -949,7 +970,9 @@ fn handle(
                 files: 0,
                 cause: None,
             };
-            match local(root, &path).filter(|_| !protected(&path) && path != "/data") {
+            match local(root, &path)
+                .filter(|_| (!protected(&path) || whole_delete_ok(&path)) && path != "/data")
+            {
                 None => {
                     job.state = 2;
                     job.cause = Some("fs_delete_path_not_allowed".into());

@@ -4,12 +4,23 @@
 //!
 //! * Writable roots: `/data` (and its real spelling `/user/data`), `/mnt/usb0..7`, `/mnt/ext0..1`.
 //!   Not the folders themselves: a write names something inside one.
-//! * Never: the helper's trust store (`/data/ps4upload/ava`) and anything inside it; a tree
-//!   operation (delete, move) on the store or any folder above it.
+//! * Never: the key folders and anything inside them: the helper's trust store
+//!   (`/data/ps4upload/ava`), the PlayStation Network sign-in backup (`/data/ps4upload/np-backup`:
+//!   account ids and the sign-in files) and PS4Upload Play's folder (`/data/ps4upload-play`: its
+//!   room key); a tree operation (delete, move) on one of them or any folder above it. The
+//!   helper deletes the last two only as a whole, which only "Remove PS4Upload from this PS4"
+//!   and PS4Upload Play's uninstall ask for ([`whole_delete_ok`]).
 //! * The Files operations never touch save data (`/user/home/<user>/savedata/...`).
 
-/// The trust store as written and as the kernel spells it.
-const STORE: [&str; 2] = ["/data/ps4upload/ava", "/user/data/ps4upload/ava"];
+/// The key folders as written and as the kernel spells them.
+const STORE: [&str; 6] = [
+    "/data/ps4upload/ava",
+    "/user/data/ps4upload/ava",
+    "/data/ps4upload/np-backup",
+    "/user/data/ps4upload/np-backup",
+    "/data/ps4upload-play",
+    "/user/data/ps4upload-play",
+];
 
 const WRITE_ROOTS: &[&str] = &[
     "/data",
@@ -49,9 +60,15 @@ pub fn is_clean(p: &str) -> bool {
         && !p.split('/').any(|seg| seg == "." || seg == "..")
 }
 
-/// Inside the trust store, or the store itself.
+/// Inside a key folder, or one itself.
 pub fn in_protected(p: &str) -> bool {
     STORE.iter().any(|s| under(p, s, false))
+}
+
+/// The sign-in backup or PS4Upload Play's folder itself: what the helper's delete takes as a
+/// whole. Never the trust store, never a name inside.
+pub fn whole_delete_ok(p: &str) -> bool {
+    STORE[2..].contains(&p)
 }
 
 /// A tree operation on `p` would take the trust store with it: `p` is in the store, or one of
@@ -151,6 +168,36 @@ mod tests {
         ] {
             assert!(!may_delete(no), "{no}");
         }
+    }
+
+    #[test]
+    fn the_sign_in_backup_and_the_play_folder_are_key_folders() {
+        for no in [
+            "/data/ps4upload/np-backup",
+            "/data/ps4upload/np-backup/0x10000001.txt",
+            "/user/data/ps4upload/np-backup/0x10000001.txt",
+            "/data/ps4upload-play",
+            "/data/ps4upload-play/room.txt",
+            "/user/data/ps4upload-play/app_id",
+        ] {
+            assert!(in_protected(no), "{no}");
+            assert!(!may_write(no), "{no}");
+            assert!(!may_delete(no), "{no}");
+            assert!(tree_op_refused(no), "{no}");
+            assert!(!cleanup_may_delete(no), "{no}");
+        }
+        for ok in ["/data/ps4upload/np-backup2", "/data/ps4upload-player/x"] {
+            assert!(!in_protected(ok), "{ok}");
+        }
+        assert!(may_write(
+            "/data/ps4upload/avatar-stage/0x10000001/avatar.png"
+        ));
+        // As a whole only, and never the trust store.
+        assert!(whole_delete_ok("/data/ps4upload/np-backup"));
+        assert!(whole_delete_ok("/user/data/ps4upload-play"));
+        assert!(!whole_delete_ok("/data/ps4upload/np-backup/0x10000001.txt"));
+        assert!(!whole_delete_ok("/data/ps4upload/ava"));
+        assert!(!whole_delete_ok("/data/ps4upload"));
     }
 
     #[test]

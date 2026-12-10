@@ -9,9 +9,11 @@
 //!   back a `file://` address of that copy; the page only turns it into a path.
 //!
 //! Either copy goes once its job is over ([`picked_release`], called by the page), and at the next
-//! start whatever is left goes too ([`sweep`]): the engine runs in the app, so no job outlives it.
+//! start whatever is left goes too ([`sweep`]), except a copy the engine's queue still has to
+//! read: the queue is kept over a restart (a phone closes an app in the background whenever it
+//! likes), so a package waiting in it still needs its copy.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -105,13 +107,28 @@ pub async fn picked_release<R: Runtime>(app: AppHandle<R>, path: String) -> Resu
         .map_err(|e| format!("picked_release: {e}"))
 }
 
-/// At start: every copy a former run left behind goes (nothing can use it any more). Phones only:
-/// a computer's temporary folder is not this app's alone.
+/// At start: every copy a former run left behind goes, except those the engine's queue (in
+/// `engine_data`, the engine's data folder) still has to read. Phones only: a computer's
+/// temporary folder is not this app's alone.
 #[cfg(any(target_os = "android", target_os = "ios"))]
-pub fn sweep<R: Runtime>(app: &AppHandle<R>) {
+pub fn sweep<R: Runtime>(app: &AppHandle<R>, engine_data: Option<PathBuf>) {
+    // Once a process: Android can run the app's setup again when it makes the screen again
+    // (engine_mobile.rs), and by then the engine may be reading copies made in this run.
+    static SWEPT: AtomicBool = AtomicBool::new(false);
+    if SWEPT.swap(true, Ordering::Relaxed) {
+        return;
+    }
     let root = picked_root(app).ok();
     std::thread::spawn(move || {
-        let n = sweep_all(root.as_deref(), &std::env::temp_dir());
+        let keep = match engine_data {
+            Some(dir) => queue_sources(&dir.join(QUEUE_FILE)),
+            None => Some(HashSet::new()),
+        };
+        let Some(keep) = keep else {
+            eprintln!("[picked] the queue cannot be read: every copy stays for now");
+            return;
+        };
+        let n = sweep_all(root.as_deref(), &std::env::temp_dir(), &keep);
         if n > 0 {
             eprintln!("[picked] removed {n} copies left from before");
         }
@@ -418,13 +435,52 @@ pub fn release(root: Option<&Path>, tmp: &Path, path: &Path) -> bool {
     false
 }
 
-/// See [`sweep`]. How many copies went.
+/// The engine's queue file in its data folder (ps4upload-engine queue.rs `FILE`).
 #[cfg_attr(not(any(target_os = "android", target_os = "ios")), allow(dead_code))]
-pub fn sweep_all(root: Option<&Path>, tmp: &Path) -> u32 {
+const QUEUE_FILE: &str = "engine-queue.json";
+
+/// The local files the engine's queue may still read: `request.src` and `request.archive` of
+/// every item that is not `done` or `cancelled` (a failed or interrupted one can be resumed).
+/// An empty set when there is no queue file; None when the file cannot be read or understood,
+/// so nothing is removed on a guess.
+#[cfg_attr(not(any(target_os = "android", target_os = "ios")), allow(dead_code))]
+pub fn queue_sources(file: &Path) -> Option<HashSet<PathBuf>> {
+    let bytes = match std::fs::read(file) {
+        Ok(b) => b,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Some(HashSet::new()),
+        Err(_) => return None,
+    };
+    let stored: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
+    let mut keep = HashSet::new();
+    for item in stored.get("items")?.as_array()? {
+        let status = item.get("status").and_then(|s| s.as_str()).unwrap_or("");
+        if matches!(status, "done" | "cancelled") {
+            continue;
+        }
+        for key in ["src", "archive"] {
+            let path = item
+                .get("request")
+                .and_then(|r| r.get(key))
+                .and_then(|v| v.as_str());
+            if let Some(path) = path.filter(|p| p.starts_with('/')) {
+                keep.insert(canonical_or_same(Path::new(path)));
+            }
+        }
+    }
+    Some(keep)
+}
+
+/// See [`sweep`]. How many copies went. `keep`: files that stay (with their job's folder).
+#[cfg_attr(not(any(target_os = "android", target_os = "ios")), allow(dead_code))]
+pub fn sweep_all(root: Option<&Path>, tmp: &Path, keep: &HashSet<PathBuf>) -> u32 {
     let mut n = 0;
     if let Some(root) = root {
         if let Ok(rd) = std::fs::read_dir(root) {
             for e in rd.flatten() {
+                let here = canonical_or_same(&e.path());
+                if keep.iter().any(|k| k.starts_with(&here)) {
+                    continue;
+                }
                 let ok = if e.path().is_dir() {
                     std::fs::remove_dir_all(e.path()).is_ok()
                 } else {
@@ -439,6 +495,9 @@ pub fn sweep_all(root: Option<&Path>, tmp: &Path) -> u32 {
             continue;
         };
         for e in rd.flatten() {
+            if keep.contains(&canonical_or_same(&e.path())) {
+                continue;
+            }
             if e.path().is_file() && std::fs::remove_file(e.path()).is_ok() {
                 n += 1;
             }
@@ -571,10 +630,51 @@ mod tests {
         std::fs::create_dir_all(tmp.join("app-Inbox")).unwrap();
         std::fs::write(tmp.join("app-Inbox/y.elf"), b"x").unwrap();
         std::fs::write(tmp.join("keep.txt"), b"x").unwrap();
-        assert_eq!(sweep_all(Some(&root), &tmp), 2);
+        assert_eq!(sweep_all(Some(&root), &tmp, &HashSet::new()), 2);
         assert!(!root.join("a").exists());
         assert!(!tmp.join("app-Inbox/y.elf").exists());
         assert!(tmp.join("keep.txt").exists());
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn sweep_keeps_what_the_queue_still_reads() {
+        let base = tempdir("sweep-queue");
+        let root = base.join("picked");
+        let tmp = base.join("tmp");
+        for job in ["waiting", "failed", "done", "stray"] {
+            std::fs::create_dir_all(root.join(job)).unwrap();
+            std::fs::write(root.join(job).join("g.pkg"), b"x").unwrap();
+        }
+        std::fs::create_dir_all(tmp.join("app-Inbox")).unwrap();
+        std::fs::write(tmp.join("app-Inbox/queued.pkg"), b"x").unwrap();
+        std::fs::write(tmp.join("app-Inbox/old.pkg"), b"x").unwrap();
+        let item = |status: &str, key: &str, path: PathBuf| serde_json::json!({ "id": status, "status": status, "request": { key: path } });
+        let queue = base.join("engine-queue.json");
+        let stored = serde_json::json!({ "version": 1, "items": [
+            item("queued", "src", root.join("waiting/g.pkg")),
+            item("failed", "archive", root.join("failed/g.pkg")),
+            item("done", "src", root.join("done/g.pkg")),
+            item("interrupted", "src", tmp.join("app-Inbox/queued.pkg")),
+            // On the PS4 or a link: not a file of this phone.
+            { "id": "x", "status": "queued", "request": { "path": "/data/pkg/a.pkg" } },
+            { "id": "y", "status": "queued", "request": { "src": "https://example.com/a.pkg" } },
+        ]});
+        std::fs::write(&queue, stored.to_string()).unwrap();
+        let keep = queue_sources(&queue).unwrap();
+        assert_eq!(keep.len(), 3);
+        assert_eq!(sweep_all(Some(&root), &tmp, &keep), 3);
+        assert!(root.join("waiting/g.pkg").exists());
+        assert!(root.join("failed/g.pkg").exists());
+        assert!(!root.join("done").exists());
+        assert!(!root.join("stray").exists());
+        assert!(tmp.join("app-Inbox/queued.pkg").exists());
+        assert!(!tmp.join("app-Inbox/old.pkg").exists());
+
+        // No queue yet: nothing to keep. A file that cannot be understood: no answer.
+        assert_eq!(queue_sources(&base.join("none.json")), Some(HashSet::new()));
+        std::fs::write(&queue, b"{ not json").unwrap();
+        assert_eq!(queue_sources(&queue), None);
         let _ = std::fs::remove_dir_all(&base);
     }
 }

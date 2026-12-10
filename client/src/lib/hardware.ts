@@ -75,6 +75,10 @@ export interface HealthInput {
   /** Free bytes on the internal drive; null when not known. */
   internalFree: number | null;
   lowSpaceBytes: number;
+  /** How full the internal drive is, 0..100, and from where its bar is red (lib/drives): the line
+   *  says "nearly full" there, so the words and the bar agree. Left out: only `lowSpaceBytes` counts. */
+  internalUsedPct?: number;
+  nearlyFullPct?: number;
   /** /data/GoldHEN: true there, false not there, null not known. */
   goldhen: boolean | null;
   /** The loader port saved for this PS4, or null. */
@@ -123,6 +127,15 @@ export function healthChecks(i: HealthInput): HealthCheck[] {
   if (i.internalFree === null) out.push({ id: "space", tone: "idle", key: "health_space_unknown" });
   else if (i.internalFree < i.lowSpaceBytes)
     out.push({ id: "space", tone: "warn", key: "health_space_low", fixKey: "health_fix_space", fixTo: "/games" });
+  else if (i.internalUsedPct !== undefined && i.nearlyFullPct !== undefined && i.internalUsedPct >= i.nearlyFullPct)
+    out.push({
+      id: "space",
+      tone: "warn",
+      key: "health_space_tight",
+      params: { pct: i.internalUsedPct },
+      fixKey: "health_fix_space",
+      fixTo: "/games",
+    });
   else out.push({ id: "space", tone: "good", key: "health_space_ok" });
 
   if (i.goldhen === null) out.push({ id: "goldhen", tone: "idle", key: "health_goldhen_unknown" });

@@ -55,6 +55,12 @@ int main(void) {
     header(b, 0x1A, 0, 1);
     b[0x50] = 0;
     CHECK(pkg_header_parse(b, sizeof b, &i) == -1);                 /* control byte */
+    header(b, 0x1A, 0, 1);
+    b[0x40 + 20] = '"';
+    CHECK(pkg_header_parse(b, sizeof b, &i) == -1);                 /* a quote would break the answer's JSON */
+    header(b, 0x1A, 0, 1);
+    b[0x40 + 20] = '\\';
+    CHECK(pkg_header_parse(b, sizeof b, &i) == -1);
     if (failures) {
         fprintf(stderr, "%d failure(s)\n", failures);
         return 1;

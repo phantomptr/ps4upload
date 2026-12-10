@@ -292,10 +292,12 @@ impl RemoteFs for SmbFs {
     ) -> Result<Vec<(String, Entry)>, RemoteError> {
         let mut out = Vec::new();
         let mut stack = vec![String::new()];
+        let mut bounds = super::WalkBounds::default();
         while let Some(rel) = stack.pop() {
             if cancel.load(std::sync::atomic::Ordering::Relaxed) {
                 return Err(super::walk_cancelled());
             }
+            bounds.enter(&rel)?;
             let dir = if rel.is_empty() {
                 path.to_string()
             } else {
@@ -363,6 +365,36 @@ impl RemoteFs for SmbFs {
             .write_file_pipelined(tree, &share_path(path), data)
             .await
             .map(|_| ())
+            .map_err(|e| map_err(&self.host, e))
+    }
+
+    async fn put_file(&self, path: &str, local: &std::path::Path) -> Result<u64, RemoteError> {
+        use std::io::Read;
+        /// One piece read from the disk and handed to the writes.
+        const PIECE: usize = 1 << 20;
+        let mut file =
+            std::fs::File::open(local).map_err(|e| super::local_read_error(local, &e))?;
+        self.finish_closes().await?;
+        let mut s = self.session.lock().await;
+        let (client, tree) = &mut *s;
+        let mut next = || {
+            let mut piece = vec![0u8; PIECE];
+            let mut filled = 0;
+            // Whole pieces: a short read is not the end of the file.
+            while filled < PIECE {
+                match file.read(&mut piece[filled..]) {
+                    Ok(0) => break,
+                    Ok(n) => filled += n,
+                    Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+                    Err(e) => return Some(Err(e)),
+                }
+            }
+            piece.truncate(filled);
+            (filled > 0).then_some(Ok(piece))
+        };
+        client
+            .write_file_streamed(tree, &share_path(path), &mut next)
+            .await
             .map_err(|e| map_err(&self.host, e))
     }
 

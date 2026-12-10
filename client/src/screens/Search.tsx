@@ -13,7 +13,7 @@ import {
 } from "../api/engine";
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
-import { EmptyState } from "../components";
+import { EmptyState, ErrorCard } from "../components";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { logAction } from "../lib/appLog";
 import { downloadToPath, isDesktopApp, pickSavePath, saveTextFile } from "../lib/desktop";
@@ -245,9 +245,9 @@ function FileSearch({ addr }: { addr: string }) {
       </form>
 
       {error && (
-        <p role="alert" className="error-text mt-3 text-sm text-[var(--color-bad)]">
-          {error}
-        </p>
+        <div className="mt-3">
+          <ErrorCard words={error} />
+        </div>
       )}
 
       {!result && !error && !starting && (
@@ -353,6 +353,8 @@ function GameSearch({ addr }: { addr: string }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const asked = useRef(false);
+  // Retry: reads the games list again.
+  const [again, setAgain] = useState(0);
 
   // The games list is read once, the first time something is typed.
   useEffect(() => {
@@ -366,7 +368,7 @@ function GameSearch({ addr }: { addr: string }) {
         setError(errorText(tr, e));
       })
       .finally(() => setLoading(false));
-  }, [addr, query, tr]);
+  }, [addr, query, tr, again]);
 
   const found = useMemo(() => (games ? matchGames(games, query) : []), [games, query]);
 
@@ -394,9 +396,14 @@ function GameSearch({ addr }: { addr: string }) {
         </p>
       )}
       {error && (
-        <p role="alert" className="error-text mt-3 text-sm text-[var(--color-bad)]">
-          {error}
-        </p>
+        <div className="mt-3">
+          <ErrorCard words={error} onRetry={() => {
+              setError(null);
+              setAgain((n) => n + 1);
+            }}
+            retrying={loading}
+          />
+        </div>
       )}
       {games && query.trim() && found.length === 0 && <p className="mt-3 text-sm">{tr("search_games_none")}</p>}
       {found.length > 0 && (

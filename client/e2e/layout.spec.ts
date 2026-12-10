@@ -85,3 +85,109 @@ test("manual update checks still work with automatic checks turned off", async (
   ]);
   expect(asked.filter((path) => path === "/api/update/check")).toHaveLength(1);
 });
+
+test("a narrow window with the sidebar open still shows file names, and a full row of PS4 tabs fades at its end", async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 800 });
+  await page.addInitScript(() => {
+    localStorage.setItem("ps4upload.sidebar.collapsed.v1", "0");
+    localStorage.setItem(
+      "ps4upload.consoles.v1",
+      JSON.stringify({
+        consoles: [1, 2, 3, 4].map((n) => ({ addr: `192.0.2.1${n}`, name: `Living room number ${n}` })),
+        selected: "192.0.2.11",
+      }),
+    );
+  });
+  await mockEngine(page, (path) =>
+    path === "/api/ps4/fs/list"
+      ? { body: { path: "/data", entries: [{ name: "Neon Drift.pkg", kind: "file", size: 5e9, mtime: 1700000000, mode: 438 }], more: false, total_scanned: 1 } }
+      : undefined,
+  );
+  await openScreen(page, "/files?path=%2Fdata", "Files");
+  const name = page.getByText("Neon Drift.pkg", { exact: true });
+  await expect(name).toBeVisible();
+  expect((await name.boundingBox())!.width).toBeGreaterThan(90);
+  // The tabs do not all fit beside the buttons: the strip fades where it is cut.
+  const strip = page.locator("[data-top-row] [data-console-strip]");
+  await expect.poll(() => strip.evaluate((el) => parseFloat(getComputedStyle(el).getPropertyValue("--fade-end")))).toBeGreaterThan(0);
+});
+
+test("white words on the accent keep the dark fill in the dark theme (the skip link)", async ({ page }) => {
+  await seedConsole(page);
+  await mockEngine(page);
+  await openScreen(page, "/home", "Home");
+  // #0a72e8, not the pale blue the theme uses for words and icons.
+  await expect(page.locator(".skip-link")).toHaveCSS("background-image", /rgb\(10, 114, 232\)/);
+});
+
+test("Home says Checking while the PS4 has not answered yet, not that it needs setting up", async ({ page }) => {
+  await seedConsole(page);
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((r) => (release = r));
+  await mockEngine(page);
+  await page.route("**/api/ps4/status*", async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await openScreen(page, "/home", "Home");
+  const card = page.getByTestId("home-console");
+  await expect(card.getByText("Checking…")).toBeVisible();
+  await expect(card.getByText("Connect a PS4 to get started")).toHaveCount(0);
+  release();
+  await expect(card.getByText("Your PS4 is ready")).toBeVisible();
+});
+
+const FILES = { body: { path: "/data", entries: [{ name: "pkg", kind: "dir", size: 0, mtime: 1765000000 }, { name: "note.txt", kind: "file", size: 5, mtime: 1765000000 }], more: false } };
+
+test("Tab out of a row's menu goes on from its button, not from the top of the page", async ({ page }) => {
+  await seedConsole(page);
+  await mockEngine(page, (path) => (path === "/api/ps4/fs/list" ? FILES : undefined));
+  await openScreen(page, "/files", "Files");
+  const more = page.locator("[data-scroll-root]:visible li button[aria-haspopup=menu]").first();
+  await more.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menu")).toBeVisible();
+  await expect(page.getByRole("menuitem").first()).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("menu")).toBeHidden();
+  // The next control after the row's button: never the page's first link.
+  await expect(page.getByRole("link", { name: "Skip to main content" })).not.toBeFocused();
+  const stillInList = await page.evaluate(() => !!document.activeElement?.closest("[data-scroll-root]"));
+  expect(stillInList).toBe(true);
+  // Escape gives the button its focus back.
+  await more.focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  await expect(more).toBeFocused();
+});
+
+test("the notifications list closes when Tab leaves it", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await seedConsole(page);
+  await mockEngine(page);
+  await openScreen(page, "/home", "Home");
+  const bell = page.locator("[data-testid=inbox-bell]:visible").first();
+  await bell.focus();
+  await page.keyboard.press("Enter");
+  const inbox = page.getByRole("dialog", { name: "Notifications" });
+  await expect(inbox).toBeVisible();
+  for (let i = 0; i < 6 && (await inbox.isVisible()); i++) await page.keyboard.press("Tab");
+  await expect(inbox).toBeHidden();
+  await bell.focus();
+  await page.keyboard.press("Enter");
+  await expect(inbox).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(inbox).toBeHidden();
+  await expect(bell).toBeFocused();
+});
+
+test("Health says a nearly full drive is nearly full, as its red bar does", async ({ page }) => {
+  await seedConsole(page);
+  // 11 GiB free of 803: over the 10 GiB mark, 99% used.
+  await mockEngine(page, (path) =>
+    path === "/api/ps4/volumes" ? { body: { ok: true, volumes: [{ path: "/user", fs: "ufs", total: 862e9, free: 11.8e9, writable: true }] } } : undefined,
+  );
+  await openScreen(page, "/connection?tab=health", "Health Check");
+  await expect(page.getByText("The internal storage is 99% full. A big game or update may not fit.")).toBeVisible();
+  await expect(page.getByText("The internal storage has room.")).toBeHidden();
+});
