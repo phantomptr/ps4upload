@@ -24,7 +24,7 @@ import { StopHelperButton } from "../components/StopHelper";
 import { logAction } from "../lib/appLog";
 import { track } from "../state/activity";
 import { checkConsoleAddress } from "../lib/consoleAddress";
-import { errorText, explainError, withDetails, type PlainError } from "../lib/errorText";
+import { errorText, explainError, helperSendError, type PlainError } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
 import { rememberHostIds } from "../lib/movedConsole";
 import { isPhoneApp } from "../lib/pickedFiles";
@@ -396,10 +396,7 @@ function ConsoleCard({
       // The loader's or the engine's own words, after ours.
       setSendResult({
         ok: false,
-        text:
-          e instanceof EngineError && e.kind === "unreachable"
-            ? errorText(tr, e)
-            : withDetails(tr, "send_failed", e),
+        text: helperSendError(tr, e),
       });
     } finally {
       setSending(false);

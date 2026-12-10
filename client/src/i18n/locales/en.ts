@@ -909,7 +909,7 @@ const en: Translations = {
   faq_launch_q: "Can I start a game from the app?",
   faq_launch_a: "Launching and closing games is turned off. It can crash the PS4; turn it on in Settings › Experimental if you accept that.",
   faq_payloads_q: "Can I send other payloads to the PS4?",
-  faq_payloads_a: "Yes: open Payloads, pick a .elf or .bin file on your computer and it goes to the PS4's loader. The files you send stay in a list, so after each PS4 start you can send them again in one click.\n- Send one payload at a time, and wait for it to start before you send the next one.\n- Port 9021 runs each payload in its own process. On port 9090 (GoldHEN's own loader) all payloads share one process.\n\nSending your own payloads has not been tested on a PS4 yet.",
+  faq_payloads_a: "Yes: open Payloads. It has three tabs:\n- Library: payloads made by other people. Download one, keep it up to date, go back to an older version, and send it.\n- On the PS4: the payloads that are running now.\n- Send payload: a .elf or .bin file of your own. The files you send stay in a list, so after each PS4 start you can send them again in one click.\n\n- Send one payload at a time, and wait for it to start before you send the next one.\n- Port 9021 runs each payload in its own process. On port 9090 (GoldHEN's own loader) all payloads share one process.\n\nSending your own payloads has not been tested on a PS4 yet.",
   faq_search: "Search the questions",
   faq_no_match: "No question matches your search.",
   // Sidebar sections, More, banners, Help, Home, Bug Report, Activity, Settings
@@ -3727,6 +3727,10 @@ const en: Translations = {
   payload_cat_nexhen: "Homebrew enabler: payload loaders, FTP, cheats, and payloads at startup.",
   err_browser_only: "This file has to be downloaded in a web browser: its site doesn't give it to apps. Open its release page, download the PS4 file there, then choose that file to send it.",
   payloads_open_release: "Open the release page",
+  link_not_opened_copied: "The app can't open this page itself. Its link was copied, so you can paste it in your web browser: {url}",
+  link_not_opened: "The app can't open this page itself. Open it in your web browser: {url}",
+  err_helper_cooldown: "The helper was just sent to this PS4. Wait two minutes for it to start, then try again.",
+  err_helper_busy: "This PS4 is busy with an upload, an install or a scan, and sending the helper now would cut it off. Wait for it to finish (see Activity), then try again.",
 };
 
 export default en;

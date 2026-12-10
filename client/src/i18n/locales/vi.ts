@@ -992,7 +992,7 @@ const vi: Translations = {
   faq_launch_q: "Tôi có thể mở trò chơi từ ứng dụng không?",
   faq_launch_a: "Tính năng khởi động và đóng trò chơi đang tắt. Nó có thể làm PS4 bị treo; hãy bật trong Cài đặt › Thử nghiệm nếu bạn chấp nhận điều đó.",
   faq_payloads_q: "Tôi có thể gửi payload khác đến PS4 không?",
-  faq_payloads_a: "Có: mở Payload, chọn một tệp .elf hoặc .bin trên máy tính và nó sẽ được gửi đến trình nạp của PS4. Các tệp bạn gửi được giữ trong danh sách, nên sau mỗi lần bật PS4 bạn có thể gửi lại chỉ với một cú nhấp.\n- Gửi từng payload một, và chờ nó chạy trước khi gửi cái tiếp theo.\n- Cổng 9021 chạy mỗi payload trong tiến trình riêng. Ở cổng 9090 (trình nạp riêng của GoldHEN), mọi payload dùng chung một tiến trình.\n\nViệc gửi payload của riêng bạn chưa được thử trên PS4.",
+  faq_payloads_a: "Có: mở Payload. Màn hình này có ba thẻ:\n- Thư viện: payload do người khác tạo ra. Tải một cái về, giữ nó luôn mới, quay lại phiên bản cũ hơn và gửi nó.\n- Trên PS4: các payload đang chạy.\n- Gửi payload: một tệp .elf hoặc .bin của riêng bạn. Các tệp bạn gửi được giữ trong danh sách, nên sau mỗi lần bật PS4 bạn có thể gửi lại chỉ với một cú nhấp.\n\n- Gửi từng payload một, và chờ nó chạy trước khi gửi cái tiếp theo.\n- Cổng 9021 chạy mỗi payload trong tiến trình riêng. Ở cổng 9090 (trình nạp riêng của GoldHEN), mọi payload dùng chung một tiến trình.\n\nViệc gửi payload của riêng bạn chưa được thử trên PS4.",
   faq_search: "Tìm trong các câu hỏi",
   faq_no_match: "Không có câu hỏi nào khớp với tìm kiếm.",
   nav_section_games: "Trò chơi & Nội dung",
@@ -3720,6 +3720,10 @@ const vi: Translations = {
   payload_cat_nexhen: "Mở khóa homebrew: trình nạp payload, FTP, cheat và payload khi khởi động.",
   err_browser_only: "Tệp này phải tải bằng trình duyệt web: trang của nó không cho ứng dụng tải. Mở trang phát hành, tải tệp dành cho PS4 ở đó, rồi chọn tệp đó để gửi.",
   payloads_open_release: "Mở trang phát hành",
+  link_not_opened_copied: "Ứng dụng không tự mở được trang này. Liên kết đã được sao chép, hãy dán vào trình duyệt web của bạn: {url}",
+  link_not_opened: "Ứng dụng không tự mở được trang này. Hãy mở trong trình duyệt web của bạn: {url}",
+  err_helper_cooldown: "Trình hỗ trợ vừa được gửi tới PS4 này. Hãy đợi hai phút để nó khởi động, rồi thử lại.",
+  err_helper_busy: "PS4 này đang bận tải lên, cài đặt hoặc quét, và gửi trình hỗ trợ lúc này sẽ làm gián đoạn việc đó. Hãy đợi xong (xem Hoạt động), rồi thử lại.",
 };
 
 export default vi;

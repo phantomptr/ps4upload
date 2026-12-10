@@ -992,7 +992,7 @@ const zhTW: Translations = {
   faq_launch_q: "能從應用程式啟動遊戲嗎？",
   faq_launch_a: "啟動和關閉遊戲已關閉。它可能導致 PS4 當機；如果你接受，請在 設定 › 實驗性功能 中開啟。",
   faq_payloads_q: "能傳送其他 payload 到 PS4 嗎？",
-  faq_payloads_a: "可以：開啟「Payload」，在電腦上選擇一個 .elf 或 .bin 檔案，它就會被傳送到 PS4 的載入器。傳送過的檔案會留在清單裡，每次 PS4 開機後按一下就能再次傳送。\n- 一次只傳送一個 payload，等它啟動後再傳送下一個。\n- 連接埠 9021 讓每個 payload 在各自的處理程序裡執行。在連接埠 9090（GoldHEN 內建的載入器）上，所有 payload 共用一個處理程序。\n\n傳送你自己的 payload 尚未在 PS4 上測試。",
+  faq_payloads_a: "可以：開啟「Payload」。它有三個分頁：\n- 資料庫：其他人製作的 payload。可以下載、保持更新、換回舊版本，並傳送。\n- PS4 上：現在正在執行的 payload。\n- 傳送 Payload：你自己的 .elf 或 .bin 檔案。傳送過的檔案會留在清單裡，每次 PS4 開機後按一下就能再次傳送。\n\n- 一次只傳送一個 payload，等它啟動後再傳送下一個。\n- 連接埠 9021 讓每個 payload 在各自的處理程序裡執行。在連接埠 9090（GoldHEN 內建的載入器）上，所有 payload 共用一個處理程序。\n\n傳送你自己的 payload 尚未在 PS4 上測試。",
   faq_search: "搜尋問題",
   faq_no_match: "沒有符合搜尋的問題。",
   nav_section_games: "遊戲與內容",
@@ -3720,6 +3720,10 @@ const zhTW: Translations = {
   payload_cat_nexhen: "自製軟體啟用工具：payload 載入器、FTP、金手指和開機時啟動的 payload。",
   err_browser_only: "這個檔案必須用網頁瀏覽器下載：它的網站不提供給應用程式。開啟發行頁面，在那裡下載 PS4 的檔案，然後選擇該檔案來傳送。",
   payloads_open_release: "開啟發行頁面",
+  link_not_opened_copied: "應用程式無法自己開啟這個頁面。連結已複製，請貼到網頁瀏覽器中：{url}",
+  link_not_opened: "應用程式無法自己開啟這個頁面。請在網頁瀏覽器中開啟：{url}",
+  err_helper_cooldown: "小幫手剛剛傳送到這台 PS4。請等兩分鐘讓它啟動，然後再試一次。",
+  err_helper_busy: "這台 PS4 正在上傳、安裝或掃描，現在傳送小幫手會把它中斷。請等它完成（見「活動」），然後再試一次。",
 };
 
 export default zhTW;

@@ -3,7 +3,7 @@ import { ExternalLink, Play } from "lucide-react";
 
 import { ENGINE_URL } from "../../api/engine";
 import { Button } from "../../components/Button";
-import { openExternal } from "../../lib/desktop";
+import { openLink } from "../../lib/webLink";
 import { useTr } from "../../state/lang";
 import { CopyBlock } from "./CopyBlock";
 import { curlFor, filterRoutes, parseRoutes, type ApiRoute } from "./model";
@@ -75,7 +75,7 @@ export default function ApiTab() {
           <li>{tr("api_know_password")}</li>
         </ul>
         <div>
-          <Button onClick={() => void openExternal(API_DOC)}>
+          <Button onClick={() => void openLink(API_DOC)}>
             {tr("api_full_guide")}
             <ExternalLink className="h-4 w-4" aria-hidden />
           </Button>

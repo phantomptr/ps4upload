@@ -992,7 +992,7 @@ const ptBR: Translations = {
   faq_launch_q: "Posso abrir um jogo pelo app?",
   faq_launch_a: "Iniciar e fechar jogos está desligado. Pode travar o PS4; ative em Configurações › Experimental se você aceitar isso.",
   faq_payloads_q: "Posso enviar outros payloads para o PS4?",
-  faq_payloads_a: "Sim: abra Payloads, escolha um arquivo .elf ou .bin no seu computador e ele vai para o carregador do PS4. Os arquivos que você envia ficam numa lista, então depois de cada vez que o PS4 liga você pode enviá-los de novo com um clique.\n- Envie um payload por vez e espere ele iniciar antes de enviar o próximo.\n- A porta 9021 roda cada payload no seu próprio processo. Na porta 9090 (o carregador do próprio GoldHEN), todos os payloads dividem um processo.\n\nO envio dos seus próprios payloads ainda não foi testado em um PS4.",
+  faq_payloads_a: "Sim: abra Payloads. Há três abas:\n- Biblioteca: payloads feitos por outras pessoas. Baixe um, mantenha-o atualizado, volte a uma versão anterior e envie-o.\n- No PS4: os payloads rodando agora.\n- Enviar payload: um arquivo .elf ou .bin seu. Os arquivos que você envia ficam numa lista, então depois de cada vez que o PS4 liga você pode enviá-los de novo com um clique.\n\n- Envie um payload por vez e espere ele iniciar antes de enviar o próximo.\n- A porta 9021 roda cada payload no seu próprio processo. Na porta 9090 (o carregador do próprio GoldHEN), todos os payloads dividem um processo.\n\nO envio dos seus próprios payloads ainda não foi testado em um PS4.",
   faq_search: "Buscar nas perguntas",
   faq_no_match: "Nenhuma pergunta corresponde à sua busca.",
   nav_section_games: "Jogos e conteúdo",
@@ -3720,6 +3720,10 @@ const ptBR: Translations = {
   payload_cat_nexhen: "Liberador de homebrew: carregadores de payloads, FTP, cheats e payloads na inicialização.",
   err_browser_only: "Este arquivo precisa ser baixado em um navegador: o site dele não o entrega a aplicativos. Abra a página de versões, baixe lá o arquivo do PS4 e escolha esse arquivo para enviá-lo.",
   payloads_open_release: "Abrir a página de versões",
+  link_not_opened_copied: "O app não consegue abrir esta página sozinho. O link foi copiado, cole-o no seu navegador: {url}",
+  link_not_opened: "O app não consegue abrir esta página sozinho. Abra-a no seu navegador: {url}",
+  err_helper_cooldown: "O assistente acabou de ser enviado a este PS4. Espere dois minutos até ele iniciar e tente de novo.",
+  err_helper_busy: "Este PS4 está ocupado com um envio, uma instalação ou uma verificação, e enviar o assistente agora interromperia isso. Espere terminar (veja Atividade) e tente de novo.",
 };
 
 export default ptBR;

@@ -992,7 +992,7 @@ const tr: Translations = {
   faq_launch_q: "Uygulamadan bir oyun başlatabilir miyim?",
   faq_launch_a: "Oyunları başlatma ve kapatma kapalı. PS4'ü çökertebilir; bunu kabul ediyorsan Ayarlar › Deneysel bölümünden aç.",
   faq_payloads_q: "PS4'e başka payload'lar gönderebilir miyim?",
-  faq_payloads_a: "Evet: Payload'lar ekranını aç, bilgisayarında bir .elf ya da .bin dosyası seç; dosya PS4'ün yükleyicisine gider. Gönderdiğin dosyalar bir listede kalır, böylece PS4 her açıldığında tek tıkla yeniden gönderebilirsin.\n- Her seferinde bir payload gönder ve sonrakini göndermeden önce başlamasını bekle.\n- 9021 numaralı bağlantı noktası her payload'ı kendi sürecinde çalıştırır. 9090 numaralı bağlantı noktasında (GoldHEN'in kendi yükleyicisi) tüm payload'lar tek bir süreci paylaşır.\n\nKendi payload'larını göndermek henüz bir PS4'te test edilmedi.",
+  faq_payloads_a: "Evet: Payload'lar ekranını aç. Üç sekmesi var:\n- Kitaplık: başka kişilerin yaptığı payload'lar. Birini indir, güncel tut, eski bir sürüme dön ve gönder.\n- PS4'te: şu an çalışan payload'lar.\n- Payload gönder: kendi .elf ya da .bin dosyan. Gönderdiğin dosyalar bir listede kalır, böylece PS4 her açıldığında tek tıkla yeniden gönderebilirsin.\n\n- Her seferinde bir payload gönder ve sonrakini göndermeden önce başlamasını bekle.\n- 9021 numaralı bağlantı noktası her payload'ı kendi sürecinde çalıştırır. 9090 numaralı bağlantı noktasında (GoldHEN'in kendi yükleyicisi) tüm payload'lar tek bir süreci paylaşır.\n\nKendi payload'larını göndermek henüz bir PS4'te test edilmedi.",
   faq_search: "Sorularda ara",
   faq_no_match: "Aramanızla eşleşen soru yok.",
   nav_section_games: "Oyunlar ve İçerik",
@@ -3720,6 +3720,10 @@ const tr: Translations = {
   payload_cat_nexhen: "Homebrew açıcı: payload yükleyiciler, FTP, hileler ve açılışta payload'lar.",
   err_browser_only: "Bu dosyanın bir web tarayıcısında indirilmesi gerekiyor: sitesi onu uygulamalara vermiyor. Sürüm sayfasını aç, PS4 dosyasını oradan indir, sonra göndermek için o dosyayı seç.",
   payloads_open_release: "Sürüm sayfasını aç",
+  link_not_opened_copied: "Uygulama bu sayfayı kendisi açamıyor. Bağlantısı kopyalandı, web tarayıcınıza yapıştırın: {url}",
+  link_not_opened: "Uygulama bu sayfayı kendisi açamıyor. Web tarayıcınızda açın: {url}",
+  err_helper_cooldown: "Yardımcı bu PS4'e az önce gönderildi. Başlaması için iki dakika bekleyin, sonra yeniden deneyin.",
+  err_helper_busy: "Bu PS4 bir yükleme, kurulum veya taramayla meşgul ve yardımcıyı şimdi göndermek onu yarıda keser. Bitmesini bekleyin (Etkinlik'e bakın), sonra yeniden deneyin.",
 };
 
 export default tr;

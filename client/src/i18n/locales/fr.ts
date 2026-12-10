@@ -992,7 +992,7 @@ const fr: Translations = {
   faq_launch_q: "Puis-je lancer un jeu depuis l'application ?",
   faq_launch_a: "Le lancement et la fermeture des jeux sont désactivés. Cela peut faire planter la PS4 ; activez-le dans Réglages › Expérimental si vous l'acceptez.",
   faq_payloads_q: "Puis-je envoyer d'autres payloads à la PS4 ?",
-  faq_payloads_a: "Oui : ouvrez Payloads, choisissez un fichier .elf ou .bin sur votre ordinateur et il part vers le chargeur de la PS4. Les fichiers envoyés restent dans une liste : après chaque démarrage de la PS4, vous pouvez les renvoyer en un clic.\n- Envoyez un payload à la fois, et attendez qu'il démarre avant d'envoyer le suivant.\n- Le port 9021 lance chaque payload dans son propre processus. Sur le port 9090 (le chargeur de GoldHEN), tous les payloads partagent un seul processus.\n\nL'envoi de vos propres payloads n'a pas encore été testé sur une PS4.",
+  faq_payloads_a: "Oui : ouvrez Payloads. Il y a trois onglets :\n- Bibliothèque : des payloads faits par d'autres personnes. Téléchargez-en un, gardez-le à jour, revenez à une version plus ancienne et envoyez-le.\n- Sur la PS4 : les payloads qui tournent en ce moment.\n- Envoyer un payload : un fichier .elf ou .bin à vous. Les fichiers envoyés restent dans une liste : après chaque démarrage de la PS4, vous pouvez les renvoyer en un clic.\n\n- Envoyez un payload à la fois, et attendez qu'il démarre avant d'envoyer le suivant.\n- Le port 9021 lance chaque payload dans son propre processus. Sur le port 9090 (le chargeur de GoldHEN), tous les payloads partagent un seul processus.\n\nL'envoi de vos propres payloads n'a pas encore été testé sur une PS4.",
   faq_search: "Chercher dans les questions",
   faq_no_match: "Aucune question ne correspond à votre recherche.",
   nav_section_games: "Jeux et contenu",
@@ -3720,6 +3720,10 @@ const fr: Translations = {
   payload_cat_nexhen: "Activateur de homebrew : chargeurs de payloads, FTP, triches et payloads au démarrage.",
   err_browser_only: "Ce fichier doit être téléchargé dans un navigateur web : son site ne le donne pas aux applications. Ouvrez sa page de versions, téléchargez-y le fichier PS4, puis choisissez-le pour l'envoyer.",
   payloads_open_release: "Ouvrir la page de versions",
+  link_not_opened_copied: "L'app ne peut pas ouvrir cette page elle-même. Son lien a été copié, collez-le dans votre navigateur web : {url}",
+  link_not_opened: "L'app ne peut pas ouvrir cette page elle-même. Ouvrez-la dans votre navigateur web : {url}",
+  err_helper_cooldown: "L'assistant vient d'être envoyé à cette PS4. Attendez deux minutes qu'il démarre, puis réessayez.",
+  err_helper_busy: "Cette PS4 est occupée par un envoi, une installation ou une analyse, et envoyer l'assistant maintenant l'interromprait. Attendez la fin (voir Activité), puis réessayez.",
 };
 
 export default fr;

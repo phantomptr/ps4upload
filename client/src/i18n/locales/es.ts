@@ -992,7 +992,7 @@ const es: Translations = {
   faq_launch_q: "¿Puedo iniciar un juego desde la app?",
   faq_launch_a: "Iniciar y cerrar juegos está desactivado. Puede bloquear la PS4; actívalo en Ajustes › Experimental si lo aceptas.",
   faq_payloads_q: "¿Puedo enviar otros payloads a la PS4?",
-  faq_payloads_a: "Sí: abre Payloads, elige un archivo .elf o .bin de tu ordenador y se envía al cargador de la PS4. Los archivos que envías se quedan en una lista, así que después de cada arranque de la PS4 puedes volver a enviarlos con un clic.\n- Envía un payload cada vez y espera a que arranque antes de enviar el siguiente.\n- El puerto 9021 ejecuta cada payload en su propio proceso. En el puerto 9090 (el cargador propio de GoldHEN) todos los payloads comparten un proceso.\n\nEnviar tus propios payloads aún no se ha probado en una PS4.",
+  faq_payloads_a: "Sí: abre Payloads. Tiene tres pestañas:\n- Biblioteca: payloads hechos por otras personas. Descarga uno, mantenlo al día, vuelve a una versión anterior y envíalo.\n- En la PS4: los payloads que se ejecutan ahora.\n- Enviar payload: un archivo .elf o .bin tuyo. Los archivos que envías se quedan en una lista, así que después de cada arranque de la PS4 puedes volver a enviarlos con un clic.\n\n- Envía un payload cada vez y espera a que arranque antes de enviar el siguiente.\n- El puerto 9021 ejecuta cada payload en su propio proceso. En el puerto 9090 (el cargador propio de GoldHEN) todos los payloads comparten un proceso.\n\nEnviar tus propios payloads aún no se ha probado en una PS4.",
   faq_search: "Buscar en las preguntas",
   faq_no_match: "Ninguna pregunta coincide con tu búsqueda.",
   nav_section_games: "Juegos y contenido",
@@ -3720,6 +3720,10 @@ const es: Translations = {
   payload_cat_nexhen: "Activador de homebrew: cargadores de payloads, FTP, trucos y payloads al arrancar.",
   err_browser_only: "Este archivo hay que descargarlo en un navegador web: su sitio no se lo da a las aplicaciones. Abre su página de versiones, descarga allí el archivo para PS4 y elígelo para enviarlo.",
   payloads_open_release: "Abrir la página de versiones",
+  link_not_opened_copied: "La app no puede abrir esta página por sí misma. Se copió el enlace, pégalo en tu navegador web: {url}",
+  link_not_opened: "La app no puede abrir esta página por sí misma. Ábrela en tu navegador web: {url}",
+  err_helper_cooldown: "El asistente se acaba de enviar a esta PS4. Espera dos minutos a que arranque y vuelve a intentarlo.",
+  err_helper_busy: "Esta PS4 está ocupada con una subida, una instalación o un análisis, y enviar el asistente ahora lo cortaría. Espera a que termine (mira Actividad) y vuelve a intentarlo.",
 };
 
 export default es;

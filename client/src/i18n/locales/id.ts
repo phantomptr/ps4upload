@@ -992,7 +992,7 @@ const id: Translations = {
   faq_launch_q: "Bisakah saya menjalankan game dari aplikasi?",
   faq_launch_a: "Menjalankan dan menutup game dimatikan. Ini bisa membuat PS4 crash; nyalakan di Pengaturan › Eksperimental jika kamu menerima risikonya.",
   faq_payloads_q: "Bisakah saya mengirim payload lain ke PS4?",
-  faq_payloads_a: "Bisa: buka Payload, pilih file .elf atau .bin di komputer kamu, dan file itu dikirim ke pemuat PS4. File yang kamu kirim tetap ada di daftar, jadi setiap kali PS4 dinyalakan kamu bisa mengirimnya lagi dengan satu klik.\n- Kirim satu payload sekali jalan, dan tunggu sampai berjalan sebelum mengirim yang berikutnya.\n- Port 9021 menjalankan setiap payload di prosesnya sendiri. Di port 9090 (pemuat bawaan GoldHEN) semua payload berbagi satu proses.\n\nMengirim payload sendiri belum diuji di PS4.",
+  faq_payloads_a: "Bisa: buka Payload. Ada tiga tab:\n- Pustaka: payload buatan orang lain. Unduh salah satunya, jaga tetap terbaru, kembali ke versi lama, dan kirim.\n- Di PS4: payload yang sedang berjalan.\n- Kirim payload: file .elf atau .bin milik kamu sendiri. File yang kamu kirim tetap ada di daftar, jadi setiap kali PS4 dinyalakan kamu bisa mengirimnya lagi dengan satu klik.\n\n- Kirim satu payload sekali jalan, dan tunggu sampai berjalan sebelum mengirim yang berikutnya.\n- Port 9021 menjalankan setiap payload di prosesnya sendiri. Di port 9090 (pemuat bawaan GoldHEN) semua payload berbagi satu proses.\n\nMengirim payload sendiri belum diuji di PS4.",
   faq_search: "Cari di pertanyaan",
   faq_no_match: "Tidak ada pertanyaan yang cocok dengan pencarian Anda.",
   nav_section_games: "Game & Konten",
@@ -3720,6 +3720,10 @@ const id: Translations = {
   payload_cat_nexhen: "Pengaktif homebrew: pemuat payload, FTP, cheat, dan payload saat mulai.",
   err_browser_only: "File ini harus diunduh di browser web: situsnya tidak memberikannya ke aplikasi. Buka halaman rilisnya, unduh file PS4 di sana, lalu pilih file itu untuk mengirimnya.",
   payloads_open_release: "Buka halaman rilis",
+  link_not_opened_copied: "Aplikasi tidak bisa membuka halaman ini sendiri. Tautannya sudah disalin, tempelkan di browser web kamu: {url}",
+  link_not_opened: "Aplikasi tidak bisa membuka halaman ini sendiri. Buka di browser web kamu: {url}",
+  err_helper_cooldown: "Helper baru saja dikirim ke PS4 ini. Tunggu dua menit sampai berjalan, lalu coba lagi.",
+  err_helper_busy: "PS4 ini sedang sibuk dengan unggahan, pemasangan, atau pemindaian, dan mengirim helper sekarang akan memutusnya. Tunggu sampai selesai (lihat Aktivitas), lalu coba lagi.",
 };
 
 export default id;

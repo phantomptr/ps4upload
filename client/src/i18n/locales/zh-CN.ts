@@ -992,7 +992,7 @@ const zhCN: Translations = {
   faq_launch_q: "能从应用启动游戏吗？",
   faq_launch_a: "启动和关闭游戏已关闭。它可能导致 PS4 崩溃；如果你接受，请在 设置 › 实验性功能 中打开。",
   faq_payloads_q: "能向 PS4 发送其他 payload 吗？",
-  faq_payloads_a: "可以：打开“Payload”，在电脑上选择一个 .elf 或 .bin 文件，它就会被发送到 PS4 的加载器。发送过的文件会留在列表里，每次 PS4 启动后点一下就能再次发送。\n- 一次只发送一个 payload，等它启动后再发送下一个。\n- 端口 9021 让每个 payload 在各自的进程里运行。在端口 9090（GoldHEN 自带的加载器）上，所有 payload 共享一个进程。\n\n发送你自己的 payload 尚未在 PS4 上测试。",
+  faq_payloads_a: "可以：打开“Payload”。它有三个标签页：\n- 库：其他人制作的 payload。可以下载、保持更新、换回旧版本，并发送。\n- PS4 上：现在正在运行的 payload。\n- 发送 Payload：你自己的 .elf 或 .bin 文件。发送过的文件会留在列表里，每次 PS4 启动后点一下就能再次发送。\n\n- 一次只发送一个 payload，等它启动后再发送下一个。\n- 端口 9021 让每个 payload 在各自的进程里运行。在端口 9090（GoldHEN 自带的加载器）上，所有 payload 共享一个进程。\n\n发送你自己的 payload 尚未在 PS4 上测试。",
   faq_search: "搜索问题",
   faq_no_match: "没有与搜索相符的问题。",
   nav_section_games: "游戏与内容",
@@ -3720,6 +3720,10 @@ const zhCN: Translations = {
   payload_cat_nexhen: "自制软件启用工具：payload 加载器、FTP、金手指和开机时启动的 payload。",
   err_browser_only: "这个文件必须用网页浏览器下载：它的网站不向应用提供。打开发布页面，在那里下载 PS4 的文件，然后选择该文件来发送。",
   payloads_open_release: "打开发布页面",
+  link_not_opened_copied: "应用无法自己打开这个页面。链接已复制，请粘贴到网页浏览器中：{url}",
+  link_not_opened: "应用无法自己打开这个页面。请在网页浏览器中打开：{url}",
+  err_helper_cooldown: "助手刚刚发送到这台 PS4。请等两分钟让它启动，然后再试。",
+  err_helper_busy: "这台 PS4 正在上传、安装或扫描，现在发送助手会把它打断。请等它完成（见“活动”），然后再试。",
 };
 
 export default zhCN;

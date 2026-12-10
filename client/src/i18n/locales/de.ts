@@ -992,7 +992,7 @@ const de: Translations = {
   faq_launch_q: "Kann ich ein Spiel aus der App starten?",
   faq_launch_a: "Spiele starten und schließen ist ausgeschaltet. Es kann die PS4 abstürzen lassen; schalte es unter Einstellungen › Experimentell ein, wenn du das in Kauf nimmst.",
   faq_payloads_q: "Kann ich andere Payloads an die PS4 senden?",
-  faq_payloads_a: "Ja: Öffne Payloads, wähle eine .elf- oder .bin-Datei auf deinem Computer, und sie geht an den Loader der PS4. Gesendete Dateien bleiben in einer Liste, so kannst du sie nach jedem Start der PS4 mit einem Klick erneut senden.\n- Sende immer nur eine Payload und warte, bis sie gestartet ist, bevor du die nächste sendest.\n- Port 9021 startet jede Payload in einem eigenen Prozess. Auf Port 9090 (der eigene Loader von GoldHEN) teilen sich alle Payloads einen Prozess.\n\nDas Senden eigener Payloads wurde noch nicht auf einer PS4 getestet.",
+  faq_payloads_a: "Ja: Öffne Payloads. Dort gibt es drei Tabs:\n- Bibliothek: Payloads von anderen Leuten. Lade eine herunter, halte sie aktuell, geh zu einer älteren Version zurück und sende sie.\n- Auf der PS4: die Payloads, die gerade laufen.\n- Payload senden: eine eigene .elf- oder .bin-Datei. Gesendete Dateien bleiben in einer Liste, so kannst du sie nach jedem Start der PS4 mit einem Klick erneut senden.\n\n- Sende immer nur eine Payload und warte, bis sie gestartet ist, bevor du die nächste sendest.\n- Port 9021 startet jede Payload in einem eigenen Prozess. Auf Port 9090 (der eigene Loader von GoldHEN) teilen sich alle Payloads einen Prozess.\n\nDas Senden eigener Payloads wurde noch nicht auf einer PS4 getestet.",
   faq_search: "Fragen durchsuchen",
   faq_no_match: "Keine Frage passt zu deiner Suche.",
   nav_section_games: "Spiele & Inhalte",
@@ -3720,6 +3720,10 @@ const de: Translations = {
   payload_cat_nexhen: "Homebrew-Freischaltung: Payload-Loader, FTP, Cheats und Payloads beim Start.",
   err_browser_only: "Diese Datei musst du in einem Webbrowser herunterladen: Ihre Website gibt sie nicht an Apps heraus. Öffne die Release-Seite, lade dort die Datei für die PS4 herunter und wähle sie dann zum Senden aus.",
   payloads_open_release: "Release-Seite öffnen",
+  link_not_opened_copied: "Die App kann diese Seite nicht selbst öffnen. Der Link wurde kopiert, füge ihn in deinen Webbrowser ein: {url}",
+  link_not_opened: "Die App kann diese Seite nicht selbst öffnen. Öffne sie in deinem Webbrowser: {url}",
+  err_helper_cooldown: "Der Helfer wurde gerade erst an diese PS4 gesendet. Warte zwei Minuten, bis er gestartet ist, und versuche es dann erneut.",
+  err_helper_busy: "Diese PS4 ist mit einem Upload, einer Installation oder einem Scan beschäftigt, und den Helfer jetzt zu senden würde das abbrechen. Warte, bis es fertig ist (siehe Aktivität), und versuche es dann erneut.",
 };
 
 export default de;

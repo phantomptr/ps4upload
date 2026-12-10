@@ -158,13 +158,17 @@ If the install still fails, use Bug Report to save the logs for your report.
 
 ## Can I send other payloads to the PS4?
 
-Yes: open **Payloads** (desktop app), pick a `.elf` or `.bin` file on your computer and it goes to
-the PS4's loader. The files you send stay in a list, so after each PS4 start you can send them
-again in one click.
+Yes: open **Payloads**. It has three tabs:
 
-- Send one payload at a time, and wait for it to start before you send the next one.
-- Port 9021 runs each payload in its own process. On port 9090 (GoldHEN's own loader) all
-  payloads share one process.
+- **Library**: payloads made by other people. Download one, keep it up to date, go back to an
+  older version, and send it.
+- **On the PS4**: the payloads that are running now.
+- **Send payload**: a `.elf` or `.bin` file of your own. The files you send stay in a list, so
+  after each PS4 start you can send them again in one click.
+
+Send one payload at a time, and wait for it to start before you send the next one. Port 9021 runs
+each payload in its own process. On port 9090 (GoldHEN's own loader) all payloads share one
+process.
 
 Sending your own payloads has not been tested on a PS4 yet.
 

@@ -992,7 +992,7 @@ const hu: Translations = {
   faq_launch_q: "Elindíthatok egy játékot az alkalmazásból?",
   faq_launch_a: "A játékok indítása és bezárása ki van kapcsolva. Lefagyaszthatja a PS4-et; ha ezt vállalod, kapcsold be a Beállítások › Kísérleti részben.",
   faq_payloads_q: "Küldhetek más payloadokat is a PS4-re?",
-  faq_payloads_a: "Igen: nyisd meg a Payloadok részt, válassz egy .elf vagy .bin fájlt a számítógépeden, és az a PS4 betöltőjéhez kerül. Az elküldött fájlok egy listán maradnak, így a PS4 minden indítása után egy kattintással újra elküldheted őket.\n- Egyszerre egy payloadot küldj, és várd meg, hogy elinduljon, mielőtt a következőt küldenéd.\n- A 9021-es port minden payloadot külön folyamatban futtat. A 9090-es porton (a GoldHEN saját betöltője) minden payload egy közös folyamaton osztozik.\n\nA saját payloadok küldését még nem próbáltuk ki PS4-en.",
+  faq_payloads_a: "Igen: nyisd meg a Payloadok részt. Három lapja van:\n- Könyvtár: mások által készített payloadok. Tölts le egyet, tartsd naprakészen, térj vissza egy régebbi verzióra, és küldd el.\n- A PS4-en: a most futó payloadok.\n- Payload küldése: egy saját .elf vagy .bin fájl. Az elküldött fájlok egy listán maradnak, így a PS4 minden indítása után egy kattintással újra elküldheted őket.\n\n- Egyszerre egy payloadot küldj, és várd meg, hogy elinduljon, mielőtt a következőt küldenéd.\n- A 9021-es port minden payloadot külön folyamatban futtat. A 9090-es porton (a GoldHEN saját betöltője) minden payload egy közös folyamaton osztozik.\n\nA saját payloadok küldését még nem próbáltuk ki PS4-en.",
   faq_search: "Keresés a kérdések között",
   faq_no_match: "Egy kérdés sem illik a keresésre.",
   nav_section_games: "Játékok és tartalom",
@@ -3720,6 +3720,10 @@ const hu: Translations = {
   payload_cat_nexhen: "Homebrew-engedélyező: payload-betöltők, FTP, csalások és payloadok induláskor.",
   err_browser_only: "Ezt a fájlt webböngészőben kell letölteni: az oldala alkalmazásoknak nem adja ki. Nyisd meg a kiadások oldalát, töltsd le ott a PS4-fájlt, majd válaszd ki a küldéshez.",
   payloads_open_release: "A kiadások oldalának megnyitása",
+  link_not_opened_copied: "Az app maga nem tudja megnyitni ezt az oldalt. A hivatkozást a vágólapra másoltuk, illeszd be a webböngésződbe: {url}",
+  link_not_opened: "Az app maga nem tudja megnyitni ezt az oldalt. Nyisd meg a webböngésződben: {url}",
+  err_helper_cooldown: "A segédet épp most küldtük el erre a PS4-re. Várj két percet, amíg elindul, aztán próbáld újra.",
+  err_helper_busy: "Ez a PS4 épp feltöltéssel, telepítéssel vagy vizsgálattal van elfoglalva, és a segéd elküldése most megszakítaná. Várd meg, amíg végez (lásd: Tevékenység), aztán próbáld újra.",
 };
 
 export default hu;

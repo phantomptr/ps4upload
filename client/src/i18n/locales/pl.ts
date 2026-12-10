@@ -992,7 +992,7 @@ const pl: Translations = {
   faq_launch_q: "Czy mogę uruchomić grę z aplikacji?",
   faq_launch_a: "Uruchamianie i zamykanie gier jest wyłączone. Może zawiesić PS4; jeśli to akceptujesz, włącz je w Ustawienia › Eksperymentalne.",
   faq_payloads_q: "Czy mogę wysyłać inne payloady na PS4?",
-  faq_payloads_a: "Tak: otwórz Payloady, wybierz plik .elf lub .bin na komputerze, a trafi on do loadera na PS4. Wysłane pliki zostają na liście, więc po każdym uruchomieniu PS4 możesz wysłać je ponownie jednym kliknięciem.\n- Wysyłaj jeden payload naraz i poczekaj, aż się uruchomi, zanim wyślesz następny.\n- Port 9021 uruchamia każdy payload w osobnym procesie. Na porcie 9090 (własny loader GoldHEN) wszystkie payloady dzielą jeden proces.\n\nWysyłanie własnych payloadów nie zostało jeszcze sprawdzone na PS4.",
+  faq_payloads_a: "Tak: otwórz Payloady. Są tam trzy karty:\n- Biblioteka: payloady tworzone przez inne osoby. Pobierz jeden, aktualizuj go, wróć do starszej wersji i wyślij.\n- Na PS4: payloady, które teraz działają.\n- Wyślij payload: własny plik .elf lub .bin. Wysłane pliki zostają na liście, więc po każdym uruchomieniu PS4 możesz wysłać je ponownie jednym kliknięciem.\n\n- Wysyłaj jeden payload naraz i poczekaj, aż się uruchomi, zanim wyślesz następny.\n- Port 9021 uruchamia każdy payload w osobnym procesie. Na porcie 9090 (własny loader GoldHEN) wszystkie payloady dzielą jeden proces.\n\nWysyłanie własnych payloadów nie zostało jeszcze sprawdzone na PS4.",
   faq_search: "Szukaj w pytaniach",
   faq_no_match: "Żadne pytanie nie pasuje do wyszukiwania.",
   nav_section_games: "Gry i zawartość",
@@ -3720,6 +3720,10 @@ const pl: Translations = {
   payload_cat_nexhen: "Odblokowanie homebrew: loadery payloadów, FTP, kody i payloady przy starcie.",
   err_browser_only: "Ten plik trzeba pobrać w przeglądarce: jego strona nie daje go aplikacjom. Otwórz stronę wydań, pobierz tam plik dla PS4, a potem wybierz go, aby go wysłać.",
   payloads_open_release: "Otwórz stronę wydań",
+  link_not_opened_copied: "Aplikacja nie może sama otworzyć tej strony. Link został skopiowany, wklej go w przeglądarce: {url}",
+  link_not_opened: "Aplikacja nie może sama otworzyć tej strony. Otwórz ją w przeglądarce: {url}",
+  err_helper_cooldown: "Pomocnik został właśnie wysłany na tę PS4. Poczekaj dwie minuty, aż się uruchomi, i spróbuj ponownie.",
+  err_helper_busy: "Ta PS4 jest zajęta wysyłaniem, instalacją lub skanowaniem, a wysłanie pomocnika teraz by to przerwało. Poczekaj, aż skończy (zobacz Aktywność), i spróbuj ponownie.",
 };
 
 export default pl;
