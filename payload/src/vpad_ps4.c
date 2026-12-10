@@ -935,6 +935,17 @@ void vpad_console_stop(void) {
     vpad_stop(&g_env);
     creds_restore();
     pthread_mutex_unlock(&g_mu);
+    /* The watchdog sees no pad at its next step and ends: waited for (at most 1 s), so it is not
+     * still in this helper's code when main returns. */
+    {
+        int i, on = 1;
+        for (i = 0; i < 100 && on; i++) {
+            pthread_mutex_lock(&g_mu);
+            on = g_thread_on;
+            pthread_mutex_unlock(&g_mu);
+            if (on) usleep(10 * 1000);
+        }
+    }
 }
 
 #endif

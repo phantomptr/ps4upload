@@ -316,7 +316,9 @@ static int op_extract(void *arg, ava1_op_ctx_t *c, const uint8_t *args, size_t n
             rc = AVA1_ERR_CANCELLED;
             break;
         }
-        if (zip_next_entry(rd_at, x, &pos, end, &e) != 0 || target(x, e.name, path, sizeof path) != 0) {
+        /* Checked again as in pass one: the zip may have changed since. */
+        if (zip_next_entry(rd_at, x, &pos, end, &e) != 0 || zip_entry_refusal(&e) != NULL ||
+            target(x, e.name, path, sizeof path) != 0) {
             ava1_op_message(c, "zip_damaged: the list of files");
             rc = AVA1_ERR_IO;
             break;

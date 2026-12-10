@@ -363,16 +363,40 @@ static int64_t usage_now_us(void *ctx) {
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (int64_t)ts.tv_sec * 1000000 + ts.tv_nsec / 1000;
 }
-/* 0x2001 is libkernel's module on a PS4. */
+/* libkernel's module handle differs by the kind of process on a PS4: the SDK's own start code asks
+ * handle 1 and then 0x2001 for its first symbol (crt1.o, __rtld_init) on every start. Asking only
+ * 0x2001 is why 0.0.7 logged "cpu usage calls not found" on a 9.00 PS4. Both are asked here, and
+ * the log says what each answered. A look-up is the same call the start code makes: it runs nothing.
+ *
+ * The two calls themselves have never run on a PS4. Found under 0x2001 they are used, as before.
+ * Found only under handle 1 (the case no helper has been in yet) they stay off until the owner
+ * asks for the test by making the empty file USAGE_TRY_FLAG and starting the helper again; the
+ * log's "SONY cpu usage begin" and "end" lines then say how the first call went. */
+#define USAGE_TRY_FLAG "/data/ps4upload/debug/cpu-usage-try"
 static void usage_lookup(void) {
+    static const int handles[2] = { 0x2001, 1 };
     static const char *const names[2] = { "sceKernelGetCpuUsage", "sceKernelGetThreadName" };
     void *p[2] = { NULL, NULL };
-    int i;
-    for (i = 0; i < 2; i++)
-        if (sceKernelDlsym(0x2001, names[i], &p[i]) != 0) p[i] = NULL;
-    memcpy(&g_thread_times, &p[0], sizeof p[0]);
-    memcpy(&g_thread_name, &p[1], sizeof p[1]);
-    start_tracef("SONY cpu usage calls %s", p[0] && p[1] ? "found" : "not found");
+    int rc[2] = { -1, -1 }, i, h, found = 0;
+    for (h = 0; h < 2 && !found; h++) {
+        for (i = 0; i < 2; i++) {
+            p[i] = NULL;
+            rc[i] = sceKernelDlsym(handles[h], names[i], &p[i]);
+            if (rc[i] != 0) p[i] = NULL;
+        }
+        found = p[0] && p[1];
+        start_tracef("SONY cpu usage look-up in module 0x%x: usage rc=0x%x, thread name rc=0x%x", (unsigned)handles[h],
+                     (unsigned)rc[0], (unsigned)rc[1]);
+        if (found && handles[h] != 0x2001 && access(USAGE_TRY_FLAG, F_OK) != 0) {
+            start_trace("SONY cpu usage calls found, left off: never run on a PS4 (make " USAGE_TRY_FLAG " to try them)");
+            return;
+        }
+    }
+    if (found) {
+        memcpy(&g_thread_times, &p[0], sizeof p[0]);
+        memcpy(&g_thread_name, &p[1], sizeof p[1]);
+    }
+    start_tracef("SONY cpu usage calls %s", found ? "found" : "not found");
 }
 
 /* How busy the CPU was since the last look, in percent, or -1. */

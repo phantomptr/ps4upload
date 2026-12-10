@@ -18,7 +18,7 @@ int takeover_port_answers(int port);
 int takeover_claim(uint64_t my_id, int port);
 /* Starts the watch thread: a flag naming another id calls on_replaced() once. */
 void takeover_watch_start(uint64_t my_id, void (*on_replaced)(void));
-/* Ends the watch thread within a second (part of a stop). */
+/* Ends the watch thread and waits for it to be gone (at most 2 s; part of a stop). */
 void takeover_watch_stop(void);
 
 #endif
