@@ -1,5 +1,6 @@
 import clsx from "clsx";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { useBackDismiss } from "../lib/systemBack";
 import { createPortal } from "react-dom";
 import { ChevronDown, MoreHorizontal } from "lucide-react";
 import { useTr } from "../state/lang";
@@ -72,6 +73,8 @@ export function OverflowMenu({
   const tr = useTr();
   const label = ariaLabel ?? tr("more_actions");
   const [open, setOpen] = useState(false);
+  // Android's Back closes the menu first.
+  useBackDismiss(open, () => setOpen(false));
   const [position, setPosition] = useState<CSSProperties>({});
   const wrapRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);

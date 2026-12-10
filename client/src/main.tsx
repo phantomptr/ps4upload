@@ -15,12 +15,16 @@ import "./state/restAfterJobs";
 // A system notification when a job ends while the app is in the background.
 import "./state/systemNotify";
 import { startInstallQueue } from "./state/installQueue";
+import { startNotificationFeeds } from "./state/notificationFeeds";
 import { startEngineTimersWatch } from "./state/engineTimers";
 import { startMinionActivityWatch } from "./state/minionActivity";
 import { installTvNav } from "./lib/tvNav";
 import { installAccidentalReloadGuard } from "./lib/preventAccidentalReload";
+import { installSystemBack } from "./lib/systemBack";
 import "./index.css";
 
+// The bell's notifications: jobs that ended, a newer version, a helper that does not match.
+startNotificationFeeds();
 // The install list is the engine's queue: read it while the app runs.
 startInstallQueue();
 // What the engine does by itself (automatic save backups) goes into Activity.
@@ -31,6 +35,8 @@ startMinionActivityWatch();
 installTvNav();
 // A stray right-click Reload or Ctrl/Cmd+R doesn't take running work off the screen (desktop app).
 installAccidentalReloadGuard();
+// Android's Back closes an open dialog or menu before it changes the screen.
+installSystemBack();
 
 // A hash router: the desktop app loads index.html from its own files and a phone's WebView
 // may not serve other paths, so the screen lives after the "#".

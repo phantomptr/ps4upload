@@ -905,7 +905,44 @@ pub async fn power(State(st): State<AppState>, Json(b): Json<PowerBody>) -> Resp
         );
     }
     ps4upload_core::clog!(Info, "power", "{op}");
-    text_call(&st, b.addr, gen::METHOD_POWER_CONTROL, json!({ "op": op })).await
+    let (c, addr) = match client_and_addr(&st, b.addr) {
+        Ok(x) => x,
+        Err(r) => return *r,
+    };
+    let body = serde_json::to_vec(&json!({ "op": op })).unwrap_or_default();
+    match c
+        .call(
+            &addr,
+            gen::METHOD_POWER_CONTROL,
+            &body,
+            ps4upload_ava1::CALL_TIMEOUT,
+        )
+        .await
+    {
+        Ok(reply) => match serde_json::from_slice::<Value>(&reply) {
+            Ok(v) => Json(v).into_response(),
+            Err(_) => Json(json!({ "ok": true })).into_response(),
+        },
+        // The PS4 going to rest, restarting or turning off cuts the link before the answer comes
+        // back (seen on a PS4 Pro 9.00 with rest): that is the command working.
+        Err(e) if went_away(&e) => {
+            ps4upload_core::clog!(
+                Info,
+                "power",
+                "{op}: the PS4 closed the connection, as it does"
+            );
+            Json(json!({ "ok": true, "went_away": true })).into_response()
+        }
+        Err(e) => ava1_err(&e),
+    }
+}
+
+/// The connection ended rather than an answer saying no.
+fn went_away(e: &ava1::Ava1Error) -> bool {
+    matches!(
+        e,
+        ava1::Ava1Error::Closed | ava1::Ava1Error::Lost(_) | ava1::Ava1Error::Timeout
+    )
 }
 
 #[derive(Deserialize)]

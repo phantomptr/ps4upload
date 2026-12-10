@@ -10,7 +10,7 @@ import {
   type PortsInUse,
   type Ps4Process,
 } from "../api/engine";
-import { Button, useConfirm } from "../components";
+import { Button, SkeletonRows, useConfirm } from "../components";
 import { Card, PageHeader } from "../components/Card";
 import { Toggle } from "../components/Toggle";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
@@ -176,7 +176,10 @@ export function ProcessList({ ps4 }: { ps4: SavedConsole }) {
           {notice && <p className="text-sm text-[var(--color-good)]">{notice}</p>}
           {error && <FailureLine error={error} />}
           {procs === null && !error ? (
-            <p className="text-sm text-[var(--color-muted)]">{tr("checking")}</p>
+            <div aria-busy="true" className="flex flex-col gap-2">
+              <p className="text-sm text-[var(--color-muted)]">{tr("checking")}</p>
+              <SkeletonRows rows={6} rowClassName="h-10" />
+            </div>
           ) : procs !== null && shown.length === 0 ? (
             <p className="text-sm text-[var(--color-muted)]">{tr("proc_none")}</p>
           ) : (

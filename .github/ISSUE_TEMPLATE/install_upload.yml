@@ -1,0 +1,106 @@
+name: Install or upload problem
+description: A game, update or add-on won't upload, install or launch
+labels: ["bug", "install"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please add **the bug report zip** (best), or **a screenshot or log lines**, and your **PS4Upload version**, so we can look into it. A report without these is **closed automatically** with a note on what to add, and **reopens by itself** once you add them in a comment. Make the zip right after it failed. Please don't attach game files or links to them.
+
+        **How to get the bug report zip** (it has the app's and the PS4's logs, with IP addresses and user names hidden):
+        1. Open PS4Upload on the computer or phone where the problem happened, right after it happened.
+        2. Open **Bug Report**, describe what happened and press **Create report**.
+        3. Drag the zip into the **Bug report zip or screenshots** box below.
+
+        If the app won't open, or the problem is on the PS4's own screen, attach a screenshot or a phone photo of the error instead.
+        Not sure it's a bug? Ask first in [#ps4upload-chat](https://discord.com/channels/1464735724434624524/1579734397119238214) on the [UndefinedLab Discord](https://discord.gg/fzK3xddtrM).
+  - type: dropdown
+    id: task
+    attributes:
+      label: What were you doing?
+      options:
+        - Installing a .pkg (game, update or add-on)
+        - Installing from a network source (NAS or server)
+        - Uploading files or a folder to the PS4
+        - Making a package
+        - Launching a game after it installed
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: The error message or code exactly as shown (e.g. CE-36329-3), and where it stopped (percent, step).
+    validations:
+      required: true
+  - type: textarea
+    id: report-zip
+    attributes:
+      label: Bug report zip or screenshots
+      description: "Required: an issue without the zip, log lines or a screenshot is closed automatically until you add one, and then reopens by itself. Drag the zip from the app's Bug Report page here (the app can't attach it for you). Can't make the zip? Drop screenshots or a phone photo of the error, or paste lines from the app's Logs screen."
+      placeholder: "Drag the zip or the screenshots here"
+    validations:
+      required: true
+  - type: input
+    id: game
+    attributes:
+      label: Which game, update or add-on?
+      placeholder: "Title and title ID if you know it, e.g. CUSA01234, and its size"
+  - type: dropdown
+    id: source
+    attributes:
+      label: Where the files came from
+      options:
+        - This computer
+        - A USB drive
+        - A network source or NAS (SMB, FTP, SFTP, WebDAV, ...)
+        - Already on the PS4
+  - type: dropdown
+    id: destination
+    attributes:
+      label: Where it went on the PS4
+      options:
+        - Internal drive
+        - Extended storage (USB)
+        - Not sure
+  - type: input
+    id: version
+    attributes:
+      label: PS4Upload version
+      placeholder: "e.g. 0.0.6 (bottom of the sidebar, or Settings › About)"
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: The app runs on
+      options:
+        - macOS
+        - Windows
+        - Linux
+        - Android
+        - iOS / iPadOS
+        - Browser (Docker web UI)
+        - The PS4's browser (Minion)
+    validations:
+      required: true
+  - type: dropdown
+    id: model
+    attributes:
+      label: PS4 model
+      options:
+        - PS4 (original)
+        - PS4 Slim
+        - PS4 Pro
+        - Not sure
+  - type: input
+    id: firmware
+    attributes:
+      label: PS4 firmware
+      placeholder: "e.g. 9.00"
+  - type: textarea
+    id: payloads
+    attributes:
+      label: Jailbreak and other payloads
+      description: How you jailbroke and what else is loaded, with versions if you know them.

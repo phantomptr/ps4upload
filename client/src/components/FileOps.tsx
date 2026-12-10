@@ -26,6 +26,7 @@ import { formatBytes, percent } from "../lib/format";
 import { join, validName } from "../lib/ps4Path";
 import { errorWords, useActivity } from "../state/activity";
 import { useTr } from "../state/lang";
+import { formatDate } from "../lib/formatDate";
 
 const fieldClass =
   "min-h-10 w-full rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm placeholder:text-[var(--color-muted)]";
@@ -542,11 +543,7 @@ export function PropertiesDialog({
   const kind = entry.kind === "dir" ? tr("kind_folder") : entry.kind === "link" ? tr("kind_link") : tr("kind_file");
   let changed = "—";
   if (entry.mtime > 0) {
-    try {
-      changed = new Date(entry.mtime * 1000).toLocaleString(lang, { dateStyle: "medium", timeStyle: "short" });
-    } catch {
-      changed = new Date(entry.mtime * 1000).toLocaleString();
-    }
+    changed = formatDate(entry.mtime * 1000, "datetime", lang);
   }
   return (
     <Dialog title={tr("fileops_properties_title", { name: entry.name })} onClose={onClose}>

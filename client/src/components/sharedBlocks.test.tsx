@@ -6,7 +6,7 @@ import { EngineError } from "../api/engine";
 import { Badge } from "./Badge";
 import { Button } from "./Button";
 import { Callout } from "./Callout";
-import { canConfirm, confirmInitialFocus } from "./ConfirmDialog";
+import { canConfirm, confirmInitialFocus, promptValid, startingChoice } from "./ConfirmDialog";
 import { EmptyState } from "./EmptyState";
 import { ErrorCard, errorCardText } from "./ErrorCard";
 import { nextEnabled, OverflowMenu } from "./OverflowMenu";
@@ -162,5 +162,23 @@ describe("useConfirm's rules", () => {
     expect(confirmInitialFocus({ danger: true })).toBe("cancel");
     expect(confirmInitialFocus({})).toBe("confirm");
     expect(confirmInitialFocus({ danger: true, typeToConfirm: "x" })).toBe("input");
+  });
+
+  it("a question with choices starts on the given one, else the first", () => {
+    const choices = [
+      { value: "a", label: "A" },
+      { value: "b", label: "B" },
+    ];
+    expect(startingChoice(choices)).toBe("a");
+    expect(startingChoice(choices, "b")).toBe("b");
+    expect(startingChoice(choices, "zzz")).toBe("a");
+    expect(startingChoice([])).toBe("");
+  });
+
+  it("a prompt's OK needs some text unless the caller says otherwise", () => {
+    expect(promptValid({}, "   ")).toBe(false);
+    expect(promptValid({}, "Living room")).toBe(true);
+    expect(promptValid({ valid: (v) => /^\d+$/.test(v) }, "12")).toBe(true);
+    expect(promptValid({ valid: (v) => /^\d+$/.test(v) }, "x")).toBe(false);
   });
 });

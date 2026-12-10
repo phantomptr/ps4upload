@@ -39,6 +39,7 @@ jobs:
     outputs:
       payload: ${{ steps.lanes.outputs.payload }}
       engine: ${{ steps.lanes.outputs.engine }}
+      hub: ${{ steps.lanes.outputs.hub }}
       client: ${{ steps.lanes.outputs.client }}
       desktop: ${{ steps.lanes.outputs.desktop }}
       docs: ${{ steps.lanes.outputs.docs }}
@@ -120,8 +121,9 @@ jobs:
       # The RAR tests start the separate ps4upload-unrar program from target/debug.
       - name: Build the RAR helper (ps4upload-unrar)
         run: cd engine && cargo build -p ps4upload-unrar --locked
+      # The Play Together hub has its own job (below), which runs whenever its lane is on.
       - name: tests
-        run: cd engine && cargo test --workspace --locked
+        run: cd engine && cargo test --workspace --exclude ps4upload-hub --locked
       # UnRAR's licence is GPL-incompatible, so only the separate ps4upload-unrar program may link
       # it (LICENSES/UnRAR-exception.md), and that program holds only our own code and UnRAR.
       - name: UnRAR stays out of the engine
@@ -155,6 +157,49 @@ jobs:
           cd engine
           cargo clippy -p ps4upload-engine --all-targets --features webui --locked -- -D warnings
           cargo test -p ps4upload-engine --features webui --locked
+
+  # The Play Together hub (engine/crates/ps4upload-hub): no workspace crate depends on it and it
+  # depends on none, so its own format, lint and tests are the whole check. Its lane is on for a
+  # change to the hub and for anything every build reads (the engine's Cargo.lock included).
+  hub:
+    name: hub (fmt, clippy, tests, container)
+    needs: changes
+    if: needs.changes.outputs.hub == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: 1.100.1 # rust-toolchain.toml
+          components: rustfmt, clippy
+      - name: fmt
+        run: cd engine && cargo fmt -p ps4upload-hub -- --check
+      - name: clippy
+        run: cd engine && cargo clippy --locked -p ps4upload-hub --all-targets -- -D warnings
+      - name: tests
+        timeout-minutes: 10
+        env:
+          RUST_BACKTRACE: 1
+        run: cd engine && cargo test --locked -p ps4upload-hub
+      # The container builds from its own lock, pruned from engine/Cargo.lock; a stale one would
+      # fail only at deploy time. After the cargo steps: the crates are already fetched.
+      - name: The hub's deploy lock matches the engine's
+        env:
+          HUB_LOCK_ONLINE: "1"
+        run: |
+          sh engine/crates/ps4upload-hub/deploy/refresh-lock.sh
+          if ! git diff --exit-code -- engine/crates/ps4upload-hub/deploy/Cargo.lock; then
+            echo "::error::engine/crates/ps4upload-hub/deploy/Cargo.lock is stale. Run: make hub-lock"
+            exit 1
+          fi
+      # The image Fly.io would build from this crate: nothing else builds the Dockerfile, so a
+      # broken one would show only at deploy. Built, never pushed.
+      - name: Build the hub image
+        timeout-minutes: 15
+        run: docker build -t ps4upload-hub:ci engine/crates/ps4upload-hub
 
   client:
     name: client (typecheck, lint, tests, build)
@@ -293,6 +338,56 @@ jobs:
       - name: Web build (bundles CHANGELOG.md)
         run: cd client && npm run build:vite
 
+  # Each test this change adds or changes, 20 runs (quiet, CPUs busy, slowed down), the helper's C
+  # self-tests under ASan + UBSan (scripts/stress-new-tests.mjs). A timing test that passed once
+  # on a fast machine fails here as FLAKY instead of failing other pull requests' gates later.
+  # Runs on every change; with no new or changed test it only lists that and stops. Sets up only
+  # the toolchains the tests need; each test set stops at 8 minutes (cut-off rounds are noted, not
+  # failed). The desktop app's tests (client/src-tauri) are left out: they need its system
+  # libraries, and the desktop job runs them.
+  stress-new-tests:
+    name: stress new and changed tests
+    needs: changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          # The commit and its first parent (for a pull request, the base): the diff the tests
+          # come from.
+          fetch-depth: 2
+          submodules: recursive
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+      - name: Which tests changed
+        id: plan
+        run: node scripts/stress-new-tests.mjs --base HEAD^1 --exclude client/src-tauri/ --list --github-output >> "$GITHUB_OUTPUT"
+      - name: Install clang, sanitizer runtimes and zlib (the inflate self-test links it)
+        if: steps.plan.outputs.c == 'true'
+        timeout-minutes: 20
+        run: bash scripts/ci-apt.sh clang libclang-rt-18-dev zlib1g-dev
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        if: steps.plan.outputs.rust == 'true'
+        with:
+          toolchain: 1.100.1 # rust-toolchain.toml
+      - name: Install cargo-nextest
+        if: steps.plan.outputs.rust == 'true'
+        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2
+        with:
+          tool: cargo-nextest
+      - name: Install client deps
+        if: steps.plan.outputs.vitest == 'true'
+        working-directory: client
+        run: npm ci --no-audit --no-fund --ignore-scripts
+      - name: Stress the new and changed tests
+        if: steps.plan.outputs.any == 'true'
+        env:
+          CC: clang
+          RUST_BACKTRACE: 1
+        run: node scripts/stress-new-tests.mjs --base HEAD^1 --exclude client/src-tauri/ --budget 480
+
   i18n:
     name: i18n coverage
     runs-on: ubuntu-24.04
@@ -323,11 +418,11 @@ jobs:
       - name: Every version file matches VERSION
         run: node scripts/update-version.js --check
       - name: Scripts' tests (release, CI, issue triage)
-        run: node --test scripts/*.test.mjs scripts/release/*.test.mjs .github/scripts/*.test.mjs
+        run: node --test scripts/*.test.mjs scripts/release/*.test.mjs scripts/stats/*.test.mjs .github/scripts/*.test.mjs
       - name: shellcheck
         run: |
           shellcheck scripts/release/*.sh
-          shellcheck -S warning scripts/*.sh
+          shellcheck -S warning scripts/*.sh scripts/stats/*.sh
       - name: The Linux launcher starts the app (shipped in the Linux zip)
         run: sh scripts/release/linux-launcher-selftest.sh
 
@@ -379,10 +474,12 @@ jobs:
       - security-scan
       - payload
       - engine
+      - hub
       - client
       - client-e2e
       - desktop
       - docs
+      - stress-new-tests
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

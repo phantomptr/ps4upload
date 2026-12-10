@@ -16,6 +16,7 @@ const SIDEBAR: (string | [string, string])[] = [
   "Cheats",
   "Screenshots & clips",
   "Files",
+  "Volumes",
   "Search",
   "Network sources",
   "Disk usage",
@@ -24,6 +25,7 @@ const SIDEBAR: (string | [string, string])[] = [
   "Processes",
   "Payloads",
   "Users",
+  "Console backup",
   "Connection",
   "Activity & Logs",
   "Settings",
@@ -31,11 +33,8 @@ const SIDEBAR: (string | [string, string])[] = [
   "Help",
 ];
 
-/** Screens reached from Help's tabs. */
-const HELP_TABS: [string, string][] = [
-  ["What's new", "What's new"],
-  ["FAQ", "Help"],
-];
+/** Help's tabs (Help is one screen). */
+const HELP_TABS = ["What's new", "About", "FAQ"];
 
 async function clickThrough(page: Page): Promise<void> {
   const nav = page.getByRole("navigation", { name: "Main" });
@@ -44,14 +43,14 @@ async function clickThrough(page: Page): Promise<void> {
     await nav.getByRole("link", { name: link, exact: true }).click();
     await expect(page.getByRole("heading", { level: 1, name: title, exact: true })).toBeVisible();
   }
-  const help = page.getByRole("navigation", { name: "Help" });
-  for (const [link, title] of HELP_TABS) {
-    await help.getByRole("link", { name: link, exact: true }).click();
-    await expect(page.getByRole("heading", { level: 1, name: title, exact: true })).toBeVisible();
+  for (const tab of HELP_TABS) {
+    await page.getByRole("tab", { name: tab, exact: true }).click();
+    await expect(page.getByRole("tab", { name: tab, exact: true })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("heading", { level: 1, name: "Help", exact: true })).toBeVisible();
   }
-  // About is the version line under the sidebar; Thanks is linked from About.
+  // About is the version line under the sidebar (Help's About tab); Thanks is linked from it.
   await page.getByTitle("About", { exact: true }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "About", exact: true })).toBeVisible();
+  await expect(page.getByTestId("about-hero")).toBeVisible();
   await page.getByRole("link", { name: "Thanks, and more ways to support" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Thank you", exact: true })).toBeVisible();
 }
@@ -125,13 +124,15 @@ test("a search on the PS4 finds a file and opens its folder in Files", async ({ 
   expect(errors).toEqual([]);
 });
 
-test("Hardware shows the temperatures, the drives and a health check", async ({ page }) => {
+test("Hardware shows the temperatures and the drives, Connection › Health the checks", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);
   const asked = await mockEngine(page);
   await openScreen(page, "/hardware", "Hardware");
   await expect(page.getByText("54 °C", { exact: true })).toBeVisible();
   await expect(page.getByText("Internal storage").first()).toBeVisible();
+  await page.getByRole("link", { name: "Health Check" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Health Check" })).toBeVisible();
   await expect(page.getByText("The helper is running and answers.")).toBeVisible();
   await expect(page.getByText("GoldHEN's folder is there (/data/GoldHEN).")).toBeVisible();
   // No loader port saved yet: the fix links to Payloads.
@@ -323,11 +324,11 @@ test("Hardware finds which registry key a setting changed, read only", async ({ 
   expect(errors).toEqual([]);
 });
 
-test("Hardware says the PS4's clock is off, and Logs shows the kernel's log", async ({ page }) => {
+test("Health says the PS4's clock is off, and Logs shows the kernel's log", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);
   await mockEngine(page);
-  await openScreen(page, "/hardware", "Hardware");
+  await openScreen(page, "/connection?tab=health", "Health Check");
   await expect(page.getByText("The PS4's clock is 10 minutes ahead of this computer's.")).toBeVisible();
   await openScreen(page, "/logs", "Activity & Logs");
   await page.getByRole("tab", { name: "PS4 kernel" }).click();
@@ -440,6 +441,8 @@ test("a console backup runs to the end, and Games reports a game missing from th
   await seedConsole(page);
   const asked = await mockEngine(page);
   await openScreen(page, "/users", "Users");
+  await page.getByRole("link", { name: "Console backup" }).last().click();
+  await expect(page.getByRole("heading", { level: 1, name: "Console backup" })).toBeVisible();
   await page.getByRole("button", { name: "Back up this PS4" }).click();
   await expect(page.getByText("Backed up: 12 files", { exact: false })).toBeVisible();
   expect(asked).toContain("/api/ps4/backup");
@@ -971,7 +974,7 @@ test("Settings: a scheduled task is added, shown with its last run, and run by h
   expect(errors).toEqual([]);
 });
 
-test("Hardware: the network check and a speed test give plain advice", async ({ page }) => {
+test("Health: the network check and a speed test give plain advice", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);
   let looks = 0;
@@ -989,7 +992,8 @@ test("Hardware: the network check and a speed test give plain advice", async ({ 
     if (path === "/api/transfers/settings") return { body: { bandwidth_cap_mbps: null } };
     return undefined;
   });
-  await openScreen(page, "/hardware", "Hardware");
+  // The old address still opens it.
+  await openScreen(page, "/health", "Health Check");
   await page.getByRole("button", { name: "Check the connection" }).click();
   await expect(page.getByText("This computer reaches the PS4 over Wi-Fi.", { exact: false })).toBeVisible();
   await page.getByLabel("Test size").selectOption("32");
@@ -1259,7 +1263,8 @@ test("a slow upload links to the network check", async ({ page }) => {
   );
   await page.goto("/#/activity?tab=tasks&view=now");
   await page.getByRole("link", { name: "Why so slow? Check the network" }).click();
-  await expect(page).toHaveURL(/#\/hardware\?focus=network$/);
+  await expect(page).toHaveURL(/#\/connection\?tab=health&focus=network$/);
+  await expect(page.getByRole("button", { name: "Check the connection" })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

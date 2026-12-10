@@ -469,24 +469,51 @@ pub struct UndoBody {
     moves: Option<Vec<UndoMove>>,
 }
 
-/// Puts one package back; a folder it leaves empty goes too. Never replaces a file.
-pub fn undo_one(from: &Path, to: &Path) -> Result<(), String> {
+/// Whether moving `from` back to `to` undoes something rename or organize can do: both `.pkg`
+/// files, absolute, plain names; and `to` is in `from`'s own folder (a rename) or in the folder
+/// right above it (organize put it in a game folder there). Nothing else moves.
+pub fn undo_allowed(from: &Path, to: &Path) -> bool {
     let pkg = |p: &Path| {
         p.is_absolute()
             && p.extension()
                 .and_then(|e| e.to_str())
                 .is_some_and(|e| e.eq_ignore_ascii_case("pkg"))
+            && p.components().all(|c| {
+                !matches!(
+                    c,
+                    std::path::Component::ParentDir | std::path::Component::CurDir
+                )
+            })
     };
     if !pkg(from) || !pkg(to) {
-        return Err("only .pkg files on this computer move back".into());
+        return false;
+    }
+    let (Some(fd), Some(td)) = (from.parent(), to.parent()) else {
+        return false;
+    };
+    fd == td || fd.parent() == Some(td)
+}
+
+/// Puts one package back; a game folder it leaves empty goes too. Never replaces a file and
+/// never follows a link.
+pub fn undo_one(from: &Path, to: &Path) -> Result<(), String> {
+    if !undo_allowed(from, to) {
+        return Err("only a package renamed or organized here moves back".into());
+    }
+    match std::fs::symlink_metadata(from) {
+        Ok(m) if m.is_file() => {}
+        _ => return Err("not a package file here (a link or gone)".into()),
     }
     if !to.parent().is_some_and(Path::is_dir) {
         return Err("the folder it came from is gone".into());
     }
     rename_no_overwrite(from, to).map_err(|e| e.to_string())?;
-    if let Some(dir) = from.parent() {
-        // Only when empty: anything else in it stays.
-        let _ = std::fs::remove_dir(dir);
+    // The game folder organize made, only when it is the one right below `to`'s and now empty:
+    // anything else in it stays.
+    if let (Some(dir), Some(td)) = (from.parent(), to.parent()) {
+        if dir.parent() == Some(td) {
+            let _ = std::fs::remove_dir(dir);
+        }
     }
     Ok(())
 }
@@ -564,6 +591,21 @@ mod tests {
         undo_one(&moved, &game).unwrap();
         assert!(game.is_file() && !moved.parent().unwrap().exists());
         assert!(undo_one(&game, &dir.join("x.txt")).is_err());
+        // Only what rename or organize can do moves back.
+        assert!(undo_allowed(Path::new("/g/A/x.pkg"), Path::new("/g/y.pkg")));
+        assert!(undo_allowed(Path::new("/g/x.pkg"), Path::new("/g/y.pkg")));
+        assert!(!undo_allowed(
+            Path::new("/g/x.pkg"),
+            Path::new("/etc/y.pkg")
+        ));
+        assert!(!undo_allowed(
+            Path::new("/g/A/B/x.pkg"),
+            Path::new("/g/y.pkg")
+        ));
+        assert!(!undo_allowed(
+            Path::new("/g/A/../x.pkg"),
+            Path::new("/g/y.pkg")
+        ));
     }
 
     use super::*;

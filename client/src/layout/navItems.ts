@@ -6,6 +6,8 @@
 import type { LucideIcon } from "lucide-react";
 import {
   Activity,
+  ArchiveRestore,
+  HardDrive,
   BrushCleaning,
   Bug,
   Cable,
@@ -68,6 +70,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { to: "/captures", key: "nav_captures", icon: Images },
 
   { to: "/files", key: "nav_files", icon: FolderTree, section: "nav_section_files" },
+  { to: "/volumes", key: "volumes", icon: HardDrive },
   { to: "/search", key: "nav_search", icon: Search },
   { to: "/sources", key: "nav_sources", icon: Server },
   { to: "/disk-usage", key: "nav_disk_usage", icon: ChartPie },
@@ -77,6 +80,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { to: "/processes", key: "nav_processes", icon: ListTree },
   { to: "/payloads", key: "nav_payloads", icon: Cpu },
   { to: "/users", key: "nav_users", icon: Users },
+  { to: "/console-backup", key: "nav_console_backup", icon: ArchiveRestore },
 
   { to: "/connection", key: "nav_connection", icon: Cable, section: "nav_section_connect" },
 
@@ -91,11 +95,11 @@ export const NAV_ITEMS: readonly NavItem[] = [
 /** Every screen of the sidebar: the fixed ones, then the sections. */
 export const ALL_NAV_ITEMS: readonly NavItem[] = [...FIXED_NAV_ITEMS, ...NAV_ITEMS];
 
-/** Help's own screens (the tabs at the top of each of them). */
+/** Help's parts: its tabs (FAQ, About, What's new) and Thanks, for More and the palette. */
 export const HELP_ITEMS: readonly NavItem[] = [
   { to: "/faq", key: "nav_faq", icon: CircleHelp },
-  { to: "/changelog", key: "whats_new", icon: Sparkles },
-  { to: "/about", key: "about", icon: Info },
+  { to: "/faq?tab=whats-new", key: "whats_new", icon: Sparkles },
+  { to: "/faq?tab=about", key: "about", icon: Info },
   { to: "/thanks", key: "thanks_nav", icon: Heart },
 ];
 
@@ -124,7 +128,10 @@ export const NAV_MOVED: Readonly<Record<string, string>> = {
   "/go-live": "/play",
   "/transfers": "/activity",
   "/logs": "/activity",
-  "/whats-new": "/changelog",
+  "/whats-new": "/faq",
+  "/changelog": "/faq",
+  "/about": "/faq",
+  "/health": "/connection",
 };
 
 /** The address a screen lives at now: its new home if it was folded into another, else itself. */

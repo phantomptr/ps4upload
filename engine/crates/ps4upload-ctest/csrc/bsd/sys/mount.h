@@ -1,0 +1,35 @@
+/* The PS4 kernel's mount list (getmntinfo) and unmount, for this computer: answered by the fake
+ * PS4 (fake_bsd.c) with the PS4's own mounts (/user, /data, /mnt/usb0), never this computer's. */
+#ifndef PS4UPLOAD_CTEST_SYS_MOUNT_H
+#define PS4UPLOAD_CTEST_SYS_MOUNT_H
+
+#include <stdint.h>
+
+#ifndef MNAMELEN
+#define MNAMELEN 88
+#endif
+#define CTEST_MFSNAMELEN 16
+
+#undef MNT_RDONLY
+#undef MNT_NOWAIT
+#define MNT_RDONLY 0x1
+#define MNT_NOWAIT 2
+
+struct ctest_statfs {
+    uint64_t f_flags;
+    uint64_t f_bsize;
+    uint64_t f_blocks;
+    uint64_t f_bfree;
+    int64_t f_bavail;
+    char f_fstypename[CTEST_MFSNAMELEN];
+    char f_mntfromname[MNAMELEN];
+    char f_mntonname[MNAMELEN];
+};
+#define statfs ctest_statfs
+
+int ctest_getmntinfo(struct ctest_statfs **mntbufp, int flags);
+int ctest_unmount(const char *dir, int flags);
+#define getmntinfo ctest_getmntinfo
+#define unmount ctest_unmount
+
+#endif

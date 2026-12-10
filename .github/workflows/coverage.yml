@@ -1,14 +1,16 @@
 name: coverage
 
-# The engine's test coverage, as a report (lcov + HTML artifact). Weekly and by hand only, and a
+# The engine's test coverage, as a report (lcov + HTML artifact). Nightly and by hand only, and a
 # report, not a gate: nothing waits for it, and a coverage tool lagging behind rustc's profile
-# format must never hold a pull request. `ci` stays the check that fails on correctness.
+# format must never hold a pull request. `ci` stays the check that fails on correctness. Its own
+# workflow rather than a job in ci.yml: every ci job is one the PR gate waits for
+# (.github/scripts/pr-gate.mjs), and a report must not be.
 #
 #   gh workflow run coverage.yml --ref main
 
 on:
   schedule:
-    - cron: "37 6 * * 1"
+    - cron: "41 6 * * *"
   workflow_dispatch:
 
 permissions:

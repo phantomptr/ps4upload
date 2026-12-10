@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useBackDismiss } from "../lib/systemBack";
 import { Keyboard, X } from "lucide-react";
 import { isPhoneApp } from "../lib/pickedFiles";
 import { useTr } from "../state/lang";
@@ -65,6 +66,8 @@ function typing(target: EventTarget | null): boolean {
 export function ShortcutsOverlay() {
   const tr = useTr();
   const [open, setOpen] = useState(false);
+  // Android's Back closes the list first.
+  useBackDismiss(open, () => setOpen(false));
   const panelRef = useRef<HTMLDivElement>(null);
   const phone = isPhoneApp();
 

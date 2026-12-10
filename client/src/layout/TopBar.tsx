@@ -5,6 +5,7 @@
  * the console tabs on a row of their own.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useBackDismiss } from "../lib/systemBack";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate, useNavigationType } from "react-router";
 import {
@@ -115,6 +116,8 @@ interface MenuItem {
 function TabMenu({ anchor, items, onClose }: { anchor: HTMLElement; items: MenuItem[]; onClose: () => void }) {
   const ref = useRef<HTMLDivElement | null>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  // Android's Back closes the menu first.
+  useBackDismiss(true, onClose);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;

@@ -53,15 +53,21 @@ That is **pairing**. When the helper on the PS4 was started by another computer,
 on the TV. Type that code in the app to let this computer use it. You only do this once per
 computer.
 
-## macOS says the app "cannot be opened" or "is damaged"
+## macOS says "Apple could not verify" the app or the .dmg, or that it "is damaged"
 
 PS4Upload is not signed with a paid Apple certificate or checked by Apple, so macOS warns about it
-the first time.
+the first time, already when you open the downloaded `.dmg` ("Not Opened"). Nothing is wrong with
+the file: `SHA256SUMS` on the release lists every file's checksum if you want to check it.
 
-- **macOS 15 and newer:** open the app once, close the warning, then go to **System Settings >
-  Privacy & Security**, scroll down and press **Open Anyway** next to PS4Upload.
-- **Older macOS:** right-click (or Control-click) PS4Upload in Applications, choose **Open**, then
-  **Open** again.
+- **macOS 15 and newer:** press **Done** on the warning, then go to **System Settings > Privacy &
+  Security**, scroll down and press **Open Anyway** next to the `.dmg` (or the app). Open it again
+  and confirm. You do this once for the `.dmg` and once for the app.
+- **Older macOS:** right-click (or Control-click) the `.dmg` or PS4Upload in Applications, choose
+  **Open**, then **Open** again.
+- **Or in Terminal**, once, before opening the `.dmg`:
+  `xattr -dr com.apple.quarantine ~/Downloads/PS4Upload-*.dmg`
+
+Updates installed from inside the app don't ask again.
 
 If macOS says the app **is damaged**, open Terminal and run this once, then open the app again:
 

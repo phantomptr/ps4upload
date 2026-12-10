@@ -1,0 +1,51 @@
+// What the app was opened with: a ps4upload:// link (a web page's "Open in PS4Upload", a
+// shortcut) or a .pkg file ("Open with PS4Upload", a double-click). The app keeps them
+// (src-tauri open_links.rs, opened_files.rs) until the page takes them; this decides what each one
+// opens. Nothing is installed from a link or a file by itself: a package lands on Install's
+// checks, and the person starts it there.
+
+import { ALL_NAV_ITEMS, HELP_ITEMS } from "../layout/navItems";
+import { isPackageLink } from "./install";
+
+export interface LinkTarget {
+  /** The screen to open (path and query). */
+  route: string;
+  /** Packages (http(s) links of a .pkg) for Install's checks. */
+  packages: string[];
+}
+
+/** Screens a link may name: the app's own, by their first part (`games`, `install`, `faq`). */
+const SCREENS = new Set(
+  [...ALL_NAV_ITEMS, ...HELP_ITEMS, { to: "/volumes" }, { to: "/console-backup" }].map(
+    (i) => i.to.split("?")[0].split("/")[1],
+  ),
+);
+
+/** One path part: letters, digits, `-` and `_` (a title ID, a screen name). */
+const PART = /^[A-Za-z0-9_-]{1,64}$/;
+
+/** What a `ps4upload://` link opens, or null when it is not one of ours or names nothing the
+ *  app has. `ps4upload://install?url=<a .pkg link>` opens Install with that package's checks;
+ *  `ps4upload://games/CUSA00001` opens that game's page; `ps4upload://settings?tab=app` opens
+ *  Settings on that tab. */
+export function linkTarget(link: string): LinkTarget | null {
+  let u: URL;
+  try {
+    u = new URL(link);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== "ps4upload:") return null;
+  // ps4upload://games/x parses with host "games" in some engines and as a path in others.
+  const parts = [u.host, ...u.pathname.split("/")].filter((p) => p !== "");
+  if (parts.length === 0 || parts.length > 2 || !parts.every((p) => PART.test(p))) return null;
+  const screen = parts[0].toLowerCase();
+  if (!SCREENS.has(screen)) return null;
+  const params = new URLSearchParams(u.search);
+  if (screen === "install") {
+    const url = params.get("url")?.trim() ?? "";
+    return { route: "/install", packages: url && isPackageLink(url) ? [url] : [] };
+  }
+  const query = params.toString();
+  return { route: `/${[screen, ...parts.slice(1)].join("/")}${query ? `?${query}` : ""}`, packages: [] };
+}

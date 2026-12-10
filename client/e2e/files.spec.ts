@@ -1,0 +1,174 @@
+// Files in a real browser, against the made-up engine (fixtures/engine.ts): moving between folders,
+// an empty folder, a new folder, a rename, deleting one item and several after asking, and a folder
+// that could not be read. No engine runs and no PS4 is contacted.
+import { expect, test, type Page } from "@playwright/test";
+import {
+  FAILED_500,
+  INTERNAL,
+  INTERNAL_TEXT,
+  bodyOf,
+  mockEngine,
+  openScreen,
+  seedConsole,
+  watchErrors,
+  type Answer,
+} from "./fixtures/engine";
+
+const dir = (name: string) => ({ name, kind: "dir", size: 0, mtime: 1765000000 });
+const file = (name: string, size = 2048) => ({ name, kind: "file", size, mtime: 1765000000 });
+
+/** A small made-up file system: /data with pkg/ (two packages) and a note. */
+const TREE: Record<string, unknown[]> = {
+  "/data": [dir("pkg"), file("note.txt", 5)],
+  "/data/pkg": [file("one.pkg", 4096), file("two.pkg", 8192)],
+  "/data/empty": [],
+};
+
+function listing(req: import("@playwright/test").Request): Answer {
+  const path = new URL(req.url()).searchParams.get("path") ?? "/";
+  return { body: { path, entries: TREE[path] ?? [], more: false } };
+}
+
+const files = (page: Page) => page.getByRole("region", { name: "Files in this folder" });
+
+test("Files asks for a PS4 first", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await mockEngine(page);
+  await openScreen(page, "/files", "Files");
+  await expect(page.getByText("Add a PS4 on the Connection screen first.")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("a folder opens, the path shows where you are, and Up goes back", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await mockEngine(page, (path, req) => (path === "/api/ps4/fs/list" ? listing(req) : undefined));
+  await page.goto("/#/files?path=%2Fdata");
+  await expect(files(page).getByText("Items: 2")).toBeVisible();
+  await expect(files(page).getByText("note.txt")).toBeVisible();
+  await files(page).getByRole("button", { name: "pkg", exact: true }).click();
+  await expect(files(page).getByText("one.pkg")).toBeVisible();
+  const where = page.getByRole("navigation", { name: "Location" });
+  await expect(where.getByRole("button", { name: "pkg" })).toHaveAttribute("aria-current", "location");
+  await page.getByRole("button", { name: "Up one level" }).click();
+  await expect(files(page).getByText("note.txt")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Root folder (/)" })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("an empty folder says so", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await mockEngine(page, (path, req) => (path === "/api/ps4/fs/list" ? listing(req) : undefined));
+  await page.goto("/#/files?path=%2Fdata%2Fempty");
+  await expect(files(page).getByText("This folder is empty.")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("New folder makes it in the folder that is open", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  let made: Record<string, unknown> | null = null;
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/ps4/fs/list") return listing(req);
+    if (path === "/api/ps4/fs/mkdir") {
+      made = bodyOf(req);
+      return { body: { ok: true } };
+    }
+    return undefined;
+  });
+  await page.goto("/#/files?path=%2Fdata");
+  await expect(files(page).getByText("note.txt")).toBeVisible();
+  await page.getByRole("button", { name: "New folder" }).click();
+  const dialog = page.getByRole("dialog", { name: "New folder" });
+  await dialog.getByRole("textbox", { name: "Name" }).fill("games");
+  await dialog.getByRole("button", { name: "Create" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(made).toMatchObject({ addr: "192.0.2.10", path: "/data/games" });
+  expect(errors).toEqual([]);
+});
+
+test("a file is renamed from its menu", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  let renamed: Record<string, unknown> | null = null;
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/ps4/fs/list") return listing(req);
+    if (path === "/api/ps4/fs/rename") {
+      renamed = bodyOf(req);
+      return { body: { ok: true } };
+    }
+    return undefined;
+  });
+  await page.goto("/#/files?path=%2Fdata");
+  await page.getByRole("button", { name: "More for note.txt" }).click();
+  await page.getByRole("menuitem", { name: "Rename", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Rename note.txt" });
+  await expect(dialog.getByRole("textbox", { name: "Name" })).toHaveValue("note.txt");
+  await dialog.getByRole("textbox", { name: "Name" }).fill("notes.txt");
+  await dialog.getByRole("button", { name: "Rename" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(renamed).toMatchObject({ from: "/data/note.txt", to: "/data/notes.txt" });
+  expect(errors).toEqual([]);
+});
+
+test("a file is deleted after asking", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const deleted: string[] = [];
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/ps4/fs/list") return listing(req);
+    if (path === "/api/ps4/fs/delete") {
+      deleted.push(String(bodyOf(req).path));
+      return { body: { job: `del${deleted.length}` } };
+    }
+    return undefined;
+  });
+  await page.goto("/#/files?path=%2Fdata");
+  await page.getByRole("button", { name: "More for note.txt" }).click();
+  await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
+  const ask = page.getByRole("alertdialog", { name: "Delete note.txt" });
+  await expect(ask.getByText("Delete this file from the PS4? This can't be undone.")).toBeVisible();
+  await ask.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page.getByText("Deleted note.txt.")).toBeVisible();
+  expect(deleted).toEqual(["/data/note.txt"]);
+  expect(errors).toEqual([]);
+});
+
+test("several picked files are deleted one after another, after one question", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const deleted: string[] = [];
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/ps4/fs/list") return listing(req);
+    if (path === "/api/ps4/fs/delete") {
+      deleted.push(String(bodyOf(req).path));
+      return { body: { job: `del${deleted.length}` } };
+    }
+    return undefined;
+  });
+  await page.goto("/#/files?path=%2Fdata%2Fpkg");
+  await page.getByRole("checkbox", { name: "Select all" }).check();
+  const bar = page.getByTestId("files-selection-bar");
+  await expect(bar.getByText("2 selected")).toBeVisible();
+  await bar.getByRole("button", { name: "Delete", exact: true }).click();
+  const ask = page.getByRole("alertdialog", { name: "Delete 2 items?" });
+  await ask.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page.getByText("Deleted 2.")).toBeVisible();
+  expect(deleted).toEqual(["/data/pkg/one.pkg", "/data/pkg/two.pkg"]);
+  expect(errors).toEqual([]);
+});
+
+test("a folder that could not be read is shown in plain words and retried", async ({ page }) => {
+  const { errors, allow } = watchErrors(page);
+  allow(FAILED_500);
+  await seedConsole(page);
+  let fail = true;
+  await mockEngine(page, (path, req) => (path === "/api/ps4/fs/list" ? (fail ? INTERNAL : listing(req)) : undefined));
+  await page.goto("/#/files?path=%2Fdata");
+  await expect(page.getByRole("alert").filter({ hasText: INTERNAL_TEXT })).toBeVisible();
+  fail = false;
+  await files(page).getByRole("button", { name: "Retry" }).click();
+  await expect(files(page).getByText("note.txt")).toBeVisible();
+  expect(errors).toEqual([]);
+});
