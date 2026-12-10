@@ -145,3 +145,15 @@ test("a failed list is shown in plain words, and Retry asks again", async ({ pag
   await expect(list(page).getByRole("button", { name: "Open two.jpg" })).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("a link with a game's name shows that game's captures, and the filter can be changed after", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await mockEngine(page, (path) => (path === "/api/ps4/captures" ? CAPTURES : undefined));
+  await page.goto("/#/captures?game=Game%20Two%C2%AE");
+  await expect(list(page).getByRole("button", { name: "Open two.jpg" })).toBeVisible();
+  await expect(list(page).getByRole("button", { name: "Open one.jpg" })).toHaveCount(0);
+  await page.getByRole("combobox", { name: /^Game/ }).selectOption("Game One");
+  await expect(list(page).getByRole("button", { name: "Open one.jpg" })).toBeVisible();
+  expect(errors).toEqual([]);
+});

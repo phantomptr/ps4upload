@@ -94,6 +94,7 @@ import { useInstallQueue } from "../state/installQueue";
 import { useLangStore, useTr } from "../state/lang";
 import { useSettings } from "../state/settings";
 import { useSelectedConsole } from "../state/selectedConsole";
+import { pushNotice } from "../state/toasts";
 import {
   filesKeyAction,
   nextSort,
@@ -187,7 +188,7 @@ function Browser({ addr }: { addr: string }) {
   const phone = isPhoneApp();
   // A folder asked for in the link (Search's "Open in Files"), else the start folder from
   // Settings when one is set, else the folder open last time.
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const asked = params.get("path");
   const [path, setPathState] = useState(() =>
     normalize(
@@ -233,9 +234,42 @@ function Browser({ addr }: { addr: string }) {
   const [anchor, setAnchor] = useState<string | null>(null);
   const [clip, setClip] = useState<FilesClip | null>(null);
   /** Several deletes run one after another: the folder and the names still to go. */
-  const delBatch = useRef<{ dir: string; rest: string[]; count: number } | null>(null);
+  const delBatch = useRef<{ dir: string; current: string; rest: string[]; count: number } | null>(null);
   /** A paste runs one copy or move after another: what is left of it. */
-  const pasteBatch = useRef<{ clip: FilesClip; dest: string; rest: string[] } | null>(null);
+  const pasteBatch = useRef<{ clip: FilesClip; dest: string; current: string; rest: string[] } | null>(null);
+  /** A batch ended because the person left: what that said stays until something new starts. */
+  const leftNote = useRef(false);
+  // Leaving Files, or going to another PS4, ends what is left of a batch: it must never go on by
+  // itself when the person comes back (the same names may be new files by then). The one item
+  // under way finishes on the PS4.
+  const endBatches = () => {
+    const said: string[] = [];
+    const del = delBatch.current;
+    if (del && del.rest.length > 0) {
+      delBatch.current = null;
+      said.push(tr("files_delete_left", { name: del.current, done: del.count - del.rest.length, count: del.count }));
+    }
+    const put = pasteBatch.current;
+    if (put && put.rest.length > 0) {
+      pasteBatch.current = null;
+      const count = put.clip.names.length;
+      said.push(tr("files_paste_left", { name: put.current, done: count - put.rest.length, count }));
+      // Paste goes on with these, when the person asks for it.
+      setClip({ ...put.clip, names: put.rest });
+      // Ends a loop still waiting for its current item.
+      put.rest = [];
+    }
+    if (said.length === 0) return;
+    leftNote.current = true;
+    const text = said.join(" ");
+    setNotice({ tone: "bad", text });
+    pushNotice("warn", text);
+  };
+  const endBatchesRef = useRef(endBatches);
+  useEffect(() => {
+    endBatchesRef.current = endBatches;
+  });
+  useEffect(() => () => endBatchesRef.current(), []);
   const pathRef = useRef(path);
   useEffect(() => {
     pathRef.current = path;
@@ -254,6 +288,22 @@ function Browser({ addr }: { addr: string }) {
     setSelected(new Set());
     setAnchor(null);
   };
+
+  // A link followed while this screen is kept opens its folder too. The address is used up, so
+  // coming back shows the folder it was left in.
+  useEffect(() => {
+    if (asked === null) return;
+    if (asked.startsWith("/") && normalize(asked) !== pathRef.current) setPath(asked);
+    setParams(
+      (p) => {
+        const q = new URLSearchParams(p);
+        q.delete("path");
+        return q;
+      },
+      { replace: true },
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asked]);
 
   const load = useCallback(
     async (p: string) => {
@@ -450,6 +500,7 @@ function Browser({ addr }: { addr: string }) {
         const batch = delBatch.current;
         if (job?.state !== "failed" && job?.state !== "cancelled" && batch && batch.rest.length > 0) {
           const next = batch.rest.shift() as string;
+          batch.current = next;
           try {
             await startDelete(batch.dir, next);
           } catch (e) {
@@ -466,6 +517,9 @@ function Browser({ addr }: { addr: string }) {
           setNotice({ tone: "bad", text: failedWith(tr, "delete_failed", job.error) });
         } else if (job?.state === "cancelled") {
           setNotice({ tone: "bad", text: tr("delete_cancelled") });
+        } else if (leftNote.current) {
+          // What was said on leaving is still on screen.
+          leftNote.current = false;
         } else if (batch && batch.count > 1) {
           setNotice({ tone: "good", text: tr("files_deleted_count", { count: batch.count }) });
         } else {
@@ -571,7 +625,8 @@ function Browser({ addr }: { addr: string }) {
     });
     if (!ok) return;
     const dir = pathRef.current;
-    delBatch.current = { dir, rest: names.slice(1), count: names.length };
+    leftNote.current = false;
+    delBatch.current = { dir, current: names[0], rest: names.slice(1), count: names.length };
     setSelected(new Set());
     try {
       await startDelete(dir, names[0]);
@@ -598,6 +653,7 @@ function Browser({ addr }: { addr: string }) {
     const op = b.clip.op === "cut" ? "move" : "copy";
     while (b.rest.length > 0) {
       const name = b.rest.shift() as string;
+      b.current = name;
       const from = join(b.clip.dir, name);
       const to =
         op === "copy" && b.clip.dir === b.dest ? join(b.dest, tr("fileops_copy_name", { name })) : join(b.dest, name);
@@ -625,13 +681,15 @@ function Browser({ addr }: { addr: string }) {
         return;
       }
     }
-    finishPaste();
+    // Ended meanwhile (the person left): nothing more to say or to take over.
+    if (pasteBatch.current === b) finishPaste();
   };
 
   const canPaste = !!clip && !fileJob && !(clip.op === "cut" && clip.dir === path);
   const paste = () => {
     if (!clip || !canPaste) return;
-    pasteBatch.current = { clip, dest: pathRef.current, rest: [...clip.names] };
+    leftNote.current = false;
+    pasteBatch.current = { clip, dest: pathRef.current, current: clip.names[0], rest: [...clip.names] };
     void pasteNext();
   };
 
@@ -1061,7 +1119,8 @@ function Browser({ addr }: { addr: string }) {
               move: ["fileops_moved_name", "fileops_move_failed"],
               extract: ["unzip_done_name", "unzip_failed"],
             }[op];
-            if (outcome === "done") setNotice({ tone: "good", text: tr(keys[0], { name }) });
+            if (outcome === "done" && leftNote.current) leftNote.current = false;
+            else if (outcome === "done") setNotice({ tone: "good", text: tr(keys[0], { name }) });
             else if (outcome === "stopped") setNotice({ tone: "bad", text: tr("fileops_stopped_name", { name }) });
             else setNotice({ tone: "bad", text: failedWith(tr, keys[1], error) });
             void load(pathRef.current);

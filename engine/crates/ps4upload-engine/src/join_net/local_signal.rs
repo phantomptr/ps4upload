@@ -83,9 +83,10 @@ fn join_room(v: &serde_json::Value) -> Option<String> {
 }
 
 /// One guest's signalling socket. `open` says whether a room is one of this engine's open Play
-/// Together rooms; `lan_open`, whether a Play Together is open at all (a home-network join).
+/// Together rooms; `from`, the guest's address; `lan_open`, whether a Play Together is open at all (a home-network join).
 pub(crate) async fn session(
     mut s: WebSocket,
+    from: std::net::IpAddr,
     open: impl Fn(&str) -> bool,
     lan_open: impl Fn() -> bool,
 ) {
@@ -132,9 +133,13 @@ pub(crate) async fn session(
         _ => return,
     };
     if let Some(r) = &local_room {
-        let _ = net
-            .cmd
-            .send(Cmd::RoomOpenLocal(r.clone(), super::Kind::Join));
+        // This computer, or a container's translated address, is many people's at once.
+        let many = from.is_loopback() || crate::play_app::container_nat_peer(from);
+        let _ = net.cmd.send(Cmd::RoomOpenLocal(
+            r.clone(),
+            super::Kind::Join,
+            (!many).then_some(from),
+        ));
     }
     // Not the hub's ids: a guest here never meets one from the hub in the driver's peers.
     let Some(gid) = super::random_b64(9).map(|r| format!("lan-{r}")) else {

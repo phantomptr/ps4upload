@@ -98,6 +98,9 @@ int main(void) {
         CHECK(id == 0x7030d);
         CHECK(!vpad_parse_device_added("SCE_MBUS_EVENT_DEVICE_REMOVED [DeviceId:0x7030d]", &id));
         CHECK(!vpad_parse_device_added("DEVICE_ADDED [DeviceId:0x]", &id));
+        /* the console's own devices (type 2) come and go at wake: not a pad */
+        CHECK(!vpad_parse_device_added("DEVICE_ADDED [DeviceId:0x9000000000400][type:2][subType:10]", &id));
+        CHECK(vpad_parse_device_added("DEVICE_ADDED [DeviceId:0x8030d]", &id) && id == 0x8030d);
     }
 
     /* bad requests */

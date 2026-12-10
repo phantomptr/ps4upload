@@ -134,24 +134,26 @@ static int listen_loopback(unsigned port) {
     return fd;
 }
 
-static void send_all(int fd, const char *p, size_t n, uint64_t deadline) {
+/* Whether all of it went. */
+static int send_all(int fd, const char *p, size_t n, uint64_t deadline) {
     while (n > 0 && !stopping()) {
         struct pollfd pf;
         uint64_t now = mono_ms();
         ssize_t w;
-        if (now >= deadline) return;
+        if (now >= deadline) return 0;
         pf.fd = fd;
         pf.events = POLLOUT;
         pf.revents = 0;
-        if (poll(&pf, 1, (int)(deadline - now)) <= 0) return;
+        if (poll(&pf, 1, (int)(deadline - now)) <= 0) return 0;
         w = send(fd, p, n, 0);
         if (w < 0) {
             if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK) continue;
-            return;
+            return 0;
         }
         p += w;
         n -= (size_t)w;
     }
+    return n == 0;
 }
 
 static void answer_raw(int fd, int status, const char *token, unsigned retry_s) {
@@ -167,7 +169,7 @@ static void answer_raw(int fd, int status, const char *token, unsigned retry_s) 
                  : status == 429 ? "Too Many Requests"
                                  : "Bad Request",
                  (unsigned)(strlen(token) + 12), extra, token);
-    if (k > 0 && (size_t)k < sizeof b) send_all(fd, b, (size_t)k, mono_ms() + APP_API_SEND_MS);
+    if (k > 0 && (size_t)k < sizeof b) (void)send_all(fd, b, (size_t)k, mono_ms() + APP_API_SEND_MS);
 }
 
 /* One connection, start to end, within its deadlines. */
@@ -217,7 +219,8 @@ static void serve(int fd) {
     }
     resp = app_api_handle(g_req, total, PS4UPLOAD_APP_API_PORT, &OPS, g_resp, APP_API_RESP_MAX);
     ava1_server_local_rpc_leave();
-    if (resp) send_all(fd, g_resp, resp, mono_ms() + APP_API_SEND_MS);
+    /* A pairing grant the app did not get is offered again (nothing else is ever taken). */
+    play_mesh_grants_sent(resp && send_all(fd, g_resp, resp, mono_ms() + APP_API_SEND_MS), mono_ms());
 }
 
 static void nap_ms(int ms) {

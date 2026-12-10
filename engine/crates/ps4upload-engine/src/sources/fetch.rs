@@ -285,7 +285,10 @@ pub async fn start(Json(b): Json<FetchBody>) -> Response {
         .find(|s| !s.is_empty())
         .unwrap_or("source")
         .to_string();
-    let local_path = dest.join(&name);
+    let local_path = match path::local_join(&dest, &name) {
+        Ok(p) => p,
+        Err(e) => return api::remote_err(&e),
+    };
     if local_path.exists() {
         return crate::api_err(
             StatusCode::CONFLICT,
@@ -369,10 +372,7 @@ async fn copy_all(
                 .trim_start_matches('/');
             let mut p = local.to_path_buf();
             for seg in path::decode_rel(rel).split('/').filter(|s| !s.is_empty()) {
-                if seg == ".." || seg == "." {
-                    return Err(format!("{rel} leaves its folder"));
-                }
-                p.push(seg);
+                p = path::local_join(&p, seg).map_err(|e| api::error_with_hint(&e))?;
             }
             p
         } else {
@@ -577,6 +577,30 @@ mod tests {
         assert!(!old.exists() && !root.join("stray.part").exists());
         assert!(new.join("b.pkg").exists());
         assert_eq!(sweep_staging(&root.join("missing"), day), 0);
+    }
+
+    #[tokio::test]
+    async fn a_folder_with_a_file_named_like_a_whole_path_is_not_copied() {
+        let r = install_global(&[
+            ("/fetch/odd/a.pkg", b"a"),
+            ("/fetch/odd/C:\\Users\\Public\\x.bat", b"x"),
+        ]);
+        let id = r
+            .store
+            .add(conn("NAS", Protocol::Smb), Secret::None)
+            .unwrap()
+            .conn
+            .id;
+        let (_, v) = body(
+            start(Json(FetchBody {
+                path: format!("remote://{id}/fetch/odd"),
+                dest_dir: None,
+            }))
+            .await,
+        )
+        .await;
+        let done = wait(v["id"].as_str().unwrap()).await;
+        assert_eq!(done["state"], "failed", "{done}");
     }
 
     #[tokio::test]

@@ -105,7 +105,7 @@ jobs:
           node scripts/update-version.js --check
           allowed=" VERSION client/package.json client/package-lock.json client/src-tauri/tauri.conf.json"
           allowed="$allowed client/src-tauri/Cargo.toml client/src-tauri/Cargo.lock engine/Cargo.toml"
-          allowed="$allowed engine/Cargo.lock CHANGELOG.md "
+          allowed="$allowed engine/Cargo.lock apps/play/sce_sys/param.json CHANGELOG.md "
           changed="$(git status --porcelain --untracked-files=all | cut -c4-)"
           for f in $changed; do
             case "$allowed" in
@@ -177,7 +177,7 @@ jobs:
           if [ -n "$(git status --porcelain)" ]; then
             git add -A -- VERSION CHANGELOG.md client/package.json client/package-lock.json \
               client/src-tauri/tauri.conf.json client/src-tauri/Cargo.toml client/src-tauri/Cargo.lock \
-              engine/Cargo.toml engine/Cargo.lock
+              engine/Cargo.toml engine/Cargo.lock apps/play/sce_sys/param.json
             git commit -q -m "$VERSION"
           fi
           commit="$(git rev-parse HEAD)"

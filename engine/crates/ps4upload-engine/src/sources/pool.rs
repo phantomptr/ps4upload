@@ -439,6 +439,15 @@ pub(crate) mod testing {
         async fn rename(&self, from: &str, to: &str) -> Result<(), RemoteError> {
             self.0.rename(from, to).await
         }
+        async fn create_dir(&self, p: &str) -> Result<(), RemoteError> {
+            self.0.create_dir(p).await
+        }
+        async fn put_bytes(&self, p: &str, data: &[u8]) -> Result<(), RemoteError> {
+            self.0.put_bytes(p, data).await
+        }
+        async fn remove_file(&self, p: &str) -> Result<(), RemoteError> {
+            self.0.remove_file(p).await
+        }
     }
 
     /// A Remote over a fresh temp store and `fs`.

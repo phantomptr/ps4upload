@@ -156,7 +156,7 @@ function Hub({
             <span className="chip min-h-8 px-3 font-mono text-xs" dir="ltr">
               {t.titleId}
             </span>
-            <Link to={`/captures?game=${encodeURIComponent(t.titleId)}`} className="chip min-h-8 gap-1.5 px-3 text-xs">
+            <Link to={`/captures?game=${encodeURIComponent(t.name)}`} className="chip min-h-8 gap-1.5 px-3 text-xs">
               <Images className="h-3.5 w-3.5" aria-hidden />
               {tr("nav_captures")}
             </Link>

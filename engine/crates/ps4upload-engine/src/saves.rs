@@ -129,8 +129,12 @@ pub(crate) async fn collect(
             continue;
         }
         let root = format!("{HOME}/{user}/savedata");
-        let Ok(titles) = list_dir(c, addr, &root).await else {
-            continue;
+        let titles = match list_dir(c, addr, &root).await {
+            Ok(t) => t,
+            // A user with no saves. Any other failure is one: their saves would be left out of a
+            // backup that says it has everything.
+            Err(e) if crate::is_missing(&e) => continue,
+            Err(e) => return Err(e),
         };
         for (tid, kind, _) in titles {
             if kind != "dir" || !crate::games::title_id_ok(&tid) || only.is_some_and(|o| o != tid) {
@@ -211,7 +215,7 @@ pub(crate) async fn copy_file(
             .await
         {
             Ok(r) => r,
-            Err(_) if incomplete && f.is_none() => return Ok(None),
+            Err(e) if incomplete && f.is_none() && crate::is_missing(&e) => return Ok(None),
             Err(e) => return Err(format!("{from}: {e}")),
         };
         let file = match &mut f {

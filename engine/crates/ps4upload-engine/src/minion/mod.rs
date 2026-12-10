@@ -58,7 +58,7 @@ const REPLY_MAX: usize = 32 << 20;
 /// What the owner set.
 #[derive(Serialize, Deserialize, Default, Clone, Debug, PartialEq, Eq)]
 pub struct MinionSettings {
-    /// The pages answer the PS4 (off: this computer and `PS4UPLOAD_ALLOW_IP` only).
+    /// The pages answer (off: nobody, 404).
     #[serde(default)]
     pub enabled: bool,
     /// The PS4 the pages act on, and that may open them: an IP address.
@@ -700,15 +700,29 @@ pub(crate) async fn call_json(
     })
 }
 
-/// The gate in front of the pages: this computer, `PS4UPLOAD_ALLOW_IP`, and Minion's PS4; and
+/// The gate in front of the pages (404 while Minion is off): this computer, `PS4UPLOAD_ALLOW_IP`, and Minion's PS4; and
 /// no page from another site.
 pub(crate) async fn gate(
     State(ctx): State<Ctx>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
-    req: Request,
+    mut req: Request,
     next: Next,
 ) -> Response {
-    let ip = peer.ip();
+    if !ctx.minion.settings().enabled {
+        return (
+            StatusCode::NOT_FOUND,
+            [(header::CONTENT_TYPE, "text/plain; charset=utf-8")],
+            "Minion is off. In the PS4Upload app, open Settings, turn Minion on and pick this PS4.",
+        )
+            .into_response();
+    }
+    // Who asks, as the API's guard sees it: behind a proxy, not the proxy.
+    let Some(ip) = crate::net::client_ip(peer.ip(), req.headers(), &ctx.net.trusted) else {
+        return crate::net::unknown_client(req.uri().path());
+    };
+    // The pages read it too: which PS4 they act on ([`Minion::console_for`]).
+    req.extensions_mut()
+        .insert(ConnectInfo(SocketAddr::new(ip, peer.port())));
     if !(ctx.net.peer_allowed(ip) || ctx.minion.peer_allowed(ip)) {
         ps4upload_core::clog!(
             Warn,
@@ -728,7 +742,7 @@ pub(crate) async fn gate(
     }
     // The same name check as the API's guard: Minion's PS4 opens the pages by the computer's
     // address, which passes; a page that re-pointed its own name at this computer does not.
-    if let Some(name) = ctx.net.refused_host(ip, req.uri(), req.headers()) {
+    if let Some(name) = ctx.net.refused_host(peer.ip(), req.uri(), req.headers()) {
         ps4upload_core::clog!(
             Warn,
             "minion",
@@ -738,7 +752,7 @@ pub(crate) async fn gate(
         );
         return crate::net::host_refusal(&name);
     }
-    if !ctx.net.origin_ok(ip, req.headers()) {
+    if !ctx.net.origin_ok(peer.ip(), req.headers()) {
         return (
             StatusCode::FORBIDDEN,
             [(header::CONTENT_TYPE, "text/plain; charset=utf-8")],

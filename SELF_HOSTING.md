@@ -52,6 +52,12 @@ in, and add your PS4 on **Connection**.
 - **Who may use it.** `PS4UPLOAD_ALLOW_IP` lists the computers that may use the engine (addresses
   or ranges, comma-separated, such as `192.168.1.0/24`). Every other one gets a 403 that names its
   address. Keep it to your home network.
+- **That list needs the real addresses.** With host networking on Linux, as above, the engine sees
+  each computer's own address. Otherwise it may not: with a published port (`-p 19123:19123`), or
+  on Docker Desktop for Mac and Windows, every computer can look like Docker's own address, or like
+  this computer, which always gets in. The list then cannot tell computers apart. There, publish
+  the port to your own computer only (`-p 127.0.0.1:19123:19123`), and treat anyone who can reach
+  the port as allowed.
 - **Files on the server.** A browser has no file picker for the server's files: type the path as
   the container sees it, such as `/pkgs/game.pkg` for the folder mounted above (Install, Library,
   Files, Cheats). Read-only is enough to install. Downloads from the PS4 go to your browser's
@@ -74,6 +80,7 @@ All of them are environment variables, read when the engine starts.
 | Variable | What it does |
 |---|---|
 | `PS4UPLOAD_ALLOW_IP` | The other computers that may use the engine (this one always may) |
+| `PS4UPLOAD_TRUSTED_PROXY` | A reverse proxy whose word is taken for who is asking (see [REVERSE_PROXY.md](REVERSE_PROXY.md)) |
 | `PS4UPLOAD_ENGINE_PORT` | The engine's and the web UI's port (19123) |
 | `PS4UPLOAD_BIND` | Where it listens. The images set `0.0.0.0`; outside Docker the engine listens on 127.0.0.1 only |
 | `PS4UPLOAD_BASE_URL` | A path to answer under, such as `/ps4`, behind a reverse proxy |

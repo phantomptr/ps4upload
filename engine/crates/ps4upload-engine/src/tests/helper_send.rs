@@ -46,6 +46,8 @@ async fn the_helper_is_not_replaced_under_an_install() {
         "{v}"
     );
     assert_eq!(v["running"], json!(["install"]));
+    // The PS4 restarted under it: there is no helper to cut off.
+    assert!(crate::helper_send::check_with(&st, ps4, HELPER, false, false).is_ok());
     assert!(crate::helper_send::check_with(&st, ps4, HELPER, true, true).is_ok());
 }
 

@@ -4580,8 +4580,8 @@ pub async fn signal(
     upgrade
         .max_message_size(crate::join_net::local_signal::FRAME_MAX)
         .max_frame_size(crate::join_net::local_signal::FRAME_MAX)
-        .on_upgrade(|s| {
-            crate::join_net::local_signal::session(s, internet_room_open, || {
+        .on_upgrade(move |s| {
+            crate::join_net::local_signal::session(s, ip, internet_room_open, || {
                 with_parties(|m| !m.is_empty())
             })
         })

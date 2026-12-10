@@ -394,6 +394,11 @@ pub(crate) fn ava1_err(e: &ava1::Ava1Error) -> Response {
     api_err(code, reason, f.message)
 }
 
+/// The helper's answer about a path that is not there.
+pub(crate) fn is_missing(e: &ava1::Ava1Error) -> bool {
+    matches!(e, ava1::Ava1Error::Refused { message, .. } if message.ends_with("_errno_2"))
+}
+
 pub(crate) fn no_client() -> Response {
     api_err(
         StatusCode::SERVICE_UNAVAILABLE,

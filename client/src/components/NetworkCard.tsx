@@ -1,5 +1,5 @@
 import { useSearchParams } from "react-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { CheckCircle2, Gauge, Info, Loader2, Network, Square, TriangleAlert, XCircle } from "lucide-react";
 import {
   cancelSpeedTest,
@@ -56,45 +56,54 @@ export function NetworkCard({ addr, ready }: { addr: string; ready: boolean }) {
   const [size, setSize] = useState(128);
   const [limit, setLimit] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const alive = useRef(true);
 
+  // A running test is asked for again and again; hidden, the screen stops asking and goes on when
+  // it is shown again.
   useEffect(() => {
-    alive.current = true;
+    if (test?.state !== "running") return;
+    let gone = false;
+    const timer = setTimeout(() => {
+      speedTestStatus(test.id, { quiet: true }).then(
+        (t) => {
+          if (!gone) setTest(t);
+        },
+        (e: unknown) => {
+          if (gone) return;
+          setTest(null);
+          setError(errorText(tr, e));
+        },
+      );
+    }, POLL_MS);
     return () => {
-      alive.current = false;
+      gone = true;
+      clearTimeout(timer);
     };
-  }, []);
+  }, [test, tr]);
 
   const check = async () => {
     setChecking(true);
     setError(null);
     try {
       const [d, s] = await Promise.all([getNetDoctor(addr), getTransferSettings({ quiet: true }).catch(() => null)]);
-      if (!alive.current) return;
       setDoctor(d);
       setLimit(s?.bandwidthCapMbps ?? null);
       logAction("network: check");
     } catch (e) {
-      if (alive.current) setError(errorText(tr, e));
+      setError(errorText(tr, e));
     } finally {
-      if (alive.current) setChecking(false);
+      setChecking(false);
     }
   };
 
   const runTest = async () => {
     setError(null);
     try {
-      let t = await startSpeedTest(addr, size);
+      const t = await startSpeedTest(addr, size);
       logAction(`network: speed test ${size} MiB`);
       setTest(t);
       if (!doctor) void check();
-      while (t.state === "running" && alive.current) {
-        await new Promise((r) => setTimeout(r, POLL_MS));
-        t = await speedTestStatus(t.id, { quiet: true });
-        if (alive.current) setTest(t);
-      }
     } catch (e) {
-      if (alive.current) setError(errorText(tr, e));
+      setError(errorText(tr, e));
     }
   };
 

@@ -227,6 +227,15 @@ fn a_store_holds_so_many_apps_and_the_one_seen_longest_ago_makes_room() {
 }
 
 #[test]
+fn the_log_says_which_news_and_never_what_is_in_it() {
+    let doc =
+        json!({"console": "192.168.1.50", "doc": {"together": {"guests": [{"name": "Mia"}]}}});
+    assert_eq!(publish_line("play", &doc), "play app: play doc");
+    let code = json!({"pair_waiting": {"console": "192.168.1.50", "code_display": "KMX-4R7"}});
+    assert_eq!(publish_line("play", &code), "play app: play pair_waiting");
+}
+
+#[test]
 fn ten_wrong_codes_lock_pairing_and_void_the_codes_waiting() {
     let mut p = Pairing::default();
     let t = Instant::now();
@@ -314,6 +323,26 @@ async fn an_app_pairs_with_the_code_on_the_tv_and_its_token_works_after_a_restar
     assert_eq!(next_with(&mut third, "auth").await["auth"], "invalid");
     reset(None);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_app_unpaired_without_hearing_of_it_does_nothing_more() {
+    let _turn = TURN.lock().await;
+    reset(None);
+    let url = serve().await;
+    let (mut app, _) = paired_app(&url).await;
+    assert_eq!(next_with(&mut app, "doc").await["doc"]["paired"], true);
+    // Its pairing is gone and the word of it never reached its socket.
+    with_hub(|h| h.store().apps.clear());
+    send(
+        &mut app,
+        json!({"decide": {"ask": 1, "allow": true}, "req": 7}),
+    )
+    .await;
+    assert_eq!(next_with(&mut app, "auth").await["auth"], "revoked");
+    let d = next_with(&mut app, "done").await;
+    assert_eq!(d["error"], "not_paired", "{d}");
+    reset(None);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

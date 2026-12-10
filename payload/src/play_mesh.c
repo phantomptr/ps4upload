@@ -305,6 +305,17 @@ static void expire_locked(uint64_t now_ms) {
         if (g_grants[i].used && g_grants[i].until_ms <= now_ms) memset(&g_grants[i], 0, sizeof g_grants[i]);
 }
 
+/* The grants the last take handed out, until it is known that the answer went. */
+static grant_t g_taken[PLAY_MESH_MAX];
+static int g_ntaken;
+
+/* A grant of `key` that is out is settled: a newer one, or its withdrawal, came. */
+static void taken_forget_locked(const uint8_t key[32]) {
+    int i;
+    for (i = 0; i < g_ntaken; i++)
+        if (g_taken[i].used && memcmp(g_taken[i].key, key, 32) == 0) memset(&g_taken[i], 0, sizeof g_taken[i]);
+}
+
 int play_mesh_grant_json(const uint8_t caller[32], uint32_t ip, const char *body, size_t n, uint64_t now_ms,
                          char *out, size_t cap) {
     char g[80];
@@ -314,6 +325,7 @@ int play_mesh_grant_json(const uint8_t caller[32], uint32_t ip, const char *body
     if (!caller || !body || !out || n > PLAY_MESH_REQ_MAX) return refuse(out, cap, "bad_request");
     if (is_null(body, n, "grant")) {
         pthread_mutex_lock(&g_mu);
+        taken_forget_locked(caller);
         for (i = 0; i < PLAY_MESH_MAX; i++)
             if (g_grants[i].used && memcmp(g_grants[i].key, caller, 32) == 0) memset(&g_grants[i], 0, sizeof g_grants[i]);
         pthread_mutex_unlock(&g_mu);
@@ -326,6 +338,7 @@ int play_mesh_grant_json(const uint8_t caller[32], uint32_t ip, const char *body
     if (ttl > (long long)PLAY_GRANT_TTL_MAX_S) ttl = PLAY_GRANT_TTL_MAX_S;
     pthread_mutex_lock(&g_mu);
     expire_locked(now_ms);
+    taken_forget_locked(caller);
     for (i = 0; i < PLAY_MESH_MAX; i++)
         if (g_grants[i].used && memcmp(g_grants[i].key, caller, 32) == 0) slot = &g_grants[i];
     for (i = 0; !slot && i < PLAY_MESH_MAX; i++)
@@ -418,10 +431,26 @@ int play_mesh_engines_json(uint64_t now_ms, char *out, size_t cap) {
     return b.err ? -1 : (int)b.len;
 }
 
+void play_mesh_grants_sent(int sent, uint64_t now_ms) {
+    int i, k;
+    pthread_mutex_lock(&g_mu);
+    for (i = 0; !sent && i < g_ntaken; i++) {
+        if (!g_taken[i].used || g_taken[i].until_ms <= now_ms) continue;
+        for (k = 0; k < PLAY_MESH_MAX; k++)
+            if (!g_grants[k].used) {
+                g_grants[k] = g_taken[i];
+                break;
+            }
+    }
+    memset(g_taken, 0, sizeof g_taken);
+    g_ntaken = 0;
+    pthread_mutex_unlock(&g_mu);
+}
+
 int play_mesh_grants_take_json(uint64_t now_ms, char *out, size_t cap) {
     grant_t got[PLAY_MESH_MAX];
     engine_t who[PLAY_MESH_MAX];
-    int n = 0, i, k;
+    int n = 0, i;
     buf_t b = { out, 0, cap, 0 };
     if (!out || cap < 32) return -1;
     pthread_mutex_lock(&g_mu);
@@ -435,6 +464,9 @@ int play_mesh_grants_take_json(uint64_t now_ms, char *out, size_t cap) {
             /* one time: handed out once, then gone (the engine sends a fresh one later) */
             memset(&g_grants[i], 0, sizeof g_grants[i]);
         }
+    memset(g_taken, 0, sizeof g_taken);
+    memcpy(g_taken, got, (size_t)n * sizeof got[0]);
+    g_ntaken = n;
     pthread_mutex_unlock(&g_mu);
     put(&b, "{\"grants\":[");
     for (i = 0; i < n; i++) {
@@ -463,14 +495,7 @@ int play_mesh_grants_take_json(uint64_t now_ms, char *out, size_t cap) {
     put(&b, "]}");
     if (b.err) {
         /* never lost to a short buffer: put them back */
-        pthread_mutex_lock(&g_mu);
-        for (i = 0; i < n; i++)
-            for (k = 0; k < PLAY_MESH_MAX; k++)
-                if (!g_grants[k].used) {
-                    g_grants[k] = got[i];
-                    break;
-                }
-        pthread_mutex_unlock(&g_mu);
+        play_mesh_grants_sent(0, now_ms);
         return -1;
     }
     return (int)b.len;

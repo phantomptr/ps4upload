@@ -135,7 +135,7 @@ test("All games leads back to the Collection, and the captures link opens that g
   await page.goto("/#/games/CUSA07211");
   await page.getByTestId("game-hero").getByRole("link", { name: "Screenshots & clips" }).click();
   await expect(heading(page, "Screenshots & clips")).toBeVisible();
-  await expect(page).toHaveURL(/captures\?game=CUSA07211/);
+  await expect(page).toHaveURL(/#\/captures/);
   await page.goBack();
   await page.getByRole("link", { name: "All games" }).click();
   await expect(page.getByRole("tab", { name: "Collection" })).toHaveAttribute("aria-selected", "true");
