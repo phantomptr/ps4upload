@@ -8,6 +8,7 @@ import { LogIn } from "lucide-react";
 import { wakeLogin, wakeLoginPasscode, type WakeLoginStep } from "../api/remotePlay";
 import { logAction } from "../lib/appLog";
 import { errorText } from "../lib/errorText";
+import { recheckSoon } from "../state/consoleStatus";
 import { useTr } from "../state/lang";
 import { Button } from "./Button";
 
@@ -29,6 +30,8 @@ export function WakeSignIn({ addr }: { addr: string }) {
         return;
       }
       setAsk(null);
+      // Awake now: its light should say so within seconds.
+      recheckSoon(addr);
       setNote(
         s.signedIn
           ? { ok: true, text: tr("power_wake_login_done") }

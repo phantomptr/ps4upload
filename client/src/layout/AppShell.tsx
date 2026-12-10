@@ -19,6 +19,8 @@ import { UpdateFinishing } from "./UpdateFinishing";
 import { useUpdateChecks } from "./useUpdateChecks";
 import { useTrayApply } from "../components/settings/TraySettings";
 import { ShellBanners } from "./ShellBanners";
+import { DeviceDialogs } from "./DeviceDialogs";
+import { useMeshSync } from "./useMeshSync";
 import { useMovedConsoleWatch } from "./MovedConsoleBanner";
 import { useOpenedWithApp } from "./OpenedWithApp";
 import { TvHomeButton, TvModeReturnBar, useTvFrame } from "./TvModeFrame";
@@ -332,6 +334,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const anyRunning = useRunning().length > 0;
   useTrayApply();
   useConsoleStatusPolling();
+  useMeshSync();
   useUpdateChecks();
   usePlayTimeTracking();
   // A saved PS4 that answers at a new address is offered (ShellBanners).
@@ -351,6 +354,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
         </main>
         <Toaster />
         <LiveAnnouncer />
+        <DeviceDialogs />
       </div>
     );
   }
@@ -381,6 +385,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
       <WhatsNewOnLaunch />
       <UpdateFinishing />
       <PhoneNav />
+      <DeviceDialogs />
     </div>
   );
 }

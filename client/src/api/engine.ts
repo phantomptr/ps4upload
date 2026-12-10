@@ -57,6 +57,8 @@ export class EngineError extends Error {
   readonly code?: string;
   /** The package's title ID when an install was refused (the engine reads it from the package). */
   titleId?: string;
+  /** The engine's `why` beside `not_paired`: what lets this device in (see {@link NotPairedWhy}). */
+  why?: string;
   constructor(
     kind: EngineErrorKind,
     message: string,
@@ -103,6 +105,7 @@ function errorParts(body: string): {
   reason?: string;
   titleId?: string;
   code?: string;
+  why?: string;
 } {
   const trimmed = body.trim();
   if (!trimmed) return { text: "" };
@@ -115,11 +118,12 @@ function errorParts(body: string): {
       const titleId =
         typeof o.title_id === "string" && o.title_id ? o.title_id : undefined;
       const code = typeof o.code === "string" && o.code ? o.code : undefined;
+      const why = typeof o.why === "string" && o.why ? o.why : undefined;
       for (const k of ["error", "message", "detail"]) {
         if (typeof o[k] === "string" && o[k])
-          return { text: o[k] as string, reason, titleId, code };
+          return { text: o[k] as string, reason, titleId, code, why };
       }
-      return { text: "", reason, titleId, code };
+      return { text: "", reason, titleId, code, why };
     }
   } catch {
     // Not JSON: the text itself.
@@ -189,7 +193,7 @@ async function requestOnce<T>(path: string, opts: RequestOptions): Promise<T> {
     );
   }
   if (!res.ok) {
-    const { text, reason, titleId, code: bodyCode } = errorParts(body);
+    const { text, reason, titleId, code: bodyCode, why } = errorParts(body);
     // The body's copy first: a page on another origin cannot always read the header.
     const code = bodyCode || res.headers?.get("x-ps4-code") || undefined;
     const err = new EngineError(
@@ -200,6 +204,7 @@ async function requestOnce<T>(path: string, opts: RequestOptions): Promise<T> {
       code,
     );
     if (titleId) err.titleId = titleId;
+    if (why) err.why = why;
     throw err;
   }
   if (!body.trim()) return {} as T;
@@ -270,14 +275,49 @@ export async function getEngineVersion(
   return { version: str(json, "version", "engine_version") ?? "" };
 }
 
+/** Why a helper that answers has not let this device in: `code`, the TV shows a code to type;
+ *  `closed`, it takes no new device (a helper from 0.0.8 or older); `approval`, it waits for a
+ *  device that already uses the PS4 to allow this one; `blocked`, someone blocked this one. */
+export type NotPairedWhy = "code" | "closed" | "approval" | "blocked";
+
+/** The engine's `why`, or the closest one for an engine that only words it: its sentence names a
+ *  code when the TV shows one. */
+function notPairedWhy(why: unknown, text = ""): NotPairedWhy {
+  if (why === "code" || why === "closed" || why === "approval" || why === "blocked") return why;
+  return /\bcode\b/i.test(text) ? "code" : "closed";
+}
+
+/** What runs on the PS4 that a restart of the helper would stop. */
+export interface HelperBusy {
+  uploads: number;
+  install: boolean;
+  extract: boolean;
+  /** Nothing a restart would stop. */
+  idle: boolean;
+}
+
+/** The status' `busy`, or undefined when there is none or it does not read. */
+export function parseHelperBusy(v: unknown): HelperBusy | undefined {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return undefined;
+  const o = v as Record<string, unknown>;
+  const uploads = typeof o.uploads === "number" ? Math.max(0, o.uploads) : 0;
+  const on = (k: string) => o[k] === true || (typeof o[k] === "number" && (o[k] as number) > 0);
+  const install = on("install");
+  const extract = on("extract");
+  return { uploads, install, extract, idle: uploads === 0 && !install && !extract };
+}
+
 export interface ConsoleStatus {
   /** The helper answered. */
   helperUp: boolean;
   firmware?: string;
   model?: string;
   helperVersion?: string;
-  /** false: the helper runs but this engine didn't send it; pair with the code on the TV. */
+  /** false: the helper runs but has not let this device in yet; `why` says what does. */
   paired?: boolean;
+  why?: NotPairedWhy;
+  /** What a restart of the helper would stop on the PS4; left out by a helper that can't say. */
+  busy?: HelperBusy;
   /** The engine's text when the helper did not answer. */
   detail?: string;
 }
@@ -297,8 +337,24 @@ export async function getConsoleStatus(
     if (e instanceof EngineError && e.reason === "helper_not_running") {
       return { helperUp: false, detail: e.message };
     }
+    // It answers, it only hasn't let this device in (an older engine's way of saying it).
+    if (e instanceof EngineError && e.reason === "not_paired") {
+      return { helperUp: true, paired: false, why: notPairedWhy(e.why, e.message), detail: e.message };
+    }
     throw e;
   }
+  if (json.paired === false && json.helper_running !== false) {
+    return {
+      helperUp: true,
+      paired: false,
+      why: notPairedWhy(json.why, str(json, "error", "message")),
+      firmware: str(json, "fw", "firmware", "fw_version"),
+      model: str(json, "model"),
+      helperVersion: str(json, "version", "helper_version"),
+      detail: str(json, "error", "message"),
+    };
+  }
+  const busy = parseHelperBusy(json.busy);
   const helperUp =
     typeof json.ok === "boolean"
       ? json.ok
@@ -311,6 +367,7 @@ export async function getConsoleStatus(
     model: str(json, "model"),
     helperVersion: str(json, "version", "helper_version"),
     paired: typeof json.paired === "boolean" ? json.paired : undefined,
+    ...(busy ? { busy } : {}),
     detail: str(json, "error", "message"),
   };
 }
@@ -485,6 +542,8 @@ export interface FoundConsole {
   /** The ID the PS4 gives itself on the network (from its network card), the same at any
    *  address. */
   hostId?: string;
+  /** Its helper answers (true) or does not (false); left out by an engine that does not look. */
+  helperRunning?: boolean;
 }
 
 /** Look for PS4s on the local network. */
@@ -509,7 +568,12 @@ export async function discoverConsoles(
     const o = obj(item);
     const addr = str(o, "addr", "host", "ip", "address");
     if (!addr || out.some((c) => c.addr === addr)) continue;
-    out.push({ addr, name: str(o, "name", "host_name", "hostname"), hostId: str(o, "host_id", "hostId") || undefined });
+    out.push({
+      addr,
+      name: str(o, "name", "host_name", "hostname"),
+      hostId: str(o, "host_id", "hostId") || undefined,
+      ...(typeof o.helper_running === "boolean" ? { helperRunning: o.helper_running } : {}),
+    });
   }
   return out;
 }
