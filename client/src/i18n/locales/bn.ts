@@ -685,7 +685,6 @@ const bn: Translations = {
   rp_saved_picture: "ছবি সংরক্ষিত হয়েছে।",
   rp_no_picture_yet: "সংরক্ষণ করার মতো ছবি এখনও নেই।",
   rp_pip: "ছবির মধ্যে ছবি",
-  rp_controller: "কন্ট্রোলার",
   rp_ctrl_title: "কন্ট্রোলার সেটআপ",
   rp_ctrl_intro: "এই সেটিংস এই কম্পিউটারেই থাকে। এতে যুক্ত প্রতিটি কন্ট্রোলারের জন্য কাজ করে।",
   rp_ctrl_none: "কোনো কন্ট্রোলার পাওয়া যায়নি। একটি যুক্ত করুন এবং তার একটি বোতাম চাপুন।",
@@ -2645,7 +2644,6 @@ const bn: Translations = {
   rename_folders_hint: "প্যাকেজগুলোর পাশে CUSA33878 - Resident Evil 2 নামের মতো একটি ফোল্ডার তৈরি হয় এবং প্রতিটি গেমের প্যাকেজ সেখানে সরে যায়। কিছুই কপি বা প্রতিস্থাপিত হয় না, এবং পূর্বাবস্থা সব ফিরিয়ে দেয়।",
   rename_undo: "পূর্বাবস্থা",
   rename_undone: "ফিরিয়ে আনা হয়েছে: {count}",
-  rp_picture_tools: "ছবির টুল",
   rp_fit: "ছবির আকার",
   rp_fit_fit: "ফিট (পুরো ছবি)",
   rp_fit_fill: "পূর্ণ (কিনারা কাটা)",
@@ -2757,6 +2755,13 @@ const bn: Translations = {
   nexhen_installed: "এই PS4-এ nexHEN সেট আপ করা আছে (এখন চলছে না)",
   nexhen_autoload: "nexHEN-এর সঙ্গে PS4Upload-এর হেল্পার চালু করুন",
   nexhen_autoload_hint: "প্রতিবার PS4 চালু হলে nexHEN হেল্পার চালু করে, তাই আর পাঠাতে হয় না। হেল্পার /data/nexHEN/payloads-এ যায় এবং payloads.ini-তে প্রথমে থাকে; আপনার অন্য পেলোড নিজ জায়গায় থাকে।",
+  rp_settings: "সেটিংস",
+  rp_settings_close: "সেটিংস বন্ধ করুন",
+  rp_set_picture: "ছবি",
+  rp_set_sound: "শব্দ",
+  rp_set_controls: "নিয়ন্ত্রণ",
+  rp_settings_paused: "সেটিংস খোলা থাকাকালীন গেম কোনো কী বা কন্ট্রোলারের চাপ পায় না।",
+  rp_set_applies_next: "আবার শুরু করলে প্রযোজ্য হবে",
 };
 
 export default bn;

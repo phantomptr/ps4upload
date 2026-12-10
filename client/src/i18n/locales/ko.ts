@@ -685,7 +685,6 @@ const ko: Translations = {
   rp_saved_picture: "사진을 저장했습니다.",
   rp_no_picture_yet: "아직 저장할 사진이 없습니다.",
   rp_pip: "화면 속 화면",
-  rp_controller: "컨트롤러",
   rp_ctrl_title: "컨트롤러 설정",
   rp_ctrl_intro: "이 설정은 이 컴퓨터에 저장되며, 연결된 모든 컨트롤러에 적용됩니다.",
   rp_ctrl_none: "컨트롤러를 찾을 수 없습니다. 연결한 뒤 버튼을 하나 누르세요.",
@@ -2645,7 +2644,6 @@ const ko: Translations = {
   rename_folders_hint: "패키지 옆에 CUSA33878 - Resident Evil 2 같은 이름의 폴더를 만들고 각 게임의 패키지를 그 안으로 옮깁니다. 복사하거나 덮어쓰지 않으며, 실행 취소로 모두 되돌릴 수 있습니다.",
   rename_undo: "실행 취소",
   rename_undone: "되돌림: {count}",
-  rp_picture_tools: "화면 도구",
   rp_fit: "화면 크기",
   rp_fit_fit: "맞춤 (전체 화면)",
   rp_fit_fill: "채우기 (가장자리 잘림)",
@@ -2757,6 +2755,13 @@ const ko: Translations = {
   nexhen_installed: "이 PS4에 nexHEN이 설정되어 있습니다(지금은 실행 중 아님)",
   nexhen_autoload: "nexHEN과 함께 PS4Upload 헬퍼 시작",
   nexhen_autoload_hint: "PS4가 켜질 때마다 nexHEN이 헬퍼를 시작하므로 더 이상 보낼 필요가 없습니다. 헬퍼는 /data/nexHEN/payloads에 들어가고 payloads.ini 맨 앞에 등록되며, 다른 페이로드는 그대로입니다.",
+  rp_settings: "설정",
+  rp_settings_close: "설정 닫기",
+  rp_set_picture: "화면",
+  rp_set_sound: "소리",
+  rp_set_controls: "조작",
+  rp_settings_paused: "설정이 열려 있는 동안에는 키와 컨트롤러 입력이 게임에 전달되지 않습니다.",
+  rp_set_applies_next: "다시 시작할 때 적용됩니다",
 };
 
 export default ko;

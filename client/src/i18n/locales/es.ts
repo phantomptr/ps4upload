@@ -685,7 +685,6 @@ const es: Translations = {
   rp_saved_picture: "Imagen guardada.",
   rp_no_picture_yet: "Todavía no hay ninguna imagen que guardar.",
   rp_pip: "Imagen en imagen",
-  rp_controller: "Mando",
   rp_ctrl_title: "Configuración del mando",
   rp_ctrl_intro: "Estos ajustes se quedan en este ordenador. Valen para cualquier mando conectado a él.",
   rp_ctrl_none: "No se encontró ningún mando. Conecta uno y pulsa un botón.",
@@ -2645,7 +2644,6 @@ const es: Translations = {
   rename_folders_hint: "Se crea una carpeta con un nombre como CUSA33878 - Resident Evil 2 junto a los paquetes y los paquetes de cada juego pasan a ella. No se copia ni reemplaza nada, y Deshacer lo devuelve todo.",
   rename_undo: "Deshacer",
   rename_undone: "Devueltos: {count}",
-  rp_picture_tools: "Herramientas de imagen",
   rp_fit: "Tamaño de la imagen",
   rp_fit_fit: "Ajustar (imagen completa)",
   rp_fit_fill: "Rellenar (recorta los bordes)",
@@ -2757,6 +2755,13 @@ const es: Translations = {
   nexhen_installed: "nexHEN está configurado en esta PS4 (no se ejecuta ahora)",
   nexhen_autoload: "Iniciar el ayudante de PS4Upload con nexHEN",
   nexhen_autoload_hint: "nexHEN inicia el ayudante cada vez que arranca la PS4, así que ya no hace falta enviarlo. El ayudante va en /data/nexHEN/payloads y queda primero en payloads.ini; tus otros payloads mantienen su lugar.",
+  rp_settings: "Ajustes",
+  rp_settings_close: "Cerrar ajustes",
+  rp_set_picture: "Imagen",
+  rp_set_sound: "Sonido",
+  rp_set_controls: "Controles",
+  rp_settings_paused: "El juego no recibe teclas ni pulsaciones del mando mientras los ajustes están abiertos.",
+  rp_set_applies_next: "Se aplica al volver a empezar",
 };
 
 export default es;

@@ -685,7 +685,6 @@ const zhCN: Translations = {
   rp_saved_picture: "画面已保存。",
   rp_no_picture_yet: "还没有可保存的画面。",
   rp_pip: "画中画",
-  rp_controller: "手柄",
   rp_ctrl_title: "手柄设置",
   rp_ctrl_intro: "这些设置保存在这台电脑上，对连接到它的每个手柄都有效。",
   rp_ctrl_none: "未找到手柄。请连接一个并按下上面的任意按键。",
@@ -2645,7 +2644,6 @@ const zhCN: Translations = {
   rename_folders_hint: "会在包旁边新建一个类似 CUSA33878 - Resident Evil 2 的文件夹，并把每个游戏的包移进去。不会复制或覆盖任何文件，“撤销”可全部恢复。",
   rename_undo: "撤销",
   rename_undone: "已恢复：{count}",
-  rp_picture_tools: "画面工具",
   rp_fit: "画面大小",
   rp_fit_fit: "适应（完整画面）",
   rp_fit_fill: "填充（裁剪边缘）",
@@ -2757,6 +2755,13 @@ const zhCN: Translations = {
   nexhen_installed: "这台 PS4 上已设置 nexHEN（当前未运行）",
   nexhen_autoload: "随 nexHEN 启动 PS4Upload 助手",
   nexhen_autoload_hint: "每次 PS4 启动时 nexHEN 都会启动助手，无需再发送。助手放在 /data/nexHEN/payloads，并排在 payloads.ini 第一位；其他载荷位置不变。",
+  rp_settings: "设置",
+  rp_settings_close: "关闭设置",
+  rp_set_picture: "画面",
+  rp_set_sound: "声音",
+  rp_set_controls: "操作",
+  rp_settings_paused: "设置打开时，游戏不会收到任何按键或手柄输入。",
+  rp_set_applies_next: "下次开始时生效",
 };
 
 export default zhCN;

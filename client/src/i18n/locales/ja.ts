@@ -685,7 +685,6 @@ const ja: Translations = {
   rp_saved_picture: "画像を保存しました。",
   rp_no_picture_yet: "保存できる画像がまだありません。",
   rp_pip: "ピクチャ イン ピクチャ",
-  rp_controller: "コントローラー",
   rp_ctrl_title: "コントローラーの設定",
   rp_ctrl_intro: "この設定はこのコンピューターに保存され、接続したすべてのコントローラーに使われます。",
   rp_ctrl_none: "コントローラーが見つかりません。接続して、ボタンを 1 つ押してください。",
@@ -2645,7 +2644,6 @@ const ja: Translations = {
   rename_folders_hint: "パッケージの隣に CUSA33878 - Resident Evil 2 のような名前のフォルダーを作り、各ゲームのパッケージをそこへ移します。コピーや上書きはせず、元に戻すですべて戻せます。",
   rename_undo: "元に戻す",
   rename_undone: "元に戻しました: {count}",
-  rp_picture_tools: "映像ツール",
   rp_fit: "画面サイズ",
   rp_fit_fit: "全体を表示",
   rp_fit_fill: "全面に表示（端を切り取る）",
@@ -2757,6 +2755,13 @@ const ja: Translations = {
   nexhen_installed: "この PS4 には nexHEN が設定されています（今は動いていません）",
   nexhen_autoload: "nexHEN と一緒に PS4Upload のヘルパーを起動",
   nexhen_autoload_hint: "PS4 の起動のたびに nexHEN がヘルパーを起動するので、送る必要がなくなります。ヘルパーは /data/nexHEN/payloads に置かれ、payloads.ini の先頭に入ります。ほかのペイロードの順番はそのままです。",
+  rp_settings: "設定",
+  rp_settings_close: "設定を閉じる",
+  rp_set_picture: "映像",
+  rp_set_sound: "サウンド",
+  rp_set_controls: "操作",
+  rp_settings_paused: "設定を開いている間、キーやコントローラーの入力はゲームに送られません。",
+  rp_set_applies_next: "次に開始したときに反映されます",
 };
 
 export default ja;

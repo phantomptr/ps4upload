@@ -685,7 +685,6 @@ const pl: Translations = {
   rp_saved_picture: "Obraz zapisany.",
   rp_no_picture_yet: "Nie ma jeszcze obrazu do zapisania.",
   rp_pip: "Obraz w obrazie",
-  rp_controller: "Kontroler",
   rp_ctrl_title: "Ustawienia kontrolera",
   rp_ctrl_intro: "Te ustawienia zostają na tym komputerze. Działają dla każdego podłączonego do niego kontrolera.",
   rp_ctrl_none: "Nie znaleziono kontrolera. Podłącz go i naciśnij na nim dowolny przycisk.",
@@ -2645,7 +2644,6 @@ const pl: Translations = {
   rename_folders_hint: "Obok pakietów powstaje folder o nazwie np. CUSA33878 - Resident Evil 2, a pakiety każdej gry trafiają do niego. Nic nie jest kopiowane ani zastępowane, a Cofnij przywraca wszystko.",
   rename_undo: "Cofnij",
   rename_undone: "Przywrócono: {count}",
-  rp_picture_tools: "Narzędzia obrazu",
   rp_fit: "Rozmiar obrazu",
   rp_fit_fit: "Dopasuj (cały obraz)",
   rp_fit_fill: "Wypełnij (przycina krawędzie)",
@@ -2757,6 +2755,13 @@ const pl: Translations = {
   nexhen_installed: "nexHEN jest skonfigurowany na tej PS4 (teraz nie działa)",
   nexhen_autoload: "Uruchamiaj pomocnika PS4Upload razem z nexHEN",
   nexhen_autoload_hint: "nexHEN uruchamia pomocnika przy każdym starcie PS4, więc nie trzeba go już wysyłać. Pomocnik trafia do /data/nexHEN/payloads i jest pierwszy w payloads.ini; pozostałe payloady zostają na swoich miejscach.",
+  rp_settings: "Ustawienia",
+  rp_settings_close: "Zamknij ustawienia",
+  rp_set_picture: "Obraz",
+  rp_set_sound: "Dźwięk",
+  rp_set_controls: "Sterowanie",
+  rp_settings_paused: "Gdy Ustawienia są otwarte, gra nie dostaje klawiszy ani przycisków kontrolera.",
+  rp_set_applies_next: "Zadziała przy następnym starcie",
 };
 
 export default pl;

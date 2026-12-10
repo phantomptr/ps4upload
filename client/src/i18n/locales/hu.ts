@@ -685,7 +685,6 @@ const hu: Translations = {
   rp_saved_picture: "A kép elmentve.",
   rp_no_picture_yet: "Még nincs mentendő kép.",
   rp_pip: "Kép a képben",
-  rp_controller: "Kontroller",
   rp_ctrl_title: "Kontroller beállítása",
   rp_ctrl_intro: "Ezek a beállítások ezen a számítógépen maradnak. Minden ide csatlakoztatott kontrollerre érvényesek.",
   rp_ctrl_none: "Nem található kontroller. Csatlakoztass egyet, és nyomj meg rajta egy gombot.",
@@ -2645,7 +2644,6 @@ const hu: Translations = {
   rename_folders_hint: "A csomagok mellett létrejön egy mappa, például CUSA33878 - Resident Evil 2, és minden játék csomagjai abba kerülnek. Semmi sem másolódik vagy íródik felül, a Visszavonás mindent visszatesz.",
   rename_undo: "Visszavonás",
   rename_undone: "Visszatéve: {count}",
-  rp_picture_tools: "Képeszközök",
   rp_fit: "Képméret",
   rp_fit_fit: "Illesztés (teljes kép)",
   rp_fit_fill: "Kitöltés (a szélek levágva)",
@@ -2757,6 +2755,13 @@ const hu: Translations = {
   nexhen_installed: "A nexHEN be van állítva ezen a PS4-en (most nem fut)",
   nexhen_autoload: "A PS4Upload segédjének indítása a nexHEN-nel",
   nexhen_autoload_hint: "A nexHEN a PS4 minden indításakor elindítja a segédet, így nem kell elküldeni. A segéd a /data/nexHEN/payloads mappába kerül, és elsőként szerepel a payloads.ini-ben; a többi payload a helyén marad.",
+  rp_settings: "Beállítások",
+  rp_settings_close: "Beállítások bezárása",
+  rp_set_picture: "Kép",
+  rp_set_sound: "Hang",
+  rp_set_controls: "Irányítás",
+  rp_settings_paused: "Amíg a Beállítások nyitva vannak, a játék nem kap billentyűt és kontrollergombot.",
+  rp_set_applies_next: "Az újraindításkor lép életbe",
 };
 
 export default hu;

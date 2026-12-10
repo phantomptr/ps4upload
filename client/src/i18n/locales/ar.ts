@@ -685,7 +685,6 @@ const ar: Translations = {
   rp_saved_picture: "تم حفظ الصورة.",
   rp_no_picture_yet: "لا توجد صورة لحفظها بعد.",
   rp_pip: "صورة داخل صورة",
-  rp_controller: "وحدة التحكم",
   rp_ctrl_title: "إعداد وحدة التحكم",
   rp_ctrl_intro: "تبقى هذه الإعدادات على هذا الكمبيوتر، وتعمل مع كل وحدة تحكم موصولة به.",
   rp_ctrl_none: "لم يتم العثور على وحدة تحكم. وصّل واحدة واضغط أي زر فيها.",
@@ -2645,7 +2644,6 @@ const ar: Translations = {
   rename_folders_hint: "يُنشأ مجلد باسم مثل CUSA33878 - Resident Evil 2 بجانب الحزم، وتنتقل حزم كل لعبة إليه. لا يُنسخ شيء ولا يُستبدل، و«تراجع» يعيد كل شيء.",
   rename_undo: "تراجع",
   rename_undone: "أُعيد: {count}",
-  rp_picture_tools: "أدوات الصورة",
   rp_fit: "حجم الصورة",
   rp_fit_fit: "ملاءمة (الصورة كاملة)",
   rp_fit_fill: "ملء (قص الحواف)",
@@ -2757,6 +2755,13 @@ const ar: Translations = {
   nexhen_installed: "nexHEN مُعدّ على جهاز PS4 هذا (لا يعمل الآن)",
   nexhen_autoload: "شغّل مساعد PS4Upload مع nexHEN",
   nexhen_autoload_hint: "يشغّل nexHEN المساعد في كل مرة يبدأ فيها PS4، فلا داعي لإرساله. يوضع المساعد في ‎/data/nexHEN/payloads ويُدرج أولًا في payloads.ini؛ وتبقى حمولاتك الأخرى في أماكنها.",
+  rp_settings: "الإعدادات",
+  rp_settings_close: "إغلاق الإعدادات",
+  rp_set_picture: "الصورة",
+  rp_set_sound: "الصوت",
+  rp_set_controls: "التحكم",
+  rp_settings_paused: "لا تصل أي مفاتيح أو ضغطات من وحدة التحكم إلى اللعبة ما دامت الإعدادات مفتوحة.",
+  rp_set_applies_next: "يُطبَّق عند البدء مرة أخرى",
 };
 
 export default ar;

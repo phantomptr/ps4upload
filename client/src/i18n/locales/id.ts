@@ -685,7 +685,6 @@ const id: Translations = {
   rp_saved_picture: "Gambar disimpan.",
   rp_no_picture_yet: "Belum ada gambar untuk disimpan.",
   rp_pip: "Gambar dalam gambar",
-  rp_controller: "Kontroler",
   rp_ctrl_title: "Pengaturan kontroler",
   rp_ctrl_intro: "Pengaturan ini tersimpan di komputer ini. Berlaku untuk semua kontroler yang terhubung ke komputer ini.",
   rp_ctrl_none: "Kontroler tidak ditemukan. Sambungkan satu dan tekan sebuah tombol.",
@@ -2645,7 +2644,6 @@ const id: Translations = {
   rename_folders_hint: "Folder bernama seperti CUSA33878 - Resident Evil 2 dibuat di samping paket, dan paket tiap game dipindah ke sana. Tidak ada yang disalin atau ditimpa, dan Urungkan mengembalikan semuanya.",
   rename_undo: "Urungkan",
   rename_undone: "Dikembalikan: {count}",
-  rp_picture_tools: "Alat gambar",
   rp_fit: "Ukuran gambar",
   rp_fit_fit: "Pas (seluruh gambar)",
   rp_fit_fill: "Penuhi (tepi terpotong)",
@@ -2757,6 +2755,13 @@ const id: Translations = {
   nexhen_installed: "nexHEN terpasang di PS4 ini (tidak berjalan sekarang)",
   nexhen_autoload: "Jalankan helper PS4Upload bersama nexHEN",
   nexhen_autoload_hint: "nexHEN menjalankan helper setiap kali PS4 menyala, jadi tak perlu dikirim lagi. Helper ditaruh di /data/nexHEN/payloads dan tercantum pertama di payloads.ini; payload lain tetap di tempatnya.",
+  rp_settings: "Pengaturan",
+  rp_settings_close: "Tutup pengaturan",
+  rp_set_picture: "Gambar",
+  rp_set_sound: "Suara",
+  rp_set_controls: "Kontrol",
+  rp_settings_paused: "Game tidak menerima tombol keyboard atau kontroler selama Pengaturan terbuka.",
+  rp_set_applies_next: "Berlaku saat kamu mulai lagi",
 };
 
 export default id;

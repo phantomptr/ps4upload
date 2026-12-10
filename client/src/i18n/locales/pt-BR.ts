@@ -685,7 +685,6 @@ const ptBR: Translations = {
   rp_saved_picture: "Imagem salva.",
   rp_no_picture_yet: "Ainda não há imagem para salvar.",
   rp_pip: "Imagem em imagem",
-  rp_controller: "Controle",
   rp_ctrl_title: "Configuração do controle",
   rp_ctrl_intro: "Estas configurações ficam neste computador. Valem para todos os controles conectados a ele.",
   rp_ctrl_none: "Nenhum controle encontrado. Conecte um e aperte um botão nele.",
@@ -2645,7 +2644,6 @@ const ptBR: Translations = {
   rename_folders_hint: "Uma pasta com nome como CUSA33878 - Resident Evil 2 é criada ao lado dos pacotes, e os pacotes de cada jogo vão para ela. Nada é copiado nem substituído, e Desfazer devolve tudo.",
   rename_undo: "Desfazer",
   rename_undone: "Devolvidos: {count}",
-  rp_picture_tools: "Ferramentas de imagem",
   rp_fit: "Tamanho da imagem",
   rp_fit_fit: "Ajustar (imagem inteira)",
   rp_fit_fill: "Preencher (corta as bordas)",
@@ -2757,6 +2755,13 @@ const ptBR: Translations = {
   nexhen_installed: "O nexHEN está configurado neste PS4 (não está rodando agora)",
   nexhen_autoload: "Iniciar o ajudante do PS4Upload com o nexHEN",
   nexhen_autoload_hint: "O nexHEN inicia o ajudante sempre que o PS4 liga, então não é mais preciso enviá-lo. O ajudante vai para /data/nexHEN/payloads e fica em primeiro no payloads.ini; seus outros payloads ficam onde estão.",
+  rp_settings: "Configurações",
+  rp_settings_close: "Fechar configurações",
+  rp_set_picture: "Imagem",
+  rp_set_sound: "Som",
+  rp_set_controls: "Controles",
+  rp_settings_paused: "O jogo não recebe teclas nem botões do controle enquanto as Configurações estão abertas.",
+  rp_set_applies_next: "Vale ao iniciar de novo",
 };
 
 export default ptBR;

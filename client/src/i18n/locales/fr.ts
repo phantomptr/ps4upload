@@ -685,7 +685,6 @@ const fr: Translations = {
   rp_saved_picture: "Image enregistrée.",
   rp_no_picture_yet: "Il n’y a pas encore d’image à enregistrer.",
   rp_pip: "Image dans l’image",
-  rp_controller: "Manette",
   rp_ctrl_title: "Réglage de la manette",
   rp_ctrl_intro: "Ces réglages restent sur cet ordinateur. Ils valent pour toutes les manettes branchées dessus.",
   rp_ctrl_none: "Aucune manette trouvée. Branchez-en une et appuyez sur un bouton.",
@@ -2645,7 +2644,6 @@ const fr: Translations = {
   rename_folders_hint: "Un dossier nommé comme CUSA33878 - Resident Evil 2 est créé à côté des paquets, et les paquets de chaque jeu y vont. Rien n'est copié ni remplacé, et Annuler remet tout en place.",
   rename_undo: "Annuler",
   rename_undone: "Remis en place : {count}",
-  rp_picture_tools: "Outils d'image",
   rp_fit: "Taille de l'image",
   rp_fit_fit: "Ajuster (image entière)",
   rp_fit_fill: "Remplir (bords rognés)",
@@ -2757,6 +2755,13 @@ const fr: Translations = {
   nexhen_installed: "nexHEN est installé sur cette PS4 (il ne tourne pas en ce moment)",
   nexhen_autoload: "Lancer l'assistant de PS4Upload avec nexHEN",
   nexhen_autoload_hint: "nexHEN lance l'assistant à chaque démarrage de la PS4 : plus besoin de l'envoyer. L'assistant va dans /data/nexHEN/payloads et passe en premier dans payloads.ini ; vos autres payloads gardent leur place.",
+  rp_settings: "Paramètres",
+  rp_settings_close: "Fermer les réglages",
+  rp_set_picture: "Image",
+  rp_set_sound: "Son",
+  rp_set_controls: "Commandes",
+  rp_settings_paused: "Le jeu ne reçoit ni touches ni appuis de manette tant que les réglages sont ouverts.",
+  rp_set_applies_next: "S'applique au prochain démarrage",
 };
 
 export default fr;

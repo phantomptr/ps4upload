@@ -685,7 +685,6 @@ const fa: Translations = {
   rp_saved_picture: "تصویر ذخیره شد.",
   rp_no_picture_yet: "هنوز تصویری برای ذخیره وجود ندارد.",
   rp_pip: "تصویر در تصویر",
-  rp_controller: "دسته",
   rp_ctrl_title: "تنظیم دسته",
   rp_ctrl_intro: "این تنظیم‌ها روی همین رایانه می‌مانند و برای هر دسته‌ای که به آن وصل است کار می‌کنند.",
   rp_ctrl_none: "دسته‌ای پیدا نشد. یکی را وصل کنید و دکمه‌ای از آن را بزنید.",
@@ -2645,7 +2644,6 @@ const fa: Translations = {
   rename_folders_hint: "پوشه‌ای با نامی مانند CUSA33878 - Resident Evil 2 کنار بسته‌ها ساخته می‌شود و بسته‌های هر بازی به آن منتقل می‌شوند. چیزی کپی یا جایگزین نمی‌شود و «واگرد» همه را برمی‌گرداند.",
   rename_undo: "واگرد",
   rename_undone: "برگردانده شد: {count}",
-  rp_picture_tools: "ابزارهای تصویر",
   rp_fit: "اندازهٔ تصویر",
   rp_fit_fit: "جا دادن (کل تصویر)",
   rp_fit_fill: "پر کردن (برش لبه‌ها)",
@@ -2757,6 +2755,13 @@ const fa: Translations = {
   nexhen_installed: "nexHEN روی این PS4 تنظیم شده است (اکنون اجرا نمی‌شود)",
   nexhen_autoload: "اجرای دستیار PS4Upload همراه nexHEN",
   nexhen_autoload_hint: "nexHEN هر بار که PS4 روشن می‌شود دستیار را اجرا می‌کند، پس دیگر لازم نیست آن را بفرستید. دستیار در ‎/data/nexHEN/payloads قرار می‌گیرد و اول payloads.ini می‌آید؛ پی‌لودهای دیگرتان سر جایشان می‌مانند.",
+  rp_settings: "تنظیمات",
+  rp_settings_close: "بستن تنظیمات",
+  rp_set_picture: "تصویر",
+  rp_set_sound: "صدا",
+  rp_set_controls: "کنترل‌ها",
+  rp_settings_paused: "تا وقتی تنظیمات باز است، بازی هیچ کلید یا فشار دسته‌ای دریافت نمی‌کند.",
+  rp_set_applies_next: "از شروع بعدی اعمال می‌شود",
 };
 
 export default fa;

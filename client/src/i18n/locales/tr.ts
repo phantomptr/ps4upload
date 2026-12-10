@@ -685,7 +685,6 @@ const tr: Translations = {
   rp_saved_picture: "Görüntü kaydedildi.",
   rp_no_picture_yet: "Henüz kaydedilecek görüntü yok.",
   rp_pip: "Pencere içinde pencere",
-  rp_controller: "Kumanda",
   rp_ctrl_title: "Kumanda ayarı",
   rp_ctrl_intro: "Bu ayarlar bu bilgisayarda kalır. Bağlı her kumanda için geçerlidir.",
   rp_ctrl_none: "Kumanda bulunamadı. Bir tane bağla ve üzerindeki bir tuşa bas.",
@@ -2645,7 +2644,6 @@ const tr: Translations = {
   rename_folders_hint: "Paketlerin yanında CUSA33878 - Resident Evil 2 gibi adlı bir klasör açılır ve her oyunun paketleri oraya taşınır. Hiçbir şey kopyalanmaz ya da değiştirilmez; Geri al her şeyi eski yerine koyar.",
   rename_undo: "Geri al",
   rename_undone: "Geri konuldu: {count}",
-  rp_picture_tools: "Görüntü araçları",
   rp_fit: "Görüntü boyutu",
   rp_fit_fit: "Sığdır (tüm görüntü)",
   rp_fit_fill: "Doldur (kenarlar kırpılır)",
@@ -2757,6 +2755,13 @@ const tr: Translations = {
   nexhen_installed: "Bu PS4'te nexHEN kurulu (şu an çalışmıyor)",
   nexhen_autoload: "PS4Upload yardımcısını nexHEN ile başlat",
   nexhen_autoload_hint: "nexHEN, PS4 her açıldığında yardımcıyı başlatır; artık göndermen gerekmez. Yardımcı /data/nexHEN/payloads içine konur ve payloads.ini'de ilk sırada olur; diğer payload'ların yerinde kalır.",
+  rp_settings: "Ayarlar",
+  rp_settings_close: "Ayarları kapat",
+  rp_set_picture: "Görüntü",
+  rp_set_sound: "Ses",
+  rp_set_controls: "Kontroller",
+  rp_settings_paused: "Ayarlar açıkken oyun hiçbir tuş ya da kumanda basışı almaz.",
+  rp_set_applies_next: "Yeniden başlatınca geçerli olur",
 };
 
 export default tr;

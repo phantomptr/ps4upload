@@ -685,7 +685,6 @@ const ru: Translations = {
   rp_saved_picture: "Снимок сохранён.",
   rp_no_picture_yet: "Пока нет изображения для сохранения.",
   rp_pip: "Картинка в картинке",
-  rp_controller: "Контроллер",
   rp_ctrl_title: "Настройка контроллера",
   rp_ctrl_intro: "Эти настройки хранятся на этом компьютере. Они действуют для всех подключённых к нему контроллеров.",
   rp_ctrl_none: "Контроллер не найден. Подключите его и нажмите на нём любую кнопку.",
@@ -2645,7 +2644,6 @@ const ru: Translations = {
   rename_folders_hint: "Рядом с пакетами создаётся папка вроде CUSA33878 - Resident Evil 2, и пакеты каждой игры переносятся в неё. Ничего не копируется и не заменяется, а «Отменить» всё вернёт.",
   rename_undo: "Отменить",
   rename_undone: "Возвращено: {count}",
-  rp_picture_tools: "Инструменты изображения",
   rp_fit: "Размер изображения",
   rp_fit_fit: "Вписать (всё изображение)",
   rp_fit_fill: "Заполнить (края обрезаются)",
@@ -2757,6 +2755,13 @@ const ru: Translations = {
   nexhen_installed: "На этой PS4 установлен nexHEN (сейчас не запущен)",
   nexhen_autoload: "Запускать помощника PS4Upload вместе с nexHEN",
   nexhen_autoload_hint: "nexHEN запускает помощника при каждом старте PS4, отправлять его больше не нужно. Помощник кладётся в /data/nexHEN/payloads и идёт первым в payloads.ini; остальные пейлоады остаются на своих местах.",
+  rp_settings: "Настройки",
+  rp_settings_close: "Закрыть настройки",
+  rp_set_picture: "Изображение",
+  rp_set_sound: "Звук",
+  rp_set_controls: "Управление",
+  rp_settings_paused: "Пока открыты настройки, игра не получает нажатий клавиш и контроллера.",
+  rp_set_applies_next: "Применится при следующем запуске",
 };
 
 export default ru;

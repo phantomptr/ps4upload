@@ -685,7 +685,6 @@ const th: Translations = {
   rp_saved_picture: "บันทึกภาพแล้ว",
   rp_no_picture_yet: "ยังไม่มีภาพให้บันทึก",
   rp_pip: "ภาพซ้อนภาพ",
-  rp_controller: "คอนโทรลเลอร์",
   rp_ctrl_title: "ตั้งค่าคอนโทรลเลอร์",
   rp_ctrl_intro: "การตั้งค่านี้เก็บไว้บนคอมพิวเตอร์เครื่องนี้ ใช้ได้กับทุกคอนโทรลเลอร์ที่เชื่อมต่ออยู่",
   rp_ctrl_none: "ไม่พบคอนโทรลเลอร์ เชื่อมต่อหนึ่งตัวแล้วกดปุ่มใดก็ได้",
@@ -2645,7 +2644,6 @@ const th: Translations = {
   rename_folders_hint: "จะสร้างโฟลเดอร์ชื่ออย่าง CUSA33878 - Resident Evil 2 ข้างแพ็กเกจ แล้วย้ายแพ็กเกจของแต่ละเกมเข้าไป ไม่มีการคัดลอกหรือเขียนทับ และเลิกทำจะคืนทุกอย่าง",
   rename_undo: "เลิกทำ",
   rename_undone: "คืนแล้ว: {count}",
-  rp_picture_tools: "เครื่องมือภาพ",
   rp_fit: "ขนาดภาพ",
   rp_fit_fit: "พอดี (ทั้งภาพ)",
   rp_fit_fill: "เต็มจอ (ตัดขอบ)",
@@ -2757,6 +2755,13 @@ const th: Translations = {
   nexhen_installed: "ตั้งค่า nexHEN บน PS4 นี้แล้ว (ตอนนี้ไม่ได้ทำงาน)",
   nexhen_autoload: "เริ่มตัวช่วยของ PS4Upload พร้อม nexHEN",
   nexhen_autoload_hint: "nexHEN จะเริ่มตัวช่วยทุกครั้งที่ PS4 เปิด จึงไม่ต้องส่งอีก ตัวช่วยจะอยู่ใน /data/nexHEN/payloads และอยู่ลำดับแรกใน payloads.ini เพย์โหลดอื่นยังอยู่ที่เดิม",
+  rp_settings: "การตั้งค่า",
+  rp_settings_close: "ปิดการตั้งค่า",
+  rp_set_picture: "ภาพ",
+  rp_set_sound: "เสียง",
+  rp_set_controls: "การควบคุม",
+  rp_settings_paused: "ขณะเปิดการตั้งค่า เกมจะไม่ได้รับการกดปุ่มคีย์บอร์ดหรือคอนโทรลเลอร์",
+  rp_set_applies_next: "มีผลเมื่อเริ่มใหม่",
 };
 
 export default th;

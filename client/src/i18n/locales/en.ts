@@ -687,7 +687,6 @@ const en: Translations = {
   rp_saved_picture: "Picture saved.",
   rp_no_picture_yet: "There is no picture to save yet.",
   rp_pip: "Picture in picture",
-  rp_controller: "Controller",
   rp_ctrl_title: "Controller setup",
   rp_ctrl_intro: "These settings stay on this computer. They work for every controller connected to it.",
   rp_ctrl_none: "No controller found. Connect one and press a button on it.",
@@ -2652,7 +2651,6 @@ const en: Translations = {
   rename_folders_hint: "A folder named like CUSA33878 - Resident Evil 2 is made next to the packages, and each game's packages move into it. Nothing is copied or replaced, and Undo puts everything back.",
   rename_undo: "Undo",
   rename_undone: "Put back: {count}",
-  rp_picture_tools: "Picture tools",
   rp_fit: "Picture size",
   rp_fit_fit: "Fit (whole picture)",
   rp_fit_fill: "Fill (crop the edges)",
@@ -2764,6 +2762,13 @@ const en: Translations = {
   nexhen_installed: "nexHEN is set up on this PS4 (not running now)",
   nexhen_autoload: "Start PS4Upload's helper with nexHEN",
   nexhen_autoload_hint: "nexHEN starts the helper every time the PS4 boots, so you no longer send it. The helper goes in /data/nexHEN/payloads and is listed first in payloads.ini; your other payloads keep their places.",
+  rp_settings: "Settings",
+  rp_settings_close: "Close settings",
+  rp_set_picture: "Picture",
+  rp_set_sound: "Sound",
+  rp_set_controls: "Controls",
+  rp_settings_paused: "The game gets no keys or controller presses while Settings is open.",
+  rp_set_applies_next: "Applies when you start again",
 };
 
 export default en;

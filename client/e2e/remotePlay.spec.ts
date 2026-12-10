@@ -50,9 +50,14 @@ test("the passcode, the PS4's keyboard and the controller setup", async ({ page 
   await expect(stream).toHaveCSS("border-radius", "15.75px");
   await expect.poll(() => connected).toBe(true);
 
-  // Picture tools: fill crops the edges, brightness goes on the picture, Reset puts it back.
-  await page.getByTestId("rp-picture").click();
-  const panel = page.getByTestId("rp-picture-panel");
+  // Settings › Picture: fill crops the edges, brightness goes on the picture, Reset puts it back.
+  const opener = page.getByTestId("rp-settings-open");
+  await opener.click();
+  const drawer = page.getByTestId("rp-settings");
+  await expect(drawer).toBeVisible();
+  await expect(drawer.getByTestId("rp-settings-paused")).toBeVisible();
+  await drawer.getByTestId("rp-settings-tab-picture").click();
+  const panel = drawer.getByTestId("rp-picture-panel");
   await panel.getByRole("button", { name: "Fill (crop the edges)" }).click();
   const canvas = page.getByTestId("rp-canvas");
   await expect(canvas).toHaveCSS("object-fit", "cover");
@@ -61,6 +66,14 @@ test("the passcode, the PS4's keyboard and the controller setup", async ({ page 
   await panel.getByRole("button", { name: "Reset the picture" }).click();
   await expect(canvas).toHaveCSS("object-fit", "contain");
   await expect(canvas).toHaveCSS("filter", "none");
+  // Settings › Sound: the volume is kept on this computer.
+  await drawer.getByTestId("rp-settings-tab-sound").click();
+  await drawer.getByTestId("rp-volume").fill("40");
+  expect(await page.evaluate(() => window.localStorage.getItem("ps4upload.rp.volume.v1"))).toBe("0.4");
+  // Esc closes it and gives the focus back to the button that opened it.
+  await page.keyboard.press("Escape");
+  await expect(drawer).toBeHidden();
+  await expect(opener).toBeFocused();
 
   // The PS4 asks for the passcode: the box takes four digits and sends them on.
   send(JSON.stringify({ stage: "passcode", retry: false, wait_s: 180 }));
@@ -93,9 +106,10 @@ test("the passcode, the PS4's keyboard and the controller setup", async ({ page 
   await expect.poll(() => said).toContain(JSON.stringify({ keyboard_accept: true }));
   await expect(kb).toBeHidden();
 
-  // The controller setup: the dead zone, the button map and the mouse as the touch pad.
-  await page.getByTestId("rp-controller").click();
-  const setup = page.getByTestId("rp-controller-setup");
+  // Settings › Controls: the dead zone, the button map and the mouse as the touch pad.
+  await opener.click();
+  await drawer.getByTestId("rp-settings-tab-controls").click();
+  const setup = drawer.getByTestId("rp-controller-setup");
   await expect(setup).toBeVisible();
   await expect(setup).toContainText("Stick dead zone: 8%");
   await page.getByTestId("rp-mouse-touchpad").check();
@@ -109,13 +123,17 @@ test("the passcode, the PS4's keyboard and the controller setup", async ({ page 
   expect(
     await page.evaluate(() => JSON.parse(window.localStorage.getItem("ps4upload.rp.controller.v1") ?? "{}").mouseAim),
   ).toBe(true);
+  // The key list is in the same tab; ✕ closes the drawer.
+  await expect(drawer.getByTestId("rp-key-help")).toBeVisible();
+  await drawer.getByTestId("rp-settings-close").click();
+  await expect(drawer).toBeHidden();
   expect(errors).toEqual([]);
 });
 
-test("the microphone switch starts the session with the mic set up", async ({ page }) => {
+test("Settings sets the quality and the microphone the session starts with", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);
-  const starts: { mic?: boolean }[] = [];
+  const starts: { mic?: boolean; height?: number; fps?: number }[] = [];
   page.on("request", (r) => {
     if (r.url().endsWith("/api/ps4/rp/start") && r.method() === "POST") starts.push(r.postDataJSON() as { mic?: boolean });
   });
@@ -126,8 +144,16 @@ test("the microphone switch starts the session with the mic set up", async ({ pa
   });
   await page.routeWebSocket(/\/api\/ps4\/rp\/ws/, (ws) => ws.send(JSON.stringify({ stage: "starting" })));
   await openScreen(page, "/play", "Play");
-  await page.getByTestId("rp-mic-setting").check();
+  await page.getByTestId("rp-settings-open").click();
+  const drawer = page.getByTestId("rp-settings");
+  await drawer.getByTestId("rp-settings-tab-picture").click();
+  await drawer.getByTestId("rp-quality").selectOption("1080_60");
+  await drawer.getByTestId("rp-settings-tab-sound").click();
+  await drawer.getByTestId("rp-mic-setting").check();
+  // A press outside closes it.
+  await page.getByRole("heading", { level: 1, name: "Play" }).click();
+  await expect(drawer).toBeHidden();
   await page.getByTestId("rp-start").click();
-  await expect.poll(() => starts.map((s) => s.mic)).toEqual([true]);
+  await expect.poll(() => starts.map((s) => [s.mic, s.height, s.fps])).toEqual([[true, 1080, 60]]);
   expect(errors).toEqual([]);
 });

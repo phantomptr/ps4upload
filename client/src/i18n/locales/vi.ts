@@ -685,7 +685,6 @@ const vi: Translations = {
   rp_saved_picture: "Đã lưu ảnh.",
   rp_no_picture_yet: "Chưa có ảnh để lưu.",
   rp_pip: "Hình trong hình",
-  rp_controller: "Tay cầm",
   rp_ctrl_title: "Thiết lập tay cầm",
   rp_ctrl_intro: "Các cài đặt này được giữ trên máy tính này. Chúng áp dụng cho mọi tay cầm kết nối với máy.",
   rp_ctrl_none: "Không tìm thấy tay cầm. Hãy kết nối một tay cầm và nhấn một nút trên đó.",
@@ -2645,7 +2644,6 @@ const vi: Translations = {
   rename_folders_hint: "Một thư mục có tên như CUSA33878 - Resident Evil 2 được tạo cạnh các gói, và gói của từng trò chơi được chuyển vào đó. Không sao chép hay ghi đè gì, và Hoàn tác đưa mọi thứ về chỗ cũ.",
   rename_undo: "Hoàn tác",
   rename_undone: "Đã đưa về: {count}",
-  rp_picture_tools: "Công cụ hình ảnh",
   rp_fit: "Kích thước hình",
   rp_fit_fit: "Vừa khung (toàn bộ hình)",
   rp_fit_fill: "Lấp đầy (cắt mép)",
@@ -2757,6 +2755,13 @@ const vi: Translations = {
   nexhen_installed: "nexHEN đã được thiết lập trên PS4 này (hiện không chạy)",
   nexhen_autoload: "Khởi động trình trợ giúp PS4Upload cùng nexHEN",
   nexhen_autoload_hint: "nexHEN khởi động trình trợ giúp mỗi lần PS4 bật, nên không cần gửi nữa. Trình trợ giúp nằm trong /data/nexHEN/payloads và đứng đầu payloads.ini; các payload khác giữ nguyên chỗ.",
+  rp_settings: "Cài đặt",
+  rp_settings_close: "Đóng cài đặt",
+  rp_set_picture: "Hình ảnh",
+  rp_set_sound: "Âm thanh",
+  rp_set_controls: "Điều khiển",
+  rp_settings_paused: "Khi Cài đặt đang mở, trò chơi không nhận phím hay nút tay cầm nào.",
+  rp_set_applies_next: "Áp dụng khi bạn bắt đầu lại",
 };
 
 export default vi;

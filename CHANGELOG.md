@@ -11,6 +11,9 @@ What's new in PS4Upload, written for humans.
   nexHEN is in the payload catalog (its PS4 build).
 - **Helper sent** and other success notes now go away by themselves after a moment.
 - **Play.** The Remote Play screen is now called Play, in the sidebar, on phones and in TV mode.
+- **Play settings in one place.** Picture, Sound and Controls are tabs of one Settings drawer:
+  quality, picture size and colour, volume, microphone, controller and mouse, and the keys. The
+  game gets no presses while it is open.
 
 - **Saves on a USB drive.** Saves lists the saves on a USB drive plugged into the PS4 (the layout
   the PS4's own Copy to USB uses), restores one, and copies a game's saves onto the drive.

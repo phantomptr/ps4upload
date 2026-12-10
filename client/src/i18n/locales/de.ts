@@ -685,7 +685,6 @@ const de: Translations = {
   rp_saved_picture: "Bild gespeichert.",
   rp_no_picture_yet: "Es gibt noch kein Bild zum Speichern.",
   rp_pip: "Bild-in-Bild",
-  rp_controller: "Controller",
   rp_ctrl_title: "Controller einrichten",
   rp_ctrl_intro: "Diese Einstellungen bleiben auf diesem Computer. Sie gelten für jeden daran angeschlossenen Controller.",
   rp_ctrl_none: "Kein Controller gefunden. Schließe einen an und drücke eine Taste darauf.",
@@ -2645,7 +2644,6 @@ const de: Translations = {
   rename_folders_hint: "Neben den Paketen entsteht ein Ordner wie CUSA33878 - Resident Evil 2, und die Pakete jedes Spiels wandern hinein. Nichts wird kopiert oder ersetzt, und Rückgängig stellt alles wieder her.",
   rename_undo: "Rückgängig",
   rename_undone: "Zurückgelegt: {count}",
-  rp_picture_tools: "Bildwerkzeuge",
   rp_fit: "Bildgröße",
   rp_fit_fit: "Einpassen (ganzes Bild)",
   rp_fit_fill: "Füllen (Ränder abschneiden)",
@@ -2757,6 +2755,13 @@ const de: Translations = {
   nexhen_installed: "nexHEN ist auf dieser PS4 eingerichtet (läuft gerade nicht)",
   nexhen_autoload: "Den Helfer von PS4Upload mit nexHEN starten",
   nexhen_autoload_hint: "nexHEN startet den Helfer bei jedem Start der PS4, du musst ihn nicht mehr senden. Der Helfer liegt in /data/nexHEN/payloads und steht in payloads.ini an erster Stelle; deine anderen Payloads behalten ihren Platz.",
+  rp_settings: "Einstellungen",
+  rp_settings_close: "Einstellungen schließen",
+  rp_set_picture: "Bild",
+  rp_set_sound: "Ton",
+  rp_set_controls: "Steuerung",
+  rp_settings_paused: "Solange die Einstellungen offen sind, bekommt das Spiel keine Tasten und keine Controller-Eingaben.",
+  rp_set_applies_next: "Gilt beim nächsten Start",
 };
 
 export default de;
