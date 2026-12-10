@@ -200,6 +200,13 @@
             },
             "type": "array"
           },
+          "job_id": {
+            "description": "An earlier transfer's `job_id` (32 hex digits): this one resumes it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "password": {
             "description": "A `.rar`'s password, when it has one. Never logged.",
             "type": [
@@ -13404,7 +13411,7 @@
     },
     "/api/ps4/cleanup/delete": {
       "post": {
-        "description": "`POST /api/ps4/cleanup/delete {addr, paths}`: one delete job on the PS4 for each path the\ncleanup rules allow (`jobs`, followed in `GET /api/ps4/jobs`); the others are `refused`.",
+        "description": "`POST /api/ps4/cleanup/delete {addr, paths}`: one delete job on the PS4 for each path the\ncleanup rules allow (`jobs`, followed in `GET /api/ps4/jobs`); the others are `refused`\n(`changed`: a folder that is not empty any more).",
         "requestBody": {
           "content": {
             "application/json": {
@@ -16478,10 +16485,6 @@
           "403": {
             "$ref": "#/components/responses/Error",
             "description": "Refused by the engine's address, Origin or Host guards."
-          },
-          "404": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not found"
           },
           "500": {
             "$ref": "#/components/responses/Error",
@@ -24596,7 +24599,7 @@
     },
     "/api/settings/restore": {
       "post": {
-        "description": "`POST /api/settings/restore` (a backup's document) — `{restored:[names], skipped:[{name,\nwhy}], restart:true}`. Each file is migrated as it would be on reading, the one it replaces is\nkept as `<name>.before-restore.bak`, and the engine reads them at its next start.",
+        "description": "`POST /api/settings/restore` (a backup's document) — `{restored:[names], skipped:[{name,\nwhy}], restart:true}`. Each file is migrated as it would be on reading, the one it replaces is\nkept as `<name>.before-restore.bak`, and the running engine uses them at once.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -25938,7 +25941,7 @@
     },
     "/api/transfers/archive": {
       "post": {
-        "description": "`POST /api/transfers/archive {addr, archive, dest, password?, excludes?}`: queues an upload that\nextracts `archive` on this computer on the way, so its files land unpacked in the PS4 folder\n`dest` (keeping the archive's own folders, replacing files with the same names). Refused\nwith 507 `no_room` when it does not fit. Answers `{id}`: follow it in `GET /api/transfers`.",
+        "description": "`POST /api/transfers/archive {addr, archive, dest, password?, excludes?, job_id?}`: queues an upload that\nextracts `archive` on this computer on the way, so its files land unpacked in the PS4 folder\n`dest` (keeping the archive's own folders, replacing files with the same names). Refused\nwith 507 `no_room` when it does not fit. Answers `{id}`: follow it in `GET /api/transfers`.",
         "requestBody": {
           "content": {
             "application/json": {
