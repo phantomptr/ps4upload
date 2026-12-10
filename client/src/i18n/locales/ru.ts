@@ -2761,6 +2761,13 @@ const ru: Translations = {
   whats_new_since: "Что нового с v{version}",
   whats_new_full_changelog: "Полный список изменений на GitHub",
   whats_new_view_github: "Открыть на GitHub",
+  rp_motion: "Управление движением (экспериментально)",
+  rp_motion_hint: "Движения вашего контроллера передаются контроллеру PS4 — для игр с управлением движением. Работает с DualShock 4 в Chrome или Edge либо с датчиками самого телефона. Ещё не проверено на PS4.",
+  rp_motion_unavailable: "Это окно не может считывать движение контроллера. Это умеют Chrome или Edge на компьютере, а также телефон.",
+  rp_motion_pick: "Выбрать контроллер",
+  rp_motion_pick_hint: "Подключите DualShock 4 по USB или Bluetooth и выберите его один раз. Браузер его запомнит.",
+  rp_motion_reading: "Движение контроллера считывается.",
+  rp_motion_failed: "Не удалось открыть контроллер. Выберите его снова или закройте другие приложения, которые его используют.",
 };
 
 export default ru;

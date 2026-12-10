@@ -353,7 +353,11 @@ App → engine: text `{"pad":{"buttons","l2","r2","lx","ly","rx","ry","touch":[x
 `{"passcode_cancel":true}` (only while the PS4 asks), `{"keyboard_text":"…"}` (the whole text),
 `{"keyboard_accept":true}`, `{"keyboard_reject":true}`; or the pad as 20 binary bytes: `'P'`,
 buttons u32 LE, l2, r2 (0-255), lx, ly, rx, ry (i16 LE, down and right positive), touching (0/1),
-touch x, y (u16 LE, 0-1919 × 0-941). Buttons are the DualShock 4 bits: ✕ 1, ○ 2, □ 4, △ 8,
+touch x, y (u16 LE, 0-1919 × 0-941); or 48 bytes with the controller's motion after those 20: gyro
+x, y, z (i32 LE, mrad/s), accelerometer x, y, z (i32 LE, thousandths of g; a controller lying flat
+reads +1000 on y) and the reading's time (u32 LE, µs, any clock). The engine works out the
+orientation, and the PS4 gets the controller's motion instead of "held still and level" (the JSON
+pad takes the same as `"motion":{"gyro","accel","t"}`). Buttons are the DualShock 4 bits: ✕ 1, ○ 2, □ 4, △ 8,
 left 16, right 32, up 64, down 128, L1 256, R1 512, L3 1024, R3 2048, OPTIONS 4096, SHARE 8192,
 touch pad click 16384, PS 32768. A page that leaves only detaches (the last one to leave lets go
 of the pad); the session runs until stopped (or, started with `keep_alive_s`, until nobody used it

@@ -2761,6 +2761,13 @@ const es: Translations = {
   whats_new_since: "Novedades desde v{version}",
   whats_new_full_changelog: "Registro de cambios completo en GitHub",
   whats_new_view_github: "Ver en GitHub",
+  rp_motion: "Controles de movimiento (experimental)",
+  rp_motion_hint: "Al mover tu mando se mueve el mando de la PS4, para juegos con control por movimiento. Funciona con un DualShock 4 en Chrome o Edge, o con los sensores del propio teléfono. Aún no probado en una PS4.",
+  rp_motion_unavailable: "Esta ventana no puede leer el movimiento de un mando. Chrome o Edge en un ordenador sí pueden, y también un teléfono.",
+  rp_motion_pick: "Elegir el mando",
+  rp_motion_pick_hint: "Conecta el DualShock 4 por USB o Bluetooth y elígelo una vez. El navegador lo recuerda.",
+  rp_motion_reading: "Leyendo el movimiento del mando.",
+  rp_motion_failed: "No se pudo abrir el mando. Elígelo de nuevo o cierra otras apps que lo usen.",
 };
 
 export default es;

@@ -2761,6 +2761,13 @@ const hi: Translations = {
   whats_new_since: "v{version} के बाद क्या नया है",
   whats_new_full_changelog: "GitHub पर पूरा बदलाव लॉग",
   whats_new_view_github: "GitHub पर देखें",
+  rp_motion: "मोशन कंट्रोल (प्रायोगिक)",
+  rp_motion_hint: "अपना कंट्रोलर हिलाने से PS4 का कंट्रोलर भी हिलता है, मोशन कंट्रोल वाले गेम के लिए। Chrome या Edge में DualShock 4 से, या फ़ोन के अपने सेंसर से काम करता है। अभी PS4 पर आज़माया नहीं गया।",
+  rp_motion_unavailable: "यह विंडो कंट्रोलर की गति नहीं पढ़ सकती। कंप्यूटर पर Chrome या Edge पढ़ सकते हैं, और फ़ोन भी।",
+  rp_motion_pick: "कंट्रोलर चुनें",
+  rp_motion_pick_hint: "DualShock 4 को USB या Bluetooth से जोड़ें, फिर एक बार चुनें। ब्राउज़र इसे याद रखता है।",
+  rp_motion_reading: "कंट्रोलर की गति पढ़ी जा रही है।",
+  rp_motion_failed: "कंट्रोलर खोला नहीं जा सका। उसे फिर से चुनें, या उसे इस्तेमाल करने वाले दूसरे ऐप बंद करें।",
 };
 
 export default hi;

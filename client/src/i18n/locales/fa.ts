@@ -2761,6 +2761,13 @@ const fa: Translations = {
   whats_new_since: "تازه‌ها از v{version}",
   whats_new_full_changelog: "فهرست کامل تغییرات در GitHub",
   whats_new_view_github: "مشاهده در GitHub",
+  rp_motion: "کنترل حرکتی (آزمایشی)",
+  rp_motion_hint: "حرکت دادن دسته، دستهٔ PS4 را هم حرکت می‌دهد، برای بازی‌هایی با کنترل حرکتی. با DualShock 4 در Chrome یا Edge، یا با حسگرهای خود گوشی کار می‌کند. هنوز روی PS4 امتحان نشده است.",
+  rp_motion_unavailable: "این پنجره نمی‌تواند حرکت دسته را بخواند. Chrome یا Edge روی رایانه می‌تواند، و گوشی هم می‌تواند.",
+  rp_motion_pick: "دسته را انتخاب کنید",
+  rp_motion_pick_hint: "DualShock 4 را با USB یا Bluetooth وصل کنید، سپس یک بار انتخابش کنید. مرورگر آن را به خاطر می‌سپارد.",
+  rp_motion_reading: "حرکت دسته خوانده می‌شود.",
+  rp_motion_failed: "دسته باز نشد. دوباره انتخابش کنید یا برنامه‌های دیگری را که از آن استفاده می‌کنند ببندید.",
 };
 
 export default fa;

@@ -31,6 +31,7 @@ pub mod feedback;
 pub mod guard;
 pub mod keyboard;
 pub mod mic;
+pub mod orientation;
 pub mod pad_pace;
 pub mod proto;
 pub mod takion;

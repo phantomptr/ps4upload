@@ -2761,6 +2761,13 @@ const id: Translations = {
   whats_new_since: "Yang baru sejak v{version}",
   whats_new_full_changelog: "Log perubahan lengkap di GitHub",
   whats_new_view_github: "Lihat di GitHub",
+  rp_motion: "Kontrol gerakan (eksperimental)",
+  rp_motion_hint: "Menggerakkan kontrolermu menggerakkan kontroler PS4, untuk game dengan kontrol gerak. Bekerja dengan DualShock 4 di Chrome atau Edge, atau dengan sensor ponsel itu sendiri. Belum dicoba di PS4.",
+  rp_motion_unavailable: "Jendela ini tidak bisa membaca gerakan kontroler. Chrome atau Edge di komputer bisa, begitu juga ponsel.",
+  rp_motion_pick: "Pilih kontroler",
+  rp_motion_pick_hint: "Hubungkan DualShock 4 lewat USB atau Bluetooth, lalu pilih sekali. Browser akan mengingatnya.",
+  rp_motion_reading: "Membaca gerakan kontroler.",
+  rp_motion_failed: "Kontroler tidak bisa dibuka. Pilih lagi, atau tutup aplikasi lain yang memakainya.",
 };
 
 export default id;

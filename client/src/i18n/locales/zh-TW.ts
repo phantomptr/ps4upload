@@ -2761,6 +2761,13 @@ const zhTW: Translations = {
   whats_new_since: "自 v{version} 以來的新內容",
   whats_new_full_changelog: "在 GitHub 上查看完整更新記錄",
   whats_new_view_github: "在 GitHub 上檢視",
+  rp_motion: "體感操作（實驗性）",
+  rp_motion_hint: "移動你的手把，PS4 的手把也會跟著動，適用於支援體感操作的遊戲。可用於 Chrome 或 Edge 中的 DualShock 4，或手機本身的感應器。尚未在 PS4 上試過。",
+  rp_motion_unavailable: "此視窗無法讀取手把的動作。電腦上的 Chrome 或 Edge 可以，手機也可以。",
+  rp_motion_pick: "選擇手把",
+  rp_motion_pick_hint: "用 USB 或藍牙連接 DualShock 4，然後選擇一次。瀏覽器會記住它。",
+  rp_motion_reading: "正在讀取手把的動作。",
+  rp_motion_failed: "無法開啟手把。請重新選擇，或關閉正在使用它的其他應用程式。",
 };
 
 export default zhTW;

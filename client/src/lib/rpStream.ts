@@ -24,6 +24,7 @@ import {
   type RpStage,
 } from "./rpFrames";
 import { MouseAim } from "./rpMouse";
+import { currentMotion, phoneMotionAvailable, reopenMotionControllers, setPhoneMotion } from "./rpMotion";
 import { MicCapture, micRecord } from "./rpMic";
 import { DEFAULT_KEYMAP as KEYS, IDLE_PAD, PadButton, clampAxis, encodePad, mergePads, padFromGamepads, padFromKeys, samePad, type PadState } from "./rpPad";
 
@@ -123,6 +124,7 @@ export class RpStream {
     };
     this.ws = ws;
     this.inputTimer = setInterval(() => this.pollInput(), INPUT_MS);
+    this.useMotion(this.prefs.motion);
     window.addEventListener("keydown", this.onKeyDown);
     window.addEventListener("keyup", this.onKeyUp);
     window.addEventListener("blur", this.onBlur);
@@ -180,6 +182,14 @@ export class RpStream {
     if (!p.mouseTouchpad) this.setTouch(null, false);
     this.aim.setSensitivity(p.mouseSensitivity);
     if (!p.mouseAim && document.pointerLockElement === this.canvas) void Promise.resolve(document.exitPointerLock?.()).catch(() => undefined);
+    if (this.inputTimer !== null) this.useMotion(p.motion);
+  }
+
+  /** The controller's motion sensors while motion is on: a controller this browser may read
+   *  (WebHID), and a phone's own sensors. */
+  private useMotion(on: boolean): void {
+    setPhoneMotion(on && phoneMotionAvailable());
+    if (on) void reopenMotionControllers();
   }
 
   /** Hold the pad idle while `reason` is on (a box over the picture takes the keys). */
@@ -312,6 +322,7 @@ export class RpStream {
   private stopInput(): void {
     if (this.inputTimer !== null) clearInterval(this.inputTimer);
     this.inputTimer = null;
+    setPhoneMotion(false);
   }
 
   // ------------------------------------------------------------------ From the engine
@@ -579,6 +590,7 @@ export class RpStream {
       p.touch = p.touch ?? this.touch;
       if (this.touchPress) p.buttons |= PadButton.TOUCHPAD;
     }
+    if (this.prefs.motion) p.motion = currentMotion();
     this.sendPad(p, false);
   }
 

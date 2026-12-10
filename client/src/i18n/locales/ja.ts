@@ -2761,6 +2761,13 @@ const ja: Translations = {
   whats_new_since: "v{version} 以降の新着情報",
   whats_new_full_changelog: "GitHub の変更履歴をすべて見る",
   whats_new_view_github: "GitHubで見る",
+  rp_motion: "モーション操作（試験的）",
+  rp_motion_hint: "コントローラーを動かすと PS4 のコントローラーも動きます（モーション操作のあるゲーム向け）。Chrome または Edge の DualShock 4、またはスマートフォン本体のセンサーで使えます。PS4 ではまだ試していません。",
+  rp_motion_unavailable: "このウィンドウではコントローラーの動きを読み取れません。パソコンの Chrome や Edge、またはスマートフォンなら読み取れます。",
+  rp_motion_pick: "コントローラーを選ぶ",
+  rp_motion_pick_hint: "DualShock 4 を USB か Bluetooth で接続し、一度選んでください。ブラウザーが覚えます。",
+  rp_motion_reading: "コントローラーの動きを読み取っています。",
+  rp_motion_failed: "コントローラーを開けませんでした。もう一度選ぶか、使用中の他のアプリを閉じてください。",
 };
 
 export default ja;

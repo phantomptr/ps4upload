@@ -2761,6 +2761,13 @@ const hu: Translations = {
   whats_new_since: "Újdonságok a v{version} óta",
   whats_new_full_changelog: "Teljes változásnapló a GitHubon",
   whats_new_view_github: "Megnyitás GitHubon",
+  rp_motion: "Mozgásvezérlés (kísérleti)",
+  rp_motion_hint: "Ha mozgatod a kontrollert, a PS4 kontrollere is mozog, mozgásvezérlésű játékokhoz. DualShock 4-gyel működik Chrome-ban vagy Edge-ben, vagy egy telefon saját érzékelőivel. PS4-en még nincs kipróbálva.",
+  rp_motion_unavailable: "Ez az ablak nem tudja olvasni a kontroller mozgását. Számítógépen a Chrome vagy az Edge igen, és egy telefon is.",
+  rp_motion_pick: "Kontroller kiválasztása",
+  rp_motion_pick_hint: "Csatlakoztasd a DualShock 4-et USB-n vagy Bluetooth-on, majd válaszd ki egyszer. A böngésző megjegyzi.",
+  rp_motion_reading: "A kontroller mozgásának olvasása folyamatban.",
+  rp_motion_failed: "A kontrollert nem sikerült megnyitni. Válaszd ki újra, vagy zárd be a többi alkalmazást, amely használja.",
 };
 
 export default hu;

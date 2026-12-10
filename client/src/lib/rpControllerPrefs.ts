@@ -18,6 +18,9 @@ export interface ControllerPrefs {
   mouseAim: boolean;
   /** How far a mouse move turns, 0.2 to 3. */
   mouseSensitivity: number;
+  /** The controller's motion sensors (a DualShock 4 this browser reads, or a phone's own) go
+   *  to the PS4 (lib/rpMotion.ts). */
+  motion: boolean;
 }
 
 export const DEFAULT_CONTROLLER_PREFS: ControllerPrefs = {
@@ -26,6 +29,7 @@ export const DEFAULT_CONTROLLER_PREFS: ControllerPrefs = {
   mouseTouchpad: false,
   mouseAim: false,
   mouseSensitivity: 1,
+  motion: false,
 };
 
 /** Stored settings, checked: anything unknown or out of range falls back to the default. */
@@ -46,6 +50,7 @@ export function readControllerPrefs(v: unknown): ControllerPrefs {
       typeof o.mouseSensitivity === "number" && Number.isFinite(o.mouseSensitivity)
         ? Math.min(3, Math.max(0.2, Math.round(o.mouseSensitivity * 10) / 10))
         : 1,
+    motion: o.motion === true,
   };
 }
 

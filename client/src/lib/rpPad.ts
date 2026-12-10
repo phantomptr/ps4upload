@@ -2,6 +2,8 @@
 // keyboard when no controller is connected. Pure functions, so the mapping is tested without a
 // stream.
 
+import type { MotionReading } from "./rpMotion";
+
 /** Button bits, as the console numbers them. */
 export const PadButton = {
   CROSS: 1,
@@ -33,6 +35,8 @@ export interface PadState {
   ry: number;
   /** One finger on the touchpad (x 0-1919, y 0-941), or none. */
   touch?: [number, number] | null;
+  /** The controller's motion sensors (lib/rpMotion.ts), or none: held still and level. */
+  motion?: MotionReading | null;
 }
 
 export const IDLE_PAD: PadState = { buttons: 0, l2: 0, r2: 0, lx: 0, ly: 0, rx: 0, ry: 0 };
@@ -194,6 +198,7 @@ export function mergePads(a: PadState, b: PadState): PadState {
     rx: clampAxis(a.rx + b.rx),
     ry: clampAxis(a.ry + b.ry),
     touch: a.touch ?? b.touch ?? null,
+    motion: a.motion ?? b.motion ?? null,
   };
 }
 
@@ -207,16 +212,20 @@ export function samePad(a: PadState, b: PadState): boolean {
     a.rx === b.rx &&
     a.ry === b.ry &&
     (a.touch?.[0] ?? -1) === (b.touch?.[0] ?? -1) &&
-    (a.touch?.[1] ?? -1) === (b.touch?.[1] ?? -1)
+    (a.touch?.[1] ?? -1) === (b.touch?.[1] ?? -1) &&
+    (a.motion?.t ?? -1) === (b.motion?.t ?? -1)
   );
 }
 
 /** The binary pad state the engine reads (20 bytes): 'P', buttons (u32 LE), l2, r2, the sticks
- *  (i16 LE: lx, ly, rx, ry), touching (0/1), touch x and y (u16 LE). */
+ *  (i16 LE: lx, ly, rx, ry), touching (0/1), touch x and y (u16 LE). With the controller's
+ *  motion, 28 more: gyro x, y, z (i32 LE, mrad/s), accelerometer x, y, z (i32 LE, thousandths
+ *  of g) and the reading's time (u32 LE, µs). */
 export const PAD_RECORD_LEN = 20;
+export const PAD_RECORD_LEN_MOTION = 48;
 
 export function encodePad(p: PadState): ArrayBuffer {
-  const buf = new ArrayBuffer(PAD_RECORD_LEN);
+  const buf = new ArrayBuffer(p.motion ? PAD_RECORD_LEN_MOTION : PAD_RECORD_LEN);
   const v = new DataView(buf);
   v.setUint8(0, 0x50);
   v.setUint32(1, p.buttons >>> 0, true);
@@ -230,6 +239,11 @@ export function encodePad(p: PadState): ArrayBuffer {
     v.setUint8(15, 1);
     v.setUint16(16, Math.max(0, Math.min(1919, p.touch[0])), true);
     v.setUint16(18, Math.max(0, Math.min(941, p.touch[1])), true);
+  }
+  if (p.motion) {
+    const int = (n: number) => (Number.isFinite(n) ? Math.max(-2147483648, Math.min(2147483647, Math.round(n))) : 0);
+    [...p.motion.gyro, ...p.motion.accel].forEach((n, i) => v.setInt32(20 + i * 4, int(n), true));
+    v.setUint32(44, p.motion.t >>> 0, true);
   }
   return buf;
 }

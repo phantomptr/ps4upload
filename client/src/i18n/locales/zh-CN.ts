@@ -2761,6 +2761,13 @@ const zhCN: Translations = {
   whats_new_since: "自 v{version} 以来的新内容",
   whats_new_full_changelog: "在 GitHub 上查看完整更新日志",
   whats_new_view_github: "在 GitHub 上查看",
+  rp_motion: "体感操作（实验性）",
+  rp_motion_hint: "移动你的手柄，PS4 的手柄也会跟着动，适用于支持体感操作的游戏。可用于 Chrome 或 Edge 中的 DualShock 4，或手机自身的传感器。尚未在 PS4 上试过。",
+  rp_motion_unavailable: "此窗口无法读取手柄的动作。电脑上的 Chrome 或 Edge 可以，手机也可以。",
+  rp_motion_pick: "选择手柄",
+  rp_motion_pick_hint: "用 USB 或蓝牙连接 DualShock 4，然后选择一次。浏览器会记住它。",
+  rp_motion_reading: "正在读取手柄的动作。",
+  rp_motion_failed: "无法打开手柄。请重新选择，或关闭正在使用它的其他应用。",
 };
 
 export default zhCN;

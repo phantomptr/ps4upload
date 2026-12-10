@@ -2761,6 +2761,13 @@ const fr: Translations = {
   whats_new_since: "Nouveautés depuis v{version}",
   whats_new_full_changelog: "Journal des modifications complet sur GitHub",
   whats_new_view_github: "Voir sur GitHub",
+  rp_motion: "Contrôles de mouvement (expérimental)",
+  rp_motion_hint: "Bouger ta manette bouge la manette de la PS4, pour les jeux avec contrôle par mouvement. Fonctionne avec une DualShock 4 dans Chrome ou Edge, ou avec les capteurs d'un téléphone. Pas encore essayé sur une PS4.",
+  rp_motion_unavailable: "Cette fenêtre ne peut pas lire le mouvement d'une manette. Chrome ou Edge sur un ordinateur le peuvent, tout comme un téléphone.",
+  rp_motion_pick: "Choisir la manette",
+  rp_motion_pick_hint: "Branche la DualShock 4 en USB ou Bluetooth, puis choisis-la une fois. Le navigateur s'en souvient.",
+  rp_motion_reading: "Lecture du mouvement de la manette.",
+  rp_motion_failed: "Impossible d'ouvrir la manette. Choisis-la à nouveau ou ferme les autres applis qui l'utilisent.",
 };
 
 export default fr;

@@ -2761,6 +2761,13 @@ const vi: Translations = {
   whats_new_since: "Có gì mới kể từ v{version}",
   whats_new_full_changelog: "Toàn bộ nhật ký thay đổi trên GitHub",
   whats_new_view_github: "Xem trên GitHub",
+  rp_motion: "Điều khiển chuyển động (thử nghiệm)",
+  rp_motion_hint: "Di chuyển tay cầm sẽ di chuyển tay cầm của PS4, cho các game điều khiển bằng chuyển động. Dùng được với DualShock 4 trên Chrome hoặc Edge, hoặc với cảm biến của chính điện thoại. Chưa thử trên PS4.",
+  rp_motion_unavailable: "Cửa sổ này không đọc được chuyển động của tay cầm. Chrome hoặc Edge trên máy tính thì đọc được, điện thoại cũng vậy.",
+  rp_motion_pick: "Chọn tay cầm",
+  rp_motion_pick_hint: "Kết nối DualShock 4 qua USB hoặc Bluetooth, rồi chọn nó một lần. Trình duyệt sẽ nhớ.",
+  rp_motion_reading: "Đang đọc chuyển động của tay cầm.",
+  rp_motion_failed: "Không mở được tay cầm. Hãy chọn lại, hoặc đóng các ứng dụng khác đang dùng nó.",
 };
 
 export default vi;

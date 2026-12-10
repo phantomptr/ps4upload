@@ -27,7 +27,8 @@
 //! `{"mic": true|false}` (a session started with `mic: true`); binary `['M'][one Opus packet]`
 //! (the microphone: 48 kHz stereo, 10 ms frames, 40-byte packets); binary pad
 //! state, 20 bytes: `['P'][u32 LE buttons][u8 l2][u8 r2][i16 LE lx, ly, rx, ry][u8 touching]
-//! [u16 LE x][u16 LE y]`; or binary `[9][u32 BE meta length][meta JSON][image]`, the answer to a
+//! [u16 LE x][u16 LE y]`, or 48 with the controller's motion after it: `[i32 LE gyro x, y, z
+//! (mrad/s)][i32 LE accel x, y, z (thousandths of g)][u32 LE time (µs)]`; or binary `[9][u32 BE meta length][meta JSON][image]`, the answer to a
 //! snapshot request (rp_auto.rs).
 //!
 //! The session belongs to the engine, not to the socket: a page that leaves only detaches (the
@@ -46,6 +47,7 @@ use axum::extract::{Query, State};
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use futures_util::SinkExt;
+use ps4upload_rp::rp_stream::feedback::MotionSample;
 use ps4upload_rp::rp_stream::{
     valid_passcode, KeyboardEvent, KeyboardInput, MicInput, Passcode, PASSCODE_WAIT,
 };
@@ -66,6 +68,8 @@ pub const RECORD_HEADER: usize = 10;
 /// The binary pad state's first byte and length.
 pub const PAD_TAG: u8 = b'P';
 pub const PAD_LEN: usize = 20;
+/// The binary pad state with the controller's motion sensors after it.
+pub const PAD_LEN_MOTION: usize = PAD_LEN + 28;
 /// Page → engine binary kind: the picture a snapshot request asked for (rp_auto.rs).
 pub const KIND_SNAPSHOT: u8 = 9;
 /// Keyboard requests from pages and the API waiting for the stream thread.
@@ -490,13 +494,20 @@ pub fn is_keyframe(au: &[u8]) -> bool {
     false
 }
 
-/// A 20-byte binary pad state (see the module notes), or None.
+/// A 20-byte binary pad state, or 48 with motion (see the module notes), or None.
 pub fn parse_pad_binary(b: &[u8]) -> Option<ControllerState> {
-    if b.len() != PAD_LEN || b[0] != PAD_TAG {
+    if !(b.len() == PAD_LEN || b.len() == PAD_LEN_MOTION) || b[0] != PAD_TAG {
         return None;
     }
     let u16le = |i: usize| u16::from_le_bytes([b[i], b[i + 1]]);
     let i16le = |i: usize| i16::from_le_bytes([b[i], b[i + 1]]);
+    let u32le = |i: usize| u32::from_le_bytes([b[i], b[i + 1], b[i + 2], b[i + 3]]);
+    let i32le = |i: usize| u32le(i) as i32;
+    let motion = (b.len() == PAD_LEN_MOTION).then(|| MotionSample {
+        gyro: [i32le(20), i32le(24), i32le(28)],
+        accel: [i32le(32), i32le(36), i32le(40)],
+        t: u32le(44),
+    });
     Some(ControllerState {
         buttons: u32::from_le_bytes([b[1], b[2], b[3], b[4]]),
         l2: b[5],
@@ -507,6 +518,7 @@ pub fn parse_pad_binary(b: &[u8]) -> Option<ControllerState> {
         ry: i16le(13),
         touch: (b[15] != 0).then(|| [u16le(16), u16le(18)]),
         turbo: 0,
+        motion,
     })
 }
 
@@ -925,6 +937,17 @@ mod tests {
         assert!(parse_pad_binary(&b[..19]).is_none());
         b[0] = b'Q';
         assert!(parse_pad_binary(&b).is_none());
+        // With the controller's motion after it.
+        b[0] = PAD_TAG;
+        for v in [1500i32, -2, 3, 0, 1000, -7] {
+            b.extend_from_slice(&v.to_le_bytes());
+        }
+        b.extend_from_slice(&123_456u32.to_le_bytes());
+        let m = parse_pad_binary(&b).unwrap().motion.unwrap();
+        assert_eq!(m.gyro, [1500, -2, 3]);
+        assert_eq!(m.accel, [0, 1000, -7]);
+        assert_eq!(m.t, 123_456);
+        assert!(parse_pad_binary(&b[..47]).is_none());
     }
 
     #[test]

@@ -2761,6 +2761,13 @@ const th: Translations = {
   whats_new_since: "มีอะไรใหม่ตั้งแต่ v{version}",
   whats_new_full_changelog: "บันทึกการเปลี่ยนแปลงทั้งหมดบน GitHub",
   whats_new_view_github: "ดูบน GitHub",
+  rp_motion: "การควบคุมด้วยการเคลื่อนไหว (ทดลอง)",
+  rp_motion_hint: "ขยับคอนโทรลเลอร์ของคุณแล้วคอนโทรลเลอร์ของ PS4 จะขยับตาม สำหรับเกมที่ใช้การควบคุมด้วยการเคลื่อนไหว ใช้ได้กับ DualShock 4 ใน Chrome หรือ Edge หรือกับเซ็นเซอร์ของโทรศัพท์เอง ยังไม่ได้ลองบน PS4",
+  rp_motion_unavailable: "หน้าต่างนี้อ่านการเคลื่อนไหวของคอนโทรลเลอร์ไม่ได้ Chrome หรือ Edge บนคอมพิวเตอร์อ่านได้ และโทรศัพท์ก็อ่านได้",
+  rp_motion_pick: "เลือกคอนโทรลเลอร์",
+  rp_motion_pick_hint: "เชื่อมต่อ DualShock 4 ทาง USB หรือ Bluetooth แล้วเลือกหนึ่งครั้ง เบราว์เซอร์จะจำไว้",
+  rp_motion_reading: "กำลังอ่านการเคลื่อนไหวของคอนโทรลเลอร์",
+  rp_motion_failed: "เปิดคอนโทรลเลอร์ไม่ได้ เลือกอีกครั้ง หรือปิดแอปอื่นที่ใช้งานอยู่",
 };
 
 export default th;

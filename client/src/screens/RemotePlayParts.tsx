@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { rpPairAttempts, type RpPairAttempt } from "../api/remotePlay";
 import { Button } from "../components/Button";
+import { RpMotionSetup } from "../components/RpMotionSetup";
 import { Toggle } from "../components/Toggle";
 import { PAD_CONTROLS, setMapping, type ButtonMap, type PadControl } from "../lib/rpButtonMap";
 import { saveControllerPrefs, type ControllerPrefs } from "../lib/rpControllerPrefs";
@@ -292,6 +293,7 @@ export function ControllerSetup({ prefs, onChange }: { prefs: ControllerPrefs; o
           />
         </label>
       )}
+      <RpMotionSetup prefs={prefs} onChange={change} />
       <div className="flex flex-col gap-2">
         <div>
           <h4 className="font-semibold">{tr("rp_ctrl_remap")}</h4>

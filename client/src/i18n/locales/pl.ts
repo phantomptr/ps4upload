@@ -2761,6 +2761,13 @@ const pl: Translations = {
   whats_new_since: "Nowości od v{version}",
   whats_new_full_changelog: "Pełna lista zmian na GitHubie",
   whats_new_view_github: "Zobacz na GitHub'ie",
+  rp_motion: "Sterowanie ruchem (eksperymentalne)",
+  rp_motion_hint: "Ruszanie kontrolerem rusza kontrolerem PS4, w grach ze sterowaniem ruchem. Działa z DualShock 4 w Chrome lub Edge albo z czujnikami telefonu. Jeszcze nie testowane na PS4.",
+  rp_motion_unavailable: "To okno nie może odczytać ruchu kontrolera. Chrome lub Edge na komputerze mogą, podobnie jak telefon.",
+  rp_motion_pick: "Wybierz kontroler",
+  rp_motion_pick_hint: "Podłącz DualShock 4 przez USB lub Bluetooth, a potem wybierz go raz. Przeglądarka go zapamięta.",
+  rp_motion_reading: "Odczytywanie ruchu kontrolera.",
+  rp_motion_failed: "Nie udało się otworzyć kontrolera. Wybierz go ponownie lub zamknij inne aplikacje, które go używają.",
 };
 
 export default pl;

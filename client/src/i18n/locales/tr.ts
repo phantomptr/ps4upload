@@ -2761,6 +2761,13 @@ const tr: Translations = {
   whats_new_since: "v{version} sürümünden bu yana yenilikler",
   whats_new_full_changelog: "GitHub'da tüm değişiklik günlüğü",
   whats_new_view_github: "GitHub'da görüntüle",
+  rp_motion: "Hareket kontrolleri (deneysel)",
+  rp_motion_hint: "Kumandanı hareket ettirmek PS4'ün kumandasını da hareket ettirir; hareket kontrollü oyunlar için. Chrome veya Edge'de DualShock 4 ile ya da telefonun kendi sensörleriyle çalışır. Henüz bir PS4'te denenmedi.",
+  rp_motion_unavailable: "Bu pencere bir kumandanın hareketini okuyamaz. Bilgisayarda Chrome veya Edge okuyabilir, bir telefon da okuyabilir.",
+  rp_motion_pick: "Kumandayı seç",
+  rp_motion_pick_hint: "DualShock 4'ü USB veya Bluetooth ile bağla, sonra bir kez seç. Tarayıcı onu hatırlar.",
+  rp_motion_reading: "Kumandanın hareketi okunuyor.",
+  rp_motion_failed: "Kumanda açılamadı. Yeniden seç ya da onu kullanan diğer uygulamaları kapat.",
 };
 
 export default tr;

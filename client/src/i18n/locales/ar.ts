@@ -2761,6 +2761,13 @@ const ar: Translations = {
   whats_new_since: "الجديد منذ v{version}",
   whats_new_full_changelog: "سجل التغييرات الكامل على GitHub",
   whats_new_view_github: "عرض على GitHub",
+  rp_motion: "التحكم بالحركة (تجريبي)",
+  rp_motion_hint: "تحريك وحدة التحكم يحرّك وحدة تحكم PS4، للألعاب التي تستخدم التحكم بالحركة. يعمل مع DualShock 4 في Chrome أو Edge، أو مع مستشعرات الهاتف نفسه. لم يُجرَّب على PS4 بعد.",
+  rp_motion_unavailable: "لا يمكن لهذه النافذة قراءة حركة وحدة التحكم. يمكن ذلك في Chrome أو Edge على الكمبيوتر، وكذلك على الهاتف.",
+  rp_motion_pick: "اختر وحدة التحكم",
+  rp_motion_pick_hint: "صِل DualShock 4 عبر USB أو Bluetooth، ثم اختره مرة واحدة. يتذكره المتصفح.",
+  rp_motion_reading: "تتم قراءة حركة وحدة التحكم.",
+  rp_motion_failed: "تعذّر فتح وحدة التحكم. اخترها مرة أخرى، أو أغلق التطبيقات الأخرى التي تستخدمها.",
 };
 
 export default ar;

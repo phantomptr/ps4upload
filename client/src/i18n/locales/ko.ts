@@ -2761,6 +2761,13 @@ const ko: Translations = {
   whats_new_since: "v{version} 이후 새로운 기능",
   whats_new_full_changelog: "GitHub에서 전체 변경 기록 보기",
   whats_new_view_github: "GitHub에서 보기",
+  rp_motion: "모션 조작(실험적)",
+  rp_motion_hint: "컨트롤러를 움직이면 PS4의 컨트롤러도 움직입니다(모션 조작 게임용). Chrome 또는 Edge의 DualShock 4, 또는 휴대폰 자체 센서로 작동합니다. 아직 PS4에서 시험해 보지 않았습니다.",
+  rp_motion_unavailable: "이 창에서는 컨트롤러의 움직임을 읽을 수 없습니다. 컴퓨터의 Chrome이나 Edge, 또는 휴대폰에서는 가능합니다.",
+  rp_motion_pick: "컨트롤러 선택",
+  rp_motion_pick_hint: "DualShock 4를 USB나 Bluetooth로 연결한 뒤 한 번 선택하세요. 브라우저가 기억합니다.",
+  rp_motion_reading: "컨트롤러의 움직임을 읽는 중입니다.",
+  rp_motion_failed: "컨트롤러를 열 수 없습니다. 다시 선택하거나 이를 사용하는 다른 앱을 닫으세요.",
 };
 
 export default ko;

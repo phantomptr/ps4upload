@@ -48,7 +48,11 @@ describe("controller settings", () => {
       mouseTouchpad: true,
       mouseAim: false,
       mouseSensitivity: 1,
+      motion: false,
     });
+    // Motion is on only when stored as true.
+    expect(readControllerPrefs({ motion: "yes" }).motion).toBe(false);
+    expect(readControllerPrefs({ motion: true }).motion).toBe(true);
     // One mouse mode at a time; the speed stays in range.
     expect(readControllerPrefs({ mouseAim: true, mouseSensitivity: 9 })).toMatchObject({ mouseAim: true, mouseSensitivity: 3 });
     expect(readControllerPrefs({ mouseAim: true, mouseTouchpad: true }).mouseAim).toBe(false);
@@ -66,7 +70,7 @@ describe("controller settings", () => {
     });
     try {
       expect(loadControllerPrefs()).toEqual(DEFAULT_CONTROLLER_PREFS);
-      const saved = { deadzone: 0.15, buttonMap: { share: "touchpad" as const }, mouseTouchpad: true, mouseAim: false, mouseSensitivity: 1.5 };
+      const saved = { deadzone: 0.15, buttonMap: { share: "touchpad" as const }, mouseTouchpad: true, mouseAim: false, mouseSensitivity: 1.5, motion: true };
       saveControllerPrefs(saved);
       expect(loadControllerPrefs()).toEqual(saved);
       store.set(CONTROLLER_PREFS_KEY, "not json");

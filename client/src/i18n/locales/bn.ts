@@ -2761,6 +2761,13 @@ const bn: Translations = {
   whats_new_since: "v{version} থেকে নতুন যা এসেছে",
   whats_new_full_changelog: "GitHub-এ সম্পূর্ণ পরিবর্তন লগ",
   whats_new_view_github: "GitHub-এ দেখুন",
+  rp_motion: "মোশন নিয়ন্ত্রণ (পরীক্ষামূলক)",
+  rp_motion_hint: "আপনার কন্ট্রোলার নাড়ালে PS4-এর কন্ট্রোলারও নড়ে, মোশন কন্ট্রোলের গেমের জন্য। Chrome বা Edge-এ DualShock 4 দিয়ে, অথবা ফোনের নিজের সেন্সর দিয়ে কাজ করে। এখনও PS4-এ পরীক্ষা করা হয়নি।",
+  rp_motion_unavailable: "এই উইন্ডো কন্ট্রোলারের মোশন পড়তে পারে না। কম্পিউটারে Chrome বা Edge পারে, ফোনও পারে।",
+  rp_motion_pick: "কন্ট্রোলার বেছে নিন",
+  rp_motion_pick_hint: "USB বা Bluetooth দিয়ে DualShock 4 সংযুক্ত করুন, তারপর একবার বেছে নিন। ব্রাউজার এটি মনে রাখে।",
+  rp_motion_reading: "কন্ট্রোলারের মোশন পড়া হচ্ছে।",
+  rp_motion_failed: "কন্ট্রোলারটি খোলা যায়নি। আবার বেছে নিন, অথবা এটি ব্যবহার করে এমন অন্য অ্যাপ বন্ধ করুন।",
 };
 
 export default bn;

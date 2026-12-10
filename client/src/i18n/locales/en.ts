@@ -2768,6 +2768,13 @@ const en: Translations = {
   whats_new_since: "What's new since v{version}",
   whats_new_full_changelog: "Full changelog on GitHub",
   whats_new_view_github: "View on GitHub",
+  rp_motion: "Motion controls (experimental)",
+  rp_motion_hint: "Moving your controller moves the PS4's controller, for games with motion controls. Works with a DualShock 4 in Chrome or Edge, or with a phone's own sensors. Not tried on a PS4 yet.",
+  rp_motion_unavailable: "This window can't read a controller's motion. Chrome or Edge on a computer can, and so can a phone.",
+  rp_motion_pick: "Pick the controller",
+  rp_motion_pick_hint: "Connect the DualShock 4 by USB or Bluetooth, then pick it once. The browser remembers it.",
+  rp_motion_reading: "Reading the controller's motion.",
+  rp_motion_failed: "The controller couldn't be opened. Pick it again, or close other apps that use it.",
 };
 
 export default en;
