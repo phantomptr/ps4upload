@@ -429,19 +429,31 @@ async fn copy_one(job: &Job, remote: &str, to: &Path) -> Result<(), String> {
                 return Err(api::error_with_hint(&e));
             }
         };
-        out.write_all(&b)
-            .await
-            .map_err(|e| format!("{}: {e}", part.display()))?;
+        if let Err(e) = out.write_all(&b).await {
+            // A full disk, most often: the cut-off file must not stay and keep it full.
+            drop(out);
+            let _ = tokio::fs::remove_file(&part).await;
+            return Err(format!("{}: {e}", part.display()));
+        }
         at += b.len() as u64;
         job.done.fetch_add(b.len() as u64, Ordering::Relaxed);
     }
-    out.flush()
-        .await
-        .map_err(|e| format!("{}: {e}", part.display()))?;
-    drop(out);
-    tokio::fs::rename(&part, to)
-        .await
-        .map_err(|e| format!("{}: {e}", to.display()))
+    let landed = match out.flush().await {
+        Ok(()) => {
+            drop(out);
+            tokio::fs::rename(&part, to)
+                .await
+                .map_err(|e| format!("{}: {e}", to.display()))
+        }
+        Err(e) => {
+            drop(out);
+            Err(format!("{}: {e}", part.display()))
+        }
+    };
+    if landed.is_err() {
+        let _ = tokio::fs::remove_file(&part).await;
+    }
+    landed
 }
 
 /// `GET /api/sources/fetch/{id}` → the fetch ([`View`]).
