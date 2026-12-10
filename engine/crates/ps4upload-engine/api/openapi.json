@@ -3003,34 +3003,6 @@
         ],
         "type": "object"
       },
-      "SendBody": {
-        "properties": {
-          "addr": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "x-aliases": [
-              "host",
-              "console"
-            ]
-          },
-          "path": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "port": {
-            "minimum": 0,
-            "type": [
-              "integer",
-              "null"
-            ]
-          }
-        },
-        "type": "object"
-      },
       "Session": {
         "description": "Written by hand in the engine: the source has no field list for this.",
         "x-rust-type": "Session"
@@ -4485,6 +4457,27 @@
         },
         "type": "object"
       },
+      "engine.join_friends.SendBody": {
+        "properties": {
+          "addr": {
+            "description": "The console whose invite goes (default: the one the friend played on).",
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "console"
+            ]
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
       "engine.messages.AddrBody": {
         "properties": {
           "addr": {
@@ -4559,6 +4552,34 @@
             "description": "The release to take; left out, the newest that has a file to send (pre-releases too\nwhen the source has nothing else).",
             "type": [
               "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "engine.payloads.SendBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "port": {
+            "minimum": 0,
+            "type": [
+              "integer",
               "null"
             ]
           }
@@ -6471,6 +6492,93 @@
         ],
         "x-ps4upload": {
           "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/join/friends/send": {
+      "post": {
+        "description": "`POST /api/join/friends/send {id, addr?}`: the current invite to the friend's console.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.join_friends.SendBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "type": "string"
+                        },
+                        "why": {}
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Play again: send the room's invite to a friend's PS4Upload Play",
+        "tags": [
+          "play-together"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
           "response_schema": "literal"
         }
       }
@@ -15587,7 +15695,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SendBody"
+                "$ref": "#/components/schemas/engine.payloads.SendBody"
               }
             }
           },
@@ -23724,6 +23832,46 @@
         "x-ps4upload": {
           "access": "loopback",
           "response_schema": "literal"
+        }
+      }
+    },
+    "/app-icon/{name}": {
+      "get": {
+        "description": "`GET /app-icon/{name}`: one of the files above, else 404.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The handler builds this answer in a way the generator cannot read."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The Home Screen icons and manifest the guest and phone pages link",
+        "tags": [
+          "play-together"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "none"
         }
       }
     },

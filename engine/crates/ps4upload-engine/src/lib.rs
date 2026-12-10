@@ -31,6 +31,7 @@ macro_rules! log_warn {
 
 pub mod accounts;
 pub mod api;
+mod app_icon;
 pub mod archives;
 pub mod audit;
 pub mod browser_upload;
@@ -491,6 +492,8 @@ pub fn router(state: AppState) -> Router {
         // /api/join is the host's.
         .route("/join", get(join::page))
         .route("/join/lang/{name}", get(join_lang::file))
+        // The Home Screen icons /join and /pad link (app_icon.rs).
+        .route("/app-icon/{name}", get(app_icon::file))
         .route("/api/join/ws", get(join::ws))
         .route("/api/join/relay", get(join::relay))
         .route("/api/join/signal", get(join::signal))
@@ -534,6 +537,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/join/voice", post(join_comms::host_voice))
         .route("/api/join/friends", get(join_friends::list))
         .route("/api/join/friends/forget", post(join_friends::forget_route))
+        .route("/api/join/friends/send", post(join_friends::send))
         // PS4Upload Play, the console app (play_app.rs): its socket (reachable from the home
         // network; everything past a minimal status needs the app's token), the host's pairing
         // routes, installing the app on a PS4 (play_app_install.rs), joining an internet room

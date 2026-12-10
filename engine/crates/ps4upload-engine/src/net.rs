@@ -458,6 +458,8 @@ fn guest_path(path: &str, base: &str) -> bool {
             | "/api/join/bridge"
             | "/api/support"
     ) || crate::join_lang::is_lang_path(path)
+        // The Home Screen icons those pages link (app_icon.rs): fixed public files.
+        || path.starts_with("/app-icon/")
 }
 
 /// `ps4upload-engine --healthcheck`: 0 when the engine on this computer answers

@@ -13,8 +13,10 @@ import { hubSocketUrl, parseInternetFragment, prejoinHub, rtcTransport, type Joi
 import { lanPage, lanTarget } from "./lanHint";
 import { hostPath } from "./netPath";
 import { joinTries, raceTransport } from "./pathRace";
-import { fpOf } from "../lib/joinProtocol";
+import { fpOf, parsePs5Fragment } from "../lib/joinProtocol";
 import { DEFAULT_HUB, SITE } from "./site";
+import { freshTarget, saveInvite, saveTarget } from "./consoleHandoff";
+import { ConsolePage } from "./ConsolePage";
 import { CodeBox } from "./CodeBox";
 import { hubHttpBase, readHubConfig } from "./hubConfig";
 import type { FoundRoom } from "../lib/room/roomCode";
@@ -29,13 +31,23 @@ installArrowNav();
 
 const hash = new URLSearchParams(location.hash.slice(1));
 const host = hash.get("n")?.trim() || null;
+// "Play on my PS4 / PS5" (consoleHandoff.ts): the QR code on PS4Upload Play's screen (`#ps5=…`,
+// the app's name for it on a PS4 too), or an invite page on the home network handing its link over
+// (`#play=<link>`).
+const target = parsePs5Fragment(location.hash);
+const play = hash.get("play");
+const handoff = !!target || play !== null;
+if (target) saveTarget(target);
+if (play) saveInvite(play);
 // An internet invite (the same page at https://ps4upload.phantomptr.com/join/): peer to peer over
 // WebRTC, introduced by the hub; nothing goes to this page's own origin. On the host's Wi-Fi the
 // connection stays on it (ICE), and a link from a newer host names its page there (`lan`) for
 // when the hub can't be reached ("Open on this Wi-Fi").
-const net = parseInternetFragment(location.hash);
+const net = handoff ? null : parseInternetFragment(location.hash);
 // A Play Room from the website's Rooms page (or a friend's room): the same join, knocking first.
-const roomFrag = net ? null : parseRoomFragment(location.hash);
+const roomFrag = handoff || net ? null : parseRoomFragment(location.hash);
+// An invite opened on this phone: offered to the console scanned on it (for 30 minutes).
+if (net || hash.get("i")) saveInvite(location.href);
 // The hub's socket first, before React draws anything: in the room by the time the friend has
 // read the page and typed their name, so Join goes straight to the offer.
 if (net) prejoinHub(net);
@@ -44,7 +56,9 @@ const root = createRoot(document.getElementById("root")!);
 // small file fetched from the top of the page while the rest downloaded). The connection starts
 // at once all the same.
 const show = (el: ReactElement) => void langReady.then(() => root.render(el));
-if (roomFrag) {
+if (handoff) {
+  show(<ConsolePage target={target ?? freshTarget()} />);
+} else if (roomFrag) {
   show(<JoinFlow url={hubSocketUrl(roomFrag.hub)} invite={null} host={roomFrag.host} room={roomFrag} />);
 } else if (net) {
   const transport = rtcTransport(net, { video: true, log: (m) => console.info(`[join] ${m}`) });

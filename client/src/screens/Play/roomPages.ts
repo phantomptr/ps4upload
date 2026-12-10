@@ -22,8 +22,12 @@ export function hubHostOf(hubUrl: string): string {
   }
 }
 
-/** The guest page for a room in the list (to play, or to watch when `watch`). */
-export function roomJoinUrl(card: Pick<RoomCard, "room" | "host" | "tag" | "pw">, opts: { watch?: boolean; hub?: string; pageBase?: string | null; code?: string } = {}): string {
+/** The guest page for a room in the list (to play, or to watch when `watch`). A room whose card
+ *  said it takes viewers says so to the page, which then offers "Watch" too. */
+export function roomJoinUrl(
+  card: Pick<RoomCard, "room" | "host" | "tag" | "pw"> & Partial<Pick<RoomCard, "viewersMax">>,
+  opts: { watch?: boolean; hub?: string; pageBase?: string | null; code?: string; via?: "rooms" | "friends" } = {},
+): string {
   const base = (opts.pageBase && pageBaseOf(opts.pageBase)) || DEFAULT_PAGE_BASE;
   const frag = roomFragment({
     lobby: card.room,
@@ -31,8 +35,8 @@ export function roomJoinUrl(card: Pick<RoomCard, "room" | "host" | "tag" | "pw">
     host: card.host || null,
     tag: card.tag,
     pw: card.pw,
-    via: "rooms",
-    ...(opts.watch ? { watch: "go" as const } : {}),
+    via: opts.via ?? "rooms",
+    ...(opts.watch ? { watch: "go" as const } : (card.viewersMax ?? 0) > 0 ? { watch: "ask" as const } : {}),
     ...(opts.code ? { code: opts.code } : {}),
   });
   return `${base.replace(/\/+$/, "")}/join/${frag}`;

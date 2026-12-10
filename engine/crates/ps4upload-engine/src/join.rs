@@ -7522,6 +7522,29 @@ pub(crate) fn open_consoles() -> Vec<String> {
     with_parties(|m| m.values().map(|p| p.console.clone()).collect())
 }
 
+/// The invite of `addr` as a friend's app is handed it (join_friends.rs): Play Together opened
+/// first when the console is being played. `{"link", "links", "name"}`: the one link to share, the
+/// home network's links (the app tries those directly), this computer's name. None: not playing.
+pub(crate) async fn invite_for_friend(addr: &str) -> Option<serde_json::Value> {
+    open_party(addr).await.ok()?;
+    let r = make_invite(addr, false, false, true);
+    if !r.status().is_success() {
+        return None;
+    }
+    let b = axum::body::to_bytes(r.into_body(), 1 << 20).await.ok()?;
+    let v: serde_json::Value = serde_json::from_slice(&b).ok()?;
+    let link = v["share"]["url"].as_str()?.to_string();
+    let links: Vec<serde_json::Value> = v["urls"]
+        .as_array()
+        .map(|a| a.iter().take(4).cloned().collect())
+        .unwrap_or_default();
+    Some(serde_json::json!({
+        "link": link,
+        "links": links,
+        "name": crate::room_env::device_name(),
+    }))
+}
+
 /// The PS4 user in front on `console` as its open room last read it (None: no room, or not read).
 pub(crate) fn front_user(console: &str) -> Option<String> {
     with_party(&host_key(console), |p| p.front_user.clone()).flatten()

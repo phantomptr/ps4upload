@@ -398,13 +398,14 @@ limit itself); every other route here is the host's: this computer, or `PS4UPLOA
 | `POST /api/join/comms` · `/mute` · `/chat` · `/voice` | Who may chat and talk, a guest's mute, the host's chat line and microphone. |
 | `GET /api/join/history` · `POST /api/join/history/forget` | Recent players (names only, the host's list). |
 | `GET /api/join/friends` · `POST /api/join/friends/forget` | Play again: friends who may ask again with their pass (the host still decides). |
+| `POST /api/join/friends/send` `{id, addr?}` | Play again: sends the room's invite to that friend's PS4Upload Play (opening the room first when the PS4 is being played). 404 `unknown`; 409 `no_inbox` (their app takes no invites), `not_playing`, `not_open` (their app is closed) or `refused` with `why`; 502 `hub`. |
 | `GET /api/join/routes?addr=` | Each guest's way here (home network, direct, relayed) and its health. |
 | `GET /api/join/netcheck` | The connection check for internet play (read only). |
 | `GET /api/join/hub-status` | Whether the rooms hub answers and takes this engine. |
 | `GET /api/join/rooms` · `/rooms/status` · `/rooms/art` · `/rooms/find?k=` · `/rooms/{id}/preview` | The hub's room list and lookups, through this engine. |
 | `GET /api/join/preview` | A room's preview for a guest (what the host chose to show). |
 | `GET /api/join/test-guest` · `POST /api/join/test-guest` · `/act` · `/stop` | A test guest this engine runs for a local script or agent (this computer only): joins with a link, watches, asks for the controller, presses buttons, leaves. |
-| `GET /join` · `/join/lang/{name}` | The guest page and its languages. |
+| `GET /join` · `/join/lang/{name}` · `/app-icon/{name}` | The guest page, its languages, and the Home Screen icons and manifest it and `/pad` link (the same files as the website's `site/app-icon/`). |
 | `GET /api/join/ws` | The guest's socket: `{"hello": {"invite"\|"code"\|"resume", "name", "role"?: "viewer"}}`, then `{"stage": "asking"\|"joined"\|"refused", ...}`, the session's picture and sound as binary `[kind][payload]` (0 video header, 1 H.264 access unit, 7 the same with the engine's time, 3 audio header, 4 Opus), `{"status": ...}` each second, and the guest's controller as binary pad frames. |
 | `GET /api/join/signal` · `/api/join/probe` · `/api/join/relay` | Signalling straight to this engine, the checks socket, and a relay for an app joining a friend's room. |
 

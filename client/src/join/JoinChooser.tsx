@@ -1,8 +1,8 @@
 // "How do you want to play?": the first screen of a room or invite link opened in a browser (the
-// host's QR code, their link, a room from the website's Rooms page) when the room takes viewers:
-// play in this browser, or watch. Shown only then (JoinFlow): with one way to go there is nothing
-// to choose. "Play in this browser" may be remembered on this device. (The PS4Upload app opens a
-// room in the browser, and a PS4Upload app on the console comes later, so neither is offered.)
+// host's QR code, their link, a room from the website's Rooms page): play in this browser, play on
+// the friend's own PS4 or PS5 (PS4Upload Play, ConsolePage's ConsoleStep), or watch when the room
+// takes viewers. "Play in this browser" may be remembered on this device. (No "Open in the app":
+// the PS4Upload app registers no link of its own and opens a room in the browser.)
 
 import { useState } from "react";
 
@@ -10,7 +10,7 @@ import { useTr } from "../state/lang";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { OPEN_IN_KEY, markTabInBrowser, tabInBrowser } from "../components/OpenInAppGate";
 
-export type Choice = "browser" | "watch";
+export type Choice = "browser" | "console" | "watch";
 
 /** Whether the page starts on the choice: not after this tab went on in the browser (a reload
  *  mid-game), nor when "browser" was remembered on this device. */
@@ -27,7 +27,7 @@ export function JoinChooser({ canWatch, onChoose }: { canWatch: boolean; onChoos
   const [remember, setRemember] = useState(false);
   const pick = (c: Choice) => {
     if (remember && c === "browser") safeSetItem(OPEN_IN_KEY, "browser");
-    markTabInBrowser();
+    if (c !== "console") markTabInBrowser();
     onChoose(c);
   };
   return (
@@ -43,6 +43,9 @@ export function JoinChooser({ canWatch, onChoose }: { canWatch: boolean; onChoos
           data-testid="open-in-browser"
         >
           {tr("join_choose_browser", undefined, "Play in this browser")}
+        </button>
+        <button type="button" onClick={() => pick("console")} className={SECOND} data-testid="choose-console">
+          {tr("join_ps5_play", undefined, "Play on my PS4 / PS5")}
         </button>
         {canWatch && (
           <button type="button" onClick={() => pick("watch")} className={SECOND} data-testid="choose-watch">

@@ -20,6 +20,7 @@ import { endHostVoice } from "../../lib/room/hostVoice";
 import { useTr } from "../../state/lang";
 import { pushNotice } from "../../state/toasts";
 import { HostVoice } from "./HostVoice";
+import { PlayAgain, RoomSettings } from "./RoomSettings";
 import { joinApi, shareOf, viewersIn, type JoinAsk, type JoinGuest, type JoinHostState, type JoinViewer, useJoinHost } from "./playTogetherState";
 import { refusalText } from "./roomRefusal";
 
@@ -298,6 +299,8 @@ export function PlayTogetherPanel({ addr }: { addr: string }) {
               )}
             </section>
 
+            <RoomSettings state={state} update={(b) => act(roomApi.update(addr, b))} comms={(m) => act(roomApi.comms(addr, m))} />
+
             {/* The invite: link, QR code and room code. */}
             <section className="flex flex-wrap items-start gap-4" data-testid="room-invite">
               {link && <QrCode text={link} label={tr("pt_qr_label", undefined, "QR code to join the game")} testId="room-qr" />}
@@ -476,6 +479,7 @@ export function PlayTogetherPanel({ addr }: { addr: string }) {
             </section>
           </>
         )}
+        <PlayAgain addr={addr} open={state.open} />
       </div>
       {dialog}
       {notice.dialog}

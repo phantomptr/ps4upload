@@ -35,16 +35,20 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use axum::extract::ConnectInfo;
-use axum::http::HeaderMap;
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
+use futures_util::{SinkExt, StreamExt};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use tokio_tungstenite::tungstenite::Message as TMsg;
 
 use crate::pad_link::same_key;
 use crate::room_rp::host_key;
 
 const FILE: &str = "play_together_friends.json";
+/// How long an invite hand-off to a friend's app may take.
+const SEND_WAIT: Duration = Duration::from_secs(10);
 /// Friends kept at most (the one used longest ago makes room).
 pub(crate) const MAX_FRIENDS: usize = 64;
 /// A pass not used for this long is forgotten.
@@ -479,6 +483,157 @@ pub async fn forget_route(
         crate::log_at!(Info, "together", "join: forgot friend {}", b.id);
     }
     Json(json!({"ok": ok})).into_response()
+}
+
+type Inbox = (String, String);
+
+/// The friend's console, name and waiting room, by id.
+fn of(id: &str) -> Option<(String, String, Option<Inbox>)> {
+    with_store(|s| {
+        s.friends.iter().find(|f| f.id == id).map(|f| {
+            (
+                f.console.clone(),
+                f.name.clone(),
+                f.inbox_room.clone().zip(f.inbox_hub.clone()),
+            )
+        })
+    })
+}
+
+/// Why a hand-off did not go.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum SendErr {
+    /// The app's room isn't on the hub (the app is closed).
+    NotOpen,
+    /// The hub could not be reached, or said something else.
+    Hub(String),
+    /// The app answered no (`why`).
+    Refused(String),
+}
+
+/// Joins the app's waiting `room` on the hub at `url` and hands it `invite` (the hand-off's
+/// `data`); waits for its answer.
+pub(crate) async fn hand_off(url: &str, room: &str, invite: Value) -> Result<(), SendErr> {
+    let mut hub = crate::join_net::hub::connect(url)
+        .await
+        .map_err(SendErr::Hub)?;
+    let text = |v: Value| TMsg::Text(v.to_string().into());
+    let r = async {
+        hub.send(text(json!({"v": 1, "t": "join", "room": room})))
+            .await
+            .map_err(|e| SendErr::Hub(e.to_string()))?;
+        let mut joined = false;
+        loop {
+            let m = match hub.next().await {
+                Some(Ok(TMsg::Text(t))) => {
+                    serde_json::from_str::<Value>(t.as_str()).unwrap_or_default()
+                }
+                Some(Ok(_)) => continue,
+                _ => return Err(SendErr::Hub("closed".into())),
+            };
+            match (m["t"].as_str(), joined) {
+                (Some("joined"), false) => {
+                    joined = true;
+                    hub.send(text(
+                        json!({"v": 1, "t": "signal", "to": "host", "data": {"invite": invite.clone()}}),
+                    ))
+                    .await
+                    .map_err(|e| SendErr::Hub(e.to_string()))?;
+                }
+                (Some("error"), _) if m["why"] == "no_room" => return Err(SendErr::NotOpen),
+                (Some("error"), _) | (Some("closed"), _) => {
+                    return Err(SendErr::Hub(m["why"].as_str().unwrap_or("closed").into()))
+                }
+                (Some("signal"), true) if m["data"].get("invite_ok").is_some() => {
+                    return if m["data"]["invite_ok"] == true {
+                        Ok(())
+                    } else {
+                        Err(SendErr::Refused(
+                            m["data"]["why"]
+                                .as_str()
+                                .unwrap_or("no")
+                                .chars()
+                                .take(24)
+                                .collect(),
+                        ))
+                    };
+                }
+                _ => {}
+            }
+        }
+    };
+    let out = match tokio::time::timeout(SEND_WAIT, r).await {
+        Ok(r) => r,
+        Err(_) => Err(SendErr::Hub("timeout".into())),
+    };
+    let _ = hub.send(text(json!({"v": 1, "t": "leave"}))).await;
+    let _ = hub.close(None).await;
+    out
+}
+
+/// The hub at `host`: the one in the settings when it is that host, else its usual address.
+fn hub_url(host: &str) -> String {
+    let configured = crate::join::settings().hub_url;
+    if crate::join_net::hub_host(&configured).as_deref() == Some(host) {
+        configured
+    } else {
+        format!("wss://{host}/ws")
+    }
+}
+
+fn bad(code: StatusCode, err: &str) -> Response {
+    (code, Json(json!({"error": err}))).into_response()
+}
+
+#[derive(Deserialize)]
+pub struct SendBody {
+    id: String,
+    /// The console whose invite goes (default: the one the friend played on).
+    #[serde(default, alias = "console")]
+    addr: Option<String>,
+}
+
+/// `POST /api/join/friends/send {id, addr?}`: the current invite to the friend's console.
+pub async fn send(
+    ConnectInfo(peer): ConnectInfo<std::net::SocketAddr>,
+    headers: HeaderMap,
+    Json(b): Json<SendBody>,
+) -> Response {
+    if let Some(r) = crate::join::host_only(&peer, &headers) {
+        return r;
+    }
+    let Some((console, _name, inbox)) = of(&b.id) else {
+        return bad(StatusCode::NOT_FOUND, "unknown");
+    };
+    let Some((room, hub)) = inbox else {
+        return bad(StatusCode::CONFLICT, "no_inbox");
+    };
+    let addr = b.addr.unwrap_or(console);
+    let Some(invite) = crate::join::invite_for_friend(&addr).await else {
+        return bad(StatusCode::CONFLICT, "not_playing");
+    };
+    let url = hub_url(&hub);
+    match hand_off(&url, &room, invite).await {
+        Ok(()) => {
+            crate::log_at!(Info, "together", "join: invite sent to friend {}", b.id);
+            Json(json!({"ok": true})).into_response()
+        }
+        Err(SendErr::NotOpen) => bad(StatusCode::CONFLICT, "not_open"),
+        Err(SendErr::Refused(why)) => (
+            StatusCode::CONFLICT,
+            Json(json!({"error": "refused", "why": why})),
+        )
+            .into_response(),
+        Err(SendErr::Hub(e)) => {
+            crate::log_at!(
+                Debug,
+                "together",
+                "join: invite to friend {}: hub {e}",
+                b.id
+            );
+            bad(StatusCode::BAD_GATEWAY, "hub")
+        }
+    }
 }
 
 #[cfg(test)]
