@@ -11,6 +11,7 @@ import { BackupSettings } from "../components/settings/BackupSettings";
 import { ExperimentalSettings } from "../components/settings/ExperimentalSettings";
 import { MinionSettings } from "../components/settings/MinionSettings";
 import { SidebarSettings } from "../components/settings/SidebarSettings";
+import { TailscaleSettings } from "../components/tailscale/TailscaleSettings";
 import { TvModeSettings } from "../components/settings/TvModeSettings";
 import { TraySettings } from "../components/settings/TraySettings";
 import { SchedulesCard } from "../components/SchedulesCard";
@@ -143,6 +144,15 @@ function useEntries(): Entry[] {
       : []),
     { id: "backup", tab: "backup", titleKey: "backup_title", words: ["backup", "restore", "export"], node: <BackupSettings /> },
     { id: "minion", tab: "backup", titleKey: "minion_settings_title", words: ["minion", "phone", "browser"], node: <MinionSettings /> },
+    {
+      id: "tailscale",
+      tab: "ps4",
+      titleKey: "tn_settings_title",
+      words: ["tailscale", "headscale", "vpn", "away", "remote"],
+      node: (
+        <TailscaleCard />
+      ),
+    },
     { id: "start", tab: "ps4", titleKey: "start_folder_title", words: ["folder", "files", "start"], node: <StartFolderCard /> },
     { id: "rest", tab: "ps4", titleKey: "rest_after_title", words: ["rest", "sleep", "power"], node: <RestCard /> },
     { id: "schedules", tab: "ps4", titleKey: "schedules_title", words: ["schedule", "backup", "cleanup"], node: <SchedulesCard /> },
@@ -157,6 +167,15 @@ function useEntries(): Entry[] {
     { id: "bug", tab: "about", titleKey: "nav_bug_report", words: ["bug", "report", "logs"], node: <BugCard /> },
     { id: "about", tab: "about", titleKey: "about", words: ["version", "faq", "help", "thanks"], node: <AboutCard /> },
   ];
+}
+
+function TailscaleCard() {
+  const tr = useTr();
+  return (
+    <Card title={tr("tn_settings_title")}>
+      <TailscaleSettings />
+    </Card>
+  );
 }
 
 function LanguageCard() {

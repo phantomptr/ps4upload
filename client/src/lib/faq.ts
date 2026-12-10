@@ -32,6 +32,7 @@ export const FAQ_ENTRIES: FaqEntry[] = [
   { id: "users", topic: "console" },
   { id: "signin", topic: "console" },
   { id: "remote_play", topic: "console" },
+  { id: "tailscale", topic: "console" },
   { id: "fan", topic: "console" },
   { id: "updates", topic: "app" },
   { id: "logs", topic: "app" },

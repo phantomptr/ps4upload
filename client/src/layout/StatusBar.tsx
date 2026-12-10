@@ -9,6 +9,7 @@ import { useConsolesStore } from "../state/consoles";
 import { lightColor, lightKey, useConsoleRuntime, useConsoleStatusStore, UNKNOWN } from "../state/consoleStatus";
 import { useEngineVersion } from "../lib/useEngineVersion";
 import { useRunning } from "../components/RunningJobs";
+import { consoleOnTailnet, useTailnet, viaText } from "../state/tailnet";
 
 function Dot({ color }: { color: string }) {
   return <span aria-hidden className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: color }} />;
@@ -23,6 +24,7 @@ export function StatusBar() {
   const active = consoles.find((c) => c.addr === selected);
   const rt = useConsoleRuntime(active?.addr);
   const running = useRunning();
+  const via = viaText(tr, consoleOnTailnet(useTailnet(), active?.addr));
   const others = consoles.filter((c) => c.addr !== selected);
 
   const engineColor =
@@ -66,6 +68,11 @@ export function StatusBar() {
           <span className="rounded-full border border-[var(--color-border-strong)] px-2 font-mono text-[0.625rem]" dir="ltr">
             {tr("status_fw", { version: rt.status.firmware })}
           </span>
+        )}
+        {via && (
+          <Link to="/settings?tab=ps4#tailscale" className="rounded-full border border-[var(--color-accent)] px-2 text-[0.625rem]" data-testid="tailnet-chip">
+            {via}
+          </Link>
         )}
       </div>
       {others.length > 0 && (

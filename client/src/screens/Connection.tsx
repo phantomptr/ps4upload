@@ -20,6 +20,8 @@ import { DevicesSection } from "../components/DevicesSection";
 import { FindButton, FoundConsoles } from "../components/FoundConsoles";
 import { PairButton } from "../components/PairingDialog";
 import { StopHelperButton } from "../components/StopHelper";
+import { FoundOnTailscale } from "../components/tailscale/FoundOnTailscale";
+import { Ps4TailscaleRow } from "../components/tailscale/Ps4TailscaleRow";
 import { logAction } from "../lib/appLog";
 import { checkConsoleAddress } from "../lib/consoleAddress";
 import { errorText, explainError, helperSendError, type PlainError } from "../lib/errorText";
@@ -33,6 +35,7 @@ import { useConsoleRuntime, lightFor } from "../state/consoleStatus";
 import { useAutoScan } from "../state/discover";
 import { sendHelperTo } from "../state/helperSend";
 import { useTr } from "../state/lang";
+import { useTailnetStore } from "../state/tailnet";
 import { useTvMode } from "../state/tvMode";
 
 const fieldClass =
@@ -237,6 +240,7 @@ function FindConsoles({ onAdd }: { onAdd: (addr: string, name?: string) => void 
     <Card title={tr("find_consoles")} actions={<FindButton />}>
       <p className="mb-3 text-sm text-[var(--color-muted)]">{tr("find_consoles_hint")}</p>
       <FoundConsoles onAdd={(f) => onAdd(f.addr, f.name)} />
+      <FoundOnTailscale />
     </Card>
   );
 }
@@ -347,6 +351,7 @@ function ConsoleCard({
     if (!ok) return;
     logAction("forget a saved PS4");
     remove(c.addr);
+    void useTailnetStore.getState().run("forget", { host: c.addr }).catch(() => undefined);
   };
 
   // Remove PS4Upload from this PS4: its own files (never the pairing keys; the sign-in backup
@@ -533,6 +538,8 @@ function ConsoleCard({
         )}
 
         {helperUp && !needsPairing && <DevicesSection addr={c.addr} name={shownName} />}
+
+        <Ps4TailscaleRow addr={c.addr} ready={helperUp && !needsPairing} />
 
         <NexhenLine addr={c.addr} ready={helperUp && !needsPairing} />
 
