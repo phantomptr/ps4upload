@@ -25,6 +25,7 @@ import { remotePlayErrorText, rpEndReason } from "../lib/errorText";
 import { loadControllerPrefs, type ControllerPrefs } from "../lib/rpControllerPrefs";
 import type { RpStage } from "../lib/rpFrames";
 import { nextKeyboard, type RpKeyboardState } from "../lib/rpKeyboard";
+import { floatOnLeaving, useAndroidPip } from "../lib/androidPip";
 import { RpStream, canDecodeVideo } from "../lib/rpStream";
 import type { KeyAction, PadState } from "../lib/rpPad";
 import { loadKeymap, saveKeymap } from "../lib/rpKeymap";
@@ -821,6 +822,30 @@ function StreamView({
       setPadForwardReason("remote-play", false);
     };
   }, []);
+
+  // Android: leaving the app while the picture shows keeps it floating over other apps.
+  const pipWanted = useAndroidPip((s) => s.wanted);
+  const inPip = useAndroidPip((s) => s.inPip);
+  useEffect(() => {
+    if (!picture || !pipWanted) return;
+    return floatOnLeaving(canvas.current?.width ?? 0, canvas.current?.height ?? 0);
+  }, [picture, pipWanted]);
+  // The whole small window is the picture: the top layer, above whatever the app has open.
+  useEffect(() => {
+    const el = box.current;
+    if (!inPip || !el) return;
+    el.classList.add("rp-android-pip");
+    try {
+      el.popover = "manual";
+      el.showPopover();
+    } catch {
+      // An older web view: the class alone covers the page.
+    }
+    return () => {
+      el.classList.remove("rp-android-pip");
+      el.removeAttribute("popover");
+    };
+  }, [inPip]);
 
   // TV mode: the stream takes the screen and the remote's keys from the start.
   useEffect(() => {

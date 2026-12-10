@@ -117,9 +117,9 @@ test("MainActivity pins the text size and asks for the local network at launch",
   try {
     patch(root);
     const kt = readFileSync(p.activity, "utf8");
-    assert.ok(kt.startsWith("// ps4upload-patch-rev: 4\n"));
+    assert.ok(kt.startsWith("// ps4upload-patch-rev: 5\n"));
     assert.equal(count(kt, "webView.settings.textZoom = 100"), 1);
-    assert.match(kt, /super\.onCreate\(savedInstanceState\)\n {4}(padsWatch\(\)\n {4})?requestLocalNetwork\(\)\n/);
+    assert.match(kt, /super\.onCreate\(savedInstanceState\)\n {4}(if \(savedInstanceState == null\) ShareIntake\.handle\(this, intent\)\n {4})?(padsWatch\(\)\n {4})?requestLocalNetwork\(\)\n/);
     assert.equal(count(kt, "private fun requestLocalNetwork(openSettings: Boolean = false)"), 1);
     assert.match(kt, /SDK_INT < 37 \|\|/);
     // The page can see that it is blocked, and ask again.
@@ -194,6 +194,46 @@ test("the page gets the screen's edges and the controllers, under the names it u
   }
 });
 
+test("other apps share with it, the phone's files are read in place, and a stream floats", () => {
+  const [root, p, done] = project();
+  try {
+    patch(root);
+    const manifest = readFileSync(p.manifest, "utf8");
+    const kt = readFileSync(p.activity, "utf8");
+    const page = (f) => readFileSync(join(repo, "client/src/lib", f), "utf8");
+    // Share menus and .pkg files: never every kind of file.
+    assert.equal(count(manifest, '<action android:name="android.intent.action.SEND" />'), 1);
+    assert.ok(manifest.includes('<data android:mimeType="application/x-newton-compatible-pkg" />'));
+    assert.ok(!manifest.includes("*/*"));
+    assert.equal(count(kt, "if (savedInstanceState == null) ShareIntake.handle(this, intent)"), 1);
+    assert.equal(count(kt, "override fun onNewIntent("), 1);
+    const share = readFileSync(join(p.activity, "../ShareIntake.kt"), "utf8");
+    assert.ok(share.includes('"PS4UploadShare"') && page("incomingShare.ts").includes("PS4UploadShare"));
+    assert.ok(share.includes("new Event('ps4upload-share')") && page("incomingShare.ts").includes('"ps4upload-share"'));
+    // Storage.
+    for (const name of ["MANAGE_EXTERNAL_STORAGE", "READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE"]) {
+      assert.equal(count(manifest, `android.permission.${name}"`), 1, name);
+    }
+    assert.equal(count(manifest, 'android:requestLegacyExternalStorage="true"'), 1);
+    assert.equal(count(kt, "StorageAccess.attach(this, webView)"), 1);
+    const storage = readFileSync(join(p.activity, "../StorageAccess.kt"), "utf8");
+    for (const fn of ["usesPrompt", "granted", "request", "roots"]) {
+      assert.match(storage, new RegExp(`@JavascriptInterface\\s+fun ${fn}\\(`), fn);
+      assert.match(page("androidStorage.ts"), new RegExp(`\\b${fn}\\b`), fn);
+    }
+    assert.ok(page("androidStorage.ts").includes("PS4UploadStorage"));
+    // Picture in picture.
+    assert.equal(count(manifest, 'android:supportsPictureInPicture="true"'), 1);
+    assert.match(manifest, /android:configChanges="[^"]*smallestScreenSize/);
+    assert.equal(count(kt, '}, "PS4UploadPip")'), 1);
+    assert.ok(kt.includes("'ps4upload-pip'") && page("androidPip.ts").includes('"ps4upload-pip"'));
+    assert.equal(count(kt, "override fun onPause()"), 1);
+    assert.equal(count(kt, "{"), count(kt, "}"));
+  } finally {
+    done();
+  }
+});
+
 test("a TV can install the app, lists it with its banner, and the page can ask whether it is one", () => {
   const [root, p, done] = project();
   try {
@@ -250,7 +290,7 @@ test("patching twice changes nothing, and an older patch starts again from the t
     assert.equal(readFileSync(p.manifest, "utf8"), once.manifest);
     assert.equal(readFileSync(p.props, "utf8"), once.props);
     // What an older revision of the script left behind.
-    writeFileSync(p.activity, once.kt.replace("ps4upload-patch-rev: 4", "ps4upload-patch-rev: 1").replace("textZoom = 100", "textZoom = 90"));
+    writeFileSync(p.activity, once.kt.replace("ps4upload-patch-rev: 5", "ps4upload-patch-rev: 1").replace("textZoom = 100", "textZoom = 90"));
     patch(root);
     assert.equal(readFileSync(p.activity, "utf8"), once.kt);
   } finally {

@@ -60,6 +60,15 @@
 # 12) Controllers to the page (PS4UploadPad, client/src/lib/nativePad.ts): a controller the
 #     WebView does not deliver, and no Back or Home from its buttons while a game is played.
 #
+# 13) "Send to PS4Upload" in other apps' share menus, and opening a .pkg with the app
+#     (ShareIntake.kt, client/src/lib/incomingShare.ts).
+#
+# 14) The phone's files read where they are, instead of a copy in the app (StorageAccess.kt,
+#     client/src/lib/androidStorage.ts): "All files access", asked for when it is needed.
+#
+# 15) Remote Play in Android's picture in picture (PS4UploadPip, client/src/lib/androidPip.ts):
+#     leaving the app while a stream plays keeps the picture floating over other apps.
+#
 # A WebView renderer crash is handled in wry's generated RustWebViewClient, which this script
 # cannot patch (it is written during the Rust build): see client/.cargo/config.toml.
 
@@ -110,6 +119,9 @@ src = open(path, encoding="utf-8").read()
 wanted = {
     "android:networkSecurityConfig": "@xml/network_security_config",
     "android:allowBackup": "false",
+    # Android 10 only (later versions ignore it): real paths under /storage need the old storage
+    # model, or READ_EXTERNAL_STORAGE reads only media files (step 14).
+    "android:requestLegacyExternalStorage": "true",
 }
 m = re.search(r"<application\b[^>]*>", src, re.S)
 if not m:
@@ -156,7 +168,7 @@ fi
 # template and is patched again.
 python3 - "$mainactivity" <<'PY'
 import sys
-REV = "// ps4upload-patch-rev: 4\n"
+REV = "// ps4upload-patch-rev: 5\n"
 TEMPLATE = """package com.phantomptr.ps4upload
 
 import android.os.Bundle
@@ -886,6 +898,298 @@ brace = src.index("{", src.index("class MainActivity"))
 src = src[:brace + 1] + members + src[brace + 1:]
 open(path, "w", encoding="utf-8").write(src)
 print("patched MainActivity.kt to forward controllers to the page")
+PY
+fi
+
+# --- (13) "Send to PS4Upload" from the share menu ------------------------
+# Another app shares a link (text) or a file with PS4Upload, or a .pkg is opened with it.
+# ShareIntake.kt reads the Intent in onCreate / onNewIntent and queues what arrived; the page
+# drains the queue through window.PS4UploadShare.take() on load and on each
+# 'ps4upload-share' window event (client/src/lib/incomingShare.ts), and the person starts it.
+if [ -n "$mainactivity" ]; then
+  cp "$root/scripts/release/android/ShareIntake.kt" "$(dirname "$mainactivity")/ShareIntake.kt"
+  echo "copied ShareIntake.kt"
+
+  python3 - "$mainactivity" <<'PY'
+import sys
+path = sys.argv[1]
+src = open(path, encoding="utf-8").read()
+if "ShareIntake" in src:
+    print("MainActivity.kt already hands shares to ShareIntake — skipping")
+    sys.exit(0)
+create_anchor = "    super.onCreate(savedInstanceState)\n"
+webview_anchor = "    super.onWebViewCreate(webView)\n"
+if create_anchor not in src or webview_anchor not in src:
+    sys.exit("::error::onCreate/onWebViewCreate not found in MainActivity.kt")
+# Not on a re-creation (rotation, process restore): that intent was handled already.
+src = src.replace(create_anchor, create_anchor +
+    "    if (savedInstanceState == null) ShareIntake.handle(this, intent)\n", 1)
+src = src.replace(webview_anchor, webview_anchor + "    ShareIntake.attach(webView)\n", 1)
+method = '''
+  // singleTask: a share while the app runs arrives here, not in onCreate.
+  override fun onNewIntent(intent: android.content.Intent) {
+    super.onNewIntent(intent)
+    setIntent(intent)
+    ShareIntake.handle(this, intent)
+  }
+'''
+idx = src.rstrip().rfind("}")
+src = src[:idx] + method + src[idx:]
+open(path, "w", encoding="utf-8").write(src)
+print("patched MainActivity.kt to hand shares to ShareIntake")
+PY
+fi
+
+python3 - "$manifest" <<'PY'
+import re, sys
+path = sys.argv[1]
+src = open(path, encoding="utf-8").read()
+marker = "<!-- ps4upload: Send to PS4Upload -->"
+if marker in src:
+    print("share intent filters already present — skipping")
+    sys.exit(0)
+# Files: Android names a .pkg application/octet-stream (or x-newton-compatible-pkg, from
+# mime.types); archives by their own types. Not */*: the app would then show up for photos.
+file_types = [
+    "application/octet-stream",
+    "application/x-newton-compatible-pkg",
+    "application/zip",
+    "application/x-zip-compressed",
+    "application/x-7z-compressed",
+    "application/x-rar-compressed",
+    "application/vnd.rar",
+]
+send = "".join(f'\n                <data android:mimeType="{t}" />' for t in ["text/plain"] + file_types)
+filters = f'''            {marker}
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />{send}
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="application/x-newton-compatible-pkg" />
+            </intent-filter>
+'''
+m = re.search(r'<activity\b[^>]*android:name="\.MainActivity"[^>]*>', src, re.S)
+if not m:
+    sys.exit("::error::MainActivity <activity> not found in AndroidManifest.xml")
+end = src.find("        </activity>", m.end())
+if end == -1:
+    end = src.find("</activity>", m.end())
+if end == -1:
+    sys.exit("::error::MainActivity </activity> not found in AndroidManifest.xml")
+src = src[:end] + filters + src[end:]
+open(path, "w", encoding="utf-8").write(src)
+print("added the share intent filters to MainActivity")
+PY
+
+# --- (14) the phone's files where they are ---------------------------------
+# Android's own file window gives content:// addresses, which the engine cannot open: each file was
+# copied into the app before it was uploaded, and a folder could not be picked at all. With
+# "All files access" (Android 11 and later; the storage prompt below that) the page browses the
+# phone's storage itself (client/src/components/PhoneFiles.tsx) and the engine reads the files where
+# they are. Asked for only when the person goes to pick something; without it the file window and
+# its copy stay.
+if [ -n "$mainactivity" ]; then
+  cp "$root/scripts/release/android/StorageAccess.kt" "$(dirname "$mainactivity")/StorageAccess.kt"
+  python3 - "$mainactivity" <<'PY'
+import sys
+path = sys.argv[1]
+src = open(path, encoding="utf-8").read()
+if "StorageAccess" in src:
+    print("MainActivity.kt already exposes PS4UploadStorage, skipping")
+    sys.exit(0)
+anchor = "    super.onWebViewCreate(webView)\n"
+if anchor not in src:
+    sys.exit("::error::onWebViewCreate not found in MainActivity.kt (step 3 must run first)")
+src = src.replace(anchor, anchor + "    StorageAccess.attach(this, webView)\n", 1)
+open(path, "w", encoding="utf-8").write(src)
+print("patched MainActivity.kt to expose PS4UploadStorage")
+PY
+fi
+
+python3 - "$manifest" <<'PY'
+import re, sys
+path = sys.argv[1]
+src = open(path, encoding="utf-8").read()
+perms = [
+    '<uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />',
+    '<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />',
+    '<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />',
+]
+missing = [p for p in perms if p.split('"')[1] not in src]
+if missing:
+    block = "".join(f"\n    {p}" for p in missing)
+    new = re.sub(r"(<manifest\b[^>]*>)", lambda m: m.group(1) + block, src, count=1)
+    if new == src:
+        sys.exit("::error::could not find <manifest> tag to add the storage permissions")
+    open(path, "w", encoding="utf-8").write(new)
+    print("added the storage permissions")
+PY
+
+# --- (15) Remote Play in picture in picture ----------------------
+# Leaving the app (home button or gesture) while a Remote Play stream plays shrinks it into
+# Android's picture-in-picture window, over other apps; tapping that window restores the app.
+# The page says when a stream plays, and its shape, through window.PS4UploadPip.setActive
+# (client/src/lib/androidPip.ts); the activity enters picture in picture only then (Android
+# 8 to 11 in onUserLeaveHint, Android 12+ by itself with setAutoEnterEnabled) and tells the page
+# on the way in and out with a 'ps4upload-pip' window event, so the page shows only the picture.
+#
+# WryActivity pauses the WebView in onPause (WebView.onPause: the page is hidden and its
+# animation frames stop), and an activity in picture in picture is paused while still on show:
+# the picture would freeze. So the WebView is resumed again while in picture in picture, and
+# paused once the window is closed into the background. The process is not frozen meanwhile: a
+# visible activity keeps it in the foreground. Idempotent via the interface name.
+python3 - "$manifest" <<'PY'
+import re, sys
+path = sys.argv[1]
+src = open(path, encoding="utf-8").read()
+m = re.search(r'<activity\b[^>]*android:name="\.MainActivity"[^>]*>', src, re.S)
+if not m:
+    sys.exit("::error::MainActivity <activity> not found in AndroidManifest.xml")
+tag = m.group(0)
+new = tag
+# adjustResize: step 11 needs it.
+for attr in ('android:supportsPictureInPicture="true"', 'android:resizeableActivity="true"', 'android:windowSoftInputMode="adjustResize"'):
+    if attr.split("=")[0] + "=" not in new:
+        new = new.replace("<activity", "<activity\n            " + attr, 1)
+# Going in and out of picture in picture resizes the window: the activity must not be
+# recreated for it (that would reload the page and leave the stream).
+need = ["screenSize", "smallestScreenSize", "screenLayout", "orientation"]
+cm = re.search(r'android:configChanges="([^"]*)"', new)
+if cm:
+    have = cm.group(1).split("|")
+    add = [n for n in need if n not in have]
+    if add:
+        new = new.replace(cm.group(0), 'android:configChanges="' + "|".join(have + add) + '"', 1)
+else:
+    new = new.replace("<activity", '<activity\n            android:configChanges="' + "|".join(need) + '"', 1)
+if new == tag:
+    print("MainActivity already supports picture in picture — skipping")
+else:
+    open(path, "w", encoding="utf-8").write(src.replace(tag, new, 1))
+    print("MainActivity supports picture in picture")
+PY
+
+if [ -n "$mainactivity" ]; then
+  python3 - "$mainactivity" <<'PY'
+import sys
+path = sys.argv[1]
+src = open(path, encoding="utf-8").read()
+if "PS4UploadPip" in src:
+    print("MainActivity.kt already exposes PS4UploadPip — skipping")
+    sys.exit(0)
+anchor = "    super.onWebViewCreate(webView)\n"
+if anchor not in src:
+    sys.exit("::error::onWebViewCreate not found in MainActivity.kt (step 3 must run first)")
+src = src.replace(anchor, anchor + '''    // Remote Play in picture in picture (step 15): the page says when a stream plays.
+    pipWebView = webView
+    webView.addJavascriptInterface(object {
+      @android.webkit.JavascriptInterface
+      fun setActive(active: Boolean, aspectW: Int, aspectH: Int) {
+        runOnUiThread { setPipActive(active, aspectW, aspectH) }
+      }
+      @android.webkit.JavascriptInterface
+      fun inPip(): Boolean = pipShown
+      @android.webkit.JavascriptInterface
+      fun supported(): Boolean = pipSupported()
+    }, "PS4UploadPip")
+''', 1)
+members = '''
+  // Remote Play in picture in picture (step 15 of android-postinit-patch.sh).
+  private var pipWebView: android.webkit.WebView? = null
+  // A stream plays (the page says so): leaving the app enters picture in picture.
+  @Volatile private var pipActive = false
+  // In picture in picture now; the page reads it through PS4UploadPip.inPip.
+  @Volatile private var pipShown = false
+  private var pipAspectW = 16
+  private var pipAspectH = 9
+
+  private fun pipSupported(): Boolean =
+    android.os.Build.VERSION.SDK_INT >= 26 &&
+      packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)
+
+  @androidx.annotation.RequiresApi(26)
+  private fun pipParams(): android.app.PictureInPictureParams {
+    // Android takes shapes between 1:2.39 and 2.39:1 only.
+    var w = if (pipAspectW > 0) pipAspectW else 16
+    var h = if (pipAspectH > 0) pipAspectH else 9
+    if (w * 100 > h * 239) { w = 239; h = 100 }
+    if (h * 100 > w * 239) { w = 100; h = 239 }
+    val b = android.app.PictureInPictureParams.Builder()
+      .setAspectRatio(android.util.Rational(w, h))
+    if (android.os.Build.VERSION.SDK_INT >= 31) {
+      // Android 12+: the home gesture shrinks a playing stream into the window by itself, with
+      // the system's animation; off again when nothing plays.
+      b.setAutoEnterEnabled(pipActive)
+    }
+    return b.build()
+  }
+
+  private fun setPipActive(active: Boolean, aspectW: Int, aspectH: Int) {
+    pipActive = active
+    pipAspectW = aspectW
+    pipAspectH = aspectH
+    if (android.os.Build.VERSION.SDK_INT < 26 || !pipSupported()) return
+    try {
+      setPictureInPictureParams(pipParams())
+    } catch (e: Exception) {
+      android.util.Log.w("PS4UploadPip", "picture-in-picture settings refused", e)
+    }
+    // The stream ended in the small window: the page says so for a moment, then the window goes
+    // (it would otherwise stay open showing the app's ordinary screens, tiny).
+    if (!active && isInPictureInPictureMode) {
+      window.decorView.postDelayed({
+        if (!pipActive && isInPictureInPictureMode) moveTaskToBack(true)
+      }, 2500L)
+    }
+  }
+
+  override fun onUserLeaveHint() {
+    super.onUserLeaveHint()
+    // Android 8 to 11: the home button or gesture while a stream plays (12+ enters by itself).
+    if (!pipActive || !pipSupported()) return
+    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O ||
+        android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) return
+    try {
+      enterPictureInPictureMode(pipParams())
+    } catch (e: Exception) {
+      android.util.Log.w("PS4UploadPip", "could not enter picture in picture", e)
+    }
+  }
+
+  override fun onPause() {
+    super.onPause()
+    // WryActivity paused the WebView; in picture in picture the picture is still on show.
+    if (isInPictureInPictureMode) pipWebView?.onResume()
+  }
+
+  override fun onPictureInPictureModeChanged(
+    isInPictureInPictureMode: Boolean,
+    newConfig: android.content.res.Configuration,
+  ) {
+    super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+    pipShown = isInPictureInPictureMode
+    val w = pipWebView ?: return
+    if (isInPictureInPictureMode) {
+      w.onResume()
+    } else if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
+      // Closed rather than expanded: the app is in the background now, paused as WryActivity
+      // leaves it there.
+      w.onPause()
+    }
+    w.evaluateJavascript(
+      "window.dispatchEvent(new CustomEvent('ps4upload-pip',{detail:{inPip:$isInPictureInPictureMode}}))", null)
+  }
+'''
+brace = src.index("{", src.index("class MainActivity"))
+src = src[:brace + 1] + members + src[brace + 1:]
+open(path, "w", encoding="utf-8").write(src)
+print("patched MainActivity.kt for Remote Play in picture in picture (PS4UploadPip)")
 PY
 fi
 

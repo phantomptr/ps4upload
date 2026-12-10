@@ -35,6 +35,7 @@ import { errorWords, useActivity } from "../state/activity";
 import { useInstallQueue } from "../state/installQueue";
 import { useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
+import { canBrowsePhone } from "../lib/androidStorage";
 import { takeOpenedPackages, useOpenedPackages } from "../layout/OpenedWithApp";
 
 const fieldClass =
@@ -184,7 +185,9 @@ function InstallView({ addr }: { addr: string }) {
               <Button variant="primary" size="lg" leftIcon={<FilePlus className="h-4 w-4" aria-hidden />} onClick={() => void pick()}>
                 {tr("install_pick")}
               </Button>
-              <p className="max-w-xl text-xs text-[var(--color-muted)]">{tr(isPhoneApp() ? "picked_copy_hint" : "install_drop_hint")}</p>
+              {!canBrowsePhone() && (
+                <p className="max-w-xl text-xs text-[var(--color-muted)]">{tr(isPhoneApp() ? "picked_copy_hint" : "install_drop_hint")}</p>
+              )}
             </>
           ) : (
             <>

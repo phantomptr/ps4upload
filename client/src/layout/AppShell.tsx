@@ -2,6 +2,7 @@ import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router";
 import { ChevronDown, ChevronLeft, ChevronRight, EyeOff, LayoutGrid, Pin, PinOff } from "lucide-react";
 import { useTr } from "../state/lang";
+import { PhoneFiles } from "../components/PhoneFiles";
 import { PickedFilesBar } from "../components/PickedFilesBar";
 import { Toaster } from "../components/Toaster";
 import { CommandPalette } from "../components/CommandPalette";
@@ -356,6 +357,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
         </main>
         <Toaster />
         <LiveAnnouncer />
+        <PhoneFiles />
         <DeviceDialogs />
       </div>
     );
@@ -384,6 +386,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
       <ShortcutsOverlay />
       <LiveAnnouncer />
       <PickedFilesBar />
+      <PhoneFiles />
       <WhatsNewOnLaunch />
       <UpdateFinishing />
       <PhoneNav />

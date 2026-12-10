@@ -33,6 +33,9 @@ PERMISSIONS = {
     "android.permission.CHANGE_WIFI_MULTICAST_STATE",
     "android.permission.WAKE_LOCK",
     "android.permission.REQUEST_INSTALL_PACKAGES",
+    # The phone's files, read where they are.
+    "android.permission.MANAGE_EXTERNAL_STORAGE",
+    "android.permission.READ_EXTERNAL_STORAGE",
 }
 # Declared in the manifest by name.
 NAMES = {
@@ -40,6 +43,7 @@ NAMES = {
     ".TransferService": "uploads go on in the background",
     ".UpdateInstallReceiver": "how an update ended",
     "android.intent.category.LEANBACK_LAUNCHER": "a TV's home screen lists the app",
+    "android.intent.action.SEND": "PS4Upload in other apps' share menus",
 }
 
 
@@ -60,6 +64,8 @@ def problems(tree: str) -> list[str]:
         out.append("no ps4upload:// link filter")
     if "android:windowSoftInputMode(" not in tree:
         out.append("no windowSoftInputMode: older Androids would not report the keyboard")
+    if not re.search(r"android:supportsPictureInPicture\([^)]*\)=(true|0x?f+)", tree):
+        out.append("no supportsPictureInPicture: Remote Play could not float")
     return out
 
 
@@ -92,6 +98,7 @@ def self_test() -> None:
         f"{a}allowBackup(0x01010280)=false",
         f'{a}scheme(0x01010027)="ps4upload" (Raw: "ps4upload")',
         f"{a}windowSoftInputMode(0x0101022b)=0x10",
+        f"{a}supportsPictureInPicture(0x010104f7)=true",
     ]
     good = "\n".join(lines)
     assert problems(good) == [], problems(good)
@@ -107,6 +114,9 @@ def self_test() -> None:
         ("WAKE_LOCK", "missing permission android.permission.WAKE_LOCK"),
         ("scheme(", "no ps4upload:// link filter"),
         ("windowSoftInputMode", "no windowSoftInputMode"),
+        ("supportsPictureInPicture", "no supportsPictureInPicture"),
+        ("MANAGE_EXTERNAL_STORAGE", "missing permission android.permission.MANAGE_EXTERNAL_STORAGE"),
+        ("action.SEND", "missing android.intent.action.SEND"),
         ("LEANBACK_LAUNCHER", "missing android.intent.category.LEANBACK_LAUNCHER"),
         ("networkSecurityConfig", "no networkSecurityConfig"),
         ("allowBackup", "allowBackup is not false"),
