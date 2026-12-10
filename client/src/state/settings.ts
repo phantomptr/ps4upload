@@ -33,6 +33,8 @@ export interface Settings {
   pinnedNav: string[];
   /** Put the PS4 in rest mode once its uploads and installs have all finished. */
   restAfterJobs: boolean;
+  /** Keep this device awake the whole time the app is open (jobs do it by themselves). */
+  keepAwake: boolean;
   /** For a few days after an update, Home says so and links to What's new. */
   whatsNewNotice: boolean;
 }
@@ -46,6 +48,7 @@ export const DEFAULT_SETTINGS: Settings = {
   hiddenNav: [],
   pinnedNav: [],
   restAfterJobs: false,
+  keepAwake: false,
   whatsNewNotice: true,
 };
 
@@ -103,6 +106,7 @@ export function parseSettings(raw: string | null): Settings {
     hiddenNav: cleanHidden(cleanNavList(o.hiddenNav)),
     pinnedNav: cleanPinned(cleanNavList(o.pinnedNav)),
     restAfterJobs: bool(o.restAfterJobs, DEFAULT_SETTINGS.restAfterJobs),
+    keepAwake: bool(o.keepAwake, DEFAULT_SETTINGS.keepAwake),
     whatsNewNotice: bool(o.whatsNewNotice, DEFAULT_SETTINGS.whatsNewNotice),
   };
 }

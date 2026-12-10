@@ -141,6 +141,12 @@ export async function track<T>(
 /** Entry id → the engine uploads it waits for. */
 const followed = new Map<string, string[]>();
 let polling = false;
+let wake: (() => void) | null = null;
+
+/** Looks at the followed uploads now instead of at the next turn. */
+export function pollActivityNow(): void {
+  wake?.();
+}
 
 /** Ends the entry when all of these engine uploads have ended (done when every one is done),
  *  with a Stop that cancels them. */
@@ -195,7 +201,13 @@ async function pollLoop(): Promise<void> {
           }
         }
       }
-      if (followed.size > 0) await new Promise((r) => setTimeout(r, POLL_MS));
+      if (followed.size > 0) {
+        await new Promise<void>((r) => {
+          wake = r;
+          setTimeout(r, POLL_MS);
+        });
+        wake = null;
+      }
     }
   } finally {
     polling = false;

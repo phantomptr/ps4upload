@@ -3849,6 +3849,21 @@ const de: Translations = {
   helper_already_body: "Auf dieser PS4 läuft schon Helfer {version}, derselbe wie in dieser App. Es gibt nichts zu senden.",
   mesh_first_seen: "Zuerst gesehen: {when}",
   mesh_ask_first_hint: "An: Ein neues Gerät wartet, bis du es auf einem Gerät erlaubst, das diese PS4 schon nutzt. Aus: Jedes Gerät in deinem Heimnetz kommt herein. Bereits gelistete Geräte funktionieren in beiden Fällen weiter.",
+  // Keeping awake and working in the background
+  bg_uploading: "{name} wird hochgeladen",
+  bg_installing: "{name} wird installiert",
+  bg_working: "{name} wird verarbeitet",
+  bg_busy: "PS4Upload arbeitet",
+  bg_jobs_running: "{n} Aufträge laufen",
+  bg_progress_of: "{done} von {total}",
+  bg_channel_progress: "Laufende Übertragungen",
+  keep_awake: "Wach halten",
+  keep_awake_on: "Dieses Gerät wach halten, solange PS4Upload geöffnet ist",
+  keep_awake_hint: "Uploads, Downloads und Installationen halten dieses Gerät bereits automatisch wach. Schalte dies ein, um den Ruhezustand auch dann zu verhindern, wenn die App geöffnet, aber untätig ist.",
+  keep_awake_unsupported: "Auf diesem Betriebssystem noch nicht unterstützt.",
+  keep_awake_mobile: "Bildschirm an lassen",
+  keep_awake_on_mobile: "Bildschirm anlassen, während PS4Upload im Vordergrund ist",
+  keep_awake_hint_mobile: "Verhindert, dass das Display dimmt und sperrt, solange die App sichtbar ist — nützlich bei langen Uploads. Wird automatisch freigegeben, wenn du die App wechselst oder den Bildschirm ausschaltest.",
 };
 
 export default de;

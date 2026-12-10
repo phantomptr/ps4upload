@@ -3849,6 +3849,21 @@ const zhCN: Translations = {
   helper_already_body: "这台 PS4 已在运行助手 {version}，与本应用自带的相同，无需发送。",
   mesh_first_seen: "首次出现：{when}",
   mesh_ask_first_hint: "开启：新设备会一直等待，直到你在已经使用这台 PS4 的设备上允许它。关闭：家庭网络中的任何设备都能加入。已在列表中的设备无论如何都能继续使用。",
+  // Keeping awake and working in the background
+  bg_uploading: "正在上传 {name}",
+  bg_installing: "正在安装 {name}",
+  bg_working: "正在处理 {name}",
+  bg_busy: "PS4Upload 正在工作",
+  bg_jobs_running: "{n} 个任务进行中",
+  bg_progress_of: "{done} / {total}",
+  bg_channel_progress: "进行中的传输",
+  keep_awake: "保持唤醒",
+  keep_awake_on: "PS4Upload 打开时保持此设备唤醒",
+  keep_awake_hint: "上传、下载和安装时已会自动保持此设备唤醒。开启此项后，应用打开但空闲时也会阻止休眠。",
+  keep_awake_unsupported: "此操作系统暂不支持。",
+  keep_awake_mobile: "保持屏幕常亮",
+  keep_awake_on_mobile: "PS4Upload 在前台时保持屏幕常亮",
+  keep_awake_hint_mobile: "应用可见时阻止屏幕变暗和锁定 — 在长时间上传期间很有用。切换到其他应用或关闭屏幕时会自动释放。",
 };
 
 export default zhCN;

@@ -3849,6 +3849,21 @@ const vi: Translations = {
   helper_already_body: "PS4 này đã chạy trình hỗ trợ {version}, giống bản của ứng dụng này. Không có gì cần gửi.",
   mesh_first_seen: "Thấy lần đầu: {when}",
   mesh_ask_first_hint: "Bật: thiết bị mới phải chờ đến khi bạn cho phép trên một thiết bị đang dùng PS4 này. Tắt: mọi thiết bị trong mạng nhà đều vào được. Các thiết bị đã có trong danh sách vẫn dùng được trong cả hai trường hợp.",
+  // Keeping awake and working in the background
+  bg_uploading: "Đang tải lên {name}",
+  bg_installing: "Đang cài đặt {name}",
+  bg_working: "Đang xử lý {name}",
+  bg_busy: "PS4Upload đang làm việc",
+  bg_jobs_running: "{n} tác vụ đang chạy",
+  bg_progress_of: "{done} / {total}",
+  bg_channel_progress: "Đang truyền",
+  keep_awake: "Giữ máy luôn thức",
+  keep_awake_on: "Giữ thiết bị này luôn thức khi PS4Upload đang mở",
+  keep_awake_hint: "Tải lên, tải xuống và cài đặt đã tự động giữ thiết bị này luôn thức. Bật tùy chọn này để chặn ngủ cả khi ứng dụng đang mở nhưng không hoạt động.",
+  keep_awake_unsupported: "Chưa được hỗ trợ trên hệ điều hành này.",
+  keep_awake_mobile: "Giữ màn hình sáng",
+  keep_awake_on_mobile: "Giữ màn hình sáng khi PS4Upload đang ở nền trước",
+  keep_awake_hint_mobile: "Ngăn màn hình mờ đi và khóa khi ứng dụng đang hiển thị — hữu ích trong các lần tải lên dài. Tự động nhả khi bạn chuyển ứng dụng hoặc tắt màn hình.",
 };
 
 export default vi;

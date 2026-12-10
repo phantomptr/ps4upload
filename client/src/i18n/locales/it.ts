@@ -3849,6 +3849,21 @@ const it: Translations = {
   helper_already_body: "Su questa PS4 è già attivo l'assistente {version}, lo stesso di questa app. Non c'è nulla da inviare.",
   mesh_first_seen: "Visto per la prima volta: {when}",
   mesh_ask_first_hint: "Attivo: un nuovo dispositivo attende che tu lo consenta su un dispositivo che usa già questa PS4. Disattivo: entra qualsiasi dispositivo della rete domestica. I dispositivi già in elenco continuano a funzionare in entrambi i casi.",
+  // Keeping awake and working in the background
+  bg_uploading: "Caricamento di {name}",
+  bg_installing: "Installazione di {name}",
+  bg_working: "Elaborazione di {name}",
+  bg_busy: "PS4Upload sta lavorando",
+  bg_jobs_running: "{n} attività in corso",
+  bg_progress_of: "{done} di {total}",
+  bg_channel_progress: "Trasferimenti in corso",
+  keep_awake: "Mantieni attivo",
+  keep_awake_on: "Mantieni attivo questo dispositivo finché PS4Upload è aperto",
+  keep_awake_hint: "Upload, download e installazioni mantengono già attivo questo dispositivo automaticamente. Attiva questa opzione per bloccare la sospensione anche quando l'app è aperta ma inattiva.",
+  keep_awake_unsupported: "Non ancora supportato su questo sistema operativo.",
+  keep_awake_mobile: "Mantieni lo schermo acceso",
+  keep_awake_on_mobile: "Mantieni lo schermo acceso mentre PS4Upload è in primo piano",
+  keep_awake_hint_mobile: "Impedisce al display di attenuarsi e bloccarsi mentre l'app è visibile — utile durante i caricamenti lunghi. Rilasciato automaticamente quando passi a un'altra app o spegni lo schermo.",
 };
 
 export default it;

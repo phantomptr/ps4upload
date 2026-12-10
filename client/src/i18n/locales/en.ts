@@ -3856,6 +3856,21 @@ const en: Translations = {
   helper_already_body: "This PS4 already runs helper {version}, the same as this app's. There is nothing to send.",
   mesh_first_seen: "First seen: {when}",
   mesh_ask_first_hint: "On: a new device waits until you allow it on a device that already uses this PS4. Off: any device on your home network gets in. Devices already listed keep working either way.",
+  // Keeping awake and working in the background
+  bg_uploading: "Uploading {name}",
+  bg_installing: "Installing {name}",
+  bg_working: "Working on {name}",
+  bg_busy: "PS4Upload is working",
+  bg_jobs_running: "{n} jobs running",
+  bg_progress_of: "{done} of {total}",
+  bg_channel_progress: "Transfers in progress",
+  keep_awake: "Keep Awake",
+  keep_awake_on: "Keep this device awake while PS4Upload is open",
+  keep_awake_hint: "Uploads, downloads, and installs already keep this device awake automatically. Turn this on to also block sleep while the app is open but idle.",
+  keep_awake_unsupported: "Not supported on this OS yet.",
+  keep_awake_mobile: "Keep screen on",
+  keep_awake_on_mobile: "Keep the screen on while PS4Upload is in the foreground",
+  keep_awake_hint_mobile: "Stops the display from dimming and locking while the app is visible — useful during long uploads. Released automatically when you switch apps or turn the screen off.",
 };
 
 export default en;

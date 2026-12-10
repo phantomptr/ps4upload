@@ -3849,6 +3849,21 @@ const zhTW: Translations = {
   helper_already_body: "這台 PS4 已在執行小幫手 {version}，與這個應用程式附的相同，不需要傳送。",
   mesh_first_seen: "首次出現：{when}",
   mesh_ask_first_hint: "開啟：新裝置會一直等待，直到你在已經使用這台 PS4 的裝置上允許它。關閉：家用網路中的任何裝置都能加入。已在清單中的裝置無論如何都能繼續使用。",
+  // Keeping awake and working in the background
+  bg_uploading: "正在上傳 {name}",
+  bg_installing: "正在安裝 {name}",
+  bg_working: "正在處理 {name}",
+  bg_busy: "PS4Upload 正在工作",
+  bg_jobs_running: "{n} 個工作進行中",
+  bg_progress_of: "{done} / {total}",
+  bg_channel_progress: "進行中的傳輸",
+  keep_awake: "保持喚醒",
+  keep_awake_on: "PS4Upload 開啟時讓此裝置保持喚醒",
+  keep_awake_hint: "上傳、下載和安裝時已會自動讓此裝置保持喚醒。開啟此項後，應用程式開啟但閒置時也會阻止休眠。",
+  keep_awake_unsupported: "此作業系統暫不支援。",
+  keep_awake_mobile: "保持螢幕開啟",
+  keep_awake_on_mobile: "PS4Upload 在前景時保持螢幕開啟",
+  keep_awake_hint_mobile: "在應用程式顯示期間防止螢幕變暗和鎖定 — 適用於長時間上傳。切換到其他應用程式或關閉螢幕時會自動解除。",
 };
 
 export default zhTW;

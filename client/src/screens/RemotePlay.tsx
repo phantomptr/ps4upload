@@ -18,6 +18,7 @@ import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { OverflowMenu } from "../components/OverflowMenu";
 import { SegmentedControl } from "../components/SegmentedControl";
 import { pairedStep, RpSetupCard, setupDone, useSetup } from "../components/RpSetup";
+import { setPadForwardReason } from "../lib/androidPadBridge";
 import { logAction } from "../lib/appLog";
 import { saveBinaryFile } from "../lib/desktop";
 import { remotePlayErrorText, rpEndReason } from "../lib/errorText";
@@ -28,6 +29,7 @@ import { RpStream, canDecodeVideo } from "../lib/rpStream";
 import type { KeyAction, PadState } from "../lib/rpPad";
 import { loadKeymap, saveKeymap } from "../lib/rpKeymap";
 import { ClipRecorder, MAX_CLIP_MS, canRecordClips, clipClock, clipName } from "../lib/rpClip";
+import { holdAwake } from "../lib/holdAwake";
 import { pressesPad, touchAt } from "../lib/rpTouch";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { canUseMic } from "../lib/rpMic";
@@ -808,6 +810,17 @@ function StreamView({
   useEffect(() => {
     stream.current?.pauseInput("settings", settingsOpen);
   }, [settingsOpen]);
+
+  // While a stream is on: the device stays awake, and on Android a controller's ○ and PS buttons
+  // are the game's, not Back and Home.
+  useEffect(() => {
+    holdAwake("remote-play", true);
+    setPadForwardReason("remote-play", true);
+    return () => {
+      holdAwake("remote-play", false);
+      setPadForwardReason("remote-play", false);
+    };
+  }, []);
 
   // TV mode: the stream takes the screen and the remote's keys from the start.
   useEffect(() => {

@@ -3849,6 +3849,21 @@ const hi: Translations = {
   helper_already_body: "इस PS4 पर हेल्पर {version} पहले से चल रहा है, जो इस ऐप वाला ही है। भेजने के लिए कुछ नहीं है।",
   mesh_first_seen: "पहली बार दिखा: {when}",
   mesh_ask_first_hint: "चालू: नया डिवाइस तब तक इंतज़ार करता है जब तक आप इस PS4 को पहले से इस्तेमाल करने वाले किसी डिवाइस पर अनुमति न दें। बंद: आपके होम नेटवर्क का कोई भी डिवाइस आ जाता है। सूची में पहले से मौजूद डिवाइस दोनों हालात में काम करते रहते हैं।",
+  // Keeping awake and working in the background
+  bg_uploading: "{name} अपलोड हो रहा है",
+  bg_installing: "{name} इंस्टॉल हो रहा है",
+  bg_working: "{name} पर काम चल रहा है",
+  bg_busy: "PS4Upload काम कर रहा है",
+  bg_jobs_running: "{n} काम चल रहे हैं",
+  bg_progress_of: "{total} में से {done}",
+  bg_channel_progress: "चल रहे ट्रांसफ़र",
+  keep_awake: "जागृत रखें",
+  keep_awake_on: "PS4Upload खुला रहने तक इस डिवाइस को जगाए रखें",
+  keep_awake_hint: "अपलोड, डाउनलोड और इंस्टॉल पहले से ही इस डिवाइस को अपने-आप जगाए रखते हैं। इसे चालू करें ताकि ऐप खुला लेकिन निष्क्रिय होने पर भी स्लीप रुका रहे।",
+  keep_awake_unsupported: "इस OS पर अभी समर्थित नहीं।",
+  keep_awake_mobile: "स्क्रीन चालू रखें",
+  keep_awake_on_mobile: "PS4Upload के अग्रभूमि में रहते स्क्रीन चालू रखें",
+  keep_awake_hint_mobile: "ऐप दिखते समय डिस्प्ले को मद्धम और लॉक होने से रोकता है — लंबे अपलोड के दौरान उपयोगी। ऐप बदलने या स्क्रीन बंद करने पर अपने आप छूट जाता है।",
 };
 
 export default hi;

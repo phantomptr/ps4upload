@@ -8,6 +8,8 @@ import "./lib/appLog";
 import "./state/settings";
 // Package builds still running from before a reload are followed in Activity again.
 import "./state/packageBuilds";
+// Android's status and navigation bars and the keyboard, for the layout to keep clear of.
+import "./lib/androidInsets";
 // Motion, contrast, transparency and the reading font, also before the first paint.
 import "./state/accessibility";
 // Rest mode after the uploads and installs finish, when Settings asks for it.
@@ -15,6 +17,10 @@ import "./state/restAfterJobs";
 // A system notification when a job ends while the app is in the background.
 import "./state/systemNotify";
 import { startInstallQueue } from "./state/installQueue";
+import { startKeepAwake } from "./state/keepAwake";
+import { installNativePad } from "./lib/nativePad";
+import { installPadTouch } from "./lib/androidPadTouch";
+import { installKeyboardScroll } from "./lib/keyboardScroll";
 import { startNotificationFeeds } from "./state/notificationFeeds";
 import { startEngineTimersWatch } from "./state/engineTimers";
 import { startMinionActivityWatch } from "./state/minionActivity";
@@ -25,6 +31,8 @@ import "./index.css";
 
 // The bell's notifications: jobs that ended, a newer version, a helper that does not match.
 startNotificationFeeds();
+// This device stays awake, and on Android the app keeps going in the background, while a job runs.
+startKeepAwake();
 // The install list is the engine's queue: read it while the app runs.
 startInstallQueue();
 // What the engine does by itself (automatic save backups) goes into Activity.
@@ -35,6 +43,11 @@ startMinionActivityWatch();
 installTvNav();
 // A stray right-click Reload or Ctrl/Cmd+R doesn't take running work off the screen (desktop app).
 installAccidentalReloadGuard();
+// A controller the Android app reads itself, and its touchpad.
+installNativePad();
+installPadTouch();
+// A phone's keyboard never covers the field being typed in.
+installKeyboardScroll();
 // Android's Back closes an open dialog or menu before it changes the screen.
 installSystemBack();
 

@@ -3849,6 +3849,21 @@ const ja: Translations = {
   helper_already_body: "この PS4 では、このアプリと同じヘルパー {version} がすでに動いています。送信するものはありません。",
   mesh_first_seen: "最初の接続：{when}",
   mesh_ask_first_hint: "オン：新しいデバイスは、この PS4 をすでに使っているデバイスで許可されるまで待ちます。オフ：ホームネットワーク上のどのデバイスも接続できます。一覧にあるデバイスはどちらの場合も使えます。",
+  // Keeping awake and working in the background
+  bg_uploading: "{name} をアップロード中",
+  bg_installing: "{name} をインストール中",
+  bg_working: "{name} を処理中",
+  bg_busy: "PS4Upload が作業中です",
+  bg_jobs_running: "{n} 件のジョブを実行中",
+  bg_progress_of: "{done} / {total}",
+  bg_channel_progress: "進行中の転送",
+  keep_awake: "スリープ防止",
+  keep_awake_on: "PS4Upload を開いている間、このデバイスをスリープさせない",
+  keep_awake_hint: "アップロード、ダウンロード、インストール中は、すでに自動でこのデバイスのスリープを防いでいます。これをオンにすると、アプリを開いたまま何もしていない間もスリープを防ぎます。",
+  keep_awake_unsupported: "このOSではまだサポートされていません。",
+  keep_awake_mobile: "画面をオンのまま保つ",
+  keep_awake_on_mobile: "PS4Upload がフォアグラウンドの間、画面をオンのまま保つ",
+  keep_awake_hint_mobile: "アプリが表示されている間、画面が暗くなったりロックされたりするのを防ぎます — 長時間のアップロードに便利です。アプリを切り替えたり画面を消したりすると自動的に解除されます。",
 };
 
 export default ja;

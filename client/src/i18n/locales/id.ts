@@ -3849,6 +3849,21 @@ const id: Translations = {
   helper_already_body: "PS4 ini sudah menjalankan helper {version}, sama dengan milik aplikasi ini. Tidak ada yang perlu dikirim.",
   mesh_first_seen: "Pertama terlihat: {when}",
   mesh_ask_first_hint: "Nyala: perangkat baru menunggu sampai kamu mengizinkannya di perangkat yang sudah memakai PS4 ini. Mati: perangkat apa pun di jaringan rumahmu bisa masuk. Perangkat yang sudah ada di daftar tetap berfungsi.",
+  // Keeping awake and working in the background
+  bg_uploading: "Mengunggah {name}",
+  bg_installing: "Memasang {name}",
+  bg_working: "Memproses {name}",
+  bg_busy: "PS4Upload sedang bekerja",
+  bg_jobs_running: "{n} tugas berjalan",
+  bg_progress_of: "{done} dari {total}",
+  bg_channel_progress: "Transfer berjalan",
+  keep_awake: "Jaga tetap aktif",
+  keep_awake_on: "Jaga perangkat ini tetap aktif selama PS4Upload terbuka",
+  keep_awake_hint: "Unggahan, unduhan, dan pemasangan sudah otomatis menjaga perangkat ini tetap aktif. Aktifkan ini untuk juga mencegah mode tidur saat aplikasi terbuka tetapi tidak digunakan.",
+  keep_awake_unsupported: "Belum didukung di OS ini.",
+  keep_awake_mobile: "Jaga layar tetap menyala",
+  keep_awake_on_mobile: "Jaga layar menyala saat PS4Upload berada di latar depan",
+  keep_awake_hint_mobile: "Mencegah layar meredup dan terkunci selama aplikasi terlihat — berguna saat unggahan panjang. Dilepas otomatis ketika Anda berpindah aplikasi atau mematikan layar.",
 };
 
 export default id;

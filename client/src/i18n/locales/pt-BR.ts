@@ -3849,6 +3849,21 @@ const ptBR: Translations = {
   helper_already_body: "Este PS4 já está rodando o assistente {version}, o mesmo deste app. Não há nada para enviar.",
   mesh_first_seen: "Visto pela primeira vez: {when}",
   mesh_ask_first_hint: "Ligado: um novo dispositivo espera você permitir em um dispositivo que já usa este PS4. Desligado: qualquer dispositivo da sua rede doméstica entra. Os dispositivos já listados continuam funcionando nos dois casos.",
+  // Keeping awake and working in the background
+  bg_uploading: "Enviando {name}",
+  bg_installing: "Instalando {name}",
+  bg_working: "Processando {name}",
+  bg_busy: "O PS4Upload está trabalhando",
+  bg_jobs_running: "{n} tarefas em andamento",
+  bg_progress_of: "{done} de {total}",
+  bg_channel_progress: "Transferências em andamento",
+  keep_awake: "Manter acordado",
+  keep_awake_on: "Manter este dispositivo acordado enquanto o PS4Upload estiver aberto",
+  keep_awake_hint: "Uploads, downloads e instalações já mantêm este dispositivo acordado automaticamente. Ative isto para também bloquear a suspensão enquanto o app estiver aberto, mas ocioso.",
+  keep_awake_unsupported: "Ainda não suportado neste SO.",
+  keep_awake_mobile: "Manter a tela ligada",
+  keep_awake_on_mobile: "Manter a tela ligada enquanto o PS4Upload está em primeiro plano",
+  keep_awake_hint_mobile: "Impede que a tela escureça e bloqueie enquanto o app está visível — útil durante uploads longos. Liberado automaticamente quando você troca de app ou desliga a tela.",
 };
 
 export default ptBR;

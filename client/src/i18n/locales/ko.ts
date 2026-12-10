@@ -3849,6 +3849,21 @@ const ko: Translations = {
   helper_already_body: "이 PS4에서는 이 앱과 같은 헬퍼 {version}이(가) 이미 실행 중입니다. 보낼 것이 없습니다.",
   mesh_first_seen: "처음 연결: {when}",
   mesh_ask_first_hint: "켬: 새 기기는 이 PS4를 이미 쓰는 기기에서 허용할 때까지 기다립니다. 끔: 홈 네트워크의 모든 기기가 들어옵니다. 이미 목록에 있는 기기는 어느 쪽이든 계속 작동합니다.",
+  // Keeping awake and working in the background
+  bg_uploading: "{name} 업로드 중",
+  bg_installing: "{name} 설치 중",
+  bg_working: "{name} 처리 중",
+  bg_busy: "PS4Upload이 작업 중입니다",
+  bg_jobs_running: "작업 {n}개 진행 중",
+  bg_progress_of: "{done} / {total}",
+  bg_channel_progress: "진행 중인 전송",
+  keep_awake: "화면 유지",
+  keep_awake_on: "PS4Upload가 열려 있는 동안 이 기기를 절전 모드로 전환하지 않음",
+  keep_awake_hint: "업로드, 다운로드, 설치 중에는 이미 이 기기가 자동으로 절전 모드에 들어가지 않습니다. 앱이 열려 있지만 유휴 상태일 때도 절전을 막으려면 켜세요.",
+  keep_awake_unsupported: "이 OS에서는 아직 지원되지 않습니다.",
+  keep_awake_mobile: "화면 켜짐 유지",
+  keep_awake_on_mobile: "PS4Upload가 화면에 표시되는 동안 화면 켜짐 유지",
+  keep_awake_hint_mobile: "앱이 표시되는 동안 화면이 어두워지거나 잠기지 않게 합니다 — 긴 업로드에 유용합니다. 다른 앱으로 전환하거나 화면을 끄면 자동으로 해제됩니다.",
 };
 
 export default ko;

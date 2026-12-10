@@ -3849,6 +3849,21 @@ const tr: Translations = {
   helper_already_body: "Bu PS4'te zaten yardımcı {version} çalışıyor, bu uygulamadakiyle aynı. Gönderilecek bir şey yok.",
   mesh_first_seen: "İlk görülme: {when}",
   mesh_ask_first_hint: "Açık: yeni cihaz, bu PS4'ü zaten kullanan bir cihazda izin verene kadar bekler. Kapalı: ev ağındaki her cihaz girer. Listedeki cihazlar her iki durumda da çalışmaya devam eder.",
+  // Keeping awake and working in the background
+  bg_uploading: "{name} yükleniyor",
+  bg_installing: "{name} kuruluyor",
+  bg_working: "{name} işleniyor",
+  bg_busy: "PS4Upload çalışıyor",
+  bg_jobs_running: "{n} iş çalışıyor",
+  bg_progress_of: "{done} / {total}",
+  bg_channel_progress: "Süren aktarımlar",
+  keep_awake: "Uyanık tut",
+  keep_awake_on: "PS4Upload açıkken bu cihazı uyanık tut",
+  keep_awake_hint: "Yüklemeler, indirmeler ve kurulumlar bu cihazı zaten otomatik olarak uyanık tutar. Uygulama açık ama boştayken de uykuyu engellemek için bunu açın.",
+  keep_awake_unsupported: "Bu işletim sisteminde henüz desteklenmiyor.",
+  keep_awake_mobile: "Ekranı açık tut",
+  keep_awake_on_mobile: "PS4Upload ön plandayken ekranı açık tut",
+  keep_awake_hint_mobile: "Uygulama görünürken ekranın kararmasını ve kilitlenmesini engeller — uzun yüklemeler sırasında kullanışlıdır. Uygulama değiştirdiğinizde veya ekranı kapattığınızda otomatik olarak bırakılır.",
 };
 
 export default tr;

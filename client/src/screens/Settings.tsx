@@ -12,6 +12,7 @@ import { ExperimentalSettings } from "../components/settings/ExperimentalSetting
 import { MinionSettings } from "../components/settings/MinionSettings";
 import { SidebarSettings } from "../components/settings/SidebarSettings";
 import { TvModeSettings } from "../components/settings/TvModeSettings";
+import { KeepAwakeSettings } from "../components/settings/KeepAwakeSettings";
 import { TraySettings } from "../components/settings/TraySettings";
 import { SchedulesCard } from "../components/SchedulesCard";
 import { t } from "../i18n";
@@ -137,6 +138,13 @@ function useEntries(): Entry[] {
       titleKey: "notifications_title",
       words: ["toast", "notification", "message", "bell", "keep", "days"],
       node: <NotificationsCard />,
+    },
+    {
+      id: "awake",
+      tab: "messages",
+      titleKey: "keep_awake",
+      words: ["awake", "sleep", "screen"],
+      node: <KeepAwakeSettings />,
     },
     ...(desktop
       ? [{ id: "tray", tab: "messages" as const, titleKey: "tray_title", words: ["tray", "menu bar", "close", "window"], node: <TraySettings /> }]

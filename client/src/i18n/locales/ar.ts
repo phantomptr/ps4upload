@@ -3849,6 +3849,21 @@ const ar: Translations = {
   helper_already_body: "يعمل على جهاز PS4 هذا المساعد {version} بالفعل، وهو نفسه الموجود في هذا التطبيق. لا حاجة إلى إرسال شيء.",
   mesh_first_seen: "أول ظهور: {when}",
   mesh_ask_first_hint: "عند التشغيل: ينتظر الجهاز الجديد حتى تسمح له من جهاز يستخدم PS4 هذا بالفعل. عند الإيقاف: يدخل أي جهاز على شبكتك المنزلية. الأجهزة المدرجة بالفعل تستمر في العمل في الحالتين.",
+  // Keeping awake and working in the background
+  bg_uploading: "جارٍ رفع {name}",
+  bg_installing: "جارٍ تثبيت {name}",
+  bg_working: "جارٍ معالجة {name}",
+  bg_busy: "يعمل PS4Upload الآن",
+  bg_jobs_running: "{n} مهام قيد التشغيل",
+  bg_progress_of: "{done} من {total}",
+  bg_channel_progress: "عمليات نقل جارية",
+  keep_awake: "إبقاء الجهاز مستيقظًا",
+  keep_awake_on: "أبقِ هذا الجهاز مستيقظًا ما دام PS4Upload مفتوحًا",
+  keep_awake_hint: "عمليات الرفع والتنزيل والتثبيت تُبقي هذا الجهاز مستيقظًا تلقائيًا بالفعل. فعّل هذا لمنع السكون أيضًا عندما يكون التطبيق مفتوحًا لكنه خامل.",
+  keep_awake_unsupported: "غير مدعوم على هذا النظام بعد.",
+  keep_awake_mobile: "تشغيل الشاشة",
+  keep_awake_on_mobile: "استمر في تشغيل الشاشة أثناء وجود PS4Upload في المقدمة",
+  keep_awake_hint_mobile: "يوقف الشاشة عن التعتيم والقفل أثناء ظهور التطبيق — وهو مفيد أثناء التحميلات الطويلة. يتم إصدارها تلقائيًا عند تبديل التطبيقات أو إيقاف تشغيل الشاشة.",
 };
 
 export default ar;

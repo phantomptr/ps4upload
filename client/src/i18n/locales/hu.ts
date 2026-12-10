@@ -3849,6 +3849,21 @@ const hu: Translations = {
   helper_already_body: "Ezen a PS4-en már a {version} verziójú segéd fut, ugyanaz, mint ebben az alkalmazásban. Nincs mit elküldeni.",
   mesh_first_seen: "Először látva: {when}",
   mesh_ask_first_hint: "Be: az új eszköz addig vár, amíg nem engedélyezed egy olyan eszközön, amely már használja ezt a PS4-et. Ki: az otthoni hálózat bármely eszköze bejut. A már listán lévő eszközök mindkét esetben működnek.",
+  // Keeping awake and working in the background
+  bg_uploading: "{name} feltöltése",
+  bg_installing: "{name} telepítése",
+  bg_working: "{name} feldolgozása",
+  bg_busy: "A PS4Upload dolgozik",
+  bg_jobs_running: "{n} feladat fut",
+  bg_progress_of: "{done} / {total}",
+  bg_channel_progress: "Folyamatban lévő átvitelek",
+  keep_awake: "Ébren tartás",
+  keep_awake_on: "Ez az eszköz maradjon ébren, amíg a PS4Upload nyitva van",
+  keep_awake_hint: "A feltöltések, letöltések és telepítések automatikusan ébren tartják ezt az eszközt. Kapcsold be ezt is, hogy megnyitott, de tétlen app mellett is blokkolja az alvást.",
+  keep_awake_unsupported: "Ezen az OS-en még nem támogatott.",
+  keep_awake_mobile: "Képernyő ébren tartása",
+  keep_awake_on_mobile: "Tartsd ébren a képernyőt, amíg a PS4Upload előtérben van",
+  keep_awake_hint_mobile: "Megakadályozza, hogy a kijelző elhalványuljon vagy lezáródjon, amíg az alkalmazás látható — hasznos hosszú feltöltéseknél. Automatikusan felszabadul, ha másik appra váltasz vagy kikapcsolod a képernyőt.",
 };
 
 export default hu;
