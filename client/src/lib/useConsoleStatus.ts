@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   EngineError,
   getConsoleStatus,
@@ -7,6 +7,8 @@ import {
   type Volume,
 } from "../api/engine";
 import { explainError, type PlainError } from "./errorText";
+import { isBlind, useConsoleRuntime } from "../state/consoleStatus";
+import { UP_MISS_DELAYS_MS, UP_MISS_THRESHOLD } from "./statusSchedule";
 import { compareVersions } from "./version";
 
 export type StatusState =
@@ -36,8 +38,9 @@ export function helperState(
   const up = s.state === "done" && s.status.helperUp;
   const version = s.state === "done" ? s.status.helperVersion : undefined;
   const needsPairing = up && s.state === "done" && s.status.paired === false;
+  // One that has not let this device in is never offered a send: pairing comes first.
   const old =
-    up && !!version && !!engineVersion && (compareVersions(version, engineVersion) ?? 0) < 0;
+    up && !needsPairing && !!version && !!engineVersion && (compareVersions(version, engineVersion) ?? 0) < 0;
   return { up, needsPairing, old, version };
 }
 
@@ -67,15 +70,30 @@ export function useConsoleStatus(
   const [volumes, setVolumes] = useState<Volume[] | null>(null);
   // A slow reply for the previous console (or an older request) must not land on this one.
   const [latest] = useState(latestOnly);
+  // Failed checks in a row since the helper last answered: one miss is not "down".
+  const miss = useRef<{ n: number; up: boolean; timer?: ReturnType<typeof setTimeout> }>({ n: 0, up: false });
+  const readRef = useRef<(quiet: boolean) => Promise<void>>(async () => {});
 
   const read = useCallback(
     async (quiet: boolean) => {
       if (!addr) return;
       const current = latest.begin();
+      /** Counts a miss; true while it is not believed yet (it is checked again in seconds). */
+      const missed = (): boolean => {
+        const m = miss.current;
+        m.n += 1;
+        if (!m.up || m.n >= UP_MISS_THRESHOLD) return false;
+        clearTimeout(m.timer);
+        m.timer = setTimeout(() => void readRef.current(true), UP_MISS_DELAYS_MS[m.n - 1]);
+        return true;
+      };
       if (!quiet) setStatus({ state: "checking" });
       try {
         const s = await getConsoleStatus(addr, { quiet });
         if (!current()) return;
+        if (!s.helperUp && quiet && missed()) return;
+        if (s.helperUp) miss.current = { n: 0, up: true };
+        else miss.current.up = false;
         setStatus({ state: "done", status: s });
         if (s.helperUp && s.paired !== false) {
           getVolumes(addr, { quiet }).then(
@@ -91,15 +109,23 @@ export function useConsoleStatus(
         }
       } catch (e) {
         if (!current()) return;
+        // The engine itself did not answer: that says nothing about the PS4 (and the shell
+        // says the engine is down).
+        if (quiet && ((isBlind(e) && miss.current.up) || missed())) return;
+        miss.current.up = false;
         setVolumes(null);
         setStatus({ state: "error", error: statusError(e) });
       }
     },
     [addr, latest],
   );
+  useEffect(() => {
+    readRef.current = read;
+  }, [read]);
 
   useEffect(() => {
     latest.drop();
+    miss.current = { n: 0, up: false };
     setStatus({ state: "checking" });
     setVolumes(null);
     if (!addr) return;
@@ -111,9 +137,19 @@ export function useConsoleStatus(
     return () => {
       stopped = true;
       clearInterval(timer);
+      clearTimeout(miss.current.timer);
       latest.drop();
     };
   }, [addr, everyMs, read, latest]);
+
+  // The shell saw the helper come, go, or let this device in: show it here too, now.
+  const { light } = useConsoleRuntime(addr);
+  const lastLight = useRef(light);
+  useEffect(() => {
+    const before = lastLight.current;
+    lastLight.current = light;
+    if (before !== light && before !== "unknown") void read(true);
+  }, [light, read]);
 
   const refresh = useCallback(() => read(false), [read]);
   return { status, volumes, refresh };
