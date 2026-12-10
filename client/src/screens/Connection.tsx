@@ -1,40 +1,39 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import clsx from "clsx";
 import { Link } from "react-router";
-import { HardDrive, KeyRound, Loader2, Pencil, Plus, RefreshCw, Search, Send, Trash2, Usb, Wand2, X, PackageX } from "lucide-react";
+import { HardDrive, Loader2, Pencil, Plus, RefreshCw, Send, Trash2, Usb, Wand2, X, PackageX } from "lucide-react";
 import {
-  discoverConsoles,
   EngineError,
   getConsoleStatus,
   getVolumes,
   modelNameKey,
-  pairConsole,
   removeHelperFromPs4,
-  sendHelper,
   storageSummary,
   type ConsoleStatus,
-  type FoundConsole,
   type Volume,
 } from "../api/engine";
 import { Badge, Button, useConfirm } from "../components";
 import { NexhenLine } from "../components/NexhenLine";
 import { Card, PageHeader, StatusDot } from "../components/Card";
 import { ConsoleNameEditor } from "../components/ConsoleNameEditor";
+import { DevicesSection } from "../components/DevicesSection";
+import { FindButton, FoundConsoles } from "../components/FoundConsoles";
+import { PairButton } from "../components/PairingDialog";
 import { StopHelperButton } from "../components/StopHelper";
 import { logAction } from "../lib/appLog";
-import { track } from "../state/activity";
 import { checkConsoleAddress } from "../lib/consoleAddress";
 import { errorText, explainError, helperSendError, type PlainError } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
-import { rememberHostIds } from "../lib/movedConsole";
-import { isPhoneApp } from "../lib/pickedFiles";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { compareVersions } from "../lib/version";
 import { useEngineVersion } from "../lib/useEngineVersion";
 import { tempsText, useTemps } from "../lib/useTemps";
 import { useConsolesStore, type SavedConsole } from "../state/consoles";
+import { useConsoleRuntime, lightFor } from "../state/consoleStatus";
+import { useAutoScan } from "../state/discover";
+import { sendHelperTo } from "../state/helperSend";
 import { useTr } from "../state/lang";
-import { usePayloadsStore } from "../lib/payloads";
+import { useTvMode } from "../state/tvMode";
 
 const fieldClass =
   "min-h-10 w-full rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm placeholder:text-[var(--color-muted)]";
@@ -74,7 +73,7 @@ export default function Connection() {
       <div id="add-console" className="grid items-start gap-4 xl:grid-cols-2">
         {/* "Set up step by step" once: in the guide while it shows, in this card after. */}
         <AddConsole onAdd={add} guideLink={!guideShown} />
-        <FindConsoles onAdd={add} saved={consoles} />
+        <FindConsoles onAdd={add} />
       </div>
 
       <Card title={tr("engine_title")}>
@@ -229,88 +228,15 @@ function AddConsole({ onAdd, guideLink }: { onAdd: (addr: string, name?: string)
   );
 }
 
-/** The iPhone or iPad app: there, finding a PS4 needs the Local Network permission. */
-function isApplePhoneApp(): boolean {
-  return isPhoneApp() && !/Android/i.test(navigator.userAgent);
-}
-
-function FindConsoles({
-  onAdd,
-  saved,
-}: {
-  onAdd: (addr: string, name?: string) => void;
-  saved: SavedConsole[];
-}) {
+/** The PS4s on the network: looked for at once when the screen opens (not in TV mode, where the
+ *  first thing is playing), and on the button. */
+function FindConsoles({ onAdd }: { onAdd: (addr: string, name?: string) => void }) {
   const tr = useTr();
-  const [busy, setBusy] = useState(false);
-  const [found, setFound] = useState<FoundConsole[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const find = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      const found = await discoverConsoles();
-      // Which ID each saved PS4 has, so a later move to another address is recognised.
-      rememberHostIds(found, useConsolesStore.getState().consoles.map((c) => c.addr));
-      setFound(found);
-    } catch (e) {
-      setFound(null);
-      setError(errorText(tr, e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
+  useAutoScan(!useTvMode());
   return (
-    <Card
-      title={tr("find_consoles")}
-      actions={
-        <Button onClick={find} disabled={busy}>
-          {busy ? (
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-          ) : (
-            <Search className="h-4 w-4" aria-hidden />
-          )}
-          {busy ? tr("finding") : tr("find_consoles")}
-        </Button>
-      }
-    >
-      <p className="text-sm text-[var(--color-muted)]">{tr("find_consoles_hint")}</p>
-      {error && <p className="mt-2 text-sm text-[var(--color-bad)]">{error}</p>}
-      {found && found.length === 0 && (
-        <>
-          <p className="mt-2 text-sm">{tr("found_none")}</p>
-          {isApplePhoneApp() && <p className="mt-1 text-sm text-[var(--color-muted)]">{tr("found_none_ios")}</p>}
-        </>
-      )}
-      {found && found.length > 0 && (
-        <ul className="mt-3 flex flex-col gap-2">
-          {found.map((f) => {
-            const already = saved.some((s) => s.addr === f.addr);
-            return (
-              <li
-                key={f.addr}
-                className="flex items-center justify-between gap-2 rounded-[var(--radius-field)] bg-[var(--color-surface)] px-3 py-2"
-              >
-                <span className="min-w-0 truncate text-sm">
-                  {f.name ? `${f.name} · ` : ""}
-                  <span className="font-mono" dir="ltr">
-                    {f.addr}
-                  </span>
-                </span>
-                <Button
-                  variant="ghost"
-                  disabled={already}
-                  onClick={() => onAdd(f.addr, f.name)}
-                >
-                  {already ? tr("added") : tr("add")}
-                </Button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+    <Card title={tr("find_consoles")} actions={<FindButton />}>
+      <p className="mb-3 text-sm text-[var(--color-muted)]">{tr("find_consoles_hint")}</p>
+      <FoundConsoles onAdd={(f) => onAdd(f.addr, f.name)} />
     </Card>
   );
 }
@@ -360,13 +286,13 @@ function ConsoleCard({
   }, [sendResult]);
   const [volumes, setVolumes] = useState<Volume[] | null>(null);
 
-  const refresh = useCallback(async () => {
-    setStatus({ state: "checking" });
+  const refresh = useCallback(async (quiet = false) => {
+    if (!quiet) setStatus({ state: "checking" });
     try {
       const s = await getConsoleStatus(c.addr);
       setStatus({ state: "done", status: s });
       // Storage only from a running helper; one without the call just shows none.
-      if (s.helperUp) getVolumes(c.addr).then(setVolumes, () => setVolumes(null));
+      if (s.helperUp && s.paired !== false) getVolumes(c.addr).then(setVolumes, () => setVolumes(null));
       else setVolumes(null);
     } catch (e) {
       setVolumes(null);
@@ -379,14 +305,23 @@ function ConsoleCard({
     void refresh();
   }, [refresh]);
 
+  // The shell saw the helper come, go, or let this device in: show it here too.
+  const { light } = useConsoleRuntime(c.addr);
+  const shown = status.state === "done" ? lightFor(status.status) : status.state === "error" ? "down" : null;
+  useEffect(() => {
+    if (light !== "unknown" && shown !== null && light !== shown) void refresh(true);
+    // Only when the shell's light changes: the card's own reading may be the newer one.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [light]);
+
   const send = async () => {
     setSending(true);
     setSendResult(null);
     try {
-      await track("helper", c.name || c.addr, { addr: c.addr }, () =>
-        sendHelper(c.addr, undefined, usePayloadsStore.getState().portFor(c.addr)),
-      );
-      logAction("send helper");
+      if (!(await sendHelperTo(c.addr, c.name, { how: "connection" }))) {
+        void refresh(true);
+        return;
+      }
       setSendResult({ ok: true, text: tr("helper_sent") });
       // The helper needs a few seconds to start before it answers.
       setTimeout(() => void refresh(), 5000);
@@ -446,6 +381,7 @@ function ConsoleCard({
   const helperVersion = status.state === "done" ? status.status.helperVersion : undefined;
   const helperOld =
     helperUp &&
+    !needsPairing &&
     !!helperVersion &&
     !!engineVersion &&
     (compareVersions(helperVersion, engineVersion) ?? 0) < 0;
@@ -505,7 +441,7 @@ function ConsoleCard({
           >
             <RefreshCw className="h-4 w-4" aria-hidden />
           </Button>
-          {helperUp && (
+          {helperUp && !needsPairing && (
             <Button
               variant="ghost"
               onClick={() => void removeHelper()}
@@ -586,7 +522,17 @@ function ConsoleCard({
           <p className="text-xs font-medium text-[var(--color-accent-bright)]">{tr("console_in_use")}</p>
         )}
 
-        {needsPairing && <PairForm addr={c.addr} onPaired={() => void refresh()} />}
+        {needsPairing && (
+          <div
+            className="flex flex-col items-start gap-2 rounded-[var(--radius-field)] bg-[var(--color-warn-soft)] p-3 text-sm"
+            data-testid="needs-pairing"
+          >
+            <p>{tr("session_needs_pairing")}</p>
+            <PairButton addr={c.addr} />
+          </div>
+        )}
+
+        {helperUp && !needsPairing && <DevicesSection addr={c.addr} name={shownName} />}
 
         <NexhenLine addr={c.addr} ready={helperUp && !needsPairing} />
 
@@ -662,71 +608,5 @@ function Storage({ volumes }: { volumes: Volume[] }) {
         );
       })}
     </ul>
-  );
-}
-
-/** The helper runs but this engine didn't send it: the PS4 shows a code on the TV to type here. */
-function PairForm({ addr, onPaired }: { addr: string; onPaired: () => void }) {
-  const tr = useTr();
-  const [code, setCode] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    const trimmed = code.trim();
-    if (!trimmed) {
-      setError(tr("pair_code_empty"));
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      await pairConsole(addr, trimmed);
-      logAction("paired");
-      setCode("");
-      onPaired();
-    } catch (err) {
-      setError(errorText(tr, err));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <form
-      onSubmit={(e) => void submit(e)}
-      className="flex flex-col gap-2 rounded-[var(--radius-field)] bg-[var(--color-warn-soft)] p-3"
-      noValidate
-    >
-      <p className="text-sm font-medium">{tr("pair_title")}</p>
-      <p className="text-sm text-[var(--color-muted)]">{tr("pair_hint")}</p>
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <input
-          className={clsx(fieldClass, "font-mono tracking-widest sm:max-w-48")}
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-          aria-label={tr("pair_code")}
-          placeholder={tr("pair_code")}
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          maxLength={16}
-          dir="ltr"
-        />
-        <Button type="submit" variant="primary" disabled={busy}>
-          {busy ? (
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-          ) : (
-            <KeyRound className="h-4 w-4" aria-hidden />
-          )}
-          {tr("pair")}
-        </Button>
-      </div>
-      {error && (
-        <p role="alert" className="text-sm text-[var(--color-bad)]">
-          {error}
-        </p>
-      )}
-    </form>
   );
 }
