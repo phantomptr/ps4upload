@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import { useId, type KeyboardEvent } from "react";
 import type { LucideIcon } from "lucide-react";
-import { rovingIndex } from "./Tabs";
+import { readingKey, rovingIndex } from "./Tabs";
 
 export interface Segment {
   value: string;
@@ -29,7 +29,7 @@ export function SegmentedControl({ segments, value, onChange, ariaLabel, classNa
     segments.findIndex((s) => s.value === value),
   );
   const onKeyDown = (e: KeyboardEvent) => {
-    const next = rovingIndex(e.key, current, segments.length);
+    const next = rovingIndex(readingKey(e.key), current, segments.length);
     if (next < 0) return;
     e.preventDefault();
     onChange(segments[next].value);

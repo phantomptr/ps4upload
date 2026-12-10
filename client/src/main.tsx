@@ -21,6 +21,7 @@ import { startInstallQueue } from "./state/installQueue";
 import { startNotificationFeeds } from "./state/notificationFeeds";
 import { startEngineTimersWatch } from "./state/engineTimers";
 import { startMinionActivityWatch } from "./state/minionActivity";
+import { installPadMenu } from "./lib/padMenu";
 import { installTvNav } from "./lib/tvNav";
 import { installAccidentalReloadGuard } from "./lib/preventAccidentalReload";
 import { installNumberInputWheelGuard } from "./lib/numberInputWheel";
@@ -38,6 +39,8 @@ startEngineTimersWatch();
 startMinionActivityWatch();
 // Arrow keys and a TV remote move focus on a TV, and in TV mode on any device.
 installTvNav();
+// A controller does too, in TV mode on a computer.
+installPadMenu();
 // A stray right-click Reload or Ctrl/Cmd+R doesn't take running work off the screen (desktop app).
 installAccidentalReloadGuard();
 // Android's Back closes an open dialog or menu before it changes the screen.

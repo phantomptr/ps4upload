@@ -7,6 +7,7 @@ import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { Button } from "../components/Button";
+import { readingKey } from "../components/Tabs";
 import { Toggle } from "../components/Toggle";
 import { activateFocusTrap } from "../lib/focusTrap";
 import { saveControllerPrefs, type ControllerPrefs } from "../lib/rpControllerPrefs";
@@ -209,8 +210,9 @@ export function SettingsDrawer({
   const onTabKey = (e: React.KeyboardEvent) => {
     const i = TABS.indexOf(tab);
     let next = -1;
-    if (e.key === "ArrowRight") next = (i + 1) % TABS.length;
-    else if (e.key === "ArrowLeft") next = (i - 1 + TABS.length) % TABS.length;
+    const key = readingKey(e.key);
+    if (key === "ArrowRight") next = (i + 1) % TABS.length;
+    else if (key === "ArrowLeft") next = (i - 1 + TABS.length) % TABS.length;
     else if (e.key === "Home") next = 0;
     else if (e.key === "End") next = TABS.length - 1;
     if (next < 0) return;
