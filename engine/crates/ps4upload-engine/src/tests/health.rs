@@ -68,6 +68,50 @@ async fn health_finds_what_is_broken_and_fixes_what_it_can() {
     assert_eq!(r[2]["error"], "not_found");
 }
 
+/// Screens that ask at the same moment each get the whole list: never one read while another
+/// request was writing its copy.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_games_list_is_whole_for_everyone_who_asks_at_once() {
+    let node = TestNode::start().await;
+    let dir = TempDir::new("games-at-once");
+    let (app_db, ac) = crate::games::tests::fixture(&dir.0);
+    node.put(crate::games::APP_DB, std::fs::read(app_db).unwrap());
+    node.put(crate::games::ADDCONT_DB, std::fs::read(ac).unwrap());
+    let mut st = state(Some(node.client.clone()));
+    st.data_dir = Some(dir.0.join("engine"));
+    let a = start(st).await;
+    for _ in 0..8 {
+        let asks: Vec<_> = (0..4)
+            .map(|_| {
+                tokio::spawn(async move {
+                    req(a, "GET", "/api/ps4/games?addr=127.0.0.1&refresh=1", b"").await
+                })
+            })
+            .collect();
+        for ask in asks {
+            let (code, v) = ask.await.unwrap();
+            assert_eq!(code, 200, "{v}");
+            assert_eq!(v["games"].as_array().map(Vec::len), Some(3), "{v}");
+        }
+    }
+    // The copies are gone again.
+    let left = std::fs::read_dir(dir.0.join("engine/games/127.0.0.1"))
+        .unwrap()
+        .filter(|e| {
+            e.as_ref()
+                .unwrap()
+                .file_name()
+                .to_string_lossy()
+                .ends_with(".db")
+        })
+        .count();
+    assert_eq!(left, 0);
+    // A file cut short is an error, not a PS4 with no games.
+    node.put(crate::games::APP_DB, Vec::new());
+    let (code, _) = req(a, "GET", "/api/ps4/games?addr=127.0.0.1&refresh=1", b"").await;
+    assert_eq!(code, 502);
+}
+
 /// A list that did not come back is a failed scan, not "no game is installed"; and an upload that
 /// is only paused is no leftover.
 #[tokio::test(flavor = "multi_thread")]
