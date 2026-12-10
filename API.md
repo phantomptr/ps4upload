@@ -154,6 +154,7 @@ Apps built into the firmware and home-screen folders are left out. Icons are kep
 |---|---|
 | `GET /api/ps4/volumes?addr=` | `{"ok":true,"volumes":[{"path":"/data","fs":"nullfs","total","free","writable":true,"device"}]}` (internal, USB, extended storage) |
 | `GET /api/ps4/temps?addr=` | `{"ok":true,"cpu":54,"soc":53}` (Celsius; `null` when the PS4 does not say) |
+| `GET /api/ps4/hw/info?addr=` | `{"ok":true,"model","cpus","memory","sdk_version","uptime_s"}`: the processor's name, its cores, memory in bytes, the system software as `0xMMmm0000` (9.00 is `0x09000000`) and seconds since it started, from the helper's sysctls; each `null` when the PS4 does not say. A helper from before this: 502 `unsupported`. Not tried on a PS4 yet |
 | `GET /api/ps4/apps/running?addr=` | `{"ok":true,"running":bool,"app_id":n}` |
 | `POST /api/ps4/apps/launch` `{"addr","title_id"}` | `{"ok":true,"app_id":n}`; the PS4 says no: 409 `refused` (`x-ps4-code`); 403 `experimental_off` until Settings › Experimental turns it on — **not safe yet** (2026-12-08: the system UI crashed after a launch) |
 | `POST /api/ps4/apps/stop` `{"addr"}` | `{"ok":true,"stopped":bool}`; 403 `experimental_off` until Settings › Experimental turns it on — **not safe yet** (the helper died in the call) |
@@ -642,6 +643,22 @@ sub-folders and 20 largest files, largest first. A walk never follows a symbolic
 or 32 folders deep (`partial`: `folder_limit`, `time_limit`; `note`: `too_deep`, `not_scanned`). One
 walk per PS4 (disk usage or the cleanup scan): the same start again joins it. A walk nobody asks
 about for a minute stops. Not tried on a PS4 yet.
+
+### Folder sizes
+
+| Route | Answer |
+|---|---|
+| `GET /api/ps4/folder-sizes?addr=&dir=` | `{"dir","self":Entry\|null,"children":{name:Entry},"queue"}`: the known sizes of `dir` and of the folders directly in it. `Entry` is `{"bytes","files","measured_at_ms","source":"measured"\|"space","partial"}` |
+| `POST /api/ps4/folder-sizes/measure` `{"addr","paths"?:[…],"dir"?}` | the queue: measure these folders, or every folder directly in `dir`; system folders are left out (none left: 400) |
+| `POST /api/ps4/folder-sizes/cancel` `{"addr"?}` | the queue: that PS4's folders taken off it, and the one measured now stopped (everyone's without `addr`) |
+| `GET /api/ps4/folder-sizes/queue` | `{"rev","running":{"addr","path"}\|null,"queued":[{"addr","path"}],"last_error"}`; `rev` changes whenever a known size does |
+
+A measure walks the folder as disk usage does (two lists at a time, 50,000 folders or 5 minutes at
+most: past that `partial`), one folder at a time for the whole engine. A "What takes space?" walk
+also leaves the sizes of its folder and the folders directly in it (`source: "space"`). Sizes are
+kept in `folder-sizes.json` in the data folder (2,000 folders a PS4, the oldest dropped first) with
+when each was measured: a change since is not seen until the folder is measured again. Not tried
+on a PS4 yet.
 
 ## Cleanup
 

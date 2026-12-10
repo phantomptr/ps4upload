@@ -2797,6 +2797,15 @@ const en: Translations = {
   auto_backup_server_test: "Test",
   auto_backup_server_test_ok: "Backups can be written there.",
   auto_backup_server_failed: "Backups not sent to the server: {n}. They are on this computer, and the server is tried again next time.",
+  files_measure: "Measure sizes",
+  files_measure_stop: "Stop measuring",
+  files_measure_hint: "Works out how much each folder here holds, one at a time, and keeps the sizes. A folder changed later shows its old size until measured again. Not tried on a PS4 yet.",
+  hw_info_title: "About this PS4",
+  hw_info_system: "System software",
+  hw_info_cpu: "Processor",
+  hw_info_cores: "Cores the system sees",
+  hw_info_memory: "Memory",
+  hw_info_uptime: "On for",
 };
 
 export default en;

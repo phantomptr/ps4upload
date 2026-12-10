@@ -2790,6 +2790,15 @@ const vi: Translations = {
   auto_backup_server_test: "Kiểm tra",
   auto_backup_server_test_ok: "Có thể ghi bản sao lưu vào đó.",
   auto_backup_server_failed: "Bản sao lưu chưa gửi lên máy chủ: {n}. Chúng vẫn có trên máy tính này và lần sau sẽ thử lại.",
+  files_measure: "Đo dung lượng",
+  files_measure_stop: "Dừng đo",
+  files_measure_hint: "Lần lượt tính dung lượng của từng thư mục ở đây và lưu lại. Thư mục thay đổi sau đó vẫn hiện dung lượng cũ cho đến khi đo lại. Chưa thử trên PS4.",
+  hw_info_title: "Về PS4 này",
+  hw_info_system: "Phần mềm hệ thống",
+  hw_info_cpu: "Bộ xử lý",
+  hw_info_cores: "Số nhân hệ thống thấy",
+  hw_info_memory: "Bộ nhớ",
+  hw_info_uptime: "Đã bật được",
 };
 
 export default vi;

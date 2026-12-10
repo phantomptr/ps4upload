@@ -2790,6 +2790,15 @@ const ko: Translations = {
   auto_backup_server_test: "테스트",
   auto_backup_server_test_ok: "그곳에 백업을 쓸 수 있습니다.",
   auto_backup_server_failed: "서버로 보내지 못한 백업: {n}. 이 컴퓨터에는 있으며 다음에 다시 서버로 시도합니다.",
+  files_measure: "크기 측정",
+  files_measure_stop: "측정 중지",
+  files_measure_hint: "여기 있는 각 폴더의 용량을 하나씩 계산해 저장합니다. 나중에 바뀐 폴더는 다시 측정할 때까지 이전 크기로 보입니다. 아직 PS4에서 시험해 보지 않았습니다.",
+  hw_info_title: "이 PS4 정보",
+  hw_info_system: "시스템 소프트웨어",
+  hw_info_cpu: "프로세서",
+  hw_info_cores: "시스템이 보는 코어",
+  hw_info_memory: "메모리",
+  hw_info_uptime: "켜진 시간",
 };
 
 export default ko;

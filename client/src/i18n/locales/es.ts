@@ -2790,6 +2790,15 @@ const es: Translations = {
   auto_backup_server_test: "Probar",
   auto_backup_server_test_ok: "Ahí se pueden guardar copias.",
   auto_backup_server_failed: "Copias no enviadas al servidor: {n}. Están en este ordenador y se intentará de nuevo la próxima vez.",
+  files_measure: "Medir tamaños",
+  files_measure_stop: "Dejar de medir",
+  files_measure_hint: "Calcula cuánto ocupa cada carpeta de aquí, una a una, y guarda los tamaños. Una carpeta que cambie después muestra su tamaño anterior hasta que se mida otra vez. Aún no probado en una PS4.",
+  hw_info_title: "Sobre esta PS4",
+  hw_info_system: "Software del sistema",
+  hw_info_cpu: "Procesador",
+  hw_info_cores: "Núcleos que ve el sistema",
+  hw_info_memory: "Memoria",
+  hw_info_uptime: "Encendida desde hace",
 };
 
 export default es;

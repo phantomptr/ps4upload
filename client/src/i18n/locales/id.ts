@@ -2790,6 +2790,15 @@ const id: Translations = {
   auto_backup_server_test: "Uji",
   auto_backup_server_test_ok: "Cadangan bisa ditulis di sana.",
   auto_backup_server_failed: "Cadangan yang tidak terkirim ke server: {n}. Ada di komputer ini, dan server dicoba lagi lain kali.",
+  files_measure: "Ukur ukuran",
+  files_measure_stop: "Hentikan pengukuran",
+  files_measure_hint: "Menghitung isi tiap folder di sini satu per satu dan menyimpan ukurannya. Folder yang berubah kemudian menampilkan ukuran lama sampai diukur lagi. Belum dicoba di PS4.",
+  hw_info_title: "Tentang PS4 ini",
+  hw_info_system: "Perangkat lunak sistem",
+  hw_info_cpu: "Prosesor",
+  hw_info_cores: "Inti yang terlihat oleh sistem",
+  hw_info_memory: "Memori",
+  hw_info_uptime: "Menyala selama",
 };
 
 export default id;

@@ -2790,6 +2790,15 @@ const ptBR: Translations = {
   auto_backup_server_test: "Testar",
   auto_backup_server_test_ok: "Os backups podem ser gravados lá.",
   auto_backup_server_failed: "Backups não enviados ao servidor: {n}. Estão neste computador, e o servidor será tentado de novo na próxima vez.",
+  files_measure: "Medir tamanhos",
+  files_measure_stop: "Parar de medir",
+  files_measure_hint: "Calcula quanto cada pasta daqui ocupa, uma de cada vez, e guarda os tamanhos. Uma pasta alterada depois mostra o tamanho antigo até ser medida de novo. Ainda não testado em um PS4.",
+  hw_info_title: "Sobre este PS4",
+  hw_info_system: "Software do sistema",
+  hw_info_cpu: "Processador",
+  hw_info_cores: "Núcleos que o sistema vê",
+  hw_info_memory: "Memória",
+  hw_info_uptime: "Ligado há",
 };
 
 export default ptBR;

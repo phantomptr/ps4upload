@@ -2790,6 +2790,15 @@ const ru: Translations = {
   auto_backup_server_test: "Проверить",
   auto_backup_server_test_ok: "Туда можно записывать копии.",
   auto_backup_server_failed: "Копии, не отправленные на сервер: {n}. Они есть на этом компьютере, в следующий раз сервер будет повторён.",
+  files_measure: "Измерить размеры",
+  files_measure_stop: "Остановить измерение",
+  files_measure_hint: "По очереди считает, сколько занимает каждая папка здесь, и запоминает размеры. Изменённая позже папка показывает старый размер, пока её не измерят снова. Ещё не проверено на PS4.",
+  hw_info_title: "Об этой PS4",
+  hw_info_system: "Системное ПО",
+  hw_info_cpu: "Процессор",
+  hw_info_cores: "Ядра, видимые системе",
+  hw_info_memory: "Память",
+  hw_info_uptime: "Работает",
 };
 
 export default ru;

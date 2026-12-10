@@ -28,6 +28,7 @@ pub mod experimental;
 pub mod fan;
 pub(crate) mod ffmpeg_tool;
 pub mod file_tools;
+pub mod folder_sizes;
 pub mod fpkg;
 pub mod frame_decode;
 pub mod ftp_fetch;
@@ -392,6 +393,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/apps/running", get(api::app_running))
         .route("/api/ps4/volumes", get(api::volumes))
         .route("/api/ps4/temps", get(api::temps))
+        .route("/api/ps4/hw/info", get(api::hw_info))
         .route("/api/ps4/process/list", get(console_tools::process_list))
         .route("/api/ps4/process/kill", post(console_tools::process_kill))
         .route("/api/ps4/net/ports", get(console_tools::net_ports))
@@ -503,6 +505,13 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/api/ps4/cleanup/delete", post(cleanup::delete))
         .route("/api/ps4/disk-usage", post(disk_usage::start))
+        .route("/api/ps4/folder-sizes", get(folder_sizes::known))
+        .route(
+            "/api/ps4/folder-sizes/measure",
+            post(folder_sizes::measure_route),
+        )
+        .route("/api/ps4/folder-sizes/cancel", post(folder_sizes::cancel))
+        .route("/api/ps4/folder-sizes/queue", get(folder_sizes::queue))
         .route("/api/ps4/disk-usage/{id}", get(disk_usage::status))
         .route("/api/ps4/disk-usage/{id}/cancel", post(disk_usage::cancel))
         .route("/api/ps4/cheats", get(cheats::list))

@@ -2790,6 +2790,15 @@ const ja: Translations = {
   auto_backup_server_test: "テスト",
   auto_backup_server_test_ok: "そこにバックアップを書き込めます。",
   auto_backup_server_failed: "サーバーに送れなかったバックアップ: {n}。このコンピューターにはあり、次回またサーバーへ送ります。",
+  files_measure: "サイズを測る",
+  files_measure_stop: "測定を止める",
+  files_measure_hint: "ここにある各フォルダーの容量を 1 つずつ調べて保存します。後で変わったフォルダーは、もう一度測るまで前のサイズのままです。PS4 ではまだ試していません。",
+  hw_info_title: "この PS4 について",
+  hw_info_system: "システムソフトウェア",
+  hw_info_cpu: "プロセッサー",
+  hw_info_cores: "システムが認識するコア",
+  hw_info_memory: "メモリ",
+  hw_info_uptime: "起動からの時間",
 };
 
 export default ja;

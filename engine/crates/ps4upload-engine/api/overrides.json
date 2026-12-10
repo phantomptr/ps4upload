@@ -112,6 +112,11 @@
   "GET /api/ps4/cheats/available": {"summary": "The repositories' cheat files for each game installed on the PS4"},
   "GET /api/ps4/cleanup/scan/{id}": { "summary": "How a cleanup scan stands, and the leftovers once it is done" },
   "GET /api/ps4/disk-usage/{id}": { "summary": "How a disk usage walk stands, and its folders once it is done" },
+  "GET /api/ps4/folder-sizes": { "summary": "The known sizes of a PS4 folder and of the folders directly in it, with when each was measured" },
+  "GET /api/ps4/folder-sizes/queue": { "summary": "The folders waiting to be measured, and the one measured now" },
+  "POST /api/ps4/folder-sizes/measure": { "summary": "Measure these PS4 folders, or every folder directly in dir, one at a time" },
+  "POST /api/ps4/folder-sizes/cancel": { "summary": "Stop measuring a PS4's folders (everyone's without addr)" },
+  "GET /api/ps4/hw/info": { "summary": "The PS4's processor, cores, memory, system software and time since it started (helper sysctls)" },
   "GET /api/ps4/fs/download": {
    "summary": "Download a file from the PS4",
    "responses": { "200": { "description": "The file's bytes.", "content": { "application/octet-stream": { "schema": { "type": "string", "contentEncoding": "binary" } } } } }

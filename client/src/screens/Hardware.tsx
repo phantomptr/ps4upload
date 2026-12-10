@@ -6,6 +6,7 @@ import { Button, EmptyState, Spinner } from "../components";
 import { Card, PageHeader } from "../components/Card";
 import { Dialog } from "../components/Dialog";
 import { DriveSpace } from "../components/DriveSpace";
+import { HwInfoCard } from "../components/HwInfoCard";
 import { NetworkCard } from "../components/NetworkCard";
 import { FanThreshold } from "../components/FanThreshold";
 import { RegistryCompare } from "../components/RegistryCompare";
@@ -104,6 +105,7 @@ function HardwareView({ ps4 }: { ps4: SavedConsole }) {
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <Temperatures addr={ps4.addr} enabled={reads} />
+      <HwInfoCard addr={ps4.addr} enabled={reads} />
 
       <Card title={tr("storage")} icon={HardDrive}>
         <p className="mb-3 text-xs text-[var(--color-muted)]">{tr("hw_storage_about")}</p>

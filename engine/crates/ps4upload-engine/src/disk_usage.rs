@@ -214,6 +214,7 @@ pub async fn start(State(st): State<AppState>, Json(b): Json<DiskUsageBody>) -> 
         Err(r) => return *r,
     };
     let job = scan.clone();
+    let sizes = crate::folder_sizes::global(st.data_dir.as_deref());
     tokio::spawn(async move {
         let limits = Limits {
             workers: WORKERS,
@@ -249,6 +250,14 @@ pub async fn start(State(st): State<AppState>, Json(b): Json<DiskUsageBody>) -> 
                     partial
                         .map(|p| format!(" (partial: {p})"))
                         .unwrap_or_default()
+                );
+                // Measured anyway: Files shows these sizes too (folder_sizes.rs).
+                sizes.from_space_walk(
+                    &job.addr,
+                    &job.path,
+                    &tree,
+                    partial.is_some(),
+                    crate::logs::now_ms(),
                 );
                 Ok(Done {
                     key: "tree",

@@ -2790,6 +2790,15 @@ const de: Translations = {
   auto_backup_server_test: "Testen",
   auto_backup_server_test_ok: "Sicherungen können dort geschrieben werden.",
   auto_backup_server_failed: "Nicht an den Server gesendete Sicherungen: {n}. Sie liegen auf diesem Computer, der Server wird beim nächsten Mal erneut versucht.",
+  files_measure: "Größen messen",
+  files_measure_stop: "Messen stoppen",
+  files_measure_hint: "Ermittelt nacheinander, wie viel jeder Ordner hier enthält, und merkt sich die Größen. Ein später geänderter Ordner zeigt seine alte Größe, bis er erneut gemessen wird. Noch nicht auf einer PS4 getestet.",
+  hw_info_title: "Über diese PS4",
+  hw_info_system: "Systemsoftware",
+  hw_info_cpu: "Prozessor",
+  hw_info_cores: "Kerne, die das System sieht",
+  hw_info_memory: "Arbeitsspeicher",
+  hw_info_uptime: "Eingeschaltet seit",
 };
 
 export default de;

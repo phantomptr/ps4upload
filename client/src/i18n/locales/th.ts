@@ -2790,6 +2790,15 @@ const th: Translations = {
   auto_backup_server_test: "ทดสอบ",
   auto_backup_server_test_ok: "เขียนการสำรองไว้ที่นั่นได้",
   auto_backup_server_failed: "การสำรองที่ส่งไปเซิร์ฟเวอร์ไม่ได้: {n} รายการ ยังอยู่บนคอมพิวเตอร์นี้ และจะลองส่งอีกครั้งในรอบหน้า",
+  files_measure: "วัดขนาด",
+  files_measure_stop: "หยุดวัด",
+  files_measure_hint: "คำนวณว่าแต่ละโฟลเดอร์ที่นี่มีขนาดเท่าไร ทีละโฟลเดอร์ แล้วเก็บขนาดไว้ โฟลเดอร์ที่เปลี่ยนภายหลังจะแสดงขนาดเดิมจนกว่าจะวัดใหม่ ยังไม่ได้ลองบน PS4",
+  hw_info_title: "เกี่ยวกับ PS4 เครื่องนี้",
+  hw_info_system: "ซอฟต์แวร์ระบบ",
+  hw_info_cpu: "โปรเซสเซอร์",
+  hw_info_cores: "คอร์ที่ระบบเห็น",
+  hw_info_memory: "หน่วยความจำ",
+  hw_info_uptime: "เปิดมาแล้ว",
 };
 
 export default th;

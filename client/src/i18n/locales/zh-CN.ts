@@ -2790,6 +2790,15 @@ const zhCN: Translations = {
   auto_backup_server_test: "测试",
   auto_backup_server_test_ok: "可以把备份写到那里。",
   auto_backup_server_failed: "未发送到服务器的备份：{n} 个。它们在这台电脑上，下次会再试发送到服务器。",
+  files_measure: "测量大小",
+  files_measure_stop: "停止测量",
+  files_measure_hint: "逐个计算这里每个文件夹的大小并保存。之后有变化的文件夹在重新测量前显示旧的大小。尚未在 PS4 上试过。",
+  hw_info_title: "关于这台 PS4",
+  hw_info_system: "系统软件",
+  hw_info_cpu: "处理器",
+  hw_info_cores: "系统可见的核心",
+  hw_info_memory: "内存",
+  hw_info_uptime: "已开机",
 };
 
 export default zhCN;

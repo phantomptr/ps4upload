@@ -2790,6 +2790,15 @@ const hi: Translations = {
   auto_backup_server_test: "जाँचें",
   auto_backup_server_test_ok: "वहाँ बैकअप लिखे जा सकते हैं।",
   auto_backup_server_failed: "सर्वर पर न भेजे गए बैकअप: {n}। वे इस कंप्यूटर पर हैं, और अगली बार सर्वर पर फिर कोशिश होगी।",
+  files_measure: "आकार मापें",
+  files_measure_stop: "मापना रोकें",
+  files_measure_hint: "यहाँ हर फ़ोल्डर में कितना है, एक-एक करके गिनता है और आकार रख लेता है। बाद में बदला फ़ोल्डर दोबारा मापे जाने तक पुराना आकार दिखाता है। अभी PS4 पर आज़माया नहीं गया।",
+  hw_info_title: "इस PS4 के बारे में",
+  hw_info_system: "सिस्टम सॉफ़्टवेयर",
+  hw_info_cpu: "प्रोसेसर",
+  hw_info_cores: "सिस्टम को दिखने वाले कोर",
+  hw_info_memory: "मेमोरी",
+  hw_info_uptime: "चालू है",
 };
 
 export default hi;

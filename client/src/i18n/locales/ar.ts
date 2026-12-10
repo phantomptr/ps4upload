@@ -2790,6 +2790,15 @@ const ar: Translations = {
   auto_backup_server_test: "اختبار",
   auto_backup_server_test_ok: "يمكن كتابة النسخ الاحتياطية هناك.",
   auto_backup_server_failed: "نسخ احتياطية لم تُرسل إلى الخادم: {n}. إنها على هذا الكمبيوتر، وسيُعاد المحاولة مع الخادم في المرة القادمة.",
+  files_measure: "قياس الأحجام",
+  files_measure_stop: "إيقاف القياس",
+  files_measure_hint: "يحسب ما يحويه كل مجلد هنا، واحدًا تلو الآخر، ويحفظ الأحجام. المجلد الذي يتغير لاحقًا يبقى بحجمه القديم حتى يُقاس مجددًا. لم يُجرَّب على PS4 بعد.",
+  hw_info_title: "عن هذا الـ PS4",
+  hw_info_system: "برنامج النظام",
+  hw_info_cpu: "المعالج",
+  hw_info_cores: "الأنوية التي يراها النظام",
+  hw_info_memory: "الذاكرة",
+  hw_info_uptime: "يعمل منذ",
 };
 
 export default ar;

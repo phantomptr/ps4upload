@@ -2790,6 +2790,15 @@ const bn: Translations = {
   auto_backup_server_test: "পরীক্ষা",
   auto_backup_server_test_ok: "সেখানে ব্যাকআপ লেখা যায়।",
   auto_backup_server_failed: "সার্ভারে পাঠানো যায়নি এমন ব্যাকআপ: {n}। এগুলো এই কম্পিউটারে আছে, আর পরের বার সার্ভারে আবার চেষ্টা হবে।",
+  files_measure: "আকার মাপুন",
+  files_measure_stop: "মাপা থামান",
+  files_measure_hint: "এখানকার প্রতিটি ফোল্ডারে কত আছে তা একে একে মেপে আকারগুলো রাখে। পরে বদলানো ফোল্ডার আবার মাপা না পর্যন্ত পুরোনো আকার দেখায়। এখনও PS4-এ পরীক্ষা করা হয়নি।",
+  hw_info_title: "এই PS4 সম্পর্কে",
+  hw_info_system: "সিস্টেম সফটওয়্যার",
+  hw_info_cpu: "প্রসেসর",
+  hw_info_cores: "সিস্টেম যত কোর দেখে",
+  hw_info_memory: "মেমরি",
+  hw_info_uptime: "চালু আছে",
 };
 
 export default bn;

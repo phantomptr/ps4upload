@@ -2790,6 +2790,15 @@ const fa: Translations = {
   auto_backup_server_test: "آزمایش",
   auto_backup_server_test_ok: "پشتیبان‌ها را می‌توان آنجا نوشت.",
   auto_backup_server_failed: "پشتیبان‌هایی که به سرور نرفتند: {n}. روی این رایانه هستند و دفعهٔ بعد دوباره امتحان می‌شود.",
+  files_measure: "اندازه‌گیری حجم‌ها",
+  files_measure_stop: "توقف اندازه‌گیری",
+  files_measure_hint: "حجم هر پوشهٔ اینجا را یکی‌یکی حساب می‌کند و نگه می‌دارد. پوشه‌ای که بعداً تغییر کند تا اندازه‌گیری دوباره، حجم قبلی را نشان می‌دهد. هنوز روی PS4 امتحان نشده است.",
+  hw_info_title: "دربارهٔ این PS4",
+  hw_info_system: "نرم‌افزار سیستم",
+  hw_info_cpu: "پردازنده",
+  hw_info_cores: "هسته‌هایی که سیستم می‌بیند",
+  hw_info_memory: "حافظه",
+  hw_info_uptime: "روشن از",
 };
 
 export default fa;

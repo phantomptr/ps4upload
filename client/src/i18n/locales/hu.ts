@@ -2790,6 +2790,15 @@ const hu: Translations = {
   auto_backup_server_test: "Teszt",
   auto_backup_server_test_ok: "Oda lehet menteni.",
   auto_backup_server_failed: "Kiszolgálóra el nem küldött mentések: {n}. Ezen a számítógépen megvannak, és legközelebb újra próbáljuk.",
+  files_measure: "Méretek mérése",
+  files_measure_stop: "Mérés leállítása",
+  files_measure_hint: "Egyenként kiszámolja, mennyi van az itteni mappákban, és megjegyzi a méreteket. Egy később módosult mappa a régi méretét mutatja, amíg újra nem mérjük. PS4-en még nincs kipróbálva.",
+  hw_info_title: "Erről a PS4-ről",
+  hw_info_system: "Rendszerszoftver",
+  hw_info_cpu: "Processzor",
+  hw_info_cores: "A rendszer által látott magok",
+  hw_info_memory: "Memória",
+  hw_info_uptime: "Bekapcsolva",
 };
 
 export default hu;

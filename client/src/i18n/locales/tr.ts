@@ -2790,6 +2790,15 @@ const tr: Translations = {
   auto_backup_server_test: "Dene",
   auto_backup_server_test_ok: "Yedekler oraya yazılabilir.",
   auto_backup_server_failed: "Sunucuya gönderilemeyen yedekler: {n}. Bu bilgisayardalar; sunucu bir dahaki sefere yeniden denenecek.",
+  files_measure: "Boyutları ölç",
+  files_measure_stop: "Ölçmeyi durdur",
+  files_measure_hint: "Buradaki her klasörün ne kadar tuttuğunu tek tek hesaplar ve boyutları saklar. Sonradan değişen bir klasör yeniden ölçülene kadar eski boyutunu gösterir. Henüz bir PS4'te denenmedi.",
+  hw_info_title: "Bu PS4 hakkında",
+  hw_info_system: "Sistem yazılımı",
+  hw_info_cpu: "İşlemci",
+  hw_info_cores: "Sistemin gördüğü çekirdekler",
+  hw_info_memory: "Bellek",
+  hw_info_uptime: "Açık kalma süresi",
 };
 
 export default tr;

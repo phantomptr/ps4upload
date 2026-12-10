@@ -2790,6 +2790,15 @@ const zhTW: Translations = {
   auto_backup_server_test: "測試",
   auto_backup_server_test_ok: "可以把備份寫到那裡。",
   auto_backup_server_failed: "未傳送到伺服器的備份：{n} 個。它們在這台電腦上，下次會再試傳送到伺服器。",
+  files_measure: "測量大小",
+  files_measure_stop: "停止測量",
+  files_measure_hint: "逐一計算這裡每個資料夾的大小並保存。之後有變動的資料夾在重新測量前顯示舊的大小。尚未在 PS4 上試過。",
+  hw_info_title: "關於這台 PS4",
+  hw_info_system: "系統軟體",
+  hw_info_cpu: "處理器",
+  hw_info_cores: "系統可見的核心",
+  hw_info_memory: "記憶體",
+  hw_info_uptime: "已開機",
 };
 
 export default zhTW;

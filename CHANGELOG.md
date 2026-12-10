@@ -18,6 +18,10 @@ What's new in PS4Upload, written for humans.
   can be copied to a folder on one of your saved servers (SMB, FTP, SFTP or WebDAV), with a Test
   button. If the server can't be reached, the backup on this computer is still made and the
   server is tried again next time. Not tried on a PS4 yet.
+- **Folder sizes in Files.** Measure sizes works out what each folder holds and keeps it, so the
+  Size column shows folders too; a "What takes space?" scan fills them in as well.
+- **About this PS4.** Hardware shows the system software, processor, memory and how long the PS4
+  has been on (with the new helper). Not tried on a PS4 yet.
 - **Rest mode, restart and turn off** no longer say "connection lost" when they worked: the PS4
   closes the connection as it goes.
 - **Windows and messages like PS5Upload's.** Every window has a close button in its title bar,
