@@ -83,6 +83,9 @@ export class RpStream {
   /** Why the pad is held idle now (a passcode or keyboard box is open). */
   private paused = new Set<string>();
   private touch: [number, number] | null = null;
+  /** What the on-screen controller holds, and the bar's PS button. */
+  private screenPad: PadState = IDLE_PAD;
+  private psHeld = false;
   /** Mouse aim (prefs.mouseAim): movement while the pointer is locked to the picture. */
   private readonly aim = new MouseAim();
   private aimButtons = 0;
@@ -188,6 +191,19 @@ export class RpStream {
       this.paused.add(reason);
       this.held.clear();
     } else this.paused.delete(reason);
+  }
+
+  /** The on-screen controller's pad (screens/TouchControls.tsx), sent with the controller's and
+   *  the keys' and sent at once. */
+  setScreenPad(p: PadState): void {
+    this.screenPad = p;
+    this.pollInput();
+  }
+
+  /** The stream bar's PS button: held down while `down` (screens/PsButton.tsx). */
+  setPs(down: boolean): void {
+    this.psHeld = down;
+    this.pollInput();
   }
 
   /** A finger on the touch pad (null: lifted), and whether the pad is pressed. */
@@ -567,7 +583,8 @@ export class RpStream {
     }
     const pads = typeof navigator.getGamepads === "function" ? Array.from(navigator.getGamepads()) : [];
     const fromPads = remapPad(padFromGamepads(pads, this.prefs.deadzone), this.prefs.buttonMap);
-    const p = mergePads(fromPads, padFromKeys(this.held));
+    const p = mergePads(mergePads(fromPads, padFromKeys(this.held)), this.screenPad);
+    if (this.psHeld) p.buttons |= PadButton.PS;
     if (this.prefs.mouseAim && document.pointerLockElement === this.canvas) {
       const [rx, ry] = this.aim.stick();
       p.rx = clampAxis(p.rx + rx);

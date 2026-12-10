@@ -2764,6 +2764,22 @@ const fr: Translations = {
   rp_set_applies_next: "S'applique au prochain démarrage",
   rp_stream_ended: "Le flux s’est arrêté.",
   rp_start_again: "Relancer",
+  rp_touch_left_stick: "Joystick gauche",
+  rp_touch_right_stick: "Joystick droit",
+  rp_touch_stick_click: "Touchez deux fois et maintenez pour appuyer sur {button}",
+  rp_touch_touchpad: "Pavé tactile",
+  rp_touch_controls: "Manette à l'écran",
+  rp_touch_auto: "Sur écran tactile",
+  rp_touch_on: "Toujours",
+  rp_touch_off: "Jamais",
+  rp_touch_size: "Taille de la manette",
+  rp_touch_size_s: "Petite",
+  rp_touch_size_m: "Moyenne",
+  rp_touch_size_l: "Grande",
+  rp_touch_opacity: "Opacité de la manette",
+  rp_ps_held: "Maintenez pour le menu rapide",
+  rp_ps_button: "Touche PS : appuyez pour l’écran d’accueil, maintenez pour le menu rapide",
+  rp_touch_hint: "La manette à l’écran envoie les mêmes appuis qu’une manette. Pas encore essayé sur une PS4.",
 };
 
 export default fr;

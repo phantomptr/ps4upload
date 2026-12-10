@@ -2764,6 +2764,22 @@ const hi: Translations = {
   rp_set_applies_next: "अगली बार शुरू करने पर लागू होगा",
   rp_stream_ended: "स्ट्रीम समाप्त हो गया।",
   rp_start_again: "फिर से शुरू करें",
+  rp_touch_left_stick: "बायाँ स्टिक",
+  rp_touch_right_stick: "दायाँ स्टिक",
+  rp_touch_stick_click: "{button} दबाने के लिए दो बार टैप करके दबाए रखें",
+  rp_touch_touchpad: "टचपैड",
+  rp_touch_controls: "ऑन-स्क्रीन कंट्रोलर",
+  rp_touch_auto: "टच स्क्रीन पर",
+  rp_touch_on: "हमेशा",
+  rp_touch_off: "कभी नहीं",
+  rp_touch_size: "कंट्रोलर का आकार",
+  rp_touch_size_s: "छोटा",
+  rp_touch_size_m: "मध्यम",
+  rp_touch_size_l: "बड़ा",
+  rp_touch_opacity: "कंट्रोलर की अपारदर्शिता",
+  rp_ps_held: "क्विक मेनू के लिए दबाए रखें",
+  rp_ps_button: "PS बटन: होम स्क्रीन के लिए दबाएँ, क्विक मेनू के लिए दबाए रखें",
+  rp_touch_hint: "स्क्रीन पर कंट्रोलर वही दबाव भेजता है जो एक कंट्रोलर भेजता है। अभी PS4 पर आज़माया नहीं गया।",
 };
 
 export default hi;

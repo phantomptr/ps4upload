@@ -2764,6 +2764,22 @@ const fa: Translations = {
   rp_set_applies_next: "از شروع بعدی اعمال می‌شود",
   rp_stream_ended: "پخش پایان یافت.",
   rp_start_again: "شروع دوباره",
+  rp_touch_left_stick: "استیک چپ",
+  rp_touch_right_stick: "استیک راست",
+  rp_touch_stick_click: "برای فشردن {button} دو بار ضربه بزنید و نگه دارید",
+  rp_touch_touchpad: "صفحه لمسی",
+  rp_touch_controls: "دسته روی صفحه",
+  rp_touch_auto: "در صفحه‌های لمسی",
+  rp_touch_on: "همیشه",
+  rp_touch_off: "هرگز",
+  rp_touch_size: "اندازهٔ دسته",
+  rp_touch_size_s: "کوچک",
+  rp_touch_size_m: "متوسط",
+  rp_touch_size_l: "بزرگ",
+  rp_touch_opacity: "کدورت دسته",
+  rp_ps_held: "برای منوی سریع نگه دارید",
+  rp_ps_button: "دکمه PS: برای صفحه اصلی بزنید، برای منوی سریع نگه دارید",
+  rp_touch_hint: "دسته روی صفحه همان فشارهایی را می‌فرستد که یک دسته می‌فرستد. هنوز روی PS4 امتحان نشده است.",
 };
 
 export default fa;

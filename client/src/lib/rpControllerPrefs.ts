@@ -4,6 +4,7 @@
 
 import { readButtonMap, type ButtonMap } from "./rpButtonMap";
 import { MAX_STICK_DEADZONE, STICK_DEADZONE } from "./rpPad";
+import { MIN_TOUCH_OPACITY, type TouchSize } from "./touchLook";
 import { safeGetItem, safeSetItem } from "./safeStorage";
 
 export const CONTROLLER_PREFS_KEY = "ps4upload.rp.controller.v1";
@@ -18,6 +19,12 @@ export interface ControllerPrefs {
   mouseAim: boolean;
   /** How far a mouse move turns, 0.2 to 3. */
   mouseSensitivity: number;
+  /** The on-screen controller: on touch screens with no controller connected (auto), always, or
+   *  never. */
+  touchControls: "auto" | "on" | "off";
+  touchSize: TouchSize;
+  /** How solid it is drawn, MIN_TOUCH_OPACITY to 1. */
+  touchOpacity: number;
 }
 
 export const DEFAULT_CONTROLLER_PREFS: ControllerPrefs = {
@@ -26,6 +33,9 @@ export const DEFAULT_CONTROLLER_PREFS: ControllerPrefs = {
   mouseTouchpad: false,
   mouseAim: false,
   mouseSensitivity: 1,
+  touchControls: "auto",
+  touchSize: "m",
+  touchOpacity: 1,
 };
 
 /** Stored settings, checked: anything unknown or out of range falls back to the default. */
@@ -45,6 +55,12 @@ export function readControllerPrefs(v: unknown): ControllerPrefs {
     mouseSensitivity:
       typeof o.mouseSensitivity === "number" && Number.isFinite(o.mouseSensitivity)
         ? Math.min(3, Math.max(0.2, Math.round(o.mouseSensitivity * 10) / 10))
+        : 1,
+    touchControls: o.touchControls === "on" || o.touchControls === "off" ? o.touchControls : "auto",
+    touchSize: o.touchSize === "s" || o.touchSize === "l" ? o.touchSize : "m",
+    touchOpacity:
+      typeof o.touchOpacity === "number" && Number.isFinite(o.touchOpacity)
+        ? Math.min(1, Math.max(MIN_TOUCH_OPACITY, Math.round(o.touchOpacity * 100) / 100))
         : 1,
   };
 }

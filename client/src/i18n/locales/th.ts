@@ -2764,6 +2764,22 @@ const th: Translations = {
   rp_set_applies_next: "มีผลเมื่อเริ่มใหม่",
   rp_stream_ended: "สตรีมจบแล้ว",
   rp_start_again: "เริ่มอีกครั้ง",
+  rp_touch_left_stick: "สติกซ้าย",
+  rp_touch_right_stick: "สติกขวา",
+  rp_touch_stick_click: "แตะสองครั้งค้างไว้เพื่อกด {button}",
+  rp_touch_touchpad: "ทัชแพด",
+  rp_touch_controls: "คอนโทรลเลอร์บนหน้าจอ",
+  rp_touch_auto: "บนหน้าจอสัมผัส",
+  rp_touch_on: "เสมอ",
+  rp_touch_off: "ไม่เลย",
+  rp_touch_size: "ขนาดคอนโทรลเลอร์",
+  rp_touch_size_s: "เล็ก",
+  rp_touch_size_m: "กลาง",
+  rp_touch_size_l: "ใหญ่",
+  rp_touch_opacity: "ความทึบของคอนโทรลเลอร์",
+  rp_ps_held: "กดค้างไว้เพื่อเปิดเมนูด่วน",
+  rp_ps_button: "ปุ่ม PS: กดเพื่อไปหน้าจอหลัก กดค้างเพื่อเปิดเมนูด่วน",
+  rp_touch_hint: "คอนโทรลเลอร์บนหน้าจอส่งการกดแบบเดียวกับคอนโทรลเลอร์จริง ยังไม่ได้ลองบน PS4",
 };
 
 export default th;

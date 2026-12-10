@@ -9,7 +9,8 @@ import { X } from "lucide-react";
 import { Button } from "../components/Button";
 import { Toggle } from "../components/Toggle";
 import { activateFocusTrap } from "../lib/focusTrap";
-import type { ControllerPrefs } from "../lib/rpControllerPrefs";
+import { saveControllerPrefs, type ControllerPrefs } from "../lib/rpControllerPrefs";
+import type { TouchSize } from "../lib/touchLook";
 import { canUseMic } from "../lib/rpMic";
 import { KEY_HELP } from "../lib/rpPad";
 import { DEFAULT_PICTURE, type Fit, type PictureSettings } from "../lib/rpPicture";
@@ -371,6 +372,7 @@ export function SettingsBody({ tab, running, values: v }: { tab: SettingsTab; ru
   return (
     <div className="space-y-6">
       <ControllerSetup prefs={v.prefs} onChange={v.onPrefs} />
+      <TouchSetting prefs={v.prefs} onChange={v.onPrefs} />
       <Section title={tr("rp_keys")}>
         <Hint>{tr("rp_keys_intro")}</Hint>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1" data-testid="rp-key-help">
@@ -387,6 +389,64 @@ export function SettingsBody({ tab, running, values: v }: { tab: SettingsTab; ru
         </dl>
       </Section>
     </div>
+  );
+}
+
+/** The on-screen controller for phones and tablets: when it shows, how big and how solid. */
+function TouchSetting({ prefs, onChange }: { prefs: ControllerPrefs; onChange: (p: ControllerPrefs) => void }) {
+  const tr = useTr();
+  const change = (p: Partial<ControllerPrefs>) => {
+    const next = { ...prefs, ...p };
+    saveControllerPrefs(next);
+    onChange(next);
+  };
+  return (
+    <Section title={tr("rp_touch_controls")}>
+      <label className="flex flex-col gap-1 text-xs font-medium">
+        <span>{tr("rp_touch_controls")}</span>
+        <select
+          className={selectClass}
+          value={prefs.touchControls}
+          onChange={(e) => change({ touchControls: e.target.value as ControllerPrefs["touchControls"] })}
+          data-testid="rp-touch-controls"
+        >
+          <option value="auto">{tr("rp_touch_auto")}</option>
+          <option value="on">{tr("rp_touch_on")}</option>
+          <option value="off">{tr("rp_touch_off")}</option>
+        </select>
+      </label>
+      {prefs.touchControls !== "off" && (
+        <div className="grid grid-cols-2 items-end gap-3">
+          <label className="flex flex-col gap-1 text-xs font-medium">
+            <span>{tr("rp_touch_size")}</span>
+            <select
+              className={selectClass}
+              value={prefs.touchSize}
+              onChange={(e) => change({ touchSize: e.target.value as TouchSize })}
+              data-testid="rp-touch-size"
+            >
+              <option value="s">{tr("rp_touch_size_s")}</option>
+              <option value="m">{tr("rp_touch_size_m")}</option>
+              <option value="l">{tr("rp_touch_size_l")}</option>
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-xs font-medium">
+            {tr("rp_touch_opacity")}
+            <input
+              type="range"
+              min={25}
+              max={100}
+              step={5}
+              value={Math.round(prefs.touchOpacity * 100)}
+              onChange={(e) => change({ touchOpacity: Number(e.target.value) / 100 })}
+              className="h-10 accent-[var(--color-accent)]"
+              data-testid="rp-touch-opacity"
+            />
+          </label>
+        </div>
+      )}
+      <Hint>{tr("rp_touch_hint")}</Hint>
+    </Section>
   );
 }
 

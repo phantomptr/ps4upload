@@ -2764,6 +2764,22 @@ const ar: Translations = {
   rp_set_applies_next: "يُطبَّق عند البدء مرة أخرى",
   rp_stream_ended: "انتهى البث.",
   rp_start_again: "ابدأ من جديد",
+  rp_touch_left_stick: "العصا اليسرى",
+  rp_touch_right_stick: "العصا اليمنى",
+  rp_touch_stick_click: "انقر مرتين مع الاستمرار للضغط على {button}",
+  rp_touch_touchpad: "لوحة اللمس",
+  rp_touch_controls: "وحدة تحكم على الشاشة",
+  rp_touch_auto: "على شاشات اللمس",
+  rp_touch_on: "دائمًا",
+  rp_touch_off: "أبدًا",
+  rp_touch_size: "حجم وحدة التحكم",
+  rp_touch_size_s: "صغير",
+  rp_touch_size_m: "متوسط",
+  rp_touch_size_l: "كبير",
+  rp_touch_opacity: "عتامة وحدة التحكم",
+  rp_ps_held: "استمر بالضغط لفتح القائمة السريعة",
+  rp_ps_button: "زر PS: اضغط للشاشة الرئيسية، واستمر بالضغط للقائمة السريعة",
+  rp_touch_hint: "ترسل وحدة التحكم على الشاشة الضغطات نفسها التي ترسلها وحدة تحكم حقيقية. لم تُجرَّب على PS4 بعد.",
 };
 
 export default ar;

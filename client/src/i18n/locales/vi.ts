@@ -2764,6 +2764,22 @@ const vi: Translations = {
   rp_set_applies_next: "Áp dụng khi bạn bắt đầu lại",
   rp_stream_ended: "Luồng phát đã kết thúc.",
   rp_start_again: "Bắt đầu lại",
+  rp_touch_left_stick: "Cần trái",
+  rp_touch_right_stick: "Cần phải",
+  rp_touch_stick_click: "Chạm hai lần và giữ để nhấn {button}",
+  rp_touch_touchpad: "Bàn di cảm ứng",
+  rp_touch_controls: "Tay cầm trên màn hình",
+  rp_touch_auto: "Trên màn hình cảm ứng",
+  rp_touch_on: "Luôn luôn",
+  rp_touch_off: "Không bao giờ",
+  rp_touch_size: "Kích thước tay cầm",
+  rp_touch_size_s: "Nhỏ",
+  rp_touch_size_m: "Vừa",
+  rp_touch_size_l: "Lớn",
+  rp_touch_opacity: "Độ mờ đục của tay cầm",
+  rp_ps_held: "Giữ tiếp để mở menu nhanh",
+  rp_ps_button: "Nút PS: nhấn để về màn hình chính, giữ để mở menu nhanh",
+  rp_touch_hint: "Tay cầm trên màn hình gửi các lần nhấn giống như một tay cầm. Chưa thử trên PS4.",
 };
 
 export default vi;

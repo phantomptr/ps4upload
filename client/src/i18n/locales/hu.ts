@@ -2764,6 +2764,22 @@ const hu: Translations = {
   rp_set_applies_next: "Az újraindításkor lép életbe",
   rp_stream_ended: "A közvetítés véget ért.",
   rp_start_again: "Újraindítás",
+  rp_touch_left_stick: "Bal kar",
+  rp_touch_right_stick: "Jobb kar",
+  rp_touch_stick_click: "Koppints kétszer, és tartsd nyomva a(z) {button} lenyomásához",
+  rp_touch_touchpad: "Érintőpad",
+  rp_touch_controls: "Képernyős kontroller",
+  rp_touch_auto: "Érintőképernyőn",
+  rp_touch_on: "Mindig",
+  rp_touch_off: "Soha",
+  rp_touch_size: "Kontroller mérete",
+  rp_touch_size_s: "Kicsi",
+  rp_touch_size_m: "Közepes",
+  rp_touch_size_l: "Nagy",
+  rp_touch_opacity: "Kontroller átlátszatlansága",
+  rp_ps_held: "Tartsd nyomva a gyorsmenühöz",
+  rp_ps_button: "PS gomb: nyomd meg a kezdőképernyőhöz, tartsd nyomva a gyorsmenühöz",
+  rp_touch_hint: "A képernyős kontroller ugyanazokat a gombnyomásokat küldi, mint egy kontroller. PS4-en még nincs kipróbálva.",
 };
 
 export default hu;

@@ -2764,6 +2764,22 @@ const zhTW: Translations = {
   rp_set_applies_next: "下次開始時生效",
   rp_stream_ended: "串流已結束。",
   rp_start_again: "重新開始",
+  rp_touch_left_stick: "左類比搖桿",
+  rp_touch_right_stick: "右類比搖桿",
+  rp_touch_stick_click: "點兩下並按住以按下 {button}",
+  rp_touch_touchpad: "觸控板",
+  rp_touch_controls: "螢幕控制器",
+  rp_touch_auto: "觸控螢幕上",
+  rp_touch_on: "一律",
+  rp_touch_off: "永不",
+  rp_touch_size: "控制器大小",
+  rp_touch_size_s: "小",
+  rp_touch_size_m: "中",
+  rp_touch_size_l: "大",
+  rp_touch_opacity: "控制器不透明度",
+  rp_ps_held: "繼續按住開啟快速選單",
+  rp_ps_button: "PS 按鈕：按下回到主畫面，按住開啟快速選單",
+  rp_touch_hint: "螢幕控制器送出的按鍵與控制器相同。尚未在 PS4 上試過。",
 };
 
 export default zhTW;

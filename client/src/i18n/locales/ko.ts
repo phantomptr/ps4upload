@@ -2764,6 +2764,22 @@ const ko: Translations = {
   rp_set_applies_next: "다시 시작할 때 적용됩니다",
   rp_stream_ended: "전송이 끝났습니다.",
   rp_start_again: "다시 시작",
+  rp_touch_left_stick: "왼쪽 스틱",
+  rp_touch_right_stick: "오른쪽 스틱",
+  rp_touch_stick_click: "두 번 탭한 채로 누르고 있으면 {button}을 누릅니다",
+  rp_touch_touchpad: "터치패드",
+  rp_touch_controls: "화면 컨트롤러",
+  rp_touch_auto: "터치 화면에서",
+  rp_touch_on: "항상",
+  rp_touch_off: "사용 안 함",
+  rp_touch_size: "컨트롤러 크기",
+  rp_touch_size_s: "작게",
+  rp_touch_size_m: "보통",
+  rp_touch_size_l: "크게",
+  rp_touch_opacity: "컨트롤러 불투명도",
+  rp_ps_held: "계속 누르면 빠른 메뉴",
+  rp_ps_button: "PS 버튼: 누르면 홈 화면, 길게 누르면 빠른 메뉴",
+  rp_touch_hint: "화면 컨트롤러는 컨트롤러와 같은 입력을 보냅니다. 아직 PS4에서 시험해 보지 않았습니다.",
 };
 
 export default ko;

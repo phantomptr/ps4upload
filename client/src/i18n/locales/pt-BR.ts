@@ -2764,6 +2764,22 @@ const ptBR: Translations = {
   rp_set_applies_next: "Vale ao iniciar de novo",
   rp_stream_ended: "A transmissão terminou.",
   rp_start_again: "Começar de novo",
+  rp_touch_left_stick: "Analógico esquerdo",
+  rp_touch_right_stick: "Analógico direito",
+  rp_touch_stick_click: "Toque duas vezes e segure para pressionar {button}",
+  rp_touch_touchpad: "Touchpad",
+  rp_touch_controls: "Controle na tela",
+  rp_touch_auto: "Em telas sensíveis ao toque",
+  rp_touch_on: "Sempre",
+  rp_touch_off: "Nunca",
+  rp_touch_size: "Tamanho do controle",
+  rp_touch_size_s: "Pequeno",
+  rp_touch_size_m: "Médio",
+  rp_touch_size_l: "Grande",
+  rp_touch_opacity: "Opacidade do controle",
+  rp_ps_held: "Continue segurando para o menu rápido",
+  rp_ps_button: "Botão PS: aperte para a tela inicial, segure para o menu rápido",
+  rp_touch_hint: "O controle na tela envia os mesmos toques que um controle. Ainda não testado em um PS4.",
 };
 
 export default ptBR;

@@ -2764,6 +2764,22 @@ const tr: Translations = {
   rp_set_applies_next: "Yeniden başlatınca geçerli olur",
   rp_stream_ended: "Yayın sona erdi.",
   rp_start_again: "Yeniden başlat",
+  rp_touch_left_stick: "Sol çubuk",
+  rp_touch_right_stick: "Sağ çubuk",
+  rp_touch_stick_click: "{button} için iki kez dokunup basılı tutun",
+  rp_touch_touchpad: "Dokunmatik yüzey",
+  rp_touch_controls: "Ekran kumandası",
+  rp_touch_auto: "Dokunmatik ekranlarda",
+  rp_touch_on: "Her zaman",
+  rp_touch_off: "Asla",
+  rp_touch_size: "Kumanda boyutu",
+  rp_touch_size_s: "Küçük",
+  rp_touch_size_m: "Orta",
+  rp_touch_size_l: "Büyük",
+  rp_touch_opacity: "Kumanda opaklığı",
+  rp_ps_held: "Hızlı menü için basılı tutun",
+  rp_ps_button: "PS düğmesi: ana ekran için basın, hızlı menü için basılı tutun",
+  rp_touch_hint: "Ekrandaki kumanda, bir kumandayla aynı basışları gönderir. Henüz bir PS4'te denenmedi.",
 };
 
 export default tr;

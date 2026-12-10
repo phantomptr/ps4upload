@@ -158,6 +158,54 @@ test("Settings sets the quality and the microphone the session starts with", asy
   expect(errors).toEqual([]);
 });
 
+test("the on-screen controller and the PS button send the pad", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await page.addInitScript(() => window.localStorage.setItem("ps4upload.rp.controller.v1", JSON.stringify({ touchControls: "on" })));
+  await mockEngine(page, (path) =>
+    path === "/api/ps4/rp/status"
+      ? { body: { registered: true, nickname: "PS4-123", session: "streaming", session_id: 1 } }
+      : undefined,
+  );
+  // The buttons of each pad record the page sends (lib/rpPad.ts encodePad).
+  const pads: number[] = [];
+  await page.routeWebSocket(/\/api\/ps4\/rp\/ws/, (ws) => {
+    ws.onMessage((m) => {
+      if (typeof m !== "string" && m.length === 20 && m[0] === 0x50) pads.push(m.readUInt32LE(1));
+    });
+    ws.send(JSON.stringify({ stage: "streaming" }));
+  });
+  await openScreen(page, "/play", "Play");
+  await page.getByRole("button", { name: "Show the stream" }).click();
+  const touch = page.getByTestId("rp-touch");
+  await expect(touch).toBeVisible();
+
+  // ✕ held on the screen is ✕ on the PS4, and let go is let go.
+  const cross = touch.getByRole("button", { name: "✕" });
+  await cross.hover();
+  await page.mouse.down();
+  await expect.poll(() => (pads.at(-1) ?? 0) & 1).toBe(1);
+  await page.mouse.up();
+  await expect.poll(() => pads.at(-1)).toBe(0);
+
+  // The bar's PS button: down while held.
+  const ps = page.getByTestId("rp-ps");
+  await ps.hover();
+  await page.mouse.down();
+  await expect.poll(() => (pads.at(-1) ?? 0) & 32768).toBe(32768);
+  await page.mouse.up();
+  await expect.poll(() => pads.at(-1)).toBe(0);
+
+  // Settings › Controls › Never hides it.
+  await page.getByTestId("rp-settings-open").click();
+  const drawer = page.getByTestId("rp-settings");
+  await drawer.getByTestId("rp-settings-tab-controls").click();
+  await drawer.getByTestId("rp-touch-controls").selectOption("off");
+  await drawer.getByTestId("rp-settings-close").click();
+  await expect(touch).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
 test("a stream that ends by itself says why and starts again; Stop says nothing", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);

@@ -2764,6 +2764,22 @@ const ja: Translations = {
   rp_set_applies_next: "次に開始したときに反映されます",
   rp_stream_ended: "配信が終了しました。",
   rp_start_again: "もう一度開始",
+  rp_touch_left_stick: "左スティック",
+  rp_touch_right_stick: "右スティック",
+  rp_touch_stick_click: "ダブルタップして押し続けると {button} を押せます",
+  rp_touch_touchpad: "タッチパッド",
+  rp_touch_controls: "画面上のコントローラー",
+  rp_touch_auto: "タッチ画面のみ",
+  rp_touch_on: "常に",
+  rp_touch_off: "表示しない",
+  rp_touch_size: "コントローラーのサイズ",
+  rp_touch_size_s: "小",
+  rp_touch_size_m: "中",
+  rp_touch_size_l: "大",
+  rp_touch_opacity: "コントローラーの不透明度",
+  rp_ps_held: "押し続けるとクイックメニュー",
+  rp_ps_button: "PS ボタン: 押すとホーム画面、押し続けるとクイックメニュー",
+  rp_touch_hint: "画面上のコントローラーは、コントローラーと同じ入力を送ります。まだPS4では試していません。",
 };
 
 export default ja;

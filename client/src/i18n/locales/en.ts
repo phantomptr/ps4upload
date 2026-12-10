@@ -2771,6 +2771,22 @@ const en: Translations = {
   rp_set_applies_next: "Applies when you start again",
   rp_stream_ended: "The stream ended.",
   rp_start_again: "Start again",
+  rp_touch_left_stick: "Left stick",
+  rp_touch_right_stick: "Right stick",
+  rp_touch_stick_click: "Double-tap and hold to press {button}",
+  rp_touch_touchpad: "Touchpad",
+  rp_touch_controls: "On-screen controller",
+  rp_touch_auto: "On touch screens",
+  rp_touch_on: "Always",
+  rp_touch_off: "Never",
+  rp_touch_size: "Controller size",
+  rp_touch_size_s: "Small",
+  rp_touch_size_m: "Medium",
+  rp_touch_size_l: "Large",
+  rp_touch_opacity: "Controller opacity",
+  rp_ps_held: "Keep holding for the quick menu",
+  rp_ps_button: "PS button: press for the home screen, hold for the quick menu",
+  rp_touch_hint: "The on-screen controller sends the same presses as a controller. Not tried on a PS4 yet.",
 };
 
 export default en;

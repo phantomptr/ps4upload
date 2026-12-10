@@ -2764,6 +2764,22 @@ const id: Translations = {
   rp_set_applies_next: "Berlaku saat kamu mulai lagi",
   rp_stream_ended: "Stream berakhir.",
   rp_start_again: "Mulai lagi",
+  rp_touch_left_stick: "Stik kiri",
+  rp_touch_right_stick: "Stik kanan",
+  rp_touch_stick_click: "Ketuk dua kali dan tahan untuk menekan {button}",
+  rp_touch_touchpad: "Touchpad",
+  rp_touch_controls: "Kontroler di layar",
+  rp_touch_auto: "Di layar sentuh",
+  rp_touch_on: "Selalu",
+  rp_touch_off: "Tidak pernah",
+  rp_touch_size: "Ukuran kontroler",
+  rp_touch_size_s: "Kecil",
+  rp_touch_size_m: "Sedang",
+  rp_touch_size_l: "Besar",
+  rp_touch_opacity: "Opasitas kontroler",
+  rp_ps_held: "Tahan terus untuk menu cepat",
+  rp_ps_button: "Tombol PS: tekan untuk layar beranda, tahan untuk menu cepat",
+  rp_touch_hint: "Kontroler di layar mengirim tekanan yang sama seperti kontroler. Belum dicoba di PS4.",
 };
 
 export default id;

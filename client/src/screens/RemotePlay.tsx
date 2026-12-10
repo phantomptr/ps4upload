@@ -22,6 +22,7 @@ import { loadControllerPrefs, type ControllerPrefs } from "../lib/rpControllerPr
 import type { RpStage } from "../lib/rpFrames";
 import { nextKeyboard, type RpKeyboardState } from "../lib/rpKeyboard";
 import { RpStream, canDecodeVideo } from "../lib/rpStream";
+import type { PadState } from "../lib/rpPad";
 import { pressesPad, touchAt } from "../lib/rpTouch";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { canUseMic } from "../lib/rpMic";
@@ -33,9 +34,13 @@ import { GoLivePanel } from "./GoLive";
 import { QUALITIES, SETTINGS_OPENER, SettingsDrawer, type PlaySettingsValues } from "./PlaySettings";
 import { KeyboardBox, PairAttempts, PasscodeBox, StatusFailed } from "./RemotePlayParts";
 import { StreamEndedCard } from "./StreamEndedCard";
+import { PsButton } from "./PsButton";
+import { TouchControls, useTouchFirst } from "./TouchControls";
 
 /** The frame-rate unit, the same in every language. */
 const FPS_UNIT = "fps";
+/** The PS button's name on the button itself, as printed on the controller. */
+const PS_GLYPH = "PS";
 /** Whether sessions start with the microphone set up (voice chat). */
 const RP_MIC_KEY = "ps4upload.rp.mic.v1";
 /** Play's sound level, 0 to 1, kept between sessions. */
@@ -526,6 +531,10 @@ function StreamView({
   const [keyboard, setKeyboard] = useState<RpKeyboardState | null>(null);
   const [note, setNote] = useState("");
   const [fps, setFps] = useState(0);
+  // The on-screen controller (phones and tablets, or set on in Settings).
+  const touchFirst = useTouchFirst(prefs.touchControls);
+  const sendScreenPad = useCallback((p: PadState) => stream.current?.setScreenPad(p), []);
+  const pressPs = useCallback((down: boolean) => stream.current?.setPs(down), []);
   const [micOn, setMicOn] = useState(false);
   const [micError, setMicError] = useState("");
   const toggleMic = async () => {
@@ -691,6 +700,14 @@ function StreamView({
           {tr("rp_pip")}
         </Button>
       )}
+      <PsButton
+        onPress={pressPs}
+        label={tr("rp_ps_button")}
+        className="inline-flex min-h-10 items-center justify-center rounded-full border border-[var(--glass-edge)] bg-[var(--color-surface-raised)] px-4 text-sm font-semibold"
+        testId="rp-ps"
+      >
+        {PS_GLYPH}
+      </PsButton>
       <Button {...SETTINGS_OPENER} onClick={onSettings} aria-expanded={settingsOpen} data-testid="rp-settings-open">
         <Settings2 className="h-4 w-4" aria-hidden />
         {tr("rp_settings")}
@@ -762,6 +779,7 @@ function StreamView({
                 {noVideo ? tr("rp_no_video") : tr(`rp_stage_${stage}`)}
               </div>
             )}
+            {touchFirst && !overlay && <TouchControls send={sendScreenPad} size={prefs.touchSize} opacity={prefs.touchOpacity} />}
             {overlay}
           </div>
           {controls}

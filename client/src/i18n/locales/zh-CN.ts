@@ -2764,6 +2764,22 @@ const zhCN: Translations = {
   rp_set_applies_next: "下次开始时生效",
   rp_stream_ended: "串流已结束。",
   rp_start_again: "重新开始",
+  rp_touch_left_stick: "左摇杆",
+  rp_touch_right_stick: "右摇杆",
+  rp_touch_stick_click: "双击并按住以按下 {button}",
+  rp_touch_touchpad: "触摸板",
+  rp_touch_controls: "屏幕手柄",
+  rp_touch_auto: "触屏设备上",
+  rp_touch_on: "始终",
+  rp_touch_off: "从不",
+  rp_touch_size: "手柄大小",
+  rp_touch_size_s: "小",
+  rp_touch_size_m: "中",
+  rp_touch_size_l: "大",
+  rp_touch_opacity: "手柄不透明度",
+  rp_ps_held: "继续按住打开快捷菜单",
+  rp_ps_button: "PS 键：按下回到主屏幕，按住打开快捷菜单",
+  rp_touch_hint: "屏幕手柄发送的按键与手柄相同。尚未在 PS4 上试过。",
 };
 
 export default zhCN;

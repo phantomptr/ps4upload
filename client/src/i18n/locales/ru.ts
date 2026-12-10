@@ -2764,6 +2764,22 @@ const ru: Translations = {
   rp_set_applies_next: "Применится при следующем запуске",
   rp_stream_ended: "Трансляция завершилась.",
   rp_start_again: "Начать снова",
+  rp_touch_left_stick: "Левый стик",
+  rp_touch_right_stick: "Правый стик",
+  rp_touch_stick_click: "Дважды коснитесь и удерживайте, чтобы нажать {button}",
+  rp_touch_touchpad: "Сенсорная панель",
+  rp_touch_controls: "Экранный геймпад",
+  rp_touch_auto: "На сенсорных экранах",
+  rp_touch_on: "Всегда",
+  rp_touch_off: "Никогда",
+  rp_touch_size: "Размер геймпада",
+  rp_touch_size_s: "Маленький",
+  rp_touch_size_m: "Средний",
+  rp_touch_size_l: "Большой",
+  rp_touch_opacity: "Прозрачность геймпада",
+  rp_ps_held: "Удерживайте для быстрого меню",
+  rp_ps_button: "Кнопка PS: нажмите для начального экрана, удерживайте для быстрого меню",
+  rp_touch_hint: "Экранный контроллер отправляет те же нажатия, что и контроллер. Пока не проверено на PS4.",
 };
 
 export default ru;

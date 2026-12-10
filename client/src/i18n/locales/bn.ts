@@ -2764,6 +2764,22 @@ const bn: Translations = {
   rp_set_applies_next: "আবার শুরু করলে প্রযোজ্য হবে",
   rp_stream_ended: "স্ট্রিম শেষ হয়েছে।",
   rp_start_again: "আবার শুরু করুন",
+  rp_touch_left_stick: "বাম স্টিক",
+  rp_touch_right_stick: "ডান স্টিক",
+  rp_touch_stick_click: "{button} চাপতে দুবার ট্যাপ করে ধরে রাখুন",
+  rp_touch_touchpad: "টাচপ্যাড",
+  rp_touch_controls: "অন-স্ক্রিন কন্ট্রোলার",
+  rp_touch_auto: "টাচ স্ক্রিনে",
+  rp_touch_on: "সবসময়",
+  rp_touch_off: "কখনো না",
+  rp_touch_size: "কন্ট্রোলারের আকার",
+  rp_touch_size_s: "ছোট",
+  rp_touch_size_m: "মাঝারি",
+  rp_touch_size_l: "বড়",
+  rp_touch_opacity: "কন্ট্রোলারের অস্বচ্ছতা",
+  rp_ps_held: "দ্রুত মেনুর জন্য চেপে ধরে রাখুন",
+  rp_ps_button: "PS বোতাম: হোম স্ক্রিনের জন্য চাপুন, দ্রুত মেনুর জন্য চেপে ধরে রাখুন",
+  rp_touch_hint: "স্ক্রিনের কন্ট্রোলার একটি কন্ট্রোলারের মতোই একই চাপ পাঠায়। এখনও PS4-এ পরীক্ষা করা হয়নি।",
 };
 
 export default bn;

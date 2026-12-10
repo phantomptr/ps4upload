@@ -2764,6 +2764,22 @@ const es: Translations = {
   rp_set_applies_next: "Se aplica al volver a empezar",
   rp_stream_ended: "La transmisión terminó.",
   rp_start_again: "Empezar de nuevo",
+  rp_touch_left_stick: "Joystick izquierdo",
+  rp_touch_right_stick: "Joystick derecho",
+  rp_touch_stick_click: "Toca dos veces y mantén para pulsar {button}",
+  rp_touch_touchpad: "Panel táctil",
+  rp_touch_controls: "Mando en pantalla",
+  rp_touch_auto: "En pantallas táctiles",
+  rp_touch_on: "Siempre",
+  rp_touch_off: "Nunca",
+  rp_touch_size: "Tamaño del mando",
+  rp_touch_size_s: "Pequeño",
+  rp_touch_size_m: "Mediano",
+  rp_touch_size_l: "Grande",
+  rp_touch_opacity: "Opacidad del mando",
+  rp_ps_held: "Mantén pulsado para el menú rápido",
+  rp_ps_button: "Botón PS: púlsalo para la pantalla de inicio, mantenlo para el menú rápido",
+  rp_touch_hint: "El mando en pantalla envía las mismas pulsaciones que un mando. Todavía no se ha probado en una PS4.",
 };
 
 export default es;

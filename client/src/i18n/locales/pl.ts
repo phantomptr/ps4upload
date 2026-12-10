@@ -2764,6 +2764,22 @@ const pl: Translations = {
   rp_set_applies_next: "Zadziała przy następnym starcie",
   rp_stream_ended: "Transmisja się zakończyła.",
   rp_start_again: "Uruchom ponownie",
+  rp_touch_left_stick: "Lewa gałka",
+  rp_touch_right_stick: "Prawa gałka",
+  rp_touch_stick_click: "Stuknij dwukrotnie i przytrzymaj, aby nacisnąć {button}",
+  rp_touch_touchpad: "Panel dotykowy",
+  rp_touch_controls: "Kontroler na ekranie",
+  rp_touch_auto: "Na ekranach dotykowych",
+  rp_touch_on: "Zawsze",
+  rp_touch_off: "Nigdy",
+  rp_touch_size: "Rozmiar kontrolera",
+  rp_touch_size_s: "Mały",
+  rp_touch_size_m: "Średni",
+  rp_touch_size_l: "Duży",
+  rp_touch_opacity: "Krycie kontrolera",
+  rp_ps_held: "Przytrzymaj, aby otworzyć szybkie menu",
+  rp_ps_button: "Przycisk PS: naciśnij, aby przejść do ekranu głównego, przytrzymaj, aby otworzyć szybkie menu",
+  rp_touch_hint: "Kontroler na ekranie wysyła te same naciśnięcia co kontroler. Jeszcze nie wypróbowano na PS4.",
 };
 
 export default pl;
