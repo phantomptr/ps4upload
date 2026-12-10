@@ -518,11 +518,23 @@ pub async fn transfer_cancel(State(st): State<AppState>, UrlPath(id): UrlPath<St
     change(st.transfers.cancel(&id))
 }
 
-/// `POST /api/transfers/{id}/retry`: the same job again, so it resumes.
+/// `POST /api/transfers/{id}/retry`: the same job again, so it resumes. One a restore undid
+/// (`reason: "undone"`, its words say what was put back): 409 `undone`.
 pub async fn transfer_retry(State(st): State<AppState>, UrlPath(id): UrlPath<String>) -> Response {
     let Some(c) = st.client.clone() else {
         return no_client();
     };
+    if st
+        .transfers
+        .get(&id)
+        .is_some_and(|t| t.reason == Some("undone"))
+    {
+        return api_err(
+            StatusCode::CONFLICT,
+            "undone",
+            "this transfer was undone and cannot be tried again: start the restore again",
+        );
+    }
     change(st.transfers.retry(c, &id))
 }
 
