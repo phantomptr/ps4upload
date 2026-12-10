@@ -3027,6 +3027,7 @@ const es: Translations = {
   ps4_join_busy: "Demasiados códigos incorrectos por ahora. Espera un minuto y vuelve a intentarlo.",
   ps4_join_intro: "Pega el enlace de invitación de tu amigo o escribe su código de sala. Su sala se abre en tu navegador.",
   ps4_join_opened: "Abierto en tu navegador. Si no se abrió nada, copia este enlace en él:",
+  ps4_join_not_opened: "La app no puede abrir este enlace por sí misma. Cópialo en tu navegador:",
   ps4_room_asks_controller: "{name} pide el mando",
   ps4_room_block_too: "Bloquearlo también en este ordenador",
   ps4_room_close_body: "Todos los que están dentro salen ahora ({n}).",

@@ -3027,6 +3027,7 @@ const vi: Translations = {
   ps4_join_busy: "Tạm thời có quá nhiều mã sai. Hãy đợi một phút rồi thử lại.",
   ps4_join_intro: "Dán liên kết mời của bạn bè hoặc nhập mã phòng của họ. Phòng sẽ mở trong trình duyệt web của bạn.",
   ps4_join_opened: "Đã mở trong trình duyệt. Nếu không thấy gì mở ra, hãy sao chép liên kết này vào trình duyệt:",
+  ps4_join_not_opened: "Ứng dụng không tự mở được liên kết này. Hãy sao chép nó vào trình duyệt:",
   ps4_room_asks_controller: "{name} xin tay cầm",
   ps4_room_block_too: "Chặn luôn trên máy tính này",
   ps4_room_close_body: "Mọi người trong phòng sẽ rời đi ngay ({n}).",

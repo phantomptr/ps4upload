@@ -3027,6 +3027,7 @@ const zhCN: Translations = {
   ps4_join_busy: "错误的代码太多了。请等一分钟再试。",
   ps4_join_intro: "粘贴朋友的邀请链接或输入其房间代码。房间会在你的网页浏览器中打开。",
   ps4_join_opened: "已在浏览器中打开。如果没有打开，请把此链接复制到浏览器中：",
+  ps4_join_not_opened: "应用无法自行打开此链接。请把它复制到浏览器中：",
   ps4_room_asks_controller: "{name} 想要手柄",
   ps4_room_block_too: "同时在这台电脑上屏蔽",
   ps4_room_close_body: "房间里的所有人都会立即离开（{n}）。",

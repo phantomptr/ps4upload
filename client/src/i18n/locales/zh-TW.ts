@@ -3027,6 +3027,7 @@ const zhTW: Translations = {
   ps4_join_busy: "錯誤的代碼太多了。請等一分鐘再試。",
   ps4_join_intro: "貼上朋友的邀請連結或輸入其房間代碼。房間會在你的網頁瀏覽器中開啟。",
   ps4_join_opened: "已在瀏覽器中開啟。如果沒有開啟，請把此連結複製到瀏覽器中：",
+  ps4_join_not_opened: "應用程式無法自行開啟此連結。請把它複製到瀏覽器中：",
   ps4_room_asks_controller: "{name} 想要手把",
   ps4_room_block_too: "同時在這台電腦上封鎖",
   ps4_room_close_body: "房間裡的所有人都會立即離開（{n}）。",

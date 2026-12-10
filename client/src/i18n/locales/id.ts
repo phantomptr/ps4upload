@@ -3027,6 +3027,7 @@ const id: Translations = {
   ps4_join_busy: "Terlalu banyak kode salah untuk saat ini. Tunggu sebentar, lalu coba lagi.",
   ps4_join_intro: "Tempel tautan undangan temanmu atau ketik kode room-nya. Room-nya terbuka di browser web-mu.",
   ps4_join_opened: "Dibuka di browser-mu. Jika tidak ada yang terbuka, salin tautan ini ke sana:",
+  ps4_join_not_opened: "Aplikasi tidak bisa membuka tautan ini sendiri. Salin ke browser-mu:",
   ps4_room_asks_controller: "{name} meminta controller",
   ps4_room_block_too: "Blokir juga di komputer ini",
   ps4_room_close_body: "Semua orang di dalamnya keluar sekarang ({n}).",

@@ -3027,6 +3027,7 @@ const ko: Translations = {
   ps4_join_busy: "잘못된 코드가 너무 많습니다. 1분 후에 다시 시도하세요.",
   ps4_join_intro: "친구의 초대 링크를 붙여넣거나 방 코드를 입력하세요. 친구의 방이 웹 브라우저에서 열립니다.",
   ps4_join_opened: "브라우저에서 열었습니다. 아무것도 열리지 않았다면 이 링크를 복사해 넣으세요:",
+  ps4_join_not_opened: "이 링크는 앱에서 직접 열 수 없습니다. 웹 브라우저에 복사해 넣으세요:",
   ps4_room_asks_controller: "{name} 님이 컨트롤러를 요청합니다",
   ps4_room_block_too: "이 컴퓨터에서 차단도 하기",
   ps4_room_close_body: "안에 있는 모든 사람이 지금 나갑니다 ({n}).",

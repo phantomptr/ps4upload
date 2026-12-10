@@ -3027,6 +3027,7 @@ const hu: Translations = {
   ps4_join_busy: "Most túl sok hibás kód érkezett. Várj egy percet, aztán próbáld újra.",
   ps4_join_intro: "Illeszd be a barátod meghívó linkjét, vagy írd be a szobakódját. A szobája a böngésződben nyílik meg.",
   ps4_join_opened: "Megnyitva a böngészőben. Ha semmi sem nyílt meg, másold be ezt a linket:",
+  ps4_join_not_opened: "Az alkalmazás ezt a linket nem tudja megnyitni. Másold be a böngésződbe:",
   ps4_room_asks_controller: "{name} kéri a kontrollert",
   ps4_room_block_too: "Ezen a számítógépen le is tiltom",
   ps4_room_close_body: "Mindenki, aki bent van, most kilép ({n}).",

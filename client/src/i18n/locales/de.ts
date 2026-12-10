@@ -3027,6 +3027,7 @@ const de: Translations = {
   ps4_join_busy: "Gerade zu viele falsche Codes. Warte eine Minute und versuche es dann erneut.",
   ps4_join_intro: "Füge den Einladungslink deines Freundes ein oder gib seinen Raumcode ein. Sein Raum öffnet sich in deinem Webbrowser.",
   ps4_join_opened: "Im Browser geöffnet. Falls sich nichts geöffnet hat, kopiere diesen Link hinein:",
+  ps4_join_not_opened: "Die App kann diesen Link nicht selbst öffnen. Kopiere ihn in deinen Browser:",
   ps4_room_asks_controller: "{name} möchte den Controller",
   ps4_room_block_too: "Auf diesem Computer auch blockieren",
   ps4_room_close_body: "Alle darin verlassen ihn jetzt ({n}).",

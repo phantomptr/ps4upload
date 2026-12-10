@@ -3027,6 +3027,7 @@ const tr: Translations = {
   ps4_join_busy: "Şimdilik çok fazla yanlış kod girildi. Bir dakika bekleyip yeniden dene.",
   ps4_join_intro: "Arkadaşının davet bağlantısını yapıştır ya da oda kodunu yaz. Odası web tarayıcında açılır.",
   ps4_join_opened: "Tarayıcında açıldı. Hiçbir şey açılmadıysa bu bağlantıyı tarayıcına kopyala:",
+  ps4_join_not_opened: "Uygulama bu bağlantıyı kendisi açamıyor. Onu tarayıcına kopyala:",
   ps4_room_asks_controller: "{name} kumandayı istiyor",
   ps4_room_block_too: "Bu bilgisayarda engelle de",
   ps4_room_close_body: "İçindeki herkes şimdi çıkar ({n}).",

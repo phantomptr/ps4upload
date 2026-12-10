@@ -3027,6 +3027,7 @@ const pl: Translations = {
   ps4_join_busy: "Na razie zbyt wiele błędnych kodów. Odczekaj minutę i spróbuj ponownie.",
   ps4_join_intro: "Wklej link z zaproszeniem od znajomego albo wpisz kod jego pokoju. Pokój otworzy się w przeglądarce.",
   ps4_join_opened: "Otwarto w przeglądarce. Jeśli nic się nie otworzyło, skopiuj do niej ten link:",
+  ps4_join_not_opened: "Aplikacja nie może sama otworzyć tego linku. Skopiuj go do przeglądarki:",
   ps4_room_asks_controller: "{name} prosi o kontroler",
   ps4_room_block_too: "Zablokuj też na tym komputerze",
   ps4_room_close_body: "Wszyscy w nim teraz wyjdą ({n}).",
