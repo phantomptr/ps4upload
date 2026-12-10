@@ -4,7 +4,7 @@ What's new in PS4Upload, written for humans.
 
 ---
 
-## Unreleased
+## 0.0.7
 
 - **Share with a friend.** Send saves, screenshots, clips, cheats or a note by link. Nothing goes
   until you press Allow, and what a friend sends stays on your computer until you put it on the
