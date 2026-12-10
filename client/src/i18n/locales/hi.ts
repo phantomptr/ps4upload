@@ -2773,6 +2773,7 @@ const hi: Translations = {
   nav_console_backup: "कंसोल बैकअप",
   cbackup_intro: "रीसेट या नई हार्ड ड्राइव से पहले अपने PS4 के सेव, उपयोगकर्ता, सेटिंग और होम स्क्रीन की सूचियाँ इस कंप्यूटर पर कॉपी करें।",
   users_backup_moved: "रीसेट से पहले पूरे PS4 का बैकअप लेने के लिए खोलें",
+  ok: "ठीक है",
 };
 
 export default hi;

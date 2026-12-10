@@ -2773,6 +2773,7 @@ const ja: Translations = {
   nav_console_backup: "本体のバックアップ",
   cbackup_intro: "初期化や新しい HDD の前に、PS4 のセーブデータ、ユーザー、設定、ホーム画面のリストをこのコンピューターにコピーします。",
   users_backup_moved: "初期化の前に PS4 全体をバックアップするには、こちらを開きます:",
+  ok: "OK",
 };
 
 export default ja;

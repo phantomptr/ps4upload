@@ -2780,6 +2780,7 @@ const en: Translations = {
   nav_console_backup: "Console backup",
   cbackup_intro: "Copy your PS4's saves, users, settings and home screen lists to this computer before a reset or a new hard drive.",
   users_backup_moved: "To back up the whole PS4 before a reset, open",
+  ok: "OK",
 };
 
 export default en;

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useBackDismiss } from "../lib/systemBack";
 import { useNavigate } from "react-router";
 import { ArrowRight, Search } from "lucide-react";
 import { sendHelper } from "../api/engine";
@@ -206,6 +207,8 @@ function useCommands(close: () => void): PaletteCommand[] {
 export function CommandPalette() {
   const tr = useTr();
   const [open, setOpen] = useState(false);
+  // Android's Back closes the palette first.
+  useBackDismiss(open, () => setOpen(false));
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);

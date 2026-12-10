@@ -2773,6 +2773,7 @@ const ko: Translations = {
   nav_console_backup: "본체 백업",
   cbackup_intro: "초기화하거나 새 하드 드라이브로 바꾸기 전에 PS4의 세이브, 사용자, 설정, 홈 화면 목록을 이 컴퓨터로 복사하세요.",
   users_backup_moved: "초기화 전에 PS4 전체를 백업하려면 여세요:",
+  ok: "확인",
 };
 
 export default ko;

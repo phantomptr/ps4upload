@@ -2773,6 +2773,7 @@ const tr: Translations = {
   nav_console_backup: "Konsol yedeği",
   cbackup_intro: "Sıfırlamadan ya da yeni sabit diskten önce PS4'ünün kayıtlarını, kullanıcılarını, ayarlarını ve ana ekran listelerini bu bilgisayara kopyala.",
   users_backup_moved: "Sıfırlamadan önce tüm PS4'ü yedeklemek için aç:",
+  ok: "Tamam",
 };
 
 export default tr;

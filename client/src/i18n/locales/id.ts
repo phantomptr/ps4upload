@@ -2773,6 +2773,7 @@ const id: Translations = {
   nav_console_backup: "Cadangan konsol",
   cbackup_intro: "Salin simpanan, pengguna, pengaturan, dan daftar layar beranda PS4 ke komputer ini sebelum reset atau ganti hard disk.",
   users_backup_moved: "Untuk mencadangkan seluruh PS4 sebelum reset, buka",
+  ok: "OK",
 };
 
 export default id;

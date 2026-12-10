@@ -2773,6 +2773,7 @@ const pl: Translations = {
   nav_console_backup: "Kopia konsoli",
   cbackup_intro: "Skopiuj zapisy, użytkowników, ustawienia i listy ekranu głównego PS4 na ten komputer przed resetem lub nowym dyskiem.",
   users_backup_moved: "Aby przed resetem zrobić kopię całego PS4, otwórz",
+  ok: "OK",
 };
 
 export default pl;

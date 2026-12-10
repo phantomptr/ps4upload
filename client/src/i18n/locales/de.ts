@@ -2773,6 +2773,7 @@ const de: Translations = {
   nav_console_backup: "Konsolen-Sicherung",
   cbackup_intro: "Kopiere Spielstände, Benutzer, Einstellungen und Startbildschirm-Listen deiner PS4 vor einem Zurücksetzen oder einer neuen Festplatte auf diesen Computer.",
   users_backup_moved: "Um vor dem Zurücksetzen die ganze PS4 zu sichern, öffne",
+  ok: "OK",
 };
 
 export default de;

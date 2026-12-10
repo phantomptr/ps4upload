@@ -2773,6 +2773,7 @@ const fr: Translations = {
   nav_console_backup: "Sauvegarde de la console",
   cbackup_intro: "Copie les sauvegardes, utilisateurs, réglages et listes de l'écran d'accueil de ta PS4 sur cet ordinateur avant une réinitialisation ou un nouveau disque.",
   users_backup_moved: "Pour sauvegarder toute la PS4 avant une réinitialisation, ouvre",
+  ok: "OK",
 };
 
 export default fr;

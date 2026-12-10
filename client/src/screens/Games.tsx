@@ -13,6 +13,7 @@ import {
   type Game,
 } from "../api/engine";
 import { Button } from "../components/Button";
+import { SkeletonRows } from "../components/Skeleton";
 import { MissingGames } from "../components/MissingGames";
 import { Dialog } from "../components/Dialog";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
@@ -210,10 +211,13 @@ function GamesView({ addr }: { addr: string }) {
       {list.state === "ok" && <p className="text-xs text-[var(--color-muted)]">{tr("games_count", { shown: shown.length, total: games.length })}</p>}
 
       {list.state === "loading" && (
-        <p className="flex items-center gap-2 text-sm text-[var(--color-muted)]">
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-          {tr("games_reading")}
-        </p>
+        <div aria-busy="true" className="flex flex-col gap-2">
+          <p className="flex items-center gap-2 text-sm text-[var(--color-muted)]">
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+            {tr("games_reading")}
+          </p>
+          <SkeletonRows rows={5} rowClassName="h-16" />
+        </div>
       )}
       {list.state === "error" && (
         <div className="flex flex-col gap-2 text-sm">

@@ -19,6 +19,7 @@ import { startEngineTimersWatch } from "./state/engineTimers";
 import { startMinionActivityWatch } from "./state/minionActivity";
 import { installTvNav } from "./lib/tvNav";
 import { installAccidentalReloadGuard } from "./lib/preventAccidentalReload";
+import { installSystemBack } from "./lib/systemBack";
 import "./index.css";
 
 // The install list is the engine's queue: read it while the app runs.
@@ -31,6 +32,8 @@ startMinionActivityWatch();
 installTvNav();
 // A stray right-click Reload or Ctrl/Cmd+R doesn't take running work off the screen (desktop app).
 installAccidentalReloadGuard();
+// Android's Back closes an open dialog or menu before it changes the screen.
+installSystemBack();
 
 // A hash router: the desktop app loads index.html from its own files and a phone's WebView
 // may not serve other paths, so the screen lives after the "#".

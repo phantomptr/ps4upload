@@ -2773,6 +2773,7 @@ const hu: Translations = {
   nav_console_backup: "Konzolmentés",
   cbackup_intro: "Másold a PS4 mentéseit, felhasználóit, beállításait és kezdőképernyő-listáit erre a számítógépre visszaállítás vagy új merevlemez előtt.",
   users_backup_moved: "A teljes PS4 mentéséhez visszaállítás előtt nyisd meg:",
+  ok: "OK",
 };
 
 export default hu;

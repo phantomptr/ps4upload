@@ -6,6 +6,8 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Back on Android** closes an open dialog, menu or list before it changes the screen. Lists show
+  placeholder rows while they load. Not tested on a phone yet.
 - **Help is one screen** with FAQ, About and What's new as tabs. **Connection** has a Health Check
   tab (the problem checks, the network check and the speed test, moved from Hardware). **Volumes**
   lists the PS4's drives and ejects a USB drive, and **Console backup** is its own screen.

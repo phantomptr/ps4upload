@@ -16,7 +16,7 @@ import {
   type CollectionSettings,
   type CollectionTitle,
 } from "../api/collection";
-import { Button, EmptyState, ErrorCard, Spinner } from "../components";
+import { Button, EmptyState, ErrorCard, SkeletonRows, Spinner } from "../components";
 import { MOD_KEY } from "../components/ShortcutsOverlay";
 import { Card } from "../components/Card";
 import { Badge } from "../components/Badge";
@@ -277,10 +277,13 @@ function CollectionView({ addr }: { addr?: string }) {
         }
       >
         {loaded.state === "loading" && (
-          <p aria-busy="true" className="flex items-center gap-2 text-sm text-[var(--color-muted)]">
-            <Spinner />
-            {tr("library_scanning")}
-          </p>
+          <div aria-busy="true" className="flex flex-col gap-2">
+            <p className="flex items-center gap-2 text-sm text-[var(--color-muted)]">
+              <Spinner />
+              {tr("library_scanning")}
+            </p>
+            <SkeletonRows rows={4} rowClassName="h-16" />
+          </div>
         )}
         {loaded.state === "error" && <ErrorCard error={loaded.err} onRetry={() => void run()} />}
         {lib && (

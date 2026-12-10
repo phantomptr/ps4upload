@@ -4,6 +4,7 @@
  * is on the Activity screen.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useBackDismiss } from "../lib/systemBack";
 import { Link } from "react-router";
 import { Bell, CircleAlert, CircleCheck, CircleSlash, Loader2, Sparkles } from "lucide-react";
 import { useUpdateWaiting } from "../state/appUpdates";
@@ -41,6 +42,8 @@ export function NotificationInbox() {
   const tr = useTr();
   const entries = useActivity((s) => s.entries);
   const [open, setOpen] = useState(false);
+  // Android's Back closes the list first.
+  useBackDismiss(open, () => setOpen(false));
   const [seenAt, setSeenAt] = useState(() => Number(safeGetItem(SEEN_KEY)) || 0);
   const wrapper = useRef<HTMLDivElement | null>(null);
   const button = useRef<HTMLButtonElement | null>(null);
