@@ -20,7 +20,7 @@ it has not been run on any console. See [docs/PS4.md](docs/PS4.md) for what is a
 The app needs a PS4Upload engine with Play Together and the app's channel (the release after
 0.0.3): the routes and messages it uses are listed in [docs/ENGINE.md](docs/ENGINE.md). It only ever dials out: to the engine's
 `/api/join/ws` and `/api/play/app` (port 19123), a UDP probe to port 19262 to find it, the hub
-at `wss://ps4hub.phantomptr.com/ws`, and the console's own helper on `127.0.0.1:9132` when it
+at `wss://ps4hub.phantomptr.com/ws` (or the one picked in Settings › Rooms hub, kept in `hubs.json`), and the console's own helper on `127.0.0.1:9132` when it
 runs. Settings and the log are in `/data/ps4upload-play/`.
 
 The app speaks PS4Upload's 21 languages: the console's system language when it is one of them
