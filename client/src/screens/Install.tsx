@@ -489,7 +489,7 @@ const FIX_LINK: Record<Exclude<InstallFix, "retry">, { to: string; key: string }
   free_space: { to: "/cleanup", key: "install_fix_free_space" },
   find_game: { to: gamesTabLink("collection"), key: "install_fix_find_game" },
   check_games: { to: "/games", key: "install_fix_check_games" },
-  check_network: { to: "/hardware", key: "install_fix_check_network" },
+  check_network: { to: "/connection?tab=health", key: "install_fix_check_network" },
 };
 
 /** Under a failed install: what can help (try again, free up space, find the game, check the
