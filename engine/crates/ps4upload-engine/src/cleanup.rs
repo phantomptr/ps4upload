@@ -216,7 +216,7 @@ impl Finder {
 
 /// The folders this engine's uploads to `addr` write into now, or will when they run or resume:
 /// queued, running and paused ones. Their `.ava-part` is not a leftover.
-fn upload_dests(transfers: &crate::transfers::Transfers, addr: &str) -> Vec<String> {
+pub(crate) fn upload_dests(transfers: &crate::transfers::Transfers, addr: &str) -> Vec<String> {
     use crate::transfers::State;
     let host = ps4upload_ava1::client::host_of(addr);
     transfers
@@ -235,24 +235,24 @@ fn upload_dests(transfers: &crate::transfers::Transfers, addr: &str) -> Vec<Stri
         .collect()
 }
 
-/// `items` without the unfinished uploads an upload in `dests` is still writing (or will resume
-/// into): `<dest>.ava-part`, anything inside `dest`, and a staged folder `dest` itself is in.
+/// Whether the unfinished upload `path` is one an upload in `dests` still needs: `<dest>.ava-part`,
+/// anything inside `dest`, or a staged folder `dest` itself is in.
+pub(crate) fn in_progress(path: &str, dests: &[String]) -> bool {
+    let base = if ends_with_ci(path, PART_SUFFIX) {
+        &path[..path.len() - PART_SUFFIX.len()]
+    } else {
+        path
+    };
+    dests
+        .iter()
+        .any(|d| d == "/" || under(base, d, false) || under(d, base, false))
+}
+
+/// `items` without the unfinished uploads an upload in `dests` still needs.
 fn without_uploads_in_progress(items: Vec<Item>, dests: &[String]) -> Vec<Item> {
     items
         .into_iter()
-        .filter(|i| {
-            if i.kind != Kind::Partial {
-                return true;
-            }
-            let base = if ends_with_ci(&i.path, PART_SUFFIX) {
-                &i.path[..i.path.len() - PART_SUFFIX.len()]
-            } else {
-                i.path.as_str()
-            };
-            !dests
-                .iter()
-                .any(|d| d == "/" || under(base, d, false) || under(d, base, false))
-        })
+        .filter(|i| i.kind != Kind::Partial || !in_progress(&i.path, dests))
         .collect()
 }
 
@@ -357,8 +357,28 @@ pub struct CleanupDeleteBody {
     paths: Option<Vec<String>>,
 }
 
+/// Whether `path` is a folder with something in it that is not an unfinished upload. One that is
+/// gone is not.
+async fn holds_files(
+    c: &ps4upload_ava1::Client,
+    addr: &str,
+    path: &str,
+) -> Result<bool, ava1::Ava1Error> {
+    if ends_with_ci(path, PART_SUFFIX) {
+        return Ok(false);
+    }
+    match c.fs_stat(addr, path).await {
+        Ok(s) if s.kind == gen::ENTRY_DIR => {}
+        Ok(_) => return Ok(false),
+        Err(e) if crate::is_missing(&e) => return Ok(false),
+        Err(e) => return Err(e),
+    }
+    Ok(!c.fs_list(addr, path, 0, 1).await?.entries.is_empty())
+}
+
 /// `POST /api/ps4/cleanup/delete {addr, paths}`: one delete job on the PS4 for each path the
-/// cleanup rules allow (`jobs`, followed in `GET /api/ps4/jobs`); the others are `refused`.
+/// cleanup rules allow (`jobs`, followed in `GET /api/ps4/jobs`); the others are `refused`
+/// (`changed`: a folder that is not empty any more).
 pub async fn delete(State(st): State<AppState>, Json(b): Json<CleanupDeleteBody>) -> Response {
     let Some(addr) = need_addr(b.addr) else {
         return missing_addr();
@@ -383,21 +403,25 @@ pub async fn delete(State(st): State<AppState>, Json(b): Json<CleanupDeleteBody>
             refused.push(json!({ "path": path, "reason": "not_allowed" }));
             continue;
         }
-        // An unfinished upload this engine is still writing (or will resume) since the scan.
-        let partial = Item {
-            path: path.clone(),
-            kind: Kind::Partial,
-            size: 0,
-            mtime: 0,
-        };
-        if ends_with_ci(&path, PART_SUFFIX)
-            && without_uploads_in_progress(vec![partial], &dests).is_empty()
+        // An unfinished upload this engine is still writing (or will resume) since the scan, or
+        // the folder one goes into.
+        if (ends_with_ci(&path, PART_SUFFIX) && in_progress(&path, &dests))
+            || dests.iter().any(|d| under(d, &path, false))
         {
             refused.push(json!({ "path": path, "reason": "busy" }));
             continue;
         }
         let args = json!({ "path": path }).to_string();
-        match c.job_run(&addr, gen::JOB_OP_DELETE, args.as_bytes()).await {
+        // An empty folder may have been filled since the scan, and the delete takes all of it.
+        let started = match holds_files(&c, &addr, &path).await {
+            Ok(true) => {
+                refused.push(json!({ "path": path, "reason": "changed" }));
+                continue;
+            }
+            Ok(false) => c.job_run(&addr, gen::JOB_OP_DELETE, args.as_bytes()).await,
+            Err(e) => Err(e),
+        };
+        match started {
             Ok(id) => {
                 let id = ava1::hex::encode(&id);
                 crate::api::started_jobs()

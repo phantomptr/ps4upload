@@ -21,7 +21,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 use crate::walk::{join, list_all};
-use crate::{api_err, ava1_err, AppState};
+use crate::{api_err, ava1_err, is_missing, AppState};
 
 /// Pages of 64 read at most.
 const MAX_PAGES: u32 = 64;
@@ -227,10 +227,6 @@ async fn ps4_files(
         }
     }
     Ok((out, false))
-}
-
-fn is_missing(e: &ava1::Ava1Error) -> bool {
-    matches!(e, ava1::Ava1Error::Refused { message, .. } if message.ends_with("_errno_2"))
 }
 
 /// What an upload of `local` over `remote` would change.
