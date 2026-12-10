@@ -264,6 +264,28 @@ fn write_manifest(
     )
 }
 
+/// The `backup.json` of saves copied from the PS4 `from` for the PS4 `to`, whose user folders
+/// the copy now has: `console` is the PS4 it restores to, as for every backup.
+fn copied_manifest(
+    folder: &Path,
+    tid: &str,
+    to: &str,
+    from: &str,
+    stamp: &str,
+) -> std::io::Result<()> {
+    let manifest = json!({
+        "title_id": tid,
+        "console": to,
+        "copied_from": from,
+        "created": stamp,
+        "note": "Saves copied from another PS4, under this PS4's users.",
+    });
+    crate::settings_store::write_atomic(
+        &folder.join("backup.json"),
+        &serde_json::to_vec_pretty(&manifest)?,
+    )
+}
+
 #[derive(Deserialize)]
 pub struct ImportBody {
     #[serde(alias = "host", alias = "console")]
@@ -619,6 +641,17 @@ pub async fn copy_to(State(st): State<AppState>, Json(b): Json<CopyBody>) -> Res
             "no user on the other PS4 has the same account as a user with these saves",
         );
     }
+    // The folder now holds the other PS4's user folders: its `backup.json` says so, as every
+    // copy made for a restore does, instead of naming the PS4 the saves were read from and that
+    // PS4's users.
+    if let Err(e) = copied_manifest(&folder, &tid, &to, &addr, &stamp) {
+        let _ = std::fs::remove_dir_all(&folder);
+        return api_err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "internal",
+            format!("{}: {e}", folder.display()),
+        );
+    }
     ps4upload_core::clog!(
         Info,
         "saves",
@@ -630,6 +663,41 @@ pub async fn copy_to(State(st): State<AppState>, Json(b): Json<CopyBody>) -> Res
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Saves copied to another PS4 sit under that PS4's users, and the folder says so: restored
+    /// later, it goes to the PS4 whose users it names.
+    #[test]
+    fn a_copy_for_another_ps4_names_that_ps4() {
+        let dir = std::env::temp_dir().join(format!("ps4u-copied-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        // What the backup of the first PS4 wrote.
+        std::fs::write(
+            dir.join("backup.json"),
+            br#"{"title_id":"CUSA00001","console":"192.168.1.5","titles":[{"user":"10000001"}]}"#,
+        )
+        .unwrap();
+        copied_manifest(
+            &dir,
+            "CUSA00001",
+            "192.168.1.9",
+            "192.168.1.5",
+            "20261210-101500",
+        )
+        .unwrap();
+        let m: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(dir.join("backup.json")).unwrap()).unwrap();
+        assert_eq!(m["console"], "192.168.1.9");
+        assert_eq!(m["copied_from"], "192.168.1.5");
+        assert!(
+            m.get("titles").is_none(),
+            "the first PS4's users are still named: {m}"
+        );
+        assert_eq!(
+            crate::saves::backup_title(&dir).as_deref(),
+            Some("CUSA00001")
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn only_the_helpers_usb_drives() {
