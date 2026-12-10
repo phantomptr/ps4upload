@@ -106,6 +106,19 @@ fn runs() -> &'static Mutex<VecDeque<Arc<Mutex<Run>>>> {
     RUNS.get_or_init(Default::default)
 }
 
+/// Whether an install the engine follows runs on `host` (lower case).
+pub fn running_on(host: &str) -> bool {
+    runs()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .any(|r| {
+            let r = r.lock().unwrap_or_else(|e| e.into_inner());
+            r.state == "running"
+                && ps4upload_ava1::client::host_of(&r.addr).eq_ignore_ascii_case(host)
+        })
+}
+
 /// A run being made: what the install routes hold.
 #[derive(Clone)]
 pub struct RunHandle {

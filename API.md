@@ -73,6 +73,32 @@ when left out, or any 1-65535 (GoldHEN's own loader is 9090, where every payload
 process). One send at a time per PS4, the helper's `POST /api/payload/send` included. Not tested
 on a PS4 yet with payloads other than the helper.
 
+### The gate before every send, the helper's log, and the raw helper call
+
+Every send (`POST /api/payload/send`, `POST /api/ps4/payloads/send`) goes through one gate:
+
+1. One send per PS4 at a time: 409 `busy`.
+2. The helper again to the same PS4 within 2 minutes of the last one, while that one answers
+   there: 429 `cooldown` with `retry_after_s` (and a `Retry-After` header). A helper that just
+   started needs that long to settle. One that never came up (a wrong loader port, say) is no
+   reason to wait. `PS4UPLOAD_HELPER_COOLDOWN_S` changes the wait.
+3. The helper while an upload, a queue item, an install or a folder scan runs on that PS4: 409
+   `console_busy` with `"running":["upload"\|"queue"\|"install"\|"scan"]`. A new helper would
+   cut them off.
+
+`force` (`?force=1` on `/api/payload/send`, `"force":true` in the body of
+`/api/ps4/payloads/send`) passes 2 and 3, never 1. Other payloads only go through 1: they do not
+replace the helper.
+
+After a helper is sent, and whenever `GET /api/ps4/status` reaches one, the engine copies what the
+helper writes to its log (`/data/ps4upload/stderr.log`) into the engine's log every 10 seconds, as
+`helper` lines (`GET /api/logs/recent`). Only new lines; it stops by itself when the helper stops
+answering. `PS4UPLOAD_HELPER_LOG_MIRROR=0` turns it off.
+
+| Route | Answer |
+|---|---|
+| `POST /api/mgmt/call` `{"addr","method":400\|"pkg.install","body"?: {...}\|"text","body_b64"?,"timeout_ms"?: 30000}` | `{"ok":true,"method":400,"name":"pkg.install","json"?,"text"?,"b64"}`: one helper method called as it is (for diagnosis, and for what the API has no route for yet). `json` is the answer when it is JSON, `text` when it is other text, `b64` always. The helper's own checks still apply; its errors come back as for any route (`unsupported` for a method it does not have). Names: the methods in `protocol/ps4upload-ava1/MGMT_METHODS.md` |
+
 ### Payload catalog, sources, updates and rollback
 
 | Route | Answer |

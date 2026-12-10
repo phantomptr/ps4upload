@@ -36,6 +36,7 @@ pub mod ftp_fetch;
 pub mod games;
 pub(crate) mod golive_dest;
 pub(crate) mod golive_ffmpeg;
+pub mod helper_send;
 pub mod install_runs;
 pub mod jobs;
 pub mod library;
@@ -674,6 +675,14 @@ pub fn router(state: AppState) -> Router {
                 move |q| install_runs::history_route(State(st), q)
             }),
         );
+    // One helper method, called as it is (helper_send.rs).
+    let api = api.route(
+        "/api/mgmt/call",
+        post({
+            let st = later_state.clone();
+            move |b| helper_send::call(State(st), b)
+        }),
+    );
     // Every change through the API goes in the audit log, whoever asked (audit.rs).
     audit::install(data_dir.as_deref());
     let api = api.layer(axum::middleware::from_fn(audit::record));
@@ -905,6 +914,8 @@ async fn ps4_status(State(st): State<AppState>, Query(q): Query<AddrQuery>) -> R
         Ok(s) => {
             // A newly started helper: a saved fan setting is sent again (the PS4 forgets it).
             fan::reapply(&st, &addr, s.instance_id);
+            // The helper's log into the engine's (helper_send.rs).
+            helper_send::mirror(&st, &addr);
             Json(status_json(&s)).into_response()
         }
         Err(e) => ava1_err(&e),
@@ -1033,6 +1044,9 @@ async fn fs_list(State(st): State<AppState>, Query(q): Query<ListQuery>) -> Resp
 struct SendQuery {
     host: Option<String>,
     port: Option<u16>,
+    /// Past the helper's cooldown and the check for work on the PS4 (`helper_send.rs`).
+    #[serde(default)]
+    force: Option<String>,
 }
 
 /// The `node.shutdown` the payload send uses to stop a running helper (on its own thread).
@@ -1096,6 +1110,10 @@ async fn payload_send(
     let Some(_slot) = st.sending.take(&host) else {
         return payloads::busy();
     };
+    let force = matches!(q.force.as_deref(), Some("1" | "true" | "yes"));
+    if let Err(r) = helper_send::check(&st, &host, &image, force).await {
+        return *r;
+    }
     let shutdown = shutdown_hook(st.client.clone());
     let mut stamp = stamp_with(st.client.clone());
     let lc = st.lifecycle.clone();
@@ -1105,6 +1123,7 @@ async fn payload_send(
     })
     .await;
     if let Ok(Ok(sent)) = &r {
+        helper_send::after_send(&st, &host2, sent.helper);
         if sent.helper {
             nexhen::refresh_autoload_copy(st.client.clone(), host2, image2);
         }

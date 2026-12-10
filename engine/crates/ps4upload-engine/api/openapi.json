@@ -313,6 +313,42 @@
           }
         ]
       },
+      "CallBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "body": {
+            "description": "The request: JSON (sent as its text), or a string sent as it is."
+          },
+          "body_b64": {
+            "description": "The request as base64, for a method whose body is binary (instead of `body`).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "method": {
+            "description": "A method number (`400`) or name (`\"pkg.install\"`)."
+          },
+          "timeout_ms": {
+            "description": "How long to wait for the answer (default 30 s, at most 120 s).",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "CancelBody": {
         "properties": {
           "addr": {
@@ -2480,6 +2516,10 @@
               "host",
               "console"
             ]
+          },
+          "force": {
+            "description": "Past the helper's cooldown and the check for work on the PS4 (`helper_send.rs`).",
+            "type": "boolean"
           },
           "path": {
             "type": [
@@ -6048,6 +6088,72 @@
         }
       }
     },
+    "/api/mgmt/call": {
+      "post": {
+        "description": "`POST /api/mgmt/call {addr, method, body?|body_b64?, timeout_ms?}` → `{ok:true, method,\njson?, text?, b64}`: one helper method, called as it is. For diagnosis and for what the API\nhas no route for yet; the helper's own checks still apply.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CallBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "b64": {},
+                    "json": {},
+                    "method": {},
+                    "name": {},
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "text": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Call one helper method as it is, by number or name (for diagnosis)",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/minion/activity": {
       "get": {
         "description": "`GET /api/minion/activity?after=<id>` → `{\"events\":[{id, at_ms, kind, label, addr, ok,\nerror?}]}`: what was done from the Minion pages since event `after`, oldest first, for the\napp's Activity (the last 100, in memory only). Installs and uploads are the queue's and are\nnot repeated here.",
@@ -6550,6 +6656,18 @@
                 "null"
               ]
             }
+          },
+          {
+            "description": "Past the helper's cooldown and the check for work on the PS4 (`helper_send.rs`).",
+            "in": "query",
+            "name": "force",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
           }
         ],
         "requestBody": {
@@ -6596,8 +6714,70 @@
             "description": "Not found"
           },
           "409": {
-            "$ref": "#/components/responses/Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "error": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "running": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
             "description": "Conflict"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "error": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "retry_after_s": {
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Too many requests"
           },
           "500": {
             "$ref": "#/components/responses/Error",
@@ -11881,8 +12061,70 @@
             "description": "Not found"
           },
           "409": {
-            "$ref": "#/components/responses/Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "error": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "running": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
             "description": "Conflict"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "error": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "retry_after_s": {
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Too many requests"
           },
           "500": {
             "$ref": "#/components/responses/Error",
