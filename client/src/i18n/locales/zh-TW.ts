@@ -2761,6 +2761,14 @@ const zhTW: Translations = {
   whats_new_since: "自 v{version} 以來的新內容",
   whats_new_full_changelog: "在 GitHub 上查看完整更新記錄",
   whats_new_view_github: "在 GitHub 上檢視",
+  notif_new: "新",
+  notif_open: "開啟",
+  notif_report: "回報問題",
+  notif_remove: "移除",
+  notif_see_all_count: "查看全部 {count} 則",
+  notif_helper_newer_title: "PS4 上的輔助程式比本應用程式新",
+  notif_keep_days: "通知保留天數",
+  notif_keep_days_hint: "0 到 {max}。較舊的通知會在應用程式啟動時及每 6 小時刪除。0 表示全部保留。",
 };
 
 export default zhTW;

@@ -2761,6 +2761,14 @@ const es: Translations = {
   whats_new_since: "Novedades desde v{version}",
   whats_new_full_changelog: "Registro de cambios completo en GitHub",
   whats_new_view_github: "Ver en GitHub",
+  notif_new: "Nuevo",
+  notif_open: "Abrir",
+  notif_report: "Informar de un error",
+  notif_remove: "Quitar",
+  notif_see_all_count: "Ver las {count}",
+  notif_helper_newer_title: "El ayudante de la PS4 es más nuevo que esta app",
+  notif_keep_days: "Conservar las notificaciones (días)",
+  notif_keep_days_hint: "De 0 a {max}. Las más antiguas se quitan al abrir la app y cada 6 horas. 0 las conserva todas.",
 };
 
 export default es;

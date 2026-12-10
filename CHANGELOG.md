@@ -6,6 +6,9 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **The bell keeps its notifications** between starts: jobs that ended, a newer version, a PS4
+  helper that doesn't match the app. Remove one, Clear all, or open See all; Settings ›
+  Notifications sets how many days they are kept (30 unless you change it).
 - **Messages in the corner** wait their turn: at most three show at once and none is lost; a
   failed job's message stays a little longer than a finished one's.
 - **Rest mode, restart and turn off** no longer say "connection lost" when they worked: the PS4

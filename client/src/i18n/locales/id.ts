@@ -2761,6 +2761,14 @@ const id: Translations = {
   whats_new_since: "Yang baru sejak v{version}",
   whats_new_full_changelog: "Log perubahan lengkap di GitHub",
   whats_new_view_github: "Lihat di GitHub",
+  notif_new: "Baru",
+  notif_open: "Buka",
+  notif_report: "Laporkan bug",
+  notif_remove: "Hapus",
+  notif_see_all_count: "Lihat semua {count}",
+  notif_helper_newer_title: "Helper PS4 lebih baru dari aplikasi ini",
+  notif_keep_days: "Simpan notifikasi selama (hari)",
+  notif_keep_days_hint: "Dari 0 sampai {max}. Yang lebih lama dihapus saat aplikasi dibuka dan setiap 6 jam. 0 menyimpan semuanya.",
 };
 
 export default id;

@@ -2761,6 +2761,14 @@ const fa: Translations = {
   whats_new_since: "تازه‌ها از v{version}",
   whats_new_full_changelog: "فهرست کامل تغییرات در GitHub",
   whats_new_view_github: "مشاهده در GitHub",
+  notif_new: "جدید",
+  notif_open: "باز کردن",
+  notif_report: "گزارش اشکال",
+  notif_remove: "حذف",
+  notif_see_all_count: "دیدن همه ({count})",
+  notif_helper_newer_title: "دستیار PS4 از این برنامه جدیدتر است",
+  notif_keep_days: "نگه‌داشتن اعلان‌ها (روز)",
+  notif_keep_days_hint: "از 0 تا {max}. قدیمی‌ترها هنگام باز شدن برنامه و هر 6 ساعت حذف می‌شوند. 0 همه را نگه می‌دارد.",
 };
 
 export default fa;

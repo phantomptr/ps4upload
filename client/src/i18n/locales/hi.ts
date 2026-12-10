@@ -2761,6 +2761,14 @@ const hi: Translations = {
   whats_new_since: "v{version} के बाद क्या नया है",
   whats_new_full_changelog: "GitHub पर पूरा बदलाव लॉग",
   whats_new_view_github: "GitHub पर देखें",
+  notif_new: "नया",
+  notif_open: "खोलें",
+  notif_report: "बग रिपोर्ट करें",
+  notif_remove: "हटाएँ",
+  notif_see_all_count: "सभी {count} देखें",
+  notif_helper_newer_title: "PS4 हेल्पर इस ऐप से नया है",
+  notif_keep_days: "सूचनाएँ इतने दिन रखें",
+  notif_keep_days_hint: "0 से {max} तक। पुरानी सूचनाएँ ऐप शुरू होने पर और हर 6 घंटे में हटती हैं। 0 सब रखता है।",
 };
 
 export default hi;

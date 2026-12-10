@@ -2761,6 +2761,14 @@ const hu: Translations = {
   whats_new_since: "Újdonságok a v{version} óta",
   whats_new_full_changelog: "Teljes változásnapló a GitHubon",
   whats_new_view_github: "Megnyitás GitHubon",
+  notif_new: "Új",
+  notif_open: "Megnyitás",
+  notif_report: "Hiba jelentése",
+  notif_remove: "Eltávolítás",
+  notif_see_all_count: "Mind a {count} megtekintése",
+  notif_helper_newer_title: "A PS4 segédprogramja újabb ennél az alkalmazásnál",
+  notif_keep_days: "Értesítések megőrzése (nap)",
+  notif_keep_days_hint: "0 és {max} között. A régebbieket az alkalmazás indulásakor és 6 óránként törli. A 0 mindet megtartja.",
 };
 
 export default hu;

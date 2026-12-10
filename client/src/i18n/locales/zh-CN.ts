@@ -2761,6 +2761,14 @@ const zhCN: Translations = {
   whats_new_since: "自 v{version} 以来的新内容",
   whats_new_full_changelog: "在 GitHub 上查看完整更新日志",
   whats_new_view_github: "在 GitHub 上查看",
+  notif_new: "新",
+  notif_open: "打开",
+  notif_report: "报告问题",
+  notif_remove: "移除",
+  notif_see_all_count: "查看全部 {count} 条",
+  notif_helper_newer_title: "PS4 上的辅助程序比本应用新",
+  notif_keep_days: "通知保留天数",
+  notif_keep_days_hint: "0 到 {max}。更早的通知会在应用启动时和每 6 小时删除。0 表示全部保留。",
 };
 
 export default zhCN;

@@ -2761,6 +2761,14 @@ const vi: Translations = {
   whats_new_since: "Có gì mới kể từ v{version}",
   whats_new_full_changelog: "Toàn bộ nhật ký thay đổi trên GitHub",
   whats_new_view_github: "Xem trên GitHub",
+  notif_new: "Mới",
+  notif_open: "Mở",
+  notif_report: "Báo lỗi",
+  notif_remove: "Xóa",
+  notif_see_all_count: "Xem tất cả {count}",
+  notif_helper_newer_title: "Trình hỗ trợ trên PS4 mới hơn ứng dụng này",
+  notif_keep_days: "Giữ thông báo trong (ngày)",
+  notif_keep_days_hint: "Từ 0 đến {max}. Thông báo cũ hơn sẽ bị xóa khi mở ứng dụng và mỗi 6 giờ. 0 là giữ tất cả.",
 };
 
 export default vi;

@@ -2768,6 +2768,14 @@ const en: Translations = {
   whats_new_since: "What's new since v{version}",
   whats_new_full_changelog: "Full changelog on GitHub",
   whats_new_view_github: "View on GitHub",
+  notif_new: "New",
+  notif_open: "Open",
+  notif_report: "Report a bug",
+  notif_remove: "Remove",
+  notif_see_all_count: "See all {count}",
+  notif_helper_newer_title: "The PS4 helper is newer than this app",
+  notif_keep_days: "Keep notifications for (days)",
+  notif_keep_days_hint: "From 0 to {max}. Older ones are removed when the app starts and every 6 hours. 0 keeps them all.",
 };
 
 export default en;

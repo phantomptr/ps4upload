@@ -14,6 +14,7 @@ import { errorText } from "../lib/errorText";
 import { usePayloadsStore } from "../lib/payloads";
 import { helperPromptShows } from "../lib/shellBanners";
 import { track, useActivity } from "../state/activity";
+import { noteHelperVersion } from "../state/notificationFeeds";
 import { busyOn } from "../lib/stopHelper";
 import { useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
@@ -96,6 +97,7 @@ export function HelperUpdatePrompt({ engineVersion }: { engineVersion: string })
   const tr = useTr();
   const ps4 = useSelectedConsole();
   const addr = ps4?.addr;
+  const name = ps4?.name ?? "";
   const { pathname } = useLocation();
   const [helperVersion, setHelperVersion] = useState<string | undefined>();
   const [dismissedFor, setDismissedFor] = useState<string | null>(null);
@@ -113,11 +115,14 @@ export function HelperUpdatePrompt({ engineVersion }: { engineVersion: string })
     if (!addr || document.visibilityState === "hidden") return;
     try {
       const s = await getConsoleStatus(addr, { quiet: true });
-      setHelperVersion(s.helperUp ? s.helperVersion : undefined);
+      const v = s.helperUp ? s.helperVersion : undefined;
+      setHelperVersion(v);
+      // Older or newer than this app: said in the bell too, once per helper version.
+      noteHelperVersion(addr, name, v, engineVersion);
     } catch {
       setHelperVersion(undefined);
     }
-  }, [addr]);
+  }, [addr, name, engineVersion]);
 
   useEffect(() => {
     setHelperVersion(undefined);

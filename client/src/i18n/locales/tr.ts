@@ -2761,6 +2761,14 @@ const tr: Translations = {
   whats_new_since: "v{version} sürümünden bu yana yenilikler",
   whats_new_full_changelog: "GitHub'da tüm değişiklik günlüğü",
   whats_new_view_github: "GitHub'da görüntüle",
+  notif_new: "Yeni",
+  notif_open: "Aç",
+  notif_report: "Hata bildir",
+  notif_remove: "Kaldır",
+  notif_see_all_count: "Tümünü gör ({count})",
+  notif_helper_newer_title: "PS4 yardımcısı bu uygulamadan daha yeni",
+  notif_keep_days: "Bildirimleri sakla (gün)",
+  notif_keep_days_hint: "0 ile {max} arası. Daha eskiler uygulama açılırken ve 6 saatte bir silinir. 0 hepsini saklar.",
 };
 
 export default tr;

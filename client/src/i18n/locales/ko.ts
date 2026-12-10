@@ -2761,6 +2761,14 @@ const ko: Translations = {
   whats_new_since: "v{version} 이후 새로운 기능",
   whats_new_full_changelog: "GitHub에서 전체 변경 기록 보기",
   whats_new_view_github: "GitHub에서 보기",
+  notif_new: "새 알림",
+  notif_open: "열기",
+  notif_report: "버그 신고",
+  notif_remove: "삭제",
+  notif_see_all_count: "모두 보기 ({count})",
+  notif_helper_newer_title: "PS4 헬퍼가 이 앱보다 새 버전입니다",
+  notif_keep_days: "알림 보관 기간(일)",
+  notif_keep_days_hint: "0~{max}. 오래된 알림은 앱을 시작할 때와 6시간마다 삭제됩니다. 0이면 모두 보관합니다.",
 };
 
 export default ko;

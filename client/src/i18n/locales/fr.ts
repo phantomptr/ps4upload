@@ -2761,6 +2761,14 @@ const fr: Translations = {
   whats_new_since: "Nouveautés depuis v{version}",
   whats_new_full_changelog: "Journal des modifications complet sur GitHub",
   whats_new_view_github: "Voir sur GitHub",
+  notif_new: "Nouveau",
+  notif_open: "Ouvrir",
+  notif_report: "Signaler un bug",
+  notif_remove: "Retirer",
+  notif_see_all_count: "Tout voir ({count})",
+  notif_helper_newer_title: "L'assistant de la PS4 est plus récent que cette app",
+  notif_keep_days: "Garder les notifications (jours)",
+  notif_keep_days_hint: "De 0 à {max}. Les plus anciennes sont retirées au démarrage de l'app et toutes les 6 heures. 0 les garde toutes.",
 };
 
 export default fr;

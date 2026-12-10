@@ -2761,6 +2761,14 @@ const ja: Translations = {
   whats_new_since: "v{version} 以降の新着情報",
   whats_new_full_changelog: "GitHub の変更履歴をすべて見る",
   whats_new_view_github: "GitHubで見る",
+  notif_new: "新着",
+  notif_open: "開く",
+  notif_report: "不具合を報告",
+  notif_remove: "削除",
+  notif_see_all_count: "すべて表示（{count}件）",
+  notif_helper_newer_title: "PS4 のヘルパーがこのアプリより新しい",
+  notif_keep_days: "通知を残す期間（日）",
+  notif_keep_days_hint: "0〜{max}。古いものはアプリの起動時と 6 時間ごとに削除されます。0 ならすべて残します。",
 };
 
 export default ja;

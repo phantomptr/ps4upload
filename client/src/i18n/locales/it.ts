@@ -2761,6 +2761,14 @@ const it: Translations = {
   whats_new_since: "Novità dalla v{version}",
   whats_new_full_changelog: "Registro modifiche completo su GitHub",
   whats_new_view_github: "Visualizza su GitHub",
+  notif_new: "Nuovo",
+  notif_open: "Apri",
+  notif_report: "Segnala un bug",
+  notif_remove: "Rimuovi",
+  notif_see_all_count: "Vedi tutte ({count})",
+  notif_helper_newer_title: "L'helper della PS4 è più recente di questa app",
+  notif_keep_days: "Conserva le notifiche per (giorni)",
+  notif_keep_days_hint: "Da 0 a {max}. Le più vecchie vengono tolte all'avvio dell'app e ogni 6 ore. 0 le tiene tutte.",
 };
 
 export default it;
