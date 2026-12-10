@@ -6,7 +6,8 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
-Nothing here has been tried on a PS4 or a phone yet, unless it says so.
+The helper ran on a PS4 Pro with firmware 9.00: several devices at once, an upload read back, rest mode
+and waking. Tailscale and the rest have not been tried on a PS4 or a phone yet, unless it says so.
 
 - **Tailscale.** Use your PS4 away from home: PS4Upload joins your Tailscale network by itself, with
   no Tailscale app. Sign in under Settings › Tailscale, then turn it on for the PS4 on the
@@ -16,7 +17,8 @@ Nothing here has been tried on a PS4 or a phone yet, unless it says so.
   ones are still there after the app restarts. Installs keep going when the app restarts. An upload
   always asks before it replaces a file; in big folders it sometimes did not.
 - **Nothing falls asleep.** Your computer or phone stays awake while something uploads, installs or
-  streams. The PS4 can be kept from resting too: turn it on in Settings › This PS4. A PS4 in rest
+  streams. Settings › This PS4 can try to keep the PS4 awake too; on the PS4 Pro it did not stop it from
+  resting five minutes after it was woken over the network with nobody signed in. A PS4 in rest
   mode is woken when an upload waits for it, if it is paired for Remote Play; you can turn that off.
 - **Android.** Uploads and installs go on when you leave the app or lock the phone, with their
   progress in a notification. Share files to PS4Upload or open a .pkg with it. Files and folders are
