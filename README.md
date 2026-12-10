@@ -65,6 +65,9 @@ full release).
 
 If the app doesn't find your PS4 by itself, type the PS4's address on the Connection screen.
 
+**On a TV.** The Android file also installs on Android TV and Google TV, where the app opens in
+TV mode and the remote moves between its controls. Not tested on a TV yet.
+
 **Files from the phone.** Files › Upload, Install (a .pkg), Cheats › Add and Payloads › Send payload take
 files from the phone's own file picker. On a phone the app first copies each picked file into
 itself (a bar shows how far it got, with a Cancel button), so the phone needs as much free space
