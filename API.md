@@ -914,6 +914,30 @@ folder.
 | `GET /api/ps4/jobs?addr=` | `{"jobs":[{"id","kind","state","done","total","error"}]}` |
 | `POST /api/ps4/jobs/{id}/cancel?addr=` | `{"ok":true}` |
 
+## Long requests in the background, and one list of jobs
+
+Any `POST` under `/api/` can run in the background: send the header `Prefer: respond-async`.
+The engine answers at once `202 {"op_id":"op-..."}` with `Location: /api/ops/<op_id>` and
+`Preference-Applied: respond-async`, then runs the request as usual. Its answer is kept an hour
+(at most 256 operations; the oldest finished go first). Without the header nothing changes. An
+unknown route still answers 404 itself. Each start and end is also an `op` event on
+`GET /api/events`.
+
+| Route | Answer |
+|---|---|
+| `GET /api/ops/{id}` | `{"id","op_id","status":"running"\|"done","http_status"?,"method","path","started_at_ms","finished_at_ms"?,"body"?}`: `body` is the answer the request would have given (its JSON, or its text) |
+| `GET /api/ops?limit=` | `{"ops":[...]}`, newest first, without `body` |
+| `POST /api/ops/{id}/cancel` | `{"cancelled":true,"abandoned":true,"message"}`: the engine stops waiting; what the PS4 was already doing may still finish there. Already done: `{"cancelled":false,"status":"done"}` |
+| `GET /api/jobs?since_seq=&addr=` | `{"jobs":[{"id","source","kind","addr","state","done","total","error","seq","detail"?}],"last_seq","helper_error"}` |
+
+`GET /api/jobs` is one list of what runs for a while: transfers (`transfer:<id>`, `done`/`total`
+in bytes), folder scans (`scan:<id>`), long requests (`op-...`) and, with `addr`, the helper's own
+jobs on that PS4 (`helper:<id>`). `seq` is the number of the row's newest event on
+`GET /api/events`. Pass the answer's `last_seq` as `since_seq` next time to get only the rows that
+changed since (rows with no event yet, and the helper's jobs, are always in). When the helper
+cannot be reached, `helper_error` says why (`{"reason","error"}`) and the other rows are still
+there.
+
 ## Bug report
 
 | Route | Answer |

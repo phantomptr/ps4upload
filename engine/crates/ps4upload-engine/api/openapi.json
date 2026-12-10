@@ -5076,6 +5076,90 @@
         }
       }
     },
+    "/api/jobs": {
+      "get": {
+        "description": "`GET /api/jobs?since_seq=&addr=` — `{\"jobs\":[{id, source, kind, addr, state, done, total,\nerror, seq, detail}], \"last_seq\"}`.",
+        "parameters": [
+          {
+            "description": "Only rows whose newest event is numbered after this (rows with no event yet are always\nin). Pass the answer's `last_seq` next time.",
+            "in": "query",
+            "name": "since_seq",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "A PS4: its helper's jobs too (they have no events; they are always listed).",
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "helper_error": {},
+                    "jobs": {
+                      "items": {},
+                      "type": "array"
+                    },
+                    "last_seq": {
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Everything that runs for a while: transfers, scans, long requests, the helper's jobs; since_seq for what changed",
+        "tags": [
+          "jobs"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/library/package": {
       "get": {
         "description": "`GET /api/library/package?path=<.pkg on this computer>[&addr=<PS4>]` → `{path, file, size,\ncontent_id, title_id, title, kind, version, category, app_ver, pkg_ver, system_ver,\ncontent_type, has_icon, ps4, on_ps4?, installed_version?}`: what a package is, read from its\nheader and param.sfo. `system_ver` is the PS4 system software it needs (\"5.05\"; \"\" when it\ndoes not say). With a PS4: how it relates to what is installed there (as in the scan), and the\nversion of its game installed there (\"\" when the game is not).",
@@ -6061,6 +6145,182 @@
         "x-ps4upload": {
           "access": "loopback",
           "response_schema": "none"
+        }
+      }
+    },
+    "/api/ops": {
+      "get": {
+        "description": "`GET /api/ops?limit=` — the operations kept (an hour after they end), newest first, without\ntheir answers.",
+        "parameters": [
+          {
+            "description": "At most this many, newest first.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ops": {
+                      "items": {},
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Long requests run in the background (Prefer: respond-async), newest first",
+        "tags": [
+          "jobs"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ops/{id}": {
+      "get": {
+        "description": "`GET /api/ops/{id}` — `{status: running|done, http_status, body, ...}`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "How a long request stands, and its answer once done",
+        "tags": [
+          "jobs"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/ops/{id}/cancel": {
+      "post": {
+        "description": "`POST /api/ops/{id}/cancel` — stops waiting for a running operation.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "cancelled": {
+                          "type": "boolean"
+                        },
+                        "status": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "abandoned": {
+                          "type": "boolean"
+                        },
+                        "cancelled": {
+                          "type": "boolean"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Stop waiting for a long request",
+        "tags": [
+          "jobs"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
         }
       }
     },
@@ -19092,7 +19352,7 @@
       "name": "install"
     },
     {
-      "description": "Jobs the helper runs on the PS4.",
+      "description": "What runs for a while: transfers, scans, long requests (Prefer: respond-async) and the helper's jobs on the PS4.",
       "name": "jobs"
     },
     {

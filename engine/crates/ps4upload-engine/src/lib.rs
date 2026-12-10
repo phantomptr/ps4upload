@@ -36,6 +36,7 @@ pub mod ftp_fetch;
 pub mod games;
 pub(crate) mod golive_dest;
 pub(crate) mod golive_ffmpeg;
+pub mod jobs;
 pub mod library;
 pub mod link;
 pub mod local_fs;
@@ -49,6 +50,7 @@ pub mod net_doctor;
 pub mod nexhen;
 pub mod np_signin;
 mod openapi;
+pub mod ops;
 pub mod path_policy;
 pub mod payload_catalog;
 pub mod payloads;
@@ -313,6 +315,8 @@ pub fn router(state: AppState) -> Router {
     rp_live::install(state.rp.clone());
     let schedules = state.schedules.clone();
     let minion = state.minion.clone();
+    // The routes added in their own blocks below that read the state.
+    let later_state = state.clone();
     let api = Router::new()
         .route("/api/version", get(version))
         .route("/api/openapi.json", get(openapi::serve))
@@ -641,9 +645,23 @@ pub fn router(state: AppState) -> Router {
     let api = api
         .route("/api/events", get(events::events_handler))
         .route("/api/event-journal", get(event_journal::journal_handler));
+    // Long requests in the background, and one list of what runs (ops.rs, jobs.rs).
+    let api = api
+        .route("/api/ops", get(ops::list))
+        .route("/api/ops/{id}", get(ops::get_op))
+        .route("/api/ops/{id}/cancel", post(ops::cancel))
+        .route(
+            "/api/jobs",
+            get({
+                let st = later_state.clone();
+                move |q| jobs::list(State(st), q)
+            }),
+        );
     // Every change through the API goes in the audit log, whoever asked (audit.rs).
     audit::install(data_dir.as_deref());
     let api = api.layer(axum::middleware::from_fn(audit::record));
+    // `Prefer: respond-async` on any POST: outside the audit log, so it records the real answer.
+    let api = api.layer(axum::middleware::from_fn(ops::respond_async));
     // The queue's items call the API as it stands here (attached once, by the first router).
     queue.attach(api.clone(), transfers);
     schedules.attach(api.clone());

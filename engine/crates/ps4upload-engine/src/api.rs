@@ -17,7 +17,7 @@ use crate::transfers::Change;
 use crate::{api_err, ava1_err, kind_name, missing_addr, need_addr, no_client, AppState};
 
 /// Job kinds by `JobEntry.kind`, with the operations this engine started named by what they do.
-fn job_kind(kind: u8) -> &'static str {
+pub(crate) fn job_kind(kind: u8) -> &'static str {
     match kind {
         1 => "upload",
         2 => "download",
