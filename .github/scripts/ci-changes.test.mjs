@@ -83,6 +83,10 @@ test("the Play Together hub: its own lane only (nothing else links it)", () => {
   assert.equal(JOB_LANES.hub, "hub");
 });
 
+test("the Tailscale core: the helper's job tests it, the engine and the app link it", () => {
+  assert.deepEqual(on(["tailnet/src/dp.c"]).sort(), ["desktop", "engine", "payload"]);
+});
+
 test("what every build reads runs everything", () => {
   for (const f of [
     ".github/workflows/ci.yml",

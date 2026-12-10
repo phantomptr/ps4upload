@@ -15,3 +15,7 @@ regexes = [
 [[allowlists]]
 description = "Vendored BearSSL's own test vectors (RFC and NIST test keys), used by the console app"
 paths = ['''^third_party/bearssl/test/''']
+
+[[allowlists]]
+description = "The Tailscale core's test vectors: public keys only, of test nodes that no longer exist"
+paths = ['''^tailnet/tests/(vectors_go\.h|fixtures/)''']

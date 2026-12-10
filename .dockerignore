@@ -18,6 +18,7 @@ engine/crates/ps4upload-engine/webui/
 .github/
 .claude/
 payload/build/
+tailnet/build/
 tests/
 coverage/
 client/coverage/

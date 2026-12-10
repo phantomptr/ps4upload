@@ -2422,6 +2422,7 @@ dependencies = [
  "ps4upload-fpkg",
  "ps4upload-hub",
  "ps4upload-rp",
+ "ps4upload-tailnet",
  "rcgen",
  "rusqlite",
  "russh",
@@ -2498,6 +2499,13 @@ dependencies = [
  "serde_json",
  "sha2",
  "socket2",
+]
+
+[[package]]
+name = "ps4upload-tailnet"
+version = "0.0.8"
+dependencies = [
+ "cc",
 ]
 
 [[package]]
