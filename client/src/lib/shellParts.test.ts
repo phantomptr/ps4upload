@@ -22,7 +22,7 @@ describe("navigation", () => {
       "nav_section_diagnostics",
       "nav_section_app",
     ]);
-    expect(FIXED_NAV_ITEMS.map((i) => i.to)).toEqual(["/home", "/play", "/bug-report", "/thanks"]);
+    expect(FIXED_NAV_ITEMS.map((i) => i.to)).toEqual(["/home", "/play", "/rooms", "/bug-report", "/thanks"]);
   });
 
   it("reaches every screen the app has from the sidebar, Help or the command palette", () => {

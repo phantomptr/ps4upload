@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type PointerEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type PointerEvent, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
-import { Camera, Gamepad2, Keyboard, ListChecks, Loader2, Maximize, PictureInPicture2, Play, Power, Radio, Square, Trash2, Volume2, VolumeX, SlidersHorizontal, Mic, MicOff } from "lucide-react";
+import { Camera, DoorOpen, Gamepad2, LayoutGrid, LogIn, MonitorPlay, Users, Keyboard, ListChecks, Loader2, Maximize, PictureInPicture2, Play, Power, Radio, Square, Trash2, Volume2, VolumeX, SlidersHorizontal, Mic, MicOff } from "lucide-react";
 import {
   rpForget,
   rpRegister,
@@ -15,6 +15,7 @@ import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { OverflowMenu } from "../components/OverflowMenu";
+import { SegmentedControl } from "../components/SegmentedControl";
 import { Toggle } from "../components/Toggle";
 import { pairedStep, RpSetupCard, setupDone, useSetup } from "../components/RpSetup";
 import { logAction } from "../lib/appLog";
@@ -33,6 +34,9 @@ import { useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
 import { useTvMode } from "../state/tvMode";
 import { GoLivePanel } from "./GoLive";
+import { JoinAFriend } from "./Play/JoinAFriend";
+import { PlayTogetherPanel } from "./Play/PlayTogether";
+import { RoomsTab } from "./Play/RoomsTab";
 import { ControllerSetup, KeyboardBox, PairAttempts, PasscodeBox, StatusFailed } from "./RemotePlayParts";
 
 /** Remote Play's sound level, 0 to 1, kept between sessions. */
@@ -64,25 +68,102 @@ export default function RemotePlay() {
   const tr = useTr();
   const tv = useTvMode();
   const ps4 = useSelectedConsole();
+  const [mode, setMode] = usePlayMode();
+  // Rooms and Join with a code/link need no PS4 of yours; the stream stays mounted (hidden) while
+  // they show, so switching never ends a session.
+  const roomMode = mode === "rooms" || mode === "friend";
+  const modes = tv ? null : <PlayModes mode={mode} onChange={setMode} />;
   return (
     <div className="app-page flex flex-col gap-4">
       {ps4 ? (
-        <RemotePlayWithSetup key={ps4.addr} name={ps4.name} addr={ps4.addr} />
+        <>
+          <div className="flex flex-col gap-4" hidden={roomMode} data-testid="play-stream-area">
+            <RemotePlayWithSetup key={ps4.addr} name={ps4.name} addr={ps4.addr} modes={modes} />
+          </div>
+          {mode === "together" && <PlayTogetherPanel key={ps4.addr} addr={ps4.addr} />}
+        </>
       ) : (
         <>
           <PageHeader title={tr("nav_remote_play")} description={tr("rp_intro")} />
-          <NeedConsole />
+          {modes}
+          {!roomMode && <NeedConsole />}
+        </>
+      )}
+      {roomMode && (
+        <>
+          {ps4 && <PageHeader title={tr("nav_remote_play")} description={tr("rp_intro")} />}
+          {ps4 && modes}
+          {mode === "rooms" ? <RoomsTab onCode={() => setMode("friend")} /> : <JoinAFriend />}
         </>
       )}
       {/* Go live sends what Play shows; TV mode keeps the screen to the stream. */}
-      {!tv && <GoLiveSection />}
+      {!tv && !roomMode && <GoLiveSection />}
+    </div>
+  );
+}
+
+/** Play my PS4 (Remote Play), or Play Room: your room, Rooms (find one to join), or a code/link. */
+export type PlayMode = "mine" | "together" | "rooms" | "friend";
+
+const PLAY_MODES: readonly PlayMode[] = ["mine", "together", "rooms", "friend"];
+
+/** The mode in the address (`/play?mode=rooms`; /rooms leads there), "mine" without one. */
+export function readPlayMode(v: string | null): PlayMode {
+  return (PLAY_MODES as readonly string[]).includes(v ?? "") ? (v as PlayMode) : "mine";
+}
+
+function usePlayMode(): [PlayMode, (m: PlayMode) => void] {
+  const [params, setParams] = useSearchParams();
+  const mode = readPlayMode(params.get("mode"));
+  const set = useCallback(
+    (m: PlayMode) =>
+      setParams(
+        (p) => {
+          const q = new URLSearchParams(p);
+          if (m === "mine") q.delete("mode");
+          else q.set("mode", m);
+          return q;
+        },
+        { replace: true },
+      ),
+    [setParams],
+  );
+  return [mode, set];
+}
+
+/** The two rows of choices: Play my PS4 or Play Room, then which part of Play Room. */
+function PlayModes({ mode, onChange }: { mode: PlayMode; onChange: (m: PlayMode) => void }) {
+  const tr = useTr();
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2" data-testid="play-modes">
+      <SegmentedControl
+        ariaLabel={tr("play_mode_label", undefined, "What to play")}
+        value={mode === "mine" ? "mine" : "room"}
+        onChange={(v) => onChange(v === "mine" ? "mine" : "together")}
+        segments={[
+          { value: "mine", label: tr("play_mode_mine", undefined, "Play my PS4"), icon: MonitorPlay },
+          { value: "room", label: tr("room_title", undefined, "Play Room"), icon: Users },
+        ]}
+      />
+      {mode !== "mine" && (
+        <SegmentedControl
+          ariaLabel={tr("room_title", undefined, "Play Room")}
+          value={mode}
+          onChange={(v) => onChange(readPlayMode(v))}
+          segments={[
+            { value: "together", label: tr("room_your_room", undefined, "Your room"), icon: DoorOpen },
+            { value: "rooms", label: tr("rooms_title", undefined, "Rooms"), icon: LayoutGrid },
+            { value: "friend", label: tr("rooms_code_link", undefined, "Join with a code/link"), icon: LogIn },
+          ]}
+        />
+      )}
     </div>
   );
 }
 
 /** The header, then the setup checklist while setup is not done (after it, behind Set up in the
  *  header, like Play on the sibling app), then the stream. */
-function RemotePlayWithSetup({ name, addr }: { name?: string; addr: string }) {
+function RemotePlayWithSetup({ name, addr, modes }: { name?: string; addr: string; modes?: ReactNode }) {
   const tr = useTr();
   const tv = useTvMode();
   const { steps } = useSetup(addr);
@@ -106,6 +187,7 @@ function RemotePlayWithSetup({ name, addr }: { name?: string; addr: string }) {
           ) : undefined
         }
       />
+      {modes}
       <ConsoleLine name={name} addr={addr} />
       {/* TV mode keeps the screen to the stream: the setup list is for the full app. */}
       {!tv && (!done || showSetup) && <RpSetupCard addr={addr} />}

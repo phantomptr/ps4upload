@@ -60,6 +60,20 @@ export function canDecodeVideo(): boolean {
 
 type Rumbler = { playEffect?: (kind: string, p: Record<string, number>) => Promise<unknown> };
 
+/** The host's Play Together chat and voice on this socket (lib/room/hostRoom registers it): text
+ *  and binary messages that are the room's go there, and it may send on the socket. */
+export interface RoomTap {
+  text(t: string): boolean;
+  binary(d: ArrayBuffer): boolean;
+  attach(ws: WebSocket | null): void;
+}
+let roomTap: RoomTap | null = null;
+let roomWs: WebSocket | null = null;
+export function setRoomTap(t: RoomTap | null): void {
+  roomTap = t;
+  if (t && roomWs && roomWs.readyState === WebSocket.OPEN) t.attach(roomWs);
+}
+
 export class RpStream {
   private ws: WebSocket | null = null;
   private video: VideoDecoder | null = null;
@@ -113,11 +127,24 @@ export class RpStream {
     }
     const ws = new WebSocket(this.wsUrl);
     ws.binaryType = "arraybuffer";
+    ws.onopen = () => {
+      roomWs = ws;
+      roomTap?.attach(ws);
+    };
     ws.onmessage = (ev) => {
-      if (typeof ev.data === "string") this.onText(ev.data);
-      else if (ev.data instanceof ArrayBuffer) this.onBinary(ev.data);
+      if (typeof ev.data === "string") {
+        if (roomTap?.text(ev.data)) return;
+        this.onText(ev.data);
+      } else if (ev.data instanceof ArrayBuffer) {
+        if (roomTap?.binary(ev.data)) return;
+        this.onBinary(ev.data);
+      }
     };
     ws.onclose = () => {
+      if (roomWs === ws) {
+        roomWs = null;
+        roomTap?.attach(null);
+      }
       if (!this.closed) this.events.stage("idle");
       this.stopInput();
     };

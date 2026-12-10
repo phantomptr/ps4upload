@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The main window. The page talks to the engine over HTTP on 127.0.0.1:19123; through Tauri it only opens file dialogs, writes a download to the path picked in the save dialog (the dialog adds that one path to the fs scope; no static fs scope), shows a file in its folder, shows a system notification when a job ends while the app is in the background, and opens the project's GitHub pages, its Discord invite, its Ko-fi page and the author's X page.",
+  "description": "The main window. The page talks to the engine over HTTP on 127.0.0.1:19123; through Tauri it only opens file dialogs, writes a download to the path picked in the save dialog (the dialog adds that one path to the fs scope; no static fs scope), shows a file in its folder, shows a system notification when a job ends while the app is in the background, and opens the project's GitHub pages, its Discord invite, its Ko-fi page, the author's X page and the website's Play Room pages (a room to join or watch).",
   "windows": [
     "main"
   ],
@@ -32,6 +32,12 @@
         },
         {
           "url": "https://x.com/phantomptr"
+        },
+        {
+          "url": "https://ps4upload.phantomptr.com/join/*"
+        },
+        {
+          "url": "https://ps4upload.phantomptr.com/rooms/*"
         }
       ]
     }

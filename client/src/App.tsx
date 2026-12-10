@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Navigate, Route, Routes, useLocation, useParams } from "react-router";
 import { RootErrorBoundary, SectionErrorBoundary } from "./components/ErrorBoundary";
 import AppShell from "./layout/AppShell";
+import { ROOMS_ROUTE } from "./layout/navItems";
 import About from "./screens/About";
 import ActivityLogs from "./screens/ActivityLogs";
 import Notifications from "./screens/Notifications";
@@ -63,6 +64,7 @@ export default function App() {
           <Route path="/play" element={<Screen path="/play"><RemotePlay /></Screen>} />
           {/* Go live is a panel of Play now; old links and the palette still land on it. */}
           <Route path="/go-live" element={<Navigate to="/play?panel=go-live" replace />} />
+          <Route path="/rooms" element={<Navigate to={ROOMS_ROUTE} replace />} />
           <Route path="/saves" element={<Screen path="/saves"><Saves /></Screen>} />
           <Route path="/captures" element={<Screen path="/captures"><Captures /></Screen>} />
           <Route path="/disk-usage" element={<Screen path="/disk-usage"><DiskUsage /></Screen>} />

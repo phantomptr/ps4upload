@@ -14,6 +14,7 @@ import {
   Cpu,
   FolderTree,
   Gamepad2,
+  Globe,
   Hammer,
   HardDriveDownload,
   Heart,
@@ -54,6 +55,8 @@ export const FIXED_NAV_ITEMS: readonly NavItem[] = [
   { to: "/home", key: "nav_home", icon: House },
   // Go live is a panel of Remote Play (its own address, /go-live, still opens it).
   { to: "/play", key: "nav_remote_play", icon: MonitorPlay },
+  // The public rooms to join or watch: /rooms opens Play on its Rooms tab (ROOMS_ROUTE).
+  { to: "/rooms", key: "rooms_title", icon: Globe },
   { to: "/bug-report", key: "nav_bug_report", icon: Bug },
   { to: "/thanks", key: "thanks_nav", icon: Heart },
 ];
@@ -100,6 +103,9 @@ export const HELP_ITEMS: readonly NavItem[] = [
 ];
 
 /** The phone's More screen: every screen, for the bottom bar's last button. */
+/** The Rooms list in the app: Play › Play Room › Rooms. */
+export const ROOMS_ROUTE = "/play?mode=rooms";
+
 export const MORE_ROUTE = "/more";
 
 /** The phone's bottom bar, before its More button. */
