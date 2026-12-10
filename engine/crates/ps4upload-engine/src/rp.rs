@@ -409,8 +409,21 @@ pub fn end_code(text: &str) -> &'static str {
     }
 }
 
+/// What a PS4 is known by here: its address alone, lower-cased. Remote Play has its own ports, so
+/// `10.0.0.5` and `10.0.0.5:9130` (the helper's port, as some callers write a console) are one
+/// PS4: as two they were two sessions for the PS4's one slot, and a pairing made under one was
+/// "not paired" under the other.
 fn key(addr: &str) -> String {
-    addr.trim().to_ascii_lowercase()
+    ps4upload_rp::net::console_host(addr).to_ascii_lowercase()
+}
+
+/// A start waits this long for the session before it, on its way out, to be over.
+const ENDING_WAIT: Duration = Duration::from_secs(5);
+
+/// The session with `addr` is on its way out (stopped, not yet over).
+fn ending(s: &Session) -> bool {
+    let phase = s.shared.phase();
+    phase == Phase::Ending || (phase != Phase::Idle && s.shared.stop_requested())
 }
 
 // ------------------------------------------------------------------ The stored pairing
@@ -861,6 +874,7 @@ fn started_json(s: &Session, started: bool) -> Value {
 /// `POST /api/ps4/rp/start {addr, height: 720|1080, fps: 30|60, keyboard?, keep_alive_s?,
 /// wait_s?, join?, replay_s?}` → `{ok, started, session, session_id, playing, passcode, width, height, fps}`.
 /// One session per PS4: another start while one runs is 409 `busy` (with `join`, that session).
+/// A start while the session before is still ending (stopped a moment ago) waits up to 5 s for it.
 pub async fn start(State(st): State<AppState>, Json(b): Json<StartBody>) -> Response {
     let addr = tri!(need(b.addr));
     let height = b.height.unwrap_or(720);
@@ -881,6 +895,12 @@ pub async fn start(State(st): State<AppState>, Json(b): Json<StartBody>) -> Resp
             "bad_request",
             format!("keep_alive_s is 1 to {MAX_KEEP_ALIVE_S} and wait_s 0 to {MAX_WAIT_S}"),
         );
+    }
+    // Stop, then Start at once (a change of picture size does exactly that): the session before
+    // is still letting go of the PS4. It is waited for, not answered `busy` as a running one is.
+    let waited = Instant::now();
+    while st.rp.get(&addr).is_some_and(|s| ending(&s)) && waited.elapsed() < ENDING_WAIT {
+        tokio::time::sleep(Duration::from_millis(50)).await;
     }
     if b.join {
         if let Some(s) = st.rp.get(&addr).filter(|s| s.shared.phase() != Phase::Idle) {
@@ -921,11 +941,15 @@ pub async fn start(State(st): State<AppState>, Json(b): Json<StartBody>) -> Resp
         tx,
         b.keep_alive_s.map(Duration::from_secs),
     ));
-    if st.rp.insert(session.clone()).is_err() {
+    if let Err(old) = st.rp.insert(session.clone()) {
         return api_err(
             StatusCode::CONFLICT,
             "busy",
-            "A Remote Play session with this PS4 is already running.",
+            if ending(&old) {
+                "The last Remote Play session with this PS4 is still ending. Try again in a few seconds."
+            } else {
+                "A Remote Play session with this PS4 is already running."
+            },
         );
     }
     ps4upload_core::clog!(
@@ -1432,6 +1456,97 @@ mod tests {
             None,
         ));
         assert!(rp.insert(again).is_ok());
+    }
+
+    fn session_with(rp: &RpState, addr: &str) -> Arc<Session> {
+        let (tx, _rx) = mpsc::channel();
+        Arc::new(Session::new(
+            rp.next_id(),
+            addr,
+            StreamConfig::preset(720, 30),
+            Arc::new(Shared::new()),
+            tx,
+            None,
+        ))
+    }
+
+    /// A PS4 written with a port (the helper's, as some callers write a console) is the same
+    /// PS4: one session, one pairing. As two keys a second session started for the PS4's one
+    /// slot, and the pairing made without the port was "not paired" with it.
+    #[test]
+    fn a_ps4_with_and_without_a_port_is_one_ps4() {
+        let rp = RpState::default();
+        let first = session_with(&rp, "192.0.2.10");
+        assert!(rp.insert(first.clone()).is_ok());
+        for same in ["192.0.2.10:9130", " 192.0.2.10:9295 ", "192.0.2.10"] {
+            let again = session_with(&rp, same);
+            assert!(rp.insert(again).is_err(), "{same}: a second session");
+            assert_eq!(rp.get(same).map(|s| s.id), Some(first.id), "{same}");
+        }
+        assert!(rp.insert(session_with(&rp, "192.0.2.11:9130")).is_ok());
+        assert_eq!(key("[FE80::1]:9130"), key("fe80::1"));
+        assert_eq!(key("PS4.local:9130"), "ps4.local");
+
+        let d = scratch("port");
+        save(&d, "192.0.2.10", &creds()).unwrap();
+        assert!(load(&d, "192.0.2.10:9130").is_some());
+        assert!(forget_stored(&d, "192.0.2.10:9130").unwrap());
+        assert!(load(&d, "192.0.2.10").is_none());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// Stop, then Start at once: the start waits for the session before it to be over and then
+    /// starts, where it answered 409 `busy`. One that still runs is `busy` at once, as before.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_start_waits_for_the_session_before_it_to_end() {
+        let d = scratch("ending");
+        // Loopback: nothing answers Remote Play there, so the new session ends by itself.
+        save(&d, "127.0.0.1", &creds()).unwrap();
+        let mut st = crate::tests::state(None);
+        st.data_dir = Some(d.clone());
+        let body = || {
+            Json(serde_json::from_value::<StartBody>(json!({"addr": "127.0.0.1:9130"})).unwrap())
+        };
+        let read = |r: Response| async move {
+            let code = r.status().as_u16();
+            let b = axum::body::to_bytes(r.into_body(), 1 << 16).await.unwrap();
+            (code, serde_json::from_slice::<Value>(&b).unwrap_or_default())
+        };
+
+        let old = session_with(&st.rp, "127.0.0.1");
+        assert!(st.rp.insert(old.clone()).is_ok());
+        // Running: busy, with no wait.
+        let t = Instant::now();
+        let (code, v) = read(start(State(st.clone()), body()).await).await;
+        assert_eq!((code, v["reason"].as_str()), (409, Some("busy")), "{v}");
+        assert!(v["error"].as_str().unwrap().contains("already running"), "{v}");
+        assert!(t.elapsed() < Duration::from_secs(2));
+
+        // Stopped and still ending: the start waits, then starts a new session.
+        assert!(old.stop());
+        assert!(ending(&old));
+        let sh = old.shared.clone();
+        let ender = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(300));
+            sh.finish(None);
+        });
+        let t = Instant::now();
+        let (code, v) = read(start(State(st.clone()), body()).await).await;
+        ender.join().unwrap();
+        assert_eq!(code, 200, "{v}");
+        assert_eq!(v["started"], true, "{v}");
+        assert!(v["session_id"].as_u64().unwrap() > old.id, "{v}");
+        assert!(t.elapsed() >= Duration::from_millis(250), "it did not wait");
+
+        // The new one is stopped and over before the test's folder goes.
+        let new = st.rp.get("127.0.0.1").unwrap();
+        new.stop();
+        let until = Instant::now() + Duration::from_secs(60);
+        while new.shared.phase() != Phase::Idle && Instant::now() < until {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        assert_eq!(new.shared.phase(), Phase::Idle);
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]
