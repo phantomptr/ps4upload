@@ -906,9 +906,21 @@ pub async fn hw_info(State(st): State<AppState>, Query(q): Query<PathQuery>) -> 
     text_call(&st, q.addr, gen::METHOD_HW_INFO, json!({})).await
 }
 
-/// `GET /api/ps4/volumes?addr=` → `{ok:true, volumes:[{path, fs, total, free, writable, device}]}`.
+/// `GET /api/ps4/volumes?addr=` → `{ok:true, volumes:[{path, fs, total, free, writable, device,
+/// drive, drive_id, drive_id_why, drive_name?}]}`: every mounted partition. `drive` is the disk it is
+/// on (`da1`: the same for the partitions of one drive), `drive_id` the drive's own id (empty when
+/// it can't be told apart), `drive_id_why` what the helper tried to find it (USB and extended
+/// storage), `drive_name` the name the user gave it (`POST /api/ps4/drive-name`). A helper from
+/// before them leaves the new fields out.
 pub async fn volumes(State(st): State<AppState>, Query(q): Query<PathQuery>) -> Response {
-    text_call(&st, q.addr, gen::METHOD_FS_VOLUMES, json!({})).await
+    let addr = need_addr(q.addr.clone()).unwrap_or_default();
+    match text_call_value(&st, q.addr, gen::METHOD_FS_VOLUMES, json!({})).await {
+        Ok(mut v) => {
+            crate::drive_names::apply(&st, &addr, &mut v);
+            Json(v).into_response()
+        }
+        Err(r) => *r,
+    }
 }
 
 #[derive(Deserialize)]

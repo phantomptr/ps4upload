@@ -227,6 +227,7 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("POST", "/api/ps4/disk-usage"),
     ("GET", "/api/ps4/disk-usage/{id}"),
     ("POST", "/api/ps4/disk-usage/{id}/cancel"),
+    ("POST", "/api/ps4/drive-name"),
     ("GET", "/api/ps4/fan"),
     ("POST", "/api/ps4/fan"),
     ("POST", "/api/ps4/fan/default"),

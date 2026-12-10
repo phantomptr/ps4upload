@@ -1,7 +1,8 @@
 /* Games and the console over AVA1 (MgmtText JSON in and out; apps.c):
  *   app.launch     {"title_id":"CUSA12345"}     -> {"ok":true,"app_id":n} | {"ok":false,"err","code"}
  *   app.lifecycle  {"op":"running"|"stop"}      -> {"ok":true,"running","app_id"} | {"ok":true,"stopped"}
- *   fs.volumes     {}                           -> {"ok":true,"volumes":[{path,fs,total,free,writable,device}]}
+ *   fs.volumes     {}                           -> {"ok":true,"volumes":[{path,fs,total,free,writable,device,
+ *                                                  drive,drive_id,drive_id_why}]} (drive_ids.h)
  *   power.control  {"op":"reboot"|"rest"|"off"} -> {"ok":true} | {"ok":false,"err","code"}
  * Each returns 0 with the reply in out, or -1 when it does not fit. */
 #ifndef PS4UPLOAD_APPS_H

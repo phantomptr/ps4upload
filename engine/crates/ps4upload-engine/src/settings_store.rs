@@ -85,6 +85,10 @@ pub static MINION: Spec = Spec {
     what: "Minion settings",
     migrations: &[V1],
 };
+pub static DRIVE_NAMES: Spec = Spec {
+    what: "drive names",
+    migrations: &[V1],
+};
 pub static COLLECTION: Spec = Spec {
     what: "collection settings",
     migrations: &[V1],
@@ -249,6 +253,7 @@ pub fn backed_up() -> Vec<(&'static str, &'static Spec)> {
         (crate::fan::FILE, &FAN),
         (crate::saves_auto::FILE, &SAVES_AUTO),
         (crate::collection::SETTINGS_FILE, &COLLECTION),
+        (crate::drive_names::FILE, &DRIVE_NAMES),
     ]
 }
 

@@ -47,6 +47,7 @@ pub mod console_logs;
 mod console_pad;
 pub mod console_tools;
 pub mod disk_usage;
+pub mod drive_names;
 pub mod event_journal;
 pub mod events;
 pub mod experimental;
@@ -500,6 +501,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/apps/stop", post(api::app_stop))
         .route("/api/ps4/apps/running", get(api::app_running))
         .route("/api/ps4/volumes", get(api::volumes))
+        .route("/api/ps4/drive-name", post(drive_names::set))
         .route("/api/ps4/temps", get(api::temps))
         .route("/api/ps4/hw/info", get(api::hw_info))
         .route("/api/ps4/process/list", get(console_tools::process_list))

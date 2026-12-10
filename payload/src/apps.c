@@ -18,6 +18,7 @@
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/mount.h>
 #include <sys/param.h>
@@ -28,6 +29,7 @@
 #include <unistd.h>
 
 #include "cpu_usage.h"
+#include "drive_ids.h"
 #include "path_policy.h"
 #include "plog.h"
 #include "start_trace.h"
@@ -201,34 +203,69 @@ static int volume_wanted(const char *on) {
            strncmp(on, "/mnt/ext", 8) == 0;
 }
 
+/* A kernel string as JSON-safe text. */
+static void json_plain(char *s) {
+    for (; *s; s++)
+        if (*s == '"' || *s == '\\' || (unsigned char)*s < 0x20) *s = '?';
+}
+
+#define VOLUMES_MAX 24
+
 int apps_volumes(uint8_t *out, size_t cap, size_t *out_len) {
-    struct statfs *m = NULL;
-    int n = getmntinfo(&m, MNT_NOWAIT), i;
+    struct statfs *all = NULL, *m;
+    drive_mount_t d[VOLUMES_MAX];
+    char (*ids)[DRIVE_ID_MAX];
+    char (*whys)[DRIVE_ID_WHY_MAX];
+    int n = getmntinfo(&all, MNT_NOWAIT), i, k = 0, rc = -1;
     size_t at;
     int w;
-    if (n <= 0 || !m) return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"errno %d\"}", errno);
+    if (n <= 0 || !all) return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"errno %d\"}", errno);
+    m = calloc(VOLUMES_MAX, sizeof *m);
+    ids = calloc(VOLUMES_MAX, sizeof *ids);
+    whys = calloc(VOLUMES_MAX, sizeof *whys);
+    if (!m || !ids || !whys) goto done;
+    for (i = 0; i < n && k < VOLUMES_MAX; i++)
+        if (volume_wanted(all[i].f_mntonname)) m[k++] = all[i];
+    n = k;
+    for (i = 0; i < n; i++) {
+        d[i].on = m[i].f_mntonname;
+        d[i].fstype = m[i].f_fstypename;
+        d[i].from = m[i].f_mntfromname;
+        d[i].fsid0 = (uint32_t)m[i].f_fsid.val[0];
+        d[i].fsid1 = (uint32_t)m[i].f_fsid.val[1];
+        d[i].blocks = (uint64_t)m[i].f_blocks;
+    }
+    drive_ids_for(d, n, ids, whys);
     w = snprintf((char *)out, cap, "{\"ok\":true,\"volumes\":[");
-    if (w < 0 || (size_t)w >= cap) return -1;
+    if (w < 0 || (size_t)w >= cap) goto done;
     at = (size_t)w;
     for (i = 0; i < n; i++) {
         const char *on = m[i].f_mntonname;
         uint64_t bs = (uint64_t)m[i].f_bsize;
-        char inside[MNAMELEN + 8];
-        if (!volume_wanted(on)) continue;
+        char inside[MNAMELEN + 8], disk[32], part[16];
         /* Files can go into it: the helper writes below a drive's root, never the root itself. */
         snprintf(inside, sizeof inside, "%s/x", on);
+        if (drive_id_split_dev(m[i].f_mntfromname, disk, sizeof disk, part, sizeof part) != 0) disk[0] = 0;
+        json_plain(whys[i]);
         w = snprintf((char *)out + at, cap - at,
-                     "%s{\"path\":\"%s\",\"fs\":\"%s\",\"total\":%llu,\"free\":%llu,\"writable\":%s,\"device\":\"%s\"}",
-                     at > 24 ? "," : "", on, m[i].f_fstypename, (unsigned long long)(bs * (uint64_t)m[i].f_blocks),
+                     "%s{\"path\":\"%s\",\"fs\":\"%s\",\"total\":%llu,\"free\":%llu,\"writable\":%s,\"device\":\"%s\","
+                     "\"drive\":\"%s\",\"drive_id\":\"%s\",\"drive_id_why\":\"%s\"}",
+                     i ? "," : "", on, m[i].f_fstypename, (unsigned long long)(bs * (uint64_t)m[i].f_blocks),
                      (unsigned long long)(bs * (uint64_t)m[i].f_bavail),
-                     (m[i].f_flags & MNT_RDONLY) || !path_may_write(inside) ? "false" : "true", m[i].f_mntfromname);
-        if (w < 0 || (size_t)w >= cap - at) return -1;
+                     (m[i].f_flags & MNT_RDONLY) || !path_may_write(inside) ? "false" : "true", m[i].f_mntfromname, disk,
+                     ids[i], whys[i]);
+        if (w < 0 || (size_t)w >= cap - at) goto done;
         at += (size_t)w;
     }
     w = snprintf((char *)out + at, cap - at, "]}");
-    if (w < 0 || (size_t)w >= cap - at) return -1;
+    if (w < 0 || (size_t)w >= cap - at) goto done;
     *out_len = at + (size_t)w;
-    return 0;
+    rc = 0;
+done:
+    free(m);
+    free(ids);
+    free(whys);
+    return rc;
 }
 
 int apps_power(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len) {

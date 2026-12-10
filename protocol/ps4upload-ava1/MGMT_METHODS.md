@@ -49,7 +49,7 @@ PS4 yet.
 | Method | Body | Helper | Engine | Notes |
 |---|---|---|---|---|
 | 10 `net.reach` | {host, port, timeout_ms?} -> {ok:true, ms} or {ok:false, timed_out, errno, err, ms} | `payload/src/net_probe.c` | `install_runs.rs` (the reach check of a stream install; `/api/ps4/install/reach`) | one non-blocking TCP connect from the PS4, 100..15000 ms, nothing sent; the same answer as PS5Upload's helper. An older helper answers unknown method and the check is skipped |
-| 32 `fs.volumes` | {} -> {ok, volumes:[{path, fs, total, free, writable, device}]} | `payload/src/apps.c` `apps_volumes` | `api.rs` `/api/ps4/volumes`, `saves_usb.rs` | |
+| 32 `fs.volumes` | {} -> {ok, volumes:[{path, fs, total, free, writable, device, drive, drive_id, drive_id_why}]} | `payload/src/apps.c` `apps_volumes` (`drive_ids.c`) | `api.rs` `/api/ps4/volumes`, `saves_usb.rs` | |
 | 50 `app.launch` | {title_id} -> {ok, app_id} or {ok:false, err, code} | `apps.c` `apps_launch` | `api.rs` `/api/ps4/apps/launch` (experimental) | |
 | 53 `app.lifecycle` | {op: running \| stop} -> {ok, running, app_id} or {ok, stopped} | `apps.c` `apps_lifecycle` | `api.rs`, `saves.rs`, `saves_auto.rs` | |
 | 73 `hw.temps` | {usage?:1} -> {ok, cpu, soc} (Celsius, null when unknown); with usage also cpu_usage (percent or null) and cpu_usage_src (`cpu_usage.c`) | `apps.c` `apps_temps` | `api.rs` `/api/ps4/temps` | |

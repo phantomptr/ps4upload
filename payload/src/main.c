@@ -25,6 +25,7 @@
 #include "ava1_app_gen.h"
 #include "ava1_glue.h"
 #include "config.h"
+#include "drive_ids.h"
 #include "elevate.h"
 #include "heap.h"
 #include "app_api.h"
@@ -265,6 +266,7 @@ int main(void) {
         if (timed_out) start_tracef("STOP_WATCHDOG: the stop still runs after %d s; returning anyway", STOP_WATCHDOG_S);
     }
     klog_relay_stop();
+    drive_ids_stop();
     life_port_stop();
     release_signals(!timed_out);
     start_trace("STOP_END");

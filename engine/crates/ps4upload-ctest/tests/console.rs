@@ -174,6 +174,18 @@ async fn volumes_lists_the_drives_a_user_cares_about() {
     assert_eq!(usb["free"], 3_000_000u64 * 32768);
     assert_eq!(usb["writable"], true);
     assert_eq!(usb["device"], "/dev/da1s1");
+    // Which drive it is: the partitions of one share `drive`. This computer has no such disk and
+    // no marker file, so it gets no id, and the helper says what it tried.
+    assert_eq!(usb["drive"], "da1");
+    assert_eq!(vols[0]["drive_id"], "internal");
+    assert_eq!(usb["drive_id"], "", "{usb}");
+    assert!(
+        usb["drive_id_why"].as_str().unwrap().contains("mark:"),
+        "{usb}"
+    );
+    // Asked again: only the marker is looked at, and the answer stands.
+    let again = text(&c, gen::METHOD_FS_VOLUMES, Value::Null).await.unwrap();
+    assert_eq!(again["volumes"][1]["drive_id_why"], usb["drive_id_why"]);
 }
 
 #[tokio::test(flavor = "multi_thread")]

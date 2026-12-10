@@ -22,6 +22,7 @@ struct ctest_statfs {
     uint64_t f_bfree;
     int64_t f_bavail;
     char f_fstypename[CTEST_MFSNAMELEN];
+    struct { int32_t val[2]; } f_fsid;
     char f_mntfromname[MNAMELEN];
     char f_mntonname[MNAMELEN];
 };
