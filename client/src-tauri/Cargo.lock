@@ -2918,9 +2918,6 @@ name = "lzma-rust2"
 version = "0.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fde178a3caf126c440fa15628147772d8ee590a39477d711353fbe2e58a73a5b"
-dependencies = [
- "sha2",
-]
 
 [[package]]
 name = "lzma-rust2"
@@ -4043,7 +4040,7 @@ dependencies = [
  "futures-util",
  "getrandom 0.4.3",
  "image",
- "lzma-rust2 0.21.0",
+ "lzma-rust2 0.26.0",
  "md-5",
  "ps4upload-ava1",
  "ps4upload-core",
