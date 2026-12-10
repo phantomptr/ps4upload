@@ -2757,6 +2757,10 @@ const vi: Translations = {
   nexhen_installed: "nexHEN đã được thiết lập trên PS4 này (hiện không chạy)",
   nexhen_autoload: "Khởi động trình trợ giúp PS4Upload cùng nexHEN",
   nexhen_autoload_hint: "nexHEN khởi động trình trợ giúp mỗi lần PS4 bật, nên không cần gửi nữa. Trình trợ giúp nằm trong /data/nexHEN/payloads và đứng đầu payloads.ini; các payload khác giữ nguyên chỗ.",
+  whats_new_in: "Có gì mới trong v{version}",
+  whats_new_since: "Có gì mới kể từ v{version}",
+  whats_new_full_changelog: "Toàn bộ nhật ký thay đổi trên GitHub",
+  whats_new_view_github: "Xem trên GitHub",
 };
 
 export default vi;

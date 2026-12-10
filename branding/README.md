@@ -9,7 +9,7 @@ power button left white.
 | `icon.svg` | App icon: black mark on a white rounded tile |
 | `icon-dark.svg` | White mark on a black tile |
 | `mark.svg`, `mark-white.svg` | The mark alone, transparent |
-| `png/` | Each master at 1024 px |
+| `png/` | Each master at 1024 px, plus `github-social-preview.png` (1280×640, the repository's social preview: the white horizontal lockup, mark and name in Titan One, on black) and `lockup-horizontal-white.png` |
 
 The name lockups (mark beside "PS4Upload" in Titan One, as outlines) are still to come.
 

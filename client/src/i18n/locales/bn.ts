@@ -2757,6 +2757,10 @@ const bn: Translations = {
   nexhen_installed: "এই PS4-এ nexHEN সেট আপ করা আছে (এখন চলছে না)",
   nexhen_autoload: "nexHEN-এর সঙ্গে PS4Upload-এর হেল্পার চালু করুন",
   nexhen_autoload_hint: "প্রতিবার PS4 চালু হলে nexHEN হেল্পার চালু করে, তাই আর পাঠাতে হয় না। হেল্পার /data/nexHEN/payloads-এ যায় এবং payloads.ini-তে প্রথমে থাকে; আপনার অন্য পেলোড নিজ জায়গায় থাকে।",
+  whats_new_in: "v{version}-এ নতুন কী",
+  whats_new_since: "v{version} থেকে নতুন যা এসেছে",
+  whats_new_full_changelog: "GitHub-এ সম্পূর্ণ পরিবর্তন লগ",
+  whats_new_view_github: "GitHub-এ দেখুন",
 };
 
 export default bn;
