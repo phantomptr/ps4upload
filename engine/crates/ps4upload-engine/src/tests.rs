@@ -1537,7 +1537,16 @@ async fn pairing_by_code_through_the_api() {
         (400, Some("bad_request")),
         "{v}"
     );
-    let shown = node.ctx.code_for_test(&stranger.public_key()).unwrap();
+    // The client hears "not paired" a moment before the node lists the session with its code.
+    let mut shown = None;
+    for _ in 0..200 {
+        shown = node.ctx.code_for_test(&stranger.public_key());
+        if shown.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    let shown = shown.expect("the code on the TV");
     let (code, v) = req(
         a,
         "POST",
