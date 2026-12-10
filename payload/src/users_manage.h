@@ -37,6 +37,9 @@
 #define UM_NAME_MAX 16u   /* bytes; the registry's user_name holds 16 and the NUL */
 #define UM_READ_MAX 65536u
 #define UM_FILES_MAX 64u
+/* The largest file an apply copies into the profile folder (the engine stages at most this): the
+ * folder is on the PS4's small system drive, which must never fill. */
+#define UM_AVATAR_MAX (4u << 20)
 
 typedef struct {
     const acc_ops_t *reg;

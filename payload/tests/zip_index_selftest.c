@@ -125,6 +125,27 @@ int main(void) {
         CHECK(!zip_out_fits(0, 1, 0) && zip_out_fits(0, 0, 0) && !zip_out_fits(6, 0, 5));
         CHECK(!zip_out_fits(1, UINT64_MAX, UINT64_MAX));
     }
+    /* the temporary name: beside the entry, short whatever the entry is called, an upload's suffix */
+    {
+        char part[1024], longname[1100];
+        CHECK(zip_part_path("/data/x/a.bin", 0x1234, part, sizeof part) == 0 &&
+              strcmp(part, "/data/x/.zip-0000000000001234.ava-part") == 0);
+        /* a 255-byte name: its own name plus a suffix would not be a file name any more */
+        memset(longname, 'n', sizeof longname);
+        memcpy(longname, "/data/x/", 8);
+        longname[8 + 255] = 0;
+        CHECK(zip_part_path(longname, 1, part, sizeof part) == 0 && strlen(strrchr(part, '/') + 1) <= 255);
+        CHECK(strcmp(part, "/data/x/.zip-0000000000000001.ava-part") == 0);
+        /* a folder path so long that the temporary name does not fit the PS4's 1024: refused */
+        memset(longname, 'd', sizeof longname);
+        longname[0] = '/';
+        longname[1000] = '/';
+        longname[1001] = 'f';
+        longname[1002] = 0;
+        CHECK(zip_part_path(longname, 1, part, sizeof part) != 0);
+        CHECK(zip_part_path("nofolder", 1, part, sizeof part) != 0 && zip_part_path("/data/x/", 1, part, sizeof part) != 0);
+        CHECK(zip_part_path("/a", 7, part, sizeof part) == 0 && strcmp(part, "/.zip-0000000000000007.ava-part") == 0);
+    }
     { /* a zip64 locator pointing near the top of the offset range is refused, not wrapped */
         uint8_t save[1 << 16];
         size_t keep = zlen;

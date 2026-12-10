@@ -209,6 +209,25 @@ int main(void) {
         CHECK(f && fread(got, 1, sizeof got - 1, f) == 6 && strcmp(got, "oldpng") == 0);
         if (f) fclose(f);
     }
+    /* A staged file bigger than any picture is not copied onto the system drive: the apply fails,
+     * what was there stays. */
+    {
+        FILE *f;
+        struct stat st;
+        snprintf(p, sizeof p, "%s/0x10000001/avatar260.dds", stage);
+        f = fopen(p, "w");
+        CHECK(f != NULL);
+        if (f) {
+            CHECK(fseek(f, (long)UM_AVATAR_MAX, SEEK_SET) == 0 && fputc('x', f) != EOF);
+            fclose(f);
+        }
+        CHECK(call(um_avatar_json, "{\"op\":\"apply\",\"user_id\":268435457}") == 0 && strstr(out, "\"err\":\"io\""));
+        unlink(p);
+        snprintf(p, sizeof p, "%s/0x10000001/avatar260.dds", prof);
+        CHECK(stat(p, &st) != 0);
+        snprintf(p, sizeof p, "%s/0x10000001/avatar260.dds.ps4upload-tmp", prof);
+        CHECK(stat(p, &st) != 0);
+    }
     snprintf(p, sizeof p, "%s/0x10000001/online.json", stage);
     rmdir(p);
     snprintf(p, sizeof p, "%s/0x10000001/picture.png", stage);

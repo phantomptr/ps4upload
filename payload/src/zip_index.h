@@ -65,4 +65,14 @@ int zip_total_add(uint64_t *total, uint64_t add);
  * extract stops an entry whose data inflates past what it declared. */
 int zip_out_fits(uint64_t written, uint64_t n, uint64_t limit);
 
+/* An entry is written under a temporary name and renamed into place. The suffix is the one an
+ * unfinished upload has, so the app's clean-up finds one that a stopped helper left behind. */
+#define ZIP_PART_SUFFIX ".ava-part"
+
+/* The temporary name for the entry at `path`, in the same folder: "<folder>/.zip-<tag in 16 hex
+ * digits>.ava-part". It does not depend on the entry's own name, so a name of up to 255 bytes
+ * (the longest a folder holds) still has one, and it is never the name of another entry's file.
+ * 0, or -1 when `path` has no folder or the result does not fit. */
+int zip_part_path(const char *path, uint64_t tag, char *out, size_t cap);
+
 #endif

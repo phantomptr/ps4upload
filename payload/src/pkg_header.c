@@ -22,7 +22,8 @@ int pkg_header_parse(const uint8_t *buf, size_t len, pkg_info_t *out) {
     memset(out, 0, sizeof *out);
     for (i = 0; i < 36; i++) {
         uint8_t c = buf[0x40 + i];
-        if (c < 0x20 || c > 0x7E) return -1;
+        /* Letters, digits, '-' and '_' only: it goes into the answers and the logs as it is. */
+        if (!((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_')) return -1;
         out->content_id[i] = (char)c;
     }
     /* XXYYYY-CUSA12345_00-...: the title id is 9 characters at 7. */

@@ -164,7 +164,10 @@ mod tests {
         assert_eq!(kept, vec!["/data/ps4upload/ava"]);
         // Everything it would delete is something the helper allows.
         for p in plan(&names, false).0 {
-            assert!(crate::path_policy::may_delete(&p), "{p}");
+            assert!(
+                crate::path_policy::may_delete(&p) || crate::path_policy::whole_delete_ok(&p),
+                "{p}"
+            );
         }
     }
 }

@@ -28,6 +28,14 @@ const char *proc_rules_kind(const char *comm, uint32_t app_id, const char *title
     return "system";
 }
 
+int proc_rules_runs_title(uint32_t app_id, const char *title_id, unsigned max, const char *want) {
+    size_t n;
+    if (app_id == 0 || !title_id || !want || !want[0]) return 0;
+    n = strlen(want);
+    if (n > max || strncmp(title_id, want, n) != 0) return 0;
+    return n == max || title_id[n] == 0;
+}
+
 const char *proc_rules_refusal(int pid, int self_pid, const char *comm, long flags, const char *kind) {
     if (pid <= 1) return "kernel";
     if (pid == self_pid) return "helper";

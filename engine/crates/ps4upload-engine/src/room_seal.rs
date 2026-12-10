@@ -39,6 +39,9 @@ pub(crate) const PW_ITERS: u32 = if cfg!(test) { 1000 } else { 210_000 };
 pub(crate) const PW_MIN: usize = 4;
 pub(crate) const PW_MAX: usize = 64;
 const INFO: &[u8] = b"ps5upload room knock v1";
+/// What PS4Upload 0.0.7's app and pages sealed with by mistake (its hosts could open none of them):
+/// still opened, so a guest who has not updated gets in.
+const INFO_0_0_7: &[u8] = b"ps4upload room knock v1";
 /// Largest sealed blob the engine opens (a password and a pass fit in far less).
 pub(crate) const BLOB_MAX: usize = 1024;
 
@@ -158,11 +161,14 @@ impl RoomKey {
         let (nonce, ct) = rest.split_at(12);
         let their = PublicKey::from_sec1_bytes(epk).ok()?;
         let shared = p256::ecdh::diffie_hellman(self.0.to_nonzero_scalar(), their.as_affine());
-        let key = knock_key(shared.raw_secret_bytes().as_slice(), challenge)?;
-        let plain = Aes128Gcm::new_from_slice(&key)
-            .ok()?
-            .decrypt(&Nonce::try_from(nonce).ok()?, ct)
-            .ok()?;
+        let nonce = Nonce::try_from(nonce).ok()?;
+        let plain = [INFO, INFO_0_0_7].into_iter().find_map(|info| {
+            let key = knock_key(shared.raw_secret_bytes().as_slice(), challenge, info)?;
+            Aes128Gcm::new_from_slice(&key)
+                .ok()?
+                .decrypt(&nonce, ct)
+                .ok()
+        })?;
         let v: serde_json::Value = serde_json::from_slice(&plain).ok()?;
         let s = |k: &str| v.get(k).and_then(|x| x.as_str()).map(str::to_string);
         if s("gid").as_deref() != Some(gid)
@@ -178,11 +184,11 @@ impl RoomKey {
     }
 }
 
-fn knock_key(shared: &[u8], challenge: &str) -> Option<[u8; 16]> {
+fn knock_key(shared: &[u8], challenge: &str, info: &[u8]) -> Option<[u8; 16]> {
     let salt = unb64(challenge).filter(|c| !c.is_empty() && c.len() <= 64)?;
     let mut key = [0u8; 16];
     hkdf::Hkdf::<Sha256>::new(Some(&salt), shared)
-        .expand(INFO, &mut key)
+        .expand(info, &mut key)
         .ok()?;
     Some(key)
 }
@@ -217,11 +223,23 @@ pub(crate) fn seal_with_code(
     secret: &str,
     code: Option<&str>,
 ) -> Option<String> {
+    seal_labelled(pk, gid, challenge, secret, code, INFO)
+}
+
+#[cfg(test)]
+fn seal_labelled(
+    pk: &str,
+    gid: &str,
+    challenge: &str,
+    secret: &str,
+    code: Option<&str>,
+    info: &[u8],
+) -> Option<String> {
     let host = PublicKey::from_sec1_bytes(&unb64(pk)?).ok()?;
     let eph = RoomKey::generate()?;
     let epk = eph.0.public_key().to_sec1_point(false);
     let shared = p256::ecdh::diffie_hellman(eph.0.to_nonzero_scalar(), host.as_affine());
-    let key = knock_key(shared.raw_secret_bytes().as_slice(), challenge)?;
+    let key = knock_key(shared.raw_secret_bytes().as_slice(), challenge, info)?;
     let mut body = serde_json::json!({"secret": secret, "gid": gid, "challenge": challenge});
     if let Some(c) = code {
         body["code"] = c.into();
@@ -344,5 +362,33 @@ mod tests {
             })
         );
         assert_eq!(k.open(pw, "Gid-hub-0002", c), None);
+    }
+
+    /// The app and the pages must seal with the label this file opens: 0.0.7's did not, and no
+    /// password, friend pass or room code from them ever opened.
+    #[test]
+    fn the_app_seals_with_the_label_the_engine_opens() {
+        let ts = include_str!("../../../../client/src/lib/room/knock.ts");
+        let label = std::str::from_utf8(INFO).unwrap();
+        assert!(
+            ts.contains(&format!(
+                "const INFO = new TextEncoder().encode(\"{label}\");"
+            )),
+            "client/src/lib/room/knock.ts seals with another label than {label}"
+        );
+    }
+
+    #[test]
+    fn a_knock_sealed_by_0_0_7_still_opens() {
+        let k = RoomKey::generate().unwrap();
+        let c = challenge().unwrap();
+        let old = seal_labelled(&k.public(), "g1", &c, "couch42", None, INFO_0_0_7).unwrap();
+        assert_eq!(
+            k.open(&old, "g1", &c).map(|s| s.secret).as_deref(),
+            Some("couch42")
+        );
+        let other =
+            seal_labelled(&k.public(), "g1", &c, "couch42", None, b"something else").unwrap();
+        assert_eq!(k.open(&other, "g1", &c), None);
     }
 }

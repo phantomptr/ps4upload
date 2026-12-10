@@ -37,6 +37,20 @@ int main(void) {
     CHECK(is(proc_rules_kind("eboot.bin", 0, ""), "system"));
     CHECK(is(proc_rules_kind("", 0, NULL), "system"));
 
+    { /* uninstall's guard: that title, running under a real app id */
+        static const char full[14] = { 'C', 'U', 'S', 'A', '0', '7', '2', '1', '1', 0 };
+        static const char unterminated[9] = { 'C', 'U', 'S', 'A', '0', '7', '2', '1', '1' };
+        CHECK(proc_rules_runs_title(0x60000012u, full, sizeof full, "CUSA07211"));
+        CHECK(proc_rules_runs_title(0x60000012u, unterminated, sizeof unterminated, "CUSA07211"));
+        CHECK(!proc_rules_runs_title(0, full, sizeof full, "CUSA07211"));
+        CHECK(!proc_rules_runs_title(0x60000012u, full, sizeof full, "CUSA07212"));
+        CHECK(!proc_rules_runs_title(0x60000012u, full, sizeof full, "CUSA0721"));
+        CHECK(!proc_rules_runs_title(0x60000012u, full, sizeof full, ""));
+        CHECK(!proc_rules_runs_title(0x60000012u, "", 14, "CUSA07211"));
+        CHECK(!proc_rules_runs_title(0x60000012u, NULL, 14, "CUSA07211"));
+        CHECK(!proc_rules_runs_title(0x60000012u, unterminated, sizeof unterminated, "CUSA072110"));
+    }
+
     CHECK(is(refusal(0, "kernel", 0, 0, ""), "kernel"));
     CHECK(is(refusal(1, "init", 0, 0, ""), "kernel"));
     CHECK(is(refusal(77, "payload.elf", 0, 0, ""), "helper"));

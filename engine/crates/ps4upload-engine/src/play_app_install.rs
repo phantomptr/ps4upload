@@ -242,7 +242,7 @@ pub async fn remove(
             Ok(b) => b,
             Err(e) => return api_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", e.to_string()),
         };
-    let gone = crate::api::fs_delete(State(st), Json(del)).await;
+    let gone = crate::api::fs_delete_job(State(st), Json(del)).await;
     Json(json!({
         "ok": true,
         "title_id": TITLE_ID,

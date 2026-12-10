@@ -523,6 +523,22 @@ fn agent() -> ureq::Agent {
     )
 }
 
+/// A link as an error or the log may show it: without what follows `?` or `#`. A host's file link
+/// can carry a signed token there, and the error text goes to the app, the log and bug reports.
+fn shown(url: &str) -> &str {
+    url.split(['?', '#']).next().unwrap_or(url)
+}
+
+/// A failed request in words that never carry a link: the two errors that quote one (a redirect
+/// to a malformed or plain-http address, which may be a signed one) are named only.
+fn request_error(e: &ureq::Error) -> String {
+    match e {
+        ureq::Error::BadUri(_) => "bad address".into(),
+        ureq::Error::RequireHttpsOnly(_) => "not an https address".into(),
+        e => e.to_string(),
+    }
+}
+
 /// A file named for the PS5 and not for the PS4 too: never offered to a PS4.
 fn names_ps5(name: &str) -> bool {
     let n = name.to_ascii_lowercase();
@@ -596,7 +612,7 @@ fn releases_of(s: &Source) -> Result<Vec<Release>, String> {
         .header("User-Agent", "ps4upload")
         .header("Accept", "application/json")
         .call()
-        .map_err(|e| format!("{url}: {e}"))?;
+        .map_err(|e| format!("{url}: {}", request_error(&e)))?;
     if !resp.status().is_success() {
         return Err(format!("{url}: HTTP {}", resp.status().as_u16()));
     }
@@ -605,7 +621,7 @@ fn releases_of(s: &Source) -> Result<Vec<Release>, String> {
         .with_config()
         .limit(16 << 20)
         .read_to_vec()
-        .map_err(|e| format!("{url}: {e}"))?;
+        .map_err(|e| format!("{url}: {}", request_error(&e)))?;
     let v: serde_json::Value = serde_json::from_slice(&bytes).map_err(|e| format!("{url}: {e}"))?;
     let list = v
         .as_array()
@@ -845,16 +861,16 @@ fn download_inner(
             ureq::Error::StatusCode(403) => api_err(
                 StatusCode::BAD_GATEWAY,
                 "browser_only",
-                format!("{}: HTTP 403, for a web browser only", f.url),
+                format!("{}: HTTP 403, for a web browser only", shown(&f.url)),
             ),
-            e => unreachable(format!("{}: {e}", f.url)),
+            e => unreachable(format!("{}: {}", shown(&f.url), request_error(&e))),
         })?;
     let bytes = resp
         .into_body()
         .with_config()
         .limit(MAX_BYTES + 1)
         .read_to_vec()
-        .map_err(|e| unreachable(format!("{}: {e}", f.url)))?;
+        .map_err(|e| unreachable(format!("{}: {}", shown(&f.url), request_error(&e))))?;
     if bytes.is_empty() || bytes.len() as u64 > MAX_BYTES {
         return Err(api_err(
             StatusCode::BAD_REQUEST,
@@ -1116,6 +1132,36 @@ mod tests {
         let page = file("a.elf", 0, String::new());
         assert_eq!(check_download(&page, b"<html>"), Err("not_payload"));
         assert!(check_download(&file("a.bin", 0, String::new()), b"raw").is_ok());
+    }
+
+    #[test]
+    fn an_error_never_shows_a_links_token() {
+        let signed = "https://files.example/a/tool.elf?X-Amz-Signature=SECRET&x=1#frag";
+        assert_eq!(shown(signed), "https://files.example/a/tool.elf");
+        assert_eq!(shown("https://h/o/r/tool.bin"), "https://h/o/r/tool.bin");
+        for e in [
+            ureq::Error::BadUri(signed.into()),
+            ureq::Error::RequireHttpsOnly(signed.into()),
+        ] {
+            assert!(!request_error(&e).contains("SECRET"), "{e}");
+        }
+        assert_eq!(
+            request_error(&ureq::Error::StatusCode(404)),
+            "http status: 404"
+        );
+    }
+
+    /// Going back takes a kept .bin as it is: only a .elf download is checked for the ELF magic,
+    /// and going back checks nothing but that the file is still there.
+    #[test]
+    fn a_raw_bin_is_never_refused_for_not_being_an_elf() {
+        let bin = ReleaseFile {
+            name: "loader.BIN".into(),
+            size: 3,
+            url: String::new(),
+            sha256: String::new(),
+        };
+        assert!(check_download(&bin, b"raw").is_ok());
     }
 
     #[test]

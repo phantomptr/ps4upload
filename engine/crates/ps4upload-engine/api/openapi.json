@@ -14990,7 +14990,7 @@
     },
     "/api/ps4/fs/delete": {
       "post": {
-        "description": "`POST /api/ps4/fs/delete {addr, path}`: a job on the PS4 (`job.run` DELETE).",
+        "description": "`POST /api/ps4/fs/delete {addr, path}`: a job on the PS4 (`job.run` DELETE). Never a key\nfolder (the pairing keys, the sign-in backup, PS4Upload Play's folder): the two the helper\ndeletes as a whole go only through \"Remove PS4Upload from this PS4\" and PS4Upload Play's\nuninstall.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -15021,7 +15021,7 @@
           },
           "403": {
             "$ref": "#/components/responses/Error",
-            "description": "Refused by the engine's address, Origin or Host guards."
+            "description": "Forbidden"
           },
           "default": {
             "$ref": "#/components/responses/Error",
@@ -23373,7 +23373,7 @@
     },
     "/api/ps4/uninstall": {
       "post": {
-        "description": "`POST /api/ps4/uninstall {addr, title_id, what?}` → `{ok:true, title_id}`; 409 `refused`\nwith the PS4's code; not installed: 404 `not_found`.",
+        "description": "`POST /api/ps4/uninstall {addr, title_id, what?}` → `{ok:true, title_id}`; 409 `refused`\nwith the PS4's code; not installed: 404 `not_found`; while that game runs: 409\n`game_running` (close it first).",
         "requestBody": {
           "content": {
             "application/json": {

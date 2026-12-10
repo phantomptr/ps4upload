@@ -228,6 +228,8 @@ jobs:
             echo "::error::the helper does not carry VERSION $(cat VERSION)"
             exit 1
           }
+          # As ci does: a library or symbol the SDK has no stub for is a helper that never starts.
+          PS4_PAYLOAD_SDK=/opt/ps4-payload-sdk scripts/ps4-preflight.sh "$elf"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:

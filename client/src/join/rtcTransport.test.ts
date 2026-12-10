@@ -841,7 +841,7 @@ describe("Play Rooms knocks over the hub", () => {
     const eph = await subtle.importKey("raw", blob.slice(1, 66), { name: "ECDH", namedCurve: "P-256" }, false, []);
     const shared = await subtle.deriveBits({ name: "ECDH", public: eph }, room.privateKey, 256);
     const hk = await subtle.importKey("raw", shared, "HKDF", false, ["deriveKey"]);
-    const info = new TextEncoder().encode("ps4upload room knock v1");
+    const info = new TextEncoder().encode("ps5upload room knock v1");
     const key = await subtle.deriveKey({ name: "HKDF", hash: "SHA-256", salt: new Uint8Array(16), info }, hk, { name: "AES-GCM", length: 128 }, false, ["decrypt"]);
     const plain = JSON.parse(new TextDecoder().decode(await subtle.decrypt({ name: "AES-GCM", iv: blob.slice(66, 78) }, key, blob.slice(78))));
     expect(plain).toMatchObject({ secret: "hunter22", code: "K7P2Q9", gid: "G1" });
