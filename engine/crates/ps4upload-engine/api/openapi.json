@@ -1188,6 +1188,26 @@
         },
         "type": "object"
       },
+      "Doc": {
+        "properties": {
+          "consoles": {
+            "items": {
+              "$ref": "#/components/schemas/SavedConsole"
+            },
+            "type": "array"
+          },
+          "rev": {
+            "description": "0: never saved.",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rev",
+          "consoles"
+        ],
+        "type": "object"
+      },
       "EjectBody": {
         "properties": {
           "addr": {
@@ -2916,6 +2936,26 @@
         ],
         "type": "string"
       },
+      "PutBody": {
+        "properties": {
+          "base_rev": {
+            "description": "The revision this list was made from.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "consoles": {
+            "items": {
+              "$ref": "#/components/schemas/SavedConsole"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "base_rev",
+          "consoles"
+        ],
+        "type": "object"
+      },
       "RangeReq": {
         "properties": {
           "count": {
@@ -3687,6 +3727,25 @@
           "name",
           "size",
           "complete"
+        ],
+        "type": "object"
+      },
+      "SavedConsole": {
+        "description": "A saved PS4.",
+        "properties": {
+          "addr": {
+            "description": "Its address.",
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "addr"
         ],
         "type": "object"
       },
@@ -7015,6 +7074,110 @@
           }
         },
         "summary": "Find the PS4s on the local network, and which of them run the helper",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/consoles/shared": {
+      "get": {
+        "description": "`GET /api/consoles/shared` → `{rev, consoles:[{addr, name?}]}`; `rev` 0 when never saved.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Doc"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error",
+            "description": "Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The saved PS4s every app and browser of this engine shows",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "struct"
+        }
+      },
+      "put": {
+        "description": "`PUT /api/consoles/shared {base_rev, consoles}` → `{rev}`. Someone else saved since\n`base_rev`: 409 `changed`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "rev": {
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error",
+            "description": "Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Save the list of PS4s",
         "tags": [
           "consoles"
         ],
@@ -28781,7 +28944,7 @@
     },
     "/api/update/check": {
       "get": {
-        "description": "`GET /api/update/check` with optional `refresh=1` and `channel=stable` → `{ok, current, latest, newer, url, prerelease,\npublished_at, checked_at}` (`latest` null when nothing is published); GitHub unreachable:\n502 `unreachable`.",
+        "description": "`GET /api/update/check` with optional `refresh=1` and `channel=stable` → `{ok, current, latest, newer, url, prerelease,\npublished_at, notes, assets, docker, friends_playing, checked_at}` (`latest` null when nothing\nis published; `docker`: this engine runs in a container, updated by pulling its image;\n`friends_playing`: who plays through a Play Room now, since updating ends their game); GitHub\nunreachable: 502 `unreachable`.",
         "parameters": [
           {
             "description": "Ask GitHub again unless the last answer is under 30 s old.",
@@ -28818,11 +28981,18 @@
                     },
                     "checked_at": {},
                     "current": {},
+                    "docker": {
+                      "type": "boolean"
+                    },
+                    "friends_playing": {},
                     "latest": {
                       "type": "null"
                     },
                     "newer": {
                       "type": "boolean"
+                    },
+                    "notes": {
+                      "type": "string"
                     },
                     "ok": {
                       "type": "boolean"

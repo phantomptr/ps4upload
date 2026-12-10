@@ -244,8 +244,32 @@ pub async fn fs_download(State(st): State<AppState>, Query(q): Query<PathQuery>)
     let Some(path) = absolute(q.path) else {
         return bad_path();
     };
+    match c.fs_stat(&addr, &path).await {
+        Ok(s) if s.kind == gen::ENTRY_DIR => return folder_download(c, addr, path),
+        Ok(_) => {}
+        Err(e) => return ava1_err(&e),
+    }
     let disp = disposition_as("attachment", &path);
     stream_file(c, addr, path, 0, "application/octet-stream", disp).await
+}
+
+/// A PS4 folder as a zip (folder_zip.rs).
+fn folder_download(c: std::sync::Arc<Client>, addr: String, path: String) -> Response {
+    let name = path
+        .rsplit('/')
+        .find(|n| !n.is_empty())
+        .unwrap_or("PS4")
+        .to_string();
+    let disp = disposition_as("attachment", &format!("{name}.zip"));
+    let zip = crate::folder_zip::stream(c, addr, path, name);
+    (
+        [
+            (header::CONTENT_TYPE, "application/zip".to_string()),
+            (header::CONTENT_DISPOSITION, disp),
+        ],
+        Body::from_stream(zip),
+    )
+        .into_response()
 }
 
 /// A PS4 file as the answer's body, read with `fs.read` (`flags`: `FSR_UNSAFE` to read outside
@@ -284,8 +308,7 @@ pub(crate) async fn stream_file(
             let r = match pending {
                 Some(r) => r,
                 None if offset >= size => return None,
-                None => match c
-                    .fs_read_flags(&addr, &path, offset, gen::FS_READ_MAX, flags)
+                None => match crate::folder_zip::read_patiently(&c, &addr, &path, offset, flags)
                     .await
                 {
                     Ok(r) => r,

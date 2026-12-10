@@ -1176,14 +1176,16 @@ async fn files_on_the_ps4() {
     );
     assert!(head.contains("filename=\"b.bin\""), "{head}");
     assert_eq!(bytes, data(600_000));
-    let (code, _, _) = raw(
+    let (code, head, _) = raw(
         a,
         "GET",
         "/api/ps4/fs/download?addr=127.0.0.1&path=/data/x",
         b"",
     )
     .await;
-    assert_eq!(code, 400);
+    // A folder comes as a zip.
+    assert_eq!(code, 200, "{head}");
+    assert!(head.contains("filename=\"x.zip\""), "{head}");
     let (code, _) = req(
         a,
         "GET",
@@ -1616,6 +1618,7 @@ async fn a_cancelled_upload_resumes_on_retry_and_one_console_runs_one_at_a_time(
     st.transfers = Arc::new(transfers::Transfers::new(ps4upload_ava1::Tuning {
         bandwidth_cap: Some(4 << 20),
         backoff: Some(Duration::from_millis(20)),
+        ..Default::default()
     }));
     let a = start(st).await;
     // Four seconds at the cap: a slow runner still gets its pause in before the end.
@@ -2349,6 +2352,7 @@ async fn uploads_pause_resume_and_one_can_go_first() {
     st.transfers = Arc::new(transfers::Transfers::new(ps4upload_ava1::Tuning {
         bandwidth_cap: Some(4 << 20),
         backoff: Some(Duration::from_millis(20)),
+        ..Default::default()
     }));
     let a = start(st).await;
     // Four seconds at the cap: a slow runner still gets its pause in before the end.
@@ -2417,6 +2421,7 @@ async fn a_paused_upload_resumes_where_it_stopped_and_a_new_one_can_take_its_job
     st.transfers = Arc::new(transfers::Transfers::new(ps4upload_ava1::Tuning {
         bandwidth_cap: Some(4 << 20),
         backoff: Some(Duration::from_millis(20)),
+        ..Default::default()
     }));
     let a = start(st).await;
     // Four seconds at the cap: a slow runner still gets its pause in before the end.
@@ -2541,6 +2546,7 @@ async fn the_queue_uploads_in_order_and_can_pause_move_and_remove() {
     st.transfers = Arc::new(transfers::Transfers::new(ps4upload_ava1::Tuning {
         bandwidth_cap: Some(4 << 20),
         backoff: Some(Duration::from_millis(20)),
+        ..Default::default()
     }));
     let a = start(st).await;
     // Four seconds at the cap: a slow runner still gets its pause in before the end.
@@ -2802,6 +2808,7 @@ async fn a_queued_upload_resumes_as_itself_after_a_restart() {
         Arc::new(transfers::Transfers::new(ps4upload_ava1::Tuning {
             bandwidth_cap: Some(4 << 20),
             backoff: Some(Duration::from_millis(20)),
+            ..Default::default()
         }))
     };
     let from_file = |file: std::path::PathBuf| {
@@ -2880,6 +2887,7 @@ async fn a_queued_upload_waits_out_one_sent_now() {
     st.transfers = Arc::new(transfers::Transfers::new(ps4upload_ava1::Tuning {
         bandwidth_cap: Some(4 << 20),
         backoff: Some(Duration::from_millis(20)),
+        ..Default::default()
     }));
     let a = start(st).await;
     let big = node.local_file("qnow-big.bin", &data(8 << 20));
@@ -3832,6 +3840,7 @@ async fn a_speed_test_waits_for_nothing_else_on_the_ps4_and_can_be_stopped() {
     st.transfers = Arc::new(transfers::Transfers::new(ps4upload_ava1::Tuning {
         bandwidth_cap: Some(2 << 20),
         backoff: Some(Duration::from_millis(20)),
+        ..Default::default()
     }));
     st.data_dir = Some(node.scratch().join("engine-data"));
     let a = start(st).await;

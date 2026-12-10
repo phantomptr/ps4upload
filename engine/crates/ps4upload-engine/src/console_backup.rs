@@ -74,6 +74,15 @@ pub fn running_on(addr: &str) -> bool {
         })
 }
 
+/// Whether a backup of any PS4 runs now.
+pub fn any_running() -> bool {
+    jobs()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .values()
+        .any(|(j, _)| j.state == "running")
+}
+
 fn view(id: &str, j: &Job) -> Value {
     json!({
         "id": id,

@@ -1,4 +1,4 @@
-//! The transfer queue: uploads from this computer to a PS4, kept in the engine (in memory).
+//! The transfer queue: uploads from this computer to a PS4.
 //!
 //! Each console runs its transfers one at a time; different consoles run side by side. The next
 //! one to start is the earliest "send now" that waits, else the first one added that waits. A
@@ -20,6 +20,13 @@
 //! An archive transfer (`add_archive`) extracts a `.zip`, `.7z`, `.rar` or tar on this computer while
 //! its files stream into the PS4 folder (`ps4upload_ava1::upload_archive`); it queues, pauses,
 //! resumes and cancels like any other.
+//!
+//! A transfer that failed because its PS4 stopped answering is tried again by itself once the
+//! helper answers there ([`Transfers::tend`]), up to [`COMES_BACK`] times without progress.
+//!
+//! What has not ended is kept in `<data dir>/transfers.json`: after a restart of the engine it
+//! is back, paused, and a resume goes on from what the PS4 holds. (The engine's queue keeps its
+//! own; an archive's password is not kept.)
 //!
 //! A copy (`add_copy`) reads its files from another PS4 instead of this computer
 //! (`console_copy` module); its console is the one copied to.
@@ -45,6 +52,10 @@ const TICK: Duration = Duration::from_millis(500);
 pub const STALL_AFTER: Duration = Duration::from_secs(60);
 /// The settings file in the data folder.
 pub const SETTINGS_FILE: &str = "transfer-settings.json";
+/// The file in the data folder that keeps what has not ended.
+pub const KEPT_FILE: &str = "transfers.json";
+/// How often a transfer whose PS4 went away is tried again by itself, with nothing new landing.
+const COMES_BACK: u8 = 3;
 /// Transfers that ended are kept up to this many, the oldest going first: an engine that runs
 /// for months (a server, the Docker image) otherwise kept every upload it ever made, and went
 /// through all of them for each look at the list.
@@ -130,6 +141,8 @@ struct Item {
     /// An archive's `.rar` password (kept in memory for a retry; never logged or shown) and
     /// exclusions.
     opts: OpenOptions,
+    /// The archive's format, for an archive.
+    format: Option<Format>,
     /// For a copy: the PS4 it is read from.
     copy: Option<CopyFrom>,
     /// The transfer that must be done before this one starts (a save's key waits for its
@@ -137,7 +150,105 @@ struct Item {
     needs: Option<String>,
     /// Ended for good ([`Transfers::void`]): a retry is refused.
     void: bool,
+    /// An item of the engine's queue runs it: the queue keeps it over a restart and tries it
+    /// again.
+    queued: bool,
+    /// Failed because its PS4 went away: it goes on by itself when the PS4 is back.
+    comes_back: bool,
+    /// How often it went on by itself, and what the PS4 held the last time.
+    came_back: (u8, u64),
 }
+
+impl Item {
+    /// A transfer that waits.
+    #[allow(clippy::too_many_arguments)]
+    fn new(
+        id: String,
+        client: Arc<Client>,
+        addr: String,
+        src: String,
+        dest: String,
+        job_id: [u8; 16],
+        format: Option<Format>,
+        opts: OpenOptions,
+        copy: Option<CopyFrom>,
+        needs: Option<String>,
+    ) -> Item {
+        Item {
+            view: View {
+                id,
+                addr,
+                src,
+                dest,
+                state: State::Queued,
+                bytes_done: 0,
+                bytes_total: 0,
+                files_done: 0,
+                files_total: 0,
+                speed_bps: 0,
+                error: None,
+                reason: None,
+                placed: None,
+                paused_by: None,
+                send_now: false,
+                stalled: false,
+                stalled_s: 0,
+                job_id: ava1::hex::encode(&job_id),
+                archive: format.map(Format::as_str),
+                from_addr: copy.as_ref().map(|c| c.addr.clone()),
+            },
+            client,
+            job_id,
+            cancel: Arc::new(AtomicBool::new(false)),
+            run: 1,
+            send_now_at: None,
+            pausing: None,
+            opts,
+            format,
+            copy,
+            needs,
+            void: false,
+            queued: false,
+            comes_back: false,
+            came_back: (0, 0),
+        }
+    }
+}
+
+/// What is kept of a transfer over a restart.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+struct Kept {
+    id: String,
+    addr: String,
+    src: String,
+    dest: String,
+    job_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    archive: Option<Format>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    excludes: Vec<String>,
+    /// A copy: the PS4 it is read from, and whether it may replace what is there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    from: Option<(String, bool)>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    needs: Option<String>,
+    /// It failed, and why in words.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    failed: Option<String>,
+    /// `[bytes done, bytes, files done, files]` when it was last written.
+    #[serde(default)]
+    figures: [u64; 4],
+}
+
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
+struct KeptFile {
+    /// The last id given.
+    next: u64,
+    transfers: Vec<Kept>,
+}
+
+/// Whether a PS4's helper answers.
+pub type Probe = crate::queue::Probe;
 
 /// What a press on a transfer found.
 #[derive(Debug, PartialEq, Eq)]
@@ -177,6 +288,9 @@ pub struct Transfers {
     pub tuning: Tuning,
     settings: Mutex<Settings>,
     settings_file: Option<PathBuf>,
+    kept_file: Option<PathBuf>,
+    /// What the file says now, without the figures.
+    kept: Mutex<KeptFile>,
     /// How long without progress before a transfer counts as stalled (tests shorten it).
     pub stall_after: Option<Duration>,
 }
@@ -200,6 +314,189 @@ impl Transfers {
         }
         self.settings_file = Some(file);
         self
+    }
+
+    /// Keeps what has not ended in `file`, and takes back what an earlier engine left there.
+    pub fn with_kept_file(mut self, file: PathBuf, client: &Arc<Client>) -> Transfers {
+        let left = match std::fs::read(&file) {
+            Ok(b) => serde_json::from_slice::<KeptFile>(&b).unwrap_or_else(|e| {
+                ps4upload_core::clog!(Warn, "transfer", "cannot read {}: {e}", file.display());
+                KeptFile::default()
+            }),
+            Err(_) => KeptFile::default(),
+        };
+        self.next = AtomicU64::new(left.next);
+        let items = self.items.get_mut().unwrap_or_else(|e| e.into_inner());
+        for k in left.transfers {
+            let Some(job_id) = parse_job_id(&k.job_id) else {
+                continue;
+            };
+            let copy = k.from.map(|(addr, over)| CopyFrom::new(addr, over));
+            let opts = OpenOptions {
+                excludes: k.excludes,
+                ..OpenOptions::default()
+            };
+            let mut i = Item::new(
+                k.id,
+                client.clone(),
+                k.addr,
+                k.src,
+                k.dest,
+                job_id,
+                k.archive,
+                opts,
+                copy,
+                k.needs,
+            );
+            let [bytes_done, bytes_total, files_done, files_total] = k.figures;
+            (i.view.bytes_done, i.view.bytes_total) = (bytes_done, bytes_total);
+            (i.view.files_done, i.view.files_total) = (files_done, files_total);
+            match k.failed {
+                Some(why) => {
+                    i.view.state = State::Failed;
+                    i.view.error = Some(why);
+                }
+                None => {
+                    i.view.state = State::Paused;
+                    i.view.paused_by = Some(PausedBy::User);
+                }
+            }
+            items.push(i);
+        }
+        if !items.is_empty() {
+            ps4upload_core::clog!(
+                Info,
+                "transfer",
+                "{} unfinished from before the engine started again",
+                items.len()
+            );
+        }
+        self.kept_file = Some(file);
+        self
+    }
+
+    /// What a restart keeps: everything that has not ended well, the queue's own apart.
+    fn to_keep(&self) -> KeptFile {
+        let items = self.items();
+        let done = |id: &str| {
+            items
+                .iter()
+                .any(|i| i.view.id == id && i.view.state == State::Done)
+        };
+        let transfers = items
+            .iter()
+            .filter(|i| {
+                !i.queued && !i.void && !matches!(i.view.state, State::Done | State::Cancelled)
+            })
+            .map(|i| Kept {
+                id: i.view.id.clone(),
+                addr: i.view.addr.clone(),
+                src: i.view.src.clone(),
+                dest: i.view.dest.clone(),
+                job_id: i.view.job_id.clone(),
+                archive: i.format,
+                excludes: i.opts.excludes.clone(),
+                from: i.copy.as_ref().map(|c| (c.addr.clone(), c.overwrite)),
+                needs: i.needs.clone().filter(|n| !done(n)),
+                failed: (i.view.state == State::Failed)
+                    .then(|| i.view.error.clone().unwrap_or_default()),
+                figures: [
+                    i.view.bytes_done,
+                    i.view.bytes_total,
+                    i.view.files_done,
+                    i.view.files_total,
+                ],
+            })
+            .collect();
+        KeptFile {
+            next: self.next.load(Ordering::Relaxed),
+            transfers,
+        }
+    }
+
+    /// Writes the kept file when what it keeps changed. Blocking.
+    pub fn save_kept(&self) {
+        let Some(file) = &self.kept_file else { return };
+        let now = self.to_keep();
+        let bytes = serde_json::to_vec(&now).unwrap_or_default();
+        // Figures alone are no reason to write.
+        let mut plain = now;
+        plain.transfers.iter_mut().for_each(|k| k.figures = [0; 4]);
+        let mut kept = self.kept.lock().unwrap_or_else(|e| e.into_inner());
+        if *kept == plain {
+            return;
+        }
+        match crate::settings_store::write_atomic(file, &bytes) {
+            Ok(()) => *kept = plain,
+            Err(e) => {
+                ps4upload_core::clog!(Warn, "transfer", "cannot save {}: {e}", file.display())
+            }
+        }
+    }
+
+    /// Looks after the transfers from now on: what has not ended is kept on the disk, and one
+    /// whose PS4 went away goes on when `probe` says the helper answers there again.
+    pub fn tend(self: &Arc<Self>, probe: Probe) {
+        let me = self.clone();
+        tokio::spawn(async move {
+            let mut looked = Instant::now();
+            loop {
+                tokio::time::sleep(Duration::from_secs(1)).await;
+                let m = me.clone();
+                let _ = tokio::task::spawn_blocking(move || m.save_kept()).await;
+                if looked.elapsed() >= Duration::from_secs(10) {
+                    me.bring_back(&probe).await;
+                    looked = Instant::now();
+                }
+            }
+        });
+    }
+
+    /// Runs again what failed because its PS4 went away, where the PS4 is back.
+    pub async fn bring_back(self: &Arc<Self>, probe: &Probe) {
+        let away: Vec<(String, String, Arc<Client>)> = {
+            let items = self.items();
+            items
+                .iter()
+                .enumerate()
+                // Someone sent it again themselves meanwhile: that one counts.
+                .filter(|(at, i)| {
+                    i.comes_back
+                        && i.view.state == State::Failed
+                        && !items[at + 1..].iter().any(|o| {
+                            (&o.view.addr, &o.view.src, &o.view.dest)
+                                == (&i.view.addr, &i.view.src, &i.view.dest)
+                        })
+                })
+                .map(|(_, i)| (i.view.id.clone(), i.view.addr.clone(), i.client.clone()))
+                .collect()
+        };
+        let mut answers: HashMap<String, bool> = HashMap::new();
+        for (id, addr, client) in away {
+            let up = match answers.get(&addr) {
+                Some(up) => *up,
+                None => {
+                    let up = probe(addr.clone()).await;
+                    answers.insert(addr.clone(), up);
+                    up
+                }
+            };
+            if up {
+                if let Some(i) = self.items().iter_mut().find(|i| i.view.id == id) {
+                    i.came_back.0 += 1;
+                }
+                ps4upload_core::clog!(Info, "transfer", "{id}: the PS4 is back, going on");
+                self.retry(client, &id);
+            }
+        }
+    }
+
+    /// The engine's queue runs this transfer.
+    pub fn runs_for_the_queue(&self, id: &str) {
+        if let Some(i) = self.items().iter_mut().find(|i| i.view.id == id) {
+            i.queued = true;
+            i.comes_back = false;
+        }
     }
 
     pub fn settings(&self) -> Settings {
@@ -264,6 +561,11 @@ impl Transfers {
                         .as_deref()
                         .is_some_and(|a| ps4upload_ava1::client::host_of(a) == host))
         })
+    }
+
+    /// Whether any transfer runs.
+    pub fn any_running(&self) -> bool {
+        self.items().iter().any(|i| i.view.state == State::Running)
     }
 
     /// Whether the transfer that runs on this console has not moved for a while: its PS4 does not
@@ -400,44 +702,33 @@ impl Transfers {
         needs: Option<String>,
     ) -> std::io::Result<String> {
         let job_id: [u8; 16] = match job_id {
-            Some(j) => j,
+            Some(j) => {
+                // This one resumes it: what is left of the earlier one goes.
+                let host = ps4upload_ava1::client::host_of(&addr);
+                self.items().retain(|i| {
+                    i.job_id != j
+                        || i.void
+                        || !matches!(i.view.state, State::Paused | State::Failed)
+                        || ps4upload_ava1::client::host_of(&i.view.addr) != host
+                });
+                j
+            }
             None => ava1::keys::random_bytes()?,
         };
         let id = format!("t{}", self.next.fetch_add(1, Ordering::Relaxed) + 1);
-        self.items().push(Item {
-            view: View {
-                id: id.clone(),
-                addr: addr.clone(),
-                src: src.to_string_lossy().into_owned(),
-                dest,
-                state: State::Queued,
-                bytes_done: 0,
-                bytes_total: 0,
-                files_done: 0,
-                files_total: 0,
-                speed_bps: 0,
-                error: None,
-                reason: None,
-                placed: None,
-                paused_by: None,
-                send_now: false,
-                stalled: false,
-                stalled_s: 0,
-                job_id: ava1::hex::encode(&job_id),
-                archive: format.map(Format::as_str),
-                from_addr: copy.as_ref().map(|c| c.addr.clone()),
-            },
+        let src = src.to_string_lossy().into_owned();
+        self.items().push(Item::new(
+            id.clone(),
             client,
+            addr.clone(),
+            src,
+            dest,
             job_id,
-            cancel: Arc::new(AtomicBool::new(false)),
-            run: 1,
-            send_now_at: None,
-            pausing: None,
+            format,
             opts,
             copy,
             needs,
-            void: false,
-        });
+        ));
         ps4upload_core::clog!(Info, "transfer", "{id} queued");
         self.forget_old();
         self.pump(&addr);
@@ -468,6 +759,7 @@ impl Transfers {
             };
             i.cancel.store(true, Ordering::Relaxed);
             i.pausing = None;
+            i.comes_back = false;
             if matches!(i.view.state, State::Queued | State::Paused) {
                 i.view.state = State::Cancelled;
                 i.view.paused_by = None;
@@ -904,6 +1196,13 @@ impl Transfers {
         {
             let mut items = self.items();
             if let Some(i) = items.iter_mut().find(|i| i.view.id == id && i.run == run) {
+                let gone = matches!(&result, Err(e) if went_away(e.reason));
+                let had = i.view.bytes_done;
+                if had > i.came_back.1 {
+                    i.came_back = (0, had);
+                }
+                // One that never sent a byte is for the person (the helper was not running).
+                i.comes_back = gone && !i.queued && had > 0 && i.came_back.0 < COMES_BACK;
                 if i.view.state.ended() {
                     i.send_now_at = None;
                 }
@@ -927,6 +1226,12 @@ impl Transfers {
             }
         }
     }
+}
+
+/// Whether an upload ended because its PS4 stopped answering.
+pub fn went_away(reason: &str) -> bool {
+    use ps4upload_ava1::client as c;
+    matches!(reason, c::UNREACHABLE | c::HELPER_NOT_RUNNING)
 }
 
 /// Parses a job id given as 32 hex digits.
@@ -970,44 +1275,119 @@ mod tests {
         assert_eq!(s(Some(2.5)).cap_bps(), Some(5 << 19));
     }
 
+    async fn until(t: &Transfers, id: &str, f: impl Fn(&View) -> bool) -> View {
+        for _ in 0..600 {
+            if let Some(v) = t.get(id).filter(&f) {
+                return v;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        panic!("{id} never got there: {:?}", t.get(id));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_upload_is_back_after_the_engine_starts_again() {
+        let node = ps4upload_ava1::test_node::TestNode::start().await;
+        let body: Vec<u8> = (0..12usize << 20).map(|i| (i * 7 % 251) as u8).collect();
+        let big = node.local_file("big.bin", &body);
+        let small = node.local_file("small.bin", b"small");
+        let file = node.scratch().join("transfers.json");
+        let engine = || {
+            let pace = Tuning {
+                bandwidth_cap: Some(4 << 20),
+                backoff: Some(Duration::from_millis(20)),
+                ..Tuning::default()
+            };
+            Arc::new(Transfers::new(pace).with_kept_file(file.clone(), &node.client))
+        };
+        let first = engine();
+        let add = |t: &Arc<Transfers>, src: &PathBuf| {
+            t.add(
+                node.client.clone(),
+                node.console(),
+                src.clone(),
+                "/data".into(),
+            )
+            .unwrap()
+        };
+        let id = add(&first, &big);
+        let waits = add(&first, &small);
+        let ended = add(&first, &small);
+        first.cancel(&ended);
+        let v = until(&first, &id, |v| v.bytes_done >= 1 << 20).await;
+        first.save_kept();
+        // The engine ends here, with the upload running.
+        first.cancel(&waits);
+        first.cancel(&id);
+        until(&first, &id, |v| v.state == State::Cancelled).await;
+
+        let second = engine();
+        let ids: Vec<String> = second.list().into_iter().map(|v| v.id).collect();
+        assert_eq!(ids, [id.clone(), waits.clone()], "what ended stays away");
+        let back = second.get(&id).unwrap();
+        assert_eq!(
+            (back.state, back.paused_by, &back.job_id),
+            (State::Paused, Some(PausedBy::User), &v.job_id)
+        );
+        assert!(back.bytes_done >= 1 << 20, "{back:?}");
+        assert_eq!(second.resume(&id), Change::Ok);
+        until(&second, &id, |v| v.state == State::Done).await;
+        assert_eq!(node.file("/data/big.bin"), Some(body));
+        // A new one does not take an old one's name.
+        assert!(!ids.contains(&add(&second, &small)));
+        second.cancel(&waits);
+        // The queue keeps its own.
+        second.save_kept();
+        let kept = std::fs::read_to_string(&file).unwrap();
+        assert!(!kept.contains("big.bin"), "{kept}");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_upload_goes_on_when_its_ps4_is_back() {
+        let node = ps4upload_ava1::test_node::TestNode::start().await;
+        let file = node.local_file("a.bin", b"hello");
+        let t = Arc::new(Transfers::default());
+        let id = t
+            .add(node.client.clone(), node.console(), file, "/data".into())
+            .unwrap();
+        until(&t, &id, |v| v.state == State::Done).await;
+        let fail = |comes_back| {
+            let mut items = t.items();
+            items[0].view.state = State::Failed;
+            items[0].comes_back = comes_back;
+        };
+        let says = |up: bool| -> Probe { Arc::new(move |_| Box::pin(async move { up })) };
+        fail(true);
+        t.bring_back(&says(false)).await;
+        assert_eq!(t.get(&id).unwrap().state, State::Failed);
+        t.bring_back(&says(true)).await;
+        until(&t, &id, |v| v.state == State::Done).await;
+        // One that failed for another reason is the person's.
+        fail(false);
+        t.bring_back(&says(true)).await;
+        assert_eq!(t.get(&id).unwrap().state, State::Failed);
+    }
+
     #[test]
     fn only_the_newest_ended_transfers_are_kept() {
         let t = Transfers::default();
         let dir = std::env::temp_dir().join(format!("ps4u-tkeep-{}", std::process::id()));
         let client = Arc::new(Client::open(&dir).unwrap());
-        let item = |n: usize, state| Item {
-            view: View {
-                id: format!("t{n}"),
-                addr: "10.0.0.2".into(),
-                src: String::new(),
-                dest: String::new(),
-                state,
-                bytes_done: 0,
-                bytes_total: 0,
-                files_done: 0,
-                files_total: 0,
-                speed_bps: 0,
-                error: None,
-                reason: None,
-                placed: None,
-                paused_by: None,
-                send_now: false,
-                stalled: false,
-                stalled_s: 0,
-                job_id: String::new(),
-                archive: None,
-                from_addr: None,
-            },
-            client: client.clone(),
-            job_id: [0; 16],
-            cancel: Arc::default(),
-            run: 1,
-            send_now_at: None,
-            pausing: None,
-            opts: OpenOptions::default(),
-            copy: None,
-            needs: None,
-            void: false,
+        let item = |n: usize, state| {
+            let mut i = Item::new(
+                format!("t{n}"),
+                client.clone(),
+                "10.0.0.2".into(),
+                String::new(),
+                String::new(),
+                [0; 16],
+                None,
+                OpenOptions::default(),
+                None,
+                None,
+            );
+            i.view.state = state;
+            i
         };
         // A key (t2) that waits for its image (t1) follows it, and never goes alone.
         {

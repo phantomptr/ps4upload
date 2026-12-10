@@ -1,0 +1,421 @@
+//! A PS4 folder downloaded as one zip, made while it is sent: nothing is kept on this computer.
+//!
+//! The files go in as they are (a game's do not get smaller), in the order the folder is read.
+//! Links are left out. What the PS4 does not let the helper read is left out too and named in
+//! [`LEFT_OUT`], the zip's last file. A network hiccup is waited out
+//! ([`read_patiently`]); a PS4 that stays away breaks the download off, so that a zip that
+//! arrived is whole.
+
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use axum::body::Bytes;
+use ps4upload_ava1::{classify, gen, Client};
+use tokio::sync::mpsc::Sender;
+
+use crate::walk::{join, list_all};
+
+/// The file that names what was left out.
+pub const LEFT_OUT: &str = "NOT DOWNLOADED.txt";
+/// How long a read waits for a PS4 that stopped answering.
+const WAIT_FOR: Duration = Duration::from_secs(120);
+/// Files and folders in one zip.
+const MAX_ENTRIES: usize = 500_000;
+
+type Piece = Result<Bytes, std::io::Error>;
+
+fn is_away(e: &ava1::Ava1Error) -> bool {
+    crate::transfers::went_away(classify(e).reason)
+}
+
+/// `fs.read`, tried again for a while when the PS4 does not answer or is busy.
+pub async fn read_patiently(
+    c: &Client,
+    addr: &str,
+    path: &str,
+    offset: u64,
+    flags: u32,
+) -> Result<gen::FsReadResult, ava1::Ava1Error> {
+    let since = Instant::now();
+    let mut wait = Duration::from_millis(250);
+    loop {
+        let e = match c
+            .fs_read_flags(addr, path, offset, gen::FS_READ_MAX, flags)
+            .await
+        {
+            Ok(r) => return Ok(r),
+            Err(e) => e,
+        };
+        let busy = matches!(&e, ava1::Ava1Error::Refused { code, .. } if *code == gen::ERR_BUSY);
+        if !(busy || is_away(&e)) || since.elapsed() >= WAIT_FOR {
+            return Err(e);
+        }
+        tokio::time::sleep(wait).await;
+        wait = (wait * 2).min(Duration::from_secs(4));
+    }
+}
+
+/// Why the zip stopped.
+enum Stop {
+    /// Nobody reads it any more.
+    Gone,
+    /// The PS4 went away, or the folder is too large.
+    Broken(String),
+}
+
+/// One entry as the zip's list at its end has it.
+struct Listed {
+    name: String,
+    crc: u32,
+    size: u64,
+    at: u64,
+    is_dir: bool,
+    /// The date and time, as DOS has them.
+    when: (u16, u16),
+}
+
+struct Zip {
+    to: Sender<Piece>,
+    at: u64,
+    list: Vec<Listed>,
+    left_out: Vec<String>,
+    /// Entries in the list at its end so far.
+    count: u64,
+}
+
+/// A Unix time as a zip's (date, time), in UTC.
+fn dos_time(unix: u64) -> (u16, u16) {
+    let days = (unix / 86_400) as i64 + 719_468;
+    let era = days.div_euclid(146_097);
+    let doe = days.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + i64::from(month <= 2);
+    if !(1980..2108).contains(&year) {
+        return ((1 << 5) | 1, 0);
+    }
+    let s = unix % 86_400;
+    (
+        (((year - 1980) << 9) | (month << 5) | day) as u16,
+        (((s / 3600) << 11) | ((s / 60 % 60) << 5) | (s % 60 / 2)) as u16,
+    )
+}
+
+fn put16(b: &mut Vec<u8>, v: u16) {
+    b.extend_from_slice(&v.to_le_bytes());
+}
+fn put32(b: &mut Vec<u8>, v: u32) {
+    b.extend_from_slice(&v.to_le_bytes());
+}
+fn put64(b: &mut Vec<u8>, v: u64) {
+    b.extend_from_slice(&v.to_le_bytes());
+}
+
+/// The checksum and sizes follow the data, and names are UTF-8.
+const FLAGS: u16 = 1 << 3 | 1 << 11;
+const BIG: u64 = u32::MAX as u64;
+
+impl Zip {
+    async fn send(&mut self, b: Vec<u8>) -> Result<(), Stop> {
+        self.at += b.len() as u64;
+        self.to.send(Ok(b.into())).await.map_err(|_| Stop::Gone)
+    }
+
+    /// An entry's header. `size` is what the PS4 said the file holds: it only decides whether
+    /// the sizes after the data are the wide ones.
+    async fn begin(&mut self, name: &str, size: u64, mtime: u64) -> Result<Listed, Stop> {
+        if self.list.len() >= MAX_ENTRIES {
+            return Err(Stop::Broken("the folder holds too many files".into()));
+        }
+        let listed = Listed {
+            name: name.to_string(),
+            crc: 0,
+            size: 0,
+            at: self.at,
+            is_dir: name.ends_with('/'),
+            when: dos_time(mtime),
+        };
+        let wide = size >= BIG;
+        let mut b = Vec::with_capacity(64 + name.len());
+        put32(&mut b, 0x0403_4b50);
+        put16(&mut b, if wide { 45 } else { 20 });
+        put16(&mut b, if listed.is_dir { 1 << 11 } else { FLAGS });
+        put16(&mut b, 0);
+        put16(&mut b, listed.when.1);
+        put16(&mut b, listed.when.0);
+        put32(&mut b, 0);
+        let said = if wide { u32::MAX } else { size as u32 };
+        put32(&mut b, said);
+        put32(&mut b, said);
+        put16(&mut b, name.len() as u16);
+        put16(&mut b, if wide { 20 } else { 0 });
+        b.extend_from_slice(name.as_bytes());
+        if wide {
+            put16(&mut b, 1);
+            put16(&mut b, 16);
+            put64(&mut b, size);
+            put64(&mut b, size);
+        }
+        self.send(b).await?;
+        Ok(listed)
+    }
+
+    async fn end(&mut self, listed: Listed, wide: bool) -> Result<(), Stop> {
+        if !listed.is_dir {
+            let mut b = Vec::with_capacity(24);
+            put32(&mut b, 0x0807_4b50);
+            put32(&mut b, listed.crc);
+            for _ in 0..2 {
+                if wide {
+                    put64(&mut b, listed.size);
+                } else {
+                    put32(&mut b, listed.size as u32);
+                }
+            }
+            self.send(b).await?;
+        }
+        self.list.push(listed);
+        Ok(())
+    }
+
+    /// One file of the PS4, `size` bytes of it.
+    async fn file(
+        &mut self,
+        c: &Client,
+        addr: &str,
+        path: &str,
+        name: &str,
+        (size, mtime): (u64, u64),
+    ) -> Result<(), Stop> {
+        // Read before its header goes out: one that cannot be read is left out whole.
+        let mut piece = match read_patiently(c, addr, path, 0, 0).await {
+            Ok(r) => r,
+            Err(e) if is_away(&e) => return Err(Stop::Broken(classify(&e).message)),
+            Err(_) => {
+                self.left_out.push(name.to_string());
+                return Ok(());
+            }
+        };
+        let mut listed = self.begin(name, size, mtime).await?;
+        let mut crc = crc32fast::Hasher::new();
+        while listed.size < size {
+            let left = usize::try_from(size - listed.size).unwrap_or(usize::MAX);
+            let mut data = piece.data;
+            data.truncate(left);
+            if data.is_empty() {
+                return Err(Stop::Broken(format!("{path} changed while it was read")));
+            }
+            crc.update(&data);
+            listed.size += data.len() as u64;
+            self.send(data).await?;
+            if listed.size >= size {
+                break;
+            }
+            piece = read_patiently(c, addr, path, listed.size, 0)
+                .await
+                .map_err(|e| Stop::Broken(classify(&e).message))?;
+        }
+        listed.crc = crc.finalize();
+        self.end(listed, size >= BIG).await
+    }
+
+    /// The list of what is in it, which ends the zip.
+    async fn finish(&mut self) -> Result<(), Stop> {
+        let start = self.at;
+        for e in std::mem::take(&mut self.list).chunks(512) {
+            let mut b = Vec::new();
+            for e in e {
+                let (size, at) = (e.size.min(BIG) as u32, e.at.min(BIG) as u32);
+                let mut wide = Vec::new();
+                if e.size >= BIG {
+                    put64(&mut wide, e.size);
+                    put64(&mut wide, e.size);
+                }
+                if e.at >= BIG {
+                    put64(&mut wide, e.at);
+                }
+                put32(&mut b, 0x0201_4b50);
+                put16(&mut b, 3 << 8 | 45);
+                put16(&mut b, if wide.is_empty() { 20 } else { 45 });
+                put16(&mut b, if e.is_dir { 1 << 11 } else { FLAGS });
+                put16(&mut b, 0);
+                put16(&mut b, e.when.1);
+                put16(&mut b, e.when.0);
+                put32(&mut b, e.crc);
+                put32(&mut b, size);
+                put32(&mut b, size);
+                put16(&mut b, e.name.len() as u16);
+                put16(
+                    &mut b,
+                    if wide.is_empty() {
+                        0
+                    } else {
+                        wide.len() as u16 + 4
+                    },
+                );
+                put16(&mut b, 0);
+                put16(&mut b, 0);
+                put16(&mut b, 0);
+                let mode: u32 = if e.is_dir { 0o040_755 } else { 0o100_644 };
+                put32(&mut b, mode << 16 | if e.is_dir { 0x10 } else { 0 });
+                put32(&mut b, at);
+                b.extend_from_slice(e.name.as_bytes());
+                if !wide.is_empty() {
+                    put16(&mut b, 1);
+                    put16(&mut b, wide.len() as u16);
+                    b.extend_from_slice(&wide);
+                }
+            }
+            self.count += e.len() as u64;
+            self.send(b).await?;
+        }
+        let (count, size) = (self.count, self.at - start);
+        let mut b = Vec::new();
+        if count >= 0xffff || start >= BIG || size >= BIG {
+            let at = self.at;
+            put32(&mut b, 0x0606_4b50);
+            put64(&mut b, 44);
+            put16(&mut b, 3 << 8 | 45);
+            put16(&mut b, 45);
+            put32(&mut b, 0);
+            put32(&mut b, 0);
+            for v in [count, count, size, start] {
+                put64(&mut b, v);
+            }
+            put32(&mut b, 0x0706_4b50);
+            put32(&mut b, 0);
+            put64(&mut b, at);
+            put32(&mut b, 1);
+        }
+        put32(&mut b, 0x0605_4b50);
+        put16(&mut b, 0);
+        put16(&mut b, 0);
+        put16(&mut b, count.min(0xffff) as u16);
+        put16(&mut b, count.min(0xffff) as u16);
+        put32(&mut b, size.min(BIG) as u32);
+        put32(&mut b, start.min(BIG) as u32);
+        put16(&mut b, 0);
+        self.send(b).await
+    }
+}
+
+async fn make(z: &mut Zip, c: &Client, addr: &str, root: &str, name: &str) -> Result<(), Stop> {
+    // Folders to read, with their names in the zip.
+    let mut todo = vec![(root.to_string(), name.to_string(), 0u64)];
+    while let Some((path, name, mtime)) = todo.pop() {
+        let entries = match list_all(c, addr, &path).await {
+            Ok(l) => l,
+            Err(e) if is_away(&e) => return Err(Stop::Broken(classify(&e).message)),
+            Err(_) => {
+                z.left_out.push(format!("{name}/"));
+                continue;
+            }
+        };
+        let here = z.begin(&format!("{name}/"), 0, mtime).await?;
+        z.end(here, false).await?;
+        for e in entries {
+            let (p, n) = (join(&path, &e.name), format!("{name}/{}", e.name));
+            if e.is_dir() {
+                todo.push((p, n, e.mtime));
+            } else if e.is_file() {
+                z.file(c, addr, &p, &n, (e.size, e.mtime)).await?;
+            }
+        }
+    }
+    if !z.left_out.is_empty() {
+        let text = z.left_out.join("\r\n") + "\r\n";
+        let mut e = z.begin(LEFT_OUT, text.len() as u64, 0).await?;
+        e.size = text.len() as u64;
+        e.crc = crc32fast::hash(text.as_bytes());
+        z.send(text.into_bytes()).await?;
+        z.end(e, false).await?;
+    }
+    z.finish().await
+}
+
+/// The zip of the PS4 folder `path`, its files under `name/`.
+pub fn stream(
+    c: Arc<Client>,
+    addr: String,
+    path: String,
+    name: String,
+) -> impl futures_util::Stream<Item = Piece> {
+    let (to, from) = tokio::sync::mpsc::channel(4);
+    tokio::spawn(async move {
+        let mut z = Zip {
+            to: to.clone(),
+            at: 0,
+            list: Vec::new(),
+            left_out: Vec::new(),
+            count: 0,
+        };
+        if let Err(Stop::Broken(why)) = make(&mut z, &c, &addr, &path, &name).await {
+            ps4upload_core::clog!(Warn, "files", "download of {path} stopped: {why}");
+            let _ = to.send(Err(std::io::Error::other(why))).await;
+        }
+    });
+    futures_util::stream::unfold(from, |mut from| async move {
+        from.recv().await.map(|p| (p, from))
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_zips_dates() {
+        // 2024-02-29 13:45:58 UTC.
+        let (d, t) = dos_time(1_709_214_358);
+        assert_eq!((d >> 9, d >> 5 & 15, d & 31), (2024 - 1980, 2, 29));
+        assert_eq!((t >> 11, t >> 5 & 63, t & 31), (13, 45, 29));
+        assert_eq!(dos_time(0), (33, 0));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_folder_comes_as_a_zip() {
+        use futures_util::StreamExt;
+        use std::io::Read;
+        let node = ps4upload_ava1::test_node::TestNode::start().await;
+        let big: Vec<u8> = (0..700_000u32).map(|i| (i % 251) as u8).collect();
+        node.put("/data/Game/eboot.bin", big.clone());
+        node.put("/data/Game/sce_sys/param.sfo", b"sfo".to_vec());
+        node.put("/data/Game/empty.txt", Vec::new());
+        let pieces: Vec<Piece> = stream(
+            node.client.clone(),
+            node.console(),
+            "/data/Game".into(),
+            "Game".into(),
+        )
+        .collect()
+        .await;
+        let bytes: Vec<u8> = pieces.into_iter().flat_map(|p| p.unwrap()).collect();
+        let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+        let mut names: Vec<String> = zip.file_names().map(|n| n.unwrap().into_owned()).collect();
+        names.sort();
+        assert_eq!(
+            names,
+            [
+                "Game/",
+                "Game/eboot.bin",
+                "Game/empty.txt",
+                "Game/sce_sys/",
+                "Game/sce_sys/param.sfo"
+            ]
+        );
+        for (name, want) in [
+            ("Game/eboot.bin", &big[..]),
+            ("Game/sce_sys/param.sfo", b"sfo"),
+            ("Game/empty.txt", b""),
+        ] {
+            let mut got = Vec::new();
+            // The reader checks the checksum too.
+            let mut f = zip.by_name(name).unwrap();
+            f.read_to_end(&mut got).unwrap();
+            assert!(got == want, "{name}");
+        }
+    }
+}

@@ -2400,6 +2400,7 @@ dependencies = [
  "axum",
  "base64 0.23.1",
  "crab_nat",
+ "crc32fast",
  "ctr",
  "dimpl",
  "dirs",

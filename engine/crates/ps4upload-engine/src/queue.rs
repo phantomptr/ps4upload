@@ -18,8 +18,11 @@
 //!   every item in it. Nothing here sends the helper or wakes a PS4.
 //! - An item that was running when the engine stopped comes back `interrupted`, never restarted:
 //!   `resume` is the only way it runs again. An upload resumes from what the PS4 already holds
-//!   (it keeps its upload job's id); an install starts again.
-//! - A failed item is not retried by itself. An install of a package the PS4 already has ends
+//!   (it keeps its upload job's id); an install starts again. An install the PS4 already had in
+//!   hand is only followed again: it goes on there by itself.
+//! - A failed item is not retried by itself, but for an upload whose PS4 stopped answering: it
+//!   goes back to the head of the line, which waits for the PS4 (three times with nothing new
+//!   landing, then it has failed). An install of a package the PS4 already has ends
 //!   `failed` with `code` `already_installed` and its `title_id`; `resume` with
 //!   `{"reinstall": true}` uninstalls that title first, then installs again.
 
@@ -156,8 +159,39 @@ pub struct Item {
     pub needs_password: bool,
     #[serde(skip)]
     password: Option<String>,
+    /// The PS4 has this install in hand (`job`) from before the engine started again: it is
+    /// followed, never started.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    attach: bool,
     #[serde(skip)]
     intent: Option<Intent>,
+    /// How often its upload went back on the line because its PS4 stopped answering, and the
+    /// bytes the PS4 held the last time.
+    #[serde(skip)]
+    came_back: (u8, u64),
+}
+
+impl Item {
+    /// Whether an upload that ended with `code` waits for its PS4 to answer again.
+    fn comes_back(&mut self, code: Option<&str>) -> bool {
+        if self.kind == Kind::Install || !code.is_some_and(crate::transfers::went_away) {
+            return false;
+        }
+        let had = self
+            .progress
+            .as_ref()
+            .and_then(|p| p["bytes_done"].as_u64())
+            .unwrap_or(0);
+        if had > self.came_back.1 {
+            self.came_back = (0, had);
+        }
+        // One that never sent a byte is for the person.
+        if had == 0 || self.came_back.0 >= 3 {
+            return false;
+        }
+        self.came_back.0 += 1;
+        true
+    }
 }
 
 /// Why a PS4's next item has not started.
@@ -408,7 +442,13 @@ fn after_restart(book: &mut Book) -> bool {
         if i.kind != Kind::Install && i.job.take().is_some() {
             changed = true;
         }
-        if i.status == Status::Running {
+        let in_hand =
+            i.kind == Kind::Install && i.job.is_some() && i.phase.as_deref() == Some("installing");
+        if i.status == Status::Running && in_hand {
+            i.status = Status::Queued;
+            i.attach = true;
+            changed = true;
+        } else if i.status == Status::Running {
             i.status = Status::Interrupted;
             i.code = Some("interrupted".into());
             i.error = Some(if i.kind == Kind::Install {
@@ -721,10 +761,15 @@ impl Queue {
                 let i = &mut book.items[at];
                 i.status = if end.status == Status::Cancelled && intent == Some(Intent::Pause) {
                     Status::Paused
+                } else if end.status == Status::Failed
+                    && intent.is_none()
+                    && i.comes_back(end.code.as_deref())
+                {
+                    Status::Queued
                 } else {
                     end.status
                 };
-                i.finished_at_ms = Some(now_ms());
+                i.finished_at_ms = (i.status != Status::Queued).then(now_ms);
                 i.error = end.error;
                 i.code = end.code;
                 if end.ps4_code.is_some() {
@@ -810,6 +855,10 @@ impl Queue {
                 t.to_string()
             }
         };
+        if let Some(t) = self.transfers.get() {
+            // This queue keeps it over a restart, and tries it again.
+            t.runs_for_the_queue(&transfer);
+        }
         self.set(&item.id, |i| i.job = Some(transfer.clone()));
         self.save().await;
         let mut stop_sent = false;
@@ -925,6 +974,12 @@ impl Queue {
     }
 
     async fn run_install(self: &Arc<Self>, item: &Item) -> End {
+        if let Some(task) = item.job.clone().filter(|_| item.attach) {
+            let end = self.follow_install(item, &task).await;
+            // Run again, it starts again.
+            self.set(&item.id, |i| i.attach = false);
+            return end;
+        }
         if let Some(title) = item.uninstall_first.clone() {
             // What cannot be installed is no reason to lose the game that is there.
             if let Err(mut end) = self.can_install(item).await {
@@ -1028,10 +1083,15 @@ impl Queue {
             }
         });
         self.save().await;
+        self.follow_install(item, &task).await
+    }
+
+    /// Follows the PS4's install `task` to its end.
+    async fn follow_install(&self, item: &Item, task: &str) -> End {
         let path = format!(
             "/api/ps4/install/status?addr={}&task={}",
             crate::mcp::encode_component(&item.addr),
-            crate::mcp::encode_component(&task)
+            crate::mcp::encode_component(task)
         );
         let mut failures = 0u32;
         loop {
@@ -1467,7 +1527,9 @@ pub async fn add(State(st): State<AppState>, Json(b): Json<AddBody>) -> Response
         progress: None,
         needs_password: password.is_some(),
         password,
+        attach: false,
         intent: None,
+        came_back: (0, 0),
     };
     let view = {
         let mut book = q.book();
@@ -1765,8 +1827,27 @@ mod tests {
             progress: None,
             needs_password: false,
             password: None,
+            attach: false,
             intent: None,
+            came_back: (0, 0),
         }
+    }
+
+    #[test]
+    fn an_upload_whose_ps4_went_away_waits_for_it_a_few_times() {
+        let mut i = item("a", "x", Status::Running);
+        // Never a byte: the helper was not running, which is for the person.
+        assert!(!i.comes_back(Some("helper_not_running")));
+        i.progress = Some(json!({ "bytes_done": 5 }));
+        assert!(!i.comes_back(Some("no_room")));
+        for _ in 0..3 {
+            assert!(i.comes_back(Some("unreachable")));
+        }
+        assert!(!i.comes_back(Some("unreachable")), "nothing new landed");
+        i.progress = Some(json!({ "bytes_done": 6 }));
+        assert!(i.comes_back(Some("helper_not_running")));
+        i.kind = Kind::Install;
+        assert!(!i.comes_back(Some("unreachable")));
     }
 
     fn ids(book: &Book) -> Vec<&str> {
@@ -1811,6 +1892,22 @@ mod tests {
         assert_eq!(book.items[0].code.as_deref(), Some("interrupted"));
         assert_eq!(book.items[1].status, Status::Queued);
         assert!(!after_restart(&mut book));
+
+        // An install the PS4 has in hand is followed again; one it was not given yet is not.
+        for (phase, want) in [
+            ("installing", Status::Queued),
+            ("starting", Status::Interrupted),
+        ] {
+            let mut i = item("i", "x", Status::Running);
+            i.kind = Kind::Install;
+            i.job = Some("7".into());
+            i.phase = Some(phase.into());
+            book.items = vec![i];
+            assert!(after_restart(&mut book));
+            assert_eq!(book.items[0].status, want, "{phase}");
+            assert_eq!(book.items[0].attach, want == Status::Queued);
+            assert_eq!(book.items[0].job.as_deref(), Some("7"));
+        }
     }
 
     #[test]

@@ -93,6 +93,15 @@ fn job(id: &str) -> Option<Arc<Job>> {
         .cloned()
 }
 
+/// Whether any copy runs now.
+pub fn any_running() -> bool {
+    jobs()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .values()
+        .any(|j| j.ended.lock().unwrap_or_else(|e| e.into_inner()).is_none())
+}
+
 fn view_of(j: &Job) -> View {
     let mut v = j.view.lock().unwrap_or_else(|e| e.into_inner()).clone();
     v.bytes_done = j.done.load(Ordering::Relaxed);

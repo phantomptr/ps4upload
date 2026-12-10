@@ -149,6 +149,9 @@ interface DeleteJob {
   total: number;
 }
 
+/** What a download is saved as: a folder comes as a zip. */
+const downloadName = (e: FsEntry) => (e.kind === "dir" ? `${e.name}.zip` : e.name);
+
 interface DownloadState {
   name: string;
   path: string;
@@ -565,18 +568,19 @@ function Browser({ addr }: { addr: string }) {
 
   const saveFile = async (entry: FsEntry) => {
     const src = join(path, entry.name);
+    const entrySize = entry.kind === "file" ? entry.size : 0;
     let dest: string | null;
     try {
-      dest = await pickSavePath(entry.name, tr("download_save_as"));
+      dest = await pickSavePath(downloadName(entry), tr("download_save_as"));
     } catch (e) {
       setNotice({ tone: "bad", text: withDetails(tr, "dialog_failed", e) });
       return;
     }
     if (!dest) return;
     logAction(`download: ${src}`);
-    setDownload({ name: entry.name, path: dest, done: 0, total: entry.size, finished: false });
+    setDownload({ name: entry.name, path: dest, done: 0, total: entrySize, finished: false });
     const { start, update, finish } = useActivity.getState();
-    const act = start("download", entry.name, { addr, detail: dest, totalBytes: entry.size });
+    const act = start("download", entry.name, { addr, detail: dest, totalBytes: entrySize });
     const abort = new AbortController();
     setStopper(act, () => abort.abort());
     let shown = 0;
@@ -590,7 +594,7 @@ function Browser({ addr }: { addr: string }) {
           const now = Date.now();
           if (now - shown >= 1000) {
             shown = now;
-            update(act, { bytes: done, totalBytes: total || entry.size });
+            update(act, { bytes: done, totalBytes: total || entrySize });
           }
         },
         abort.signal,
@@ -784,7 +788,7 @@ function Browser({ addr }: { addr: string }) {
   const browserDownload = (e: FsEntry) => {
     const a = document.createElement("a");
     a.href = downloadUrl(addr, join(path, e.name));
-    a.download = e.name;
+    a.download = downloadName(e);
     a.click();
   };
 
@@ -851,7 +855,8 @@ function Browser({ addr }: { addr: string }) {
     ...(onlyOne && onlyOne.kind !== "file"
       ? [{ label: tr("files_open"), icon: FolderOpen, onClick: () => openEntry(onlyOne) }]
       : []),
-    ...(onlyOne && onlyOne.kind !== "dir"
+    // A folder comes as a zip.
+    ...(onlyOne
       ? [
           {
             label: tr("download"),
@@ -888,13 +893,12 @@ function Browser({ addr }: { addr: string }) {
     const full = join(path, e.name);
     const items: OverflowMenuItem[] = [];
     if (e.kind !== "file") items.push({ label: tr("files_open"), icon: <FolderOpen className={menuIcon} />, onSelect: () => openEntry(e) });
-    if (e.kind !== "dir")
-      items.push({
-        label: tr("download"),
-        icon: <Download className={menuIcon} />,
-        onSelect: () => (desktop ? void saveFile(e) : browserDownload(e)),
-        disabled: desktop && !!download && !download.finished,
-      });
+    items.push({
+      label: tr("download"),
+      icon: <Download className={menuIcon} />,
+      onSelect: () => (desktop ? void saveFile(e) : browserDownload(e)),
+      disabled: desktop && !!download && !download.finished,
+    });
     if (e.kind === "file" && isPayloadName(e.name))
       items.push({ label: tr("files_run"), icon: <Rocket className={menuIcon} />, onSelect: () => void askRun(e) });
     if (e.kind === "file" && /\.zip$/i.test(e.name))

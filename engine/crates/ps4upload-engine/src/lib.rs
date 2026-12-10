@@ -56,6 +56,7 @@ pub(crate) mod ffmpeg_tool;
 pub mod file_tools;
 pub mod find_helper;
 pub mod folder_sizes;
+mod folder_zip;
 pub mod fpkg;
 pub mod frame_decode;
 pub mod ftp_fetch;
@@ -81,6 +82,7 @@ mod join_room;
 mod join_route;
 mod join_test_guest;
 mod join_voice;
+pub mod keep_awake;
 pub mod library;
 pub mod link;
 pub mod local_fs;
@@ -130,6 +132,7 @@ pub mod schedules;
 pub mod search;
 pub mod settings_store;
 mod share;
+pub mod shared_consoles;
 pub mod sources;
 mod support_api;
 mod together_guard;
@@ -259,20 +262,29 @@ impl AppState {
         let minion = Arc::new(minion::Minion::load(data_dir.as_deref()));
         AppState {
             minion,
-            client,
             discover: None,
             lifecycle: Arc::new(Lifecycle::default()),
             helper_elf: helper_elf_path(),
             transfers: Arc::new(match &data_dir {
-                Some(d) => transfers::Transfers::default()
-                    .with_settings_file(d.join(transfers::SETTINGS_FILE)),
+                Some(d) => {
+                    let t = transfers::Transfers::default()
+                        .with_settings_file(d.join(transfers::SETTINGS_FILE));
+                    match &client {
+                        Some(c) => t.with_kept_file(d.join(transfers::KEPT_FILE), c),
+                        None => t,
+                    }
+                }
                 None => transfers::Transfers::default(),
             }),
             experimental,
             data_dir,
+            client,
             report_dir: None,
             games: Arc::default(),
-            pkg_host: Arc::default(),
+            pkg_host: Arc::new(match &data_dir_for_queue {
+                Some(d) => pkg_host::PkgHost::with_file(d.join(pkg_host::FILE)),
+                None => pkg_host::PkgHost::default(),
+            }),
             library: Arc::default(),
             rp: Arc::default(),
             sending: Arc::default(),
@@ -432,6 +444,10 @@ pub fn router(state: AppState) -> Router {
         .route("/api/update/check", get(update::check))
         .route("/api/logs/recent", get(api::logs_recent))
         .route("/api/consoles/discover", get(discover))
+        .route(
+            "/api/consoles/shared",
+            get(shared_consoles::get).put(shared_consoles::put),
+        )
         .route("/api/ps4/status", get(ps4_status))
         .route("/api/ps4/shutdown", post(ps4_shutdown))
         .route("/api/ps4/remove-helper", post(remove_helper::remove))
@@ -1075,8 +1091,16 @@ pub async fn serve_with(
     // The engine's own timers: automatic save backups.
     state.saves_auto.start(state.clone());
     state.schedules.start(state.clone());
+    // Uploads that have not ended are kept on the disk, and go on when their PS4 is back.
+    state
+        .transfers
+        .tend(Arc::new(|a| Box::pin(queue::helper_answers(a))));
     // The event feed's watcher: transfers, the queue and folder scans (events.rs).
     events::start_watcher(state.clone());
+    // Installs an earlier engine was in the middle of go on.
+    state.pkg_host.go_on().await;
+    install_runs::go_on(&state);
+    keep_awake::start(state.clone());
     let minion = state.minion.clone();
     if let Ok(a) = listener.local_addr() {
         minion.set_main_addr(a);

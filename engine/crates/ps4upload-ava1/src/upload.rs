@@ -650,7 +650,11 @@ mod tests {
             upload_over_an_outage(Duration::from_secs(2), Some(Duration::from_millis(200))).await;
         let reason = r.unwrap_err().reason;
         assert!(
-            [crate::client::HELPER_NOT_RUNNING, crate::client::UNREACHABLE].contains(&reason),
+            [
+                crate::client::HELPER_NOT_RUNNING,
+                crate::client::UNREACHABLE
+            ]
+            .contains(&reason),
             "{reason}"
         );
         assert_eq!(node.file("/data/big.bin"), None);

@@ -1,0 +1,150 @@
+//! The list of saved PS4s, kept in the engine so that every app and browser that uses this
+//! engine shows the same one (a server's web UI otherwise started empty in each browser).
+//! `GET /api/consoles/shared` and `PUT /api/consoles/shared`.
+//!
+//! The list has a revision. A save names the one it was made from and is refused (409) when
+//! someone else saved since: the app then reads it again, merges and saves. Kept in
+//! `<data dir>/shared-consoles.json`.
+
+use std::path::Path;
+use std::sync::Mutex;
+
+use axum::extract::State;
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+use axum::Json;
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+
+use crate::{api_err, AppState};
+
+pub const FILE: &str = "shared-consoles.json";
+/// PS4s in the list, and characters in a name or an address, at most.
+const MAX_CONSOLES: usize = 100;
+const MAX_TEXT: usize = 255;
+
+/// A saved PS4.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SavedConsole {
+    /// Its address.
+    pub addr: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+struct Doc {
+    /// 0: never saved.
+    rev: u64,
+    consoles: Vec<SavedConsole>,
+}
+
+/// One read or save at a time.
+static TURN: Mutex<()> = Mutex::new(());
+
+fn read(dir: &Path) -> std::io::Result<Doc> {
+    match std::fs::read(dir.join(FILE)) {
+        Ok(b) => Ok(serde_json::from_slice(&b).unwrap_or_default()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Doc::default()),
+        Err(e) => Err(e),
+    }
+}
+
+/// Saves `consoles` made from `base_rev`: the new revision, or `None` when someone else saved
+/// since.
+fn save(dir: &Path, base_rev: u64, consoles: Vec<SavedConsole>) -> std::io::Result<Option<u64>> {
+    let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
+    if read(dir)?.rev != base_rev {
+        return Ok(None);
+    }
+    let doc = Doc {
+        rev: base_rev + 1,
+        consoles,
+    };
+    let bytes = serde_json::to_vec_pretty(&doc)?;
+    crate::settings_store::write_atomic(&dir.join(FILE), &bytes)?;
+    Ok(Some(doc.rev))
+}
+
+fn no_folder() -> Response {
+    api_err(
+        StatusCode::SERVICE_UNAVAILABLE,
+        "internal",
+        "the engine has no data folder to keep the list in",
+    )
+}
+
+fn failed(e: std::io::Error) -> Response {
+    api_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", e.to_string())
+}
+
+/// `GET /api/consoles/shared` → `{rev, consoles:[{addr, name?}]}`; `rev` 0 when never saved.
+pub async fn get(State(st): State<AppState>) -> Response {
+    let Some(dir) = st.data_dir else {
+        return no_folder();
+    };
+    match tokio::task::spawn_blocking(move || read(&dir)).await {
+        Ok(Ok(doc)) => Json(doc).into_response(),
+        Ok(Err(e)) => failed(e),
+        Err(e) => failed(std::io::Error::other(e)),
+    }
+}
+
+#[derive(Deserialize)]
+pub struct PutBody {
+    /// The revision this list was made from.
+    pub base_rev: u64,
+    pub consoles: Vec<SavedConsole>,
+}
+
+/// `PUT /api/consoles/shared {base_rev, consoles}` → `{rev}`. Someone else saved since
+/// `base_rev`: 409 `changed`.
+pub async fn put(State(st): State<AppState>, Json(b): Json<PutBody>) -> Response {
+    let Some(dir) = st.data_dir else {
+        return no_folder();
+    };
+    let long = |t: &str| t.chars().count() > MAX_TEXT;
+    if b.consoles.len() > MAX_CONSOLES
+        || b.consoles.iter().any(|c| {
+            c.addr.trim().is_empty() || long(&c.addr) || c.name.as_deref().is_some_and(long)
+        })
+    {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            format!("a list of up to {MAX_CONSOLES} PS4s, each with an address"),
+        );
+    }
+    match tokio::task::spawn_blocking(move || save(&dir, b.base_rev, b.consoles)).await {
+        Ok(Ok(Some(rev))) => Json(json!({ "rev": rev })).into_response(),
+        Ok(Ok(None)) => api_err(
+            StatusCode::CONFLICT,
+            "changed",
+            "the list was saved by someone else meanwhile: read it again",
+        ),
+        Ok(Err(e)) => failed(e),
+        Err(e) => failed(std::io::Error::other(e)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_save_made_from_an_old_list_is_refused() {
+        let dir = std::env::temp_dir().join(format!("ps4u-shared-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let one = vec![SavedConsole {
+            addr: "192.168.1.5".into(),
+            name: Some("Living room".into()),
+        }];
+        assert_eq!(read(&dir).unwrap(), Doc::default());
+        assert_eq!(save(&dir, 0, one.clone()).unwrap(), Some(1));
+        assert_eq!(save(&dir, 0, Vec::new()).unwrap(), None);
+        let kept = read(&dir).unwrap();
+        assert_eq!((kept.rev, &kept.consoles), (1, &one));
+        assert_eq!(save(&dir, 1, Vec::new()).unwrap(), Some(2));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

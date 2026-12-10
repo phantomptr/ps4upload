@@ -275,6 +275,15 @@ impl AutoBackup {
         self.is_running(&host_key(addr))
     }
 
+    /// Whether a pass runs now for any PS4.
+    pub fn any_running(&self) -> bool {
+        !self
+            .running
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .is_empty()
+    }
+
     /// How this PS4's last pass went.
     pub fn last_pass(&self, addr: &str) -> Option<Pass> {
         self.lock()
