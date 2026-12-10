@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import { Link, NavLink, Outlet, useLocation } from "react-router";
+import { useState, type KeyboardEvent, type ReactNode } from "react";
+import { Link, NavLink } from "react-router";
 import { ChevronDown, ChevronLeft, ChevronRight, EyeOff, LayoutGrid, Pin, PinOff } from "lucide-react";
 import { useTr } from "../state/lang";
 import { PickedFilesBar } from "../components/PickedFilesBar";
@@ -321,13 +321,8 @@ function PhoneNav() {
  * bar's buttons above the screen and the status line under it. On a phone: a bar with the
  * app's name and the console tabs on top, and a floating bar of screens at the bottom.
  */
-export default function AppShell() {
+export default function AppShell({ children }: { children: ReactNode }) {
   const anyRunning = useRunning().length > 0;
-  const { pathname } = useLocation();
-  const main = useRef<HTMLElement>(null);
-  useLayoutEffect(() => {
-    if (main.current) main.current.scrollTop = 0;
-  }, [pathname]);
   useTrayApply();
   useConsoleStatusPolling();
   useUpdateChecks();
@@ -337,11 +332,11 @@ export default function AppShell() {
     return (
       <div className="flex h-full flex-col" data-tv-frame>
         <SkipNav />
-        <main id="main" tabIndex={-1} data-scroll-root className="min-w-0 flex-1 overflow-y-auto safe-top">
+        <main id="main" tabIndex={-1} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden safe-top outline-none">
           <div className="px-4 pt-4 sm:px-10">
             <TvHomeButton />
           </div>
-          <Outlet />
+          {children}
         </main>
         <Toaster />
         <LiveAnnouncer />
@@ -358,19 +353,9 @@ export default function AppShell() {
           <DesktopTopRow />
           <ShellBanners />
           <TvModeReturnBar />
-          <main
-            ref={main}
-            id="main"
-            tabIndex={-1}
-            data-scroll-root
-            className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden outline-none [overscroll-behavior:contain]"
-            style={{ paddingBottom: "var(--float-bottom)" }}
-          >
-            {/* The entrance animation's transform stays off <main>: on the scroller it would make
-                every fixed menu and dialog inside a screen place itself against <main>. */}
-            <div className="anim-screen">
-              <Outlet />
-            </div>
+          {/* Each screen is its own scroll area inside (layout/KeptScreens). */}
+          <main id="main" tabIndex={-1} className="flex min-h-0 flex-1 flex-col overflow-hidden outline-none">
+            {children}
           </main>
         </div>
       </div>

@@ -1,105 +1,214 @@
-import type { ReactNode } from "react";
-import { Navigate, Route, Routes, useLocation, useParams } from "react-router";
-import { RootErrorBoundary, SectionErrorBoundary } from "./components/ErrorBoundary";
+import { Activity, useEffect, useRef, useState } from "react";
+import { Navigate, Route, Routes, useLocation, useNavigate, useParams, type Location } from "react-router";
+import { RootErrorBoundary } from "./components/ErrorBoundary";
 import AppShell from "./layout/AppShell";
-import About from "./screens/About";
-import ActivityLogs from "./screens/ActivityLogs";
-import Notifications from "./screens/Notifications";
-import Connection from "./screens/Connection";
-import BugReport from "./screens/BugReport";
-import Changelog from "./screens/Changelog";
-import GameHub from "./screens/GameHub";
-import GamesScreen from "./screens/GamesScreen";
-import Home from "./screens/Home";
-import Hardware from "./screens/Hardware";
-import Install from "./screens/Install";
-import RemotePlay from "./screens/RemotePlay";
-import MakePackage from "./screens/MakePackage";
-import Saves from "./screens/Saves";
-import Search from "./screens/Search";
-import Captures from "./screens/Captures";
-import Cheats from "./screens/Cheats";
-import Cleanup from "./screens/Cleanup";
-import Files from "./screens/Files";
-import DiskUsage from "./screens/DiskUsage";
-import FAQ from "./screens/FAQ";
-import FirstRun from "./screens/FirstRun";
-import McpApi from "./screens/McpApi";
-import More from "./screens/More";
-import Payloads from "./screens/Payloads";
-import Processes from "./screens/Processes";
-import Settings from "./screens/Settings";
-import Sources from "./screens/Sources";
-import Thanks from "./screens/Thanks";
-import Users from "./screens/Users";
-import TvHome from "./screens/Tv";
+import { KeptScreens, keepRecent } from "./layout/KeptScreens";
+import { lazyWithReload } from "./lib/lazyWithReload";
+import { recallRoute, rememberRoute, staysOnConsoleSwitch } from "./lib/consoleRoutes";
 import { gamePageLink } from "./lib/gamesTab";
 import { useConsolesStore } from "./state/consoles";
-import { useTvMode } from "./state/tvMode";
+import { ConsoleScope } from "./state/consoleScope";
+import { isTvRoute, useTvMode } from "./state/tvMode";
+
+/*
+ * Code splitting: Home, where returning users land, is in the first download. Every other screen
+ * is its own file, fetched the first time it is opened (and reloaded once if an update took the
+ * old file away: lib/lazyWithReload).
+ */
+import Home from "./screens/Home";
+
+const About = lazyWithReload(() => import("./screens/About"));
+const ActivityLogs = lazyWithReload(() => import("./screens/ActivityLogs"));
+const Notifications = lazyWithReload(() => import("./screens/Notifications"));
+const Connection = lazyWithReload(() => import("./screens/Connection"));
+const BugReport = lazyWithReload(() => import("./screens/BugReport"));
+const Changelog = lazyWithReload(() => import("./screens/Changelog"));
+const GameHub = lazyWithReload(() => import("./screens/GameHub"));
+const GamesScreen = lazyWithReload(() => import("./screens/GamesScreen"));
+const Hardware = lazyWithReload(() => import("./screens/Hardware"));
+const Install = lazyWithReload(() => import("./screens/Install"));
+const RemotePlay = lazyWithReload(() => import("./screens/RemotePlay"));
+const MakePackage = lazyWithReload(() => import("./screens/MakePackage"));
+const Saves = lazyWithReload(() => import("./screens/Saves"));
+const Search = lazyWithReload(() => import("./screens/Search"));
+const Captures = lazyWithReload(() => import("./screens/Captures"));
+const Cheats = lazyWithReload(() => import("./screens/Cheats"));
+const Cleanup = lazyWithReload(() => import("./screens/Cleanup"));
+const Files = lazyWithReload(() => import("./screens/Files"));
+const DiskUsage = lazyWithReload(() => import("./screens/DiskUsage"));
+const FAQ = lazyWithReload(() => import("./screens/FAQ"));
+const FirstRun = lazyWithReload(() => import("./screens/FirstRun"));
+const McpApi = lazyWithReload(() => import("./screens/McpApi"));
+const More = lazyWithReload(() => import("./screens/More"));
+const Payloads = lazyWithReload(() => import("./screens/Payloads"));
+const Processes = lazyWithReload(() => import("./screens/Processes"));
+const Settings = lazyWithReload(() => import("./screens/Settings"));
+const Sources = lazyWithReload(() => import("./screens/Sources"));
+const Thanks = lazyWithReload(() => import("./screens/Thanks"));
+const Users = lazyWithReload(() => import("./screens/Users"));
+const TvHome = lazyWithReload(() => import("./screens/Tv"));
+
+/** How many consoles keep their screens alive at once (the selected one included). */
+const KEPT_CONSOLES = 3;
+const NO_CONSOLE = "no-console";
+
+interface Tree {
+  key: string;
+  id: string;
+  location: Location;
+}
+
+/** Each PS4 keeps its own screen: the route is remembered for the console it was used with, and
+ *  switching to a console goes back to where it was left (across restarts too). Nothing moves
+ *  the first time a console is used here, or when its screen is the one already shown. Here,
+ *  above the per-console trees: inside one, the console never changes. */
+function useConsoleRouteMemory() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const addr = useConsolesStore((s) => s.selected) ?? "";
+  const lastAddr = useRef(addr);
+  const route = location.pathname + location.search;
+  // TV mode's screens are about the console picked there: a switch stays on them.
+  const tvScreen = useTvMode() && isTvRoute(location.pathname);
+  useEffect(() => {
+    const before = lastAddr.current;
+    if (addr !== before) {
+      lastAddr.current = addr;
+      // A switch from one console to another (not the first console added).
+      if (before && addr && !staysOnConsoleSwitch(route) && !tvScreen) {
+        const back = recallRoute(addr);
+        if (back && back !== route) {
+          navigate(back);
+          return; // the new route is remembered when it lands
+        }
+      }
+    }
+    if (addr && !tvScreen) rememberRoute(addr, route);
+  }, [addr, route, navigate, tvScreen]);
+}
 
 export default function App() {
   return (
     <RootErrorBoundary>
-      <Routes>
-        <Route element={<AppShell />}>
-          <Route path="/home" element={<Screen path="/home"><Home /></Screen>} />
-          <Route path="/connection" element={<Screen path="/connection"><Connection /></Screen>} />
-          <Route path="/files" element={<Screen path="/files"><Files /></Screen>} />
-          <Route path="/search" element={<Screen path="/search"><Search /></Screen>} />
-          <Route path="/transfers" element={<Screen path="/transfers"><ActivityLogs /></Screen>} />
-          <Route path="/activity" element={<Screen path="/activity"><ActivityLogs /></Screen>} />
-          <Route path="/notifications" element={<Screen path="/notifications"><Notifications /></Screen>} />
-          <Route path="/upload" element={<Navigate to="/transfers" replace />} />
-          {/* Collection and Library are tabs of Games, and a game's page is under it; Make package
-              is the Workshop. The old addresses still open them (saved links, old pins). */}
-          <Route path="/collection" element={<MovedTo to="/games" tab="collection" />} />
-          <Route path="/collection/:titleId" element={<ToGamePage />} />
-          <Route path="/library" element={<MovedTo to="/games" tab="library" />} />
-          <Route path="/workshop" element={<Screen path="/workshop"><MakePackage /></Screen>} />
-          <Route path="/make-package" element={<MovedTo to="/workshop" />} />
-          <Route path="/install" element={<Screen path="/install"><Install /></Screen>} />
-          <Route path="/games" element={<Screen path="/games"><GamesScreen /></Screen>} />
-          <Route path="/games/:titleId" element={<Screen path="/games/:titleId"><GameHub /></Screen>} />
-          <Route path="/play" element={<Screen path="/play"><RemotePlay /></Screen>} />
-          {/* Go live is a panel of Play now; old links and the palette still land on it. */}
-          <Route path="/go-live" element={<Navigate to="/play?panel=go-live" replace />} />
-          <Route path="/saves" element={<Screen path="/saves"><Saves /></Screen>} />
-          <Route path="/captures" element={<Screen path="/captures"><Captures /></Screen>} />
-          <Route path="/disk-usage" element={<Screen path="/disk-usage"><DiskUsage /></Screen>} />
-          <Route path="/cleanup" element={<Screen path="/cleanup"><Cleanup /></Screen>} />
-          <Route path="/cheats" element={<Screen path="/cheats"><Cheats /></Screen>} />
-          <Route path="/payloads" element={<Screen path="/payloads"><Payloads /></Screen>} />
-          <Route path="/hardware" element={<Screen path="/hardware"><Hardware /></Screen>} />
-          <Route path="/processes" element={<Screen path="/processes"><Processes /></Screen>} />
-          <Route path="/users" element={<Screen path="/users"><Users /></Screen>} />
-          <Route path="/logs" element={<Screen path="/logs"><ActivityLogs /></Screen>} />
-          <Route path="/bug-report" element={<Screen path="/bug-report"><BugReport /></Screen>} />
-          <Route path="/settings" element={<Screen path="/settings"><Settings /></Screen>} />
-          <Route path="/mcp-api" element={<Screen path="/mcp-api"><McpApi /></Screen>} />
-          <Route path="/more" element={<Screen path="/more"><More /></Screen>} />
-          <Route path="/about" element={<Screen path="/about"><About /></Screen>} />
-          <Route path="/faq" element={<Screen path="/faq"><FAQ /></Screen>} />
-          <Route path="/changelog" element={<Screen path="/changelog"><Changelog /></Screen>} />
-          <Route path="/whats-new" element={<Navigate to="/changelog" replace />} />
-          <Route path="/thanks" element={<Screen path="/thanks"><Thanks /></Screen>} />
-          <Route path="/first-run" element={<Screen path="/first-run"><FirstRun /></Screen>} />
-          <Route path="/sources" element={<Screen path="/sources"><Sources /></Screen>} />
-          <Route path="/tv" element={<Screen path="/tv"><TvHome /></Screen>} />
-          <Route path="*" element={<StartScreen />} />
-        </Route>
-      </Routes>
+      <AppShell>
+        <ConsoleTrees />
+      </AppShell>
     </RootErrorBoundary>
   );
 }
 
-/** One screen, behind its own error boundary: a crash in it shows a message with Try again in its
- *  place, and the sidebar and the other screens keep working. Going to another address clears it. */
-function Screen({ path, children }: { path: string; children: ReactNode }) {
-  const { pathname } = useLocation();
+/**
+ * Screen state is per console, and nothing from one PS4 should ever show against another. Each
+ * console picked gets its own tree of screens. Only the picked console's tree is on show; the
+ * others (the last few) stay mounted but hidden, so going to another console and back loses
+ * nothing typed, opened or loaded. A hidden tree runs no effects (no timers, no requests), reads
+ * its own console (ConsoleScope) and keeps the address it was last on, so a reply that arrives
+ * late lands on the tree of the console that asked. Transfers and installs are unaffected: they
+ * live in stores outside the screens.
+ */
+function ConsoleTrees() {
+  useConsoleRouteMemory();
+  const selected = useConsolesStore((s) => s.selected);
+  const saved = useConsolesStore((s) => s.consoles);
+  const here = selected || NO_CONSOLE;
+  const location = useLocation();
+  // `key` is the console a tree is for; `id` names the tree itself (React's key), so the tree
+  // used before any PS4 was added becomes the first PS4's: the setup steps adding it stay on show.
+  const [kept, setKept] = useState<Tree[]>(() => [{ key: here, id: here, location }]);
+  const [lastHere, setLastHere] = useState(here);
+  if (here !== lastHere) {
+    // During render, so the tree is handed over before anything would remount it.
+    setLastHere(here);
+    setKept((prev) => {
+      const found = prev.find((t) => t.key === here);
+      const blank = lastHere === NO_CONSOLE ? prev.find((t) => t.key === NO_CONSOLE) : undefined;
+      const tree = found ?? (blank ? { ...blank, key: here } : { key: here, id: here, location });
+      return keepRecent(
+        prev.filter((t) => t !== blank),
+        { ...tree, location },
+        KEPT_CONSOLES,
+      );
+    });
+  }
+  useEffect(() => {
+    setKept((prev) => prev.map((t) => (t.key === here ? { ...t, location } : t)));
+  }, [here, location]);
+  const trees = kept.some((k) => k.key === here) ? kept : [...kept, { key: here, id: here, location }];
   return (
-    <SectionErrorBoundary logName={`screen ${path}`} resetKey={pathname}>
-      {children}
-    </SectionErrorBoundary>
+    <>
+      {[...trees]
+        .sort((a, b) => a.id.localeCompare(b.id))
+        .map(({ key, id, location: last }) => {
+          const active = key === here;
+          const addr = key === NO_CONSOLE ? "" : key;
+          // A console removed since: its hidden screens go with it.
+          if (!active && addr && !saved.some((c) => c.addr === addr)) return null;
+          return (
+            <Activity key={id} mode={active ? "visible" : "hidden"}>
+              <ConsoleScope addr={addr}>
+                {/* Always given a location, so the tree keeps one shape whether shown or hidden. */}
+                <AppRoutes location={active ? location : last} active={active} />
+              </ConsoleScope>
+            </Activity>
+          );
+        })}
+    </>
+  );
+}
+
+const SCREEN_CLASS =
+  "min-h-0 flex-1 overflow-y-auto overflow-x-hidden outline-none [overscroll-behavior:contain]";
+
+function AppRoutes({ location, active }: { location: Location; active: boolean }) {
+  return (
+    <Routes location={location}>
+      <Route element={<KeptScreens active={active} className={SCREEN_CLASS} />}>
+        <Route path="/home" element={<Home />} />
+        <Route path="/connection" element={<Connection />} />
+        <Route path="/files" element={<Files />} />
+        <Route path="/search" element={<Search />} />
+        <Route path="/transfers" element={<ActivityLogs />} />
+        <Route path="/activity" element={<ActivityLogs />} />
+        <Route path="/notifications" element={<Notifications />} />
+        <Route path="/upload" element={<Navigate to="/transfers" replace />} />
+        {/* Collection and Library are tabs of Games, and a game's page is under it; Make package
+            is the Workshop. The old addresses still open them (saved links, old pins). */}
+        <Route path="/collection" element={<MovedTo to="/games" tab="collection" />} />
+        <Route path="/collection/:titleId" element={<ToGamePage />} />
+        <Route path="/library" element={<MovedTo to="/games" tab="library" />} />
+        <Route path="/workshop" element={<MakePackage />} />
+        <Route path="/make-package" element={<MovedTo to="/workshop" />} />
+        <Route path="/install" element={<Install />} />
+        <Route path="/games" element={<GamesScreen />} />
+        <Route path="/games/:titleId" element={<GameHub />} />
+        <Route path="/play" element={<RemotePlay />} />
+        {/* Go live is a panel of Play now; old links and the palette still land on it. */}
+        <Route path="/go-live" element={<Navigate to="/play?panel=go-live" replace />} />
+        <Route path="/saves" element={<Saves />} />
+        <Route path="/captures" element={<Captures />} />
+        <Route path="/disk-usage" element={<DiskUsage />} />
+        <Route path="/cleanup" element={<Cleanup />} />
+        <Route path="/cheats" element={<Cheats />} />
+        <Route path="/payloads" element={<Payloads />} />
+        <Route path="/hardware" element={<Hardware />} />
+        <Route path="/processes" element={<Processes />} />
+        <Route path="/users" element={<Users />} />
+        <Route path="/logs" element={<ActivityLogs />} />
+        <Route path="/bug-report" element={<BugReport />} />
+        <Route path="/settings" element={<Settings />} />
+        <Route path="/mcp-api" element={<McpApi />} />
+        <Route path="/more" element={<More />} />
+        <Route path="/about" element={<About />} />
+        <Route path="/faq" element={<FAQ />} />
+        <Route path="/changelog" element={<Changelog />} />
+        <Route path="/whats-new" element={<Navigate to="/changelog" replace />} />
+        <Route path="/thanks" element={<Thanks />} />
+        <Route path="/first-run" element={<FirstRun />} />
+        <Route path="/sources" element={<Sources />} />
+        <Route path="/tv" element={<TvHome />} />
+        <Route path="*" element={<StartScreen />} />
+      </Route>
+    </Routes>
   );
 }
 

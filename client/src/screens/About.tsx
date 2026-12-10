@@ -9,7 +9,7 @@ import { openExternal } from "../lib/desktop";
 import { useEngineVersion } from "../lib/useEngineVersion";
 import { tempsText, useTemps } from "../lib/useTemps";
 import { DISCORD_URL, GITHUB_URL, SITE_URL, X_HANDLE, X_URL } from "../lib/support";
-import { useConsolesStore } from "../state/consoles";
+import { useSelectedConsole } from "../state/selectedConsole";
 import { useTr } from "../state/lang";
 
 const DISCORD = "Discord";
@@ -25,7 +25,7 @@ type HelperState =
 export default function About() {
   const tr = useTr();
   const engine = useEngineVersion(15000);
-  const selected = useConsolesStore((s) => s.consoles.find((c) => c.addr === s.selected));
+  const selected = useSelectedConsole();
   const addr = selected?.addr;
   const [helper, setHelper] = useState<HelperState>({ state: addr ? "checking" : "none" });
 

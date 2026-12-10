@@ -30,6 +30,13 @@ export default function FAQ() {
   const [params, setParams] = useSearchParams();
   const item = params.get("item");
   const [query, setQuery] = useState(() => params.get("q") ?? "");
+  // The screen stays alive while another is on show (layout/KeptScreens): a link to an answer
+  // that arrives later shows that answer, not what an old search left filtered.
+  const [linkedItem, setLinkedItem] = useState(item);
+  if (item !== linkedItem) {
+    setLinkedItem(item);
+    if (item) setQuery(params.get("q") ?? "");
+  }
   const topic = faqTopicFor(item, params.get("topic"));
   const searching = query.trim() !== "";
   const shown = useMemo(
