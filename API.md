@@ -465,7 +465,7 @@ limit itself); every other route here is the host's: this computer, or `PS4UPLOA
 | `POST /api/join/kick` `{addr, id\|player}` | Removes a guest or viewer (their token stops working). |
 | `POST /api/join/seat` `{addr, id\|player, to: "pass"\|"watch"\|"seat"}` | `pass`: the host passes the PS4's controller to this guest and watches; `watch`: back to watching (the host takes the controller back); `seat`: a viewer takes the controller when nobody has it. 409 `not_free` while another guest has it. |
 | `POST /api/join/viewer` `{addr, id, paused?, talk?, seat_ask?: false}` | Pauses or resumes a viewer, lets one talk, or says "not now" to their seat ask. |
-| `POST /api/join/room` `{addr, name?, visibility?: "private"\|"friends"\|"public", password?, viewers?, ...}` | Play Rooms settings; a public room is listed on the hub (never with an address). |
+| `POST /api/join/room` `{addr, name?, visibility?: "private"\|"friends"\|"public", password?, viewers?, region?, region_auto?, ...}` | Play Rooms settings; a public room is listed on the hub (never with an address). `region`: one of `na-west`, `na-east`, `central-am`, `south-am`, `eu-west`, `eu-east`, `middle-east`, `africa`, `asia-south`, `asia-east`, `asia-se`, `oceania`, or `hidden`; `""` or `"auto"`: not chosen. `region_auto`: the host's own region as the app worked it out (one of the regions, never `hidden`; `""` forgets it; anything else: 400), kept with the settings and shown back as `region_auto` in the room's views. The room's card says `region`, else `region_auto`, else `auto` (the hub then places the host by country alone). |
 | `POST /api/join/unblock` `{addr, ...}` | Unblocks someone the room blocked. |
 | `POST /api/join/ready` `{addr, ...}` | The ready check. |
 | `POST /api/join/playing` `{addr}` | The host plays again after the session ended: guests come back with their token. |
@@ -785,7 +785,7 @@ a 5 GB game installed in about 40 s; an installed package answers 0x80990088.
 | `GET /api/ps4/saves?addr=` | `{"titles":[{"user":"10c8cf6e","title_id","size","mtime","saves":[{"name","size","complete","mtime"}]}]}`; `mtime`: when it last changed (Unix seconds, left out when the PS4 does not say) |
 | `POST /api/ps4/saves/backup` `{"addr","title_id","dest"?}` | `{"ok":true,"title_id","folder","files","bytes"}`: every save of the title into `<dest or data folder/save-backups>/<title>/<YYYYMMDD-HHMMSS>/<user>/` plus `backup.json`. A half of a save the PS4 does not have leaves no file |
 
-| `POST /api/ps4/saves/restore` `{"addr","title_id","folder":"<a backup folder>"}` | `{"ok":true,"title_id","safety_backup","transfers":[ids],"users":[..],"skipped":[{"user","why"}]}`; a game running: 409 `game_running`; nothing that fits: 400 `nothing_to_restore`; a backup of another game (its `backup.json`, else the folder it is in, names the title): 400 `wrong_title` |
+| `POST /api/ps4/saves/restore` `{"addr","title_id","folder":"<a backup folder>"}` | `{"ok":true,"title_id","safety_backup","transfers":[ids],"users":[..],"skipped":[{"user","why"}]}`; a game running: 409 `game_running`; nothing that fits: 400 `nothing_to_restore`; a backup of another game (its `backup.json`, else the folder it is in, names the title): 400 `wrong_title`. Each save is its image, then its key, and the key is sent only once the image is on the PS4: an image that fails leaves the PS4's own save as it was and its key `failed` with `reason: "other_half"` (retry the image; the key then follows by itself; cancel the image and the key is cancelled). An image that arrived whose key then failed or was cancelled: the image the PS4 had before goes back from `safety_backup` as a new transfer, and the key's transfer ends `failed` with `reason: "undone"` (its `error` names that transfer; `POST /api/transfers/{id}/retry` on it: 409 `undone`). Not tested on a PS4 yet |
 
 Saves are `/user/home/<user>/savedata/<title>/sdimg_<name>` (the encrypted image) and
 `<name>.bin` (its key). A backup copies them as they are, read-only on the PS4; it goes back to the
@@ -806,7 +806,7 @@ an account: it loads for the same account. Not tried on a PS4 yet.
 | `GET /api/ps4/saves/usb?addr=` | `{"drives":[{"usb":"/mnt/usb0","titles":[{"account","folder","title_id","size","saves":[..]}]}]}` |
 | `POST /api/ps4/saves/usb/import` `{"addr","usb","account","folder","to_user"?}` | the restore's answer (read to a backup folder, then `saves/restore`; the folder goes again when nothing is restored); no user with that account and no `to_user`: 409 `no_matching_user` |
 | `POST /api/ps4/saves/usb/export` `{"addr","usb","title_id"}` | `{"ok":true,"folder","transfers":[ids],"skipped":[{"user","why"}]}` (a user without an account id is skipped) |
-| `POST /api/ps4/saves/copy-to` `{"addr","to","title_id"}` | the restore's answer on `to`; users matched by account id; none matched: 409 `no_matching_user` |
+| `POST /api/ps4/saves/copy-to` `{"addr","to","title_id"}` | the restore's answer on `to`; users matched by account id; none matched: 409 `no_matching_user`. The copy kept among the save backups (`<date-time>-from-<addr>`) holds `to`'s user folders, and its `backup.json` says `"console": to` and `"copied_from": addr` |
 
 ### Automatic save backups
 
@@ -886,9 +886,9 @@ on a PS4 yet.
 | Route | Answer |
 |---|---|
 | `POST /api/ps4/cleanup/scan` `{"addr"}` | the scan's status (as disk usage's), with its `id`; another walk on this PS4: 409 `busy` |
-| `GET /api/ps4/cleanup/scan/{id}` | the status; once done also `"items":[{"path","kind":"package"\|"partial"\|"empty_folder","size","mtime"}],"total_bytes"`. An `.ava-part` that an upload from this engine is still writing, waits to write or will resume into is not listed |
+| `GET /api/ps4/cleanup/scan/{id}` | the status; once done also `"items":[{"path","kind":"package"\|"partial"\|"empty_folder","size","mtime"}],"total_bytes"`. An `.ava-part` that an upload from this engine is still writing, waits to write or will resume into is not listed; nor is one under the folder an extract this engine started on the PS4 still unpacks into (its `.zip-<16 hex>.ava-part` files), nor a `.pkg` that an install this engine follows reads now or that an install waiting in the queue will read |
 | `POST /api/ps4/cleanup/scan/{id}/cancel` | the status, with what was found so far |
-| `POST /api/ps4/cleanup/delete` `{"addr","paths":[...]}` | `{"jobs":[{"path","job"}],"refused":[{"path","reason":"not_allowed"\|"busy"\|"changed"}]}`: one delete job each (see Jobs); `busy` is an `.ava-part` an upload is still using (or the folder it goes into), `changed` a folder that is not empty any more |
+| `POST /api/ps4/cleanup/delete` `{"addr","paths":[...]}` | `{"jobs":[{"path","job"}],"refused":[{"path","reason":"not_allowed"\|"busy"\|"changed"}]}`: one delete job each (see Jobs); `busy` is an `.ava-part` an upload or an extract on the PS4 is still using (or the folder it goes into), or a `.pkg` an install reads or waits for; `changed` a folder that is not empty any more |
 
 The scan walks `/data` (12 folders deep, 50,000 folders, 5 minutes at most) and lists `.pkg` files
 (installing copies the game, so the file is not needed afterwards), unfinished uploads (a
@@ -1106,7 +1106,7 @@ a week are removed when the next one starts.
 | `POST /api/transfers` `{"addr","src":"<local file or folder>","dest":"<PS4 folder>","job_id"?}` | `{"id"}`; an earlier transfer's `job_id` resumes it |
 | `GET /api/transfers` | `{"transfers":[{"id","addr","src","dest","state":"queued"\|"running"\|"paused"\|"done"\|"failed"\|"cancelled","bytes_done","bytes_total","files_done","files_total","speed_bps","error","reason","paused_by":"user"\|"send_now"\|null,"send_now","stalled","stalled_s","job_id","placed","archive":"zip"\|"7z"\|"rar"\|"tar"\|null}],"bandwidth_cap_mbps"}`. The 500 newest that ended are kept; one that waits, runs or is paused always |
 | `POST /api/transfers/{id}/cancel` | `{"ok":true}` |
-| `POST /api/transfers/{id}/retry` | `{"ok":true}` (resumes from what is already on the PS4) |
+| `POST /api/transfers/{id}/retry` | `{"ok":true}` (resumes from what is already on the PS4); one a save restore undid (`reason: "undone"`): 409 `undone` |
 | `POST /api/transfers/{id}/pause` | `{"ok":true}`; a finished one: 409 `busy` |
 | `POST /api/transfers/{id}/resume` | `{"ok":true}`; only a paused one (else 409 `busy`) |
 | `POST /api/transfers/{id}/send-now` | `{"ok":true}`; a finished one: 409 `busy` |
@@ -1373,7 +1373,7 @@ follows the annotations asks you first; keep them on "ask" in your assistant:
 |---|---|
 | `files_delete` | Delete a file or folder on the PS4 |
 | `upload_file`, `upload_dir`, `upload_archive` | Replace files of the same name on the PS4 |
-| `upload_file`, `upload_dir` | Replace files of the same name on the PS4 |
+| `cheats_add` | Upload a cheat file (replaces one of the same name) |
 | `queue_add` | Queue an upload (replaces files of the same name) or an install on a PS4 |
 | `games_uninstall` | Uninstall a game, its update and add-ons |
 | `saves_restore` | Replace the PS4's saves of a title with a backup (it backs them up first) |
@@ -1389,6 +1389,8 @@ follows the annotations asks you first; keep them on "ask" in your assistant:
 | `user_delete` | Remove a user and their saves from the PS4; cannot be undone (Settings › Experimental) |
 | `processes_kill` | Stop a game, app or homebrew payload on the PS4 (anything unsaved in it is lost) |
 | `files_move` | Move a file or folder on the PS4 (the old path is gone) |
+| `files_copy`, `files_extract` | Copy, or unpack a .zip, on the PS4 (with `overwrite`, replaces files of the same name) |
+| `saves_auto_backup_set` | Change the automatic save backups (a lower `keep` removes older automatic versions at the next backup) |
 | `files_write` | Write a text file on the PS4 (with `overwrite`, replaces one) |
 | `install_cancel_on_console` | Stop an install the PS4 accepted (what it installed so far is not kept) |
 | `files_eject` | Eject a USB drive (the PS4 cannot use it until it is plugged in again) |

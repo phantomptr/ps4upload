@@ -3257,6 +3257,13 @@
               "null"
             ]
           },
+          "region_auto": {
+            "description": "The host's own region as the app worked it out (a region; \"\" forgets it): the card says\nit while `region` is unset.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "size": {
             "minimum": 0,
             "type": [
@@ -27823,7 +27830,7 @@
     },
     "/api/transfers/{id}/retry": {
       "post": {
-        "description": "`POST /api/transfers/{id}/retry`: the same job again, so it resumes.",
+        "description": "`POST /api/transfers/{id}/retry`: the same job again, so it resumes. One a restore undid\n(`reason: \"undone\"`, its words say what was put back): 409 `undone`.",
         "parameters": [
           {
             "in": "path",
