@@ -2780,6 +2780,22 @@ const ja: Translations = {
   rp_ps_held: "押し続けるとクイックメニュー",
   rp_ps_button: "PS ボタン: 押すとホーム画面、押し続けるとクイックメニュー",
   rp_touch_hint: "画面上のコントローラーは、コントローラーと同じ入力を送ります。まだPS4では試していません。",
+  rp_action_up: "方向キー上",
+  rp_action_down: "方向キー下",
+  rp_action_left: "方向キー左",
+  rp_action_right: "方向キー右",
+  rp_action_touchpad: "タッチパッドを押す",
+  rp_action_ls_up: "左スティック上",
+  rp_action_ls_down: "左スティック下",
+  rp_action_ls_left: "左スティック左",
+  rp_action_ls_right: "左スティック右",
+  rp_action_rs_up: "右スティック上",
+  rp_action_rs_down: "右スティック下",
+  rp_action_rs_left: "右スティック左",
+  rp_action_rs_right: "右スティック右",
+  rp_press_a_key: "キーを押してください…",
+  rp_set_key: "キーを設定",
+  rp_keys_reset: "初期設定に戻す",
 };
 
 export default ja;

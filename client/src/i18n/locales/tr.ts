@@ -2780,6 +2780,22 @@ const tr: Translations = {
   rp_ps_held: "Hızlı menü için basılı tutun",
   rp_ps_button: "PS düğmesi: ana ekran için basın, hızlı menü için basılı tutun",
   rp_touch_hint: "Ekrandaki kumanda, bir kumandayla aynı basışları gönderir. Henüz bir PS4'te denenmedi.",
+  rp_action_up: "Yön tuşu yukarı",
+  rp_action_down: "Yön tuşu aşağı",
+  rp_action_left: "Yön tuşu sol",
+  rp_action_right: "Yön tuşu sağ",
+  rp_action_touchpad: "Dokunmatik yüzeye basma",
+  rp_action_ls_up: "Sol çubuk yukarı",
+  rp_action_ls_down: "Sol çubuk aşağı",
+  rp_action_ls_left: "Sol çubuk sola",
+  rp_action_ls_right: "Sol çubuk sağa",
+  rp_action_rs_up: "Sağ çubuk yukarı",
+  rp_action_rs_down: "Sağ çubuk aşağı",
+  rp_action_rs_left: "Sağ çubuk sola",
+  rp_action_rs_right: "Sağ çubuk sağa",
+  rp_press_a_key: "Bir tuşa bas…",
+  rp_set_key: "Tuş ata",
+  rp_keys_reset: "Varsayılanlara dön",
 };
 
 export default tr;

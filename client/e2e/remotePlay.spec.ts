@@ -124,7 +124,7 @@ test("the passcode, the PS4's keyboard and the controller setup", async ({ page 
     await page.evaluate(() => JSON.parse(window.localStorage.getItem("ps4upload.rp.controller.v1") ?? "{}").mouseAim),
   ).toBe(true);
   // The key list is in the same tab; ✕ closes the drawer.
-  await expect(drawer.getByTestId("rp-key-help")).toBeVisible();
+  await expect(drawer.getByTestId("rp-key-remap")).toBeVisible();
   await drawer.getByTestId("rp-settings-close").click();
   await expect(drawer).toBeHidden();
   expect(errors).toEqual([]);
@@ -158,7 +158,7 @@ test("Settings sets the quality and the microphone the session starts with", asy
   expect(errors).toEqual([]);
 });
 
-test("the on-screen controller and the PS button send the pad", async ({ page }) => {
+test("the on-screen controller, the PS button and a changed key send the pad", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);
   await page.addInitScript(() => window.localStorage.setItem("ps4upload.rp.controller.v1", JSON.stringify({ touchControls: "on" })));
@@ -194,6 +194,28 @@ test("the on-screen controller and the PS button send the pad", async ({ page })
   await page.mouse.down();
   await expect.poll(() => (pads.at(-1) ?? 0) & 32768).toBe(32768);
   await page.mouse.up();
+  await expect.poll(() => pads.at(-1)).toBe(0);
+
+  // Settings › Controls: ✕ moves to the X key; Enter no longer presses it, X does.
+  await page.getByTestId("rp-settings-open").click();
+  const keys = page.getByTestId("rp-settings");
+  await keys.getByTestId("rp-settings-tab-controls").click();
+  const crossRow = keys.getByTestId("rp-key-cross");
+  await expect(crossRow).toContainText("Enter, Space");
+  await crossRow.getByRole("button", { name: "Set key" }).click();
+  await expect(crossRow.getByRole("button", { name: "Press a key…" })).toBeVisible();
+  await page.keyboard.press("KeyX");
+  await expect(crossRow.locator("kbd")).toHaveText("X");
+  expect(await page.evaluate(() => JSON.parse(window.localStorage.getItem("ps4upload.rp.keymap.v1") ?? "{}").KeyX)).toEqual({ button: 1 });
+  await keys.getByTestId("rp-settings-close").click();
+  await page.getByTestId("rp-stream").focus();
+  await page.keyboard.down("Enter");
+  await page.waitForTimeout(150);
+  expect((pads.at(-1) ?? 0) & 1).toBe(0);
+  await page.keyboard.up("Enter");
+  await page.keyboard.down("KeyX");
+  await expect.poll(() => (pads.at(-1) ?? 0) & 1).toBe(1);
+  await page.keyboard.up("KeyX");
   await expect.poll(() => pads.at(-1)).toBe(0);
 
   // Settings › Controls › Never hides it.

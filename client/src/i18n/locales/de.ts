@@ -2780,6 +2780,22 @@ const de: Translations = {
   rp_ps_held: "Gedrückt halten für das Schnellmenü",
   rp_ps_button: "PS-Taste: drücken für den Startbildschirm, halten für das Schnellmenü",
   rp_touch_hint: "Der Controller auf dem Bildschirm sendet dieselben Eingaben wie ein Controller. Noch nicht auf einer PS4 ausprobiert.",
+  rp_action_up: "Steuerkreuz oben",
+  rp_action_down: "Steuerkreuz unten",
+  rp_action_left: "Steuerkreuz links",
+  rp_action_right: "Steuerkreuz rechts",
+  rp_action_touchpad: "Touchpad drücken",
+  rp_action_ls_up: "Linker Stick oben",
+  rp_action_ls_down: "Linker Stick unten",
+  rp_action_ls_left: "Linker Stick links",
+  rp_action_ls_right: "Linker Stick rechts",
+  rp_action_rs_up: "Rechter Stick oben",
+  rp_action_rs_down: "Rechter Stick unten",
+  rp_action_rs_left: "Rechter Stick links",
+  rp_action_rs_right: "Rechter Stick rechts",
+  rp_press_a_key: "Taste drücken…",
+  rp_set_key: "Taste festlegen",
+  rp_keys_reset: "Auf Standard zurücksetzen",
 };
 
 export default de;

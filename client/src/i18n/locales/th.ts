@@ -2780,6 +2780,22 @@ const th: Translations = {
   rp_ps_held: "กดค้างไว้เพื่อเปิดเมนูด่วน",
   rp_ps_button: "ปุ่ม PS: กดเพื่อไปหน้าจอหลัก กดค้างเพื่อเปิดเมนูด่วน",
   rp_touch_hint: "คอนโทรลเลอร์บนหน้าจอส่งการกดแบบเดียวกับคอนโทรลเลอร์จริง ยังไม่ได้ลองบน PS4",
+  rp_action_up: "ปุ่มทิศทางขึ้น",
+  rp_action_down: "ปุ่มทิศทางลง",
+  rp_action_left: "ปุ่มทิศทางซ้าย",
+  rp_action_right: "ปุ่มทิศทางขวา",
+  rp_action_touchpad: "กดทัชแพด",
+  rp_action_ls_up: "อนาล็อกซ้ายขึ้น",
+  rp_action_ls_down: "อนาล็อกซ้ายลง",
+  rp_action_ls_left: "อนาล็อกซ้ายไปทางซ้าย",
+  rp_action_ls_right: "อนาล็อกซ้ายไปทางขวา",
+  rp_action_rs_up: "อนาล็อกขวาขึ้น",
+  rp_action_rs_down: "อนาล็อกขวาลง",
+  rp_action_rs_left: "อนาล็อกขวาไปทางซ้าย",
+  rp_action_rs_right: "อนาล็อกขวาไปทางขวา",
+  rp_press_a_key: "กดปุ่ม…",
+  rp_set_key: "ตั้งปุ่ม",
+  rp_keys_reset: "คืนค่าเริ่มต้น",
 };
 
 export default th;

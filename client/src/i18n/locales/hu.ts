@@ -2780,6 +2780,22 @@ const hu: Translations = {
   rp_ps_held: "Tartsd nyomva a gyorsmenühöz",
   rp_ps_button: "PS gomb: nyomd meg a kezdőképernyőhöz, tartsd nyomva a gyorsmenühöz",
   rp_touch_hint: "A képernyős kontroller ugyanazokat a gombnyomásokat küldi, mint egy kontroller. PS4-en még nincs kipróbálva.",
+  rp_action_up: "Iránygomb fel",
+  rp_action_down: "Iránygomb le",
+  rp_action_left: "Iránygomb balra",
+  rp_action_right: "Iránygomb jobbra",
+  rp_action_touchpad: "Érintőpad lenyomása",
+  rp_action_ls_up: "Bal kar fel",
+  rp_action_ls_down: "Bal kar le",
+  rp_action_ls_left: "Bal kar balra",
+  rp_action_ls_right: "Bal kar jobbra",
+  rp_action_rs_up: "Jobb kar fel",
+  rp_action_rs_down: "Jobb kar le",
+  rp_action_rs_left: "Jobb kar balra",
+  rp_action_rs_right: "Jobb kar jobbra",
+  rp_press_a_key: "Nyomj meg egy billentyűt…",
+  rp_set_key: "Billentyű beállítása",
+  rp_keys_reset: "Alapértelmezések visszaállítása",
 };
 
 export default hu;

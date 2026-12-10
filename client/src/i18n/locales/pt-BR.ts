@@ -2780,6 +2780,22 @@ const ptBR: Translations = {
   rp_ps_held: "Continue segurando para o menu rápido",
   rp_ps_button: "Botão PS: aperte para a tela inicial, segure para o menu rápido",
   rp_touch_hint: "O controle na tela envia os mesmos toques que um controle. Ainda não testado em um PS4.",
+  rp_action_up: "Direcional para cima",
+  rp_action_down: "Direcional para baixo",
+  rp_action_left: "Direcional para a esquerda",
+  rp_action_right: "Direcional para a direita",
+  rp_action_touchpad: "Pressionar o touchpad",
+  rp_action_ls_up: "Analógico esquerdo para cima",
+  rp_action_ls_down: "Analógico esquerdo para baixo",
+  rp_action_ls_left: "Analógico esquerdo para a esquerda",
+  rp_action_ls_right: "Analógico esquerdo para a direita",
+  rp_action_rs_up: "Analógico direito para cima",
+  rp_action_rs_down: "Analógico direito para baixo",
+  rp_action_rs_left: "Analógico direito para a esquerda",
+  rp_action_rs_right: "Analógico direito para a direita",
+  rp_press_a_key: "Pressione uma tecla…",
+  rp_set_key: "Definir tecla",
+  rp_keys_reset: "Restaurar padrões",
 };
 
 export default ptBR;

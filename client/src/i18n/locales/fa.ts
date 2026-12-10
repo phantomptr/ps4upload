@@ -2780,6 +2780,22 @@ const fa: Translations = {
   rp_ps_held: "برای منوی سریع نگه دارید",
   rp_ps_button: "دکمه PS: برای صفحه اصلی بزنید، برای منوی سریع نگه دارید",
   rp_touch_hint: "دسته روی صفحه همان فشارهایی را می‌فرستد که یک دسته می‌فرستد. هنوز روی PS4 امتحان نشده است.",
+  rp_action_up: "دکمه‌ی جهت‌نما بالا",
+  rp_action_down: "دکمه‌ی جهت‌نما پایین",
+  rp_action_left: "دکمه‌ی جهت‌نما چپ",
+  rp_action_right: "دکمه‌ی جهت‌نما راست",
+  rp_action_touchpad: "فشردن تاچ‌پد",
+  rp_action_ls_up: "استیک چپ بالا",
+  rp_action_ls_down: "استیک چپ پایین",
+  rp_action_ls_left: "استیک چپ به چپ",
+  rp_action_ls_right: "استیک چپ به راست",
+  rp_action_rs_up: "استیک راست بالا",
+  rp_action_rs_down: "استیک راست پایین",
+  rp_action_rs_left: "استیک راست به چپ",
+  rp_action_rs_right: "استیک راست به راست",
+  rp_press_a_key: "یک کلید را بزنید…",
+  rp_set_key: "تنظیم کلید",
+  rp_keys_reset: "بازگشت به پیش‌فرض",
 };
 
 export default fa;

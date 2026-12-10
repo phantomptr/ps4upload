@@ -2780,6 +2780,22 @@ const ar: Translations = {
   rp_ps_held: "استمر بالضغط لفتح القائمة السريعة",
   rp_ps_button: "زر PS: اضغط للشاشة الرئيسية، واستمر بالضغط للقائمة السريعة",
   rp_touch_hint: "ترسل وحدة التحكم على الشاشة الضغطات نفسها التي ترسلها وحدة تحكم حقيقية. لم تُجرَّب على PS4 بعد.",
+  rp_action_up: "زر الاتجاه لأعلى",
+  rp_action_down: "زر الاتجاه لأسفل",
+  rp_action_left: "زر الاتجاه لليسار",
+  rp_action_right: "زر الاتجاه لليمين",
+  rp_action_touchpad: "ضغط لوحة اللمس",
+  rp_action_ls_up: "العصا اليسرى لأعلى",
+  rp_action_ls_down: "العصا اليسرى لأسفل",
+  rp_action_ls_left: "العصا اليسرى لليسار",
+  rp_action_ls_right: "العصا اليسرى لليمين",
+  rp_action_rs_up: "العصا اليمنى لأعلى",
+  rp_action_rs_down: "العصا اليمنى لأسفل",
+  rp_action_rs_left: "العصا اليمنى لليسار",
+  rp_action_rs_right: "العصا اليمنى لليمين",
+  rp_press_a_key: "اضغط مفتاحًا…",
+  rp_set_key: "تعيين مفتاح",
+  rp_keys_reset: "استعادة الافتراضي",
 };
 
 export default ar;

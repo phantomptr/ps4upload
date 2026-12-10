@@ -2780,6 +2780,22 @@ const it: Translations = {
   rp_ps_held: "Tieni premuto per il menu rapido",
   rp_ps_button: "Tasto PS: premi per la schermata Home, tieni premuto per il menu rapido",
   rp_touch_hint: "Il controller sullo schermo invia le stesse pressioni di un controller. Non ancora provato su una PS4.",
+  rp_action_up: "Croce direzionale su",
+  rp_action_down: "Croce direzionale giù",
+  rp_action_left: "Croce direzionale sinistra",
+  rp_action_right: "Croce direzionale destra",
+  rp_action_touchpad: "Pressione del touchpad",
+  rp_action_ls_up: "Levetta sinistra su",
+  rp_action_ls_down: "Levetta sinistra giù",
+  rp_action_ls_left: "Levetta sinistra a sinistra",
+  rp_action_ls_right: "Levetta sinistra a destra",
+  rp_action_rs_up: "Levetta destra su",
+  rp_action_rs_down: "Levetta destra giù",
+  rp_action_rs_left: "Levetta destra a sinistra",
+  rp_action_rs_right: "Levetta destra a destra",
+  rp_press_a_key: "Premi un tasto…",
+  rp_set_key: "Imposta tasto",
+  rp_keys_reset: "Ripristina predefiniti",
 };
 
 export default it;

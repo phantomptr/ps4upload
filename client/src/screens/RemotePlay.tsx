@@ -22,7 +22,8 @@ import { loadControllerPrefs, type ControllerPrefs } from "../lib/rpControllerPr
 import type { RpStage } from "../lib/rpFrames";
 import { nextKeyboard, type RpKeyboardState } from "../lib/rpKeyboard";
 import { RpStream, canDecodeVideo } from "../lib/rpStream";
-import type { PadState } from "../lib/rpPad";
+import type { KeyAction, PadState } from "../lib/rpPad";
+import { loadKeymap, saveKeymap } from "../lib/rpKeymap";
 import { pressesPad, touchAt } from "../lib/rpTouch";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { canUseMic } from "../lib/rpMic";
@@ -203,6 +204,11 @@ function RemotePlayView({ addr }: { addr: string }) {
   const setVolume = (v: number) => {
     setVolumeState(v);
     safeSetItem(RP_VOLUME_KEY, String(v));
+  };
+  const [keymap, setKeymapState] = useState<Record<string, KeyAction>>(loadKeymap);
+  const setKeymap = (k: Record<string, KeyAction> | null) => {
+    saveKeymap(k);
+    setKeymapState(loadKeymap());
   };
   const [tries, setTries] = useState(0);
 
@@ -399,6 +405,8 @@ function RemotePlayView({ addr }: { addr: string }) {
     onLook: setLook,
     prefs,
     onPrefs: setPrefs,
+    keymap,
+    onKeymap: setKeymap,
   };
   return (
     <>
@@ -468,6 +476,7 @@ function RemotePlayView({ addr }: { addr: string }) {
           tv={tv}
           mic={micWanted && canUseMic()}
           prefs={prefs}
+          keymap={keymap}
           look={look}
           volume={volume}
           onVolume={setVolume}
@@ -497,6 +506,7 @@ function StreamView({
   tv,
   mic,
   prefs,
+  keymap,
   look,
   volume,
   onVolume,
@@ -510,6 +520,7 @@ function StreamView({
   /** The session was started with the microphone set up. */
   mic: boolean;
   prefs: ControllerPrefs;
+  keymap: Record<string, KeyAction>;
   look: PictureSettings;
   volume: number;
   onVolume: (v: number) => void;
@@ -581,6 +592,7 @@ function StreamView({
     });
     stream.current = s;
     s.setControllerPrefs(loadControllerPrefs());
+    s.setKeymap(loadKeymap());
     const saved = safeGetItem(RP_VOLUME_KEY);
     if (saved !== null && Number.isFinite(Number(saved))) s.setVolume(Number(saved));
     s.open();
@@ -593,6 +605,9 @@ function StreamView({
   useEffect(() => {
     stream.current?.setControllerPrefs(prefs);
   }, [prefs]);
+  useEffect(() => {
+    stream.current?.setKeymap(keymap);
+  }, [keymap]);
 
   // A box over the picture takes the keys: the game gets an idle pad meanwhile.
   useEffect(() => {

@@ -2780,6 +2780,22 @@ const fr: Translations = {
   rp_ps_held: "Maintenez pour le menu rapide",
   rp_ps_button: "Touche PS : appuyez pour l’écran d’accueil, maintenez pour le menu rapide",
   rp_touch_hint: "La manette à l’écran envoie les mêmes appuis qu’une manette. Pas encore essayé sur une PS4.",
+  rp_action_up: "Croix directionnelle haut",
+  rp_action_down: "Croix directionnelle bas",
+  rp_action_left: "Croix directionnelle gauche",
+  rp_action_right: "Croix directionnelle droite",
+  rp_action_touchpad: "Appui sur le pavé tactile",
+  rp_action_ls_up: "Joystick gauche haut",
+  rp_action_ls_down: "Joystick gauche bas",
+  rp_action_ls_left: "Joystick gauche gauche",
+  rp_action_ls_right: "Joystick gauche droite",
+  rp_action_rs_up: "Joystick droit haut",
+  rp_action_rs_down: "Joystick droit bas",
+  rp_action_rs_left: "Joystick droit gauche",
+  rp_action_rs_right: "Joystick droit droite",
+  rp_press_a_key: "Appuyez sur une touche…",
+  rp_set_key: "Choisir la touche",
+  rp_keys_reset: "Rétablir les valeurs par défaut",
 };
 
 export default fr;

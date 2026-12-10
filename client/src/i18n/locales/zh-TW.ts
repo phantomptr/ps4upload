@@ -2780,6 +2780,22 @@ const zhTW: Translations = {
   rp_ps_held: "繼續按住開啟快速選單",
   rp_ps_button: "PS 按鈕：按下回到主畫面，按住開啟快速選單",
   rp_touch_hint: "螢幕控制器送出的按鍵與控制器相同。尚未在 PS4 上試過。",
+  rp_action_up: "方向鍵上",
+  rp_action_down: "方向鍵下",
+  rp_action_left: "方向鍵左",
+  rp_action_right: "方向鍵右",
+  rp_action_touchpad: "按下觸控板",
+  rp_action_ls_up: "左類比搖桿上",
+  rp_action_ls_down: "左類比搖桿下",
+  rp_action_ls_left: "左類比搖桿左",
+  rp_action_ls_right: "左類比搖桿右",
+  rp_action_rs_up: "右類比搖桿上",
+  rp_action_rs_down: "右類比搖桿下",
+  rp_action_rs_left: "右類比搖桿左",
+  rp_action_rs_right: "右類比搖桿右",
+  rp_press_a_key: "請按一個鍵…",
+  rp_set_key: "設定按鍵",
+  rp_keys_reset: "恢復預設值",
 };
 
 export default zhTW;

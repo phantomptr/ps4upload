@@ -2780,6 +2780,22 @@ const id: Translations = {
   rp_ps_held: "Tahan terus untuk menu cepat",
   rp_ps_button: "Tombol PS: tekan untuk layar beranda, tahan untuk menu cepat",
   rp_touch_hint: "Kontroler di layar mengirim tekanan yang sama seperti kontroler. Belum dicoba di PS4.",
+  rp_action_up: "D-pad atas",
+  rp_action_down: "D-pad bawah",
+  rp_action_left: "D-pad kiri",
+  rp_action_right: "D-pad kanan",
+  rp_action_touchpad: "Tekan touchpad",
+  rp_action_ls_up: "Stik kiri ke atas",
+  rp_action_ls_down: "Stik kiri ke bawah",
+  rp_action_ls_left: "Stik kiri ke kiri",
+  rp_action_ls_right: "Stik kiri ke kanan",
+  rp_action_rs_up: "Stik kanan ke atas",
+  rp_action_rs_down: "Stik kanan ke bawah",
+  rp_action_rs_left: "Stik kanan ke kiri",
+  rp_action_rs_right: "Stik kanan ke kanan",
+  rp_press_a_key: "Tekan tombol…",
+  rp_set_key: "Atur tombol",
+  rp_keys_reset: "Kembalikan ke bawaan",
 };
 
 export default id;

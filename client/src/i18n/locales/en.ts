@@ -2787,6 +2787,22 @@ const en: Translations = {
   rp_ps_held: "Keep holding for the quick menu",
   rp_ps_button: "PS button: press for the home screen, hold for the quick menu",
   rp_touch_hint: "The on-screen controller sends the same presses as a controller. Not tried on a PS4 yet.",
+  rp_action_up: "D-pad up",
+  rp_action_down: "D-pad down",
+  rp_action_left: "D-pad left",
+  rp_action_right: "D-pad right",
+  rp_action_touchpad: "Touchpad press",
+  rp_action_ls_up: "Left stick up",
+  rp_action_ls_down: "Left stick down",
+  rp_action_ls_left: "Left stick left",
+  rp_action_ls_right: "Left stick right",
+  rp_action_rs_up: "Right stick up",
+  rp_action_rs_down: "Right stick down",
+  rp_action_rs_left: "Right stick left",
+  rp_action_rs_right: "Right stick right",
+  rp_press_a_key: "Press a key…",
+  rp_set_key: "Set key",
+  rp_keys_reset: "Reset to defaults",
 };
 
 export default en;

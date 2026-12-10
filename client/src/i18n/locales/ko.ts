@@ -2780,6 +2780,22 @@ const ko: Translations = {
   rp_ps_held: "계속 누르면 빠른 메뉴",
   rp_ps_button: "PS 버튼: 누르면 홈 화면, 길게 누르면 빠른 메뉴",
   rp_touch_hint: "화면 컨트롤러는 컨트롤러와 같은 입력을 보냅니다. 아직 PS4에서 시험해 보지 않았습니다.",
+  rp_action_up: "방향 버튼 위",
+  rp_action_down: "방향 버튼 아래",
+  rp_action_left: "방향 버튼 왼쪽",
+  rp_action_right: "방향 버튼 오른쪽",
+  rp_action_touchpad: "터치 패드 누르기",
+  rp_action_ls_up: "왼쪽 스틱 위",
+  rp_action_ls_down: "왼쪽 스틱 아래",
+  rp_action_ls_left: "왼쪽 스틱 왼쪽",
+  rp_action_ls_right: "왼쪽 스틱 오른쪽",
+  rp_action_rs_up: "오른쪽 스틱 위",
+  rp_action_rs_down: "오른쪽 스틱 아래",
+  rp_action_rs_left: "오른쪽 스틱 왼쪽",
+  rp_action_rs_right: "오른쪽 스틱 오른쪽",
+  rp_press_a_key: "키를 누르세요…",
+  rp_set_key: "키 지정",
+  rp_keys_reset: "기본값으로 재설정",
 };
 
 export default ko;

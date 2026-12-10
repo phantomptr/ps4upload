@@ -2780,6 +2780,22 @@ const zhCN: Translations = {
   rp_ps_held: "继续按住打开快捷菜单",
   rp_ps_button: "PS 键：按下回到主屏幕，按住打开快捷菜单",
   rp_touch_hint: "屏幕手柄发送的按键与手柄相同。尚未在 PS4 上试过。",
+  rp_action_up: "方向键上",
+  rp_action_down: "方向键下",
+  rp_action_left: "方向键左",
+  rp_action_right: "方向键右",
+  rp_action_touchpad: "按下触摸板",
+  rp_action_ls_up: "左摇杆上",
+  rp_action_ls_down: "左摇杆下",
+  rp_action_ls_left: "左摇杆左",
+  rp_action_ls_right: "左摇杆右",
+  rp_action_rs_up: "右摇杆上",
+  rp_action_rs_down: "右摇杆下",
+  rp_action_rs_left: "右摇杆左",
+  rp_action_rs_right: "右摇杆右",
+  rp_press_a_key: "请按一个键…",
+  rp_set_key: "设置按键",
+  rp_keys_reset: "恢复默认",
 };
 
 export default zhCN;

@@ -2780,6 +2780,22 @@ const ru: Translations = {
   rp_ps_held: "Удерживайте для быстрого меню",
   rp_ps_button: "Кнопка PS: нажмите для начального экрана, удерживайте для быстрого меню",
   rp_touch_hint: "Экранный контроллер отправляет те же нажатия, что и контроллер. Пока не проверено на PS4.",
+  rp_action_up: "Крестовина вверх",
+  rp_action_down: "Крестовина вниз",
+  rp_action_left: "Крестовина влево",
+  rp_action_right: "Крестовина вправо",
+  rp_action_touchpad: "Нажатие сенсорной панели",
+  rp_action_ls_up: "Левый стик вверх",
+  rp_action_ls_down: "Левый стик вниз",
+  rp_action_ls_left: "Левый стик влево",
+  rp_action_ls_right: "Левый стик вправо",
+  rp_action_rs_up: "Правый стик вверх",
+  rp_action_rs_down: "Правый стик вниз",
+  rp_action_rs_left: "Правый стик влево",
+  rp_action_rs_right: "Правый стик вправо",
+  rp_press_a_key: "Нажмите клавишу…",
+  rp_set_key: "Назначить клавишу",
+  rp_keys_reset: "Сбросить по умолчанию",
 };
 
 export default ru;

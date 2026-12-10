@@ -12,10 +12,11 @@ import { activateFocusTrap } from "../lib/focusTrap";
 import { saveControllerPrefs, type ControllerPrefs } from "../lib/rpControllerPrefs";
 import type { TouchSize } from "../lib/touchLook";
 import { canUseMic } from "../lib/rpMic";
-import { KEY_HELP } from "../lib/rpPad";
+import type { KeyAction } from "../lib/rpPad";
 import { DEFAULT_PICTURE, type Fit, type PictureSettings } from "../lib/rpPicture";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { useTr } from "../state/lang";
+import { KeyRemap } from "./KeyRemap";
 import { ControllerSetup } from "./RemotePlayParts";
 
 export type SettingsTab = "picture" | "sound" | "controls";
@@ -92,6 +93,9 @@ export interface PlaySettingsValues {
   onLook: (p: Partial<PictureSettings>) => void;
   prefs: ControllerPrefs;
   onPrefs: (p: ControllerPrefs) => void;
+  keymap: Record<string, KeyAction>;
+  /** null: back to the default keys. */
+  onKeymap: (k: Record<string, KeyAction> | null) => void;
 }
 
 /**
@@ -375,18 +379,7 @@ export function SettingsBody({ tab, running, values: v }: { tab: SettingsTab; ru
       <TouchSetting prefs={v.prefs} onChange={v.onPrefs} />
       <Section title={tr("rp_keys")}>
         <Hint>{tr("rp_keys_intro")}</Hint>
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1" data-testid="rp-key-help">
-          {KEY_HELP.map((k) => (
-            <div key={k.keys} className="contents">
-              <dt>
-                <kbd className="font-mono text-xs" dir="ltr">
-                  {k.keys}
-                </kbd>
-              </dt>
-              <dd>{k.what.startsWith("rp_") ? tr(k.what) : k.what}</dd>
-            </div>
-          ))}
-        </dl>
+        <KeyRemap keymap={v.keymap} onChange={v.onKeymap} />
       </Section>
     </div>
   );

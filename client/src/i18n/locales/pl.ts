@@ -2780,6 +2780,22 @@ const pl: Translations = {
   rp_ps_held: "Przytrzymaj, aby otworzyć szybkie menu",
   rp_ps_button: "Przycisk PS: naciśnij, aby przejść do ekranu głównego, przytrzymaj, aby otworzyć szybkie menu",
   rp_touch_hint: "Kontroler na ekranie wysyła te same naciśnięcia co kontroler. Jeszcze nie wypróbowano na PS4.",
+  rp_action_up: "Krzyżak w górę",
+  rp_action_down: "Krzyżak w dół",
+  rp_action_left: "Krzyżak w lewo",
+  rp_action_right: "Krzyżak w prawo",
+  rp_action_touchpad: "Wciśnięcie touchpada",
+  rp_action_ls_up: "Lewa gałka w górę",
+  rp_action_ls_down: "Lewa gałka w dół",
+  rp_action_ls_left: "Lewa gałka w lewo",
+  rp_action_ls_right: "Lewa gałka w prawo",
+  rp_action_rs_up: "Prawa gałka w górę",
+  rp_action_rs_down: "Prawa gałka w dół",
+  rp_action_rs_left: "Prawa gałka w lewo",
+  rp_action_rs_right: "Prawa gałka w prawo",
+  rp_press_a_key: "Naciśnij klawisz…",
+  rp_set_key: "Ustaw klawisz",
+  rp_keys_reset: "Przywróć domyślne",
 };
 
 export default pl;

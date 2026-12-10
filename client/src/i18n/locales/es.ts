@@ -2780,6 +2780,22 @@ const es: Translations = {
   rp_ps_held: "Mantén pulsado para el menú rápido",
   rp_ps_button: "Botón PS: púlsalo para la pantalla de inicio, mantenlo para el menú rápido",
   rp_touch_hint: "El mando en pantalla envía las mismas pulsaciones que un mando. Todavía no se ha probado en una PS4.",
+  rp_action_up: "Cruceta: arriba",
+  rp_action_down: "Cruceta: abajo",
+  rp_action_left: "Cruceta: izquierda",
+  rp_action_right: "Cruceta: derecha",
+  rp_action_touchpad: "Pulsar el panel táctil",
+  rp_action_ls_up: "Joystick izquierdo: arriba",
+  rp_action_ls_down: "Joystick izquierdo: abajo",
+  rp_action_ls_left: "Joystick izquierdo: izquierda",
+  rp_action_ls_right: "Joystick izquierdo: derecha",
+  rp_action_rs_up: "Joystick derecho: arriba",
+  rp_action_rs_down: "Joystick derecho: abajo",
+  rp_action_rs_left: "Joystick derecho: izquierda",
+  rp_action_rs_right: "Joystick derecho: derecha",
+  rp_press_a_key: "Pulsa una tecla…",
+  rp_set_key: "Asignar tecla",
+  rp_keys_reset: "Restablecer valores predeterminados",
 };
 
 export default es;

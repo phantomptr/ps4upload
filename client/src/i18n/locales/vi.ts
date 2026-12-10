@@ -2780,6 +2780,22 @@ const vi: Translations = {
   rp_ps_held: "Giữ tiếp để mở menu nhanh",
   rp_ps_button: "Nút PS: nhấn để về màn hình chính, giữ để mở menu nhanh",
   rp_touch_hint: "Tay cầm trên màn hình gửi các lần nhấn giống như một tay cầm. Chưa thử trên PS4.",
+  rp_action_up: "D-pad lên",
+  rp_action_down: "D-pad xuống",
+  rp_action_left: "D-pad trái",
+  rp_action_right: "D-pad phải",
+  rp_action_touchpad: "Nhấn bàn di cảm ứng",
+  rp_action_ls_up: "Cần trái lên",
+  rp_action_ls_down: "Cần trái xuống",
+  rp_action_ls_left: "Cần trái sang trái",
+  rp_action_ls_right: "Cần trái sang phải",
+  rp_action_rs_up: "Cần phải lên",
+  rp_action_rs_down: "Cần phải xuống",
+  rp_action_rs_left: "Cần phải sang trái",
+  rp_action_rs_right: "Cần phải sang phải",
+  rp_press_a_key: "Nhấn một phím…",
+  rp_set_key: "Đặt phím",
+  rp_keys_reset: "Khôi phục mặc định",
 };
 
 export default vi;

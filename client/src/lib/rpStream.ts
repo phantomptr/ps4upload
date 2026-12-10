@@ -25,7 +25,7 @@ import {
 } from "./rpFrames";
 import { MouseAim } from "./rpMouse";
 import { MicCapture, micRecord } from "./rpMic";
-import { DEFAULT_KEYMAP as KEYS, IDLE_PAD, PadButton, clampAxis, encodePad, mergePads, padFromGamepads, padFromKeys, samePad, type PadState } from "./rpPad";
+import { DEFAULT_KEYMAP, IDLE_PAD, PadButton, clampAxis, encodePad, mergePads, padFromGamepads, padFromKeys, samePad, type KeyAction, type PadState } from "./rpPad";
 
 /** How often the controller is read. */
 const INPUT_MS = 8;
@@ -85,6 +85,8 @@ export class RpStream {
   private touch: [number, number] | null = null;
   /** What the on-screen controller holds, and the bar's PS button. */
   private screenPad: PadState = IDLE_PAD;
+  /** Which key does what (lib/rpKeymap.ts, Settings › Controls). */
+  private keymap: Record<string, KeyAction> = DEFAULT_KEYMAP;
   private psHeld = false;
   /** Mouse aim (prefs.mouseAim): movement while the pointer is locked to the picture. */
   private readonly aim = new MouseAim();
@@ -198,6 +200,12 @@ export class RpStream {
   setScreenPad(p: PadState): void {
     this.screenPad = p;
     this.pollInput();
+  }
+
+  /** The keyboard map: which key does what on the pad. Keys held now are let go. */
+  setKeymap(k: Record<string, KeyAction>): void {
+    this.keymap = k;
+    this.held.clear();
   }
 
   /** The stream bar's PS button: held down while `down` (screens/PsButton.tsx). */
@@ -537,7 +545,7 @@ export class RpStream {
 
   private readonly onKeyDown = (e: KeyboardEvent): void => {
     if (!this.keyboard || this.paused.size > 0 || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (!(e.code in KEYS)) return;
+    if (!(e.code in this.keymap)) return;
     e.preventDefault();
     this.held.add(e.code);
   };
@@ -583,7 +591,7 @@ export class RpStream {
     }
     const pads = typeof navigator.getGamepads === "function" ? Array.from(navigator.getGamepads()) : [];
     const fromPads = remapPad(padFromGamepads(pads, this.prefs.deadzone), this.prefs.buttonMap);
-    const p = mergePads(mergePads(fromPads, padFromKeys(this.held)), this.screenPad);
+    const p = mergePads(mergePads(fromPads, padFromKeys(this.held, this.keymap)), this.screenPad);
     if (this.psHeld) p.buttons |= PadButton.PS;
     if (this.prefs.mouseAim && document.pointerLockElement === this.canvas) {
       const [rx, ry] = this.aim.stick();

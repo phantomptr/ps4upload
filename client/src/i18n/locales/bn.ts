@@ -2780,6 +2780,22 @@ const bn: Translations = {
   rp_ps_held: "দ্রুত মেনুর জন্য চেপে ধরে রাখুন",
   rp_ps_button: "PS বোতাম: হোম স্ক্রিনের জন্য চাপুন, দ্রুত মেনুর জন্য চেপে ধরে রাখুন",
   rp_touch_hint: "স্ক্রিনের কন্ট্রোলার একটি কন্ট্রোলারের মতোই একই চাপ পাঠায়। এখনও PS4-এ পরীক্ষা করা হয়নি।",
+  rp_action_up: "ডি-প্যাড উপরে",
+  rp_action_down: "ডি-প্যাড নিচে",
+  rp_action_left: "ডি-প্যাড বাঁয়ে",
+  rp_action_right: "ডি-প্যাড ডানে",
+  rp_action_touchpad: "টাচপ্যাড চাপ",
+  rp_action_ls_up: "বাঁ স্টিক উপরে",
+  rp_action_ls_down: "বাঁ স্টিক নিচে",
+  rp_action_ls_left: "বাঁ স্টিক বাঁয়ে",
+  rp_action_ls_right: "বাঁ স্টিক ডানে",
+  rp_action_rs_up: "ডান স্টিক উপরে",
+  rp_action_rs_down: "ডান স্টিক নিচে",
+  rp_action_rs_left: "ডান স্টিক বাঁয়ে",
+  rp_action_rs_right: "ডান স্টিক ডানে",
+  rp_press_a_key: "একটি কী চাপুন…",
+  rp_set_key: "কী নির্ধারণ",
+  rp_keys_reset: "ডিফল্টে ফেরান",
 };
 
 export default bn;

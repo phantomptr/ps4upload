@@ -2780,6 +2780,22 @@ const hi: Translations = {
   rp_ps_held: "क्विक मेनू के लिए दबाए रखें",
   rp_ps_button: "PS बटन: होम स्क्रीन के लिए दबाएँ, क्विक मेनू के लिए दबाए रखें",
   rp_touch_hint: "स्क्रीन पर कंट्रोलर वही दबाव भेजता है जो एक कंट्रोलर भेजता है। अभी PS4 पर आज़माया नहीं गया।",
+  rp_action_up: "डी-पैड ऊपर",
+  rp_action_down: "डी-पैड नीचे",
+  rp_action_left: "डी-पैड बाएँ",
+  rp_action_right: "डी-पैड दाएँ",
+  rp_action_touchpad: "टचपैड दबाएँ",
+  rp_action_ls_up: "बायाँ स्टिक ऊपर",
+  rp_action_ls_down: "बायाँ स्टिक नीचे",
+  rp_action_ls_left: "बायाँ स्टिक बाएँ",
+  rp_action_ls_right: "बायाँ स्टिक दाएँ",
+  rp_action_rs_up: "दायाँ स्टिक ऊपर",
+  rp_action_rs_down: "दायाँ स्टिक नीचे",
+  rp_action_rs_left: "दायाँ स्टिक बाएँ",
+  rp_action_rs_right: "दायाँ स्टिक दाएँ",
+  rp_press_a_key: "कोई कुंजी दबाएँ…",
+  rp_set_key: "कुंजी तय करें",
+  rp_keys_reset: "डिफ़ॉल्ट पर लौटाएँ",
 };
 
 export default hi;
