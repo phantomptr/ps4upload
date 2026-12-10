@@ -3173,6 +3173,11 @@ fn a_guest_mashing_buttons_logs_one_line_a_second() {
     assert_eq!(skipped as usize + lines.len() + 1, 51, "{lines:?} {line}");
 }
 
+// What holds however a guest's and the host's actions cross (join_seat_races_tests.rs).
+mod seat_races {
+    include!("join_seat_races_tests.rs");
+}
+
 // Players on the PS4's one controller, end to end (join_guests_tests.rs).
 mod guests {
     include!("join_guests_tests.rs");

@@ -2521,7 +2521,9 @@ impl Party {
     /// The guest's socket `conn` is theirs now: an older socket is told it was replaced.
     fn attach(&mut self, id: u64, gen: u64, tx: mpsc::Sender<Out>) -> Vec<Effect> {
         let mut fx = Vec::new();
-        if let Some(g) = self.guest_mut(id) {
+        // Only one still in: a guest removed between being let in (or resuming) and this socket
+        // starting gets no socket, so no picture, sound or talk reaches them.
+        if let Some(g) = self.guest_mut(id).filter(|g| g.active()) {
             if let Some(old) = g.conn.replace(Conn { gen, tx }) {
                 fx.push(Effect::Say(old.tx, Out::Bye("replaced")));
             }
@@ -3723,6 +3725,22 @@ pub(crate) fn release_unconnected(token: &str) -> bool {
     }
 }
 
+/// The session's controller is guest `id`'s, as the room said a moment ago. What the room says is
+/// decided under its lock and done after it, so by now the guest may be out (removed, the room
+/// closed): then the controller is let go again, unless a later guest already has it. Without
+/// this, a claim that lost that race to the room closing stayed for the rest of the session, with
+/// nothing left to undo it, and the host's own controller did nothing.
+pub(crate) fn claim_seat(console: &str, id: u64) {
+    crate::room_rp::guest_seat(console, Some(id));
+    let theirs = with_party(&host_key(console), |p| {
+        p.guests.iter().any(|g| g.id == id && g.on_seat())
+    })
+    .unwrap_or(false);
+    if !theirs {
+        crate::room_rp::drop_guest_seat(console, id);
+    }
+}
+
 fn apply(console: &str, fx: Vec<Effect>) {
     for e in fx {
         match e {
@@ -3732,7 +3750,8 @@ fn apply(console: &str, fx: Vec<Effect>) {
             Effect::Link(c) => link::send(console, c),
             Effect::Log(s) => crate::log_at!(Info, "together", "{s}"),
             Effect::SeatPad(id, state) => crate::room_rp::push_guest_pad(console, id, state),
-            Effect::Seat(guest) => crate::room_rp::guest_seat(console, guest),
+            Effect::Seat(None) => crate::room_rp::guest_seat(console, None),
+            Effect::Seat(Some(id)) => claim_seat(console, id),
             Effect::Remake(id, seat) => {
                 if let Ok(h) = tokio::runtime::Handle::try_current() {
                     h.spawn(quickplay::remake_pad(console.to_string(), id, seat));
@@ -6720,7 +6739,7 @@ async fn seat_guest(key: &str, console: &str, name: &str, meta: Meta, me: bool) 
             if !ok {
                 return Admit::Refused("closed");
             }
-            crate::room_rp::guest_seat(&console, Some(gid));
+            claim_seat(&console, gid);
             crate::log_at!(
                 Info,
                 "together",
@@ -7044,7 +7063,7 @@ async fn play<S: GuestSocket>(
     let warning = client.codec_warning(live_codec(&console));
     let Some((fx, player, token, stats, name, may_talk, viewer_now)) = with_party(&key, |p| {
         let fx = p.attach(id, gen, tx);
-        let g = p.guest_mut(id)?;
+        let g = p.guest_mut(id).filter(|g| g.active())?;
         g.ip = Some(ip);
         g.net = net;
         g.client = client.clone();
@@ -9742,7 +9761,7 @@ pub(crate) mod link {
         let (tx, rx) = mpsc::channel::<Cmd>();
         let h = host.to_string();
         std::thread::Builder::new()
-            .name("ps5upload-vpad".into())
+            .name("ps4upload-vpad".into())
             .spawn(move || run_link(h, gen, rx))
             .ok();
         (gen, tx)

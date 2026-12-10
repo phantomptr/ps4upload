@@ -169,6 +169,22 @@ impl Session {
         }
     }
 
+    /// Guest `guest` no longer has the controller, if they still had it: whatever they held is
+    /// let go. A guest who got it since keeps it.
+    pub fn drop_guest_seat(&self, guest: u64) {
+        if guest != 0
+            && self
+                .guest_seat
+                .compare_exchange(guest, 0, Ordering::Relaxed, Ordering::Relaxed)
+                .is_ok()
+        {
+            let _ = self
+                .passed_to
+                .compare_exchange(guest, 0, Ordering::Relaxed, Ordering::Relaxed);
+            self.mix(false, None);
+        }
+    }
+
     /// The host passes the controller to `guest` and keeps watching. False: no guest, or
     /// another guest has it.
     pub fn pass_seat(&self, guest: u64) -> bool {

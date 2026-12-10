@@ -761,6 +761,7 @@ pub(crate) fn kick_sel(addr: &str, who: Sel, block: Option<bool>) -> bool {
         let id = g.id;
         // Removed (or blocked): their friend pass no longer asks to play again.
         pass = g.meta.friend.clone();
+        let group = g.meta.group;
         if let Some(always) = block {
             let b = Block {
                 tag_sha256: g.meta.who.tag_sha256.clone(),
@@ -779,7 +780,22 @@ pub(crate) fn kick_sel(addr: &str, who: Sel, block: Option<bool>) -> bool {
             }
             p.room.blocked.push(b);
         }
-        Some(p.leave(id, "kicked", now))
+        let mut fx = p.leave(id, "kicked", now);
+        if block.is_some() {
+            // A block is on the device: every other controller of that PS4 or PS5 (many
+            // controllers, each a player here) goes with it, not only the one named.
+            let lead = group.unwrap_or(id);
+            let rest: Vec<u64> = p
+                .guests
+                .iter()
+                .filter(|x| x.active() && (x.id == lead || x.meta.group == Some(lead)))
+                .map(|x| x.id)
+                .collect();
+            for other in rest {
+                fx.extend(p.leave(other, "kicked", now));
+            }
+        }
+        Some(fx)
     })
     .flatten();
     let ok = fx.is_some();
@@ -1370,6 +1386,44 @@ pub(crate) async fn move_sel(
     move_seat(addr, player, to).await
 }
 
+/// The party's side of "Give Player 1": the stream's controller is guest `id`'s. Checked again
+/// here, in the same hold of the lock that gives it: the guest is still in and on a pad of their
+/// own, and nobody got the controller since the plan was made (two gives at once, or a friend let
+/// in between, left two guests on the one controller with only one of them driving it; a guest
+/// removed in between was given it after they left).
+pub(crate) fn give_in(p: &mut Party, id: u64) -> Result<Vec<Effect>, &'static str> {
+    if p.guests
+        .iter()
+        .any(|x| x.active() && x.player == STREAM_SEAT)
+    {
+        return Err("not_free");
+    }
+    let console = p.console.clone();
+    let g = p
+        .guest_mut(id)
+        .filter(|g| g.active() && !g.viewer())
+        .ok_or("no_guest")?;
+    if g.seat_move != SeatMove::No {
+        return Err("failed"); // their pad is being made: not moved from under it
+    }
+    let mut fx = Vec::new();
+    if g.slot_open {
+        g.slot_open = false;
+        fx.push(Effect::Link(link::Cmd::Close {
+            slot: g.player,
+            token: g.pad_token.clone(),
+        }));
+    }
+    g.player = STREAM_SEAT;
+    g.playing = true;
+    g.cross_guard = false;
+    fx.push(Effect::Seat(Some(id)));
+    fx.push(Effect::Log(format!(
+        "join: the host gave the stream's controller on {console} to guest {id}"
+    )));
+    Ok(fx)
+}
+
 /// What a seat change needs, checked under the lock.
 enum SeatPlan {
     Back,
@@ -1437,29 +1491,8 @@ pub(crate) async fn move_seat(
             Ok(STREAM_SEAT)
         }
         SeatPlan::Give(id) => {
-            let fx = with_party(&key, |p| {
-                let g = p.guest_mut(id)?;
-                let mut fx = Vec::new();
-                if g.slot_open {
-                    g.slot_open = false;
-                    fx.push(Effect::Link(link::Cmd::Close {
-                        slot: g.player,
-                        token: g.pad_token.clone(),
-                    }));
-                }
-                g.player = STREAM_SEAT;
-                g.playing = true;
-                g.cross_guard = false;
-                fx.push(Effect::Seat(Some(id)));
-                fx.push(Effect::Log(format!(
-                    "join: the host gave the stream's controller on {console} to guest {id}"
-                )));
-                Some(fx)
-            })
-            .flatten()
-            .ok_or("no_guest")?;
+            let fx = with_party(&key, |p| give_in(p, id)).ok_or("not_open")??;
             apply(&console, fx);
-            crate::room_rp::guest_seat(&console, Some(id));
             Ok(STREAM_SEAT)
         }
         SeatPlan::Move { id, from, token } => {
@@ -1514,12 +1547,23 @@ pub(crate) async fn move_seat(
             } else {
                 // Back where they were, in their own user (best effort).
                 let back = assigned_seat(&key, id, from);
-                let _ = open_slot(&console, from, &token, back.as_ref()).await;
-                with_party(&key, |p| {
-                    if let Some(g) = p.guest_mut(id) {
-                        g.slot_open = true;
-                    }
-                });
+                let r = open_slot(&console, from, &token, back.as_ref()).await;
+                let made = r.is_ok();
+                // Removed or left while it was made again: nobody would close it later (it stayed
+                // on the console as a controller with no one on it).
+                let kept = with_party(&key, |p| {
+                    p.guest_mut(id).filter(|g| g.active()).map(|g| {
+                        g.slot_open = made;
+                        if made {
+                            g.pad_made(&r, Some(back.clone()));
+                        }
+                    })
+                })
+                .flatten()
+                .is_some();
+                if made && !kept {
+                    link::send(&console, link::Cmd::Close { slot: from, token });
+                }
                 Err("failed")
             }
         }
