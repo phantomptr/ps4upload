@@ -275,7 +275,7 @@ function main(argv, root) {
   return { code: 0, out };
 }
 
-module.exports = { main, sync, tomlSectionVersion, lockLocalCrates, SEMVER };
+module.exports = { main, sync, patchers, tomlSectionVersion, lockLocalCrates, SEMVER };
 
 if (require.main === module) {
   const res = main(process.argv.slice(2), path.join(__dirname, ".."));
