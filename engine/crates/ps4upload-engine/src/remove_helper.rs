@@ -58,7 +58,11 @@ pub fn plan(names: &[String], keep_np_backup: bool) -> (Vec<String>, Vec<String>
 }
 
 /// Runs one delete job on the PS4 and waits for it; the failure in words.
-async fn delete(c: &ps4upload_ava1::Client, addr: &str, path: &str) -> Result<(), String> {
+pub(crate) async fn delete(
+    c: &ps4upload_ava1::Client,
+    addr: &str,
+    path: &str,
+) -> Result<(), String> {
     let args = json!({ "path": path }).to_string();
     let id = c
         .job_run(addr, gen::JOB_OP_DELETE, args.as_bytes())
@@ -108,6 +112,13 @@ pub async fn remove(State(st): State<AppState>, Json(b): Json<Body>) -> Response
             Err(_) if p == FALLBACK_LOG => {}
             Err(why) => failed.push(json!({ "path": p, "why": why })),
         }
+    }
+    // nexHEN would start it again at the next boot: its line in payloads.ini and its copy go too
+    // (other payloads stay as they are).
+    match crate::nexhen::forget_helper(&c, &addr).await {
+        Ok(Some(what)) => removed.extend(what),
+        Ok(None) => {}
+        Err(why) => failed.push(json!({ "path": crate::nexhen::PAYLOADS_INI, "why": why })),
     }
     // Last: the helper stops (its own logs went above, so it leaves nothing new).
     let stopped = c.node_shutdown(&addr).await.is_ok();
