@@ -23,6 +23,7 @@ import {
   type AudioHeader,
   type RpStage,
 } from "./rpFrames";
+import type { ClipSource } from "./rpClip";
 import { MouseAim } from "./rpMouse";
 import { MicCapture, micRecord } from "./rpMic";
 import { DEFAULT_KEYMAP, IDLE_PAD, PadButton, clampAxis, encodePad, mergePads, padFromGamepads, padFromKeys, samePad, type KeyAction, type PadState } from "./rpPad";
@@ -70,6 +71,8 @@ export class RpStream {
   private audio: AudioDecoder | null = null;
   private audioCtx: AudioContext | null = null;
   private gain: GainNode | null = null;
+  /** The sound before the volume: what a clip records (lib/rpClip.ts), whatever the volume. */
+  private mix: GainNode | null = null;
   private volume = 1;
   private audioAt = 0;
   private soundOff = false;
@@ -280,6 +283,34 @@ export class RpStream {
     await v.play();
     await v.requestPictureInPicture();
     return true;
+  }
+
+  /** The picture and sound for a clip (lib/rpClip.ts ClipRecorder): the canvas as it is drawn,
+   *  and the PS4's sound before the volume. Null where the canvas can't be recorded. */
+  clipSource(): ClipSource | null {
+    if (typeof this.canvas.captureStream !== "function") return null;
+    const stream = this.canvas.captureStream(60);
+    const ctx = this.audioCtx;
+    const mix = this.mix;
+    let sound: MediaStreamAudioDestinationNode | null = null;
+    if (ctx && mix && typeof ctx.createMediaStreamDestination === "function") {
+      sound = ctx.createMediaStreamDestination();
+      mix.connect(sound);
+      for (const t of sound.stream.getAudioTracks()) stream.addTrack(t);
+    }
+    return {
+      stream,
+      release: () => {
+        for (const t of stream.getTracks()) t.stop();
+        if (sound) {
+          try {
+            mix?.disconnect(sound);
+          } catch {
+            // Already gone with the stream's sound.
+          }
+        }
+      },
+    };
   }
 
   /** Ask the engine to end the session. */
@@ -498,6 +529,8 @@ export class RpStream {
     this.gain = this.audioCtx.createGain();
     this.gain.gain.value = this.volume;
     this.gain.connect(this.audioCtx.destination);
+    this.mix = this.audioCtx.createGain();
+    this.mix.connect(this.gain);
     this.audio = new AudioDecoder({
       output: (data) => this.play(data),
       error: () => {
@@ -533,7 +566,7 @@ export class RpStream {
       if (this.audioAt < now || this.audioAt > now + AUDIO_LATE_S) this.audioAt = now + AUDIO_LEAD_S;
       const src = ctx.createBufferSource();
       src.buffer = buf;
-      src.connect(this.gain ?? ctx.destination);
+      src.connect(this.mix ?? this.gain ?? ctx.destination);
       src.start(this.audioAt);
       this.audioAt += buf.duration;
     } finally {

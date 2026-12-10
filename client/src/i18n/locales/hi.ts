@@ -2796,6 +2796,14 @@ const hi: Translations = {
   rp_press_a_key: "कोई कुंजी दबाएँ…",
   rp_set_key: "कुंजी तय करें",
   rp_keys_reset: "डिफ़ॉल्ट पर लौटाएँ",
+  rp_record: "क्लिप रिकॉर्ड करें",
+  rp_record_stop: "रिकॉर्डिंग रोकें",
+  rp_recording: "रिकॉर्डिंग {time}",
+  rp_clip_saving: "क्लिप सहेजी जा रही है…",
+  rp_clip_saved: "क्लिप सहेजी गई: {where}",
+  rp_clip_ready: "क्लिप रिकॉर्ड हुई",
+  rp_clip_failed: "क्लिप रिकॉर्ड या सहेजी नहीं जा सकी।",
+  rp_save_clip_title: "क्लिप सहेजें",
 };
 
 export default hi;

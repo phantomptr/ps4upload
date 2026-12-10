@@ -2796,6 +2796,14 @@ const ko: Translations = {
   rp_press_a_key: "키를 누르세요…",
   rp_set_key: "키 지정",
   rp_keys_reset: "기본값으로 재설정",
+  rp_record: "클립 녹화",
+  rp_record_stop: "녹화 중지",
+  rp_recording: "녹화 중 {time}",
+  rp_clip_saving: "클립 저장 중…",
+  rp_clip_saved: "클립 저장됨: {where}",
+  rp_clip_ready: "클립을 녹화했습니다",
+  rp_clip_failed: "클립을 녹화하거나 저장하지 못했습니다.",
+  rp_save_clip_title: "클립 저장",
 };
 
 export default ko;

@@ -2796,6 +2796,14 @@ const zhCN: Translations = {
   rp_press_a_key: "请按一个键…",
   rp_set_key: "设置按键",
   rp_keys_reset: "恢复默认",
+  rp_record: "录制片段",
+  rp_record_stop: "停止录制",
+  rp_recording: "正在录制 {time}",
+  rp_clip_saving: "正在保存片段…",
+  rp_clip_saved: "片段已保存：{where}",
+  rp_clip_ready: "已录制片段",
+  rp_clip_failed: "无法录制或保存片段。",
+  rp_save_clip_title: "保存片段",
 };
 
 export default zhCN;

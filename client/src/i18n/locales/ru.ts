@@ -2796,6 +2796,14 @@ const ru: Translations = {
   rp_press_a_key: "Нажмите клавишу…",
   rp_set_key: "Назначить клавишу",
   rp_keys_reset: "Сбросить по умолчанию",
+  rp_record: "Записать клип",
+  rp_record_stop: "Остановить запись",
+  rp_recording: "Запись {time}",
+  rp_clip_saving: "Сохранение клипа…",
+  rp_clip_saved: "Клип сохранён: {where}",
+  rp_clip_ready: "Клип записан",
+  rp_clip_failed: "Не удалось записать или сохранить клип.",
+  rp_save_clip_title: "Сохранить клип",
 };
 
 export default ru;

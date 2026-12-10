@@ -2796,6 +2796,14 @@ const tr: Translations = {
   rp_press_a_key: "Bir tuşa bas…",
   rp_set_key: "Tuş ata",
   rp_keys_reset: "Varsayılanlara dön",
+  rp_record: "Klip kaydet",
+  rp_record_stop: "Kaydı durdur",
+  rp_recording: "Kaydediliyor {time}",
+  rp_clip_saving: "Klip kaydediliyor…",
+  rp_clip_saved: "Klip kaydedildi: {where}",
+  rp_clip_ready: "Klip kaydedildi",
+  rp_clip_failed: "Klip kaydedilemedi.",
+  rp_save_clip_title: "Klibi kaydet",
 };
 
 export default tr;

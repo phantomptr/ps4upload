@@ -2796,6 +2796,14 @@ const vi: Translations = {
   rp_press_a_key: "Nhấn một phím…",
   rp_set_key: "Đặt phím",
   rp_keys_reset: "Khôi phục mặc định",
+  rp_record: "Quay clip",
+  rp_record_stop: "Dừng quay",
+  rp_recording: "Đang quay {time}",
+  rp_clip_saving: "Đang lưu clip…",
+  rp_clip_saved: "Đã lưu clip: {where}",
+  rp_clip_ready: "Đã quay clip",
+  rp_clip_failed: "Không quay hoặc lưu được clip.",
+  rp_save_clip_title: "Lưu đoạn clip",
 };
 
 export default vi;

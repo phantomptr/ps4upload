@@ -228,6 +228,42 @@ test("the on-screen controller, the PS button and a changed key send the pad", a
   expect(errors).toEqual([]);
 });
 
+test("Record a clip saves the stream as a video file on this computer", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await mockEngine(page, (path) =>
+    path === "/api/ps4/rp/status"
+      ? { body: { registered: true, nickname: "PS4-123", session: "streaming", session_id: 1 } }
+      : undefined,
+  );
+  await page.routeWebSocket(/\/api\/ps4\/rp\/ws/, (ws) => ws.send(JSON.stringify({ stage: "streaming" })));
+  await openScreen(page, "/play", "Play");
+  await page.getByRole("button", { name: "Show the stream" }).click();
+  // No PS4 sends a picture here: draw a moving one on the stream's canvas, so there is something
+  // to record.
+  await page.getByTestId("rp-canvas").evaluate((c: HTMLCanvasElement) => {
+    const g = c.getContext("2d");
+    let n = 0;
+    setInterval(() => {
+      if (!g) return;
+      g.fillStyle = n++ % 2 ? "#204060" : "#c08020";
+      g.fillRect(0, 0, c.width, c.height);
+    }, 33);
+  });
+  const record = page.getByTestId("rp-record");
+  await expect(record).toBeEnabled();
+  await record.click();
+  await expect(record).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("rp-recording")).toContainText("Recording 0:0");
+  await page.waitForTimeout(1500);
+  const download = page.waitForEvent("download");
+  await record.click();
+  expect((await download).suggestedFilename()).toMatch(/^ps4-remote-play-[0-9T-]+\.(mp4|webm)$/);
+  await expect(page.getByTestId("rp-recording")).toBeHidden();
+  await expect(page.getByText("Clip recorded")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test("a stream that ends by itself says why and starts again; Stop says nothing", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);

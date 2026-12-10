@@ -2796,6 +2796,14 @@ const th: Translations = {
   rp_press_a_key: "กดปุ่ม…",
   rp_set_key: "ตั้งปุ่ม",
   rp_keys_reset: "คืนค่าเริ่มต้น",
+  rp_record: "บันทึกคลิป",
+  rp_record_stop: "หยุดบันทึก",
+  rp_recording: "กำลังบันทึก {time}",
+  rp_clip_saving: "กำลังบันทึกคลิปลงเครื่อง…",
+  rp_clip_saved: "บันทึกคลิปแล้ว: {where}",
+  rp_clip_ready: "บันทึกคลิปแล้ว",
+  rp_clip_failed: "บันทึกคลิปไม่ได้",
+  rp_save_clip_title: "บันทึกคลิป",
 };
 
 export default th;

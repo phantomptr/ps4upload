@@ -2796,6 +2796,14 @@ const it: Translations = {
   rp_press_a_key: "Premi un tasto…",
   rp_set_key: "Imposta tasto",
   rp_keys_reset: "Ripristina predefiniti",
+  rp_record: "Registra una clip",
+  rp_record_stop: "Ferma la registrazione",
+  rp_recording: "Registrazione {time}",
+  rp_clip_saving: "Salvataggio della clip…",
+  rp_clip_saved: "Clip salvata: {where}",
+  rp_clip_ready: "Clip registrata",
+  rp_clip_failed: "Impossibile registrare o salvare la clip.",
+  rp_save_clip_title: "Salva la clip",
 };
 
 export default it;

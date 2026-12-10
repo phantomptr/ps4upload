@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type PointerEvent } from "react";
 import { useSearchParams } from "react-router";
-import { Camera, Gamepad2, ListChecks, Loader2, Maximize, PictureInPicture2, Play, Power, Radio, Settings2, Square, Trash2, Volume2, VolumeX, Mic, MicOff } from "lucide-react";
+import { Camera, Gamepad2, ListChecks, Loader2, Maximize, PictureInPicture2, Play, Power, Radio, Settings2, Square, Trash2, Video, Volume2, VolumeX, Mic, MicOff } from "lucide-react";
 import {
   rpForget,
   rpRegister,
@@ -24,6 +24,7 @@ import { nextKeyboard, type RpKeyboardState } from "../lib/rpKeyboard";
 import { RpStream, canDecodeVideo } from "../lib/rpStream";
 import type { KeyAction, PadState } from "../lib/rpPad";
 import { loadKeymap, saveKeymap } from "../lib/rpKeymap";
+import { ClipRecorder, MAX_CLIP_MS, canRecordClips, clipClock, clipName } from "../lib/rpClip";
 import { pressesPad, touchAt } from "../lib/rpTouch";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { canUseMic } from "../lib/rpMic";
@@ -546,6 +547,76 @@ function StreamView({
   const touchFirst = useTouchFirst(prefs.touchControls);
   const sendScreenPad = useCallback((p: PadState) => stream.current?.setScreenPad(p), []);
   const pressPs = useCallback((down: boolean) => stream.current?.setPs(down), []);
+  // A clip being recorded on this computer (lib/rpClip.ts), and how long it has run.
+  const [canClip] = useState(canRecordClips);
+  const clipRef = useRef<ClipRecorder | null>(null);
+  const [clipAt, setClipAt] = useState<number | null>(null);
+  const [clipMs, setClipMs] = useState(0);
+  const [clipSaving, setClipSaving] = useState(false);
+  const saveClip = useCallback(
+    async (rec: ClipRecorder) => {
+      setClipSaving(true);
+      try {
+        const blob = await rec.stop();
+        if (!blob) {
+          setNote(tr("rp_clip_failed"));
+          return;
+        }
+        const where = await saveBinaryFile(clipName(rec.startedAt, rec.ext), tr("rp_save_clip_title"), blob);
+        if (where !== null) {
+          logAction("remote play: clip saved");
+          setNote(where ? tr("rp_clip_saved", { where }) : tr("rp_clip_ready"));
+        }
+      } catch {
+        setNote(tr("rp_clip_failed"));
+      } finally {
+        setClipSaving(false);
+      }
+    },
+    [tr],
+  );
+  const stopClip = useCallback(() => {
+    const rec = clipRef.current;
+    if (!rec) return;
+    clipRef.current = null;
+    setClipAt(null);
+    void saveClip(rec);
+  }, [saveClip]);
+  const toggleClip = () => {
+    if (clipRef.current) return stopClip();
+    setNote("");
+    const src = stream.current?.clipSource();
+    if (!src) {
+      setNote(tr("rp_clip_failed"));
+      return;
+    }
+    try {
+      const rec = new ClipRecorder(src);
+      clipRef.current = rec;
+      setClipMs(0);
+      setClipAt(rec.startedAt.getTime());
+      logAction("remote play: clip started");
+    } catch {
+      src.release();
+      setNote(tr("rp_clip_failed"));
+    }
+  };
+  // The running time; a clip this long stops and is saved on its own.
+  useEffect(() => {
+    if (clipAt === null) return;
+    const t = setInterval(() => {
+      const ms = Date.now() - clipAt;
+      setClipMs(ms);
+      if (ms >= MAX_CLIP_MS) stopClip();
+    }, 500);
+    return () => clearInterval(t);
+  }, [clipAt, stopClip]);
+  // The stream ended while recording: what was recorded is saved.
+  const stopClipRef = useRef(stopClip);
+  useEffect(() => {
+    stopClipRef.current = stopClip;
+  }, [stopClip]);
+  useEffect(() => () => stopClipRef.current(), []);
   const [micOn, setMicOn] = useState(false);
   const [micError, setMicError] = useState("");
   const toggleMic = async () => {
@@ -709,6 +780,22 @@ function StreamView({
         <Camera className="h-4 w-4" aria-hidden />
         {tr("rp_save_picture")}
       </Button>
+      {canClip && (
+        <Button
+          onClick={toggleClip}
+          disabled={clipSaving || (!picture && stage !== "streaming")}
+          aria-pressed={clipAt !== null}
+          data-testid="rp-record"
+        >
+          {clipAt !== null ? <Square className="h-4 w-4" aria-hidden /> : <Video className="h-4 w-4" aria-hidden />}
+          {clipSaving ? tr("rp_clip_saving") : clipAt !== null ? tr("rp_record_stop") : tr("rp_record")}
+        </Button>
+      )}
+      {clipAt !== null && (
+        <span className="chip min-h-8 px-3 font-mono text-xs text-[var(--color-bad)]" role="status" data-testid="rp-recording">
+          {tr("rp_recording", { time: clipClock(clipMs) })}
+        </span>
+      )}
       {RpStream.canPictureInPicture() && (
         <Button onClick={pip} disabled={!picture}>
           <PictureInPicture2 className="h-4 w-4" aria-hidden />

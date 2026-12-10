@@ -2796,6 +2796,14 @@ const ar: Translations = {
   rp_press_a_key: "اضغط مفتاحًا…",
   rp_set_key: "تعيين مفتاح",
   rp_keys_reset: "استعادة الافتراضي",
+  rp_record: "تسجيل مقطع",
+  rp_record_stop: "إيقاف التسجيل",
+  rp_recording: "جارٍ التسجيل {time}",
+  rp_clip_saving: "جارٍ حفظ المقطع…",
+  rp_clip_saved: "تم حفظ المقطع: {where}",
+  rp_clip_ready: "تم تسجيل المقطع",
+  rp_clip_failed: "تعذّر تسجيل المقطع أو حفظه.",
+  rp_save_clip_title: "حفظ المقطع",
 };
 
 export default ar;

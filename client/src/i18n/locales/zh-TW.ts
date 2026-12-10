@@ -2796,6 +2796,14 @@ const zhTW: Translations = {
   rp_press_a_key: "請按一個鍵…",
   rp_set_key: "設定按鍵",
   rp_keys_reset: "恢復預設值",
+  rp_record: "錄製片段",
+  rp_record_stop: "停止錄製",
+  rp_recording: "正在錄製 {time}",
+  rp_clip_saving: "正在儲存片段…",
+  rp_clip_saved: "片段已儲存：{where}",
+  rp_clip_ready: "已錄製片段",
+  rp_clip_failed: "無法錄製或儲存片段。",
+  rp_save_clip_title: "儲存片段",
 };
 
 export default zhTW;

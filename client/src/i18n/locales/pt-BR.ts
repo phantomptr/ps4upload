@@ -2796,6 +2796,14 @@ const ptBR: Translations = {
   rp_press_a_key: "Pressione uma tecla…",
   rp_set_key: "Definir tecla",
   rp_keys_reset: "Restaurar padrões",
+  rp_record: "Gravar um clipe",
+  rp_record_stop: "Parar a gravação",
+  rp_recording: "Gravando {time}",
+  rp_clip_saving: "Salvando o clipe…",
+  rp_clip_saved: "Clipe salvo: {where}",
+  rp_clip_ready: "Clipe gravado",
+  rp_clip_failed: "Não foi possível gravar ou salvar o clipe.",
+  rp_save_clip_title: "Salvar o clipe",
 };
 
 export default ptBR;

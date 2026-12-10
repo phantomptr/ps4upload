@@ -20,6 +20,8 @@ What's new in PS4Upload, written for humans.
   when it shows, its size and how see-through it is. The stream bar also has a PS button.
 - **Choose your keys.** Settings › Controls lists what each keyboard key does on the controller,
   and Set key changes it. Reset to defaults puts the usual keys back.
+- **Record a clip.** Record a clip on the stream bar records the picture and sound on this
+  computer and saves them as a video file when you stop (at most 10 minutes per clip).
 
 - **Saves on a USB drive.** Saves lists the saves on a USB drive plugged into the PS4 (the layout
   the PS4's own Copy to USB uses), restores one, and copies a game's saves onto the drive.

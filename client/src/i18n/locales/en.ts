@@ -2803,6 +2803,14 @@ const en: Translations = {
   rp_press_a_key: "Press a key…",
   rp_set_key: "Set key",
   rp_keys_reset: "Reset to defaults",
+  rp_record: "Record a clip",
+  rp_record_stop: "Stop recording",
+  rp_recording: "Recording {time}",
+  rp_clip_saving: "Saving the clip…",
+  rp_clip_saved: "Clip saved: {where}",
+  rp_clip_ready: "Clip recorded",
+  rp_clip_failed: "Couldn't record or save the clip.",
+  rp_save_clip_title: "Save the clip",
 };
 
 export default en;

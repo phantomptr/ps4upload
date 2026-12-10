@@ -2796,6 +2796,14 @@ const bn: Translations = {
   rp_press_a_key: "একটি কী চাপুন…",
   rp_set_key: "কী নির্ধারণ",
   rp_keys_reset: "ডিফল্টে ফেরান",
+  rp_record: "ক্লিপ রেকর্ড করুন",
+  rp_record_stop: "রেকর্ডিং থামান",
+  rp_recording: "রেকর্ড হচ্ছে {time}",
+  rp_clip_saving: "ক্লিপ সেভ হচ্ছে…",
+  rp_clip_saved: "ক্লিপ সেভ হয়েছে: {where}",
+  rp_clip_ready: "ক্লিপ রেকর্ড হয়েছে",
+  rp_clip_failed: "ক্লিপ রেকর্ড বা সেভ করা যায়নি।",
+  rp_save_clip_title: "ক্লিপটি সংরক্ষণ করুন",
 };
 
 export default bn;

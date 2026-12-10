@@ -2796,6 +2796,14 @@ const hu: Translations = {
   rp_press_a_key: "Nyomj meg egy billentyűt…",
   rp_set_key: "Billentyű beállítása",
   rp_keys_reset: "Alapértelmezések visszaállítása",
+  rp_record: "Klip felvétele",
+  rp_record_stop: "Felvétel leállítása",
+  rp_recording: "Felvétel {time}",
+  rp_clip_saving: "A klip mentése…",
+  rp_clip_saved: "Klip mentve: {where}",
+  rp_clip_ready: "Klip rögzítve",
+  rp_clip_failed: "Nem sikerült felvenni vagy menteni a klipet.",
+  rp_save_clip_title: "A klip mentése",
 };
 
 export default hu;

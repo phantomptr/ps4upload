@@ -2796,6 +2796,14 @@ const id: Translations = {
   rp_press_a_key: "Tekan tombol…",
   rp_set_key: "Atur tombol",
   rp_keys_reset: "Kembalikan ke bawaan",
+  rp_record: "Rekam klip",
+  rp_record_stop: "Hentikan rekaman",
+  rp_recording: "Merekam {time}",
+  rp_clip_saving: "Menyimpan klip…",
+  rp_clip_saved: "Klip disimpan: {where}",
+  rp_clip_ready: "Klip direkam",
+  rp_clip_failed: "Klip tidak dapat direkam atau disimpan.",
+  rp_save_clip_title: "Simpan klip",
 };
 
 export default id;

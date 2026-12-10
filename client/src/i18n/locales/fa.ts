@@ -2796,6 +2796,14 @@ const fa: Translations = {
   rp_press_a_key: "یک کلید را بزنید…",
   rp_set_key: "تنظیم کلید",
   rp_keys_reset: "بازگشت به پیش‌فرض",
+  rp_record: "ضبط کلیپ",
+  rp_record_stop: "توقف ضبط",
+  rp_recording: "در حال ضبط {time}",
+  rp_clip_saving: "در حال ذخیرهٔ کلیپ…",
+  rp_clip_saved: "کلیپ ذخیره شد: {where}",
+  rp_clip_ready: "کلیپ ضبط شد",
+  rp_clip_failed: "کلیپ ضبط یا ذخیره نشد.",
+  rp_save_clip_title: "ذخیره کلیپ",
 };
 
 export default fa;

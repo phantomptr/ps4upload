@@ -2796,6 +2796,14 @@ const ja: Translations = {
   rp_press_a_key: "キーを押してください…",
   rp_set_key: "キーを設定",
   rp_keys_reset: "初期設定に戻す",
+  rp_record: "クリップを録画",
+  rp_record_stop: "録画を停止",
+  rp_recording: "録画中 {time}",
+  rp_clip_saving: "クリップを保存中…",
+  rp_clip_saved: "クリップを保存しました: {where}",
+  rp_clip_ready: "クリップを録画しました",
+  rp_clip_failed: "クリップを録画または保存できませんでした。",
+  rp_save_clip_title: "クリップを保存",
 };
 
 export default ja;
