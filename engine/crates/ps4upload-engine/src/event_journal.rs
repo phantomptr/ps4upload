@@ -103,6 +103,8 @@ pub struct Journal {
     last_prune_ms: u64,
     /// Today's file, kept open, and its name.
     open_file: Option<(String, fs::File)>,
+    /// Today's file's size. It is never deleted, so it alone must stay under the limit.
+    open_size: u64,
 }
 
 impl Journal {
@@ -115,6 +117,7 @@ impl Journal {
             dropped: 0,
             last_prune_ms: 0,
             open_file: None,
+            open_size: 0,
         }
     }
 
@@ -131,11 +134,27 @@ impl Journal {
                 .open(self.dir.join(&name))
                 .ok()
                 .map(|f| (name, f));
+            self.open_size = self
+                .open_file
+                .as_ref()
+                .and_then(|(_, f)| f.metadata().ok())
+                .map_or(0, |m| m.len());
             // A new day: old files may be due.
             self.last_prune_ms = 0;
         }
         let ok = match (&mut self.open_file, serde_json::to_string(line)) {
-            (Some((_, f)), Ok(text)) => writeln!(f, "{text}").is_ok(),
+            // A day with more than the whole journal may hold: the rest of it is dropped.
+            (Some(_), Ok(text)) if self.open_size + text.len() as u64 + 1 > self.max_total => {
+                self.dropped += 1;
+                return;
+            }
+            (Some((_, f)), Ok(text)) => {
+                let ok = writeln!(f, "{text}").is_ok();
+                if ok {
+                    self.open_size += text.len() as u64 + 1;
+                }
+                ok
+            }
             _ => false,
         };
         if !ok {
@@ -441,6 +460,30 @@ mod tests {
         assert!(names.contains(&day_file_name(t + 9 * DAY)), "today stays");
         let total: u64 = j.files_oldest_first().iter().map(|(_, n)| n).sum();
         assert!(total <= 400, "{total}");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn one_day_alone_stays_under_the_cap() {
+        let dir = tmp("day");
+        let t = 1_796_817_600_000;
+        let mut j = Journal::open(dir.clone(), 400, 7 * DAY);
+        for n in 0..50 {
+            j.write(&line(t + n, "transfers", n));
+        }
+        let size = fs::metadata(dir.join(day_file_name(t))).unwrap().len();
+        assert!(size <= 400, "{size}");
+        assert!(j.dropped() > 0);
+        // Opened again (a restart): what is there already counts.
+        let mut j = Journal::open(dir.clone(), 400, 7 * DAY);
+        j.write(&line(t + 99, "transfers", 99));
+        assert_eq!(
+            fs::metadata(dir.join(day_file_name(t))).unwrap().len(),
+            size
+        );
+        // The next day starts a new file.
+        j.write(&line(t + DAY, "transfers", 100));
+        assert!(dir.join(day_file_name(t + DAY)).exists());
         let _ = fs::remove_dir_all(&dir);
     }
 
