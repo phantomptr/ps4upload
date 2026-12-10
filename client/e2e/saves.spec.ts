@@ -174,3 +174,32 @@ test("a restore is followed to its end even when the person looks elsewhere mean
   await expect(page.getByRole("button", { name: "Back up all" })).toBeEnabled();
   expect(errors).toEqual([]);
 });
+
+test("a save says when it changed, and the notice on the PS4 is off until ticked", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  let notice = false;
+  let sent: Record<string, unknown> | null = null;
+  const auto = () => ({ settings: { enabled: true, dir: "", keep: 5, interval_minutes: 60, when_seen: true, consoles: ["192.0.2.10"], notice }, dir: "/b", consoles: [] });
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/ps4/saves")
+      return { body: { titles: [{ user: "10c8cf6e", title_id: "CUSA07211", size: 2048, saves: [{ name: "SAVE0", size: 2048, complete: true, mtime: 1765000000 }] }] } };
+    if (path === "/api/ps4/games") return GAMES;
+    if (path === "/api/ps4/saves/auto") {
+      if (req.method() === "POST") {
+        sent = bodyOf(req);
+        notice = sent.notice === true;
+      }
+      return { body: auto() };
+    }
+    return undefined;
+  });
+  await openScreen(page, "/saves", "Saves");
+  await expect(page.getByText(/Changed .*2025/).first()).toBeVisible();
+  const box = page.getByRole("checkbox", { name: "Show a notice on the PS4 when a backup check finishes" });
+  await expect(box).not.toBeChecked();
+  await box.click();
+  await expect(box).toBeChecked();
+  expect(sent).toEqual({ notice: true });
+  expect(errors).toEqual([]);
+});

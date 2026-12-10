@@ -134,6 +134,7 @@ pub async fn send(State(st): State<AppState>, Json(b): Json<SendBody>) -> Respon
     if let Err(r) = crate::helper_send::check(&st, &addr, &image, b.force).await {
         return *r;
     }
+    crate::nexhen::before_send(&st, &addr);
     let lc = st.lifecycle.clone();
     let addr2 = addr.clone();
     let r = if elf {
@@ -147,6 +148,7 @@ pub async fn send(State(st): State<AppState>, Json(b): Json<SendBody>) -> Respon
     } else {
         tokio::task::spawn_blocking(move || payload::send_raw_with(&addr, port, &image, &lc)).await
     };
+    crate::nexhen::after_send(&st, &addr2);
     if let Ok(Ok(sent)) = &r {
         crate::helper_send::after_send(&st, &addr2, sent.helper);
     }

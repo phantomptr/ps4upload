@@ -863,8 +863,8 @@ describe("Play Rooms knocks over the hub", () => {
     const want: Record<string, string> = {
       busy: "Too many people are asking to join this room right now. Try again in a moment.",
       slow_down: "Too many wrong room codes. Wait a minute, then try again.",
-      unreachable: "Sam's computer couldn't reach their PS5. Try again in a moment.",
-      old_helper: "Sam's PS5 needs an updated helper for Play Rooms.",
+      unreachable: "Sam's computer couldn't reach their PS4. Try again in a moment.",
+      old_helper: "Sam's PS4 needs an updated helper for Play Rooms.",
       expired: "Your place in the game was lost. Ask Sam to let you in again.",
       already_asking: "You're already asking Sam from this device. Wait for their answer.",
     };

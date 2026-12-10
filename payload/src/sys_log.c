@@ -42,6 +42,7 @@ size_t sys_log_clean(char *buf, size_t n) {
 
 #include "mgmt_fs.h"
 #include "ava1_app_gen.h"
+#include "klog_relay.h"
 
 #define MSGBUF_HARD_CAP (1024u * 1024u)
 
@@ -90,22 +91,25 @@ int sys_log_syslog_rpc(const char *body, size_t len, uint8_t *out, size_t cap, s
 int sys_log_klog_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len) {
     size_t max = sys_log_max_bytes(body, len);
     char *buf;
-    ssize_t n;
-    int fd, rc;
+    ssize_t n = 0;
+    int fd, rc, e;
     fd = open("/dev/klog", O_RDONLY | O_NONBLOCK);
-    if (fd < 0) {
-        if (errno == EBUSY) return mgmt_error(out, cap, out_len, AVA1_ERR_BUSY, "klog_busy");
-        return io_error(out, cap, out_len, "klog_open", errno);
+    e = errno;
+    /* Another program holds it (a kernel log server): its copy of the same lines instead. */
+    if (fd < 0 && !klog_relay_available()) {
+        if (e == EBUSY) return mgmt_error(out, cap, out_len, AVA1_ERR_BUSY, "klog_busy");
+        return io_error(out, cap, out_len, "klog_open", e);
     }
     if (max > cap) max = cap;
     if (!(buf = malloc(max))) {
-        close(fd);
+        if (fd >= 0) close(fd);
         return mgmt_error(out, cap, out_len, AVA1_ERR_INTERNAL, "klog_oom");
     }
-    n = read(fd, buf, max); /* non-blocking: what is queued now, or nothing (EAGAIN) */
-    close(fd);
-    if (n < 0) n = 0;
-    rc = put_tail(buf, (size_t)n, max, out, cap, out_len);
+    if (fd >= 0) {
+        n = read(fd, buf, max); /* non-blocking: what is queued now, or nothing (EAGAIN) */
+        close(fd);
+    }
+    rc = put_tail(buf, klog_read_result(fd < 0, (long)n, buf, max), max, out, cap, out_len);
     free(buf);
     return rc;
 }

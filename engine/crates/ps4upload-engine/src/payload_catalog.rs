@@ -5,9 +5,9 @@
 //!   with their project and release pages. It is a list of links: nothing in it is downloaded by
 //!   itself, and no payload ships with the app.
 //! - A **source** is a GitHub or Gitea/Forgejo repository the user adds (a catalog entry can be
-//!   added as one in a click). Its releases are read when asked, and its .elf/.bin is downloaded
-//!   only when asked (`POST /api/payloads/sources/{id}/download`), into
-//!   `<data>/payloads/<id>/<tag>/<file>`.
+//!   added as one in a click, and is one once it is downloaded). Its releases are read when asked,
+//!   and its .elf/.bin is downloaded only when asked (`POST /api/payloads/sources/{id}/download`),
+//!   into `<data>/payloads/<id>/<tag>/<file>`. A file named for the PS5 is never offered.
 //! - **Updates**: `POST /api/payloads/updates/check` reads each downloaded source's newest release
 //!   and says whether it is newer than the copy here; `GET /api/payloads/updates` is the last check.
 //! - **Rollback**: the last [`KEEP_VERSIONS`] downloads of each source are kept;
@@ -15,9 +15,9 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use axum::extract::{Path as UrlPath, State};
+use axum::extract::{Path as UrlPath, Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
@@ -202,6 +202,18 @@ struct Kept {
     versions: Vec<Version>,
 }
 
+/// One payload file of a release.
+#[derive(Debug, Clone, Serialize)]
+pub struct ReleaseFile {
+    pub name: String,
+    pub size: u64,
+    #[serde(skip)]
+    url: String,
+    /// The SHA-256 the release lists for it ("" = none; GitHub lists one).
+    #[serde(skip)]
+    sha256: String,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct Release {
     pub tag: String,
@@ -212,6 +224,8 @@ pub struct Release {
     pub asset: String,
     pub asset_url: String,
     pub size: u64,
+    /// Every payload file a download may take, the usual one first.
+    pub files: Vec<ReleaseFile>,
 }
 
 fn now() -> u64 {
@@ -238,19 +252,17 @@ fn root(st: &AppState) -> Result<PathBuf, Box<Response>> {
 static LOCK: Mutex<()> = Mutex::new(());
 
 fn read_json<T: for<'a> Deserialize<'a> + Default>(p: &Path) -> T {
-    std::fs::read(p)
-        .ok()
-        .and_then(|b| serde_json::from_slice(&b).ok())
-        .unwrap_or_default()
+    let Ok(bytes) = std::fs::read(p) else {
+        return T::default();
+    };
+    serde_json::from_slice(&bytes).unwrap_or_else(|e| {
+        crate::settings_store::set_aside(p, &e.to_string());
+        T::default()
+    })
 }
 
 fn write_json<T: Serialize>(p: &Path, v: &T) -> Result<(), String> {
-    if let Some(d) = p.parent() {
-        std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
-    }
-    let tmp = p.with_extension("json.tmp");
-    std::fs::write(&tmp, serde_json::to_vec_pretty(v).unwrap_or_default())
-        .and_then(|_| std::fs::rename(&tmp, p))
+    crate::settings_store::write_atomic(p, &serde_json::to_vec_pretty(v).unwrap_or_default())
         .map_err(|e| format!("{}: {e}", p.display()))
 }
 
@@ -303,6 +315,43 @@ pub async fn list_sources(State(st): State<AppState>) -> Response {
         .map(|s| source_view(&root, s))
         .collect();
     Json(json!({ "sources": list })).into_response()
+}
+
+/// The source for a repository's link. A catalog entry's repository is that entry, with its PS4
+/// file (unless the hint names another PS4 one): some of them publish a PS5 build under a plain
+/// name. Any other never takes a catalog entry's id.
+fn source_from_link(
+    host: String,
+    owner: String,
+    repo: String,
+    name: String,
+    asset_hint: String,
+) -> Source {
+    let known = CATALOG.iter().find(|c| {
+        !c.asset_hint.is_empty()
+            && c.host == host
+            && c.owner.eq_ignore_ascii_case(&owner)
+            && c.repo.eq_ignore_ascii_case(&repo)
+    });
+    if let Some(c) = known {
+        let mut s = catalog_source(c);
+        if asset_hint.to_ascii_lowercase().contains("ps4") {
+            s.asset_hint = asset_hint;
+        }
+        return s;
+    }
+    let mut id = slug(&format!("{owner}-{repo}"));
+    if CATALOG.iter().any(|c| c.id == id) {
+        id = format!("source-{id}");
+    }
+    Source {
+        id,
+        name,
+        host,
+        owner,
+        repo,
+        asset_hint,
+    }
 }
 
 #[derive(Deserialize)]
@@ -369,6 +418,18 @@ fn slug(s: &str) -> String {
     }
 }
 
+/// A catalog entry as a source.
+fn catalog_source(c: &CatalogEntry) -> Source {
+    Source {
+        id: c.id.into(),
+        name: c.name.into(),
+        host: c.host.into(),
+        owner: c.owner.into(),
+        repo: c.repo.into(),
+        asset_hint: c.asset_hint.into(),
+    }
+}
+
 /// `POST /api/payloads/sources {catalog_id}` or `{url, name?, asset_hint?}` → the source (as
 /// listed). The same repository twice: 409 `exists`.
 pub async fn add_source(State(st): State<AppState>, Json(b): Json<AddBody>) -> Response {
@@ -390,14 +451,7 @@ pub async fn add_source(State(st): State<AppState>, Json(b): Json<AddBody>) -> R
                 ),
             );
         }
-        Source {
-            id: c.id.into(),
-            name: c.name.into(),
-            host: c.host.into(),
-            owner: c.owner.into(),
-            repo: c.repo.into(),
-            asset_hint: c.asset_hint.into(),
-        }
+        catalog_source(c)
     } else {
         let Some((host, owner, repo)) = b.url.as_deref().and_then(parse_repo_url) else {
             return api_err(
@@ -411,14 +465,13 @@ pub async fn add_source(State(st): State<AppState>, Json(b): Json<AddBody>) -> R
             .map(|n| n.trim().to_string())
             .filter(|n| !n.is_empty())
             .unwrap_or_else(|| repo.clone());
-        Source {
-            id: slug(&format!("{owner}-{repo}")),
-            name,
+        source_from_link(
             host,
             owner,
             repo,
-            asset_hint: b.asset_hint.unwrap_or_default().trim().to_string(),
-        }
+            name,
+            b.asset_hint.unwrap_or_default().trim().to_string(),
+        )
     };
     let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut all = sources_of(&root);
@@ -470,21 +523,69 @@ fn agent() -> ureq::Agent {
     )
 }
 
-/// The file of a release to take: one whose name holds `hint`, else the first .elf, else .bin.
-fn pick_asset<'a>(assets: &'a [serde_json::Value], hint: &str) -> Option<&'a serde_json::Value> {
-    let name = |a: &serde_json::Value| a["name"].as_str().unwrap_or("").to_ascii_lowercase();
-    let payload = |a: &&serde_json::Value| {
-        let n = name(a);
-        n.ends_with(".elf") || n.ends_with(".bin")
-    };
-    if !hint.is_empty() {
-        let h = hint.to_ascii_lowercase();
-        return assets.iter().filter(payload).find(|a| name(a).contains(&h));
-    }
-    assets
+/// A file named for the PS5 and not for the PS4 too: never offered to a PS4.
+fn names_ps5(name: &str) -> bool {
+    let n = name.to_ascii_lowercase();
+    n.contains("ps5") && !n.contains("ps4")
+}
+
+/// The payload files of a release (.elf or .bin, none of them the PS5's), the one to take first:
+/// those whose name holds `hint`, or without one the PS4's by name, then any .elf, then any .bin.
+fn payload_files(assets: &[serde_json::Value], hint: &str) -> Vec<ReleaseFile> {
+    let hint = hint.to_ascii_lowercase();
+    let lower = |f: &ReleaseFile| f.name.to_ascii_lowercase();
+    let mut out: Vec<ReleaseFile> = assets
         .iter()
-        .find(|a| name(a).ends_with(".elf"))
-        .or_else(|| assets.iter().find(|a| name(a).ends_with(".bin")))
+        .map(|a| ReleaseFile {
+            name: a["name"].as_str().unwrap_or("").to_string(),
+            size: a["size"].as_u64().unwrap_or(0),
+            url: a["browser_download_url"].as_str().unwrap_or("").to_string(),
+            sha256: a["digest"]
+                .as_str()
+                .and_then(|d| d.strip_prefix("sha256:"))
+                .unwrap_or("")
+                .to_ascii_lowercase(),
+        })
+        .filter(|f| {
+            let n = lower(f);
+            (n.ends_with(".elf") || n.ends_with(".bin")) && !names_ps5(&n) && n.contains(&hint)
+        })
+        .collect();
+    if hint.is_empty() {
+        out.sort_by_key(|f| {
+            let n = lower(f);
+            (!n.contains("ps4"), !n.ends_with(".elf"))
+        });
+    }
+    out
+}
+
+/// What a releases list answered: kept for an hour, so opening Payloads does not ask every project
+/// again (GitHub allows 60 questions an hour).
+const RELEASES_KEPT: Duration = Duration::from_secs(60 * 60);
+static RELEASES: Mutex<Vec<(String, Instant, Vec<Release>)>> = Mutex::new(Vec::new());
+
+/// The source's releases, as read in the last hour when they were.
+fn releases_kept_or_read(s: &Source) -> Result<Vec<Release>, String> {
+    let key = releases_key(s);
+    let kept = {
+        let g = RELEASES.lock().unwrap_or_else(|e| e.into_inner());
+        g.iter()
+            .find(|(k, at, _)| *k == key && at.elapsed() < RELEASES_KEPT)
+            .map(|(_, _, list)| list.clone())
+    };
+    match kept {
+        Some(list) => Ok(list),
+        None => releases_of(s),
+    }
+}
+
+fn releases_key(s: &Source) -> String {
+    format!(
+        "{} {}",
+        releases_api(&s.host, &s.owner, &s.repo),
+        s.asset_hint
+    )
 }
 
 /// A source's releases, newest first (as the host lists them).
@@ -509,27 +610,31 @@ fn releases_of(s: &Source) -> Result<Vec<Release>, String> {
     let list = v
         .as_array()
         .ok_or_else(|| format!("{url}: not a list of releases"))?;
-    Ok(list
+    let list: Vec<Release> = list
         .iter()
         .filter(|r| r["draft"].as_bool() != Some(true))
         .map(|r| {
             let assets = r["assets"].as_array().cloned().unwrap_or_default();
-            let a = pick_asset(&assets, &s.asset_hint);
+            let files = payload_files(&assets, &s.asset_hint);
+            let a = files.first();
             Release {
                 tag: r["tag_name"].as_str().unwrap_or("").to_string(),
                 name: r["name"].as_str().unwrap_or("").to_string(),
                 prerelease: r["prerelease"].as_bool().unwrap_or(false),
                 published_at: r["published_at"].as_str().unwrap_or("").to_string(),
-                asset: a.and_then(|a| a["name"].as_str()).unwrap_or("").to_string(),
-                asset_url: a
-                    .and_then(|a| a["browser_download_url"].as_str())
-                    .unwrap_or("")
-                    .to_string(),
-                size: a.and_then(|a| a["size"].as_u64()).unwrap_or(0),
+                asset: a.map(|a| a.name.clone()).unwrap_or_default(),
+                asset_url: a.map(|a| a.url.clone()).unwrap_or_default(),
+                size: a.map_or(0, |a| a.size),
+                files,
             }
         })
         .filter(|r| !r.tag.is_empty())
-        .collect())
+        .collect();
+    let key = releases_key(s);
+    let mut g = RELEASES.lock().unwrap_or_else(|e| e.into_inner());
+    g.retain(|(k, at, _)| *k != key && at.elapsed() < RELEASES_KEPT);
+    g.push((key, Instant::now(), list.clone()));
+    Ok(list)
 }
 
 fn find_source(root: &Path, id: &str) -> Result<Source, Box<Response>> {
@@ -539,18 +644,41 @@ fn find_source(root: &Path, id: &str) -> Result<Source, Box<Response>> {
         .ok_or_else(|| Box::new(not_found(id)))
 }
 
+/// The source `id`, or the catalog entry of that id as one (not kept yet).
+fn source_or_catalog(root: &Path, id: &str) -> Result<Source, Box<Response>> {
+    find_source(root, id).or_else(|missing| {
+        CATALOG
+            .iter()
+            .find(|c| c.id == id && !c.asset_hint.is_empty())
+            .map(catalog_source)
+            .ok_or(missing)
+    })
+}
+
+/// Keeps `s` among the sources, when it is not one yet.
+fn keep_source(root: &Path, s: &Source) -> Result<(), String> {
+    let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut all = sources_of(root);
+    if all.iter().any(|x| x.id == s.id) {
+        return Ok(());
+    }
+    all.push(s.clone());
+    write_json(&root.join("sources.json"), &all)
+}
+
 fn unreachable(e: String) -> Response {
     api_err(StatusCode::BAD_GATEWAY, "repos_unreachable", e)
 }
 
 /// `GET /api/payloads/sources/{id}/releases` → `{"releases":[{tag, name, prerelease,
-/// published_at, asset, asset_url, size}]}`.
+/// published_at, asset, asset_url, size, files:[{name, size}]}]}`, as read in the last hour. `id`:
+/// a source's, or a catalog entry's.
 pub async fn releases(State(st): State<AppState>, UrlPath(id): UrlPath<String>) -> Response {
-    let s = match root(&st).and_then(|r| find_source(&r, &id)) {
+    let s = match root(&st).and_then(|r| source_or_catalog(&r, &id)) {
         Ok(s) => s,
         Err(r) => return *r,
     };
-    match tokio::task::spawn_blocking(move || releases_of(&s)).await {
+    match tokio::task::spawn_blocking(move || releases_kept_or_read(&s)).await {
         Ok(Ok(r)) => Json(json!({ "releases": r })).into_response(),
         Ok(Err(e)) => unreachable(e),
         Err(_) => internal("reading the releases stopped"),
@@ -563,6 +691,9 @@ pub struct DownloadBody {
     /// when the source has nothing else).
     #[serde(default)]
     tag: Option<String>,
+    /// One of the release's `files`; left out, the usual one.
+    #[serde(default)]
+    file: Option<String>,
 }
 
 /// The newest release with a file, preferring full releases.
@@ -641,13 +772,33 @@ fn download_blocking(
     root: &Path,
     s: &Source,
     tag: Option<String>,
+    file: Option<String>,
 ) -> Result<Version, Box<Response>> {
-    download_inner(root, s, tag).map_err(Box::new)
+    download_inner(root, s, tag, file).map_err(Box::new)
+}
+
+/// Whether the downloaded `bytes` are the file the release lists, and a payload.
+fn check_download(f: &ReleaseFile, bytes: &[u8]) -> Result<(), &'static str> {
+    if f.size > 0 && f.size != bytes.len() as u64 {
+        return Err("download_cut_short");
+    }
+    if !f.sha256.is_empty() && f.sha256 != sha256_hex(bytes) {
+        return Err("checksum_mismatch");
+    }
+    if f.name.to_ascii_lowercase().ends_with(".elf") && !ps4upload_core::payload::is_elf(bytes) {
+        return Err("not_payload");
+    }
+    Ok(())
 }
 
 // Each early return is an answer for the client; boxed once, in download_blocking.
 #[allow(clippy::result_large_err)]
-fn download_inner(root: &Path, s: &Source, tag: Option<String>) -> Result<Version, Response> {
+fn download_inner(
+    root: &Path,
+    s: &Source,
+    tag: Option<String>,
+    file: Option<String>,
+) -> Result<Version, Response> {
     let list = releases_of(s).map_err(unreachable)?;
     let r = match &tag {
         Some(t) => list.iter().find(|r| &r.tag == t).ok_or_else(|| {
@@ -665,14 +816,18 @@ fn download_inner(root: &Path, s: &Source, tag: Option<String>) -> Result<Versio
             )
         })?,
     };
-    if r.asset_url.is_empty() {
+    let wanted = match &file {
+        Some(n) => r.files.iter().find(|f| &f.name == n),
+        None => r.files.first(),
+    };
+    let Some(f) = wanted.filter(|f| !f.url.is_empty()) else {
         return Err(api_err(
             StatusCode::NOT_FOUND,
             "not_found",
-            format!("release {} has no .elf or .bin file to send", r.tag),
+            format!("release {} has no such .elf or .bin file to send", r.tag),
         ));
-    }
-    let file = safe_name(&r.asset);
+    };
+    let file = safe_name(&f.name);
     if file.is_empty() || !ps4upload_core::payload::is_payload_file_name(&file) {
         return Err(api_err(
             StatusCode::BAD_REQUEST,
@@ -681,21 +836,37 @@ fn download_inner(root: &Path, s: &Source, tag: Option<String>) -> Result<Versio
         ));
     }
     let resp = agent()
-        .get(&r.asset_url)
+        .get(&f.url)
         .header("User-Agent", "ps4upload")
         .call()
-        .map_err(|e| unreachable(format!("{}: {e}", r.asset_url)))?;
+        .map_err(|e| match e {
+            // Some sites put a browser check in front of their files: a program is turned away
+            // while a person in a browser gets the file. Said as it is, and not got around.
+            ureq::Error::StatusCode(403) => api_err(
+                StatusCode::BAD_GATEWAY,
+                "browser_only",
+                format!("{}: HTTP 403, for a web browser only", f.url),
+            ),
+            e => unreachable(format!("{}: {e}", f.url)),
+        })?;
     let bytes = resp
         .into_body()
         .with_config()
         .limit(MAX_BYTES + 1)
         .read_to_vec()
-        .map_err(|e| unreachable(format!("{}: {e}", r.asset_url)))?;
+        .map_err(|e| unreachable(format!("{}: {e}", f.url)))?;
     if bytes.is_empty() || bytes.len() as u64 > MAX_BYTES {
         return Err(api_err(
             StatusCode::BAD_REQUEST,
             "bad_request",
             "the file is empty or bigger than a payload can be",
+        ));
+    }
+    if let Err(reason) = check_download(f, &bytes) {
+        return Err(api_err(
+            StatusCode::BAD_GATEWAY,
+            reason,
+            format!("{} is not the file its release lists: not kept", f.name),
         ));
     }
     let dir = root.join(&s.id).join(version_dir_name(&r.tag));
@@ -731,30 +902,17 @@ pub(crate) async fn fetch_catalog_newest(
     let Some(c) = CATALOG.iter().find(|c| c.id == cid) else {
         return Err(Box::new(not_found(cid)));
     };
-    let s = Source {
-        id: c.id.into(),
-        name: c.name.into(),
-        host: c.host.into(),
-        owner: c.owner.into(),
-        repo: c.repo.into(),
-        asset_hint: c.asset_hint.into(),
-    };
-    {
-        let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let mut all = sources_of(&root);
-        if !all.iter().any(|x| x.id == s.id) {
-            all.push(s.clone());
-            write_json(&root.join("sources.json"), &all).map_err(|e| Box::new(internal(e)))?;
-        }
-    }
-    match tokio::task::spawn_blocking(move || download_blocking(&root, &s, None)).await {
+    let s = catalog_source(c);
+    keep_source(&root, &s).map_err(|e| Box::new(internal(e)))?;
+    match tokio::task::spawn_blocking(move || download_blocking(&root, &s, None, None)).await {
         Ok(r) => r,
         Err(_) => Err(Box::new(internal("the download stopped"))),
     }
 }
 
-/// `POST /api/payloads/sources/{id}/download {tag?}` → the source (as listed), the download now
-/// `current`: send its `path` with `POST /api/ps4/payloads/send`.
+/// `POST /api/payloads/sources/{id}/download {tag?, file?}` → the source (as listed), the download
+/// now `current`: send its `path` with `POST /api/ps4/payloads/send`. `id`: a source's, or a catalog
+/// entry's, which is kept as a source once it is downloaded.
 pub async fn download(
     State(st): State<AppState>,
     UrlPath(id): UrlPath<String>,
@@ -764,14 +922,19 @@ pub async fn download(
         Ok(r) => r,
         Err(r) => return *r,
     };
-    let s = match find_source(&root, &id) {
+    let s = match source_or_catalog(&root, &id) {
         Ok(s) => s,
         Err(r) => return *r,
     };
-    let tag = body.and_then(|b| b.0.tag).filter(|t| !t.trim().is_empty());
+    let body = body.map(|b| b.0).unwrap_or_default();
+    let tag = body.tag.filter(|t| !t.trim().is_empty());
+    let file = body.file.filter(|f| !f.is_empty());
     let (r2, s2) = (root.clone(), s.clone());
-    match tokio::task::spawn_blocking(move || download_blocking(&r2, &s2, tag)).await {
+    match tokio::task::spawn_blocking(move || download_blocking(&r2, &s2, tag, file)).await {
         Ok(Ok(v)) => {
+            if let Err(e) = keep_source(&root, &s) {
+                return internal(e);
+            }
             ps4upload_core::clog!(
                 Info,
                 "payloads",
@@ -829,12 +992,20 @@ pub async fn rollback(
     Json(source_view(&root, &s)).into_response()
 }
 
+#[derive(Deserialize)]
+pub struct CheckQuery {
+    /// Take what was read in the last hour instead of asking every project again.
+    #[serde(default)]
+    kept: bool,
+}
+
 /// The last update check, per source.
 static LAST_CHECK: Mutex<Option<serde_json::Value>> = Mutex::new(None);
 
 /// `POST /api/payloads/updates/check` → `{"checked_at", "updates":[{id, name, current, latest,
-/// newer, error?}]}`: each source with a download, against its newest release.
-pub async fn check_updates(State(st): State<AppState>) -> Response {
+/// newer, error?}]}`: each source with a download, against its newest release. `?kept=true` takes
+/// what was read in the last hour instead of asking again.
+pub async fn check_updates(State(st): State<AppState>, Query(q): Query<CheckQuery>) -> Response {
     let root = match root(&st) {
         Ok(r) => r,
         Err(r) => return *r,
@@ -852,7 +1023,12 @@ pub async fn check_updates(State(st): State<AppState>) -> Response {
                     "latest": null,
                     "newer": false,
                 });
-                match releases_of(s) {
+                let read = if q.kept {
+                    releases_kept_or_read(s)
+                } else {
+                    releases_of(s)
+                };
+                match read {
                     Ok(list) => {
                         if let Some(n) = newest(&list) {
                             row["latest"] = json!(n.tag);
@@ -889,6 +1065,58 @@ pub async fn updates() -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn names(files: &[ReleaseFile]) -> Vec<&str> {
+        files.iter().map(|f| f.name.as_str()).collect()
+    }
+
+    #[test]
+    fn a_link_to_a_catalog_project_takes_its_ps4_file() {
+        let link = |owner: &str, repo: &str, hint: &str| {
+            source_from_link(
+                "github.com".into(),
+                owner.into(),
+                repo.into(),
+                repo.into(),
+                hint.into(),
+            )
+        };
+        // nanoDNS names its PS5 build just nanodns.elf.
+        let s = link("drakmor", "nanodns", "nanodns.elf");
+        assert_eq!(
+            (s.id.as_str(), s.asset_hint.as_str()),
+            ("nanodns", "nanodns-ps4.elf")
+        );
+        assert_eq!(
+            link("ItsJokerZz", "nexHEN", "PS4.bin").asset_hint,
+            "PS4.bin"
+        );
+        // Another project whose name comes out as a catalog entry's id keeps apart from it.
+        assert_eq!(link("np", "fake-signin", "").id, "source-np-fake-signin");
+    }
+
+    #[test]
+    fn a_download_must_be_the_file_its_release_lists() {
+        let elf = b"\x7fELF payload".to_vec();
+        let file = |name: &str, size: u64, sha: String| ReleaseFile {
+            name: name.into(),
+            size,
+            url: String::new(),
+            sha256: sha,
+        };
+        let n = elf.len() as u64;
+        assert!(check_download(&file("a.elf", n, sha256_hex(&elf)), &elf).is_ok());
+        assert!(check_download(&file("a.elf", 0, String::new()), &elf).is_ok());
+        for (f, why) in [
+            (file("a.elf", n + 1, String::new()), "download_cut_short"),
+            (file("a.elf", n, sha256_hex(b"other")), "checksum_mismatch"),
+        ] {
+            assert_eq!(check_download(&f, &elf), Err(why));
+        }
+        let page = file("a.elf", 0, String::new());
+        assert_eq!(check_download(&page, b"<html>"), Err("not_payload"));
+        assert!(check_download(&file("a.bin", 0, String::new()), b"raw").is_ok());
+    }
 
     #[test]
     fn every_tag_gets_its_own_folder() {
@@ -957,7 +1185,7 @@ mod tests {
             .find(|c| c.id == "nexhen")
             .unwrap()
             .asset_hint;
-        assert_eq!(pick_asset(&assets, hint).unwrap()["name"], "nexHEN-PS4.elf");
+        assert_eq!(names(&payload_files(&assets, hint)), ["nexHEN-PS4.elf"]);
         // No catalog entry sends a PS5 build.
         for c in CATALOG {
             assert!(
@@ -997,12 +1225,20 @@ mod tests {
             {"name": "ftpsrv-ps5.elf"}, {"name": "ftpsrv-ps4.elf"}, {"name": "notes.txt"}
         ]))
         .unwrap();
+        // Never the PS5's, whatever the hint.
+        for hint in ["ftpsrv-ps4", "", "ftpsrv"] {
+            assert_eq!(names(&payload_files(&assets, hint)), ["ftpsrv-ps4.elf"]);
+        }
+        assert!(payload_files(&assets, "nothing").is_empty());
+        assert!(payload_files(&assets, "ps5").is_empty());
+        let plain: Vec<serde_json::Value> = serde_json::from_value(json!([
+            {"name": "tool.bin"}, {"name": "tool.elf"}, {"name": "tool-ps4.bin"}
+        ]))
+        .unwrap();
         assert_eq!(
-            pick_asset(&assets, "ftpsrv-ps4").unwrap()["name"],
-            "ftpsrv-ps4.elf"
+            names(&payload_files(&plain, "")),
+            ["tool-ps4.bin", "tool.elf", "tool.bin"]
         );
-        assert_eq!(pick_asset(&assets, "").unwrap()["name"], "ftpsrv-ps5.elf");
-        assert!(pick_asset(&assets, "nothing").is_none());
         // Every catalog entry with a file names a PS4 build and a real project page.
         for c in CATALOG {
             assert!(c.homepage.starts_with("https://"), "{}", c.id);

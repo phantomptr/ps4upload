@@ -12,8 +12,9 @@ h2{font-size:28px;margin:22px 0 10px 0;color:#cfe0ff}
 p{margin:8px 0}
 .muted{color:#8fa3c4}
 .card{background:#162033;border:2px solid #24324d;border-radius:14px;padding:14px 18px;margin:0 0 14px 0}
-.row{display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-align:center;-webkit-align-items:center;align-items:center;background:#162033;border:2px solid #24324d;border-radius:14px;padding:10px 14px;margin:0 0 10px 0}
-.grow{-webkit-box-flex:1;-webkit-flex:1;flex:1;min-width:0;padding:0 12px}
+.row{display:-webkit-box;display:-webkit-flex;display:flex;-webkit-flex-wrap:wrap;flex-wrap:wrap;-webkit-box-align:center;-webkit-align-items:center;align-items:center;background:#162033;border:2px solid #24324d;border-radius:14px;padding:10px 14px;margin:0 0 10px 0}
+/* Wide enough to read: buttons that do not fit beside a long name go to the next line. */
+.grow{-webkit-box-flex:1;-webkit-flex:1 1 380px;flex:1 1 380px;min-width:380px;max-width:100%;-webkit-box-sizing:border-box;box-sizing:border-box;padding:0 12px;word-wrap:break-word}
 .name{font-size:26px;word-wrap:break-word}
 .icon{width:96px;height:96px;border-radius:10px;background:#24324d;-webkit-flex-shrink:0;flex-shrink:0}
 .btn,button{display:inline-block;min-height:60px;min-width:120px;padding:12px 26px;margin:4px 8px 4px 0;border-radius:12px;border:3px solid #3d6fc4;background:#2f5da8;color:#fff;font-size:24px;text-decoration:none;text-align:center;cursor:pointer;-webkit-appearance:none}

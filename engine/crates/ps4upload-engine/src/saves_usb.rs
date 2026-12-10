@@ -85,6 +85,7 @@ pub fn usb_pairs(files: &[(String, u64)]) -> Vec<Save> {
                 name: n.clone(),
                 size: size + key.1,
                 complete: true,
+                mtime: None,
             })
         })
         .collect();
@@ -639,7 +640,8 @@ mod tests {
             vec![Save {
                 name: "SAVEDATA00".into(),
                 size: 1096,
-                complete: true
+                complete: true,
+                mtime: None
             }]
         );
     }

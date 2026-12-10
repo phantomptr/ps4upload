@@ -326,9 +326,15 @@ static int g_launch_rc; /* 0: launches work (answer an app id) */
 
 int sceSystemServiceGetAppIdOfBigApp(void) { return g_big_app ? g_big_app : -1; }
 int sceLncUtilInitialize(void) { return 0; }
+static int g_launch_delay_ms;
+
+/* A launch takes this long to answer. */
+void ctest_set_launch_delay_ms(int ms) { g_launch_delay_ms = ms; }
+
 int sceLncUtilLaunchApp(const char *title_id, const char **argv, void *param) {
     (void)argv;
     (void)param;
+    if (g_launch_delay_ms > 0) usleep((useconds_t)g_launch_delay_ms * 1000u);
     LOCK();
     g_launches++;
     snprintf(g_last_launch, sizeof g_last_launch, "%s", title_id);

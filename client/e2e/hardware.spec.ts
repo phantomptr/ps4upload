@@ -89,3 +89,37 @@ test("Check again asks the PS4 again", async ({ page }) => {
   await expect.poll(() => asked.filter((p) => p === "/api/ps4/fs/stat").length).toBeGreaterThan(before);
   expect(errors).toEqual([]);
 });
+
+test("each partition has its row, with the processor's use and nexHEN's fan target when the engine says", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  let newer = true;
+  await mockEngine(page, (path) => {
+    if (path === "/api/ps4/volumes")
+      return {
+        body: {
+          ok: true,
+          volumes: [
+            { path: "/user", fs: "ufs", total: 862e9, free: 412e9, writable: true },
+            { path: "/mnt/usb0", fs: "msdosfs", device: "/dev/da0s1", total: 1e9, free: 9e8, writable: true },
+            { path: "/mnt/usb1", fs: "exfatfs", device: "/dev/da0s2", total: 2e12, free: 1e12, writable: true },
+          ],
+        },
+      };
+    if (path === "/api/ps4/temps") return { body: { ok: true, cpu: 54, soc: 53, ...(newer ? { cpu_usage_pct: 37 } : {}) } };
+    if (path === "/api/ps4/nexhen") return { body: { installed: true, running: true, autoload: false, ...(newer ? { fan_target: 65 } : {}) } };
+    return undefined;
+  });
+  await openScreen(page, "/hardware", "Hardware");
+  await expect(page.getByTestId("drive-part")).toHaveText(["/mnt/usb0 · msdosfs · da0s1", "/mnt/usb1 · exfatfs · da0s2"]);
+  await expect(page.getByTestId("hw-cpu-usage")).toContainText("37%");
+  await expect(page.getByTestId("fan-nexhen")).toContainText("its Fan Target is 65 °C");
+  // An engine that does not say: those lines are simply not there.
+  newer = false;
+  await page.reload();
+  await expect(page.getByTestId("drive-part")).toHaveCount(2);
+  await expect(page.getByText("54 °C").first()).toBeVisible();
+  await expect(page.getByTestId("hw-cpu-usage")).toHaveCount(0);
+  await expect(page.getByTestId("fan-nexhen")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

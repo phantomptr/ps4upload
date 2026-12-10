@@ -518,11 +518,12 @@ async fn stream_steps(
     });
     let r = crate::api::text_call_pub(
         st,
-        Some(addr),
+        Some(addr.clone()),
         ps4upload_ava1::gen::METHOD_PKG_INSTALL,
         body,
     )
     .await;
+    let r = crate::api::install_through_nexhen(&addr, run, &url, r).await;
     if r.status() != StatusCode::OK {
         return r;
     }
@@ -531,6 +532,7 @@ async fn stream_steps(
         .unwrap_or_default();
     let mut v: serde_json::Value = serde_json::from_slice(&bytes).unwrap_or_default();
     if let Some(o) = v.as_object_mut() {
+        o.insert("content_id".into(), json!(info.content_id));
         o.insert("title_id".into(), json!(info.title_id));
         o.insert("type".into(), json!(ty));
         o.insert("size".into(), json!(size));
@@ -629,11 +631,12 @@ async fn install_link(
     });
     let r = crate::api::text_call_pub(
         st,
-        Some(addr),
+        Some(addr.clone()),
         ps4upload_ava1::gen::METHOD_PKG_INSTALL,
         body,
     )
     .await;
+    let r = crate::api::install_through_nexhen(&addr, run, url, r).await;
     if r.status() != StatusCode::OK {
         return r;
     }
@@ -642,6 +645,7 @@ async fn install_link(
         .unwrap_or_default();
     let mut v: serde_json::Value = serde_json::from_slice(&bytes).unwrap_or_default();
     if let Some(o) = v.as_object_mut() {
+        o.insert("content_id".into(), json!(info.content_id));
         o.insert("title_id".into(), json!(info.title_id));
         o.insert("type".into(), json!(ty));
         o.insert("size".into(), json!(probe.size));
@@ -668,6 +672,22 @@ async fn read_remote_info(src: &str) -> Result<(Src, PkgInfo, u64), Box<Response
     }
     let info = parse_header(&head).ok_or_else(|| not("this is not a PS4 package"))?;
     Ok((Src::Remote(file, src.to_string()), info, size))
+}
+
+/// The package at `path` on a PS4: its header, read over the helper.
+pub(crate) async fn info_on_console(
+    c: &ps4upload_ava1::Client,
+    addr: &str,
+    path: &str,
+) -> Option<PkgInfo> {
+    let head = c
+        .fs_read(addr, path, 0, HEADER_NEED as u32)
+        .await
+        .ok()?
+        .data;
+    (head.len() >= HEADER_NEED)
+        .then(|| parse_header(&head))
+        .flatten()
 }
 
 fn read_info(path: &Path) -> Result<(PkgInfo, u64), String> {

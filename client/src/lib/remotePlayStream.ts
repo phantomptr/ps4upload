@@ -141,7 +141,7 @@ export const PAD_ACTIONS: ReadonlyArray<{ id: string; label: string; action: Key
   { id: "l3", label: "L3", action: { button: PadButton.L3 } },
   { id: "r3", label: "R3", action: { button: PadButton.R3 } },
   { id: "options", label: "Options", action: { button: PadButton.OPTIONS } },
-  { id: "create", label: "Create", action: { button: PadButton.SHARE } },
+  { id: "create", label: "SHARE button", action: { button: PadButton.SHARE } },
   { id: "ps", label: "PS button", action: { button: PadButton.PS } },
   { id: "touchpad", label: "Touchpad press", action: { button: PadButton.TOUCHPAD } },
   { id: "ls_up", label: "Left stick up", action: { stick: "ly", dir: -1 } },

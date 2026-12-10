@@ -85,6 +85,7 @@ export function CopyMoveDialog({
   onStarted,
   onMoved,
   places = [],
+  placeName,
 }: {
   addr: string;
   dir: string;
@@ -95,6 +96,8 @@ export function CopyMoveDialog({
   onMoved: (to: string) => void;
   /** Folders to pick from without typing (the drives, recent folders), like the sibling's Move to. */
   places?: string[];
+  /** The name of the drive at a place, when it has one. */
+  placeName?: (path: string) => string | undefined;
 }) {
   const tr = useTr();
   const from = join(dir, entry.name);
@@ -158,6 +161,11 @@ export function CopyMoveDialog({
                     dir="ltr"
                   >
                     <span className="truncate">{pl}</span>
+                    {placeName?.(pl) && (
+                      <span className="truncate font-sans text-[var(--color-muted)]" dir="auto">
+                        {placeName(pl)}
+                      </span>
+                    )}
                   </button>
                 ))}
             </div>

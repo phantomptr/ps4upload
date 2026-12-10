@@ -405,7 +405,7 @@ where
     F: Future<Output = Result<(), UploadError>>,
 {
     let (c, src) = read_contents(
-        from_client,
+        from_client.clone(),
         from,
         path,
         cancel.clone(),
@@ -414,19 +414,41 @@ where
     .await?;
     ready(c.clone()).await?;
     let name = path.trim_end_matches('/').rsplit('/').next().unwrap_or("");
+    let manifest = Arc::new(c.manifest);
     let job = Job {
-        manifest: Arc::new(c.manifest),
+        manifest: manifest.clone(),
         source: Arc::new(Shared(src.clone())),
         seq: None,
         root: join_remote(dest_dir, name),
         flags: if c.is_dir { 0 } else { gen::JF_SINGLE_FILE },
     };
-    send(client, to, job_id, job, progress, cancel, tuning)
+    let up = send(client, to, job_id, job, progress, cancel.clone(), tuning)
         .await
         .map_err(|e| match &e.source {
             Some(io) => source_fault(&src, io),
             None => to_fault(e),
-        })
+        })?;
+    // Written to while it was read: part old, part new, or cut where it ended at the start. (A
+    // PS4 that went off by now gave all its bytes: nothing to say.)
+    let backoff = tuning.backoff.unwrap_or(BACKOFF);
+    if let Ok((now, _)) = read_contents(from_client, from, path, cancel, backoff).await {
+        if files_of(&now.manifest) != files_of(&manifest) {
+            return Err(fail(
+                FROM_UNREADABLE,
+                "the PS4 copied from: the files changed while they were copied; copy them again",
+            ));
+        }
+    }
+    Ok(up)
+}
+
+/// What tells whether a file changed: its path, size and time.
+fn files_of(m: &Manifest) -> Vec<(&str, u64, u64)> {
+    m.entries
+        .iter()
+        .filter(|e| e.kind == gen::ENTRY_FILE)
+        .map(|e| (e.path.as_str(), e.size, e.mtime))
+        .collect()
 }
 
 #[cfg(test)]
@@ -613,6 +635,31 @@ mod tests {
         .unwrap_err();
         assert_eq!(e.reason, "no_room");
         assert_eq!(b.file("/data/x.bin"), None);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_file_that_grows_while_it_is_copied_is_no_success() {
+        let (a, b) = (TestNode::start().await, TestNode::start().await);
+        a.put("/data/log.bin", data(300_000));
+        let e = copy_between(
+            a.client.clone(),
+            &a.console(),
+            "/data/log.bin",
+            &b.client,
+            &b.console(),
+            [8; 16],
+            "/data",
+            Arc::default(),
+            Arc::default(),
+            &quick(),
+            |_| async {
+                a.put("/data/log.bin", data(400_000));
+                Ok(())
+            },
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(e.reason, FROM_UNREADABLE, "{e}");
     }
 
     #[tokio::test(flavor = "multi_thread")]

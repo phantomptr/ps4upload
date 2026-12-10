@@ -5,6 +5,7 @@ import { Clapperboard } from "lucide-react";
 import { useState } from "react";
 import { Button } from "./Button";
 import { saveBinaryFile } from "../lib/desktop";
+import { errorText } from "../lib/errorText";
 import { REPLAY_WINDOWS, fetchReplayMp4, loadReplayWindow, saveReplayWindow, type ReplayWindow } from "../lib/rpReplay";
 import { useTr } from "../state/lang";
 
@@ -35,7 +36,7 @@ export function RpReplayControls({
       const where = await saveBinaryFile(`ps4-replay-${stamp}.mp4`, tr("rp_replay_save_title"), mp4);
       if (where !== null) onNote(tr("rp_replay_saved"));
     } catch (e) {
-      onNote(tr("rp_replay_failed", { error: e instanceof Error ? e.message : String(e) }));
+      onNote(tr("rp_replay_failed", { error: errorText(tr, e) }));
     } finally {
       setSaving(false);
     }

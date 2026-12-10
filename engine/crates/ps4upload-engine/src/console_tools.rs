@@ -62,9 +62,11 @@ pub async fn process_kill(State(st): State<AppState>, Json(b): Json<KillBody>) -
 const PORTS_CALL: Duration = Duration::from_secs(10);
 
 /// `GET /api/ps4/net/ports?addr=` → `{ports:[{port, proto: "tcp"|"udp"}], checked:[ports],
-/// complete, elapsed_ms}`: which of a fixed list of ports that matter for PS4 homebrew and this
+/// complete, elapsed_ms, names}`: which of a fixed list of ports that matter for PS4 homebrew and this
 /// app (FTP, SSH, web, Remote Play, the payload loaders, debug servers, the helper) something on
 /// the PS4 holds, found by the helper trying to bind each one (nothing is connected to or sent).
+/// `names` says what holds a port several tools use, by its number, when that can be told:
+/// `{"9028": "nexHEN"}` or `"Homebrew enabler"` (only nexHEN's installer, on 12800, is asked).
 pub async fn net_ports(State(st): State<AppState>, Query(q): Query<AddrQuery>) -> Response {
     let (c, addr) = match crate::api::client_and_addr_pub(&st, q.addr) {
         Ok(v) => v,
@@ -92,7 +94,27 @@ pub async fn net_ports(State(st): State<AppState>, Query(q): Query<AddrQuery>) -
             "the helper did not list the ports",
         );
     }
+    let holds = |port: u64| {
+        v["ports"]
+            .as_array()
+            .is_some_and(|l| l.iter().any(|p| p["port"].as_u64() == Some(port)))
+    };
+    // Port 9028 is a homebrew enabler's: which one, asked only when something holds it.
+    let mut names = serde_json::Map::new();
+    if holds(9028) || holds(12800) {
+        let nexhen = crate::nexhen::running(&addr).await;
+        if nexhen && holds(12800) {
+            names.insert("12800".into(), json!("nexHEN"));
+        }
+        if holds(9028) {
+            names.insert(
+                "9028".into(),
+                json!(if nexhen { "nexHEN" } else { "Homebrew enabler" }),
+            );
+        }
+    }
     Json(json!({
+        "names": names,
         "ports": v.get("ports").cloned().unwrap_or_else(|| json!([])),
         "checked": v.get("checked").cloned().unwrap_or_else(|| json!([])),
         "complete": true,
@@ -114,6 +136,12 @@ pub struct CancelBody {
 /// it may still be listed there). The helper knows only the installs it started since it last
 /// started: 404 `not_found` otherwise; a firmware without the call: 501 `unsupported`.
 pub async fn install_cancel(State(st): State<AppState>, Json(b): Json<CancelBody>) -> Response {
+    if let (Some(task), Some(addr)) = (b.task, crate::need_addr(b.addr.clone())) {
+        if crate::nexhen::is_task(task) {
+            ps4upload_core::clog!(Info, "install", "cancel nexHEN's install {task}");
+            return crate::nexhen::install_cancel(&addr, task).await;
+        }
+    }
     let Some(task) = b.task.filter(|t| (0..=i64::from(i32::MAX)).contains(t)) else {
         return api_err(
             StatusCode::BAD_REQUEST,
@@ -133,6 +161,20 @@ pub async fn install_cancel(State(st): State<AppState>, Json(b): Json<CancelBody
         Ok(v) => Json(v).into_response(),
         Err(r) => *r,
     }
+}
+
+/// `GET /api/ps4/addon/uninstall?addr=` → `{available: false, why}`: whether one add-on can be
+/// deleted from the PS4. Not yet on any: the PS4's installer library has a call for it, but what it
+/// takes is not documented, and a wrong guess could delete more than was asked.
+pub async fn addon_uninstall(Query(q): Query<AddrQuery>) -> Response {
+    if crate::need_addr(q.addr).is_none() {
+        return crate::missing_addr();
+    }
+    Json(json!({
+        "available": false,
+        "why": "the app cannot delete a single add-on yet: delete it on the PS4, in Settings › Storage",
+    }))
+    .into_response()
 }
 
 #[derive(Deserialize)]

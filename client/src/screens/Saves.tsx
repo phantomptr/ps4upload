@@ -47,7 +47,8 @@ import {
   type SaveGroup,
 } from "../lib/saves";
 import { SavesCopyCard, SavesUsbCard } from "../components/SavesElsewhere";
-import { useTr, type Translator } from "../state/lang";
+import { formatDate } from "../lib/formatDate";
+import { useLangStore, useTr, type Translator } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
 import { ShareSave } from "./Share/ShareSave";
 
@@ -507,6 +508,8 @@ function SaveRow({
 }) {
   const tr = useTr();
   const name = game?.name ?? group.titleId;
+  const lang = useLangStore((s) => s.lang);
+  const changed = (s: number) => tr("saves_changed", { when: formatDate(s * 1000, "datetime", lang) });
   const multiUser = new Set(group.saves.map((s) => s.user)).size > 1;
   return (
     <li className="flex flex-col gap-2 py-3">
@@ -524,6 +527,7 @@ function SaveRow({
             {tr("saves_number", { count: group.saves.length })}
             {" · "}
             <span dir="ltr">{formatBytes(group.size)}</span>
+            {group.changed !== undefined && <> · {changed(group.changed)}</>}
           </p>
         </div>
         <Button onClick={onBackUp} disabled={disabled}>
@@ -575,6 +579,9 @@ function SaveRow({
                 <span className="text-xs text-[var(--color-muted)]" dir="ltr">
                   {formatBytes(s.size)}
                 </span>
+                {s.mtime !== undefined && (
+                  <span className="text-xs text-[var(--color-muted)]">{changed(s.mtime)}</span>
+                )}
                 {!s.complete && (
                   <span className="text-xs text-[var(--color-warn)]">
                     {tr("saves_incomplete")}

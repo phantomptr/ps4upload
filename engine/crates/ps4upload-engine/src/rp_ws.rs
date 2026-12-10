@@ -439,7 +439,7 @@ impl Shared {
     }
 
     /// A page attached: its id and its own queue.
-    fn add_viewer(&self) -> (u64, tmpsc::Receiver<String>) {
+    pub(crate) fn add_viewer(&self) -> (u64, tmpsc::Receiver<String>) {
         let id = self.next_viewer.fetch_add(1, Ordering::Relaxed);
         let (tx, rx) = tmpsc::channel(VIEWER_QUEUE);
         if let Ok(mut v) = self.viewers.lock() {

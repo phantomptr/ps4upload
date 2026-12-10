@@ -749,6 +749,111 @@ async fn the_queue_page_is_the_engines_queue_with_the_apps_controls() {
         .any(|i| i["text"] == "Installing: 64%"));
 }
 
+/// Pages over `queue` as the engine's queue and `pkg` as any package it reads.
+fn with_queue(queue: Value, pkg: Value) -> T {
+    let log: Log = Arc::default();
+    let inner = stub(log.clone());
+    let api = Router::new().fallback(move |req: Request| {
+        let (inner, queue, pkg) = (inner.clone(), queue.clone(), pkg.clone());
+        async move {
+            match (req.method().as_str(), req.uri().path()) {
+                ("GET", "/api/queue") => {
+                    axum::Json(json!({ "items": queue, "consoles": [] })).into_response()
+                }
+                ("GET", "/api/library/package") => axum::Json(pkg).into_response(),
+                _ => inner.oneshot(req).await.unwrap(),
+            }
+        }
+    });
+    let m = Arc::new(minion_on(PS4));
+    let app = pages(api, m.clone(), &NetConfig::default());
+    T { app, m, log }
+}
+
+fn failed(id: &str, src: &str, ended: u64) -> Value {
+    json!({ "id": id, "kind": "install", "label": format!("Pkg {id}"), "status": "failed",
+            "code": "install_failed", "error": "broke", "finished_at_ms": ended,
+            "request": { "src": src } })
+}
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_millis() as u64
+}
+
+fn update_at(installed: &str) -> Value {
+    json!({ "title": "Alpha", "title_id": "CUSA00001", "kind": "update", "version": "01.05",
+            "on_ps4": "older_or_same", "installed_version": installed, "size": 10 })
+}
+
+#[tokio::test]
+async fn an_old_install_error_goes_once_the_ps4_has_that_version() {
+    // Long ago, and the PS4 has a newer version now: not shown, on the queue page or Home.
+    let t = with_queue(
+        json!([failed("f1", "/lib/u.pkg", 1000)]),
+        update_at("01.06"),
+    );
+    for page in ["/minion/queue", "/minion"] {
+        assert!(
+            !get(&t, page).await.text.contains("Failed: broke"),
+            "{page}"
+        );
+    }
+    // The PS4 has an older one: it stays, with Dismiss, which takes it off the queue.
+    let t = with_queue(
+        json!([failed("f1", "/lib/u.pkg", 1000)]),
+        update_at("01.04"),
+    );
+    let q = get(&t, "/minion/queue").await.text;
+    assert!(q.contains("Failed: broke") && q.contains(">Dismiss</button>"));
+    post(&t, "/minion/queue/act", "id=f1&op=remove").await;
+    assert_eq!(calls(&t, "POST /api/queue/f1/remove").len(), 1);
+    // Just failed (a Reinstall of what is there): it is seen first.
+    let t = with_queue(
+        json!([failed("f1", "/lib/u.pkg", now_ms())]),
+        update_at("01.05"),
+    );
+    assert!(get(&t, "/minion/queue")
+        .await
+        .text
+        .contains("Failed: broke"));
+    // ...unless the same package installed since.
+    let t = with_queue(
+        json!([failed("f1", "/lib/u.pkg", now_ms()),
+               { "id": "d1", "kind": "install", "label": "Again", "status": "done",
+                 "finished_at_ms": now_ms(), "request": { "src": "/lib/u.pkg" } }]),
+        update_at("01.05"),
+    );
+    let q = get(&t, "/minion/queue").await.text;
+    assert!(!q.contains("Failed: broke") && q.contains("Again"));
+}
+
+#[tokio::test]
+async fn a_package_already_on_the_ps4_says_reinstall() {
+    let page = |installed: &str, kind: &str, on_ps4: &str| {
+        let mut p = update_at(installed);
+        p["kind"] = json!(kind);
+        p["on_ps4"] = json!(on_ps4);
+        p
+    };
+    for (pkg, reinstall) in [
+        (page("01.05", "game", "installed"), true),
+        (page("01.05", "update", "older_or_same"), true),
+        (page("", "addon", "installed"), true),
+        (page("01.04", "update", "newer"), false),
+        (page("01.06", "game", "installed"), false),
+        (page("", "game", "not_installed"), false),
+        (page("01.05", "addon", "not_installed"), false),
+    ] {
+        let t = with_queue(json!([]), pkg.clone());
+        let text = get(&t, "/minion/install/pkg?src=%2Flib%2Fa.pkg").await.text;
+        assert_eq!(text.contains(">Reinstall</button>"), reinstall, "{pkg}");
+        assert_eq!(text.contains(">Install on the PS4</button>"), !reinstall);
+    }
+}
+
 #[tokio::test]
 async fn collection_installs_the_next_step_from_its_own_list() {
     let t = on();
@@ -1070,6 +1175,13 @@ fn the_script_is_plain_es5_and_the_css_old_browser_safe() {
     ] {
         assert!(!css.contains(banned), "minion.css has {banned:?}");
     }
+    // A long name beside many buttons: the row wraps, so the text never gets one letter wide.
+    let rule = |sel: &str| {
+        let at = css.find(&format!("\n{sel}{{")).unwrap();
+        css[at..].split('}').next().unwrap().to_string()
+    };
+    assert!(rule(".row").contains(";flex-wrap:wrap"));
+    assert!(rule(".grow").contains("min-width:380px"));
     // No inline script anywhere: the page's own policy would block it.
     let page = super::html::Frame {
         lang: "en",

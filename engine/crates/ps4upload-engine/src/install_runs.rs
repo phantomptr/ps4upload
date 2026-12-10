@@ -71,6 +71,9 @@ pub struct Run {
     pub content_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title_id: Option<String>,
+    /// `nexhen`: the PS4's own installer could not be used, so nexHEN's did it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub via: Option<String>,
     /// `PS4GD` (game), `PS4AC` / `PS4AL` (add-on), `PS4DP` (patch).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub kind: Option<String>,
@@ -570,7 +573,12 @@ const ROOTS: [&str; 3] = ["", "/mnt/ext0", "/mnt/ext1"];
 pub fn follow(st: AppState, run: RunHandle) {
     tokio::spawn(async move {
         let snap = run.snapshot();
-        let (addr, task) = (snap.addr.clone(), snap.task.clone().unwrap_or_default());
+        let addr = snap.addr.clone();
+        let task: i64 = snap
+            .task
+            .as_deref()
+            .and_then(|t| t.parse().ok())
+            .unwrap_or(-1);
         let started = tokio::time::Instant::now();
         let mut wait = Duration::from_millis(200);
         let mut failures = 0u32;
@@ -605,14 +613,7 @@ pub fn follow(st: AppState, run: RunHandle) {
                     );
                 }
             }
-            let s = match crate::api::text_call_value(
-                &st,
-                Some(addr.clone()),
-                ps4upload_ava1::gen::METHOD_PKG_INSTALL,
-                json!({ "op": "status", "task": task }),
-            )
-            .await
-            {
+            let s = match crate::api::install_state(&st, Some(addr.clone()), task).await {
                 Ok(s) => s,
                 Err(_) => {
                     failures += 1;
@@ -628,11 +629,16 @@ pub fn follow(st: AppState, run: RunHandle) {
                 }
             };
             failures = 0;
+            // Told on the PS4's screen once, whether or not anyone else looks at this install.
+            crate::messages::install_status_seen(&st, &addr, task, &s);
             let code = s.get("error").and_then(Value::as_str).unwrap_or("");
             if !ok_code(code) {
                 run.fail(
                     "install_failed",
-                    &format!("the PS4 stopped the install (code {code})"),
+                    &s["message"].as_str().map_or_else(
+                        || format!("the PS4 stopped the install (code {code})"),
+                        str::to_string,
+                    ),
                     Some(code.to_string()),
                 );
                 return;
@@ -706,6 +712,7 @@ pub fn started(st: &AppState, run: &RunHandle, answer: &Value) {
         }
         r.url = s("url").or(r.url.take());
     });
+    crate::messages::install_started(&run.snapshot().addr, answer);
     follow(st.clone(), run.clone());
 }
 

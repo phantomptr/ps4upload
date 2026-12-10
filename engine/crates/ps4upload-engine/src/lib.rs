@@ -47,6 +47,7 @@ pub mod console_logs;
 mod console_pad;
 pub mod console_tools;
 pub mod disk_usage;
+pub mod drive_names;
 pub mod event_journal;
 pub mod events;
 pub mod experimental;
@@ -62,6 +63,7 @@ pub(crate) mod golive_dest;
 pub(crate) mod golive_ffmpeg;
 pub mod health;
 pub mod helper_send;
+mod host_helper;
 pub mod https_serve;
 mod hub_status;
 pub mod install_runs;
@@ -149,7 +151,7 @@ use axum::body::Bytes;
 use axum::extract::{DefaultBodyLimit, Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, post};
+use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use ps4upload_ava1::{classify, gen, Client};
 use ps4upload_core::payload::{self, Lifecycle, Shutdown};
@@ -500,6 +502,11 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/apps/stop", post(api::app_stop))
         .route("/api/ps4/apps/running", get(api::app_running))
         .route("/api/ps4/volumes", get(api::volumes))
+        .route(
+            "/api/ps4/addon/uninstall",
+            get(console_tools::addon_uninstall),
+        )
+        .route("/api/ps4/drive-name", put(drive_names::set))
         .route("/api/ps4/temps", get(api::temps))
         .route("/api/ps4/hw/info", get(api::hw_info))
         .route("/api/ps4/process/list", get(console_tools::process_list))
@@ -1453,11 +1460,13 @@ async fn payload_send(
     let shutdown = shutdown_hook(st.client.clone());
     let mut stamp = stamp_with(st.client.clone());
     let lc = st.lifecycle.clone();
+    nexhen::before_send(&st, &host);
     let (host2, image2) = (host.clone(), image.clone());
     let r = tokio::task::spawn_blocking(move || {
         payload::send_payload_with(&host, port, &image, &mut stamp, shutdown, &lc)
     })
     .await;
+    nexhen::after_send(&st, &host2);
     if let Ok(Ok(sent)) = &r {
         helper_send::after_send(&st, &host2, sent.helper);
         if sent.helper {

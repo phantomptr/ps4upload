@@ -57,8 +57,10 @@
 //!   invite once the first picture comes. Answered at once; then `{"hosting": {"req", "stage":
 //!   "passcode" | "room" | "open" | "failed", "error"?}}` as it goes (see [`host`]).
 //!   On a PS4 the session is the engine's own with the longest keep-alive (no page needed), kept
-//!   while the room it opened stays open. `user` and `start_helper` are read and left aside: one
-//!   Remote Play pairing per PS4, and PS4Upload sends its helper only when the user asks.
+//!   while the room it opened stays open. `user` is read and left aside: one Remote Play
+//!   pairing per PS4. `"start_helper": true`: a PS4 that shows it has no helper gets this
+//!   engine's first (host_helper.rs): the answer's stage is then `"helper"`, and the steps above
+//!   follow as `hosting` messages, whether or not the helper started (a room needs none).
 //! * intents, each with an optional `"req"` number echoed in the answer `{"done": kind, "req",
 //!   "ok", "error"?}`: `{"decide": {"ask", "allow"}}` (the first answer to an ask wins, from here
 //!   or PS4Upload: a later one gets `already_answered`), `{"kick": {"player"}}`, `{"invite":
@@ -450,6 +452,7 @@ pub(crate) fn write_private(path: &Path, bytes: &[u8]) -> anyhow::Result<()> {
         .mode(0o600)
         .open(path)?;
     f.write_all(bytes)?;
+    f.sync_all()?;
     Ok(())
 }
 
@@ -1859,8 +1862,9 @@ const HOST_START_WAIT: Duration = Duration::from_secs(if cfg!(test) { 3 } else {
 /// mode, `rp_off`, `in_use`, `busy`, …, or `timeout`) or why the room did not open
 /// (`old_helper`, `unreachable`, `not_playing`).
 ///
-/// `"start_helper": true` is read and left aside: PS4Upload sends its helper only when the user
-/// asks, and Remote Play needs none.
+/// `"start_helper": true` (#1168): with no helper on the PS4, the engine sends it once first and
+/// answers `{"stage": "helper"}` at once; then the rest goes as above, each step told (also when
+/// the helper did not start: a room opens without it, with one friend's controller).
 async fn host(
     b: &Value,
     console: &str,
@@ -1876,7 +1880,6 @@ async fn host(
         Some(Value::String(u)) if !u.trim().is_empty() && u.len() <= 64 => Some(u.clone()),
         Some(_) => return Err("user".into()),
     };
-    // An app may ask for the helper to be sent when the console has none (left aside below).
     let start_helper = b.get("start_helper").and_then(Value::as_bool) == Some(true);
     set["addr"] = console.into();
     let body: crate::join::room_api::RoomBody =
@@ -1900,11 +1903,49 @@ async fn host(
             return Err("failed".into());
         }
     }
-    // `start_helper` (an app asking for the helper to be sent when the console has none) is
-    // not done on a PS4: Remote Play needs no helper, and PS4Upload sends its helper only when
-    // the user asks.
-    let _ = start_helper;
+    // #1168: an app that asks for it gets the helper sent first when the PS4 shows it has none.
+    if start_helper && helper_wanted(console).await {
+        let (c, tx) = (console.to_string(), tx.clone());
+        tokio::spawn(async move {
+            helper_start(&c).await;
+            if let Err(code) = host_stream(&c, user.as_deref(), req.clone(), &tx, true).await {
+                let m = hosting_msg("failed", Some(&code), req.as_ref());
+                let _ = tx.send(ToApp::Say(m)).await;
+            }
+        });
+        return Ok(json!({"stage": "helper", "started": false, "user": Value::Null}));
+    }
     host_stream(console, user.as_deref(), req, tx, false).await
+}
+
+/// host_helper.rs on the engine's own state. Tests: the consoles in `TEST_NO_HELPER` have none,
+/// and a start there is only counted.
+async fn helper_wanted(console: &str) -> bool {
+    #[cfg(test)]
+    {
+        test_no_helper(|m| m.contains_key(console))
+    }
+    #[cfg(not(test))]
+    match state() {
+        Some(st) => crate::host_helper::wanted(st, console).await,
+        None => false,
+    }
+}
+
+async fn helper_start(console: &str) {
+    #[cfg(test)]
+    test_no_helper(|m| *m.entry(console.to_string()).or_insert(0) += 1);
+    #[cfg(not(test))]
+    if let Some(st) = state() {
+        crate::host_helper::start(st, console, ps4upload_core::LOADER_PORT).await;
+    }
+}
+
+#[cfg(test)]
+fn test_no_helper<T>(f: impl FnOnce(&mut HashMap<String, u32>) -> T) -> T {
+    static M: Mutex<Option<HashMap<String, u32>>> = Mutex::new(None);
+    let mut g = M.lock().unwrap_or_else(|e| e.into_inner());
+    f(g.get_or_insert_with(HashMap::new))
 }
 
 /// Remote Play started from the couch (the `host` intent): a session of the engine's own with no
@@ -1987,6 +2028,31 @@ mod couch {
         {
             s.stop();
         }
+    }
+
+    /// Ends the couch session `session` on `console` when its room is closed, unless a page of
+    /// the host's watches it (it keeps running there).
+    pub(super) fn release(console: &str, session: u64) {
+        if let Some(s) = state()
+            .and_then(|st| st.rp.get(console))
+            .filter(|s| s.id == session)
+        {
+            release_session(&s);
+        }
+    }
+
+    pub(super) fn release_session(s: &crate::rp::Session) {
+        if s.shared.viewer_count() > 0 {
+            return;
+        }
+        crate::log_at!(
+            Info,
+            "together",
+            "play app: the room on {} was closed: its Remote Play (session {}) ends",
+            s.addr,
+            s.id
+        );
+        s.stop();
     }
 
     /// The couch sessions whose room is still open are kept alive; the others are forgotten (a
@@ -2302,7 +2368,7 @@ pub(crate) async fn act(kind: &str, b: &Value, console: &str) -> Result<Value, S
             let was_open = crate::join::close_party(console);
             // Remote Play the room's start began ends with the room, unless someone watches it.
             if let Some(session) = with_hub(|h| h.couch.remove(&host_key(console))) {
-                couch::stop(console, session);
+                couch::release(console, session);
             }
             Ok(json!({"was_open": was_open, "left": friends}))
         }

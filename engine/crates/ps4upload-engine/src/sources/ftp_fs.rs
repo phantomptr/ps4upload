@@ -1146,11 +1146,13 @@ impl RemoteFs for FtpFs {
         }
     }
 
-    /// STOR in binary mode on the control session; bounded by the file's size at a slow
+    /// STOR in binary mode on a session of its own (FTP has one transfer per session), so the
+    /// control session stays free for other jobs on this server; bounded by the file's size at a slow
     /// 100 kB/s (at least 30 s), not by one step.
     async fn put_bytes(&self, path: &str, data: &[u8]) -> Result<(), RemoteError> {
         let full = under(&self.home, path);
-        let mut s = self.control("an upload").await?;
+        let mut session = self.side_session().await?;
+        let s = &mut session.ftp;
         let host = self.host.as_str();
         timed(host, "starting an upload", async {
             s.transfer_type(FileType::Binary)
@@ -1163,8 +1165,13 @@ impl RemoteFs for FtpFs {
         tokio::time::timeout(limit, s.put_file(full.as_str(), &mut reader))
             .await
             .map_err(|_| RemoteError::Io(format!("{host}: writing {path} took too long")))?
-            .map(|_| ())
-            .map_err(|e| map_err(host, e))
+            .map_err(|e| map_err(host, e))?;
+        // Confirmed: the session is free again, and the next file reuses it.
+        let mut idle = self.readers.lock().await;
+        if idle.len() < READ_SESSIONS {
+            idle.push(session);
+        }
+        Ok(())
     }
 
     async fn remove_file(&self, path: &str) -> Result<(), RemoteError> {
@@ -1829,6 +1836,31 @@ mod tests {
         // The session it signed in for is kept for the next one.
         let sign_ins = fs.counters().0;
         fs.list(GLOB_DIR, None).await.unwrap();
+        assert_eq!(fs.counters().0, sign_ins);
+        drop(held);
+    }
+
+    /// And the other way: an upload writes over a session of its own, so it neither waits for
+    /// another job's command nor holds one up, and the next file reuses that session.
+    #[tokio::test]
+    async fn an_upload_does_not_take_the_control_session() {
+        let port = globbing_server().await;
+        let mut conn = crate::sources::store::conn("t", crate::sources::store::Protocol::Ftp);
+        conn.host = "127.0.0.1".into();
+        conn.port = port;
+        conn.user = "t".into();
+        let secret = Secret::Password {
+            password: "t".into(),
+        };
+        let fs = FtpFs::connect(&conn, &secret, false).await.unwrap();
+        let held = fs.session.lock().await;
+        let put = fs.put_bytes("/torrents/a.bin", b"abcd");
+        tokio::time::timeout(std::time::Duration::from_secs(10), put)
+            .await
+            .expect("the upload waited for another job")
+            .unwrap();
+        let sign_ins = fs.counters().0;
+        fs.put_bytes("/torrents/b.bin", b"abcd").await.unwrap();
         assert_eq!(fs.counters().0, sign_ins);
         drop(held);
     }

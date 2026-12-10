@@ -137,7 +137,7 @@ export function healthChecks(i: HealthInput): HealthCheck[] {
       key: "health_port_default",
       params: { port: i.defaultPort },
       fixKey: "health_fix_port",
-      fixTo: "/payloads",
+      fixTo: "/payloads?tab=send",
     });
   else out.push({ id: "loader_port", tone: "good", key: "health_port_saved", params: { port: i.savedPort } });
 

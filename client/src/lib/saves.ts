@@ -5,6 +5,8 @@ export interface SaveGroup {
   titleId: string;
   size: number;
   saves: (SaveEntry & { user: string })[];
+  /** When the newest of its saves changed, in seconds since 1970 (left out when not known). */
+  changed?: number;
 }
 
 /** One entry per game, in the engine's order, each user's saves in it. */
@@ -17,7 +19,10 @@ export function groupSaves(titles: SaveTitle[]): SaveGroup[] {
       byId.set(t.titleId, g);
     }
     g.size += t.size;
-    for (const s of t.saves) g.saves.push({ ...s, user: t.user });
+    for (const s of t.saves) {
+      g.saves.push({ ...s, user: t.user });
+      if (s.mtime && s.mtime > (g.changed ?? 0)) g.changed = s.mtime;
+    }
   }
   return [...byId.values()];
 }

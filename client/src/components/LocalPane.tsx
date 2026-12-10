@@ -4,15 +4,17 @@
  * times are read here (GET /api/local/list).
  */
 import { useCallback, useEffect, useState } from "react";
-import { ArrowUp, File, Folder, HardDrive, Home, Loader2, Monitor, Upload } from "lucide-react";
+import { ArrowDownAZ, ArrowUp, ClockArrowDown, File, Folder, HardDrive, Home, Loader2, Monitor, Upload } from "lucide-react";
 import { listLocalDir, listLocalRoots, type LocalEntry, type LocalRoot } from "../api/engine";
 import { errorText } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
+import { parseLocalSort, sortLocal, type LocalSort } from "../lib/localSort";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { useTr } from "../state/lang";
 import { Button } from "./Button";
 
 const PATH_KEY = "ps4upload.files.localPath.v1";
+const SORT_KEY = "ps4upload.files.localSort.v1";
 
 /** `dir` joined with `name` in the computer's own spelling (a Windows path has backslashes). */
 export function localJoin(dir: string, name: string): string {
@@ -31,6 +33,11 @@ export function LocalPane({ dest, onUpload }: { dest: string; onUpload: (paths: 
   const [path, setPathState] = useState<string>(() => safeGetItem(PATH_KEY) ?? "");
   const [listing, setListing] = useState<Listing>({ state: "loading" });
   const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [sort, setSortState] = useState<LocalSort>(() => parseLocalSort(safeGetItem(SORT_KEY)));
+  const setSort = (by: LocalSort) => {
+    setSortState(by);
+    safeSetItem(SORT_KEY, by);
+  };
 
   const setPath = (p: string) => {
     setPathState(p);
@@ -132,6 +139,15 @@ export function LocalPane({ dest, onUpload }: { dest: string; onUpload: (paths: 
         <span className="min-w-0 flex-1 truncate font-mono text-xs" dir="ltr" title={path}>
           {path}
         </span>
+        <button
+          type="button"
+          className="chip min-h-7 shrink-0 gap-1 px-3 text-xs"
+          onClick={() => setSort(sort === "name" ? "newest" : "name")}
+          data-testid="local-sort"
+        >
+          {sort === "name" ? <ArrowDownAZ size={13} aria-hidden /> : <ClockArrowDown size={13} aria-hidden />}
+          {tr(sort === "name" ? "sort_az" : "sort_newest")}
+        </button>
       </div>
       {listing.state === "loading" && (
         <p className="flex items-center gap-2 text-sm text-[var(--color-muted)]">
@@ -146,7 +162,7 @@ export function LocalPane({ dest, onUpload }: { dest: string; onUpload: (paths: 
             <p className="text-sm text-[var(--color-muted)]">{tr("folder_empty")}</p>
           ) : (
             <ul className="flex max-h-[60vh] flex-col overflow-y-auto">
-              {listing.entries.map((e) => (
+              {sortLocal(listing.entries, sort).map((e) => (
                 <li key={e.name} className="flex items-center gap-2 rounded-[var(--radius-field)] px-1.5 py-1 hover:bg-[var(--color-surface-3)]">
                   <input
                     type="checkbox"

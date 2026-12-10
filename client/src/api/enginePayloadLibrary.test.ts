@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addPayloadSource, checkPayloadUpdates, listPayloadSources, parsePayloadSource } from "./engine";
+import { addPayloadSource, checkPayloadUpdates, downloadPayload, listPayloadSources, parsePayloadSource, payloadReleases } from "./engine";
 
 const answer = (body: unknown, seen?: { body?: unknown }) => async (_url: string, init?: RequestInit) => {
   if (seen && init?.body) seen.body = JSON.parse(String(init.body));
@@ -33,9 +33,25 @@ describe("payload sources", () => {
     expect(seen.body).toEqual({ catalog_id: "ftpsrv" });
     await addPayloadSource({ url: "https://github.com/o/r", assetHint: "ps4" }, { fetchImpl: answer({ id: "o-r" }, seen) });
     expect(seen.body).toMatchObject({ url: "https://github.com/o/r", asset_hint: "ps4" });
-    const u = await checkPayloadUpdates({
+    const u = await checkPayloadUpdates(false, {
       fetchImpl: answer({ checked_at: 5, updates: [{ id: "ftpsrv", current: "v1", latest: "v2", newer: true }] }),
     });
     expect(u).toMatchObject({ checkedAt: 5, updates: [{ id: "ftpsrv", newer: true, latest: "v2" }] });
+  });
+
+  it("reads the releases that have a file, and downloads the one picked", async () => {
+    const list = await payloadReleases("ftpsrv", {
+      fetchImpl: answer({
+        releases: [
+          { tag: "v3", prerelease: true, published_at: "2026-11-01", files: [{ name: "a-ps4.elf", size: 5 }] },
+          { tag: "v2", files: [] },
+          { tag: "v1" },
+        ],
+      }),
+    });
+    expect(list).toEqual([{ tag: "v3", prerelease: true, publishedAt: "2026-11-01", files: [{ name: "a-ps4.elf", size: 5 }] }]);
+    const seen: { body?: unknown } = {};
+    await downloadPayload("ftpsrv", "v3", "a-ps4.elf", { fetchImpl: answer({ id: "ftpsrv" }, seen) });
+    expect(seen.body).toEqual({ tag: "v3", file: "a-ps4.elf" });
   });
 });

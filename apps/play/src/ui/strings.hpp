@@ -251,7 +251,7 @@ namespace play::ui
     X(host_guest, "Player %d · %s")                                                                             \
     X(host_guest_rtt, "Player %d · %s · %d ms")                                                                 \
     X(host_no_guests, "No friends in yet.")                                                                     \
-    X(host_sw_block, "Keep PS and Create to myself")                                                            \
+    X(host_sw_block, "Keep PS and SHARE to myself")                                                            \
     X(host_sw_max, "Friends at most")                                                                           \
     X(host_sw_seat, "A friend may use my stream's controller")                                                  \
     X(host_sw_invites, "Invites work")                                                                          \
@@ -583,7 +583,7 @@ namespace play::ui
     X(keep_open, "Keep it open") \
     X(mute_all, "Mute all") \
     X(unmute_all, "Unmute all") \
-    X(public_first, "Anyone using PS4Upload can see this room and ask to join. You still decide who plays. People from the list never get your PS4 user, and PS & Create stay off for them.") \
+    X(public_first, "Anyone using PS4Upload can see this room and ask to join. You still decide who plays. People from the list never get your PS4 user, and PS & SHARE stay off for them.") \
     X(make_public, "Make public") \
     X(cancel, "Cancel") \
     X(remove_pw_q, "Remove the password? New people won't need it to ask.") \
@@ -749,7 +749,25 @@ namespace play::ui
     X(hs_err_helper_timeout, "The PS4Upload helper was sent but didn't start in time. Look at PS4Upload on %s.") \
     X(hs_err_other, "That didn't work (%s). Try again, or look at PS4Upload on %s.") \
     X(hv_voice_note, "Talk to the room from here. Voice stops if a game starts on this {console}: the {console} closes this app.") \
-    X(hv_mic_moved, "Your mic is on in PS4Upload on the computer now. Turn it on here to talk from the TV.")
+    X(hv_mic_moved, "Your mic is on in PS4Upload on the computer now. Turn it on here to talk from the TV.") \
+    X(set_hub, "Rooms hub") \
+    X(hubs_title, "Rooms hub") \
+    X(hubs_intro, "Rooms, room codes and the phone code use one hub at a time. The PS4Upload hub is always here. Add your own or a friend's hub, then press ✕ on it to use it.") \
+    X(hubs_trust, "Only add hubs you trust. An invite for a room on a hub that isn't in this list asks you first.") \
+    X(hubs_in_use, "In use") \
+    X(hubs_add, "Add a hub") \
+    X(hubs_added, "Hub added. Press ✕ on it to use it.") \
+    X(hubs_exists, "That hub is in the list already.") \
+    X(hubs_bad, "That isn't an https address. Type it like https://play.example.com") \
+    X(hubs_full, "The list is full. Remove a hub first.") \
+    X(hubs_using, "Rooms now uses %s.") \
+    X(hubs_remove_q, "Remove %s from your hubs?") \
+    X(hubs_removed, "Removed.") \
+    X(kb_title_hub_name, "A name for this hub") \
+    X(kb_title_hub_addr, "The hub's address (https://…)") \
+    X(hub_ask_q, "This invite is for a room on another hub, %s, that isn't in your list. Only use hubs you trust. Use it?") \
+    X(hub_once, "Use it this time") \
+    X(hub_save, "Save it and use it")
 
 enum class S : int
 {

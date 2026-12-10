@@ -1235,14 +1235,14 @@ test("a payload playlist keeps the picked order", async ({ page }) => {
     );
   });
   await mockEngine(page);
-  await page.goto("/#/payloads");
+  await page.goto("/#/payloads?tab=send");
   const list = page.getByTestId("payload-playlist");
   await list.getByRole("button", { name: "hen.bin" }).click();
   await list.getByRole("button", { name: "ftp.elf" }).click();
   await expect(list.getByRole("button", { name: "1. hen.bin" })).toHaveAttribute("aria-pressed", "true");
   await expect(list.getByRole("button", { name: "2. ftp.elf" })).toBeVisible();
-  // Sending is the desktop app's: here the button stays off.
-  await expect(list.getByRole("button", { name: "Send 2 in order" })).toBeDisabled();
+  // The web page sends them too: they are files on the engine's computer.
+  await expect(list.getByRole("button", { name: "Send 2 in order" })).toBeEnabled();
   expect(errors).toEqual([]);
 });
 

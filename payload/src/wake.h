@@ -1,0 +1,47 @@
+/* Noticing that the PS4 woke from rest mode.
+ *
+ * Nothing tells a payload "the console rested": the helper is frozen with the rest of it, and its
+ * listening sockets can come back deaf. What shows is the clocks, looked at every second or so
+ * (the "still running" port's thread, life_port.c): after a rest one of them jumped. Whoever holds a
+ * listener or a connection compares wake_count() with the count it last saw. Not tested on a PS4 yet. */
+#ifndef PS4UPLOAD_WAKE_H
+#define PS4UPLOAD_WAKE_H
+
+#include <stdint.h>
+
+/* The wall clock this far ahead of the monotonic one across one look: the process was frozen while
+ * the monotonic clock stood still, or the clock was set forward. */
+#define WAKE_GAP_S 10
+/* The monotonic clock moving this far across one look: frozen, with that clock counting the rest. */
+#define WAKE_FROZEN_S 60
+/* A rest this helper asked for counts as a sign of rest for this long. */
+#define WAKE_REST_SIGN_S 180
+
+enum {
+    WAKE_STEADY = 0,
+    WAKE_REST = 1,        /* frozen: a rest, for sure */
+    WAKE_REST_UNSURE = 2, /* the wall clock ran ahead: a rest, or a clock set forward. Taken as a wake:
+                           * binding a listener again after a clock change is harmless */
+    WAKE_CLOCK_BACK = 3,  /* the wall clock was set back: never a rest */
+};
+
+/* What the clocks' movement across one look (seconds) says. rest_sign: a rest was asked for here. */
+static inline int wake_classify(int64_t real_s, int64_t mono_s, int rest_sign) {
+    int64_t gap = real_s - mono_s;
+    if (mono_s > WAKE_FROZEN_S) return WAKE_REST;
+    if (gap > WAKE_GAP_S) return rest_sign ? WAKE_REST : WAKE_REST_UNSURE;
+    if (gap < -WAKE_GAP_S) return WAKE_CLOCK_BACK;
+    return WAKE_STEADY;
+}
+
+/* One look at the clocks; from one thread only, every few seconds at most (a minute between two
+ * looks would read as a rest). Returns what it saw (WAKE_*). */
+int wake_look(void);
+/* [wake_look] with the clocks given (the host test). */
+int wake_look_at(int64_t real_s, int64_t mono_s);
+/* Wakes seen since the helper started. Any thread. */
+unsigned wake_count(void);
+/* The app asked for rest mode through this helper. Any thread. */
+void wake_note_rest(void);
+
+#endif

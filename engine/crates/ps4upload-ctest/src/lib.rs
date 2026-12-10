@@ -38,6 +38,7 @@ pub mod ffi {
         pub fn ctest_unmount_count() -> c_int;
         pub fn ctest_set_big_app(app_id: c_int);
         pub fn ctest_set_launch_rc(rc: c_int);
+        pub fn ctest_set_launch_delay_ms(ms: c_int);
         pub fn ctest_count(what: c_int) -> c_int;
         pub fn ctest_last_launch(out: *mut c_char, cap: usize);
         pub fn ctest_set_foreground_user(u: i32);

@@ -1,5 +1,6 @@
 {
  "ar": {
+  "dismiss": "إغلاق",
   "fan_applied": "تتسارع المروحة الآن عند {c} °C. يضبطها التطبيق مجددًا بعد إعادة تشغيل PS4.",
   "fan_apply": "تطبيق",
   "fan_confirm_title": "تسريع المروحة عند {c} °C؟",
@@ -126,6 +127,7 @@
   "minion_pkg_kind_other": "أخرى",
   "minion_pkg_kind_update": "تحديث",
   "minion_pkg_not_installed": "غير مثبّتة على PS4",
+  "minion_pkg_reinstall": "إعادة التثبيت",
   "minion_pkg_size": "الحجم {size}",
   "minion_pkg_version": "الإصدار {version}",
   "minion_power_intro": "ضع PS4 في وضع الراحة، أو أعد تشغيله.",
@@ -203,6 +205,7 @@
   "usb_ejected": "يمكنك نزع {name} الآن."
  },
  "bn": {
+  "dismiss": "বন্ধ করুন",
   "fan_applied": "এখন ফ্যান {c} °C-এ জোরে ঘোরে। PS4 রিস্টার্ট হওয়ার পর অ্যাপ এটি আবার সেট করে।",
   "fan_apply": "প্রয়োগ করুন",
   "fan_confirm_title": "{c} °C-এ ফ্যান জোরে চালাবেন?",
@@ -329,6 +332,7 @@
   "minion_pkg_kind_other": "অন্যান্য",
   "minion_pkg_kind_update": "আপডেট",
   "minion_pkg_not_installed": "PS4-এ ইনস্টল করা নেই",
+  "minion_pkg_reinstall": "আবার ইনস্টল করুন",
   "minion_pkg_size": "আকার {size}",
   "minion_pkg_version": "সংস্করণ {version}",
   "minion_power_intro": "PS4-কে রেস্ট মোডে রাখুন, বা রিস্টার্ট করুন।",
@@ -406,6 +410,7 @@
   "usb_ejected": "{name} এখন খুলে নিতে পারেন।"
  },
  "de": {
+  "dismiss": "Schließen",
   "fan_applied": "Der Lüfter dreht jetzt ab {c} °C schneller. Die App setzt das nach einem Neustart der PS4 erneut.",
   "fan_apply": "Anwenden",
   "fan_confirm_title": "Lüfter ab {c} °C schneller drehen?",
@@ -532,6 +537,7 @@
   "minion_pkg_kind_other": "Sonstiges",
   "minion_pkg_kind_update": "Update",
   "minion_pkg_not_installed": "Nicht auf der PS4 installiert",
+  "minion_pkg_reinstall": "Neu installieren",
   "minion_pkg_size": "Größe {size}",
   "minion_pkg_version": "Version {version}",
   "minion_power_intro": "Versetze die PS4 in den Ruhemodus oder starte sie neu.",
@@ -609,6 +615,7 @@
   "usb_ejected": "{name} kann jetzt abgezogen werden."
  },
  "en": {
+  "dismiss": "Dismiss",
   "fan_applied": "The fan now speeds up at {c} °C. The app sets it again after the PS4 restarts.",
   "fan_apply": "Apply",
   "fan_confirm_title": "Speed up the fan at {c} °C?",
@@ -735,6 +742,7 @@
   "minion_pkg_kind_other": "Other",
   "minion_pkg_kind_update": "Update",
   "minion_pkg_not_installed": "Not installed on the PS4",
+  "minion_pkg_reinstall": "Reinstall",
   "minion_pkg_size": "Size {size}",
   "minion_pkg_version": "Version {version}",
   "minion_power_intro": "Put the PS4 in rest mode, or restart it.",
@@ -812,6 +820,7 @@
   "usb_ejected": "{name} can be pulled out now."
  },
  "es": {
+  "dismiss": "Cerrar",
   "fan_applied": "El ventilador ahora acelera a {c} °C. La app lo vuelve a ajustar cuando la PS4 se reinicia.",
   "fan_apply": "Aplicar",
   "fan_confirm_title": "¿Acelerar el ventilador a {c} °C?",
@@ -938,6 +947,7 @@
   "minion_pkg_kind_other": "Otro",
   "minion_pkg_kind_update": "Actualización",
   "minion_pkg_not_installed": "No está instalado en la PS4",
+  "minion_pkg_reinstall": "Reinstalar",
   "minion_pkg_size": "Tamaño {size}",
   "minion_pkg_version": "Versión {version}",
   "minion_power_intro": "Pon la PS4 en modo de reposo o reiníciala.",
@@ -1015,6 +1025,7 @@
   "usb_ejected": "Ya puedes sacar {name}."
  },
  "fa": {
+  "dismiss": "بستن",
   "fan_applied": "فن اکنون در {c} °C تندتر می‌شود. برنامه پس از راه‌اندازی مجدد PS4 دوباره آن را تنظیم می‌کند.",
   "fan_apply": "اعمال",
   "fan_confirm_title": "فن در {c} °C تندتر شود؟",
@@ -1141,6 +1152,7 @@
   "minion_pkg_kind_other": "دیگر",
   "minion_pkg_kind_update": "به‌روزرسانی",
   "minion_pkg_not_installed": "روی PS4 نصب نشده است",
+  "minion_pkg_reinstall": "نصب دوباره",
   "minion_pkg_size": "اندازه {size}",
   "minion_pkg_version": "نسخه {version}",
   "minion_power_intro": "PS4 را به حالت استراحت ببرید یا آن را دوباره راه‌اندازی کنید.",
@@ -1218,6 +1230,7 @@
   "usb_ejected": "حالا می‌توانید {name} را جدا کنید."
  },
  "fr": {
+  "dismiss": "Fermer",
   "fan_applied": "Le ventilateur accélère maintenant à {c} °C. L'application le règle de nouveau après un redémarrage de la PS4.",
   "fan_apply": "Appliquer",
   "fan_confirm_title": "Accélérer le ventilateur à {c} °C ?",
@@ -1344,6 +1357,7 @@
   "minion_pkg_kind_other": "Autre",
   "minion_pkg_kind_update": "Mise à jour",
   "minion_pkg_not_installed": "Pas installé sur la PS4",
+  "minion_pkg_reinstall": "Réinstaller",
   "minion_pkg_size": "Taille {size}",
   "minion_pkg_version": "Version {version}",
   "minion_power_intro": "Mettez la PS4 en mode repos, ou redémarrez-la.",
@@ -1421,6 +1435,7 @@
   "usb_ejected": "Vous pouvez retirer {name} maintenant."
  },
  "hi": {
+  "dismiss": "बंद करें",
   "fan_applied": "फ़ैन अब {c} °C पर तेज़ होता है। PS4 रीस्टार्ट होने के बाद ऐप इसे फिर से सेट करता है।",
   "fan_apply": "लागू करें",
   "fan_confirm_title": "{c} °C पर फ़ैन तेज़ करें?",
@@ -1547,6 +1562,7 @@
   "minion_pkg_kind_other": "अन्य",
   "minion_pkg_kind_update": "अपडेट",
   "minion_pkg_not_installed": "PS4 पर इंस्टॉल नहीं है",
+  "minion_pkg_reinstall": "फिर से इंस्टॉल करें",
   "minion_pkg_size": "आकार {size}",
   "minion_pkg_version": "संस्करण {version}",
   "minion_power_intro": "PS4 को रेस्ट मोड में डालें, या उसे रीस्टार्ट करें।",
@@ -1624,6 +1640,7 @@
   "usb_ejected": "{name} अब निकाला जा सकता है।"
  },
  "hu": {
+  "dismiss": "Bezárás",
   "fan_applied": "A ventilátor most {c} °C-nál pörög fel. Az alkalmazás a PS4 újraindulása után újra beállítja.",
   "fan_apply": "Alkalmaz",
   "fan_confirm_title": "Felpörögjön a ventilátor {c} °C-nál?",
@@ -1750,6 +1767,7 @@
   "minion_pkg_kind_other": "Egyéb",
   "minion_pkg_kind_update": "Frissítés",
   "minion_pkg_not_installed": "Nincs telepítve a PS4-en",
+  "minion_pkg_reinstall": "Újratelepítés",
   "minion_pkg_size": "Méret: {size}",
   "minion_pkg_version": "Verzió: {version}",
   "minion_power_intro": "Állítsd a PS4-et pihenő módba, vagy indítsd újra.",
@@ -1827,6 +1845,7 @@
   "usb_ejected": "{name} most már kihúzható."
  },
  "id": {
+  "dismiss": "Tutup",
   "fan_applied": "Kipas kini berputar lebih cepat pada {c} °C. Aplikasi mengaturnya lagi setelah PS4 dinyalakan ulang.",
   "fan_apply": "Terapkan",
   "fan_confirm_title": "Percepat kipas pada {c} °C?",
@@ -1953,6 +1972,7 @@
   "minion_pkg_kind_other": "Lainnya",
   "minion_pkg_kind_update": "Pembaruan",
   "minion_pkg_not_installed": "Belum terinstal di PS4",
+  "minion_pkg_reinstall": "Instal ulang",
   "minion_pkg_size": "Ukuran {size}",
   "minion_pkg_version": "Versi {version}",
   "minion_power_intro": "Masukkan PS4 ke mode istirahat, atau nyalakan ulang.",
@@ -2030,6 +2050,7 @@
   "usb_ejected": "{name} sudah bisa dicabut sekarang."
  },
  "it": {
+  "dismiss": "Chiudi",
   "fan_applied": "Ora la ventola accelera a {c} °C. L'app la reimposta dopo il riavvio della PS4.",
   "fan_apply": "Applica",
   "fan_confirm_title": "Accelerare la ventola a {c} °C?",
@@ -2156,6 +2177,7 @@
   "minion_pkg_kind_other": "Altro",
   "minion_pkg_kind_update": "Aggiornamento",
   "minion_pkg_not_installed": "Non installato sulla PS4",
+  "minion_pkg_reinstall": "Reinstalla",
   "minion_pkg_size": "Dimensione {size}",
   "minion_pkg_version": "Versione {version}",
   "minion_power_intro": "Metti la PS4 in modalità di riposo, oppure riavviala.",
@@ -2233,6 +2255,7 @@
   "usb_ejected": "Ora puoi scollegare {name}."
  },
  "ja": {
+  "dismiss": "閉じる",
   "fan_applied": "ファンは {c} °C で回転が上がるようになりました。PS4 の再起動後、アプリがもう一度設定します。",
   "fan_apply": "適用",
   "fan_confirm_title": "{c} °C でファンの回転を上げますか？",
@@ -2359,11 +2382,12 @@
   "minion_pkg_kind_other": "その他",
   "minion_pkg_kind_update": "アップデート",
   "minion_pkg_not_installed": "PS4 にはインストールされていません",
+  "minion_pkg_reinstall": "再インストール",
   "minion_pkg_size": "サイズ {size}",
   "minion_pkg_version": "バージョン {version}",
-  "minion_power_intro": "PS4 をスタンバイモードにするか、再起動します。",
-  "minion_power_rest": "スタンバイモード",
-  "minion_power_rest_confirm": "PS4 をスタンバイモードにしますか？PS4 の電源が再び入るまで、このページは応答しなくなります。",
+  "minion_power_intro": "PS4 をレストモードにするか、再起動します。",
+  "minion_power_rest": "レストモード",
+  "minion_power_rest_confirm": "PS4 をレストモードにしますか？PS4 の電源が再び入るまで、このページは応答しなくなります。",
   "minion_power_restart": "再起動",
   "minion_power_restart_confirm": "PS4 を再起動しますか？再起動すると脱獄が解除されます。もう一度実行してから、ヘルパーをまた起動してください。",
   "minion_power_restart_untested": "再起動はまだ PS4 で試していません。",
@@ -2436,6 +2460,7 @@
   "usb_ejected": "{name} を抜いても大丈夫です。"
  },
  "ko": {
+  "dismiss": "닫기",
   "fan_applied": "이제 팬이 {c} °C에서 빨라집니다. PS4가 다시 시작되면 앱이 다시 설정합니다.",
   "fan_apply": "적용",
   "fan_confirm_title": "{c} °C에서 팬을 빠르게 할까요?",
@@ -2562,6 +2587,7 @@
   "minion_pkg_kind_other": "기타",
   "minion_pkg_kind_update": "업데이트",
   "minion_pkg_not_installed": "PS4에 설치되지 않음",
+  "minion_pkg_reinstall": "다시 설치",
   "minion_pkg_size": "크기 {size}",
   "minion_pkg_version": "버전 {version}",
   "minion_power_intro": "PS4를 휴식 모드로 전환하거나 다시 시작합니다.",
@@ -2601,7 +2627,7 @@
   "minion_queue_wait_ps4": "PS4를 기다리는 중: 헬퍼가 응답하지 않거나 다른 작업 중입니다.",
   "minion_queue_waiting": "대기 중",
   "minion_refresh": "새로 고침",
-  "minion_reinstall_confirm": "PS4에서 {name}을(를) 제거하고 이 패키지를 다시 설치할까요? 저장 데이터는 남습니다.",
+  "minion_reinstall_confirm": "PS4에서 {name}을(를) 제거하고 이 패키지를 다시 설치할까요? 세이브는 남습니다.",
   "minion_restore_close_game": "먼저 게임을 종료하세요. 게임이 실행 중일 때는 세이브를 되돌릴 수 없습니다.",
   "minion_restore_confirm": "{when} 백업에서 {name}의 세이브를 PS4로 되돌릴까요? 지금 PS4에 있는 이 게임의 세이브는 바뀝니다. 먼저 그 사본을 컴퓨터에 남겨 둡니다.",
   "minion_restore_started": "세이브를 되돌리는 중: PS4로 복사하고 있습니다.",
@@ -2639,6 +2665,7 @@
   "usb_ejected": "이제 {name}을(를) 뽑아도 됩니다."
  },
  "pl": {
+  "dismiss": "Zamknij",
   "fan_applied": "Wentylator przyspiesza teraz przy {c} °C. Aplikacja ustawi to ponownie po restarcie PS4.",
   "fan_apply": "Zastosuj",
   "fan_confirm_title": "Przyspieszać wentylator przy {c} °C?",
@@ -2765,11 +2792,12 @@
   "minion_pkg_kind_other": "Inne",
   "minion_pkg_kind_update": "Aktualizacja",
   "minion_pkg_not_installed": "Nie zainstalowano na PS4",
+  "minion_pkg_reinstall": "Zainstaluj ponownie",
   "minion_pkg_size": "Rozmiar {size}",
   "minion_pkg_version": "Wersja {version}",
-  "minion_power_intro": "Przełącz PS4 w tryb odpoczynku albo uruchom ją ponownie.",
-  "minion_power_rest": "Tryb odpoczynku",
-  "minion_power_rest_confirm": "Przełączyć PS4 w tryb odpoczynku? Ta strona przestanie odpowiadać, dopóki PS4 znów się nie włączy.",
+  "minion_power_intro": "Przełącz PS4 w tryb spoczynku albo uruchom ją ponownie.",
+  "minion_power_rest": "Tryb spoczynku",
+  "minion_power_rest_confirm": "Przełączyć PS4 w tryb spoczynku? Ta strona przestanie odpowiadać, dopóki PS4 znów się nie włączy.",
   "minion_power_restart": "Uruchom ponownie",
   "minion_power_restart_confirm": "Uruchomić PS4 ponownie? Restart kończy jailbreak: uruchom go jeszcze raz, a potem znów uruchom pomocnika.",
   "minion_power_restart_untested": "Ponownego uruchomienia nie testowano jeszcze na PS4.",
@@ -2842,6 +2870,7 @@
   "usb_ejected": "Możesz już wyjąć {name}."
  },
  "pt-BR": {
+  "dismiss": "Fechar",
   "fan_applied": "A ventoinha agora acelera a {c} °C. O app aplica de novo depois que o PS4 reiniciar.",
   "fan_apply": "Aplicar",
   "fan_confirm_title": "Acelerar a ventoinha a {c} °C?",
@@ -2968,11 +2997,12 @@
   "minion_pkg_kind_other": "Outro",
   "minion_pkg_kind_update": "Atualização",
   "minion_pkg_not_installed": "Não instalado no PS4",
+  "minion_pkg_reinstall": "Reinstalar",
   "minion_pkg_size": "Tamanho {size}",
   "minion_pkg_version": "Versão {version}",
-  "minion_power_intro": "Coloque o PS4 no modo de descanso ou reinicie.",
-  "minion_power_rest": "Modo de descanso",
-  "minion_power_rest_confirm": "Colocar o PS4 no modo de descanso? Esta página para de responder até o PS4 ser ligado de novo.",
+  "minion_power_intro": "Coloque o PS4 no modo de repouso ou reinicie.",
+  "minion_power_rest": "Modo de repouso",
+  "minion_power_rest_confirm": "Colocar o PS4 no modo de repouso? Esta página para de responder até o PS4 ser ligado de novo.",
   "minion_power_restart": "Reiniciar",
   "minion_power_restart_confirm": "Reiniciar o PS4? Reiniciar encerra o jailbreak: rode-o de novo e depois inicie o assistente outra vez.",
   "minion_power_restart_untested": "Reiniciar ainda não foi testado em um PS4.",
@@ -3045,6 +3075,7 @@
   "usb_ejected": "Você já pode remover {name}."
  },
  "ru": {
+  "dismiss": "Закрыть",
   "fan_applied": "Теперь вентилятор ускоряется при {c} °C. Приложение задаёт это снова после перезапуска PS4.",
   "fan_apply": "Применить",
   "fan_confirm_title": "Ускорять вентилятор при {c} °C?",
@@ -3171,6 +3202,7 @@
   "minion_pkg_kind_other": "Другое",
   "minion_pkg_kind_update": "Обновление",
   "minion_pkg_not_installed": "Не установлено на PS4",
+  "minion_pkg_reinstall": "Переустановить",
   "minion_pkg_size": "Размер {size}",
   "minion_pkg_version": "Версия {version}",
   "minion_power_intro": "Перевести PS4 в режим покоя или перезапустить её.",
@@ -3248,6 +3280,7 @@
   "usb_ejected": "{name} теперь можно отключить."
  },
  "th": {
+  "dismiss": "ปิด",
   "fan_applied": "ตอนนี้พัดลมจะหมุนเร็วขึ้นที่ {c} °C แอปจะตั้งค่าอีกครั้งหลัง PS4 รีสตาร์ท",
   "fan_apply": "ใช้",
   "fan_confirm_title": "ให้พัดลมหมุนเร็วขึ้นที่ {c} °C ใช่ไหม",
@@ -3374,6 +3407,7 @@
   "minion_pkg_kind_other": "อื่น ๆ",
   "minion_pkg_kind_update": "อัปเดต",
   "minion_pkg_not_installed": "ยังไม่ได้ติดตั้งบน PS4",
+  "minion_pkg_reinstall": "ติดตั้งใหม่",
   "minion_pkg_size": "ขนาด {size}",
   "minion_pkg_version": "เวอร์ชัน {version}",
   "minion_power_intro": "ทำให้ PS4 เข้าสู่โหมดพัก หรือรีสตาร์ต",
@@ -3451,6 +3485,7 @@
   "usb_ejected": "ถอด {name} ออกได้แล้ว"
  },
  "tr": {
+  "dismiss": "Kapat",
   "fan_applied": "Fan artık {c} °C'de hızlanıyor. PS4 yeniden başladıktan sonra uygulama bunu tekrar ayarlar.",
   "fan_apply": "Uygula",
   "fan_confirm_title": "Fan {c} °C'de hızlansın mı?",
@@ -3577,6 +3612,7 @@
   "minion_pkg_kind_other": "Diğer",
   "minion_pkg_kind_update": "Güncelleme",
   "minion_pkg_not_installed": "PS4'te yüklü değil",
+  "minion_pkg_reinstall": "Yeniden yükle",
   "minion_pkg_size": "Boyut {size}",
   "minion_pkg_version": "Sürüm {version}",
   "minion_power_intro": "PS4'ü dinlenme moduna al veya yeniden başlat.",
@@ -3654,6 +3690,7 @@
   "usb_ejected": "{name} artık çıkarılabilir."
  },
  "vi": {
+  "dismiss": "Đóng",
   "fan_applied": "Quạt giờ tăng tốc ở {c} °C. Ứng dụng sẽ đặt lại sau khi PS4 khởi động lại.",
   "fan_apply": "Áp dụng",
   "fan_confirm_title": "Tăng tốc quạt ở {c} °C?",
@@ -3780,6 +3817,7 @@
   "minion_pkg_kind_other": "Khác",
   "minion_pkg_kind_update": "Bản cập nhật",
   "minion_pkg_not_installed": "Chưa cài trên PS4",
+  "minion_pkg_reinstall": "Cài lại",
   "minion_pkg_size": "Kích thước {size}",
   "minion_pkg_version": "Phiên bản {version}",
   "minion_power_intro": "Đưa PS4 vào chế độ nghỉ hoặc khởi động lại.",
@@ -3857,6 +3895,7 @@
   "usb_ejected": "Giờ bạn có thể rút {name} ra."
  },
  "zh-CN": {
+  "dismiss": "关闭",
   "fan_applied": "风扇现在会在 {c} °C 时加速。PS4 重启后，应用会再次设置。",
   "fan_apply": "应用",
   "fan_confirm_title": "在 {c} °C 时加速风扇？",
@@ -3903,7 +3942,7 @@
   "minion_check_unknown": "无法检查",
   "minion_check_warn": "请留意",
   "minion_coll_added": "{name}：已将 {count} 项加入队列。",
-  "minion_coll_empty": "还没有游戏。在应用中打开游戏收藏，添加存放安装包的文件夹。",
+  "minion_coll_empty": "还没有游戏。在应用中打开游戏收藏，添加存放软件包的文件夹。",
   "minion_coll_install_next": "安装下一批：{count} 项（{size}）",
   "minion_coll_intro": "你拥有的每个 PS4 游戏：在应用的游戏收藏所关注的文件夹和网络服务器中，以及这台 PS4 上。“安装下一批”会把 PS4 缺少的内容加入队列，游戏优先。",
   "minion_coll_needs_game": "仅有更新或追加内容：游戏不在 PS4 上",
@@ -3983,11 +4022,12 @@
   "minion_pkg_kind_other": "其他",
   "minion_pkg_kind_update": "更新",
   "minion_pkg_not_installed": "PS4 上未安装",
+  "minion_pkg_reinstall": "重新安装",
   "minion_pkg_size": "大小 {size}",
   "minion_pkg_version": "版本 {version}",
-  "minion_power_intro": "让 PS4 进入待机模式，或重新启动。",
-  "minion_power_rest": "待机模式",
-  "minion_power_rest_confirm": "要让 PS4 进入待机模式吗？在 PS4 重新开机前，此页面不会响应。",
+  "minion_power_intro": "让 PS4 进入休息模式，或重新启动。",
+  "minion_power_rest": "休息模式",
+  "minion_power_rest_confirm": "要让 PS4 进入休息模式吗？在 PS4 重新开机前，此页面不会响应。",
   "minion_power_restart": "重新启动",
   "minion_power_restart_confirm": "要重新启动 PS4 吗？重启会使越狱失效：需要重新越狱，然后再次启动助手。",
   "minion_power_restart_untested": "重新启动尚未在 PS4 上测试。",
@@ -4022,7 +4062,7 @@
   "minion_queue_wait_ps4": "正在等待 PS4：它的助手没有响应，或者正在忙别的事。",
   "minion_queue_waiting": "等待中",
   "minion_refresh": "刷新",
-  "minion_reinstall_confirm": "要从 PS4 卸载 {name} 并重新安装这个安装包吗？存档会保留。",
+  "minion_reinstall_confirm": "要从 PS4 卸载 {name} 并重新安装这个软件包吗？存档会保留。",
   "minion_restore_close_game": "请先关闭游戏：游戏运行时无法恢复存档。",
   "minion_restore_confirm": "要把 {name} 在 {when} 的备份存档恢复到 PS4 吗？PS4 上该游戏当前的存档会被替换。替换前会先在电脑上保留一份副本。",
   "minion_restore_started": "正在恢复存档：正在复制到 PS4。",
@@ -4060,6 +4100,7 @@
   "usb_ejected": "现在可以拔出 {name} 了。"
  },
  "zh-TW": {
+  "dismiss": "關閉",
   "fan_applied": "風扇現在會在 {c} °C 時加速。PS4 重新啟動後，應用程式會再次設定。",
   "fan_apply": "套用",
   "fan_confirm_title": "在 {c} °C 時加速風扇？",
@@ -4106,7 +4147,7 @@
   "minion_check_unknown": "無法檢查",
   "minion_check_warn": "請留意",
   "minion_coll_added": "{name}：已將 {count} 項加入佇列。",
-  "minion_coll_empty": "還沒有遊戲。在應用程式中開啟遊戲收藏，加入存放安裝包的資料夾。",
+  "minion_coll_empty": "還沒有遊戲。在應用程式中開啟遊戲收藏，加入存放套件的資料夾。",
   "minion_coll_install_next": "安裝下一批：{count} 項（{size}）",
   "minion_coll_intro": "你擁有的每個 PS4 遊戲：在應用程式的遊戲收藏所關注的資料夾和網路伺服器中，以及這台 PS4 上。「安裝下一批」會把 PS4 缺少的內容加入佇列，遊戲優先。",
   "minion_coll_needs_game": "僅有更新或追加內容：遊戲不在 PS4 上",
@@ -4186,11 +4227,12 @@
   "minion_pkg_kind_other": "其他",
   "minion_pkg_kind_update": "更新",
   "minion_pkg_not_installed": "PS4 上未安裝",
+  "minion_pkg_reinstall": "重新安裝",
   "minion_pkg_size": "大小 {size}",
   "minion_pkg_version": "版本 {version}",
-  "minion_power_intro": "讓 PS4 進入待機模式，或重新啟動。",
-  "minion_power_rest": "待機模式",
-  "minion_power_rest_confirm": "要讓 PS4 進入待機模式嗎？在 PS4 重新開機前，此頁面不會回應。",
+  "minion_power_intro": "讓 PS4 進入休息模式，或重新啟動。",
+  "minion_power_rest": "休息模式",
+  "minion_power_rest_confirm": "要讓 PS4 進入休息模式嗎？在 PS4 重新開機前，此頁面不會回應。",
   "minion_power_restart": "重新啟動",
   "minion_power_restart_confirm": "要重新啟動 PS4 嗎？重新啟動會讓越獄失效：需要重新越獄，然後再次啟動小幫手。",
   "minion_power_restart_untested": "重新啟動尚未在 PS4 上測試。",
@@ -4225,7 +4267,7 @@
   "minion_queue_wait_ps4": "正在等待 PS4：它的小幫手沒有回應，或正在忙別的事。",
   "minion_queue_waiting": "等待中",
   "minion_refresh": "重新整理",
-  "minion_reinstall_confirm": "要從 PS4 解除安裝 {name} 並重新安裝這個安裝包嗎？存檔會保留。",
+  "minion_reinstall_confirm": "要從 PS4 解除安裝 {name} 並重新安裝這個套件嗎？存檔會保留。",
   "minion_restore_close_game": "請先關閉遊戲：遊戲執行時無法還原存檔。",
   "minion_restore_confirm": "要把 {name} 在 {when} 的備份存檔還原到 PS4 嗎？PS4 上該遊戲目前的存檔會被取代。取代前會先在電腦上保留一份副本。",
   "minion_restore_started": "正在還原存檔：正在複製到 PS4。",

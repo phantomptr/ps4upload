@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { LogIn, RefreshCw, Undo2 } from "lucide-react";
-import { needsNewerHelper, type Ps4User } from "../api/engine";
+import { EngineError, needsNewerHelper, type Ps4User } from "../api/engine";
 import { foregroundSlot, npCheck, npFetch, npRestore, npSignin, npState, type NpFileInfo, type NpState } from "../api/npSignin";
 import { Button } from "./Button";
 import { Card } from "./Card";
 import { Dialog } from "./Dialog";
 import { logAction } from "../lib/appLog";
-import { isDesktopApp, pickPayload } from "../lib/desktop";
+import { isDesktopApp, openExternal, pickPayload } from "../lib/desktop";
 import { errorText } from "../lib/errorText";
 import { usePayloadsStore } from "../lib/payloads";
 import { errorWords, useActivity } from "../state/activity";
@@ -143,6 +143,9 @@ export function NpSigninCard({ addr, users }: { addr: string; users: Ps4User[] |
 /** A technical name, the same in every language. */
 const SHA_LABEL = "SHA-256";
 
+/** Where its file is, for a web browser when the site turns the app away. */
+const RELEASES_URL = "https://git.etawen.dev/earthonion/np-fake-signin/releases";
+
 type Picked = { path: string; tag: string; info: NpFileInfo };
 
 function SigninDialog({
@@ -163,15 +166,18 @@ function SigninDialog({
   const [picked, setPicked] = useState<Picked | null>(null);
   const [phase, setPhase] = useState<"fetching" | "ready" | "sending" | "sent">("fetching");
   const [error, setError] = useState("");
+  const [browserOnly, setBrowserOnly] = useState(false);
 
   const fetchNewest = useCallback(async () => {
     setPhase("fetching");
     setError("");
+    setBrowserOnly(false);
     try {
       const f = await npFetch();
       setPicked({ path: f.path, tag: f.tag, info: f.info });
     } catch (e) {
       setError(errorText(tr, e));
+      setBrowserOnly(e instanceof EngineError && e.reason === "browser_only");
     }
     setPhase("ready");
   }, [tr]);
@@ -258,6 +264,11 @@ function SigninDialog({
               </p>
             )}
             <div className="flex flex-wrap justify-end gap-2">
+              {browserOnly && (
+                <Button variant="ghost" onClick={() => void openExternal(RELEASES_URL)}>
+                  {tr("payloads_open_release")}
+                </Button>
+              )}
               {isDesktopApp() && (
                 <Button variant="ghost" disabled={phase !== "ready"} onClick={() => void pickFile()}>
                   {tr("np_use_file")}

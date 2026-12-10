@@ -237,7 +237,7 @@ export const MAP_STEPS: MapStep[] = [
   { kind: "button", bit: PadButton.L3, name: "L3" },
   { kind: "button", bit: PadButton.R3, name: "R3" },
   { kind: "button", bit: PadButton.OPTIONS, name: "Options" },
-  { kind: "button", bit: PadButton.SHARE, name: "Create" },
+  { kind: "button", bit: PadButton.SHARE, name: "SHARE" },
   { kind: "button", bit: PadButton.PS, name: "PS" },
   { kind: "button", bit: PadButton.TOUCHPAD, name: "Touchpad" },
   { kind: "axis", which: "lx", name: "L →" },

@@ -4,6 +4,7 @@
 
 pub mod ddp;
 pub mod log;
+pub mod nexhen;
 pub mod payload;
 pub mod state_dir;
 
@@ -16,3 +17,5 @@ pub const LIFE_PORT: u16 = 9131;
 /// starts the helper (`?port=9090`), but inside a process shared with the other payloads. The send
 /// is the same on both (reset probes, never an empty connection: see `payload.rs`).
 pub const LOADER_PORT: u16 = 9021;
+/// GoldHEN's loader, and nexHEN's BIN loader.
+pub const BIN_LOADER_PORT: u16 = 9090;

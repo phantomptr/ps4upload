@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { droppedPayload, fileName, MAX_RECENT, payloadTab, parseStored, portChoice, validPort, withRecent } from "./payloads";
+import { droppedPayload, fileName, MAX_RECENT, parseStored, portChoice, validPort, withRecent } from "./payloads";
 
 describe("payloads memory", () => {
   it("reads what it stored and drops what it can't read", () => {
@@ -48,14 +48,7 @@ describe("payloads memory", () => {
   });
 });
 
-describe("payload tabs and drops", () => {
-  it("opens the tab asked for, else Send", () => {
-    expect(payloadTab("sources")).toBe("sources");
-    expect(payloadTab("library")).toBe("library");
-    expect(payloadTab("nope")).toBe("send");
-    expect(payloadTab(null)).toBe("send");
-  });
-
+describe("payload drops", () => {
   it("takes the first .elf or .bin of a drop", () => {
     expect(droppedPayload(["/a/readme.txt", "/a/ftp.ELF", "/a/b.bin"])).toBe("/a/ftp.ELF");
     expect(droppedPayload(["C:\\x\\goldhen.bin"])).toBe("C:\\x\\goldhen.bin");

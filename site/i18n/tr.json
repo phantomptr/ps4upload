@@ -1,7 +1,7 @@
 {
   "agents.api.text_ps4": "Her yol, motorun kendisinin sunduğu bir OpenAPI belgesinde açıklanır; hatalar, uzun çağrılar ve olaylar için de bir kılavuz vardır.",
   "agents.api.title": "Betikler için HTTP API",
-  "agents.lead_ps4": "MCP, bir yapay zekâ ajanının anladığı araçlarla PS4'ini yönetmesini sağlar: dosya gönderme, oyun yükleme, sıcaklık kontrolü ve daha fazlası. Bir kez ekle, sonra sadece iste.",
+  "agents.lead_ps4": "MCP, bir yapay zekâ ajanının anladığı araçlarla PS4'ünü yönetmesini sağlar: dosya gönderme, oyun yükleme, sıcaklık kontrolü ve daha fazlası. Bir kez ekle, sonra sadece iste.",
   "agents.mcp.text": "Yüklemesi için ajanında yeni bir oturum başlat. Ajan çalışırken PS4Upload'u açık tut: MCP sunucusu uygulamanın motorunun bir parçasıdır.",
   "agents.mcp.title": "Yapay zekâ aracıları için MCP",
   "agents.note": "Henüz bir PS4 ile denenmedi.",
@@ -164,7 +164,7 @@
   "phones.source": "Güncellemeler için <b>Sources</b> bölümünde <b>+</b> ile bu adresi ekleyin.",
   "phones.title": "Telefondan kullanma",
   "rooms.browse": "Açık odaları gör",
-  "rooms.host.text": "Uygulamada <b>Play</b>'i, ardından <b>Play Room</b> › <b>Your room</b>'u aç ve <b>Open room</b>'a bas. Bağlantıyı, QR kodunu ya da oda kodunu paylaş. Bir arkadaşın oynaması için <b>Pass the controller</b>'a, sıra sana gelince <b>Take it back</b>'e bas.",
+  "rooms.host.text": "Uygulamada <b>Oyna</b> ekranını, ardından <b>Oyun Odası</b> › <b>Odan</b> bölümünü aç ve <b>Odayı aç</b> düğmesine bas. Bağlantıyı, QR kodunu ya da oda kodunu paylaş. Bir arkadaşın oynaması için <b>Kumandayı ver</b> düğmesine, sıra sana gelince <b>Geri al</b> düğmesine bas.",
   "rooms.host.title": "Oda aç",
   "rooms.join.text": "Arkadaşının bağlantısını aç, oda kodunu <a href=\"join/\">katılma sayfasına</a> yaz ya da listeden herkese açık bir oda seç. Hepsi tarayıcıda çalışır: yüklenecek uygulama yok.",
   "rooms.join.title": "Katıl ya da izle",

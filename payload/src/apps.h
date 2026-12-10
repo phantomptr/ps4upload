@@ -1,7 +1,8 @@
 /* Games and the console over AVA1 (MgmtText JSON in and out; apps.c):
  *   app.launch     {"title_id":"CUSA12345"}     -> {"ok":true,"app_id":n} | {"ok":false,"err","code"}
  *   app.lifecycle  {"op":"running"|"stop"}      -> {"ok":true,"running","app_id"} | {"ok":true,"stopped"}
- *   fs.volumes     {}                           -> {"ok":true,"volumes":[{path,fs,total,free,writable,device}]}
+ *   fs.volumes     {}                           -> {"ok":true,"volumes":[{path,fs,total,free,writable,device,
+ *                                                  drive,drive_id,drive_id_why}]} (drive_ids.h)
  *   power.control  {"op":"reboot"|"rest"|"off"} -> {"ok":true} | {"ok":false,"err","code"}
  * Each returns 0 with the reply in out, or -1 when it does not fit. */
 #ifndef PS4UPLOAD_APPS_H
@@ -18,11 +19,13 @@ int apps_foreground_user(int32_t *user);
  * recursive: never call apps_foreground_user while holding it. */
 void apps_sony_lock(void);
 void apps_sony_unlock(void);
+/* Whether one of those calls (a launch, a close, ...) runs right now. */
+int apps_sony_busy(void);
 int apps_launch(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len);
 int apps_lifecycle(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len);
 int apps_volumes(uint8_t *out, size_t cap, size_t *out_len);
 int apps_power(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len);
-/* hw.temps {} -> {ok, cpu, soc} (Celsius, null when unknown). */
+/* hw.temps {} -> {ok, cpu, soc, cpu_usage_pct} (Celsius and percent, null when unknown). */
 int apps_temps(uint8_t *out, size_t cap, size_t *out_len);
 /* hw.info {} -> {ok, model, cpus, memory, sdk_version, uptime_s} from sysctl (null when the PS4
  * does not say). Read-only; no Sony call. */
