@@ -91,6 +91,33 @@ async fn an_install_whose_folder_is_missing_is_not_verified() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn an_install_on_an_external_drive_or_not_seen_is_no_failure() {
+    let node = TestNode::start().await;
+    let a = start(state(Some(node.client.clone()))).await;
+    let install = || async move {
+        let (_, v) = req(
+            a,
+            "POST",
+            "/api/ps4/install",
+            &body(json!({"addr": "localhost", "path": "/data/pkg/game.pkg"})),
+        )
+        .await;
+        let id = v["install_id"].as_str().unwrap().to_string();
+        history_until(a, &id, |r| r["state"] != "running").await
+    };
+    node.put("/mnt/ext0/user/app/CUSA00001/app.pkg", b"x".to_vec());
+    let r = install().await;
+    assert_eq!(r["state"], "done", "{r}");
+    assert_eq!(r["verified"], "/mnt/ext0/user/app/CUSA00001");
+    // The PS4 could not say (here: its folder is not one): not a failure, and not verified.
+    std::fs::remove_dir_all(node.local_path("/mnt/ext0")).unwrap();
+    node.put("/user/app", b"x".to_vec());
+    let r = install().await;
+    assert_eq!(r["state"], "done", "{r}");
+    assert!(r["verified"].is_null(), "{r}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_refused_install_is_kept_with_its_reason() {
     let a = start(state(None)).await;
     let (code, v) = req(
