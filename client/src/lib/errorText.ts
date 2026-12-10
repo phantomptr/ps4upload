@@ -48,6 +48,7 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
   game_running: "err_game_running",
   nothing_to_restore: "err_nothing_to_restore",
   no_room: "err_no_space",
+  no_room_here: "err_no_space_here",
   source: "err_source",
   // An upload read straight from a network source.
   source_server: "err_source_server",

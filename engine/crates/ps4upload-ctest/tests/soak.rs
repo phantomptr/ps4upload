@@ -114,8 +114,7 @@ async fn soak_whole_jobs_leave_nothing_behind() {
             tokio::spawn(async move {
                 let slow = Tuning {
                     bandwidth_cap: Some(32 << 20),
-                    backoff: None,
-                    away_limit: None,
+                    ..Tuning::default()
                 };
                 upload(&c2, CONSOLE, job, &p, &d, pr, ca, &slow).await
             })

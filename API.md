@@ -66,6 +66,7 @@ Routes can change between versions: `info.version` says which engine it describe
 | Route | Answer |
 |---|---|
 | `GET /api/version` | `{"name":"ps4upload-engine","version":"0.0.1","helper_bundled":true}` (`helper_bundled`: the helper is built into this engine) |
+| `GET /api/logs/level`, `POST /api/logs/level` `{"detailed":true}` | `{"detailed","until_ms"}`: the engine's detailed logs; they turn off by themselves after a day |
 | `GET /api/logs/recent?limit=200` | `{"lines":[{"ts":ms,"level":"info","source":"payload","message":"..."}]}` |
 | `GET /api/openapi.json` | This API as an OpenAPI 3.1 document (above) |
 | `GET /api/update/check` | `{"ok":true,"current":"0.0.1","latest":"0.0.2"\|null,"newer":bool,"url":"https://github.com/phantomptr/ps4upload/releases/tag/v0.0.2","prerelease":bool,"notes","assets":[],"docker":bool,"friends_playing":[{"console","friends":[names]}],"published_at","checked_at":unix_s}`. `docker`: this engine runs in a container. `friends_playing`: who plays through a Play Room now (an update ends their game). `assets` lists the published filenames. Use `channel=stable` for GitHub's Latest release or omit it to include prereleases. Use `refresh=1` to refresh the cached answer. GitHub not answering returns 502 `unreachable`. |
@@ -892,12 +893,15 @@ an account: it loads for the same account. Not tried on a PS4 yet.
 | `POST /api/ps4/saves/auto` `{"enabled"?,"dir"?,"keep"?,"interval_minutes"?,"when_seen"?,"notice"?,"consoles"?,"add_console"?,"remove_console"?,"server"?}` | the same as `GET`; `notice` (off by default): the PS4 shows a notice when a backup check ends; `keep` 1 to 50, `interval_minutes` 15 to 10080, `dir` absolute: else 400 `bad_request`. `server` `{"source","folder"}` (a saved server under `/api/sources`): each backup is also copied to `<folder>/<PS4>/<title id>/<date-time>-auto/` there, written under `.part` names, renamed into place and its size read back; a server that fails never fails the local backup (the game's `server.error`, or a `waiting` entry with `why` `server`, says why), and the next pass sends every version kept here that is not there yet. `null`: this computer only. An unknown `source`: 400. Not tried on a PS4 yet |
 | `POST /api/ps4/saves/auto/server-test` `{"source","folder"}` | `{"ok":true,"folder"}`: the folder made and a small test file written, read back and removed there. Unknown server: 404; a server type that can't be written (NFS): 409 `unsupported`; sign-in refused: 502 `source_auth`; unreachable: 502 `source_unreachable` |
 | `POST /api/ps4/saves/auto/run` `{"addr"}` | 202 `{"started":true}`; one running for that PS4: 409 `busy` |
-| `GET /api/ps4/saves/backups?title_id=` | `{"dir","backups":[{"title_id","folder","created","auto","before_restore","console","console_id"?,"users","files","bytes"}]}`, newest first (`console_id`: which PS4 made an automatic backup, whatever its address was): the backups in `dir` and, with another folder chosen for backups, those in the engine's own `save-backups` too (the copies made before a restore) |
+| `GET /api/ps4/saves/backups?title_id=` | `{"dir","backups":[{"title_id","folder","created","auto","before_restore","name"?,"console","console_id"?,"users","files","bytes"}]}`, newest first (`console_id`: which PS4 made an automatic backup, whatever its address was): the backups in `dir` and, with another folder chosen for backups, those in the engine's own `save-backups` too (the copies made before a restore) |
+| `POST /api/ps4/saves/backups/name` `{"folder","name"?}` | `{"ok","folder","name"}`: names one of those backups (up to 60 characters; empty takes the name away). A named automatic backup stays when newer ones come. Not one of them: 404 |
+| `POST /api/ps4/saves/backups/delete` `{"folder"}` | `{"ok","folder"}`: removes one of those backups from this computer, for good. Not one of them: 404; being put back: 409 `busy` |
 | `GET /api/ps4/saves/server?title_id=` | `{"configured","backups":[{"console","title_id","version","created"}]}`: one game's backups on the server automatic backups also go to, newest first |
 | `POST /api/ps4/saves/server/fetch` `{"title_id","console","version"}` | `{"ok","folder","files","bytes"}`: copies one of them into the backup folder here, for `saves/restore` |
 
 The engine backs up by itself, with no app window open: every `interval_minutes` (default 60), and
-when a PS4 on the list comes back on the network (`when_seen`, on by default). Each pass reads the
+when a PS4 on the list comes back on the network (`when_seen`, on by default), and when a game
+closes on it (`when_closed`, on by default: the PS4 is asked what runs about once a minute). Each pass reads the
 PS4's saves and backs up each game whose save files changed (name, size or time) since its last
 backup, the same way `POST /api/ps4/saves/backup` does, into `<dir>/<title>/<date-time>-auto/`
 (`dir` defaults to `save-backups` in the data folder). While a game is open on the PS4, changed

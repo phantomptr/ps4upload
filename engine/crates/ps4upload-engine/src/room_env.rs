@@ -1,8 +1,7 @@
 //! What Play Together (join.rs and its modules) needs from the rest of the engine, in one place:
 //! the hub and guest page defaults, this computer's name and engine id, who may use the host
 //! routes, the hub's state types, and a few files and limits. Parts of PS5Upload's engine that
-//! PS4Upload does not have answer here with what is true on a PS4 (no PS4Upload Play app on the
-//! console, no running-title lookup yet).
+//! PS4Upload does not have answer here with what is true on a PS4.
 
 use std::net::IpAddr;
 use std::path::Path;
@@ -313,15 +312,32 @@ pub(crate) fn local_users(_console: &str) -> Option<Vec<(u32, String)>> {
     None
 }
 
-/// The title running on the PS4 (for the room card's game): not read yet on a PS4.
-pub(crate) fn running_title(_console: &str) -> Option<(String, String)> {
-    None
+/// The game running on the PS4 and its name there (for the room card). None: nothing, or the
+/// PS4 did not say.
+pub(crate) async fn running_title(st: &crate::AppState, console: &str) -> Option<(String, String)> {
+    let c = st.client.clone()?;
+    let running = crate::console_tools::running_titles(&c, console)
+        .await
+        .ok()?;
+    let id = running.into_iter().next()?;
+    let games = crate::games::installed(st, &c, console).await.ok()?;
+    let name = games.into_iter().find(|g| g.title_id == id)?.name;
+    let name = name.trim();
+    (!name.is_empty()).then(|| (id, name.to_string()))
 }
 
-/// A game's cover (for the room card's blur): not read yet on a PS4.
+/// A game's cover (for the room card's blur). Waits: call it off the async threads.
 #[cfg(not(test))]
-pub(crate) fn cover_blocking(_console: &str, _title_id: &str) -> Option<Vec<u8>> {
-    None
+pub(crate) fn cover_blocking(console: &str, title_id: &str) -> Option<Vec<u8>> {
+    let st = crate::play_app::state()?;
+    let c = st.client.clone()?;
+    if !crate::games::title_id_ok(title_id) {
+        return None;
+    }
+    tokio::runtime::Handle::try_current()
+        .ok()?
+        .block_on(crate::games::icon_png(st, &c, console, title_id))
+        .ok()
 }
 
 /// Whether a peer is a console that this engine knows (a console joining a room itself): one

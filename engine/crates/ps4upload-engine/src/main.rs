@@ -21,6 +21,7 @@ fn main() {
 
 fn serve() -> i32 {
     ps4upload_engine::crash_reports::install();
+    ps4upload_engine::logs::record_panics();
     let rt = match tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()

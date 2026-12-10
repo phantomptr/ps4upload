@@ -87,6 +87,7 @@ All of them are environment variables, read when the engine starts.
 | `PS4UPLOAD_BIND` | Where it listens: every interface, or `127.0.0.1` for this computer only |
 | `PS4UPLOAD_BASE_URL` | A path to answer under, such as `/ps4`, behind a reverse proxy |
 | `PS4UPLOAD_ALLOW_HOST` | More names the engine answers to, for a reverse proxy on your own domain |
+| `PS4UPLOAD_BROWSE_ROOTS` | Folders that Files and the pickers offer first, separated by commas, such as `/pkgs` |
 | `PS4UPLOAD_MCP_READ_ONLY` | AI agents may only look (see [MCP.md](MCP.md)) |
 | `PS4UPLOAD_HELPER_ELF` | A different helper to send instead of the one built in |
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { DatabaseBackup, FolderOpen } from "lucide-react";
-import { cancelConsoleBackup, consoleBackupStatus, startConsoleBackup, type ConsoleBackupStatus } from "../api/engine";
+import { cancelConsoleBackup, consoleBackupStatus, startConsoleBackup, EngineError, type ConsoleBackupStatus } from "../api/engine";
 import { Button } from "./Button";
 import { Card } from "./Card";
 import { ProgressBar } from "./ProgressBar";
@@ -33,7 +33,16 @@ export function ConsoleBackup({ addr }: { addr: string }) {
             else finish(act, "failed", { error: s.error ?? "" });
           }
         })
-        .catch(() => undefined);
+        .catch((e: unknown) => {
+          // The engine started again meanwhile: the backup ended with the one that ran it.
+          if (e instanceof EngineError && e.status === 404) {
+            setJob({ ...job, state: "failed", error: e.message });
+            if (act) useActivity.getState().finish(act, "failed", { error: errorWords(e) });
+          } else {
+            // Not answering now: asked again.
+            setJob({ ...job });
+          }
+        });
     }, 1000);
     return () => clearTimeout(t);
   }, [job, act]);
